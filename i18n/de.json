@@ -1668,7 +1668,8 @@
   "Send {0}": "{0} senden",
   "Patients whose language is {0} read this version. It started as a copy of the Spanish: write over it. The cover, video and tags are shared.": "Patienten mit der Sprache {0} lesen diese Version. Sie beginnt als Kopie des Spanischen: überschreiben Sie sie. Titelbild, Video und Tags sind gemeinsam.",
   "The {0} that come with QuiroFlow also suggest articles from the reason for visit; yours group and filter the library.": "Die {0} von QuiroFlow schlagen zusätzlich Artikel nach dem Besuchsgrund vor; Ihre eigenen gruppieren und filtern die Bibliothek.",
-  "Sent {0} times.": "{0}-mal gesendet."
+  "Sent {0} times.": "{0}-mal gesendet.",
+  "{0}: visit completed": "{0}: Besuch abgeschlossen"
  },
  "s": {
   " (half day)": " (halber Tag)",
@@ -11221,6 +11222,8 @@
   "Articles and videos for your patients, with formatted text, images and other languages. Practitioners send them from the patient's record (Clinical › Reading); they arrive in the patient's app, or by email or a link without it. The ones you make visible to all are in every patient's app and portal, under Habits and advice.": "Artikel und Videos für Ihre Patienten, mit formatiertem Text, Bildern und weiteren Sprachen. Sie werden aus der Patientenakte gesendet (Klinisch › Lektüre) und kommen in der App des Patienten an, ohne App per E-Mail oder Link. Die für alle sichtbaren erscheinen in der App und im Portal jedes Patienten unter „Gewohnheiten und Tipps“.",
   "Filter by tag": "Nach Tag filtern",
   "Choose an image (JPG, PNG, WebP or GIF).": "Wählen Sie ein Bild (JPG, PNG, WebP oder GIF).",
-  "Up to 20 MB per image.": "Bis zu 20 MB pro Bild."
+  "Up to 20 MB per image.": "Bis zu 20 MB pro Bild.",
+  "The note couldn't be saved yet. It's still open: check the connection and sign again.": "Die Notiz konnte noch nicht gespeichert werden. Sie bleibt offen: Verbindung prüfen und erneut unterschreiben.",
+  "Visit completed": "Besuch abgeschlossen"
  }
 }

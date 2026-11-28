@@ -3,7 +3,7 @@ import { formatEur } from '~/utils/billing'
 import Papa from 'papaparse'
 import { shrinkImageForUpload } from '~/utils/imageShrink'
 import { planProfilePhotos, practiceHubPhotoPath, sniffImageType, type PracticeHubPhotoSource } from '~/utils/practicehubProfilePhotos'
-import { practiceHubFlagsByPatientNumber, practiceHubGovernmentNumbers, practiceHubPatientNumberMap, practiceHubPatientRows, practiceHubTagsByPatientNumber, type PHApiPatient, type PHNamed, type PHV3Patient, type PracticeHubFlags } from '~/utils/practicehubApiRows'
+import { practiceHubFlagsById, practiceHubGovernmentNumbers, practiceHubPatientNumberMap, practiceHubPatientRows, practiceHubTagsById, type PHApiPatient, type PHNamed, type PHV3Patient, type PracticeHubFlags } from '~/utils/practicehubApiRows'
 import {
   practiceHubBlank,
   practiceHubLanguageLabel,
@@ -84,15 +84,15 @@ const tagsUnavailable = ref(false)
 // What only PracticeHub 2.0's /patients carries: each patient's tags, the
 // "Social security number" a Spanish clinic keeps the DNI/NIE in, and the
 // Flags panel (chief complaint, red and yellow flags…).
-async function loadFromV3(): Promise<{ tagsByPatientNumber: Map<string, string[]>; governmentNumberById: Map<string, string>; flagsByPatientNumber: Map<string, PracticeHubFlags> } | undefined> {
+async function loadFromV3(): Promise<{ tagsById: Map<string, string[]>; governmentNumberById: Map<string, string>; flagsById: Map<string, PracticeHubFlags> } | undefined> {
   const saved = await useStaffFetch<{ hasV3Key?: boolean }>('/api/import/practicehub-connection').catch(() => null)
   if (!saved?.hasV3Key) return undefined
   try {
     const patients = await usePracticeHubV3().fetchAll<PHV3Patient>('/patients')
     return {
-      tagsByPatientNumber: practiceHubTagsByPatientNumber(patients),
+      tagsById: practiceHubTagsById(patients),
       governmentNumberById: practiceHubGovernmentNumbers(patients),
-      flagsByPatientNumber: practiceHubFlagsByPatientNumber(patients),
+      flagsById: practiceHubFlagsById(patients),
     }
   } catch {
     return undefined

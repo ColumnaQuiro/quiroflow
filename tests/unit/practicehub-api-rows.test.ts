@@ -50,7 +50,7 @@ describe('PracticeHub API records as import rows', () => {
   })
 
   it('maps the fields the importer reads', () => {
-    const [row] = practiceHubPatientRows(patients, { practitioners, referralSources, tagsByPatientNumber: new Map([['202400007', ['VIP', 'Embarazo']]]) })
+    const [row] = practiceHubPatientRows(patients, { practitioners, referralSources, tagsById: new Map([['501', ['VIP', 'Embarazo']]]) })
     expect(row['Patient Created']).to.eq('2024-03-05T09:15:00.000Z')
     expect(row['Note']).to.eq('Dolor lumbar\nRevisar en 3 semanas')
     expect(row['Mobile']).to.eq('600 11 22 33')

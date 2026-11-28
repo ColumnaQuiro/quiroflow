@@ -223,7 +223,10 @@ watch(supabaseFailure, (f) => {
             </button>
           </div>
           <div class="flex shrink-0 items-center gap-2">
-            <TeamAlertButton />
+            <!-- The red "Ayuda" alarm (TeamAlertButton) was taken out of the
+            top bar on 28 Nov 2026: it read as a help button. An alert is
+            raised from the phone app (mobile/components/StaffHelpButton.vue)
+            and still shows here on every screen (TeamAlertBanner). -->
             <!-- Where the help assistant (SupportHelpWidget) was until
             27 Nov 2026: in production it had been asked three questions in
             all, and no clinic had ever escalated one to a person. -->

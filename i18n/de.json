@@ -1286,6 +1286,7 @@
   "{0} outstanding across {1} {2}": "{0} offen bei {1} {2}",
   "{0} over their {1} h contract": "{0} über dem Vertrag von {1} h",
   "{0} owe": "{0} schulden",
+  "{0} unprocessed": "{0} nicht abgeschlossen",
   "{0} owed on it in PracticeHub": "{0} dazu in PracticeHub offen",
   "{0} owns this account.": "{0} ist Inhaber dieses Kontos.",
   "{0} patients": "{0} Patienten",
@@ -11235,7 +11236,10 @@
   "Hover a visit to see the days that patient comes": "Fahren Sie mit der Maus über einen Termin, um die Tage dieses Patienten zu sehen",
   "Expand calendar": "Kalender erweitern",
   "Back to the full menu": "Zurück zum vollständigen Menü",
-  "Expand the calendar: fold the menu and show the month": "Kalender erweitern: Menü einklappen und den Monat zeigen",
+  "Expand the calendar: fold the menu": "Kalender erweitern: Menü einklappen",
+  "unprocessed": "nicht abgeschlossen",
+  "Unprocessed visits, counted on the calendar": "Nicht abgeschlossene Termine, im Kalender gezählt",
+  "A processed visit (closed with its charge or bono recorded) is now struck through, and each day says how many are left unprocessed, without opening the cash shift. Click any count over a day to light up those visits.": "Ein abgeschlossener Termin (mit erfasster Abrechnung oder Paketsitzung) wird durchgestrichen, und jeder Tag zeigt, wie viele noch offen sind, ohne die Kasse zu öffnen. Klicken Sie auf eine Zahl über einem Tag, um diese Termine hervorzuheben.",
   "Full menu": "Vollständiges Menü",
   "Expand": "Erweitern"
  }

@@ -79,6 +79,8 @@ export interface BlockView {
   /** Deleted ("Eliminar cita"), shown because "Hide deleted" is off. Drawn
    *  with the cancelled look; this only changes the pill's word. */
   deleted?: boolean
+  /** Closed with its charge recorded (isProcessedVisit): struck through. */
+  processed?: boolean
   /** Set on the whole-clinic tab only: one practitioner's own tab has no
    *  need to say whose each visit is. */
   practitioner?: PractitionerBadgeView | null
@@ -145,7 +147,8 @@ const ladder = computed(() =>
     moved: props.view.movedCount,
     noNext: props.view.noNext,
     marker: !!props.view.marker,
-    badgeText: props.view.practitioner ? props.view.practitioner.initials || '?' : undefined,
+    // No badgeText: the practitioner is the name's underline (whoLineStyle),
+    // which takes no room from anything, so the ladder has nothing to budget.
     pillText: pillText.value,
     nameText: props.density === 'week' ? props.view.shortName : props.view.name,
     firstName: props.view.firstName,
@@ -206,13 +209,34 @@ const boxClass = computed(() => {
 })
 
 const lowBono = computed(() => !!props.view.bono && !severalBonos.value && props.view.bono.remaining <= 1)
-const struck = computed(() => props.view.stage === 'noshow' || props.view.stage === 'cancelled')
+// Struck through: did not happen (no-show, cancelled), or processed -- closed
+// with its charge recorded -- the way PracticeHub strikes a processed visit.
+// What is left unstruck on a past day is what still needs someone.
+const struck = computed(() => props.view.stage === 'noshow' || props.view.stage === 'cancelled' || !!props.view.processed)
+// A hairline in the muted grey of a done visit all but disappears at 11px, and
+// the point is to read a past day at a glance: a heavier line, in ink.
+const strikeClass = 'line-through decoration-ink-700 decoration-[1.5px]'
+
+// Whose visit it is, on the whole-clinic tab: the name underlined in their
+// colour, where a badge before the name used to cost it two or three
+// letters. Drawn as a shadow inside the line box rather than a border or a
+// text-decoration: it adds no height to a tight block, and a struck name's
+// line-through keeps the ink colour instead of taking the practitioner's.
+// Dashed grey for a visit nobody is down for.
+const whoLineStyle = computed(() => {
+  const who = props.view.practitioner
+  if (!who) return undefined
+  const px = week.value ? 2 : 2.5
+  if (!who.color) return { backgroundImage: 'linear-gradient(to right, rgb(var(--color-ink-faint3)) 60%, transparent 0)', backgroundSize: `5px ${px - 0.5}px`, backgroundPosition: 'left bottom', backgroundRepeat: 'repeat-x' }
+  return { boxShadow: `inset 0 -${px}px 0 color-mix(in srgb, ${who.color} 70%, rgb(var(--color-ink-900)))` }
+})
+const whoTitle = computed(() => (props.view.practitioner ? (props.view.practitioner.name ?? t('No practitioner', 'Sin profesional')) : undefined))
 
 const metaText = computed(() => {
   if (ladder.value.meta === 'time') return props.view.timeLabel
-  // The badge already says whose visit it is; the name would repeat it in
-  // the line the bono and the other chips compete for.
-  return [props.view.timeLabel, props.view.typeName, props.view.practitioner ? null : props.view.practitionerName].filter(Boolean).join(' · ')
+  // The underline says whose visit it is by colour; where there is a meta
+  // line, the name says it in words.
+  return [props.view.timeLabel, props.view.typeName, props.view.practitionerName].filter(Boolean).join(' · ')
 })
 
 const markerText = computed(() => {
@@ -260,30 +284,8 @@ const ariaLabel = computed(() =>
     :data-stage="view.stage"
     :aria-label="ariaLabel"
   >
-    <!-- A narrow block's practitioner: their colour down the left edge, where
-         the badge would have taken the whole name line. Dashed grey for a
-         visit nobody is down for, as the badge does. -->
-    <span
-      v-if="ladder.badge === 'edge' || ladder.badge === 'edge-top'"
-      class="absolute left-0"
-      :class="[
-        ladder.badge === 'edge' ? 'inset-y-0 w-[3px]' : 'inset-x-0 top-0 h-[3px]',
-        view.practitioner?.color ? '' : ladder.badge === 'edge' ? 'border-l border-dashed border-ink-faint3' : 'border-t border-dashed border-ink-faint3',
-      ]"
-      :style="view.practitioner?.color ? { background: `color-mix(in srgb, ${view.practitioner.color} 66%, rgb(var(--color-ink-900)))` } : {}"
-      :title="view.practitioner?.name ?? t('No practitioner', 'Sin profesional')"
-      data-cy="appt-block-edge"
-    />
     <div class="flex min-w-0 items-center" :class="ladder.narrow ? 'gap-0' : 'gap-[5px]'">
       <span v-if="leadTime && ladder.compact" class="shrink-0 font-mono text-[11.5px] text-ink-muted" data-cy="appt-block-lead-time">{{ view.timeLabel }}</span>
-      <CalendarPractitionerBadge
-        v-if="ladder.badge === 'name' && view.practitioner"
-        :initials="view.practitioner.initials"
-        :color="view.practitioner.color"
-        :name="view.practitioner.name"
-        :size="week ? 'sm' : 'md'"
-        :class="view.stage === 'completed' || struck ? 'opacity-70' : ''"
-      />
       <span
         class="min-w-0 shrink truncate font-semibold"
         :class="[
@@ -291,9 +293,12 @@ const ariaLabel = computed(() =>
           ladder.narrow ? (ladder.badge === 'edge-top' || width < 26 ? 'w-full text-center text-[9.5px] tracking-[-0.03em]' : 'text-[10.5px] tracking-[-0.01em]') : week ? 'text-[11px]' : 'text-[13px]',
           week ? 'text-clip' : '',
           view.stage === 'completed' ? 'text-ink-muted' : 'text-ink-900',
-          struck ? 'line-through' : '',
+          struck ? strikeClass : '',
           privacy ? 'select-none blur-sm' : '',
         ]"
+        :style="ladder.nameLines ? undefined : whoLineStyle"
+        :title="ladder.nameLines ? undefined : whoTitle"
+        :data-who="view.practitioner ? (view.practitioner.color ? 'colour' : 'none') : undefined"
         data-cy="appt-block-name"
       >{{ ladder.narrowName ?? ladder.nameLines?.[0] ?? ladder.fullerName ?? (ladder.shortName ? view.shortName : view.name) }}</span>
       <span
@@ -338,19 +343,15 @@ const ariaLabel = computed(() =>
     <!-- Week view's narrow columns: the surnames under the first name. -->
     <span
       v-if="ladder.nameLines"
-      class="min-w-0 truncate text-[11px] font-semibold"
-      :class="[ladder.tight ? 'leading-[1.15]' : 'leading-[1.2]', view.stage === 'completed' ? 'text-ink-muted' : 'text-ink-900', struck ? 'line-through' : '', privacy ? 'select-none blur-sm' : '', 'text-clip', ladder.narrow ? 'font-medium tracking-[-0.01em]' : '']"
+      class="min-w-0 self-start truncate text-[11px] font-semibold"
+      :class="[ladder.tight ? 'leading-[1.15]' : 'leading-[1.2]', view.stage === 'completed' ? 'text-ink-muted' : 'text-ink-900', struck ? strikeClass : '', privacy ? 'select-none blur-sm' : '', 'text-clip', ladder.narrow ? 'font-medium tracking-[-0.01em]' : '']"
+      :style="whoLineStyle"
+      :title="whoTitle"
+      :data-who="view.practitioner ? (view.practitioner.color ? 'colour' : 'none') : undefined"
       data-cy="appt-block-surname"
     >{{ ladder.nameLines[1] }}</span>
 
-    <div v-if="ladder.meta !== 'none' || ladder.owes === 'meta' || ladder.badge === 'meta'" class="flex min-w-0 items-center gap-1.5 text-[11.5px] text-ink-muted" :class="[ladder.wrap ? 'flex-wrap' : '', ladder.tight ? 'leading-none' : '']">
-      <CalendarPractitionerBadge
-        v-if="ladder.badge === 'meta' && view.practitioner"
-        :initials="view.practitioner.initials"
-        :color="view.practitioner.color"
-        :name="view.practitioner.name"
-        :class="view.stage === 'completed' || struck ? 'opacity-70' : ''"
-      />
+    <div v-if="ladder.meta !== 'none' || ladder.owes === 'meta'" class="flex min-w-0 items-center gap-1.5 text-[11.5px] text-ink-muted" :class="[ladder.wrap ? 'flex-wrap' : '', ladder.tight ? 'leading-none' : '']">
       <span v-if="!isSolid" class="h-2 w-2 shrink-0 rounded-[2px]" :class="view.stage === 'completed' ? 'opacity-70' : ''" :style="{ background: typeColor }" />
       <span v-if="ladder.meta !== 'none'" class="min-w-0 shrink truncate">{{ metaText }}</span>
       <span class="grow" />

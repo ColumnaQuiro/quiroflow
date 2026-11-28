@@ -1286,6 +1286,7 @@
   "{0} outstanding across {1} {2}": "{0} em dívida em {1} {2}",
   "{0} over their {1} h contract": "{0} acima do contrato de {1} h",
   "{0} owe": "{0} devem",
+  "{0} unprocessed": "{0} por processar",
   "{0} owed on it in PracticeHub": "{0} pendente no PracticeHub",
   "{0} owns this account.": "{0} é o titular desta conta.",
   "{0} patients": "{0} pacientes",
@@ -11235,7 +11236,10 @@
   "Hover a visit to see the days that patient comes": "Passe o rato sobre uma consulta para ver os dias em que esse paciente vem",
   "Expand calendar": "Ampliar calendário",
   "Back to the full menu": "Voltar ao menu completo",
-  "Expand the calendar: fold the menu and show the month": "Ampliar o calendário: recolher o menu e mostrar o mês",
+  "Expand the calendar: fold the menu": "Ampliar o calendário: recolher o menu",
+  "unprocessed": "por processar",
+  "Unprocessed visits, counted on the calendar": "Consultas por processar, contadas na agenda",
+  "A processed visit (closed with its charge or bono recorded) is now struck through, and each day says how many are left unprocessed, without opening the cash shift. Click any count over a day to light up those visits.": "Uma consulta processada (fechada com a cobrança ou o pacote registado) aparece riscada, e cada dia diz quantas ficam por processar, sem abrir a caixa. Clique em qualquer contador de um dia para destacar essas consultas.",
   "Full menu": "Menu completo",
   "Expand": "Ampliar"
  }

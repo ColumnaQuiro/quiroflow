@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { appointmentStage, isUnconfirmedStage, matchesFilter, needsNextBookingFlag, nextStep, pendingFormsFlag, stageCounts, trackIndex, type StageInput } from '../../utils/appointmentStage'
+import { appointmentStage, isProcessedVisit, isUnconfirmedStage, isUnprocessedVisit, matchesFilter, needsNextBookingFlag, nextStep, pendingFormsFlag, stageCounts, trackIndex, type StageInput } from '../../utils/appointmentStage'
 import { blockLadder, fullerPatientNames, practitionerBadgeLabels, shortPatientName, type LadderInput } from '../../utils/appointmentBlock'
 import { mergeWindows, unionWorkingWindows } from '../../utils/businessHours'
 import { bonoForVisit } from '../../utils/visitPayment'
@@ -151,6 +151,39 @@ describe('Counts row', () => {
     expect(matchesFilter('owes', 'confirmed', 1)).to.equal(true)
     expect(matchesFilter('owes', 'confirmed', 0)).to.equal(false)
     expect(matchesFilter('withp', 'arrived', 0)).to.equal(false)
+    expect(matchesFilter('unprocessed', 'confirmed', 0, true)).to.equal(true)
+    expect(matchesFilter('unprocessed', 'completed', 0, false)).to.equal(false)
+  })
+  it('counts the unprocessed the caller marked', () => {
+    const r = stageCounts([
+      { stage: 'confirmed', patientId: 'a', owesCents: 0, unprocessed: true },
+      { stage: 'completed', patientId: 'b', owesCents: 0, unprocessed: true },
+      { stage: 'completed', patientId: 'c', owesCents: 0 },
+    ])
+    expect(r.counts.unprocessed).to.equal(2)
+  })
+})
+
+describe('Processed visits', () => {
+  const now = new Date('2026-11-28T12:00:00')
+  const over = '2026-11-28T10:30:00'
+  const later = '2026-11-28T15:00:00'
+  it('is processed once closed with its charge recorded', () => {
+    expect(isProcessedVisit('completed', true)).to.equal(true)
+    expect(isProcessedVisit('completed', false), 'closed, nothing charged').to.equal(false)
+    expect(isProcessedVisit('completed', null), 'charges not loaded yet: no false alarm').to.equal(true)
+    expect(isProcessedVisit('checkout', true)).to.equal(false)
+  })
+  it('flags a visit whose time is over and that nobody processed', () => {
+    expect(isUnprocessedVisit('confirmed', over, null, now), 'never closed').to.equal(true)
+    expect(isUnprocessedVisit('checkout', over, false, now), 'waiting to pay').to.equal(true)
+    expect(isUnprocessedVisit('completed', over, false, now), 'closed with no charge').to.equal(true)
+    expect(isUnprocessedVisit('completed', over, true, now)).to.equal(false)
+  })
+  it('leaves alone what needs no processing or is not over yet', () => {
+    expect(isUnprocessedVisit('noshow', over, false, now)).to.equal(false)
+    expect(isUnprocessedVisit('cancelled', over, false, now)).to.equal(false)
+    expect(isUnprocessedVisit('confirmed', later, false, now)).to.equal(false)
   })
 })
 

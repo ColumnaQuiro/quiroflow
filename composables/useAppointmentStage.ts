@@ -42,6 +42,7 @@ export const FILTER_DOT_CLASS: Record<StageFilter, string> = {
   arrived: 'bg-success-accent',
   withp: 'bg-info-accent',
   checkout: 'bg-warning-accent',
+  unprocessed: 'bg-ink-500',
   owes: 'bg-danger-text',
 }
 
@@ -87,6 +88,8 @@ export function useStageLabels() {
         return t('in session', 'en consulta')
       case 'checkout':
         return t('to pay', 'por cobrar')
+      case 'unprocessed':
+        return t('unprocessed', 'sin procesar')
       case 'owes':
         return t('owe', 'deben')
     }

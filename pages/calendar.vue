@@ -3351,6 +3351,79 @@ const rangeIncludesToday = computed(() => {
   if (viewMode.value === 'month') return anchorDate.value.getFullYear() === n.getFullYear() && anchorDate.value.getMonth() === n.getMonth()
   return visibleWeekDays.value.some((d) => isSameDate(d, n))
 })
+
+// "Expand the calendar" (useCalendarWide): the sidebar folds to its icons and
+// the month shows as one row over the grid (CalendarMonthStrip). Hovering a
+// visit then marks, in that row, the days the patient comes this month, and
+// rings their visits on the grid -- "when is she coming back?" without
+// opening anything. The patient stays marked when the pointer leaves the
+// visit, so it can go up and read the row, until another visit is hovered or
+// the row's × is pressed.
+const { wide: calendarWide, toggleWide: toggleCalendarWide } = useCalendarWide()
+const showMonthStrip = computed(() => calendarWide.value && viewMode.value !== 'month' && !isPhone.value)
+const stripRange = computed<[Date, Date]>(() => {
+  if (viewMode.value === 'day') return [anchorDate.value, anchorDate.value]
+  const days = visibleWeekDays.value
+  return [days[0] ?? anchorDate.value, days[days.length - 1] ?? anchorDate.value]
+})
+const stripMonth = ref(new Date(anchorDate.value.getFullYear(), anchorDate.value.getMonth(), 1))
+// The row follows the grid to the month most of the visible days are in.
+watch(
+  stripRange,
+  ([start, end]) => {
+    const mid = new Date((start.getTime() + end.getTime()) / 2)
+    stripMonth.value = new Date(mid.getFullYear(), mid.getMonth(), 1)
+  },
+  { immediate: true },
+)
+function shiftStripMonth(months: -1 | 1) {
+  stripMonth.value = new Date(stripMonth.value.getFullYear(), stripMonth.value.getMonth() + months, 1)
+}
+const stripPatient = ref<{ id: string; name: string } | null>(null)
+watch(hoveredAppt, (appt) => {
+  if (!appt?.patient_id || !showMonthStrip.value || stripPatient.value?.id === appt.patient_id) return
+  stripPatient.value = { id: appt.patient_id, name: blockView(appt).name }
+})
+watch(showMonthStrip, (on) => {
+  if (!on) stripPatient.value = null
+})
+const stripMarked = ref(new Set<string>())
+const stripMarkedState = ref<'ready' | 'loading' | 'failed'>('ready')
+let stripToken = 0
+// Asked fresh whenever the patient or the month changes: one small query per
+// patient hovered, and never a stale answer after a visit is booked or moved.
+watch([() => stripPatient.value?.id ?? null, stripMonth], async ([patientId, month]) => {
+  const token = ++stripToken
+  if (!patientId) {
+    stripMarked.value = new Set()
+    stripMarkedState.value = 'ready'
+    return
+  }
+  stripMarkedState.value = 'loading'
+  const from = new Date(month.getFullYear(), month.getMonth(), 1)
+  const to = new Date(month.getFullYear(), month.getMonth() + 1, 1)
+  const { data, error } = await supabase
+    .from('appointments')
+    .select('starts_at')
+    .eq('patient_id', patientId)
+    .is('deleted_at', null)
+    .not('status', 'in', '(cancelled,no_show)')
+    .gte('starts_at', from.toISOString())
+    .lt('starts_at', to.toISOString())
+  if (token !== stripToken) return
+  // supabase-js answers a failure with { data: null, error }: saying "0
+  // visits" then would be a wrong answer, not an empty one.
+  if (error) {
+    stripMarked.value = new Set()
+    stripMarkedState.value = 'failed'
+    return
+  }
+  stripMarked.value = new Set((data ?? []).map((r) => toDateKey(new Date(r.starts_at))))
+  stripMarkedState.value = 'ready'
+})
+function isMarkedPatient(appt: AppointmentRow) {
+  return showMonthStrip.value && !!stripPatient.value && appt.patient_id === stripPatient.value.id
+}
 let nowTimer: ReturnType<typeof setInterval> | null = null
 // A tab left in the background can go minutes without its timers firing;
 // catch up the moment it is looked at again.
@@ -3470,13 +3543,49 @@ function showNowLineOn(day: Date) {
     <h1 class="sr-only">{{ t('Calendar', 'Calendario') }}</h1>
     <h2 class="sr-only" data-cy="calendar-range-heading">{{ rangeLabel }}</h2>
     <header class="hidden h-12 shrink-0 items-center gap-2 border-b border-line bg-surface px-4 md:flex lg:px-5 xl:gap-3 touch:h-[60px]" data-cy="calendar-toolbar">
+      <!-- The arrows and "Today" come first, and never move. With the date
+           in front of them, every change in its length ("23 nov – 27 nov",
+           then "30 nov – 4 dic") slid them sideways under the pointer, so
+           the next press of ‹ missed. "Today" is always there, greyed while
+           today is on screen, instead of appearing and pushing the rest of
+           the row along; the date follows in a slot of fixed width for the
+           same reason. -->
+      <button
+        type="button"
+        data-cy="calendar-wide"
+        :aria-pressed="calendarWide"
+        :aria-label="t('Expand calendar', 'Ampliar calendario')"
+        :title="calendarWide ? t('Back to the full menu', 'Volver al menú completo') : t('Expand the calendar: fold the menu and show the month', 'Ampliar el calendario: plegar el menú y ver el mes')"
+        class="hidden h-8 shrink-0 items-center gap-1.5 rounded-ctl border px-2 text-[12.5px] font-medium lg:flex touch:h-11"
+        :class="calendarWide ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-500 hover:border-line-controlHover hover:bg-surface-subtle'"
+        @click="toggleCalendarWide"
+      >
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="2" /><path d="M6 2.5v11" /><path :d="calendarWide ? 'M10.5 6.5L9 8l1.5 1.5' : 'M9 6.5L10.5 8L9 9.5'" /></svg>
+        <span class="hidden 2xl:inline">{{ calendarWide ? t('Full menu', 'Menú completo') : t('Expand', 'Ampliar') }}</span>
+      </button>
+
       <div class="relative flex shrink-0 items-center gap-0.5" data-pop="date">
+        <button type="button" data-cy="calendar-prev" :aria-label="t('Previous', 'Anterior')" class="flex h-8 w-8 items-center justify-center rounded-ctlSm border border-line-control text-ink-500 hover:border-line-controlHover hover:bg-surface-subtle touch:h-11 touch:w-11" @click="stepDate(-1)">
+          <svg width="7" height="11" viewBox="0 0 7 11" fill="none" aria-hidden="true"><path d="M6 1L1 5.5L6 10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
+        </button>
+        <button type="button" data-cy="calendar-next" :aria-label="t('Next', 'Siguiente')" class="flex h-8 w-8 items-center justify-center rounded-ctlSm border border-line-control text-ink-500 hover:border-line-controlHover hover:bg-surface-subtle touch:h-11 touch:w-11" @click="stepDate(1)">
+          <svg width="7" height="11" viewBox="0 0 7 11" fill="none" aria-hidden="true"><path d="M1 1L6 5.5L1 10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
+        </button>
+        <button
+          type="button"
+          data-cy="calendar-today"
+          :disabled="rangeIncludesToday"
+          class="ml-1 h-8 rounded-ctlSm border border-line-control px-2.5 text-[12.5px] font-medium text-ink-600 enabled:hover:border-line-controlHover enabled:hover:bg-surface-subtle disabled:cursor-default disabled:border-line disabled:text-ink-faint touch:h-11"
+          @click="goToday"
+        >
+          {{ t('Today', 'Hoy') }}
+        </button>
         <button
           type="button"
           data-cy="calendar-date-picker"
           :aria-expanded="openPop === 'date'"
           :aria-label="t(`Pick a date: ${rangeLabel}`, `Elegir fecha: ${rangeLabel}`)"
-          class="-ml-1.5 flex h-8 items-center gap-1.5 rounded-ctl px-1.5 text-[16px] font-[640] tracking-tightTitle text-ink-900 hover:bg-surface-subtle touch:h-11"
+          class="ml-1.5 flex h-8 min-w-[10.5rem] items-center gap-1.5 rounded-ctl px-1.5 text-[16px] font-[640] tabular-nums tracking-tightTitle text-ink-900 hover:bg-surface-subtle xl:min-w-[15rem] touch:h-11"
           :class="openPop === 'date' ? 'bg-surface-subtle' : ''"
           @click="togglePop('date')"
         >
@@ -3485,13 +3594,6 @@ function showNowLineOn(day: Date) {
           <span v-if="viewMode === 'day' && isTodayShown" class="rounded-pill bg-brand-tint px-[7px] py-[3px] text-[11px] font-semibold leading-none tracking-normal text-brand-text">{{ t('Today', 'Hoy') }}</span>
           <svg width="10" height="7" viewBox="0 0 11 7" fill="none" class="text-ink-faint" aria-hidden="true"><path d="M1 1L5.5 6L10 1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
         </button>
-        <button type="button" :aria-label="t('Previous', 'Anterior')" class="flex h-8 w-8 items-center justify-center rounded-ctlSm text-ink-500 hover:bg-surface-subtle touch:h-11 touch:w-11" @click="stepDate(-1)">
-          <svg width="7" height="11" viewBox="0 0 7 11" fill="none" aria-hidden="true"><path d="M6 1L1 5.5L6 10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
-        </button>
-        <button type="button" :aria-label="t('Next', 'Siguiente')" class="flex h-8 w-8 items-center justify-center rounded-ctlSm text-ink-500 hover:bg-surface-subtle touch:h-11 touch:w-11" @click="stepDate(1)">
-          <svg width="7" height="11" viewBox="0 0 7 11" fill="none" aria-hidden="true"><path d="M1 1L6 5.5L1 10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
-        </button>
-        <button v-if="!rangeIncludesToday" type="button" data-cy="calendar-today" class="ml-1 h-8 rounded-ctlSm border border-line-control px-2.5 text-[12.5px] font-medium text-ink-600 hover:border-line-controlHover hover:bg-surface-subtle touch:h-11" @click="goToday">{{ t('Today', 'Hoy') }}</button>
         <div v-if="openPop === 'date'" class="absolute left-0 top-[calc(100%+6px)] z-40 w-[252px] rounded-card border border-line bg-surface p-3 shadow-popover">
           <CalendarMiniMonth :selected="anchorDate" @pick="(d: Date) => { anchorDate = d; openPop = null }" />
         </div>
@@ -3645,6 +3747,20 @@ function showNowLineOn(day: Date) {
         <span class="hidden xl:inline">{{ t('New appointment', 'Nueva cita') }}</span>
       </UiBtn>
     </header>
+
+    <CalendarMonthStrip
+      v-if="showMonthStrip"
+      :month="stripMonth"
+      :range-start="stripRange[0]"
+      :range-end="stripRange[1]"
+      :marked="stripMarked"
+      :marked-state="stripMarkedState"
+      :patient-name="stripPatient?.name ?? null"
+      :privacy="settings.privacyMode"
+      @pick="(d: Date) => (anchorDate = d)"
+      @shift="shiftStripMonth"
+      @clear="stripPatient = null"
+    />
 
     <!-- Booking for a patient (from their record, a plan or a lead): a
          passing state, so a strip of its own like rescheduling below,
@@ -3975,7 +4091,8 @@ function showNowLineOn(day: Date) {
                       :data-stage="stageOf(appt)"
                       :data-dimmed="isDimmed(appt) || undefined"
                       class="absolute scroll-mt-10 select-none"
-                      :class="appt.status === 'booked' ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'"
+                      :class="[appt.status === 'booked' ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer', isMarkedPatient(appt) ? 'rounded-ctl ring-2 ring-brand ring-offset-1 ring-offset-surface' : '']"
+                      :data-marked-patient="isMarkedPatient(appt) || undefined"
                       :style="apptStyle(appt, dayTops, DAY_MIN_BLOCK_PX, 1, 2)"
                       @pointerdown="startAppointmentDrag(appt, 'move', $event)"
                       @click.stop="handleAppointmentClick(appt, $event)"
@@ -4222,7 +4339,8 @@ function showNowLineOn(day: Date) {
                         :data-stage="stageOf(appt)"
                       :data-dimmed="isDimmed(appt) || undefined"
                         class="absolute select-none"
-                        :class="appt.status === 'booked' ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'"
+                        :class="[appt.status === 'booked' ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer', isMarkedPatient(appt) ? 'rounded-[6px] ring-2 ring-brand ring-offset-1 ring-offset-surface' : '']"
+                        :data-marked-patient="isMarkedPatient(appt) || undefined"
                         :style="apptStyle(appt, weekTops, WEEK_MIN_BLOCK_PX, 0, 2)"
                         @pointerdown="startAppointmentDrag(appt, 'move', $event)"
                         @click.stop="handleAppointmentClick(appt, $event)"

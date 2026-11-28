@@ -288,7 +288,8 @@ const ariaLabel = computed(() =>
         class="min-w-0 shrink truncate font-semibold"
         :class="[
           ladder.tight ? 'leading-[1.15]' : 'leading-[1.2]',
-          ladder.narrow ? (ladder.badge === 'edge-top' || width < 26 ? 'w-full text-center text-[9.5px] tracking-[-0.03em] text-clip' : 'text-[10.5px] tracking-[-0.01em] text-clip') : week ? 'text-[11px]' : 'text-[13px]',
+          ladder.narrow ? (ladder.badge === 'edge-top' || width < 26 ? 'w-full text-center text-[9.5px] tracking-[-0.03em]' : 'text-[10.5px] tracking-[-0.01em]') : week ? 'text-[11px]' : 'text-[13px]',
+          week ? 'text-clip' : '',
           view.stage === 'completed' ? 'text-ink-muted' : 'text-ink-900',
           struck ? 'line-through' : '',
           privacy ? 'select-none blur-sm' : '',
@@ -311,10 +312,10 @@ const ariaLabel = computed(() =>
         <CalendarRedFlagIcon :size="week ? 11 : 12" :label="t('Red flags on the record', 'Señales rojas en la ficha')" />
       </span>
       <!-- A clipboard, not the note's page: the two sit side by side. -->
-      <span v-if="ladder.forms" class="inline-flex shrink-0 text-warning-text" :title="formsText" data-cy="appt-block-forms">
+      <span v-if="ladder.forms && !week" class="inline-flex shrink-0 text-warning-text" :title="formsText" data-cy="appt-block-forms">
         <CalendarBlockIcon kind="forms" :size="week ? 11 : 12" />
       </span>
-      <span v-if="ladder.noNext" class="inline-flex shrink-0 text-ink-500" :title="noNextText" data-cy="appt-block-no-next">
+      <span v-if="ladder.noNext && !week" class="inline-flex shrink-0 text-ink-500" :title="noNextText" data-cy="appt-block-no-next">
         <CalendarBlockIcon kind="noNext" :size="week ? 11 : 12" />
       </span>
       <span v-if="ladder.note" class="inline-flex shrink-0 text-warning-accent" :title="t('Clinical note', 'Nota clínica')" data-cy="appt-block-note">
@@ -338,7 +339,7 @@ const ariaLabel = computed(() =>
     <span
       v-if="ladder.nameLines"
       class="min-w-0 truncate text-[11px] font-semibold"
-      :class="[ladder.tight ? 'leading-[1.15]' : 'leading-[1.2]', view.stage === 'completed' ? 'text-ink-muted' : 'text-ink-900', struck ? 'line-through' : '', privacy ? 'select-none blur-sm' : '', ladder.narrow ? 'font-medium tracking-[-0.01em] text-clip' : '']"
+      :class="[ladder.tight ? 'leading-[1.15]' : 'leading-[1.2]', view.stage === 'completed' ? 'text-ink-muted' : 'text-ink-900', struck ? 'line-through' : '', privacy ? 'select-none blur-sm' : '', 'text-clip', ladder.narrow ? 'font-medium tracking-[-0.01em]' : '']"
       data-cy="appt-block-surname"
     >{{ ladder.nameLines[1] }}</span>
 
@@ -372,6 +373,14 @@ const ariaLabel = computed(() =>
       :title="owesText"
       data-cy="appt-block-owes"
     >€</span>
+
+    <!-- Week view's flags, a strip of colour along the bottom edge: they
+         cost the name nothing. The hover card names them. -->
+    <div v-if="week && ladder.strip" class="pointer-events-none absolute inset-x-0 bottom-0 flex h-[3px]" data-cy="appt-block-strip">
+      <span v-if="ladder.owes === 'strip'" class="flex-1 bg-danger-text" :title="owesText" data-cy="appt-block-owes" />
+      <span v-if="ladder.forms" class="flex-1 bg-warning-accent" :title="formsText" data-cy="appt-block-forms" />
+      <span v-if="ladder.noNext" class="flex-1 bg-ink-500" :title="noNextText" data-cy="appt-block-no-next" />
+    </div>
 
     <div v-if="selected && !week" class="absolute bottom-0.5 left-1/2 h-1 w-7 -translate-x-1/2 rounded-sm bg-brand" aria-hidden="true" />
   </div>

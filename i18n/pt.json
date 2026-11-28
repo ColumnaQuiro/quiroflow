@@ -1669,7 +1669,9 @@
   "Patients whose language is {0} read this version. It started as a copy of the Spanish: write over it. The cover, video and tags are shared.": "Os pacientes com idioma {0} leem esta versão. Começa como cópia do espanhol: escreva por cima. A capa, o vídeo e as etiquetas são comuns.",
   "The {0} that come with QuiroFlow also suggest articles from the reason for visit; yours group and filter the library.": "As {0} da QuiroFlow também sugerem leituras conforme o motivo da consulta; as vossas agrupam e filtram a biblioteca.",
   "Sent {0} times.": "Enviada {0} vezes.",
-  "{0}: visit completed": "{0}: visita concluída"
+  "{0}: visit completed": "{0}: visita concluída",
+  "{0} {1} in {2}": "{0} {1|visit=consulta|visits=consultas} em {2}",
+  "{0}, has a visit": "{0}, tem consulta"
  },
  "s": {
   " (half day)": " (meio dia)",
@@ -11226,6 +11228,15 @@
   "Choose an image (JPG, PNG, WebP or GIF).": "Escolha uma imagem (JPG, PNG, WebP ou GIF).",
   "Up to 20 MB per image.": "Até 20 MB por imagem.",
   "The note couldn't be saved yet. It's still open: check the connection and sign again.": "A nota ainda não foi guardada. Continua aberta: verifique a ligação e assine de novo.",
-  "Visit completed": "Visita concluída"
+  "Visit completed": "Visita concluída",
+  "Looking up their visits…": "A procurar as suas consultas…",
+  "Could not load their visits": "Não foi possível carregar as suas consultas",
+  "Stop marking this patient": "Deixar de marcar este paciente",
+  "Hover a visit to see the days that patient comes": "Passe o rato sobre uma consulta para ver os dias em que esse paciente vem",
+  "Expand calendar": "Ampliar calendário",
+  "Back to the full menu": "Voltar ao menu completo",
+  "Expand the calendar: fold the menu and show the month": "Ampliar o calendário: recolher o menu e mostrar o mês",
+  "Full menu": "Menu completo",
+  "Expand": "Ampliar"
  }
 }

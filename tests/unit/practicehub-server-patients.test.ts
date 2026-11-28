@@ -13,7 +13,7 @@ import {
   type PracticeHubPatientsDiffOptions,
 } from '../../utils/practicehubImport/patients'
 import type { PracticeHubImportContext, PracticeHubSnapshot } from '../../utils/practicehubImport/types'
-import { practiceHubGovernmentNumbers, practiceHubPatientRows, practiceHubTagsByPatientNumber } from '../../utils/practicehubApiRows'
+import { practiceHubFlagsByPatientNumber, practiceHubGovernmentNumbers, practiceHubPatientRows, practiceHubTagsByPatientNumber } from '../../utils/practicehubApiRows'
 
 // The Patients step of the PracticeHub import, shared by the browser screen
 // and the server sync. The pure rules first, then the server planner against
@@ -70,6 +70,7 @@ function existingPatient(over: Partial<PracticeHubExistingPatient> = {}): Practi
     created_at: '2024-03-05T09:15:00+00:00', balance_cents: 0, photo_storage_path: null, national_id: null,
     address: null, postal_code: null, city: null, country: null, gender: null,
     preferred_name: null, status: 'active', do_not_contact: false, tags: [],
+    chief_complaint: null, diagnosis: null, goals: null, red_flags: null, yellow_flags: null,
     ...over,
   }
 }
@@ -232,6 +233,36 @@ describe('tags', () => {
     expect(u.updates).toEqual({ tags: ['VIP', 'Local', 'Embarazo'] })
     // None new, and one only here: nothing to write.
     expect(practiceHubPatientsDiff(rowsFor(['VIP']), [existingPatient({ tags: ['VIP', 'Local'] })], diffOptions()).toUpdate).toEqual([])
+  })
+})
+
+describe('the Flags panel', () => {
+  // As PracticeHub 2.0 sends them: all five on every patient, blank or not.
+  const attributes = (values: Record<string, string>) => ['complaint', 'diagnosis', 'goals', 'red_flags', 'yellow_flags']
+    .map((key) => ({ category: 'clinical', field_type: 'textarea', key, label: key, value: values[key] ?? '' }))
+  const rowsFor = (values: Record<string, string>) => practiceHubPatientRows(
+    [{ id: 1, patient_number: '202400007', first_name: 'Lucía', last_name: 'Demo', note: 'Prefiere por la tarde' }],
+    { practitioners: [], referralSources: [], flagsByPatientNumber: practiceHubFlagsByPatientNumber([{ patient_number: 202400007, custom_attributes: attributes(values) }]) },
+  )
+
+  it('are read from PracticeHub 2.0 by patient number, leaving out patients with none', () => {
+    const map = practiceHubFlagsByPatientNumber([
+      { patient_number: ' 7 ', custom_attributes: attributes({ complaint: ' Lumbalgia\ndesde enero ', red_flags: 'Anticoagulado' }) },
+      { patient_number: '8', custom_attributes: attributes({}) },
+      { patient_number: '9', custom_attributes: [{ key: 'something_else', value: 'x' }] },
+    ])
+    expect([...map]).toEqual([['7', { complaint: 'Lumbalgia\ndesde enero', red_flags: 'Anticoagulado' }]])
+  })
+
+  it('go into the fields of the same name on a new patient, not into the notes', () => {
+    const patient = practiceHubPatientsDiff(rowsFor({ complaint: 'Cervicalgia', red_flags: 'Osteoporosis', yellow_flags: 'Miedo al movimiento' }), [], diffOptions()).toImport[0].patient
+    expect(patient).toMatchObject({ chief_complaint: 'Cervicalgia', diagnosis: null, goals: null, red_flags: 'Osteoporosis', yellow_flags: 'Miedo al movimiento', notes: 'Prefiere por la tarde' })
+  })
+
+  it('only fill a blank field on a patient here', () => {
+    const [u] = practiceHubPatientsDiff(rowsFor({ complaint: 'Cervicalgia', red_flags: 'Osteoporosis' }), [existingPatient({ red_flags: 'Marcapasos' })], diffOptions()).toUpdate
+    expect(u.updates).toEqual({ chief_complaint: 'Cervicalgia' })
+    expect(practiceHubPatientsDiff(rowsFor({}), [existingPatient()], diffOptions()).toUpdate).toEqual([])
   })
 })
 
@@ -403,7 +434,7 @@ describe('the server step', () => {
     expect(tables.patients!.find((p) => p.external_reference === '202400007')?.tags).toEqual(['VIP'])
 
     const without = await planPatients(setup({ team_members: [], patients: [], patient_contact_numbers: [] }), snapshot())
-    expect(without.warnings.some((w) => w.startsWith('Tags and the DNI/NIE'))).toBe(true)
+    expect(without.warnings.some((w) => w.startsWith('Tags, the DNI/NIE'))).toBe(true)
   })
 
   it('updates what PracticeHub changed and adds only the new number', async () => {

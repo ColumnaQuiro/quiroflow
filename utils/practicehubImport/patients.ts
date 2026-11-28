@@ -3,7 +3,7 @@ import { formatEur } from '~/utils/billing'
 import { countryByCode } from '~/utils/countries'
 import { nationalIdAnswer } from '~/utils/docFields'
 import { LANGUAGES } from '~/utils/languages'
-import { practiceHubGovernmentNumbers, practiceHubPatientNumberMap, practiceHubPatientRows, practiceHubTagsByPatientNumber, practiceHubUtc, type PHApiPatient, type PHNamed, type PHV3Patient } from '~/utils/practicehubApiRows'
+import { PRACTICEHUB_FLAG_COLUMNS, practiceHubFlagsByPatientNumber, practiceHubGovernmentNumbers, practiceHubPatientNumberMap, practiceHubPatientRows, practiceHubTagsByPatientNumber, practiceHubUtc, type PHApiPatient, type PHNamed, type PHV3Patient } from '~/utils/practicehubApiRows'
 import { practiceHubList, type PracticeHubPlan, type PracticeHubStepPlanner } from '~/utils/practicehubImport/types'
 
 // The Patients step of the PracticeHub import: who to create, who to update
@@ -85,10 +85,15 @@ export interface PracticeHubExistingPatient {
   status: string
   do_not_contact: boolean
   tags: string[] | null
+  chief_complaint: string | null
+  diagnosis: string | null
+  goals: string | null
+  red_flags: string | null
+  yellow_flags: string | null
 }
 
 export const PRACTICEHUB_EXISTING_PATIENT_COLUMNS =
-  'id, external_reference, email, first_name, last_name, date_of_birth, referral_source, preferred_language, marketing_channels, default_practitioner_id, default_practitioner_name, created_at, balance_cents, photo_storage_path, national_id, address, postal_code, city, country, gender, preferred_name, status, do_not_contact, tags'
+  'id, external_reference, email, first_name, last_name, date_of_birth, referral_source, preferred_language, marketing_channels, default_practitioner_id, default_practitioner_name, created_at, balance_cents, photo_storage_path, national_id, address, postal_code, city, country, gender, preferred_name, status, do_not_contact, tags, chief_complaint, diagnosis, goals, red_flags, yellow_flags'
 
 export interface PracticeHubFieldDiff { field: string; from: string; to: string }
 
@@ -169,10 +174,23 @@ export function practiceHubCreatedAt(row: CsvRow): string | undefined {
   return practiceHubUtc(row['Patient Created'] || row['Created']) || undefined
 }
 
+// The Chief Complaint used to be added to the notes, under the Note. It has
+// its own field now (see PRACTICEHUB_FLAG_FIELDS), like the rest of
+// PracticeHub's Flags panel.
 export function practiceHubPatientNotes(row: CsvRow): string | null {
-  const parts = [row['Note'], row['Chief Complaint']].map((s) => s?.trim()).filter(Boolean)
-  return parts.length > 0 ? parts.join('\n\n---\n\n') : null
+  return row['Note']?.trim() || null
 }
+
+// PracticeHub's "Flags" panel, each into the field of the same name on the
+// patient's Clinical tab here. The column is what the CSV export calls it,
+// and what utils/practicehubApiRows.ts names it when reading 2.0's API.
+export const PRACTICEHUB_FLAG_FIELDS = [
+  ['chief_complaint', PRACTICEHUB_FLAG_COLUMNS.complaint],
+  ['diagnosis', PRACTICEHUB_FLAG_COLUMNS.diagnosis],
+  ['goals', PRACTICEHUB_FLAG_COLUMNS.goals],
+  ['red_flags', PRACTICEHUB_FLAG_COLUMNS.red_flags],
+  ['yellow_flags', PRACTICEHUB_FLAG_COLUMNS.yellow_flags],
+] as const
 
 /** Archived or deceased in PracticeHub. */
 export function practiceHubIsInactive(row: CsvRow): boolean {
@@ -235,6 +253,11 @@ export function practiceHubPatientFieldLabel(field: string, t: T): string {
     case 'do_not_contact': return t('Do not contact', 'No contactar')
     case 'tags': return t('Tags', 'Etiquetas')
     case 'phone': return t('Phone', 'Teléfono')
+    case 'chief_complaint': return t('Chief complaint', 'Motivo de consulta')
+    case 'diagnosis': return t('Diagnosis', 'Diagnóstico')
+    case 'goals': return t('Goals', 'Objetivos')
+    case 'red_flags': return t('Red flags', 'Red flags')
+    case 'yellow_flags': return t('Yellow flags', 'Yellow flags')
     default: return field
   }
 }
@@ -335,6 +358,16 @@ export function practiceHubPatientUpdate(
   if (incoming.national_id && !existing.national_id?.trim()) {
     updates.national_id = incoming.national_id
     diff.push({ field: 'national_id', from: blank(existing.national_id), to: incoming.national_id })
+  }
+
+  // The flags likewise only fill a blank field. The practitioner edits them
+  // here, on the Clinical tab, and what they wrote is newer than PracticeHub's.
+  for (const [field] of PRACTICEHUB_FLAG_FIELDS) {
+    const value = incoming[field]
+    if (value && !existing[field]?.trim()) {
+      updates[field] = value
+      diff.push({ field, from: blank(existing[field]), to: value })
+    }
   }
 
   // A patient matched by email only (e.g. created directly in QuiroFlow)
@@ -463,6 +496,8 @@ export function practiceHubPatientsDiff(rows: CsvRow[], existingPatients: Practi
       // here would leave them, so they stay out of recalls and campaigns.
       status: practiceHubIsInactive(row) ? 'inactive' : 'active',
       do_not_contact: (row['Status'] ?? '').trim().toLowerCase() === 'deceased',
+      // Null when blank: see created_at above.
+      ...Object.fromEntries(PRACTICEHUB_FLAG_FIELDS.map(([field, column]) => [field, row[column]?.trim() || null])),
     }
 
     if (!existing) {
@@ -549,6 +584,7 @@ export const planPatients: PracticeHubStepPlanner = async (ctx, snapshot): Promi
     referralSources,
     tagsByPatientNumber: practiceHubTagsByPatientNumber(v3Patients ?? []),
     governmentNumberById: practiceHubGovernmentNumbers(v3Patients ?? []),
+    flagsByPatientNumber: practiceHubFlagsByPatientNumber(v3Patients ?? []),
   })
   const numberCountries = practiceHubNumberCountries(phPatients)
   // The CSV's "Patient Number" holds a custom reference (DNI, passport) for
@@ -633,8 +669,8 @@ export const planPatients: PracticeHubStepPlanner = async (ctx, snapshot): Promi
       `Aún no están en tu equipo, así que estos pacientes quedan sin profesional habitual: ${unmatched.map((p) => `${p.name} (${p.patients})`).join(', ')}. Añádelos en Ajustes → Equipo con el mismo nombre y vuelve a leer.`,
     )] : []),
     ...(v3Patients ? [] : [t(
-      'Tags and the DNI/NIE (PracticeHub’s "Social security number") are only in the PracticeHub API. Save a PracticeHub API key in Settings > Import > Connection and read again to bring them.',
-      'Las etiquetas y el DNI/NIE (el «Número de la seguridad social» de PracticeHub) solo están en la PracticeHub API. Guarda una clave de la PracticeHub API en Ajustes > Importar > Conexión y vuelve a leer para traerlos.',
+      'Tags, the DNI/NIE (PracticeHub’s "Social security number") and the Flags (chief complaint, red and yellow flags…) are only in the PracticeHub API. Save a PracticeHub API key in Settings > Import > Connection and read again to bring them.',
+      'Las etiquetas, el DNI/NIE (el «Número de la seguridad social» de PracticeHub) y los Flags (motivo de consulta, red y yellow flags…) solo están en la PracticeHub API. Guarda una clave de la PracticeHub API en Ajustes > Importar > Conexión y vuelve a leer para traerlos.',
     )]),
     // A patient with no clinic is invisible on the main Patients list once
     // its clinic filter applies, with no error anywhere.

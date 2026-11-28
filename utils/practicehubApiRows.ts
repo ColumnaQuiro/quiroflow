@@ -85,6 +85,13 @@ export interface PHV3Patient {
   /** The "Social security number" box on the patient file: the DNI/NIE, for a Spanish clinic. Only 2.0 sends it. */
   government_number?: string | null
   tags?: { name: string }[] | null
+  /**
+   * The patient file's "Flags" panel: Chief Complaint, Diagnosis, Goals, Red
+   * Flags and Yellow Flags, as { key, label, value }. Classic's /patients
+   * lists the same five with every value empty (6,420 patients across six
+   * clinics on 28 Nov 2026, not one filled), so only 2.0 brings them.
+   */
+  custom_attributes?: { key?: string | null; label?: string | null; value?: string | null }[] | null
 }
 
 /** A Classic /appointments record, as far as the import reads it. */
@@ -214,7 +221,7 @@ export function practiceHubDefaultPractitionerId(defaults: PHApiPatient['default
 /** Patients in the shape of the CSV export's rows, keyed by PracticeHub's patient number. */
 export function practiceHubPatientRows(
   patients: PHApiPatient[],
-  lookups: { practitioners: PHNamed[]; referralSources: PHNamed[]; tagsByPatientNumber?: Map<string, string[]>; governmentNumberById?: Map<string, string> },
+  lookups: { practitioners: PHNamed[]; referralSources: PHNamed[]; tagsByPatientNumber?: Map<string, string[]>; governmentNumberById?: Map<string, string>; flagsByPatientNumber?: Map<string, PracticeHubFlags> },
 ): Row[] {
   const practitioners = byId(lookups.practitioners)
   const sources = byId(lookups.referralSources)
@@ -263,8 +270,52 @@ export function practiceHubPatientRows(
       'Sex': practiceHubSex(p.sex),
       'Status': text(p.patient_status).toLowerCase(),
       'Preferred Name': text(p.preferred_name),
+      ...practiceHubFlagColumns(lookups.flagsByPatientNumber?.get(patientNumber)),
     }
   })
+}
+
+// --- The "Flags" panel ------------------------------------------------------------
+//
+// PracticeHub's five system attributes, each the field of the same name on
+// the patient's Clinical tab here (components/patients/FlagsPanel.vue). Keyed
+// by the attribute's `key`, which is the same at every clinic; the label is
+// the clinic's language's and is not.
+
+/** The five, by the column the CSV export calls them. */
+export const PRACTICEHUB_FLAG_COLUMNS = {
+  complaint: 'Chief Complaint',
+  diagnosis: 'Diagnosis',
+  goals: 'Goals',
+  red_flags: 'Red Flags',
+  yellow_flags: 'Yellow Flags',
+} as const
+
+export type PracticeHubFlagKey = keyof typeof PRACTICEHUB_FLAG_COLUMNS
+export type PracticeHubFlags = Partial<Record<PracticeHubFlagKey, string>>
+
+/** Each patient's filled-in flags from PracticeHub 2.0's /patients, by patient number. Patients with none are left out. */
+export function practiceHubFlagsByPatientNumber(patients: Pick<PHV3Patient, 'patient_number' | 'custom_attributes'>[]): Map<string, PracticeHubFlags> {
+  const map = new Map<string, PracticeHubFlags>()
+  for (const p of patients) {
+    const number = text(p.patient_number)
+    if (!number) continue
+    const flags: PracticeHubFlags = {}
+    for (const attribute of p.custom_attributes ?? []) {
+      const key = text(attribute?.key) as PracticeHubFlagKey
+      const value = text(attribute?.value).trim()
+      if (key in PRACTICEHUB_FLAG_COLUMNS && value) flags[key] = value
+    }
+    if (Object.keys(flags).length) map.set(number, flags)
+  }
+  return map
+}
+
+/** A patient's flags as the CSV export's columns, '' for the ones not filled in. */
+function practiceHubFlagColumns(flags: PracticeHubFlags | undefined): Row {
+  const row: Row = {}
+  for (const [key, column] of Object.entries(PRACTICEHUB_FLAG_COLUMNS)) row[column] = flags?.[key as PracticeHubFlagKey] ?? ''
+  return row
 }
 
 /** Each patient's tags from PracticeHub 2.0's /patients, by patient number. Only 2.0 sends them. */

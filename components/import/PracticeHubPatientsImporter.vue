@@ -3,7 +3,7 @@ import { formatEur } from '~/utils/billing'
 import Papa from 'papaparse'
 import { shrinkImageForUpload } from '~/utils/imageShrink'
 import { planProfilePhotos, practiceHubPhotoPath, sniffImageType, type PracticeHubPhotoSource } from '~/utils/practicehubProfilePhotos'
-import { practiceHubGovernmentNumbers, practiceHubPatientNumberMap, practiceHubPatientRows, practiceHubTagsByPatientNumber, type PHApiPatient, type PHNamed, type PHV3Patient } from '~/utils/practicehubApiRows'
+import { practiceHubFlagsByPatientNumber, practiceHubGovernmentNumbers, practiceHubPatientNumberMap, practiceHubPatientRows, practiceHubTagsByPatientNumber, type PHApiPatient, type PHNamed, type PHV3Patient, type PracticeHubFlags } from '~/utils/practicehubApiRows'
 import {
   practiceHubBlank,
   practiceHubLanguageLabel,
@@ -81,9 +81,10 @@ const loadingFromApi = ref(false)
 const apiProgress = ref('')
 const tagsUnavailable = ref(false)
 
-// What only PracticeHub 2.0's /patients carries: each patient's tags, and the
-// "Social security number" a Spanish clinic keeps the DNI/NIE in.
-async function loadFromV3(): Promise<{ tagsByPatientNumber: Map<string, string[]>; governmentNumberById: Map<string, string> } | undefined> {
+// What only PracticeHub 2.0's /patients carries: each patient's tags, the
+// "Social security number" a Spanish clinic keeps the DNI/NIE in, and the
+// Flags panel (chief complaint, red and yellow flags…).
+async function loadFromV3(): Promise<{ tagsByPatientNumber: Map<string, string[]>; governmentNumberById: Map<string, string>; flagsByPatientNumber: Map<string, PracticeHubFlags> } | undefined> {
   const saved = await useStaffFetch<{ hasV3Key?: boolean }>('/api/import/practicehub-connection').catch(() => null)
   if (!saved?.hasV3Key) return undefined
   try {
@@ -91,6 +92,7 @@ async function loadFromV3(): Promise<{ tagsByPatientNumber: Map<string, string[]
     return {
       tagsByPatientNumber: practiceHubTagsByPatientNumber(patients),
       governmentNumberById: practiceHubGovernmentNumbers(patients),
+      flagsByPatientNumber: practiceHubFlagsByPatientNumber(patients),
     }
   } catch {
     return undefined
@@ -594,8 +596,8 @@ const fieldId = useId()
         </p>
         <p v-if="tagsUnavailable" class="mt-1 text-[12.5px] text-warning-text" data-cy="ph-patients-no-tags">
           {{ t(
-            'Tags are only in the PracticeHub API, so they are not included. Save the PracticeHub API key under Connection and read again to bring them.',
-            'Las etiquetas solo están en la PracticeHub API, así que no se incluyen. Guarda la clave de la PracticeHub API en Conexión y vuelve a leer para traerlas.',
+            'Tags and the Flags (chief complaint, red and yellow flags…) are only in the PracticeHub API, so they are not included. Save the PracticeHub API key under Connection and read again to bring them.',
+            'Las etiquetas y los Flags (motivo de consulta, red y yellow flags…) solo están en la PracticeHub API, así que no se incluyen. Guarda la clave de la PracticeHub API en Conexión y vuelve a leer para traerlos.',
           ) }}
         </p>
         <p v-if="unmatchedPractitioners.length > 0" class="mt-1 text-[12.5px] text-warning-text" data-cy="ph-patients-unmatched-practitioners">

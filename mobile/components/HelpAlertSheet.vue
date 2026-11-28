@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// "I need help in here", from the phone: the web's top-bar button
-// (components/team/AlertButton.vue) as a bottom sheet. Opening it is the
+// "I need help in here", from the phone -- the only place an alert is raised
+// since the web's top-bar button went (28 Nov 2026). Opening it is the
 // first tap and Send the second -- a false alarm pulls the whole team out of
 // their rooms -- and it goes to everyone, on every open screen and as a push
 // that ignores quiet hours (server/api/team-messages/send.post.ts).

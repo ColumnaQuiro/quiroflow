@@ -4233,6 +4233,18 @@ async function createRoom(opts: { accountId: string; clinicId: string; name: str
   return row as { id: string }
 }
 
+/** An "I need help" alert, as the phone app raises it (the web has no button for it since 28 Nov 2026). */
+async function raiseTeamAlert(opts: { accountId: string; senderId: string; body: string; clinicId?: string | null; roomId?: string | null }) {
+  const row = unwrap(
+    await admin
+      .from('team_messages')
+      .insert({ account_id: opts.accountId, sender_id: opts.senderId, kind: 'alert', body: opts.body, clinic_id: opts.clinicId ?? null, room_id: opts.roomId ?? null })
+      .select('id')
+      .single(),
+  )
+  return row as { id: string }
+}
+
 /** Every room of a clinic gone, as in a clinic that never set any up. */
 async function deleteRooms(opts: { clinicId: string }) {
   assertOk(await admin.from('calendar_resources').delete().eq('clinic_id', opts.clinicId))
@@ -5037,6 +5049,7 @@ export const dbTasks = {
   'db:createWaitlistEntry': createWaitlistEntry,
   'db:waitlistEntryById': waitlistEntryById,
   'db:createRoom': createRoom,
+  'db:raiseTeamAlert': raiseTeamAlert,
   'db:deleteRooms': deleteRooms,
   'db:setTeamMemberHours': setTeamMemberHours,
   'db:setRecallState': setRecallState,

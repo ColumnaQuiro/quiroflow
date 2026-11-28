@@ -6,7 +6,8 @@ import type { AppointmentStage } from './appointmentStage'
 // week view is 82 px wide and on a 15-minute visit is 26 px tall. Everything
 // cannot fit, so the details are ranked and the lowest-ranked go first:
 //
-//   1 name              always (week: initial + surname)
+//   1 name              always (week: the whole name, cut where the
+//                       column ends -- see the week branch below)
 //   1½ practitioner     whole-clinic tab only: their initials in their
 //                       colour. On that tab "whose visit is this" is the
 //                       first question, and the block had no other place
@@ -16,13 +17,13 @@ import type { AppointmentStage } from './appointmentStage'
 //                       time) -- at 71px, a week column split into rooms,
 //                       the badge beside the name cut "P. Mateu" to "P. Ma…"
 //   2 stage             always -- the border; the label only where it fits
-//   2½ re-exam visit    always -- an icon beside the name; the care plan's
+//                       (week: an icon for the in-clinic stages only)
+//   2½ re-exam visit    day: an icon beside the name; the care plan's
 //                       review is what the visit IS, so it outranks the money
-//   3 owes              always (day: the amount; week: a € dot)
+//   3 owes              always (day: the amount; week: the bottom strip)
 //   4 time·type·pract   day, two-line blocks; week: the time, if it fits
 //   5 bono left         day, two-line blocks
-//   6 forms pending     an icon beside the name; week: only where the
-//                       short name and the stage icon leave room for it
+//   6 forms pending     an icon beside the name; week: the bottom strip
 //   6½ no next visit    an icon beside the name (a calendar struck
 //                       through), only when it applies -- in the room or
 //                       done today with nothing booked after. It was a
@@ -30,18 +31,17 @@ import type { AppointmentStage } from './appointmentStage'
 //                       ladder, so it only ever showed on tall day blocks:
 //                       the moment to book the next visit went unflagged
 //                       in week view and on every 30-minute block. Week:
-//                       where the forms icon leaves room for it
+//                       the bottom strip
 //   7 clinical note     day; an icon beside the name
 //   8 moved count       day, two-line blocks
 //
 // Below WEEK_NARROW_BELOW_PX a week block is "narrow": a working week of a
 // clinic with seven rooms (six tables and a first-visit room) has to fit
 // forty sub-columns in a laptop's width, some 28px each, and a full week
-// fifty-six at some 20px. There nothing from 2 down fits beside the name, so
-// the block keeps only what it is read for: the patient (first name, or
-// initials where even that is cut), the practitioner as a stripe of their
-// colour down the left edge instead of the badge, and the two that are never
-// dropped -- the red flag and the € dot. The hover card has the rest.
+// fifty-six at some 20px. There the block keeps only what it is read for:
+// the patient's name, as far as it goes, the practitioner as a stripe of
+// their colour down the left edge instead of the badge, the red flag, and
+// the bottom strip. The hover card has the rest.
 //
 // Pure, so the ladder can be pinned in a spec without rendering anything --
 // the block measures itself and asks this what to draw.
@@ -97,7 +97,8 @@ export interface Ladder {
   /** Three lines in a block only just tall enough for them. */
   tight: boolean
   pill: 'none' | 'icon' | 'label'
-  owes: 'none' | 'inline' | 'meta' | 'dot'
+  /** 'strip': a segment of the week block's bottom strip. */
+  owes: 'none' | 'inline' | 'meta' | 'dot' | 'strip'
   meta: 'none' | 'time' | 'full'
   note: boolean
   forms: boolean
@@ -121,6 +122,9 @@ export interface Ladder {
   narrowName: string | null
   /** Tall enough that the detail row may wrap instead of dropping anything. */
   wrap: boolean
+  /** Week view: forms, "no next visit" and the money drawn as a strip of
+   *  colour along the bottom edge rather than icons beside the name. */
+  strip: boolean
 }
 
 /** Below this a block is a single line. */
@@ -177,96 +181,77 @@ const badgePx = (text: string | undefined) => (text ? 16 + Math.max(0, text.leng
 // The week detail line: the type square and its gap, then "09:30".
 const WEEK_SQUARE_PX = 14
 const WEEK_TIME_PX = 31
+// Checked in and not yet gone: drawn like a confirmed visit, so week view
+// keeps their stage icon.
+const IN_CLINIC_STAGES = new Set<AppointmentStage>(['arrived', 'withp', 'checkout'])
 
 export function blockLadder(input: LadderInput): Ladder {
   const week = input.density === 'week'
   const compact = input.height < (week && input.badgeText ? WEEK_BADGE_TWO_LINES_FROM_PX : COMPACT_BELOW_PX)
   // Completed needs no label: the muted fill already says so, and a pill on
-  // every past visit is the noise this redesign exists to remove. Confirmed in
-  // week view the same way -- it is the default, the other stages stand out
-  // against it.
-  const pillHidden = input.stage === 'completed' || (week && input.stage === 'confirmed')
+  // every past visit is the noise this redesign exists to remove.
+  const pillHidden = input.stage === 'completed'
   const badgeRoom = input.badgeText ? badgePx(input.badgeText) + GAP_PX : 0
 
-  if (week && input.width < WEEK_NARROW_BELOW_PX) {
-    const edgeTop = input.width < EDGE_TOP_BELOW_PX
-    const room = input.width - NARROW_INNER_PAD_PX - (input.badgeText && !edgeTop ? EDGE_PX : 0) - (input.redFlag ? WEEK_ICON_PX + 2 : 0)
+  if (week) {
+    // Week view is read for WHO is coming, so the name gets the line. It is
+    // printed whole -- first name, then both surnames -- and simply cut where
+    // the column ends: no "L. Gómez", no "…" (three dots cost a letter and a
+    // half, and "L. Gó…" in a 58px room column said nothing at all). Where it
+    // does not fit on one line and the block is tall enough, the first name
+    // takes a line and the surnames the next.
+    //
+    // Nothing else competes for that line any more. The stage is the
+    // border and fill (dashed, amber, struck, grey); the forms, "no next
+    // visit" and money flags are a strip of colour along the bottom edge
+    // (Ladder.strip), which costs the name nothing. Two things stay beside
+    // the name: the red flag, the one thing on the block about the patient's
+    // safety, and the in-clinic stages (arrived, with the practitioner, at
+    // checkout), whose looks are otherwise a confirmed visit's and which
+    // only ever apply to today's few visits. The re-exam marker is the
+    // hover card's: its pink type already sets the visit apart.
+    const narrow = input.width < WEEK_NARROW_BELOW_PX
+    const edgeTop = narrow && input.width < EDGE_TOP_BELOW_PX
+    const badge: Ladder['badge'] = !input.badgeText ? 'none' : narrow ? (edgeTop ? 'edge-top' : 'edge') : compact ? 'name' : 'meta'
+    const pill: Ladder['pill'] = !narrow && IN_CLINIC_STAGES.has(input.stage) ? 'icon' : 'none'
     const first = (input.firstName ?? '').trim()
     const last = (input.lastName ?? '').trim()
-    const fits = (s: string) => Math.ceil(s.length * WEEK_NAME_CHAR_PX) <= room
-    const initials = (first[0] ?? '') + (last[0] ?? '')
-    const twoLines = input.height >= NARROW_TWO_LINES_FROM_PX && !!first && !!last && fits(first)
-    const narrowName = twoLines ? null : first && fits(first) ? first : initials || input.nameText || ''
-    return {
-      compact: !twoLines,
-      shortName: false,
-      fullerName: null,
-      nameLines: twoLines ? [first, last] : null,
-      tight: twoLines,
-      pill: 'none',
-      owes: input.owes ? 'dot' : 'none',
-      meta: 'none',
-      forms: false,
-      note: false,
-      bono: false,
-      moved: false,
-      noNext: false,
-      marker: false,
-      badge: !input.badgeText ? 'none' : edgeTop ? 'edge-top' : 'edge',
-      wrap: false,
-      narrow: true,
-      narrowName,
-    }
-  }
-
-  if (week) {
-    // The short name is rank 1, so the forms icon only goes where it would
-    // not cut it: in practice a confirmed visit (no stage icon) in a column
-    // of 82px or more, or any visit in a wider one. The re-exam marker
-    // (rank 2½) is always drawn, so it takes its room first.
-    const lineRoom = input.width - WEEK_INNER_PAD_PX - (pillHidden ? 0 : 18 + GAP_PX) - (input.marker ? MARKER_PX + GAP_PX : 0) - (compact ? badgeRoom : 0)
-    const room = lineRoom - Math.ceil((input.nameText?.length ?? 8) * WEEK_NAME_CHAR_PX)
+    const full = first && last ? `${first} ${last}` : first || last || input.nameText || ''
+    const lineRoom =
+      input.width -
+      (narrow ? NARROW_INNER_PAD_PX + (badge === 'edge' ? EDGE_PX : 0) : WEEK_INNER_PAD_PX) -
+      (badge === 'name' ? badgeRoom : 0) -
+      (pill === 'icon' ? 18 + GAP_PX : 0) -
+      (input.redFlag ? WEEK_ICON_PX + 2 : 0)
+    const fitsOne = Math.ceil(full.length * WEEK_NAME_CHAR_PX) <= lineRoom
+    const threeLines = input.height >= WEEK_THREE_LINES_FROM_PX
+    // Two name lines need the height, and on the whole-clinic tab a line
+    // for the badge under them as well (it is never dropped).
+    const twoLinesTall = narrow ? input.height >= NARROW_TWO_LINES_FROM_PX : !compact && (threeLines || !input.badgeText)
+    const nameLines: Ladder['nameLines'] = !fitsOne && twoLinesTall && !!first && !!last ? [first, last] : null
     // Two lines: the badge leads the second, and the time keeps its place
     // beside it only where both fit.
     const timeFits = !input.badgeText || input.width - WEEK_INNER_PAD_PX - badgeRoom - WEEK_SQUARE_PX >= WEEK_TIME_PX
-    const forms = !!input.forms && room >= FORMS_PX
-    const noNext = input.noNext && room - (forms ? FORMS_PX + GAP_PX : 0) >= NO_NEXT_PX
-    // The icons are decided against the short name, as they always were, and
-    // the name then takes what is left: first name and both surnames where
-    // the column has the room, first name and first surname where it has
-    // less. Two patients called Laura are told apart by either.
-    const iconsPx = (input.redFlag ? WEEK_ICON_PX + GAP_PX : 0) + (forms ? FORMS_PX + GAP_PX : 0) + (noNext ? NO_NEXT_PX + GAP_PX : 0)
-    const fullerName = fullerPatientNames(input.firstName, input.lastName).find((n) => n !== input.nameText && Math.ceil(n.length * WEEK_NAME_CHAR_PX) <= lineRoom - iconsPx) ?? null
-    // Where neither fits -- a day split into room columns leaves a block
-    // some 70px, and "L. Gómez" itself was cut to "L. Gó…" there -- the name
-    // takes two lines: the first name, then the surnames. The time keeps its
-    // line under them from WEEK_THREE_LINES_FROM_PX; in the few blocks
-    // shorter than that and still not one-line it gives way, the name being
-    // rank 1 -- unless the practitioner badge is on that line, which always
-    // stays, and then the name stays as it was.
-    const threeLines = input.height >= WEEK_THREE_LINES_FROM_PX
-    const first = (input.firstName ?? '').trim()
-    const last = (input.lastName ?? '').trim()
-    const nameLines: Ladder['nameLines'] = !compact && !fullerName && !!first && !!last && (threeLines || !input.badgeText) ? [first, last] : null
     return {
-      compact,
-      shortName: !fullerName && !nameLines,
-      fullerName,
+      compact: narrow ? !nameLines : compact,
+      shortName: false,
+      fullerName: nameLines ? null : full,
       nameLines,
-      tight: !!nameLines && threeLines && input.height < WEEK_THREE_LINES_ROOMY_FROM_PX,
-      pill: pillHidden ? 'none' : 'icon',
-      owes: input.owes ? 'dot' : 'none',
-      meta: compact || !timeFits || (nameLines && !threeLines) ? 'none' : 'time',
-      forms,
+      tight: narrow ? !!nameLines : !!nameLines && threeLines && input.height < WEEK_THREE_LINES_ROOMY_FROM_PX,
+      pill,
+      owes: input.owes ? 'strip' : 'none',
+      meta: narrow || compact || !timeFits || (nameLines && !threeLines) ? 'none' : 'time',
+      forms: !!input.forms,
       note: false,
       bono: false,
       moved: false,
-      noNext,
-      marker: !!input.marker,
-      badge: !input.badgeText ? 'none' : compact ? 'name' : 'meta',
+      noNext: input.noNext,
+      marker: false,
+      badge,
       wrap: false,
-      narrow: false,
+      narrow,
       narrowName: null,
+      strip: !!input.forms || input.noNext || input.owes,
     }
   }
 
@@ -295,7 +280,7 @@ export function blockLadder(input: LadderInput): Ladder {
   const note = input.note && line1 >= NOTE_PX + GAP_PX
 
   if (compact) {
-    return { compact, shortName: false, fullerName: null, nameLines: null, tight: false, pill, owes: input.owes ? 'inline' : 'none', meta: 'none', forms, note, bono: false, moved: false, noNext, marker, badge: input.badgeText ? 'name' : 'none', wrap: false, narrow: false, narrowName: null }
+    return { compact, shortName: false, fullerName: null, nameLines: null, tight: false, pill, owes: input.owes ? 'inline' : 'none', meta: 'none', forms, note, bono: false, moved: false, noNext, marker, badge: input.badgeText ? 'name' : 'none', wrap: false, narrow: false, narrowName: null, strip: false }
   }
 
   const wrap = input.height >= WRAP_FROM_PX
@@ -323,7 +308,7 @@ export function blockLadder(input: LadderInput): Ladder {
   const bono = take(input.bono, textPx(input.bonoText ?? 'Bono 00/00', 14))
   const moved = take(input.moved > 0, MOVED_PX)
 
-  return { compact, shortName: false, fullerName: null, nameLines: null, tight: false, pill, owes: input.owes ? 'meta' : 'none', meta, forms, note, bono, moved, noNext, marker, badge: input.badgeText ? 'name' : 'none', wrap, narrow: false, narrowName: null }
+  return { compact, shortName: false, fullerName: null, nameLines: null, tight: false, pill, owes: input.owes ? 'meta' : 'none', meta, forms, note, bono, moved, noNext, marker, badge: input.badgeText ? 'name' : 'none', wrap, narrow: false, narrowName: null, strip: false }
 }
 
 // "de la Fuente Ruiz" starts with a surname of three words, not one.

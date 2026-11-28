@@ -6,7 +6,7 @@ import { todayAt } from '../../support/calendar'
 // then shared out the width down to a floor of 76px. A clinic with six tables
 // and a first-visit room still needed 3,040px at that floor and saw under two
 // days at a time. The floor is now 18px: a laptop always shows the whole
-// week, and a narrow block keeps the patient's first name or initials.
+// week, and a narrow block prints as much of the patient's name as fits.
 
 function rooms(account: { accountId: string; clinicId: string }, n: number) {
   cy.task('db:deleteRooms', { clinicId: account.clinicId })
@@ -47,11 +47,13 @@ describe('The week view on a laptop screen', () => {
       cy.get('[data-cy=grid-scroller] [data-cal-col]', { timeout: 30000 }).should('have.length', 56)
       fitsSideways()
       cy.get('[data-cy=appt-block] [aria-label*="Ana Estrecha"]').should('exist')
-      // Narrow: the first name or the initials, whole -- never "A…".
+      // Narrow: the name itself, first name first, cut where the column
+      // ends -- never initials, never "A…" (the dots cost what a letter
+      // and a half would show).
       cy.get('[data-cy=appt-block] [data-cy=appt-block-name]').should(($n) => {
         const el = $n[0]!
-        expect(['Ana', 'AE'], 'the name it prints').to.include(el.textContent!.trim())
-        expect(el.scrollWidth, 'not cut').to.be.at.most(el.clientWidth + 1)
+        expect(['Ana Estrecha', 'Ana'], 'the name it prints').to.include(el.textContent!.trim())
+        expect(getComputedStyle(el).textOverflow, 'cut, not ellipsised').to.equal('clip')
       })
     })
   })

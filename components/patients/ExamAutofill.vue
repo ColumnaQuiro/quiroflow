@@ -159,9 +159,15 @@ function touch() {
   else autosave.changed()
 }
 
-/** Writes the note now, typed in or not: "Sign" commits what is on screen. */
-function save() {
-  return autosave.saveNowForced()
+/**
+ * Writes the note now, typed in or not: "Sign" commits what is on screen.
+ * Resolves false when the write failed -- the engine never rejects, it marks
+ * itself 'error' and retries -- so a caller about to close this pane can
+ * leave it open, with the failure on screen, instead of hiding it.
+ */
+async function save(): Promise<boolean> {
+  await autosave.saveNowForced()
+  return autosave.state.value !== 'error'
 }
 
 // Pulls the patient's most recent note from a different appointment and

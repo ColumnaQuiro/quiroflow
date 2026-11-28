@@ -286,6 +286,28 @@ async function selectAppointment(appointment: AppointmentRow) {
     await supabase.from('appointments').update({ flow_with_practitioner_at: now }).eq('id', appointment.id)
   }
 }
+// Signed and completed: the visit closes and the day's list comes back,
+// with this one now ticked off and who is next beside it -- the way
+// PracticeHub returns to its day view. Staying on the note after signing
+// left nothing to say the patient had been dealt with but the autosave's
+// "Saved".
+// A read-only calendar signs without completing, and the view has already
+// said so; only a completed visit gets its own toast.
+const { showToast } = useToast()
+function closeFinishedVisit(completed: boolean) {
+  const a = selectedAppointment.value
+  if (!a) return
+  selectedAppointment.value = null
+  listOpen.value = false
+  if (completed) {
+    const name = privacyMode.value ? '' : patientName(a)
+    showToast(name ? t(`${name}: visit completed`, `${name}: visita completada`) : t('Visit completed', 'Visita completada'), 'success')
+  }
+  // Below lg the page itself scrolls, and the note was long: start the list
+  // from its top rather than wherever the sign button was.
+  if (!isLg.value) window.scrollTo({ top: 0 })
+}
+
 // The panel needs a round trip or two before it can open, so the button says
 // it heard the click; and only the last visit asked for may open, or a slow
 // answer for an earlier click opens the wrong patient's panel.
@@ -569,7 +591,14 @@ onMounted(() => warmChunks(() => [
                   two-surname name lost its second surname at 372px, and the
                   surname is what tells two Lucías apart. -->
                   <span class="flex items-start gap-2">
-                    <span class="min-w-0 flex-1 break-words text-[13.5px] font-[560] leading-snug text-ink-900" :class="{ 'blur-sm select-none': privacyMode }">{{ patientName(a) }}</span>
+                    <!-- Completed: crossed off the day, as on PracticeHub, so
+                    what is left stands out from what is done. -->
+                    <span
+                      class="min-w-0 flex-1 break-words text-[13.5px] font-[560] leading-snug"
+                      :class="[a.status === 'completed' && selectedAppointment?.id !== a.id ? 'text-ink-muted2 line-through' : 'text-ink-900', { 'blur-sm select-none': privacyMode }]"
+                      data-cy="worklist-name"
+                      >{{ patientName(a) }}</span
+                    >
                     <UiPill v-if="nextUp?.id === a.id && selectedAppointment?.id !== a.id" tone="brand" class="shrink-0 whitespace-nowrap">{{ t('Next', 'Siguiente') }}</UiPill>
                     <UiPill v-else :tone="statusTone(a.status)" dot class="shrink-0 whitespace-nowrap">{{ stageIndex(a) >= 3 && a.status === 'booked' ? stageName(a) : statusLabel(a.status) }}</UiPill>
                   </span>
@@ -690,6 +719,7 @@ onMounted(() => warmChunks(() => [
           :visit-line="visitLineOf(selectedAppointment)"
           :pinned-patient="!isLg"
           @charted="refreshDay"
+          @done="closeFinishedVisit"
         />
 
         <!-- Nobody open: who is next, then what the day still needs. All

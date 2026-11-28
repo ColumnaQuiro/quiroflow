@@ -62,7 +62,34 @@ describe('My Day visit notes', () => {
             expect(rows[0]!.body).to.include('Adjusted: L5 L/R · Sacrum R')
             expect(rows[0]!.body).to.include('Weekly plan, reassess at visit 6.')
           })
+
+          // Signed and completed, the visit closes and the day's list comes
+          // back with it crossed off, rather than staying on the note.
+          cy.get('[data-cy=soap-subjective]').should('not.exist')
+          cy.contains('Iris Molina: visit completed').should('be.visible')
+          cy.get('[data-cy=myday-worklist]').should('have.attr', 'data-folded', 'false')
+          cy.contains('[data-cy=worklist-name]', 'Iris Molina').should('have.class', 'line-through')
+          cy.task('db:appointmentById', { appointmentId: today.id }).its('status').should('eq', 'completed')
         })
+      })
+    })
+  })
+
+  it('stays open on the note when signing could not save it', () => {
+    cy.seedStaffAccount().then((account) => {
+      cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Nora', lastName: 'Sinred' }).then((patient) => {
+        cy.task('db:createAppointment', { accountId: account.accountId, clinicId: account.clinicId, patientId: patient.id, practitionerId: account.teamMemberId, startsAt: todayAt(12, 0) })
+        cy.intercept({ url: '**/rest/v1/visit_notes*', method: /^(POST|PATCH)$/ }, { statusCode: 500, body: { message: 'down' } }).as('noteSave')
+        cy.login(account.email, account.password)
+        cy.visit('/practitioner')
+        cy.contains('li:not([data-cy=needs-confirming-row])', 'Nora Sinred', { timeout: 20000 }).click()
+        cy.get('[data-cy=soap-subjective]').type('Pain 4/10.')
+        cy.get('[data-cy=myday-sign]').click()
+        cy.wait('@noteSave')
+        // Closing it would hide the one thing still to do.
+        cy.contains("The note couldn't be saved yet").should('be.visible')
+        cy.get('[data-cy=soap-subjective]').should('have.value', 'Pain 4/10.')
+        cy.contains('visit completed').should('not.exist')
       })
     })
   })

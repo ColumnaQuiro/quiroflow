@@ -1668,7 +1668,8 @@
   "Send {0}": "Enviar {0}",
   "Patients whose language is {0} read this version. It started as a copy of the Spanish: write over it. The cover, video and tags are shared.": "Os pacientes com idioma {0} leem esta versão. Começa como cópia do espanhol: escreva por cima. A capa, o vídeo e as etiquetas são comuns.",
   "The {0} that come with QuiroFlow also suggest articles from the reason for visit; yours group and filter the library.": "As {0} da QuiroFlow também sugerem leituras conforme o motivo da consulta; as vossas agrupam e filtram a biblioteca.",
-  "Sent {0} times.": "Enviada {0} vezes."
+  "Sent {0} times.": "Enviada {0} vezes.",
+  "{0}: visit completed": "{0}: visita concluída"
  },
  "s": {
   " (half day)": " (meio dia)",
@@ -11223,6 +11224,8 @@
   "Articles and videos for your patients, with formatted text, images and other languages. Practitioners send them from the patient's record (Clinical › Reading); they arrive in the patient's app, or by email or a link without it. The ones you make visible to all are in every patient's app and portal, under Habits and advice.": "Leituras e vídeos para os seus pacientes, com texto formatado, imagens e outros idiomas. Enviam-se a partir da ficha (Clínico › Leituras) e chegam à app do paciente ou, se não a tiver, por email ou com uma ligação. As que tornar visíveis para todos aparecem na app e no portal de cada paciente, em «Hábitos e conselhos».",
   "Filter by tag": "Filtrar por etiqueta",
   "Choose an image (JPG, PNG, WebP or GIF).": "Escolha uma imagem (JPG, PNG, WebP ou GIF).",
-  "Up to 20 MB per image.": "Até 20 MB por imagem."
+  "Up to 20 MB per image.": "Até 20 MB por imagem.",
+  "The note couldn't be saved yet. It's still open: check the connection and sign again.": "A nota ainda não foi guardada. Continua aberta: verifique a ligação e assine de novo.",
+  "Visit completed": "Visita concluída"
  }
 }

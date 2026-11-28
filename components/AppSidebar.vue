@@ -11,8 +11,6 @@ const store = useAccountStore()
 const supabase = useSupabaseClient()
 const t = useT()
 
-const { preference: langPreference } = useLang()
-const helpCentreUrl = computed(() => (langPreference.value === 'es' ? 'https://learn.quiroflow.com/es' : 'https://learn.quiroflow.com'))
 const referFriendsOpen = ref(false)
 
 const clinicMenuOpen = ref(false)
@@ -166,7 +164,6 @@ function activeRowClass(active: boolean) {
 
 // The same 24-unit line drawings as the nav items (useSidebarNavItems.ts).
 const FOOTER_ICONS = {
-  help: 'M3.5 12a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0 -17 0zM9.5 9.5a2.5 2.5 0 0 1 4.9.7c0 1.7-2.4 2-2.4 3.6M12 17h.01',
   refer: 'M4.5 9h15v3.5h-15zM5.5 12.5V20h13v-7.5M12 9v11M12 9c-1.6-3.6-5.3-3.9-4.9-1.5.3 1.3 2.6 1.5 4.9 1.5zM12 9c1.6-3.6 5.3-3.9 4.9-1.5-.3 1.3-2.6 1.5-4.9 1.5z',
   settings: 'M4 7.5h9M17 7.5h3M4 16.5h3M11 16.5h9M13 7.5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0zM7 16.5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z',
   // The chevron is added in the template: it points the way the click goes.
@@ -211,6 +208,33 @@ onUnmounted(() => {
   document.removeEventListener('click', onDocumentClick)
 })
 
+// Collapsed to icons, each one's name shows beside it the moment the pointer
+// is on it. It was the browser's own title tooltip, which waits about a second
+// and a half, so finding a page meant parking on every icon in turn. One
+// floating label for the whole column, placed from the hovered element and
+// teleported out: the nav scrolls, and anything absolute inside it was
+// clipped at its edge.
+const tip = ref<{ text: string; top: number; left: number } | null>(null)
+function showTip(e: Event) {
+  if (!collapsed.value) return
+  const el = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-tip]')
+  const text = el?.dataset.tip
+  if (!el || !text) {
+    tip.value = null
+    return
+  }
+  const r = el.getBoundingClientRect()
+  tip.value = { text, top: r.top + r.height / 2, left: r.right + 8 }
+}
+function hideTip(e: Event) {
+  // Moving between an item and its own icon is not leaving it.
+  const to = (e as MouseEvent).relatedTarget as HTMLElement | null
+  const from = (e.target as HTMLElement | null)?.closest('[data-tip]')
+  if (from && to && from.contains(to)) return
+  tip.value = null
+}
+watch([collapsed, () => route.fullPath], () => (tip.value = null))
+
 // Below the lg breakpoint the sidebar is an off-canvas drawer (opened via
 // the top bar's hamburger button) instead of a permanent column -- a phone
 // doesn't have the width to spare for it at any collapsed/expanded size.
@@ -251,6 +275,11 @@ onUnmounted(() => navObserver?.disconnect())
     :data-ready="hydrated ? 'true' : undefined"
     class="fixed inset-y-0 left-0 z-40 flex w-[260px] shrink-0 flex-col bg-surface-sidebar border-r border-line transition-transform duration-200 print:hidden lg:static lg:z-auto lg:translate-x-0"
     :class="[props.open ? 'translate-x-0' : '-translate-x-full', collapsed ? 'lg:w-[60px] touch:lg:w-[68px]' : 'lg:w-[236px]']"
+    @mouseover="showTip"
+    @mouseout="hideTip"
+    @focusin="showTip"
+    @focusout="tip = null"
+    @click="tip = null"
   >
     <div class="flex items-center gap-[9px] px-4 pb-3 pt-4" :class="{ 'justify-center px-0': collapsed }">
       <div class="flex h-6 w-6 items-center justify-center rounded-ctlSm bg-brand">
@@ -284,7 +313,7 @@ onUnmounted(() => navObserver?.disconnect())
             store.clinics.length > 1 ? 'hover:border-line-controlHover' : 'cursor-default',
           ]"
           :aria-label="collapsed || store.clinics.length > 1 ? t(`Clinic: ${store.currentClinic?.name ?? ''}`, `Clínica: ${store.currentClinic?.name ?? ''}`) : undefined"
-          :title="collapsed ? store.currentClinic?.name : undefined"
+          :data-tip="collapsed && !clinicMenuOpen ? store.currentClinic?.name : undefined"
           :aria-haspopup="store.clinics.length > 1 ? 'menu' : undefined"
           :aria-expanded="store.clinics.length > 1 ? clinicMenuOpen : undefined"
           @click="store.clinics.length > 1 && (clinicMenuOpen = !clinicMenuOpen)"
@@ -320,7 +349,7 @@ onUnmounted(() => navObserver?.disconnect())
     </div>
 
     <div class="relative flex min-h-0 flex-1 flex-col">
-      <nav ref="navRef" :aria-label="t('Main', 'Principal')" class="flex flex-1 flex-col gap-3.5 overflow-y-auto px-3 pb-3 pt-0.5" :class="{ 'items-center gap-2 px-1.5': collapsed }" @scroll.passive="measureNav">
+      <nav ref="navRef" :aria-label="t('Main', 'Principal')" class="flex flex-1 flex-col gap-3.5 overflow-y-auto px-3 pb-3 pt-0.5" :class="{ 'items-center gap-2 px-1.5': collapsed }" @scroll.passive="measureNav(); tip = null">
         <div v-for="(group, gi) in visibleGroups" :key="group.id" class="flex flex-col gap-0.5" :class="{ 'items-center': collapsed }" :data-cy="`nav-group-${group.id}`">
           <button
             v-if="!collapsed"
@@ -359,7 +388,7 @@ onUnmounted(() => navObserver?.disconnect())
               ]"
               :aria-current="isActive(item.to, item.exact) ? 'page' : undefined"
               :aria-label="collapsed ? itemName(item) : undefined"
-              :title="collapsed ? itemName(item) : undefined"
+              :data-tip="collapsed ? itemName(item) : undefined"
             >
               <SidebarIcon :path="item.icon" :active="isActive(item.to, item.exact)" />
               <template v-if="!collapsed">
@@ -377,27 +406,16 @@ onUnmounted(() => navObserver?.disconnect())
           </template>
         </div>
 
-        <div class="flex flex-col gap-0.5" :class="{ 'items-center': collapsed }">
-          <div v-if="!collapsed" class="px-[9px] py-1 text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint">{{ t('Help & Support', 'Ayuda y soporte') }}</div>
-          <div v-else class="mb-1 h-px w-6 bg-line" aria-hidden="true" />
-          <a
-            :href="helpCentreUrl"
-            target="_blank"
-            rel="noopener"
-            class="flex items-center gap-1.5 rounded-ctlSm text-[13.5px] text-ink-600 hover:bg-surface-sidebarHover"
-            :class="collapsed ? 'h-9 w-9 justify-center touch:h-11 touch:w-11' : 'h-8 w-full px-1.5 touch:h-11'"
-            :aria-label="collapsed ? t('Help Centre', 'Centro de ayuda') : undefined"
-            :title="collapsed ? t('Help Centre', 'Centro de ayuda') : undefined"
-          >
-            <SidebarIcon :path="FOOTER_ICONS.help" />
-            <span v-if="!collapsed" class="flex-1">{{ t('Help Centre', 'Centro de ayuda') }}</span>
-          </a>
+        <!-- No Help Centre link here any more (28 Nov): the column is for the
+             clinic's work. -->
+        <div class="flex flex-col gap-0.5" :class="collapsed ? 'items-center' : 'border-t border-line pt-2'">
+          <div v-if="collapsed" class="mb-1 h-px w-6 bg-line" aria-hidden="true" />
           <button
             type="button"
             class="flex items-center gap-1.5 rounded-ctlSm text-[13.5px] text-ink-600 hover:bg-surface-sidebarHover"
             :class="collapsed ? 'h-9 w-9 justify-center touch:h-11 touch:w-11' : 'h-8 w-full px-1.5 touch:h-11'"
             :aria-label="collapsed ? t('Refer Your Friends!', '¡Recomienda a tus amigos!') : undefined"
-            :title="collapsed ? t('Refer Your Friends!', '¡Recomienda a tus amigos!') : undefined"
+            :data-tip="collapsed ? t('Refer Your Friends!', '¡Recomienda a tus amigos!') : undefined"
             @click="referFriendsOpen = true"
           >
             <SidebarIcon :path="FOOTER_ICONS.refer" />
@@ -432,7 +450,7 @@ onUnmounted(() => navObserver?.disconnect())
         ]"
         :aria-current="isActive('/settings') ? 'page' : undefined"
         :aria-label="collapsed ? t('Settings', 'Ajustes') : undefined"
-        :title="collapsed ? t('Settings', 'Ajustes') : undefined"
+        :data-tip="collapsed ? t('Settings', 'Ajustes') : undefined"
       >
         <SidebarIcon :path="FOOTER_ICONS.settings" :active="isActive('/settings')" />
         <span v-if="!collapsed" class="flex-1">{{ t('Settings', 'Ajustes') }}</span>
@@ -445,7 +463,7 @@ onUnmounted(() => navObserver?.disconnect())
         :class="collapsed ? 'h-9 w-9 justify-center touch:h-11 touch:w-11' : 'h-8 w-full px-1.5 touch:h-11'"
         :aria-label="collapsed ? t('Expand sidebar', 'Expandir barra lateral') : undefined"
         :aria-expanded="!collapsed"
-        :title="collapsed ? t('Expand sidebar', 'Expandir barra lateral') : undefined"
+        :data-tip="collapsed ? t('Expand sidebar', 'Expandir barra lateral') : undefined"
         @click="toggleCollapsed"
       >
         <SidebarIcon :path="FOOTER_ICONS.collapse + (collapsed ? 'M13.5 10l2 2-2 2' : 'M15.5 10l-2 2 2 2')" />
@@ -454,5 +472,14 @@ onUnmounted(() => navObserver?.disconnect())
     </div>
 
     <ReferFriendsModal v-if="referFriendsOpen" @close="referFriendsOpen = false" />
+    <Teleport to="body">
+      <div
+        v-if="tip && collapsed"
+        role="tooltip"
+        class="pointer-events-none fixed z-[60] -translate-y-1/2 whitespace-nowrap rounded-ctlSm bg-ink-900 px-2 py-1 text-[12px] font-medium text-surface shadow-popover"
+        :style="{ top: `${tip.top}px`, left: `${tip.left}px` }"
+        data-cy="sidebar-tip"
+      >{{ tip.text }}</div>
+    </Teleport>
   </aside>
 </template>

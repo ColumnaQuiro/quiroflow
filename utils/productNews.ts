@@ -69,6 +69,18 @@ export const NEWS_AREAS: Record<NewsArea, NewsText> = {
 // Any order: sorted newest first below.
 const ENTRIES: NewsEntry[] = [
   {
+    id: 'calendar-unprocessed',
+    date: '2026-11-28',
+    kind: 'improvement',
+    area: 'calendar',
+    title: ['Unprocessed visits, counted on the calendar', 'Citas sin procesar, contadas en el calendario'],
+    body: [
+      'A processed visit (closed with its charge or bono recorded) is now struck through, and each day says how many are left unprocessed, without opening the cash shift. Click any count over a day to light up those visits.',
+      'Una cita procesada (cerrada con su cobro o su bono) sale tachada, y cada día dice cuántas quedan sin procesar, sin abrir la caja. Pulsa cualquier contador de un día para resaltar esas citas.',
+    ],
+    where: { label: ['Calendar', 'Calendario'], to: '/calendar' },
+  },
+  {
     id: 'blind-spot',
     date: '2026-11-26',
     kind: 'new',

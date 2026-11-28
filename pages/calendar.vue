@@ -3,7 +3,7 @@ import { formatEur, formatTime } from '~/utils/billing'
 import type { BusinessHours, DayHoursRow } from '~/utils/businessHours'
 import { dateKeyFor, dayHoursOn, dayKeyFor, hasBusinessHoursConfigured, hoursKnownOn, outsideWorkingHours, practitionerHoursAt, practitionerWindowsForDay, practitionerWindowsOn, unionWorkingWindows, windowsForDay, withDayHours, withinWindows } from '~/utils/businessHours'
 import type { AppointmentTypeOverride } from '~/utils/appointmentOverrides'
-import { appointmentStage, matchesFilter, needsNextBookingFlag, pendingFormsFlag, STAGE_FILTERS, stageCounts, type AppointmentStage, type StageFilter } from '~/utils/appointmentStage'
+import { appointmentStage, isProcessedVisit, isUnprocessedVisit, matchesFilter, needsNextBookingFlag, pendingFormsFlag, STAGE_FILTERS, stageCounts, type AppointmentStage, type StageFilter } from '~/utils/appointmentStage'
 import { practitionerBadgeLabels, shortPatientName } from '~/utils/appointmentBlock'
 import { bonoForVisit, type VisitPayment } from '~/utils/visitPayment'
 import { visitPaymentsFromRows, type VisitPaymentRows } from '~/composables/useVisitPayments'
@@ -1629,6 +1629,17 @@ function stageOf(appt: AppointmentRow): AppointmentStage {
   return appointmentStage(appt, appt._class ? null : reminderSettings.value)
 }
 
+// Whether the visit's charge is recorded (a receipt or a bono session); null
+// until the range's payment details have arrived.
+function chargedOf(appt: AppointmentRow): boolean | null {
+  const payment = visitPaymentById.value[appt.id]
+  if (!payment) return null
+  return payment.kind !== 'none' && payment.kind !== 'void'
+}
+function unprocessedOf(appt: AppointmentRow): boolean {
+  return !appt.deleted_at && !appt._class && isUnprocessedVisit(stageOf(appt), appt.ends_at, chargedOf(appt), now.value)
+}
+
 function firstName(full: string | null | undefined) {
   return (full ?? '').trim().split(/\s+/)[0] || null
 }
@@ -1675,6 +1686,7 @@ function buildBlockView(appt: AppointmentRow): BlockView {
     lastName: appt.patients?.last_name?.trim(),
     stage,
     deleted: !!appt.deleted_at,
+    processed: !appt.deleted_at && isProcessedVisit(stage, chargedOf(appt)),
     arrivedAt: appt.checked_in_at ? formatTime(appt.checked_in_at) : null,
     timeLabel: formatTime(appt.starts_at),
     typeName: appt.appointment_types?.name ?? null,
@@ -1693,18 +1705,33 @@ function buildBlockView(appt: AppointmentRow): BlockView {
   }
 }
 
-// The counts row's toggle. One at a time: it answers "show me who is X", and
+// The counts' toggle. One at a time: it answers "show me who is X", and
 // everything else dims rather than disappears, so the day keeps its shape.
+// A day header's count ("3 sin confirmar" over Tuesday) narrows it to that
+// day; the footer's chips cover everything on screen.
 const stageFilter = ref<StageFilter | null>(null)
+const stageFilterDay = ref<string | null>(null)
 function isDimmed(appt: AppointmentRow) {
-  return !!stageFilter.value && !matchesFilter(stageFilter.value, stageOf(appt), owesCents(appt.patient_id))
+  if (!stageFilter.value) return false
+  if (stageFilterDay.value && toDateKey(new Date(appt.starts_at)) !== stageFilterDay.value) return true
+  return !matchesFilter(stageFilter.value, stageOf(appt), owesCents(appt.patient_id), unprocessedOf(appt))
 }
-function toggleStageFilter(f: StageFilter) {
-  stageFilter.value = stageFilter.value === f ? null : f
+function toggleStageFilter(f: StageFilter, day: Date | null = null) {
+  const dayKey = day ? toDateKey(day) : null
+  const same = stageFilter.value === f && stageFilterDay.value === dayKey
+  stageFilter.value = same ? null : f
+  stageFilterDay.value = same ? null : dayKey
+}
+function clearStageFilter() {
+  stageFilter.value = null
+  stageFilterDay.value = null
+}
+function isDayFilter(f: StageFilter, day: Date) {
+  return stageFilter.value === f && stageFilterDay.value === toDateKey(day)
 }
 
 function countsFor(rows: AppointmentRow[]) {
-  return stageCounts(rows.filter((a) => !a.deleted_at).map((a) => ({ stage: stageOf(a), patientId: a.patient_id, owesCents: owesCents(a.patient_id) })))
+  return stageCounts(rows.filter((a) => !a.deleted_at).map((a) => ({ stage: stageOf(a), patientId: a.patient_id, owesCents: owesCents(a.patient_id), unprocessed: unprocessedOf(a) })))
 }
 // The row above the grid covers what the grid shows: the day in Day view,
 // the visible days otherwise.
@@ -1718,7 +1745,7 @@ const countChips = computed(() =>
     key: f,
     n: rangeCounts.value.counts[f],
     label: f === 'owes' ? `${filterLabel(f)} · ${formatEur(rangeCounts.value.owedCents)}` : filterLabel(f),
-  })).filter((c) => c.n > 0 || stageFilter.value === c.key),
+  })).filter((c) => c.n > 0 || (stageFilter.value === c.key && !stageFilterDay.value)),
 )
 /** The words after the bold total: "citas hoy". */
 const countsNoun = computed(() => {
@@ -1728,15 +1755,25 @@ const countsNoun = computed(() => {
   return today ? `${noun} ${t('today', 'hoy')}` : noun
 })
 const dayHeaderCountsByDay = computed(() => {
-  const byDay = new Map<string, { unconfirmed: number; owe: number }>()
+  const byDay = new Map<string, { unconfirmed: number; owe: number; unprocessed: number }>()
   for (const [key, rows] of appointmentsByDay.value) {
     const c = countsFor(rows).counts
-    byDay.set(key, { unconfirmed: c.pending, owe: c.owes })
+    byDay.set(key, { unconfirmed: c.pending, owe: c.owes, unprocessed: c.unprocessed })
   }
   return byDay
 })
 function dayHeaderCounts(day: Date) {
-  return dayHeaderCountsByDay.value.get(toDateKey(day)) ?? { unconfirmed: 0, owe: 0 }
+  return dayHeaderCountsByDay.value.get(toDateKey(day)) ?? { unconfirmed: 0, owe: 0, unprocessed: 0 }
+}
+/** A week day header's counts, as buttons: "3 sin confirmar · 2 sin procesar · 1 deben". */
+function dayHeaderItems(day: Date) {
+  const c = dayHeaderCounts(day)
+  const items: { key: StageFilter; n: number; cls: string; label: string }[] = [
+    { key: 'pending', n: c.unconfirmed, cls: 'text-warning-text', label: t(`${c.unconfirmed} unconfirmed`, `${c.unconfirmed} sin confirmar`) },
+    { key: 'unprocessed', n: c.unprocessed, cls: 'text-ink-700', label: t(`${c.unprocessed} unprocessed`, `${c.unprocessed} sin procesar`) },
+    { key: 'owes', n: c.owe, cls: 'text-danger-text', label: t(`${c.owe} owe`, `${c.owe} deben`) },
+  ]
+  return items.filter((i) => i.n > 0 || isDayFilter(i.key, day))
 }
 
 // Equal-width column positioning for an overlapping block: each lane gets
@@ -3360,7 +3397,10 @@ const rangeIncludesToday = computed(() => {
 // visit, so it can go up and read the row, until another visit is hovered or
 // the row's × is pressed.
 const { wide: calendarWide, toggleWide: toggleCalendarWide } = useCalendarWide()
-const showMonthStrip = computed(() => calendarWide.value && viewMode.value !== 'month' && !isPhone.value)
+// Shown expanded or not: with the full menu it is the only way to see when a
+// hovered patient comes back without opening anything, and a clinic that
+// never presses "Expand" lost it entirely.
+const showMonthStrip = computed(() => viewMode.value !== 'month' && !isPhone.value)
 const stripRange = computed<[Date, Date]>(() => {
   if (viewMode.value === 'day') return [anchorDate.value, anchorDate.value]
   const days = visibleWeekDays.value
@@ -3555,7 +3595,7 @@ function showNowLineOn(day: Date) {
         data-cy="calendar-wide"
         :aria-pressed="calendarWide"
         :aria-label="t('Expand calendar', 'Ampliar calendario')"
-        :title="calendarWide ? t('Back to the full menu', 'Volver al menú completo') : t('Expand the calendar: fold the menu and show the month', 'Ampliar el calendario: plegar el menú y ver el mes')"
+        :title="calendarWide ? t('Back to the full menu', 'Volver al menú completo') : t('Expand the calendar: fold the menu', 'Ampliar el calendario: plegar el menú')"
         class="hidden h-8 shrink-0 items-center gap-1.5 rounded-ctl border px-2 text-[12.5px] font-medium lg:flex touch:h-11"
         :class="calendarWide ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-500 hover:border-line-controlHover hover:bg-surface-subtle'"
         @click="toggleCalendarWide"
@@ -4202,14 +4242,25 @@ function showNowLineOn(day: Date) {
                     <span class="text-[12.5px] font-medium" :class="isSameDate(day, new Date()) ? 'text-brand-text' : 'text-ink-900'">{{ day.getDate() }}</span>
                     <button v-if="!readOnly" type="button" :aria-label="t('New appointment on this day', 'Nueva cita este día')" :title="t('New appointment on this day', 'Nueva cita este día')" class="absolute right-0.5 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-ctlSm text-ink-faint hover:bg-surface-subtle hover:text-brand-text touch:after:absolute touch:after:-inset-2.5 touch:after:content-['']" @click.stop="openCreateModalForDay(day)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" class="h-3 w-3"><path stroke-linecap="round" d="M12 5v14M5 12h14" /></svg></button>
                   </div>
-                  <!-- Per-day counts: the two that need someone to act. -->
-                  <div class="flex h-[18px] items-center justify-center gap-2 border-b border-line text-[11px] text-ink-muted" data-cy="day-header-counts" :class="isSameDate(day, new Date()) ? 'bg-brand-tintDeep' : ''">
+                  <!-- Per-day counts: the ones that need someone to act. Each is a
+                       filter for that day: pressing it dims everything else on
+                       screen, so its visits are the ones left standing. -->
+                  <div class="flex h-[18px] items-center justify-center gap-0.5 overflow-hidden border-b border-line text-[11px] text-ink-muted" data-cy="day-header-counts" :class="isSameDate(day, new Date()) ? 'bg-brand-tintDeep' : ''">
                     <UiSkeleton v-if="loading" class="h-2.5 w-16 rounded-ctlSm" />
                     <template v-else>
-                      <template v-for="c in [dayHeaderCounts(day)]" :key="`c-${toDateKey(day)}`">
-                        <span v-if="c.unconfirmed > 0" class="inline-flex items-center gap-1 text-warning-text"><span class="h-1.5 w-1.5 rounded-full bg-warning-accent" />{{ t(`${c.unconfirmed} unconfirmed`, `${c.unconfirmed} sin confirmar`) }}</span>
-                        <span v-if="c.owe > 0" class="inline-flex items-center gap-1 text-danger-text"><span class="h-1.5 w-1.5 rounded-full bg-danger-text" />{{ t(`${c.owe} owe`, `${c.owe} deben`) }}</span>
-                      </template>
+                      <button
+                        v-for="item in dayHeaderItems(day)"
+                        :key="item.key"
+                        type="button"
+                        class="inline-flex min-w-0 items-center gap-1 whitespace-nowrap rounded-[4px] px-1 leading-[16px] hover:bg-surface-subtle"
+                        :class="[item.cls, isDayFilter(item.key, day) ? 'bg-brand-tint font-semibold shadow-[inset_0_0_0_1px_rgb(var(--color-brand))]' : '']"
+                        :aria-pressed="isDayFilter(item.key, day)"
+                        :title="item.label"
+                        :data-cy="`day-header-filter-${item.key}`"
+                        @click.stop="toggleStageFilter(item.key, day)"
+                      >
+                        <span class="h-1.5 w-1.5 shrink-0 rounded-full" :class="FILTER_DOT_CLASS[item.key]" aria-hidden="true" /><span class="truncate">{{ item.label }}</span>
+                      </button>
                     </template>
                   </div>
                   <div v-if="hasRooms" class="flex h-[26px] border-b border-line">
@@ -4486,9 +4537,9 @@ function showNowLineOn(day: Date) {
             :key="c.key"
             type="button"
             :data-cy="`day-filter-${c.key}`"
-            :aria-pressed="stageFilter === c.key"
+            :aria-pressed="stageFilter === c.key && !stageFilterDay"
             class="flex h-[26px] shrink-0 items-center gap-1.5 rounded-pill border px-2.5 text-[12.5px] transition-colors touch:h-11"
-            :class="stageFilter === c.key ? 'border-brand bg-brand-tint text-brand-text shadow-[inset_0_0_0_0.5px_rgb(var(--color-brand))]' : 'border-line-control bg-surface text-ink-700 hover:border-line-controlHover'"
+            :class="stageFilter === c.key && !stageFilterDay ? 'border-brand bg-brand-tint text-brand-text shadow-[inset_0_0_0_0.5px_rgb(var(--color-brand))]' : 'border-line-control bg-surface text-ink-700 hover:border-line-controlHover'"
             @click="toggleStageFilter(c.key)"
           >
             <span class="h-[7px] w-[7px] shrink-0 rounded-full" :class="FILTER_DOT_CLASS[c.key]" aria-hidden="true" />
@@ -4499,7 +4550,7 @@ function showNowLineOn(day: Date) {
             type="button"
             data-cy="day-filter-clear"
             class="h-[26px] shrink-0 rounded-pill px-2.5 text-[12.5px] font-medium text-brand-text hover:bg-brand-tint touch:h-11"
-            @click="stageFilter = null"
+            @click="clearStageFilter"
           >
             {{ t('Show all', 'Ver todas') }}
           </button>

@@ -25,8 +25,9 @@ describe('The expanded calendar', () => {
       cy.login(account.email, account.password)
       // The full week, so today is on screen whichever day this runs.
       cy.visit('/calendar', { onBeforeLoad: (win) => win.localStorage.setItem('quiroflow-calendar-view-mode', 'week') })
-      cy.get('[data-cy=calendar-month-strip]').should('not.exist')
+      // The month row is there with the full menu too, not only expanded.
       cy.get('[data-collapsed]').should('have.attr', 'data-collapsed', 'false')
+      cy.get('[data-cy=calendar-month-strip]').should('be.visible')
 
       cy.get('[data-cy=calendar-wide]').click()
       cy.get('[data-cy=calendar-wide]').should('have.attr', 'aria-pressed', 'true')
@@ -47,7 +48,7 @@ describe('The expanded calendar', () => {
       // The sidebar's own button opens it again, and that ends the expanded view.
       cy.get('[data-collapsed] button[aria-label="Expand sidebar"]').click()
       cy.get('[data-collapsed]').should('have.attr', 'data-collapsed', 'false')
-      cy.get('[data-cy=calendar-month-strip]').should('not.exist')
+      cy.get('[data-cy=calendar-month-strip]').should('be.visible')
     })
   })
 

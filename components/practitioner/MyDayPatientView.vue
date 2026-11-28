@@ -19,7 +19,9 @@ interface Appointment {
 // flags, the notes history and the files) is now either in that rail or on a
 // tab, so the note is what fills the screen.
 const props = defineProps<{ appointment: Appointment; rooms?: RoomOption[]; visitLine?: string; pinnedPatient?: boolean }>()
-const emit = defineEmits<{ charted: [] }>()
+// `done`: the visit is finished (signed, and completed where this role can
+// complete it), and My Day closes it -- see signAndComplete.
+const emit = defineEmits<{ charted: []; done: [completed: boolean] }>()
 
 const supabase = useSupabaseClient()
 const t = useT()
@@ -30,7 +32,7 @@ const { showToast } = useToast()
 // this view just drives it (save on "Sign & complete", populate on "Copy
 // last note") via the methods it exposes.
 const examRef = ref<{
-  save: () => Promise<void>
+  save: () => Promise<boolean>
   copyLastNote: () => Promise<void>
   setListingLine: (line: string) => void
   bringSection: (section: 'Subjective' | 'Objective' | 'Action' | 'Plan' | 'Note', text: string) => void
@@ -118,9 +120,26 @@ async function signAndComplete() {
   // The two failures are told apart, because "try again" is only true of one
   // of them: an error is the request failing, and retrying can work; no row
   // changed is the database refusing this person, and retrying never will.
+  //
+  // Done, the visit closes and My Day goes back to the day's list, where it
+  // now shows as completed -- as PracticeHub does. It used to stay open on
+  // the note with only the autosave's "Saved" to show for it, so nothing
+  // said the patient had been dealt with. Anything short of done stays open,
+  // with the failure on screen: closing a note whose save failed would hide
+  // the one thing that needs doing.
+  const noteUnsaved = () =>
+    showToast(t("The note couldn't be saved yet. It's still open: check the connection and sign again.", 'La nota aún no se ha podido guardar. Sigue abierta: revisa la conexión y vuelve a firmar.'), 'error', 8000)
+  // Nothing mounted is nothing unsaved.
+  const saveNote = async () => (await examRef.value?.save()) ?? true
+  let done = false
+  let completed = false
   try {
     if (readOnlyCalendar.value) {
-      await examRef.value?.save()
+      if (!(await saveNote())) {
+        noteUnsaved()
+        return
+      }
+      done = true
       showToast(
         t(
           'Note signed. Your role has a read-only calendar, so the front desk marks the visit complete. To change that: Settings › Roles & Permissions.',
@@ -132,8 +151,9 @@ async function signAndComplete() {
       return
     }
     const { data: changed, error } = await supabase.from('appointments').update({ status: 'completed' }).eq('id', props.appointment.id).select('id')
-    await examRef.value?.save()
-    if (error) showToast(t("The note is saved, but the visit couldn't be marked complete. Try again.", 'La nota está guardada, pero no se ha podido completar la visita. Inténtalo de nuevo.'), 'error', 6000)
+    const saved = await saveNote()
+    if (!saved) noteUnsaved()
+    else if (error) showToast(t("The note is saved, but the visit couldn't be marked complete. Try again.", 'La nota está guardada, pero no se ha podido completar la visita. Inténtalo de nuevo.'), 'error', 6000)
     else if (!changed?.length)
       showToast(
         t(
@@ -143,9 +163,11 @@ async function signAndComplete() {
         'error',
         8000,
       )
+    else done = completed = true
   } finally {
     signing.value = false
     emit('charted')
+    if (done) emit('done', completed)
   }
 }
 

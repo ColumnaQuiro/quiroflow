@@ -13,7 +13,7 @@ import {
   type PracticeHubPatientsDiffOptions,
 } from '../../utils/practicehubImport/patients'
 import type { PracticeHubImportContext, PracticeHubSnapshot } from '../../utils/practicehubImport/types'
-import { practiceHubFlagsByPatientNumber, practiceHubGovernmentNumbers, practiceHubPatientRows, practiceHubTagsByPatientNumber } from '../../utils/practicehubApiRows'
+import { practiceHubFlagsById, practiceHubGovernmentNumbers, practiceHubPatientRows, practiceHubTagsById } from '../../utils/practicehubApiRows'
 
 // The Patients step of the PracticeHub import, shared by the browser screen
 // and the server sync. The pure rules first, then the server planner against
@@ -219,11 +219,11 @@ describe('archived and deceased patients', () => {
 describe('tags', () => {
   const rowsFor = (tags: string[]) => practiceHubPatientRows(
     [{ id: 1, patient_number: '202400007', first_name: 'Lucía', last_name: 'Demo' }],
-    { practitioners: [], referralSources: [], tagsByPatientNumber: practiceHubTagsByPatientNumber([{ patient_number: 202400007, tags: tags.map((name) => ({ name })) }]) },
+    { practitioners: [], referralSources: [], tagsById: practiceHubTagsById([{ id: 1, tags: tags.map((name) => ({ name })) }]) },
   )
 
-  it('are read from PracticeHub 2.0 by patient number', () => {
-    const map = practiceHubTagsByPatientNumber([{ patient_number: ' 7 ', tags: [{ name: ' VIP ' }, { name: '' }] }, { patient_number: '8', tags: [] }, { patient_number: null, tags: [{ name: 'x' }] }])
+  it('are read from PracticeHub 2.0 by PracticeHub id', () => {
+    const map = practiceHubTagsById([{ id: 7, tags: [{ name: ' VIP ' }, { name: '' }] }, { id: '8', tags: [] }, { id: '', tags: [{ name: 'x' }] }])
     expect([...map]).toEqual([['7', ['VIP']]])
     expect(practiceHubPatientsDiff(rowsFor(['VIP', '2X3 1X6']), [], diffOptions()).toImport[0].patient.tags).toEqual(['VIP', '2X3 1X6'])
   })
@@ -242,16 +242,36 @@ describe('the Flags panel', () => {
     .map((key) => ({ category: 'clinical', field_type: 'textarea', key, label: key, value: values[key] ?? '' }))
   const rowsFor = (values: Record<string, string>) => practiceHubPatientRows(
     [{ id: 1, patient_number: '202400007', first_name: 'Lucía', last_name: 'Demo', note: 'Prefiere por la tarde' }],
-    { practitioners: [], referralSources: [], flagsByPatientNumber: practiceHubFlagsByPatientNumber([{ patient_number: 202400007, custom_attributes: attributes(values) }]) },
+    { practitioners: [], referralSources: [], flagsById: practiceHubFlagsById([{ id: 1, custom_attributes: attributes(values) }]) },
   )
 
-  it('are read from PracticeHub 2.0 by patient number, leaving out patients with none', () => {
-    const map = practiceHubFlagsByPatientNumber([
-      { patient_number: ' 7 ', custom_attributes: attributes({ complaint: ' Lumbalgia\ndesde enero ', red_flags: 'Anticoagulado' }) },
-      { patient_number: '8', custom_attributes: attributes({}) },
-      { patient_number: '9', custom_attributes: [{ key: 'something_else', value: 'x' }] },
+  it('are read from PracticeHub 2.0 by PracticeHub id, leaving out patients with none', () => {
+    const map = practiceHubFlagsById([
+      { id: 7, custom_attributes: attributes({ complaint: ' Lumbalgia\ndesde enero ', red_flags: 'Anticoagulado' }) },
+      { id: '8', custom_attributes: attributes({}) },
+      { id: '9', custom_attributes: [{ key: 'something_else', value: 'x' }] },
     ])
     expect([...map]).toEqual([['7', { complaint: 'Lumbalgia\ndesde enero', red_flags: 'Anticoagulado' }]])
+  })
+
+  // 2.0's patient_number is the custom reference when a patient has one --
+  // 75 patients brought over from AutoChiro all read "From AutoChiro" -- while
+  // Classic has the real number. Joined by number, every one of them lost its
+  // flags and tags; joined by id, each keeps its own.
+  it('reach patients whose 2.0 patient number is a shared custom reference', () => {
+    const classic = [
+      { id: 501, patient_number: '202600035', custom_reference: 'From AutoChiro', first_name: 'Ana', last_name: 'Demo' },
+      { id: 502, patient_number: '202600036', custom_reference: 'From AutoChiro', first_name: 'Bea', last_name: 'Demo' },
+    ]
+    const v3 = [
+      { id: 501, patient_number: 'From AutoChiro', tags: [{ name: 'Embarazo' }], custom_attributes: attributes({ complaint: 'Cervicalgia' }) },
+      { id: 502, patient_number: 'From AutoChiro', tags: [{ name: 'VIP' }], custom_attributes: attributes({ complaint: 'Lumbalgia', red_flags: 'Anticoagulada' }) },
+    ]
+    const rows = practiceHubPatientRows(classic, { practitioners: [], referralSources: [], tagsById: practiceHubTagsById(v3), flagsById: practiceHubFlagsById(v3) })
+    expect(rows.map((r) => [r['Patient Number'], r['Tags'], r['Chief Complaint'], r['Red Flags']])).toEqual([
+      ['202600035', 'Embarazo', 'Cervicalgia', ''],
+      ['202600036', 'VIP', 'Lumbalgia', 'Anticoagulada'],
+    ])
   })
 
   it('go into the fields of the same name on a new patient, not into the notes', () => {

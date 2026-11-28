@@ -81,6 +81,12 @@ export interface PHApiAddress {
  */
 export interface PHV3Patient {
   id: number | string
+  /**
+   * NOT the patient number for every patient: 2.0 sends the custom reference
+   * here when the patient has one, where Classic sends the real number. At one
+   * clinic 75 patients moved over from AutoChiro all read "From AutoChiro".
+   * Join the two APIs by `id`, which is the same in both.
+   */
   patient_number?: string | number | null
   /** The "Social security number" box on the patient file: the DNI/NIE, for a Spanish clinic. Only 2.0 sends it. */
   government_number?: string | null
@@ -221,7 +227,9 @@ export function practiceHubDefaultPractitionerId(defaults: PHApiPatient['default
 /** Patients in the shape of the CSV export's rows, keyed by PracticeHub's patient number. */
 export function practiceHubPatientRows(
   patients: PHApiPatient[],
-  lookups: { practitioners: PHNamed[]; referralSources: PHNamed[]; tagsByPatientNumber?: Map<string, string[]>; governmentNumberById?: Map<string, string>; flagsByPatientNumber?: Map<string, PracticeHubFlags> },
+  // Everything from 2.0 is looked up by PracticeHub id, never by patient
+  // number: 2.0's patient_number is the custom reference when there is one.
+  lookups: { practitioners: PHNamed[]; referralSources: PHNamed[]; tagsById?: Map<string, string[]>; governmentNumberById?: Map<string, string>; flagsById?: Map<string, PracticeHubFlags> },
 ): Row[] {
   const practitioners = byId(lookups.practitioners)
   const sources = byId(lookups.referralSources)
@@ -261,7 +269,7 @@ export function practiceHubPatientRows(
       'Email Marketing': flag(marketing?.email),
       'Default Practitioner': nameOf(practitioners.get(practiceHubDefaultPractitionerId(p.default_practitioners))),
       'Referral Source': referral,
-      'Tags': (lookups.tagsByPatientNumber?.get(patientNumber) ?? []).join(', '),
+      'Tags': (lookups.tagsById?.get(text(p.id)) ?? []).join(', '),
       'Government Number': lookups.governmentNumberById?.get(text(p.id)) ?? '',
       'Address': address.address,
       'Postcode': address.postalCode,
@@ -270,7 +278,7 @@ export function practiceHubPatientRows(
       'Sex': practiceHubSex(p.sex),
       'Status': text(p.patient_status).toLowerCase(),
       'Preferred Name': text(p.preferred_name),
-      ...practiceHubFlagColumns(lookups.flagsByPatientNumber?.get(patientNumber)),
+      ...practiceHubFlagColumns(lookups.flagsById?.get(text(p.id))),
     }
   })
 }
@@ -294,19 +302,19 @@ export const PRACTICEHUB_FLAG_COLUMNS = {
 export type PracticeHubFlagKey = keyof typeof PRACTICEHUB_FLAG_COLUMNS
 export type PracticeHubFlags = Partial<Record<PracticeHubFlagKey, string>>
 
-/** Each patient's filled-in flags from PracticeHub 2.0's /patients, by patient number. Patients with none are left out. */
-export function practiceHubFlagsByPatientNumber(patients: Pick<PHV3Patient, 'patient_number' | 'custom_attributes'>[]): Map<string, PracticeHubFlags> {
+/** Each patient's filled-in flags from PracticeHub 2.0's /patients, by PracticeHub id. Patients with none are left out. */
+export function practiceHubFlagsById(patients: Pick<PHV3Patient, 'id' | 'custom_attributes'>[]): Map<string, PracticeHubFlags> {
   const map = new Map<string, PracticeHubFlags>()
   for (const p of patients) {
-    const number = text(p.patient_number)
-    if (!number) continue
+    const id = text(p.id)
+    if (!id) continue
     const flags: PracticeHubFlags = {}
     for (const attribute of p.custom_attributes ?? []) {
       const key = text(attribute?.key) as PracticeHubFlagKey
       const value = text(attribute?.value).trim()
       if (key in PRACTICEHUB_FLAG_COLUMNS && value) flags[key] = value
     }
-    if (Object.keys(flags).length) map.set(number, flags)
+    if (Object.keys(flags).length) map.set(id, flags)
   }
   return map
 }
@@ -318,13 +326,13 @@ function practiceHubFlagColumns(flags: PracticeHubFlags | undefined): Row {
   return row
 }
 
-/** Each patient's tags from PracticeHub 2.0's /patients, by patient number. Only 2.0 sends them. */
-export function practiceHubTagsByPatientNumber(patients: Pick<PHV3Patient, 'patient_number' | 'tags'>[]): Map<string, string[]> {
+/** Each patient's tags from PracticeHub 2.0's /patients, by PracticeHub id. Only 2.0 sends them. */
+export function practiceHubTagsById(patients: Pick<PHV3Patient, 'id' | 'tags'>[]): Map<string, string[]> {
   const map = new Map<string, string[]>()
   for (const p of patients) {
-    const number = text(p.patient_number)
+    const id = text(p.id)
     const tags = (p.tags ?? []).map((tag) => text(tag?.name)).filter(Boolean)
-    if (number && tags.length) map.set(number, tags)
+    if (id && tags.length) map.set(id, tags)
   }
   return map
 }

@@ -3,7 +3,7 @@ import { formatEur } from '~/utils/billing'
 import { countryByCode } from '~/utils/countries'
 import { nationalIdAnswer } from '~/utils/docFields'
 import { LANGUAGES } from '~/utils/languages'
-import { PRACTICEHUB_FLAG_COLUMNS, practiceHubFlagsByPatientNumber, practiceHubGovernmentNumbers, practiceHubPatientNumberMap, practiceHubPatientRows, practiceHubTagsByPatientNumber, practiceHubUtc, type PHApiPatient, type PHNamed, type PHV3Patient } from '~/utils/practicehubApiRows'
+import { PRACTICEHUB_FLAG_COLUMNS, practiceHubFlagsById, practiceHubGovernmentNumbers, practiceHubPatientNumberMap, practiceHubPatientRows, practiceHubTagsById, practiceHubUtc, type PHApiPatient, type PHNamed, type PHV3Patient } from '~/utils/practicehubApiRows'
 import { practiceHubList, type PracticeHubPlan, type PracticeHubStepPlanner } from '~/utils/practicehubImport/types'
 
 // The Patients step of the PracticeHub import: who to create, who to update
@@ -582,9 +582,9 @@ export const planPatients: PracticeHubStepPlanner = async (ctx, snapshot): Promi
   const rows = practiceHubPatientRows(phPatients, {
     practitioners,
     referralSources,
-    tagsByPatientNumber: practiceHubTagsByPatientNumber(v3Patients ?? []),
+    tagsById: practiceHubTagsById(v3Patients ?? []),
     governmentNumberById: practiceHubGovernmentNumbers(v3Patients ?? []),
-    flagsByPatientNumber: practiceHubFlagsByPatientNumber(v3Patients ?? []),
+    flagsById: practiceHubFlagsById(v3Patients ?? []),
   })
   const numberCountries = practiceHubNumberCountries(phPatients)
   // The CSV's "Patient Number" holds a custom reference (DNI, passport) for

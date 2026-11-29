@@ -1,4 +1,4 @@
-import { SEEDED_PRACTITIONER, openNewAppointmentPanel } from '../../support/calendar'
+import { SEEDED_PRACTITIONER, assertDayGridShows, openNewAppointmentPanel } from '../../support/calendar'
 
 describe('Reschedule mode (cross-week move)', () => {
   it('moves an appointment to a different week via Reschedule button + slot click, not drag', () => {
@@ -68,11 +68,16 @@ describe('Reschedule mode (cross-week move)', () => {
         // It's now on this (one-week-later) day...
         cy.contains('Alice Anderson').should('be.visible')
 
-        // ...and gone from the original day, seven days back.
+        // ...and gone from the original day, seven days back. Gone as a visit:
+        // the slot it left keeps a faded "Moved to ..." marker
+        // (rescheduled-markers.cy.ts), so "the name is nowhere" only ever
+        // passed when this ran before the range's moves had loaded.
         for (let i = 0; i < 7; i++) {
           cy.get('[aria-label="Previous"]').click()
         }
-        cy.contains('Alice Anderson').should('not.exist')
+        assertDayGridShows(new Date())
+        cy.contains('[data-cy=moved-away-marker]', 'Alice Anderson').should('contain.text', 'Moved to')
+        cy.contains('[data-cy=appt-block]', 'Alice Anderson').should('not.exist')
       })
     })
   })

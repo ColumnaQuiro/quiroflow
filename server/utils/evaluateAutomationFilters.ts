@@ -329,11 +329,14 @@ async function atomFiltersMatch(supabase: any, patientId: string, filters: Autom
   const needsPatient =
     filters.age_min !== undefined || filters.age_max !== undefined || filters.has_email !== undefined || filters.has_phone !== undefined || !!filters.marketing_channels_any?.length
   if (needsPatient) {
-    const { data: p } = await supabase.from('patients').select('date_of_birth, email, phone, marketing_channels').eq('id', patientId).maybeSingle()
+    const { data: p } = await supabase.from('patients').select('date_of_birth, email, has_phone, marketing_channels').eq('id', patientId).maybeSingle()
     if (!p) return false
     if ((filters.age_min !== undefined || filters.age_max !== undefined) && !ageMatches(p.date_of_birth, filters.age_min, filters.age_max, new Date())) return false
     if (filters.has_email !== undefined && !!String(p.email ?? '').trim() !== filters.has_email) return false
-    if (filters.has_phone !== undefined && !!String(p.phone ?? '').trim() !== filters.has_phone) return false
+    // The phone lives in patient_contact_numbers; has_phone is kept from it by a
+    // trigger (0061). This used to read patients.phone, which 0007 dropped:
+    // the select failed and age, contact and consent filters never matched.
+    if (filters.has_phone !== undefined && !!p.has_phone !== filters.has_phone) return false
     if (filters.marketing_channels_any?.length && !((p.marketing_channels ?? []) as string[]).some((c) => filters.marketing_channels_any!.includes(c))) return false
   }
 

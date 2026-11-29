@@ -1,4 +1,6 @@
 import { fireLeadStageTrigger, firePatientTrigger } from '~/server/utils/automationTriggers'
+import { legacyFiltersToRules } from '~/utils/audienceRules'
+import { audienceRuleIds } from '~/server/utils/audienceRuleIds'
 import { triggerTagMatches } from '~/utils/automationTriggerMatch'
 import { eventDelayMinutes, isUpcomingVisitAtom, ruleAtom } from '~/utils/automationTrigger'
 import {
@@ -1631,7 +1633,13 @@ export async function enrolDueSegments(supabase: any, origin: string, now = new 
       // builder says so before it is on).
       const named = await namedRecipients(supabase, segment)
       if (named) candidates = candidates.filter((p: Candidate) => named.has(p.id))
-      const matches = (p: { id: string }) => (named ? Promise.resolve(true) : ruleFiltersMatch(supabase, p.id, segment.filters))
+      // The filters as conditions, answered by the one SQL evaluator
+      // (audience_rule_ids) for the whole account at once -- the same answer
+      // the live count gives. A filter with no condition yet keeps the old
+      // per-patient check rather than being dropped.
+      const converted = named ? null : legacyFiltersToRules(segment.filters)
+      const matchedIds = converted && converted.unconverted.length === 0 && candidates.length ? await audienceRuleIds(supabase, rule.account_id, converted.rules) : null
+      const matches = (p: { id: string }) => (named ? Promise.resolve(true) : matchedIds ? Promise.resolve(matchedIds.has(p.id)) : ruleFiltersMatch(supabase, p.id, segment.filters))
       // A recall rule leaves out whoever the Recalls queue has parked --
       // Posponer, Descartar, a "Más adelante" reply -- as the live count does.
       if (candidates.length && respectsRecallQueue(segment.filters, Boolean(rule.is_marketing))) {

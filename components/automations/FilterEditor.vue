@@ -17,6 +17,8 @@ const props = defineProps<{
   appointmentContext: boolean
   /** The trigger, for the filters only some moments offer ("Still unpaid" for an invoice). */
   atom?: TriggerAtom | null
+  /** Filters not offered for adding (a row already in use still shows, to be read and removed). */
+  hiddenKeys?: FilterKey[]
   testPrefix?: string
 }>()
 const emit = defineEmits<{ 'update:modelValue': [value: Record<string, any>] }>()
@@ -30,7 +32,8 @@ const offered = computed(() =>
   FILTERS.filter((f) => (props.mode === 'segment' ? f.segment : f.appointment ? props.appointmentContext : true))
     .filter((f) => !f.moments || f.moments.includes(momentKey.value))
     .filter((f) => !(f.noAppointment && props.mode === 'trigger' && props.appointmentContext))
-    .filter((f) => !used.value.includes(f.key)),
+    .filter((f) => !used.value.includes(f.key))
+    .filter((f) => !props.hiddenKeys?.includes(f.key)),
 )
 const intOrUndefined = (raw: string) => (raw.trim() === '' ? undefined : Math.max(0, Math.round(Number(raw) || 0)))
 const visitNumber = computed(() => (props.modelValue.visit_number && typeof props.modelValue.visit_number === 'object' ? props.modelValue.visit_number : { first: true, every: 0 }))

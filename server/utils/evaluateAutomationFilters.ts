@@ -1,3 +1,4 @@
+import { eventConditions } from '~/utils/audienceRules'
 import { carePlanOverdueDays } from '~/utils/carePlanOverdue'
 import { ageMatches, visitNumberMatches, type VisitNumberFilter } from '~/utils/automationTrigger'
 import { answeredAReminderAmong } from '~/server/utils/reminderAnswers'
@@ -9,6 +10,8 @@ import { asAudienceRefs, audienceFilterMatches, needsAudienceMembership, needsVi
 // endpoint and the birthday cron task both need to evaluate the same way
 // before running a rule's actions.
 export interface AutomationFilters {
+  /** Conditions on the patient (utils/audienceRules.ts), answered by audience_rule_ids for this one patient. */
+  rules?: unknown
   // appointment_type_id (singular) is the legacy shape, still read from rules
   // saved before multi-select existed -- appointment_type_ids (plural) is
   // what the UI writes now. A rule matches if the appointment's type is *any*
@@ -279,6 +282,21 @@ export async function ruleFiltersMatch(
     if ((count ?? 0) === 0) return false
   }
 
+
+  // The conditions on the patient (the same editor and evaluator as a group
+  // send), asked last: one query whatever they say. A failed read matches
+  // nobody -- a message held back is recoverable, one sent is not.
+  const rules = eventConditions(filters.rules)
+  if (rules) {
+    const { data: who } = await supabase.from('patients').select('account_id').eq('id', patientId).maybeSingle()
+    if (!who) return false
+    const { data: hit, error } = await supabase.rpc('audience_rule_ids', { p_account: who.account_id, p_rules: rules, p_patient: patientId })
+    if (error) {
+      console.error('[automations] "only if" conditions could not be read', error.message)
+      return false
+    }
+    if (!(hit ?? []).length) return false
+  }
   return true
 }
 

@@ -29,6 +29,8 @@ describe('Settings, regrouped', () => {
       cy.get('[data-cy="messages-settings"][data-ready="true"]')
       cy.get('#settings-sections p').then(($groups) => {
         expect($groups.toArray().map((g) => g.textContent?.trim())).to.deep.equal([
+          // Integrations, on its own at the top (29 Nov 2026).
+          'Connections',
           'Clinic',
           'Scheduling',
           'For your patients',

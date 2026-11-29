@@ -165,9 +165,20 @@ watch(
   { immediate: true },
 )
 
-// "Load a segment": the saved list or segment the send goes to, picked here.
+// The audience tools (components/automations/AudienceTools.vue): every
+// patient, the export, save as a segment and "Load a segment" with its
+// use-as-is / copy-its-conditions choice. Their buttons are this toolbar's;
+// the component brings the dialogs.
+const audienceTools = ref<{ open: (tool: 'table' | 'export' | 'save' | 'load') => void } | null>(null)
 function loadSaved() {
-  setWho('saved')
+  audienceTools.value?.open('load')
+}
+// A patch from the tools: the mode on screen follows what it names -- the
+// segment itself ("use it as it is"), or its conditions copied as filters.
+function applyAudience(patch: Record<string, any>) {
+  if (patch.audience) whoChoice.value = 'saved'
+  else if (patch.filters) whoChoice.value = 'filters'
+  setSegment(patch)
 }
 
 // What starts it, in a line, at the top of the entry panel -- edited in step 2.
@@ -439,7 +450,11 @@ const subjects = computed(() => TRIGGER_SUBJECTS)
         <div class="grid grid-cols-2 gap-1.5" role="toolbar" :aria-label="t('Audience', 'Audiencia')">
           <button type="button" class="h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-semibold text-ink-700 hover:bg-surface-subtle touch:h-11" data-test="segment-load" @click="loadSaved">{{ t('Load a segment', 'Cargar segmento') }}</button>
           <button type="button" class="h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-semibold text-ink-700 hover:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-50 touch:h-11" :disabled="!preview?.count" data-test="segment-see-list" @click="showSample = !showSample">{{ showSample ? t('Hide patients', 'Ocultar pacientes') : t('See patients', 'Ver pacientes') }}</button>
+          <button type="button" class="h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-semibold text-ink-700 hover:bg-surface-subtle touch:h-11" data-test="audience-view" @click="audienceTools?.open('table')">{{ t('See all', 'Ver todos') }}</button>
+          <button type="button" class="h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-semibold text-ink-700 hover:bg-surface-subtle touch:h-11" data-test="audience-export-open" @click="audienceTools?.open('export')">{{ t('Export', 'Exportar') }}</button>
+          <button v-if="who === 'filters'" type="button" class="col-span-2 h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-semibold text-ink-700 hover:bg-surface-subtle touch:h-11" data-test="audience-save" @click="audienceTools?.open('save')">{{ t('Save as segment', 'Guardar como segmento') }}</button>
         </div>
+        <AutomationsAudienceTools ref="audienceTools" bare :segment="segment" :is-marketing="rule.is_marketing" :count="preview?.count ?? null" :channels="flowChannels(b.draft.value.steps)" @update="applyAudience" />
 
         <div class="flex flex-col gap-2" data-test="segment-who">
           <span :class="SECTION">{{ t('Who', 'Quiénes') }}</span>

@@ -89,6 +89,28 @@ export interface SegmentAudience {
   /** Of those, how many accepted each marketing channel. */
   whatsapp: number
   email: number
+  /**
+   * Asked for with `withLeftOut`: whoever the filters (or the list) match
+   * but the send's own gates keep out, and which gate. The audience tools
+   * show them as "left out" beside the list.
+   */
+  leftOut?: { id: string; reason: AudienceGateReason }[]
+}
+
+/** Why the send's gates keep someone out who the filters match. */
+export type AudienceGateReason = 'do_not_contact' | 'minor' | 'not_consented'
+
+/**
+ * The enrolment's own gate: nobody who cannot be contacted, and for a
+ * marketing rule nobody with no marketing channel at all. Null when they pass.
+ * Do-not-contact is named first: it is what a person asked for, and it holds
+ * whatever else is true of them.
+ */
+export function audienceGateReason(p: { is_minor: boolean; do_not_contact: boolean; marketing_channels: string[] | null }, isMarketing: boolean): AudienceGateReason | null {
+  if (p.do_not_contact) return 'do_not_contact'
+  if (p.is_minor) return 'minor'
+  if (isMarketing && !(p.marketing_channels ?? []).length) return 'not_consented'
+  return null
 }
 
 export async function segmentAudience(
@@ -97,6 +119,7 @@ export async function segmentAudience(
   filters: AutomationFilters | null | undefined,
   isMarketing: boolean,
   saved?: { audience?: AudienceRef | null; exclude?: AudienceRef[]; patient_ids?: string[] } | null,
+  opts?: { withLeftOut?: boolean },
 ): Promise<SegmentAudience> {
   const f = filters ?? {}
   const patients = await allRows<PatientRow>((from, to) =>
@@ -110,16 +133,30 @@ export async function segmentAudience(
       .order('id')
       .range(from, to),
   )
-  // The enrolment's own gate: nobody who cannot be contacted, and for a
-  // marketing rule nobody with no marketing channel at all.
-  let candidates = patients.filter((p) => !p.is_minor && !p.do_not_contact && (!isMarketing || (p.marketing_channels ?? []).length > 0))
+  // The enrolment's own gate (audienceGateReason). Asked who it leaves out,
+  // the gate is applied last instead of first: every test below is a
+  // per-patient predicate, so the order changes nothing about who passes,
+  // and the ones it stops have been through the same filters.
+  const withLeftOut = opts?.withLeftOut === true
+  let candidates = withLeftOut ? patients : patients.filter((p) => !audienceGateReason(p, isMarketing))
+  const finish = (matched: PatientRow[]): SegmentAudience => {
+    if (!withLeftOut) return audienceTotals(matched)
+    const pass: PatientRow[] = []
+    const leftOut: { id: string; reason: AudienceGateReason }[] = []
+    for (const p of matched) {
+      const reason = audienceGateReason(p, isMarketing)
+      if (reason) leftOut.push({ id: p.id, reason })
+      else pass.push(p)
+    }
+    return { ...audienceTotals(pass), leftOut }
+  }
 
   // A saved list or segment, as enrolDueSegments takes it: its members within
   // the same gates, and no filters asked.
   const members = await namedRecipients(service, saved)
   if (members) {
     candidates = candidates.filter((p) => members.has(p.id))
-    return audienceTotals(candidates)
+    return finish(candidates)
   }
 
   const typeIds = f.appointment_type_ids?.length ? f.appointment_type_ids : f.appointment_type_id ? [f.appointment_type_id] : null
@@ -252,7 +289,7 @@ export async function segmentAudience(
     candidates = candidates.filter((p) => ok.has(p.id))
   }
 
-  return audienceTotals(candidates)
+  return finish(candidates)
 }
 
 function audienceTotals(candidates: { id: string; marketing_channels: string[] | null }[]): SegmentAudience {

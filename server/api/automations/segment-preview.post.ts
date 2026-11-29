@@ -2,6 +2,7 @@ import { serverSupabaseServiceRole } from '#supabase/server'
 import type { Database } from '~/types/database.types'
 import { segmentAudience } from '~/server/utils/segmentAudience'
 import { asAudienceRef, asAudienceRefs, asPatientIds } from '~/utils/automationAudience'
+import { FILTER_KEYS, filtersInUse, type FilterKey } from '~/utils/automationCatalog'
 
 // "N patients match today" for a segment trigger, while it is being edited
 // (the filters come from the builder, saved or not), and the marketing split
@@ -12,7 +13,7 @@ import { asAudienceRef, asAudienceRefs, asPatientIds } from '~/utils/automationA
 // the whole clinic. The names in `sample` go back through the caller's own
 // client, so "See the list" never shows a patient they could not open.
 export default defineEventHandler(async (event) => {
-  const body = await readBody<{ filters?: Record<string, unknown>; isMarketing?: boolean; ruleId?: string; entryMode?: string; audience?: unknown; exclude?: unknown; patientIds?: unknown }>(event)
+  const body = await readBody<{ filters?: Record<string, unknown>; isMarketing?: boolean; ruleId?: string; entryMode?: string; audience?: unknown; exclude?: unknown; patientIds?: unknown; cumulative?: boolean }>(event)
   const { supabase, teamMember } = await requirePermission(event, 'communication_config')
   const accountId = teamMember.account_id
   const service = serverSupabaseServiceRole<Database>(event)
@@ -38,6 +39,27 @@ export default defineEventHandler(async (event) => {
     }
   }
 
+  // `cumulative`: how many are left after each filter row, in the order the
+  // editor shows them (filtersInUse), for a "quedan N" beside each. Each is
+  // segmentAudience itself on the rows up to that one, so the last always
+  // equals `count` and none can disagree with what the send would do. A
+  // send aimed at a list or at chosen patients asks no filters: none.
+  let cumulative: { key: FilterKey; count: number }[] | undefined
+  if (body?.cumulative === true) {
+    const filters = (body?.filters ?? {}) as Record<string, unknown>
+    const named = !!asAudienceRef(body?.audience) || asPatientIds(body?.patientIds).length > 0
+    const rows = named ? [] : filtersInUse(filters)
+    const prefix = (n: number) => {
+      const out: Record<string, unknown> = {}
+      for (const key of rows.slice(0, n)) for (const k of FILTER_KEYS[key]) if (k in filters) out[k] = filters[k]
+      return out
+    }
+    const counts = await Promise.all(
+      rows.map((_, i) => (i === rows.length - 1 ? Promise.resolve(audience.ids.length) : segmentAudience(service, accountId, prefix(i + 1) as never, body?.isMarketing === true).then((a) => a.ids.length))),
+    )
+    cumulative = rows.map((key, i) => ({ key, count: counts[i]! }))
+  }
+
   const { data: sample } = audience.ids.length
     ? await supabase.from('patients').select('id, first_name, last_name').in('id', audience.ids.slice(0, 50)).order('first_name')
     : { data: [] }
@@ -51,5 +73,6 @@ export default defineEventHandler(async (event) => {
     whatsapp: audience.whatsapp,
     email: audience.email,
     sample: (sample ?? []).map((p) => ({ id: p.id, name: `${p.first_name} ${p.last_name ?? ''}`.trim() })),
+    ...(cumulative ? { cumulative } : {}),
   }
 })

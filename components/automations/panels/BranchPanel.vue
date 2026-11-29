@@ -14,6 +14,7 @@ import {
 import { FIELD, FIELD_NUMBER, HINT, LABEL, LINK_BTN, NOTE, REMOVE_BTN, SEGMENT_WRAP, SECTION, segmentBtn } from '~/utils/automationUi'
 import { formsSentBefore, stepsBefore } from '~/utils/automationTree'
 import type { DocField } from '~/utils/docFields'
+import { emptyAudienceRules, sanitizeAudienceRules, type AudienceRules } from '~/utils/audienceRules'
 
 // If / else: each person goes down "Yes" if they meet all (or any) of the
 // conditions, "No" otherwise -- asked at the moment they reach the step, not
@@ -97,6 +98,7 @@ function defaultFor(def: ConditionFieldDef): Cond {
   if (def.value === 'doc_answer') return answerCondition(formOptions.value[0]?.id)
   if (def.value === 'lead_answer') return { field: def.field, op: 'gte', answer_key: leadQuestionOptions.value[0]?.key, value: 7 }
   if (def.value === 'balance') return { field: def.field, op: 'lt', value: 0 }
+  if (def.value === 'patient_rules') return { field: def.field, op: 'is_true', value: emptyAudienceRules() }
   if (def.value === 'multi') return { field: def.field, op, value: [] }
   if (def.value === 'channel') return { field: def.field, op, value: 'whatsapp' }
   if (def.value === 'number') return { field: def.field, op, value: 1 }
@@ -133,6 +135,8 @@ function multiOptions(def: ConditionFieldDef) {
   if (def.options === 'lead_channels') return LEAD_CHANNEL_OPTIONS.map((x) => ({ value: x.value, label: say(t, x.label) }))
   return []
 }
+// "Cumple estas condiciones": the group-send editor, inside the row.
+const rulesOf = (c: Cond): AudienceRules => sanitizeAudienceRules(c.value) ?? emptyAudienceRules()
 function balanceValue(c: Cond) {
   return BALANCE_OPTIONS.find((o) => o.op === c.op && Number(c.value) === o.cents)?.value ?? 'owes'
 }
@@ -223,6 +227,19 @@ function setBalance(i: number, value: string) {
           </div>
           <p v-if="!leadQuestionOptions.length" :class="HINT">{{ t('The questions appear once a lead has come in through a form.', 'Las preguntas aparecen cuando ha entrado algún lead por un formulario.') }}</p>
           <p v-else-if="leadNumberOp(c.op)" :class="HINT">{{ t('Answers are free text: one that does not start with a number goes down "No".', 'Las respuestas son texto libre: si no empieza por un número, va por «No».') }}</p>
+        </template>
+        <template v-else-if="c.field === 'patient_rules'">
+          <select :class="[FIELD, 'w-auto']" :value="c.op" :aria-label="t('Comparison', 'Comparación')" data-test="condition-op" @change="update(i, { ...c, op: ($event.target as HTMLSelectElement).value })">
+            <option value="is_true">{{ t('Meets them', 'Las cumple') }}</option>
+            <option value="is_false">{{ t('Does not meet them', 'No las cumple') }}</option>
+          </select>
+          <AutomationsConditionEditor
+            :model-value="rulesOf(c)"
+            :hidden-fields="['status']"
+            :empty-hint="t('No conditions yet: anyone meets them.', 'Sin condiciones todavía: cualquiera las cumple.')"
+            :test-prefix="`branch-cond-${i}`"
+            @update:model-value="update(i, { ...c, value: $event })"
+          />
         </template>
         <template v-else-if="conditionFieldDef(c.field)">
           <select v-if="conditionFieldDef(c.field)!.value === 'balance'" :class="FIELD" :value="balanceValue(c)" @change="setBalance(i, ($event.target as HTMLSelectElement).value)">

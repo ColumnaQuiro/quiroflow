@@ -1,5 +1,5 @@
 import { fireLeadStageTrigger, firePatientTrigger } from '~/server/utils/automationTriggers'
-import { rulesRespectRecallQueue, segmentConditions } from '~/utils/audienceRules'
+import { eventConditions, rulesRespectRecallQueue, segmentConditions } from '~/utils/audienceRules'
 import { audienceRuleIds } from '~/server/utils/audienceRuleIds'
 import { triggerTagMatches } from '~/utils/automationTriggerMatch'
 import { eventDelayMinutes, isUpcomingVisitAtom, ruleAtom } from '~/utils/automationTrigger'
@@ -1386,6 +1386,23 @@ async function branchFacts(supabase: any, run: SequenceRun, subject: Subject, co
         // on a copy sent in another language reads as the original's, which
         // is what the condition was written against ("Yes" is "Sí").
         facts[factKey(c)] = answerInOriginal(block, block?.value) ?? undefined
+      }
+    }
+    // "Cumple estas condiciones": the group-send conditions, asked of this
+    // patient by audience_rule_ids. None at all is everyone. A failed read
+    // leaves the fact out, so the condition fails whichever way it is put
+    // ("yes" or "no") rather than guessing.
+    if (used.has('patient_rules')) {
+      for (const c of config.conditions ?? []) {
+        if (c.field !== 'patient_rules') continue
+        const rules = eventConditions(c.value)
+        if (!rules) {
+          facts[factKey(c)] = true
+          continue
+        }
+        const { data: hit, error } = await supabase.rpc('audience_rule_ids', { p_account: run.account_id, p_rules: rules, p_patient: p.id })
+        if (error) console.error('[automations] branch conditions could not be read', error.message)
+        else facts[factKey(c)] = (hit ?? []).length > 0
       }
     }
     if ((used.has('appointment_type_id') || used.has('practitioner_id')) && run.appointment_id) {

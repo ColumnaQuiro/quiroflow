@@ -569,7 +569,7 @@ export function quietHoursText(t: Translate, q: { from: string; to: string; days
 
 // ------------------------------------------------------------------ conditions
 
-export type ValueKind = 'none' | 'text' | 'number' | 'multi' | 'balance' | 'channel' | 'doc_answer' | 'lead_answer'
+export type ValueKind = 'none' | 'text' | 'number' | 'multi' | 'balance' | 'channel' | 'doc_answer' | 'lead_answer' | 'patient_rules'
 export type OptionSource = 'appointment_types' | 'practitioners' | 'lead_stages' | 'lead_channels' | 'clinics' | 'memberships' | 'patient_types'
 
 export interface ConditionFieldDef {
@@ -678,6 +678,18 @@ export const BRANCH_FIELDS: ConditionFieldDef[] = [
     ],
     value: 'text',
     subject: 'lead',
+  },
+  // The conditions of a group send (utils/audienceRules.ts) as one question:
+  // every field they have, answered for this patient by the same evaluator.
+  {
+    field: 'patient_rules',
+    label: ['Meets these conditions', 'Cumple estas condiciones'],
+    ops: [
+      { op: 'is_true', label: ['yes', 'sí'] },
+      { op: 'is_false', label: ['no', 'no'] },
+    ],
+    value: 'patient_rules',
+    subject: 'patient',
   },
 ]
 export const conditionFieldDef = (field: string) => BRANCH_FIELDS.find((f) => f.field === field) ?? null

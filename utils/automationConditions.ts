@@ -69,6 +69,9 @@ export const CONDITION_FIELDS = [
   // An answer on a form the automation sent: a review request for whoever
   // scored the visit 8 or more, a call for whoever scored it low.
   'doc_answer',
+  // Conditions on the patient, as a group send has them (value: AudienceRules),
+  // answered by audience_rule_ids for this one patient.
+  'patient_rules',
 ] as const
 
 export type ConditionField = (typeof CONDITION_FIELDS)[number]
@@ -79,9 +82,11 @@ export type ConditionField = (typeof CONDITION_FIELDS)[number]
 export type ConditionFacts = Partial<Record<ConditionField, unknown>> & { [key: string]: unknown }
 
 /** Where a condition's fact is kept in ConditionFacts. */
-export function factKey(c: Pick<Condition, 'field' | 'doc_template_id' | 'doc_field_id' | 'answer_key'>): string {
+export function factKey(c: Pick<Condition, 'field' | 'doc_template_id' | 'doc_field_id' | 'answer_key'> & { value?: unknown }): string {
   if (c.field === 'doc_answer') return `doc_answer:${c.doc_template_id ?? ''}:${c.doc_field_id ?? ''}`
   if (c.field === 'lead_answer') return `lead_answer:${c.answer_key ?? ''}`
+  // Two of them in one branch ask different things: keyed by what they ask.
+  if (c.field === 'patient_rules') return `patient_rules:${JSON.stringify(c.value ?? null)}`
   return c.field
 }
 

@@ -22,6 +22,7 @@ import {
 import type { DraftRule, DraftStep } from './automationTree'
 import { DEFAULT_CLINIC_TIMEZONE } from './clinicClock'
 import { asAudienceRefs } from './automationAudience'
+import { audienceFieldDef, type AudienceCondition, type AudienceRules, type FieldDef } from './audienceRules'
 
 export interface NameLookup {
   appointmentTypes: { id: string; name: string }[]
@@ -314,4 +315,73 @@ export function filtersText(t: Translate, filters: Record<string, any> | null | 
     }
   }
   return parts.filter(Boolean).join(' · ')
+}
+
+/**
+ * One condition as a line: "Última visita hace más de 90 días", "Tipo de
+ * cita: la última fue Ajuste". The operator labels carry "…" where the value
+ * goes (utils/audienceRules.ts); the value fills them in order.
+ */
+export function audienceConditionText(t: Translate, c: AudienceCondition, lookup: NameLookup): string {
+  const def = audienceFieldDef(c.field)
+  const op = def?.ops.find((o) => o.op === c.op)
+  if (!def || !op) return ''
+  const v = c.value as any
+  const listFor = (source: FieldDef['options']) =>
+    source === 'appointment_types' ? lookup.appointmentTypes
+    : source === 'practitioners' ? lookup.practitioners
+    : source === 'clinics' ? lookup.clinics
+    : source === 'patient_types' ? (lookup.patientTypes ?? [])
+    : source === 'memberships' ? lookup.memberships
+    : []
+  const choice = (x: unknown) => {
+    const ch = def.choices?.find((o) => o.value === x)
+    return ch ? say(t, ch.label) : String(x ?? '')
+  }
+  let parts: string[]
+  switch (op.value) {
+    case 'none': parts = []; break
+    case 'days':
+    case 'number':
+    case 'date': parts = [String(v ?? '')]; break
+    case 'number_range':
+    case 'date_range': parts = [Array.isArray(v) ? `${v[0]} ${t('and', 'y')} ${v[1]}` : '']; break
+    case 'count_days': parts = [String(v?.count ?? 1), String(v?.days ?? 30)]; break
+    case 'ids': parts = [names(v, listFor(def.options)) || (def.field === 'membership' ? '' : '—')]; break
+    case 'tags': parts = [(Array.isArray(v) ? v : []).join(', ')]; break
+    case 'text': parts = [`«${String(v ?? '')}»`]; break
+    case 'enum': parts = [Array.isArray(v) ? v.map(choice).join(', ') : choice(v)]; break
+    case 'audiences': {
+      const refs = asAudienceRefs(v)
+      const known = refs.map((r) => lookup.audiences?.find((a) => a.kind === r.kind && a.id === r.id)?.name).filter(Boolean)
+      parts = [known.length === refs.length && known.length ? known.join(', ') : t(`${refs.length} lists or segments`, `${refs.length} listas o segmentos`)]
+      break
+    }
+    default: parts = []
+  }
+  let how = say(t, op.label)
+  const rest: string[] = []
+  for (const p of parts) {
+    if (how.includes('…')) how = how.replace('…', p)
+    else if (p) rest.push(p)
+  }
+  const text = [say(t, def.label), how, ...rest].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim()
+  const types = names(c.types, lookup.appointmentTypes)
+  return types ? t(`${text} (only ${types})`, `${text} (solo ${types})`) : text
+}
+
+/** Who a group's conditions reach, in a line: each block's conditions, the "or also" groups and the exclusions. */
+export function audienceConditionsText(t: Translate, rules: AudienceRules | null | undefined, lookup: NameLookup): string {
+  if (!rules) return ''
+  const line = (list: AudienceCondition[]) => list.map((c) => audienceConditionText(t, c, lookup)).filter(Boolean).join(' · ')
+  const out: string[] = []
+  const all = line(rules.all ?? [])
+  if (all) out.push(all)
+  for (const g of rules.any_of ?? []) {
+    const text = line(g)
+    if (text) out.push(t(`or also: ${text}`, `o también: ${text}`))
+  }
+  const never = line(rules.never ?? [])
+  if (never) out.push(t(`never: ${never}`, `nunca: ${never}`))
+  return out.join('; ')
 }

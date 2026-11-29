@@ -5,7 +5,8 @@ import type { AutomationBuilder } from '~/composables/useAutomationBuilder'
 // in one place for the whole builder page: the entry node on the canvas, the
 // count in the header and the entry node's panel all show the same number,
 // from one request (POST /api/automations/segment-preview), re-asked 400 ms
-// after the audience, its filters or the marketing flag stop changing.
+// after the audience, its conditions (or old filters) or the marketing flag
+// stop changing.
 //
 // Only a group has a population to count; an event automation ("an
 // appointment is completed") has none, and `preview` stays null for it.
@@ -17,6 +18,8 @@ export interface SegmentPreview {
   whatsapp: number
   email: number
   sample: { id: string; name: string }[]
+  /** Left after each row of the conditions' "all of these" block, for the "quedan N" beside it. */
+  cumulativeRules?: number[]
 }
 
 export function useSegmentPreview(b: AutomationBuilder) {
@@ -44,6 +47,8 @@ export function useSegmentPreview(b: AutomationBuilder) {
         method: 'POST',
         body: {
           filters: segment?.filters ?? {},
+          rules: segment?.rules ?? null,
+          cumulative: !!segment?.rules?.all?.length,
           audience: segment?.audience ?? null,
           exclude: segment?.exclude ?? [],
           patientIds: segment?.patient_ids ?? [],
@@ -65,6 +70,7 @@ export function useSegmentPreview(b: AutomationBuilder) {
       b.loaded.value,
       isGroup.value,
       JSON.stringify(rule.value.segment?.filters ?? {}),
+      JSON.stringify(rule.value.segment?.rules ?? null),
       JSON.stringify(rule.value.segment?.audience ?? null),
       JSON.stringify(rule.value.segment?.exclude ?? []),
       JSON.stringify(rule.value.segment?.patient_ids ?? []),

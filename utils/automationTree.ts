@@ -8,6 +8,7 @@
 import { asEmailDesign, emailDesignHasContent, emailStepSendsForm } from './emailDesign'
 import { asAudienceRef, asAudienceRefs, asPatientIds, type AudienceRef } from './automationAudience'
 import { MESSAGE_STEPS, OUTLETS, VALUELESS_OPS, conditionFieldDef, stepDef, waitEventDef, type Pair } from './automationCatalog'
+import { audienceFieldDef, conditionIncomplete, rulesAreEmpty, segmentConditions, type AudienceRules } from './audienceRules'
 import { asTriggerAtom, atomFromLegacy, atomProblem, isGroupAtom, isLeadAtom, onlyIfFilters, ruleAtom, type TriggerAtom } from './automationTrigger'
 
 export interface DraftStep {
@@ -46,6 +47,8 @@ export interface DraftRule {
   quiet_hours: { from: string; to: string; days?: number[] } | null
   segment: {
     filters?: Record<string, any>
+    /** The conditions (utils/audienceRules.ts); once present they are who it reaches, and `filters` is left empty. */
+    rules?: AudienceRules | null
     /** A saved list or segment in place of filters; membership is the match. */
     audience?: AudienceRef | null
     /** Lists or segments whose members are left out. */
@@ -243,8 +246,19 @@ export function findProblems(rule: DraftRule, steps: DraftStep[], templates: Tem
     if (!schedule || !['once', 'daily', 'weekly'].includes(schedule.kind)) add(null, 'Choose when the group is checked.', 'Elige cuándo se revisa el grupo.')
     else if (schedule.kind !== 'once' && !/^\d{1,2}:\d{2}$/.test(schedule.time ?? '')) add(null, 'Choose the time the group is checked.', 'Elige a qué hora se revisa el grupo.')
     const f = rule.segment?.filters ?? {}
-    if (!asAudienceRef(rule.segment?.audience) && !asPatientIds(rule.segment?.patient_ids).length && Object.keys(f).filter((k) => f[k] !== undefined && f[k] !== null && !(Array.isArray(f[k]) && f[k].length === 0)).length === 0) {
-      add(null, 'Choose a list or segment, or at least one filter: otherwise it is every patient.', 'Elige una lista o un segmento, o al menos un filtro: si no, serían todos los pacientes.')
+    const named = !!asAudienceRef(rule.segment?.audience) || asPatientIds(rule.segment?.patient_ids).length > 0
+    const conditions = segmentConditions(rule.segment).rules
+    if (!named && rulesAreEmpty(conditions)) {
+      add(null, 'Choose a list or segment, or at least one condition: otherwise it is every patient.', 'Elige una lista o un segmento, o al menos una condición: si no, serían todos los pacientes.')
+    }
+    // A condition with its list left empty ("Tipo de cita: la última fue …"
+    // with no type ticked) matches nobody, which looks like a quiet week.
+    if (!named) {
+      for (const c of [...conditions.all, ...(conditions.any_of ?? []).flat(), ...(conditions.never ?? [])]) {
+        if (!conditionIncomplete(c)) continue
+        const label = audienceFieldDef(c.field)?.label ?? [c.field, c.field]
+        add(null, `Choose at least one value in "${label[0]}".`, `Elige al menos un valor en «${label[1]}».`)
+      }
     }
     const limit = rule.segment?.daily_limit
     if (limit !== undefined && limit !== null && !(Number(limit) >= 1)) {

@@ -72,7 +72,11 @@ describe('Reschedule mode (cross-week move)', () => {
         for (let i = 0; i < 7; i++) {
           cy.get('[aria-label="Previous"]').click()
         }
-        cy.contains('Alice Anderson').should('not.exist')
+        // Looked for in the day's column, not the whole page: the month strip
+        // over the grid (CalendarMonthStrip) keeps the last hovered patient's
+        // name on purpose, and the click that opened the visit above can be
+        // read as a hover once its 550 ms wait runs out on a slow runner.
+        cy.get('[data-cal-col]').should('not.contain', 'Alice Anderson')
       })
     })
   })

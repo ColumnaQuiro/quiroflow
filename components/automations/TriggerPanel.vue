@@ -413,6 +413,8 @@ watch(
           <li v-for="p in preview.sample" :key="p.id"><NuxtLink :to="`/patients/${p.id}`" class="hover:underline">{{ p.name }}</NuxtLink></li>
           <li v-if="preview.count > preview.sample.length" class="text-ink-muted">{{ t(`and ${preview.count - preview.sample.length} more`, `y ${preview.count - preview.sample.length} más`) }}</li>
         </ul>
+        <!-- Audience tools (builder redesign, phase 2): one self-contained mount point, to move as is into the setup wizard. -->
+        <AutomationsAudienceTools :segment="segment" :is-marketing="rule.is_marketing" :count="preview?.count ?? null" :channels="flowChannels(b.draft.value.steps)" @update="setSegment($event)" />
       </div>
 
       <div v-if="recurring" class="flex flex-col gap-2" role="radiogroup" :aria-label="t('Each time it repeats', 'Cada vez que se repite')">

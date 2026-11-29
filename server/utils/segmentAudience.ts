@@ -174,9 +174,11 @@ export async function segmentAudience(
   // yet falls through to the tests below rather than being dropped.
   const converted = legacyFiltersToRules(f)
   if (converted.unconverted.length === 0) {
-    if (!candidates.length) return audienceTotals(candidates)
+    // Through finish(), as every other way out: asked for who is left out, the
+    // gate applies last and they are listed with the reason.
+    if (!candidates.length) return finish(candidates)
     const ids = await audienceRuleIds(service, accountId, converted.rules)
-    return audienceTotals(candidates.filter((p) => ids.has(p.id)))
+    return finish(candidates.filter((p) => ids.has(p.id)))
   }
 
   if (candidates.length && needsVisitHistory(f)) {

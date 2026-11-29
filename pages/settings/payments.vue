@@ -9,6 +9,7 @@ import type { Tables, TablesUpdate } from '~/types/database.types'
 const supabase = useSupabaseClient()
 const store = useAccountStore()
 const route = useRoute()
+useScrollToHash()
 const t = useT()
 
 const connectAccountId = ref<string | null>(null)

@@ -89,6 +89,10 @@ const rules: Rule[] = [
   // grant than "can open Settings". Webhooks sit under it too: a webhook's
   // secret and its stream of patient events are the same kind of grant.
   { test: (p) => p === '/settings/developers' || p === '/settings/webhooks', check: (s) => can(s, 'settings_access') && can(s, 'developers_access') },
+  // Every connection the clinic can make, on one page. Each card on it is
+  // gated by the permission of the page that integration's settings live on,
+  // so the page itself opens to anyone who can reach at least one of them.
+  { test: (p) => p === '/settings/integrations', check: (s) => can(s, 'settings_access') && (can(s, 'billing_config') || can(s, 'communication_config')) },
   { test: (p) => p.startsWith('/settings'), check: (s) => can(s, 'settings_access') },
   // The Exercises section, and the old Settings address of its library, which
   // now redirects there.

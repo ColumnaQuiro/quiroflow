@@ -43,6 +43,9 @@ describe('Segment trigger', () => {
     cy.visit('/automations/new')
     cy.get('[data-test="setup-kind-send"]').click()
     cy.get('[data-test="stage-flow"]').click()
+    // Who the filters pick, not marketing consent: as a service notice it reaches everyone who matches.
+    cy.get('[data-test="service-toggle"]').click()
+    cy.get('[data-test="service-reason-clinic"]').check()
     cy.get('[data-test="segment-filter-add"]').select('tag_contains')
     cy.get('[data-test="segment-filter-tag_contains"] input').type(tag)
     cy.get('[data-test="segment-count"]').should('contain', '3')
@@ -116,6 +119,9 @@ describe('Segment trigger', () => {
     cy.visit('/automations/new')
     cy.get('[data-test="setup-kind-send"]').click()
     cy.get('[data-test="stage-flow"]').click()
+    // Who the filters pick, not marketing consent: as a service notice it reaches everyone who matches.
+    cy.get('[data-test="service-toggle"]').click()
+    cy.get('[data-test="service-reason-clinic"]').check()
     cy.get('[data-test="segment-filter-add"]').select('tag_contains')
     cy.get('[data-test="segment-filter-tag_contains"] input').type(tag)
     cy.get('[data-test="segment-count"]').should('contain', '7')
@@ -190,6 +196,9 @@ describe('Segment trigger', () => {
         cy.visit('/automations/new')
         cy.get('[data-test="setup-kind-send"]').click()
         cy.get('[data-test="stage-flow"]').click()
+        // Who the filters pick, not marketing consent: as a service notice it reaches everyone who matches.
+        cy.get('[data-test="service-toggle"]').click()
+        cy.get('[data-test="service-reason-clinic"]').check()
         // The appointment's own type is meaningless without an appointment;
         // the visit type is what a group is offered instead.
         cy.get('[data-test="segment-filter-add"] option[value="appointment_types"]').should('not.exist')
@@ -247,6 +256,9 @@ describe('Segment trigger', () => {
     cy.get('[data-test="stage-when"]').click()
     cy.get('[data-test="segment-daily-limit"]').type('2')
     cy.get('[data-test="stage-flow"]').click()
+    // Who the filters pick, not marketing consent: as a service notice it reaches everyone who matches.
+    cy.get('[data-test="service-toggle"]').click()
+    cy.get('[data-test="service-reason-clinic"]').check()
     cy.get('[data-test="segment-filter-add"]').select('tag_contains')
     cy.get('[data-test="segment-filter-tag_contains"] input').type(tag)
     cy.get('[data-test="segment-count"]').should('contain', '3')
@@ -304,6 +316,9 @@ describe('Segment trigger', () => {
     cy.visit('/automations/new')
     cy.get('[data-test="setup-kind-send"]').click()
     cy.get('[data-test="stage-flow"]').click()
+    // Who the filters pick, not marketing consent: as a service notice it reaches everyone who matches.
+    cy.get('[data-test="service-toggle"]').click()
+    cy.get('[data-test="service-reason-clinic"]').check()
     cy.get('[data-test="segment-filter-add"]').select('tag_contains')
     cy.get('[data-test="segment-filter-tag_contains"] input').type(tag)
     cy.get('[data-test="segment-count"]').should('contain', '3')

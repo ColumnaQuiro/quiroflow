@@ -103,7 +103,7 @@ describe('Automations list', () => {
           cy.get(`[data-test="rule-${b.id}"] [data-test="stat-third"]`).should('have.text', '100 %')
 
           cy.visit(`/automations/${a.id}`)
-          cy.get('[data-test="rule-whatsapp-stats"]').should('be.visible').within(() => {
+          cy.get('[data-test="rule-whatsapp-stats"]').scrollIntoView().should('be.visible').within(() => {
             cy.get('[data-test="rule-whatsapp-stats-Sent"]').should('contain', '2')
             cy.get('[data-test="rule-whatsapp-stats-Read"]').should('contain', '1')
           })
@@ -254,7 +254,9 @@ describe('Automations list', () => {
 
           // A patient automation offers no lead steps at all.
           cy.visit(`/automations/${patientRule.id}`)
+          cy.get('[data-test="stage-when"]').click()
           cy.get('[data-test="trigger-subject"]').find('option[value="lead"]').should('be.disabled')
+          cy.get('[data-test="stage-flow"]').click()
           cy.get('[data-test="insert-root-root-0"]').click({ force: true })
           cy.get('[data-test="add-step-menu"]').should('be.visible')
           cy.get('[data-test="add-step-lead_stage"]').should('not.exist')

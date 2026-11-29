@@ -34,6 +34,9 @@ describe('Scheduling a group send', () => {
     cy.contains('11:30').should('be.visible')
     // Step 3: who, on the flow's entry node.
     cy.get('[data-test="setup-next"]').click()
+    // Who the filter picks, not marketing consent: as a service notice it reaches everyone who matches.
+    cy.get('[data-test="service-toggle"]').click()
+    cy.get('[data-test="service-reason-clinic"]').check()
     cy.get('[data-test="segment-filter-add"]').select('tag_contains')
     cy.get('[data-test="segment-filter-tag_contains"] input').type(tag)
     cy.get('[data-test="segment-count"]').should('contain', '2')

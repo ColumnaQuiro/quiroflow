@@ -1,34 +1,39 @@
 <script setup lang="ts">
-import { automationFiltersToPatientFilters } from '~/utils/automationFiltersToPatientFilters'
+import { audienceConditionsText } from '~/utils/automationDescribe'
+import type { PatientFilters } from '~/utils/patientFilters'
 import type { PatientSegment } from '~/composables/usePatientSegments'
 
 // "Guardar como segmento": the group's conditions as one of the clinic's
 // saved segments (Patients › segments), named and shared in the same dialog
-// the Patients page uses. Opened only when every condition converts
-// (AudienceTools says which cannot): a segment missing one of them would be
+// the Patients page uses. The conditions are saved as they are (`rules`,
+// useAudiencePatients' asSegmentFilters); only a send still on an old filter
+// with no condition yet is translated, and then opened only when all of it
+// converts (AudienceTools says which cannot): a segment missing one would be
 // a wider group under the same name.
 //
 // "Que esta automatización use el segmento", on by default, aims the send at
 // the segment itself from then on, so an edit to the segment reaches it;
 // unticked, the automation keeps its own copy of the conditions.
 
-const props = defineProps<{ filters: Record<string, unknown>; count?: number | null }>()
+const props = defineProps<{ filters: PatientFilters; count?: number | null }>()
 const emit = defineEmits<{ saved: [segment: PatientSegment, linked: boolean]; cancel: [] }>()
 const t = useT()
 const store = useAccountStore()
 const { create } = usePatientSegments()
 const { showToast } = useToast()
 
-const converted = computed(() => automationFiltersToPatientFilters(props.filters))
+const b = useBuilder()
 const link = ref(true)
 const busy = ref(false)
 
 const chips = computed(() => {
-  const f = converted.value.filters
+  const f = props.filters
   const out: string[] = []
+  const conditions = audienceConditionsText(t, f.rules, b.lookup.value)
+  if (conditions) out.push(conditions)
   if (f.futureAppointment) out.push(f.futureAppointment === 'yes' ? t('Has a future appointment', 'Con próxima cita') : t('No future appointment', 'Sin próxima cita'))
   if (f.balance) out.push(f.balance === 'owing' ? t('Balance: owes money', 'Saldo: debe dinero') : t('Balance: in credit', 'Saldo: a favor'))
-  if (f.clinic === 'all') out.push(t('Every location', 'Todas las sedes'))
+  if (f.clinic === 'all' && !f.rules) out.push(t('Every location', 'Todas las sedes'))
   else if (f.clinic) out.push(t(`Location: ${store.clinics.find((c) => c.id === f.clinic)?.name ?? '—'}`, `Sede: ${store.clinics.find((c) => c.id === f.clinic)?.name ?? '—'}`))
   return out
 })
@@ -36,7 +41,7 @@ const chips = computed(() => {
 async function save(name: string, shared: boolean) {
   busy.value = true
   try {
-    const segment = await create(name, shared, converted.value.filters)
+    const segment = await create(name, shared, props.filters)
     emit('saved', segment, link.value)
   } catch {
     showToast(t('The segment could not be saved.', 'No se ha podido guardar el segmento.'), 'error')

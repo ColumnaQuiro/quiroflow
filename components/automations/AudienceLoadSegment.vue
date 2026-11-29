@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { PATIENT_FILTER_LABELS } from '~/utils/automationFiltersToPatientFilters'
+import { audienceConditionsText } from '~/utils/automationDescribe'
 import type { PatientFilters } from '~/utils/patientFilters'
 import type { AudienceSegmentDraft } from '~/composables/useAudiencePatients'
 import type { PatientSegment } from '~/composables/usePatientSegments'
@@ -10,9 +11,10 @@ import type { PatientSegment } from '~/composables/usePatientSegments'
 //    audience reference, as AudiencePicker sets), so it stays in step with
 //    whatever the segment says when it goes out; or
 //  - "Copiar sus condiciones": its filters become the send's own, to change
-//    here without touching the segment. Only offered when all of them have an
-//    equal among an automation's filters; otherwise the screen names the
-//    ones that do not, since copying the rest would widen the group.
+//    here without touching the segment. Conditions it was saved with come as
+//    they are; the Patients page's own filters only when each has an equal
+//    among an automation's, otherwise the screen names the ones that do not,
+//    since copying the rest would widen the group.
 //
 // The segments are the ones the person can see (their own and the team's),
 // read through their own client, with today's count beside each.
@@ -38,9 +40,11 @@ watch(copyBlocked, (blocked) => {
   if (blocked) mode.value = 'as_is'
 })
 
+const b = useBuilder()
 function describe(filters: PatientFilters) {
   const keys = (Object.keys(filters) as (keyof PatientFilters)[]).filter((k) => !(k === 'clinic' && filters.clinic === 'all'))
-  return keys.length ? keys.map((k) => say(PATIENT_FILTER_LABELS[k])).join(' · ') : t('Every active patient', 'Todos los pacientes activos')
+  const parts = keys.map((k) => (k === 'rules' ? audienceConditionsText(t, filters.rules, b.lookup.value) : say(PATIENT_FILTER_LABELS[k])))
+  return parts.length ? parts.join(' · ') : t('Every active patient', 'Todos los pacientes activos')
 }
 function apply() {
   const s = selected.value

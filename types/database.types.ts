@@ -2988,6 +2988,7 @@ export type Database = {
           filters: Json
           id: string
           is_marketing: boolean
+          service_reason: string | null
           name: string
           quiet_hours: Json | null
           segment: Json | null
@@ -3006,6 +3007,7 @@ export type Database = {
           filters?: Json
           id?: string
           is_marketing?: boolean
+          service_reason?: string | null
           name?: string
           quiet_hours?: Json | null
           segment?: Json | null
@@ -3024,6 +3026,7 @@ export type Database = {
           filters?: Json
           id?: string
           is_marketing?: boolean
+          service_reason?: string | null
           name?: string
           quiet_hours?: Json | null
           segment?: Json | null

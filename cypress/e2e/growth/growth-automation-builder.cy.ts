@@ -48,6 +48,7 @@ describe('Automation builder: step panels', () => {
       cy.login(account.email, account.password)
     })
     cy.visit('/automations/new')
+    cy.get('[data-test="stage-flow"]').click()
     // Hydrated before clicking: a click on server-rendered markup Vue has
     // not claimed does nothing, and reads as a missing menu.
     cy.get('[data-test="node-trigger"]').should('be.visible')

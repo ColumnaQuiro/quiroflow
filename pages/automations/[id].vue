@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { BUILDER_KEY, isBroadcastRule, newBroadcastDraft, useAutomationBuilder } from '~/composables/useAutomationBuilder'
+import { BUILDER_KEY, newBroadcastDraft, useAutomationBuilder } from '~/composables/useAutomationBuilder'
+import { BUILDER_STAGE_KEY, type BuilderStage } from '~/composables/useBuilderStage'
+import { SEGMENT_PREVIEW_KEY, useSegmentPreview } from '~/composables/useSegmentPreview'
 import { OUTLETS } from '~/utils/automationCatalog'
 import { outletLabel, stepTitle } from '~/utils/automationDescribe'
 import { chainOf, type Problem } from '~/utils/automationTree'
@@ -25,6 +27,13 @@ const { showToast } = useToast()
 
 const b = useAutomationBuilder()
 provide(BUILDER_KEY, b)
+// How many patients a group reaches today, one count for the whole page.
+provide(SEGMENT_PREVIEW_KEY, useSegmentPreview(b))
+// The four steps: what it is, when, the flow on the canvas, the review. A
+// new automation starts at the first; a saved one (and an AI draft, which
+// already has all of it) opens on the flow.
+const stage = ref<BuilderStage>('flow')
+provide(BUILDER_STAGE_KEY, stage)
 
 const idParam = computed(() => String(route.params.id))
 const wide = useMediaQuery('(min-width: 1200px)')
@@ -59,7 +68,7 @@ async function init() {
   b.loadLookups()
   b.loadTemplates()
   await loading
-  checklist.value = isBroadcastRule(b.draft.value.rule) && b.draft.value.steps.length <= 1
+  stage.value = idParam.value === 'new' && !pending ? 'type' : 'flow'
   if (typeof route.query.step === 'string' && b.stepsById.value.has(route.query.step)) b.selection.value = { kind: 'step', id: route.query.step }
 }
 onMounted(async () => {
@@ -70,9 +79,12 @@ onMounted(async () => {
 // Saving a new automation moves the URL to its id; that is the same draft.
 watch(idParam, (id) => {
   if (id === 'new') {
-    if (b.ruleId.value) b.initNew()
+    if (b.ruleId.value) {
+      b.initNew()
+      stage.value = 'type'
+    }
   } else if (id !== b.ruleId.value) {
-    b.load(id).then(() => (checklist.value = isBroadcastRule(b.draft.value.rule) && b.draft.value.steps.length <= 1))
+    b.load(id).then(() => (stage.value = 'flow'))
   }
 })
 
@@ -231,6 +243,7 @@ function saveAsDraft() {
 function gotoStep(stepId: string | null) {
   problems.value = null
   setTab('flow')
+  stage.value = 'flow'
   b.selection.value = stepId ? { kind: 'step', id: stepId } : { kind: 'trigger' }
 }
 
@@ -408,11 +421,6 @@ const outline = computed(() => {
   walk(null, null, 0)
   return rows
 })
-// A one-off send of a single message opens as a checklist; "Show as a flow"
-// swaps in the canvas for one that grows follow-up steps. Decided when the
-// page opens, not as the trigger is edited: changing an automation to "once"
-// on the canvas must not take the canvas away mid-edit.
-const checklist = ref(false)
 const sheetOpen = computed(() => !wide.value && b.selection.value !== null && tab.value === 'flow')
 </script>
 
@@ -517,6 +525,11 @@ const sheetOpen = computed(() => !wide.value && b.selection.value !== null && ta
       </div>
 
       <template v-else-if="tab === 'flow'">
+        <AutomationsStepper v-model="stage" />
+        <AutomationsSetupType v-if="stage === 'type'" @next="stage = 'when'" />
+        <AutomationsSetupWhen v-else-if="stage === 'when'" @back="stage = 'type'" @next="stage = 'flow'" />
+        <AutomationsReviewStep v-else-if="stage === 'review'" @activate="toggleEnabled" @send-test="sendTestOpen = true" @goto="gotoStep" />
+        <template v-else>
         <p v-if="fromAi" class="shrink-0 border-b border-warning-border bg-warning-bg px-5 py-2 text-[12.5px] text-warning-text" role="note" data-test="ai-draft-note">
           {{ t('Drafted by AI and switched off. Check every step and message, fill in anything in [square brackets], and complete what it could not choose for you. Nothing is sent until you switch it on.', 'Creada con IA y desactivada. Revisa cada paso y cada mensaje, completa lo que esté [entre corchetes] y lo que no ha podido elegir por ti. No se envía nada hasta que la actives.') }}
         </p>
@@ -533,8 +546,7 @@ const sheetOpen = computed(() => !wide.value && b.selection.value !== null && ta
         </div>
         <div v-else class="relative flex min-h-0 flex-1">
           <div class="relative min-w-0 flex-1">
-            <AutomationsBroadcastChecklist v-if="checklist" @flow="checklist = false" />
-            <AutomationsFlowCanvas v-else :popover-menu="wide" />
+            <AutomationsFlowCanvas :popover-menu="wide" />
           </div>
           <!-- Wide enough to edit a step in (half the space, up to 600px),
                with the flow still beside it. -->
@@ -553,6 +565,7 @@ const sheetOpen = computed(() => !wide.value && b.selection.value !== null && ta
             <AutomationsInspector sheet @close="b.selection.value = null" />
           </div>
         </div>
+        </template>
       </template>
 
       <AutomationsPeopleTab

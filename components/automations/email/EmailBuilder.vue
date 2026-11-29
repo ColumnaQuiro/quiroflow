@@ -315,7 +315,7 @@ async function openSave() {
         <UiBtn variant="primary" data-test="email-builder-done" @click="emit('close')">{{ t('Done', 'Hecho') }}</UiBtn>
       </header>
 
-      <div class="grid shrink-0 gap-3 border-b border-line bg-surface px-4 py-3 md:grid-cols-[1.3fr_1fr]">
+      <div class="grid shrink-0 items-start gap-3 border-b border-line bg-surface px-4 py-3 md:grid-cols-[1.3fr_1fr] xl:grid-cols-[1.4fr_1.1fr_1fr_1fr]">
         <label :class="LABEL">
           {{ t('Subject', 'Asunto') }}
           <AutomationsMergeFieldInput :model-value="config.subject ?? ''" :variables="fields" :placeholder="t('What the patient sees in their inbox', 'Lo que el paciente ve en su bandeja')" test-id="email-builder-subject" @update:model-value="patchConfig({ subject: $event })" />
@@ -324,7 +324,7 @@ async function openSave() {
           {{ t('Preview text', 'Texto de vista previa') }}
           <AutomationsMergeFieldInput :model-value="design.preheader ?? ''" :variables="fields" :placeholder="t('Shown after the subject in the inbox', 'Se ve tras el asunto en la bandeja')" test-id="email-builder-preheader" @update:model-value="setDesign({ ...design, preheader: $event })" />
         </label>
-        <AutomationsEmailSenderFields class="md:col-span-2" :config="config" @update="patchConfig" />
+        <AutomationsEmailSenderFields compact :config="config" @update="patchConfig" />
       </div>
 
       <div class="grid min-h-0 flex-1 grid-cols-[220px_minmax(0,1fr)_280px] xl:grid-cols-[248px_minmax(0,1fr)_320px]">

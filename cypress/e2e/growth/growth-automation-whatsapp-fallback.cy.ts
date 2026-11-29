@@ -68,7 +68,9 @@ describe('WhatsApp step: by email when it cannot go by WhatsApp', () => {
       triggerEvent: 'appointment.completed',
       isMarketing: opts.isMarketing ?? false,
       dryRun: true,
-      steps: [whatsapp(opts.fallback)],
+      // A wait after it makes this a rule the engine runs step by step, which
+      // is what keeps a history of what each step did.
+      steps: [whatsapp(opts.fallback), { type: 'delay', config: { delay_minutes: 1440 } }],
     })
   }
 
@@ -87,7 +89,7 @@ describe('WhatsApp step: by email when it cannot go by WhatsApp', () => {
   const stepEvents = (ruleId: string) =>
     cy.task<Run[]>('auto:runsForRule', { ruleId }).then((runs) => {
       expect(runs).to.have.length(1)
-      return cy.task<RunEvent[]>('db:runEvents', { runId: runs[0]!.id }).then((events) => events.filter((e) => e.outcome !== 'started' && e.outcome !== 'finished'))
+      return cy.task<RunEvent[]>('db:runEvents', { runId: runs[0]!.id }).then((events) => events.filter((e) => !['started', 'finished', 'waiting'].includes(e.outcome)))
     })
 
   it('sends the email to a patient with no phone', () => {

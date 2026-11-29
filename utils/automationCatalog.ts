@@ -532,6 +532,19 @@ export const ENTRY_MODES: { value: 'every_time' | 'one_at_a_time' | 'once_ever';
 
 export const DEFAULT_QUIET_HOURS = { from: '10:00', to: '20:00', days: [1, 2, 3, 4, 5, 6] }
 
+/**
+ * Why a message may also reach patients who did not accept marketing: it is
+ * a service message. An offer or a promotion is not one -- sending it to them
+ * breaks the LSSI (art. 21) and the GDPR -- so the person switching it on says
+ * which of these it is, and the audit trail keeps their answer.
+ */
+export const SERVICE_REASONS: { value: string; label: Pair }[] = [
+  { value: 'appointment', label: ['It is about their appointment or treatment', 'Es sobre su cita o su tratamiento'] },
+  { value: 'clinic', label: ['The clinic closes or changes its hours', 'Cierre o cambio de horario de la clínica'] },
+  { value: 'billing', label: ['It is about an invoice or a payment of theirs', 'Es sobre una factura o un pago suyo'] },
+  { value: 'other', label: ['Another service notice', 'Otro aviso de servicio'] },
+]
+
 const WEEKDAYS: Pair[] = [
   ['Monday', 'lunes'],
   ['Tuesday', 'martes'],

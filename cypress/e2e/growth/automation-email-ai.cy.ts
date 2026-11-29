@@ -29,6 +29,7 @@ describe('Writing an automation email with AI', () => {
     cy.intercept('GET', '**/api/whatsapp/templates*', { body: { templates: [] } })
     cy.seedStaffAccount().then((account) => cy.login(account.email, account.password))
     cy.visit('/automations/new')
+    cy.get('[data-test="stage-flow"]').click()
     cy.get('[data-test="node-trigger"]').should('be.visible')
     cy.get('[data-test="insert-root-root-0"]').should('be.visible').click()
     cy.get('[data-test="add-step-email"]').click()

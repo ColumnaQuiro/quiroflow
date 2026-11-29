@@ -5,6 +5,8 @@ import { FIELD, HINT, LABEL, LINK_BTN, NOTE, REMOVE_BTN, SECTION, WARN } from '~
 import { serverMessage } from '~/utils/serverMessage'
 import { WHATSAPP_HEADER_MEDIA_MAX_BYTES, whatsappHeaderMediaProblem } from '~/utils/whatsappHeaderMedia'
 import { isFormButton, type EditedTemplateResult } from '~/utils/whatsappTemplateDraft'
+import { asEmailDesign, emailDesignHtml, starterEmailDesign } from '~/utils/emailDesign'
+import { fallbackEmailConfig } from '~/utils/automationFallback'
 
 // A WhatsApp step: an approved Meta template, what fills each {{n}}, the
 // header it declares (a file, or a location), and what each dynamic URL
@@ -225,6 +227,27 @@ function setSlotText(i: number, text: string) {
 
 const isMarketingTemplate = computed(() => current.value?.category === 'MARKETING')
 
+// ---- if it cannot go by WhatsApp
+// No number, no WhatsApp consent on a marketing rule, WhatsApp not connected,
+// or Meta refusing the message: the step sends this email instead
+// (runAutomationActions), through the email's own consent and unsubscribe.
+const { fields: mergeFields, fillHtml, clinicName, logoUrl } = useMergeSamples()
+const fallbackOn = computed(() => config.value.fallback === 'email')
+const fallback = computed(() => fallbackEmailConfig(config.value))
+const fallbackDesign = computed(() => asEmailDesign(fallback.value.design))
+const editingFallback = ref(false)
+function setFallback(value: string) {
+  if (value !== 'email') return set({ fallback: undefined })
+  // What was written before stays, so switching it off and on loses nothing.
+  set({ fallback: 'email', fallback_email: asEmailDesign(config.value.fallback_email?.design) ? config.value.fallback_email : { subject: '', ...(config.value.fallback_email ?? {}), design: starterEmailDesign('es') } })
+}
+function patchFallback(patch: Record<string, any>) {
+  set({ fallback_email: { ...fallback.value, ...patch } })
+}
+const fallbackThumb = computed(() =>
+  fallbackDesign.value ? fillHtml(emailDesignHtml(fallbackDesign.value, { clinicName: clinicName.value, logoUrl: logoUrl.value, unsubscribe: b.draft.value.rule.is_marketing ? { page: '#', oneClick: '#' } : null })) : '',
+)
+
 // ---- a new template, written here rather than in WhatsApp Manager
 const creating = ref(false)
 const submitted = ref('')
@@ -395,8 +418,48 @@ function templateEdited(result: EditedTemplateResult) {
       <p v-if="bodyDocSlot" :class="HINT">{{ t('Sent as the last variable, after the ones above.', 'Se envía como la última variable, después de las de arriba.') }}</p>
     </div>
 
+    <div class="flex flex-col gap-2.5 border-t border-line-divider pt-4" data-test="whatsapp-fallback">
+      <label :class="LABEL">
+        {{ t('If it cannot go by WhatsApp', 'Si no se puede por WhatsApp') }}
+        <select :class="FIELD" :value="fallbackOn ? 'email' : ''" data-test="whatsapp-fallback-select" @change="setFallback(($event.target as HTMLSelectElement).value)">
+          <option value="email">{{ t('Send it by email', 'Enviarlo por email') }}</option>
+          <option value="">{{ t('Send nothing', 'No enviar nada') }}</option>
+        </select>
+      </label>
+      <p :class="HINT">
+        {{ b.draft.value.rule.is_marketing
+          ? t('For whoever has no phone, did not accept marketing WhatsApp, or when Meta refuses the message. The email still only reaches those who accepted marketing email.', 'Para quien no tiene teléfono, no aceptó WhatsApp comercial, o si Meta rechaza el mensaje. El email solo llega a quien aceptó email comercial.')
+          : t('For whoever has no phone or WhatsApp, or when Meta refuses the message.', 'Para quien no tiene teléfono ni WhatsApp, o si Meta rechaza el mensaje.') }}
+      </p>
+      <template v-if="fallbackOn">
+        <label :class="LABEL">
+          {{ t('Email subject', 'Asunto del email') }}
+          <AutomationsMergeFieldInput
+            :model-value="fallback.subject ?? ''"
+            :variables="mergeFields"
+            :placeholder="t('What the patient sees in their inbox', 'Lo que el paciente ve en su bandeja')"
+            test-id="whatsapp-fallback-subject"
+            @update:model-value="patchFallback({ subject: $event })"
+          />
+        </label>
+        <AutomationsEmailSenderFields :config="fallback" @update="patchFallback" />
+        <div class="grid items-start gap-3 sm:grid-cols-[150px_minmax(0,1fr)]">
+          <button type="button" class="relative h-[180px] overflow-hidden rounded-ctl border border-line bg-surface-subtle text-left" :aria-label="t('Edit email', 'Editar email')" data-test="whatsapp-fallback-thumbnail" @click="editingFallback = true">
+            <iframe v-if="fallbackThumb" :srcdoc="fallbackThumb" sandbox="" tabindex="-1" aria-hidden="true" class="pointer-events-none absolute left-0 top-0 h-[720px] w-[600px] origin-top-left scale-[.25] border-0" />
+          </button>
+          <div class="flex flex-col gap-2">
+            <UiBtn variant="primary" class="self-start" data-test="whatsapp-fallback-edit" @click="editingFallback = true">{{ t('Edit email', 'Editar email') }}</UiBtn>
+            <p :class="HINT">{{ t('Its own email, with blocks and the clinic\'s branding. The People tab shows who got it this way.', 'Un email propio, con bloques y la marca de la clínica. En Personas se ve a quién le llegó así.') }}</p>
+          </div>
+        </div>
+        <AutomationsEmailBuilder v-if="editingFallback" :step-id="stepId" field="fallback_email" @close="editingFallback = false" />
+      </template>
+    </div>
+
     <p v-if="b.draft.value.rule.is_marketing" :class="NOTE">
-      {{ t('This automation is marked as marketing: only patients who accepted marketing WhatsApp receive it. The rest carry on without being sent anything.', 'Esta automatización es comercial: solo la reciben los pacientes que aceptaron WhatsApp comercial. Los demás siguen sin que se les envíe nada.') }}
+      {{ fallbackOn
+        ? t('This automation is marked as marketing: only patients who accepted marketing WhatsApp receive it. The rest get the email above if they accepted marketing email, and nothing otherwise.', 'Esta automatización es comercial: solo la reciben por WhatsApp los pacientes que lo aceptaron. Los demás reciben el email de arriba si aceptaron email comercial, y nada si no.')
+        : t('This automation is marked as marketing: only patients who accepted marketing WhatsApp receive it. The rest carry on without being sent anything.', 'Esta automatización es comercial: solo la reciben los pacientes que aceptaron WhatsApp comercial. Los demás siguen sin que se les envíe nada.') }}
     </p>
     <p v-else-if="isMarketingTemplate" :class="WARN">
       {{ t('Meta classes this template as marketing. If the message is promotional, mark the automation as marketing in Settings so only patients who accepted it receive it.', 'Meta clasifica esta plantilla como marketing. Si el mensaje es promocional, marca la automatización como comercial en Ajustes para que solo la reciban quienes lo aceptaron.') }}

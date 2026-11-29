@@ -971,6 +971,13 @@ export const VARIABLE_SOURCES: { value: string; label: Pair; group?: VariableGro
   // first on the team. The clinic's name outside an appointment trigger.
   { value: 'appointment_practitioner_first_name', label: ["Appointment's practitioner (first name)", 'Profesional de la cita (nombre)'], group: 'appointment' },
   { value: 'last_visit_month', label: ['Month of their last visit', 'Mes de su última visita'], group: 'patient' },
+  // "4 meses": how long since their last completed visit.
+  { value: 'time_since_last_visit', label: ['Time since their last visit', 'Tiempo desde su última cita'], group: 'patient' },
+  // Full names. {{practitioner_first_name}} stands in a colleague while their
+  // own is away; these two always name the person on the record.
+  { value: 'usual_practitioner_name', label: ['Their usual practitioner', 'Profesional habitual'], group: 'patient' },
+  { value: 'last_practitioner_name', label: ['Who saw them last', 'Último profesional que le atendió'], group: 'patient' },
+  { value: 'app_links', label: ['Links to the app', 'Enlaces a la app'], group: 'links' },
   // Only on "Referred patient completes a visit": who they referred.
   { value: 'referred_first_name', label: ['First name of who they referred', 'Nombre del paciente referido'], group: 'patient' },
   { value: 'text', label: ['Fixed text', 'Texto fijo'] },

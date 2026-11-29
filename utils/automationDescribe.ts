@@ -168,7 +168,12 @@ export function stepDetail(t: Translate, step: DraftStep, lookup: NameLookup, ru
   switch (step.action_type) {
     case 'whatsapp_template': {
       const tpl = lookup.templates.find((x) => x.name === c.template_name && x.language === (c.template_language || 'es'))
-      return tpl?.bodyText ? tpl.bodyText.replace(/\s+/g, ' ').slice(0, 110) : c.template_name ? `${c.template_language || 'es'}` : ''
+      const text = tpl?.bodyText ? tpl.bodyText.replace(/\s+/g, ' ').slice(0, 110) : c.template_name ? `${c.template_language || 'es'}` : ''
+      if (c.fallback !== 'email') return text
+      // "Sin WhatsApp → email «Te echamos de menos»", first, so it is never cut off.
+      const subject = String(c.fallback_email?.subject ?? '').trim()
+      const fallback = subject ? t(`No WhatsApp → email «${subject}»`, `Sin WhatsApp → email «${subject}»`) : t('No WhatsApp → email', 'Sin WhatsApp → email')
+      return text ? `${fallback} · ${text}` : fallback
     }
     case 'email': {
       const design = asEmailDesign(c.design)

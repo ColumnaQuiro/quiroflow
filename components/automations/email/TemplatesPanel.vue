@@ -16,6 +16,14 @@ const t = useT()
 const pending = ref<{ key: string; name: string; design: EmailDesign; subject: string } | null>(null)
 const removing = ref<string | null>(null)
 
+// The question sits at the top of the tab, and what asks it -- the AI draft,
+// a template far down the list -- is often scrolled well below it: brought
+// into view, or the email seems to do nothing.
+const confirmBox = ref<HTMLElement | null>(null)
+watch(pending, (now, before) => {
+  if (now && !before) nextTick(() => confirmBox.value?.scrollIntoView({ block: 'nearest' }))
+})
+
 function choose(key: string, name: string, design: EmailDesign, subject: string) {
   const copy: EmailDesign = JSON.parse(JSON.stringify(design))
   copy.blocks = copy.blocks.map((b) => ({ ...b, id: blockId() }))
@@ -35,7 +43,7 @@ const ROW = 'flex w-full items-start gap-2.5 rounded-ctlSm px-2 py-2 text-left h
 
 <template>
   <div class="flex flex-col gap-2" data-test="email-templates">
-    <div v-if="pending" class="flex flex-col gap-2 rounded-ctl border border-warning-border bg-warning-bg p-2.5 text-[12.5px] text-warning-text" role="alertdialog" data-test="email-template-confirm">
+    <div v-if="pending" ref="confirmBox" class="flex flex-col gap-2 rounded-ctl border border-warning-border bg-warning-bg p-2.5 text-[12.5px] text-warning-text" role="alertdialog" data-test="email-template-confirm">
       {{ t(`Replace this email with "${pending.name}"? What it says now is lost.`, `¿Cambiar este email por «${pending.name}»? Lo que dice ahora se pierde.`) }}
       <span class="flex gap-2">
         <UiBtn size="sm" variant="primary" data-test="email-template-confirm-yes" @click="confirm">{{ t('Replace', 'Cambiar') }}</UiBtn>

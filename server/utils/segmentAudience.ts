@@ -4,13 +4,17 @@ import { needsVisitHistory, noWhatsAppSentMatches, recallParked, respectsRecallQ
 import { localParts } from '~/utils/automationTiming'
 import { DEFAULT_CLINIC_TIMEZONE } from '~/utils/clinicClock'
 import { namedRecipients } from '~/server/utils/audienceMembers'
+import { audienceRuleIds } from '~/server/utils/audienceRuleIds'
+import { legacyFiltersToRules } from '~/utils/audienceRules'
 
 // Who a segment matches today -- the live "143 patients match today" under the
 // segment trigger, and the count in the activation dialog.
 //
 // It has to agree with the enrolment the cron does (enrolDueSegments in
-// automationEngine.ts: the same candidates, then ruleFiltersMatch per
-// patient). That path asks one query per patient per filter, which is fine
+// automationEngine.ts). Both now ask the one SQL evaluator, audience_rule_ids,
+// for every filter that has a condition (utils/audienceRules.ts); the tests
+// below are the fallback for a rule with a filter that has none yet. Before,
+// the enrolment checked ruleFiltersMatch per patient. That path asks one query per patient per filter, which is fine
 // once a week in the background and far too slow to answer while someone
 // edits a filter, so this answers the same question in bulk: a handful of
 // account-wide reads, then the same tests in memory. growth-automation-
@@ -126,6 +130,16 @@ export async function segmentAudience(
   if (candidates.length && respectsRecallQueue(f, isMarketing)) {
     const { data: clinic } = await service.from('clinics').select('timezone').eq('account_id', accountId).is('archived_at', null).order('created_at').limit(1).maybeSingle()
     candidates = await withoutParkedRecalls(service, accountId, candidates, localParts(new Date(), clinic?.timezone || DEFAULT_CLINIC_TIMEZONE).date)
+  }
+
+  // The filters as conditions, answered by the one SQL evaluator
+  // (audience_rule_ids) the enrolment uses too. A filter with no condition
+  // yet falls through to the tests below rather than being dropped.
+  const converted = legacyFiltersToRules(f)
+  if (converted.unconverted.length === 0) {
+    if (!candidates.length) return audienceTotals(candidates)
+    const ids = await audienceRuleIds(service, accountId, converted.rules)
+    return audienceTotals(candidates.filter((p) => ids.has(p.id)))
   }
 
   if (candidates.length && needsVisitHistory(f)) {

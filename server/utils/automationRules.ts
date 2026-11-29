@@ -5,7 +5,7 @@ import { tryFetchWhatsAppTemplates } from '~/server/utils/whatsappTemplates'
 import { templateMediaFiles } from '~/server/utils/whatsappTemplateMedia'
 import { allTemplateSendValues } from '~/server/utils/whatsappTemplateFill'
 import { serviceSupabase } from '~/server/utils/serviceSupabase'
-import { EXIT_EVENTS } from '~/utils/automationCatalog'
+import { EXIT_EVENTS, SERVICE_REASONS } from '~/utils/automationCatalog'
 import { atomProblem, isGroupAtom, isLeadAtom, ruleAtom, ruleColumnsForAtom } from '~/utils/automationTrigger'
 import { asAudienceRef, asAudienceRefs, asPatientIds, type AudienceRef } from '~/utils/automationAudience'
 import { audienceExists } from '~/server/utils/audienceMembers'
@@ -36,7 +36,7 @@ import { isValidQuietHours } from '~/utils/automationTiming'
 // and when people are on a removed step, it asks what to do with them.
 
 export const RULE_COLUMNS =
-  'id, account_id, name, trigger, trigger_event, enabled, filters, is_marketing, dry_run, entry_mode, exit_on, quiet_hours, segment, segment_last_run_at, created_at, created_by'
+  'id, account_id, name, trigger, trigger_event, enabled, filters, is_marketing, service_reason, dry_run, entry_mode, exit_on, quiet_hours, segment, segment_last_run_at, created_at, created_by'
 export const STEP_COLUMNS = 'id, rule_id, action_type, position, config, parent_id, branch'
 
 export interface StoredRule extends DraftRule {
@@ -121,6 +121,8 @@ export function sanitizeRule(body: any): DraftRule {
     trigger: atom,
     filters,
     is_marketing: body.is_marketing === true,
+    // Only a service message has a reason to be one.
+    service_reason: body.is_marketing !== true && SERVICE_REASONS.some((r) => r.value === body.service_reason) ? body.service_reason : null,
     dry_run: body.dry_run === true,
     entry_mode: entryMode,
     exit_on: exitOn as string[],
@@ -313,6 +315,7 @@ export async function saveRuleTree(opts: {
     trigger_event: columns.trigger_event,
     filters: columns.filters,
     is_marketing: opts.rule.is_marketing,
+    service_reason: opts.rule.service_reason ?? null,
     dry_run: opts.rule.dry_run,
     entry_mode: opts.rule.entry_mode,
     exit_on: opts.rule.exit_on,

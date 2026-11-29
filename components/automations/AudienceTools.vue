@@ -4,12 +4,15 @@ import type { AudienceChannel } from '~/utils/automationAudienceList'
 import type { AudienceSegmentDraft } from '~/composables/useAudiencePatients'
 import type { PatientSegment } from '~/composables/usePatientSegments'
 
-// The audience tools under a group send's count: see every patient, export
-// them, save the conditions as a segment, or start from a saved one. Takes
-// the rule's draft segment and hands back what changes as a patch
-// (`update`), so it can sit wherever the audience is edited -- today under
-// TriggerPanel's count, tomorrow in the setup wizard -- without knowing
-// the builder.
+// The audience tools of a group send: see every patient, export them, save
+// the conditions as a segment, or start from a saved one. Takes the rule's
+// draft segment and hands back what changes as a patch (`update`), so it can
+// sit wherever the audience is edited without knowing the builder.
+//
+// With `bare` it draws no buttons of its own -- only the dialogs and the
+// "cannot be saved" notice -- and the caller opens them through the exposed
+// `open()`: the entry node's panel (TriggerPanel) puts them in its own
+// audience toolbar.
 
 const props = defineProps<{
   segment: AudienceSegmentDraft
@@ -18,6 +21,8 @@ const props = defineProps<{
   channels?: AudienceChannel[]
   /** Today's count, from segment-preview, when the caller already has it. */
   count?: number | null
+  /** Only the dialogs; the caller's own buttons call `open()`. */
+  bare?: boolean
 }>()
 const emit = defineEmits<{ update: [patch: AudienceSegmentDraft] }>()
 const t = useT()
@@ -44,6 +49,13 @@ function startSave() {
   if (asSegmentFilters.value.unsupported.length) unsupportedShown.value = true
   else open.value = 'save'
 }
+/** For a caller with its own buttons (`bare`). */
+function openTool(tool: 'table' | 'export' | 'save' | 'load') {
+  if (tool === 'save') startSave()
+  else if (tool === 'export') openExport(false)
+  else open.value = tool
+}
+defineExpose({ open: openTool, byFilters })
 function saved(segment: PatientSegment, linked: boolean) {
   open.value = null
   if (linked) emit('update', segmentAsIsPatch(segment))
@@ -57,7 +69,7 @@ const BTN = 'text-[12.5px] font-semibold text-brand-text underline-offset-2 hove
 
 <template>
   <div class="flex flex-col gap-1.5" data-test="audience-tools">
-    <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+    <div v-if="!bare" class="flex flex-wrap items-center gap-x-3 gap-y-1">
       <button type="button" :class="BTN" data-test="audience-view" @click="open = 'table'">{{ t('See the patients', 'Ver los pacientes') }}</button>
       <button type="button" :class="BTN" data-test="audience-export-open" @click="openExport(false)">{{ t('Export', 'Exportar') }}</button>
       <button v-if="byFilters" type="button" :class="BTN" data-test="audience-save" @click="startSave">{{ t('Save as segment', 'Guardar como segmento') }}</button>

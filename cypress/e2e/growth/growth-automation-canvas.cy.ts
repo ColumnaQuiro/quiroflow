@@ -77,10 +77,12 @@ describe('Automation canvas', () => {
 
   it('builds a flow with two paths, and the engine walks the one each person qualifies for', () => {
     cy.visit('/automations/new')
-    cy.get('[data-test="node-trigger"]').should('be.visible')
     cy.get('[data-test="automation-name"]').clear().type('Seguimiento VIP')
+    cy.get('[data-test="stage-when"]').click()
     cy.get('[data-test="trigger-subject"]').should('have.value', 'appointment')
     cy.get('[data-test="trigger-moment"]').should('have.value', 'completed')
+    cy.get('[data-test="stage-flow"]').click()
+    cy.get('[data-test="node-trigger"]').should('be.visible')
 
     add('[data-test="insert-root-root-0"]', 'whatsapp_template')
     cy.get('[data-test="template-select"]').select('primera::es')
@@ -177,6 +179,7 @@ describe('Automation canvas', () => {
     ]
     cy.task<{ id: string }>('db:createDocTemplate', { accountId: account.accountId, title: 'Revisión quiropráctica', fields }).then((form) => {
       cy.visit('/automations/new')
+      cy.get('[data-test="stage-flow"]').click()
       cy.get('[data-test="node-trigger"]').should('be.visible')
       cy.get('[data-test="automation-name"]').clear().type('Reseña tras la revisión')
 

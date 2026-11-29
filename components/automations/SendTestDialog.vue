@@ -32,6 +32,13 @@ async function send() {
     failed.value = true
     return
   }
+  // A WhatsApp step with no template chosen cannot be sent; say so here
+  // rather than round-tripping to a server that would refuse it.
+  if (steps.value.some((s) => s.action_type === 'whatsapp_template' && !s.config.template_name)) {
+    result.value = t('Choose a WhatsApp template for every WhatsApp step first.', 'Elige primero una plantilla de WhatsApp en cada paso de WhatsApp.')
+    failed.value = true
+    return
+  }
   busy.value = true
   result.value = ''
   try {

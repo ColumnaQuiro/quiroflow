@@ -76,6 +76,11 @@ describe('Reschedule mode (cross-week move)', () => {
           cy.get('[aria-label="Previous"]').click()
         }
         assertDayGridShows(new Date())
+        // Looked for as the grid's own blocks, not anywhere on the page: the
+        // month strip over the grid (CalendarMonthStrip) keeps the last
+        // hovered patient's name on purpose, and the click that opened the
+        // visit above can be read as a hover once its 550 ms wait runs out on
+        // a slow runner.
         cy.contains('[data-cy=moved-away-marker]', 'Alice Anderson').should('contain.text', 'Moved to')
         cy.contains('[data-cy=appt-block]', 'Alice Anderson').should('not.exist')
       })

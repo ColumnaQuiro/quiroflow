@@ -32,6 +32,14 @@ export interface DraftRule {
   /** The "only if" filters (no old trigger settings in them). */
   filters: Record<string, any>
   is_marketing: boolean
+  /**
+   * Why a message that also reaches patients who did not accept marketing is
+   * a service message (SERVICE_REASONS in utils/automationCatalog.ts). Asked
+   * for when someone switches "Send it also to whoever does not accept
+   * marketing" on; null on a marketing rule and on rules from before it was
+   * asked (reminders, confirmations).
+   */
+  service_reason?: string | null
   dry_run: boolean
   entry_mode: 'every_time' | 'one_at_a_time' | 'once_ever'
   exit_on: string[]

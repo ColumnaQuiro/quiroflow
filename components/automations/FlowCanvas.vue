@@ -125,11 +125,18 @@ function statsLine(stepId: string, type: string): string {
   return parts.join(' · ')
 }
 
+// A group's entry node says how many patients it reaches today, the same
+// number the header and the entry panel show (composables/useSegmentPreview.ts).
+const audience = useSharedSegmentPreview()
 const triggerStats = computed(() => {
+  const parts: string[] = []
+  const count = audience?.isGroup.value ? audience.preview.value?.count : undefined
+  if (count !== undefined && !props.journey) parts.push(t(`${count} patients today`, `${count} pacientes hoy`))
   const r = b.stats.value.rule
-  if (!r) return ''
-  const parts = [t(`${r.entered} entered · 30 days`, `${r.entered} entraron · 30 días`)]
-  if (r.inside) parts.push(t(`${r.inside} inside now`, `${r.inside} dentro ahora`))
+  if (r) {
+    parts.push(t(`${r.entered} entered · 30 days`, `${r.entered} entraron · 30 días`))
+    if (r.inside) parts.push(t(`${r.inside} inside now`, `${r.inside} dentro ahora`))
+  }
   return parts.join(' · ')
 })
 

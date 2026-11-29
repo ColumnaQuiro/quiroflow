@@ -48,8 +48,11 @@ describe('Automation audience list and export', () => {
     cy.task('auto:patient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Ajena', tags: ['otro'] })
 
     cy.visit('/automations/new')
-    cy.get('[data-test="trigger-subject"]').select('group')
-    cy.get('[data-test="segment-once"]').click()
+    cy.get('[data-test="setup-kind-send"]').click()
+    cy.get('[data-test="stage-flow"]').click()
+    // A service notice, so marketing consent does not decide who is in it.
+    cy.get('[data-test="service-toggle"]').click()
+    cy.get('[data-test="service-reason-clinic"]').check()
     cy.get('[data-test="segment-filter-add"]').select('tag_contains')
     cy.get('[data-test="segment-filter-tag_contains"] input').type(tag)
     cy.get('[data-test="segment-count"]').should('contain', '3')

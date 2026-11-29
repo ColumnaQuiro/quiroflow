@@ -61,5 +61,7 @@ function save() {
         <span class="block text-[12px] text-ink-faint">{{ t('Untick to keep it to yourself.', 'Desmárcalo para que solo lo veas tú.') }}</span>
       </span>
     </label>
+    <!-- What a caller adds below: the conditions an automation saves (AutomationsAudienceSaveSegment). -->
+    <slot />
   </UiConfirmDialog>
 </template>

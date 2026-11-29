@@ -30,6 +30,7 @@ const ICONS = {
   globe:
     'M12 21a9.004 9.004 0 008.716-6.747M12 21a9.004 9.004 0 01-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3m0 18c-2.485 0-4.5-4.03-4.5-9S9.515 3 12 3m0 0a8.997 8.997 0 017.843 4.582M12 3a8.997 8.997 0 00-7.843 4.582m15.686 0A11.953 11.953 0 0112 10.5c-2.998 0-5.74-1.1-7.843-2.918m15.686 0A8.959 8.959 0 0121 12c0 .778-.099 1.533-.284 2.253m0 0A17.919 17.919 0 0112 16.5c-3.162 0-6.133-.815-8.716-2.247m0 0A9.015 9.015 0 013 12c0-1.605.42-3.113 1.157-4.418',
   bookmark: 'M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0111.186 0z',
+  link: 'M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244',
   devicePhoneMobile: 'M10.5 1.5H8.25A2.25 2.25 0 006 3.75v16.5a2.25 2.25 0 002.25 2.25h7.5A2.25 2.25 0 0018 20.25V3.75a2.25 2.25 0 00-2.25-2.25H13.5m-3 0V3h3V1.5m-3 0h3m-3 18.75h3',
 }
 
@@ -41,6 +42,7 @@ const t = useT()
 // keep a list of its own, and had fallen four pages behind the menu.
 // A page with no entry here still gets its card, without a description.
 const DETAILS = computed<Record<string, { description: string; icon: string }>>(() => ({
+  '/settings/integrations': { description: t('WhatsApp, Instagram, Stripe, GoCardless and Meta: what is connected, and connecting the rest.', 'WhatsApp, Instagram, Stripe, GoCardless y Meta: lo que tienes conectado, y conectar lo demás.'), icon: ICONS.link },
   '/settings/clinics': { description: t('Locations your practice operates from.', 'Las sedes desde las que opera tu clínica.'), icon: ICONS.building },
   '/settings/online-booking': { description: t('What can be booked online and by whom, the booking window, discount codes, its look and its texts.', 'Qué se puede reservar online y quién, la ventana de reserva, códigos de descuento, su aspecto y sus textos.'), icon: ICONS.globe },
   '/settings/team': { description: t('Who signs in, their role, who sees patients, invites and two-factor login.', 'Quién entra, su rol, quién atiende pacientes, invitaciones y verificación en dos pasos.'), icon: ICONS.users },

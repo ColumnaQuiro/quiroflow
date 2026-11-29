@@ -53,6 +53,7 @@ export const SETTINGS_PAGES = [
   '/settings/webhooks',
   '/settings/whatsapp',
   '/settings/instagram',
+  '/settings/integrations',
   '/settings/webchat',
   '/settings/team-alerts',
   '/settings/reviews',

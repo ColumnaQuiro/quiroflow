@@ -2,6 +2,7 @@
 import { FIELD, HINT, LABEL, NOTE, SEGMENT_WRAP, segmentBtn } from '~/utils/automationUi'
 import { automationEmailHtml, emptyBodyPlaceholderHtml, DEFAULT_BOOKING_BUTTON_TEXT, DEFAULT_FORM_BUTTON_TEXT } from '~/utils/automationEmail'
 import { asEmailDesign, emailDesignHtml, emailStepSendsForm, legacyEmailDesign, withFormButton, type EmailTheme } from '~/utils/emailDesign'
+import { emailSenderFor } from '~/utils/automationFallback'
 
 // An email step, in the drawer beside the canvas.
 //
@@ -21,7 +22,7 @@ const supabase = useSupabaseClient()
 const store = useAccountStore()
 const config = computed(() => b.stepsById.value.get(props.stepId)!.config)
 const set = (patch: Record<string, any>) => b.updateStepConfig(props.stepId, patch)
-const { fields, fillHtml, fillText, sample, clinicName, logoUrl, bookingUrl } = useMergeSamples()
+const { fields, fillHtml, fillText, sample, clinicName, logoUrl, bookingUrl, viewAs } = useMergeSamples()
 
 const design = computed(() => asEmailDesign(config.value.design))
 const editing = ref(false)
@@ -58,6 +59,15 @@ onMounted(async () => {
 })
 
 const previewSubject = computed(() => fillText(config.value.subject ?? ''))
+// Who it says it is from, and where a reply goes, for the patient on show.
+const previewSender = computed(() =>
+  emailSenderFor(config.value, {
+    clinicName: viewAs.value?.sender.clinicName ?? clinicName.value,
+    clinicEmail: viewAs.value?.sender.clinicEmail ?? null,
+    usualPractitionerName: viewAs.value ? viewAs.value.sender.usualPractitionerName : sample('usual_practitioner_name'),
+  }),
+)
+const previewReplyTo = computed(() => previewSender.value.replyTo ?? (config.value.reply_to?.kind === 'custom' ? '' : t("The clinic's email", 'El email de la clínica')))
 const unsubscribe = computed(() => (b.draft.value.rule.is_marketing ? { page: '#', oneClick: '#' } : null))
 const previewHtml = computed(() => {
   if (design.value) {
@@ -96,6 +106,7 @@ const openedOnce = new Set<string>()
         @update:model-value="set({ subject: $event })"
       />
     </label>
+    <AutomationsEmailSenderFields :config="config" @update="set" />
 
     <!-- Built from blocks -->
     <template v-if="design">
@@ -179,9 +190,11 @@ const openedOnce = new Set<string>()
           <button type="button" :class="segmentBtn(device === 'mobile')" :aria-pressed="device === 'mobile'" data-test="email-preview-mobile" @click="device = 'mobile'">{{ t('Mobile', 'Móvil') }}</button>
         </span>
       </span>
+      <AutomationsEmailViewAs class="font-normal" />
       <div class="overflow-hidden rounded-ctl border border-line bg-surface-subtle" data-test="email-preview">
         <div class="space-y-0.5 border-b border-line bg-surface px-3 py-2 text-[12px] font-normal text-ink-700">
-          <p><span class="text-ink-muted">{{ t('From', 'De') }}:</span> {{ clinicName }}</p>
+          <p><span class="text-ink-muted">{{ t('From', 'De') }}:</span> <span data-test="email-preview-from">{{ previewSender.fromName || 'QuiroFlow' }}</span></p>
+          <p v-if="previewReplyTo" class="truncate"><span class="text-ink-muted">{{ t('Reply to', 'Responder a') }}:</span> <span data-test="email-preview-reply-to">{{ previewReplyTo }}</span></p>
           <p class="truncate"><span class="text-ink-muted">{{ t('Subject', 'Asunto') }}:</span> <span data-test="email-preview-subject">{{ previewSubject || '—' }}</span></p>
         </div>
         <div class="flex justify-center" :class="device === 'mobile' ? 'py-4' : ''">
@@ -194,7 +207,7 @@ const openedOnce = new Set<string>()
           />
         </div>
       </div>
-      <p :class="HINT">{{ t('Filled in with an example patient; each patient gets their own details.', 'Rellenada con un paciente de ejemplo; cada paciente recibe sus propios datos.') }}</p>
+      <p :class="HINT">{{ viewAs ? t(`Filled in with ${viewAs.name}'s details; each patient gets their own.`, `Rellenada con los datos de ${viewAs.name}; cada paciente recibe los suyos.`) : t('Filled in with an example patient; each patient gets their own details.', 'Rellenada con un paciente de ejemplo; cada paciente recibe sus propios datos.') }}</p>
     </div>
     <p v-if="b.draft.value.rule.is_marketing" :class="NOTE">{{ t('This automation is marketing: only patients who accepted marketing email receive it.', 'Esta automatización es comercial: solo la reciben los pacientes que aceptaron email comercial.') }}</p>
   </div>

@@ -53,6 +53,7 @@ const TITLES: Record<EmailBlock['type'], readonly [string, string]> = {
   columns: ['Two columns', 'Dos columnas'],
   divider: ['Divider', 'Separador'],
   spacer: ['Space', 'Espacio'],
+  app_buttons: ['App buttons', 'Botones de la app'],
   footer: ['Footer', 'Pie'],
 }
 const title = computed(() => t(...TITLES[props.block.type]))
@@ -162,6 +163,17 @@ const title = computed(() => t(...TITLES[props.block.type]))
         {{ t('Height', 'Altura') }}
         <span :class="SEGMENT_WRAP">
           <button v-for="h in [12, 24, 40, 64]" :key="h" type="button" :class="segmentBtn(block.height === h)" @click="set({ height: h })"><span class="font-mono">{{ h }}</span></button>
+        </span>
+      </div>
+    </template>
+
+    <template v-else-if="block.type === 'app_buttons'">
+      <p :class="HINT">{{ t('App Store and Google Play, each opening the patient app in its store. Patients join their clinic in the app with its code.', 'App Store y Google Play, cada uno abre la app de pacientes en su tienda. En la app el paciente se une a su clínica con su código.') }}</p>
+      <div :class="LABEL">
+        {{ t('Alignment', 'Alineación') }}
+        <span :class="SEGMENT_WRAP">
+          <button type="button" :class="segmentBtn(block.align === 'left')" @click="set({ align: 'left' })">{{ t('Left', 'Izquierda') }}</button>
+          <button type="button" :class="segmentBtn(block.align === 'center')" data-test="block-app-buttons-center" @click="set({ align: 'center' })">{{ t('Centre', 'Centro') }}</button>
         </span>
       </div>
     </template>

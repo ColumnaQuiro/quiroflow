@@ -22,22 +22,31 @@ import { HINT, LABEL } from '~/utils/automationUi'
 // Nothing here is saved on its own: every change goes into the step's
 // config.design in the automation's draft, the way every other edit on the
 // page does, and the page's one Save writes it. Done returns to the flow.
+//
+// `field` edits a WhatsApp step's fallback email instead (config.fallback_email:
+// "if it cannot go by WhatsApp, send this email"), in the same shape.
 
-const props = defineProps<{ stepId: string }>()
+const props = defineProps<{ stepId: string; field?: 'fallback_email' }>()
 const emit = defineEmits<{ close: [] }>()
 const b = useBuilder()
 const t = useT()
 const supabase = useSupabaseClient()
 const store = useAccountStore()
-const { fields, fillHtml, fillText, clinicName, logoUrl } = useMergeSamples()
+const { fields, fillHtml, fillText, clinicName, logoUrl, viewAs } = useMergeSamples()
 
-const config = computed(() => b.stepsById.value.get(props.stepId)?.config ?? {})
+const stepConfig = computed(() => b.stepsById.value.get(props.stepId)?.config ?? {})
+const config = computed<Record<string, any>>(() => (props.field ? (stepConfig.value[props.field] ?? {}) : stepConfig.value))
+/** A change to the email being edited: the step's own config, or its fallback email. */
+function patchConfig(patch: Record<string, any>) {
+  if (props.field) b.updateStepConfig(props.stepId, { [props.field]: { ...config.value, ...patch } })
+  else b.updateStepConfig(props.stepId, patch)
+}
 const formTitle = computed(() => b.docTemplates.value.find((d) => d.id === config.value.doc_template_id)?.title ?? '')
 const design = computed<EmailDesign>(() => config.value.design ?? { version: 1, blocks: [] })
 const marketing = computed(() => !!b.draft.value.rule.is_marketing)
 
 function setDesign(next: EmailDesign) {
-  b.updateStepConfig(props.stepId, { design: next })
+  patchConfig({ design: next })
 }
 function setBlocks(blocks: EmailBlock[]) {
   setDesign({ ...design.value, blocks })
@@ -94,6 +103,7 @@ const BLOCK_LABEL: Record<EmailBlockType, readonly [string, string]> = {
   columns: ['Columns', 'Columnas'],
   divider: ['Divider', 'Separador'],
   spacer: ['Space', 'Espacio'],
+  app_buttons: ['App buttons', 'Botones de la app'],
   footer: ['Footer', 'Pie'],
 }
 // 24x18 line drawings of each block, stroke only, in the text colour.
@@ -106,6 +116,7 @@ const BLOCK_ICON: Record<EmailBlockType, string> = {
   columns: 'M2 2h9v14H2zM13 2h9v14h-9z',
   divider: 'M2 9h20',
   spacer: 'M12 2v14M8 5l4-3 4 3M8 13l4 3 4-3',
+  app_buttons: 'M1 5h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H1zM13 5h10v8H13zM4 9h5M16 9h5',
   footer: 'M6 6h12M8 10h8M2 14h20',
 }
 function rowLabel(block: EmailBlock) {
@@ -252,7 +263,7 @@ function applyTemplate(next: EmailDesign, subject: string) {
   setDesign(next)
   // The template's subject only when this email has none yet: one already
   // written is the sender's, not the template's.
-  if (!String(config.value.subject ?? '').trim() && subject) b.updateStepConfig(props.stepId, { subject })
+  if (!String(config.value.subject ?? '').trim() && subject) patchConfig({ subject })
   selectedId.value = next.blocks.find((x) => x.type === 'text')?.id ?? null
   railTab.value = 'blocks'
 }
@@ -292,7 +303,7 @@ async function openSave() {
     <div ref="panel" role="dialog" aria-modal="true" :aria-label="t('Email editor', 'Editor de email')" class="fixed inset-0 z-50 flex flex-col bg-surface-page" data-test="email-builder">
       <header class="flex shrink-0 flex-wrap items-center gap-2.5 border-b border-line bg-surface px-4 py-2.5">
         <UiBtn data-test="email-builder-back" @click="emit('close')"><UiChevron dir="left" />{{ t('Back to the flow', 'Volver al flujo') }}</UiBtn>
-        <span class="min-w-0 truncate text-[12.5px] text-ink-muted">{{ b.draft.value.rule.name }} <span class="text-ink-faint3" aria-hidden="true">/</span> <strong class="text-[14px] font-semibold text-ink-900">{{ config.subject || t('Email', 'Email') }}</strong></span>
+        <span class="min-w-0 truncate text-[12.5px] text-ink-muted">{{ b.draft.value.rule.name }} <span class="text-ink-faint3" aria-hidden="true">/</span> <strong class="text-[14px] font-semibold text-ink-900">{{ config.subject || t('Email', 'Email') }}</strong><span v-if="field" class="ml-1.5 text-ink-muted" data-test="email-builder-fallback">· {{ t('if it cannot go by WhatsApp', 'si no se puede por WhatsApp') }}</span></span>
         <span class="flex-1" />
         <span class="inline-flex rounded-ctl border border-line-control bg-surface p-0.5" role="group" :aria-label="t('Preview size', 'Tamaño de la vista previa')">
           <button type="button" class="h-8 rounded-ctlSm px-3 text-[12.5px] font-semibold touch:h-10" :class="device === 'desktop' ? 'bg-brand-tint text-brand-text' : 'text-ink-muted hover:text-ink-700'" :aria-pressed="device === 'desktop'" data-test="email-builder-desktop" @click="device = 'desktop'">{{ t('Desktop', 'Escritorio') }}</button>
@@ -304,15 +315,16 @@ async function openSave() {
         <UiBtn variant="primary" data-test="email-builder-done" @click="emit('close')">{{ t('Done', 'Hecho') }}</UiBtn>
       </header>
 
-      <div class="grid shrink-0 gap-3 border-b border-line bg-surface px-4 py-3 md:grid-cols-[1.3fr_1fr]">
+      <div class="grid shrink-0 items-start gap-3 border-b border-line bg-surface px-4 py-3 md:grid-cols-[1.3fr_1fr] xl:grid-cols-[1.4fr_1.1fr_1fr_1fr]">
         <label :class="LABEL">
           {{ t('Subject', 'Asunto') }}
-          <AutomationsMergeFieldInput :model-value="config.subject ?? ''" :variables="fields" :placeholder="t('What the patient sees in their inbox', 'Lo que el paciente ve en su bandeja')" test-id="email-builder-subject" @update:model-value="b.updateStepConfig(stepId, { subject: $event })" />
+          <AutomationsMergeFieldInput :model-value="config.subject ?? ''" :variables="fields" :placeholder="t('What the patient sees in their inbox', 'Lo que el paciente ve en su bandeja')" test-id="email-builder-subject" @update:model-value="patchConfig({ subject: $event })" />
         </label>
         <label :class="LABEL">
           {{ t('Preview text', 'Texto de vista previa') }}
           <AutomationsMergeFieldInput :model-value="design.preheader ?? ''" :variables="fields" :placeholder="t('Shown after the subject in the inbox', 'Se ve tras el asunto en la bandeja')" test-id="email-builder-preheader" @update:model-value="setDesign({ ...design, preheader: $event })" />
         </label>
+        <AutomationsEmailSenderFields compact :config="config" @update="patchConfig" />
       </div>
 
       <div class="grid min-h-0 flex-1 grid-cols-[220px_minmax(0,1fr)_280px] xl:grid-cols-[248px_minmax(0,1fr)_320px]">
@@ -380,6 +392,7 @@ async function openSave() {
 
         <!-- middle: the email -->
         <main ref="stage" class="min-h-0 overflow-y-auto px-4 py-6" :aria-label="t('The email', 'El email')">
+          <div class="mx-auto mb-4 max-w-[600px]"><AutomationsEmailViewAs /></div>
           <div class="mx-auto" :style="{ width: `${frameWidth * scale}px`, height: `${frameHeight * scale}px` }">
             <iframe
               ref="frame"
@@ -393,7 +406,7 @@ async function openSave() {
               @load="onLoad"
             />
           </div>
-          <p class="mx-auto mt-3 max-w-[600px] text-center text-[12px] text-ink-muted">{{ t('Filled in with an example patient. Click a part of the email to change it.', 'Rellenado con un paciente de ejemplo. Pulsa una parte del email para cambiarla.') }}</p>
+          <p class="mx-auto mt-3 max-w-[600px] text-center text-[12px] text-ink-muted">{{ viewAs ? t(`Filled in with ${viewAs.name}'s details. Click a part of the email to change it.`, `Rellenado con los datos de ${viewAs.name}. Pulsa una parte del email para cambiarla.`) : t('Filled in with an example patient. Click a part of the email to change it.', 'Rellenado con un paciente de ejemplo. Pulsa una parte del email para cambiarla.') }}</p>
         </main>
 
         <!-- right: the selected block -->

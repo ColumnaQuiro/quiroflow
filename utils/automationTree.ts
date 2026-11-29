@@ -5,7 +5,7 @@
 // same checks before it writes anything, so the two cannot disagree about
 // what a valid automation is.
 
-import { asEmailDesign, emailDesignHasContent, emailStepSendsForm } from './emailDesign'
+import { asEmailDesign, emailDesignHasContent, emailDesignTokens, emailStepSendsForm } from './emailDesign'
 import { asAudienceRef, asAudienceRefs, asPatientIds, type AudienceRef } from './automationAudience'
 import { MESSAGE_STEPS, OUTLETS, VALUELESS_OPS, conditionFieldDef, stepDef, waitEventDef, type Pair } from './automationCatalog'
 import { asTriggerAtom, atomFromLegacy, atomProblem, isGroupAtom, isLeadAtom, onlyIfFilters, ruleAtom, type TriggerAtom } from './automationTrigger'
@@ -272,6 +272,14 @@ export function findProblems(rule: DraftRule, steps: DraftStep[], templates: Tem
     const en = stepNameEn(step)
     switch (step.action_type) {
       case 'whatsapp_template': {
+        // The email it sends when WhatsApp cannot: written, like any email step.
+        if (c.fallback === 'email') {
+          const email = c.fallback_email ?? {}
+          if (!String(email.subject ?? '').trim()) add(step.id, 'The email a WhatsApp step sends instead has no subject.', 'El email que envía un WhatsApp si no puede no tiene asunto.')
+          const design = asEmailDesign(email.design)
+          if (!design || !emailDesignHasContent(design)) add(step.id, 'The email a WhatsApp step sends instead has no body.', 'El email que envía un WhatsApp si no puede no tiene texto.')
+          if (design && emailDesignTokens(design).has('form_link') && !email.doc_template_id) add(step.id, 'The email a WhatsApp step sends instead links to a form, but no form is chosen.', 'El email que envía un WhatsApp si no puede enlaza a un formulario, pero no hay ninguno elegido.')
+        }
         if (!c.template_name) {
           add(step.id, 'A WhatsApp step has no template chosen.', 'Un paso de WhatsApp no tiene plantilla.')
           break

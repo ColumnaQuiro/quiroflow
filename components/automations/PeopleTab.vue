@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { OUTCOMES, STOP_REASONS, say } from '~/utils/automationCatalog'
+import { runEventDetailText } from '~/utils/automationFallback'
 import { stepTitle } from '~/utils/automationDescribe'
 import { FIELD } from '~/utils/automationUi'
 import { serverMessage } from '~/utils/serverMessage'
@@ -207,6 +208,10 @@ function stepNote(id: string, j: StepJourney): string {
   }
   if (j.state === 'skipped') return t('Skipped', 'Saltado')
   const last = j.messages[j.messages.length - 1]
+  // A WhatsApp step that could not go by WhatsApp and sent its email instead.
+  if (last && step?.action_type === 'whatsapp_template' && last.channel === 'email') {
+    return last.status === 'dry_run' ? t('Recorded by email (no WhatsApp, test mode)', 'Registrado por email (sin WhatsApp, modo prueba)') : t(`Sent by email (no WhatsApp) ${when(last.at)}`, `Enviado por email (sin WhatsApp) ${when(last.at)}`)
+  }
   if (last) return messageNote(last)
   if (j.outlet === 'yes') return t('Went: Yes', 'Fue por: Sí')
   if (j.outlet === 'no') return t('Went: No', 'Fue por: No')
@@ -404,7 +409,7 @@ const inboxLink = computed(() => {
             <ol v-if="picked.j?.events.length" class="flex flex-col gap-1.5 border-t border-line-divider pt-3">
               <li v-for="e in picked.j.events" :key="e.id" class="text-[12.5px] leading-snug" :class="e.outcome === 'failed' ? 'text-danger-text' : 'text-ink-700'">
                 <strong>{{ when(e.at) }}</strong> · {{ say(t, OUTCOMES[e.outcome] ?? [e.outcome, e.outcome]) }}
-                <span v-if="e.detail" class="block text-[11.5px] text-ink-muted [overflow-wrap:anywhere]">{{ e.detail }}</span>
+                <span v-if="e.detail" class="block text-[11.5px] text-ink-muted [overflow-wrap:anywhere]">{{ runEventDetailText(t, e.detail) }}</span>
                 <span v-if="e.actor" class="block text-[11.5px] text-ink-muted">{{ t(`by ${e.actor}`, `por ${e.actor}`) }}</span>
               </li>
             </ol>
@@ -422,7 +427,7 @@ const inboxLink = computed(() => {
                 <strong>{{ when(e.at) }}</strong> ·
                 {{ e.stepLabel ?? say(t, OUTCOMES[e.outcome] ?? [e.outcome, e.outcome]) }}
                 <span v-if="e.stepLabel" class="text-ink-muted"> · {{ say(t, OUTCOMES[e.outcome] ?? [e.outcome, e.outcome]) }}</span>
-                <span v-if="e.detail" class="block text-[11.5px] text-ink-muted [overflow-wrap:anywhere]">{{ e.detail }}</span>
+                <span v-if="e.detail" class="block text-[11.5px] text-ink-muted [overflow-wrap:anywhere]">{{ runEventDetailText(t, e.detail) }}</span>
                 <span v-if="e.actor" class="block text-[11.5px] text-ink-muted">{{ t(`by ${e.actor}`, `por ${e.actor}`) }}</span>
               </li>
             </ol>

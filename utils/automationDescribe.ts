@@ -135,6 +135,10 @@ export function conditionText(t: Translate, cond: { field?: string; op?: string;
     const subject = question ? `«${question.length > 60 ? `${question.slice(0, 57)}…` : question}»` : say(t, def.label)
     return [subject, op ? say(t, op.label) : '', String(cond.value ?? '')].filter(Boolean).join(' ')
   }
+  if (def.value === 'patient_rules') {
+    const text = audienceConditionsText(t, cond.value as AudienceRules, lookup) || t('anyone', 'cualquiera')
+    return cond.op === 'is_false' ? t(`Does not meet: ${text}`, `No cumple: ${text}`) : t(`Meets: ${text}`, `Cumple: ${text}`)
+  }
   if (def.value === 'lead_answer') {
     // The key is the question folded to a token ("en_una_escala_del_1_al_10…"),
     // which reads back well enough with its underscores turned into spaces.

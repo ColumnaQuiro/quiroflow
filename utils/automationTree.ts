@@ -382,6 +382,14 @@ export function findProblems(rule: DraftRule, steps: DraftStep[], templates: Tem
           if (def.value === 'lead_answer' && !cond.answer_key) {
             add(step.id, 'A lead form condition does not say which question.', 'Una condición del formulario del lead no dice qué pregunta.')
           }
+          if (def.value === 'patient_rules') {
+            const rules = sanitizeAudienceRules(cond.value)
+            for (const rc of rules ? [...rules.all, ...(rules.any_of ?? []).flat(), ...(rules.never ?? [])] : []) {
+              if (!conditionIncomplete(rc)) continue
+              const label = audienceFieldDef(rc.field)?.label ?? [rc.field, rc.field]
+              add(step.id, `Choose at least one value in "${label[0]}".`, `Elige al menos un valor en «${label[1]}».`)
+            }
+          }
           if (!cond.op) add(step.id, `The condition "${def.label[0]}" has no comparison.`, `La condición «${def.label[1]}» no tiene comparación.`)
           const valueless = VALUELESS_OPS.includes(String(cond.op))
           const empty = cond.value === undefined || cond.value === null || cond.value === '' || (Array.isArray(cond.value) && cond.value.length === 0)

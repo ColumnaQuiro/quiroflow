@@ -1,5 +1,5 @@
 import { fireLeadStageTrigger, firePatientTrigger } from '~/server/utils/automationTriggers'
-import { legacyFiltersToRules } from '~/utils/audienceRules'
+import { rulesRespectRecallQueue, segmentConditions } from '~/utils/audienceRules'
 import { audienceRuleIds } from '~/server/utils/audienceRuleIds'
 import { triggerTagMatches } from '~/utils/automationTriggerMatch'
 import { eventDelayMinutes, isUpcomingVisitAtom, ruleAtom } from '~/utils/automationTrigger'
@@ -1532,6 +1532,8 @@ export async function stopPatientRuns(
 
 interface SegmentConfig {
   filters?: AutomationFilters
+  /** The conditions (utils/audienceRules.ts), in place of `filters` once the editor has written them. */
+  rules?: unknown
   /** A saved list or segment instead of filters: membership is the match. */
   audience?: unknown
   /** Lists or segments whose members are left out. */
@@ -1637,12 +1639,13 @@ export async function enrolDueSegments(supabase: any, origin: string, now = new 
       // (audience_rule_ids) for the whole account at once -- the same answer
       // the live count gives. A filter with no condition yet keeps the old
       // per-patient check rather than being dropped.
-      const converted = named ? null : legacyFiltersToRules(segment.filters)
+      const converted = named ? null : segmentConditions(segment)
       const matchedIds = converted && converted.unconverted.length === 0 && candidates.length ? await audienceRuleIds(supabase, rule.account_id, converted.rules) : null
       const matches = (p: { id: string }) => (named ? Promise.resolve(true) : matchedIds ? Promise.resolve(matchedIds.has(p.id)) : ruleFiltersMatch(supabase, p.id, segment.filters))
       // A recall rule leaves out whoever the Recalls queue has parked --
       // Posponer, Descartar, a "Más adelante" reply -- as the live count does.
-      if (candidates.length && respectsRecallQueue(segment.filters, Boolean(rule.is_marketing))) {
+      const recallQueue = converted && converted.unconverted.length === 0 ? rulesRespectRecallQueue(converted.rules, Boolean(rule.is_marketing)) : respectsRecallQueue(segment.filters, Boolean(rule.is_marketing))
+      if (candidates.length && recallQueue) {
         candidates = await withoutParkedRecalls(supabase, rule.account_id, candidates, localParts(now, tz).date)
       }
 

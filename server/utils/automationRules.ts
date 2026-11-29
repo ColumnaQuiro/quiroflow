@@ -21,6 +21,7 @@ import {
   type Problem,
 } from '~/utils/automationTree'
 import { isValidQuietHours } from '~/utils/automationTiming'
+import { sanitizeAudienceRules } from '~/utils/audienceRules'
 
 // Reading and writing one automation -- the rule row and its tree of steps --
 // for the Automations builder.
@@ -91,6 +92,9 @@ export function sanitizeRule(body: any): DraftRule {
     const schedule = plainObject(raw.schedule) ? raw.schedule : { kind: 'weekly', weekday: 1, time: '10:00' }
     segment = {
       filters: plainObject(raw.filters) ? raw.filters : {},
+      // The conditions (utils/audienceRules.ts), once the editor has written
+      // them: they replace `filters`, which old rules keep until edited.
+      ...(plainObject(raw.rules) ? { rules: sanitizeAudienceRules(raw.rules) } : {}),
       // A saved list or segment in place of filters (server/utils/audienceMembers.ts).
       audience: asAudienceRef(raw.audience),
       exclude: asAudienceRefs(raw.exclude),

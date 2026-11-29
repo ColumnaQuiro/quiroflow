@@ -342,16 +342,24 @@ export function sanitizeCondition(raw: unknown): AudienceCondition | null {
   return out
 }
 
+/** With "all of these" empty but "or also" groups left, the first group becomes the main one. */
+export function normalizeGroups(rules: AudienceRules): AudienceRules {
+  const anyOf = (rules.any_of ?? []).filter((g) => g.length)
+  if (rules.all.length || !anyOf.length) return { ...rules, any_of: anyOf }
+  return { ...rules, all: anyOf[0]!, any_of: anyOf.slice(1) }
+}
+
 /** Rules as they may be stored: each group cleaned, unknown conditions dropped (never widened into "everyone"). */
 export function sanitizeAudienceRules(raw: unknown): AudienceRules | null {
   if (!raw || typeof raw !== 'object') return null
   const r = raw as Record<string, unknown>
   const list = (x: unknown) => (Array.isArray(x) ? x.map(sanitizeCondition).filter((c): c is AudienceCondition => !!c).slice(0, 40) : [])
-  return {
-    all: list(r.all),
-    any_of: Array.isArray(r.any_of) ? r.any_of.map(list).filter((g) => g.length).slice(0, 10) : [],
-    never: list(r.never),
-  }
+  const all = list(r.all)
+  const anyOf = Array.isArray(r.any_of) ? r.any_of.map(list).filter((g) => g.length).slice(0, 10) : []
+  // An empty main block is everyone, and everyone "or also" a group is still
+  // everyone: with the main block emptied, the first group takes its place
+  // (normalizeGroups) rather than the send quietly reaching the whole clinic.
+  return normalizeGroups({ all, any_of: anyOf, never: list(r.never) })
 }
 
 /** The appointment-scoped filters: only an event automation has that appointment. */
@@ -413,4 +421,141 @@ export function legacyFiltersToRules(filters: Record<string, any> | null | undef
     if (APPOINTMENT_KEYS.includes(k) || !known.has(k)) unconverted.push(k)
   }
   return { rules: { all, any_of: [], never }, unconverted }
+}
+
+/**
+ * Who a group's `segment` reaches, as conditions: its own `rules` once it has
+ * them (what the condition editor writes), else its old `filters` converted.
+ * Every reader -- the count, the list, the export, the enrolment, the checks
+ * -- goes through here, so none can read one while another reads the other.
+ */
+export function segmentConditions(segment: { filters?: Record<string, any> | null; rules?: unknown } | null | undefined): { rules: AudienceRules; unconverted: string[] } {
+  if (segment && segment.rules && typeof segment.rules === 'object') return { rules: sanitizeAudienceRules(segment.rules) ?? emptyAudienceRules(), unconverted: [] }
+  return legacyFiltersToRules(segment?.filters)
+}
+
+/**
+ * Whether a send asks the Recalls queue first: a service recall ("last visit
+ * more than N days ago") leaves out whoever the desk has parked there. The
+ * conditions' form of respectsRecallQueue in automationAudience.ts, which the
+ * old `last_visit_before_days` filter converts into exactly.
+ */
+export function rulesRespectRecallQueue(rules: AudienceRules, isMarketing: boolean): boolean {
+  return !isMarketing && rules.all.some((c) => c.field === 'last_visit' && c.op === 'more_than_days' && !c.types?.length && Number(c.value) > 0)
+}
+
+/**
+ * Conditions back into the old filters, where one says exactly the same --
+ * what "Guardar como segmento" can then hand to a saved segment's filters.
+ * `unconverted` are the conditions with no such filter: a caller saves
+ * nothing rather than a segment that quietly reaches more people.
+ */
+export function rulesToLegacyFilters(rules: AudienceRules): { filters: Record<string, any>; unconverted: AudienceCondition[] } {
+  const filters: Record<string, any> = {}
+  const unconverted: AudienceCondition[] = [...(rules.any_of ?? []).flat()]
+  const set = (k: string, v: unknown, c: AudienceCondition) => {
+    if (k in filters) unconverted.push(c)
+    else filters[k] = v
+  }
+  // Visit types apply to every visit condition at once in the old filters,
+  // so they convert only when every typed condition names the same ones.
+  const typed = rules.all.filter((c) => c.types?.length)
+  const typeKey = (c: AudienceCondition) => [...(c.types ?? [])].sort().join(',')
+  const sharedTypes = typed.length && typed.every((c) => typeKey(c) === typeKey(typed[0]!)) ? typed[0]!.types : undefined
+  if (sharedTypes) filters.visit_type_ids = sharedTypes
+  for (const c of rules.all) {
+    if (c.types?.length && !sharedTypes) {
+      unconverted.push(c)
+      continue
+    }
+    const v = c.value as any
+    const key = `${c.field}.${c.op}`
+    switch (key) {
+      case 'visits_count.eq': set('total_visits', v, c); break
+      case 'visits_count.gte':
+        // "At least one of these types" is what visit_type_ids says on its own.
+        if (sharedTypes && v === 1) break
+        set('min_visits', v, c)
+        break
+      case 'visits_count.lte': set('max_visits', v, c); break
+      case 'last_visit.more_than_days': set('last_visit_before_days', v, c); break
+      case 'last_visit.less_than_days': set('last_visit_within_days', v, c); break
+      case 'next_appointment.has': set('has_future_appointment', true, c); break
+      case 'next_appointment.has_not': set('has_future_appointment', false, c); break
+      case 'whatsapp_last_sent.none_in_days': set('no_whatsapp_sent_days', v, c); break
+      case 'care_plan.overdue_days': set('care_plan_overdue_days', v, c); break
+      case 'care_plan.state_is': set('care_plan_state', v, c); break
+      case 'tags.contains': set('tag_contains', v, c); break
+      case 'balance.is':
+        if (v === 'owes') set('balance', 'debit', c)
+        else if (v === 'credit') set('balance', 'credit', c)
+        else unconverted.push(c)
+        break
+      case 'membership.yes':
+        if (Array.isArray(v) && v.length) set('membership_ids', v, c)
+        else set('membership_active', true, c)
+        break
+      case 'location.in': set('clinic_ids', v, c); break
+      case 'patient_type.in': set('patient_type_ids', v, c); break
+      case 'age.gte': set('age_min', v, c); break
+      case 'age.lte': set('age_max', v, c); break
+      case 'has_email.yes': set('has_email', true, c); break
+      case 'has_email.no': set('has_email', false, c); break
+      case 'has_phone.yes': set('has_phone', true, c); break
+      case 'has_phone.no': set('has_phone', false, c); break
+      case 'marketing.is':
+        if (v === 'any') set('marketing_channels_any', 'whatsapp,email'.split(','), c)
+        else if (v === 'whatsapp' || v === 'email') set('marketing_channels_any', [v], c)
+        else unconverted.push(c)
+        break
+      case 'bono.yes': set('bono_active', true, c); break
+      case 'bono.no': set('bono_active', false, c); break
+      case 'audience.in_any': set('in_audiences', v, c); break
+      default: unconverted.push(c)
+    }
+  }
+  for (const c of rules.never ?? []) {
+    if (c.field === 'audience' && c.op === 'in_any') set('not_in_audiences', c.value, c)
+    else unconverted.push(c)
+  }
+  return { filters, unconverted }
+}
+
+/** A new row's starting value, by what its operator asks for. */
+export function defaultConditionValue(kind: ConditionValueKind, def?: FieldDef): unknown {
+  switch (kind) {
+    case 'none': return undefined
+    case 'days': return 30
+    case 'number': return 1
+    case 'number_range': return [1, 5]
+    case 'date': return new Date().toISOString().slice(0, 10)
+    case 'date_range': {
+      const today = new Date().toISOString().slice(0, 10)
+      return [today, today]
+    }
+    case 'enum': return def?.field === 'status' ? [] : def?.choices?.[0]?.value
+    case 'count_days': return { count: 1, days: 30 }
+    case 'text': return ''
+    default: return []
+  }
+}
+
+/** A row as the editor adds it: the field's first operator, with a value of its shape. */
+export function newCondition(field: string): AudienceCondition | null {
+  const def = audienceFieldDef(field)
+  const op = def?.ops[0]
+  if (!def || !op) return null
+  const value = defaultConditionValue(op.value, def)
+  return value === undefined ? { field, op: op.op } : { field, op: op.op, value }
+}
+
+/** A row that cannot match anybody as it stands: a list to choose from with nothing chosen. */
+export function conditionIncomplete(c: AudienceCondition): boolean {
+  const op = audienceFieldDef(c.field)?.ops.find((o) => o.op === c.op)
+  if (!op) return true
+  if (op.value === 'ids') return c.field !== 'membership' && !(Array.isArray(c.value) && c.value.length)
+  if (op.value === 'tags' || op.value === 'audiences') return !(Array.isArray(c.value) && c.value.length)
+  if (op.value === 'text') return !String(c.value ?? '').trim()
+  if (op.value === 'enum' && c.field === 'status') return !(Array.isArray(c.value) && c.value.length)
+  return false
 }

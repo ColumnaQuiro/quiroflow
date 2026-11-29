@@ -8,7 +8,7 @@
 import { asEmailDesign, emailDesignHasContent, emailDesignTokens, emailStepSendsForm } from './emailDesign'
 import { asAudienceRef, asAudienceRefs, asPatientIds, type AudienceRef } from './automationAudience'
 import { MESSAGE_STEPS, OUTLETS, VALUELESS_OPS, conditionFieldDef, stepDef, waitEventDef, type Pair } from './automationCatalog'
-import { audienceFieldDef, conditionIncomplete, rulesAreEmpty, segmentConditions, type AudienceRules } from './audienceRules'
+import { audienceFieldDef, conditionIncomplete, rulesAreEmpty, sanitizeAudienceRules, segmentConditions, type AudienceRules } from './audienceRules'
 import { asTriggerAtom, atomFromLegacy, atomProblem, isGroupAtom, isLeadAtom, onlyIfFilters, ruleAtom, type TriggerAtom } from './automationTrigger'
 
 export interface DraftStep {
@@ -237,6 +237,15 @@ export function findProblems(rule: DraftRule, steps: DraftStep[], templates: Tem
   // all, which is the opposite of what adding it meant.
   if ((Array.isArray(rule.filters?.in_audiences) || Array.isArray(rule.filters?.not_in_audiences)) && !asAudienceRefs(rule.filters?.in_audiences).length && !asAudienceRefs(rule.filters?.not_in_audiences).length) {
     add(null, 'Choose the list or segment under "In a list or segment", or remove that filter.', 'Elige la lista o el segmento en «En una lista o segmento», o quita ese filtro.')
+  }
+  // The same for an event's "And the patient…" conditions.
+  if (!isGroupAtom(atom) && rule.filters?.rules) {
+    const conditions = sanitizeAudienceRules(rule.filters.rules)
+    for (const c of conditions ? [...conditions.all, ...(conditions.any_of ?? []).flat(), ...(conditions.never ?? [])] : []) {
+      if (!conditionIncomplete(c)) continue
+      const label = audienceFieldDef(c.field)?.label ?? [c.field, c.field]
+      add(null, `Choose at least one value in "${label[0]}".`, `Elige al menos un valor en «${label[1]}».`)
+    }
   }
   if (atom?.subject === 'patient' && atom.moment === 'entered_audience' && !asAudienceRef(atom.options?.trigger_audience)) {
     add(null, 'Choose the list or segment people enter.', 'Elige la lista o el segmento al que entran.')

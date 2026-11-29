@@ -21,7 +21,7 @@ import {
   type Problem,
 } from '~/utils/automationTree'
 import { isValidQuietHours } from '~/utils/automationTiming'
-import { sanitizeAudienceRules } from '~/utils/audienceRules'
+import { rulesAreEmpty, sanitizeAudienceRules } from '~/utils/audienceRules'
 
 // Reading and writing one automation -- the rule row and its tree of steps --
 // for the Automations builder.
@@ -78,6 +78,13 @@ export function sanitizeRule(body: any): DraftRule {
 
   const filters = raw.filters
   if (JSON.stringify(filters).length > 20_000) throw createError({ statusCode: 400, statusMessage: 'filters are too large' })
+  // "Solo si…" conditions on the patient (utils/audienceRules.ts): kept only
+  // in the shape the evaluator reads, and not at all when they ask nothing.
+  if ('rules' in filters) {
+    const rules = plainObject(filters.rules) ? sanitizeAudienceRules(filters.rules) : null
+    if (rules && !rulesAreEmpty(rules)) filters.rules = rules
+    else delete filters.rules
+  }
 
   const exitOn = Array.isArray(body.exit_on)
     ? [...new Set(body.exit_on.filter((e: unknown) => EXIT_EVENTS.some((x) => x.value === e)))]

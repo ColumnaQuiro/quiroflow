@@ -20,8 +20,10 @@ const props = withDefaults(
     /** Fields not offered here. */
     hiddenFields?: string[]
     testPrefix?: string
+    /** What no condition at all means here, in place of "every active patient". */
+    emptyHint?: string
   }>(),
-  { counts: null, hiddenFields: () => [], testPrefix: 'cond' },
+  { counts: null, hiddenFields: () => [], testPrefix: 'cond', emptyHint: undefined },
 )
 const emit = defineEmits<{ 'update:modelValue': [value: AudienceRules] }>()
 const t = useT()
@@ -78,7 +80,7 @@ const countAt = (i: number) => props.counts?.[i] ?? null
     <!-- All of these -->
     <section class="flex flex-col gap-2" :aria-label="t('Patients who meet all of these', 'Pacientes que cumplen todo esto')">
       <span :class="SECTION">{{ t('Meet all of these', 'Cumplen todo esto') }}</span>
-      <p v-if="!all.length && !anyOf.length" :class="HINT" :data-test="`${testPrefix}-empty`">{{ t('No conditions yet: every active patient. Add one to narrow it down.', 'Sin condiciones todavía: todos los pacientes activos. Añade una para acotar.') }}</p>
+      <p v-if="!all.length && !anyOf.length" :class="HINT" :data-test="`${testPrefix}-empty`">{{ emptyHint ?? t('No conditions yet: every active patient. Add one to narrow it down.', 'Sin condiciones todavía: todos los pacientes activos. Añade una para acotar.') }}</p>
       <AutomationsConditionRow
         v-for="(c, i) in all"
         :key="`all-${i}`"

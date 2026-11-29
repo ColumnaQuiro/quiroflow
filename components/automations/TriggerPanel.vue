@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { ENTRY_MODES, LEAD_STAGE_OPTIONS, LEAD_STOP_STAGES, say, weekdayName } from '~/utils/automationCatalog'
+import { ENTRY_MODES, LEAD_STAGE_OPTIONS, LEAD_STOP_STAGES, say, weekdayName, type FilterKey } from '~/utils/automationCatalog'
 import { TRIGGER_SUBJECTS, defaultAtom, momentDef, momentsOf, type TimingUnit, type TriggerAtom, type TriggerSubject, type TriggerTiming } from '~/utils/automationTrigger'
 import { atomTitle, timingText } from '~/utils/automationTriggerText'
 import { FIELD, FIELD_NUMBER, HINT, LABEL, NOTE, SECTION, SEGMENT_WRAP, segmentBtn } from '~/utils/automationUi'
 import type { AudienceRef } from '~/utils/automationAudience'
-import { segmentConditions, type AudienceRules } from '~/utils/audienceRules'
+import { emptyAudienceRules, rulesAreEmpty, sanitizeAudienceRules, segmentConditions, type AudienceRules } from '~/utils/audienceRules'
 
 // The trigger: what starts the automation -- a subject, a moment of it and,
 // where it makes sense, a timing (utils/automationTrigger.ts) -- the "only if"
@@ -75,6 +75,17 @@ const totals = computed(() => b.stats.value.rule)
 
 function setFilters(filters: Record<string, any>) {
   b.updateRule({ filters })
+}
+
+// "And the patient…" of an event: conditions kept as filters.rules, asked for
+// the one patient by the same evaluator a group send counts with
+// (ruleFiltersMatch). The old filters that say only who the patient is are
+// added here now rather than there; a rule that already has one keeps it.
+const PATIENT_CONDITION_FILTERS: FilterKey[] = ['tag_contains', 'balance', 'membership', 'audience', 'patient_types', 'age', 'contact', 'marketing_consent', 'care_plan_state', 'care_plan_overdue', 'bono_active']
+const eventRules = computed<AudienceRules>(() => sanitizeAudienceRules(rule.value.filters?.rules) ?? emptyAudienceRules())
+function setEventRules(rules: AudienceRules) {
+  const { rules: _old, ...rest } = rule.value.filters ?? {}
+  setFilters(rulesAreEmpty(rules) ? rest : { ...rest, rules })
 }
 
 // ---- segment
@@ -514,7 +525,9 @@ const subjects = computed(() => TRIGGER_SUBJECTS)
         </div>
       </template>
 
-      <!-- An event -->
+      <!-- An event: what the event itself must be (this appointment's type,
+      its practitioner, the reminder left unanswered…), then who the patient
+      must be, in the same conditions a group send uses. -->
       <div v-else-if="!b.isLead.value" class="flex flex-col gap-2">
         <span :class="SECTION">{{ t('Only if', 'Solo si') }}</span>
         <AutomationsFilterEditor
@@ -522,8 +535,17 @@ const subjects = computed(() => TRIGGER_SUBJECTS)
           mode="trigger"
           :appointment-context="def?.appointmentContext ?? false"
           :atom="atom"
+          :hidden-keys="PATIENT_CONDITION_FILTERS"
           test-prefix="trigger-filter"
           @update:model-value="setFilters"
+        />
+        <span :class="SECTION">{{ t('And the patient', 'Y el paciente') }}</span>
+        <AutomationsConditionEditor
+          :model-value="eventRules"
+          :hidden-fields="GROUP_HIDDEN_FIELDS"
+          :empty-hint="t('No conditions: whoever it happens to. Add one to narrow it down.', 'Sin condiciones: a quien le pase. Añade una para acotar.')"
+          test-prefix="trigger-cond"
+          @update:model-value="setEventRules"
         />
       </div>
 

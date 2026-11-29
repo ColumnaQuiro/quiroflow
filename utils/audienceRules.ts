@@ -559,3 +559,20 @@ export function conditionIncomplete(c: AudienceCondition): boolean {
   if (op.value === 'enum' && c.field === 'status') return !(Array.isArray(c.value) && c.value.length)
   return false
 }
+
+/**
+ * An event automation's "Solo si…" conditions as the evaluator should read
+ * them for the one patient the event happened to. audience_rule_ids keeps to
+ * active patients unless a condition names the status, which suits a group
+ * send; an event never asked that (an archived patient's visit still fires
+ * its automations), so a status condition every status meets is added, and
+ * the conditions only ever narrow what the event's own filters let through.
+ * Null when there is nothing to ask. Safe to add to `all` because sanitize
+ * leaves `all` empty only when there are no "or also" groups either.
+ */
+export function eventConditions(raw: unknown): AudienceRules | null {
+  const rules = raw && typeof raw === 'object' ? sanitizeAudienceRules(raw) : null
+  if (!rules || rulesAreEmpty(rules)) return null
+  const statusNamed = [...rules.all, ...(rules.any_of ?? []).flat(), ...(rules.never ?? [])].some((c) => c.field === 'status')
+  return statusNamed ? rules : { ...rules, all: [...rules.all, { field: 'status', op: 'not_in', value: [] }] }
+}

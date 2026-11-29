@@ -319,6 +319,8 @@ export function filtersText(t: Translate, filters: Record<string, any> | null | 
       }
     }
   }
+  // "And the patient…": the conditions an event's rule keeps beside its filters.
+  if (f.rules) parts.push(audienceConditionsText(t, f.rules as AudienceRules, lookup))
   return parts.filter(Boolean).join(' · ')
 }
 

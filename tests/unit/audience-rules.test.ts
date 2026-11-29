@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AUDIENCE_FIELDS, FIELD_GROUPS, conditionIncomplete, legacyFiltersToRules, newCondition, rulesAreEmpty, rulesRespectRecallQueue, rulesToLegacyFilters, sanitizeAudienceRules, sanitizeCondition, segmentConditions } from '../../utils/audienceRules'
+import { AUDIENCE_FIELDS, FIELD_GROUPS, conditionIncomplete, legacyFiltersToRules, newCondition, rulesAreEmpty, rulesRespectRecallQueue, rulesToLegacyFilters, sanitizeAudienceRules, sanitizeCondition, eventConditions, segmentConditions } from '../../utils/audienceRules'
 import { audienceConditionsText, emptyLookup } from '../../utils/automationDescribe'
 import { FILTERS, FILTER_KEYS, defaultFilterValue } from '../../utils/automationCatalog'
 
@@ -201,5 +201,18 @@ describe('the editor helpers', () => {
     expect(
       audienceConditionsText(t, { all: [{ field: 'last_visit', op: 'more_than_days', value: 90 }, { field: 'appointment_type', op: 'last_is', value: [A] }], any_of: [[{ field: 'bono', op: 'yes' }]], never: [{ field: 'balance', op: 'is', value: 'owes' }] }, lookup),
     ).toBe('Última visita hace más de 90 días · Tipo de cita la última fue Ajuste; o también: Bono con sesiones sí; nunca: Saldo es debe dinero')
+  })
+
+  // An event's "And the patient…" (filters.rules): nothing to ask when empty,
+  // and never "active patients only" behind the person's back.
+  it('event conditions ask nothing when empty and do not narrow to active patients', () => {
+    expect(eventConditions(null)).toBeNull()
+    expect(eventConditions({ all: [] })).toBeNull()
+    const tag = { field: 'tags', op: 'contains', value: 'vip' }
+    expect(eventConditions({ all: [tag] })?.all).toEqual([tag, { field: 'status', op: 'not_in', value: [] }])
+    const archived = { field: 'status', op: 'in', value: ['inactive'] }
+    expect(eventConditions({ all: [tag, archived] })?.all).toEqual([tag, archived])
+    // Only a "never": the added status row is what "all of these" holds -- everyone, less them.
+    expect(eventConditions({ all: [], never: [tag] })).toMatchObject({ all: [{ field: 'status' }], never: [tag] })
   })
 })

@@ -46,8 +46,9 @@ describe('Segment trigger', () => {
     // Who the filters pick, not marketing consent: as a service notice it reaches everyone who matches.
     cy.get('[data-test="service-toggle"]').click()
     cy.get('[data-test="service-reason-clinic"]').check()
-    cy.get('[data-test="segment-filter-add"]').select('tag_contains')
-    cy.get('[data-test="segment-filter-tag_contains"] input').type(tag)
+    cy.get('[data-test="cond-add-all"]').select('tags')
+    cy.get('[data-test="cond-all-0"] [data-test="cond-op"]').select('contains')
+    cy.get('[data-test="cond-all-0"] [data-test="cond-value"]').type(tag)
     cy.get('[data-test="segment-count"]').should('contain', '3')
     cy.get('[data-test="segment-see-list"]').click()
     cy.get('[data-test="segment-count"]').should('contain', 'Ana').and('not.contain', 'Menor').and('not.contain', 'Archivada').and('not.contain', 'Fuera')
@@ -75,7 +76,8 @@ describe('Segment trigger', () => {
       cy.task<{ dry_run: boolean; entry_mode: string; segment: any }>('auto:ruleRow', { ruleId }).then((rule) => {
         expect(rule.dry_run, 'switched on in test mode').to.eq(true)
         expect(rule.segment.schedule.kind).to.eq('once')
-        expect(rule.segment.filters).to.deep.eq({ tag_contains: tag })
+        expect(rule.segment.rules.all).to.deep.eq([{ field: 'tags', op: 'contains', value: tag }])
+        expect(rule.segment.filters).to.deep.eq({})
       })
       cy.request({ method: 'POST', url: '/api/automations/lead-sequence-cron', headers: { 'x-cron-secret': Cypress.env('CRON_SECRET') ?? '' } })
       cy.task<{ patient_id: string }[]>('auto:runsForRule', { ruleId }).should('have.length', 3)
@@ -122,31 +124,37 @@ describe('Segment trigger', () => {
     // Who the filters pick, not marketing consent: as a service notice it reaches everyone who matches.
     cy.get('[data-test="service-toggle"]').click()
     cy.get('[data-test="service-reason-clinic"]').check()
-    cy.get('[data-test="segment-filter-add"]').select('tag_contains')
-    cy.get('[data-test="segment-filter-tag_contains"] input').type(tag)
+    cy.get('[data-test="cond-add-all"]').select('tags')
+    cy.get('[data-test="cond-all-0"] [data-test="cond-op"]').select('contains')
+    cy.get('[data-test="cond-all-0"] [data-test="cond-value"]').type(tag)
     cy.get('[data-test="segment-count"]').should('contain', '7')
     // More than 21 days ago...
-    cy.get('[data-test="segment-filter-add"]').select('last_visit')
-    cy.get('[data-test="segment-filter-last_visit"] select').select('days')
-    cy.get('[data-test="segment-filter-last_visit"] input').type('{selectall}21')
+    cy.get('[data-test="cond-add-all"]').select('last_visit')
+    cy.get('[data-test="cond-all-1"] [data-test="cond-op"]').should('have.value', 'more_than_days')
+    cy.get('[data-test="cond-all-1"] [data-test="cond-value"]').type('{selectall}21')
     cy.get('[data-test="segment-count"]').should('contain', '3')
     cy.get('[data-test="segment-see-list"]').click()
     cy.get('[data-test="segment-count"]').should('contain', 'Dosvisitas').and('not.contain', 'Pospuesta').and('not.contain', 'Descartada')
     cy.get('[data-test="segment-see-list"]').click()
     // ...and at most 120 days ago.
-    cy.get('[data-test="segment-filter-add"]').select('last_visit_within')
-    cy.get('[data-test="segment-filter-last_visit_within"] input').type('{selectall}120')
+    cy.get('[data-test="cond-add-all"]').select('last_visit')
+    cy.get('[data-test="cond-all-2"] [data-test="cond-op"]').select('less_than_days')
+    cy.get('[data-test="cond-all-2"] [data-test="cond-value"]').type('{selectall}120')
+    // Each row says how many it leaves.
+    cy.get('[data-test="cond-all-0"] [data-test="cond-left"]').should('contain', '7')
+    cy.get('[data-test="cond-all-1"] [data-test="cond-left"]').should('contain', '3')
+    cy.get('[data-test="cond-all-2"] [data-test="cond-left"]').should('contain', '2')
     cy.get('[data-test="segment-count"]').should('contain', '2')
     // Only those who came once.
-    cy.get('[data-test="segment-filter-add"]').select('max_visits')
-    cy.get('[data-test="segment-filter-max_visits"] input').type('{selectall}1')
+    cy.get('[data-test="cond-add-all"]').select('visits_count')
+    cy.get('[data-test="cond-all-3"] [data-test="cond-op"]').select('lte')
+    cy.get('[data-test="cond-all-3"] [data-test="cond-value"]').type('{selectall}1')
     cy.get('[data-test="segment-count"]').should('contain', '1')
     cy.get('[data-test="segment-see-list"]').click()
     cy.get('[data-test="segment-count"]').should('contain', 'Unavisita').and('not.contain', 'Dosvisitas').and('not.contain', 'Reciente').and('not.contain', 'Antigua').and('not.contain', 'Nunca')
-    // Two or more: the other side of the split, and the exact-count filter is not offered twice.
-    cy.get('[data-test="segment-filter-max_visits"] button[aria-label]').click()
-    cy.get('[data-test="segment-filter-add"]').select('min_visits')
-    cy.get('[data-test="segment-filter-min_visits"] input').type('{selectall}2')
+    // Two or more: the other side of the split.
+    cy.get('[data-test="cond-all-3"] [data-test="cond-op"]').select('gte')
+    cy.get('[data-test="cond-all-3"] [data-test="cond-value"]').type('{selectall}2')
     cy.get('[data-test="segment-count"]').should('contain', '1')
     cy.get('[data-test="segment-count"]').should('contain', 'Dosvisitas').and('not.contain', 'Unavisita')
 
@@ -162,7 +170,12 @@ describe('Segment trigger', () => {
     cy.location('pathname').then((path) => {
       const ruleId = path.split('/').pop()!
       cy.task<{ segment: any }>('auto:ruleRow', { ruleId }).then((rule) => {
-        expect(rule.segment.filters).to.deep.eq({ tag_contains: tag, last_visit_before_days: 21, last_visit_within_days: 120, min_visits: 2 })
+        expect(rule.segment.rules.all).to.deep.eq([
+          { field: 'tags', op: 'contains', value: tag },
+          { field: 'last_visit', op: 'more_than_days', value: 21 },
+          { field: 'last_visit', op: 'less_than_days', value: 120 },
+          { field: 'visits_count', op: 'gte', value: 2 },
+        ])
       })
       cy.request({ method: 'POST', url: '/api/automations/lead-sequence-cron', headers: { 'x-cron-secret': Cypress.env('CRON_SECRET') ?? '' } })
       cy.task<{ patient_id: string }[]>('auto:runsForRule', { ruleId }).should('have.length', 1)
@@ -199,21 +212,23 @@ describe('Segment trigger', () => {
         // Who the filters pick, not marketing consent: as a service notice it reaches everyone who matches.
         cy.get('[data-test="service-toggle"]').click()
         cy.get('[data-test="service-reason-clinic"]').check()
-        // The appointment's own type is meaningless without an appointment;
-        // the visit type is what a group is offered instead.
-        cy.get('[data-test="segment-filter-add"] option[value="appointment_types"]').should('not.exist')
-        cy.get('[data-test="segment-filter-add"]').select('tag_contains')
-        cy.get('[data-test="segment-filter-tag_contains"] input').type(tag)
+        // Archived patients never receive a send, so "Estado" is not offered.
+        cy.get('[data-test="cond-add-all"] option[value="status"]').should('not.exist')
+        cy.get('[data-test="cond-add-all"]').select('tags')
+        cy.get('[data-test="cond-all-0"] [data-test="cond-op"]').select('contains')
+        cy.get('[data-test="cond-all-0"] [data-test="cond-value"]').type(tag)
         cy.get('[data-test="segment-count"]').should('contain', '5')
-        cy.get('[data-test="segment-filter-add"]').select('visit_types')
-        cy.get('[data-test="segment-filter-visit-types"]').click()
-        cy.get('[data-test="segment-filter-visit_types"]').contains('label', massage.name).find('input').check()
+        // At least one visit, counting only massages.
+        cy.get('[data-test="cond-add-all"]').select('visits_count')
+        cy.get('[data-test="cond-all-1"] [data-test="cond-op"]').select('gte')
+        cy.get('[data-test="cond-all-1"] [data-test="cond-value"]').type('{selectall}1')
+        cy.get('[data-test="cond-all-1"] [data-test="cond-types"]').click()
+        cy.get('[data-test="cond-all-1"]').contains('label', massage.name).find('input').check()
         cy.get('[data-test="segment-count"]').should('contain', '2')
         cy.get('[data-test="segment-see-list"]').click()
         cy.get('[data-test="segment-count"]').should('contain', 'Dosmasajes').and('contain', 'Unmasaje').and('not.contain', 'Ajustes').and('not.contain', 'Reservada').and('not.contain', 'Nunca')
         cy.get('[data-test="segment-see-list"]').click()
-        cy.get('[data-test="segment-filter-add"]').select('min_visits')
-        cy.get('[data-test="segment-filter-min_visits"] input').type('{selectall}2')
+        cy.get('[data-test="cond-all-1"] [data-test="cond-value"]').type('{selectall}2')
         cy.get('[data-test="segment-count"]').should('contain', '1')
 
         cy.get('[data-test="insert-root-root-0"]').click({ force: true })
@@ -229,7 +244,10 @@ describe('Segment trigger', () => {
           const ruleId = path.split('/').pop()!
           cy.task<{ segment: any }>('auto:ruleRow', { ruleId }).then((rule) => {
             expect(rule.segment.schedule.kind).to.eq('once')
-            expect(rule.segment.filters).to.deep.eq({ tag_contains: tag, visit_type_ids: [massage.id], min_visits: 2 })
+            expect(rule.segment.rules.all).to.deep.eq([
+              { field: 'tags', op: 'contains', value: tag },
+              { field: 'visits_count', op: 'gte', value: 2, types: [massage.id] },
+            ])
           })
           cy.request({ method: 'POST', url: '/api/automations/lead-sequence-cron', headers: { 'x-cron-secret': Cypress.env('CRON_SECRET') ?? '' } })
           cy.task<{ patient_id: string }[]>('auto:runsForRule', { ruleId }).should('have.length', 1)
@@ -259,8 +277,9 @@ describe('Segment trigger', () => {
     // Who the filters pick, not marketing consent: as a service notice it reaches everyone who matches.
     cy.get('[data-test="service-toggle"]').click()
     cy.get('[data-test="service-reason-clinic"]').check()
-    cy.get('[data-test="segment-filter-add"]').select('tag_contains')
-    cy.get('[data-test="segment-filter-tag_contains"] input').type(tag)
+    cy.get('[data-test="cond-add-all"]').select('tags')
+    cy.get('[data-test="cond-all-0"] [data-test="cond-op"]').select('contains')
+    cy.get('[data-test="cond-all-0"] [data-test="cond-value"]').type(tag)
     cy.get('[data-test="segment-count"]').should('contain', '3')
     cy.get('[data-test="insert-root-root-0"]').click({ force: true })
     cy.get('[data-test="add-step-tag"]').click()
@@ -319,11 +338,13 @@ describe('Segment trigger', () => {
     // Who the filters pick, not marketing consent: as a service notice it reaches everyone who matches.
     cy.get('[data-test="service-toggle"]').click()
     cy.get('[data-test="service-reason-clinic"]').check()
-    cy.get('[data-test="segment-filter-add"]').select('tag_contains')
-    cy.get('[data-test="segment-filter-tag_contains"] input').type(tag)
+    cy.get('[data-test="cond-add-all"]').select('tags')
+    cy.get('[data-test="cond-all-0"] [data-test="cond-op"]').select('contains')
+    cy.get('[data-test="cond-all-0"] [data-test="cond-value"]').type(tag)
     cy.get('[data-test="segment-count"]').should('contain', '3')
-    cy.get('[data-test="segment-filter-add"]').select('care_plan_overdue')
-    cy.get('[data-test="segment-filter-care_plan_overdue"] input').should('have.value', '7')
+    cy.get('[data-test="cond-add-all"]').select('care_plan')
+    cy.get('[data-test="cond-all-1"] [data-test="cond-op"]').select('overdue_days')
+    cy.get('[data-test="cond-all-1"] [data-test="cond-value"]').type('{selectall}7')
     cy.get('[data-test="segment-count"]').should('contain', '1')
     cy.get('[data-test="segment-see-list"]').click()
     cy.get('[data-test="segment-count"]').should('contain', 'Atrasada').and('not.contain', 'Reservada').and('not.contain', 'Sinplan')

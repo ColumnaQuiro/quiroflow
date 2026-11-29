@@ -53,8 +53,9 @@ describe('Automation audience list and export', () => {
     // A service notice, so marketing consent does not decide who is in it.
     cy.get('[data-test="service-toggle"]').click()
     cy.get('[data-test="service-reason-clinic"]').check()
-    cy.get('[data-test="segment-filter-add"]').select('tag_contains')
-    cy.get('[data-test="segment-filter-tag_contains"] input').type(tag)
+    cy.get('[data-test="cond-add-all"]').select('tags')
+    cy.get('[data-test="cond-all-0"] [data-test="cond-op"]').select('contains')
+    cy.get('[data-test="cond-all-0"] [data-test="cond-value"]').type(tag)
     cy.get('[data-test="segment-count"]').should('contain', '3')
 
     cy.intercept('POST', '/api/automations/audience-patients').as('list')

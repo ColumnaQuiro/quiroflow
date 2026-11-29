@@ -4,6 +4,7 @@ import { TRIGGER_SUBJECTS, defaultAtom, momentDef, momentsOf, type TimingUnit, t
 import { atomTitle, timingText } from '~/utils/automationTriggerText'
 import { FIELD, FIELD_NUMBER, HINT, LABEL, NOTE, SECTION, SEGMENT_WRAP, segmentBtn } from '~/utils/automationUi'
 import type { AudienceRef } from '~/utils/automationAudience'
+import { segmentConditions, type AudienceRules } from '~/utils/audienceRules'
 
 // The trigger: what starts the automation -- a subject, a moment of it and,
 // where it makes sense, a timing (utils/automationTrigger.ts) -- the "only if"
@@ -100,6 +101,18 @@ watch(
   { immediate: true },
 )
 
+// "Patients who…": the conditions (utils/audienceRules.ts). A rule from
+// before them shows its filters converted, and the first edit writes the
+// conditions in their place -- from then on `rules` is who it reaches and
+// `filters` stays empty (segmentConditions reads one or the other).
+const conditions = computed(() => segmentConditions(segment.value))
+function setConditions(rules: AudienceRules) {
+  setSegment({ rules, filters: {} })
+}
+// Archived patients never receive a send (the count and the enrolment leave
+// them out before any condition), so "Estado" would only ever empty it.
+const GROUP_HIDDEN_FIELDS = ['status']
+
 // Who a group goes to: patients matching filters, a saved list or segment
 // (with others left out), or patients chosen one by one. The mode is shown
 // before anything is chosen in it, so it is held here and read back from the
@@ -114,7 +127,7 @@ function setWho(mode: WhoMode) {
   // Each mode clears the others, so what the send names is exactly what is on screen.
   if (mode === 'filters') setSegment({ audience: null, exclude: [], patient_ids: [] })
   if (mode === 'saved') setSegment({ patient_ids: [] })
-  if (mode === 'patients') setSegment({ audience: null, exclude: [], filters: {} })
+  if (mode === 'patients') setSegment({ audience: null, exclude: [], filters: {}, rules: null })
 }
 // A send opened with people already chosen (from the Patients page) stays in
 // that mode when the last of them is taken off, rather than turning into
@@ -177,7 +190,7 @@ function loadSaved() {
 // segment itself ("use it as it is"), or its conditions copied as filters.
 function applyAudience(patch: Record<string, any>) {
   if (patch.audience) whoChoice.value = 'saved'
-  else if (patch.filters) whoChoice.value = 'filters'
+  else if (patch.filters || patch.rules) whoChoice.value = 'filters'
   setSegment(patch)
 }
 
@@ -481,12 +494,22 @@ const subjects = computed(() => TRIGGER_SUBJECTS)
           <span :class="HINT">{{ t("Whoever is in it when the send goes out: the list, or the segment's own filters, decide who that is.", 'Quienes estén en ella cuando salga el envío: lo deciden la lista, o los filtros del propio segmento.') }}</span>
         </div>
         <div v-if="who === 'filters'" class="flex flex-col gap-2">
+          <!-- A filter with no condition yet (none a group can be given today) keeps the old editor rather than being dropped. -->
           <AutomationsFilterEditor
+            v-if="conditions.unconverted.length"
             :model-value="segment.filters ?? {}"
             mode="segment"
             :appointment-context="false"
             test-prefix="segment-filter"
             @update:model-value="setSegment({ filters: $event })"
+          />
+          <AutomationsConditionEditor
+            v-else
+            :model-value="conditions.rules"
+            :counts="preview?.cumulativeRules ?? null"
+            :hidden-fields="GROUP_HIDDEN_FIELDS"
+            test-prefix="cond"
+            @update:model-value="setConditions"
           />
         </div>
       </template>

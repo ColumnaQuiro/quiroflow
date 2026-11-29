@@ -1,6 +1,7 @@
 import { serverSupabaseServiceRole } from '#supabase/server'
 import type { Database } from '~/types/database.types'
 import { segmentAudience } from '~/server/utils/segmentAudience'
+import { sanitizeAudienceRules } from '~/utils/audienceRules'
 import { asAudienceRef, asAudienceRefs, asPatientIds } from '~/utils/automationAudience'
 import {
   AUDIENCE_TAB_KEYS,
@@ -72,6 +73,8 @@ interface LastVisit {
 export default defineEventHandler(async (event): Promise<AudiencePatientsResponse> => {
   const body = await readBody<{
     filters?: Record<string, unknown>
+    /** The conditions, in place of `filters` once the editor wrote them. */
+    rules?: unknown
     audience?: unknown
     exclude?: unknown
     patientIds?: unknown
@@ -100,7 +103,7 @@ export default defineEventHandler(async (event): Promise<AudiencePatientsRespons
     accountId,
     (body?.filters ?? {}) as never,
     isMarketing,
-    { audience: audienceRef, exclude: asAudienceRefs(body?.exclude), patient_ids: picked },
+    { audience: audienceRef, exclude: asAudienceRefs(body?.exclude), patient_ids: picked, rules: sanitizeAudienceRules(body?.rules) },
     { withLeftOut: true },
   )
   const inReason: AudienceReason = audienceRef ? 'audience' : picked.length ? 'picked' : 'filters'

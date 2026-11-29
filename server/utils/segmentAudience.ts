@@ -5,7 +5,7 @@ import { localParts } from '~/utils/automationTiming'
 import { DEFAULT_CLINIC_TIMEZONE } from '~/utils/clinicClock'
 import { namedRecipients } from '~/server/utils/audienceMembers'
 import { audienceRuleIds } from '~/server/utils/audienceRuleIds'
-import { legacyFiltersToRules } from '~/utils/audienceRules'
+import { rulesRespectRecallQueue, segmentConditions, type AudienceRules } from '~/utils/audienceRules'
 
 // Who a segment matches today -- the live "143 patients match today" under the
 // segment trigger, and the count in the activation dialog.
@@ -118,7 +118,7 @@ export async function segmentAudience(
   accountId: string,
   filters: AutomationFilters | null | undefined,
   isMarketing: boolean,
-  saved?: { audience?: AudienceRef | null; exclude?: AudienceRef[]; patient_ids?: string[] } | null,
+  saved?: { audience?: AudienceRef | null; exclude?: AudienceRef[]; patient_ids?: string[]; rules?: AudienceRules | null } | null,
   opts?: { withLeftOut?: boolean },
 ): Promise<SegmentAudience> {
   const f = filters ?? {}
@@ -164,15 +164,17 @@ export async function segmentAudience(
   // to an appointment-type or practitioner filter for everyone.
   if (typeIds || f.practitioner_ids?.length) candidates = []
 
-  if (candidates.length && respectsRecallQueue(f, isMarketing)) {
+  // The conditions: the segment's own once the editor wrote them, else its
+  // filters converted (segmentConditions). A filter with no condition yet
+  // falls through to the tests below rather than being dropped.
+  const converted = segmentConditions({ filters: f, rules: saved?.rules })
+
+  if (candidates.length && (converted.unconverted.length ? respectsRecallQueue(f, isMarketing) : rulesRespectRecallQueue(converted.rules, isMarketing))) {
     const { data: clinic } = await service.from('clinics').select('timezone').eq('account_id', accountId).is('archived_at', null).order('created_at').limit(1).maybeSingle()
     candidates = await withoutParkedRecalls(service, accountId, candidates, localParts(new Date(), clinic?.timezone || DEFAULT_CLINIC_TIMEZONE).date)
   }
 
-  // The filters as conditions, answered by the one SQL evaluator
-  // (audience_rule_ids) the enrolment uses too. A filter with no condition
-  // yet falls through to the tests below rather than being dropped.
-  const converted = legacyFiltersToRules(f)
+  // Answered by the one SQL evaluator (audience_rule_ids) the enrolment uses too.
   if (converted.unconverted.length === 0) {
     // Through finish(), as every other way out: asked for who is left out, the
     // gate applies last and they are listed with the reason.

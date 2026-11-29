@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { isBroadcastRule } from '~/composables/useAutomationBuilder'
 import { SERVICE_REASONS, say } from '~/utils/automationCatalog'
-import { filtersText, stepTitle, triggerDetail } from '~/utils/automationDescribe'
+import { audienceConditionsText, filtersText, stepTitle, triggerDetail } from '~/utils/automationDescribe'
+import { segmentConditions } from '~/utils/audienceRules'
 import { atomTitle } from '~/utils/automationTriggerText'
 import { HINT } from '~/utils/automationUi'
 
@@ -43,7 +44,7 @@ const whoText = computed(() => {
     const seg = rule.value.segment
     if (seg?.patient_ids?.length) return t(`${seg.patient_ids.length} patients chosen one by one`, `${seg.patient_ids.length} pacientes elegidos uno a uno`)
     if (seg?.audience) return t('The members of a saved list or segment', 'Los miembros de una lista o un segmento guardados')
-    return filtersText(t, seg?.filters, b.lookup.value) || t('Every active patient', 'Todos los pacientes activos')
+    return audienceConditionsText(t, segmentConditions(seg).rules, b.lookup.value) || t('Every active patient', 'Todos los pacientes activos')
   }
   return filtersText(t, rule.value.filters, b.lookup.value) || t('Everyone it happens to', 'Todos a quienes les pase')
 })

@@ -47,6 +47,8 @@ describe('Settings › Integrations', () => {
           gocardless_organisation_id: 'OR-DEMO-1',
           gocardless_environment: 'sandbox',
           gocardless_verification_status: 'successful',
+          google_business_location: 'locations/456',
+          google_business_location_title: 'Clínica Demo Centro',
         },
         match: { id: account.accountId },
       })
@@ -64,12 +66,34 @@ describe('Settings › Integrations', () => {
         cy.get('[data-cy="integration-stripe"]').should('contain.text', 'Connected').and('contain.text', 'acct_demo123')
         cy.get('[data-cy="integration-settings-stripe"]').should('have.attr', 'href', '/settings/payments#h-stripe')
         cy.get('[data-cy="integration-gocardless"]').should('contain.text', 'Verification needed').and('contain.text', 'Clínica Demo')
+        // Made in Growth › Reputation, so that is where its Settings link goes.
+        cy.get('[data-cy="integration-googleBusiness"]').should('contain.text', 'Connected').and('contain.text', 'Clínica Demo Centro')
+        cy.get('[data-cy="integration-settings-googleBusiness"]').should('have.attr', 'href', '/growth/reputation')
+        // Each card carries its own brand's mark.
+        cy.get('[data-cy="integration-whatsapp"] [data-brand="whatsapp"]').should('exist')
+        cy.get('[data-cy="integration-stripe"] [data-brand="stripe"]').should('exist')
       })
       cy.get('[data-cy="integration-attention-gocardless"]').should('contain.text', 'More information is needed before this account can collect')
       cy.get('[data-cy^="integration-attention-"]').should('have.length', 1)
       // Connected ones are not offered again.
       cy.get('[data-cy="integrations-available"] [data-cy="integration-whatsapp"]').should('not.exist')
       cy.get('[data-cy="integrations-available"] [data-cy="integration-stripe"]').should('not.exist')
+    })
+  })
+
+  it('raises a Google connection that never chose its listing', () => {
+    cy.seedStaffAccount().then((account) => {
+      // Back from Google's consent screen without picking the clinic's listing:
+      // Google holds the permission and no review is being read.
+      cy.task('db:setAccountSecret', { accountId: account.accountId, name: 'google_business_refresh_token', value: 'not-a-real-refresh-token' })
+      cy.login(account.email, account.password)
+      cy.visit('/settings/integrations')
+      ready()
+      cy.get('[data-cy="integration-googleBusiness"]').should('contain.text', 'No listing chosen')
+      cy.get('[data-cy="integration-attention-googleBusiness"]')
+        .should('contain.text', 'no listing has been chosen')
+        .contains('a', 'Choose listing')
+        .should('have.attr', 'href', '/growth/reputation?google=choose')
     })
   })
 

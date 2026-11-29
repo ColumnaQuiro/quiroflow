@@ -21,6 +21,14 @@
 //
 // Each status comes from the endpoint the integration's own page reads, under
 // that page's permission, so nobody sees here what they could not see there.
+//
+// Google Business Profile is the one connection that does not live in
+// Settings: it is made in Growth › Reputation, where its reviews are read and
+// answered, so that is its Settings link. Connect starts Google's consent
+// screen from here; Google sends the browser back to Reputation, which asks
+// which listing is the clinic's.
+
+import type { IntegrationBrand } from '~/components/settings/IntegrationLogo.vue'
 
 type Tone = 'success' | 'warning' | 'neutral'
 
@@ -29,6 +37,8 @@ interface Fix {
   to: string
   /** A plain link (a redirect endpoint or another site), not a page in the app. */
   external?: boolean
+  /** Run instead of following `to`: a connection that has to ask the server for where to go first. */
+  action?: () => Promise<void>
 }
 
 interface Status {
@@ -48,7 +58,7 @@ interface Integration {
   key: string
   name: string
   description: string
-  icon: string
+  brand: IntegrationBrand
   perm: 'billing_config' | 'communication_config'
   /** Where it is configured: the "Settings" link on its card. */
   settingsTo: string
@@ -56,15 +66,6 @@ interface Integration {
   /** Whether this deployment can connect it at all. One that is already connected is shown regardless. */
   offered: boolean
   load: () => Promise<Status>
-}
-
-const ICONS = {
-  chat: 'M8.625 12a.375.375 0 11-.75 0 .375.375 0 01.75 0zM12.375 12a.375.375 0 11-.75 0 .375.375 0 01.75 0zM16.125 12a.375.375 0 11-.75 0 .375.375 0 01.75 0zM21 12c0 4.556-4.03 8.25-9 8.25-1.09 0-2.134-.175-3.107-.497l-4.418 1.259a.75.75 0 01-.927-.928l1.26-4.418A8.987 8.987 0 013 12c0-4.556 4.03-8.25 9-8.25s9 3.694 9 8.25z',
-  camera: 'M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316zM16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0z',
-  card: 'M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-3.75 3h15a2.25 2.25 0 002.25-2.25V6.75A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25v10.5A2.25 2.25 0 004.5 19.5z',
-  bank: 'M12 21v-8.25M15.75 21v-8.25M8.25 21v-8.25M3 9l9-6 9 6m-1.5 12V10.332A48.36 48.36 0 0012 9.75c-2.551 0-5.056.2-7.5.582V21M3 21h18M12 6.75h.008v.008H12V6.75z',
-  megaphone: 'M10.34 15.84c-.688-.06-1.386-.09-2.09-.09H7.5a4.5 4.5 0 110-9h.75c.704 0 1.402-.03 2.09-.09m0 9.18c.253.962.584 1.892.985 2.783.247.55.06 1.21-.463 1.511l-.657.38c-.551.318-1.26.117-1.527-.461a20.845 20.845 0 01-1.44-4.282m3.102.069a18.03 18.03 0 01-.59-4.59c0-1.586.205-3.124.59-4.59m0 9.18a23.848 23.848 0 018.835 2.535M10.34 6.66a23.847 23.847 0 008.835-2.535m0 0A23.74 23.74 0 0018.795 3m.38 1.125a23.91 23.91 0 011.014 5.395m-1.014 8.855c-.118.38-.245.754-.38 1.125m.38-1.125a23.91 23.91 0 001.014-5.395m0-3.46c.495.413.811 1.035.811 1.73 0 .695-.316 1.317-.811 1.73m0-3.46a24.347 24.347 0 010 3.46',
-  chart: 'M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z',
 }
 
 const supabase = useSupabaseClient()
@@ -78,6 +79,24 @@ const instagramConnect = useFacebookPageConnect('instagram')
 const leadAdsConnect = useFacebookPageConnect('leadAds')
 const metaAdsConnect = useFacebookPageConnect('metaAds')
 
+const { showToast } = useToast()
+
+/** Which Connect is on its way to another site, so it cannot be pressed twice. */
+const connecting = ref<string | null>(null)
+
+// The consent URL is signed for this clinic and this person, so it has to be
+// asked for with the staff session -- a plain link could not carry it.
+async function connectGoogle() {
+  connecting.value = 'googleBusiness'
+  try {
+    const { url } = await useStaffFetch<{ url: string }>('/api/google-business/connect')
+    window.location.href = url
+  } catch {
+    showToast(t('Could not start connecting Google. Try again.', 'No se ha podido empezar a conectar Google. Inténtalo de nuevo.'), 'error')
+    connecting.value = null
+  }
+}
+
 /** Meta's own reason for refusing a token is technical; the card says what it means. */
 const metaRefused = () => t('Meta no longer accepts the saved access. Reconnect to keep it working.', 'Meta ya no acepta el acceso guardado. Vuelve a conectar para que siga funcionando.')
 
@@ -86,7 +105,7 @@ const integrations = computed<Integration[]>(() => [
     key: 'whatsapp',
     name: 'WhatsApp',
     description: t('Confirmations, reminders and recalls, and WhatsApp conversations in the Inbox.', 'Confirmaciones, recordatorios y recuperaciones, y las conversaciones de WhatsApp en la Bandeja.'),
-    icon: ICONS.chat,
+    brand: 'whatsapp',
     perm: 'communication_config',
     settingsTo: '/settings/whatsapp',
     connect: { label: t('Connect', 'Conectar'), to: '/settings/whatsapp' },
@@ -122,7 +141,7 @@ const integrations = computed<Integration[]>(() => [
     key: 'instagram',
     name: t('Instagram & Messenger', 'Instagram y Messenger'),
     description: t('Instagram DMs and Facebook Messenger in the Inbox, answered from there.', 'Los mensajes de Instagram y Facebook Messenger en la Bandeja, respondidos desde allí.'),
-    icon: ICONS.camera,
+    brand: 'instagram',
     perm: 'communication_config',
     settingsTo: '/settings/instagram',
     connect: { label: t('Connect', 'Conectar'), to: '/settings/instagram' },
@@ -149,7 +168,7 @@ const integrations = computed<Integration[]>(() => [
     key: 'stripe',
     name: 'Stripe',
     description: t('Card payments at the desk, when booking online and in the patient app.', 'Cobros con tarjeta en recepción, al reservar online y en la app del paciente.'),
-    icon: ICONS.card,
+    brand: 'stripe',
     perm: 'billing_config',
     settingsTo: '/settings/payments#h-stripe',
     // A redirect to Stripe, which comes back to Settings › Payments.
@@ -170,7 +189,7 @@ const integrations = computed<Integration[]>(() => [
     key: 'gocardless',
     name: 'GoCardless',
     description: t('Memberships collected from the patient’s bank account by SEPA direct debit.', 'Membresías cobradas de la cuenta bancaria del paciente por domiciliación SEPA.'),
-    icon: ICONS.bank,
+    brand: 'gocardless',
     perm: 'billing_config',
     settingsTo: '/settings/payments#h-gocardless',
     connect: { label: t('Connect', 'Conectar'), to: '/api/gocardless/connect/start', external: true },
@@ -203,7 +222,7 @@ const integrations = computed<Integration[]>(() => [
     key: 'leadAds',
     name: 'Facebook Lead Ads',
     description: t('Every form filled in on your Facebook and Instagram ads arrives as a lead.', 'Cada formulario de tus anuncios de Facebook e Instagram llega como lead.'),
-    icon: ICONS.megaphone,
+    brand: 'facebook',
     perm: 'communication_config',
     settingsTo: '/settings/leads#h-fb-leads',
     connect: { label: t('Connect', 'Conectar'), to: '/settings/leads#h-fb-leads' },
@@ -235,7 +254,7 @@ const integrations = computed<Integration[]>(() => [
     key: 'metaAds',
     name: 'Meta Ads',
     description: t('What your Facebook and Instagram campaigns spend, read in each day for the Growth dashboard.', 'Lo que gastan tus campañas de Facebook e Instagram, leído cada día para el panel de Crecimiento.'),
-    icon: ICONS.chart,
+    brand: 'meta',
     perm: 'communication_config',
     settingsTo: '/settings/leads#h-meta-ads',
     connect: { label: t('Connect', 'Conectar'), to: '/settings/leads#h-meta-ads' },
@@ -262,6 +281,32 @@ const integrations = computed<Integration[]>(() => [
         }
       }
       return { connected: true, account }
+    },
+  },
+  {
+    key: 'googleBusiness',
+    name: 'Google Business Profile',
+    description: t('Your Google reviews in Growth › Reputation, each with a reply drafted for you, published on Google once you approve it.', 'Tus reseñas de Google en Crecimiento › Reputación, cada una con una respuesta redactada que se publica en Google cuando la apruebas.'),
+    brand: 'google',
+    perm: 'communication_config',
+    settingsTo: '/growth/reputation',
+    connect: { label: t('Connect', 'Conectar'), to: '/growth/reputation', action: connectGoogle },
+    // Reputation is part of Growth: without it there is nowhere for the reviews to go.
+    offered: store.hasGrowthAddon,
+    async load() {
+      const s = await useStaffFetch<{ configured: boolean; authorised: boolean; location: string | null; locationTitle: string | null }>('/api/google-business/status')
+      if (s.location) return { connected: true, account: s.locationTitle ?? s.location }
+      if (s.authorised) {
+        // Back from Google without choosing a listing: Reputation asks again
+        // when it is opened with ?google=choose.
+        return {
+          connected: true,
+          pill: { tone: 'warning', label: t('No listing chosen', 'Falta elegir la ficha') },
+          attention: t('Google is connected but no listing has been chosen, so no reviews are being read.', 'Google está conectado, pero no se ha elegido ninguna ficha, así que no se lee ninguna reseña.'),
+          fix: { label: t('Choose listing', 'Elegir ficha'), to: '/growth/reputation?google=choose' },
+        }
+      }
+      return { connected: false, offered: s.configured && store.hasGrowthAddon }
     },
   },
 ])
@@ -340,9 +385,7 @@ const failed = computed(() => rows.value.filter((r) => r.failed))
                   :data-cy="`integration-${row.key}`"
                 >
                   <div class="flex items-start gap-3">
-                    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctl bg-chip-bg text-ink-600" aria-hidden="true">
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path :d="row.icon" /></svg>
-                    </span>
+                    <SettingsIntegrationLogo :brand="row.brand" />
                     <div class="min-w-0 flex-1">
                       <h3 class="text-[14px] font-semibold leading-tight text-ink-900">{{ row.name }}</h3>
                       <!-- Under the name rather than beside it: two cards to a
@@ -367,14 +410,22 @@ const failed = computed(() => rows.value.filter((r) => r.failed))
               <h2 id="h-available" class="mb-2 text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint">{{ t('Available', 'Disponibles') }}</h2>
               <ul class="overflow-hidden rounded-card border border-line bg-surface">
                 <li v-for="row in available" :key="row.key" class="flex items-center gap-3 border-t border-line-row px-4 py-3 first:border-t-0" :data-cy="`integration-${row.key}`">
-                  <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctl bg-chip-bg text-ink-600" aria-hidden="true">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path :d="row.icon" /></svg>
-                  </span>
+                  <SettingsIntegrationLogo :brand="row.brand" />
                   <div class="min-w-0 flex-1">
                     <h3 class="text-[14px] font-semibold text-ink-900">{{ row.name }}</h3>
                     <p class="mt-0.5 text-[12.5px] leading-snug text-ink-muted2">{{ row.description }}</p>
                   </div>
-                  <a v-if="row.connect.external" :href="row.connect.to" class="inline-flex h-8 shrink-0 items-center rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-semibold text-ink-600 hover:border-line-controlHover touch:h-10" :data-cy="`integration-connect-${row.key}`">{{ row.connect.label }}</a>
+                  <button
+                    v-if="row.connect.action"
+                    type="button"
+                    :disabled="connecting === row.key"
+                    class="inline-flex h-8 shrink-0 items-center rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-semibold text-ink-600 hover:border-line-controlHover disabled:opacity-60 touch:h-10"
+                    :data-cy="`integration-connect-${row.key}`"
+                    @click="row.connect.action?.()"
+                  >
+                    {{ row.connect.label }}
+                  </button>
+                  <a v-else-if="row.connect.external" :href="row.connect.to" class="inline-flex h-8 shrink-0 items-center rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-semibold text-ink-600 hover:border-line-controlHover touch:h-10" :data-cy="`integration-connect-${row.key}`">{{ row.connect.label }}</a>
                   <NuxtLink v-else :to="row.connect.to" class="inline-flex h-8 shrink-0 items-center rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-semibold text-ink-600 hover:border-line-controlHover touch:h-10" :data-cy="`integration-connect-${row.key}`">{{ row.connect.label }}</NuxtLink>
                 </li>
               </ul>

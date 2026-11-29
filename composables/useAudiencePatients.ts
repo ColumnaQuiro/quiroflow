@@ -2,7 +2,9 @@ import type { AudienceRef } from '~/utils/automationAudience'
 import type { AudienceChannel, AudiencePatientRow, AudiencePatientsResponse, AudienceTab } from '~/utils/automationAudienceList'
 import { automationFiltersToPatientFilters, patientFiltersToAutomationFilters } from '~/utils/automationFiltersToPatientFilters'
 import type { PatientSegment } from '~/composables/usePatientSegments'
-import { legacyFiltersToRules, rulesToLegacyFilters, segmentConditions, type AudienceRules } from '~/utils/audienceRules'
+import { legacyFiltersToRules, normalizeGroups, segmentConditions, type AudienceRules } from '~/utils/audienceRules'
+import type { FilterKey } from '~/utils/automationCatalog'
+import { normalizeFilters } from '~/utils/patientFilters'
 
 // The audience tools of a group send -- "Ver pacientes", "Exportar",
 // "Guardar como segmento", "Cargar un segmento" -- over the rule's draft
@@ -59,18 +61,19 @@ export function useAudiencePatients(source: MaybeRefOrGetter<AudienceSource>) {
   }
 
   /**
-   * The group's conditions as a saved segment's filters, and which cannot go:
-   * the conditions into the old filters where one says the same
-   * (rulesToLegacyFilters), and those into a segment's. `unsupported` holds
-   * old filter keys; `unsupportedConditions` the field names of conditions
-   * that have no old filter at all; `automationFilters` the old filters
-   * themselves, for the save dialog.
+   * The group's conditions as a saved segment's filters, and what cannot go.
+   * Conditions go as they are (`rules`, which patients_matching answers with
+   * the same evaluator as the send), across every location like the send
+   * itself, so nothing is refused. Only a send still on the old filters with
+   * one that has no condition yet (`unconverted`, shown in the old editor)
+   * goes through the old translation, which names what it cannot carry:
+   * `unsupported` holds those filter keys.
    */
   const asSegmentFilters = computed(() => {
     const segment = toValue(source).segment
-    if (!segment.rules) return { ...automationFiltersToPatientFilters(segment.filters ?? {}), automationFilters: (segment.filters ?? {}) as Record<string, unknown>, unsupportedConditions: [] as string[] }
-    const { filters, unconverted } = rulesToLegacyFilters(segmentConditions(segment).rules)
-    return { ...automationFiltersToPatientFilters(filters), automationFilters: filters, unsupportedConditions: [...new Set(unconverted.map((c) => c.field))] }
+    const { rules, unconverted } = segmentConditions(segment)
+    if (unconverted.length) return automationFiltersToPatientFilters(segment.filters ?? {})
+    return { filters: normalizeFilters({ clinic: 'all', rules }), unsupported: [] as FilterKey[] }
   })
 
   return { fetchPage, fetchForExport, asSegmentFilters }
@@ -81,9 +84,16 @@ export function segmentAsIsPatch(segment: Pick<PatientSegment, 'id'>): AudienceS
   return { audience: { kind: 'segment', id: segment.id }, exclude: [], patient_ids: [] }
 }
 
-/** "Copiar sus condiciones": the segment's filters as the send's own, and what could not come. */
+/**
+ * "Copiar sus condiciones": the segment's filters as the send's own
+ * conditions, and what could not come. Conditions it was saved with come
+ * across as they are; the Patients page's own filters beside them, where an
+ * automation has an equal, join "all of these".
+ */
 export function segmentConditionsPatch(segment: Pick<PatientSegment, 'filters'>): { patch: AudienceSegmentDraft; unsupported: string[] } {
-  const { filters, unsupported } = patientFiltersToAutomationFilters(segment.filters)
-  // As conditions, which is what the editor shows and writes.
-  return { patch: { filters: {}, rules: legacyFiltersToRules(filters).rules, audience: null, exclude: [], patient_ids: [] }, unsupported }
+  const { rules: saved, ...rest } = segment.filters
+  const { filters, unsupported } = patientFiltersToAutomationFilters(rest)
+  const fromFilters = legacyFiltersToRules(filters).rules
+  const rules: AudienceRules = saved ? { ...saved, all: [...saved.all, ...fromFilters.all] } : fromFilters
+  return { patch: { filters: {}, rules: normalizeGroups(rules), audience: null, exclude: [], patient_ids: [] }, unsupported }
 }

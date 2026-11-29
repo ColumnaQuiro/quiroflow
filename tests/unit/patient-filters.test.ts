@@ -65,4 +65,25 @@ describe('patient filters', () => {
     expect(queryHasFilters({ segment: 'abc' })).toBe(false)
     expect(queryHasFilters({ segment: 'abc', minors: '1' })).toBe(true)
   })
+
+  // Conditions saved from an automation (filters.rules): kept through the
+  // form and the URL, so opening the segment, reloading or sharing the link
+  // shows the same patients; dropped when they ask for nothing.
+  it('keeps a segment\'s conditions through the form and the URL', () => {
+    const rules = { all: [{ field: 'tags', op: 'contains', value: 'vip' }], never: [{ field: 'tags', op: 'contains', value: 'baja' }] }
+    const f = normalizeFilters({ clinic: 'all', rules })
+    expect(f.rules?.all).toEqual(rules.all)
+    expect(f.rules?.never).toEqual(rules.never)
+    const query = filtersToQuery(f)
+    expect(typeof query.rules).toBe('string')
+    expect(sameFilters(filtersFromQuery(query), f)).toBe(true)
+    expect(sameFilters(formToFilters(filtersToForm(f)), f)).toBe(true)
+    expect(queryHasFilters({ rules: query.rules })).toBe(true)
+  })
+
+  it('drops conditions that are empty or do not parse', () => {
+    expect(normalizeFilters({ rules: { all: [] } }).rules).toBeUndefined()
+    expect(normalizeFilters({ rules: '{not json' }).rules).toBeUndefined()
+    expect(emptyFilterForm().rules).toBeNull()
+  })
 })

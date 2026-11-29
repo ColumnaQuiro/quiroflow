@@ -18,6 +18,7 @@ import { usePatientSegments, type PatientSegment } from '~/composables/usePatien
 import { listFilters as filtersOfList, usePatientLists, type PatientList } from '~/composables/usePatientLists'
 import type { PatientSelection } from '~/composables/usePatientTypes'
 import { MAX_PICKED_PATIENTS } from '~/utils/automationAudience'
+import { audienceConditionsText, emptyLookup, type NameLookup } from '~/utils/automationDescribe'
 import type { BulkEditKind } from '~/components/patients/BulkEditDialog.vue'
 import type { AudienceView } from '~/components/patients/AudienceTabs.vue'
 import type { AudienceRow } from '~/components/patients/AudienceTable.vue'
@@ -634,9 +635,21 @@ const MARKETING_LABELS = computed<Record<string, string>>(() => ({
   any: t('Accepts marketing', 'Acepta publicidad'),
   none: t('No marketing consent', 'Sin consentimiento de publicidad'),
 }))
+// Names for the conditions a segment saved from an automation carries
+// (filters.rules), from what this page already loads.
+const rulesLookup = computed<NameLookup>(() => ({
+  ...emptyLookup(),
+  practitioners: teamMembers.value,
+  members: teamMembers.value,
+  patientTypes: patientTypes.types.value,
+  audiences: [...lists.value.map((l) => ({ kind: 'list' as const, id: l.id, name: l.name })), ...segments.value.map((s) => ({ kind: 'segment' as const, id: s.id, name: s.name }))],
+}))
+const rulesText = (rules: PatientFilters['rules']) => audienceConditionsText(t, rules, rulesLookup.value)
+
 /** A segment's rules in one line, for the Segments tab. */
 function filterSummary(f: PatientFilters): string {
   const parts: string[] = []
+  if (f.rules) parts.push(rulesText(f.rules))
   if (f.q) parts.push(`"${f.q}"`)
   if (f.status) parts.push(f.status === 'inactive' ? t('Archived', 'Archivado') : t('Any status', 'Cualquier estado'))
   for (const tag of f.tags ?? []) parts.push(`#${tag}`)
@@ -871,6 +884,10 @@ const activeFilters = computed<ActiveFilter[]>(() => {
   }
   if (form.marketing) {
     out.push({ key: 'marketing', label: MARKETING_LABELS.value[form.marketing]!, clear: () => (form.marketing = '') })
+  }
+  // Conditions saved from an automation: shown, not edited here.
+  if (form.rules) {
+    out.push({ key: 'rules', label: t(`Conditions: ${rulesText(form.rules)}`, `Condiciones: ${rulesText(form.rules)}`), clear: () => (form.rules = null) })
   }
   return out
 })

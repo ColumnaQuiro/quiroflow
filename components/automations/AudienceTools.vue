@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { FILTERS, say as sayPair } from '~/utils/automationCatalog'
-import { audienceFieldDef } from '~/utils/audienceRules'
 import type { AudienceChannel } from '~/utils/automationAudienceList'
 import type { AudienceSegmentDraft } from '~/composables/useAudiencePatients'
 import type { PatientSegment } from '~/composables/usePatientSegments'
@@ -36,10 +35,9 @@ const byFilters = computed(() => !props.segment.audience && !(props.segment.pati
 const open = ref<'table' | 'export' | 'save' | 'load' | null>(null)
 const fromTable = ref(false)
 const unsupportedShown = ref(false)
-const unsupportedLabels = computed(() => [
-  ...asSegmentFilters.value.unsupported.map((k) => FILTERS.find((f) => f.key === k)).filter((f) => !!f).map((f) => sayPair(t, f.label)),
-  ...asSegmentFilters.value.unsupportedConditions.map((field) => audienceFieldDef(field)).filter((f) => !!f).map((f) => sayPair(t, f.label)),
-])
+const unsupportedLabels = computed(() =>
+  asSegmentFilters.value.unsupported.map((k) => FILTERS.find((f) => f.key === k)).filter((f) => !!f).map((f) => sayPair(t, f.label)),
+)
 watch(() => JSON.stringify([props.segment.filters ?? {}, props.segment.rules ?? null]), () => (unsupportedShown.value = false))
 
 function openExport(fromList: boolean) {
@@ -50,7 +48,7 @@ function closeExport() {
   open.value = fromTable.value ? 'table' : null
 }
 function startSave() {
-  if (asSegmentFilters.value.unsupported.length || asSegmentFilters.value.unsupportedConditions.length) unsupportedShown.value = true
+  if (asSegmentFilters.value.unsupported.length) unsupportedShown.value = true
   else open.value = 'save'
 }
 /** For a caller with its own buttons (`bare`). */
@@ -87,7 +85,7 @@ const BTN = 'text-[12.5px] font-semibold text-brand-text underline-offset-2 hove
 
     <AutomationsAudienceTable v-if="open === 'table'" :source="source" @close="open = null" @export="openExport(true)" />
     <AutomationsAudienceExportDialog v-if="open === 'export'" :source="source" @close="closeExport" />
-    <AutomationsAudienceSaveSegment v-if="open === 'save'" :filters="asSegmentFilters.automationFilters" :count="count" @saved="saved" @cancel="open = null" />
+    <AutomationsAudienceSaveSegment v-if="open === 'save'" :filters="asSegmentFilters.filters" :count="count" @saved="saved" @cancel="open = null" />
     <AutomationsAudienceLoadSegment v-if="open === 'load'" @apply="loaded" @cancel="open = null" />
   </div>
 </template>

@@ -21,6 +21,7 @@
     "i18n:todo": "./scripts/with-node.sh node scripts/i18n-extract.mjs --report-only --todo i18n-todo.json",
     "i18n:prune": "./scripts/with-node.sh node scripts/i18n-extract.mjs --report-only --write",
     "check:table-grants": "./scripts/with-node.sh node scripts/check-table-grants.mjs",
+    "check:function-restatements": "./scripts/with-node.sh node scripts/check-function-restatements.mjs",
     "preflight": "./scripts/preflight.sh",
     "postinstall": "./scripts/with-node.sh nuxt prepare",
     "test:e2e": "start-server-and-test dev http://localhost:3000 'cypress run'",

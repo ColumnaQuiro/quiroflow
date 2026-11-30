@@ -14,6 +14,7 @@
 // a stale or hand-edited entry cannot put anything else into the view.
 
 import type { BlockView } from '../components/calendar/AppointmentBlock.vue'
+import { STAGE_FILTERS, type StageFilter } from './appointmentStage'
 
 /** Compacta: one line, the name, and the flags as coloured stripes. Normal:
  *  what the block has always drawn. Amplia: taller, so type and practitioner fit. */
@@ -24,13 +25,18 @@ export const CALENDAR_SIZES: readonly CalendarSize[] = ['compact', 'normal', 'wi
  *  screen; Amplia gives a 20-minute visit room for three lines. */
 export const CALENDAR_SIZE_SCALE: Record<CalendarSize, number> = { compact: 0.6, normal: 1, wide: 1.35 }
 
-/** The flags a person can switch off. Money owed, the stage of the visit, the bono
- *  and red flags are never optional: they are what the block is for. */
-export type CalendarAviso = 'forms' | 'noNext'
-// Every flag is on until the person turns it off. (Listed from this object
-// rather than as an array literal: scripts/i18n-extract reads any two-string
-// array as an English/Spanish pair.)
-const AVISO_DEFAULTS: Record<CalendarAviso, boolean> = { forms: true, noNext: true }
+/** The flags a person can switch off and put in order. Money owed, the stage
+ *  of the visit, the bono and red flags are never optional: they are what the
+ *  block is for. Only flags the calendar has the data for are here -- forms
+ *  sent and not completed (patients.pending_forms), nothing booked after the
+ *  visit (needsNextBookingFlag) and a bono on its last session (the bono the
+ *  visit draws from). */
+export type CalendarAviso = 'forms' | 'noNext' | 'bonoEnding'
+// Every flag is on until the person turns it off, in this order until they
+// drag it into another. (Listed from this object rather than as an array
+// literal: scripts/i18n-extract reads any two-string array as an
+// English/Spanish pair.)
+const AVISO_DEFAULTS: Record<CalendarAviso, boolean> = { forms: true, noNext: true, bonoEnding: true }
 export const CALENDAR_AVISOS = Object.keys(AVISO_DEFAULTS) as readonly CalendarAviso[]
 
 /** What a click on a visit opens: the one-screen checkout, or the visit's
@@ -39,17 +45,44 @@ export type CalendarOpenOn = 'checkout' | 'panel'
 
 export interface CalendarViewPrefs {
   size: CalendarSize
+  /** Which of the optional flags are on. */
   avisos: Record<CalendarAviso, boolean>
+  /** The optional flags, first first: where a block has room for only some
+   *  of them, the first ones show and the rest are counted in "+N". Always
+   *  every flag, once each. */
+  avisoOrder: CalendarAviso[]
   openOn: CalendarOpenOn
+  /** The red line at the current time. */
+  nowLine: boolean
+  /** Hovering a visit marks that patient's days in the month strip, and
+   *  rings their visits on the grid. */
+  markPatientDays: boolean
+  /** The day's counts under the grid (StageFilter keys) this person does not
+   *  want. A list of the hidden ones rather than the shown ones, so a count
+   *  added later shows up for everyone. */
+  hiddenCounts: StageFilter[]
 }
 
 export const CALENDAR_VIEW_KEY = 'quiroflow-calendar-view'
 
 export function defaultCalendarView(): CalendarViewPrefs {
-  return { size: 'normal', avisos: { ...AVISO_DEFAULTS }, openOn: 'checkout' }
+  return { size: 'normal', avisos: { ...AVISO_DEFAULTS }, avisoOrder: [...CALENDAR_AVISOS], openOn: 'checkout', nowLine: true, markPatientDays: true, hiddenCounts: [] }
 }
 
-/** Parse what was stored; anything unknown or of the wrong type keeps its default. */
+/** A stored order made whole: known flags once each, in the order stored,
+ *  then any it did not mention (one added since it was saved) in their
+ *  default place at the end. */
+export function normaliseAvisoOrder(raw: unknown): CalendarAviso[] {
+  const out: CalendarAviso[] = []
+  if (Array.isArray(raw)) {
+    for (const k of raw) if (typeof k === 'string' && (CALENDAR_AVISOS as readonly string[]).includes(k) && !out.includes(k as CalendarAviso)) out.push(k as CalendarAviso)
+  }
+  for (const k of CALENDAR_AVISOS) if (!out.includes(k)) out.push(k)
+  return out
+}
+
+/** Parse what was stored; anything unknown or of the wrong type keeps its
+ *  default. Entries saved before a field existed simply get its default. */
 export function parseCalendarView(raw: unknown): CalendarViewPrefs {
   const out = defaultCalendarView()
   if (!raw || typeof raw !== 'object') return out
@@ -62,6 +95,12 @@ export function parseCalendarView(raw: unknown): CalendarViewPrefs {
       if (typeof v === 'boolean') out.avisos[k] = v
     }
   }
+  out.avisoOrder = normaliseAvisoOrder(r.avisoOrder)
+  if (typeof r.nowLine === 'boolean') out.nowLine = r.nowLine
+  if (typeof r.markPatientDays === 'boolean') out.markPatientDays = r.markPatientDays
+  if (Array.isArray(r.hiddenCounts)) {
+    out.hiddenCounts = STAGE_FILTERS.filter((f) => (r.hiddenCounts as unknown[]).includes(f))
+  }
   return out
 }
 
@@ -73,17 +112,31 @@ export function loadCalendarView(): CalendarViewPrefs {
   }
 }
 
-export function saveCalendarView(v: CalendarViewPrefs): void {
+/** Save the view. Takes what changed as well as the whole thing: whatever it
+ *  is not given keeps its stored value, so a screen that only knows some of
+ *  the fields (the app's agenda saves the size alone) does not wipe the rest. */
+export function saveCalendarView(v: Partial<CalendarViewPrefs>): void {
   try {
-    localStorage.setItem(CALENDAR_VIEW_KEY, JSON.stringify(v))
+    localStorage.setItem(CALENDAR_VIEW_KEY, JSON.stringify(parseCalendarView({ ...loadCalendarView(), ...JSON.parse(JSON.stringify(v)) })))
   } catch {
     // Storage blocked: remembered for this visit only.
   }
 }
 
 /** The block as this person asked to see it: the flags they switched off are
- *  dropped before the block decides what fits, so they free the room too. */
-export function applyCalendarAvisos(view: BlockView, avisos: Record<CalendarAviso, boolean>): BlockView {
-  if (avisos.forms && avisos.noNext) return view
-  return { ...view, pendingForms: avisos.forms ? view.pendingForms : 0, noNext: avisos.noNext ? view.noNext : false }
+ *  dropped before the block decides what fits, so they free the room too, and
+ *  the ones left carry the person's order. Takes the whole view, or -- as the
+ *  calendar first called it -- just the on/off switches. */
+export function applyCalendarAvisos(view: BlockView, prefs: Record<CalendarAviso, boolean> | Pick<CalendarViewPrefs, 'avisos' | 'avisoOrder'>): BlockView {
+  const avisos = 'avisos' in prefs ? prefs.avisos : prefs
+  const order = 'avisoOrder' in prefs ? prefs.avisoOrder : CALENDAR_AVISOS
+  const defaultOrder = order.every((k, i) => k === CALENDAR_AVISOS[i])
+  if (avisos.forms && avisos.noNext && avisos.bonoEnding && defaultOrder) return view
+  return {
+    ...view,
+    pendingForms: avisos.forms ? view.pendingForms : 0,
+    noNext: avisos.noNext ? view.noNext : false,
+    quietLowBono: !avisos.bonoEnding || undefined,
+    flagOrder: defaultOrder ? undefined : [...order],
+  }
 }

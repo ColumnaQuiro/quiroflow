@@ -11677,6 +11677,21 @@
   "The QuiroHiro token is missing a permission this needs. Edit the Private Integration in QuiroHiro and tick the six read-only scopes listed above.": "Dem QuiroHiro-Token fehlt eine benötigte Berechtigung. Bearbeiten Sie die private Integration in QuiroHiro und aktivieren Sie die sechs oben aufgeführten Nur-Lese-Bereiche.",
   "That token does not belong to this QuiroHiro location. Check the address you saved, and that the token was created inside that clinic's QuiroHiro.": "Dieses Token gehört nicht zu diesem QuiroHiro-Standort. Prüfen Sie die gespeicherte Adresse und ob das Token im QuiroHiro dieser Praxis erstellt wurde.",
   "QuiroHiro found nothing at that address for this location. Check the address you saved.": "QuiroHiro hat unter dieser Adresse für diesen Standort nichts gefunden. Prüfen Sie die gespeicherte Adresse.",
-  "QuiroHiro did not answer. Try again in a minute.": "QuiroHiro hat nicht geantwortet. Versuchen Sie es in einer Minute erneut."
+  "QuiroHiro did not answer. Try again in a minute.": "QuiroHiro hat nicht geantwortet. Versuchen Sie es in einer Minute erneut.",
+  "Website": "Website",
+  "The visitor's own": "Die der besuchenden Person",
+  "Locations": "Standorte",
+  "Make a link": "Link erstellen",
+  "Where it goes": "Wohin er kommt",
+  "e.g. Gym flyer, Doctoralia": "z. B. Flyer Fitnessstudio, Doctolib",
+  "Bookings from this link show in Growth as": "Buchungen über diesen Link erscheinen in Growth als",
+  "Optional, e.g. christmas": "Optional, z. B. weihnachten",
+  "Try this link": "Diesen Link ausprobieren",
+  "Booking link for this service": "Buchungslink für diese Leistung",
+  "It works once you save this type as bookable online.": "Er funktioniert, sobald Sie diese Terminart als online buchbar speichern.",
+  "More options (where it goes, practitioner, language) →": "Weitere Optionen (wohin, Behandler·in, Sprache) →",
+  "One link for each place you put it: a first-visit link for Google Maps, one per practitioner, one for your Instagram bio. Choose what it offers and where it goes; a group left empty offers all of it, and a single choice skips its step.": "Ein Link für jeden Ort, an dem Sie ihn einsetzen: einer für Erstbesuche in Google Maps, einer pro Behandler·in, einer für Ihre Instagram-Bio. Wählen Sie, was er anbietet und wohin er kommt; eine leere Gruppe bietet alles an, und eine einzige Auswahl überspringt ihren Schritt.",
+  "The embed takes what it offers from here; where visitors came from and the language come from the website it is on.": "Der Code für Ihre Website übernimmt von hier, was er anbietet; woher die Besuche kommen und die Sprache bestimmt die Website, in die Sie ihn einfügen.",
+  "Opens the booking page on this service. For Google Maps, a button on your website or an ad.": "Öffnet die Buchungsseite direkt mit dieser Leistung. Für Google Maps, eine Schaltfläche auf Ihrer Website oder eine Anzeige."
  }
 }

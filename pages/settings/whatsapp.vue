@@ -66,6 +66,10 @@ const templates = ref<Template[]>([])
 const inReview = ref<Template[]>([])
 const loadingTemplates = ref(false)
 const templatesError = ref('')
+// Meta's list has been read at least once, so "not in it" means something.
+// Before that -- not connected yet, or the load failed -- the names are typed
+// by hand and nothing can be said about whether Meta has them.
+const templatesLoaded = ref(false)
 const creatingTemplate = ref(false)
 const justCreated = ref('')
 function templateCreated(created: { name: string }) {
@@ -187,6 +191,7 @@ async function loadTemplates() {
     const { templates: list, inReview: pending } = await useStaffFetch<{ templates: Template[]; inReview?: Template[] }>('/api/whatsapp/templates')
     templates.value = list
     inReview.value = pending ?? []
+    templatesLoaded.value = true
   } catch (err: any) {
     templatesError.value = err?.data?.statusMessage ?? t('Failed to load templates', 'Error al cargar las plantillas')
   } finally {
@@ -240,6 +245,22 @@ function isKnownTemplate(name: string, lang: string) {
 // edit, rejected, paused: still there, but not sendable until approved.
 function chosenInReview(use: TemplateUse) {
   return use.name.value ? (inReview.value.find((x) => x.name === use.name.value && x.language === use.lang.value) ?? null) : null
+}
+// The chosen one when Meta has no template of that name and language at all,
+// approved or otherwise. Every send of it is refused (#132001) and nothing
+// else says so: one clinic had its names typed in before WhatsApp was
+// connected, and a week of reminders failed while the picker showed them
+// only as an option labelled "not in Meta's list".
+function chosenMissingAtMeta(use: TemplateUse) {
+  const name = use.name.value.trim()
+  return templatesLoaded.value && !!name && !isKnownTemplate(name, use.lang.value) && !chosenInReview(use)
+}
+// Meta names a template with lowercase letters, digits and underscores only,
+// so a name outside that can never be approved -- "confirmación_cita" was
+// one. Said while it is typed, before there is a list to check it against.
+function invalidTemplateName(use: TemplateUse) {
+  const name = use.name.value.trim()
+  return !!name && !/^[a-z0-9_]+$/.test(name)
 }
 // The chosen one, when it can be edited from here: Edit sits beside the
 // message it changes, not only in the list further up.
@@ -494,6 +515,12 @@ async function save() {
                   <p v-if="templateBody(u.name.value, u.lang.value)" class="line-clamp-2 text-[12.5px] leading-snug text-ink-500">“{{ templateBody(u.name.value, u.lang.value) }}”</p>
                   <p v-if="chosenInReview(u)" class="text-[12.5px] font-semibold leading-snug text-warning-text" data-cy="whatsapp-use-in-review">
                     {{ t(`This template is not approved at Meta right now (${reviewLabel(chosenInReview(u)!.status)}), so this message may not be sent until it is.`, `Esta plantilla no está aprobada en Meta ahora mismo (${reviewLabel(chosenInReview(u)!.status)}), así que puede que este mensaje no se envíe hasta que lo esté.`) }}
+                  </p>
+                  <p v-if="invalidTemplateName(u)" class="text-[12.5px] font-semibold leading-snug text-danger-text" data-cy="whatsapp-use-invalid-name">
+                    {{ t('Meta only allows lowercase letters, numbers and _ in a template name (no accents or spaces), so this one can never be approved and this message will not be sent.', 'Meta solo admite minúsculas, números y _ en el nombre de una plantilla (sin tildes ni espacios), así que esta nunca se podrá aprobar y este mensaje no se enviará.') }}
+                  </p>
+                  <p v-else-if="chosenMissingAtMeta(u)" class="text-[12.5px] font-semibold leading-snug text-danger-text" data-cy="whatsapp-use-missing-at-meta">
+                    {{ t(`Meta has no template called “${u.name.value.trim()}” in “${u.lang.value}”, so this message is not being sent. Choose an approved one, or create it with this name and wait for Meta to approve it.`, `Meta no tiene ninguna plantilla «${u.name.value.trim()}» en «${u.lang.value}», así que este mensaje no se está enviando. Elige una aprobada, o créala con este nombre y espera a que Meta la apruebe.`) }}
                   </p>
                   <button v-if="editableChoice(u)" type="button" class="self-start text-[12.5px] font-semibold text-brand hover:underline" data-cy="whatsapp-use-edit" @click="editingTemplate = editableChoice(u)">
                     {{ t('Edit this template', 'Editar esta plantilla') }}

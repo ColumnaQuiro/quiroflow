@@ -1731,7 +1731,8 @@
   "Already opens “{0}”": "Öffnet bereits „{0}“",
   "{0} notes already here could not be given their sections (the next sync tries again).": "{0} bereits vorhandene Notizen konnten nicht in Abschnitte überführt werden (die nächste Synchronisierung versucht es erneut).",
   "New products come in at {0} % IVA: PracticeHub's API does not say which rate each one has. Check them in Settings › Products & stock; food supplements are often 10 %.": "Neue Produkte kommen mit {0} % IVA an: Die API von PracticeHub sagt nicht, welchen Satz jedes hat. Prüfen Sie sie unter Einstellungen › Produkte & Bestand; Nahrungsergänzungsmittel haben oft 10 %.",
-  "The products were not saved: {0}": "Die Produkte wurden nicht gespeichert: {0}"
+  "The products were not saved: {0}": "Die Produkte wurden nicht gespeichert: {0}",
+  "Meta has no template called “{0}” in “{1}”, so this message is not being sent. Choose an approved one, or create it with this name and wait for Meta to approve it.": "Meta hat keine Vorlage namens „{0}“ in „{1}“, daher wird diese Nachricht nicht gesendet. Wählen Sie eine genehmigte aus oder erstellen Sie sie mit diesem Namen und warten Sie, bis Meta sie genehmigt."
  },
  "s": {
   "1 visit charged and not paid yet (does not stop the close):": "1 Termin abgerechnet und noch nicht bezahlt (verhindert den Abschluss nicht):",
@@ -11789,6 +11790,7 @@
   "New products": "Neue Produkte",
   "Retired in PracticeHub": "In PracticeHub eingestellt",
   "Price, IVA incl.": "Preis inkl. IVA",
-  "Link to the one already here": "Mit dem vorhandenen verknüpfen"
+  "Link to the one already here": "Mit dem vorhandenen verknüpfen",
+  "Meta only allows lowercase letters, numbers and _ in a template name (no accents or spaces), so this one can never be approved and this message will not be sent.": "Meta erlaubt im Namen einer Vorlage nur Kleinbuchstaben, Zahlen und _ (keine Akzente oder Leerzeichen), daher kann diese nie genehmigt werden und diese Nachricht wird nicht gesendet."
  }
 }

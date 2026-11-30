@@ -1290,6 +1290,7 @@ onMounted(async () => {
   // team was still loading -- means the early answer is for the wrong range.
   if (store.currentClinicId !== clinicAtStart) await onClinicChanged()
   else if (rangeKey() !== early) await loadRange()
+  if (typeof route.query.appointment === 'string' && route.query.appointment) await openFromLink(route.query.appointment)
 })
 function rangeKey() {
   return `${viewMode.value}|${toDateKey(anchorDate.value)}|${practitionerFilter.value}`
@@ -1312,6 +1313,63 @@ watch([viewMode, anchorDate, practitionerFilter], () => {
   if (!mounted) return
   loadRange()
 })
+
+// Opening one visit from elsewhere (/calendar?appointment=<id>) -- a row in
+// the patient's Appointments tab. The calendar moves to that visit's clinic,
+// day and a practitioner tab that shows it, then opens its panel once the
+// range holding it has loaded. Closing the panel leaves you on that day.
+const pendingOpenId = ref<string | null>(null)
+async function openFromLink(id: string) {
+  const { data, error } = await supabase
+    .from('appointments')
+    .select('id, clinic_id, practitioner_id, starts_at, class_session_id')
+    .eq('id', id)
+    .is('deleted_at', null)
+    .maybeSingle()
+  if (route.query.appointment !== id) return
+  navigateTo({ query: { ...route.query, appointment: undefined } }, { replace: true })
+  if (error || !data) {
+    if (error) console.error('calendar: linked appointment failed', error)
+    showToast(t('That appointment is no longer in the calendar.', 'Esa cita ya no está en la agenda.'), 'error')
+    return
+  }
+  if (data.clinic_id && data.clinic_id !== store.currentClinicId && store.clinics.some((c) => c.id === data.clinic_id)) {
+    store.setCurrentClinic(data.clinic_id)
+    // The clinic watcher settles its own tab first, so the one chosen below wins.
+    await nextTick()
+  }
+  // Keep the tab in use when it already shows the visit ("everyone", or its
+  // own practitioner); otherwise its practitioner's tab, or everyone's when
+  // that practitioner has no tab here any more.
+  const own = data.practitioner_id ?? UNASSIGNED_PRACTITIONER
+  if (clinicTeamMembers.value.length > 0 && practitionerFilter.value !== ALL_PRACTITIONERS && practitionerFilter.value !== own) {
+    practitionerFilter.value = clinicTeamMembers.value.some((m) => m.id === data.practitioner_id) ? data.practitioner_id! : ALL_PRACTITIONERS
+  }
+  if (viewMode.value === 'month') viewMode.value = 'day'
+  anchorDate.value = new Date(data.starts_at)
+  if (data.class_session_id) {
+    classPanelId.value = data.class_session_id
+    return
+  }
+  pendingOpenId.value = data.id
+  // Lets the watchers above start the range's load before looking for it.
+  await nextTick()
+  openPendingIfLoaded()
+}
+function openPendingIfLoaded() {
+  const id = pendingOpenId.value
+  if (!id || loading.value) return
+  pendingOpenId.value = null
+  const appt = appointments.value.find((a) => a.id === id)
+  if (appt) openEditModal(appt)
+}
+watch(loading, openPendingIfLoaded)
+watch(
+  () => route.query.appointment,
+  (id) => {
+    if (mounted && typeof id === 'string' && id) openFromLink(id)
+  },
+)
 
 // A clinic with no rooms (Settings -> Rooms) has one column a
 // day, and it is not "Unassigned": there is nothing to assign a visit to.

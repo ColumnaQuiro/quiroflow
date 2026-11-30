@@ -100,3 +100,10 @@ export function clinicDateOf(at: Date, timeZone: string): string {
   )
   return `${parts.year}-${parts.month}-${parts.day}`
 }
+
+/** "YYYY-MM-DD HH:MM" on the clinic's clock: how the receptionist's tools name a visit. */
+export function clinicStamp(iso: string, timeZone: string): string {
+  const at = new Date(iso)
+  const hm = at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: timeZone || DEFAULT_CLINIC_TIMEZONE })
+  return `${clinicDateOf(at, timeZone)} ${hm}`
+}

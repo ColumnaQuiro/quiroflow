@@ -272,7 +272,7 @@ export async function draftLeadReply(
   // Changed twice already without coming: the next change is a person's
   // (repeatChangeSection).
   const changesWithoutComing = await loadChangesWithoutComing(calendarClient as never, accountId, lead.patient_id ?? null, calendar.timeZone)
-  const findFreeTimes = calendar.availability ? freeTimesLookup(calendarClient, accountId, config, bookable, calendar.timeZone, practitionerIds, null, `lead:${leadId}`) : null
+  const findFreeTimes = calendar.availability ? freeTimesLookup(calendarClient, accountId, config, bookable, calendar.timeZone, practitionerIds, null, `lead:${leadId}`, booked) : null
 
   // Sent rather than drafted: asked for, a conversation on a channel it can
   // send on by itself (AUTO_SEND_CHANNELS), and nothing holding it back in

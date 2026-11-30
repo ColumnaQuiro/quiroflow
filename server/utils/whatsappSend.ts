@@ -108,6 +108,14 @@ export async function sendWhatsAppMedia(
   return metaSend(account, { to, type: mediaType, [mediaType]: mediaObj })
 }
 
+/**
+ * A file by link rather than by uploaded id: what a private Storage file
+ * goes out as, through a short-lived signed URL (Meta fetches it at send).
+ */
+export async function sendWhatsAppMediaLink(account: WhatsAppAccount, to: string, mediaType: MediaKind, link: string) {
+  return metaSend(account, { to, type: mediaType, [mediaType]: { link } })
+}
+
 // Meta's media upload is strict about the Content-Type matching exactly
 // one of its documented values -- notably, a codec parameter (as
 // MediaRecorder reports it, e.g. "audio/mp4; codecs=mp4a.40.2") makes Meta

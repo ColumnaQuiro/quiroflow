@@ -56,6 +56,13 @@ export const CONDITION_FIELDS = [
   'replied_since_start',
   'email_opened_since_start',
   'email_clicked_since_start',
+  // What they wrote back on WhatsApp since the run started, every message --
+  // a quick-reply button's tap arrives as its title ("Prefiero que me
+  // llaméis"), so this is how a branch follows the button they pressed.
+  'reply_text',
+  // The hour on the clinic's clock as the run reaches the branch, 0-23: a
+  // "good morning" template before 12:00, "good afternoon" after.
+  'clinic_hour',
   'has_email',
   'has_phone',
   // Lead

@@ -179,6 +179,56 @@ async function upload(event: Event) {
   }
 }
 
+// ---- instead of the template, when they are already talking to the clinic
+// (utils/whatsappSessionMessage.ts): free text and/or a voice note, sent only
+// inside WhatsApp's 24-hour window. The template above stays the message for
+// everyone else, for a refused send and for "Send test to me".
+const session = computed<{ text?: string; audio?: { storage_path: string; filename?: string; mime_type?: string } }>(() => config.value.session ?? {})
+const sessionOn = computed(() => !!config.value.session)
+function setSessionOn(on: boolean) {
+  set({ session: on ? { text: '', ...(config.value.session ?? {}) } : undefined })
+}
+function patchSession(patch: Record<string, unknown>) {
+  const next: Record<string, unknown> = { ...session.value, ...patch }
+  for (const k of Object.keys(next)) if (next[k] === undefined) delete next[k]
+  set({ session: next })
+}
+const audioUploading = ref(false)
+const audioError = ref('')
+async function uploadAudio(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file) return
+  // Chrome and Safari call an .m4a "audio/x-m4a"; WhatsApp knows it as audio/mp4.
+  const contentType = file.type === 'audio/x-m4a' ? 'audio/mp4' : file.type
+  const problem = whatsappHeaderMediaProblem('audio', contentType, file.size)
+  audioError.value =
+    problem === 'too_large'
+      ? t(`WhatsApp takes audio up to ${WHATSAPP_HEADER_MEDIA_MAX_BYTES / (1024 * 1024)} MB.`, `WhatsApp admite audios de hasta ${WHATSAPP_HEADER_MEDIA_MAX_BYTES / (1024 * 1024)} MB.`)
+      : problem
+        ? t('WhatsApp takes a voice note (.ogg), an MP3, an M4A, AAC or AMR.', 'WhatsApp admite una nota de voz (.ogg), MP3, M4A, AAC o AMR.')
+        : ''
+  if (audioError.value) {
+    input.value = ''
+    return
+  }
+  audioUploading.value = true
+  try {
+    const result = await useStaffFetch<{ storage_path: string; filename: string; token: string }>('/api/whatsapp/header-media', {
+      method: 'POST',
+      body: { kind: 'audio', filename: file.name, contentType, bytes: file.size },
+    })
+    const { error } = await supabase.storage.from('whatsapp-media').uploadToSignedUrl(result.storage_path, result.token, file, { contentType })
+    if (error) throw error
+    patchSession({ audio: { storage_path: result.storage_path, filename: result.filename, mime_type: contentType } })
+  } catch (e) {
+    audioError.value = serverMessage(e) ?? t('Could not upload that file.', 'No se ha podido subir el archivo.')
+  } finally {
+    audioUploading.value = false
+    input.value = ''
+  }
+}
+
 // ---- buttons and documents
 const dynamicButtons = computed(() => (current.value?.buttons ?? []).filter((x) => x.dynamic))
 const slotCount = computed(() => (current.value ? Math.max(current.value.urlButtonCount, 1) : Math.max((config.value.doc_template_ids ?? []).length, 1)))
@@ -416,6 +466,39 @@ function templateEdited(result: EditedTemplateResult) {
         <span v-if="!bodyDocSlot && slotSource(i - 1) === '' && keptSuffix(i - 1)" :class="HINT" :data-test="`button-slot-${i - 1}-kept`">{{ t(`By default it ends in ${keptSuffix(i - 1)}, as the template was made.`, `Por defecto termina en ${keptSuffix(i - 1)}, como se hizo la plantilla.`) }}</span>
       </div>
       <p v-if="bodyDocSlot" :class="HINT">{{ t('Sent as the last variable, after the ones above.', 'Se envía como la última variable, después de las de arriba.') }}</p>
+    </div>
+
+    <div class="flex flex-col gap-2.5 border-t border-line-divider pt-4" data-test="whatsapp-session">
+      <label class="flex items-start gap-2 text-[13px] leading-snug text-ink-700">
+        <input type="checkbox" class="mt-0.5" :checked="sessionOn" data-test="whatsapp-session-on" @change="setSessionOn(($event.target as HTMLInputElement).checked)" />
+        <span class="flex flex-col gap-0.5">
+          {{ t('If they wrote in the last 24 hours, send this instead', 'Si escribió en las últimas 24 horas, enviar esto en su lugar') }}
+          <span :class="HINT">{{ t('WhatsApp lets you write freely, a voice note included, for 24 hours after their last message. Everyone else gets the template above, and so does a test send.', 'WhatsApp deja escribir libremente, nota de voz incluida, durante 24 horas desde su último mensaje. Los demás reciben la plantilla de arriba, y la prueba también.') }}</span>
+        </span>
+      </label>
+      <template v-if="sessionOn">
+        <label :class="LABEL">
+          {{ t('Message', 'Mensaje') }}
+          <textarea
+            :class="[FIELD, 'min-h-[96px]']"
+            :value="session.text ?? ''"
+            :placeholder="t('Hi {{first_name}}! …', '¡Hola {{first_name}}! …')"
+            maxlength="4096"
+            data-test="whatsapp-session-text"
+            @input="patchSession({ text: ($event.target as HTMLTextAreaElement).value })"
+          />
+        </label>
+        <div class="flex flex-col gap-1.5 rounded-ctl border border-line bg-surface-subtle p-3" data-test="whatsapp-session-audio">
+          <span class="text-[12px] font-semibold text-ink-700">{{ t('Voice note (optional), sent after the message', 'Nota de voz (opcional), se envía después del mensaje') }}</span>
+          <div v-if="session.audio" class="flex items-center gap-2 text-[12px] text-ink-700">
+            <span data-test="whatsapp-session-audio-name">{{ session.audio.filename || t('Audio', 'Audio') }}</span>
+            <button type="button" :class="REMOVE_BTN" :aria-label="t('Remove voice note', 'Quitar nota de voz')" data-test="whatsapp-session-audio-remove" @click="patchSession({ audio: undefined })"><UiCloseIcon /></button>
+          </div>
+          <input type="file" accept="audio/*" class="block w-full text-[12px] text-ink-muted file:mr-2 file:rounded-ctl file:border-0 file:bg-chip-bg file:px-2.5 file:py-1.5 file:text-[12px] file:text-ink-700" :disabled="audioUploading" data-test="whatsapp-session-audio-input" @change="uploadAudio" />
+          <span v-if="audioUploading" :class="HINT">{{ t('Uploading…', 'Subiendo…') }}</span>
+          <span v-if="audioError" class="text-[12px] text-danger-text">{{ audioError }}</span>
+        </div>
+      </template>
     </div>
 
     <div class="flex flex-col gap-2.5 border-t border-line-divider pt-4" data-test="whatsapp-fallback">

@@ -29,7 +29,10 @@ export default defineNuxtRouteMiddleware(async (to) => {
     if (host !== appDomain && host.endsWith(`.${appDomain}`)) {
       const slug = host.slice(0, host.length - appDomain.length - 1)
       if (slug && !slug.includes('.')) {
-        return navigateTo(`/book/${slug}`, { replace: true })
+        // The query goes along: <slug>.app.quiroflow.com/?practitioner=… is a
+        // practitioner's own booking link (utils/bookingLink.ts), and campaign
+        // params on it are the attribution the page records.
+        return navigateTo({ path: `/book/${slug}`, query: to.query }, { replace: true })
       }
     }
   }

@@ -13,7 +13,7 @@ import { claimAutomaticConfirmation, sendAppointmentConfirmation } from '~/serve
 import { receptionistServiceClient } from '~/server/utils/receptionistAudit'
 import { applyPatientLeft } from '~/server/utils/recallReplies'
 import { earlierVisitEnrolled, stopEarlierVisitOffers } from '~/server/utils/earlierVisitOffers'
-import { clinicDateOf, startOfLocalDate, wallClockToUtc } from '~/utils/clinicClock'
+import { clinicDateOf, clinicStamp, startOfLocalDate, wallClockToUtc } from '~/utils/clinicClock'
 import { CANCELLATION_REASONS, isCancellationReason, type CancellationReason } from '~/utils/cancellationReason'
 import { deferFirstVisit, findLastCancelledVisit, isFirstVisitStage, recordCancellationReason } from '~/server/utils/cancellationReasons'
 import { leadPhoneAsContactNumber, phoneMatches, toE164Loose, whatsappDigits } from '~/utils/phone'
@@ -1428,11 +1428,7 @@ export function writeBackTool(ctx: BookingContext): (input: unknown) => Promise<
 }
 
 /** "YYYY-MM-DD HH:MM" on the clinic's clock. */
-function localStamp(iso: string, timeZone: string): string {
-  const at = new Date(iso)
-  const hm = at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone })
-  return `${clinicDateOf(at, timeZone)} ${hm}`
-}
+const localStamp = clinicStamp
 
 async function candidatePractitioners(ctx: BookingContext, moving: BookedAppointment | null, own: string[] | null = ctx.practitionerIds): Promise<string[]> {
   const preferred = [moving?.practitionerId, ...(own ?? [])].filter((id): id is string => Boolean(id))

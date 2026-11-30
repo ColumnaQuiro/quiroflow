@@ -88,7 +88,9 @@ describe('The booking page in the patient\'s language', () => {
       cy.task('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Paco', lastName: 'Ruiz', email, phone: '+34600111003' })
       cy.visit(`/book/${account.accountSlug}?lang=fr`)
       cy.contains('Choisissez la date et l’heure').should('be.visible')
-      selectBookableDayWithSlots('Aucun horaire disponible ce jour-là.', 'Chargement des horaires')
+      // The page's own words for a day with nothing left (pages/book/[slug].vue):
+      // the evening run lands on today, which has none.
+      selectBookableDayWithSlots('Il n’y a plus de créneaux libres ce jour-là.', 'Chargement des horaires')
       cy.contains('button', /^\d{2}:\d{2}$/).first().click()
       cy.get('[data-cy=booking-continue]:visible').click()
       cy.contains('label', 'Prénom *').parent().find('input').type('Paco')

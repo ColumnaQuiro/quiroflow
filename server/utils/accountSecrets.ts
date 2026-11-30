@@ -62,6 +62,15 @@ export type AccountSecretName =
   | 'quirohiro_token'
   | 'quirohiro_location_id'
   | 'quirohiro_location_name'
+  /**
+   * Meta Conversions API (server/utils/metaConversions.ts): the clinic's
+   * dataset (its pixel) and an Events Manager token for it, and where the
+   * sender got to. Only the token is secret; the other two are only read by
+   * the server, beside it.
+   */
+  | 'meta_capi_dataset_id'
+  | 'meta_capi_access_token'
+  | 'meta_capi_state'
 
 // The secrets that once had a column on `accounts`. practicehub_v3_api_key
 // arrived after the move and never did: selecting or clearing it there is a

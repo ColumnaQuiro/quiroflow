@@ -8,6 +8,8 @@ import { templateVariantForLanguage } from '~/utils/templateLanguage'
 import { phoneForUrlButton } from '~/utils/whatsappUrlButton'
 import { isFormButton } from '~/utils/whatsappTemplateDraft'
 import { metaSendErrorMessage } from '~/utils/whatsappTemplateSend'
+import { fillSessionText, inServiceWindow, sessionMessageOf, type SessionMessage } from '~/utils/whatsappSessionMessage'
+import { sendWhatsAppMediaLink, sendWhatsAppText } from '~/server/utils/whatsappSend'
 import { templateForm } from '~/server/utils/whatsappTemplateForms'
 import { fillTemplateComponents, templateSendValues } from '~/server/utils/whatsappTemplateFill'
 import { automationEmailHtml, unsubscribeHeaders, type UnsubscribeLinks } from '~/utils/automationEmail'
@@ -1054,6 +1056,21 @@ async function runWhatsAppAction(
   }
   if (!to) throw new ActionSkipped('No phone number to send WhatsApp to.', 'no_phone')
 
+  // Already talking to the clinic: inside WhatsApp's 24-hour window the step
+  // may send its free text or voice note instead of the template -- what an
+  // agency flow does ("if they answered, the audio; if not, the template").
+  // Never for a test send (the staff member's own window says nothing about
+  // the patient's) or a recall (whose hold rules are about the template).
+  // Refused by Meta, it falls through to the template below.
+  // Nor a confirmation or reminder template: its Confirmar/Cambiar/Cancelar
+  // buttons, and the appointment marked pending below, are the point of it.
+  const asksToConfirm = templateName === account?.whatsapp_confirmation_template_name || templateName === account?.whatsapp_reminder_template_name
+  const session = sessionMessageOf(config, accountId)
+  if (session && !toOverride && config.purpose !== 'recall' && !asksToConfirm && (await lastInboundWithinWindow(supabase, recipient))) {
+    const outcome = await sendSessionMessage(supabase, accountId, account, recipient, to, session, appointmentId, context, dryRun, attribution)
+    if (outcome) return outcome
+  }
+
   // Each configured variable slot maps to a patient field (first_name,
   // last_name, email) or fixed text -- lets a template with more than one
   // {{n}} placeholder be filled correctly, matching however many variables
@@ -1374,6 +1391,90 @@ async function runWhatsAppAction(
   // Meta ended here as a normal return and a drip counted it as delivered.
   if (!wamid) throw new WhatsAppRefused(`Meta refused the WhatsApp message: ${errorMessage ?? 'no message id returned'}`)
   return 'sent'
+}
+
+/** Whether they wrote to the clinic in the last 24 hours, on the thread this step sends to. */
+async function lastInboundWithinWindow(supabase: any, recipient: Recipient): Promise<boolean> {
+  const column = recipient.kind === 'lead' ? 'lead_id' : 'patient_id'
+  const id = recipient.kind === 'lead' ? recipient.id : (recipient.contactPatientId ?? recipient.id)
+  const { data } = await supabase
+    .from('whatsapp_messages')
+    .select('created_at')
+    .eq(column, id)
+    .eq('direction', 'inbound')
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+  return inServiceWindow(data?.created_at ?? null)
+}
+
+/**
+ * The step's free text, then its voice note, logged like any message so the
+ * Inbox and the journey show them. Null when Meta refused the first part:
+ * the caller then sends the template, which needs no open window.
+ */
+async function sendSessionMessage(
+  supabase: any,
+  accountId: string,
+  account: { whatsapp_phone_number_id: string; whatsapp_access_token: string },
+  recipient: Recipient,
+  to: string,
+  session: SessionMessage,
+  appointmentId: string | undefined,
+  context: MergeContext | undefined,
+  dryRun: boolean,
+  attribution?: { ruleId?: string; actionId?: string },
+): Promise<'sent' | 'dry_run' | null> {
+  const text = session.text ? fillSessionText(session.text, (key) => recipientFieldValue(recipient, key, context)) : ''
+  const base = {
+    account_id: accountId,
+    patient_id: recipient.contactPatientId ?? null,
+    lead_id: recipient.kind === 'lead' ? recipient.id : null,
+    appointment_id: appointmentId ?? null,
+    purpose: 'other',
+    template_name: null,
+    phone_number: to,
+    ...attributionColumns(attribution),
+  }
+  const audioColumns = session.audio
+    ? { media_type: 'audio', media_storage_path: session.audio.storage_path, media_mime_type: session.audio.mime_type ?? null, media_filename: session.audio.filename ?? null }
+    : null
+
+  if (dryRun) {
+    if (text) await supabase.from('whatsapp_messages').insert({ ...base, wamid: null, body_preview: text, status: 'would_send' })
+    if (audioColumns) await supabase.from('whatsapp_messages').insert({ ...base, ...audioColumns, wamid: null, body_preview: null, status: 'would_send' })
+    return 'dry_run'
+  }
+
+  let sentAny = false
+  if (text) {
+    let wamid: string | null = null
+    let errorMessage: string | null = null
+    try {
+      wamid = await sendWhatsAppText(account, to, text)
+    } catch (e) {
+      errorMessage = metaSendErrorMessage(e)
+    }
+    await supabase.from('whatsapp_messages').insert({ ...base, wamid, body_preview: text, status: wamid ? 'sent' : 'failed', error_message: errorMessage })
+    if (!wamid) return null
+    sentAny = true
+  }
+  if (session.audio && audioColumns) {
+    let wamid: string | null = null
+    let errorMessage: string | null = null
+    const { data: signed } = await supabase.storage.from('whatsapp-media').createSignedUrl(session.audio.storage_path, SIGNED_URL_SECONDS)
+    if (!signed?.signedUrl) errorMessage = 'The voice note could not be read from storage.'
+    else {
+      try {
+        wamid = await sendWhatsAppMediaLink(account, to, 'audio', signed.signedUrl)
+      } catch (e) {
+        errorMessage = metaSendErrorMessage(e)
+      }
+    }
+    await supabase.from('whatsapp_messages').insert({ ...base, ...audioColumns, wamid, body_preview: null, status: wamid ? 'sent' : 'failed', error_message: errorMessage })
+    sentAny = sentAny || !!wamid
+  }
+  return sentAny ? 'sent' : null
 }
 
 /**

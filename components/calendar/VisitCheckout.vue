@@ -30,6 +30,10 @@ const props = defineProps<{
   /** When they were checked in and when the slot starts, so arriving early offers the checkout at once. */
   checkedInAt?: string | null
   startsAt?: string
+  /** Inside the one-screen checkout (CheckoutDialog): its own footer button
+   *  charges -- together with booking the next visit -- so this one is not
+   *  drawn, and the dialog calls process() through the exposed API. */
+  external?: boolean
 }>()
 const emit = defineEmits<{ completed: []; details: []; offered: [value: boolean] }>()
 
@@ -244,14 +248,16 @@ const buttonLabel = computed(() => {
   return t(`Process · charge ${formatEur(dueCents.value)}`, `Procesar · cobrar ${formatEur(dueCents.value)}`)
 })
 
-async function process() {
-  if (saving.value || processing.value) return
+/** Charge as chosen. True when it went through, so a caller doing more after
+ *  it (CheckoutDialog books the next visit) only goes on when it did. */
+async function process(): Promise<boolean> {
+  if (saving.value || processing.value) return false
   // Nothing picked: without this the press fell through to charging in money.
-  if (choice.value === '') return
-  if (choice.value === 'sell' && !sellTemplate.value) return
+  if (choice.value === '') return false
+  if (choice.value === 'sell' && !sellTemplate.value) return false
   if (choice.value !== 'sell' && !selectedPackage.value && !canTakeMoney.value) {
     emit('details')
-    return
+    return false
   }
   processing.value = true
   try {
@@ -259,7 +265,20 @@ async function process() {
   } finally {
     processing.value = false
   }
+  return !error.value
 }
+
+// What the one-screen checkout's button says this part will do: "con bono",
+// "45,00 € en tarjeta", "vender Bono 10". Empty while nothing is picked.
+const canProcess = computed(() => offered.value && !saving.value && !processing.value && choice.value !== '' && !(choice.value === 'sell' && !sellTemplate.value) && (choice.value === 'sell' || !!selectedPackage.value || canTakeMoney.value))
+const summary = computed(() => {
+  if (!canProcess.value) return ''
+  if (selectedPackage.value) return t('with the bono', 'con bono')
+  if (choice.value === 'sell') return sellTemplate.value ? t(`selling ${sellTemplate.value.name}`, `vendiendo ${sellTemplate.value.name}`) : ''
+  const methodName = paymentMethods.value.find((m) => m.key === method.value)?.name ?? (method.value === 'credit' ? t('credit', 'crédito') : method.value)
+  return t(`${formatEur(dueCents.value)} by ${methodName.toLowerCase()}`, `${formatEur(dueCents.value)} en ${methodName.toLowerCase()}`)
+})
+defineExpose({ process, offered, canProcess, summary, busy: computed(() => saving.value || processing.value) })
 async function charge() {
   if (choice.value === 'sell') {
     if (!sellTemplate.value) return
@@ -374,7 +393,7 @@ async function charge() {
     </div>
 
     <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-      <button type="button" data-cy="checkout-process" :disabled="saving || processing || choice === '' || (choice === 'sell' && !sellTemplate)" class="flex h-10 touch:h-12 items-center rounded-ctl bg-brand px-4 text-[14px] font-bold text-brand-on hover:bg-brand-hover disabled:opacity-60" @click="process">
+      <button v-if="!external" type="button" data-cy="checkout-process" :disabled="saving || processing || choice === '' || (choice === 'sell' && !sellTemplate)" class="flex h-10 touch:h-12 items-center rounded-ctl bg-brand px-4 text-[14px] font-bold text-brand-on hover:bg-brand-hover disabled:opacity-60" @click="process">
         {{ buttonLabel }}
       </button>
       <button type="button" data-cy="checkout-details" class="h-9 touch:h-11 text-[12.5px] font-medium text-ink-muted underline-offset-2 hover:underline" @click="emit('details')">

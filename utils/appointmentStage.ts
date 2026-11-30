@@ -192,6 +192,21 @@ export function nextStep(stage: AppointmentStage): NextStep | null {
   }
 }
 
+/**
+ * nextStep, skipping the steps this clinic does not mark
+ * (accounts.calendar_flow_steps: 'arrived', 'withp', 'checkout'). A clinic
+ * that only marks arrival goes from "Llegó" straight to charging; one that
+ * marks nothing is offered the charge from the start -- charging is what says
+ * the patient came (utils/completeVisit). Omitting `steps` keeps every one.
+ */
+export function nextStepWithin(stage: AppointmentStage, steps?: readonly string[] | null): NextStep | null {
+  let n = nextStep(stage)
+  if (!steps) return n
+  const stepOf: Record<'checkin' | 'withp' | 'checkout', string> = { checkin: 'arrived', withp: 'withp', checkout: 'checkout' }
+  while (n && n !== 'charge' && !steps.includes(stepOf[n])) n = n === 'checkin' ? 'withp' : n === 'withp' ? 'checkout' : 'charge'
+  return n
+}
+
 /** The counts row's toggles. `owes` is money, not a stage, but filters the same way. */
 export type StageFilter = 'pending' | 'resched' | 'arrived' | 'withp' | 'checkout' | 'unprocessed' | 'owes'
 export const STAGE_FILTERS: StageFilter[] = ['pending', 'resched', 'arrived', 'withp', 'checkout', 'unprocessed', 'owes']

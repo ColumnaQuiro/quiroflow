@@ -31,7 +31,8 @@ definePageMeta({ layout: 'practitioner', keepalive: true })
 // of calendar/[id].vue, and with no <NuxtPage /> in it the child never
 // rendered.
 import type { BusinessHours } from '../../../utils/businessHours'
-import { appointmentStage } from '../../../utils/appointmentStage'
+import { appointmentStage, isUnconfirmedStage, isUnprocessedVisit } from '../../../utils/appointmentStage'
+import { CALENDAR_SIZE_SCALE, defaultCalendarView, loadCalendarView, saveCalendarView } from '../../../utils/calendarView'
 import { practitionerBadgeLabels, shortPatientName } from '../../../utils/appointmentBlock'
 import { gridLinearTops, gridMinuteAt, gridRowsPerHour, gridStackRows, gridStretchedTops, gridYAt, type HourTops } from '../../../utils/calendarRows'
 import type { BlockView, PractitionerBadgeView } from '../../../components/calendar/AppointmentBlock.vue'
@@ -71,9 +72,17 @@ const supabase = useSupabaseClient()
 const route = useRoute()
 const t = useT()
 const locale = computed(() => t('en-GB', 'es-ES'))
-const { context, loading: contextLoading, restricted, ownDiaryOnly } = usePractitionerContext()
+const { context, loading: contextLoading, restricted, ownDiaryOnly, can } = usePractitionerContext()
 const tz = computed(() => context.value?.timeZone ?? DEFAULT_CLINIC_TIMEZONE)
 const readOnly = computed(() => restricted('calendar_read_only'))
+
+// This phone's own view of the agenda (the gear, CalendarSettingsSheet): how
+// big a visit is drawn. The same setting and storage key as the web calendar
+// (utils/calendarView); only the size applies here.
+const calendarView = reactive(defaultCalendarView())
+onMounted(() => Object.assign(calendarView, loadCalendarView()))
+watch(() => calendarView.size, () => saveCalendarView({ size: calendarView.size, avisos: { ...calendarView.avisos }, openOn: calendarView.openOn }))
+const settingsOpen = ref(false)
 
 const today = () => clinicDateOf(new Date(), tz.value)
 const day = ref(typeof route.query.day === 'string' ? route.query.day : '')
@@ -298,6 +307,8 @@ async function load(quiet = false) {
     return
   }
   appointments.value = (ap.data as unknown as Appointment[] | null) ?? []
+  void loadCharged(run)
+  if (!multiDay.value) void loadWeekCounts(run, clinicId)
   classSessions.value = (cs.data as unknown as ClassSession[] | null) ?? []
   blocks.value = (bl.data as Block[] | null) ?? []
   if (needStatic) {
@@ -320,6 +331,78 @@ async function load(quiet = false) {
   }
   loading.value = false
 }
+// How each ended visit was paid, for "Sin procesar" (utils/appointmentStage
+// isUnprocessedVisit): a visit is processed once it is completed with a bono
+// session or a receipt that stands. Read after the visits, quietly: a failed
+// read leaves the counter at what it was.
+const { fetchVisitPayments } = useVisitPayments()
+const chargedById = ref<Record<string, boolean>>({})
+async function loadCharged(run: number) {
+  const ended = appointments.value.filter((a) => !a.class_session_id && new Date(a.ends_at).getTime() <= Date.now())
+  try {
+    const payments = await fetchVisitPayments(ended.map((a) => a.id))
+    if (run !== loadRun) return
+    chargedById.value = Object.fromEntries(ended.map((a) => [a.id, (payments[a.id]?.kind ?? 'none') !== 'none' && payments[a.id]?.kind !== 'void']))
+  } catch {}
+}
+// The week strip's dots: how many visits each day of the week has, for the
+// diary on screen. One light read of start times; the day's own visits are the
+// full read above.
+const weekCountRows = ref<{ starts_at: string; practitioner_id: string | null }[]>([])
+async function loadWeekCounts(run: number, clinicId: string) {
+  const from = startOfLocalDate(weekDates.value[0], tz.value).toISOString()
+  const to = startOfLocalDate(nextDate(weekDates.value[6]), tz.value).toISOString()
+  const { data, error } = await supabase.from('appointments').select('starts_at, practitioner_id').eq('clinic_id', clinicId).neq('status', 'cancelled').is('deleted_at', null).is('class_session_id', null).gte('starts_at', from).lt('starts_at', to)
+  if (run !== loadRun || error) return
+  weekCountRows.value = (data as { starts_at: string; practitioner_id: string | null }[] | null) ?? []
+}
+const weekStrip = computed(() => {
+  const counts = new Map<string, number>()
+  for (const r of weekCountRows.value) if (inWho(r)) counts.set(dateOfIso(r.starts_at), (counts.get(dateOfIso(r.starts_at)) ?? 0) + 1)
+  return weekDates.value.map((date) => ({ date, weekday: dayHeadWeekday(date), number: dayHeadNumber(date), count: counts.get(date) ?? 0 }))
+})
+
+// The day's counters, as the web calendar's footer: who is in the clinic, who
+// is to pay, what is still unprocessed, who has not confirmed. Each is a
+// filter: the rest of the day dims, and "Sin procesar" also lists them.
+type CounterKey = 'inClinic' | 'checkout' | 'unprocessed' | 'unconfirmed'
+const counterFilter = ref<CounterKey | null>(null)
+const dayVisits = computed(() => appointments.value.filter((a) => !a.class_session_id && inWho(a) && spanDates.value.includes(dateOfIso(a.starts_at))))
+const unprocessedOf = (a: Appointment) => a.id in chargedById.value && isUnprocessedVisit(stageOf(a), a.ends_at, chargedById.value[a.id], now.value)
+function matchesCounter(k: CounterKey, a: Appointment): boolean {
+  const s = stageOf(a)
+  if (k === 'inClinic') return s === 'arrived' || s === 'withp' || s === 'checkout'
+  if (k === 'checkout') return s === 'checkout'
+  if (k === 'unprocessed') return unprocessedOf(a)
+  return isUnconfirmedStage(s)
+}
+const counters = computed(() =>
+  ([
+    { key: 'inClinic', label: t('In the clinic', 'En clínica') },
+    { key: 'checkout', label: t('To pay', 'Por cobrar') },
+    { key: 'unprocessed', label: t('Unprocessed', 'Sin procesar') },
+    { key: 'unconfirmed', label: t('Not confirmed', 'Sin confirmar') },
+  ] as { key: CounterKey; label: string }[]).map((c) => ({ ...c, n: dayVisits.value.filter((a) => matchesCounter(c.key, a)).length })),
+)
+const unprocessedList = computed(() => dayVisits.value.filter(unprocessedOf).sort((a, b) => a.starts_at.localeCompare(b.starts_at)))
+const dimOf = (a: Appointment) => !!counterFilter.value && !a._class && !matchesCounter(counterFilter.value, a)
+const ringOf = (a: Appointment) => counterFilter.value === 'unprocessed' && !a._class && unprocessedOf(a)
+function toggleCounter(k: CounterKey) {
+  counterFilter.value = counterFilter.value === k ? null : k
+}
+watch([day, view, who], () => (counterFilter.value = null))
+
+// Tapping an hour in the time column books another visit at that time, even
+// where the hour is taken: a held slot only books a free one, and a clinic
+// that sees two patients at once in a room needs the second.
+function onGutterTap(e: MouseEvent) {
+  if (readOnly.value || multiDay.value) return
+  const el = e.currentTarget as HTMLElement
+  const m = minuteAtY(el, e.clientY)
+  const only = columns.value.length === 1 ? columns.value[0] : null
+  newVisit.value = { preferredStart: new Date(wallClockToUtc(day.value, hhmm(m), tz.value)).toISOString(), practitionerId: only ? columnPractitioner(only) : null, date: day.value }
+}
+
 // A day inside the week already shown needs no new read.
 watch([() => context.value?.clinicId, () => (isWeek.value ? `w${weekStart.value}` : isThree.value ? `3${day.value}` : day.value)], () => load(), { immediate: true })
 
@@ -346,7 +429,7 @@ function shiftDay(n: number) {
 }
 
 // -- Geometry -----------------------------------------------------------------
-const HOUR = computed(() => (wide.value ? 72 : 64))
+const HOUR = computed(() => Math.round((wide.value ? 72 : 64) * CALENDAR_SIZE_SCALE[calendarView.size]))
 // Minutes from midnight on `date` (the day shown, or a week column's day).
 const minuteOfDay = (iso: string | number, date = day.value) => {
   const at = new Date(iso)
@@ -809,6 +892,9 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
         <button type="button" class="ml-auto flex h-11 w-11 items-center justify-center rounded-full md:ml-0" :class="privacy ? 'bg-brand text-brand-on' : 'bg-surface text-ink-900'" role="switch" :aria-checked="privacy" :aria-label="t('Privacy mode: names as initials', 'Modo privacidad: nombres como iniciales')" data-cy="agenda-privacy" @click="togglePrivacy">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path v-if="!privacy" d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle v-if="!privacy" cx="12" cy="12" r="3" /><path v-if="privacy" d="M3 3l18 18M10.6 5.1A10.4 10.4 0 0112 5c6.5 0 10 7 10 7a17.6 17.6 0 01-3.1 4M6.6 6.6C3.9 8.3 2 12 2 12s3.5 7 10 7a9.7 9.7 0 005.4-1.6M9.9 9.9a3 3 0 004.2 4.2" /></svg>
         </button>
+        <button type="button" class="flex h-11 w-11 items-center justify-center rounded-full bg-surface text-ink-900" :aria-label="t('Calendar settings', 'Ajustes del calendario')" data-cy="agenda-settings" @click="settingsOpen = true">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
+        </button>
         <button type="button" class="flex h-11 w-11 items-center justify-center rounded-full bg-surface text-ink-900 md:w-auto md:gap-1.5 md:px-3.5" :aria-label="t('Block time', 'Bloquear tiempo')" data-cy="agenda-block" @click="blockAt = { time: null, practitionerId: scopePractitioner }">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M6 6l12 12" /></svg>
           <span class="hidden text-[13px] font-medium md:inline">{{ t('Block', 'Bloquear') }}</span>
@@ -855,6 +941,44 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
       </div>
     </div>
 
+    <!-- The week, always on screen in the day view: a tap is that day, the
+         dots say how full each one is for the diary shown. -->
+    <div v-if="!multiDay" class="flex shrink-0 gap-0.5 bg-surface px-2 pt-1.5" role="group" :aria-label="t('This week', 'Esta semana')" data-cy="agenda-week-strip">
+      <button
+        v-for="d in weekStrip"
+        :key="d.date"
+        type="button"
+        class="flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-[12px]"
+        :class="d.date === day ? 'bg-brand text-brand-on' : d.date === todayDate ? 'text-brand-text' : 'text-ink-700'"
+        :aria-pressed="d.date === day"
+        :aria-label="`${d.weekday} ${d.number}, ${d.count}`"
+        @click="day = d.date; selectedId = null"
+      >
+        <span class="text-[11px] font-semibold opacity-80">{{ d.weekday }}</span>
+        <span class="font-mono text-[15px] font-semibold leading-none">{{ d.number }}</span>
+        <span class="flex h-1 gap-[2px]" aria-hidden="true"><span v-for="i in Math.min(5, Math.ceil(d.count / 4))" :key="i" class="h-1 w-1 rounded-full" :class="d.date === day ? 'bg-brand-on' : 'bg-brand'" /></span>
+      </button>
+    </div>
+    <!-- The day's counters, each a filter; and the cash, for whoever takes it. -->
+    <div class="flex shrink-0 items-center gap-1.5 overflow-x-auto bg-surface px-3 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:px-5" data-cy="agenda-counters">
+      <button
+        v-for="c in counters"
+        :key="c.key"
+        type="button"
+        class="flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold"
+        :class="counterFilter === c.key ? (c.key === 'unprocessed' ? 'border-warning-accent bg-warning-accent text-surface' : 'border-ink-900 bg-ink-900 text-surface') : c.key === 'unprocessed' && c.n > 0 ? 'border-warning-border bg-warning-bg text-warning-text' : 'border-line bg-surface text-ink-700'"
+        :aria-pressed="counterFilter === c.key"
+        :data-cy="`agenda-counter-${c.key}`"
+        @click="toggleCounter(c.key)"
+      >
+        {{ c.label }} <span class="font-mono text-[12px]">{{ c.n }}</span>
+      </button>
+      <NuxtLink v-if="can('payments_allocate')" to="/cash" class="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-[13px] font-semibold text-brand-text" data-cy="agenda-cash">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /></svg>
+        {{ t('Cash', 'Caja') }}
+      </NuxtLink>
+    </div>
+
     <div class="flex min-h-0 flex-1">
       <div class="flex min-w-0 flex-1 flex-col bg-surface">
         <AppSkeletonList v-if="contextLoading || loading" :rows="6" class="flex-1" />
@@ -877,6 +1001,16 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
               <div v-for="h in hours" :key="h" class="pointer-events-none absolute left-0 right-0 border-t border-line-row" :style="{ top: `${yOf(h * 60)}px` }">
                 <span class="absolute top-1 font-mono text-[10.5px] text-ink-faint" :class="narrowWeek ? 'left-1.5' : 'left-2'">{{ String(h).padStart(2, '0') }}<template v-if="!narrowWeek">:00</template></span>
               </div>
+              <!-- The time column: a tap books another visit at that time. -->
+              <button
+                v-if="!readOnly && !multiDay"
+                type="button"
+                class="absolute left-0 top-0 z-[1] w-12"
+                :style="{ height: `${totalHeight}px` }"
+                :aria-label="t('Book another visit at a time', 'Reservar otra cita a una hora')"
+                data-cy="agenda-gutter"
+                @click="onGutterTap"
+              />
 
               <div
                 v-for="c in columns"
@@ -918,7 +1052,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
                     <strong class="max-w-full truncate font-semibold">{{ p.a.appointment_types?.name ?? t('Class', 'Clase') }} · {{ p.a._class.taken }}/{{ p.a._class.capacity }}</strong>
                     <span v-if="p.height >= 38" class="max-w-full truncate opacity-85">{{ p.a._class.capacity - p.a._class.taken > 0 ? t(`${p.a._class.capacity - p.a._class.taken} places left`, `${p.a._class.capacity - p.a._class.taken} plazas libres`) : t('Full', 'Completa') }}</span>
                   </template>
-                  <CalendarAppointmentBlock v-else :view="blockView(p.a, c)" :density="multiDay ? 'week' : 'day'" :height="p.height - 2" :selected="selectedId === p.a.id" :lead-time="rowsMode && !multiDay" />
+                  <CalendarAppointmentBlock v-else :view="blockView(p.a, c)" :density="multiDay ? 'week' : 'day'" :height="p.height - 2" :selected="selectedId === p.a.id" :lead-time="rowsMode && !multiDay" :size="calendarView.size" :dim="dimOf(p.a)" :ring="ringOf(p.a)" />
                 </button>
 
                 <!-- Now, in today's column of the week -->
@@ -1010,6 +1144,33 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
       }"
       @done="afterCancelled"
       @close="cancelFor = null"
+    />
+    <!-- "Sin procesar": the visits still to process, each one tap from its page. -->
+    <div v-if="counterFilter === 'unprocessed' && unprocessedList.length" class="fixed inset-x-0 bottom-0 z-40 md:inset-x-auto md:bottom-6 md:right-6 md:w-[380px]" data-cy="agenda-unprocessed">
+      <div class="rounded-t-[22px] border border-line bg-surface px-3 pb-[max(env(safe-area-inset-bottom),1rem)] pt-2.5 shadow-popover md:rounded-[18px]">
+        <div class="flex items-center gap-2 px-1 pb-2">
+          <p class="flex-1 text-[16px] font-semibold text-ink-900">{{ t(`Unprocessed · ${unprocessedList.length}`, `Sin procesar · ${unprocessedList.length}`) }}</p>
+          <button type="button" class="h-9 rounded-full px-3 text-[13px] font-semibold text-ink-muted" @click="counterFilter = null">{{ t('Close', 'Cerrar') }}</button>
+        </div>
+        <ul class="flex max-h-[38vh] flex-col gap-1.5 overflow-y-auto">
+          <li v-for="a in unprocessedList" :key="a.id">
+            <NuxtLink :to="`/calendar/${a.id}`" class="flex min-h-12 items-center gap-3 rounded-card border border-line px-3 py-2">
+              <span class="w-11 shrink-0 font-mono text-[12.5px] text-ink-muted">{{ timeLabel(a.starts_at) }}</span>
+              <span class="min-w-0 flex-1 truncate text-[14px] font-semibold text-ink-900">{{ shown(nameOf(a)) }}</span>
+              <span class="shrink-0 rounded-full bg-brand px-3 py-1.5 text-[13px] font-semibold text-brand-on">{{ t('Process', 'Procesar') }}</span>
+            </NuxtLink>
+          </li>
+        </ul>
+      </div>
+    </div>
+    <CalendarSettingsSheet
+      v-if="settingsOpen"
+      :size="calendarView.size"
+      :account-id="context?.accountId ?? null"
+      :can-steps="can('settings_access') && can('clinic_config')"
+      :can-cash="can('settings_access') && can('billing_config')"
+      @update:size="(s) => (calendarView.size = s)"
+      @close="settingsOpen = false"
     />
     <BlockTimeSheet
       v-if="blockAt"

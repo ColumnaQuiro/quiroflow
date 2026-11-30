@@ -1,0 +1,72 @@
+// Closing the cash at the end of the day: which of today's visits are still
+// unprocessed, and how much cash should have come in. Shared by the web's
+// CashShiftModal and the app's Caja (mobile/pages/cash.vue), so the desk and
+// the phone refuse the same close for the same reason.
+//
+// "Unprocessed" is the calendar's rule (utils/appointmentStage
+// isUnprocessedVisit): the visit has ended, it was not a no-show or
+// cancelled, and it is not completed WITH its charge recorded -- a bono
+// session or a receipt that stands. The close used to apply a rule of its
+// own (completed visits without a paid receipt), which missed every visit
+// nobody had touched at all, and counted a bono visit as unprocessed because
+// it has no receipt.
+
+import { isUnprocessedVisit, type AppointmentStage } from './appointmentStage'
+import type { VisitPayment } from './visitPayment'
+
+export interface CloseVisitRow {
+  id: string
+  status: string
+  ends_at: string
+  class_session_id?: string | null
+  deleted_at?: string | null
+}
+
+/** The stage that matters for processing, from the status alone. */
+function closeStage(status: string): AppointmentStage {
+  if (status === 'completed') return 'completed'
+  if (status === 'no_show') return 'noshow'
+  if (status === 'cancelled') return 'cancelled'
+  return 'confirmed'
+}
+
+/** Ids of the visits still to process, in the order given. A class's places
+ *  and deleted visits are not the desk's to process one by one. */
+export function unprocessedForClose(rows: CloseVisitRow[], payments: Record<string, VisitPayment>, now: Date = new Date()): string[] {
+  return rows
+    .filter((r) => !r.deleted_at && !r.class_session_id)
+    .filter((r) => {
+      const kind = payments[r.id]?.kind ?? 'none'
+      const charged = kind !== 'none' && kind !== 'void'
+      return isUnprocessedVisit(closeStage(r.status), r.ends_at, charged, now)
+    })
+    .map((r) => r.id)
+}
+
+/** Ids of the completed visits whose receipt stands but is still owed (raised,
+ *  not paid): processed -- they do not hold the close -- but listed beside it,
+ *  as the close always listed them, since the money did not come in today. */
+export function unpaidForClose(rows: CloseVisitRow[], payments: Record<string, VisitPayment>): string[] {
+  return rows.filter((r) => !r.deleted_at && !r.class_session_id && r.status === 'completed' && payments[r.id]?.kind === 'unpaid').map((r) => r.id)
+}
+
+/** Cash that should have come in today: cash payments, plus cash put in,
+ *  minus cash taken out. No opening float -- only today's takings are
+ *  counted (cash_close_count_cash). */
+export function expectedCashCents(cashPaymentsCents: number, cashInCents: number, cashOutCents: number): number {
+  return cashPaymentsCents + cashInCents - cashOutCents
+}
+
+/** What was counted against what was expected: negative is missing, positive
+ *  is over. null until something has been typed. */
+export function cashDifferenceCents(countedCents: number | null, expected: number): number | null {
+  return countedCents === null ? null : countedCents - expected
+}
+
+/** "115,50" or "115.50" as typed at the desk, in cents; null when empty or not a number. */
+export function parseCountedCents(input: string): number | null {
+  const v = input.trim().replace(/\s/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')
+  if (!v) return null
+  const n = Number(v)
+  return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : null
+}

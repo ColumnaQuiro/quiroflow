@@ -1,8 +1,10 @@
-// The cash shift lists the visits completed today whose charge is still
-// open. A visit can carry two receipts -- one voided and raised again -- and
-// the list used to judge it by whichever receipt the query happened to
-// return last: an open receipt read before its voided twin dropped the visit
-// off the list as if nothing were owed.
+// The cash shift lists the visits of today still to process, by the
+// calendar's rule (utils/cashClose): a visit is processed once the charge for
+// it stands -- a receipt that is not void, or a bono session. What a raised
+// receipt still owes is listed apart, as charged and not paid: it does not
+// hold the close, the money is the patient's balance. A
+// visit can carry two receipts, one voided and raised again; it is judged by
+// the one that stands, never by whichever the query returned last.
 
 import { chooseFromCalendarMore } from '../../support/calendar'
 
@@ -25,8 +27,10 @@ describe('The cash shift, a visit with a voided receipt', () => {
               )
             }),
         )
-      // Raised again after a void: the open one is what is owed. Inserted
-      // first, so the void is the row read last.
+      // Its only receipt was voided: nothing stands, so it is still to process.
+      visit('Anulada', ['void'])
+      // Raised again after a void: the open receipt stands. Inserted first,
+      // so the void is the row read last.
       visit('Rehecha', ['unpaid', 'void'])
       // Paid, with a voided first attempt beside it: settled.
       visit('Pagada', ['paid', 'void'])
@@ -34,7 +38,8 @@ describe('The cash shift, a visit with a voided receipt', () => {
       cy.login(account.email, account.password)
       cy.visit('/calendar')
       chooseFromCalendarMore('cash-shift-open', '[role=dialog]:contains("Cash shift")')
-      cy.contains('li', 'Rehecha Caja').should('be.visible')
+      cy.get('[data-cy=shift-unprocessed]').should('contain', 'Anulada Caja').and('not.contain', 'Rehecha Caja')
+      cy.get('[data-cy=shift-unpaid]').should('contain', 'Rehecha Caja').and('not.contain', 'Anulada Caja')
       cy.contains('li', 'Pagada Caja').should('not.exist')
     })
   })

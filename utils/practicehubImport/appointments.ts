@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database, TablesInsert, TablesUpdate } from '~/types/database.types'
 import { DEFAULT_CLINIC_TIMEZONE } from '~/utils/clinicClock'
 import { matchIncomingAppointments, type HeldReason, type IncomingAppointment } from '~/utils/importAppointmentMatch'
-import { quiroflowKeeps, type KeptReason } from '~/utils/importAppointmentGuard'
+import { practiceHubClosesVisit, quiroflowKeeps, type KeptReason } from '~/utils/importAppointmentGuard'
 import { practiceHubAppointmentRows, practiceHubWallClock, type PHApiAppointment, type PHApiPatient, type PHNamed } from '~/utils/practicehubApiRows'
 import { practiceHubRoomPlan, type PHV3Resource } from '~/utils/practicehubImport/rooms'
 import { practiceHubList, type PracticeHubPlan, type PracticeHubStepPlanner } from '~/utils/practicehubImport/types'
@@ -30,7 +30,9 @@ import { practiceHubList, type PracticeHubPlan, type PracticeHubStepPlanner } fr
 // A re-import matching an existing appointment overwrites these from
 // PracticeHub -- unless QuiroFlow has acted on the visit (moved it, or
 // recorded what happened at it), in which case QuiroFlow's version stands and
-// the row is listed as kept (utils/importAppointmentGuard.ts). Deliberately never
+// the row is listed as kept (utils/importAppointmentGuard.ts) -- except that a
+// visit PracticeHub has processed still closes, if it has started here
+// (practiceHubClosesVisit). Deliberately never
 // touched: `rescheduled` (keeps a detected time change silent -- no
 // reschedule automation fires for a bulk historical sync), `note`,
 // `external_reference`, `created_at`, and all QuiroFlow-native
@@ -231,6 +233,8 @@ export function planPracticeHubAppointmentRows(input: {
   /** The room here a PracticeHub appointment was in, by its id; none when absent. */
   roomIdFor?: (ref: string) => string | null
   shown?: (field: string, value: unknown) => string
+  /** When "has this visit started" is asked; the clock, unless a test says otherwise. */
+  now?: Date
 }): AppointmentRowsPlan {
   const { rows, patientByRef, accountId, clinicId, timeZone } = input
   const shown = input.shown ?? ((_f: string, v: unknown) => (v === null || v === undefined ? '' : String(v)))
@@ -332,14 +336,20 @@ export function planPracticeHubAppointmentRows(input: {
       diff.map((d) => d.field),
     )
     if (keptReason) {
-      plan.kept.push({
-        ref: extRef,
-        here: { startsAt: existing.starts_at, status: existing.status },
-        practiceHub: { startsAt: start.toISOString(), status },
-        reason: keptReason,
-      })
-      updates = {}
-      diff = []
+      // Kept, but closed in PracticeHub: the status still goes through
+      // (practiceHubClosesVisit), and the row is listed as kept only for
+      // whatever else it would have changed.
+      const closes = practiceHubClosesVisit({ status: existing.status, startsAt: existing.starts_at }, status, input.now)
+      if (diff.some((d) => !(closes && d.field === 'status'))) {
+        plan.kept.push({
+          ref: extRef,
+          here: { startsAt: existing.starts_at, status: existing.status },
+          practiceHub: { startsAt: start.toISOString(), status },
+          reason: keptReason,
+        })
+      }
+      updates = closes ? { status: 'completed' } : {}
+      diff = closes ? diff.filter((d) => d.field === 'status') : []
     }
     // A room only fills a blank, and only on a visit QuiroFlow neither moved
     // nor keeps (who moved it chose where it is, room or no room) and that is

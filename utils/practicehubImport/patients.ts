@@ -412,11 +412,21 @@ export interface PracticeHubPatientsDiff {
 
 /** What each row (in the CSV export's shape) does against the patients already here. */
 export function practiceHubPatientsDiff(rows: CsvRow[], existingPatients: PracticeHubExistingPatient[], opts: PracticeHubPatientsDiffOptions): PracticeHubPatientsDiff {
+  // The email is only a way to find a patient PracticeHub has never been
+  // matched to: one created here by hand before the sync, with no reference
+  // yet. A patient who already has a reference is somebody else's record,
+  // however alike the email. Families share one -- a parent books for their
+  // children with their own address -- and matching on it let a daughter's
+  // row overwrite her mother's name, birth date and address on every sync,
+  // while the daughter herself was never created, so her visits had no
+  // patient and were left out of the calendar (Nov 2026: four families
+  // across two clinics). Each candidate is also taken once: two rows with the
+  // same email cannot both land on the same patient.
   const byRef = new Map<string, PracticeHubExistingPatient>()
   const byEmail = new Map<string, PracticeHubExistingPatient>()
   for (const row of existingPatients) {
     if (row.external_reference) byRef.set(row.external_reference, row)
-    if (row.email) byEmail.set(row.email.toLowerCase(), row)
+    else if (row.email) byEmail.set(row.email.toLowerCase(), row)
   }
 
   const out: PracticeHubPatientsDiff = { toImport: [], toUpdate: [], skippedDuplicate: 0, skippedDeleted: 0, skippedNoName: 0, unmatchedPractitioners: [] }
@@ -439,7 +449,10 @@ export function practiceHubPatientsDiff(rows: CsvRow[], existingPatients: Practi
     const externalRef = opts.externalRefFor(fileRef)
     // Also by the reference as the file gave it: a patient imported earlier
     // under their custom reference is the same patient, not a new one.
-    const existing = (externalRef && byRef.get(externalRef)) || (fileRef && byRef.get(fileRef)) || (email && byEmail.get(email.toLowerCase())) || undefined
+    const byReference = (externalRef && byRef.get(externalRef)) || (fileRef && byRef.get(fileRef)) || undefined
+    const byAddress = !byReference && email ? byEmail.get(email.toLowerCase()) : undefined
+    if (byAddress) byEmail.delete(email.toLowerCase())
+    const existing = byReference || byAddress
 
     const numbers: PracticeHubContactNumber[] = []
     const mobile = row['Mobile']?.trim()

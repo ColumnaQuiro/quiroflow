@@ -10,7 +10,7 @@ import { FIXED_IN_CODE, fixStyle, styleNote, styleProblems, type StyleContext } 
 import { receptionistSystemBlocks, withTailBreakpoint, type ReceptionistPrompt } from '~/utils/receptionistPrompt'
 import { ADD_TO_WAITLIST, ASK_WHY_CANCELLED, BOOK_APPOINTMENT, CANCEL_APPOINTMENT, GIVE_VISIT_TO, OFFER_TIMES, RECORD_CANCELLATION_REASON, STOP_EARLIER_TIME_OFFERS, STOP_FOLLOW_UPS, WRITE_BACK_ON, type OfferDraft, type OfferHints } from '~/server/utils/receptionistBooking'
 import type { OfferedSlot, SlotLanguage } from '~/utils/receptionistConversion'
-import { confirmationInWords, confirmationIsPlain, offerInWords, withOfferLead, wordsMatchOffer, type BookedDetails } from '~/utils/receptionistOffers'
+import { confirmationInWords, confirmationIsPlain, offerInWords, slotClock, withOfferLead, wordsMatchOffer, type BookedDetails } from '~/utils/receptionistOffers'
 import { findTypeByName } from '~/utils/receptionistTypes'
 import { cleanReply, clockTimes, misstatedVisitNote, misstatedVisitTime, offeredTimeCount, tooManyTimesNote, unbookedClaim, unbookedClaimNote } from '~/utils/receptionistHistory'
 import { colleaguePromise, colleaguePromiseReason, handoverReasonSaysNothing, UNEXPLAINED_HANDOVER_REASON } from '~/utils/receptionistFollowThrough'
@@ -606,9 +606,20 @@ async function runOnce(
       }
       // Their visit's time is the diary's: a reply giving it another, because
       // they insisted, goes back once and is refused the second time.
-      const misstated = opts.standingTimes && text ? misstatedVisitTime(text, done, opts.standingTimes) : null
+      // The times offer_times offered in this reply are offers, not their
+      // visit's time: "Tu cita del miércoles 2 a las 12:00: te propongo el
+      // jueves 3 a las 12:30..." was read as giving the visit 12:30, held back
+      // twice and sent to Sonnet at fifty times the price (29 Nov 2026).
+      const offeredClocks = offering ? offeredSlots.map(slotClock) : []
+      const misstated = opts.standingTimes && text ? misstatedVisitTime(text, new Set([...done, ...offeredClocks]), opts.standingTimes) : null
       if (misstated) {
         if (timeRewritten) {
+          // With times to tap, the code can word the offer itself: better
+          // than nothing, or a second, dearer model.
+          if (offering) {
+            checks.push('visit_time_offer_in_code')
+            return run(offerInWords(offer?.slots ?? offeredSlots, language), false)
+          }
           console.warn(`[receptionist] withheld a reply for ${opts.logLabel}: it gives a visit a time the diary does not have`)
           checks.push('visit_time_withheld')
           return run('', true)

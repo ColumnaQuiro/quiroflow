@@ -172,7 +172,7 @@ export async function loadClinicDetails(supabase: SupabaseClient<Database>, acco
     supabase.from('clinics').select('id, name, address, phone, email, business_hours').eq('account_id', accountId).is('archived_at', null).order('created_at'),
     supabase
       .from('team_members')
-      .select('business_hours, team_member_clinics(clinic_id, business_hours)')
+      .select('full_name, business_hours, team_member_clinics(clinic_id, business_hours)')
       .eq('account_id', accountId)
       .eq('is_practitioner', true)
       .eq('online_booking_enabled', true)
@@ -182,7 +182,7 @@ export async function loadClinicDetails(supabase: SupabaseClient<Database>, acco
     console.error('[receptionist] could not read clinics:', error.message)
     return []
   }
-  const staff = (practitioners ?? []) as unknown as { business_hours: BusinessHours | null; team_member_clinics: { clinic_id: string; business_hours: BusinessHours | null }[] | null }[]
+  const staff = (practitioners ?? []) as unknown as { full_name: string | null; business_hours: BusinessHours | null; team_member_clinics: { clinic_id: string; business_hours: BusinessHours | null }[] | null }[]
   return ((clinics ?? []) as { id: string; name: string; address: string | null; phone: string | null; email: string | null; business_hours: BusinessHours | null }[]).map((c) => ({
     name: c.name,
     address: c.address,
@@ -191,6 +191,7 @@ export async function loadClinicDetails(supabase: SupabaseClient<Database>, acco
     clinicHours: c.business_hours,
     // Each one's hours AT this clinic, where they have a week per location.
     practitionerHours: staff.filter((p) => (p.team_member_clinics ?? []).some((tmc) => tmc.clinic_id === c.id)).map((p) => practitionerHoursAt(c.id, c.business_hours, p.business_hours, p.team_member_clinics)),
+    practitioners: staff.filter((p) => (p.team_member_clinics ?? []).some((tmc) => tmc.clinic_id === c.id)).map((p) => ({ fullName: p.full_name ?? '', hours: practitionerHoursAt(c.id, c.business_hours, p.business_hours, p.team_member_clinics) })),
   }))
 }
 
@@ -672,6 +673,11 @@ export interface ReceptionistCalendar {
    * normally see, so the patient is told the time is with somebody else.
    */
   insteadOf?: string[] | null
+  /**
+   * The (first) clinic's opening hours: when the team is there to answer a
+   * conversation handed to them (teamAnswersOn). Null or absent when unknown.
+   */
+  businessHours?: BusinessHours | null
 }
 
 /**
@@ -714,7 +720,7 @@ export async function loadReceptionistCalendar(
   // time, the earlier-visit offers, Try Alba -- reads the diary as it is.
   offeredTo?: string | null,
 ): Promise<ReceptionistCalendar> {
-  const fallback = (timeZone = DEFAULT_CLINIC_TIMEZONE): ReceptionistCalendar => ({ now, timeZone, availability: null, withWhom: null })
+  const fallback = (timeZone = DEFAULT_CLINIC_TIMEZONE, businessHours: BusinessHours | null = null): ReceptionistCalendar => ({ now, timeZone, availability: null, withWhom: null, businessHours })
 
   const { data: clinics, error: clinicError } = await supabase
     .from('clinics')
@@ -727,7 +733,8 @@ export async function loadReceptionistCalendar(
     return fallback()
   }
   const timeZone = clinics?.[0]?.timezone || DEFAULT_CLINIC_TIMEZONE
-  if (!clinics?.length || offeredTypes.length === 0) return fallback(timeZone)
+  const businessHours = (clinics?.[0]?.business_hours ?? null) as BusinessHours | null
+  if (!clinics?.length || offeredTypes.length === 0) return fallback(timeZone, businessHours)
 
   try {
     const start = window && window.from > now ? window.from : now
@@ -845,10 +852,10 @@ export async function loadReceptionistCalendar(
     // Named only when narrowed: "with Natacha" is what a patient of hers
     // expects to hear, and a list of everyone tells a new person nothing.
     const withWhom = practitionerIds && availability ? practitioners.filter((p) => practitionerIds.includes(p.id)).map((p) => p.full_name).filter(Boolean) : null
-    return { now, timeZone, availability, withWhom }
+    return { now, timeZone, availability, withWhom, businessHours }
   } catch (err) {
     console.error('[receptionist] could not compute free times:', (err as Error)?.message ?? err)
-    return fallback(timeZone)
+    return fallback(timeZone, businessHours)
   }
 }
 

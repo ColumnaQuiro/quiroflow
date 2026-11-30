@@ -111,12 +111,14 @@ export async function acceptOfferedTime(opts: {
   inbound: string[]
   language: SlotLanguage
   newPersonReady: boolean
+  /** The team's full names: a chiropractor named who is not the one the time is with leaves it to the model (matchAcceptedSlot). */
+  teamNames?: string[]
 }): Promise<AcceptedOffer | null> {
   if (!opts.ours || !opts.ours.sentByAi || opts.ours.automated) return null
   const offer = await loadOpenOffer(opts.service, opts.accountId, opts.conversationKey)
   // Kept right after its message was sent: a message newer than the offer is something said since.
   if (!offer || new Date(offer.createdAt).getTime() < new Date(opts.ours.createdAt).getTime()) return null
-  const slot = matchAcceptedSlot(offer.slots, opts.inbound)
+  const slot = matchAcceptedSlot(offer.slots, opts.inbound, opts.teamNames)
   if (!slot) return null
   // Theirs, but the booking needs something the code does not have: the
   // time is held while the model gets it, never offered away meanwhile.

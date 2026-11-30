@@ -164,3 +164,71 @@ export function fullClaimNote(claim: NoFreeTimeClaim, found: { date: string; tim
   const times = found.map((f) => `${label(f.date)} at ${f.time}`).join(', ')
   return `Your reply says "${claim.sentence}", but the free times you were given include ${times}${claim.part ? ` -- in the ${claim.part}` : ''}, within those dates. Never call a day, a week or a part of the day full while the list has a time in it. Write the reply again: offer the earliest of those times that suit them, without saying anything was full.`
 }
+
+// "El único hueco" (27 Nov 2026): a lead who asked for Wednesday or Thursday
+// afternoons next week was told "el único hueco de la semana que viene por
+// la tarde" was Wednesday at 18:00 -- a claim that everything else that week
+// is full, no less than "no tenemos huecos", and nothing read it back.
+const ONLY_FREE = /\b(?:el unico hueco|la unica hora|el unico dia|la unica cita libre|solo (?:me |nos |te )?(?:queda|quedan|tengo|tenemos|hay)\b(?: libres?)?(?: (?:el|la|un|una))?)\b/
+
+export interface OnlyFreeTimeClaim extends NoFreeTimeClaim {
+  /** The clock times the sentence names as the only ones ("18:00"). */
+  named: string[]
+}
+
+/**
+ * The first sentence of a Spanish reply naming one time as the only one free
+ * over dates it names ("el único hueco de la semana que viene por la tarde es
+ * el miércoles 2 a las 18:00"), or null.
+ */
+export function onlyFreeTimeClaim(text: string, today: string, teamNames: string[] = []): OnlyFreeTimeClaim | null {
+  const names = teamNames.map((name) => plain(name).split(/\s+/)[0]).filter((name): name is string => Boolean(name && name.length > 1))
+  for (const sentence of text.split(/(?<=[.!?\n])\s*/)) {
+    const s = plain(sentence)
+    if (!ONLY_FREE.test(s) || s.includes('?')) continue
+    if (names.some((name) => new RegExp(`\\b${name}\\b`).test(s))) continue
+    // The named day itself is not the range: "la semana que viene" is.
+    const range = claimDates(s.replace(new RegExp(`\\b${WEEKDAY}\\s+\\d{1,2}(?:\\s+de\\s+${MONTH})?\\b`, 'g'), ''), today)
+    if (!range) continue
+    const named = [...s.matchAll(/\b(\d{1,2})[:.](\d{2})\b|\ba las? (\d{1,2})\b/g)].map((m) => (m[1] ? `${m[1].padStart(2, '0')}:${m[2]}` : `${m[3]!.padStart(2, '0')}:00`))
+    const part = MORNING.test(s) ? 'morning' : AFTERNOON.test(s) ? 'afternoon' : null
+    return { sentence: sentence.trim(), part, ...range, named }
+  }
+  return null
+}
+
+/** Free times besides the ones the claim names, within its dates: what makes "el único" untrue. */
+export function otherFreeTimes(claim: OnlyFreeTimeClaim, sources: FreeTimesSource[]): { date: string; time: string }[] | null {
+  const found = contradictingTimes(claim, sources.map((source) => ({
+    ...source,
+    groups: source.groups.map((group) => ({ ...group, days: group.days.map((day) => ({ ...day, times: day.times.filter((time) => !claim.named.includes(time)) })) })),
+  })))
+  return found?.length ? found : null
+}
+
+/** Sends a reply calling one time the only one back to be written again. */
+export function onlyClaimNote(claim: OnlyFreeTimeClaim, found: { date: string; time: string }[]): string {
+  return fullClaimNote(claim, found).replace('Never call a day, a week or a part of the day full while the list has a time in it.', 'Never call a time the only one free while the list has others in those dates.')
+}
+
+/**
+ * A reply that calls some dates full and then offers times later than the
+ * next free ones after them: "esta semana no tenemos huecos" and then the 7
+ * and 9 December, with the whole week of 30 November free in between, to a
+ * lead who wanted to come soon (26 Nov 2026). The earliest free time after
+ * the dates it called full, when it is earlier than every time offered.
+ */
+export function skippedFreeTime(claim: NoFreeTimeClaim, offered: { date: string; time: string }[], sources: FreeTimesSource[]): { date: string; time: string } | null {
+  if (!offered.length) return null
+  const firstOffered = [...offered].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))[0]!
+  const after = shiftDate(claim.to, 1)
+  if (firstOffered.date <= after) return null
+  const between = contradictingTimes({ ...claim, from: after, to: shiftDate(firstOffered.date, -1) }, sources)
+  return between?.[0] ?? null
+}
+
+/** Sends a reply that jumped past free dates back to be written again. */
+export function skippedNote(claim: NoFreeTimeClaim, skipped: { date: string; time: string }): string {
+  const label = (date: string) => `${new Date(`${date}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' })} ${date}`
+  return `Your reply says "${claim.sentence}" and then offers later times, but ${label(skipped.date)} at ${skipped.time} is free, earlier than any you offered${claim.part ? ` -- in the ${claim.part}` : ''}. Offer the earliest free times after the dates that are full; if you leave a week out, say why in a few words.`
+}

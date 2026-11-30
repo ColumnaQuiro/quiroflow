@@ -7,6 +7,7 @@ import { patientAttributeMergeVars } from '~/utils/patientAttributes'
 import { templateVariantForLanguage } from '~/utils/templateLanguage'
 import { phoneForUrlButton } from '~/utils/whatsappUrlButton'
 import { isFormButton } from '~/utils/whatsappTemplateDraft'
+import { metaSendErrorMessage } from '~/utils/whatsappTemplateSend'
 import { templateForm } from '~/server/utils/whatsappTemplateForms'
 import { fillTemplateComponents, templateSendValues } from '~/server/utils/whatsappTemplateFill'
 import { automationEmailHtml, unsubscribeHeaders, type UnsubscribeLinks } from '~/utils/automationEmail'
@@ -1307,7 +1308,7 @@ async function runWhatsAppAction(
     )
     wamid = response?.messages?.[0]?.id ?? null
   } catch (e: any) {
-    errorMessage = e?.data?.error?.message ?? e?.message ?? 'Unknown error'
+    errorMessage = metaSendErrorMessage(e)
   }
 
 

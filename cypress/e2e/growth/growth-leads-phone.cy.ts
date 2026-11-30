@@ -75,8 +75,13 @@ describe('Leads on a phone', () => {
 
   it('adds a lead by hand, and the drawer moves it and keeps its actions on one row', () => {
     cy.visit('/growth/leads?growth=1')
+    // The server renders the laptop header (it cannot know the width); the
+    // phone one replaces it once the page is hydrated, which is when a tap
+    // on it does something.
+    cy.get('[data-cy=sidebar]').should('have.attr', 'data-ready', 'true')
+    cy.contains('[data-test=lead-phone-card]', 'Nerea Nueva').should('be.visible')
 
-    cy.get('[data-test=leads-add]').filter(':visible').click()
+    cy.get('[data-test=leads-phone-header] [data-test=leads-add]').click()
     cy.get('[data-test=add-lead-dialog]').should('be.visible')
     cy.get('[data-test=add-lead-name]').should('be.focused').type('Pablo Puerta')
     cy.get('[data-test=add-lead-phone]').type('600111222')

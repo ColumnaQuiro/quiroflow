@@ -1731,7 +1731,9 @@
   "Already opens “{0}”": "Öffnet bereits „{0}“",
   "{0} notes already here could not be given their sections (the next sync tries again).": "{0} bereits vorhandene Notizen konnten nicht in Abschnitte überführt werden (die nächste Synchronisierung versucht es erneut).",
   "New products come in at {0} % IVA: PracticeHub's API does not say which rate each one has. Check them in Settings › Products & stock; food supplements are often 10 %.": "Neue Produkte kommen mit {0} % IVA an: Die API von PracticeHub sagt nicht, welchen Satz jedes hat. Prüfen Sie sie unter Einstellungen › Produkte & Bestand; Nahrungsergänzungsmittel haben oft 10 %.",
-  "The products were not saved: {0}": "Die Produkte wurden nicht gespeichert: {0}"
+  "The products were not saved: {0}": "Die Produkte wurden nicht gespeichert: {0}",
+  "Name in {0}": "Name auf {0}",
+  "Description in {0}": "Beschreibung auf {0}"
  },
  "s": {
   "1 visit charged and not paid yet (does not stop the close):": "1 Termin abgerechnet und noch nicht bezahlt (verhindert den Abschluss nicht):",
@@ -11789,6 +11791,11 @@
   "New products": "Neue Produkte",
   "Retired in PracticeHub": "In PracticeHub eingestellt",
   "Price, IVA incl.": "Preis inkl. IVA",
-  "Link to the one already here": "Mit dem vorhandenen verknüpfen"
+  "Link to the one already here": "Mit dem vorhandenen verknüpfen",
+  "Could not translate it just now. Try again in a moment, or write it yourself.": "Das konnte gerade nicht übersetzt werden. Versuche es gleich noch einmal oder schreibe es selbst.",
+  "In other languages": "In anderen Sprachen",
+  "Translating…": "Wird übersetzt…",
+  "For patients who see the booking page in English or French. Translated with AI when you save; if one does not sound right, correct it here.": "Für Patienten, die die Buchungsseite auf Englisch oder Französisch sehen. Beim Speichern wird mit KI übersetzt; wenn etwas nicht passt, korrigiere es hier.",
+  "You changed the name or description: saving translates it again.": "Du hast den Namen oder die Beschreibung geändert: Beim Speichern wird neu übersetzt."
  }
 }

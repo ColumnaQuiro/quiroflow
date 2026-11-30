@@ -1731,7 +1731,9 @@
   "Already opens “{0}”": "Já abre «{0}»",
   "{0} notes already here could not be given their sections (the next sync tries again).": "{0} notas que já estavam aqui não puderam passar a secções (a próxima sincronização volta a tentar).",
   "New products come in at {0} % IVA: PracticeHub's API does not say which rate each one has. Check them in Settings › Products & stock; food supplements are often 10 %.": "Os produtos novos chegam com {0} % de IVA: a API do PracticeHub não diz que taxa tem cada um. Verifique-os em Definições › Produtos e stock; os suplementos alimentares costumam ser a 10 %.",
-  "The products were not saved: {0}": "Os produtos não foram guardados: {0}"
+  "The products were not saved: {0}": "Os produtos não foram guardados: {0}",
+  "Name in {0}": "Nome em {0}",
+  "Description in {0}": "Descrição em {0}"
  },
  "s": {
   "1 visit charged and not paid yet (does not stop the close):": "1 consulta cobrada e ainda por pagar (não impede o fecho):",
@@ -11789,6 +11791,11 @@
   "New products": "Produtos novos",
   "Retired in PracticeHub": "Descontinuados no PracticeHub",
   "Price, IVA incl.": "Preço, IVA incl.",
-  "Link to the one already here": "Ligar ao que já existe"
+  "Link to the one already here": "Ligar ao que já existe",
+  "Could not translate it just now. Try again in a moment, or write it yourself.": "Agora não foi possível traduzir. Tenta daqui a um momento ou escreve tu.",
+  "In other languages": "Noutros idiomas",
+  "Translating…": "A traduzir…",
+  "For patients who see the booking page in English or French. Translated with AI when you save; if one does not sound right, correct it here.": "Para pacientes que veem a página de marcações em inglês ou francês. É traduzido com IA ao guardar; se algo não te convencer, corrige aqui.",
+  "You changed the name or description: saving translates it again.": "Alteraste o nome ou a descrição: ao guardar é traduzido de novo."
  }
 }

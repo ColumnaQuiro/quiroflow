@@ -7,6 +7,7 @@ import { bookingSlotsForDay, bookingWindowsFor, calendarDateKey, clinicHourOf, c
 import { clinicDateOf, DEFAULT_CLINIC_TIMEZONE } from '~/utils/clinicClock'
 import { BOOKING_LANGUAGES, bookingLanguageFromAcceptLanguage, bookingLanguageFromList, bookingLanguageOfTag, type BookingLanguage } from '~/utils/bookingLanguage'
 import { bookingLinkIds, bookingLinkPick, narrowUnlessEmpty } from '~/utils/bookingLink'
+import { parseServiceTranslations, serviceTextIn, translationsAreCurrent, type ServiceTranslations } from '~/utils/serviceTranslations'
 
 definePageMeta({ layout: false })
 
@@ -190,8 +191,20 @@ const offeredClinics = computed(() => {
 // practitioners do. One left is the service, and the list is not shown --
 // a marketing page linking to one offer (a promo's first visit) does not let
 // the patient switch to some other service.
+// Each service in the page's language: its English or French name and
+// description where the clinic's are translated (appointment_types.
+// online_translations, utils/serviceTranslations.ts), the clinic's own words
+// otherwise. Everything the patient reads takes the type from here; what is
+// sent on (the analytics event, the success URL) keeps the clinic's name.
+const typeTranslations = ref<Record<string, ServiceTranslations>>({})
+const localTypes = computed(() =>
+  (info.value?.appointment_types ?? []).map((t) => {
+    const text = serviceTextIn(lang.value, t, typeTranslations.value[t.id])
+    return text.name === t.name && text.description === (t.online_description ?? null) ? t : { ...t, name: text.name, online_description: text.description }
+  }),
+)
 const offeredTypes = computed(() => {
-  const all = info.value?.appointment_types ?? []
+  const all = localTypes.value
   const named = bookingLinkPick(all, linkTypeIds) ?? all
   const who = linkedPractitionerIds.value
   if (!who) return named
@@ -205,7 +218,10 @@ const offeredTypes = computed(() => {
 const ANY_PRACTITIONER = '__any__'
 
 const clinic = computed(() => info.value?.clinics.find((c) => c.id === clinicId.value) ?? null)
-const appointmentType = computed(() => info.value?.appointment_types.find((t) => t.id === appointmentTypeId.value) ?? null)
+const appointmentType = computed(() => localTypes.value.find((t) => t.id === appointmentTypeId.value) ?? null)
+// The clinic's own name for it, whatever language the page is in: what its
+// GTM container and success page are set up to receive.
+const ownTypeName = () => info.value?.appointment_types.find((t) => t.id === appointmentTypeId.value)?.name ?? ''
 // The type's description goes in the summary only where no service card showed
 // it: a clinic with one type, or a link that fixes one (?type=). Those links
 // often skip to the date too, so every step's summary carries it.
@@ -1018,13 +1034,13 @@ async function submitBooking() {
   // rather than only after a successful online payment.
   lastBooking.value = {
     appointmentId: result.appointment_id,
-    typeName: appointmentType.value?.name ?? '',
+    typeName: ownTypeName(),
     valueEur: effectivePrice.value ? effectivePrice.value / 100 : 0,
   }
   ;(window as any).dataLayer = (window as any).dataLayer || []
   ;(window as any).dataLayer.push({
     event: 'booking_completed',
-    booking_appointment_type: appointmentType.value?.name ?? '',
+    booking_appointment_type: ownTypeName(),
     booking_value: effectivePrice.value ? effectivePrice.value / 100 : 0,
     booking_currency: 'EUR',
   })
@@ -1229,7 +1245,7 @@ if (import.meta.client) {
 // way down, and nothing after an await here may call a composable.
 type BookingPolicy = NonNullable<typeof policy.value>
 type BookingPayload =
-  | { status: 'ok'; info: BookingInfo; policy: BookingPolicy | null; giftsSold: boolean; credit?: boolean; locationHours?: typeof locationHours.value; typeWindows?: typeof typeWindows.value; minNoticeHours?: number; slotsPerDay?: typeof slotsPerDay.value }
+  | { status: 'ok'; info: BookingInfo; policy: BookingPolicy | null; giftsSold: boolean; credit?: boolean; locationHours?: typeof locationHours.value; typeWindows?: typeof typeWindows.value; minNoticeHours?: number; slotsPerDay?: typeof slotsPerDay.value; translations?: Record<string, ServiceTranslations> }
   | { status: 'not_found' }
   // The RPC itself failed (database, network), as opposed to answering that
   // there is no such clinic. Kept apart so that a blip is not cached as
@@ -1277,7 +1293,7 @@ const { data: booking, refresh: refreshBooking } = await useAsyncData<BookingPay
   // a window -- a wasted form, never a booking at the wrong time.
   const shared = parsed.team_members.filter((m) => m.clinic_ids.length > 1).map((m) => m.id)
   const typeIds = parsed.appointment_types.map((t) => t.id)
-  const [perLocation, windows, noticeHours, perDay] = await Promise.all([
+  const [perLocation, windows, noticeHours, perDay, translated] = await Promise.all([
     shared.length
       ? supabase.rpc('get_practitioner_location_hours' as never, { p_team_member_ids: shared } as never).then(({ data }) => (data as unknown as typeof locationHours.value | null) ?? [])
       : Promise.resolve([] as typeof locationHours.value),
@@ -1290,8 +1306,19 @@ const { data: booking, refresh: refreshBooking } = await useAsyncData<BookingPay
     typeIds.length
       ? supabase.rpc('get_appointment_type_slots_per_day', { p_type_ids: typeIds }).then(({ data }) => Object.fromEntries((data ?? []).map((r) => [r.appointment_type_id, r.online_slots_per_day])))
       : Promise.resolve({} as typeof slotsPerDay.value),
+    // Failing shows every service in the clinic's own words, as before.
+    typeIds.length
+      ? supabase.rpc('get_appointment_type_translations', { p_type_ids: typeIds }).then(({ data }) => {
+          const out: Record<string, ServiceTranslations> = {}
+          for (const r of data ?? []) {
+            const parsedRow = parseServiceTranslations(r.online_translations)
+            if (parsedRow) out[r.appointment_type_id] = parsedRow
+          }
+          return out
+        })
+      : Promise.resolve({} as Record<string, ServiceTranslations>),
   ])
-  return { status: 'ok', info: parsed, policy: (policyResult.data as BookingPolicy | null) ?? null, giftsSold, credit, locationHours: perLocation, typeWindows: windows, minNoticeHours: noticeHours, slotsPerDay: perDay }
+  return { status: 'ok', info: parsed, policy: (policyResult.data as BookingPolicy | null) ?? null, giftsSold, credit, locationHours: perLocation, typeWindows: windows, minNoticeHours: noticeHours, slotsPerDay: perDay, translations: translated }
 })
 
 if (import.meta.server) {
@@ -1318,6 +1345,7 @@ function applyBooking(payload: BookingPayload | null) {
   typeWindows.value = payload.typeWindows ?? {}
   minNoticeHours.value = payload.minNoticeHours ?? 0
   slotsPerDay.value = payload.slotsPerDay ?? {}
+  typeTranslations.value = payload.translations ?? {}
   // The embedding site's language, now that the clinic's settings say
   // whether to follow it. Here so that the server's HTML is in it already.
   if (!queryLang && siteLang && parsed.account.online_booking_hide_language_picker) lang.value = siteLang
@@ -1367,6 +1395,28 @@ onMounted(async () => {
   if (booking.value?.status !== 'ok' && booking.value?.status !== 'not_found') {
     await refreshBooking()
     applyBooking(booking.value)
+  }
+
+  // A service with no current English and French -- made before they
+  // existed, by an importer, or just renamed -- has them made now and kept
+  // (server/api/public-booking/service-translations.post.ts), so the next
+  // visitor's page has them from the start. From here rather than the
+  // server's render, which would make this one visitor wait on the model:
+  // the names change in place a moment later instead. Once per service, not
+  // per visit, since after that nothing is missing. A failure leaves them in
+  // Spanish, which is what they were.
+  const types = info.value?.appointment_types ?? []
+  if (types.some((t) => !translationsAreCurrent(typeTranslations.value[t.id], t.name, t.online_description))) {
+    $fetch<{ translations: Record<string, unknown> }>('/api/public-booking/service-translations', { method: 'POST', body: { slug } })
+      .then((made) => {
+        const next = { ...typeTranslations.value }
+        for (const [id, value] of Object.entries(made.translations ?? {})) {
+          const parsedRow = parseServiceTranslations(value)
+          if (parsedRow) next[id] = parsedRow
+        }
+        typeTranslations.value = next
+      })
+      .catch(() => {})
   }
 
   const gtmId = info.value?.account.online_booking_gtm_id

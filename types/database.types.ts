@@ -2533,6 +2533,7 @@ export type Database = {
           online_description: string | null
           online_max_days_ahead: number | null
           online_slots_per_day: number | null
+          online_translations: Json | null
           practitioner_ids: string[]
           online_payment_required: boolean
           sort_order: number | null
@@ -2558,6 +2559,7 @@ export type Database = {
           online_description?: string | null
           online_max_days_ahead?: number | null
           online_slots_per_day?: number | null
+          online_translations?: Json | null
           practitioner_ids?: string[]
           online_payment_required?: boolean
           sort_order?: number | null
@@ -2583,6 +2585,7 @@ export type Database = {
           online_description?: string | null
           online_max_days_ahead?: number | null
           online_slots_per_day?: number | null
+          online_translations?: Json | null
           practitioner_ids?: string[]
           online_payment_required?: boolean
           sort_order?: number | null
@@ -11899,6 +11902,13 @@ export type Database = {
         Returns: {
           appointment_type_id: string
           online_slots_per_day: number
+        }[]
+      }
+      get_appointment_type_translations: {
+        Args: { p_type_ids: string[] }
+        Returns: {
+          appointment_type_id: string
+          online_translations: Json
         }[]
       }
       get_booking_blocked_times: {

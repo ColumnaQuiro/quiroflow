@@ -1441,6 +1441,21 @@ async function branchFacts(supabase: any, run: SequenceRun, subject: Subject, co
       .gte('created_at', since)
     facts.replied_since_start = (count ?? 0) > 0
   }
+  if (used.has('reply_text')) {
+    // Every message they sent since the start, as a list: "contains" holds
+    // when any one of them does, so a button tapped after a typed "hola"
+    // still counts. A voice note reads as its caption, if any -- nothing.
+    const { data } = await supabase
+      .from('whatsapp_messages')
+      .select('body_preview')
+      .eq(who.column, who.id)
+      .eq('direction', 'inbound')
+      .gte('created_at', since)
+    facts.reply_text = ((data ?? []) as { body_preview: string | null }[]).map((m) => m.body_preview).filter((t): t is string => !!t)
+  }
+  if (used.has('clinic_hour')) {
+    facts.clinic_hour = Math.floor(localParts(new Date(), await clinicTimezone(supabase, run)).minutes / 60)
+  }
   if (used.has('email_opened_since_start') || used.has('email_clicked_since_start')) {
     const { data } = await supabase
       .from('email_messages')

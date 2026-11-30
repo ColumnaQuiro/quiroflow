@@ -517,7 +517,7 @@ const introLead = computed(() => t('Brings patients across from PracticeHub. Eve
 const introNotes = computed(() => [
         { title: t('Read straight from PracticeHub.', 'Leído directamente de PracticeHub.'), body: t('With the connection saved, nothing needs exporting. A CSV export from PracticeHub’s Settings → Data Exports works too.', 'Con la conexión guardada, no hace falta exportar nada. También sirve una exportación CSV desde Settings → Data Exports de PracticeHub.') },
         { title: t('Nothing is written until you confirm.', 'No se escribe nada hasta que lo confirmes.'), body: t('The preview lists what will be created or updated, so you can check it before pressing Import.', 'La vista previa muestra qué se creará o actualizará, para que lo compruebes antes de pulsar Importar.') },
-        { title: t('Safe to run again.', 'Se puede volver a ejecutar.'), body: t('A patient already here, found by their PracticeHub reference or their email, is updated, never duplicated.', 'Un paciente que ya está aquí, encontrado por su referencia de PracticeHub o su correo, se actualiza, nunca se duplica.') },
+        { title: t('Safe to run again.', 'Se puede volver a ejecutar.'), body: t('A patient already here is found by their PracticeHub reference, or by their email if they were created here and have none yet, and is updated, never duplicated. Family members sharing an email stay separate patients.', 'Un paciente que ya está aquí se encuentra por su referencia de PracticeHub, o por su correo si se creó aquí y aún no tiene, y se actualiza, nunca se duplica. Los familiares que comparten correo siguen siendo pacientes distintos.') },
 ])
 
 // Ties each visible <label> to the field under it (for/id), so a screen

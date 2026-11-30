@@ -21,7 +21,7 @@
 // one tap away on the name.
 import { formatEur } from '../../utils/billing'
 import { invoiceDueCents } from '../../utils/settleInvoice'
-import { appointmentStage, hasArrived } from '../../utils/appointmentStage'
+import { appointmentStage, hasArrived, salidaLeadsWith } from '../../utils/appointmentStage'
 import { shareReportFile, shareReportMessage } from '../utils/shareReportFile'
 import type { VisitBono } from '../../utils/visitPayment'
 
@@ -80,16 +80,59 @@ const dayLabel = (d: Date | string) => {
 const subtitle = computed(() => [a.value.appointment_types?.name ?? t('Appointment', 'Cita'), `${timeLabel(a.value.starts_at)}–${timeLabel(a.value.ends_at)}`, props.practitionerName].filter(Boolean))
 const stage = computed(() => appointmentStage(a.value))
 
-// The clinic's optional steps, for the record: neither is needed to charge.
+// The clinic's steps (accounts.calendar_flow_steps): only the ones it marks,
+// each a tap to mark, none needed to charge. Where it checks patients in and
+// this one has not been, "Marcar llegada" is the main button and the charge
+// sits under it (salidaLeadsWith, as the web's salida).
 const clinicSettings = useCalendarClinicSettings(computed(() => context.value?.accountId ?? null))
 onMounted(() => void clinicSettings.ensure())
+const { fire } = useAutomations()
+type FlowStep = 'arrived' | 'withp' | 'checkout'
+const FLOW_FIELD = { arrived: 'checked_in_at', withp: 'flow_with_practitioner_at', checkout: 'flow_checkout_at' } as const
+const markedNow = ref<Partial<Record<FlowStep, string>>>({})
+const markedAt = (k: FlowStep) => markedNow.value[k] ?? a.value[FLOW_FIELD[k]] ?? null
 const optionalSteps = computed(() => {
   const steps = clinicSettings.settings.value.flowSteps as readonly string[]
-  const out: string[] = []
-  if (steps.includes('arrived')) out.push(`${t('Arrived', 'Llegó')}${a.value.checked_in_at ? ` ${timeLabel(a.value.checked_in_at)}` : ''}`)
-  if (steps.includes('withp')) out.push(`${t('In session', 'En consulta')}${a.value.flow_with_practitioner_at ? ` ${timeLabel(a.value.flow_with_practitioner_at)}` : ''}`)
-  return out
+  return (['arrived', 'withp', 'checkout'] as const)
+    .filter((k) => steps.includes(k))
+    .map((k) => ({ key: k, label: k === 'arrived' ? t('Arrived', 'Llegó') : k === 'withp' ? t('In session', 'En consulta') : t('To checkout', 'Pasa a cobro'), at: markedAt(k) }))
 })
+const isToday = computed(() => new Date(a.value.starts_at).toDateString() === new Date().toDateString())
+const canMark = computed(() => !readOnly.value && isToday.value && !charged.value && ['pending', 'online', 'resched', 'confirmed', 'arrived', 'withp', 'checkout'].includes(stage.value))
+const leadsWithCheckin = computed(
+  () => !markedAt('arrived') && !charged.value && salidaLeadsWith(stage.value, clinicSettings.settings.value.flowSteps, a.value.starts_at, a.value.ends_at) === 'checkin',
+)
+const marking = ref(false)
+async function mark(k: FlowStep): Promise<boolean> {
+  if (marking.value || !canMark.value || markedAt(k)) return false
+  marking.value = true
+  error.value = ''
+  const at = new Date().toISOString()
+  try {
+    const { data, error: err } = await supabase
+      .from('appointments')
+      .update({ [FLOW_FIELD[k]]: at } as never)
+      .eq('id', a.value.id)
+      .is(FLOW_FIELD[k], null)
+      .select('id')
+    if (err) {
+      error.value = err.message
+      return false
+    }
+    // No row: someone marked it first; the reload shows their time.
+    if ((data ?? []).length) {
+      markedNow.value = { ...markedNow.value, [k]: at }
+      if (k === 'arrived') fire('appointment.checked_in', { patientId: a.value.patient_id, appointmentId: a.value.id })
+    }
+    emit('changed')
+    return true
+  } finally {
+    marking.value = false
+  }
+}
+async function checkIn() {
+  if (await mark('arrived')) emit('done', t('Marked as arrived.', 'Llegada marcada.'))
+}
 
 // -- Cobro: the visit screen's own checkout (composables/useVisitCheckout) ------
 const charged = ref(false)
@@ -259,7 +302,7 @@ const error = ref('')
 const willCharge = computed(() => checkoutOffered.value && !charged.value && canProcess.value)
 const willPayDebt = computed(() => payDebt.value && otherDebtCents.value > 0)
 const willBook = computed(() => !!pickedDate.value && !booked.value && canBook.value)
-const busy = computed(() => working.value || saving.value || processing.value)
+const busy = computed(() => working.value || saving.value || processing.value || marking.value)
 
 function joined(parts: string[], and: string) {
   if (parts.length <= 1) return parts[0] ?? ''
@@ -369,9 +412,23 @@ async function run() {
         <span v-if="bonoPill" class="inline-flex h-6 items-center rounded-pill bg-brand-tint px-2.5 text-[11.5px] font-semibold text-brand-text">{{ bonoPill }}</span>
         <span v-if="pendingForms > 0" class="inline-flex h-6 items-center rounded-pill bg-warning-bg px-2.5 text-[11.5px] font-semibold text-warning-text">{{ t('Forms not filled in', 'Formularios sin hacer') }}</span>
       </div>
-      <p v-if="optionalSteps.length" class="shrink-0 px-4 pt-2.5 text-[12.5px] text-ink-muted">
-        {{ t('Optional:', 'Opcional:') }} <b class="font-semibold text-ink-700">{{ optionalSteps.join(' · ') }}</b> · {{ t('you can charge without marking them', 'se puede cobrar sin marcarlos') }}
-      </p>
+      <div v-if="optionalSteps.length" class="flex shrink-0 flex-wrap items-center gap-1.5 px-4 pt-2.5 text-[12.5px] text-ink-muted" data-cy="visit-checkout-steps">
+        <span>{{ t('Optional:', 'Opcional:') }}</span>
+        <template v-for="st in optionalSteps" :key="st.key">
+          <span v-if="st.at || !canMark" class="inline-flex h-8 items-center gap-1 rounded-pill bg-surface-subtle px-2.5 font-semibold text-ink-700" :data-cy="`visit-checkout-step-${st.key}`">{{ st.label }} <span class="font-mono font-normal">{{ st.at ? timeLabel(st.at) : '—' }}</span></span>
+          <button
+            v-else
+            type="button"
+            class="inline-flex h-8 items-center rounded-pill border border-dashed border-line-control px-2.5 font-semibold text-ink-700 disabled:opacity-60"
+            :disabled="busy"
+            :data-cy="`visit-checkout-step-${st.key}`"
+            @click="mark(st.key)"
+          >
+            + {{ st.label }}
+          </button>
+        </template>
+        <span>· {{ t('you can charge without marking them', 'se puede cobrar sin marcarlos') }}</span>
+      </div>
 
       <div class="min-h-0 flex-1 overflow-y-auto pb-3">
         <!-- Cobro de esta visita -->
@@ -542,7 +599,28 @@ async function run() {
       <!-- The one button -->
       <div class="shrink-0 border-t border-line bg-surface px-3 pt-2.5" style="padding-bottom: max(env(safe-area-inset-bottom), 0.75rem)">
         <p v-if="error || blockedReason" role="alert" class="pb-2 text-[13px]" :class="error ? 'text-danger-text' : 'text-ink-muted'" data-cy="visit-checkout-error">{{ error || blockedReason }}</p>
+        <template v-if="leadsWithCheckin">
+          <button
+            type="button"
+            class="flex h-[54px] w-full items-center justify-center rounded-[12px] bg-brand px-4 text-[15px] font-semibold text-brand-on disabled:opacity-60"
+            :disabled="busy"
+            data-cy="visit-checkout-checkin"
+            @click="checkIn"
+          >
+            {{ marking ? t('One moment…', 'Un momento…') : t('Mark arrived', 'Marcar llegada') }}
+          </button>
+          <button
+            type="button"
+            class="mt-2 flex h-12 w-full items-center justify-center rounded-[12px] border border-line-control bg-surface px-4 text-[14px] font-semibold text-ink-900 disabled:opacity-60"
+            :disabled="busy || !!blockedReason"
+            data-cy="visit-checkout-charge"
+            @click="run"
+          >
+            <span class="truncate">{{ primaryLabel }}</span>
+          </button>
+        </template>
         <button
+          v-else
           type="button"
           class="flex h-[54px] w-full items-center justify-center rounded-[12px] bg-brand px-4 text-[15px] font-semibold text-brand-on disabled:opacity-60"
           :disabled="busy || !!blockedReason"

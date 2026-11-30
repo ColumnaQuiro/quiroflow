@@ -207,6 +207,31 @@ export function nextStepWithin(stage: AppointmentStage, steps?: readonly string[
   return n
 }
 
+/**
+ * What the salida's main button does first: mark the patient as arrived, or
+ * charge. Check-in leads only where the clinic marks arrivals
+ * (accounts.calendar_flow_steps has 'arrived'), the visit is today and not
+ * over yet, and nobody has marked it: the desk opens the visit as the patient
+ * walks in. Everything else -- a clinic that does not check in, a patient
+ * already in, a visit that has ended or is on another day -- leads with the
+ * charge, which needs no step before it (utils/completeVisit). The middle
+ * steps ("En consulta", "Pasa a cobro") never lead: they are the
+ * practitioner's, and a patient standing at the desk is there to pay.
+ */
+export function salidaLeadsWith(
+  stage: AppointmentStage,
+  flowSteps: readonly string[] | null | undefined,
+  startsAt: string | Date,
+  endsAt: string | Date,
+  now: Date = new Date(),
+): 'checkin' | 'charge' {
+  if (nextStepWithin(stage, flowSteps) !== 'checkin') return 'charge'
+  const start = typeof startsAt === 'string' ? new Date(startsAt) : startsAt
+  const end = typeof endsAt === 'string' ? new Date(endsAt) : endsAt
+  const sameDay = start.getFullYear() === now.getFullYear() && start.getMonth() === now.getMonth() && start.getDate() === now.getDate()
+  return sameDay && end > now ? 'checkin' : 'charge'
+}
+
 /** The counts row's toggles. `owes` is money, not a stage, but filters the same way. */
 export type StageFilter = 'pending' | 'resched' | 'arrived' | 'withp' | 'checkout' | 'unprocessed' | 'owes'
 export const STAGE_FILTERS: StageFilter[] = ['pending', 'resched', 'arrived', 'withp', 'checkout', 'unprocessed', 'owes']

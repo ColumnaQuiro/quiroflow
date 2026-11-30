@@ -9,16 +9,15 @@ Cypress.on('uncaught:exception', (err) => {
   if (/ResizeObserver loop/.test(err.message)) return false
 })
 
-// A click on a visit the patient is in the clinic for, or one left
-// unprocessed, opens the one-screen checkout by default (utils/calendarView,
-// openOn 'checkout'). The suite's visits are seeded at fixed hours of today,
-// so whether one has already ended depends on when the run happens -- and the
-// specs written for the visit's panel would open one or the other by the
-// clock. The suite pins the panel; a spec about the checkout asks for it by
-// storing its own view before the page loads (checkout-dialog.cy.ts).
+// A click on a visit opens its salida (CalendarCheckoutDialog) -- every visit,
+// with no setting to change it (utils/calendarView, clickOpensPanel). The
+// suite's specs were written against the visit's full panel, so the suite
+// pins clicks there with the one key the app reads for it and nothing in the
+// app sets; a spec about the salida stores '0' before the page loads
+// (checkout-dialog.cy.ts).
 Cypress.on('window:before:load', (win) => {
   try {
-    if (!win.localStorage.getItem('quiroflow-calendar-view')) win.localStorage.setItem('quiroflow-calendar-view', JSON.stringify({ openOn: 'panel' }))
+    if (win.localStorage.getItem('quiroflow-calendar-click-opens-panel') === null) win.localStorage.setItem('quiroflow-calendar-click-opens-panel', '1')
   } catch {
     // Storage blocked: the app's own default stands.
   }

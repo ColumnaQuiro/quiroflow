@@ -1764,7 +1764,12 @@
   "Total taken {0} · charged {1}": "Gesamt eingenommen {0} · berechnet {1}",
   "Close the cash · {0} left": "Kasse abschließen · noch {0}",
   "by selling {0}": "durch Verkauf von {0}",
-  "{0} from credit": "{0} aus Guthaben"
+  "{0} from credit": "{0} aus Guthaben",
+  "Close {0} · {1} left": "{0} abschließen · noch {1}",
+  "Close {0}": "{0} abschließen",
+  "Open {0}'s close": "Abschluss von {0} öffnen",
+  "closed late · {0}": "nachträglich abgeschlossen · {0}",
+  "and {0} more days": "und {0} weitere Tage"
  },
  "s": {
   "1 visit charged and not paid yet (does not stop the close):": "1 Termin abgerechnet und noch nicht bezahlt (verhindert den Abschluss nicht):",
@@ -11979,6 +11984,21 @@
   "Put in": "Einlagen",
   "Should be there": "Soll-Bestand",
   "Only what came in today, not the change that was already in the drawer. Shown because the clinic has “Count the cash when closing” on.": "Nur was heute hereingekommen ist, ohne das Wechselgeld, das schon in der Kasse lag. Wird angezeigt, weil die Praxis «Bargeld beim Abschluss zählen» aktiviert hat.",
-  "Cash put in or taken out": "Bargeld einlegen oder entnehmen"
+  "Cash put in or taken out": "Bargeld einlegen oder entnehmen",
+  "Closed late": "Nachträglich abgeschlossen",
+  "Nobody closed it that day. Close it now with its count.": "An dem Tag hat niemand abgeschlossen. Jetzt mit der Zählung abschließen.",
+  "Nobody opened the cash that day. Close it now with its count.": "An dem Tag hat niemand die Kasse geöffnet. Jetzt mit der Zählung abschließen.",
+  "Collected that day": "An dem Tag kassiert",
+  "That day's cash": "Bargeld von dem Tag",
+  "Count only what came in that day, not the change that was already in the drawer.": "Zählen Sie nur, was an dem Tag eingegangen ist, ohne das Wechselgeld, das schon in der Kasse lag.",
+  "Its visits are all processed: it can be closed with its count now.": "Alle Behandlungen sind verbucht: Der Tag kann jetzt mit der Zählung abgeschlossen werden.",
+  "closed late": "nachträglich abgeschlossen",
+  "Cash in or out is for today’s drawer.": "Ein- und Auszahlungen gehören zur Kasse von heute.",
+  "Could not load that day.": "Der Tag konnte nicht geladen werden.",
+  "and 1 more day": "und 1 weiterer Tag",
+  "Close it": "Abschließen",
+  "Taken that day": "An dem Tag kassiert",
+  "Nothing was taken that day.": "An dem Tag wurde nichts kassiert.",
+  "Only what came in that day, not the change that was already in the drawer. Shown because the clinic has “Count the cash when closing” on.": "Nur, was an dem Tag eingegangen ist, ohne das Wechselgeld, das schon in der Kasse lag. Erscheint, weil die Praxis „Bargeld beim Abschluss zählen“ eingeschaltet hat."
  }
 }

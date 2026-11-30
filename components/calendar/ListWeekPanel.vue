@@ -9,10 +9,10 @@ import { listDayKey, type ListDayClose, type ListVisit } from '~/utils/calendarL
 // Drawing only: the reads are useWeekCloses, the rules utils/calendarList,
 // and both are the week list's too, so the day headers and this table agree.
 //
-// A past day cannot be closed after the fact: its shift rolled over into the
-// next day by itself (useCashClose's ensureTodayShift). So the warning offers
-// what can still be done -- process its visits, go to the day -- and not a
-// close.
+// A past day nobody closed is closed afterwards from that day's own list:
+// "Abrir cierre del miércoles" goes to it, where the cash panel beside the
+// list is that day's close (useCashClose with a day): process what is left,
+// count, note, close -- and the day reads "Cerrado tarde".
 
 const props = withDefaults(
   defineProps<{
@@ -35,7 +35,7 @@ const props = withDefaults(
 const emit = defineEmits<{
   /** "Procesar las N": the first of that day's unprocessed visits; the card updates as each is done. */
   process: [visitId: string]
-  /** "Ver el miércoles": go to that day. */
+  /** "Abrir cierre del miércoles": that day's list, with its close beside it. */
   openDay: [dayKey: string]
   /** "Abrir cierre de hoy". */
   openCash: []
@@ -50,6 +50,10 @@ function shortDay(d: Date) {
   const s = d.toLocaleDateString(locale.value, { weekday: 'short', day: 'numeric' }).replace('.', '')
   return s.charAt(0).toUpperCase() + s.slice(1)
 }
+/** When a day was closed late: "jue 09:10". */
+function lateWhen(iso: string) {
+  return `${new Date(iso).toLocaleDateString(locale.value, { weekday: 'short' }).replace('.', '')} ${formatTime(iso)}`
+}
 function signedEur(cents: number) {
   return `${cents < 0 ? '−' : cents > 0 ? '+' : ''}${formatEur(Math.abs(cents))}`
 }
@@ -62,7 +66,7 @@ const rows = computed(() =>
     const future = key > todayKey.value
     const pending = props.unprocessedByDay[key]?.length ?? 0
     let status: { text: string; cls: string } | null = null
-    if (c?.kind === 'closed') status = { text: `${t('Closed', 'Cerrado')} ${formatTime(c.at)}`, cls: c.diffCents ? 'bg-danger-bg text-danger-text' : 'bg-success-bg text-success-text' }
+    if (c?.kind === 'closed') status = { text: c.late ? `${t('Closed late', 'Cerrado tarde')} · ${lateWhen(c.at)}` : `${t('Closed', 'Cerrado')} ${formatTime(c.at)}`, cls: c.diffCents ? 'bg-danger-bg text-danger-text' : 'bg-success-bg text-success-text' }
     else if (c?.kind === 'unclosed') status = { text: pending ? t(`${pending} visits left`, `Faltan ${pending} visitas`) : t('Not closed', 'Sin cerrar'), cls: 'bg-warning-bg text-warning-text' }
     else if (c?.kind === 'open') status = { text: t('Open', 'Abierto'), cls: 'bg-warning-bg text-warning-text' }
     return {
@@ -163,7 +167,7 @@ const unclosedNames = computed(() => {
           <span :class="{ 'select-none blur-sm': privacy }">{{ unclosedNames }}</span>
           {{ unclosed.visits.length === 1 ? t('is still unprocessed.', 'sigue sin procesar.') : t('are still unprocessed.', 'siguen sin procesar.') }}
         </p>
-        <p v-else class="text-[12px] text-warning-text">{{ t('Its visits are all processed; its shift closed itself the next day.', 'Sus visitas están procesadas; su turno se cerró solo al día siguiente.') }}</p>
+        <p v-else class="text-[12px] text-warning-text">{{ t('Its visits are all processed: it can be closed with its count now.', 'Sus visitas están procesadas: ya se puede cerrar con su recuento.') }}</p>
         <div class="flex flex-wrap gap-1.5">
           <button
             v-if="unclosed.visits.length"
@@ -180,7 +184,7 @@ const unclosedNames = computed(() => {
             data-cy="list-week-open-day"
             @click="emit('openDay', unclosed.key)"
           >
-            {{ t(`Go to ${unclosed.weekday}`, `Ver el ${unclosed.weekday}`) }}
+            {{ t(`Open ${unclosed.weekday}'s close`, `Abrir cierre del ${unclosed.weekday}`) }}
           </button>
         </div>
       </div>

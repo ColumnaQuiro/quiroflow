@@ -1,3 +1,4 @@
+import type { Ref } from 'vue'
 import type { Tables } from '~/types/database.types'
 import { isReceipt } from '~/utils/paymentReceipts'
 import { cashDifferenceCents, expectedCashCents, parseCountedCents, unpaidForClose, unprocessedForClose } from '~/utils/cashClose'
@@ -11,6 +12,14 @@ import { cashDifferenceCents, expectedCashCents, parseCountedCents, unpaidForClo
 //
 // One instance per screen, loaded by its caller (load()) -- the dialog on
 // open, the panel on mount and whenever the calendar changes something.
+//
+// With a `day` that is not today, it is that past day's close instead: the
+// day nobody closed, closed afterwards from its own list (canvas C2, "Abrir
+// cierre del miércoles"). Everything is read for that day only, nothing is
+// opened or rolled over, and closing writes late_closed_at/late_closed_by
+// with the count and the note (20261130181418_cash_shift_late_close.sql). A
+// day with no shift at all (nobody opened the cash that day) gets one
+// inserted, already closed.
 
 export interface CashCloseVisit {
   appointmentId: string
@@ -19,7 +28,7 @@ export interface CashCloseVisit {
   startsAt: string
 }
 
-export function useCashClose() {
+export function useCashClose(day?: Ref<Date | null>) {
   const supabase = useSupabaseClient()
   const store = useAccountStore()
   const t = useT()
@@ -83,6 +92,37 @@ export function useCashClose() {
     return new Date(iso).toDateString() === new Date().toDateString()
   }
 
+  /** The past day this close is for; null for today's. */
+  const pastDay = computed(() => {
+    const d = day?.value
+    if (!d || d.toDateString() === new Date().toDateString()) return null
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate())
+  })
+  const pastDayEnd = computed(() => (pastDay.value ? new Date(pastDay.value.getFullYear(), pastDay.value.getMonth(), pastDay.value.getDate() + 1) : null))
+  /** A past day already closed: the same day, or afterwards. Nothing left to do but read it. */
+  const pastClosed = computed(() => {
+    const s = shift.value
+    if (!pastDay.value || !s) return null
+    if (s.late_closed_at) return { at: s.late_closed_at, late: true }
+    if (s.closed_at && new Date(s.closed_at) < pastDayEnd.value!) return { at: s.closed_at, late: false }
+    return null
+  })
+
+  // A past day: its last shift, open or not. None when nobody opened the
+  // cash that day.
+  async function loadDayShift() {
+    const { data } = await supabase
+      .from('cash_shifts')
+      .select('*')
+      .eq('account_id', store.accountId!)
+      .gte('opened_at', pastDay.value!.toISOString())
+      .lt('opened_at', pastDayEnd.value!.toISOString())
+      .order('opened_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+    shift.value = data
+  }
+
   // The shift is now a daily boundary rather than something staff has to
   // remember to open every morning: a shift left open from a previous day
   // rolls over into today's automatically, and if none is open at all, one
@@ -94,7 +134,9 @@ export function useCashClose() {
     if (shift.value && !isToday(shift.value.opened_at)) {
       await supabase
         .from('cash_shifts')
-        .update({ closed_at: new Date().toISOString(), closed_by: store.teamMember.id, note: shift.value.note ?? 'Auto-closed at day rollover' })
+        // Ended, not closed: nobody counted it, so nobody is named as having
+        // closed it. The day can still be closed late from its list.
+        .update({ closed_at: new Date().toISOString(), closed_by: null, note: shift.value.note ?? 'Auto-closed at day rollover' })
         .eq('id', shift.value.id)
       shift.value = null
     }
@@ -122,18 +164,26 @@ export function useCashClose() {
   async function load() {
     if (!store.accountId) return
     loading.value = true
-    await loadOpenShift()
-    await ensureTodayShift()
-    if (!shift.value) {
-      loading.value = false
-      return
+    if (pastDay.value) {
+      await loadDayShift()
+    } else {
+      await loadOpenShift()
+      await ensureTodayShift()
+      if (!shift.value) {
+        loading.value = false
+        return
+      }
     }
-    const openedAt = shift.value.opened_at
+    // The window read: today's shift from its opening on; a past day, that
+    // whole day and nothing after it.
+    const openedAt = pastDay.value ? pastDay.value.toISOString() : shift.value!.opened_at
+    const until = pastDayEnd.value ? pastDayEnd.value.toISOString() : '9999-12-31T00:00:00Z'
+    const endedBy = pastDayEnd.value && pastDayEnd.value < new Date() ? pastDayEnd.value.toISOString() : new Date().toISOString()
 
     const [{ data: invoices }, { data: payments }, { data: appointments }, { data: moves }, sessions] = await Promise.all([
       // A void receipt was cancelled: it charges nobody anything.
-      supabase.from('invoices').select('total_cents').eq('account_id', store.accountId!).neq('status', 'void').gte('created_at', openedAt),
-      supabase.from('payments').select('amount_cents, method, invoice_id').eq('account_id', store.accountId!).gte('paid_at', openedAt),
+      supabase.from('invoices').select('total_cents').eq('account_id', store.accountId!).neq('status', 'void').gte('created_at', openedAt).lt('created_at', until),
+      supabase.from('payments').select('amount_cents, method, invoice_id').eq('account_id', store.accountId!).gte('paid_at', openedAt).lt('paid_at', until),
       // Every visit of the shift that has ended, whatever its status: one nobody
       // touched is the likeliest to be forgotten (utils/cashClose).
       supabase
@@ -143,12 +193,12 @@ export function useCashClose() {
         .in('status', ['booked', 'completed'])
         .is('deleted_at', null)
         .gte('starts_at', openedAt)
-        .lte('ends_at', new Date().toISOString()),
-      supabase.from('cash_movements').select('*').eq('account_id', store.accountId!).gte('created_at', openedAt).order('created_at', { ascending: false }),
-      supabase.from('package_sessions').select('id', { count: 'exact', head: true }).eq('account_id', store.accountId!).gte('used_at', openedAt),
+        .lte('ends_at', endedBy),
+      supabase.from('cash_movements').select('*').eq('account_id', store.accountId!).gte('created_at', openedAt).lt('created_at', until).order('created_at', { ascending: false }),
+      supabase.from('package_sessions').select('id', { count: 'exact', head: true }).eq('account_id', store.accountId!).gte('used_at', openedAt).lt('used_at', until),
       clinicSettings.ensure(),
       ensureMethods().catch(() => {}),
-      loadOpenedBy(shift.value.opened_by),
+      shift.value ? loadOpenedBy(shift.value.opened_by) : Promise.resolve(),
     ])
 
     invoicedCents.value = (invoices ?? []).reduce((sum, i) => sum + i.total_cents, 0)
@@ -207,9 +257,10 @@ export function useCashClose() {
     await load()
   }
 
-  /** Close the open shift. Returns true when it closed. */
+  /** Close the open shift -- or, for a past day, close that day late. Returns true when it closed. */
   async function closeShift(): Promise<boolean> {
     error.value = ''
+    if (pastDay.value) return closeDayLate()
     if (!shift.value || !store.teamMember) return false
     // Refused here, not only by the disabled button: the visits are re-read on
     // every load, and a click can come from an old render.
@@ -241,8 +292,45 @@ export function useCashClose() {
     return true
   }
 
+  // A past day, closed now: the same refusals as a close on the day, then
+  // the count and note on that day's shift (or a shift inserted for it).
+  async function closeDayLate(): Promise<boolean> {
+    if (!store.teamMember || !pastDay.value || pastClosed.value) return false
+    if (blockedByUnprocessed.value) return false
+    if (countCash.value && countedCents.value === null) {
+      error.value = t('Type the cash you counted first.', 'Escribe primero el efectivo que has contado.')
+      return false
+    }
+    closing.value = true
+    const now = new Date().toISOString()
+    const values = {
+      late_closed_at: now,
+      late_closed_by: store.teamMember.id,
+      note: closeNote.value.trim() || null,
+      ...(countCash.value ? { counted_cash_cents: countedCents.value, expected_cash_cents: expectedTodayCents.value } : {}),
+    }
+    const s = shift.value
+    // A shift still open from that day (nobody has opened the cash since) is
+    // ended now too, so today's can open.
+    const { error: e } = s
+      ? await supabase.from('cash_shifts').update({ ...values, ...(s.closed_at ? {} : { closed_at: now, closed_by: store.teamMember.id }) }).eq('id', s.id)
+      : await supabase.from('cash_shifts').insert({ account_id: store.accountId!, opened_by: store.teamMember.id, opened_at: pastDay.value.toISOString(), closed_at: now, closed_by: store.teamMember.id, ...values })
+    closing.value = false
+    if (e) {
+      error.value = e.message
+      return false
+    }
+    lastClosedAt.value = now
+    closeNote.value = ''
+    countedInput.value = ''
+    await load()
+    return true
+  }
+
   /** Put cash in or take it out of the drawer. Returns the error to show, or null. */
   async function addMovement(type: 'cash_in' | 'cash_out', cents: number, note: string): Promise<string | null> {
+    // Today's drawer only: a movement is stamped now, so it would land in today.
+    if (pastDay.value) return t('Cash in or out is for today’s drawer.', 'Las entradas y salidas son de la caja de hoy.')
     if (cents <= 0) return t('Enter an amount.', 'Introduce un importe.')
     if (!store.teamMember) return null
     const { error: insertError } = await supabase.from('cash_movements').insert({
@@ -261,6 +349,8 @@ export function useCashClose() {
   return {
     loading,
     shift,
+    pastDay,
+    pastClosed,
     openedByName,
     opening,
     invoicedCents,

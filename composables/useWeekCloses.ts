@@ -50,7 +50,7 @@ export function useWeekCloses(range: Ref<{ start: Date; end: Date } | null>) {
       readAll<ListShift>((a, z) =>
         supabase
           .from('cash_shifts')
-          .select('opened_at, closed_at, note, counted_cash_cents, expected_cash_cents')
+          .select('opened_at, closed_at, note, counted_cash_cents, expected_cash_cents, late_closed_at')
           .eq('account_id', accountId)
           .gte('opened_at', from)
           .lt('opened_at', to)

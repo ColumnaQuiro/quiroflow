@@ -1104,7 +1104,8 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
             {{ c.label }} <span class="font-mono text-[12px]">{{ c.n }}</span>
           </span>
         </button>
-        <NuxtLink v-if="can('payments_allocate')" to="/cash" class="flex h-11 shrink-0 items-center" data-cy="agenda-cash">
+        <!-- On a past day, that day's close (closed late if nobody closed it) -->
+        <NuxtLink v-if="can('payments_allocate')" :to="view === 'day' && day < todayDate ? { path: '/cash', query: { day } } : '/cash'" class="flex h-11 shrink-0 items-center" data-cy="agenda-cash">
           <span class="flex h-[34px] items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-[13px] font-semibold text-brand-text">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /></svg>
             {{ t('Cash', 'Caja') }}

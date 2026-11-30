@@ -104,9 +104,9 @@ function closePill(c: ListDayClose | undefined): { text: string; cls: string } |
     case 'closed':
       if (c.diffCents) {
         const sign = c.diffCents < 0 ? '−' : '+'
-        return { text: `${t('Closed', 'Cerrado')} · ${sign}${formatEur(Math.abs(c.diffCents))}`, cls: 'bg-danger-bg text-danger-text' }
+        return { text: `${c.late ? t('Closed late', 'Cerrado tarde') : t('Closed', 'Cerrado')} · ${sign}${formatEur(Math.abs(c.diffCents))}`, cls: 'bg-danger-bg text-danger-text' }
       }
-      return { text: t('Closed', 'Cerrado'), cls: 'bg-success-bg text-success-text' }
+      return { text: c.late ? t('Closed late', 'Cerrado tarde') : t('Closed', 'Cerrado'), cls: 'bg-success-bg text-success-text' }
     case 'open':
       return { text: t('Open', 'Abierto'), cls: 'bg-warning-bg text-warning-text' }
     case 'unclosed':

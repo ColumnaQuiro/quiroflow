@@ -2035,8 +2035,8 @@ function dayCloseNote(day: Date): { label: string; cls: string } | null {
   if (!c) return null
   switch (c.kind) {
     case 'closed':
-      if (c.diffCents) return { label: t(`closed · ${formatEur(c.diffCents)}`, `cerrado · ${formatEur(c.diffCents)}`), cls: 'text-danger-text' }
-      return { label: t(`closed ${formatTime(c.at)}`, `cerrado ${formatTime(c.at)}`), cls: 'text-success-text' }
+      if (c.diffCents) return { label: c.late ? t(`closed late · ${formatEur(c.diffCents)}`, `cerrado tarde · ${formatEur(c.diffCents)}`) : t(`closed · ${formatEur(c.diffCents)}`, `cerrado · ${formatEur(c.diffCents)}`), cls: 'text-danger-text' }
+      return { label: c.late ? t('closed late', 'cerrado tarde') : t(`closed ${formatTime(c.at)}`, `cerrado ${formatTime(c.at)}`), cls: 'text-success-text' }
     case 'open':
       return { label: t('open', 'abierto'), cls: 'text-warning-text' }
     case 'unclosed':
@@ -2062,7 +2062,10 @@ const weekCloses = computed(() =>
           label = `${letter} ${note?.label ?? ''}`
           cls = 'bg-warning-bg text-warning-text'
         }
-        return { key: toDateKey(day), label, title: `${formatWeekdayDate(day)}${note ? ` · ${note.label}` : ''}`, cls }
+        // A day not closed yet (or today's) opens its close: that day's list,
+        // with the cash panel beside it.
+        const opens = c?.kind === 'unclosed' || c?.kind === 'open'
+        return { key: toDateKey(day), label, title: `${formatWeekdayDate(day)}${note ? ` · ${note.label}` : ''}`, cls, opens }
       })
     : [],
 )
@@ -4361,7 +4364,10 @@ function showNowLineOn(day: Date) {
       <!-- A week shows how each day's cash ended (canvas C1). -->
       <div v-if="viewMode !== 'day' && viewMode !== 'month' && weekCloses.length" class="hidden shrink-0 items-center gap-1 xl:flex" data-cy="week-closes">
         <span class="mr-1 text-[12px] text-ink-muted">{{ t('Closes', 'Cierres') }}</span>
-        <span v-for="c in weekCloses" :key="c.key" class="inline-flex h-[22px] items-center whitespace-nowrap rounded-[6px] px-1.5 text-[11.5px] font-semibold" :class="c.cls" :title="c.title">{{ c.label }}</span>
+        <template v-for="c in weekCloses" :key="c.key">
+          <button v-if="c.opens" type="button" class="inline-flex h-[22px] items-center whitespace-nowrap rounded-[6px] px-1.5 text-[11.5px] font-semibold hover:underline" :class="c.cls" :title="c.title" data-cy="week-close-open" @click="listMode = true; onListOpenDay(c.key)">{{ c.label }}</button>
+          <span v-else class="inline-flex h-[22px] items-center whitespace-nowrap rounded-[6px] px-1.5 text-[11.5px] font-semibold" :class="c.cls" :title="c.title">{{ c.label }}</span>
+        </template>
       </div>
       <div v-if="weekTakingsCents !== null && viewMode !== 'day'" class="hidden shrink-0 flex-col items-end leading-tight lg:flex" data-cy="week-takings">
         <span class="text-[11px] text-ink-muted">{{ t('Taken this week', 'Cobrado semana') }}</span>

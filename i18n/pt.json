@@ -1764,7 +1764,12 @@
   "Total taken {0} · charged {1}": "Total cobrado {0} · faturado {1}",
   "Close the cash · {0} left": "Fechar caixa · faltam {0}",
   "by selling {0}": "vendendo {0}",
-  "{0} from credit": "{0} com saldo a favor"
+  "{0} from credit": "{0} com saldo a favor",
+  "Close {0} · {1} left": "Fechar {0} · faltam {1}",
+  "Close {0}": "Fechar {0}",
+  "Open {0}'s close": "Abrir o fecho de {0}",
+  "closed late · {0}": "fechado tarde · {0}",
+  "and {0} more days": "e mais {0} dias"
  },
  "s": {
   "1 visit charged and not paid yet (does not stop the close):": "1 consulta cobrada e ainda por pagar (não impede o fecho):",
@@ -11979,6 +11984,21 @@
   "Put in": "Entradas",
   "Should be there": "Deveria haver",
   "Only what came in today, not the change that was already in the drawer. Shown because the clinic has “Count the cash when closing” on.": "Só o que entrou hoje, sem o troco que já estava na gaveta. Aparece porque a clínica tem ativado «Contar o dinheiro ao fechar».",
-  "Cash put in or taken out": "Entrada ou saída de dinheiro"
+  "Cash put in or taken out": "Entrada ou saída de dinheiro",
+  "Closed late": "Fechado tarde",
+  "Nobody closed it that day. Close it now with its count.": "Ninguém o fechou nesse dia. Feche-o agora com a contagem.",
+  "Nobody opened the cash that day. Close it now with its count.": "Ninguém abriu a caixa nesse dia. Feche-o agora com a contagem.",
+  "Collected that day": "Cobrado nesse dia",
+  "That day's cash": "Numerário desse dia",
+  "Count only what came in that day, not the change that was already in the drawer.": "Conte apenas o que entrou nesse dia, sem o troco que já estava na gaveta.",
+  "Its visits are all processed: it can be closed with its count now.": "As consultas estão todas processadas: já se pode fechar com a contagem.",
+  "closed late": "fechado tarde",
+  "Cash in or out is for today’s drawer.": "As entradas e saídas são da caixa de hoje.",
+  "Could not load that day.": "Não foi possível carregar esse dia.",
+  "and 1 more day": "e mais 1 dia",
+  "Close it": "Fechá-lo",
+  "Taken that day": "Cobrado nesse dia",
+  "Nothing was taken that day.": "Nesse dia não se cobrou nada.",
+  "Only what came in that day, not the change that was already in the drawer. Shown because the clinic has “Count the cash when closing” on.": "Apenas o que entrou nesse dia, sem o troco que já estava na gaveta. Aparece porque a clínica tem ativado «Conferir o numerário ao fechar»."
  }
 }

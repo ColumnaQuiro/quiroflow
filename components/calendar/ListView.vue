@@ -61,6 +61,8 @@ const cashAllowed = computed(() => can('payments_allocate'))
 // --- Day ---
 const dayFilter = ref<ListDayFilter>('all')
 const dayIsToday = computed(() => listDayKey(props.day) === listDayKey(props.now))
+// Today's close, or a past day's made late; a future day has nothing to close.
+const dayHasClose = computed(() => listDayKey(props.day) <= listDayKey(props.now))
 watch(
   () => listDayKey(props.day),
   () => (dayFilter.value = 'all'),
@@ -139,8 +141,9 @@ function exportWeek() {
         @open="(id) => emit('open', id)"
       />
       <CalendarListCashPanel
-        v-if="cashAllowed && dayIsToday && !readOnly"
+        v-if="cashAllowed && dayHasClose && !readOnly"
         class="hidden lg:flex"
+        :day="dayIsToday ? null : day"
         :refresh-key="refreshKey"
         :clinic-name="clinicName"
         :privacy="privacy"

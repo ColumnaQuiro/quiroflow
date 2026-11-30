@@ -201,6 +201,16 @@ describe("the week's closes", () => {
     expect(listDayCloseState(new Date(2026, 10, 27), s, now).kind).toBe('unclosed')
   })
 
+  it('reads a day closed afterwards as closed late, with its count and note', () => {
+    const s = [shift({ closed_at: at(28, 8, 10), late_closed_at: at(28, 9, 5), counted_cash_cents: 9500, expected_cash_cents: 10000, note: 'Faltan 5 €' })]
+    expect(listDayCloseState(new Date(2026, 10, 27), s, now)).toEqual({ kind: 'closed', at: at(28, 9, 5), diffCents: -500, note: 'Faltan 5 €', late: true })
+  })
+
+  it('reads a day closed late with nothing counted as closed late with no difference', () => {
+    const s = [shift({ closed_at: at(28, 9, 5), late_closed_at: at(28, 9, 5) })]
+    expect(listDayCloseState(new Date(2026, 10, 27), s, now)).toEqual({ kind: 'closed', at: at(28, 9, 5), diffCents: null, note: null, late: true })
+  })
+
   it('leaves today open, tomorrow as tomorrow, and an empty past day alone', () => {
     expect(listDayCloseState(new Date(2026, 10, 30), [], now).kind).toBe('open')
     expect(listDayCloseState(new Date(2026, 11, 1), [], now).kind).toBe('tomorrow')

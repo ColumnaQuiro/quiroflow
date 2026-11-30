@@ -312,11 +312,13 @@ export interface ListShift {
   note: string | null
   counted_cash_cents: number | null
   expected_cash_cents: number | null
+  /** Set when the day was closed after it was over (cash_shift_late_close). */
+  late_closed_at?: string | null
 }
 
 export type ListDayClose =
-  /** Closed the same day it opened. diffCents is counted − expected, null when nothing was counted. */
-  | { kind: 'closed'; at: string; diffCents: number | null; note: string | null }
+  /** Closed: the same day it opened, or later (late: "Cerrado tarde"). diffCents is counted − expected, null when nothing was counted. */
+  | { kind: 'closed'; at: string; diffCents: number | null; note: string | null; late?: boolean }
   /** Today, still open. */
   | { kind: 'open' }
   /** A past day nobody closed: its shift rolled over into the next day by itself. */
@@ -331,7 +333,9 @@ export type ListDayClose =
  * day and, if nobody closes it, is closed for them at the next day's first
  * look (CashShiftModal's ensureTodayShift) -- so a shift closed on a LATER
  * day than it opened was not closed by anyone, and its day reads "Sin
- * cerrar". When a day was closed and opened again, the last shift decides.
+ * cerrar" -- until someone closes it afterwards (late_closed_at), which
+ * reads "Cerrado tarde". When a day was closed and opened again, the last
+ * shift decides.
  */
 export function listDayCloseState(day: Date, shifts: readonly ListShift[], now: Date = new Date(), active = true): ListDayClose {
   const key = listDayKey(day)
@@ -343,6 +347,11 @@ export function listDayCloseState(day: Date, shifts: readonly ListShift[], now: 
   const ofDay = shifts.filter((s) => listDayKey(s.opened_at) === key).sort((a, b) => a.opened_at.localeCompare(b.opened_at))
   const last = ofDay[ofDay.length - 1]
   const closedSameDay = (s: ListShift) => !!s.closed_at && listDayKey(s.closed_at) === key
+  const late = [...ofDay].reverse().find((s) => !!s.late_closed_at)
+  if (last && !closedSameDay(last) && late) {
+    const diffCents = late.counted_cash_cents !== null && late.expected_cash_cents !== null ? late.counted_cash_cents - late.expected_cash_cents : null
+    return { kind: 'closed', at: late.late_closed_at!, diffCents, note: late.note?.trim() || null, late: true }
+  }
   if (last && closedSameDay(last)) {
     const counted = ofDay.filter((s) => closedSameDay(s) && s.counted_cash_cents !== null && s.expected_cash_cents !== null)
     const diffCents = counted.length ? counted.reduce((sum, s) => sum + (s.counted_cash_cents! - s.expected_cash_cents!), 0) : null

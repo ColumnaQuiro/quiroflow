@@ -1047,7 +1047,7 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[44px_minmax(0,2fr)_140px_144px_104px_minmax
     </div>
 
     <!-- After an unanswered call: the next step, offered -->
-    <div v-if="followUp" role="status" data-cy="recall-follow-up" class="fixed inset-x-4 bottom-4 z-40 mx-auto flex max-w-[480px] flex-col gap-3 rounded-card bg-ink-900 p-4 text-surface-page shadow-popover">
+    <div v-if="followUp" role="status" data-cy="recall-follow-up" class="fixed inset-x-4 bottom-[calc(1rem+var(--bottom-nav-h,0px))] z-40 mx-auto flex max-w-[480px] flex-col gap-3 rounded-card bg-ink-900 p-4 text-surface-page shadow-popover">
       <span class="text-[14px] leading-snug">
         <strong>{{ followUp.action === 'called_no_answer' ? t('No answer', 'Llamada sin respuesta') : t('Message left', 'Mensaje dejado') }}</strong>
         {{ t(`logged for ${followUp.name}. Try again later?`, `registrado para ${followUp.name}. ¿Lo volvemos a intentar más adelante?`) }}

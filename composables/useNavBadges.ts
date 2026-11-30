@@ -9,10 +9,21 @@ export function useNavBadges() {
   // Recalls assigned to the signed-in person (get_nav_badges' recalls_mine):
   // /recalls opens on "Mine" when there are any. null until first counted.
   const recallsMine = useState<number | null>('nav-badges-recalls-mine', () => null)
+  // The counts themselves. The sidebar fetches them; the phone's bottom bar
+  // (components/AppBottomNav.vue) shows the same ones, so they live here
+  // rather than in the sidebar's own refs, or the two would ask twice.
+  const myDay = useState<number>('nav-badges-my-day', () => 0)
+  const recalls = useState<number>('nav-badges-recalls', () => 0)
+  const inboxUnread = useState<number>('nav-badges-inbox-unread', () => 0)
+  const automationsActive = useState<boolean>('nav-badges-automations-active', () => false)
   return {
     request,
     supportUnread,
     recallsMine,
+    myDay,
+    recalls,
+    inboxUnread,
+    automationsActive,
     refresh: (only?: NavBadge[]) => {
       request.value = { seq: request.value.seq + 1, only: only ?? null }
     },

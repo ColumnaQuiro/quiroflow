@@ -2,7 +2,9 @@
 import type { GrowthLeadDetail, LeadTimelineKind } from '~/composables/useGrowthLeadDetail'
 
 const props = defineProps<{ lead: GrowthLeadDetail }>()
-const emit = defineEmits<{ close: []; converted: [patientId: string]; changed: [] }>()
+// `move` asks the page for its stage sheet (components/growth/LeadMoveSheet.vue):
+// the page has the stages and their counts, the drawer only this lead.
+const emit = defineEmits<{ close: []; converted: [patientId: string]; changed: []; move: [] }>()
 
 const t = useT()
 const { showToast } = useToast()
@@ -105,9 +107,19 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
         </div>
 
         <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
-          <span class="flex h-7 items-center gap-1.5 rounded-ctl border border-line-control bg-surface px-2.5 text-[11.5px] font-medium text-ink-700">
-            {{ t('Stage', 'Etapa') }}: {{ lead.stage }}
-          </span>
+          <!-- A button now, not a label: dragging was the only way to move a
+          lead, and a finger or a keyboard cannot drag. -->
+          <button
+            type="button"
+            class="flex h-7 items-center gap-1.5 rounded-ctl border border-line-control bg-surface px-2.5 text-[11.5px] font-medium text-ink-700 hover:border-line-controlHover touch:h-11 max-sm:w-full max-sm:px-3 max-sm:text-[13px]"
+            :aria-label="t(`Stage: ${lead.stage}. Change stage`, `Etapa: ${lead.stage}. Cambiar etapa`)"
+            data-test="lead-stage"
+            @click="emit('move')"
+          >
+            <span class="max-sm:text-[11px] max-sm:font-[640] max-sm:uppercase max-sm:tracking-[.07em] max-sm:text-ink-faint">{{ t('Stage', 'Etapa') }}<span class="sm:inline max-sm:hidden">:</span></span>
+            <span class="max-sm:flex-1 max-sm:text-left max-sm:font-semibold">{{ lead.stage }}</span>
+            <svg width="10" height="10" viewBox="0 0 10 10" class="shrink-0 text-ink-faint" aria-hidden="true"><path d="M2 4l3 3 3-3" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round" /></svg>
+          </button>
           <div class="flex flex-col">
             <span class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint">{{ t('Source', 'Origen') }}</span>
             <span class="text-[11.5px] text-ink-700">{{ lead.source }}</span>
@@ -231,37 +243,44 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
         </div>
       </div>
 
-      <footer class="flex shrink-0 flex-wrap items-center gap-2 border-t border-line bg-surface-subtle px-5 py-3">
-        <NuxtLink :to="inboxHref" class="flex h-9 touch:h-11 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[12.5px] font-medium text-ink-700 hover:bg-surface-subtle" data-test="lead-message">
-          {{ t('Message', 'Mensaje') }}
+      <!-- One row on a phone: Message, Call and Book as icons, the primary
+      action taking the rest. It wrapped into two rows there, under a
+      timeline that had already lost the room. -->
+      <footer class="flex shrink-0 flex-wrap items-center gap-2 border-t border-line bg-surface-subtle px-5 py-3 max-sm:flex-nowrap max-sm:px-4 max-sm:pb-[max(env(safe-area-inset-bottom),0.75rem)]">
+        <NuxtLink :to="inboxHref" class="flex h-9 touch:h-11 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[12.5px] font-medium text-ink-700 hover:bg-surface-subtle max-sm:w-11 max-sm:shrink-0 max-sm:justify-center max-sm:px-0" data-test="lead-message">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" class="sm:hidden" aria-hidden="true"><path d="M4 5h16v11H9l-4 3.5V16H4z" /></svg>
+          <span class="max-sm:sr-only">{{ t('Message', 'Mensaje') }}</span>
         </NuxtLink>
-        <a v-if="phoneHref" :href="phoneHref" class="flex h-9 touch:h-11 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[12.5px] font-medium text-ink-700 hover:bg-surface-subtle" data-test="lead-call">
-          {{ t('Call', 'Llamar') }}
+        <a v-if="phoneHref" :href="phoneHref" class="flex h-9 touch:h-11 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[12.5px] font-medium text-ink-700 hover:bg-surface-subtle max-sm:w-11 max-sm:shrink-0 max-sm:justify-center max-sm:px-0" data-test="lead-call">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" class="sm:hidden" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1z" /></svg>
+          <span class="max-sm:sr-only">{{ t('Call', 'Llamar') }}</span>
         </a>
-        <NuxtLink v-if="bookHref" :to="bookHref" class="flex h-9 touch:h-11 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[12.5px] font-medium text-ink-700 hover:bg-surface-subtle" data-test="lead-book">
-          {{ t('Book appointment', 'Reservar cita') }}
+        <NuxtLink v-if="bookHref" :to="bookHref" class="flex h-9 touch:h-11 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[12.5px] font-medium text-ink-700 hover:bg-surface-subtle max-sm:w-11 max-sm:shrink-0 max-sm:justify-center max-sm:px-0" data-test="lead-book">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" class="sm:hidden" aria-hidden="true"><path d="M6 5h12a2.5 2.5 0 0 1 2.5 2.5v10.5a2.5 2.5 0 0 1-2.5 2.5H6a2.5 2.5 0 0 1-2.5-2.5V7.5A2.5 2.5 0 0 1 6 5zM3.5 10h17M8 3v4M16 3v4M12 13v5M9.5 15.5h5" /></svg>
+          <span class="max-sm:sr-only">{{ t('Book appointment', 'Reservar cita') }}</span>
         </NuxtLink>
         <GrowthConvertLeadButton
           v-else
           :lead-id="lead.id"
           :lead-name="lead.name"
           then="book"
-          class="flex h-9 touch:h-11 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[12.5px] font-medium text-ink-700 hover:bg-surface-subtle disabled:opacity-60"
+          class="flex h-9 touch:h-11 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[12.5px] font-medium text-ink-700 hover:bg-surface-subtle disabled:opacity-60 max-sm:w-11 max-sm:shrink-0 max-sm:justify-center max-sm:px-0"
           data-test="lead-book"
           @converted="(id: string) => emit('converted', id)"
         >
-          {{ t('Book appointment', 'Reservar cita') }}
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" class="sm:hidden" aria-hidden="true"><path d="M6 5h12a2.5 2.5 0 0 1 2.5 2.5v10.5a2.5 2.5 0 0 1-2.5 2.5H6a2.5 2.5 0 0 1-2.5-2.5V7.5A2.5 2.5 0 0 1 6 5zM3.5 10h17M8 3v4M16 3v4M12 13v5M9.5 15.5h5" /></svg>
+          <span class="max-sm:sr-only">{{ t('Book appointment', 'Reservar cita') }}</span>
         </GrowthConvertLeadButton>
 
         <!-- The terminal action, and the only one styled as primary: this is
         the bridge out of Growth and into the practice itself. -->
-        <div class="ml-auto flex flex-col items-end gap-1">
+        <div class="ml-auto flex flex-col items-end gap-1 max-sm:ml-0 max-sm:min-w-0 max-sm:flex-1 max-sm:items-stretch">
           <GrowthConvertLeadButton
             v-if="!lead.patientId"
             v-slot="{ converting }"
             :lead-id="lead.id"
             :lead-name="lead.name"
-            class="flex h-9 touch:h-11 items-center gap-1.5 rounded-ctl bg-brand px-4 text-[12.5px] font-semibold text-brand-on hover:bg-brand-hover disabled:opacity-60"
+            class="flex h-9 touch:h-11 items-center gap-1.5 rounded-ctl bg-brand px-4 text-[12.5px] font-semibold text-brand-on hover:bg-brand-hover disabled:opacity-60 max-sm:justify-center max-sm:px-3 max-sm:text-[13.5px]"
             data-test="convert-lead"
             @converted="(id: string) => emit('converted', id)"
           >
@@ -271,13 +290,13 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
           <NuxtLink
             v-else
             :to="`/patients/${lead.patientId}`"
-            class="flex h-9 touch:h-11 items-center gap-1.5 rounded-ctl border border-success-border bg-success-bg px-4 text-[12.5px] font-semibold text-success-text"
+            class="flex h-9 touch:h-11 items-center gap-1.5 rounded-ctl border border-success-border bg-success-bg px-4 text-[12.5px] font-semibold text-success-text max-sm:justify-center max-sm:px-3"
             data-test="open-patient"
           >{{ t('Open patient record', 'Abrir ficha del paciente') }} →</NuxtLink>
           <!-- Says what it actually does. It used to promise it kept the
           appointment too, which leads have no link to yet -- a sentence that
           would have been false the first time anyone relied on it. -->
-          <span class="text-[11px] text-ink-faint">
+          <span class="text-[11px] text-ink-faint max-sm:hidden">
             {{ lead.patientId
               ? t('Already a patient', 'Ya es paciente')
               : t('Creates the patient record and keeps the attribution', 'Crea la ficha del paciente y conserva la atribución') }}

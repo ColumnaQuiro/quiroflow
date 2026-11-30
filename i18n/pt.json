@@ -1706,7 +1706,13 @@
   "{0} Pages have stopped receiving leads.": "{0} páginas deixaram de receber leads.",
   "This ad account bills in {0}, so its spend cannot be read in.": "Esta conta de anúncios fatura em {0}, por isso o seu gasto não pode ser lido.",
   "Meta Ads access expires on {0}. Reconnect before then to keep reading spend.": "O acesso ao Meta Ads expira a {0}. Volte a ligar antes disso para continuar a ler o gasto.",
-  "Could not check: {0}.": "Não foi possível verificar: {0}."
+  "Could not check: {0}.": "Não foi possível verificar: {0}.",
+  "Stage: {0}. Change stage": "Fase: {0}. Mudar de fase",
+  "now in {0}": "agora em {0}",
+  "Move {0} to another stage": "Mover {0} para outra fase",
+  "{0} open": "{0} abertos",
+  "{0} with the AI": "{0} com a IA",
+  "{0} leads": "{0} leads"
  },
  "s": {
   "Add a condition": "Adicionar uma condição",
@@ -11609,6 +11615,23 @@
   "The QuiroHiro token is missing a permission this needs. Edit the Private Integration in QuiroHiro and tick the six read-only scopes listed above.": "Falta ao token do QuiroHiro uma permissão necessária. Edite a integração privada no QuiroHiro e marque os seis âmbitos só de leitura indicados acima.",
   "That token does not belong to this QuiroHiro location. Check the address you saved, and that the token was created inside that clinic's QuiroHiro.": "Esse token não pertence a esta localização do QuiroHiro. Verifique o endereço que guardou e se o token foi criado dentro do QuiroHiro dessa clínica.",
   "QuiroHiro found nothing at that address for this location. Check the address you saved.": "O QuiroHiro não encontrou nada nesse endereço para esta localização. Verifique o endereço que guardou.",
-  "QuiroHiro did not answer. Try again in a minute.": "O QuiroHiro não respondeu. Tente novamente daqui a um minuto."
+  "QuiroHiro did not answer. Try again in a minute.": "O QuiroHiro não respondeu. Tente novamente daqui a um minuto.",
+  "unread messages": "mensagens não lidas",
+  "All sections": "Todas as secções",
+  "Refer a friend": "Recomendar",
+  "Phone call": "Chamada",
+  "Website": "Site",
+  "Could not add the lead. Try again.": "Não foi possível adicionar o lead. Tente novamente.",
+  "How they got in touch": "Como entrou em contacto",
+  "Source (optional)": "Origem (opcional)",
+  "A friend, a flyer…": "Um amigo, um folheto…",
+  "Move to another stage": "Mover para outra fase",
+  "Could not move that lead.": "Não foi possível mover o lead.",
+  "Close search": "Fechar pesquisa",
+  "Name, phone or email": "Nome, telefone ou email",
+  "Stages": "Fases",
+  "All leads": "Todos os leads",
+  "Show every lead": "Ver todos os leads",
+  "No leads in this stage.": "Não há leads nesta fase."
  }
 }

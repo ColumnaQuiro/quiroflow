@@ -23,8 +23,9 @@
  *      script tag and changes nothing else — which is the whole reason the
  *      rewrite path exists.
  *
- *   2. <div data-quiroflow-booking data-slug="…" data-type="…"></div> has the
- *      iframe built for it, for clinics embedding it for the first time.
+ *   2. <div data-quiroflow-booking data-slug="…" data-practitioner="…"
+ *      data-type="…"></div> has the iframe built for it, for clinics
+ *      embedding it for the first time.
  *
  * It also passes on the page's own language, as ?site_lang=, so a clinic
  * whose site is in Spanish and English can show the booking in whichever the
@@ -83,6 +84,9 @@
     'ttclid',
     'msclkid',
   ]
+
+  /** data-* attributes of the declarative form that become the widget's own params. */
+  var FILTERS = ['clinic', 'practitioner', 'type']
 
   /** Already-processed iframes carry this, so a second run is a no-op. */
   var MARK = 'data-quiroflow-attributed'
@@ -203,8 +207,8 @@
   /**
    * Adds the params to a /book/ url without disturbing what is already there.
    *
-   * Existing keys win: `type` selects the appointment type and is the whole
-   * point of the embed, and a clinic that hand-wrote a utm onto its own
+   * Existing keys win: `type` and `practitioner` choose what the widget
+   * offers and are the whole point of the embed, and a clinic that hand-wrote a utm onto its own
    * iframe meant it. This only fills in what the parent knows and the iframe
    * does not.
    */
@@ -272,9 +276,18 @@
       return
     }
 
+    // What this widget offers (utils/bookingLink.ts): data-clinic,
+    // data-practitioner and data-type each take one id or several separated
+    // by commas -- a widget on one practitioner's page, another that only
+    // books a first visit. Commas stay unescaped, as the settings page
+    // writes them.
     var url = ORIGIN + '/book/' + encodeURIComponent(slug)
-    var type = container.getAttribute('data-type')
-    if (type) url += '?type=' + encodeURIComponent(type)
+    var query = []
+    for (var f = 0; f < FILTERS.length; f++) {
+      var value = container.getAttribute('data-' + FILTERS[f])
+      if (value) query.push(FILTERS[f] + '=' + encodeURIComponent(value.replace(/\s+/g, '')).replace(/%2C/gi, ','))
+    }
+    if (query.length) url += '?' + query.join('&')
 
     var iframe = document.createElement('iframe')
     iframe.setAttribute('src', withParams(url, params) || url)

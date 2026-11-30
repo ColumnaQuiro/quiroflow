@@ -1,8 +1,8 @@
 import { dateInputValue, todayAt } from '../../support/calendar'
 
 // A care plan can mark its re-exam visits -- "every 3rd visit", optionally
-// "booked as Revisión" (care_plans.visit_markers). The marked visit says so on
-// the calendar block and in its panel; booked as another type it is flagged
+// "booked as Revisión" (care_plans.visit_markers). The marked visit says so in
+// its panel (no longer on the calendar block itself); booked as another type it is flagged
 // there, listed on Care Plan Alerts, and put right in one click; and the
 // booking form warns before it happens, or books a series' re-exams as the
 // plan's type itself. Visits are counted, not dated: the Nth appointment since
@@ -87,22 +87,22 @@ describe('Care plan re-exam visits', () => {
     })
   })
 
-  it('are marked on the calendar, and one booked as the wrong type is flagged and put right from its panel', () => {
+  it('are marked in the visit panel, and one booked as the wrong type is flagged and put right from it', () => {
     cy.seedStaffAccount().then((account) => {
       seedTypes(account).then(({ ajusteId, revisionId }) => {
         patientDueAReexam(account, 'Rosa', revisionId, ajusteId).then((patient) => {
           cy.task<{ id: string }>('db:createAppointment', { accountId: account.accountId, clinicId: account.clinicId, patientId: patient.id, practitionerId: account.teamMemberId, startsAt: todayAt(18), appointmentTypeId: ajusteId }).then((visit) => {
             cy.login(account.email, account.password)
             cy.visit('/calendar', { onBeforeLoad: (win) => win.localStorage.setItem('quiroflow-calendar-view-mode', 'day') })
-            cy.contains('[data-cy=appt-block]', 'Rosa Plan', { timeout: 20000 }).find('[data-cy=appt-block-marker]').should('have.attr', 'data-mismatch', 'true')
-            cy.contains('[data-cy=appt-block]', 'Rosa Plan').click()
+            // The block itself no longer carries the mark (calendar redesign); the
+            // panel does, with the warning and its fix.
+            cy.contains('[data-cy=appt-block]', 'Rosa Plan', { timeout: 20000 }).should('not.have.descendants', '[data-cy=appt-block-marker]').click()
             cy.get('[data-cy=appt-marker]').should('contain', 'Visit 3 of the plan · Revisión').and('have.attr', 'data-mismatch', 'true')
             cy.get('[data-cy=appt-marker-mismatch]').should('contain', 'The plan books it as Revisión; this is booked as Ajuste.')
             cy.get('[data-cy=appt-marker-fix]').click()
             cy.get('[data-cy=appt-marker]').should('not.have.attr', 'data-mismatch')
             cy.get('[data-cy=appt-marker-fix]').should('not.exist')
             cy.task<{ appointment_type_id: string }[]>('db:selectRows', { table: 'appointments', columns: 'appointment_type_id', match: { id: visit.id } }).its('0.appointment_type_id').should('eq', revisionId)
-            cy.contains('[data-cy=appt-block]', 'Rosa Plan').find('[data-cy=appt-block-marker]').should('not.have.attr', 'data-mismatch')
           })
         })
       })

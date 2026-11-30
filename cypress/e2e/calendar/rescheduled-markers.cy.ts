@@ -58,7 +58,7 @@ describe('Calendar: rescheduled visits', () => {
       // Only a marker for Marta today -- the visit itself is tomorrow.
       cy.contains('[data-cy=appt-block]', 'Marta Movida').should('not.exist')
 
-      // The switch (in the toolbar's display popover) takes the markers
+      // The switch (in the calendar's settings panel) takes the markers
       // away and leaves every visit.
       cy.clickUntil('[data-cy=calendar-display]', '[data-cy=calendar-display-panel]')
       cy.get('[data-cy=display-hideRescheduled]').click()
@@ -67,7 +67,7 @@ describe('Calendar: rescheduled visits', () => {
       block('Carlos Mismo').should('exist')
 
       cy.get('[data-cy=display-hideRescheduled]').click()
-      cy.get('[data-cy=calendar-display]').click()
+      cy.get('[data-cy=calendar-settings-done]').click()
       cy.get('[data-cy=calendar-display-panel]').should('not.exist')
       // A marker opens the visit it stands for.
       marker('Marta Movida').scrollIntoView().click()

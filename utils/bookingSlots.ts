@@ -170,12 +170,18 @@ export interface StaffTime {
  * calendar lets it after asking -- so the taken and out-of-hours times are
  * listed too, marked, rather than left out.
  *
- * The free starts of bookingSlotsForDay, plus a grid in steps of the visit's
- * length (half an hour for anything longer than an hour) from the first
- * window back to `earliest` and on to `latest` or the last window's close.
- * `extra` adds starts off the grid (a time held down on the agenda). Each is
- * marked on its own, so a start off the grid is still called free or not by
- * the same rule.
+ * A grid every half hour (every visit, for one shorter than that) from the
+ * first window back to `earliest` and on to `latest` or the last window's
+ * close, plus the same steps from the start of every other window, so hours
+ * that open off the grid (16:15) still start on time. `extra` adds starts off
+ * the grid (a time held down on the agenda). Each is marked on its own, so a
+ * start off the grid is still called free or not by the same rule.
+ *
+ * Not stepped by the visit's length, as a patient's slots are: the desk fills
+ * a diary of mixed lengths, and a 60-minute visit stepped by the hour from a
+ * 15:00 opening never offered 15:30 -- the one free hour a cancellation left
+ * between 15:30 and 16:30 read as "no free times left" (30 Nov 2026). The web
+ * calendar's new-visit panel steps every 30 minutes too.
  */
 export function staffDayTimes(q: BookingSlotQuery & { extra?: Date[]; earliest?: string; latest?: string }): StaffTime[] {
   const timeZone = q.timeZone || DEFAULT_CLINIC_TIMEZONE
@@ -187,14 +193,14 @@ export function staffDayTimes(q: BookingSlotQuery & { extra?: Date[]; earliest?:
     close: wallClockToUtc(q.date, close, timeZone),
   }))
   const busy = q.busy.map((b) => ({ start: Date.parse(b.starts_at), end: Date.parse(b.ends_at) }))
-  const step = (q.durationMinutes <= 60 ? Math.max(q.durationMinutes, 10) : 30) * 60000
+  const step = Math.min(Math.max(q.durationMinutes, 10), 30) * 60000
   const earliest = wallClockToUtc(q.date, q.earliest ?? '08:00', timeZone)
   const latest = Math.max(wallClockToUtc(q.date, q.latest ?? '21:00', timeZone), ...windows.map((w) => w.close))
   let first = windows.length ? Math.min(...windows.map((w) => w.open)) : earliest
   while (first - step >= earliest) first -= step
   const starts = new Set<number>()
   for (let at = first; at + duration <= latest; at += step) starts.add(at)
-  for (const d of bookingSlotsForDay({ ...q, type: null })) starts.add(d.getTime())
+  for (const w of windows) for (let at = w.open; at + duration <= w.close; at += step) starts.add(at)
   for (const d of q.extra ?? []) starts.add(d.getTime())
   return [...starts]
     .filter((at) => at > notBefore && (q.notAfter === undefined || at <= q.notAfter.getTime()))

@@ -8,8 +8,9 @@
 // header (the `header` slot) -- so it takes only the patient and optional
 // hints, and works out everything else itself.
 //
-// The times are stepped the way the online booking page and the patient app
-// step them (utils/bookingSlots.ts): the practitioner's own hours (the
+// The times are read the way the online booking page and the patient app
+// read them (utils/bookingSlots.ts), but every half hour rather than one visit
+// after another: the practitioner's own hours (the
 // clinic's when they have none), whole visits inside a window, clear of the
 // availability blocks for them or the whole clinic -- read in the CLINIC's
 // time zone, not the phone's. Another patient already booked at that time

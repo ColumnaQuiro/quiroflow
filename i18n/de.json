@@ -11731,6 +11731,8 @@
   "Stages": "Phasen",
   "All leads": "Alle Leads",
   "Show every lead": "Alle Leads anzeigen",
-  "No leads in this stage.": "Keine Leads in dieser Phase."
+  "No leads in this stage.": "Keine Leads in dieser Phase.",
+  "Open in the calendar": "Im Kalender öffnen",
+  "That appointment is no longer in the calendar.": "Dieser Termin ist nicht mehr im Kalender."
  }
 }

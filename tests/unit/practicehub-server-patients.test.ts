@@ -140,6 +140,38 @@ describe('updating a patient already here', () => {
   })
 })
 
+describe('a family sharing one email', () => {
+  // A parent who books for their child with their own email. The people,
+  // numbers and addresses are invented.
+  const family = 'familia@example.test'
+  const rows = (...people: { id: number; patient_number: string; first_name: string; last_name: string; date_of_birth?: string | null }[]) =>
+    practiceHubPatientRows(people.map(({ date_of_birth, ...p }) => ({ ...p, email: family, dob: date_of_birth ?? null })), { practitioners: [], referralSources: [] })
+  const mother = { id: 10, patient_number: '202600010', first_name: 'Marta', last_name: 'Demo', date_of_birth: '1976-01-01' }
+  const daughter = { id: 11, patient_number: '202600011', first_name: 'Nora', last_name: 'Demo Ruiz' }
+  const motherHere = existingPatient({ id: 'mother', external_reference: '202600010', email: family, first_name: 'Marta', last_name: 'Demo', date_of_birth: '1976-01-01' })
+
+  it('creates the child instead of overwriting the parent already here', () => {
+    const diff = practiceHubPatientsDiff(rows(mother, daughter), [motherHere], diffOptions())
+    expect(diff.toUpdate.map((u) => u.id)).not.toContain('mother')
+    expect(diff.toImport.map((c) => c.patient.first_name)).toEqual(['Nora'])
+    expect(diff.toImport[0].patient.external_reference).toBe('202600011')
+  })
+
+  it('still finds a patient created here by hand, with no reference yet, by the email', () => {
+    const typedHere = existingPatient({ id: 'typed', external_reference: null, email: family, first_name: 'Nora', last_name: 'Demo Ruiz', date_of_birth: null })
+    const diff = practiceHubPatientsDiff(rows(mother, daughter), [motherHere, typedHere], diffOptions())
+    expect(diff.toImport).toEqual([])
+    expect(diff.toUpdate.find((u) => u.id === 'typed')?.updates.external_reference).toBe('202600011')
+  })
+
+  it('lets only one row claim a patient found by email', () => {
+    const typedHere = existingPatient({ id: 'typed', external_reference: null, email: family, first_name: 'Marta', last_name: 'Demo' })
+    const diff = practiceHubPatientsDiff(rows(mother, daughter), [typedHere], diffOptions())
+    expect(diff.toUpdate.map((u) => u.id)).toEqual(['typed'])
+    expect(diff.toImport.map((c) => c.patient.first_name)).toEqual(['Nora'])
+  })
+})
+
 describe('the address', () => {
   // Every PracticeHub record carries one address entry, and its country is
   // set even when nothing else is: this is how they arrive.

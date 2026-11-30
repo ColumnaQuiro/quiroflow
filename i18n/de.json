@@ -2146,7 +2146,7 @@
   "A partner in the clinic: no payslips and no holiday allowance.": "Teilhaber der Praxis: keine Gehaltsabrechnungen und kein Urlaubsanspruch.",
   "A patient adds a card once, from a link.": "Ein Patient hinterlegt einmalig eine Karte über einen Link.",
   "A patient already here is updated, never duplicated; phone numbers are only ever added.": "Ein bereits vorhandener Patient wird aktualisiert, nie dupliziert; Telefonnummern werden nur hinzugefügt.",
-  "A patient already here, found by their PracticeHub reference or their email, is updated, never duplicated.": "Ein bereits vorhandener Patient, gefunden über seine PracticeHub-Referenz oder E-Mail, wird aktualisiert, nie dupliziert.",
+  "A patient already here is found by their PracticeHub reference, or by their email if they were created here and have none yet, and is updated, never duplicated. Family members sharing an email stay separate patients.": "Ein bereits vorhandener Patient wird über seine PracticeHub-Referenz gefunden oder, wenn er hier angelegt wurde und noch keine hat, über seine E-Mail, und wird aktualisiert, nie dupliziert. Familienmitglieder mit derselben E-Mail bleiben getrennte Patienten.",
   "A patient checking in": "Ein Patient checkt ein",
   "A patient completes a form": "Ein Patient füllt ein Formular aus",
   "A patient enters a list or segment": "Ein Patient kommt in eine Liste oder ein Segment",

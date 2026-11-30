@@ -319,6 +319,12 @@ const trackSteps = computed(() => {
 })
 const onTrack = computed(() => stage.value !== 'noshow' && stage.value !== 'cancelled')
 const next = computed(() => nextStepWithin(stage.value, flowSteps.value))
+// At checkout with the receipt already paid there is nothing to charge, only
+// the visit to close. It happens at a clinic charging in PracticeHub: the sync
+// brings the paid receipt in and, before it learned to close the visit too
+// (practiceHubClosesVisit), left it here at "to checkout" with "Paid" on one
+// line and a Charge button under it.
+const paidAtCheckout = computed(() => stage.value === 'checkout' && props.payment.kind === 'settled')
 const nextLabel = computed(() => {
   switch (next.value) {
     case 'checkin':
@@ -328,6 +334,7 @@ const nextLabel = computed(() => {
     case 'checkout':
       return t('To checkout', 'Pasar a cobro')
     case 'charge':
+      if (paidAtCheckout.value) return t('Mark as done', 'Marcar como hecha')
       // With the checkout on this screen, the tab is where the receipt is.
       return checkoutOffered.value ? t('Receipt details', 'Detalle del cobro') : t('Charge', 'Cobrar')
     default:
@@ -372,7 +379,8 @@ async function advance() {
       await update({ flow_checkout_at: now })
       return
     case 'charge':
-      tab.value = 'billing'
+      if (paidAtCheckout.value) await markDone()
+      else tab.value = 'billing'
   }
 }
 function undo() {
@@ -918,7 +926,7 @@ async function useExpectedType() {
               <kbd class="ml-0.5 rounded border border-current px-1 font-mono text-[11px] font-semibold leading-4 opacity-70 [@media(pointer:coarse)]:hidden" aria-hidden="true">A</kbd>
             </button>
             <button v-if="isUnconfirmedStage(stage)" type="button" data-cy="mark-confirmed" :disabled="busy" class="h-9 touch:h-11 rounded-ctl border border-line-control px-3.5 text-[13px] font-semibold text-ink-700 hover:bg-surface-subtle" @click="markConfirmed">{{ t('Mark as confirmed', 'Marcar como confirmada') }}</button>
-            <button v-if="stage === 'checkout'" type="button" data-cy="mark-done" :disabled="busy" class="h-9 touch:h-11 rounded-ctl border border-line-control px-3.5 text-[13px] font-semibold text-ink-700 hover:bg-surface-subtle" @click="markDone">{{ t('Done, nothing to charge', 'Hecha, sin cobro') }}</button>
+            <button v-if="stage === 'checkout' && !paidAtCheckout" type="button" data-cy="mark-done" :disabled="busy" class="h-9 touch:h-11 rounded-ctl border border-line-control px-3.5 text-[13px] font-semibold text-ink-700 hover:bg-surface-subtle" @click="markDone">{{ t('Done, nothing to charge', 'Hecha, sin cobro') }}</button>
             <button v-if="undoable" type="button" data-cy="undo-stage" :disabled="busy" class="h-9 touch:h-11 rounded-ctl px-3 text-[13px] font-semibold text-ink-muted hover:bg-surface-subtle" @click="undo">{{ undoable.label }}</button>
             <button v-if="canUndoVisit" type="button" data-cy="undo-visit" :disabled="busy" class="h-9 touch:h-11 rounded-ctl border border-line-control px-3.5 text-[13px] font-semibold text-ink-700 hover:bg-surface-subtle" @click="undoVisitOpen = true">{{ view.bono?.drawn ? t('Remove bono · undo visit', 'Quitar bono · deshacer visita') : t('Undo visit', 'Deshacer visita') }}</button>
           </div>

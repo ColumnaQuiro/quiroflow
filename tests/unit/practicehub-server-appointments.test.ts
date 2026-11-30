@@ -140,7 +140,8 @@ const phRow = (id: string, start: string, end: string, over: Record<string, stri
   'Note': '',
   ...over,
 })
-const plan = (rows: Record<string, string>[], existing: AppointmentHereRow[]) => planPracticeHubAppointmentRows({
+const plan = (rows: Record<string, string>[], existing: AppointmentHereRow[], now = new Date('2026-09-20T12:00:00Z')) => planPracticeHubAppointmentRows({
+  now,
   rows,
   patientByRef: new Map([['77', 'pat-1']]),
   existing,
@@ -206,6 +207,40 @@ describe('Planning PracticeHub appointments against the ones here', () => {
     const p = plan([phRow('9500', '2026-09-09 10:00:00', '2026-09-09 10:15:00')], [here('a', { external_reference: '9500', rescheduled: true })])
     expect(p.updates).to.have.length(0)
     expect(p.kept[0]!.reason).to.equal('moved_here')
+  })
+
+  // A clinic running both: walked through to checkout here, charged in
+  // PracticeHub. The visit closes; nothing else of PracticeHub's is taken.
+  it('closes a visit checked in here once PracticeHub has processed it', () => {
+    const p = plan([phRow('9500', '2026-09-09 10:00:00', '2026-09-09 10:15:00', { Status: 'Processed' })], [here('a', { external_reference: '9500', practitioner_id: 'tm-1', practitioner_name: 'Ana Demo', checked_in_at: madrid('2026-09-09 09:58') })])
+    expect(p.updates).to.have.length(1)
+    expect(p.updates[0]!.updates).to.deep.equal({ status: 'completed' })
+    expect(p.updates[0]!.diff.map((d) => d.field)).to.deep.equal(['status'])
+    expect(p.kept).to.have.length(0)
+  })
+
+  it('closes a visit moved here, but keeps its time and practitioner', () => {
+    const p = plan([phRow('9500', '2026-09-08 10:00:00', '2026-09-08 10:15:00', { Status: 'Processed', Practitioner: 'Otro Demo' })], [here('a', { external_reference: '9500', rescheduled: true })])
+    expect(p.updates[0]!.updates).to.deep.equal({ status: 'completed' })
+    expect(p.kept).to.have.length(1)
+    expect(p.kept[0]!.reason).to.equal('moved_here')
+  })
+
+  it('does not close a visit moved here to a day that has not come yet', () => {
+    const p = plan(
+      [phRow('9500', '2026-09-09 10:00:00', '2026-09-09 10:15:00', { Status: 'Processed' })],
+      [here('a', { external_reference: '9500', rescheduled: true, starts_at: madrid('2026-09-23 10:00'), ends_at: madrid('2026-09-23 10:15') })],
+    )
+    expect(p.updates).to.have.length(0)
+    expect(p.kept[0]!.reason).to.equal('moved_here')
+  })
+
+  it('does not take a missed or cancelled from PracticeHub over a visit checked in here', () => {
+    for (const Status of ['Missed', 'Cancelled']) {
+      const p = plan([phRow('9500', '2026-09-09 10:00:00', '2026-09-09 10:15:00', { Status })], [here('a', { external_reference: '9500', practitioner_id: 'tm-1', practitioner_name: 'Ana Demo', checked_in_at: madrid('2026-09-09 09:58') })])
+      expect(p.updates, Status).to.have.length(0)
+      expect(p.kept[0]!.reason, Status).to.equal('outcome_here')
+    }
   })
 
   it('lets a re-created PracticeHub appointment adopt the visit here that day', () => {

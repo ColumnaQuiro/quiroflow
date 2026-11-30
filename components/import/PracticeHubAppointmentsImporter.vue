@@ -2,7 +2,7 @@
 import Papa from 'papaparse'
 import type { TablesInsert, TablesUpdate } from '~/types/database.types'
 import { matchIncomingAppointments, type HeldReason, type IncomingAppointment } from '~/utils/importAppointmentMatch'
-import { quiroflowKeeps, type KeptReason } from '~/utils/importAppointmentGuard'
+import { practiceHubClosesVisit, quiroflowKeeps, type KeptReason } from '~/utils/importAppointmentGuard'
 import { practiceHubAppointmentRows, practiceHubPatientNumberMap, practiceHubWallClock, type PHApiAppointment, type PHApiPatient, type PHNamed } from '~/utils/practicehubApiRows'
 import {
   APPOINTMENT_DATE_FIELDS as DATE_FIELDS,
@@ -401,15 +401,21 @@ async function proceedToPreview() {
       diff.map((d) => d.field),
     )
     if (keptReason) {
-      keptRows.push({
-        sourceRow: index + 2,
-        ref: extRef,
-        here: `${new Date(existing.starts_at).toLocaleString()} · ${statusLabel(existing.status)}`,
-        practiceHub: `${start.toLocaleString()} · ${statusLabel(incomingFields.status!)}`,
-        reason: keptReason,
-      })
-      fieldUpdates = {}
-      diff = []
+      // Kept, but closed in PracticeHub: the status still goes through
+      // (practiceHubClosesVisit), and the row is listed as kept only for
+      // whatever else it would have changed.
+      const closes = practiceHubClosesVisit({ status: existing.status, startsAt: existing.starts_at }, incomingFields.status)
+      if (diff.some((d) => !(closes && d.field === 'status'))) {
+        keptRows.push({
+          sourceRow: index + 2,
+          ref: extRef,
+          here: `${new Date(existing.starts_at).toLocaleString()} · ${statusLabel(existing.status)}`,
+          practiceHub: `${start.toLocaleString()} · ${statusLabel(incomingFields.status!)}`,
+          reason: keptReason,
+        })
+      }
+      fieldUpdates = closes ? { status: 'completed' } : {}
+      diff = closes ? diff.filter((d) => d.field === 'status') : []
     }
     // An adopted visit still takes the new id when its fields are kept, so
     // the next run and the ledger import find it.

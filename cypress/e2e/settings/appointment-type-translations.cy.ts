@@ -101,7 +101,8 @@ describe('A service in the booking page\'s language', () => {
         cy.get('[data-cy=type-translation-en-name]').should('have.value', 'Adjustment')
         cy.get('[data-cy=type-translations-outdated]').should('not.exist')
         cy.get('[data-cy=type-name]').clear().type('Ajuste vertebral')
-        cy.get('[data-cy=type-translations-outdated]').should('be.visible')
+        // Typing the name scrolled the page to the top; the note is further down.
+        cy.get('[data-cy=type-translations-outdated]').scrollIntoView().should('be.visible')
         cy.contains('button', 'Save').click()
         cy.contains(/^Saved$/).should('be.visible')
         visitIn(account.accountSlug, 'en')

@@ -2,6 +2,7 @@
 import { formatEur } from '~/utils/billing'
 import type { Tables } from '~/types/database.types'
 import { isReceipt } from '~/utils/paymentReceipts'
+import { cashDifferenceCents, expectedCashCents, parseCountedCents, unpaidForClose, unprocessedForClose } from '~/utils/cashClose'
 
 const emit = defineEmits<{ close: [] }>()
 const supabase = useSupabaseClient()
@@ -23,6 +24,8 @@ const paidByMethod = ref<{ method: string; cents: number }[]>([])
 // Settlements that moved no money this shift: credit spent, debts written off.
 const settledWithoutMoney = ref<{ method: string; cents: number }[]>([])
 const unprocessed = ref<{ appointmentId: string; patientId: string; patientName: string; startsAt: string }[]>([])
+// Charged and still owed: listed apart, not in the way of the close.
+const unpaid = ref<{ appointmentId: string; patientId: string; patientName: string; startsAt: string }[]>([])
 
 const cashPaymentsCents = ref(0)
 const movements = ref<Tables<'cash_movements'>[]>([])
@@ -100,13 +103,18 @@ async function load() {
     // A void receipt was cancelled: it charges nobody anything.
     supabase.from('invoices').select('total_cents').eq('account_id', store.accountId!).neq('status', 'void').gte('created_at', openedAt),
     supabase.from('payments').select('amount_cents, method, invoice_id').eq('account_id', store.accountId!).gte('paid_at', openedAt),
+    // Every visit of the shift that has ended, whatever its status: one nobody
+    // touched is the likeliest to be forgotten (utils/cashClose).
     supabase
       .from('appointments')
-      .select('id, starts_at, patient_id, patients(first_name, last_name)')
+      .select('id, starts_at, ends_at, status, class_session_id, deleted_at, patient_id, patients(first_name, last_name)')
       .eq('account_id', store.accountId!)
-      .eq('status', 'completed')
-      .gte('starts_at', openedAt),
+      .in('status', ['booked', 'completed'])
+      .is('deleted_at', null)
+      .gte('starts_at', openedAt)
+      .lte('ends_at', new Date().toISOString()),
     supabase.from('cash_movements').select('*').eq('account_id', store.accountId!).gte('created_at', openedAt).order('created_at', { ascending: false }),
+    clinicSettings.ensure(),
   ])
 
   invoicedCents.value = (invoices ?? []).reduce((sum, i) => sum + i.total_cents, 0)
@@ -123,24 +131,30 @@ async function load() {
 
   cashPaymentsCents.value = methodTotals.get('cash') ?? 0
 
-  const appointmentIds = (appointments ?? []).map((a) => a.id)
-  const invoiceByAppointment = new Map<string, { status: string }>()
-  if (appointmentIds.length > 0) {
-    const { data: apptInvoices } = await supabase.from('invoices').select('appointment_id, status').in('appointment_id', appointmentIds)
-    // A visit can carry more than one receipt (one voided and raised again).
-    // The one that stands decides, not whichever came back last: paid over
-    // open, and either over void.
-    const weight = (status: string) => (status === 'paid' ? 2 : status === 'void' ? 0 : 1)
-    for (const inv of apptInvoices ?? []) {
-      const seen = inv.appointment_id ? invoiceByAppointment.get(inv.appointment_id) : undefined
-      if (inv.appointment_id && (!seen || weight(inv.status) > weight(seen.status))) invoiceByAppointment.set(inv.appointment_id, { status: inv.status })
-    }
+  const rows = appointments ?? []
+  let visitPayments: Awaited<ReturnType<typeof fetchVisitPayments>> = {}
+  try {
+    visitPayments = await fetchVisitPayments(rows.map((a) => a.id))
+  } catch {
+    // Read failed: every ended visit shows as still to process, which errs
+    // on the side of looking again rather than closing over a forgotten one.
   }
-  unprocessed.value = (appointments ?? [])
-    .filter((a) => {
-      const inv = invoiceByAppointment.get(a.id)
-      return !inv || (inv.status !== 'paid' && inv.status !== 'void')
+  const pending = new Set(unprocessedForClose(rows, visitPayments))
+  const owed = new Set(unpaidForClose(rows, visitPayments))
+  unpaid.value = rows
+    .filter((a) => owed.has(a.id))
+    .map((a) => {
+      const patient = a.patients as unknown as { first_name: string; last_name: string | null } | null
+      return {
+        appointmentId: a.id,
+        patientId: a.patient_id,
+        patientName: patient ? `${patient.first_name} ${patient.last_name ?? ''}`.trim() : t('Unknown patient', 'Paciente desconocido'),
+        startsAt: a.starts_at,
+      }
     })
+    .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
+  unprocessed.value = rows
+    .filter((a) => pending.has(a.id))
     .map((a) => {
       const patient = a.patients as unknown as { first_name: string; last_name: string | null } | null
       return {
@@ -159,32 +173,19 @@ onMounted(load)
 
 const movementsInCents = computed(() => movements.value.filter((m) => m.type === 'cash_in').reduce((s, m) => s + m.amount_cents, 0))
 const movementsOutCents = computed(() => movements.value.filter((m) => m.type === 'cash_out').reduce((s, m) => s + m.amount_cents, 0))
-// The change the drawer started with. A new shift carries the last one's
-// (cash_shift_carry_float); the desk corrects it here when it differs.
-const floatCents = computed(() => shift.value?.opening_float_cents ?? 0)
-const expectedInDrawerCents = computed(() => floatCents.value + cashPaymentsCents.value + movementsInCents.value - movementsOutCents.value)
+// Only today's cash: what came in by cash payments, put in and taken out.
+// The change already in the drawer is not part of it and is not asked for --
+// nobody knows reliably how much was there (utils/cashClose).
+const expectedTodayCents = computed(() => expectedCashCents(cashPaymentsCents.value, movementsInCents.value, movementsOutCents.value))
 
-const editingFloat = ref(false)
-const floatInput = ref('')
-const savingFloat = ref(false)
-function editFloat() {
-  floatInput.value = (floatCents.value / 100).toFixed(2)
-  editingFloat.value = true
-}
-async function saveFloat() {
-  if (!shift.value) return
-  const cents = Math.round((parseFloat(floatInput.value.replace(',', '.')) || 0) * 100)
-  if (cents < 0) return
-  savingFloat.value = true
-  const { data, error: e } = await supabase.from('cash_shifts').update({ opening_float_cents: cents }).eq('id', shift.value.id).select('*').maybeSingle()
-  savingFloat.value = false
-  if (e || !data) {
-    error.value = e?.message ?? t('The change could not be saved.', 'No se ha podido guardar el cambio.')
-    return
-  }
-  shift.value = data
-  editingFloat.value = false
-}
+// The clinic's close rules (calendar gear > De la clínica).
+const clinicSettings = useCalendarClinicSettings(computed(() => store.accountId))
+const countCash = computed(() => clinicSettings.settings.value.countCash)
+const blockedByUnprocessed = computed(() => clinicSettings.settings.value.requiresProcessed && unprocessed.value.length > 0)
+const countedInput = ref('')
+const countedCents = computed(() => parseCountedCents(countedInput.value))
+const differenceCents = computed(() => cashDifferenceCents(countedCents.value, expectedTodayCents.value))
+const { fetchVisitPayments } = useVisitPayments()
 const totalPaidCents = computed(() => paidByMethod.value.reduce((s, m) => s + m.cents, 0))
 
 function fmt(cents: number) {
@@ -201,13 +202,30 @@ async function openShift() {
 
 async function closeShift() {
   if (!shift.value || !store.teamMember) return
+  // Refused here, not only by the disabled button: the visits are re-read on
+  // every open, and a click can come from an old render.
+  if (blockedByUnprocessed.value) return
+  if (countCash.value && countedCents.value === null) {
+    error.value = t('Type the cash you counted first.', 'Escribe primero el efectivo que has contado.')
+    return
+  }
   closing.value = true
-  await supabase
+  const { error: e } = await supabase
     .from('cash_shifts')
-    .update({ closed_at: new Date().toISOString(), closed_by: store.teamMember.id, note: closeNote.value.trim() || null })
+    .update({
+      closed_at: new Date().toISOString(),
+      closed_by: store.teamMember.id,
+      note: closeNote.value.trim() || null,
+      ...(countCash.value ? { counted_cash_cents: countedCents.value, expected_cash_cents: expectedTodayCents.value } : {}),
+    })
     .eq('id', shift.value.id)
   closing.value = false
+  if (e) {
+    error.value = e.message
+    return
+  }
   closeNote.value = ''
+  countedInput.value = ''
   await load()
 }
 
@@ -295,8 +313,9 @@ const fieldId = useId()
           </div>
         </div>
 
-        <div v-if="unprocessed.length > 0" class="mt-3 rounded-ctl border border-warning-border bg-warning-bg p-3 text-xs text-warning-text">
-          <p class="font-medium">{{ unprocessed.length }} {{ unprocessed.length === 1 ? t('completed appointment with no charge recorded this shift:', 'cita completada sin registrar el cargo en este turno:') : t('completed appointments with no charge recorded this shift:', 'citas completadas sin registrar el cargo en este turno:') }}</p>
+        <div v-if="unprocessed.length > 0" class="mt-3 rounded-ctl border border-warning-border bg-warning-bg p-3 text-xs text-warning-text" data-cy="shift-unprocessed">
+          <p class="font-medium">{{ unprocessed.length === 1 ? t('1 visit of today is still unprocessed:', '1 visita de hoy sigue sin procesar:') : t(`${unprocessed.length} visits of today are still unprocessed:`, `${unprocessed.length} visitas de hoy siguen sin procesar:`) }}</p>
+          <p v-if="blockedByUnprocessed" class="mt-0.5">{{ t('The shift closes once they are charged or marked.', 'El turno se podrá cerrar cuando estén cobradas o marcadas.') }}</p>
           <ul class="mt-1.5 space-y-1">
             <li v-for="a in unprocessed" :key="a.appointmentId">
               <NuxtLink :to="`/patients/${a.patientId}?tab=billing`" class="underline hover:text-warning-accent" @click="emit('close')">
@@ -306,24 +325,34 @@ const fieldId = useId()
           </ul>
         </div>
 
-        <div class="mt-4 rounded-ctl bg-surface-subtle p-3 text-sm">
-          <p class="text-xs font-medium uppercase tracking-wide text-ink-faint">{{ t('Cash drawer', 'Caja registradora') }}</p>
-          <form v-if="editingFloat" class="mt-1.5 flex items-center justify-between gap-2 text-ink-muted" @submit.prevent="saveFloat">
-            <label for="shift-float" class="flex-1">{{ t('Change at the start', 'Cambio inicial') }}</label>
-            <input id="shift-float" v-model="floatInput" type="text" inputmode="decimal" class="w-24 rounded-ctl border border-line-control px-2 py-1 text-right text-sm bg-surface text-ink-900" data-cy="shift-float-input" />
-            <button type="submit" :disabled="savingFloat" class="rounded-ctl bg-brand px-2.5 py-1 text-xs font-medium text-brand-on hover:bg-brand-hover disabled:opacity-50" data-cy="shift-float-save">{{ t('Save', 'Guardar') }}</button>
-          </form>
-          <div v-else class="mt-1.5 flex justify-between text-ink-muted">
-            <span>
-              {{ t('Change at the start', 'Cambio inicial') }}
-              <button type="button" class="ml-1 text-xs text-brand-text underline hover:text-brand-text2" data-cy="shift-float-edit" @click="editFloat">{{ t('Edit', 'Editar') }}</button>
-            </span>
-            <span data-cy="shift-float">{{ fmt(floatCents) }}</span>
-          </div>
-          <div class="flex justify-between text-ink-muted"><span>{{ t('Cash payments', 'Pagos en efectivo') }}</span><span>{{ fmt(cashPaymentsCents) }}</span></div>
+        <div v-if="unpaid.length > 0" class="mt-3 rounded-ctl border border-line bg-surface-subtle p-3 text-xs text-ink-700" data-cy="shift-unpaid">
+          <p class="font-medium">{{ unpaid.length === 1 ? t('1 visit charged and not paid yet (does not stop the close):', '1 visita cobrada y sin pagar todavía (no impide cerrar):') : t(`${unpaid.length} visits charged and not paid yet (do not stop the close):`, `${unpaid.length} visitas cobradas y sin pagar todavía (no impiden cerrar):`) }}</p>
+          <ul class="mt-1.5 space-y-1">
+            <li v-for="a in unpaid" :key="a.appointmentId">
+              <NuxtLink :to="`/patients/${a.patientId}?tab=billing`" class="underline hover:text-ink-900" @click="emit('close')">
+                {{ new Date(a.startsAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) }} — {{ a.patientName }}
+              </NuxtLink>
+            </li>
+          </ul>
+        </div>
+
+        <div class="mt-4 rounded-ctl bg-surface-subtle p-3 text-sm" data-cy="shift-cash-today">
+          <p class="text-xs font-medium uppercase tracking-wide text-ink-faint">{{ t("Today's cash", 'Efectivo de hoy') }}</p>
+          <div class="mt-1.5 flex justify-between text-ink-muted"><span>{{ t('Cash payments', 'Pagos en efectivo') }}</span><span>{{ fmt(cashPaymentsCents) }}</span></div>
           <div class="flex justify-between text-ink-muted"><span>{{ t('Cash in', 'Entrada de efectivo') }}</span><span>{{ fmt(movementsInCents) }}</span></div>
           <div class="flex justify-between text-ink-muted"><span>{{ t('Cash out', 'Salida de efectivo') }}</span><span>-{{ fmt(movementsOutCents) }}</span></div>
-          <div class="mt-1.5 flex justify-between border-t border-line pt-1.5 font-semibold text-ink-900"><span>{{ t('Expected in drawer', 'Esperado en caja') }}</span><span data-cy="shift-expected">{{ fmt(expectedInDrawerCents) }}</span></div>
+          <div class="mt-1.5 flex justify-between border-t border-line pt-1.5 font-semibold text-ink-900"><span>{{ t('Should have come in', 'Debería haber entrado') }}</span><span data-cy="shift-expected">{{ fmt(expectedTodayCents) }}</span></div>
+          <template v-if="countCash">
+            <div class="mt-2 flex items-center justify-between gap-2">
+              <label :for="`${fieldId}-counted`" class="font-semibold text-ink-900">{{ t('What you counted', 'Lo que has contado') }}</label>
+              <input :id="`${fieldId}-counted`" v-model="countedInput" type="text" inputmode="decimal" placeholder="0,00" class="w-28 rounded-ctl border border-line-control bg-surface px-2 py-1 text-right font-mono text-sm text-ink-900" data-cy="shift-counted" />
+            </div>
+            <div v-if="differenceCents !== null" class="mt-1.5 flex justify-between font-semibold" :class="differenceCents === 0 ? 'text-success-text' : 'text-danger-text'" data-cy="shift-difference">
+              <span>{{ differenceCents === 0 ? t('It adds up', 'Cuadra') : differenceCents < 0 ? t('Missing', 'Faltan') : t('Over', 'Sobran') }}</span>
+              <span>{{ fmt(Math.abs(differenceCents)) }}</span>
+            </div>
+            <p class="mt-1.5 text-xs text-ink-faint">{{ t('Count only what came in today, not the change that was already in the drawer.', 'Cuenta solo lo que ha entrado hoy, sin el cambio que ya estaba en el cajón.') }}</p>
+          </template>
         </div>
 
         <form class="mt-4 flex flex-wrap items-end gap-2" @submit.prevent="addMovement">
@@ -363,11 +392,12 @@ const fieldId = useId()
           <input :id="`${fieldId}-closeNote`" v-model="closeNote" type="text" :placeholder="t('Optional', 'Opcional')" class="mt-1 w-full rounded-ctl border border-line-control px-2 py-1.5 text-sm bg-surface text-ink-900" />
           <button
             type="button"
-            :disabled="closing"
+            :disabled="closing || blockedByUnprocessed"
             class="mt-2 w-full rounded-ctl bg-ink-900 px-3 py-1.5 text-sm font-medium text-surface hover:bg-ink-700 disabled:opacity-50"
+            data-cy="shift-close"
             @click="closeShift"
           >
-            {{ closing ? t('Closing…', 'Cerrando…') : t('Close Shift', 'Cerrar turno') }}
+            {{ closing ? t('Closing…', 'Cerrando…') : blockedByUnprocessed ? t(`Close Shift · ${unprocessed.length} left`, `Cerrar turno · faltan ${unprocessed.length}`) : t('Close Shift', 'Cerrar turno') }}
           </button>
         </div>
       </template>

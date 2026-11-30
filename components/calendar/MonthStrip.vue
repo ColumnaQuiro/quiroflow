@@ -72,7 +72,7 @@ const summary = computed(() => {
 </script>
 
 <template>
-  <div class="hidden h-11 shrink-0 items-center gap-2 border-b border-line bg-surface pl-2.5 pr-4 lg:flex lg:pr-5" data-cy="calendar-month-strip">
+  <div class="hidden h-11 shrink-0 items-center gap-2 border-b border-line bg-surface pl-2.5 pr-4 md:flex lg:pr-5" data-cy="calendar-month-strip">
     <button type="button" class="flex h-7 w-6 shrink-0 items-center justify-center rounded-ctlSm text-ink-500 hover:bg-surface-subtle" :aria-label="t('Previous month', 'Mes anterior')" @click="emit('shift', -1)">
       <svg width="7" height="11" viewBox="0 0 7 11" fill="none" aria-hidden="true"><path d="M6 1L1 5.5L6 10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
     </button>

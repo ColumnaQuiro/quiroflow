@@ -3,7 +3,7 @@ import { formatEur, formatTime } from '~/utils/billing'
 import type { BusinessHours } from '~/utils/businessHours'
 import { hoursKnownOn, practitionerWindowsOn, withinWindows } from '~/utils/businessHours'
 import { effectiveDuration, type AppointmentTypeOverride } from '~/utils/appointmentOverrides'
-import { hasArrived, isUnconfirmedStage, nextStep, pendingFormsLabel, STAGE_TRACK, trackIndex } from '~/utils/appointmentStage'
+import { hasArrived, isUnconfirmedStage, nextStepWithin, pendingFormsLabel, STAGE_TRACK, trackIndex } from '~/utils/appointmentStage'
 import { matchingMove, parseActivitySummary, type ActivityChange } from '~/utils/appointmentActivity'
 import type { VisitPayment } from '~/utils/visitPayment'
 import type { MoveClash } from '~/utils/moveClash'
@@ -298,6 +298,12 @@ async function commitEdit() {
 }
 
 // --- Stage track and the one next step --------------------------------------
+// Only the steps this clinic marks (calendar gear > De la clínica): a clinic
+// that marks arrival and nothing else sees Confirmada → Llegó → Hecha, and
+// its next-step button goes from "Registrar llegada" straight to charging.
+const clinicSteps = useCalendarClinicSettings(computed(() => store.accountId))
+onMounted(() => void clinicSteps.ensure())
+const flowSteps = computed(() => clinicSteps.settings.value.flowSteps as readonly string[])
 const trackSteps = computed(() => {
   const a = props.appointment
   const idx = Math.max(0, trackIndex(stage.value))
@@ -309,10 +315,10 @@ const trackSteps = computed(() => {
     label: labels[i],
     when: times[i] ? formatTime(times[i]!) : '',
     state: unconfirmed && i === 0 ? 'waiting' : i < idx ? 'done' : i === idx ? 'current' : 'next',
-  }))
+  })).filter((s) => s.key === 'confirmed' || s.key === 'completed' || flowSteps.value.includes(s.key) || s.state === 'current')
 })
 const onTrack = computed(() => stage.value !== 'noshow' && stage.value !== 'cancelled')
-const next = computed(() => nextStep(stage.value))
+const next = computed(() => nextStepWithin(stage.value, flowSteps.value))
 const nextLabel = computed(() => {
   switch (next.value) {
     case 'checkin':

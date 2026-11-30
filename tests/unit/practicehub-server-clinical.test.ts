@@ -9,6 +9,9 @@ import {
   practiceHubContactLogRows,
   practiceHubLogNote,
   practiceHubPreviewTruncate,
+  practiceHubFieldName,
+  practiceHubNoteBlocks,
+  practiceHubNoteTemplate,
 } from '../../utils/practicehubImport/clinical'
 import type { PracticeHubImportContext, PracticeHubSnapshot, PracticeHubStepPlanner } from '../../utils/practicehubImport/types'
 
@@ -360,5 +363,111 @@ describe('the Sticky notes step on the server', () => {
 
   it('a failed read of the patients throws', async () => {
     await expect(planStickyNotes(ctxFor(clinic(), new Set(['patients'])), snapshot())).rejects.toThrow(/patients/)
+  })
+})
+
+// A note written on a "Practitioner" custom form: PracticeHub sends it as
+// type custom_form, one row per field named as the form builder named it.
+describe('a practitioner form note', () => {
+  const formNote = (id = 310) => ({
+    id, patient_id: 11, state: 'draft', type: 'custom_form', appointment_id: 9001, created: '2026-09-01 10:00:00',
+    data: {
+      codes: null,
+      soap_data: [
+        { name: '', label: '', value: '<header name="control-1">CONDICIÓN</header>' },
+        { name: 'textarea-100', label: 'Motivo de la visita', value: 'Dolor <b>lumbar</b>' },
+        { name: 'checkbox-group-200[]', label: 'Estrés físico', value: 'Trabajo sentado' },
+        { name: 'checkbox-group-200[]', label: 'Estrés físico', value: 'Mala postura' },
+        { name: 'radio-group-300', label: 'Parto', value: 'No sé' },
+        { name: 'text-400', label: 'Causa', value: '' },
+        { name: '', label: '', value: '<header name="control-2">EXPLORACIÓN</header>' },
+        { name: 'sketchpad-drawableimage-500', label: '', value: 'sketchpad-drawableimage-999' },
+        { name: 'text-600', label: 'Hombros', value: 'Derecho bajo' },
+      ],
+    },
+  })
+  let n = 0
+  const newId = () => `b${++n}`
+
+  it('becomes blocks: a heading per section, ticked options gathered, the drawing named as missing', () => {
+    n = 0
+    const blocks = practiceHubNoteBlocks(formNote(), t, newId)
+    expect(blocks.map((b) => [b.type, b.label, b.value])).toEqual([
+      ['heading', 'CONDICIÓN', undefined],
+      ['long_text', 'Motivo de la visita', 'Dolor lumbar'],
+      ['choice', 'Estrés físico', ['Trabajo sentado', 'Mala postura']],
+      ['choice', 'Parto', 'No sé'],
+      ['short_text', 'Causa', null],
+      ['heading', 'EXPLORACIÓN', undefined],
+      ['short_text', 'Diagram', 'Drawn in PracticeHub (the drawing is not in its export)'],
+      ['short_text', 'Hombros', 'Derecho bajo'],
+    ])
+  })
+
+  it('is nothing for a note of any other type', () => {
+    expect(practiceHubNoteBlocks({ type: 'simple_soap', data: { soap_data: [{ key: 'S', val: 'x' }] } }, t)).toEqual([])
+  })
+
+  it('finds its template by the field names they share', () => {
+    const templates = [
+      { id: 't-en', name: 'First visit EN', external_fields: ['textarea-900', 'text-901'] },
+      { id: 't-es', name: 'Primera visita', external_fields: ['textarea-100', 'checkbox-group-200', 'text-600'] },
+    ]
+    expect(practiceHubFieldName('checkbox-group-200[]')).toBe('checkbox-group-200')
+    expect(practiceHubNoteTemplate(formNote(), templates)?.id).toBe('t-es')
+    expect(practiceHubNoteTemplate(formNote(), [templates[0]!])).toBeNull()
+  })
+
+  it('goes on its visit with its sections, its template and readable text', async () => {
+    const tables = clinic()
+    tables.note_templates = [{ id: 'nt1', account_id: ACCOUNT, name: 'Primera visita', external_fields: ['textarea-100', 'text-600'] }]
+    const snap = snapshot()
+    snap.lists['/clinical_notes'] = [formNote()]
+    const p = await planTreatmentNotes(ctxFor(tables), snap)
+    expect(await p.apply(noop, never)).toEqual({ written: 1, errors: [] })
+    const [row] = tables.visit_notes!
+    expect(row).toMatchObject({
+      appointment_id: 'a1',
+      external_reference: 'PH-clinicalnote-310',
+      template_id: 'nt1',
+      template_name: 'Primera visita',
+      body: 'CONDICIÓN\nMotivo de la visita: Dolor lumbar\nEstrés físico: Trabajo sentado, Mala postura\nParto: No sé\n\nEXPLORACIÓN\nDiagram: Drawn in PracticeHub (the drawing is not in its export)\nHombros: Derecho bajo',
+    })
+    expect((row!.fields as { type: string }[]).filter((f) => f.type === 'heading')).toHaveLength(2)
+  })
+
+  it('a SOAP note beside it is written as before, with no fields', async () => {
+    const tables = clinic()
+    const snap = snapshot()
+    snap.lists['/clinical_notes'] = [snapshot().lists['/clinical_notes']![0]!, formNote()]
+    await (await planTreatmentNotes(ctxFor(tables), snap)).apply(noop, never)
+    expect(tables.visit_notes!.map((r) => [r.external_reference, r.fields === null])).toEqual([['PH-clinicalnote-301', true], ['PH-clinicalnote-310', false]])
+  })
+
+  it('one already imported as text is given its sections, once; one edited here since is left alone', async () => {
+    const tables = clinic()
+    const asText = practiceHubClinicalNoteText(formNote())
+    tables.visit_notes!.push(
+      { id: 'vn1', account_id: ACCOUNT, appointment_id: 'a1', body: asText, fields: null, external_reference: 'PH-clinicalnote-310' },
+      { id: 'vn2', account_id: ACCOUNT, appointment_id: 'a1', body: 'Rewritten by the clinic', fields: null, external_reference: 'PH-clinicalnote-311' },
+    )
+    const snap = snapshot()
+    snap.lists['/clinical_notes'] = [formNote(310), formNote(311)]
+    const p = await planTreatmentNotes(ctxFor(tables), snap)
+    expect(p.stats.find((s) => s.label === 'Already here, now read section by section')!.value).toBe('1')
+    expect(await p.apply(noop, never)).toEqual({ written: 1, errors: [] })
+    expect(tables.visit_notes!.find((r) => r.id === 'vn1')!.body).toMatch(/^CONDICIÓN\nMotivo de la visita: Dolor lumbar/)
+    expect(Array.isArray(tables.visit_notes!.find((r) => r.id === 'vn1')!.fields)).toBe(true)
+    expect(tables.visit_notes!.find((r) => r.id === 'vn2')).toMatchObject({ body: 'Rewritten by the clinic', fields: null })
+    expect((await planTreatmentNotes(ctxFor(tables), snap)).total).toBe(0)
+  })
+
+  it('a note deleted in PracticeHub is not imported', async () => {
+    const tables = clinic()
+    const snap = snapshot()
+    snap.lists['/clinical_notes'] = [{ ...formNote(), state: 'deleted' }]
+    const p = await planTreatmentNotes(ctxFor(tables), snap)
+    expect(p.total).toBe(0)
+    expect(p.stats.find((s) => s.label === 'Deleted in PracticeHub')!.value).toBe('1')
   })
 })

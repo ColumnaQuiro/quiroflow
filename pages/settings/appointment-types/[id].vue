@@ -6,6 +6,7 @@ import { DURATION_MAX, DURATION_MIN, TYPE_STAGES, centsToInput, parseEurosToCent
 import { receptionistOffersType } from '~/utils/receptionistTypes'
 import type { BusinessHours } from '~/utils/businessHours'
 import type { OnlineBookingWindows } from '~/utils/bookingSlots'
+import { bookingLinkQuery, bookingPageUrl } from '~/utils/bookingLink'
 import { fullWeek, hoursProblems, normalizeHours } from '~/utils/clinicHours'
 
 // One appointment type, everything about it on one page: what used to be the
@@ -179,6 +180,32 @@ async function loadUsage() {
 }
 
 onMounted(load)
+
+// This service's own booking link: what a clinic puts in Google Maps or on a
+// "book a first visit" button. It used to be shown nowhere, and a clinic
+// pasted this settings page's own address into Google Maps instead. The
+// builder in Settings › Online booking makes the rest (a channel, a
+// practitioner). Built in the browser only, from window.location, as that
+// page's links are.
+const config = useRuntimeConfig()
+const browserReady = ref(false)
+onMounted(() => (browserReady.value = true))
+const typeLink = computed(() =>
+  browserReady.value && store.accountSlug ? `${bookingPageUrl(store.accountSlug, config.public.appDomain, window.location)}${bookingLinkQuery({ types: [typeId] })}` : '',
+)
+const typeLinkCopied = ref(false)
+let typeLinkTimer: ReturnType<typeof setTimeout> | undefined
+async function copyTypeLink() {
+  try {
+    await navigator.clipboard.writeText(typeLink.value)
+  } catch {
+    return
+  }
+  typeLinkCopied.value = true
+  clearTimeout(typeLinkTimer)
+  typeLinkTimer = setTimeout(() => (typeLinkCopied.value = false), 2000)
+}
+onBeforeUnmount(() => clearTimeout(typeLinkTimer))
 
 const saved = computed(() => (original.value ? (JSON.parse(original.value) as Form) : null))
 // Numbers compared as text: the form loads them as strings ("30"), and a
@@ -633,6 +660,18 @@ const errorText = 'text-[12.5px] font-semibold text-danger-text'
                 :description="t('It appears on the booking page and in the patient app.', 'Aparece en la página de reservas y en la app de pacientes.')"
               />
               <template v-if="form.online">
+                <div v-if="typeLink" class="flex flex-col gap-1.5 border-t border-line-row pb-3 pt-3" data-cy="type-booking-link">
+                  <strong class="text-[13px] font-semibold text-ink-700">{{ t('Booking link for this service', 'Enlace de reserva de este servicio') }}</strong>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <code class="min-w-0 flex-1 truncate rounded-ctlSm bg-surface-page px-2.5 py-2 font-mono text-[12.5px] text-ink-500" :title="typeLink" data-cy="type-booking-link-url">{{ typeLink }}</code>
+                    <UiBtn class="w-24" data-cy="type-booking-link-copy" @click="copyTypeLink">{{ typeLinkCopied ? t('Copied', 'Copiado') : t('Copy', 'Copiar') }}</UiBtn>
+                  </div>
+                  <span v-if="!saved?.online" :class="hint" data-cy="type-booking-link-unsaved">{{ t('It works once you save this type as bookable online.', 'Funciona cuando guardes este tipo como reservable online.') }}</span>
+                  <span :class="hint">
+                    {{ t('Opens the booking page on this service. For Google Maps, a button on your website or an ad.', 'Abre la página de reservas en este servicio. Para Google Maps, un botón de tu web o un anuncio.') }}
+                    <NuxtLink :to="`/settings/online-booking?type=${typeId}#booking-link-builder`" class="font-semibold text-brand-text hover:underline" data-cy="type-booking-link-builder">{{ t('More options (where it goes, practitioner, language) →', 'Más opciones (dónde va, profesional, idioma) →') }}</NuxtLink>
+                  </span>
+                </div>
                 <label class="flex flex-col gap-1.5 border-t border-line-row pb-3 pt-3 text-[13px] font-semibold text-ink-700">
                   {{ t('Description for patients', 'Descripción para pacientes') }}
                   <textarea

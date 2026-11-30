@@ -11,7 +11,7 @@ import { receptionistSystemBlocks, withTailBreakpoint, type ReceptionistPrompt }
 import { ADD_TO_WAITLIST, ASK_WHY_CANCELLED, BOOK_APPOINTMENT, CANCEL_APPOINTMENT, GIVE_VISIT_TO, OFFER_TIMES, RECORD_CANCELLATION_REASON, STOP_EARLIER_TIME_OFFERS, STOP_FOLLOW_UPS, WRITE_BACK_ON, type OfferDraft, type OfferHints } from '~/server/utils/receptionistBooking'
 import type { OfferedSlot, SlotLanguage } from '~/utils/receptionistConversion'
 import { confirmationInWords, confirmationIsPlain, offerInWords, withOfferLead, wordsMatchOffer, type BookedDetails } from '~/utils/receptionistOffers'
-import { findTypeByName } from '~/utils/receptionistTypes'
+import { findTypeByName, typeForMove } from '~/utils/receptionistTypes'
 import { cleanReply, clockTimes, misstatedVisitNote, misstatedVisitTime, offeredTimeCount, tooManyTimesNote, unbookedClaim, unbookedClaimNote } from '~/utils/receptionistHistory'
 import { colleaguePromise, colleaguePromiseReason, handoverReasonSaysNothing, UNEXPLAINED_HANDOVER_REASON } from '~/utils/receptionistFollowThrough'
 import { contradictingTimes, fullClaimNote, noFreeTimeClaim, onlyClaimNote, onlyFreeTimeClaim, otherFreeTimes, skippedFreeTime, skippedNote, type FreeTimesSource } from '~/utils/receptionistFullClaims'
@@ -76,7 +76,8 @@ const FIND_FREE_TIMES: Anthropic.Tool = {
     properties: {
       from_date: { type: 'string', description: 'First date to look at, as YYYY-MM-DD.' },
       to_date: { type: 'string', description: `Last date, as YYYY-MM-DD, at most ${FREE_TIMES_MAX_DAYS - 1} days after from_date. Leave out to look at one day.` },
-      appointment_type: { type: 'string', description: 'One of the appointment types you can offer, by its exact name. Leave out for all of them.' },
+      appointment_type: { type: 'string', description: 'One of the appointment types you can offer, by its exact name. Leave out for all of them, and leave out when moving a visit (move_visit_on): the times are then for that visit\'s own type.' },
+      move_visit_on: { type: 'string', description: 'When the times are to move a visit they already have: that visit\'s current day and time, as "YYYY-MM-DD HH:MM". The times are then for that visit\'s own type, never a first visit or an offer. Leave out for a new visit.' },
       for_name: {
         type: 'string',
         description: "When the visit is for one of their children, or an adult in their family listed in your instructions, rather than for them: that person's name. Their times are then with that person's own practitioner. Leave out for the person writing.",
@@ -168,6 +169,8 @@ export function freeTimesLookup(
   forWhom: FreeTimesForWhom | null = null,
   // The conversation the times are offered in (loadReceptionistCalendar's offeredTo).
   offeredTo?: string | null,
+  // Their booked visits and those visits' types, for move_visit_on (typeForMove).
+  booked: { appointments: { startsAt: string; typeId: string | null }[]; types: OfferedType[] } | null = null,
 ): FreeTimesLookup {
   return async (input) => {
     const now = new Date()
@@ -185,8 +188,18 @@ export function freeTimesLookup(
       whose = found
     }
 
-    const named = query.typeName ? findTypeByName(whose.types, query.typeName) : null
-    let chosen = query.typeName ? (named ? [named] : []) : whose.types
+    // Moving a visit they have: its own type, whatever was named (typeForMove).
+    const moveOn = typeof (input as { move_visit_on?: unknown } | null)?.move_visit_on === 'string' ? (input as { move_visit_on: string }).move_visit_on.trim() : ''
+    let moving: OfferedType | null = null
+    if (moveOn) {
+      if (forName) return { content: 'move_visit_on is only for a visit of the person writing. Leave it out when looking up times for someone else.', isError: true }
+      const found = typeForMove(moveOn, booked?.appointments ?? [], booked?.types ?? [], timeZone)
+      if ('error' in found) return { content: found.error, isError: true }
+      moving = found.type
+    }
+
+    const named = !moving && query.typeName ? findTypeByName(whose.types, query.typeName) : null
+    let chosen = moving ? [moving] : query.typeName ? (named ? [named] : []) : whose.types
     if (chosen.length === 0) {
       return { content: `"${query.typeName}" is not a type you can offer${forName ? ` ${forName}` : ''}. Use one of: ${whose.types.map((type) => type.name).join(', ')}.`, isError: true }
     }

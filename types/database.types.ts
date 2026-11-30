@@ -319,6 +319,60 @@ export type Database = {
           },
         ]
       }
+      note_templates: {
+        Row: {
+          account_id: string
+          appointment_type_ids: string[]
+          created_at: string
+          created_by: string | null
+          external_fields: string[] | null
+          external_reference: string | null
+          fields: Json
+          id: string
+          name: string
+          updated_at: string
+        }
+        Insert: {
+          account_id: string
+          appointment_type_ids?: string[]
+          created_at?: string
+          created_by?: string | null
+          external_fields?: string[] | null
+          external_reference?: string | null
+          fields?: Json
+          id?: string
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          account_id?: string
+          appointment_type_ids?: string[]
+          created_at?: string
+          created_by?: string | null
+          external_fields?: string[] | null
+          external_reference?: string | null
+          fields?: Json
+          id?: string
+          name?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "note_templates_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "note_templates_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       patient_gocardless_mandates: {
         Row: {
           account_id: string
@@ -1690,7 +1744,10 @@ export type Database = {
           appointment_reminder_enabled: boolean
           appointment_reminder_days_before: number
           appointment_reminder_hours_before: number
+          calendar_flow_steps: string[]
           cancellation_fee_cents: number | null
+          cash_close_count_cash: boolean
+          cash_close_requires_processed: boolean
           clinical_retention_years: number
           created_at: string
           default_phone_country: string
@@ -1825,7 +1882,10 @@ export type Database = {
           appointment_reminder_enabled?: boolean
           appointment_reminder_days_before?: number
           appointment_reminder_hours_before?: number
+          calendar_flow_steps?: string[]
           cancellation_fee_cents?: number | null
+          cash_close_count_cash?: boolean
+          cash_close_requires_processed?: boolean
           clinical_retention_years?: number
           created_at?: string
           earlier_first_visit_offers?: boolean
@@ -1959,7 +2019,10 @@ export type Database = {
           appointment_reminder_enabled?: boolean
           appointment_reminder_days_before?: number
           appointment_reminder_hours_before?: number
+          calendar_flow_steps?: string[]
           cancellation_fee_cents?: number | null
+          cash_close_count_cash?: boolean
+          cash_close_requires_processed?: boolean
           clinical_retention_years?: number
           created_at?: string
           default_phone_country?: string
@@ -3690,6 +3753,8 @@ export type Database = {
           account_id: string
           closed_at: string | null
           closed_by: string | null
+          counted_cash_cents: number | null
+          expected_cash_cents: number | null
           id: string
           note: string | null
           opened_at: string
@@ -3700,6 +3765,8 @@ export type Database = {
           account_id: string
           closed_at?: string | null
           closed_by?: string | null
+          counted_cash_cents?: number | null
+          expected_cash_cents?: number | null
           id?: string
           note?: string | null
           opened_at?: string
@@ -3710,6 +3777,8 @@ export type Database = {
           account_id?: string
           closed_at?: string | null
           closed_by?: string | null
+          counted_cash_cents?: number | null
+          expected_cash_cents?: number | null
           id?: string
           note?: string | null
           opened_at?: string
@@ -10517,7 +10586,10 @@ export type Database = {
           created_at: string
           created_by: string | null
           external_reference: string | null
+          fields: Json | null
           id: string
+          template_id: string | null
+          template_name: string | null
         }
         Insert: {
           account_id: string
@@ -10526,7 +10598,10 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           external_reference?: string | null
+          fields?: Json | null
           id?: string
+          template_id?: string | null
+          template_name?: string | null
         }
         Update: {
           account_id?: string
@@ -10535,9 +10610,19 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           external_reference?: string | null
+          fields?: Json | null
           id?: string
+          template_id?: string | null
+          template_name?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "visit_notes_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "note_templates"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "visit_notes_account_id_fkey"
             columns: ["account_id"]

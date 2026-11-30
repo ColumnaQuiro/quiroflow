@@ -2,7 +2,28 @@
 import type { DocField, DocFieldType } from '../utils/docFields'
 import { patientAttributeMergeToken } from '../utils/patientAttributes'
 
-const props = defineProps<{ fields: DocField[]; mode: 'build' | 'fill' }>()
+// `kind: 'note'` is a visit note template (Settings > Note templates) and the
+// note written on one: the same blocks, but a field is set up by where its
+// answer starts from (a question on a patient form, the last note) rather
+// than by which patient column it fills, and an answer that arrived that way
+// says so until it is changed.
+const props = defineProps<{
+  fields: DocField[]
+  mode: 'build' | 'fill'
+  kind?: 'form' | 'note'
+  /** kind 'note', build mode: the patient-form questions a field can start from. */
+  answerSources?: { key: string; label: string; form: string }[]
+}>()
+const isNote = computed(() => props.kind === 'note')
+const sourcesByForm = computed(() => {
+  const groups = new Map<string, { key: string; label: string }[]>()
+  for (const source of props.answerSources ?? []) {
+    const list = groups.get(source.form)
+    if (list) list.push(source)
+    else groups.set(source.form, [source])
+  }
+  return [...groups].map(([form, options]) => ({ form, options }))
+})
 const emit = defineEmits<{ 'update:fields': [DocField[]] }>()
 const t = useT()
 
@@ -330,7 +351,7 @@ const fieldId = useId()
 
         <div class="mt-2 flex items-center gap-3">
           <select
-            v-if="STATIC_BLOCK_TYPES.includes(field.type)"
+            v-if="STATIC_BLOCK_TYPES.includes(field.type) && !isNote"
             class="rounded border-line-control text-xs text-brand-text"
             @change="
               (e) => {
@@ -346,13 +367,34 @@ const fieldId = useId()
               <option v-for="f in customMergeFields" :key="f.key" :value="f.key">{{ f.label }}</option>
             </optgroup>
           </select>
-          <label v-else class="flex items-center gap-1.5 text-xs text-ink-muted">
+          <label v-else-if="!STATIC_BLOCK_TYPES.includes(field.type) && !isNote" class="flex items-center gap-1.5 text-xs text-ink-muted">
             <input type="checkbox" :checked="field.required" class="rounded border-line-control text-brand-text focus:ring-brand" @change="update(i, { required: ($event.target as HTMLInputElement).checked })" />
             {{ t('Required', 'Obligatorio') }}
           </label>
         </div>
 
-        <div v-if="LINKABLE_FIELD_TYPES.includes(field.type)" class="mt-2">
+        <div v-if="isNote && !STATIC_BLOCK_TYPES.includes(field.type) && field.type !== 'signature'" class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <select
+            v-if="field.type !== 'drawable_image'"
+            :value="field.fillFrom ?? ''"
+            :aria-label="t('Starts from', 'Llega relleno desde')"
+            class="max-w-full rounded border-line-control bg-surface text-xs"
+            :class="field.fillFrom ? 'text-brand-text' : 'text-ink-muted'"
+            data-cy="note-field-fill-from"
+            @change="update(i, { fillFrom: ($event.target as HTMLSelectElement).value || undefined })"
+          >
+            <option value="">{{ t('Starts empty', 'Empieza vacío') }}</option>
+            <optgroup v-for="group in sourcesByForm" :key="group.form" :label="`${t('Patient answered in', 'Lo que el paciente contestó en')}: ${group.form}`">
+              <option v-for="source in group.options" :key="source.key" :value="source.key">{{ source.label }}</option>
+            </optgroup>
+          </select>
+          <label class="flex items-center gap-1.5 text-xs text-ink-muted">
+            <input type="checkbox" :checked="field.remember" class="rounded border-line-control text-brand-text focus:ring-brand" data-cy="note-field-remember" @change="update(i, { remember: ($event.target as HTMLInputElement).checked || undefined })" />
+            {{ t('Start from the last note', 'Recordar de la última nota') }}
+          </label>
+        </div>
+
+        <div v-if="LINKABLE_FIELD_TYPES.includes(field.type) && !isNote" class="mt-2">
           <select
             :value="field.patientField ?? ''"
             class="rounded border-line-control bg-surface text-xs"
@@ -367,6 +409,15 @@ const fieldId = useId()
 
       <!-- Fill mode: answer the block -->
       <div v-else>
+        <p
+          v-if="field.origin"
+          class="mb-1 inline-flex items-center rounded-pill px-2 py-0.5 text-[11.5px] font-semibold"
+          :class="field.origin === 'patient' ? 'bg-warning-bg text-warning-text' : 'bg-chip-bg text-ink-muted'"
+          data-cy="note-field-origin"
+          :data-origin="field.origin"
+        >
+          {{ field.origin === 'patient' ? t('From the patient', 'Del paciente') : t('From the last note', 'De la última nota') }}
+        </p>
         <h2 v-if="field.type === 'heading'" class="text-lg font-semibold text-ink-900">{{ field.label }}</h2>
         <p v-else-if="field.type === 'text'" class="whitespace-pre-wrap text-sm text-ink-700">{{ field.label }}</p>
 

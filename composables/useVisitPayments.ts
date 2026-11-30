@@ -1,5 +1,5 @@
-import { resolveVisitPayment, type VisitPayment } from '~/utils/visitPayment'
-import type { Database } from '~/types/database.types'
+import { resolveVisitPayment, type VisitPayment } from '../utils/visitPayment'
+import type { Database } from '../types/database.types'
 
 // How each of a set of visits was paid for, keyed by appointment id.
 //

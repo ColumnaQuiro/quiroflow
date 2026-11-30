@@ -11,6 +11,7 @@ import { visitMarkerLabel } from '~/utils/carePlanVisitMarkers'
 import { raiseInvoice } from '~/utils/raiseInvoice'
 import { effectivePriceCents } from '~/utils/appointmentOverrides'
 import { orderTypes } from '~/utils/appointmentTypes'
+import { applyCalendarAvisos, CALENDAR_SIZE_SCALE, defaultCalendarView, loadCalendarView, saveCalendarView } from '~/utils/calendarView'
 import { gridEndHour, gridLinearTops, gridOpenHourRange, gridMinuteAt, gridRowsPerHour, gridStackRows, gridStretchedTops, gridYAt, type HourTops } from '~/utils/calendarRows'
 import { onlineBookingBands, type PractitionerDay } from '~/utils/calendarBookingWindows'
 import type { OnlineBookingWindows } from '~/utils/bookingSlots'
@@ -81,8 +82,18 @@ onMounted(() => {
 })
 onUnmounted(() => scrollAreaObserver?.disconnect())
 
-const DAY_HOUR_PX = computed(() => Math.max(DAY_HOUR_PX_MIN, Math.floor((scrollAreaHeight.value - dayHeaderPx.value) / gridHours.value)))
-const WEEK_HOUR_PX = computed(() => Math.max(WEEK_HOUR_PX_MIN, Math.floor((scrollAreaHeight.value - weekHeaderPx.value) / gridHours.value)))
+// The person's own view (the gear's "Tu vista", utils/calendarView): how big
+// a visit is drawn, which flags they want on it, what a click opens. Per
+// browser, read once the page is in the browser, saved on every change.
+const calendarView = reactive(defaultCalendarView())
+onMounted(() => Object.assign(calendarView, loadCalendarView()))
+watch(calendarView, (v) => saveCalendarView({ size: v.size, avisos: { ...v.avisos }, openOn: v.openOn }), { deep: true })
+// Compacta fits most of a working day on a laptop screen, Amplia gives a
+// short visit room for its type and practitioner; Normal is what it was.
+const sizeScale = computed(() => CALENDAR_SIZE_SCALE[calendarView.size])
+
+const DAY_HOUR_PX = computed(() => Math.round(Math.max(DAY_HOUR_PX_MIN, Math.floor((scrollAreaHeight.value - dayHeaderPx.value) / gridHours.value)) * sizeScale.value))
+const WEEK_HOUR_PX = computed(() => Math.round(Math.max(WEEK_HOUR_PX_MIN, Math.floor((scrollAreaHeight.value - weekHeaderPx.value) / gridHours.value)) * sizeScale.value))
 
 // A short appointment's floor only needs to fit one line: below 40px a
 // block collapses to name, stage and money on a single row (utils/
@@ -204,6 +215,7 @@ const SLOT_MIN = computed(() => store.currentClinic?.slot_duration_minutes ?? 30
 // surfacing it directly on the calendar too, where staff actually work
 // through the day, matches PracticeHub's placement.
 const cashShiftOpen = ref(false)
+const clinicSettingsOpen = ref(false)
 // The "Today" drawer: who is in the building (the flow tracker) and the
 // day's numbers. It used to sit, with the mini month, the display switches
 // and the legend, in a permanent 238px column beside the grid; that column
@@ -1278,6 +1290,7 @@ onMounted(async () => {
   // team was still loading -- means the early answer is for the wrong range.
   if (store.currentClinicId !== clinicAtStart) await onClinicChanged()
   else if (rangeKey() !== early) await loadRange()
+  if (typeof route.query.appointment === 'string' && route.query.appointment) await openFromLink(route.query.appointment)
 })
 function rangeKey() {
   return `${viewMode.value}|${toDateKey(anchorDate.value)}|${practitionerFilter.value}`
@@ -1300,6 +1313,63 @@ watch([viewMode, anchorDate, practitionerFilter], () => {
   if (!mounted) return
   loadRange()
 })
+
+// Opening one visit from elsewhere (/calendar?appointment=<id>) -- a row in
+// the patient's Appointments tab. The calendar moves to that visit's clinic,
+// day and a practitioner tab that shows it, then opens its panel once the
+// range holding it has loaded. Closing the panel leaves you on that day.
+const pendingOpenId = ref<string | null>(null)
+async function openFromLink(id: string) {
+  const { data, error } = await supabase
+    .from('appointments')
+    .select('id, clinic_id, practitioner_id, starts_at, class_session_id')
+    .eq('id', id)
+    .is('deleted_at', null)
+    .maybeSingle()
+  if (route.query.appointment !== id) return
+  navigateTo({ query: { ...route.query, appointment: undefined } }, { replace: true })
+  if (error || !data) {
+    if (error) console.error('calendar: linked appointment failed', error)
+    showToast(t('That appointment is no longer in the calendar.', 'Esa cita ya no está en la agenda.'), 'error')
+    return
+  }
+  if (data.clinic_id && data.clinic_id !== store.currentClinicId && store.clinics.some((c) => c.id === data.clinic_id)) {
+    store.setCurrentClinic(data.clinic_id)
+    // The clinic watcher settles its own tab first, so the one chosen below wins.
+    await nextTick()
+  }
+  // Keep the tab in use when it already shows the visit ("everyone", or its
+  // own practitioner); otherwise its practitioner's tab, or everyone's when
+  // that practitioner has no tab here any more.
+  const own = data.practitioner_id ?? UNASSIGNED_PRACTITIONER
+  if (clinicTeamMembers.value.length > 0 && practitionerFilter.value !== ALL_PRACTITIONERS && practitionerFilter.value !== own) {
+    practitionerFilter.value = clinicTeamMembers.value.some((m) => m.id === data.practitioner_id) ? data.practitioner_id! : ALL_PRACTITIONERS
+  }
+  if (viewMode.value === 'month') viewMode.value = 'day'
+  anchorDate.value = new Date(data.starts_at)
+  if (data.class_session_id) {
+    classPanelId.value = data.class_session_id
+    return
+  }
+  pendingOpenId.value = data.id
+  // Lets the watchers above start the range's load before looking for it.
+  await nextTick()
+  openPendingIfLoaded()
+}
+function openPendingIfLoaded() {
+  const id = pendingOpenId.value
+  if (!id || loading.value) return
+  pendingOpenId.value = null
+  const appt = appointments.value.find((a) => a.id === id)
+  if (appt) openEditModal(appt)
+}
+watch(loading, openPendingIfLoaded)
+watch(
+  () => route.query.appointment,
+  (id) => {
+    if (mounted && typeof id === 'string' && id) openFromLink(id)
+  },
+)
 
 // A clinic with no rooms (Settings -> Rooms) has one column a
 // day, and it is not "Unassigned": there is nothing to assign a visit to.
@@ -1678,7 +1748,12 @@ function buildBlockView(appt: AppointmentRow): BlockView {
   // (forms pending, no next visit). The pill says "Eliminada".
   const stage = appt.deleted_at ? 'cancelled' : stageOf(appt)
   const payment = visitPaymentById.value[appt.id] ?? { kind: 'none' as const }
-  return {
+  // The flags this person switched off are dropped before the block decides
+  // what fits. The clinical-note and "moved N times" marks are no longer
+  // drawn on the block at all (the calendar redesign took them off): the note
+  // is the hover card's and the panel's, and a move count said little the
+  // history does not.
+  return applyCalendarAvisos({
     id: appt.id,
     name: `${appt.patients?.first_name ?? ''} ${appt.patients?.last_name ?? ''}`.trim(),
     shortName: shortPatientName(appt.patients?.first_name, appt.patients?.last_name),
@@ -1694,15 +1769,15 @@ function buildBlockView(appt: AppointmentRow): BlockView {
     practitionerName: firstName(appt.team_members?.full_name),
     owesCents: owesCents(appt.patient_id),
     bono: bonoForVisit(payment, packagesByPatient.value[appt.patient_id]),
-    hasNote: !!appt.patients?.sticky_note?.trim(),
+    hasNote: false,
     pendingForms: pendingFormsFlag(stage, appt.starts_at, appt.patients?.pending_forms, now.value),
     redFlags: appt.patients?.red_flags?.trim() || null,
     tags: appt.patients?.tags ?? [],
-    movedCount: movedCountById.value[appt.id] ?? 0,
+    movedCount: 0,
     noNext: needsNextBookingFlag(stage, appt.starts_at, hasFutureAppointment(appt), now.value),
     marker: visitMarkerById.value[appt.id] ?? null,
     practitioner: practitionerFilter.value === ALL_PRACTITIONERS ? practitionerBadgeFor(appt.practitioner_id, appt.team_members) : null,
-  }
+  }, calendarView.avisos)
 }
 
 // The counts' toggle. One at a time: it answers "show me who is X", and
@@ -1735,6 +1810,10 @@ function countsFor(rows: AppointmentRow[]) {
 }
 // The row above the grid covers what the grid shows: the day in Day view,
 // the visible days otherwise.
+// Today's visits still to process, for the footer's "Caja · faltan N": the
+// close waits on them (cash_close_requires_processed), so the desk sees how
+// many are left before opening it.
+const todayUnprocessed = computed(() => countsFor(todayRows.value).counts.unprocessed)
 const rangeCounts = computed(() => {
   const days = viewMode.value === 'day' ? [anchorDate.value] : visibleWeekDays.value
   return countsFor(days.flatMap((d) => appointmentsByDay.value.get(toDateKey(d)) ?? []))
@@ -2806,7 +2885,54 @@ function handleAppointmentClick(appt: AppointmentRow, e?: MouseEvent) {
     if (e && appt.id !== reschedulingAppointment.value.id) pickSlotUnder(e)
     return
   }
+  if (opensCheckout(appt)) {
+    openCheckout(appt)
+    return
+  }
   openEditModal(appt)
+}
+
+// The one-screen checkout (CalendarCheckoutDialog), opened by a click when the
+// person asked for it (gear > "Al pulsar una cita se abre: Salida") and the
+// visit is one there is something to do at the desk for: the patient is in
+// the clinic, or the visit is over and still unprocessed. A visit next week,
+// a done one, a no-show open the full panel as before -- there is nothing to
+// charge on them, and the panel is where they are changed.
+function opensCheckout(appt: AppointmentRow): boolean {
+  if (calendarView.openOn !== 'checkout' || readOnly.value || appt._class || appt._movedFrom || appt.deleted_at) return false
+  if (!can('billing_access')) return false
+  const stage = stageOf(appt)
+  return stage === 'arrived' || stage === 'withp' || stage === 'checkout' || unprocessedOf(appt)
+}
+const checkoutAppointment = ref<AppointmentRow | null>(null)
+function openCheckout(appt: AppointmentRow) {
+  closeHoverCardNow()
+  modalOpen.value = false
+  checkoutAppointment.value = appt
+}
+function checkoutToPanel(tab: 'summary' | 'billing') {
+  const appt = checkoutAppointment.value
+  checkoutAppointment.value = null
+  if (appt) openEditModal(appt, tab)
+}
+function checkoutReschedule(appointmentId: string) {
+  checkoutAppointment.value = null
+  // Their future visit is usually outside the range on screen: read it, then
+  // hand it to the same reschedule mode the panel's "Move" starts.
+  void supabase
+    .from('appointments')
+    .select(APPOINTMENT_SELECT)
+    .eq('id', appointmentId)
+    .maybeSingle()
+    .then(({ data }) => {
+      if (data) startReschedule(data as unknown as AppointmentRow)
+    })
+}
+// A day counts as open for the next visit if anyone works it (the same rule
+// that hatches closed hours on the grid).
+function isOpenDayForCheckout(day: Date): boolean {
+  const w = workingWindowsFor(day)
+  return w === null || w.length > 0
 }
 // The slot of the column a click on a card landed in.
 function pickSlotUnder(e: MouseEvent) {
@@ -3726,15 +3852,16 @@ function showNowLineOn(day: Date) {
           type="button"
           data-cy="calendar-display"
           :aria-expanded="openPop === 'display'"
-          :aria-label="t('Display and key', 'Visualización y leyenda')"
-          :title="t('Display and key', 'Visualización y leyenda')"
+          :aria-label="t('Calendar settings', 'Ajustes del calendario')"
+          :title="t('Calendar settings', 'Ajustes del calendario')"
           class="flex h-8 w-8 items-center justify-center rounded-ctl border touch:h-11 touch:w-11"
           :class="openPop === 'display' ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-500 hover:border-line-controlHover hover:bg-surface-subtle'"
           @click="togglePop('display')"
         >
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2 4.5h7M12.5 4.5H14M2 11.5h1.5M7 11.5h7" /><circle cx="10.7" cy="4.5" r="1.8" /><circle cx="5.3" cy="11.5" r="1.8" /></svg>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
         </button>
-        <div v-if="openPop === 'display'" class="absolute right-0 top-[calc(100%+6px)] z-40 max-h-[calc(100vh-140px)] w-[300px] overflow-y-auto rounded-card border border-line bg-surface p-3.5 shadow-popover" data-cy="calendar-display-panel">
+        <div v-if="openPop === 'display'" class="absolute right-0 top-[calc(100%+6px)] z-40 max-h-[calc(100vh-140px)] w-[320px] overflow-y-auto rounded-card border border-line bg-surface p-3.5 shadow-popover" data-cy="calendar-display-panel">
+          <CalendarViewSettings :model-value="calendarView" @update:model-value="(v) => Object.assign(calendarView, v)" />
           <CalendarDisplayOptions
             :settings="settings"
             :toggles="displayToggles"
@@ -3742,6 +3869,17 @@ function showNowLineOn(day: Date) {
             @toggle="(k) => (settings[k] = !settings[k])"
             @update:stack-mode="(m) => (stackMode = m)"
           />
+          <div class="-mx-3.5 my-3 h-px bg-line-divider" />
+          <button
+            type="button"
+            data-cy="calendar-clinic-settings-open"
+            class="flex h-9 w-full items-center gap-2 rounded-ctl px-2 text-left text-[13px] font-semibold text-ink-700 hover:bg-surface-subtle touch:h-11"
+            @click="openPop = null; clinicSettingsOpen = true"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+            <span class="flex-1">{{ t('Clinic settings', 'De la clínica') }}</span>
+            <span class="text-[12px] font-normal text-ink-faint">{{ t('steps, cash close', 'pasos, cierre de caja') }}</span>
+          </button>
         </div>
       </div>
 
@@ -4147,6 +4285,8 @@ function showNowLineOn(day: Date) {
                         :lead-time="rowsMode"
                         :selected="selectedApptId === appt.id"
                         :dim="isDimmed(appt)"
+                        :size="calendarView.size"
+                        :ring="stageFilter === 'unprocessed' && unprocessedOf(appt) && !isDimmed(appt)"
                         :privacy="settings.privacyMode"
                       />
                       <!-- Rows are one line each whatever the visit's length, so
@@ -4405,6 +4545,8 @@ function showNowLineOn(day: Date) {
                           :height="Math.max(0, apptBox(appt, weekTops, WEEK_MIN_BLOCK_PX).height - 2)"
                           :selected="selectedApptId === appt.id"
                           :dim="isDimmed(appt)"
+                        :size="calendarView.size"
+                        :ring="stageFilter === 'unprocessed' && unprocessedOf(appt) && !isDimmed(appt)"
                           :privacy="settings.privacyMode"
                         />
                         <div
@@ -4557,6 +4699,17 @@ function showNowLineOn(day: Date) {
         </div>
       </template>
       <span class="grow" />
+      <button
+        v-if="can('payments_allocate')"
+        type="button"
+        data-cy="footer-cash"
+        class="flex h-[26px] shrink-0 items-center gap-1.5 rounded-pill border border-line-control bg-surface px-2.5 text-[12.5px] font-semibold text-ink-700 hover:border-line-controlHover touch:h-11"
+        @click="cashShiftOpen = true"
+      >
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /></svg>
+        {{ t('Close the cash', 'Cerrar caja') }}
+        <span v-if="todayUnprocessed > 0" class="font-normal text-warning-text" data-cy="footer-cash-left">· {{ t(`${todayUnprocessed} left`, `faltan ${todayUnprocessed}`) }}</span>
+      </button>
       <NuxtLink
         v-if="!isPhone && takingsRows.length"
         to="/reports/daily-transactions"
@@ -4607,6 +4760,22 @@ function showNowLineOn(day: Date) {
       @reschedule="startReschedule(openAppointment!)"
       @book-next="bookNextFor(openAppointment!)"
     />
+    <LazyCalendarCheckoutDialog
+      v-if="checkoutAppointment"
+      :key="checkoutAppointment.id"
+      :appointment="checkoutAppointment"
+      :owes-cents="owesCents(checkoutAppointment.patient_id)"
+      :day-start-hour="startHour"
+      :day-end-hour="endHour"
+      :step-min="SLOT_MIN"
+      :is-open-day="isOpenDayForCheckout"
+      :read-only="readOnly"
+      @close="checkoutAppointment = null"
+      @changed="reloadAfterChange()"
+      @open-panel="checkoutToPanel"
+      @reschedule="checkoutReschedule"
+    />
+    <LazyCalendarClinicSettingsDialog v-if="clinicSettingsOpen" @close="clinicSettingsOpen = false" />
 
     <LazyCalendarRescheduleConfirmModal
       v-if="pendingReschedule"

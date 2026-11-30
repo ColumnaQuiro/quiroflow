@@ -141,14 +141,16 @@ const heightFor = (i: AgendaItem) => {
       </li>
     </ol>
 
-    <!-- Above the corner, not in it: the app's help launcher already sits there. -->
+    <!-- In the corner of the agenda. It sat 96px up to clear the help
+    launcher, which is gone; and the bottom bar (AppBottomNav) is below the
+    page, not over it, so nothing else needs clearing, the home indicator
+    included. -->
     <button
       v-if="canCreate !== false"
       type="button"
       :aria-label="t('New appointment', 'Nueva cita')"
       data-cy="agenda-new"
-      class="absolute bottom-24 right-4 flex h-14 w-14 items-center justify-center rounded-full bg-brand text-brand-on shadow-popover"
-      style="margin-bottom: env(safe-area-inset-bottom)"
+      class="absolute bottom-4 right-4 flex h-14 w-14 items-center justify-center rounded-full bg-brand text-brand-on shadow-popover"
       @click="emit('create')"
     >
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>

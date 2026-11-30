@@ -701,7 +701,7 @@ const phoneSections = computed(() => sections.value.filter((s) => s.id !== 'acce
     </div>
 
     <!-- Unsaved changes: only "Tú" and "Tu agenda" wait for Guardar -->
-    <div v-if="dirty" role="status" data-cy="account-unsaved" class="fixed inset-x-4 bottom-4 z-40 mx-auto flex max-w-[720px] items-center gap-3 rounded-card bg-ink-900 py-3 pl-5 pr-3 text-surface-page shadow-popover">
+    <div v-if="dirty" role="status" data-cy="account-unsaved" class="fixed inset-x-4 bottom-[calc(1rem+var(--bottom-nav-h,0px))] z-40 mx-auto flex max-w-[720px] items-center gap-3 rounded-card bg-ink-900 py-3 pl-5 pr-3 text-surface-page shadow-popover">
       <span class="flex-1 text-[14px] font-semibold">{{ t('You have unsaved changes', 'Tienes cambios sin guardar') }}</span>
       <button type="button" data-cy="account-discard" class="h-9 touch:h-11 rounded-ctl px-3.5 text-[14px] font-semibold text-surface-page hover:opacity-80" @click="discardProfile">{{ t('Discard', 'Descartar') }}</button>
       <UiBtn variant="primary" data-cy="account-save" :disabled="savingProfile" @click="saveProfile">

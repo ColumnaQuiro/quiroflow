@@ -1,0 +1,36 @@
+// The calendar's gear (the toolbar button that was "Display and key"):
+//
+// - "Tu vista" is the person's own, kept in this browser: Compacta draws each
+//   visit as one line, the name with its flags as coloured stripes.
+// - "De la clínica" is shared and saved on the account: which steps a visit
+//   goes through. A clinic that marks only arrival sees the panel's next step
+//   go from "Check in" straight to charging.
+import { seedVisit } from '../../support/calendar'
+
+describe('The calendar settings', () => {
+  it("draws the visits compact for this person, and saves the clinic's steps", () => {
+    cy.seedStaffAccount().then((account) => {
+      seedVisit(account, null, 'Vista', 'Compacta', 16, 0, {})
+      cy.login(account.email, account.password)
+      cy.visit('/calendar', { onBeforeLoad: (win) => win.localStorage.setItem('quiroflow-calendar-view-mode', 'day') })
+
+      cy.contains('[data-cy=appt-block]', 'Vista Compacta', { timeout: 20000 }).find('[data-size]').should('have.attr', 'data-size', 'normal')
+      cy.clickUntil('[data-cy=calendar-display]', '[data-cy=calendar-display-panel]')
+      cy.get('[data-cy=calendar-size-compact]').click()
+      cy.contains('[data-cy=appt-block]', 'Vista Compacta').find('[data-size]').should('have.attr', 'data-size', 'compact')
+      cy.window().then((win) => expect(JSON.parse(win.localStorage.getItem('quiroflow-calendar-view')!).size).to.eq('compact'))
+
+      // The clinic's steps: an owner turns off "In session" and "To checkout".
+      cy.get('[data-cy=calendar-clinic-settings-open]').click()
+      cy.get('[data-cy=calendar-clinic-settings]').within(() => {
+        cy.get('[data-cy=clinic-step-withp]').should('have.attr', 'aria-pressed', 'true').click()
+        cy.get('[data-cy=clinic-step-withp]').should('have.attr', 'aria-pressed', 'false')
+        cy.get('[data-cy=clinic-step-checkout]').click()
+        cy.get('[data-cy=clinic-step-checkout]').should('have.attr', 'aria-pressed', 'false')
+      })
+      cy.task<{ calendar_flow_steps: string[] }[]>('db:selectRows', { table: 'accounts', columns: 'calendar_flow_steps', match: { id: account.accountId } }).then((rows) => {
+        expect(rows[0]!.calendar_flow_steps).to.deep.equal(['arrived'])
+      })
+    })
+  })
+})

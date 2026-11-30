@@ -6,6 +6,7 @@ import { practitionerHoursAt, practitionerWindowsForDay, withDayHours, type DayH
 import { bookingSlotsForDay, bookingWindowsFor, calendarDateKey, clinicHourOf, clinicTimeLabel, spreadDaySlots, type OnlineBookingWindows } from '~/utils/bookingSlots'
 import { clinicDateOf, DEFAULT_CLINIC_TIMEZONE } from '~/utils/clinicClock'
 import { BOOKING_LANGUAGES, bookingLanguageFromAcceptLanguage, bookingLanguageFromList, bookingLanguageOfTag, type BookingLanguage } from '~/utils/bookingLanguage'
+import { bookingLinkIds, bookingLinkPick, narrowUnlessEmpty } from '~/utils/bookingLink'
 
 definePageMeta({ layout: false })
 
@@ -165,11 +166,37 @@ const info = ref<BookingInfo | null>(null)
 const clinicId = ref('')
 const appointmentTypeId = ref('')
 const teamMemberId = ref('')
-// True once a valid ?type= deep-link has forced the appointment type -- a
-// marketing page linking to one specific offer (e.g. a promo's discounted
-// first visit) shouldn't let the patient switch to some other, unrelated
-// service from the dropdown.
-const typeLockedByQuery = ref(false)
+// --- what this link offers (?clinic=, ?practitioner=, ?type=; utils/bookingLink.ts) ---
+//
+// A clinic's website can put a different widget on each page: one per
+// practitioner, one that only books a first visit. The link narrows what the
+// page offers; an id the page does not know is ignored, and so is a parameter
+// left with none. Read once: this page never navigates.
+const linkClinicIds = bookingLinkIds(route.query.clinic)
+const linkPractitionerIds = bookingLinkIds(route.query.practitioner)
+const linkTypeIds = bookingLinkIds(route.query.type)
+// null is "the link does not choose", not "nobody".
+const linkedPractitionerIds = computed(() => bookingLinkPick(info.value?.team_members ?? [], linkPractitionerIds)?.map((m) => m.id) ?? null)
+// The locations offered: those the link names, and of those, where its
+// practitioners work.
+const offeredClinics = computed(() => {
+  const all = info.value?.clinics ?? []
+  const named = bookingLinkPick(all, linkClinicIds) ?? all
+  const who = linkedPractitionerIds.value
+  if (!who) return named
+  return narrowUnlessEmpty(named, (c) => (info.value?.team_members ?? []).some((m) => who.includes(m.id) && m.clinic_ids.includes(c.id)))
+})
+// The services offered: those the link names, and of those, what its
+// practitioners do. One left is the service, and the list is not shown --
+// a marketing page linking to one offer (a promo's first visit) does not let
+// the patient switch to some other service.
+const offeredTypes = computed(() => {
+  const all = info.value?.appointment_types ?? []
+  const named = bookingLinkPick(all, linkTypeIds) ?? all
+  const who = linkedPractitionerIds.value
+  if (!who) return named
+  return narrowUnlessEmpty(named, (t) => !t.practitioner_ids?.length || t.practitioner_ids.some((id) => who.includes(id)))
+})
 // Sentinel teamMemberId meaning "let the patient skip picking a specific
 // practitioner" -- distinct from bypassPractitioner below (an admin-forced
 // auto-pick with no UI at all). Resolved to a real member id the moment a
@@ -182,9 +209,7 @@ const appointmentType = computed(() => info.value?.appointment_types.find((t) =>
 // The type's description goes in the summary only where no service card showed
 // it: a clinic with one type, or a link that fixes one (?type=). Those links
 // often skip to the date too, so every step's summary carries it.
-const summaryDescription = computed(() =>
-  (info.value?.appointment_types.length ?? 0) > 1 && !typeLockedByQuery.value ? null : (appointmentType.value?.online_description ?? null),
-)
+const summaryDescription = computed(() => (offeredTypes.value.length > 1 ? null : (appointmentType.value?.online_description ?? null)))
 // The week each practitioner works at a location, for those who have one
 // per location (get_practitioner_location_hours). Empty for everybody else.
 const locationHours = ref<{ team_member_id: string; clinic_id: string; business_hours: Record<string, [string, string][]> | null }[]>([])
@@ -224,10 +249,12 @@ const membersHere = computed<BookingTeamMember[]>(() =>
   })),
 )
 const teamMember = computed(() => membersHere.value.find((m) => m.id === teamMemberId.value) ?? null)
-// At the clinic chosen, and doing the type chosen when only some do it.
+// At the clinic chosen, doing the type chosen when only some do it, and
+// among those the link names (?practitioner=) when it names any.
 const availablePractitioners = computed(() => {
   const only = appointmentType.value?.practitioner_ids ?? []
-  return membersHere.value.filter((m) => m.clinic_ids.includes(clinicId.value) && (only.length === 0 || only.includes(m.id)))
+  const linked = linkedPractitionerIds.value
+  return membersHere.value.filter((m) => m.clinic_ids.includes(clinicId.value) && (only.length === 0 || only.includes(m.id)) && (!linked || linked.includes(m.id)))
 })
 const anyPractitionerMode = computed(() => teamMemberId.value === ANY_PRACTITIONER)
 // Every time on this page is the clinic's. Slots used to be built with
@@ -516,7 +543,10 @@ function onClinicChange() {
 // already did before this feature existed.
 const bypassPractitioner = computed(() => !!appointmentType.value?.online_bypass_practitioner)
 watch(appointmentTypeId, () => {
-  if (bypassPractitioner.value) teamMemberId.value = availablePractitioners.value[0]?.id ?? ''
+  // One practitioner left (the type's, or the link's) is no choice: picked,
+  // as at load, so the page moves on rather than waiting on a Continue
+  // button with nobody chosen.
+  if (bypassPractitioner.value || availablePractitioners.value.length === 1) teamMemberId.value = availablePractitioners.value[0]?.id ?? ''
   // Someone picked before the type who does not do it is no longer a choice.
   else if (teamMemberId.value && teamMemberId.value !== ANY_PRACTITIONER && !availablePractitioners.value.some((m) => m.id === teamMemberId.value)) teamMemberId.value = ''
 })
@@ -1294,24 +1324,13 @@ function applyBooking(payload: BookingPayload | null) {
   policy.value = payload.policy
   if (payload.giftsSold) giftOffered.value = true
   dialCode.value = parsed.account.default_phone_country || 'ES'
-  clinicId.value = parsed.clinics[0].id
-  // Marketing pages can deep-link straight into a specific offer (e.g. a
-  // promo page's own appointment type/practitioner) via ?type=&practitioner=
-  // -- falls back to the usual auto-select when absent or invalid.
-  const queryTypeId = typeof route.query.type === 'string' ? route.query.type : null
-  const queryPractitionerId = typeof route.query.practitioner === 'string' ? route.query.practitioner : null
-  if (queryTypeId && parsed.appointment_types.some((t) => t.id === queryTypeId)) {
-    appointmentTypeId.value = queryTypeId
-    typeLockedByQuery.value = true
-  } else if (parsed.appointment_types.length === 1) {
-    appointmentTypeId.value = parsed.appointment_types[0].id
-  }
-  const forClinic = parsed.team_members.filter((m) => m.clinic_ids.includes(clinicId.value))
-  if (queryPractitionerId && forClinic.some((m) => m.id === queryPractitionerId)) {
-    teamMemberId.value = queryPractitionerId
-  } else if (forClinic.length === 1 || bypassPractitioner.value) {
-    teamMemberId.value = forClinic[0]?.id ?? ''
-  }
+  // What the link offers (?clinic=, ?practitioner=, ?type=) is already in
+  // offeredClinics / offeredTypes / availablePractitioners; one of anything
+  // is chosen here, so the page opens past every step that has no choice.
+  clinicId.value = offeredClinics.value[0]?.id ?? parsed.clinics[0].id
+  if (offeredTypes.value.length === 1) appointmentTypeId.value = offeredTypes.value[0].id
+  const forClinic = availablePractitioners.value
+  if (forClinic.length === 1 || bypassPractitioner.value) teamMemberId.value = forClinic[0]?.id ?? ''
   // The calendar opens on the clinic's current month. new Date() alone is the
   // month wherever the code runs -- UTC on the server, the visitor's zone in
   // the browser -- and the two disagree for the first and last hours of every
@@ -1435,19 +1454,19 @@ const LABEL_CLASS = 'block text-sm font-medium text-ink-700'
 
           <div class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
             <div class="min-w-0 space-y-6">
-              <div v-if="info.clinics.length > 1">
+              <div v-if="offeredClinics.length > 1">
                 <label :for="`${fieldId}-clinicId`" :class="LABEL_CLASS">{{ say({ es: 'Clínica', en: 'Clinic', fr: 'Cabinet' }) }}</label>
-                <select :id="`${fieldId}-clinicId`" v-model="clinicId" :class="FIELD_CLASS" class="max-w-md" @change="onClinicChange">
-                  <option v-for="c in info.clinics" :key="c.id" :value="c.id">{{ c.name }}</option>
+                <select :id="`${fieldId}-clinicId`" v-model="clinicId" :class="FIELD_CLASS" class="max-w-md" data-cy="booking-clinic-select" @change="onClinicChange">
+                  <option v-for="c in offeredClinics" :key="c.id" :value="c.id">{{ c.name }}</option>
                 </select>
               </div>
               <!-- Every service in view at once, with its length and price, in
                    place of a dropdown that showed one line and hid the price. -->
-              <div v-if="info.appointment_types.length > 1 && !typeLockedByQuery" role="radiogroup" :aria-labelledby="`${fieldId}-service-label`">
+              <div v-if="offeredTypes.length > 1" role="radiogroup" :aria-labelledby="`${fieldId}-service-label`">
                 <p :id="`${fieldId}-service-label`" class="text-sm font-semibold text-ink-700">{{ say({ es: 'Servicio', en: 'Service', fr: 'Prestation' }) }}</p>
                 <div class="mt-2 grid gap-2.5 sm:grid-cols-2">
                   <button
-                    v-for="ty in info.appointment_types"
+                    v-for="ty in offeredTypes"
                     :key="ty.id"
                     type="button"
                     role="radio"

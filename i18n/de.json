@@ -1,5 +1,7 @@
 {
  "p": {
+  "{0} past appointments are still \"Booked\" and are not in the file. Mark the ones that took place as completed in the calendar.": "{0} vergangene Termine stehen noch auf „Gebucht“ und sind nicht in der Datei. Markieren Sie die stattgefundenen im Kalender als abgeschlossen.",
+  "{0} patients seen in this period have no DNI/NIE on their record; their rows will have it blank.": "{0} in diesem Zeitraum behandelte Patienten haben keine DNI/NIE in ihrer Akte; ihre Zeilen bleiben dort leer.",
   " ({0} from last year)": " ({0} aus dem Vorjahr)",
   " Habits pack sent {0} ({1}).": " Gewohnheitspaket gesendet {0} ({1}).",
   " If not, it goes to {0}.": " Andernfalls geht es an {0}.",
@@ -1709,6 +1711,22 @@
   "Could not check: {0}.": "Konnte nicht geprüft werden: {0}."
  },
  "s": {
+  "All statuses": "Alle Status",
+  "Attended only": "Nur wahrgenommene",
+  "Couldn't generate the export.": "Der Export konnte nicht erstellt werden.",
+  "Export patient and appointment data, or find gaps in patient records worth chasing down": "Exportieren Sie Patienten- und Termindaten oder finden Sie Lücken in den Patientenakten, die es wert sind, nachzugehen",
+  "Appointment Date Range": "Zeitraum der Termine",
+  "Required: the appointments on these days, up to a year": "Erforderlich: die Termine an diesen Tagen, bis zu einem Jahr",
+  "Include cancelled, missed and unmarked appointments": "Abgesagte, versäumte und nicht markierte Termine einbeziehen",
+  "Otherwise only the visits that took place: completed, or checked in.": "Sonst nur die stattgefundenen Besuche: abgeschlossen oder mit erfasster Ankunft.",
+  "Each row: date, patient, DNI/NIE, practitioner and what was charged.": "Jede Zeile: Datum, Patient, DNI/NIE, Behandler und der berechnete Betrag.",
+  "Choose the period first.": "Wählen Sie zuerst den Zeitraum.",
+  "Facturas, IVA and visits for the quarter, in one download": "Rechnungen, MwSt. und Besuche des Quartals in einem Download",
+  "attended": "wahrgenommen",
+  "Every visit that took place, with the patient's name and DNI/NIE, who saw them and what was charged (or the bono it used), in visitas.csv inside the ZIP.": "Jeder stattgefundene Besuch mit Name und DNI/NIE des Patienten, wer ihn behandelt hat und was berechnet wurde (oder welches Paket genutzt wurde), in visitas.csv im ZIP.",
+  "A ZIP with the facturas book (libro registro de facturas expedidas), the IVA summary, the payments and the visits, as CSV files that open in Excel; and, if they want them, the facturas themselves as PDF.": "Ein ZIP mit dem Rechnungsausgangsbuch (libro registro de facturas expedidas), der MwSt.-Übersicht, den Zahlungen und den Besuchen als CSV-Dateien, die sich in Excel öffnen; und auf Wunsch die Rechnungen selbst als PDF.",
+  "Facturas, IVA and visits with DNI for the quarter, in one download.": "Rechnungen, MwSt. und Besuche mit DNI des Quartals in einem Download.",
+  "Patients and appointments as a spreadsheet; patients missing an email, phone or a form.": "Patienten und Termine als Tabelle; Patienten ohne E-Mail, Telefon oder Formular.",
   "Add a condition": "Bedingung hinzufügen",
   "Add a condition to this group": "Dieser Gruppe eine Bedingung hinzufügen",
   "Add an exclusion": "Ausschluss hinzufügen",

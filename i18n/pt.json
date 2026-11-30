@@ -1,5 +1,7 @@
 {
  "p": {
+  "{0} past appointments are still \"Booked\" and are not in the file. Mark the ones that took place as completed in the calendar.": "{0} consultas passadas continuam como «Marcada» e não entram no ficheiro. Marque como concluídas as que se realizaram, na agenda.",
+  "{0} patients seen in this period have no DNI/NIE on their record; their rows will have it blank.": "{0} pacientes atendidos neste período não têm DNI/NIE na ficha; as suas linhas ficarão sem ele.",
   " ({0} from last year)": " ({0} do ano passado)",
   " Habits pack sent {0} ({1}).": " Pacote de hábitos enviado {0} ({1}).",
   " If not, it goes to {0}.": " Caso contrário, passa para {0}.",
@@ -1709,6 +1711,22 @@
   "Could not check: {0}.": "Não foi possível verificar: {0}."
  },
  "s": {
+  "All statuses": "Todos os estados",
+  "Attended only": "Só realizadas",
+  "Couldn't generate the export.": "Não foi possível gerar a exportação.",
+  "Export patient and appointment data, or find gaps in patient records worth chasing down": "Exporte dados de pacientes e consultas, ou encontre lacunas nas fichas que valha a pena resolver",
+  "Appointment Date Range": "Período das consultas",
+  "Required: the appointments on these days, up to a year": "Obrigatório: as consultas desses dias, até um ano",
+  "Include cancelled, missed and unmarked appointments": "Incluir consultas canceladas, faltas e não marcadas",
+  "Otherwise only the visits that took place: completed, or checked in.": "Caso contrário, só as consultas realizadas: concluídas ou com chegada registada.",
+  "Each row: date, patient, DNI/NIE, practitioner and what was charged.": "Cada linha: data, paciente, DNI/NIE, profissional e o valor cobrado.",
+  "Choose the period first.": "Escolha primeiro o período.",
+  "Facturas, IVA and visits for the quarter, in one download": "Faturas, IVA e consultas do trimestre, num só download",
+  "attended": "realizadas",
+  "Every visit that took place, with the patient's name and DNI/NIE, who saw them and what was charged (or the bono it used), in visitas.csv inside the ZIP.": "Cada consulta realizada, com o nome e o DNI/NIE do paciente, quem o atendeu e o valor cobrado (ou o pacote usado), em visitas.csv dentro do ZIP.",
+  "A ZIP with the facturas book (libro registro de facturas expedidas), the IVA summary, the payments and the visits, as CSV files that open in Excel; and, if they want them, the facturas themselves as PDF.": "Um ZIP com o livro de registo de faturas emitidas, o resumo de IVA, os pagamentos e as consultas, em CSV que abrem no Excel; e, se as quiserem, as faturas em PDF.",
+  "Facturas, IVA and visits with DNI for the quarter, in one download.": "Faturas, IVA e consultas com DNI do trimestre, num só download.",
+  "Patients and appointments as a spreadsheet; patients missing an email, phone or a form.": "Pacientes e consultas numa folha de cálculo; pacientes sem email, telefone ou formulário.",
   "Add a condition": "Adicionar uma condição",
   "Add a condition to this group": "Adicionar uma condição a este grupo",
   "Add an exclusion": "Adicionar uma exclusão",

@@ -32,10 +32,14 @@ const supabase = useSupabaseClient()
 const t = useT()
 const logAccess = useAccessLog()
 
-// Only "Patients" actually generates anything today -- the other data types
-// mirror PracticeHub's own dropdown (matching its layout, per the QA
-// request) but aren't wired to real exports yet, so picking one just
-// disables the button rather than pretending to support it.
+// "Patients" and "Appointments" generate a file; the other data types mirror
+// PracticeHub's own dropdown (matching its layout, per the QA request) but
+// aren't wired to real exports yet, so picking one just disables the button
+// rather than pretending to support it. Appointments come from the server
+// (server/api/reports/visits-export), the same rows as visitas.csv in the
+// Gestoría ZIP: name, DNI/NIE, who saw them and, with billing access, what
+// was charged.
+const EXPORTABLE = ['patients', 'appointments']
 const DATA_TYPES = computed(() => [
   { value: 'patients', label: t('Patients', 'Pacientes') },
   { value: 'patient_logs', label: t('Patient Logs', 'Registros de pacientes') },
@@ -215,9 +219,55 @@ onUnmounted(() => {
   for (const e of generatedExports.value) URL.revokeObjectURL(e.blobUrl)
 })
 
+const exportError = ref('')
+const authedFetch = useAuthedFetch()
+// Appointments: every one of the period (with its status), or only the visits that took place.
+const includeAllStatuses = ref(false)
+
+function pushExport(csv: string, filename: string, rowCount: number, filterSummary: string) {
+  const blobUrl = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
+  const a = document.createElement('a')
+  a.href = blobUrl
+  a.download = filename
+  a.click()
+  generatedExports.value.unshift({
+    id: crypto.randomUUID(),
+    dataTypeLabel: DATA_TYPES.value.find((d) => d.value === dataType.value)?.label ?? dataType.value,
+    filterSummary,
+    rowCount,
+    generatedAt: new Date().toISOString(),
+    blobUrl,
+    filename,
+  })
+}
+
+async function generateAppointmentsExport() {
+  if (!dateRange.value) return
+  const { from, to } = dateRange.value
+  const r = await authedFetch<{ csv: string; count: number }>('/api/reports/visits-export', { method: 'POST', body: { from, to, allStatuses: includeAllStatuses.value } })
+  logAccess('export', null, { export: 'appointments', from, to, rows: r.count })
+  pushExport(
+    r.csv,
+    `citas-${from}-a-${to}-${generatedExports.value.length + 1}.csv`,
+    r.count,
+    [dateRangeLabel.value, includeAllStatuses.value ? t('All statuses', 'Todos los estados') : t('Attended only', 'Solo atendidas')].join(' · '),
+  )
+}
+
 const generating = ref(false)
 async function generateExport() {
   generating.value = true
+  exportError.value = ''
+  if (dataType.value === 'appointments') {
+    try {
+      await generateAppointmentsExport()
+    } catch (e: any) {
+      exportError.value = e?.data?.statusMessage ?? t("Couldn't generate the export.", 'No se ha podido generar la exportación.')
+    } finally {
+      generating.value = false
+    }
+    return
+  }
   await ensureBalancesLoaded()
   const rows = matchingPatients.value
   const csv = Papa.unparse(
@@ -238,25 +288,13 @@ async function generateExport() {
       [t('ID', 'ID')]: p.id,
     })),
   )
-  const blob = new Blob([csv], { type: 'text/csv' })
-  const blobUrl = URL.createObjectURL(blob)
-  const filename = `patients-export-${new Date().toISOString().slice(0, 10)}-${generatedExports.value.length + 1}.csv`
-
-  const a = document.createElement('a')
-  a.href = blobUrl
-  a.download = filename
-  a.click()
   logAccess('export', null, { export: 'data_exports', rows: rows.length })
-
-  generatedExports.value.unshift({
-    id: crypto.randomUUID(),
-    dataTypeLabel: DATA_TYPES.value.find((d) => d.value === dataType.value)?.label ?? t('Patients', 'Pacientes'),
-    filterSummary: [dateRange.value ? dateRangeLabel.value : null, ...activeFilterLabels.value].filter(Boolean).join(' · ') || t('All patients', 'Todos los pacientes'),
-    rowCount: rows.length,
-    generatedAt: new Date().toISOString(),
-    blobUrl,
-    filename,
-  })
+  pushExport(
+    csv,
+    `patients-export-${new Date().toISOString().slice(0, 10)}-${generatedExports.value.length + 1}.csv`,
+    rows.length,
+    [dateRange.value ? dateRangeLabel.value : null, ...activeFilterLabels.value].filter(Boolean).join(' · ') || t('All patients', 'Todos los pacientes'),
+  )
   generating.value = false
 }
 
@@ -278,7 +316,7 @@ const fieldId = useId()
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Data Exports', 'Exportaciones de datos')" :meta="t('Export patient data, or find gaps in patient records worth chasing down', 'Exporta datos de pacientes o encuentra huecos en los registros que merezca la pena resolver')">
+    <PageHeader :title="t('Data Exports', 'Exportaciones de datos')" :meta="t('Export patient and appointment data, or find gaps in patient records worth chasing down', 'Exporta datos de pacientes y citas, o encuentra huecos en los registros que merezca la pena resolver')">
       <div class="flex items-center gap-3">
         <ReportsBackLink />
         <ReportsPdfButton :target="pdfRoot" :title="t('Data Exports', 'Exportaciones de datos')" />
@@ -299,16 +337,23 @@ const fieldId = useId()
 
           <div class="mt-4">
             <label :for="`${fieldId}-dataType`" class="block text-[12.5px] font-medium text-ink-600">{{ t('Data Type', 'Tipo de datos') }}</label>
-            <select :id="`${fieldId}-dataType`" v-model="dataType" class="mt-1 h-9 w-full max-w-xs rounded-ctl border border-line-control bg-surface px-3 text-[13px] text-ink-900 focus:border-brand focus:outline-none touch:h-11">
+            <select :id="`${fieldId}-dataType`" v-model="dataType" data-cy="data-export-type" class="mt-1 h-9 w-full max-w-xs rounded-ctl border border-line-control bg-surface px-3 text-[13px] text-ink-900 focus:border-brand focus:outline-none touch:h-11">
               <option v-for="dt in DATA_TYPES" :key="dt.value" :value="dt.value">{{ dt.label }}</option>
             </select>
-            <p v-if="dataType !== 'patients'" class="mt-1 text-[12px] text-warning-text">{{ t("This data type isn't available to export yet.", 'Este tipo de datos todavía no se puede exportar.') }}</p>
+            <p v-if="!EXPORTABLE.includes(dataType)" class="mt-1 text-[12px] text-warning-text">{{ t("This data type isn't available to export yet.", 'Este tipo de datos todavía no se puede exportar.') }}</p>
           </div>
 
           <div ref="dateRangeRoot" class="relative mt-4 max-w-xs">
-            <label class="block text-[12.5px] font-medium text-ink-600">{{ t('Created Date Range', 'Periodo de creación') }}</label>
-            <p class="mt-0.5 text-[11.5px] text-ink-faint2">{{ t('Filters by the created date of each patient', 'Filtra por la fecha de creación de cada paciente') }}</p>
+            <template v-if="dataType === 'appointments'">
+              <label class="block text-[12.5px] font-medium text-ink-600">{{ t('Appointment Date Range', 'Periodo de las citas') }}</label>
+              <p class="mt-0.5 text-[11.5px] text-ink-faint2">{{ t('Required: the appointments on these days, up to a year', 'Obligatorio: las citas de esos días, hasta un año') }}</p>
+            </template>
+            <template v-else>
+              <label class="block text-[12.5px] font-medium text-ink-600">{{ t('Created Date Range', 'Periodo de creación') }}</label>
+              <p class="mt-0.5 text-[11.5px] text-ink-faint2">{{ t('Filters by the created date of each patient', 'Filtra por la fecha de creación de cada paciente') }}</p>
+            </template>
             <button
+              data-cy="data-export-range"
               type="button"
               class="mt-1 flex h-9 w-full items-center justify-between rounded-ctl border border-line-control bg-surface px-3 text-[13px] text-ink-700 hover:border-line-controlHover touch:h-11"
               @click="dateRangeOpen = !dateRangeOpen"
@@ -350,7 +395,16 @@ const fieldId = useId()
             </div>
           </div>
 
-          <div class="mt-5 border-t border-line-divider pt-4">
+          <div v-if="dataType === 'appointments'" class="mt-5 border-t border-line-divider pt-4">
+            <p class="text-[12.5px] font-medium text-ink-600">{{ t('Filters', 'Filtros') }}</p>
+            <label class="mt-2 flex items-center gap-2 text-[13px] text-ink-700">
+              <input v-model="includeAllStatuses" type="checkbox" class="h-4 w-4 rounded border-line-control text-brand focus:ring-brand" data-cy="data-export-all-statuses" />
+              {{ t('Include cancelled, missed and unmarked appointments', 'Incluir citas canceladas, no asistidas y sin marcar') }}
+            </label>
+            <p class="mt-1 text-[11.5px] text-ink-faint2">{{ t('Otherwise only the visits that took place: completed, or checked in.', 'Si no, solo las visitas que se hicieron: completadas o con llegada registrada.') }}</p>
+          </div>
+
+          <div v-else class="mt-5 border-t border-line-divider pt-4">
             <p class="text-[12.5px] font-medium text-ink-600">{{ t('Filters', 'Filtros') }}</p>
             <div class="mt-2 grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
               <label class="flex items-center gap-2 text-[13px] text-ink-700">
@@ -388,8 +442,10 @@ const fieldId = useId()
           </div>
 
           <div class="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-line-divider pt-4">
-            <p class="text-[12.5px] text-ink-muted2">{{ t(`${matchingPatients.length} patient${matchingPatients.length === 1 ? '' : 's'} match${matchingPatients.length === 1 ? 'es' : ''} right now`, `${matchingPatients.length} paciente${matchingPatients.length === 1 ? '' : 's'} coincide${matchingPatients.length === 1 ? '' : 'n'} ahora mismo`) }}</p>
-            <UiBtn variant="primary" :disabled="dataType !== 'patients' || generating" @click="generateExport">{{ generating ? t('Generating…', 'Generando…') : t('Generate Export', 'Generar exportación') }}</UiBtn>
+            <p v-if="exportError" role="alert" class="text-[12.5px] text-danger-text">{{ exportError }}</p>
+            <p v-else-if="dataType === 'appointments'" class="text-[12.5px] text-ink-muted2">{{ dateRange ? t('Each row: date, patient, DNI/NIE, practitioner and what was charged.', 'Cada fila: fecha, paciente, DNI/NIE, profesional y lo cobrado.') : t('Choose the period first.', 'Elige primero el periodo.') }}</p>
+            <p v-else class="text-[12.5px] text-ink-muted2">{{ t(`${matchingPatients.length} patient${matchingPatients.length === 1 ? '' : 's'} match${matchingPatients.length === 1 ? 'es' : ''} right now`, `${matchingPatients.length} paciente${matchingPatients.length === 1 ? '' : 's'} coincide${matchingPatients.length === 1 ? '' : 'n'} ahora mismo`) }}</p>
+            <UiBtn variant="primary" :disabled="!EXPORTABLE.includes(dataType) || (dataType === 'appointments' && !dateRange) || generating" data-cy="data-export-generate" @click="generateExport">{{ generating ? t('Generating…', 'Generando…') : t('Generate Export', 'Generar exportación') }}</UiBtn>
           </div>
         </div>
 

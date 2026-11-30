@@ -82,6 +82,10 @@ export interface LadderInput {
   /** The money label as it will print ("Debe 45,00 €"). */
   owesText?: string
   bonoText?: string
+  /** The person's order for the optional flags beside the name (the gear's
+   *  "Avisos en la cita", utils/calendarView): where only one fits, the one
+   *  they put first gets the room. Unlisted flags keep ranks 6 then 6½. */
+  flagOrder?: readonly string[]
 }
 
 export interface Ladder {
@@ -273,10 +277,25 @@ export function blockLadder(input: LadderInput): Ladder {
   if (compact && input.owes) line1 -= owesPx + GAP_PX
   const marker = !!input.marker
   if (marker) line1 -= MARKER_PX + GAP_PX
-  const forms = !!input.forms && line1 >= FORMS_PX + GAP_PX
-  if (forms) line1 -= FORMS_PX + GAP_PX
-  const noNext = input.noNext && line1 >= NO_NEXT_PX + GAP_PX
-  if (noNext) line1 -= NO_NEXT_PX + GAP_PX
+  // Forms and "no next visit" in the person's order (6 and 6½ by default):
+  // the one they put first takes the room when only one fits.
+  let forms = false
+  let noNext = false
+  const optional: { key: 'forms' | 'noNext'; want: boolean; px: number }[] = [
+    { key: 'forms', want: !!input.forms, px: FORMS_PX },
+    { key: 'noNext', want: input.noNext, px: NO_NEXT_PX },
+  ]
+  const rank = (k: string) => {
+    const i = input.flagOrder?.indexOf(k) ?? -1
+    return i === -1 ? Number.MAX_SAFE_INTEGER : i
+  }
+  if (input.flagOrder?.length) optional.sort((a, b) => rank(a.key) - rank(b.key))
+  for (const f of optional) {
+    if (!f.want || line1 < f.px + GAP_PX) continue
+    line1 -= f.px + GAP_PX
+    if (f.key === 'forms') forms = true
+    else noNext = true
+  }
   const note = input.note && line1 >= NOTE_PX + GAP_PX
 
   if (compact) {

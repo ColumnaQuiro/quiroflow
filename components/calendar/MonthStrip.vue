@@ -9,7 +9,7 @@
 // the patient stays marked when the pointer leaves the visit, so it can move
 // up here to read them, until another visit is hovered or the × clears it.
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   /** Any day of the month to draw. */
   month: Date
   /** The first and last day the grid shows. */
@@ -22,7 +22,10 @@ const props = defineProps<{
   markedState: 'ready' | 'loading' | 'failed'
   /** The calendar's privacy mode: the name is blurred as on the blocks. */
   privacy?: boolean
-}>()
+  /** Hovering a visit marks its patient here (the person's "Marcar los días
+   *  del paciente", utils/calendarView). Off, the hint that says so goes too. */
+  markOnHover?: boolean
+}>(), { privacy: false, markOnHover: true })
 const emit = defineEmits<{ pick: [day: Date]; shift: [months: -1 | 1]; clear: [] }>()
 
 const t = useT()
@@ -117,6 +120,6 @@ const summary = computed(() => {
         <UiCloseIcon />
       </button>
     </div>
-    <span v-else class="hidden shrink-0 text-[12px] text-ink-muted xl:inline">{{ t('Hover a visit to see the days that patient comes', 'Pasa el ratón por una cita para ver qué días viene ese paciente') }}</span>
+    <span v-else-if="markOnHover" class="hidden shrink-0 text-[12px] text-ink-muted xl:inline">{{ t('Hover a visit to see the days that patient comes', 'Pasa el ratón por una cita para ver qué días viene ese paciente') }}</span>
   </div>
 </template>

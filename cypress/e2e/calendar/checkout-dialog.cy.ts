@@ -32,7 +32,7 @@ describe('The one-screen checkout', () => {
           cy.get('[data-cy=checkout-dialog]').within(() => {
             cy.get('[data-cy=checkout-money]', { timeout: 15000 }).should('have.attr', 'aria-checked', 'true')
             // No visit after today: the first free time is proposed and ticked.
-            cy.get('[data-cy=checkout-slot-0]').should('have.attr', 'aria-checked', 'true')
+            cy.get('[data-cy=checkout-slot][data-state=picked]').should('have.length', 1).and('have.attr', 'aria-checked', 'true')
             cy.get('[data-cy=checkout-dialog-primary]').should('contain', 'Charge').and('contain', 'book').click()
           })
           cy.get('[data-cy=checkout-dialog]', { timeout: 20000 }).should('not.exist')

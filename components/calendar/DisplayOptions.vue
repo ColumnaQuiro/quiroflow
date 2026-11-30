@@ -2,9 +2,9 @@
 import type { AppointmentStage } from '~/utils/appointmentStage'
 import { STAGE_TONE, STAGE_TONE_CLASS } from '~/composables/useAppointmentStage'
 
-// How the calendar draws itself, and what its marks mean. Opened from the
-// toolbar's sliders button on a tablet or a computer, and inside the "Today"
-// drawer on a phone. It used to be two cards in a permanent 238px column
+// How the calendar draws itself, and what its marks mean, inside the "Today"
+// drawer on a phone. On a tablet or a computer the same switches are in the
+// calendar's settings panel (CalendarSettingsPanel). It used to be two cards in a permanent 238px column
 // beside the grid; nobody reads a legend all day, so it no longer costs the
 // grid that width.
 
@@ -108,20 +108,8 @@ const modes = computed(() => [
         {{ t('Red flags on the record', 'Señales rojas en la ficha') }}
       </li>
       <li class="flex items-center gap-2">
-        <span class="flex w-4 shrink-0 justify-center text-brand-text"><CalendarVisitMarkerIcon /></span>
-        {{ t('Care plan re-exam', 'Revisión del plan de tratamiento') }}
-      </li>
-      <li class="flex items-center gap-2">
         <span class="flex w-4 shrink-0 justify-center text-warning-text"><CalendarBlockIcon kind="forms" /></span>
         {{ t('Forms not completed', 'Formularios sin completar') }}
-      </li>
-      <li class="flex items-center gap-2">
-        <span class="flex w-4 shrink-0 justify-center text-warning-accent"><CalendarBlockIcon kind="note" /></span>
-        {{ t('Clinical note', 'Nota clínica') }}
-      </li>
-      <li class="flex items-center gap-2">
-        <span class="flex w-4 shrink-0 justify-center text-ink-muted"><CalendarBlockIcon kind="moved" /></span>
-        {{ t('Moved before (times)', 'Movida antes (veces)') }}
       </li>
     </ul>
   </div>

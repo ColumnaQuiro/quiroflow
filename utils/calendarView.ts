@@ -39,10 +39,6 @@ export type CalendarAviso = 'forms' | 'noNext' | 'bonoEnding'
 const AVISO_DEFAULTS: Record<CalendarAviso, boolean> = { forms: true, noNext: true, bonoEnding: true }
 export const CALENDAR_AVISOS = Object.keys(AVISO_DEFAULTS) as readonly CalendarAviso[]
 
-/** What a click on a visit opens: the one-screen checkout, or the visit's
- *  full panel (summary, billing, history). */
-export type CalendarOpenOn = 'checkout' | 'panel'
-
 export interface CalendarViewPrefs {
   size: CalendarSize
   /** Which of the optional flags are on. */
@@ -51,7 +47,6 @@ export interface CalendarViewPrefs {
    *  of them, the first ones show and the rest are counted in "+N". Always
    *  every flag, once each. */
   avisoOrder: CalendarAviso[]
-  openOn: CalendarOpenOn
   /** The red line at the current time. */
   nowLine: boolean
   /** Hovering a visit marks that patient's days in the month strip, and
@@ -65,8 +60,26 @@ export interface CalendarViewPrefs {
 
 export const CALENDAR_VIEW_KEY = 'quiroflow-calendar-view'
 
+/**
+ * A click on a visit always opens its salida (CalendarCheckoutDialog) -- there
+ * is no setting for it any more; the full panel is a button inside it. The
+ * one exception is the e2e suite, whose specs were written against the panel:
+ * cypress/support/e2e.ts stores this key so a click lands there directly.
+ * Nothing in the app sets it. (It used to be a gear option, "Al pulsar una
+ * cita se abre", stored in the view above; a stored "panel" from then is
+ * ignored, so nobody stays stuck on the panel.)
+ */
+export const CALENDAR_CLICK_OPENS_PANEL_KEY = 'quiroflow-calendar-click-opens-panel'
+export function clickOpensPanel(): boolean {
+  try {
+    return localStorage.getItem(CALENDAR_CLICK_OPENS_PANEL_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
 export function defaultCalendarView(): CalendarViewPrefs {
-  return { size: 'normal', avisos: { ...AVISO_DEFAULTS }, avisoOrder: [...CALENDAR_AVISOS], openOn: 'checkout', nowLine: true, markPatientDays: true, hiddenCounts: [] }
+  return { size: 'normal', avisos: { ...AVISO_DEFAULTS }, avisoOrder: [...CALENDAR_AVISOS], nowLine: true, markPatientDays: true, hiddenCounts: [] }
 }
 
 /** A stored order made whole: known flags once each, in the order stored,
@@ -88,7 +101,6 @@ export function parseCalendarView(raw: unknown): CalendarViewPrefs {
   if (!raw || typeof raw !== 'object') return out
   const r = raw as Record<string, unknown>
   if (typeof r.size === 'string' && (CALENDAR_SIZES as readonly string[]).includes(r.size)) out.size = r.size as CalendarSize
-  if (r.openOn === 'checkout' || r.openOn === 'panel') out.openOn = r.openOn
   if (r.avisos && typeof r.avisos === 'object') {
     for (const k of CALENDAR_AVISOS) {
       const v = (r.avisos as Record<string, unknown>)[k]

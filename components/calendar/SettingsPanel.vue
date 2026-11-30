@@ -3,7 +3,7 @@ import type { BlockView } from './AppointmentBlock.vue'
 import type { DisplayKey } from './DisplayOptions.vue'
 import { STAGE_TONE, STAGE_TONE_CLASS } from '../../composables/useAppointmentStage'
 import { STAGE_FILTERS, type StageFilter } from '../../utils/appointmentStage'
-import { applyCalendarAvisos, defaultCalendarView, type CalendarAviso, type CalendarOpenOn, type CalendarSize, type CalendarViewPrefs } from '../../utils/calendarView'
+import { applyCalendarAvisos, defaultCalendarView, type CalendarAviso, type CalendarSize, type CalendarViewPrefs } from '../../utils/calendarView'
 
 // "Ajustes del calendario": the calendar's gear, as one panel over the grid.
 //
@@ -181,10 +181,6 @@ function onHandleKey(e: KeyboardEvent, k: CalendarAviso) {
 const stackModes = computed(() => [
   { key: 'columns' as const, label: t('Columns', 'Columnas') },
   { key: 'rows' as const, label: t('Rows', 'Filas') },
-])
-const openOptions = computed<{ key: CalendarOpenOn; label: string }[]>(() => [
-  { key: 'checkout', label: t('Checkout (charge and book next)', 'Salida (cobrar y reservar)') },
-  { key: 'panel', label: t('The full visit', 'La cita completa') },
 ])
 const capitalise = (s: string) => s.charAt(0).toLocaleUpperCase('es') + s.slice(1)
 const counts = computed(() => STAGE_FILTERS.map((f) => ({ key: f, label: capitalise(filterLabel(f)), on: !props.modelValue.hiddenCounts.includes(f) })))
@@ -377,19 +373,6 @@ function resetView() {
                 </button>
               </div>
             </div>
-
-            <label class="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1.5">
-              <span class="flex-1 text-[13px] text-ink-700">{{ t('A click on a visit opens', 'Al pulsar una cita se abre') }}</span>
-              <select
-                :value="modelValue.openOn"
-                data-cy="calendar-open-on"
-                class="h-8 min-w-[150px] rounded-ctl border border-line-control bg-surface px-2 text-[12.5px] text-ink-700 focus:border-brand focus:outline-none touch:h-11"
-                @change="set({ openOn: ($event.target as HTMLSelectElement).value as CalendarOpenOn })"
-              >
-                <option v-for="o in openOptions" :key="o.key" :value="o.key">{{ o.label }}</option>
-              </select>
-            </label>
-            <p class="mb-1 text-[11.5px] leading-snug text-ink-muted">{{ t('Checkout only opens for a patient in the clinic or a visit left unprocessed; the rest open in full.', 'La salida se abre solo con el paciente en la clínica o una visita sin procesar; el resto se abren completas.') }}</p>
 
             <button
               type="button"

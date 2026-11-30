@@ -12,7 +12,7 @@ import { visitMarkerLabel } from '~/utils/carePlanVisitMarkers'
 import { raiseInvoice } from '~/utils/raiseInvoice'
 import { effectivePriceCents } from '~/utils/appointmentOverrides'
 import { orderTypes } from '~/utils/appointmentTypes'
-import { applyCalendarAvisos, CALENDAR_SIZE_SCALE, defaultCalendarView, loadCalendarView, saveCalendarView } from '~/utils/calendarView'
+import { applyCalendarAvisos, CALENDAR_SIZE_SCALE, clickOpensPanel, defaultCalendarView, loadCalendarView, saveCalendarView } from '~/utils/calendarView'
 import { gridEndHour, gridLinearTops, gridOpenHourRange, gridMinuteAt, gridRowsPerHour, gridStackRows, gridStretchedTops, gridYAt, type HourTops } from '~/utils/calendarRows'
 import { onlineBookingBands, type PractitionerDay } from '~/utils/calendarBookingWindows'
 import type { OnlineBookingWindows } from '~/utils/bookingSlots'
@@ -3134,17 +3134,16 @@ function handleAppointmentClick(appt: AppointmentRow, e?: MouseEvent) {
   openEditModal(appt)
 }
 
-// The one-screen checkout (CalendarCheckoutDialog), opened by a click when the
-// person asked for it (gear > "Al pulsar una cita se abre: Salida") and the
-// visit is one there is something to do at the desk for: the patient is in
-// the clinic, or the visit is over and still unprocessed. A visit next week,
-// a done one, a no-show open the full panel as before -- there is nothing to
-// charge on them, and the panel is where they are changed.
+// A click on a visit opens its salida (CalendarCheckoutDialog, canvas B2),
+// whatever its stage: it is where the desk checks the patient in or charges
+// them, as the clinic's steps say (salidaLeadsWith), and books the next one.
+// The full panel is a button inside it. Not for a class, the ghost of a moved
+// visit or a deleted one (the panel is where those are read or restored), nor
+// for someone who cannot take payments or is only looking (read-only).
 function opensCheckout(appt: AppointmentRow): boolean {
-  if (calendarView.openOn !== 'checkout' || readOnly.value || appt._class || appt._movedFrom || appt.deleted_at) return false
-  if (!can('billing_access')) return false
-  const stage = stageOf(appt)
-  return stage === 'arrived' || stage === 'withp' || stage === 'checkout' || unprocessedOf(appt)
+  if (readOnly.value || appt._class || appt._movedFrom || appt.deleted_at) return false
+  if (!can('billing_access') || clickOpensPanel()) return false
+  return true
 }
 const checkoutAppointment = ref<AppointmentRow | null>(null)
 function openCheckout(appt: AppointmentRow) {
@@ -4123,7 +4122,7 @@ function showNowLineOn(day: Date) {
           aria-haspopup="dialog"
           :aria-label="t('Calendar settings', 'Ajustes del calendario')"
           :title="t('Calendar settings', 'Ajustes del calendario')"
-          class="flex h-8 w-8 items-center justify-center rounded-ctl border touch:h-11 touch:w-11"
+          class="flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl border touch:h-11 touch:w-11"
           :class="settingsPanelOpen ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-500 hover:border-line-controlHover hover:bg-surface-subtle'"
           @click="openPop = null; settingsPanelOpen = true"
         >
@@ -5092,6 +5091,8 @@ function showNowLineOn(day: Date) {
       :key="checkoutAppointment.id"
       :appointment="checkoutAppointment"
       :owes-cents="owesCents(checkoutAppointment.patient_id)"
+      :stage="stageOf(checkoutAppointment)"
+      :flow-steps="clinicCal.settings.value.flowSteps"
       :day-start-hour="startHour"
       :day-end-hour="endHour"
       :step-min="SLOT_MIN"

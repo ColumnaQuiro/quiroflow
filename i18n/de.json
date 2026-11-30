@@ -12041,6 +12041,9 @@
   "In other languages": "In anderen Sprachen",
   "Translating…": "Wird übersetzt…",
   "For patients who see the booking page in English or French. Translated with AI when you save; if one does not sound right, correct it here.": "Für Patienten, die die Buchungsseite auf Englisch oder Französisch sehen. Beim Speichern wird mit KI übersetzt; wenn etwas nicht passt, korrigiere es hier.",
-  "You changed the name or description: saving translates it again.": "Du hast den Namen oder die Beschreibung geändert: Beim Speichern wird neu übersetzt."
+  "You changed the name or description: saving translates it again.": "Du hast den Namen oder die Beschreibung geändert: Beim Speichern wird neu übersetzt.",
+  "Optional steps: you can charge without marking any": "Optionale Schritte: Sie können kassieren, ohne einen zu markieren",
+  "Mark arrived": "Ankunft markieren",
+  "Marked as arrived.": "Ankunft markiert."
  }
 }

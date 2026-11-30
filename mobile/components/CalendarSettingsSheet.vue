@@ -137,7 +137,6 @@ function toggleCounter(k: StageFilter) {
   const hidden = props.view.hiddenCounts.includes(k) ? props.view.hiddenCounts.filter((x) => x !== k) : [...props.view.hiddenCounts, k]
   set({ hiddenCounts: hidden })
 }
-const openOnLabel = computed(() => (props.view.openOn === 'checkout' ? t('Checkout (charge)', 'Salida (cobro)') : t('The visit', 'La cita')))
 
 // -- De la clínica ---------------------------------------------------------------------
 const { settings, ensure, save } = useCalendarClinicSettings(computed(() => props.accountId))
@@ -292,18 +291,10 @@ const row = 'flex min-h-12 w-full items-center gap-2.5 border-b border-line-row 
             <span class="flex-1">{{ t('Privacy mode: names as initials', 'Modo privacidad: nombres como iniciales') }}</span>
             <AppToggleKnob :on="privacy" />
           </button>
-          <button type="button" :class="row" data-cy="agenda-settings-counters" @click="page = 'counters'">
+          <button type="button" :class="row" class="border-b-0" data-cy="agenda-settings-counters" @click="page = 'counters'">
             <span class="flex-1">{{ t("The day's counters", 'Contadores del día') }}</span>
             <span class="text-[13px] text-ink-muted">{{ countersOn }} ›</span>
           </button>
-          <label :class="row" class="relative border-b-0">
-            <span class="flex-1">{{ t('Tapping a visit opens', 'Al tocar una cita se abre') }}</span>
-            <span class="text-[13px] text-ink-muted">{{ openOnLabel }} ›</span>
-            <select :value="view.openOn" class="absolute inset-0 h-full w-full cursor-pointer opacity-0" :aria-label="t('Tapping a visit opens', 'Al tocar una cita se abre')" data-cy="agenda-settings-open-on" @change="set({ openOn: ($event.target as HTMLSelectElement).value as CalendarViewPrefs['openOn'] })">
-              <option value="checkout">{{ t('Checkout (charge), when they are in or it is unprocessed', 'Salida (cobro), si está en clínica o sin procesar') }}</option>
-              <option value="panel">{{ t('The visit', 'La cita') }}</option>
-            </select>
-          </label>
 
           <button v-if="canSteps || canCash" type="button" class="mx-3 mt-3.5 flex min-h-14 w-[calc(100%-1.5rem)] items-center gap-3 rounded-card bg-surface-subtle px-3.5 py-2.5 text-left" data-cy="agenda-settings-clinic" @click="page = 'clinic'">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-ink-muted" aria-hidden="true"><path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6" /></svg>

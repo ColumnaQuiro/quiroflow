@@ -801,15 +801,14 @@ function open(a: Appointment) {
   else if (panelWide.value) selectedId.value = a.id
   else navigateTo(`/calendar/${a.id}`)
 }
-// The checkout sheet (VisitCheckoutSheet, design E3), opened by a tap when the
-// person asked for it (gear > "Al tocar una cita se abre": Salida) and there is
-// something to do at the desk: the patient is in the clinic, or the visit is
-// over and still unprocessed. The web calendar's own rule (opensCheckout in
-// pages/calendar.vue). Anything else opens the visit, as before.
+// The salida sheet (VisitCheckoutSheet, design E3), opened by a tap on any
+// visit: it checks the patient in or charges them, as the clinic's steps say
+// (salidaLeadsWith), and books the next one; the full visit is its name at
+// the top. The web calendar's own rule (opensCheckout in pages/calendar.vue).
+// Not for someone who cannot take payments or is only looking: they get the
+// visit, as before.
 function opensCheckout(a: Appointment): boolean {
-  if (calendarView.openOn !== 'checkout' || readOnly.value || a._class || !can('billing_access')) return false
-  const s = stageOf(a)
-  return s === 'arrived' || s === 'withp' || s === 'checkout' || unprocessedOf(a)
+  return !readOnly.value && !a._class && can('billing_access')
 }
 const checkoutFor = ref<Appointment | null>(null)
 async function afterCheckout(message: string) {

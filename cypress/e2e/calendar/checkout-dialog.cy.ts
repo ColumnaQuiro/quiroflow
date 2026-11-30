@@ -4,7 +4,7 @@
 // (open, check in, process, book next, book).
 //
 // The suite pins clicks to the full panel (cypress/support/e2e.ts); this spec
-// asks for the checkout, as a person does from the calendar's gear.
+// takes the app's own behaviour, where every click opens the salida.
 import { seedVisit } from '../../support/calendar'
 
 // Checked in ten minutes ago: in the clinic now, whatever hour the suite runs.
@@ -12,6 +12,23 @@ function tenMinutesAgo(): string {
   const startOfToday = new Date()
   startOfToday.setHours(0, 0, 0, 0)
   return new Date(Math.max(startOfToday.getTime(), Date.now() - 10 * 60000)).toISOString()
+}
+
+// Five minutes ago, or midnight: today and not over, whatever hour the suite runs.
+function justStarted(): string {
+  const startOfToday = new Date()
+  startOfToday.setHours(0, 0, 0, 0)
+  return new Date(Math.max(startOfToday.getTime(), Date.now() - 5 * 60000)).toISOString()
+}
+
+function openSalida(name: string) {
+  cy.visit('/calendar', {
+    onBeforeLoad: (win) => {
+      win.localStorage.setItem('quiroflow-calendar-view-mode', 'day')
+      win.localStorage.setItem('quiroflow-calendar-click-opens-panel', '0')
+    },
+  })
+  cy.contains('[data-cy=appt-block]', name, { timeout: 20000 }).click()
 }
 
 describe('The one-screen checkout', () => {
@@ -24,7 +41,7 @@ describe('The one-screen checkout', () => {
           cy.visit('/calendar', {
             onBeforeLoad: (win) => {
               win.localStorage.setItem('quiroflow-calendar-view-mode', 'day')
-              win.localStorage.setItem('quiroflow-calendar-view', JSON.stringify({ openOn: 'checkout' }))
+              win.localStorage.setItem('quiroflow-calendar-click-opens-panel', '0')
             },
           })
           cy.contains('[data-cy=appt-block]', 'Salida Rapida', { timeout: 20000 }).click()
@@ -47,6 +64,43 @@ describe('The one-screen checkout', () => {
             const next = visits.find((v) => v.status === 'booked')!
             expect(new Date(next.starts_at).getTime(), 'the next visit is ahead').to.be.greaterThan(Date.now())
           })
+        })
+      })
+    })
+  })
+  // A clinic that checks patients in: a visit nobody has marked opens with
+  // "Marcar llegada" as the main button, the charge beside it.
+  it('leads with check-in where the clinic marks arrivals', () => {
+    cy.seedStaffAccount().then((account) => {
+      seedVisit(account, null, 'Llega', 'Ahora', 10, 0, { startsAt: justStarted(), durationMinutes: 45 }).then(({ appointmentId }) => {
+        cy.login(account.email, account.password)
+        openSalida('Llega Ahora')
+        cy.get('[data-cy=checkout-dialog]').within(() => {
+          cy.get('[data-cy=checkout-dialog-charge]').should('be.visible')
+          cy.get('[data-cy=checkout-dialog-primary]').should('not.exist')
+          cy.get('[data-cy=checkout-dialog-checkin]').should('contain', 'Mark arrived').click()
+        })
+        cy.get('[data-cy=checkout-dialog]', { timeout: 20000 }).should('not.exist')
+        cy.task<{ checked_in_at: string | null }[]>('db:selectRows', { table: 'appointments', columns: 'checked_in_at', match: { id: appointmentId } }).then((rows) => {
+          expect(rows[0]!.checked_in_at, 'checked in').to.be.a('string')
+        })
+      })
+    })
+  })
+
+  // One that does not: the same visit leads with the charge, and arrival is
+  // not offered as a step at all.
+  it('leads with the charge where the clinic does not check in', () => {
+    cy.seedStaffAccount().then((account) => {
+      cy.task('db:updateRows', { table: 'accounts', values: { calendar_flow_steps: ['checkout'] }, match: { id: account.accountId } })
+      seedVisit(account, null, 'Paga', 'Directo', 10, 0, { startsAt: justStarted(), durationMinutes: 45 }).then(() => {
+        cy.login(account.email, account.password)
+        openSalida('Paga Directo')
+        cy.get('[data-cy=checkout-dialog]').within(() => {
+          cy.get('[data-cy=checkout-dialog-primary]', { timeout: 15000 }).should('be.visible')
+          cy.get('[data-cy=checkout-dialog-checkin]').should('not.exist')
+          cy.get('[data-cy=checkout-step-arrived]').should('not.exist')
+          cy.get('[data-cy=checkout-step-checkout]').should('exist')
         })
       })
     })

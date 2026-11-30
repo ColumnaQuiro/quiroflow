@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { salidaLeadsWith, type AppointmentStage } from '../../utils/appointmentStage'
 import { formatEur, formatTime } from '../../utils/billing'
 import { carePlanCadenceLabel, carePlanGapDays, type PlanCadence } from '../../utils/carePlanCadence'
 import { markerForVisit, visitMarkerLabel, type CarePlanVisitMarker } from '../../utils/carePlanVisitMarkers'
@@ -18,10 +19,14 @@ import { findFreeSlots, firstClash, type Busy } from '../../utils/freeSlots'
 // The footer button does what is ticked in one press -- "Cobrar con bono y
 // reservar lun 7 · 11:20" -- where the panel took five: open, check in,
 // process, book next, book. "Solo cobrar" beside it charges and books
-// nothing. The steps before it (arrived, in session) are the clinic's choice
-// and none is needed: charging is what says the patient came
-// (utils/completeVisit). Anything that does not fit here -- extra services,
-// a split payment, the visit's history -- is one click away in the full panel.
+// nothing. The steps before it (arrived, in session, to checkout) are the
+// clinic's choice (accounts.calendar_flow_steps): only the ones it marks are
+// drawn, each a press to mark, and none is needed -- charging is what says
+// the patient came (utils/completeVisit). Where the clinic checks patients in
+// and this one has not been, the main button is "Marcar llegada" instead and
+// the charge sits beside it (salidaLeadsWith). Every visit opens here, so
+// anything that does not fit -- a split payment, the visit's history, moving
+// or cancelling it -- is one click away in the full panel.
 
 export interface CheckoutAppointment {
   id: string
@@ -32,6 +37,8 @@ export interface CheckoutAppointment {
   checked_in_at: string | null
   /** When they went in with the practitioner (the flow's "Consulta"), if that step was marked. */
   flow_with_practitioner_at?: string | null
+  /** When they were sent to pay (the flow's "Pasa a cobro"), if that step was marked. */
+  flow_checkout_at?: string | null
   room_id: string | null
   practitioner_id: string | null
   appointment_type_id: string | null
@@ -44,6 +51,10 @@ const props = defineProps<{
   appointment: CheckoutAppointment
   /** The patient's whole unpaid balance (patient_live_balances). */
   owesCents: number
+  /** Where the visit is (utils/appointmentStage), as the grid draws it. */
+  stage: AppointmentStage
+  /** The in-clinic steps this clinic marks (accounts.calendar_flow_steps). */
+  flowSteps: readonly string[]
   /** The calendar's visible hours and slot size, for proposing the next visit. */
   dayStartHour: number
   dayEndHour: number
@@ -88,6 +99,75 @@ const subtitleWhen = computed(() => {
   return `${a.value.appointment_types?.name ?? t('Appointment', 'Cita')} ${sameDay(start, new Date()) ? t('today', 'hoy') : slotDay(start)}`
 })
 const subtitleWhere = computed(() => [roomName.value, a.value.team_members?.full_name].filter(Boolean) as string[])
+
+// ---- The clinic's steps -------------------------------------------------
+// Marked here, they hold until the calendar reloads, so the pill shows its
+// time at once.
+type FlowStep = 'arrived' | 'withp' | 'checkout'
+const FLOW_FIELD = { arrived: 'checked_in_at', withp: 'flow_with_practitioner_at', checkout: 'flow_checkout_at' } as const
+const markedNow = ref<Partial<Record<FlowStep, string>>>({})
+function markedAt(step: FlowStep): string | null {
+  return markedNow.value[step] ?? a.value[FLOW_FIELD[step]] ?? null
+}
+const steps = computed(() =>
+  (['arrived', 'withp', 'checkout'] as const)
+    .filter((k) => props.flowSteps.includes(k))
+    .map((k) => ({
+      key: k,
+      label: k === 'arrived' ? t('Arrived', 'Llegó') : k === 'withp' ? t('In session', 'Consulta') : t('To checkout', 'Pasa a cobro'),
+      at: markedAt(k),
+    })),
+)
+const isToday = computed(() => sameDay(new Date(a.value.starts_at), new Date()))
+// Marking is for a visit today that is still open: done or missed, there is
+// nothing left to mark, and another day's would be a time that never happened.
+const canMark = computed(() => !props.readOnly && isToday.value && !charged.value && ['pending', 'online', 'resched', 'confirmed', 'arrived', 'withp', 'checkout'].includes(props.stage))
+const leadsWithCheckin = computed(() => !markedAt('arrived') && !charged.value && salidaLeadsWith(props.stage, props.flowSteps, a.value.starts_at, a.value.ends_at) === 'checkin')
+
+async function mark(step: FlowStep): Promise<boolean> {
+  if (!canMark.value || markedAt(step)) return false
+  const at = new Date().toISOString()
+  const { data, error: err } = await supabase
+    .from('appointments')
+    .update(step === 'arrived' ? { checked_in_at: at } : step === 'withp' ? { flow_with_practitioner_at: at } : { flow_checkout_at: at })
+    .eq('id', a.value.id)
+    .is(FLOW_FIELD[step], null)
+    .select('id')
+  if (err) {
+    error.value = err.message
+    return false
+  }
+  // No row: someone marked it first. The reload shows their time; the
+  // automations already ran for them.
+  if (data?.length) {
+    markedNow.value = { ...markedNow.value, [step]: at }
+    if (step === 'arrived') fire('appointment.checked_in', { patientId: a.value.patient_id, appointmentId: a.value.id })
+  }
+  emit('changed')
+  return true
+}
+const marking = ref(false)
+async function markStep(step: FlowStep) {
+  if (marking.value) return
+  marking.value = true
+  error.value = ''
+  try {
+    await mark(step)
+  } finally {
+    marking.value = false
+  }
+}
+/** The desk's "Marcar llegada": the patient is in, and the salida closes until they come out. */
+async function checkIn() {
+  if (busy.value) return
+  marking.value = true
+  error.value = ''
+  try {
+    if (await mark('arrived')) emit('close')
+  } finally {
+    marking.value = false
+  }
+}
 
 // ---- Cobro -------------------------------------------------------------
 const checkout = ref<{ process: () => Promise<boolean>; offered: boolean; canProcess: boolean; summary: string; busy: boolean } | null>(null)
@@ -380,7 +460,7 @@ const primaryLabel = computed(() => (working.value ? t('Working…', 'Un momento
 // The second button only when it does something the first does not: charge
 // (or sell) while a next visit is ticked, and book nothing.
 const chargeOnlyOffered = computed(() => (willCharge.value || willRenew.value) && willBook.value)
-const busy = computed(() => working.value || !!checkout.value?.busy || !!pending.value?.busy)
+const busy = computed(() => working.value || marking.value || !!checkout.value?.busy || !!pending.value?.busy)
 
 async function bookNext(start: Date): Promise<boolean> {
   const end = new Date(start.getTime() + durationMin.value * 60000)
@@ -473,11 +553,22 @@ function onKeydown(e: KeyboardEvent) {
             </template>
           </p>
         </div>
-        <!-- The flow's steps, for the record: neither is needed to charge. -->
-        <div class="flex flex-wrap items-center gap-1.5 text-[12px] text-ink-muted" :title="t('Optional steps: you can charge without marking either', 'Pasos opcionales: se puede cobrar sin marcar ninguno')" data-cy="checkout-dialog-steps">
+        <!-- The clinic's steps, each a press to mark: none is needed to charge. -->
+        <div v-if="steps.length" class="flex flex-wrap items-center gap-1.5 text-[12px] text-ink-muted" :title="t('Optional steps: you can charge without marking any', 'Pasos opcionales: se puede cobrar sin marcar ninguno')" data-cy="checkout-dialog-steps">
           <span>{{ t('Optional:', 'Opcional:') }}</span>
-          <UiPill>{{ t('Arrived', 'Llegó') }} <span class="font-mono">{{ a.checked_in_at ? formatTime(a.checked_in_at) : '—' }}</span></UiPill>
-          <UiPill>{{ t('In session', 'Consulta') }} <span class="font-mono">{{ a.flow_with_practitioner_at ? formatTime(a.flow_with_practitioner_at) : '—' }}</span></UiPill>
+          <template v-for="st in steps" :key="st.key">
+            <UiPill v-if="st.at || !canMark" :data-cy="`checkout-step-${st.key}`">{{ st.label }} <span class="font-mono">{{ st.at ? formatTime(st.at) : '—' }}</span></UiPill>
+            <button
+              v-else
+              type="button"
+              class="inline-flex h-7 items-center gap-1 rounded-pill border border-dashed border-line-control px-2.5 text-[12px] font-semibold text-ink-700 hover:border-brand hover:bg-brand-tint hover:text-brand-text disabled:opacity-60 touch:h-11"
+              :disabled="busy"
+              :data-cy="`checkout-step-${st.key}`"
+              @click="markStep(st.key)"
+            >
+              + {{ st.label }}
+            </button>
+          </template>
           <span class="hidden lg:inline">· {{ t('you can charge without marking them', 'se puede cobrar sin marcarlos') }}</span>
         </div>
         <NuxtLink :to="`/patients/${a.patient_id}`" class="inline-flex h-8 shrink-0 items-center rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-medium text-ink-700 hover:border-line-controlHover" data-cy="checkout-dialog-chart">
@@ -624,16 +715,33 @@ function onKeydown(e: KeyboardEvent) {
         <button type="button" class="h-10 rounded-ctl px-3 text-[13px] font-semibold text-ink-muted hover:bg-surface-subtle" data-cy="checkout-dialog-panel" @click="emit('openPanel', 'summary')">{{ t('Open the full visit', 'Ver la cita completa') }}</button>
         <p v-if="error" role="alert" class="min-w-0 flex-1 text-[13px] text-danger-text" data-cy="checkout-dialog-error">{{ error }}</p>
         <span v-else class="flex-1" />
-        <UiBtn v-if="chargeOnlyOffered" class="!h-10" :disabled="busy" data-cy="checkout-dialog-charge-only" @click="run(false)">{{ t('Charge only', 'Solo cobrar') }}</UiBtn>
-        <button
-          type="button"
-          class="flex h-11 items-center rounded-ctl bg-brand px-5 text-[14px] font-bold text-brand-on hover:bg-brand-hover disabled:opacity-60"
-          :disabled="busy"
-          data-cy="checkout-dialog-primary"
-          @click="run(true)"
-        >
-          {{ primaryLabel }}
-        </button>
+        <template v-if="leadsWithCheckin">
+          <!-- The clinic checks patients in and this one has not been: that
+               leads, and the charge waits beside it for when they come out
+               (or for now, if they pay first). -->
+          <UiBtn class="!h-10" :disabled="busy" data-cy="checkout-dialog-charge" @click="run(true)">{{ primaryLabel }}</UiBtn>
+          <button
+            type="button"
+            class="flex h-11 items-center rounded-ctl bg-brand px-5 text-[14px] font-bold text-brand-on hover:bg-brand-hover disabled:opacity-60"
+            :disabled="busy"
+            data-cy="checkout-dialog-checkin"
+            @click="checkIn"
+          >
+            {{ marking ? t('Working…', 'Un momento…') : t('Mark arrived', 'Marcar llegada') }}
+          </button>
+        </template>
+        <template v-else>
+          <UiBtn v-if="chargeOnlyOffered" class="!h-10" :disabled="busy" data-cy="checkout-dialog-charge-only" @click="run(false)">{{ t('Charge only', 'Solo cobrar') }}</UiBtn>
+          <button
+            type="button"
+            class="flex h-11 items-center rounded-ctl bg-brand px-5 text-[14px] font-bold text-brand-on hover:bg-brand-hover disabled:opacity-60"
+            :disabled="busy"
+            data-cy="checkout-dialog-primary"
+            @click="run(true)"
+          >
+            {{ primaryLabel }}
+          </button>
+        </template>
       </footer>
     </section>
   </div>

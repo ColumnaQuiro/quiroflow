@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { applyCalendarAvisos, CALENDAR_AVISOS, defaultCalendarView, normaliseAvisoOrder, parseCalendarView } from '../../utils/calendarView'
 import { blockLadder } from '../../utils/appointmentBlock'
 import { cashDifferenceCents, expectedCashCents, parseCountedCents, unpaidForClose, unprocessedForClose } from '../../utils/cashClose'
-import { nextStepWithin } from '../../utils/appointmentStage'
+import { nextStepWithin, salidaLeadsWith } from '../../utils/appointmentStage'
 import type { BlockView } from '../../components/calendar/AppointmentBlock.vue'
 
 // The calendar → checkout redesign's rules, pinned without a browser: one
@@ -24,8 +24,11 @@ describe("one person's calendar view (utils/calendarView)", () => {
 
   it('reads a view saved before the order, the now-line and the counts existed', () => {
     // What the first version of the gear stored.
+    // Its "Al pulsar una cita se abre" (openOn) is gone: a stored "panel" is
+    // ignored, so every click opens the salida.
     const old = parseCalendarView({ size: 'wide', avisos: { forms: false, noNext: true }, openOn: 'panel' })
-    expect(old).toEqual({ ...defaultCalendarView(), size: 'wide', openOn: 'panel', avisos: { forms: false, noNext: true, bonoEnding: true } })
+    expect(old).toEqual({ ...defaultCalendarView(), size: 'wide', avisos: { forms: false, noNext: true, bonoEnding: true } })
+    expect(old).not.toHaveProperty('openOn')
   })
 
   it('keeps a stored order, drops what it does not know, and adds what it is missing', () => {
@@ -141,5 +144,33 @@ describe('closing the cash (utils/cashClose)', () => {
     expect(parseCountedCents('1.234,50')).toBe(123450)
     expect(parseCountedCents(' ')).toBeNull()
     expect(parseCountedCents('abc')).toBeNull()
+  })
+})
+
+describe('what the salida leads with (salidaLeadsWith)', () => {
+  const now = new Date(2026, 10, 30, 11, 10)
+  const at = (h: number, m: number, day = 30) => new Date(2026, 10, day, h, m)
+  const ALL = ['arrived', 'withp', 'checkout']
+
+  it('leads with check-in for a visit today, not over, nobody has marked, where the clinic checks in', () => {
+    expect(salidaLeadsWith('confirmed', ALL, at(11, 0), at(11, 30), now)).toBe('checkin')
+    expect(salidaLeadsWith('pending', ['arrived'], at(12, 0), at(12, 30), now)).toBe('checkin')
+  })
+
+  it('leads with the charge where the clinic does not check in', () => {
+    expect(salidaLeadsWith('confirmed', ['withp', 'checkout'], at(11, 0), at(11, 30), now)).toBe('charge')
+    expect(salidaLeadsWith('confirmed', [], at(11, 0), at(11, 30), now)).toBe('charge')
+  })
+
+  it('leads with the charge once they are in, whatever step comes next', () => {
+    expect(salidaLeadsWith('arrived', ALL, at(11, 0), at(11, 30), now)).toBe('charge')
+    expect(salidaLeadsWith('withp', ALL, at(11, 0), at(11, 30), now)).toBe('charge')
+    expect(salidaLeadsWith('checkout', ALL, at(11, 0), at(11, 30), now)).toBe('charge')
+  })
+
+  it('leads with the charge for a visit that is over or on another day', () => {
+    expect(salidaLeadsWith('confirmed', ALL, at(10, 0), at(10, 30), now)).toBe('charge')
+    expect(salidaLeadsWith('confirmed', ALL, at(11, 0, 29), at(11, 30, 29), now)).toBe('charge')
+    expect(salidaLeadsWith('confirmed', ALL, at(11, 0, 31), at(11, 30, 31), now)).toBe('charge')
   })
 })

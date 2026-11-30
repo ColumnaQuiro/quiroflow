@@ -112,7 +112,7 @@ const allGroups = computed<{ label: string; items: Item[] }[]>(() => [
     label: t('Data', 'Datos'),
     items: [
       { to: '/reports/facturas', label: t('Issued facturas', 'Facturas emitidas'), description: t('Every factura issued in a period, with base, IVA and total.', 'Todas las facturas emitidas en un periodo, con base, IVA y total.') },
-      { to: '/reports/gestoria', label: t('Accountant', 'Gestoría'), description: t('Facturas and IVA for the quarter, in one download.', 'Facturas e IVA del trimestre, en una descarga.') },
+      { to: '/reports/gestoria', label: t('Accountant', 'Gestoría'), description: t('Facturas, IVA and visits with DNI for the quarter, in one download.', 'Facturas, IVA y visitas con DNI del trimestre, en una descarga.') },
       { to: '/reports/data-exports', label: t('Data Exports', 'Exportaciones de datos'), description: t('Patients missing an email, phone, or a consent form.', 'Pacientes sin correo, teléfono o consentimiento.') },
     ],
   },

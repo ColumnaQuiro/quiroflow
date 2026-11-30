@@ -161,7 +161,10 @@ const ladder = computed(() =>
     forms: props.view.pendingForms > 0,
     moved: props.view.movedCount,
     noNext: props.view.noNext,
-    marker: !!props.view.marker,
+    // The care plan's re-exam mark is no longer drawn on the block (calendar
+    // redesign, 30 Nov): the visit's panel and the new-visit panel still show
+    // it, with the "booked as the wrong type" warning and its fix.
+    marker: false,
     // No badgeText: the practitioner is the name's underline (whoLineStyle),
     // which takes no room from anything, so the ladder has nothing to budget.
     pillText: pillText.value,
@@ -267,13 +270,6 @@ const metaText = computed(() => {
   return [props.view.timeLabel, props.view.typeName, props.view.practitionerName].filter(Boolean).join(' · ')
 })
 
-const markerText = computed(() => {
-  const m = props.view.marker
-  if (!m) return ''
-  const what = t(`Visit ${m.visit} · ${m.label}`, `Visita ${m.visit} · ${m.label}`)
-  return m.mismatch && m.expectedTypeName ? `${what} — ${t(`should be ${m.expectedTypeName}`, `debería ser ${m.expectedTypeName}`)}` : what
-})
-
 // The name, first name first: the surname is added only when the whole of it
 // fits on the line after the first name, and a first name that does not fit
 // is cut where the block ends. Never initials, never half a surname ("Lucía
@@ -309,7 +305,6 @@ const ariaLabel = computed(() =>
     props.view.practitioner ? (props.view.practitioner.name ?? t('No practitioner', 'Sin profesional')) : null,
     props.view.timeLabel,
     props.view.typeName,
-    markerText.value || null,
     pillText.value,
     props.view.owesCents > 0 ? owesText.value : null,
     props.view.pendingForms > 0 ? formsText.value : null,
@@ -385,16 +380,6 @@ const ariaLabel = computed(() =>
         :data-who="view.practitioner ? (view.practitioner.color ? 'colour' : 'none') : undefined"
         data-cy="appt-block-name"
       ><span v-if="fitName" class="fit-name" :class="week ? 'fit-clip' : ''"><span class="fit-first">{{ fitFirst }}</span> <span v-if="fitLast" class="fit-last">{{ fitLast }}</span></span><template v-else>{{ ladder.narrowName ?? ladder.nameLines?.[0] ?? ladder.fullerName ?? (ladder.shortName ? view.shortName : view.name) }}</template></span>
-      <span
-        v-if="ladder.marker"
-        class="inline-flex shrink-0"
-        :class="view.marker?.mismatch ? 'rounded-[4px] bg-warning-bg px-px text-warning-text' : 'text-brand-text'"
-        :title="markerText"
-        data-cy="appt-block-marker"
-        :data-mismatch="view.marker?.mismatch ? 'true' : undefined"
-      >
-        <CalendarVisitMarkerIcon />
-      </span>
       <!-- Before anything else after the name, and never dropped for room:
            it is the one thing on the block about the patient's safety. -->
       <span v-if="view.redFlags" class="inline-flex shrink-0 text-danger-text" :title="t('Red flags on the record', 'Señales rojas en la ficha')" data-cy="appt-block-red-flags">
@@ -538,8 +523,7 @@ const ariaLabel = computed(() =>
 .appt-solid [data-cy='appt-block-red-flags'],
 .appt-solid [data-cy='appt-block-forms'],
 .appt-solid [data-cy='appt-block-no-next'],
-.appt-solid [data-cy='appt-block-note'],
-.appt-solid [data-cy='appt-block-marker']:not([data-mismatch]) {
+.appt-solid [data-cy='appt-block-note'] {
   background: rgb(var(--color-surface));
   border-radius: 9999px;
   padding: 1px;

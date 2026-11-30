@@ -2912,7 +2912,7 @@ function avatarInitials(name: string) {
       @sent="onTemplateSent"
     />
 
-    <div v-if="snoozeNotice" class="pointer-events-none fixed inset-x-0 bottom-6 z-40 flex justify-center px-4" role="status" data-cy="inbox-snooze-notice">
+    <div v-if="snoozeNotice" class="pointer-events-none fixed inset-x-0 bottom-[calc(1.5rem+var(--bottom-nav-h,0px))] z-40 flex justify-center px-4" role="status" data-cy="inbox-snooze-notice">
       <p class="rounded-full bg-ink-900 px-4 py-2 text-[13.5px] font-medium text-surface shadow-popover">{{ snoozeNotice }}</p>
     </div>
 

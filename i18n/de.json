@@ -1718,7 +1718,13 @@
   "{0} Pages have stopped receiving leads.": "{0} Seiten empfangen keine Leads mehr.",
   "This ad account bills in {0}, so its spend cannot be read in.": "Dieses Werbekonto rechnet in {0} ab, daher können seine Ausgaben nicht eingelesen werden.",
   "Meta Ads access expires on {0}. Reconnect before then to keep reading spend.": "Der Zugang zu Meta Ads läuft am {0} ab. Verbinden Sie vorher neu, um die Ausgaben weiter einzulesen.",
-  "Could not check: {0}.": "Konnte nicht geprüft werden: {0}."
+  "Could not check: {0}.": "Konnte nicht geprüft werden: {0}.",
+  "Stage: {0}. Change stage": "Phase: {0}. Phase ändern",
+  "now in {0}": "jetzt in {0}",
+  "Move {0} to another stage": "{0} in eine andere Phase verschieben",
+  "{0} open": "{0} offen",
+  "{0} with the AI": "{0} bei der KI",
+  "{0} leads": "{0} Leads"
  },
  "s": {
   "1 visit charged and not paid yet (does not stop the close):": "1 Termin abgerechnet und noch nicht bezahlt (verhindert den Abschluss nicht):",
@@ -11709,6 +11715,22 @@
   "More options (where it goes, practitioner, language) →": "Weitere Optionen (wohin, Behandler·in, Sprache) →",
   "One link for each place you put it: a first-visit link for Google Maps, one per practitioner, one for your Instagram bio. Choose what it offers and where it goes; a group left empty offers all of it, and a single choice skips its step.": "Ein Link für jeden Ort, an dem Sie ihn einsetzen: einer für Erstbesuche in Google Maps, einer pro Behandler·in, einer für Ihre Instagram-Bio. Wählen Sie, was er anbietet und wohin er kommt; eine leere Gruppe bietet alles an, und eine einzige Auswahl überspringt ihren Schritt.",
   "The embed takes what it offers from here; where visitors came from and the language come from the website it is on.": "Der Code für Ihre Website übernimmt von hier, was er anbietet; woher die Besuche kommen und die Sprache bestimmt die Website, in die Sie ihn einfügen.",
-  "Opens the booking page on this service. For Google Maps, a button on your website or an ad.": "Öffnet die Buchungsseite direkt mit dieser Leistung. Für Google Maps, eine Schaltfläche auf Ihrer Website oder eine Anzeige."
+  "Opens the booking page on this service. For Google Maps, a button on your website or an ad.": "Öffnet die Buchungsseite direkt mit dieser Leistung. Für Google Maps, eine Schaltfläche auf Ihrer Website oder eine Anzeige.",
+  "unread messages": "ungelesene Nachrichten",
+  "All sections": "Alle Bereiche",
+  "Refer a friend": "Weiterempfehlen",
+  "Phone call": "Anruf",
+  "Could not add the lead. Try again.": "Der Lead konnte nicht hinzugefügt werden. Bitte erneut versuchen.",
+  "How they got in touch": "Wie Kontakt aufgenommen wurde",
+  "Source (optional)": "Quelle (optional)",
+  "A friend, a flyer…": "Ein Freund, ein Flyer…",
+  "Move to another stage": "In eine andere Phase verschieben",
+  "Could not move that lead.": "Der Lead konnte nicht verschoben werden.",
+  "Close search": "Suche schließen",
+  "Name, phone or email": "Name, Telefon oder E-Mail",
+  "Stages": "Phasen",
+  "All leads": "Alle Leads",
+  "Show every lead": "Alle Leads anzeigen",
+  "No leads in this stage.": "Keine Leads in dieser Phase."
  }
 }

@@ -43,6 +43,13 @@ export function unprocessedForClose(rows: CloseVisitRow[], payments: Record<stri
     .map((r) => r.id)
 }
 
+/** Ids of the completed visits whose receipt stands but is still owed (raised,
+ *  not paid): processed -- they do not hold the close -- but listed beside it,
+ *  as the close always listed them, since the money did not come in today. */
+export function unpaidForClose(rows: CloseVisitRow[], payments: Record<string, VisitPayment>): string[] {
+  return rows.filter((r) => !r.deleted_at && !r.class_session_id && r.status === 'completed' && payments[r.id]?.kind === 'unpaid').map((r) => r.id)
+}
+
 /** Cash that should have come in today: cash payments, plus cash put in,
  *  minus cash taken out. No opening float -- only today's takings are
  *  counted (cash_close_count_cash). */

@@ -2,7 +2,7 @@
 import { formatEur } from '~/utils/billing'
 import type { Tables } from '~/types/database.types'
 import { isReceipt } from '~/utils/paymentReceipts'
-import { cashDifferenceCents, expectedCashCents, parseCountedCents, unprocessedForClose } from '~/utils/cashClose'
+import { cashDifferenceCents, expectedCashCents, parseCountedCents, unpaidForClose, unprocessedForClose } from '~/utils/cashClose'
 
 const emit = defineEmits<{ close: [] }>()
 const supabase = useSupabaseClient()
@@ -24,6 +24,8 @@ const paidByMethod = ref<{ method: string; cents: number }[]>([])
 // Settlements that moved no money this shift: credit spent, debts written off.
 const settledWithoutMoney = ref<{ method: string; cents: number }[]>([])
 const unprocessed = ref<{ appointmentId: string; patientId: string; patientName: string; startsAt: string }[]>([])
+// Charged and still owed: listed apart, not in the way of the close.
+const unpaid = ref<{ appointmentId: string; patientId: string; patientName: string; startsAt: string }[]>([])
 
 const cashPaymentsCents = ref(0)
 const movements = ref<Tables<'cash_movements'>[]>([])
@@ -138,6 +140,19 @@ async function load() {
     // on the side of looking again rather than closing over a forgotten one.
   }
   const pending = new Set(unprocessedForClose(rows, visitPayments))
+  const owed = new Set(unpaidForClose(rows, visitPayments))
+  unpaid.value = rows
+    .filter((a) => owed.has(a.id))
+    .map((a) => {
+      const patient = a.patients as unknown as { first_name: string; last_name: string | null } | null
+      return {
+        appointmentId: a.id,
+        patientId: a.patient_id,
+        patientName: patient ? `${patient.first_name} ${patient.last_name ?? ''}`.trim() : t('Unknown patient', 'Paciente desconocido'),
+        startsAt: a.starts_at,
+      }
+    })
+    .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
   unprocessed.value = rows
     .filter((a) => pending.has(a.id))
     .map((a) => {
@@ -304,6 +319,17 @@ const fieldId = useId()
           <ul class="mt-1.5 space-y-1">
             <li v-for="a in unprocessed" :key="a.appointmentId">
               <NuxtLink :to="`/patients/${a.patientId}?tab=billing`" class="underline hover:text-warning-accent" @click="emit('close')">
+                {{ new Date(a.startsAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) }} — {{ a.patientName }}
+              </NuxtLink>
+            </li>
+          </ul>
+        </div>
+
+        <div v-if="unpaid.length > 0" class="mt-3 rounded-ctl border border-line bg-surface-subtle p-3 text-xs text-ink-700" data-cy="shift-unpaid">
+          <p class="font-medium">{{ unpaid.length === 1 ? t('1 visit charged and not paid yet (does not stop the close):', '1 visita cobrada y sin pagar todavía (no impide cerrar):') : t(`${unpaid.length} visits charged and not paid yet (do not stop the close):`, `${unpaid.length} visitas cobradas y sin pagar todavía (no impiden cerrar):`) }}</p>
+          <ul class="mt-1.5 space-y-1">
+            <li v-for="a in unpaid" :key="a.appointmentId">
+              <NuxtLink :to="`/patients/${a.patientId}?tab=billing`" class="underline hover:text-ink-900" @click="emit('close')">
                 {{ new Date(a.startsAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) }} — {{ a.patientName }}
               </NuxtLink>
             </li>

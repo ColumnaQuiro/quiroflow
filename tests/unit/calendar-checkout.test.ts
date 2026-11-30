@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { applyCalendarAvisos, defaultCalendarView, parseCalendarView } from '../../utils/calendarView'
-import { cashDifferenceCents, expectedCashCents, parseCountedCents, unprocessedForClose } from '../../utils/cashClose'
+import { cashDifferenceCents, expectedCashCents, parseCountedCents, unpaidForClose, unprocessedForClose } from '../../utils/cashClose'
 import { nextStepWithin } from '../../utils/appointmentStage'
 import type { BlockView } from '../../components/calendar/AppointmentBlock.vue'
 
@@ -70,6 +70,9 @@ describe('closing the cash (utils/cashClose)', () => {
       'done-void': { kind: 'void', invoiceNumber: 'R-2' },
     } as const
     expect(unprocessedForClose(rows, payments as never, now)).toEqual(['untouched', 'done-no-charge', 'done-void'])
+    // Charged and still owed: not in the way, but listed apart.
+    const owed = { ...payments, 'done-no-charge': { kind: 'unpaid', invoiceNumber: 'R-3', totalCents: 4500 } }
+    expect(unpaidForClose(rows, owed as never)).toEqual(['done-no-charge'])
   })
 
   it("counts only today's cash, never the change already in the drawer", () => {

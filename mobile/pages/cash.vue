@@ -17,7 +17,7 @@
 // time zone (the web uses the browser's).
 import { formatEur } from '../../utils/billing'
 import { isReceipt } from '../../utils/paymentReceipts'
-import { cashDifferenceCents, expectedCashCents, parseCountedCents, unprocessedForClose } from '../../utils/cashClose'
+import { cashDifferenceCents, expectedCashCents, parseCountedCents, unpaidForClose, unprocessedForClose } from '../../utils/cashClose'
 
 definePageMeta({ layout: 'practitioner' })
 
@@ -47,6 +47,7 @@ const settledWithoutMoney = ref<{ method: string; cents: number }[]>([])
 const cashPaymentsCents = ref(0)
 const movements = ref<Movement[]>([])
 const unprocessed = ref<{ appointmentId: string; patientId: string; name: string; startsAt: string }[]>([])
+const unpaid = ref<{ appointmentId: string; patientId: string; name: string; startsAt: string }[]>([])
 
 const METHOD_LABEL = computed<Record<string, string>>(() => ({
   card: t('Card', 'Tarjeta'),
@@ -157,6 +158,13 @@ async function load() {
   await clinicSettings.ensure()
   if (mine !== run) return
   const pending = new Set(unprocessedForClose(ended, visitPayments))
+  // Charged and still owed: listed, as the close always listed them, but
+  // they do not hold it -- the money is the patient's balance now.
+  const owed = new Set(unpaidForClose(ended, visitPayments))
+  unpaid.value = ended
+    .filter((a) => owed.has(a.id))
+    .map((a) => ({ appointmentId: a.id, patientId: a.patient_id, name: a.patients ? `${a.patients.first_name} ${a.patients.last_name ?? ''}`.trim() : t('Unknown patient', 'Paciente desconocido'), startsAt: a.starts_at }))
+    .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
   unprocessed.value = ended
     .filter((a) => pending.has(a.id))
     .map((a) => ({ appointmentId: a.id, patientId: a.patient_id, name: a.patients ? `${a.patients.first_name} ${a.patients.last_name ?? ''}`.trim() : t('Unknown patient', 'Paciente desconocido'), startsAt: a.starts_at }))
@@ -279,6 +287,14 @@ const row = 'flex items-center justify-between gap-3 text-[14px]'
             <p class="text-[13px] font-semibold text-warning-text">{{ unprocessed.length === 1 ? t('1 visit of today is still unprocessed:', '1 visita de hoy sigue sin procesar:') : t(`${unprocessed.length} visits of today are still unprocessed:`, `${unprocessed.length} visitas de hoy siguen sin procesar:`) }}</p>
             <p v-if="blockedByUnprocessed" class="mt-0.5 text-[12.5px] text-warning-text">{{ t('The shift closes once they are charged or marked.', 'El turno se podrá cerrar cuando estén cobradas o marcadas.') }}</p>
             <NuxtLink v-for="a in unprocessed" :key="a.appointmentId" :to="`/calendar/${a.appointmentId}`" class="mt-1 flex min-h-9 items-center justify-between gap-2 text-[13.5px] text-warning-text underline-offset-2">
+              <span class="truncate">{{ hhmm(a.startsAt) }} · {{ a.name }}</span>
+              <AppChevron :size="12" />
+            </NuxtLink>
+          </section>
+
+          <section v-if="unpaid.length" class="rounded-card border border-line bg-surface px-3.5 py-3" data-cy="cash-unpaid">
+            <p class="text-[13px] font-semibold text-ink-700">{{ unpaid.length === 1 ? t('1 visit charged and not paid yet (does not stop the close):', '1 visita cobrada y sin pagar todavía (no impide cerrar):') : t(`${unpaid.length} visits charged and not paid yet (do not stop the close):`, `${unpaid.length} visitas cobradas y sin pagar todavía (no impiden cerrar):`) }}</p>
+            <NuxtLink v-for="a in unpaid" :key="a.appointmentId" :to="`/calendar/${a.appointmentId}`" class="mt-1 flex min-h-9 items-center justify-between gap-2 text-[13.5px] text-ink-700 underline-offset-2">
               <span class="truncate">{{ hhmm(a.startsAt) }} · {{ a.name }}</span>
               <AppChevron :size="12" />
             </NuxtLink>

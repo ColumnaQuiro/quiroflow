@@ -1,7 +1,8 @@
 // The cash shift lists the visits of today still to process, by the
 // calendar's rule (utils/cashClose): a visit is processed once the charge for
 // it stands -- a receipt that is not void, or a bono session. What a raised
-// receipt still owes is the patient's balance, not an unprocessed visit. A
+// receipt still owes is listed apart, as charged and not paid: it does not
+// hold the close, the money is the patient's balance. A
 // visit can carry two receipts, one voided and raised again; it is judged by
 // the one that stands, never by whichever the query returned last.
 
@@ -37,8 +38,8 @@ describe('The cash shift, a visit with a voided receipt', () => {
       cy.login(account.email, account.password)
       cy.visit('/calendar')
       chooseFromCalendarMore('cash-shift-open', '[role=dialog]:contains("Cash shift")')
-      cy.contains('li', 'Anulada Caja').should('be.visible')
-      cy.contains('li', 'Rehecha Caja').should('not.exist')
+      cy.get('[data-cy=shift-unprocessed]').should('contain', 'Anulada Caja').and('not.contain', 'Rehecha Caja')
+      cy.get('[data-cy=shift-unpaid]').should('contain', 'Rehecha Caja').and('not.contain', 'Anulada Caja')
       cy.contains('li', 'Pagada Caja').should('not.exist')
     })
   })

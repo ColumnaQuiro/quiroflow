@@ -1,5 +1,6 @@
 {
  "p": {
+  "{0} visits charged and not paid yet (do not stop the close):": "{0} Termine abgerechnet und noch nicht bezahlt (verhindern den Abschluss nicht):",
   "{0} visits of today are still unprocessed:": "{0} Termine von heute sind noch nicht verbucht:",
   "Close Shift · {0} left": "Schicht schließen · noch {0}",
   "Charge {0} and book {1}": "{0} abrechnen und {1} buchen",
@@ -1719,6 +1720,7 @@
   "Could not check: {0}.": "Konnte nicht geprüft werden: {0}."
  },
  "s": {
+  "1 visit charged and not paid yet (does not stop the close):": "1 Termin abgerechnet und noch nicht bezahlt (verhindert den Abschluss nicht):",
   "Type the cash you counted first.": "Geben Sie zuerst das gezählte Bargeld ein.",
   "1 visit of today is still unprocessed:": "1 Termin von heute ist noch nicht verbucht:",
   "The shift closes once they are charged or marked.": "Die Schicht kann geschlossen werden, sobald sie abgerechnet oder markiert sind.",

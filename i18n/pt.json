@@ -1,5 +1,6 @@
 {
  "p": {
+  "{0} visits charged and not paid yet (do not stop the close):": "{0} consultas cobradas e ainda por pagar (não impedem o fecho):",
   "{0} visits of today are still unprocessed:": "{0} consultas de hoje continuam por processar:",
   "Close Shift · {0} left": "Fechar turno · faltam {0}",
   "Charge {0} and book {1}": "Cobrar {0} e marcar {1}",
@@ -1719,6 +1720,7 @@
   "Could not check: {0}.": "Não foi possível verificar: {0}."
  },
  "s": {
+  "1 visit charged and not paid yet (does not stop the close):": "1 consulta cobrada e ainda por pagar (não impede o fecho):",
   "Type the cash you counted first.": "Introduza primeiro o numerário que contou.",
   "1 visit of today is still unprocessed:": "1 consulta de hoje continua por processar:",
   "The shift closes once they are charged or marked.": "O turno poderá ser fechado quando estiverem cobradas ou marcadas.",

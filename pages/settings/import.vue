@@ -43,7 +43,7 @@ const { job: quirohiroJob } = useImportJob('quirohiro')
 
 // Head counts scoped to the account: a select of the rows would stop at
 // PostgREST's 1,000-row cap and show that as the total.
-function counted(table: 'patients' | 'appointments' | 'payments' | 'package_purchases' | 'contact_log' | 'care_plans' | 'patient_docs' | 'patient_files' | 'exercises', prefix?: string) {
+function counted(table: 'patients' | 'appointments' | 'payments' | 'package_purchases' | 'contact_log' | 'care_plans' | 'patient_docs' | 'patient_files' | 'exercises' | 'services_products', prefix?: string) {
   return () => {
     const q = supabase.from(table).select('*', { count: 'exact', head: true }).eq('account_id', store.accountId!)
     // Unprefixed is PracticeHub's (bare numbers): not the "QC-" rows Quirocitas
@@ -99,6 +99,7 @@ const sources = computed<Source[]>(() => [
           { key: 'ledger', label: t('Ledger', 'Libro mayor'), hint: t('PracticeHub’s own invoices and payments, as it holds them. Needs Patients and Appointments first.', 'Las facturas y pagos propios de PracticeHub, tal y como los tiene. Requiere Pacientes y Citas antes.'), count: counted('payments', 'phpay-') },
           { key: 'invoice_pdfs', label: t('Invoice originals', 'Originales de facturas'), hint: t('Each invoice as the PDF PracticeHub printed, filed with the patient. Runs on the server; needs Ledger first.', 'Cada factura como el PDF que imprimía PracticeHub, en la ficha del paciente. Funciona en el servidor; requiere antes Libro mayor.'), count: counted('patient_files', 'PH-invoice-pdf-') },
           { key: 'patient_packages', label: t('Packages / bonos', 'Bonos'), hint: t('Sessions, price, family sharing and autopay.', 'Sesiones, precio, bonos compartidos y cobro automático.'), count: counted('package_purchases', 'PH-package-') },
+          { key: 'products', label: t('Products', 'Productos'), hint: t('What you sell over the counter, with its price, into Products & stock. Needs a PracticeHub 2.0 API key.', 'Lo que vendes en mostrador, con su precio, a Productos y stock. Requiere una clave de la API 2.0 de PracticeHub.'), count: counted('services_products', 'PH-product-') },
           { key: 'care_plans_v3', label: t('2.0 care plans', 'Planes 2.0'), hint: t('For a clinic already on PracticeHub 2.0: its bonos and memberships, read through the PracticeHub API. Read-only for now.', 'Para una clínica ya en PracticeHub 2.0: sus bonos y membresías, leídos con la PracticeHub API. Solo lectura por ahora.') },
           { key: 'gocardless', label: t('Direct debits (GoCardless)', 'Domiciliaciones (GoCardless)'), hint: t('Pairs the mandates in your GoCardless account with their patients, so memberships are collected without anyone signing again. Needs GoCardless connected in Settings › Payments.', 'Empareja las domiciliaciones de tu cuenta de GoCardless con sus pacientes, para cobrar las membresías sin que nadie vuelva a firmar. Requiere GoCardless conectado en Ajustes › Pagos.') },
         ],
@@ -514,6 +515,7 @@ onBeforeUnmount(() => panelObserver?.disconnect())
                 <ImportPracticeHubSignedForms v-else-if="activeStep.key === 'signed_forms'" />
                 <ImportPracticeHubInvoicePdfs v-else-if="activeStep.key === 'invoice_pdfs'" />
                 <ImportPracticeHubExercisesImporter v-else-if="activeStep.key === 'exercises'" />
+                <ImportPracticeHubProductsImporter v-else-if="activeStep.key === 'products'" />
                 <ImportPracticeHubFilesImporter v-else-if="activeStep.key === 'file_attachments'" />
               </template>
               <template v-else-if="sourceKey === 'quirocitas'">

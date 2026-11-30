@@ -9301,6 +9301,7 @@ export type Database = {
           account_id: string
           cost_cents: number | null
           created_at: string
+          external_reference: string | null
           id: string
           kind: string
           min_stock: number | null
@@ -9313,6 +9314,7 @@ export type Database = {
           account_id: string
           cost_cents?: number | null
           created_at?: string
+          external_reference?: string | null
           id?: string
           kind?: string
           min_stock?: number | null
@@ -9325,6 +9327,7 @@ export type Database = {
           account_id?: string
           cost_cents?: number | null
           created_at?: string
+          external_reference?: string | null
           id?: string
           kind?: string
           min_stock?: number | null

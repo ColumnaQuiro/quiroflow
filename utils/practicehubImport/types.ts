@@ -19,7 +19,7 @@ import type { Database } from '~/types/database.types'
 // against another clinic's rows.
 
 export type PracticeHubStepKind =
-  | 'patients' | 'appointment_types' | 'appointments' | 'ledger' | 'bonos'
+  | 'patients' | 'appointment_types' | 'appointments' | 'products' | 'ledger' | 'bonos'
   | 'treatment_notes' | 'care_plans' | 'patient_logs' | 'sticky_notes' | 'custom_form_responses' | 'exercises'
   | 'profile_photos' | 'file_attachments'
 
@@ -29,11 +29,12 @@ export type PracticeHubStepKind =
 // runs after Appointments has written them; the ledger links invoices to
 // visits; and settle_imported_invoices pools family bonos through
 // package_purchase_shares, which Bonos writes -- so Bonos settles again after
-// it has written shares (see the Bonos planner). The clinical steps only need
+// it has written shares (see the Bonos planner). Products needs nothing at
+// all, and comes early because it is quick. The clinical steps only need
 // their patient, and Exercises only theirs. Photos and files go last: they download every byte, and the
 // rest is useful to the clinic sooner.
 export const PRACTICEHUB_STEPS: PracticeHubStepKind[] = [
-  'patients', 'appointments', 'appointment_types', 'ledger', 'bonos',
+  'patients', 'appointments', 'appointment_types', 'products', 'ledger', 'bonos',
   'treatment_notes', 'care_plans', 'patient_logs', 'sticky_notes', 'custom_form_responses', 'exercises',
   'profile_photos', 'file_attachments',
 ]
@@ -87,6 +88,7 @@ export const PRACTICEHUB_STEP_LISTS: Record<PracticeHubStepKind, readonly Practi
   patients: ['/patients', '/practitioners', '/referral_sources', '/v3/patients'],
   appointments: ['/appointments', '/patients', '/practitioners', '/appointment_types', '/v3/resources'],
   appointment_types: ['/appointment_types', '/appointments', '/billable_items'],
+  products: ['/billable_items'],
   ledger: ['/patients', '/invoices', '/payments', '/payment_methods'],
   bonos: ['/patients', '/patient_packages'],
   treatment_notes: ['/patients', '/clinical_notes'],
@@ -112,8 +114,10 @@ export const PRACTICEHUB_LINK_LISTS: Partial<Record<PracticeHubStepKind, Practic
 
 // Read from PracticeHub 2.0's API (the phk_ key) instead: Classic has no
 // /billable_items, and only 2.0's carries the amounts appointment types are
-// priced from (utils/practicehubTypePrices.ts). A clinic with no 2.0 key
-// saved gets no such list in its copy, and the step that wants it says so.
+// priced from (utils/practicehubTypePrices.ts) -- and the only one that says
+// which items are products (utils/practicehubImport/products.ts). A clinic
+// with no 2.0 key saved gets no such list in its copy, and the steps that
+// want it say so.
 //
 // '/v3/patients' is 2.0's own /patients, kept beside Classic's rather than
 // instead of it: every step is written against Classic's records, and 2.0's

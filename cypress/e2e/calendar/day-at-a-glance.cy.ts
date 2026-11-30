@@ -98,7 +98,8 @@ describe('Calendar: the day at a glance', () => {
       block('Laura Gómez').find('[data-cy=appt-block-stage]').should('contain.text', 'Arrived 10:16')
       // Red is money: the patient's balance, on the block.
       block('Laura Gómez').find('[data-cy=appt-block-owes]').should('contain.text', 'Owes').and('contain.text', '45,00')
-      block('Laura Gómez').find('[data-cy=appt-block-note]').should('exist')
+      // The clinical note is the hover card's and the panel's, no longer a mark on the block.
+      block('Laura Gómez').find('[data-cy=appt-block-note]').should('not.exist')
       block('Sergio Navarro').find('[data-cy=appt-block-moved]').should('contain.text', '2')
       // In the room with nothing booked after: the moment to book the next one.
       block('Jordi Mas').find('[data-cy=appt-block-no-next]').should('have.attr', 'title', 'No next visit booked')

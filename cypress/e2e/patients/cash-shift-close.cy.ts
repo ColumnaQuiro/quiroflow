@@ -57,9 +57,9 @@ describe('Closing the cash', () => {
       cy.login(account.email, account.password)
       openCash()
       // No opening change: what should have come in is the day's cash alone.
-      cy.get('[data-cy=shift-expected]').should('contain', '30,00 €')
+      cy.get('[data-cy=shift-expected]').should('contain', '30,00 €')
       cy.get('[data-cy=shift-counted]').type('25')
-      cy.get('[data-cy=shift-difference]').should('contain', 'Missing').and('contain', '5,00 €')
+      cy.get('[data-cy=shift-difference]').should('contain', 'Missing').and('contain', '5,00 €')
       cy.get('[data-cy=shift-close]').click()
 
       cy.task<{ closed_at: string | null; counted_cash_cents: number | null; expected_cash_cents: number | null }[]>('db:selectRows', {

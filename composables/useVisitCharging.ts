@@ -468,11 +468,18 @@ export function useVisitCharging(ctx: VisitChargingContext) {
   }
 
   async function addLineItem() {
-    if (!invoice.value || !addServiceId.value) return
-    const svc = services.value.find((s) => s.id === addServiceId.value)
-    if (!svc) return
+    if (!addServiceId.value) return
+    await addService(addServiceId.value)
+    addServiceId.value = ''
+  }
 
-    const { data } = await supabase
+  /** Puts one service or product on the open receipt at its catalogue price.
+   *  False, with the reason in `error`, when the line was not added. */
+  async function addService(serviceId: string): Promise<boolean> {
+    if (!invoice.value) return false
+    const svc = services.value.find((s) => s.id === serviceId)
+    if (!svc) return false
+    const { data, error: insertError } = await supabase
       .from('invoice_line_items')
       .insert({
         account_id: accountId(),
@@ -484,10 +491,13 @@ export function useVisitCharging(ctx: VisitChargingContext) {
       })
       .select(LINE_COLUMNS)
       .single()
-
-    if (data) lineItems.value.push(data)
-    addServiceId.value = ''
+    if (insertError || !data) {
+      error.value = insertError?.message ?? t(`Could not add ${svc.name}.`, `No se ha podido añadir ${svc.name}.`)
+      return false
+    }
+    lineItems.value.push(data)
     await recalcInvoiceTotal()
+    return true
   }
 
   async function removeLineItem(item: VisitLineItem) {
@@ -964,6 +974,7 @@ export function useVisitCharging(ctx: VisitChargingContext) {
     visitMissing,
     addVisitLine,
     addLineItem,
+    addService,
     removeLineItem,
     canChangeLinePrice,
     changeLinePrice,

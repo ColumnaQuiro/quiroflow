@@ -1776,6 +1776,8 @@
   "Meta refused the last send: {0}. It is retried every 15 minutes; if it persists, generate a new token.": "Meta hat den letzten Versand abgelehnt: {0}. Er wird alle 15 Minuten wiederholt; wenn es so bleibt, erzeugen Sie einen neuen Token.",
   "Before {0}": "Vor {0}",
   "From {0}": "Ab {0}",
+  "Take off {0}": "{0} entfernen",
+  "Could not add {0}.": "{0} konnte nicht hinzugefügt werden.",
   "Meta has no template called “{0}” in “{1}”, so this message is not being sent. Choose an approved one, or create it with this name and wait for Meta to approve it.": "Meta hat keine Vorlage namens „{0}“ in „{1}“, daher wird diese Nachricht nicht gesendet. Wählen Sie eine genehmigte aus oder erstellen Sie sie mit diesem Namen und warten Sie, bis Meta sie genehmigt."
  },
  "s": {
@@ -12027,6 +12029,11 @@
   "Time at the clinic (hour, 0-23)": "Uhrzeit in der Praxis (Stunde, 0-23)",
   "is from": "ist ab",
   "is before": "ist vor",
+  "Process · add a service": "Verarbeiten · Leistung hinzufügen",
+  "Charge a service": "Eine Leistung kassieren",
+  "Add a service or product": "Leistung oder Produkt hinzufügen",
+  "+ Add a service or product…": "+ Leistung oder Produkt hinzufügen…",
+  "Split the payment or change a price": "Zahlung aufteilen oder Preis ändern",
   "Meta only allows lowercase letters, numbers and _ in a template name (no accents or spaces), so this one can never be approved and this message will not be sent.": "Meta erlaubt im Namen einer Vorlage nur Kleinbuchstaben, Zahlen und _ (keine Akzente oder Leerzeichen), daher kann diese nie genehmigt werden und diese Nachricht wird nicht gesendet."
  }
 }

@@ -1776,6 +1776,8 @@
   "Meta refused the last send: {0}. It is retried every 15 minutes; if it persists, generate a new token.": "A Meta recusou o último envio: {0}. Repete-se a cada 15 minutos; se continuar, gere um token novo.",
   "Before {0}": "Antes das {0}",
   "From {0}": "A partir das {0}",
+  "Take off {0}": "Retirar {0}",
+  "Could not add {0}.": "Não foi possível adicionar {0}.",
   "Meta has no template called “{0}” in “{1}”, so this message is not being sent. Choose an approved one, or create it with this name and wait for Meta to approve it.": "A Meta não tem nenhum modelo chamado “{0}” em “{1}”, por isso esta mensagem não está a ser enviada. Escolha um aprovado, ou crie-o com este nome e aguarde que a Meta o aprove."
  },
  "s": {
@@ -12027,6 +12029,11 @@
   "Time at the clinic (hour, 0-23)": "Hora na clínica (0-23)",
   "is from": "é a partir das",
   "is before": "é antes das",
+  "Process · add a service": "Processar · adicione um serviço",
+  "Charge a service": "Cobrar um serviço",
+  "Add a service or product": "Adicionar um serviço ou produto",
+  "+ Add a service or product…": "+ Adicionar um serviço ou produto…",
+  "Split the payment or change a price": "Dividir o pagamento ou alterar um preço",
   "Meta only allows lowercase letters, numbers and _ in a template name (no accents or spaces), so this one can never be approved and this message will not be sent.": "A Meta só aceita letras minúsculas, números e _ no nome de um modelo (sem acentos nem espaços), por isso este nunca poderá ser aprovado e esta mensagem não será enviada."
  }
 }

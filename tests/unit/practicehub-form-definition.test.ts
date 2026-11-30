@@ -24,8 +24,9 @@ describe("PracticeHub's own description of a form", () => {
       <tr class="tr-6"><td>AUTORIZACI&Oacute;N &amp; DATOS</td><td>Patient</td><td><span class="label label-success">Active</span></td><td><ul><li><a href="/settings/forms/form?action=update&amp;id=6">Edit</a></li><li><a href="#/" data-form-id="6" data-status="inactive">Make Inactive</a></li></ul></td></tr>
       <tr class="tr-12"><td>Antiguo</td><td>Practitioner</td><td><span class="label label-default">Inactive</span></td><td></td></tr></table>`
     expect(parsePracticeHubFormList(html)).toEqual([
-      { id: '6', name: 'AUTORIZACIÓN & DATOS', active: true },
-      { id: '12', name: 'Antiguo', active: false },
+      { id: '6', name: 'AUTORIZACIÓN & DATOS', active: true, practitioner: false },
+      // The Type column: a form the practitioner fills in, which is a note template here.
+      { id: '12', name: 'Antiguo', active: false, practitioner: true },
     ])
   })
 

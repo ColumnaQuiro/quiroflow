@@ -319,6 +319,60 @@ export type Database = {
           },
         ]
       }
+      note_templates: {
+        Row: {
+          account_id: string
+          appointment_type_ids: string[]
+          created_at: string
+          created_by: string | null
+          external_fields: string[] | null
+          external_reference: string | null
+          fields: Json
+          id: string
+          name: string
+          updated_at: string
+        }
+        Insert: {
+          account_id: string
+          appointment_type_ids?: string[]
+          created_at?: string
+          created_by?: string | null
+          external_fields?: string[] | null
+          external_reference?: string | null
+          fields?: Json
+          id?: string
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          account_id?: string
+          appointment_type_ids?: string[]
+          created_at?: string
+          created_by?: string | null
+          external_fields?: string[] | null
+          external_reference?: string | null
+          fields?: Json
+          id?: string
+          name?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "note_templates_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "note_templates_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       patient_gocardless_mandates: {
         Row: {
           account_id: string
@@ -10532,7 +10586,10 @@ export type Database = {
           created_at: string
           created_by: string | null
           external_reference: string | null
+          fields: Json | null
           id: string
+          template_id: string | null
+          template_name: string | null
         }
         Insert: {
           account_id: string
@@ -10541,7 +10598,10 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           external_reference?: string | null
+          fields?: Json | null
           id?: string
+          template_id?: string | null
+          template_name?: string | null
         }
         Update: {
           account_id?: string
@@ -10550,9 +10610,19 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           external_reference?: string | null
+          fields?: Json | null
           id?: string
+          template_id?: string | null
+          template_name?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "visit_notes_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "note_templates"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "visit_notes_account_id_fkey"
             columns: ["account_id"]

@@ -1731,7 +1731,13 @@
   "Already opens “{0}”": "Já abre «{0}»",
   "{0} notes already here could not be given their sections (the next sync tries again).": "{0} notas que já estavam aqui não puderam passar a secções (a próxima sincronização volta a tentar).",
   "New products come in at {0} % IVA: PracticeHub's API does not say which rate each one has. Check them in Settings › Products & stock; food supplements are often 10 %.": "Os produtos novos chegam com {0} % de IVA: a API do PracticeHub não diz que taxa tem cada um. Verifique-os em Definições › Produtos e stock; os suplementos alimentares costumam ser a 10 %.",
-  "The products were not saved: {0}": "Os produtos não foram guardados: {0}"
+  "The products were not saved: {0}": "Os produtos não foram guardados: {0}",
+  "WhatsApp takes audio up to {0} MB.": "O WhatsApp aceita áudios até {0} MB.",
+  "Connected to {0}": "Ligado a {0}",
+  "Last sent {0}: {1} events.": "Último envio {0}: {1} eventos.",
+  "Meta refused the last send: {0}. It is retried every 15 minutes; if it persists, generate a new token.": "A Meta recusou o último envio: {0}. Repete-se a cada 15 minutos; se continuar, gere um token novo.",
+  "Before {0}": "Antes das {0}",
+  "From {0}": "A partir das {0}"
  },
  "s": {
   "1 visit charged and not paid yet (does not stop the close):": "1 consulta cobrada e ainda por pagar (não impede o fecho):",
@@ -11789,6 +11795,26 @@
   "New products": "Produtos novos",
   "Retired in PracticeHub": "Descontinuados no PracticeHub",
   "Price, IVA incl.": "Preço, IVA incl.",
-  "Link to the one already here": "Ligar ao que já existe"
+  "Link to the one already here": "Ligar ao que já existe",
+  "WhatsApp takes a voice note (.ogg), an MP3, an M4A, AAC or AMR.": "O WhatsApp aceita uma nota de voz (.ogg), MP3, M4A, AAC ou AMR.",
+  "If they wrote in the last 24 hours, send this instead": "Se escreveu nas últimas 24 horas, enviar isto em vez disso",
+  "WhatsApp lets you write freely, a voice note included, for 24 hours after their last message. Everyone else gets the template above, and so does a test send.": "O WhatsApp permite escrever livremente, incluindo uma nota de voz, durante 24 horas após a última mensagem da pessoa. Os restantes recebem o modelo acima, e o envio de teste também.",
+  "Hi {{first_name}}! …": "Olá {{first_name}}! …",
+  "Voice note (optional), sent after the message": "Nota de voz (opcional), enviada depois da mensagem",
+  "Audio": "Áudio",
+  "Remove voice note": "Remover nota de voz",
+  "Meta Conversions API": "API de conversões da Meta",
+  "Tells Meta which leads from its lead forms booked, came to their first visit and became patients, so your ads look for more people like them rather than more form-fillers. Only leads that came from a Meta form; sent every 15 minutes, with email and phone encrypted before they leave.": "Indica à Meta que leads dos seus formulários marcaram, vieram à primeira consulta e se tornaram pacientes, para que os seus anúncios procurem mais pessoas como elas e não apenas quem preenche formulários. Só leads que chegaram por um formulário da Meta; enviado a cada 15 minutos, com o email e o telefone encriptados antes de saírem.",
+  "Dataset (pixel) ID": "ID do conjunto de dados (píxel)",
+  "Events Manager › Data sources: the number under its name.": "Gestor de eventos › Origens de dados: o número por baixo do nome.",
+  "In the dataset: Settings › Conversions API › Generate access token.": "No conjunto de dados: Definições › API de conversões › Gerar token de acesso.",
+  "Checking with Meta…": "A verificar com a Meta…",
+  "Stop sending conversions to Meta?": "Deixar de enviar conversões para a Meta?",
+  "The dataset and its token are forgotten. What was already sent stays in Meta.": "O conjunto de dados e o seu token são esquecidos. O que já foi enviado fica na Meta.",
+  "Their WhatsApp reply": "A resposta por WhatsApp",
+  "is exactly": "é exatamente",
+  "Time at the clinic (hour, 0-23)": "Hora na clínica (0-23)",
+  "is from": "é a partir das",
+  "is before": "é antes das"
  }
 }

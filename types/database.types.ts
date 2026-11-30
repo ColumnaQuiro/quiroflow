@@ -3757,6 +3757,8 @@ export type Database = {
           expected_cash_cents: number | null
           id: string
           note: string | null
+          late_closed_at: string | null
+          late_closed_by: string | null
           opened_at: string
           opened_by: string
           opening_float_cents: number
@@ -3769,6 +3771,8 @@ export type Database = {
           expected_cash_cents?: number | null
           id?: string
           note?: string | null
+          late_closed_at?: string | null
+          late_closed_by?: string | null
           opened_at?: string
           opened_by: string
           opening_float_cents?: number
@@ -3781,6 +3785,8 @@ export type Database = {
           expected_cash_cents?: number | null
           id?: string
           note?: string | null
+          late_closed_at?: string | null
+          late_closed_by?: string | null
           opened_at?: string
           opened_by?: string
           opening_float_cents?: number

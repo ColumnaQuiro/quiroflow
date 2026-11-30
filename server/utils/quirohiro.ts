@@ -50,6 +50,38 @@ export function quirohiroLocationId(input: string): string | null {
   return /^[A-Za-z0-9]{8,40}$/.test(s) ? s : null
 }
 
+/**
+ * A pasted Private Integration token, cleaned up, or why it cannot be one.
+ * An empty paste gives `{ token: '' }`, which the connection route reads as
+ * "keep the token already saved".
+ *
+ * GoHighLevel's tokens used to be `pit-` and a hex UUID; the ones it issues
+ * now carry a region first, `pit-us-<uuid>`. The check used to allow hex
+ * only, so it refused every new token before QuiroHiro was even asked. All
+ * this checks now is that it looks like a token at all: whether QuiroHiro
+ * accepts it is for QuiroHiro to say, and refusal() puts its 401 into words.
+ *
+ * What comes off first is what a copy and paste tends to bring along: a
+ * `Bearer ` from copying a request header, quotes, invisible characters from
+ * a chat message or a document, and line breaks.
+ */
+export function quirohiroPastedToken(input: string): { token: string } | { error: string } {
+  let s = input.replace(/[\u200B-\u200D\u2060\uFEFF]/g, '').trim()
+  for (let previous = ''; previous !== s;) {
+    previous = s
+    s = s.replace(/^["'`“”‘’«»]+|["'`“”‘’«»]+$/g, '').trim().replace(/^bearer\s+/i, '').trim()
+  }
+  s = s.replace(/\s+/g, '')
+  if (!s) return { token: '' }
+  if (/^eyJ/.test(s)) {
+    return { error: 'That is GoHighLevel\'s old API key, not a Private Integration token. In QuiroHiro, open Settings > Private Integrations, create one and paste the token it shows, which starts with "pit-".' }
+  }
+  if (!/^pit-[a-z0-9-]{20,}$/i.test(s)) {
+    return { error: 'That is not a Private Integration token: QuiroHiro shows one starting with "pit-" when you create the integration, under Settings > Private Integrations.' }
+  }
+  return { token: s }
+}
+
 export async function quirohiroSavedConnection(admin: Admin, accountId: string): Promise<QuirohiroConnection | null> {
   const [token, locationId] = await Promise.all([
     getAccountSecret(admin, accountId, 'quirohiro_token'),

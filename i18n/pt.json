@@ -1775,7 +1775,9 @@
   "Last sent {0}: {1} events.": "Último envio {0}: {1} eventos.",
   "Meta refused the last send: {0}. It is retried every 15 minutes; if it persists, generate a new token.": "A Meta recusou o último envio: {0}. Repete-se a cada 15 minutos; se continuar, gere um token novo.",
   "Before {0}": "Antes das {0}",
-  "From {0}": "A partir das {0}"
+  "From {0}": "A partir das {0}",
+  "Take off {0}": "Retirar {0}",
+  "Could not add {0}.": "Não foi possível adicionar {0}."
  },
  "s": {
   "1 visit charged and not paid yet (does not stop the close):": "1 consulta cobrada e ainda por pagar (não impede o fecho):",
@@ -12025,6 +12027,11 @@
   "is exactly": "é exatamente",
   "Time at the clinic (hour, 0-23)": "Hora na clínica (0-23)",
   "is from": "é a partir das",
-  "is before": "é antes das"
+  "is before": "é antes das",
+  "Process · add a service": "Processar · adicione um serviço",
+  "Charge a service": "Cobrar um serviço",
+  "Add a service or product": "Adicionar um serviço ou produto",
+  "+ Add a service or product…": "+ Adicionar um serviço ou produto…",
+  "Split the payment or change a price": "Dividir o pagamento ou alterar um preço"
  }
 }

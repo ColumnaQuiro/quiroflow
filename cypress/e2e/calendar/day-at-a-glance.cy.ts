@@ -100,7 +100,8 @@ describe('Calendar: the day at a glance', () => {
       block('Laura Gómez').find('[data-cy=appt-block-owes]').should('contain.text', 'Owes').and('contain.text', '45,00')
       // The clinical note is the hover card's and the panel's, no longer a mark on the block.
       block('Laura Gómez').find('[data-cy=appt-block-note]').should('not.exist')
-      block('Sergio Navarro').find('[data-cy=appt-block-moved]').should('contain.text', '2')
+      // How many times a visit was moved is the history's, not a mark on the block.
+      block('Sergio Navarro').find('[data-cy=appt-block-moved]').should('not.exist')
       // In the room with nothing booked after: the moment to book the next one.
       block('Jordi Mas').find('[data-cy=appt-block-no-next]').should('have.attr', 'title', 'No next visit booked')
       // ...and not on a visit still to come.

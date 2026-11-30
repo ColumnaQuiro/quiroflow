@@ -84,8 +84,11 @@ describe('Note templates', () => {
           cy.get('[data-cy=note-template-from-patient]').should('have.length', 1)
           cy.get('[data-cy=note-history-item]').should('contain.text', 'First visit note')
 
-          // A visit with no template is the SOAP note it always was.
-          cy.contains('li:not([data-cy=needs-confirming-row])', 'Sara Soap').click()
+          // A visit with no template is the SOAP note it always was. My Day is
+          // loaded afresh: with a visit open its list folds down to initials,
+          // and the other patient's name is no longer in it to click.
+          cy.visit('/practitioner')
+          cy.contains('li:not([data-cy=needs-confirming-row])', 'Sara Soap', { timeout: 20000 }).click()
           cy.get('[data-cy=soap-subjective]', { timeout: 20000 }).should('be.visible')
           cy.get('[data-cy=templated-note]').should('not.exist')
           cy.get('[data-cy=myday-note-template] option:checked').should('have.text', 'SOAP')

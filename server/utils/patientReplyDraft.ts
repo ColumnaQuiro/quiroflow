@@ -292,7 +292,7 @@ export async function draftPatientReply(
     // visit, with whoever is free.
     return { practitionerIds: null, types: uniqueTypes(minors.forNewChild, bringsSomeone.types) }
   }
-  const findFreeTimes = calendar.availability ? freeTimesLookup(service, accountId, config, bookable, calendar.timeZone, practitionerIds, forWhom, patientId) : null
+  const findFreeTimes = calendar.availability ? freeTimesLookup(service, accountId, config, bookable, calendar.timeZone, practitionerIds, forWhom, patientId, booked) : null
 
   // Sent rather than stored: asked for, on the channel they last wrote on
   // (WhatsApp or the app), and nothing in the conversation holding it back.

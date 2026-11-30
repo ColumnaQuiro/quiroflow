@@ -1,7 +1,7 @@
 import { orderTypes } from './appointmentTypes'
 import { FAMILY_RELATIONS } from './familyRelations'
 import { cameFromAd, type LeadOrigin } from './receptionistLeadOrigin'
-import { clinicDateOf } from './clinicClock'
+import { clinicDateOf, clinicStamp } from './clinicClock'
 
 // Which appointment types the AI receptionist may offer.
 //
@@ -517,6 +517,31 @@ export function findTypeByName<T extends { name: string }>(types: T[], name: unk
 }
 
 /**
+ * The type find_free_times looks up when it is to move a visit they already
+ * have (move_visit_on): that visit's own type, whatever type the model named.
+ * offer_times and book_appointment already keep it; the look-up did not, so
+ * a returning patient's 15-minute adjustment was searched as the 45-minute
+ * first-visit offer and one free time came back in ten days (29 Nov 2026).
+ * `visitOn` is "YYYY-MM-DD HH:MM" on the clinic's clock (clinicStamp).
+ */
+export function typeForMove<T extends { id: string; name: string }>(
+  visitOn: string,
+  visits: { startsAt: string; typeId: string | null }[],
+  types: T[],
+  timeZone: string,
+): { type: T } | { error: string } {
+  const wanted = visitOn.trim().replace('T', ' ')
+  const visit = visits.find((v) => clinicStamp(v.startsAt, timeZone) === wanted)
+  if (!visit) {
+    const theirs = visits.map((v) => clinicStamp(v.startsAt, timeZone)).join(', ')
+    return { error: `They have no booked visit at ${wanted}. Their visits: ${theirs || 'none'}. Call it again with the right move_visit_on, or without it for a new visit.` }
+  }
+  const type = types.find((t) => t.id === visit.typeId)
+  if (!type) return { error: 'That visit has no type the clinic offers here. Call hand_over_to_colleague saying which visit they want to move and when.' }
+  return { type }
+}
+
+/**
  * A pattern for PostgREST's ilike that finds a first name whatever its
  * accents: every vowel, and n, is "any one letter" (í, ñ). It only narrows
  * the rows read; matchReferrer decides.
@@ -674,7 +699,7 @@ export function rescheduleSection(visits: BookedVisit[], timeZone: string, opts:
     // patient stuck on the motorway at 19:17 was offered other days while her
     // 19:30 stayed booked -- the 27th's migraine at 9:30 ended as a no-show
     // the same way, two hours after she warned the clinic.
-    `If they want to change the day or time of one of these, offer new times for that same type of appointment -- from the Booking list, or find_free_times -- and never a different type: only times listed under that type's own name, since a time free for a shorter type may not fit theirs. Look at their other booked visits first: a time the day before, the same day or the day after another of them is offered only by saying so ("ya tienes cita el miércoles 21 a las 17:30"). This holds even when that type is not under "What you can offer", which is about new appointments. ${opts.canBook ? `${CONFIRM_BEFORE_BOOKING} Then move it with book_appointment (move_visit_on = its current day and time), and only once that confirms tell them it is moved.` : 'When they pick one, say you are passing the change on and that they will get a confirmation: it is not moved until then, and their current time stands meanwhile.'} ${opts.canBook ? CANCEL_FIRST_BOOKING : CANCEL_FIRST_DRAFT}`,
+    `If they want to change the day or time of one of these, offer new times for that same type of appointment -- from the Booking list, or find_free_times with move_visit_on (its current day and time) -- and never a different type: only times listed under that type's own name, since a time free for a shorter type may not fit theirs. Look at their other booked visits first: a time the day before, the same day or the day after another of them is offered only by saying so ("ya tienes cita el miércoles 21 a las 17:30"). This holds even when that type is not under "What you can offer", which is about new appointments. ${opts.canBook ? `${CONFIRM_BEFORE_BOOKING} Then move it with book_appointment (move_visit_on = its current day and time), and only once that confirms tell them it is moved.` : 'When they pick one, say you are passing the change on and that they will get a confirmation: it is not moved until then, and their current time stands meanwhile.'} ${opts.canBook ? CANCEL_FIRST_BOOKING : CANCEL_FIRST_DRAFT}`,
   ]
     .filter(Boolean)
     .join('\n')

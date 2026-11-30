@@ -2,9 +2,9 @@
 import type { NavBadge } from '~/composables/useNavBadges'
 import type { SidebarNavItem } from '~/composables/useSidebarNavItems'
 
-const props = defineProps<{ open?: boolean }>()
-const emit = defineEmits<{ close: [] }>()
-
+// From lg up only. Below lg the pages are in the bottom bar
+// (AppBottomNav.vue); this stays mounted there, hidden, because it is what
+// fetches the counters both of them show.
 const route = useRoute()
 const { can } = usePermission()
 const store = useAccountStore()
@@ -66,10 +66,7 @@ function toggleGroup(id: string) {
   localStorage.setItem('quiroflow-sidebar-closed-groups', JSON.stringify([...next]))
 }
 
-const recallsCount = ref(0)
-const myDayCount = ref(0)
-const automationsActive = ref(false)
-const inboxUnreadCount = ref(0)
+const { myDay: myDayCount, recalls: recallsCount, inboxUnread: inboxUnreadCount, automationsActive } = useNavBadges()
 // Team messages keep their own count, live from useTeamChat's subscription
 // (started by the layout), not from get_nav_badges.
 const { unreadTotal: teamUnread } = useTeamChat()
@@ -235,12 +232,6 @@ function hideTip(e: Event) {
 }
 watch([collapsed, () => route.fullPath], () => (tip.value = null))
 
-// Below the lg breakpoint the sidebar is an off-canvas drawer (opened via
-// the top bar's hamburger button) instead of a permanent column -- a phone
-// doesn't have the width to spare for it at any collapsed/expanded size.
-// Any navigation should dismiss it, same as clicking the backdrop.
-watch(() => route.fullPath, () => emit('close'))
-
 // Eighteen items do not fit a 900px-tall window, and the list scrolled with
 // nothing to say so: the last three were simply not there. While anything
 // sits below the fold, the bottom edge fades and a chevron points down.
@@ -267,14 +258,12 @@ onUnmounted(() => navObserver?.disconnect())
 
 
 <template>
-  <div v-if="props.open" class="fixed inset-0 z-30 bg-scrim/40 lg:hidden" @click="emit('close')" />
-
   <aside
     data-cy="sidebar"
     :data-collapsed="collapsed ? 'true' : 'false'"
     :data-ready="hydrated ? 'true' : undefined"
-    class="fixed inset-y-0 left-0 z-40 flex w-[260px] shrink-0 flex-col bg-surface-sidebar border-r border-line transition-transform duration-200 print:hidden lg:static lg:z-auto lg:translate-x-0"
-    :class="[props.open ? 'translate-x-0' : '-translate-x-full', collapsed ? 'lg:w-[60px] touch:lg:w-[68px]' : 'lg:w-[236px]']"
+    class="hidden shrink-0 flex-col bg-surface-sidebar border-r border-line print:hidden lg:flex"
+    :class="collapsed ? 'w-[60px] touch:w-[68px]' : 'w-[236px]'"
     @mouseover="showTip"
     @mouseout="hideTip"
     @focusin="showTip"
@@ -289,14 +278,6 @@ onUnmounted(() => navObserver?.disconnect())
         QuiroFlow
         <span v-if="store.isBlindSpotOnly" class="rounded-pill bg-brand-tint px-1.5 text-[11px] font-[640] tracking-normal text-brand-text">Blind Spot</span>
       </NuxtLink>
-      <button
-        type="button"
-        class="flex h-8 w-8 items-center justify-center rounded-ctlSm text-ink-muted2 hover:bg-surface-sidebarHover touch:h-11 touch:w-11 lg:hidden"
-        :aria-label="t('Close menu', 'Cerrar menú')"
-        @click="emit('close')"
-      >
-        <svg width="13" height="13" viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" /></svg>
-      </button>
     </div>
 
     <!-- Collapsed, the switcher used to disappear altogether, so changing
@@ -455,7 +436,7 @@ onUnmounted(() => navObserver?.disconnect())
         <SidebarIcon :path="FOOTER_ICONS.settings" :active="isActive('/settings')" />
         <span v-if="!collapsed" class="flex-1">{{ t('Settings', 'Ajustes') }}</span>
       </NuxtLink>
-      <!-- Desktop-only -- the mobile drawer doesn't have a collapsed state. -->
+      <!-- The sidebar only shows from lg up, and so does this. -->
       <button
         type="button"
         data-cy="sidebar-collapse"

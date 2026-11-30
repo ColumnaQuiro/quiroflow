@@ -1729,7 +1729,9 @@
   "{0} of the new ones are practitioner forms: they are in Settings › Note templates. Run “Sync everything” again and the notes written on them are read section by section.": "{0} der neuen sind Behandlerformulare: Sie stehen unter Einstellungen › Notizvorlagen. Starte „Alles synchronisieren“ erneut, dann werden die damit geschriebenen Notizen abschnittsweise gelesen.",
   "{0} fields": "{0} Felder",
   "Already opens “{0}”": "Öffnet bereits „{0}“",
-  "{0} notes already here could not be given their sections (the next sync tries again).": "{0} bereits vorhandene Notizen konnten nicht in Abschnitte überführt werden (die nächste Synchronisierung versucht es erneut)."
+  "{0} notes already here could not be given their sections (the next sync tries again).": "{0} bereits vorhandene Notizen konnten nicht in Abschnitte überführt werden (die nächste Synchronisierung versucht es erneut).",
+  "New products come in at {0} % IVA: PracticeHub's API does not say which rate each one has. Check them in Settings › Products & stock; food supplements are often 10 %.": "Neue Produkte kommen mit {0} % IVA an: Die API von PracticeHub sagt nicht, welchen Satz jedes hat. Prüfen Sie sie unter Einstellungen › Produkte & Bestand; Nahrungsergänzungsmittel haben oft 10 %.",
+  "The products were not saved: {0}": "Die Produkte wurden nicht gespeichert: {0}"
  },
  "s": {
   "1 visit charged and not paid yet (does not stop the close):": "1 Termin abgerechnet und noch nicht bezahlt (verhindert den Abschluss nicht):",
@@ -11233,7 +11235,7 @@
   "WhatsApp only takes MP4 videos. A .mov from an iPhone has to be exported as MP4 first.": "WhatsApp akzeptiert nur MP4-Videos. Eine .mov-Datei vom iPhone muss zuerst als MP4 exportiert werden.",
   "WhatsApp only takes JPEG or PNG images.": "WhatsApp akzeptiert nur JPEG- oder PNG-Bilder.",
   "WhatsApp only takes PDF documents here.": "WhatsApp akzeptiert hier nur PDF-Dokumente.",
-  "Reads PracticeHub and brings everything across: patients, appointments, payments and invoices, bonos, clinical notes, care plans, logs, form responses, exercises, profile photos and files, in that order. It runs on QuiroFlow's server, so you can close this page; you get an email when it is done.": "Liest PracticeHub und übernimmt alles: Patienten, Termine, Zahlungen und Rechnungen, Pakete, klinische Notizen, Behandlungspläne, Protokolle, Formularantworten, Übungen, Profilfotos und Dateien, in dieser Reihenfolge. Das läuft auf dem Server von QuiroFlow, du kannst diese Seite also schließen; du bekommst eine E-Mail, sobald es fertig ist.",
+  "Reads PracticeHub and brings everything across: patients, appointments, products, payments and invoices, bonos, clinical notes, care plans, logs, form responses, exercises, profile photos and files, in that order. It runs on QuiroFlow's server, so you can close this page; you get an email when it is done.": "Liest PracticeHub und übernimmt alles: Patienten, Termine, Produkte, Zahlungen und Rechnungen, Pakete, klinische Notizen, Behandlungspläne, Protokolle, Formularantworten, Übungen, Profilfotos und Dateien, in dieser Reihenfolge. Das läuft auf dem Server von QuiroFlow, du kannst diese Seite also schließen; du bekommst eine E-Mail, sobald es fertig ist.",
   "Brings PracticeHub's exercise library into Exercises, and gives each patient the exercises they had there, with any notes written for them. Their videos come as links: YouTube and Vimeo play inside the patient app.": "Übernimmt die Übungsbibliothek aus PracticeHub in Übungen und weist jedem Patienten die Übungen zu, die er dort hatte, mit den für ihn geschriebenen Notizen. Videos kommen als Link: YouTube und Vimeo laufen direkt in der Patienten-App.",
   "Patients first.": "Zuerst die Patienten.",
   "A patient's exercises are only given once that patient is here: run Patients before this.": "Die Übungen eines Patienten werden erst zugewiesen, wenn dieser Patient hier ist: Importieren Sie zuerst die Patienten.",
@@ -11770,6 +11772,23 @@
   "(drawing)": "(Zeichnung)",
   "Drawn in PracticeHub (the drawing is not in its export)": "In PracticeHub gezeichnet (die Zeichnung ist im Export nicht enthalten)",
   "Already here, now read section by section": "Bereits hier, jetzt abschnittsweise lesbar",
-  "Deleted in PracticeHub": "In PracticeHub gelöscht"
+  "Deleted in PracticeHub": "In PracticeHub gelöscht",
+  "Brings the products you sell in PracticeHub (supplements, pillows and the like) into Products & stock, with their price, so they can be sold from a patient's Money tab.": "Übernimmt die Produkte, die Sie in PracticeHub verkaufen (Nahrungsergänzungsmittel, Kissen und Ähnliches), mit ihrem Preis in Produkte & Bestand, damit sie im Tab Geld des Patienten verkauft werden können.",
+  "Needs PracticeHub 2.0.": "Erfordert PracticeHub 2.0.",
+  "Only PracticeHub's 2.0 API lists products: save a 2.0 API key in Connection first.": "Nur die 2.0-API von PracticeHub führt Produkte: Speichern Sie zuerst einen 2.0-API-Schlüssel unter Verbindung.",
+  "Check the IVA.": "Prüfen Sie die IVA.",
+  "PracticeHub's API does not give each product's tax rate, so they come in at 21 %. Change the ones that are 10 % or 4 % in Products & stock.": "Die API von PracticeHub liefert den Steuersatz der einzelnen Produkte nicht, daher kommen sie mit 21 % an. Ändern Sie die mit 10 % oder 4 % unter Produkte & Bestand.",
+  "Stock is not counted.": "Der Bestand wird nicht gezählt.",
+  "PracticeHub's API does not give stock either. Turn counting on for the products you keep on the shelf and record what you have.": "Auch den Bestand liefert die API von PracticeHub nicht. Aktivieren Sie die Zählung für die Produkte, die Sie im Regal haben, und erfassen Sie, was vorhanden ist.",
+  "It brings only what is new. A product of the same name already here is used, not doubled, and nothing you have changed here is overwritten. Retired products stay behind.": "Es wird nur Neues übernommen. Gibt es hier schon ein Produkt mit demselben Namen, wird dieses verwendet statt verdoppelt, und nichts, was Sie hier geändert haben, wird überschrieben. Eingestellte Produkte werden nicht übernommen.",
+  "Import products": "Produkte importieren",
+  "Products": "Produkte",
+  "What you sell over the counter, with its price, into Products & stock. Needs a PracticeHub 2.0 API key.": "Was Sie am Empfang verkaufen, mit Preis, in Produkte & Bestand. Erfordert einen PracticeHub-2.0-API-Schlüssel.",
+  "PracticeHub's products are only in its 2.0 API: save a PracticeHub 2.0 API key in Connection, then run this step again.": "Die Produkte von PracticeHub gibt es nur in der 2.0-API: Speichern Sie einen PracticeHub-2.0-API-Schlüssel unter Verbindung und führen Sie diesen Schritt erneut aus.",
+  "Their stock is not counted yet: PracticeHub's API does not give it. Turn counting on for a product, and record what is on the shelf, in Settings › Products & stock.": "Ihr Bestand wird noch nicht gezählt: Die API von PracticeHub liefert ihn nicht. Aktivieren Sie die Zählung für ein Produkt und erfassen Sie, was im Regal steht, unter Einstellungen › Produkte & Bestand.",
+  "New products": "Neue Produkte",
+  "Retired in PracticeHub": "In PracticeHub eingestellt",
+  "Price, IVA incl.": "Preis inkl. IVA",
+  "Link to the one already here": "Mit dem vorhandenen verknüpfen"
  }
 }

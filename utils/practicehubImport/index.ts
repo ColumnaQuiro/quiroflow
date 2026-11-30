@@ -8,6 +8,7 @@ import { planExercises } from './exercises'
 import { planCustomFormResponses } from './forms'
 import { planLedger } from './ledger'
 import { planPatients } from './patients'
+import { planProducts } from './products'
 import { planPracticeHubProfilePhotos } from './photos'
 import type { PracticeHubImportContext, PracticeHubPlan, PracticeHubSnapshot, PracticeHubStepKind, PracticeHubStepPlanner } from './types'
 
@@ -22,6 +23,7 @@ const PLANNERS: Record<PracticeHubStepKind, PracticeHubStepPlanner> = {
   patients: planPatients,
   appointments: planAppointments,
   appointment_types: planAppointmentTypes,
+  products: planProducts,
   ledger: planLedger,
   bonos: planBonos,
   treatment_notes: planTreatmentNotes,

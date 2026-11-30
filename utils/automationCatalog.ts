@@ -648,6 +648,30 @@ export const BRANCH_FIELDS: ConditionFieldDef[] = [
     subject: 'patient',
   },
   { field: 'replied_since_start', label: ['Replied on WhatsApp', 'Respondió por WhatsApp'], ops: BOOL_OPS, value: 'none' },
+  {
+    // Every WhatsApp message they sent since the run started. A tap on a
+    // template's quick-reply button arrives as the button's own words, so
+    // "contains · Prefiero que me llaméis" follows the button.
+    field: 'reply_text',
+    label: ['Their WhatsApp reply', 'Su respuesta por WhatsApp'],
+    ops: [
+      { op: 'contains', label: ['contains', 'contiene'] },
+      { op: 'is', label: ['is exactly', 'es exactamente'] },
+      { op: 'not_contains', label: ['does not contain', 'no contiene'] },
+    ],
+    value: 'text',
+  },
+  {
+    // The clinic's clock when the run gets here, as a whole hour (09:45 is
+    // 9). Two of them, "from 8" and "before 12", make a morning.
+    field: 'clinic_hour',
+    label: ['Time at the clinic (hour, 0-23)', 'Hora en la clínica (0-23)'],
+    ops: [
+      { op: 'gte', label: ['is from', 'es desde las'] },
+      { op: 'lt', label: ['is before', 'es antes de las'] },
+    ],
+    value: 'number',
+  },
   { field: 'email_opened_since_start', label: ['Opened the email', 'Abrió el email'], ops: BOOL_OPS, value: 'none' },
   { field: 'email_clicked_since_start', label: ['Clicked the email', 'Hizo clic en el email'], ops: BOOL_OPS, value: 'none' },
   { field: 'has_email', label: ['Has an email address', 'Tiene email'], ops: BOOL_OPS, value: 'none' },

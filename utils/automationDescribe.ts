@@ -129,6 +129,11 @@ export function conditionText(t: Translate, cond: { field?: string; op?: string;
   const def = conditionFieldDef(String(cond.field ?? ''))
   if (!def) return t('(no question)', '(sin pregunta)')
   const op = def.ops.find((o) => o.op === cond.op)
+  if (def.field === 'clinic_hour') {
+    // "From 8:00" reads on the canvas; "Time at the clinic (hour, 0-23) is from 8" does not.
+    const at = `${Number(cond.value ?? 0)}:00`
+    return cond.op === 'lt' ? t(`Before ${at}`, `Antes de las ${at}`) : t(`From ${at}`, `Desde las ${at}`)
+  }
   if (def.value === 'doc_answer') {
     // The question itself reads better on the canvas than "Form answer".
     const question = lookup.docTemplates?.find((d) => d.id === cond.doc_template_id)?.fields.find((f) => f.id === cond.doc_field_id)?.label

@@ -528,6 +528,12 @@ async function createAppointmentType(opts: {
   return row as { id: string; name: string; duration_minutes: number }
 }
 
+/** Who does a type (Settings -> Appointment Types -> Profesionales); empty for everyone. */
+async function setAppointmentTypePractitioners(opts: { id: string; practitionerIds: string[] }) {
+  assertOk(await admin.from('appointment_types').update({ practitioner_ids: opts.practitionerIds }).eq('id', opts.id))
+  return { ok: true }
+}
+
 /** One appointment type as stored, with its per-practitioner overrides. */
 async function appointmentTypeRow(opts: { id: string }) {
   const { data, error } = await admin.from('appointment_types').select('*').eq('id', opts.id).maybeSingle()
@@ -4923,6 +4929,7 @@ export const dbTasks = {
   'db:seedManyPatients': seedManyPatients,
   'db:patientByName': patientByName,
   'db:createAppointmentType': createAppointmentType,
+  'db:setAppointmentTypePractitioners': setAppointmentTypePractitioners,
   'db:appointmentTypeRow': appointmentTypeRow,
   'db:deleteAppointmentType': deleteAppointmentType,
   'db:appointmentTypesFor': appointmentTypesFor,

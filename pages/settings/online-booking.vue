@@ -4,6 +4,7 @@ import { WEEK, dayRangesText } from '~/utils/clinicHours'
 import { formatEur } from '~/utils/billing'
 import { orderTypes } from '~/utils/appointmentTypes'
 import { nextDate, startOfLocalDate } from '~/utils/clinicClock'
+import { bookingEmbedSnippet, bookingLinkIds, bookingPageUrl } from '~/utils/bookingLink'
 import type { Tables, TablesUpdate } from '~/types/database.types'
 
 const supabase = useSupabaseClient()
@@ -141,34 +142,19 @@ const mounted = ref(false)
 onMounted(() => (mounted.value = true))
 
 function bookingUrl(slug: string) {
-  const domain = config.public.appDomain
-  if (!domain) return `${window.location.origin}/book/${slug}`
-  const port = window.location.port ? `:${window.location.port}` : ''
-  return `${window.location.protocol}//${slug}.${domain}${port}/`
+  return bookingPageUrl(slug, config.public.appDomain, window.location)
 }
+// An appointment type's page links here with ?type=<id>#booking-link-builder,
+// to make a link for that service: the builder opens with it ticked.
+const route = useRoute()
+const builderTypes = bookingLinkIds(route.query.type as string | string[] | undefined)
 function copy(text: string) {
   navigator.clipboard?.writeText(text)
 }
 
-/**
- * What a clinic pastes into its own website to embed the booking widget.
- *
- * The script tag is the part that is easy to leave out and expensive to
- * leave out. The widget reads gclid/utm_* from its own query string, and an
- * iframe src does not inherit the page's -- so an embed without embed.js
- * records every booking as though it arrived from nowhere, including the ones
- * an ad was paid for. That was true of our own site for a week: 7 bookings,
- * none carrying a campaign, against 48 paid clicks to the page in the same
- * window. Handing over a snippet that already has it is the only version of
- * this a clinic cannot get wrong.
- *
- * Built from the origin the clinic is looking at rather than a constant, so
- * the snippet is right in development and on any future domain without
- * anyone remembering to change it here.
- */
+// The full page's embed; SettingsBookingLinkBuilder makes narrower ones.
 function embedSnippet(slug: string) {
-  const origin = window.location.origin
-  return `<div data-quiroflow-booking data-slug="${slug}"></div>\n<script src="${origin}/embed.js" async><\/script>` // eslint-disable-line no-useless-escape -- unescaped, the closing script tag would end this component's own script block
+  return bookingEmbedSnippet(window.location.origin, slug)
 }
 
 // --- Clinics & Hours: per-clinic enable toggle ---
@@ -398,6 +384,13 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
                 {{ t('The script tells paid bookings (Google, Meta) apart from the rest. Already embedded the widget by hand? Adding just the script tag is enough.', 'El script distingue las reservas de pago (Google, Meta) del resto. ¿Ya insertaste el widget a mano? Basta con añadir la etiqueta script.') }}
               </p>
             </div>
+            <SettingsBookingLinkBuilder
+              :slug="store.accountSlug"
+              :page-url="bookingUrl(store.accountSlug)"
+              :clinics="bookingClinics.filter((c) => c.online_booking_enabled)"
+              :types="types.filter((x) => x.online_booking_enabled)"
+              :initial-types="builderTypes"
+            />
           </section>
 
           <nav :aria-label="t('Sections', 'Secciones')" class="flex flex-wrap gap-2">

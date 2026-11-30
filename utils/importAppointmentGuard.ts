@@ -52,3 +52,28 @@ export function quiroflowKeeps(here: AppointmentHere, changing: readonly string[
   if (outcomeHere && changing.some((f) => OUTCOME_FIELDS.has(f))) return 'outcome_here'
   return null
 }
+
+/**
+ * The one change a kept visit still takes: PracticeHub has closed a visit
+ * that QuiroFlow had left under way.
+ *
+ * At a clinic running both, the front desk walks a patient through the flow
+ * here (arrived, in session, to checkout) and then charges them in
+ * PracticeHub. The sync brings the receipt in, paid, and links it to the
+ * visit -- but the guard above kept the visit's status, because it was
+ * checked in (or moved) here. It sat at "to checkout" with its money already
+ * in: "Paid" on one line and a Charge button under it (30 Nov 2026).
+ *
+ * Closing it undoes nothing QuiroFlow recorded, which is what the guard is
+ * for. So booked -> completed goes through, and only that: a visit
+ * PracticeHub calls missed or cancelled may be one that was rebooked here
+ * instead, and a visit moved here to a later day has not happened yet,
+ * whatever PracticeHub says about the slot it used to be in.
+ */
+export function practiceHubClosesVisit(
+  here: { status: string; startsAt: string },
+  incomingStatus: string | null | undefined,
+  now: Date = new Date(),
+): boolean {
+  return here.status === 'booked' && incomingStatus === 'completed' && new Date(here.startsAt).getTime() <= now.getTime()
+}

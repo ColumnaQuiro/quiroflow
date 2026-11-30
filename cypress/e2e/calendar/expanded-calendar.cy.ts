@@ -1,5 +1,3 @@
-import { todayAt } from '../../support/calendar'
-
 // "Expand the calendar": the toolbar button folds the sidebar to its icons
 // and shows the month as one row over the grid, giving the week's room
 // columns the width for the patients' names. Hovering a visit marks, in that
@@ -13,12 +11,19 @@ describe('The expanded calendar', () => {
   it('folds the sidebar, shows the month, and marks the hovered patient\'s days', () => {
     cy.viewport(1440, 900)
     cy.seedStaffAccount().then((account) => {
-      // Another day of the same month: the 1st, or the 2nd when today is the 1st.
-      const other = new Date()
-      other.setDate(other.getDate() === 1 ? 2 : 1)
-      other.setHours(10, 0, 0, 0)
+      // The row shows the month most of the visible week is in, which is not
+      // today's month in a week that crosses into the next one (Mon 30 Nov -
+      // Sun 6 Dec shows December). So the hovered visit goes on this week's
+      // Thursday -- the middle of a Monday-Sunday week, in the row's month by
+      // definition -- and the other on another day of that same month: the
+      // 1st, or the 2nd when Thursday is the 1st.
+      const thursday = new Date()
+      thursday.setDate(thursday.getDate() + (thursday.getDay() === 0 ? -3 : 4 - thursday.getDay()))
+      thursday.setHours(10, 0, 0, 0)
+      const other = new Date(thursday)
+      other.setDate(thursday.getDate() === 1 ? 2 : 1)
       cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Marcada', lastName: 'Varias Veces' }).then((p) => {
-        cy.task('db:createAppointment', { accountId: account.accountId, clinicId: account.clinicId, patientId: p.id, practitionerId: account.teamMemberId, startsAt: todayAt(10) })
+        cy.task('db:createAppointment', { accountId: account.accountId, clinicId: account.clinicId, patientId: p.id, practitionerId: account.teamMemberId, startsAt: thursday.toISOString() })
         cy.task('db:createAppointment', { accountId: account.accountId, clinicId: account.clinicId, patientId: p.id, practitionerId: account.teamMemberId, startsAt: other.toISOString() })
       })
 

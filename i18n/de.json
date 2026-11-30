@@ -1778,7 +1778,9 @@
   "From {0}": "Ab {0}",
   "Take off {0}": "{0} entfernen",
   "Could not add {0}.": "{0} konnte nicht hinzugefügt werden.",
-  "Meta has no template called “{0}” in “{1}”, so this message is not being sent. Choose an approved one, or create it with this name and wait for Meta to approve it.": "Meta hat keine Vorlage namens „{0}“ in „{1}“, daher wird diese Nachricht nicht gesendet. Wählen Sie eine genehmigte aus oder erstellen Sie sie mit diesem Namen und warten Sie, bis Meta sie genehmigt."
+  "Meta has no template called “{0}” in “{1}”, so this message is not being sent. Choose an approved one, or create it with this name and wait for Meta to approve it.": "Meta hat keine Vorlage namens „{0}“ in „{1}“, daher wird diese Nachricht nicht gesendet. Wählen Sie eine genehmigte aus oder erstellen Sie sie mit diesem Namen und warten Sie, bis Meta sie genehmigt.",
+  "Name in {0}": "Name auf {0}",
+  "Description in {0}": "Beschreibung auf {0}"
  },
  "s": {
   "1 visit charged and not paid yet (does not stop the close):": "1 Termin abgerechnet und noch nicht bezahlt (verhindert den Abschluss nicht):",
@@ -12034,6 +12036,11 @@
   "Add a service or product": "Leistung oder Produkt hinzufügen",
   "+ Add a service or product…": "+ Leistung oder Produkt hinzufügen…",
   "Split the payment or change a price": "Zahlung aufteilen oder Preis ändern",
-  "Meta only allows lowercase letters, numbers and _ in a template name (no accents or spaces), so this one can never be approved and this message will not be sent.": "Meta erlaubt im Namen einer Vorlage nur Kleinbuchstaben, Zahlen und _ (keine Akzente oder Leerzeichen), daher kann diese nie genehmigt werden und diese Nachricht wird nicht gesendet."
+  "Meta only allows lowercase letters, numbers and _ in a template name (no accents or spaces), so this one can never be approved and this message will not be sent.": "Meta erlaubt im Namen einer Vorlage nur Kleinbuchstaben, Zahlen und _ (keine Akzente oder Leerzeichen), daher kann diese nie genehmigt werden und diese Nachricht wird nicht gesendet.",
+  "Could not translate it just now. Try again in a moment, or write it yourself.": "Das konnte gerade nicht übersetzt werden. Versuche es gleich noch einmal oder schreibe es selbst.",
+  "In other languages": "In anderen Sprachen",
+  "Translating…": "Wird übersetzt…",
+  "For patients who see the booking page in English or French. Translated with AI when you save; if one does not sound right, correct it here.": "Für Patienten, die die Buchungsseite auf Englisch oder Französisch sehen. Beim Speichern wird mit KI übersetzt; wenn etwas nicht passt, korrigiere es hier.",
+  "You changed the name or description: saving translates it again.": "Du hast den Namen oder die Beschreibung geändert: Beim Speichern wird neu übersetzt."
  }
 }

@@ -8,6 +8,7 @@ import type { BusinessHours } from '~/utils/businessHours'
 import type { OnlineBookingWindows } from '~/utils/bookingSlots'
 import { bookingLinkQuery, bookingPageUrl } from '~/utils/bookingLink'
 import { fullWeek, hoursProblems, normalizeHours } from '~/utils/clinicHours'
+import { parseServiceTranslations, sameServiceText, SERVICE_NAME_MAX, serviceSource, TRANSLATED_LANGUAGES, type ServiceText, type ServiceTranslations, type TranslatedLanguage } from '~/utils/serviceTranslations'
 
 // One appointment type, everything about it on one page: what used to be the
 // row of Settings -> Appointment Types (name, duration, price, colour, stage,
@@ -44,6 +45,13 @@ interface Form {
   online: boolean
   /** appointment_types.online_description: what patients read under the name; '' for none. */
   description: string
+  /**
+   * appointment_types.online_translations: the name and description for the
+   * booking page in English and French, '' where there is none yet.
+   */
+  translations: Record<TranslatedLanguage, { name: string; description: string }>
+  /** The name and description those were made from (utils/serviceTranslations.ts); null for none. */
+  translatedFrom: ServiceText | null
   bookableBy: string
   bypass: boolean
   maxDays: string | number
@@ -107,6 +115,7 @@ function toForm(row: any, overrides: { team_member_id: string; duration_minutes:
     practitionerIds: ((row.practitioner_ids ?? []) as string[]).filter((id) => people.some((p) => p.id === id)),
     online: !!row.online_booking_enabled,
     description: row.online_description ?? '',
+    ...translationsForm(parseServiceTranslations(row.online_translations)),
     bookableBy: row.online_bookable_by ?? 'all',
     bypass: !!row.online_bypass_practitioner,
     maxDays: row.online_max_days_ahead != null ? String(row.online_max_days_ahead) : '',
@@ -234,6 +243,8 @@ const changes = computed(() => {
   if (!same([...f.practitionerIds].sort(), [...before.practitionerIds].sort())) out.practitioner_ids = f.practitionerIds
   if (f.online !== before.online) out.online_booking_enabled = f.online
   if (f.description.trim() !== before.description.trim()) out.online_description = f.description.trim() || null
+  const translations = translationsValue(f)
+  if (!same(translations, translationsValue(before))) out.online_translations = translations as unknown as Json
   if (f.bookableBy !== before.bookableBy) out.online_bookable_by = f.bookableBy
   if (f.bypass !== before.bypass) out.online_bypass_practitioner = f.bypass
   if (!same(f.maxDays, before.maxDays)) out.online_max_days_ahead = parseMinutes(f.maxDays)
@@ -276,6 +287,92 @@ const windowPractitioners = computed(() => {
   const only = form.value?.practitionerIds ?? []
   return practitioners.value.filter((p) => only.length === 0 || only.includes(p.id))
 })
+
+// --- In other languages ------------------------------------------------------
+//
+// The name and description in English and French for the booking page in
+// those languages (utils/serviceTranslations.ts). Made by AI on Save whenever
+// they are missing or were made from an older name or description, shown
+// here, and corrected by hand like any other field. What is corrected stays
+// until the Spanish it translates changes.
+const LANGUAGE_LABELS: Record<TranslatedLanguage, string> = { en: 'English', fr: 'Français' }
+
+function translationsForm(stored: ServiceTranslations | null): Pick<Form, 'translations' | 'translatedFrom'> {
+  const text = (lang: TranslatedLanguage) => ({ name: stored?.[lang]?.name ?? '', description: stored?.[lang]?.description ?? '' })
+  return { translations: { en: text('en'), fr: text('fr') }, translatedFrom: stored?.from ?? null }
+}
+// What online_translations is stored as: null when no language has a name.
+function translationsValue(f: Form): ServiceTranslations | null {
+  const filled = TRANSLATED_LANGUAGES.filter((lang) => f.translations[lang].name.trim())
+  if (!filled.length) return null
+  const from = f.translatedFrom ?? serviceSource(f.name, f.description)
+  const out: ServiceTranslations = { from }
+  for (const lang of filled) {
+    const own = f.translations[lang]
+    out[lang] = { name: own.name.trim(), description: from.description ? own.description.trim() || null : null }
+  }
+  return out
+}
+// The Spanish has changed since they were made: Save makes them again.
+const translationsOutdated = computed(() => {
+  const f = form.value
+  if (!f?.translatedFrom || !TRANSLATED_LANGUAGES.some((lang) => f.translations[lang].name.trim())) return false
+  return !sameServiceText(f.translatedFrom, serviceSource(f.name, f.description))
+})
+
+const translating = ref(false)
+async function requestTranslation(source: ServiceText): Promise<ServiceTranslations | null> {
+  try {
+    const res = await $fetch<{ available: boolean; translation?: ServiceTranslations | null }>('/api/appointment-types/translate', {
+      method: 'POST',
+      body: { name: source.name, description: source.description ?? '' },
+    })
+    return res.available ? parseServiceTranslations(res.translation) : null
+  } catch {
+    return null
+  }
+}
+function putTranslation(f: Form, lang: TranslatedLanguage, made: ServiceTranslations) {
+  f.translations[lang] = { name: made[lang]?.name ?? '', description: made[lang]?.description ?? '' }
+}
+// "Traducir con IA": everything again from the Spanish as it is now, over
+// whatever is there. Unsaved, like any edit.
+async function translateNow() {
+  const f = form.value
+  const source = f ? serviceSource(f.name, f.description) : null
+  if (!f || !source?.name || translating.value) return
+  translating.value = true
+  const made = await requestTranslation(source)
+  translating.value = false
+  if (!made) {
+    showToast(t('Could not translate it just now. Try again in a moment, or write it yourself.', 'Ahora mismo no se ha podido traducir. Prueba en un momento o escríbelo tú.'), 'error')
+    return
+  }
+  for (const lang of TRANSLATED_LANGUAGES) putTranslation(f, lang, made)
+  f.translatedFrom = source
+}
+// On Save: what this edit leaves missing or out of date is made again,
+// language by language. One corrected by hand in this edit is kept, unless it
+// was emptied. Only for a type offered online -- nobody else reads them, and
+// the booking page makes them itself for one switched on later. If the model
+// cannot answer, the type saves anyway and keeps what it had.
+async function fillTranslations(f: Form, before: Form) {
+  const source = serviceSource(f.name, f.description)
+  if (!source.name) return
+  const edited = TRANSLATED_LANGUAGES.filter((lang) => !same(f.translations[lang], before.translations[lang]))
+  const sourceChanged = !(f.translatedFrom && sameServiceText(f.translatedFrom, source))
+  const needed = TRANSLATED_LANGUAGES.filter((lang) => !f.translations[lang].name.trim() || (sourceChanged && !edited.includes(lang)))
+  if (!needed.length) {
+    if (edited.length) f.translatedFrom = source
+    return
+  }
+  if (!f.online) return
+  const made = await requestTranslation(source)
+  if (!made) return
+  for (const lang of needed) putTranslation(f, lang, made)
+  f.translatedFrom = source
+}
+
 function setOwnWindows(id: string) {
   if (!form.value) return
   form.value.windowsOwn = { ...form.value.windowsOwn, [id]: fullWeek(form.value.windowsAll) }
@@ -355,6 +452,7 @@ async function save() {
   saving.value = true
   const f = form.value
   const before = saved.value!
+  await fillTranslations(f, before)
   const values = changes.value
   if (Object.keys(values).length) {
     const { error } = await supabase.from('appointment_types').update(values).eq('id', typeId).select('id').single()
@@ -684,6 +782,39 @@ const errorText = 'text-[12.5px] font-semibold text-danger-text'
                   />
                   <span :class="hint">{{ t('Shown under the name on the booking page and in the patient app, to help them choose. Optional.', 'Se muestra bajo el nombre en la página de reservas y en la app de pacientes, para ayudarles a elegir. Opcional.') }}</span>
                 </label>
+                <!-- The name and description for the booking page in English
+                     and French (translationsForm / fillTranslations). -->
+                <div class="flex flex-col gap-2 border-t border-line-row pb-3 pt-3" data-cy="type-translations">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <strong class="flex-1 text-[13px] font-semibold text-ink-700">{{ t('In other languages', 'En otros idiomas') }}</strong>
+                    <UiBtn size="sm" :disabled="translating || !form.name.trim()" data-cy="type-translate" @click="translateNow">
+                      {{ translating ? t('Translating…', 'Traduciendo…') : t('Translate with AI', 'Traducir con IA') }}
+                    </UiBtn>
+                  </div>
+                  <span :class="hint">{{ t('For patients who see the booking page in English or French. Translated with AI when you save; if one does not sound right, correct it here.', 'Para pacientes que ven la página de reservas en inglés o francés. Se traduce con IA al guardar; si algo no te convence, corrígelo aquí.') }}</span>
+                  <span v-if="translationsOutdated" class="text-[12.5px] font-semibold leading-snug text-ink-700" data-cy="type-translations-outdated">{{ t('You changed the name or description: saving translates it again.', 'Has cambiado el nombre o la descripción: al guardar se vuelve a traducir.') }}</span>
+                  <div v-for="lang in TRANSLATED_LANGUAGES" :key="lang" class="flex flex-col gap-1.5" :lang="lang" :data-cy="`type-translation-${lang}`">
+                    <span class="text-[12.5px] font-semibold text-ink-500">{{ LANGUAGE_LABELS[lang] }}</span>
+                    <input
+                      v-model="form.translations[lang].name"
+                      type="text"
+                      :maxlength="SERVICE_NAME_MAX"
+                      :placeholder="form.name"
+                      :aria-label="t(`Name in ${LANGUAGE_LABELS[lang]}`, `Nombre en ${LANGUAGE_LABELS[lang]}`)"
+                      :data-cy="`type-translation-${lang}-name`"
+                      :class="[inputClass, 'border-line-control']"
+                    />
+                    <textarea
+                      v-if="form.description.trim()"
+                      v-model="form.translations[lang].description"
+                      rows="2"
+                      maxlength="1000"
+                      :aria-label="t(`Description in ${LANGUAGE_LABELS[lang]}`, `Descripción en ${LANGUAGE_LABELS[lang]}`)"
+                      :data-cy="`type-translation-${lang}-description`"
+                      class="min-h-[60px] resize-y rounded-ctl border border-line-control bg-surface px-3 py-2 text-[15px] font-normal text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+                    />
+                  </div>
+                </div>
                 <div class="flex flex-col gap-2 border-t border-line-row py-3">
                   <strong id="who-label" class="text-[14.5px] text-ink-900">{{ t('Who can book it', 'Quién puede reservarlo') }}</strong>
                   <div role="radiogroup" aria-labelledby="who-label" class="flex flex-col gap-1 rounded-ctl bg-chip-bg p-[3px] sm:flex-row">

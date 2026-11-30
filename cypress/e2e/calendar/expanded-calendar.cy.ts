@@ -33,6 +33,15 @@ describe('The expanded calendar', () => {
       cy.get('[data-cy=calendar-wide]').should('have.attr', 'aria-pressed', 'true')
       cy.get('[data-collapsed]').should('have.attr', 'data-collapsed', 'true')
       cy.get('[data-cy=calendar-month-strip]').should('be.visible')
+      // The row shows the month most of the week is in. In a week that spans
+      // two (Mon 30 Nov - Sun 6 Dec) that is not today's, and both visits are
+      // in today's month: step the row back to it.
+      cy.get('[data-cy=calendar-month-strip]').then(($strip) => {
+        if ($strip.find('[data-cy=month-strip-day][aria-current=date]').length) return
+        const label = new Date().getDate() >= 15 ? 'Previous month' : 'Next month'
+        cy.get(`[data-cy=calendar-month-strip] button[aria-label="${label}"]`).click()
+      })
+      cy.get('[data-cy=month-strip-day][aria-current=date]').should('exist')
 
       cy.contains('[data-cy=appt-block]', 'Marcada', { timeout: 20000 }).trigger('pointerenter', { pointerType: 'mouse' })
       cy.get('[data-cy=month-strip-patient]').should('contain.text', 'Marcada Varias Veces').and('contain.text', '2 visits')

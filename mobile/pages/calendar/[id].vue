@@ -19,7 +19,7 @@ import { checkoutDefaultChoice } from '../../../utils/bonoOrder'
 import { specialBonoPriceCents } from '../../../utils/bonoSale'
 import { openEndedPlanLabel } from '../../../utils/planRenewal'
 import { listingActionLine, listingSummary, sideLettersFor, syncListingLine, type Listings } from '../../../utils/spinalListings'
-import { appointmentStage, hasArrived, isUnconfirmedStage, nextStep, STAGE_TRACK, trackIndex } from '../../../utils/appointmentStage'
+import { appointmentStage, hasArrived, isUnconfirmedStage, nextStepWithin, STAGE_TRACK, trackIndex } from '../../../utils/appointmentStage'
 
 definePageMeta({ layout: 'practitioner' })
 
@@ -125,6 +125,11 @@ const { stageLabel, stageLine } = useStageLabels()
 const stage = computed(() => (appointment.value ? appointmentStage(appointment.value) : null))
 const arrivedAt = computed(() => (appointment.value?.checked_in_at ? clinicTimeLabel(new Date(appointment.value.checked_in_at), timeZone.value) : null))
 const onTrack = computed(() => !!stage.value && stage.value !== 'noshow' && stage.value !== 'cancelled')
+// Only the steps this clinic marks (calendar settings > De la clínica), as
+// on the web's panel: charging is always there and says the patient came.
+const clinicSteps = useCalendarClinicSettings(computed(() => context.value?.accountId ?? null))
+watch(() => context.value?.accountId, (id) => { if (id) void clinicSteps.ensure() }, { immediate: true })
+const flowSteps = computed(() => clinicSteps.settings.value.flowSteps as readonly string[])
 const trackSteps = computed(() => {
   const a = appointment.value
   const s = stage.value
@@ -138,7 +143,7 @@ const trackSteps = computed(() => {
     label: labels[i],
     when: times[i] ? clinicTimeLabel(new Date(times[i]!), timeZone.value) : '',
     state: waiting && i === 0 ? 'waiting' : i < idx ? 'done' : i === idx ? 'current' : 'next',
-  }))
+  })).filter((st) => st.key === 'confirmed' || st.key === 'completed' || flowSteps.value.includes(st.key) || st.state === 'current')
 })
 // The detail under the track ("había confirmado"). The not-yet-confirmed
 // stages have their own box below the track, which says what to do about it.
@@ -153,7 +158,7 @@ const stageText = computed(() => {
 // to charge, as the web's "Hecha, sin cobro" does.
 const next = computed(() => {
   if (!stage.value || readOnlyCalendar.value) return null
-  const n = nextStep(stage.value)
+  const n = nextStepWithin(stage.value, flowSteps.value)
   if (n === 'charge' && (!can('billing_access') || billingOpen.value)) return null
   return n
 })

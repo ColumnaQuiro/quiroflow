@@ -1690,7 +1690,10 @@ export type Database = {
           appointment_reminder_enabled: boolean
           appointment_reminder_days_before: number
           appointment_reminder_hours_before: number
+          calendar_flow_steps: string[]
           cancellation_fee_cents: number | null
+          cash_close_count_cash: boolean
+          cash_close_requires_processed: boolean
           clinical_retention_years: number
           created_at: string
           default_phone_country: string
@@ -1825,7 +1828,10 @@ export type Database = {
           appointment_reminder_enabled?: boolean
           appointment_reminder_days_before?: number
           appointment_reminder_hours_before?: number
+          calendar_flow_steps?: string[]
           cancellation_fee_cents?: number | null
+          cash_close_count_cash?: boolean
+          cash_close_requires_processed?: boolean
           clinical_retention_years?: number
           created_at?: string
           earlier_first_visit_offers?: boolean
@@ -1959,7 +1965,10 @@ export type Database = {
           appointment_reminder_enabled?: boolean
           appointment_reminder_days_before?: number
           appointment_reminder_hours_before?: number
+          calendar_flow_steps?: string[]
           cancellation_fee_cents?: number | null
+          cash_close_count_cash?: boolean
+          cash_close_requires_processed?: boolean
           clinical_retention_years?: number
           created_at?: string
           default_phone_country?: string
@@ -3690,6 +3699,8 @@ export type Database = {
           account_id: string
           closed_at: string | null
           closed_by: string | null
+          counted_cash_cents: number | null
+          expected_cash_cents: number | null
           id: string
           note: string | null
           opened_at: string
@@ -3700,6 +3711,8 @@ export type Database = {
           account_id: string
           closed_at?: string | null
           closed_by?: string | null
+          counted_cash_cents?: number | null
+          expected_cash_cents?: number | null
           id?: string
           note?: string | null
           opened_at?: string
@@ -3710,6 +3723,8 @@ export type Database = {
           account_id?: string
           closed_at?: string | null
           closed_by?: string | null
+          counted_cash_cents?: number | null
+          expected_cash_cents?: number | null
           id?: string
           note?: string | null
           opened_at?: string

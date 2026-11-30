@@ -7,6 +7,7 @@ import { pendingFormsLabel, type AppointmentStage } from '../../utils/appointmen
 import { STAGE_TONE, STAGE_TONE_CLASS } from '../../composables/useAppointmentStage'
 import type { VisitBono } from '../../utils/visitPayment'
 import { calendarBlockColors } from '../../utils/calendarPalette'
+import type { CalendarSize } from '../../utils/calendarView'
 
 // One appointment on the grid, drawn the way the canvas's BlockAnatomy board
 // lays it out:
@@ -98,8 +99,15 @@ const props = withDefaults(
     /** Lead a one-line block with its start time. The calendar's rows mode
      *  stacks visits one per line, off their exact times, so the line says it. */
     leadTime?: boolean
+    /** The person's chosen size (utils/calendarView). Compacta draws one line
+     *  -- the name, and the red flag -- with every other flag as a stripe of
+     *  colour along the bottom edge; Normal and Amplia draw what fits (Amplia
+     *  is taller, so more of it does). */
+    size?: CalendarSize
+    /** Ring the block: the day's "sin procesar" filter is on and this is one. */
+    ring?: boolean
   }>(),
-  { selected: false, dim: false, privacy: false, leadTime: false },
+  { selected: false, dim: false, privacy: false, leadTime: false, size: 'normal', ring: false },
 )
 
 const t = useT()
@@ -246,6 +254,32 @@ const markerText = computed(() => {
   return m.mismatch && m.expectedTypeName ? `${what} — ${t(`should be ${m.expectedTypeName}`, `debería ser ${m.expectedTypeName}`)}` : what
 })
 
+// The name, first name first: the surname is added only when the whole of it
+// fits on the line after the first name, and a first name that does not fit
+// is cut where the block ends. Never initials, never half a surname ("Lucía
+// Fer"): which Lucía is answered by the hover card, and a cut surname reads as
+// a different one. Done in CSS (.fit-name: the surname wraps onto a line that
+// is clipped away) because only the browser knows the text's real width.
+// Week and narrow blocks that print the name on two lines keep doing that.
+const fitFirst = computed(() => (props.view.firstName ?? '').trim())
+const fitLast = computed(() => (props.view.lastName ?? '').trim())
+const fitName = computed(() => !!fitFirst.value && !ladder.value.nameLines && !ladder.value.narrowName)
+
+const compactSize = computed(() => props.size === 'compact')
+// Compacta's stripes, left to right in the order they matter: where the
+// patient is (only the in-clinic stages: the rest are the block's own look),
+// money, then the person's own flags.
+const compactStripes = computed(() => {
+  const v = props.view
+  const out: { key: string; cls: string; title: string }[] = []
+  if (v.stage === 'arrived' || v.stage === 'withp' || v.stage === 'checkout') out.push({ key: 'stage', cls: STAGE_TONE_CLASS[STAGE_TONE[v.stage]], title: pillText.value })
+  if (v.owesCents > 0) out.push({ key: 'owes', cls: 'bg-danger-text', title: owesText.value })
+  if (v.bono && lowBono.value) out.push({ key: 'bono', cls: 'bg-warning-accent', title: bonoText.value })
+  if (v.pendingForms > 0) out.push({ key: 'forms', cls: 'bg-warning-text', title: formsText.value })
+  if (v.noNext) out.push({ key: 'noNext', cls: 'bg-ink-500', title: noNextText.value })
+  return out
+})
+
 const ariaLabel = computed(() =>
   [
     props.view.name,
@@ -272,18 +306,45 @@ const ariaLabel = computed(() =>
       boxClass,
       isSolid ? 'appt-solid' : '',
       week ? 'rounded-[6px]' : 'rounded-ctl',
-      ladder.narrow
+      compactSize
+        ? (week || width < 70 ? 'justify-center px-1' : 'justify-center px-2')
+        : ladder.narrow
         ? ladder.badge === 'edge-top' || width < 26
           ? ['justify-center px-0', ladder.badge === 'edge-top' ? 'pt-[2px]' : '']
           : ['justify-center pr-px', ladder.badge === 'edge' ? 'pl-[4px]' : 'pl-px']
         : ladder.compact ? (week ? 'justify-center px-1 py-0.5' : 'justify-center px-2') : week ? (ladder.tight ? 'justify-center gap-px px-[5px] py-px' : 'gap-px px-[5px] py-1') : 'gap-[3px] px-[9px] py-1.5',
       selected ? 'ring-2 ring-brand ring-offset-2 ring-offset-brand-tint' : '',
       dim ? 'opacity-[.28]' : '',
+      ring ? 'ring-2 ring-warning-accent ring-offset-1 ring-offset-surface' : '',
     ]"
     :style="boxStyle"
     :data-stage="view.stage"
+    :data-size="size"
     :aria-label="ariaLabel"
   >
+    <!-- Compacta: the name (first name first, the surname only if it all
+         fits) and the red flag; everything else is the stripe underneath. -->
+    <template v-if="compactSize">
+      <div class="flex min-w-0 items-center gap-1">
+        <span
+          class="min-w-0 shrink font-semibold leading-[1.2]"
+          :class="[week ? 'text-[11px]' : 'text-[12.5px]', view.stage === 'completed' ? 'text-ink-muted' : 'text-ink-900', struck ? strikeClass : '', privacy ? 'select-none blur-sm' : '']"
+          :style="whoLineStyle"
+          :title="whoTitle"
+          data-cy="appt-block-name"
+        >
+          <span v-if="fitFirst" class="fit-name" :class="week ? 'fit-clip' : ''"><span class="fit-first">{{ fitFirst }}</span> <span v-if="fitLast" class="fit-last">{{ fitLast }}</span></span>
+          <span v-else class="block truncate">{{ view.name }}</span>
+        </span>
+        <span v-if="view.redFlags" class="inline-flex shrink-0 text-danger-text" :title="t('Red flags on the record', 'Señales rojas en la ficha')" data-cy="appt-block-red-flags">
+          <CalendarRedFlagIcon :size="11" :label="t('Red flags on the record', 'Señales rojas en la ficha')" />
+        </span>
+      </div>
+      <div v-if="compactStripes.length" class="pointer-events-none absolute inset-x-0 bottom-0 flex h-[3px]" data-cy="appt-block-strip">
+        <span v-for="s in compactStripes" :key="s.key" class="flex-1" :class="s.cls" :title="s.title" :data-cy="`appt-block-strip-${s.key}`" />
+      </div>
+    </template>
+    <template v-else>
     <div class="flex min-w-0 items-center" :class="ladder.narrow ? 'gap-0' : 'gap-[5px]'">
       <span v-if="leadTime && ladder.compact" class="shrink-0 font-mono text-[11.5px] text-ink-muted" data-cy="appt-block-lead-time">{{ view.timeLabel }}</span>
       <span
@@ -300,7 +361,7 @@ const ariaLabel = computed(() =>
         :title="ladder.nameLines ? undefined : whoTitle"
         :data-who="view.practitioner ? (view.practitioner.color ? 'colour' : 'none') : undefined"
         data-cy="appt-block-name"
-      >{{ ladder.narrowName ?? ladder.nameLines?.[0] ?? ladder.fullerName ?? (ladder.shortName ? view.shortName : view.name) }}</span>
+      ><span v-if="fitName" class="fit-name" :class="week ? 'fit-clip' : ''"><span class="fit-first">{{ fitFirst }}</span> <span v-if="fitLast" class="fit-last">{{ fitLast }}</span></span><template v-else>{{ ladder.narrowName ?? ladder.nameLines?.[0] ?? ladder.fullerName ?? (ladder.shortName ? view.shortName : view.name) }}</template></span>
       <span
         v-if="ladder.marker"
         class="inline-flex shrink-0"
@@ -383,11 +444,42 @@ const ariaLabel = computed(() =>
       <span v-if="ladder.noNext" class="flex-1 bg-ink-500" :title="noNextText" data-cy="appt-block-no-next" />
     </div>
 
+    </template>
+
     <div v-if="selected && !week" class="absolute bottom-0.5 left-1/2 h-1 w-7 -translate-x-1/2 rounded-sm bg-brand" aria-hidden="true" />
   </div>
 </template>
 
 <style scoped>
+/* The name, first name first (fitName above): first name and surname are two
+   flex items on a one-line box. A surname that does not fit whole wraps onto a
+   second line, and the box clips that line away; a first name that does not
+   fit shrinks and is cut. Ellipsis in day view, a plain cut in week view, as
+   the week's names already were. */
+.fit-name {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.28em;
+  height: 1.2em;
+  line-height: 1.2;
+  overflow: hidden;
+  min-width: 0;
+}
+.fit-first {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fit-clip .fit-first {
+  text-overflow: clip;
+}
+.fit-last {
+  flex: none;
+  white-space: nowrap;
+}
+
 /* Done: the type's hue at less strength than a live visit (16% into the
    surface), mixed into a base a step DEEPER than the surface -- the chip grey
    in light, the page background in dark, where the chip grey is lighter than

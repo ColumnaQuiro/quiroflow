@@ -83,20 +83,31 @@ describe('WhatsApp settings', () => {
     })
   })
 
-  it('says outright when a typed name is one Meta can never approve', () => {
+  it('turns a typed name into one Meta can accept, and flags one stored before', () => {
     // A clinic typed "confirmación_cita" before connecting, and every
     // confirmation after that was refused by Meta with nothing on screen.
     cy.seedStaffAccount().then((account) => {
+      cy.task('auto:setReminderTemplate', { accountId: account.accountId, name: 'recordatorio_próximo' })
+      cy.intercept('PATCH', '**/rest/v1/accounts*').as('saveAccount')
       cy.login(account.email, account.password)
       cy.visit('/settings/whatsapp')
       cy.get('[data-cy="whatsapp-settings"][data-ready="true"]')
 
-      cy.get('[data-template-use="confirmation"] [data-cy="whatsapp-template-name"]').type('confirmación_cita')
-      cy.get('[data-template-use="confirmation"] [data-cy="whatsapp-use-invalid-name"]').should('be.visible')
-      cy.get('[data-template-use="confirmation"] [data-cy="whatsapp-template-name"]').clear().type('confirmacion_cita')
+      // Stored with an accent before names were cleaned: said, not hidden.
+      cy.get('[data-template-use="reminder"] [data-cy="whatsapp-use-invalid-name"]').should('be.visible')
+
+      // Typed now: the accent, the capital and the space never make it in.
+      cy.get('[data-template-use="confirmation"] [data-cy="whatsapp-template-name"]').type('Confirmación cita')
+      cy.get('[data-template-use="confirmation"] [data-cy="whatsapp-template-name"]').should('have.value', 'confirmacion_cita')
       cy.get('[data-template-use="confirmation"] [data-cy="whatsapp-use-invalid-name"]').should('not.exist')
       // Not connected: nothing to check the name against, so no claim about Meta.
       cy.get('[data-template-use="confirmation"] [data-cy="whatsapp-use-missing-at-meta"]').should('not.exist')
+
+      cy.get('[data-cy="whatsapp-save"]').click()
+      cy.wait('@saveAccount').its('request.body').should((body) => {
+        expect(body.whatsapp_confirmation_template_name).to.eq('confirmacion_cita')
+        expect(body.whatsapp_reminder_template_name).to.eq('recordatorio_proximo')
+      })
     })
   })
 

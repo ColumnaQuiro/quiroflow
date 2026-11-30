@@ -262,6 +262,26 @@ function invalidTemplateName(use: TemplateUse) {
   const name = use.name.value.trim()
   return !!name && !/^[a-z0-9_]+$/.test(name)
 }
+// A name typed by hand is made one Meta can accept as it is typed:
+// "Confirmación cita" becomes confirmacion_cita, so an accent cannot be
+// saved at all. Not templateNameFrom (the dialog's title-to-name): that trims
+// underscores at the ends, which would eat each "_" the moment it is typed.
+// Idempotent on a valid name, so save() runs it on every name it writes.
+function cleanTemplateName(raw: string) {
+  return raw
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9_]/g, '_')
+}
+function typeTemplateName(use: TemplateUse, event: Event) {
+  const input = event.target as HTMLInputElement
+  const cleaned = cleanTemplateName(input.value)
+  use.name.value = cleaned
+  // Vue leaves the field alone when the ref did not change (an "é" typed over
+  // the "e" it becomes), so put the cleaned text back in it here as well.
+  if (input.value !== cleaned) input.value = cleaned
+}
 // The chosen one, when it can be edited from here: Edit sits beside the
 // message it changes, not only in the list further up.
 function editableChoice(use: TemplateUse) {
@@ -301,16 +321,16 @@ async function save() {
   const update: TablesUpdate<'accounts'> = {
     whatsapp_phone_number_id: phoneNumberId.value.trim() || null,
     whatsapp_business_account_id: businessAccountId.value.trim() || null,
-    whatsapp_confirmation_template_name: confirmationTemplateName.value.trim() || null,
+    whatsapp_confirmation_template_name: cleanTemplateName(confirmationTemplateName.value.trim()) || null,
     whatsapp_confirmation_template_language: confirmationTemplateLanguage.value.trim() || 'es',
-    whatsapp_recall_template_name: recallTemplateName.value.trim() || null,
+    whatsapp_recall_template_name: cleanTemplateName(recallTemplateName.value.trim()) || null,
     whatsapp_recall_template_language: recallTemplateLanguage.value.trim() || 'es',
-    whatsapp_reminder_template_name: reminderTemplateName.value.trim() || null,
+    whatsapp_reminder_template_name: cleanTemplateName(reminderTemplateName.value.trim()) || null,
     whatsapp_reminder_template_language: reminderTemplateLanguage.value.trim() || 'es',
-    whatsapp_invoice_template_name: invoiceTemplateName.value.trim() || null,
+    whatsapp_invoice_template_name: cleanTemplateName(invoiceTemplateName.value.trim()) || null,
     whatsapp_invoice_template_language: invoiceTemplateLanguage.value.trim() || 'es',
-    online_booking_notify_whatsapp_template_name: staffNotifyTemplateName.value.trim() || null,
-    new_lead_notify_whatsapp_template_name: newLeadNotifyTemplateName.value.trim() || null,
+    online_booking_notify_whatsapp_template_name: cleanTemplateName(staffNotifyTemplateName.value.trim()) || null,
+    new_lead_notify_whatsapp_template_name: cleanTemplateName(newLeadNotifyTemplateName.value.trim()) || null,
     new_lead_notify_whatsapp_template_language: newLeadNotifyTemplateLanguage.value.trim() || 'es',
     online_booking_notify_whatsapp_template_language: staffNotifyTemplateLanguage.value.trim() || 'es',
   }
@@ -509,7 +529,7 @@ async function save() {
                     <option v-for="tpl in templates" :key="tpl.name + tpl.language" :value="useKey(tpl.name, tpl.language)">{{ tpl.name }} · {{ tpl.language }} · {{ tpl.category }}</option>
                   </select>
                   <div v-else class="flex gap-2">
-                    <input v-model="u.name.value" type="text" placeholder="template_name" :aria-label="t(`${u.title}: template name`, `${u.title}: nombre de la plantilla`)" data-cy="whatsapp-template-name" :class="[inputClass, 'min-w-0 flex-1 font-mono text-[13px]']" />
+                    <input :value="u.name.value" type="text" placeholder="template_name" autocapitalize="off" spellcheck="false" @input="typeTemplateName(u, $event)" :aria-label="t(`${u.title}: template name`, `${u.title}: nombre de la plantilla`)" data-cy="whatsapp-template-name" :class="[inputClass, 'min-w-0 flex-1 font-mono text-[13px]']" />
                     <input v-model="u.lang.value" type="text" placeholder="es" :aria-label="t(`${u.title}: language`, `${u.title}: idioma`)" :class="[inputClass, 'w-16 text-center']" />
                   </div>
                   <p v-if="templateBody(u.name.value, u.lang.value)" class="line-clamp-2 text-[12.5px] leading-snug text-ink-500">“{{ templateBody(u.name.value, u.lang.value) }}”</p>

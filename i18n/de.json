@@ -11600,6 +11600,15 @@
   "Integrations": "Integrationen",
   "Connect QuiroFlow to the services you already use. Each one is set up on its own settings page.": "Verbinden Sie QuiroFlow mit den Diensten, die Sie bereits nutzen. Jeder wird auf seiner eigenen Einstellungsseite eingerichtet.",
   "Your integrations": "Ihre Integrationen",
-  "Connections": "Verbindungen"
+  "Connections": "Verbindungen",
+  "Paste the address of any QuiroHiro page while signed in: it looks like https://app.quirohiro.io/v2/location/... and the part after /location/ is what identifies your clinic.": "Fügen Sie die Adresse einer beliebigen QuiroHiro-Seite ein, während Sie angemeldet sind: Sie sieht aus wie https://app.quirohiro.io/v2/location/... und der Teil nach /location/ identifiziert Ihre Praxis.",
+  "That is the old QuiroHiro API key, not a Private Integration token. In QuiroHiro, open Settings → Private Integrations, create one and paste the token it shows, which starts with \"pit-\".": "Das ist der alte API-Schlüssel von QuiroHiro, kein Token einer privaten Integration. Öffnen Sie in QuiroHiro Einstellungen → Private Integrationen, erstellen Sie eine und fügen Sie das angezeigte Token ein, das mit „pit-“ beginnt.",
+  "That is not a Private Integration token: QuiroHiro shows one starting with \"pit-\" when you create the integration, under Settings → Private Integrations.": "Das ist kein Token einer privaten Integration: QuiroHiro zeigt eines an, das mit „pit-“ beginnt, wenn Sie die Integration unter Einstellungen → Private Integrationen erstellen.",
+  "Paste the Private Integration token as well.": "Fügen Sie auch das Token der privaten Integration ein.",
+  "QuiroHiro refused the token: it may have been deleted or rotated. Create a new Private Integration in QuiroHiro and save its token again.": "QuiroHiro hat das Token abgelehnt: Es wurde möglicherweise gelöscht oder erneuert. Erstellen Sie in QuiroHiro eine neue private Integration und speichern Sie ihr Token erneut.",
+  "The QuiroHiro token is missing a permission this needs. Edit the Private Integration in QuiroHiro and tick the six read-only scopes listed above.": "Dem QuiroHiro-Token fehlt eine benötigte Berechtigung. Bearbeiten Sie die private Integration in QuiroHiro und aktivieren Sie die sechs oben aufgeführten Nur-Lese-Bereiche.",
+  "That token does not belong to this QuiroHiro location. Check the address you saved, and that the token was created inside that clinic's QuiroHiro.": "Dieses Token gehört nicht zu diesem QuiroHiro-Standort. Prüfen Sie die gespeicherte Adresse und ob das Token im QuiroHiro dieser Praxis erstellt wurde.",
+  "QuiroHiro found nothing at that address for this location. Check the address you saved.": "QuiroHiro hat unter dieser Adresse für diesen Standort nichts gefunden. Prüfen Sie die gespeicherte Adresse.",
+  "QuiroHiro did not answer. Try again in a minute.": "QuiroHiro hat nicht geantwortet. Versuchen Sie es in einer Minute erneut."
  }
 }

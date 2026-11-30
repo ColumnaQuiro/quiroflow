@@ -75,7 +75,7 @@ export function slotClock(slot: OfferedSlot): string {
  * "ah no, mejor el jueves", or a time with a question beside it, is for the
  * model to read.
  */
-export function matchAcceptedSlot<S extends OfferedSlot>(slots: S[], inbound: string[]): S | null {
+export function matchAcceptedSlot<S extends StoredOfferSlot>(slots: S[], inbound: string[], teamNames: string[] = []): S | null {
   const messages = inbound.map((m) => m.trim()).filter(Boolean)
   if (!slots.length || !messages.length || messages.length > 2) return null
   let found: S | null = null
@@ -85,7 +85,22 @@ export function matchAcceptedSlot<S extends OfferedSlot>(slots: S[], inbound: st
     if (found && (found.date !== slot.date || found.time !== slot.time)) return null
     found = slot
   }
+  // "El jueves con Natacha" to an offer of Thursday with Jordana was booked
+  // with Jordana, in code, without a word (25 Nov 2026): a chiropractor
+  // named who is not the one that time is with is for the model to read.
+  if (found && namesSomeoneElse(found, messages, teamNames)) return null
   return found
+}
+
+/**
+ * Whether their words name a chiropractor of the team other than the one
+ * `slot` is with -- or name anyone at all, when the slot does not say who.
+ */
+export function namesSomeoneElse(slot: StoredOfferSlot, messages: string[], teamNames: string[]): boolean {
+  const first = (name: string) => fold(name).split(' ')[0] ?? ''
+  const theirs = slot.practitionerName ? first(slot.practitionerName) : null
+  const said = fold(messages.join(' '))
+  return teamNames.map(first).filter((name) => name.length > 1).some((name) => name !== theirs && new RegExp(`(?<![a-z])${name}(?![a-z])`).test(said))
 }
 
 function tappedSlot<S extends OfferedSlot>(slots: S[], message: string): S | null {

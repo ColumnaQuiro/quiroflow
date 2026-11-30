@@ -6,7 +6,7 @@ import { availabilityLists, FREE_TIMES_MAX_DAYS, FREE_TIMES_MAX_TIMES, parseFree
 import { clinicDateOf, startOfLocalDate } from '~/utils/clinicClock'
 import { briefingLeak } from '~/utils/receptionistGuard'
 import { isNoReply, replyActed } from '~/utils/receptionistAutoReply'
-import { FIXED_IN_CODE, fixStyle, styleNote, styleProblems } from '~/utils/receptionistStyle'
+import { FIXED_IN_CODE, fixStyle, styleNote, styleProblems, type StyleContext } from '~/utils/receptionistStyle'
 import { receptionistSystemBlocks, withTailBreakpoint, type ReceptionistPrompt } from '~/utils/receptionistPrompt'
 import { ADD_TO_WAITLIST, ASK_WHY_CANCELLED, BOOK_APPOINTMENT, CANCEL_APPOINTMENT, GIVE_VISIT_TO, OFFER_TIMES, RECORD_CANCELLATION_REASON, STOP_EARLIER_TIME_OFFERS, STOP_FOLLOW_UPS, WRITE_BACK_ON, type OfferDraft, type OfferHints } from '~/server/utils/receptionistBooking'
 import type { OfferedSlot, SlotLanguage } from '~/utils/receptionistConversion'
@@ -14,9 +14,10 @@ import { confirmationInWords, confirmationIsPlain, offerInWords, withOfferLead, 
 import { findTypeByName, typeForMove } from '~/utils/receptionistTypes'
 import { cleanReply, clockTimes, misstatedVisitNote, misstatedVisitTime, offeredTimeCount, tooManyTimesNote, unbookedClaim, unbookedClaimNote } from '~/utils/receptionistHistory'
 import { colleaguePromise, colleaguePromiseReason, handoverReasonSaysNothing, UNEXPLAINED_HANDOVER_REASON } from '~/utils/receptionistFollowThrough'
-import { contradictingTimes, fullClaimNote, noFreeTimeClaim, type FreeTimesSource } from '~/utils/receptionistFullClaims'
+import { contradictingTimes, fullClaimNote, noFreeTimeClaim, onlyClaimNote, onlyFreeTimeClaim, otherFreeTimes, skippedFreeTime, skippedNote, type FreeTimesSource } from '~/utils/receptionistFullClaims'
 import { languageNote, languageProblem, theirLanguage } from '~/utils/receptionistLanguageCheck'
 import { shiftDate } from '~/utils/automationTriggerMatch'
+import { teamBackOnNote, withTeamBackOn, type TeamBackOn } from '~/utils/receptionistHandover'
 
 // How the receptionist talks to the model, for all three of its callers --
 // lead drafts, patient drafts and "Try Alba" -- so they cannot drift apart.
@@ -283,6 +284,15 @@ function pushNote(messages: Anthropic.MessageParam[], content: Anthropic.Content
   }
 }
 
+/**
+ * The last line they wrote: a user turn can hold several of their messages
+ * (and a day mark), and "Cambiar cita" is a whole message of its own.
+ */
+function lastInboundText(text: string): string {
+  const lines = text.split('\n').map((line) => line.trim()).filter(Boolean)
+  return lines[lines.length - 1] ?? ''
+}
+
 /** The words of a message, its images and documents left out. */
 function messageText(content: Anthropic.MessageParam['content']): string {
   if (typeof content === 'string') return content
@@ -419,6 +429,18 @@ async function runOnce(
     teamNames?: string[]
     /** Names the conversation in the log when a draft is withheld; never its content. */
     logLabel: string
+    /**
+     * The day the team is back, when the clinic will not open again today
+     * (teamAnswersOn): a handover says it instead of "en breve"
+     * (utils/receptionistHandover.ts).
+     */
+    teamBackOn?: TeamBackOn | null
+    /**
+     * What the house-style checks read beside the text (utils/receptionistStyle.ts):
+     * the clinic's type names and cards, and the receptionist's name. Their
+     * last message is added here.
+     */
+    style?: Omit<StyleContext, 'lastInbound'>
   },
 ): Promise<ReceptionistRun> {
   const messages: Anthropic.MessageParam[] = [...opts.messages]
@@ -502,6 +524,8 @@ async function runOnce(
   // The language they write in, from their own messages (utils/receptionistLanguageCheck.ts),
   // and whether a reply in another one, or with English words in Spanish, has been sent back once.
   const theirs = theirLanguage(opts.messages.filter((m) => m.role === 'user').map((m) => messageText(m.content)))
+  const lastUser = [...opts.messages].reverse().find((m) => m.role === 'user')
+  const styleContext: StyleContext = { ...opts.style, lastInbound: lastUser ? lastInboundText(messageText(lastUser.content)) : undefined }
   let languageRewritten = false
   for (let round = 0; ; round++) {
     const message = await client.messages.create({
@@ -629,6 +653,28 @@ async function runOnce(
         messages.push({ role: 'user', content: fullClaimNote(fullClaim, contradicted) })
         continue
       }
+      // "El único hueco de la semana que viene por la tarde" while the list
+      // has others that week (27 Nov 2026), and "esta semana no tenemos
+      // huecos" followed by times a week later than the next free ones
+      // (26 Nov): back once each time with the times; a second attempt goes
+      // as it is rather than leave them without an answer.
+      const onlyClaim = opts.freeTimes && text && !booked && !fullClaimRewritten && !isNoReply(text) ? onlyFreeTimeClaim(text, opts.freeTimes.from, opts.teamNames) : null
+      const others = onlyClaim ? otherFreeTimes(onlyClaim, sources) : null
+      if (onlyClaim && others) {
+        fullClaimRewritten = true
+        checks.push('only_claim_rewritten')
+        messages.push({ role: 'assistant', content: message.content })
+        messages.push({ role: 'user', content: onlyClaimNote(onlyClaim, others) })
+        continue
+      }
+      const skipped = fullClaim && offering && !fullClaimRewritten ? skippedFreeTime(fullClaim, offeredSlots, sources) : null
+      if (fullClaim && skipped) {
+        fullClaimRewritten = true
+        checks.push('skipped_week_rewritten')
+        messages.push({ role: 'assistant', content: message.content })
+        messages.push({ role: 'user', content: skippedNote(fullClaim, skipped) })
+        continue
+      }
       // Their language, checked in code: "¿Also cancelo…?" in a Spanish
       // reply (22 Nov 2026), or a reply in English to someone writing in
       // Spanish. Back once, not after a booking; if it is still wrong it goes
@@ -644,7 +690,7 @@ async function runOnce(
       // The house style, checked in code (utils/receptionistStyle.ts): what
       // needs rewording goes back once -- not after a booking, which a second
       // round must not be tempted to repeat -- and the rest is mended here.
-      const needsWords = text ? styleProblems(text, opts.teamNames).filter((problem) => !FIXED_IN_CODE.includes(problem)) : []
+      const needsWords = text ? styleProblems(text, opts.teamNames, styleContext).filter((problem) => !FIXED_IN_CODE.includes(problem)) : []
       if (needsWords.length && !styleRewritten && !booked) {
         styleRewritten = true
         checks.push('style_rewritten')
@@ -652,7 +698,7 @@ async function runOnce(
         messages.push({ role: 'user', content: styleNote(needsWords) })
         continue
       }
-      const reply = text && !isNoReply(text) ? fixStyle(text, opts.teamNames) : text
+      const reply = text && !isNoReply(text) ? fixStyle(text, opts.teamNames, styleContext) : text
       const leak = reply ? briefingLeak(reply, opts.internalNotes) : null
       if (leak) {
         console.warn(`[receptionist] withheld a draft for ${opts.logLabel}: it ${leak}`)
@@ -672,6 +718,15 @@ async function runOnce(
       if (mustHandOver && !handedOver && reply && !isNoReply(reply)) {
         handedOver = mustHandOver
         checks.push('form_handed_over')
+      }
+      // Handed to a team that is not there until another day: the reply
+      // says which day, never "en breve" (28 Nov 2026).
+      if (handedOver && opts.teamBackOn && reply && !isNoReply(reply) && language !== 'fr') {
+        const told = withTeamBackOn(reply, opts.teamBackOn, language === 'en' ? 'en' : 'es')
+        if (told !== reply) {
+          checks.push('team_back_on_said')
+          return run(told, false)
+        }
       }
       return run(reply, false)
     }
@@ -780,7 +835,7 @@ async function runOnce(
             // the question still gets its answer in the last message.
             result = mustHandOver
               ? { content: 'Done: the chiropractor has been told, and you will not answer in this conversation until someone at the clinic has. Now write your last message, in two parts: first answer what they asked in their last message (a price they asked for, in euros), then tell them you have passed what they described on to the chiropractor, who will write to them. Do not offer times and do not promise when.', isError: false }
-              : { content: 'Done: your colleagues have been told, and you will not answer in this conversation until one of them has. Now write your last message: tell them your colleague will pick this up shortly. Do not promise a time.', isError: false }
+              : { content: opts.teamBackOn ? `Done: your colleagues have been told, and you will not answer in this conversation until one of them has. ${teamBackOnNote(opts.teamBackOn)} Now write your last message.` : 'Done: your colleagues have been told, and you will not answer in this conversation until one of them has. Now write your last message: tell them your colleague will pick this up shortly. Do not promise a time.', isError: false }
           }
         } else {
           result = { content: `There is no tool called ${use.name}.`, isError: true }

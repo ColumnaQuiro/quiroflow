@@ -1,3 +1,4 @@
+import { teamAnswersOn, withTeamBackOn } from '~/utils/receptionistHandover'
 import type { H3Event } from 'h3'
 import { createAnthropicClient } from '~/server/utils/anthropicClient'
 import { overMonthlyLimit, overTrialAllowance, recordReceptionistReply } from '~/server/utils/receptionistUsage'
@@ -336,7 +337,7 @@ export async function draftPatientReply(
     const name = patient.first_name ?? 'Paciente'
     await record('voice_note', null, { handedOver: true })
     try {
-      await sendAsReceptionist(opts.send.event, service, accountId, target, VOICE_NOTE_REPLY)
+      await sendAsReceptionist(opts.send.event, service, accountId, target, withTeamBackOn(VOICE_NOTE_REPLY, teamAnswersOn(new Date(), calendar.timeZone, calendar.businessHours)))
     } catch (err) {
       console.error(`[receptionist] could not send to patient ${patientId}:`, (err as Error)?.message ?? err)
       await announceHandover(service, accountId, target, name, `${VOICE_NOTE_REASON} ${sendFailedReason(err)}`)
@@ -425,6 +426,7 @@ export async function draftPatientReply(
         inbound: turns.slice(lastOutbound + 1).filter((m) => m.direction === 'inbound').map((m) => m.body),
         language,
         newPersonReady: true,
+        teamNames: team,
       })
     : null
   // Booked in code, with a confirmation that is the model's to word: told so
@@ -460,6 +462,8 @@ export async function draftPatientReply(
     internalNotes: internalNotes(config),
     teamNames: team,
     logLabel: `patient ${patientId}`,
+    teamBackOn: teamAnswersOn(new Date(), calendar.timeZone, calendar.businessHours),
+    style: { typeNames: bookable.map((type) => type.name), knowledge: JSON.stringify(config.knowledge ?? []), personaName: config.personaName },
   })
   const { text: draft, refused, handedOver, toolUses } = run
   // The model judged that nothing needs saying (a thanks the list missed).
@@ -484,7 +488,7 @@ export async function draftPatientReply(
       // And they are told so, unless a person is already writing to them:
       // handed over in silence, a lead who proposed a time at 19:49 heard
       // nothing until 9:27 the next morning (11 Nov 2026).
-      const told = await tellHandedOver(opts.send.event, service, accountId, target, { patientId, leadId: null }, readAt, calendar.timeZone)
+      const told = await tellHandedOver(opts.send.event, service, accountId, target, { patientId, leadId: null }, readAt, calendar.timeZone, calendar.businessHours)
       await announceHandover(service, accountId, target, name, told ? REFUSED_REASON : 'La recepcionista no ha podido responder a su último mensaje.')
       return { status: 'refused' }
     }

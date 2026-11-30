@@ -327,7 +327,9 @@ export interface BookingContext {
    * ask_why_cancelled and record_cancellation_reason to find without asking
    * the database which one it was.
    */
-  cancelledInThisReply?: { id: string; firstVisit: boolean }
+  cancelledInThisReply?: { id: string; firstVisit: boolean; keeps?: string | null }
+  /** offer_times was refused once because they keep another visit that week: a second call is theirs to make. */
+  offerAfterKeptRefused?: boolean
   /** ask_why_cancelled is offered in this reply, so a cancelled first visit's reason is asked with it. */
   asksWhyCancelled?: boolean
 }
@@ -1158,7 +1160,15 @@ export function cancelTool(ctx: BookingContext): (input: unknown) => Promise<Too
     const type = ctx.booked.types.find((t) => t.id === visit.typeId) ?? null
     const typeName = type?.name ?? null
     const firstVisit = isFirstVisitStage(type?.stage)
-    ctx.cancelledInThisReply = { id: visit.id, firstVisit }
+    // Another visit of theirs within a week of this one stands in for it:
+    // "el lunes no puedo, me quedo con el jueves que ya tengo" was answered
+    // with the Monday cancelled and two more times offered (28 Nov 2026).
+    const cancelledAt = new Date(visit.startsAt).getTime()
+    const kept = ctx.booked.appointments
+      .filter((a) => a.id !== visit.id && new Date(a.startsAt).getTime() > Date.now() && Math.abs(new Date(a.startsAt).getTime() - cancelledAt) <= KEPT_VISIT_WINDOW_MS)
+      .sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0]
+    const keeps = kept ? new Date(kept.startsAt).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: ctx.timeZone }) : null
+    ctx.cancelledInThisReply = { id: visit.id, firstVisit, keeps }
     const format = (locale: string) => new Date(visit.startsAt).toLocaleString(locale, { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: ctx.timeZone })
     console.info(`[receptionist] cancelled appointment ${visit.id} (account ${ctx.accountId})`)
     if (reason === 'later' && firstVisit) await deferFirstVisit(writer, ctx.accountId, patientId)
@@ -1179,13 +1189,23 @@ export function cancelTool(ctx: BookingContext): (input: unknown) => Promise<Too
     return {
       content: [
         `Cancelled: ${typeName ?? 'their visit'}, ${format('en-GB')}. The time is free again. Tell them it is cancelled, with the day and time in words.`,
-        afterCancellingNote(firstVisit, reason, Boolean(ctx.asksWhyCancelled), { today: clinicDateOf(new Date(visit.startsAt), ctx.timeZone) === clinicDateOf(new Date(), ctx.timeZone), canWriteBack: Boolean(ctx.conversation) }),
+        keeps && !firstVisit
+          ? keptVisitNote(keeps)
+          : afterCancellingNote(firstVisit, reason, Boolean(ctx.asksWhyCancelled), { today: clinicDateOf(new Date(visit.startsAt), ctx.timeZone) === clinicDateOf(new Date(), ctx.timeZone), canWriteBack: Boolean(ctx.conversation) }),
         late ? lateChangeNote(priorLate, 'cancelled') : '',
         remaining.length ? `They still have ${remaining.length === 1 ? 'a visit' : 'visits'} on ${remaining.join(' and ')}, which ${remaining.length === 1 ? 'stands' : 'stand'}.` : '',
       ].filter(Boolean).join(' '),
       isError: false,
     }
   }
+}
+
+/** How close another visit has to be to the cancelled one to stand in for it. */
+const KEPT_VISIT_WINDOW_MS = 7 * 86400_000
+
+/** What the model is told once a visit is cancelled while another, close to it, stands. */
+export function keptVisitNote(keeps: string): string {
+  return `Their visit on ${keeps} stands and is their next one, in place of this. Do not offer new times: tell them this one is cancelled and the ${keeps.split(',')[0]} one stays. Offer another time only if they asked for one as well.`
 }
 
 /**
@@ -1314,6 +1334,13 @@ export function offerTimesTool(ctx: BookingContext, onOffered: (slots: OfferedSl
     const today = clinicDateOf(new Date(), ctx.timeZone)
     const asked = cleanSlots(value.times, Math.min(MAX_SLOTS_TO_TAP, Math.max(1, ctx.config.slotsPerReply))).filter((slot) => slot.date >= today && wallClockToUtc(slot.date, slot.time, ctx.timeZone) > Date.now())
     if (!asked.length) return { content: 'No valid times were given: each needs date as YYYY-MM-DD and time as HH:MM, in the future. Offer the times in words only, or call it again.', isError: true }
+    // Cancelled one visit and keeping another that week: nothing to offer,
+    // unless they asked for another time too -- then the second call goes.
+    const keeps = ctx.cancelledInThisReply?.keeps
+    if (keeps && !ctx.cancelledInThisReply?.firstVisit && !ctx.offerAfterKeptRefused) {
+      ctx.offerAfterKeptRefused = true
+      return { content: `Not offered: their visit on ${keeps} stands in place of the one cancelled. Tell them it is cancelled and that one stays, and offer nothing. Only if they asked in so many words for another time as well, call offer_times again.`, isError: true }
+    }
 
     const forOther = (typeof value.for_name === 'string' && value.for_name.trim() !== '') || Boolean(hints.forName)
     const moveOn = typeof value.move_visit_on === 'string' ? value.move_visit_on.trim().replace('T', ' ') : ''

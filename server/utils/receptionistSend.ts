@@ -6,6 +6,8 @@ import { slotChoices, type OfferedSlot } from '~/utils/receptionistConversion'
 import { notifyInboxTeamMembers, sendPushToPatients } from '~/server/utils/pushNotifications'
 import { changesTheDiary, offersPastTimeToday } from '~/utils/receptionistAutoReply'
 import { HANDED_OVER_REPLY } from '~/utils/receptionistFollowThrough'
+import { teamAnswersOn, withTeamBackOn } from '~/utils/receptionistHandover'
+import type { BusinessHours } from '~/utils/businessHours'
 import { sendWebchatText } from '~/server/utils/webchat'
 import { sendMessengerToLead } from '~/server/utils/messengerSend'
 
@@ -117,11 +119,14 @@ export async function tellHandedOver(
   who: { patientId: string | null; leadId: string | null },
   readAt: string,
   timeZone: string,
+  // The clinic's hours: out of them, the message says the day the team is back (teamAnswersOn).
+  businessHours: BusinessHours | null = null,
 ): Promise<boolean> {
-  const held = await heldBackBeforeSending(service, accountId, who, readAt, HANDED_OVER_REPLY, timeZone)
+  const text = withTeamBackOn(HANDED_OVER_REPLY, teamAnswersOn(new Date(), timeZone, businessHours))
+  const held = await heldBackBeforeSending(service, accountId, who, readAt, text, timeZone)
   if (held === 'person' || held === 'diary') return false
   try {
-    await sendAsReceptionist(event, service, accountId, target, HANDED_OVER_REPLY)
+    await sendAsReceptionist(event, service, accountId, target, text)
     return true
   } catch (err) {
     console.error('[receptionist] could not say it was handed over:', (err as Error)?.message ?? err)

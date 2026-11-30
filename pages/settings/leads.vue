@@ -117,6 +117,9 @@ const STAGES = computed(() => [
             <!-- What those ads cost, read in so cost per lead fills itself in -->
             <SettingsMetaAdsCard />
 
+            <!-- And back the other way: which of those leads booked and came -->
+            <SettingsMetaConversionsCard />
+
             <!-- The pipeline, drawn: which steps move on their own -->
             <section aria-labelledby="h-pipe" class="overflow-hidden rounded-card border border-line bg-surface">
               <div class="px-[18px] pb-3 pt-4">

@@ -4,6 +4,7 @@ import { RUN_COLUMNS } from '~/server/utils/leadSequences'
 import { advanceRun, enrolDueSegments } from '~/server/utils/automationEngine'
 import { enrolAudienceEntries, enrolBonosRunningLow, enrolDateTriggers, enrolCarePlanMilestones, enrolCompletedDocs } from '~/server/utils/automationTriggers'
 import { enrolCreatedRows } from '~/server/utils/automationAtomRules'
+import { sweepMetaConversions } from '~/server/utils/metaConversions'
 
 // Advances every automation run that is due -- a lead's drip, and since the
 // automation engine a patient's run too: a delay that has elapsed, a
@@ -107,5 +108,13 @@ export default defineEventHandler(async (event) => {
     console.error('[lead-sequence-cron] lead ad sweep failed:', (err as Error)?.message ?? err)
   }
 
-  return { due: runs.length, advanced, ...(enrolled ? { enrolled } : {}), ...(leadAds?.filed ? { leadAdsFiled: leadAds.filed } : {}) }
+  // What became of each clinic's leads, told to its Meta dataset (the
+  // Conversions API). After the lead ad sweep, so a lead filed by it this
+  // tick is reported this tick too.
+  const capiSent = await sweepMetaConversions(supabase).catch((err) => {
+    console.error('[lead-sequence-cron] Conversions API sweep failed:', (err as Error)?.message ?? err)
+    return 0
+  })
+
+  return { due: runs.length, advanced, ...(enrolled ? { enrolled } : {}), ...(leadAds?.filed ? { leadAdsFiled: leadAds.filed } : {}), ...(capiSent ? { capiSent } : {}) }
 })

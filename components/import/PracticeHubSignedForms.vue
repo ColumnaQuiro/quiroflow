@@ -30,15 +30,17 @@ interface TemplateSync {
   created: number
   skipped: number
   failed: string[]
+  /** Practitioner forms, which become note templates (Settings > Note templates). */
+  noteTemplates?: number
 }
 const templatesBusy = ref(false)
-const templatesDone = ref<{ updated: number; created: number; failed: string[] } | null>(null)
+const templatesDone = ref<{ updated: number; created: number; noteTemplates: number; failed: string[] } | null>(null)
 
 async function rebuildTemplates() {
   templatesBusy.value = true
   templatesDone.value = null
   error.value = ''
-  const sum = { updated: 0, created: 0, failed: [] as string[] }
+  const sum = { updated: 0, created: 0, noteTemplates: 0, failed: [] as string[] }
   try {
     for (let after: number | null = 0; after !== null; ) {
       const answer: PracticeHubWebStatus & { templates: TemplateSync | null } = await useStaffFetch<PracticeHubWebStatus & { templates: TemplateSync | null }>('/api/import/practicehub-web', { method: 'POST', body: { op: 'templates', after } })
@@ -47,6 +49,7 @@ async function rebuildTemplates() {
       if (!answer.templates) return
       sum.updated += answer.templates.updated
       sum.created += answer.templates.created
+      sum.noteTemplates += answer.templates.noteTemplates ?? 0
       sum.failed.push(...answer.templates.failed)
       after = answer.templates.next
     }
@@ -151,6 +154,14 @@ const introNotes = computed(() => [
             </UiBtn>
             <p v-if="templatesDone" class="text-[12.5px] text-ink-700" data-cy="ph-templates-done">
               {{ t(`Templates rebuilt: ${templatesDone.updated}. New: ${templatesDone.created}.`, `Plantillas rehechas: ${templatesDone.updated}. Nuevas: ${templatesDone.created}.`) }}
+              <span v-if="templatesDone.noteTemplates" data-cy="ph-note-templates-done">
+                {{
+                  t(
+                    `${templatesDone.noteTemplates} of the new ones are practitioner forms: they are in Settings › Note templates. Run “Sync everything” again and the notes written on them are read section by section.`,
+                    `${templatesDone.noteTemplates} de las nuevas son formularios de profesional: están en Ajustes › Plantillas de nota. Vuelve a lanzar «Sincronizar todo» y las notas escritas con ellos se leerán por secciones.`,
+                  )
+                }}
+              </span>
             </p>
           </div>
           <p v-if="templatesDone && templatesDone.failed.length > 0" class="mt-2 text-[12.5px] text-warning-text">

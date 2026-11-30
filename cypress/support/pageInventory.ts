@@ -26,6 +26,7 @@ export const SETTINGS_PAGES = [
   '/settings/patient-types',
   '/settings/education',
   '/settings/care-plans',
+  '/settings/note-templates',
   '/settings/files',
   '/settings/gift-vouchers',
   '/settings/verifactu',

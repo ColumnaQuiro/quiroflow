@@ -34,6 +34,12 @@ export interface PracticeHubFormListing {
   id: string
   name: string
   active: boolean
+  /**
+   * The list's Type column says "Practitioner": a form the practitioner fills
+   * in beside the visit, which PracticeHub files as that visit's note. Here it
+   * is a note template (Settings > Note templates), not a form to send.
+   */
+  practitioner: boolean
 }
 
 export interface PracticeHubBuilderField {
@@ -91,7 +97,7 @@ export function parsePracticeHubFormList(html: string): PracticeHubFormListing[]
     if (seen.has(id)) continue
     seen.add(id)
     const cells = [...row[2]!.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((cell) => practiceHubPlainText(cell[1]))
-    forms.push({ id, name: cells[0] ?? '', active: !/\binactive\b/i.test(cells[2] ?? '') })
+    forms.push({ id, name: cells[0] ?? '', active: !/\binactive\b/i.test(cells[2] ?? ''), practitioner: /\bpractitioner\b/i.test(cells[1] ?? '') })
   }
   return forms
 }
@@ -145,6 +151,17 @@ export function parsePracticeHubFormDefinition(html: string): PracticeHubFormDef
     sections: sections.map((section) => section.filter((field) => field && typeof field === 'object')),
     titles: Array.isArray(titles) ? titles.map((title) => practiceHubPlainText(title)) : [],
   }
+}
+
+/**
+ * The names the form builder gave the form's fields ("textarea-1694415542739"),
+ * once each. A note written on a practitioner form carries them and nothing
+ * else that says which form it was, so they are how its template is found
+ * (practiceHubNoteTemplate in utils/practicehubImport/clinical.ts).
+ */
+export function practiceHubDefinitionFieldNames(definition: PracticeHubFormDefinition): string[] {
+  const names = definition.sections.flat().map((field) => String(field.name ?? '').replace(/\[\]$/, '').trim())
+  return [...new Set(names.filter(Boolean))]
 }
 
 /** Where PracticeHub serves the picture a drawable field is drawn on, or null when none was chosen. */

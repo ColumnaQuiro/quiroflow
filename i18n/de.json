@@ -1769,7 +1769,9 @@
   "Close {0}": "{0} abschließen",
   "Open {0}'s close": "Abschluss von {0} öffnen",
   "closed late · {0}": "nachträglich abgeschlossen · {0}",
-  "and {0} more days": "und {0} weitere Tage"
+  "and {0} more days": "und {0} weitere Tage",
+  "Take off {0}": "{0} entfernen",
+  "Could not add {0}.": "{0} konnte nicht hinzugefügt werden."
  },
  "s": {
   "1 visit charged and not paid yet (does not stop the close):": "1 Termin abgerechnet und noch nicht bezahlt (verhindert den Abschluss nicht):",
@@ -11999,6 +12001,11 @@
   "Close it": "Abschließen",
   "Taken that day": "An dem Tag kassiert",
   "Nothing was taken that day.": "An dem Tag wurde nichts kassiert.",
-  "Only what came in that day, not the change that was already in the drawer. Shown because the clinic has “Count the cash when closing” on.": "Nur, was an dem Tag eingegangen ist, ohne das Wechselgeld, das schon in der Kasse lag. Erscheint, weil die Praxis „Bargeld beim Abschluss zählen“ eingeschaltet hat."
+  "Only what came in that day, not the change that was already in the drawer. Shown because the clinic has “Count the cash when closing” on.": "Nur, was an dem Tag eingegangen ist, ohne das Wechselgeld, das schon in der Kasse lag. Erscheint, weil die Praxis „Bargeld beim Abschluss zählen“ eingeschaltet hat.",
+  "Process · add a service": "Verarbeiten · Leistung hinzufügen",
+  "Charge a service": "Eine Leistung kassieren",
+  "Add a service or product": "Leistung oder Produkt hinzufügen",
+  "+ Add a service or product…": "+ Leistung oder Produkt hinzufügen…",
+  "Split the payment or change a price": "Zahlung aufteilen oder Preis ändern"
  }
 }

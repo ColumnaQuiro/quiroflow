@@ -1769,7 +1769,9 @@
   "Close {0}": "Fechar {0}",
   "Open {0}'s close": "Abrir o fecho de {0}",
   "closed late · {0}": "fechado tarde · {0}",
-  "and {0} more days": "e mais {0} dias"
+  "and {0} more days": "e mais {0} dias",
+  "Take off {0}": "Retirar {0}",
+  "Could not add {0}.": "Não foi possível adicionar {0}."
  },
  "s": {
   "1 visit charged and not paid yet (does not stop the close):": "1 consulta cobrada e ainda por pagar (não impede o fecho):",
@@ -11999,6 +12001,11 @@
   "Close it": "Fechá-lo",
   "Taken that day": "Cobrado nesse dia",
   "Nothing was taken that day.": "Nesse dia não se cobrou nada.",
-  "Only what came in that day, not the change that was already in the drawer. Shown because the clinic has “Count the cash when closing” on.": "Apenas o que entrou nesse dia, sem o troco que já estava na gaveta. Aparece porque a clínica tem ativado «Conferir o numerário ao fechar»."
+  "Only what came in that day, not the change that was already in the drawer. Shown because the clinic has “Count the cash when closing” on.": "Apenas o que entrou nesse dia, sem o troco que já estava na gaveta. Aparece porque a clínica tem ativado «Conferir o numerário ao fechar».",
+  "Process · add a service": "Processar · adicione um serviço",
+  "Charge a service": "Cobrar um serviço",
+  "Add a service or product": "Adicionar um serviço ou produto",
+  "+ Add a service or product…": "+ Adicionar um serviço ou produto…",
+  "Split the payment or change a price": "Dividir o pagamento ou alterar um preço"
  }
 }

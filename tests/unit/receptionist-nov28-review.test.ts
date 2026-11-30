@@ -5,6 +5,7 @@ import { noFreeTimeClaim, onlyFreeTimeClaim, otherFreeTimes, skippedFreeTime, ty
 import { matchAcceptedSlot } from '../../utils/receptionistOffers'
 import { practitionerDays } from '../../utils/receptionistClinic'
 import { BASE_BEHAVIOUR, BASE_ESCALATIONS } from '../../utils/receptionistBaseRules'
+import { misstatedVisitTime } from '../../utils/receptionistHistory'
 
 // The fixes from the review of 26-28 Nov 2026, one block each.
 
@@ -183,5 +184,21 @@ describe('base rules, 28 Nov 2026', () => {
 
   it('answers a recall that says they agreed to come back later', () => {
     expect(BASE_BEHAVIOUR.join('\n')).toContain('no tengo constancia')
+  })
+})
+
+describe('an offer is not a misstated visit (29 Nov 2026)', () => {
+  const theirs = new Set(['17:30', '12:00', '11:45'])
+
+  it('reads "te propongo" as an offer', () => {
+    expect(misstatedVisitTime('Tu cita del miércoles 2 a las 12:00: te propongo el jueves 3 a las 12:30 o el miércoles 9 a las 12:00.', new Set(), theirs)).toBeNull()
+  })
+
+  it('does not count the times offered in this reply', () => {
+    expect(misstatedVisitTime('Tu cita del miércoles 2 a las 12:00 puede pasar al jueves 3 a las 12:30.', new Set(['12:30']), theirs)).toBeNull()
+  })
+
+  it('still catches a visit given a time the diary does not have', () => {
+    expect(misstatedVisitTime('Tu cita es el martes 1 a las 18:00.', new Set(), theirs)).toContain('18:00')
   })
 })

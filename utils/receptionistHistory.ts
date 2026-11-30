@@ -253,7 +253,7 @@ export function unbookedClaim(text: string, done: Set<string>, standing: Set<str
 // A sentence about THEIR visit: "tu cita", "la tuya", "te esperamos".
 const OWN_VISIT = /\b(?:tu|su)\s+(?:cita|visita|sesi[oó]n|primera\s+visita|revisi[oó]n)\b|\bla\s+tuya\b|\bte\s+esperamos\b|\byour\s+(?:appointment|visit)\b/i
 // ...that offers a time rather than stating one: those are checked as offers.
-const OFFER_WORDS = /\b(?:tengo|tenemos|hay|hueco|huecos|libre|libres|disponib\w*|puedo\s+ofrecer|te\s+puedo|podr[ií]a|ser[ií]a|alternativa|otra\s+hora|have|free|available|could)\b/i
+const OFFER_WORDS = /\b(?:tengo|tenemos|hay|hueco|huecos|libre|libres|disponib\w*|puedo\s+ofrecer|te\s+puedo|te\s+propongo|te\s+ofrezco|opci[oó]n|opciones|prefieres|podr[ií]a|ser[ií]a|alternativa|otra\s+hora|have|free|available|could|suggest|prefer)\b/i
 
 /**
  * The sentence of a finished reply that states a time for their own visit

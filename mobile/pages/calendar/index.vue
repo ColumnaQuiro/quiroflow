@@ -31,8 +31,9 @@ definePageMeta({ layout: 'practitioner', keepalive: true })
 // of calendar/[id].vue, and with no <NuxtPage /> in it the child never
 // rendered.
 import type { BusinessHours } from '../../../utils/businessHours'
-import { appointmentStage, isUnconfirmedStage, isUnprocessedVisit } from '../../../utils/appointmentStage'
-import { CALENDAR_SIZE_SCALE, defaultCalendarView, loadCalendarView, saveCalendarView } from '../../../utils/calendarView'
+import { appointmentStage, isProcessedVisit, isUnconfirmedStage, isUnprocessedVisit, needsNextBookingFlag, pendingFormsFlag, type StageFilter } from '../../../utils/appointmentStage'
+import { applyCalendarAvisos, CALENDAR_SIZE_SCALE, defaultCalendarView, loadCalendarView, saveCalendarView } from '../../../utils/calendarView'
+import { formatEur } from '../../../utils/billing'
 import { practitionerBadgeLabels, shortPatientName } from '../../../utils/appointmentBlock'
 import { gridLinearTops, gridMinuteAt, gridRowsPerHour, gridStackRows, gridStretchedTops, gridYAt, type HourTops } from '../../../utils/calendarRows'
 import type { BlockView, PractitionerBadgeView } from '../../../components/calendar/AppointmentBlock.vue'
@@ -57,8 +58,9 @@ interface Appointment {
   practitioner_id: string | null
   room_id: string | null
   appointment_type_id: string | null
-  patients: { first_name: string; last_name: string | null } | null
-  appointment_types: { name: string; color: string | null } | null
+  /** pending_forms is a computed field (the web calendar reads it the same way). */
+  patients: { first_name: string; last_name: string | null; pending_forms?: number; red_flags?: string | null } | null
+  appointment_types: { name: string; color: string | null; default_price_cents?: number | null } | null
   /** A place in a group class: drawn as part of its class's one tile. */
   class_session_id?: string | null
   /** Set only on a class's tile: the session, and how full it is. */
@@ -76,13 +78,28 @@ const { context, loading: contextLoading, restricted, ownDiaryOnly, can } = useP
 const tz = computed(() => context.value?.timeZone ?? DEFAULT_CLINIC_TIMEZONE)
 const readOnly = computed(() => restricted('calendar_read_only'))
 
-// This phone's own view of the agenda (the gear, CalendarSettingsSheet): how
-// big a visit is drawn. The same setting and storage key as the web calendar
-// (utils/calendarView); only the size applies here.
+// This phone's own view of the agenda (the gear, CalendarSettingsSheet, design
+// E5): how big a visit is drawn, which flags it carries and in what order,
+// what a tap opens, the now line, the day's counters. The same setting and
+// storage key as the web calendar (utils/calendarView), kept on the phone.
 const calendarView = reactive(defaultCalendarView())
 onMounted(() => Object.assign(calendarView, loadCalendarView()))
-watch(() => calendarView.size, () => saveCalendarView({ size: calendarView.size, avisos: { ...calendarView.avisos }, openOn: calendarView.openOn }))
+watch(calendarView, (v) => saveCalendarView({ ...v, avisos: { ...v.avisos }, avisoOrder: [...v.avisoOrder], hiddenCounts: [...v.hiddenCounts] }), { deep: true })
 const settingsOpen = ref(false)
+// The working week: the week view's columns are the days anyone works or
+// anything is booked (Mon-Fri for most clinics); off, all seven. This phone's.
+const WORKWEEK_KEY = 'quiroflow_agenda_workweek'
+const workWeek = ref(true)
+onMounted(() => {
+  try {
+    workWeek.value = localStorage.getItem(WORKWEEK_KEY) !== 'all'
+  } catch {}
+})
+watch(workWeek, (v) => {
+  try {
+    localStorage.setItem(WORKWEEK_KEY, v ? 'work' : 'all')
+  } catch {}
+})
 
 const today = () => clinicDateOf(new Date(), tz.value)
 const day = ref(typeof route.query.day === 'string' ? route.query.day : '')
@@ -239,6 +256,7 @@ const who = computed(() => {
   return amPractitioner.value ? me! : ALL_PRACTITIONERS
 })
 const showWhoTabs = computed(() => !ownDiaryOnly.value && practitioners.value.length > 0)
+const whoLabel = computed(() => (who.value === ALL_PRACTITIONERS ? t('Whole clinic', 'Toda la clínica') : who.value === UNASSIGNED_PRACTITIONER ? t('No practitioner', 'Sin profesional') : (practitionerName(who.value) ?? '')))
 // The open tab in view: on a phone the row scrolls, and your own may be fourth.
 const whoTabs = ref<HTMLElement | null>(null)
 watch([who, showWhoTabs], async () => {
@@ -275,10 +293,10 @@ async function load(quiet = false) {
   const clinicId = context.value.clinicId
   const needStatic = !quiet || staticFor !== clinicId
   const none = Promise.resolve({ data: null, error: null })
-  const [ap, bl, pr, links, cl, cs, dh] = await Promise.all([
+  const [ap, bl, pr, links, cl, cs, dh, ov] = await Promise.all([
     supabase
       .from('appointments')
-      .select('id, patient_id, clinic_id, starts_at, ends_at, status, checked_in_at, confirmation_status, source, flow_with_practitioner_at, flow_checkout_at, practitioner_id, room_id, appointment_type_id, class_session_id, patients(first_name, last_name), appointment_types(name, color)')
+      .select('id, patient_id, clinic_id, starts_at, ends_at, status, checked_in_at, confirmation_status, source, flow_with_practitioner_at, flow_checkout_at, practitioner_id, room_id, appointment_type_id, class_session_id, patients(first_name, last_name, pending_forms, red_flags), appointment_types(name, color, default_price_cents)')
       .eq('clinic_id', clinicId)
       .neq('status', 'cancelled')
       // Deleted on the web calendar: status stays 'booked', only deleted_at is set.
@@ -297,6 +315,9 @@ async function load(quiet = false) {
     // One-off days around today (shift_days): an extra Friday is a working
     // day, as on the web calendar. If it fails, their usual week.
     needStatic ? supabase.from('shift_days').select('team_member_id, day, ranges').gte('day', new Date(Date.now() - 120 * 86400000).toISOString().slice(0, 10)) : none,
+    // Each practitioner's own price for a type, for "Cobrar 45 €" on the
+    // unprocessed list (the checkout itself reads its own).
+    needStatic ? supabase.from('appointment_type_overrides').select('appointment_type_id, team_member_id, price_cents') : none,
   ])
   if (run !== loadRun) return
   const failed = [ap, bl, pr, links, cl, cs].find((r) => r.error)
@@ -307,8 +328,8 @@ async function load(quiet = false) {
     return
   }
   appointments.value = (ap.data as unknown as Appointment[] | null) ?? []
-  void loadCharged(run)
-  if (!multiDay.value) void loadWeekCounts(run, clinicId)
+  void loadDetails(run, clinicId, from, to)
+  void loadWeekCounts(run, clinicId)
   classSessions.value = (cs.data as unknown as ClassSession[] | null) ?? []
   blocks.value = (bl.data as Block[] | null) ?? []
   if (needStatic) {
@@ -327,16 +348,26 @@ async function load(quiet = false) {
       ),
     }))
     clinicHours.value = hours
+    priceOverrides.value = (ov.data as { appointment_type_id: string; team_member_id: string; price_cents: number | null }[] | null) ?? []
     staticFor = clinicId
   }
   loading.value = false
 }
-// How each ended visit was paid, for "Sin procesar" (utils/appointmentStage
-// isUnprocessedVisit): a visit is processed once it is completed with a bono
-// session or a receipt that stands. Read after the visits, quietly: a failed
-// read leaves the counter at what it was.
+// What the tiles draw beyond the visit -- owed, bono, nothing booked after, how
+// it was paid -- read as the web calendar reads it (useAgendaDetails:
+// calendar_range_details), after the visits, quietly. How each ended visit was
+// paid is also what "Sin procesar" counts (isUnprocessedVisit). Should that
+// read fail, the payments alone, as before.
+const details = useAgendaDetails()
+const priceOverrides = ref<{ appointment_type_id: string; team_member_id: string; price_cents: number | null }[]>([])
+async function loadDetails(run: number, clinicId: string, from: string, to: string) {
+  const visits = appointments.value.filter((a) => !a.class_session_id)
+  const ok = await details.load({ clinicId, accountId: context.value!.accountId, from, to, appointmentIds: visits.map((a) => a.id), patientIds: [...new Set(visits.map((a) => a.patient_id))] })
+  if (!ok && run === loadRun) await loadCharged(run)
+}
 const { fetchVisitPayments } = useVisitPayments()
 const chargedById = ref<Record<string, boolean>>({})
+const chargedOf = (a: Appointment): boolean | null => details.chargedOf(a.id) ?? (a.id in chargedById.value ? chargedById.value[a.id] : null)
 async function loadCharged(run: number) {
   const ended = appointments.value.filter((a) => !a.class_session_id && new Date(a.ends_at).getTime() <= Date.now())
   try {
@@ -356,11 +387,22 @@ async function loadWeekCounts(run: number, clinicId: string) {
   if (run !== loadRun || error) return
   weekCountRows.value = (data as { starts_at: string; practitioner_id: string | null }[] | null) ?? []
 }
+// Five dots a day, as many lit as the day is full beside the busiest day of
+// the week (design E1); a day nobody works is greyed.
 const weekStrip = computed(() => {
   const counts = new Map<string, number>()
   for (const r of weekCountRows.value) if (inWho(r)) counts.set(dateOfIso(r.starts_at), (counts.get(dateOfIso(r.starts_at)) ?? 0) + 1)
-  return weekDates.value.map((date) => ({ date, weekday: dayHeadWeekday(date), number: dayHeadNumber(date), count: counts.get(date) ?? 0 }))
+  const most = Math.max(1, ...counts.values())
+  return weekDates.value.map((date) => {
+    const count = counts.get(date) ?? 0
+    return { date, weekday: dayHeadWeekday(date), number: dayHeadNumber(date), count, lit: count ? Math.max(1, Math.round((count / most) * 5)) : 0, closed: !windowsOn(date).length && !count }
+  })
 })
+function pickStripDay(date: string) {
+  selectedId.value = null
+  if (isWeek.value) openDay(date)
+  else day.value = date
+}
 
 // The day's counters, as the web calendar's footer: who is in the clinic, who
 // is to pay, what is still unprocessed, who has not confirmed. Each is a
@@ -368,7 +410,11 @@ const weekStrip = computed(() => {
 type CounterKey = 'inClinic' | 'checkout' | 'unprocessed' | 'unconfirmed'
 const counterFilter = ref<CounterKey | null>(null)
 const dayVisits = computed(() => appointments.value.filter((a) => !a.class_session_id && inWho(a) && spanDates.value.includes(dateOfIso(a.starts_at))))
-const unprocessedOf = (a: Appointment) => a.id in chargedById.value && isUnprocessedVisit(stageOf(a), a.ends_at, chargedById.value[a.id], now.value)
+const unprocessedOf = (a: Appointment) => {
+  if (a._class) return false
+  const charged = chargedOf(a)
+  return charged !== null && isUnprocessedVisit(stageOf(a), a.ends_at, charged, now.value)
+}
 function matchesCounter(k: CounterKey, a: Appointment): boolean {
   const s = stageOf(a)
   if (k === 'inClinic') return s === 'arrived' || s === 'withp' || s === 'checkout'
@@ -376,31 +422,114 @@ function matchesCounter(k: CounterKey, a: Appointment): boolean {
   if (k === 'unprocessed') return unprocessedOf(a)
   return isUnconfirmedStage(s)
 }
+// Which of the web's day counts each one is, so "Contadores del día" in the
+// gear hides the same one on both (calendarView.hiddenCounts).
+const COUNTER_FILTER: Record<CounterKey, StageFilter> = { inClinic: 'arrived', checkout: 'checkout', unprocessed: 'unprocessed', unconfirmed: 'pending' }
+const counterLabels = computed<{ key: CounterKey; label: string }[]>(() => [
+  { key: 'inClinic', label: t('In the clinic', 'En clínica') },
+  { key: 'checkout', label: t('To pay', 'Por cobrar') },
+  { key: 'unprocessed', label: t('Unprocessed', 'Sin procesar') },
+  { key: 'unconfirmed', label: t('Not confirmed', 'Sin confirmar') },
+])
 const counters = computed(() =>
-  ([
-    { key: 'inClinic', label: t('In the clinic', 'En clínica') },
-    { key: 'checkout', label: t('To pay', 'Por cobrar') },
-    { key: 'unprocessed', label: t('Unprocessed', 'Sin procesar') },
-    { key: 'unconfirmed', label: t('Not confirmed', 'Sin confirmar') },
-  ] as { key: CounterKey; label: string }[]).map((c) => ({ ...c, n: dayVisits.value.filter((a) => matchesCounter(c.key, a)).length })),
+  counterLabels.value
+    .filter((c) => !calendarView.hiddenCounts.includes(COUNTER_FILTER[c.key]))
+    .map((c) => ({ ...c, n: dayVisits.value.filter((a) => matchesCounter(c.key, a)).length })),
 )
 const unprocessedList = computed(() => dayVisits.value.filter(unprocessedOf).sort((a, b) => a.starts_at.localeCompare(b.starts_at)))
+// What a row's button says and does (design E2): the bono it draws, or the
+// visit's price; two bonos, or nothing to charge, open the checkout sheet.
+function priceOf(a: Appointment) {
+  const own = priceOverrides.value.find((o) => o.appointment_type_id === a.appointment_type_id && o.team_member_id === a.practitioner_id)?.price_cents
+  return own ?? a.appointment_types?.default_price_cents ?? 0
+}
+function rowAction(a: Appointment): { label: string; quick: boolean; sub: string } {
+  const bono = details.bonoOf(a.id, a.patient_id)
+  const type = a.appointment_types?.name ?? t('Visit', 'Visita')
+  if (bono && bono.choices > 1) return { label: t('Choose bono', 'Elegir bono'), quick: false, sub: `${type} · ${t(`${bono.choices} bonos`, `${bono.choices} bonos`)}` }
+  if (bono) return { label: t('With bono', 'Con bono'), quick: true, sub: `${type} · ${t('bono', 'bono')} ${bono.remaining}/${bono.total}` }
+  const price = priceOf(a)
+  if (price > 0) return { label: t(`Charge ${formatEur(price)}`, `Cobrar ${formatEur(price)}`), quick: true, sub: `${type} · ${t('no bono', 'sin bono')}` }
+  return { label: t('Process', 'Procesar'), quick: false, sub: type }
+}
+const quickFor = ref<Appointment | null>(null)
+function quickCharge(a: Appointment) {
+  if (quickFor.value) return
+  if (!rowAction(a).quick) {
+    checkoutFor.value = a
+    return
+  }
+  quickFor.value = a
+}
+async function afterQuick(r: { ok: boolean; error: string | null }) {
+  const a = quickFor.value
+  quickFor.value = null
+  await load(true)
+  if (a) say(r.ok ? t(`Charged · ${shown(nameOf(a))}`, `Cobrada · ${shown(nameOf(a))}`) : (r.error ?? t('Could not charge it.', 'No se ha podido cobrar.')))
+}
+function quickNeedsSheet() {
+  const a = quickFor.value
+  quickFor.value = null
+  if (a) checkoutFor.value = a
+}
 const dimOf = (a: Appointment) => !!counterFilter.value && !a._class && !matchesCounter(counterFilter.value, a)
 const ringOf = (a: Appointment) => counterFilter.value === 'unprocessed' && !a._class && unprocessedOf(a)
 function toggleCounter(k: CounterKey) {
   counterFilter.value = counterFilter.value === k ? null : k
 }
 watch([day, view, who], () => (counterFilter.value = null))
+// "Procesarlas ahora" on the cash close opens today's unprocessed visits here
+// (?filter=unprocessed). Kept alive, so a later tap arrives as a new `w`.
+// Arriving from another tab, the page is being re-activated when the query
+// changes, and a change made then did not stick: it is applied on activation
+// too, once per tap (`w`).
+let appliedFilterTap: unknown = null
+let pageActive = true
+async function applyRouteFilter() {
+  if (!pageActive || route.query.filter !== 'unprocessed' || route.query.w === appliedFilterTap) return
+  appliedFilterTap = route.query.w
+  if (day.value !== today()) day.value = today()
+  if (view.value !== 'day') view.value = 'day'
+  await nextTick()
+  counterFilter.value = 'unprocessed'
+}
+watch(() => [route.query.filter, route.query.w], applyRouteFilter, { immediate: true })
+onActivated(async () => {
+  pageActive = true
+  await nextTick()
+  void applyRouteFilter()
+})
+onDeactivated(() => (pageActive = false))
 
 // Tapping an hour in the time column books another visit at that time, even
 // where the hour is taken: a held slot only books a free one, and a clinic
 // that sees two patients at once in a room needs the second.
+// The time tapped shows in the gutter ("+ 12:00") while the sheet is open.
+const gutterMark = ref<{ top: number; label: string } | null>(null)
 function onGutterTap(e: MouseEvent) {
   if (readOnly.value || multiDay.value) return
+  dismissGutterTip()
   const el = e.currentTarget as HTMLElement
   const m = minuteAtY(el, e.clientY)
   const only = columns.value.length === 1 ? columns.value[0] : null
+  gutterMark.value = { top: yOf(m), label: hhmm(m) }
   newVisit.value = { preferredStart: new Date(wallClockToUtc(day.value, hhmm(m), tz.value)).toISOString(), practitionerId: only ? columnPractitioner(only) : null, date: day.value }
+}
+// Said once on this phone, the first time the day has visits to add beside:
+// the time column books another visit at that time, even a taken one.
+const GUTTER_TIP_KEY = 'quiroflow_agenda_gutter_tip'
+const gutterTipSeen = ref(true)
+onMounted(() => {
+  try {
+    gutterTipSeen.value = localStorage.getItem(GUTTER_TIP_KEY) === '1'
+  } catch {}
+})
+function dismissGutterTip() {
+  if (gutterTipSeen.value) return
+  gutterTipSeen.value = true
+  try {
+    localStorage.setItem(GUTTER_TIP_KEY, '1')
+  } catch {}
 }
 
 // A day inside the week already shown needs no new read.
@@ -498,6 +627,7 @@ const scopePractitioner = computed(() => (who.value === ALL_PRACTITIONERS || who
 // The week's days: the ones anyone works or anything is booked on, so a
 // clinic closed at weekends gets five wider columns, not seven.
 const weekColumnsDates = computed(() => {
+  if (!workWeek.value) return weekDates.value
   const busy = new Set(appointments.value.map((a) => dateOfIso(a.starts_at)))
   const open = weekDates.value.filter((d) => windowsOn(d).length || busy.has(d))
   return open.length ? open : weekDates.value.slice(0, 5)
@@ -620,7 +750,7 @@ let tick: ReturnType<typeof setInterval> | undefined
 onMounted(() => { tick = setInterval(() => (now.value = new Date()), 30000) })
 onBeforeUnmount(() => clearInterval(tick))
 const nowTop = computed(() => {
-  if (!shownToday.value) return null
+  if (!shownToday.value || !calendarView.nowLine) return null
   const m = minuteOfDay(now.value.toISOString(), todayDate.value)
   return m >= range.value.start && m <= range.value.end ? yOf(m) : null
 })
@@ -638,7 +768,7 @@ watch([loading, day, view], async ([l]) => {
 })
 
 const timeLabel = (iso: string) => clinicTimeLabel(new Date(iso), tz.value)
-const { privacy, togglePrivacy, shown } = usePrivacyMode()
+const { privacy, shown } = usePrivacyMode()
 const nameOf = (a: Appointment) => `${a.patients?.first_name ?? ''} ${a.patients?.last_name ?? ''}`.trim()
 const practitionerName = (id: string | null) => practitioners.value.find((p) => p.id === id)?.full_name ?? null
 // On the whole clinic each tile carries its practitioner's initials in their
@@ -667,19 +797,38 @@ function open(a: Appointment) {
     return
   }
   if (a._class) navigateTo(`/class/${a._class.sessionId}`)
+  else if (opensCheckout(a)) checkoutFor.value = a
   else if (panelWide.value) selectedId.value = a.id
   else navigateTo(`/calendar/${a.id}`)
+}
+// The checkout sheet (VisitCheckoutSheet, design E3), opened by a tap when the
+// person asked for it (gear > "Al tocar una cita se abre": Salida) and there is
+// something to do at the desk: the patient is in the clinic, or the visit is
+// over and still unprocessed. The web calendar's own rule (opensCheckout in
+// pages/calendar.vue). Anything else opens the visit, as before.
+function opensCheckout(a: Appointment): boolean {
+  if (calendarView.openOn !== 'checkout' || readOnly.value || a._class || !can('billing_access')) return false
+  const s = stageOf(a)
+  return s === 'arrived' || s === 'withp' || s === 'checkout' || unprocessedOf(a)
+}
+const checkoutFor = ref<Appointment | null>(null)
+async function afterCheckout(message: string) {
+  checkoutFor.value = null
+  await load(true)
+  say(message)
 }
 // Where each visit stands, as the web calendar's pill says it (AppStagePill).
 // A class tile has no stage of its own: its places each have one.
 const stageOf = (a: Appointment) => appointmentStage(a)
 const arrivedAt = (a: Appointment) => (a.checked_in_at ? timeLabel(a.checked_in_at) : null)
 // A visit's tile is the web calendar's own block (CalendarAppointmentBlock):
-// the same border per stage, type tint, pill and what-fits ladder, so a
-// one-line tile is centred and nothing hangs off its edge. Money, bonos, notes
-// and forms are not loaded here, so those badges stay off.
+// the same border per stage, type tint, pill, flags and what-fits ladder, so
+// a one-line tile is centred and nothing hangs off its edge. The money, bono,
+// forms and next-visit flags come from useAgendaDetails, as on the web.
 function blockView(a: Appointment, c: Column): BlockView {
-  return {
+  // The flags this person switched off are dropped, and the rest put in their
+  // order, before the block decides what fits (applyCalendarAvisos).
+  return applyCalendarAvisos({
     id: a.id,
     name: shown(nameOf(a)),
     shortName: privacy.value ? shown(nameOf(a)) : shortPatientName(a.patients?.first_name, a.patients?.last_name),
@@ -692,13 +841,15 @@ function blockView(a: Appointment, c: Column): BlockView {
     typeColor: a.appointment_types?.color ?? null,
     practitionerName: c.practitionerId ? null : (practitionerName(a.practitioner_id)?.split(/\s+/)[0] ?? null),
     practitioner: practitionerBadge(a, c),
-    owesCents: 0,
-    bono: null,
+    owesCents: details.owesCents(a.patient_id),
+    bono: details.bonoOf(a.id, a.patient_id),
     hasNote: false,
-    pendingForms: 0,
+    pendingForms: pendingFormsFlag(stageOf(a), a.starts_at, a.patients?.pending_forms, now.value),
+    redFlags: a.patients?.red_flags?.trim() || null,
+    processed: isProcessedVisit(stageOf(a), chargedOf(a)),
     movedCount: 0,
-    noNext: false,
-  }
+    noNext: needsNextBookingFlag(stageOf(a), a.starts_at, details.hasFuture(a.id, a.patient_id), now.value),
+  }, calendarView)
 }
 // A class is changed as a whole, on the web; its tile does not drag.
 const canChange = (a: Appointment) => !readOnly.value && a.status === 'booked' && !a._class
@@ -779,7 +930,17 @@ function onPointerMove(e: PointerEvent) {
   if (pressStart && Math.hypot(e.clientX - pressStart.x, e.clientY - pressStart.y) > 8) cancelHold()
   if (drag.value) moveDrag(e)
 }
-watch(newVisit, (v) => { if (!v) ghost.value = null })
+watch(newVisit, (v) => {
+  if (v) return
+  ghost.value = null
+  gutterMark.value = null
+})
+// "Block time", from the new-visit sheet on a phone (its header has no room).
+function blockInstead() {
+  const v = newVisit.value
+  newVisit.value = null
+  blockAt.value = { time: v?.preferredStart ? clinicTimeLabel(new Date(v.preferredStart), tz.value) : null, practitionerId: v?.practitionerId ?? scopePractitioner.value }
+}
 
 // Dragging: hold a visit, then move it -- across the day and, on iPad,
 // between practitioners' columns. Nothing is written on letting go: the move sheet
@@ -865,118 +1026,127 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
 
 <template>
   <div class="flex h-full min-h-0 select-none flex-col bg-surface-page" style="-webkit-touch-callout: none" @pointermove="onPointerMove" @pointerup="onPointerUp" @pointercancel="onPointerUp">
-    <!-- Day bar, on the back plane (assets/css/main.css), with the diary's
-         controls; the plane carries on into the who/view bar below it. On a
-         phone the date has a line of its own: beside six 44pt buttons and
-         Today it had ~25pt left and read as "1…". -->
-    <div class="qf-plane flex shrink-0 flex-wrap items-center gap-x-1.5 gap-y-1 px-3 pb-1.5 pt-2.5 md:flex-nowrap md:px-5">
-      <div class="min-w-0 basis-full md:basis-auto md:flex-1">
-        <div class="relative inline-flex max-w-full">
-          <button type="button" class="flex max-w-full items-center gap-1 rounded-ctl py-1 text-left" :aria-label="t(`${title}. Choose a date`, `${title}. Elegir fecha`)" data-cy="agenda-day" @click="openPicker">
-            <span class="truncate text-[22px] font-[650] tracking-[-0.02em] text-ink-900">{{ title }}</span>
-            <AppChevron dir="down" class="text-ink-muted" />
-          </button>
-          <!-- Over the title, invisible: a tap on it is a tap on the native picker
-               wherever showPicker() is not supported. -->
-          <input ref="datePicker" type="date" :value="day" class="absolute inset-0 h-full w-full cursor-pointer opacity-0" tabindex="-1" aria-hidden="true" data-cy="agenda-date-input" @change="jumpTo" />
-        </div>
+    <!-- Day bar, on the back plane (assets/css/main.css): the date and four
+         buttons on one line, as design E1 lays it out. Privacy mode and "En
+         filas" moved into the gear, blocking time into the new-visit sheet
+         (still a button here on an iPad, where there is room). -->
+    <div class="qf-plane qf-lip qf-lip-surface qf-fade flex shrink-0 items-center gap-1.5 px-3 pt-2.5 md:px-5">
+      <div class="relative flex min-w-0 flex-1">
+        <button type="button" class="flex max-w-full items-center gap-1 rounded-ctl py-1 text-left" :aria-label="t(`${title}. Choose a date`, `${title}. Elegir fecha`)" data-cy="agenda-day" @click="openPicker">
+          <span class="truncate text-[22px] font-[650] tracking-[-0.02em] text-ink-900">{{ title }}</span>
+          <AppChevron dir="down" class="shrink-0 text-ink-muted" />
+        </button>
+        <!-- Over the title, invisible: a tap on it is a tap on the native picker
+             wherever showPicker() is not supported. -->
+        <input ref="datePicker" type="date" :value="day" class="absolute inset-0 h-full w-full cursor-pointer opacity-0" tabindex="-1" aria-hidden="true" data-cy="agenda-date-input" @change="jumpTo" />
       </div>
-      <button v-if="!shownToday" type="button" class="h-11 rounded-full bg-surface px-3.5 text-[14px] font-semibold text-ink-900" data-cy="agenda-today" @click="day = today(); selectedId = null">{{ t('Today', 'Hoy') }}</button>
-      <button type="button" class="flex h-11 w-11 items-center justify-center rounded-full bg-surface text-ink-900" :aria-label="isWeek ? t('Previous week', 'Semana anterior') : isThree ? t('Previous three days', 'Tres días antes') : t('Previous day', 'Día anterior')" data-cy="agenda-prev" @click="shiftDay(-1)">
+      <button v-if="!shownToday" type="button" class="h-11 shrink-0 rounded-full bg-surface px-3 text-[14px] font-semibold text-ink-900" data-cy="agenda-today" @click="day = today(); selectedId = null">{{ t('Today', 'Hoy') }}</button>
+      <button type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface text-ink-900" :aria-label="isWeek ? t('Previous week', 'Semana anterior') : isThree ? t('Previous three days', 'Tres días antes') : t('Previous day', 'Día anterior')" data-cy="agenda-prev" @click="shiftDay(-1)">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
       </button>
-      <button type="button" class="flex h-11 w-11 items-center justify-center rounded-full bg-surface text-ink-900" :aria-label="isWeek ? t('Next week', 'Semana siguiente') : isThree ? t('Next three days', 'Tres días después') : t('Next day', 'Día siguiente')" data-cy="agenda-next" @click="shiftDay(1)">
+      <button type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface text-ink-900" :aria-label="isWeek ? t('Next week', 'Semana siguiente') : isThree ? t('Next three days', 'Tres días después') : t('Next day', 'Día siguiente')" data-cy="agenda-next" @click="shiftDay(1)">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
       </button>
+      <button type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface text-ink-900" :aria-label="t('Calendar settings', 'Ajustes del calendario')" data-cy="agenda-settings" @click="settingsOpen = true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" /></svg>
+      </button>
       <template v-if="!readOnly">
-        <button type="button" class="ml-auto flex h-11 w-11 items-center justify-center rounded-full md:ml-0" :class="privacy ? 'bg-brand text-brand-on' : 'bg-surface text-ink-900'" role="switch" :aria-checked="privacy" :aria-label="t('Privacy mode: names as initials', 'Modo privacidad: nombres como iniciales')" data-cy="agenda-privacy" @click="togglePrivacy">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path v-if="!privacy" d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle v-if="!privacy" cx="12" cy="12" r="3" /><path v-if="privacy" d="M3 3l18 18M10.6 5.1A10.4 10.4 0 0112 5c6.5 0 10 7 10 7a17.6 17.6 0 01-3.1 4M6.6 6.6C3.9 8.3 2 12 2 12s3.5 7 10 7a9.7 9.7 0 005.4-1.6M9.9 9.9a3 3 0 004.2 4.2" /></svg>
-        </button>
-        <button type="button" class="flex h-11 w-11 items-center justify-center rounded-full bg-surface text-ink-900" :aria-label="t('Calendar settings', 'Ajustes del calendario')" data-cy="agenda-settings" @click="settingsOpen = true">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
-        </button>
-        <button type="button" class="flex h-11 w-11 items-center justify-center rounded-full bg-surface text-ink-900 md:w-auto md:gap-1.5 md:px-3.5" :aria-label="t('Block time', 'Bloquear tiempo')" data-cy="agenda-block" @click="blockAt = { time: null, practitionerId: scopePractitioner }">
+        <button type="button" class="hidden h-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-surface px-3.5 text-ink-900 md:flex" :aria-label="t('Block time', 'Bloquear tiempo')" data-cy="agenda-block" @click="blockAt = { time: null, practitionerId: scopePractitioner }">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M6 6l12 12" /></svg>
-          <span class="hidden text-[13px] font-medium md:inline">{{ t('Block', 'Bloquear') }}</span>
+          <span class="text-[13px] font-medium">{{ t('Block', 'Bloquear') }}</span>
         </button>
-        <button type="button" class="flex h-11 w-11 items-center justify-center rounded-full bg-brand text-brand-on md:w-auto md:gap-1.5 md:px-4" :aria-label="t('New visit', 'Nueva cita')" data-cy="agenda-new" @click="startNew">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+        <button type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand text-brand-on md:w-auto md:gap-1.5 md:px-4" :aria-label="t('New visit', 'Nueva cita')" data-cy="agenda-new" @click="startNew">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
           <span class="hidden text-[13.5px] font-semibold md:inline">{{ t('New visit', 'Nueva cita') }}</span>
         </button>
       </template>
     </div>
 
-    <div class="qf-plane qf-lip qf-lip-surface qf-fade flex shrink-0 items-center gap-2 px-3 pt-1 md:px-5">
-      <!-- Whose diary, as the web calendar's practitioner tabs. -->
-      <div v-if="showWhoTabs" ref="whoTabs" role="tablist" :aria-label="t('Whose diary', 'De quién')" class="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-cy="agenda-practitioners">
-        <button type="button" role="tab" :aria-selected="who === ALL_PRACTITIONERS" class="h-10 shrink-0 rounded-full px-3.5 text-[13.5px] font-semibold" :class="who === ALL_PRACTITIONERS ? 'bg-brand text-brand-on' : 'text-ink-600'" data-cy="agenda-practitioner-all" @click="setWho(ALL_PRACTITIONERS)">
-          {{ t('Whole clinic', 'Toda la clínica') }}
-        </button>
-        <span class="mx-0.5 h-4 w-px shrink-0 bg-line" aria-hidden="true" />
-        <button v-for="pr in practitioners" :key="pr.id" type="button" role="tab" :aria-selected="who === pr.id" class="h-10 shrink-0 whitespace-nowrap rounded-full px-3.5 text-[13.5px] font-semibold" :class="who === pr.id ? 'bg-brand text-brand-on' : 'text-ink-600'" data-cy="agenda-practitioner" :data-practitioner-id="pr.id" @click="setWho(pr.id)">
-          <span class="inline-flex items-center gap-1.5"><CalendarPractitionerBadge :initials="badgeLabels.get(pr.id) ?? ''" :color="pr.color || null" :name="pr.full_name" :class="who === pr.id ? 'ring-1 ring-brand-on' : ''" />{{ pr.full_name }}</span>
-        </button>
-        <button type="button" role="tab" :aria-selected="who === UNASSIGNED_PRACTITIONER" class="h-10 shrink-0 whitespace-nowrap rounded-full px-3.5 text-[13.5px] font-semibold" :class="who === UNASSIGNED_PRACTITIONER ? 'bg-brand text-brand-on' : 'text-ink-faint'" data-cy="agenda-practitioner-unassigned" @click="setWho(UNASSIGNED_PRACTITIONER)">
-          {{ t('No practitioner', 'Sin profesional') }}
-        </button>
-      </div>
-      <div v-else class="flex-1" />
-      <!-- Side by side or one under the other. -->
-      <button
-        type="button"
-        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
-        :class="rowsMode ? 'bg-brand text-brand-on' : 'bg-chip-bg text-ink-muted'"
-        :aria-pressed="rowsMode"
-        :aria-label="t('One under the other', 'En filas')"
-        :title="t('One under the other', 'En filas')"
-        data-cy="agenda-stack-rows"
-        @click="rowsMode = !rowsMode"
-      >
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="1.5" y="1.5" width="13" height="3.6" rx="1" /><rect x="1.5" y="6.2" width="13" height="3.6" rx="1" /><rect x="1.5" y="10.9" width="13" height="3.6" rx="1" /></svg>
-      </button>
-      <div role="tablist" :aria-label="t('View', 'Vista')" class="grid shrink-0 gap-1 rounded-full bg-chip-bg p-[3px]" :class="wide ? 'w-[152px] grid-cols-2' : 'w-[164px] grid-cols-3'">
-        <button v-for="v in viewOptions" :key="v" type="button" role="tab" :aria-selected="activeView === v" class="h-9 rounded-full px-0.5 text-[13px] font-semibold" :class="activeView === v ? 'bg-brand text-brand-on' : 'text-ink-muted'" :data-cy="`agenda-view-${v}`" @click="view = v">
-          {{ v === 'day' ? t('Day', 'Día') : v === 'three' ? t('3 days', '3 días') : t('Week', 'Semana') }}
+    <div class="flex shrink-0 flex-col gap-1 border-b border-line bg-surface pb-1.5">
+      <!-- The week, always on screen: a tap is that day, the dots say how
+           full each one is for the diary shown (five lit is the week's
+           busiest day). -->
+      <div class="flex gap-0.5 px-2" role="group" :aria-label="t('This week', 'Esta semana')" data-cy="agenda-week-strip">
+        <button
+          v-for="d in weekStrip"
+          :key="d.date"
+          type="button"
+          class="flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-[3px] rounded-[12px]"
+          :class="d.date === day && !isWeek ? 'bg-brand text-brand-on' : d.date === todayDate ? 'text-brand-text' : d.closed ? 'text-ink-faint' : 'text-ink-900'"
+          :aria-pressed="d.date === day && !isWeek"
+          :aria-label="t(`${d.weekday} ${d.number}, ${d.count} visits`, `${d.weekday} ${d.number}, ${d.count} citas`)"
+          :data-cy="`agenda-strip-${d.date}`"
+          @click="pickStripDay(d.date)"
+        >
+          <span class="text-[11px] font-semibold opacity-80">{{ d.weekday }}</span>
+          <span class="font-mono text-[15px] font-semibold leading-none">{{ d.number }}</span>
+          <span class="flex gap-[2px]" aria-hidden="true">
+            <span v-for="i in 5" :key="i" class="h-1 w-1 rounded-[2px]" :class="d.date === day && !isWeek ? (i <= d.lit ? 'bg-brand-on' : 'bg-brand-on/40') : i <= d.lit ? 'bg-brand/50' : 'bg-line'" />
+          </span>
         </button>
       </div>
-    </div>
-
-    <!-- The week, always on screen in the day view: a tap is that day, the
-         dots say how full each one is for the diary shown. -->
-    <div v-if="!multiDay" class="flex shrink-0 gap-0.5 bg-surface px-2 pt-1.5" role="group" :aria-label="t('This week', 'Esta semana')" data-cy="agenda-week-strip">
-      <button
-        v-for="d in weekStrip"
-        :key="d.date"
-        type="button"
-        class="flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-[12px]"
-        :class="d.date === day ? 'bg-brand text-brand-on' : d.date === todayDate ? 'text-brand-text' : 'text-ink-700'"
-        :aria-pressed="d.date === day"
-        :aria-label="`${d.weekday} ${d.number}, ${d.count}`"
-        @click="day = d.date; selectedId = null"
-      >
-        <span class="text-[11px] font-semibold opacity-80">{{ d.weekday }}</span>
-        <span class="font-mono text-[15px] font-semibold leading-none">{{ d.number }}</span>
-        <span class="flex h-1 gap-[2px]" aria-hidden="true"><span v-for="i in Math.min(5, Math.ceil(d.count / 4))" :key="i" class="h-1 w-1 rounded-full" :class="d.date === day ? 'bg-brand-on' : 'bg-brand'" /></span>
-      </button>
-    </div>
-    <!-- The day's counters, each a filter; and the cash, for whoever takes it. -->
-    <div class="flex shrink-0 items-center gap-1.5 overflow-x-auto bg-surface px-3 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:px-5" data-cy="agenda-counters">
-      <button
-        v-for="c in counters"
-        :key="c.key"
-        type="button"
-        class="flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold"
-        :class="counterFilter === c.key ? (c.key === 'unprocessed' ? 'border-warning-accent bg-warning-accent text-surface' : 'border-ink-900 bg-ink-900 text-surface') : c.key === 'unprocessed' && c.n > 0 ? 'border-warning-border bg-warning-bg text-warning-text' : 'border-line bg-surface text-ink-700'"
-        :aria-pressed="counterFilter === c.key"
-        :data-cy="`agenda-counter-${c.key}`"
-        @click="toggleCounter(c.key)"
-      >
-        {{ c.label }} <span class="font-mono text-[12px]">{{ c.n }}</span>
-      </button>
-      <NuxtLink v-if="can('payments_allocate')" to="/cash" class="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-[13px] font-semibold text-brand-text" data-cy="agenda-cash">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /></svg>
-        {{ t('Cash', 'Caja') }}
-      </NuxtLink>
+      <!-- The day's counters, each a filter; and the cash, for whoever takes it.
+           Each chip sits in a 44pt tap. -->
+      <div class="flex items-center gap-1.5 overflow-x-auto px-3 [scrollbar-width:none] md:px-5 [&::-webkit-scrollbar]:hidden" data-cy="agenda-counters">
+        <button
+          v-for="c in counters"
+          :key="c.key"
+          type="button"
+          class="flex h-11 shrink-0 items-center"
+          :aria-pressed="counterFilter === c.key"
+          :data-cy="`agenda-counter-${c.key}`"
+          @click="toggleCounter(c.key)"
+        >
+          <span
+            class="flex h-[34px] items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold"
+            :class="counterFilter === c.key ? (c.key === 'unprocessed' ? 'border-warning-accent bg-warning-accent text-surface' : 'border-ink-900 bg-ink-900 text-surface') : c.key === 'unprocessed' && c.n > 0 ? 'border-warning-border bg-warning-bg text-warning-text' : 'border-line bg-surface text-ink-700'"
+          >
+            {{ c.label }} <span class="font-mono text-[12px]">{{ c.n }}</span>
+          </span>
+        </button>
+        <NuxtLink v-if="can('payments_allocate')" to="/cash" class="flex h-11 shrink-0 items-center" data-cy="agenda-cash">
+          <span class="flex h-[34px] items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-[13px] font-semibold text-brand-text">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /></svg>
+            {{ t('Cash', 'Caja') }}
+          </span>
+        </NuxtLink>
+      </div>
+      <!-- Whose diary and the view. On a phone whose diary is one chip that
+           opens the list (design E1); on an iPad the web's tabs, whose badges
+           are the legend for the whole-clinic tiles. -->
+      <div class="flex items-center gap-1.5 px-3 md:px-5">
+        <div v-if="showWhoTabs && wide" ref="whoTabs" role="tablist" :aria-label="t('Whose diary', 'De quién')" class="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-cy="agenda-practitioners">
+          <button type="button" role="tab" :aria-selected="who === ALL_PRACTITIONERS" class="h-10 shrink-0 rounded-full px-3.5 text-[13.5px] font-semibold" :class="who === ALL_PRACTITIONERS ? 'bg-brand text-brand-on' : 'text-ink-600'" data-cy="agenda-practitioner-all" @click="setWho(ALL_PRACTITIONERS)">
+            {{ t('Whole clinic', 'Toda la clínica') }}
+          </button>
+          <span class="mx-0.5 h-4 w-px shrink-0 bg-line" aria-hidden="true" />
+          <button v-for="pr in practitioners" :key="pr.id" type="button" role="tab" :aria-selected="who === pr.id" class="h-10 shrink-0 whitespace-nowrap rounded-full px-3.5 text-[13.5px] font-semibold" :class="who === pr.id ? 'bg-brand text-brand-on' : 'text-ink-600'" data-cy="agenda-practitioner" :data-practitioner-id="pr.id" @click="setWho(pr.id)">
+            <span class="inline-flex items-center gap-1.5"><CalendarPractitionerBadge :initials="badgeLabels.get(pr.id) ?? ''" :color="pr.color || null" :name="pr.full_name" :class="who === pr.id ? 'ring-1 ring-brand-on' : ''" />{{ pr.full_name }}</span>
+          </button>
+          <button type="button" role="tab" :aria-selected="who === UNASSIGNED_PRACTITIONER" class="h-10 shrink-0 whitespace-nowrap rounded-full px-3.5 text-[13.5px] font-semibold" :class="who === UNASSIGNED_PRACTITIONER ? 'bg-brand text-brand-on' : 'text-ink-faint'" data-cy="agenda-practitioner-unassigned" @click="setWho(UNASSIGNED_PRACTITIONER)">
+            {{ t('No practitioner', 'Sin profesional') }}
+          </button>
+        </div>
+        <label v-else-if="showWhoTabs" class="relative flex h-11 min-w-0 flex-1 items-center" data-cy="agenda-who">
+          <span class="flex h-[34px] w-full min-w-0 items-center justify-between gap-1.5 rounded-full border border-line bg-surface px-3 text-[13px] font-semibold text-ink-700">
+            <span class="truncate">{{ whoLabel }}</span>
+            <AppChevron dir="down" :size="14" class="shrink-0 text-ink-muted" />
+          </span>
+          <select :value="who" :aria-label="t('Whose diary', 'De quién')" class="absolute inset-0 h-full w-full cursor-pointer opacity-0" data-cy="agenda-who-select" @change="setWho(($event.target as HTMLSelectElement).value)">
+            <option :value="ALL_PRACTITIONERS">{{ t('Whole clinic', 'Toda la clínica') }}</option>
+            <option v-for="pr in practitioners" :key="pr.id" :value="pr.id">{{ pr.full_name }}</option>
+            <option :value="UNASSIGNED_PRACTITIONER">{{ t('No practitioner', 'Sin profesional') }}</option>
+          </select>
+        </label>
+        <div v-else class="flex-1" />
+        <div role="tablist" :aria-label="t('View', 'Vista')" class="grid h-11 shrink-0 items-center" data-cy="agenda-views">
+          <div class="grid gap-0.5 rounded-full bg-chip-bg p-[3px]" :class="wide ? 'grid-cols-2' : 'grid-cols-3'">
+            <button v-for="v in viewOptions" :key="v" type="button" role="tab" :aria-selected="activeView === v" class="h-[34px] rounded-full px-3 text-[13px] font-semibold" :class="activeView === v ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted'" :data-cy="`agenda-view-${v}`" @click="view = v">
+              {{ v === 'day' ? t('Day', 'Día') : v === 'three' ? t('3 days', '3 días') : t('Week', 'Semana') }}
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
 
     <div class="flex min-h-0 flex-1">
@@ -1071,6 +1241,22 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
               <div v-if="!multiDay && nowTop !== null" class="pointer-events-none absolute left-10 right-0 z-10 border-t-2 border-danger-text" :style="{ top: `${nowTop}px` }" data-cy="agenda-now">
                 <span class="absolute -left-1 -top-[5px] h-2 w-2 rounded-full bg-danger-text" />
               </div>
+              <!-- The time tapped in the gutter, while its new visit is being made -->
+              <div v-if="gutterMark && !multiDay" class="pointer-events-none absolute left-0.5 z-[4] flex h-10 w-10 flex-col items-center justify-center rounded-[8px] border-[1.5px] border-brand bg-brand-tint leading-none text-brand-text" :style="{ top: `${gutterMark.top}px` }" aria-hidden="true">
+                <span class="text-[15px] font-bold">+</span>
+                <span class="font-mono text-[9.5px] font-semibold">{{ gutterMark.label }}</span>
+              </div>
+              <!-- Said once: what a tap on the time column does -->
+              <button
+                v-if="!gutterTipSeen && !readOnly && !multiDay && appointments.length"
+                type="button"
+                class="absolute left-12 z-[5] max-w-[270px] rounded-[12px] bg-ink-900 px-3 py-2 text-left text-[12.5px] leading-snug text-surface shadow-popover"
+                :style="{ top: `${(nowTop ?? yOf(range.start + 60)) + 12}px` }"
+                data-cy="agenda-gutter-tip"
+                @click="dismissGutterTip"
+              >
+                {{ t('Tap a time on the left to add another visit at that time, even if patients are already booked.', 'Toca una hora de la izquierda para añadir otra cita a esa hora, aunque ya haya pacientes.') }}
+              </button>
             </div>
             <p v-if="!appointments.length" class="pointer-events-none sticky bottom-4 mx-auto w-fit rounded-full bg-surface px-3 py-1.5 text-[12.5px] text-ink-muted shadow-card">
               <template v-if="isWeek">{{ readOnly ? t('Nothing booked this week.', 'No hay citas esta semana.') : t('Nothing booked this week. Hold a free slot to book.', 'No hay citas esta semana. Mantén pulsado un hueco para reservar.') }}</template>
@@ -1113,7 +1299,9 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
       :date="newVisit.date ?? day"
       :preferred-start="newVisit.preferredStart"
       :practitioner-id="newVisit.practitionerId"
+      :can-block="!wide"
       @booked="(b) => afterBooked(b, t('Visit booked.', 'Cita reservada.'))"
+      @block="blockInstead"
       @close="newVisit = null"
     />
     <BookVisitSheet
@@ -1145,31 +1333,67 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
       @done="afterCancelled"
       @close="cancelFor = null"
     />
-    <!-- "Sin procesar": the visits still to process, each one tap from its page. -->
-    <div v-if="counterFilter === 'unprocessed' && unprocessedList.length" class="fixed inset-x-0 bottom-0 z-40 md:inset-x-auto md:bottom-6 md:right-6 md:w-[380px]" data-cy="agenda-unprocessed">
-      <div class="rounded-t-[22px] border border-line bg-surface px-3 pb-[max(env(safe-area-inset-bottom),1rem)] pt-2.5 shadow-popover md:rounded-[18px]">
-        <div class="flex items-center gap-2 px-1 pb-2">
-          <p class="flex-1 text-[16px] font-semibold text-ink-900">{{ t(`Unprocessed · ${unprocessedList.length}`, `Sin procesar · ${unprocessedList.length}`) }}</p>
-          <button type="button" class="h-9 rounded-full px-3 text-[13px] font-semibold text-ink-muted" @click="counterFilter = null">{{ t('Close', 'Cerrar') }}</button>
+    <!-- "Sin procesar" (design E2): the day's unprocessed visits, highlighted
+         on the timeline and processed from here -- each button charges it as
+         its checkout would ("Con bono", "Cobrar 45 €"), which marks that the
+         patient came. The name opens the checkout, to change anything. -->
+    <div v-if="counterFilter === 'unprocessed' && unprocessedList.length" class="fixed inset-x-0 bottom-0 z-40 md:inset-x-auto md:bottom-6 md:right-6 md:w-[400px]" data-cy="agenda-unprocessed">
+      <div class="rounded-t-[22px] bg-surface pb-[max(env(safe-area-inset-bottom),1rem)] pt-2 shadow-popover md:rounded-[18px]">
+        <div class="mx-auto mb-1 h-1 w-[38px] rounded-full bg-line-control md:hidden" />
+        <div class="flex items-center gap-2 px-4 pb-2">
+          <p class="flex-1 text-[17px] font-semibold text-ink-900">{{ t(`Unprocessed · ${unprocessedList.length}`, `Sin procesar · ${unprocessedList.length}`) }}</p>
+          <span class="text-[12.5px] text-ink-muted">{{ isToday ? t('today', 'hoy') : title }}</span>
+          <button type="button" class="-mr-1.5 flex h-11 w-11 items-center justify-center rounded-full" :aria-label="t('Close', 'Cerrar')" data-cy="agenda-unprocessed-close" @click="counterFilter = null">
+            <span class="flex h-9 w-9 items-center justify-center rounded-full border border-line text-ink-900"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg></span>
+          </button>
         </div>
-        <ul class="flex max-h-[38vh] flex-col gap-1.5 overflow-y-auto">
-          <li v-for="a in unprocessedList" :key="a.id">
-            <NuxtLink :to="`/calendar/${a.id}`" class="flex min-h-12 items-center gap-3 rounded-card border border-line px-3 py-2">
-              <span class="w-11 shrink-0 font-mono text-[12.5px] text-ink-muted">{{ timeLabel(a.starts_at) }}</span>
-              <span class="min-w-0 flex-1 truncate text-[14px] font-semibold text-ink-900">{{ shown(nameOf(a)) }}</span>
-              <span class="shrink-0 rounded-full bg-brand px-3 py-1.5 text-[13px] font-semibold text-brand-on">{{ t('Process', 'Procesar') }}</span>
-            </NuxtLink>
+        <ul class="flex max-h-[40vh] flex-col gap-2 overflow-y-auto px-3">
+          <li v-for="a in unprocessedList" :key="a.id" class="flex items-center gap-2.5 rounded-card border border-line bg-surface py-1.5 pl-3 pr-1.5" data-cy="agenda-unprocessed-row">
+            <span class="w-10 shrink-0 font-mono text-[12.5px] text-ink-muted">{{ timeLabel(a.starts_at) }}</span>
+            <button type="button" class="min-h-11 min-w-0 flex-1 text-left" @click="can('billing_access') ? (checkoutFor = a) : navigateTo(`/calendar/${a.id}`)">
+              <span class="block truncate text-[14px] font-semibold text-ink-900">{{ shown(nameOf(a)) }}</span>
+              <span class="block truncate text-[12.5px] text-ink-muted">{{ rowAction(a).sub }}</span>
+            </button>
+            <button v-if="can('billing_access') && !readOnly" type="button" class="flex h-11 shrink-0 items-center" :disabled="!!quickFor" :data-cy="`agenda-unprocessed-process-${a.id}`" @click="quickCharge(a)">
+              <span class="flex h-9 items-center rounded-[10px] bg-brand px-3 text-[13px] font-semibold text-brand-on" :class="quickFor && quickFor.id !== a.id ? 'opacity-50' : ''">{{ quickFor?.id === a.id ? t('Charging…', 'Cobrando…') : rowAction(a).label }}</span>
+            </button>
+            <NuxtLink v-else :to="`/calendar/${a.id}`" class="flex h-11 shrink-0 items-center"><span class="flex h-9 items-center rounded-[10px] border border-line-control px-3 text-[13px] font-semibold text-ink-900">{{ t('Open', 'Abrir') }}</span></NuxtLink>
           </li>
         </ul>
+        <p class="px-4 pt-2 text-[12px] leading-snug text-ink-muted">{{ t('Each button charges the visit as its checkout would, and marks that they came. To change anything, tap the name.', 'Cada botón cobra la visita como en su salida y la marca como «vino». Para cambiar algo, toca el nombre.') }}</p>
       </div>
     </div>
+    <QuickVisitCharge v-if="quickFor" :key="quickFor.id" :appointment-id="quickFor.id" :appointment="quickFor" @done="afterQuick" @needs-sheet="quickNeedsSheet" />
+    <VisitCheckoutSheet
+      v-if="checkoutFor"
+      :key="checkoutFor.id"
+      :appointment="checkoutFor"
+      :practitioner-name="practitionerName(checkoutFor.practitioner_id)"
+      :owes-cents="details.owesCents(checkoutFor.patient_id)"
+      :bono="details.bonoOf(checkoutFor.id, checkoutFor.patient_id)"
+      :pending-forms="pendingFormsFlag(stageOf(checkoutFor), checkoutFor.starts_at, checkoutFor.patients?.pending_forms, now)"
+      @changed="load(true)"
+      @done="afterCheckout"
+      @close="checkoutFor = null; load(true)"
+    />
     <CalendarSettingsSheet
       v-if="settingsOpen"
-      :size="calendarView.size"
+      :view="calendarView"
       :account-id="context?.accountId ?? null"
       :can-steps="can('settings_access') && can('clinic_config')"
       :can-cash="can('settings_access') && can('billing_config')"
-      @update:size="(s) => (calendarView.size = s)"
+      :rows-mode="rowsMode"
+      :work-week="workWeek"
+      :start-view="activeView"
+      :view-options="[...viewOptions]"
+      :who="showWhoTabs ? who : null"
+      :who-options="showWhoTabs ? [{ value: ALL_PRACTITIONERS, label: t('Whole clinic', 'Toda la clínica') }, ...practitioners.map((p) => ({ value: p.id, label: p.full_name })), { value: UNASSIGNED_PRACTITIONER, label: t('No practitioner', 'Sin profesional') }] : []"
+      :counters="counterLabels.map((c) => ({ key: COUNTER_FILTER[c.key], label: c.label }))"
+      @update:view="(patch) => Object.assign(calendarView, patch)"
+      @update:rows-mode="(v) => (rowsMode = v)"
+      @update:work-week="(v) => (workWeek = v)"
+      @update:start-view="(v) => (view = v)"
+      @update:who="setWho"
       @close="settingsOpen = false"
     />
     <BlockTimeSheet

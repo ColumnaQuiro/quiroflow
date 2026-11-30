@@ -7,7 +7,7 @@ import { pendingFormsLabel, type AppointmentStage } from '../../utils/appointmen
 import { STAGE_TONE, STAGE_TONE_CLASS } from '../../composables/useAppointmentStage'
 import type { VisitBono } from '../../utils/visitPayment'
 import { calendarBlockColors } from '../../utils/calendarPalette'
-import type { CalendarSize } from '../../utils/calendarView'
+import type { CalendarAviso, CalendarSize } from '../../utils/calendarView'
 
 // One appointment on the grid, drawn the way the canvas's BlockAnatomy board
 // lays it out:
@@ -85,6 +85,13 @@ export interface BlockView {
   /** Set on the whole-clinic tab only: one practitioner's own tab has no
    *  need to say whose each visit is. */
   practitioner?: PractitionerBadgeView | null
+  /** The person's order for the optional flags (the gear's "Avisos en la
+   *  cita", applyCalendarAvisos): first first, beside the name and in the
+   *  stripes. Absent: forms, no next visit, bono ending. */
+  flagOrder?: readonly CalendarAviso[]
+  /** "Bono por terminar" switched off: a bono on its last session is drawn
+   *  like any other bono, with no warning colour and no stripe of its own. */
+  quietLowBono?: boolean
 }
 
 const props = withDefaults(
@@ -164,6 +171,7 @@ const ladder = computed(() =>
     redFlag: !!props.view.redFlags,
     owesText: owesText.value,
     bonoText: bonoText.value,
+    flagOrder: props.view.flagOrder,
   }),
 )
 
@@ -216,7 +224,19 @@ const boxClass = computed(() => {
   }
 })
 
-const lowBono = computed(() => !!props.view.bono && !severalBonos.value && props.view.bono.remaining <= 1)
+const lowBono = computed(() => !!props.view.bono && !severalBonos.value && props.view.bono.remaining <= 1 && !props.view.quietLowBono)
+// The optional flags in the person's order (utils/calendarView).
+const DEFAULT_FLAG_ORDER: readonly CalendarAviso[] = ['forms', 'noNext', 'bonoEnding']
+const flagOrder = computed<readonly CalendarAviso[]>(() => props.view.flagOrder ?? DEFAULT_FLAG_ORDER)
+// Beside the name (day view): forms and "no next visit", where the ladder
+// found them room. The bono's own pill says it is ending, by its colour.
+const nameFlags = computed(() =>
+  week.value
+    ? []
+    : flagOrder.value.filter((k): k is 'forms' | 'noNext' => (k === 'forms' && ladder.value.forms) || (k === 'noNext' && ladder.value.noNext)),
+)
+// Week view's bottom strip, after the money.
+const weekStripFlags = computed(() => flagOrder.value.filter((k): k is 'forms' | 'noNext' => (k === 'forms' && ladder.value.forms) || (k === 'noNext' && ladder.value.noNext)))
 // Struck through: did not happen (no-show, cancelled), or processed -- closed
 // with its charge recorded -- the way PracticeHub strikes a processed visit.
 // What is left unstruck on a past day is what still needs someone.
@@ -268,15 +288,18 @@ const fitName = computed(() => !!fitFirst.value && !ladder.value.nameLines && !l
 const compactSize = computed(() => props.size === 'compact')
 // Compacta's stripes, left to right in the order they matter: where the
 // patient is (only the in-clinic stages: the rest are the block's own look),
-// money, then the person's own flags.
+// money, the bono, then the person's own flags in the order they chose.
 const compactStripes = computed(() => {
   const v = props.view
   const out: { key: string; cls: string; title: string }[] = []
   if (v.stage === 'arrived' || v.stage === 'withp' || v.stage === 'checkout') out.push({ key: 'stage', cls: STAGE_TONE_CLASS[STAGE_TONE[v.stage]], title: pillText.value })
   if (v.owesCents > 0) out.push({ key: 'owes', cls: 'bg-danger-text', title: owesText.value })
-  if (v.bono && lowBono.value) out.push({ key: 'bono', cls: 'bg-warning-accent', title: bonoText.value })
-  if (v.pendingForms > 0) out.push({ key: 'forms', cls: 'bg-warning-text', title: formsText.value })
-  if (v.noNext) out.push({ key: 'noNext', cls: 'bg-ink-500', title: noNextText.value })
+  if (v.bono) out.push({ key: 'bono', cls: 'bg-brand', title: bonoText.value })
+  for (const k of flagOrder.value) {
+    if (k === 'forms' && v.pendingForms > 0) out.push({ key: 'forms', cls: 'bg-warning-text', title: formsText.value })
+    if (k === 'noNext' && v.noNext) out.push({ key: 'noNext', cls: 'bg-ink-500', title: noNextText.value })
+    if (k === 'bonoEnding' && lowBono.value) out.push({ key: 'bonoEnding', cls: 'bg-warning-accent', title: bonoText.value })
+  }
   return out
 })
 
@@ -377,13 +400,15 @@ const ariaLabel = computed(() =>
       <span v-if="view.redFlags" class="inline-flex shrink-0 text-danger-text" :title="t('Red flags on the record', 'Señales rojas en la ficha')" data-cy="appt-block-red-flags">
         <CalendarRedFlagIcon :size="week ? 11 : 12" :label="t('Red flags on the record', 'Señales rojas en la ficha')" />
       </span>
-      <!-- A clipboard, not the note's page: the two sit side by side. -->
-      <span v-if="ladder.forms && !week" class="inline-flex shrink-0 text-warning-text" :title="formsText" data-cy="appt-block-forms">
-        <CalendarBlockIcon kind="forms" :size="week ? 11 : 12" />
-      </span>
-      <span v-if="ladder.noNext && !week" class="inline-flex shrink-0 text-ink-500" :title="noNextText" data-cy="appt-block-no-next">
-        <CalendarBlockIcon kind="noNext" :size="week ? 11 : 12" />
-      </span>
+      <!-- Forms (a clipboard) and "no next visit", in the person's order. -->
+      <template v-for="k in nameFlags" :key="k">
+        <span v-if="k === 'forms'" class="inline-flex shrink-0 text-warning-text" :title="formsText" data-cy="appt-block-forms">
+          <CalendarBlockIcon kind="forms" :size="12" />
+        </span>
+        <span v-else class="inline-flex shrink-0 text-ink-500" :title="noNextText" data-cy="appt-block-no-next">
+          <CalendarBlockIcon kind="noNext" :size="12" />
+        </span>
+      </template>
       <span v-if="ladder.note" class="inline-flex shrink-0 text-warning-accent" :title="t('Clinical note', 'Nota clínica')" data-cy="appt-block-note">
         <CalendarBlockIcon kind="note" />
       </span>
@@ -440,8 +465,10 @@ const ariaLabel = computed(() =>
          cost the name nothing. The hover card names them. -->
     <div v-if="week && ladder.strip" class="pointer-events-none absolute inset-x-0 bottom-0 flex h-[3px]" data-cy="appt-block-strip">
       <span v-if="ladder.owes === 'strip'" class="flex-1 bg-danger-text" :title="owesText" data-cy="appt-block-owes" />
-      <span v-if="ladder.forms" class="flex-1 bg-warning-accent" :title="formsText" data-cy="appt-block-forms" />
-      <span v-if="ladder.noNext" class="flex-1 bg-ink-500" :title="noNextText" data-cy="appt-block-no-next" />
+      <template v-for="k in weekStripFlags" :key="k">
+        <span v-if="k === 'forms'" class="flex-1 bg-warning-accent" :title="formsText" data-cy="appt-block-forms" />
+        <span v-else class="flex-1 bg-ink-500" :title="noNextText" data-cy="appt-block-no-next" />
+      </template>
     </div>
 
     </template>

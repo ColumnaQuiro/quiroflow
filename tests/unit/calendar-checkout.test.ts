@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { applyCalendarAvisos, defaultCalendarView, parseCalendarView } from '../../utils/calendarView'
+import { applyCalendarAvisos, CALENDAR_AVISOS, defaultCalendarView, normaliseAvisoOrder, parseCalendarView } from '../../utils/calendarView'
+import { blockLadder } from '../../utils/appointmentBlock'
 import { cashDifferenceCents, expectedCashCents, parseCountedCents, unpaidForClose, unprocessedForClose } from '../../utils/cashClose'
 import { nextStepWithin } from '../../utils/appointmentStage'
 import type { BlockView } from '../../components/calendar/AppointmentBlock.vue'
@@ -11,22 +12,73 @@ import type { BlockView } from '../../components/calendar/AppointmentBlock.vue'
 describe("one person's calendar view (utils/calendarView)", () => {
   it('keeps the defaults for anything unknown, stale or of the wrong type', () => {
     expect(parseCalendarView(null)).toEqual(defaultCalendarView())
-    expect(parseCalendarView({ size: 'huge', openOn: 'nowhere', avisos: { forms: 'no', noNext: false, owes: false } })).toEqual({
-      size: 'normal',
-      openOn: 'checkout',
-      avisos: { forms: true, noNext: false },
+    expect(
+      parseCalendarView({ size: 'huge', openOn: 'nowhere', avisos: { forms: 'no', noNext: false, owes: false }, avisoOrder: 'forms', nowLine: 'yes', markPatientDays: 0, hiddenCounts: ['owes', 'nope', 3] }),
+    ).toEqual({
+      ...defaultCalendarView(),
+      avisos: { forms: true, noNext: false, bonoEnding: true },
+      hiddenCounts: ['owes'],
     })
     expect(parseCalendarView({ size: 'compact', openOn: 'panel' }).size).toBe('compact')
   })
 
+  it('reads a view saved before the order, the now-line and the counts existed', () => {
+    // What the first version of the gear stored.
+    const old = parseCalendarView({ size: 'wide', avisos: { forms: false, noNext: true }, openOn: 'panel' })
+    expect(old).toEqual({ ...defaultCalendarView(), size: 'wide', openOn: 'panel', avisos: { forms: false, noNext: true, bonoEnding: true } })
+  })
+
+  it('keeps a stored order, drops what it does not know, and adds what it is missing', () => {
+    expect(parseCalendarView({ avisoOrder: ['noNext', 'forms', 'bonoEnding'] }).avisoOrder).toEqual(['noNext', 'forms', 'bonoEnding'])
+    expect(normaliseAvisoOrder(['bonoEnding', 'note', 'bonoEnding', 7])).toEqual(['bonoEnding', 'forms', 'noNext'])
+    expect(normaliseAvisoOrder(undefined)).toEqual([...CALENDAR_AVISOS])
+    expect(parseCalendarView({ nowLine: false, markPatientDays: false, hiddenCounts: ['unprocessed', 'pending'] })).toMatchObject({
+      nowLine: false,
+      markPatientDays: false,
+      // In the counts' own order, whatever order they were stored in.
+      hiddenCounts: ['pending', 'unprocessed'],
+    })
+  })
+
   it('drops the flags switched off before the block decides what fits', () => {
-    const view = { pendingForms: 2, noNext: true, owesCents: 4500 } as unknown as BlockView
-    expect(applyCalendarAvisos(view, { forms: true, noNext: true })).toBe(view)
-    const off = applyCalendarAvisos(view, { forms: false, noNext: false })
+    const view = { pendingForms: 2, noNext: true, owesCents: 4500, bono: { remaining: 1, total: 10 } } as unknown as BlockView
+    expect(applyCalendarAvisos(view, { forms: true, noNext: true, bonoEnding: true })).toBe(view)
+    expect(applyCalendarAvisos(view, defaultCalendarView())).toBe(view)
+    const off = applyCalendarAvisos(view, { forms: false, noNext: false, bonoEnding: false })
     expect(off.pendingForms).toBe(0)
     expect(off.noNext).toBe(false)
-    // Money owed is never optional.
+    expect(off.quietLowBono).toBe(true)
+    // Money owed and the bono itself are never optional.
     expect(off.owesCents).toBe(4500)
+    expect(off.bono).toEqual(view.bono)
+  })
+
+  it("carries the person's order to the block", () => {
+    const view = { pendingForms: 1, noNext: true } as unknown as BlockView
+    const ordered = applyCalendarAvisos(view, { ...defaultCalendarView(), avisoOrder: ['noNext', 'bonoEnding', 'forms'] })
+    expect(ordered.flagOrder).toEqual(['noNext', 'bonoEnding', 'forms'])
+    expect(ordered.quietLowBono).toBeUndefined()
+  })
+})
+
+describe('the block gives the first flag in the order the room (blockLadder)', () => {
+  // A day block with room beside the name for one 17px icon, not two.
+  const base = { density: 'day' as const, height: 48, stage: 'confirmed' as const, owes: false, bono: false, note: false, moved: 0, noNext: true, forms: true, pillText: 'Confirmada', nameText: 'Ana Gil' }
+  const width = 20 + 56 + 24 + 23 + 10
+
+  it('forms first by default', () => {
+    const l = blockLadder({ ...base, width })
+    expect([l.forms, l.noNext]).toEqual([true, false])
+  })
+
+  it('"no next visit" first when the person put it first', () => {
+    const l = blockLadder({ ...base, width, flagOrder: ['noNext', 'forms'] })
+    expect([l.forms, l.noNext]).toEqual([false, true])
+  })
+
+  it('both where both fit, whatever the order', () => {
+    const l = blockLadder({ ...base, width: 400, flagOrder: ['noNext', 'forms'] })
+    expect([l.forms, l.noNext]).toEqual([true, true])
   })
 })
 

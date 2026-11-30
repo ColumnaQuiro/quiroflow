@@ -1,12 +1,7 @@
 <script setup lang="ts">
 import { formatEur } from '~/utils/billing'
-import type { Tables } from '~/types/database.types'
-import { isReceipt } from '~/utils/paymentReceipts'
-import { cashDifferenceCents, expectedCashCents, parseCountedCents, unpaidForClose, unprocessedForClose } from '~/utils/cashClose'
 
 const emit = defineEmits<{ close: [] }>()
-const supabase = useSupabaseClient()
-const store = useAccountStore()
 const t = useT()
 
 // A modal dialog: focus stays inside it, Escape closes it, and focus goes
@@ -15,245 +10,58 @@ const dialogPanel = ref<HTMLElement | null>(null)
 const dialogTitleId = useId()
 useFocusTrap(dialogPanel, () => emit('close'))
 
-const loading = ref(true)
-const shift = ref<Tables<'cash_shifts'> | null>(null)
-const opening = ref(false)
-
-const invoicedCents = ref(0)
-const paidByMethod = ref<{ method: string; cents: number }[]>([])
-// Settlements that moved no money this shift: credit spent, debts written off.
-const settledWithoutMoney = ref<{ method: string; cents: number }[]>([])
-const unprocessed = ref<{ appointmentId: string; patientId: string; patientName: string; startsAt: string }[]>([])
-// Charged and still owed: listed apart, not in the way of the close.
-const unpaid = ref<{ appointmentId: string; patientId: string; patientName: string; startsAt: string }[]>([])
-
-const cashPaymentsCents = ref(0)
-const movements = ref<Tables<'cash_movements'>[]>([])
+// The shift, its takings, the visits it waits on and closing it: the same
+// composable the calendar list's inline close uses (useCashClose).
+const {
+  loading,
+  shift,
+  opening,
+  invoicedCents,
+  paidByMethod,
+  settledWithoutMoney,
+  unprocessed,
+  unpaid,
+  cashPaymentsCents,
+  movements,
+  movementsInCents,
+  movementsOutCents,
+  expectedTodayCents,
+  countCash,
+  blockedByUnprocessed,
+  countedInput,
+  differenceCents,
+  totalPaidCents,
+  closeNote,
+  closing,
+  error,
+  methodLabel,
+  load,
+  openShift,
+  closeShift,
+  addMovement: addCashMovement,
+} = useCashClose()
+onMounted(load)
 
 const type = ref<'cash_in' | 'cash_out'>('cash_in')
 const amount = ref('')
 const note = ref('')
 const saving = ref(false)
-const error = ref('')
-
-const closeNote = ref('')
-const closing = ref(false)
-
-const METHOD_LABEL = computed<Record<string, string>>(() => ({
-  card: t('Card', 'Tarjeta'),
-  cash: t('Cash', 'Efectivo'),
-  other: t('Other', 'Otro'),
-  credit: t('Credit on account', 'Crédito en cuenta'),
-  write_off: t('Write-off', 'Baja contable'),
-}))
-
-async function loadOpenShift() {
-  const { data } = await supabase
-    .from('cash_shifts')
-    .select('*')
-    .eq('account_id', store.accountId!)
-    .is('closed_at', null)
-    .order('opened_at', { ascending: false })
-    .limit(1)
-    .maybeSingle()
-  shift.value = data
-}
-
-function isToday(iso: string) {
-  return new Date(iso).toDateString() === new Date().toDateString()
-}
-
-// The shift is now a daily boundary rather than something staff has to
-// remember to open every morning: a shift left open from a previous day
-// rolls over into today's automatically, and if none is open at all, one
-// opens right here. Staff only ever has to press "Close Shift" -- and only
-// if they want to leave an end-of-day note -- since tomorrow's view opens
-// itself either way.
-async function ensureTodayShift() {
-  if (!store.teamMember) return
-  if (shift.value && !isToday(shift.value.opened_at)) {
-    await supabase
-      .from('cash_shifts')
-      .update({ closed_at: new Date().toISOString(), closed_by: store.teamMember.id, note: shift.value.note ?? 'Auto-closed at day rollover' })
-      .eq('id', shift.value.id)
-    shift.value = null
-  }
-  if (!shift.value) {
-    // Stamped at the start of today, not the moment of this click -- staff
-    // rarely opens this modal at 00:00, and a shift that only starts
-    // counting from whenever someone first checks it would silently miss
-    // every invoice/payment from earlier that same day.
-    const startOfToday = new Date(new Date().setHours(0, 0, 0, 0)).toISOString()
-    await supabase.from('cash_shifts').insert({ account_id: store.accountId!, opened_by: store.teamMember.id, opened_at: startOfToday })
-    await loadOpenShift()
-  }
-}
-
-async function load() {
-  loading.value = true
-  await loadOpenShift()
-  await ensureTodayShift()
-  if (!shift.value) {
-    loading.value = false
-    return
-  }
-  const openedAt = shift.value.opened_at
-
-  const [{ data: invoices }, { data: payments }, { data: appointments }, { data: moves }] = await Promise.all([
-    // A void receipt was cancelled: it charges nobody anything.
-    supabase.from('invoices').select('total_cents').eq('account_id', store.accountId!).neq('status', 'void').gte('created_at', openedAt),
-    supabase.from('payments').select('amount_cents, method, invoice_id').eq('account_id', store.accountId!).gte('paid_at', openedAt),
-    // Every visit of the shift that has ended, whatever its status: one nobody
-    // touched is the likeliest to be forgotten (utils/cashClose).
-    supabase
-      .from('appointments')
-      .select('id, starts_at, ends_at, status, class_session_id, deleted_at, patient_id, patients(first_name, last_name)')
-      .eq('account_id', store.accountId!)
-      .in('status', ['booked', 'completed'])
-      .is('deleted_at', null)
-      .gte('starts_at', openedAt)
-      .lte('ends_at', new Date().toISOString()),
-    supabase.from('cash_movements').select('*').eq('account_id', store.accountId!).gte('created_at', openedAt).order('created_at', { ascending: false }),
-    clinicSettings.ensure(),
-  ])
-
-  invoicedCents.value = (invoices ?? []).reduce((sum, i) => sum + i.total_cents, 0)
-
-  // "Collected" is money that came in -- utils/paymentReceipts. A 'credit'
-  // row spends a balance paid in (and counted) earlier, and a 'write_off'
-  // forgives a debt; both settle receipts, neither is takings. They are listed
-  // apart below so the shift's settlements still add up.
-  const methodTotals = new Map<string, number>()
-  for (const p of payments ?? []) methodTotals.set(p.method, (methodTotals.get(p.method) ?? 0) + p.amount_cents)
-  const byMethod = [...methodTotals.entries()].map(([method, cents]) => ({ method, cents })).sort((a, b) => b.cents - a.cents)
-  paidByMethod.value = byMethod.filter((m) => isReceipt(m.method))
-  settledWithoutMoney.value = byMethod.filter((m) => !isReceipt(m.method))
-
-  cashPaymentsCents.value = methodTotals.get('cash') ?? 0
-
-  const rows = appointments ?? []
-  let visitPayments: Awaited<ReturnType<typeof fetchVisitPayments>> = {}
-  try {
-    visitPayments = await fetchVisitPayments(rows.map((a) => a.id))
-  } catch {
-    // Read failed: every ended visit shows as still to process, which errs
-    // on the side of looking again rather than closing over a forgotten one.
-  }
-  const pending = new Set(unprocessedForClose(rows, visitPayments))
-  const owed = new Set(unpaidForClose(rows, visitPayments))
-  unpaid.value = rows
-    .filter((a) => owed.has(a.id))
-    .map((a) => {
-      const patient = a.patients as unknown as { first_name: string; last_name: string | null } | null
-      return {
-        appointmentId: a.id,
-        patientId: a.patient_id,
-        patientName: patient ? `${patient.first_name} ${patient.last_name ?? ''}`.trim() : t('Unknown patient', 'Paciente desconocido'),
-        startsAt: a.starts_at,
-      }
-    })
-    .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
-  unprocessed.value = rows
-    .filter((a) => pending.has(a.id))
-    .map((a) => {
-      const patient = a.patients as unknown as { first_name: string; last_name: string | null } | null
-      return {
-        appointmentId: a.id,
-        patientId: a.patient_id,
-        patientName: patient ? `${patient.first_name} ${patient.last_name ?? ''}`.trim() : t('Unknown patient', 'Paciente desconocido'),
-        startsAt: a.starts_at,
-      }
-    })
-    .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
-
-  movements.value = moves ?? []
-  loading.value = false
-}
-onMounted(load)
-
-const movementsInCents = computed(() => movements.value.filter((m) => m.type === 'cash_in').reduce((s, m) => s + m.amount_cents, 0))
-const movementsOutCents = computed(() => movements.value.filter((m) => m.type === 'cash_out').reduce((s, m) => s + m.amount_cents, 0))
-// Only today's cash: what came in by cash payments, put in and taken out.
-// The change already in the drawer is not part of it and is not asked for --
-// nobody knows reliably how much was there (utils/cashClose).
-const expectedTodayCents = computed(() => expectedCashCents(cashPaymentsCents.value, movementsInCents.value, movementsOutCents.value))
-
-// The clinic's close rules (calendar gear > De la clínica).
-const clinicSettings = useCalendarClinicSettings(computed(() => store.accountId))
-const countCash = computed(() => clinicSettings.settings.value.countCash)
-const blockedByUnprocessed = computed(() => clinicSettings.settings.value.requiresProcessed && unprocessed.value.length > 0)
-const countedInput = ref('')
-const countedCents = computed(() => parseCountedCents(countedInput.value))
-const differenceCents = computed(() => cashDifferenceCents(countedCents.value, expectedTodayCents.value))
-const { fetchVisitPayments } = useVisitPayments()
-const totalPaidCents = computed(() => paidByMethod.value.reduce((s, m) => s + m.cents, 0))
 
 function fmt(cents: number) {
   return `${formatEur(cents)}`
 }
 
-async function openShift() {
-  if (!store.teamMember) return
-  opening.value = true
-  await supabase.from('cash_shifts').insert({ account_id: store.accountId!, opened_by: store.teamMember.id })
-  opening.value = false
-  await load()
-}
-
-async function closeShift() {
-  if (!shift.value || !store.teamMember) return
-  // Refused here, not only by the disabled button: the visits are re-read on
-  // every open, and a click can come from an old render.
-  if (blockedByUnprocessed.value) return
-  if (countCash.value && countedCents.value === null) {
-    error.value = t('Type the cash you counted first.', 'Escribe primero el efectivo que has contado.')
-    return
-  }
-  closing.value = true
-  const { error: e } = await supabase
-    .from('cash_shifts')
-    .update({
-      closed_at: new Date().toISOString(),
-      closed_by: store.teamMember.id,
-      note: closeNote.value.trim() || null,
-      ...(countCash.value ? { counted_cash_cents: countedCents.value, expected_cash_cents: expectedTodayCents.value } : {}),
-    })
-    .eq('id', shift.value.id)
-  closing.value = false
-  if (e) {
-    error.value = e.message
-    return
-  }
-  closeNote.value = ''
-  countedInput.value = ''
-  await load()
-}
-
 async function addMovement() {
   error.value = ''
-  const cents = Math.round((parseFloat(amount.value) || 0) * 100)
-  if (cents <= 0) {
-    error.value = t('Enter an amount.', 'Introduce un importe.')
-    return
-  }
-  if (!store.teamMember) return
   saving.value = true
-  const { error: insertError } = await supabase.from('cash_movements').insert({
-    account_id: store.accountId!,
-    clinic_id: store.currentClinicId,
-    team_member_id: store.teamMember.id,
-    type: type.value,
-    amount_cents: cents,
-    note: note.value.trim() || null,
-  })
+  const failed = await addCashMovement(type.value, Math.round((parseFloat(amount.value) || 0) * 100), note.value)
   saving.value = false
-  if (insertError) {
-    error.value = insertError.message
+  if (failed) {
+    error.value = failed
     return
   }
   amount.value = ''
   note.value = ''
-  await load()
 }
 
 // Ties each visible <label> to the field under it (for/id), so a screen
@@ -301,14 +109,14 @@ const fieldId = useId()
 
         <div v-if="paidByMethod.length > 0" class="mt-3 space-y-1 text-sm">
           <div v-for="m in paidByMethod" :key="m.method" class="flex justify-between text-ink-muted">
-            <span>{{ METHOD_LABEL[m.method] ?? m.method }}</span>
+            <span>{{ methodLabel(m.method) }}</span>
             <span>{{ fmt(m.cents) }}</span>
           </div>
         </div>
         <div v-if="settledWithoutMoney.length > 0" data-cy="shift-settled-without-money" class="mt-2 space-y-1 border-t border-line-divider pt-2 text-xs text-ink-faint">
           <p>{{ t('Settled without money coming in (not in the total):', 'Saldado sin entrada de dinero (no incluido en el total):') }}</p>
           <div v-for="m in settledWithoutMoney" :key="m.method" class="flex justify-between">
-            <span>{{ METHOD_LABEL[m.method] ?? m.method }}</span>
+            <span>{{ methodLabel(m.method) }}</span>
             <span>{{ fmt(m.cents) }}</span>
           </div>
         </div>

@@ -15,8 +15,6 @@
 //     (calendar_read_only), which the database refuses anyway (0047);
 //   - booking the next visit as the patient record offers it.
 import { formatEur } from '../../../utils/billing'
-import { checkoutDefaultChoice } from '../../../utils/bonoOrder'
-import { specialBonoPriceCents } from '../../../utils/bonoSale'
 import { openEndedPlanLabel } from '../../../utils/planRenewal'
 import { listingActionLine, listingSummary, sideLettersFor, syncListingLine, type Listings } from '../../../utils/spinalListings'
 import { appointmentStage, hasArrived, isUnconfirmedStage, nextStepWithin, STAGE_TRACK, trackIndex } from '../../../utils/appointmentStage'
@@ -61,11 +59,6 @@ const { keyboardHeight } = useKeyboardInset()
 
 const appointment = ref<Appointment | null>(null)
 const loading = ref(true)
-const billingOpen = ref(false)
-// The practitioner's own price for this type when they have one -- what the
-// desktop calendar and online booking charge (effectivePriceCents) -- else
-// the type's default. Read when billing opens.
-const visitPriceCents = ref<number | undefined>(undefined)
 
 async function loadAppointment() {
   const { data } = await supabase
@@ -327,9 +320,11 @@ function backToHeader() {
   headerCard.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
-// -- Charging (unchanged: composables/useVisitCharging.ts) -----------------------
-// Charging the visit is the web's own implementation, which the calendar's
-// Billing tab uses too. Who is charging comes from usePractitionerContext,
+// -- Charging and the checkout: composables/useVisitCheckout.ts ----------------
+// The web's own charging (useVisitCharging), with the app's checkout on top:
+// how the visit is paid, already chosen, and one button. The agenda's checkout
+// sheet (VisitCheckoutSheet) charges through the same composable, so the two
+// cannot charge differently. Who is charging comes from usePractitionerContext,
 // since there is no account store in this app.
 const {
   spendableCreditCents,
@@ -347,26 +342,42 @@ const {
   paymentMethods,
   paymentRows,
   paymentTotalCents,
-  init: initCharging,
-  loadAppointmentTiming,
   loadInvoice,
   chargeVisit,
   visitMissing,
   addVisitLine,
   usePackageSession,
   bonoTemplates,
-  loadBonoTemplates,
   canSellBono,
-  sellBonoForVisit,
   recordPayment,
-} = useVisitCharging({
+  billingOpen,
+  visitPriceCents,
+  openBilling: openCheckoutBilling,
+  refreshTiming,
+  chargingReady,
+  bonoRateLabel,
+  processing,
+  checkoutMethod,
+  dueCents,
+  canTakeMoney,
+  checkoutOffered,
+  checkoutChoice,
+  pickCheckout,
+  sellId,
+  sellAmount,
+  sellPrice,
+  sellDiscounting,
+  sellMethod,
+  sellTemplate,
+  sellAmountCents,
+  sellSpecialCents,
+  sellSpecialInvalid,
+  sellPriceCents,
+  checkoutLabel,
+  processCheckout,
+} = useVisitCheckout({
   appointmentId,
-  patientId: () => appointment.value?.patient_id ?? '',
-  appointmentTypeName: () => appointment.value?.appointment_types?.name,
-  appointmentTypePriceCents: visitPriceCents,
-  accountId: () => context.value?.accountId,
-  teamMemberId: () => context.value?.teamMemberId,
-  can,
+  appointment: () => appointment.value,
   // Paying in full or drawing a bono session completes the visit. When that
   // is what completed it, it is finished: the next step is the same as
   // "Finish visit" -- book the next one.
@@ -386,179 +397,19 @@ const bonoChip = computed(() => {
   return `${name} · ${left === 1 ? t('1 left', 'queda 1') : t(`${left} left`, `quedan ${left}`)}`
 })
 
-async function loadVisitPrice() {
-  const appt = appointment.value
-  if (!appt) return
-  let priceCents = appt.appointment_types?.default_price_cents ?? 0
-  if (appt.appointment_type_id && appt.practitioner_id) {
-    const { data: override } = await supabase
-      .from('appointment_type_overrides')
-      .select('price_cents')
-      .eq('appointment_type_id', appt.appointment_type_id)
-      .eq('team_member_id', appt.practitioner_id)
-      .maybeSingle()
-    const own = (override as { price_cents: number | null } | null)?.price_cents
-    if (own != null) priceCents = own
-  }
-  visitPriceCents.value = priceCents
-}
-
-// Opening billing is a read. Nothing is written until "Charge" or a bono is
-// pressed -- the same choice the web's Billing tab offers.
 async function openBilling() {
-  billingOpen.value = true
-  await loadVisitPrice()
-  await initCharging()
-  // The method the checkout opens on is the account's default (init sets it).
-  checkoutMethod.value = paymentRows.value[0]?.method ?? 'cash'
-  chargingReady.value = true
+  await openCheckoutBilling()
 }
 function euros(cents: number) {
   return formatEur(cents)
 }
-// The rate a bono button quotes, rounded the way the session is billed.
-// A bono invoiced in full when it was sold charges nothing per visit
-// (bonoVisitChargeCents), so it says that instead of a rate.
-function bonoRateLabel(p: { price_cents: number; sessions_total: number; charged_at_purchase?: boolean }) {
-  if (!p.sessions_total) return '—'
-  if (p.charged_at_purchase) return t('already paid', 'ya pagado')
-  return euros(bonoVisitChargeCents(p))
-}
-
-// -- Checkout: how the visit is paid, already chosen, and one button -------------
-// The web panel's CalendarVisitCheckout, for the same reason: taking a bono
-// session here was "Bill this visit" at the foot of the screen, under the
-// notes, and then the bono; paying in money was a third tap. Now the choice
-// sits under the stage track as soon as the visit can be charged, the bono
-// selected, and "Process" does it. Nothing is written until it is pressed.
-// The billing card further down stays for a part payment or a split.
-const chargingReady = ref(false)
-// Whether the visit is still "upcoming" is read when charging is set up.
 // Checking in early -- or undoing the arrival, or moving the appointment --
-// changes the answer without leaving this screen, and the checkout stayed
+// changes whether the visit is still "upcoming", and the checkout stayed
 // hidden until the appointment was opened again. Read it again when they move.
 watch(
   () => [appointment.value?.checked_in_at ?? null, appointment.value?.starts_at ?? null],
-  () => {
-    if (chargingReady.value) void loadAppointmentTiming()
-  },
+  () => refreshTiming(),
 )
-const processing = ref(false)
-const checkoutMethod = ref('cash')
-// A receipt missing the visit itself (raised while its type cost 0 €) gets the
-// visit added when Process is pressed -- useVisitCharging chargeVisit -- so it
-// is quoted with it.
-const dueCents = computed(() =>
-  invoice.value ? balanceDueCents.value + (visitMissing.value ? (visitPriceCents.value ?? 0) : 0) : (visitPriceCents.value ?? 0),
-)
-const canTakeMoney = computed(() => can('payments_allocate') && dueCents.value > 0)
-const checkoutOffered = computed(
-  () =>
-    chargingReady.value &&
-    !readOnlyCalendar.value &&
-    (processing.value ||
-      (can('billing_access') &&
-        (appointment.value?.status === 'booked' || appointment.value?.status === 'completed') &&
-        !packageCoverage.value &&
-        invoice.value?.status !== 'paid' &&
-        invoice.value?.status !== 'void' &&
-        !(appointmentIsUpcoming.value && !invoice.value) &&
-        (activePackages.value.length > 0 || canTakeMoney.value))),
-)
-// 'money', 'sell', the id of the bono to draw from, or '' when nothing is picked
-// yet: a patient holding one bono has already paid for this visit, so that bono
-// is what opens selected; holding two or more, none is -- the front desk picks
-// (utils/bonoOrder checkoutDefaultChoice, as on web).
-const checkoutChoice = ref('money')
-let checkoutChosen = false
-watch(
-  [activePackages, chargingReady],
-  () => {
-    if (!checkoutChosen) checkoutChoice.value = checkoutDefaultChoice(activePackages.value)
-  },
-  { immediate: true },
-)
-function pickCheckout(value: string) {
-  checkoutChosen = true
-  checkoutChoice.value = value
-  if (value === 'sell' && bonoTemplates.value.length === 0) void loadBonoTemplates()
-}
-// Selling a bono with this visit as its first session -- the web checkout's
-// "Vender un bono" (useVisitCharging.sellBonoForVisit). Paid at once, in full
-// or in part, as the record's own "Vender bono" here; a sale in plazos is the
-// web's.
-const sellId = ref('')
-const sellAmount = ref('')
-// The price it is sold at: the bono's own, or lower for a discount (the web
-// checkout's, utils/bonoSale specialBonoPriceCents).
-const sellPrice = ref('')
-// Shown only once reception asks for a discount (RecordMoneySheet says why).
-const sellDiscounting = ref(false)
-const sellMethod = ref('cash')
-const sellTemplate = computed(() => bonoTemplates.value.find((b) => b.id === sellId.value) ?? null)
-const sellAmountCents = computed(() => Math.round((parseFloat(sellAmount.value.replace(',', '.')) || 0) * 100))
-const sellSpecialCents = computed(() => (sellTemplate.value && sellDiscounting.value ? specialBonoPriceCents(sellTemplate.value.price_cents, sellPrice.value) : null))
-const sellSpecialInvalid = computed(() => sellSpecialCents.value !== null && (sellSpecialCents.value < 0 || sellSpecialCents.value > (sellTemplate.value?.price_cents ?? 0)))
-const sellPriceCents = computed(() => sellSpecialCents.value ?? sellTemplate.value?.price_cents ?? 0)
-function prefillSell() {
-  sellPrice.value = sellTemplate.value ? (sellTemplate.value.price_cents / 100).toFixed(2) : ''
-  sellAmount.value = sellPrice.value
-}
-watch(sellId, () => {
-  sellDiscounting.value = false
-  prefillSell()
-  sellMethod.value = checkoutMethod.value !== 'credit' ? checkoutMethod.value : (paymentMethods.value[0]?.key ?? 'cash')
-})
-watch(sellDiscounting, (on) => {
-  if (!on) prefillSell()
-})
-// What is taken now follows a discounted price, so the discount is not left owed.
-watch(sellPrice, (value) => {
-  if (sellTemplate.value && sellDiscounting.value) sellAmount.value = value
-})
-const checkoutPackage = computed(() => activePackages.value.find((p) => p.id === checkoutChoice.value) ?? null)
-const checkoutLabel = computed(() => {
-  if (saving.value || processing.value) return t('Processing…', 'Procesando…')
-  if (checkoutPackage.value) return t(`Process · 1 session of ${checkoutPackage.value.package_name}`, `Procesar · 1 sesión de ${checkoutPackage.value.package_name}`)
-  if (checkoutChoice.value === '') return t('Process · choose a bono', 'Procesar · elige un bono')
-  if (checkoutChoice.value === 'sell') {
-    return sellTemplate.value
-      ? t(`Process · sell ${sellTemplate.value.name}, use 1 session`, `Procesar · vender ${sellTemplate.value.name} y usar 1 sesión`)
-      : t('Process · choose a bono', 'Procesar · elige un bono')
-  }
-  return t(`Process · charge ${euros(dueCents.value)}`, `Procesar · cobrar ${euros(dueCents.value)}`)
-})
-async function processCheckout() {
-  if (saving.value || processing.value) return
-  // Nothing picked: without this the press fell through to charging in money.
-  if (checkoutChoice.value === '') return
-  if (checkoutChoice.value === 'sell' && (!sellTemplate.value || sellSpecialInvalid.value)) return
-  if (checkoutChoice.value !== 'sell' && !checkoutPackage.value && !canTakeMoney.value) return
-  // Held on screen until both writes are in: charging in money raises the
-  // receipt and then pays it, with a reload between that is not "done".
-  processing.value = true
-  try {
-    if (checkoutChoice.value === 'sell') {
-      if (!sellTemplate.value) return
-      const sold = await sellBonoForVisit({ packageId: sellTemplate.value.id, installments: 1, amountCents: sellAmountCents.value, priceCents: sellSpecialCents.value, method: sellMethod.value })
-      // Sold but its session not taken (the payment failed): the next press
-      // takes the new bono's session, not a second sale.
-      if (sold && activePackages.value.some((p) => p.id === sold)) checkoutChoice.value = sold
-      if (sold) sellId.value = ''
-      return
-    }
-    if (checkoutPackage.value) {
-      await usePackageSession(checkoutPackage.value)
-      return
-    }
-    if (!invoice.value || visitMissing.value) await chargeVisit()
-    if (!invoice.value || balanceDueCents.value <= 0) return
-    paymentRows.value = [{ method: checkoutMethod.value, amount: (balanceDueCents.value / 100).toFixed(2) }]
-    await recordPayment()
-  } finally {
-    processing.value = false
-  }
-}
 
 // -- Today's note ------------------------------------------------------------------
 const note = useVisitNoteDraft({

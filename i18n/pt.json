@@ -2108,7 +2108,7 @@
   "A partner in the clinic: no payslips and no holiday allowance.": "Sócio da clínica: sem recibos de vencimento nem dias de férias.",
   "A patient adds a card once, from a link.": "O paciente adiciona um cartão uma vez, a partir de um link.",
   "A patient already here is updated, never duplicated; phone numbers are only ever added.": "Um paciente que já esteja aqui é atualizado, nunca duplicado; os números de telefone só são acrescentados.",
-  "A patient already here, found by their PracticeHub reference or their email, is updated, never duplicated.": "Um paciente que já esteja aqui, encontrado pela referência do PracticeHub ou pelo e-mail, é atualizado, nunca duplicado.",
+  "A patient already here is found by their PracticeHub reference, or by their email if they were created here and have none yet, and is updated, never duplicated. Family members sharing an email stay separate patients.": "Um paciente que já esteja aqui é encontrado pela referência do PracticeHub, ou pelo e-mail se foi criado aqui e ainda não tem, e é atualizado, nunca duplicado. Familiares que partilham um e-mail continuam a ser pacientes distintos.",
   "A patient checking in": "Um paciente a fazer check-in",
   "A patient completes a form": "Um paciente preenche um formulário",
   "A patient enters a list or segment": "Um paciente entra numa lista ou segmento",

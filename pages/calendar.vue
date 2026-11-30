@@ -4369,7 +4369,7 @@ function showNowLineOn(day: Date) {
           <span v-else class="inline-flex h-[22px] items-center whitespace-nowrap rounded-[6px] px-1.5 text-[11.5px] font-semibold" :class="c.cls" :title="c.title">{{ c.label }}</span>
         </template>
       </div>
-      <div v-if="weekTakingsCents !== null && viewMode !== 'day'" class="hidden shrink-0 flex-col items-end leading-tight lg:flex" data-cy="week-takings">
+      <div v-if="weekTakingsCents !== null && viewMode !== 'day'" class="hidden shrink-0 flex-col items-end leading-tight 2xl:flex" data-cy="week-takings">
         <span class="text-[11px] text-ink-muted">{{ t('Taken this week', 'Cobrado semana') }}</span>
         <span class="font-mono text-[12.5px] font-semibold text-ink-900">{{ formatEur(weekTakingsCents) }}</span>
       </div>
@@ -4385,7 +4385,7 @@ function showNowLineOn(day: Date) {
         <span v-if="todayUnprocessed > 0" class="font-normal text-warning-text" data-cy="footer-cash-left">· {{ t(`${todayUnprocessed} left`, `faltan ${todayUnprocessed}`) }}</span>
       </button>
       <NuxtLink
-        v-if="!isPhone && takingsRows.length && (viewMode === 'day' || weekTakingsCents === null)"
+        v-if="!isPhone && takingsRows.length"
         to="/reports/daily-transactions"
         data-cy="glance-takings"
         :title="t('Open Daily transactions', 'Abrir Transacciones del día')"

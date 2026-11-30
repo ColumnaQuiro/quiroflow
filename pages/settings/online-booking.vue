@@ -4,7 +4,7 @@ import { WEEK, dayRangesText } from '~/utils/clinicHours'
 import { formatEur } from '~/utils/billing'
 import { orderTypes } from '~/utils/appointmentTypes'
 import { nextDate, startOfLocalDate } from '~/utils/clinicClock'
-import { bookingEmbedSnippet } from '~/utils/bookingLink'
+import { bookingEmbedSnippet, bookingLinkIds, bookingPageUrl } from '~/utils/bookingLink'
 import type { Tables, TablesUpdate } from '~/types/database.types'
 
 const supabase = useSupabaseClient()
@@ -142,11 +142,12 @@ const mounted = ref(false)
 onMounted(() => (mounted.value = true))
 
 function bookingUrl(slug: string) {
-  const domain = config.public.appDomain
-  if (!domain) return `${window.location.origin}/book/${slug}`
-  const port = window.location.port ? `:${window.location.port}` : ''
-  return `${window.location.protocol}//${slug}.${domain}${port}/`
+  return bookingPageUrl(slug, config.public.appDomain, window.location)
 }
+// An appointment type's page links here with ?type=<id>#booking-link-builder,
+// to make a link for that service: the builder opens with it ticked.
+const route = useRoute()
+const builderTypes = bookingLinkIds(route.query.type as string | string[] | undefined)
 function copy(text: string) {
   navigator.clipboard?.writeText(text)
 }
@@ -388,6 +389,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
               :page-url="bookingUrl(store.accountSlug)"
               :clinics="bookingClinics.filter((c) => c.online_booking_enabled)"
               :types="types.filter((x) => x.online_booking_enabled)"
+              :initial-types="builderTypes"
             />
           </section>
 

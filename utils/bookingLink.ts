@@ -27,6 +27,8 @@
  * rather than an error.
  */
 
+import type { BookingLanguage } from '~/utils/bookingLanguage'
+
 export const BOOKING_LINK_PARAMS = { clinics: 'clinic', practitioners: 'practitioner', types: 'type' } as const
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
@@ -68,16 +70,90 @@ export function narrowUnlessEmpty<T>(items: T[], keep: (item: T) => boolean): T[
   return narrowed.length > 0 ? narrowed : items
 }
 
+/**
+ * Where a link is going to be put, which becomes its utm_source/utm_medium so
+ * the bookings it brings say where they came from (booking_attribution, then
+ * the lead's channel in Growth: 20260928160512_leads_from_attributed_bookings).
+ *
+ * The mediums matter as much as the sources. That migration counts a Google or
+ * Meta spelling as "Google Ads"/"Meta Ads" when the medium is a paid one OR
+ * MISSING -- so an Instagram bio link without a medium would be reported as an
+ * ad. Every preset therefore carries an organic medium.
+ *
+ * The sources are spelled to land in the rows Growth already has: a
+ * lowercase source is capitalised there (instagram -> "Instagram", the row
+ * Instagram DM leads make), one with its own casing is kept as written
+ * ("WhatsApp", as WhatsApp leads are named; "Google Maps", which must not
+ * become plain "Google").
+ */
+export const BOOKING_LINK_CHANNELS = {
+  google_maps: { source: 'Google Maps', medium: 'organic' },
+  instagram: { source: 'instagram', medium: 'social' },
+  facebook: { source: 'facebook', medium: 'social' },
+  web: { source: 'web', medium: 'referral' },
+  whatsapp: { source: 'WhatsApp', medium: 'messaging' },
+  email: { source: 'email', medium: 'email' },
+} as const
+
+/** A preset, or 'other' with a source the clinic types. */
+export type BookingLinkChannel = keyof typeof BOOKING_LINK_CHANNELS | 'other'
+
+/** Medium for a source the clinic typed itself: not a paid one, for the same reason as above. */
+export const BOOKING_LINK_OTHER_MEDIUM = 'referral'
+
+export interface BookingLinkOptions {
+  clinics?: string[]
+  practitioners?: string[]
+  types?: string[]
+  /** Where the link goes; null or absent for no campaign parameters. */
+  channel?: BookingLinkChannel | null
+  /** The source when channel is 'other'. */
+  otherSource?: string
+  /** utm_campaign, as typed ("navidad", "flyer-gimnasio"). */
+  campaign?: string
+  /** The page's language (?lang=); absent for the visitor's own. */
+  lang?: BookingLanguage | null
+}
+
 /** The query string for a booking link, '' for the whole page. Ids keep the order given. */
-export function bookingLinkQuery(filters: { clinics?: string[]; practitioners?: string[]; types?: string[] }): string {
+export function bookingLinkQuery(options: BookingLinkOptions): string {
   const parts: string[] = []
   for (const key of ['clinics', 'practitioners', 'types'] as const) {
-    const ids = filters[key] ?? []
+    const ids = options[key] ?? []
     // Commas left as they are: they are legal in a query string and the link
     // stays readable when a clinic pastes it somewhere.
     if (ids.length) parts.push(`${BOOKING_LINK_PARAMS[key]}=${ids.map(encodeURIComponent).join(',')}`)
   }
+  if (options.lang) parts.push(`lang=${options.lang}`)
+  const utm = bookingLinkUtm(options)
+  if (utm.source) parts.push(`utm_source=${encodeURIComponent(utm.source)}`, `utm_medium=${encodeURIComponent(utm.medium)}`)
+  if (utm.campaign) parts.push(`utm_campaign=${encodeURIComponent(utm.campaign)}`)
   return parts.length ? `?${parts.join('&')}` : ''
+}
+
+/** The campaign parameters a choice of channel and campaign comes to; '' for none. */
+export function bookingLinkUtm(options: Pick<BookingLinkOptions, 'channel' | 'otherSource' | 'campaign'>): { source: string; medium: string; campaign: string } {
+  const campaign = (options.campaign ?? '').trim()
+  if (!options.channel) return { source: '', medium: '', campaign }
+  if (options.channel === 'other') {
+    // A middle dot would cut the Growth channel short (channelOf splits on it).
+    const source = (options.otherSource ?? '').trim().replace(/·/g, '-')
+    return { source, medium: source ? BOOKING_LINK_OTHER_MEDIUM : '', campaign }
+  }
+  const preset = BOOKING_LINK_CHANNELS[options.channel]
+  return { source: preset.source, medium: preset.medium, campaign }
+}
+
+/**
+ * The booking page's own address: the clinic's subdomain where the app has a
+ * domain (<slug>.app.quiroflow.com), /book/<slug> on this origin otherwise
+ * (local development). `loc` is window.location, passed in so this runs in
+ * tests.
+ */
+export function bookingPageUrl(slug: string, appDomain: string | null | undefined, loc: { protocol: string; port: string; origin: string }): string {
+  if (!appDomain) return `${loc.origin}/book/${slug}`
+  const port = loc.port ? `:${loc.port}` : ''
+  return `${loc.protocol}//${slug}.${appDomain}${port}/`
 }
 
 /**

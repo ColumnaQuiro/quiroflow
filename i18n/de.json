@@ -12044,6 +12044,7 @@
   "You changed the name or description: saving translates it again.": "Du hast den Namen oder die Beschreibung geändert: Beim Speichern wird neu übersetzt.",
   "Optional steps: you can charge without marking any": "Optionale Schritte: Sie können kassieren, ohne einen zu markieren",
   "Mark arrived": "Ankunft markieren",
-  "Marked as arrived.": "Ankunft markiert."
+  "Marked as arrived.": "Ankunft markiert.",
+  "This visit has no price. Add what is charged at it, or sell a bono with “Sell bono”.": "Dieser Termin hat keinen Preis. Füge hinzu, was berechnet wird, oder verkaufe ein Paket mit „Paket verkaufen“."
  }
 }

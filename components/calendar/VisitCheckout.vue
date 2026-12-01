@@ -46,6 +46,8 @@ const {
   spendableCreditCents,
   invoice,
   appointmentIsUpcoming,
+  chargeAhead,
+  finishVisit,
   packageCoverage,
   saving,
   error,
@@ -175,10 +177,56 @@ const chargeable = computed(
     !packageCoverage.value &&
     invoice.value?.status !== 'paid' &&
     invoice.value?.status !== 'void' &&
-    !(appointmentIsUpcoming.value && !invoice.value) &&
+    !(appointmentIsUpcoming.value && !invoice.value && !chargeAhead.value) &&
     (activePackages.value.length > 0 || (can('payments_allocate') && dueCents.value > 0) || (freeVisit.value && freeVisitHasOffer.value)),
 )
 watch(offered, (v) => emit('offered', v), { immediate: true })
+
+// A visit that has not happened yet raises nothing on its own (ensureInvoice),
+// but the desk may charge it ahead -- the patient pays on the way out of
+// today's visit for the next one, or on the phone. One press says so; until
+// then the column says the visit is still to come, rather than "nothing to
+// charge", which read as if it never could be. Money only: a patient holding a
+// bono pays nothing ahead -- the session is drawn when they come -- and a bono
+// sold here takes this visit as its first session, which has not happened.
+const ahead = computed(() => appointmentIsUpcoming.value && !invoice.value)
+const aheadOffered = computed(
+  () =>
+    ready.value &&
+    ahead.value &&
+    !chargeAhead.value &&
+    props.status === 'booked' &&
+    can('billing_access') &&
+    can('payments_allocate') &&
+    !packageCoverage.value &&
+    activePackages.value.length === 0 &&
+    dueCents.value > 0,
+)
+function startChargeAhead() {
+  chargeAhead.value = true
+  chosen.value = true
+  choice.value = 'money'
+  // Credit spent on a visit that is then cancelled has no way back to the
+  // account (the cancel step returns money, not credit spends).
+  if (method.value === 'credit') method.value = paymentMethods.value[0]?.key ?? 'cash'
+}
+// Charged ahead and still to come: paid, and nothing else to do until they do.
+const paidAhead = computed(() => ready.value && !offered.value && appointmentIsUpcoming.value && invoice.value?.status === 'paid' && props.status === 'booked')
+// Paid ahead and now happened (or checked in): paying did not complete it, so
+// it is still booked. Closing it is the checkout's job now.
+const finishable = computed(
+  () => ready.value && !offered.value && !appointmentIsUpcoming.value && props.status === 'booked' && invoice.value?.status === 'paid',
+)
+const finishing = ref(false)
+async function finish(): Promise<boolean> {
+  if (finishing.value || !finishable.value) return false
+  finishing.value = true
+  try {
+    return await finishVisit()
+  } finally {
+    finishing.value = false
+  }
+}
 
 // 'money', 'sell', the id of the bono to draw from, or '' when nothing is picked
 // yet. A patient holding one bono has already paid for this visit, so that bono
@@ -312,7 +360,7 @@ const summary = computed(() => {
   const methodName = paymentMethods.value.find((m) => m.key === method.value)?.name ?? (method.value === 'credit' ? t('credit', 'crédito') : method.value)
   return t(`${formatEur(moneyCents.value)} by ${methodName.toLowerCase()}`, `${formatEur(moneyCents.value)} en ${methodName.toLowerCase()}`)
 })
-defineExpose({ process, offered, canProcess, summary, busy: computed(() => saving.value || processing.value) })
+defineExpose({ process, offered, canProcess, summary, aheadOffered, paidAhead, finishable, finish, busy: computed(() => saving.value || processing.value || finishing.value) })
 async function charge() {
   if (choice.value === 'sell') {
     if (!sellTemplate.value) return
@@ -347,11 +395,11 @@ async function charge() {
 <template>
   <section v-if="offered" data-cy="visit-checkout">
     <h3 class="mb-2.5 text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted">
-      {{ t('Charge this visit', 'Cobro de esta visita') }}<span v-if="dueCents > 0" class="font-mono font-medium normal-case tracking-normal"> · {{ formatEur(dueCents) }}</span>
+      {{ ahead ? t('Charge ahead', 'Cobro por adelantado') : t('Charge this visit', 'Cobro de esta visita') }}<span v-if="dueCents > 0" class="font-mono font-medium normal-case tracking-normal"> · {{ formatEur(dueCents) }}</span>
     </h3>
     <div role="radiogroup" :aria-label="t('How this visit is paid', 'Cómo se paga esta visita')" class="flex flex-col gap-2">
       <button
-        v-for="p in activePackages"
+        v-for="p in ahead ? [] : activePackages"
         :key="p.id"
         type="button"
         role="radio"
@@ -412,13 +460,13 @@ async function charge() {
             {{ t('Method', 'Método') }}
             <select v-model="method" data-cy="checkout-method" :disabled="saving || processing" class="h-9 touch:h-11 min-w-0 flex-1 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none">
               <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
-              <option v-if="spendableCreditCents >= moneyCents" value="credit">{{ t('Credit on account', 'Crédito en cuenta') }} ({{ formatEur(spendableCreditCents) }} {{ t('available', 'disponible') }})</option>
+              <option v-if="!ahead && spendableCreditCents >= moneyCents" value="credit">{{ t('Credit on account', 'Crédito en cuenta') }} ({{ formatEur(spendableCreditCents) }} {{ t('available', 'disponible') }})</option>
             </select>
           </label>
         </div>
       </div>
 
-      <div v-if="canSellBono && (!freeVisit || bonoTemplates.length > 0)" class="rounded-ctl border" :class="choice === 'sell' ? 'border-brand bg-brand-tint' : 'border-line-control hover:bg-surface-subtle'">
+      <div v-if="!ahead && canSellBono && (!freeVisit || bonoTemplates.length > 0)" class="rounded-ctl border" :class="choice === 'sell' ? 'border-brand bg-brand-tint' : 'border-line-control hover:bg-surface-subtle'">
         <button type="button" role="radio" :aria-checked="choice === 'sell'" data-cy="checkout-sell-bono" :disabled="saving || processing" class="flex w-full items-center gap-3 px-3.5 py-2.5 text-left" @click="pick('sell')">
           <span class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border" :class="choice === 'sell' ? 'border-brand' : 'border-line-control'" aria-hidden="true">
             <span v-if="choice === 'sell'" class="h-2 w-2 rounded-full bg-brand" />
@@ -456,6 +504,28 @@ async function charge() {
       </button>
       <button type="button" data-cy="checkout-details" class="h-9 touch:h-11 text-[12.5px] font-medium text-ink-muted underline-offset-2 hover:underline" @click="emit('details')">
         {{ t('Split the payment or change a price', 'Dividir el pago o cambiar un precio') }}
+      </button>
+    </div>
+    <p v-if="error" role="alert" class="mt-2 text-[13px] text-danger-text" data-cy="checkout-error">{{ error }}</p>
+  </section>
+  <section v-else-if="aheadOffered" data-cy="visit-checkout-ahead">
+    <div class="flex flex-wrap items-center gap-3 rounded-ctl border border-line bg-surface-subtle px-3.5 py-3">
+      <span class="min-w-0 flex-1 text-[13px] text-ink-700">{{ t('This visit has not happened yet.', 'Esta cita todavía no ha ocurrido.') }}</span>
+      <button type="button" data-cy="checkout-charge-ahead" class="flex h-9 touch:h-11 shrink-0 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[13.5px] font-semibold text-ink-900 hover:border-line-controlHover" @click="startChargeAhead">
+        {{ t(`Charge ${formatEur(dueCents)} ahead`, `Cobrar ${formatEur(dueCents)} por adelantado`) }}
+      </button>
+    </div>
+  </section>
+  <section v-else-if="paidAhead" data-cy="visit-checkout-paid-ahead">
+    <p class="rounded-ctl border border-success-border bg-success-bg px-3.5 py-2.5 text-[13px] font-semibold text-success-text">
+      {{ t('Paid ahead. The visit closes when they come.', 'Pagada por adelantado. La visita se cierra cuando venga.') }}
+    </p>
+  </section>
+  <section v-else-if="finishable" data-cy="visit-checkout-finish">
+    <div class="flex flex-wrap items-center gap-3 rounded-ctl border border-line bg-surface-subtle px-3.5 py-3">
+      <span class="min-w-0 flex-1 text-[13px] text-ink-700">{{ t('Already paid. All that is left is to close the visit.', 'Ya está pagada. Solo falta cerrar la visita.') }}</span>
+      <button v-if="!external" type="button" data-cy="checkout-finish" :disabled="finishing" class="flex h-10 touch:h-12 shrink-0 items-center rounded-ctl bg-brand px-4 text-[14px] font-bold text-brand-on hover:bg-brand-hover disabled:opacity-60" @click="finish">
+        {{ finishing ? t('Closing…', 'Cerrando…') : t('Close the visit', 'Cerrar la visita') }}
       </button>
     </div>
     <p v-if="error" role="alert" class="mt-2 text-[13px] text-danger-text" data-cy="checkout-error">{{ error }}</p>

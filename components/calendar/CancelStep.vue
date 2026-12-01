@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { formatEur, formatTime } from '~/utils/billing'
 import { offerExpiresAt, waitlistEntryMatches } from '~/utils/waitlistOffer'
-import { prepaidCardCents } from '~/utils/prepaidVisit'
+import { prepaidVisitMoney } from '~/utils/prepaidVisit'
 
 // Cancelling a visit, as a step inside the appointment panel rather than a
 // value in a Status dropdown. It asks the two questions a cancellation
@@ -9,9 +9,10 @@ import { prepaidCardCents } from '~/utils/prepaidVisit'
 //
 //   1. Is the fee charged? Nothing, onto the balance, or the card on file.
 //      Hidden when the clinic has no cancellation fee.
-//   2. Paid ahead by card (from the patient app, or a booking deposit)? The
-//      money goes back to the card or stays as credit. Only asked of someone
-//      who may move money (billing_access).
+//   2. Paid ahead -- by card from the patient app or a booking deposit, or
+//      at the desk (VisitCheckout's "Cobrar por adelantado")? The money goes
+//      back or stays as credit. Only asked of someone who may move money
+//      (billing_access).
 //   3. What happens to the slot? Offer it to the first matching waitlist
 //      entry -- named, with the deadline they will be given -- or leave it
 //      free. Cancelling used to call offer-next silently every time.
@@ -79,6 +80,10 @@ const matches = ref<WaitingEntry[]>([])
 const fee = ref<'none' | 'balance' | 'card'>('none')
 const { can } = usePermission()
 const prepaidCents = ref(0)
+// The part paid through Stripe, which goes back to the card by itself. The
+// rest was taken at the desk (charged ahead) and is handed back there.
+const prepaidStripeCents = ref(0)
+const prepaidAllCard = computed(() => prepaidStripeCents.value >= prepaidCents.value)
 const prepaid = ref<'refund' | 'credit'>('refund')
 const prepaidText = computed(() => formatEur(prepaidCents.value))
 const offer = ref(false)
@@ -99,9 +104,10 @@ onMounted(async () => {
     // patients' waitlist rows, but the slot goes to whoever is first in line
     // all the same, so the match has to be made against everyone.
     supabase.rpc('waitlist_waiting_in_clinic', { p_clinic_id: store.currentClinicId! }),
-    can('billing_access') ? prepaidCardCents(supabase, props.appointment.id) : Promise.resolve(0),
+    can('billing_access') ? prepaidVisitMoney(supabase, props.appointment.id) : Promise.resolve({ cents: 0, stripeCents: 0 }),
   ])
-  prepaidCents.value = prepaidRes
+  prepaidCents.value = prepaidRes.cents
+  prepaidStripeCents.value = prepaidRes.stripeCents
   feeCents.value = account?.cancellation_fee_cents ?? 0
   toAll.value = account?.waitlist_offer_mode === 'all_at_once'
   card.value = cardRes?.card ?? null
@@ -180,7 +186,9 @@ const summary = computed(() => {
   const prepaidPart =
     prepaidCents.value > 0
       ? prepaid.value === 'refund'
-        ? t(`, ${prepaidText.value} goes back to their card`, `, se le devuelven ${prepaidText.value} a la tarjeta`)
+        ? prepaidAllCard.value
+          ? t(`, ${prepaidText.value} goes back to their card`, `, se le devuelven ${prepaidText.value} a la tarjeta`)
+          : t(`, ${prepaidText.value} is given back to them`, `, se le devuelven ${prepaidText.value}`)
         : t(`, ${prepaidText.value} stays on their account`, `, ${prepaidText.value} quedan como saldo a su favor`)
       : ''
   return t(`The appointment is kept as cancelled in their history${feePart}${prepaidPart}${slotPart}`, `La cita queda como cancelada en su historial${feePart}${prepaidPart}${slotPart}`)
@@ -300,10 +308,25 @@ async function confirmCancel() {
 
         <!-- 2. Money paid ahead. Not there when nothing was. -->
         <fieldset v-if="prepaidCents > 0" class="mt-5 flex flex-col gap-2" data-cy="cancel-prepaid">
-          <legend class="mb-2 text-[13.5px] font-bold text-ink-900">{{ t(`They paid ${prepaidText} ahead by card. What happens to it?`, `Pagó ${prepaidText} por adelantado con tarjeta. ¿Qué se hace con el pago?`) }}</legend>
+          <legend class="mb-2 text-[13.5px] font-bold text-ink-900">
+            {{
+              prepaidAllCard
+                ? t(`They paid ${prepaidText} ahead by card. What happens to it?`, `Pagó ${prepaidText} por adelantado con tarjeta. ¿Qué se hace con el pago?`)
+                : t(`They paid ${prepaidText} ahead. What happens to it?`, `Pagó ${prepaidText} por adelantado. ¿Qué se hace con el pago?`)
+            }}
+          </legend>
           <label
             v-for="o in [
-              { key: 'refund', title: t(`Refund ${prepaidText} to their card`, `Devolver ${prepaidText} a su tarjeta`), sub: t('Refunded through Stripe now, with its rectifying factura.', 'Se devuelve ahora por Stripe, con su factura rectificativa.') },
+              prepaidAllCard
+                ? { key: 'refund', title: t(`Refund ${prepaidText} to their card`, `Devolver ${prepaidText} a su tarjeta`), sub: t('Refunded through Stripe now, with its rectifying factura.', 'Se devuelve ahora por Stripe, con su factura rectificativa.') }
+                : {
+                    key: 'refund',
+                    title: t(`Give ${prepaidText} back`, `Devolverle ${prepaidText}`),
+                    sub:
+                      prepaidStripeCents > 0
+                        ? t('What was paid by card goes back through Stripe; hand the rest back yourself. Recorded with its rectifying factura.', 'Lo pagado con tarjeta vuelve por Stripe; el resto se lo devuelves tú. Queda registrado con su factura rectificativa.')
+                        : t('Hand it back the way they paid. Recorded as a refund, with its rectifying factura.', 'Devuélveselo como lo pagó. Queda registrado como devolución, con su factura rectificativa.'),
+                  },
               { key: 'credit', title: t(`Keep ${prepaidText} as credit`, `Dejar ${prepaidText} como saldo`), sub: t('Stays on their account for the next visit.', 'Queda a su favor para la próxima visita.') },
             ]"
             :key="o.key"

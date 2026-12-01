@@ -204,7 +204,17 @@ async function checkIn() {
 }
 
 // ---- Cobro -------------------------------------------------------------
-const checkout = ref<{ process: () => Promise<boolean>; offered: boolean; canProcess: boolean; summary: string; busy: boolean } | null>(null)
+const checkout = ref<{
+  process: () => Promise<boolean>
+  offered: boolean
+  canProcess: boolean
+  summary: string
+  aheadOffered: boolean
+  paidAhead: boolean
+  finishable: boolean
+  finish: () => Promise<boolean>
+  busy: boolean
+} | null>(null)
 const checkoutOffered = ref(false)
 const charged = ref(false)
 const pending = ref<{ renewal: { name: string } | null; sellRenewal: () => Promise<boolean>; busy: boolean } | null>(null)
@@ -462,6 +472,9 @@ const error = ref('')
 
 const willCharge = computed(() => checkoutOffered.value && !charged.value && !!checkout.value?.canProcess)
 const willRenew = computed(() => !!pending.value?.renewal && !props.readOnly)
+// Paid ahead and now happened: nothing to charge, but the visit is still open
+// (VisitCheckout's finishable), so the button closes it.
+const willFinish = computed(() => !!checkout.value?.finishable && !charged.value && !props.readOnly)
 const willBook = computed(() => !!picked.value && !booked.value && !props.readOnly)
 const pickedLabel = computed(() => (picked.value ? `${slotDay(picked.value)} · ${formatTime(picked.value)}` : ''))
 
@@ -478,6 +491,10 @@ function label(book: boolean) {
   if (willCharge.value) {
     en.push(`charge ${how}`)
     es.push(`cobrar ${how}`)
+  }
+  if (willFinish.value) {
+    en.push('close the visit')
+    es.push('cerrar la visita')
   }
   if (willRenew.value) {
     en.push(`sell ${renew}`)
@@ -527,7 +544,7 @@ async function bookNext(start: Date): Promise<boolean> {
 async function run(book: boolean) {
   if (busy.value) return
   const booking = book && willBook.value
-  if (!willCharge.value && !willRenew.value && !booking) {
+  if (!willCharge.value && !willFinish.value && !willRenew.value && !booking) {
     emit('close')
     return
   }
@@ -538,6 +555,11 @@ async function run(book: boolean) {
       const ok = await checkout.value!.process()
       if (!ok) return
       charged.value = true
+      emit('changed')
+    }
+    if (willFinish.value) {
+      const ok = await checkout.value!.finish()
+      if (!ok) return
       emit('changed')
     }
     // After the charge, so the visit draws from the bono it was going to
@@ -672,8 +694,7 @@ watch(tab, (now, before) => {
           </p>
         </div>
         <!-- The clinic's steps, each a press to mark: none is needed to charge. -->
-        <div v-if="steps.length" class="flex flex-wrap items-center gap-1.5 text-[12px] text-ink-muted" :title="t('Optional steps: you can charge without marking any', 'Pasos opcionales: se puede cobrar sin marcar ninguno')" data-cy="checkout-dialog-steps">
-          <span>{{ t('Optional:', 'Opcional:') }}</span>
+        <div v-if="steps.length" class="flex flex-wrap items-center gap-1.5 text-[12px] text-ink-muted" data-cy="checkout-dialog-steps">
           <template v-for="st in steps" :key="st.key">
             <UiPill v-if="st.at || !canMark" :data-cy="`checkout-step-${st.key}`">{{ st.label }} <span class="font-mono">{{ st.at ? formatTime(st.at) : '—' }}</span></UiPill>
             <button
@@ -687,7 +708,6 @@ watch(tab, (now, before) => {
               + {{ st.label }}
             </button>
           </template>
-          <span class="hidden lg:inline">· {{ t('you can charge without marking them', 'se puede cobrar sin marcarlos') }}</span>
         </div>
         <NuxtLink :to="`/patients/${a.patient_id}`" class="inline-flex h-8 shrink-0 items-center rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-medium text-ink-700 hover:border-line-controlHover" data-cy="checkout-dialog-chart">
           {{ t('Chart', 'Ficha') }}
@@ -749,7 +769,7 @@ watch(tab, (now, before) => {
             @completed="emit('changed')"
             @details="tab = 'cobro'"
           />
-          <p v-if="!checkoutOffered" class="rounded-ctl border border-line bg-surface-subtle px-3.5 py-3 text-[13px] text-ink-700" data-cy="checkout-dialog-nothing-to-charge">
+          <p v-if="!checkoutOffered && !checkout?.aheadOffered && !checkout?.paidAhead && !checkout?.finishable" class="rounded-ctl border border-line bg-surface-subtle px-3.5 py-3 text-[13px] text-ink-700" data-cy="checkout-dialog-nothing-to-charge">
             {{ charged ? t('Charged.', 'Cobrada.') : t('Nothing to charge on this visit.', 'No hay nada que cobrar en esta visita.') }}
             <button type="button" class="ml-1 font-semibold text-brand-text hover:underline" data-cy="checkout-dialog-open-billing" @click="tab = 'cobro'">{{ t('Open billing', 'Abrir el cobro') }}</button>
           </p>

@@ -63,7 +63,7 @@ export function useVisitCheckout(opts: {
     can,
     onCompleted: () => opts.onCompleted?.(),
   })
-  const { activePackages, invoice, balanceDueCents, visitMissing, paymentRows, packageCoverage, appointmentIsUpcoming, saving, error, bonoTemplates, loadBonoTemplates, paymentMethods, services, canSellBono } = charging
+  const { activePackages, invoice, balanceDueCents, visitMissing, paymentRows, packageCoverage, appointmentIsUpcoming, chargeAhead, saving, error, bonoTemplates, loadBonoTemplates, paymentMethods, services, canSellBono } = charging
 
   async function loadVisitPrice() {
     const appt = opts.appointment()
@@ -153,9 +153,57 @@ export function useVisitCheckout(opts: {
           !packageCoverage.value &&
           invoice.value?.status !== 'paid' &&
           invoice.value?.status !== 'void' &&
-          !(appointmentIsUpcoming.value && !invoice.value) &&
+          !(appointmentIsUpcoming.value && !invoice.value && !chargeAhead.value) &&
           (activePackages.value.length > 0 || (can('payments_allocate') && dueCents.value > 0) || (freeVisit.value && freeVisitHasOffer.value)))),
   )
+
+  // Charging ahead, as the web's VisitCheckout: a visit still to come raises
+  // nothing until the desk presses "Cobrar por adelantado", and then only in
+  // money -- no bono session (drawn when they come), no bono sale (its first
+  // session would be this visit), no credit spent (a cancellation gives money
+  // back, not credit spends). Paid ahead, the visit stays booked until it
+  // happens, and the checkout's button then closes it (finish).
+  const ahead = computed(() => appointmentIsUpcoming.value && !invoice.value)
+  const aheadOffered = computed(
+    () =>
+      chargingReady.value &&
+      !readOnlyCalendar.value &&
+      ahead.value &&
+      !chargeAhead.value &&
+      opts.appointment()?.status === 'booked' &&
+      can('billing_access') &&
+      can('payments_allocate') &&
+      !packageCoverage.value &&
+      activePackages.value.length === 0 &&
+      dueCents.value > 0,
+  )
+  function startChargeAhead() {
+    chargeAhead.value = true
+    pickCheckout('money')
+    if (checkoutMethod.value === 'credit') checkoutMethod.value = paymentMethods.value[0]?.key ?? 'cash'
+  }
+  const paidAhead = computed(
+    () => chargingReady.value && !checkoutOffered.value && appointmentIsUpcoming.value && invoice.value?.status === 'paid' && opts.appointment()?.status === 'booked',
+  )
+  const finishable = computed(
+    () =>
+      chargingReady.value &&
+      !readOnlyCalendar.value &&
+      !checkoutOffered.value &&
+      !appointmentIsUpcoming.value &&
+      opts.appointment()?.status === 'booked' &&
+      invoice.value?.status === 'paid',
+  )
+  const finishing = ref(false)
+  async function finish(): Promise<boolean> {
+    if (finishing.value || !finishable.value) return false
+    finishing.value = true
+    try {
+      return await charging.finishVisit()
+    } finally {
+      finishing.value = false
+    }
+  }
 
   // 'money', 'sell', the id of the bono to draw from, or '' when nothing is
   // picked yet (two or more bonos: the desk picks).
@@ -301,6 +349,13 @@ export function useVisitCheckout(opts: {
     freeVisit,
     canTakeMoney,
     checkoutOffered,
+    ahead,
+    aheadOffered,
+    startChargeAhead,
+    paidAhead,
+    finishable,
+    finishing,
+    finish,
     checkoutChoice,
     pickCheckout,
     pickMethod,

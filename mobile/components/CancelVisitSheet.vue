@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { prepaidCardCents } from '../../utils/prepaidVisit'
+import { prepaidVisitMoney } from '../../utils/prepaidVisit'
 
 // Cancelling a visit from the app: the web's cancel step
 // (components/calendar/CancelStep.vue) as a bottom sheet. That one reads the
@@ -64,6 +64,10 @@ const card = ref<{ brand: string; last4: string } | null>(null)
 const matches = ref<{ id: string; name: string }[]>([])
 const fee = ref<'none' | 'balance' | 'card'>('none')
 const prepaidCents = ref(0)
+// The part paid through Stripe, which goes back to the card by itself. The
+// rest was taken at the desk (charged ahead) and is handed back there.
+const prepaidStripeCents = ref(0)
+const prepaidAllCard = computed(() => prepaidStripeCents.value >= prepaidCents.value)
 const prepaid = ref<'refund' | 'credit'>('refund')
 const prepaidText = computed(() => formatEur(prepaidCents.value))
 const offer = ref(false)
@@ -82,9 +86,10 @@ async function load() {
     // The whole clinic's queue without who is on it: the slot goes to whoever
     // is first, whether or not this person may see that patient.
     supabase.rpc('waitlist_waiting_in_clinic' as never, { p_clinic_id: clinicId } as never),
-    can('billing_access') ? prepaidCardCents(supabase, props.appointment.id) : Promise.resolve(0),
+    can('billing_access') ? prepaidVisitMoney(supabase, props.appointment.id) : Promise.resolve({ cents: 0, stripeCents: 0 }),
   ])
-  prepaidCents.value = prepaidRes
+  prepaidCents.value = prepaidRes.cents
+  prepaidStripeCents.value = prepaidRes.stripeCents
   feeCents.value = (account as { cancellation_fee_cents: number | null } | null)?.cancellation_fee_cents ?? 0
   toAll.value = (account as { waitlist_offer_mode?: string | null } | null)?.waitlist_offer_mode === 'all_at_once'
   card.value = cardRes?.card ?? null
@@ -161,7 +166,9 @@ async function confirmCancel() {
       await authedFetch('/api/appointments/prepaid-visit', { method: 'POST', body: { appointmentId: props.appointment.id, action: prepaid.value } })
       message =
         prepaid.value === 'refund'
-          ? t(`Cancelled. ${prepaidText.value} refunded to their card.`, `Cancelada. Se han devuelto ${prepaidText.value} a su tarjeta.`)
+          ? prepaidAllCard.value
+            ? t(`Cancelled. ${prepaidText.value} refunded to their card.`, `Cancelada. Se han devuelto ${prepaidText.value} a su tarjeta.`)
+            : t(`Cancelled. Refund of ${prepaidText.value} recorded: hand back what was paid at the desk.`, `Cancelada. Devolución de ${prepaidText.value} registrada: devuélvele lo que pagó en recepción.`)
           : t(`Cancelled. ${prepaidText.value} kept as credit.`, `Cancelada. ${prepaidText.value} quedan como saldo a su favor.`)
     } catch {
       message =
@@ -223,10 +230,12 @@ async function confirmCancel() {
         </fieldset>
 
         <fieldset v-if="prepaidCents > 0" class="flex flex-col gap-2" data-cy="cancel-prepaid">
-          <legend class="mb-1.5 text-[13.5px] font-semibold text-ink-900">{{ t(`They paid ${prepaidText} ahead by card`, `Pagó ${prepaidText} por adelantado con tarjeta`) }}</legend>
+          <legend class="mb-1.5 text-[13.5px] font-semibold text-ink-900">
+            {{ prepaidAllCard ? t(`They paid ${prepaidText} ahead by card`, `Pagó ${prepaidText} por adelantado con tarjeta`) : t(`They paid ${prepaidText} ahead`, `Pagó ${prepaidText} por adelantado`) }}
+          </legend>
           <label
             v-for="o in [
-              { key: 'refund', title: t(`Refund ${prepaidText} to their card`, `Devolver ${prepaidText} a su tarjeta`) },
+              { key: 'refund', title: prepaidAllCard ? t(`Refund ${prepaidText} to their card`, `Devolver ${prepaidText} a su tarjeta`) : t(`Give ${prepaidText} back`, `Devolverle ${prepaidText}`) },
               { key: 'credit', title: t(`Keep ${prepaidText} as credit`, `Dejar ${prepaidText} como saldo`) },
             ]"
             :key="o.key"

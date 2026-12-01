@@ -16,9 +16,12 @@
 //   Sus próximas citas     what is booked after today, each with Mover
 //
 // The steps before charging (arrived, in session) are the clinic's choice and
-// none is needed: charging is what says the patient came. Anything that does
-// not fit -- a split payment, extra services, the note -- is the visit screen,
-// one tap away on the name.
+// none is needed: charging is what says the patient came. A service or
+// product sold with the visit is added here too ("+ Añadir un servicio o
+// producto…"), and a visit that costs nothing -- a report, a free first
+// session -- is charged here like any other when the clinic has something to
+// sell at it. What does not fit -- a split payment, a changed price, the note
+// -- is the visit screen, one tap away on the name.
 import { formatEur } from '../../utils/billing'
 import { invoiceDueCents } from '../../utils/settleInvoice'
 import { appointmentStage, hasArrived, salidaLeadsWith } from '../../utils/appointmentStage'
@@ -156,6 +159,13 @@ const {
   checkoutChoice,
   checkoutMethod,
   dueCents,
+  services,
+  extras,
+  moneyCents,
+  canAddService,
+  addExtra,
+  takeOffExtra,
+  freeVisit,
   canTakeMoney,
   pickCheckout,
   pickMethod,
@@ -183,6 +193,12 @@ const bonoPill = computed(() => {
   return null
 })
 const choosingSell = computed(() => checkoutChoice.value === 'sell')
+// The add-a-service picker is a plain select that adds and goes back to its prompt.
+function onAddPick(e: Event) {
+  const el = e.target as HTMLSelectElement
+  addExtra(el.value)
+  el.value = ''
+}
 const radioClass = (on: boolean) => (on ? 'border-[6px] border-brand' : 'border-2 border-line-control')
 
 // -- Cobrar también lo que debe -------------------------------------------------
@@ -457,6 +473,26 @@ async function run() {
               </span>
               <span class="shrink-0 font-mono text-[13px] text-ink-700">{{ p.charged_at_purchase ? t('no charge', 'sin cobro') : bonoRateLabel(p) }}</span>
             </button>
+            <!-- Services and products charged with the visit; on a visit that
+                 costs nothing, what is charged at all. -->
+            <div v-if="canAddService" class="flex flex-col gap-2 border-b border-line-row px-3.5 py-3" data-cy="checkout-extras">
+              <p v-if="freeVisit && !extras.length" class="text-[12.5px] text-ink-muted">
+                {{ t('This visit has no price. Add what is charged at it, or sell a bono with “Sell bono”.', 'Esta visita no tiene precio. Añade lo que se cobra en ella, o vende un bono con «Vender bono».') }}
+              </p>
+              <ul v-if="extras.length" class="flex flex-col">
+                <li v-for="(s, i) in extras" :key="`${s.id}-${i}`" class="flex min-h-11 items-center gap-2 text-[14px] text-ink-900" data-cy="checkout-extra">
+                  <span class="min-w-0 flex-1 truncate">{{ s.name }}</span>
+                  <span class="shrink-0 font-mono text-[13px] text-ink-700">{{ formatEur(s.price_cents) }}</span>
+                  <button type="button" :disabled="busy" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-ctl text-ink-muted" :aria-label="t(`Take off ${s.name}`, `Quitar ${s.name}`)" data-cy="checkout-extra-off" @click="takeOffExtra(i)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+                  </button>
+                </li>
+              </ul>
+              <select :disabled="busy" :aria-label="t('Add a service or product', 'Añadir un servicio o producto')" data-cy="checkout-add-service" class="h-11 w-full rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-700" @change="onAddPick">
+                <option value="">{{ t('+ Add a service or product…', '+ Añadir un servicio o producto…') }}</option>
+                <option v-for="s in services" :key="s.id" :value="s.id">{{ s.name }} ({{ formatEur(s.price_cents) }})</option>
+              </select>
+            </div>
             <template v-if="canTakeMoney">
               <button
                 v-for="m in paymentMethods"
@@ -471,10 +507,10 @@ async function run() {
               >
                 <span class="h-5 w-5 shrink-0 rounded-full" :class="radioClass(checkoutChoice === 'money' && checkoutMethod === m.key)" aria-hidden="true" />
                 <span class="min-w-0 flex-1 truncate text-[14px] font-semibold text-ink-900">{{ m.name }}</span>
-                <span class="shrink-0 font-mono text-[13px] text-ink-700">{{ formatEur(dueCents) }}</span>
+                <span class="shrink-0 font-mono text-[13px] text-ink-700">{{ formatEur(moneyCents) }}</span>
               </button>
               <button
-                v-if="spendableCreditCents >= dueCents"
+                v-if="spendableCreditCents >= moneyCents"
                 type="button"
                 role="radio"
                 :aria-checked="checkoutChoice === 'money' && checkoutMethod === 'credit'"
@@ -488,7 +524,7 @@ async function run() {
                   <span class="block truncate text-[14px] font-semibold text-ink-900">{{ t('Credit on account', 'Saldo a favor') }}</span>
                   <span class="block text-[12.5px] text-ink-muted">{{ t(`${formatEur(spendableCreditCents)} available`, `${formatEur(spendableCreditCents)} disponibles`) }}</span>
                 </span>
-                <span class="shrink-0 font-mono text-[13px] text-ink-700">{{ formatEur(dueCents) }}</span>
+                <span class="shrink-0 font-mono text-[13px] text-ink-700">{{ formatEur(moneyCents) }}</span>
               </button>
             </template>
             <!-- Selling a bono, this visit its first session: from "Vender bono" below. -->
@@ -580,7 +616,7 @@ async function run() {
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5M9 13h6M9 17h4" /></svg>
             {{ t('Forms', 'Formularios') }}
           </NuxtLink>
-          <button type="button" class="flex h-16 flex-col items-center justify-center gap-1 rounded-[12px] bg-surface-subtle text-[11.5px] font-semibold text-ink-700 disabled:opacity-50" :disabled="!canSellBono || !checkoutOffered || charged || busy" data-cy="visit-checkout-sell" @click="sellBono">
+          <button type="button" class="flex h-16 flex-col items-center justify-center gap-1 rounded-[12px] bg-surface-subtle text-[11.5px] font-semibold text-ink-700 disabled:opacity-50" :disabled="!canSellBono || !checkoutOffered || charged || busy || (freeVisit && !bonoTemplates.length)" data-cy="visit-checkout-sell" @click="sellBono">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2" /><path d="M15 6v12" stroke-dasharray="2 2" /></svg>
             {{ t('Sell bono', 'Vender bono') }}
           </button>

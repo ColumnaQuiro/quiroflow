@@ -12076,6 +12076,7 @@
   "Your role does not allow changing bono sessions.": "A tua função não permite alterar sessões de packs.",
   "You do not have access to every patient on this bono.": "Não tens acesso a todos os pacientes deste pack.",
   "Enter your two-factor code first.": "Introduz primeiro o teu código de dois fatores.",
+  "This visit has no price. Add what is charged at it, or sell a bono with “Sell bono”.": "Esta consulta não tem preço. Adicione o que se cobra nela, ou venda um pack com «Vender pack».",
   "Bono: sessions left of the total": "Pack: sessões restantes do total",
   "Bono on its last session": "Pack na última sessão",
   "Forms not completed (how many)": "Formulários por preencher (quantos)"

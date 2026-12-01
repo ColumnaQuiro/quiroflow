@@ -12076,6 +12076,7 @@
   "Your role does not allow changing bono sessions.": "Ihre Rolle erlaubt keine Änderung von Paketsitzungen.",
   "You do not have access to every patient on this bono.": "Sie haben keinen Zugriff auf alle Patienten dieses Pakets.",
   "Enter your two-factor code first.": "Geben Sie zuerst Ihren Zwei-Faktor-Code ein.",
+  "This visit has no price. Add what is charged at it, or sell a bono with “Sell bono”.": "Dieser Termin hat keinen Preis. Füge hinzu, was berechnet wird, oder verkaufe ein Paket mit „Paket verkaufen“.",
   "Bono: sessions left of the total": "Paket: verbleibende Sitzungen vom Gesamt",
   "Bono on its last session": "Paket in der letzten Sitzung",
   "Forms not completed (how many)": "Nicht ausgefüllte Formulare (wie viele)"

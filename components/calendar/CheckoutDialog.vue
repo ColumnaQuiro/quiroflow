@@ -98,6 +98,13 @@ const emit = defineEmits<{
   changed: []
   /** Move a visit -- this one, or one of their future ones -- in the calendar's reschedule mode. */
   reschedule: [appointmentId: string]
+  /**
+   * "Elegir en el calendario": the week of free times is the quick case, but
+   * the desk often wants the whole diary -- other practitioners, the day as it
+   * really is -- to pick from. The host closes this window and opens its
+   * new-appointment panel on this patient, the slot chosen on the grid.
+   */
+  'book-on-calendar': []
 }>()
 
 const t = useT()
@@ -810,6 +817,16 @@ watch(tab, (now, before) => {
             </div>
             <p v-else class="text-[13px] text-ink-muted" data-cy="checkout-week-empty">{{ t('No free time this week for this practitioner.', 'No hay huecos libres esta semana para este profesional.') }}</p>
           </template>
+          <button
+            v-if="!readOnly && !booked"
+            type="button"
+            class="-mx-1 flex items-center gap-1.5 self-start rounded-ctlSm px-1 py-1 text-[13px] font-semibold text-brand-text hover:bg-brand-tint"
+            data-cy="checkout-book-on-calendar"
+            @click="emit('book-on-calendar')"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>
+            {{ t('Pick on the calendar', 'Elegir en el calendario') }}
+          </button>
           <p v-if="hasNext && !booked && !picked" class="text-[12.5px] text-ink-muted">{{ t('They already have a visit booked; tick a time to book another.', 'Ya tiene próxima cita; marca una hora para reservar otra.') }}</p>
           <label v-if="!readOnly && !booked" class="mt-auto flex items-center gap-3 pt-1 text-[12.5px] text-ink-muted">
             <span class="flex-1">{{ t('Send WhatsApp confirmation', 'Enviar confirmación por WhatsApp') }}</span>

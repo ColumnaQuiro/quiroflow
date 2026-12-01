@@ -536,7 +536,23 @@ watch(
   },
   { immediate: true },
 )
+// "Reservar otra": several visits for one patient at times that follow no
+// rule (Repeat covers the ones that do). Once a booking made for a patient --
+// from their record, or "Reservar próxima cita" -- is saved, a strip offers
+// another; taking it pins them again, with the practitioner and type the last
+// one was opened with, so the desk keeps clicking slots without searching for
+// them each time.
+const bookAgain = ref<{ patientId: string; name: string; practitionerId: string; appointmentTypeId: string } | null>(null)
+const bookAgainCarry = ref<{ patientId: string; practitionerId: string; appointmentTypeId: string } | null>(null)
+function startBookAgain() {
+  const b = bookAgain.value
+  if (!b) return
+  bookAgain.value = null
+  bookAgainCarry.value = { patientId: b.patientId, practitionerId: b.practitionerId, appointmentTypeId: b.appointmentTypeId }
+  navigateTo({ query: { ...route.query, patient: b.patientId, repeat: undefined } }, { replace: true })
+}
 function stopBookingFor() {
+  bookAgainCarry.value = null
   bookingFor.value = null
   navigateTo({ query: { ...route.query, patient: undefined, repeat: undefined } }, { replace: true })
 }
@@ -2455,9 +2471,17 @@ async function onSaved() {
   modalOpen.value = false
   await reloadAfterChange()
 }
-async function onCreated() {
+async function onCreated(booked?: { patientId: string; practitionerId: string; appointmentTypeId: string }) {
+  // Only a booking that started on a patient offers another: one opened from
+  // an empty slot was not "this patient's visits".
+  const pinned = !!(bookNext.value || bookingFor.value)
   if (bookingFor.value) stopBookingFor()
+  bookAgain.value = null
   await onSaved()
+  if (!pinned || !booked?.patientId || readOnly.value) return
+  const { data } = await supabase.from('patients').select('first_name, last_name').eq('id', booked.patientId).maybeSingle()
+  if (!data) return
+  bookAgain.value = { ...booked, name: `${data.first_name} ${data.last_name ?? ''}`.trim() }
 }
 
 // --- Drag-to-move / drag-to-resize ---
@@ -3184,6 +3208,14 @@ const checkoutPanel = computed(() => {
     overrides: overrides.value,
   }
 })
+// "Elegir en el calendario" in the window: what "Reservar próxima cita" did
+// before the window existed -- the new-appointment panel on this patient, at
+// the plan's proposal, with the diary behind it to browse and click.
+function checkoutBookOnCalendar() {
+  const row = checkoutRow.value
+  checkoutAppointment.value = null
+  if (row) void bookNextFor(row)
+}
 function checkoutReschedule(appointmentId: string) {
   checkoutAppointment.value = null
   // Their future visit is usually outside the range on screen: read it, then
@@ -3567,7 +3599,12 @@ function openCreateAt(day: Date, time: string, roomId: string | null) {
   if (readOnly.value) return
   // A slot clicked while "book next" is open only moves that booking; any
   // other way in starts from nothing.
-  if (!(modalOpen.value && modalMode.value === 'create')) bookNext.value = null
+  // "Reservar otra" carries the last booking's practitioner and type while
+  // the patient stays pinned.
+  if (!(modalOpen.value && modalMode.value === 'create')) {
+    const carry = bookAgainCarry.value
+    bookNext.value = carry && bookingFor.value?.id === carry.patientId ? { ...carry } : null
+  }
   prefill.value = { date: toDateKey(day), time, roomId: roomId ?? '' }
   modalMode.value = 'create'
   editingAppointment.value = null
@@ -3927,10 +3964,15 @@ function showNowLineOn(day: Date) {
           <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
         </button>
       </div>
-      <div v-if="bookingFor || readOnly" class="mt-2 flex">
+      <div v-if="bookingFor || bookAgain || readOnly" class="mt-2 flex">
         <span v-if="bookingFor && !readOnly" class="inline-flex h-8 max-w-full items-center gap-1.5 rounded-pill bg-brand-tint pl-3 pr-1.5 text-[12.5px] font-semibold text-brand-text">
           <span class="truncate">{{ t(`Booking for ${bookingFor.name} · pick a time`, `Reservando para ${bookingFor.name} · elige una hora`) }}</span>
           <button type="button" class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-pill hover:bg-surface relative touch:after:absolute touch:after:-inset-3 touch:after:content-['']" :aria-label="t('Stop booking for this patient', 'Dejar de reservar para este paciente')" @click="stopBookingFor"><UiCloseIcon /></button>
+        </span>
+        <span v-else-if="bookAgain && !readOnly" class="inline-flex h-8 max-w-full items-center gap-1.5 rounded-pill bg-success-bg pl-3 pr-1.5 text-[12.5px] font-semibold text-success-text">
+          <span class="truncate">{{ t(`Booked for ${bookAgain.name}`, `Reservada para ${bookAgain.name}`) }}</span>
+          <button type="button" class="shrink-0 rounded-pill px-2 py-0.5 text-brand-text underline-offset-2 hover:underline" @click="startBookAgain">{{ t('Book another', 'Reservar otra') }}</button>
+          <button type="button" class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-pill hover:bg-surface relative touch:after:absolute touch:after:-inset-3 touch:after:content-['']" :aria-label="t('Dismiss', 'Descartar')" @click="bookAgain = null"><UiCloseIcon /></button>
         </span>
         <span v-else-if="readOnly" class="inline-flex h-7 items-center rounded-pill bg-chip-bg px-3 text-[12.5px] font-semibold text-chip-text">{{ t('Read-only', 'Solo lectura') }}</span>
       </div>
@@ -4229,6 +4271,19 @@ function showNowLineOn(day: Date) {
           @click="stopBookingFor"
         ><UiCloseIcon /></button>
       </span>
+    </div>
+    <!-- Just booked for a pinned patient: another, at a time that follows no
+         rule, without searching for them again. -->
+    <div v-else-if="bookAgain && !readOnly" class="hidden h-10 shrink-0 items-center gap-3 border-b border-line bg-success-bg px-4 md:flex lg:px-5" data-cy="book-again">
+      <span class="min-w-0 truncate text-[13px] font-semibold text-success-text">{{ t(`Booked for ${bookAgain.name}`, `Reservada para ${bookAgain.name}`) }}</span>
+      <button type="button" class="h-7 shrink-0 rounded-ctlSm px-2 text-[13px] font-semibold text-brand-text hover:bg-surface" data-cy="book-again-start" @click="startBookAgain">{{ t('Book another', 'Reservar otra') }}</button>
+      <button
+        type="button"
+        class="relative ml-auto inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-pill text-success-text hover:bg-surface touch:after:absolute touch:after:-inset-3 touch:after:content-['']"
+        :aria-label="t('Dismiss', 'Descartar')"
+        data-cy="book-again-dismiss"
+        @click="bookAgain = null"
+      ><UiCloseIcon /></button>
     </div>
 
     <!-- On a phone showing a week, the practitioners keep a row of their
@@ -5132,6 +5187,7 @@ function showNowLineOn(day: Date) {
       @close="checkoutAppointment = null"
       @changed="reloadAfterChange()"
       @reschedule="checkoutReschedule"
+      @book-on-calendar="checkoutBookOnCalendar"
     />
     <LazyCalendarSettingsPanel
       v-if="settingsPanelOpen"

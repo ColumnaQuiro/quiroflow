@@ -25,9 +25,18 @@ export const CALENDAR_SIZES: readonly CalendarSize[] = ['compact', 'normal', 'wi
  *  screen; Amplia gives a 20-minute visit room for three lines. */
 export const CALENDAR_SIZE_SCALE: Record<CalendarSize, number> = { compact: 0.6, normal: 1, wide: 1.35 }
 
-/** The flags a person can switch off and put in order. Money owed, the stage
- *  of the visit, the bono and red flags are never optional: they are what the
- *  block is for. Only flags the calendar has the data for are here -- forms
+/** The block's main marks: money owed, the stage of the visit's pill, the
+ *  bono and red flags. On for everyone until they switch one off -- a
+ *  chiropractor reading their own column may not want the money, the front
+ *  desk may not want the stage icon on every line. Switching one off only
+ *  takes it off the calendar's block: the hover card and the visit's panel
+ *  still say it (BlockView.hide). */
+export type CalendarMark = 'owes' | 'stage' | 'bono' | 'redFlag'
+const MARK_DEFAULTS: Record<CalendarMark, boolean> = { owes: true, stage: true, bono: true, redFlag: true }
+export const CALENDAR_MARKS = Object.keys(MARK_DEFAULTS) as readonly CalendarMark[]
+
+/** The flags a person can switch off and put in order, after the main marks
+ *  above. Only flags the calendar has the data for are here -- forms
  *  sent and not completed (patients.pending_forms), nothing booked after the
  *  visit (needsNextBookingFlag) and a bono on its last session (the bono the
  *  visit draws from). */
@@ -41,6 +50,8 @@ export const CALENDAR_AVISOS = Object.keys(AVISO_DEFAULTS) as readonly CalendarA
 
 export interface CalendarViewPrefs {
   size: CalendarSize
+  /** Which of the main marks are on (CalendarMark). */
+  marks: Record<CalendarMark, boolean>
   /** Which of the optional flags are on. */
   avisos: Record<CalendarAviso, boolean>
   /** The optional flags, first first: where a block has room for only some
@@ -79,7 +90,7 @@ export function clickOpensPanel(): boolean {
 }
 
 export function defaultCalendarView(): CalendarViewPrefs {
-  return { size: 'normal', avisos: { ...AVISO_DEFAULTS }, avisoOrder: [...CALENDAR_AVISOS], nowLine: true, markPatientDays: true, hiddenCounts: [] }
+  return { size: 'normal', marks: { ...MARK_DEFAULTS }, avisos: { ...AVISO_DEFAULTS }, avisoOrder: [...CALENDAR_AVISOS], nowLine: true, markPatientDays: true, hiddenCounts: [] }
 }
 
 /** A stored order made whole: known flags once each, in the order stored,
@@ -101,6 +112,12 @@ export function parseCalendarView(raw: unknown): CalendarViewPrefs {
   if (!raw || typeof raw !== 'object') return out
   const r = raw as Record<string, unknown>
   if (typeof r.size === 'string' && (CALENDAR_SIZES as readonly string[]).includes(r.size)) out.size = r.size as CalendarSize
+  if (r.marks && typeof r.marks === 'object') {
+    for (const k of CALENDAR_MARKS) {
+      const v = (r.marks as Record<string, unknown>)[k]
+      if (typeof v === 'boolean') out.marks[k] = v
+    }
+  }
   if (r.avisos && typeof r.avisos === 'object') {
     for (const k of CALENDAR_AVISOS) {
       const v = (r.avisos as Record<string, unknown>)[k]
@@ -138,17 +155,25 @@ export function saveCalendarView(v: Partial<CalendarViewPrefs>): void {
 /** The block as this person asked to see it: the flags they switched off are
  *  dropped before the block decides what fits, so they free the room too, and
  *  the ones left carry the person's order. Takes the whole view, or -- as the
- *  calendar first called it -- just the on/off switches. */
-export function applyCalendarAvisos(view: BlockView, prefs: Record<CalendarAviso, boolean> | Pick<CalendarViewPrefs, 'avisos' | 'avisoOrder'>): BlockView {
+ *  calendar first called it -- just the on/off switches.
+ *
+ *  The main marks are not dropped from the data, only hidden on the block
+ *  (BlockView.hide): the same view feeds the hover card and the visit's
+ *  panel, and a red flag or a debt switched off on the grid must still be
+ *  there when someone opens the visit. */
+export function applyCalendarAvisos(view: BlockView, prefs: Record<CalendarAviso, boolean> | (Pick<CalendarViewPrefs, 'avisos' | 'avisoOrder'> & Partial<Pick<CalendarViewPrefs, 'marks'>>)): BlockView {
   const avisos = 'avisos' in prefs ? prefs.avisos : prefs
   const order = 'avisoOrder' in prefs ? prefs.avisoOrder : CALENDAR_AVISOS
+  const marks = ('avisos' in prefs && prefs.marks) || MARK_DEFAULTS
   const defaultOrder = order.every((k, i) => k === CALENDAR_AVISOS[i])
-  if (avisos.forms && avisos.noNext && avisos.bonoEnding && defaultOrder) return view
+  const allMarks = CALENDAR_MARKS.every((k) => marks[k])
+  if (avisos.forms && avisos.noNext && avisos.bonoEnding && defaultOrder && allMarks) return view
   return {
     ...view,
     pendingForms: avisos.forms ? view.pendingForms : 0,
     noNext: avisos.noNext ? view.noNext : false,
     quietLowBono: !avisos.bonoEnding || undefined,
     flagOrder: defaultOrder ? undefined : [...order],
+    hide: allMarks ? undefined : { owes: !marks.owes, stage: !marks.stage, bono: !marks.bono, redFlag: !marks.redFlag },
   }
 }

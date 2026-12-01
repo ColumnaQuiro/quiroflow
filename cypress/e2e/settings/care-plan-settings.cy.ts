@@ -135,15 +135,29 @@ describe('Settings > Care plans', () => {
             cy.get('[data-cy=care-plan-settings-save]').click()
             // Disabled while saving as well as once saved, so wait for the
             // toast: the maintenance template is written before the account.
-            cy.contains('Saved').should('be.visible')
+            // Not cy.contains('Saved'): the settings menu's "Saved replies"
+            // matched that at once, so the read below raced the write and the
+            // test failed whenever the runner was quick. A cy.task is not
+            // retried either, so the row is read again until it has landed.
             cy.get('[data-cy=care-plan-settings-save]').should('be.disabled')
-            cy.task<Settings[]>('db:selectRows', { table: 'accounts', columns: COLUMNS, match: { id: account.accountId } }).its('0').should('deep.equal', {
+            const expected: Settings = {
               maintenance_membership_id: membership!.id,
               maintenance_discharge_recall_months: 4,
               maintenance_habits_article_ids: [breathe!.id, desk!.id],
               maintenance_habits_on_start: true,
               maintenance_habits_on_discharge: true,
-            })
+            }
+            const readUntilSaved = (tries: number): void => {
+              cy.task<Settings[]>('db:selectRows', { table: 'accounts', columns: COLUMNS, match: { id: account.accountId } }).then((rows) => {
+                if (tries > 0 && !Cypress._.isEqual(rows[0], expected)) {
+                  cy.wait(250)
+                  readUntilSaved(tries - 1)
+                  return
+                }
+                expect(rows[0]).to.deep.equal(expected)
+              })
+            }
+            readUntilSaved(40)
             // One maintenance: it moved.
             cy.task<TemplateRow[]>('db:selectRows', { table: 'care_plan_templates', columns: 'id, is_maintenance', match: { account_id: account.accountId, is_maintenance: true } })
               .should('have.length', 1)

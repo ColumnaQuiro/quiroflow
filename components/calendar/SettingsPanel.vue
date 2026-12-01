@@ -263,10 +263,10 @@ function resetView() {
                     :class="a.key === 'owes' ? 'bg-danger-text' : a.key === 'bono' ? 'bg-brand' : STAGE_TONE_CLASS[STAGE_TONE.checkout]"
                   />
                 </template>
-                <span v-else-if="a.key === 'owes'" class="flex h-[13px] w-[13px] items-center justify-center rounded-full bg-danger-text text-[11px] font-bold text-danger-on">€</span>
+                <CalendarAlertChip v-else-if="a.key === 'owes'" kind="owes" text="30,00 €" :size="16" :label="a.label" />
                 <span v-else-if="a.key === 'stage'" class="inline-flex items-center gap-1 rounded-full p-[2px] text-[11px] font-semibold" :class="STAGE_TONE_CLASS[STAGE_TONE.checkout]" :title="stageLabel('checkout')"><CalendarStageIcon stage="checkout" /></span>
-                <span v-else-if="a.key === 'bono'" class="whitespace-nowrap rounded-[5px] border border-brand-tintBorder bg-brand-tint px-1.5 py-px text-[11px] font-semibold text-brand-text">5/10</span>
-                <span v-else class="inline-flex text-danger-text"><CalendarRedFlagIcon :size="12" :label="a.label" /></span>
+                <CalendarAlertChip v-else-if="a.key === 'bono'" kind="bono" text="5/10" :size="16" :label="a.label" />
+                <CalendarAlertChip v-else kind="redFlag" :size="16" :label="a.label" />
               </span>
               <span class="w-7" aria-hidden="true" />
             </li>
@@ -305,9 +305,9 @@ function resetView() {
                 <template v-if="compact">
                   <span class="h-1 w-5 rounded-sm" :class="k === 'forms' ? 'bg-warning-text' : k === 'noNext' ? 'bg-ink-500' : 'bg-warning-accent'" />
                 </template>
-                <span v-else-if="k === 'forms'" class="inline-flex text-warning-text"><CalendarBlockIcon kind="forms" /></span>
-                <span v-else-if="k === 'noNext'" class="inline-flex text-ink-500"><CalendarBlockIcon kind="noNext" /></span>
-                <span v-else class="whitespace-nowrap rounded-[5px] border border-warning-border bg-warning-bg px-1.5 py-px text-[11px] font-semibold text-warning-text">1/10</span>
+                <CalendarAlertChip v-else-if="k === 'forms'" kind="forms" text="2" :size="16" :label="avisoLabel[k]" />
+                <CalendarAlertChip v-else-if="k === 'noNext'" kind="noNext" :size="16" :label="avisoLabel[k]" />
+                <CalendarAlertChip v-else kind="bonoEnding" text="1/10" :size="16" :label="avisoLabel[k]" />
               </span>
               <button
                 type="button"

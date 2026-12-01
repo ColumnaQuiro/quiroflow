@@ -65,9 +65,10 @@ describe("one person's calendar view (utils/calendarView)", () => {
 })
 
 describe('the block gives the first flag in the order the room (blockLadder)', () => {
-  // A day block with room beside the name for one 17px icon, not two.
+  // A day block with room beside the name for the 28px forms chip, but not
+  // for it and the 16px "no next visit" chip together.
   const base = { density: 'day' as const, height: 48, stage: 'confirmed' as const, owes: false, bono: false, note: false, moved: 0, noNext: true, forms: true, pillText: 'Confirmada', nameText: 'Ana Gil' }
-  const width = 20 + 56 + 24 + 23 + 10
+  const width = 20 + 56 + 24 + 40
 
   it('forms first by default', () => {
     const l = blockLadder({ ...base, width })

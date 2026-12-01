@@ -146,6 +146,15 @@ const bonoText = computed(() => {
   if (!bono) return ''
   return severalBonos.value ? t(`${bono.choices} bonos`, `${bono.choices} bonos`) : `Bono ${bono.remaining}/${bono.total}`
 })
+// What the alert chips print (AlertChip): the datum alone, since the chip's
+// colour and shape already say "owes" and "bono". The words stay in the title
+// and the aria label.
+const owesChipText = computed(() => formatEur(props.view.owesCents))
+const bonoChipText = computed(() => {
+  const bono = props.view.bono
+  if (!bono) return ''
+  return severalBonos.value ? bonoText.value : `${bono.remaining}/${bono.total}`
+})
 
 // "09:30" and its gap, at the 11.5px mono the time is set in.
 const LEAD_TIME_PX = 40
@@ -172,8 +181,8 @@ const ladder = computed(() =>
     firstName: props.view.firstName,
     lastName: props.view.lastName,
     redFlag: !!props.view.redFlags,
-    owesText: owesText.value,
-    bonoText: bonoText.value,
+    owesText: owesChipText.value,
+    bonoText: bonoChipText.value,
     flagOrder: props.view.flagOrder,
   }),
 )
@@ -354,9 +363,7 @@ const ariaLabel = computed(() =>
           <span v-if="fitFirst" class="fit-name" :class="week ? 'fit-clip' : ''"><span class="fit-first">{{ fitFirst }}</span> <span v-if="fitLast" class="fit-last">{{ fitLast }}</span></span>
           <span v-else class="block truncate">{{ view.name }}</span>
         </span>
-        <span v-if="view.redFlags" class="inline-flex shrink-0 text-danger-text" :title="t('Red flags on the record', 'Señales rojas en la ficha')" data-cy="appt-block-red-flags">
-          <CalendarRedFlagIcon :size="11" :label="t('Red flags on the record', 'Señales rojas en la ficha')" />
-        </span>
+        <CalendarAlertChip v-if="view.redFlags" kind="redFlag" :size="12" :label="t('Red flags on the record', 'Señales rojas en la ficha')" data-cy="appt-block-red-flags" />
       </div>
       <div v-if="compactStripes.length" class="pointer-events-none absolute inset-x-0 bottom-0 flex h-[3px]" data-cy="appt-block-strip">
         <span v-for="s in compactStripes" :key="s.key" class="flex-1" :class="s.cls" :title="s.title" :data-cy="`appt-block-strip-${s.key}`" />
@@ -382,17 +389,11 @@ const ariaLabel = computed(() =>
       ><span v-if="fitName" class="fit-name" :class="week ? 'fit-clip' : ''"><span class="fit-first">{{ fitFirst }}</span> <span v-if="fitLast" class="fit-last">{{ fitLast }}</span></span><template v-else>{{ ladder.narrowName ?? ladder.nameLines?.[0] ?? ladder.fullerName ?? (ladder.shortName ? view.shortName : view.name) }}</template></span>
       <!-- Before anything else after the name, and never dropped for room:
            it is the one thing on the block about the patient's safety. -->
-      <span v-if="view.redFlags" class="inline-flex shrink-0 text-danger-text" :title="t('Red flags on the record', 'Señales rojas en la ficha')" data-cy="appt-block-red-flags">
-        <CalendarRedFlagIcon :size="week ? 11 : 12" :label="t('Red flags on the record', 'Señales rojas en la ficha')" />
-      </span>
-      <!-- Forms (a clipboard) and "no next visit", in the person's order. -->
+      <CalendarAlertChip v-if="view.redFlags" kind="redFlag" :size="week ? 12 : 14" :label="t('Red flags on the record', 'Señales rojas en la ficha')" data-cy="appt-block-red-flags" />
+      <!-- Forms (a clipboard, with how many) and "no next visit", in the person's order. -->
       <template v-for="k in nameFlags" :key="k">
-        <span v-if="k === 'forms'" class="inline-flex shrink-0 text-warning-text" :title="formsText" data-cy="appt-block-forms">
-          <CalendarBlockIcon kind="forms" :size="12" />
-        </span>
-        <span v-else class="inline-flex shrink-0 text-ink-500" :title="noNextText" data-cy="appt-block-no-next">
-          <CalendarBlockIcon kind="noNext" :size="12" />
-        </span>
+        <CalendarAlertChip v-if="k === 'forms'" kind="forms" :text="String(view.pendingForms)" :size="14" :label="formsText" data-cy="appt-block-forms" />
+        <CalendarAlertChip v-else kind="noNext" :size="14" :label="noNextText" data-cy="appt-block-no-next" />
       </template>
       <span v-if="ladder.note" class="inline-flex shrink-0 text-warning-accent" :title="t('Clinical note', 'Nota clínica')" data-cy="appt-block-note">
         <CalendarBlockIcon kind="note" />
@@ -408,7 +409,7 @@ const ariaLabel = computed(() =>
         <CalendarStageIcon :stage="view.stage" />
         <span v-if="ladder.pill === 'label'">{{ pillText }}</span>
       </span>
-      <span v-if="ladder.owes === 'inline'" class="shrink-0 whitespace-nowrap rounded-[5px] border border-danger-border bg-danger-bg px-1.5 py-0.5 text-[11px] font-bold text-danger-text" data-cy="appt-block-owes">{{ owesText }}</span>
+      <CalendarAlertChip v-if="ladder.owes === 'inline'" kind="owes" :text="owesChipText" :size="16" :label="owesText" data-cy="appt-block-owes" />
     </div>
 
     <!-- Week view's narrow columns: the surnames under the first name. -->
@@ -429,13 +430,8 @@ const ariaLabel = computed(() =>
       <span v-if="ladder.moved" class="inline-flex shrink-0 items-center gap-0.5" :title="t('Moved before', 'Movida antes')" data-cy="appt-block-moved">
         <CalendarBlockIcon kind="moved" />{{ view.movedCount }}
       </span>
-      <span
-        v-if="ladder.bono"
-        class="shrink-0 whitespace-nowrap rounded-[5px] border px-1.5 py-px text-[11px] font-semibold"
-        :class="lowBono ? 'border-warning-border bg-warning-bg text-warning-text' : 'border-brand-tintBorder bg-brand-tint text-brand-text'"
-        data-cy="appt-block-bono"
-      >{{ bonoText }}</span>
-      <span v-if="ladder.owes === 'meta'" class="shrink-0 whitespace-nowrap rounded-[5px] border border-danger-border bg-danger-bg px-1.5 py-0.5 text-[11px] font-bold text-danger-text" data-cy="appt-block-owes">{{ owesText }}</span>
+      <CalendarAlertChip v-if="ladder.bono" :kind="lowBono ? 'bonoEnding' : 'bono'" :text="bonoChipText" :size="16" :label="bonoText" data-cy="appt-block-bono" />
+      <CalendarAlertChip v-if="ladder.owes === 'meta'" kind="owes" :text="owesChipText" :size="16" :label="owesText" data-cy="appt-block-owes" />
     </div>
 
     <span
@@ -506,9 +502,9 @@ const ariaLabel = computed(() =>
 }
 
 /* Live and filled with the type's colour: the block's own text follows the
-   fill (--appt-on, set from calendarBlockColors), and the little markers that
-   have no background of their own sit on a surface chip so they keep their
-   meaning -- a red flag stays red on a red-orange block. */
+   fill (--appt-on, set from calendarBlockColors). The alerts are chips with
+   their own fill (AlertChip), so they keep their meaning on any colour; the
+   one marker still drawn bare, the note, sits on a surface chip. */
 .appt-solid {
   color: rgb(var(--appt-on));
 }
@@ -520,9 +516,6 @@ const ariaLabel = computed(() =>
 .appt-solid .text-ink-muted {
   color: rgb(var(--appt-on-muted));
 }
-.appt-solid [data-cy='appt-block-red-flags'],
-.appt-solid [data-cy='appt-block-forms'],
-.appt-solid [data-cy='appt-block-no-next'],
 .appt-solid [data-cy='appt-block-note'] {
   background: rgb(var(--color-surface));
   border-radius: 9999px;

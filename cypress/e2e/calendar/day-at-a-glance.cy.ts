@@ -97,7 +97,7 @@ describe('Calendar: the day at a glance', () => {
       // The stage label says where the patient is; "Arrived" carries the time.
       block('Laura Gómez').find('[data-cy=appt-block-stage]').should('contain.text', 'Arrived 10:16')
       // Red is money: the patient's balance, on the block.
-      block('Laura Gómez').find('[data-cy=appt-block-owes]').should('contain.text', 'Owes').and('contain.text', '45,00')
+      block('Laura Gómez').find('[data-cy=appt-block-owes]').should('contain.text', '45,00').and('have.attr', 'aria-label').and('contain', 'Owes')
       // The clinical note is the hover card's and the panel's, no longer a mark on the block.
       block('Laura Gómez').find('[data-cy=appt-block-note]').should('not.exist')
       // How many times a visit was moved is the history's, not a mark on the block.

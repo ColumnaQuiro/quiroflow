@@ -12075,6 +12075,9 @@
   "Your role does not allow changing these payments.": "Ihre Rolle erlaubt keine Änderung dieser Zahlungen.",
   "Your role does not allow changing bono sessions.": "Ihre Rolle erlaubt keine Änderung von Paketsitzungen.",
   "You do not have access to every patient on this bono.": "Sie haben keinen Zugriff auf alle Patienten dieses Pakets.",
-  "Enter your two-factor code first.": "Geben Sie zuerst Ihren Zwei-Faktor-Code ein."
+  "Enter your two-factor code first.": "Geben Sie zuerst Ihren Zwei-Faktor-Code ein.",
+  "Bono: sessions left of the total": "Paket: verbleibende Sitzungen vom Gesamt",
+  "Bono on its last session": "Paket in der letzten Sitzung",
+  "Forms not completed (how many)": "Nicht ausgefüllte Formulare (wie viele)"
  }
 }

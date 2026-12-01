@@ -207,7 +207,7 @@ async function restoreNormalPrice(line: VisitLineItem) {
       <UiSkeleton class="ml-auto h-4 w-36 rounded-ctlSm" />
     </div>
     <p v-else-if="!invoice && appointmentIsUpcoming" class="text-ink-faint">
-      {{ t("This appointment hasn't happened yet — no receipt until it does.", 'Esta cita todavía no ha ocurrido: no habrá recibo hasta entonces.') }}
+      {{ t("This appointment hasn't happened yet. To charge it ahead, use “Charge ahead” on the Checkout tab.", 'Esta cita todavía no ha ocurrido. Para cobrarla por adelantado, usa «Cobrar por adelantado» en la pestaña Salida.') }}
     </p>
     <p v-else-if="!invoice && !can('billing_access')" class="text-ink-faint">{{ t('No receipt for this appointment yet.', 'Todavía no hay recibo para esta cita.') }}</p>
     <!-- Covered by a bono and nothing extra was added, so there is no invoice

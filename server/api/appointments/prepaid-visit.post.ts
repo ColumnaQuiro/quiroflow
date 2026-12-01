@@ -2,14 +2,16 @@ import { serverSupabaseServiceRole } from '#supabase/server'
 import type { Database } from '~/types/database.types'
 import { keepVisitPaymentsAsCredit, refundVisitCardPayments } from '~/server/utils/appPayments'
 
-// A visit someone paid for ahead by card, cancelled by the clinic: the money
-// goes back to the card, or stays on the patient's account as credit. Asked
-// in the cancel step (components/calendar/CancelStep.vue, and the app's
-// CancelVisitSheet.vue) whenever the visit carries card money taken through
-// Stripe -- paid from the patient app or as an online-booking deposit.
+// A visit someone paid for ahead, cancelled by the clinic: the money goes
+// back, or stays on the patient's account as credit. Asked in the cancel step
+// (components/calendar/CancelStep.vue, and the app's CancelVisitSheet.vue)
+// whenever the visit carries money: card money taken through Stripe -- paid
+// from the patient app or as an online-booking deposit -- or what the desk
+// took when it charged the visit ahead (utils/prepaidVisit).
 //
-// The refund goes through Stripe and is recorded as the desk records one;
-// the credit voids the visit's receipt and keeps the money as a top-up. See
+// A Stripe refund goes through Stripe; desk money is handed back at the desk.
+// Either way it is recorded as the desk records a refund. The credit voids the
+// visit's receipt and keeps the money as a top-up. See
 // server/utils/appPayments.ts for both.
 export default defineEventHandler(async (event) => {
   const body = await readBody<{ appointmentId?: string; action?: 'refund' | 'credit' }>(event)

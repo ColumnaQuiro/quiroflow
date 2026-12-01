@@ -1,7 +1,7 @@
 import { serverSupabaseServiceRole } from '#supabase/server'
 import type { Database } from '~/types/database.types'
 import { pushAppointmentEvent, pushPatientAction } from '~/server/utils/staffPush'
-import { refundVisitCardPayments } from '~/server/utils/appPayments'
+import { refundVisitCardPayments, visitCardPayments } from '~/server/utils/appPayments'
 import { offerNextWaitlistEntry } from '~/server/utils/waitlistOffer'
 import { ruleFiltersMatch, type AutomationFilters } from '~/server/utils/evaluateAutomationFilters'
 import { dispatchPatientRule } from '~/server/utils/automationEngine'
@@ -98,6 +98,20 @@ export default defineEventHandler(async (event) => {
       })
       throw err
     }
+  })
+  // Paid ahead at the desk (cash, a card terminal, Bizum): the app cannot hand
+  // that back, so the clinic is told, rather than the money sitting on a
+  // cancelled visit where nobody looks. Refunded from the patient's Money tab.
+  await after('desk money notice', async () => {
+    const desk = (await visitCardPayments(service, appt.id, { deskMoney: true })).filter((p) => !p.stripe_payment_intent_id)
+    const cents = desk.reduce((sum, p) => sum + p.refundableCents, 0)
+    if (cents <= 0) return
+    await pushPatientAction(service, {
+      patientId: appt.patient_id,
+      practitionerId: appt.practitioner_id,
+      title: 'Visita pagada cancelada',
+      body: `Ha cancelado desde la app una visita que pagó por adelantado en recepción (${(cents / 100).toFixed(2).replace('.', ',')} €). Si hay que devolvérselo, hazlo desde su ficha › Dinero.`,
+    })
   })
   return { cancelled: true, offered, refundedCents }
 })

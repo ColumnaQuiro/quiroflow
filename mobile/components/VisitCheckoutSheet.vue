@@ -156,6 +156,12 @@ const {
   chargingReady,
   processing,
   checkoutOffered,
+  ahead,
+  aheadOffered,
+  startChargeAhead,
+  paidAhead,
+  finishable,
+  finishing,
   checkoutChoice,
   checkoutMethod,
   dueCents,
@@ -317,8 +323,10 @@ const working = ref(false)
 const error = ref('')
 const willCharge = computed(() => checkoutOffered.value && !charged.value && canProcess.value)
 const willPayDebt = computed(() => payDebt.value && otherDebtCents.value > 0)
+// Paid ahead and now happened: nothing to charge, but still booked.
+const willFinish = computed(() => finishable.value && !charged.value)
 const willBook = computed(() => !!pickedDate.value && !booked.value && canBook.value)
-const busy = computed(() => working.value || saving.value || processing.value || marking.value)
+const busy = computed(() => working.value || saving.value || processing.value || marking.value || finishing.value)
 
 function joined(parts: string[], and: string) {
   if (parts.length <= 1) return parts[0] ?? ''
@@ -331,6 +339,10 @@ const primaryLabel = computed(() => {
   if (willCharge.value) {
     en.push(`charge ${summary.value}`)
     es.push(`cobrar ${summary.value}`)
+  }
+  if (willFinish.value) {
+    en.push('close the visit')
+    es.push('cerrar la visita')
   }
   if (willPayDebt.value) {
     en.push(`what they owe (${formatEur(otherDebtCents.value)})`)
@@ -349,7 +361,7 @@ const blockedReason = computed(() => (checkoutOffered.value && !charged.value &&
 
 async function run() {
   if (busy.value || blockedReason.value) return
-  if (!willCharge.value && !willPayDebt.value && !willBook.value) {
+  if (!willCharge.value && !willFinish.value && !willPayDebt.value && !willBook.value) {
     emit('close')
     return
   }
@@ -365,6 +377,14 @@ async function run() {
       }
       charged.value = true
       done.push(t('Charged', 'Cobrada'))
+      emit('changed')
+    }
+    if (willFinish.value) {
+      if (!(await co.finish())) {
+        error.value = chargeError.value || t('Could not close the visit.', 'No se ha podido cerrar la visita.')
+        return
+      }
+      done.push(t('Visit closed', 'Visita cerrada'))
       emit('changed')
     }
     if (willPayDebt.value) {
@@ -429,7 +449,6 @@ async function run() {
         <span v-if="pendingForms > 0" class="inline-flex h-6 items-center rounded-pill bg-warning-bg px-2.5 text-[11.5px] font-semibold text-warning-text">{{ t('Forms not filled in', 'Formularios sin hacer') }}</span>
       </div>
       <div v-if="optionalSteps.length" class="flex shrink-0 flex-wrap items-center gap-1.5 px-4 pt-2.5 text-[12.5px] text-ink-muted" data-cy="visit-checkout-steps">
-        <span>{{ t('Optional:', 'Opcional:') }}</span>
         <template v-for="st in optionalSteps" :key="st.key">
           <span v-if="st.at || !canMark" class="inline-flex h-8 items-center gap-1 rounded-pill bg-surface-subtle px-2.5 font-semibold text-ink-700" :data-cy="`visit-checkout-step-${st.key}`">{{ st.label }} <span class="font-mono font-normal">{{ st.at ? timeLabel(st.at) : '—' }}</span></span>
           <button
@@ -443,7 +462,6 @@ async function run() {
             + {{ st.label }}
           </button>
         </template>
-        <span>· {{ t('you can charge without marking them', 'se puede cobrar sin marcarlos') }}</span>
       </div>
 
       <div class="min-h-0 flex-1 overflow-y-auto pb-3">
@@ -455,7 +473,7 @@ async function run() {
           </div>
           <div v-else-if="checkoutOffered && !charged" role="radiogroup" :aria-label="t('How this visit is paid', 'Cómo se paga esta visita')" class="mx-3 overflow-hidden rounded-card border border-line" data-cy="visit-checkout-options">
             <button
-              v-for="p in activePackages"
+              v-for="p in ahead ? [] : activePackages"
               :key="p.id"
               type="button"
               role="radio"
@@ -510,7 +528,7 @@ async function run() {
                 <span class="shrink-0 font-mono text-[13px] text-ink-700">{{ formatEur(moneyCents) }}</span>
               </button>
               <button
-                v-if="spendableCreditCents >= moneyCents"
+                v-if="!ahead && spendableCreditCents >= moneyCents"
                 type="button"
                 role="radio"
                 :aria-checked="checkoutChoice === 'money' && checkoutMethod === 'credit'"
@@ -551,6 +569,18 @@ async function run() {
               </template>
             </div>
           </div>
+          <div v-else-if="aheadOffered && !charged" class="mx-3 flex items-center gap-3 rounded-card border border-line bg-surface-subtle px-3.5 py-3" data-cy="visit-checkout-ahead">
+            <span class="min-w-0 flex-1 text-[13px] text-ink-700">{{ t('This visit has not happened yet.', 'Esta cita todavía no ha ocurrido.') }}</span>
+            <button type="button" :disabled="busy" class="flex h-11 shrink-0 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[13.5px] font-semibold text-ink-900 disabled:opacity-60" data-cy="checkout-charge-ahead" @click="startChargeAhead">
+              {{ t(`Charge ${formatEur(dueCents)} ahead`, `Cobrar ${formatEur(dueCents)} por adelantado`) }}
+            </button>
+          </div>
+          <p v-else-if="paidAhead && !charged" class="mx-3 rounded-card border border-success-border bg-success-bg px-3.5 py-3 text-[13px] font-semibold text-success-text" data-cy="visit-checkout-paid-ahead">
+            {{ t('Paid ahead. The visit closes when they come.', 'Pagada por adelantado. La visita se cierra cuando venga.') }}
+          </p>
+          <p v-else-if="finishable && !charged" class="mx-3 rounded-card border border-line bg-surface-subtle px-3.5 py-3 text-[13px] text-ink-700" data-cy="visit-checkout-finish">
+            {{ t('Already paid. All that is left is to close the visit.', 'Ya está pagada. Solo falta cerrar la visita.') }}
+          </p>
           <p v-else class="mx-3 rounded-card border border-line bg-surface-subtle px-3.5 py-3 text-[13px] text-ink-700" data-cy="visit-checkout-nothing">
             {{ charged ? t('Charged.', 'Cobrada.') : t('Nothing to charge on this visit.', 'No hay nada que cobrar en esta visita.') }}
             <NuxtLink :to="`/calendar/${a.id}`" class="ml-1 font-semibold text-brand-text">{{ t('Open the visit', 'Abrir la cita') }}</NuxtLink>
@@ -616,7 +646,7 @@ async function run() {
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5M9 13h6M9 17h4" /></svg>
             {{ t('Forms', 'Formularios') }}
           </NuxtLink>
-          <button type="button" class="flex h-16 flex-col items-center justify-center gap-1 rounded-[12px] bg-surface-subtle text-[11.5px] font-semibold text-ink-700 disabled:opacity-50" :disabled="!canSellBono || !checkoutOffered || charged || busy || (freeVisit && !bonoTemplates.length)" data-cy="visit-checkout-sell" @click="sellBono">
+          <button type="button" class="flex h-16 flex-col items-center justify-center gap-1 rounded-[12px] bg-surface-subtle text-[11.5px] font-semibold text-ink-700 disabled:opacity-50" :disabled="!canSellBono || !checkoutOffered || ahead || charged || busy || (freeVisit && !bonoTemplates.length)" data-cy="visit-checkout-sell" @click="sellBono">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2" /><path d="M15 6v12" stroke-dasharray="2 2" /></svg>
             {{ t('Sell bono', 'Vender bono') }}
           </button>

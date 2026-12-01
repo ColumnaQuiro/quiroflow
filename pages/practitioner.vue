@@ -847,6 +847,7 @@ onMounted(() => warmChunks(() => [
       @close="panelInputs = null"
       @changed="onPanelChanged"
       @reschedule="(id: string) => navigateTo({ path: '/calendar', query: { appointment: id } })"
+      @book-on-calendar="navigateTo({ path: '/calendar', query: { patient: panelInputs!.appointment.patient_id } })"
     />
   </div>
 </template>

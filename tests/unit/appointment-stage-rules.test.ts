@@ -321,7 +321,8 @@ describe('Block ladder', () => {
     const tight = blockLadder({ ...line, width: 200 })
     expect(tight.marker, 'the marker is never dropped').to.equal(true)
     expect(tight.forms).to.equal(false)
-    const roomy = blockLadder({ ...line, width: 240 })
+    // The forms chip carries its count (AlertChip, 28px), so "roomy" is 252.
+    const roomy = blockLadder({ ...line, width: 252 })
     expect(roomy.marker && roomy.forms && roomy.note, 'wider: all three').to.equal(true)
     // Week: the marker is the hover card's, and the forms go on the strip.
     const week = { ...base, density: 'week' as const, width: 82, height: 59, stage: 'confirmed' as const, forms: true, nameText: 'L. Gómez' }

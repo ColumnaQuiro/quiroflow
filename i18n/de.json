@@ -12044,6 +12044,9 @@
   "You changed the name or description: saving translates it again.": "Du hast den Namen oder die Beschreibung geändert: Beim Speichern wird neu übersetzt.",
   "Optional steps: you can charge without marking any": "Optionale Schritte: Sie können kassieren, ohne einen zu markieren",
   "Mark arrived": "Ankunft markieren",
-  "Marked as arrived.": "Ankunft markiert."
+  "Marked as arrived.": "Ankunft markiert.",
+  "Bono: sessions left of the total": "Paket: verbleibende Sitzungen vom Gesamt",
+  "Bono on its last session": "Paket in der letzten Sitzung",
+  "Forms not completed (how many)": "Nicht ausgefüllte Formulare (wie viele)"
  }
 }

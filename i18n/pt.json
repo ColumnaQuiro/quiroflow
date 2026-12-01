@@ -12091,6 +12091,10 @@
   "If you already confirmed your email, just sign in. If not, sign in and ask for a new confirmation email.": "Se já confirmou o seu e-mail, basta iniciar sessão. Se não, tente entrar e peça um novo e-mail de confirmação.",
   "Open it, then come back here: you'll be signed in.": "Abra-o e volte aqui: entrará diretamente.",
   "I've confirmed it, sign me in": "Já confirmei, entrar",
-  "Your email isn't confirmed yet. Open the link we sent you, then come back.": "O seu e-mail ainda não está confirmado. Abra o link que lhe enviámos e volte."
+  "Your email isn't confirmed yet. Open the link we sent you, then come back.": "O seu e-mail ainda não está confirmado. Abra o link que lhe enviámos e volte.",
+  "No WhatsApp template is chosen for this message, so it is not being sent to anyone. Choose one in": "Não há nenhum modelo de WhatsApp escolhido para esta mensagem, por isso não está a ser enviada a ninguém. Escolha-o em",
+  "No WhatsApp template is chosen for this message, so it is not going out by WhatsApp. Choose one in": "Não há nenhum modelo de WhatsApp escolhido para esta mensagem, por isso não está a ser enviada por WhatsApp. Escolha-o em",
+  "Settings › WhatsApp": "Definições › WhatsApp",
+  "Messages sends this by WhatsApp, so until a template is chosen here it is not sent by WhatsApp at all.": "Em Mensagens está a ser enviada por WhatsApp, por isso, até escolher aqui um modelo, não é enviada por WhatsApp."
  }
 }

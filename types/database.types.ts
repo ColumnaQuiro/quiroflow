@@ -1474,6 +1474,7 @@ export type Database = {
           dismissed_at: string | null
           drafted_through_at: string
           handed_over_at: string | null
+          handover_lifts_on_reply: boolean
         }
         Insert: {
           account_id: string
@@ -1483,6 +1484,7 @@ export type Database = {
           dismissed_at?: string | null
           drafted_through_at: string
           handed_over_at?: string | null
+          handover_lifts_on_reply?: boolean
         }
         Update: {
           account_id?: string
@@ -1492,6 +1494,7 @@ export type Database = {
           dismissed_at?: string | null
           drafted_through_at?: string
           handed_over_at?: string | null
+          handover_lifts_on_reply?: boolean
         }
         Relationships: []
       }

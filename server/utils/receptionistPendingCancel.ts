@@ -133,9 +133,9 @@ async function handOverOne(supabase: any, key: string, a: Asked, now: Date): Pro
     const at = now.toISOString()
     const { data: patient } = await supabase.from('patients').select('first_name').eq('id', patientId).eq('account_id', a.accountId).maybeSingle()
     name = patient?.first_name ?? name
-    const { data: updated } = await supabase.from('inbox_reply_drafts').update({ handed_over_at: at }).eq('account_id', a.accountId).eq('conversation_key', key).select('conversation_key')
+    const { data: updated } = await supabase.from('inbox_reply_drafts').update({ handed_over_at: at, handover_lifts_on_reply: true }).eq('account_id', a.accountId).eq('conversation_key', key).select('conversation_key')
     if (!(updated ?? []).length) {
-      await supabase.from('inbox_reply_drafts').insert({ account_id: a.accountId, conversation_key: key, body: '-', drafted_through_at: a.askedAt, dismissed_at: at, handed_over_at: at, created_at: at })
+      await supabase.from('inbox_reply_drafts').insert({ account_id: a.accountId, conversation_key: key, body: '-', drafted_through_at: a.askedAt, dismissed_at: at, handed_over_at: at, handover_lifts_on_reply: true, created_at: at })
     }
   }
 

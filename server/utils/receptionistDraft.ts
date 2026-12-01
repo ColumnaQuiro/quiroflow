@@ -501,7 +501,7 @@ export async function draftLeadReply(
     }
     if (heldBack) return { status: 'drafted', draft }
     try {
-      await sendAsReceptionist(opts.send.event, supabase, accountId, target, draft, replyChoices(run, null))
+      await sendAsReceptionist(opts.send.event, supabase, accountId, target, draft, replyChoices(run, null, draft))
     } catch (err) {
       // Refused by WhatsApp (the window closed, a bad number): it stays a
       // draft, so a person still sees what it would have said.

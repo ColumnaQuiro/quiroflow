@@ -35,14 +35,16 @@ describe('Hand-over rules every clinic has', () => {
   it('reaches a clinic with no rules of its own', () => {
     const prompt = receptionistPromptText(buildPatientReplyPrompt(config, { ...base, sendsItself: true }))
     expect(prompt).toContain('# Stop and hand over to a person when')
-    expect(prompt).toContain('New or worsening symptoms')
-    expect(prompt).toContain('call hand_over_to_colleague, then say your colleague will pick this up shortly')
+    expect(prompt).toContain('Warning signs, in anyone')
+    expect(prompt).toContain('# Someone new who is in pain')
+    expect(prompt).toContain('call hand_over_to_colleague, then tell them a colleague of yours will pick it up shortly')
+    expect(prompt).toContain('never "your colleague"')
     expect(prompt).not.toContain("This clinic's own rules")
   })
 
   it("keeps the clinic's own rules, after the common ones", () => {
     const section = escalationSection([{ rule: 'Pregunta por el parking', action: 'Pasar a una persona.' }], false)
-    expect(section.indexOf('New or worsening symptoms')).toBeLessThan(section.indexOf('Pregunta por el parking'))
+    expect(section.indexOf('Warning signs, in anyone')).toBeLessThan(section.indexOf('Pregunta por el parking'))
     expect(section).toContain("This clinic's own rules, which come on top of those:")
     expect(section).not.toContain('hand_over_to_colleague')
   })

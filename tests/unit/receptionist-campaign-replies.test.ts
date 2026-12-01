@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { campaignNeedsNoAnswer } from '../../utils/receptionistAutoReply'
 import { answeringCampaign, campaignReason, CAMPAIGN_REPLY_DAYS, type CampaignTurn } from '../../utils/receptionistFollowThrough'
 import { minorsSection, someoneTheyBringSection, type PromptType } from '../../utils/receptionistTypes'
 
@@ -76,5 +77,38 @@ describe('Someone new they bring', () => {
     const text = someoneTheyBringSection({ types: [first], referred: true, canBook: true, canGive: true, sendsItself: true })
     expect(text).toContain('only what you do not have yet')
     expect(text).toContain('the mobile is needed to book, not to show times')
+  })
+})
+
+describe('A reply to a campaign that wants no answer', () => {
+  // 1 Dec 2026: the Christmas campaign's "No gracias" button was answered
+  // "Se lo paso a mi compañera" and became a task for the desk.
+  it.each([
+    ['No gracias'],
+    ['No, gracias 🙏'],
+    ['no me interesa'],
+    ['De momento no, gracias'],
+    ['Gracias y felices fiestas 🌟'],
+    ['¡Felices fiestas!'],
+    ['Muchas gracias'],
+    ['Ha reaccionado con 👍🏻'],
+  ])('%s is left alone', (text) => {
+    expect(campaignNeedsNoAnswer([text])).toBe(true)
+  })
+
+  it.each([
+    ['Tarjeta Digital'],
+    ['Recoger en recepción'],
+    ['No gracias, pero ¿hasta cuándo tengo el bono?'],
+    ['Es para mi hijo. ¿Qué fechas tenéis libres por la tarde?'],
+    ['Sí'],
+    ['no puedo esta semana'],
+  ])('%s still goes to a person', (text) => {
+    expect(campaignNeedsNoAnswer([text])).toBe(false)
+  })
+
+  it('needs every message since to be one', () => {
+    expect(campaignNeedsNoAnswer(['No gracias', 'Bueno, ¿qué incluye?'])).toBe(false)
+    expect(campaignNeedsNoAnswer([])).toBe(false)
   })
 })

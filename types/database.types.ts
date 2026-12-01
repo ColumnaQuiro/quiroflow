@@ -12025,6 +12025,16 @@ export type Database = {
         Args: { p_appointment_id: string }
         Returns: Json
       }
+      void_bono: {
+        Args: {
+          p_package_purchase_id: string
+          p_payments?: string | null
+          p_payments_to?: string | null
+          p_sessions?: string | null
+          p_sessions_to?: string | null
+        }
+        Returns: Json
+      }
       start_exercise_schedule_for: {
         Args: {
           p_account_id: string

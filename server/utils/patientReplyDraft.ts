@@ -10,7 +10,7 @@ import { recentImages, withImages, type StoredImage } from '~/server/utils/recep
 import { transcribeVoiceNotes } from '~/server/utils/voiceNoteTranscripts'
 import { historyLine, standingClockTimes, withDayMarks } from '~/utils/receptionistHistory'
 import { clinicDateOf } from '~/utils/clinicClock'
-import { autoReplyHeldBack, handoverStillOpen, isNoReply, isNoReplyMessage, personActiveUntil, personRepliedSince, PERSON_ACTIVE_MINUTES, replyActed } from '~/utils/receptionistAutoReply'
+import { autoReplyHeldBack, campaignNeedsNoAnswer, handoverStillOpen, isNoReply, isNoReplyMessage, personActiveUntil, personRepliedSince, PERSON_ACTIVE_MINUTES, replyActed } from '~/utils/receptionistAutoReply'
 import { recordReply, type ReplyOutcome } from '~/server/utils/receptionistTrace'
 import { unmarkedPastVisits, loadBookedVisits, loadChangesWithoutComing, loadClinicDetails, loadFamilyAdults, loadPhoneSharers, loadOfferedTypes, loadTeamNames, loadPackagePrices, loadPatientCalendar, loadPatientPractitioners, loadTutorChildren, toConfig, toneWording, uniqueTypes, clinicTodayStart } from '~/server/utils/receptionist'
 import { freeTimesLookup, promptFreeTimes, receptionistFallbackModel, receptionistModelName, runReceptionistModel, type FreeTimesForWhom, type ReceptionistRun } from '~/server/utils/receptionistModel'
@@ -364,6 +364,12 @@ export async function draftPatientReply(
   const campaign = answeringCampaign(turns.map((m) => ({ direction: m.direction, sentByAi: m.sent_by_ai === true, campaign: m.campaign ?? null, createdAt: m.created_at })), new Date())
   if (campaign && newestInboundAt && (opts.store || opts.send)) {
     if (handoverOpen) return leaveAlone()
+    // "No gracias", a thanks, "¡Felices fiestas!": nothing to answer, and
+    // nothing for a colleague either (campaignNeedsNoAnswer).
+    if (campaignNeedsNoAnswer(turns.slice(lastOutbound + 1).filter((m) => m.direction === 'inbound').map((m) => m.body))) {
+      await record('no_reply', null)
+      return leaveAlone()
+    }
     const now = new Date().toISOString()
     const reason = campaignReason(campaign)
     await service.from('inbox_reply_drafts').upsert({ account_id: accountId, conversation_key: patientId, body: HANDED_OVER_REPLY, handover_lifts_on_reply: false, drafted_through_at: newestInboundAt, dismissed_at: null, handed_over_at: sends ? now : null, created_at: now })

@@ -264,6 +264,37 @@ function onlyCourtesy(text: string): boolean {
   return words.length > 0 && words.every((word) => COURTESY.has(word) || /^\p{Extended_Pictographic}+$/u.test(word))
 }
 
+/**
+ * Words a "no thank you" or a season's greeting is made of, on top of
+ * COURTESY. Never "sí": that is the answer a campaign is waiting for.
+ */
+const DECLINE_OR_GREETING = new Set([
+  'y', 'e', 'and', 'todos', 'todas', 'no', 'nop', 'nope', 'me', 'interesa', 'ahora', 'momento', 'por', 'el', 'la', 'esta', 'vez', 'otra', 'tampoco', 'tambien',
+  'feliz', 'felices', 'fiestas', 'navidad', 'navidades', 'prospero', 'ano', 'nuevo', 'happy', 'merry', 'christmas', 'holidays', 'new', 'year', 'thx',
+])
+
+/**
+ * Whether what they answered a campaign with wants no answer at all: its "No
+ * gracias" button, "no me interesa", a thanks, "¡Felices fiestas!" or a
+ * reaction -- the whole message, so "No gracias, pero ¿y el bono?" is still a
+ * question.
+ *
+ * A reply to a campaign goes to a person (answeringCampaign). On the first day
+ * of the Christmas campaign (1 Dec 2026) 42 of its 859 patients tapped "No
+ * gracias", and each would have been told "Se lo paso a mi compañera y te
+ * contesta en cuanto pueda" while a colleague got a task for it. "No gracias"
+ * is on no no-reply list, because after a question of ours a "no" is an answer
+ * that needs one.
+ */
+export function campaignNeedsNoAnswer(messagesSinceCampaign: string[]): boolean {
+  if (messagesSinceCampaign.length === 0) return false
+  return messagesSinceCampaign.every((text) => {
+    if (isReactionBody(text)) return true
+    const words = normalized(text).split(' ').filter(Boolean)
+    return words.length > 0 && words.every((word) => COURTESY.has(word) || DECLINE_OR_GREETING.has(word) || /^\p{Extended_Pictographic}+$/u.test(word))
+  })
+}
+
 function saysThanks(text: string): boolean {
   return /(?<!\p{L})(?:gracias|graciass|thanks|thank you|merci)(?!\p{L})/u.test(normalized(text))
 }

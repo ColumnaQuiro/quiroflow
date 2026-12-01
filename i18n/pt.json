@@ -1780,7 +1780,9 @@
   "Could not add {0}.": "Não foi possível adicionar {0}.",
   "Meta has no template called “{0}” in “{1}”, so this message is not being sent. Choose an approved one, or create it with this name and wait for Meta to approve it.": "A Meta não tem nenhum modelo chamado “{0}” em “{1}”, por isso esta mensagem não está a ser enviada. Escolha um aprovado, ou crie-o com este nome e aguarde que a Meta o aprove.",
   "Name in {0}": "Nome em {0}",
-  "Description in {0}": "Descrição em {0}"
+  "Description in {0}": "Descrição em {0}",
+  "More than one person at your clinic has {0}, so we cannot tell which record is yours. Ask the clinic to link your account.": "Na sua clínica há várias pessoas com {0}, por isso não sabemos qual é a sua ficha. Peça à clínica que associe a sua conta.",
+  "Your account is created, but your clinic doesn't have {0} on your record. Ask them to add it, then tap Try again.": "A sua conta está criada, mas a sua clínica não tem {0} na sua ficha. Peça que o adicionem e toque em Tentar novamente."
  },
  "s": {
   "1 visit charged and not paid yet (does not stop the close):": "1 consulta cobrada e ainda por pagar (não impede o fecho):",
@@ -12048,6 +12050,12 @@
   "This visit has no price. Add what is charged at it, or sell a bono with “Sell bono”.": "Esta consulta não tem preço. Adicione o que se cobra nela, ou venda um pack com «Vender pack».",
   "Bono: sessions left of the total": "Pack: sessões restantes do total",
   "Bono on its last session": "Pack na última sessão",
-  "Forms not completed (how many)": "Formulários por preencher (quantos)"
+  "Forms not completed (how many)": "Formulários por preencher (quantos)",
+  "Your email is confirmed": "O seu e-mail está confirmado",
+  "Go back to the app (or the page where you signed up) and sign in with your email and password.": "Volte à app (ou à página onde se registou) e inicie sessão com o seu e-mail e a sua palavra-passe.",
+  "Or sign in here": "Ou inicie sessão aqui",
+  "This link has expired": "Este link expirou",
+  "This link is no longer valid": "Este link já não é válido",
+  "If you already confirmed your email, just sign in. If not, sign in and ask for a new confirmation email.": "Se já confirmou o seu e-mail, basta iniciar sessão. Se não, tente entrar e peça um novo e-mail de confirmação."
  }
 }

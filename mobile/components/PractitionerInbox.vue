@@ -64,13 +64,19 @@ const { can, restricted, context: staffContext } = usePractitionerContext()
 const hasReceptionist = computed(() => !!staffContext.value?.hasReceptionist)
 const { keyboardHeight } = useKeyboardInset()
 const messagesEl = ref<HTMLElement>()
+const messagesContent = ref<HTMLElement>()
+// Follows the newest message while the reader is at the bottom -- through the
+// keyboard opening and closing, the composer growing, media loading late --
+// and stays put once they scroll up to read (useStickToBottom).
+const { scrollToBottom } = useStickToBottom(messagesEl, messagesContent)
 function scrollThreadToBottom() {
-  nextTick(() => {
-    if (messagesEl.value) messagesEl.value.scrollTop = messagesEl.value.scrollHeight
-  })
+  nextTick(scrollToBottom)
 }
-watch(keyboardHeight, (h) => {
-  if (h > 0) scrollThreadToBottom()
+// Opening the keyboard (iOS) goes to the newest message, as it always has.
+// Only the opening: iOS reports a new height whenever the predictive bar
+// comes or goes, and following the bottom through that is the observer's job.
+watch(keyboardHeight, (h, prev) => {
+  if (h > 0 && !prev) scrollThreadToBottom()
 })
 
 // Edge-swipe from the thread back to the conversation list, like the
@@ -825,10 +831,19 @@ const thread = computed(() =>
 // Whether the open thread's messages have arrived. The composer's 24-hour
 // rule and "they have not written yet" are read from them, so they wait.
 const threadReady = computed(() => !selectedKey.value || loadedThreads.value.has(selectedKey.value) || thread.value.length > 0)
-// Follows the bottom of the thread automatically -- a reply the practitioner
-// just sent, or a message that just arrived, used to sit hidden behind the
-// composer bar until they scrolled by hand.
-watch(thread, () => scrollThreadToBottom())
+// A message that arrives while the reader is at the bottom is followed by
+// useStickToBottom; one that arrives while they have scrolled up to read
+// leaves them where they are. This used to scroll to the bottom on every
+// recompute of `thread` -- the minute poll, a realtime refresh, a sent bubble
+// settling, another chat being prefetched -- which yanked a reader back down
+// mid-sentence. What the practitioner sends themself always shows.
+watch(
+  () => thread.value.at(-1)?.renderKey,
+  (last, prev) => {
+    const m = thread.value.at(-1)
+    if (last && last !== prev && m?.direction === 'outbound' && m.pending) scrollThreadToBottom()
+  },
+)
 watch(selectedKey, (key) => {
   if (key) scrollThreadToBottom()
 })
@@ -1372,6 +1387,23 @@ const sendError = ref('')
 const composerTextarea = ref<HTMLTextAreaElement>()
 const fileInput = ref<HTMLInputElement>()
 const cameraInput = ref<HTMLInputElement>()
+
+// The composer grows a line at a time with what is typed, up to its
+// max-h-24 (about four lines), and scrolls inside itself after that. It was
+// one row tall whatever it held, so a longer reply scrolled out of sight
+// inside a one-line box while it was being written. Whatever sets the text
+// -- typing, a chip, a draft, clearing it on send -- resizes it, and
+// useStickToBottom keeps the newest message above it as it grows.
+watch(
+  [composerText, composerTextarea],
+  () => {
+    const el = composerTextarea.value
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`
+  },
+  { flush: 'post' },
+)
 
 // One-tap Send on the receptionist's suggested reply (InboxReplyDraft): the
 // way a typed reply goes.
@@ -2180,7 +2212,10 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
         @mark-handled="onPatientMarkHandled"
       />
 
-      <div ref="messagesEl" class="flex-1 space-y-2.5 overflow-y-auto overflow-x-hidden px-3 py-3">
+      <!-- The inner box is what grows as messages, notes and late-loading
+           media arrive; useStickToBottom watches it and the scroller both. -->
+      <div ref="messagesEl" class="flex-1 overflow-y-auto overflow-x-hidden px-3 py-3">
+        <div ref="messagesContent" class="space-y-2.5">
         <div v-if="!threadReady" class="flex flex-col gap-2.5" data-cy="thread-loading">
           <div class="h-10 w-2/5 animate-pulse self-start rounded-card bg-surface-subtle" />
           <div class="h-14 w-3/5 animate-pulse self-start rounded-card bg-surface-subtle" />
@@ -2268,6 +2303,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
         </div>
         </template>
         <InboxNoteBubble v-for="n in notesAfterLast" :key="n.id" :note="n" :team="teamNames" :mine="n.author_id === teamMemberId" @delete="removeNote(n.id)" />
+        </div>
       </div>
 
       <div class="shrink-0 border-t border-line bg-surface p-3">
@@ -2391,6 +2427,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
               class="block max-h-24 min-h-11 w-full resize-none rounded-ctl border border-line-control bg-surface px-3 py-2.5 text-[14px] text-ink-700 focus:border-brand focus:outline-none"
               data-cy="inbox-composer"
               @keydown.enter.exact.prevent="sendText"
+              @focus="scrollThreadToBottom"
             />
             <span v-if="!composerText" aria-hidden="true" class="pointer-events-none absolute inset-x-3 top-2.5 truncate text-[14px] text-ink-faint" data-cy="inbox-composer-placeholder">
               {{ t('Type a message…', 'Mensaje…') }}

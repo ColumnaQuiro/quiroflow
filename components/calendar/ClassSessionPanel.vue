@@ -279,8 +279,10 @@ const toggle = 'h-[30px] rounded-ctl border px-2.5 text-[12px] font-semibold dis
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex justify-end bg-scrim/20" @click.self="emit('close')">
-    <aside class="flex h-full w-full max-w-[420px] flex-col gap-3 overflow-y-auto border-l border-line bg-surface p-5 shadow-popover" ref="dialogPanel" role="dialog" aria-modal="true" aria-labelledby="class-title" data-cy="class-panel">
+  <!-- A window in the middle, as a visit opens (CheckoutDialog), not a side
+       panel: the calendar has no side panels any more. -->
+  <div class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 md:items-center md:p-6" @click.self="emit('close')">
+    <section class="flex max-h-[calc(100vh-24px)] w-full flex-col gap-3 overflow-y-auto rounded-t-[18px] bg-surface p-5 shadow-popover md:max-h-[calc(100vh-48px)] md:max-w-[560px] md:rounded-card md:p-6" ref="dialogPanel" role="dialog" aria-modal="true" aria-labelledby="class-title" data-cy="class-panel">
       <div class="flex items-start justify-between gap-2">
         <div>
           <p class="text-[12px] text-ink-muted">{{ t('Class', 'Clase') }}</p>
@@ -393,6 +395,6 @@ const toggle = 'h-[30px] rounded-ctl border px-2.5 text-[12px] font-semibold dis
           </div>
         </div>
       </template>
-    </aside>
+    </section>
   </div>
 </template>

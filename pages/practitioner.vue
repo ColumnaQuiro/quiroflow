@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import type { AppointmentPanelInputs } from '~/composables/useAppointmentPanelLoader'
+import { hoursKnownOn, practitionerWindowsOn, type BusinessHours } from '~/utils/businessHours'
+import { clickOpensPanel } from '~/utils/calendarView'
 import { orderTypes } from '~/utils/appointmentTypes'
 import { listingSummary, sideLettersFor, type Listings } from '~/utils/spinalListings'
 import type { NoShowRisk } from '~/utils/noShowRisk'
@@ -51,7 +53,7 @@ const supabase = useSupabaseClient()
 const logAccess = useAccessLog()
 const store = useAccountStore()
 const { timeZone: accountTimeZone } = useAccountTimeZone()
-const { scope, can } = usePermission()
+const { scope, can, restricted } = usePermission()
 const t = useT()
 
 const canSeeAll = computed(() => scope('calendar_scope') === 'all')
@@ -74,6 +76,18 @@ const loading = ref(true)
 // are not in it: they are the charting pane beside the list.
 const { load: loadPanel } = useAppointmentPanelLoader()
 const panelInputs = ref<AppointmentPanelInputs | null>(null)
+// The window's Salida proposes the next visit on the practitioner's own open
+// days and steps (accounts.calendar_flow_steps), as the calendar does.
+const clinicCal = useCalendarClinicSettings(computed(() => store.accountId))
+// Read on the client (localStorage): the e2e suite's pin for the side panel.
+const sidePanelPinned = ref(false)
+onMounted(() => (sidePanelPinned.value = clickOpensPanel()))
+function isOpenDayFor(day: Date): boolean {
+  const clinicHours = store.currentClinic?.business_hours as BusinessHours | null | undefined
+  const mine = (teamMembers.value.find((m) => m.id === panelInputs.value?.appointment.practitioner_id) as { business_hours?: BusinessHours | null } | undefined)?.business_hours ?? null
+  if (!hoursKnownOn(day, clinicHours, mine)) return true
+  return practitionerWindowsOn(day, clinicHours, mine).length > 0
+}
 
 function toDateKey(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -426,7 +440,7 @@ const headerMeta = computed(() => {
 // The appointment panel loads when first opened (Lazy*), and is fetched
 // while the browser is idle once the page is up, so opening one does not wait.
 onMounted(() => warmChunks(() => [
-  import('~/components/calendar/AppointmentPanel.vue'),
+  import('~/components/calendar/CheckoutDialog.vue'),
 ]))
 </script>
 
@@ -784,8 +798,9 @@ onMounted(() => warmChunks(() => [
       </main>
     </div>
 
+    <!-- The e2e suite pins the side panel (clickOpensPanel), as on the calendar. -->
     <LazyCalendarAppointmentPanel
-      v-if="panelInputs"
+      v-if="panelInputs && sidePanelPinned"
       :key="panelInputs.appointment.id"
       :appointment="panelInputs.appointment"
       :view="panelInputs.view"
@@ -800,6 +815,38 @@ onMounted(() => warmChunks(() => [
       @close="panelInputs = null"
       @changed="onPanelChanged"
       @book-next="navigateTo({ path: '/calendar', query: { patient: panelInputs!.appointment.patient_id } })"
+    />
+    <!-- The same window the calendar opens (canvas G1-G3), on La cita: what
+         the side panel showed here. Moving a visit is the calendar's, so its
+         Mover opens that visit there. -->
+    <LazyCalendarCheckoutDialog
+      v-else-if="panelInputs"
+      :key="panelInputs.appointment.id"
+      :appointment="panelInputs.appointment"
+      :panel="{
+        appointment: panelInputs.appointment,
+        view: panelInputs.view,
+        payment: panelInputs.payment,
+        priceCents: panelInputs.priceCents,
+        rooms,
+        appointmentTypes: appointmentTypes.filter((x) => !x.archived_at || x.id === panelInputs!.appointment.appointment_type_id),
+        teamMembers,
+        overrides: panelInputs.overrides,
+        activity: panelInputs.activity,
+      }"
+      initial-tab="cita"
+      :no-billing="!can('billing_access')"
+      :owes-cents="panelInputs.view.owesCents"
+      :stage="panelInputs.view.stage"
+      :flow-steps="clinicCal.settings.value.flowSteps"
+      :day-start-hour="8"
+      :day-end-hour="21"
+      :step-min="15"
+      :is-open-day="isOpenDayFor"
+      :read-only="restricted('calendar_read_only')"
+      @close="panelInputs = null"
+      @changed="onPanelChanged"
+      @reschedule="(id: string) => navigateTo({ path: '/calendar', query: { appointment: id } })"
     />
   </div>
 </template>

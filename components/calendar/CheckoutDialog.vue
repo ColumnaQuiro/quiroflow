@@ -7,7 +7,7 @@ import { findFreeSlots, firstClash, type Busy } from '../../utils/freeSlots'
 import type { VisitPayment } from '../../utils/visitPayment'
 import type { AppointmentTypeOverride } from '../../utils/appointmentOverrides'
 import type { BlockView } from './AppointmentBlock.vue'
-import type { PanelAppointment } from './AppointmentPanel.vue'
+import type { PanelActivityRow, PanelAppointment } from './AppointmentPanel.vue'
 
 /** What the "La cita" tab draws: the calendar's own panel props for this visit. */
 export interface CheckoutPanelProps {
@@ -19,6 +19,8 @@ export interface CheckoutPanelProps {
   appointmentTypes: { id: string; name: string; duration_minutes: number; color: string }[]
   teamMembers: { id: string; full_name: string; business_hours?: unknown }[]
   overrides: AppointmentTypeOverride[]
+  /** The visit's audit trail when the caller already has it (Mi día's loader). */
+  activity?: PanelActivityRow[]
 }
 
 // The visit's "salida": everything that happens between the patient standing
@@ -866,6 +868,7 @@ watch(tab, (now, before) => {
           :appointment-types="panel.appointmentTypes"
           :team-members="panel.teamMembers"
           :overrides="panel.overrides"
+          :activity="panel.activity"
           @close="emit('close')"
           @changed="emit('changed')"
           @reschedule="emit('reschedule', a.id)"

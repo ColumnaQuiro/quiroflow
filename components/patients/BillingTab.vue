@@ -2480,27 +2480,17 @@ async function useSession(purchase: PackagePurchaseRow, choice: LogSessionChoice
   }
 }
 
+// Deleting a bono asks what happens to the money paid towards it and the
+// sessions drawn from it (PatientsVoidBonoDialog, void_bono). A bare delete
+// used to leave both behind, unlinked: the money read as credit and the
+// sessions kept covering their visits for no bono.
+const voidingBono = ref<PackagePurchaseRow | null>(null)
 function deletePackagePurchase(purchase: PackagePurchaseRow) {
-  pendingAsk.value = {
-    title: t(`Delete ${purchase.package_name}?`, `¿Eliminar ${purchase.package_name}?`),
-    body: [
-      t("This can't be undone.", 'Esta acción no se puede deshacer.'),
-      ...(purchase.sessions_used > 0 ? [`${purchase.sessions_used} ${t('of', 'de')} ${purchase.sessions_total} ${t('sessions have already been used.', 'sesiones ya se han utilizado.')}`] : []),
-    ],
-    confirmLabel: t('Delete', 'Eliminar'),
-    tone: 'danger',
-    run: () => deletePackagePurchaseNow(purchase),
-  }
+  voidingBono.value = purchase
 }
-async function deletePackagePurchaseNow(purchase: PackagePurchaseRow) {
-  // Checked for a row as well: a policy refuses a delete by matching nothing
-  // rather than by erroring, and the bono then came back on the reload.
-  const { data: deleted, error } = await supabase.from('package_purchases').delete().eq('id', purchase.id).select('id')
-  if (error || !deleted?.length) {
-    showToast(t('This bono was not deleted. Try again, or check your role allows deleting bonos.', 'No se ha eliminado este bono. Inténtalo de nuevo, o comprueba que tu rol permite eliminar bonos.') + (error?.message ? ` (${error.message})` : ''), 'error')
-    return
-  }
-  await loadAll()
+async function onBonoVoided() {
+  voidingBono.value = null
+  await Promise.all([loadAll(), loadFacturas()])
 }
 
 // --- Package sharing: explicit, staff-managed beneficiaries (not inferred
@@ -3232,7 +3222,7 @@ const fieldId = useId()
                 <UiBtn v-if="canManagePackages" size="sm" variant="secondary" @click="toggleShares(p.id)">
                   {{ t('Share', 'Compartir') }}{{ shares[p.id]?.length ? ` (${shares[p.id].length})` : '' }}…
                 </UiBtn>
-                <UiIconBtn v-if="canManagePackages" icon="trash" tone="danger" class="ml-auto" :label="t('Delete', 'Eliminar')" @click="deletePackagePurchase(p)" />
+                <UiIconBtn v-if="canManagePackages" icon="trash" tone="danger" class="ml-auto" data-cy="bono-delete" :label="t('Delete', 'Eliminar')" @click="deletePackagePurchase(p)" />
               </template>
             </div>
 
@@ -3817,6 +3807,17 @@ const fieldId = useId()
     >
       <p v-for="(line, i) in pendingAsk.body" :key="i" class="text-[14px] leading-snug text-ink-700">{{ line }}</p>
     </UiConfirmDialog>
+
+    <PatientsVoidBonoDialog
+      v-if="voidingBono"
+      :bono="voidingBono"
+      :patient-id="patientId"
+      :candidates="purchases"
+      :can-change-payments="can('payments_allocate')"
+      :can-delete-payments="can('financials_edit_all') && can('payments_allocate')"
+      @done="onBonoVoided"
+      @cancel="voidingBono = null"
+    />
 
     <PatientsStripeCardModal
       v-if="showCardModal"

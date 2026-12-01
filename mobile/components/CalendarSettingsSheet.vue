@@ -14,7 +14,7 @@
 // database's guard refuses the write otherwise), as its own page.
 import { CALENDAR_FLOW_STEPS, type CalendarFlowStep } from '../../composables/useCalendarClinicSettings'
 import { STAGE_TONE, STAGE_TONE_CLASS } from '../../composables/useAppointmentStage'
-import { applyCalendarAvisos, type CalendarAviso, type CalendarSize, type CalendarViewPrefs } from '../../utils/calendarView'
+import { applyCalendarAvisos, type CalendarAviso, type CalendarMark, type CalendarSize, type CalendarViewPrefs } from '../../utils/calendarView'
 import type { StageFilter } from '../../utils/appointmentStage'
 import type { BlockView } from '../../components/calendar/AppointmentBlock.vue'
 
@@ -102,8 +102,7 @@ const previews = computed(() => samples.value.map((v) => applyCalendarAvisos(v, 
 
 // -- The flags --------------------------------------------------------------------
 const markHeader = computed(() => (compact.value ? t('Stripe', 'Raya') : t('Icon', 'Icono')))
-type AlwaysKey = 'owes' | 'stage' | 'bono' | 'redFlag'
-const always = computed<{ key: AlwaysKey; label: string }[]>(() => [
+const marks = computed<{ key: CalendarMark; label: string }[]>(() => [
   { key: 'owes', label: t('Owes money', 'Debe dinero') },
   { key: 'stage', label: t('Stage of the visit', 'Estado de la visita') },
   { key: 'bono', label: t('Bono and sessions', 'Bono y sesiones') },
@@ -115,6 +114,9 @@ const avisoLabel = computed<Record<CalendarAviso, string>>(() => ({
   bonoEnding: t('Bono ending', 'Bono por terminar'),
 }))
 const optionalTitle = computed(() => (compact.value ? t('Also as a stripe', 'También como raya') : props.view.size === 'wide' ? t('Also as an icon', 'También como icono') : t('Behind +N', 'Detrás de +N')))
+function toggleMark(k: CalendarMark) {
+  set({ marks: { ...props.view.marks, [k]: !props.view.marks[k] } })
+}
 function toggleAviso(k: CalendarAviso) {
   set({ avisos: { ...props.view.avisos, [k]: !props.view.avisos[k] } })
 }
@@ -216,21 +218,25 @@ const row = 'flex min-h-12 w-full items-center gap-2.5 border-b border-line-row 
             <p class="text-[12px] leading-snug text-ink-muted">{{ sizes.find((s) => s.key === view.size)?.note }}</p>
           </div>
 
-          <!-- Always shown -->
+          <!-- The main marks, each with its switch -->
           <div class="flex items-center px-4 pb-1.5 pt-5">
-            <span class="flex-1 text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted">{{ t('Always shown', 'Avisos siempre visibles') }}</span>
+            <span class="flex-1 text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted">{{ t('Main flags', 'Principales') }}</span>
             <span class="w-14 text-center text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted">{{ markHeader }}</span>
+            <span class="w-[52px]" aria-hidden="true" />
           </div>
           <ul data-cy="agenda-avisos-always">
-            <li v-for="a in always" :key="a.key" :class="row">
-              <span class="min-w-0 flex-1 truncate">{{ a.label }}</span>
-              <span class="flex w-14 justify-center" aria-hidden="true">
+            <li v-for="a in marks" :key="a.key" class="flex min-h-12 items-center gap-2.5 border-b border-line-row px-4" :data-cy="`agenda-mark-row-${a.key}`">
+              <span class="min-w-0 flex-1 truncate text-[14.5px]" :class="view.marks[a.key] ? 'text-ink-900' : 'text-ink-muted'">{{ a.label }}</span>
+              <span class="flex w-14 justify-center transition-opacity" :class="view.marks[a.key] ? '' : 'opacity-40'" aria-hidden="true">
                 <span v-if="compact && a.key !== 'redFlag'" class="h-1 w-5 rounded-sm" :class="a.key === 'owes' ? 'bg-danger-text' : a.key === 'bono' ? 'bg-brand' : STAGE_TONE_CLASS[STAGE_TONE.checkout]" />
                 <CalendarAlertChip v-else-if="a.key === 'owes'" kind="owes" text="30,00 €" :size="17" :label="a.label" />
                 <span v-else-if="a.key === 'stage'" class="inline-flex items-center rounded-full p-[3px]" :class="STAGE_TONE_CLASS[STAGE_TONE.checkout]"><CalendarStageIcon stage="checkout" /></span>
                 <CalendarAlertChip v-else-if="a.key === 'bono'" kind="bono" text="5/10" :size="17" :label="a.label" />
                 <CalendarAlertChip v-else kind="redFlag" :size="17" :label="a.label" />
               </span>
+              <button type="button" role="switch" :aria-checked="view.marks[a.key]" :aria-label="a.label" class="flex h-11 w-[52px] shrink-0 items-center justify-end" :data-cy="`agenda-mark-${a.key}`" @click="toggleMark(a.key)">
+                <span class="relative inline-flex h-[26px] w-11 items-center rounded-full transition-colors" :class="view.marks[a.key] ? 'bg-brand' : 'bg-toggle-off'" aria-hidden="true"><span class="inline-block h-5 w-5 transform rounded-full bg-white transition-transform" :class="view.marks[a.key] ? 'translate-x-[21px]' : 'translate-x-[3px]'" /></span>
+              </button>
             </li>
           </ul>
 

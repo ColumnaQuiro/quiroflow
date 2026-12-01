@@ -3,14 +3,14 @@ import type { BlockView } from './AppointmentBlock.vue'
 import type { DisplayKey } from './DisplayOptions.vue'
 import { STAGE_TONE, STAGE_TONE_CLASS } from '../../composables/useAppointmentStage'
 import { STAGE_FILTERS, type StageFilter } from '../../utils/appointmentStage'
-import { applyCalendarAvisos, defaultCalendarView, type CalendarAviso, type CalendarSize, type CalendarViewPrefs } from '../../utils/calendarView'
+import { applyCalendarAvisos, defaultCalendarView, type CalendarAviso, type CalendarMark, type CalendarSize, type CalendarViewPrefs } from '../../utils/calendarView'
 
 // "Ajustes del calendario": the calendar's gear, as one panel over the grid.
 //
 // Three columns, after the approved design (D1):
 //   1. Avisos en la cita (tu vista): a visit drawn at the chosen size, the
-//      flags that always show, and the ones this person can switch off and
-//      put in order.
+//      main marks (money, stage, bono, red flag), each with its switch, and
+//      the optional ones this person can switch off and put in order.
 //   2. Calendario (tu vista): the size, side by side or in rows, what a click
 //      opens, the now-line, the display switches, the month strip's marking
 //      and the day's counts under the grid.
@@ -50,7 +50,7 @@ const showClinic = computed(() => can('settings_access') && (can('clinic_config'
 const clinicSaving = ref(false)
 
 function set(patch: Partial<CalendarViewPrefs>) {
-  emit('update:modelValue', { ...props.modelValue, ...patch, avisos: { ...props.modelValue.avisos, ...(patch.avisos ?? {}) } })
+  emit('update:modelValue', { ...props.modelValue, ...patch, marks: { ...props.modelValue.marks, ...(patch.marks ?? {}) }, avisos: { ...props.modelValue.avisos, ...(patch.avisos ?? {}) } })
 }
 
 // --- Size ---
@@ -110,8 +110,7 @@ const previews = computed(() => samples.value.map((v) => applyCalendarAvisos(v, 
 
 // --- The flags ---
 const markHeader = computed(() => (compact.value ? t('Stripe', 'Raya') : t('Icon', 'Icono')))
-type AlwaysKey = 'owes' | 'stage' | 'bono' | 'redFlag'
-const always = computed<{ key: AlwaysKey; label: string }[]>(() => [
+const marks = computed<{ key: CalendarMark; label: string }[]>(() => [
   { key: 'owes', label: t('Owes money', 'Debe dinero') },
   { key: 'stage', label: t('Stage of the visit', 'Estado de la visita') },
   { key: 'bono', label: t('Bono and sessions', 'Bono y sesiones') },
@@ -125,10 +124,13 @@ const avisoLabel = computed<Record<CalendarAviso, string>>(() => ({
 const optionalTitle = computed(() => (compact.value ? t('Also as a stripe', 'También como raya') : t('Also, where they fit', 'También, si caben')))
 const optionalNote = computed(() =>
   compact.value
-    ? t('In this order, left to right, after the ones that always show.', 'En este orden, de izquierda a derecha, después de los que salen siempre.')
+    ? t('In this order, left to right, after the main ones.', 'En este orden, de izquierda a derecha, después de los principales.')
     : t('Where a visit has no room for all of them, the ones at the top stay. "Bono ending" turns the bono amber.', 'Si en una cita no caben todos, se quedan los de arriba. «Bono por terminar» pone el bono en ámbar.'),
 )
 
+function toggleMark(k: CalendarMark) {
+  set({ marks: { ...props.modelValue.marks, [k]: !props.modelValue.marks[k] } })
+}
 function toggleAviso(k: CalendarAviso) {
   set({ avisos: { ...props.modelValue.avisos, [k]: !props.modelValue.avisos[k] } })
 }
@@ -229,7 +231,7 @@ function resetView() {
               <h3 id="calendar-settings-avisos" class="text-[14px] font-[650] text-ink-900">{{ t('Flags on a visit', 'Avisos en la cita') }}</h3>
               <span class="rounded-pill bg-chip-bg px-[7px] py-[2px] text-[10.5px] font-semibold text-chip-text">{{ t('Your view', 'Tu vista') }}</span>
             </div>
-            <p class="mt-0.5 text-[12px] leading-snug text-ink-muted">{{ t('Drag to put them in order. The ones at the top always show; the ones below you can switch off.', 'Arrastra para ordenar. Los de arriba se ven siempre; los de abajo los puedes apagar.') }}</p>
+            <p class="mt-0.5 text-[12px] leading-snug text-ink-muted">{{ t('Switch off what you do not want on the calendar; the visit itself still shows it. Drag the ones below to put them in order.', 'Apaga lo que no quieras ver en el calendario; al abrir la cita sigue saliendo. Arrastra los de abajo para ordenarlos.') }}</p>
           </div>
 
           <div class="flex flex-col gap-2 rounded-card bg-surface-subtle px-3 pb-3 pt-2.5" data-cy="calendar-settings-preview">
@@ -248,15 +250,15 @@ function resetView() {
           </div>
 
           <div class="mt-1 flex items-center px-2">
-            <span class="flex-1 text-[10.5px] font-[650] uppercase tracking-[.07em] text-ink-muted">{{ t('Always shown', 'Siempre visibles') }}</span>
+            <span class="flex-1 text-[10.5px] font-[650] uppercase tracking-[.07em] text-ink-muted">{{ t('Main flags', 'Principales') }}</span>
             <span class="w-16 text-center text-[10.5px] font-[650] uppercase tracking-[.07em] text-ink-muted">{{ markHeader }}</span>
             <span class="w-7" aria-hidden="true" />
           </div>
-          <ul class="rounded-card border border-line p-1" data-cy="calendar-avisos-always">
-            <li v-for="a in always" :key="a.key" class="flex h-9 items-center gap-2 px-2 text-[13px] text-ink-700">
+          <ul class="rounded-card border border-line p-1" data-cy="calendar-avisos-always" :aria-label="t('Main flags', 'Principales')">
+            <li v-for="a in marks" :key="a.key" class="flex h-9 items-center gap-2 px-2 text-[13px] touch:h-11" :data-cy="`calendar-mark-row-${a.key}`">
               <span class="w-3" aria-hidden="true" />
-              <span class="min-w-0 flex-1 truncate font-medium">{{ a.label }}</span>
-              <span class="flex w-16 justify-center" aria-hidden="true">
+              <span class="min-w-0 flex-1 truncate font-medium" :class="modelValue.marks[a.key] ? 'text-ink-700' : 'text-ink-muted'">{{ a.label }}</span>
+              <span class="flex w-16 justify-center transition-opacity" :class="modelValue.marks[a.key] ? '' : 'opacity-40'" aria-hidden="true">
                 <template v-if="compact && a.key !== 'redFlag'">
                   <span
                     class="h-1 w-5 rounded-sm"
@@ -268,7 +270,19 @@ function resetView() {
                 <CalendarAlertChip v-else-if="a.key === 'bono'" kind="bono" text="5/10" :size="16" :label="a.label" />
                 <CalendarAlertChip v-else kind="redFlag" :size="16" :label="a.label" />
               </span>
-              <span class="w-7" aria-hidden="true" />
+              <button
+                type="button"
+                role="switch"
+                :aria-checked="modelValue.marks[a.key]"
+                :aria-label="a.label"
+                class="flex h-7 w-7 shrink-0 items-center justify-center"
+                :data-cy="`calendar-mark-${a.key}`"
+                @click="toggleMark(a.key)"
+              >
+                <span class="relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors" :class="modelValue.marks[a.key] ? 'bg-brand' : 'bg-toggle-off'" aria-hidden="true">
+                  <span class="inline-block h-3 w-3 transform rounded-full bg-white transition-transform" :class="modelValue.marks[a.key] ? 'translate-x-[14px]' : 'translate-x-0.5'" />
+                </span>
+              </button>
             </li>
           </ul>
 

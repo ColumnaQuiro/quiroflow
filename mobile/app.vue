@@ -25,17 +25,59 @@ onMounted(() => {
 // tap (keyboard now fully closed, button now settled) was what actually
 // worked. Skipping blur for any button/link/control lets its own click
 // handler run first, on an unmoved layout.
-function dismissKeyboardOnOutsideTap(e: PointerEvent) {
+//
+// It has to be a TAP, decided when the finger lifts, not on pointerdown.
+// Scrolling an Inbox thread to reread an earlier message while typing a
+// reply starts with exactly the same pointerdown on the messages as a tap
+// does, so blurring there closed the keyboard on every scroll. The browser
+// sends pointercancel when it takes a gesture over for scrolling, and a
+// finger that travelled more than a few pixels was a drag either way; only
+// a press that ends where it began closes the keyboard.
+const TAP_SLOP_PX = 10
+let pendingTap: { id: number, x: number, y: number } | null = null
+
+function focusedField(): HTMLElement | null {
   const active = document.activeElement as HTMLElement | null
-  if (!active || !['INPUT', 'TEXTAREA'].includes(active.tagName)) return
+  return active && ['INPUT', 'TEXTAREA'].includes(active.tagName) ? active : null
+}
+function movedTooFar(e: PointerEvent, tap: { x: number, y: number }) {
+  return Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > TAP_SLOP_PX
+}
+function onPointerDown(e: PointerEvent) {
+  // A second finger (a pinch) is not a tap either.
+  pendingTap = null
+  if (!e.isPrimary) return
+  const active = focusedField()
   const target = e.target as HTMLElement | null
-  if (!target) return
+  if (!active || !target) return
   if (target === active || active.contains(target)) return
   if (target.closest('button, a, [role="button"], input, textarea, select')) return
-  active.blur()
+  pendingTap = { id: e.pointerId, x: e.clientX, y: e.clientY }
 }
-onMounted(() => document.addEventListener('pointerdown', dismissKeyboardOnOutsideTap))
-onUnmounted(() => document.removeEventListener('pointerdown', dismissKeyboardOnOutsideTap))
+function onPointerMove(e: PointerEvent) {
+  if (pendingTap && e.pointerId === pendingTap.id && movedTooFar(e, pendingTap)) pendingTap = null
+}
+function onPointerUp(e: PointerEvent) {
+  const tap = pendingTap
+  pendingTap = null
+  if (!tap || e.pointerId !== tap.id || movedTooFar(e, tap)) return
+  focusedField()?.blur()
+}
+function onPointerCancel() {
+  pendingTap = null
+}
+onMounted(() => {
+  document.addEventListener('pointerdown', onPointerDown, { passive: true })
+  document.addEventListener('pointermove', onPointerMove, { passive: true })
+  document.addEventListener('pointerup', onPointerUp, { passive: true })
+  document.addEventListener('pointercancel', onPointerCancel, { passive: true })
+})
+onUnmounted(() => {
+  document.removeEventListener('pointerdown', onPointerDown)
+  document.removeEventListener('pointermove', onPointerMove)
+  document.removeEventListener('pointerup', onPointerUp)
+  document.removeEventListener('pointercancel', onPointerCancel)
+})
 </script>
 
 <template>

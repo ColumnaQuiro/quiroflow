@@ -176,4 +176,41 @@ describe('The one-screen checkout', () => {
       })
     })
   })
+
+  // The week of free times covers the quick case; "Elegir en el calendario"
+  // is the desk's old way: the window closes and the new-appointment panel
+  // opens on this patient, with the whole diary behind it to browse and click.
+  it('hands the next visit to the calendar to pick on the grid', () => {
+    cy.seedStaffAccount().then((account) => {
+      cy.task<{ id: string }>('db:createAppointmentType', { accountId: account.accountId, name: 'Ajuste', durationMinutes: 30, defaultPriceCents: 4500 }).then((type) => {
+        const startsAt = tenMinutesAgo()
+        seedVisit(account, null, 'Elige', 'Calendario', 10, 0, { appointmentTypeId: type.id, startsAt, checkedIn: true, checkedInAt: startsAt }).then(() => {
+          cy.login(account.email, account.password)
+          openSalida('Elige Calendario')
+          cy.get('[data-cy=checkout-dialog]').find('[data-cy=checkout-book-on-calendar]', { timeout: 15000 }).should('contain.text', 'Pick on the calendar').click()
+
+          cy.get('[data-cy=checkout-dialog]').should('not.exist')
+          cy.get('[data-cy=create-sheet]').should('be.visible').within(() => {
+            cy.get('[data-cy=create-patient-selected]').should('contain.text', 'Elige Calendario')
+            cy.get('[data-cy=create-patient-search]').should('not.exist')
+            cy.get('[data-cy=create-type][aria-checked=true]').should('contain.text', 'Ajuste')
+            cy.get('[data-cy=create-submit]').click()
+          })
+          cy.get('[data-cy=create-sheet]', { timeout: 20000 }).should('not.exist')
+
+          // "Reservar otra": several visits at times that follow no rule, the
+          // patient pinned again without searching for them.
+          cy.get('[data-cy=book-again]').should('contain.text', 'Booked for Elige Calendario')
+          cy.get('[data-cy=book-again-start]').click()
+          cy.get('[data-cy=book-again]').should('not.exist')
+          cy.get('[data-cy=booking-for]', { timeout: 15000 }).should('contain.text', 'Elige Calendario')
+          cy.get('[data-cy=new-appointment]').click()
+          cy.get('[data-cy=create-sheet]').should('be.visible').within(() => {
+            cy.get('[data-cy=create-patient-selected]').should('contain.text', 'Elige Calendario')
+            cy.get('[data-cy=create-type][aria-checked=true]').should('contain.text', 'Ajuste')
+          })
+        })
+      })
+    })
+  })
 })

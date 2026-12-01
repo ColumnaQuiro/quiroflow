@@ -60,7 +60,11 @@ const props = defineProps<{
   slotMinutes?: number
 }>()
 
-const emit = defineEmits<{ close: []; saved: [] }>()
+const emit = defineEmits<{
+  close: []
+  /** Who was booked, with what, so the calendar can offer "Reservar otra" on them. Nothing for a block. */
+  saved: [booked?: { patientId: string; practitionerId: string; appointmentTypeId: string }]
+}>()
 
 const supabase = useSupabaseClient()
 const store = useAccountStore()
@@ -726,7 +730,7 @@ async function book(requested: Date[]) {
   if (!patientId) return
   const starts = requested.filter((at) => !bookedHere.has(bookedKey(patientId, at)))
   if (!starts.length) {
-    emit('saved')
+    emit('saved', { patientId, practitionerId: practitionerId.value, appointmentTypeId: appointmentTypeId.value })
     return
   }
 
@@ -824,7 +828,7 @@ async function book(requested: Date[]) {
     }
   }
 
-  emit('saved')
+  emit('saved', { patientId, practitionerId: practitionerId.value, appointmentTypeId: appointmentTypeId.value })
 }
 
 function onKeydown(e: KeyboardEvent) {

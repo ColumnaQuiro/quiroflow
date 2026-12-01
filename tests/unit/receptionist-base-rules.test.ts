@@ -36,7 +36,8 @@ describe('Hand-over rules every clinic has', () => {
     const prompt = receptionistPromptText(buildPatientReplyPrompt(config, { ...base, sendsItself: true }))
     expect(prompt).toContain('# Stop and hand over to a person when')
     expect(prompt).toContain('New or worsening symptoms')
-    expect(prompt).toContain('call hand_over_to_colleague, then say your colleague will pick this up shortly')
+    expect(prompt).toContain('call hand_over_to_colleague, then tell them a colleague of yours will pick it up shortly')
+    expect(prompt).toContain('never "your colleague"')
     expect(prompt).not.toContain("This clinic's own rules")
   })
 

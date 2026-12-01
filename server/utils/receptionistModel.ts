@@ -126,6 +126,8 @@ export interface ReceptionistToolUse {
   name: string
   input: Record<string, unknown>
   ok: boolean
+  /** What the tool told the model when it refused (traceToolUses keeps only its kind). */
+  error?: string
 }
 
 /**
@@ -209,6 +211,7 @@ export function freeTimesLookup(
     // types she does (20 Nov 2026, matchChiropractor).
     const asked = typeof (input as { chiropractor?: unknown } | null)?.chiropractor === 'string' ? ((input as { chiropractor: string }).chiropractor).replace(/\s+/g, ' ').trim().slice(0, 80) : ''
     let withWhom: string | null = null
+    let askedId: string | null = null
     if (asked && !forName) {
       const found = await findChiropractor(calendarClient, accountId, asked)
       if ('error' in found) return { content: found.error, isError: true }
@@ -217,6 +220,7 @@ export function freeTimesLookup(
       chosen = hers
       whose = { ...whose, practitionerIds: [found.id] }
       withWhom = found.fullName
+      askedId = found.id
     }
 
     let calendar = await loadReceptionistCalendar(calendarClient, accountId, config, chosen, now, {
@@ -234,12 +238,37 @@ export function freeTimesLookup(
         maxTimesPerList: FREE_TIMES_MAX_TIMES,
       }, whose.practitionerIds, offeredTo)
     }
+    const span = `the ${query.days} day${query.days === 1 ? '' : 's'} from ${query.from}`
+    // Nothing to compute from is mostly not a calendar that failed: it is
+    // their own chiropractor not working any of those days (Monday, for one
+    // who works Tuesday to Thursday), or one no longer booked online. Told
+    // "the calendar could not be read", the model handed four patients to a
+    // person in ten days, one of whom waited about a hundred hours (21 Nov -
+    // 1 Dec 2026). Unasked-for narrowing is widened to the team, as the
+    // prompt's own list already is (loadPatientCalendar); a chiropractor they
+    // asked for, or the one a visit being moved stays with, is said plainly.
+    let widened = false
+    if (!calendar.availability && whose.practitionerIds && !withWhom && !moving) {
+      const team = await loadReceptionistCalendar(calendarClient, accountId, config, chosen, now, {
+        from: startOfLocalDate(query.from, timeZone),
+        days: query.days,
+        maxTimesPerList: FREE_TIMES_MAX_TIMES,
+      }, null, offeredTo)
+      if (team.availability) {
+        calendar = team
+        widened = true
+      }
+    }
     if (!calendar.availability) {
+      const ids = askedId ? [askedId] : whose.practitionerIds
+      const days = ids ? await workingDaysOf(calendarClient, accountId, ids) : null
+      if (days) return { content: `${days} Nothing is free with them in ${span}. Look up one of the days they work instead, or another chiropractor if the person would rather keep the day; never say the calendar could not be read.`, isError: true }
       return { content: 'The calendar could not be read. Do not offer a time: ask which days suit them and say your colleague will confirm an exact time shortly.', isError: true }
     }
-    const span = `the ${query.days} day${query.days === 1 ? '' : 's'} from ${query.from}`
+    const usualDays = widened && whose.practitionerIds ? await workingDaysOf(calendarClient, accountId, whose.practitionerIds) : null
+    const widenedNote = widened ? ` Their usual chiropractor has no hours on those days (a day off, or no longer booked online), so these are the rest of the team's: say they are with another chiropractor, and book with any_chiropractor true.${usualDays ? ` ${usualDays} If they would rather keep their own, look up one of those days.` : ''}` : ''
     return {
-      content: [`Free start times${forName ? ` for ${forName}` : ''}${withWhom ? ` with ${withWhom} only` : ''} for ${span}, in the clinic's local time. A day not listed has nothing free.${withWhom ? ` Book any of them with chiropractor "${withWhom}".` : ''}`, ...availabilityLists(calendar.availability, `in ${span}`)].join('\n\n'),
+      content: [`Free start times${forName ? ` for ${forName}` : ''}${withWhom ? ` with ${withWhom} only` : ''} for ${span}, in the clinic's local time. A day not listed has nothing free.${withWhom ? ` Book any of them with chiropractor "${withWhom}".` : ''}${widenedNote}`, ...availabilityLists(calendar.availability, `in ${span}`)].join('\n\n'),
       isError: false,
       source: {
         from: query.from,
@@ -804,7 +833,7 @@ async function runOnce(
         await (async (): Promise<Anthropic.ToolResultBlockParam> => {
         let result: { content: string; isError: boolean }
         if (use.name === 'book_appointment' && opts.book && mustHandOver) {
-          result = { content: 'Not booked: what they wrote in the clinic\'s form goes to the chiropractor first. Do not say anything is booked and do not offer times: tell them the chiropractor will write to them.', isError: true }
+          result = { content: 'Not booked: what they wrote in the clinic\'s form goes to the chiropractor first. Do not say anything is booked and do not offer times: tell them the chiropractor will write to them. Still answer anything else they asked that you can answer (a price, the address, the hours).', isError: true }
         } else if (use.name === 'book_appointment' && opts.book) {
           result = await opts.book(use.input).catch((err) => {
             console.error('[receptionist] book_appointment failed:', (err as Error)?.message ?? err)
@@ -901,7 +930,7 @@ async function runOnce(
         if (!result.isError && (use.name === 'book_appointment' || use.name === 'cancel_appointment' || use.name === 'give_visit_to')) {
           for (const t of clockTimes(JSON.stringify(use.input ?? {}))) done.add(t)
         }
-        toolUses.push({ name: use.name, input: (use.input ?? {}) as Record<string, unknown>, ok: !result.isError })
+        toolUses.push({ name: use.name, input: (use.input ?? {}) as Record<string, unknown>, ok: !result.isError, ...(result.isError ? { error: result.content } : {}) })
         // Told, so it does not write them again: they go out in front of its reply (withOfferLead).
         if (use.name === 'offer_times' && !result.isError && offerWords) result = { ...result, content: `${result.content} ${OFFER_LEAD_NOTE}` }
         return { type: 'tool_result', tool_use_id: use.id, content: result.content, is_error: result.isError }
@@ -924,4 +953,28 @@ const HAND_OVER: Anthropic.Tool = {
     required: ['reason'],
     additionalProperties: false,
   },
+}
+
+const WEEKDAYS: [string, string][] = [['mon', 'Monday'], ['tue', 'Tuesday'], ['wed', 'Wednesday'], ['thu', 'Thursday'], ['fri', 'Friday'], ['sat', 'Saturday'], ['sun', 'Sunday']]
+
+/**
+ * Which weekdays these chiropractors work, in a sentence for the model --
+ * "Natacha Felix works on Tuesday, Wednesday and Thursday." -- or that one can
+ * no longer be booked online. Null when it cannot be told (no hours set, a
+ * read that failed): then the calendar really is the unknown.
+ */
+async function workingDaysOf(client: SupabaseClient<Database>, accountId: string, ids: string[]): Promise<string | null> {
+  const { data, error } = await client.from('team_members').select('full_name, business_hours, online_booking_enabled').eq('account_id', accountId).in('id', ids)
+  if (error || !data?.length) return null
+  const lines = (data as { full_name: string | null; business_hours: Record<string, unknown> | null; online_booking_enabled: boolean | null }[]).map((m) => {
+    const name = m.full_name || 'Their chiropractor'
+    if (m.online_booking_enabled === false) return `${name} cannot be booked by you at the moment.`
+    const hours = m.business_hours ?? null
+    if (!hours) return null
+    const days = WEEKDAYS.filter(([key]) => Array.isArray(hours[key]) && (hours[key] as unknown[]).length > 0).map(([, day]) => day)
+    if (!days.length) return null
+    return `${name} works on ${days.length > 1 ? `${days.slice(0, -1).join(', ')} and ${days[days.length - 1]}` : days[0]}.`
+  })
+  if (lines.some((line) => line === null)) return null
+  return lines.join(' ')
 }

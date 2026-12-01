@@ -88,11 +88,12 @@ export async function resumeHeldReplies(supabase: any, opts: { url: string; secr
   const older = rows.filter((row) => newest.get(row.conversation_key)!.id !== row.id).map((row) => row.id)
   if (older.length) await supabase.from('receptionist_reply_traces').update({ resumed_at: now.toISOString(), resume_outcome: 'superseded' }).in('id', older).is('resumed_at', null)
 
-  const answering = await accountsAnsweringNow(supabase, [...new Set(rows.map((r) => r.account_id))], now)
+  const accountIds = [...new Set(rows.map((r) => r.account_id))]
+  const [answering, open] = await Promise.all([accountsAnsweringNow(supabase, accountIds, now), accountsOpenNow(supabase, accountIds, now)])
   const done: { key: string; outcome: string }[] = []
   for (const row of newest.values()) {
     try {
-      const outcome = await resumeOne(supabase, row, answering.has(row.account_id), opts)
+      const outcome = await resumeOne(supabase, row, answering.has(row.account_id), opts, open.has(row.account_id))
       if (outcome) done.push({ key: row.conversation_key, outcome })
     } catch (err) {
       console.error(`[receptionist] could not resume the held reply in ${row.conversation_key}:`, (err as Error)?.message ?? err)
@@ -108,6 +109,8 @@ async function resumeOne(
   row: HeldRow,
   answeringNow: boolean,
   opts: { url: string; secret: string },
+  // The clinic is open now: somebody from the team is about.
+  clinicOpen = false,
 ): Promise<string | null> {
   const leadId = row.kind === 'lead' ? row.conversation_key.replace(/^lead:/, '') : null
   const patientId = row.kind === 'patient' ? row.conversation_key : null
@@ -169,7 +172,17 @@ async function resumeOne(
   // Answering on its own now, and still switched on and paid for: answered
   // again from scratch, as if they had just written. Not a draft it chose
   // to leave: that would only be drafted again.
-  if (!unsentDraft && answeringNow && (await receptionistHandlesNewLeads(supabase, row.account_id))) {
+  // Held because somebody from the clinic was talking to them, with the
+  // clinic open: what they said was said to that person, so it is theirs to
+  // answer. Answered by the receptionist an hour later instead, it stepped
+  // into conversations a colleague was having -- "no encuentro ninguna cita
+  // tuya para mañana" to somebody a colleague had just booked -- and the
+  // colleague apologised for "el asistente virtual que se mete" (25 such
+  // replies in 21 conversations at one clinic, 21 Nov - 1 Dec 2026). Out of
+  // hours nobody is about, and the receptionist still answers: an MRI sent at
+  // 19:03 sat unanswered until morning when it did not (29 Oct 2026).
+  const theirConversation = row.outcome === 'held_person' && clinicOpen
+  if (!unsentDraft && !theirConversation && answeringNow && (await receptionistHandlesNewLeads(supabase, row.account_id))) {
     if (!(await settle('resent'))) return null
     const { error } = await supabase.rpc('dispatch_receptionist_reply', {
       p_url: opts.url,
@@ -189,6 +202,20 @@ async function resumeOne(
   const target: ReceptionistTarget = leadId ? { kind: 'lead', leadId, channel } : { kind: 'patient', patientId: patientId!, channel: channel === 'app' ? 'app' : 'whatsapp' }
   await announceHandover(supabase, row.account_id, target, name, unsentDraft ? UNSENT_DRAFT_REASON : UNANSWERED_AFTER_HOLD_REASON)
   return 'handed_over'
+}
+
+/** Accounts whose first clinic is open at `now` by its hours (clinicOpenAt); none without hours. */
+async function accountsOpenNow(supabase: any, accountIds: string[], now: Date): Promise<Set<string>> {
+  if (!accountIds.length) return new Set()
+  const { data: clinics } = await supabase.from('clinics').select('account_id, timezone, business_hours, created_at').in('account_id', accountIds).is('archived_at', null).order('created_at')
+  const seen = new Set<string>()
+  const open = new Set<string>()
+  for (const clinic of (clinics ?? []) as { account_id: string; timezone: string | null; business_hours: BusinessHours | null }[]) {
+    if (seen.has(clinic.account_id)) continue
+    seen.add(clinic.account_id)
+    if (clinicOpenAt(now, clinic.timezone, clinic.business_hours) === true) open.add(clinic.account_id)
+  }
+  return open
 }
 
 /** Accounts whose receptionist answers on its own at `now` (utils/receptionistAutoReply.ts). */

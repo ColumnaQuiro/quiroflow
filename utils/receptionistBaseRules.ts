@@ -175,6 +175,6 @@ export function escalationSection(clinicRules: { rule: string; action: string }[
     '# Stop and hand over to a person when',
     BASE_ESCALATIONS.map(line).join('\n'),
     clinicRules.length ? `This clinic's own rules, which come on top of those:\n${clinicRules.map(line).join('\n')}` : '',
-    `When one of these applies, ${sendsItself ? 'call hand_over_to_colleague, then ' : ''}say your colleague will pick this up shortly and stop.`,
+    `When one of these applies, ${sendsItself ? 'call hand_over_to_colleague, then ' : ''}tell them a colleague of yours will pick it up shortly -- "mi compañera", "my colleague", never "your colleague". Answer first whatever else they asked that you can answer from what you know (a price, the address, the hours); then stop. (Two leads who asked the price got only "mi compañera se pondrá en contacto contigo", 22 and 29 Nov 2026.)`,
   ].filter(Boolean).join('\n\n')
 }

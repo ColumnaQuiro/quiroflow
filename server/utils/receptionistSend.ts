@@ -1,4 +1,5 @@
 import type { H3Event } from 'h3'
+import { textLanguage } from '~/utils/receptionistLanguageCheck'
 import { sendInboxMessage, withChoiceLines } from '~/server/utils/inboxSend'
 import type { WhatsAppChoices } from '~/server/utils/whatsappSend'
 import { CANCELLATION_REASON_BUTTON, cancellationReasonRows, choiceLanguage } from '~/utils/cancellationReason'
@@ -34,9 +35,18 @@ export function reasonChoices(preferredLanguage: string | null | undefined): Wha
  * cancelling (ask_why_cancelled), the times it offers (offer_times), or
  * nothing.
  */
-export function replyChoices(run: { choices: 'cancellation_reason' | 'times' | null; offeredSlots: OfferedSlot[] }, preferredLanguage: string | null | undefined): WhatsAppChoices | null {
-  if (run.choices === 'cancellation_reason') return reasonChoices(preferredLanguage)
-  if (run.choices === 'times' && run.offeredSlots.length) return slotChoices(run.offeredSlots, choiceLanguage(preferredLanguage))
+export function replyChoices(
+  run: { choices: 'cancellation_reason' | 'times' | null; offeredSlots: OfferedSlot[] },
+  preferredLanguage: string | null | undefined,
+  // The words they go under: the buttons speak the reply's language. Spanish
+  // text went out with "• Another day" under it, from a record marked
+  // English; the patient tapped it and the rest of the conversation went on in
+  // English to somebody who writes Spanish (24 Nov 2026).
+  replyText?: string | null,
+): WhatsAppChoices | null {
+  const language = (replyText ? textLanguage(replyText) : null) ?? preferredLanguage
+  if (run.choices === 'cancellation_reason') return reasonChoices(language)
+  if (run.choices === 'times' && run.offeredSlots.length) return slotChoices(run.offeredSlots, choiceLanguage(language))
   return null
 }
 
@@ -77,6 +87,37 @@ export async function sendAsReceptionist(event: H3Event, service: any, accountId
   const sender = { supabase: service, teamMember: { account_id: accountId } } as unknown as Parameters<typeof sendInboxMessage>[1]
   const withChoices = choices?.rows.length && onWhatsApp ? { choices } : {}
   await sendInboxMessage(event, sender, target.kind === 'lead' ? { leadId: target.leadId, text, sentByAi: true, ...withChoices } : { patientId: target.patientId, text, sentByAi: true, ...withChoices })
+}
+
+/**
+ * The times of their own visits today that have already begun, as "HH:MM" in
+ * the clinic's time (offersPastTimeToday). A lead's, through the patient
+ * record it became. Read only when a reply names a past time today.
+ */
+async function ownVisitTimesToday(service: any, accountId: string, who: { patientId: string | null; leadId: string | null }, timeZone: string): Promise<string[]> {
+  let patientId = who.patientId
+  if (!patientId && who.leadId) {
+    const { data: lead } = await service.from('leads').select('patient_id').eq('id', who.leadId).eq('account_id', accountId).maybeSingle()
+    patientId = lead?.patient_id ?? null
+  }
+  if (!patientId) return []
+  const now = new Date()
+  const { data } = await service
+    .from('appointments')
+    .select('starts_at')
+    .eq('account_id', accountId)
+    .eq('patient_id', patientId)
+    .is('deleted_at', null)
+    .neq('status', 'cancelled')
+    .gt('starts_at', new Date(now.getTime() - 86_400_000).toISOString())
+    .lte('starts_at', now.toISOString())
+    .limit(10)
+  const day = (at: Date) => at.toLocaleDateString('en-CA', { timeZone })
+  const today = day(now)
+  return ((data ?? []) as { starts_at: string }[])
+    .map((a) => new Date(a.starts_at))
+    .filter((at) => day(at) === today)
+    .map((at) => at.toLocaleTimeString('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hour12: false }))
 }
 
 /**
@@ -143,7 +184,7 @@ export async function heldBackBeforeSending(
   timeZone: string,
   newestInboundAt: string | null = null,
 ): Promise<'person' | 'diary' | 'past_time' | 'newer_message' | null> {
-  if (offersPastTimeToday(text, new Date(), timeZone)) return 'past_time'
+  if (offersPastTimeToday(text, new Date(), timeZone) && offersPastTimeToday(text, new Date(), timeZone, await ownVisitTimesToday(service, accountId, who, timeZone))) return 'past_time'
 
   // A person's message: not the receptionist's, not a template or automation.
   const byPerson = (query: any) => query.eq('account_id', accountId).eq('direction', 'outbound').not('sent_by_ai', 'is', true).gt('created_at', readAt).limit(1)

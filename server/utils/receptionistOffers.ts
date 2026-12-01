@@ -322,7 +322,7 @@ async function checkOne(supabase: any, row: OfferRow, now: Date): Promise<string
     await supabase.from('leads').update({ ai_state: 'needs_human' }).eq('id', leadId).eq('account_id', row.account_id).in('ai_state', ['handling', 'none'])
     target = { kind: 'lead', leadId }
   } else {
-    await supabase.from('inbox_reply_drafts').upsert({ account_id: row.account_id, conversation_key: patientId, body: '-', drafted_through_at: acceptedAt, dismissed_at: at, handed_over_at: at })
+    await supabase.from('inbox_reply_drafts').upsert({ account_id: row.account_id, conversation_key: patientId, body: '-', drafted_through_at: acceptedAt, dismissed_at: at, handed_over_at: at, handover_lifts_on_reply: false })
     target = { kind: 'patient', patientId: patientId!, channel: app ? 'app' : 'whatsapp' }
   }
   await announceHandover(supabase, row.account_id, target, name, reason)

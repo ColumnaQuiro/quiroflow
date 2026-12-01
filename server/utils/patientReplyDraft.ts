@@ -10,7 +10,7 @@ import { recentImages, withImages, type StoredImage } from '~/server/utils/recep
 import { transcribeVoiceNotes } from '~/server/utils/voiceNoteTranscripts'
 import { historyLine, standingClockTimes, withDayMarks } from '~/utils/receptionistHistory'
 import { clinicDateOf } from '~/utils/clinicClock'
-import { autoReplyHeldBack, isNoReply, isNoReplyMessage, personActiveUntil, personRepliedSince, PERSON_ACTIVE_MINUTES, replyActed } from '~/utils/receptionistAutoReply'
+import { autoReplyHeldBack, handoverStillOpen, isNoReply, isNoReplyMessage, personActiveUntil, personRepliedSince, PERSON_ACTIVE_MINUTES, replyActed } from '~/utils/receptionistAutoReply'
 import { recordReply, type ReplyOutcome } from '~/server/utils/receptionistTrace'
 import { unmarkedPastVisits, loadBookedVisits, loadChangesWithoutComing, loadClinicDetails, loadFamilyAdults, loadPhoneSharers, loadOfferedTypes, loadTeamNames, loadPackagePrices, loadPatientCalendar, loadPatientPractitioners, loadTutorChildren, toConfig, toneWording, uniqueTypes, clinicTodayStart } from '~/server/utils/receptionist'
 import { freeTimesLookup, promptFreeTimes, receptionistFallbackModel, receptionistModelName, runReceptionistModel, type FreeTimesForWhom, type ReceptionistRun } from '~/server/utils/receptionistModel'
@@ -313,8 +313,8 @@ export async function draftPatientReply(
   const asTurns = turns.map((m) => ({ direction: m.direction, sentByAi: m.sent_by_ai === true, automated: m.automated === true, createdAt: m.created_at }))
   let handoverOpen = false
   if (opts.send) {
-    const { data: state } = await service.from('inbox_reply_drafts').select('handed_over_at').eq('account_id', accountId).eq('conversation_key', patientId).maybeSingle()
-    handoverOpen = Boolean(state?.handed_over_at) && !personRepliedSince(asTurns, state.handed_over_at)
+    const { data: state } = await service.from('inbox_reply_drafts').select('handed_over_at, handover_lifts_on_reply').eq('account_id', accountId).eq('conversation_key', patientId).maybeSingle()
+    handoverOpen = handoverStillOpen(asTurns, { handedOverAt: state?.handed_over_at ?? null, liftsOnReply: state?.handover_lifts_on_reply === true })
   }
   // A minor's record: nothing is sent to it (inboxSend refuses), so a reply
   // written to go out would fail at the last step and reach a person as an
@@ -338,7 +338,7 @@ export async function draftPatientReply(
   // model, which reads what it said.
   if (turns.slice(lastOutbound + 1).some((m) => m.direction === 'inbound' && isUnheardVoiceNote(m.media_type, m.transcript)) && newestInboundAt && (opts.store || opts.send)) {
     const now = new Date().toISOString()
-    await service.from('inbox_reply_drafts').upsert({ account_id: accountId, conversation_key: patientId, body: VOICE_NOTE_REPLY, drafted_through_at: newestInboundAt, dismissed_at: null, handed_over_at: sends ? now : null, created_at: now })
+    await service.from('inbox_reply_drafts').upsert({ account_id: accountId, conversation_key: patientId, body: VOICE_NOTE_REPLY, handover_lifts_on_reply: false, drafted_through_at: newestInboundAt, dismissed_at: null, handed_over_at: sends ? now : null, created_at: now })
     if (!sends || !opts.send || !channel) {
       await record('voice_note', null)
       return { status: 'drafted', draft: VOICE_NOTE_REPLY }
@@ -366,7 +366,7 @@ export async function draftPatientReply(
     if (handoverOpen) return leaveAlone()
     const now = new Date().toISOString()
     const reason = campaignReason(campaign)
-    await service.from('inbox_reply_drafts').upsert({ account_id: accountId, conversation_key: patientId, body: HANDED_OVER_REPLY, drafted_through_at: newestInboundAt, dismissed_at: null, handed_over_at: sends ? now : null, created_at: now })
+    await service.from('inbox_reply_drafts').upsert({ account_id: accountId, conversation_key: patientId, body: HANDED_OVER_REPLY, handover_lifts_on_reply: false, drafted_through_at: newestInboundAt, dismissed_at: null, handed_over_at: sends ? now : null, created_at: now })
     if (!sends || !opts.send || !channel) {
       await record('campaign', null)
       return { status: 'drafted', draft: HANDED_OVER_REPLY }
@@ -522,7 +522,7 @@ export async function draftPatientReply(
     // receptionist stays quiet here until somebody has answered.
     if (refused || !draft) {
       await record('refused', run, { handedOver: true })
-      await service.from('inbox_reply_drafts').upsert({ account_id: accountId, conversation_key: patientId, body: '-', drafted_through_at: newestInboundAt, dismissed_at: now, handed_over_at: now })
+      await service.from('inbox_reply_drafts').upsert({ account_id: accountId, conversation_key: patientId, body: '-', drafted_through_at: newestInboundAt, dismissed_at: now, handed_over_at: now, handover_lifts_on_reply: false })
       // And they are told so, unless a person is already writing to them:
       // handed over in silence, a lead who proposed a time at 19:49 heard
       // nothing until 9:27 the next morning (11 Nov 2026).
@@ -541,6 +541,9 @@ export async function draftPatientReply(
       drafted_through_at: newestInboundAt,
       dismissed_at: null,
       handed_over_at: handedOver ? now : null,
+      // A promise a colleague was told to keep waits on them only until the
+      // patient writes again (handoverStillOpen).
+      handover_lifts_on_reply: Boolean(handedOver) && run.checks.includes('promise_handed_over'),
       created_at: now,
     })
     // Not recorded, not sent: a reply it could not mark would be sent again.
@@ -557,7 +560,7 @@ export async function draftPatientReply(
     }
     if (heldBack === 'past_time') {
       await record('held_past_time', run, { handedOver: true })
-      await service.from('inbox_reply_drafts').update({ handed_over_at: now }).eq('account_id', accountId).eq('conversation_key', patientId)
+      await service.from('inbox_reply_drafts').update({ handed_over_at: now, handover_lifts_on_reply: true }).eq('account_id', accountId).eq('conversation_key', patientId)
       await announceHandover(service, accountId, target, name, PAST_TIME_REASON)
     }
     // A person is on it ('person', 'diary'): a draft for them, picked up again
@@ -567,7 +570,7 @@ export async function draftPatientReply(
     }
     if (heldBack) return { status: 'drafted', draft }
     try {
-      await sendAsReceptionist(opts.send.event, service, accountId, target, draft, replyChoices(run, patient.preferred_language))
+      await sendAsReceptionist(opts.send.event, service, accountId, target, draft, replyChoices(run, patient.preferred_language, draft))
     } catch (err) {
       // Refused (the window closed, "do not contact"...): it stays a waiting
       // draft, so a person still sees what it would have said -- and is told
@@ -575,7 +578,7 @@ export async function draftPatientReply(
       // for a reply already written (6 Nov 2026).
       console.error(`[receptionist] could not send to patient ${patientId}:`, (err as Error)?.message ?? err)
       await record('send_failed', run, { handedOver: true })
-      await service.from('inbox_reply_drafts').update({ handed_over_at: new Date().toISOString() }).eq('account_id', accountId).eq('conversation_key', patientId)
+      await service.from('inbox_reply_drafts').update({ handed_over_at: new Date().toISOString(), handover_lifts_on_reply: false }).eq('account_id', accountId).eq('conversation_key', patientId)
       await announceHandover(service, accountId, target, name, sendFailedReason(err))
       return { status: 'drafted', draft }
     }
@@ -599,7 +602,7 @@ export async function draftPatientReply(
     const handOverMinor = Boolean(opts.send) && minorsRecord && channel !== null && !handoverOpen
     const { error } = await service
       .from('inbox_reply_drafts')
-      .upsert({ account_id: accountId, conversation_key: patientId, body: draft.slice(0, 4000), drafted_through_at: newestInboundAt, dismissed_at: null, created_at: new Date().toISOString(), ...(handOverMinor ? { handed_over_at: new Date().toISOString() } : {}) })
+      .upsert({ account_id: accountId, conversation_key: patientId, body: draft.slice(0, 4000), drafted_through_at: newestInboundAt, dismissed_at: null, created_at: new Date().toISOString(), ...(handOverMinor ? { handed_over_at: new Date().toISOString(), handover_lifts_on_reply: false } : {}) })
     if (error) throw new Error(`could not store the draft: ${error.message}`)
     if (handOverMinor) await announceHandover(service, accountId, { kind: 'patient', patientId, channel: channel! }, patient.first_name ?? 'Paciente', MINOR_RECORD_REASON)
     // Held back although it may send on its own: a person is in the

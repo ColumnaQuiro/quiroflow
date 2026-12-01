@@ -69,6 +69,9 @@ export interface LadderInput {
   badgeText?: string
   /** The stage label as it will print, for sizing the pill. */
   pillText: string
+  /** The person switched the stage's pill off (the gear's main marks): no
+   *  pill, and its room goes to the name. The border still says the stage. */
+  hidePill?: boolean
   /** The patient's name as it will print. The name outranks the label, so
    *  the label gives way to its icon before the name would be cut. */
   nameText?: string
@@ -196,7 +199,7 @@ export function blockLadder(input: LadderInput): Ladder {
   const compact = input.height < (week && input.badgeText ? WEEK_BADGE_TWO_LINES_FROM_PX : COMPACT_BELOW_PX)
   // Completed needs no label: the muted fill already says so, and a pill on
   // every past visit is the noise this redesign exists to remove.
-  const pillHidden = input.stage === 'completed'
+  const pillHidden = input.stage === 'completed' || !!input.hidePill
   const badgeRoom = input.badgeText ? badgePx(input.badgeText) + GAP_PX : 0
 
   if (week) {
@@ -219,7 +222,7 @@ export function blockLadder(input: LadderInput): Ladder {
     const narrow = input.width < WEEK_NARROW_BELOW_PX
     const edgeTop = narrow && input.width < EDGE_TOP_BELOW_PX
     const badge: Ladder['badge'] = !input.badgeText ? 'none' : narrow ? (edgeTop ? 'edge-top' : 'edge') : compact ? 'name' : 'meta'
-    const pill: Ladder['pill'] = !narrow && IN_CLINIC_STAGES.has(input.stage) ? 'icon' : 'none'
+    const pill: Ladder['pill'] = !narrow && !input.hidePill && IN_CLINIC_STAGES.has(input.stage) ? 'icon' : 'none'
     const first = (input.firstName ?? '').trim()
     const last = (input.lastName ?? '').trim()
     const full = first && last ? `${first} ${last}` : first || last || input.nameText || ''

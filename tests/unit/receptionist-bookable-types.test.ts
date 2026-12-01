@@ -51,6 +51,15 @@ describe('What the prompt is told', () => {
     expect(text).toContain('Offer only these')
   })
 
+  // 1 Dec 2026: "para ti sería una Reactivación paciente de 45 minutos".
+  it('keeps the type names away from the patient, except a first visit and a report visit', () => {
+    const text = offeredTypesSection([{ name: 'Reactivación paciente', durationMinutes: 45, priceCents: 6000 }])
+    expect(text).toContain('Never write them to the patient')
+    expect(text).toContain('"la cita"')
+    expect(text).toContain('"la primera visita"')
+    expect(text).toContain('"la visita de informe"')
+  })
+
   it('says to offer no times when there is nothing to offer', () => {
     const text = offeredTypesSection([])
     expect(text).toContain('Do not offer times')

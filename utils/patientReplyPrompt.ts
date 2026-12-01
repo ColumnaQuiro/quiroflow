@@ -210,7 +210,10 @@ This person is a returning patient, not someone new. Never offer them a first vi
   } else if (opts.reactivationType && f.lastVisitAt && lapsed(f.lastVisitAt, opts.now ?? new Date())) {
     // Back after a long break with nothing left to use: the clinic's own
     // visit for that, not the type of a visit a year ago (a report, say).
-    lines.push(`Their last visit was more than ${LAPSED_MONTHS} months ago and they have no package to use. If they want an appointment, offer "${opts.reactivationType}" -- not the type of their last visit, and not a report visit.`)
+    // Its name is internal: "para ti sería una Reactivación paciente de 45
+    // minutos" told a patient on 1 Dec 2026 what the clinic calls him, not
+    // what he was booking.
+    lines.push(`Their last visit was more than ${LAPSED_MONTHS} months ago and they have no package to use. If they want an appointment, offer "${opts.reactivationType}" -- not the type of their last visit, and not a report visit. Never call it a reactivation to them: it is "la cita", with its length and price.`)
   }
   return lines.join('\n\n')
 }

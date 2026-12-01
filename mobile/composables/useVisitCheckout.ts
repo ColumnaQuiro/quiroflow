@@ -18,6 +18,14 @@ import { specialBonoPriceCents } from '../../utils/bonoSale'
 //     for this visit, so that bono is what opens selected; holding two or
 //     more, none is -- the front desk picks (utils/bonoOrder
 //     checkoutDefaultChoice, as on web);
+//   - extras: services and products charged with the visit (an adjustment
+//     given at a free report visit, a pillow sold at the desk), picked here
+//     and put on the visit's receipt when it is processed -- the web's quick
+//     checkout does the same (components/calendar/VisitCheckout.vue);
+//   - a visit that costs nothing (a report, a free first session) has a
+//     checkout too, until it is done, when the clinic has something to offer
+//     at it: a services catalogue or bonos. Without either it is as it was,
+//     "nothing to charge";
 //   - process(): does what is chosen. Nothing is written before it.
 //
 // Taking money completes the visit (useVisitCharging -> utils/completeVisit),
@@ -55,7 +63,7 @@ export function useVisitCheckout(opts: {
     can,
     onCompleted: () => opts.onCompleted?.(),
   })
-  const { activePackages, invoice, balanceDueCents, visitMissing, paymentRows, packageCoverage, appointmentIsUpcoming, saving, error, bonoTemplates, loadBonoTemplates, paymentMethods } = charging
+  const { activePackages, invoice, balanceDueCents, visitMissing, paymentRows, packageCoverage, appointmentIsUpcoming, saving, error, bonoTemplates, loadBonoTemplates, paymentMethods, services, canSellBono } = charging
 
   async function loadVisitPrice() {
     const appt = opts.appointment()
@@ -81,6 +89,9 @@ export function useVisitCheckout(opts: {
     billingOpen.value = true
     await loadVisitPrice()
     await charging.init()
+    // Whether a free visit has a bono to sell is whether the clinic has any:
+    // without one, "Sell a bono" would open on an empty list.
+    if (dueCents.value === 0 && canSellBono.value) await loadBonoTemplates()
     // The method the checkout opens on is the account's default (init sets it).
     checkoutMethod.value = paymentRows.value[0]?.method ?? 'cash'
     chargingReady.value = true
@@ -107,7 +118,31 @@ export function useVisitCheckout(opts: {
   // the visit added when Process is pressed -- useVisitCharging chargeVisit --
   // so it is quoted with it.
   const dueCents = computed(() => (invoice.value ? balanceDueCents.value + (visitMissing.value ? (visitPriceCents.value ?? 0) : 0) : (visitPriceCents.value ?? 0)))
-  const canTakeMoney = computed(() => can('payments_allocate') && dueCents.value > 0)
+
+  // Services and products charged with the visit, put on its receipt when it
+  // is processed. The same one can be added twice (two pillows).
+  const extraIds = ref<string[]>([])
+  const extras = computed(() => extraIds.value.map((id) => services.value.find((s) => s.id === id)).filter((s): s is NonNullable<typeof s> => !!s))
+  const extrasCents = computed(() => extras.value.reduce((n, s) => n + s.price_cents, 0))
+  /** What paying in money takes: the visit and whatever was added to it. */
+  const moneyCents = computed(() => dueCents.value + extrasCents.value)
+  const canAddService = computed(() => can('payments_allocate') && services.value.length > 0)
+  /** Adds a service to what is charged, which is then paid in money. */
+  function addExtra(id: string) {
+    if (!id) return
+    extraIds.value = [...extraIds.value, id]
+    pickCheckout('money')
+  }
+  function takeOffExtra(index: number) {
+    extraIds.value = extraIds.value.filter((_, i) => i !== index)
+  }
+  const canTakeMoney = computed(() => can('payments_allocate') && moneyCents.value > 0)
+
+  // A visit that costs nothing and is not done yet. It is offered a checkout
+  // only when the clinic has something to sell at it; a visit with no type
+  // costs nothing too, and at a clinic with neither it stays "nothing to charge".
+  const freeVisit = computed(() => dueCents.value === 0 && opts.appointment()?.status !== 'completed')
+  const freeVisitHasOffer = computed(() => canAddService.value || (canSellBono.value && bonoTemplates.value.length > 0))
   const checkoutOffered = computed(
     () =>
       chargingReady.value &&
@@ -119,7 +154,7 @@ export function useVisitCheckout(opts: {
           invoice.value?.status !== 'paid' &&
           invoice.value?.status !== 'void' &&
           !(appointmentIsUpcoming.value && !invoice.value) &&
-          (activePackages.value.length > 0 || canTakeMoney.value))),
+          (activePackages.value.length > 0 || (can('payments_allocate') && dueCents.value > 0) || (freeVisit.value && freeVisitHasOffer.value)))),
   )
 
   // 'money', 'sell', the id of the bono to draw from, or '' when nothing is
@@ -189,8 +224,8 @@ export function useVisitCheckout(opts: {
     if (checkoutChoice.value === 'sell') return sellTemplate.value ? t(`by selling ${sellTemplate.value.name}`, `vendiendo ${sellTemplate.value.name}`) : ''
     if (checkoutChoice.value === '') return ''
     // The method is the one ticked in the list just above; the button says the amount.
-    if (checkoutMethod.value === 'credit') return t(`${formatEur(dueCents.value)} from credit`, `${formatEur(dueCents.value)} con saldo a favor`)
-    return formatEur(dueCents.value)
+    if (checkoutMethod.value === 'credit') return t(`${formatEur(moneyCents.value)} from credit`, `${formatEur(moneyCents.value)} con saldo a favor`)
+    return formatEur(moneyCents.value)
   })
   const checkoutLabel = computed(() => {
     if (saving.value || processing.value) return t('Processing…', 'Procesando…')
@@ -201,7 +236,8 @@ export function useVisitCheckout(opts: {
         ? t(`Process · sell ${sellTemplate.value.name}, use 1 session`, `Procesar · vender ${sellTemplate.value.name} y usar 1 sesión`)
         : t('Process · choose a bono', 'Procesar · elige un bono')
     }
-    return t(`Process · charge ${formatEur(dueCents.value)}`, `Procesar · cobrar ${formatEur(dueCents.value)}`)
+    if (moneyCents.value === 0) return t('Process · add a service', 'Procesar · añade un servicio')
+    return t(`Process · charge ${formatEur(moneyCents.value)}`, `Procesar · cobrar ${formatEur(moneyCents.value)}`)
   })
 
   /** Does what is chosen. True when it went through. */
@@ -226,8 +262,16 @@ export function useVisitCheckout(opts: {
         await charging.usePackageSession(checkoutPackage.value)
         return !error.value
       }
+      // Raise the receipt if the visit has none, put the services picked on
+      // it, then pay what is due. A free visit's receipt is raised settled
+      // (and the visit completed); the services make it owed again until the
+      // payment lands -- the order the web's Cobro tab already follows.
       if (!invoice.value || visitMissing.value) await charging.chargeVisit()
       if (!invoice.value) return false
+      while (extraIds.value.length > 0) {
+        if (!(await charging.addService(extraIds.value[0]!))) return false
+        extraIds.value = extraIds.value.slice(1)
+      }
       if (balanceDueCents.value <= 0) return !error.value
       paymentRows.value = [{ method: checkoutMethod.value, amount: (balanceDueCents.value / 100).toFixed(2) }]
       await charging.recordPayment()
@@ -249,6 +293,12 @@ export function useVisitCheckout(opts: {
     processing,
     checkoutMethod,
     dueCents,
+    extras,
+    moneyCents,
+    canAddService,
+    addExtra,
+    takeOffExtra,
+    freeVisit,
     canTakeMoney,
     checkoutOffered,
     checkoutChoice,

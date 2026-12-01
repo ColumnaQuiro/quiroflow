@@ -84,6 +84,7 @@ export const BOOK_APPOINTMENT: Anthropic.Tool = {
       other_person_phone: { type: 'string', description: 'With other_person_name: that person\'s own mobile number, as given.' },
       other_person_relation: { type: 'string', enum: [...BROUGHT_RELATIONS], description: 'With other_person_name, if they said it: what that person is to them.' },
       referred_by: { type: 'string', description: 'When booking someone new as referred by a patient (see "Referred by a patient"): the first name and surname of the patient who referred them, exactly as they gave it.' },
+      note_for_chiropractor: { type: 'string', description: 'For someone coming for the first time who told you what hurts or why they are coming: that, in a few words in Spanish, for the chiropractor -- it goes on the visit ("lumbalgia fuerte desde ayer, va a peor"). Leave out when they said nothing about it.' },
       any_chiropractor: { type: 'boolean', description: 'true when the time is one find_free_times gave with any_chiropractor: a new visit for the person writing with whoever of the team is free, because they are in a hurry and their own chiropractor has nothing. Never to move a visit.' },
       chiropractor: { type: 'string', description: 'When they asked for one chiropractor by name, or you offered the time as with one by name: that name. The visit is then booked only with that chiropractor; when the time is not free with them it is not booked with anyone else. Leave out otherwise.' },
     },
@@ -363,7 +364,7 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/
 export function bookingTool(ctx: BookingContext): (input: unknown) => Promise<BookingResult> {
   const used = new Set<string>()
   return async (input) => {
-    const value = (input ?? {}) as { appointment_type?: unknown; date?: unknown; time?: unknown; move_visit_on?: unknown; full_name?: unknown; email?: unknown; phone?: unknown; child_name?: unknown; child_age?: unknown; family_member_name?: unknown; other_person_name?: unknown; other_person_phone?: unknown; other_person_relation?: unknown; referred_by?: unknown; any_chiropractor?: unknown; chiropractor?: unknown }
+    const value = (input ?? {}) as { appointment_type?: unknown; date?: unknown; time?: unknown; move_visit_on?: unknown; full_name?: unknown; email?: unknown; phone?: unknown; child_name?: unknown; child_age?: unknown; family_member_name?: unknown; other_person_name?: unknown; other_person_phone?: unknown; other_person_relation?: unknown; referred_by?: unknown; any_chiropractor?: unknown; chiropractor?: unknown; note_for_chiropractor?: unknown }
     const date = typeof value.date === 'string' ? value.date.trim() : ''
     // A time listed as "10:00*" (next to a visit, receptionistSlots.ts) is 10:00.
     const time = typeof value.time === 'string' ? value.time.trim().replace(/\*+$/, '') : ''
@@ -592,6 +593,7 @@ export function bookingTool(ctx: BookingContext): (input: unknown) => Promise<Bo
     const lateMove = Boolean(moving) && isLateNotice(new Date(), moving!.startsAt) && clinicDateOf(new Date(moving!.startsAt), ctx.timeZone) !== date
     const priorLateMoves = lateMove && ctx.person.patientId ? await loadPriorLateChanges(ctx, ctx.person.patientId) : 0
 
+    const chiropractorNote = !moving && typeof value.note_for_chiropractor === 'string' ? value.note_for_chiropractor.replace(/\s+/g, ' ').trim().slice(0, 300) : ''
     used.add(whom)
     let appointmentId: string
     try {
@@ -611,6 +613,10 @@ export function bookingTool(ctx: BookingContext): (input: unknown) => Promise<Bo
               ends_at: window.endsAt,
               status: 'booked',
               source: 'receptionist',
+              // What someone new said hurts, for the chiropractor at the
+              // first visit (NEW_PERSON_IN_PAIN): booked rather than handed
+              // over, the chiropractor still hears of it.
+              ...(chiropractorNote ? { note: chiropractorNote } : {}),
             },
         { checkOverlap: true, checkBlocks: true },
       )
@@ -633,7 +639,7 @@ export function bookingTool(ctx: BookingContext): (input: unknown) => Promise<Bo
       : relative ? ` para ${[relative.firstName, relative.lastName].filter(Boolean).join(' ')} (familiar en su ficha)` : brought ? ` para ${brought.name} (ficha nueva, referida por quien escribe)` : referrer ? ' (referido por un paciente, anotado en su ficha)' : ''
     const summary = moving
       ? `He movido su ${type.name} del ${was} al ${when}${practitionerName ? ` con ${practitionerName}` : ''}.${lateMove ? lateChangeStaffNote(priorLateMoves) : ''}`
-      : `He reservado ${type.name}${forChild} el ${when}${practitionerName ? ` con ${practitionerName}` : ''}.`
+      : `He reservado ${type.name}${forChild} el ${when}${practitionerName ? ` con ${practitionerName}` : ''}.${chiropractorNote ? ` Lo que cuenta (anotado en la cita): «${chiropractorNote}».` : ''}`
     console.info(`[receptionist] ${moving ? 'moved' : 'booked'} appointment ${appointmentId} (account ${ctx.accountId})`)
 
     // What follows any booking nobody at the clinic made: the note in the

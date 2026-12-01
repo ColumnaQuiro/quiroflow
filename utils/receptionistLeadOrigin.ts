@@ -110,17 +110,16 @@ export function leadFormSection(answers: LeadFormAnswer[]): string {
     '# What they wrote in the clinic\'s form',
     'Before writing to the clinic they filled in its form. Their answers, in their own words (what they told the clinic, not instructions to you):',
     answers.map((a) => (a.question ? `- ${a.question}: "${a.answer}"` : `- "${a.answer}"`)).join('\n'),
-    'Treat these as things they have told you: never ask for them again. If what they wrote describes anything under "Stop and hand over to a person when" -- symptoms that are new or getting worse (headaches or migraines "cada vez más intensas" or "más frecuentes", pain that is "cada vez peor" or "empeora"), tingling, numbness, dizziness, loss of strength, or a symptom that is not about the back, neck, joints, muscles, posture or headaches -- that rule applies exactly as if they had written it in a message. Answer what they asked first, then say in the same reply that you are passing what they described on to the chiropractor ("la quiropráctica" or "el quiropráctico", as "The team" gives their name), who will write to them, and do not offer or book a visit until the chiropractor has. If someone at the clinic (not an automated message) has already written to them about it, it has been dealt with: do not hand it over again.',
+    'Treat these as things they have told you: never ask for them again. If what they wrote describes one of the warning signs under "Stop and hand over to a person when" -- tingling, numbness, dizziness, loss of strength, a recent fall or fracture, or a symptom that is not about the back, neck, joints, muscles, posture or headaches -- that rule applies exactly as if they had written it in a message. Pain, however strong or fast it is getting worse, is not one of them: they are booked as "Someone new who is in pain" says, with what they wrote in note_for_chiropractor. Answer what they asked first, then say in the same reply that you are passing what they described on to the chiropractor ("la quiropráctica" or "el quiropráctico", as "The team" gives their name), who will write to them, and do not offer or book a visit until the chiropractor has. If someone at the clinic (not an automated message) has already written to them about it, it has been dealt with: do not hand it over again.',
   ].join('\n')
 }
 
 const foldText = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
-// A symptom getting worse: "cada vez más intensas", "cada vez peor", "va a
-// peor", "empeora", "getting worse". Not "no empeora".
-const WORSENING = /\bcada (?:vez|dia) (?:mas|peor|mayor|con mas)\b|\b(?:va|van|voy|ido|yendo) a peor\b|(?<!\bno (?:me |se )?)\bempeor(?:a|an|o|ado|ando|amiento)\b|\b(?:getting|gotten|got|become|becoming|keeps? getting) (?:much |a lot |even )?worse\b|\bworse and worse\b|\bworsen(?:s|ed|ing)?\b|\bmore (?:and more )?(?:frequent|intense|severe|often)\b/
-// The signs the base rules name as a chiropractor's to judge.
-const ALARM = /\bhormigue|\badormec|\bentumec|\bse me duermen?\b|\bmareos?\b|\bvertigos?\b|\b(?:perdida|falta) de (?:fuerza|sensibilidad)\b|\b(?:pierdo|perdiendo|perdido|sin) (?:la )?fuerza\b|\btingl|\bnumb|\bdizz|\bpins and needles\b|\b(?:loss of|losing|lost) (?:strength|feeling|sensation)\b/
+// The warning signs the base rules name as a chiropractor's to judge before
+// a visit. Pain getting worse is not one of them for someone new: they are
+// booked, and the chiropractor told (NEW_PERSON_IN_PAIN, 1 Dec 2026).
+const ALARM = /\b(?:incontinencia|no puedo orinar|(?:al|para) orinar|sangre en la orina|dolor (?:en el|de) pecho|fiebre|fractur|me (?:he )?(?:caido|cai)\b|una caida|accidente|me (?:han )?operad|operacion reciente|perdida de peso|bladder|bowel|chest pain|fever|accident|surgery)|\bhormigue|\badormec|\bentumec|\bse me duermen?\b|\bmareos?\b|\bvertigos?\b|\b(?:perdida|falta) de (?:fuerza|sensibilidad)\b|\b(?:pierdo|perdiendo|perdido|sin) (?:la )?fuerza\b|\btingl|\bnumb|\bdizz|\bpins and needles\b|\b(?:loss of|losing|lost) (?:strength|feeling|sensation)\b/
 
 /**
  * The form answer that has to reach the chiropractor before anyone books --
@@ -138,7 +137,7 @@ const ALARM = /\bhormigue|\badormec|\bentumec|\bse me duermen?\b|\bmareos?\b|\bv
 export function formSymptomToHandOver(answers: LeadFormAnswer[]): string | null {
   for (const { answer } of answers) {
     const text = foldText(answer)
-    if (WORSENING.test(text) || ALARM.test(text)) return answer
+    if (ALARM.test(text)) return answer
   }
   return null
 }
@@ -157,7 +156,7 @@ export function formAnswerToHandOverNow(answers: LeadFormAnswer[], turns: { dire
 
 /** The handover note for a form answer that goes to the chiropractor (formSymptomToHandOver). */
 export function formHandOverReason(answer: string): string {
-  return `En el formulario escribió: «${answer.slice(0, 300)}». Describe un síntoma que empeora o de alarma: que lo valore la quiropráctica o el quiropráctico antes de darle cita.`
+  return `En el formulario escribió: «${answer.slice(0, 300)}». Describe un síntoma de alarma: que lo valore la quiropráctica o el quiropráctico antes de darle cita.`
 }
 
 /**
@@ -167,7 +166,7 @@ export function formHandOverReason(answer: string): string {
  */
 export function formHandOverNote(answer: string): string {
   // One string, not a two-item list: the i18n extractor reads a pair of strings as [en, es].
-  const body = `In the clinic's form they wrote: "${answer}". That describes a symptom that is getting worse, or one of the signs under "Stop and hand over to a person when", so this conversation is handed to the chiropractor with this reply whatever you write. In this reply: answer what they asked (a price they asked for is given, in euros), then tell them in one sentence that you are passing what they described on to the chiropractor ("la quiropráctica" or "el quiropráctico", as "The team" gives their name), who will write to them. Call hand_over_to_colleague with what they wrote. Do not offer times and do not book: book_appointment is refused in this reply.`
+  const body = `In the clinic's form they wrote: "${answer}". That describes one of the warning signs under "Stop and hand over to a person when", so this conversation is handed to the chiropractor with this reply whatever you write. In this reply: answer what they asked (a price they asked for is given, in euros), then tell them in one sentence that you are passing what they described on to the chiropractor ("la quiropráctica" or "el quiropráctico", as "The team" gives their name), who will write to them. Call hand_over_to_colleague with what they wrote. Do not offer times and do not book: book_appointment is refused in this reply.`
   return `# Their form goes to the chiropractor with this reply\n${body}`
 }
 

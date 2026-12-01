@@ -89,3 +89,33 @@ describe('Buttons speak the reply\'s language', () => {
     expect(replyChoices(run, 'en', 'Siento que no puedas venir. ¿Me cuentas por qué no puedes venir a tu cita?')).toEqual(replyChoices(run, 'es'))
   })
 })
+
+describe('Someone new in pain is booked, the chiropractor told', async () => {
+  // 21 Nov - 1 Dec 2026: of seven new people who wrote in pain asking to come
+  // ("lumbalgia terrible, la cita más cercana"), one was booked. The clinic
+  // owner's decision on 1 Dec: book them; only warning signs wait.
+  const { BASE_ESCALATIONS, NEW_PERSON_IN_PAIN, escalationSection } = await import('../../utils/receptionistBaseRules')
+
+  it('books pain however bad, over any rule that would hand it over', () => {
+    expect(NEW_PERSON_IN_PAIN).toContain('however strong, recent, long-standing or fast it is getting worse')
+    expect(NEW_PERSON_IN_PAIN).toContain('This overrides any rule above or among the clinic\'s own')
+    expect(NEW_PERSON_IN_PAIN).toContain('note_for_chiropractor')
+    expect(NEW_PERSON_IN_PAIN).toContain('never send them to A&E')
+  })
+
+  it('still hands warning signs over, in anyone', () => {
+    for (const sign of ['tingling', 'numbness between the legs', 'chest pain', 'fever', 'fracture', 'sudden very severe headache']) expect(BASE_ESCALATIONS[0]!.rule).toContain(sign)
+    // Worse pain in someone already under care still goes to the chiropractor.
+    expect(BASE_ESCALATIONS[0]!.rule).toContain('in someone already coming to the clinic, new or worsening symptoms')
+  })
+
+  it('comes after the clinic\'s own rules, so it is the last word on them', () => {
+    const section = escalationSection([{ rule: 'Si el motivo no aparece en la lista o tienes dudas', action: 'pásalo a un quiropráctico' }], true)
+    expect(section.indexOf('# Someone new who is in pain')).toBeGreaterThan(section.indexOf('Si el motivo no aparece'))
+  })
+
+  it('offers the note to the booking tool', async () => {
+    const { BOOK_APPOINTMENT } = await import('../../server/utils/receptionistBooking')
+    expect(JSON.stringify(BOOK_APPOINTMENT.input_schema)).toContain('note_for_chiropractor')
+  })
+})

@@ -22,10 +22,25 @@ export interface BaseRule {
 /** Who the chiropractor is, said in the patient's language, whatever their gender. */
 const CHIROPRACTOR = 'the chiropractor who sees them ("la quiropráctica" or "el quiropráctico", as "The team" gives their name)'
 
+/**
+ * Someone who has never been, writing because something hurts, is booked.
+ *
+ * Until 1 Dec 2026 "new or worsening symptoms" handed them to the
+ * chiropractor instead, and so did a clinic's "if the reason is not on the
+ * list, or you are unsure, pass it on". Of seven new people in ten days who
+ * wrote in pain asking to come -- "lumbalgia terrible, la cita más cercana",
+ * "dolor de espalda, hoy o mañana" -- one was booked, hours later, and
+ * cancelled; two more were told to consider A&E. The first visit IS the
+ * chiropractor's assessment. The clinic owner's decision: book them, and tell
+ * the chiropractor what they described; only the warning signs above wait
+ * for the chiropractor.
+ */
+export const NEW_PERSON_IN_PAIN = '# Someone new who is in pain\nFor someone who has never been to the clinic, pain in the back, neck, shoulders, joints or muscles, sciatica, a contracture, or headaches and migraines -- however strong, recent, long-standing or fast it is getting worse, and even when they call it urgent -- is the reason they are coming, not a reason to hand over. This overrides any rule above or among the clinic\'s own that would hand it over (pain getting worse, a condition you are not sure the clinic treats, wanting the chiropractor to see it first). Book their first visit, offering the soonest times, and put what they described, in a few words, in note_for_chiropractor. Say in one sentence that the chiropractor will look at it at the visit. Give no medical advice and never send them to A&E, a doctor or a pharmacy. Only the warning signs in the first rule go to the chiropractor before a visit.'
+
 /** Situations every clinic hands to a person, before the clinic's own. */
 export const BASE_ESCALATIONS: BaseRule[] = [
   {
-    rule: 'New or worsening symptoms (dizziness, vertigo, tingling, numbness, loss of strength, "me duele mucho más"); they say they are going to a doctor, A&E or a specialist, or having tests; or a symptom that is not about the back, neck, joints, muscles, posture or headaches (urinary or bowel problems, chest pain, fever, unexplained weight loss)',
+    rule: 'Warning signs, in anyone (someone new too): tingling, numbness or pins and needles, loss of strength, dizziness or vertigo, trouble passing water or controlling the bladder or bowel, numbness between the legs, chest pain, fever, unexplained weight loss, a fall, accident or fracture in the last weeks, a sudden very severe headache, an operation in the last weeks; they say they are going to a doctor, A&E or a specialist, or having tests; or a symptom that is not about the back, neck, joints, muscles, posture or headaches. And, in someone already coming to the clinic, new or worsening symptoms ("me duele mucho más")',
     // Gastroenteritis given as the reason to cancel matched "bowel problems"
     // word for word (3 Nov 2026); it is a reason not to come, not a symptom.
     action: `Hand it to ${CHIROPRACTOR}. Give no medical advice and do not answer it with a visit. If they also ask to cancel or move a visit, do it as usual and say the chiropractor will know and will write to them. A passing illness they give only as the reason they cannot come (gastroenteritis, flu, a cold, a sick child) is not one of these: cancel or move the visit as usual and wish them well.`,
@@ -176,5 +191,6 @@ export function escalationSection(clinicRules: { rule: string; action: string }[
     BASE_ESCALATIONS.map(line).join('\n'),
     clinicRules.length ? `This clinic's own rules, which come on top of those:\n${clinicRules.map(line).join('\n')}` : '',
     `When one of these applies, ${sendsItself ? 'call hand_over_to_colleague, then ' : ''}tell them a colleague of yours will pick it up shortly -- "mi compañera", "my colleague", never "your colleague". Answer first whatever else they asked that you can answer from what you know (a price, the address, the hours); then stop. (Two leads who asked the price got only "mi compañera se pondrá en contacto contigo", 22 and 29 Nov 2026.)`,
+    NEW_PERSON_IN_PAIN,
   ].filter(Boolean).join('\n\n')
 }

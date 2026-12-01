@@ -33,6 +33,15 @@ function reminderDaysLabel(days: number) {
 const emailReminderSubject = ref('')
 const emailReminderBody = ref('')
 
+// The WhatsApp template each message is sent with, chosen in Settings >
+// WhatsApp. Read here only to warn: WhatsApp lets a business start a
+// conversation with an approved template and nothing else, so with the
+// channel ticked and no template the sender skips WhatsApp without a word
+// (server/utils/appointmentNotifications.ts). The cron still claims each
+// visit, so nothing retries either: one clinic sent no reminder for a week,
+// with both switches on, before anyone noticed.
+const whatsappTemplate = ref<Record<'confirmation' | 'reminder', string>>({ confirmation: '', reminder: '' })
+
 const { showToast } = useToast()
 const loading = ref(true)
 const saving = ref(false)
@@ -42,7 +51,7 @@ async function load() {
   const { data } = await supabase
     .from('accounts')
     .select(
-      'appointment_confirmation_enabled, appointment_confirmation_channels, email_confirmation_subject, email_confirmation_body, appointment_reminder_enabled, appointment_reminder_channels, appointment_reminder_days_before, email_reminder_subject, email_reminder_body',
+      'appointment_confirmation_enabled, appointment_confirmation_channels, email_confirmation_subject, email_confirmation_body, appointment_reminder_enabled, appointment_reminder_channels, appointment_reminder_days_before, email_reminder_subject, email_reminder_body, whatsapp_confirmation_template_name, whatsapp_reminder_template_name',
     )
     .eq('id', store.accountId!)
     .maybeSingle()
@@ -55,6 +64,10 @@ async function load() {
   reminderDaysBefore.value = clampReminderDays(data?.appointment_reminder_days_before)
   emailReminderSubject.value = data?.email_reminder_subject ?? ''
   emailReminderBody.value = data?.email_reminder_body ?? ''
+  whatsappTemplate.value = {
+    confirmation: data?.whatsapp_confirmation_template_name?.trim() ?? '',
+    reminder: data?.whatsapp_reminder_template_name?.trim() ?? '',
+  }
   loading.value = false
 }
 onMounted(load)
@@ -108,6 +121,14 @@ const CHANNELS = computed<{ key: Channel; label: string }[]>(() => [
 ])
 function toggled(list: string[], key: Channel) {
   return list.includes(key) ? list.filter((c) => c !== key) : [...list, key]
+}
+// What goes out by WhatsApp for this message without a template: nothing.
+// 'nothing' when WhatsApp is the only channel ticked, so the message is not
+// sent at all; 'whatsapp' when email or the app still carry it.
+function missingTemplate(key: string): 'nothing' | 'whatsapp' | null {
+  const channels = key === 'confirmation' ? confirmationChannels.value : reminderChannels.value
+  if (!channels.includes('whatsapp') || whatsappTemplate.value[key as 'confirmation' | 'reminder']) return null
+  return channels.some((c) => c !== 'whatsapp') ? 'whatsapp' : 'nothing'
 }
 
 // Every field appointmentNotifications.mergeText fills in -- the old page
@@ -229,6 +250,14 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
                       {{ c.label }}
                     </button>
                   </div>
+                  <p v-if="missingTemplate(m.key)" role="alert" class="rounded-ctl bg-warning-bg px-3 py-2.5 text-[13px] font-semibold leading-snug text-warning-text" data-cy="messages-whatsapp-no-template" :data-missing="missingTemplate(m.key)">
+                    {{
+                      missingTemplate(m.key) === 'nothing'
+                        ? t('No WhatsApp template is chosen for this message, so it is not being sent to anyone. Choose one in', 'No hay ninguna plantilla de WhatsApp elegida para este mensaje, así que no se le está enviando a nadie. Elígela en')
+                        : t('No WhatsApp template is chosen for this message, so it is not going out by WhatsApp. Choose one in', 'No hay ninguna plantilla de WhatsApp elegida para este mensaje, así que no sale por WhatsApp. Elígela en')
+                    }}
+                    <NuxtLink to="/settings/whatsapp" data-cy="messages-whatsapp-no-template-link" class="underline">{{ t('Settings › WhatsApp', 'Ajustes › WhatsApp') }}</NuxtLink>.
+                  </p>
                   <span class="text-[12.5px] leading-snug text-ink-muted">
                     {{ t('The app only reaches patients who have it, so it adds to WhatsApp and email rather than replacing them. WhatsApp templates are chosen in', 'La app solo llega a quien la tiene, así que se suma a WhatsApp y al correo en lugar de sustituirlos. Las plantillas de WhatsApp se eligen en') }}
                     <NuxtLink to="/settings/whatsapp" class="font-semibold text-brand-text hover:underline">WhatsApp</NuxtLink>.

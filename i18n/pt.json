@@ -12088,6 +12088,9 @@
   "Or sign in here": "Ou inicie sessão aqui",
   "This link has expired": "Este link expirou",
   "This link is no longer valid": "Este link já não é válido",
-  "If you already confirmed your email, just sign in. If not, sign in and ask for a new confirmation email.": "Se já confirmou o seu e-mail, basta iniciar sessão. Se não, tente entrar e peça um novo e-mail de confirmação."
+  "If you already confirmed your email, just sign in. If not, sign in and ask for a new confirmation email.": "Se já confirmou o seu e-mail, basta iniciar sessão. Se não, tente entrar e peça um novo e-mail de confirmação.",
+  "Open it, then come back here: you'll be signed in.": "Abra-o e volte aqui: entrará diretamente.",
+  "I've confirmed it, sign me in": "Já confirmei, entrar",
+  "Your email isn't confirmed yet. Open the link we sent you, then come back.": "O seu e-mail ainda não está confirmado. Abra o link que lhe enviámos e volte."
  }
 }

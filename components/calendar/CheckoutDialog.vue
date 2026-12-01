@@ -528,6 +528,10 @@ async function run(book: boolean) {
   }
 }
 
+// On the window, not the overlay: the window opens with focus still on the
+// calendar block that was clicked, so a listener on the overlay never heard it.
+onMounted(() => window.addEventListener('keydown', onKeydown))
+onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 function onKeydown(e: KeyboardEvent) {
   if (e.key !== 'Escape') return
   // Escape steps back out of a view before it closes the window.
@@ -537,8 +541,9 @@ function onKeydown(e: KeyboardEvent) {
 
 // -- Views inside the window: the salida, cancelling, the detailed charge --
 const view = ref<'main' | 'cancel' | 'billing'>('main')
-// As the panel: a booked visit, by someone who may change the calendar.
-const canCancel = computed(() => a.value.status === 'booked' && !props.readOnly)
+// As the panel: a booked visit, by someone who may change the calendar. Not
+// one just charged in this window: it is done now, whatever the prop says.
+const canCancel = computed(() => a.value.status === 'booked' && !props.readOnly && !charged.value)
 // CancelStep reads the names as strings.
 const cancelAppointment = computed(() => ({
   id: a.value.id,
@@ -558,6 +563,12 @@ function onCancelled() {
 // The quick checkout read the receipt when it mounted: after the detailed
 // charge has changed it, it is drawn again from scratch.
 const checkoutKey = ref(0)
+// Paid in the detailed charge: back on the salida it reads "Cobrada", not
+// "nothing to charge", and the buttons stop offering to charge it.
+function onBillingCompleted() {
+  charged.value = true
+  emit('changed')
+}
 function backFromBilling() {
   checkoutKey.value++
   view.value = 'main'
@@ -565,7 +576,7 @@ function backFromBilling() {
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 md:items-center md:p-6" data-cy="checkout-dialog" @click.self="emit('close')" @keydown="onKeydown">
+  <div class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 md:items-center md:p-6" data-cy="checkout-dialog" @click.self="emit('close')">
     <section
       role="dialog"
       aria-modal="true"
@@ -631,7 +642,7 @@ function backFromBilling() {
             :patient-id="a.patient_id"
             :appointment-type-name="a.appointment_types?.name ?? undefined"
             :appointment-type-price-cents="a.appointment_types?.default_price_cents ?? undefined"
-            @completed="emit('changed')"
+            @completed="onBillingCompleted"
           />
         </div>
       </div>

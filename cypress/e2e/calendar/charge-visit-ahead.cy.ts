@@ -71,7 +71,8 @@ describe('Charging a visit ahead', () => {
             cy.get('[data-cy=checkout-dialog-cancel]').click()
           })
           // Taken at the desk, not through Stripe: given back, and said so.
-          cy.get('[data-cy=cancel-prepaid]', { timeout: 15000 }).should('contain', 'They paid 45,00 € ahead.').and('not.contain', 'by card')
+          // formatEur puts a no-break space before the €.
+          cy.get('[data-cy=cancel-prepaid]', { timeout: 15000 }).should('contain', 'They paid 45,00 € ahead.').and('not.contain', 'by card')
           cy.get('[data-cy=cancel-prepaid-refund]').click()
           cy.get('[data-cy=confirm-cancel]').click()
           cy.get('[data-cy=cancel-sheet]', { timeout: 20000 }).should('not.exist')

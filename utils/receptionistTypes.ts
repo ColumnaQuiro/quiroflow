@@ -601,7 +601,13 @@ export function offeredTypesSection(offeredTypes: PromptType[], adOnly: PromptTy
     adOnly.length
       ? `The clinic also has a first-visit offer, which is NOT for everyone:\n${adOnly.map(line).join('\n')}\nDo not mention it, and do not ask how they found the clinic: give them the regular first-visit price. Only if they say themselves that they came from one of the clinic's ads${opts.referralVisit ? '' : ' or were recommended'} -- or whatever else the clinic knowledge says qualifies -- offer it, as an offer the clinic has right now ("ahora mismo tenemos una oferta de primera visita por Y €"), never as "because you came from our ad".`
       : '',
-    `Offer only these, by these names. If the patient wants something that is not on this list, do not offer a time for it: say your colleague will arrange it.`,
+    `Offer only these. If the patient wants something that is not on this list, do not offer a time for it: say your colleague will arrange it.`,
+    // The names are the clinic's labels for its diary. "Para ti sería una
+    // Reactivación paciente de 45 minutos" (1 Dec 2026) told a patient how
+    // the clinic files him; "Oferta Primera visita", "Revisión Quiropractica"
+    // read the same way. A first visit and a report visit are the two a
+    // patient already knows by name, from the ad and from the chiropractor.
+    `These names are the clinic's own labels, for booking and for notes to your colleagues. Never write them to the patient. Call it "la cita" or "la sesión" and give its length and price ("la cita sería de 45 minutos y cuesta 60 €"). Only two kinds keep a name with the patient, in plain words: a first visit, of any of its types ("la primera visita"), and a report visit ("la visita de informe"). If they ask what the visit includes, explain it from the clinic knowledge.`,
   ]
     .filter(Boolean)
     .join('\n\n')

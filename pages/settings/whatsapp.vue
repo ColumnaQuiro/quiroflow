@@ -36,6 +36,11 @@ const staffNotifyTemplateName = ref('')
 const newLeadNotifyTemplateName = ref('')
 const newLeadNotifyTemplateLanguage = ref('es')
 const staffNotifyTemplateLanguage = ref('es')
+// Whether Settings > Messages sends the confirmation and the reminder by
+// WhatsApp (switched on, WhatsApp ticked). Then an empty template here is not
+// a choice but a gap: the sender skips WhatsApp without a word, and the cron
+// claims every visit anyway, so nothing is ever retried.
+const sentByWhatsApp = ref<Record<string, boolean>>({})
 
 const { showToast } = useToast()
 const loading = ref(true)
@@ -143,7 +148,7 @@ async function load() {
   const { data } = await supabase
     .from('accounts')
     .select(
-      'whatsapp_phone_number_id, whatsapp_business_account_id, whatsapp_business_app_since, whatsapp_confirmation_template_name, whatsapp_confirmation_template_language, whatsapp_recall_template_name, whatsapp_recall_template_language, whatsapp_reminder_template_name, whatsapp_reminder_template_language, whatsapp_invoice_template_name, whatsapp_invoice_template_language, online_booking_notify_whatsapp_template_name, online_booking_notify_whatsapp_template_language, new_lead_notify_whatsapp_template_name, new_lead_notify_whatsapp_template_language',
+      'whatsapp_phone_number_id, whatsapp_business_account_id, whatsapp_business_app_since, whatsapp_confirmation_template_name, whatsapp_confirmation_template_language, whatsapp_recall_template_name, whatsapp_recall_template_language, whatsapp_reminder_template_name, whatsapp_reminder_template_language, whatsapp_invoice_template_name, whatsapp_invoice_template_language, online_booking_notify_whatsapp_template_name, online_booking_notify_whatsapp_template_language, new_lead_notify_whatsapp_template_name, new_lead_notify_whatsapp_template_language, appointment_confirmation_enabled, appointment_confirmation_channels, appointment_reminder_enabled, appointment_reminder_channels',
     )
     .eq('id', store.accountId!)
     .maybeSingle()
@@ -178,6 +183,10 @@ async function load() {
   newLeadNotifyTemplateName.value = data?.new_lead_notify_whatsapp_template_name ?? ''
   newLeadNotifyTemplateLanguage.value = data?.new_lead_notify_whatsapp_template_language ?? 'es'
   staffNotifyTemplateLanguage.value = data?.online_booking_notify_whatsapp_template_language ?? 'es'
+  sentByWhatsApp.value = {
+    confirmation: !!data?.appointment_confirmation_enabled && (data?.appointment_confirmation_channels ?? []).includes('whatsapp'),
+    reminder: !!data?.appointment_reminder_enabled && (data?.appointment_reminder_channels ?? []).includes('whatsapp'),
+  }
   loading.value = false
 
   if (hasStoredToken.value && businessAccountId.value) loadTemplates()
@@ -532,6 +541,9 @@ async function save() {
                     <input :value="u.name.value" type="text" placeholder="template_name" autocapitalize="off" spellcheck="false" @input="typeTemplateName(u, $event)" :aria-label="t(`${u.title}: template name`, `${u.title}: nombre de la plantilla`)" data-cy="whatsapp-template-name" :class="[inputClass, 'min-w-0 flex-1 font-mono text-[13px]']" />
                     <input v-model="u.lang.value" type="text" placeholder="es" :aria-label="t(`${u.title}: language`, `${u.title}: idioma`)" :class="[inputClass, 'w-16 text-center']" />
                   </div>
+                  <p v-if="sentByWhatsApp[u.key] && !u.name.value.trim()" role="alert" class="text-[12.5px] font-semibold leading-snug text-warning-text" data-cy="whatsapp-use-needed">
+                    {{ t('Messages sends this by WhatsApp, so until a template is chosen here it is not sent by WhatsApp at all.', 'En Mensajes se envía por WhatsApp, así que hasta que elijas aquí una plantilla no se envía por WhatsApp.') }}
+                  </p>
                   <p v-if="templateBody(u.name.value, u.lang.value)" class="line-clamp-2 text-[12.5px] leading-snug text-ink-500">“{{ templateBody(u.name.value, u.lang.value) }}”</p>
                   <p v-if="chosenInReview(u)" class="text-[12.5px] font-semibold leading-snug text-warning-text" data-cy="whatsapp-use-in-review">
                     {{ t(`This template is not approved at Meta right now (${reviewLabel(chosenInReview(u)!.status)}), so this message may not be sent until it is.`, `Esta plantilla no está aprobada en Meta ahora mismo (${reviewLabel(chosenInReview(u)!.status)}), así que puede que este mensaje no se envíe hasta que lo esté.`) }}

@@ -91,25 +91,32 @@ const modes = computed(() => [
         </span>
       </div>
     </div>
-    <!-- The icons a block draws, in the colours it draws them: the € dot in
-         particular says nothing on its own, and week view shows it instead
-         of the amount. -->
+    <!-- The alerts a block draws (AlertChip), as it draws them. The € dot is
+         week view's and narrow columns' stand-in for the owes chip. -->
     <ul class="mt-3 space-y-1.5 text-ink-600" data-cy="calendar-icon-key">
       <li class="flex items-center gap-2">
-        <span class="flex w-4 shrink-0 justify-center"><span class="flex h-[13px] w-[13px] items-center justify-center rounded-full bg-danger-text text-[11px] font-bold text-danger-on" aria-hidden="true">€</span></span>
+        <span class="flex w-12 shrink-0 justify-center"><CalendarAlertChip kind="owes" text="30,00 €" :size="16" :label="t('Owes money', 'Debe dinero')" /></span>
         {{ t('Owes money (the whole balance)', 'Debe dinero (todo su saldo)') }}
       </li>
       <li class="flex items-center gap-2">
-        <span class="flex w-4 shrink-0 justify-center text-ink-500"><CalendarBlockIcon kind="noNext" /></span>
+        <span class="flex w-12 shrink-0 justify-center"><CalendarAlertChip kind="bono" text="5/10" :size="16" :label="t('Bono', 'Bono')" /></span>
+        {{ t('Bono: sessions left of the total', 'Bono: sesiones que quedan del total') }}
+      </li>
+      <li class="flex items-center gap-2">
+        <span class="flex w-12 shrink-0 justify-center"><CalendarAlertChip kind="bonoEnding" text="1/10" :size="16" :label="t('Bono ending', 'Bono por terminar')" /></span>
+        {{ t('Bono on its last session', 'Bono en su última sesión') }}
+      </li>
+      <li class="flex items-center gap-2">
+        <span class="flex w-12 shrink-0 justify-center"><CalendarAlertChip kind="noNext" :size="16" :label="t('No next visit booked', 'Sin próxima cita reservada')" /></span>
         {{ t('No next visit booked', 'Sin próxima cita reservada') }}
       </li>
       <li class="flex items-center gap-2">
-        <span class="flex w-4 shrink-0 justify-center text-danger-text"><CalendarRedFlagIcon :label="t('Red flags', 'Señales rojas')" /></span>
+        <span class="flex w-12 shrink-0 justify-center"><CalendarAlertChip kind="redFlag" :size="16" :label="t('Red flags', 'Señales rojas')" /></span>
         {{ t('Red flags on the record', 'Señales rojas en la ficha') }}
       </li>
       <li class="flex items-center gap-2">
-        <span class="flex w-4 shrink-0 justify-center text-warning-text"><CalendarBlockIcon kind="forms" /></span>
-        {{ t('Forms not completed', 'Formularios sin completar') }}
+        <span class="flex w-12 shrink-0 justify-center"><CalendarAlertChip kind="forms" text="2" :size="16" :label="t('Forms not completed', 'Formularios sin completar')" /></span>
+        {{ t('Forms not completed (how many)', 'Formularios sin completar (cuántos)') }}
       </li>
     </ul>
   </div>

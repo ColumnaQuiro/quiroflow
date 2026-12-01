@@ -21,6 +21,7 @@ export type ReplyOutcome =
   | 'send_failed'
   | 'voice_note'
   | 'minor'
+  | 'campaign'
 
 export interface ReplyRecord {
   accountId: string

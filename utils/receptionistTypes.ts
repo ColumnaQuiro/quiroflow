@@ -269,7 +269,7 @@ export function someoneTheyBringSection(opts: { types: PromptType[]; referred: b
   const list = opts.types.length ? quotedTypes(opts.types) : 'none -- your colleague arranges it'
   return [
     `# Someone new they bring\nThey may want a first visit for someone who has not been to the clinic -- their partner, a relative, a friend -- instead of or as well as for themselves. That person is then a new patient, referred by the person writing: the visit is in that person's own name, and they get the confirmation on their own phone.${opts.referred ? '' : ' The person writing has not been to the clinic themselves, so the referral visit and its price are not for that person: offer only what is listed here.'}`,
-    `- Ask that person's first name and surname(s) and their mobile number, together, once. Offer them: ${list}.`,
+    `- Ask that person's first name and surname(s) and their mobile number, together, once -- only what you do not have yet. Offer them: ${list}. If they asked when there is time, offer times in the same reply as that question: the mobile is needed to book, not to show times.`,
     opts.canBook
       ? `- To book it, call book_appointment with other_person_name, other_person_phone and, if they said it, other_person_relation (what that person is to them). If it says that person may already be on file, do as it says.`
       : `- When they pick a time, say your colleague will confirm it.`,
@@ -323,7 +323,11 @@ export function minorsSection(opts: { forNewChild: PromptType[]; forReturningChi
   const probable = opts.children.filter((c) => c.linked === false).map(line)
   return [
     `# Appointments for their children\nThe person writing may want an appointment for their son or daughter rather than for themselves. The child is then the patient, and the person writing is the child's tutor (legal guardian), who gets the confirmation and the reminders. Everything above about prices, types and first visits is about the person writing; for their child, use this section.`,
-    `- If it is not clear who the appointment is for, ask. If it is for a child and you do not have them yet, ask the child's first name and surname and their age.`,
+    // "Es para mi hijo, ¿qué tardes tenéis?" got three questions in three
+    // replies -- name and age, "¿me confirmas que tiene 60?", then his mobile
+    // -- and not one time, and the mother gave up (1 Dec 2026).
+    `- If it is not clear who the appointment is for, ask. If it is for a son or daughter you do not have yet, ask everything you need in ONE message: their first name and surname(s), their age${opts.bringsSomeone ? ` and, in case they are ${MINOR_AGE} or over, their mobile` : ''}. Never spread these over several replies.`,
+    `- The age they give is the answer, whatever it is -- a son of 60 is an adult son: never ask them to confirm it. Once you know who it is for and their age, that same reply offers times: never send another reply that only asks something.`,
     `- Under ${MINOR_AGE}, for a child who has not been to the clinic yet, offer only: ${list(opts.forNewChild)}. For a child who has been: ${list(opts.forReturningChild)}. A child who has been is seen by their own practitioner, not necessarily the one the person writing sees: look up their free times with find_free_times and for_name set to the child's name, and offer those. When they want several children seen, offer times next to each other, and book each child in turn.`,
     `- ${MINOR_AGE} or over: an adult, not a child -- see "Appointments for an adult in their family" if it is there; otherwise ${opts.bringsSomeone ? 'see "Someone new they bring"' : `ask that person's first name and surname, offer times, and ${opts.sendsItself ? 'call hand_over_to_colleague with the name and the time they accepted' : 'say your colleague will confirm it'}`}. Never tell them that person has to write to the clinic themselves.`,
     opts.canBook ? `- To book it, call book_appointment with child_name and child_age as well: the visit is then in the child's name, with the person writing as their tutor. Moving or cancelling a child's visit is your colleague's: hand those over.` : '',

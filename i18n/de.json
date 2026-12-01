@@ -1785,7 +1785,9 @@
   "1 payment of {0} was made for this bono. Where does it go?": "Für dieses Paket wurde 1 Zahlung über {0} geleistet. Wohin damit?",
   "{0} payments, {1} in all, were made for this bono. Where do they go?": "Für dieses Paket wurden {0} Zahlungen geleistet, insgesamt {1}. Wohin damit?",
   "{0} sessions were used from this bono. What happens to them?": "{0} Sitzungen dieses Pakets wurden genutzt. Was passiert mit ihnen?",
-  "Imported sessions with no visit on its counter: {0}. They go with the bono.": "Importierte Sitzungen ohne Behandlung auf dem Zähler: {0}. Sie gehen mit dem Paket."
+  "Imported sessions with no visit on its counter: {0}. They go with the bono.": "Importierte Sitzungen ohne Behandlung auf dem Zähler: {0}. Sie gehen mit dem Paket.",
+  "More than one person at your clinic has {0}, so we cannot tell which record is yours. Ask the clinic to link your account.": "In Ihrer Praxis haben mehrere Personen {0}, daher wissen wir nicht, welche Akte Ihre ist. Bitten Sie die Praxis, Ihr Konto zu verknüpfen.",
+  "Your account is created, but your clinic doesn't have {0} on your record. Ask them to add it, then tap Try again.": "Ihr Konto ist erstellt, aber Ihre Praxis hat {0} nicht in Ihrer Akte. Bitten Sie darum, sie hinzuzufügen, und tippen Sie dann auf Erneut versuchen."
  },
  "s": {
   "1 visit charged and not paid yet (does not stop the close):": "1 Termin abgerechnet und noch nicht bezahlt (verhindert den Abschluss nicht):",
@@ -12080,6 +12082,12 @@
   "This visit has no price. Add what is charged at it, or sell a bono with “Sell bono”.": "Dieser Termin hat keinen Preis. Füge hinzu, was berechnet wird, oder verkaufe ein Paket mit „Paket verkaufen“.",
   "Bono: sessions left of the total": "Paket: verbleibende Sitzungen vom Gesamt",
   "Bono on its last session": "Paket in der letzten Sitzung",
-  "Forms not completed (how many)": "Nicht ausgefüllte Formulare (wie viele)"
+  "Forms not completed (how many)": "Nicht ausgefüllte Formulare (wie viele)",
+  "Your email is confirmed": "Ihre E-Mail-Adresse ist bestätigt",
+  "Go back to the app (or the page where you signed up) and sign in with your email and password.": "Gehen Sie zurück zur App (oder zur Seite, auf der Sie sich registriert haben) und melden Sie sich mit Ihrer E-Mail-Adresse und Ihrem Passwort an.",
+  "Or sign in here": "Oder hier anmelden",
+  "This link has expired": "Dieser Link ist abgelaufen",
+  "This link is no longer valid": "Dieser Link ist nicht mehr gültig",
+  "If you already confirmed your email, just sign in. If not, sign in and ask for a new confirmation email.": "Wenn Sie Ihre E-Mail-Adresse bereits bestätigt haben, melden Sie sich einfach an. Wenn nicht, versuchen Sie sich anzumelden und fordern Sie eine neue Bestätigungs-E-Mail an."
  }
 }

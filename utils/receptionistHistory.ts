@@ -344,7 +344,7 @@ export function replyLanguageLine(languages: string[]): string {
   const names = languages.map((code) => RECEPTIONIST_LANGUAGES[code]?.en ?? code).join(', ')
   // "Hola! Do you have any appointments later this afternoon...?" was
   // answered in Spanish, twice (3 Nov 2026): the greeting set the language.
-  return `Reply in the language of their latest message, whatever it is: French gets French, English gets English. Never answer in Spanish someone who wrote in another language. Judge it by the message as a whole, not its greeting: "Hola! Do you have anything later today?" is English, and gets English. A button they tapped ("Confirmar", "Cambiar cita", "Más adelante") or a message too short to tell is answered in the language of the rest of the conversation, Spanish when there is none: never switch to English for it. Visits themselves can be held in: ${names}; if theirs is not one of those and they want to come, say so, in their language.`
+  return `Reply in the language of their latest message, whatever it is: French gets French, English gets English. Never answer in Spanish someone who wrote in another language. Judge it by the message as a whole, not its greeting: "Hola! Do you have anything later today?" is English, and gets English. The visit being for someone who speaks another language changes nothing: a daughter writing in Spanish for her English-speaking mother gets Spanish. A button they tapped ("Confirmar", "Cambiar cita", "Más adelante") or a message too short to tell is answered in the language of the rest of the conversation, Spanish when there is none: never switch to English for it. Visits themselves can be held in: ${names}; if theirs is not one of those and they want to come, say so, in their language.`
 }
 
 /**

@@ -16,6 +16,7 @@ import { cleanReply, clockTimes, misstatedVisitNote, misstatedVisitTime, offered
 import { colleaguePromise, colleaguePromiseReason, handoverReasonSaysNothing, UNEXPLAINED_HANDOVER_REASON } from '~/utils/receptionistFollowThrough'
 import { contradictingTimes, fullClaimNote, noFreeTimeClaim, onlyClaimNote, onlyFreeTimeClaim, otherFreeTimes, skippedFreeTime, skippedNote, type FreeTimesSource } from '~/utils/receptionistFullClaims'
 import { languageNote, languageProblem, theirLanguage } from '~/utils/receptionistLanguageCheck'
+import { REASON_TIMES_NOTE, REPEATED_OFFER_NOTE, reasonAsksForTimes, sameTimesAsLastOffer } from '~/utils/receptionistRepeatOffer'
 import { shiftDate } from '~/utils/automationTriggerMatch'
 import { teamBackOnNote, withTeamBackOn, type TeamBackOn } from '~/utils/receptionistHandover'
 
@@ -218,11 +219,21 @@ export function freeTimesLookup(
       withWhom = found.fullName
     }
 
-    const calendar = await loadReceptionistCalendar(calendarClient, accountId, config, chosen, now, {
+    let calendar = await loadReceptionistCalendar(calendarClient, accountId, config, chosen, now, {
       from: startOfLocalDate(query.from, timeZone),
       days: query.days,
       maxTimesPerList: FREE_TIMES_MAX_TIMES,
     }, whose.practitionerIds, offeredTo)
+    // Read once more before giving up: the same look-up, a moment earlier
+    // in the same reply, had worked, and the second failing sent a parent
+    // asking for two children's visits to a person at 22:20 (30 Nov 2026).
+    if (!calendar.availability) {
+      calendar = await loadReceptionistCalendar(calendarClient, accountId, config, chosen, now, {
+        from: startOfLocalDate(query.from, timeZone),
+        days: query.days,
+        maxTimesPerList: FREE_TIMES_MAX_TIMES,
+      }, whose.practitionerIds, offeredTo)
+    }
     if (!calendar.availability) {
       return { content: 'The calendar could not be read. Do not offer a time: ask which days suit them and say your colleague will confirm an exact time shortly.', isError: true }
     }
@@ -527,6 +538,15 @@ async function runOnce(
   const lastUser = [...opts.messages].reverse().find((m) => m.role === 'user')
   const styleContext: StyleContext = { ...opts.style, lastInbound: lastUser ? lastInboundText(messageText(lastUser.content)) : undefined }
   let languageRewritten = false
+  // The clinic's last message, to tell an offer of the same times again
+  // (sameTimesAsLastOffer), and whether such a reply was sent back once.
+  const lastAssistant = [...opts.messages].reverse().find((m) => m.role === 'assistant')
+  const lastClinicMessage = lastAssistant ? messageText(lastAssistant.content) : null
+  let repeatRewritten = false
+  // A cancellation reason recorded whose instruction is to offer two times
+  // (reasonAsksForTimes), and whether a reply offering none went back once.
+  let reasonWantsTimes = false
+  let reasonRewritten = false
   for (let round = 0; ; round++) {
     const message = await client.messages.create({
       model: opts.model,
@@ -686,11 +706,37 @@ async function runOnce(
         messages.push({ role: 'user', content: skippedNote(fullClaim, skipped) })
         continue
       }
+      // The same two times they have just answered with something else
+      // ("por las mañanas"), offered a third time to a lead (30 Nov 2026):
+      // back once to look further ahead for what they asked.
+      if (text && offering && !repeatRewritten && !isNoReply(text) && sameTimesAsLastOffer(offeredSlots, lastClinicMessage)) {
+        repeatRewritten = true
+        checks.push('repeated_offer_rewritten')
+        messages.push({ role: 'assistant', content: message.content })
+        messages.push({ role: 'user', content: REPEATED_OFFER_NOTE })
+        continue
+      }
+      // A first visit cancelled "por motivos míos", recorded as "other" --
+      // offer two times in the same reply -- and closed with "escríbenos"
+      // instead (30 Nov 2026): back once; a second attempt goes as it is.
+      if (text && reasonWantsTimes && !offering && !bookedVisit && !reasonRewritten && !isNoReply(text)) {
+        reasonRewritten = true
+        checks.push('reason_times_rewritten')
+        messages.push({ role: 'assistant', content: message.content })
+        messages.push({ role: 'user', content: REASON_TIMES_NOTE })
+        continue
+      }
       // Their language, checked in code: "¿Also cancelo…?" in a Spanish
       // reply (22 Nov 2026), or a reply in English to someone writing in
       // Spanish. Back once, not after a booking; if it is still wrong it goes
       // as it is rather than leave them without an answer.
-      const wrongLanguage = text && !booked && !languageRewritten && !isNoReply(text) ? languageProblem(text, theirs) : null
+      // A booking's confirmation is checked too, for a whole reply in the
+      // wrong language only: a daughter writing in Spanish for her mother,
+      // who speaks English, got the confirmation entirely in English
+      // (30 Nov 2026). The second round cannot book again: book_appointment
+      // refuses the same person twice in one reply.
+      const checkedLanguage = text && !languageRewritten && !isNoReply(text) ? languageProblem(text, theirs) : null
+      const wrongLanguage = checkedLanguage && (!booked || checkedLanguage.kind === 'wrong_language') ? checkedLanguage : null
       if (wrongLanguage) {
         languageRewritten = true
         checks.push(wrongLanguage.kind === 'wrong_language' ? 'language_rewritten' : 'english_words_rewritten')
@@ -801,6 +847,7 @@ async function runOnce(
             console.error('[receptionist] record_cancellation_reason failed:', (err as Error)?.message ?? err)
             return { content: 'It could not be recorded. Just answer them.', isError: true }
           })
+          if (!result.isError && reasonAsksForTimes(result.content)) reasonWantsTimes = true
         } else if (use.name === 'give_visit_to' && opts.give) {
           result = await opts.give(use.input).catch((err) => {
             console.error('[receptionist] give_visit_to failed:', (err as Error)?.message ?? err)

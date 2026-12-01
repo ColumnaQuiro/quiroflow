@@ -77,6 +77,14 @@ const props = defineProps<{
    * calendar -- which passes nothing -- keeps the button.
    */
   noMove?: boolean
+  /**
+   * Drawn as the "La cita" tab of the visit's window (CheckoutDialog) instead
+   * of a side panel: no scrim, no fixed position, no focus trap, and none of
+   * what the window already has -- its header, the quick checkout, the money
+   * (the window's Cobro tab), the footer's actions (the window's footer calls
+   * them through defineExpose). The history is drawn below the summary.
+   */
+  embedded?: boolean
   /** The audit trail, when whoever opened the panel has already loaded it; absent, the panel reads it. */
   activity?: PanelActivityRow[]
 }>()
@@ -116,7 +124,7 @@ const { facts, refresh: refreshFacts } = useAppointmentFacts(() => props.appoint
 const { availableCents, activePackages, refresh: refreshMoney } = usePatientFinancialSummary(() => props.appointment.patient_id)
 
 const panel = ref<HTMLElement | null>(null)
-useFocusTrap(panel, () => emit('close'))
+useFocusTrap(panel, () => emit('close'), () => !props.embedded)
 // On a phone the panel is full screen and the next step lives in the footer,
 // under the thumb, instead of halfway down the summary (canvas: PhoneAppointment).
 const isPhone = useMediaQuery('(max-width: 639px)')
@@ -769,31 +777,44 @@ async function useExpectedType() {
   const typeId = props.view.marker?.expectedTypeId
   if (typeId && (await update({ appointment_type_id: typeId }))) emit('changed')
 }
+
+// What the visit's window (CheckoutDialog) calls from its own footer when this
+// is its "La cita" tab: the same writes the side panel's footer makes.
+defineExpose({
+  markNoShow,
+  askDelete: () => (deleteOpen.value = true),
+  downloadCertificate,
+  canAct,
+  canDelete,
+  arrived: computed(() => hasArrived(stage.value)),
+  busy,
+  certificateBusy,
+})
 </script>
 
 <template>
-  <div class="fixed inset-0 z-40 bg-scrim/20" aria-hidden="true" @click="emit('close')" />
+  <div v-if="!embedded" class="fixed inset-0 z-40 bg-scrim/20" aria-hidden="true" @click="emit('close')" />
   <div
     ref="panel"
-    role="dialog"
-    aria-modal="true"
-    :aria-labelledby="step === 'cancel' ? 'cancel-title' : 'appt-name'"
-    data-cy="appt-sheet"
-    tabindex="-1"
-    class="appt-panel fixed inset-y-0 right-0 z-50 flex w-full flex-col border-l border-line bg-surface shadow-popover outline-none sm:w-[560px]"
+    :role="embedded ? undefined : 'dialog'"
+    :aria-modal="embedded ? undefined : 'true'"
+    :aria-labelledby="embedded ? undefined : step === 'cancel' ? 'cancel-title' : 'appt-name'"
+    :data-cy="embedded ? 'appt-embedded' : 'appt-sheet'"
+    :tabindex="embedded ? undefined : -1"
+    :class="embedded ? 'flex min-h-0 flex-1 flex-col' : 'appt-panel fixed inset-y-0 right-0 z-50 flex w-full flex-col border-l border-line bg-surface shadow-popover outline-none sm:w-[560px]'"
   >
     <CalendarCancelStep v-if="step === 'cancel'" :appointment="appointment" :room-name="roomName" @back="step = 'main'" @close="emit('close')" @done="onCancelled" />
 
     <template v-else>
     <!-- Header: the hover card's facts, in the same order. -->
-    <div class="shrink-0 border-b border-line px-5 pt-3 sm:px-6">
-      <div class="flex items-center justify-between">
+    <div class="shrink-0 border-b border-line px-5 sm:px-6" :class="embedded ? 'pb-3 pt-1' : 'pt-3'">
+      <div v-if="!embedded" class="flex items-center justify-between">
         <span class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted">{{ t('Appointment', 'Cita') }}</span>
         <button type="button" :aria-label="t('Close', 'Cerrar')" class="-mr-2.5 flex h-9 touch:h-11 w-9 touch:w-11 items-center justify-center rounded-ctl text-ink-muted hover:bg-surface-subtle" @click="emit('close')">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
         </button>
       </div>
-      <div class="flex items-center gap-3">
+      <div v-if="!embedded" class="flex items-center gap-3">
         <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-tint text-[15px] font-bold text-brand-text">{{ initials }}</span>
         <div class="flex min-w-0 flex-1 flex-col">
           <h2 id="appt-name" class="truncate text-[18px] font-[640] tracking-tightTitle text-ink-900">{{ view.name }}</h2>
@@ -868,7 +889,7 @@ async function useExpectedType() {
         </button>
       </div>
 
-      <div role="tablist" class="mt-3 flex gap-1">
+      <div v-if="!embedded" role="tablist" class="mt-3 flex gap-1">
         <button
           v-for="k in (['summary', 'billing', 'history'] as const)"
           :key="k"
@@ -890,9 +911,10 @@ async function useExpectedType() {
     <div class="min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-6">
       <p v-if="error" class="mb-3 rounded-ctl bg-danger-bg px-3 py-2 text-[13px] text-danger-text">{{ error }}</p>
 
-      <div v-if="tab === 'summary'" class="flex flex-col gap-6">
+      <!-- Embedded: two columns on a wide window, each section kept whole. -->
+      <div v-if="tab === 'summary'" :class="embedded ? 'md:columns-2 md:gap-8 [&>*]:mb-6 [&>*]:break-inside-avoid' : 'flex flex-col gap-6'">
         <CalendarVisitCheckout
-          v-if="showsCheckout"
+          v-if="showsCheckout && !embedded"
           :key="appointment.id"
           :appointment-id="appointment.id"
           :patient-id="appointment.patient_id"
@@ -966,8 +988,9 @@ async function useExpectedType() {
           </div>
         </section>
 
-        <!-- Money: this visit, and the patient's balance beside it. -->
-        <section>
+        <!-- Money: this visit, and the patient's balance beside it. Embedded,
+             the window's Cobro tab says it. -->
+        <section v-if="!embedded">
           <h3 class="mb-2.5 text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted">{{ t('Money', 'Dinero') }}</h3>
           <div class="overflow-hidden rounded-card border border-line">
             <div class="flex items-center gap-3 px-3.5 py-3" data-cy="visit-money">
@@ -1035,7 +1058,19 @@ async function useExpectedType() {
           </button>
         </section>
 
-        <button v-if="canDelete" type="button" data-cy="delete-appointment" class="h-9 touch:h-11 self-start text-[12.5px] font-medium text-ink-muted underline-offset-2 hover:underline" @click="deleteOpen = true">{{ t('Delete appointment', 'Eliminar cita') }}</button>
+        <!-- Embedded there are no tabs: the visit's history is the last section. -->
+        <section v-if="embedded" data-cy="appt-embedded-history">
+          <h3 class="mb-2.5 text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted">{{ t('History', 'Historial') }}</h3>
+          <ol v-if="history.length" class="flex flex-col">
+            <li v-for="(e, i) in history" :key="i" class="flex gap-3 border-b border-line-divider py-2 text-[12.5px] last:border-b-0">
+              <span class="w-[104px] shrink-0 font-mono text-[11.5px] text-ink-muted">{{ formatShortDate(e.at) }} {{ formatTime(e.at) }}</span>
+              <span class="min-w-0 text-ink-700">{{ e.text }}<span v-if="e.who" class="text-ink-muted"> · {{ e.who }}</span></span>
+            </li>
+          </ol>
+          <p v-else class="text-[13px] text-ink-muted">{{ t('None yet.', 'Ninguno todavía.') }}</p>
+        </section>
+
+        <button v-if="canDelete && !embedded" type="button" data-cy="delete-appointment" class="h-9 touch:h-11 self-start text-[12.5px] font-medium text-ink-muted underline-offset-2 hover:underline" @click="deleteOpen = true">{{ t('Delete appointment', 'Eliminar cita') }}</button>
       </div>
 
       <div v-else-if="tab === 'billing'">
@@ -1073,7 +1108,7 @@ async function useExpectedType() {
     </div>
 
     <!-- Footer: the consequential actions, each its own button. -->
-    <div class="appt-panel-footer flex shrink-0 flex-wrap items-center gap-2 border-t border-line bg-surface px-5 py-3 sm:px-6">
+    <div v-if="!embedded" class="appt-panel-footer flex shrink-0 flex-wrap items-center gap-2 border-t border-line bg-surface px-5 py-3 sm:px-6">
       <button v-if="next && isPhone && !readOnly" type="button" data-cy="advance-stage" :data-next="next" :disabled="busy" class="flex h-12 w-full items-center justify-center gap-2 rounded-ctl bg-brand text-[15px] font-bold text-brand-on hover:bg-brand-hover disabled:opacity-60" @click="advance">
         {{ nextLabel }}
       </button>

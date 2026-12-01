@@ -105,4 +105,75 @@ describe('The one-screen checkout', () => {
       })
     })
   })
+
+  // Cancelling happens in the salida's own window, not the side panel:
+  // back returns to the salida, confirming cancels and closes.
+  it('cancels the visit inside the window', () => {
+    cy.seedStaffAccount().then((account) => {
+      seedVisit(account, null, 'Cancela', 'Aqui', 10, 0, { startsAt: justStarted(), durationMinutes: 45 }).then(({ appointmentId }) => {
+        cy.login(account.email, account.password)
+        openSalida('Cancela Aqui')
+        cy.get('[data-cy=checkout-dialog]').within(() => {
+          cy.get('[data-cy=checkout-dialog-cancel]', { timeout: 15000 }).click()
+          cy.get('[data-cy=cancel-sheet]').should('be.visible')
+          cy.get('[data-cy=cancel-back]').click()
+          cy.get('[data-cy=cancel-sheet]').should('not.exist')
+          cy.get('[data-cy=checkout-dialog-cancel]').click()
+          cy.get('[data-cy=confirm-cancel]').should('not.be.disabled').click()
+        })
+        cy.get('[data-cy=checkout-dialog]', { timeout: 20000 }).should('not.exist')
+        cy.get('[data-cy=appt-sheet]').should('not.exist')
+        cy.task<{ status: string }[]>('db:selectRows', { table: 'appointments', columns: 'status', match: { id: appointmentId } }).then((rows) => {
+          expect(rows[0]!.status).to.eq('cancelled')
+        })
+      })
+    })
+  })
+
+  // "La cita" is what the side panel was: the visit's facts, history and the
+  // no-show, inside the window -- no side panel anywhere.
+  it('shows the visit in its own tab and marks a no-show from the footer', () => {
+    cy.seedStaffAccount().then((account) => {
+      seedVisit(account, null, 'Falta', 'Hoy', 10, 0, { startsAt: justStarted(), durationMinutes: 45 }).then(({ appointmentId }) => {
+        cy.login(account.email, account.password)
+        openSalida('Falta Hoy')
+        cy.get('[data-cy=checkout-dialog]').within(() => {
+          cy.get('[data-cy=checkout-dialog-tab-cita]', { timeout: 15000 }).click()
+          cy.get('[data-cy=appt-embedded]').should('be.visible').within(() => {
+            cy.get('[data-cy=appt-sheet-when]').should('be.visible')
+            cy.get('[data-cy=appt-embedded-history]').should('exist')
+          })
+          cy.get('[data-cy=checkout-dialog-no-show]').click()
+        })
+        cy.get('[data-cy=appt-sheet]').should('not.exist')
+        cy.task<{ status: string }[]>('db:selectRows', { table: 'appointments', columns: 'status', match: { id: appointmentId } }).then((rows) => {
+          expect(rows[0]!.status).to.eq('no_show')
+        })
+      })
+    })
+  })
+
+  // "Split the payment or change a price" opens the Cobro tab of the same
+  // window, and the Salida tab is still there to go back to.
+  it('opens the detailed charge inside the window', () => {
+    cy.seedStaffAccount().then((account) => {
+      cy.task<{ id: string }>('db:createAppointmentType', { accountId: account.accountId, name: 'Ajuste', durationMinutes: 30, defaultPriceCents: 4500 }).then((type) => {
+        const startsAt = tenMinutesAgo()
+        seedVisit(account, null, 'Divide', 'Pago', 10, 0, { appointmentTypeId: type.id, startsAt, checkedIn: true, checkedInAt: startsAt }).then(() => {
+          cy.login(account.email, account.password)
+          openSalida('Divide Pago')
+          cy.get('[data-cy=checkout-dialog]').within(() => {
+            cy.get('[data-cy=checkout-details]', { timeout: 15000 }).click()
+            cy.get('[data-cy=checkout-dialog-billing]').should('be.visible')
+            cy.get('[data-cy=checkout-dialog-tab-cobro]').should('have.attr', 'aria-selected', 'true')
+            cy.get('[data-cy=checkout-dialog-primary]').should('not.exist')
+            cy.get('[data-cy=checkout-dialog-tab-salida]').click()
+            cy.get('[data-cy=checkout-dialog-billing]').should('not.exist')
+            cy.get('[data-cy=checkout-money]', { timeout: 15000 }).should('exist')
+          })
+          cy.get('[data-cy=appt-sheet]').should('not.exist')
+        })
+      })
+    })
+  })
 })

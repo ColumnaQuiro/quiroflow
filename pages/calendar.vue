@@ -2438,6 +2438,14 @@ function openOverflowEntry(a: AppointmentRow, e: MouseEvent) {
 }
 function openEditModal(appointment: AppointmentRow, tab: 'summary' | 'billing' = 'summary') {
   closeHoverCardNow()
+  // The visit's window, not the side panel (canvas G1-G3): every way of
+  // opening a visit -- a click, the list, the flow tracker's "Cobrar", a deep
+  // link -- lands in the one window, on La cita or Cobro. The side panel is
+  // left for the test suite, which pins it (clickOpensPanel), and classes.
+  if (!clickOpensPanel() && !appointment._class) {
+    openCheckout(appointment, tab === 'billing' ? 'cobro' : 'cita')
+    return
+  }
   panelInitialTab.value = tab
   editingAppointment.value = appointment
   modalMode.value = 'edit'
@@ -3134,28 +3142,48 @@ function handleAppointmentClick(appt: AppointmentRow, e?: MouseEvent) {
   openEditModal(appt)
 }
 
-// A click on a visit opens its salida (CalendarCheckoutDialog, canvas B2),
-// whatever its stage: it is where the desk checks the patient in or charges
-// them, as the clinic's steps say (salidaLeadsWith), and books the next one.
-// The full panel is a button inside it. Not for a class, the ghost of a moved
-// visit or a deleted one (the panel is where those are read or restored), nor
-// for someone who cannot take payments or is only looking (read-only).
+// A click on a visit opens its window (CalendarCheckoutDialog, canvas B2 and
+// G1-G3) on the salida, whatever its stage: it is where the desk checks the
+// patient in or charges them, as the clinic's steps say (salidaLeadsWith), and
+// books the next one. Its "La cita" tab is what the side panel was. A class,
+// the ghost of a moved visit, a deleted one, someone who cannot take payments
+// or is only looking (read-only) open the same window on La cita instead
+// (openEditModal).
 function opensCheckout(appt: AppointmentRow): boolean {
   if (readOnly.value || appt._class || appt._movedFrom || appt.deleted_at) return false
   if (!can('billing_access') || clickOpensPanel()) return false
   return true
 }
 const checkoutAppointment = ref<AppointmentRow | null>(null)
-function openCheckout(appt: AppointmentRow) {
+const checkoutTab = ref<'salida' | 'cita' | 'cobro'>('salida')
+function openCheckout(appt: AppointmentRow, tab: 'salida' | 'cita' | 'cobro' = 'salida') {
   closeHoverCardNow()
   modalOpen.value = false
+  checkoutTab.value = tab
   checkoutAppointment.value = appt
 }
-function checkoutToPanel(tab: 'summary' | 'billing') {
-  const appt = checkoutAppointment.value
-  checkoutAppointment.value = null
-  if (appt) openEditModal(appt, tab)
-}
+// Looked up by id in the live list, as openAppointment is: a step taken in the
+// window reloads the grid, and the window is handed the fresh row.
+const checkoutRow = computed(() => {
+  const c = checkoutAppointment.value
+  if (!c) return null
+  return appointments.value.find((a) => a.id === c.id) ?? todayRows.value.find((a) => a.id === c.id) ?? c
+})
+// What the window's "La cita" tab draws: the props the side panel was given.
+const checkoutPanel = computed(() => {
+  const r = checkoutRow.value
+  if (!r) return null
+  return {
+    appointment: r,
+    view: blockView(r),
+    payment: paymentFor(r),
+    priceCents: priceFor(r),
+    rooms: rooms.value,
+    appointmentTypes: typesForPanel(r.appointment_type_id),
+    teamMembers: clinicTeamMembers.value,
+    overrides: overrides.value,
+  }
+})
 function checkoutReschedule(appointmentId: string) {
   checkoutAppointment.value = null
   // Their future visit is usually outside the range on screen: read it, then
@@ -5087,11 +5115,14 @@ function showNowLineOn(day: Date) {
       @book-next="bookNextFor(openAppointment!)"
     />
     <LazyCalendarCheckoutDialog
-      v-if="checkoutAppointment"
-      :key="checkoutAppointment.id"
-      :appointment="checkoutAppointment"
-      :owes-cents="owesCents(checkoutAppointment.patient_id)"
-      :stage="stageOf(checkoutAppointment)"
+      v-if="checkoutRow"
+      :key="checkoutRow.id"
+      :appointment="checkoutRow"
+      :panel="checkoutPanel"
+      :initial-tab="checkoutTab"
+      :no-billing="!can('billing_access') || !!checkoutRow.deleted_at"
+      :owes-cents="owesCents(checkoutRow.patient_id)"
+      :stage="stageOf(checkoutRow)"
       :flow-steps="clinicCal.settings.value.flowSteps"
       :day-start-hour="startHour"
       :day-end-hour="endHour"
@@ -5100,7 +5131,6 @@ function showNowLineOn(day: Date) {
       :read-only="readOnly"
       @close="checkoutAppointment = null"
       @changed="reloadAfterChange()"
-      @open-panel="checkoutToPanel"
       @reschedule="checkoutReschedule"
     />
     <LazyCalendarSettingsPanel

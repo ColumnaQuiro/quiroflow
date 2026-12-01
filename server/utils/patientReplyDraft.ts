@@ -19,7 +19,7 @@ import { choiceLanguage } from '~/utils/cancellationReason'
 import { matchChild, patientAudience, typesAfterFirstVisit, typesForAudience, typesForMinor, typesForSomeoneTheyBring } from '~/utils/receptionistTypes'
 import { internalNotes } from '~/utils/receptionistGuard'
 import { carePlanCadenceLabel } from '~/utils/carePlanCadence'
-import { chosenOfferedTime, chosenTimeNote, isUnheardVoiceNote, HANDED_OVER_REPLY, REFUSED_REASON, sendFailedReason, VOICE_NOTE_REASON, VOICE_NOTE_REPLY } from '~/utils/receptionistFollowThrough'
+import { answeringCampaign, campaignReason, chosenOfferedTime, chosenTimeNote, isUnheardVoiceNote, HANDED_OVER_REPLY, REFUSED_REASON, sendFailedReason, VOICE_NOTE_REASON, VOICE_NOTE_REPLY } from '~/utils/receptionistFollowThrough'
 import { buildPatientReplyPrompt, type PatientAppFacts, openBono, summariseVisitHistory, type PastVisit, type PatientReplyFacts } from '~/utils/patientReplyPrompt'
 
 // A reply to a PATIENT's message in the Inbox, drafted by the receptionist
@@ -57,7 +57,7 @@ export type PatientDraftOutcome =
   /** A trial that has bought nothing has used its allowance (RECEPTIONIST_TRIAL_REPLIES). */
   | { status: 'trial_limit_reached' }
 
-interface Turn extends StoredImage { direction: string; body: string; created_at: string; sent_by_ai?: boolean | null; channel?: string | null; automated?: boolean; transcript?: string | null }
+interface Turn extends StoredImage { direction: string; body: string; created_at: string; sent_by_ai?: boolean | null; channel?: string | null; automated?: boolean; transcript?: string | null; campaign?: string | null }
 
 /**
  * `supabase` is the asker's own client (RLS decides what of the patient they
@@ -87,15 +87,24 @@ export async function draftPatientReply(
 
   // Both channels the Inbox shows as one conversation: WhatsApp and the app.
   const [{ data: wa }, { data: app }] = await Promise.all([
-    supabase.from('whatsapp_messages').select('id, direction, body_preview, created_at, sent_by_ai, channel, template_name, rule_id, automation_action_id, media_type, media_storage_path, media_mime_type, media_filename, transcript').eq('patient_id', patientId).order('created_at', { ascending: false }).limit(HISTORY_TURNS),
+    supabase.from('whatsapp_messages').select('id, direction, body_preview, created_at, sent_by_ai, channel, template_name, purpose, rule_id, automation_action_id, media_type, media_storage_path, media_mime_type, media_filename, transcript').eq('patient_id', patientId).order('created_at', { ascending: false }).limit(HISTORY_TURNS),
     supabase.from('patient_app_messages').select('direction, body, created_at, sent_by_ai').eq('patient_id', patientId).order('created_at', { ascending: false }).limit(HISTORY_TURNS),
   ])
+  // Which sends were a campaign's: a segment rule's, other than a recall
+  // (answeringCampaign). Read with the service role, like the rest of what
+  // only decides what the receptionist does.
+  const campaignRules = new Set<string>()
+  const ruleIds = [...new Set(((wa ?? []) as { rule_id?: string | null; template_name?: string | null; purpose?: string | null }[]).filter((m) => m.rule_id && m.template_name && m.purpose !== 'recall').map((m) => m.rule_id!))]
+  if (ruleIds.length) {
+    const { data: rules } = await service.from('automation_rules').select('id, trigger_event').in('id', ruleIds)
+    for (const rule of (rules ?? []) as { id: string; trigger_event: string | null }[]) if (rule.trigger_event === 'segment') campaignRules.add(rule.id)
+  }
   // Voice notes as what they said, where they can be transcribed (oldest
   // first, as the history reads); the rest still read as "[Voice note]".
   const waRows = [...((wa ?? []) as { id: string; direction: string; media_type?: string | null; media_storage_path?: string | null; media_mime_type?: string | null; transcript?: string | null }[])].reverse()
   await transcribeVoiceNotes(service, waRows, useRuntimeConfig().mistralApiKey)
   const turns: Turn[] = [
-    ...((wa ?? []) as { direction: string; body_preview: string | null; created_at: string; sent_by_ai?: boolean | null; channel?: string | null; template_name?: string | null; rule_id?: string | null; automation_action_id?: string | null; media_type?: string | null; media_storage_path?: string | null; media_mime_type?: string | null; media_filename?: string | null; transcript?: string | null }[]).map((m) => ({
+    ...((wa ?? []) as { direction: string; body_preview: string | null; created_at: string; sent_by_ai?: boolean | null; channel?: string | null; template_name?: string | null; purpose?: string | null; rule_id?: string | null; automation_action_id?: string | null; media_type?: string | null; media_storage_path?: string | null; media_mime_type?: string | null; media_filename?: string | null; transcript?: string | null }[]).map((m) => ({
       direction: m.direction,
       // As the model reads it: a reminder marked as the system's, a voice
       // note or a photo as what it is rather than dropped (historyLine).
@@ -109,6 +118,7 @@ export async function draftPatientReply(
       sent_by_ai: m.sent_by_ai,
       // A template or an automation's send: the system, not a person (autoReplyHeldBack).
       automated: Boolean(m.template_name || m.rule_id || m.automation_action_id),
+      campaign: m.rule_id && m.template_name && m.purpose !== 'recall' && campaignRules.has(m.rule_id) ? m.template_name : null,
       channel: m.channel ?? 'whatsapp',
     })),
     ...((app ?? []) as Turn[]).map((m) => ({ ...m, body: historyLine({ direction: m.direction, body: m.body, sentByAi: m.sent_by_ai === true }), channel: 'app' })),
@@ -346,6 +356,34 @@ export async function draftPatientReply(
     await service.from('inbox_reply_drafts').update({ dismissed_at: new Date().toISOString() }).eq('account_id', accountId).eq('conversation_key', patientId)
     await announceHandover(service, accountId, target, name, VOICE_NOTE_REASON)
     return { status: 'sent', text: VOICE_NOTE_REPLY, handedOver: true }
+  }
+
+  // A reply to a campaign: a person's, decided here rather than by the model,
+  // which knows nothing of what the campaign offers (answeringCampaign). Once
+  // handed over, the next messages wait for that person in silence.
+  const campaign = answeringCampaign(turns.map((m) => ({ direction: m.direction, sentByAi: m.sent_by_ai === true, campaign: m.campaign ?? null, createdAt: m.created_at })), new Date())
+  if (campaign && newestInboundAt && (opts.store || opts.send)) {
+    if (handoverOpen) return leaveAlone()
+    const now = new Date().toISOString()
+    const reason = campaignReason(campaign)
+    await service.from('inbox_reply_drafts').upsert({ account_id: accountId, conversation_key: patientId, body: HANDED_OVER_REPLY, drafted_through_at: newestInboundAt, dismissed_at: null, handed_over_at: sends ? now : null, created_at: now })
+    if (!sends || !opts.send || !channel) {
+      await record('campaign', null)
+      return { status: 'drafted', draft: HANDED_OVER_REPLY }
+    }
+    const target = { kind: 'patient' as const, patientId, channel }
+    const name = patient.first_name ?? 'Paciente'
+    await record('campaign', null, { handedOver: true })
+    try {
+      await sendAsReceptionist(opts.send.event, service, accountId, target, withTeamBackOn(HANDED_OVER_REPLY, teamAnswersOn(new Date(), calendar.timeZone, calendar.businessHours)))
+    } catch (err) {
+      console.error(`[receptionist] could not send to patient ${patientId}:`, (err as Error)?.message ?? err)
+      await announceHandover(service, accountId, target, name, `${reason} ${sendFailedReason(err)}`)
+      return { status: 'drafted', draft: HANDED_OVER_REPLY }
+    }
+    await service.from('inbox_reply_drafts').update({ dismissed_at: new Date().toISOString() }).eq('account_id', accountId).eq('conversation_key', patientId)
+    await announceHandover(service, accountId, target, name, reason)
+    return { status: 'sent', text: HANDED_OVER_REPLY, handedOver: true }
   }
 
   // Earlier times for a first visit days away (earlierVisitOffers.ts), at a

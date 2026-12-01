@@ -38,6 +38,12 @@ export function useIdentity() {
   // treating the person as unlinked.
   const twoFactor = ref<TwoFactorGate>('ok')
   const loading = ref(true)
+  // Why claim_patient_profile() did not link this login, when it did not:
+  // 'shared' when several records at the clinic have its email (the clinic
+  // has to say which), 'unmatched' when none does. The screen for an
+  // unlinked account says which, and with what email, instead of a bare
+  // "not linked" the front desk hears as "account not created".
+  const claimError = ref<'shared' | 'unmatched' | null>(null)
   const { gate } = useTwoFactor()
 
   async function queryIdentity(userId: string) {
@@ -56,6 +62,7 @@ export function useIdentity() {
       return
     }
     loading.value = true
+    claimError.value = null
     // Before any read. Until the code is in, the database hides this
     // person's patients AND team_members rows, and "neither" is what sends
     // the claim_patient_profile() call below looking for a patients row to
@@ -100,6 +107,7 @@ export function useIdentity() {
       const accountSlug = import.meta.client ? (localStorage.getItem('clinic_slug') ?? undefined) : undefined
       const { error } = await supabase.rpc('claim_patient_profile', { p_account_slug: accountSlug })
       if (!error) ({ p, tm } = await queryIdentity(user.value.sub))
+      claimError.value = error ? (/share this email|Multiple clinics/.test(error.message) ? 'shared' : 'unmatched') : null
     }
     if (p) await family.load()
     me.value = p
@@ -109,5 +117,5 @@ export function useIdentity() {
 
   watch(user, load, { immediate: true })
 
-  return { patient, me, teamMember, twoFactor, loading, actingForOther: family.actingForOther, canSeeClinical: family.canSeeClinical, reload: load }
+  return { patient, me, teamMember, twoFactor, loading, claimError, actingForOther: family.actingForOther, canSeeClinical: family.canSeeClinical, reload: load }
 }

@@ -7,7 +7,7 @@ import { pendingFormsLabel, type AppointmentStage } from '../../utils/appointmen
 import { STAGE_TONE, STAGE_TONE_CLASS } from '../../composables/useAppointmentStage'
 import type { VisitBono } from '../../utils/visitPayment'
 import { calendarBlockColors } from '../../utils/calendarPalette'
-import type { CalendarAviso, CalendarSize } from '../../utils/calendarView'
+import type { CalendarAviso, CalendarMark, CalendarSize } from '../../utils/calendarView'
 
 // One appointment on the grid, drawn the way the canvas's BlockAnatomy board
 // lays it out:
@@ -92,6 +92,10 @@ export interface BlockView {
   /** "Bono por terminar" switched off: a bono on its last session is drawn
    *  like any other bono, with no warning colour and no stripe of its own. */
   quietLowBono?: boolean
+  /** Main marks this person switched off (the gear's "Avisos en la cita",
+   *  applyCalendarAvisos). Only the block obeys it: the data stays, so the
+   *  hover card and the visit's panel still say what is owed or flagged. */
+  hide?: Partial<Record<CalendarMark, boolean>>
 }
 
 const props = withDefaults(
@@ -156,6 +160,15 @@ const bonoChipText = computed(() => {
   return severalBonos.value ? bonoText.value : `${bono.remaining}/${bono.total}`
 })
 
+// The main marks, less the ones this person switched off (view.hide). A
+// bono on its last session still shows with "Bono" off while "Bono ending"
+// is on: off-but-warn-me-when-it-ends is what that pair of switches says.
+const showOwes = computed(() => props.view.owesCents > 0 && !props.view.hide?.owes)
+const showRedFlag = computed(() => !!props.view.redFlags && !props.view.hide?.redFlag)
+const showStage = computed(() => !props.view.hide?.stage)
+const lowBono = computed(() => !!props.view.bono && !severalBonos.value && props.view.bono.remaining <= 1 && !props.view.quietLowBono)
+const showBono = computed(() => !!props.view.bono && (!props.view.hide?.bono || lowBono.value))
+
 // "09:30" and its gap, at the 11.5px mono the time is set in.
 const LEAD_TIME_PX = 40
 const ladder = computed(() =>
@@ -164,8 +177,8 @@ const ladder = computed(() =>
     width: width.value - (props.leadTime ? LEAD_TIME_PX : 0),
     height: props.height,
     stage: props.view.stage,
-    owes: props.view.owesCents > 0,
-    bono: !!props.view.bono,
+    owes: showOwes.value,
+    bono: showBono.value,
     note: props.view.hasNote,
     forms: props.view.pendingForms > 0,
     moved: props.view.movedCount,
@@ -177,10 +190,11 @@ const ladder = computed(() =>
     // No badgeText: the practitioner is the name's underline (whoLineStyle),
     // which takes no room from anything, so the ladder has nothing to budget.
     pillText: pillText.value,
+    hidePill: !showStage.value,
     nameText: props.density === 'week' ? props.view.shortName : props.view.name,
     firstName: props.view.firstName,
     lastName: props.view.lastName,
-    redFlag: !!props.view.redFlags,
+    redFlag: showRedFlag.value,
     owesText: owesChipText.value,
     bonoText: bonoChipText.value,
     flagOrder: props.view.flagOrder,
@@ -236,7 +250,6 @@ const boxClass = computed(() => {
   }
 })
 
-const lowBono = computed(() => !!props.view.bono && !severalBonos.value && props.view.bono.remaining <= 1 && !props.view.quietLowBono)
 // The optional flags in the person's order (utils/calendarView).
 const DEFAULT_FLAG_ORDER: readonly CalendarAviso[] = ['forms', 'noNext', 'bonoEnding']
 const flagOrder = computed<readonly CalendarAviso[]>(() => props.view.flagOrder ?? DEFAULT_FLAG_ORDER)
@@ -297,9 +310,9 @@ const compactSize = computed(() => props.size === 'compact')
 const compactStripes = computed(() => {
   const v = props.view
   const out: { key: string; cls: string; title: string }[] = []
-  if (v.stage === 'arrived' || v.stage === 'withp' || v.stage === 'checkout') out.push({ key: 'stage', cls: STAGE_TONE_CLASS[STAGE_TONE[v.stage]], title: pillText.value })
-  if (v.owesCents > 0) out.push({ key: 'owes', cls: 'bg-danger-text', title: owesText.value })
-  if (v.bono) out.push({ key: 'bono', cls: 'bg-brand', title: bonoText.value })
+  if (showStage.value && (v.stage === 'arrived' || v.stage === 'withp' || v.stage === 'checkout')) out.push({ key: 'stage', cls: STAGE_TONE_CLASS[STAGE_TONE[v.stage]], title: pillText.value })
+  if (showOwes.value) out.push({ key: 'owes', cls: 'bg-danger-text', title: owesText.value })
+  if (v.bono && !v.hide?.bono) out.push({ key: 'bono', cls: 'bg-brand', title: bonoText.value })
   for (const k of flagOrder.value) {
     if (k === 'forms' && v.pendingForms > 0) out.push({ key: 'forms', cls: 'bg-warning-text', title: formsText.value })
     if (k === 'noNext' && v.noNext) out.push({ key: 'noNext', cls: 'bg-ink-500', title: noNextText.value })
@@ -363,7 +376,7 @@ const ariaLabel = computed(() =>
           <span v-if="fitFirst" class="fit-name" :class="week ? 'fit-clip' : ''"><span class="fit-first">{{ fitFirst }}</span> <span v-if="fitLast" class="fit-last">{{ fitLast }}</span></span>
           <span v-else class="block truncate">{{ view.name }}</span>
         </span>
-        <CalendarAlertChip v-if="view.redFlags" kind="redFlag" :size="12" :label="t('Red flags on the record', 'Señales rojas en la ficha')" data-cy="appt-block-red-flags" />
+        <CalendarAlertChip v-if="showRedFlag" kind="redFlag" :size="12" :label="t('Red flags on the record', 'Señales rojas en la ficha')" data-cy="appt-block-red-flags" />
       </div>
       <div v-if="compactStripes.length" class="pointer-events-none absolute inset-x-0 bottom-0 flex h-[3px]" data-cy="appt-block-strip">
         <span v-for="s in compactStripes" :key="s.key" class="flex-1" :class="s.cls" :title="s.title" :data-cy="`appt-block-strip-${s.key}`" />
@@ -389,7 +402,7 @@ const ariaLabel = computed(() =>
       ><span v-if="fitName" class="fit-name" :class="week ? 'fit-clip' : ''"><span class="fit-first">{{ fitFirst }}</span> <span v-if="fitLast" class="fit-last">{{ fitLast }}</span></span><template v-else>{{ ladder.narrowName ?? ladder.nameLines?.[0] ?? ladder.fullerName ?? (ladder.shortName ? view.shortName : view.name) }}</template></span>
       <!-- Before anything else after the name, and never dropped for room:
            it is the one thing on the block about the patient's safety. -->
-      <CalendarAlertChip v-if="view.redFlags" kind="redFlag" :size="week ? 12 : 14" :label="t('Red flags on the record', 'Señales rojas en la ficha')" data-cy="appt-block-red-flags" />
+      <CalendarAlertChip v-if="showRedFlag" kind="redFlag" :size="week ? 12 : 14" :label="t('Red flags on the record', 'Señales rojas en la ficha')" data-cy="appt-block-red-flags" />
       <!-- Forms (a clipboard, with how many) and "no next visit", in the person's order. -->
       <template v-for="k in nameFlags" :key="k">
         <CalendarAlertChip v-if="k === 'forms'" kind="forms" :text="String(view.pendingForms)" :size="14" :label="formsText" data-cy="appt-block-forms" />

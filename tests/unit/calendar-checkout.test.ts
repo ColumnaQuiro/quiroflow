@@ -56,6 +56,33 @@ describe("one person's calendar view (utils/calendarView)", () => {
     expect(off.bono).toEqual(view.bono)
   })
 
+  it('reads the main marks, keeping every one on unless stored off', () => {
+    expect(defaultCalendarView().marks).toEqual({ owes: true, stage: true, bono: true, redFlag: true })
+    // Saved before the switches existed: all on, as the block always drew them.
+    expect(parseCalendarView({ size: 'wide' }).marks).toEqual(defaultCalendarView().marks)
+    expect(parseCalendarView({ marks: { owes: false, stage: 'no', redFlag: false, forms: false } }).marks).toEqual({ owes: false, stage: true, bono: true, redFlag: false })
+  })
+
+  it('hides switched-off main marks on the block without dropping the data', () => {
+    const view = { pendingForms: 0, noNext: false, owesCents: 4500, bono: { remaining: 5, total: 10 }, redFlags: 'x' } as unknown as BlockView
+    // All on: the very same view, as before.
+    expect(applyCalendarAvisos(view, defaultCalendarView())).toBe(view)
+    const off = applyCalendarAvisos(view, { ...defaultCalendarView(), marks: { owes: false, stage: true, bono: false, redFlag: false } })
+    expect(off.hide).toEqual({ owes: true, stage: false, bono: true, redFlag: true })
+    // The hover card and the visit's panel read the same view: still there.
+    expect(off.owesCents).toBe(4500)
+    expect(off.redFlags).toBe('x')
+    expect(off.bono).toEqual(view.bono)
+  })
+
+  it('gives the stage pill no room once it is switched off (blockLadder)', () => {
+    const day = { density: 'day' as const, width: 260, height: 48, stage: 'arrived' as const, owes: false, bono: false, note: false, moved: 0, noNext: false, pillText: 'Llegó 10:41', nameText: 'Ana Gil' }
+    expect(blockLadder(day).pill).not.toBe('none')
+    expect(blockLadder({ ...day, hidePill: true }).pill).toBe('none')
+    expect(blockLadder({ ...day, density: 'week', width: 120 }).pill).toBe('icon')
+    expect(blockLadder({ ...day, density: 'week', width: 120, hidePill: true }).pill).toBe('none')
+  })
+
   it("carries the person's order to the block", () => {
     const view = { pendingForms: 1, noNext: true } as unknown as BlockView
     const ordered = applyCalendarAvisos(view, { ...defaultCalendarView(), avisoOrder: ['noNext', 'bonoEnding', 'forms'] })

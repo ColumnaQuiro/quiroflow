@@ -1787,7 +1787,13 @@
   "{0} sessions were used from this bono. What happens to them?": "Foram usadas {0} sessões deste pack. O que fazemos com elas?",
   "Imported sessions with no visit on its counter: {0}. They go with the bono.": "Sessões importadas sem consulta no contador: {0}. Vão com o pack.",
   "More than one person at your clinic has {0}, so we cannot tell which record is yours. Ask the clinic to link your account.": "Na sua clínica há várias pessoas com {0}, por isso não sabemos qual é a sua ficha. Peça à clínica que associe a sua conta.",
-  "Your account is created, but your clinic doesn't have {0} on your record. Ask them to add it, then tap Try again.": "A sua conta está criada, mas a sua clínica não tem {0} na sua ficha. Peça que o adicionem e toque em Tentar novamente."
+  "Your account is created, but your clinic doesn't have {0} on your record. Ask them to add it, then tap Try again.": "A sua conta está criada, mas a sua clínica não tem {0} na sua ficha. Peça que o adicionem e toque em Tentar novamente.",
+  ", {0} is given back to them": ", são-lhe devolvidos {0}",
+  "They paid {0} ahead. What happens to it?": "Pagou {0} antecipadamente. O que se faz com o pagamento?",
+  "Give {0} back": "Devolver {0}",
+  "Charge {0} ahead": "Cobrar {0} antecipadamente",
+  "Cancelled. Refund of {0} recorded: hand back what was paid at the desk.": "Cancelada. Reembolso de {0} registado: devolva o que foi pago na receção.",
+  "They paid {0} ahead": "Pagou {0} antecipadamente"
  },
  "s": {
   "1 visit charged and not paid yet (does not stop the close):": "1 consulta cobrada e ainda por pagar (não impede o fecho):",
@@ -12091,6 +12097,16 @@
   "If you already confirmed your email, just sign in. If not, sign in and ask for a new confirmation email.": "Se já confirmou o seu e-mail, basta iniciar sessão. Se não, tente entrar e peça um novo e-mail de confirmação.",
   "Open it, then come back here: you'll be signed in.": "Abra-o e volte aqui: entrará diretamente.",
   "I've confirmed it, sign me in": "Já confirmei, entrar",
-  "Your email isn't confirmed yet. Open the link we sent you, then come back.": "O seu e-mail ainda não está confirmado. Abra o link que lhe enviámos e volte."
+  "Your email isn't confirmed yet. Open the link we sent you, then come back.": "O seu e-mail ainda não está confirmado. Abra o link que lhe enviámos e volte.",
+  "This appointment hasn't happened yet. To charge it ahead, use “Charge ahead” on the Checkout tab.": "Esta consulta ainda não aconteceu. Para a cobrar antecipadamente, use «Cobrar antecipadamente» no separador Saída.",
+  "What was paid by card goes back through Stripe; hand the rest back yourself. Recorded with its rectifying factura.": "O que foi pago com cartão é devolvido pela Stripe; o resto devolve-o você. Fica registado com a respetiva fatura retificativa.",
+  "Hand it back the way they paid. Recorded as a refund, with its rectifying factura.": "Devolva-o da forma como pagou. Fica registado como reembolso, com a respetiva fatura retificativa.",
+  "Charge ahead": "Cobrança antecipada",
+  "This visit has not happened yet.": "Esta consulta ainda não aconteceu.",
+  "Paid ahead. The visit closes when they come.": "Paga antecipadamente. A consulta fecha-se quando o paciente vier.",
+  "Already paid. All that is left is to close the visit.": "Já está paga. Só falta fechar a consulta.",
+  "Close the visit": "Fechar a consulta",
+  "Could not close the visit.": "Não foi possível fechar a consulta.",
+  "Visit closed": "Consulta fechada"
  }
 }

@@ -1787,7 +1787,13 @@
   "{0} sessions were used from this bono. What happens to them?": "{0} Sitzungen dieses Pakets wurden genutzt. Was passiert mit ihnen?",
   "Imported sessions with no visit on its counter: {0}. They go with the bono.": "Importierte Sitzungen ohne Behandlung auf dem Zähler: {0}. Sie gehen mit dem Paket.",
   "More than one person at your clinic has {0}, so we cannot tell which record is yours. Ask the clinic to link your account.": "In Ihrer Praxis haben mehrere Personen {0}, daher wissen wir nicht, welche Akte Ihre ist. Bitten Sie die Praxis, Ihr Konto zu verknüpfen.",
-  "Your account is created, but your clinic doesn't have {0} on your record. Ask them to add it, then tap Try again.": "Ihr Konto ist erstellt, aber Ihre Praxis hat {0} nicht in Ihrer Akte. Bitten Sie darum, sie hinzuzufügen, und tippen Sie dann auf Erneut versuchen."
+  "Your account is created, but your clinic doesn't have {0} on your record. Ask them to add it, then tap Try again.": "Ihr Konto ist erstellt, aber Ihre Praxis hat {0} nicht in Ihrer Akte. Bitten Sie darum, sie hinzuzufügen, und tippen Sie dann auf Erneut versuchen.",
+  ", {0} is given back to them": ", {0} werden zurückgegeben",
+  "They paid {0} ahead. What happens to it?": "Es wurden {0} im Voraus bezahlt. Was passiert damit?",
+  "Give {0} back": "{0} zurückgeben",
+  "Charge {0} ahead": "{0} im Voraus kassieren",
+  "Cancelled. Refund of {0} recorded: hand back what was paid at the desk.": "Storniert. Erstattung von {0} erfasst: Geben Sie zurück, was an der Rezeption bezahlt wurde.",
+  "They paid {0} ahead": "Es wurden {0} im Voraus bezahlt"
  },
  "s": {
   "1 visit charged and not paid yet (does not stop the close):": "1 Termin abgerechnet und noch nicht bezahlt (verhindert den Abschluss nicht):",
@@ -12091,6 +12097,16 @@
   "If you already confirmed your email, just sign in. If not, sign in and ask for a new confirmation email.": "Wenn Sie Ihre E-Mail-Adresse bereits bestätigt haben, melden Sie sich einfach an. Wenn nicht, versuchen Sie sich anzumelden und fordern Sie eine neue Bestätigungs-E-Mail an.",
   "Open it, then come back here: you'll be signed in.": "Öffnen Sie ihn und kommen Sie hierher zurück: Sie werden direkt angemeldet.",
   "I've confirmed it, sign me in": "Bestätigt, jetzt anmelden",
-  "Your email isn't confirmed yet. Open the link we sent you, then come back.": "Ihre E-Mail-Adresse ist noch nicht bestätigt. Öffnen Sie den Link, den wir Ihnen gesendet haben, und kommen Sie dann zurück."
+  "Your email isn't confirmed yet. Open the link we sent you, then come back.": "Ihre E-Mail-Adresse ist noch nicht bestätigt. Öffnen Sie den Link, den wir Ihnen gesendet haben, und kommen Sie dann zurück.",
+  "This appointment hasn't happened yet. To charge it ahead, use “Charge ahead” on the Checkout tab.": "Dieser Termin hat noch nicht stattgefunden. Um ihn im Voraus zu kassieren, nutzen Sie „Im Voraus kassieren“ im Tab Abschluss.",
+  "What was paid by card goes back through Stripe; hand the rest back yourself. Recorded with its rectifying factura.": "Was per Karte bezahlt wurde, geht über Stripe zurück; den Rest geben Sie selbst zurück. Mit Korrekturrechnung erfasst.",
+  "Hand it back the way they paid. Recorded as a refund, with its rectifying factura.": "Geben Sie es so zurück, wie bezahlt wurde. Als Erstattung erfasst, mit Korrekturrechnung.",
+  "Charge ahead": "Vorauszahlung",
+  "This visit has not happened yet.": "Dieser Termin hat noch nicht stattgefunden.",
+  "Paid ahead. The visit closes when they come.": "Im Voraus bezahlt. Der Termin wird abgeschlossen, wenn der Patient kommt.",
+  "Already paid. All that is left is to close the visit.": "Bereits bezahlt. Es bleibt nur, den Termin abzuschließen.",
+  "Close the visit": "Termin abschließen",
+  "Could not close the visit.": "Der Termin konnte nicht abgeschlossen werden.",
+  "Visit closed": "Termin abgeschlossen"
  }
 }

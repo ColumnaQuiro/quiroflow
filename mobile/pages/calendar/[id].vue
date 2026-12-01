@@ -359,6 +359,13 @@ const {
   processing,
   checkoutMethod,
   dueCents,
+  services,
+  extras,
+  moneyCents,
+  canAddService,
+  addExtra,
+  takeOffExtra,
+  freeVisit,
   canTakeMoney,
   checkoutOffered,
   checkoutChoice,
@@ -387,6 +394,12 @@ const {
     if (wasOpen && appointment.value?.status === 'completed') afterFinish()
   },
 })
+// The add-a-service picker is a plain select that adds and goes back to its prompt.
+function onAddServicePick(e: Event) {
+  const el = e.target as HTMLSelectElement
+  addExtra(el.value)
+  el.value = ''
+}
 
 const bonoChip = computed(() => {
   if (!showMoney.value) return null
@@ -960,23 +973,39 @@ watch(
                 </span>
               </span>
             </button>
-            <div v-if="canTakeMoney" class="rounded-ctl border" :class="checkoutChoice === 'money' ? 'border-brand bg-brand-tint' : 'border-line-control'">
+            <div v-if="canTakeMoney || canAddService" class="rounded-ctl border" :class="checkoutChoice === 'money' ? 'border-brand bg-brand-tint' : 'border-line-control'">
               <button type="button" role="radio" :aria-checked="checkoutChoice === 'money'" :disabled="saving || processing" data-cy="checkout-money" class="flex min-h-11 w-full items-center gap-3 px-3.5 py-2.5 text-left" @click="pickCheckout('money')">
                 <span class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border" :class="checkoutChoice === 'money' ? 'border-brand' : 'border-line-control'" aria-hidden="true">
                   <span v-if="checkoutChoice === 'money'" class="h-2 w-2 rounded-full bg-brand" />
                 </span>
                 <span class="text-[14px] font-semibold text-ink-900">
-                  {{ activePackages.length > 0 ? t(`No bono, charge ${euros(dueCents)}`, `Sin bono, cobrar ${euros(dueCents)}`) : t(`Charge ${euros(dueCents)}`, `Cobrar ${euros(dueCents)}`) }}
+                  <template v-if="moneyCents === 0">{{ t('Charge a service', 'Cobrar un servicio') }}</template>
+                  <template v-else>{{ activePackages.length > 0 ? t(`No bono, charge ${euros(moneyCents)}`, `Sin bono, cobrar ${euros(moneyCents)}`) : t(`Charge ${euros(moneyCents)}`, `Cobrar ${euros(moneyCents)}`) }}</template>
                 </span>
               </button>
-              <div v-if="checkoutChoice === 'money'" class="px-3.5 pb-3">
-                <select v-model="checkoutMethod" :aria-label="t('Method', 'Método')" :disabled="saving || processing" data-cy="checkout-method" class="h-11 w-full rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-700">
+              <div v-if="checkoutChoice === 'money'" class="flex flex-col gap-2 px-3.5 pb-3">
+                <!-- Services and products charged with the visit (useVisitCheckout extras). -->
+                <ul v-if="extras.length" class="flex flex-col" data-cy="checkout-extras">
+                  <li v-for="(s, i) in extras" :key="`${s.id}-${i}`" class="flex min-h-11 items-center gap-2 text-[14px] text-ink-700" data-cy="checkout-extra">
+                    <span class="min-w-0 flex-1 truncate">{{ s.name }}</span>
+                    <span class="shrink-0 font-mono text-[13px]">{{ euros(s.price_cents) }}</span>
+                    <button type="button" :disabled="saving || processing" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-ctl text-ink-muted" :aria-label="t(`Take off ${s.name}`, `Quitar ${s.name}`)" data-cy="checkout-extra-off" @click="takeOffExtra(i)">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+                    </button>
+                  </li>
+                </ul>
+                <select v-if="canAddService" :disabled="saving || processing" :aria-label="t('Add a service or product', 'Añadir un servicio o producto')" data-cy="checkout-add-service" class="h-11 w-full rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-700" @change="onAddServicePick">
+                  <option value="">{{ t('+ Add a service or product…', '+ Añadir un servicio o producto…') }}</option>
+                  <option v-for="s in services" :key="s.id" :value="s.id">{{ s.name }} ({{ euros(s.price_cents) }})</option>
+                </select>
+                <select v-if="moneyCents > 0" v-model="checkoutMethod" :aria-label="t('Method', 'Método')" :disabled="saving || processing" data-cy="checkout-method" class="h-11 w-full rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-700">
                   <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
-                  <option v-if="spendableCreditCents >= dueCents" value="credit">{{ t(`Credit on account (${euros(spendableCreditCents)} available)`, `Saldo a favor (${euros(spendableCreditCents)} disponible)`) }}</option>
+                  <option v-if="spendableCreditCents >= moneyCents" value="credit">{{ t(`Credit on account (${euros(spendableCreditCents)} available)`, `Saldo a favor (${euros(spendableCreditCents)} disponible)`) }}</option>
                 </select>
               </div>
             </div>
-            <div v-if="canSellBono" class="rounded-ctl border" :class="checkoutChoice === 'sell' ? 'border-brand bg-brand-tint' : 'border-line-control'">
+            <!-- On a free visit, only where the clinic has a bono to sell. -->
+            <div v-if="canSellBono && (!freeVisit || bonoTemplates.length > 0)" class="rounded-ctl border" :class="checkoutChoice === 'sell' ? 'border-brand bg-brand-tint' : 'border-line-control'">
               <button type="button" role="radio" :aria-checked="checkoutChoice === 'sell'" :disabled="saving || processing" data-cy="checkout-sell-bono" class="flex min-h-11 w-full items-center gap-3 px-3.5 py-2.5 text-left" @click="pickCheckout('sell')">
                 <span class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border" :class="checkoutChoice === 'sell' ? 'border-brand' : 'border-line-control'" aria-hidden="true">
                   <span v-if="checkoutChoice === 'sell'" class="h-2 w-2 rounded-full bg-brand" />
@@ -1020,7 +1049,7 @@ watch(
               </div>
             </div>
           </div>
-          <AppButton variant="primary" class="mt-2.5 w-full" :disabled="saving || processing || checkoutChoice === '' || (checkoutChoice === 'sell' && (!sellTemplate || sellSpecialInvalid))" data-cy="checkout-process" @click="processCheckout">{{ checkoutLabel }}</AppButton>
+          <AppButton variant="primary" class="mt-2.5 w-full" :disabled="saving || processing || checkoutChoice === '' || (checkoutChoice === 'sell' && (!sellTemplate || sellSpecialInvalid)) || (checkoutChoice === 'money' && !canTakeMoney)" data-cy="checkout-process" @click="processCheckout">{{ checkoutLabel }}</AppButton>
           <p v-if="error" class="mt-2 text-[12.5px] text-danger-text">{{ error }}</p>
         </section>
 

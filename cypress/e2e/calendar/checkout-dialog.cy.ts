@@ -105,4 +105,51 @@ describe('The one-screen checkout', () => {
       })
     })
   })
+
+  // Cancelling happens in the salida's own window, not the side panel:
+  // back returns to the salida, confirming cancels and closes.
+  it('cancels the visit inside the window', () => {
+    cy.seedStaffAccount().then((account) => {
+      seedVisit(account, null, 'Cancela', 'Aqui', 10, 0, { startsAt: justStarted(), durationMinutes: 45 }).then(({ appointmentId }) => {
+        cy.login(account.email, account.password)
+        openSalida('Cancela Aqui')
+        cy.get('[data-cy=checkout-dialog]').within(() => {
+          cy.get('[data-cy=checkout-dialog-cancel]', { timeout: 15000 }).click()
+          cy.get('[data-cy=cancel-sheet]').should('be.visible')
+          cy.get('[data-cy=cancel-back]').click()
+          cy.get('[data-cy=cancel-sheet]').should('not.exist')
+          cy.get('[data-cy=checkout-dialog-cancel]').click()
+          cy.get('[data-cy=confirm-cancel]').should('not.be.disabled').click()
+        })
+        cy.get('[data-cy=checkout-dialog]', { timeout: 20000 }).should('not.exist')
+        cy.get('[data-cy=appt-sheet]').should('not.exist')
+        cy.task<{ status: string }[]>('db:selectRows', { table: 'appointments', columns: 'status', match: { id: appointmentId } }).then((rows) => {
+          expect(rows[0]!.status).to.eq('cancelled')
+        })
+      })
+    })
+  })
+
+  // "Split the payment or change a price" opens the detailed charge in the
+  // same window, with a way back to the salida.
+  it('opens the detailed charge inside the window', () => {
+    cy.seedStaffAccount().then((account) => {
+      cy.task<{ id: string }>('db:createAppointmentType', { accountId: account.accountId, name: 'Ajuste', durationMinutes: 30, defaultPriceCents: 4500 }).then((type) => {
+        const startsAt = tenMinutesAgo()
+        seedVisit(account, null, 'Divide', 'Pago', 10, 0, { appointmentTypeId: type.id, startsAt, checkedIn: true, checkedInAt: startsAt }).then(() => {
+          cy.login(account.email, account.password)
+          openSalida('Divide Pago')
+          cy.get('[data-cy=checkout-dialog]').within(() => {
+            cy.get('[data-cy=checkout-details]', { timeout: 15000 }).click()
+            cy.get('[data-cy=checkout-dialog-billing]').should('be.visible')
+            cy.get('[data-cy=checkout-dialog-primary]').should('not.exist')
+            cy.get('[data-cy=checkout-dialog-billing-back]').click()
+            cy.get('[data-cy=checkout-dialog-billing]').should('not.exist')
+            cy.get('[data-cy=checkout-money]', { timeout: 15000 }).should('exist')
+          })
+          cy.get('[data-cy=appt-sheet]').should('not.exist')
+        })
+      })
+    })
+  })
 })

@@ -169,7 +169,8 @@ const NAME_MIN_PX = 56
 const NAME_CHAR_PX = 7.4
 const META_MIN_PX = 64
 const NOTE_PX = 17
-const FORMS_PX = 17
+// The forms chip (AlertChip, 14px): the clipboard and how many, "2".
+const FORMS_PX = 28
 // Week blocks: 11px semibold, 5px padding a side plus the border.
 const WEEK_NAME_CHAR_PX = 6.6
 const WEEK_INNER_PAD_PX = 12
@@ -177,7 +178,8 @@ const WEEK_INNER_PAD_PX = 12
 const WEEK_ICON_PX = 11
 const MARKER_PX = 14
 const MOVED_PX = 26
-const NO_NEXT_PX = 17
+// The "no next visit" chip: a 14px square.
+const NO_NEXT_PX = 16
 const GAP_PX = 6
 // A circle for one letter (14px in week view, 18px in day), a pill a letter
 // wider for two. 16 splits the difference; the template still ellipsises.
@@ -260,7 +262,8 @@ export function blockLadder(input: LadderInput): Ladder {
   }
 
   const inner = input.width - 20 - badgeRoom // padding + border, and the badge before the name
-  const owesPx = input.owes ? textPx(input.owesText ?? 'Debe 00,00 €', 14) : 0
+  // The owes chip (AlertChip): the amount, "30,00 €", and its padding.
+  const owesPx = input.owes ? textPx(input.owesText ?? '00,00 €', 12) : 0
   // Rank 1 before rank 2: the label is shown only if the whole name still
   // fits beside it (and beside the money, on a one-line block). Spanish
   // labels are long -- "Online · sin confirmar" -- and at iPad widths they
@@ -324,7 +327,8 @@ export function blockLadder(input: LadderInput): Ladder {
     line2 -= px + GAP_PX
     return true
   }
-  const bono = take(input.bono, textPx(input.bonoText ?? 'Bono 00/00', 14))
+  // The bono chip: the ticket, then "5/10" (or "2 bonos").
+  const bono = take(input.bono, textPx(input.bonoText ?? '00/00', 26))
   const moved = take(input.moved > 0, MOVED_PX)
 
   return { compact, shortName: false, fullerName: null, nameLines: null, tight: false, pill, owes: input.owes ? 'meta' : 'none', meta, forms, note, bono, moved, noNext, marker, badge: input.badgeText ? 'name' : 'none', wrap, narrow: false, narrowName: null, strip: false }

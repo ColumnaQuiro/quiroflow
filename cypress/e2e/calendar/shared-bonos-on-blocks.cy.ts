@@ -58,7 +58,7 @@ describe('Bonos shared with a patient, on the calendar', () => {
         cy.visit('/calendar')
         cy.contains('select', 'Work week').select('day')
 
-        block('Lucía Familia').find('[data-cy=appt-block-bono]').should('have.text', 'Bono 6/10')
+        block('Lucía Familia').find('[data-cy=appt-block-bono]').should('have.text', '6/10').and('have.attr', 'title', 'Bono 6/10')
         hover('Lucía Familia').find('[data-cy=appt-hover-bono]').should('contain.text', 'Bono Familia 10').and('contain.text', '6 left')
         leave('Lucía Familia')
 
@@ -71,7 +71,7 @@ describe('Bonos shared with a patient, on the calendar', () => {
           .and('not.contain.text', 'Bono Familia 10')
         leave('Marta Doble')
 
-        block('Sergio Propio').find('[data-cy=appt-block-bono]').should('have.text', 'Bono 1/10')
+        block('Sergio Propio').find('[data-cy=appt-block-bono]').should('have.text', '1/10').and('have.attr', 'data-alert', 'bonoEnding')
         hover('Sergio Propio').find('[data-cy=appt-hover-bono]').should('contain.text', 'Bono Sergio 10').and('contain.text', '1 left')
         leave('Sergio Propio')
 

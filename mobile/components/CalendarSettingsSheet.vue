@@ -226,10 +226,10 @@ const row = 'flex min-h-12 w-full items-center gap-2.5 border-b border-line-row 
               <span class="min-w-0 flex-1 truncate">{{ a.label }}</span>
               <span class="flex w-14 justify-center" aria-hidden="true">
                 <span v-if="compact && a.key !== 'redFlag'" class="h-1 w-5 rounded-sm" :class="a.key === 'owes' ? 'bg-danger-text' : a.key === 'bono' ? 'bg-brand' : STAGE_TONE_CLASS[STAGE_TONE.checkout]" />
-                <span v-else-if="a.key === 'owes'" class="flex h-[15px] w-[15px] items-center justify-center rounded-full bg-danger-text text-[11px] font-bold text-danger-on">€</span>
+                <CalendarAlertChip v-else-if="a.key === 'owes'" kind="owes" text="30,00 €" :size="17" :label="a.label" />
                 <span v-else-if="a.key === 'stage'" class="inline-flex items-center rounded-full p-[3px]" :class="STAGE_TONE_CLASS[STAGE_TONE.checkout]"><CalendarStageIcon stage="checkout" /></span>
-                <span v-else-if="a.key === 'bono'" class="whitespace-nowrap rounded-[5px] border border-brand-tintBorder bg-brand-tint px-1.5 py-px text-[11px] font-semibold text-brand-text">5/10</span>
-                <span v-else class="inline-flex text-danger-text"><CalendarRedFlagIcon :size="13" :label="a.label" /></span>
+                <CalendarAlertChip v-else-if="a.key === 'bono'" kind="bono" text="5/10" :size="17" :label="a.label" />
+                <CalendarAlertChip v-else kind="redFlag" :size="17" :label="a.label" />
               </span>
             </li>
           </ul>
@@ -249,9 +249,9 @@ const row = 'flex min-h-12 w-full items-center gap-2.5 border-b border-line-row 
               <span class="min-w-0 flex-1 truncate text-[14.5px]" :class="view.avisos[k] ? 'text-ink-900' : 'text-ink-muted'">{{ avisoLabel[k] }}</span>
               <span class="flex w-14 justify-center transition-opacity" :class="view.avisos[k] ? '' : 'opacity-40'" aria-hidden="true">
                 <span v-if="compact" class="h-1 w-5 rounded-sm" :class="k === 'forms' ? 'bg-warning-text' : k === 'noNext' ? 'bg-ink-500' : 'bg-warning-accent'" />
-                <span v-else-if="k === 'forms'" class="inline-flex text-warning-text"><CalendarBlockIcon kind="forms" :size="14" /></span>
-                <span v-else-if="k === 'noNext'" class="inline-flex text-ink-500"><CalendarBlockIcon kind="noNext" :size="14" /></span>
-                <span v-else class="whitespace-nowrap rounded-[5px] border border-warning-border bg-warning-bg px-1.5 py-px text-[11px] font-semibold text-warning-text">1/10</span>
+                <CalendarAlertChip v-else-if="k === 'forms'" kind="forms" text="2" :size="17" :label="avisoLabel[k]" />
+                <CalendarAlertChip v-else-if="k === 'noNext'" kind="noNext" :size="17" :label="avisoLabel[k]" />
+                <CalendarAlertChip v-else kind="bonoEnding" text="1/10" :size="17" :label="avisoLabel[k]" />
               </span>
               <button type="button" role="switch" :aria-checked="view.avisos[k]" :aria-label="avisoLabel[k]" class="flex h-11 w-[52px] shrink-0 items-center justify-end" :data-cy="`agenda-aviso-${k}`" @click="toggleAviso(k)">
                 <span class="relative inline-flex h-[26px] w-11 items-center rounded-full transition-colors" :class="view.avisos[k] ? 'bg-brand' : 'bg-toggle-off'" aria-hidden="true"><span class="inline-block h-5 w-5 transform rounded-full bg-white transition-transform" :class="view.avisos[k] ? 'translate-x-[21px]' : 'translate-x-[3px]'" /></span>

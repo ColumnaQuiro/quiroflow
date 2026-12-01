@@ -61,8 +61,9 @@ const NOTHING_FREE = new RegExp(
     `\\bsin huecos?\\b`,
   ].join('|'),
 )
-const MORNING = /\b(?:por|de) la manana\b|\b(?:las )?mananas\b|\ba primera hora\b/
-const AFTERNOON = /\b(?:por|de) la tarde\b|\b(?:las )?tardes\b|\ba ultima hora\b/
+// "Huecos de mañana" / "horas de tarde" (30 Nov 2026) are parts of the day too.
+const MORNING = /\b(?:por|de) la manana\b|\b(?:las )?mananas\b|\ba primera hora\b|\b(?:huecos?|horas?|citas?) de manana\b/
+const AFTERNOON = /\b(?:por|de) la tarde\b|\b(?:las )?tardes\b|\ba ultima hora\b|\b(?:huecos?|horas?|citas?) de tarde\b/
 const CLOCK = /\b\d{1,2}[:.]\d{2}\b|\ba las? \d{1,2}\b/
 
 /** Lower case, accents off: "Miércoles" and "miercoles" read the same. */
@@ -92,6 +93,20 @@ function endOfWeek(date: string): string {
   return shiftDate(date, (7 - weekday) % 7)
 }
 
+/** "En diciembre", "en todo diciembre", "este mes": that month from today (or from its 1st, when it is later), or null. */
+function monthRange(s: string, today: string): { from: string; to: string } | null {
+  const named = new RegExp(`\\b(?:en (?:todo )?(?:el mes de )?|todo el mes de )${MONTH}\\b`).exec(s)
+  const thisMonth = /\b(?:en )?(?:este|todo el) mes\b(?! de)/.test(s)
+  if (!named && !thisMonth) return null
+  const [y, m] = today.split('-').map(Number) as [number, number]
+  const wanted = named ? MONTHS[named[1]!]! : m
+  const year = wanted < m ? y + 1 : y
+  const first = `${year}-${String(wanted).padStart(2, '0')}-01`
+  const last = new Date(Date.UTC(year, wanted, 0)).toISOString().slice(0, 10)
+  if (last < today) return null
+  return { from: first > today ? first : today, to: last }
+}
+
 /** The dates a sentence's claim covers, from today; null when it names none. */
 function claimDates(s: string, today: string): { from: string; to: string } | null {
   const until = new RegExp(`\\b(hasta|antes)\\s+(?:el|del?)\\s+(?:dia\\s+)?(?:${WEEKDAY}\\s+)?(\\d{1,2})(?:\\s+de\\s+${MONTH})?\\b`).exec(s)
@@ -101,8 +116,18 @@ function claimDates(s: string, today: string): { from: string; to: string } | nu
     const to = until[1] === 'antes' ? shiftDate(date, -1) : date
     return to >= today ? { from: today, to } : null
   }
+  // "Ni en diciembre" (30 Nov 2026): a whole month, from today when it is
+  // this one. It widens a shorter range named in the same sentence ("en las
+  // próximas semanas, ni en diciembre").
+  const month = monthRange(s, today)
   const weeks = /\b(?:en )?(?:las|estas) (?:proximas )?(una|un|1|dos|2|tres|3|cuatro|4) semanas\b|\b(?:en )?las proximas semanas\b/.exec(s)
-  if (weeks) return { from: today, to: shiftDate(today, 7 * (weeks[1] ? COUNTS[weeks[1]]! : 2) - 1) }
+  if (weeks) {
+    const to = shiftDate(today, 7 * (weeks[1] ? COUNTS[weeks[1]]! : 2) - 1)
+    return month && month.to > to ? { from: today, to: month.to } : { from: today, to }
+  }
+  if (month) return month
+  // "Ningún hueco por la mañana en los próximos días" (30 Nov 2026): a week.
+  if (/\b(?:en )?los proximos dias\b/.test(s)) return { from: today, to: shiftDate(today, 6) }
   if (/\bla (?:semana que viene|proxima semana)\b/.test(s)) {
     const monday = shiftDate(endOfWeek(today), 1)
     return { from: monday, to: shiftDate(monday, 6) }

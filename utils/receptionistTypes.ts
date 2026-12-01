@@ -492,6 +492,19 @@ export function matchChiropractor<T extends { fullName: string }>(team: T[], nam
 const foldTypeName = (name: string) => fold(name).replace(/[^a-z0-9]+/g, ' ').trim()
 
 /**
+ * The one type whose name is exactly `name`, case and accents aside -- no
+ * partial match. "Primera Visita Referido" is contained in no other name but
+ * contains "Primera visita", so findTypeByName read it as the regular first
+ * visit and a referred patient was booked at the full price (30 Nov 2026).
+ */
+export function findTypeByExactName<T extends { name: string }>(types: T[], name: unknown): T | undefined {
+  const wanted = typeof name === 'string' ? foldTypeName(name) : ''
+  if (!wanted) return undefined
+  const exact = types.filter((type) => foldTypeName(type.name) === wanted)
+  return exact.length === 1 ? exact[0] : undefined
+}
+
+/**
  * The type a name the model wrote means, among the ones this person may
  * have: the same name whatever its accents and case ("Ajuste Quiropráctico"
  * for a type called "Ajuste Quiropractico"); failing that, the one type whose

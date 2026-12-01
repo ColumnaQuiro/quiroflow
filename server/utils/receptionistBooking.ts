@@ -19,7 +19,7 @@ import { deferFirstVisit, findLastCancelledVisit, isFirstVisitStage, recordCance
 import { leadPhoneAsContactNumber, phoneMatches, toE164Loose, whatsappDigits } from '~/utils/phone'
 import { inverseRelation, type FamilyRelation } from '~/utils/familyRelations'
 import { MAX_SLOTS_TO_TAP, SLOT_HOLD_MINUTES, agreedDueAt, cleanSlots, isLateNotice, lateChangeNote, lateChangeStaffNote, priorLateChanges, LATE_NOTICE_WINDOW_DAYS, type LateChangeRow, type OfferedSlot } from '~/utils/receptionistConversion'
-import { BROUGHT_RELATIONS, MINOR_AGE, REPEAT_CHANGE_LIMIT, repeatChangeRefusal, accentBlindPrefix, findTypeByName, matchChild, matchReferrer, newPatientDetails, typePrice } from '~/utils/receptionistTypes'
+import { BROUGHT_RELATIONS, MINOR_AGE, REPEAT_CHANGE_LIMIT, repeatChangeRefusal, accentBlindPrefix, findTypeByExactName, findTypeByName, matchChild, matchReferrer, newPatientDetails, typePrice } from '~/utils/receptionistTypes'
 import { offeredTypeAt } from '~/utils/receptionistFollowThrough'
 import type { BookedDetails, StoredOffer, StoredOfferSlot } from '~/utils/receptionistOffers'
 
@@ -471,7 +471,9 @@ export function bookingTool(ctx: BookingContext): (input: unknown) => Promise<Bo
       // referral visit because its name contains it.
       const referralOnly = (ctx.referral?.types ?? []).filter((t) => !ctx.types.includes(t))
       const named = typeof value.appointment_type === 'string' && value.appointment_type.trim() !== ''
-      type = findTypeByName(ctx.types, value.appointment_type) ?? (named ? findTypeByName(referralOnly, value.appointment_type) : undefined)
+      // The referral visit by its exact name first: its name contains
+      // "Primera visita", which the partial match took instead (30 Nov 2026).
+      type = findTypeByExactName(referralOnly, value.appointment_type) ?? findTypeByName(ctx.types, value.appointment_type) ?? (named ? findTypeByName(referralOnly, value.appointment_type) : undefined)
       if (!type) return { content: typeRefusal(ctx.types, ''), isError: true }
       if (type.forReferrals && !referrer) {
         return { content: `${type.name} is only for someone a patient referred. Ask the first name and surname of the patient who referred them and book with referred_by; if no patient referred them, offer ${ctx.types.map((t) => t.name).join(', ') || 'what a colleague arranges'} instead. Do not say it is booked.`, isError: true }
@@ -493,7 +495,12 @@ export function bookingTool(ctx: BookingContext): (input: unknown) => Promise<Bo
     if (!moving) {
       const offeredAs = await loadOfferedTypeAt(ctx, date, time)
       const offeredType = offeredAs ? findTypeByName([type, ...ctx.types, ...(ctx.bringsSomeone?.types ?? []), ...(ctx.family?.forNew ?? []), ...(ctx.family?.forReturning ?? []), ...(ctx.minors?.forNewChild ?? []), ...(ctx.minors?.forReturningChild ?? [])], offeredAs) : undefined
-      if (offeredType && offeredType.id !== type.id) {
+      // Except the referral visit, once the patient who referred them is
+      // matched: they were offered the regular first visit before they said
+      // who sent them, and the same time at the referral price is what they
+      // are owed (30 Nov 2026).
+      const nowReferred = type.forReferrals && Boolean(referrer) && offeredType && !offeredType.forReferrals && !offeredType.forMinors
+      if (offeredType && offeredType.id !== type.id && !nowReferred) {
         return { content: `${time} on ${date} was offered to them as ${offeredType.name}, and that is what they accepted, at its price. Book it as ${offeredType.name}. If it should really be ${type.name}, tell them so, with its price, and ask before booking; do not say anything is booked.`, isError: true }
       }
     }

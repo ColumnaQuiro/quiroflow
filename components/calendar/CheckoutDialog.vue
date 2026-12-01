@@ -24,9 +24,13 @@ import { findFreeSlots, firstClash, type Busy } from '../../utils/freeSlots'
 // drawn, each a press to mark, and none is needed -- charging is what says
 // the patient came (utils/completeVisit). Where the clinic checks patients in
 // and this one has not been, the main button is "Marcar llegada" instead and
-// the charge sits beside it (salidaLeadsWith). Every visit opens here, so
-// anything that does not fit -- a split payment, the visit's history, moving
-// or cancelling it -- is one click away in the full panel.
+// the charge sits beside it (salidaLeadsWith).
+//
+// Every visit opens here, and the desk works in this window: cancelling the
+// visit (CancelStep: the fee and the waitlist questions) and the detailed
+// charge -- a split payment, a changed price (AppointmentBillingTab) -- open
+// INSIDE it as views of their own, with a way back. The full panel is left
+// for the rest of the visit's record ("Ver la cita completa").
 
 export interface CheckoutAppointment {
   id: string
@@ -525,7 +529,38 @@ async function run(book: boolean) {
 }
 
 function onKeydown(e: KeyboardEvent) {
-  if (e.key === 'Escape') emit('close')
+  if (e.key !== 'Escape') return
+  // Escape steps back out of a view before it closes the window.
+  if (view.value !== 'main') view.value = 'main'
+  else emit('close')
+}
+
+// -- Views inside the window: the salida, cancelling, the detailed charge --
+const view = ref<'main' | 'cancel' | 'billing'>('main')
+// As the panel: a booked visit, by someone who may change the calendar.
+const canCancel = computed(() => a.value.status === 'booked' && !props.readOnly)
+// CancelStep reads the names as strings.
+const cancelAppointment = computed(() => ({
+  id: a.value.id,
+  patient_id: a.value.patient_id,
+  practitioner_id: a.value.practitioner_id,
+  appointment_type_id: a.value.appointment_type_id,
+  starts_at: a.value.starts_at,
+  ends_at: a.value.ends_at,
+  patients: a.value.patients ? { first_name: a.value.patients.first_name ?? '', last_name: a.value.patients.last_name ?? null } : null,
+  appointment_types: a.value.appointment_types?.name ? { name: a.value.appointment_types.name } : null,
+  team_members: a.value.team_members?.full_name ? { full_name: a.value.team_members.full_name } : null,
+}))
+function onCancelled() {
+  emit('changed')
+  emit('close')
+}
+// The quick checkout read the receipt when it mounted: after the detailed
+// charge has changed it, it is drawn again from scratch.
+const checkoutKey = ref(0)
+function backFromBilling() {
+  checkoutKey.value++
+  view.value = 'main'
 }
 </script>
 
@@ -535,8 +570,12 @@ function onKeydown(e: KeyboardEvent) {
       role="dialog"
       aria-modal="true"
       :aria-label="t(`Checkout · ${patientName}`, `Salida · ${patientName}`)"
-      class="flex max-h-[calc(100vh-24px)] w-full flex-col overflow-hidden rounded-t-[18px] bg-surface shadow-popover md:max-h-[calc(100vh-48px)] md:max-w-[1150px] md:rounded-card"
+      class="flex max-h-[calc(100vh-24px)] w-full flex-col overflow-hidden rounded-t-[18px] bg-surface shadow-popover md:max-h-[calc(100vh-48px)] md:rounded-card"
+      :class="view === 'cancel' ? 'md:max-w-[600px]' : 'md:max-w-[1150px]'"
     >
+      <!-- Cancelling: its own header, back to the salida or close. -->
+      <CalendarCancelStep v-if="view === 'cancel'" :appointment="cancelAppointment" :room-name="roomName ?? ''" @back="view = 'main'" @close="emit('close')" @done="onCancelled" />
+      <template v-else>
       <header class="flex flex-wrap items-center gap-x-3.5 gap-y-2 border-b border-line px-5 py-4 md:px-6">
         <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-tint text-[15px] font-bold text-brand-text" aria-hidden="true">{{ initials }}</span>
         <div class="min-w-0 flex-1">
@@ -579,7 +618,25 @@ function onKeydown(e: KeyboardEvent) {
         </button>
       </header>
 
-      <div class="grid min-h-0 flex-1 overflow-y-auto md:grid-cols-3 md:divide-x md:divide-line">
+      <!-- The detailed charge: the receipt line by line, split payments,
+           prices -- the panel's Cobro tab, here. -->
+      <div v-if="view === 'billing'" class="min-h-0 flex-1 overflow-y-auto px-5 py-4 md:px-6" data-cy="checkout-dialog-billing">
+        <button type="button" class="mb-3 inline-flex h-9 items-center gap-1.5 rounded-ctl px-2 text-[13px] font-semibold text-ink-700 hover:bg-surface-subtle" data-cy="checkout-dialog-billing-back" @click="backFromBilling">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
+          {{ t('Back to checkout', 'Volver a la salida') }}
+        </button>
+        <div class="mx-auto max-w-[640px]">
+          <CalendarAppointmentBillingTab
+            :appointment-id="a.id"
+            :patient-id="a.patient_id"
+            :appointment-type-name="a.appointment_types?.name ?? undefined"
+            :appointment-type-price-cents="a.appointment_types?.default_price_cents ?? undefined"
+            @completed="emit('changed')"
+          />
+        </div>
+      </div>
+
+      <div v-else class="grid min-h-0 flex-1 overflow-y-auto md:grid-cols-3 md:divide-x md:divide-line">
         <!-- 1 · Cobro -->
         <div class="flex min-w-0 flex-col gap-3 p-5">
           <h3 class="flex items-center gap-2.5 text-[14px] font-[650] text-ink-900">
@@ -587,6 +644,7 @@ function onKeydown(e: KeyboardEvent) {
           </h3>
           <CalendarVisitCheckout
             ref="checkout"
+            :key="checkoutKey"
             external
             :appointment-id="a.id"
             :patient-id="a.patient_id"
@@ -597,11 +655,11 @@ function onKeydown(e: KeyboardEvent) {
             :starts-at="a.starts_at"
             @offered="(v: boolean) => (checkoutOffered = v)"
             @completed="emit('changed')"
-            @details="emit('openPanel', 'billing')"
+            @details="view = 'billing'"
           />
           <p v-if="!checkoutOffered" class="rounded-ctl border border-line bg-surface-subtle px-3.5 py-3 text-[13px] text-ink-700" data-cy="checkout-dialog-nothing-to-charge">
             {{ charged ? t('Charged.', 'Cobrada.') : t('Nothing to charge on this visit.', 'No hay nada que cobrar en esta visita.') }}
-            <button type="button" class="ml-1 font-semibold text-brand-text hover:underline" @click="emit('openPanel', 'billing')">{{ t('Open billing', 'Abrir el cobro') }}</button>
+            <button type="button" class="ml-1 font-semibold text-brand-text hover:underline" data-cy="checkout-dialog-open-billing" @click="view = 'billing'">{{ t('Open billing', 'Abrir el cobro') }}</button>
           </p>
         </div>
 
@@ -711,7 +769,8 @@ function onKeydown(e: KeyboardEvent) {
         </div>
       </div>
 
-      <footer class="flex flex-wrap items-center gap-2 border-t border-line bg-surface-subtle/40 px-5 py-3 md:px-6">
+      <footer v-if="view === 'main'" class="flex flex-wrap items-center gap-2 border-t border-line bg-surface-subtle/40 px-5 py-3 md:px-6">
+        <button v-if="canCancel" type="button" class="h-10 rounded-ctl border border-line-control px-3 text-[13px] font-semibold text-ink-700 hover:bg-surface-subtle" data-cy="checkout-dialog-cancel" @click="view = 'cancel'">{{ t('Cancel appointment…', 'Cancelar cita…') }}</button>
         <button type="button" class="h-10 rounded-ctl px-3 text-[13px] font-semibold text-ink-muted hover:bg-surface-subtle" data-cy="checkout-dialog-panel" @click="emit('openPanel', 'summary')">{{ t('Open the full visit', 'Ver la cita completa') }}</button>
         <p v-if="error" role="alert" class="min-w-0 flex-1 text-[13px] text-danger-text" data-cy="checkout-dialog-error">{{ error }}</p>
         <span v-else class="flex-1" />
@@ -743,6 +802,7 @@ function onKeydown(e: KeyboardEvent) {
           </button>
         </template>
       </footer>
+      </template>
     </section>
   </div>
 </template>

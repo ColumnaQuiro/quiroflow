@@ -163,7 +163,7 @@ const EDGE_PX = 3
 export const EDGE_TOP_BELOW_PX = 26
 
 // Rough text widths at the block's 11-11.5px type: good enough to decide what
-// fits, which is all this is for -- the template still ellipsises.
+// fits, which is all this is for -- the template cuts the rest.
 const CHAR_PX = 6.2
 const textPx = (s: string | undefined, pad = 0) => Math.ceil((s?.length ?? 0) * CHAR_PX) + pad
 
@@ -185,7 +185,7 @@ const MOVED_PX = 26
 const NO_NEXT_PX = 16
 const GAP_PX = 6
 // A circle for one letter (14px in week view, 18px in day), a pill a letter
-// wider for two. 16 splits the difference; the template still ellipsises.
+// wider for two. 16 splits the difference; the template cuts the rest.
 const badgePx = (text: string | undefined) => (text ? 16 + Math.max(0, text.length - 1) * 7 : 0)
 // The week detail line: the type square and its gap, then "09:30".
 const WEEK_SQUARE_PX = 14

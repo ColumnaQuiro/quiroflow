@@ -601,6 +601,16 @@ export default defineNuxtConfig({
     },
     server: {
       allowedHosts: ['.localtest.me'],
+      // `nuxt dev` writes Nitro's dev bundle to .nuxt/dev/index.mjs with every
+      // private runtimeConfig value inlined, and Vite would serve it to anyone
+      // who can reach the dev server at /_nuxt/@fs/<path>/.nuxt/dev/index.mjs
+      // (GHSA-648h-gw55-m2g7, fixed only in Nuxt 4.6.3). Harmless on the
+      // default localhost bind; not once someone runs `nuxt dev --host` to try
+      // a real phone on the LAN. Setting `deny` replaces Vite's default list,
+      // so the first four entries are those defaults, kept.
+      fs: {
+        deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/.nuxt/dev/**'],
+      },
       watch: {
         ignored: ['**/mobile/**', '**/.claude/worktrees/**', '**/cypress/screenshots/**', '**/cypress/videos/**', '**/cypress/downloads/**'],
       },

@@ -10,11 +10,12 @@
 // (ReportsPayPlanEditor needs the account store, which the app does not
 // have), and the CSV export is left out (no file download on the app).
 import { fetchAllRows } from '../../../composables/useFetchAllRows'
+import { PAY_LINE_LABELS, PAY_PLAN_COLUMNS, loadVisitValues, payPlanFromRow } from '../../../composables/usePayMonth'
 import { formatEur } from '../../../utils/billing'
 import { DEFAULT_CLINIC_TIMEZONE, startOfLocalDate } from '../../../utils/clinicClock'
 import { practitionerForPayment } from '../../../utils/incomeAttribution'
 import { isReceipt } from '../../../utils/paymentReceipts'
-import { computePay, payFactsByMember, payPlanIsEmpty, type PayFacts, type PayPlan, type PayTierMode } from '../../../utils/payPlan'
+import { computePay, payFactsByMember, payPlanIsEmpty, type PayFacts, type PayPlan } from '../../../utils/payPlan'
 
 definePageMeta({ layout: 'practitioner' })
 
@@ -81,9 +82,9 @@ async function load() {
     type Pay = { amount_cents: number; method: string; invoices: { status: string; appointments: { practitioner_id: string | null } | null } | null; patients: { default_practitioner_id: string | null } | null }
     const [m, p, pays, visits, bonos, memberships] = await Promise.all([
       supabase.from('team_members').select('id, full_name, is_practitioner').is('deleted_at', null).order('full_name'),
-      supabase.from('pay_plans').select('team_member_id, base_cents, payments_pct, visit_cents, tier_mode, tiers, new_patient_cents, sales_pct'),
+      supabase.from('pay_plans').select(PAY_PLAN_COLUMNS),
       fetchAllRows<Pay>((f, tt) => supabase.from('payments').select('amount_cents, method, invoices!payments_invoice_id_fkey(status, appointments!invoices_appointment_id_fkey(practitioner_id)), patients!payments_patient_id_fkey(default_practitioner_id)').gte('paid_at', f0).lt('paid_at', t0).range(f, tt) as never),
-      fetchAllRows<{ practitioner_id: string | null; patient_id: string | null }>((f, tt) => supabase.from('appointments').select('practitioner_id, patient_id').eq('status', 'completed').is('deleted_at', null).gte('starts_at', f0).lt('starts_at', t0).range(f, tt) as never),
+      fetchAllRows<{ id: string; practitioner_id: string | null; patient_id: string | null }>((f, tt) => supabase.from('appointments').select('id, practitioner_id, patient_id').eq('status', 'completed').is('deleted_at', null).gte('starts_at', f0).lt('starts_at', t0).range(f, tt) as never),
       fetchAllRows<{ price_cents: number; created_by: string | null }>((f, tt) => supabase.from('package_purchases').select('price_cents, created_by').gte('purchased_at', f0).lt('purchased_at', t0).range(f, tt) as never),
       fetchAllRows<{ price_cents: number; created_by: string | null }>((f, tt) => supabase.from('patient_memberships').select('price_cents, created_by').gte('started_at', f0).lt('started_at', t0).range(f, tt) as never),
     ])
@@ -97,6 +98,7 @@ async function load() {
       if (error) throw error
       for (const r of (data as { patient_id: string }[] | null) ?? []) seenBefore.add(r.patient_id)
     }
+    const values = await loadVisitValues(supabase, visits.map((v) => v.id))
     if (mine !== run) return
     const receipts = pays.filter((x) => x.invoices?.status !== 'void' && isReceipt(x.method))
     const attributed = receipts.map((x) => ({
@@ -105,10 +107,10 @@ async function load() {
     }))
     unattributedCents.value = attributed.filter((x) => !x.practitionerId).reduce((s, x) => s + x.cents, 0)
     members.value = (m.data as Member[] | null) ?? []
-    plans.value = new Map(((p.data as unknown as PlanRow[] | null) ?? []).map((r) => [r.team_member_id, { ...r, payments_pct: Number(r.payments_pct), sales_pct: Number(r.sales_pct), tier_mode: r.tier_mode as PayTierMode, tiers: Array.isArray(r.tiers) ? r.tiers : [] }]))
+    plans.value = new Map(((p.data as unknown as PlanRow[] | null) ?? []).map((r) => [r.team_member_id, payPlanFromRow(r)]))
     facts.value = payFactsByMember({
       payments: attributed,
-      visits: visits.map((v) => ({ practitionerId: v.practitioner_id, patientId: v.patient_id })),
+      visits: visits.map((v) => ({ practitionerId: v.practitioner_id, patientId: v.patient_id, valueCents: values.get(v.id) })),
       seenBefore,
       sales: [...bonos, ...memberships].map((s) => ({ cents: s.price_cents, soldBy: s.created_by })),
     })
@@ -123,7 +125,7 @@ async function load() {
 watch(() => !!context.value && canOpen(PATH), (ok) => { if (ok) load() }, { immediate: true })
 watch(month, () => { if (context.value && canOpen(PATH)) load() })
 
-const EMPTY_FACTS: PayFacts = { paymentsCents: 0, visits: 0, newPatients: 0, salesCents: 0 }
+const EMPTY_FACTS: PayFacts = { paymentsCents: 0, visits: 0, sessionValueCents: 0, newPatients: 0, salesCents: 0 }
 // Everyone with a plan, and every practitioner without one.
 const rows = computed(() =>
   members.value
@@ -138,16 +140,11 @@ const rows = computed(() =>
 const totalCents = computed(() => rows.value.reduce((s, r) => s + (r.pay?.totalCents ?? 0), 0))
 const open = ref<string | null>(null)
 
-const LINE: Record<string, [string, string]> = {
-  base: ['Fixed', 'Fijo'],
-  payments: ['Share of payments', 'Parte de los cobros'],
-  visits: ['Visits', 'Visitas'],
-  new_patients: ['New patients', 'Pacientes nuevos'],
-  sales: ['Bonos and memberships sold', 'Bonos y membresías vendidos'],
-}
+const LINE = PAY_LINE_LABELS
 function figures(f: PayFacts) {
   return [
     t(`${f.visits} visits`, `${f.visits} visitas`),
+    `${t('Sessions', 'Sesiones')} ${formatEur(f.sessionValueCents)}`,
     t(`${f.newPatients} new`, `${f.newPatients} nuevos`),
     `${t('Payments', 'Cobros')} ${formatEur(f.paymentsCents)}`,
     `${t('Sales', 'Ventas')} ${formatEur(f.salesCents)}`,

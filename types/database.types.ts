@@ -8028,6 +8028,7 @@ export type Database = {
           new_patient_cents: number
           payments_pct: number
           sales_pct: number
+          sessions_pct: number
           team_member_id: string
           tier_mode: string
           tiers: Json
@@ -8041,6 +8042,7 @@ export type Database = {
           new_patient_cents?: number
           payments_pct?: number
           sales_pct?: number
+          sessions_pct?: number
           team_member_id: string
           tier_mode?: string
           tiers?: Json
@@ -8054,6 +8056,7 @@ export type Database = {
           new_patient_cents?: number
           payments_pct?: number
           sales_pct?: number
+          sessions_pct?: number
           team_member_id?: string
           tier_mode?: string
           tiers?: Json

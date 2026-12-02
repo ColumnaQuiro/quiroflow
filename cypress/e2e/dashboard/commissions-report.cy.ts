@@ -66,4 +66,41 @@ describe('Commissions report', () => {
       })
     })
   })
+
+  it('pays a share of the sessions performed, to whoever did them, bono sessions included', () => {
+    cy.seedStaffAccount().then((account) => {
+      cy.task<{ teamMemberId: string }>('db:createTeamMemberWithRole', { accountId: account.accountId, clinicId: account.clinicId, roleName: 'Practitioner', email: `cover-${Date.now()}@example.test`, password: 'valencia2026', fullName: 'Zoe Cobertura', isPractitioner: true }).then(({ teamMemberId: cover }) => {
+        // The owner's patient, with a bono paid before QuiroFlow: no payment
+        // here at all, only the session it spent (40 €). The colleague covers
+        // that session and sees another patient on an invoice of 60 €.
+        cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Bono', lastName: 'Sesiones', defaultPractitionerId: account.teamMemberId }).then((patient) => {
+          cy.task<{ id: string }>('db:createAppointment', { accountId: account.accountId, clinicId: account.clinicId, patientId: patient.id, practitionerId: cover, startsAt: lastMonth(10), status: 'completed' }).then((covered) => {
+            cy.task('db:insertRows', { table: 'package_sessions', rows: [{ account_id: account.accountId, patient_id: patient.id, appointment_id: covered.id, amount_cents: 4000, used_at: lastMonth(10) }] })
+          })
+          cy.task<{ id: string }>('db:createAppointment', { accountId: account.accountId, clinicId: account.clinicId, patientId: patient.id, practitionerId: cover, startsAt: lastMonth(12), status: 'completed' }).then((single) => {
+            cy.task('db:createInvoice', { accountId: account.accountId, patientId: patient.id, totalCents: 6000, status: 'unpaid', appointmentId: single.id })
+          })
+        })
+
+        cy.login(account.email, account.password)
+        cy.visit('/reports/commissions')
+        cy.get('[data-cy=commissions]').should('have.attr', 'data-ready', 'true')
+        cy.contains('[data-cy=commissions-row]', 'Zoe Cobertura').as('row')
+        cy.get('@row').find('[data-cy=commissions-session-value]').invoke('text').should('match', /100,00/)
+
+        cy.get('@row').find('[data-cy=commissions-edit]').click()
+        cy.get('[data-cy=pay-sessions-pct]').type('50')
+        cy.get('[data-cy=pay-save]').click()
+        cy.get('[data-cy=pay-plan-editor]').should('not.exist')
+        cy.task<{ sessions_pct: string | number }[]>('db:selectRows', { table: 'pay_plans', columns: 'sessions_pct', match: { team_member_id: cover } }).then(([plan]) => {
+          expect(Number(plan!.sessions_pct)).to.eq(50)
+        })
+
+        // 50 % × (40 € bono session + 60 € visit), though no money came in.
+        cy.contains('[data-cy=commissions-row]', 'Zoe Cobertura').find('[data-cy=commissions-earned]').invoke('text').should('match', /50,00/)
+        cy.contains('[data-cy=commissions-row]', 'Zoe Cobertura').click()
+        cy.get('[data-cy=commissions-detail]').should('contain.text', '50 % × 100,00')
+      })
+    })
+  })
 })

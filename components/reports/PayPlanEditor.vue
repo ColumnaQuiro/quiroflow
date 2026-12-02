@@ -26,6 +26,7 @@ const mode = ref<PayTierMode>(start.tier_mode)
 const tiers = ref(cleanTiers(start.tiers).map((x) => ({ from: String(x.from), amount: euros(x.cents) })))
 const newPatient = ref(euros(start.new_patient_cents))
 const salesPct = ref(start.sales_pct ? String(start.sales_pct).replace('.', ',') : '')
+const sessionsPct = ref(start.sessions_pct ? String(start.sessions_pct).replace('.', ',') : '')
 const saving = ref(false)
 const error = ref('')
 
@@ -51,6 +52,7 @@ async function save() {
   const plan = {
     base_cents: cents(base.value),
     payments_pct: pctValue(paymentsPct.value),
+    sessions_pct: pctValue(sessionsPct.value),
     visit_cents: cents(visit.value),
     new_patient_cents: cents(newPatient.value),
     sales_pct: pctValue(salesPct.value),
@@ -98,6 +100,13 @@ const label = 'flex flex-wrap items-center justify-between gap-2 text-[13.5px] t
           <span>{{ t('% of the payments for their visits and patients', '% de los cobros de sus visitas y pacientes') }}</span>
           <input v-model="paymentsPct" inputmode="decimal" :class="field" data-cy="pay-payments-pct" />
         </label>
+        <div>
+          <label :class="label">
+            <span>{{ t('% of the value of the sessions they perform', '% del valor de las sesiones realizadas') }}</span>
+            <input v-model="sessionsPct" inputmode="decimal" :class="field" data-cy="pay-sessions-pct" />
+          </label>
+          <p class="mt-1 text-[12px] text-ink-faint">{{ t('Each attended visit, for whoever did it, at its price, or its share of the bono it used, in the month it happens.', 'Cada visita realizada, para quien la hace, a su precio o a la parte de su bono, en el mes en que se hace.') }}</p>
+        </div>
 
         <div class="rounded-ctl border border-line-row p-3">
           <label :class="label">{{ t('Per attended visit (€)', 'Por visita realizada (€)') }}<input v-model="visit" inputmode="decimal" :class="field" data-cy="pay-visit" /></label>

@@ -10,7 +10,9 @@ import { REPORT_WEEK_CHOICES, shareOf, type ReceptionistReport, type ReportActor
 const t = useT()
 
 const weeks = ref<number>(8)
-const { data: report, pending, error, refresh } = useLazyFetch<ReceptionistReport>('/api/growth/receptionist/report', { query: { weeks }, server: false })
+// `status`, not `pending`: under Nuxt 4 `pending` is false until the fetch
+// starts, and this one is client-only, so the first frame showed nothing.
+const { data: report, status, error, refresh } = useLazyFetch<ReceptionistReport>('/api/growth/receptionist/report', { query: { weeks }, server: false })
 
 const nf = (n: number) => n.toLocaleString('es-ES')
 
@@ -94,7 +96,7 @@ function pct(n: number, total: number) {
 
     <GrowthPageNotice v-if="error" kind="error" :title="t('The report could not be read.', 'No se ha podido leer el informe.')" @retry="refresh" />
 
-    <div v-else-if="pending && !report" class="grid animate-pulse gap-4" aria-hidden="true">
+    <div v-else-if="(status === 'idle' || status === 'pending') && !report" class="grid animate-pulse gap-4" aria-hidden="true">
       <div class="h-56 rounded-card border border-line bg-surface shadow-card" />
       <div class="h-40 rounded-card border border-line bg-surface shadow-card" />
     </div>

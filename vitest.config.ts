@@ -20,11 +20,14 @@ export default defineConfig({
   // node_modules cache hit skips. Every test file then failed to load with
   // "failed to resolve extends ./.nuxt/tsconfig.json" (the same trap #395
   // fixed for Cypress). These tests import plain modules from utils/ and need
-  // none of Nuxt's paths or types, so there is nothing to read. A string,
-  // not an object: an object is merged with the file, which still reads it.
-  esbuild: {
-    tsconfigRaw: '{}',
-  },
+  // none of Nuxt's paths or types, so there is nothing to read.
+  //
+  // Vite 8 compiles with oxc, not esbuild, and ignores the `esbuild` option
+  // (it was `esbuild: { tsconfigRaw: '{}' }`). oxc's own switch is
+  // `tsconfig: false`; Vite passes it through but leaves it out of its
+  // OxcOptions type, hence the cast. Checked by moving .nuxt away and running
+  // the suite: without it, every file reaching server/utils fails to load.
+  oxc: { tsconfig: false } as Record<string, unknown>,
   // The one path Nuxt adds that plain modules use among themselves: a module
   // under utils/ that imports another as '~/utils/...' can be tested here.
   resolve: {

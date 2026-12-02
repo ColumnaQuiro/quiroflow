@@ -103,7 +103,10 @@ export default defineNuxtConfig({
       ],
       link: [
         { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
-        { rel: 'alternate icon', href: '/favicon.ico' },
+        // unhead 3 types `rel` as a closed list without the two-word form,
+        // which is still what tells a browser that cannot use the SVG to
+        // fall back to this one.
+        { rel: 'alternate icon' as 'icon', href: '/favicon.ico' },
         // The body face, fetched alongside the stylesheet instead of after it
         // (the browser only discovers an @font-face file once the CSS has
         // parsed and some text needs it). Declared in assets/css/theme.css;

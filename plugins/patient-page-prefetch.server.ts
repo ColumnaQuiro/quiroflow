@@ -14,7 +14,7 @@ export default defineNuxtPlugin((nuxtApp) => {
   if (!ssrContext || !PATIENT_PAGE.test(ssrContext.url.split('?')[0]!)) return
   // The renderer adds these links to the same head after the app has
   // rendered, so they can only be removed as the tags are resolved.
-  ssrContext.head.hooks.hook('tags:resolve', (ctx) => {
+  ssrContext.head.hooks?.hook('tags:resolve', (ctx) => {
     ctx.tags = ctx.tags.filter((tag) => !(tag.tag === 'link' && tag.props.rel === 'prefetch'))
   })
 })

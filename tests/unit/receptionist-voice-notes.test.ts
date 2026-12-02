@@ -7,7 +7,7 @@ import { cleanReply, historyLine, historyMarkersSection, VOICE_NOTE_TRANSCRIPT_M
 // appointment out loud was asked to write it instead.
 
 /** A Supabase stand-in: Storage hands back `audio`, and every transcript written is kept. */
-function fakeService(audio: Record<string, Uint8Array | null>) {
+function fakeService(audio: Record<string, Uint8Array<ArrayBuffer> | null>) {
   const written: { id: string; transcript: string }[] = []
   return {
     written,

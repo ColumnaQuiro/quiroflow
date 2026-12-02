@@ -5,6 +5,7 @@ import { practiceHubUtc } from '~/utils/practicehubApiRows'
 import type { Json } from '~/types/database.types'
 import type { DocField } from '~/utils/docFields'
 import { composeTemplatedNote } from '~/utils/noteTemplates'
+import { composeVisitNote, NOTE_SECTIONS, parseVisitNote, type NoteSection } from '~/utils/visitNote'
 import { practiceHubFormBlocks, type PracticeHubFormField } from '~/utils/practicehubFormFields'
 import { buildStickyNotePlan, collectFieldNames, detectStickyField, type ExistingPatient, type PracticeHubPatientRecord } from '~/utils/practiceHubStickyNotes'
 
@@ -78,6 +79,40 @@ export function practiceHubClinicalNoteText(note: Pick<PracticeHubClinicalNote, 
     })
     .filter(Boolean)
   return lines.join('\n') || '(empty)'
+}
+
+// --- a SOAP note ------------------------------------------------------------------------
+//
+// PracticeHub's own treatment note (types simple_soap and advanced_visit) has
+// four boxes labelled Subjective, Objective, Action and Plan -- the same four,
+// with the same unusual Action, as QuiroFlow's charting pane
+// (utils/visitNote.ts). But the text above joins them with single line breaks,
+// and the pane's reader splits sections on a BLANK line: the whole note read
+// as one Subjective holding "Objective: … Action: … Plan: …" inside it. 4,007
+// of one clinic's 4,075 imported notes were in that shape (2 Dec 2026).
+//
+// So a SOAP note is written the way the pane writes one, and opens in the same
+// four boxes as a note written here.
+
+/**
+ * A PracticeHub SOAP note as QuiroFlow writes its own (composeVisitNote), or
+ * null when it is not one: a practitioner form, a label that is not one of
+ * the four, a section given twice, or nothing in it. Those stay as text.
+ */
+export function practiceHubSoapNoteBody(note: Pick<PracticeHubClinicalNote, 'type' | 'data'>): string | null {
+  if (isCustomFormNote(note)) return null
+  const sections: Record<NoteSection, string> = { Subjective: '', Objective: '', Action: '', Plan: '' }
+  let filled = false
+  for (const item of note.data?.soap_data ?? []) {
+    const value = clinicalNoteStripHtml(item.val ?? item.value ?? '')
+    if (!value) continue
+    const label = (item.key ?? item.label ?? '').trim().toLowerCase()
+    const section = NOTE_SECTIONS.find((s) => s.toLowerCase() === label)
+    if (!section || sections[section]) return null
+    sections[section] = value
+    filled = true
+  }
+  return filled ? composeVisitNote(sections) : null
 }
 
 // --- a note written on a "Practitioner" custom form ------------------------------------
@@ -478,7 +513,8 @@ export const planTreatmentNotes: PracticeHubStepPlanner = async (ctx, snapshot):
   const unstructuredByRef = new Map(unstructuredRows.filter((r) => r.external_reference).map((r) => [r.external_reference!, r]))
   // Already here as text: given its sections, unless someone has since
   // changed the note here -- then it is theirs, and stays as they left it.
-  const toStructure: { id: string; body: string; fields: DocField[]; template_id: string | null; template_name: string | null }[] = []
+  // A SOAP note is given them in its text alone, with no fields.
+  const toStructure: { id: string; body: string; fields: DocField[] | null; template_id: string | null; template_name: string | null }[] = []
 
   const toVisit: { ref: string; appointmentId: string; body: string; createdAt: string; historyId: string | null; patientLabel: string; day: string; type: string; fields?: DocField[]; template_id?: string | null; template_name?: string | null }[] = []
   const toHistory: { ref: string; patientId: string; patientLabel: string; note: string; createdAt: string; type: string }[] = []
@@ -494,9 +530,18 @@ export const planTreatmentNotes: PracticeHubStepPlanner = async (ctx, snapshot):
       already++
       if (historyId) leftovers.push(historyId)
       const here = unstructuredByRef.get(ref)
-      if (here && isCustomFormNote(note) && here.body === practiceHubClinicalNoteText(note)) {
-        const shaped = structured(note)
-        if (shaped) toStructure.push({ id: here.id, ...shaped })
+      if (here && here.body === practiceHubClinicalNoteText(note)) {
+        if (isCustomFormNote(note)) {
+          const shaped = structured(note)
+          if (shaped) toStructure.push({ id: here.id, ...shaped })
+        } else {
+          // Rewritten only where it reads differently: a note with one
+          // section already parsed right, and is left as it is.
+          const soap = practiceHubSoapNoteBody(note)
+          if (soap && JSON.stringify(parseVisitNote(soap).sections) !== JSON.stringify(parseVisitNote(here.body).sections)) {
+            toStructure.push({ id: here.id, body: soap, fields: null, template_id: null, template_name: null })
+          }
+        }
       }
       continue
     }
@@ -517,7 +562,8 @@ export const planTreatmentNotes: PracticeHubStepPlanner = async (ctx, snapshot):
     const visit = practiceHubNoteVisit({ createdAt: writtenAt, day, appointmentRef: appointmentRef != null ? String(appointmentRef) : null }, visitsByPatient.get(patient.id) ?? [])
     if (visit) {
       const shaped = isCustomFormNote(note) ? structured(note) : null
-      toVisit.push({ ref, appointmentId: visit.id, body: shaped?.body ?? body, createdAt: writtenAt, historyId, patientLabel: patient.label, day, type: note.type, ...(shaped ?? {}) })
+      const soap = shaped ? null : practiceHubSoapNoteBody(note)
+      toVisit.push({ ref, appointmentId: visit.id, body: shaped?.body ?? soap ?? body, createdAt: writtenAt, historyId, patientLabel: patient.label, day, type: note.type, ...(shaped ?? {}) })
     } else if (historyId) {
       stayInHistory++
     } else {

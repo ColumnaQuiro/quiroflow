@@ -12180,6 +12180,7 @@
   "Holidays, a practitioner’s own hours and other clinics are set later, in Settings.": "Feiertage, eigene Zeiten einzelner Behandler und weitere Praxen legen Sie später in den Einstellungen fest.",
   "Patients book only when you are open": "Patienten buchen nur, wenn Sie geöffnet haben",
   "The booking page offers each practitioner within these hours unless they have hours of their own, and closed days never show a slot.": "Die Buchungsseite bietet jeden Behandler innerhalb dieser Zeiten an, sofern er keine eigenen hat, und an geschlossenen Tagen erscheinen nie freie Termine.",
-  "A page where patients book themselves, only in the slots and types you allow. It needs opening hours and an appointment type offered online.": "Eine Seite, auf der Patienten selbst buchen, nur in den Zeitfenstern und Terminarten, die Sie freigeben. Dafür braucht es Öffnungszeiten und eine online buchbare Terminart."
+  "A page where patients book themselves, only in the slots and types you allow. It needs opening hours and an appointment type offered online.": "Eine Seite, auf der Patienten selbst buchen, nur in den Zeitfenstern und Terminarten, die Sie freigeben. Dafür braucht es Öffnungszeiten und eine online buchbare Terminart.",
+  "Already offered": "Bereits angeboten"
  }
 }

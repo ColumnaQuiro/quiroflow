@@ -8,6 +8,8 @@
 // Nobody is added here: the database enrols every first visit booked two or
 // more days ahead. The desk can take someone off, which is what the patient's
 // own "No, me quedo con la mía" does.
+import { EARLIER_VISIT_MAX_OFFERS } from '~/utils/earlierVisitOffer'
+
 interface Row {
   id: string
   status: 'waiting' | 'offered'
@@ -134,6 +136,7 @@ async function remove() {
             </td>
             <td class="px-3 py-2">
               <UiPill v-if="row.status === 'offered'" tone="brand" class="whitespace-nowrap">{{ t('Offer sent', 'Oferta enviada') }}</UiPill>
+              <UiPill v-else-if="row.offers_made >= EARLIER_VISIT_MAX_OFFERS" tone="neutral" class="whitespace-nowrap">{{ t('Already offered', 'Ya se le ofreció') }}</UiPill>
               <UiPill v-else tone="neutral" class="whitespace-nowrap">{{ t('Waiting', 'Esperando') }}</UiPill>
               <span v-if="row.status === 'offered'" class="mt-0.5 block whitespace-nowrap text-[12px] text-ink-muted2">
                 {{ formatDate(row.offered_starts_at) }} · {{ t('until', 'hasta las') }} {{ formatTime(row.offer_expires_at) }}

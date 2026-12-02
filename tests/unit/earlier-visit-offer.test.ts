@@ -53,11 +53,13 @@ describe('earlierOfferExpiresAt', () => {
 })
 
 describe('mayOfferToday', () => {
-  it('offers once a clinic day, up to the cap', () => {
+  it('offers once, and never twice in a clinic day', () => {
+    expect(EARLIER_VISIT_MAX_OFFERS).toBe(1)
     expect(mayOfferToday({ offers_made: 0, lastOfferedDay: null }, '2026-11-10')).toBe(true)
-    expect(mayOfferToday({ offers_made: 1, lastOfferedDay: '2026-11-10' }, '2026-11-10')).toBe(false)
-    expect(mayOfferToday({ offers_made: 1, lastOfferedDay: '2026-11-09' }, '2026-11-10')).toBe(true)
-    expect(mayOfferToday({ offers_made: EARLIER_VISIT_MAX_OFFERS, lastOfferedDay: '2026-11-01' }, '2026-11-10')).toBe(false)
+    // A send that failed gives the offer back but keeps the day.
+    expect(mayOfferToday({ offers_made: 0, lastOfferedDay: '2026-11-10' }, '2026-11-10')).toBe(false)
+    expect(mayOfferToday({ offers_made: 0, lastOfferedDay: '2026-11-09' }, '2026-11-10')).toBe(true)
+    expect(mayOfferToday({ offers_made: 1, lastOfferedDay: '2026-11-01' }, '2026-11-10')).toBe(false)
   })
 })
 
@@ -83,7 +85,12 @@ describe('patientOfferTurn', () => {
   it('makes one offer a day to the person, not one per visit they booked', () => {
     expect(patientOfferTurn([{ status: 'offered', lastOfferedDay: '2026-11-12' }], '2026-11-12')).toBe('wait')
     expect(patientOfferTurn([{ status: 'waiting', lastOfferedDay: '2026-11-12' }], '2026-11-12')).toBe('wait')
-    expect(patientOfferTurn([{ status: 'waiting', lastOfferedDay: '2026-11-11' }], '2026-11-12')).toBe('offer')
+    expect(patientOfferTurn([{ status: 'waiting', lastOfferedDay: '2026-11-11', offersMade: 0 }], '2026-11-12')).toBe('offer')
+  })
+
+  it('counts an offer on another of their visits as their one offer', () => {
+    expect(patientOfferTurn([{ status: 'waiting', lastOfferedDay: '2026-11-11', offersMade: 1 }], '2026-11-12')).toBe('wait')
+    expect(patientOfferTurn([{ status: 'closed', lastOfferedDay: '2026-11-05', offersMade: 1 }], '2026-11-12')).toBe('wait')
   })
 
   it('takes a no on one of their visits as a no to all of them', () => {
@@ -196,6 +203,14 @@ describe('earlierVisitPromptSection', () => {
     const text = earlierVisitPromptSection({ status: 'waiting', visitAt: '2026-11-18T16:00:00Z', offeredAt: null, expiresAt: null }, TZ, { canStop: true })
     expect(text).toContain('If an earlier time frees up')
     expect(text).not.toContain('move_visit_on')
+  })
+
+  it('promises nothing more once their one offer is used', () => {
+    const facts = { status: 'waiting' as const, visitAt: '2026-11-19T14:00:00Z', offeredAt: null, expiresAt: null, offersLeft: false }
+    expect(earlierVisitPromptSection({ ...facts, lastOfferedAt: '2026-11-01T09:00:00Z' }, TZ, { canStop: true, now: new Date('2026-11-12T12:00:00Z') })).toBe('')
+    const lapsed = earlierVisitPromptSection({ ...facts, lastOfferedAt: '2026-11-12T09:00:00Z' }, TZ, { canStop: true, now: new Date('2026-11-12T12:00:00Z') })
+    expect(lapsed).toContain('that offer has lapsed')
+    expect(lapsed).not.toContain('If an earlier time frees up')
   })
 
   // 12 Nov 2026: "el 19 a las 15:00 está bien" three hours after an offer

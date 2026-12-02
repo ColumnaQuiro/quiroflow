@@ -469,7 +469,7 @@ async function closeDayLate(key: string) {
             <!-- A past day: whether it was closed, and how -->
             <div v-if="pastKey" class="flex flex-col gap-1.5 px-1" data-cy="cash-past-state">
               <span
-                class="self-start rounded-full border px-2.5 py-0.5 text-[12px] font-semibold"
+                class="self-start rounded-pill border px-2.5 py-0.5 text-[12px] font-semibold"
                 :class="pastClosed ? 'border-success-border bg-success-bg text-success-text' : 'border-warning-border bg-warning-bg text-warning-text'"
                 :data-cy="pastClosed ? 'cash-past-closed' : 'cash-past-unclosed'"
               >
@@ -501,7 +501,7 @@ async function closeDayLate(key: string) {
               </p>
               <div class="flex flex-wrap gap-1.5">
                 <NuxtLink v-for="a in unprocessed.slice(0, 6)" :key="a.appointmentId" :to="`/calendar/${a.appointmentId}`" class="flex h-11 items-center">
-                  <span class="flex h-[30px] items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-[13px] font-semibold text-ink-700">{{ a.name }} <span class="font-mono text-[12px] font-normal text-ink-muted">{{ hhmm(a.startsAt) }}</span></span>
+                  <span class="flex h-[30px] items-center gap-1.5 rounded-ctl border border-line bg-surface px-3 text-[13px] font-semibold text-ink-700">{{ a.name }} <span class="font-mono text-[12px] font-normal text-ink-muted">{{ hhmm(a.startsAt) }}</span></span>
                 </NuxtLink>
                 <span v-if="unprocessed.length > 6" class="flex h-11 items-center px-1 text-[13px] font-semibold text-warning-text">{{ t(`and ${unprocessed.length - 6} more`, `y ${unprocessed.length - 6} más`) }}</span>
               </div>
@@ -566,8 +566,8 @@ async function closeDayLate(key: string) {
                 {{ t('Cash put in or taken out', 'Entrada o salida de efectivo') }} <AppChevron :dir="movementsOpen ? 'up' : 'down'" :size="13" />
               </button>
               <form v-if="movementsOpen && !pastKey" class="flex flex-col gap-2" @submit.prevent="addMovement">
-                <div role="tablist" class="grid grid-cols-2 gap-1 rounded-full bg-chip-bg p-[3px]">
-                  <button v-for="k in (['cash_in', 'cash_out'] as const)" :key="k" type="button" role="tab" :aria-selected="type === k" class="h-10 rounded-full text-[13px] font-semibold" :class="type === k ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted'" :data-cy="`cash-type-${k}`" @click="type = k">
+                <div role="tablist" class="grid grid-cols-2 gap-1 rounded-ctl bg-chip-bg p-[3px]">
+                  <button v-for="k in (['cash_in', 'cash_out'] as const)" :key="k" type="button" role="tab" :aria-selected="type === k" class="h-10 rounded-ctlSm text-[13px] font-semibold" :class="type === k ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted'" :data-cy="`cash-type-${k}`" @click="type = k">
                     {{ k === 'cash_in' ? t('Cash in', 'Entrada') : t('Cash out', 'Salida') }}
                   </button>
                 </div>

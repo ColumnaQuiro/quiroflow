@@ -148,7 +148,7 @@ const stepBtn = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-ctl
             v-for="p in PRESETS"
             :key="p.label"
             type="button"
-            class="h-9 rounded-full border px-3 text-[13px] font-medium"
+            class="h-9 rounded-ctl border px-3 text-[13px] font-medium"
             :class="every === p.every && unit === p.unit && perPeriod === p.per ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control text-ink-700'"
             :aria-pressed="every === p.every && unit === p.unit && perPeriod === p.per"
             :data-cy="`plan-preset-${p.per}-${p.every}-${p.unit}`"

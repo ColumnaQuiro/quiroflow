@@ -225,7 +225,7 @@ const field = 'h-11 rounded-ctl border border-line-control bg-surface px-3 text-
           </NuxtLink>
           <span v-else class="min-w-0 flex-1 truncate text-[15px] font-semibold text-ink-900">{{ nameOf(r) }}</span>
           <div class="flex shrink-0 flex-col items-end gap-1.5">
-            <span class="rounded-full px-2 py-0.5 text-[11.5px] font-semibold" :class="STATUS[r.status].cls">{{ t(...STATUS[r.status].label) }}</span>
+            <span class="rounded-pill px-2 py-0.5 text-[11.5px] font-semibold" :class="STATUS[r.status].cls">{{ t(...STATUS[r.status].label) }}</span>
             <button v-if="r.status === 'waiting'" type="button" class="flex h-9 items-center px-1 text-[13px] font-medium text-danger-text" data-cy="waitlist-remove" @click="remove(r)">{{ t('Remove', 'Quitar') }}</button>
           </div>
         </article>
@@ -233,7 +233,7 @@ const field = 'h-11 rounded-ctl border border-line-control bg-surface px-3 text-
     </div>
 
     <div v-if="notice" class="pointer-events-none fixed inset-x-0 bottom-24 z-40 flex justify-center px-4 md:bottom-6" role="status">
-      <span class="rounded-full bg-ink-900 px-4 py-2 text-[13px] font-medium text-surface shadow-popover" data-cy="waitlist-notice">{{ notice }}</span>
+      <span class="rounded-card bg-ink-900 px-4 py-2 text-[13px] font-medium text-surface shadow-popover" data-cy="waitlist-notice">{{ notice }}</span>
     </div>
 
     <div v-if="addOpen" class="fixed inset-0 z-50 flex flex-col justify-end bg-black/40 md:items-center md:justify-center" data-cy="waitlist-add-sheet" @click.self="addOpen = false">

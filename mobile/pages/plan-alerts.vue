@@ -149,7 +149,7 @@ function onSent() {
                   <span class="block truncate text-[12.5px] text-ink-muted">{{ t('Last visit', 'Última visita') }} {{ shortDate(r.last_appointment_at) }} · {{ t('due', 'tocaba el') }} {{ shortDate(r.due_date) }}</span>
                 </span>
               </NuxtLink>
-              <span class="shrink-0 rounded-full border border-danger-border bg-danger-bg px-2 py-0.5 text-[11.5px] font-semibold text-danger-text">{{ r.days_overdue === 1 ? t('1 day', '1 día') : t(`${r.days_overdue} days`, `${r.days_overdue} días`) }}</span>
+              <span class="shrink-0 rounded-pill border border-danger-border bg-danger-bg px-2 py-0.5 text-[11.5px] font-semibold text-danger-text">{{ r.days_overdue === 1 ? t('1 day', '1 día') : t(`${r.days_overdue} days`, `${r.days_overdue} días`) }}</span>
             </div>
             <div class="mt-2.5 flex gap-2">
               <AppButton variant="primary" v-if="canWhatsApp(r)" class="flex-1" data-cy="plan-alert-whatsapp" @click="sendingTo = r">WhatsApp</AppButton>
@@ -172,7 +172,7 @@ function onSent() {
                     </span>
                   </span>
                 </NuxtLink>
-                <span class="shrink-0 rounded-full border border-warning-border bg-warning-bg px-2 py-0.5 text-[11.5px] font-semibold text-warning-text">{{ t(`${r.days_without} days`, `${r.days_without} días`) }}</span>
+                <span class="shrink-0 rounded-pill border border-warning-border bg-warning-bg px-2 py-0.5 text-[11.5px] font-semibold text-warning-text">{{ t(`${r.days_without} days`, `${r.days_without} días`) }}</span>
               </div>
               <div v-if="canWhatsApp(r) || phones[r.patient_id]" class="mt-2.5 flex gap-2">
                 <AppButton variant="primary" v-if="canWhatsApp(r)" class="flex-1" data-cy="exercise-alert-whatsapp" @click="sendingTo = r">WhatsApp</AppButton>

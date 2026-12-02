@@ -305,7 +305,7 @@ const perPractitioner = computed(() =>
     .sort((a, b) => b.count - a.count),
 )
 
-const chip = (on: boolean) => ['flex h-9 shrink-0 items-center rounded-full border px-3.5 text-[13px] font-semibold', on ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700']
+const chip = (on: boolean) => ['flex h-9 shrink-0 items-center rounded-ctl border px-3.5 text-[13px] font-semibold', on ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700']
 </script>
 
 <template>

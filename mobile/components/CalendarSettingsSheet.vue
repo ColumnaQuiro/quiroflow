@@ -188,7 +188,7 @@ const row = 'flex min-h-12 w-full items-center gap-2.5 border-b border-line-row 
           <p v-if="page === 'view'" class="text-[12.5px] leading-snug text-ink-muted">{{ t('Your view is yours alone. Clinic settings change it for everyone.', 'Tu vista la ves solo tú. Lo de la clínica cambia para todos.') }}</p>
           <p v-else-if="page === 'clinic'" class="text-[12.5px] leading-snug text-ink-muted">{{ t('These change the calendar for everyone in the clinic.', 'Esto cambia el calendario para toda la clínica.') }}</p>
         </div>
-        <button type="button" class="h-11 shrink-0 rounded-full bg-brand px-4 text-[14px] font-semibold text-brand-on" data-cy="agenda-settings-done" @click="emit('close')">{{ t('Done', 'Hecho') }}</button>
+        <button type="button" class="h-11 shrink-0 rounded-ctl bg-brand px-4 text-[14px] font-semibold text-brand-on" data-cy="agenda-settings-done" @click="emit('close')">{{ t('Done', 'Hecho') }}</button>
       </div>
 
       <div class="min-h-0 flex-1 overflow-y-auto" style="padding-bottom: max(env(safe-area-inset-bottom), 1.25rem)">
@@ -196,12 +196,12 @@ const row = 'flex min-h-12 w-full items-center gap-2.5 border-b border-line-row 
         <template v-if="page === 'view'">
           <p class="px-4 pb-2 pt-4 text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted">{{ t('Visit size · your view', 'Tamaño de las citas · tu vista') }}</p>
           <div class="px-4">
-            <div role="group" :aria-label="t('Visit size', 'Tamaño de las citas')" class="grid grid-cols-3 gap-1 rounded-full bg-chip-bg p-[3px]">
+            <div role="group" :aria-label="t('Visit size', 'Tamaño de las citas')" class="grid grid-cols-3 gap-1 rounded-ctl bg-chip-bg p-[3px]">
               <button
                 v-for="s in sizes"
                 :key="s.key"
                 type="button"
-                class="h-10 rounded-full text-[14px] font-semibold"
+                class="h-10 rounded-ctlSm text-[14px] font-semibold"
                 :class="view.size === s.key ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted'"
                 :aria-pressed="view.size === s.key"
                 :data-cy="`agenda-size-${s.key}`"

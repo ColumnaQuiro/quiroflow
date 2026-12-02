@@ -1142,7 +1142,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
              wherever showPicker() is not supported. -->
         <input ref="datePicker" type="date" :value="day" class="absolute inset-0 h-full w-full cursor-pointer opacity-0" tabindex="-1" aria-hidden="true" data-cy="agenda-date-input" @change="jumpTo" />
       </div>
-      <button v-if="!shownToday" type="button" class="h-11 shrink-0 rounded-full bg-surface px-3 text-[14px] font-semibold text-ink-900" data-cy="agenda-today" @click="day = today(); selectedId = null">{{ t('Today', 'Hoy') }}</button>
+      <button v-if="!shownToday" type="button" class="h-11 shrink-0 rounded-ctl bg-surface px-3 text-[14px] font-semibold text-ink-900" data-cy="agenda-today" @click="day = today(); selectedId = null">{{ t('Today', 'Hoy') }}</button>
       <button type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface text-ink-900" :aria-label="isWeek ? t('Previous week', 'Semana anterior') : isThree ? t('Previous three days', 'Tres días antes') : t('Previous day', 'Día anterior')" data-cy="agenda-prev" @click="shiftDay(-1)">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
       </button>
@@ -1153,7 +1153,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" /></svg>
       </button>
       <template v-if="!readOnly">
-        <button type="button" class="hidden h-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-surface px-3.5 text-ink-900 md:flex" :aria-label="t('Block time', 'Bloquear tiempo')" data-cy="agenda-block" @click="blockAt = { time: null, practitionerId: scopePractitioner }">
+        <button type="button" class="hidden h-11 shrink-0 items-center justify-center gap-1.5 rounded-ctl bg-surface px-3.5 text-ink-900 md:flex" :aria-label="t('Block time', 'Bloquear tiempo')" data-cy="agenda-block" @click="blockAt = { time: null, practitionerId: scopePractitioner }">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M6 6l12 12" /></svg>
           <span class="text-[13px] font-medium">{{ t('Block', 'Bloquear') }}</span>
         </button>
@@ -1204,7 +1204,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
           @click="toggleCounter(c.key)"
         >
           <span
-            class="flex h-[34px] items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold"
+            class="flex h-[34px] items-center gap-1.5 rounded-ctl border px-3 text-[13px] font-semibold"
             :class="counterFilter === c.key ? (c.key === 'unprocessed' ? 'border-warning-accent bg-warning-accent text-surface' : 'border-ink-900 bg-ink-900 text-surface') : c.key === 'unprocessed' && c.n > 0 ? 'border-warning-border bg-warning-bg text-warning-text' : 'border-line bg-surface text-ink-700'"
           >
             {{ c.label }} <span class="font-mono text-[12px]">{{ c.n }}</span>
@@ -1212,7 +1212,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
         </button>
         <!-- On a past day, that day's close (closed late if nobody closed it) -->
         <NuxtLink v-if="can('payments_allocate')" :to="view === 'day' && day < todayDate ? { path: '/cash', query: { day } } : '/cash'" class="flex h-11 shrink-0 items-center" data-cy="agenda-cash">
-          <span class="flex h-[34px] items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-[13px] font-semibold text-brand-text">
+          <span class="flex h-[34px] items-center gap-1.5 rounded-ctl border border-line bg-surface px-3 text-[13px] font-semibold text-brand-text">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /></svg>
             {{ t('Cash', 'Caja') }}
           </span>
@@ -1225,19 +1225,19 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
         <!-- Short: the phone's one chip, not the iPad's tabs, to leave the
              row to the counters. -->
         <div v-if="showWhoTabs && wide && !short" ref="whoTabs" role="tablist" :aria-label="t('Whose diary', 'De quién')" class="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-cy="agenda-practitioners">
-          <button type="button" role="tab" :aria-selected="who === ALL_PRACTITIONERS" class="h-10 shrink-0 rounded-full px-3.5 text-[13.5px] font-semibold" :class="who === ALL_PRACTITIONERS ? 'bg-brand text-brand-on' : 'text-ink-600'" data-cy="agenda-practitioner-all" @click="setWho(ALL_PRACTITIONERS)">
+          <button type="button" role="tab" :aria-selected="who === ALL_PRACTITIONERS" class="h-10 shrink-0 rounded-ctl px-3.5 text-[13.5px] font-semibold" :class="who === ALL_PRACTITIONERS ? 'bg-brand text-brand-on' : 'text-ink-600'" data-cy="agenda-practitioner-all" @click="setWho(ALL_PRACTITIONERS)">
             {{ t('Whole clinic', 'Toda la clínica') }}
           </button>
           <span class="mx-0.5 h-4 w-px shrink-0 bg-line" aria-hidden="true" />
-          <button v-for="pr in practitioners" :key="pr.id" type="button" role="tab" :aria-selected="who === pr.id" class="h-10 shrink-0 whitespace-nowrap rounded-full px-3.5 text-[13.5px] font-semibold" :class="who === pr.id ? 'bg-brand text-brand-on' : 'text-ink-600'" data-cy="agenda-practitioner" :data-practitioner-id="pr.id" @click="setWho(pr.id)">
+          <button v-for="pr in practitioners" :key="pr.id" type="button" role="tab" :aria-selected="who === pr.id" class="h-10 shrink-0 whitespace-nowrap rounded-ctl px-3.5 text-[13.5px] font-semibold" :class="who === pr.id ? 'bg-brand text-brand-on' : 'text-ink-600'" data-cy="agenda-practitioner" :data-practitioner-id="pr.id" @click="setWho(pr.id)">
             <span class="inline-flex items-center gap-1.5"><CalendarPractitionerBadge :initials="badgeLabels.get(pr.id) ?? ''" :color="pr.color || null" :name="pr.full_name" :class="who === pr.id ? 'ring-1 ring-brand-on' : ''" />{{ pr.full_name }}</span>
           </button>
-          <button type="button" role="tab" :aria-selected="who === UNASSIGNED_PRACTITIONER" class="h-10 shrink-0 whitespace-nowrap rounded-full px-3.5 text-[13.5px] font-semibold" :class="who === UNASSIGNED_PRACTITIONER ? 'bg-brand text-brand-on' : 'text-ink-faint'" data-cy="agenda-practitioner-unassigned" @click="setWho(UNASSIGNED_PRACTITIONER)">
+          <button type="button" role="tab" :aria-selected="who === UNASSIGNED_PRACTITIONER" class="h-10 shrink-0 whitespace-nowrap rounded-ctl px-3.5 text-[13.5px] font-semibold" :class="who === UNASSIGNED_PRACTITIONER ? 'bg-brand text-brand-on' : 'text-ink-faint'" data-cy="agenda-practitioner-unassigned" @click="setWho(UNASSIGNED_PRACTITIONER)">
             {{ t('No practitioner', 'Sin profesional') }}
           </button>
         </div>
         <label v-else-if="showWhoTabs" class="relative flex h-11 min-w-0 flex-1 items-center short:order-1 short:w-[170px] short:flex-none" data-cy="agenda-who">
-          <span class="flex h-[34px] w-full min-w-0 items-center justify-between gap-1.5 rounded-full border border-line bg-surface px-3 text-[13px] font-semibold text-ink-700">
+          <span class="flex h-[34px] w-full min-w-0 items-center justify-between gap-1.5 rounded-ctl border border-line bg-surface px-3 text-[13px] font-semibold text-ink-700">
             <span class="truncate">{{ whoLabel }}</span>
             <AppChevron dir="down" :size="14" class="shrink-0 text-ink-muted" />
           </span>
@@ -1249,8 +1249,8 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
         </label>
         <div v-else class="flex-1 short:hidden" />
         <div role="tablist" :aria-label="t('View', 'Vista')" class="grid h-11 shrink-0 items-center short:order-3" data-cy="agenda-views">
-          <div class="grid gap-0.5 rounded-full bg-chip-bg p-[3px]" :class="wide ? 'grid-cols-2' : 'grid-cols-3'">
-            <button v-for="v in viewOptions" :key="v" type="button" role="tab" :aria-selected="activeView === v" class="h-[34px] rounded-full px-3 text-[13px] font-semibold" :class="activeView === v ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted'" :data-cy="`agenda-view-${v}`" @click="view = v">
+          <div class="grid gap-0.5 rounded-ctl bg-chip-bg p-[3px]" :class="wide ? 'grid-cols-2' : 'grid-cols-3'">
+            <button v-for="v in viewOptions" :key="v" type="button" role="tab" :aria-selected="activeView === v" class="h-[34px] rounded-ctlSm px-3 text-[13px] font-semibold" :class="activeView === v ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted'" :data-cy="`agenda-view-${v}`" @click="view = v">
               {{ v === 'day' ? t('Day', 'Día') : v === 'three' ? t('3 days', '3 días') : t('Week', 'Semana') }}
             </button>
           </div>
@@ -1367,7 +1367,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
                 {{ t('Tap a time on the left to add another visit at that time, even if patients are already booked.', 'Toca una hora de la izquierda para añadir otra cita a esa hora, aunque ya haya pacientes.') }}
               </button>
             </div>
-            <p v-if="!appointments.length" class="pointer-events-none sticky bottom-4 mx-auto w-fit rounded-full bg-surface px-3 py-1.5 text-[12.5px] text-ink-muted shadow-card">
+            <p v-if="!appointments.length" class="pointer-events-none sticky bottom-4 mx-auto w-fit rounded-ctl bg-surface px-3 py-1.5 text-[12.5px] text-ink-muted shadow-card">
               <template v-if="isWeek">{{ readOnly ? t('Nothing booked this week.', 'No hay citas esta semana.') : t('Nothing booked this week. Hold a free slot to book.', 'No hay citas esta semana. Mantén pulsado un hueco para reservar.') }}</template>
               <template v-else>{{ readOnly ? t('Nothing booked this day.', 'No hay citas este día.') : t('Nothing booked. Hold a free slot to book.', 'No hay citas. Mantén pulsado un hueco para reservar.') }}</template>
             </p>
@@ -1400,7 +1400,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
     </div>
 
     <div v-if="notice" class="pointer-events-none fixed inset-x-0 bottom-24 z-40 flex justify-center px-4 md:bottom-6" role="status">
-      <span class="rounded-full bg-ink-900 px-4 py-2 text-[13px] font-medium text-surface shadow-popover" data-cy="agenda-notice">{{ notice }}</span>
+      <span class="rounded-card bg-ink-900 px-4 py-2 text-[13px] font-medium text-surface shadow-popover" data-cy="agenda-notice">{{ notice }}</span>
     </div>
 
     <NewVisitSheet

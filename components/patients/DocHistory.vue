@@ -58,7 +58,7 @@ watch(selected, (doc) => {
           v-for="doc in docs"
           :key="doc.id"
           type="button"
-          class="rounded-full border px-2.5 py-1 text-[12px] font-medium outline-none focus-visible:shadow-focus touch:min-h-11"
+          class="rounded-ctl border px-2.5 py-1 text-[12px] font-medium outline-none focus-visible:shadow-focus touch:min-h-11"
           :class="doc.id === selectedId ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control text-ink-600 hover:border-brand'"
           :aria-pressed="doc.id === selectedId"
           @click="selectedId = doc.id"

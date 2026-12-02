@@ -133,7 +133,7 @@ const area = 'block w-full resize-none rounded-[10px] border border-line-control
             <button type="button" class="ml-auto h-9 px-2 text-[12.5px] font-medium text-ink-muted disabled:opacity-40" :disabled="!fields.Objective.trim()" @click="undoFinding">{{ t('Undo line', 'Deshacer línea') }}</button>
           </div>
           <div class="flex flex-wrap gap-1.5">
-            <button v-for="f in FINDINGS" :key="f" type="button" class="min-h-9 rounded-full border border-line-control bg-surface px-2.5 text-[12.5px] text-ink-700 active:bg-brand-tint" data-cy="soap-finding" @click="addFinding(f)">{{ f }}</button>
+            <button v-for="f in FINDINGS" :key="f" type="button" class="min-h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] text-ink-700 active:bg-brand-tint" data-cy="soap-finding" @click="addFinding(f)">{{ f }}</button>
           </div>
         </div>
       </div>

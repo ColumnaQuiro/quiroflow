@@ -32,7 +32,7 @@ const t = useT()
       :key="item.to"
       :to="item.to"
       :data-tour="item.tour"
-      class="relative flex h-11 items-center gap-2.5 rounded-full px-3 text-[14px] short:h-10 short:w-11 short:shrink-0 short:justify-center short:px-0"
+      class="relative flex h-11 items-center gap-2.5 rounded-ctl px-3 text-[14px] short:h-10 short:w-11 short:shrink-0 short:justify-center short:px-0"
       :class="isActive(item.to) ? 'bg-brand font-semibold text-brand-on' : 'text-ink-700 active:bg-surface'"
       :aria-current="isActive(item.to) ? 'page' : undefined"
     >

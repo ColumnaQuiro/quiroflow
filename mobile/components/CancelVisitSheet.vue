@@ -207,7 +207,7 @@ async function confirmCancel() {
             {{ time(appointment.starts_at) }}–{{ time(appointment.ends_at) }}<template v-if="appointment.typeName"> · {{ appointment.typeName }}</template><template v-if="appointment.practitionerName"> · {{ appointment.practitionerName }}</template>
           </p>
         </div>
-        <span class="shrink-0 rounded-full border border-warning-border bg-warning-bg px-2.5 py-1 text-[12px] font-semibold text-warning-text" data-cy="cancel-notice">{{ startsIn }}</span>
+        <span class="shrink-0 rounded-pill border border-warning-border bg-warning-bg px-2.5 py-1 text-[12px] font-semibold text-warning-text" data-cy="cancel-notice">{{ startsIn }}</span>
       </div>
 
       <template v-if="loading">

@@ -157,7 +157,7 @@ const label = 'flex flex-col gap-1 text-[13px] font-semibold text-ink-700'
             v-for="k in EMPLOYMENT_TYPES"
             :key="k"
             type="button"
-            class="h-8 touch:h-11 rounded-full border px-3 text-[13px] font-semibold"
+            class="h-8 touch:h-11 rounded-ctl border px-3 text-[13px] font-semibold"
             :class="form.employment_type === k ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700'"
             :aria-pressed="form.employment_type === k"
             :data-cy="`contract-type-${k}`"

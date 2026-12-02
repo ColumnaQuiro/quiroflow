@@ -2913,7 +2913,7 @@ function avatarInitials(name: string) {
     />
 
     <div v-if="snoozeNotice" class="pointer-events-none fixed inset-x-0 bottom-[calc(1.5rem+var(--bottom-nav-h,0px))] z-40 flex justify-center px-4" role="status" data-cy="inbox-snooze-notice">
-      <p class="rounded-full bg-ink-900 px-4 py-2 text-[13.5px] font-medium text-surface shadow-popover">{{ snoozeNotice }}</p>
+      <p class="rounded-card bg-ink-900 px-4 py-2 text-[13.5px] font-medium text-surface shadow-popover">{{ snoozeNotice }}</p>
     </div>
 
     <div v-if="lightboxUrl" ref="lightboxPanel" role="dialog" aria-modal="true" :aria-label="t('Image', 'Imagen')" class="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-6" @click="lightboxUrl = null">

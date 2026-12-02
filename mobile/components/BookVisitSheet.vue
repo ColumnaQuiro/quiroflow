@@ -789,7 +789,7 @@ async function book() {
               type="button"
               role="radio"
               :aria-checked="reasonId === r.id"
-              class="h-8 rounded-full px-3 text-[13px]"
+              class="h-8 rounded-ctl px-3 text-[13px]"
               :class="reasonId === r.id ? 'bg-brand-tint font-semibold text-brand-text ring-1 ring-brand' : 'bg-chip-bg text-ink-700'"
               @click="reasonId = reasonId === r.id ? null : r.id"
             >

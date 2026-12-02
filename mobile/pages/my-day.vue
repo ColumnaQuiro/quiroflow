@@ -642,8 +642,8 @@ function initialsOf(a: Appointment) {
           <p class="truncate text-[14px] text-ink-muted">{{ inClinicNow.appointment_types?.name ?? t('Appointment', 'Cita') }} · {{ clinicTime(inClinicNow.starts_at) }}</p>
           <p v-if="lastNote" class="mt-2.5 text-[14px] leading-[1.45] text-ink-600">{{ t('Last note', 'Última nota') }} ({{ lastNote.day }}): {{ lastNote.text }}</p>
           <div class="mt-3 grid grid-cols-2 gap-2">
-            <NuxtLink :to="`/calendar/${inClinicNow.id}`" class="flex h-11 items-center justify-center rounded-full bg-brand text-[14px] font-semibold text-brand-on">{{ t('Open visit', 'Abrir visita') }}</NuxtLink>
-            <NuxtLink :to="`/patients/${inClinicNow.patient_id}`" class="flex h-11 items-center justify-center rounded-full bg-surface-subtle text-[14px] font-semibold text-ink-900">{{ t('Record', 'Ficha') }}</NuxtLink>
+            <NuxtLink :to="`/calendar/${inClinicNow.id}`" class="flex h-11 items-center justify-center rounded-ctl bg-brand text-[14px] font-semibold text-brand-on">{{ t('Open visit', 'Abrir visita') }}</NuxtLink>
+            <NuxtLink :to="`/patients/${inClinicNow.patient_id}`" class="flex h-11 items-center justify-center rounded-ctl bg-surface-subtle text-[14px] font-semibold text-ink-900">{{ t('Record', 'Ficha') }}</NuxtLink>
           </div>
         </section>
         <section v-else-if="nextUp" class="mt-4 rounded-card bg-surface px-4 py-3.5" data-test="myday-next">
@@ -651,8 +651,8 @@ function initialsOf(a: Appointment) {
           <p class="mt-1 truncate text-[20px] font-[650] tracking-[-0.02em] text-ink-900">{{ shown(patientName(nextUp)) }}</p>
           <p class="truncate text-[14px] text-ink-muted">{{ nextUp.appointment_types?.name ?? t('Appointment', 'Cita') }}</p>
           <div class="mt-3 grid gap-2" :class="canCheckIn(nextUp) ? 'grid-cols-2' : 'grid-cols-1'">
-            <button v-if="canCheckIn(nextUp)" type="button" class="h-11 rounded-full bg-brand text-[14px] font-semibold text-brand-on" data-test="myday-next-checkin" @click="checkIn(nextUp)">{{ t('Check in', 'Registrar llegada') }}</button>
-            <NuxtLink :to="`/patients/${nextUp.patient_id}`" class="flex h-11 items-center justify-center rounded-full bg-surface-subtle text-[14px] font-semibold text-ink-900">{{ t('Record', 'Ficha') }}</NuxtLink>
+            <button v-if="canCheckIn(nextUp)" type="button" class="h-11 rounded-ctl bg-brand text-[14px] font-semibold text-brand-on" data-test="myday-next-checkin" @click="checkIn(nextUp)">{{ t('Check in', 'Registrar llegada') }}</button>
+            <NuxtLink :to="`/patients/${nextUp.patient_id}`" class="flex h-11 items-center justify-center rounded-ctl bg-surface-subtle text-[14px] font-semibold text-ink-900">{{ t('Record', 'Ficha') }}</NuxtLink>
           </div>
         </section>
         <div class="h-4" />

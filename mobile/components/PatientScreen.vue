@@ -33,7 +33,7 @@ function goBack() {
     <header class="qf-plane qf-lip shrink-0 px-5 pt-3 md:px-[max(1.5rem,calc((100%_-_44rem)/2))]">
       <!-- A button, not a NuxtLink: RouterLink navigates to `to` in its own
            click handler, before a listener added here could stop it. -->
-      <button v-if="back" type="button" class="-ml-2 inline-flex min-h-11 items-center gap-1 rounded-full px-2 text-[14px] font-semibold text-ink-900 active:bg-surface" data-cy="patient-screen-back" @click="goBack">
+      <button v-if="back" type="button" class="-ml-2 inline-flex min-h-11 items-center gap-1 rounded-ctl px-2 text-[14px] font-semibold text-ink-900 active:bg-surface" data-cy="patient-screen-back" @click="goBack">
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5L5.5 8l4.5 4.5" /></svg>
         {{ backLabel ?? t('Plan', 'Plan') }}
       </button>

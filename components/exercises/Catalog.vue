@@ -54,7 +54,7 @@ async function addProgram(slug: string) {
   emit('changed')
 }
 
-const chip = 'h-8 touch:h-10 shrink-0 rounded-full border px-3 text-[13px] font-medium'
+const chip = 'h-8 touch:h-10 shrink-0 rounded-ctl border px-3 text-[13px] font-medium'
 </script>
 
 <template>

@@ -389,7 +389,7 @@ const phoneSections = computed(() => sections.value.filter((s) => s.id !== 'acce
 
           <!-- On a phone: the same anchors as chips -->
           <nav :aria-label="t('Sections', 'Secciones')" class="-mx-4 flex gap-1.5 overflow-x-auto px-4 lg:hidden">
-            <a v-for="s in phoneSections" :key="s.id" :href="`#${s.id}`" class="flex h-9 shrink-0 items-center rounded-full border border-line-control px-3 text-[13px] font-semibold text-ink-700">
+            <a v-for="s in phoneSections" :key="s.id" :href="`#${s.id}`" class="flex h-9 shrink-0 items-center rounded-ctl border border-line-control px-3 text-[13px] font-semibold text-ink-700">
               {{ s.label }}
             </a>
           </nav>
@@ -464,7 +464,7 @@ const phoneSections = computed(() => sections.value.filter((s) => s.id !== 'acce
                 </div>
                 <div class="flex flex-1 flex-col gap-1.5" aria-hidden="true">
                   <span class="text-[12px] text-ink-muted">{{ t('How it looks on the calendar', 'Así se ve en el calendario') }}</span>
-                  <span class="flex h-8 items-center gap-1.5 self-start rounded-full border border-line-control pl-2 pr-3 text-[13px] font-semibold text-ink-900">
+                  <span class="flex h-8 items-center gap-1.5 self-start rounded-ctl border border-line-control pl-2 pr-3 text-[13px] font-semibold text-ink-900">
                     <span class="h-2.5 w-2.5 rounded-full" :style="{ background: color }" />{{ firstName }}
                   </span>
                   <span

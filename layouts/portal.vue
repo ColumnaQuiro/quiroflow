@@ -168,7 +168,7 @@ const clinicInitials = computed(() =>
         <span v-if="family.hasFamily.value" ref="phoneSwitcherRoot" class="relative">
           <button
             type="button"
-            class="flex h-8 items-center gap-1.5 rounded-full border border-line pl-1 pr-2.5 text-[12.5px] font-medium text-ink-700"
+            class="flex h-8 items-center gap-1.5 rounded-ctl border border-line pl-1 pr-2.5 text-[12.5px] font-medium text-ink-700"
             :aria-expanded="switcherOpen"
             data-cy="family-switcher-toggle-phone"
             @click="switcherOpen = !switcherOpen"

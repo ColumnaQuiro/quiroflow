@@ -370,7 +370,7 @@ const canBook = computed(() => !!context.value && !restricted('calendar_read_onl
                   <span class="block truncate text-[12.5px]" :class="contactLine(r).tone === 'done' ? 'text-success-text' : contactLine(r).tone === 'warn' ? 'text-warning-text' : 'text-ink-muted'" data-cy="recall-last-contact">{{ contactLine(r).text }}</span>
                 </span>
               </NuxtLink>
-              <span class="shrink-0 rounded-full px-2 py-0.5 text-[11.5px] font-semibold" :class="longLapse(r) ? 'border border-warning-border bg-warning-bg text-warning-text' : 'bg-chip-bg text-chip-text'">{{ overdue(r) }}</span>
+              <span class="shrink-0 rounded-pill px-2 py-0.5 text-[11.5px] font-semibold" :class="longLapse(r) ? 'border border-warning-border bg-warning-bg text-warning-text' : 'bg-chip-bg text-chip-text'">{{ overdue(r) }}</span>
             </div>
             <div class="mt-2.5 flex gap-2">
               <AppButton variant="primary" v-if="canWhatsApp(r)" class="flex-1" data-cy="recall-whatsapp" @click="sendingTo = r">
@@ -394,7 +394,7 @@ const canBook = computed(() => !!context.value && !restricted('calendar_read_onl
     </template>
 
     <div v-if="notice" class="pointer-events-none fixed inset-x-0 bottom-24 z-40 flex justify-center px-4 md:bottom-6" role="status">
-      <span class="rounded-full bg-ink-900 px-4 py-2 text-[13px] font-medium text-surface shadow-popover" data-cy="recalls-notice">{{ notice }}</span>
+      <span class="rounded-card bg-ink-900 px-4 py-2 text-[13px] font-medium text-surface shadow-popover" data-cy="recalls-notice">{{ notice }}</span>
     </div>
 
     <!-- More: log a call, book, snooze, dismiss; and, back from a call, how it went -->

@@ -291,7 +291,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
           v-for="k in ABSENCE_KINDS"
           :key="k"
           type="button"
-          class="h-8 touch:h-11 rounded-full border px-3 text-[13px] font-semibold"
+          class="h-8 touch:h-11 rounded-ctl border px-3 text-[13px] font-semibold"
           :class="form.kind === k ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700'"
           :aria-pressed="form.kind === k"
           :data-cy="`leave-add-kind-${k}`"

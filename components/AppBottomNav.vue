@@ -96,14 +96,14 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
 
 <template>
   <div class="shrink-0 bg-surface-page px-3 pt-1 pb-[max(env(safe-area-inset-bottom),0.5rem)] print:hidden lg:hidden" data-cy="bottom-nav">
-    <nav :aria-label="t('Main', 'Principal')" class="flex h-14 rounded-full border border-line bg-surface p-1 shadow-popover">
+    <nav :aria-label="t('Main', 'Principal')" class="flex h-14 rounded-card border border-line bg-surface p-1 shadow-popover">
       <NuxtLink
         v-for="item in tabs"
         :key="item.to"
         :to="item.to"
         :data-cy="`bottom-nav-tab`"
         :data-to="item.to"
-        class="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-semibold"
+        class="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-ctlSm text-[11px] font-semibold"
         :class="isActive(item.to, item.exact) && !open ? 'bg-brand-tint text-brand-text' : 'text-ink-muted active:bg-surface-subtle'"
         :aria-current="isActive(item.to, item.exact) ? 'page' : undefined"
       >
@@ -121,7 +121,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
       <button
         type="button"
         data-cy="bottom-nav-more"
-        class="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-semibold"
+        class="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-ctlSm text-[11px] font-semibold"
         :class="open || !tabActive ? 'bg-brand-tint text-brand-text' : 'text-ink-muted active:bg-surface-subtle'"
         :aria-expanded="open"
         aria-controls="app-more-sheet"

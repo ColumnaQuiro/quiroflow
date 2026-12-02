@@ -101,7 +101,7 @@ const blockMetaStyle = computed(() => (block.value ? { color: 'rgb(var(--sample-
           :title="t('Choose any colour', 'Elige cualquier color')"
           :data-color="isCustom ? current : undefined"
           data-cy="color-custom"
-          class="flex h-9 touch:h-11 items-center gap-2 rounded-full border-2 pl-1 pr-3 text-[13px] font-semibold text-ink-700"
+          class="flex h-9 touch:h-11 items-center gap-2 rounded-ctl border-2 pl-1 pr-3 text-[13px] font-semibold text-ink-700"
           :class="isCustom ? 'border-ink-900' : 'border-line-control hover:border-line-controlHover'"
           @click="openPicker"
         >

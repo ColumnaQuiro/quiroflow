@@ -46,7 +46,7 @@ function applyCustom() {
 <template>
   <button
     type="button"
-    class="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-line-control bg-surface pl-3 pr-2.5 text-[13px] font-semibold text-ink-700"
+    class="flex h-9 shrink-0 items-center gap-1.5 rounded-ctl border border-line-control bg-surface pl-3 pr-2.5 text-[13px] font-semibold text-ink-700"
     :aria-label="t(`Period: ${label}`, `Periodo: ${label}`)"
     data-cy="report-range"
     @click="open = true"

@@ -747,7 +747,7 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[44px_minmax(0,2fr)_140px_144px_104px_minmax
             :disabled="!!dateFrom"
             data-cy="recalls-weeks"
             :aria-label="t('Overdue', 'Retraso')"
-            class="h-9 touch:h-11 rounded-full border border-brand-tintBorder bg-brand-tint px-3 text-[13.5px] font-semibold text-brand-text focus:outline-none disabled:opacity-40"
+            class="h-9 touch:h-11 rounded-ctl border border-brand-tintBorder bg-brand-tint px-3 text-[13.5px] font-semibold text-brand-text focus:outline-none disabled:opacity-40"
           >
             <option v-for="w in WEEK_OPTIONS" :key="w" :value="w">{{ t(`Overdue: ${w}+ weeks`, `Retraso: ${w}+ semanas`) }}</option>
           </select>
@@ -757,7 +757,7 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[44px_minmax(0,2fr)_140px_144px_104px_minmax
           v-model="assigneeFilter"
           data-cy="recalls-assignee-filter"
           :aria-label="t('Assigned to', 'Asignado a')"
-          class="h-9 touch:h-11 rounded-full border px-3 text-[13.5px] font-semibold focus:outline-none"
+          class="h-9 touch:h-11 rounded-ctl border px-3 text-[13.5px] font-semibold focus:outline-none"
           :class="assigneeFilter ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700'"
         >
           <option value="mine">{{ t('Assigned to me', 'Asignados a mí') }}</option>
@@ -768,7 +768,7 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[44px_minmax(0,2fr)_140px_144px_104px_minmax
         <select
           v-model="practitionerFilter"
           :aria-label="t('Practitioner', 'Profesional')"
-          class="h-9 touch:h-11 rounded-full border px-3 text-[13.5px] font-semibold focus:outline-none"
+          class="h-9 touch:h-11 rounded-ctl border px-3 text-[13.5px] font-semibold focus:outline-none"
           :class="practitionerFilter ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700'"
         >
           <option value="">{{ t('Any practitioner', 'Cualquier profesional') }}</option>
@@ -779,7 +779,7 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[44px_minmax(0,2fr)_140px_144px_104px_minmax
             type="button"
             data-cy="recalls-not-contacted"
             :aria-pressed="notContactedOnly"
-            class="h-9 touch:h-11 rounded-full border px-3.5 text-[13.5px] font-semibold"
+            class="h-9 touch:h-11 rounded-ctl border px-3.5 text-[13.5px] font-semibold"
             :class="notContactedOnly ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700'"
             @click="notContactedOnly = !notContactedOnly"
           >
@@ -789,7 +789,7 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[44px_minmax(0,2fr)_140px_144px_104px_minmax
             type="button"
             data-cy="recalls-more-filters"
             :aria-expanded="moreFiltersOpen"
-            class="h-9 touch:h-11 rounded-full border border-dashed border-line-control px-3.5 text-[13.5px] font-semibold text-ink-500"
+            class="h-9 touch:h-11 rounded-ctl border border-dashed border-line-control px-3.5 text-[13.5px] font-semibold text-ink-500"
             @click="moreFiltersOpen = !moreFiltersOpen"
           >
             {{ t('More filters', 'Más filtros') }}<span v-if="extraFilterCount"> · {{ extraFilterCount }}</span>

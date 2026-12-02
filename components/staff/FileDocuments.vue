@@ -130,7 +130,7 @@ const label = 'flex flex-col gap-1 text-[13px] font-semibold text-ink-700'
           v-for="c in STAFF_DOCUMENT_CATEGORIES"
           :key="c"
           type="button"
-          class="h-8 touch:h-11 rounded-full border px-3 text-[13px] font-semibold"
+          class="h-8 touch:h-11 rounded-ctl border px-3 text-[13px] font-semibold"
           :class="form.category === c ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700'"
           :aria-pressed="form.category === c"
           :data-cy="`documents-category-${c}`"

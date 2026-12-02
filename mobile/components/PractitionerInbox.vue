@@ -701,7 +701,7 @@ function clearFilters() {
   draftReadyOnly.value = false
   needsHumanOnly.value = false
 }
-const chipBase = 'flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-[13px] font-medium'
+const chipBase = 'flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-ctl border px-3 text-[13px] font-medium'
 const chipClass = (on: boolean) => `${chipBase} ${on ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700'}`
 
 // "AG" for Ana García; a number or an Instagram account has no initials,
@@ -1921,7 +1921,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
           v-model="search"
           type="search"
           :placeholder="t('Search name, number, messages…', 'Nombre, nº o mensaje')"
-          class="mt-2 h-11 w-full rounded-full border border-transparent bg-surface px-4 text-[15px] text-ink-900 placeholder:text-ink-faint focus:border-brand focus:outline-none"
+          class="mt-2 h-11 w-full rounded-ctl border border-transparent bg-surface px-4 text-[15px] text-ink-900 placeholder:text-ink-faint focus:border-brand focus:outline-none"
           data-cy="inbox-search"
         />
         <div role="tablist" :aria-label="t('View', 'Vista')" class="mt-3 flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -1931,7 +1931,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
             type="button"
             role="tab"
             :aria-selected="segment === s[0]"
-            class="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[14px] font-semibold"
+            class="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-ctl px-3.5 text-[14px] font-semibold"
             :class="segment === s[0] ? 'bg-brand text-brand-on' : 'text-ink-muted ring-1 ring-inset ring-line'"
             :data-cy="`inbox-view-${s[0]}`"
             @click="setSegment(s[0])"
@@ -1946,7 +1946,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
             v-for="c in activeFilterChips"
             :key="c.key"
             type="button"
-            class="flex h-8 items-center gap-1 rounded-full border border-brand-tintBorder bg-brand-tint pl-3 pr-2 text-[12.5px] font-semibold text-brand-text"
+            class="flex h-8 items-center gap-1 rounded-ctl border border-brand-tintBorder bg-brand-tint pl-3 pr-2 text-[12.5px] font-semibold text-brand-text"
             :aria-label="t(`Remove the ${c.label} filter`, `Quitar el filtro ${c.label}`)"
             @click="c.clear()"
           >
@@ -2603,7 +2603,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
     </div>
     </Teleport>
     <div v-if="notice" class="pointer-events-none absolute inset-x-0 bottom-20 z-50 flex justify-center px-4" role="status" data-cy="inbox-snooze-notice">
-      <p class="rounded-full bg-ink-900 px-4 py-2 text-[13px] font-medium text-surface shadow-popover">{{ notice }}</p>
+      <p class="rounded-card bg-ink-900 px-4 py-2 text-[13px] font-medium text-surface shadow-popover">{{ notice }}</p>
     </div>
   </div>
 </template>

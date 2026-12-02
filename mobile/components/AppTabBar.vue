@@ -12,12 +12,12 @@ const t = useT()
        the sheet, the current tab a pill inside it. In the flow rather than
        fixed over the content, so no screen has to pad its own bottom for it. -->
   <div class="shrink-0 bg-surface-page px-3 pt-1.5" style="padding-bottom: max(env(safe-area-inset-bottom), 0.75rem)">
-    <nav class="flex h-[62px] rounded-full bg-surface p-1.5 shadow-float">
+    <nav class="flex h-[62px] rounded-card bg-surface p-1.5 shadow-float">
       <NuxtLink
         v-for="tab in tabs"
         :key="tab.to"
         :to="tab.to"
-        class="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-semibold"
+        class="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-ctlSm text-[11px] font-semibold"
         :class="isActive(tab.to) ? 'bg-brand-tint text-brand-text' : 'text-ink-muted active:bg-surface-subtle'"
         :aria-current="isActive(tab.to) ? 'page' : undefined"
       >

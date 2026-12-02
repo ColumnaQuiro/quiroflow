@@ -134,7 +134,7 @@ function eur(cents: number) {
           <button
             v-if="family.hasFamily.value"
             type="button"
-            class="flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-surface pl-1.5 pr-3.5 text-[14px] font-semibold text-ink-900"
+            class="flex h-11 shrink-0 items-center gap-1.5 rounded-ctl bg-surface pl-1.5 pr-3.5 text-[14px] font-semibold text-ink-900"
             data-cy="family-switcher-toggle"
             @click="familyOpen = true"
           >
@@ -209,7 +209,7 @@ function eur(cents: number) {
         <button
           v-if="canPayOnline && unpaid.length > 0"
           type="button"
-          class="h-11 shrink-0 rounded-full bg-danger-text px-5 text-[14px] font-semibold text-danger-on disabled:opacity-60"
+          class="h-11 shrink-0 rounded-ctl bg-danger-text px-5 text-[14px] font-semibold text-danger-on disabled:opacity-60"
           :disabled="payingId !== null"
           data-cy="patient-home-pay"
           @click="payOutstanding"

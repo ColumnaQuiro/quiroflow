@@ -517,6 +517,8 @@ onBeforeUnmount(() => panelObserver?.disconnect())
                 <ImportPracticeHubExercisesImporter v-else-if="activeStep.key === 'exercises'" />
                 <ImportPracticeHubProductsImporter v-else-if="activeStep.key === 'products'" />
                 <ImportPracticeHubFilesImporter v-else-if="activeStep.key === 'file_attachments'" />
+                <!-- Rebuilding the templates also lives under Signed forms, where its sign-in was first asked for. -->
+                <ImportPracticeHubTemplatesStep v-if="activeStep.key === 'treatment_notes' || activeStep.key === 'custom_form_responses'" :key="activeStep.key" />
               </template>
               <template v-else-if="sourceKey === 'quirocitas'">
                 <ImportQuirocitasConnection v-if="activeStep.key === 'general'" />

@@ -13,14 +13,19 @@
 // What a run does, in windows of the invoice list counted from the oldest
 // invoice (server/utils/practicehubWeb.ts says why from that end):
 //   1. reads the next window of PracticeHub's invoice list;
-//   2. finds each invoice here by its number -- the Ledger step stores
-//      PracticeHub's invoice N as PHI-N, and N is the number printed on it;
+//   2. finds each invoice here by its number. The Ledger step stores the
+//      invoice PracticeHub's API calls N as PHI-N, but the number PRINTED on
+//      it is N plus a constant per clinic -- 0 for one whose numbering started
+//      at 1, 115 for one that started at 116 -- which nothing names, so it is
+//      read off the window's invoices (practiceHubInvoiceNumberOffset);
 //   3. checks it is the same invoice before filing anything: the same day,
 //      the same amount and the same patient's name. A PDF filed against the
 //      wrong patient would hand one person's invoice to another, so anything
 //      that disagrees is counted and left alone, never filed;
 //   4. downloads the PDF (about half a second) and stores it as a file on the
-//      invoice's patient, under PH-invoice-pdf-<number>.
+//      invoice's patient, under PH-invoice-pdf-<N>, beside PHI-<N>, which is
+//      how the invoice's own page finds it. Its file name keeps the number
+//      printed on it.
 //
 // Measured on a clinic with 7,241 invoices: a 41 KB PDF each, about 290 MB in
 // all. Resumable and safe to run twice in the same ways as the forms job: an
@@ -34,7 +39,14 @@ import { getAccountSecret, setAccountSecret } from '~/server/utils/accountSecret
 import { loadFormsJob, saveFormsJob } from '~/server/utils/practicehubFormPdfs'
 import { PracticeHubCodeNeeded, practiceHubWebClientFor } from '~/server/utils/practicehubWeb'
 import { practiceHubInvoiceNumber } from '~/utils/practicehubImport/ledger'
-import { practiceHubInvoiceDay, practiceHubInvoicePdfReference, samePracticeHubInvoice, type PracticeHubImportedInvoice } from '~/utils/practicehubWebPages'
+import {
+  practiceHubInvoiceDay,
+  practiceHubInvoiceNumberOffset,
+  practiceHubInvoicePdfReference,
+  samePracticeHubInvoice,
+  type PracticeHubImportedInvoice,
+  type PracticeHubInvoiceListing,
+} from '~/utils/practicehubWebPages'
 
 type Admin = SupabaseClient<Database>
 
@@ -51,10 +63,12 @@ export interface PracticeHubInvoicesJob {
   notHere: number
   /** Imported here under that number, but the day, amount or patient disagree, so nothing was filed. */
   mismatched: number
-  /** Up to a few "PHI-N" that disagreed, so someone can look at one. */
+  /** Up to a few "PHI-N" that disagreed, with the number printed on it when that differs, so someone can look at one. */
   mismatchExamples: string[]
   /** Invoices whose PDF could not be fetched or stored; a later start retries them. */
   failed: number
+  /** Printed number less API id, as last read off the invoices; null until one window has said. */
+  numberOffset: number | null
   error: string | null
   leaseUntil: number
   stalls: number
@@ -63,8 +77,41 @@ export interface PracticeHubInvoicesJob {
 }
 
 export const EMPTY_INVOICES_JOB: PracticeHubInvoicesJob = {
-  status: 'idle', cursor: 0, total: 0, stored: 0, notHere: 0, mismatched: 0, mismatchExamples: [], failed: 0, error: null,
+  status: 'idle', cursor: 0, total: 0, stored: 0, notHere: 0, mismatched: 0, mismatchExamples: [], failed: 0, numberOffset: null, error: null,
   leaseUntil: 0, stalls: 0, startedAt: null, updatedAt: null,
+}
+
+const DAY_MS = 86_400_000
+// Days either side of a window's middle day whose invoices are read to learn
+// the numbering from. Not the window's whole span: a window of 100 is in
+// number order, and a clinic that raises a batch of back-dated invoices puts
+// rows from a year or two earlier among this month's -- one window of a real
+// clinic's list ran from Jul 2024 to Apr 2026, 2,525 invoices to read. Around
+// the middle it was at most 182 in every window, and still decided by at
+// least 26 votes.
+const VOTE_DAYS = 14
+
+/**
+ * The invoices imported here around the days a window of the list covers, to
+ * read the clinic's numbering off (practiceHubInvoiceNumberOffset). Rows
+ * outside it simply do not vote.
+ */
+async function importedAround(admin: Admin, accountId: string, rows: PracticeHubInvoiceListing[]): Promise<PracticeHubImportedInvoice[]> {
+  const days = rows.flatMap((r) => (r.number !== null && r.day ? [r.day] : [])).sort()
+  if (days.length === 0) return []
+  const middle = Date.parse(`${days[Math.floor(days.length / 2)]}T00:00:00Z`)
+  const from = new Date(middle - VOTE_DAYS * DAY_MS).toISOString()
+  const to = new Date(middle + (VOTE_DAYS + 1) * DAY_MS).toISOString()
+  const { data, error } = await admin
+    .from('invoices')
+    .select('patient_id, invoice_number, total_cents, created_at, patients(first_name, last_name)')
+    .eq('account_id', accountId)
+    .like('invoice_number', 'PHI-%')
+    .gte('created_at', from)
+    .lt('created_at', to)
+    .limit(1000)
+  if (error) throw new Error(error.message)
+  return (data ?? []) as unknown as PracticeHubImportedInvoice[]
 }
 
 // The forms job's numbers, for the forms job's reasons.
@@ -74,7 +121,7 @@ const CONCURRENCY = 3
 const MAX_STALLS = 5
 // Invoices read from the list per request. Enough to keep three downloads
 // busy for a run; small enough that a window of invoices already stored
-// costs one quick request and one query.
+// costs one quick request and a few queries.
 const WINDOW = 100
 
 export async function loadInvoicesJob(admin: Admin, accountId: string): Promise<PracticeHubInvoicesJob> {
@@ -124,8 +171,15 @@ export async function runInvoicesJobSlice(admin: Admin, accountId: string, now =
         break
       }
 
+      // Which invoice here each printed number is: PHI-<printed - offset>. Read
+      // off this window when it can say, else what the windows before said,
+      // else none at all, which is what a clinic numbered from 1 has.
+      job.numberOffset = practiceHubInvoiceNumberOffset(window.rows, await importedAround(admin, accountId, window.rows), timeZone) ?? job.numberOffset
+      const offset = job.numberOffset ?? 0
+      const apiId = (printed: number) => printed - offset
+
       // A voided invoice prints no number. Nothing here carries it, so there is nothing to file it with.
-      const numbered = window.rows.flatMap((r) => (r.number === null ? [] : [r.number]))
+      const numbered = window.rows.flatMap((r) => (r.number === null || apiId(r.number) < 1 ? [] : [apiId(r.number)]))
       const [ours, stored] = await Promise.all([
         numbered.length
           ? admin.from('invoices').select('patient_id, invoice_number, total_cents, created_at, patients(first_name, last_name)').eq('account_id', accountId).in('invoice_number', numbered.map((n) => practiceHubInvoiceNumber(`phinv-${n}`)))
@@ -150,9 +204,10 @@ export async function runInvoicesJobSlice(admin: Admin, accountId: string, now =
             const index = next++
             const row = window.rows[index]!
             if (row.number === null) continue
-            const reference = practiceHubInvoicePdfReference(row.number)
+            const id = apiId(row.number)
+            const reference = practiceHubInvoicePdfReference(id)
             if (have.has(reference)) continue
-            const invoiceNumber = practiceHubInvoiceNumber(`phinv-${row.number}`)
+            const invoiceNumber = practiceHubInvoiceNumber(`phinv-${id}`)
             const ours = ourByNumber.get(invoiceNumber)
             if (!ours) {
               job.notHere++
@@ -160,13 +215,14 @@ export async function runInvoicesJobSlice(admin: Admin, accountId: string, now =
             }
             if (!samePracticeHubInvoice(row, ours, timeZone)) {
               job.mismatched++
-              if (job.mismatchExamples.length < 5) job.mismatchExamples.push(invoiceNumber)
+              if (job.mismatchExamples.length < 5) job.mismatchExamples.push(id === row.number ? invoiceNumber : `${invoiceNumber} (INV-${row.number})`)
               continue
             }
             try {
               const pdf = await client.invoicePdf(row.webId)
+              // Named for the number printed on it; filed under the invoice's number here.
               const fileName = `Factura INV-${row.number} ${practiceHubInvoiceDay(ours.created_at, timeZone)} (original PracticeHub).pdf`
-              const path = `${accountId}/${ours.patient_id}/ph-invoice-${row.number}.pdf`
+              const path = `${accountId}/${ours.patient_id}/ph-invoice-${id}.pdf`
               const upload = await admin.storage.from('patient-files').upload(path, pdf, { contentType: 'application/pdf', upsert: true })
               if (upload.error) throw new Error(upload.error.message)
               const { error } = await admin.from('patient_files').insert({

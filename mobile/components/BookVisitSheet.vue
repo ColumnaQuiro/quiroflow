@@ -49,7 +49,19 @@ const props = defineProps<{
    * and clash check, but the visit keeps its length and type, and saving is
    * the web's reschedule (calendar.vue confirmReschedule).
    */
-  move?: { appointmentId: string; startsAt: string; endsAt: string; roomId: string | null } | null
+  move?: {
+    appointmentId: string
+    startsAt: string
+    endsAt: string
+    roomId: string | null
+    /** The room it was dragged to on the agenda's room columns, when that is
+     *  another one (null: out of any room). Absent: it stays where it is. */
+    toRoomId?: string | null
+  } | null
+  /** The room a new visit goes in: the agenda's room column a slot was held in. */
+  roomId?: string | null
+  /** That room's name (the new one, for a move), said beside the practitioner. */
+  roomName?: string | null
   /**
    * Start with "the rest of the plan" on: every visit the care plan still has
    * unbooked, at its cadence from the time chosen (the record's "Book the
@@ -65,6 +77,10 @@ const emit = defineEmits<{
 }>()
 
 const moving = computed(() => !!props.move)
+// The room the visit ends up in: the one it was dragged to, the one it is in,
+// or, for a new visit, the room column its slot was held in.
+const targetRoomId = computed(() => (props.move ? (props.move.toRoomId !== undefined ? props.move.toRoomId : props.move.roomId) : (props.roomId ?? null)))
+const roomChanged = computed(() => !!props.move && targetRoomId.value !== props.move.roomId)
 
 const supabase = useSupabaseClient()
 const authedFetch = useAuthedFetch()
@@ -480,6 +496,7 @@ async function insertSeries(starts: Date[]) {
         patient_id: props.patientId,
         practitioner_id: practitionerId.value || null,
         appointment_type_id: typeId.value || null,
+        room_id: targetRoomId.value,
         starts_at: start.toISOString(),
         ends_at: end.toISOString(),
         status: 'booked',
@@ -546,7 +563,7 @@ async function saveMove(start: Date, end: Date) {
   const timeMoved = start.getTime() !== Date.parse(move.startsAt)
   const { error } = await supabase
     .from('appointments')
-    .update({ starts_at: start.toISOString(), ends_at: end.toISOString(), practitioner_id: practitionerId.value || null, ...(timeMoved ? { rescheduled: true } : {}), ...(typeChanged.value ? { appointment_type_id: typeId.value || null } : {}) } as never)
+    .update({ starts_at: start.toISOString(), ends_at: end.toISOString(), practitioner_id: practitionerId.value || null, ...(timeMoved ? { rescheduled: true } : {}), ...(typeChanged.value ? { appointment_type_id: typeId.value || null } : {}), ...(roomChanged.value ? { room_id: targetRoomId.value } : {}) } as never)
     .eq('id', move.appointmentId)
   if (error) {
     bookError.value = error.message
@@ -585,6 +602,7 @@ async function insertVisit(start: Date, end: Date) {
       patient_id: props.patientId,
       practitioner_id: practitionerId.value || null,
       appointment_type_id: typeId.value || null,
+      room_id: targetRoomId.value,
       starts_at: start.toISOString(),
       ends_at: end.toISOString(),
       status: 'booked',
@@ -632,7 +650,7 @@ async function book() {
     }
     const start = selectedStart.value
     const end = new Date(start.getTime() + duration.value * 60000)
-    const roomId = props.move?.roomId ?? null
+    const roomId = targetRoomId.value
     // A taken or out-of-hours time chosen on purpose (greyed, and the button
     // says "anyway") is booked over, as the web does once asked.
     if (forcing.value) {
@@ -695,7 +713,7 @@ async function book() {
           <p class="text-[14px] font-semibold text-ink-900">{{ heading }}</p>
           <p class="mt-0.5 text-[12.5px] leading-snug text-ink-muted2" data-cy="book-visit-context">
             <template v-if="suggestionLead">{{ suggestionLead }} · </template>
-            {{ type?.name }} {{ duration }} min, {{ practitioner?.full_name }}
+            {{ type?.name }} {{ duration }} min, {{ practitioner?.full_name }}<template v-if="roomName"> · <span data-cy="book-visit-room">{{ roomName }}</span></template>
             <button type="button" class="ml-1 font-medium text-brand-text" @click="changing = !changing">{{ changing ? t('Done', 'Listo') : t('Change', 'Cambiar') }}</button>
           </p>
           <div v-if="changing" class="mt-2.5 grid gap-2" :class="ownDiaryOnly ? 'grid-cols-1' : 'grid-cols-2'">

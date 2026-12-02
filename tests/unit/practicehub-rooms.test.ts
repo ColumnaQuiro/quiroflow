@@ -65,6 +65,26 @@ describe('matching PracticeHub rooms to rooms here', () => {
     expect(m.get('1')?.id).to.equal('room-1')
     expect(m.get('2')?.id).to.equal('room-3')
   })
+
+  // A chiropractic clinic's PracticeHub calls its tables "Ajuste N" (where
+  // the adjustments are done) and its rooms here may be "Camilla N": the same
+  // tables, by number. Inactive ones still name the visits they held.
+  it('reads "Ajuste N" as table N', () => {
+    expect(roomNameBare('Ajuste 2')).to.equal('2')
+    const m = practiceHubRoomMatches({
+      locationId: '1',
+      roomsHere: rooms('Camilla 1', 'Camilla 2', 'Camilla 3'),
+      resources: [
+        { id: 11, location_id: 1, name: 'Ajuste 1' },
+        { id: 12, location_id: 1, name: 'Ajuste 2' },
+        { id: 13, location_id: 1, name: 'Ajuste 3' },
+        { id: 14, location_id: 1, name: 'Ajuste 4', status: 'inactive' },
+        { id: 15, location_id: 1, name: 'Special Visit', status: 'inactive' },
+        { id: 21, location_id: 2, name: '1', status: 'inactive' },
+      ],
+    })
+    expect(matched(m)).to.deep.equal({ 11: 'Camilla 1', 12: 'Camilla 2', 13: 'Camilla 3', 14: null, 15: null })
+  })
 })
 
 describe('a room plan', () => {

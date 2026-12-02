@@ -251,6 +251,58 @@ export function samePracticeHubInvoice(listed: PracticeHubInvoiceListing, ours: 
   return samePracticeHubPatientName(listed.patient, `${ours.patients?.first_name ?? ''} ${ours.patients?.last_name ?? ''}`)
 }
 
+/** `PHI-7239` -> 7239: the id PracticeHub's API gave an invoice the Ledger step imported. Null for anything else. */
+export function practiceHubInvoiceApiId(invoiceNumber: string | null | undefined): number | null {
+  const n = invoiceNumber?.match(/^PHI-(\d+)$/)?.[1]
+  return n ? Number(n) : null
+}
+
+/**
+ * How far the number PracticeHub PRINTS on a clinic's invoices runs ahead of
+ * the id its API gives them -- the id the Ledger step imports an invoice
+ * under, as PHI-<id>.
+ *
+ * They are not the same number. PracticeHub prints the API id plus a constant
+ * that is the clinic's starting invoice number less one: 0 for a clinic that
+ * started at 1, 115 for one that started its PracticeHub numbering at 116, so
+ * that INV-116 on paper is PHI-1 here. A voided invoice keeps its id and
+ * prints "-" without moving the constant. Looked up by the printed number
+ * alone, every invoice of a clinic that did not start at 1 is compared with a
+ * different invoice and refused.
+ *
+ * Nothing on the list or the API names the constant, so it is read off the
+ * invoices themselves: each row that agrees in full -- day, amount and
+ * patient, samePracticeHubInvoice -- with an invoice here votes for the
+ * difference between its printed number and that invoice's id, and the
+ * difference with the most votes wins. Null when nothing agrees or two
+ * differences tie, so the caller can keep what it already knew.
+ *
+ * Reading the constant never decides that two invoices are the same: every
+ * row is still checked in full against the one imported under PHI-<printed -
+ * constant> before anything is filed with it.
+ */
+export function practiceHubInvoiceNumberOffset(listed: PracticeHubInvoiceListing[], ours: PracticeHubImportedInvoice[], timeZone: string): number | null {
+  const byDay = new Map<string, { invoice: PracticeHubImportedInvoice; id: number }[]>()
+  for (const invoice of ours) {
+    const id = practiceHubInvoiceApiId(invoice.invoice_number)
+    if (id === null) continue
+    const day = practiceHubInvoiceDay(invoice.created_at, timeZone)
+    byDay.set(day, [...(byDay.get(day) ?? []), { invoice, id }])
+  }
+  const votes = new Map<number, number>()
+  for (const row of listed) {
+    // A row without a number or a day cannot say which invoice it is.
+    if (row.number === null || !row.day) continue
+    for (const { invoice, id } of byDay.get(row.day) ?? []) {
+      if (!samePracticeHubInvoice(row, invoice, timeZone)) continue
+      votes.set(row.number - id, (votes.get(row.number - id) ?? 0) + 1)
+    }
+  }
+  const ranked = [...votes].sort((a, b) => b[1] - a[1])
+  if (ranked.length === 0 || ranked[1]?.[1] === ranked[0]![1]) return null
+  return ranked[0]![0]
+}
+
 /** The reference a signed original is stored under, beside its document's `PH-form-<id>`. */
 export function practiceHubFormPdfReference(responseId: string | number): string {
   return `PH-form-pdf-${responseId}`

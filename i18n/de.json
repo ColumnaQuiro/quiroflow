@@ -1813,7 +1813,9 @@
   "{0} improvements for {1}": "{0} Verbesserungen für {1}",
   "Things {0} could not answer this week and your team could. Approve them and next time {1} answers.": "Dinge, die {0} diese Woche nicht beantworten konnte, dein Team aber schon. Bestätige sie, dann antwortet beim nächsten Mal {1}.",
   "{0} new suggestions.": "{0} neue Vorschläge.",
-  "When is {0} open?": "Wann hat {0} geöffnet?"
+  "When is {0} open?": "Wann hat {0} geöffnet?",
+  "What fills each blank · {0} ({1})": "Was jede Lücke füllt · {0} ({1})",
+  "Could not save what fills “{0}”.": "Es konnte nicht gespeichert werden, was „{0}“ füllt."
  },
  "s": {
   "1 visit charged and not paid yet (does not stop the close):": "1 Termin abgerechnet und noch nicht bezahlt (verhindert den Abschluss nicht):",
@@ -11998,6 +12000,8 @@
   "Showing": "Anzeigen",
   "Working week only": "Nur Arbeitswoche (Mo–Fr)",
   "Visits at the same time one under the other": "Gleichzeitige Behandlungen untereinander",
+  "A column per room": "Eine Spalte pro Raum",
+  "On the day, when most visits have a room and the rooms fit across": "In der Tagesansicht, wenn die meisten Termine einen Raum haben und die Räume nebeneinander passen",
   "Tapping a visit opens": "Beim Antippen einer Behandlung öffnet sich",
   "Checkout (charge), when they are in or it is unprocessed": "Abschluss (Kassieren), wenn anwesend oder nicht verbucht",
   "Steps of a visit, closing the cash · for everyone": "Schritte einer Behandlung, Kassenabschluss · für alle",
@@ -12181,6 +12185,12 @@
   "Patients book only when you are open": "Patienten buchen nur, wenn Sie geöffnet haben",
   "The booking page offers each practitioner within these hours unless they have hours of their own, and closed days never show a slot.": "Die Buchungsseite bietet jeden Behandler innerhalb dieser Zeiten an, sofern er keine eigenen hat, und an geschlossenen Tagen erscheinen nie freie Termine.",
   "A page where patients book themselves, only in the slots and types you allow. It needs opening hours and an appointment type offered online.": "Eine Seite, auf der Patienten selbst buchen, nur in den Zeitfenstern und Terminarten, die Sie freigeben. Dafür braucht es Öffnungszeiten und eine online buchbare Terminart.",
-  "Already offered": "Bereits angeboten"
+  "Already offered": "Bereits angeboten",
+  "A patient reads:": "Die Patientin bzw. der Patient liest:",
+  "The same message in other languages": "Dieselbe Nachricht in anderen Sprachen",
+  "A patient whose language this template is not in gets the one ticked for their language.": "Wer eine Sprache spricht, in der es diese Vorlage nicht gibt, erhält die für diese Sprache angehakte.",
+  "Form and note templates": "Formular- und Notizvorlagen",
+  "Rebuilds the templates imported from PracticeHub exactly as its form editor has them: a signature where the form had one, the image to draw on, every option of every question and what was required. Practitioner forms become note templates. It replaces the questions of those templates, so changes made to them in QuiroFlow since are lost. Forms patients already filled in are not touched.": "Erstellt die aus PracticeHub importierten Vorlagen genau so neu, wie sie in dessen Formulareditor stehen: eine Unterschrift, wo das Formular eine hatte, das Bild zum Bemalen, jede Option jeder Frage und was Pflicht war. Formulare für Behandelnde werden zu Notizvorlagen. Die Fragen dieser Vorlagen werden ersetzt, daher gehen seither in QuiroFlow vorgenommene Änderungen verloren. Bereits von Patienten ausgefüllte Formulare bleiben unberührt.",
+  "PracticeHub’s API does not give the forms as its editor has them, so this reads them from its website with your PracticeHub sign-in. It is the same sign-in as Signed forms and is saved: enter it once.": "Die API von PracticeHub liefert die Formulare nicht so, wie sie im Editor stehen, daher werden sie mit Ihrem PracticeHub-Zugang von der Website gelesen. Es ist derselbe Zugang wie bei Unterschriebene Formulare und wird gespeichert: Sie geben ihn nur einmal ein."
  }
 }

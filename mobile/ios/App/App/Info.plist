@@ -53,9 +53,13 @@
 	<array>
 		<string>armv7</string>
 	</array>
+	<!-- Landscape is allowed on iPhone only so the agenda can turn on its
+	     side: plugins/orientation.client.ts locks every other screen upright. -->
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>UISupportedInterfaceOrientations~ipad</key>
 	<array>

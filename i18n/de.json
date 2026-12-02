@@ -1813,7 +1813,9 @@
   "{0} improvements for {1}": "{0} Verbesserungen für {1}",
   "Things {0} could not answer this week and your team could. Approve them and next time {1} answers.": "Dinge, die {0} diese Woche nicht beantworten konnte, dein Team aber schon. Bestätige sie, dann antwortet beim nächsten Mal {1}.",
   "{0} new suggestions.": "{0} neue Vorschläge.",
-  "When is {0} open?": "Wann hat {0} geöffnet?"
+  "When is {0} open?": "Wann hat {0} geöffnet?",
+  "What fills each blank · {0} ({1})": "Was jede Lücke füllt · {0} ({1})",
+  "Could not save what fills “{0}”.": "Es konnte nicht gespeichert werden, was „{0}“ füllt."
  },
  "s": {
   "1 visit charged and not paid yet (does not stop the close):": "1 Termin abgerechnet und noch nicht bezahlt (verhindert den Abschluss nicht):",
@@ -12181,6 +12183,9 @@
   "Patients book only when you are open": "Patienten buchen nur, wenn Sie geöffnet haben",
   "The booking page offers each practitioner within these hours unless they have hours of their own, and closed days never show a slot.": "Die Buchungsseite bietet jeden Behandler innerhalb dieser Zeiten an, sofern er keine eigenen hat, und an geschlossenen Tagen erscheinen nie freie Termine.",
   "A page where patients book themselves, only in the slots and types you allow. It needs opening hours and an appointment type offered online.": "Eine Seite, auf der Patienten selbst buchen, nur in den Zeitfenstern und Terminarten, die Sie freigeben. Dafür braucht es Öffnungszeiten und eine online buchbare Terminart.",
-  "Already offered": "Bereits angeboten"
+  "Already offered": "Bereits angeboten",
+  "A patient reads:": "Die Patientin bzw. der Patient liest:",
+  "The same message in other languages": "Dieselbe Nachricht in anderen Sprachen",
+  "A patient whose language this template is not in gets the one ticked for their language.": "Wer eine Sprache spricht, in der es diese Vorlage nicht gibt, erhält die für diese Sprache angehakte."
  }
 }

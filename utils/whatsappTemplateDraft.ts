@@ -100,6 +100,30 @@ export interface TemplateSendValues {
   header?: ValueSource | null
   location?: TemplateLocation | null
   buttons?: ({ suffix?: ValueSource; code?: string; payload?: string } | null)[]
+  /**
+   * What each {{n}} of the body carries when QuiroFlow sends it as an
+   * appointment confirmation or reminder, indexed n-1 (AppointmentBodyField,
+   * utils/whatsappTemplateBody.ts). Unset, or a gap, is the old fixed order.
+   * Set in Settings > WhatsApp, for any template -- not only one made here.
+   */
+  body?: (string | null)[]
+  /**
+   * The same message in other languages, made as templates of their own name.
+   * A patient whose language this one has no variant in gets the linked one.
+   */
+  translations?: { name: string; language: string }[]
+}
+
+/**
+ * What the clinic said in Settings about a template (TemplateSendValues.body
+ * and .translations), kept when the template's own parts are written again:
+ * editing its text in the creator rewrites the rest of the row, not those.
+ */
+export function withClinicChoices(fresh: TemplateSendValues | null, existing: TemplateSendValues | null | undefined): TemplateSendValues | null {
+  const merged: TemplateSendValues = { ...(fresh ?? {}) }
+  if (existing?.body?.length) merged.body = existing.body
+  if (existing?.translations?.length) merged.translations = existing.translations
+  return Object.keys(merged).length ? merged : null
 }
 
 export interface Bilingual {

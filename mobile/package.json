@@ -19,6 +19,7 @@
     "@capacitor/filesystem": "^7.1.9",
     "@capacitor/ios": "^7.6.9",
     "@capacitor/keyboard": "^7.0.6",
+    "@capacitor/screen-orientation": "^7.0.4",
     "@capacitor/share": "^7.0.4",
     "@capacitor/status-bar": "^7.0.6",
     "@nuxtjs/supabase": "^2.1.0",

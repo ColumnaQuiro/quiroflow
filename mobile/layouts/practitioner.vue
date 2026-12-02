@@ -71,9 +71,9 @@ const initials = computed(() => (context.value?.fullName ?? '').split(/\s+/).fil
   <div class="flex min-h-0 flex-1 flex-col md:flex-row">
     <AppSideNav class="hidden md:flex" :items="items" :is-active="isActive" title="QuiroFlow" :subtitle="clinicName ?? t('Clinic team', 'Equipo de la clínica')">
       <template #footer>
-        <NuxtLink v-if="context" to="/profile" class="flex items-center gap-2.5 rounded-ctl px-2 py-2 active:bg-surface-subtle">
+        <NuxtLink v-if="context" to="/profile" class="flex items-center gap-2.5 rounded-ctl px-2 py-2 active:bg-surface-subtle short:px-0 short:py-1">
           <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-tint text-[11.5px] font-bold text-brand-text">{{ initials }}</span>
-          <span class="min-w-0 truncate text-[13px] font-medium text-ink-900">{{ context.fullName }}</span>
+          <span class="min-w-0 truncate text-[13px] font-medium text-ink-900 short:sr-only">{{ context.fullName }}</span>
         </NuxtLink>
       </template>
     </AppSideNav>

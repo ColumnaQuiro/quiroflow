@@ -177,6 +177,24 @@ async function ownerIsPractitioner(opts: { email: string }) {
   return member.is_practitioner as boolean
 }
 
+/** The first clinic of the account the owner signed up as this email made: what onboarding saved on it. */
+async function ownerFirstClinic(opts: { email: string }) {
+  const { data: users, error } = await admin.auth.admin.listUsers({ perPage: 1000 })
+  if (error) throw error
+  const user = users.users.find((u) => u.email === opts.email)
+  if (!user) throw new Error(`No user ${opts.email}`)
+  const member = unwrap(await admin.from('team_members').select('account_id').eq('user_id', user.id).eq('is_owner', true).single())
+  return unwrap(
+    await admin
+      .from('clinics')
+      .select('country, timezone, business_hours')
+      .eq('account_id', member.account_id)
+      .order('created_at')
+      .limit(1)
+      .single(),
+  )
+}
+
 /** The attribution row a public booking recorded, if any -- keyed by account since the spec does not know the appointment id. */
 async function bookingAttribution(opts: { accountId: string }) {
   const { data } = await admin
@@ -4925,6 +4943,7 @@ export const dbTasks = {
   'db:createLoneUser': createLoneUser,
   'db:createInvite': createInvite,
   'db:ownerIsPractitioner': ownerIsPractitioner,
+  'db:ownerFirstClinic': ownerFirstClinic,
   'db:createPatient': createPatient,
   'db:seedManyPatients': seedManyPatients,
   'db:patientByName': patientByName,

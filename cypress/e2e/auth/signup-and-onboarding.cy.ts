@@ -57,13 +57,33 @@ describe('Signup and onboarding', () => {
 
     cy.contains('button', 'Create practice').click()
 
-    cy.contains('h1', 'Make QuiroFlow yours', { timeout: 15000 }).should('be.visible')
+    // Step 3: when the clinic opens. A clinic that finished onboarding without
+    // hours had a booking page offering nobody, so it is asked, starting from
+    // a typical week. The zone beside it comes from the country -- every
+    // clinic used to be created in Madrid's, wherever it was.
+    cy.contains('h1', `When is ${clinicName} open?`, { timeout: 15000 }).should('be.visible')
+    cy.get('[data-cy=onboarding-timezone-label]').should('contain', 'Lisboa')
+    cy.get('[data-cy=hours-day][data-day=mon] [data-cy=hours-range]').should('have.length', 2)
+    cy.get('[data-cy=hours-day][data-day=sat] [data-cy=hours-day-toggle]').should('have.attr', 'aria-checked', 'false').click()
+    cy.get('[data-test=hours-continue]').click()
 
-    // Back returns to step 2 with every answer kept. By this point the account
-    // exists, and create_account_with_owner refuses a second one outright, so
-    // submitting again has to edit what is there rather than re-run the RPC --
-    // the button label is what says which of the two is about to happen.
+    cy.contains('h1', 'Make QuiroFlow yours', { timeout: 15000 }).should('be.visible')
+    cy.task<{ timezone: string; business_hours: Record<string, [string, string][]> }>('db:ownerFirstClinic', { email }).then((clinic) => {
+      expect(clinic.timezone).to.eq('Europe/Lisbon')
+      expect(clinic.business_hours.mon).to.deep.eq([['09:00', '14:00'], ['16:00', '20:00']])
+      expect(clinic.business_hours.sat).to.deep.eq([['09:00', '14:00']])
+      expect(clinic.business_hours.sun).to.deep.eq([])
+    })
+
+    // Back returns step by step with every answer kept. By this point the
+    // account exists, and create_account_with_owner refuses a second one
+    // outright, so submitting again has to edit what is there rather than
+    // re-run the RPC -- the button label is what says which of the two is
+    // about to happen.
     const renamed = `${accountName} Renamed`
+    cy.contains('button', 'Back').click()
+    cy.contains('h1', `When is ${clinicName} open?`).should('be.visible')
+    cy.get('[data-cy=hours-day][data-day=sat] [data-cy=hours-day-toggle]').should('have.attr', 'aria-checked', 'true')
     cy.contains('button', 'Back').click()
     cy.contains('h1', 'Set up your practice').should('be.visible')
     cy.get('#owner-name').should('have.value', ownerName)
@@ -73,6 +93,8 @@ describe('Signup and onboarding', () => {
     cy.get('#account-name').clear().type(renamed)
     cy.contains('button', 'Save and continue').click()
 
+    cy.contains('h1', `When is ${clinicName} open?`, { timeout: 15000 }).should('be.visible')
+    cy.get('[data-test=hours-continue]').click()
     cy.contains('h1', 'Make QuiroFlow yours', { timeout: 15000 }).should('be.visible')
     cy.contains('button', 'Continue').click()
 
@@ -141,6 +163,17 @@ describe('Signup and onboarding', () => {
     cy.contains('[role="alert"]', 'Enter a phone number we can reach you on').should('be.visible')
     cy.get('#owner-phone').type('612 345 678')
     cy.contains('button', 'Create practice').click()
+    cy.get('[data-cy=onboarding-hours]', { timeout: 15000 }).should('be.visible')
+
+    // A week with every day closed is the empty week this step exists to
+    // avoid, so it is not accepted.
+    for (const day of ['mon', 'tue', 'wed', 'thu', 'fri']) {
+      cy.get(`[data-cy=hours-day][data-day=${day}] [data-cy=hours-day-toggle]`).click()
+    }
+    cy.get('[data-test=hours-continue]').click()
+    cy.get('[data-cy=onboarding-hours-error]').should('contain', 'Switch on at least one day')
+    cy.get('[data-cy=hours-day][data-day=mon] [data-cy=hours-day-toggle]').click()
+    cy.get('[data-test=hours-continue]').click()
     cy.contains('h1', 'Make QuiroFlow yours', { timeout: 15000 }).should('be.visible')
 
     cy.task('db:ownerIsPractitioner', { email }).should('eq', false)
@@ -148,9 +181,12 @@ describe('Signup and onboarding', () => {
     // Back keeps the answer, and changing it there reaches the account too --
     // that path edits the rows rather than re-running the RPC.
     cy.contains('button', 'Back').click()
+    cy.get('[data-cy=onboarding-hours]').should('be.visible')
+    cy.contains('button', 'Back').click()
     cy.get('[data-test="owner-treats-no"]').should('have.attr', 'aria-checked', 'true')
     cy.get('[data-test="owner-treats-yes"]').click()
     cy.contains('button', 'Save and continue').click()
+    cy.get('[data-test=hours-continue]', { timeout: 15000 }).click()
     cy.contains('h1', 'Make QuiroFlow yours', { timeout: 15000 }).should('be.visible')
 
     cy.task('db:ownerIsPractitioner', { email }).should('eq', true)

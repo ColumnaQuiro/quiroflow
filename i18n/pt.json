@@ -1813,7 +1813,9 @@
   "{0} improvements for {1}": "{0} melhorias para {1}",
   "Things {0} could not answer this week and your team could. Approve them and next time {1} answers.": "Coisas que {0} não soube responder esta semana e a tua equipa sim. Se as aprovares, da próxima vez responde {1}.",
   "{0} new suggestions.": "{0} sugestões novas.",
-  "When is {0} open?": "Quando abre {0}?"
+  "When is {0} open?": "Quando abre {0}?",
+  "What fills each blank · {0} ({1})": "O que preenche cada espaço · {0} ({1})",
+  "Could not save what fills “{0}”.": "Não foi possível guardar o que preenche «{0}»."
  },
  "s": {
   "1 visit charged and not paid yet (does not stop the close):": "1 consulta cobrada e ainda por pagar (não impede o fecho):",
@@ -12183,6 +12185,12 @@
   "Patients book only when you are open": "Os pacientes só marcam quando está aberto",
   "The booking page offers each practitioner within these hours unless they have hours of their own, and closed days never show a slot.": "A página de marcações oferece cada profissional dentro deste horário, salvo se tiver um horário próprio, e um dia fechado nunca mostra vagas.",
   "A page where patients book themselves, only in the slots and types you allow. It needs opening hours and an appointment type offered online.": "Uma página onde os pacientes marcam sozinhos, apenas nos horários e tipos que permitir. Precisa de um horário de funcionamento e de um tipo de marcação disponível online.",
-  "Already offered": "Já lhe foi oferecido"
+  "Already offered": "Já lhe foi oferecido",
+  "A patient reads:": "O paciente lê:",
+  "The same message in other languages": "A mesma mensagem noutros idiomas",
+  "A patient whose language this template is not in gets the one ticked for their language.": "Um paciente cujo idioma este modelo não tem recebe o assinalado para o seu idioma.",
+  "Form and note templates": "Modelos de formulário e de nota",
+  "Rebuilds the templates imported from PracticeHub exactly as its form editor has them: a signature where the form had one, the image to draw on, every option of every question and what was required. Practitioner forms become note templates. It replaces the questions of those templates, so changes made to them in QuiroFlow since are lost. Forms patients already filled in are not touched.": "Refaz os modelos importados do PracticeHub tal como estão no seu editor de formulários: uma assinatura onde o formulário a tinha, a imagem para desenhar, todas as opções de cada pergunta e o que era obrigatório. Os formulários do profissional passam a ser modelos de nota. Substitui as perguntas desses modelos, por isso perdem-se as alterações feitas no QuiroFlow desde então. Os formulários que os pacientes já preencheram não são alterados.",
+  "PracticeHub’s API does not give the forms as its editor has them, so this reads them from its website with your PracticeHub sign-in. It is the same sign-in as Signed forms and is saved: enter it once.": "A API do PracticeHub não fornece os formulários tal como estão no seu editor, por isso isto lê-os do site com o seu acesso ao PracticeHub. É o mesmo acesso de Formulários assinados e fica guardado: introduz-se uma só vez."
  }
 }

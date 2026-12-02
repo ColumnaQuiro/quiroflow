@@ -198,7 +198,7 @@ const inputClass =
           :aria-checked="isChosen(g.key, item.id)"
           :data-cy="`booking-link-${g.key}-option`"
           :data-id="item.id"
-          class="inline-flex min-h-8 items-center gap-1.5 rounded-pill border px-3 text-[13px] font-normal touch:min-h-11"
+          class="inline-flex min-h-8 items-center gap-1.5 rounded-ctl border px-3 text-[13px] font-normal touch:min-h-11"
           :class="pill(isChosen(g.key, item.id))"
           @click="toggle(g.key, item.id)"
         >
@@ -220,7 +220,7 @@ const inputClass =
             :aria-checked="channel === c.key"
             data-cy="booking-link-channel-option"
             :data-channel="c.key"
-            class="inline-flex min-h-8 items-center gap-1.5 rounded-pill border px-3 text-[13px] font-normal touch:min-h-11"
+            class="inline-flex min-h-8 items-center gap-1.5 rounded-ctl border px-3 text-[13px] font-normal touch:min-h-11"
             :class="pill(channel === c.key)"
             @click="pickChannel(c.key)"
           >

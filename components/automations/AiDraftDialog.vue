@@ -104,7 +104,7 @@ async function draft() {
           :key="ex.label"
           type="button"
           :disabled="busy"
-          class="rounded-pill border border-line-control px-3 py-1 text-[13px] font-normal text-ink-700 hover:border-brand hover:text-brand-text disabled:opacity-60"
+          class="rounded-ctl border border-line-control px-3 py-1 text-[13px] font-normal text-ink-700 hover:border-brand hover:text-brand-text disabled:opacity-60"
           @click="description = ex.text"
         >
           {{ ex.label }}

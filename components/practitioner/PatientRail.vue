@@ -262,7 +262,7 @@ const CHIP_TONE = { danger: 'bg-danger-bg text-danger-text', warning: 'bg-warnin
           <span class="mt-px shrink-0 text-[12px] font-normal text-brand-text">{{ expanded ? t('Hide', 'Ocultar') : t('All', 'Ver todo') }}</span>
         </button>
         <div v-if="barChips.length" class="flex gap-1.5 overflow-x-auto px-3 pb-2.5 pt-2" data-cy="rail-chips">
-          <span v-for="c in barChips" :key="c.key" class="inline-flex h-7 shrink-0 items-center rounded-pill px-2.5 text-[12px] font-normal" :class="[CHIP_TONE[c.tone], c.key === 'owed' ? 'tabular-nums' : '']" :data-cy="`rail-chip-${c.key}`">{{ c.text }}</span>
+          <span v-for="c in barChips" :key="c.key" class="inline-flex h-7 shrink-0 items-center rounded-ctl px-2.5 text-[12px] font-normal" :class="[CHIP_TONE[c.tone], c.key === 'owed' ? 'tabular-nums' : '']" :data-cy="`rail-chip-${c.key}`">{{ c.text }}</span>
         </div>
         <div v-else class="h-2.5" />
       </template>

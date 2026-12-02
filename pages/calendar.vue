@@ -3965,16 +3965,16 @@ function showNowLineOn(day: Date) {
         </button>
       </div>
       <div v-if="bookingFor || bookAgain || readOnly" class="mt-2 flex">
-        <span v-if="bookingFor && !readOnly" class="inline-flex h-8 max-w-full items-center gap-1.5 rounded-pill bg-brand-tint pl-3 pr-1.5 text-[12.5px] font-normal text-brand-text">
+        <span v-if="bookingFor && !readOnly" class="inline-flex h-8 max-w-full items-center gap-1.5 rounded-ctl bg-brand-tint pl-3 pr-1.5 text-[12.5px] font-normal text-brand-text">
           <span class="truncate">{{ t(`Booking for ${bookingFor.name} · pick a time`, `Reservando para ${bookingFor.name} · elige una hora`) }}</span>
           <button type="button" class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-pill hover:bg-surface relative touch:after:absolute touch:after:-inset-3 touch:after:content-['']" :aria-label="t('Stop booking for this patient', 'Dejar de reservar para este paciente')" @click="stopBookingFor"><UiCloseIcon /></button>
         </span>
-        <span v-else-if="bookAgain && !readOnly" class="inline-flex h-8 max-w-full items-center gap-1.5 rounded-pill bg-success-bg pl-3 pr-1.5 text-[12.5px] font-normal text-success-text">
+        <span v-else-if="bookAgain && !readOnly" class="inline-flex h-8 max-w-full items-center gap-1.5 rounded-ctl bg-success-bg pl-3 pr-1.5 text-[12.5px] font-normal text-success-text">
           <span class="truncate">{{ t(`Booked for ${bookAgain.name}`, `Reservada para ${bookAgain.name}`) }}</span>
           <button type="button" class="shrink-0 rounded-pill px-2 py-0.5 text-brand-text underline-offset-2 hover:underline" @click="startBookAgain">{{ t('Book another', 'Reservar otra') }}</button>
           <button type="button" class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-pill hover:bg-surface relative touch:after:absolute touch:after:-inset-3 touch:after:content-['']" :aria-label="t('Dismiss', 'Descartar')" @click="bookAgain = null"><UiCloseIcon /></button>
         </span>
-        <span v-else-if="readOnly" class="inline-flex h-7 items-center rounded-pill bg-chip-bg px-3 text-[12.5px] font-normal text-chip-text">{{ t('Read-only', 'Solo lectura') }}</span>
+        <span v-else-if="readOnly" class="inline-flex h-7 items-center rounded-ctl bg-chip-bg px-3 text-[12.5px] font-normal text-chip-text">{{ t('Read-only', 'Solo lectura') }}</span>
       </div>
 
       <template v-if="phoneMenuOpen">
@@ -4127,7 +4127,7 @@ function showNowLineOn(day: Date) {
           <button
             type="button"
             data-testid="practitioner-tab-all"
-            class="h-7 shrink-0 rounded-pill px-3 text-[12.5px] font-normal transition-colors touch:h-11"
+            class="h-7 shrink-0 rounded-ctl px-3 text-[12.5px] font-normal transition-colors touch:h-11"
             :class="practitionerFilter === ALL_PRACTITIONERS ? 'bg-brand text-brand-on' : 'text-ink-600 hover:bg-surface-subtle'"
             :aria-pressed="practitionerFilter === ALL_PRACTITIONERS"
             @click="practitionerFilter = ALL_PRACTITIONERS"
@@ -4139,7 +4139,7 @@ function showNowLineOn(day: Date) {
             :key="m.id"
             type="button"
             data-testid="practitioner-tab"
-            class="flex h-7 shrink-0 items-center gap-1.5 rounded-pill pl-[5px] text-[12.5px] font-normal transition-colors touch:h-11"
+            class="flex h-7 shrink-0 items-center gap-1.5 rounded-ctl pl-[5px] text-[12.5px] font-normal transition-colors touch:h-11"
             :class="practitionerFilter === m.id ? 'bg-brand pr-3 text-brand-on' : 'pr-[5px] text-ink-600 hover:bg-surface-subtle 2xl:pr-3'"
             :aria-pressed="practitionerFilter === m.id"
             :aria-label="m.full_name"
@@ -4152,7 +4152,7 @@ function showNowLineOn(day: Date) {
           <button
             type="button"
             data-testid="practitioner-tab-unassigned"
-            class="flex h-7 shrink-0 items-center gap-1.5 rounded-pill pl-[5px] text-[12.5px] font-normal transition-colors touch:h-11"
+            class="flex h-7 shrink-0 items-center gap-1.5 rounded-ctl pl-[5px] text-[12.5px] font-normal transition-colors touch:h-11"
             :class="practitionerFilter === UNASSIGNED_PRACTITIONER ? 'bg-brand pr-3 text-brand-on' : 'pr-[5px] text-ink-faint hover:bg-surface-subtle 2xl:pr-3'"
             :aria-pressed="practitionerFilter === UNASSIGNED_PRACTITIONER"
             :aria-label="t('No practitioner', 'Sin profesional')"
@@ -4167,7 +4167,7 @@ function showNowLineOn(day: Date) {
 
       <span class="grow" />
 
-      <span v-if="readOnly" class="inline-flex h-7 shrink-0 items-center rounded-pill bg-chip-bg px-3 text-[12.5px] font-normal text-chip-text" data-cy="calendar-read-only">{{ t('Read-only', 'Solo lectura') }}</span>
+      <span v-if="readOnly" class="inline-flex h-7 shrink-0 items-center rounded-ctl bg-chip-bg px-3 text-[12.5px] font-normal text-chip-text" data-cy="calendar-read-only">{{ t('Read-only', 'Solo lectura') }}</span>
 
       <!-- Who is in the building now; opens the "Today" drawer. -->
       <button
@@ -4385,7 +4385,7 @@ function showNowLineOn(day: Date) {
             type="button"
             :data-cy="`day-filter-${c.key}`"
             :aria-pressed="stageFilter === c.key && !stageFilterDay"
-            class="flex h-[26px] shrink-0 items-center gap-1.5 rounded-pill border px-2.5 text-[12.5px] transition-colors touch:h-11"
+            class="flex h-[26px] shrink-0 items-center gap-1.5 rounded-ctl border px-2.5 text-[12.5px] transition-colors touch:h-11"
             :class="c.key === 'unprocessed' && c.n > 0
               ? (stageFilter === c.key && !stageFilterDay ? 'border-warning-accent bg-warning-accent text-warning-on' : 'border-warning-border bg-warning-bg text-warning-text hover:border-warning-accent')
               : stageFilter === c.key && !stageFilterDay ? 'border-brand bg-brand-tint text-brand-text shadow-[inset_0_0_0_0.5px_rgb(var(--color-brand))]' : 'border-line-control bg-surface text-ink-700 hover:border-line-controlHover'"
@@ -4401,7 +4401,7 @@ function showNowLineOn(day: Date) {
             v-if="stageFilter"
             type="button"
             data-cy="day-filter-clear"
-            class="h-[26px] shrink-0 rounded-pill px-2.5 text-[12.5px] font-normal text-brand-text hover:bg-brand-tint touch:h-11"
+            class="h-[26px] shrink-0 rounded-ctl px-2.5 text-[12.5px] font-normal text-brand-text hover:bg-brand-tint touch:h-11"
             @click="clearStageFilter"
           >
             {{ t('Show all', 'Ver todas') }}
@@ -4459,7 +4459,7 @@ function showNowLineOn(day: Date) {
         v-if="can('payments_allocate')"
         type="button"
         data-cy="footer-cash"
-        class="flex h-[26px] shrink-0 items-center gap-1.5 rounded-pill border border-line-control bg-surface px-2.5 text-[12.5px] font-normal text-ink-700 hover:border-line-controlHover touch:h-11"
+        class="flex h-[26px] shrink-0 items-center gap-1.5 rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-normal text-ink-700 hover:border-line-controlHover touch:h-11"
         @click="cashShiftOpen = true"
       >
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /></svg>

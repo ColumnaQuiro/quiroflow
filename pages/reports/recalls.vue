@@ -163,7 +163,7 @@ const td = 'px-3 py-2 tabular-nums text-[13px] text-ink-800'
           v-for="r in ruleOptions"
           :key="r.id"
           type="button"
-          class="h-8 rounded-pill border px-3 text-[12.5px] font-normal touch:h-11"
+          class="h-8 rounded-ctl border px-3 text-[12.5px] font-normal touch:h-11"
           :class="chosen.has(r.id) ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-500'"
           :aria-pressed="chosen.has(r.id)"
           data-cy="recalls-rule"
@@ -224,14 +224,14 @@ const td = 'px-3 py-2 tabular-nums text-[13px] text-ink-800'
 
       <ReportsModule class="mt-4" :title="t('Patients', 'Pacientes')" :description="t('Everyone a recall reached. Call whoever replied and did not book.', 'Todos a los que llegó un recall. Llama a quien respondió y no reservó.')" :loading="loading" skeleton="list" :rows="6">
         <div class="mt-2 flex flex-wrap gap-1.5" role="group" :aria-label="t('Status', 'Estado')" data-pdf-skip>
-          <button type="button" class="h-8 rounded-pill border px-3 text-[12.5px] font-normal touch:h-11" :class="!statusFilter ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-500'" :aria-pressed="!statusFilter" @click="statusFilter = ''">
+          <button type="button" class="h-8 rounded-ctl border px-3 text-[12.5px] font-normal touch:h-11" :class="!statusFilter ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-500'" :aria-pressed="!statusFilter" @click="statusFilter = ''">
             {{ t(`All · ${report.rows.length}`, `Todos · ${report.rows.length}`) }}
           </button>
           <button
             v-for="(s, key) in STATUS"
             :key="key"
             type="button"
-            class="h-8 rounded-pill border px-3 text-[12.5px] font-normal touch:h-11"
+            class="h-8 rounded-ctl border px-3 text-[12.5px] font-normal touch:h-11"
             :class="statusFilter === key ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-500'"
             :aria-pressed="statusFilter === key"
             :data-cy="`recalls-filter-${key}`"

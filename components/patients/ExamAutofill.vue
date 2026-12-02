@@ -299,7 +299,7 @@ const fieldId = useId()
           v-for="chip in QUICK_ADD_FINDINGS"
           :key="chip"
           type="button"
-          class="rounded-pill border border-chip-border bg-chip-bg px-2.5 py-1 text-[12px] font-normal text-chip-text hover:border-line-controlHover hover:bg-chip-bg2"
+          class="rounded-ctl border border-chip-border bg-chip-bg px-2.5 py-1 text-[12px] font-normal text-chip-text hover:border-line-controlHover hover:bg-chip-bg2"
           @click="pickCode(chip)"
         >
           {{ chip }}

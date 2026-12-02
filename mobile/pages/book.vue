@@ -499,7 +499,7 @@ async function submitBooking() {
             v-for="p in family.people.value"
             :key="p.patientId"
             type="button"
-            class="h-10 rounded-pill px-4 text-[13.5px] font-normal"
+            class="h-10 rounded-ctl px-4 text-[13.5px] font-normal"
             :class="family.active.value?.patientId === p.patientId ? 'border-[1.5px] border-brand bg-brand-tint text-brand-text' : 'border border-line-control bg-surface text-ink-700'"
             :aria-pressed="family.active.value?.patientId === p.patientId"
             :data-cy="`book-for-${p.firstName}`"

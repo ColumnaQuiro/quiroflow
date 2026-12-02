@@ -472,7 +472,7 @@ const sheetOpen = computed(() => !wide.value && b.selection.value !== null && ta
         <button
           v-if="b.loaded.value && switchReason && !noGrowth"
           type="button"
-          class="h-8 rounded-pill border border-warning-border bg-warning-bg px-2.5 text-[12.5px] font-normal text-warning-text touch:h-11"
+          class="h-8 rounded-ctl border border-warning-border bg-warning-bg px-2.5 text-[12.5px] font-normal text-warning-text touch:h-11"
           data-test="automation-enabled-why"
           @click="problems = b.problems.value"
         >{{ t('What is missing?', '¿Qué falta?') }}</button>

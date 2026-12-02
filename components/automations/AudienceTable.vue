@@ -186,7 +186,7 @@ const titleId = `audience-${Math.random().toString(36).slice(2, 9)}`
             role="tab"
             :aria-selected="tab === tb.key"
             :data-test="`audience-tab-${tb.key}`"
-            class="inline-flex h-[30px] items-center gap-1.5 whitespace-nowrap rounded-pill border px-3 text-[12.5px] font-normal touch:h-11"
+            class="inline-flex h-[30px] items-center gap-1.5 whitespace-nowrap rounded-ctl border px-3 text-[12.5px] font-normal touch:h-11"
             :class="tab === tb.key ? 'border-ink-900 bg-ink-900 text-surface' : 'border-line bg-surface text-ink-700 hover:border-line-controlHover'"
             @click="tab = tb.key"
           >

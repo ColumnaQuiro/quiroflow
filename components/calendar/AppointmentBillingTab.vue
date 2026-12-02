@@ -365,7 +365,7 @@ async function restoreNormalPrice(line: VisitLineItem) {
                   :key="r.value"
                   type="button"
                   :aria-pressed="priceReason === r.value"
-                  class="h-7 rounded-pill border px-2.5 text-[12px] font-normal outline-none focus-visible:shadow-focus touch:h-11"
+                  class="h-7 rounded-ctl border px-2.5 text-[12px] font-normal outline-none focus-visible:shadow-focus touch:h-11"
                   :class="priceReason === r.value ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-500 hover:border-line-controlHover'"
                   @click="priceReason = r.value"
                 >
@@ -374,7 +374,7 @@ async function restoreNormalPrice(line: VisitLineItem) {
                 <button
                   type="button"
                   :aria-pressed="priceReason === 'other'"
-                  class="h-7 rounded-pill border px-2.5 text-[12px] font-normal outline-none focus-visible:shadow-focus touch:h-11"
+                  class="h-7 rounded-ctl border px-2.5 text-[12px] font-normal outline-none focus-visible:shadow-focus touch:h-11"
                   :class="priceReason === 'other' ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-500 hover:border-line-controlHover'"
                   @click="priceReason = 'other'"
                 >

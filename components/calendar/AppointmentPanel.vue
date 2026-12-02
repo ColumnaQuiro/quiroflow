@@ -1039,7 +1039,7 @@ defineExpose({
         <section>
           <h3 class="mb-2.5 text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted">{{ t('Messages sent', 'Avisos enviados') }}</h3>
           <div v-if="messages.length" class="flex flex-wrap gap-2" data-cy="messages-sent">
-            <span v-for="m in messages" :key="m.label" class="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface-subtle px-3 py-1.5 text-[12.5px] text-ink-700">
+            <span v-for="m in messages" :key="m.label" class="inline-flex items-center gap-1.5 rounded-ctl border border-line bg-surface-subtle px-3 py-1.5 text-[12.5px] text-ink-700">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" class="text-success-accent" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>
               {{ m.label }} · {{ when(m.at) }}
             </span>

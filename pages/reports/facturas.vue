@@ -211,7 +211,7 @@ const KINDS = ['full', 'simplified', 'rectificativa'] as const
         <div class="mt-2 flex flex-wrap items-center gap-1.5" data-pdf-skip>
           <button
             type="button"
-            class="h-8 rounded-pill border px-3 text-[12.5px] font-normal touch:h-11"
+            class="h-8 rounded-ctl border px-3 text-[12.5px] font-normal touch:h-11"
             :class="!kind ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-500'"
             :aria-pressed="!kind"
             @click="kind = ''"
@@ -222,7 +222,7 @@ const KINDS = ['full', 'simplified', 'rectificativa'] as const
             <button
               v-if="kindCount(k)"
               type="button"
-              class="h-8 rounded-pill border px-3 text-[12.5px] font-normal touch:h-11"
+              class="h-8 rounded-ctl border px-3 text-[12.5px] font-normal touch:h-11"
               :class="kind === k ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-500'"
               :aria-pressed="kind === k"
               :data-cy="`facturas-kind-${k}`"

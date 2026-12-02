@@ -362,7 +362,7 @@ const hint = 'text-[12.5px] font-normal leading-snug text-ink-muted'
                   :key="m.id"
                   :to="`/settings/team/${m.id}`"
                   data-cy="role-member"
-                  class="flex h-9 touch:h-11 items-center gap-2.5 rounded-pill border border-line pl-1.5 pr-3.5 text-[14px] font-normal text-ink-900 hover:bg-surface-subtle"
+                  class="flex h-9 touch:h-11 items-center gap-2.5 rounded-ctl border border-line pl-1.5 pr-3.5 text-[14px] font-normal text-ink-900 hover:bg-surface-subtle"
                 >
                   <span class="inline-flex h-8 w-8 items-center justify-center rounded-full text-[12px] font-semibold" :class="TONES[i % TONES.length]" aria-hidden="true">{{ initials(m.full_name) }}</span>
                   {{ m.full_name }}

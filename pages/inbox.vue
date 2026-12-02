@@ -500,7 +500,7 @@ const sourceFilter = ref<'all' | 'leads' | 'patients'>('all')
 
 // --- The filter row ---------------------------------------------------------
 // Compact chips (the site's 32px tier, 44px on touch), one style for all.
-const chip = 'flex h-8 touch:h-11 items-center gap-1.5 rounded-pill border px-3 text-[13px] font-normal'
+const chip = 'flex h-8 touch:h-11 items-center gap-1.5 rounded-ctl border px-3 text-[13px] font-normal'
 const chipOn = 'border-brand-tintBorder bg-brand-tint text-brand-text'
 const chipOff = 'border-line-control text-ink-700 hover:bg-surface-subtle'
 // A count in a chip reads as the tabs' does ("Todas 8"): the number after
@@ -2833,7 +2833,7 @@ function avatarInitials(name: string) {
           sent), and the receptionist's suggested reply when the patient wrote
           last. A drafted reply takes the row's full width (ReplyDraft). -->
           <div v-if="!noteMode && (!isNewConversation || showReplyDraft)" class="mb-2 flex flex-wrap items-center gap-2">
-            <button v-if="!isNewConversation" type="button" class="flex h-8 items-center gap-1.5 rounded-pill border border-warning-border bg-warning-bg px-3 text-[12.5px] font-normal text-warning-text" data-cy="thread-note-open" @click="noteMode = true">
+            <button v-if="!isNewConversation" type="button" class="flex h-8 items-center gap-1.5 rounded-ctl border border-warning-border bg-warning-bg px-3 text-[12.5px] font-normal text-warning-text" data-cy="thread-note-open" @click="noteMode = true">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z" /></svg>
               {{ t('Internal note', 'Nota interna') }}
             </button>

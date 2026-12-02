@@ -450,11 +450,11 @@ async function run() {
       </div>
       <div v-if="optionalSteps.length" class="flex shrink-0 flex-wrap items-center gap-1.5 px-4 pt-2.5 text-[12.5px] text-ink-muted" data-cy="visit-checkout-steps">
         <template v-for="st in optionalSteps" :key="st.key">
-          <span v-if="st.at || !canMark" class="inline-flex h-8 items-center gap-1 rounded-pill bg-surface-subtle px-2.5 font-normal text-ink-700" :data-cy="`visit-checkout-step-${st.key}`">{{ st.label }} <span class="tabular-nums font-normal">{{ st.at ? timeLabel(st.at) : '—' }}</span></span>
+          <span v-if="st.at || !canMark" class="inline-flex h-8 items-center gap-1 rounded-ctl bg-surface-subtle px-2.5 font-normal text-ink-700" :data-cy="`visit-checkout-step-${st.key}`">{{ st.label }} <span class="tabular-nums font-normal">{{ st.at ? timeLabel(st.at) : '—' }}</span></span>
           <button
             v-else
             type="button"
-            class="inline-flex h-8 items-center rounded-pill border border-dashed border-line-control px-2.5 font-normal text-ink-700 disabled:opacity-60"
+            class="inline-flex h-8 items-center rounded-ctl border border-dashed border-line-control px-2.5 font-normal text-ink-700 disabled:opacity-60"
             :disabled="busy"
             :data-cy="`visit-checkout-step-${st.key}`"
             @click="mark(st.key)"

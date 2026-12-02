@@ -260,7 +260,7 @@ const statusPill = (s: SubscriptionRow): { tone: 'success' | 'warning' | 'neutra
             v-for="f in (['pending', 'linked', 'all'] as const)"
             :key="f"
             type="button"
-            class="rounded-pill border px-3 py-1 text-[12.5px] font-normal"
+            class="rounded-ctl border px-3 py-1 text-[12.5px] font-normal"
             :class="filter === f ? 'border-brand bg-brand-tint text-brand-text' : 'border-line text-ink-600 hover:bg-surface-subtle'"
             :data-cy="`stripe-filter-${f}`"
             @click="filter = f"

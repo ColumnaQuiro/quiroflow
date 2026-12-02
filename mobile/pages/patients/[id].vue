@@ -693,7 +693,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
             <div class="flex items-center justify-between gap-2">
               <h2 class="text-[11px] font-semibold uppercase tracking-[.05em] text-ink-muted">{{ t('Forms', 'Formularios') }}</h2>
               <!-- Hand the iPad to the patient to fill in and sign their forms -->
-              <button type="button" class="tap-target inline-flex h-7 items-center gap-1 rounded-pill bg-brand-tint px-2.5 text-[12px] font-normal text-brand-text" data-cy="patient-reception" @click="receptionOpen = true">
+              <button type="button" class="tap-target inline-flex h-7 items-center gap-1 rounded-ctl bg-brand-tint px-2.5 text-[12px] font-normal text-brand-text" data-cy="patient-reception" @click="receptionOpen = true">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20c4-1 5-7 9-11l3 3c-4 4-10 5-11 9" /><path d="M14 8l2-2 2 2-2 2" /></svg>
                 {{ t('Sign at reception', 'Firmar en recepción') }}
               </button>
@@ -711,7 +711,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
                 <button
                   v-else-if="canContact && docSendDigits && d.public_token"
                   type="button"
-                  class="tap-target inline-flex h-7 shrink-0 items-center rounded-pill bg-warning-bg px-2.5 text-[11.5px] font-normal text-warning-text"
+                  class="tap-target inline-flex h-7 shrink-0 items-center rounded-ctl bg-warning-bg px-2.5 text-[11.5px] font-normal text-warning-text"
                   data-cy="patient-form-send"
                   @click="sendDoc(d)"
                 >

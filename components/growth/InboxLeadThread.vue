@@ -242,7 +242,7 @@ watch(
     <!-- A note can be left whatever state the reply box is in -- the AI
     answering, the window shut -- since it is never sent to anybody. -->
     <div v-if="thread.messages.length && !noteMode" class="flex shrink-0 px-4 pb-2">
-      <button type="button" class="flex h-8 items-center gap-1.5 rounded-pill border border-warning-border bg-warning-bg px-3 text-[12.5px] font-normal text-warning-text" data-cy="lead-note-open" @click="noteMode = true">
+      <button type="button" class="flex h-8 items-center gap-1.5 rounded-ctl border border-warning-border bg-warning-bg px-3 text-[12.5px] font-normal text-warning-text" data-cy="lead-note-open" @click="noteMode = true">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z" /></svg>
         {{ t('Internal note', 'Nota interna') }}
       </button>

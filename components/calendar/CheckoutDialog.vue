@@ -700,7 +700,7 @@ watch(tab, (now, before) => {
             <button
               v-else
               type="button"
-              class="inline-flex h-7 items-center gap-1 rounded-pill border border-dashed border-line-control px-2.5 text-[12px] font-normal text-ink-700 hover:border-brand hover:bg-brand-tint hover:text-brand-text disabled:opacity-60 touch:h-11"
+              class="inline-flex h-7 items-center gap-1 rounded-ctl border border-dashed border-line-control px-2.5 text-[12px] font-normal text-ink-700 hover:border-brand hover:bg-brand-tint hover:text-brand-text disabled:opacity-60 touch:h-11"
               :disabled="busy"
               :data-cy="`checkout-step-${st.key}`"
               @click="markStep(st.key)"

@@ -113,7 +113,7 @@ const summary = computed(() => {
 
     <span class="grow" />
 
-    <div v-if="patientName" class="flex min-w-0 shrink items-center gap-2 rounded-pill border border-brand-tintBorder bg-brand-tint py-1 pl-3 pr-1 text-[12.5px]" data-cy="month-strip-patient">
+    <div v-if="patientName" class="flex min-w-0 shrink items-center gap-2 rounded-ctl border border-brand-tintBorder bg-brand-tint py-1 pl-3 pr-1 text-[12.5px]" data-cy="month-strip-patient">
       <span class="truncate font-normal text-brand-text" :class="privacy ? 'select-none blur-sm' : ''">{{ patientName }}</span>
       <span class="shrink-0 whitespace-nowrap text-ink-600">{{ summary }}</span>
       <button type="button" class="flex h-6 w-6 shrink-0 items-center justify-center rounded-pill text-ink-500 hover:bg-surface" :aria-label="t('Stop marking this patient', 'Dejar de marcar a este paciente')" @click="emit('clear')">

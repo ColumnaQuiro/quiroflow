@@ -117,9 +117,9 @@ const chip = (on: boolean) => (on ? 'border-brand bg-brand-tint text-brand-text'
           </section>
 
           <div class="flex flex-wrap gap-1.5" role="group" :aria-label="t('Filter by tag', 'Filtrar por etiqueta')">
-            <button type="button" class="h-8 rounded-pill border px-3 text-[12.5px] font-normal" :class="chip(!tag)" :aria-pressed="!tag" data-cy="learn-filter-all" @click="tag = ''">{{ t('All', 'Todas') }}</button>
-            <button type="button" class="h-8 rounded-pill border px-3 text-[12.5px] font-normal" :class="chip(tag === 'visible')" :aria-pressed="tag === 'visible'" data-cy="learn-filter-visible" @click="tag = 'visible'">{{ t('Visible to all', 'Visibles para todos') }}</button>
-            <button v-for="key in tags" :key="key" type="button" class="h-8 rounded-pill border px-3 text-[12.5px] font-normal" :class="chip(tag === key)" :aria-pressed="tag === key" :data-cy="`learn-filter-${key}`" @click="tag = key">{{ learnTagLabel(key) }}</button>
+            <button type="button" class="h-8 rounded-ctl border px-3 text-[12.5px] font-normal" :class="chip(!tag)" :aria-pressed="!tag" data-cy="learn-filter-all" @click="tag = ''">{{ t('All', 'Todas') }}</button>
+            <button type="button" class="h-8 rounded-ctl border px-3 text-[12.5px] font-normal" :class="chip(tag === 'visible')" :aria-pressed="tag === 'visible'" data-cy="learn-filter-visible" @click="tag = 'visible'">{{ t('Visible to all', 'Visibles para todos') }}</button>
+            <button v-for="key in tags" :key="key" type="button" class="h-8 rounded-ctl border px-3 text-[12.5px] font-normal" :class="chip(tag === key)" :aria-pressed="tag === key" :data-cy="`learn-filter-${key}`" @click="tag = key">{{ learnTagLabel(key) }}</button>
           </div>
 
           <section class="overflow-hidden rounded-card border border-line bg-surface">

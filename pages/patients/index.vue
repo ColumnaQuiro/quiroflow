@@ -1183,7 +1183,7 @@ function tagTone(tag: string) {
         <button
           type="button"
           :aria-pressed="form.doNotContact"
-          class="flex h-8 items-center gap-1.5 rounded-pill border px-2.5 text-[12.5px] font-normal outline-none focus-visible:shadow-focus touch:h-11"
+          class="flex h-8 items-center gap-1.5 rounded-ctl border px-2.5 text-[12.5px] font-normal outline-none focus-visible:shadow-focus touch:h-11"
           :class="
             form.doNotContact
               ? 'border-danger-border bg-danger-bg text-danger-text'
@@ -1198,7 +1198,7 @@ function tagTone(tag: string) {
         <button
           type="button"
           :aria-pressed="form.minors"
-          class="flex h-8 items-center gap-1.5 rounded-pill border px-2.5 text-[12.5px] font-normal outline-none focus-visible:shadow-focus touch:h-11"
+          class="flex h-8 items-center gap-1.5 rounded-ctl border px-2.5 text-[12.5px] font-normal outline-none focus-visible:shadow-focus touch:h-11"
           :class="
             form.minors
               ? 'border-brand-tintBorder bg-brand-tint text-brand-text'
@@ -1214,7 +1214,7 @@ function tagTone(tag: string) {
           type="button"
           data-cy="more-filters-toggle"
           :aria-expanded="showMoreFilters"
-          class="flex h-8 items-center gap-1.5 rounded-pill border px-2.5 text-[12.5px] font-normal outline-none focus-visible:shadow-focus touch:h-11"
+          class="flex h-8 items-center gap-1.5 rounded-ctl border px-2.5 text-[12.5px] font-normal outline-none focus-visible:shadow-focus touch:h-11"
           :class="moreFiltersCount > 0 ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-500 hover:border-line-controlHover'"
           @click="showMoreFilters = !showMoreFilters"
         >

@@ -391,7 +391,7 @@ const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9']
           :lang="l"
           :aria-pressed="lang === l"
           :aria-label="PORTAL_LANGUAGE_NAMES[l]"
-          class="h-10 min-w-[48px] rounded-pill px-3 text-[13px] font-medium uppercase tracking-[.04em]"
+          class="h-10 min-w-[48px] rounded-ctl px-3 text-[13px] font-medium uppercase tracking-[.04em]"
           :class="lang === l ? 'bg-brand text-brand-on' : 'border border-line-control bg-surface text-ink-500'"
           :data-cy="`check-in-portal-lang-${l}`"
           @click="pickLanguage(l)"

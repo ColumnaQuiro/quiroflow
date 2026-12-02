@@ -384,7 +384,7 @@ function metaFor(doc: Doc) {
                   type="button"
                   :aria-pressed="sendLanguage === code"
                   :data-cy="`doc-send-language-${code}`"
-                  class="rounded-pill border px-2 py-0.5 text-[12px] touch:py-1.5"
+                  class="rounded-ctl border px-2 py-0.5 text-[12px] touch:py-1.5"
                   :class="sendLanguage === code ? 'border-brand bg-brand-tint font-semibold text-brand-text' : 'border-line text-ink-600 hover:bg-surface-subtle'"
                   @click="sendLanguage = code"
                 >

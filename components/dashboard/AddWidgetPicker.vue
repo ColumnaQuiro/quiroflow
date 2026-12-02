@@ -18,7 +18,7 @@ const available = computed(() => WIDGET_REGISTRY.filter((w) => !props.existingTy
         v-for="w in available"
         :key="w.type"
         type="button"
-        class="flex h-8 items-center rounded-pill border border-line-control bg-surface px-3 text-[12.5px] font-normal text-ink-500 hover:border-brand-tintBorder hover:bg-brand-tint hover:text-brand-text touch:h-11"
+        class="flex h-8 items-center rounded-ctl border border-line-control bg-surface px-3 text-[12.5px] font-normal text-ink-500 hover:border-brand-tintBorder hover:bg-brand-tint hover:text-brand-text touch:h-11"
         @click="emit('add', w.type)"
       >
         + {{ t(w.label, w.labelEs) }}

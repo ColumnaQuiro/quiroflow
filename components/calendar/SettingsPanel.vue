@@ -447,7 +447,7 @@ function resetView() {
                 :key="c.key"
                 type="button"
                 :aria-pressed="c.on"
-                class="flex h-[26px] items-center rounded-pill border px-2.5 text-[12px] font-normal touch:h-10"
+                class="flex h-[26px] items-center rounded-ctl border px-2.5 text-[12px] font-normal touch:h-10"
                 :class="c.on ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-600 hover:bg-surface-subtle'"
                 :data-cy="`calendar-count-${c.key}`"
                 @click="toggleCount(c.key)"

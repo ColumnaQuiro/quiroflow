@@ -262,7 +262,7 @@ const inboxLink = computed(() => {
           v-for="x in TABS"
           :key="x.key"
           type="button"
-          class="h-8 rounded-pill border px-3 text-[12.5px] font-normal touch:h-11"
+          class="h-8 rounded-ctl border px-3 text-[12.5px] font-normal touch:h-11"
           :class="tab === x.key ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line bg-surface text-ink-700 hover:bg-surface-subtle'"
           :aria-pressed="tab === x.key"
           :data-test="`people-tab-${x.key}`"

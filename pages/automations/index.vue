@@ -387,7 +387,7 @@ function hideBanner() {
               v-for="f in FILTERS"
               :key="f.key"
               type="button"
-              class="h-8 rounded-pill border px-3 text-[12.5px] font-normal touch:h-11"
+              class="h-8 rounded-ctl border px-3 text-[12.5px] font-normal touch:h-11"
               :class="filter === f.key ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line bg-surface text-ink-700 hover:bg-surface-subtle'"
               :aria-pressed="filter === f.key"
               :data-test="`filter-${f.key}`"

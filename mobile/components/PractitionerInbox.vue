@@ -2314,7 +2314,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
              were two stacked blocks, so the pills sat on separate lines. A
              drafted reply takes the row's full width (ReplyDraft). -->
         <div v-if="!noteMode && (thread.length > 0 || showReplyDraft)" class="mb-2 flex flex-wrap items-center gap-2">
-          <button v-if="thread.length > 0" type="button" class="flex h-10 items-center gap-1.5 rounded-pill border border-warning-border bg-warning-bg px-3 text-[12.5px] font-normal text-warning-text" data-cy="thread-note-open" @click="noteMode = true">
+          <button v-if="thread.length > 0" type="button" class="flex h-10 items-center gap-1.5 rounded-ctl border border-warning-border bg-warning-bg px-3 text-[12.5px] font-normal text-warning-text" data-cy="thread-note-open" @click="noteMode = true">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z" /></svg>
             {{ t('Internal note', 'Nota interna') }}
           </button>

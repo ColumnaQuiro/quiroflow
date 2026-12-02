@@ -278,7 +278,7 @@ async function onMovePicked(key: string) {
             :data-pane="key"
             :data-test="`leads-stage-${key}`"
             :aria-selected="activePane === key"
-            class="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-pill border px-3 text-[13px]"
+            class="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-ctl border px-3 text-[13px]"
             :class="activePane === key ? 'border-brand-tintBorder bg-brand-tint font-semibold text-brand-text' : 'border-line-control bg-surface font-normal text-ink-500'"
             @click="showPane(key)"
           >

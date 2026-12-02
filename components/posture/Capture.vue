@@ -381,14 +381,14 @@ const row = 'flex justify-between gap-3 border-b border-line-row py-2 text-[13.5
           type="button"
           role="tab"
           :aria-selected="step === v"
-          class="h-9 rounded-pill border px-3.5 text-[13px] font-normal touch:h-11"
+          class="h-9 rounded-ctl border px-3.5 text-[13px] font-normal touch:h-11"
           :class="step === v ? 'border-brand bg-brand-tint text-brand-text' : shots[v] ? 'border-success-border bg-success-bg text-success-text' : 'border-line-control bg-surface text-ink-700'"
           :data-cy="`posture-step-${v}`"
           @click="step = v"
         >
           {{ shots[v] ? '✓ ' : '' }}{{ label(v) }}{{ optional(v) ? t(' (optional)', ' (opcional)') : '' }}
         </button>
-        <button type="button" role="tab" :aria-selected="step === 'result'" :disabled="!canFinish" class="h-9 rounded-pill border border-line-control bg-surface px-3.5 text-[13px] font-normal text-ink-700 disabled:opacity-50 touch:h-11" data-cy="posture-step-result" @click="step = 'result'">{{ t('Result', 'Resultado') }}</button>
+        <button type="button" role="tab" :aria-selected="step === 'result'" :disabled="!canFinish" class="h-9 rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] font-normal text-ink-700 disabled:opacity-50 touch:h-11" data-cy="posture-step-result" @click="step = 'result'">{{ t('Result', 'Resultado') }}</button>
         <span class="flex-1" />
         <label v-if="isSquat" class="flex items-center gap-2 text-[13px] font-normal text-ink-700">
           {{ t('Photos', 'Fotos') }}
@@ -438,7 +438,7 @@ const row = 'flex justify-between gap-3 border-b border-line-row py-2 text-[13.5
           </ul>
           <div v-if="touch" class="flex flex-col items-center gap-1.5" data-cy="posture-level">
             <button v-if="!level.active.value" type="button" class="inline-flex h-11 items-center rounded-ctl border border-line-control px-3.5 text-[13px] font-normal text-ink-700" data-cy="posture-level-start" @click="level.start()">{{ t('Check the camera is level', 'Comprobar el nivel de la cámara') }}</button>
-            <p v-else-if="levelState" class="rounded-pill px-3 py-1.5 text-[13px] font-normal" :class="levelState.straight ? 'bg-success-bg text-success-text' : levelState.off ? 'bg-warning-bg text-warning-text' : 'bg-surface-subtle text-ink-700'" data-cy="posture-level-reading">
+            <p v-else-if="levelState" class="rounded-ctl px-3 py-1.5 text-[13px] font-normal" :class="levelState.straight ? 'bg-success-bg text-success-text' : levelState.off ? 'bg-warning-bg text-warning-text' : 'bg-surface-subtle text-ink-700'" data-cy="posture-level-reading">
               {{ levelState.straight ? t('Camera straight', 'Cámara recta') : t(`Camera turned ${levelState.turned}°`, `Cámara girada ${levelState.turned}°`) }}<template v-if="levelState.leaning"> · {{ t(`leaning ${levelState.lean}°`, `inclinada ${levelState.lean}°`) }}</template>
             </p>
             <p v-else class="text-[12.5px] text-ink-muted">{{ level.denied.value ? t('The level needs motion access, which was not allowed.', 'El nivel necesita acceso al movimiento, y no se ha permitido.') : t('Waiting for the level… hold the device upright.', 'Esperando al nivel… pon el dispositivo en vertical.') }}</p>

@@ -229,7 +229,7 @@ async function confirmDelete() {
                     :aria-pressed="typeIds.includes(type.id)"
                     :disabled="!!takenBy(type.id)"
                     :title="takenBy(type.id) ? t(`Already opens “${takenBy(type.id)}”`, `Ya abre «${takenBy(type.id)}»`) : undefined"
-                    class="min-h-8 rounded-pill border px-3 text-[13px] disabled:cursor-not-allowed disabled:opacity-50 touch:min-h-10"
+                    class="min-h-8 rounded-ctl border px-3 text-[13px] disabled:cursor-not-allowed disabled:opacity-50 touch:min-h-10"
                     :class="typeIds.includes(type.id) ? 'border-brand-tintBorder bg-brand-tint font-semibold text-brand-text' : 'border-line-control bg-surface text-ink-600 hover:border-line-controlHover'"
                     data-cy="note-template-type"
                     @click="toggleType(type.id)"

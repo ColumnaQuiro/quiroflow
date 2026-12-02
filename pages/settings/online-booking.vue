@@ -394,7 +394,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
           </section>
 
           <nav :aria-label="t('Sections', 'Secciones')" class="flex flex-wrap gap-2">
-            <a v-for="s in SECTIONS" :key="s.id" :href="`#${s.id}`" class="inline-flex h-8 touch:h-11 items-center rounded-pill border border-line-control bg-surface px-3 text-[13px] text-ink-500 hover:border-line-controlHover">{{ s.label }}</a>
+            <a v-for="s in SECTIONS" :key="s.id" :href="`#${s.id}`" class="inline-flex h-8 touch:h-11 items-center rounded-ctl border border-line-control bg-surface px-3 text-[13px] text-ink-500 hover:border-line-controlHover">{{ s.label }}</a>
           </nav>
 
           <!-- Where & what -->
@@ -442,7 +442,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
                   <NuxtLink
                     :to="`/settings/appointment-types/${at.id}#online`"
                     data-cy="booking-type-link"
-                    class="inline-flex min-h-[32px] items-center gap-1.5 rounded-pill border border-line-control px-3 text-[13px] font-normal hover:bg-surface-subtle"
+                    class="inline-flex min-h-[32px] items-center gap-1.5 rounded-ctl border border-line-control px-3 text-[13px] font-normal hover:bg-surface-subtle"
                     :class="at.online_booking_enabled ? 'bg-surface text-ink-700' : 'bg-surface-subtle text-ink-muted'"
                   >
                     {{ at.name }}

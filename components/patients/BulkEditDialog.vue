@@ -228,7 +228,7 @@ async function confirm() {
             type="button"
             data-cy="bulk-edit-tag-suggestion"
             :aria-pressed="tag === tagInput.trim()"
-            class="h-7 rounded-pill border px-2.5 text-[12px] font-normal outline-none focus-visible:shadow-focus touch:h-11"
+            class="h-7 rounded-ctl border px-2.5 text-[12px] font-normal outline-none focus-visible:shadow-focus touch:h-11"
             :class="tag === tagInput.trim() ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-500 hover:border-line-controlHover'"
             @click="tagInput = tag"
           >

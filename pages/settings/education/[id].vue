@@ -471,7 +471,7 @@ const languageName = (code: string) => docLanguageName(code, t)
           <section class="flex flex-col gap-2">
             <h2 class="text-[12.5px] font-semibold uppercase tracking-[.04em] text-ink-muted">{{ t('Tags', 'Etiquetas') }}</h2>
             <div class="flex flex-wrap gap-1.5">
-              <button v-for="key in tagOptions" :key="key" type="button" :aria-pressed="form.tags.includes(key)" class="h-8 rounded-pill border px-3 text-[12.5px] font-normal" :class="chip(form.tags.includes(key))" :data-cy="`learn-tag-${key}`" @click="toggleTag(key)">
+              <button v-for="key in tagOptions" :key="key" type="button" :aria-pressed="form.tags.includes(key)" class="h-8 rounded-ctl border px-3 text-[12.5px] font-normal" :class="chip(form.tags.includes(key))" :data-cy="`learn-tag-${key}`" @click="toggleTag(key)">
                 {{ learnTagLabel(key) }}
               </button>
             </div>

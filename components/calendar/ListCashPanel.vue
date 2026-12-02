@@ -201,7 +201,7 @@ function printSummary() {
             v-for="a in unprocessed"
             :key="a.appointmentId"
             type="button"
-            class="inline-flex h-6 items-center gap-1.5 rounded-pill border border-line bg-surface px-2.5 text-[12px] font-normal text-ink-700 hover:border-line-controlHover touch:h-10"
+            class="inline-flex h-6 items-center gap-1.5 rounded-ctl border border-line bg-surface px-2.5 text-[12px] font-normal text-ink-700 hover:border-line-controlHover touch:h-10"
             @click="emit('open', a.appointmentId)"
           >
             <span :class="{ 'select-none blur-sm': privacy }">{{ a.patientName }}</span>

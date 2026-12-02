@@ -376,7 +376,7 @@ const GENERIC_ICON = 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6'
             <div class="flex flex-col gap-2 border-t border-line px-[18px] pb-3.5 pt-3">
               <span class="text-[12.5px] font-normal text-ink-500">{{ t('Built in, always available', 'Integrados, siempre disponibles') }}</span>
               <div class="flex flex-wrap gap-2">
-                <span v-for="label in [t('Credit on account', 'Saldo a favor'), t('Write-off', 'Baja contable')]" :key="label" class="inline-flex h-7 items-center gap-1.5 rounded-pill bg-chip-bg px-2.5 text-[13px] text-ink-500">
+                <span v-for="label in [t('Credit on account', 'Saldo a favor'), t('Write-off', 'Baja contable')]" :key="label" class="inline-flex h-7 items-center gap-1.5 rounded-ctl bg-chip-bg px-2.5 text-[13px] text-ink-500">
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
                   {{ label }}
                 </span>

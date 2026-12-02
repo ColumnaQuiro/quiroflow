@@ -56,7 +56,7 @@ const labelClass = 'text-[11px] font-medium uppercase tracking-[.07em] text-ink-
           type="button"
           data-cy="tag-option"
           :aria-pressed="form.tags.includes(tag)"
-          class="h-7 touch:h-11 rounded-pill border px-2.5 text-[12px] font-normal outline-none focus-visible:shadow-focus"
+          class="h-7 touch:h-11 rounded-ctl border px-2.5 text-[12px] font-normal outline-none focus-visible:shadow-focus"
           :class="form.tags.includes(tag) ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-500 hover:border-line-controlHover'"
           @click="toggleTag(tag)"
         >
@@ -75,7 +75,7 @@ const labelClass = 'text-[11px] font-medium uppercase tracking-[.07em] text-ink-
           type="button"
           data-cy="type-option"
           :aria-pressed="form.types.includes(ty.id)"
-          class="flex h-7 items-center gap-1.5 rounded-pill border px-2.5 text-[12px] font-normal outline-none focus-visible:shadow-focus touch:h-11"
+          class="flex h-7 items-center gap-1.5 rounded-ctl border px-2.5 text-[12px] font-normal outline-none focus-visible:shadow-focus touch:h-11"
           :class="form.types.includes(ty.id) ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-500 hover:border-line-controlHover'"
           @click="toggleType(ty.id)"
         >

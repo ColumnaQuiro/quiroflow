@@ -233,7 +233,7 @@ const showAll = ref(false)
             v-for="m in metrics"
             :key="m.key"
             type="button"
-            class="h-9 shrink-0 rounded-pill border px-3 text-[13px] font-normal"
+            class="h-9 shrink-0 rounded-ctl border px-3 text-[13px] font-normal"
             :class="key === m.key ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700'"
             :aria-pressed="key === m.key"
             :data-cy="`patient-posture-metric-${m.key}`"
@@ -299,7 +299,7 @@ const showAll = ref(false)
           </figure>
         </div>
         <div v-if="views.length > 1" class="flex flex-wrap gap-1.5" role="group" :aria-label="t('View', 'Vista')">
-          <button v-for="v in views" :key="v" type="button" class="h-9 rounded-pill border px-3 text-[13px] font-normal" :class="view === v ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700'" :aria-pressed="view === v" @click="view = v">{{ VIEW_LABELS[v] }}</button>
+          <button v-for="v in views" :key="v" type="button" class="h-9 rounded-ctl border px-3 text-[13px] font-normal" :class="view === v ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700'" :aria-pressed="view === v" @click="view = v">{{ VIEW_LABELS[v] }}</button>
         </div>
         <p v-if="ghost" class="text-[12px] text-ink-muted">{{ t(`Dashed white line: your posture on ${longDay(before!.takenAt)}, over the later photo.`, `Línea blanca discontinua: tu postura del ${longDay(before!.takenAt)}, sobre la foto posterior.`) }}</p>
       </section>

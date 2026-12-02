@@ -300,7 +300,7 @@ const emptyState = computed(() => {
              status chips because it scopes them: with it on, "Unpaid · 3"
              means three for this patient, not three for the clinic. -->
         <div v-if="patientId" class="mb-3 flex flex-wrap items-center gap-2">
-          <span class="flex h-7 items-center gap-2 rounded-pill border border-brand-tintBorder bg-brand-tint pl-3 pr-1.5 text-[12.5px] font-normal text-brand-text">
+          <span class="flex h-7 items-center gap-2 rounded-ctl border border-brand-tintBorder bg-brand-tint pl-3 pr-1.5 text-[12.5px] font-normal text-brand-text">
             {{ patientName || t('This patient', 'Este paciente') }}
             <button
               type="button"
@@ -323,7 +323,7 @@ const emptyState = computed(() => {
             v-for="f in FILTERS"
             :key="f.value"
             type="button"
-            class="flex h-8 items-center gap-1.5 rounded-pill border px-3 text-[12.5px] font-normal transition-colors touch:h-11"
+            class="flex h-8 items-center gap-1.5 rounded-ctl border px-3 text-[12.5px] font-normal transition-colors touch:h-11"
             :class="
               statusFilter === f.value
                 ? 'border-brand-tintBorder bg-brand-tint text-brand-text'

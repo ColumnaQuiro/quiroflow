@@ -372,7 +372,7 @@ onMounted(() => {
                 :key="f.key"
                 type="button"
                 :aria-pressed="filter === f.key"
-                class="h-9 touch:h-11 rounded-pill border px-3 text-[13.5px] font-normal"
+                class="h-9 touch:h-11 rounded-ctl border px-3 text-[13.5px] font-normal"
                 :class="filter === f.key ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700 hover:bg-surface-subtle'"
                 @click="filter = f.key as 'all' | 'practitioners' | 'no2fa'"
               >

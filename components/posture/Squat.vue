@@ -282,7 +282,7 @@ const unitOf = (unit: string) => (unit === '°' ? '°' : ` ${unit}`)
         <div class="flex flex-wrap items-center gap-2.5">
           <h4 class="flex-1 text-[14px] font-semibold text-ink-900">{{ t('Progress', 'Evolución') }}</h4>
           <div class="flex flex-wrap gap-1.5" role="group" :aria-label="t('Measurement', 'Medida')">
-            <button v-for="m in trendMetrics" :key="m.key" type="button" class="h-9 rounded-pill border px-3 text-[13px] font-normal touch:h-11" :class="trendKey === m.key ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700'" :aria-pressed="trendKey === m.key" :data-cy="`squat-trend-${m.key}`" @click="trendKey = m.key">{{ t(m.label.en, m.label.es) }}</button>
+            <button v-for="m in trendMetrics" :key="m.key" type="button" class="h-9 rounded-ctl border px-3 text-[13px] font-normal touch:h-11" :class="trendKey === m.key ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700'" :aria-pressed="trendKey === m.key" :data-cy="`squat-trend-${m.key}`" @click="trendKey = m.key">{{ t(m.label.en, m.label.es) }}</button>
           </div>
         </div>
         <div class="flex flex-wrap items-stretch gap-4">

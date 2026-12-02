@@ -368,7 +368,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
               { id: 'numbering', label: t('Numbering', 'Numeración') },
               { id: 'receipt', label: t('What receipts show', 'Qué muestran los recibos') },
               { id: 'email', label: t('Receipt email', 'Correo del recibo') },
-            ]" :key="s.id" :href="`#${s.id}`" class="inline-flex h-8 touch:h-11 items-center rounded-pill border border-line-control bg-surface px-3 text-[13px] text-ink-500 hover:border-line-controlHover">{{ s.label }}</a>
+            ]" :key="s.id" :href="`#${s.id}`" class="inline-flex h-8 touch:h-11 items-center rounded-ctl border border-line-control bg-surface px-3 text-[13px] text-ink-500 hover:border-line-controlHover">{{ s.label }}</a>
           </nav>
 
           <!-- Fiscal data -->

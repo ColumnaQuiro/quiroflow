@@ -118,7 +118,7 @@ function progressLabel(filled: number) {
         type="button"
         :data-cy="`list-day-filter-${c.key}`"
         :aria-pressed="filter === c.key"
-        class="flex h-7 shrink-0 items-center gap-1.5 rounded-pill border px-3 text-[12.5px] font-normal transition-colors touch:h-11"
+        class="flex h-7 shrink-0 items-center gap-1.5 rounded-ctl border px-3 text-[12.5px] font-normal transition-colors touch:h-11"
         :class="
           filter === c.key
             ? 'border-ink-900 bg-ink-900 text-surface'

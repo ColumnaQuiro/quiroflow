@@ -61,7 +61,7 @@ async function send() {
             v-for="r in [{ id: '', name: t('Not a room', 'Sin sala') }, ...rooms]"
             :key="r.id"
             type="button"
-            class="h-11 rounded-pill px-4 text-[14px] font-normal"
+            class="h-11 rounded-ctl px-4 text-[14px] font-normal"
             :class="roomId === r.id ? 'border-[1.5px] border-brand bg-brand-tint text-brand-text' : 'border border-line-control bg-surface text-ink-700'"
             :aria-pressed="roomId === r.id"
             data-cy="team-alert-room"

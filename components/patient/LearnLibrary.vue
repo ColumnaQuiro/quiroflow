@@ -72,8 +72,8 @@ async function open(i: Item) {
   <section v-if="items.length" class="flex flex-col gap-3" data-cy="patient-learn-library">
     <h2 class="text-[16px] font-semibold text-ink-900">{{ t('Habits and advice', 'Hábitos y consejos') }}</h2>
     <div v-if="tags.length > 1" class="flex flex-wrap gap-1.5" role="group" :aria-label="t('Filter', 'Filtrar')">
-      <button type="button" class="h-8 rounded-pill border px-3 text-[12.5px] font-normal" :class="!tag ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700'" :aria-pressed="!tag" @click="tag = ''">{{ t('All', 'Todos') }}</button>
-      <button v-for="k in tags" :key="k" type="button" class="h-8 rounded-pill border px-3 text-[12.5px] font-normal" :class="tag === k ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700'" :aria-pressed="tag === k" :data-cy="`patient-learn-library-tag-${k}`" @click="tag = k">{{ learnTagLabel(k) }}</button>
+      <button type="button" class="h-8 rounded-ctl border px-3 text-[12.5px] font-normal" :class="!tag ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700'" :aria-pressed="!tag" @click="tag = ''">{{ t('All', 'Todos') }}</button>
+      <button v-for="k in tags" :key="k" type="button" class="h-8 rounded-ctl border px-3 text-[12.5px] font-normal" :class="tag === k ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700'" :aria-pressed="tag === k" :data-cy="`patient-learn-library-tag-${k}`" @click="tag = k">{{ learnTagLabel(k) }}</button>
     </div>
     <ul class="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
       <li v-for="i in shown" :key="i.id">

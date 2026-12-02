@@ -31,7 +31,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   <button
     v-if="!mobileOpen"
     type="button"
-    class="fixed bottom-[calc(1.5rem+var(--bottom-nav-h,0px))] left-4 z-30 flex h-9 touch:h-11 items-center gap-2 rounded-pill border border-line bg-surface px-4 text-[13px] font-normal text-ink-700 shadow-popover print:hidden lg:hidden"
+    class="fixed bottom-[calc(1.5rem+var(--bottom-nav-h,0px))] left-4 z-30 flex h-9 touch:h-11 items-center gap-2 rounded-ctl border border-line bg-surface px-4 text-[13px] font-normal text-ink-700 shadow-popover print:hidden lg:hidden"
     aria-controls="settings-sections"
     :aria-expanded="mobileOpen"
     @click="mobileOpen = true"

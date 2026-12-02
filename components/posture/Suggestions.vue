@@ -86,7 +86,7 @@ async function assign() {
           <label
             v-for="slug in s.slugs"
             :key="slug"
-            class="flex h-9 items-center gap-1.5 rounded-pill border px-3 text-[12.5px] font-normal touch:h-11"
+            class="flex h-9 items-center gap-1.5 rounded-ctl border px-3 text-[12.5px] font-normal touch:h-11"
             :class="has.has(slug) ? 'border-line bg-surface-subtle text-ink-muted' : off.has(slug) ? 'border-line-control bg-surface text-ink-700' : 'border-brand bg-brand-tint text-brand-text'"
             :data-cy="`posture-suggestion-exercise-${slug}`"
           >

@@ -130,7 +130,7 @@ const field = 'h-11 w-full rounded-ctl border border-line-control bg-surface px-
       <fieldset>
         <legend class="mb-2 text-[10.5px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t('Habit', 'Hábito') }}</legend>
         <div class="flex flex-wrap gap-1.5">
-          <button v-for="k in kinds" :key="k" type="button" class="h-9 rounded-pill border px-3 text-[13px] font-normal" :class="chip(form.kind === k)" :aria-pressed="form.kind === k" :data-cy="`habit-kind-${k}`" @click="pickKind(k)">{{ kindLabel(k, lang) }}</button>
+          <button v-for="k in kinds" :key="k" type="button" class="h-9 rounded-ctl border px-3 text-[13px] font-normal" :class="chip(form.kind === k)" :aria-pressed="form.kind === k" :data-cy="`habit-kind-${k}`" @click="pickKind(k)">{{ kindLabel(k, lang) }}</button>
         </div>
         <input v-if="form.kind === 'otro'" v-model="form.label" type="text" :placeholder="t('What is it?', '¿Qué es?')" class="mt-2 h-11 w-full rounded-ctl border border-line-control bg-surface px-3 text-[15px]" data-cy="habit-label" />
       </fieldset>

@@ -116,7 +116,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
         <div class="flex gap-1.5" role="group" :aria-label="t('That day', 'Ese día')">
           <button
             type="button"
-            class="h-9 touch:h-11 rounded-pill border px-3 text-[13px] font-normal"
+            class="h-9 touch:h-11 rounded-ctl border px-3 text-[13px] font-normal"
             :class="form.working ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700'"
             :aria-pressed="form.working"
             data-cy="member-day-hours-working"
@@ -126,7 +126,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
           </button>
           <button
             type="button"
-            class="h-9 touch:h-11 rounded-pill border px-3 text-[13px] font-normal"
+            class="h-9 touch:h-11 rounded-ctl border px-3 text-[13px] font-normal"
             :class="!form.working ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700'"
             :aria-pressed="!form.working"
             data-cy="member-day-hours-off"

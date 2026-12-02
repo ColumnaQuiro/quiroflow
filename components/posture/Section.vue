@@ -485,7 +485,7 @@ const num = (n: number | null | undefined) => (n === null || n === undefined ? '
               v-for="m in trendMetrics"
               :key="m.key"
               type="button"
-              class="h-9 rounded-pill border px-3 text-[13px] font-normal"
+              class="h-9 rounded-ctl border px-3 text-[13px] font-normal"
               :class="trendKey === m.key ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700'"
               :aria-pressed="trendKey === m.key"
               :data-cy="`posture-trend-${m.key}`"
@@ -550,7 +550,7 @@ const num = (n: number | null | undefined) => (n === null || n === undefined ? '
         <span class="text-[12px] text-ink-muted">{{ t('Marked in Attachments · pick two', 'Marcadas en Adjuntos · elige dos') }}</span>
       </div>
       <div class="mt-2 flex flex-wrap gap-1.5">
-        <button v-for="x in xrays" :key="x.id" type="button" class="h-8 rounded-pill border px-3 text-[12.5px] font-normal" :class="xrayPick.includes(x.id) ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700'" :aria-pressed="xrayPick.includes(x.id)" @click="toggleXray(x.id)">{{ day(x.created_at) }} · {{ x.file_name }}</button>
+        <button v-for="x in xrays" :key="x.id" type="button" class="h-8 rounded-ctl border px-3 text-[12.5px] font-normal" :class="xrayPick.includes(x.id) ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700'" :aria-pressed="xrayPick.includes(x.id)" @click="toggleXray(x.id)">{{ day(x.created_at) }} · {{ x.file_name }}</button>
       </div>
       <div class="mt-2 grid gap-3" :class="xrayPair.length > 1 ? 'grid-cols-2' : 'grid-cols-1 max-w-[420px]'">
         <figure v-for="x in xrayPair" :key="x.id" class="m-0 flex flex-col gap-1">

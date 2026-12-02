@@ -10,8 +10,9 @@ gate behind it. Because of that:
 - **Never commit or push directly to `main`.** Always create a new branch
   (from the latest `main`) for any change, however small.
 - **Open a pull request** for every change and let CI run on it. CI
-  (`.github/workflows/e2e.yml`) runs a `typecheck` job (which also builds)
-  and six sharded `cypress` e2e jobs, and runs **on pull requests only** —
+  (`.github/workflows/e2e.yml`) runs a `typecheck` job (preflight), a
+  `build` job (the e2e app, then the production build) and fourteen
+  sharded `cypress` e2e jobs, and runs **on pull requests only** —
   nothing re-checks the code after a merge, so the PR is the only gate
   there is.
 - **Only merge once CI is green.** Don't merge a PR with a failing or

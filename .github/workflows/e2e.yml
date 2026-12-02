@@ -16,14 +16,27 @@ name: CI
 # already describes.
 on:
   pull_request:
+  # The merge queue (a ruleset on main) tests each queued PR merged onto the
+  # latest main -- together with the PRs queued ahead of it -- and merges
+  # only if `ci` passes on that. It replaces the "sync with main, wait for CI
+  # again, then merge" loop that every merge forced on every other open PR.
+  # Without this trigger nothing reports `ci` for a queued PR and the queue
+  # waits until it times out.
+  merge_group:
 
 # A new push to a PR makes the run for its previous commit worthless: its
 # result describes code that is no longer the PR. Without this both run to
 # the end -- ~40 runner-minutes each, and on 2026-09-23 several branches ran
 # CI four or five times in a morning. Keyed on the PR, so only that PR's
 # runs cancel each other.
+#
+# A merge-queue run has no pull_request number. It falls back to its ref,
+# which is unique per queue entry (gh-readonly-queue/main/pr-N-<sha>), so
+# queue runs never cancel each other or a PR's own run. With the number
+# alone they would all share the group "ci-" and each new entry would
+# cancel the one ahead of it.
 concurrency:
-  group: ci-${{ github.event.pull_request.number }}
+  group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 # One place for the version: the cache key and the download URL below both
@@ -72,26 +85,13 @@ jobs:
         run: npm ci --dry-run --ignore-scripts
         working-directory: mobile
 
-      # `nuxi typecheck` does NOT compile templates, so it passes on a tree
-      # that cannot build. A stray `v-else` whose sibling `v-if` had been
-      # edited away reached main that way: preflight reported clean, every
-      # route then 500'd on "v-else/v-else-if has no adjacent v-if or
-      # v-else-if", and CI only noticed via three Cypress shards failing on
-      # pages unrelated to the change -- by which point production was
-      # already serving it.
-      #
-      # Measured at 59s against ~47s for preflight, in a job that finishes
-      # minutes inside the Cypress shards it runs alongside, so this costs
-      # nothing in wall-clock time and turns that class of break into a
-      # named error in the job that exists to catch it.
-      - run: npm run build
-
-      # A page missing from the client manifest still builds, renders and
-      # passes every spec; the server just cannot preload its code, so each
-      # full load waits a round trip for it. Nothing else would notice --
-      # the booking page and the patient record both shipped that way. Reads
-      # the manifest the build above wrote, so it costs well under a second.
-      - run: npm run check:page-manifest
+      # The production build used to run here, after preflight. It moved to
+      # the `build` job (see "Production build" there): in series the two made
+      # this job ~6 minutes -- preflight ~150s, then the build ~170-200s --
+      # and on slower runs that put it level with the slowest Cypress shard,
+      # i.e. on the critical path. Running it beside preflight in this job
+      # is not an option: `nuxi prepare` and `nuxt build` both rewrite .nuxt/,
+      # which vue-tsc is reading at the time.
 
   # The app every Cypress shard runs against, built once. Each shard used to
   # build it for itself -- the same ~60-90s on eight runners, every one of
@@ -106,13 +106,16 @@ jobs:
   # node-server, not the netlify preset production ships: that one emits a
   # function bundle with no server to start. It is still far closer to
   # production than the dev server the specs used to run against -- same
-  # bundling, same SSR path, no on-demand compilation. The typecheck job
-  # builds with the real preset, so the production output keeps its own gate.
+  # bundling, same SSR path, no on-demand compilation. This job then builds
+  # again with the real preset ("Production build"), after the upload, so the
+  # production output keeps its own gate without the shards waiting on it.
   # Env reaches the server at runtime (NUXT_PUBLIC_*), which is why building
   # with no Supabase anywhere is fine.
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # Two builds now: ~125s for the shards' copy, then ~170-200s for the
+    # production one.
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
@@ -154,6 +157,31 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 1
+
+      # The build production ships (the netlify preset, with Sentry), run
+      # AFTER the upload above so no shard waits for it: they only wait for
+      # that step. It lived in the typecheck job, after preflight, which made
+      # that job ~6 minutes; here it runs while the shards run their specs.
+      #
+      # It is still needed although the build above already compiled the
+      # same app: that one is node-server and E2E_BUILD, and what is tested
+      # here is the output a release would deploy. `nuxi typecheck` does NOT
+      # compile templates, so it passes on a tree that cannot build -- a stray
+      # `v-else` whose `v-if` had been edited away reached main that way and
+      # every route 500'd.
+      #
+      # Overwrites .output, .nuxt and dist/ from the build above; the shards'
+      # copy is already uploaded.
+      - name: Production build
+        run: npm run build
+
+      # A page missing from the client manifest still builds, renders and
+      # passes every spec; the server just cannot preload its code, so each
+      # full load waits a round trip for it. Nothing else would notice --
+      # the booking page and the patient record both shipped that way. Reads
+      # the manifest the production build above wrote (.nuxt/dist), so it
+      # costs well under a second.
+      - run: npm run check:page-manifest
 
   cypress:
     # Reading this run's jobs while it is still in progress -- see "Wait

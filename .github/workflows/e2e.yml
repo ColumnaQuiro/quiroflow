@@ -16,14 +16,27 @@ name: CI
 # already describes.
 on:
   pull_request:
+  # The merge queue (a ruleset on main) tests each queued PR merged onto the
+  # latest main -- together with the PRs queued ahead of it -- and merges
+  # only if `ci` passes on that. It replaces the "sync with main, wait for CI
+  # again, then merge" loop that every merge forced on every other open PR.
+  # Without this trigger nothing reports `ci` for a queued PR and the queue
+  # waits until it times out.
+  merge_group:
 
 # A new push to a PR makes the run for its previous commit worthless: its
 # result describes code that is no longer the PR. Without this both run to
 # the end -- ~40 runner-minutes each, and on 2026-09-23 several branches ran
 # CI four or five times in a morning. Keyed on the PR, so only that PR's
 # runs cancel each other.
+#
+# A merge-queue run has no pull_request number. It falls back to its ref,
+# which is unique per queue entry (gh-readonly-queue/main/pr-N-<sha>), so
+# queue runs never cancel each other or a PR's own run. With the number
+# alone they would all share the group "ci-" and each new entry would
+# cancel the one ahead of it.
 concurrency:
-  group: ci-${{ github.event.pull_request.number }}
+  group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 # One place for the version: the cache key and the download URL below both

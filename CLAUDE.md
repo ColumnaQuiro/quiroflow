@@ -12,18 +12,19 @@ gate behind it. Because of that:
 - **Open a pull request** for every change and let CI run on it. CI
   (`.github/workflows/e2e.yml`) runs a `typecheck` job (preflight), a
   `build` job (the e2e app, then the production build) and fourteen
-  sharded `cypress` e2e jobs, and runs **on pull requests only** —
-  nothing re-checks the code after a merge, so the PR is the only gate
-  there is.
-- **Only merge once CI is green.** Don't merge a PR with a failing or
-  still-running check, and don't skip/disable a failing test to force it
-  green — fix the real cause.
-- **Sync the branch with `main` before merging** if `main` has moved since
-  CI last ran. GitHub tests the *simulated merge* of the PR into `main`, so
-  a green check describes the merge as it looked then. If `main` has since
-  advanced, that result no longer describes what the merge will actually
-  produce, and nothing runs afterwards to catch it. Re-sync, let CI run
-  again, then merge.
+  sharded `cypress` e2e jobs. It runs on pull requests and on merge-queue
+  entries, never after a merge.
+- **Merge through the merge queue** once the PR's own CI is green:
+  `gh pr merge <n> --merge` (or "Merge when ready" on GitHub) adds it to the
+  queue rather than merging it. The queue builds the PR on top of the latest
+  `main` plus whatever is queued ahead of it, runs CI on exactly that, and
+  merges only if `ci` passes. **Do not sync a branch with `main` just to
+  merge it** — that was the old manual rule, and the queue now does it for
+  every PR, in order, without a second round of waiting. A PR the queue
+  rejects is taken out and left open; read the failed run (it is listed
+  under the PR's checks), fix, and queue it again.
+- **Don't queue a PR whose own CI is failing or still running**, and don't
+  skip/disable a failing test to force it green — fix the real cause.
 - Before opening a PR, run `npm run preflight` **and `npm run build`**
   locally so CI isn't the first place a problem shows up. Both, because
   the typecheck inside `preflight` does not compile templates: it exits 0
@@ -54,24 +55,25 @@ gate behind it. Because of that:
   plan covers every spec exactly once. When one shard has become clearly
   slower than the rest, `npm run e2e:timings` refreshes the timings from
   the last green runs; never hand-edit them.
-- Merges are manual (no auto-merge configured) — CI green is a
-  precondition for merging, not a signal to merge automatically.
+- Queuing is a decision, not a reflex: auto-merge is off, and a green PR
+  is not a signal to queue it unless someone asked for it to be merged.
 - This applies the same way whether the change was requested by a person
   or is something an agent decided to do on its own initiative.
 
-All of the above is convention, and it cannot be server-enforced here.
-Branch protection — "Require a pull request before merging", "Require
-status checks to pass", "Require branches to be up to date" — is
-**unavailable on this repository**: it needs GitHub Pro or a public repo,
-and this repo is private under a Free-plan organization. The API says so
-outright ("Upgrade to GitHub Pro or make this repository public"), so
-don't spend time trying to enable it. This file is the only thing keeping
-agents honest.
+`main` enforces this server-side (the repo is public, so the Free plan
+allows it; the older "branch protection is unavailable" note dated from
+when it was private). Classic branch protection requires a pull request
+and a green `ci` check, and the ruleset **"main: merge queue"** requires
+the queue (`gh api repos/{owner}/{repo}/rulesets` to read it). Admins are
+exempt from the classic rules, so a direct push by the owner's own token
+still lands — the rules above still apply to agents working under it.
 
-That missing "Require branches to be up to date" checkbox is exactly why
-the sync-before-merge rule above has to be followed by hand. Measured over
-the last 13 merges, 11 were up to date and 2 went in 2–3 commits stale;
-neither broke anything, but nothing would have caught it if they had.
+The queue lets two batches build at once and merges up to five PRs
+together when the newest batch passes (`HEADGREEN`): every run is ~16
+jobs against a ceiling of 20 concurrent ones, so building one run per PR
+would only queue runners behind each other. A queue entry that has not
+reported `ci` within 45 minutes is dropped, which leaves room for a run to
+wait for runners first.
 
 ## Typechecks and builds queue, one at a time per machine
 

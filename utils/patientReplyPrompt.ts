@@ -321,7 +321,7 @@ export function buildPatientReplyPrompt(
     searchTool?: boolean
     /** Their booked visits, whose types they can be offered new times for. */
     bookedVisits?: BookedVisit[]
-    /** Times their visit was changed without them coming (loadChangesWithoutComing). */
+    /** Times their visit was changed without them coming (loadRepeatChanges). */
     changesWithoutComing?: number
     /** Sent without a person reading it first; see buildSystemPrompt's sendsItself. */
     sendsItself?: boolean

@@ -752,13 +752,18 @@ export interface DiaryChange {
  * How many times their visits were changed without them coming: the days on
  * which one was moved to another day, or cancelled, since they last came.
  * Which changes count -- the receptionist's and the staff's -- is the
- * caller's (loadChangesWithoutComing).
+ * caller's (loadRepeatChanges).
  *
  * Counted by day, so "mejor el jueves... no, el viernes" in one conversation
  * is one change, and so is a whole series cancelled at once; a new time the
  * same day is none.
  */
 export function changesWithoutComing(rows: DiaryChange[], lastCameAt: string | null, timeZone: string): number {
+  return changeDaysWithoutComing(rows, lastCameAt, timeZone).size
+}
+
+/** The clinic days those changes fall on (changesWithoutComing counts them). */
+export function changeDaysWithoutComing(rows: DiaryChange[], lastCameAt: string | null, timeZone: string): Set<string> {
   const cameAt = lastCameAt ? new Date(lastCameAt).getTime() : 0
   const days = new Set<string>()
   for (const row of rows) {
@@ -769,7 +774,7 @@ export function changesWithoutComing(rows: DiaryChange[], lastCameAt: string | n
     const cancelled = row.changes?.status?.to === 'cancelled'
     if (otherDay || cancelled) days.add(clinicDateOf(at, timeZone))
   }
-  return days.size
+  return days
 }
 
 const timesInWords = (n: number) => (n === 2 ? 'twice' : `${n} times`)
@@ -778,6 +783,30 @@ const vecesInWords = (n: number) => (n === 2 ? 'dos veces' : n === 3 ? 'tres vec
 /** What book_appointment answers for their own visit once the limit is reached. */
 export function repeatChangeRefusal(changes: number): string {
   return `Their visit has already been changed or cancelled ${timesInWords(changes)} without them coming, so this one is not yours to book or move. Do not offer times and do not say anything is booked or moved. Call hand_over_to_colleague with the visit and the day and time they want, and tell them, kindly, that it has already been changed ${vecesInWords(changes)} without them having come, that you are passing it to your colleague, and that their place cannot be guaranteed.`
+}
+
+/**
+ * The count once a visit of theirs is cancelled now, in this reply. Read
+ * before the reply, the count does not have it: on 1 Dec 2026 a patient's
+ * cancellation at 9:34 was their second change, the replies after it still
+ * offered times as buttons, and the code then refused to book the one they
+ * tapped, leaving a bare "mi compañera se pondrá en contacto contigo".
+ */
+export function countWithChangeToday(count: number, changedToday: boolean): number {
+  return changedToday ? count : count + 1
+}
+
+/**
+ * What cancel_appointment says next once that cancellation reaches the
+ * limit: no times, the reason, and the new day is a colleague's.
+ */
+export function repeatChangeAfterCancelNote(changes: number): string {
+  return `This cancellation makes ${timesInWords(changes)} their visit has been changed or cancelled without them coming, so a new one is not yours to offer or book. Do not offer times and do not call offer_times. In this same reply tell them, kindly, that it is cancelled (day and time in words), that their visit has already been changed ${vecesInWords(changes)} without them having been able to come, and that you are passing it to your colleague, who will find them a new time but cannot guarantee their place this time. If they have not said which day or time would suit them, ask it in that same reply. Then call hand_over_to_colleague saying which visit was cancelled and what they want.`
+}
+
+/** What offer_times answers for their own visit once the limit is reached. */
+export function repeatChangeOfferRefusal(changes: number): string {
+  return `Not offered. ${repeatChangeRefusal(changes)} Do not write in the reply any of the times you found either.`
 }
 
 /**

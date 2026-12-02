@@ -11,7 +11,7 @@ import { historyLine, standingClockTimes, withDayMarks } from '~/utils/reception
 import { clinicDateOf } from '~/utils/clinicClock'
 import { autoReplyHeldBack, isNoReply, isNoReplyMessage, personActiveUntil, PERSON_ACTIVE_MINUTES, replyActed } from '~/utils/receptionistAutoReply'
 import { recordReply, type ReplyOutcome } from '~/server/utils/receptionistTrace'
-import { buildSystemPrompt, unmarkedPastVisits, loadBookedVisits, loadChangesWithoutComing, loadClinicDetails, loadOfferedTypes, loadTeamNames, loadPackagePrices, loadPatientCalendar, loadPatientPractitioners, loadTutorChildren, toConfig, uniqueTypes, type LeadOrigin } from '~/server/utils/receptionist'
+import { buildSystemPrompt, unmarkedPastVisits, loadBookedVisits, loadRepeatChanges, loadClinicDetails, loadOfferedTypes, loadTeamNames, loadPackagePrices, loadPatientCalendar, loadPatientPractitioners, loadTutorChildren, toConfig, uniqueTypes, type LeadOrigin } from '~/server/utils/receptionist'
 import { freeTimesLookup, promptFreeTimes, receptionistFallbackModel, receptionistModelName, runReceptionistModel, type ReceptionistRun } from '~/server/utils/receptionistModel'
 import { acceptOfferedTime, alreadyBookedNote, keepOffer } from '~/server/utils/receptionistOffers'
 import { cameFromAd, formAnswerToHandOverNow, formHandOverNote, formHandOverReason, leadFormAnswers } from '~/utils/receptionistLeadOrigin'
@@ -272,7 +272,7 @@ export async function draftLeadReply(
   const { calendar, practitionerIds } = await loadPatientCalendar(calendarClient, accountId, config, bookable, own, `lead:${leadId}`)
   // Changed twice already without coming: the next change is a person's
   // (repeatChangeSection).
-  const changesWithoutComing = await loadChangesWithoutComing(calendarClient as never, accountId, lead.patient_id ?? null, calendar.timeZone)
+  const { count: changesWithoutComing, changedToday } = await loadRepeatChanges(calendarClient as never, accountId, lead.patient_id ?? null, calendar.timeZone)
   const findFreeTimes = calendar.availability ? freeTimesLookup(calendarClient, accountId, config, bookable, calendar.timeZone, practitionerIds, null, `lead:${leadId}`, booked) : null
 
   // Sent rather than drafted: asked for, a conversation on a channel it can
@@ -338,6 +338,7 @@ export async function draftLeadReply(
           types: [...types, ...adOnly],
           booked: { appointments: booked.appointments, types: booked.types },
           changesWithoutComing,
+          changedToday,
           practitionerIds,
           person: { kind: 'lead', leadId, patientId: lead.patient_id ?? null },
           minors,

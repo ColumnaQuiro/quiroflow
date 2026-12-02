@@ -21,6 +21,35 @@ const DAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
 export interface BookingBusyRange {
   starts_at: string
   ends_at: string
+  /**
+   * A visit of the type being booked, which has places left at this start
+   * (appointment_types.places_per_slot): a slot starting exactly here joins
+   * it instead of clashing. Any other start overlapping it still clashes.
+   */
+  joinable?: boolean
+}
+
+/** A visit as the slot builders read it, with its type when it is known. */
+export interface TypedBusyRange extends BookingBusyRange {
+  typeId?: string | null
+}
+
+/**
+ * The busy times for booking one type: its visits that still have a place at
+ * their start become joinable, as get_booking_busy_times_for_type marks them
+ * and appointment_slot_taken (20261202164523_places_per_slot.sql) accepts.
+ * A type with one place per slot gets the list back unchanged.
+ */
+export function busyForType(busy: TypedBusyRange[], type: { id: string; placesPerSlot?: number | null }): BookingBusyRange[] {
+  const places = Math.max(1, Math.floor(Number(type.placesPerSlot) || 1))
+  if (places <= 1) return busy
+  const taken = new Map<number, number>()
+  for (const b of busy) {
+    if (b.typeId !== type.id) continue
+    const at = Date.parse(b.starts_at)
+    taken.set(at, (taken.get(at) ?? 0) + 1)
+  }
+  return busy.map((b) => (b.typeId === type.id && (taken.get(Date.parse(b.starts_at)) ?? 0) < places ? { ...b, joinable: true } : b))
 }
 
 /** "2026-10-05" for the calendar cell a Date stands for (its own y/m/d, as the grid built it). */
@@ -126,7 +155,7 @@ export function bookingSlotsForDay(q: BookingSlotQuery): Date[] {
   if (duration <= 0) return []
   const notBefore = (q.notBefore ?? new Date()).getTime()
   const notAfter = q.notAfter?.getTime()
-  const busy = q.busy.map((b) => ({ start: Date.parse(b.starts_at), end: Date.parse(b.ends_at) }))
+  const busy = q.busy.map((b) => ({ start: Date.parse(b.starts_at), end: Date.parse(b.ends_at), joinable: b.joinable === true }))
   const out: Date[] = []
   for (const [open, close] of bookingWindowsFor(q.date, q.clinicHours, q.practitionerHours, q.type)) {
     const windowEnd = wallClockToUtc(q.date, close, timeZone)
@@ -134,7 +163,9 @@ export function bookingSlotsForDay(q: BookingSlotQuery): Date[] {
       if (cursor <= notBefore) continue
       if (notAfter !== undefined && cursor > notAfter) continue
       const end = cursor + duration
-      if (busy.some((b) => b.start < end && b.end > cursor)) continue
+      // Overlapping anything busy clashes, except joining a visit of this
+      // type at its own start while it has a place left.
+      if (busy.some((b) => b.start < end && b.end > cursor && !(b.joinable && b.start === cursor))) continue
       out.push(new Date(cursor))
     }
   }

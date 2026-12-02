@@ -283,7 +283,7 @@ const selectedDate = ref<Date | null>(null)
 const selectedSlot = ref<Date | null>(null)
 // The practitioner's appointments and the blocks that apply to them (their
 // own, and whole-clinic closures), for the selected day.
-const busyRanges = ref<{ starts_at: string; ends_at: string }[]>([])
+const busyRanges = ref<{ starts_at: string; ends_at: string; joinable?: boolean }[]>([])
 const slotsLoading = ref(false)
 const slotsError = ref(false)
 // Only the newest day's answer is used: tapping two days quickly could
@@ -381,11 +381,14 @@ async function selectDate(day: { date: Date; bookable: boolean }) {
   const from = new Date(day.date.getTime() - 86400000).toISOString()
   const to = new Date(day.date.getTime() + 2 * 86400000).toISOString()
   const [{ data, error: busyError }, { data: blocked, error: blockedError }] = await Promise.all([
-    supabase.rpc('get_booking_busy_times', {
+    // For the type being booked: a visit of it with a place left at its start
+    // (appointment_types.places_per_slot) can be joined there.
+    supabase.rpc('get_booking_busy_times_for_type', {
       p_clinic_id: clinicId.value,
       p_team_member_id: teamMemberId.value,
       p_from: from,
       p_to: to,
+      p_appointment_type_id: appointmentTypeId.value,
     }),
     // Closures and time blocked off, which the app never asked for: a bank
     // holiday or a practitioner's afternoon off was offered like any other.
@@ -403,7 +406,7 @@ async function selectDate(day: { date: Date; bookable: boolean }) {
   }
   // The appointment being moved is busy time on this practitioner's
   // calendar, but not in its own way: reschedule_patient_appointment skips it.
-  const appointments = ((data as { starts_at: string; ends_at: string }[]) ?? []).filter(
+  const appointments = ((data as { starts_at: string; ends_at: string; joinable: boolean }[]) ?? []).filter(
     (b) => !rescheduleTarget.value || new Date(b.starts_at).getTime() !== new Date(rescheduleTarget.value.starts_at).getTime() || new Date(b.ends_at).getTime() !== new Date(rescheduleTarget.value.ends_at).getTime(),
   )
   const blocks = ((blocked as { starts_at: string; ends_at: string; practitioner_id: string | null }[]) ?? []).filter(

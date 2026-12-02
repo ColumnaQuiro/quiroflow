@@ -3,7 +3,7 @@ import { COUNTRIES_BY_NAME } from '~/utils/countries'
 import { looksLikePhoneNumber } from '~/utils/phone'
 import { effectiveDuration, effectivePriceCents, type AppointmentTypeOverride } from '~/utils/appointmentOverrides'
 import { practitionerHoursAt, practitionerWindowsForDay, withDayHours, type DayHoursRow } from '~/utils/businessHours'
-import { bookingSlotsForDay, bookingWindowsFor, calendarDateKey, clinicHourOf, clinicTimeLabel, spreadDaySlots, type OnlineBookingWindows } from '~/utils/bookingSlots'
+import { bookingSlotsForDay, bookingWindowsFor, calendarDateKey, clinicHourOf, clinicTimeLabel, spreadDaySlots, type OnlineBookingWindows, type BookingBusyRange } from '~/utils/bookingSlots'
 import { clinicDateOf, DEFAULT_CLINIC_TIMEZONE } from '~/utils/clinicClock'
 import { BOOKING_LANGUAGES, bookingLanguageFromAcceptLanguage, bookingLanguageFromList, bookingLanguageOfTag, type BookingLanguage } from '~/utils/bookingLanguage'
 import { bookingLinkIds, bookingLinkPick, narrowUnlessEmpty } from '~/utils/bookingLink'
@@ -671,7 +671,7 @@ const selectedSlot = ref<Date | null>(null)
 // just a map with one entry. Loaded for the whole visible 42-day grid at
 // once (see loadMonthAvailability) so the calendar can grey out a day with
 // no free slot left without a fetch per day.
-const monthBusyByMember = ref<Record<string, { starts_at: string; ends_at: string }[]>>({})
+const monthBusyByMember = ref<Record<string, BookingBusyRange[]>>({})
 // Blocked time isn't practitioner-specific (availability_blocks has no
 // practitioner column, only an optional room), and the widget never lets a
 // patient pick a room -- so any block for the clinic counts as unavailable
@@ -806,13 +806,16 @@ async function loadMonthAvailability() {
   const [busyEntries, blockedResult, dayHoursResult] = await Promise.all([
     Promise.all(
       memberIds.map(async (id) => {
-        const { data } = await supabase.rpc('get_booking_busy_times', {
+        // For the type being booked: a visit of it with a place left at its
+        // start (appointment_types.places_per_slot) can be joined there.
+        const { data } = await supabase.rpc('get_booking_busy_times_for_type', {
           p_clinic_id: clinicId.value,
           p_team_member_id: id,
           p_from: fromIso,
           p_to: toIso,
+          p_appointment_type_id: appointmentTypeId.value,
         })
-        return [id, (data as { starts_at: string; ends_at: string }[]) ?? []] as const
+        return [id, (data as BookingBusyRange[]) ?? []] as const
       }),
     ),
     supabase.rpc('get_booking_blocked_times', { p_clinic_id: clinicId.value, p_from: fromIso, p_to: toIso }),
@@ -840,7 +843,7 @@ function slotsForMember(
   date: Date,
   memberId: string,
   memberBusinessHours: Record<string, [string, string][]> | null | undefined,
-  busy: { starts_at: string; ends_at: string }[],
+  busy: BookingBusyRange[],
 ): Date[] {
   return bookingSlotsForDay({
     date: calendarDateKey(date),

@@ -12,7 +12,9 @@ import {
   practiceHubFieldName,
   practiceHubNoteBlocks,
   practiceHubNoteTemplate,
+  practiceHubSoapNoteBody,
 } from '../../utils/practicehubImport/clinical'
+import { parseVisitNote } from '../../utils/visitNote'
 import type { PracticeHubImportContext, PracticeHubSnapshot, PracticeHubStepPlanner } from '../../utils/practicehubImport/types'
 
 // The PracticeHub clinical steps as the server runs them -- Treatment notes,
@@ -368,6 +370,67 @@ describe('the Sticky notes step on the server', () => {
 
 // A note written on a "Practitioner" custom form: PracticeHub sends it as
 // type custom_form, one row per field named as the form builder named it.
+describe('a PracticeHub SOAP note', () => {
+  // As PracticeHub sends one: its own four boxes, under the labels the
+  // charting pane here uses too.
+  const soapNote = (id = 320, soap: { key: string; val: string }[] = [
+    { key: 'Subjective', val: 'Dolor <b>lumbar</b> desde hace 2 semanas' },
+    { key: 'Objective', val: 'Restricción L4-L5' },
+    { key: 'Action', val: 'Ajuste lumbar<br>Ajuste pélvico' },
+    { key: 'Plan', val: '' },
+  ]) => ({ id, patient_id: 11, state: 'final', type: 'simple_soap', created: '2026-09-01 10:00:00', data: { codes: null, soap_data: soap } })
+
+  it('is written as the charting pane writes one, and reads back section by section', () => {
+    const body = practiceHubSoapNoteBody(soapNote())!
+    expect(body).toBe('Subjective: Dolor lumbar desde hace 2 semanas\n\nObjective: Restricción L4-L5\n\nAction: Ajuste lumbar\nAjuste pélvico\n\nPlan: ')
+    expect(parseVisitNote(body).sections).toEqual([
+      { label: 'Subjective', text: 'Dolor lumbar desde hace 2 semanas' },
+      { label: 'Objective', text: 'Restricción L4-L5' },
+      { label: 'Action', text: 'Ajuste lumbar\nAjuste pélvico' },
+    ])
+    // As text it read as one Subjective holding the other three.
+    expect(parseVisitNote(practiceHubClinicalNoteText(soapNote())).sections.map((s) => s.label)).toEqual(['Subjective'])
+  })
+
+  it('is not one when a label is not among the four, a section repeats, it is empty, or it is a form', () => {
+    expect(practiceHubSoapNoteBody(soapNote(1, [{ key: 'S', val: 'x' }]))).toBeNull()
+    expect(practiceHubSoapNoteBody(soapNote(1, [{ key: 'Plan', val: 'x' }, { key: 'plan', val: 'y' }]))).toBeNull()
+    expect(practiceHubSoapNoteBody(soapNote(1, [{ key: 'Plan', val: '<p></p>' }]))).toBeNull()
+    expect(practiceHubSoapNoteBody({ ...soapNote(), type: 'custom_form' })).toBeNull()
+    // advanced_visit is the same four boxes.
+    expect(practiceHubSoapNoteBody({ ...soapNote(), type: 'advanced_visit' })).toMatch(/^Subjective: /)
+  })
+
+  it('goes on its visit in that shape, with no fields', async () => {
+    const tables = clinic()
+    const snap = snapshot()
+    snap.lists['/clinical_notes'] = [soapNote()]
+    await (await planTreatmentNotes(ctxFor(tables), snap)).apply(noop, never)
+    expect(tables.visit_notes!).toHaveLength(1)
+    expect(tables.visit_notes![0]).toMatchObject({ body: practiceHubSoapNoteBody(soapNote()), fields: null, template_id: null })
+  })
+
+  it('one already imported as text is rewritten once; one edited here, or that already read right, is left alone', async () => {
+    const tables = clinic()
+    const single = soapNote(322, [{ key: 'Subjective', val: 'Solo esto' }])
+    tables.visit_notes!.push(
+      { id: 'vs1', account_id: ACCOUNT, appointment_id: 'a1', body: practiceHubClinicalNoteText(soapNote(320)), fields: null, external_reference: 'PH-clinicalnote-320' },
+      { id: 'vs2', account_id: ACCOUNT, appointment_id: 'a1', body: 'Subjective: corregida aquí', fields: null, external_reference: 'PH-clinicalnote-321' },
+      { id: 'vs3', account_id: ACCOUNT, appointment_id: 'a1', body: practiceHubClinicalNoteText(single), fields: null, external_reference: 'PH-clinicalnote-322' },
+    )
+    const snap = snapshot()
+    snap.lists['/clinical_notes'] = [soapNote(320), soapNote(321), single]
+    const p = await planTreatmentNotes(ctxFor(tables), snap)
+    expect(p.stats.find((s) => s.label === 'Already here, now read section by section')!.value).toBe('1')
+    expect(await p.apply(noop, never)).toEqual({ written: 1, errors: [] })
+    const byId = (id: string) => tables.visit_notes!.find((r) => r.id === id)!
+    expect(byId('vs1')).toMatchObject({ body: practiceHubSoapNoteBody(soapNote(320)), fields: null })
+    expect(byId('vs2').body).toBe('Subjective: corregida aquí')
+    expect(byId('vs3').body).toBe('Subjective: Solo esto')
+    expect((await planTreatmentNotes(ctxFor(tables), snap)).total).toBe(0)
+  })
+})
+
 describe('a practitioner form note', () => {
   const formNote = (id = 310) => ({
     id, patient_id: 11, state: 'draft', type: 'custom_form', appointment_id: 9001, created: '2026-09-01 10:00:00',

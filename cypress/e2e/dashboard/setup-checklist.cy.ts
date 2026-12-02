@@ -59,6 +59,29 @@ describe('Setup checklist', () => {
     })
   })
 
+  // Booking switched on is not yet a booking page: with no hours anywhere it
+  // offers nobody, and the list used to tick it all the same.
+  it('ticks online booking only once a patient could book', () => {
+    cy.seedStaffAccount().then((account) => {
+      cy.task('db:createAppointmentType', { accountId: account.accountId, name: 'Primera visita', onlineBookingEnabled: true })
+      cy.task('db:updateRows', { table: 'clinics', values: { online_booking_enabled: true }, match: { id: account.clinicId } })
+      cy.login(account.email, account.password)
+      cy.visit('/setup')
+      cy.get('[data-cy=setup][data-ready=true]', { timeout: 20000 })
+      cy.get('[data-cy=setup-online_booking]').should('have.attr', 'data-state', 'open').and('contain', 'opening hours')
+
+      // The owner has no hours of their own; the clinic's are enough.
+      cy.task('db:updateRows', {
+        table: 'clinics',
+        values: { business_hours: { mon: [['09:00', '14:00']], tue: [], wed: [], thu: [], fri: [], sat: [], sun: [] } },
+        match: { id: account.clinicId },
+      })
+      cy.reload()
+      cy.get('[data-cy=setup][data-ready=true]', { timeout: 20000 })
+      cy.get('[data-cy=setup-online_booking]').should('have.attr', 'data-state', 'done')
+    })
+  })
+
   it('shows the owner where it stands from the dashboard', () => {
     cy.seedStaffAccount().then((account) => {
       cy.login(account.email, account.password)

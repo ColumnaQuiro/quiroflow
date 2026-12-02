@@ -11849,6 +11849,7 @@ export type Database = {
               p_owner_is_practitioner?: boolean
               p_clinic_country?: string
               p_owner_phone?: string
+              p_clinic_timezone?: string
             }
             Returns: {
               account_id: string

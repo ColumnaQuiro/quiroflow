@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { fullWeek, normalizeHours, hoursProblems, dayRangesText, copyMondayToWeekdays } from '../../utils/clinicHours'
-import { utcOffsetLabel, zoneFromId, searchZones, FREQUENT_ZONES } from '../../utils/timeZones'
+import { utcOffsetLabel, zoneFromId, searchZones, FREQUENT_ZONES, clinicZoneForCountry, countryForZone, zoneInCountry } from '../../utils/timeZones'
+import { COUNTRIES } from '../../utils/countries'
 
 // Settings -> Clinics edits clinics.business_hours in place. The calendar,
 // the booking page, the public API and practitionerWindowsForDay read that
@@ -73,5 +74,42 @@ describe('Time zones for a clinic anywhere', () => {
     expect(searchZones(FREQUENT_ZONES, 'bogota').map((z) => z.id)).toEqual(['America/Bogota'])
     expect(searchZones(FREQUENT_ZONES, 'CANARIAS').map((z) => z.id)).toEqual(['Atlantic/Canary'])
     expect(searchZones(FREQUENT_ZONES, '').length).toBe(FREQUENT_ZONES.length)
+  })
+})
+
+// Onboarding creates the first clinic in the zone worked out here. It was
+// Europe/Madrid for every clinic, wherever it was.
+describe('A new clinic\'s time zone, from its country', () => {
+  it('believes the browser only when it is in one of the country\'s zones', () => {
+    expect(clinicZoneForCountry('ES', 'Atlantic/Canary')).toBe('Atlantic/Canary')
+    expect(clinicZoneForCountry('ES', 'America/New_York')).toBe('Europe/Madrid')
+    expect(clinicZoneForCountry('PT', 'Europe/Madrid')).toBe('Europe/Lisbon')
+    expect(clinicZoneForCountry('PT', null)).toBe('Europe/Lisbon')
+    expect(clinicZoneForCountry('MX', 'America/Cancun')).toBe('America/Cancun')
+  })
+
+  it('keeps the old default for a country it does not know, rather than the browser\'s', () => {
+    expect(clinicZoneForCountry('XX', 'Asia/Tokyo')).toBe('Europe/Madrid')
+    expect(zoneInCountry('Asia/Tokyo', 'XX')).toBe(false)
+  })
+
+  // Where the clock is set beats the browser's language: an en-GB browser
+  // in Valencia is a Spanish clinic.
+  it('finds the country a browser zone belongs to', () => {
+    expect(countryForZone('Europe/Madrid')).toBe('ES')
+    expect(countryForZone('Atlantic/Canary')).toBe('ES')
+    expect(countryForZone('Europe/Lisbon')).toBe('PT')
+    expect(countryForZone('Asia/Calcutta')).toBe('IN')
+    expect(countryForZone('Etc/UTC')).toBeNull()
+    expect(countryForZone(null)).toBeNull()
+  })
+
+  // A typo here would create clinics in a zone nothing can compute with.
+  it('has a real zone for every country onboarding offers', () => {
+    for (const c of COUNTRIES) {
+      const zone = clinicZoneForCountry(c.code)
+      expect(zoneInCountry(zone, c.code), c.code).toBe(true)
+      expect(() => new Intl.DateTimeFormat('en', { timeZone: zone }), `${c.code} ${zone}`).not.toThrow()
+    }
   })
 })

@@ -1812,7 +1812,8 @@
   "1 improvement for {0}": "1 melhoria para {0}",
   "{0} improvements for {1}": "{0} melhorias para {1}",
   "Things {0} could not answer this week and your team could. Approve them and next time {1} answers.": "Coisas que {0} não soube responder esta semana e a tua equipa sim. Se as aprovares, da próxima vez responde {1}.",
-  "{0} new suggestions.": "{0} sugestões novas."
+  "{0} new suggestions.": "{0} sugestões novas.",
+  "When is {0} open?": "Quando abre {0}?"
  },
  "s": {
   "1 visit charged and not paid yet (does not stop the close):": "1 consulta cobrada e ainda por pagar (não impede o fecho):",
@@ -12170,6 +12171,15 @@
   "Nothing new to suggest this week.": "Nada de novo para sugerir esta semana.",
   "It looked recently. Try again in an hour.": "Já foi revisto há pouco. Tenta dentro de uma hora.",
   "Could not look for suggestions.": "Não foi possível procurar sugestões.",
-  "1 new suggestion.": "1 sugestão nova."
+  "1 new suggestion.": "1 sugestão nova.",
+  "Fix the times marked in red.": "Corrija as horas assinaladas a vermelho.",
+  "Switch on at least one day you open.": "Ative pelo menos um dia em que abre.",
+  "The hours weren’t saved. Try again.": "O horário não foi guardado. Tente novamente.",
+  "Your booking page offers visits only within these hours, and the calendar shades the rest. This is a typical week: make it yours.": "A sua página de marcações só oferece consultas dentro deste horário, e a agenda sombreia o resto. Esta é uma semana típica: ajuste-a à sua.",
+  "Times are in": "Horas de",
+  "Holidays, a practitioner’s own hours and other clinics are set later, in Settings.": "Os feriados, o horário próprio de cada profissional e outras clínicas configuram-se depois, nas Definições.",
+  "Patients book only when you are open": "Os pacientes só marcam quando está aberto",
+  "The booking page offers each practitioner within these hours unless they have hours of their own, and closed days never show a slot.": "A página de marcações oferece cada profissional dentro deste horário, salvo se tiver um horário próprio, e um dia fechado nunca mostra vagas.",
+  "A page where patients book themselves, only in the slots and types you allow. It needs opening hours and an appointment type offered online.": "Uma página onde os pacientes marcam sozinhos, apenas nos horários e tipos que permitir. Precisa de um horário de funcionamento e de um tipo de marcação disponível online."
  }
 }

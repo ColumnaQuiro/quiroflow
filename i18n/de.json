@@ -1812,7 +1812,8 @@
   "1 improvement for {0}": "1 Verbesserung für {0}",
   "{0} improvements for {1}": "{0} Verbesserungen für {1}",
   "Things {0} could not answer this week and your team could. Approve them and next time {1} answers.": "Dinge, die {0} diese Woche nicht beantworten konnte, dein Team aber schon. Bestätige sie, dann antwortet beim nächsten Mal {1}.",
-  "{0} new suggestions.": "{0} neue Vorschläge."
+  "{0} new suggestions.": "{0} neue Vorschläge.",
+  "When is {0} open?": "Wann hat {0} geöffnet?"
  },
  "s": {
   "1 visit charged and not paid yet (does not stop the close):": "1 Termin abgerechnet und noch nicht bezahlt (verhindert den Abschluss nicht):",
@@ -12170,6 +12171,15 @@
   "Nothing new to suggest this week.": "Diese Woche gibt es nichts Neues vorzuschlagen.",
   "It looked recently. Try again in an hour.": "Es wurde gerade erst geprüft. Versuche es in einer Stunde noch einmal.",
   "Could not look for suggestions.": "Vorschläge konnten nicht gesucht werden.",
-  "1 new suggestion.": "1 neuer Vorschlag."
+  "1 new suggestion.": "1 neuer Vorschlag.",
+  "Fix the times marked in red.": "Korrigieren Sie die rot markierten Zeiten.",
+  "Switch on at least one day you open.": "Aktivieren Sie mindestens einen Tag, an dem Sie geöffnet haben.",
+  "The hours weren’t saved. Try again.": "Die Öffnungszeiten wurden nicht gespeichert. Versuchen Sie es erneut.",
+  "Your booking page offers visits only within these hours, and the calendar shades the rest. This is a typical week: make it yours.": "Ihre Buchungsseite bietet Termine nur innerhalb dieser Zeiten an, und der Kalender graut den Rest aus. Dies ist eine typische Woche: Passen Sie sie an Ihre an.",
+  "Times are in": "Zeiten in",
+  "Holidays, a practitioner’s own hours and other clinics are set later, in Settings.": "Feiertage, eigene Zeiten einzelner Behandler und weitere Praxen legen Sie später in den Einstellungen fest.",
+  "Patients book only when you are open": "Patienten buchen nur, wenn Sie geöffnet haben",
+  "The booking page offers each practitioner within these hours unless they have hours of their own, and closed days never show a slot.": "Die Buchungsseite bietet jeden Behandler innerhalb dieser Zeiten an, sofern er keine eigenen hat, und an geschlossenen Tagen erscheinen nie freie Termine.",
+  "A page where patients book themselves, only in the slots and types you allow. It needs opening hours and an appointment type offered online.": "Eine Seite, auf der Patienten selbst buchen, nur in den Zeitfenstern und Terminarten, die Sie freigeben. Dafür braucht es Öffnungszeiten und eine online buchbare Terminart."
  }
 }

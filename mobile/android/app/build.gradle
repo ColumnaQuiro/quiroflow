@@ -19,7 +19,7 @@ android {
         // MARKETING_VERSION. These literals are only what a hand build gets
         // without -PquiroflowVersionCode / -PquiroflowVersionName.
         versionCode((project.findProperty('quiroflowVersionCode') ?: '115') as Integer)
-        versionName(project.findProperty('quiroflowVersionName') ?: '1.37')
+        versionName(project.findProperty('quiroflowVersionName') ?: '1.38')
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

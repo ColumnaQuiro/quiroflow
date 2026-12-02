@@ -36,7 +36,7 @@ const t = useT()
 </script>
 
 <template>
-  <div class="flex flex-col gap-2 text-[12.5px] font-medium text-ink-600">
+  <div class="flex flex-col gap-2 text-[12.5px] font-normal text-ink-600">
     <label class="flex items-center gap-2">
       {{ t('Bono', 'Bono') }}
       <select v-model="id" data-cy="checkout-sell-select" :disabled="disabled" class="h-9 touch:h-11 min-w-0 flex-1 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none">
@@ -70,10 +70,10 @@ const t = useT()
         </select>
       </label>
     </div>
-    <button v-if="template && installments === 1" type="button" :disabled="disabled" class="self-start text-[11.5px] font-medium text-brand hover:underline disabled:opacity-50" data-cy="checkout-sell-discount-toggle" @click="discounting = !discounting">
+    <button v-if="template && installments === 1" type="button" :disabled="disabled" class="self-start text-[11.5px] font-normal text-brand hover:underline disabled:opacity-50" data-cy="checkout-sell-discount-toggle" @click="discounting = !discounting">
       {{ discounting ? t('Remove discount', 'Quitar descuento') : t('Apply a discount', 'Aplicar descuento') }}
     </button>
-    <p v-if="template && installments === 1 && props.specialPriceCents !== null" class="text-[11.5px] font-medium" :class="props.specialPriceCents > template.price_cents || props.specialPriceCents < 0 ? 'text-danger-text' : 'text-warning-text'" data-cy="checkout-sell-discount-note">
+    <p v-if="template && installments === 1 && props.specialPriceCents !== null" class="text-[11.5px] font-normal" :class="props.specialPriceCents > template.price_cents || props.specialPriceCents < 0 ? 'text-danger-text' : 'text-warning-text'" data-cy="checkout-sell-discount-note">
       {{
         props.specialPriceCents > template.price_cents || props.specialPriceCents < 0
           ? t(`The price can be lowered, not raised: at most ${formatEur(template.price_cents)}.`, `El precio se puede bajar, no subir: como máximo ${formatEur(template.price_cents)}.`)

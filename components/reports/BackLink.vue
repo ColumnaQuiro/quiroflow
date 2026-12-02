@@ -12,7 +12,7 @@ const t = useT()
   <NuxtLink
     to="/reports"
     data-pdf-skip
-    class="-ml-1 inline-flex h-9 items-center gap-1 rounded-ctl px-2 text-[13px] font-medium text-ink-muted2 hover:bg-surface-subtle hover:text-ink-600 touch:h-11"
+    class="-ml-1 inline-flex h-9 items-center gap-1 rounded-ctl px-2 text-[13px] font-normal text-ink-muted2 hover:bg-surface-subtle hover:text-ink-600 touch:h-11"
   >
     <UiChevron dir="left" />
     {{ t('Reports', 'Informes') }}

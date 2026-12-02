@@ -32,7 +32,7 @@ const groups = computed<Group[]>(() => {
         <li v-for="item in g.items" :key="item.id" class="whitespace-pre-line pl-1 marker:text-ink-muted"><LearnRuns :runs="item.runs" /></li>
       </component>
       <template v-else>
-        <h2 v-if="g.block.type === 'heading'" class="mt-3 whitespace-pre-line text-[21px] font-bold leading-snug text-ink-900" data-cy="learn-heading"><LearnRuns :runs="g.block.runs" /></h2>
+        <h2 v-if="g.block.type === 'heading'" class="mt-3 whitespace-pre-line text-[21px] font-semibold leading-snug text-ink-900" data-cy="learn-heading"><LearnRuns :runs="g.block.runs" /></h2>
         <h3 v-else-if="g.block.type === 'subheading'" class="mt-1.5 whitespace-pre-line text-[17.5px] font-semibold leading-snug text-ink-900"><LearnRuns :runs="g.block.runs" /></h3>
         <blockquote v-else-if="g.block.type === 'quote'" class="whitespace-pre-line border-l-[3px] border-line-control pl-4 text-ink-700"><LearnRuns :runs="g.block.runs" /></blockquote>
         <div v-else-if="g.block.type === 'callout'" class="flex gap-3 rounded-card bg-brand-tint px-4 py-3 text-ink-900" data-cy="learn-callout">

@@ -244,13 +244,13 @@ const fieldId = useId()
     </div>
 
     <div v-else-if="stage === 'error'" class="mt-4 rounded-lg border border-danger-border bg-danger-bg p-4 text-sm text-danger-text">
-      <p class="font-medium">{{ t('Could not read PracticeHub. Nothing was changed.', 'No se pudo leer PracticeHub. No se cambió nada.') }}</p>
+      <p class="font-normal">{{ t('Could not read PracticeHub. Nothing was changed.', 'No se pudo leer PracticeHub. No se cambió nada.') }}</p>
       <p class="mt-1 text-[12.5px] opacity-80">{{ runError }}</p>
     </div>
 
     <div v-else class="mt-4 space-y-4">
       <div>
-        <label :for="`${fieldId}-search`" class="block text-sm font-medium text-ink-700">{{ t('Find a patient', 'Buscar un paciente') }}</label>
+        <label :for="`${fieldId}-search`" class="block text-sm font-normal text-ink-700">{{ t('Find a patient', 'Buscar un paciente') }}</label>
         <input :id="`${fieldId}-search`"
           v-model="search"
           type="text"
@@ -261,7 +261,7 @@ const fieldId = useId()
           <li v-for="m in matches" :key="m.id">
             <button type="button" class="flex w-full justify-between px-3 py-2 text-left text-sm hover:bg-surface-subtle" @click="select(m)">
               <span>{{ nameOf(m) }}</span>
-              <span class="font-mono text-xs text-ink-muted2">{{ m.patient_number }}</span>
+              <span class="tabular-nums text-xs text-ink-muted2">{{ m.patient_number }}</span>
             </button>
           </li>
         </ul>
@@ -270,7 +270,7 @@ const fieldId = useId()
       <div v-if="selected" class="space-y-4">
         <div
           v-if="bonoCountsDiffer"
-          class="rounded-ctl border border-warning-border bg-warning-bg p-3 text-[12.5px] font-medium text-warning-text"
+          class="rounded-ctl border border-warning-border bg-warning-bg p-3 text-[12.5px] font-normal text-warning-text"
         >
           {{
             t(
@@ -284,7 +284,7 @@ const fieldId = useId()
           <div class="overflow-hidden rounded-lg border border-line bg-surface">
             <div class="border-b border-line-divider px-3 py-2 text-xs font-medium uppercase tracking-wide text-ink-muted2">
               {{ t('PracticeHub', 'PracticeHub') }} &middot; {{ nameOf(selected) }} &middot;
-              <span class="font-mono">{{ selected.patient_number }}</span>
+              <span class="tabular-nums">{{ selected.patient_number }}</span>
             </div>
             <table v-if="phBonos.length > 0" class="w-full text-sm">
               <thead class="border-b border-line bg-surface-subtle text-left text-xs uppercase tracking-wide text-ink-muted2">
@@ -312,7 +312,7 @@ const fieldId = useId()
                     <span v-if="!b.skipped" class="text-success-text">{{ t('yes', 'sí') }}</span>
                     <span v-else class="text-warning-text">{{ t('no', 'no') }} &middot; {{ b.skipped }}</span>
                   </td>
-                  <td class="px-3 py-2 font-mono text-xs text-ink-muted2">{{ b.pkg.id }}</td>
+                  <td class="px-3 py-2 tabular-nums text-xs text-ink-muted2">{{ b.pkg.id }}</td>
                 </tr>
               </tbody>
             </table>
@@ -326,7 +326,7 @@ const fieldId = useId()
             <div class="border-b border-line-divider px-3 py-2 text-xs font-medium uppercase tracking-wide text-ink-muted2">
               {{ t('QuiroFlow', 'QuiroFlow') }}
               <template v-if="ours">
-                &middot; {{ ours.name }} &middot; <span class="font-mono">{{ ours.reference ?? '—' }}</span>
+                &middot; {{ ours.name }} &middot; <span class="tabular-nums">{{ ours.reference ?? '—' }}</span>
               </template>
             </div>
             <p v-if="ourLookupError" class="px-3 py-4 text-sm text-warning-text">{{ ourLookupError }}</p>
@@ -347,7 +347,7 @@ const fieldId = useId()
                     <td class="px-3 py-2">{{ b.used }}/{{ b.total }}</td>
                     <td class="px-3 py-2">{{ eurCents(b.priceCents) }}</td>
                     <td class="px-3 py-2">{{ b.visits }}</td>
-                    <td class="px-3 py-2 font-mono text-xs text-ink-muted2">{{ b.ref ?? t('(none)', '(ninguna)') }}</td>
+                    <td class="px-3 py-2 tabular-nums text-xs text-ink-muted2">{{ b.ref ?? t('(none)', '(ninguna)') }}</td>
                   </tr>
                 </tbody>
               </table>
@@ -366,7 +366,7 @@ const fieldId = useId()
           <table class="w-full text-sm">
             <tbody class="divide-y divide-line-divider">
               <tr v-for="(c, i) in ours.creditRows" :key="i">
-                <td class="px-3 py-2 font-mono text-xs text-ink-muted2">{{ c.ref ?? t('(no reference)', '(sin referencia)') }}</td>
+                <td class="px-3 py-2 tabular-nums text-xs text-ink-muted2">{{ c.ref ?? t('(no reference)', '(sin referencia)') }}</td>
                 <td class="px-3 py-2" :class="c.amountCents < 0 ? 'text-warning-text' : 'text-ink-900'">{{ eurCents(c.amountCents) }}</td>
                 <td class="px-3 py-2 text-ink-muted2">{{ c.reason }}</td>
               </tr>

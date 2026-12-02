@@ -121,31 +121,31 @@ async function remove() {
 }
 
 const chip = (on: boolean) => (on ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700')
-const field = 'h-11 w-full rounded-ctl border border-line-control bg-surface px-3 text-center font-mono text-[16px] text-ink-900'
+const field = 'h-11 w-full rounded-ctl border border-line-control bg-surface px-3 text-center tabular-nums text-[16px] text-ink-900'
 </script>
 
 <template>
   <PatientScreen :title="isNew ? t('New habit', 'Nuevo hábito') : kindLabel(form.kind, lang)" back="/care/habits" :back-label="t('My habits', 'Mis hábitos')">
     <form class="flex flex-col gap-5" data-cy="habit-form" @submit.prevent="submit">
       <fieldset>
-        <legend class="mb-2 text-[10.5px] font-[650] uppercase tracking-[.05em] text-ink-muted">{{ t('Habit', 'Hábito') }}</legend>
+        <legend class="mb-2 text-[10.5px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t('Habit', 'Hábito') }}</legend>
         <div class="flex flex-wrap gap-1.5">
-          <button v-for="k in kinds" :key="k" type="button" class="h-9 rounded-pill border px-3 text-[13px] font-semibold" :class="chip(form.kind === k)" :aria-pressed="form.kind === k" :data-cy="`habit-kind-${k}`" @click="pickKind(k)">{{ kindLabel(k, lang) }}</button>
+          <button v-for="k in kinds" :key="k" type="button" class="h-9 rounded-pill border px-3 text-[13px] font-normal" :class="chip(form.kind === k)" :aria-pressed="form.kind === k" :data-cy="`habit-kind-${k}`" @click="pickKind(k)">{{ kindLabel(k, lang) }}</button>
         </div>
         <input v-if="form.kind === 'otro'" v-model="form.label" type="text" :placeholder="t('What is it?', '¿Qué es?')" class="mt-2 h-11 w-full rounded-ctl border border-line-control bg-surface px-3 text-[15px]" data-cy="habit-label" />
       </fieldset>
 
       <fieldset>
-        <legend class="mb-2 text-[10.5px] font-[650] uppercase tracking-[.05em] text-ink-muted">{{ t('Times a day', 'Veces al día') }}</legend>
+        <legend class="mb-2 text-[10.5px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t('Times a day', 'Veces al día') }}</legend>
         <div class="flex items-center gap-3">
           <button type="button" class="h-11 w-11 rounded-ctl border border-line-control bg-surface text-[20px] text-brand-text" :aria-label="t('Fewer', 'Menos')" data-cy="habit-fewer" @click="form.timesPerDay = Math.max(1, form.timesPerDay - 1)">−</button>
-          <span class="flex-1 text-center font-mono text-[22px] text-ink-900" data-cy="habit-times">{{ form.timesPerDay }}</span>
+          <span class="flex-1 text-center tabular-nums text-[22px] text-ink-900" data-cy="habit-times">{{ form.timesPerDay }}</span>
           <button type="button" class="h-11 w-11 rounded-ctl border border-line-control bg-surface text-[20px] text-brand-text" :aria-label="t('More', 'Más')" data-cy="habit-more" @click="form.timesPerDay = Math.min(12, form.timesPerDay + 1)">+</button>
         </div>
       </fieldset>
 
       <fieldset>
-        <legend class="mb-2 text-[10.5px] font-[650] uppercase tracking-[.05em] text-ink-muted">{{ form.timesPerDay > 1 ? t('Between', 'Entre') : t('At', 'A las') }}</legend>
+        <legend class="mb-2 text-[10.5px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ form.timesPerDay > 1 ? t('Between', 'Entre') : t('At', 'A las') }}</legend>
         <div class="flex items-center gap-2.5">
           <input v-model="form.from" type="time" step="300" :class="field" :aria-label="t('First', 'Primero')" data-cy="habit-from" />
           <template v-if="form.timesPerDay > 1">
@@ -156,51 +156,51 @@ const field = 'h-11 w-full rounded-ctl border border-line-control bg-surface px-
       </fieldset>
 
       <fieldset>
-        <legend class="mb-2 text-[10.5px] font-[650] uppercase tracking-[.05em] text-ink-muted">{{ t('Which days', 'Qué días') }}</legend>
+        <legend class="mb-2 text-[10.5px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t('Which days', 'Qué días') }}</legend>
         <div class="flex overflow-hidden rounded-ctl border border-line-control bg-surface">
-          <button v-for="[k, label] in DAYS" :key="k" type="button" class="h-10 flex-1 text-[13px] font-semibold" :class="form.days === k ? 'bg-brand-tint text-brand-text' : 'text-ink-700'" :aria-pressed="form.days === k" :data-cy="`habit-days-${k}`" @click="form.days = k">{{ label }}</button>
+          <button v-for="[k, label] in DAYS" :key="k" type="button" class="h-10 flex-1 text-[13px] font-normal" :class="form.days === k ? 'bg-brand-tint text-brand-text' : 'text-ink-700'" :aria-pressed="form.days === k" :data-cy="`habit-days-${k}`" @click="form.days = k">{{ label }}</button>
         </div>
       </fieldset>
 
       <fieldset class="flex flex-col gap-2" data-cy="habit-where">
-        <legend class="mb-2 text-[10.5px] font-[650] uppercase tracking-[.05em] text-ink-muted">{{ t('Where', 'Dónde') }}</legend>
+        <legend class="mb-2 text-[10.5px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t('Where', 'Dónde') }}</legend>
         <label class="flex items-center gap-2.5 rounded-card border px-3.5 py-3 text-[14.5px] text-ink-900" :class="!onlyAtPlaces ? 'border-brand bg-brand-tint' : 'border-line bg-surface'">
           <input v-model="onlyAtPlaces" type="radio" :value="false" data-cy="habit-anywhere" />
-          <span><span class="font-semibold">{{ t('Anywhere', 'En cualquier sitio') }}</span><br /><span class="text-[12.5px] text-ink-muted">{{ t('By time only.', 'Solo por horas.') }}</span></span>
+          <span><span class="font-normal">{{ t('Anywhere', 'En cualquier sitio') }}</span><br /><span class="text-[12.5px] text-ink-muted">{{ t('By time only.', 'Solo por horas.') }}</span></span>
         </label>
         <label class="flex items-center gap-2.5 rounded-card border px-3.5 py-3 text-[14.5px] text-ink-900" :class="onlyAtPlaces ? 'border-brand bg-brand-tint' : 'border-line bg-surface'">
           <input v-model="onlyAtPlaces" type="radio" :value="true" data-cy="habit-at-places" />
-          <span><span class="font-semibold">{{ t('Only at these places', 'Solo en estos lugares') }}</span><br /><span class="text-[12.5px] text-ink-muted">{{ t('It reminds you at its time if you are there.', 'Te avisa a su hora si estás allí.') }}</span></span>
+          <span><span class="font-normal">{{ t('Only at these places', 'Solo en estos lugares') }}</span><br /><span class="text-[12.5px] text-ink-muted">{{ t('It reminds you at its time if you are there.', 'Te avisa a su hora si estás allí.') }}</span></span>
         </label>
         <template v-if="onlyAtPlaces">
           <div v-if="placeList.length" class="rounded-card border border-line bg-surface px-3.5 py-1">
             <div v-for="p in placeList" :key="p.id" class="flex min-h-[52px] items-center gap-2.5 border-b border-line-row last:border-0">
               <input :id="`place-${p.id}`" type="checkbox" :checked="form.placeIds.includes(p.id)" data-cy="habit-place" @change="togglePlace(p.id)" />
-              <label :for="`place-${p.id}`" class="min-w-0 flex-1 text-[14.5px]"><span class="font-semibold text-ink-900">{{ p.name }}</span><br /><span class="text-[12.5px] text-ink-muted">{{ t(`${p.radius} m around where you saved it`, `${p.radius} m alrededor de donde lo guardaste`) }}</span></label>
-              <button type="button" class="text-[12.5px] font-medium text-ink-muted" @click="forgetPlace(p.id)">{{ t('Forget', 'Olvidar') }}</button>
+              <label :for="`place-${p.id}`" class="min-w-0 flex-1 text-[14.5px]"><span class="font-normal text-ink-900">{{ p.name }}</span><br /><span class="text-[12.5px] text-ink-muted">{{ t(`${p.radius} m around where you saved it`, `${p.radius} m alrededor de donde lo guardaste`) }}</span></label>
+              <button type="button" class="text-[12.5px] font-normal text-ink-muted" @click="forgetPlace(p.id)">{{ t('Forget', 'Olvidar') }}</button>
             </div>
           </div>
           <div class="flex items-center gap-2">
             <input v-model="newPlaceName" type="text" :placeholder="t('Name: Home, Work…', 'Nombre: Casa, Trabajo…')" class="h-11 min-w-0 flex-1 rounded-ctl border border-line-control bg-surface px-3 text-[15px]" data-cy="habit-place-name" />
-            <button type="button" class="h-11 shrink-0 rounded-ctl border border-line-control bg-surface px-3 text-[14px] font-semibold text-brand-text disabled:opacity-60" :disabled="locating" data-cy="habit-place-here" @click="saveHere">{{ locating ? t('Finding you…', 'Buscando…') : t("I'm here now", 'Estoy aquí ahora') }}</button>
+            <button type="button" class="h-11 shrink-0 rounded-ctl border border-line-control bg-surface px-3 text-[14px] font-normal text-brand-text disabled:opacity-60" :disabled="locating" data-cy="habit-place-here" @click="saveHere">{{ locating ? t('Finding you…', 'Buscando…') : t("I'm here now", 'Estoy aquí ahora') }}</button>
           </div>
-          <p v-if="placeError" role="alert" class="text-[12.5px] font-semibold text-danger-text">{{ placeError }}</p>
+          <p v-if="placeError" role="alert" class="text-[12.5px] font-normal text-danger-text">{{ placeError }}</p>
           <div v-if="location !== 'always'" class="rounded-card border border-warning-border bg-warning-bg px-3.5 py-3" data-cy="habit-location-note">
-            <p class="text-[13.5px] font-semibold text-ink-900">{{ t('Needs location "Always"', 'Necesita la ubicación «Siempre»') }}</p>
+            <p class="text-[13.5px] font-normal text-ink-900">{{ t('Needs location "Always"', 'Necesita la ubicación «Siempre»') }}</p>
             <p class="mt-0.5 text-[12.5px] text-ink-700">{{ t('So the phone knows you got home with the app closed. Without it, this habit reminds you by time only. Your location never leaves the phone.', 'Para saber que has llegado a casa con la app cerrada. Si no la das, este hábito avisa solo por horas. Tu ubicación no sale del teléfono.') }}</p>
           </div>
         </template>
       </fieldset>
 
       <div class="rounded-card border border-brand/25 bg-brand-tint/50 px-4 py-3">
-        <p class="text-[10.5px] font-[650] uppercase tracking-[.05em] text-ink-muted">{{ t("We'll remind you at", 'Te avisaremos a las') }}</p>
-        <p class="mt-1 font-mono text-[14px] text-ink-900" data-cy="habit-preview">{{ times.map((x) => x.replace(/^0/, '')).join(' · ') }}</p>
+        <p class="text-[10.5px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t("We'll remind you at", 'Te avisaremos a las') }}</p>
+        <p class="mt-1 tabular-nums text-[14px] text-ink-900" data-cy="habit-preview">{{ times.map((x) => x.replace(/^0/, '')).join(' · ') }}</p>
         <p v-if="onlyAtPlaces && form.placeIds.length" class="mt-1 text-[12.5px] text-ink-muted">{{ t('Only if you are there at that time.', 'Solo si a esa hora estás allí.') }}</p>
       </div>
 
-      <p v-if="error" role="alert" class="text-[13px] font-semibold text-danger-text">{{ error }}</p>
-      <button type="submit" class="h-12 rounded-card bg-brand text-[15px] font-bold text-white disabled:opacity-60" :disabled="saving" data-cy="habit-save">{{ saving ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}</button>
-      <button v-if="!isNew" type="button" class="h-11 text-[14px] font-semibold text-danger-text" data-cy="habit-delete" @click="remove">{{ t('Delete this habit', 'Borrar este hábito') }}</button>
+      <p v-if="error" role="alert" class="text-[13px] font-normal text-danger-text">{{ error }}</p>
+      <button type="submit" class="h-12 rounded-card bg-brand text-[15px] font-semibold text-white disabled:opacity-60" :disabled="saving" data-cy="habit-save">{{ saving ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}</button>
+      <button v-if="!isNew" type="button" class="h-11 text-[14px] font-normal text-danger-text" data-cy="habit-delete" @click="remove">{{ t('Delete this habit', 'Borrar este hábito') }}</button>
     </form>
   </PatientScreen>
 </template>

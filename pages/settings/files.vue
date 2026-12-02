@@ -123,17 +123,17 @@ function patientName(f: MissingFile) {
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div class="flex flex-col gap-0.5 rounded-card border border-line bg-surface px-4 py-3.5">
               <UiSkeleton v-if="loading" class="h-7 w-16 rounded-ctlSm" />
-              <strong v-else class="font-mono text-[23px] font-semibold text-ink-900" data-cy="files-total">{{ nf.format(totalFiles) }}</strong>
+              <strong v-else class="tabular-nums text-[23px] font-semibold text-ink-900" data-cy="files-total">{{ nf.format(totalFiles) }}</strong>
               <span class="text-[13px] text-ink-muted">{{ t('Files on patients', 'Archivos en pacientes') }}</span>
             </div>
             <div class="flex flex-col gap-0.5 rounded-card border border-line bg-surface px-4 py-3.5">
               <UiSkeleton v-if="loading" class="h-7 w-16 rounded-ctlSm" />
-              <strong v-else class="font-mono text-[23px] font-semibold" :class="missingFiles ? 'text-warning-text' : 'text-ink-900'" data-cy="files-missing">{{ nf.format(missingFiles) }}</strong>
+              <strong v-else class="tabular-nums text-[23px] font-semibold" :class="missingFiles ? 'text-warning-text' : 'text-ink-900'" data-cy="files-missing">{{ nf.format(missingFiles) }}</strong>
               <span class="text-[13px] text-ink-muted">{{ t('Name only, file missing', 'Solo el nombre, falta el archivo') }}</span>
             </div>
             <div class="flex flex-col gap-0.5 rounded-card border border-line bg-surface px-4 py-3.5">
               <UiSkeleton v-if="loading" class="h-7 w-16 rounded-ctlSm" />
-              <strong v-else class="font-mono text-[23px] font-semibold text-ink-900" data-cy="files-uncompressed">{{ nf.format(uncompressedFiles) }}</strong>
+              <strong v-else class="tabular-nums text-[23px] font-semibold text-ink-900" data-cy="files-uncompressed">{{ nf.format(uncompressedFiles) }}</strong>
               <span class="text-[13px] text-ink-muted">{{ t('Not compressed yet', 'Sin comprimir todavía') }}</span>
             </div>
           </div>
@@ -142,7 +142,7 @@ function patientName(f: MissingFile) {
           <section v-if="!loading && missingFiles > 0" aria-labelledby="h-missing" class="overflow-hidden rounded-card border border-line bg-surface" data-cy="files-missing-card">
             <div class="flex flex-col gap-4 px-[18px] py-4 sm:flex-row sm:items-start">
               <div class="flex-1">
-                <h2 id="h-missing" class="text-[16px] font-bold text-ink-900">
+                <h2 id="h-missing" class="text-[16px] font-semibold text-ink-900">
                   {{ missingFiles === 1 ? t('1 file came across without its content', '1 archivo llegó sin su contenido') : t(`${nf.format(missingFiles)} files came across without their content`, `${nf.format(missingFiles)} archivos llegaron sin su contenido`) }}
                 </h2>
                 <p class="mt-1 text-[13px] leading-snug text-ink-muted">
@@ -157,13 +157,13 @@ function patientName(f: MissingFile) {
               <NuxtLink
                 to="/settings/import?source=practicehub&type=file_attachments"
                 data-cy="files-fetch"
-                class="inline-flex h-9 shrink-0 items-center justify-center self-start rounded-ctl border border-brand bg-brand px-3.5 text-[13px] font-semibold text-brand-on hover:bg-brand-hover touch:h-11"
+                class="inline-flex h-9 shrink-0 items-center justify-center self-start rounded-ctl border border-brand bg-brand px-3.5 text-[13px] font-normal text-brand-on hover:bg-brand-hover touch:h-11"
               >
                 {{ t('Fetch from PracticeHub', 'Traer de PracticeHub') }}
               </NuxtLink>
             </div>
             <details class="border-t border-line-row">
-              <summary class="cursor-pointer px-[18px] py-3 text-[13px] font-semibold text-ink-muted hover:bg-surface-subtle">{{ t('Which ones', 'Cuáles') }}</summary>
+              <summary class="cursor-pointer px-[18px] py-3 text-[13px] font-normal text-ink-muted hover:bg-surface-subtle">{{ t('Which ones', 'Cuáles') }}</summary>
               <ul class="flex flex-col gap-1.5 px-[18px] pb-3.5 text-[13px] text-ink-700">
                 <li v-for="f in missingSample" :key="f.id">{{ f.file_name }} · {{ patientName(f) }} · {{ new Date(f.created_at).toLocaleDateString(t('en-GB', 'es-ES')) }}</li>
                 <li v-if="missingFiles > missingSample.length" class="text-ink-muted">{{ t(`and ${nf.format(missingFiles - missingSample.length)} more`, `y ${nf.format(missingFiles - missingSample.length)} más`) }}</li>
@@ -174,7 +174,7 @@ function patientName(f: MissingFile) {
           <!-- Compress -->
           <section aria-labelledby="h-compress" class="overflow-hidden rounded-card border border-line bg-surface" data-cy="files-compress">
             <div class="px-[18px] pb-3 pt-4">
-              <h2 id="h-compress" class="text-[16px] font-bold text-ink-900">{{ t('Compress', 'Comprimir') }}</h2>
+              <h2 id="h-compress" class="text-[16px] font-semibold text-ink-900">{{ t('Compress', 'Comprimir') }}</h2>
               <p class="mt-1 text-[13px] leading-snug text-ink-muted">
                 {{ t('Re-saves the photos inside PDFs and images at a high quality: 40–60 % smaller with no difference on screen. Each file once; safe to stop and start again.', 'Vuelve a guardar las fotos de los PDF e imágenes con calidad alta: un 40–60 % más pequeños sin diferencia en pantalla. Una vez por archivo; se puede parar y volver a empezar.') }}
               </p>

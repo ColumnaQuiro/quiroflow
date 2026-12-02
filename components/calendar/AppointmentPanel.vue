@@ -809,53 +809,53 @@ defineExpose({
     <!-- Header: the hover card's facts, in the same order. -->
     <div class="shrink-0 border-b border-line px-5 sm:px-6" :class="embedded ? 'pb-3 pt-1' : 'pt-3'">
       <div v-if="!embedded" class="flex items-center justify-between">
-        <span class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted">{{ t('Appointment', 'Cita') }}</span>
+        <span class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Appointment', 'Cita') }}</span>
         <button type="button" :aria-label="t('Close', 'Cerrar')" class="-mr-2.5 flex h-9 touch:h-11 w-9 touch:w-11 items-center justify-center rounded-ctl text-ink-muted hover:bg-surface-subtle" @click="emit('close')">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
         </button>
       </div>
       <div v-if="!embedded" class="flex items-center gap-3">
-        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-tint text-[15px] font-bold text-brand-text">{{ initials }}</span>
+        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-tint text-[15px] font-semibold text-brand-text">{{ initials }}</span>
         <div class="flex min-w-0 flex-1 flex-col">
-          <h2 id="appt-name" class="truncate text-[18px] font-[640] tracking-tightTitle text-ink-900">{{ view.name }}</h2>
+          <h2 id="appt-name" class="truncate text-[18px] font-semibold tracking-tightTitle text-ink-900">{{ view.name }}</h2>
           <span class="truncate text-[12.5px] text-ink-muted" data-cy="appt-sheet-facts">{{ headerSub }}</span>
         </div>
-        <NuxtLink :to="`/patients/${appointment.patient_id}`" class="flex h-9 touch:h-11 shrink-0 items-center gap-1 rounded-ctl px-3 text-[13px] font-semibold text-brand-text hover:bg-brand-tint">
+        <NuxtLink :to="`/patients/${appointment.patient_id}`" class="flex h-9 touch:h-11 shrink-0 items-center gap-1 rounded-ctl px-3 text-[13px] font-normal text-brand-text hover:bg-brand-tint">
           {{ t('Chart', 'Ficha') }}
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8" /></svg>
         </NuxtLink>
       </div>
 
       <p v-if="appointment.deleted_at" class="mt-3 rounded-ctl border border-line-control bg-surface-subtle px-3 py-2 text-[12.5px] text-ink-600" data-cy="appt-deleted-note">
-        <span class="font-semibold text-ink-900">{{ t('This appointment was deleted.', 'Esta cita está eliminada.') }}</span>
+        <span class="font-normal text-ink-900">{{ t('This appointment was deleted.', 'Esta cita está eliminada.') }}</span>
         {{ t('It shows because "Hide deleted" is off in the calendar\'s display options.', 'Se ve porque «Ocultar eliminadas» está desactivado en las opciones de visualización del calendario.') }}
       </p>
 
       <div v-if="!editing" class="mt-3 flex items-center gap-3 rounded-ctl border border-line bg-surface-subtle px-3 py-2">
         <span class="h-2.5 w-2.5 shrink-0 rounded-[3px]" :style="{ background: typeColor }" aria-hidden="true" />
         <div class="flex min-w-0 flex-1 flex-col text-[13px]">
-          <span class="font-semibold text-ink-900" data-cy="appt-sheet-when">{{ formatWeekdayDate(appointment.starts_at) }} · <span class="font-mono font-medium">{{ formatTime(appointment.starts_at) }}–{{ formatTime(appointment.ends_at) }}</span></span>
+          <span class="font-normal text-ink-900" data-cy="appt-sheet-when">{{ formatWeekdayDate(appointment.starts_at) }} · <span class="tabular-nums font-normal">{{ formatTime(appointment.starts_at) }}–{{ formatTime(appointment.ends_at) }}</span></span>
           <span class="truncate text-ink-muted">{{ [appointment.appointment_types?.name, appointment.team_members?.full_name, roomName].filter(Boolean).join(' · ') }}</span>
         </div>
-        <button v-if="canAct" type="button" data-cy="appt-edit" class="h-9 touch:h-11 shrink-0 rounded-ctl px-3 text-[13px] font-semibold text-brand-text hover:bg-brand-tint" @click="startEdit">{{ t('Change', 'Cambiar') }}</button>
+        <button v-if="canAct" type="button" data-cy="appt-edit" class="h-9 touch:h-11 shrink-0 rounded-ctl px-3 text-[13px] font-normal text-brand-text hover:bg-brand-tint" @click="startEdit">{{ t('Change', 'Cambiar') }}</button>
       </div>
       <form v-else class="mt-3 grid grid-cols-2 gap-2.5 rounded-ctl border border-line bg-surface-subtle p-3 text-[12.5px]" data-cy="appt-edit-form" @submit.prevent="saveEdit">
-        <label class="flex flex-col gap-1 font-medium text-ink-600">{{ t('Date', 'Fecha') }}<input v-model="form.date" type="date" required class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-2.5 text-[13px] text-ink-700" /></label>
-        <label class="flex flex-col gap-1 font-medium text-ink-600">{{ t('Time', 'Hora') }}<input v-model="form.time" type="time" required class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-2.5 text-[13px] text-ink-700" /></label>
-        <label class="flex flex-col gap-1 font-medium text-ink-600">{{ t('Type', 'Tipo') }}
+        <label class="flex flex-col gap-1 font-normal text-ink-600">{{ t('Date', 'Fecha') }}<input v-model="form.date" type="date" required class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-2.5 text-[13px] text-ink-700" /></label>
+        <label class="flex flex-col gap-1 font-normal text-ink-600">{{ t('Time', 'Hora') }}<input v-model="form.time" type="time" required class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-2.5 text-[13px] text-ink-700" /></label>
+        <label class="flex flex-col gap-1 font-normal text-ink-600">{{ t('Type', 'Tipo') }}
           <select v-model="form.typeId" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700">
             <option value="">{{ t('No type', 'Sin tipo') }}</option>
             <option v-for="ty in appointmentTypes" :key="ty.id" :value="ty.id">{{ ty.name }}</option>
           </select>
         </label>
-        <label class="flex flex-col gap-1 font-medium text-ink-600">{{ t('Minutes', 'Minutos') }}<input v-model.number="form.duration" type="number" min="5" step="5" required class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-2.5 text-[13px] text-ink-700" /></label>
-        <label class="flex flex-col gap-1 font-medium text-ink-600">{{ t('Room', 'Sala') }}
+        <label class="flex flex-col gap-1 font-normal text-ink-600">{{ t('Minutes', 'Minutos') }}<input v-model.number="form.duration" type="number" min="5" step="5" required class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-2.5 text-[13px] text-ink-700" /></label>
+        <label class="flex flex-col gap-1 font-normal text-ink-600">{{ t('Room', 'Sala') }}
           <select v-model="form.roomId" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700">
             <option value="">{{ t('No room', 'Sin sala') }}</option>
             <option v-for="r in rooms" :key="r.id" :value="r.id">{{ r.name }}</option>
           </select>
         </label>
-        <label class="flex flex-col gap-1 font-medium text-ink-600">{{ t('Practitioner', 'Profesional') }}
+        <label class="flex flex-col gap-1 font-normal text-ink-600">{{ t('Practitioner', 'Profesional') }}
           <select v-model="form.practitionerId" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700">
             <option value="">{{ t('No practitioner', 'Sin profesional') }}</option>
             <option v-for="m in teamMembers" :key="m.id" :value="m.id">{{ m.full_name }}</option>
@@ -875,7 +875,7 @@ defineExpose({
         :data-mismatch="view.marker.mismatch ? 'true' : undefined"
       >
         <CalendarVisitMarkerIcon :size="14" />
-        <span class="font-semibold">{{ t(`Visit ${view.marker.visit} of the plan · ${view.marker.label}`, `Visita ${view.marker.visit} del plan · ${view.marker.label}`) }}</span>
+        <span class="font-normal">{{ t(`Visit ${view.marker.visit} of the plan · ${view.marker.label}`, `Visita ${view.marker.visit} del plan · ${view.marker.label}`) }}</span>
         <span v-if="view.marker.mismatch" class="w-full" data-cy="appt-marker-mismatch">
           {{
             t(
@@ -884,7 +884,7 @@ defineExpose({
             )
           }}
         </span>
-        <button v-if="view.marker.mismatch && canAct" type="button" :disabled="busy" class="font-semibold underline hover:no-underline" data-cy="appt-marker-fix" @click="useExpectedType">
+        <button v-if="view.marker.mismatch && canAct" type="button" :disabled="busy" class="font-normal underline hover:no-underline" data-cy="appt-marker-fix" @click="useExpectedType">
           {{ t(`Change to ${view.marker.expectedTypeName}`, `Cambiar a ${view.marker.expectedTypeName}`) }}
         </button>
       </div>
@@ -897,13 +897,13 @@ defineExpose({
           role="tab"
           :aria-selected="tab === k"
           :data-cy="`appt-tab-${k}`"
-          class="-mb-px flex h-9 touch:h-11 items-center gap-1.5 border-b-2 px-3 text-[13.5px] font-semibold"
+          class="-mb-px flex h-9 touch:h-11 items-center gap-1.5 border-b-2 px-3 text-[13.5px] font-normal"
           :class="tab === k ? 'border-brand text-brand-text' : 'border-transparent text-ink-muted hover:text-ink-700'"
           @click="tab = k"
         >
           {{ k === 'summary' ? t('Summary', 'Resumen') : k === 'billing' ? t('Billing', 'Cobro') : t('History', 'Historial') }}
           <span v-if="k === 'billing' && (payment.kind === 'unpaid' || view.owesCents > 0)" class="h-1.5 w-1.5 rounded-full bg-danger-text" aria-hidden="true" />
-          <UiPill v-if="k === 'history'" class="font-mono">{{ history.length }}</UiPill>
+          <UiPill v-if="k === 'history'" class="tabular-nums">{{ history.length }}</UiPill>
         </button>
       </div>
     </div>
@@ -930,27 +930,27 @@ defineExpose({
 
         <!-- Where it stands: status + confirmation + flow, one track. -->
         <section>
-          <h3 class="mb-2.5 text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted">{{ t('Where it stands', 'En qué punto está') }}</h3>
+          <h3 class="mb-2.5 text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted">{{ t('Where it stands', 'En qué punto está') }}</h3>
           <ol v-if="onTrack" class="grid grid-cols-5 gap-1.5" :aria-label="t('Appointment stage', 'Estado de la cita')" data-cy="stage-track">
             <li v-for="s in trackSteps" :key="s.key" class="flex min-w-0 flex-col gap-1" :data-state="s.state" :aria-current="s.state === 'current' ? 'step' : undefined">
               <span class="h-1.5 rounded-[3px]" :class="s.state === 'done' || s.state === 'current' ? 'bg-success-accent' : s.state === 'waiting' ? 'bg-warning-accent' : 'bg-line'" />
-              <span class="text-[11.5px] font-semibold leading-tight [overflow-wrap:anywhere] sm:text-[12.5px]" :class="s.state === 'next' ? 'text-ink-faint' : s.state === 'current' ? 'font-bold text-success-text' : s.state === 'waiting' ? 'font-bold text-warning-text' : 'text-ink-700'">{{ s.label }}</span>
-              <span class="font-mono text-[11px] text-ink-muted">{{ s.when || '\u00A0' }}</span>
+              <span class="text-[11.5px] font-normal leading-tight [overflow-wrap:anywhere] sm:text-[12.5px]" :class="s.state === 'next' ? 'text-ink-faint' : s.state === 'current' ? 'font-semibold text-success-text' : s.state === 'waiting' ? 'font-semibold text-warning-text' : 'text-ink-700'">{{ s.label }}</span>
+              <span class="tabular-nums text-[11px] text-ink-muted">{{ s.when || '\u00A0' }}</span>
             </li>
           </ol>
-          <p v-else class="text-[14px] font-semibold text-ink-700" data-cy="stage-off-track">{{ stageLine(appointment, stage).title }}</p>
+          <p v-else class="text-[14px] font-normal text-ink-700" data-cy="stage-off-track">{{ stageLine(appointment, stage).title }}</p>
           <p v-if="onTrack && stageLine(appointment, stage).sub" class="mt-2 text-[12.5px] text-ink-muted">{{ stageLine(appointment, stage).title }} · {{ stageLine(appointment, stage).sub }}</p>
 
           <div v-if="!readOnly && (next || undoable || canUndoVisit || isUnconfirmedStage(stage))" class="mt-3 flex flex-wrap items-center gap-2">
-            <button v-if="next && !isPhone" type="button" data-cy="advance-stage" :data-next="next" :disabled="busy" class="flex h-9 touch:h-11 items-center gap-2 rounded-ctl px-4 text-[14px] disabled:opacity-60" :class="checkoutOffered ? 'border border-line-control font-semibold text-ink-700 hover:bg-surface-subtle' : 'bg-brand font-bold text-brand-on hover:bg-brand-hover'" @click="advance">
+            <button v-if="next && !isPhone" type="button" data-cy="advance-stage" :data-next="next" :disabled="busy" class="flex h-9 touch:h-11 items-center gap-2 rounded-ctl px-4 text-[14px] disabled:opacity-60" :class="checkoutOffered ? 'border border-line-control font-semibold text-ink-700 hover:bg-surface-subtle' : 'bg-brand font-semibold text-brand-on hover:bg-brand-hover'" @click="advance">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
               {{ nextLabel }}
-              <kbd class="ml-0.5 rounded border border-current px-1 font-mono text-[11px] font-semibold leading-4 opacity-70 [@media(pointer:coarse)]:hidden" aria-hidden="true">A</kbd>
+              <kbd class="ml-0.5 rounded border border-current px-1 font-mono text-[11px] font-normal leading-4 opacity-70 [@media(pointer:coarse)]:hidden" aria-hidden="true">A</kbd>
             </button>
-            <button v-if="isUnconfirmedStage(stage)" type="button" data-cy="mark-confirmed" :disabled="busy" class="h-9 touch:h-11 rounded-ctl border border-line-control px-3.5 text-[13px] font-semibold text-ink-700 hover:bg-surface-subtle" @click="markConfirmed">{{ t('Mark as confirmed', 'Marcar como confirmada') }}</button>
-            <button v-if="stage === 'checkout' && !paidAtCheckout" type="button" data-cy="mark-done" :disabled="busy" class="h-9 touch:h-11 rounded-ctl border border-line-control px-3.5 text-[13px] font-semibold text-ink-700 hover:bg-surface-subtle" @click="markDone">{{ t('Done, nothing to charge', 'Hecha, sin cobro') }}</button>
-            <button v-if="undoable" type="button" data-cy="undo-stage" :disabled="busy" class="h-9 touch:h-11 rounded-ctl px-3 text-[13px] font-semibold text-ink-muted hover:bg-surface-subtle" @click="undo">{{ undoable.label }}</button>
-            <button v-if="canUndoVisit" type="button" data-cy="undo-visit" :disabled="busy" class="h-9 touch:h-11 rounded-ctl border border-line-control px-3.5 text-[13px] font-semibold text-ink-700 hover:bg-surface-subtle" @click="undoVisitOpen = true">{{ view.bono?.drawn ? t('Remove bono · undo visit', 'Quitar bono · deshacer visita') : t('Undo visit', 'Deshacer visita') }}</button>
+            <button v-if="isUnconfirmedStage(stage)" type="button" data-cy="mark-confirmed" :disabled="busy" class="h-9 touch:h-11 rounded-ctl border border-line-control px-3.5 text-[13px] font-normal text-ink-700 hover:bg-surface-subtle" @click="markConfirmed">{{ t('Mark as confirmed', 'Marcar como confirmada') }}</button>
+            <button v-if="stage === 'checkout' && !paidAtCheckout" type="button" data-cy="mark-done" :disabled="busy" class="h-9 touch:h-11 rounded-ctl border border-line-control px-3.5 text-[13px] font-normal text-ink-700 hover:bg-surface-subtle" @click="markDone">{{ t('Done, nothing to charge', 'Hecha, sin cobro') }}</button>
+            <button v-if="undoable" type="button" data-cy="undo-stage" :disabled="busy" class="h-9 touch:h-11 rounded-ctl px-3 text-[13px] font-normal text-ink-muted hover:bg-surface-subtle" @click="undo">{{ undoable.label }}</button>
+            <button v-if="canUndoVisit" type="button" data-cy="undo-visit" :disabled="busy" class="h-9 touch:h-11 rounded-ctl border border-line-control px-3.5 text-[13px] font-normal text-ink-700 hover:bg-surface-subtle" @click="undoVisitOpen = true">{{ view.bono?.drawn ? t('Remove bono · undo visit', 'Quitar bono · deshacer visita') : t('Undo visit', 'Deshacer visita') }}</button>
           </div>
 
           <!-- Red flags first: the one thing about the patient that changes
@@ -972,7 +972,7 @@ defineExpose({
             </div>
           </div>
           <div v-if="view.tags?.length" class="mt-3 flex flex-wrap gap-1.5" data-cy="appt-panel-tags">
-            <span v-for="tag in view.tags" :key="tag" class="rounded-pill border border-line bg-chip-bg px-2.5 py-0.5 text-[12px] font-medium text-ink-700">{{ tag }}</span>
+            <span v-for="tag in view.tags" :key="tag" class="rounded-pill border border-line bg-chip-bg px-2.5 py-0.5 text-[12px] font-normal text-ink-700">{{ tag }}</span>
           </div>
 
           <!-- Forms sent and not filled in: a patient like that often does not
@@ -982,7 +982,7 @@ defineExpose({
               <strong class="text-[13.5px] text-warning-text">{{ pendingFormsLabel(view.pendingForms, t) }}</strong>
               <span class="text-ink-500">{{ stage === 'arrived' ? t('They can fill it in at reception before going in.', 'Puede rellenarlo en recepción antes de pasar.') : t('Sent and still awaiting the patient. Worth a call to check they are coming.', 'Enviado y aún pendiente del paciente. Conviene llamar para confirmar que viene.') }}</span>
             </div>
-            <NuxtLink :to="`/patients/${appointment.patient_id}?tab=attachments`" data-cy="appt-panel-forms-open" class="flex h-9 touch:h-11 shrink-0 items-center rounded-ctl border border-line-control bg-surface px-3 text-[13px] font-semibold text-ink-700 hover:bg-surface-subtle">
+            <NuxtLink :to="`/patients/${appointment.patient_id}?tab=attachments`" data-cy="appt-panel-forms-open" class="flex h-9 touch:h-11 shrink-0 items-center rounded-ctl border border-line-control bg-surface px-3 text-[13px] font-normal text-ink-700 hover:bg-surface-subtle">
               {{ t('See forms', 'Ver formularios') }}
             </NuxtLink>
           </div>
@@ -991,31 +991,31 @@ defineExpose({
         <!-- Money: this visit, and the patient's balance beside it. Embedded,
              the window's Cobro tab says it. -->
         <section v-if="!embedded">
-          <h3 class="mb-2.5 text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted">{{ t('Money', 'Dinero') }}</h3>
+          <h3 class="mb-2.5 text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted">{{ t('Money', 'Dinero') }}</h3>
           <div class="overflow-hidden rounded-card border border-line">
             <div class="flex items-center gap-3 px-3.5 py-3" data-cy="visit-money">
               <div class="flex min-w-0 flex-1 flex-col">
                 <span class="text-[12px] text-ink-muted">{{ t('This visit', 'Esta visita') }}</span>
-                <span class="text-[14px] font-semibold" :class="visitMoney.tone === 'due' ? 'text-danger-text' : 'text-ink-900'">{{ visitMoney.title }}<span v-if="visitMoney.sub" class="font-normal text-ink-muted"> · {{ visitMoney.sub }}</span></span>
+                <span class="text-[14px] font-normal" :class="visitMoney.tone === 'due' ? 'text-danger-text' : 'text-ink-900'">{{ visitMoney.title }}<span v-if="visitMoney.sub" class="font-normal text-ink-muted"> · {{ visitMoney.sub }}</span></span>
               </div>
-              <span v-if="visitMoney.right" class="shrink-0 rounded-[6px] border border-brand-tintBorder bg-brand-tint px-2 py-1 text-[12px] font-semibold text-brand-text">{{ visitMoney.right }}</span>
+              <span v-if="visitMoney.right" class="shrink-0 rounded-[6px] border border-brand-tintBorder bg-brand-tint px-2 py-1 text-[12px] font-normal text-brand-text">{{ visitMoney.right }}</span>
             </div>
             <div class="flex items-center gap-3 border-t px-3.5 py-3" :class="view.owesCents > 0 ? 'border-danger-border bg-danger-bg' : 'border-line-divider'" data-cy="patient-balance">
               <div class="flex min-w-0 flex-1 flex-col">
                 <span class="text-[12px] text-ink-muted">{{ t('Patient balance', 'Saldo del paciente') }}</span>
-                <span v-if="view.owesCents > 0" class="text-[15px] font-bold text-danger-text">{{ t(`Owes ${formatEur(view.owesCents)}`, `Debe ${formatEur(view.owesCents)}`) }}</span>
+                <span v-if="view.owesCents > 0" class="text-[15px] font-semibold text-danger-text">{{ t(`Owes ${formatEur(view.owesCents)}`, `Debe ${formatEur(view.owesCents)}`) }}</span>
                 <!-- Both can be true: the balance is every charge against every
                      payment, while "available" is loose credit plus unused bono
                      value. When they disagree, say both rather than pick one. -->
-                <span v-if="view.owesCents > 0 && availableCents > 0" class="text-[12.5px] font-semibold text-success-text">{{ t(`${formatEur(availableCents)} available`, `${formatEur(availableCents)} disponible`) }}</span>
-                <span v-else-if="view.owesCents <= 0 && availableCents > 0" class="text-[14px] font-semibold text-success-text">{{ t(`${formatEur(availableCents)} available`, `${formatEur(availableCents)} disponible`) }}</span>
+                <span v-if="view.owesCents > 0 && availableCents > 0" class="text-[12.5px] font-normal text-success-text">{{ t(`${formatEur(availableCents)} available`, `${formatEur(availableCents)} disponible`) }}</span>
+                <span v-else-if="view.owesCents <= 0 && availableCents > 0" class="text-[14px] font-normal text-success-text">{{ t(`${formatEur(availableCents)} available`, `${formatEur(availableCents)} disponible`) }}</span>
                 <!-- Only when nothing is owed. A plain v-else also caught "owes,
                      with no credit", and put "Nothing owed" right under "Owes
                      44,00 €" on the screen the money is taken from. -->
-                <span v-else-if="view.owesCents <= 0" class="text-[14px] font-semibold text-ink-700">{{ t('Nothing owed', 'Sin saldo pendiente') }}</span>
+                <span v-else-if="view.owesCents <= 0" class="text-[14px] font-normal text-ink-700">{{ t('Nothing owed', 'Sin saldo pendiente') }}</span>
                 <span v-if="view.owesCents > 0 && unpaidList" class="truncate text-[12px] text-ink-500">{{ t(`${unpaidList}, unpaid`, `${unpaidList}, sin cobrar`) }}</span>
               </div>
-              <NuxtLink v-if="view.owesCents > 0" :to="`/patients/${appointment.patient_id}?tab=money`" data-cy="collect-balance" class="flex h-9 touch:h-11 shrink-0 items-center rounded-ctl bg-danger-text px-3.5 text-[13.5px] font-bold text-danger-on hover:opacity-90">
+              <NuxtLink v-if="view.owesCents > 0" :to="`/patients/${appointment.patient_id}?tab=money`" data-cy="collect-balance" class="flex h-9 touch:h-11 shrink-0 items-center rounded-ctl bg-danger-text px-3.5 text-[13.5px] font-semibold text-danger-on hover:opacity-90">
                 {{ t(`Collect ${formatEur(view.owesCents)}`, `Cobrar ${formatEur(view.owesCents)}`) }}
               </NuxtLink>
             </div>
@@ -1024,12 +1024,12 @@ defineExpose({
 
         <!-- Notes: editing lives here, not in the hover card. -->
         <section class="flex flex-col gap-3">
-          <h3 class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted">{{ t('Notes', 'Notas') }}</h3>
-          <label class="flex flex-col gap-1.5 text-[12.5px] font-medium text-ink-600">
+          <h3 class="text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted">{{ t('Notes', 'Notas') }}</h3>
+          <label class="flex flex-col gap-1.5 text-[12.5px] font-normal text-ink-600">
             <span>{{ t('Patient note · shows on every appointment', 'Nota del paciente · se ve en todas sus citas') }} <span v-if="unsavedNote === 'sticky'" class="font-normal text-danger-text" role="alert" data-cy="sticky-note-unsaved">· {{ t('not saved; click outside to try again', 'sin guardar; pulsa fuera para reintentar') }}</span><span v-else-if="savedNote === 'sticky'" class="font-normal text-success-text">· {{ t('saved', 'guardada') }}</span></span>
             <textarea v-model="stickyNote" rows="2" data-cy="sticky-note" class="rounded-ctl border border-warning-border bg-warning-bg px-3 py-2 text-[13.5px] text-ink-700 focus:border-brand focus:outline-none" @blur="saveSticky" @input="savedNote = null" />
           </label>
-          <label class="flex flex-col gap-1.5 text-[12.5px] font-medium text-ink-600">
+          <label class="flex flex-col gap-1.5 text-[12.5px] font-normal text-ink-600">
             <span>{{ t('Note for this visit', 'Nota de esta visita') }} <span v-if="unsavedNote === 'visit'" class="font-normal text-danger-text" role="alert" data-cy="visit-note-unsaved">· {{ t('not saved; click outside to try again', 'sin guardar; pulsa fuera para reintentar') }}</span><span v-else-if="savedNote === 'visit'" class="font-normal text-success-text">· {{ t('saved', 'guardada') }}</span></span>
             <textarea v-model="visitNote" rows="2" data-cy="visit-note" :readonly="readOnly" :placeholder="t('Quick note for this visit…', 'Nota rápida para esta visita…')" class="rounded-ctl border border-line-control bg-surface px-3 py-2 text-[13.5px] text-ink-700 focus:border-brand focus:outline-none" @blur="saveVisitNote" @input="savedNote = null" />
           </label>
@@ -1037,7 +1037,7 @@ defineExpose({
 
         <!-- Messages: facts the row already has. -->
         <section>
-          <h3 class="mb-2.5 text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted">{{ t('Messages sent', 'Avisos enviados') }}</h3>
+          <h3 class="mb-2.5 text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted">{{ t('Messages sent', 'Avisos enviados') }}</h3>
           <div v-if="messages.length" class="flex flex-wrap gap-2" data-cy="messages-sent">
             <span v-for="m in messages" :key="m.label" class="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface-subtle px-3 py-1.5 text-[12.5px] text-ink-700">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" class="text-success-accent" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>
@@ -1051,8 +1051,8 @@ defineExpose({
              they were here. Only once they have arrived: the server refuses
              a visit that did not take place. -->
         <section v-if="hasArrived(stage)">
-          <h3 class="mb-2.5 text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted">{{ t('Documents', 'Documentos') }}</h3>
-          <button type="button" data-cy="attendance-certificate" :disabled="certificateBusy" class="flex h-9 touch:h-11 items-center gap-2 rounded-ctl border border-line-control px-3.5 text-[13px] font-semibold text-ink-700 hover:bg-surface-subtle disabled:opacity-60" @click="downloadCertificate">
+          <h3 class="mb-2.5 text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted">{{ t('Documents', 'Documentos') }}</h3>
+          <button type="button" data-cy="attendance-certificate" :disabled="certificateBusy" class="flex h-9 touch:h-11 items-center gap-2 rounded-ctl border border-line-control px-3.5 text-[13px] font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-60" @click="downloadCertificate">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6M9 14l2 2 4-4" /></svg>
             {{ certificateBusy ? t('Preparing…', 'Preparando…') : t('Certificate of attendance', 'Justificante de asistencia') }}
           </button>
@@ -1060,17 +1060,17 @@ defineExpose({
 
         <!-- Embedded there are no tabs: the visit's history is the last section. -->
         <section v-if="embedded" data-cy="appt-embedded-history">
-          <h3 class="mb-2.5 text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted">{{ t('History', 'Historial') }}</h3>
+          <h3 class="mb-2.5 text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted">{{ t('History', 'Historial') }}</h3>
           <ol v-if="history.length" class="flex flex-col">
             <li v-for="(e, i) in history" :key="i" class="flex gap-3 border-b border-line-divider py-2 text-[12.5px] last:border-b-0">
-              <span class="w-[104px] shrink-0 font-mono text-[11.5px] text-ink-muted">{{ formatShortDate(e.at) }} {{ formatTime(e.at) }}</span>
+              <span class="w-[104px] shrink-0 tabular-nums text-[11.5px] text-ink-muted">{{ formatShortDate(e.at) }} {{ formatTime(e.at) }}</span>
               <span class="min-w-0 text-ink-700">{{ e.text }}<span v-if="e.who" class="text-ink-muted"> · {{ e.who }}</span></span>
             </li>
           </ol>
           <p v-else class="text-[13px] text-ink-muted">{{ t('None yet.', 'Ninguno todavía.') }}</p>
         </section>
 
-        <button v-if="canDelete && !embedded" type="button" data-cy="delete-appointment" class="h-9 touch:h-11 self-start text-[12.5px] font-medium text-ink-muted underline-offset-2 hover:underline" @click="deleteOpen = true">{{ t('Delete appointment', 'Eliminar cita') }}</button>
+        <button v-if="canDelete && !embedded" type="button" data-cy="delete-appointment" class="h-9 touch:h-11 self-start text-[12.5px] font-normal text-ink-muted underline-offset-2 hover:underline" @click="deleteOpen = true">{{ t('Delete appointment', 'Eliminar cita') }}</button>
       </div>
 
       <div v-else-if="tab === 'billing'">
@@ -1085,7 +1085,7 @@ defineExpose({
 
       <ol v-else class="flex flex-col" data-cy="appt-history">
         <li v-for="(e, i) in history" :key="i" class="flex gap-3 border-b border-line-divider py-2.5 text-[13px] last:border-b-0">
-          <span class="w-[118px] shrink-0 font-mono text-[12px] text-ink-muted">{{ formatShortDate(e.at) }} {{ formatTime(e.at) }}</span>
+          <span class="w-[118px] shrink-0 tabular-nums text-[12px] text-ink-muted">{{ formatShortDate(e.at) }} {{ formatTime(e.at) }}</span>
           <span class="min-w-0 text-ink-700">
             {{ e.text }}
             <span v-if="e.who" data-cy="appt-history-who" class="text-ink-muted"> · {{ e.who }}</span>
@@ -1097,10 +1097,10 @@ defineExpose({
     <!-- After a no-show: the missed-appointment fee, if the clinic has one. -->
     <div v-if="missedFee || missedFeeResult" class="shrink-0 border-t border-line bg-warning-bg px-5 py-3 sm:px-6" data-cy="missed-fee">
       <template v-if="missedFee">
-        <p class="text-[13.5px] font-semibold text-ink-900">{{ t(`Missed-appointment fee: ${formatEur(missedFee.cents)}`, `Cargo por no presentarse: ${formatEur(missedFee.cents)}`) }}</p>
+        <p class="text-[13.5px] font-normal text-ink-900">{{ t(`Missed-appointment fee: ${formatEur(missedFee.cents)}`, `Cargo por no presentarse: ${formatEur(missedFee.cents)}`) }}</p>
         <div class="mt-2 flex flex-wrap gap-2">
-          <button v-if="missedFee.card" type="button" class="h-9 touch:h-11 rounded-ctl bg-brand px-3 text-[13px] font-semibold text-brand-on hover:bg-brand-hover disabled:opacity-60" :disabled="missedFeeBusy" data-cy="missed-fee-card" @click="applyMissedFee('card')">{{ t(`Charge ${missedFee.card.brand} ·${missedFee.card.last4}`, `Cobrar a ${missedFee.card.brand} ·${missedFee.card.last4}`) }}</button>
-          <button type="button" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[13px] font-semibold text-ink-700 disabled:opacity-60" :disabled="missedFeeBusy" data-cy="missed-fee-balance" @click="applyMissedFee('balance')">{{ t('Add to balance', 'Añadir al saldo') }}</button>
+          <button v-if="missedFee.card" type="button" class="h-9 touch:h-11 rounded-ctl bg-brand px-3 text-[13px] font-normal text-brand-on hover:bg-brand-hover disabled:opacity-60" :disabled="missedFeeBusy" data-cy="missed-fee-card" @click="applyMissedFee('card')">{{ t(`Charge ${missedFee.card.brand} ·${missedFee.card.last4}`, `Cobrar a ${missedFee.card.brand} ·${missedFee.card.last4}`) }}</button>
+          <button type="button" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[13px] font-normal text-ink-700 disabled:opacity-60" :disabled="missedFeeBusy" data-cy="missed-fee-balance" @click="applyMissedFee('balance')">{{ t('Add to balance', 'Añadir al saldo') }}</button>
           <button type="button" class="h-9 touch:h-11 px-2 text-[13px] text-ink-muted" :disabled="missedFeeBusy" data-cy="missed-fee-none" @click="missedFee = null">{{ t('No fee', 'Sin cargo') }}</button>
         </div>
       </template>
@@ -1109,28 +1109,28 @@ defineExpose({
 
     <!-- Footer: the consequential actions, each its own button. -->
     <div v-if="!embedded" class="appt-panel-footer flex shrink-0 flex-wrap items-center gap-2 border-t border-line bg-surface px-5 py-3 sm:px-6">
-      <button v-if="next && isPhone && !readOnly" type="button" data-cy="advance-stage" :data-next="next" :disabled="busy" class="flex h-12 w-full items-center justify-center gap-2 rounded-ctl bg-brand text-[15px] font-bold text-brand-on hover:bg-brand-hover disabled:opacity-60" @click="advance">
+      <button v-if="next && isPhone && !readOnly" type="button" data-cy="advance-stage" :data-next="next" :disabled="busy" class="flex h-12 w-full items-center justify-center gap-2 rounded-ctl bg-brand text-[15px] font-semibold text-brand-on hover:bg-brand-hover disabled:opacity-60" @click="advance">
         {{ nextLabel }}
       </button>
       <template v-if="canAct">
-        <button type="button" data-cy="cancel-appointment" :disabled="busy" class="h-9 touch:h-11 rounded-ctl border border-line-control px-3.5 text-[13.5px] font-semibold text-ink-700 hover:bg-surface-subtle" @click="cancelAppointment">{{ t('Cancel appointment…', 'Cancelar cita…') }}</button>
+        <button type="button" data-cy="cancel-appointment" :disabled="busy" class="h-9 touch:h-11 rounded-ctl border border-line-control px-3.5 text-[13.5px] font-normal text-ink-700 hover:bg-surface-subtle" @click="cancelAppointment">{{ t('Cancel appointment…', 'Cancelar cita…') }}</button>
         <button
           type="button"
           data-cy="mark-no-show"
           :disabled="busy || hasArrived(stage)"
           :title="hasArrived(stage) ? t('Already arrived', 'Ya ha llegado') : undefined"
-          class="h-9 touch:h-11 rounded-ctl border border-line-control px-3.5 text-[13.5px] font-semibold text-ink-700 hover:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-45"
+          class="h-9 touch:h-11 rounded-ctl border border-line-control px-3.5 text-[13.5px] font-normal text-ink-700 hover:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-45"
           @click="markNoShow"
         >
           {{ t('No-show', 'No vino') }}
         </button>
         <span class="grow" />
         <!-- Before the visit is processed: there, and quiet. Processing comes first. -->
-        <button type="button" data-cy="book-next" data-emphasis="quiet" :title="t('Book next appointment', 'Reservar próxima cita')" :aria-label="t('Book next appointment', 'Reservar próxima cita')" class="flex h-9 touch:h-11 items-center gap-1.5 rounded-ctl px-2.5 text-[13.5px] font-semibold text-brand-text hover:bg-brand-tint" @click="emit('book-next')">
+        <button type="button" data-cy="book-next" data-emphasis="quiet" :title="t('Book next appointment', 'Reservar próxima cita')" :aria-label="t('Book next appointment', 'Reservar próxima cita')" class="flex h-9 touch:h-11 items-center gap-1.5 rounded-ctl px-2.5 text-[13.5px] font-normal text-brand-text hover:bg-brand-tint" @click="emit('book-next')">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
           {{ t('Next appointment', 'Próxima cita') }}
         </button>
-        <button v-if="!noMove" type="button" data-cy="move-appointment" :disabled="busy" class="flex h-9 touch:h-11 items-center gap-1.5 rounded-ctl border border-line-control px-3.5 text-[13.5px] font-semibold text-ink-700 hover:bg-surface-subtle" @click="emit('reschedule')">
+        <button v-if="!noMove" type="button" data-cy="move-appointment" :disabled="busy" class="flex h-9 touch:h-11 items-center gap-1.5 rounded-ctl border border-line-control px-3.5 text-[13.5px] font-normal text-ink-700 hover:bg-surface-subtle" @click="emit('reschedule')">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h14l-4-4M20 16H6l4 4" /></svg>
           {{ t('Move…', 'Mover…') }}
         </button>
@@ -1147,7 +1147,7 @@ defineExpose({
           data-cy="book-next"
           :data-emphasis="appointment.status === 'completed' ? 'primary' : 'outline'"
           class="flex h-9 touch:h-11 items-center gap-1.5 rounded-ctl px-3.5 text-[13.5px]"
-          :class="appointment.status === 'completed' ? 'bg-brand font-bold text-brand-on hover:bg-brand-hover' : 'border border-line-control font-semibold text-ink-700 hover:bg-surface-subtle'"
+          :class="appointment.status === 'completed' ? 'bg-brand font-semibold text-brand-on hover:bg-brand-hover' : 'border border-line-control font-semibold text-ink-700 hover:bg-surface-subtle'"
           @click="emit('book-next')"
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>

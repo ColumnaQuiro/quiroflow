@@ -467,11 +467,11 @@ const introNotes = computed(() => [
 
     <div v-else-if="stage === 'error'" class="mt-4 space-y-4">
       <div class="rounded-lg border border-danger-border bg-danger-bg p-4 text-sm text-danger-text">
-        <p class="font-medium">{{ t('The bonos could not be read from PracticeHub.', 'No se pudieron leer los bonos de PracticeHub.') }}</p>
+        <p class="font-normal">{{ t('The bonos could not be read from PracticeHub.', 'No se pudieron leer los bonos de PracticeHub.') }}</p>
         <p class="mt-1">{{ t('Nothing was written. Retry reads them again.', 'No se escribió nada. Reintentar vuelve a leerlos.') }}</p>
         <p class="mt-1 text-[12.5px] opacity-80">{{ runError }}</p>
       </div>
-      <button type="button" class="rounded-md bg-brand px-4 py-2 text-sm font-medium text-brand-on hover:bg-brand-hover" @click="retryRun">
+      <button type="button" class="rounded-md bg-brand px-4 py-2 text-sm font-normal text-brand-on hover:bg-brand-hover" @click="retryRun">
         {{ t('Retry', 'Reintentar') }}
       </button>
     </div>
@@ -505,7 +505,7 @@ const introNotes = computed(() => [
       </div>
 
       <div v-if="skippedUnmatched > 0" class="rounded-ctl border border-warning-border bg-warning-bg p-3">
-        <p class="text-[12.5px] font-medium text-warning-text">
+        <p class="text-[12.5px] font-normal text-warning-text">
           {{ t(`${skippedUnmatched} PracticeHub ${plural(skippedUnmatched, 'patient has', 'patients have')} no matching record here`, `${skippedUnmatched} ${plural(skippedUnmatched, 'paciente de PracticeHub no tiene', 'pacientes de PracticeHub no tienen')} registro aquí`) }}
         </p>
         <p class="mt-1 text-[12.5px] leading-relaxed text-warning-text">
@@ -513,7 +513,7 @@ const introNotes = computed(() => [
         </p>
         <ul class="mt-2 space-y-0.5 text-[12px] text-warning-text">
           <li v-for="[key, u] in [...unmatchedPatients]" :key="key">
-            <span class="font-mono">{{ u.number }}</span>
+            <span class="tabular-nums">{{ u.number }}</span>
             <template v-if="u.name"> &middot; {{ u.name }}</template>
             <span class="text-warning-text/70"> &middot; {{ u.bonos.join(', ') }}</span>
           </li>
@@ -521,7 +521,7 @@ const introNotes = computed(() => [
       </div>
 
       <div v-if="voidBonos.length > 0" class="rounded-ctl border border-warning-border bg-warning-bg p-3">
-        <p class="text-[12.5px] font-medium text-warning-text">
+        <p class="text-[12.5px] font-normal text-warning-text">
           {{ t(`${voidBonos.length} empty ${plural(voidBonos.length, 'bono', 'bonos')} in PracticeHub: not imported`, `${voidBonos.length} ${plural(voidBonos.length, 'bono vacío', 'bonos vacíos')} en PracticeHub: no se importan`) }}
         </p>
         <p class="mt-1 text-[12.5px] leading-relaxed text-warning-text">
@@ -535,13 +535,13 @@ const introNotes = computed(() => [
         <ul class="mt-2 space-y-0.5 text-[12px] text-warning-text">
           <li v-for="v in voidBonos" :key="v.phPackageId">
             {{ v.patientName }} &middot; {{ v.packageName }} &middot; {{ formatEuros(v.priceCents) }}
-            <span class="font-mono text-warning-text/70">#{{ v.phPackageId }}</span>
+            <span class="tabular-nums text-warning-text/70">#{{ v.phPackageId }}</span>
           </li>
         </ul>
       </div>
 
       <div v-if="mispricedBonos.length > 0" class="rounded-ctl border border-warning-border bg-warning-bg p-3">
-        <p class="text-[12.5px] font-medium text-warning-text">
+        <p class="text-[12.5px] font-normal text-warning-text">
           {{ t(`${mispricedBonos.length} ${plural(mispricedBonos.length, 'bono', 'bonos')} whose price may be wrong in PracticeHub: imported, please check`, `${mispricedBonos.length} ${plural(mispricedBonos.length, 'bono', 'bonos')} con un precio posiblemente incorrecto en PracticeHub: se importan, revísalos`) }}
         </p>
         <p class="mt-1 text-[12.5px] leading-relaxed text-warning-text">
@@ -562,13 +562,13 @@ const introNotes = computed(() => [
                 `${m.visitsLeft} restantes implican ${formatEurFromAmount(m.impliedBalance)}; PracticeHub indica ${formatEurFromAmount(m.statedBalance)}`,
               )
             }}
-            <span class="font-mono text-warning-text/70">#{{ m.phPackageId }}</span>
+            <span class="tabular-nums text-warning-text/70">#{{ m.phPackageId }}</span>
           </li>
         </ul>
       </div>
 
       <div v-if="phDuplicateBonos.length > 0" class="rounded-ctl border border-warning-border bg-warning-bg p-3">
-        <p class="text-[12.5px] font-medium text-warning-text">
+        <p class="text-[12.5px] font-normal text-warning-text">
           {{ t(`${phDuplicateBonos.length} ${plural(phDuplicateBonos.length, 'bono', 'bonos')} PracticeHub lists twice: not imported`, `${phDuplicateBonos.length} ${plural(phDuplicateBonos.length, 'bono', 'bonos')} que PracticeHub lista dos veces: no se importan`) }}
         </p>
         <p class="mt-1 text-[12.5px] leading-relaxed text-warning-text">
@@ -583,11 +583,11 @@ const introNotes = computed(() => [
           <table class="w-full text-[12px] text-warning-text">
             <thead class="text-left text-warning-text/70">
               <tr>
-                <th class="py-1 pr-3 font-medium">{{ t('Patient', 'Paciente') }}</th>
-                <th class="py-1 pr-3 font-medium">{{ t('Bono', 'Bono') }}</th>
-                <th class="py-1 pr-3 font-medium">{{ t('Price', 'Precio') }}</th>
-                <th class="py-1 pr-3 font-medium">{{ t('PracticeHub id', 'Id de PracticeHub') }}</th>
-                <th class="py-1 font-medium">{{ t('Owed on it in PracticeHub', 'Pendiente en PracticeHub') }}</th>
+                <th class="py-1 pr-3 font-normal">{{ t('Patient', 'Paciente') }}</th>
+                <th class="py-1 pr-3 font-normal">{{ t('Bono', 'Bono') }}</th>
+                <th class="py-1 pr-3 font-normal">{{ t('Price', 'Precio') }}</th>
+                <th class="py-1 pr-3 font-normal">{{ t('PracticeHub id', 'Id de PracticeHub') }}</th>
+                <th class="py-1 font-normal">{{ t('Owed on it in PracticeHub', 'Pendiente en PracticeHub') }}</th>
               </tr>
             </thead>
             <tbody>
@@ -595,8 +595,8 @@ const introNotes = computed(() => [
                 <td class="py-1 pr-3">{{ d.patientName }}</td>
                 <td class="py-1 pr-3">{{ d.packageName }}</td>
                 <td class="py-1 pr-3">{{ formatEuros(d.priceCents) }}</td>
-                <td class="py-1 pr-3 font-mono">{{ d.phPackageId }}</td>
-                <td class="py-1" :class="d.owedCents > 0 ? 'font-medium' : 'text-warning-text/70'">
+                <td class="py-1 pr-3 tabular-nums">{{ d.phPackageId }}</td>
+                <td class="py-1" :class="d.owedCents > 0 ? 'font-normal' : 'text-warning-text/70'">
                   <template v-if="d.owedCents > 0">{{ formatEuros(d.owedCents) }}</template>
                   <template v-else>&mdash;</template>
                 </td>
@@ -607,7 +607,7 @@ const introNotes = computed(() => [
       </div>
 
       <div v-if="duplicateMerges.length > 0" class="rounded-ctl border border-warning-border bg-warning-bg p-3">
-        <p class="text-[12.5px] font-medium text-warning-text">
+        <p class="text-[12.5px] font-normal text-warning-text">
           {{ t(`${duplicateMerges.length} ${plural(duplicateMerges.length, 'bono', 'bonos')} recorded twice here: one copy of each will be removed`, `${duplicateMerges.length} ${plural(duplicateMerges.length, 'bono registrado', 'bonos registrados')} dos veces aquí: se eliminará una copia de cada uno`) }}
         </p>
         <p class="mt-1 text-[12.5px] leading-relaxed text-warning-text">
@@ -622,11 +622,11 @@ const introNotes = computed(() => [
           <table class="w-full text-[12px] text-warning-text">
             <thead class="text-left text-warning-text/70">
               <tr>
-                <th class="py-1 pr-3 font-medium">{{ t('Patient', 'Paciente') }}</th>
-                <th class="py-1 pr-3 font-medium">{{ t('Bono', 'Bono') }}</th>
-                <th class="py-1 pr-3 font-medium">{{ t('Price', 'Precio') }}</th>
-                <th class="py-1 pr-3 font-medium">{{ t('Row kept', 'Fila conservada') }}</th>
-                <th class="py-1 font-medium">{{ t('Reference moved', 'Referencia movida') }}</th>
+                <th class="py-1 pr-3 font-normal">{{ t('Patient', 'Paciente') }}</th>
+                <th class="py-1 pr-3 font-normal">{{ t('Bono', 'Bono') }}</th>
+                <th class="py-1 pr-3 font-normal">{{ t('Price', 'Precio') }}</th>
+                <th class="py-1 pr-3 font-normal">{{ t('Row kept', 'Fila conservada') }}</th>
+                <th class="py-1 font-normal">{{ t('Reference moved', 'Referencia movida') }}</th>
               </tr>
             </thead>
             <tbody>
@@ -635,7 +635,7 @@ const introNotes = computed(() => [
                 <td class="py-1 pr-3">{{ m.packageName }}</td>
                 <td class="py-1 pr-3">{{ formatEuros(m.priceCents) }}</td>
                 <td class="py-1 pr-3">{{ t(`${m.survivorVisits} ${plural(m.survivorVisits, 'visit', 'visits')} recorded`, `${m.survivorVisits} ${plural(m.survivorVisits, 'visita registrada', 'visitas registradas')}`) }}</td>
-                <td class="py-1 font-mono">{{ m.referenceToMove ?? t('—', '—') }}</td>
+                <td class="py-1 tabular-nums">{{ m.referenceToMove ?? t('—', '—') }}</td>
               </tr>
             </tbody>
           </table>
@@ -643,7 +643,7 @@ const introNotes = computed(() => [
       </div>
 
       <div v-if="unmatchedLocalBonos.length > 0" class="rounded-ctl border border-warning-border bg-warning-bg p-3">
-        <p class="text-[12.5px] font-medium text-warning-text">
+        <p class="text-[12.5px] font-normal text-warning-text">
           {{ t(`${unmatchedLocalBonos.length} ${plural(unmatchedLocalBonos.length, 'bono', 'bonos')} here that no PracticeHub bono matches`, `${unmatchedLocalBonos.length} ${plural(unmatchedLocalBonos.length, 'bono', 'bonos')} aquí sin bono equivalente en PracticeHub`) }}
         </p>
         <p class="mt-1 text-[12.5px] leading-relaxed text-warning-text">
@@ -658,12 +658,12 @@ const introNotes = computed(() => [
           <table class="w-full text-[12px] text-warning-text">
             <thead class="text-left text-warning-text/70">
               <tr>
-                <th class="py-1 pr-3 font-medium">{{ t('Patient', 'Paciente') }}</th>
-                <th class="py-1 pr-3 font-medium">{{ t('Bono', 'Bono') }}</th>
-                <th class="py-1 pr-3 font-medium">{{ t('Price', 'Precio') }}</th>
-                <th class="py-1 pr-3 font-medium">{{ t('Sessions used', 'Sesiones usadas') }}</th>
-                <th class="py-1 pr-3 font-medium">{{ t('Visits recorded', 'Visitas registradas') }}</th>
-                <th class="py-1 font-medium">{{ t('Bought', 'Comprado') }}</th>
+                <th class="py-1 pr-3 font-normal">{{ t('Patient', 'Paciente') }}</th>
+                <th class="py-1 pr-3 font-normal">{{ t('Bono', 'Bono') }}</th>
+                <th class="py-1 pr-3 font-normal">{{ t('Price', 'Precio') }}</th>
+                <th class="py-1 pr-3 font-normal">{{ t('Sessions used', 'Sesiones usadas') }}</th>
+                <th class="py-1 pr-3 font-normal">{{ t('Visits recorded', 'Visitas registradas') }}</th>
+                <th class="py-1 font-normal">{{ t('Bought', 'Comprado') }}</th>
               </tr>
             </thead>
             <tbody>
@@ -681,7 +681,7 @@ const introNotes = computed(() => [
       </div>
 
       <div v-if="skippedUnmatched > 0 || candidates.filter((c) => c.status === 'pending').length === 0" class="rounded-lg border border-line">
-        <button type="button" class="flex w-full items-center justify-between px-3 py-2 text-left text-sm font-medium text-ink-700" @click="showRawSample = !showRawSample">
+        <button type="button" class="flex w-full items-center justify-between px-3 py-2 text-left text-sm font-normal text-ink-700" @click="showRawSample = !showRawSample">
           <span>{{ t('Technical detail: what PracticeHub sent for the first 3 bonos', 'Detalle técnico: lo que envió PracticeHub para los 3 primeros bonos') }}</span>
           <span class="text-ink-muted2">{{ showRawSample ? '▲' : '▼' }}</span>
         </button>
@@ -714,7 +714,7 @@ const introNotes = computed(() => [
               <td class="px-3 py-2">{{ c.balance }}</td>
               <td class="px-3 py-2">{{ c.owing }}</td>
               <td class="px-3 py-2">{{ c.packageBalance }}</td>
-              <td class="px-3 py-2" :class="c.owedCents > 0 ? 'font-medium text-warning-text' : 'text-ink-muted2'">
+              <td class="px-3 py-2" :class="c.owedCents > 0 ? 'font-normal text-warning-text' : 'text-ink-muted2'">
                 <template v-if="c.owedCents > 0">{{ formatEuros(c.owedCents) }}</template>
                 <template v-else>—</template>
               </td>
@@ -757,7 +757,7 @@ const introNotes = computed(() => [
       <div class="flex gap-3">
         <button
           type="button"
-          class="rounded-md bg-brand px-4 py-2 text-sm font-medium text-brand-on hover:bg-brand-hover disabled:opacity-50"
+          class="rounded-md bg-brand px-4 py-2 text-sm font-normal text-brand-on hover:bg-brand-hover disabled:opacity-50"
           :disabled="candidates.filter((c) => c.status === 'pending').length === 0 && duplicateMerges.length === 0"
           @click="applyFixes"
         >
@@ -773,7 +773,7 @@ const introNotes = computed(() => [
             {{ t(`Apply ${pendingCount} ${plural(pendingCount, 'change', 'changes')}`, `Aplicar ${pendingCount} ${plural(pendingCount, 'cambio', 'cambios')}`) }}
           </template>
         </button>
-        <button type="button" class="rounded-md px-4 py-2 text-sm font-medium text-ink-600 hover:bg-surface-subtle" @click="reset">
+        <button type="button" class="rounded-md px-4 py-2 text-sm font-normal text-ink-600 hover:bg-surface-subtle" @click="reset">
           {{ t('Cancel', 'Cancelar') }}
         </button>
       </div>
@@ -786,19 +786,19 @@ const introNotes = computed(() => [
 
     <div v-else-if="stage === 'done'" class="mt-4 space-y-4">
       <div v-if="mergeError" class="rounded-lg border border-danger-border bg-danger-bg p-4 text-sm text-danger-text">
-        <p class="font-medium">{{ t('Merging duplicates stopped before it finished.', 'La fusión de duplicados se detuvo antes de terminar.') }}</p>
+        <p class="font-normal">{{ t('Merging duplicates stopped before it finished.', 'La fusión de duplicados se detuvo antes de terminar.') }}</p>
         <p class="mt-1">{{ mergeError }}</p>
         <p class="mt-1">
           {{ t('The remaining duplicates were left alone. Run this again to retry them.', 'Los duplicados restantes no se tocaron. Vuelve a ejecutar esto para reintentarlos.') }}
         </p>
       </div>
       <div v-if="candidates.some((c) => c.status === 'error')" class="rounded-lg border border-danger-border bg-danger-bg p-4 text-sm text-danger-text">
-        <p class="font-medium">{{ t('Some bonos were not saved:', 'Algunos bonos no se guardaron:') }}</p>
+        <p class="font-normal">{{ t('Some bonos were not saved:', 'Algunos bonos no se guardaron:') }}</p>
         <ul class="mt-1 list-disc pl-5">
           <li v-for="c in candidates.filter((c) => c.status === 'error')" :key="c.phPackageId">{{ c.patientName }}: {{ c.errorMessage }}</li>
         </ul>
       </div>
-      <button type="button" class="rounded-md px-4 py-2 text-sm font-medium text-ink-600 hover:bg-surface-subtle" @click="reset">
+      <button type="button" class="rounded-md px-4 py-2 text-sm font-normal text-ink-600 hover:bg-surface-subtle" @click="reset">
         {{ t('Run again', 'Ejecutar de nuevo') }}
       </button>
     </div>

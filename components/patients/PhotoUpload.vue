@@ -125,7 +125,7 @@ useFocusTrap(qrPanel, closeQr, () => qrOpen.value)
   <div class="relative">
     <button
       type="button"
-      class="group relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-tint text-[14px] font-semibold text-brand-text"
+      class="group relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-tint text-[14px] font-normal text-brand-text"
       :title="t('Change profile photo', 'Cambiar foto de perfil')"
       @click="openMenu"
     >
@@ -146,7 +146,7 @@ useFocusTrap(qrPanel, closeQr, () => qrOpen.value)
 
     <div v-if="qrOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-scrim/30 p-4" @click.self="closeQr">
       <div ref="qrPanel" role="dialog" aria-modal="true" :aria-labelledby="qrTitleId" class="max-h-full w-full overflow-y-auto max-w-xs rounded-card border border-line bg-surface p-6 text-center shadow-popover">
-        <p :id="qrTitleId" class="text-[13.5px] font-[620] text-ink-900">{{ t('Scan with your phone', 'Escanea con tu móvil') }}</p>
+        <p :id="qrTitleId" class="text-[13.5px] font-normal text-ink-900">{{ t('Scan with your phone', 'Escanea con tu móvil') }}</p>
         <p class="mt-1 text-[12px] text-ink-muted2">{{ t("Take a photo. It'll appear here by itself.", 'Haz una foto. Aparecerá aquí sola.') }}</p>
         <img :src="qrDataUrl" class="mx-auto mt-4 h-[220px] w-[220px]" :alt="t('QR code', 'Código QR')" />
         <UiBtn variant="secondary" class="mt-4 w-full justify-center" @click="closeQr">{{ t('Cancel', 'Cancelar') }}</UiBtn>

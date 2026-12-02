@@ -19,18 +19,18 @@ const BRAND: Record<string, string> = { visa: 'Visa', mastercard: 'Mastercard', 
     </span>
     <div class="min-w-0 flex-1">
       <template v-if="card">
-        <p class="text-[14px] font-semibold text-ink-900">{{ BRAND[card.brand] ?? card.brand }} ···· {{ card.last4 }}</p>
+        <p class="text-[14px] font-normal text-ink-900">{{ BRAND[card.brand] ?? card.brand }} ···· {{ card.last4 }}</p>
         <p v-if="yours" class="text-[12px] text-ink-muted">{{ t('Your own card', 'Tu propia tarjeta') }}</p>
         <p class="text-[12px] text-ink-muted">{{ t(`Expires ${String(card.expMonth).padStart(2, '0')}/${String(card.expYear).slice(-2)}`, `Caduca ${String(card.expMonth).padStart(2, '0')}/${String(card.expYear).slice(-2)}`) }}</p>
       </template>
       <template v-else>
-        <p class="text-[14px] font-semibold text-ink-900">{{ t('No card saved', 'Sin tarjeta guardada') }}</p>
+        <p class="text-[14px] font-normal text-ink-900">{{ t('No card saved', 'Sin tarjeta guardada') }}</p>
         <p class="text-[12px] text-ink-muted">{{ t('Save one to pay your visits in one tap.', 'Guárdala para pagar tus visitas con un toque.') }}</p>
       </template>
     </div>
     <button
       type="button"
-      class="h-9 shrink-0 rounded-ctlSm border border-line-control px-3 text-[12.5px] font-semibold text-ink-700 disabled:opacity-60"
+      class="h-9 shrink-0 rounded-ctlSm border border-line-control px-3 text-[12.5px] font-normal text-ink-700 disabled:opacity-60"
       :disabled="busy"
       data-cy="patient-card-add"
       @click="emit('add')"

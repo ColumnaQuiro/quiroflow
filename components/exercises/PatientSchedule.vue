@@ -137,7 +137,7 @@ const formatDay = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00`).toLo
       <template v-else>
         <div class="flex flex-wrap items-start justify-between gap-2">
           <div class="min-w-0">
-            <p class="text-[13px] font-semibold text-ink-700">
+            <p class="text-[13px] font-normal text-ink-700">
               {{ t('By visit', 'Por visitas') }}: <span class="text-ink-900" data-cy="patient-schedule-name">{{ schedule.name }}</span>
             </p>
             <p class="text-[12.5px] text-ink-muted" data-cy="patient-schedule-visits">
@@ -151,15 +151,15 @@ const formatDay = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00`).toLo
             </p>
           </div>
           <div class="flex shrink-0 gap-3">
-            <button type="button" class="text-[12px] font-medium text-brand-text" data-cy="patient-schedule-edit" @click="openEdit">{{ t('Edit', 'Editar') }}</button>
-            <button type="button" class="text-[12px] font-medium text-ink-muted hover:text-ink-700" data-cy="patient-schedule-end" @click="confirmEnd = true">{{ t('Stop', 'Detener') }}</button>
+            <button type="button" class="text-[12px] font-normal text-brand-text" data-cy="patient-schedule-edit" @click="openEdit">{{ t('Edit', 'Editar') }}</button>
+            <button type="button" class="text-[12px] font-normal text-ink-muted hover:text-ink-700" data-cy="patient-schedule-end" @click="confirmEnd = true">{{ t('Stop', 'Detener') }}</button>
           </div>
         </div>
         <ol class="mt-2 space-y-1">
           <li v-for="s in steps" :key="s.id" class="flex gap-2 text-[12.5px]" data-cy="patient-schedule-step">
-            <span class="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold" :class="s.applied_at ? 'bg-success-accent text-success-on' : s.id === progress?.next?.id ? 'border border-brand text-brand-text' : 'border border-line-control'" aria-hidden="true">{{ s.applied_at ? '✓' : '' }}</span>
+            <span class="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold" :class="s.applied_at ? 'bg-success-accent text-success-on' : s.id === progress?.next?.id ? 'border border-brand text-brand-text' : 'border border-line-control'" aria-hidden="true">{{ s.applied_at ? '✓' : '' }}</span>
             <span class="min-w-0">
-              <span class="font-medium" :class="s.applied_at ? 'text-ink-muted' : 'text-ink-900'">{{ scheduleStepTitle(s, t) }}</span>
+              <span class="font-normal" :class="s.applied_at ? 'text-ink-muted' : 'text-ink-900'">{{ scheduleStepTitle(s, t) }}</span>
               <span v-if="s.applied_at" class="sr-only">{{ t('(given)', '(asignado)') }}</span>
               <span class="text-ink-muted">: {{ s.keep_previous ? t('adds ', 'añade ') : '' }}{{ s.items.map((i) => nameOf(i.exercise_id)).join(' · ') }}</span>
             </span>
@@ -170,8 +170,8 @@ const formatDay = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00`).toLo
     </template>
 
     <form v-if="editing" class="space-y-3" data-cy="patient-schedule-form" @submit.prevent="submit">
-      <p class="text-[13px] font-semibold text-ink-700">{{ editing.id ? t('Edit the schedule', 'Editar la pauta') : t('Schedule by visit', 'Programar por visitas') }}</p>
-      <label v-if="!editing.id && templates.length" class="block text-[12.5px] font-medium text-ink-700">
+      <p class="text-[13px] font-normal text-ink-700">{{ editing.id ? t('Edit the schedule', 'Editar la pauta') : t('Schedule by visit', 'Programar por visitas') }}</p>
+      <label v-if="!editing.id && templates.length" class="block text-[12.5px] font-normal text-ink-700">
         {{ t('Start from', 'Partir de') }}
         <select v-model="templateId" :class="[input, 'mt-1']" data-cy="patient-schedule-template">
           <option value="">{{ t('Blank', 'En blanco') }}</option>
@@ -179,11 +179,11 @@ const formatDay = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00`).toLo
         </select>
       </label>
       <div class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_11rem]">
-        <label :for="`${fieldId}-name`" class="block text-[12.5px] font-medium text-ink-700">
+        <label :for="`${fieldId}-name`" class="block text-[12.5px] font-normal text-ink-700">
           {{ t('Name', 'Nombre') }}
           <input :id="`${fieldId}-name`" v-model="editing.name" :class="[input, 'mt-1']" :placeholder="t('e.g. Low back pain by visit', 'p. ej. Lumbalgia por fases')" data-cy="patient-schedule-name-input" />
         </label>
-        <label :for="`${fieldId}-from`" class="block text-[12.5px] font-medium text-ink-700">
+        <label :for="`${fieldId}-from`" class="block text-[12.5px] font-normal text-ink-700">
           {{ t('Count visits from', 'Contar visitas desde') }}
           <input :id="`${fieldId}-from`" v-model="editing.countsFrom" type="date" :class="[input, 'mt-1']" data-cy="patient-schedule-from" />
         </label>

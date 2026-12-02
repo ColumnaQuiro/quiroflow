@@ -65,17 +65,17 @@ watch(() => props.practitionerId, load)
   <ul v-else class="divide-y divide-line-row2 text-[13px]">
     <li class="flex items-center justify-between py-1.5">
       <span class="text-ink-700">{{ t('This month', 'Este mes') }}</span>
-      <span class="font-mono text-[12.5px] text-ink-900">{{ totalCount }}</span>
+      <span class="tabular-nums text-[12.5px] text-ink-900">{{ totalCount }}</span>
     </li>
     <li class="flex items-center justify-between py-1.5">
       <span class="text-ink-700">{{ t('vs. last month', 'frente al mes pasado') }}</span>
-      <span class="font-mono text-[12.5px]" :class="changePct !== null && changePct < 0 ? 'text-danger-text' : 'text-success-text'">
+      <span class="tabular-nums text-[12.5px]" :class="changePct !== null && changePct < 0 ? 'text-danger-text' : 'text-success-text'">
         {{ changePct === null ? '—' : `${changePct > 0 ? '+' : ''}${changePct}%` }}
       </span>
     </li>
     <li class="flex items-center justify-between py-1.5">
       <span class="text-ink-700">{{ t('Daily average', 'Media diaria') }}</span>
-      <span class="font-mono text-[12.5px] text-ink-900">{{ dailyAvg.toFixed(1) }}</span>
+      <span class="tabular-nums text-[12.5px] text-ink-900">{{ dailyAvg.toFixed(1) }}</span>
     </li>
   </ul>
 </template>

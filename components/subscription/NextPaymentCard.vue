@@ -42,7 +42,7 @@ const eyebrow = computed(() =>
 <template>
   <SubscriptionCard :tone="variant === 'past_due' ? 'danger' : 'default'">
     <p
-      class="text-[11px] font-semibold uppercase tracking-[0.08em]"
+      class="text-[11px] font-medium uppercase tracking-[0.08em]"
       :class="variant === 'trial' ? 'text-info-text' : variant === 'past_due' ? 'text-danger-text' : 'text-ink-muted'"
     >
       {{ eyebrow }}
@@ -70,7 +70,7 @@ const eyebrow = computed(() =>
         <path d="M2.6 7.2H15.4" stroke="currentColor" stroke-width="1.4" />
         <path d="M6.2 2.4V5M11.8 2.4V5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
       </svg>
-      <span class="flex-1 text-[13.5px] font-semibold text-ink-700">{{ formatLongDate(date) }}</span>
+      <span class="flex-1 text-[13.5px] font-normal text-ink-700">{{ formatLongDate(date) }}</span>
       <span class="text-[12.5px] text-ink-muted">{{ formatRelativeDays(date, lang) }}</span>
     </div>
 
@@ -79,7 +79,7 @@ const eyebrow = computed(() =>
         <rect x="2.4" y="4.4" width="13.2" height="9.2" rx="2" stroke="currentColor" stroke-width="1.4" />
         <path d="M2.4 7.6h13.2" stroke="currentColor" stroke-width="1.4" />
       </svg>
-      <span class="flex-1 font-mono text-[13px] capitalize text-ink-500">{{ billingMethodLabel(card) }}</span>
+      <span class="flex-1 tabular-nums text-[13px] capitalize text-ink-500">{{ billingMethodLabel(card) }}</span>
     </div>
 
     <!-- Trial: there is nothing to charge yet, and saying so is the point. -->
@@ -102,7 +102,7 @@ const eyebrow = computed(() =>
       <button
         v-if="variant !== 'active'"
         type="button"
-        class="flex h-9 touch:h-11 w-full items-center justify-center gap-1.5 rounded-ctl text-[13.5px] font-semibold outline-none focus-visible:shadow-focus lg:h-10"
+        class="flex h-9 touch:h-11 w-full items-center justify-center gap-1.5 rounded-ctl text-[13.5px] font-normal outline-none focus-visible:shadow-focus lg:h-10"
         :class="variant === 'past_due' ? 'bg-danger-text text-danger-on' : 'bg-brand text-brand-on hover:bg-brand-hover'"
         @click="emit('portal')"
       >

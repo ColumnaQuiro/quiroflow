@@ -211,8 +211,8 @@ const unitOf = (unit: string) => (unit === '°' ? '°' : ` ${unit}`)
     <template v-else-if="list.length">
       <div class="grid grid-cols-2 gap-3 md:grid-cols-4" data-pdf-block="kpis">
         <div v-for="k in kpis" :key="k.key" class="rounded-card border border-line bg-surface p-3.5 shadow-card" data-pdf-kpi :data-cy="`squat-kpi-${k.key}`">
-          <p class="text-[11px] font-[640] uppercase tracking-[.04em] text-ink-muted" data-pdf-label>{{ k.label }}</p>
-          <p class="mt-1 font-mono text-[22px] font-semibold text-ink-900" data-pdf-value>{{ num(k.now) }}<span class="ml-1 text-[12.5px] font-normal text-ink-muted">{{ k.unit }}</span></p>
+          <p class="text-[11px] font-medium uppercase tracking-[.04em] text-ink-muted" data-pdf-label>{{ k.label }}</p>
+          <p class="mt-1 tabular-nums text-[22px] font-semibold text-ink-900" data-pdf-value>{{ num(k.now) }}<span class="ml-1 text-[12.5px] font-normal text-ink-muted">{{ k.unit }}</span></p>
           <p class="text-[12px] text-ink-muted" data-pdf-note>
             <template v-if="k.then !== null && beforeAt">{{ shortDay(beforeAt) }}: {{ num(k.then) }}{{ unitOf(k.unit) }} · <span :class="deltaClass(k.now!, k.then)">{{ k.now! - k.then > 0 ? '+' : '' }}{{ num(Math.round((k.now! - k.then) * 10) / 10) }}</span></template>
             <template v-else>{{ k.note }}</template>
@@ -225,7 +225,7 @@ const unitOf = (unit: string) => (unit === '°' ? '°' : ` ${unit}`)
           <li v-for="a in [...list].reverse()" :key="a.id" class="flex items-start gap-2.5 px-3 py-2.5" data-cy="squat-row">
             <input type="checkbox" class="mt-1" :checked="picked.includes(a.id)" :aria-label="t(`Show ${day(a.taken_at)}`, `Ver ${day(a.taken_at)}`)" @change="toggle(a.id)" />
             <div class="min-w-0 flex-1">
-              <p class="text-[13.5px] font-semibold text-ink-900">{{ day(a.taken_at) }}</p>
+              <p class="text-[13.5px] font-normal text-ink-900">{{ day(a.taken_at) }}</p>
               <p class="text-[12px] text-ink-muted">{{ [a.team_members?.full_name, t(`${Object.keys(a.views).length} photos`, `${Object.keys(a.views).length} fotos`)].filter(Boolean).join(' · ') }}</p>
               <p v-if="a.notes" class="mt-0.5 text-[12px] text-ink-700">{{ a.notes }}</p>
             </div>
@@ -235,11 +235,11 @@ const unitOf = (unit: string) => (unit === '°' ? '°' : ` ${unit}`)
 
         <div class="flex flex-col gap-3 rounded-card border border-line bg-surface p-3.5">
           <div class="flex flex-wrap items-center gap-2">
-            <p class="text-[13.5px] font-semibold text-ink-900">{{ earlier ? t(`${day(earlier.taken_at)} vs ${day(latest!.taken_at)} · bottom`, `${day(earlier.taken_at)} frente a ${day(latest!.taken_at)} · abajo`) : latest ? t(`${day(latest.taken_at)} · standing and bottom`, `${day(latest.taken_at)} · arriba y abajo`) : '' }}</p>
+            <p class="text-[13.5px] font-normal text-ink-900">{{ earlier ? t(`${day(earlier.taken_at)} vs ${day(latest!.taken_at)} · bottom`, `${day(earlier.taken_at)} frente a ${day(latest!.taken_at)} · abajo`) : latest ? t(`${day(latest.taken_at)} · standing and bottom`, `${day(latest.taken_at)} · arriba y abajo`) : '' }}</p>
             <span class="flex-1" />
             <label class="flex items-center gap-1.5 text-[12.5px] text-ink-700"><input v-model="showValues" type="checkbox" data-cy="squat-values" />{{ t('Values on the photo', 'Valores en la foto') }}</label>
             <div v-if="planes.length > 1" class="inline-flex overflow-hidden rounded-ctl border border-line-control" role="group" :aria-label="t('Angle', 'Ángulo')">
-              <button v-for="p in planes" :key="p" type="button" class="h-8 px-3 text-[12.5px] font-semibold touch:h-11" :class="plane === p ? 'bg-brand-tint text-brand-text' : 'bg-surface text-ink-700'" :aria-pressed="plane === p" :data-cy="`squat-plane-${p}`" @click="plane = p">{{ p === 'front' ? t('Front', 'Frente') : t('Side', 'Lado') }}</button>
+              <button v-for="p in planes" :key="p" type="button" class="h-8 px-3 text-[12.5px] font-normal touch:h-11" :class="plane === p ? 'bg-brand-tint text-brand-text' : 'bg-surface text-ink-700'" :aria-pressed="plane === p" :data-cy="`squat-plane-${p}`" @click="plane = p">{{ p === 'front' ? t('Front', 'Frente') : t('Side', 'Lado') }}</button>
             </div>
           </div>
           <div class="grid gap-3" :class="photos.length > 1 ? 'grid-cols-2' : 'grid-cols-1 max-w-[360px]'">
@@ -252,17 +252,17 @@ const unitOf = (unit: string) => (unit === '°' ? '°' : ` ${unit}`)
 
           <div class="grid grid-cols-1 gap-x-6 gap-y-3 border-t border-line-divider pt-3 md:grid-cols-2">
             <table v-for="(rows, i) in [frontRows, sideRows].filter((r) => r.length)" :key="i" class="w-full border-collapse text-[13px]" :data-cy="i === 0 && frontRows.length ? 'squat-table-front' : 'squat-table-side'">
-              <caption class="mb-1 text-left text-[13.5px] font-semibold text-ink-900">{{ rows === frontRows ? (earlier ? t('From the front · bottom', 'De frente · abajo') : t('From the front', 'De frente')) : earlier ? t('From the side · bottom', 'De lado · abajo') : t('From the side', 'De lado') }}</caption>
+              <caption class="mb-1 text-left text-[13.5px] font-normal text-ink-900">{{ rows === frontRows ? (earlier ? t('From the front · bottom', 'De frente · abajo') : t('From the front', 'De frente')) : earlier ? t('From the side · bottom', 'De lado · abajo') : t('From the side', 'De lado') }}</caption>
               <thead>
                 <tr class="border-b border-line text-[11px] uppercase tracking-[.05em] text-ink-muted">
-                  <th scope="col" class="py-1.5 text-left font-[640]">{{ t('Measure', 'Medida') }}</th>
-                  <th v-for="c in tableCols" :key="c" scope="col" class="py-1.5 text-right font-[640]">{{ c }}</th>
+                  <th scope="col" class="py-1.5 text-left font-normal">{{ t('Measure', 'Medida') }}</th>
+                  <th v-for="c in tableCols" :key="c" scope="col" class="py-1.5 text-right font-normal">{{ c }}</th>
                 </tr>
               </thead>
               <tbody>
                 <tr v-for="r in rows" :key="r.label" class="border-b border-line-row">
                   <td class="py-1.5 text-ink-700">{{ r.label }}</td>
-                  <td v-for="(x, j) in r.values" :key="j" class="py-1.5 text-right font-mono text-[12.5px] text-ink-900">{{ cell(x, r.unit) }}</td>
+                  <td v-for="(x, j) in r.values" :key="j" class="py-1.5 text-right tabular-nums text-[12.5px] text-ink-900">{{ cell(x, r.unit) }}</td>
                 </tr>
               </tbody>
             </table>
@@ -282,14 +282,14 @@ const unitOf = (unit: string) => (unit === '°' ? '°' : ` ${unit}`)
         <div class="flex flex-wrap items-center gap-2.5">
           <h4 class="flex-1 text-[14px] font-semibold text-ink-900">{{ t('Progress', 'Evolución') }}</h4>
           <div class="flex flex-wrap gap-1.5" role="group" :aria-label="t('Measurement', 'Medida')">
-            <button v-for="m in trendMetrics" :key="m.key" type="button" class="h-9 rounded-pill border px-3 text-[13px] font-semibold touch:h-11" :class="trendKey === m.key ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700'" :aria-pressed="trendKey === m.key" :data-cy="`squat-trend-${m.key}`" @click="trendKey = m.key">{{ t(m.label.en, m.label.es) }}</button>
+            <button v-for="m in trendMetrics" :key="m.key" type="button" class="h-9 rounded-pill border px-3 text-[13px] font-normal touch:h-11" :class="trendKey === m.key ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700'" :aria-pressed="trendKey === m.key" :data-cy="`squat-trend-${m.key}`" @click="trendKey = m.key">{{ t(m.label.en, m.label.es) }}</button>
           </div>
         </div>
         <div class="flex flex-wrap items-stretch gap-4">
           <svg :viewBox="`0 0 ${W} ${TH}`" class="block h-auto min-w-0 flex-[999_1_520px]" role="img" :aria-label="t(`${trendLabel}: from ${num(chart.first.value)} to ${num(chart.last.value)}${unitOf(trendMetric.unit)}`, `${trendLabel}: de ${num(chart.first.value)} a ${num(chart.last.value)}${unitOf(trendMetric.unit)}`)" data-cy="squat-trend">
             <g v-for="g in chart.ticks" :key="g.value">
               <line x1="44" :x2="W - 24" :y1="g.y" :y2="g.y" class="stroke-line" stroke-width="1" />
-              <text x="36" :y="g.y + 4" text-anchor="end" class="fill-ink-faint font-mono" font-size="11">{{ num(g.value) }}</text>
+              <text x="36" :y="g.y + 4" text-anchor="end" class="fill-ink-faint tabular-nums" font-size="11">{{ num(g.value) }}</text>
             </g>
             <template v-if="trendMetric.idealLabel">
               <line x1="44" :x2="W - 24" :y1="chart.idealY" :y2="chart.idealY" class="stroke-success-text" stroke-width="1.5" stroke-dasharray="6 5" />
@@ -298,14 +298,14 @@ const unitOf = (unit: string) => (unit === '°' ? '°' : ` ${unit}`)
             <polyline :points="chart.line" fill="none" class="stroke-brand" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
             <g v-for="(p, i) in chart.points" :key="p.takenAt">
               <circle :cx="p.x" :cy="p.y" r="5.5" class="fill-surface stroke-brand" stroke-width="2.5" />
-              <text :x="p.x" :y="p.y - 12" text-anchor="middle" class="font-mono" :class="i === chart.points.length - 1 ? 'fill-ink-900' : 'fill-ink-700'" font-size="12" font-weight="600">{{ num(p.value) }}</text>
+              <text :x="p.x" :y="p.y - 12" text-anchor="middle" class="tabular-nums" :class="i === chart.points.length - 1 ? 'fill-ink-900' : 'fill-ink-700'" font-size="12" font-weight="600">{{ num(p.value) }}</text>
               <text :x="p.x" :y="TH - 10" text-anchor="middle" class="fill-ink-muted" font-size="11.5">{{ shortDay(p.takenAt) }}</text>
             </g>
           </svg>
           <aside class="flex flex-[1_1_220px] flex-col gap-2.5">
             <div v-if="chart.summary" class="rounded-ctl border p-3.5" :class="chart.summary.better === true ? 'border-success-border bg-success-bg' : chart.summary.better === false ? 'border-warning-border bg-warning-bg' : 'border-line bg-surface-subtle'" data-cy="squat-trend-summary">
-              <p class="text-[11px] font-[640] uppercase tracking-[.05em] text-ink-700">{{ t(`Since ${shortDay(chart.first.takenAt)}`, `Desde el ${shortDay(chart.first.takenAt)}`) }}</p>
-              <p class="mt-1 font-mono text-[24px] font-semibold text-ink-900">{{ chart.summary.delta > 0 ? '+' : chart.summary.delta < 0 ? '−' : '' }}{{ num(Math.abs(chart.summary.delta)) }}{{ unitOf(trendMetric.unit) }}</p>
+              <p class="text-[11px] font-medium uppercase tracking-[.05em] text-ink-700">{{ t(`Since ${shortDay(chart.first.takenAt)}`, `Desde el ${shortDay(chart.first.takenAt)}`) }}</p>
+              <p class="mt-1 tabular-nums text-[24px] font-semibold text-ink-900">{{ chart.summary.delta > 0 ? '+' : chart.summary.delta < 0 ? '−' : '' }}{{ num(Math.abs(chart.summary.delta)) }}{{ unitOf(trendMetric.unit) }}</p>
             </div>
             <p class="rounded-ctl border border-line p-3 text-[12.5px] leading-relaxed text-ink-700">{{ t(trendMetric.help.en, trendMetric.help.es) }}</p>
           </aside>

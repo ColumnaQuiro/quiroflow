@@ -103,7 +103,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
         :to="item.to"
         :data-cy="`bottom-nav-tab`"
         :data-to="item.to"
-        class="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-ctlSm text-[11px] font-semibold"
+        class="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-ctlSm text-[11px] font-normal"
         :class="isActive(item.to, item.exact) && !open ? 'bg-brand-tint text-brand-text' : 'text-ink-muted active:bg-surface-subtle'"
         :aria-current="isActive(item.to, item.exact) ? 'page' : undefined"
       >
@@ -111,7 +111,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
           <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" :stroke-width="isActive(item.to, item.exact) ? 1.9 : 1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="item.icon" /></svg>
           <span
             v-if="tabCount(item) > 0"
-            class="absolute -right-2.5 -top-1.5 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-brand px-1 font-mono text-[11px] font-semibold leading-none text-brand-on"
+            class="absolute -right-2.5 -top-1.5 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-brand px-1 tabular-nums text-[11px] font-normal leading-none text-brand-on"
             data-cy="bottom-nav-badge"
           >{{ tabCount(item) > 99 ? '99+' : tabCount(item) }}</span>
         </span>
@@ -121,7 +121,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
       <button
         type="button"
         data-cy="bottom-nav-more"
-        class="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-ctlSm text-[11px] font-semibold"
+        class="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-ctlSm text-[11px] font-normal"
         :class="open || !tabActive ? 'bg-brand-tint text-brand-text' : 'text-ink-muted active:bg-surface-subtle'"
         :aria-expanded="open"
         aria-controls="app-more-sheet"
@@ -150,7 +150,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
       >
         <div class="flex justify-center pt-2" aria-hidden="true"><span class="h-1 w-9 rounded-full bg-line-controlHover" /></div>
         <div class="flex items-center justify-between pl-4 pr-2">
-          <h2 class="text-[16px] font-[640] tracking-tightTitle text-ink-900">{{ t('More', 'Más') }}</h2>
+          <h2 class="text-[16px] font-semibold tracking-tightTitle text-ink-900">{{ t('More', 'Más') }}</h2>
           <button
             type="button"
             data-autofocus
@@ -163,9 +163,9 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
         </div>
         <nav :aria-label="t('All sections', 'Todas las secciones')" class="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto px-4 pb-4">
           <template v-for="group in moreGroups" :key="group.id">
-            <h3 class="mt-1 flex h-[26px] items-center gap-[7px] px-0.5 text-[11px] font-[640] uppercase tracking-[.07em]" :class="group.tier ? 'text-brand-text' : 'text-ink-faint'">
+            <h3 class="mt-1 flex h-[26px] items-center gap-[7px] px-0.5 text-[11px] font-semibold uppercase tracking-[.07em]" :class="group.tier ? 'text-brand-text' : 'text-ink-faint'">
               {{ group.label }}
-              <span v-if="group.tier" class="rounded-pill bg-brand px-1.5 py-px text-[11px] font-bold uppercase leading-none tracking-[.06em] text-surface">{{ group.tier }}</span>
+              <span v-if="group.tier" class="rounded-pill bg-brand px-1.5 py-px text-[11px] font-semibold uppercase leading-none tracking-[.06em] text-surface">{{ group.tier }}</span>
             </h3>
             <div class="grid grid-cols-2 gap-1.5">
               <NuxtLink
@@ -174,7 +174,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
                 :to="item.to"
                 data-cy="more-item"
                 :data-to="item.to"
-                class="flex h-11 min-w-0 items-center gap-2 rounded-[9px] border px-2.5 text-[13px] font-medium"
+                class="flex h-11 min-w-0 items-center gap-2 rounded-[9px] border px-2.5 text-[13px] font-normal"
                 :class="isActive(item.to, item.exact) ? 'border-brand-tintBorder bg-brand-tint text-brand-text font-semibold' : 'border-line bg-surface text-ink-700'"
                 :aria-current="isActive(item.to, item.exact) ? 'page' : undefined"
               >
@@ -184,7 +184,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
                   <span v-if="moreBadge(item)!.tone === 'dot'" class="h-[5px] w-[5px] shrink-0 rounded-full bg-success-accent" :aria-label="moreBadge(item)!.text" />
                   <span
                     v-else
-                    class="shrink-0 rounded-pill px-1.5 py-px font-mono text-[11px] font-semibold"
+                    class="shrink-0 rounded-pill px-1.5 py-px tabular-nums text-[11px] font-normal"
                     :class="moreBadge(item)!.tone === 'brand' ? 'bg-brand text-brand-on' : 'bg-chip-bg text-ink-700'"
                   >{{ moreBadge(item)!.text }}</span>
                 </template>
@@ -192,13 +192,13 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
             </div>
           </template>
 
-          <h3 class="mt-1 flex h-[26px] items-center px-0.5 text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint">{{ t('Clinic', 'Clínica') }}</h3>
+          <h3 class="mt-1 flex h-[26px] items-center px-0.5 text-[11px] font-semibold uppercase tracking-[.07em] text-ink-faint">{{ t('Clinic', 'Clínica') }}</h3>
           <div class="grid grid-cols-2 gap-1.5">
             <NuxtLink
               v-if="can('settings_access')"
               :to="settingsTo"
               data-cy="more-settings"
-              class="flex h-11 min-w-0 items-center gap-2 rounded-[9px] border px-2.5 text-[13px] font-medium"
+              class="flex h-11 min-w-0 items-center gap-2 rounded-[9px] border px-2.5 text-[13px] font-normal"
               :class="isActive('/settings') ? 'border-brand-tintBorder bg-brand-tint text-brand-text font-semibold' : 'border-line bg-surface text-ink-700'"
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" class="shrink-0 text-ink-muted" aria-hidden="true"><path d="M4 7.5h9M17 7.5h3M4 16.5h3M11 16.5h9M13 7.5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0zM7 16.5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z" /></svg>
@@ -206,7 +206,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
             </NuxtLink>
             <button
               type="button"
-              class="flex h-11 min-w-0 items-center gap-2 rounded-[9px] border border-line bg-surface px-2.5 text-left text-[13px] font-medium text-ink-700"
+              class="flex h-11 min-w-0 items-center gap-2 rounded-[9px] border border-line bg-surface px-2.5 text-left text-[13px] font-normal text-ink-700"
               @click="(open = false), (referFriendsOpen = true)"
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-ink-muted" aria-hidden="true"><path d="M4.5 9h15v3.5h-15zM5.5 12.5V20h13v-7.5M12 9v11M12 9c-1.6-3.6-5.3-3.9-4.9-1.5.3 1.3 2.6 1.5 4.9 1.5zM12 9c1.6-3.6 5.3-3.9 4.9-1.5-.3 1.3-2.6 1.5-4.9 1.5z" /></svg>

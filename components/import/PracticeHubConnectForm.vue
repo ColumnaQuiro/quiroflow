@@ -46,10 +46,10 @@ const fieldId = useId()
       {{ t(`Using the saved connection · ${saved.baseUrl.replace(/^https?:\/\//, '')}`, `Con la conexión guardada · ${saved.baseUrl.replace(/^https?:\/\//, '')}`) }}
     </p>
     <div class="flex flex-wrap items-center gap-3">
-      <button type="button" class="rounded-md bg-brand px-4 py-2 text-sm font-medium text-brand-on hover:bg-brand-hover" data-cy="ph-use-saved-connection" @click="useSaved">
+      <button type="button" class="rounded-md bg-brand px-4 py-2 text-sm font-normal text-brand-on hover:bg-brand-hover" data-cy="ph-use-saved-connection" @click="useSaved">
         {{ t('Read from PracticeHub', 'Leer de PracticeHub') }}
       </button>
-      <button type="button" class="text-sm font-medium text-ink-600 hover:underline" @click="useAnotherKey = true">
+      <button type="button" class="text-sm font-normal text-ink-600 hover:underline" @click="useAnotherKey = true">
         {{ t('Use another key', 'Usar otra clave') }}
       </button>
     </div>
@@ -57,7 +57,7 @@ const fieldId = useId()
   </div>
   <form v-else class="space-y-4" @submit.prevent="submit">
     <div>
-      <label :for="`${fieldId}-baseUrl`" class="block text-sm font-medium text-ink-700">{{ t('PracticeHub URL', 'URL de PracticeHub') }}</label>
+      <label :for="`${fieldId}-baseUrl`" class="block text-sm font-normal text-ink-700">{{ t('PracticeHub URL', 'URL de PracticeHub') }}</label>
       <input :id="`${fieldId}-baseUrl`"
         v-model="baseUrl"
         type="text"
@@ -67,7 +67,7 @@ const fieldId = useId()
       />
     </div>
     <div>
-      <label :for="`${fieldId}-apiKey`" class="block text-sm font-medium text-ink-700">{{ t('Legacy API key', 'Clave de la Legacy API') }}</label>
+      <label :for="`${fieldId}-apiKey`" class="block text-sm font-normal text-ink-700">{{ t('Legacy API key', 'Clave de la Legacy API') }}</label>
       <input :id="`${fieldId}-apiKey`"
         v-model="apiKey"
         type="password"
@@ -79,7 +79,7 @@ const fieldId = useId()
       <p class="mt-1 text-xs text-ink-muted2">{{ t('Not saved: kept only until the page is reloaded. To save it for every step, use the Connection step.', 'No se guarda: se conserva solo hasta que se recargue la página. Para guardarla para todos los pasos, usa el paso Conexión.') }}</p>
     </div>
     <div>
-      <label :for="`${fieldId}-email`" class="block text-sm font-medium text-ink-700">{{ t('Your email', 'Tu correo electrónico') }}</label>
+      <label :for="`${fieldId}-email`" class="block text-sm font-normal text-ink-700">{{ t('Your email', 'Tu correo electrónico') }}</label>
       <input :id="`${fieldId}-email`"
         v-model="email"
         type="email"
@@ -88,7 +88,7 @@ const fieldId = useId()
       />
       <p class="mt-1 text-xs text-ink-muted2">{{ t("Sent as PracticeHub's required app identifier.", 'Se envía como identificador de aplicación requerido por PracticeHub.') }}</p>
     </div>
-    <button type="submit" class="rounded-md bg-brand px-4 py-2 text-sm font-medium text-brand-on hover:bg-brand-hover">
+    <button type="submit" class="rounded-md bg-brand px-4 py-2 text-sm font-normal text-brand-on hover:bg-brand-hover">
       {{ t('Connect', 'Conectar') }}
     </button>
   </form>

@@ -392,7 +392,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
   <div class="flex h-full min-h-0 min-w-0 flex-1 flex-col">
     <!-- Named for the patient, not "Patient", once they are loaded. -->
     <AppPageHeader :title="patient ? `${patient.first_name} ${patient.last_name ?? ''}`.trim() : t('Patient', 'Paciente')" back back-hidden-class="lg:hidden" lip="surface" @back="goBack">
-      <button v-if="patient && canEdit" type="button" class="h-9 shrink-0 rounded-ctl px-2 text-[14px] font-semibold text-brand-text" data-cy="patient-edit" @click="editOpen = true">{{ t('Edit', 'Editar') }}</button>
+      <button v-if="patient && canEdit" type="button" class="h-9 shrink-0 rounded-ctl px-2 text-[14px] font-normal text-brand-text" data-cy="patient-edit" @click="editOpen = true">{{ t('Edit', 'Editar') }}</button>
     </AppPageHeader>
 
     <p v-if="!patientLoading && !patient" class="flex flex-1 items-center justify-center px-6 text-center text-sm" :class="patientError ? 'text-danger-text' : 'text-ink-muted'">
@@ -411,9 +411,9 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
         </div>
         <div v-else-if="patient" class="flex items-center gap-3">
           <img v-if="photoUrl && !photoFailed" :src="photoUrl" alt="" class="h-14 w-14 shrink-0 rounded-full object-cover" @error="photoFailed = true" />
-          <span v-else class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-brand-tint text-[19px] font-bold text-brand-text">{{ initials }}</span>
+          <span v-else class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-brand-tint text-[19px] font-semibold text-brand-text">{{ initials }}</span>
           <div class="min-w-0 flex-1">
-            <h1 class="truncate text-[19px] font-bold text-ink-900" data-cy="patient-name">{{ fullName }}</h1>
+            <h1 class="truncate text-[19px] font-semibold text-ink-900" data-cy="patient-name">{{ fullName }}</h1>
             <p class="truncate text-[13px] text-ink-muted">{{ identityLine }}</p>
           </div>
         </div>
@@ -435,25 +435,25 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
 
         <!-- Call / WhatsApp / Book / Take payment, as round buttons -->
         <div v-if="patient && (actionCount > 0 || (showMoney && canTakePayments))" class="flex justify-around gap-2">
-          <a v-if="primaryNumber" :href="telHref(primaryNumber)" class="flex w-16 flex-col items-center gap-1.5 text-[12.5px] font-medium text-ink-700" data-cy="patient-call">
+          <a v-if="primaryNumber" :href="telHref(primaryNumber)" class="flex w-16 flex-col items-center gap-1.5 text-[12.5px] font-normal text-ink-700" data-cy="patient-call">
             <span class="flex h-12 w-12 items-center justify-center rounded-full border border-line-control bg-surface">
               <svg width="19" height="19" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M3.2 2h2.4l1.2 3-1.6 1a8 8 0 004.8 4.8l1-1.6 3 1.2v2.4A1.2 1.2 0 0112.8 14 10.8 10.8 0 012 3.2 1.2 1.2 0 013.2 2z" stroke-linejoin="round" /></svg>
             </span>
             {{ t('Call', 'Llamar') }}
           </a>
-          <button v-if="canWhatsApp" type="button" class="flex w-16 flex-col items-center gap-1.5 text-[12.5px] font-medium text-ink-700" data-cy="patient-whatsapp" @click="openWhatsApp">
+          <button v-if="canWhatsApp" type="button" class="flex w-16 flex-col items-center gap-1.5 text-[12.5px] font-normal text-ink-700" data-cy="patient-whatsapp" @click="openWhatsApp">
             <span class="flex h-12 w-12 items-center justify-center rounded-full border border-line-control bg-surface">
               <svg width="19" height="19" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2.5 13.5l.8-2.6A5.8 5.8 0 118 13.8a5.8 5.8 0 01-2.9-.8z" stroke-linejoin="round" /></svg>
             </span>
             WhatsApp
           </button>
-          <button v-if="canBook" type="button" class="flex w-16 flex-col items-center gap-1.5 text-[12.5px] font-semibold text-brand-text" data-cy="patient-book" @click="bookOpen = true">
+          <button v-if="canBook" type="button" class="flex w-16 flex-col items-center gap-1.5 text-[12.5px] font-normal text-brand-text" data-cy="patient-book" @click="bookOpen = true">
             <span class="flex h-12 w-12 items-center justify-center rounded-full bg-brand text-brand-on">
               <svg width="19" height="19" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2.5 3.5h11v10h-11zM2.5 6.6h11M5.6 2v2M10.4 2v2M8 8.4v3.4M6.3 10.1h3.4" /></svg>
             </span>
             {{ t('Book', 'Reservar') }}
           </button>
-          <button v-if="showMoney && canTakePayments" type="button" class="flex w-16 flex-col items-center gap-1.5 text-[12.5px] font-medium text-ink-700" data-cy="patient-charge" @click="moneyMode = 'pay'">
+          <button v-if="showMoney && canTakePayments" type="button" class="flex w-16 flex-col items-center gap-1.5 text-[12.5px] font-normal text-ink-700" data-cy="patient-charge" @click="moneyMode = 'pay'">
             <span class="flex h-12 w-12 items-center justify-center rounded-full border border-line-control bg-surface">
               <svg width="19" height="19" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2 4h12v8H2zM2 6.8h12M4.8 9.6h2.4" stroke-linejoin="round" /></svg>
             </span>
@@ -461,8 +461,8 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
           </button>
         </div>
 
-        <p v-if="bookedNotice" class="rounded-card border border-success-border bg-success-bg px-3 py-2 text-[13px] font-medium text-success-text" role="status" data-cy="patient-booked-notice">{{ bookedNotice }}</p>
-        <p v-if="moneyNotice" class="rounded-card border border-success-border bg-success-bg px-3 py-2 text-[13px] font-medium text-success-text" role="status" data-cy="patient-money-notice">{{ moneyNotice }}</p>
+        <p v-if="bookedNotice" class="rounded-card border border-success-border bg-success-bg px-3 py-2 text-[13px] font-normal text-success-text" role="status" data-cy="patient-booked-notice">{{ bookedNotice }}</p>
+        <p v-if="moneyNotice" class="rounded-card border border-success-border bg-success-bg px-3 py-2 text-[13px] font-normal text-success-text" role="status" data-cy="patient-money-notice">{{ moneyNotice }}</p>
       </div>
 
       <!-- The tabs: they stay at the top while the tab's content scrolls, and
@@ -478,7 +478,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
           :aria-controls="`patient-panel-${x.key}`"
           :tabindex="tab === x.key ? 0 : -1"
           class="h-11 flex-1 shrink-0 whitespace-nowrap px-2.5 text-[13.5px]"
-          :class="tab === x.key ? 'font-semibold text-ink-900 shadow-[inset_0_-2px_0_rgb(var(--color-brand))]' : 'font-medium text-ink-muted'"
+          :class="tab === x.key ? 'font-semibold text-ink-900 shadow-[inset_0_-2px_0_rgb(var(--color-brand))]' : 'font-normal text-ink-muted'"
           :data-cy="`patient-tab-${x.key}`"
           @click="setTab(x.key)"
         >
@@ -502,22 +502,22 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
                 <h2 class="text-[11px] font-semibold uppercase tracking-[.05em] text-ink-muted">{{ plan ? t('Care plan', 'Plan de cuidados') : t('Next visit', 'Próxima visita') }}</h2>
                 <span class="flex items-center gap-2">
                   <span v-if="plan" class="text-[12.5px] text-ink-muted2">{{ cadenceLabel(plan, t) }}</span>
-                  <button type="button" class="-my-2 flex h-9 items-center px-1 text-[12.5px] font-semibold text-brand-text" data-cy="patient-plan-edit" @click="planSheetOpen = true">{{ plan ? t('Edit', 'Editar') : t('+ Add plan', '+ Añadir plan') }}</button>
+                  <button type="button" class="-my-2 flex h-9 items-center px-1 text-[12.5px] font-normal text-brand-text" data-cy="patient-plan-edit" @click="planSheetOpen = true">{{ plan ? t('Edit', 'Editar') : t('+ Add plan', '+ Añadir plan') }}</button>
                 </span>
               </div>
               <!-- With calendar_scope 'own' the visits a colleague saw are not
                    readable here, so the count would come out short: "visit 2 of
                    12" on a plan half done. The plan's length instead, as the
                    visit screen does. -->
-              <p v-if="plan && ownDiaryOnly" class="mt-1 text-[14px] font-semibold text-ink-900" data-cy="patient-plan-progress">
+              <p v-if="plan && ownDiaryOnly" class="mt-1 text-[14px] font-normal text-ink-900" data-cy="patient-plan-progress">
                 {{ plan.total_visits === null ? t('No end', 'Sin fin') : t(`${plan.total_visits} visits`, `${plan.total_visits} visitas`) }}
               </p>
               <template v-else-if="plan && plan.total_visits === null">
-                <p class="mt-1 text-[14px] font-semibold text-ink-900 first-letter:uppercase" data-cy="patient-plan-progress">{{ openEndedPlanLabel(completedInPlan, plan.started_at, t) }}</p>
+                <p class="mt-1 text-[14px] font-medium text-ink-900 first-letter:uppercase" data-cy="patient-plan-progress">{{ openEndedPlanLabel(completedInPlan, plan.started_at, t) }}</p>
                 <PatientsPlanPeriods v-if="plan.started_at" :patient-id="patient!.id" :plan="plan" :time-zone="timeZone" />
               </template>
               <template v-else-if="plan && plan.total_visits !== null">
-                <p class="mt-1 text-[14px] font-semibold text-ink-900" data-cy="patient-plan-progress">
+                <p class="mt-1 text-[14px] font-normal text-ink-900" data-cy="patient-plan-progress">
                   {{ t('Visit', 'Visita') }} {{ Math.min(completedInPlan, plan.total_visits) }} {{ t('of', 'de') }} {{ plan.total_visits }}
                 </p>
                 <div class="mt-1.5 h-[7px] overflow-hidden rounded-full bg-brand-tint">
@@ -535,7 +535,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
               </p>
               <!-- The rest of what is booked ahead -->
               <template v-if="upcomingVisits.length > 1">
-                <button type="button" class="mt-1 text-[12.5px] font-semibold text-brand-text" :aria-expanded="upcomingOpen" data-cy="patient-upcoming-toggle" @click="upcomingOpen = !upcomingOpen">
+                <button type="button" class="mt-1 text-[12.5px] font-normal text-brand-text" :aria-expanded="upcomingOpen" data-cy="patient-upcoming-toggle" @click="upcomingOpen = !upcomingOpen">
                   {{ upcomingOpen ? t('Hide', 'Ocultar') : t(`${upcomingVisits.length - 1} more booked`, `${upcomingVisits.length - 1} más reservadas`) }}
                 </button>
                 <ul v-if="upcomingOpen" class="mt-1 space-y-1" data-cy="patient-upcoming">
@@ -547,7 +547,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
                   </li>
                 </ul>
               </template>
-              <button v-if="plan && canBook && !ownDiaryOnly && planUnbooked > 1" type="button" class="mt-2 flex h-10 w-full items-center justify-center rounded-ctl border border-brand bg-brand-tint text-[13px] font-semibold text-brand-text" data-cy="patient-book-plan" @click="openBookPlan">
+              <button v-if="plan && canBook && !ownDiaryOnly && planUnbooked > 1" type="button" class="mt-2 flex h-10 w-full items-center justify-center rounded-ctl border border-brand bg-brand-tint text-[13px] font-normal text-brand-text" data-cy="patient-book-plan" @click="openBookPlan">
                 {{ plan.total_visits === null ? t(`Book the next ${planUnbooked} visits`, `Reservar las próximas ${planUnbooked} visitas`) : t(`Book the plan's visits (${planUnbooked} left)`, `Reservar las visitas del plan (quedan ${planUnbooked})`) }}
               </button>
             </template>
@@ -561,15 +561,15 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
             </div>
             <div v-else class="grid grid-cols-2 gap-2">
               <button type="button" class="rounded-card border border-line bg-surface px-3.5 py-3 text-left shadow-card" data-cy="patient-summary-bonos" @click="setTab('money')">
-                <span class="mb-1 block text-[11px] font-semibold uppercase tracking-[.05em] text-ink-muted">{{ t('Bonos', 'Bonos') }}</span>
+                <span class="mb-1 block text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t('Bonos', 'Bonos') }}</span>
                 <UiSkeleton v-if="money.loading.value" class="h-4 w-24 rounded-ctlSm" />
-                <span v-else class="block text-[14px] font-semibold text-ink-900">{{ bonoSummary ? `${bonoSummary.left} ${bonoSummary.left === 1 ? t('session left', 'sesión') : t('sessions left', 'sesiones')}` : t('None active', 'Ninguno activo') }}</span>
+                <span v-else class="block text-[14px] font-normal text-ink-900">{{ bonoSummary ? `${bonoSummary.left} ${bonoSummary.left === 1 ? t('session left', 'sesión') : t('sessions left', 'sesiones')}` : t('None active', 'Ninguno activo') }}</span>
               </button>
               <button type="button" class="rounded-card border border-line bg-surface px-3.5 py-3 text-left shadow-card" data-cy="patient-summary-balance" @click="setTab('money')">
-                <span class="mb-1 block text-[11px] font-semibold uppercase tracking-[.05em] text-ink-muted">{{ t('Balance', 'Saldo') }}</span>
+                <span class="mb-1 block text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t('Balance', 'Saldo') }}</span>
                 <UiSkeleton v-if="money.loading.value" class="h-4 w-24 rounded-ctlSm" />
-                <span v-else-if="money.outstandingCents.value > 0" class="block text-[14px] font-semibold text-danger-text">{{ formatEur(money.outstandingCents.value) }} {{ t('due', 'pendiente') }}</span>
-                <span v-else class="block text-[14px] font-semibold text-success-text">{{ t('Up to date', 'Al día') }}</span>
+                <span v-else-if="money.outstandingCents.value > 0" class="block text-[14px] font-normal text-danger-text">{{ formatEur(money.outstandingCents.value) }} {{ t('due', 'pendiente') }}</span>
+                <span v-else class="block text-[14px] font-normal text-success-text">{{ t('Up to date', 'Al día') }}</span>
               </button>
             </div>
           </template>
@@ -599,7 +599,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
           <section v-if="patient" class="rounded-card border border-line bg-surface shadow-card px-3.5 py-3" data-cy="patient-clinical">
             <div class="flex items-center justify-between gap-2">
               <h2 class="text-[11px] font-semibold uppercase tracking-[.05em] text-ink-muted">{{ t('Clinical summary', 'Resumen clínico') }}</h2>
-              <button v-if="canEdit" type="button" class="-my-2 flex h-9 items-center px-1 text-[12.5px] font-semibold text-brand-text" data-cy="patient-clinical-edit" @click="editOpen = true">{{ hasClinical ? t('Edit', 'Editar') : t('+ Add', '+ Añadir') }}</button>
+              <button v-if="canEdit" type="button" class="-my-2 flex h-9 items-center px-1 text-[12.5px] font-normal text-brand-text" data-cy="patient-clinical-edit" @click="editOpen = true">{{ hasClinical ? t('Edit', 'Editar') : t('+ Add', '+ Añadir') }}</button>
             </div>
             <template v-if="hasClinical">
               <dl class="mt-1.5 space-y-1.5">
@@ -655,11 +655,11 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
                 <UiSkeleton class="mt-1.5 h-3 w-16 rounded-ctlSm" />
               </template>
               <template v-else-if="bonoSummary">
-                <p class="text-[14px] font-semibold text-ink-900" data-cy="patient-bonos">{{ bonoSummary.left }} {{ bonoSummary.left === 1 ? t('session left', 'sesión') : t('sessions left', 'sesiones') }}</p>
+                <p class="text-[14px] font-normal text-ink-900" data-cy="patient-bonos">{{ bonoSummary.left }} {{ bonoSummary.left === 1 ? t('session left', 'sesión') : t('sessions left', 'sesiones') }}</p>
                 <p class="truncate text-[12.5px] text-ink-muted2">{{ bonoSummary.sub }}</p>
               </template>
               <template v-else>
-                <p class="text-[14px] font-semibold text-ink-900" data-cy="patient-bonos">{{ t('None active', 'Ninguno activo') }}</p>
+                <p class="text-[14px] font-normal text-ink-900" data-cy="patient-bonos">{{ t('None active', 'Ninguno activo') }}</p>
               </template>
             </section>
             <section class="rounded-card border border-line bg-surface shadow-card px-3.5 py-3">
@@ -669,11 +669,11 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
                 <UiSkeleton class="mt-1.5 h-3 w-16 rounded-ctlSm" />
               </template>
               <template v-else-if="money.outstandingCents.value > 0">
-                <p class="text-[14px] font-semibold text-danger-text" data-cy="patient-balance">{{ formatEur(money.outstandingCents.value) }} {{ t('due', 'pendiente') }}</p>
+                <p class="text-[14px] font-normal text-danger-text" data-cy="patient-balance">{{ formatEur(money.outstandingCents.value) }} {{ t('due', 'pendiente') }}</p>
                 <p class="truncate text-[12.5px] text-ink-muted2">{{ t('Unpaid charges', 'Cargos sin pagar') }}</p>
               </template>
               <template v-else>
-                <p class="text-[14px] font-semibold text-success-text" data-cy="patient-balance">{{ t('Up to date', 'Al día') }}</p>
+                <p class="text-[14px] font-normal text-success-text" data-cy="patient-balance">{{ t('Up to date', 'Al día') }}</p>
                 <p class="truncate text-[12.5px] text-ink-muted2">
                   {{ money.availableCents.value > 0 ? `${formatEur(money.availableCents.value)} ${t('available', 'disponible')}` : `${formatEur(0)} ${t('due', 'pendiente')}` }}
                 </p>
@@ -693,7 +693,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
             <div class="flex items-center justify-between gap-2">
               <h2 class="text-[11px] font-semibold uppercase tracking-[.05em] text-ink-muted">{{ t('Forms', 'Formularios') }}</h2>
               <!-- Hand the iPad to the patient to fill in and sign their forms -->
-              <button type="button" class="tap-target inline-flex h-7 items-center gap-1 rounded-pill bg-brand-tint px-2.5 text-[12px] font-semibold text-brand-text" data-cy="patient-reception" @click="receptionOpen = true">
+              <button type="button" class="tap-target inline-flex h-7 items-center gap-1 rounded-pill bg-brand-tint px-2.5 text-[12px] font-normal text-brand-text" data-cy="patient-reception" @click="receptionOpen = true">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20c4-1 5-7 9-11l3 3c-4 4-10 5-11 9" /><path d="M14 8l2-2 2 2-2 2" /></svg>
                 {{ t('Sign at reception', 'Firmar en recepción') }}
               </button>
@@ -707,17 +707,17 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
             <ul v-else class="mt-1.5 space-y-1.5">
               <li v-for="d in docs" :key="d.id" class="flex items-center justify-between gap-2">
                 <button type="button" class="min-w-0 truncate text-left text-[13.5px] text-ink-900 underline-offset-2 active:underline" data-cy="patient-form-open" @click="viewDocId = d.id">{{ d.title }}</button>
-                <span v-if="d.completed_at" class="inline-flex h-6 shrink-0 items-center rounded-pill bg-success-bg px-2.5 text-[11.5px] font-semibold text-success-text">{{ t('Signed', 'Firmado') }}</span>
+                <span v-if="d.completed_at" class="inline-flex h-6 shrink-0 items-center rounded-pill bg-success-bg px-2.5 text-[11.5px] font-normal text-success-text">{{ t('Signed', 'Firmado') }}</span>
                 <button
                   v-else-if="canContact && docSendDigits && d.public_token"
                   type="button"
-                  class="tap-target inline-flex h-7 shrink-0 items-center rounded-pill bg-warning-bg px-2.5 text-[11.5px] font-semibold text-warning-text"
+                  class="tap-target inline-flex h-7 shrink-0 items-center rounded-pill bg-warning-bg px-2.5 text-[11.5px] font-normal text-warning-text"
                   data-cy="patient-form-send"
                   @click="sendDoc(d)"
                 >
                   {{ t('Not signed · Send', 'Sin firmar · Enviar') }}
                 </button>
-                <span v-else class="inline-flex h-6 shrink-0 items-center rounded-pill bg-warning-bg px-2.5 text-[11.5px] font-semibold text-warning-text">{{ t('Not signed', 'Sin firmar') }}</span>
+                <span v-else class="inline-flex h-6 shrink-0 items-center rounded-pill bg-warning-bg px-2.5 text-[11.5px] font-normal text-warning-text">{{ t('Not signed', 'Sin firmar') }}</span>
               </li>
             </ul>
           </section>

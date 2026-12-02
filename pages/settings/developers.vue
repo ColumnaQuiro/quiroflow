@@ -93,7 +93,7 @@ const curlExample = `curl "${API_BASE_URL}/appointments?starts_at=gte:2026-03-01
 <template>
   <div class="flex h-full flex-col">
     <PageHeader :title="t('API & Tokens', 'API y tokens')">
-      <a :href="DEV_PORTAL_ORIGIN" target="_blank" rel="noopener" class="inline-flex h-9 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] font-medium text-ink-500 hover:border-line-controlHover touch:h-11">
+      <a :href="DEV_PORTAL_ORIGIN" target="_blank" rel="noopener" class="inline-flex h-9 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] font-normal text-ink-500 hover:border-line-controlHover touch:h-11">
         {{ t('API docs', 'Documentación') }} ↗
       </a>
       <UiBtn variant="primary" data-cy="token-new" @click="panelOpen = true">{{ t('New token', 'Nuevo token') }}</UiBtn>
@@ -117,7 +117,7 @@ const curlExample = `curl "${API_BASE_URL}/appointments?starts_at=gte:2026-03-01
           </section>
 
           <section aria-labelledby="h-tokens" class="overflow-hidden rounded-card border border-line bg-surface">
-            <h2 id="h-tokens" class="px-[18px] pb-2.5 pt-4 text-[16px] font-bold text-ink-900">{{ t('Tokens', 'Tokens') }}<span v-if="!loading"> · {{ tokens.length }}</span></h2>
+            <h2 id="h-tokens" class="px-[18px] pb-2.5 pt-4 text-[16px] font-semibold text-ink-900">{{ t('Tokens', 'Tokens') }}<span v-if="!loading"> · {{ tokens.length }}</span></h2>
             <div v-if="loading" class="flex flex-col gap-2 border-t border-line-row p-[18px]">
               <UiSkeleton v-for="i in 2" :key="i" class="h-4 w-full max-w-md rounded-ctlSm" />
             </div>
@@ -125,11 +125,11 @@ const curlExample = `curl "${API_BASE_URL}/appointments?starts_at=gte:2026-03-01
             <div v-else class="overflow-x-auto">
               <table class="w-full min-w-[640px] border-collapse">
                 <thead>
-                  <tr class="border-y border-line text-left text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint">
-                    <th class="py-2 pl-[18px] pr-3.5 font-semibold">{{ t('Name', 'Nombre') }}</th>
-                    <th class="px-3.5 py-2 font-semibold">{{ t('Can', 'Puede') }}</th>
-                    <th class="px-3.5 py-2 font-semibold">{{ t('Last used', 'Último uso') }}</th>
-                    <th class="px-3.5 py-2 font-semibold">{{ t('Expires', 'Caduca') }}</th>
+                  <tr class="border-y border-line text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">
+                    <th class="py-2 pl-[18px] pr-3.5 font-normal">{{ t('Name', 'Nombre') }}</th>
+                    <th class="px-3.5 py-2 font-normal">{{ t('Can', 'Puede') }}</th>
+                    <th class="px-3.5 py-2 font-normal">{{ t('Last used', 'Último uso') }}</th>
+                    <th class="px-3.5 py-2 font-normal">{{ t('Expires', 'Caduca') }}</th>
                     <th class="py-2 pr-[18px]"><span class="sr-only">{{ t('Actions', 'Acciones') }}</span></th>
                   </tr>
                 </thead>
@@ -138,7 +138,7 @@ const curlExample = `curl "${API_BASE_URL}/appointments?starts_at=gte:2026-03-01
                     <td class="py-2.5 pl-[18px] pr-3.5">
                       <div class="flex flex-col gap-0.5">
                         <strong class="text-[14px] font-semibold text-ink-900">{{ tk.name }}</strong>
-                        <span class="font-mono text-[12px] text-ink-muted">{{ tk.token_prefix }}…</span>
+                        <span class="tabular-nums text-[12px] text-ink-muted">{{ tk.token_prefix }}…</span>
                         <span v-if="tk.app_name" class="text-[12px] text-ink-muted">{{ tk.app_name }}<template v-if="tk.app_contact"> · {{ tk.app_contact }}</template></span>
                       </div>
                     </td>
@@ -164,7 +164,7 @@ const curlExample = `curl "${API_BASE_URL}/appointments?starts_at=gte:2026-03-01
           <section aria-labelledby="h-activity" class="overflow-hidden rounded-card border border-line bg-surface">
             <div class="flex items-start gap-4 px-[18px] pb-2.5 pt-4">
               <div class="flex-1">
-                <h2 id="h-activity" class="text-[16px] font-bold text-ink-900">{{ t('Recent requests', 'Solicitudes recientes') }}</h2>
+                <h2 id="h-activity" class="text-[16px] font-semibold text-ink-900">{{ t('Recent requests', 'Solicitudes recientes') }}</h2>
                 <p class="mt-1 text-[13px] text-ink-muted">{{ t("The last 30 calls made with this clinic's tokens.", 'Las últimas 30 llamadas hechas con los tokens de esta clínica.') }}</p>
               </div>
               <UiBtn size="sm" @click="loadLogs">{{ t('Refresh', 'Actualizar') }}</UiBtn>
@@ -176,11 +176,11 @@ const curlExample = `curl "${API_BASE_URL}/appointments?starts_at=gte:2026-03-01
             <div v-else class="overflow-x-auto">
               <table class="w-full min-w-[640px] border-collapse">
                 <thead>
-                  <tr class="border-y border-line text-left text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint">
-                    <th class="py-2 pl-[18px] pr-3.5 font-semibold">{{ t('When', 'Cuándo') }}</th>
-                    <th class="px-3.5 py-2 font-semibold">{{ t('Request', 'Solicitud') }}</th>
-                    <th class="px-3.5 py-2 font-semibold">{{ t('Result', 'Resultado') }}</th>
-                    <th class="py-2 pl-3.5 pr-[18px] font-semibold">{{ t('Token', 'Token') }}</th>
+                  <tr class="border-y border-line text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">
+                    <th class="py-2 pl-[18px] pr-3.5 font-normal">{{ t('When', 'Cuándo') }}</th>
+                    <th class="px-3.5 py-2 font-normal">{{ t('Request', 'Solicitud') }}</th>
+                    <th class="px-3.5 py-2 font-normal">{{ t('Result', 'Resultado') }}</th>
+                    <th class="py-2 pl-3.5 pr-[18px] font-normal">{{ t('Token', 'Token') }}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -202,7 +202,7 @@ const curlExample = `curl "${API_BASE_URL}/appointments?starts_at=gte:2026-03-01
           </section>
 
           <details class="overflow-hidden rounded-card border border-line bg-surface" :open="!loading && tokens.length === 0">
-            <summary class="cursor-pointer px-[18px] py-3.5 text-[14px] font-semibold text-ink-700 hover:bg-surface-subtle">{{ t('Quick start', 'Inicio rápido') }}</summary>
+            <summary class="cursor-pointer px-[18px] py-3.5 text-[14px] font-normal text-ink-700 hover:bg-surface-subtle">{{ t('Quick start', 'Inicio rápido') }}</summary>
             <div class="flex flex-col gap-2.5 px-[18px] pb-4 text-[13px] leading-snug text-ink-700">
               <p>{{ t('Send the token as a bearer header. The base URL is the same for every clinic; the token decides which one you act for.', 'Envía el token en la cabecera Authorization. La URL base es la misma para todas las clínicas; el token decide en nombre de cuál actúas.') }}</p>
               <pre class="overflow-x-auto rounded-ctl bg-[rgb(21,23,30)] p-3 text-[12px] text-[rgb(236,238,243)]"><code>{{ curlExample }}</code></pre>

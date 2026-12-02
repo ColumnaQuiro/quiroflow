@@ -155,13 +155,13 @@ async function setActive(c: Cover, value: boolean) {
 }
 
 const input = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-brand focus:outline-none'
-const label = 'block text-[12px] font-medium text-ink-700'
+const label = 'block text-[12px] font-normal text-ink-700'
 </script>
 
 <template>
   <section v-if="visible" aria-labelledby="third-parties-h" class="rounded-card border border-line bg-surface p-4 shadow-card" data-cy="patient-third-parties">
     <div class="flex items-center justify-between gap-2">
-      <h3 id="third-parties-h" class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted2">{{ t('Third parties', 'Terceros') }}</h3>
+      <h3 id="third-parties-h" class="text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted2">{{ t('Third parties', 'Terceros') }}</h3>
       <UiBtn v-if="canEdit && !draft && activeThirdParties.length" size="sm" data-cy="patient-tp-add" @click="edit(null)">{{ t('Add cover', 'Añadir cobertura') }}</UiBtn>
     </div>
 
@@ -181,13 +181,13 @@ const label = 'block text-[12px] font-medium text-ink-700'
           <span v-if="c.valid_until" class="text-[12.5px] text-ink-muted">{{ t('until', 'hasta') }} {{ formatShortDateYear(`${c.valid_until}T00:00:00`) }}</span>
           <span class="flex-1" />
           <template v-if="canEdit">
-            <button type="button" class="text-[12px] font-medium text-brand-text hover:text-brand-hover" @click="edit(c)">{{ t('Edit', 'Editar') }}</button>
-            <button type="button" class="text-[12px] font-medium text-ink-muted hover:text-ink-900" @click="setActive(c, !c.active)">
+            <button type="button" class="text-[12px] font-normal text-brand-text hover:text-brand-hover" @click="edit(c)">{{ t('Edit', 'Editar') }}</button>
+            <button type="button" class="text-[12px] font-normal text-ink-muted hover:text-ink-900" @click="setActive(c, !c.active)">
               {{ c.active ? t('End', 'Finalizar') : t('Reopen', 'Reabrir') }}
             </button>
           </template>
         </div>
-        <p v-for="w in warningsFor(c)" :key="w" class="mt-1 rounded-ctl bg-warning-bg px-2 py-1 text-[12.5px] font-medium text-warning-text" data-cy="patient-tp-warning">{{ w }}</p>
+        <p v-for="w in warningsFor(c)" :key="w" class="mt-1 rounded-ctl bg-warning-bg px-2 py-1 text-[12.5px] font-normal text-warning-text" data-cy="patient-tp-warning">{{ w }}</p>
       </li>
     </ul>
 
@@ -230,7 +230,7 @@ const label = 'block text-[12px] font-medium text-ink-700'
     <div v-if="owedByThirdParty.length" class="mt-3 border-t border-line-divider pt-2" data-cy="patient-tp-owed">
       <p v-for="o in owedByThirdParty" :key="o.id" class="flex items-center justify-between text-[13px]">
         <span class="text-ink-700">{{ t(`Owed by ${o.name}`, `Pendiente de ${o.name}`) }}</span>
-        <span class="font-mono font-medium text-ink-900">{{ formatEur(o.cents) }}</span>
+        <span class="tabular-nums font-normal text-ink-900">{{ formatEur(o.cents) }}</span>
       </p>
       <p class="mt-0.5 text-[12px] text-ink-muted2">{{ t("The third party's debt, not the patient's.", 'Deuda del tercero, no del paciente.') }}</p>
     </div>

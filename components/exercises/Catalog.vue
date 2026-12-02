@@ -54,13 +54,13 @@ async function addProgram(slug: string) {
   emit('changed')
 }
 
-const chip = 'h-8 touch:h-10 shrink-0 rounded-ctl border px-3 text-[13px] font-medium'
+const chip = 'h-8 touch:h-10 shrink-0 rounded-ctl border px-3 text-[13px] font-normal'
 </script>
 
 <template>
   <section aria-labelledby="h-catalog" class="overflow-hidden rounded-card border border-line bg-surface" data-cy="exercise-catalog">
     <div class="px-[18px] pb-3 pt-4">
-      <h2 id="h-catalog" class="text-[16px] font-bold text-ink-900">{{ t('QuiroFlow catalogue', 'Catálogo de QuiroFlow') }}</h2>
+      <h2 id="h-catalog" class="text-[16px] font-semibold text-ink-900">{{ t('QuiroFlow catalogue', 'Catálogo de QuiroFlow') }}</h2>
       <p class="mt-1 text-[13px] text-ink-muted">
         {{ t('Ready-made exercises with a demonstration video. Adding one puts a copy in your library, which you can then edit like any other.', 'Ejercicios ya preparados, con vídeo de demostración. Al añadir uno se guarda una copia en tu biblioteca, que puedes editar como cualquier otro.') }}
       </p>

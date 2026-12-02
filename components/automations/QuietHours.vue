@@ -48,7 +48,7 @@ const TIMES = Array.from({ length: 33 }, (_, i) => `${String(6 + Math.floor(i / 
           v-for="d in 7"
           :key="d"
           type="button"
-          class="h-8 rounded-pill border px-3 text-[12.5px] font-semibold capitalize touch:h-11"
+          class="h-8 rounded-pill border px-3 text-[12.5px] font-normal capitalize touch:h-11"
           :class="(quiet.days ?? []).includes(d) ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line bg-surface text-ink-muted'"
           :aria-pressed="(quiet.days ?? []).includes(d)"
           :data-test="`quiet-day-${d}`"

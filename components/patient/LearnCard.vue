@@ -40,7 +40,7 @@ const day = (iso: string) => new Date(iso).toLocaleDateString(t('en-GB', 'es-ES'
       <li v-for="i in items" :key="i.id">
         <NuxtLink :to="linkTo(i.id)" class="flex items-center gap-3 py-2.5" data-cy="patient-learn-item">
           <span class="min-w-0 flex-1">
-            <span class="block text-[15px] font-semibold text-ink-900">{{ learnTitleIn(i.learn_articles!, i.patients?.preferred_language) }}</span>
+            <span class="block text-[15px] font-normal text-ink-900">{{ learnTitleIn(i.learn_articles!, i.patients?.preferred_language) }}</span>
             <span class="block text-[12.5px] text-ink-muted">{{ [i.learn_articles!.video_url ? t('Video', 'Vídeo') : null, i.learn_articles!.minutes ? `${i.learn_articles!.minutes} min` : null, day(i.sent_at)].filter(Boolean).join(' · ') }}</span>
           </span>
           <UiPill v-if="!i.opened_at" tone="brand" data-cy="patient-learn-new">{{ t('New', 'Nueva') }}</UiPill>

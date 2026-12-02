@@ -132,12 +132,12 @@ async function apply() {
     </template>
 
     <div v-else-if="blockedByRead && (stage === 'idle' || stage === 'error') && readState" class="space-y-3 rounded-ctl border border-warning-border bg-warning-bg p-3 text-[13px] text-warning-text" data-cy="qc-read-unfinished">
-      <p class="font-medium">
+      <p class="font-normal">
         <template v-if="readState.total">{{ t(`The Quirocitas read has not finished: ${nf.format(readState.read)} of ${nf.format(readState.total)} patients read, cash ledger not yet.`, `La lectura de Quirocitas no ha terminado: ${nf.format(readState.read)} de ${nf.format(readState.total)} pacientes leídos, y la caja sin leer.`) }}</template>
         <template v-else>{{ t(`The Quirocitas read has not finished: ${nf.format(readState.read)} patients read, cash ledger not yet.`, `La lectura de Quirocitas no ha terminado: ${nf.format(readState.read)} pacientes leídos, y la caja sin leer.`) }}</template>
       </p>
       <p>{{ t('Importing now would leave out every patient not read yet, with all their visits. Go back to Read and press "Carry on reading": it picks up where it stopped, on the server.', 'Importar ahora dejaría fuera a todos los pacientes aún sin leer, con todas sus visitas. Vuelve a Leer y pulsa «Seguir leyendo»: sigue donde se quedó, en el servidor.') }}</p>
-      <button type="button" class="text-[12.5px] font-medium underline" data-cy="qc-import-partial" @click="partialChosen = true">
+      <button type="button" class="text-[12.5px] font-normal underline" data-cy="qc-import-partial" @click="partialChosen = true">
         {{ t('Import only what has been read', 'Importar solo lo leído') }}
       </button>
     </div>
@@ -147,7 +147,7 @@ async function apply() {
         <input v-model="quietUpcoming" type="checkbox" class="mt-0.5" data-cy="qc-quiet-upcoming" />
         <span>{{ t('Quirocitas is still sending reminders: do not send them from QuiroFlow for the upcoming visits imported now.', 'Quirocitas aún envía los recordatorios: no enviarlos desde QuiroFlow para las próximas visitas que se importan ahora.') }}</span>
       </label>
-      <button v-if="copy" type="button" class="rounded-md bg-brand px-4 py-2 text-sm font-medium text-brand-on hover:bg-brand-hover" data-cy="qc-prepare" @click="prepare">
+      <button v-if="copy" type="button" class="rounded-md bg-brand px-4 py-2 text-sm font-normal text-brand-on hover:bg-brand-hover" data-cy="qc-prepare" @click="prepare">
         {{ t('Prepare preview', 'Preparar vista previa') }}
       </button>
       <p v-if="error" class="text-sm text-danger-text">{{ error }}</p>

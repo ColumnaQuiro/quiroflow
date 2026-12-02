@@ -215,10 +215,10 @@ const statusPill = (s: SubscriptionRow): { tone: 'success' | 'warning' | 'neutra
 
     <div v-else-if="notConnected" class="rounded-ctl border border-line bg-surface-subtle px-4 py-3 text-[13.5px] text-ink-700" data-cy="stripe-not-connected">
       {{ t('Stripe is not connected yet.', 'Stripe aún no está conectado.') }}
-      <NuxtLink to="/settings/payments" class="font-semibold text-brand-text hover:underline">{{ t('Connect it in Settings › Payments', 'Conéctalo en Ajustes › Pagos') }}</NuxtLink>
+      <NuxtLink to="/settings/payments" class="font-normal text-brand-text hover:underline">{{ t('Connect it in Settings › Payments', 'Conéctalo en Ajustes › Pagos') }}</NuxtLink>
     </div>
 
-    <p v-else-if="loadError" class="text-[13px] font-semibold text-danger-text">{{ loadError }}</p>
+    <p v-else-if="loadError" class="text-[13px] font-normal text-danger-text">{{ loadError }}</p>
 
     <template v-else>
       <div class="rounded-ctl border border-line bg-surface-subtle px-3 py-2.5 text-[13px] leading-snug text-ink-700">
@@ -260,7 +260,7 @@ const statusPill = (s: SubscriptionRow): { tone: 'success' | 'warning' | 'neutra
             v-for="f in (['pending', 'linked', 'all'] as const)"
             :key="f"
             type="button"
-            class="rounded-pill border px-3 py-1 text-[12.5px] font-semibold"
+            class="rounded-pill border px-3 py-1 text-[12.5px] font-normal"
             :class="filter === f ? 'border-brand bg-brand-tint text-brand-text' : 'border-line text-ink-600 hover:bg-surface-subtle'"
             :data-cy="`stripe-filter-${f}`"
             @click="filter = f"
@@ -289,7 +289,7 @@ const statusPill = (s: SubscriptionRow): { tone: 'success' | 'warning' | 'neutra
             <div class="flex min-w-[220px] flex-1 flex-col gap-1">
               <template v-if="picking !== s.id">
                 <span v-if="s.linked && s.patient" class="text-[13.5px] text-ink-900">
-                  → <NuxtLink :to="`/patients/${s.patient.id}`" class="font-semibold hover:underline">{{ s.patient.name }}</NuxtLink>
+                  → <NuxtLink :to="`/patients/${s.patient.id}`" class="font-normal hover:underline">{{ s.patient.name }}</NuxtLink>
                   <UiPill tone="success" dot class="ml-1.5" data-cy="stripe-linked">{{ t('Imported', 'Importada') }}</UiPill>
                 </span>
                 <span v-else-if="!s.mapped" class="text-[13px] text-ink-muted">{{ t('Its price has no plan yet.', 'Su precio aún no tiene plan.') }}</span>
@@ -300,7 +300,7 @@ const statusPill = (s: SubscriptionRow): { tone: 'success' | 'warning' | 'neutra
                   → <strong>{{ s.choice.name }}</strong> <UiPill tone="neutral" class="ml-1.5">{{ t('chosen by hand', 'elegido a mano') }}</UiPill>
                 </span>
                 <span v-else-if="s.patient" class="text-[13.5px] text-ink-900">
-                  → <NuxtLink :to="`/patients/${s.patient.id}`" class="font-semibold hover:underline">{{ s.patient.name }}</NuxtLink>
+                  → <NuxtLink :to="`/patients/${s.patient.id}`" class="font-normal hover:underline">{{ s.patient.name }}</NuxtLink>
                   <UiPill :tone="s.suggestedLoosely ? 'warning' : 'neutral'" class="ml-1.5">{{ t('Suggested', 'Sugerida') }}: {{ suggestedLabel(s) }}</UiPill>
                 </span>
                 <span v-else class="text-[13px] text-ink-muted">
@@ -320,7 +320,7 @@ const statusPill = (s: SubscriptionRow): { tone: 'success' | 'warning' | 'neutra
                   {{ p.first_name }} {{ p.last_name }} <span class="text-ink-muted">{{ p.email }}</span>
                 </button>
                 <div class="flex gap-3">
-                  <button type="button" class="text-[12.5px] font-semibold text-brand-text hover:underline" data-cy="stripe-create-patient" @click="choose(s, 'new')">{{ t('Create a new patient', 'Crear un paciente nuevo') }}</button>
+                  <button type="button" class="text-[12.5px] font-normal text-brand-text hover:underline" data-cy="stripe-create-patient" @click="choose(s, 'new')">{{ t('Create a new patient', 'Crear un paciente nuevo') }}</button>
                   <button type="button" class="text-[12.5px] text-ink-600 hover:underline" @click="picking = null">{{ t('Cancel', 'Cancelar') }}</button>
                 </div>
               </div>

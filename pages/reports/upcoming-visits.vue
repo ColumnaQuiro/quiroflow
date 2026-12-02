@@ -151,22 +151,22 @@ const pdfRoot = ref<HTMLElement | null>(null)
         <UiBtn size="sm" class="touch:h-11 touch:w-11" :aria-label="t('Previous month', 'Mes anterior')" @click="monthOffset--"><UiChevron dir="left" /></UiBtn>
         <!-- A floor on the width, so the arrows stay put while the month's
         name changes length under them. -->
-        <span class="min-w-[8.5rem] text-center text-[13px] font-medium capitalize text-ink-700">{{ monthLabel }}</span>
+        <span class="min-w-[8.5rem] text-center text-[13px] font-normal capitalize text-ink-700">{{ monthLabel }}</span>
         <UiBtn size="sm" class="touch:h-11 touch:w-11" :aria-label="t('Next month', 'Mes siguiente')" @click="monthOffset++"><UiChevron dir="right" /></UiBtn>
         <UiBtn v-if="monthOffset !== 0" variant="ghost" size="sm" class="touch:h-11" @click="monthOffset = 0">{{ t('Today', 'Hoy') }}</UiBtn>
       </div>
 
       <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
         <ReportsStat :label="t('Total this month', 'Total este mes')" :loading="loading">
-          <p class="mt-1.5 font-mono text-[23px] font-semibold text-ink-900">{{ totalCount }}</p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900">{{ totalCount }}</p>
         </ReportsStat>
         <ReportsStat :label="t('vs. previous month', 'vs. mes anterior')" :loading="loading">
-          <p class="mt-1.5 font-mono text-[23px] font-semibold" :class="!changePct ? 'text-ink-900' : changePct < 0 ? 'text-danger-text' : 'text-success-text'">
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold" :class="!changePct ? 'text-ink-900' : changePct < 0 ? 'text-danger-text' : 'text-success-text'">
             {{ changePct === null ? '—' : `${changePct > 0 ? '+' : ''}${changePct}%` }}
           </p>
         </ReportsStat>
         <ReportsStat :label="t('Daily average', 'Media diaria')" :loading="loading">
-          <p class="mt-1.5 font-mono text-[23px] font-semibold text-ink-900">{{ (totalCount / daysInMonth(rangeStart)).toFixed(1) }}</p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900">{{ (totalCount / daysInMonth(rangeStart)).toFixed(1) }}</p>
         </ReportsStat>
       </div>
 

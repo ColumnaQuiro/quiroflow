@@ -26,13 +26,13 @@ function describe(p: FamilyPerson) {
         @click="emit('select', p.patientId)"
       >
         <span
-          class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11.5px] font-semibold"
+          class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11.5px] font-normal"
           :class="p.isSelf ? 'bg-surface-subtle text-ink-600' : 'bg-info-bg text-info-text'"
         >
           {{ personInitials(p) || '·' }}
         </span>
         <span class="min-w-0 flex-1">
-          <span class="block truncate text-[13.5px] font-medium text-ink-900">{{ personName(p) }}</span>
+          <span class="block truncate text-[13.5px] font-normal text-ink-900">{{ personName(p) }}</span>
           <span class="block truncate text-[12px] text-ink-muted">{{ describe(p) }}</span>
         </span>
         <svg v-if="active?.patientId === p.patientId" class="shrink-0 text-brand-text" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

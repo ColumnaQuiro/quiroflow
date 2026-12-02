@@ -292,7 +292,7 @@ function hasDetail(row: AuditRow) {
                 role="tab"
                 :aria-selected="tab === tb.key"
                 :data-cy="`activity-tab-${tb.key}`"
-                class="-mb-px flex h-12 shrink-0 items-center border-b-2 px-3 text-[14px] font-semibold"
+                class="-mb-px flex h-12 shrink-0 items-center border-b-2 px-3 text-[14px] font-normal"
                 :class="tab === tb.key ? 'border-brand text-ink-900' : 'border-transparent text-ink-muted hover:text-ink-700'"
                 @click="tab = tb.key"
               >
@@ -331,21 +331,21 @@ function hasDetail(row: AuditRow) {
                     @click="expanded = expanded === row.id ? null : row.id"
                   >
                     <span class="w-[118px] shrink-0 whitespace-nowrap text-[13px] text-ink-muted">{{ when(row.created_at) }}</span>
-                    <span class="w-[170px] shrink-0 truncate text-[13.5px] font-semibold text-ink-900">{{ actorLabel(row) }}</span>
+                    <span class="w-[170px] shrink-0 truncate text-[13.5px] font-normal text-ink-900">{{ actorLabel(row) }}</span>
                     <span class="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-[13.5px] text-ink-700">
-                      <span class="font-semibold text-ink-900">{{ ENTITY_LABELS[row.entity_type] ?? row.entity_type }}</span>
+                      <span class="font-normal text-ink-900">{{ ENTITY_LABELS[row.entity_type] ?? row.entity_type }}</span>
                       <UiPill :tone="actionTone(row.action)">{{ actionLabel(row.action) }}</UiPill>
                       <span v-if="row.action === 'updated' && row.changes" class="truncate text-ink-muted">{{ Object.keys(row.changes as object).map(fieldName).join(', ') }}</span>
                       <span v-else-if="row.entity_type === 'appointment' && row.action === 'updated'" class="truncate text-ink-muted">{{ row.summary }}</span>
                       <span v-else-if="row.entity_type === 'import_job' && row.snapshot" class="truncate text-ink-muted">{{ importSummary(row.snapshot) }}</span>
                     </span>
-                    <NuxtLink v-if="row.patient_id && row.patient_name" :to="`/patients/${row.patient_id}`" class="shrink-0 truncate text-[13px] font-medium text-brand-text hover:text-brand-hover sm:max-w-[200px]" @click.stop>{{ row.patient_name }}</NuxtLink>
+                    <NuxtLink v-if="row.patient_id && row.patient_name" :to="`/patients/${row.patient_id}`" class="shrink-0 truncate text-[13px] font-normal text-brand-text hover:text-brand-hover sm:max-w-[200px]" @click.stop>{{ row.patient_name }}</NuxtLink>
                   </button>
 
                   <div v-if="expanded === row.id" class="flex flex-col gap-2 bg-surface-subtle px-[18px] py-3" data-cy="activity-change-detail">
                     <template v-if="changeList(row).length">
                       <div v-for="c in changeList(row)" :key="c.key" class="grid gap-1 text-[13px] sm:grid-cols-[160px_1fr]">
-                        <span class="font-semibold text-ink-700">{{ fieldName(c.key) }}</span>
+                        <span class="font-normal text-ink-700">{{ fieldName(c.key) }}</span>
                         <div v-if="isLong(c.from) || isLong(c.to)" class="flex flex-col gap-1.5">
                           <p class="whitespace-pre-wrap rounded-ctl border border-danger-border bg-danger-bg px-2.5 py-1.5 text-ink-900"><span class="sr-only">{{ t('Before:', 'Antes:') }} </span>{{ show(c.from) }}</p>
                           <p class="whitespace-pre-wrap rounded-ctl border border-success-border bg-success-bg px-2.5 py-1.5 text-ink-900"><span class="sr-only">{{ t('After:', 'Después:') }} </span>{{ show(c.to) }}</p>
@@ -358,9 +358,9 @@ function hasDetail(row: AuditRow) {
                       </div>
                     </template>
                     <template v-else>
-                      <p class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint">{{ row.action === 'deleted' ? t('As it was when deleted', 'Tal como estaba al eliminarse') : t('As created', 'Tal como se creó') }}</p>
+                      <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ row.action === 'deleted' ? t('As it was when deleted', 'Tal como estaba al eliminarse') : t('As created', 'Tal como se creó') }}</p>
                       <div v-for="f in snapshotList(row)" :key="f.key" class="grid gap-1 text-[13px] sm:grid-cols-[160px_1fr]">
-                        <span class="font-semibold text-ink-700">{{ fieldName(f.key) }}</span>
+                        <span class="font-normal text-ink-700">{{ fieldName(f.key) }}</span>
                         <span class="break-words text-ink-900" :class="isLong(f.value) ? 'whitespace-pre-wrap' : ''">{{ show(f.value) }}</span>
                       </div>
                     </template>
@@ -375,23 +375,23 @@ function hasDetail(row: AuditRow) {
               <div v-else class="overflow-x-auto border-t border-line-row">
                 <table class="w-full min-w-[640px] border-collapse">
                   <thead>
-                    <tr class="border-b border-line text-left text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint">
-                      <th class="py-2 pl-[18px] pr-3.5 font-semibold">{{ t('When', 'Cuándo') }}</th>
-                      <th class="px-3.5 py-2 font-semibold">{{ t('Who', 'Quién') }}</th>
-                      <th class="px-3.5 py-2 font-semibold">{{ t('What', 'Qué') }}</th>
-                      <th class="py-2 pl-3.5 pr-[18px] font-semibold">{{ t('Patient', 'Paciente') }}</th>
+                    <tr class="border-b border-line text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">
+                      <th class="py-2 pl-[18px] pr-3.5 font-normal">{{ t('When', 'Cuándo') }}</th>
+                      <th class="px-3.5 py-2 font-normal">{{ t('Who', 'Quién') }}</th>
+                      <th class="px-3.5 py-2 font-normal">{{ t('What', 'Qué') }}</th>
+                      <th class="py-2 pl-3.5 pr-[18px] font-normal">{{ t('Patient', 'Paciente') }}</th>
                     </tr>
                   </thead>
                   <tbody>
                     <tr v-for="row in access" :key="row.id" class="border-b border-line-row align-top last:border-b-0" data-cy="activity-access">
                       <td class="whitespace-nowrap py-2.5 pl-[18px] pr-3.5 text-[13px] text-ink-muted">{{ when(row.created_at) }}</td>
-                      <td class="px-3.5 py-2.5 text-[13.5px] font-semibold text-ink-900">{{ row.actor_name ?? t('Former team member', 'Antiguo miembro del equipo') }}</td>
+                      <td class="px-3.5 py-2.5 text-[13.5px] font-normal text-ink-900">{{ row.actor_name ?? t('Former team member', 'Antiguo miembro del equipo') }}</td>
                       <td class="px-3.5 py-2.5 text-[13.5px] text-ink-700">
                         {{ ACCESS_LABELS[row.kind] ?? row.kind }}
                         <span v-if="accessDetail(row)" class="block text-[12.5px] text-ink-muted">{{ accessDetail(row) }}</span>
                       </td>
                       <td class="py-2.5 pl-3.5 pr-[18px] text-[13.5px]">
-                        <NuxtLink v-if="row.patient_id && row.patient_name" :to="`/patients/${row.patient_id}`" class="font-medium text-brand-text hover:text-brand-hover">{{ row.patient_name }}</NuxtLink>
+                        <NuxtLink v-if="row.patient_id && row.patient_name" :to="`/patients/${row.patient_id}`" class="font-normal text-brand-text hover:text-brand-hover">{{ row.patient_name }}</NuxtLink>
                         <span v-else class="text-ink-faint">—</span>
                       </td>
                     </tr>
@@ -406,23 +406,23 @@ function hasDetail(row: AuditRow) {
               <div v-else class="overflow-x-auto border-t border-line-row">
                 <table class="w-full min-w-[640px] border-collapse">
                   <thead>
-                    <tr class="border-b border-line text-left text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint">
-                      <th class="py-2 pl-[18px] pr-3.5 font-semibold">{{ t('When', 'Cuándo') }}</th>
-                      <th class="px-3.5 py-2 font-semibold">{{ t('Who', 'Quién') }}</th>
-                      <th class="px-3.5 py-2 font-semibold">{{ t('What', 'Qué') }}</th>
-                      <th class="py-2 pl-3.5 pr-[18px] font-semibold">{{ t('From', 'Desde') }}</th>
+                    <tr class="border-b border-line text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">
+                      <th class="py-2 pl-[18px] pr-3.5 font-normal">{{ t('When', 'Cuándo') }}</th>
+                      <th class="px-3.5 py-2 font-normal">{{ t('Who', 'Quién') }}</th>
+                      <th class="px-3.5 py-2 font-normal">{{ t('What', 'Qué') }}</th>
+                      <th class="py-2 pl-3.5 pr-[18px] font-normal">{{ t('From', 'Desde') }}</th>
                     </tr>
                   </thead>
                   <tbody>
                     <tr v-for="row in signIns" :key="row.id" class="border-b border-line-row align-top last:border-b-0" data-cy="activity-signin">
                       <td class="whitespace-nowrap py-2.5 pl-[18px] pr-3.5 text-[13px] text-ink-muted">{{ when(row.created_at) }}</td>
-                      <td class="px-3.5 py-2.5 text-[13.5px] font-semibold text-ink-900">{{ row.actor_name ?? t('Former team member', 'Antiguo miembro del equipo') }}</td>
+                      <td class="px-3.5 py-2.5 text-[13.5px] font-normal text-ink-900">{{ row.actor_name ?? t('Former team member', 'Antiguo miembro del equipo') }}</td>
                       <td class="px-3.5 py-2.5 text-[13.5px] text-ink-700">
                         <UiPill v-if="row.event === 'two_factor_removed'" tone="warning">{{ SIGNIN_LABELS[row.event] }}</UiPill>
                         <template v-else>{{ SIGNIN_LABELS[row.event] ?? row.event }}</template>
                       </td>
                       <td class="py-2.5 pl-3.5 pr-[18px] text-[13px] text-ink-muted">
-                        <span v-if="row.ip" class="font-mono">{{ row.ip }}</span>
+                        <span v-if="row.ip" class="tabular-nums">{{ row.ip }}</span>
                         <span v-if="device(row.user_agent)" class="block">{{ device(row.user_agent) }}</span>
                         <span v-if="!row.ip && !device(row.user_agent)" class="text-ink-faint">—</span>
                       </td>

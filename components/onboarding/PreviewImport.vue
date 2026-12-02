@@ -46,23 +46,23 @@ const rows = computed(() => {
   >
     <OnboardingPreviewFragment>
       <div class="flex items-center gap-2.5 border-b border-line-divider px-4 py-[13px]">
-        <span class="text-[13.5px] font-semibold text-ink-900">{{ t('Import', 'Importar') }}</span>
+        <span class="text-[13.5px] font-normal text-ink-900">{{ t('Import', 'Importar') }}</span>
         <span class="truncate text-[12.5px] text-ink-muted">{{ sourceName }} → QuiroFlow</span>
         <span class="min-w-0 flex-1" />
-        <span class="shrink-0 rounded-pill border border-success-border bg-success-bg px-2.5 py-[3px] text-[11.5px] font-semibold text-success-text">{{ t('Done', 'Hecho') }}</span>
+        <span class="shrink-0 rounded-pill border border-success-border bg-success-bg px-2.5 py-[3px] text-[11.5px] font-normal text-success-text">{{ t('Done', 'Hecho') }}</span>
       </div>
       <div v-for="row in rows" :key="row.label" class="flex items-center gap-3 border-b border-line-divider px-4 py-[11px] last:border-b-0">
         <svg viewBox="0 0 12 12" fill="none" aria-hidden="true" class="h-3.5 w-3.5 shrink-0 text-success-text">
           <path d="M2.4 6.3L4.8 8.7L9.6 3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
         </svg>
         <span class="min-w-0 flex-1 truncate text-[13.5px] text-ink-900">{{ row.label }}</span>
-        <span class="shrink-0 text-[13.5px] font-semibold tabular-nums text-ink-900">{{ row.count }}</span>
+        <span class="shrink-0 text-[13.5px] font-normal tabular-nums text-ink-900">{{ row.count }}</span>
       </div>
     </OnboardingPreviewFragment>
 
     <OnboardingPreviewFragment v-if="source !== 'other'">
       <div class="border-b border-line-divider px-4 py-[13px]">
-        <p class="text-[13px] font-semibold text-ink-900">{{ t('Then: link imported practitioners to your team', 'Después: vincula los profesionales importados a tu equipo') }}</p>
+        <p class="text-[13px] font-normal text-ink-900">{{ t('Then: link imported practitioners to your team', 'Después: vincula los profesionales importados a tu equipo') }}</p>
         <p class="mt-0.5 text-[12px] text-ink-muted">{{ t('Their visits land in their own calendar column.', 'Sus visitas pasan a su propia columna de la agenda.') }}</p>
       </div>
       <div class="flex items-center gap-3 px-4 py-3">
@@ -72,7 +72,7 @@ const rows = computed(() => {
         <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="h-3.5 w-3.5 shrink-0 text-ink-muted">
           <path d="M3 8H13M9.5 4.5L13 8L9.5 11.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
         </svg>
-        <span class="flex h-[30px] shrink-0 items-center gap-1.5 rounded-ctl border border-brand-tintBorder bg-brand-tint px-2.5 text-[12.5px] font-semibold text-brand-text">
+        <span class="flex h-[30px] shrink-0 items-center gap-1.5 rounded-ctl border border-brand-tintBorder bg-brand-tint px-2.5 text-[12.5px] font-normal text-brand-text">
           Alba Esteve
         </span>
       </div>

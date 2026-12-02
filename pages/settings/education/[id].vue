@@ -376,7 +376,7 @@ const languageName = (code: string) => docLanguageName(code, t)
 <template>
   <div class="flex h-full flex-col">
     <PageHeader :title="articleId ? t('Edit article', 'Editar lectura') : t('New article', 'Nueva lectura')" :meta="dirty ? t('Unsaved changes', 'Cambios sin guardar') : undefined">
-      <NuxtLink to="/settings/education" class="text-[13px] font-medium text-ink-500 hover:text-ink-800" data-cy="learn-back">‹ {{ t('Education', 'Educación') }}</NuxtLink>
+      <NuxtLink to="/settings/education" class="text-[13px] font-normal text-ink-500 hover:text-ink-800" data-cy="learn-back">‹ {{ t('Education', 'Educación') }}</NuxtLink>
       <UiBtn :aria-pressed="preview" data-cy="learn-preview" @click="preview = !preview">{{ preview ? t('Edit', 'Editar') : t('Preview', 'Vista previa') }}</UiBtn>
       <UiBtn variant="primary" :disabled="saving || phase !== 'ready'" data-cy="learn-save" @click="save">{{ saving ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}</UiBtn>
     </PageHeader>
@@ -407,7 +407,7 @@ const languageName = (code: string) => docLanguageName(code, t)
               <span v-else-if="!translations[code]?.title.trim()" class="h-1.5 w-1.5 rounded-full bg-warning-text" :title="t('Still to translate', 'Por traducir')" />
             </button>
             <div v-if="addable.length" class="relative">
-              <button type="button" class="inline-flex h-10 items-center px-3 text-[13.5px] font-semibold text-brand-text hover:underline" :aria-expanded="languageMenuOpen" data-cy="learn-add-language" @click="languageMenuOpen = !languageMenuOpen">+ {{ t('Add a language', 'Añadir idioma') }}</button>
+              <button type="button" class="inline-flex h-10 items-center px-3 text-[13.5px] font-normal text-brand-text hover:underline" :aria-expanded="languageMenuOpen" data-cy="learn-add-language" @click="languageMenuOpen = !languageMenuOpen">+ {{ t('Add a language', 'Añadir idioma') }}</button>
               <div v-if="languageMenuOpen" class="absolute left-0 z-10 mt-1 w-44 rounded-ctl border border-line bg-surface py-1 shadow-popover">
                 <button v-for="code in addable" :key="code" type="button" :data-cy="`learn-add-language-${code}`" class="block w-full px-3 py-1.5 text-left text-[13.5px] text-ink-700 hover:bg-surface-subtle" @click="addLanguage(code)">{{ languageName(code) }}</button>
               </div>
@@ -416,11 +416,11 @@ const languageName = (code: string) => docLanguageName(code, t)
 
           <div v-if="!original" class="mb-4 flex flex-wrap items-center gap-3 rounded-ctl bg-surface-subtle px-3.5 py-2.5 text-[13px] text-ink-700" data-cy="learn-translation-note">
             <span class="min-w-0 flex-1">{{ t(`Patients whose language is ${languageName(activeLanguage)} read this version. It started as a copy of the Spanish: write over it. The cover, video and tags are shared.`, `Los pacientes con idioma ${languageName(activeLanguage).toLowerCase()} leen esta versión. Empieza como copia del español: escribe encima. La portada, el vídeo y las etiquetas son comunes.`) }}</span>
-            <button v-if="!removingLanguage" type="button" class="font-semibold text-ink-muted hover:text-danger-text" @click="removingLanguage = true">{{ t('Remove this language', 'Quitar este idioma') }}</button>
+            <button v-if="!removingLanguage" type="button" class="font-normal text-ink-muted hover:text-danger-text" @click="removingLanguage = true">{{ t('Remove this language', 'Quitar este idioma') }}</button>
             <template v-else>
-              <span class="font-semibold text-danger-text">{{ t('Remove it?', '¿Quitarlo?') }}</span>
-              <button type="button" class="font-semibold text-danger-text underline" data-cy="learn-remove-language" @click="removeLanguage">{{ t('Remove', 'Quitar') }}</button>
-              <button type="button" class="font-semibold text-ink-muted" @click="removingLanguage = false">{{ t('Cancel', 'Cancelar') }}</button>
+              <span class="font-normal text-danger-text">{{ t('Remove it?', '¿Quitarlo?') }}</span>
+              <button type="button" class="font-normal text-danger-text underline" data-cy="learn-remove-language" @click="removeLanguage">{{ t('Remove', 'Quitar') }}</button>
+              <button type="button" class="font-normal text-ink-muted" @click="removingLanguage = false">{{ t('Cancel', 'Cancelar') }}</button>
             </template>
           </div>
 
@@ -435,11 +435,11 @@ const languageName = (code: string) => docLanguageName(code, t)
                 <img v-if="coverSrc" :src="coverSrc" alt="" class="aspect-[16/9] w-full object-cover" data-cy="learn-cover-image" />
                 <div v-else class="aspect-[16/9] w-full animate-pulse" />
                 <div class="absolute right-3 top-3 flex gap-1.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
-                  <button type="button" class="rounded-ctl bg-surface px-2.5 py-1 text-[12.5px] font-semibold text-ink-800 shadow" @click="coverInput?.click()">{{ t('Change cover', 'Cambiar portada') }}</button>
-                  <button type="button" class="rounded-ctl bg-surface px-2.5 py-1 text-[12.5px] font-semibold text-ink-800 shadow" data-cy="learn-cover-remove" @click="removeCover">{{ t('Remove', 'Quitar') }}</button>
+                  <button type="button" class="rounded-ctl bg-surface px-2.5 py-1 text-[12.5px] font-normal text-ink-800 shadow" @click="coverInput?.click()">{{ t('Change cover', 'Cambiar portada') }}</button>
+                  <button type="button" class="rounded-ctl bg-surface px-2.5 py-1 text-[12.5px] font-normal text-ink-800 shadow" data-cy="learn-cover-remove" @click="removeCover">{{ t('Remove', 'Quitar') }}</button>
                 </div>
               </div>
-              <button v-else-if="original" type="button" class="text-[13px] font-medium text-ink-muted hover:text-ink-800 disabled:opacity-60" :disabled="uploadingCover" data-cy="learn-cover-add" @click="coverInput?.click()">
+              <button v-else-if="original" type="button" class="text-[13px] font-normal text-ink-muted hover:text-ink-800 disabled:opacity-60" :disabled="uploadingCover" data-cy="learn-cover-add" @click="coverInput?.click()">
                 {{ uploadingCover ? t('Uploading…', 'Subiendo…') : `🖼 ${t('Add a cover', 'Añadir portada')}` }}
               </button>
             </div>
@@ -448,7 +448,7 @@ const languageName = (code: string) => docLanguageName(code, t)
               v-model="title"
               rows="1"
               :placeholder="original ? t('Title', 'Título') : form.title"
-              class="w-full resize-none overflow-hidden bg-transparent text-[30px] font-bold leading-tight text-ink-900 [field-sizing:content] placeholder:text-ink-faint focus:outline-none"
+              class="w-full resize-none overflow-hidden bg-transparent text-[30px] font-semibold leading-tight text-ink-900 [field-sizing:content] placeholder:text-ink-faint focus:outline-none"
               data-cy="learn-title"
               @keydown.enter.prevent
             />
@@ -463,7 +463,7 @@ const languageName = (code: string) => docLanguageName(code, t)
               <LearnBlockEditor :key="activeLanguage" ref="editorRef" v-model="content" :upload="uploadImage" :sign="sign" @uploaded="onUploaded" @error="(m: string) => (formError = m)" />
             </div>
           </template>
-          <p v-if="formError" role="alert" class="mt-3 text-[13px] font-semibold text-danger-text" data-cy="learn-error">{{ formError }}</p>
+          <p v-if="formError" role="alert" class="mt-3 text-[13px] font-normal text-danger-text" data-cy="learn-error">{{ formError }}</p>
         </main>
 
         <!-- What is the same in every language -->
@@ -471,7 +471,7 @@ const languageName = (code: string) => docLanguageName(code, t)
           <section class="flex flex-col gap-2">
             <h2 class="text-[12.5px] font-semibold uppercase tracking-[.04em] text-ink-muted">{{ t('Tags', 'Etiquetas') }}</h2>
             <div class="flex flex-wrap gap-1.5">
-              <button v-for="key in tagOptions" :key="key" type="button" :aria-pressed="form.tags.includes(key)" class="h-8 rounded-pill border px-3 text-[12.5px] font-semibold" :class="chip(form.tags.includes(key))" :data-cy="`learn-tag-${key}`" @click="toggleTag(key)">
+              <button v-for="key in tagOptions" :key="key" type="button" :aria-pressed="form.tags.includes(key)" class="h-8 rounded-pill border px-3 text-[12.5px] font-normal" :class="chip(form.tags.includes(key))" :data-cy="`learn-tag-${key}`" @click="toggleTag(key)">
                 {{ learnTagLabel(key) }}
               </button>
             </div>
@@ -487,13 +487,13 @@ const languageName = (code: string) => docLanguageName(code, t)
             <input v-model="form.video_url" type="text" inputmode="url" autocapitalize="off" :placeholder="t('YouTube or Vimeo link', 'Enlace de YouTube o Vimeo')" :class="inputClass" data-cy="learn-video-url" />
             <p v-if="videoNote" class="text-[12.5px] text-warning-text">{{ videoNote }}</p>
             <div v-if="form.media_path" class="flex flex-wrap items-center gap-3 rounded-ctl border border-line-control bg-surface px-3 py-2 text-[12.5px]">
-              <span class="font-medium text-ink-900" data-cy="learn-media-attached">{{ t('Video uploaded', 'Vídeo subido') }}</span>
-              <button type="button" class="font-medium text-brand-text" @click="previewVideo">{{ t('View', 'Ver') }}</button>
-              <button type="button" class="font-medium text-ink-muted hover:text-danger-text" data-cy="learn-media-remove" @click="form.media_path = null">{{ t('Remove', 'Quitar') }}</button>
+              <span class="font-normal text-ink-900" data-cy="learn-media-attached">{{ t('Video uploaded', 'Vídeo subido') }}</span>
+              <button type="button" class="font-normal text-brand-text" @click="previewVideo">{{ t('View', 'Ver') }}</button>
+              <button type="button" class="font-normal text-ink-muted hover:text-danger-text" data-cy="learn-media-remove" @click="form.media_path = null">{{ t('Remove', 'Quitar') }}</button>
             </div>
             <div v-else class="text-[12.5px]">
               <input ref="videoInput" type="file" accept="video/mp4,video/quicktime,video/webm" class="hidden" data-cy="learn-media-input" @change="onVideo" />
-              <button type="button" class="font-medium text-brand-text disabled:text-ink-muted" :disabled="uploadingVideo" data-cy="learn-media-upload" @click="videoInput?.click()">
+              <button type="button" class="font-normal text-brand-text disabled:text-ink-muted" :disabled="uploadingVideo" data-cy="learn-media-upload" @click="videoInput?.click()">
                 {{ uploadingVideo ? t('Uploading… it can take a minute', 'Subiendo… puede tardar un minuto') : t('+ Or upload your own', '+ O sube uno vuestro') }}
               </button>
               <span class="ml-1 text-ink-faint">{{ t('vertical, up to 200 MB', 'vertical, hasta 200 MB') }}</span>
@@ -501,11 +501,11 @@ const languageName = (code: string) => docLanguageName(code, t)
           </section>
 
           <section class="grid grid-cols-[96px_1fr] gap-3">
-            <label class="block text-[12.5px] font-medium text-ink-700">
+            <label class="block text-[12.5px] font-normal text-ink-700">
               {{ t('Minutes', 'Minutos') }}
               <input v-model="form.minutes" type="number" min="1" max="60" :placeholder="estimated ? `≈ ${estimated}` : ''" :class="[inputClass, 'mt-1']" data-cy="learn-minutes" />
             </label>
-            <label class="block text-[12.5px] font-medium text-ink-700">
+            <label class="block text-[12.5px] font-normal text-ink-700">
               {{ t('Exercises with it', 'Ejercicios que lo acompañan') }}
               <select v-model="form.exercise_program_id" :class="[inputClass, 'mt-1']" data-cy="learn-program">
                 <option value="">{{ t('None', 'Ninguno') }}</option>
@@ -515,19 +515,19 @@ const languageName = (code: string) => docLanguageName(code, t)
           </section>
 
           <fieldset class="flex flex-col gap-2" data-cy="learn-visibility">
-            <legend class="mb-1.5 text-[12.5px] font-semibold uppercase tracking-[.04em] text-ink-muted">{{ t('Who sees it', 'Quién la ve') }}</legend>
+            <legend class="mb-1.5 text-[12.5px] font-medium uppercase tracking-[.04em] text-ink-muted">{{ t('Who sees it', 'Quién la ve') }}</legend>
             <label class="flex items-start gap-2.5 rounded-ctl border px-3 py-2.5 text-[13.5px] text-ink-900" :class="!form.visible_to_patients ? 'border-brand bg-brand-tint' : 'border-line-control'">
               <input v-model="form.visible_to_patients" type="radio" :value="false" class="mt-0.5" data-cy="learn-visible-sent" />
-              <span><span class="font-semibold">{{ t('Only whoever it is sent to', 'Solo a quien se la envíe') }}</span><br /><span class="text-[12.5px] text-ink-muted">{{ t('From the patient record.', 'Desde la ficha del paciente.') }}</span></span>
+              <span><span class="font-normal">{{ t('Only whoever it is sent to', 'Solo a quien se la envíe') }}</span><br /><span class="text-[12.5px] text-ink-muted">{{ t('From the patient record.', 'Desde la ficha del paciente.') }}</span></span>
             </label>
             <label class="flex items-start gap-2.5 rounded-ctl border px-3 py-2.5 text-[13.5px] text-ink-900" :class="form.visible_to_patients ? 'border-brand bg-brand-tint' : 'border-line-control'">
               <input v-model="form.visible_to_patients" type="radio" :value="true" class="mt-0.5" data-cy="learn-visible-all" />
-              <span><span class="font-semibold">{{ t('Visible to all patients', 'Visible para todos los pacientes') }}</span><br /><span class="text-[12.5px] text-ink-muted">{{ t('In their app and portal, under Habits and advice.', 'En su app y su portal, en «Hábitos y consejos».') }}</span></span>
+              <span><span class="font-normal">{{ t('Visible to all patients', 'Visible para todos los pacientes') }}</span><br /><span class="text-[12.5px] text-ink-muted">{{ t('In their app and portal, under Habits and advice.', 'En su app y su portal, en «Hábitos y consejos».') }}</span></span>
             </label>
             <label v-if="canAnnounce" class="flex items-start gap-2.5 rounded-ctl bg-surface-subtle px-3 py-2.5 text-[13.5px] text-ink-900" data-cy="learn-announce">
               <input v-model="form.announce" type="checkbox" class="mt-0.5" data-cy="learn-announce-check" />
               <span>
-                <span class="font-semibold">{{ t('Tell them when it is published', 'Avisar al publicar') }}</span> · {{ t(`${appPatients} patients with the app`, `${appPatients} pacientes con la app`) }}<br />
+                <span class="font-normal">{{ t('Tell them when it is published', 'Avisar al publicar') }}</span> · {{ t(`${appPatients} patients with the app`, `${appPatients} pacientes con la app`) }}<br />
                 <span class="text-[12.5px] text-ink-muted">{{ t('One notification, when you save. Editing it later never sends another.', 'Un solo aviso, al guardar. Si la editas después, no se repite.') }}</span>
               </span>
             </label>

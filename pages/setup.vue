@@ -70,7 +70,7 @@ function state(s: SetupStep): 'done' | 'skipped' | 'open' {
                     : t('What is left before the clinic runs on its own', 'Lo que falta para que la clínica funcione sola')
                 }}
               </h2>
-              <span class="shrink-0 text-[13px] font-semibold tabular-nums text-ink-600">{{ percent }}%</span>
+              <span class="shrink-0 text-[13px] font-normal tabular-nums text-ink-600">{{ percent }}%</span>
             </div>
             <div
               class="mt-3 h-1.5 overflow-hidden rounded-full bg-surface-subtle"
@@ -138,7 +138,7 @@ function state(s: SetupStep): 'done' | 'skipped' | 'open' {
                     <button
                       v-if="state(step) === 'skipped'"
                       type="button"
-                      class="-mr-1.5 -mt-0.5 shrink-0 rounded-ctlSm px-1.5 py-0.5 text-[12px] font-medium text-ink-muted2 hover:bg-surface-subtle hover:text-ink-600"
+                      class="-mr-1.5 -mt-0.5 shrink-0 rounded-ctlSm px-1.5 py-0.5 text-[12px] font-normal text-ink-muted2 hover:bg-surface-subtle hover:text-ink-600"
                       :data-cy="`setup-${step.key}-unskip`"
                       @click="checklist.unskip(step.key)"
                     >
@@ -153,8 +153,8 @@ function state(s: SetupStep): 'done' | 'skipped' | 'open' {
                         class="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-ctl px-3 text-[12.5px] touch:h-10"
                         :class="
                           step.key === currentKey
-                            ? 'border border-brand bg-brand font-semibold text-white hover:bg-brand-hover'
-                            : 'border border-line-control bg-surface font-medium text-ink-500 hover:border-line-controlHover'
+                            ? 'border border-brand bg-brand font-normal text-white hover:bg-brand-hover'
+                            : 'border border-line-control bg-surface font-normal text-ink-500 hover:border-line-controlHover'
                         "
                       >
                         {{ step.action.label }}

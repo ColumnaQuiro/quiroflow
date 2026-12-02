@@ -93,10 +93,10 @@ function status(p: PurchaseRow) {
   <ReportScreen :title="t('Debtors', 'Deudores')" path="/reports/debtors" :description="t('Bonos with money owed on them now. Includes any Stripe autopay charge that failed.', 'Bonos con dinero pendiente ahora. Incluye cualquier cobro automático de Stripe que haya fallado.')">
     <p v-if="failed" class="rounded-card border border-danger-border bg-danger-bg px-3.5 py-3 text-[13.5px] text-danger-text" role="alert">
       {{ t('Could not load the report.', 'No se ha podido cargar el informe.') }}
-      <button type="button" class="ml-1 font-semibold underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
+      <button type="button" class="ml-1 font-normal underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
     </p>
     <ReportsStat :label="t('Total outstanding', 'Total pendiente')" :loading="loading">
-      <p class="font-mono text-[23px] font-semibold text-ink-900" data-cy="debtors-total">{{ formatEur(totalOwed) }}</p>
+      <p class="tabular-nums text-[23px] font-semibold text-ink-900" data-cy="debtors-total">{{ formatEur(totalOwed) }}</p>
       <p class="text-[12px] text-ink-muted">{{ t(`Across ${debtors.length} purchase(s)`, `En ${debtors.length} compra(s)`) }}</p>
     </ReportsStat>
 

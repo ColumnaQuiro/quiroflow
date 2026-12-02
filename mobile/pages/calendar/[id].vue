@@ -848,7 +848,7 @@ watch(
       <button type="button" class="-ml-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-900 active:bg-surface" :aria-label="t('Back', 'Atrás')" @click="goBack">
         <AppChevron dir="left" :size="24" />
       </button>
-      <h1 class="min-h-14 min-w-0 flex-1 truncate py-3.5 text-[22px] font-[650] leading-tight tracking-[-0.02em] text-ink-900" data-cy="visit-patient-name">{{ appointment ? fullName : t('Visit', 'Visita') }}</h1>
+      <h1 class="min-h-14 min-w-0 flex-1 truncate py-3.5 text-[22px] font-semibold leading-tight tracking-[-0.02em] text-ink-900" data-cy="visit-patient-name">{{ appointment ? fullName : t('Visit', 'Visita') }}</h1>
       <AppStagePill v-if="stage" :stage="stage" :arrived-at="arrivedAt" data-cy="visit-status" />
     </div>
 
@@ -873,20 +873,20 @@ watch(
         @click="backToHeader"
       >
         <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" class="mt-0.5 shrink-0" :class="pinnedAlert.key === 'red' ? 'text-danger-text' : 'text-warning-text'" aria-hidden="true"><path d="M8 2l6.2 11H1.8z" stroke-linejoin="round" /><path d="M8 6.5v3M8 11.5v.1" stroke-linecap="round" /></svg>
-        <span class="line-clamp-2 min-w-0 flex-1 text-[13px] font-medium leading-snug text-ink-900">{{ pinnedAlert.text }}</span>
-        <span v-if="pinnedMore > 0" class="mt-px shrink-0 text-[12px] font-semibold" :class="pinnedAlert.key === 'red' ? 'text-danger-text' : 'text-warning-text'">+{{ pinnedMore }}</span>
+        <span class="line-clamp-2 min-w-0 flex-1 text-[13px] font-normal leading-snug text-ink-900">{{ pinnedAlert.text }}</span>
+        <span v-if="pinnedMore > 0" class="mt-px shrink-0 text-[12px] font-normal" :class="pinnedAlert.key === 'red' ? 'text-danger-text' : 'text-warning-text'">+{{ pinnedMore }}</span>
       </button>
       <div ref="scroller" class="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-3.5 py-3 md:px-[max(1.5rem,calc((100%_-_44rem)/2))] lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:content-start lg:items-start lg:gap-4 lg:px-6" :style="keyboardHeight ? { paddingBottom: `${keyboardHeight + 16}px` } : undefined">
         <div class="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-2.5">
-        <p v-if="bookedNotice" class="rounded-card border border-success-border bg-success-bg px-3 py-2 text-[13px] font-medium text-success-text" role="status" data-cy="visit-booked-notice">{{ bookedNotice }}</p>
+        <p v-if="bookedNotice" class="rounded-card border border-success-border bg-success-bg px-3 py-2 text-[13px] font-normal text-success-text" role="status" data-cy="visit-booked-notice">{{ bookedNotice }}</p>
 
         <!-- Who, what, the plan, what to watch for -->
         <section ref="headerCard" class="scroll-mt-3 rounded-card border border-line bg-surface shadow-card px-3.5 py-3" data-cy="visit-header">
           <div class="flex items-center gap-2">
           <NuxtLink :to="`/patients/${appointment.patient_id}`" class="flex min-w-0 flex-1 items-center gap-2.5">
-            <span class="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-brand-tint text-[12.5px] font-bold text-brand-text">{{ initials }}</span>
+            <span class="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-brand-tint text-[12.5px] font-semibold text-brand-text">{{ initials }}</span>
             <span class="min-w-0 flex-1">
-              <span class="block truncate text-[14px] font-semibold text-ink-900">{{ typeName }} · {{ timeRange }}</span>
+              <span class="block truncate text-[14px] font-normal text-ink-900">{{ typeName }} · {{ timeRange }}</span>
               <span v-if="plan && visitNumber && !ownDiaryOnly" class="block truncate text-[12.5px] text-ink-muted2" data-cy="visit-plan">
                 <template v-if="plan.total_visits === null">{{ t('Care plan', 'Plan') }}: {{ openEndedPlanLabel(visitNumber, plan.started_at, t) }} · {{ cadenceLabel(plan, t) }}</template>
                 <template v-else>{{ t('Care plan', 'Plan') }}: {{ t('visit', 'visita') }} {{ visitNumber }} {{ t('of', 'de') }} {{ plan.total_visits }} · {{ cadenceLabel(plan, t) }}</template>
@@ -897,7 +897,7 @@ watch(
               <span v-else class="block truncate text-[12.5px] text-ink-muted2">{{ t('Patient record', 'Ficha del paciente') }} <AppChevron :size="11" /></span>
             </span>
           </NuxtLink>
-          <button type="button" class="flex h-9 shrink-0 items-center rounded-ctl border border-line-control px-2.5 text-[12.5px] font-semibold text-brand-text" data-cy="visit-plan-edit" @click="planSheetOpen = true">{{ plan ? t('Plan', 'Plan') : t('+ Plan', '+ Plan') }}</button>
+          <button type="button" class="flex h-9 shrink-0 items-center rounded-ctl border border-line-control px-2.5 text-[12.5px] font-normal text-brand-text" data-cy="visit-plan-edit" @click="planSheetOpen = true">{{ plan ? t('Plan', 'Plan') : t('+ Plan', '+ Plan') }}</button>
           </div>
           <!-- Why they came and the working diagnosis, read before treating -->
           <dl v-if="appointment.patients?.chief_complaint?.trim() || appointment.patients?.diagnosis?.trim()" class="mt-2 space-y-0.5 text-[12.5px] leading-snug" data-cy="visit-clinical">
@@ -905,11 +905,11 @@ watch(
             <div v-if="appointment.patients?.diagnosis?.trim()" class="flex gap-1.5"><dt class="shrink-0 text-ink-muted2">{{ t('Diagnosis', 'Diagnóstico') }}:</dt><dd class="line-clamp-2 text-ink-900">{{ appointment.patients.diagnosis }}</dd></div>
           </dl>
           <div v-if="alerts.length > 0 || bonoChip" class="mt-2 flex flex-wrap gap-1.5" data-cy="visit-alerts">
-            <span v-for="al in alerts" :key="al.key" class="inline-flex min-h-6 max-w-full items-center gap-1 rounded-card px-2.5 py-[3px] text-[11.5px] font-semibold leading-snug" :class="al.cls">
+            <span v-for="al in alerts" :key="al.key" class="inline-flex min-h-6 max-w-full items-center gap-1 rounded-card px-2.5 py-[3px] text-[11.5px] font-normal leading-snug" :class="al.cls">
               <svg v-if="al.key !== 'note'" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" class="shrink-0" aria-hidden="true"><path d="M8 2l6.2 11H1.8z" stroke-linejoin="round" /><path d="M8 6.5v3M8 11.5v.1" stroke-linecap="round" /></svg>
               <span class="line-clamp-2">{{ al.text }}</span>
             </span>
-            <span v-if="bonoChip" class="inline-flex h-6 items-center rounded-pill bg-warning-bg px-2.5 text-[11.5px] font-semibold text-warning-text" data-cy="visit-bono">{{ bonoChip }}</span>
+            <span v-if="bonoChip" class="inline-flex h-6 items-center rounded-pill bg-warning-bg px-2.5 text-[11.5px] font-normal text-warning-text" data-cy="visit-bono">{{ bonoChip }}</span>
           </div>
         </section>
 
@@ -919,16 +919,16 @@ watch(
           <ol v-if="onTrack" class="grid grid-cols-5 gap-1.5" :aria-label="t('Appointment stage', 'Estado de la cita')" data-cy="visit-stage-track">
             <li v-for="s in trackSteps" :key="s.key" class="flex min-w-0 flex-col gap-1" :data-state="s.state" :aria-current="s.state === 'current' ? 'step' : undefined">
               <span class="h-1.5 rounded-[3px]" :class="s.state === 'done' || s.state === 'current' ? 'bg-success-accent' : s.state === 'waiting' ? 'bg-warning-accent' : 'bg-line'" />
-              <span class="text-[11.5px] font-semibold leading-tight [overflow-wrap:anywhere]" :class="s.state === 'next' ? 'text-ink-faint' : s.state === 'current' ? 'font-bold text-success-text' : s.state === 'waiting' ? 'font-bold text-warning-text' : 'text-ink-700'">{{ s.label }}</span>
-              <span class="font-mono text-[11px] text-ink-muted">{{ s.when || '\u00A0' }}</span>
+              <span class="text-[11.5px] font-normal leading-tight [overflow-wrap:anywhere]" :class="s.state === 'next' ? 'text-ink-faint' : s.state === 'current' ? 'font-semibold text-success-text' : s.state === 'waiting' ? 'font-semibold text-warning-text' : 'text-ink-700'">{{ s.label }}</span>
+              <span class="tabular-nums text-[11px] text-ink-muted">{{ s.when || '\u00A0' }}</span>
             </li>
           </ol>
-          <p v-else-if="stageText" class="text-[14px] font-semibold text-ink-700" data-cy="visit-stage-off-track">{{ stageText.title }}</p>
+          <p v-else-if="stageText" class="text-[14px] font-normal text-ink-700" data-cy="visit-stage-off-track">{{ stageText.title }}</p>
           <p v-if="onTrack && stageText?.sub && !unconfirmed" class="mt-2 text-[12.5px] text-ink-muted">{{ stageText.title }} · {{ stageText.sub }}</p>
 
           <!-- Whether they are coming, while that is still open -->
           <div v-if="canAct && unconfirmed" class="mt-2.5 rounded-card border border-warning-border bg-warning-bg px-3.5 py-3" data-cy="visit-unconfirmed">
-            <p class="text-[14px] font-semibold text-warning-text">{{ unconfirmed.title }}</p>
+            <p class="text-[14px] font-normal text-warning-text">{{ unconfirmed.title }}</p>
             <p class="mt-0.5 text-[12.5px] leading-snug text-ink-700">{{ unconfirmed.sub }}</p>
             <AppButton class="mt-2.5 w-full" :disabled="busy" data-cy="visit-confirm" @click="markConfirmed">{{ t('Mark as confirmed', 'Marcar como confirmada') }}</AppButton>
           </div>
@@ -942,7 +942,7 @@ watch(
         <!-- Checkout: the bono already chosen, and one button (see the script) -->
         <section v-if="checkoutOffered" class="rounded-card border border-line bg-surface shadow-card px-3.5 py-3" data-cy="visit-checkout">
           <h2 class="mb-2 text-[10.5px] font-semibold uppercase tracking-[.05em] text-ink-muted">
-            {{ t('Charge this visit', 'Cobro de esta visita') }}<span v-if="dueCents > 0" class="font-mono font-medium normal-case tracking-normal"> · {{ euros(dueCents) }}</span>
+            {{ t('Charge this visit', 'Cobro de esta visita') }}<span v-if="dueCents > 0" class="tabular-nums font-normal normal-case tracking-normal"> · {{ euros(dueCents) }}</span>
           </h2>
           <div role="radiogroup" :aria-label="t('How this visit is paid', 'Cómo se paga esta visita')" class="flex flex-col gap-2">
             <button
@@ -961,10 +961,10 @@ watch(
                 <span v-if="checkoutChoice === p.id" class="h-2 w-2 rounded-full bg-brand" />
               </span>
               <span class="flex min-w-0 flex-1 flex-col">
-                <span class="text-[14px] font-semibold text-ink-900">{{ p.package_name }}</span>
+                <span class="text-[14px] font-normal text-ink-900">{{ p.package_name }}</span>
                 <!-- Which bono is whose: a patient's own and a family one shared
                      with them often carry the same name. -->
-                <span v-if="p.shared" class="text-[12px] font-semibold text-info-text" data-cy="checkout-bono-shared">
+                <span v-if="p.shared" class="text-[12px] font-normal text-info-text" data-cy="checkout-bono-shared">
                   {{ p.ownerName ? t(`Shared by ${p.ownerName}`, `Compartido por ${p.ownerName}`) : t('Shared', 'Compartido') }}
                 </span>
                 <span class="text-[12.5px] text-ink-muted">
@@ -978,7 +978,7 @@ watch(
                 <span class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border" :class="checkoutChoice === 'money' ? 'border-brand' : 'border-line-control'" aria-hidden="true">
                   <span v-if="checkoutChoice === 'money'" class="h-2 w-2 rounded-full bg-brand" />
                 </span>
-                <span class="text-[14px] font-semibold text-ink-900">
+                <span class="text-[14px] font-normal text-ink-900">
                   <template v-if="moneyCents === 0">{{ t('Charge a service', 'Cobrar un servicio') }}</template>
                   <template v-else>{{ activePackages.length > 0 ? t(`No bono, charge ${euros(moneyCents)}`, `Sin bono, cobrar ${euros(moneyCents)}`) : t(`Charge ${euros(moneyCents)}`, `Cobrar ${euros(moneyCents)}`) }}</template>
                 </span>
@@ -988,7 +988,7 @@ watch(
                 <ul v-if="extras.length" class="flex flex-col" data-cy="checkout-extras">
                   <li v-for="(s, i) in extras" :key="`${s.id}-${i}`" class="flex min-h-11 items-center gap-2 text-[14px] text-ink-700" data-cy="checkout-extra">
                     <span class="min-w-0 flex-1 truncate">{{ s.name }}</span>
-                    <span class="shrink-0 font-mono text-[13px]">{{ euros(s.price_cents) }}</span>
+                    <span class="shrink-0 tabular-nums text-[13px]">{{ euros(s.price_cents) }}</span>
                     <button type="button" :disabled="saving || processing" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-ctl text-ink-muted" :aria-label="t(`Take off ${s.name}`, `Quitar ${s.name}`)" data-cy="checkout-extra-off" @click="takeOffExtra(i)">
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
                     </button>
@@ -1011,7 +1011,7 @@ watch(
                   <span v-if="checkoutChoice === 'sell'" class="h-2 w-2 rounded-full bg-brand" />
                 </span>
                 <span class="flex min-w-0 flex-1 flex-col">
-                  <span class="text-[14px] font-semibold text-ink-900">{{ activePackages.length > 0 ? t('Sell a new bono', 'Vender un bono nuevo') : t('Sell a bono', 'Vender un bono') }}</span>
+                  <span class="text-[14px] font-normal text-ink-900">{{ activePackages.length > 0 ? t('Sell a new bono', 'Vender un bono nuevo') : t('Sell a bono', 'Vender un bono') }}</span>
                   <span class="text-[12.5px] text-ink-muted">{{ t('This visit is its first session', 'Esta visita es su primera sesión') }}</span>
                 </span>
               </button>
@@ -1021,14 +1021,14 @@ watch(
                   <option v-for="b in bonoTemplates" :key="b.id" :value="b.id">{{ b.name }} ({{ b.session_count }}, {{ euros(b.price_cents) }})</option>
                 </select>
                 <template v-if="sellTemplate">
-                  <label v-if="sellDiscounting" class="flex flex-col gap-1 text-[12.5px] font-medium text-ink-muted">
+                  <label v-if="sellDiscounting" class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
                     {{ t('Discounted price (€)', 'Precio con descuento (€)') }}
                     <input v-model="sellPrice" type="text" inputmode="decimal" :disabled="saving || processing" data-cy="checkout-sell-price" class="h-11 w-full rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-700" />
                   </label>
-                  <button type="button" :disabled="saving || processing" class="self-start text-[13px] font-medium text-brand disabled:opacity-50" data-cy="checkout-sell-discount-toggle" @click="sellDiscounting = !sellDiscounting">
+                  <button type="button" :disabled="saving || processing" class="self-start text-[13px] font-normal text-brand disabled:opacity-50" data-cy="checkout-sell-discount-toggle" @click="sellDiscounting = !sellDiscounting">
                     {{ sellDiscounting ? t('Remove discount', 'Quitar descuento') : t('Apply a discount', 'Aplicar descuento') }}
                   </button>
-                  <p v-if="sellSpecialCents !== null" class="text-[12px] font-medium" :class="sellSpecialInvalid ? 'text-danger-text' : 'text-warning-text'" data-cy="checkout-sell-discount-note">
+                  <p v-if="sellSpecialCents !== null" class="text-[12px] font-normal" :class="sellSpecialInvalid ? 'text-danger-text' : 'text-warning-text'" data-cy="checkout-sell-discount-note">
                     {{
                       sellSpecialInvalid
                         ? t(`The price can be lowered, not raised: at most ${euros(sellTemplate.price_cents)}.`, `El precio se puede bajar, no subir: como máximo ${euros(sellTemplate.price_cents)}.`)
@@ -1075,13 +1075,13 @@ watch(
           </div>
           <div v-else-if="note.loadError.value" class="text-[13px] text-danger-text">
             {{ t("Couldn't load the notes.", 'No se han podido cargar las notas.') }}
-            <button type="button" class="ml-1 font-medium text-brand-text" @click="note.load()">{{ t('Retry', 'Reintentar') }}</button>
+            <button type="button" class="ml-1 font-normal text-brand-text" @click="note.load()">{{ t('Retry', 'Reintentar') }}</button>
           </div>
           <template v-else>
             <!-- Other notes on this same visit: someone else's, or (read-only) all of them -->
             <ul v-if="(canWriteNotes ? note.otherNotes.value : note.notes.value).length > 0" class="mb-2 space-y-2" data-cy="visit-note-others">
               <li v-for="n in canWriteNotes ? note.otherNotes.value : note.notes.value" :key="n.id" class="rounded-card bg-surface-page px-2.5 py-2">
-                <p class="text-[11.5px] font-semibold text-ink-muted2">{{ [noteAuthor(n), noteTime(n.created_at)].filter(Boolean).join(' · ') }}</p>
+                <p class="text-[11.5px] font-normal text-ink-muted2">{{ [noteAuthor(n), noteTime(n.created_at)].filter(Boolean).join(' · ') }}</p>
                 <p class="mt-0.5 whitespace-pre-wrap text-[13.5px] leading-snug text-ink-900">{{ noteText(n.body) }}</p>
               </li>
             </ul>
@@ -1105,7 +1105,7 @@ watch(
               <div class="mt-1.5 flex items-start justify-between gap-3">
                 <p class="text-[12.5px] leading-snug" :class="addStatus.cls" role="status" data-cy="visit-note-status">
                   {{ addStatus.text }}
-                  <button v-if="note.state.value === 'error' && note.errorKind.value !== 'refused'" type="button" class="ml-1 font-medium text-brand-text" @click="note.save()">{{ t('Retry now', 'Reintentar') }}</button>
+                  <button v-if="note.state.value === 'error' && note.errorKind.value !== 'refused'" type="button" class="ml-1 font-normal text-brand-text" @click="note.save()">{{ t('Retry now', 'Reintentar') }}</button>
                 </p>
                 <UiBtn
                   size="sm"
@@ -1123,7 +1123,7 @@ watch(
             <AppointmentsPainScore v-if="canReadNotes && appointment && context" class="mb-3" :appointment-id="appointment.id" :account-id="context.accountId" :team-member-id="context.teamMemberId" :editable="canWriteNotes" />
             <template v-if="canWriteNotes">
               <div role="tablist" :aria-label="t('Note format', 'Formato de la nota')" class="mb-2 grid grid-cols-2 gap-1 rounded-ctl bg-chip-bg p-[3px]">
-                <button v-for="m in (['free', 'soap'] as const)" :key="m" type="button" role="tab" :aria-selected="noteMode === m" class="h-8 rounded-ctlSm text-[12.5px] font-semibold" :class="noteMode === m ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted'" :data-cy="`visit-note-mode-${m}`" @click="setNoteMode(m)">
+                <button v-for="m in (['free', 'soap'] as const)" :key="m" type="button" role="tab" :aria-selected="noteMode === m" class="h-8 rounded-ctlSm text-[12.5px] font-normal" :class="noteMode === m ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted'" :data-cy="`visit-note-mode-${m}`" @click="setNoteMode(m)">
                   {{ m === 'free' ? t('Free text', 'Libre') : t('S · O · A · P', 'Por apartados') }}
                 </button>
               </div>
@@ -1142,9 +1142,9 @@ watch(
               <div class="mt-1.5 flex items-start justify-between gap-3">
                 <p class="text-[12.5px] leading-snug" :class="noteStatus.cls" role="status" data-cy="visit-note-status">
                   {{ noteStatus.text }}
-                  <button v-if="note.state.value === 'error' && note.errorKind.value !== 'refused'" type="button" class="ml-1 font-medium text-brand-text" @click="note.save()">{{ t('Retry now', 'Reintentar') }}</button>
+                  <button v-if="note.state.value === 'error' && note.errorKind.value !== 'refused'" type="button" class="ml-1 font-normal text-brand-text" @click="note.save()">{{ t('Retry now', 'Reintentar') }}</button>
                 </p>
-                <button type="button" class="flex shrink-0 items-center gap-1 text-[12.5px] font-medium text-brand-text" :aria-label="t('Dictate with the keyboard microphone', 'Dictar con el micrófono del teclado')" @click="focusNote">
+                <button type="button" class="flex shrink-0 items-center gap-1 text-[12.5px] font-normal text-brand-text" :aria-label="t('Dictate with the keyboard microphone', 'Dictar con el micrófono del teclado')" @click="focusNote">
                   <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5.5" y="1.5" width="5" height="8.5" rx="2.5" /><path d="M3 7.5a5 5 0 0010 0M8 12.5v2" stroke-linecap="round" /></svg>
                   {{ t('Dictate', 'Dictar') }}
                 </button>
@@ -1171,11 +1171,11 @@ watch(
           <p v-else-if="pastNotes.length === 0" class="text-[13px] text-ink-faint">{{ t('No notes from earlier visits.', 'No hay notas de visitas anteriores.') }}</p>
           <div v-else class="flex flex-col gap-2 border-l-2 border-line-control pl-2.5">
             <div v-for="n in pastNotes.slice(0, PAST_PREVIEW)" :key="n.id">
-              <p class="truncate text-[12.5px] font-semibold text-ink-700">{{ pastHeading(n) }}</p>
-              <p v-if="pastListing(n)" class="truncate text-[12.5px] font-medium text-ink-900" data-cy="visit-past-listing">{{ pastListing(n) }}</p>
+              <p class="truncate text-[12.5px] font-normal text-ink-700">{{ pastHeading(n) }}</p>
+              <p v-if="pastListing(n)" class="truncate text-[12.5px] font-normal text-ink-900" data-cy="visit-past-listing">{{ pastListing(n) }}</p>
               <p class="line-clamp-3 whitespace-pre-line text-[13px] leading-snug text-ink-900">{{ noteText(n.body) }}</p>
             </div>
-            <button v-if="pastNotes.length > PAST_PREVIEW" type="button" class="self-start text-[12.5px] font-medium text-brand-text" data-cy="visit-all-notes" @click="allNotesOpen = true">
+            <button v-if="pastNotes.length > PAST_PREVIEW" type="button" class="self-start text-[12.5px] font-normal text-brand-text" data-cy="visit-all-notes" @click="allNotesOpen = true">
               {{ t(`All ${pastNotes.length} notes`, `Las ${pastNotes.length} notas`) }} <AppChevron :size="12" />
             </button>
           </div>
@@ -1189,7 +1189,7 @@ watch(
         </div>
 
         <div v-else-if="billingOpen && !(checkoutOffered && !invoice)" ref="billingCard" class="scroll-mt-3 rounded-card border border-line bg-surface shadow-card p-3.5" data-cy="visit-billing">
-          <p class="mb-2 text-[10.5px] font-semibold uppercase tracking-[.05em] text-ink-muted">{{ t('Billing', 'Cobro') }}</p>
+          <p class="mb-2 text-[10.5px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t('Billing', 'Cobro') }}</p>
           <p v-if="loadingInvoice" class="text-[13px] text-ink-faint">{{ t('Loading…', 'Cargando…') }}</p>
           <p v-else-if="!invoice && appointmentIsUpcoming" class="text-[13px] text-ink-faint">
             {{ t("This appointment hasn't happened yet — no receipt until it does.", 'Esta cita aún no ha tenido lugar: no hay recibo hasta entonces.') }}
@@ -1233,7 +1233,7 @@ watch(
             price, and nothing else here could put it back. -->
             <div v-if="can('billing_access') && visitMissing" class="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-ctl bg-warning-bg px-3 py-2" data-cy="visit-add-visit-line">
               <span class="text-[13px] text-warning-text">{{ t('The visit is not on this receipt.', 'La visita no está en este recibo.') }}</span>
-              <button type="button" class="min-h-11 rounded-ctl border border-line-control bg-surface px-3 text-[13.5px] font-semibold text-brand-text" :disabled="saving" @click="addVisitLine">
+              <button type="button" class="min-h-11 rounded-ctl border border-line-control bg-surface px-3 text-[13.5px] font-normal text-brand-text" :disabled="saving" @click="addVisitLine">
                 {{ saving ? t('Working…', 'Procesando…') : `${t('Add', 'Añadir')} ${appointment?.appointment_types?.name || t('the visit', 'la visita')} — ${euros(visitPriceCents ?? 0)}` }}
               </button>
             </div>
@@ -1255,7 +1255,7 @@ watch(
                 v-for="p in activePackages"
                 :key="p.id"
                 type="button"
-                class="rounded-ctl border border-brand-tintBorder bg-brand-tint px-2 py-1 text-[12px] font-medium text-brand-text active:brightness-95"
+                class="rounded-ctl border border-brand-tintBorder bg-brand-tint px-2 py-1 text-[12px] font-normal text-brand-text active:brightness-95"
                 :disabled="saving"
                 @click="usePackageSession(p)"
               >
@@ -1357,7 +1357,7 @@ watch(
         </div>
         <div class="rounded-card border border-line bg-surface shadow-card-page px-3.5 py-2.5">
           <template v-if="nextVisit">
-            <p class="text-[14px] font-semibold text-ink-900">{{ t('Next visit already booked', 'La próxima cita ya está reservada') }}</p>
+            <p class="text-[14px] font-normal text-ink-900">{{ t('Next visit already booked', 'La próxima cita ya está reservada') }}</p>
             <p class="mt-0.5 text-[12.5px] text-ink-muted2">{{ [when(nextVisit.starts_at), nextVisit.appointment_types?.name, nextVisit.team_members?.full_name].filter(Boolean).join(' · ') }}</p>
           </template>
           <p v-else class="text-[13.5px] text-ink-muted2">{{ t('No next visit booked. Reception can book it.', 'No tiene próxima cita. Recepción puede reservarla.') }}</p>
@@ -1373,12 +1373,12 @@ watch(
           <div class="mx-auto mb-2 h-1 w-[38px] rounded-full bg-line-control md:hidden" />
           <div class="flex items-center justify-between pb-2">
             <p class="text-[16px] font-semibold text-ink-900">{{ t(`${pastNotes.length} previous notes`, `${pastNotes.length} notas anteriores`) }}</p>
-            <button type="button" class="py-1 text-[14px] font-medium text-brand-text" @click="allNotesOpen = false">{{ t('Close', 'Cerrar') }}</button>
+            <button type="button" class="py-1 text-[14px] font-normal text-brand-text" @click="allNotesOpen = false">{{ t('Close', 'Cerrar') }}</button>
           </div>
         </div>
         <ul class="flex-1 space-y-3 overflow-y-auto border-t border-line-divider px-4 pt-3" style="padding-bottom: max(env(safe-area-inset-bottom), 1.25rem)">
           <li v-for="n in pastNotes" :key="n.id">
-            <p class="text-[12.5px] font-semibold text-ink-700">{{ pastHeading(n) }}</p>
+            <p class="text-[12.5px] font-normal text-ink-700">{{ pastHeading(n) }}</p>
             <p class="mt-0.5 whitespace-pre-wrap text-[13.5px] leading-snug text-ink-900">{{ noteText(n.body) }}</p>
           </li>
         </ul>

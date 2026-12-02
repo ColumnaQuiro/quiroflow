@@ -123,7 +123,7 @@ const basisWord = (b: string) => (b === 'guardian' ? t('guardian', 'tutor/a') : 
         {{ t('Remove', 'Quitar') }}
       </button>
     </p>
-    <button v-if="free.length && can('patients_edit') && !open" type="button" class="text-[12px] font-medium text-brand-text hover:underline" data-cy="family-app-access-add" @click="start">
+    <button v-if="free.length && can('patients_edit') && !open" type="button" class="text-[12px] font-normal text-brand-text hover:underline" data-cy="family-app-access-add" @click="start">
       {{ t('App access…', 'Acceso en la app…') }}
     </button>
 

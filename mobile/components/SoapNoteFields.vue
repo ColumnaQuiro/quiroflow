@@ -114,10 +114,10 @@ const area = 'block w-full resize-none rounded-ctl border border-line-control bg
 <template>
   <div class="flex flex-col gap-2.5" data-cy="soap-fields">
     <div v-for="k in KEYS" :key="k" class="flex flex-col gap-1">
-      <span :id="`soap-label-${k}`" class="text-[11px] font-semibold uppercase tracking-[.04em] text-ink-muted">{{ LABELS[k] }}</span>
+      <span :id="`soap-label-${k}`" class="text-[11px] font-medium uppercase tracking-[.04em] text-ink-muted">{{ LABELS[k] }}</span>
       <textarea v-model="fields[k]" :aria-labelledby="`soap-label-${k}`" :rows="k === 'Objective' ? 3 : 2" :placeholder="HINTS[k]" :readonly="disabled" :class="area" :data-cy="`soap-${k.toLowerCase()}`" @input="changed" @blur="emit('blur')" />
       <div v-if="k === 'Objective'" class="flex flex-col gap-1.5">
-        <button type="button" class="self-start text-[12.5px] font-semibold text-brand-text" :aria-expanded="findingsOpen" data-cy="soap-findings-toggle" @click="findingsOpen = !findingsOpen">
+        <button type="button" class="self-start text-[12.5px] font-normal text-brand-text" :aria-expanded="findingsOpen" data-cy="soap-findings-toggle" @click="findingsOpen = !findingsOpen">
           {{ findingsOpen ? t('Hide quick findings', 'Ocultar hallazgos rápidos') : t('+ Quick findings', '+ Hallazgos rápidos') }}
         </button>
         <div v-if="findingsOpen" class="flex flex-col gap-1.5 rounded-card bg-surface-page p-2" data-cy="soap-findings">
@@ -127,10 +127,10 @@ const area = 'block w-full resize-none rounded-ctl border border-line-control bg
               <option v-for="l in LEVELS" :key="l" :value="l">{{ l }}</option>
             </select>
             <!-- L / R as written into the note, the codes the web charts with -->
-            <button v-for="s in (['L', 'R'] as const)" :key="s" type="button" class="h-9 w-10 rounded-ctl border text-[13px] font-semibold" :class="side === s ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control text-ink-700'" :aria-pressed="side === s" :aria-label="s === 'L' ? t('Left', 'Izquierda') : t('Right', 'Derecha')" @click="side = side === s ? '' : s">
+            <button v-for="s in (['L', 'R'] as const)" :key="s" type="button" class="h-9 w-10 rounded-ctl border text-[13px] font-normal" :class="side === s ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control text-ink-700'" :aria-pressed="side === s" :aria-label="s === 'L' ? t('Left', 'Izquierda') : t('Right', 'Derecha')" @click="side = side === s ? '' : s">
               {{ s }}
             </button>
-            <button type="button" class="ml-auto h-9 px-2 text-[12.5px] font-medium text-ink-muted disabled:opacity-40" :disabled="!fields.Objective.trim()" @click="undoFinding">{{ t('Undo line', 'Deshacer línea') }}</button>
+            <button type="button" class="ml-auto h-9 px-2 text-[12.5px] font-normal text-ink-muted disabled:opacity-40" :disabled="!fields.Objective.trim()" @click="undoFinding">{{ t('Undo line', 'Deshacer línea') }}</button>
           </div>
           <div class="flex flex-wrap gap-1.5">
             <button v-for="f in FINDINGS" :key="f" type="button" class="min-h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] text-ink-700 active:bg-brand-tint" data-cy="soap-finding" @click="addFinding(f)">{{ f }}</button>

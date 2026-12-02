@@ -1109,7 +1109,7 @@ function tagTone(tag: string) {
 
       <!-- The list open, and what can be done with it. -->
       <div v-if="activeList" data-cy="list-header" class="mb-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        <h2 class="text-[15px] font-[650] text-ink-900">{{ activeList.name }}</h2>
+        <h2 class="text-[15px] font-semibold text-ink-900">{{ activeList.name }}</h2>
         <span class="text-[12px] text-ink-muted">{{ t('List', 'Lista') }}</span>
         <UiPill v-if="!activeList.shared">{{ t('Private', 'Privado') }}</UiPill>
         <div v-if="canManageList(activeList)" class="flex items-center gap-1">
@@ -1121,7 +1121,7 @@ function tagTone(tag: string) {
 
       <!-- The segment open, and what can be done with it. -->
       <div v-if="activeSegment" data-cy="segment-header" class="mb-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        <h2 class="text-[15px] font-[650] text-ink-900">{{ activeSegment.name }}</h2>
+        <h2 class="text-[15px] font-semibold text-ink-900">{{ activeSegment.name }}</h2>
         <UiPill v-if="!activeSegment.shared">{{ t('Private', 'Privado') }}</UiPill>
         <span v-if="segmentModified" class="text-[12px] text-warning-text">{{ t('Filters changed', 'Filtros modificados') }}</span>
         <div v-if="canManage(activeSegment)" class="flex items-center gap-1">
@@ -1183,7 +1183,7 @@ function tagTone(tag: string) {
         <button
           type="button"
           :aria-pressed="form.doNotContact"
-          class="flex h-8 items-center gap-1.5 rounded-pill border px-2.5 text-[12.5px] font-medium outline-none focus-visible:shadow-focus touch:h-11"
+          class="flex h-8 items-center gap-1.5 rounded-pill border px-2.5 text-[12.5px] font-normal outline-none focus-visible:shadow-focus touch:h-11"
           :class="
             form.doNotContact
               ? 'border-danger-border bg-danger-bg text-danger-text'
@@ -1198,7 +1198,7 @@ function tagTone(tag: string) {
         <button
           type="button"
           :aria-pressed="form.minors"
-          class="flex h-8 items-center gap-1.5 rounded-pill border px-2.5 text-[12.5px] font-medium outline-none focus-visible:shadow-focus touch:h-11"
+          class="flex h-8 items-center gap-1.5 rounded-pill border px-2.5 text-[12.5px] font-normal outline-none focus-visible:shadow-focus touch:h-11"
           :class="
             form.minors
               ? 'border-brand-tintBorder bg-brand-tint text-brand-text'
@@ -1214,12 +1214,12 @@ function tagTone(tag: string) {
           type="button"
           data-cy="more-filters-toggle"
           :aria-expanded="showMoreFilters"
-          class="flex h-8 items-center gap-1.5 rounded-pill border px-2.5 text-[12.5px] font-medium outline-none focus-visible:shadow-focus touch:h-11"
+          class="flex h-8 items-center gap-1.5 rounded-pill border px-2.5 text-[12.5px] font-normal outline-none focus-visible:shadow-focus touch:h-11"
           :class="moreFiltersCount > 0 ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-500 hover:border-line-controlHover'"
           @click="showMoreFilters = !showMoreFilters"
         >
           {{ t('More filters', 'Más filtros') }}
-          <span v-if="moreFiltersCount > 0" class="font-mono text-[11px]">{{ moreFiltersCount }}</span>
+          <span v-if="moreFiltersCount > 0" class="tabular-nums text-[11px]">{{ moreFiltersCount }}</span>
           <svg width="8" height="8" viewBox="0 0 10 10" aria-hidden="true" :class="showMoreFilters ? 'rotate-180' : ''">
             <path d="M2 4l3 3 3-3" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round" />
           </svg>
@@ -1250,7 +1250,7 @@ function tagTone(tag: string) {
         </span>
         <button
           type="button"
-          class="rounded-ctlSm px-1.5 py-0.5 text-[12px] font-medium text-ink-muted outline-none hover:text-ink-700 focus-visible:shadow-focus touch:min-h-11"
+          class="rounded-ctlSm px-1.5 py-0.5 text-[12px] font-normal text-ink-muted outline-none hover:text-ink-700 focus-visible:shadow-focus touch:min-h-11"
           @click="clearAllFilters"
         >
           {{ t('Clear all', 'Quitar todo') }}
@@ -1261,7 +1261,7 @@ function tagTone(tag: string) {
           v-if="!activeSegment || segmentModified"
           type="button"
           data-cy="save-segment"
-          class="ml-auto inline-flex items-center gap-1 rounded-ctlSm px-1.5 py-0.5 text-[12px] font-semibold text-brand-text outline-none hover:underline focus-visible:shadow-focus touch:min-h-11"
+          class="ml-auto inline-flex items-center gap-1 rounded-ctlSm px-1.5 py-0.5 text-[12px] font-normal text-brand-text outline-none hover:underline focus-visible:shadow-focus touch:min-h-11"
           @click="segmentDialog = 'create'"
         >
           <svg viewBox="0 0 12 12" aria-hidden="true" class="h-3 w-3">
@@ -1273,14 +1273,14 @@ function tagTone(tag: string) {
 
       <!-- What is ticked, and what can be done with it. -->
       <div v-if="selectionCount > 0" data-cy="bulk-bar" class="mt-3 flex flex-wrap items-center gap-2 rounded-ctl border border-brand-tintBorder bg-brand-tint px-3 py-2 text-[12.5px] text-brand-text">
-        <span data-cy="bulk-count" class="font-[600]">
+        <span data-cy="bulk-count" class="font-normal">
           {{ selectionCount === 1 ? t('1 selected', '1 seleccionado') : t(`${selectionCount} selected`, `${selectionCount} seleccionados`) }}
         </span>
         <button
           v-if="pageAllSelected && !allMatchingSelected && totalCount > patients.length"
           type="button"
           data-cy="bulk-select-all-matching"
-          class="font-medium underline outline-none focus-visible:shadow-focus"
+          class="font-normal underline outline-none focus-visible:shadow-focus"
           @click="allMatchingSelected = true"
         >
           {{ t(`Select all ${totalCount} that match`, `Seleccionar los ${totalCount} que coinciden`) }}
@@ -1359,7 +1359,7 @@ function tagTone(tag: string) {
           <table class="w-full min-w-[940px] border-collapse text-[13px] md:max-xl:min-w-[700px]">
             <caption class="sr-only">{{ t('Patients', 'Pacientes') }}</caption>
             <thead>
-              <tr class="border-b border-line-row bg-surface-subtle2 text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint">
+              <tr class="border-b border-line-row bg-surface-subtle2 text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">
                 <!-- The label around each checkbox is its hit area: a bare
                 16px box beside a row that opens the record on a click was a
                 near miss on the iPad, and a miss opened the record. -->
@@ -1440,7 +1440,7 @@ function tagTone(tag: string) {
                      widen the column past the screen. -->
                 <td class="px-5 py-2.5 max-md:sticky max-md:left-0 max-md:z-[1] max-md:w-[200px] max-md:min-w-[200px] max-md:max-w-[200px] max-md:bg-surface max-md:px-3 max-md:group-hover:bg-surface-subtle">
                   <div class="flex min-w-0 items-center gap-2.5">
-                    <span aria-hidden="true" class="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full bg-brand-tint text-[11px] font-[650] text-brand-text">
+                    <span aria-hidden="true" class="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full bg-brand-tint text-[11px] font-normal text-brand-text">
                       {{ initials(patient) }}
                     </span>
                     <div class="min-w-0 flex-1">
@@ -1448,7 +1448,7 @@ function tagTone(tag: string) {
                       and the flags drop under it: the pinned column is only
                       200px, and three flags beside a name left it four
                       letters and an ellipsis. -->
-                      <p class="flex min-w-0 items-center gap-x-1.5 gap-y-0.5 text-[13.5px] font-[560] text-ink-900 max-md:flex-wrap">
+                      <p class="flex min-w-0 items-center gap-x-1.5 gap-y-0.5 text-[13.5px] font-normal text-ink-900 max-md:flex-wrap">
                         <!-- A real link: openable in a new tab, and the thing
                         a screen reader announces as the row's subject. -->
                         <NuxtLink :to="`/patients/${patient.id}`" class="truncate outline-none hover:underline focus-visible:shadow-focus max-md:whitespace-normal max-md:break-words">
@@ -1473,7 +1473,7 @@ function tagTone(tag: string) {
                   <span v-else-if="enrichFailed" class="text-[12.5px] text-ink-faint2" :title="t('Could not be loaded', 'No se ha podido cargar')"><span aria-hidden="true">—</span><span class="sr-only">{{ t('Could not be loaded', 'No se ha podido cargar') }}</span></span>
                   <div v-else class="flex flex-wrap items-center gap-1.5">
                   <span v-if="primaryPhoneByPatient[patient.id]" class="inline-flex items-center gap-1.5">
-                    <span class="whitespace-nowrap font-mono text-[12.5px] text-ink-700">{{ primaryPhoneByPatient[patient.id] }}</span>
+                    <span class="whitespace-nowrap tabular-nums text-[12.5px] text-ink-700">{{ primaryPhoneByPatient[patient.id] }}</span>
                     <UiPill v-if="whatsappConsentByPatient[patient.id]" tone="success" :title="t('This number has WhatsApp', 'Este número tiene WhatsApp')">WA</UiPill>
                   </span>
                   <span v-else class="inline-flex items-center gap-1 text-[12.5px] text-warning-text">
@@ -1515,7 +1515,7 @@ function tagTone(tag: string) {
                   <template v-else-if="carePlanByPatient[patient.id]">
                     <div class="flex items-center justify-between gap-2">
                       <p class="w-0 min-w-0 flex-1 truncate text-[12.5px] text-ink-700" :title="carePlanByPatient[patient.id].name">{{ carePlanByPatient[patient.id].name }}</p>
-                      <p class="shrink-0 font-mono text-[11px] text-ink-muted2">
+                      <p class="shrink-0 tabular-nums text-[11px] text-ink-muted2">
                         {{ carePlanByPatient[patient.id].completed }}/{{ carePlanByPatient[patient.id].totalVisits ?? '∞' }}
                       </p>
                     </div>
@@ -1540,7 +1540,7 @@ function tagTone(tag: string) {
                   one at the edge of an element, which read "200,00 €a favor". -->
                   <UiSkeleton v-if="enriching" class="ml-auto h-4 w-16 rounded-[6px]" />
                   <span v-else-if="enrichFailed" class="text-[12.5px] text-ink-faint2" :title="t('Could not be loaded', 'No se ha podido cargar')"><span aria-hidden="true">—</span><span class="sr-only">{{ t('Could not be loaded', 'No se ha podido cargar') }}</span></span>
-                  <span v-else class="inline-block whitespace-nowrap rounded-[6px] px-2 py-0.5 text-[12.5px]" :class="balancePill(balanceByPatient[patient.id] ?? 0).class"><span class="font-mono">{{ balancePill(balanceByPatient[patient.id] ?? 0).amount }}</span><span v-if="balancePill(balanceByPatient[patient.id] ?? 0).label" class="text-[12px] font-medium">&nbsp;{{ balancePill(balanceByPatient[patient.id] ?? 0).label }}</span>
+                  <span v-else class="inline-block whitespace-nowrap rounded-[6px] px-2 py-0.5 text-[12.5px]" :class="balancePill(balanceByPatient[patient.id] ?? 0).class"><span class="tabular-nums">{{ balancePill(balanceByPatient[patient.id] ?? 0).amount }}</span><span v-if="balancePill(balanceByPatient[patient.id] ?? 0).label" class="text-[12px] font-normal">&nbsp;{{ balancePill(balanceByPatient[patient.id] ?? 0).label }}</span>
                   </span>
                 </td>
 

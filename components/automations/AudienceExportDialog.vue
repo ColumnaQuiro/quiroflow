@@ -137,7 +137,7 @@ const RADIO = 'flex w-full items-center gap-2.5 rounded-ctl border px-3 py-2.5 t
     <div ref="panel" role="dialog" aria-modal="true" :aria-labelledby="titleId" data-test="audience-export" class="max-h-full w-full max-w-[580px] overflow-y-auto rounded-card border border-line bg-surface shadow-popover">
       <div class="flex items-start justify-between gap-3 px-5 pb-1.5 pt-5">
         <div class="flex flex-col gap-1">
-          <h2 :id="titleId" class="text-[18px] font-bold text-ink-900">{{ t('Export patients', 'Exportar pacientes') }}</h2>
+          <h2 :id="titleId" class="text-[18px] font-semibold text-ink-900">{{ t('Export patients', 'Exportar pacientes') }}</h2>
           <p class="text-[12.5px] text-ink-muted">{{ t("This automation's list as it is right now.", 'La lista de esta automatización tal como está ahora mismo.') }}</p>
         </div>
         <button type="button" class="flex h-8 w-8 items-center justify-center rounded-ctl text-ink-muted hover:bg-surface-subtle touch:h-11 touch:w-11" :aria-label="t('Close', 'Cerrar')" @click="emit('close')"><UiCloseIcon /></button>
@@ -145,23 +145,23 @@ const RADIO = 'flex w-full items-center gap-2.5 rounded-ctl border px-3 py-2.5 t
 
       <div class="flex flex-col gap-4 px-5 pb-5 pt-3.5">
         <div class="flex flex-col gap-1.5">
-          <span :id="`${titleId}-who`" class="text-[13px] font-semibold text-ink-900">{{ t('Who', 'Quiénes') }}</span>
+          <span :id="`${titleId}-who`" class="text-[13px] font-normal text-ink-900">{{ t('Who', 'Quiénes') }}</span>
           <div role="radiogroup" :aria-labelledby="`${titleId}-who`" class="flex flex-col gap-1.5">
             <button type="button" role="radio" :aria-checked="who === 'receive'" data-test="audience-export-receive" :class="[RADIO, who === 'receive' ? 'border-brand-tintBorder bg-brand-tint' : 'border-line bg-surface']" @click="who = 'receive'">
               <span class="h-[18px] w-[18px] shrink-0 rounded-full" :class="who === 'receive' ? 'border-[5px] border-brand' : 'border-[1.5px] border-line-control'" aria-hidden="true" />
               <span class="flex-1">{{ t('Only those who will receive it', 'Solo quienes lo recibirán') }}</span>
-              <span class="font-mono">{{ known?.receive ?? '…' }}</span>
+              <span class="tabular-nums">{{ known?.receive ?? '…' }}</span>
             </button>
             <button type="button" role="radio" :aria-checked="who === 'all'" data-test="audience-export-all" :class="[RADIO, who === 'all' ? 'border-brand-tintBorder bg-brand-tint' : 'border-line bg-surface']" @click="who = 'all'">
               <span class="h-[18px] w-[18px] shrink-0 rounded-full" :class="who === 'all' ? 'border-[5px] border-brand' : 'border-[1.5px] border-line-control'" aria-hidden="true" />
               <span class="flex-1">{{ t('Also those left out, with a column saying why', 'También los que se quedan fuera, con una columna que dice por qué') }}</span>
-              <span class="font-mono">{{ known ? known.receive + known.left_out : '…' }}</span>
+              <span class="tabular-nums">{{ known ? known.receive + known.left_out : '…' }}</span>
             </button>
           </div>
         </div>
 
         <div class="flex flex-col gap-1.5">
-          <span :id="`${titleId}-format`" class="text-[13px] font-semibold text-ink-900">{{ t('Format', 'Formato') }}</span>
+          <span :id="`${titleId}-format`" class="text-[13px] font-normal text-ink-900">{{ t('Format', 'Formato') }}</span>
           <div role="radiogroup" :aria-labelledby="`${titleId}-format`" class="inline-flex w-max overflow-hidden rounded-ctl border border-line-control">
             <button v-for="f in FORMATS" :key="f" type="button" role="radio" :aria-checked="format === f" :data-test="`audience-export-format-${f}`" class="h-8 px-3.5 text-[13px] touch:h-11" :class="format === f ? 'bg-ink-900 font-semibold text-surface' : 'bg-surface text-ink-700'" @click="format = f">
               {{ f === 'xlsx' ? 'Excel (.xlsx)' : 'CSV' }}
@@ -170,7 +170,7 @@ const RADIO = 'flex w-full items-center gap-2.5 rounded-ctl border px-3 py-2.5 t
         </div>
 
         <fieldset class="flex flex-col gap-2">
-          <legend class="mb-2 text-[13px] font-semibold text-ink-900">{{ t('Columns', 'Columnas') }}</legend>
+          <legend class="mb-2 text-[13px] font-normal text-ink-900">{{ t('Columns', 'Columnas') }}</legend>
           <div class="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
             <label v-for="c in COLUMNS" :key="c.key" class="flex items-center gap-2 text-[13px] text-ink-700 touch:min-h-11">
               <input type="checkbox" class="h-4 w-4 accent-brand" :checked="chosen.has(c.key)" :data-test="`audience-export-col-${c.key}`" @change="toggle(c.key)" />

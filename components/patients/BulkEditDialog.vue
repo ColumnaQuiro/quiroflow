@@ -171,7 +171,7 @@ async function confirm() {
       ) }}
     </p>
 
-    <label v-else-if="kind === 'practitioner'" :for="`${fieldId}-practitioner`" class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+    <label v-else-if="kind === 'practitioner'" :for="`${fieldId}-practitioner`" class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
       {{ t('Practitioner', 'Profesional') }}
       <select
         :id="`${fieldId}-practitioner`"
@@ -195,7 +195,7 @@ async function confirm() {
           :key="m"
           type="button"
           :aria-pressed="tagMode === m"
-          class="h-9 rounded-ctl border px-3 text-[13px] font-medium touch:h-11"
+          class="h-9 rounded-ctl border px-3 text-[13px] font-normal touch:h-11"
           :class="tagMode === m ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control text-ink-700 hover:bg-surface-subtle'"
           :data-cy="`bulk-edit-tag-mode-${m}`"
           @click="tagMode = m"
@@ -204,7 +204,7 @@ async function confirm() {
         </button>
       </div>
       <template v-if="tagMode === 'add'">
-        <label :for="`${fieldId}-tag`" class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+        <label :for="`${fieldId}-tag`" class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
           {{ t('Tag', 'Etiqueta') }}
           <input
             :id="`${fieldId}-tag`"
@@ -228,7 +228,7 @@ async function confirm() {
             type="button"
             data-cy="bulk-edit-tag-suggestion"
             :aria-pressed="tag === tagInput.trim()"
-            class="h-7 rounded-pill border px-2.5 text-[12px] font-medium outline-none focus-visible:shadow-focus touch:h-11"
+            class="h-7 rounded-pill border px-2.5 text-[12px] font-normal outline-none focus-visible:shadow-focus touch:h-11"
             :class="tag === tagInput.trim() ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-500 hover:border-line-controlHover'"
             @click="tagInput = tag"
           >
@@ -237,7 +237,7 @@ async function confirm() {
         </div>
       </template>
       <template v-else>
-        <label v-if="knownTags.length" :for="`${fieldId}-remove`" class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+        <label v-if="knownTags.length" :for="`${fieldId}-remove`" class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
           {{ t('Tag', 'Etiqueta') }}
           <select
             :id="`${fieldId}-remove`"
@@ -252,6 +252,6 @@ async function confirm() {
       </template>
     </template>
 
-    <p v-if="error" role="alert" data-cy="bulk-edit-error" class="text-[12.5px] font-semibold text-danger-text">{{ error }}</p>
+    <p v-if="error" role="alert" data-cy="bulk-edit-error" class="text-[12.5px] font-normal text-danger-text">{{ error }}</p>
   </UiConfirmDialog>
 </template>

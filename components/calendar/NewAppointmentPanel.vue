@@ -858,7 +858,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
   >
     <div class="flex shrink-0 items-start justify-between gap-3 border-b border-line px-5 py-3.5 sm:px-6">
       <div class="flex min-w-0 flex-col">
-        <h2 id="new-title" class="text-[18px] font-[640] tracking-tightTitle text-ink-900">{{ t('New appointment', 'Nueva cita') }}</h2>
+        <h2 id="new-title" class="text-[18px] font-semibold tracking-tightTitle text-ink-900">{{ t('New appointment', 'Nueva cita') }}</h2>
         <span class="truncate text-[13px] text-ink-muted" data-cy="create-when">{{ whenLabel }}<template v-if="roomLabel"> · {{ roomLabel }}</template></span>
       </div>
       <button type="button" :aria-label="t('Close', 'Cerrar')" class="-mr-2.5 flex h-9 touch:h-11 w-9 touch:w-11 shrink-0 items-center justify-center rounded-ctl text-ink-muted hover:bg-surface-subtle" @click="emit('close')">
@@ -867,7 +867,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
     </div>
 
     <div v-if="activeTab === 'availability'" class="min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-6">
-      <button type="button" class="-ml-2 mb-3 flex h-9 items-center gap-1 rounded-ctl px-2 text-[13px] font-semibold text-brand-text hover:bg-brand-tint touch:h-11" @click="activeTab = 'create'"><UiChevron dir="left" />{{ t('Back to the booking', 'Volver a la cita') }}</button>
+      <button type="button" class="-ml-2 mb-3 flex h-9 items-center gap-1 rounded-ctl px-2 text-[13px] font-normal text-brand-text hover:bg-brand-tint touch:h-11" @click="activeTab = 'create'"><UiChevron dir="left" />{{ t('Back to the booking', 'Volver a la cita') }}</button>
       <CalendarAvailabilityBlockInline :rooms="rooms" :prefill-date="date" :prefill-time="time" :prefill-room-id="roomId" @close="emit('close')" @saved="emit('saved')" />
     </div>
 
@@ -875,14 +875,14 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
       <div class="min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-4 sm:px-6">
         <!-- 1. Who -->
         <section>
-          <label for="patient-q" class="mb-2 block text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted">{{ t('Patient', 'Paciente') }}</label>
+          <label for="patient-q" class="mb-2 block text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Patient', 'Paciente') }}</label>
           <div v-if="selectedPatient && patientMode === 'existing'" class="flex items-center gap-3 rounded-card border-[1.5px] border-brand bg-brand-tint px-3 py-2.5" data-cy="create-patient-selected">
-            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface text-[13px] font-bold text-brand-text">{{ initials(selectedPatient) }}</span>
+            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface text-[13px] font-semibold text-brand-text">{{ initials(selectedPatient) }}</span>
             <span class="flex min-w-0 flex-1 flex-col">
-              <span class="truncate text-[14px] font-semibold text-ink-900">{{ selectedPatient.first_name }} {{ selectedPatient.last_name }}</span>
+              <span class="truncate text-[14px] font-normal text-ink-900">{{ selectedPatient.first_name }} {{ selectedPatient.last_name }}</span>
               <span class="truncate text-[12px] text-ink-muted">{{ selectedPatient.sub }}<template v-for="f in selectedPatient.flags" :key="f"> · {{ f }}</template></span>
             </span>
-            <button type="button" class="h-9 touch:h-11 shrink-0 rounded-ctl px-3 text-[13px] font-semibold text-brand-text hover:bg-surface" @click="clearPatient">{{ t('Change', 'Cambiar') }}</button>
+            <button type="button" class="h-9 touch:h-11 shrink-0 rounded-ctl px-3 text-[13px] font-normal text-brand-text hover:bg-surface" @click="clearPatient">{{ t('Change', 'Cambiar') }}</button>
           </div>
           <div v-else-if="patientMode === 'existing'" class="flex flex-col gap-1.5">
             <div class="flex h-9 touch:h-11 items-center gap-2 rounded-ctl border-[1.5px] border-brand bg-surface px-3">
@@ -905,15 +905,15 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
               class="flex min-h-9 touch:min-h-11 items-center gap-3 rounded-ctl px-2.5 py-1.5 text-left hover:bg-surface-subtle"
               @click="selectPatient(p)"
             >
-              <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-chip-bg text-[12px] font-bold text-ink-500">{{ initials(p) }}</span>
+              <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-chip-bg text-[12px] font-semibold text-ink-500">{{ initials(p) }}</span>
               <span class="flex min-w-0 flex-1 flex-col">
-                <span class="truncate text-[14px] font-semibold text-ink-900">{{ p.first_name }} {{ p.last_name }}</span>
+                <span class="truncate text-[14px] font-normal text-ink-900">{{ p.first_name }} {{ p.last_name }}</span>
                 <span class="truncate text-[12px] text-ink-muted">{{ p.sub }}</span>
               </span>
               <UiPill v-for="f in p.flags" :key="f" tone="brand" class="shrink-0" data-cy="create-patient-flag">{{ f }}</UiPill>
             </button>
             <p v-if="patientQuery.trim() && !searching && searchResults.length === 0" class="px-2.5 text-[13px] text-ink-muted">{{ t('No matches', 'Sin resultados') }}</p>
-            <button type="button" data-cy="create-new-patient" class="flex min-h-9 touch:min-h-11 items-center gap-2 rounded-ctl border border-dashed border-line-control px-3 text-[13.5px] font-semibold text-brand-text hover:bg-brand-tint" @click="startNewPatient">
+            <button type="button" data-cy="create-new-patient" class="flex min-h-9 touch:min-h-11 items-center gap-2 rounded-ctl border border-dashed border-line-control px-3 text-[13.5px] font-normal text-brand-text hover:bg-brand-tint" @click="startNewPatient">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
               <template v-if="patientQuery.trim()">{{ t(`New patient “${patientQuery.trim()}”`, `Nuevo paciente «${patientQuery.trim()}»`) }}</template>
               <template v-else>{{ t('New patient', 'Nuevo paciente') }}</template>
@@ -938,13 +938,13 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
             message down by the Book button can be off-screen at the moment it
             appears. -->
             <p v-if="newPatientPhoneError" class="col-span-2 text-[12.5px] text-danger-text">{{ newPatientPhoneError }}</p>
-            <button type="button" class="col-span-2 justify-self-start text-[12.5px] font-semibold text-brand-text" @click="clearPatient">{{ t('Search existing patients instead', 'Buscar un paciente existente') }}</button>
+            <button type="button" class="col-span-2 justify-self-start text-[12.5px] font-normal text-brand-text" @click="clearPatient">{{ t('Search existing patients instead', 'Buscar un paciente existente') }}</button>
           </div>
         </section>
 
         <!-- 2. What for -->
         <section>
-          <span class="mb-2 block text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted">{{ t('Type', 'Tipo') }}</span>
+          <span class="mb-2 block text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Type', 'Tipo') }}</span>
           <div role="radiogroup" :aria-label="t('Appointment type', 'Tipo de cita')" class="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
             <button
               v-for="ty in appointmentTypes"
@@ -959,7 +959,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
             >
               <span class="h-2.5 w-2.5 shrink-0 rounded-[3px]" :style="{ background: ty.color || 'rgb(var(--color-brand))' }" aria-hidden="true" />
               <span class="flex min-w-0 flex-col">
-                <span class="truncate text-[14px] font-semibold">{{ ty.name }}</span>
+                <span class="truncate text-[14px] font-normal">{{ ty.name }}</span>
                 <span class="text-[12px] text-ink-muted">{{ durationFor(ty.id, practitionerId) }} min<template v-if="priceFor(ty.id, practitionerId)"> · {{ formatEur(priceFor(ty.id, practitionerId)) }}</template></span>
               </span>
             </button>
@@ -980,10 +980,10 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
           :data-mismatch="singleMarkerMismatch ? 'true' : undefined"
         >
           <CalendarVisitMarkerIcon :size="14" />
-          <span class="font-semibold">{{ t(`Visit ${singleMarker.visit_number} of the plan · ${visitMarkerLabel(singleMarker, t)}`, `Visita ${singleMarker.visit_number} del plan · ${visitMarkerLabel(singleMarker, t)}`) }}</span>
+          <span class="font-normal">{{ t(`Visit ${singleMarker.visit_number} of the plan · ${visitMarkerLabel(singleMarker, t)}`, `Visita ${singleMarker.visit_number} del plan · ${visitMarkerLabel(singleMarker, t)}`) }}</span>
           <template v-if="singleMarkerMismatch">
             <span class="w-full">{{ t(`The plan books it as ${singleMarker.expected_type_name}.`, `El plan la reserva como ${singleMarker.expected_type_name}.`) }}</span>
-            <button v-if="markerTypeBookable" type="button" class="font-semibold underline hover:no-underline" data-cy="create-marker-fix" @click="appointmentTypeId = singleMarker.expected_appointment_type_id!">
+            <button v-if="markerTypeBookable" type="button" class="font-normal underline hover:no-underline" data-cy="create-marker-fix" @click="appointmentTypeId = singleMarker.expected_appointment_type_id!">
               {{ t(`Use ${singleMarker.expected_type_name}`, `Usar ${singleMarker.expected_type_name}`) }}
             </button>
           </template>
@@ -995,7 +995,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
 
         <!-- 3. With whom: working hours and bookings decide what is offered -->
         <section>
-          <span class="mb-2 block text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted">{{ t('Practitioner', 'Profesional') }}</span>
+          <span class="mb-2 block text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Practitioner', 'Profesional') }}</span>
           <div role="radiogroup" :aria-label="t('Practitioner', 'Profesional')" class="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
             <button
               v-for="p in practitionerCards"
@@ -1015,7 +1015,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
               "
               @click="choosePractitioner(p.id)"
             >
-              <span class="text-[14px] font-semibold">{{ p.name }}</span>
+              <span class="text-[14px] font-normal">{{ p.name }}</span>
               <span class="text-[12px]" :class="p.disabled ? 'text-ink-muted' : 'font-semibold text-success-text'">{{ p.note }}</span>
             </button>
             <button
@@ -1023,7 +1023,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
               role="radio"
               data-cy="create-practitioner"
               :aria-checked="practitionerId === '' && practitionerChosen"
-              class="flex min-h-14 flex-col items-start justify-center rounded-[11px] px-3 py-1.5 text-left text-[14px] font-semibold"
+              class="flex min-h-14 flex-col items-start justify-center rounded-[11px] px-3 py-1.5 text-left text-[14px] font-normal"
               :class="practitionerId === '' && practitionerChosen ? 'border-[1.5px] border-brand bg-brand-tint text-ink-900' : 'border border-line-control bg-surface text-ink-muted hover:border-line-controlHover'"
               @click="choosePractitioner('')"
             >
@@ -1034,11 +1034,11 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
 
         <!-- 4. When: the answer to "can she come Thursday at six?" -->
         <section>
-          <span class="mb-2 block text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted">{{ t(`Time · ${duration} min`, `Hora · ${duration} min`) }}</span>
+          <span class="mb-2 block text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t(`Time · ${duration} min`, `Hora · ${duration} min`) }}</span>
           <div class="grid grid-cols-2 gap-2 min-[420px]:grid-cols-3">
-            <label class="flex flex-col gap-1 text-[12px] font-medium text-ink-600">{{ t('Date', 'Fecha') }}<input v-model="date" type="date" required class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-2.5 text-[13.5px] text-ink-700" /></label>
-            <label class="flex flex-col gap-1 text-[12px] font-medium text-ink-600">{{ t('Time', 'Hora') }}<input v-model="time" type="time" required class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-2.5 text-[13.5px] text-ink-700" /></label>
-            <label class="col-span-2 flex flex-col gap-1 text-[12px] font-medium text-ink-600 min-[420px]:col-span-1">{{ t('Room', 'Sala') }}
+            <label class="flex flex-col gap-1 text-[12px] font-normal text-ink-600">{{ t('Date', 'Fecha') }}<input v-model="date" type="date" required class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-2.5 text-[13.5px] text-ink-700" /></label>
+            <label class="flex flex-col gap-1 text-[12px] font-normal text-ink-600">{{ t('Time', 'Hora') }}<input v-model="time" type="time" required class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-2.5 text-[13.5px] text-ink-700" /></label>
+            <label class="col-span-2 flex flex-col gap-1 text-[12px] font-normal text-ink-600 min-[420px]:col-span-1">{{ t('Room', 'Sala') }}
               <select v-model="roomId" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-2 text-[13.5px] text-ink-700">
                 <option value="">{{ t('No room', 'Sin sala') }}</option>
                 <option v-for="r in rooms" :key="r.id" :value="r.id">{{ r.name }}</option>
@@ -1066,19 +1066,19 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
             <div class="mt-1.5 grid grid-cols-3 gap-2" data-cy="create-alternatives">
               <button v-for="a in alternatives" :key="a.getTime()" type="button" class="flex min-h-9 touch:min-h-11 flex-col items-start justify-center rounded-ctl border border-line-control bg-surface px-2.5 py-1 text-left hover:border-brand" @click="pickAlternative(a)">
                 <span class="text-[11.5px] text-ink-muted">{{ altDayLabel(a) }}</span>
-                <strong class="font-mono text-[13.5px] font-medium text-ink-900">{{ formatTime(a) }}</strong>
+                <strong class="tabular-nums text-[13.5px] font-normal text-ink-900">{{ formatTime(a) }}</strong>
               </button>
             </div>
           </template>
         </section>
 
         <details class="rounded-card border border-line" data-cy="create-more">
-          <summary class="flex min-h-9 touch:min-h-11 cursor-pointer items-center px-3.5 text-[13.5px] font-semibold text-ink-700">{{ t('More options', 'Más opciones') }}</summary>
+          <summary class="flex min-h-9 touch:min-h-11 cursor-pointer items-center px-3.5 text-[13.5px] font-normal text-ink-700">{{ t('More options', 'Más opciones') }}</summary>
           <div class="space-y-4 border-t border-line-divider px-3.5 py-3">
-            <label class="flex flex-col gap-1 text-[12.5px] font-medium text-ink-600">{{ t('Note (optional)', 'Nota (opcional)') }}
+            <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-600">{{ t('Note (optional)', 'Nota (opcional)') }}
               <textarea v-model="note" rows="2" :placeholder="t('Any additional notes…', 'Notas adicionales…')" class="rounded-ctl border border-line-control bg-surface px-3 py-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none" />
             </label>
-            <label class="flex flex-col gap-1 text-[12.5px] font-medium text-ink-600">{{ t('Repeat', 'Repetir') }}
+            <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-600">{{ t('Repeat', 'Repetir') }}
               <select v-model="repeat" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700">
                 <option value="none">{{ t('Does not repeat', 'No se repite') }}</option>
                 <option value="daily">{{ t('Daily (8 occurrences)', 'Diariamente (8 repeticiones)') }}</option>
@@ -1093,14 +1093,14 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
               {{ t(`Books ${Math.min(carePlanRemaining, 26)} appointments from “${carePlan.name}”, ${carePlanFrequencyLabel}, starting at the date and time above.`, `Reserva ${Math.min(carePlanRemaining, 26)} citas de «${carePlan.name}», ${carePlanFrequencyLabel}, empezando en la fecha y hora de arriba.`) }}
             </p>
             <div class="flex items-center justify-between">
-              <span class="text-[12.5px] font-medium text-ink-600">{{ t('Collect payment now', 'Cobrar ahora') }}</span>
+              <span class="text-[12.5px] font-normal text-ink-600">{{ t('Collect payment now', 'Cobrar ahora') }}</span>
               <button type="button" role="switch" :aria-checked="collectPayment" :aria-label="t('Collect payment now', 'Cobrar ahora')" data-cy="create-collect-payment" class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors" :class="collectPayment ? 'bg-brand' : 'bg-toggle-off'" @click="collectPayment = !collectPayment">
                 <span class="inline-block h-4 w-4 transform rounded-full bg-white transition-transform" :class="collectPayment ? 'translate-x-[18px]' : 'translate-x-0.5'" />
               </button>
             </div>
             <div v-if="collectPayment" class="grid grid-cols-2 gap-3">
-              <label class="flex flex-col gap-1 text-[12.5px] font-medium text-ink-600">{{ t('Amount (€)', 'Importe (€)') }}<input v-model="paymentAmount" type="number" min="0" step="0.01" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[13px] text-ink-700" /></label>
-              <label class="flex flex-col gap-1 text-[12.5px] font-medium text-ink-600">{{ t('Method', 'Método') }}
+              <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-600">{{ t('Amount (€)', 'Importe (€)') }}<input v-model="paymentAmount" type="number" min="0" step="0.01" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[13px] text-ink-700" /></label>
+              <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-600">{{ t('Method', 'Método') }}
                 <select v-model="paymentMethod" data-cy="create-payment-method" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700">
                   <option value="cash">{{ t('Cash', 'Efectivo') }}</option>
                   <option value="card">{{ t('Card', 'Tarjeta') }}</option>
@@ -1108,7 +1108,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
                 </select>
               </label>
             </div>
-            <button type="button" class="text-[12.5px] font-semibold text-brand-text" @click="activeTab = 'availability'">{{ t('Block this time instead…', 'Bloquear este horario en su lugar…') }}</button>
+            <button type="button" class="text-[12.5px] font-normal text-brand-text" @click="activeTab = 'availability'">{{ t('Block this time instead…', 'Bloquear este horario en su lugar…') }}</button>
           </div>
         </details>
 
@@ -1134,7 +1134,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
           }}</strong>
           <ul class="flex max-h-32 flex-col gap-1 overflow-y-auto">
             <li v-for="p in pendingSeries.problems" :key="p.index" class="flex flex-wrap gap-x-2 text-ink-700" data-cy="create-series-conflict">
-              <span class="font-semibold">{{ formatWeekdayDate(p.start) }} · {{ formatTime(p.start) }}</span>
+              <span class="font-normal">{{ formatWeekdayDate(p.start) }} · {{ formatTime(p.start) }}</span>
               <span class="text-ink-500">{{ problemReason(p) }}</span>
             </li>
           </ul>
@@ -1142,16 +1142,16 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
             <button
               v-if="pendingKeepCount > 0"
               type="button"
-              class="h-9 touch:h-11 rounded-ctl bg-brand px-3 text-[13px] font-semibold text-brand-on hover:bg-brand-hover"
+              class="h-9 touch:h-11 rounded-ctl bg-brand px-3 text-[13px] font-normal text-brand-on hover:bg-brand-hover"
               data-cy="create-series-skip"
               @click="resolveSeries('skip')"
             >
               {{ t(`Skip them, book the other ${pendingKeepCount}`, `Saltarlas y reservar las otras ${pendingKeepCount}`) }}
             </button>
-            <button type="button" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[13px] font-semibold text-ink-700 hover:border-line-controlHover" data-cy="create-series-anyway" @click="resolveSeries('all')">
+            <button type="button" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[13px] font-normal text-ink-700 hover:border-line-controlHover" data-cy="create-series-anyway" @click="resolveSeries('all')">
               {{ t('Book all anyway', 'Reservar todas igualmente') }}
             </button>
-            <button type="button" class="h-9 touch:h-11 rounded-ctl px-3 text-[13px] font-semibold text-brand-text hover:bg-surface" data-cy="create-series-back" @click="pendingSeries = null">
+            <button type="button" class="h-9 touch:h-11 rounded-ctl px-3 text-[13px] font-normal text-brand-text hover:bg-surface" data-cy="create-series-back" @click="pendingSeries = null">
               {{ t('Go back', 'Volver') }}
             </button>
           </div>
@@ -1161,7 +1161,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
           type="submit"
           data-cy="create-submit"
           :disabled="!canBook"
-          class="h-[52px] rounded-[11px] text-[15px] font-bold"
+          class="h-[52px] rounded-[11px] text-[15px] font-semibold"
           :class="canBook ? 'bg-brand text-brand-on hover:bg-brand-hover' : 'cursor-not-allowed bg-chip-bg text-ink-muted'"
         >
           {{ cta }}

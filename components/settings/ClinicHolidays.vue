@@ -62,7 +62,7 @@ const withVisits = computed(() => (closed.value ?? []).filter((h) => h.booked > 
 
 <template>
   <div v-if="loaded" class="flex flex-col gap-3 rounded-card border border-line bg-surface-subtle p-4" data-cy="clinic-holidays">
-    <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+    <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
       {{ t('Comunidad autónoma', 'Comunidad autónoma') }}
       <select
         :value="region"
@@ -89,17 +89,17 @@ const withVisits = computed(() => (closed.value ?? []).filter((h) => h.booked > 
       {{ closed.length ? t(`${closed.length} holidays closed.`, `${closed.length} festivos cerrados.`) : t('They were already closed.', 'Ya estaban cerrados.') }}
     </div>
     <div v-if="withVisits.length" class="rounded-ctl border border-warning-border bg-warning-bg px-3 py-2 text-[13px] text-warning-text" data-cy="holidays-booked">
-      <p class="font-semibold">{{ t('There are visits booked on some of them. Closing hides the free slots but moves nobody:', 'Hay visitas reservadas en algunos. Cerrar oculta los huecos libres, pero no mueve a nadie:') }}</p>
+      <p class="font-normal">{{ t('There are visits booked on some of them. Closing hides the free slots but moves nobody:', 'Hay visitas reservadas en algunos. Cerrar oculta los huecos libres, pero no mueve a nadie:') }}</p>
       <ul class="mt-1 list-disc pl-5">
         <li v-for="h in withVisits" :key="h.date" data-cy="holidays-booked-day">{{ fmt(h.date) }} · {{ h.name }}: {{ t(`${h.booked} visits`, `${h.booked} citas`) }}</li>
       </ul>
     </div>
 
     <details v-if="region" class="text-[13px] text-ink-700" data-cy="holidays-preview">
-      <summary class="cursor-pointer font-semibold">{{ t(`The ${upcoming.length} still to come in ${HOLIDAY_REGIONS[region]}`, `Los ${upcoming.length} que quedan en ${HOLIDAY_REGIONS[region]}`) }}</summary>
+      <summary class="cursor-pointer font-normal">{{ t(`The ${upcoming.length} still to come in ${HOLIDAY_REGIONS[region]}`, `Los ${upcoming.length} que quedan en ${HOLIDAY_REGIONS[region]}`) }}</summary>
       <ul class="mt-2 flex flex-col gap-1">
         <li v-for="h in upcoming" :key="h.date" class="flex gap-3" data-cy="holidays-preview-day">
-          <span class="w-[150px] shrink-0 font-mono text-[12.5px] text-ink-500">{{ fmt(h.date) }}</span><span>{{ h.name }}</span>
+          <span class="w-[150px] shrink-0 tabular-nums text-[12.5px] text-ink-500">{{ fmt(h.date) }}</span><span>{{ h.name }}</span>
         </li>
       </ul>
     </details>

@@ -231,16 +231,16 @@ function euros(cents: number) {
     <UiSkeleton class="h-3 w-40 rounded-ctlSm" :class="hero && 'opacity-30'" />
   </div>
   <div v-else>
-    <p v-if="hero" class="text-[40px] font-[650] leading-[1.08] tracking-[-0.03em] text-ink-900 [font-variant-numeric:tabular-nums]">{{ euros(totalPaid) }}</p>
-    <p v-else class="font-mono text-[23px] font-semibold leading-none text-ink-900">{{ euros(totalPaid) }}</p>
-    <p v-if="deltaPct !== null" class="mt-1.5 font-medium" :class="[hero ? 'text-[14px]' : 'text-[12px]', deltaPct < 0 ? 'text-danger-text' : 'text-success-text']">
+    <p v-if="hero" class="text-[40px] font-semibold leading-[1.08] tracking-[-0.03em] text-ink-900 [font-variant-numeric:tabular-nums]">{{ euros(totalPaid) }}</p>
+    <p v-else class="tabular-nums text-[23px] font-semibold leading-none text-ink-900">{{ euros(totalPaid) }}</p>
+    <p v-if="deltaPct !== null" class="mt-1.5 font-normal" :class="[hero ? 'text-[14px]' : 'text-[12px]', deltaPct < 0 ? 'text-danger-text' : 'text-success-text']">
       {{ t(`${deltaPct > 0 ? '+' : ''}${deltaPct}% vs previous period`, `${deltaPct > 0 ? '+' : ''}${deltaPct}% frente al periodo anterior`) }}
     </p>
     <div class="mt-2.5 flex items-center gap-4 border-t border-line-row2 pt-2 text-[12px] text-ink-muted2">
       <!-- "Cobrado" means collected, which is the big number above, not this
       one. This is what was invoiced: facturado. -->
-      <span>{{ t('Charged', 'Facturado') }} <span class="font-mono text-ink-700">{{ euros(totalCharged) }}</span></span>
-      <span>{{ t('Outstanding', 'Pendiente') }} <span data-test="income-outstanding" class="font-mono" :class="outstanding > 0 ? 'text-danger-text' : 'text-ink-700'">{{ euros(outstanding) }}</span></span>
+      <span>{{ t('Charged', 'Facturado') }} <span class="tabular-nums text-ink-700">{{ euros(totalCharged) }}</span></span>
+      <span>{{ t('Outstanding', 'Pendiente') }} <span data-test="income-outstanding" class="tabular-nums" :class="outstanding > 0 ? 'text-danger-text' : 'text-ink-700'">{{ euros(outstanding) }}</span></span>
     </div>
   </div>
 </template>

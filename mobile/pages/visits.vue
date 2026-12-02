@@ -124,30 +124,30 @@ function eur(cents: number) {
       <!-- The next visit, with everything that can be done about it -->
       <section class="rounded-card border border-line bg-surface p-4 shadow-card" data-cy="patient-plan-next">
         <div class="flex items-center gap-2">
-          <p class="flex-1 text-[11px] font-[640] uppercase tracking-[.05em] text-ink-muted">{{ t('Next visit', 'Próxima cita') }}</p>
-          <NuxtLink v-if="settings.bookingEnabled" to="/book" class="text-[12.5px] font-medium text-brand-text">{{ t('+ Book', '+ Reservar') }}</NuxtLink>
+          <p class="flex-1 text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t('Next visit', 'Próxima cita') }}</p>
+          <NuxtLink v-if="settings.bookingEnabled" to="/book" class="text-[12.5px] font-normal text-brand-text">{{ t('+ Book', '+ Reservar') }}</NuxtLink>
         </div>
         <div v-if="loading" class="mt-2"><UiSkeleton class="h-14 w-full rounded-ctl" /></div>
         <PatientLoadError v-else-if="loadError" @retry="reload" />
         <template v-else-if="next">
           <div class="mt-2.5 flex items-center gap-3">
             <span class="flex w-14 shrink-0 flex-col items-center rounded-ctl border border-brand-tintBorder bg-brand-tint py-1.5 leading-tight">
-              <span class="text-[10.5px] font-[640] uppercase text-brand-text">{{ weekday(next) }}</span>
-              <span class="text-[20px] font-[640] text-ink-900">{{ dayNumber(next) }}</span>
+              <span class="text-[10.5px] font-medium uppercase text-brand-text">{{ weekday(next) }}</span>
+              <span class="text-[20px] font-semibold text-ink-900">{{ dayNumber(next) }}</span>
               <span class="text-[11px] text-brand-text">{{ monthShort(next) }}</span>
             </span>
             <div class="min-w-0 flex-1">
-              <p class="text-[15px] font-semibold text-ink-900">{{ timeOnly(next) }} &middot; {{ next.appointment_types?.name ?? t('Appointment', 'Cita') }}</p>
+              <p class="text-[15px] font-normal text-ink-900">{{ timeOnly(next) }} &middot; {{ next.appointment_types?.name ?? t('Appointment', 'Cita') }}</p>
               <p v-if="next.team_members?.full_name" class="mt-0.5 text-[12.5px] text-ink-muted">{{ next.team_members.full_name }}</p>
             </div>
           </div>
           <PatientCheckIn class="mt-3" :appt="next" />
           <PatientConfirmVisit class="mt-3" :appt="next" :busy="confirmingId === next.id" @confirm="confirmAttendance" />
           <div v-if="canChange(next) && (settings.rescheduleEnabled || settings.cancelEnabled)" class="mt-3 flex gap-2">
-            <button v-if="settings.rescheduleEnabled" type="button" class="h-11 flex-1 rounded-ctl border border-line-control text-[13.5px] font-semibold text-ink-700 disabled:opacity-60" :disabled="busyId === next.id" data-cy="patient-plan-reschedule" @click="goReschedule(next.id)">
+            <button v-if="settings.rescheduleEnabled" type="button" class="h-11 flex-1 rounded-ctl border border-line-control text-[13.5px] font-normal text-ink-700 disabled:opacity-60" :disabled="busyId === next.id" data-cy="patient-plan-reschedule" @click="goReschedule(next.id)">
               {{ t('Reschedule', 'Cambiar') }}
             </button>
-            <button v-if="settings.cancelEnabled" type="button" class="h-11 flex-1 rounded-ctl border border-danger-border text-[13.5px] font-semibold text-danger-text disabled:opacity-60" :disabled="busyId === next.id" data-cy="patient-plan-cancel" @click="cancel(next, formatWhen(next))">
+            <button v-if="settings.cancelEnabled" type="button" class="h-11 flex-1 rounded-ctl border border-danger-border text-[13.5px] font-normal text-danger-text disabled:opacity-60" :disabled="busyId === next.id" data-cy="patient-plan-cancel" @click="cancel(next, formatWhen(next))">
               {{ busyId === next.id ? t('Cancelling…', 'Cancelando…') : t('Cancel', 'Cancelar') }}
             </button>
           </div>
@@ -172,7 +172,7 @@ function eur(cents: number) {
 
       <!-- Sessions left, credit, and what is owed -->
       <section class="mt-3 rounded-card border border-line bg-surface p-4 shadow-card" data-cy="patient-plan-money">
-        <p class="text-[11px] font-[640] uppercase tracking-[.05em] text-ink-muted">{{ t('Sessions and balance', 'Sesiones y saldo') }}</p>
+        <p class="text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t('Sessions and balance', 'Sesiones y saldo') }}</p>
         <div v-if="moneyLoading" class="mt-2"><UiSkeleton class="h-10 w-full rounded-ctl" /></div>
         <template v-else>
           <div v-if="activePackages.length > 0" class="mt-3 space-y-4">
@@ -192,17 +192,17 @@ function eur(cents: number) {
           </p>
           <div class="mt-3 flex items-center border-t border-line-divider pt-3">
             <span class="flex-1 text-[14px] text-ink-700">{{ t('Credit in your favour', 'Saldo a tu favor') }}</span>
-            <span class="text-[16px] font-[640] text-ink-900" data-cy="patient-plan-credit">{{ eur(creditLedgerCents) }}</span>
+            <span class="text-[16px] font-semibold text-ink-900" data-cy="patient-plan-credit">{{ eur(creditLedgerCents) }}</span>
           </div>
           <template v-if="outstandingCents > 0">
             <div class="mt-2 flex items-center">
               <span class="flex-1 text-[14px] text-danger-text">{{ t('Waiting to be paid', 'Pendiente de pago') }}</span>
-              <span class="text-[16px] font-[640] text-danger-text" data-cy="patient-plan-owed">{{ eur(outstandingCents) }}</span>
+              <span class="text-[16px] font-semibold text-danger-text" data-cy="patient-plan-owed">{{ eur(outstandingCents) }}</span>
             </div>
             <button
               v-if="canPayOnline && unpaid.length > 0"
               type="button"
-              class="mt-3 h-11 w-full rounded-ctl bg-danger-text text-[13.5px] font-semibold text-danger-on disabled:opacity-60"
+              class="mt-3 h-11 w-full rounded-ctl bg-danger-text text-[13.5px] font-normal text-danger-on disabled:opacity-60"
               :disabled="payingId !== null"
               data-cy="patient-plan-pay"
               @click="payOutstanding"
@@ -220,13 +220,13 @@ function eur(cents: number) {
         <ul class="divide-y divide-line-divider">
           <li v-for="appt in later" :key="appt.id" class="px-4 py-3">
             <div class="flex items-center gap-3">
-              <span class="w-16 shrink-0 text-[13px] font-semibold text-ink-900">{{ weekday(appt) }} {{ dayNumber(appt) }}</span>
+              <span class="w-16 shrink-0 text-[13px] font-normal text-ink-900">{{ weekday(appt) }} {{ dayNumber(appt) }}</span>
               <span class="min-w-0 flex-1 text-[13.5px] text-ink-700">{{ timeOnly(appt) }} &middot; {{ appt.appointment_types?.name ?? t('Appointment', 'Cita') }}</span>
             </div>
             <PatientConfirmVisit class="mt-2" :appt="appt" :busy="confirmingId === appt.id" @confirm="confirmAttendance" />
             <div v-if="canChange(appt) && (settings.rescheduleEnabled || settings.cancelEnabled)" class="mt-1.5 flex items-center gap-4">
-              <button v-if="settings.rescheduleEnabled" type="button" class="min-h-9 text-[12.5px] font-medium text-brand-text" :disabled="busyId === appt.id" @click="goReschedule(appt.id)">{{ t('Reschedule', 'Cambiar') }}</button>
-              <button v-if="settings.cancelEnabled" type="button" class="min-h-9 text-[12.5px] font-medium text-danger-text" :disabled="busyId === appt.id" @click="cancel(appt, formatWhen(appt))">
+              <button v-if="settings.rescheduleEnabled" type="button" class="min-h-9 text-[12.5px] font-normal text-brand-text" :disabled="busyId === appt.id" @click="goReschedule(appt.id)">{{ t('Reschedule', 'Cambiar') }}</button>
+              <button v-if="settings.cancelEnabled" type="button" class="min-h-9 text-[12.5px] font-normal text-danger-text" :disabled="busyId === appt.id" @click="cancel(appt, formatWhen(appt))">
                 {{ busyId === appt.id ? t('Cancelling…', 'Cancelando…') : t('Cancel', 'Cancelar') }}
               </button>
             </div>
@@ -243,7 +243,7 @@ function eur(cents: number) {
                 <p class="text-[13px] text-ink-700">{{ formatWhen(appt) }}</p>
                 <p class="text-[12px] text-ink-faint">{{ appt.appointment_types?.name ?? t('Appointment', 'Cita') }}</p>
               </div>
-              <span class="shrink-0 rounded-pill bg-chip-bg px-2 py-0.5 text-[11.5px] font-medium text-chip-text">
+              <span class="shrink-0 rounded-pill bg-chip-bg px-2 py-0.5 text-[11.5px] font-normal text-chip-text">
                 {{ t(PATIENT_APPOINTMENT_STATUS[appt.status]?.[0] ?? appt.status, PATIENT_APPOINTMENT_STATUS[appt.status]?.[1] ?? appt.status) }}
               </span>
             </div>
@@ -261,7 +261,7 @@ function eur(cents: number) {
             <button
               v-if="hasCertificate(appt)"
               type="button"
-              class="mt-1.5 flex min-h-9 items-center gap-1.5 text-[12.5px] font-medium text-brand-text disabled:opacity-60"
+              class="mt-1.5 flex min-h-9 items-center gap-1.5 text-[12.5px] font-normal text-brand-text disabled:opacity-60"
               :disabled="certificateBusyId === appt.id"
               data-cy="patient-attendance-certificate"
               @click="openCertificate(appt)"
@@ -273,7 +273,7 @@ function eur(cents: number) {
         </ul>
         <PatientLoadError v-else-if="loadError" @retry="reload" />
         <PatientEmpty v-else :text="t('Nothing here yet.', 'Todavía no hay nada aquí.')" />
-        <button v-if="!showAllPast && past.length > PAST_PREVIEW" type="button" class="h-11 w-full border-t border-line-divider text-[13px] font-semibold text-ink-muted" @click="showAllPast = true">
+        <button v-if="!showAllPast && past.length > PAST_PREVIEW" type="button" class="h-11 w-full border-t border-line-divider text-[13px] font-normal text-ink-muted" @click="showAllPast = true">
           {{ t(`Show all ${past.length}`, `Ver las ${past.length} visitas`) }}
         </button>
       </PatientCard>
@@ -284,13 +284,13 @@ function eur(cents: number) {
         <ul v-else-if="recentInvoices.length > 0" class="divide-y divide-line-divider" data-cy="patient-plan-invoices">
           <li v-for="inv in recentInvoices" :key="inv.id" class="flex items-center gap-2.5 px-4 py-2.5">
             <div class="min-w-0 flex-1">
-              <p class="text-[13.5px] font-medium text-ink-900">{{ inv.invoice_number ?? eur(inv.total_cents) }}</p>
+              <p class="text-[13.5px] font-normal text-ink-900">{{ inv.invoice_number ?? eur(inv.total_cents) }}</p>
               <p class="text-[12px] text-ink-faint">
                 {{ new Date(inv.created_at).toLocaleDateString(locale, { day: 'numeric', month: 'short' }) }}
                 <template v-if="inv.invoice_number"> &middot; {{ eur(inv.total_cents) }}</template>
               </p>
             </div>
-            <span class="shrink-0 rounded-pill px-2 py-0.5 text-[11.5px] font-medium" :class="PATIENT_INVOICE_STATUS[inv.status]?.chip ?? 'bg-chip-bg text-chip-text'">
+            <span class="shrink-0 rounded-pill px-2 py-0.5 text-[11.5px] font-normal" :class="PATIENT_INVOICE_STATUS[inv.status]?.chip ?? 'bg-chip-bg text-chip-text'">
               {{ t(PATIENT_INVOICE_STATUS[inv.status]?.label[0] ?? inv.status, PATIENT_INVOICE_STATUS[inv.status]?.label[1] ?? inv.status) }}
             </span>
             <button
@@ -308,7 +308,7 @@ function eur(cents: number) {
         </ul>
         <PatientLoadError v-else-if="invoicesError" @retry="reloadInvoices" />
         <PatientEmpty v-else :text="t('No invoices yet.', 'Todavía no hay facturas.')" />
-        <NuxtLink v-if="invoices.length > 0" to="/billing" class="flex h-11 items-center justify-center border-t border-line-divider text-[13px] font-semibold text-brand-text" data-cy="patient-plan-all-invoices">
+        <NuxtLink v-if="invoices.length > 0" to="/billing" class="flex h-11 items-center justify-center border-t border-line-divider text-[13px] font-normal text-brand-text" data-cy="patient-plan-all-invoices">
           {{ t('See all invoices', 'Ver todas las facturas') }}
         </NuxtLink>
       </PatientCard>

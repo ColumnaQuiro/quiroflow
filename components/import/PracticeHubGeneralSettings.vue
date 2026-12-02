@@ -168,7 +168,7 @@ const fieldId = useId()
     </div>
     <form v-else class="mt-4 space-y-4" @submit.prevent="save">
       <div>
-        <label :for="`${fieldId}-baseUrl`" class="block text-sm font-medium text-ink-700">{{ t('PracticeHub URL', 'URL de PracticeHub') }}</label>
+        <label :for="`${fieldId}-baseUrl`" class="block text-sm font-normal text-ink-700">{{ t('PracticeHub URL', 'URL de PracticeHub') }}</label>
         <input :id="`${fieldId}-baseUrl`"
           v-model="baseUrl"
           type="text"
@@ -177,7 +177,7 @@ const fieldId = useId()
         />
       </div>
       <div>
-        <label :for="`${fieldId}-apiKey`" class="block text-sm font-medium text-ink-700">{{ t('Legacy API key', 'Clave de la Legacy API') }}</label>
+        <label :for="`${fieldId}-apiKey`" class="block text-sm font-normal text-ink-700">{{ t('Legacy API key', 'Clave de la Legacy API') }}</label>
         <input :id="`${fieldId}-apiKey`"
           v-model="apiKey"
           type="password"
@@ -186,7 +186,7 @@ const fieldId = useId()
           class="mt-1 w-full rounded-md border border-line-control bg-surface px-3 py-2 text-sm text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
         />
         <div v-if="hasStoredKey" class="mt-2 flex flex-wrap items-center gap-2">
-          <button type="button" class="rounded-md border border-line-control px-3 py-1.5 text-sm font-medium text-ink-700 hover:bg-surface-subtle disabled:opacity-50" :disabled="checkingClassic" data-cy="ph-check" @click="checkClassic">
+          <button type="button" class="rounded-md border border-line-control px-3 py-1.5 text-sm font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-50" :disabled="checkingClassic" data-cy="ph-check" @click="checkClassic">
             {{ checkingClassic ? t('Checking…', 'Comprobando…') : t('Test connection', 'Probar conexión') }}
           </button>
           <span v-if="classicCheck" class="text-sm text-success-text" data-cy="ph-check-result">{{ classicCheckText }}</span>
@@ -195,7 +195,7 @@ const fieldId = useId()
         <p class="mt-1 text-xs text-ink-muted2">{{ hasStoredKey ? t('A key is saved. Leave this empty to keep it, or paste a new one to replace it. This is the Legacy API key, which every step uses; a key starting with phk_ goes in the PracticeHub API key field below.', 'Hay una clave guardada. Déjalo vacío para conservarla, o pega una nueva para sustituirla. Es la clave de la Legacy API, la que usan todos los pasos; una clave que empieza por phk_ va en el campo Clave de la PracticeHub API de abajo.') : t('The Legacy API key, which every step uses. It does not start with phk_: that one goes in the PracticeHub API key field below.', 'La clave de la Legacy API, la que usan todos los pasos. No empieza por phk_: esa va en el campo Clave de la PracticeHub API de abajo.') }}</p>
       </div>
       <div>
-        <label :for="`${fieldId}-v3ApiKey`" class="block text-sm font-medium text-ink-700">{{ t('PracticeHub API key', 'Clave de la PracticeHub API') }}</label>
+        <label :for="`${fieldId}-v3ApiKey`" class="block text-sm font-normal text-ink-700">{{ t('PracticeHub API key', 'Clave de la PracticeHub API') }}</label>
         <input :id="`${fieldId}-v3ApiKey`"
           v-model="v3ApiKey"
           type="password"
@@ -206,7 +206,7 @@ const fieldId = useId()
         />
         <p class="mt-1 text-xs text-ink-muted2">{{ t('Optional. PracticeHub’s new API, for clinics on PracticeHub 2.0 or about to switch; Patients also reads tags through it. A separate key, starting phk_, from the same Developers → API Keys page.', 'Opcional. La API nueva de PracticeHub, para clínicas en PracticeHub 2.0 o a punto de pasarse; Pacientes también lee las etiquetas con ella. Una clave aparte, que empieza por phk_, de la misma página Developers → API Keys.') }}</p>
         <div v-if="hasStoredV3Key" class="mt-2 flex flex-wrap items-center gap-2">
-          <button type="button" class="rounded-md border border-line-control px-3 py-1.5 text-sm font-medium text-ink-700 hover:bg-surface-subtle disabled:opacity-50" :disabled="checking" data-cy="ph-v3-check" @click="checkV3">
+          <button type="button" class="rounded-md border border-line-control px-3 py-1.5 text-sm font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-50" :disabled="checking" data-cy="ph-v3-check" @click="checkV3">
             {{ checking ? t('Checking…', 'Comprobando…') : t('Test connection', 'Probar conexión') }}
           </button>
           <span v-if="checkResult" class="text-sm text-success-text" data-cy="ph-v3-check-result">
@@ -216,7 +216,7 @@ const fieldId = useId()
         </div>
       </div>
       <div>
-        <label :for="`${fieldId}-contactEmail`" class="block text-sm font-medium text-ink-700">{{ t('Your email', 'Tu correo electrónico') }}</label>
+        <label :for="`${fieldId}-contactEmail`" class="block text-sm font-normal text-ink-700">{{ t('Your email', 'Tu correo electrónico') }}</label>
         <input :id="`${fieldId}-contactEmail`"
           v-model="contactEmail"
           type="email"
@@ -226,10 +226,10 @@ const fieldId = useId()
       </div>
       <p v-if="formError" class="text-sm text-danger-text" role="alert" data-cy="ph-connection-error">{{ formError }}</p>
       <div class="flex items-center gap-3">
-        <button type="submit" class="rounded-md bg-brand px-4 py-2 text-sm font-medium text-brand-on hover:bg-brand-hover disabled:opacity-50" :disabled="saving">
+        <button type="submit" class="rounded-md bg-brand px-4 py-2 text-sm font-normal text-brand-on hover:bg-brand-hover disabled:opacity-50" :disabled="saving">
           {{ saving ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}
         </button>
-        <button v-if="hasStoredKey" type="button" class="text-sm font-medium text-danger-text hover:underline" :disabled="saving" @click="disconnecting = true">
+        <button v-if="hasStoredKey" type="button" class="text-sm font-normal text-danger-text hover:underline" :disabled="saving" @click="disconnecting = true">
           {{ t('Disconnect', 'Desconectar') }}
         </button>
       </div>

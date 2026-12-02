@@ -112,7 +112,7 @@ async function remove() {
 }
 
 const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] font-normal text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand'
-const label = 'flex flex-col gap-1 text-[13px] font-semibold text-ink-700'
+const label = 'flex flex-col gap-1 text-[13px] font-normal text-ink-700'
 </script>
 
 <template>
@@ -124,13 +124,13 @@ const label = 'flex flex-col gap-1 text-[13px] font-semibold text-ink-700'
     </div>
 
     <form v-if="adding" class="flex flex-col gap-4 rounded-card border border-line bg-surface px-4 py-4" data-cy="documents-form" @submit.prevent="save">
-      <h2 class="text-[14.5px] font-bold text-ink-900">{{ t('Upload documents', 'Subir documentos') }}</h2>
+      <h2 class="text-[14.5px] font-semibold text-ink-900">{{ t('Upload documents', 'Subir documentos') }}</h2>
       <div class="flex flex-wrap gap-1.5" role="group" :aria-label="t('Kind', 'Tipo')">
         <button
           v-for="c in STAFF_DOCUMENT_CATEGORIES"
           :key="c"
           type="button"
-          class="h-8 touch:h-11 rounded-ctl border px-3 text-[13px] font-semibold"
+          class="h-8 touch:h-11 rounded-ctl border px-3 text-[13px] font-normal"
           :class="form.category === c ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700'"
           :aria-pressed="form.category === c"
           :data-cy="`documents-category-${c}`"
@@ -168,7 +168,7 @@ const label = 'flex flex-col gap-1 text-[13px] font-semibold text-ink-700'
     <ul v-else-if="docs.length" class="divide-y divide-line-row overflow-hidden rounded-card border border-line bg-surface">
       <li v-for="d in docs" :key="d.id" class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3" data-cy="documents-row" :data-category="d.category">
         <span class="min-w-0 flex-1">
-          <button type="button" class="block max-w-full truncate text-left text-[14px] font-semibold text-ink-900 hover:underline" data-cy="documents-open" @click="open(d)">{{ staffDocumentName(d, t, locale) }}</button>
+          <button type="button" class="block max-w-full truncate text-left text-[14px] font-normal text-ink-900 hover:underline" data-cy="documents-open" @click="open(d)">{{ staffDocumentName(d, t, locale) }}</button>
           <span class="block text-[12px] text-ink-muted">{{ staffDocumentCategoryLabel(d.category, t) }} · {{ t(`uploaded ${fmt(d.uploaded_at)}`, `subido el ${fmt(d.uploaded_at)}`) }}</span>
         </span>
         <UiPill :tone="!visibleToPerson(d) ? 'neutral' : d.first_viewed_at ? 'success' : 'warning'" data-cy="documents-seen">{{ seenText(d) }}</UiPill>

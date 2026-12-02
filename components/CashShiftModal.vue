@@ -90,7 +90,7 @@ const fieldId = useId()
         <button
           type="button"
           :disabled="opening"
-          class="mt-3 rounded-ctl bg-brand px-3 py-1.5 text-sm font-medium text-brand-on hover:bg-brand-hover disabled:opacity-50"
+          class="mt-3 rounded-ctl bg-brand px-3 py-1.5 text-sm font-normal text-brand-on hover:bg-brand-hover disabled:opacity-50"
           @click="openShift"
         >
           {{ opening ? t('Opening…', 'Abriendo…') : t('Open Shift', 'Abrir turno') }}
@@ -104,7 +104,7 @@ const fieldId = useId()
 
         <div class="mt-4 rounded-ctl bg-surface-subtle p-3 text-sm">
           <div class="flex justify-between text-ink-muted"><span>{{ t('Charged this shift', 'Cargado en este turno') }}</span><span>{{ fmt(invoicedCents) }}</span></div>
-          <div class="mt-1.5 flex justify-between border-t border-line pt-1.5 font-semibold text-ink-900"><span>{{ t('Total collected', 'Total cobrado') }}</span><span>{{ fmt(totalPaidCents) }}</span></div>
+          <div class="mt-1.5 flex justify-between border-t border-line pt-1.5 font-normal text-ink-900"><span>{{ t('Total collected', 'Total cobrado') }}</span><span>{{ fmt(totalPaidCents) }}</span></div>
         </div>
 
         <div v-if="paidByMethod.length > 0" class="mt-3 space-y-1 text-sm">
@@ -122,7 +122,7 @@ const fieldId = useId()
         </div>
 
         <div v-if="unprocessed.length > 0" class="mt-3 rounded-ctl border border-warning-border bg-warning-bg p-3 text-xs text-warning-text" data-cy="shift-unprocessed">
-          <p class="font-medium">{{ unprocessed.length === 1 ? t('1 visit of today is still unprocessed:', '1 visita de hoy sigue sin procesar:') : t(`${unprocessed.length} visits of today are still unprocessed:`, `${unprocessed.length} visitas de hoy siguen sin procesar:`) }}</p>
+          <p class="font-normal">{{ unprocessed.length === 1 ? t('1 visit of today is still unprocessed:', '1 visita de hoy sigue sin procesar:') : t(`${unprocessed.length} visits of today are still unprocessed:`, `${unprocessed.length} visitas de hoy siguen sin procesar:`) }}</p>
           <p v-if="blockedByUnprocessed" class="mt-0.5">{{ t('The shift closes once they are charged or marked.', 'El turno se podrá cerrar cuando estén cobradas o marcadas.') }}</p>
           <ul class="mt-1.5 space-y-1">
             <li v-for="a in unprocessed" :key="a.appointmentId">
@@ -134,7 +134,7 @@ const fieldId = useId()
         </div>
 
         <div v-if="unpaid.length > 0" class="mt-3 rounded-ctl border border-line bg-surface-subtle p-3 text-xs text-ink-700" data-cy="shift-unpaid">
-          <p class="font-medium">{{ unpaid.length === 1 ? t('1 visit charged and not paid yet (does not stop the close):', '1 visita cobrada y sin pagar todavía (no impide cerrar):') : t(`${unpaid.length} visits charged and not paid yet (do not stop the close):`, `${unpaid.length} visitas cobradas y sin pagar todavía (no impiden cerrar):`) }}</p>
+          <p class="font-normal">{{ unpaid.length === 1 ? t('1 visit charged and not paid yet (does not stop the close):', '1 visita cobrada y sin pagar todavía (no impide cerrar):') : t(`${unpaid.length} visits charged and not paid yet (do not stop the close):`, `${unpaid.length} visitas cobradas y sin pagar todavía (no impiden cerrar):`) }}</p>
           <ul class="mt-1.5 space-y-1">
             <li v-for="a in unpaid" :key="a.appointmentId">
               <NuxtLink :to="`/patients/${a.patientId}?tab=billing`" class="underline hover:text-ink-900" @click="emit('close')">
@@ -149,13 +149,13 @@ const fieldId = useId()
           <div class="mt-1.5 flex justify-between text-ink-muted"><span>{{ t('Cash payments', 'Pagos en efectivo') }}</span><span>{{ fmt(cashPaymentsCents) }}</span></div>
           <div class="flex justify-between text-ink-muted"><span>{{ t('Cash in', 'Entrada de efectivo') }}</span><span>{{ fmt(movementsInCents) }}</span></div>
           <div class="flex justify-between text-ink-muted"><span>{{ t('Cash out', 'Salida de efectivo') }}</span><span>-{{ fmt(movementsOutCents) }}</span></div>
-          <div class="mt-1.5 flex justify-between border-t border-line pt-1.5 font-semibold text-ink-900"><span>{{ t('Should have come in', 'Debería haber entrado') }}</span><span data-cy="shift-expected">{{ fmt(expectedTodayCents) }}</span></div>
+          <div class="mt-1.5 flex justify-between border-t border-line pt-1.5 font-normal text-ink-900"><span>{{ t('Should have come in', 'Debería haber entrado') }}</span><span data-cy="shift-expected">{{ fmt(expectedTodayCents) }}</span></div>
           <template v-if="countCash">
             <div class="mt-2 flex items-center justify-between gap-2">
-              <label :for="`${fieldId}-counted`" class="font-semibold text-ink-900">{{ t('What you counted', 'Lo que has contado') }}</label>
-              <input :id="`${fieldId}-counted`" v-model="countedInput" type="text" inputmode="decimal" placeholder="0,00" class="w-28 rounded-ctl border border-line-control bg-surface px-2 py-1 text-right font-mono text-sm text-ink-900" data-cy="shift-counted" />
+              <label :for="`${fieldId}-counted`" class="font-normal text-ink-900">{{ t('What you counted', 'Lo que has contado') }}</label>
+              <input :id="`${fieldId}-counted`" v-model="countedInput" type="text" inputmode="decimal" placeholder="0,00" class="w-28 rounded-ctl border border-line-control bg-surface px-2 py-1 text-right tabular-nums text-sm text-ink-900" data-cy="shift-counted" />
             </div>
-            <div v-if="differenceCents !== null" class="mt-1.5 flex justify-between font-semibold" :class="differenceCents === 0 ? 'text-success-text' : 'text-danger-text'" data-cy="shift-difference">
+            <div v-if="differenceCents !== null" class="mt-1.5 flex justify-between font-normal" :class="differenceCents === 0 ? 'text-success-text' : 'text-danger-text'" data-cy="shift-difference">
               <span>{{ differenceCents === 0 ? t('It adds up', 'Cuadra') : differenceCents < 0 ? t('Missing', 'Faltan') : t('Over', 'Sobran') }}</span>
               <span>{{ fmt(Math.abs(differenceCents)) }}</span>
             </div>
@@ -165,21 +165,21 @@ const fieldId = useId()
 
         <form class="mt-4 flex flex-wrap items-end gap-2" @submit.prevent="addMovement">
           <div>
-            <label :for="`${fieldId}-type`" class="block text-xs font-medium text-ink-muted">{{ t('Type', 'Tipo') }}</label>
+            <label :for="`${fieldId}-type`" class="block text-xs font-normal text-ink-muted">{{ t('Type', 'Tipo') }}</label>
             <select :id="`${fieldId}-type`" v-model="type" class="mt-1 rounded-ctl border border-line-control px-2 py-1.5 text-sm bg-surface text-ink-900">
               <option value="cash_in">{{ t('Cash in', 'Entrada de efectivo') }}</option>
               <option value="cash_out">{{ t('Cash out', 'Salida de efectivo') }}</option>
             </select>
           </div>
           <div>
-            <label :for="`${fieldId}-amount`" class="block text-xs font-medium text-ink-muted">{{ t('Amount', 'Importe') }}</label>
+            <label :for="`${fieldId}-amount`" class="block text-xs font-normal text-ink-muted">{{ t('Amount', 'Importe') }}</label>
             <input :id="`${fieldId}-amount`" v-model="amount" type="number" step="0.01" min="0" class="mt-1 w-24 rounded-ctl border border-line-control px-2 py-1.5 text-sm bg-surface text-ink-900" />
           </div>
           <div class="flex-1">
-            <label :for="`${fieldId}-note`" class="block text-xs font-medium text-ink-muted">{{ t('Note', 'Nota') }}</label>
+            <label :for="`${fieldId}-note`" class="block text-xs font-normal text-ink-muted">{{ t('Note', 'Nota') }}</label>
             <input :id="`${fieldId}-note`" v-model="note" type="text" :placeholder="t('e.g. bank drop', 'p. ej. ingreso en banco')" class="mt-1 w-full rounded-ctl border border-line-control px-2 py-1.5 text-sm bg-surface text-ink-900" />
           </div>
-          <button type="submit" :disabled="saving" class="rounded-ctl bg-brand px-3 py-1.5 text-sm font-medium text-brand-on hover:bg-brand-hover disabled:opacity-50">
+          <button type="submit" :disabled="saving" class="rounded-ctl bg-brand px-3 py-1.5 text-sm font-normal text-brand-on hover:bg-brand-hover disabled:opacity-50">
             {{ saving ? t('Saving…', 'Guardando…') : t('Add', 'Añadir') }}
           </button>
         </form>
@@ -196,12 +196,12 @@ const fieldId = useId()
         </div>
 
         <div class="mt-4 border-t border-line-divider pt-3">
-          <label :for="`${fieldId}-closeNote`" class="block text-xs font-medium text-ink-muted">{{ t('End of shift note', 'Nota de fin de turno') }}</label>
+          <label :for="`${fieldId}-closeNote`" class="block text-xs font-normal text-ink-muted">{{ t('End of shift note', 'Nota de fin de turno') }}</label>
           <input :id="`${fieldId}-closeNote`" v-model="closeNote" type="text" :placeholder="t('Optional', 'Opcional')" class="mt-1 w-full rounded-ctl border border-line-control px-2 py-1.5 text-sm bg-surface text-ink-900" />
           <button
             type="button"
             :disabled="closing || blockedByUnprocessed"
-            class="mt-2 w-full rounded-ctl bg-ink-900 px-3 py-1.5 text-sm font-medium text-surface hover:bg-ink-700 disabled:opacity-50"
+            class="mt-2 w-full rounded-ctl bg-ink-900 px-3 py-1.5 text-sm font-normal text-surface hover:bg-ink-700 disabled:opacity-50"
             data-cy="shift-close"
             @click="closeShift"
           >

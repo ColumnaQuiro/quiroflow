@@ -95,7 +95,7 @@ async function resolve(s: Survey) {
       <h2 class="text-[14px] font-semibold text-ink-900">{{ t('Satisfaction', 'Satisfacción') }}</h2>
       <span class="text-[12px] text-ink-muted">{{ t('"How did we do?" after the visit · last 30 days', '«¿Qué tal te hemos atendido?» tras la visita · últimos 30 días') }}</span>
       <span class="flex-1" />
-      <NuxtLink v-if="!loading && !hasRule" to="/automations?templates=1" class="text-[12.5px] font-semibold text-brand-text" data-cy="satisfaction-setup">{{ t('Set it up in Automations', 'Activarla en Automatizaciones') }}</NuxtLink>
+      <NuxtLink v-if="!loading && !hasRule" to="/automations?templates=1" class="text-[12.5px] font-normal text-brand-text" data-cy="satisfaction-setup">{{ t('Set it up in Automations', 'Activarla en Automatizaciones') }}</NuxtLink>
     </div>
 
     <div v-if="loading" class="mt-3 space-y-2"><UiSkeleton class="h-16 w-full rounded-ctl" /><UiSkeleton class="h-24 w-full rounded-ctl" /></div>
@@ -109,16 +109,16 @@ async function resolve(s: Survey) {
     <template v-else>
       <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div class="rounded-ctl border border-line-row p-3">
-          <p class="text-[11px] font-[640] uppercase tracking-[.04em] text-ink-muted">{{ t('Average', 'Nota media') }}</p>
-          <p class="mt-1 font-mono text-[22px] font-semibold text-ink-900" data-cy="satisfaction-average">{{ average === null ? '—' : fmt(average) }}<span class="text-[12px] font-normal text-ink-muted">/5</span></p>
+          <p class="text-[11px] font-medium uppercase tracking-[.04em] text-ink-muted">{{ t('Average', 'Nota media') }}</p>
+          <p class="mt-1 tabular-nums text-[22px] font-semibold text-ink-900" data-cy="satisfaction-average">{{ average === null ? '—' : fmt(average) }}<span class="text-[12px] font-normal text-ink-muted">/5</span></p>
         </div>
         <div class="rounded-ctl border border-line-row p-3">
-          <p class="text-[11px] font-[640] uppercase tracking-[.04em] text-ink-muted">{{ t('Answered', 'Responden') }}</p>
-          <p class="mt-1 font-mono text-[22px] font-semibold text-ink-900" data-cy="satisfaction-answered">{{ responseShare === null ? '—' : `${responseShare} %` }}</p>
+          <p class="text-[11px] font-medium uppercase tracking-[.04em] text-ink-muted">{{ t('Answered', 'Responden') }}</p>
+          <p class="mt-1 tabular-nums text-[22px] font-semibold text-ink-900" data-cy="satisfaction-answered">{{ responseShare === null ? '—' : `${responseShare} %` }}</p>
           <p class="text-[12px] text-ink-muted">{{ t(`${answered.length} of ${recent.length} asked`, `${answered.length} de ${recent.length} enviadas`) }}</p>
         </div>
         <div class="rounded-ctl border border-line-row p-3">
-          <p class="text-[11px] font-[640] uppercase tracking-[.04em] text-ink-muted">{{ t('Spread', 'Reparto') }}</p>
+          <p class="text-[11px] font-medium uppercase tracking-[.04em] text-ink-muted">{{ t('Spread', 'Reparto') }}</p>
           <div class="mt-1.5 space-y-1">
             <div v-for="b in spread" :key="b.n" class="grid grid-cols-[14px_1fr_24px] items-center gap-2 text-[11.5px] text-ink-700">
               <span>{{ b.n }}</span>
@@ -134,16 +134,16 @@ async function resolve(s: Survey) {
         <p v-if="!open.length" class="mt-2 text-[12.5px] text-ink-muted" data-cy="satisfaction-no-alerts">{{ t('Nothing to look at.', 'Nada pendiente.') }}</p>
         <ul v-else class="mt-2 divide-y divide-line-divider">
           <li v-for="s in open" :key="s.id" class="flex flex-wrap items-start gap-3 py-2.5" data-cy="satisfaction-alert">
-            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-ctl font-mono text-[16px] font-semibold" :class="s.score! <= 2 ? 'bg-danger-bg text-danger-text' : 'bg-warning-bg text-warning-text'">{{ s.score }}</span>
+            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-ctl tabular-nums text-[16px] font-semibold" :class="s.score! <= 2 ? 'bg-danger-bg text-danger-text' : 'bg-warning-bg text-warning-text'">{{ s.score }}</span>
             <div class="min-w-0 flex-1">
-              <p class="text-[13.5px] font-semibold text-ink-900">
+              <p class="text-[13.5px] font-normal text-ink-900">
                 <NuxtLink v-if="s.appointments?.patient_id" :to="`/patients/${s.appointments.patient_id}`" class="hover:text-brand-text">{{ name(s) }}</NuxtLink>
                 <span class="ml-1 text-[12px] font-normal text-ink-muted">· {{ when(s.answered_at) }}{{ s.appointments?.team_members ? ` · ${s.appointments.team_members.full_name}` : '' }}</span>
               </p>
               <p class="mt-0.5 text-[13px] leading-snug" :class="s.comment ? 'text-ink-700' : 'italic text-ink-faint'" data-cy="satisfaction-alert-comment">{{ s.comment ? `«${s.comment}»` : t('No comment', 'Sin comentario') }}</p>
             </div>
             <div class="flex shrink-0 gap-1.5">
-              <a v-if="s.appointments?.patient_id && phones.get(s.appointments.patient_id)" :href="telHref(phones.get(s.appointments.patient_id)!)" class="flex h-8 touch:h-11 items-center rounded-ctl border border-line-control px-2.5 text-[12.5px] font-medium text-ink-700 hover:bg-surface-subtle">{{ t('Call', 'Llamar') }}</a>
+              <a v-if="s.appointments?.patient_id && phones.get(s.appointments.patient_id)" :href="telHref(phones.get(s.appointments.patient_id)!)" class="flex h-8 touch:h-11 items-center rounded-ctl border border-line-control px-2.5 text-[12.5px] font-normal text-ink-700 hover:bg-surface-subtle">{{ t('Call', 'Llamar') }}</a>
               <UiBtn size="sm" variant="primary" :disabled="savingId === s.id" data-cy="satisfaction-resolve" @click="resolve(s)">{{ t('Mark resolved', 'Marcar resuelto') }}</UiBtn>
             </div>
           </li>
@@ -155,7 +155,7 @@ async function resolve(s: Survey) {
         <h3 class="text-[13px] font-semibold text-ink-900">{{ t('By practitioner', 'Por profesional') }}</h3>
         <div class="mt-1.5 grid grid-cols-[1fr_70px_90px] gap-x-3 gap-y-1 text-[12.5px]">
           <template v-for="p in byPractitioner" :key="p.name">
-            <span class="text-ink-700">{{ p.name }}</span><span class="font-semibold text-ink-900">{{ fmt(p.avg) }}</span><span class="text-ink-muted">{{ t(`${p.count} answers`, `${p.count} respuestas`) }}</span>
+            <span class="text-ink-700">{{ p.name }}</span><span class="font-normal text-ink-900">{{ fmt(p.avg) }}</span><span class="text-ink-muted">{{ t(`${p.count} answers`, `${p.count} respuestas`) }}</span>
           </template>
         </div>
       </div>

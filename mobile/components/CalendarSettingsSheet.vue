@@ -188,20 +188,20 @@ const row = 'flex min-h-12 w-full items-center gap-2.5 border-b border-line-row 
           <p v-if="page === 'view'" class="text-[12.5px] leading-snug text-ink-muted">{{ t('Your view is yours alone. Clinic settings change it for everyone.', 'Tu vista la ves solo tú. Lo de la clínica cambia para todos.') }}</p>
           <p v-else-if="page === 'clinic'" class="text-[12.5px] leading-snug text-ink-muted">{{ t('These change the calendar for everyone in the clinic.', 'Esto cambia el calendario para toda la clínica.') }}</p>
         </div>
-        <button type="button" class="h-11 shrink-0 rounded-ctl bg-brand px-4 text-[14px] font-semibold text-brand-on" data-cy="agenda-settings-done" @click="emit('close')">{{ t('Done', 'Hecho') }}</button>
+        <button type="button" class="h-11 shrink-0 rounded-ctl bg-brand px-4 text-[14px] font-normal text-brand-on" data-cy="agenda-settings-done" @click="emit('close')">{{ t('Done', 'Hecho') }}</button>
       </div>
 
       <div class="min-h-0 flex-1 overflow-y-auto" style="padding-bottom: max(env(safe-area-inset-bottom), 1.25rem)">
         <!-- ===== Tu vista ===== -->
         <template v-if="page === 'view'">
-          <p class="px-4 pb-2 pt-4 text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted">{{ t('Visit size · your view', 'Tamaño de las citas · tu vista') }}</p>
+          <p class="px-4 pb-2 pt-4 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Visit size · your view', 'Tamaño de las citas · tu vista') }}</p>
           <div class="px-4">
             <div role="group" :aria-label="t('Visit size', 'Tamaño de las citas')" class="grid grid-cols-3 gap-1 rounded-ctl bg-chip-bg p-[3px]">
               <button
                 v-for="s in sizes"
                 :key="s.key"
                 type="button"
-                class="h-10 rounded-ctlSm text-[14px] font-semibold"
+                class="h-10 rounded-ctlSm text-[14px] font-normal"
                 :class="view.size === s.key ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted'"
                 :aria-pressed="view.size === s.key"
                 :data-cy="`agenda-size-${s.key}`"
@@ -223,8 +223,8 @@ const row = 'flex min-h-12 w-full items-center gap-2.5 border-b border-line-row 
 
           <!-- The main marks, each with its switch -->
           <div class="flex items-center px-4 pb-1.5 pt-5">
-            <span class="flex-1 text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted">{{ t('Main flags', 'Principales') }}</span>
-            <span class="w-14 text-center text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted">{{ markHeader }}</span>
+            <span class="flex-1 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Main flags', 'Principales') }}</span>
+            <span class="w-14 text-center text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ markHeader }}</span>
             <span class="w-[52px]" aria-hidden="true" />
           </div>
           <ul data-cy="agenda-avisos-always">
@@ -245,8 +245,8 @@ const row = 'flex min-h-12 w-full items-center gap-2.5 border-b border-line-row 
 
           <!-- The optional ones: in order, each on or off -->
           <div class="flex items-center px-4 pb-1.5 pt-5">
-            <span class="flex-1 text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted">{{ optionalTitle }}</span>
-            <span class="w-14 text-center text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted">{{ markHeader }}</span>
+            <span class="flex-1 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ optionalTitle }}</span>
+            <span class="w-14 text-center text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ markHeader }}</span>
             <span class="w-[52px]" aria-hidden="true" />
           </div>
           <ul data-cy="agenda-avisos-optional">
@@ -269,7 +269,7 @@ const row = 'flex min-h-12 w-full items-center gap-2.5 border-b border-line-row 
           </ul>
 
           <!-- Calendario · tu vista -->
-          <p class="px-4 pb-1.5 pt-5 text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted">{{ t('Calendar · your view', 'Calendario · tu vista') }}</p>
+          <p class="px-4 pb-1.5 pt-5 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Calendar · your view', 'Calendario · tu vista') }}</p>
           <label :class="row" class="relative">
             <span class="flex-1">{{ t('View on opening', 'Vista al abrir') }}</span>
             <span class="text-[13px] text-ink-muted">{{ viewLabel(startView) }} ›</span>
@@ -315,7 +315,7 @@ const row = 'flex min-h-12 w-full items-center gap-2.5 border-b border-line-row 
           <button v-if="canSteps || canCash" type="button" class="mx-3 mt-3.5 flex min-h-14 w-[calc(100%-1.5rem)] items-center gap-3 rounded-card bg-surface-subtle px-3.5 py-2.5 text-left" data-cy="agenda-settings-clinic" @click="page = 'clinic'">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-ink-muted" aria-hidden="true"><path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6" /></svg>
             <span class="min-w-0 flex-1">
-              <span class="block text-[14.5px] font-semibold text-ink-900">{{ t('Clinic settings', 'De la clínica') }}</span>
+              <span class="block text-[14.5px] font-normal text-ink-900">{{ t('Clinic settings', 'De la clínica') }}</span>
               <span class="block text-[12.5px] text-ink-muted">{{ t('Steps of a visit, closing the cash · for everyone', 'Pasos de la visita, cierre de caja · para todos') }}</span>
             </span>
             <AppChevron :size="14" class="shrink-0 text-ink-muted" />
@@ -333,7 +333,7 @@ const row = 'flex min-h-12 w-full items-center gap-2.5 border-b border-line-row 
 
         <!-- ===== De la clínica ===== -->
         <template v-else>
-          <p class="px-4 pb-1.5 pt-4 text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted">{{ t('Steps of a visit', 'Pasos de la visita') }}</p>
+          <p class="px-4 pb-1.5 pt-4 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Steps of a visit', 'Pasos de la visita') }}</p>
           <button
             v-for="s in steps"
             :key="s.key"
@@ -351,7 +351,7 @@ const row = 'flex min-h-12 w-full items-center gap-2.5 border-b border-line-row 
           </button>
           <p class="px-4 pt-2 text-[12px] leading-snug text-ink-muted">{{ t('Charging is always there, and charging a visit marks that the patient came.', 'Cobrar está siempre, y cobrar una visita ya marca que el paciente vino.') }}</p>
 
-          <p class="px-4 pb-1.5 pt-5 text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted">{{ t('Closing the cash', 'Cierre de caja') }}</p>
+          <p class="px-4 pb-1.5 pt-5 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Closing the cash', 'Cierre de caja') }}</p>
           <button type="button" role="switch" :aria-checked="settings.requiresProcessed" :disabled="!canCash || saving" :class="row" class="disabled:opacity-60" data-cy="agenda-cash-requires-processed" @click="apply({ requiresProcessed: !settings.requiresProcessed })">
             <span class="flex-1">{{ t('Do not close with visits left unprocessed', 'No dejar cerrar con visitas sin procesar') }}</span>
             <AppToggleKnob :on="settings.requiresProcessed" />

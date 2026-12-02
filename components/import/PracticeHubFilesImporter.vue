@@ -390,7 +390,7 @@ async function run() {
         <p v-else-if="listingStep === 'patients'">{{ t('Reading the patient list from PracticeHub…', 'Leyendo la lista de pacientes de PracticeHub…') }}</p>
         <p v-else>{{ t('Comparing with what is already here…', 'Comparando con lo que ya hay aquí…') }}</p>
         <template v-if="listingStep !== 'here' && listingProgress.total > 0">
-          <p class="mt-2 font-mono text-[12.5px] text-ink-700">{{ listingProgress.done }} / {{ listingProgress.total }}</p>
+          <p class="mt-2 tabular-nums text-[12.5px] text-ink-700">{{ listingProgress.done }} / {{ listingProgress.total }}</p>
           <div class="mx-auto mt-2 h-1.5 max-w-xs overflow-hidden rounded-full bg-line">
             <div class="h-full rounded-full bg-brand transition-all" :style="{ width: `${listingPct}%` }" />
           </div>
@@ -402,19 +402,19 @@ async function run() {
           <dl class="grid grid-cols-2 gap-3 text-[12.5px] sm:grid-cols-4">
             <div>
               <dt class="text-ink-faint">{{ t('In PracticeHub', 'En PracticeHub') }}</dt>
-              <dd class="mt-0.5 font-mono text-[15px] text-ink-900">{{ totalInPracticeHub }}</dd>
+              <dd class="mt-0.5 tabular-nums text-[15px] text-ink-900">{{ totalInPracticeHub }}</dd>
             </div>
             <div>
               <dt class="text-ink-faint">{{ t('To bring over', 'Por traer') }}</dt>
-              <dd class="mt-0.5 font-mono text-[15px] text-ink-900">{{ queue.length }}</dd>
+              <dd class="mt-0.5 tabular-nums text-[15px] text-ink-900">{{ queue.length }}</dd>
             </div>
             <div>
               <dt class="text-ink-faint">{{ t('Already here', 'Ya están') }}</dt>
-              <dd class="mt-0.5 font-mono text-[15px] text-ink-700">{{ alreadyHere }}</dd>
+              <dd class="mt-0.5 tabular-nums text-[15px] text-ink-700">{{ alreadyHere }}</dd>
             </div>
             <div>
               <dt class="text-ink-faint">{{ t('No patient here', 'Sin paciente aquí') }}</dt>
-              <dd class="mt-0.5 font-mono text-[15px]" :class="noPatientMatch > 0 ? 'text-warning-text' : 'text-ink-700'">{{ noPatientMatch }}</dd>
+              <dd class="mt-0.5 tabular-nums text-[15px]" :class="noPatientMatch > 0 ? 'text-warning-text' : 'text-ink-700'">{{ noPatientMatch }}</dd>
             </div>
           </dl>
           <p v-if="notPatientFiles > 0" class="mt-2 text-[12px] text-ink-faint">
@@ -440,7 +440,7 @@ async function run() {
             <p class="mt-0.5 text-ink-muted2">
               {{ t('Usually a patient added to PracticeHub since Patients last ran, or one deleted here. Run Patients and check again; anything still listed is worth opening in PracticeHub.', 'Normalmente es un paciente añadido en PracticeHub desde la última vez que se ejecutó Pacientes, o uno eliminado aquí. Ejecuta Pacientes y vuelve a comprobar; lo que siga apareciendo conviene abrirlo en PracticeHub.') }}
             </p>
-            <p v-if="unmatchedPhPatients.length > 0" class="mt-0.5 font-mono text-[11.5px] text-ink-muted2">
+            <p v-if="unmatchedPhPatients.length > 0" class="mt-0.5 tabular-nums text-[11.5px] text-ink-muted2">
               {{ t('PracticeHub patient ids:', 'Ids de paciente en PracticeHub:') }}
               {{ unmatchedPhPatients.join(', ') }}{{ noPatientMatch > unmatchedPhPatients.length ? '…' : '' }}
             </p>
@@ -449,7 +449,7 @@ async function run() {
 
         <div v-if="phase === 'working' || done > 0" class="rounded-card border border-line bg-surface p-4">
           <div class="flex items-baseline justify-between">
-            <p class="text-[13px] font-medium text-ink-700">{{ done }} / {{ queue.length }}</p>
+            <p class="text-[13px] font-normal text-ink-700">{{ done }} / {{ queue.length }}</p>
             <p class="text-[12.5px] text-ink-muted2">{{ progressPct }}%</p>
           </div>
           <div class="mt-2 h-2 overflow-hidden rounded-full bg-line">
@@ -486,7 +486,7 @@ async function run() {
         </div>
 
         <div v-if="failed.length > 0" class="rounded-ctl border border-danger-border bg-danger-bg p-3 text-[12.5px] text-danger-text">
-          <p class="font-medium">{{ t(`${failed.length} ${failed.length === 1 ? 'file was' : 'files were'} not copied:`, `${failed.length} ${failed.length === 1 ? 'archivo no se copió' : 'archivos no se copiaron'}:`) }}</p>
+          <p class="font-normal">{{ t(`${failed.length} ${failed.length === 1 ? 'file was' : 'files were'} not copied:`, `${failed.length} ${failed.length === 1 ? 'archivo no se copió' : 'archivos no se copiaron'}:`) }}</p>
           <ul class="mt-1 max-h-40 list-disc overflow-y-auto pl-5">
             <li v-for="(f, i) in failed" :key="i">{{ f }}</li>
           </ul>

@@ -80,7 +80,7 @@ const fieldId = useId()
 <template>
   <form class="space-y-4" @submit.prevent="save">
     <div>
-      <label :for="`${fieldId}-roomId`" class="block text-[12.5px] font-medium text-ink-600">{{ t('Room', 'Sala') }}</label>
+      <label :for="`${fieldId}-roomId`" class="block text-[12.5px] font-normal text-ink-600">{{ t('Room', 'Sala') }}</label>
       <select :id="`${fieldId}-roomId`" v-model="roomId" class="mt-1 w-full rounded-ctl border border-line-control bg-surface px-3 py-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none">
         <option value="">{{ t('Whole clinic', 'Toda la clínica') }}</option>
         <option v-for="room in rooms" :key="room.id" :value="room.id">{{ room.name }}</option>
@@ -88,11 +88,11 @@ const fieldId = useId()
     </div>
     <div class="flex gap-3">
       <div class="flex-1">
-        <label :for="`${fieldId}-startDate`" class="block text-[12.5px] font-medium text-ink-600">{{ t('Start date', 'Fecha de inicio') }}</label>
+        <label :for="`${fieldId}-startDate`" class="block text-[12.5px] font-normal text-ink-600">{{ t('Start date', 'Fecha de inicio') }}</label>
         <input :id="`${fieldId}-startDate`" v-model="startDate" type="date" required class="mt-1 w-full rounded-ctl border border-line-control bg-surface px-3 py-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none" />
       </div>
       <div class="flex-1">
-        <label :for="`${fieldId}-endDate`" class="block text-[12.5px] font-medium text-ink-600">{{ t('End date', 'Fecha de fin') }}</label>
+        <label :for="`${fieldId}-endDate`" class="block text-[12.5px] font-normal text-ink-600">{{ t('End date', 'Fecha de fin') }}</label>
         <input :id="`${fieldId}-endDate`" v-model="endDate" type="date" required :min="startDate" class="mt-1 w-full rounded-ctl border border-line-control bg-surface px-3 py-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none" />
       </div>
     </div>
@@ -102,16 +102,16 @@ const fieldId = useId()
     </label>
     <div v-if="!wholeDay" class="flex gap-3">
       <div class="flex-1">
-        <label :for="`${fieldId}-startTime`" class="block text-[12.5px] font-medium text-ink-600">{{ t('Start time', 'Hora de inicio') }}</label>
+        <label :for="`${fieldId}-startTime`" class="block text-[12.5px] font-normal text-ink-600">{{ t('Start time', 'Hora de inicio') }}</label>
         <input :id="`${fieldId}-startTime`" v-model="startTime" type="time" required class="mt-1 w-full rounded-ctl border border-line-control bg-surface px-3 py-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none" />
       </div>
       <div class="flex-1">
-        <label :for="`${fieldId}-endTime`" class="block text-[12.5px] font-medium text-ink-600">{{ t('End time', 'Hora de fin') }}</label>
+        <label :for="`${fieldId}-endTime`" class="block text-[12.5px] font-normal text-ink-600">{{ t('End time', 'Hora de fin') }}</label>
         <input :id="`${fieldId}-endTime`" v-model="endTime" type="time" required class="mt-1 w-full rounded-ctl border border-line-control bg-surface px-3 py-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none" />
       </div>
     </div>
     <div>
-      <label :for="`${fieldId}-note`" class="block text-[12.5px] font-medium text-ink-600">{{ t('Note', 'Nota') }}</label>
+      <label :for="`${fieldId}-note`" class="block text-[12.5px] font-normal text-ink-600">{{ t('Note', 'Nota') }}</label>
       <input :id="`${fieldId}-note`" v-model="note" type="text" :placeholder="t('e.g. maintenance, holiday', 'p. ej. mantenimiento, festivo')" class="mt-1 w-full rounded-ctl border border-line-control bg-surface px-3 py-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none" />
     </div>
 

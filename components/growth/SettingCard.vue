@@ -13,7 +13,7 @@ defineEmits<{ action: [] }>()
       <button
         v-if="action"
         type="button"
-        class="shrink-0 text-[11px] font-semibold text-brand-text hover:underline"
+        class="shrink-0 text-[11px] font-normal text-brand-text hover:underline"
         @click="$emit('action')"
       >{{ action }}</button>
     </div>

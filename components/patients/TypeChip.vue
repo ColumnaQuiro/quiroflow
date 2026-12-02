@@ -9,7 +9,7 @@ const t = useT()
 </script>
 
 <template>
-  <span class="inline-flex max-w-full items-center gap-1.5 rounded-pill border border-chip-border bg-chip-bg py-0.5 pl-2 text-[12px] font-medium text-ink-700" :class="removable ? 'pr-0.5' : 'pr-2'" data-cy="patient-type-chip">
+  <span class="inline-flex max-w-full items-center gap-1.5 rounded-pill border border-chip-border bg-chip-bg py-0.5 pl-2 text-[12px] font-normal text-ink-700" :class="removable ? 'pr-0.5' : 'pr-2'" data-cy="patient-type-chip">
     <span class="h-2 w-2 shrink-0 rounded-full" :style="{ background: PATIENT_TYPE_DOT[color as PatientTypeColor] ?? PATIENT_TYPE_DOT.slate }" aria-hidden="true" />
     <span class="truncate">{{ name }}</span>
     <button

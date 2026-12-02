@@ -70,10 +70,10 @@ async function open(i: Item) {
 
 <template>
   <section v-if="items.length" class="flex flex-col gap-3" data-cy="patient-learn-library">
-    <h2 class="text-[16px] font-bold text-ink-900">{{ t('Habits and advice', 'Hábitos y consejos') }}</h2>
+    <h2 class="text-[16px] font-semibold text-ink-900">{{ t('Habits and advice', 'Hábitos y consejos') }}</h2>
     <div v-if="tags.length > 1" class="flex flex-wrap gap-1.5" role="group" :aria-label="t('Filter', 'Filtrar')">
-      <button type="button" class="h-8 rounded-pill border px-3 text-[12.5px] font-semibold" :class="!tag ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700'" :aria-pressed="!tag" @click="tag = ''">{{ t('All', 'Todos') }}</button>
-      <button v-for="k in tags" :key="k" type="button" class="h-8 rounded-pill border px-3 text-[12.5px] font-semibold" :class="tag === k ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700'" :aria-pressed="tag === k" :data-cy="`patient-learn-library-tag-${k}`" @click="tag = k">{{ learnTagLabel(k) }}</button>
+      <button type="button" class="h-8 rounded-pill border px-3 text-[12.5px] font-normal" :class="!tag ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700'" :aria-pressed="!tag" @click="tag = ''">{{ t('All', 'Todos') }}</button>
+      <button v-for="k in tags" :key="k" type="button" class="h-8 rounded-pill border px-3 text-[12.5px] font-normal" :class="tag === k ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700'" :aria-pressed="tag === k" :data-cy="`patient-learn-library-tag-${k}`" @click="tag = k">{{ learnTagLabel(k) }}</button>
     </div>
     <ul class="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
       <li v-for="i in shown" :key="i.id">
@@ -87,11 +87,11 @@ async function open(i: Item) {
             <svg v-else width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v16H4z" /><path d="M8 9h8M8 13h8M8 17h5" /></svg>
             <span v-if="isNew(i)" class="absolute left-2 top-2"><UiPill tone="brand">{{ t('New', 'Nuevo') }}</UiPill></span>
           </span>
-          <span class="text-[13.5px] font-semibold leading-snug text-ink-900">{{ learnTitleIn(i, language) }}</span>
+          <span class="text-[13.5px] font-normal leading-snug text-ink-900">{{ learnTitleIn(i, language) }}</span>
           <span v-if="i.minutes || isVideo(i)" class="text-[12px] text-ink-muted">{{ [isVideo(i) ? t('Video', 'Vídeo') : null, i.minutes ? `${i.minutes} min` : null].filter(Boolean).join(' · ') }}</span>
         </button>
       </li>
     </ul>
-    <p v-if="error" role="alert" class="text-[13px] font-semibold text-danger-text">{{ error }}</p>
+    <p v-if="error" role="alert" class="text-[13px] font-normal text-danger-text">{{ error }}</p>
   </section>
 </template>

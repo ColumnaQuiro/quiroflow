@@ -41,7 +41,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
       <div class="flex justify-center pt-2 sm:hidden" aria-hidden="true"><span class="h-1 w-9 rounded-full bg-line-controlHover" /></div>
       <div class="flex items-start justify-between gap-2 pb-2.5 pl-4 pr-2 pt-1.5 sm:pt-3">
         <div class="flex min-w-0 flex-col gap-0.5">
-          <h2 class="text-[16px] font-[640] tracking-tightTitle text-ink-900">{{ t('Move to another stage', 'Mover a otra etapa') }}</h2>
+          <h2 class="text-[16px] font-semibold tracking-tightTitle text-ink-900">{{ t('Move to another stage', 'Mover a otra etapa') }}</h2>
           <p class="break-words text-[12.5px] text-ink-muted2">{{ name }} · {{ t(`now in ${currentTitle}`, `ahora en ${currentTitle}`) }}</p>
         </div>
         <button type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-ctl text-ink-muted hover:bg-surface-subtle" :aria-label="t('Close', 'Cerrar')" @click="emit('close')">
@@ -71,7 +71,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
           ><span v-if="stage.key === current" class="h-2.5 w-2.5 rounded-full bg-brand" /></span>
           <span class="min-w-0 flex-1">{{ stage.title }}</span>
           <span v-if="stage.key === current" class="text-[12px]">{{ t('Current', 'Actual') }}</span>
-          <span v-else class="font-mono text-[11.5px] text-ink-faint">{{ stage.count }}</span>
+          <span v-else class="tabular-nums text-[11.5px] text-ink-faint">{{ stage.count }}</span>
         </button>
       </div>
     </section>

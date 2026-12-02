@@ -170,7 +170,7 @@ async function translateWithAi(onlyMissing: boolean) {
       <p v-else-if="aiNote" class="text-[13px] text-warning-text">{{ aiNote }}</p>
     </div>
 
-    <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+    <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
       {{ t('Name', 'Nombre') }}
       <span class="text-[12.5px] font-normal text-ink-muted">{{ title }}</span>
       <input
@@ -194,7 +194,7 @@ async function translateWithAi(onlyMissing: boolean) {
         :data-block-id="f.id"
       >
         <div class="flex items-center gap-2">
-          <span class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint">{{ kindOf(f) }}</span>
+          <span class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ kindOf(f) }}</span>
           <UiPill v-if="missing.has(f.id)" tone="warning">{{ t('Not translated', 'Sin traducir') }}</UiPill>
         </div>
         <template v-if="f.label?.trim()">

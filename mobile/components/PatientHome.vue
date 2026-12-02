@@ -127,19 +127,19 @@ function eur(cents: number) {
          plane. A readable column on an iPad rather than cards stretched. -->
     <header class="qf-plane qf-lip shrink-0 px-5 pt-4 md:px-[max(1.5rem,calc((100%_-_44rem)/2))]">
       <div class="flex items-center justify-between gap-3">
-        <h1 class="min-w-0 truncate text-[22px] font-[650] tracking-[-0.02em] text-ink-900">
+        <h1 class="min-w-0 truncate text-[22px] font-semibold tracking-[-0.02em] text-ink-900">
           {{ family.actingForOther.value ? t(`${patientFirstName}'s account`, `Cuenta de ${patientFirstName}`) : t(`Hi, ${patientFirstName}`, `Hola, ${patientFirstName}`) }}
         </h1>
         <div class="flex shrink-0 items-center gap-2">
           <button
             v-if="family.hasFamily.value"
             type="button"
-            class="flex h-11 shrink-0 items-center gap-1.5 rounded-ctl bg-surface pl-1.5 pr-3.5 text-[14px] font-semibold text-ink-900"
+            class="flex h-11 shrink-0 items-center gap-1.5 rounded-ctl bg-surface pl-1.5 pr-3.5 text-[14px] font-normal text-ink-900"
             data-cy="family-switcher-toggle"
             @click="familyOpen = true"
           >
             <span
-              class="flex h-8 w-8 items-center justify-center rounded-full text-[11.5px] font-semibold"
+              class="flex h-8 w-8 items-center justify-center rounded-full text-[11.5px] font-normal"
               :class="family.actingForOther.value ? 'bg-info-bg text-info-text' : 'bg-surface-subtle text-ink-900'"
             >{{ personInitials(family.active.value) }}</span>
             {{ t('Family', 'Familia') }}
@@ -160,7 +160,7 @@ function eur(cents: number) {
       </div>
 
       <div data-tour="next-visit">
-        <p class="mt-6 text-[13.5px] font-semibold text-ink-muted">{{ t('Your next visit', 'Tu próxima cita') }}</p>
+        <p class="mt-6 text-[13.5px] font-normal text-ink-muted">{{ t('Your next visit', 'Tu próxima cita') }}</p>
         <div v-if="apptLoading" class="mt-2 pb-2"><UiSkeleton class="h-9 w-56 rounded-ctlSm opacity-30" /></div>
         <template v-else-if="next">
           <div class="mt-1 flex items-end justify-between gap-3" data-cy="patient-home-next">
@@ -180,10 +180,10 @@ function eur(cents: number) {
           <PatientNextVisitActions class="mt-3" :appointment-id="next.id" :clinic-id="next.clinic_id" />
           <div class="mt-1 flex flex-wrap gap-x-5">
             <!-- Changing it only where the clinic lets patients, and far enough off -->
-            <NuxtLink v-if="settings.rescheduleEnabled && canChange(next)" :to="`/book?reschedule=${next.id}`" class="inline-flex min-h-11 items-center gap-1 text-[14px] font-semibold text-ink-900" data-cy="patient-home-reschedule">
+            <NuxtLink v-if="settings.rescheduleEnabled && canChange(next)" :to="`/book?reschedule=${next.id}`" class="inline-flex min-h-11 items-center gap-1 text-[14px] font-normal text-ink-900" data-cy="patient-home-reschedule">
               {{ t('Change this visit', 'Cambiar esta cita') }} <AppChevron :size="12" />
             </NuxtLink>
-            <NuxtLink to="/visits" class="inline-flex min-h-11 items-center gap-1 text-[14px] font-semibold text-ink-900">
+            <NuxtLink to="/visits" class="inline-flex min-h-11 items-center gap-1 text-[14px] font-normal text-ink-900">
               {{ t('Your plan', 'Tu plan') }} <AppChevron :size="12" />
             </NuxtLink>
           </div>
@@ -202,14 +202,14 @@ function eur(cents: number) {
       <!-- Something owed: said first, with the way to settle it -->
       <section v-if="!moneyLoading && amountDueCents > 0" class="mb-3 flex items-center gap-3 rounded-card bg-danger-bg p-4" data-cy="patient-home-owed">
         <div class="min-w-0 flex-1">
-          <p class="text-[15px] font-semibold text-danger-text">{{ t(`You owe ${eur(amountDueCents)}`, `Tienes ${eur(amountDueCents)} pendientes`) }}</p>
+          <p class="text-[15px] font-normal text-danger-text">{{ t(`You owe ${eur(amountDueCents)}`, `Tienes ${eur(amountDueCents)} pendientes`) }}</p>
           <p v-if="!canPayOnline" class="mt-0.5 text-[13px] text-ink-700">{{ t('You can pay it at the clinic.', 'Lo puedes pagar en la clínica.') }}</p>
           <p v-if="payError" role="alert" class="mt-0.5 text-[13px] text-danger-text">{{ payError }}</p>
         </div>
         <button
           v-if="canPayOnline && unpaid.length > 0"
           type="button"
-          class="h-11 shrink-0 rounded-ctl bg-danger-text px-5 text-[14px] font-semibold text-danger-on disabled:opacity-60"
+          class="h-11 shrink-0 rounded-ctl bg-danger-text px-5 text-[14px] font-normal text-danger-on disabled:opacity-60"
           :disabled="payingId !== null"
           data-cy="patient-home-pay"
           @click="payOutstanding"
@@ -232,26 +232,26 @@ function eur(cents: number) {
             />
           </div>
           <div class="flex min-w-0 flex-1 flex-col">
-            <p class="text-[13.5px] font-semibold text-ink-muted">{{ t('Your care plan', 'Tu plan de tratamiento') }}</p>
-            <p v-if="carePlan.total_visits === null" class="qf-figure mt-1 text-[30px] text-ink-900">{{ planProgress.done }}<span class="text-[16px] font-medium tracking-normal text-ink-muted"> {{ planProgress.done === 1 ? t('visit', 'visita') : t('visits', 'visitas') }}</span></p>
-            <p v-else class="qf-figure mt-1 text-[30px] text-ink-900">{{ planProgress.done }}<span class="text-[16px] font-medium tracking-normal text-ink-muted"> {{ t('of', 'de') }} {{ carePlan.total_visits }} {{ t('visits', 'visitas') }}</span></p>
+            <p class="text-[13.5px] font-normal text-ink-muted">{{ t('Your care plan', 'Tu plan de tratamiento') }}</p>
+            <p v-if="carePlan.total_visits === null" class="qf-figure mt-1 text-[30px] text-ink-900">{{ planProgress.done }}<span class="text-[16px] font-normal tracking-normal text-ink-muted"> {{ planProgress.done === 1 ? t('visit', 'visita') : t('visits', 'visitas') }}</span></p>
+            <p v-else class="qf-figure mt-1 text-[30px] text-ink-900">{{ planProgress.done }}<span class="text-[16px] font-normal tracking-normal text-ink-muted"> {{ t('of', 'de') }} {{ carePlan.total_visits }} {{ t('visits', 'visitas') }}</span></p>
             <p v-if="carePlan.total_visits !== null" class="mt-1 text-[14px] text-ink-muted">
               {{ visitsToGo === 1 ? t('1 visit to go', 'Te queda 1 visita') : t(`${visitsToGo} visits to go`, `Te quedan ${visitsToGo} visitas`) }}
             </p>
             <div v-if="carePlan.total_visits !== null && !spine.length" class="mt-3 h-2 rounded-full bg-chip-bg"><div class="h-2 rounded-full bg-brand" :style="{ width: `${planProgress.pct}%` }" /></div>
-            <span class="mt-auto inline-flex items-center gap-1 pt-3 text-[14px] font-semibold text-brand-text">{{ t('See the plan', 'Ver el plan') }} <AppChevron :size="12" /></span>
+            <span class="mt-auto inline-flex items-center gap-1 pt-3 text-[14px] font-normal text-brand-text">{{ t('See the plan', 'Ver el plan') }} <AppChevron :size="12" /></span>
           </div>
         </NuxtLink>
 
         <div class="grid grid-cols-2 gap-3" data-tour="money">
           <NuxtLink to="/visits" class="rounded-card bg-surface p-4 shadow-card">
-            <p class="text-[13.5px] font-semibold text-ink-muted">{{ t('Sessions', 'Sesiones') }}</p>
+            <p class="text-[13.5px] font-normal text-ink-muted">{{ t('Sessions', 'Sesiones') }}</p>
             <p v-if="moneyLoading" class="mt-2"><UiSkeleton class="h-8 w-10 rounded-ctlSm" /></p>
             <p v-else class="qf-figure mt-1 text-[30px] text-ink-900">{{ sessionsLeft }}</p>
             <p class="text-[13px] text-ink-muted">{{ t('left', 'te quedan') }}</p>
           </NuxtLink>
           <NuxtLink to="/visits" class="rounded-card bg-surface p-4 shadow-card">
-            <p class="text-[13.5px] font-semibold text-ink-muted">{{ t('Credit', 'Saldo') }}</p>
+            <p class="text-[13.5px] font-normal text-ink-muted">{{ t('Credit', 'Saldo') }}</p>
             <p v-if="moneyLoading" class="mt-2"><UiSkeleton class="h-8 w-16 rounded-ctlSm" /></p>
             <p v-else class="qf-figure mt-1 text-[30px] text-ink-900">{{ eur(creditLedgerCents) }}</p>
             <p class="text-[13px] text-ink-muted">{{ t('in your favour', 'a tu favor') }}</p>
@@ -271,7 +271,7 @@ function eur(cents: number) {
         data-cy="patient-home-documents"
         data-tour="documents"
       >
-        <span class="text-[15px] font-semibold text-ink-900">{{ t('Your documents', 'Tus documentos') }}</span>
+        <span class="text-[15px] font-normal text-ink-900">{{ t('Your documents', 'Tus documentos') }}</span>
         <span class="text-ink-faint"><AppChevron /></span>
       </NuxtLink>
 

@@ -27,7 +27,7 @@ function stageName(stage: string) {
   lead's own page. -->
   <aside class="hidden w-[248px] shrink-0 flex-col gap-4 overflow-y-auto border-l border-line bg-surface px-4 py-4 xl:flex" data-test="lead-rail">
     <div class="flex flex-col gap-1.5">
-      <span class="text-[12.5px] font-semibold text-ink-900">{{ thread.name }}</span>
+      <span class="text-[12.5px] font-normal text-ink-900">{{ thread.name }}</span>
       <span class="text-[11px] text-ink-muted">
         {{ t('Lead', 'Contacto') }} · {{ stageName(thread.stage) }}<template v-if="thread.source"> · {{ thread.source }}</template>
       </span>
@@ -45,7 +45,7 @@ function stageName(stage: string) {
 
       <div class="flex items-baseline justify-between gap-2">
         <span class="text-[11px] text-ink-faint">{{ t('Patient record', 'Ficha de paciente') }}</span>
-        <NuxtLink v-if="thread.patientId" :to="`/patients/${thread.patientId}`" class="text-right text-[11.5px] font-medium text-brand-text hover:underline">
+        <NuxtLink v-if="thread.patientId" :to="`/patients/${thread.patientId}`" class="text-right text-[11.5px] font-normal text-brand-text hover:underline">
           {{ t('Open', 'Abrir') }} →
         </NuxtLink>
         <span v-else class="text-right text-[11.5px] text-ink-700">{{ t('Not created', 'Sin crear') }}</span>
@@ -53,19 +53,19 @@ function stageName(stage: string) {
 
       <div v-if="thread.patientBalance" class="flex items-baseline justify-between gap-2">
         <span class="text-[11px] text-ink-faint">{{ t('Balance', 'Saldo') }}</span>
-        <span class="text-right font-mono text-[11.5px] text-ink-700">{{ thread.patientBalance }}</span>
+        <span class="text-right tabular-nums text-[11.5px] text-ink-700">{{ thread.patientBalance }}</span>
       </div>
 
       <div v-if="thread.value" class="flex items-baseline justify-between gap-2">
         <span class="text-[11px] text-ink-faint">{{ t('Estimated value', 'Valor estimado') }}</span>
-        <span class="text-right font-mono text-[11.5px] text-ink-700">{{ thread.value }}</span>
+        <span class="text-right tabular-nums text-[11.5px] text-ink-700">{{ thread.value }}</span>
       </div>
     </section>
 
     <section class="flex flex-col gap-2 border-t border-line-divider pt-3.5">
       <NuxtLink
         :to="`/growth/leads?lead=${thread.id}`"
-        class="flex h-8 items-center justify-center rounded-ctl border border-line-control bg-surface px-3 text-[12px] font-medium text-ink-700 hover:bg-surface-subtle"
+        class="flex h-8 items-center justify-center rounded-ctl border border-line-control bg-surface px-3 text-[12px] font-normal text-ink-700 hover:bg-surface-subtle"
       >{{ t('Open lead', 'Abrir contacto') }}</NuxtLink>
     </section>
   </aside>

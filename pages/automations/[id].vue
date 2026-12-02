@@ -472,7 +472,7 @@ const sheetOpen = computed(() => !wide.value && b.selection.value !== null && ta
         <button
           v-if="b.loaded.value && switchReason && !noGrowth"
           type="button"
-          class="h-8 rounded-pill border border-warning-border bg-warning-bg px-2.5 text-[12.5px] font-semibold text-warning-text touch:h-11"
+          class="h-8 rounded-pill border border-warning-border bg-warning-bg px-2.5 text-[12.5px] font-normal text-warning-text touch:h-11"
           data-test="automation-enabled-why"
           @click="problems = b.problems.value"
         >{{ t('What is missing?', '¿Qué falta?') }}</button>
@@ -484,13 +484,13 @@ const sheetOpen = computed(() => !wide.value && b.selection.value !== null && ta
           <button
             v-if="autosave.state.value === 'held' && held"
             type="button"
-            class="shrink-0 rounded-ctl border border-line-control px-2 py-0.5 text-[12px] font-semibold text-ink-700 hover:bg-surface-subtle touch:min-h-11"
+            class="shrink-0 rounded-ctl border border-line-control px-2 py-0.5 text-[12px] font-normal text-ink-700 hover:bg-surface-subtle touch:min-h-11"
             data-test="save-review"
             @click="reviewHeld"
           >{{ t('Review', 'Revisar') }}</button>
           <template v-if="autosave.state.value === 'conflict'">
-            <button type="button" class="shrink-0 rounded-ctl border border-line-control px-2 py-0.5 text-[12px] font-semibold text-ink-700 hover:bg-surface-subtle touch:min-h-11" data-test="conflict-reload" @click="loadLatest">{{ t('Load the latest', 'Cargar la última') }}</button>
-            <button type="button" class="shrink-0 rounded-ctl border border-line-control px-2 py-0.5 text-[12px] font-semibold text-ink-700 hover:bg-surface-subtle touch:min-h-11" data-test="conflict-keep" @click="keepMine">{{ t('Keep mine', 'Quedarme con la mía') }}</button>
+            <button type="button" class="shrink-0 rounded-ctl border border-line-control px-2 py-0.5 text-[12px] font-normal text-ink-700 hover:bg-surface-subtle touch:min-h-11" data-test="conflict-reload" @click="loadLatest">{{ t('Load the latest', 'Cargar la última') }}</button>
+            <button type="button" class="shrink-0 rounded-ctl border border-line-control px-2 py-0.5 text-[12px] font-normal text-ink-700 hover:bg-surface-subtle touch:min-h-11" data-test="conflict-keep" @click="keepMine">{{ t('Keep mine', 'Quedarme con la mía') }}</button>
           </template>
         </UiAutoSaveStatus>
         <UiBtn class="hidden sm:inline-flex" data-test="send-test" @click="sendTestOpen = true">{{ t('Send test', 'Enviar prueba') }}</UiBtn>
@@ -509,11 +509,11 @@ const sheetOpen = computed(() => !wide.value && b.selection.value !== null && ta
           role="tab"
           :aria-selected="tab === x.key"
           :disabled="x.key !== 'flow' && x.key !== 'settings' && b.isNew.value"
-          class="-mb-px h-10 border-b-2 px-3 text-[13px] font-semibold disabled:cursor-not-allowed disabled:opacity-50 touch:h-11"
+          class="-mb-px h-10 border-b-2 px-3 text-[13px] font-normal disabled:cursor-not-allowed disabled:opacity-50 touch:h-11"
           :class="tab === x.key ? 'border-brand text-ink-900' : 'border-transparent text-ink-muted hover:text-ink-700'"
           :data-test="`tab-${x.key}`"
           @click="setTab(x.key as 'flow')"
-        >{{ x.label }} <span v-if="'count' in x && x.count" class="font-mono text-[11px] font-medium text-ink-muted">{{ x.count }}</span></button>
+        >{{ x.label }} <span v-if="'count' in x && x.count" class="tabular-nums text-[11px] font-normal text-ink-muted">{{ x.count }}</span></button>
       </nav>
 
       <!-- The trigger and the first steps, in place. This was the page colour

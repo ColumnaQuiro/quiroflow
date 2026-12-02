@@ -17,7 +17,7 @@ const t = useT()
         v-for="tab in tabs"
         :key="tab.to"
         :to="tab.to"
-        class="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-ctlSm text-[11px] font-semibold"
+        class="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-ctlSm text-[11px] font-normal"
         :class="isActive(tab.to) ? 'bg-brand-tint text-brand-text' : 'text-ink-muted active:bg-surface-subtle'"
         :aria-current="isActive(tab.to) ? 'page' : undefined"
       >
@@ -25,7 +25,7 @@ const t = useT()
           <svg width="21" height="21" viewBox="0 0 16 16" fill="none" stroke="currentColor" :stroke-width="isActive(tab.to) ? 1.6 : 1.3" aria-hidden="true">
             <path :d="tab.icon" />
           </svg>
-          <span v-if="tab.badge" class="absolute -right-2.5 -top-1.5 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-danger-text px-1 text-[11px] font-bold leading-none text-danger-on" data-cy="nav-badge">{{ tab.badge > 99 ? '99+' : tab.badge }}</span>
+          <span v-if="tab.badge" class="absolute -right-2.5 -top-1.5 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-danger-text px-1 text-[11px] font-semibold leading-none text-danger-on" data-cy="nav-badge">{{ tab.badge > 99 ? '99+' : tab.badge }}</span>
         </span>
         <span class="max-w-full truncate px-0.5">{{ tab.label }}</span><span v-if="tab.badge" class="sr-only">, {{ tab.badge }} {{ t('unread', 'sin leer') }}</span>
       </NuxtLink>

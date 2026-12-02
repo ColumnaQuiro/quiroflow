@@ -44,7 +44,7 @@ function set(value: boolean) {
           {{ t('An offer or a promotion sent to someone who did not accept commercial messages breaks the LSSI (art. 21) and the GDPR.', 'Una oferta o una promoción enviada a quien no aceptó mensajes comerciales incumple la LSSI (art. 21) y el RGPD.') }}
         </p>
         <fieldset class="flex flex-col gap-1.5">
-          <legend class="mb-1 text-[12.5px] font-semibold text-ink-700">{{ t('Why is it a service notice?', '¿Por qué es un aviso de servicio?') }}</legend>
+          <legend class="mb-1 text-[12.5px] font-normal text-ink-700">{{ t('Why is it a service notice?', '¿Por qué es un aviso de servicio?') }}</legend>
           <label
             v-for="r in SERVICE_REASONS"
             :key="r.value"
@@ -55,7 +55,7 @@ function set(value: boolean) {
             {{ say(t, r.label) }}
           </label>
         </fieldset>
-        <p v-if="!rule.service_reason" class="mt-1.5 text-[12px] font-semibold text-warning-text" data-test="service-reason-missing">{{ t('Choose why, so the activity log says it.', 'Elige el motivo, para que conste en el registro de actividad.') }}</p>
+        <p v-if="!rule.service_reason" class="mt-1.5 text-[12px] font-normal text-warning-text" data-test="service-reason-missing">{{ t('Choose why, so the activity log says it.', 'Elige el motivo, para que conste en el registro de actividad.') }}</p>
         <p v-else :class="[HINT, 'mt-1.5']">{{ t('It is kept in the activity log with your name.', 'Queda anotado en el registro de actividad con tu nombre.') }}</p>
       </template>
     </div>

@@ -177,7 +177,7 @@ const iconBtn = 'flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justif
             <section aria-labelledby="h-templates" class="overflow-hidden rounded-card border border-line bg-surface" data-cy="care-plan-templates">
               <div class="flex items-start gap-3 px-[18px] pb-3 pt-4">
                 <div class="min-w-0 flex-1">
-                  <h2 id="h-templates" class="text-[16px] font-bold text-ink-900">{{ t('Templates', 'Plantillas') }}</h2>
+                  <h2 id="h-templates" class="text-[16px] font-semibold text-ink-900">{{ t('Templates', 'Plantillas') }}</h2>
                   <p class="mt-1 text-[13px] text-ink-muted">
                     {{ t("The clinic's plans, ready to start from a patient's record: the initial phase, a corrective plan, maintenance. Each patient's plan can still be changed.", 'Los planes de la clínica, listos para empezar desde la ficha del paciente: la fase inicial, un plan correctivo, el mantenimiento. El de cada paciente se puede cambiar igualmente.') }}
                   </p>
@@ -188,15 +188,15 @@ const iconBtn = 'flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justif
               <div v-for="tpl in templates" :key="tpl.id" class="flex min-h-[56px] items-center gap-3 border-t border-line-row py-2 pl-[18px] pr-3" data-cy="template-row">
                 <div class="min-w-0 flex-1">
                   <div class="flex flex-wrap items-center gap-2">
-                    <span class="truncate text-[14.5px] font-medium text-ink-900" data-cy="template-name">{{ tpl.name }}</span>
-                    <span v-if="tpl.is_maintenance" class="inline-flex h-5 items-center rounded-pill bg-brand-tint px-2 text-[11px] font-semibold text-brand-text2" data-cy="template-maintenance-badge">{{ t('Maintenance', 'Mantenimiento') }}</span>
+                    <span class="truncate text-[14.5px] font-normal text-ink-900" data-cy="template-name">{{ tpl.name }}</span>
+                    <span v-if="tpl.is_maintenance" class="inline-flex h-5 items-center rounded-pill bg-brand-tint px-2 text-[11px] font-normal text-brand-text2" data-cy="template-maintenance-badge">{{ t('Maintenance', 'Mantenimiento') }}</span>
                   </div>
                   <p class="mt-0.5 text-[12.5px] text-ink-muted" data-cy="template-summary">
                     {{ carePlanTemplateSummary(tpl, t) }}<template v-if="tpl.visit_markers.length"> · {{ tpl.visit_markers.length === 1 ? t('1 re-exam', '1 revisión') : t(`${tpl.visit_markers.length} re-exams`, `${tpl.visit_markers.length} revisiones`) }}</template>
                     · {{ tpl.payment_kind === 'bono' ? t('bono', 'bono') : tpl.payment_kind === 'membership' ? t('membership', 'membresía') : t('per visit', 'por visita') }}
                   </p>
                 </div>
-                <button type="button" class="rounded-ctl px-2.5 py-1.5 text-[13px] font-medium text-brand-text hover:bg-surface-subtle" data-cy="template-edit" @click="openEditor(tpl)">{{ t('Edit', 'Editar') }}</button>
+                <button type="button" class="rounded-ctl px-2.5 py-1.5 text-[13px] font-normal text-brand-text hover:bg-surface-subtle" data-cy="template-edit" @click="openEditor(tpl)">{{ t('Edit', 'Editar') }}</button>
                 <button
                   type="button"
                   :class="iconBtn"
@@ -218,7 +218,7 @@ const iconBtn = 'flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justif
 
             <section aria-labelledby="h-maintenance" class="rounded-card border border-line bg-surface">
               <div class="px-[18px] pb-3 pt-4">
-                <h2 id="h-maintenance" class="text-[16px] font-bold text-ink-900">{{ t('Maintenance', 'Mantenimiento') }}</h2>
+                <h2 id="h-maintenance" class="text-[16px] font-semibold text-ink-900">{{ t('Maintenance', 'Mantenimiento') }}</h2>
                 <p class="mt-1 text-[13px] text-ink-muted">{{ t('"Keep coming" at the review starts this template.', '«Seguir viniendo» en la revisión empieza esta plantilla.') }}</p>
               </div>
               <div class="flex flex-col gap-4 border-t border-line-row px-[18px] py-4">
@@ -237,7 +237,7 @@ const iconBtn = 'flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justif
                   </select>
                 </label>
                 <p v-if="!memberships.length" class="-mt-2 text-[12.5px] text-ink-muted">
-                  {{ t('No memberships yet.', 'Aún no hay membresías.') }} <NuxtLink to="/settings/memberships" class="font-medium text-brand-text hover:underline">{{ t('Create one in Memberships', 'Créala en Membresías') }}</NuxtLink>
+                  {{ t('No memberships yet.', 'Aún no hay membresías.') }} <NuxtLink to="/settings/memberships" class="font-normal text-brand-text hover:underline">{{ t('Create one in Memberships', 'Créala en Membresías') }}</NuxtLink>
                 </p>
                 <p class="text-[12.5px] text-ink-muted">
                   {{ (maintenanceTemplate?.total_visits ?? null) === null ? t("No end: the record counts the visits since it started, and warns when the next one isn't booked.", 'Sin fin: la ficha cuenta las visitas desde que empezó y avisa si no tiene la siguiente reservada.') : t('The review comes back when the plan is about to end.', 'La revisión vuelve cuando el plan está por terminar.') }}
@@ -247,11 +247,11 @@ const iconBtn = 'flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justif
 
             <section aria-labelledby="h-discharge" class="rounded-card border border-line bg-surface">
               <div class="px-[18px] pb-3 pt-4">
-                <h2 id="h-discharge" class="text-[16px] font-bold text-ink-900">{{ t('At discharge', 'Al dar el alta') }}</h2>
+                <h2 id="h-discharge" class="text-[16px] font-semibold text-ink-900">{{ t('At discharge', 'Al dar el alta') }}</h2>
               </div>
               <label class="flex flex-wrap items-center gap-2.5 border-t border-line-row px-[18px] py-4 text-[13.5px] text-ink-900">
                 {{ t('Back in Recalls after', 'Volver a Recordatorios a los') }}
-                <input v-model.number="recallMonths" type="number" min="1" max="24" :class="[inputClass, 'w-16 text-center font-mono']" data-cy="maintenance-recall-months" />
+                <input v-model.number="recallMonths" type="number" min="1" max="24" :class="[inputClass, 'w-16 text-center tabular-nums']" data-cy="maintenance-recall-months" />
                 {{ recallMonths === 1 ? t('month', 'mes') : t('months', 'meses') }}
               </label>
             </section>
@@ -259,15 +259,15 @@ const iconBtn = 'flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justif
             <section aria-labelledby="h-habits" class="overflow-hidden rounded-card border border-line bg-surface" data-cy="habits-pack">
               <div class="flex items-baseline gap-3 px-[18px] pb-3 pt-4">
                 <div class="min-w-0 flex-1">
-                  <h2 id="h-habits" class="text-[16px] font-bold text-ink-900">{{ t(`Habits pack · ${pack.length}`, `Paquete de hábitos · ${pack.length}`) }}</h2>
+                  <h2 id="h-habits" class="text-[16px] font-semibold text-ink-900">{{ t(`Habits pack · ${pack.length}`, `Paquete de hábitos · ${pack.length}`) }}</h2>
                   <p class="mt-1 text-[13px] text-ink-muted">{{ t('Readings from Education, sent in this order. Anything the patient already has is not sent again.', 'Lecturas de Educación, en este orden. Lo que el paciente ya tiene no se repite.') }}</p>
                 </div>
-                <NuxtLink to="/settings/education" class="shrink-0 text-[13px] font-medium text-brand-text hover:underline">{{ t('Edit in Education', 'Editar en Educación') }}</NuxtLink>
+                <NuxtLink to="/settings/education" class="shrink-0 text-[13px] font-normal text-brand-text hover:underline">{{ t('Edit in Education', 'Editar en Educación') }}</NuxtLink>
               </div>
               <p v-if="!pack.length" class="border-t border-line-row px-[18px] py-5 text-center text-[14px] text-ink-muted">{{ t('No readings yet. Add the first one below.', 'Aún no hay lecturas. Añade la primera abajo.') }}</p>
               <div v-for="(a, i) in pack" :key="a.id" class="flex min-h-[52px] items-center gap-2 border-t border-line-row py-1.5 pl-[18px] pr-3" data-cy="habits-pack-row">
                 <span class="min-w-0 flex-1 truncate text-[14.5px] text-ink-900" data-cy="habits-pack-title">{{ a.title }}</span>
-                <span class="inline-flex h-5 items-center rounded-pill bg-surface-subtle px-2 text-[11px] font-semibold text-ink-600">{{ a.video_url ? t('Video', 'Vídeo') : t('Reading', 'Lectura') }}</span>
+                <span class="inline-flex h-5 items-center rounded-pill bg-surface-subtle px-2 text-[11px] font-normal text-ink-600">{{ a.video_url ? t('Video', 'Vídeo') : t('Reading', 'Lectura') }}</span>
                 <button type="button" :class="iconBtn" :disabled="i === 0" :aria-label="t(`Move ${a.title} up`, `Subir ${a.title}`)" @click="move(i, -1)">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg>
                 </button>

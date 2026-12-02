@@ -55,11 +55,11 @@ async function save(name: string, shared: boolean) {
   <PatientsSegmentDialog mode="create" kind="segment" :busy="busy" @save="save" @cancel="emit('cancel')">
     <div class="flex flex-col gap-2 rounded-ctl border border-line bg-surface-subtle p-3" data-test="audience-save-conditions">
       <div class="flex items-baseline justify-between gap-2">
-        <span class="text-[13px] font-semibold text-ink-900">{{ t('Conditions it saves', 'Condiciones que guarda') }}</span>
+        <span class="text-[13px] font-normal text-ink-900">{{ t('Conditions it saves', 'Condiciones que guarda') }}</span>
         <span v-if="typeof count === 'number'" class="text-[12px] text-ink-muted">{{ t(`${count} patients today`, `hoy ${count} pacientes`) }}</span>
       </div>
       <div class="flex flex-wrap gap-1.5">
-        <span v-for="c in chips" :key="c" class="inline-flex min-h-6 items-center rounded-pill border border-brand-tintBorder bg-brand-tint px-2.5 text-[12px] font-medium text-brand-text">{{ c }}</span>
+        <span v-for="c in chips" :key="c" class="inline-flex min-h-6 items-center rounded-pill border border-brand-tintBorder bg-brand-tint px-2.5 text-[12px] font-normal text-brand-text">{{ c }}</span>
       </div>
       <p class="text-[12px] text-ink-muted">{{ t('Communication preferences are not saved in the segment: each send decides them.', 'Las preferencias de comunicación no se guardan en el segmento: se deciden en cada envío.') }}</p>
     </div>

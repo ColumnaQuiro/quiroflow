@@ -55,9 +55,9 @@ const quietText = computed(() => {
     data-state="handling"
   >
     <div class="flex min-w-0 items-start gap-2.5">
-      <span class="mt-px flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[6px] bg-brand text-[11px] font-bold text-brand-on">AI</span>
+      <span class="mt-px flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[6px] bg-brand text-[11px] font-semibold text-brand-on">AI</span>
       <div class="flex min-w-0 flex-col">
-        <span class="text-[12.5px] font-semibold text-brand-text">{{ t('AI is handling this conversation', 'La IA está gestionando esta conversación') }}</span>
+        <span class="text-[12.5px] font-normal text-brand-text">{{ t('AI is handling this conversation', 'La IA está gestionando esta conversación') }}</span>
         <span class="text-[11.5px] text-ink-muted">
           <template v-if="kind === 'lead'">{{ t('It will qualify the enquiry and offer appointment times, and hand over if it hits one of your escalation rules.', 'Cualificará la consulta y ofrecerá horarios, y cederá el control si se cumple una de tus reglas de escalado.') }}</template>
           <template v-else>{{ t('It answered last. If you reply, it stays quiet in this conversation for an hour, and hands over if it hits one of your escalation rules.', 'Respondió la última. Si contestas tú, se calla en esta conversación durante una hora, y cede el control si se cumple una de tus reglas de escalado.') }}</template>
@@ -85,7 +85,7 @@ const quietText = computed(() => {
         <template v-else>{{ t("AI paused: a person took over. It won't reply until someone hands it back.", 'IA en pausa: una persona ha tomado el control. No responderá hasta que alguien se la devuelva.') }}</template>
       </span>
     </div>
-    <button type="button" class="shrink-0 text-[11.5px] font-semibold text-brand-text hover:underline" data-test="hand-back" @click="$emit('handBack')">
+    <button type="button" class="shrink-0 text-[11.5px] font-normal text-brand-text hover:underline" data-test="hand-back" @click="$emit('handBack')">
       {{ t('Hand back to AI', 'Devolver a la IA') }}
     </button>
   </div>
@@ -102,7 +102,7 @@ const quietText = computed(() => {
     <div class="flex min-w-0 items-start gap-2.5">
       <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-warning-accent" />
       <div class="flex min-w-0 flex-col">
-        <span class="text-[12.5px] font-semibold text-warning-text">{{ t('The receptionist handed this to a person', 'La recepcionista ha pasado esta conversación a una persona') }}</span>
+        <span class="text-[12.5px] font-normal text-warning-text">{{ t('The receptionist handed this to a person', 'La recepcionista ha pasado esta conversación a una persona') }}</span>
         <span class="text-[11.5px] text-warning-text" data-test="ai-banner-reason">
           <template v-if="reason">{{ reason }}</template>
           <template v-else>{{ t('It stopped answering here and is waiting for one of you.', 'Ha dejado de responder aquí y espera a alguien del equipo.') }}</template>
@@ -110,7 +110,7 @@ const quietText = computed(() => {
       </div>
     </div>
     <div class="flex shrink-0 items-center gap-3">
-      <button v-if="kind === 'lead'" type="button" class="text-[11.5px] font-semibold text-warning-text hover:underline" data-test="hand-back" @click="$emit('handBack')">
+      <button v-if="kind === 'lead'" type="button" class="text-[11.5px] font-normal text-warning-text hover:underline" data-test="hand-back" @click="$emit('handBack')">
         {{ t('Hand back to AI', 'Devolver a la IA') }}
       </button>
       <UiBtn variant="secondary" size="sm" data-test="mark-handled" @click="$emit('markHandled')">
@@ -129,7 +129,7 @@ const quietText = computed(() => {
       <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-danger-text" />
       <span class="text-[12px] text-danger-text">{{ t('Nothing can be sent until the channel is reconnected.', 'No se puede enviar nada hasta reconectar el canal.') }}</span>
     </div>
-    <NuxtLink v-if="links" to="/settings/whatsapp" class="shrink-0 text-[11.5px] font-semibold text-danger-text hover:underline">
+    <NuxtLink v-if="links" to="/settings/whatsapp" class="shrink-0 text-[11.5px] font-normal text-danger-text hover:underline">
       {{ t('Reconnect number', 'Reconectar número') }} →
     </NuxtLink>
   </div>
@@ -143,6 +143,6 @@ const quietText = computed(() => {
     :data-why="quiet"
   >
     <span class="text-[11.5px] text-ink-muted">{{ quietText }}</span>
-    <NuxtLink v-if="links" to="/growth/receptionist" class="shrink-0 text-[11.5px] font-semibold text-brand-text hover:underline">{{ t('Receptionist settings', 'Ajustes de la recepcionista') }} →</NuxtLink>
+    <NuxtLink v-if="links" to="/growth/receptionist" class="shrink-0 text-[11.5px] font-normal text-brand-text hover:underline">{{ t('Receptionist settings', 'Ajustes de la recepcionista') }} →</NuxtLink>
   </div>
 </template>

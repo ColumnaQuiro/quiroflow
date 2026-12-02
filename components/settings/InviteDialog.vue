@@ -123,16 +123,16 @@ function roleLabel(name: string) {
     @cancel="emit('close')"
   >
     <div class="flex flex-col gap-4" data-cy="invite-dialog">
-      <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+      <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
         {{ t('Email', 'Email') }}
         <input v-model="email" data-cy="invite-email" type="email" autocomplete="off" placeholder="nombre@ejemplo.com" class="h-9 touch:h-11 rounded-ctl border bg-surface px-3 text-[15px] font-normal text-ink-900 focus:border-brand focus:outline-none" :class="emailBad ? 'border-danger-text' : 'border-line-control'" />
         <span class="text-[12.5px] font-normal text-ink-muted">{{ t('We email them the link. No email? Leave it empty and share the link yourself (on WhatsApp, say).', 'Le enviamos el enlace. Si no tiene email, déjalo vacío y compártelo tú (por WhatsApp, por ejemplo).') }}</span>
       </label>
-      <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+      <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
         {{ t('Name (optional)', 'Nombre (opcional)') }}
         <input v-model="fullName" data-cy="invite-name" type="text" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] font-normal text-ink-900 focus:border-brand focus:outline-none" />
       </label>
-      <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+      <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
         {{ t('Role', 'Rol') }}
         <select v-model="roleId" data-cy="invite-role" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] font-normal text-ink-900 focus:border-brand focus:outline-none">
           <option v-for="r in roles" :key="r.id" :value="r.id">{{ roleLabel(r.name) }}</option>
@@ -142,7 +142,7 @@ function roleLabel(name: string) {
       <label class="flex items-start gap-3 rounded-ctl border border-line px-3.5 py-3">
         <input v-model="isPractitioner" data-cy="invite-practitioner" type="checkbox" class="mt-0.5 h-5 w-5 shrink-0" />
         <span class="flex flex-col gap-0.5">
-          <span class="text-[14px] font-semibold text-ink-900">{{ t('Will see patients', 'Atenderá pacientes') }}</span>
+          <span class="text-[14px] font-normal text-ink-900">{{ t('Will see patients', 'Atenderá pacientes') }}</span>
           <span class="text-[13px] text-ink-500">
             {{ seatsLeft === null ? t('Shows in the calendar. No seat limit on your plan right now.', 'Aparecerá en el calendario. Tu plan ahora no tiene límite de plazas.') : t(`Shows in the calendar and takes a seat when they accept. ${seatsLeft} left.`, `Aparecerá en el calendario y ocupará una plaza al aceptar. Te quedan ${seatsLeft}.`) }}
           </span>
@@ -150,17 +150,17 @@ function roleLabel(name: string) {
       </label>
       <p v-if="noSeat" class="rounded-ctl border border-warning-border bg-warning-bg px-3.5 py-3 text-[13.5px] text-warning-text" data-cy="invite-no-seat">
         {{ t('No practitioner seats left, so they could not accept. Untick "Will see patients" (assistants and admin staff are free), or', 'No quedan plazas de profesional, así que no podría aceptar. Desmarca «Atenderá pacientes» (asistentes y administración son gratis), o') }}
-        <NuxtLink to="/subscription" class="font-bold underline">{{ t('add a seat', 'añade una plaza') }}</NuxtLink>.
+        <NuxtLink to="/subscription" class="font-semibold underline">{{ t('add a seat', 'añade una plaza') }}</NuxtLink>.
       </p>
       <div v-if="store.clinics.length > 1" class="flex flex-col gap-2">
-        <span class="text-[13px] font-semibold text-ink-700">{{ t('Clinics', 'Sedes') }}</span>
+        <span class="text-[13px] font-normal text-ink-700">{{ t('Clinics', 'Sedes') }}</span>
         <div class="flex flex-wrap gap-2">
-          <label v-for="c in store.clinics" :key="c.id" class="flex h-9 touch:h-11 items-center gap-2.5 rounded-ctl border px-3.5 text-[14px] font-semibold" :class="clinicIds.includes(c.id) ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control text-ink-700'">
+          <label v-for="c in store.clinics" :key="c.id" class="flex h-9 touch:h-11 items-center gap-2.5 rounded-ctl border px-3.5 text-[14px] font-normal" :class="clinicIds.includes(c.id) ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control text-ink-700'">
             <input type="checkbox" class="h-[18px] w-[18px]" :checked="clinicIds.includes(c.id)" @change="toggleClinic(c.id)" />{{ c.name }}
           </label>
         </div>
       </div>
-      <p v-if="error" class="text-[13px] font-semibold text-danger-text">{{ error }}</p>
+      <p v-if="error" class="text-[13px] font-normal text-danger-text">{{ error }}</p>
     </div>
   </UiConfirmDialog>
 
@@ -181,7 +181,7 @@ function roleLabel(name: string) {
       </p>
       <p v-else class="text-[14px] text-ink-500">{{ t('Share this link with them. Whoever opens it joins with this role.', 'Comparte este enlace. Quien lo abra entra con este rol.') }}</p>
       <div class="flex gap-2">
-        <input readonly :value="result.link" data-cy="invite-link" class="h-9 touch:h-11 min-w-0 flex-1 rounded-ctl border border-line-control bg-surface-subtle px-3 font-mono text-[13px] text-ink-700" @focus="($event.target as HTMLInputElement).select()" />
+        <input readonly :value="result.link" data-cy="invite-link" class="h-9 touch:h-11 min-w-0 flex-1 rounded-ctl border border-line-control bg-surface-subtle px-3 tabular-nums text-[13px] text-ink-700" @focus="($event.target as HTMLInputElement).select()" />
         <UiBtn class="shrink-0" @click="copy">{{ t('Copy', 'Copiar') }}</UiBtn>
       </div>
     </div>

@@ -460,7 +460,7 @@ const money = (cents: number) => `${formatEur(cents)}`
 
     <div v-else-if="stage === 'done'" class="mt-4 space-y-3">
       <div class="rounded-ctl border border-line bg-surface p-4">
-        <p class="text-[15px] font-semibold text-ink-900">{{ t('Imported', 'Importado') }}</p>
+        <p class="text-[15px] font-normal text-ink-900">{{ t('Imported', 'Importado') }}</p>
         <ul class="mt-1 space-y-0.5 text-[13px] text-ink-muted2">
           <li>{{ t(`${importedInvoices} invoices`, `${importedInvoices} facturas`) }}</li>
           <li v-if="linkedInvoices">{{ t(`${linkedInvoices} earlier invoices linked to their visit`, `${linkedInvoices} facturas anteriores vinculadas a su visita`) }}</li>
@@ -469,7 +469,7 @@ const money = (cents: number) => `${formatEur(cents)}`
         </ul>
       </div>
       <div v-if="importErrors.length > 0" class="rounded-ctl border border-danger-border bg-danger-bg p-3">
-        <p class="text-[13px] font-medium text-danger-text">{{ t('Some rows were not saved', 'Algunas filas no se guardaron') }}</p>
+        <p class="text-[13px] font-normal text-danger-text">{{ t('Some rows were not saved', 'Algunas filas no se guardaron') }}</p>
         <ul class="mt-1 space-y-0.5 text-[12.5px] text-danger-text">
           <li v-for="(e, i) in importErrors" :key="i">{{ e }}</li>
         </ul>
@@ -477,7 +477,7 @@ const money = (cents: number) => `${formatEur(cents)}`
     </div>
 
     <div v-else-if="stage === 'error'" class="mt-4 rounded-ctl border border-danger-border bg-danger-bg p-4">
-      <p class="text-[13px] font-medium text-danger-text">{{ t('The ledger import stopped before it finished. What was written is kept; Retry reads PracticeHub again and adds only what is missing.', 'La importación del libro mayor se detuvo antes de terminar. Lo escrito se conserva; Reintentar vuelve a leer PracticeHub y solo añade lo que falta.') }}</p>
+      <p class="text-[13px] font-normal text-danger-text">{{ t('The ledger import stopped before it finished. What was written is kept; Retry reads PracticeHub again and adds only what is missing.', 'La importación del libro mayor se detuvo antes de terminar. Lo escrito se conserva; Reintentar vuelve a leer PracticeHub y solo añade lo que falta.') }}</p>
       <p class="mt-1 text-[12.5px] text-danger-text opacity-80">{{ runError }}</p>
       <UiBtn class="mt-2" size="sm" @click="retry">{{ t('Retry', 'Reintentar') }}</UiBtn>
     </div>

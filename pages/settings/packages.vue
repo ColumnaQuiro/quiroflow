@@ -208,7 +208,7 @@ const inputClass = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control
             {{ t('Session bundles you sell to patients, such as "Bono 10 sesiones".', 'Paquetes de sesiones que vendes a los pacientes, como "Bono 10 sesiones".') }}
           </p>
 
-          <h2 class="mt-1 text-[16px] font-bold text-ink-900">{{ t(`Bonos · ${packages.length}`, `Bonos · ${packages.length}`) }}</h2>
+          <h2 class="mt-1 text-[16px] font-semibold text-ink-900">{{ t(`Bonos · ${packages.length}`, `Bonos · ${packages.length}`) }}</h2>
 
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <template v-if="loading">
@@ -236,7 +236,7 @@ const inputClass = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control
                 <div class="flex min-w-0 flex-1 flex-col gap-2.5">
                   <strong class="text-[15.5px] text-ink-900" data-cy="package-name">{{ p.name }}</strong>
                   <div class="flex flex-wrap items-baseline gap-x-2.5">
-                    <span class="font-mono text-[23px] font-semibold text-ink-900">{{ formatEur(p.price_cents) }}</span>
+                    <span class="tabular-nums text-[23px] font-semibold text-ink-900">{{ formatEur(p.price_cents) }}</span>
                     <span class="text-[13.5px] text-ink-500">{{ p.session_count === 1 ? t('1 session', '1 sesión') : t(`${p.session_count} sessions`, `${p.session_count} sesiones`) }}</span>
                   </div>
                   <UiPill tone="brand" class="self-start">{{ t(`${perSession(p)} per session`, `${perSession(p)} por sesión`) }}</UiPill>
@@ -272,21 +272,21 @@ const inputClass = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control
             >
               <strong class="text-[15px] text-ink-900">{{ editing === 'new' ? t('New bono', 'Nuevo bono') : t(`Editing "${editing.name}"`, `Editando "${editing.name}"`) }}</strong>
               <div class="grid grid-cols-2 gap-3 sm:grid-cols-[2fr_1fr_1fr]">
-                <label class="col-span-2 flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700 sm:col-span-1">
+                <label class="col-span-2 flex flex-col gap-1.5 text-[13px] font-normal text-ink-700 sm:col-span-1">
                   {{ t('Name', 'Nombre') }}
                   <input v-model="formName" data-cy="package-name-input" type="text" placeholder="Bono 10 sesiones" :class="inputClass" />
                 </label>
-                <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+                <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
                   {{ t('Sessions', 'Sesiones') }}
                   <input v-model="formSessions" data-cy="package-sessions-input" type="number" min="1" inputmode="numeric" :class="[inputClass, 'text-right']" />
                 </label>
-                <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+                <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
                   {{ t('Price (€)', 'Precio (€)') }}
                   <input v-model="formPrice" data-cy="package-price-input" type="text" inputmode="decimal" placeholder="300,00" :class="[inputClass, 'text-right']" />
                 </label>
               </div>
               <fieldset class="flex flex-col gap-2 rounded-ctl border border-line bg-surface-subtle px-3.5 py-3">
-                <legend class="px-1 text-[13px] font-semibold text-ink-700">{{ t('Paying in plazos', 'Pago fraccionado') }}</legend>
+                <legend class="px-1 text-[13px] font-normal text-ink-700">{{ t('Paying in plazos', 'Pago fraccionado') }}</legend>
                 <p class="text-[12.5px] text-ink-500">
                   {{ t('Optional. Each option has its own price, which can add up to more than paying at once.', 'Opcional. Cada opción tiene su propio precio, que puede sumar más que pagar de una vez.') }}
                 </p>
@@ -339,7 +339,7 @@ const inputClass = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control
                   {{ saving ? t('Saving…', 'Guardando…') : editing === 'new' ? t('Create bono', 'Crear bono') : t('Save', 'Guardar') }}
                 </UiBtn>
               </div>
-              <p v-if="formError" class="text-[12.5px] font-semibold text-danger-text">{{ formError }}</p>
+              <p v-if="formError" class="text-[12.5px] font-normal text-danger-text">{{ formError }}</p>
             </form>
           </div>
 

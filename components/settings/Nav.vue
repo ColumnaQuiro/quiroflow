@@ -31,7 +31,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   <button
     v-if="!mobileOpen"
     type="button"
-    class="fixed bottom-[calc(1.5rem+var(--bottom-nav-h,0px))] left-4 z-30 flex h-9 touch:h-11 items-center gap-2 rounded-pill border border-line bg-surface px-4 text-[13px] font-medium text-ink-700 shadow-popover print:hidden lg:hidden"
+    class="fixed bottom-[calc(1.5rem+var(--bottom-nav-h,0px))] left-4 z-30 flex h-9 touch:h-11 items-center gap-2 rounded-pill border border-line bg-surface px-4 text-[13px] font-normal text-ink-700 shadow-popover print:hidden lg:hidden"
     aria-controls="settings-sections"
     :aria-expanded="mobileOpen"
     @click="mobileOpen = true"
@@ -49,13 +49,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
     :class="mobileOpen ? 'translate-x-0 shadow-popover' : '-translate-x-full'"
   >
     <div class="flex items-center justify-between lg:block">
-      <NuxtLink to="/settings" class="block px-2 text-[13px] font-semibold text-ink-900 hover:text-brand"> {{ t('Settings', 'Ajustes') }} </NuxtLink>
+      <NuxtLink to="/settings" class="block px-2 text-[13px] font-normal text-ink-900 hover:text-brand"> {{ t('Settings', 'Ajustes') }} </NuxtLink>
       <button type="button" class="flex h-8 w-8 items-center justify-center rounded-ctlSm text-ink-muted2 hover:bg-surface-sidebarHover lg:hidden touch:h-11 touch:w-11" :aria-label="t('Close sections', 'Cerrar secciones')" @click="mobileOpen = false">
         <UiCloseIcon class="!h-3.5 !w-3.5" />
       </button>
     </div>
     <div v-for="group in groups" :key="group.label">
-      <p class="px-2 text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint">{{ group.label }}</p>
+      <p class="px-2 text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ group.label }}</p>
       <div class="mt-1 space-y-0.5">
         <NuxtLink
           v-for="item in group.items"

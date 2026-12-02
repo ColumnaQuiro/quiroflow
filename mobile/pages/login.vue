@@ -146,13 +146,13 @@ async function onSubmit() {
           <span
             v-else
             aria-hidden="true"
-            class="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-ctl bg-brand text-[12.5px] font-bold text-brand-on"
+            class="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-ctl bg-brand text-[12.5px] font-semibold text-brand-on"
           >{{ (brand?.name ?? clinic.clinicName.value).split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() }}</span>
           <div class="min-w-0 flex-1">
-            <p class="truncate text-[14px] font-semibold text-ink-900">{{ brand?.name ?? clinic.clinicName.value }}</p>
+            <p class="truncate text-[14px] font-normal text-ink-900">{{ brand?.name ?? clinic.clinicName.value }}</p>
             <p class="truncate text-[12px] text-ink-muted">{{ t('Clinic code', 'Código') }}: {{ clinic.code.value }}</p>
           </div>
-          <button type="button" class="rounded-ctlSm px-2 py-1 text-[13px] font-medium text-brand-text" @click="backToJoin">
+          <button type="button" class="rounded-ctlSm px-2 py-1 text-[13px] font-normal text-brand-text" @click="backToJoin">
             {{ t('Change', 'Cambiar') }}
           </button>
         </div>
@@ -163,7 +163,7 @@ async function onSubmit() {
 
         <OnboardingFormField id="password" :label="t('Password', 'Contraseña')">
           <template #aside>
-            <NuxtLink to="/forgot-password" class="text-[13px] font-medium text-brand-text">
+            <NuxtLink to="/forgot-password" class="text-[13px] font-normal text-brand-text">
               {{ t('Forgot your password?', '¿La has olvidado?') }}
             </NuxtLink>
           </template>
@@ -179,7 +179,7 @@ async function onSubmit() {
         <button
           v-if="appLock.native() && appLock.enabled.value && appLock.biometry.value"
           type="button"
-          class="min-h-11 rounded-ctl border border-line-control bg-surface px-4 text-[15px] font-semibold text-ink-900"
+          class="min-h-11 rounded-ctl border border-line-control bg-surface px-4 text-[15px] font-normal text-ink-900"
           :disabled="faceIdBusy"
           data-cy="login-faceid"
           @click="signInWithFaceId"
@@ -189,7 +189,7 @@ async function onSubmit() {
 
         <p v-if="side === 'patient'" class="text-center text-[13.5px] text-ink-muted">
           {{ t('First time here?', '¿Primera vez aquí?') }}
-          <NuxtLink to="/signup" class="font-semibold text-brand-text">{{ t('Create your account', 'Crea tu cuenta de paciente') }}</NuxtLink>
+          <NuxtLink to="/signup" class="font-normal text-brand-text">{{ t('Create your account', 'Crea tu cuenta de paciente') }}</NuxtLink>
         </p>
       </form>
     </template>

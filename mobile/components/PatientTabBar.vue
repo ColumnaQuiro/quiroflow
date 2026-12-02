@@ -19,7 +19,7 @@ const tabs = computed(() => items.value.filter((x) => x.inTabBar !== false))
         :key="tab.to"
         :to="tab.to"
         :data-tour="tab.tour"
-        class="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-ctlSm text-[11px] font-semibold"
+        class="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-ctlSm text-[11px] font-normal"
         :class="isActive(tab.to) ? 'bg-brand-tint text-brand-text' : 'text-ink-muted active:bg-surface-subtle'"
         :aria-current="isActive(tab.to) ? 'page' : undefined"
       >

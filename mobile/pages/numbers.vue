@@ -75,7 +75,7 @@ watch(periodKey, () => {
             type="button"
             role="tab"
             :aria-selected="period === p"
-            class="h-10 rounded-ctlSm text-[14px] font-semibold"
+            class="h-10 rounded-ctlSm text-[14px] font-normal"
             :class="period === p ? 'bg-brand text-brand-on' : 'text-ink-muted'"
             :data-cy="`numbers-period-${p}`"
             @click="period = p"
@@ -86,7 +86,7 @@ watch(periodKey, () => {
         <p v-if="mode === 'own'" class="mt-2 text-[13px] text-ink-muted">{{ t('Your own figures, as your role sets.', 'Tus propias cifras, como marca tu rol.') }}</p>
 
         <section :key="`income:${periodKey}`" class="mt-5" data-cy="numbers-income">
-          <p class="mb-1 text-[13.5px] font-semibold text-ink-muted">{{ t('Income', 'Ingresos') }} · {{ periodLabel }}</p>
+          <p class="mb-1 text-[13.5px] font-normal text-ink-muted">{{ t('Income', 'Ingresos') }} · {{ periodLabel }}</p>
           <DashboardIncomeMiniWidget :date-range="range" :practitioner-id="practitionerId" hero @series="incomeSeries = $event" />
           <AppIncomeCurve class="mt-4" :series="incomeSeries" />
         </section>
@@ -95,27 +95,27 @@ watch(periodKey, () => {
 
       <div :key="periodKey" class="grid grid-cols-1 gap-3 px-4 pt-1 md:grid-cols-2 md:px-[max(1.5rem,calc((100%_-_52rem)/2))]">
         <section class="rounded-card bg-surface p-4 shadow-card">
-          <p class="mb-2 flex items-baseline justify-between text-[15px] font-semibold text-ink-900">{{ t('Visit value & retention', 'Valor por visita y retención') }}<span class="text-[12.5px] font-normal text-ink-muted2">{{ periodLabel }}</span></p>
+          <p class="mb-2 flex items-baseline justify-between text-[15px] font-normal text-ink-900">{{ t('Visit value & retention', 'Valor por visita y retención') }}<span class="text-[12.5px] font-normal text-ink-muted2">{{ periodLabel }}</span></p>
           <DashboardStatisticsMiniWidget :date-range="range" :practitioner-id="practitionerId" />
         </section>
         <section class="rounded-card bg-surface p-4 shadow-card">
-          <p class="mb-2 flex items-baseline justify-between text-[15px] font-semibold text-ink-900">{{ t('Appointment mix', 'Reparto de citas') }}<span class="text-[12.5px] font-normal text-ink-muted2">{{ periodLabel }}</span></p>
+          <p class="mb-2 flex items-baseline justify-between text-[15px] font-normal text-ink-900">{{ t('Appointment mix', 'Reparto de citas') }}<span class="text-[12.5px] font-normal text-ink-muted2">{{ periodLabel }}</span></p>
           <DashboardAppointmentDistributionMiniWidget :date-range="range" :practitioner-id="practitionerId" />
         </section>
         <section class="rounded-card bg-surface p-4 shadow-card">
-          <p class="mb-2 flex items-baseline justify-between text-[15px] font-semibold text-ink-900">{{ t('Visit summary', 'Resumen de visitas') }}<span class="text-[12.5px] font-normal text-ink-muted2">{{ t('This week', 'Esta semana') }}</span></p>
+          <p class="mb-2 flex items-baseline justify-between text-[15px] font-normal text-ink-900">{{ t('Visit summary', 'Resumen de visitas') }}<span class="text-[12.5px] font-normal text-ink-muted2">{{ t('This week', 'Esta semana') }}</span></p>
           <DashboardVisitSummaryWidget :practitioner-id="practitionerId" />
         </section>
         <section class="rounded-card bg-surface p-4 shadow-card">
-          <p class="mb-2 flex items-baseline justify-between text-[15px] font-semibold text-ink-900">{{ t('No-show rate', 'Tasa de ausencias') }}<span class="text-[12.5px] font-normal text-ink-muted2">{{ t('This week', 'Esta semana') }}</span></p>
+          <p class="mb-2 flex items-baseline justify-between text-[15px] font-normal text-ink-900">{{ t('No-show rate', 'Tasa de ausencias') }}<span class="text-[12.5px] font-normal text-ink-muted2">{{ t('This week', 'Esta semana') }}</span></p>
           <DashboardNoShowRateMiniWidget :practitioner-id="practitionerId" />
         </section>
         <section class="rounded-card bg-surface p-4 shadow-card">
-          <p class="mb-2 text-[15px] font-semibold text-ink-900">{{ t('Active patients', 'Pacientes activos') }}</p>
+          <p class="mb-2 text-[15px] font-normal text-ink-900">{{ t('Active patients', 'Pacientes activos') }}</p>
           <DashboardActivePatientsWidget :practitioner-id="practitionerId" />
         </section>
         <section v-if="mode === 'all'" class="rounded-card bg-surface p-4 shadow-card md:col-span-2" data-cy="numbers-debtors">
-          <p class="mb-2 text-[15px] font-semibold text-ink-900">{{ t('Debtors', 'Deudores') }}</p>
+          <p class="mb-2 text-[15px] font-normal text-ink-900">{{ t('Debtors', 'Deudores') }}</p>
           <DashboardDebtorsMiniWidget />
         </section>
       </div>

@@ -381,7 +381,7 @@ function templateEdited(result: EditedTemplateResult) {
     <!-- Only when the template declares a header that needs filling: Meta
     rejects the whole send if a required header is missing. -->
     <div v-if="headerFormat === 'LOCATION'" class="flex flex-col gap-2 rounded-ctl border border-line bg-surface-subtle p-3" data-test="header-location">
-      <span class="text-[12px] font-semibold text-ink-700">{{ t('Location shown at the top of the message', 'Ubicación al principio del mensaje') }}</span>
+      <span class="text-[12px] font-normal text-ink-700">{{ t('Location shown at the top of the message', 'Ubicación al principio del mensaje') }}</span>
       <div class="grid grid-cols-2 gap-2">
         <input :class="FIELD" inputmode="decimal" :value="header.latitude ?? ''" :placeholder="t('Latitude', 'Latitud')" @input="setLocation({ latitude: ($event.target as HTMLInputElement).value })" />
         <input :class="FIELD" inputmode="decimal" :value="header.longitude ?? ''" :placeholder="t('Longitude', 'Longitud')" @input="setLocation({ longitude: ($event.target as HTMLInputElement).value })" />
@@ -391,7 +391,7 @@ function templateEdited(result: EditedTemplateResult) {
       <span v-if="keptLocation" :class="HINT" data-test="header-location-kept">{{ t(`Left empty, it sends the template's own place: ${keptLocation.name || keptLocation.address}.`, `Si lo dejas vacío, envía el sitio de la plantilla: ${keptLocation.name || keptLocation.address}.`) }}</span>
     </div>
     <div v-else-if="headerFormat" class="flex flex-col gap-1.5 rounded-ctl border border-line bg-surface-subtle p-3" data-test="header-media">
-      <span class="text-[12px] font-semibold text-ink-700">{{ t('File shown at the top of the message', 'Archivo al principio del mensaje') }} ({{ headerFormat.toLowerCase() }})</span>
+      <span class="text-[12px] font-normal text-ink-700">{{ t('File shown at the top of the message', 'Archivo al principio del mensaje') }} ({{ headerFormat.toLowerCase() }})</span>
       <span v-if="header.filename" class="text-[12px] text-ink-700" data-test="header-media-name">{{ header.filename }}</span>
       <input type="file" class="block w-full text-[12px] text-ink-muted file:mr-2 file:rounded-ctl file:border-0 file:bg-chip-bg file:px-2.5 file:py-1.5 file:text-[12px] file:text-ink-700" :disabled="uploading" data-test="header-media-input" @change="upload" />
       <span v-if="uploading" :class="HINT">{{ t('Uploading…', 'Subiendo…') }}</span>
@@ -402,7 +402,7 @@ function templateEdited(result: EditedTemplateResult) {
     <div v-if="variableRows.length > 0 || !current" class="flex flex-col gap-2">
       <span :class="SECTION">{{ t('Variables', 'Variables') }}</span>
       <div v-for="(v, i) in variableRows" :key="i" class="flex items-center gap-2" :data-test="`variable-${i + 1}`">
-        <span class="w-10 shrink-0 font-mono text-[12px] text-ink-muted" v-text="slotLabel(i)" />
+        <span class="w-10 shrink-0 tabular-nums text-[12px] text-ink-muted" v-text="slotLabel(i)" />
         <select :class="FIELD" :value="v.source" :aria-label="t(`Variable ${i + 1}`, `Variable ${i + 1}`)" @change="setVariable(i, { source: ($event.target as HTMLSelectElement).value })">
           <option value="" disabled>{{ t('Choose…', 'Elige…') }}</option>
           <option v-for="s in VARIABLE_SOURCES" :key="s.value" :value="s.value">{{ say(t, s.label) }}</option>
@@ -489,7 +489,7 @@ function templateEdited(result: EditedTemplateResult) {
           />
         </label>
         <div class="flex flex-col gap-1.5 rounded-ctl border border-line bg-surface-subtle p-3" data-test="whatsapp-session-audio">
-          <span class="text-[12px] font-semibold text-ink-700">{{ t('Voice note (optional), sent after the message', 'Nota de voz (opcional), se envía después del mensaje') }}</span>
+          <span class="text-[12px] font-normal text-ink-700">{{ t('Voice note (optional), sent after the message', 'Nota de voz (opcional), se envía después del mensaje') }}</span>
           <div v-if="session.audio" class="flex items-center gap-2 text-[12px] text-ink-700">
             <span data-test="whatsapp-session-audio-name">{{ session.audio.filename || t('Audio', 'Audio') }}</span>
             <button type="button" :class="REMOVE_BTN" :aria-label="t('Remove voice note', 'Quitar nota de voz')" data-test="whatsapp-session-audio-remove" @click="patchSession({ audio: undefined })"><UiCloseIcon /></button>

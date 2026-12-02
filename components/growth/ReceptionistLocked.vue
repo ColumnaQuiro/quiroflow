@@ -17,7 +17,7 @@ const t = useT()
 <template>
   <div class="mx-auto grid max-w-[920px] items-center gap-8 py-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)] lg:gap-12 lg:py-12" data-test="receptionist-locked">
     <div class="order-2 lg:order-1">
-      <span class="inline-flex rounded-pill border border-brand-tintBorder bg-brand-tint px-[9px] py-[3px] text-[11px] font-bold uppercase tracking-[.08em] text-brand-text">
+      <span class="inline-flex rounded-pill border border-brand-tintBorder bg-brand-tint px-[9px] py-[3px] text-[11px] font-semibold uppercase tracking-[.08em] text-brand-text">
         {{ t('Add-on', 'Complemento') }}
       </span>
       <h2 class="mt-3 text-[22px] font-semibold leading-[1.25] tracking-tightTitle text-ink-900">
@@ -44,10 +44,10 @@ const t = useT()
         </li>
       </ul>
       <div class="mt-5 flex flex-wrap gap-2">
-        <NuxtLink to="/subscription" class="inline-flex h-9 items-center rounded-ctl bg-brand px-4 text-[12.5px] font-semibold text-brand-on hover:bg-brand-hover touch:h-11" data-test="receptionist-upgrade">
+        <NuxtLink to="/subscription" class="inline-flex h-9 items-center rounded-ctl bg-brand px-4 text-[12.5px] font-normal text-brand-on hover:bg-brand-hover touch:h-11" data-test="receptionist-upgrade">
           {{ t('Add the receptionist', 'Añadir la recepcionista') }}
         </NuxtLink>
-        <NuxtLink to="/growth" class="inline-flex h-9 items-center rounded-ctl border border-line-control bg-surface px-4 text-[12.5px] font-semibold text-ink-700 hover:border-line-controlHover touch:h-11">
+        <NuxtLink to="/growth" class="inline-flex h-9 items-center rounded-ctl border border-line-control bg-surface px-4 text-[12.5px] font-normal text-ink-700 hover:border-line-controlHover touch:h-11">
           {{ t('See what Growth adds', 'Ver qué añade Growth') }}
         </NuxtLink>
       </div>
@@ -59,13 +59,13 @@ const t = useT()
       <div class="overflow-hidden rounded-card border border-line bg-surface shadow-card">
         <div class="flex items-center gap-2.5 border-b border-line-divider px-4 py-3">
           <div class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-line-control bg-surface-subtle">
-            <span class="text-[11px] font-semibold text-ink-500">LF</span>
+            <span class="text-[11px] font-normal text-ink-500">LF</span>
           </div>
           <div class="min-w-0 flex-1">
-            <div class="truncate text-[13px] font-semibold text-ink-900">Lucía Ferrer</div>
+            <div class="truncate text-[13px] font-normal text-ink-900">Lucía Ferrer</div>
             <div class="text-[11.5px] text-ink-muted">WhatsApp · 22:47</div>
           </div>
-          <span class="flex shrink-0 items-center gap-1 rounded-pill border border-brand-tintBorder bg-brand-tint px-2 py-[3px] text-[11px] font-semibold text-brand-text">
+          <span class="flex shrink-0 items-center gap-1 rounded-pill border border-brand-tintBorder bg-brand-tint px-2 py-[3px] text-[11px] font-normal text-brand-text">
             <svg viewBox="0 0 16 16" fill="none" class="h-3 w-3">
               <path d="M8 2.2l1.4 3.1 3.4.4-2.5 2.3.7 3.4L8 9.7l-3 1.7.7-3.4-2.5-2.3 3.4-.4z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" />
             </svg>
@@ -86,7 +86,7 @@ const t = useT()
             <svg viewBox="0 0 12 12" fill="none" class="h-3.5 w-3.5 shrink-0 text-success-text">
               <path d="M2.4 6.3L4.8 8.7L9.6 3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
             </svg>
-            <span class="truncate text-[12px] font-semibold text-success-text">{{ t('Booked · Thu 17:30 · Alba Esteve', 'Reservada · Jue 17:30 · Alba Esteve') }}</span>
+            <span class="truncate text-[12px] font-normal text-success-text">{{ t('Booked · Thu 17:30 · Alba Esteve', 'Reservada · Jue 17:30 · Alba Esteve') }}</span>
           </div>
         </div>
       </div>

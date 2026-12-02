@@ -678,29 +678,29 @@ watch(tab, (now, before) => {
       <CalendarCancelStep v-if="cancelling" :appointment="cancelAppointment" :room-name="roomName ?? ''" @back="cancelling = false" @close="emit('close')" @done="onCancelled" />
       <template v-else>
       <header class="flex flex-wrap items-center gap-x-3.5 gap-y-2 border-b border-line px-5 py-4 md:px-6">
-        <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-tint text-[15px] font-bold text-brand-text" aria-hidden="true">{{ initials }}</span>
+        <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-tint text-[15px] font-semibold text-brand-text" aria-hidden="true">{{ initials }}</span>
         <div class="min-w-0 flex-1">
-          <h2 class="flex flex-wrap items-center gap-2 text-[19px] font-[650] tracking-[-0.014em] text-ink-900">
+          <h2 class="flex flex-wrap items-center gap-2 text-[19px] font-semibold tracking-[-0.014em] text-ink-900">
             <span class="truncate" data-cy="checkout-dialog-name">{{ patientName }}</span>
-            <span v-if="owesCents > 0" class="rounded-pill border border-danger-border bg-danger-bg px-2 py-0.5 text-[12px] font-semibold tracking-normal text-danger-text">{{ t(`Owes ${formatEur(owesCents)}`, `Debe ${formatEur(owesCents)}`) }}</span>
+            <span v-if="owesCents > 0" class="rounded-pill border border-danger-border bg-danger-bg px-2 py-0.5 text-[12px] font-normal tracking-normal text-danger-text">{{ t(`Owes ${formatEur(owesCents)}`, `Debe ${formatEur(owesCents)}`) }}</span>
           </h2>
           <p class="mt-0.5 truncate text-[12.5px] text-ink-muted" data-cy="checkout-dialog-facts">
-            {{ subtitleWhen }} <span class="font-mono">{{ formatTime(a.starts_at) }}</span>
+            {{ subtitleWhen }} <span class="tabular-nums">{{ formatTime(a.starts_at) }}</span>
             <template v-for="w in subtitleWhere" :key="w"> · {{ w }}</template>
             <template v-if="visitNumber && plan">
-              · <template v-if="plan.total_visits">{{ t('visit', 'visita') }} <span class="font-mono">{{ visitNumber }}</span> {{ t('of', 'de') }} <span class="font-mono">{{ plan.total_visits }}</span></template>
-              <template v-else>{{ t('visit', 'visita') }} <span class="font-mono">{{ visitNumber }}</span> {{ t('of the plan', 'del plan') }}</template>
+              · <template v-if="plan.total_visits">{{ t('visit', 'visita') }} <span class="tabular-nums">{{ visitNumber }}</span> {{ t('of', 'de') }} <span class="tabular-nums">{{ plan.total_visits }}</span></template>
+              <template v-else>{{ t('visit', 'visita') }} <span class="tabular-nums">{{ visitNumber }}</span> {{ t('of the plan', 'del plan') }}</template>
             </template>
           </p>
         </div>
         <!-- The clinic's steps, each a press to mark: none is needed to charge. -->
         <div v-if="steps.length" class="flex flex-wrap items-center gap-1.5 text-[12px] text-ink-muted" data-cy="checkout-dialog-steps">
           <template v-for="st in steps" :key="st.key">
-            <UiPill v-if="st.at || !canMark" :data-cy="`checkout-step-${st.key}`">{{ st.label }} <span class="font-mono">{{ st.at ? formatTime(st.at) : '—' }}</span></UiPill>
+            <UiPill v-if="st.at || !canMark" :data-cy="`checkout-step-${st.key}`">{{ st.label }} <span class="tabular-nums">{{ st.at ? formatTime(st.at) : '—' }}</span></UiPill>
             <button
               v-else
               type="button"
-              class="inline-flex h-7 items-center gap-1 rounded-pill border border-dashed border-line-control px-2.5 text-[12px] font-semibold text-ink-700 hover:border-brand hover:bg-brand-tint hover:text-brand-text disabled:opacity-60 touch:h-11"
+              class="inline-flex h-7 items-center gap-1 rounded-pill border border-dashed border-line-control px-2.5 text-[12px] font-normal text-ink-700 hover:border-brand hover:bg-brand-tint hover:text-brand-text disabled:opacity-60 touch:h-11"
               :disabled="busy"
               :data-cy="`checkout-step-${st.key}`"
               @click="markStep(st.key)"
@@ -709,7 +709,7 @@ watch(tab, (now, before) => {
             </button>
           </template>
         </div>
-        <NuxtLink :to="`/patients/${a.patient_id}`" class="inline-flex h-8 shrink-0 items-center rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-medium text-ink-700 hover:border-line-controlHover" data-cy="checkout-dialog-chart">
+        <NuxtLink :to="`/patients/${a.patient_id}`" class="inline-flex h-8 shrink-0 items-center rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-normal text-ink-700 hover:border-line-controlHover" data-cy="checkout-dialog-chart">
           {{ t('Chart', 'Ficha') }}
         </NuxtLink>
         <button type="button" class="flex h-9 w-9 items-center justify-center rounded-ctl text-ink-500 hover:bg-surface-subtle" :aria-label="t('Close', 'Cerrar')" data-cy="checkout-dialog-close" @click="emit('close')">
@@ -724,7 +724,7 @@ watch(tab, (now, before) => {
           type="button"
           role="tab"
           :aria-selected="tab === k"
-          class="-mb-px flex h-11 items-center gap-1.5 border-b-2 px-1 text-[13.5px] font-semibold"
+          class="-mb-px flex h-11 items-center gap-1.5 border-b-2 px-1 text-[13.5px] font-normal"
           :class="tab === k ? 'border-brand text-ink-900' : 'border-transparent text-ink-muted hover:text-ink-700'"
           :data-cy="`checkout-dialog-tab-${k}`"
           @click="tab = k"
@@ -751,8 +751,8 @@ watch(tab, (now, before) => {
       <div v-show="tab === 'salida'" class="grid min-h-0 flex-1 overflow-y-auto md:grid-cols-3 md:divide-x md:divide-line">
         <!-- 1 · Cobro -->
         <div class="flex min-w-0 flex-col gap-3 p-5">
-          <h3 class="flex items-center gap-2.5 text-[14px] font-[650] text-ink-900">
-            <span class="flex h-5 w-5 items-center justify-center rounded-full bg-ink-900 text-[11px] font-bold text-surface" aria-hidden="true">1</span>{{ t('Payment', 'Cobro') }}
+          <h3 class="flex items-center gap-2.5 text-[14px] font-semibold text-ink-900">
+            <span class="flex h-5 w-5 items-center justify-center rounded-full bg-ink-900 text-[11px] font-semibold text-surface" aria-hidden="true">1</span>{{ t('Payment', 'Cobro') }}
           </h3>
           <CalendarVisitCheckout
             ref="checkout"
@@ -771,27 +771,27 @@ watch(tab, (now, before) => {
           />
           <p v-if="!checkoutOffered && !checkout?.aheadOffered && !checkout?.paidAhead && !checkout?.finishable" class="rounded-ctl border border-line bg-surface-subtle px-3.5 py-3 text-[13px] text-ink-700" data-cy="checkout-dialog-nothing-to-charge">
             {{ charged ? t('Charged.', 'Cobrada.') : t('Nothing to charge on this visit.', 'No hay nada que cobrar en esta visita.') }}
-            <button type="button" class="ml-1 font-semibold text-brand-text hover:underline" data-cy="checkout-dialog-open-billing" @click="tab = 'cobro'">{{ t('Open billing', 'Abrir el cobro') }}</button>
+            <button type="button" class="ml-1 font-normal text-brand-text hover:underline" data-cy="checkout-dialog-open-billing" @click="tab = 'cobro'">{{ t('Open billing', 'Abrir el cobro') }}</button>
           </p>
         </div>
 
         <!-- 2 · Próxima cita -->
         <div class="flex min-w-0 flex-col gap-3 border-t border-line p-5 md:border-t-0">
-          <h3 class="flex items-center gap-2.5 text-[14px] font-[650] text-ink-900">
-            <span class="flex h-5 w-5 items-center justify-center rounded-full bg-ink-900 text-[11px] font-bold text-surface" aria-hidden="true">2</span>{{ t('Next visit', 'Próxima cita') }}
+          <h3 class="flex items-center gap-2.5 text-[14px] font-semibold text-ink-900">
+            <span class="flex h-5 w-5 items-center justify-center rounded-full bg-ink-900 text-[11px] font-semibold text-surface" aria-hidden="true">2</span>{{ t('Next visit', 'Próxima cita') }}
           </h3>
           <div v-if="plan" class="flex flex-col gap-2 rounded-ctl bg-surface-subtle px-3.5 py-3" data-cy="checkout-dialog-plan">
             <div class="flex items-center gap-2">
-              <span class="min-w-0 flex-1 truncate text-[13px] font-semibold text-ink-900">{{ plan.name }} · {{ planLabel }}</span>
-              <span v-if="visitNumber && plan.total_visits" class="shrink-0 font-mono text-[12px] text-ink-muted">{{ visitNumber }}/{{ plan.total_visits }}</span>
+              <span class="min-w-0 flex-1 truncate text-[13px] font-normal text-ink-900">{{ plan.name }} · {{ planLabel }}</span>
+              <span v-if="visitNumber && plan.total_visits" class="shrink-0 tabular-nums text-[12px] text-ink-muted">{{ visitNumber }}/{{ plan.total_visits }}</span>
             </div>
             <div v-if="visitNumber && plan.total_visits" class="h-1.5 overflow-hidden rounded-full bg-line" aria-hidden="true">
               <div class="h-full rounded-full bg-brand" :style="{ width: `${Math.min(100, Math.round((visitNumber / plan.total_visits) * 100))}%` }" />
             </div>
             <p v-if="nextMarker || hasNext" class="text-[12px] text-ink-muted">
-              <template v-if="nextMarker">{{ t(`${nextMarker.label} on visit`, `${nextMarker.label} en la visita`) }} <span class="font-mono">{{ nextMarker.visit }}</span></template>
+              <template v-if="nextMarker">{{ t(`${nextMarker.label} on visit`, `${nextMarker.label} en la visita`) }} <span class="tabular-nums">{{ nextMarker.visit }}</span></template>
               <template v-if="nextMarker && hasNext"> · </template>
-              <template v-if="hasNext">{{ t('already has', 'ya tiene') }} <span class="font-mono">{{ slotDay(new Date(futures[0]!.starts_at)) }} · {{ formatTime(futures[0]!.starts_at) }}</span></template>
+              <template v-if="hasNext">{{ t('already has', 'ya tiene') }} <span class="tabular-nums">{{ slotDay(new Date(futures[0]!.starts_at)) }} · {{ formatTime(futures[0]!.starts_at) }}</span></template>
             </p>
           </div>
           <p v-else class="text-[12.5px] text-ink-muted">{{ t('No care plan: a week on.', 'Sin plan: una semana después.') }}</p>
@@ -801,7 +801,7 @@ watch(tab, (now, before) => {
           </div>
           <template v-else-if="weekStart">
             <div class="flex items-center gap-1">
-              <span class="min-w-0 flex-1 truncate text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted" data-cy="checkout-week-label">{{ weekLabel }}</span>
+              <span class="min-w-0 flex-1 truncate text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted" data-cy="checkout-week-label">{{ weekLabel }}</span>
               <button type="button" class="flex h-8 w-8 items-center justify-center rounded-ctlSm text-ink-500 hover:bg-surface-subtle disabled:opacity-40" :disabled="!canGoBack" :aria-label="t('Previous week', 'Semana anterior')" data-cy="checkout-week-prev" @click="moveWeek(-1)">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
               </button>
@@ -811,7 +811,7 @@ watch(tab, (now, before) => {
             </div>
             <div v-if="weekHasTimes" role="radiogroup" :aria-label="t('Next visit', 'Próxima cita')" class="grid gap-1.5" :style="{ gridTemplateColumns: `repeat(${week.length}, minmax(0, 1fr))` }">
               <div v-for="d in week" :key="d.day.getTime()" class="flex min-w-0 flex-col gap-1.5">
-                <span class="truncate text-center text-[11.5px] font-semibold capitalize text-ink-700">{{ slotDay(d.day) }}</span>
+                <span class="truncate text-center text-[11.5px] font-normal capitalize text-ink-700">{{ slotDay(d.day) }}</span>
                 <button
                   v-for="s in d.slots"
                   :key="s.at.getTime()"
@@ -820,9 +820,9 @@ watch(tab, (now, before) => {
                   :aria-checked="s.state === 'picked'"
                   :aria-label="`${slotDay(s.at)} ${formatTime(s.at)}${s.state === 'busy' ? ` · ${t('taken', 'ocupado')}` : s.state === 'plan' ? ` · ${t('the plan\'s', 'la del plan')}` : ''}`"
                   :disabled="s.state === 'busy' || readOnly || !!booked"
-                  class="h-[30px] w-full rounded-ctlSm border font-mono text-[11.5px]"
+                  class="h-[30px] w-full rounded-ctlSm border tabular-nums text-[11.5px]"
                   :class="{
-                    'border-brand bg-brand font-semibold text-brand-on': s.state === 'picked',
+                    'border-brand bg-brand font-normal text-brand-on': s.state === 'picked',
                     'cursor-not-allowed border-line-faint bg-surface-subtle text-ink-faint line-through': s.state === 'busy',
                     'border-dashed border-brand-tintDeepBorder text-brand-text hover:bg-brand-tint': s.state === 'plan',
                     'border-line-control bg-surface text-ink-700 hover:bg-surface-subtle': s.state === 'free',
@@ -840,7 +840,7 @@ watch(tab, (now, before) => {
           <button
             v-if="!readOnly && !booked"
             type="button"
-            class="-mx-1 flex items-center gap-1.5 self-start rounded-ctlSm px-1 py-1 text-[13px] font-semibold text-brand-text hover:bg-brand-tint"
+            class="-mx-1 flex items-center gap-1.5 self-start rounded-ctlSm px-1 py-1 text-[13px] font-normal text-brand-text hover:bg-brand-tint"
             data-cy="checkout-book-on-calendar"
             @click="emit('book-on-calendar')"
           >
@@ -852,26 +852,26 @@ watch(tab, (now, before) => {
             <span class="flex-1">{{ t('Send WhatsApp confirmation', 'Enviar confirmación por WhatsApp') }}</span>
             <SettingsToggle v-model="sendConfirmation" :aria-label="t('Send WhatsApp confirmation', 'Enviar confirmación por WhatsApp')" data-cy="checkout-send-confirmation" />
           </label>
-          <p v-if="booked" class="rounded-ctl border border-success-border bg-success-bg px-3 py-2 text-[13px] font-semibold text-success-text" data-cy="checkout-dialog-booked">{{ t(`Booked ${slotDay(booked)} · ${formatTime(booked)}`, `Reservada ${slotDay(booked)} · ${formatTime(booked)}`) }}</p>
+          <p v-if="booked" class="rounded-ctl border border-success-border bg-success-bg px-3 py-2 text-[13px] font-normal text-success-text" data-cy="checkout-dialog-booked">{{ t(`Booked ${slotDay(booked)} · ${formatTime(booked)}`, `Reservada ${slotDay(booked)} · ${formatTime(booked)}`) }}</p>
         </div>
 
         <!-- 3 · Sus citas y lo pendiente -->
         <div class="flex min-w-0 flex-col gap-3 border-t border-line bg-surface-subtle/40 p-5 md:border-t-0">
-          <h3 class="flex items-center gap-2.5 text-[14px] font-[650] text-ink-900">
-            <span class="flex h-5 w-5 items-center justify-center rounded-full bg-ink-900 text-[11px] font-bold text-surface" aria-hidden="true">3</span>{{ t('Their visits and what is pending', 'Sus citas y lo pendiente') }}
+          <h3 class="flex items-center gap-2.5 text-[14px] font-semibold text-ink-900">
+            <span class="flex h-5 w-5 items-center justify-center rounded-full bg-ink-900 text-[11px] font-semibold text-surface" aria-hidden="true">3</span>{{ t('Their visits and what is pending', 'Sus citas y lo pendiente') }}
           </h3>
-          <h4 class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted">{{ t('Upcoming', 'Próximas') }}</h4>
+          <h4 class="text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted">{{ t('Upcoming', 'Próximas') }}</h4>
           <ul v-if="futures.length || (picked && !booked)" class="flex flex-col gap-1.5" data-cy="checkout-dialog-futures">
             <li v-for="f in futures" :key="f.id" class="flex items-center gap-2 rounded-ctl border border-line bg-surface px-2.5 py-1.5">
               <div class="min-w-0 flex-1">
-                <p class="text-[13px] font-semibold text-ink-900"><span class="capitalize">{{ slotDay(new Date(f.starts_at)) }}</span> · <span class="font-mono">{{ formatTime(f.starts_at) }}</span></p>
+                <p class="text-[13px] font-normal text-ink-900"><span class="capitalize">{{ slotDay(new Date(f.starts_at)) }}</span> · <span class="tabular-nums">{{ formatTime(f.starts_at) }}</span></p>
                 <p class="truncate text-[12px] text-ink-muted">{{ f.appointment_types?.name ?? t('Appointment', 'Cita') }}<template v-if="f.team_members?.full_name"> · {{ f.team_members.full_name }}</template></p>
               </div>
               <UiBtn v-if="!readOnly" size="sm" :data-cy="`checkout-dialog-move-${f.id}`" @click="emit('reschedule', f.id)">{{ t('Move', 'Mover') }}</UiBtn>
             </li>
             <!-- What the button is about to book, where it will sit. -->
             <li v-if="picked && !booked" class="flex items-center gap-2 rounded-ctl border border-dashed border-brand-tintDeepBorder bg-brand-tint px-2.5 py-1.5" data-cy="checkout-dialog-new">
-              <p class="min-w-0 flex-1 text-[13px] font-semibold text-brand-text"><span class="capitalize">{{ slotDay(picked) }}</span> · <span class="font-mono">{{ formatTime(picked) }}</span></p>
+              <p class="min-w-0 flex-1 text-[13px] font-normal text-brand-text"><span class="capitalize">{{ slotDay(picked) }}</span> · <span class="tabular-nums">{{ formatTime(picked) }}</span></p>
               <span class="truncate text-[12px] text-ink-muted">{{ carryType ? a.appointment_types?.name : '' }}</span>
               <UiPill tone="brand">{{ t('new', 'nueva') }}</UiPill>
             </li>
@@ -915,18 +915,18 @@ watch(tab, (now, before) => {
 
       <!-- The visit's actions, the same on every tab. -->
       <footer class="flex flex-wrap items-center gap-2 border-t border-line bg-surface-subtle/40 px-5 py-3 md:px-6">
-        <button v-if="canCancel" type="button" class="h-10 rounded-ctl border border-line-control px-3 text-[13px] font-semibold text-ink-700 hover:bg-surface-subtle" data-cy="checkout-dialog-cancel" @click="cancelling = true">{{ t('Cancel appointment…', 'Cancelar cita…') }}</button>
-        <button v-if="canNoShow" type="button" :disabled="citaPanel?.busy" class="h-10 rounded-ctl border border-line-control px-3 text-[13px] font-semibold text-ink-700 hover:bg-surface-subtle disabled:opacity-50" data-cy="checkout-dialog-no-show" @click="noShow">{{ t('No-show', 'No vino') }}</button>
-        <button v-if="canMove" type="button" class="h-10 rounded-ctl border border-line-control px-3 text-[13px] font-semibold text-ink-700 hover:bg-surface-subtle" data-cy="checkout-dialog-move" @click="emit('reschedule', a.id)">{{ t('Move…', 'Mover…') }}</button>
+        <button v-if="canCancel" type="button" class="h-10 rounded-ctl border border-line-control px-3 text-[13px] font-normal text-ink-700 hover:bg-surface-subtle" data-cy="checkout-dialog-cancel" @click="cancelling = true">{{ t('Cancel appointment…', 'Cancelar cita…') }}</button>
+        <button v-if="canNoShow" type="button" :disabled="citaPanel?.busy" class="h-10 rounded-ctl border border-line-control px-3 text-[13px] font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-50" data-cy="checkout-dialog-no-show" @click="noShow">{{ t('No-show', 'No vino') }}</button>
+        <button v-if="canMove" type="button" class="h-10 rounded-ctl border border-line-control px-3 text-[13px] font-normal text-ink-700 hover:bg-surface-subtle" data-cy="checkout-dialog-move" @click="emit('reschedule', a.id)">{{ t('Move…', 'Mover…') }}</button>
         <div v-if="moreItems" class="relative">
           <button type="button" class="flex h-10 w-10 items-center justify-center rounded-ctl text-ink-600 hover:bg-surface-subtle" :aria-label="t('More actions', 'Más acciones')" :aria-expanded="moreOpen" data-cy="checkout-dialog-more" @click="moreOpen = !moreOpen">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
           </button>
           <div v-if="moreOpen" class="absolute bottom-full left-0 z-10 mb-1.5 flex min-w-[220px] flex-col rounded-ctl border border-line bg-surface p-1 shadow-popover" role="menu">
-            <button v-if="citaPanel?.arrived" type="button" role="menuitem" :disabled="citaPanel?.certificateBusy" class="flex h-10 items-center rounded-ctlSm px-3 text-left text-[13px] font-medium text-ink-700 hover:bg-surface-subtle disabled:opacity-50" data-cy="checkout-dialog-certificate" @click="certificate">
+            <button v-if="citaPanel?.arrived" type="button" role="menuitem" :disabled="citaPanel?.certificateBusy" class="flex h-10 items-center rounded-ctlSm px-3 text-left text-[13px] font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-50" data-cy="checkout-dialog-certificate" @click="certificate">
               {{ citaPanel?.certificateBusy ? t('Preparing…', 'Preparando…') : t('Certificate of attendance', 'Justificante de asistencia') }}
             </button>
-            <button v-if="citaPanel?.canDelete" type="button" role="menuitem" class="flex h-10 items-center rounded-ctlSm px-3 text-left text-[13px] font-medium text-danger-text hover:bg-danger-bg" data-cy="checkout-dialog-delete" @click="askDelete">
+            <button v-if="citaPanel?.canDelete" type="button" role="menuitem" class="flex h-10 items-center rounded-ctlSm px-3 text-left text-[13px] font-normal text-danger-text hover:bg-danger-bg" data-cy="checkout-dialog-delete" @click="askDelete">
               {{ t('Delete appointment', 'Eliminar cita') }}
             </button>
           </div>
@@ -941,7 +941,7 @@ watch(tab, (now, before) => {
           <UiBtn class="!h-10" :disabled="busy" data-cy="checkout-dialog-charge" @click="run(true)">{{ primaryLabel }}</UiBtn>
           <button
             type="button"
-            class="flex h-11 items-center rounded-ctl bg-brand px-5 text-[14px] font-bold text-brand-on hover:bg-brand-hover disabled:opacity-60"
+            class="flex h-11 items-center rounded-ctl bg-brand px-5 text-[14px] font-semibold text-brand-on hover:bg-brand-hover disabled:opacity-60"
             :disabled="busy"
             data-cy="checkout-dialog-checkin"
             @click="checkIn"
@@ -953,7 +953,7 @@ watch(tab, (now, before) => {
           <UiBtn v-if="chargeOnlyOffered" class="!h-10" :disabled="busy" data-cy="checkout-dialog-charge-only" @click="run(false)">{{ t('Charge only', 'Solo cobrar') }}</UiBtn>
           <button
             type="button"
-            class="flex h-11 items-center rounded-ctl bg-brand px-5 text-[14px] font-bold text-brand-on hover:bg-brand-hover disabled:opacity-60"
+            class="flex h-11 items-center rounded-ctl bg-brand px-5 text-[14px] font-semibold text-brand-on hover:bg-brand-hover disabled:opacity-60"
             :disabled="busy"
             data-cy="checkout-dialog-primary"
             @click="run(true)"

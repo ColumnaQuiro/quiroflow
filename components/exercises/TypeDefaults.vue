@@ -82,7 +82,7 @@ const membersLabel = (n: number) => (n === 1 ? t('1 patient', '1 paciente') : t(
 
     <div v-if="!types.loading.value && types.active.value.length === 0" class="rounded-card border border-line bg-surface px-[18px] py-8 text-center">
       <p class="text-[14px] text-ink-muted">{{ t('No patient types yet.', 'Aún no hay tipos de paciente.') }}</p>
-      <NuxtLink v-if="can('clinic_config') && can('settings_access')" to="/settings/patient-types" class="mt-2 inline-block text-[13.5px] font-semibold text-brand-text hover:underline" data-cy="type-defaults-create">
+      <NuxtLink v-if="can('clinic_config') && can('settings_access')" to="/settings/patient-types" class="mt-2 inline-block text-[13.5px] font-normal text-brand-text hover:underline" data-cy="type-defaults-create">
         {{ t('Create them in Settings › Patient types', 'Créalos en Ajustes › Tipos de paciente') }}
       </NuxtLink>
       <p v-else class="mt-1 text-[12.5px] text-ink-faint">{{ t('Someone who can configure the clinic creates them in Settings.', 'Los crea en Ajustes quien puede configurar la clínica.') }}</p>
@@ -102,7 +102,7 @@ const membersLabel = (n: number) => (n === 1 ? t('1 patient', '1 paciente') : t(
         >
           <span class="h-2 w-2 shrink-0 rounded-full" :style="{ background: PATIENT_TYPE_DOT[ty.color] }" aria-hidden="true" />
           <span class="min-w-0 flex-1 truncate">{{ ty.name }}</span>
-          <span class="font-mono text-[11.5px] tabular-nums text-ink-muted">{{ ty.members }}</span>
+          <span class="tabular-nums text-[11.5px] text-ink-muted">{{ ty.members }}</span>
         </button>
       </nav>
 
@@ -113,9 +113,9 @@ const membersLabel = (n: number) => (n === 1 ? t('1 patient', '1 paciente') : t(
         </div>
 
         <div class="rounded-card border border-line bg-surface">
-          <div class="border-b border-line-divider px-4 py-2.5 text-[13px] font-semibold text-ink-700">{{ t('Exercises it brings', 'Ejercicios que trae') }}</div>
+          <div class="border-b border-line-divider px-4 py-2.5 text-[13px] font-normal text-ink-700">{{ t('Exercises it brings', 'Ejercicios que trae') }}</div>
           <div class="flex flex-col gap-3 px-4 py-3">
-            <label class="flex flex-col gap-1 text-[12.5px] font-medium text-ink-700">
+            <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-700">
               {{ t('Programme, assigned when the type is given', 'Programa, se asigna al poner el tipo') }}
               <select :value="selected.exercise_program_id ?? ''" :class="select" :disabled="saving" data-cy="type-defaults-program" @change="setDefault('exercise_program_id', ($event.target as HTMLSelectElement).value)">
                 <option value="">{{ t('None', 'Ninguno') }}</option>
@@ -125,7 +125,7 @@ const membersLabel = (n: number) => (n === 1 ? t('1 patient', '1 paciente') : t(
             <ul v-if="program" class="flex flex-wrap gap-1.5">
               <li v-for="i in program.exercise_program_items" :key="i.exercise_id" class="rounded-pill bg-chip-bg px-2 py-0.5 text-[12px] text-chip-text">{{ i.exercises?.name }}</li>
             </ul>
-            <label class="flex flex-col gap-1 text-[12.5px] font-medium text-ink-700">
+            <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-700">
               {{ t('Schedule by visit', 'Pauta por visita') }}
               <select :value="selected.exercise_schedule_id ?? ''" :class="select" :disabled="saving" data-cy="type-defaults-schedule" @change="setDefault('exercise_schedule_id', ($event.target as HTMLSelectElement).value)">
                 <option value="">{{ t('None', 'Ninguna') }}</option>
@@ -151,7 +151,7 @@ const membersLabel = (n: number) => (n === 1 ? t('1 patient', '1 paciente') : t(
         </UiBtn>
 
         <div class="rounded-card border border-line bg-surface">
-          <div class="border-b border-line-divider px-4 py-2.5 text-[13px] font-semibold text-ink-700">{{ t('Documents and messages', 'Documentos y mensajes') }}</div>
+          <div class="border-b border-line-divider px-4 py-2.5 text-[13px] font-normal text-ink-700">{{ t('Documents and messages', 'Documentos y mensajes') }}</div>
           <div class="flex flex-col gap-2 px-4 py-3 text-[13px] text-ink-700">
             <p class="text-ink-muted">
               {{
@@ -169,7 +169,7 @@ const membersLabel = (n: number) => (n === 1 ? t('1 patient', '1 paciente') : t(
                 <span class="text-[11.5px] text-ink-faint">{{ r.trigger?.moment === 'type_added' ? t('when given', 'al ponerlo') : t('when taken away', 'al quitarlo') }}</span>
               </li>
             </ul>
-            <NuxtLink v-if="can('communication_config')" to="/automations" class="self-start text-[12.5px] font-semibold text-brand-text hover:underline">{{ t('Go to Automations', 'Ir a Automatizaciones') }}</NuxtLink>
+            <NuxtLink v-if="can('communication_config')" to="/automations" class="self-start text-[12.5px] font-normal text-brand-text hover:underline">{{ t('Go to Automations', 'Ir a Automatizaciones') }}</NuxtLink>
           </div>
         </div>
       </section>

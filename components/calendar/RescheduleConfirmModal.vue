@@ -124,27 +124,27 @@ const fieldId = useId()
   <div class="fixed inset-0 z-50 flex items-center justify-center bg-scrim/30 p-4" @click.self="emit('close')">
     <div ref="dialogPanel" role="dialog" aria-modal="true" :aria-labelledby="dialogTitleId" class="max-h-full w-full overflow-y-auto max-w-md rounded-card border border-line bg-surface p-6 shadow-popover">
       <div class="flex items-center justify-between">
-        <h2 :id="dialogTitleId" class="text-[16px] font-[640] text-ink-900">{{ t('Reschedule appointment', 'Reprogramar la cita') }}</h2>
+        <h2 :id="dialogTitleId" class="text-[16px] font-semibold text-ink-900">{{ t('Reschedule appointment', 'Reprogramar la cita') }}</h2>
         <button type="button" :aria-label="t('Close', 'Cerrar')" class="flex items-center justify-center rounded-ctlSm text-ink-faint hover:text-ink-600 -m-2 p-2 touch:-m-3 touch:p-3" @click="emit('close')"><UiCloseIcon /></button>
       </div>
 
       <div class="mt-4 space-y-1 text-[13px]">
-        <p><span class="font-semibold text-ink-900">{{ t('Patient:', 'Paciente:') }}</span> {{ patientName }}</p>
-        <p><span class="font-semibold text-ink-900">{{ t('Booked for:', 'Reservada para:') }}</span> {{ formatFullDate(origStartsAt) }}</p>
-        <p v-if="appointmentTypeName"><span class="font-semibold text-ink-900">{{ t('Type:', 'Tipo:') }}</span> {{ appointmentTypeName }}</p>
+        <p><span class="font-normal text-ink-900">{{ t('Patient:', 'Paciente:') }}</span> {{ patientName }}</p>
+        <p><span class="font-normal text-ink-900">{{ t('Booked for:', 'Reservada para:') }}</span> {{ formatFullDate(origStartsAt) }}</p>
+        <p v-if="appointmentTypeName"><span class="font-normal text-ink-900">{{ t('Type:', 'Tipo:') }}</span> {{ appointmentTypeName }}</p>
       </div>
 
-      <div v-if="nearbyLabel" class="mt-4 rounded-ctl bg-success-bg px-3 py-2 text-[13px] font-medium text-success-text">
+      <div v-if="nearbyLabel" class="mt-4 rounded-ctl bg-success-bg px-3 py-2 text-[13px] font-normal text-success-text">
         {{ nearbyLabel }}
       </div>
 
       <p class="mt-4 text-[13px] text-ink-600">
         {{ t('Move it to', 'Moverla a') }}<br />
-        <span class="font-semibold text-ink-900">{{ formatFullDate(newStartsAt) }}</span>
+        <span class="font-normal text-ink-900">{{ formatFullDate(newStartsAt) }}</span>
       </p>
 
       <div class="mt-4">
-        <label :for="`${fieldId}-reasonId`" class="block text-[12.5px] font-medium text-ink-600">{{ t('Reason (optional)', 'Motivo (opcional)') }}</label>
+        <label :for="`${fieldId}-reasonId`" class="block text-[12.5px] font-normal text-ink-600">{{ t('Reason (optional)', 'Motivo (opcional)') }}</label>
         <select :id="`${fieldId}-reasonId`" v-model="reasonId" class="mt-1 w-full rounded-ctl border border-line-control bg-surface px-3 py-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none">
           <option value="">{{ t('No reason given', 'Sin motivo') }}</option>
           <option v-for="r in reasons" :key="r.id" :value="r.id">{{ r.name }}</option>
@@ -152,7 +152,7 @@ const fieldId = useId()
       </div>
 
       <div class="mt-4">
-        <label :for="`${fieldId}-note`" class="block text-[12.5px] font-medium text-ink-600">{{ t('Note (optional)', 'Nota (opcional)') }}</label>
+        <label :for="`${fieldId}-note`" class="block text-[12.5px] font-normal text-ink-600">{{ t('Note (optional)', 'Nota (opcional)') }}</label>
         <textarea :id="`${fieldId}-note`"
           v-model="note"
           rows="2"

@@ -12,14 +12,14 @@ const field = 'h-9 w-full rounded-ctl border border-line-control bg-surface px-2
 
 <template>
   <div class="flex flex-col gap-2.5" data-cy="care-stop-fields">
-    <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+    <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
       {{ optional ? t('Why they stopped (optional)', 'Por qué lo deja (opcional)') : t('Why they stopped', 'Por qué lo deja') }}
       <select v-model="reasonId" :class="field" class="font-normal" data-cy="care-stop-reason">
         <option value="">{{ optional ? t('Not known / not said', 'No se sabe / no lo ha dicho') : t('Choose a reason…', 'Elige un motivo…') }}</option>
         <option v-for="r in reasons" :key="r.id" :value="r.id">{{ r.name }}</option>
       </select>
     </label>
-    <label v-if="reasonId" class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+    <label v-if="reasonId" class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
       {{ t('Note (optional)', 'Nota (opcional)') }}
       <textarea
         v-model="note"

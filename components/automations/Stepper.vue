@@ -52,7 +52,7 @@ const sendStatus = computed(() => {
           @click="emit('update:modelValue', s)"
         >
           <span
-            class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold"
+            class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-normal"
             :class="s === modelValue ? 'bg-brand text-brand-on' : i < index ? 'bg-ink-900 text-surface' : 'border border-line-controlHover text-ink-muted'"
             aria-hidden="true"
           >
@@ -65,8 +65,8 @@ const sendStatus = computed(() => {
     </nav>
     <div class="flex items-center gap-2">
       <UiPill v-if="sendStatus" :tone="ONE_OFF_SEND_TONE[sendStatus.state]" dot :data-test="`builder-send-status-${sendStatus.state}`">{{ oneOffSendLabel(sendStatus, t, timeZone) }}</UiPill>
-      <span v-if="count !== undefined" class="inline-flex h-7 items-center gap-1.5 rounded-pill bg-brand-tint px-3 text-[12.5px] font-semibold text-brand-text" data-test="builder-count">
-        <span class="font-mono">{{ count }}</span>{{ t('patients', 'pacientes') }}
+      <span v-if="count !== undefined" class="inline-flex h-7 items-center gap-1.5 rounded-pill bg-brand-tint px-3 text-[12.5px] font-normal text-brand-text" data-test="builder-count">
+        <span class="tabular-nums">{{ count }}</span>{{ t('patients', 'pacientes') }}
       </span>
       <UiBtn v-if="next && modelValue === 'flow'" size="sm" variant="primary" data-test="stage-next" @click="emit('update:modelValue', next)">{{ t('Next: review', 'Siguiente: revisar') }}</UiBtn>
     </div>

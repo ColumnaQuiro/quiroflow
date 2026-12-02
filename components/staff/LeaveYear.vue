@@ -250,7 +250,7 @@ const legend = computed(() => ABSENCE_KINDS.map((k) => ({ kind: k, label: absenc
 const pendingSwatch = computed(() => cellStyle({ kind: 'vacation', status: 'pending', half_day: false } as Absence))
 const overlapList = computed(() => [...overlaps.value.keys()].sort())
 
-const th = 'whitespace-nowrap px-2.5 py-2 text-left text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted'
+const th = 'whitespace-nowrap px-2.5 py-2 text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted'
 const td = 'border-t border-line-row px-2.5 py-2 text-[13px] text-ink-900'
 const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand'
 </script>
@@ -259,7 +259,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
   <div class="flex flex-col gap-4" data-cy="staff-leave" :data-ready="loaded ? 'true' : undefined">
     <div class="flex flex-wrap items-center gap-2">
       <UiBtn size="sm" :aria-label="t('Previous year', 'Año anterior')" data-cy="leave-year-prev" @click="year--"><UiChevron dir="left" /></UiBtn>
-      <span class="text-[15px] font-bold text-ink-900" data-cy="leave-year">{{ year }}</span>
+      <span class="text-[15px] font-semibold text-ink-900" data-cy="leave-year">{{ year }}</span>
       <UiBtn size="sm" :aria-label="t('Next year', 'Año siguiente')" data-cy="leave-year-next" @click="year++"><UiChevron dir="right" /></UiBtn>
       <span class="flex-1" />
       <UiBtn size="sm" variant="primary" data-cy="leave-add" @click="openAdd()">{{ t('Add leave', 'Añadir ausencia') }}</UiBtn>
@@ -277,9 +277,9 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
 
     <Teleport v-if="adding" :to="`#leave-add-${place}`" defer>
     <form class="flex flex-col gap-3 rounded-card border border-line bg-surface px-4 py-4" data-cy="leave-add-form" @submit.prevent="record">
-      <h2 class="text-[14.5px] font-bold text-ink-900">{{ t('Add leave', 'Añadir ausencia') }}</h2>
+      <h2 class="text-[14.5px] font-semibold text-ink-900">{{ t('Add leave', 'Añadir ausencia') }}</h2>
       <p class="-mt-2 text-[12.5px] text-ink-muted">{{ t('For leave agreed in person. It goes in approved, and their calendar is blocked those days.', 'Para ausencias ya acordadas. Queda aprobada y su agenda se bloquea esos días.') }}</p>
-      <label v-if="!memberId" class="flex flex-col gap-1 text-[13px] font-semibold text-ink-700">
+      <label v-if="!memberId" class="flex flex-col gap-1 text-[13px] font-normal text-ink-700">
         {{ t('Who', 'Quién') }}
         <select v-model="form.member" :class="inputClass" data-cy="leave-add-member">
           <option value="" disabled>{{ t('Choose…', 'Elige…') }}</option>
@@ -291,7 +291,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
           v-for="k in ABSENCE_KINDS"
           :key="k"
           type="button"
-          class="h-8 touch:h-11 rounded-ctl border px-3 text-[13px] font-semibold"
+          class="h-8 touch:h-11 rounded-ctl border px-3 text-[13px] font-normal"
           :class="form.kind === k ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700'"
           :aria-pressed="form.kind === k"
           :data-cy="`leave-add-kind-${k}`"
@@ -301,17 +301,17 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
         </button>
       </div>
       <div class="flex flex-wrap gap-3">
-        <label class="flex flex-col gap-1 text-[13px] font-semibold text-ink-700">
+        <label class="flex flex-col gap-1 text-[13px] font-normal text-ink-700">
           {{ t('First day', 'Primer día') }}
           <input v-model="form.from" type="date" :class="inputClass" data-cy="leave-add-from" />
         </label>
-        <label class="flex flex-col gap-1 text-[13px] font-semibold text-ink-700">
+        <label class="flex flex-col gap-1 text-[13px] font-normal text-ink-700">
           {{ t('Last day', 'Último día') }}
           <input v-model="form.to" type="date" :min="form.from || undefined" :class="inputClass" data-cy="leave-add-to" />
         </label>
       </div>
       <span v-if="formDays" class="text-[12.5px] text-ink-muted" data-cy="leave-add-days">{{ t(`${fmtDays(formDays)} working days`, `${fmtDays(formDays)} días laborables`) }}</span>
-      <label class="flex flex-col gap-1 text-[13px] font-semibold text-ink-700">
+      <label class="flex flex-col gap-1 text-[13px] font-normal text-ink-700">
         {{ t('Note (optional)', 'Nota (opcional)') }}
         <input v-model="form.note" type="text" maxlength="200" :class="inputClass" data-cy="leave-add-note" />
         <span class="text-[12px] font-normal text-ink-muted">{{ t('Never a diagnosis: a sick leave needs only its dates.', 'Nunca un diagnóstico: una baja solo necesita sus fechas.') }}</span>
@@ -325,7 +325,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
     </Teleport>
 
     <section class="min-w-0 overflow-x-auto rounded-card border border-line bg-surface px-4 py-3" data-cy="leave-year-totals">
-      <h2 class="text-[14.5px] font-bold text-ink-900">{{ t(`Holidays in ${year}`, `Vacaciones de ${year}`) }}</h2>
+      <h2 class="text-[14.5px] font-semibold text-ink-900">{{ t(`Holidays in ${year}`, `Vacaciones de ${year}`) }}</h2>
       <table class="mt-1.5 w-full border-collapse">
         <thead><tr><th :class="th">{{ t('Person', 'Persona') }}</th><th :class="th">{{ t('Has', 'Tiene') }}</th><th :class="th">{{ t('Taken', 'Usadas') }}</th><th :class="th">{{ t('Approved', 'Aprobadas') }}</th><th :class="th">{{ t('Pending', 'Pendientes') }}</th><th :class="th">{{ t('Left', 'Quedan') }}</th></tr></thead>
         <tbody v-if="!loaded" aria-busy="true">
@@ -334,11 +334,11 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
         <tbody v-else>
           <tr v-for="m in members" :key="m.id" data-cy="leave-year-total" :data-name="m.full_name">
             <td :class="td" class="whitespace-nowrap">{{ m.full_name }}</td>
-            <td :class="td" class="font-mono">{{ fmtDays(balances.get(m.id)!.allowance) }}</td>
-            <td :class="td" class="font-mono">{{ fmtDays(balances.get(m.id)!.taken) }}</td>
-            <td :class="td" class="font-mono">{{ fmtDays(balances.get(m.id)!.coming) }}</td>
-            <td :class="td" class="font-mono" data-cy="leave-year-pending">{{ fmtDays(balances.get(m.id)!.pending) }}</td>
-            <td :class="td" class="font-mono" data-cy="leave-year-left"><strong>{{ fmtDays(balances.get(m.id)!.left) }}</strong></td>
+            <td :class="td" class="tabular-nums">{{ fmtDays(balances.get(m.id)!.allowance) }}</td>
+            <td :class="td" class="tabular-nums">{{ fmtDays(balances.get(m.id)!.taken) }}</td>
+            <td :class="td" class="tabular-nums">{{ fmtDays(balances.get(m.id)!.coming) }}</td>
+            <td :class="td" class="tabular-nums" data-cy="leave-year-pending">{{ fmtDays(balances.get(m.id)!.pending) }}</td>
+            <td :class="td" class="tabular-nums" data-cy="leave-year-left"><strong>{{ fmtDays(balances.get(m.id)!.left) }}</strong></td>
           </tr>
         </tbody>
       </table>
@@ -361,10 +361,10 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
     <div v-else-if="!members.length" class="rounded-card border border-line bg-surface px-4 py-6 text-[13.5px] text-ink-muted">{{ t('Nobody on the team yet.', 'Todavía no hay nadie en el equipo.') }}</div>
     <div v-else class="grid gap-4 xl:grid-cols-2 [touch-action:pan-y]">
       <section v-for="mo in months" :key="mo.key" class="min-w-0 rounded-card border border-line bg-surface px-3 py-3" data-cy="leave-month" :data-month="mo.key">
-        <h3 class="mb-1.5 text-[13.5px] font-bold capitalize text-ink-900">{{ mo.label }}</h3>
+        <h3 class="mb-1.5 text-[13.5px] font-semibold capitalize text-ink-900">{{ mo.label }}</h3>
         <div class="grid select-none items-center gap-y-[3px]" :style="{ gridTemplateColumns: `minmax(4.5rem, 8rem) repeat(${mo.days.length}, minmax(0, 1fr))` }">
           <span />
-          <span v-for="d in mo.days" :key="d" class="relative flex h-7 flex-col items-center justify-start text-[10px] leading-none" :class="d === today ? 'font-bold text-brand-text' : weekend(d) ? 'text-ink-faint' : 'text-ink-muted'">
+          <span v-for="d in mo.days" :key="d" class="relative flex h-7 flex-col items-center justify-start text-[10px] leading-none" :class="d === today ? 'font-semibold text-brand-text' : weekend(d) ? 'text-ink-faint' : 'text-ink-muted'">
             <span class="hidden sm:inline">{{ dayNumber(d) }}</span>
             <span class="sm:hidden">{{ dayNumber(d) % 5 === 0 || dayNumber(d) === 1 ? dayNumber(d) : '' }}</span>
             <button
@@ -414,7 +414,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
             <span class="text-[13.5px] text-ink-900">
               <strong class="font-semibold">{{ memberName(selected.absence.team_member_id) }}</strong>
               · {{ absenceKindLabel(selected.absence.kind, t) }} · {{ spanText(selected.absence) }}
-              <template v-if="selected.absence.status === 'pending'"> · <span class="font-semibold text-warning-text">{{ t('waiting for you', 'pendiente de tu decisión') }}</span></template>
+              <template v-if="selected.absence.status === 'pending'"> · <span class="font-normal text-warning-text">{{ t('waiting for you', 'pendiente de tu decisión') }}</span></template>
             </span>
             <span v-if="selected.absence.note" class="text-[12.5px] text-ink-muted">«{{ selected.absence.note }}»</span>
             <p v-if="decideError" role="alert" class="text-[12.5px] text-danger-text">{{ decideError }}</p>
@@ -423,12 +423,12 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
                 <UiBtn size="sm" variant="primary" :disabled="deciding" data-cy="leave-detail-approve" @click="decide(selected.absence, true)">{{ t('Approve', 'Aprobar') }}</UiBtn>
                 <UiBtn size="sm" :disabled="deciding" data-cy="leave-detail-reject" @click="decide(selected.absence, false)">{{ t('Reject', 'Rechazar') }}</UiBtn>
               </template>
-              <NuxtLink v-else-if="!memberId" :to="`/personal/${selected.absence.team_member_id}?tab=leave`" class="text-[12.5px] font-semibold text-brand-text">{{ t('Their file →', 'Su ficha →') }}</NuxtLink>
+              <NuxtLink v-else-if="!memberId" :to="`/personal/${selected.absence.team_member_id}?tab=leave`" class="text-[12.5px] font-normal text-brand-text">{{ t('Their file →', 'Su ficha →') }}</NuxtLink>
               <UiBtn size="sm" variant="ghost" @click="selected = null">{{ t('Close', 'Cerrar') }}</UiBtn>
             </div>
           </template>
           <template v-else>
-            <span class="text-[13.5px] font-semibold text-ink-900">{{ fmt(selected.day, true) }} · {{ t(`${selected.who.length} practitioners away`, `${selected.who.length} profesionales fuera`) }}</span>
+            <span class="text-[13.5px] font-normal text-ink-900">{{ fmt(selected.day, true) }} · {{ t(`${selected.who.length} practitioners away`, `${selected.who.length} profesionales fuera`) }}</span>
             <ul class="flex flex-col gap-0.5 text-[13px] text-ink-700">
               <li v-for="id in selected.who" :key="id" data-cy="leave-detail-who">
                 {{ memberName(id) }}<template v-if="overlapVisits"> · {{ overlapVisits.get(id) ? t(`${overlapVisits.get(id)} visits booked`, `${overlapVisits.get(id)} visitas reservadas`) : t('no visits booked', 'sin visitas') }}</template>

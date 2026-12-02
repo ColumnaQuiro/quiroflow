@@ -64,21 +64,21 @@ function bringAll(d: DocAnswers) {
     <div v-for="d in docs" v-else :key="d.id" class="mt-3 rounded-ctl border border-line bg-surface" data-cy="form-answers-doc">
       <button type="button" class="flex w-full items-center justify-between gap-2 px-3 py-2 text-left" :aria-expanded="open === d.id" @click="open = open === d.id ? null : d.id">
         <span class="min-w-0">
-          <span class="block truncate text-[13px] font-semibold text-ink-900">{{ d.title }}</span>
+          <span class="block truncate text-[13px] font-normal text-ink-900">{{ d.title }}</span>
           <span class="text-[11.5px] text-ink-muted">{{ t('Completed', 'Completado') }} {{ day(d.completedAt) }}</span>
         </span>
         <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-ink-muted transition-transform" :class="open === d.id ? 'rotate-180' : ''" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
       </button>
       <div v-if="open === d.id" class="border-t border-line-divider px-3 py-2">
         <div class="mb-1 flex justify-end">
-          <button v-if="editable" type="button" class="text-[12px] font-semibold text-brand-text" data-cy="form-answers-bring-all" @click="bringAll(d)">{{ t('Bring all to Subjective', 'Traer todo a Subjetivo') }}</button>
+          <button v-if="editable" type="button" class="text-[12px] font-normal text-brand-text" data-cy="form-answers-bring-all" @click="bringAll(d)">{{ t('Bring all to Subjective', 'Traer todo a Subjetivo') }}</button>
         </div>
         <div v-for="a in d.answers" :key="a.label" class="flex items-start justify-between gap-2 py-1" data-cy="form-answer">
           <p class="min-w-0 text-[12.5px] leading-snug">
             <span class="text-ink-muted">{{ a.label }}</span>
             <span class="block whitespace-pre-line text-ink-900">{{ a.text }}</span>
           </p>
-          <button v-if="editable" type="button" class="shrink-0 text-[12px] font-semibold text-brand-text" data-cy="form-answer-bring" @click="emit('bring', 'Subjective', answerLine(a))">{{ t('Bring', 'Traer') }}</button>
+          <button v-if="editable" type="button" class="shrink-0 text-[12px] font-normal text-brand-text" data-cy="form-answer-bring" @click="emit('bring', 'Subjective', answerLine(a))">{{ t('Bring', 'Traer') }}</button>
         </div>
       </div>
     </div>

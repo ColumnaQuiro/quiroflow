@@ -150,9 +150,9 @@ const titleId = `audience-${Math.random().toString(36).slice(2, 9)}`
     >
       <div class="flex items-start justify-between gap-3 px-5 pb-3 pt-5">
         <div class="flex min-w-0 flex-col gap-1">
-          <h2 :id="titleId" class="text-[18px] font-bold text-ink-900">{{ title ?? t('Patients in this automation', 'Pacientes de esta automatización') }}</h2>
+          <h2 :id="titleId" class="text-[18px] font-semibold text-ink-900">{{ title ?? t('Patients in this automation', 'Pacientes de esta automatización') }}</h2>
           <p class="text-[12.5px] text-ink-muted">
-            <strong class="font-mono text-ink-900" data-test="audience-table-count">{{ data ? data.counts.receive : '…' }}</strong>
+            <strong class="tabular-nums text-ink-900" data-test="audience-table-count">{{ data ? data.counts.receive : '…' }}</strong>
             {{ t('will receive it today · worked out from the conditions, right now', 'lo recibirán hoy · calculado con las condiciones, ahora mismo') }}
           </p>
         </div>
@@ -186,12 +186,12 @@ const titleId = `audience-${Math.random().toString(36).slice(2, 9)}`
             role="tab"
             :aria-selected="tab === tb.key"
             :data-test="`audience-tab-${tb.key}`"
-            class="inline-flex h-[30px] items-center gap-1.5 whitespace-nowrap rounded-pill border px-3 text-[12.5px] font-semibold touch:h-11"
+            class="inline-flex h-[30px] items-center gap-1.5 whitespace-nowrap rounded-pill border px-3 text-[12.5px] font-normal touch:h-11"
             :class="tab === tb.key ? 'border-ink-900 bg-ink-900 text-surface' : 'border-line bg-surface text-ink-700 hover:border-line-controlHover'"
             @click="tab = tb.key"
           >
             {{ say(tb.label) }}
-            <span class="font-mono text-[12px]">{{ data ? data.counts[tb.key] : '…' }}</span>
+            <span class="tabular-nums text-[12px]">{{ data ? data.counts[tb.key] : '…' }}</span>
           </button>
         </div>
       </div>
@@ -199,21 +199,21 @@ const titleId = `audience-${Math.random().toString(36).slice(2, 9)}`
       <div class="min-h-0 flex-1 overflow-auto border-t border-line" :aria-busy="loading">
         <p v-if="failed" class="px-5 py-6 text-[13px] text-danger-text" data-test="audience-table-error">
           {{ t('The list could not be loaded. Try again in a moment.', 'No se ha podido cargar la lista. Vuelve a intentarlo en un momento.') }}
-          <button type="button" class="ml-1 font-semibold underline" @click="load">{{ t('Retry', 'Reintentar') }}</button>
+          <button type="button" class="ml-1 font-normal underline" @click="load">{{ t('Retry', 'Reintentar') }}</button>
         </p>
         <table v-else class="w-full border-collapse text-[13px]">
           <thead>
             <tr class="bg-surface-subtle text-left">
-              <th v-for="h in headers" :key="h" scope="col" class="whitespace-nowrap border-b border-line px-3 py-2 text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted">{{ h }}</th>
+              <th v-for="h in headers" :key="h" scope="col" class="whitespace-nowrap border-b border-line px-3 py-2 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ h }}</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="row in data?.rows ?? []" :key="row.id" class="border-b border-line/60" data-test="audience-row">
-              <td class="whitespace-nowrap px-3 py-2.5"><NuxtLink :to="`/patients/${row.id}`" target="_blank" class="font-semibold text-ink-900 hover:underline">{{ row.name }}</NuxtLink></td>
-              <td class="whitespace-nowrap px-3 py-2.5"><span class="inline-flex h-[22px] items-center rounded-pill px-2 text-[12px] font-medium" :class="channelClass(row)">{{ channelLabel(row) }}</span></td>
-              <td class="whitespace-nowrap px-3 py-2.5 font-mono text-[12.5px]">{{ day(row.lastVisitAt) }}</td>
+              <td class="whitespace-nowrap px-3 py-2.5"><NuxtLink :to="`/patients/${row.id}`" target="_blank" class="font-normal text-ink-900 hover:underline">{{ row.name }}</NuxtLink></td>
+              <td class="whitespace-nowrap px-3 py-2.5"><span class="inline-flex h-[22px] items-center rounded-pill px-2 text-[12px] font-normal" :class="channelClass(row)">{{ channelLabel(row) }}</span></td>
+              <td class="whitespace-nowrap px-3 py-2.5 tabular-nums text-[12.5px]">{{ day(row.lastVisitAt) }}</td>
               <td class="whitespace-nowrap px-3 py-2.5">{{ row.lastType ?? '—' }}</td>
-              <td class="whitespace-nowrap px-3 py-2.5 font-mono text-[12.5px]" :class="row.nextVisitAt ? '' : 'text-ink-muted'">{{ day(row.nextVisitAt) }}</td>
+              <td class="whitespace-nowrap px-3 py-2.5 tabular-nums text-[12.5px]" :class="row.nextVisitAt ? '' : 'text-ink-muted'">{{ day(row.nextVisitAt) }}</td>
               <td class="whitespace-nowrap px-3 py-2.5">{{ row.practitioner ?? '—' }}</td>
               <td class="whitespace-nowrap px-3 py-2.5">{{ marketingLabel(row) }}</td>
               <td class="whitespace-nowrap px-3 py-2.5 text-ink-muted" data-test="audience-row-reason">{{ say(REASONS[row.reason]) }}</td>

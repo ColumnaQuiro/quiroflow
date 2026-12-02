@@ -88,7 +88,7 @@ async function remove() {
 
 <template>
   <section v-if="enabled" aria-labelledby="h-earlier-first-visits" class="mt-6" data-cy="earlier-first-visits">
-    <h2 id="h-earlier-first-visits" class="text-[15px] font-bold text-ink-900">{{ t('Want to come in sooner for their first visit', 'Quieren adelantar su primera visita') }}</h2>
+    <h2 id="h-earlier-first-visits" class="text-[15px] font-semibold text-ink-900">{{ t('Want to come in sooner for their first visit', 'Quieren adelantar su primera visita') }}</h2>
     <p class="mb-3 mt-1 max-w-[70ch] text-[12.5px] leading-snug text-ink-muted">
       {{
         t(
@@ -106,7 +106,7 @@ async function remove() {
         {{ t('No first visits far enough ahead right now.', 'Ahora mismo no hay primeras visitas lo bastante lejanas.') }}
       </p>
       <table v-else class="w-full min-w-[640px] text-[13px]">
-        <thead class="border-b border-line bg-surface-subtle text-left text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted2">
+        <thead class="border-b border-line bg-surface-subtle text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">
           <tr>
             <th class="px-3 py-2">{{ t('Patient', 'Paciente') }}</th>
             <th class="px-3 py-2">{{ t('Their first visit', 'Su primera visita') }}</th>
@@ -127,7 +127,7 @@ async function remove() {
           </template>
           <tr v-for="row in loading ? [] : rows" :key="row.id" data-cy="earlier-first-visit-row">
             <td class="px-3 py-2">
-              <NuxtLink v-if="row.appointments?.patients" :to="`/patients/${row.appointments.patients.id}`" class="whitespace-nowrap font-medium text-ink-900 hover:text-brand-text">{{ patientName(row) }}</NuxtLink>
+              <NuxtLink v-if="row.appointments?.patients" :to="`/patients/${row.appointments.patients.id}`" class="whitespace-nowrap font-normal text-ink-900 hover:text-brand-text">{{ patientName(row) }}</NuxtLink>
               <span v-else class="whitespace-nowrap text-ink-900">{{ patientName(row) }}</span>
             </td>
             <td class="px-3 py-2 text-ink-muted2">

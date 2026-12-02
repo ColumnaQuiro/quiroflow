@@ -123,7 +123,7 @@ const STAGES = computed(() => [
             <!-- The pipeline, drawn: which steps move on their own -->
             <section aria-labelledby="h-pipe" class="overflow-hidden rounded-card border border-line bg-surface">
               <div class="px-[18px] pb-3 pt-4">
-                <h2 id="h-pipe" class="text-[16px] font-bold text-ink-900">{{ t('The pipeline', 'El embudo') }}</h2>
+                <h2 id="h-pipe" class="text-[16px] font-semibold text-ink-900">{{ t('The pipeline', 'El embudo') }}</h2>
                 <p class="mt-1 text-[13px] leading-snug text-ink-muted">
                   {{ t('Leads only move forward, never out of Lost, and only for appointments on or after the day the lead came in. Lost is set by hand, from any step.', 'Los leads solo avanzan, nunca salen de Perdido, y solo cuentan las citas del día en que llegó o posteriores. Perdido se marca a mano, desde cualquier paso.') }}
                 </p>
@@ -131,7 +131,7 @@ const STAGES = computed(() => [
               <ol class="grid grid-cols-2 gap-1.5 px-[18px] pb-[18px] sm:grid-cols-3 lg:grid-cols-6" data-cy="lead-stages">
                 <li v-for="s in STAGES" :key="s.key" :data-stage="s.key" class="flex min-h-[120px] flex-col gap-1.5 rounded-[10px] border p-3" :class="s.auto ? 'border-brand-tintBorder bg-brand-tint' : 'border-line-row bg-surface-subtle'">
                   <strong class="text-[13.5px] text-ink-900">{{ s.name }}</strong>
-                  <span class="inline-flex h-5 items-center self-start rounded-pill px-2 text-[11px] font-bold" :class="s.auto ? 'bg-surface text-brand-text' : 'bg-chip-bg text-ink-500'">{{ s.auto ? t('Automatic', 'Automático') : t('By hand', 'A mano') }}</span>
+                  <span class="inline-flex h-5 items-center self-start rounded-pill px-2 text-[11px] font-semibold" :class="s.auto ? 'bg-surface text-brand-text' : 'bg-chip-bg text-ink-500'">{{ s.auto ? t('Automatic', 'Automático') : t('By hand', 'A mano') }}</span>
                   <span class="text-[12px] leading-snug text-ink-500">{{ s.when }}</span>
                 </li>
               </ol>
@@ -141,7 +141,7 @@ const STAGES = computed(() => [
             <section aria-labelledby="h-conv" class="overflow-hidden rounded-card border border-line bg-surface">
               <div class="flex items-start gap-4 px-[18px] pb-3.5 pt-4">
                 <div class="flex-1">
-                  <h2 id="h-conv" class="text-[16px] font-bold text-ink-900">{{ t('Convert automatically', 'Convertir automáticamente') }}</h2>
+                  <h2 id="h-conv" class="text-[16px] font-semibold text-ink-900">{{ t('Convert automatically', 'Convertir automáticamente') }}</h2>
                   <p class="mt-1 text-[13px] leading-snug text-ink-muted">{{ t('Move a lead to Converted once they have attended enough visits. Off, Converted is a move you make by hand.', 'Pasa un lead a Convertido cuando haya asistido a suficientes visitas. Desactivado, Convertido se marca a mano.') }}</p>
                 </div>
                 <button
@@ -171,7 +171,7 @@ const STAGES = computed(() => [
             <!-- Value -->
             <section class="flex flex-wrap items-center gap-4 rounded-card border border-line bg-surface px-[18px] py-4">
               <div class="flex min-w-[240px] flex-1 flex-col gap-0.5">
-                <label for="lead-value" class="text-[16px] font-bold text-ink-900">{{ t('Default value', 'Valor por defecto') }}</label>
+                <label for="lead-value" class="text-[16px] font-semibold text-ink-900">{{ t('Default value', 'Valor por defecto') }}</label>
                 <span class="text-[13px] leading-snug text-ink-500">
                   {{ t("What a lead is worth when it has no value of its own — leads from Meta forms never do. Used on the board's totals and the dashboard; a value set on a lead always wins.", 'Lo que vale un lead sin valor propio — los de formularios de Meta nunca lo tienen. Se usa en los totales del tablero y en el panel; el valor de un lead siempre prevalece.') }}
                 </span>
@@ -184,7 +184,7 @@ const STAGES = computed(() => [
 
             <p class="rounded-ctl border border-line bg-surface-subtle px-3.5 py-3 text-[13.5px] leading-snug text-ink-700" data-cy="lead-alerts-moved">
               {{ t('Who is told when a lead arrives is in', 'A quién se avisa cuando llega un lead está en') }}
-              <NuxtLink to="/settings/team-alerts" data-cy="leads-team-alerts-link" class="font-semibold text-brand-text hover:underline">{{ t('Team alerts', 'Avisos al equipo') }}</NuxtLink>{{ t(', beside the alert for an online booking.', ', junto al aviso de una reserva online.') }}
+              <NuxtLink to="/settings/team-alerts" data-cy="leads-team-alerts-link" class="font-normal text-brand-text hover:underline">{{ t('Team alerts', 'Avisos al equipo') }}</NuxtLink>{{ t(', beside the alert for an online booking.', ', junto al aviso de una reserva online.') }}
             </p>
           </template>
         </div>

@@ -113,7 +113,7 @@ export default defineNuxtConfig({
         // the mono face and the latin-ext subsets are left to load on demand.
         // `crossorigin` is required even same-origin -- font requests are
         // CORS-mode, and a preload without it is fetched twice.
-        { rel: 'preload', as: 'font', type: 'font/woff2', href: '/fonts/instrument-sans-latin.woff2', crossorigin: 'anonymous' },
+        { rel: 'preload', as: 'font', type: 'font/woff2', href: '/fonts/inter-latin.woff2', crossorigin: 'anonymous' },
       ],
     },
   },

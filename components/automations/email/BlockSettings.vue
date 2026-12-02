@@ -146,7 +146,7 @@ const title = computed(() => t(...TITLES[props.block.type]))
 
     <template v-else-if="block.type === 'columns'">
       <section v-for="i in ([0, 1] as const)" :key="i" class="flex flex-col gap-2.5 rounded-ctl border border-line p-3">
-        <span class="text-[11px] font-bold uppercase tracking-[.06em] text-ink-faint">{{ i === 0 ? t('Left', 'Izquierda') : t('Right', 'Derecha') }}</span>
+        <span class="text-[11px] font-semibold uppercase tracking-[.06em] text-ink-faint">{{ i === 0 ? t('Left', 'Izquierda') : t('Right', 'Derecha') }}</span>
         <div class="flex flex-wrap items-center gap-2">
           <img v-if="block.columns[i].image?.src" :src="block.columns[i].image!.src" alt="" class="h-12 w-16 rounded-ctlSm border border-line object-cover" />
           <UiBtn size="sm" :disabled="uploading" @click="pickFile(i)">{{ block.columns[i].image?.src ? t('Replace image', 'Cambiar imagen') : t('Add an image', 'Añadir imagen') }}</UiBtn>
@@ -162,7 +162,7 @@ const title = computed(() => t(...TITLES[props.block.type]))
       <div :class="LABEL">
         {{ t('Height', 'Altura') }}
         <span :class="SEGMENT_WRAP">
-          <button v-for="h in [12, 24, 40, 64]" :key="h" type="button" :class="segmentBtn(block.height === h)" @click="set({ height: h })"><span class="font-mono">{{ h }}</span></button>
+          <button v-for="h in [12, 24, 40, 64]" :key="h" type="button" :class="segmentBtn(block.height === h)" @click="set({ height: h })"><span class="tabular-nums">{{ h }}</span></button>
         </span>
       </div>
     </template>

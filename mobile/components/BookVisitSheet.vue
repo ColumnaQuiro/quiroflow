@@ -293,7 +293,7 @@ const selectedState = computed<StaffTimeState | null>(() => times.value.find((x)
 const forcing = computed(() => selectedState.value === 'busy' || selectedState.value === 'closed')
 function slotClass(s: StaffTime) {
   const chosen = selectedSlot.value === s.at.getTime()
-  if (s.state === 'free') return chosen ? 'bg-brand font-semibold text-brand-on' : 'border border-line-control bg-surface text-ink-700'
+  if (s.state === 'free') return chosen ? 'bg-brand font-normal text-brand-on' : 'border border-line-control bg-surface text-ink-700'
   if (chosen) return 'border-[1.5px] border-warning-border bg-warning-bg font-semibold text-warning-text'
   return `border border-dashed border-line bg-surface-subtle text-ink-faint ${s.state === 'busy' ? 'line-through' : ''}`
 }
@@ -710,11 +710,11 @@ async function book() {
 
       <template v-else>
         <div class="rounded-card border border-line bg-surface shadow-card-page px-3.5 py-2.5">
-          <p class="text-[14px] font-semibold text-ink-900">{{ heading }}</p>
+          <p class="text-[14px] font-normal text-ink-900">{{ heading }}</p>
           <p class="mt-0.5 text-[12.5px] leading-snug text-ink-muted2" data-cy="book-visit-context">
             <template v-if="suggestionLead">{{ suggestionLead }} · </template>
             {{ type?.name }} {{ duration }} min, {{ practitioner?.full_name }}<template v-if="roomName"> · <span data-cy="book-visit-room">{{ roomName }}</span></template>
-            <button type="button" class="ml-1 font-medium text-brand-text" @click="changing = !changing">{{ changing ? t('Done', 'Listo') : t('Change', 'Cambiar') }}</button>
+            <button type="button" class="ml-1 font-normal text-brand-text" @click="changing = !changing">{{ changing ? t('Done', 'Listo') : t('Change', 'Cambiar') }}</button>
           </p>
           <div v-if="changing" class="mt-2.5 grid gap-2" :class="ownDiaryOnly ? 'grid-cols-1' : 'grid-cols-2'">
             <select v-model="typeId" data-cy="book-type" class="h-11 min-w-0 rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-700" :aria-label="t('Type', 'Tipo')">
@@ -739,7 +739,7 @@ async function book() {
             @click="pickDay(d)"
           >
             <span class="block text-[12px] capitalize text-ink-muted2">{{ chipWeekday(d) }}</span>
-            <span class="block text-[15px] font-semibold text-ink-900">{{ chipDay(d) }}</span>
+            <span class="block text-[15px] font-normal text-ink-900">{{ chipDay(d) }}</span>
           </button>
         </div>
 
@@ -804,7 +804,7 @@ async function book() {
 
         <!-- The rest of the care plan in one go -->
         <div v-if="seriesAvailable" class="rounded-card border border-line bg-surface px-3.5 py-2.5" data-cy="book-plan-series">
-          <label class="flex items-center justify-between gap-3 text-[13.5px] font-medium text-ink-800">
+          <label class="flex items-center justify-between gap-3 text-[13.5px] font-normal text-ink-800">
             <span>
               <template v-if="plan?.total_visits === null">{{ t(`Book the next ${planRemaining} visits`, `Reservar las próximas ${planRemaining} visitas`) }}</template>
               <template v-else>{{ t(`Book the rest of the plan (${Math.min(planRemaining, MAX_PLAN_SERIES)} visits)`, `Reservar el resto del plan (${Math.min(planRemaining, MAX_PLAN_SERIES)} visitas)`) }}</template>
@@ -817,12 +817,12 @@ async function book() {
         </div>
 
         <div v-if="pendingSeries" role="alert" class="flex flex-col gap-2 rounded-card border border-warning-border bg-warning-bg px-3.5 py-2.5 text-[13px]" data-cy="book-series-conflicts">
-          <p class="font-semibold text-warning-text">
+          <p class="font-normal text-warning-text">
             {{ t(`${pendingSeries.problems.length} of ${pendingSeries.starts.length} dates don’t fit`, `${pendingSeries.problems.length} de ${pendingSeries.starts.length} fechas no caben`) }}
           </p>
           <ul class="space-y-0.5">
             <li v-for="p in pendingSeries.problems" :key="p.index" class="text-ink-700" data-cy="book-series-conflict">
-              <span class="font-medium">{{ longDay(clinicDateOf(p.start, timeZone)) }}, {{ clinicTimeLabel(p.start, timeZone) }}</span> · {{ p.reason }}
+              <span class="font-normal">{{ longDay(clinicDateOf(p.start, timeZone)) }}, {{ clinicTimeLabel(p.start, timeZone) }}</span> · {{ p.reason }}
             </li>
           </ul>
           <div class="flex flex-wrap gap-2">
@@ -849,7 +849,7 @@ async function book() {
       </template>
 
       <div class="flex items-center justify-center gap-5 pb-1">
-        <label v-if="!loading && !loadError" class="relative text-[13.5px] font-medium text-brand-text">
+        <label v-if="!loading && !loadError" class="relative text-[13.5px] font-normal text-brand-text">
           {{ t('Other date…', 'Otra fecha…') }}
           <input type="date" :min="todayKey" class="absolute inset-0 h-full w-full cursor-pointer opacity-0" data-cy="book-other-date" @change="onOtherDate" />
         </label>

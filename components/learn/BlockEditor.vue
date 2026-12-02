@@ -688,7 +688,7 @@ defineExpose({ uploading: computed(() => uploadingIds.value.size > 0) })
 
 const textClass: Record<LearnTextBlockType, string> = {
   paragraph: 'text-[15.5px] leading-relaxed',
-  heading: 'mt-3 text-[21px] font-bold leading-snug text-ink-900',
+  heading: 'mt-3 text-[21px] font-semibold leading-snug text-ink-900',
   subheading: 'mt-1.5 text-[17.5px] font-semibold leading-snug text-ink-900',
   bullet: 'text-[15.5px] leading-relaxed',
   number: 'text-[15.5px] leading-relaxed',
@@ -738,7 +738,7 @@ const numberOf = (i: number) => {
         </div>
         <div v-if="blockMenu === b.id" data-block-menu class="absolute left-6 top-8 z-30 w-56 overflow-hidden rounded-card border border-line bg-surface py-1 shadow-lg" data-cy="learn-block-menu">
           <template v-if="isLearnTextBlock(b)">
-            <p class="px-3 pb-1 pt-1.5 text-[11.5px] font-semibold uppercase tracking-[.04em] text-ink-muted">{{ t('Turn into', 'Convertir en') }}</p>
+            <p class="px-3 pb-1 pt-1.5 text-[11.5px] font-medium uppercase tracking-[.04em] text-ink-muted">{{ t('Turn into', 'Convertir en') }}</p>
             <button v-for="type in TURN_INTO" :key="type" type="button" class="flex w-full items-center justify-between px-3 py-1.5 text-left text-[13.5px] text-ink-800 hover:bg-surface-subtle" @click="turnInto(b.id, type); closeBlockMenu()">
               {{ typeLabel(type) }}<span v-if="b.type === type" class="text-brand-text">✓</span>
             </button>
@@ -798,7 +798,7 @@ const numberOf = (i: number) => {
 
     <!-- "/" menu -->
     <div v-if="menu && menuItems.length" data-slash-menu class="absolute z-40 max-h-80 w-72 overflow-y-auto rounded-card border border-line bg-surface py-1 shadow-lg" :style="{ top: `${menu.top}px`, left: `${menu.left}px` }" data-cy="learn-slash-menu">
-      <p class="px-3 pb-1 pt-1.5 text-[11.5px] font-semibold uppercase tracking-[.04em] text-ink-muted">{{ t('Blocks', 'Bloques') }}</p>
+      <p class="px-3 pb-1 pt-1.5 text-[11.5px] font-medium uppercase tracking-[.04em] text-ink-muted">{{ t('Blocks', 'Bloques') }}</p>
       <button
         v-for="(item, k) in menuItems"
         :key="item.key"
@@ -809,24 +809,24 @@ const numberOf = (i: number) => {
         @mousedown.prevent="choose(item)"
         @mouseenter="menu.index = k"
       >
-        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctl border border-line bg-surface text-[13px] font-semibold text-ink-700">{{ item.icon }}</span>
-        <span class="min-w-0"><span class="block text-[13.5px] font-medium text-ink-900">{{ item.label }}</span><span class="block text-[12px] text-ink-muted">{{ item.hint }}</span></span>
+        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctl border border-line bg-surface text-[13px] font-normal text-ink-700">{{ item.icon }}</span>
+        <span class="min-w-0"><span class="block text-[13.5px] font-normal text-ink-900">{{ item.label }}</span><span class="block text-[12px] text-ink-muted">{{ item.hint }}</span></span>
       </button>
     </div>
 
     <!-- Format bar over a selection -->
     <div v-if="bar" class="absolute z-40 flex items-center gap-0.5 rounded-ctl border border-line bg-surface p-1 shadow-lg" :style="{ top: `${bar.top}px`, left: `${bar.left}px` }" data-cy="learn-format-bar" @mousedown="!bar.linking && $event.preventDefault()">
       <template v-if="!bar.linking">
-        <button type="button" class="h-7 w-8 rounded-ctlSm text-[14px] font-bold text-ink-800 hover:bg-surface-subtle" :title="t('Bold (⌘B)', 'Negrita (⌘B)')" data-cy="learn-format-bold" @click="format('bold')">B</button>
+        <button type="button" class="h-7 w-8 rounded-ctlSm text-[14px] font-semibold text-ink-800 hover:bg-surface-subtle" :title="t('Bold (⌘B)', 'Negrita (⌘B)')" data-cy="learn-format-bold" @click="format('bold')">B</button>
         <button type="button" class="h-7 w-8 rounded-ctlSm text-[14px] italic text-ink-800 hover:bg-surface-subtle" :title="t('Italic (⌘I)', 'Cursiva (⌘I)')" data-cy="learn-format-italic" @click="format('italic')">I</button>
         <button type="button" class="h-7 w-8 rounded-ctlSm text-[14px] text-ink-800 underline hover:bg-surface-subtle" :title="t('Underline (⌘U)', 'Subrayado (⌘U)')" @click="format('underline')">U</button>
         <button type="button" class="h-7 w-8 rounded-ctlSm text-[14px] text-ink-800 line-through hover:bg-surface-subtle" :title="t('Strikethrough (⌘⇧X)', 'Tachado (⌘⇧X)')" @click="format('strikeThrough')">S</button>
         <span class="mx-0.5 h-5 w-px bg-line" />
-        <button type="button" class="h-7 rounded-ctlSm px-2 text-[13px] font-medium text-ink-800 hover:bg-surface-subtle" :title="t('Link (⌘K)', 'Enlace (⌘K)')" data-cy="learn-format-link" @click="openLink">{{ t('Link', 'Enlace') }}</button>
+        <button type="button" class="h-7 rounded-ctlSm px-2 text-[13px] font-normal text-ink-800 hover:bg-surface-subtle" :title="t('Link (⌘K)', 'Enlace (⌘K)')" data-cy="learn-format-link" @click="openLink">{{ t('Link', 'Enlace') }}</button>
       </template>
       <form v-else class="flex items-center gap-1" @submit.prevent="applyLink">
         <input ref="linkInput" v-model="bar.href" type="text" inputmode="url" placeholder="https://" class="h-7 w-56 rounded-ctlSm border border-line-control px-2 text-[13px] focus:border-brand focus:outline-none" data-cy="learn-link-input" @keydown.esc.prevent="bar = null" />
-        <button type="submit" class="h-7 rounded-ctlSm px-2 text-[13px] font-semibold text-brand-text hover:bg-surface-subtle">{{ bar.href.trim() ? t('Apply', 'Aplicar') : t('Remove', 'Quitar') }}</button>
+        <button type="submit" class="h-7 rounded-ctlSm px-2 text-[13px] font-normal text-brand-text hover:bg-surface-subtle">{{ bar.href.trim() ? t('Apply', 'Aplicar') : t('Remove', 'Quitar') }}</button>
       </form>
     </div>
   </div>

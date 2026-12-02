@@ -175,7 +175,7 @@ async function reactivate(c: ClinicRow) {
                 <div class="h-full bg-brand" :style="{ width: `${Math.min(100, (active.length / Math.max(1, allowance)) * 100)}%` }" />
               </div>
             </div>
-            <NuxtLink to="/subscription" class="text-[13.5px] font-semibold text-brand-text hover:underline">{{ t('See plans', 'Ver planes') }}</NuxtLink>
+            <NuxtLink to="/subscription" class="text-[13.5px] font-normal text-brand-text hover:underline">{{ t('See plans', 'Ver planes') }}</NuxtLink>
           </div>
 
           <NuxtLink
@@ -186,7 +186,7 @@ async function reactivate(c: ClinicRow) {
             :data-clinic-id="c.id"
             class="flex items-center gap-4 rounded-card border border-line bg-surface px-5 py-4 hover:border-line-controlHover"
           >
-            <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-ctl bg-brand-tint text-[15px] font-bold text-brand-text">{{ initials(c.name) }}</span>
+            <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-ctl bg-brand-tint text-[15px] font-semibold text-brand-text">{{ initials(c.name) }}</span>
             <div class="flex min-w-0 flex-1 flex-col gap-1">
               <div class="flex flex-wrap items-center gap-2">
                 <strong class="text-[16px] text-ink-900">{{ c.name }}</strong>
@@ -201,11 +201,11 @@ async function reactivate(c: ClinicRow) {
           </NuxtLink>
 
           <details v-if="archived.length > 0" class="rounded-card border border-line bg-surface" data-cy="clinics-archived" open>
-            <summary class="flex min-h-[52px] cursor-pointer items-center px-5 text-[14px] font-semibold text-ink-700">
+            <summary class="flex min-h-[52px] cursor-pointer items-center px-5 text-[14px] font-normal text-ink-700">
               {{ t(`Archived · ${archived.length}`, `Archivadas · ${archived.length}`) }}
             </summary>
             <div v-for="c in archived" :key="c.id" class="flex items-center gap-4 border-t border-line-row px-5 py-3.5" data-cy="clinic-archived-row" :data-clinic-id="c.id">
-              <span class="flex h-9 touch:h-11 w-9 touch:w-11 shrink-0 items-center justify-center rounded-ctl bg-chip-bg text-[13px] font-bold text-chip-text">{{ initials(c.name) }}</span>
+              <span class="flex h-9 touch:h-11 w-9 touch:w-11 shrink-0 items-center justify-center rounded-ctl bg-chip-bg text-[13px] font-semibold text-chip-text">{{ initials(c.name) }}</span>
               <div class="flex min-w-0 flex-1 flex-col gap-0.5">
                 <strong class="text-[15px] text-ink-700">{{ c.name }}</strong>
                 <span class="text-[13px] text-ink-muted">
@@ -247,7 +247,7 @@ async function reactivate(c: ClinicRow) {
       @confirm="addClinic"
       @cancel="addOpen = false"
     >
-      <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+      <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
         {{ t('Name', 'Nombre') }}
         <input
           v-model="newName"
@@ -258,14 +258,14 @@ async function reactivate(c: ClinicRow) {
         />
       </label>
       <div class="flex flex-col gap-1.5">
-        <span class="text-[13px] font-semibold text-ink-700">{{ t('Time zone', 'Zona horaria') }}</span>
+        <span class="text-[13px] font-normal text-ink-700">{{ t('Time zone', 'Zona horaria') }}</span>
         <SettingsTimeZonePicker v-model="newZone" />
         <span class="text-[12.5px] text-ink-muted">{{ t('Hours, contact and billing details are filled in next, on the location\'s own page.', 'Horario, contacto y datos fiscales se completan después, en la ficha de la sede.') }}</span>
       </div>
       <p v-if="allowance !== null" class="rounded-ctl border border-line bg-surface-subtle px-3.5 py-3 text-[13.5px] text-ink-700">
         {{ t(`${allowance - active.length} location(s) left in your plan.`, `Te quedan ${allowance - active.length} sede(s) en tu plan.`) }}
       </p>
-      <p v-if="addError" class="text-[13px] font-semibold text-danger-text" data-cy="clinic-add-error">{{ addError }}</p>
+      <p v-if="addError" class="text-[13px] font-normal text-danger-text" data-cy="clinic-add-error">{{ addError }}</p>
     </UiConfirmDialog>
   </div>
 </template>

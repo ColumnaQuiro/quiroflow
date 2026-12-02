@@ -41,11 +41,11 @@ const timeOnly = (a: Visit) => fmt(a, { hour: '2-digit', minute: '2-digit' })
           <!-- A date block rather than a sentence: a list of visits is
                scanned by date, not read. -->
           <span class="flex h-9 touch:h-11 w-9 touch:w-11 shrink-0 flex-col items-center justify-center rounded-ctl bg-brand-tint leading-none">
-            <span class="text-[15px] font-[640] text-brand">{{ dayNumber(appt) }}</span>
+            <span class="text-[15px] font-normal text-brand">{{ dayNumber(appt) }}</span>
             <span class="mt-0.5 text-[11px] font-medium uppercase text-brand">{{ monthShort(appt) }}</span>
           </span>
           <div class="min-w-0 flex-1">
-            <p class="text-[13.5px] font-medium text-ink-900">
+            <p class="text-[13.5px] font-normal text-ink-900">
               {{ timeOnly(appt) }} &middot; {{ appt.appointment_types?.name ?? t('Appointment', 'Cita') }}
             </p>
             <p v-if="appt.team_members?.full_name" class="text-[12.5px] text-ink-muted">{{ appt.team_members.full_name }}</p>
@@ -60,7 +60,7 @@ const timeOnly = (a: Visit) => fmt(a, { hour: '2-digit', minute: '2-digit' })
                 <button
                   v-if="settings.cancelEnabled"
                   type="button"
-                  class="text-[12.5px] font-medium text-danger-text hover:opacity-80"
+                  class="text-[12.5px] font-normal text-danger-text hover:opacity-80"
                   :disabled="busyId === appt.id"
                   @click="cancel(appt, formatWhen(appt))"
                 >
@@ -92,7 +92,7 @@ const timeOnly = (a: Visit) => fmt(a, { hour: '2-digit', minute: '2-digit' })
               <button
                 v-if="hasCertificate(appt)"
                 type="button"
-                class="mt-1 text-[12.5px] font-medium text-brand-text hover:text-brand-hover disabled:opacity-60"
+                class="mt-1 text-[12.5px] font-normal text-brand-text hover:text-brand-hover disabled:opacity-60"
                 :disabled="certificateBusyId === appt.id"
                 data-cy="patient-attendance-certificate"
                 @click="openCertificate(appt)"
@@ -100,7 +100,7 @@ const timeOnly = (a: Visit) => fmt(a, { hour: '2-digit', minute: '2-digit' })
                 {{ certificateBusyId === appt.id ? t('Preparing…', 'Preparando…') : t('Certificate of attendance', 'Justificante de asistencia') }}
               </button>
             </div>
-            <span class="shrink-0 rounded-pill bg-chip-bg px-2 py-0.5 text-[11.5px] font-medium text-chip-text">
+            <span class="shrink-0 rounded-pill bg-chip-bg px-2 py-0.5 text-[11.5px] font-normal text-chip-text">
               {{ t(PATIENT_APPOINTMENT_STATUS[appt.status]?.[0] ?? appt.status, PATIENT_APPOINTMENT_STATUS[appt.status]?.[1] ?? appt.status) }}
             </span>
           </li>

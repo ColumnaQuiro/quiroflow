@@ -162,11 +162,11 @@ async function restoreNormalPrice(line: VisitLineItem) {
         <p class="flex items-center gap-1.5">
           <span class="text-ink-muted2">{{ t('Balance:', 'Saldo:') }}</span>
           <UiBalancePill :available-cents="availableCents" :outstanding-cents="outstandingCents" />
-          <span v-if="balanceCents === 0" class="font-mono font-medium text-ink-700">{{ formatEur(0) }}</span>
+          <span v-if="balanceCents === 0" class="tabular-nums font-normal text-ink-700">{{ formatEur(0) }}</span>
         </p>
         <p v-if="activeMembership">
           <span class="text-ink-muted2">{{ t('Membership:', 'Membresía:') }}</span>
-          <span class="ml-1 font-medium text-ink-900">{{ activeMembership.membership_name }}</span>
+          <span class="ml-1 font-normal text-ink-900">{{ activeMembership.membership_name }}</span>
           <UiPill tone="success" class="ml-1">{{ t('active', 'activa') }}</UiPill>
         </p>
         <p v-else class="text-ink-faint">{{ t('No active membership', 'Sin membresía activa') }}</p>
@@ -213,7 +213,7 @@ async function restoreNormalPrice(line: VisitLineItem) {
     <!-- Covered by a bono and nothing extra was added, so there is no invoice
     to show. Say so explicitly: an empty panel reads as something failing. -->
     <div v-else-if="!invoice && packageCoverage" class="rounded-card border border-line bg-surface p-3">
-      <p class="text-[13px] font-medium text-ink-700">
+      <p class="text-[13px] font-normal text-ink-700">
         {{ t('Covered by', 'Cubierta por') }} {{ packageCoverage.packageName || t('a bono', 'un bono') }}
       </p>
       <p class="mt-0.5 text-[12.5px] text-ink-muted2">
@@ -226,7 +226,7 @@ async function restoreNormalPrice(line: VisitLineItem) {
     the visit, or spend a bono session. Until one is pressed, no invoice
     exists and nothing is owed. -->
     <div v-else-if="!invoice" class="rounded-card border border-line bg-surface p-3">
-      <p class="text-[13px] font-medium text-ink-700">{{ t('Not charged yet', 'Sin cobrar') }}</p>
+      <p class="text-[13px] font-normal text-ink-700">{{ t('Not charged yet', 'Sin cobrar') }}</p>
       <p class="mt-0.5 text-[12.5px] text-ink-muted2">
         {{ appointmentTypeName || t('Appointment', 'Cita') }}<span v-if="visitPriceCents > 0"> — {{ formatEur(visitPriceCents) }}</span>
       </p>
@@ -266,11 +266,11 @@ async function restoreNormalPrice(line: VisitLineItem) {
     <div v-else-if="invoice" class="rounded-card border border-line bg-surface p-3">
       <p v-if="packageCoverage" class="mb-2 border-b border-line-divider pb-2 text-[12.5px] text-ink-muted2">
         {{ t('Covered by', 'Cubierta por') }}
-        <span class="font-medium text-ink-700">{{ packageCoverage.packageName || t('a bono', 'un bono') }}</span>
+        <span class="font-normal text-ink-700">{{ packageCoverage.packageName || t('a bono', 'un bono') }}</span>
         — {{ t('charged at the bono rate against money already paid.', 'cargada a la tarifa del bono contra dinero ya pagado.') }}
       </p>
       <div class="flex items-center justify-between">
-        <NuxtLink :to="`/billing/${invoice.id}`" class="font-medium text-brand-text hover:text-brand-hover">{{ invoice.invoice_number }}</NuxtLink>
+        <NuxtLink :to="`/billing/${invoice.id}`" class="font-normal text-brand-text hover:text-brand-hover">{{ invoice.invoice_number }}</NuxtLink>
         <div class="flex items-center gap-2">
           <UiPill :tone="invoice.status === 'paid' ? 'success' : invoice.status === 'void' ? 'neutral' : 'danger'" data-cy="appt-receipt-status">
             {{ invoice.status === 'paid' ? t('Paid', 'Pagado') : invoice.status === 'void' ? t('Void', 'Anulado') : t('Unpaid', 'Sin pagar') }}
@@ -279,7 +279,7 @@ async function restoreNormalPrice(line: VisitLineItem) {
           <button
             v-else-if="can('billing_access')"
             type="button"
-            class="-my-1 flex h-8 items-center rounded-ctlSm px-2 text-[12.5px] font-medium text-brand-text hover:bg-brand-tint disabled:opacity-50 touch:h-11"
+            class="-my-1 flex h-8 items-center rounded-ctlSm px-2 text-[12.5px] font-normal text-brand-text hover:bg-brand-tint disabled:opacity-50 touch:h-11"
             :disabled="sendingInvoice"
             @click="sendInvoiceEmail"
           >
@@ -291,7 +291,7 @@ async function restoreNormalPrice(line: VisitLineItem) {
               <button
                 type="button"
                 data-cy="appt-send-whatsapp"
-                class="-my-1 flex h-8 items-center rounded-ctlSm px-2 text-[12.5px] font-medium text-brand-text hover:bg-brand-tint disabled:opacity-50 touch:h-11"
+                class="-my-1 flex h-8 items-center rounded-ctlSm px-2 text-[12.5px] font-normal text-brand-text hover:bg-brand-tint disabled:opacity-50 touch:h-11"
                 :disabled="!whatsapp.canSend.value || whatsapp.sendingId.value === invoice.id"
                 @click="whatsapp.send('invoice', invoice.id)"
               >
@@ -310,7 +310,7 @@ async function restoreNormalPrice(line: VisitLineItem) {
                 v-if="canChangeLinePrice(line) && priceEditLineId !== line.id"
                 type="button"
                 data-cy="appt-line-change-price"
-                class="-my-1 flex h-7 items-center rounded-ctlSm px-1.5 text-[12px] font-medium text-brand-text hover:bg-brand-tint touch:h-11"
+                class="-my-1 flex h-7 items-center rounded-ctlSm px-1.5 text-[12px] font-normal text-brand-text hover:bg-brand-tint touch:h-11"
                 @click="openPriceEditor(line)"
               >
                 {{ t('Change price', 'Cambiar precio') }}
@@ -319,10 +319,10 @@ async function restoreNormalPrice(line: VisitLineItem) {
               mystery on the receipt. -->
               <s
                 v-if="line.list_price_cents != null && line.list_price_cents !== line.price_cents * line.quantity"
-                class="font-mono text-[12px] text-ink-faint"
+                class="tabular-nums text-[12px] text-ink-faint"
                 :title="t('Normal price', 'Precio normal')"
               >{{ formatEur(line.list_price_cents) }}</s>
-              <span class="font-mono">{{ formatEur((line.price_cents * line.quantity)) }}</span>
+              <span class="tabular-nums">{{ formatEur((line.price_cents * line.quantity)) }}</span>
               <button
                 v-if="can('billing_access') && receiptEditable"
                 type="button"
@@ -344,7 +344,7 @@ async function restoreNormalPrice(line: VisitLineItem) {
           >
             <div class="flex flex-wrap items-end gap-x-3 gap-y-1">
               <div>
-                <label :for="`${fieldId}-special-price`" class="block text-[12px] font-medium text-ink-600">{{ t('Special price (€)', 'Precio especial (€)') }}</label>
+                <label :for="`${fieldId}-special-price`" class="block text-[12px] font-normal text-ink-600">{{ t('Special price (€)', 'Precio especial (€)') }}</label>
                 <input
                   :id="`${fieldId}-special-price`"
                   v-model="priceInput"
@@ -352,20 +352,20 @@ async function restoreNormalPrice(line: VisitLineItem) {
                   inputmode="decimal"
                   autocomplete="off"
                   :placeholder="(normalPriceCents(line) / 100).toFixed(2).replace('.', ',')"
-                  class="mt-1 h-9 w-24 rounded-ctl border border-line-control bg-surface px-2 font-mono text-[13px] text-ink-700 focus:border-brand focus:outline-none touch:h-11"
+                  class="mt-1 h-9 w-24 rounded-ctl border border-line-control bg-surface px-2 tabular-nums text-[13px] text-ink-700 focus:border-brand focus:outline-none touch:h-11"
                 />
               </div>
-              <p class="pb-2 text-[12px] text-ink-muted2">{{ t('Normal price:', 'Precio normal:') }} <span class="font-mono">{{ formatEur(normalPriceCents(line)) }}</span></p>
+              <p class="pb-2 text-[12px] text-ink-muted2">{{ t('Normal price:', 'Precio normal:') }} <span class="tabular-nums">{{ formatEur(normalPriceCents(line)) }}</span></p>
             </div>
             <fieldset>
-              <legend class="text-[12px] font-medium text-ink-600">{{ t('Reason', 'Motivo') }}</legend>
+              <legend class="text-[12px] font-normal text-ink-600">{{ t('Reason', 'Motivo') }}</legend>
               <div class="mt-1 flex flex-wrap gap-1.5">
                 <button
                   v-for="r in SPECIAL_PRICE_REASONS"
                   :key="r.value"
                   type="button"
                   :aria-pressed="priceReason === r.value"
-                  class="h-7 rounded-pill border px-2.5 text-[12px] font-medium outline-none focus-visible:shadow-focus touch:h-11"
+                  class="h-7 rounded-pill border px-2.5 text-[12px] font-normal outline-none focus-visible:shadow-focus touch:h-11"
                   :class="priceReason === r.value ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-500 hover:border-line-controlHover'"
                   @click="priceReason = r.value"
                 >
@@ -374,7 +374,7 @@ async function restoreNormalPrice(line: VisitLineItem) {
                 <button
                   type="button"
                   :aria-pressed="priceReason === 'other'"
-                  class="h-7 rounded-pill border px-2.5 text-[12px] font-medium outline-none focus-visible:shadow-focus touch:h-11"
+                  class="h-7 rounded-pill border px-2.5 text-[12px] font-normal outline-none focus-visible:shadow-focus touch:h-11"
                   :class="priceReason === 'other' ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-500 hover:border-line-controlHover'"
                   @click="priceReason = 'other'"
                 >
@@ -399,7 +399,7 @@ async function restoreNormalPrice(line: VisitLineItem) {
               <button
                 v-if="line.list_price_cents != null"
                 type="button"
-                class="ml-auto flex h-8 items-center rounded-ctlSm px-2 text-[12px] font-medium text-ink-muted hover:bg-brand-tint hover:text-brand-text disabled:opacity-50 touch:h-11"
+                class="ml-auto flex h-8 items-center rounded-ctlSm px-2 text-[12px] font-normal text-ink-muted hover:bg-brand-tint hover:text-brand-text disabled:opacity-50 touch:h-11"
                 :disabled="savingPayment"
                 @click="restoreNormalPrice(line)"
               >
@@ -435,9 +435,9 @@ async function restoreNormalPrice(line: VisitLineItem) {
       </select>
 
       <div class="mt-2 space-y-0.5 border-t border-line-divider pt-2 text-right">
-        <p class="text-ink-muted2">{{ t('Total:', 'Total:') }} <span class="font-mono">{{ formatEur(invoice.total_cents) }}</span></p>
-        <p class="text-ink-muted2">{{ t('Paid:', 'Pagado:') }} <span class="font-mono">{{ formatEur(paidCents) }}</span></p>
-        <p class="font-semibold text-ink-900">{{ t('Balance due:', 'Saldo pendiente:') }} <span class="font-mono">{{ formatEur(balanceDueCents) }}</span></p>
+        <p class="text-ink-muted2">{{ t('Total:', 'Total:') }} <span class="tabular-nums">{{ formatEur(invoice.total_cents) }}</span></p>
+        <p class="text-ink-muted2">{{ t('Paid:', 'Pagado:') }} <span class="tabular-nums">{{ formatEur(paidCents) }}</span></p>
+        <p class="font-normal text-ink-900">{{ t('Balance due:', 'Saldo pendiente:') }} <span class="tabular-nums">{{ formatEur(balanceDueCents) }}</span></p>
       </div>
 
       <form
@@ -447,11 +447,11 @@ async function restoreNormalPrice(line: VisitLineItem) {
       >
         <div v-for="(row, i) in paymentRows" :key="i" class="flex items-end gap-2">
           <div>
-            <label :for="`${fieldId}-amount-${i}`" class="block text-[12px] font-medium text-ink-600">{{ t('Amount (€)', 'Importe (€)') }}</label>
-            <input :id="`${fieldId}-amount-${i}`" v-model="row.amount" type="number" step="0.01" min="0" class="mt-1 h-9 w-24 rounded-ctl border border-line-control bg-surface px-2 font-mono text-[13px] text-ink-700 focus:border-brand focus:outline-none touch:h-11" />
+            <label :for="`${fieldId}-amount-${i}`" class="block text-[12px] font-normal text-ink-600">{{ t('Amount (€)', 'Importe (€)') }}</label>
+            <input :id="`${fieldId}-amount-${i}`" v-model="row.amount" type="number" step="0.01" min="0" class="mt-1 h-9 w-24 rounded-ctl border border-line-control bg-surface px-2 tabular-nums text-[13px] text-ink-700 focus:border-brand focus:outline-none touch:h-11" />
           </div>
           <div>
-            <label :for="`${fieldId}-method-${i}`" class="block text-[12px] font-medium text-ink-600">{{ t('Method', 'Método') }}</label>
+            <label :for="`${fieldId}-method-${i}`" class="block text-[12px] font-normal text-ink-600">{{ t('Method', 'Método') }}</label>
             <select :id="`${fieldId}-method-${i}`" v-model="row.method" class="mt-1 h-9 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none touch:h-11">
               <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
               <option v-if="spendableCreditCents > 0" value="credit">{{ t('Credit on account', 'Crédito en cuenta') }} ({{ formatEur(spendableCreditCents) }} {{ t('available', 'disponible') }})</option>
@@ -462,10 +462,10 @@ async function restoreNormalPrice(line: VisitLineItem) {
           </button>
         </div>
         <div class="flex flex-wrap items-center gap-3">
-          <button type="button" class="-ml-2 flex h-9 items-center rounded-ctlSm px-2 text-[12.5px] font-medium text-ink-muted hover:bg-brand-tint hover:text-brand-text touch:h-11" @click="addPaymentRow">
+          <button type="button" class="-ml-2 flex h-9 items-center rounded-ctlSm px-2 text-[12.5px] font-normal text-ink-muted hover:bg-brand-tint hover:text-brand-text touch:h-11" @click="addPaymentRow">
             + {{ t('Split into another method', 'Dividir en otro método') }}
           </button>
-          <span v-if="paymentRows.length > 1" class="text-[12px] text-ink-muted">{{ t('Total:', 'Total:') }} <span class="font-mono">{{ formatEur(paymentTotalCents) }}</span></span>
+          <span v-if="paymentRows.length > 1" class="text-[12px] text-ink-muted">{{ t('Total:', 'Total:') }} <span class="tabular-nums">{{ formatEur(paymentTotalCents) }}</span></span>
           <UiBtn type="submit" variant="primary" :disabled="savingPayment || paymentTotalCents <= 0">
             {{ savingPayment ? t('Processing…', 'Procesando…') : t('Process', 'Procesar') }}
           </UiBtn>
@@ -480,7 +480,7 @@ async function restoreNormalPrice(line: VisitLineItem) {
           v-for="p in activePackages"
           :key="p.id"
           type="button"
-          class="flex min-h-8 items-center rounded-ctl border border-brand-tintBorder bg-brand-tint px-2.5 py-1 text-[12.5px] font-medium text-brand-text hover:border-brand touch:min-h-11"
+          class="flex min-h-8 items-center rounded-ctl border border-brand-tintBorder bg-brand-tint px-2.5 py-1 text-[12.5px] font-normal text-brand-text hover:border-brand touch:min-h-11"
           @click="usePackageSession(p)"
         >
           {{ p.package_name }} ({{ p.sessions_total - p.sessions_used }} {{ t('left', 'restantes') }})
@@ -498,7 +498,7 @@ async function restoreNormalPrice(line: VisitLineItem) {
         {{ t('Also on this visit:', 'También en esta visita:') }}
         <template v-for="(r, i) in otherReceipts" :key="r.id">
           <span v-if="i > 0">, </span>
-          <NuxtLink :to="`/billing/${r.id}`" class="font-medium text-brand-text hover:text-brand-hover">{{ r.invoice_number }}</NuxtLink>
+          <NuxtLink :to="`/billing/${r.id}`" class="font-normal text-brand-text hover:text-brand-hover">{{ r.invoice_number }}</NuxtLink>
           ({{ formatEur(r.total_cents) }}, {{ r.status === 'paid' ? t('paid', 'pagado') : t('unpaid', 'sin pagar') }})
         </template>
       </p>

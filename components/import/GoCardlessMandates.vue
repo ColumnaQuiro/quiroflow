@@ -244,10 +244,10 @@ const everyLabel = (unit: string, n: number) => {
 
     <div v-else-if="notConnected" class="rounded-ctl border border-line bg-surface-subtle px-4 py-3 text-[13.5px] text-ink-700" data-cy="gocardless-not-connected">
       {{ t('GoCardless is not connected yet.', 'GoCardless aún no está conectado.') }}
-      <NuxtLink to="/settings/payments" class="font-semibold text-brand-text hover:underline">{{ t('Connect it in Settings › Payments', 'Conéctalo en Ajustes › Pagos') }}</NuxtLink>
+      <NuxtLink to="/settings/payments" class="font-normal text-brand-text hover:underline">{{ t('Connect it in Settings › Payments', 'Conéctalo en Ajustes › Pagos') }}</NuxtLink>
     </div>
 
-    <p v-else-if="loadError" class="text-[13px] font-semibold text-danger-text">{{ loadError }}</p>
+    <p v-else-if="loadError" class="text-[13px] font-normal text-danger-text">{{ loadError }}</p>
 
     <template v-else>
       <div v-if="!otherSubscriptionsKnown" class="rounded-ctl border border-line bg-surface-subtle px-3 py-2.5 text-[13px] text-ink-700">
@@ -259,7 +259,7 @@ const everyLabel = (unit: string, n: number) => {
           v-for="f in (['all', 'unmatched', 'matched'] as const)"
           :key="f"
           type="button"
-          class="rounded-pill border px-3 py-1 text-[12.5px] font-semibold"
+          class="rounded-pill border px-3 py-1 text-[12.5px] font-normal"
           :class="filter === f ? 'border-brand bg-brand-tint text-brand-text' : 'border-line text-ink-600 hover:bg-surface-subtle'"
           :data-cy="`gocardless-filter-${f}`"
           @click="filter = f"
@@ -290,7 +290,7 @@ const everyLabel = (unit: string, n: number) => {
             <div class="flex min-w-[220px] flex-1 flex-col gap-1">
               <template v-if="m.patient && picking !== m.id">
                 <span class="text-[13.5px] text-ink-900">
-                  → <NuxtLink :to="`/patients/${m.patient.id}`" class="font-semibold hover:underline">{{ m.patient.name }}</NuxtLink>
+                  → <NuxtLink :to="`/patients/${m.patient.id}`" class="font-normal hover:underline">{{ m.patient.name }}</NuxtLink>
                 </span>
                 <span class="flex flex-wrap items-center gap-1.5 text-[12px]">
                   <UiPill v-if="m.matched" tone="success" dot data-cy="gocardless-paired">{{ t('Paired', 'Emparejada') }}</UiPill>
@@ -349,7 +349,7 @@ const everyLabel = (unit: string, n: number) => {
                   <option value="">{{ t('Choose its membership plan', 'Elige su plan de membresía') }}</option>
                   <option v-for="p in plans" :key="p.id" :value="p.id">{{ p.name }} · {{ formatEur(p.priceCents) }}</option>
                 </select>
-                <NuxtLink v-else to="/settings/memberships" class="font-semibold text-brand-text hover:underline">{{ t('Create its membership plan first', 'Crea antes su plan de membresía') }}</NuxtLink>
+                <NuxtLink v-else to="/settings/memberships" class="font-normal text-brand-text hover:underline">{{ t('Create its membership plan first', 'Crea antes su plan de membresía') }}</NuxtLink>
                 <UiBtn v-if="plans.length" :disabled="!planChoice[s.id] || syncing === s.id" data-cy="gocardless-sync" @click="sync(s)">{{ t('Sync', 'Sincronizar') }}</UiBtn>
               </template>
               <span v-else-if="!m.matched && !s.ours && s.syncedAs === null" class="text-ink-muted">· {{ t('pair the mandate to sync it', 'empareja la domiciliación para sincronizarla') }}</span>

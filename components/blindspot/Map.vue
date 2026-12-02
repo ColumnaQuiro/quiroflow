@@ -44,6 +44,6 @@ const uid = useId()
       <circle v-for="(d, i) in afterDots" :key="i" :cx="d[0]" :cy="d[1]" r="2.2" class="fill-brand" />
     </template>
     <path :d="`M${fixX - 6} ${FIX_Y}h12M${fixX} ${FIX_Y - 6}v12`" class="stroke-ink-900" stroke-width="1.5" />
-    <text v-for="tk in ticks" :key="tk.deg" :x="tk.x" y="248" text-anchor="middle" class="fill-ink-muted font-mono" font-size="10">{{ tk.deg }}°</text>
+    <text v-for="tk in ticks" :key="tk.deg" :x="tk.x" y="248" text-anchor="middle" class="fill-ink-muted tabular-nums" font-size="10">{{ tk.deg }}°</text>
   </svg>
 </template>

@@ -128,7 +128,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
 
       <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
         <ReportsStat v-for="s in shiftStats" :key="s.key" :label="s.label" :loading="loading">
-          <p class="mt-1.5 font-mono text-[23px] font-semibold text-ink-900">{{ s.total }}</p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900">{{ s.total }}</p>
           <p class="text-[12px] text-ink-faint2">
             {{ s.showRate === null ? t('No completed history yet', 'Sin historial de citas completadas') : t(`${s.showRate}% show-up rate`, `${s.showRate}% de tasa de asistencia`) }}
           </p>

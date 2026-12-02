@@ -12,8 +12,8 @@ async function copy() {
 <template>
   <div class="group relative my-3">
     <div v-if="language" class="flex items-center justify-between rounded-t-ctl border border-b-0 border-line bg-surface-subtle px-3 py-1.5">
-      <span class="font-mono text-[11px] uppercase tracking-wide text-ink-faint">{{ language }}</span>
-      <button type="button" class="text-[11.5px] font-medium text-ink-muted2 hover:text-ink-700" @click="copy">
+      <span class="tabular-nums text-[11px] uppercase tracking-wide text-ink-faint">{{ language }}</span>
+      <button type="button" class="text-[11.5px] font-normal text-ink-muted2 hover:text-ink-700" @click="copy">
         {{ copied ? 'Copied' : 'Copy' }}
       </button>
     </div>

@@ -229,7 +229,7 @@ const fieldId = useId()
 
           <div v-if="variables.length > 0" class="mt-3 space-y-2">
             <div v-for="(v, i) in variables" :key="i">
-              <label :for="`${fieldId}-variable-${i}`" class="block text-xs font-medium text-ink-muted">{{ t(`Text for ${slot(i + 1)}`, `Texto para ${slot(i + 1)}`) }}</label>
+              <label :for="`${fieldId}-variable-${i}`" class="block text-xs font-normal text-ink-muted">{{ t(`Text for ${slot(i + 1)}`, `Texto para ${slot(i + 1)}`) }}</label>
               <input :id="`${fieldId}-variable-${i}`"
                 v-model="variables[i]"
                 type="text"
@@ -239,7 +239,7 @@ const fieldId = useId()
           </div>
 
           <div v-if="isLocationTemplate" class="mt-3 space-y-2">
-            <label class="block text-xs font-medium text-ink-muted">{{ t('Location (the template requires one)', 'Ubicación (la plantilla la pide)') }}</label>
+            <label class="block text-xs font-normal text-ink-muted">{{ t('Location (the template requires one)', 'Ubicación (la plantilla la pide)') }}</label>
             <div class="grid grid-cols-2 gap-2">
               <input
                 v-model="locationLatitude"
@@ -270,7 +270,7 @@ const fieldId = useId()
             />
           </div>
           <div v-else-if="selectedTemplate.mediaHeaderFormat" class="mt-3">
-            <label :for="`${fieldId}-attachmentFileId`" class="block text-xs font-medium text-ink-muted">{{ t(`Attach ${headerFileName} (the template requires it)`, `Adjuntar ${headerFileName} (la plantilla lo pide)`) }}</label>
+            <label :for="`${fieldId}-attachmentFileId`" class="block text-xs font-normal text-ink-muted">{{ t(`Attach ${headerFileName} (the template requires it)`, `Adjuntar ${headerFileName} (la plantilla lo pide)`) }}</label>
             <select :id="`${fieldId}-attachmentFileId`" v-model="attachmentFileId" class="mt-1 w-full rounded-ctl border border-line-control bg-surface px-3 py-1.5 text-[13px] text-ink-700 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand/20">
               <option value="">{{ t('No attachment', 'Sin adjunto') }}</option>
               <option v-if="selectedTemplate.headerMedia" :value="TEMPLATE_FILE">{{ t(`The template's file: ${selectedTemplate.headerMedia.filename}`, `El archivo de la plantilla: ${selectedTemplate.headerMedia.filename}`) }}</option>

@@ -246,7 +246,7 @@ const stats = computed(() => [
     <dl class="grid grid-cols-2 gap-3 sm:grid-cols-4">
       <div v-for="stat in stats" :key="stat.key" class="rounded-card border border-line bg-surface p-4 shadow-card">
         <dt class="text-[11.5px] text-ink-muted2">{{ stat.label }}</dt>
-        <dd class="mt-1 font-mono text-[20px] font-semibold" :class="loading ? 'text-ink-faint' : stat.tone">
+        <dd class="mt-1 tabular-nums text-[20px] font-semibold" :class="loading ? 'text-ink-faint' : stat.tone">
           {{ loading ? '—' : stat.value }}
         </dd>
       </div>
@@ -317,7 +317,7 @@ const stats = computed(() => [
           >
             <!-- Date block -->
             <div class="flex h-9 touch:h-11 w-9 touch:w-11 shrink-0 flex-col items-center justify-center rounded-ctl border border-line bg-surface-subtle2">
-              <span class="font-mono text-[14px] font-semibold leading-none text-ink-900">{{ dateBlock(appt.starts_at).day }}</span>
+              <span class="tabular-nums text-[14px] font-normal leading-none text-ink-900">{{ dateBlock(appt.starts_at).day }}</span>
               <span class="mt-0.5 text-[11px] uppercase leading-none text-ink-muted2">{{ dateBlock(appt.starts_at).month }}</span>
             </div>
 
@@ -330,11 +330,11 @@ const stats = computed(() => [
                   :title="t('Open in the calendar', 'Abrir en la agenda')"
                   data-cy="open-in-calendar"
                 >
-                  <span class="font-mono">{{ formatTime(appt.starts_at) }}</span>
+                  <span class="tabular-nums">{{ formatTime(appt.starts_at) }}</span>
                   <span v-if="appt.appointment_types?.name"> · {{ appt.appointment_types.name }}</span>
                 </NuxtLink>
                 <template v-else>
-                  <span class="font-mono">{{ formatTime(appt.starts_at) }}</span>
+                  <span class="tabular-nums">{{ formatTime(appt.starts_at) }}</span>
                   <span v-if="appt.appointment_types?.name"> · {{ appt.appointment_types.name }}</span>
                 </template>
               </p>
@@ -359,7 +359,7 @@ const stats = computed(() => [
                 >
                   {{ paymentLine(appt)!.text }}
                 </p>
-                <p v-if="paymentLine(appt)!.mono" class="truncate font-mono text-[11.5px] text-ink-faint">{{ paymentLine(appt)!.mono }}</p>
+                <p v-if="paymentLine(appt)!.mono" class="truncate tabular-nums text-[11.5px] text-ink-faint">{{ paymentLine(appt)!.mono }}</p>
               </template>
               <p v-else class="text-[12.5px] text-ink-faint2">{{ t('Not charged', 'Sin cargo') }}</p>
             </div>
@@ -373,7 +373,7 @@ const stats = computed(() => [
             <div class="flex shrink-0 items-center gap-3">
               <button
                 type="button"
-                class="text-[12px] font-medium text-brand-text outline-none hover:text-brand-hover focus-visible:shadow-focus"
+                class="text-[12px] font-normal text-brand-text outline-none hover:text-brand-hover focus-visible:shadow-focus"
                 @click="notesAppointmentId = appt.id"
               >
                 {{ t('Notes', 'Notas') }}

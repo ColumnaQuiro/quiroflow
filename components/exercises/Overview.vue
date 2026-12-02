@@ -172,7 +172,7 @@ async function endAll() {
 }
 
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / PAGE)))
-const chip = 'flex h-8 items-center gap-1.5 rounded-ctl border px-2.5 text-[12.5px] font-medium touch:h-10'
+const chip = 'flex h-8 items-center gap-1.5 rounded-ctl border px-2.5 text-[12.5px] font-normal touch:h-10'
 const formatDay = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short' }) : '—')
 </script>
 
@@ -180,19 +180,19 @@ const formatDay = (iso: string | null) => (iso ? new Date(iso).toLocaleDateStrin
   <div class="flex flex-col gap-4" data-cy="exercises-overview" :data-ready="loading ? undefined : 'true'">
     <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
       <div class="rounded-card border border-line bg-surface px-4 py-3">
-        <p class="font-mono text-[20px] font-semibold tabular-nums text-ink-900" data-cy="overview-stat-patients">{{ stats?.patients ?? '—' }}</p>
+        <p class="tabular-nums text-[20px] font-semibold text-ink-900" data-cy="overview-stat-patients">{{ stats?.patients ?? '—' }}</p>
         <p class="text-[12px] text-ink-muted">{{ t('patients', 'pacientes') }}</p>
       </div>
       <div class="rounded-card border border-line bg-surface px-4 py-3">
-        <p class="font-mono text-[20px] font-semibold tabular-nums text-ink-900" data-cy="overview-stat-with">{{ stats?.with_exercises ?? '—' }}</p>
+        <p class="tabular-nums text-[20px] font-semibold text-ink-900" data-cy="overview-stat-with">{{ stats?.with_exercises ?? '—' }}</p>
         <p class="text-[12px] text-ink-muted">{{ t('with exercises', 'con ejercicios') }}</p>
       </div>
       <div class="rounded-card border border-line bg-surface px-4 py-3">
-        <p class="font-mono text-[20px] font-semibold tabular-nums text-ink-900">{{ stats?.adherence_pct != null ? `${stats.adherence_pct}%` : '—' }}</p>
+        <p class="tabular-nums text-[20px] font-semibold text-ink-900">{{ stats?.adherence_pct != null ? `${stats.adherence_pct}%` : '—' }}</p>
         <p class="text-[12px] text-ink-muted">{{ t('days done, last 7', 'días hechos, últimos 7') }}</p>
       </div>
       <div class="rounded-card border border-line bg-surface px-4 py-3">
-        <p class="font-mono text-[20px] font-semibold tabular-nums text-ink-900" data-cy="overview-stat-without">{{ stats ? stats.patients - stats.with_exercises : '—' }}</p>
+        <p class="tabular-nums text-[20px] font-semibold text-ink-900" data-cy="overview-stat-without">{{ stats ? stats.patients - stats.with_exercises : '—' }}</p>
         <p class="text-[12px] text-ink-muted">{{ t('without exercises', 'sin ejercicios') }}</p>
       </div>
     </div>
@@ -206,7 +206,7 @@ const formatDay = (iso: string | null) => (iso ? new Date(iso).toLocaleDateStrin
         data-cy="overview-search"
       />
       <div class="flex flex-wrap items-center gap-1.5">
-        <span class="mr-1 text-[12px] font-semibold uppercase tracking-[0.07em] text-ink-faint">{{ t('Type', 'Tipo') }}</span>
+        <span class="mr-1 text-[12px] font-medium uppercase tracking-[0.07em] text-ink-faint">{{ t('Type', 'Tipo') }}</span>
         <button
           v-for="ty in types.active.value"
           :key="ty.id"
@@ -218,12 +218,12 @@ const formatDay = (iso: string | null) => (iso ? new Date(iso).toLocaleDateStrin
         >
           <span class="h-2 w-2 rounded-full" :style="{ background: PATIENT_TYPE_DOT[ty.color] }" aria-hidden="true" />{{ ty.name }}
         </button>
-        <NuxtLink v-if="types.active.value.length === 0 && !types.loading.value" to="/exercises?section=types" class="text-[12.5px] font-medium text-brand-text hover:underline">
+        <NuxtLink v-if="types.active.value.length === 0 && !types.loading.value" to="/exercises?section=types" class="text-[12.5px] font-normal text-brand-text hover:underline">
           {{ t('No patient types yet', 'Aún no hay tipos de paciente') }}
         </NuxtLink>
       </div>
       <div class="flex flex-wrap items-center gap-1.5">
-        <span class="mr-1 text-[12px] font-semibold uppercase tracking-[0.07em] text-ink-faint">{{ t('Exercises', 'Ejercicios') }}</span>
+        <span class="mr-1 text-[12px] font-medium uppercase tracking-[0.07em] text-ink-faint">{{ t('Exercises', 'Ejercicios') }}</span>
         <button
           v-for="o in [
             { v: '', l: t('Any', 'Todos') },
@@ -240,7 +240,7 @@ const formatDay = (iso: string | null) => (iso ? new Date(iso).toLocaleDateStrin
         >
           {{ o.l }}
         </button>
-        <span class="ml-3 mr-1 text-[12px] font-semibold uppercase tracking-[0.07em] text-ink-faint">{{ t('App', 'App') }}</span>
+        <span class="ml-3 mr-1 text-[12px] font-medium uppercase tracking-[0.07em] text-ink-faint">{{ t('App', 'App') }}</span>
         <button
           v-for="o in [
             { v: '', l: t('Any', 'Todos') },
@@ -259,11 +259,11 @@ const formatDay = (iso: string | null) => (iso ? new Date(iso).toLocaleDateStrin
     </div>
 
     <div v-if="selectionCount > 0" class="sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded-card border border-brand-tintBorder bg-brand-tint px-3 py-2 text-[13px]" data-cy="overview-bulk-bar">
-      <span class="font-semibold text-brand-text" data-cy="overview-selection-count">{{ selectionCount === 1 ? t('1 selected', '1 seleccionado') : t(`${selectionCount} selected`, `${selectionCount} seleccionados`) }}</span>
+      <span class="font-normal text-brand-text" data-cy="overview-selection-count">{{ selectionCount === 1 ? t('1 selected', '1 seleccionado') : t(`${selectionCount} selected`, `${selectionCount} seleccionados`) }}</span>
       <button
         v-if="!allMatching && pageAll && total > rows.length"
         type="button"
-        class="text-[12.5px] font-medium text-brand-text underline"
+        class="text-[12.5px] font-normal text-brand-text underline"
         data-cy="overview-select-all-matching"
         @click="allMatching = true"
       >
@@ -279,7 +279,7 @@ const formatDay = (iso: string | null) => (iso ? new Date(iso).toLocaleDateStrin
     <div class="overflow-x-auto rounded-card border border-line bg-surface">
       <table class="w-full min-w-[720px] text-[13px]">
         <thead>
-          <tr class="border-b border-line text-left text-[11px] font-semibold uppercase tracking-[0.07em] text-ink-muted">
+          <tr class="border-b border-line text-left text-[11px] font-medium uppercase tracking-[0.07em] text-ink-muted">
             <th class="w-10 py-2 pl-4"><input type="checkbox" class="h-4 w-4 accent-brand" :checked="pageAll" :aria-label="t('Select this page', 'Seleccionar esta página')" data-cy="overview-select-page" @change="togglePage" /></th>
             <th class="py-2 pr-3">{{ t('Patient', 'Paciente') }}</th>
             <th class="py-2 pr-3">{{ t('Type', 'Tipo') }}</th>
@@ -292,7 +292,7 @@ const formatDay = (iso: string | null) => (iso ? new Date(iso).toLocaleDateStrin
           <tr v-for="i in 5" :key="i" class="border-b border-line-divider"><td colspan="6" class="px-4 py-3"><UiSkeleton class="h-4 w-full rounded-ctlSm" /></td></tr>
         </tbody>
         <tbody v-else-if="loadError">
-          <tr><td colspan="6" class="px-4 py-8 text-center text-ink-muted">{{ t("The patients couldn't be loaded.", 'No se han podido cargar los pacientes.') }} <button type="button" class="font-medium text-brand-text underline" @click="load">{{ t('Retry', 'Reintentar') }}</button></td></tr>
+          <tr><td colspan="6" class="px-4 py-8 text-center text-ink-muted">{{ t("The patients couldn't be loaded.", 'No se han podido cargar los pacientes.') }} <button type="button" class="font-normal text-brand-text underline" @click="load">{{ t('Retry', 'Reintentar') }}</button></td></tr>
         </tbody>
         <tbody v-else-if="rows.length === 0">
           <tr><td colspan="6" class="px-4 py-8 text-center text-ink-muted">{{ t('No patient matches these filters.', 'Ningún paciente cumple estos filtros.') }}</td></tr>
@@ -301,7 +301,7 @@ const formatDay = (iso: string | null) => (iso ? new Date(iso).toLocaleDateStrin
           <tr v-for="r in rows" :key="r.id" class="border-b border-line-divider last:border-b-0" data-cy="overview-row">
             <td class="py-2 pl-4"><input type="checkbox" class="h-4 w-4 accent-brand" :checked="allMatching || selected.has(r.id)" :aria-label="t(`Select ${r.first_name}`, `Seleccionar a ${r.first_name}`)" data-cy="overview-row-select" @change="toggle(r.id)" /></td>
             <td class="py-2 pr-3">
-              <NuxtLink :to="`/patients/${r.id}?tab=clinical`" class="font-semibold text-ink-900 hover:text-brand-text" data-cy="overview-row-name">{{ r.first_name }} {{ r.last_name }}</NuxtLink>
+              <NuxtLink :to="`/patients/${r.id}?tab=clinical`" class="font-normal text-ink-900 hover:text-brand-text" data-cy="overview-row-name">{{ r.first_name }} {{ r.last_name }}</NuxtLink>
               <span v-if="!r.has_app" class="ml-1.5 rounded-pill bg-chip-bg px-1.5 py-px text-[11px] text-chip-text">{{ t('no app', 'sin app') }}</span>
             </td>
             <td class="py-2 pr-3">
@@ -323,7 +323,7 @@ const formatDay = (iso: string | null) => (iso ? new Date(iso).toLocaleDateStrin
                 <span class="inline-flex gap-[3px] align-middle" :aria-label="t(`${r.done_days.length} of the last 7 days`, `${r.done_days.length} de los últimos 7 días`)">
                   <i v-for="d in week" :key="d" class="block h-2.5 w-2.5 rounded-[2px]" :class="r.done_days.includes(d) ? 'bg-success-accent' : 'bg-chip-border'" />
                 </span>
-                <span class="ml-1.5 font-mono text-[11.5px] tabular-nums" :class="r.done_days.length < 3 ? 'text-danger-text' : 'text-ink-muted'">{{ pct(r) }}%</span>
+                <span class="ml-1.5 tabular-nums text-[11.5px]" :class="r.done_days.length < 3 ? 'text-danger-text' : 'text-ink-muted'">{{ pct(r) }}%</span>
               </template>
               <span v-else class="text-ink-faint">—</span>
             </td>

@@ -75,19 +75,19 @@ useHead({ title: computed(() => `${t('Statement', 'Liquidación')} · ${thirdPar
 
       <div class="flex flex-wrap justify-between gap-6">
         <div>
-          <p class="text-[16px] font-bold">{{ clinic?.legal_name || clinic?.name || store.accountName }}</p>
+          <p class="text-[16px] font-semibold">{{ clinic?.legal_name || clinic?.name || store.accountName }}</p>
           <p v-if="clinic?.tax_id">{{ clinic.tax_id }}</p>
           <p v-if="clinic?.address" class="whitespace-pre-line">{{ clinic.address }}</p>
         </div>
         <div class="text-right">
           <p class="text-[12px] uppercase tracking-wide text-gray-500">{{ t('To', 'Para') }}</p>
-          <p class="text-[16px] font-bold" data-cy="tp-statement-name">{{ thirdParty?.name }}</p>
+          <p class="text-[16px] font-semibold" data-cy="tp-statement-name">{{ thirdParty?.name }}</p>
           <p v-if="thirdParty?.tax_id">{{ thirdParty.tax_id }}</p>
           <p v-if="thirdParty?.address" class="whitespace-pre-line">{{ thirdParty.address }}</p>
         </div>
       </div>
 
-      <h1 class="mt-8 text-[20px] font-bold">{{ t('Statement of services', 'Liquidación de servicios') }}</h1>
+      <h1 class="mt-8 text-[20px] font-semibold">{{ t('Statement of services', 'Liquidación de servicios') }}</h1>
       <p class="text-gray-600">{{ t('Period', 'Periodo') }}: {{ fmtDate(from) }} – {{ fmtDate(to) }}</p>
 
       <table class="mt-4 w-full border-collapse">
@@ -113,13 +113,13 @@ useHead({ title: computed(() => `${t('Statement', 'Liquidación')} · ${thirdPar
             <td class="py-1.5 pr-3">{{ c.policy_number ?? '' }}</td>
             <td class="py-1.5 pr-3">{{ c.authorization_number ?? '' }}</td>
             <td class="py-1.5 pr-3">{{ c.description }}</td>
-            <td class="py-1.5 text-right font-mono">{{ formatEur(c.amount_cents) }}</td>
+            <td class="py-1.5 text-right tabular-nums">{{ formatEur(c.amount_cents) }}</td>
           </tr>
         </tbody>
         <tfoot>
-          <tr class="border-t-2 border-black font-bold">
+          <tr class="border-t-2 border-black font-semibold">
             <td colspan="6" class="py-2">{{ t(`Total · ${charges.length} visit(s)`, `Total · ${charges.length} visita(s)`) }}</td>
-            <td class="py-2 text-right font-mono" data-cy="tp-statement-total">{{ formatEur(total) }}</td>
+            <td class="py-2 text-right tabular-nums" data-cy="tp-statement-total">{{ formatEur(total) }}</td>
           </tr>
         </tfoot>
       </table>

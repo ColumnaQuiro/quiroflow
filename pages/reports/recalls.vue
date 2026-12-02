@@ -134,8 +134,8 @@ const ruleName = (id: string) => rules.value.find((r) => r.id === id)?.name ?? '
 const pct = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)}%` : '–')
 const when = (iso: string) => new Date(iso).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short' })
 const pdfRoot = ref<HTMLElement | null>(null)
-const th = 'px-3 py-2 text-left text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted2'
-const td = 'px-3 py-2 font-mono text-[13px] text-ink-800'
+const th = 'px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2'
+const td = 'px-3 py-2 tabular-nums text-[13px] text-ink-800'
 </script>
 
 <template>
@@ -155,7 +155,7 @@ const td = 'px-3 py-2 font-mono text-[13px] text-ink-800'
 
       <p v-if="failed" class="mt-4 rounded-card border border-danger-border bg-danger-bg px-4 py-3 text-[13.5px] text-danger-text" data-cy="recalls-failed">
         {{ t('The report could not be loaded.', 'No se ha podido cargar el informe.') }}
-        <button type="button" class="ml-2 font-semibold underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
+        <button type="button" class="ml-2 font-normal underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
       </p>
 
       <div v-if="ruleOptions.length" class="mt-3 flex flex-wrap gap-1.5" role="group" :aria-label="t('Rules', 'Reglas')" data-pdf-skip>
@@ -163,7 +163,7 @@ const td = 'px-3 py-2 font-mono text-[13px] text-ink-800'
           v-for="r in ruleOptions"
           :key="r.id"
           type="button"
-          class="h-8 rounded-pill border px-3 text-[12.5px] font-semibold touch:h-11"
+          class="h-8 rounded-pill border px-3 text-[12.5px] font-normal touch:h-11"
           :class="chosen.has(r.id) ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-500'"
           :aria-pressed="chosen.has(r.id)"
           data-cy="recalls-rule"
@@ -175,19 +175,19 @@ const td = 'px-3 py-2 font-mono text-[13px] text-ink-800'
 
       <div class="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <ReportsStat :label="t('Contacted', 'Contactados')" :loading="loading">
-          <p class="mt-1.5 font-mono text-[23px] font-semibold text-ink-900" data-cy="recalls-contacted">{{ report.totals.contacted }}</p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="recalls-contacted">{{ report.totals.contacted }}</p>
           <p class="text-[12px] text-ink-faint2">{{ t('patients, each counted once', 'pacientes, cada uno una vez') }}</p>
         </ReportsStat>
         <ReportsStat :label="t('Replied', 'Respondieron')" :loading="loading">
-          <p class="mt-1.5 font-mono text-[23px] font-semibold text-ink-900" data-cy="recalls-replied">{{ report.totals.replied }} <span class="text-[14px] text-ink-muted">{{ pct(report.totals.replied, report.totals.contacted) }}</span></p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="recalls-replied">{{ report.totals.replied }} <span class="text-[14px] text-ink-muted">{{ pct(report.totals.replied, report.totals.contacted) }}</span></p>
           <p class="text-[12px] text-ink-faint2">{{ t('wrote back on WhatsApp', 'contestaron por WhatsApp') }}</p>
         </ReportsStat>
         <ReportsStat :label="t('Booked', 'Reservaron')" :loading="loading">
-          <p class="mt-1.5 font-mono text-[23px] font-semibold text-ink-900" data-cy="recalls-booked">{{ report.totals.booked }} <span class="text-[14px] text-ink-muted">{{ pct(report.totals.booked, report.totals.contacted) }}</span></p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="recalls-booked">{{ report.totals.booked }} <span class="text-[14px] text-ink-muted">{{ pct(report.totals.booked, report.totals.contacted) }}</span></p>
           <p class="text-[12px] text-ink-faint2">{{ t(`${report.totals.came} came · ${report.totals.byReceptionist} by the AI receptionist`, `${report.totals.came} vinieron · ${report.totals.byReceptionist} por la recepcionista IA`) }}</p>
         </ReportsStat>
         <ReportsStat :label="t('Estimated value', 'Valor estimado')" :loading="loading">
-          <p class="mt-1.5 font-mono text-[23px] font-semibold text-ink-900" data-cy="recalls-value">{{ formatEur(report.totals.valueCents) }}</p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="recalls-value">{{ formatEur(report.totals.valueCents) }}</p>
           <p class="text-[12px] text-ink-faint2">{{ t('price of the visits booked', 'precio de las visitas reservadas') }}</p>
         </ReportsStat>
       </div>
@@ -224,14 +224,14 @@ const td = 'px-3 py-2 font-mono text-[13px] text-ink-800'
 
       <ReportsModule class="mt-4" :title="t('Patients', 'Pacientes')" :description="t('Everyone a recall reached. Call whoever replied and did not book.', 'Todos a los que llegó un recall. Llama a quien respondió y no reservó.')" :loading="loading" skeleton="list" :rows="6">
         <div class="mt-2 flex flex-wrap gap-1.5" role="group" :aria-label="t('Status', 'Estado')" data-pdf-skip>
-          <button type="button" class="h-8 rounded-pill border px-3 text-[12.5px] font-semibold touch:h-11" :class="!statusFilter ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-500'" :aria-pressed="!statusFilter" @click="statusFilter = ''">
+          <button type="button" class="h-8 rounded-pill border px-3 text-[12.5px] font-normal touch:h-11" :class="!statusFilter ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-500'" :aria-pressed="!statusFilter" @click="statusFilter = ''">
             {{ t(`All · ${report.rows.length}`, `Todos · ${report.rows.length}`) }}
           </button>
           <button
             v-for="(s, key) in STATUS"
             :key="key"
             type="button"
-            class="h-8 rounded-pill border px-3 text-[12.5px] font-semibold touch:h-11"
+            class="h-8 rounded-pill border px-3 text-[12.5px] font-normal touch:h-11"
             :class="statusFilter === key ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-500'"
             :aria-pressed="statusFilter === key"
             :data-cy="`recalls-filter-${key}`"
@@ -254,7 +254,7 @@ const td = 'px-3 py-2 font-mono text-[13px] text-ink-800'
             </thead>
             <tbody class="divide-y divide-line-divider">
               <tr v-for="r in shownRows" :key="`${r.ruleId}:${r.patientId}`" data-cy="recalls-patient-row" :data-status="r.status">
-                <td class="px-3 py-2 text-[13px]"><NuxtLink :to="`/patients/${r.patientId}`" class="font-medium text-ink-900 hover:text-brand-text">{{ r.name }}</NuxtLink></td>
+                <td class="px-3 py-2 text-[13px]"><NuxtLink :to="`/patients/${r.patientId}`" class="font-normal text-ink-900 hover:text-brand-text">{{ r.name }}</NuxtLink></td>
                 <td class="px-3 py-2 text-[13px] text-ink-700">{{ ruleName(r.ruleId) }}</td>
                 <td class="px-3 py-2 text-[13px] text-ink-muted">{{ when(r.contactedAt) }}</td>
                 <td class="px-3 py-2 text-[13px]">
@@ -262,7 +262,7 @@ const td = 'px-3 py-2 font-mono text-[13px] text-ink-800'
                   <span v-if="r.booking" class="ml-1.5 text-[12.5px] text-ink-muted">{{ t(`for ${when(r.booking.starts_at)}`, `para el ${when(r.booking.starts_at)}`) }}</span>
                 </td>
                 <td class="px-3 py-2 text-right text-[13px]" data-pdf-skip>
-                  <NuxtLink :to="`/inbox?open=${r.patientId}`" class="font-semibold text-brand-text hover:underline">{{ t('Conversation', 'Conversación') }}</NuxtLink>
+                  <NuxtLink :to="`/inbox?open=${r.patientId}`" class="font-normal text-brand-text hover:underline">{{ t('Conversation', 'Conversación') }}</NuxtLink>
                 </td>
               </tr>
             </tbody>

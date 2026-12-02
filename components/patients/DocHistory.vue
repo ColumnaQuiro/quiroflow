@@ -58,7 +58,7 @@ watch(selected, (doc) => {
           v-for="doc in docs"
           :key="doc.id"
           type="button"
-          class="rounded-ctl border px-2.5 py-1 text-[12px] font-medium outline-none focus-visible:shadow-focus touch:min-h-11"
+          class="rounded-ctl border px-2.5 py-1 text-[12px] font-normal outline-none focus-visible:shadow-focus touch:min-h-11"
           :class="doc.id === selectedId ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control text-ink-600 hover:border-brand'"
           :aria-pressed="doc.id === selectedId"
           @click="selectedId = doc.id"
@@ -72,7 +72,7 @@ watch(selected, (doc) => {
           <a
             :href="`/patients/docs/${selected.id}`"
             target="_blank"
-            class="inline-flex items-center gap-1 text-[11.5px] font-medium text-brand-text hover:text-brand-hover"
+            class="inline-flex items-center gap-1 text-[11.5px] font-normal text-brand-text hover:text-brand-hover"
             :title="t('Open the answers in a new tab', 'Abrir las respuestas en una pestaña nueva')"
           >
             {{ t('New tab', 'Pestaña nueva') }}

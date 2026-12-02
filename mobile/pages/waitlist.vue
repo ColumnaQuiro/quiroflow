@@ -193,7 +193,7 @@ const field = 'h-11 rounded-ctl border border-line-control bg-surface px-3 text-
 <template>
   <div class="flex h-full min-h-0 flex-col bg-surface-page" data-cy="waitlist">
     <AppPageHeader :title="t('Waitlist', 'Lista de espera')" back @back="router.back()">
-      <button v-if="allowed" type="button" class="flex h-9 shrink-0 items-center gap-1 rounded-ctl bg-brand px-3 text-[13.5px] font-semibold text-brand-on" data-cy="waitlist-add" @click="openAdd">
+      <button v-if="allowed" type="button" class="flex h-9 shrink-0 items-center gap-1 rounded-ctl bg-brand px-3 text-[13.5px] font-normal text-brand-on" data-cy="waitlist-add" @click="openAdd">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
         {{ t('Add', 'Añadir') }}
       </button>
@@ -204,12 +204,12 @@ const field = 'h-11 rounded-ctl border border-line-control bg-surface px-3 text-
       <div class="mx-auto flex max-w-[760px] flex-col gap-2">
         <button type="button" role="switch" :aria-checked="!onlyActive" class="flex min-h-9 items-center justify-between gap-3 px-1 text-left" data-cy="waitlist-all" @click="onlyActive = !onlyActive">
           <span class="text-[12.5px] text-ink-muted">{{ onlyActive ? t('Waiting or offered a slot', 'Esperando o con hueco ofrecido') : t('Everyone, including past entries', 'Todos, también los anteriores') }}</span>
-          <span class="text-[12.5px] font-semibold text-brand-text">{{ onlyActive ? t('Show all', 'Ver todos') : t('Only active', 'Solo activos') }}</span>
+          <span class="text-[12.5px] font-normal text-brand-text">{{ onlyActive ? t('Show all', 'Ver todos') : t('Only active', 'Solo activos') }}</span>
         </button>
 
         <AppSkeletonList v-if="contextLoading || loading" :rows="4" />
         <p v-else-if="loadError" class="rounded-card border border-danger-border bg-danger-bg px-3.5 py-3 text-[13.5px] text-danger-text">
-          {{ loadError }} <button type="button" class="ml-1 font-semibold underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
+          {{ loadError }} <button type="button" class="ml-1 font-normal underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
         </p>
         <div v-else-if="!rows.length" class="mt-8 px-6 text-center" data-cy="waitlist-empty">
           <p class="text-[14px] text-ink-muted">{{ t('No one on the waitlist.', 'Nadie en la lista de espera.') }}</p>
@@ -217,23 +217,23 @@ const field = 'h-11 rounded-ctl border border-line-control bg-surface px-3 text-
         </div>
         <article v-for="r in rows" :key="r.id" class="flex items-start gap-3 rounded-card border border-line bg-surface px-3.5 py-3 shadow-card" data-cy="waitlist-row">
           <NuxtLink v-if="r.patients" :to="`/patients/${r.patients.id}`" class="min-w-0 flex-1">
-            <span class="block truncate text-[15px] font-semibold text-ink-900">{{ nameOf(r) }}</span>
+            <span class="block truncate text-[15px] font-normal text-ink-900">{{ nameOf(r) }}</span>
             <span v-if="r.source === 'patient'" class="block truncate text-[12px] text-brand-text" data-cy="waitlist-self-added">{{ t('Joined from the app or portal', 'Se apuntó el paciente desde la app o el portal') }}</span>
             <span class="block truncate text-[12.5px] text-ink-muted">{{ r.appointment_types?.name ?? t('Any type', 'Cualquier tipo') }} · {{ r.team_members?.full_name ?? t('Any practitioner', 'Cualquier profesional') }}</span>
             <span v-if="r.status === 'offered'" class="block truncate text-[12.5px] text-brand-text">{{ t('Offered', 'Ofrecida') }} {{ when(r.offered_starts_at) }} · {{ t('expires', 'caduca') }} {{ when(r.offer_expires_at) }}</span>
             <span v-else class="block truncate text-[12px] text-ink-faint">{{ t('Waiting since', 'Esperando desde el') }} {{ since(r.created_at) }}</span>
           </NuxtLink>
-          <span v-else class="min-w-0 flex-1 truncate text-[15px] font-semibold text-ink-900">{{ nameOf(r) }}</span>
+          <span v-else class="min-w-0 flex-1 truncate text-[15px] font-normal text-ink-900">{{ nameOf(r) }}</span>
           <div class="flex shrink-0 flex-col items-end gap-1.5">
-            <span class="rounded-pill px-2 py-0.5 text-[11.5px] font-semibold" :class="STATUS[r.status].cls">{{ t(...STATUS[r.status].label) }}</span>
-            <button v-if="r.status === 'waiting'" type="button" class="flex h-9 items-center px-1 text-[13px] font-medium text-danger-text" data-cy="waitlist-remove" @click="remove(r)">{{ t('Remove', 'Quitar') }}</button>
+            <span class="rounded-pill px-2 py-0.5 text-[11.5px] font-normal" :class="STATUS[r.status].cls">{{ t(...STATUS[r.status].label) }}</span>
+            <button v-if="r.status === 'waiting'" type="button" class="flex h-9 items-center px-1 text-[13px] font-normal text-danger-text" data-cy="waitlist-remove" @click="remove(r)">{{ t('Remove', 'Quitar') }}</button>
           </div>
         </article>
       </div>
     </div>
 
     <div v-if="notice" class="pointer-events-none fixed inset-x-0 bottom-24 z-40 flex justify-center px-4 md:bottom-6" role="status">
-      <span class="rounded-card bg-ink-900 px-4 py-2 text-[13px] font-medium text-surface shadow-popover" data-cy="waitlist-notice">{{ notice }}</span>
+      <span class="rounded-card bg-ink-900 px-4 py-2 text-[13px] font-normal text-surface shadow-popover" data-cy="waitlist-notice">{{ notice }}</span>
     </div>
 
     <div v-if="addOpen" class="fixed inset-0 z-50 flex flex-col justify-end bg-black/40 md:items-center md:justify-center" data-cy="waitlist-add-sheet" @click.self="addOpen = false">
@@ -241,11 +241,11 @@ const field = 'h-11 rounded-ctl border border-line-control bg-surface px-3 text-
         <div class="mx-auto mb-0.5 h-1 w-[38px] shrink-0 rounded-full bg-line-control md:hidden" />
         <p class="text-[17px] font-semibold text-ink-900">{{ t('Add to the waitlist', 'Añadir a la lista de espera') }}</p>
 
-        <div class="flex flex-col gap-1 text-[12.5px] font-medium text-ink-muted">
+        <div class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
           {{ t('Patient', 'Paciente') }}
           <div v-if="picked" class="flex h-11 items-center justify-between rounded-ctl border-[1.5px] border-brand bg-brand-tint px-3">
-            <span class="truncate text-[15px] font-semibold text-ink-900" data-cy="waitlist-picked">{{ picked.first_name }} {{ picked.last_name }}</span>
-            <button type="button" class="text-[13px] font-semibold text-brand-text" @click="picked = null">{{ t('Change', 'Cambiar') }}</button>
+            <span class="truncate text-[15px] font-normal text-ink-900" data-cy="waitlist-picked">{{ picked.first_name }} {{ picked.last_name }}</span>
+            <button type="button" class="text-[13px] font-normal text-brand-text" @click="picked = null">{{ t('Change', 'Cambiar') }}</button>
           </div>
           <template v-else>
             <input v-model="query" type="search" autocomplete="off" :placeholder="t('Search by name…', 'Busca por nombre…')" :class="field" data-cy="waitlist-search" />
@@ -256,14 +256,14 @@ const field = 'h-11 rounded-ctl border border-line-control bg-surface px-3 text-
           </template>
         </div>
 
-        <label class="flex flex-col gap-1 text-[12.5px] font-medium text-ink-muted">
+        <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
           {{ t('Appointment type', 'Tipo de cita') }}
           <select v-model="typeId" :class="field" class="px-2.5" data-cy="waitlist-type">
             <option value="">{{ t('Any type', 'Cualquier tipo') }}</option>
             <option v-for="a in types" :key="a.id" :value="a.id">{{ a.name }}</option>
           </select>
         </label>
-        <label class="flex flex-col gap-1 text-[12.5px] font-medium text-ink-muted">
+        <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
           {{ t('Practitioner', 'Profesional') }}
           <select v-model="practitionerId" :class="field" class="px-2.5" data-cy="waitlist-practitioner">
             <option value="">{{ t('Any practitioner', 'Cualquier profesional') }}</option>

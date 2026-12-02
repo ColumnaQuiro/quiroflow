@@ -38,7 +38,7 @@ async function save() {
 
 <template>
   <div v-if="ctx && !saved && !dismissed" class="rounded-card border border-line bg-surface p-3.5" data-cy="pain-ask">
-    <p class="text-[15px] font-semibold text-ink-900">{{ t('How much pain do you have today?', '¿Cuánto dolor tienes hoy?') }}</p>
+    <p class="text-[15px] font-normal text-ink-900">{{ t('How much pain do you have today?', '¿Cuánto dolor tienes hoy?') }}</p>
     <p class="mt-0.5 text-[12.5px] text-ink-muted">{{ t('0 is no pain at all, 10 the worst you can imagine.', '0 es nada de dolor y 10 el peor que puedas imaginar.') }}</p>
     <div class="mt-3 grid grid-cols-6 gap-1.5" role="radiogroup" :aria-label="t('Pain from 0 to 10', 'Dolor de 0 a 10')">
       <button
@@ -47,7 +47,7 @@ async function save() {
         type="button"
         role="radio"
         :aria-checked="picked === n - 1"
-        class="h-11 rounded-ctl text-[15px] font-semibold"
+        class="h-11 rounded-ctl text-[15px] font-normal"
         :class="picked === n - 1 ? 'bg-brand text-brand-on' : 'border border-line-control bg-surface text-ink-700'"
         :data-cy="`pain-ask-${n - 1}`"
         @click="picked = n - 1"
@@ -60,8 +60,8 @@ async function save() {
     </p>
     <p v-if="error" role="alert" class="mt-2 text-[12.5px] text-danger-text">{{ error }}</p>
     <div class="mt-3 flex gap-2">
-      <button type="button" class="min-h-11 flex-1 rounded-ctl border border-line-control bg-surface text-[14px] font-medium text-ink-700" data-cy="pain-ask-skip" @click="dismissed = true">{{ t('Not now', 'Ahora no') }}</button>
-      <button type="button" class="min-h-11 flex-[2] rounded-ctl bg-brand text-[15px] font-semibold text-brand-on disabled:opacity-60" :disabled="picked === null || busy" data-cy="pain-ask-save" @click="save">
+      <button type="button" class="min-h-11 flex-1 rounded-ctl border border-line-control bg-surface text-[14px] font-normal text-ink-700" data-cy="pain-ask-skip" @click="dismissed = true">{{ t('Not now', 'Ahora no') }}</button>
+      <button type="button" class="min-h-11 flex-[2] rounded-ctl bg-brand text-[15px] font-normal text-brand-on disabled:opacity-60" :disabled="picked === null || busy" data-cy="pain-ask-save" @click="save">
         {{ busy ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}
       </button>
     </div>

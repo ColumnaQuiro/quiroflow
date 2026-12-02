@@ -81,12 +81,12 @@ async function assign() {
     </div>
     <ul class="flex flex-col gap-2.5">
       <li v-for="s in suggestions" :key="s.key" class="flex flex-col gap-1.5" :data-cy="`posture-suggestion-${s.key}`">
-        <p class="text-[13px] text-ink-700"><span class="font-semibold text-ink-900">{{ t(s.finding.en, s.finding.es) }}</span> · <span class="font-mono">{{ num(s.value) }}{{ s.unit === '°' ? '°' : ` ${s.unit}` }}</span></p>
+        <p class="text-[13px] text-ink-700"><span class="font-normal text-ink-900">{{ t(s.finding.en, s.finding.es) }}</span> · <span class="tabular-nums">{{ num(s.value) }}{{ s.unit === '°' ? '°' : ` ${s.unit}` }}</span></p>
         <div class="flex flex-wrap gap-1.5">
           <label
             v-for="slug in s.slugs"
             :key="slug"
-            class="flex h-9 items-center gap-1.5 rounded-pill border px-3 text-[12.5px] font-semibold touch:h-11"
+            class="flex h-9 items-center gap-1.5 rounded-pill border px-3 text-[12.5px] font-normal touch:h-11"
             :class="has.has(slug) ? 'border-line bg-surface-subtle text-ink-muted' : off.has(slug) ? 'border-line-control bg-surface text-ink-700' : 'border-brand bg-brand-tint text-brand-text'"
             :data-cy="`posture-suggestion-exercise-${slug}`"
           >

@@ -34,17 +34,17 @@ const embed = computed(() => videoEmbedUrl(props.videoUrl))
   <article class="flex flex-col gap-4" data-cy="learn-article">
     <img v-if="coverSrc" :src="coverSrc" alt="" class="aspect-[16/9] w-full rounded-card bg-surface-subtle object-cover" data-cy="learn-cover" />
     <div class="flex flex-col gap-1">
-      <p v-if="clinicName || minutes" class="text-[12.5px] font-semibold uppercase tracking-[.04em] text-ink-muted">
+      <p v-if="clinicName || minutes" class="text-[12.5px] font-medium uppercase tracking-[.04em] text-ink-muted">
         {{ [clinicName, minutes ? `${minutes} min` : null].filter(Boolean).join(' · ') }}
       </p>
-      <h1 class="text-[22px] font-bold leading-tight text-ink-900">{{ title }}</h1>
+      <h1 class="text-[22px] font-semibold leading-tight text-ink-900">{{ title }}</h1>
       <p v-if="summary" class="text-[15px] text-ink-500">{{ summary }}</p>
     </div>
     <video v-if="mediaSrc" :src="mediaSrc" controls playsinline preload="metadata" class="max-h-[70vh] w-full rounded-card bg-black object-contain" data-cy="learn-media" />
     <div v-if="embed" class="relative w-full overflow-hidden rounded-card bg-ink-900" style="padding-top: 56.25%">
       <iframe :src="embed" :title="title" class="absolute inset-0 h-full w-full" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin" data-cy="learn-video" />
     </div>
-    <a v-else-if="videoUrl" :href="videoUrl" target="_blank" rel="noopener noreferrer" class="text-[15px] font-semibold text-brand-text underline">Ver el vídeo</a>
+    <a v-else-if="videoUrl" :href="videoUrl" target="_blank" rel="noopener noreferrer" class="text-[15px] font-normal text-brand-text underline">Ver el vídeo</a>
     <LearnBlocks v-if="blocks.length" :blocks="blocks" :images="images" />
     <slot />
   </article>

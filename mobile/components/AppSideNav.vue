@@ -23,7 +23,7 @@ const t = useT()
     <div class="mb-3 flex items-center gap-2.5 px-2 pb-1 short:hidden">
       <img :src="logo || '/logo/quiroflow-mark.svg'" alt="" class="h-7 w-7 shrink-0 rounded-ctlSm object-contain" />
       <div class="min-w-0">
-        <p class="truncate text-[14px] font-semibold text-ink-900">{{ title }}</p>
+        <p class="truncate text-[14px] font-normal text-ink-900">{{ title }}</p>
         <p v-if="subtitle" class="truncate text-[11.5px] text-ink-muted">{{ subtitle }}</p>
       </div>
     </div>
@@ -33,14 +33,14 @@ const t = useT()
       :to="item.to"
       :data-tour="item.tour"
       class="relative flex h-11 items-center gap-2.5 rounded-ctl px-3 text-[14px] short:h-10 short:w-11 short:shrink-0 short:justify-center short:px-0"
-      :class="isActive(item.to) ? 'bg-brand font-semibold text-brand-on' : 'text-ink-700 active:bg-surface'"
+      :class="isActive(item.to) ? 'bg-brand font-normal text-brand-on' : 'text-ink-700 active:bg-surface'"
       :aria-current="isActive(item.to) ? 'page' : undefined"
     >
       <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" :stroke-width="isActive(item.to) ? 1.6 : 1.3" stroke-linejoin="round" aria-hidden="true">
         <path :d="item.icon" />
       </svg>
       <span class="min-w-0 flex-1 truncate short:sr-only">{{ item.label }}</span>
-      <span v-if="item.badge" class="flex h-[20px] min-w-[20px] items-center justify-center rounded-full bg-danger-text px-1.5 text-[11px] font-bold text-danger-on short:absolute short:-right-0.5 short:-top-0.5 short:h-4 short:min-w-4 short:px-1 short:text-[10px]" data-cy="nav-badge">{{ item.badge > 99 ? '99+' : item.badge }}<span class="sr-only">&nbsp;{{ t('unread', 'sin leer') }}</span></span>
+      <span v-if="item.badge" class="flex h-[20px] min-w-[20px] items-center justify-center rounded-full bg-danger-text px-1.5 text-[11px] font-semibold text-danger-on short:absolute short:-right-0.5 short:-top-0.5 short:h-4 short:min-w-4 short:px-1 short:text-[10px]" data-cy="nav-badge">{{ item.badge > 99 ? '99+' : item.badge }}<span class="sr-only">&nbsp;{{ t('unread', 'sin leer') }}</span></span>
     </NuxtLink>
     <div class="flex-1" />
     <slot name="footer" />

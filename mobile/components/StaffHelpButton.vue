@@ -9,7 +9,7 @@ const open = ref(false)
 <template>
   <button
     type="button"
-    class="flex h-9 shrink-0 items-center gap-1.5 rounded-ctl border border-danger-border bg-surface px-2.5 text-[13px] font-semibold text-danger-text active:bg-danger-bg"
+    class="flex h-9 shrink-0 items-center gap-1.5 rounded-ctl border border-danger-border bg-surface px-2.5 text-[13px] font-normal text-danger-text active:bg-danger-bg"
     :aria-label="t('Alert the team', 'Avisar al equipo')"
     data-cy="team-alert-open"
     @click="open = true"

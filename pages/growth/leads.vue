@@ -195,9 +195,9 @@ async function onMovePicked(key: string) {
 <template>
   <header v-if="isPhone" class="flex shrink-0 items-center gap-1.5 border-b border-line bg-surface py-2 pl-4 pr-2" data-test="leads-phone-header">
     <div class="min-w-0 flex-1">
-      <h1 class="text-[18px] font-[640] tracking-tightTitle text-ink-900">{{ t('Leads', 'Leads') }}</h1>
+      <h1 class="text-[18px] font-semibold tracking-tightTitle text-ink-900">{{ t('Leads', 'Leads') }}</h1>
       <p v-if="summary && !showEmpty && !showLoading" class="flex flex-wrap items-center gap-x-2 text-[12px] text-ink-muted2">
-        <span>{{ t(`${summary.openLeads} open`, `${summary.openLeads} abiertos`) }} · <span class="font-mono">{{ summary.estimatedValue }}</span></span>
+        <span>{{ t(`${summary.openLeads} open`, `${summary.openLeads} abiertos`) }} · <span class="tabular-nums">{{ summary.estimatedValue }}</span></span>
         <span v-if="summary.handledByAi" class="flex items-center gap-1"><span class="h-1.5 w-1.5 rounded-full bg-brand" />{{ t(`${summary.handledByAi} with the AI`, `${summary.handledByAi} con la IA`) }}</span>
       </p>
     </div>
@@ -232,7 +232,7 @@ async function onMovePicked(key: string) {
         v-for="opt in (['board', 'table'] as const)"
         :key="opt"
         type="button"
-        class="h-7 rounded-ctlSm px-2.5 text-[12px] font-medium touch:h-[34px]"
+        class="h-7 rounded-ctlSm px-2.5 text-[12px] font-normal touch:h-[34px]"
         :aria-pressed="view === opt"
         :class="view === opt ? 'bg-brand-tint text-brand-text' : 'text-ink-muted hover:text-ink-700'"
         @click="view = opt"
@@ -279,11 +279,11 @@ async function onMovePicked(key: string) {
             :data-test="`leads-stage-${key}`"
             :aria-selected="activePane === key"
             class="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-pill border px-3 text-[13px]"
-            :class="activePane === key ? 'border-brand-tintBorder bg-brand-tint font-semibold text-brand-text' : 'border-line-control bg-surface font-medium text-ink-500'"
+            :class="activePane === key ? 'border-brand-tintBorder bg-brand-tint font-semibold text-brand-text' : 'border-line-control bg-surface font-normal text-ink-500'"
             @click="showPane(key)"
           >
             {{ paneTitle(key) }}
-            <span class="font-mono text-[11px]" :class="activePane === key ? 'text-brand-text' : 'text-ink-faint'">{{ paneCount(key) }}</span>
+            <span class="tabular-nums text-[11px]" :class="activePane === key ? 'text-brand-text' : 'text-ink-faint'">{{ paneCount(key) }}</span>
           </button>
         </div>
       </div>
@@ -326,12 +326,12 @@ async function onMovePicked(key: string) {
               @click="onOpen(row.lead)"
             >
               <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span class="break-words text-[14px] font-semibold text-ink-900">{{ row.lead.name }}</span>
+                <span class="break-words text-[14px] font-normal text-ink-900">{{ row.lead.name }}</span>
                 <span class="truncate text-[12px] text-ink-faint">{{ row.lead.source }} · {{ row.lead.timeInStage }}</span>
               </span>
               <span class="flex shrink-0 flex-col items-end gap-1">
                 <UiPill :tone="row.stageKey === 'booked' || row.stageKey === 'converted' ? 'success' : row.stageKey === 'lost' ? 'danger' : 'neutral'">{{ row.stage }}</UiPill>
-                <span class="font-mono text-[11.5px] text-ink-700">{{ row.lead.value }}</span>
+                <span class="tabular-nums text-[11.5px] text-ink-700">{{ row.lead.value }}</span>
               </span>
             </button>
           </div>
@@ -348,13 +348,13 @@ async function onMovePicked(key: string) {
         >
           <p class="flex justify-between pt-2.5 text-[12px] text-ink-faint">
             <span>{{ t(`${stageCount(column)} leads`, `${stageCount(column)} leads`) }}</span>
-            <span class="font-mono">{{ column.value }}</span>
+            <span class="tabular-nums">{{ column.value }}</span>
           </p>
           <div
             v-if="column.emptyTitle && !column.cards.length"
             class="flex flex-col gap-1 rounded-card border border-dashed border-line-control px-3 py-6 text-center"
           >
-            <span class="text-[12.5px] font-semibold text-ink-muted">{{ column.emptyTitle }}</span>
+            <span class="text-[12.5px] font-normal text-ink-muted">{{ column.emptyTitle }}</span>
             <span class="text-[12px] text-ink-faint">{{ column.emptyDetail }}</span>
           </div>
           <p v-else-if="!column.cards.length" class="rounded-card border border-dashed border-line-control px-3 py-6 text-center text-[12.5px] text-ink-faint">
@@ -443,12 +443,12 @@ async function onMovePicked(key: string) {
       <div v-else class="flex-1 overflow-auto px-4 pb-4 pt-4 sm:px-6">
         <table class="w-full min-w-[640px] border-collapse text-[12px]">
           <thead>
-            <tr class="border-b border-line text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint">
-              <th class="px-2 pb-2 text-left font-[640]">{{ t('Name', 'Nombre') }}</th>
-              <th class="px-2 pb-2 text-left font-[640]">{{ t('Stage', 'Etapa') }}</th>
-              <th class="px-2 pb-2 text-left font-[640]">{{ t('Source', 'Origen') }}</th>
-              <th class="px-2 pb-2 text-left font-[640]">{{ t('Time in stage', 'Tiempo en etapa') }}</th>
-              <th class="px-2 pb-2 text-right font-[640]">{{ t('Value', 'Valor') }}</th>
+            <tr class="border-b border-line text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">
+              <th class="px-2 pb-2 text-left font-normal">{{ t('Name', 'Nombre') }}</th>
+              <th class="px-2 pb-2 text-left font-normal">{{ t('Stage', 'Etapa') }}</th>
+              <th class="px-2 pb-2 text-left font-normal">{{ t('Source', 'Origen') }}</th>
+              <th class="px-2 pb-2 text-left font-normal">{{ t('Time in stage', 'Tiempo en etapa') }}</th>
+              <th class="px-2 pb-2 text-right font-normal">{{ t('Value', 'Valor') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -459,11 +459,11 @@ async function onMovePicked(key: string) {
                 class="cursor-pointer border-b border-line-divider text-ink-700 hover:bg-surface-subtle"
                 @click="onOpen(lead)"
               >
-                <td class="px-2 py-2 font-medium text-ink-900">{{ lead.name }}</td>
+                <td class="px-2 py-2 font-normal text-ink-900">{{ lead.name }}</td>
                 <td class="px-2 py-2">{{ column.title }}</td>
                 <td class="px-2 py-2">{{ lead.source }}</td>
                 <td class="px-2 py-2 text-ink-muted">{{ lead.timeInStage }}</td>
-                <td class="px-2 py-2 text-right font-mono">{{ lead.value }}</td>
+                <td class="px-2 py-2 text-right tabular-nums">{{ lead.value }}</td>
               </tr>
             </template>
           </tbody>

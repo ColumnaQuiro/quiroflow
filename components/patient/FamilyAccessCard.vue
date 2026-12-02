@@ -59,7 +59,7 @@ const name = (first: string, last: string | null) => [first, last].filter(Boolea
           <button
             v-if="p.linkId"
             type="button"
-            class="shrink-0 text-[12.5px] font-semibold text-ink-muted disabled:opacity-50"
+            class="shrink-0 text-[12.5px] font-normal text-ink-muted disabled:opacity-50"
             :disabled="busy === p.linkId"
             :data-cy="`family-stop-${p.firstName}`"
             @click="withdraw(p.linkId)"
@@ -78,7 +78,7 @@ const name = (first: string, last: string | null) => [first, last].filter(Boolea
           </span>
           <button
             type="button"
-            class="shrink-0 text-[12.5px] font-semibold text-danger-text disabled:opacity-50"
+            class="shrink-0 text-[12.5px] font-normal text-danger-text disabled:opacity-50"
             :disabled="busy === m.link_id"
             :data-cy="`family-withdraw-${m.manager_first_name}`"
             @click="withdraw(m.link_id)"

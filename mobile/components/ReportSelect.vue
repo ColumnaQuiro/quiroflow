@@ -10,7 +10,7 @@ const current = computed(() => props.options.find((o) => o.id === model.value)?.
 
 <template>
   <label
-    class="relative flex h-9 shrink-0 items-center gap-1 rounded-ctl border pl-3 pr-2.5 text-[13px] font-semibold"
+    class="relative flex h-9 shrink-0 items-center gap-1 rounded-ctl border pl-3 pr-2.5 text-[13px] font-normal"
     :class="model ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700'"
   >
     <span class="max-w-[11rem] truncate whitespace-nowrap">{{ current }}</span>

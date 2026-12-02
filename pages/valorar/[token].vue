@@ -58,7 +58,7 @@ const low = computed(() => score.value !== null && score.value <= 3)
       <p v-else-if="phase === 'invalid'" class="text-center text-sm text-danger-text" data-cy="satisfaction-invalid">Este enlace no es válido.</p>
 
       <template v-else-if="survey">
-        <p class="text-[12.5px] font-medium text-ink-muted">{{ survey.clinicName }}</p>
+        <p class="text-[12.5px] font-normal text-ink-muted">{{ survey.clinicName }}</p>
         <h1 class="mt-1 text-[19px] font-semibold leading-snug text-ink-900">
           {{ survey.firstName ? `${survey.firstName}, ¿qué` : '¿Qué' }} tal te hemos atendido{{ visitDay ? ` el ${visitDay}` : '' }}?
         </h1>
@@ -84,10 +84,10 @@ const low = computed(() => score.value !== null && score.value <= 3)
         <p v-if="error" role="alert" class="mt-3 text-[12.5px] text-danger-text">{{ error }}</p>
 
         <div v-if="low && !commentSent && !survey.locked" class="mt-5" data-cy="satisfaction-improve">
-          <label for="improve" class="text-[14.5px] font-semibold text-ink-900">Sentimos que no haya ido bien. ¿Qué podemos mejorar?</label>
+          <label for="improve" class="text-[14.5px] font-normal text-ink-900">Sentimos que no haya ido bien. ¿Qué podemos mejorar?</label>
           <textarea id="improve" v-model="comment" rows="4" maxlength="2000" class="mt-2 w-full resize-none rounded-ctl border border-line-control bg-surface px-3 py-2 text-[14.5px] text-ink-900" data-cy="satisfaction-comment" />
           <p class="mt-1 text-[12px] text-ink-muted">Lo lee directamente la dirección de la clínica. Es opcional.</p>
-          <button type="button" class="mt-3 flex min-h-11 w-full items-center justify-center rounded-ctl bg-brand text-[15px] font-semibold text-brand-on disabled:opacity-60" :disabled="busy || !comment.trim()" data-cy="satisfaction-send" @click="send({ comment })">
+          <button type="button" class="mt-3 flex min-h-11 w-full items-center justify-center rounded-ctl bg-brand text-[15px] font-normal text-brand-on disabled:opacity-60" :disabled="busy || !comment.trim()" data-cy="satisfaction-send" @click="send({ comment })">
             {{ busy ? 'Enviando…' : 'Enviar' }}
           </button>
         </div>
@@ -97,7 +97,7 @@ const low = computed(() => score.value !== null && score.value <= 3)
           <p class="text-[14.5px] text-ink-700">¡Nos alegra mucho! Gracias por tu valoración.</p>
           <template v-if="reviewUrl">
             <p class="mt-2 text-[13.5px] text-ink-muted">Si te apetece, una reseña en Google ayuda a que otras personas nos encuentren.</p>
-            <a :href="reviewUrl" class="mt-3 flex min-h-11 w-full items-center justify-center rounded-ctl bg-brand text-[15px] font-semibold text-brand-on" data-cy="satisfaction-review">Dejar reseña en Google</a>
+            <a :href="reviewUrl" class="mt-3 flex min-h-11 w-full items-center justify-center rounded-ctl bg-brand text-[15px] font-normal text-brand-on" data-cy="satisfaction-review">Dejar reseña en Google</a>
           </template>
         </div>
       </template>

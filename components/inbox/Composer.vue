@@ -222,7 +222,7 @@ function recordingLabel(secs: number) {
     <button
       type="button"
       data-cy="thread-send"
-      class="ml-auto h-9 touch:h-11 shrink-0 rounded-ctl bg-brand sm:ml-0 px-4 text-[14px] font-bold text-surface hover:bg-brand-hover disabled:opacity-50"
+      class="ml-auto h-9 touch:h-11 shrink-0 rounded-ctl bg-brand sm:ml-0 px-4 text-[14px] font-semibold text-surface hover:bg-brand-hover disabled:opacity-50"
       :disabled="sending || !text.trim() || disabled || overBy > 0"
       :aria-label="sending ? t('Sending…', 'Enviando…') : undefined"
       @click="submit"
@@ -237,7 +237,7 @@ function recordingLabel(secs: number) {
       data-cy="composer-count"
     >
       <template v-if="overBy > 0">{{ t(`Too long for ${limit.name}: remove ${overBy} characters, or send it in two messages.`, `Demasiado largo para ${limit.name}: quita ${overBy} caracteres o envíalo en dos mensajes.`) }}</template>
-      <span class="font-mono" :class="overBy > 0 ? 'ml-1' : ''">{{ length }} / {{ limit.max }}</span>
+      <span class="tabular-nums" :class="overBy > 0 ? 'ml-1' : ''">{{ length }} / {{ limit.max }}</span>
     </p>
   </div>
 </template>

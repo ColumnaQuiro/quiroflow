@@ -24,7 +24,7 @@ export const tokens = {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['"Instrument Sans"', '"Instrument Sans Fallback"', '"Instrument Sans Fallback Roboto"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        sans: ['"Inter"', '"Inter Fallback"', '"Inter Fallback Roboto"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
         mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
       colors: {

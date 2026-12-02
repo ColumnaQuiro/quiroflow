@@ -140,7 +140,7 @@ function downloadCsv() {
 }
 
 const pdfRoot = ref<HTMLElement | null>(null)
-const th = 'px-3 py-2 text-left text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted'
+const th = 'px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted'
 const td = 'px-3 py-2 text-[13px] text-ink-700 whitespace-nowrap'
 const KINDS = ['full', 'simplified', 'rectificativa'] as const
 </script>
@@ -162,22 +162,22 @@ const KINDS = ['full', 'simplified', 'rectificativa'] as const
 
       <p v-if="failed" class="mt-4 rounded-card border border-danger-border bg-danger-bg px-4 py-3 text-[13.5px] text-danger-text">
         {{ t('The report could not be loaded.', 'No se ha podido cargar el informe.') }}
-        <button type="button" class="ml-2 font-semibold underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
+        <button type="button" class="ml-2 font-normal underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
       </p>
 
       <div class="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <ReportsStat :label="t('Facturas', 'Facturas')" :loading="loading">
-          <p class="mt-1.5 font-mono text-[23px] font-semibold text-ink-900" data-cy="facturas-count">{{ summary.total.count }}</p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="facturas-count">{{ summary.total.count }}</p>
           <p v-if="kindCount('rectificativa')" class="text-[12px] text-ink-faint2">{{ t(`${kindCount('rectificativa')} corrective`, `${kindCount('rectificativa')} rectificativas`) }}</p>
         </ReportsStat>
         <ReportsStat :label="t('Tax base', 'Base imponible')" :loading="loading">
-          <p class="mt-1.5 font-mono text-[23px] font-semibold text-ink-900" data-cy="facturas-base">{{ formatEur(summary.total.baseCents) }}</p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="facturas-base">{{ formatEur(summary.total.baseCents) }}</p>
         </ReportsStat>
         <ReportsStat :label="t('IVA', 'IVA')" :loading="loading">
-          <p class="mt-1.5 font-mono text-[23px] font-semibold text-ink-900" data-cy="facturas-iva">{{ formatEur(summary.total.cuotaCents) }}</p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="facturas-iva">{{ formatEur(summary.total.cuotaCents) }}</p>
         </ReportsStat>
         <ReportsStat :label="t('Total', 'Total')" :loading="loading">
-          <p class="mt-1.5 font-mono text-[23px] font-semibold text-ink-900" data-cy="facturas-total">{{ formatEur(summary.total.totalCents) }}</p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="facturas-total">{{ formatEur(summary.total.totalCents) }}</p>
           <p class="text-[12px] text-ink-faint2">{{ t('net of corrective facturas', 'descontadas las rectificativas') }}</p>
         </ReportsStat>
       </div>
@@ -211,7 +211,7 @@ const KINDS = ['full', 'simplified', 'rectificativa'] as const
         <div class="mt-2 flex flex-wrap items-center gap-1.5" data-pdf-skip>
           <button
             type="button"
-            class="h-8 rounded-pill border px-3 text-[12.5px] font-semibold touch:h-11"
+            class="h-8 rounded-pill border px-3 text-[12.5px] font-normal touch:h-11"
             :class="!kind ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-500'"
             :aria-pressed="!kind"
             @click="kind = ''"
@@ -222,7 +222,7 @@ const KINDS = ['full', 'simplified', 'rectificativa'] as const
             <button
               v-if="kindCount(k)"
               type="button"
-              class="h-8 rounded-pill border px-3 text-[12.5px] font-semibold touch:h-11"
+              class="h-8 rounded-pill border px-3 text-[12.5px] font-normal touch:h-11"
               :class="kind === k ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-500'"
               :aria-pressed="kind === k"
               :data-cy="`facturas-kind-${k}`"
@@ -258,11 +258,11 @@ const KINDS = ['full', 'simplified', 'rectificativa'] as const
             </thead>
             <tbody class="divide-y divide-line-divider">
               <tr v-for="r in filtered" :key="r.id" data-cy="facturas-row" :data-kind="r.kind">
-                <td :class="td" class="font-mono">{{ r.number }}</td>
-                <td :class="td" class="font-mono text-[12.5px]">{{ dateOf(r.issued_at) }}</td>
+                <td :class="td" class="tabular-nums">{{ r.number }}</td>
+                <td :class="td" class="tabular-nums text-[12.5px]">{{ dateOf(r.issued_at) }}</td>
                 <td :class="td">
                   {{ KIND_LABEL[r.kind] ?? KIND_ES[r.kind] ?? r.kind }}
-                  <span v-if="r.rectifies_factura_id && numberById.get(r.rectifies_factura_id)" class="font-mono text-[12.5px] text-ink-muted"> · {{ numberById.get(r.rectifies_factura_id) }}</span>
+                  <span v-if="r.rectifies_factura_id && numberById.get(r.rectifies_factura_id)" class="tabular-nums text-[12.5px] text-ink-muted"> · {{ numberById.get(r.rectifies_factura_id) }}</span>
                   <!-- Annulled with a registro de anulación: on the series, in no total. -->
                   <UiPill v-if="r.annulled_at" data-cy="facturas-row-annulled" class="ml-1">{{ t('annulled', 'anulada') }}</UiPill>
                 </td>
@@ -271,12 +271,12 @@ const KINDS = ['full', 'simplified', 'rectificativa'] as const
                   max-width, so the name was clipped mid-letter instead. -->
                   <NuxtLink :to="`/patients/${r.patient_id}?tab=billing`" class="block max-w-[220px] truncate hover:underline" :title="recipientOf(r) || undefined">{{ recipientOf(r) || '—' }}</NuxtLink>
                 </td>
-                <td :class="td" class="font-mono">{{ nifOf(r) }}</td>
-                <td :class="[td, r.annulled_at && 'line-through text-ink-faint']" class="font-mono">{{ formatEur(r.tax_base_cents ?? r.amount_cents) }}</td>
-                <td :class="[td, r.annulled_at && 'line-through text-ink-faint']" class="font-mono">{{ formatEur(r.tax_amount_cents ?? 0) }} <span class="text-ink-muted">{{ rateOf(r) }}</span></td>
-                <td :class="[td, r.annulled_at ? 'line-through text-ink-faint' : 'text-ink-900']" class="font-mono font-semibold">{{ formatEur(r.amount_cents) }}</td>
+                <td :class="td" class="tabular-nums">{{ nifOf(r) }}</td>
+                <td :class="[td, r.annulled_at && 'line-through text-ink-faint']" class="tabular-nums">{{ formatEur(r.tax_base_cents ?? r.amount_cents) }}</td>
+                <td :class="[td, r.annulled_at && 'line-through text-ink-faint']" class="tabular-nums">{{ formatEur(r.tax_amount_cents ?? 0) }} <span class="text-ink-muted">{{ rateOf(r) }}</span></td>
+                <td :class="[td, r.annulled_at ? 'line-through text-ink-faint' : 'text-ink-900']" class="tabular-nums font-normal">{{ formatEur(r.amount_cents) }}</td>
                 <td :class="td" data-pdf-skip>
-                  <a :href="`/api/facturas/${r.id}/pdf`" target="_blank" rel="noopener" class="text-[12.5px] font-medium text-brand-text hover:underline">PDF</a>
+                  <a :href="`/api/facturas/${r.id}/pdf`" target="_blank" rel="noopener" class="text-[12.5px] font-normal text-brand-text hover:underline">PDF</a>
                 </td>
               </tr>
             </tbody>

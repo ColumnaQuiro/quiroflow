@@ -305,13 +305,13 @@ const perPractitioner = computed(() =>
     .sort((a, b) => b.count - a.count),
 )
 
-const chip = (on: boolean) => ['flex h-9 shrink-0 items-center rounded-ctl border px-3.5 text-[13px] font-semibold', on ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700']
+const chip = (on: boolean) => ['flex h-9 shrink-0 items-center rounded-ctl border px-3.5 text-[13px] font-normal', on ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700']
 </script>
 
 <template>
   <ReportScreen :title="t('Data Exports', 'Exportaciones de datos')" path="/reports/data-exports" :description="t('Export patient data, or find gaps in patient records worth chasing down', 'Exporta datos de pacientes o encuentra huecos en los registros que merezca la pena resolver')">
     <template #filters>
-      <span class="shrink-0 pl-1 text-[12px] font-medium text-ink-muted">{{ t('Created', 'Creados') }}</span>
+      <span class="shrink-0 pl-1 text-[12px] font-normal text-ink-muted">{{ t('Created', 'Creados') }}</span>
       <button type="button" :class="chip(!dateRange)" :aria-pressed="!dateRange" data-cy="report-data-exports-all-time" @click="dateRange = null">{{ t('All time', 'Todo el tiempo') }}</button>
       <!-- Until a range is chosen the picker would show a preset that is not applied, so it appears only once one is. -->
       <ReportRangePicker v-if="dateRange" v-model="rangeModel" />
@@ -320,7 +320,7 @@ const chip = (on: boolean) => ['flex h-9 shrink-0 items-center rounded-ctl borde
 
     <p v-if="failed" class="rounded-card border border-danger-border bg-danger-bg px-3.5 py-3 text-[13.5px] text-danger-text" role="alert">
       {{ t('The report could not be loaded.', 'No se ha podido cargar el informe.') }}
-      <button type="button" class="ml-1 font-semibold underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
+      <button type="button" class="ml-1 font-normal underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
     </p>
     <div v-if="shareNote" class="flex items-center gap-3 rounded-card border border-line bg-surface px-3.5 py-2.5 text-[13.5px] text-ink-700" role="status" data-cy="report-data-exports-share-note">
       <span class="min-w-0 flex-1">{{ shareNote }}</span>
@@ -363,7 +363,7 @@ const chip = (on: boolean) => ['flex h-9 shrink-0 items-center rounded-ctl borde
           :subtitle="`${exp.filterSummary} · ${new Date(exp.generatedAt).toLocaleString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`"
         >
           <template #trailing>
-            <button type="button" class="flex h-11 shrink-0 items-center rounded-ctl border border-line-control px-3 text-[12.5px] font-semibold text-brand-text" @click="reshare(exp)">{{ t('Share CSV', 'Compartir CSV') }}</button>
+            <button type="button" class="flex h-11 shrink-0 items-center rounded-ctl border border-line-control px-3 text-[12.5px] font-normal text-brand-text" @click="reshare(exp)">{{ t('Share CSV', 'Compartir CSV') }}</button>
           </template>
         </ReportRow>
       </ul>

@@ -58,7 +58,7 @@ function flip() {
     >
       <span class="absolute left-[3px] top-[3px] h-5 w-5 rounded-full bg-surface shadow-card transition-transform" :class="on ? 'translate-x-[18px]' : 'translate-x-0'" />
     </button>
-    <span :id="`${id}-label`" class="whitespace-nowrap text-[12.5px] font-semibold" :class="on ? 'text-success-text' : 'text-ink-muted'" data-test="enabled-label">{{ text }}</span>
+    <span :id="`${id}-label`" class="whitespace-nowrap text-[12.5px] font-normal" :class="on ? 'text-success-text' : 'text-ink-muted'" data-test="enabled-label">{{ text }}</span>
     <span v-if="disabled && reason" :id="`${id}-reason`" class="sr-only">{{ reason }}</span>
   </span>
 </template>

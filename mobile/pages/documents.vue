@@ -24,7 +24,7 @@ const { documents, loading, loadError, reload, busyId, open } = usePatientDocume
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M4 2h5l3 3v9H4zM9 2v3.2h3" /></svg>
           </span>
           <div class="min-w-0 flex-1">
-            <p class="truncate text-[13.5px] font-medium text-ink-900">{{ file.file_name }}</p>
+            <p class="truncate text-[13.5px] font-normal text-ink-900">{{ file.file_name }}</p>
             <p class="text-[12px] text-ink-faint">
               {{ new Date(file.created_at).toLocaleDateString(locale) }}
               <template v-if="fileSizeLabel(file.size_bytes)"> &middot; {{ fileSizeLabel(file.size_bytes) }}</template>
@@ -32,7 +32,7 @@ const { documents, loading, loadError, reload, busyId, open } = usePatientDocume
           </div>
           <button
             type="button"
-            class="shrink-0 rounded-ctlSm border border-line-control px-2.5 py-1.5 text-[12px] font-medium text-ink-600 disabled:opacity-50"
+            class="shrink-0 rounded-ctlSm border border-line-control px-2.5 py-1.5 text-[12px] font-normal text-ink-600 disabled:opacity-50"
             :disabled="busyId === file.id"
             @click="open(file)"
           >

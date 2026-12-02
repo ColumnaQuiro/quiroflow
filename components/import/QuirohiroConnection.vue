@@ -91,22 +91,22 @@ async function disconnect() {
         {{ t(`Connected to ${connection!.locationName || connection!.locationId}.`, `Conectado a ${connection!.locationName || connection!.locationId}.`) }}
       </p>
       <div>
-        <label :for="`${fieldId}-location`" class="block text-sm font-medium text-ink-700">{{ t('QuiroHiro address', 'Dirección de QuiroHiro') }}</label>
+        <label :for="`${fieldId}-location`" class="block text-sm font-normal text-ink-700">{{ t('QuiroHiro address', 'Dirección de QuiroHiro') }}</label>
         <input :id="`${fieldId}-location`" v-model="location" type="text" placeholder="https://app.quirohiro.io/v2/location/…" data-cy="qh-location"
           class="mt-1 w-full rounded-md border border-line-control bg-surface px-3 py-2 text-sm text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand" />
         <p class="mt-1 text-xs text-ink-muted2">{{ t('Paste the address of any QuiroHiro page you are signed in to; only the clinic\'s id is kept.', 'Pega la dirección de cualquier página de QuiroHiro en la que hayas iniciado sesión; solo se guarda el identificador de la clínica.') }}</p>
       </div>
       <div>
-        <label :for="`${fieldId}-token`" class="block text-sm font-medium text-ink-700">{{ t('Private Integration token', 'Token de la integración privada') }}</label>
+        <label :for="`${fieldId}-token`" class="block text-sm font-normal text-ink-700">{{ t('Private Integration token', 'Token de la integración privada') }}</label>
         <input :id="`${fieldId}-token`" v-model="token" type="password" autocomplete="off" data-cy="qh-token"
           :placeholder="connection?.hasToken ? '••••••••••••' : 'pit-…'"
           class="mt-1 w-full rounded-md border border-line-control bg-surface px-3 py-2 text-sm text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand" />
       </div>
       <div class="flex flex-wrap items-center gap-3">
-        <button type="submit" class="rounded-md bg-brand px-4 py-2 text-sm font-medium text-brand-on hover:bg-brand-hover disabled:opacity-50" :disabled="saving" data-cy="qh-save">
+        <button type="submit" class="rounded-md bg-brand px-4 py-2 text-sm font-normal text-brand-on hover:bg-brand-hover disabled:opacity-50" :disabled="saving" data-cy="qh-save">
           {{ saving ? t('Checking…', 'Comprobando…') : t('Save and test', 'Guardar y probar') }}
         </button>
-        <button v-if="connection?.hasToken" type="button" class="text-sm font-medium text-danger-text hover:underline" :disabled="saving" @click="disconnecting = true">
+        <button v-if="connection?.hasToken" type="button" class="text-sm font-normal text-danger-text hover:underline" :disabled="saving" @click="disconnecting = true">
           {{ t('Disconnect', 'Desconectar') }}
         </button>
       </div>

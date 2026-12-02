@@ -187,7 +187,7 @@ const sections = computed(() => [
   <div class="min-h-screen bg-surface-page">
     <div class="mx-auto max-w-[760px] px-4 py-12 sm:px-6 sm:py-16">
       <div class="flex items-center justify-between gap-4">
-        <NuxtLink to="/" class="text-[13px] font-medium text-brand-text hover:text-brand-hover">&larr; QuiroFlow</NuxtLink>
+        <NuxtLink to="/" class="text-[13px] font-normal text-brand-text hover:text-brand-hover">&larr; QuiroFlow</NuxtLink>
         <AuthLangToggle />
       </div>
 
@@ -229,7 +229,7 @@ const sections = computed(() => [
           <ul class="mt-3 divide-y divide-line overflow-hidden rounded-card border border-line bg-surface" data-cy="subprocessors">
             <li v-for="p in LEGAL_SUBPROCESSORS" :key="p.name" class="px-4 py-3">
               <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-                <span class="font-semibold text-ink-900">{{ p.name }}</span>
+                <span class="font-normal text-ink-900">{{ p.name }}</span>
                 <span class="text-[12.5px] text-ink-muted">{{ p.location[lang] }}</span>
               </div>
               <p class="mt-0.5">{{ p.purpose[lang] }}</p>

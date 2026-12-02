@@ -213,7 +213,7 @@ function resetView() {
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
         </span>
         <div class="min-w-0 flex-1">
-          <h2 id="calendar-settings-title" class="text-[17px] font-[650] tracking-tightTitle text-ink-900 md:text-[19px]">{{ t('Calendar settings', 'Ajustes del calendario') }}</h2>
+          <h2 id="calendar-settings-title" class="text-[17px] font-semibold tracking-tightTitle text-ink-900 md:text-[19px]">{{ t('Calendar settings', 'Ajustes del calendario') }}</h2>
           <p id="calendar-settings-sub" class="mt-0.5 text-[12px] leading-snug text-ink-muted">
             {{ t('Your view is only yours: the front desk and each chiropractor have their own. The clinic settings change it for everyone.', 'Tu vista la ves solo tú: recepción y cada quiropráctico tienen la suya. Lo de la clínica cambia para todos.') }}
           </p>
@@ -228,15 +228,15 @@ function resetView() {
         <section class="flex min-w-0 flex-col gap-2.5 border-b border-line px-4 py-4 md:px-[22px] lg:overflow-y-auto lg:border-b-0 lg:border-r" aria-labelledby="calendar-settings-avisos" data-cy="calendar-view-settings">
           <div>
             <div class="flex items-center gap-2">
-              <h3 id="calendar-settings-avisos" class="text-[14px] font-[650] text-ink-900">{{ t('Flags on a visit', 'Avisos en la cita') }}</h3>
-              <span class="rounded-pill bg-chip-bg px-[7px] py-[2px] text-[10.5px] font-semibold text-chip-text">{{ t('Your view', 'Tu vista') }}</span>
+              <h3 id="calendar-settings-avisos" class="text-[14px] font-semibold text-ink-900">{{ t('Flags on a visit', 'Avisos en la cita') }}</h3>
+              <span class="rounded-pill bg-chip-bg px-[7px] py-[2px] text-[10.5px] font-normal text-chip-text">{{ t('Your view', 'Tu vista') }}</span>
             </div>
             <p class="mt-0.5 text-[12px] leading-snug text-ink-muted">{{ t('Switch off what you do not want on the calendar; the visit itself still shows it. Drag the ones below to put them in order.', 'Apaga lo que no quieras ver en el calendario; al abrir la cita sigue saliendo. Arrastra los de abajo para ordenarlos.') }}</p>
           </div>
 
           <div class="flex flex-col gap-2 rounded-card bg-surface-subtle px-3 pb-3 pt-2.5" data-cy="calendar-settings-preview">
             <div class="flex items-baseline gap-2">
-              <span class="flex-1 text-[10.5px] font-[650] uppercase tracking-[.07em] text-ink-muted">{{ t(`How it looks · ${currentSize.label}`, `Así se ve · ${currentSize.label}`) }}</span>
+              <span class="flex-1 text-[10.5px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t(`How it looks · ${currentSize.label}`, `Así se ve · ${currentSize.label}`) }}</span>
               <span class="text-[11px] text-ink-faint">{{ t('Changes with "Visit size"', 'Cambia con «Tamaño de las citas»') }}</span>
             </div>
             <!-- The grid's own block, with invented patients: what it draws
@@ -250,14 +250,14 @@ function resetView() {
           </div>
 
           <div class="mt-1 flex items-center px-2">
-            <span class="flex-1 text-[10.5px] font-[650] uppercase tracking-[.07em] text-ink-muted">{{ t('Main flags', 'Principales') }}</span>
-            <span class="w-16 text-center text-[10.5px] font-[650] uppercase tracking-[.07em] text-ink-muted">{{ markHeader }}</span>
+            <span class="flex-1 text-[10.5px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Main flags', 'Principales') }}</span>
+            <span class="w-16 text-center text-[10.5px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ markHeader }}</span>
             <span class="w-7" aria-hidden="true" />
           </div>
           <ul class="rounded-card border border-line p-1" data-cy="calendar-avisos-always" :aria-label="t('Main flags', 'Principales')">
             <li v-for="a in marks" :key="a.key" class="flex h-9 items-center gap-2 px-2 text-[13px] touch:h-11" :data-cy="`calendar-mark-row-${a.key}`">
               <span class="w-3" aria-hidden="true" />
-              <span class="min-w-0 flex-1 truncate font-medium" :class="modelValue.marks[a.key] ? 'text-ink-700' : 'text-ink-muted'">{{ a.label }}</span>
+              <span class="min-w-0 flex-1 truncate font-normal" :class="modelValue.marks[a.key] ? 'text-ink-700' : 'text-ink-muted'">{{ a.label }}</span>
               <span class="flex w-16 justify-center transition-opacity" :class="modelValue.marks[a.key] ? '' : 'opacity-40'" aria-hidden="true">
                 <template v-if="compact && a.key !== 'redFlag'">
                   <span
@@ -266,7 +266,7 @@ function resetView() {
                   />
                 </template>
                 <CalendarAlertChip v-else-if="a.key === 'owes'" kind="owes" text="30,00 €" :size="16" :label="a.label" />
-                <span v-else-if="a.key === 'stage'" class="inline-flex items-center gap-1 rounded-full p-[2px] text-[11px] font-semibold" :class="STAGE_TONE_CLASS[STAGE_TONE.checkout]" :title="stageLabel('checkout')"><CalendarStageIcon stage="checkout" /></span>
+                <span v-else-if="a.key === 'stage'" class="inline-flex items-center gap-1 rounded-full p-[2px] text-[11px] font-normal" :class="STAGE_TONE_CLASS[STAGE_TONE.checkout]" :title="stageLabel('checkout')"><CalendarStageIcon stage="checkout" /></span>
                 <CalendarAlertChip v-else-if="a.key === 'bono'" kind="bono" text="5/10" :size="16" :label="a.label" />
                 <CalendarAlertChip v-else kind="redFlag" :size="16" :label="a.label" />
               </span>
@@ -287,8 +287,8 @@ function resetView() {
           </ul>
 
           <div class="mt-1 flex items-center px-2">
-            <span class="flex-1 text-[10.5px] font-[650] uppercase tracking-[.07em] text-ink-muted">{{ optionalTitle }}</span>
-            <span class="w-16 text-center text-[10.5px] font-[650] uppercase tracking-[.07em] text-ink-muted">{{ markHeader }}</span>
+            <span class="flex-1 text-[10.5px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ optionalTitle }}</span>
+            <span class="w-16 text-center text-[10.5px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ markHeader }}</span>
             <span class="w-7" aria-hidden="true" />
           </div>
           <ul ref="list" class="rounded-card border border-line p-1" data-cy="calendar-avisos-optional" :aria-label="optionalTitle">
@@ -314,7 +314,7 @@ function resetView() {
               >
                 <svg width="8" height="14" viewBox="0 0 8 14" fill="currentColor" aria-hidden="true"><circle cx="2" cy="2" r="1.2" /><circle cx="6" cy="2" r="1.2" /><circle cx="2" cy="7" r="1.2" /><circle cx="6" cy="7" r="1.2" /><circle cx="2" cy="12" r="1.2" /><circle cx="6" cy="12" r="1.2" /></svg>
               </button>
-              <span class="min-w-0 flex-1 truncate font-medium" :class="modelValue.avisos[k] ? 'text-ink-700' : 'text-ink-muted'">{{ avisoLabel[k] }}</span>
+              <span class="min-w-0 flex-1 truncate font-normal" :class="modelValue.avisos[k] ? 'text-ink-700' : 'text-ink-muted'">{{ avisoLabel[k] }}</span>
               <span class="flex w-16 justify-center transition-opacity" :class="modelValue.avisos[k] ? '' : 'opacity-40'" aria-hidden="true">
                 <template v-if="compact">
                   <span class="h-1 w-5 rounded-sm" :class="k === 'forms' ? 'bg-warning-text' : k === 'noNext' ? 'bg-ink-500' : 'bg-warning-accent'" />
@@ -345,8 +345,8 @@ function resetView() {
         <section class="flex min-w-0 flex-col border-b border-line px-4 md:px-[22px] lg:overflow-y-auto lg:border-b-0" :class="showClinic ? 'lg:border-r' : ''" aria-labelledby="calendar-settings-calendar">
           <div class="flex flex-col gap-1 border-b border-line-divider py-4">
             <div class="mb-1 flex items-center gap-2">
-              <h3 id="calendar-settings-calendar" class="text-[14px] font-[650] text-ink-900">{{ t('Calendar', 'Calendario') }}</h3>
-              <span class="rounded-pill bg-chip-bg px-[7px] py-[2px] text-[10.5px] font-semibold text-chip-text">{{ t('Your view', 'Tu vista') }}</span>
+              <h3 id="calendar-settings-calendar" class="text-[14px] font-semibold text-ink-900">{{ t('Calendar', 'Calendario') }}</h3>
+              <span class="rounded-pill bg-chip-bg px-[7px] py-[2px] text-[10.5px] font-normal text-chip-text">{{ t('Your view', 'Tu vista') }}</span>
             </div>
 
             <div class="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -356,7 +356,7 @@ function resetView() {
                   v-for="s in sizes"
                   :key="s.key"
                   type="button"
-                  class="h-7 rounded-ctlSm px-2.5 text-[12px] font-medium touch:h-10"
+                  class="h-7 rounded-ctlSm px-2.5 text-[12px] font-normal touch:h-10"
                   :class="modelValue.size === s.key ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted hover:text-ink-700'"
                   :aria-pressed="modelValue.size === s.key"
                   :data-cy="`calendar-size-${s.key}`"
@@ -375,7 +375,7 @@ function resetView() {
                   v-for="m in stackModes"
                   :key="m.key"
                   type="button"
-                  class="flex h-7 items-center gap-1.5 rounded-ctlSm px-2.5 text-[12px] font-medium touch:h-10"
+                  class="flex h-7 items-center gap-1.5 rounded-ctlSm px-2.5 text-[12px] font-normal touch:h-10"
                   :class="stackMode === m.key ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted hover:text-ink-700'"
                   :aria-pressed="stackMode === m.key"
                   :data-cy="`stack-mode-${m.key}`"
@@ -404,7 +404,7 @@ function resetView() {
           </div>
 
           <div class="flex flex-col gap-0.5 border-b border-line-divider py-4">
-            <h3 class="mb-1 text-[13.5px] font-[650] text-ink-900">{{ t('Show', 'Mostrar') }}</h3>
+            <h3 class="mb-1 text-[13.5px] font-semibold text-ink-900">{{ t('Show', 'Mostrar') }}</h3>
             <button
               v-for="toggle in toggles"
               :key="toggle.key"
@@ -424,8 +424,8 @@ function resetView() {
 
           <div class="flex flex-col gap-0.5 py-4">
             <div class="mb-1 flex items-center gap-2">
-              <h3 class="text-[13.5px] font-[650] text-ink-900">{{ t('Month strip and counts', 'Franja del mes y contadores') }}</h3>
-              <span class="rounded-pill bg-chip-bg px-[7px] py-[2px] text-[10.5px] font-semibold text-chip-text">{{ t('Your view', 'Tu vista') }}</span>
+              <h3 class="text-[13.5px] font-semibold text-ink-900">{{ t('Month strip and counts', 'Franja del mes y contadores') }}</h3>
+              <span class="rounded-pill bg-chip-bg px-[7px] py-[2px] text-[10.5px] font-normal text-chip-text">{{ t('Your view', 'Tu vista') }}</span>
             </div>
             <button
               type="button"
@@ -447,7 +447,7 @@ function resetView() {
                 :key="c.key"
                 type="button"
                 :aria-pressed="c.on"
-                class="flex h-[26px] items-center rounded-pill border px-2.5 text-[12px] font-medium touch:h-10"
+                class="flex h-[26px] items-center rounded-pill border px-2.5 text-[12px] font-normal touch:h-10"
                 :class="c.on ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-600 hover:bg-surface-subtle'"
                 :data-cy="`calendar-count-${c.key}`"
                 @click="toggleCount(c.key)"
@@ -462,7 +462,7 @@ function resetView() {
         <section v-if="showClinic" class="flex min-w-0 flex-col bg-surface-subtle/50 px-4 py-4 md:px-[22px] lg:overflow-y-auto" aria-labelledby="calendar-settings-clinic" data-cy="calendar-clinic-settings">
           <div class="flex items-center gap-2">
             <svg class="text-ink-muted" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
-            <h3 id="calendar-settings-clinic" class="text-[14px] font-[650] text-ink-900">{{ t('Clinic settings', 'De la clínica') }}</h3>
+            <h3 id="calendar-settings-clinic" class="text-[14px] font-semibold text-ink-900">{{ t('Clinic settings', 'De la clínica') }}</h3>
           </div>
           <p class="mb-4 mt-0.5 text-[12px] leading-snug text-ink-muted">{{ t('Changes it for the whole team. Only owners and whoever has the permission see this.', 'Cambia para todo el equipo. Solo lo ven los dueños y quien tenga permiso.') }}</p>
           <CalendarClinicSettingsFields @saving="(v: boolean) => (clinicSaving = v)" />
@@ -470,10 +470,10 @@ function resetView() {
       </div>
 
       <footer class="flex shrink-0 items-center gap-3 border-t border-line px-4 py-3 md:px-7">
-        <button type="button" class="text-[12.5px] font-semibold text-brand-text hover:underline" data-cy="calendar-view-reset" @click="resetView">{{ t('Reset your view', 'Volver a la vista de siempre') }}</button>
+        <button type="button" class="text-[12.5px] font-normal text-brand-text hover:underline" data-cy="calendar-view-reset" @click="resetView">{{ t('Reset your view', 'Volver a la vista de siempre') }}</button>
         <span class="grow" />
         <span class="text-[12px] text-ink-faint" aria-live="polite">{{ clinicSaving ? t('Saving…', 'Guardando…') : t('Saved as you go', 'Se guarda solo') }}</span>
-        <button type="button" class="flex h-9 items-center rounded-ctl bg-brand px-4 text-[13.5px] font-bold text-brand-on hover:bg-brand-hover touch:h-11" data-cy="calendar-settings-done" @click="emit('close')">{{ t('Done', 'Hecho') }}</button>
+        <button type="button" class="flex h-9 items-center rounded-ctl bg-brand px-4 text-[13.5px] font-semibold text-brand-on hover:bg-brand-hover touch:h-11" data-cy="calendar-settings-done" @click="emit('close')">{{ t('Done', 'Hecho') }}</button>
       </footer>
     </aside>
   </div>

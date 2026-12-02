@@ -55,10 +55,10 @@ function eur(cents: number) {
 
       <!-- The next visit is the headline, not a row in a list. -->
       <section class="rounded-card border border-line bg-surface p-5 shadow-card">
-        <p class="text-[11.5px] font-[640] uppercase tracking-[.05em] text-ink-faint">{{ t('Your next visit', 'Tu próxima cita') }}</p>
+        <p class="text-[11.5px] font-medium uppercase tracking-[.05em] text-ink-faint">{{ t('Your next visit', 'Tu próxima cita') }}</p>
         <div v-if="apptLoading" class="mt-2"><UiSkeleton class="h-6 w-56 rounded-ctlSm" /></div>
         <template v-else-if="next">
-          <p class="mt-1.5 text-[19px] font-[640] tracking-tightTitle text-ink-900 first-letter:uppercase">{{ longWhen(next) }}</p>
+          <p class="mt-1.5 text-[19px] font-semibold tracking-tightTitle text-ink-900 first-letter:uppercase">{{ longWhen(next) }}</p>
           <p class="mt-1 text-[13.5px] text-ink-muted">
             {{ next.appointment_types?.name ?? t('Appointment', 'Cita') }}
             <template v-if="next.team_members?.full_name"> &middot; {{ next.team_members.full_name }}</template>
@@ -67,7 +67,7 @@ function eur(cents: number) {
           <PatientCheckIn class="mt-3" :appt="next" />
           <PatientConfirmVisit class="mt-3" :appt="next" :busy="confirmingId === next.id" @confirm="confirmAttendance" />
           <PatientNextVisitActions class="mt-3" :appointment-id="next.id" :clinic-id="next.clinic_id" />
-          <NuxtLink to="/portal/appointments" class="mt-3 inline-block text-[12.5px] font-medium text-brand-text hover:text-brand-hover">
+          <NuxtLink to="/portal/appointments" class="mt-3 inline-block text-[12.5px] font-normal text-brand-text hover:text-brand-hover">
             {{ t('See all appointments', 'Ver todas las citas') }} &rarr;
           </NuxtLink>
         </template>
@@ -75,7 +75,7 @@ function eur(cents: number) {
           <p class="mt-1.5 text-[15px] text-ink-muted">{{ t('Nothing booked yet.', 'No tienes ninguna cita reservada.') }}</p>
           <!-- The public booking page books whoever fills it in; for a family
                member the app's booking (which knows who it is for) or the clinic. -->
-          <NuxtLink v-if="settings.bookingEnabled && settings.bookingSlug && !actingForOther" :to="`/book/${settings.bookingSlug}`" class="mt-3 inline-block text-[12.5px] font-medium text-brand-text hover:text-brand-hover" data-cy="portal-book">
+          <NuxtLink v-if="settings.bookingEnabled && settings.bookingSlug && !actingForOther" :to="`/book/${settings.bookingSlug}`" class="mt-3 inline-block text-[12.5px] font-normal text-brand-text hover:text-brand-hover" data-cy="portal-book">
             {{ t('Book a visit', 'Reservar cita') }} &rarr;
           </NuxtLink>
           <p v-else class="mt-1 text-[13px] text-ink-faint">{{ t('Contact the clinic to book your next visit.', 'Contacta con la clínica para reservar tu próxima cita.') }}</p>
@@ -101,16 +101,16 @@ function eur(cents: number) {
            both. Same reasoning as UiBalancePill's. -->
       <div class="mt-4 grid grid-cols-2 gap-3">
         <NuxtLink to="/portal/billing" class="rounded-card border border-line bg-surface p-4 shadow-card hover:border-line-controlHover">
-          <p class="text-[11.5px] font-[640] uppercase tracking-[.05em] text-ink-faint">{{ t('Sessions left', 'Sesiones restantes') }}</p>
+          <p class="text-[11.5px] font-medium uppercase tracking-[.05em] text-ink-faint">{{ t('Sessions left', 'Sesiones restantes') }}</p>
           <p v-if="moneyLoading" class="mt-2"><UiSkeleton class="h-7 w-12 rounded-ctlSm" /></p>
-          <p v-else class="mt-1 text-[24px] font-[640] tracking-tightTitle text-ink-900">{{ sessionsLeft }}</p>
+          <p v-else class="mt-1 text-[24px] font-semibold tracking-tightTitle text-ink-900">{{ sessionsLeft }}</p>
         </NuxtLink>
         <NuxtLink to="/portal/billing" class="rounded-card border border-line bg-surface p-4 shadow-card hover:border-line-controlHover">
-          <p class="text-[11.5px] font-[640] uppercase tracking-[.05em] text-ink-faint">
+          <p class="text-[11.5px] font-medium uppercase tracking-[.05em] text-ink-faint">
             {{ amountDueCents > 0 ? t('You owe', 'Pendiente de pago') : t('Your credit', 'Saldo a favor') }}
           </p>
           <p v-if="moneyLoading" class="mt-2"><UiSkeleton class="h-7 w-20 rounded-ctlSm" /></p>
-          <p v-else class="mt-1 text-[24px] font-[640] tracking-tightTitle" :class="amountDueCents > 0 ? 'text-danger-text' : 'text-ink-900'">
+          <p v-else class="mt-1 text-[24px] font-semibold tracking-tightTitle" :class="amountDueCents > 0 ? 'text-danger-text' : 'text-ink-900'">
             {{ eur(amountDueCents > 0 ? amountDueCents : creditLedgerCents) }}
           </p>
         </NuxtLink>
@@ -121,7 +121,7 @@ function eur(cents: number) {
           to="/portal/messages"
           class="flex items-center justify-between rounded-card border border-line bg-surface px-4 py-3.5 shadow-card hover:border-line-controlHover"
         >
-          <span class="text-[13.5px] font-medium text-ink-900">{{ t('Message the clinic', 'Escribir a la clínica') }}</span>
+          <span class="text-[13.5px] font-normal text-ink-900">{{ t('Message the clinic', 'Escribir a la clínica') }}</span>
           <span class="text-[13px] text-ink-faint">&rarr;</span>
         </NuxtLink>
         <!-- Exercises: off the phone's tab bar (layouts/portal.vue), so reached
@@ -131,7 +131,7 @@ function eur(cents: number) {
           class="flex items-center justify-between rounded-card border border-line bg-surface px-4 py-3.5 shadow-card hover:border-line-controlHover"
           data-cy="portal-home-exercises"
         >
-          <span class="text-[13.5px] font-medium text-ink-900">{{ t('Your exercises', 'Tus ejercicios') }}</span>
+          <span class="text-[13.5px] font-normal text-ink-900">{{ t('Your exercises', 'Tus ejercicios') }}</span>
           <span class="text-[13px] text-ink-faint">&rarr;</span>
         </NuxtLink>
       </div>

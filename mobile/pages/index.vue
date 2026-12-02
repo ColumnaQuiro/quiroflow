@@ -79,7 +79,7 @@ async function signOut() {
       <div class="mt-5">
         <AuthTwoFactorCode v-if="twoFactor === 'verify'" @verified="reload" />
         <AuthTwoFactorEnroll v-else required @enabled="reload" />
-        <button type="button" class="mt-6 text-[13.5px] font-medium text-ink-muted" @click="signOut">{{ t('Sign out', 'Cerrar sesión') }}</button>
+        <button type="button" class="mt-6 text-[13.5px] font-normal text-ink-muted" @click="signOut">{{ t('Sign out', 'Cerrar sesión') }}</button>
       </div>
     </template>
 

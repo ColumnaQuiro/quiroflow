@@ -190,9 +190,9 @@ async function adjust() {
 
 const input = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-brand focus:outline-none'
 const label = 'flex flex-col gap-1 text-[12.5px] text-ink-muted'
-const th = 'px-3 py-2 text-left text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted'
+const th = 'px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted'
 const td = 'border-t border-line-row px-3 py-2.5 text-[13.5px] text-ink-900'
-const pill = 'inline-flex h-[22px] items-center rounded-pill px-2 text-[11.5px] font-semibold'
+const pill = 'inline-flex h-[22px] items-center rounded-pill px-2 text-[11.5px] font-normal'
 </script>
 
 <template>
@@ -222,7 +222,7 @@ const pill = 'inline-flex h-[22px] items-center rounded-pill px-2 text-[11.5px] 
             <label v-if="form.counted" :class="label">{{ t('Minimum', 'Mínimo') }}<input v-model="form.minStock" inputmode="numeric" :class="input" class="w-20 text-right" data-cy="product-min" /></label>
             <UiBtn variant="primary" type="submit" data-cy="product-save">{{ t('Save', 'Guardar') }}</UiBtn>
             <UiBtn variant="ghost" @click="editing = null">{{ t('Cancel', 'Cancelar') }}</UiBtn>
-            <p v-if="formError" role="alert" class="w-full text-[12.5px] font-semibold text-danger-text">{{ formError }}</p>
+            <p v-if="formError" role="alert" class="w-full text-[12.5px] font-normal text-danger-text">{{ formError }}</p>
           </form>
 
           <section class="overflow-x-auto rounded-card border border-line bg-surface">
@@ -246,15 +246,15 @@ const pill = 'inline-flex h-[22px] items-center rounded-pill px-2 text-[11.5px] 
                 <tr v-else-if="!products.length"><td :class="td" colspan="8" class="text-center text-ink-muted">{{ t('No products yet.', 'Todavía no hay productos.') }}</td></tr>
                 <tr v-for="p in products" :key="p.id" class="cursor-pointer" :class="selected === p.id ? 'bg-brand-tint' : 'hover:bg-surface-subtle'" data-cy="product-row" :data-name="p.name" @click="selected = p.id">
                   <td :class="td"><strong>{{ p.name }}</strong></td>
-                  <td :class="td" class="text-right font-mono">{{ formatEur(p.price_cents) }}</td>
+                  <td :class="td" class="text-right tabular-nums">{{ formatEur(p.price_cents) }}</td>
                   <td :class="td">{{ Number(p.tax_rate) }} %</td>
-                  <td :class="td" class="text-right font-mono" data-cy="product-stock">
+                  <td :class="td" class="text-right tabular-nums" data-cy="product-stock">
                     <span v-if="p.stock_units === null" class="font-sans text-[12.5px] text-ink-muted">{{ t('Not counted (to order)', 'Sin stock (bajo pedido)') }}</span>
                     <strong v-else :class="{ 'text-warning-text': stockStatus(p.stock_units, p.min_stock) === 'low', 'text-danger-text': stockStatus(p.stock_units, p.min_stock) === 'out' }">{{ p.stock_units }}</strong>
                   </td>
-                  <td :class="td" class="text-right font-mono">{{ p.min_stock ?? '' }}</td>
-                  <td :class="td" class="text-right font-mono" data-cy="product-sold">{{ soldThisMonth.get(p.id) ?? 0 }}</td>
-                  <td :class="td" class="text-right font-mono" data-cy="product-margin">{{ productMarginPct(p.price_cents, Number(p.tax_rate), p.cost_cents) === null ? '—' : `${productMarginPct(p.price_cents, Number(p.tax_rate), p.cost_cents)} %` }}</td>
+                  <td :class="td" class="text-right tabular-nums">{{ p.min_stock ?? '' }}</td>
+                  <td :class="td" class="text-right tabular-nums" data-cy="product-sold">{{ soldThisMonth.get(p.id) ?? 0 }}</td>
+                  <td :class="td" class="text-right tabular-nums" data-cy="product-margin">{{ productMarginPct(p.price_cents, Number(p.tax_rate), p.cost_cents) === null ? '—' : `${productMarginPct(p.price_cents, Number(p.tax_rate), p.cost_cents)} %` }}</td>
                   <td :class="td" class="whitespace-nowrap text-right">
                     <span v-if="stockStatus(p.stock_units, p.min_stock) === 'out'" :class="pill" class="mr-1.5 bg-danger-bg text-danger-text">{{ t('Out of stock', 'Agotado') }}</span>
                     <span v-else-if="stockStatus(p.stock_units, p.min_stock) === 'low'" :class="pill" class="mr-1.5 bg-warning-bg text-warning-text">{{ t('Low stock', 'Stock bajo') }}</span>
@@ -267,17 +267,17 @@ const pill = 'inline-flex h-[22px] items-center rounded-pill px-2 text-[11.5px] 
           </section>
 
           <form v-if="adjustFor" class="flex flex-wrap items-end gap-3 rounded-card border border-line bg-surface px-4 py-3" data-cy="adjust-form" @submit.prevent="adjust">
-            <p class="w-full text-[14px] font-bold text-ink-900">{{ t('Adjust', 'Ajustar') }} · {{ products.find((p) => p.id === adjustFor)?.name }}</p>
+            <p class="w-full text-[14px] font-semibold text-ink-900">{{ t('Adjust', 'Ajustar') }} · {{ products.find((p) => p.id === adjustFor)?.name }}</p>
             <label :class="label">{{ t('Units (+/−)', 'Unidades (+/−)') }}<input v-model="adjustDelta" inputmode="numeric" placeholder="-2" :class="input" class="w-24 text-right" data-cy="adjust-delta" /></label>
             <label :class="label" class="min-w-[200px] flex-1">{{ t('Reason', 'Motivo') }}<input v-model="adjustReason" :placeholder="t('Expired, broken, counted…', 'Caducado, roto, recuento…')" :class="input" data-cy="adjust-reason" /></label>
             <UiBtn variant="primary" type="submit" data-cy="adjust-save">{{ t('Adjust stock', 'Ajustar stock') }}</UiBtn>
             <UiBtn variant="ghost" @click="adjustFor = null">{{ t('Cancel', 'Cancelar') }}</UiBtn>
-            <p v-if="adjustError" role="alert" class="w-full text-[12.5px] font-semibold text-danger-text">{{ adjustError }}</p>
+            <p v-if="adjustError" role="alert" class="w-full text-[12.5px] font-normal text-danger-text">{{ adjustError }}</p>
           </form>
 
           <div v-if="products.length" class="grid gap-4 md:grid-cols-2">
             <form class="flex flex-col gap-2.5 rounded-card border border-line bg-surface px-4 py-3.5" data-cy="receive-form" @submit.prevent="receive">
-              <h2 class="text-[14.5px] font-bold text-ink-900">{{ t('Receive a delivery', 'Recibir mercancía') }}</h2>
+              <h2 class="text-[14.5px] font-semibold text-ink-900">{{ t('Receive a delivery', 'Recibir mercancía') }}</h2>
               <label :class="label">{{ t('Product', 'Producto') }}
                 <select v-model="receiveFor" :class="input" data-cy="receive-product">
                   <option v-for="p in products" :key="p.id" :value="p.id">{{ p.name }}</option>
@@ -288,19 +288,19 @@ const pill = 'inline-flex h-[22px] items-center rounded-pill px-2 text-[11.5px] 
                 <label :class="label" class="flex-1">{{ t('Cost per unit (€, optional)', 'Coste por unidad (€, opcional)') }}<input v-model="receiveCost" inputmode="decimal" :class="input" data-cy="receive-cost" /></label>
               </div>
               <label :class="label">{{ t('Supplier (optional)', 'Proveedor (opcional)') }}<input v-model="receiveSupplier" :class="input" data-cy="receive-supplier" /></label>
-              <p v-if="receiveError" role="alert" class="text-[12.5px] font-semibold text-danger-text">{{ receiveError }}</p>
+              <p v-if="receiveError" role="alert" class="text-[12.5px] font-normal text-danger-text">{{ receiveError }}</p>
               <UiBtn variant="primary" type="submit" class="self-start" :disabled="receiving" data-cy="receive-save">{{ t('Add to stock', 'Sumar al stock') }}</UiBtn>
             </form>
 
             <section class="rounded-card border border-line bg-surface px-4 py-3.5" data-cy="movements">
-              <h2 class="text-[14.5px] font-bold text-ink-900">{{ t('Movements', 'Movimientos') }}<template v-if="selectedProduct"> · {{ selectedProduct.name }}</template></h2>
+              <h2 class="text-[14.5px] font-semibold text-ink-900">{{ t('Movements', 'Movimientos') }}<template v-if="selectedProduct"> · {{ selectedProduct.name }}</template></h2>
               <p v-if="!movements.length" class="mt-2 text-[13px] text-ink-muted">{{ t('Nothing yet.', 'Nada todavía.') }}</p>
               <table v-else class="mt-1.5 w-full border-collapse">
                 <tbody>
                   <tr v-for="m in movements" :key="m.id" data-cy="movement-row" :data-kind="m.kind">
                     <td class="border-t border-line-row py-2 pr-2 text-[12.5px] text-ink-muted">{{ dateLabel(m.created_at) }}</td>
                     <td class="border-t border-line-row py-2 pr-2 text-[13px] text-ink-900">{{ movementLabel(m) }}</td>
-                    <td class="border-t border-line-row py-2 text-right font-mono text-[13px]" :class="m.delta < 0 ? 'text-ink-900' : 'text-success-text'">{{ m.delta > 0 ? `+${m.delta}` : `−${-m.delta}` }}</td>
+                    <td class="border-t border-line-row py-2 text-right tabular-nums text-[13px]" :class="m.delta < 0 ? 'text-ink-900' : 'text-success-text'">{{ m.delta > 0 ? `+${m.delta}` : `−${-m.delta}` }}</td>
                   </tr>
                 </tbody>
               </table>

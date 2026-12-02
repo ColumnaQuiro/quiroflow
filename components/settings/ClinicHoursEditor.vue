@@ -69,7 +69,7 @@ function problemText(p: HoursProblem) {
         class="flex flex-wrap items-center gap-x-3.5 gap-y-2 px-3.5 py-2"
         :class="[i > 0 ? 'border-t border-line-row' : '', (modelValue[d.key] ?? []).length === 0 ? 'bg-surface-subtle' : '']"
       >
-        <span class="w-[92px] shrink-0 text-[14px] font-semibold text-ink-900">{{ t(d.en, d.es) }}</span>
+        <span class="w-[92px] shrink-0 text-[14px] font-normal text-ink-900">{{ t(d.en, d.es) }}</span>
         <button
           type="button"
           role="switch"
@@ -88,7 +88,7 @@ function problemText(p: HoursProblem) {
               type="time"
               :value="r[0]"
               :aria-label="t(`${d.en} range ${j + 1} opens`, `${d.es}, tramo ${j + 1}, abre`)"
-              class="h-9 rounded-ctlSm bg-transparent px-1 font-mono text-[13.5px] text-ink-900 focus:outline-none focus:ring-1 focus:ring-brand"
+              class="h-9 rounded-ctlSm bg-transparent px-1 tabular-nums text-[13.5px] text-ink-900 focus:outline-none focus:ring-1 focus:ring-brand"
               @input="edit(d.key, j, 0, ($event.target as HTMLInputElement).value)"
             />
             <span class="text-ink-muted">–</span>
@@ -96,7 +96,7 @@ function problemText(p: HoursProblem) {
               type="time"
               :value="r[1]"
               :aria-label="t(`${d.en} range ${j + 1} closes`, `${d.es}, tramo ${j + 1}, cierra`)"
-              class="h-9 rounded-ctlSm bg-transparent px-1 font-mono text-[13.5px] text-ink-900 focus:outline-none focus:ring-1 focus:ring-brand"
+              class="h-9 rounded-ctlSm bg-transparent px-1 tabular-nums text-[13.5px] text-ink-900 focus:outline-none focus:ring-1 focus:ring-brand"
               @input="edit(d.key, j, 1, ($event.target as HTMLInputElement).value)"
             />
             <button
@@ -109,14 +109,14 @@ function problemText(p: HoursProblem) {
           <button
             type="button"
             data-cy="hours-add-range"
-            class="h-9 touch:h-11 rounded-ctl border border-dashed border-line-control px-2.5 text-[13px] font-semibold text-ink-500 hover:text-ink-700"
+            class="h-9 touch:h-11 rounded-ctl border border-dashed border-line-control px-2.5 text-[13px] font-normal text-ink-500 hover:text-ink-700"
             @click="addRange(d.key)"
           >
             {{ t('+ Range', '+ Tramo') }}
           </button>
         </div>
         <span v-else class="flex-1 text-[13.5px] text-ink-muted">{{ t('Closed', 'Cerrado') }}</span>
-        <p v-if="problems[d.key]" class="w-full text-[12.5px] font-semibold text-danger-text" data-cy="hours-problem">{{ problemText(problems[d.key]) }}</p>
+        <p v-if="problems[d.key]" class="w-full text-[12.5px] font-normal text-danger-text" data-cy="hours-problem">{{ problemText(problems[d.key]) }}</p>
       </div>
     </div>
     <div>

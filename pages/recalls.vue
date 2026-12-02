@@ -715,12 +715,12 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[44px_minmax(0,2fr)_140px_144px_104px_minmax
         role="tab"
         :aria-selected="tab === tb.key"
         :data-cy="`recalls-tab-${tb.key}`"
-        class="-mb-px flex h-12 shrink-0 items-center gap-1.5 border-b-2 px-2 text-[14px] font-semibold sm:px-3"
+        class="-mb-px flex h-12 shrink-0 items-center gap-1.5 border-b-2 px-2 text-[14px] font-normal sm:px-3"
         :class="tab === tb.key ? 'border-brand text-ink-900' : 'border-transparent text-ink-muted hover:text-ink-700'"
         @click="tab = tb.key"
       >
         {{ tb.label }}
-        <UiPill v-if="tb.count !== null" :tone="tab === tb.key ? 'brand' : 'neutral'" class="font-mono">{{ tb.count }}</UiPill>
+        <UiPill v-if="tb.count !== null" :tone="tab === tb.key ? 'brand' : 'neutral'" class="tabular-nums">{{ tb.count }}</UiPill>
       </button>
     </div>
 
@@ -747,7 +747,7 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[44px_minmax(0,2fr)_140px_144px_104px_minmax
             :disabled="!!dateFrom"
             data-cy="recalls-weeks"
             :aria-label="t('Overdue', 'Retraso')"
-            class="h-9 touch:h-11 rounded-ctl border border-brand-tintBorder bg-brand-tint px-3 text-[13.5px] font-semibold text-brand-text focus:outline-none disabled:opacity-40"
+            class="h-9 touch:h-11 rounded-ctl border border-brand-tintBorder bg-brand-tint px-3 text-[13.5px] font-normal text-brand-text focus:outline-none disabled:opacity-40"
           >
             <option v-for="w in WEEK_OPTIONS" :key="w" :value="w">{{ t(`Overdue: ${w}+ weeks`, `Retraso: ${w}+ semanas`) }}</option>
           </select>
@@ -757,7 +757,7 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[44px_minmax(0,2fr)_140px_144px_104px_minmax
           v-model="assigneeFilter"
           data-cy="recalls-assignee-filter"
           :aria-label="t('Assigned to', 'Asignado a')"
-          class="h-9 touch:h-11 rounded-ctl border px-3 text-[13.5px] font-semibold focus:outline-none"
+          class="h-9 touch:h-11 rounded-ctl border px-3 text-[13.5px] font-normal focus:outline-none"
           :class="assigneeFilter ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700'"
         >
           <option value="mine">{{ t('Assigned to me', 'Asignados a mí') }}</option>
@@ -768,7 +768,7 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[44px_minmax(0,2fr)_140px_144px_104px_minmax
         <select
           v-model="practitionerFilter"
           :aria-label="t('Practitioner', 'Profesional')"
-          class="h-9 touch:h-11 rounded-ctl border px-3 text-[13.5px] font-semibold focus:outline-none"
+          class="h-9 touch:h-11 rounded-ctl border px-3 text-[13.5px] font-normal focus:outline-none"
           :class="practitionerFilter ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700'"
         >
           <option value="">{{ t('Any practitioner', 'Cualquier profesional') }}</option>
@@ -779,7 +779,7 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[44px_minmax(0,2fr)_140px_144px_104px_minmax
             type="button"
             data-cy="recalls-not-contacted"
             :aria-pressed="notContactedOnly"
-            class="h-9 touch:h-11 rounded-ctl border px-3.5 text-[13.5px] font-semibold"
+            class="h-9 touch:h-11 rounded-ctl border px-3.5 text-[13.5px] font-normal"
             :class="notContactedOnly ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700'"
             @click="notContactedOnly = !notContactedOnly"
           >
@@ -789,7 +789,7 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[44px_minmax(0,2fr)_140px_144px_104px_minmax
             type="button"
             data-cy="recalls-more-filters"
             :aria-expanded="moreFiltersOpen"
-            class="h-9 touch:h-11 rounded-ctl border border-dashed border-line-control px-3.5 text-[13.5px] font-semibold text-ink-500"
+            class="h-9 touch:h-11 rounded-ctl border border-dashed border-line-control px-3.5 text-[13.5px] font-normal text-ink-500"
             @click="moreFiltersOpen = !moreFiltersOpen"
           >
             {{ t('More filters', 'Más filtros') }}<span v-if="extraFilterCount"> · {{ extraFilterCount }}</span>
@@ -797,7 +797,7 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[44px_minmax(0,2fr)_140px_144px_104px_minmax
         </template>
       </div>
       <div v-if="tab === 'queue' && moreFiltersOpen" class="mt-2 flex flex-wrap items-end gap-3 rounded-card border border-line bg-surface p-3" data-cy="recalls-more-panel">
-        <label class="flex flex-col gap-1 text-[12.5px] font-semibold text-ink-700">
+        <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-700">
           {{ t('Balance', 'Saldo') }}
           <select v-model="balanceFilter" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-2 text-[13.5px] font-normal text-ink-900">
             <option value="any">{{ t('Any', 'Cualquiera') }}</option>
@@ -805,15 +805,15 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[44px_minmax(0,2fr)_140px_144px_104px_minmax
             <option value="credit">{{ t('In credit', 'A favor') }}</option>
           </select>
         </label>
-        <label class="flex flex-col gap-1 text-[12.5px] font-semibold text-ink-700">
+        <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-700">
           {{ t('Tag', 'Etiqueta') }}
           <input v-model="tagFilter" type="search" class="h-9 touch:h-11 w-40 rounded-ctl border border-line-control bg-surface px-2 text-[13.5px] font-normal text-ink-900" />
         </label>
-        <label class="flex flex-col gap-1 text-[12.5px] font-semibold text-ink-700">
+        <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-700">
           {{ t('Last visit since (instead of weeks)', 'Última visita desde (en vez de semanas)') }}
           <input v-model="dateFrom" type="date" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-2 text-[13.5px] font-normal text-ink-900" />
         </label>
-        <button v-if="extraFilterCount" type="button" class="h-9 touch:h-11 px-2 text-[13px] font-semibold text-brand-text" @click="(dateFrom = ''), (balanceFilter = 'any'), (tagFilter = '')">{{ t('Clear', 'Borrar') }}</button>
+        <button v-if="extraFilterCount" type="button" class="h-9 touch:h-11 px-2 text-[13px] font-normal text-brand-text" @click="(dateFrom = ''), (balanceFilter = 'any'), (tagFilter = '')">{{ t('Clear', 'Borrar') }}</button>
       </div>
 
       <!-- The list -->
@@ -826,28 +826,28 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[44px_minmax(0,2fr)_140px_144px_104px_minmax
           </UiBtn>
           <span v-if="unreachableCount" class="text-[12.5px] text-ink-500" data-cy="recalls-bulk-skipped">{{ t(`${unreachableCount} without a phone, skipped`, `${unreachableCount} sin teléfono, se salta`) }}</span>
           <div class="relative" data-row-menu>
-            <button type="button" data-cy="recalls-bulk-assign" :disabled="assigning" class="h-9 touch:h-11 rounded-ctl px-3 text-[13.5px] font-semibold text-brand-text disabled:opacity-50" @click="assignToMenuOpen = !assignToMenuOpen">{{ t('Assign to…', 'Asignar a…') }}</button>
+            <button type="button" data-cy="recalls-bulk-assign" :disabled="assigning" class="h-9 touch:h-11 rounded-ctl px-3 text-[13.5px] font-normal text-brand-text disabled:opacity-50" @click="assignToMenuOpen = !assignToMenuOpen">{{ t('Assign to…', 'Asignar a…') }}</button>
             <div v-if="assignToMenuOpen" role="menu" class="absolute left-0 top-full z-20 mt-1 w-52 rounded-ctl border border-line bg-surface py-1 shadow-popover" data-cy="recalls-bulk-assign-menu">
               <button type="button" role="menuitem" class="block min-h-9 touch:min-h-11 w-full px-3 text-left text-[13.5px] text-ink-500 hover:bg-surface-subtle" @click="assignRecalls(selectedRecalls.map((r) => r.patient_id!), null)">{{ t('Nobody', 'Nadie') }}</button>
               <button v-for="m in assignableMembers" :key="m.id" type="button" role="menuitem" class="block min-h-9 touch:min-h-11 w-full px-3 text-left text-[13.5px] text-ink-700 hover:bg-surface-subtle" @click="assignRecalls(selectedRecalls.map((r) => r.patient_id!), m.id)">{{ m.full_name }}</button>
             </div>
           </div>
           <div class="relative" data-row-menu>
-            <button type="button" class="h-9 touch:h-11 rounded-ctl px-3 text-[13.5px] font-semibold text-brand-text" @click="assignMenuOpen = !assignMenuOpen">{{ t('Assign practitioner', 'Asignar profesional') }}</button>
+            <button type="button" class="h-9 touch:h-11 rounded-ctl px-3 text-[13.5px] font-normal text-brand-text" @click="assignMenuOpen = !assignMenuOpen">{{ t('Assign practitioner', 'Asignar profesional') }}</button>
             <div v-if="assignMenuOpen" role="menu" class="absolute left-0 top-full z-20 mt-1 w-52 rounded-ctl border border-line bg-surface py-1 shadow-popover">
               <button v-for="m in teamMembers" :key="m.id" type="button" role="menuitem" class="block min-h-9 touch:min-h-11 w-full px-3 text-left text-[13.5px] text-ink-700 hover:bg-surface-subtle" @click="bulkAssignPractitioner(m.id)">{{ m.full_name }}</button>
             </div>
           </div>
-          <button type="button" data-cy="recalls-bulk-snooze" class="h-9 touch:h-11 rounded-ctl px-3 text-[13.5px] font-semibold text-brand-text" @click="openSnooze(selectedRecalls.map((r) => r.patient_id!), selectionName)">{{ t('Snooze…', 'Posponer…') }}</button>
-          <button type="button" data-cy="recalls-bulk-dismiss" class="h-9 touch:h-11 rounded-ctl px-3 text-[13.5px] font-semibold text-brand-text" @click="openDismiss(selectedRecalls.map((r) => r.patient_id!), selectionName)">{{ t('Dismiss…', 'Descartar…') }}</button>
-          <button type="button" class="ml-auto h-9 touch:h-11 rounded-ctl px-3 text-[13.5px] font-semibold text-ink-500" @click="selectedIds = new Set()">{{ t('Clear selection', 'Quitar selección') }}</button>
+          <button type="button" data-cy="recalls-bulk-snooze" class="h-9 touch:h-11 rounded-ctl px-3 text-[13.5px] font-normal text-brand-text" @click="openSnooze(selectedRecalls.map((r) => r.patient_id!), selectionName)">{{ t('Snooze…', 'Posponer…') }}</button>
+          <button type="button" data-cy="recalls-bulk-dismiss" class="h-9 touch:h-11 rounded-ctl px-3 text-[13.5px] font-normal text-brand-text" @click="openDismiss(selectedRecalls.map((r) => r.patient_id!), selectionName)">{{ t('Dismiss…', 'Descartar…') }}</button>
+          <button type="button" class="ml-auto h-9 touch:h-11 rounded-ctl px-3 text-[13.5px] font-normal text-ink-500" @click="selectedIds = new Set()">{{ t('Clear selection', 'Quitar selección') }}</button>
         </div>
 
         <!-- Queue -->
         <template v-if="tab === 'queue'">
           <div
             v-if="loading || (!loadError && filtered.length > 0)"
-            class="hidden h-10 items-center gap-3 border-b border-line bg-surface-subtle px-4 text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted xl:grid"
+            class="hidden h-10 items-center gap-3 border-b border-line bg-surface-subtle px-4 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted xl:grid"
             :class="QUEUE_COLUMNS"
           >
             <label class="flex h-9 touch:h-11 w-9 touch:w-11 items-center justify-center"><input type="checkbox" :checked="allVisibleSelected" :aria-label="t('Select all', 'Seleccionar todos')" class="h-[18px] w-[18px] accent-brand" @change="toggleSelectAll" /></label>
@@ -889,11 +889,11 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[44px_minmax(0,2fr)_140px_144px_104px_minmax
               <input type="checkbox" :checked="selectedIds.has(r.patient_id!)" :aria-label="t(`Select ${fullName(r)}`, `Seleccionar a ${fullName(r)}`)" class="h-[18px] w-[18px] accent-brand" @change="toggleSelect(r.patient_id!)" />
             </label>
             <div class="col-start-2 flex min-w-0 items-center gap-2.5 xl:col-start-auto">
-              <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-tint text-[12.5px] font-bold text-brand-text">{{ initials(r) }}</span>
+              <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-tint text-[12.5px] font-semibold text-brand-text">{{ initials(r) }}</span>
               <div class="min-w-0">
                 <!-- Wraps rather than truncates: a cut-off surname is the one
                      thing the front desk needs to read before ringing. -->
-                <NuxtLink :to="`/patients/${r.patient_id}`" class="block break-words text-[14.5px] font-semibold leading-snug text-ink-900 hover:text-brand-text">{{ fullName(r) }}</NuxtLink>
+                <NuxtLink :to="`/patients/${r.patient_id}`" class="block break-words text-[14.5px] font-normal leading-snug text-ink-900 hover:text-brand-text">{{ fullName(r) }}</NuxtLink>
                 <span v-if="r.default_practitioner_id" class="block text-[12.5px] text-ink-muted" data-cy="recall-practitioner">{{ practitionerName(r.default_practitioner_id) }}</span>
                 <div v-if="r.recall_priority || onPlan.has(r.patient_id!) || (r.tags ?? []).length" class="mt-1 flex flex-wrap gap-1">
                   <UiPill v-if="r.recall_priority" tone="warning" data-cy="recall-priority">{{ t('Priority', 'Prioridad') }}</UiPill>
@@ -935,7 +935,7 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[44px_minmax(0,2fr)_140px_144px_104px_minmax
             <div v-if="contextPending" class="col-start-2 hidden xl:col-start-auto xl:flex xl:justify-end"><UiSkeleton class="h-4 w-16 rounded" /></div>
             <span
               v-else
-              class="col-start-2 text-[13.5px] font-semibold xl:col-start-auto xl:text-right"
+              class="col-start-2 text-[13.5px] font-normal xl:col-start-auto xl:text-right"
               :class="[balanceText(r.patient_id!).cls, balanceByPatient[r.patient_id!] ? '' : 'hidden xl:block']"
             >{{ balanceText(r.patient_id!).text }}</span>
             <div class="col-start-2 min-w-0 xl:col-start-auto" data-cy="recall-last-contact">
@@ -951,7 +951,7 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[44px_minmax(0,2fr)_140px_144px_104px_minmax
                 data-cy="recall-whatsapp"
                 :disabled="!hasPhone(r.patient_id!)"
                 :title="hasPhone(r.patient_id!) ? t('Send the recall on WhatsApp', 'Enviar el recordatorio por WhatsApp') : t('No phone: add one on their chart', 'Sin teléfono: añádelo en su ficha')"
-                class="flex h-9 touch:h-11 items-center gap-1.5 rounded-ctl border px-3 text-[13px] font-semibold disabled:cursor-not-allowed disabled:border-line disabled:bg-surface disabled:text-ink-faint"
+                class="flex h-9 touch:h-11 items-center gap-1.5 rounded-ctl border px-3 text-[13px] font-normal disabled:cursor-not-allowed disabled:border-line disabled:bg-surface disabled:text-ink-faint"
                 :class="hasPhone(r.patient_id!) ? 'border-success-border bg-success-bg text-success-text' : ''"
                 @click="sendingTo = r"
               >
@@ -965,10 +965,10 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[44px_minmax(0,2fr)_140px_144px_104px_minmax
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
               </button>
               <div v-if="openMenu?.id === r.patient_id && openMenu?.kind === 'log'" role="menu" class="absolute right-0 top-full z-20 mt-1 flex w-60 flex-col rounded-card border border-line bg-surface p-1.5 shadow-popover" data-cy="recall-log-menu">
-                <span class="px-2.5 pb-1 pt-1.5 text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted">{{ t('Log a call', 'Registrar llamada') }}</span>
+                <span class="px-2.5 pb-1 pt-1.5 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Log a call', 'Registrar llamada') }}</span>
                 <button type="button" role="menuitem" data-cy="recall-log-no-answer" class="min-h-9 touch:min-h-11 rounded-ctlSm px-2.5 text-left text-[14px] text-ink-900 hover:bg-surface-subtle" @click="logCall(r, 'called_no_answer')">{{ t('No answer', 'Sin respuesta') }}</button>
                 <button type="button" role="menuitem" data-cy="recall-log-message" class="min-h-9 touch:min-h-11 rounded-ctlSm px-2.5 text-left text-[14px] text-ink-900 hover:bg-surface-subtle" @click="logCall(r, 'called_left_message')">{{ t('Left a message', 'Dejé un mensaje') }}</button>
-                <button type="button" role="menuitem" data-cy="recall-log-booked" class="min-h-9 touch:min-h-11 rounded-ctlSm bg-success-bg px-2.5 text-left text-[14px] font-semibold text-success-text" @click="logCall(r, 'booked')">{{ t('Booked an appointment', 'Reservó cita') }}</button>
+                <button type="button" role="menuitem" data-cy="recall-log-booked" class="min-h-9 touch:min-h-11 rounded-ctlSm bg-success-bg px-2.5 text-left text-[14px] font-normal text-success-text" @click="logCall(r, 'booked')">{{ t('Booked an appointment', 'Reservó cita') }}</button>
               </div>
               <div v-if="openMenu?.id === r.patient_id && openMenu?.kind === 'more'" role="menu" class="absolute right-0 top-full z-20 mt-1 flex w-56 flex-col rounded-card border border-line bg-surface p-1.5 shadow-popover" data-cy="recall-more-menu">
                 <button type="button" role="menuitem" data-cy="recall-priority-toggle" class="min-h-9 touch:min-h-11 rounded-ctlSm px-2.5 text-left text-[14px] text-ink-900 hover:bg-surface-subtle" @click="togglePriority(r)">{{ r.recall_priority ? t('Remove priority', 'Quitar prioridad') : t('Mark as priority', 'Marcar prioridad') }}</button>
@@ -1017,9 +1017,9 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[44px_minmax(0,2fr)_140px_144px_104px_minmax
             </template>
           </UiEmptyState>
           <div v-for="p in parked" v-else :key="p.patient_id!" data-cy="parked-row" class="flex flex-wrap items-center gap-3 border-b border-line-row px-4 py-3">
-            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-chip-bg text-[12.5px] font-bold text-ink-500">{{ initials(p) }}</span>
+            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-chip-bg text-[12.5px] font-semibold text-ink-500">{{ initials(p) }}</span>
             <div class="min-w-0 flex-1">
-              <NuxtLink :to="`/patients/${p.patient_id}`" class="block break-words text-[14.5px] font-semibold leading-snug text-ink-900 hover:text-brand-text">{{ fullName(p) }}</NuxtLink>
+              <NuxtLink :to="`/patients/${p.patient_id}`" class="block break-words text-[14.5px] font-normal leading-snug text-ink-900 hover:text-brand-text">{{ fullName(p) }}</NuxtLink>
               <span class="text-[12.5px] text-ink-muted">{{ t('Last visit', 'Última visita') }} {{ longDate(p.last_appointment_at) }} · {{ practitionerName(p.default_practitioner_id) }}</span>
             </div>
             <span class="text-[13.5px] text-ink-700" data-cy="parked-when">
@@ -1053,9 +1053,9 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[44px_minmax(0,2fr)_140px_144px_104px_minmax
         {{ t(`logged for ${followUp.name}. Try again later?`, `registrado para ${followUp.name}. ¿Lo volvemos a intentar más adelante?`) }}
       </span>
       <div class="flex flex-wrap gap-2">
-        <button type="button" data-cy="recall-follow-up-2d" class="h-9 touch:h-11 rounded-ctl bg-brand px-3 text-[13.5px] font-semibold text-brand-on hover:bg-brand-hover" @click="followUpSnooze(2)">{{ t('In 2 days', 'En 2 días') }}</button>
-        <button type="button" class="h-9 touch:h-11 rounded-ctl border border-surface-page/30 px-3 text-[13.5px] font-semibold" @click="followUpSnooze(7)">{{ t('In 1 week', 'En 1 semana') }}</button>
-        <button type="button" data-cy="recall-follow-up-keep" class="h-9 touch:h-11 px-3 text-[13.5px] font-semibold opacity-80" @click="followUp = null">{{ t('Keep in the list', 'Dejarlo en la lista') }}</button>
+        <button type="button" data-cy="recall-follow-up-2d" class="h-9 touch:h-11 rounded-ctl bg-brand px-3 text-[13.5px] font-normal text-brand-on hover:bg-brand-hover" @click="followUpSnooze(2)">{{ t('In 2 days', 'En 2 días') }}</button>
+        <button type="button" class="h-9 touch:h-11 rounded-ctl border border-surface-page/30 px-3 text-[13.5px] font-normal" @click="followUpSnooze(7)">{{ t('In 1 week', 'En 1 semana') }}</button>
+        <button type="button" data-cy="recall-follow-up-keep" class="h-9 touch:h-11 px-3 text-[13.5px] font-normal opacity-80" @click="followUp = null">{{ t('Keep in the list', 'Dejarlo en la lista') }}</button>
       </div>
     </div>
 
@@ -1080,11 +1080,11 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[44px_minmax(0,2fr)_140px_144px_104px_minmax
           :class="snoozeUntil === isoDateIn(s.days) ? 'border-brand bg-brand-tint' : 'border-line-control bg-surface'"
           @click="snoozeUntil = isoDateIn(s.days)"
         >
-          <span class="text-[14px] font-semibold text-ink-900">{{ s.label }}</span>
+          <span class="text-[14px] font-normal text-ink-900">{{ s.label }}</span>
           <span class="text-[12.5px] text-ink-muted">{{ t(`until ${formatShortDate(isoDateIn(s.days))}`, `hasta el ${formatShortDate(isoDateIn(s.days))}`) }}</span>
         </button>
       </div>
-      <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+      <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
         {{ t('Or a date', 'O una fecha') }}
         <input v-model="snoozeUntil" type="date" data-cy="snooze-date" :min="isoDateIn(1)" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] font-normal text-ink-900" />
       </label>

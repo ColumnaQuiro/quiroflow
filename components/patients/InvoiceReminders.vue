@@ -38,7 +38,7 @@ const when = (iso: string) => new Date(iso).toLocaleDateString(t('en-GB', 'es-ES
 
 <template>
   <div v-if="ready && anyRule" class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line-row pt-3 text-[12.5px]" data-cy="invoice-reminders">
-    <span class="font-medium text-ink-700">{{ t('Payment reminders', 'Recordatorios de pago') }}</span>
+    <span class="font-normal text-ink-700">{{ t('Payment reminders', 'Recordatorios de pago') }}</span>
     <button
       type="button"
       role="switch"

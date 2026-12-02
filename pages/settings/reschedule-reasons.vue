@@ -177,7 +177,7 @@ const iconBtn = 'flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justif
 
           <section aria-labelledby="h-fees" class="overflow-hidden rounded-card border border-line bg-surface">
             <div class="px-[18px] pb-2 pt-4">
-              <h2 id="h-fees" class="text-[16px] font-bold text-ink-900">{{ t('Fees', 'Tarifas') }}</h2>
+              <h2 id="h-fees" class="text-[16px] font-semibold text-ink-900">{{ t('Fees', 'Tarifas') }}</h2>
               <p class="mt-1 text-[13px] text-ink-muted">{{ t('Offered, never charged automatically: staff choose each time whether to apply it.', 'Se ofrecen, nunca se cobran solas: el personal decide cada vez si aplicarlas.') }}</p>
             </div>
             <template v-if="loading">
@@ -233,7 +233,7 @@ const iconBtn = 'flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justif
               </div>
             </div>
             <div class="flex flex-wrap items-center justify-end gap-3 border-t border-line bg-surface-subtle px-[18px] py-3">
-              <p v-if="feeError" class="flex-1 text-[12.5px] font-semibold text-danger-text" data-cy="fee-error">{{ feeError }}</p>
+              <p v-if="feeError" class="flex-1 text-[12.5px] font-normal text-danger-text" data-cy="fee-error">{{ feeError }}</p>
               <UiBtn variant="primary" data-cy="fees-save" :disabled="feeSaving || loading" @click="saveFees">{{ feeSaving ? t('Saving…', 'Guardando…') : t('Save fees', 'Guardar tarifas') }}</UiBtn>
             </div>
           </section>
@@ -241,7 +241,7 @@ const iconBtn = 'flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justif
           <section aria-labelledby="h-reasons" class="overflow-hidden rounded-card border border-line bg-surface">
             <div class="flex items-baseline gap-3 px-[18px] pb-3 pt-4">
               <div class="flex-1">
-                <h2 id="h-reasons" class="text-[16px] font-bold text-ink-900">{{ t(`Reschedule reasons · ${reasons.length}`, `Motivos de reprogramación · ${reasons.length}`) }}</h2>
+                <h2 id="h-reasons" class="text-[16px] font-semibold text-ink-900">{{ t(`Reschedule reasons · ${reasons.length}`, `Motivos de reprogramación · ${reasons.length}`) }}</h2>
                 <p class="mt-1 text-[13px] text-ink-muted">{{ t('Picked when an appointment is dragged to a new time.', 'Se eligen al arrastrar una cita a otra hora.') }}</p>
               </div>
             </div>
@@ -275,7 +275,7 @@ const iconBtn = 'flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justif
                 :class="[inputClass, 'min-w-0 flex-1']"
               />
               <UiBtn type="submit" data-cy="reason-new-save" :disabled="adding || !newReason.trim()">{{ adding ? t('Adding…', 'Añadiendo…') : t('Add', 'Añadir') }}</UiBtn>
-              <p v-if="reasonError" class="w-full text-[12.5px] font-semibold text-danger-text">{{ reasonError }}</p>
+              <p v-if="reasonError" class="w-full text-[12.5px] font-normal text-danger-text">{{ reasonError }}</p>
             </form>
           </section>
         </div>

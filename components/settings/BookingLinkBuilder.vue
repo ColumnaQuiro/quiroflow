@@ -168,7 +168,7 @@ const groups = computed(() => {
 })
 
 const pill = (on: boolean) => (on ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700 hover:bg-surface-subtle')
-const labelClass = 'w-full shrink-0 text-[13px] font-semibold text-ink-700 sm:w-[110px]'
+const labelClass = 'w-full shrink-0 text-[13px] font-normal text-ink-700 sm:w-[110px]'
 const inputClass =
   'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-surface px-3 text-[13.5px] text-ink-900 placeholder:text-ink-faint2 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand sm:w-[280px]'
 </script>
@@ -176,7 +176,7 @@ const inputClass =
 <template>
   <div id="booking-link-builder" class="flex scroll-mt-4 flex-col gap-3 border-t border-line-row px-[18px] pb-4 pt-3.5" data-cy="booking-link-builder">
     <div class="flex flex-col gap-0.5">
-      <h3 class="text-[14.5px] font-bold text-ink-900">{{ t('Make a link', 'Crear un enlace') }}</h3>
+      <h3 class="text-[14.5px] font-semibold text-ink-900">{{ t('Make a link', 'Crear un enlace') }}</h3>
       <p class="text-[13px] text-ink-500">
         {{
           t(
@@ -198,7 +198,7 @@ const inputClass =
           :aria-checked="isChosen(g.key, item.id)"
           :data-cy="`booking-link-${g.key}-option`"
           :data-id="item.id"
-          class="inline-flex min-h-8 items-center gap-1.5 rounded-pill border px-3 text-[13px] font-semibold touch:min-h-11"
+          class="inline-flex min-h-8 items-center gap-1.5 rounded-pill border px-3 text-[13px] font-normal touch:min-h-11"
           :class="pill(isChosen(g.key, item.id))"
           @click="toggle(g.key, item.id)"
         >
@@ -220,7 +220,7 @@ const inputClass =
             :aria-checked="channel === c.key"
             data-cy="booking-link-channel-option"
             :data-channel="c.key"
-            class="inline-flex min-h-8 items-center gap-1.5 rounded-pill border px-3 text-[13px] font-semibold touch:min-h-11"
+            class="inline-flex min-h-8 items-center gap-1.5 rounded-pill border px-3 text-[13px] font-normal touch:min-h-11"
             :class="pill(channel === c.key)"
             @click="pickChannel(c.key)"
           >
@@ -265,19 +265,19 @@ const inputClass =
     </div>
 
     <div class="flex flex-wrap items-center gap-2.5">
-      <span class="w-full shrink-0 text-[13.5px] font-semibold text-ink-700 sm:w-[110px]">{{ t('Link', 'Enlace') }}</span>
+      <span class="w-full shrink-0 text-[13.5px] font-normal text-ink-700 sm:w-[110px]">{{ t('Link', 'Enlace') }}</span>
       <code class="min-w-0 flex-1 truncate rounded-ctlSm bg-surface-page px-2.5 py-2 font-mono text-[12.5px] text-ink-500" :title="link" data-cy="booking-link-url">{{ link }}</code>
       <UiBtn class="w-24" data-cy="booking-link-copy" @click="copy('link')">{{ copied === 'link' ? t('Copied', 'Copiado') : t('Copy', 'Copiar') }}</UiBtn>
     </div>
     <div class="flex flex-wrap items-start gap-2.5">
-      <span class="w-full shrink-0 text-[13.5px] font-semibold text-ink-700 sm:w-[110px] sm:pt-2">{{ t('Website embed', 'Insertar en tu web') }}</span>
+      <span class="w-full shrink-0 text-[13.5px] font-normal text-ink-700 sm:w-[110px] sm:pt-2">{{ t('Website embed', 'Insertar en tu web') }}</span>
       <textarea
         :value="snippet"
         data-cy="booking-link-snippet"
         readonly
         rows="2"
         :aria-label="t('Website embed code', 'Código para insertar en tu web')"
-        class="min-w-0 flex-1 resize-none rounded-ctlSm border-0 bg-surface-page px-2.5 py-2 font-mono text-[12px] leading-relaxed text-ink-500"
+        class="min-w-0 flex-1 resize-none rounded-ctlSm border-0 bg-surface-page px-2.5 py-2 tabular-nums text-[12px] leading-relaxed text-ink-500"
       />
       <UiBtn class="w-24" data-cy="booking-link-snippet-copy" @click="copy('snippet')">{{ copied === 'snippet' ? t('Copied', 'Copiado') : t('Copy', 'Copiar') }}</UiBtn>
     </div>
@@ -285,8 +285,8 @@ const inputClass =
       {{ t('The embed takes what it offers from here; where visitors came from and the language come from the website it is on.', 'El código para tu web toma de aquí qué ofrece; de dónde viene la visita y el idioma los pone la web donde lo insertes.') }}
     </p>
     <div class="flex flex-wrap items-center gap-3 sm:ml-[120px]">
-      <a :href="link" target="_blank" rel="noopener" class="text-[13px] font-semibold text-brand-text hover:text-brand-hover" data-cy="booking-link-open">{{ t('Try this link', 'Probar este enlace') }}</a>
-      <button v-if="anyChosen" type="button" class="text-[13px] font-semibold text-ink-500 hover:text-ink-900" data-cy="booking-link-clear" @click="clear">{{ t('Clear', 'Quitar selección') }}</button>
+      <a :href="link" target="_blank" rel="noopener" class="text-[13px] font-normal text-brand-text hover:text-brand-hover" data-cy="booking-link-open">{{ t('Try this link', 'Probar este enlace') }}</a>
+      <button v-if="anyChosen" type="button" class="text-[13px] font-normal text-ink-500 hover:text-ink-900" data-cy="booking-link-clear" @click="clear">{{ t('Clear', 'Quitar selección') }}</button>
     </div>
   </div>
 </template>

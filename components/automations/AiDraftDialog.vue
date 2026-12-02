@@ -86,7 +86,7 @@ async function draft() {
       <p class="text-[14px] leading-snug text-ink-700">
         {{ t('Say what should start it and what should happen. It opens in the builder switched off, for you to check and complete; nothing is sent until you switch it on.', 'Di qué la inicia y qué debe pasar. Se abre en el editor desactivada, para que la revises y la completes; no se envía nada hasta que la actives.') }}
       </p>
-      <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+      <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
         {{ t('What should it do?', '¿Qué debe hacer?') }}
         <textarea
           v-model="description"
@@ -104,7 +104,7 @@ async function draft() {
           :key="ex.label"
           type="button"
           :disabled="busy"
-          class="rounded-pill border border-line-control px-3 py-1 text-[13px] font-semibold text-ink-700 hover:border-brand hover:text-brand-text disabled:opacity-60"
+          class="rounded-pill border border-line-control px-3 py-1 text-[13px] font-normal text-ink-700 hover:border-brand hover:text-brand-text disabled:opacity-60"
           @click="description = ex.text"
         >
           {{ ex.label }}

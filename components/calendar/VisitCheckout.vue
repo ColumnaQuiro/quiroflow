@@ -394,8 +394,8 @@ async function charge() {
 
 <template>
   <section v-if="offered" data-cy="visit-checkout">
-    <h3 class="mb-2.5 text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted">
-      {{ ahead ? t('Charge ahead', 'Cobro por adelantado') : t('Charge this visit', 'Cobro de esta visita') }}<span v-if="dueCents > 0" class="font-mono font-medium normal-case tracking-normal"> · {{ formatEur(dueCents) }}</span>
+    <h3 class="mb-2.5 text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted">
+      {{ ahead ? t('Charge ahead', 'Cobro por adelantado') : t('Charge this visit', 'Cobro de esta visita') }}<span v-if="dueCents > 0" class="tabular-nums font-normal normal-case tracking-normal"> · {{ formatEur(dueCents) }}</span>
     </h3>
     <div role="radiogroup" :aria-label="t('How this visit is paid', 'Cómo se paga esta visita')" class="flex flex-col gap-2">
       <button
@@ -414,7 +414,7 @@ async function charge() {
           <span v-if="choice === p.id" class="h-2 w-2 rounded-full bg-brand" />
         </span>
         <span class="flex min-w-0 flex-1 flex-col">
-          <span class="text-[14px] font-semibold text-ink-900">
+          <span class="text-[14px] font-normal text-ink-900">
             {{ p.package_name }}
             <UiPill v-if="p.shared" tone="info" class="ml-1">
               {{ p.ownerName ? t(`Shared by ${p.ownerName}`, `Compartido por ${p.ownerName}`) : t('Shared', 'Compartido') }}
@@ -437,7 +437,7 @@ async function charge() {
           <span class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border" :class="choice === 'money' ? 'border-brand' : 'border-line-control'" aria-hidden="true">
             <span v-if="choice === 'money'" class="h-2 w-2 rounded-full bg-brand" />
           </span>
-          <span class="text-[14px] font-semibold text-ink-900">
+          <span class="text-[14px] font-normal text-ink-900">
             <template v-if="moneyCents === 0">{{ t('Charge a service', 'Cobrar un servicio') }}</template>
             <template v-else>{{ activePackages.length > 0 ? t(`No bono, charge ${formatEur(moneyCents)}`, `Sin bono, cobrar ${formatEur(moneyCents)}`) : t(`Charge ${formatEur(moneyCents)}`, `Cobrar ${formatEur(moneyCents)}`) }}</template>
           </span>
@@ -446,7 +446,7 @@ async function charge() {
           <ul v-if="extras.length" class="flex flex-col gap-1" data-cy="checkout-extras">
             <li v-for="(s, i) in extras" :key="`${s.id}-${i}`" class="flex items-center gap-2 text-[13px] text-ink-700">
               <span class="min-w-0 flex-1 truncate">{{ s.name }}</span>
-              <span class="font-mono text-[12.5px]">{{ formatEur(s.price_cents) }}</span>
+              <span class="tabular-nums text-[12.5px]">{{ formatEur(s.price_cents) }}</span>
               <button type="button" data-cy="checkout-extra-off" :disabled="saving || processing" class="flex h-7 w-7 items-center justify-center rounded-ctl text-ink-muted hover:bg-surface-subtle" :aria-label="t(`Take off ${s.name}`, `Quitar ${s.name}`)" @click="takeOffExtra(i)">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
               </button>
@@ -456,7 +456,7 @@ async function charge() {
             <option value="">{{ t('+ Add a service or product…', '+ Añadir un servicio o producto…') }}</option>
             <option v-for="s in services" :key="s.id" :value="s.id">{{ s.name }} ({{ formatEur(s.price_cents) }})</option>
           </select>
-          <label v-if="moneyCents > 0" class="flex items-center gap-2 text-[12.5px] font-medium text-ink-600">
+          <label v-if="moneyCents > 0" class="flex items-center gap-2 text-[12.5px] font-normal text-ink-600">
             {{ t('Method', 'Método') }}
             <select v-model="method" data-cy="checkout-method" :disabled="saving || processing" class="h-9 touch:h-11 min-w-0 flex-1 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none">
               <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
@@ -472,7 +472,7 @@ async function charge() {
             <span v-if="choice === 'sell'" class="h-2 w-2 rounded-full bg-brand" />
           </span>
           <span class="flex min-w-0 flex-1 flex-col">
-            <span class="text-[14px] font-semibold text-ink-900">{{ activePackages.length > 0 ? t('Sell a new bono', 'Vender un bono nuevo') : t('Sell a bono', 'Vender un bono') }}</span>
+            <span class="text-[14px] font-normal text-ink-900">{{ activePackages.length > 0 ? t('Sell a new bono', 'Vender un bono nuevo') : t('Sell a bono', 'Vender un bono') }}</span>
             <span class="text-[12.5px] text-ink-muted">{{ t('This visit is its first session', 'Esta visita es su primera sesión') }}</span>
           </span>
         </button>
@@ -499,10 +499,10 @@ async function charge() {
     </div>
 
     <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-      <button v-if="!external" type="button" data-cy="checkout-process" :disabled="saving || processing || choice === '' || (choice === 'sell' && !sellTemplate) || (choice === 'money' && !canTakeMoney)" class="flex h-10 touch:h-12 items-center rounded-ctl bg-brand px-4 text-[14px] font-bold text-brand-on hover:bg-brand-hover disabled:opacity-60" @click="process">
+      <button v-if="!external" type="button" data-cy="checkout-process" :disabled="saving || processing || choice === '' || (choice === 'sell' && !sellTemplate) || (choice === 'money' && !canTakeMoney)" class="flex h-10 touch:h-12 items-center rounded-ctl bg-brand px-4 text-[14px] font-semibold text-brand-on hover:bg-brand-hover disabled:opacity-60" @click="process">
         {{ buttonLabel }}
       </button>
-      <button type="button" data-cy="checkout-details" class="h-9 touch:h-11 text-[12.5px] font-medium text-ink-muted underline-offset-2 hover:underline" @click="emit('details')">
+      <button type="button" data-cy="checkout-details" class="h-9 touch:h-11 text-[12.5px] font-normal text-ink-muted underline-offset-2 hover:underline" @click="emit('details')">
         {{ t('Split the payment or change a price', 'Dividir el pago o cambiar un precio') }}
       </button>
     </div>
@@ -511,34 +511,34 @@ async function charge() {
   <section v-else-if="aheadOffered" data-cy="visit-checkout-ahead">
     <div class="flex flex-wrap items-center gap-3 rounded-ctl border border-line bg-surface-subtle px-3.5 py-3">
       <span class="min-w-0 flex-1 text-[13px] text-ink-700">{{ t('This visit has not happened yet.', 'Esta cita todavía no ha ocurrido.') }}</span>
-      <button type="button" data-cy="checkout-charge-ahead" class="flex h-9 touch:h-11 shrink-0 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[13.5px] font-semibold text-ink-900 hover:border-line-controlHover" @click="startChargeAhead">
+      <button type="button" data-cy="checkout-charge-ahead" class="flex h-9 touch:h-11 shrink-0 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[13.5px] font-normal text-ink-900 hover:border-line-controlHover" @click="startChargeAhead">
         {{ t(`Charge ${formatEur(dueCents)} ahead`, `Cobrar ${formatEur(dueCents)} por adelantado`) }}
       </button>
     </div>
   </section>
   <section v-else-if="paidAhead" data-cy="visit-checkout-paid-ahead">
-    <p class="rounded-ctl border border-success-border bg-success-bg px-3.5 py-2.5 text-[13px] font-semibold text-success-text">
+    <p class="rounded-ctl border border-success-border bg-success-bg px-3.5 py-2.5 text-[13px] font-normal text-success-text">
       {{ t('Paid ahead. The visit closes when they come.', 'Pagada por adelantado. La visita se cierra cuando venga.') }}
     </p>
   </section>
   <section v-else-if="finishable" data-cy="visit-checkout-finish">
     <div class="flex flex-wrap items-center gap-3 rounded-ctl border border-line bg-surface-subtle px-3.5 py-3">
       <span class="min-w-0 flex-1 text-[13px] text-ink-700">{{ t('Already paid. All that is left is to close the visit.', 'Ya está pagada. Solo falta cerrar la visita.') }}</span>
-      <button v-if="!external" type="button" data-cy="checkout-finish" :disabled="finishing" class="flex h-10 touch:h-12 shrink-0 items-center rounded-ctl bg-brand px-4 text-[14px] font-bold text-brand-on hover:bg-brand-hover disabled:opacity-60" @click="finish">
+      <button v-if="!external" type="button" data-cy="checkout-finish" :disabled="finishing" class="flex h-10 touch:h-12 shrink-0 items-center rounded-ctl bg-brand px-4 text-[14px] font-semibold text-brand-on hover:bg-brand-hover disabled:opacity-60" @click="finish">
         {{ finishing ? t('Closing…', 'Cerrando…') : t('Close the visit', 'Cerrar la visita') }}
       </button>
     </div>
     <p v-if="error" role="alert" class="mt-2 text-[13px] text-danger-text" data-cy="checkout-error">{{ error }}</p>
   </section>
   <section v-else-if="nextBonoOffered || nextBonoSold" data-cy="next-bono">
-    <h3 class="mb-2.5 text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted">{{ t('Bono used up', 'Bono terminado') }}</h3>
-    <p v-if="nextBonoSold" class="rounded-ctl border border-success-border bg-success-bg px-3.5 py-2.5 text-[13px] font-semibold text-success-text" data-cy="next-bono-sold">
+    <h3 class="mb-2.5 text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted">{{ t('Bono used up', 'Bono terminado') }}</h3>
+    <p v-if="nextBonoSold" class="rounded-ctl border border-success-border bg-success-bg px-3.5 py-2.5 text-[13px] font-normal text-success-text" data-cy="next-bono-sold">
       {{ t(`${nextBonoSold} sold. Its first session is the next visit.`, `${nextBonoSold} vendido. Su primera sesión será la próxima visita.`) }}
     </p>
     <div v-else class="rounded-ctl border border-line-control px-3.5 py-3">
       <div class="flex flex-wrap items-center gap-3">
         <span class="min-w-0 flex-1 text-[13px] text-ink-700">{{ t('No bono sessions left after this visit.', 'Después de esta visita no le quedan sesiones de bono.') }}</span>
-        <button v-if="!nextBonoOpen" type="button" data-cy="next-bono-open" class="flex h-9 touch:h-11 shrink-0 items-center rounded-ctl bg-brand px-3.5 text-[13.5px] font-bold text-brand-on hover:bg-brand-hover" @click="openNextBono">
+        <button v-if="!nextBonoOpen" type="button" data-cy="next-bono-open" class="flex h-9 touch:h-11 shrink-0 items-center rounded-ctl bg-brand px-3.5 text-[13.5px] font-semibold text-brand-on hover:bg-brand-hover" @click="openNextBono">
           {{ t('Sell a new bono', 'Vender bono nuevo') }}
         </button>
       </div>
@@ -562,10 +562,10 @@ async function charge() {
           :disabled="saving"
         />
         <div class="mt-3 flex flex-wrap items-center gap-2">
-          <button type="button" data-cy="next-bono-sell" :disabled="saving || !sellTemplate" class="flex h-10 touch:h-12 items-center rounded-ctl bg-brand px-4 text-[14px] font-bold text-brand-on hover:bg-brand-hover disabled:opacity-60" @click="sellNext">
+          <button type="button" data-cy="next-bono-sell" :disabled="saving || !sellTemplate" class="flex h-10 touch:h-12 items-center rounded-ctl bg-brand px-4 text-[14px] font-semibold text-brand-on hover:bg-brand-hover disabled:opacity-60" @click="sellNext">
             {{ saving ? t('Selling…', 'Vendiendo…') : sellTemplate ? t(`Sell ${sellTemplate.name}`, `Vender ${sellTemplate.name}`) : t('Choose a bono', 'Elige un bono') }}
           </button>
-          <button type="button" class="h-9 touch:h-11 rounded-ctl px-3 text-[13px] font-semibold text-ink-muted hover:bg-surface-subtle" :disabled="saving" @click="nextBonoOpen = false">{{ t('Cancel', 'Cancelar') }}</button>
+          <button type="button" class="h-9 touch:h-11 rounded-ctl px-3 text-[13px] font-normal text-ink-muted hover:bg-surface-subtle" :disabled="saving" @click="nextBonoOpen = false">{{ t('Cancel', 'Cancelar') }}</button>
         </div>
       </template>
     </div>

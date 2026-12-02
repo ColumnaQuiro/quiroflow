@@ -158,14 +158,14 @@ async function start() {
       </template>
       <template v-else>
         <div v-if="pending.length" class="flex flex-col gap-1.5">
-          <p class="text-[11px] font-semibold uppercase tracking-[.05em] text-ink-muted">{{ t('Waiting for them', 'Pendientes') }}</p>
+          <p class="text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t('Waiting for them', 'Pendientes') }}</p>
           <label v-for="d in pending" :key="d.id" class="flex min-h-11 cursor-pointer items-center gap-3 rounded-card border border-line-control px-3.5" data-cy="reception-pending">
             <input type="checkbox" class="h-5 w-5 accent-brand" :checked="chosenDocs.has(d.id)" @change="toggle(chosenDocs, d.id)" />
             <span class="text-[14px] text-ink-900">{{ d.title }}</span>
           </label>
         </div>
         <div v-if="templates.length" class="flex flex-col gap-1.5">
-          <p class="text-[11px] font-semibold uppercase tracking-[.05em] text-ink-muted">{{ t('Add a form', 'Añadir un formulario') }}</p>
+          <p class="text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t('Add a form', 'Añadir un formulario') }}</p>
           <label v-for="tp in templates" :key="tp.id" class="flex min-h-11 cursor-pointer items-center gap-3 rounded-card border border-line-control px-3.5" data-cy="reception-template">
             <input type="checkbox" class="h-5 w-5 accent-brand" :checked="chosenTemplates.has(tp.id)" @change="toggle(chosenTemplates, tp.id)" />
             <span class="text-[14px] text-ink-900">{{ tp.title }}</span>
@@ -176,7 +176,7 @@ async function start() {
         </p>
 
         <div v-if="needsCode" class="flex flex-col gap-1.5 rounded-card border border-line bg-surface shadow-card-page p-3.5">
-          <p class="text-[13.5px] font-semibold text-ink-900">{{ t('Reception code for this device', 'Código de recepción de este dispositivo') }}</p>
+          <p class="text-[13.5px] font-normal text-ink-900">{{ t('Reception code for this device', 'Código de recepción de este dispositivo') }}</p>
           <p class="text-[12.5px] leading-snug text-ink-muted">{{ t('4 to 6 digits, for whoever takes the device back. Asked once on this device.', 'De 4 a 6 cifras, para quien lo recoja. Se pide una vez en este dispositivo.') }}</p>
           <div class="mt-1 grid grid-cols-2 gap-2">
             <input v-model="code" type="password" inputmode="numeric" autocomplete="off" maxlength="6" :placeholder="t('Code', 'Código')" class="h-11 rounded-ctl border border-line-control bg-surface px-3 text-center text-[18px] tracking-[.3em]" data-cy="reception-code" />

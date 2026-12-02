@@ -19,14 +19,14 @@ const TONES ={ default: 'text-ink-900', danger: 'text-danger-text', warning: 'te
     <component :is="to ? NuxtLink : 'div'" :to="to" class="flex min-h-[52px] items-center gap-3 py-2.5" :class="to ? 'active:bg-surface-subtle' : ''">
       <slot name="leading" />
       <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span class="truncate text-[14.5px] font-medium text-ink-900">{{ title }}</span>
+        <span class="truncate text-[14.5px] font-normal text-ink-900">{{ title }}</span>
         <span v-if="subtitle" class="text-[12.5px] leading-snug text-ink-muted">{{ subtitle }}</span>
         <slot />
       </span>
       <!-- Capped, so a long note wraps under the figure instead of
            squeezing the title down to a letter or two. -->
       <span v-if="value != null || valueNote" class="flex max-w-[45%] shrink-0 flex-col items-end gap-0.5 text-right">
-        <span v-if="value != null" class="font-mono text-[14.5px] font-semibold tabular-nums" :class="TONES[tone ?? 'default']">{{ value }}</span>
+        <span v-if="value != null" class="tabular-nums text-[14.5px] font-normal" :class="TONES[tone ?? 'default']">{{ value }}</span>
         <span v-if="valueNote" class="text-[11.5px] text-ink-muted">{{ valueNote }}</span>
       </span>
       <slot name="trailing" />

@@ -63,7 +63,7 @@ async function resend() {
       <p class="mt-3 text-[14.5px] leading-[1.6] text-ink-muted lg:text-[15px]">
         <template v-if="email">
           {{ t('We sent a confirmation link to', 'Hemos enviado un enlace de confirmación a') }}
-          <span class="font-semibold text-ink-900">{{ email }}</span>.
+          <span class="font-normal text-ink-900">{{ email }}</span>.
         </template>
         <template v-else>
           {{ t('We sent a confirmation link to the address you just used.', 'Hemos enviado un enlace de confirmación a la dirección que acabas de usar.') }}
@@ -90,7 +90,7 @@ async function resend() {
         <span v-if="resendIn > 0" class="text-[13px] text-ink-muted" aria-live="off">
           {{ t(`You can resend in ${countdown}`, `Puedes reenviarlo en ${countdown}`) }}
         </span>
-        <span v-else-if="resent" class="text-[13px] font-semibold text-success-text" role="status">
+        <span v-else-if="resent" class="text-[13px] font-normal text-success-text" role="status">
           {{ t('Sent again.', 'Enviado de nuevo.') }}
         </span>
       </div>
@@ -99,11 +99,11 @@ async function resend() {
       <div class="mt-5 flex flex-col gap-2 border-t border-line-divider pt-[18px]">
         <p class="text-[13.5px] leading-[1.55] text-ink-muted">
           {{ t('Nothing arrived? Check spam, or', '¿No ha llegado? Mira en spam, o') }}
-          <NuxtLink to="/signup" class="font-semibold text-brand-text hover:text-brand-hover">{{ t('use a different address', 'usa otra dirección') }}</NuxtLink>.
+          <NuxtLink to="/signup" class="font-normal text-brand-text hover:text-brand-hover">{{ t('use a different address', 'usa otra dirección') }}</NuxtLink>.
         </p>
         <p class="text-[13.5px] leading-[1.55] text-ink-muted">
           {{ t('Still stuck? Write to', '¿Sigues atascado? Escríbenos a') }}
-          <a href="mailto:hola@quiroflow.com" class="font-semibold text-brand-text hover:text-brand-hover">hola@quiroflow.com</a>.
+          <a href="mailto:hola@quiroflow.com" class="font-normal text-brand-text hover:text-brand-hover">hola@quiroflow.com</a>.
         </p>
       </div>
     </template>

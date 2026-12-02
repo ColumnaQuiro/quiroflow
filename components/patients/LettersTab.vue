@@ -213,7 +213,7 @@ function metaFor(letter: Letter) {
   <div class="rounded-card border border-line bg-surface shadow-card" data-cy="patient-letters" :data-ready="loading ? undefined : 'true'">
     <template v-if="!editing">
       <div class="flex items-center justify-between border-b border-line-divider px-4 py-3">
-        <p class="text-[13.5px] font-semibold text-ink-700">
+        <p class="text-[13.5px] font-normal text-ink-700">
           {{ t('Letters', 'Cartas') }}
           <span v-if="!loading" class="ml-1 font-normal text-ink-faint" data-cy="letters-count">{{ letters.length }}</span>
         </p>
@@ -221,7 +221,7 @@ function metaFor(letter: Letter) {
           <UiBtn size="sm" :disabled="drafting" :aria-expanded="showNewMenu" data-cy="letter-new" @click="showNewMenu = !showNewMenu">{{ drafting ? t('Preparing…', 'Preparando…') : t('New letter', 'Nueva carta') }}</UiBtn>
           <div v-if="showNewMenu" class="absolute right-0 z-10 mt-1 w-64 rounded-ctl border border-line bg-surface py-1 shadow-popover" data-cy="letter-new-menu">
             <template v-if="templates.length > 0">
-              <p class="px-3 pt-1 text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint">{{ t('From template', 'Desde plantilla') }}</p>
+              <p class="px-3 pt-1 text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('From template', 'Desde plantilla') }}</p>
               <button v-for="tpl in templates" :key="tpl.id" type="button" class="block w-full px-3 py-1.5 touch:py-3 text-left text-[13px] text-ink-600 hover:bg-surface-subtle" @click="newLetter(tpl.id)">
                 {{ tpl.name }}
               </button>
@@ -251,14 +251,14 @@ function metaFor(letter: Letter) {
             <path d="M4 8l9 6.5L22 8" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" />
           </svg>
           <button type="button" class="min-w-0 flex-1 basis-[calc(100%-38px)] text-left outline-none focus-visible:shadow-focus sm:basis-0" data-cy="letter-open" @click="openLetter(letter)">
-            <p class="truncate text-[13px] font-medium text-ink-700 hover:text-brand-text" data-cy="letter-title">{{ letter.title }}</p>
+            <p class="truncate text-[13px] font-normal text-ink-700 hover:text-brand-text" data-cy="letter-title">{{ letter.title }}</p>
             <p class="text-[11.5px] text-ink-faint">{{ metaFor(letter) }}</p>
           </button>
           <div class="flex w-full flex-wrap items-center gap-x-2.5 gap-y-1 pl-[38px] sm:w-auto sm:flex-nowrap sm:pl-0">
-            <button type="button" class="text-[11.5px] font-medium text-brand-text hover:text-brand-hover disabled:opacity-60 touch:min-h-11" :disabled="busyId === letter.id" data-cy="letter-download" @click="download(letter)">
+            <button type="button" class="text-[11.5px] font-normal text-brand-text hover:text-brand-hover disabled:opacity-60 touch:min-h-11" :disabled="busyId === letter.id" data-cy="letter-download" @click="download(letter)">
               {{ t('Download', 'Descargar') }}
             </button>
-            <button type="button" class="text-[11.5px] font-medium text-brand-text hover:text-brand-hover disabled:opacity-60 touch:min-h-11" :disabled="busyId === letter.id" data-cy="letter-print" @click="print(letter)">
+            <button type="button" class="text-[11.5px] font-normal text-brand-text hover:text-brand-hover disabled:opacity-60 touch:min-h-11" :disabled="busyId === letter.id" data-cy="letter-print" @click="print(letter)">
               {{ t('Print', 'Imprimir') }}
             </button>
             <UiIconBtn v-if="can('patient_docs_delete')" icon="trash" tone="danger" data-cy="letter-delete" :label="t('Delete', 'Eliminar')" @click="deleting = letter" />

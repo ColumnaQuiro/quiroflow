@@ -61,7 +61,7 @@ const DRAWN = ['ES', 'PT', 'FR', 'IT', 'DE', 'GB']
     <span
       v-else
       aria-hidden="true"
-      class="flex h-full w-full items-center justify-center bg-chip-bg font-semibold text-ink-muted"
+      class="flex h-full w-full items-center justify-center bg-chip-bg font-normal text-ink-muted"
       :style="{ fontSize: `${Math.round((width ?? 20) * 0.45)}px` }"
     >{{ code }}</span>
   </span>

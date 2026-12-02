@@ -132,29 +132,29 @@ async function confirmRemove() {
     <p v-if="closures.length === 0" class="text-[13.5px] text-ink-muted">{{ t('No closures coming up.', 'No hay cierres próximos.') }}</p>
     <div v-for="c in closures" :key="c.id" class="flex items-center gap-3 rounded-ctl border border-line px-3.5 py-2.5" data-cy="clinic-closure">
       <div class="flex min-w-0 flex-1 flex-col">
-        <span class="flex items-center gap-2 text-[14px] font-semibold text-ink-900">{{ range(c) }}<UiPill v-if="c.public_holiday" tone="info" data-cy="clinic-closure-official">{{ t('Official holiday', 'Festivo oficial') }}</UiPill></span>
+        <span class="flex items-center gap-2 text-[14px] font-normal text-ink-900">{{ range(c) }}<UiPill v-if="c.public_holiday" tone="info" data-cy="clinic-closure-official">{{ t('Official holiday', 'Festivo oficial') }}</UiPill></span>
         <span v-if="c.note" class="text-[13px] text-ink-500">{{ c.note }}</span>
       </div>
-      <button type="button" data-cy="clinic-closure-remove" class="h-9 touch:h-11 rounded-ctl px-3 text-[13.5px] font-semibold text-ink-500 hover:bg-surface-subtle hover:text-ink-700" @click="removing = c">
+      <button type="button" data-cy="clinic-closure-remove" class="h-9 touch:h-11 rounded-ctl px-3 text-[13.5px] font-normal text-ink-500 hover:bg-surface-subtle hover:text-ink-700" @click="removing = c">
         {{ t('Remove', 'Quitar') }}
       </button>
     </div>
     <div v-if="adding" class="flex flex-col gap-3 rounded-card border border-line bg-surface-subtle p-3.5">
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+        <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
           {{ t('From', 'Desde') }}
           <input v-model="from" type="date" data-cy="closure-from" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] font-normal text-ink-900 focus:border-brand focus:outline-none" />
         </label>
-        <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+        <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
           {{ t('To (included)', 'Hasta (incluido)') }}
           <input v-model="to" type="date" data-cy="closure-to" :min="from || undefined" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] font-normal text-ink-900 focus:border-brand focus:outline-none" />
         </label>
       </div>
-      <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+      <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
         {{ t('Reason (optional)', 'Motivo (opcional)') }}
         <input v-model="note" type="text" data-cy="closure-note" :placeholder="t('Bank holiday, holidays…', 'Festivo local, vacaciones…')" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] font-normal text-ink-900 focus:border-brand focus:outline-none" />
       </label>
-      <p v-if="toBeforeFrom" class="text-[12.5px] font-semibold text-danger-text">{{ t('The last day is before the first.', 'El último día es anterior al primero.') }}</p>
+      <p v-if="toBeforeFrom" class="text-[12.5px] font-normal text-danger-text">{{ t('The last day is before the first.', 'El último día es anterior al primero.') }}</p>
       <p v-else-if="bookedInside > 0" class="rounded-ctl border border-warning-border bg-warning-bg px-3 py-2 text-[13px] text-warning-text" data-cy="closure-booked">
         {{ t(`${bookedInside} appointments are already booked in these days. Closing hides the free slots but moves nobody.`, `Ya hay ${bookedInside} citas en esos días. Cerrar oculta los huecos libres, pero no mueve a nadie.`) }}
       </p>

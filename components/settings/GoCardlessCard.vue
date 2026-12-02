@@ -86,7 +86,7 @@ async function disconnect() {
       </span>
       <div class="flex min-w-0 flex-1 flex-col gap-1">
         <div class="flex flex-wrap items-center gap-2.5">
-          <h2 id="h-gocardless" class="text-[16px] font-bold text-ink-900">{{ t('Direct debit with GoCardless', 'Domiciliación con GoCardless') }}</h2>
+          <h2 id="h-gocardless" class="text-[16px] font-semibold text-ink-900">{{ t('Direct debit with GoCardless', 'Domiciliación con GoCardless') }}</h2>
           <UiSkeleton v-if="loading" class="h-6 w-24 rounded-pill" />
           <UiPill v-else-if="loadFailed" tone="danger" data-cy="gocardless-status">{{ t('Unavailable', 'No disponible') }}</UiPill>
           <UiPill v-else-if="actionRequired" tone="warning" dot data-cy="gocardless-status">{{ t('Verification needed', 'Falta verificar') }}</UiPill>
@@ -114,7 +114,7 @@ async function disconnect() {
     </div>
     <div v-if="actionRequired" class="mx-[18px] mb-3 flex flex-wrap items-center gap-3 rounded-ctl border border-warning-border bg-warning-bg px-3 py-2.5 text-[13px] text-warning-text" data-cy="gocardless-unverified">
       <span class="min-w-[220px] flex-1">{{ t('GoCardless needs more information before this account can collect. It takes a few minutes, on GoCardless’s own page.', 'GoCardless necesita más información antes de que esta cuenta pueda cobrar. Son unos minutos, en la propia página de GoCardless.') }}</span>
-      <a v-if="status?.verifyUrl" :href="status.verifyUrl" class="inline-flex h-9 touch:h-11 items-center rounded-ctl border border-brand bg-brand px-3.5 text-[13px] font-semibold text-brand-on hover:bg-brand-hover" data-cy="gocardless-verify">
+      <a v-if="status?.verifyUrl" :href="status.verifyUrl" class="inline-flex h-9 touch:h-11 items-center rounded-ctl border border-brand bg-brand px-3.5 text-[13px] font-normal text-brand-on hover:bg-brand-hover" data-cy="gocardless-verify">
         {{ t('Verify in GoCardless', 'Verificar en GoCardless') }}
       </a>
     </div>
@@ -128,15 +128,15 @@ async function disconnect() {
         <strong v-if="status.organisationName" class="text-[13.5px] text-ink-900" data-cy="gocardless-organisation-name">{{ status.organisationName }}</strong>
         <code class="rounded-ctlSm bg-surface-page px-2 py-1 font-mono text-[12.5px] text-ink-500" data-cy="gocardless-organisation-id">{{ status.organisationId }}</code>
         <span class="flex-1" />
-        <NuxtLink to="/settings/import?source=practicehub&type=gocardless" class="inline-flex h-9 touch:h-11 items-center rounded-ctl border border-line bg-surface px-3.5 text-[13px] font-semibold text-ink-900 hover:bg-surface-subtle" data-cy="gocardless-import-link">
+        <NuxtLink to="/settings/import?source=practicehub&type=gocardless" class="inline-flex h-9 touch:h-11 items-center rounded-ctl border border-line bg-surface px-3.5 text-[13px] font-normal text-ink-900 hover:bg-surface-subtle" data-cy="gocardless-import-link">
           {{ t('Match direct debits', 'Emparejar domiciliaciones') }}
         </NuxtLink>
         <UiBtn class="!border-danger-border !text-danger-text" data-cy="gocardless-disconnect" @click="disconnectOpen = true">{{ t('Disconnect', 'Desconectar') }}</UiBtn>
       </div>
       <div v-else class="flex flex-wrap items-center gap-3 border-t border-line-row px-[18px] py-3">
         <span class="flex-1 text-[13.5px] text-ink-700">{{ t('Sign in to your GoCardless account, or create one.', 'Inicia sesión en tu cuenta de GoCardless o crea una.') }}</span>
-        <a href="/api/gocardless/connect/start?signup=1" class="text-[13px] font-semibold text-brand-text hover:underline" data-cy="gocardless-signup">{{ t('I don’t have one', 'No tengo cuenta') }}</a>
-        <a href="/api/gocardless/connect/start" data-cy="gocardless-connect" class="inline-flex h-9 touch:h-11 items-center rounded-ctl border border-brand bg-brand px-3.5 text-[13px] font-semibold text-brand-on hover:bg-brand-hover">
+        <a href="/api/gocardless/connect/start?signup=1" class="text-[13px] font-normal text-brand-text hover:underline" data-cy="gocardless-signup">{{ t('I don’t have one', 'No tengo cuenta') }}</a>
+        <a href="/api/gocardless/connect/start" data-cy="gocardless-connect" class="inline-flex h-9 touch:h-11 items-center rounded-ctl border border-brand bg-brand px-3.5 text-[13px] font-normal text-brand-on hover:bg-brand-hover">
           {{ t('Connect GoCardless', 'Conectar GoCardless') }}
         </a>
       </div>

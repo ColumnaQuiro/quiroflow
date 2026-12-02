@@ -53,12 +53,12 @@ function printSign() {
     <main class="mx-auto flex max-w-[190mm] flex-col gap-10 px-4 pb-10 print:px-0 print:pb-0" data-cy="desk-sign">
       <header class="flex flex-col gap-2 text-center">
         <p class="text-[18px] font-semibold text-[#4F46E5]">{{ store.accountName }}</p>
-        <h1 class="text-[40px] font-bold leading-tight tracking-tightTitle">{{ t('Get our app', 'Descarga nuestra app') }}</h1>
+        <h1 class="text-[40px] font-semibold leading-tight tracking-tightTitle">{{ t('Get our app', 'Descarga nuestra app') }}</h1>
         <p class="text-[18px] text-[#3A3F52]">{{ t('Your appointments and your clinic, on your phone.', 'Tus citas y tu clínica, en el móvil.') }}</p>
       </header>
 
       <section class="flex flex-col gap-4">
-        <h2 class="text-[22px] font-bold"><span class="text-[#4F46E5]">1.</span> {{ t('Install QuiroFlow', 'Instala QuiroFlow') }}</h2>
+        <h2 class="text-[22px] font-semibold"><span class="text-[#4F46E5]">1.</span> {{ t('Install QuiroFlow', 'Instala QuiroFlow') }}</h2>
         <div class="flex justify-center gap-12">
           <figure v-if="iosUrl" class="flex flex-col items-center gap-2">
             <img v-if="iosQr" :src="iosQr" alt="" class="h-[36mm] w-[36mm]" />
@@ -73,11 +73,11 @@ function printSign() {
       </section>
 
       <section class="flex flex-col gap-4">
-        <h2 class="text-[22px] font-bold"><span class="text-[#4F46E5]">2.</span> {{ t('Tap "Join your clinic" and scan this code', 'Toca "Unirse a tu clínica" y escanea este código') }}</h2>
+        <h2 class="text-[22px] font-semibold"><span class="text-[#4F46E5]">2.</span> {{ t('Tap "Join your clinic" and scan this code', 'Toca "Unirse a tu clínica" y escanea este código') }}</h2>
         <div class="flex flex-col items-center gap-3">
           <img v-if="joinQr" :src="joinQr" :alt="t('QR code with the clinic code', 'Código QR con el código de la clínica')" class="h-[70mm] w-[70mm]" />
           <p class="text-[15px] text-[#3A3F52]">{{ t('Or type the code:', 'O escribe el código:') }}</p>
-          <p class="rounded-[10px] border-2 border-[#15171E] px-6 py-2 font-mono text-[30px] font-medium tracking-[.06em]">{{ store.accountSlug }}</p>
+          <p class="rounded-[10px] border-2 border-[#15171E] px-6 py-2 tabular-nums text-[30px] font-normal tracking-[.06em]">{{ store.accountSlug }}</p>
         </div>
       </section>
     </main>

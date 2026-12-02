@@ -119,9 +119,9 @@ const field = 'h-11 rounded-ctl border border-line-control bg-surface px-3 text-
       </div>
 
       <div v-if="suggestions.length" class="flex flex-col gap-1.5">
-        <p class="text-[11px] font-semibold uppercase tracking-[.05em] text-ink-muted">{{ t('Same number', 'Mismo número') }}</p>
-        <button v-for="c in suggestions" :key="c.id" type="button" class="flex min-h-11 items-center justify-between rounded-ctl border-[1.5px] border-brand bg-brand-tint px-3 text-left text-[14.5px] font-semibold text-ink-900 disabled:opacity-50" :disabled="busy" data-cy="inbox-link-suggestion" @click="link(c.id)">
-          {{ nameOf(c) }}<span class="text-[12.5px] font-semibold text-brand-text">{{ t('Link', 'Vincular') }}</span>
+        <p class="text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t('Same number', 'Mismo número') }}</p>
+        <button v-for="c in suggestions" :key="c.id" type="button" class="flex min-h-11 items-center justify-between rounded-ctl border-[1.5px] border-brand bg-brand-tint px-3 text-left text-[14.5px] font-normal text-ink-900 disabled:opacity-50" :disabled="busy" data-cy="inbox-link-suggestion" @click="link(c.id)">
+          {{ nameOf(c) }}<span class="text-[12.5px] font-normal text-brand-text">{{ t('Link', 'Vincular') }}</span>
         </button>
       </div>
 
@@ -131,7 +131,7 @@ const field = 'h-11 rounded-ctl border border-line-control bg-surface px-3 text-
           <button v-for="c in results" :key="c.id" type="button" class="flex min-h-11 w-full items-center px-3 text-left text-[14.5px] text-ink-900 disabled:opacity-50" :disabled="busy" data-cy="inbox-link-result" @click="link(c.id)">{{ nameOf(c) }}</button>
           <p v-if="!results.length" class="px-3 py-2.5 text-[13px] text-ink-faint">{{ t('No matches', 'Sin resultados') }}</p>
         </div>
-        <button type="button" class="self-start text-[13.5px] font-semibold text-brand-text" data-cy="inbox-link-new" @click="creating = true">{{ t('+ New patient with this number', '+ Paciente nuevo con este número') }}</button>
+        <button type="button" class="self-start text-[13.5px] font-normal text-brand-text" data-cy="inbox-link-new" @click="creating = true">{{ t('+ New patient with this number', '+ Paciente nuevo con este número') }}</button>
       </template>
       <form v-else class="flex flex-col gap-2" @submit.prevent="createAndLink">
         <div class="grid grid-cols-2 gap-2">

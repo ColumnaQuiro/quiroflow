@@ -79,8 +79,8 @@ const inputClass = 'h-8 min-w-0 rounded-ctl border border-line-control bg-surfac
             <span class="text-ink-faint">· {{ t('then', 'entonces') }}</span> {{ rule.action }}
           </span>
           <span class="flex shrink-0 items-center gap-2">
-            <button type="button" class="text-[11px] font-medium text-brand-text hover:underline" :disabled="saving" data-test="rule-edit" @click="startEdit(i)">{{ t('Edit', 'Editar') }}</button>
-            <button type="button" class="text-[11px] font-medium text-danger-text hover:underline" :disabled="saving" data-test="rule-remove" @click="remove(i)">{{ t('Remove', 'Quitar') }}</button>
+            <button type="button" class="text-[11px] font-normal text-brand-text hover:underline" :disabled="saving" data-test="rule-edit" @click="startEdit(i)">{{ t('Edit', 'Editar') }}</button>
+            <button type="button" class="text-[11px] font-normal text-danger-text hover:underline" :disabled="saving" data-test="rule-remove" @click="remove(i)">{{ t('Remove', 'Quitar') }}</button>
           </span>
         </div>
       </li>

@@ -83,7 +83,7 @@ const sizeLabel = computed(() => ({ sm: t('Narrow', 'Estrecho'), md: t('Wide', '
           </button>
           <button
             type="button"
-            class="inline-flex h-7 items-center rounded-ctlSm border border-line-control px-2 text-[11.5px] font-medium text-ink-muted2 hover:border-line-controlHover hover:text-ink-600 touch:h-10"
+            class="inline-flex h-7 items-center rounded-ctlSm border border-line-control px-2 text-[11.5px] font-normal text-ink-muted2 hover:border-line-controlHover hover:text-ink-600 touch:h-10"
             :title="t('Change width', 'Cambiar el ancho')"
             :aria-label="t(`Width: ${sizeLabel}. Change width of ${title}`, `Ancho: ${sizeLabel}. Cambiar el ancho de ${title}`)"
             data-cy="widget-cycle-size"

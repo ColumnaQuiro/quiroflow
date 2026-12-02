@@ -80,7 +80,7 @@ const tone = computed(() => TONES[Math.max(0, score.value - 1)])
         :aria-pressed="visible"
         :aria-label="visible ? t('Hide password', 'Ocultar contraseña') : t('Show password', 'Mostrar contraseña')"
         :disabled="readonly"
-        class="absolute right-[5px] top-1/2 -translate-y-1/2 rounded-ctlSm px-2.5 text-[12.5px] font-semibold outline-none focus-visible:shadow-focus disabled:cursor-not-allowed"
+        class="absolute right-[5px] top-1/2 -translate-y-1/2 rounded-ctlSm px-2.5 text-[12.5px] font-normal outline-none focus-visible:shadow-focus disabled:cursor-not-allowed"
         :class="[
           'h-9 lg:h-7',
           readonly ? 'text-ink-faint' : 'text-brand-text hover:bg-surface-page',
@@ -104,7 +104,7 @@ const tone = computed(() => TONES[Math.max(0, score.value - 1)])
       <span
         :id="`${id}-strength`"
         aria-live="polite"
-        class="text-[12px] font-semibold"
+        class="text-[12px] font-normal"
         :class="readonly ? 'text-ink-faint' : tone.text"
       >{{ score ? tone.label() : '' }}</span>
     </div>

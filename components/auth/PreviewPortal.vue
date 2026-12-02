@@ -26,12 +26,12 @@ const invoices = [
   >
     <OnboardingPreviewFragment>
       <div class="px-5 py-4">
-        <p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">{{ t('Next appointment', 'Próxima cita') }}</p>
+        <p class="text-[11px] font-medium uppercase tracking-[0.08em] text-ink-muted">{{ t('Next appointment', 'Próxima cita') }}</p>
         <p class="mt-1.5 text-[19px] font-semibold tracking-tightTitle text-ink-900">{{ t('Thursday 9 Oct · 17:30', 'Jueves 9 oct · 17:30') }}</p>
         <p class="mt-0.5 text-[13.5px] text-ink-muted">{{ t('Adjustment with Marta Ruiz', 'Ajuste con Marta Ruiz') }}</p>
         <div class="mt-3.5 flex gap-2">
-          <span class="rounded-ctl border border-line-control px-3 py-1.5 text-[12.5px] font-medium text-ink-700">{{ t('Directions', 'Cómo llegar') }}</span>
-          <span class="rounded-ctl border border-line-control px-3 py-1.5 text-[12.5px] font-medium text-ink-700">{{ t('Add to calendar', 'Añadir al calendario') }}</span>
+          <span class="rounded-ctl border border-line-control px-3 py-1.5 text-[12.5px] font-normal text-ink-700">{{ t('Directions', 'Cómo llegar') }}</span>
+          <span class="rounded-ctl border border-line-control px-3 py-1.5 text-[12.5px] font-normal text-ink-700">{{ t('Add to calendar', 'Añadir al calendario') }}</span>
         </div>
       </div>
     </OnboardingPreviewFragment>
@@ -39,12 +39,12 @@ const invoices = [
     <OnboardingPreviewFragment>
       <div class="grid grid-cols-2 divide-x divide-line-divider">
         <div class="px-5 py-4">
-          <p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">Bono 10</p>
+          <p class="text-[11px] font-medium uppercase tracking-[0.08em] text-ink-muted">Bono 10</p>
           <p class="mt-1.5 text-[18px] font-semibold text-ink-900">{{ t('3 sessions', '3 sesiones') }}</p>
           <p class="text-[12.5px] text-ink-muted">{{ t('left', 'te quedan') }}</p>
         </div>
         <div class="px-5 py-4">
-          <p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">{{ t('Documents', 'Documentos') }}</p>
+          <p class="text-[11px] font-medium uppercase tracking-[0.08em] text-ink-muted">{{ t('Documents', 'Documentos') }}</p>
           <p class="mt-1.5 text-[18px] font-semibold text-ink-900">{{ t('1 new', '1 nuevo') }}</p>
           <p class="text-[12.5px] text-brand-text">{{ t('Assessment report', 'Informe de valoración') }} ›</p>
         </div>
@@ -55,7 +55,7 @@ const invoices = [
       <div class="divide-y divide-line-divider px-5">
         <div v-for="invoice in invoices" :key="invoice.number" class="flex items-center justify-between py-3 text-[13.5px]">
           <span class="text-ink-700">{{ t('Invoice', 'Factura') }} {{ invoice.number }} · {{ t(invoice.dateEn, invoice.date) }}</span>
-          <span class="font-semibold text-ink-900">45 € ↓</span>
+          <span class="font-normal text-ink-900">45 € ↓</span>
         </div>
       </div>
     </OnboardingPreviewFragment>

@@ -103,7 +103,7 @@ const toolbarBtn = 'flex h-7 min-w-7 touch:h-10 touch:min-w-10 items-center just
 <template>
   <div class="overflow-hidden rounded-ctl border border-line-control bg-surface">
     <div v-if="!readonly" class="flex flex-wrap items-center gap-1 border-b border-line-control bg-surface-subtle px-2 py-1.5" role="toolbar" :aria-label="t('Formatting', 'Formato')">
-      <button type="button" :class="[toolbarBtn, 'font-bold']" :title="t('Bold (Ctrl/Cmd + B)', 'Negrita (Ctrl/Cmd + B)')" @mousedown.prevent @click="exec('bold')">B</button>
+      <button type="button" :class="[toolbarBtn, 'font-semibold']" :title="t('Bold (Ctrl/Cmd + B)', 'Negrita (Ctrl/Cmd + B)')" @mousedown.prevent @click="exec('bold')">B</button>
       <button type="button" :class="[toolbarBtn, 'italic']" :title="t('Italic (Ctrl/Cmd + I)', 'Cursiva (Ctrl/Cmd + I)')" @mousedown.prevent @click="exec('italic')">I</button>
       <button type="button" :class="[toolbarBtn, 'underline']" :title="t('Underline (Ctrl/Cmd + U)', 'Subrayado (Ctrl/Cmd + U)')" @mousedown.prevent @click="exec('underline')">U</button>
       <span class="mx-1 h-4 w-px bg-line-control" aria-hidden="true"></span>

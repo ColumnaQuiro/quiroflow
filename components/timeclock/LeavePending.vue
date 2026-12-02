@@ -64,10 +64,10 @@ async function decide(p: Pending, approve: boolean) {
 
 <template>
   <section v-if="pending.length" class="rounded-card border border-warning-border bg-warning-bg2 px-4 py-3" data-cy="leave-pending">
-    <h2 class="text-[14.5px] font-bold text-ink-900">{{ t('Requests waiting', 'Solicitudes pendientes') }} · {{ pending.length }}</h2>
+    <h2 class="text-[14.5px] font-semibold text-ink-900">{{ t('Requests waiting', 'Solicitudes pendientes') }} · {{ pending.length }}</h2>
     <p v-if="error" role="alert" class="mt-1 text-[12.5px] text-danger-text">{{ error }}</p>
     <div v-for="p in pending" :key="p.id" class="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2" data-cy="leave-pending-row" :data-name="p.team_members?.full_name">
-      <span class="text-[13.5px] font-semibold text-ink-900">{{ p.team_members?.full_name }}</span>
+      <span class="text-[13.5px] font-normal text-ink-900">{{ p.team_members?.full_name }}</span>
       <span class="min-w-[14rem] flex-1 text-[12.5px] text-ink-muted">
         {{ absenceKindLabel(p.kind, t) }} · {{ dates(p) }} ·
         {{ leaveWorkingDays(p.starts_on, p.ends_on, p.half_day) }} {{ t('working days', 'días laborables') }}

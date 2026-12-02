@@ -155,7 +155,7 @@ async function send() {
 
 const statusLabel = (s: string) => (s === 'pending' ? t('Pending', 'Pendiente') : s === 'approved' ? t('Approved', 'Aprobada') : t('Rejected', 'Rechazada'))
 const statusTone = (s: string) => (s === 'approved' ? 'success' : s === 'rejected' ? 'danger' : 'warning')
-const label = 'text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted'
+const label = 'text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted'
 const field = 'h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] text-ink-900'
 </script>
 
@@ -163,7 +163,7 @@ const field = 'h-11 rounded-ctl border border-line-control bg-surface px-3 text-
   <div class="flex flex-col gap-3" data-cy="my-month">
     <div class="flex items-center justify-between gap-2">
       <UiBtn variant="ghost" size="sm" :aria-label="t('Previous month', 'Mes anterior')" data-cy="my-month-prev" @click="shiftMonth(-1)"><UiChevron dir="left" /></UiBtn>
-      <p class="text-[14.5px] font-semibold text-ink-900">{{ monthLabel }}</p>
+      <p class="text-[14.5px] font-normal text-ink-900">{{ monthLabel }}</p>
       <UiBtn variant="ghost" size="sm" :aria-label="t('Next month', 'Mes siguiente')" :disabled="month >= today.slice(0, 7)" @click="shiftMonth(1)"><UiChevron dir="right" /></UiBtn>
     </div>
 
@@ -171,12 +171,12 @@ const field = 'h-11 rounded-ctl border border-line-control bg-surface px-3 text-
       <div>
         <p :class="label">{{ t('This month', 'Este mes') }}</p>
         <UiSkeleton v-if="!loaded" class="mt-1.5 h-6 w-20 rounded-ctlSm" />
-        <p v-else class="mt-1 font-mono text-[20px] font-semibold text-ink-900" data-cy="my-month-total">{{ formatWorked(monthMinutes) }}</p>
+        <p v-else class="mt-1 tabular-nums text-[20px] font-semibold text-ink-900" data-cy="my-month-total">{{ formatWorked(monthMinutes) }}</p>
       </div>
       <div class="text-right">
         <p :class="label">{{ t('This week', 'Esta semana') }}</p>
         <UiSkeleton v-if="!loaded" class="ml-auto mt-1.5 h-6 w-20 rounded-ctlSm" />
-        <p v-else class="mt-1 font-mono text-[20px] font-semibold text-ink-900" data-cy="my-month-week">{{ formatWorked(weekMinutes) }}</p>
+        <p v-else class="mt-1 tabular-nums text-[20px] font-semibold text-ink-900" data-cy="my-month-week">{{ formatWorked(weekMinutes) }}</p>
       </div>
     </div>
 
@@ -193,7 +193,7 @@ const field = 'h-11 rounded-ctl border border-line-control bg-surface px-3 text-
             {{ dayLabel(d.date) }}
             <UiPill v-if="pendingOn.has(d.date)" tone="warning" class="normal-case">{{ t('Correction pending', 'Corrección pendiente') }}</UiPill>
           </span>
-          <span class="shrink-0 text-right font-mono text-[12.5px] text-ink-muted">{{ span(d) }}</span>
+          <span class="shrink-0 text-right tabular-nums text-[12.5px] text-ink-muted">{{ span(d) }}</span>
         </button>
         <div v-if="editing === d.date" class="flex flex-col gap-2 pb-3" data-cy="correction-form">
           <p :class="label">{{ t('Ask for a correction', 'Pedir una corrección') }}</p>
@@ -217,7 +217,7 @@ const field = 'h-11 rounded-ctl border border-line-control bg-surface px-3 text-
     <div v-if="corrections.length" class="rounded-card border border-line bg-surface px-4 py-2">
       <p class="py-1" :class="label">{{ t('Your corrections', 'Tus correcciones') }}</p>
       <div v-for="c in corrections" :key="c.id" class="flex items-center justify-between gap-2 border-b border-line-divider py-2 text-[13px] last:border-b-0" data-cy="my-correction" :data-status="c.status">
-        <span class="text-ink-900"><span class="capitalize">{{ dayLabel(c.work_date) }}</span> · {{ workEntryLabel(c.kind, t) }} <span class="font-mono">{{ clock(c.at) }}</span> <span class="text-ink-muted">· «{{ c.reason }}»</span></span>
+        <span class="text-ink-900"><span class="capitalize">{{ dayLabel(c.work_date) }}</span> · {{ workEntryLabel(c.kind, t) }} <span class="tabular-nums">{{ clock(c.at) }}</span> <span class="text-ink-muted">· «{{ c.reason }}»</span></span>
         <UiPill :tone="statusTone(c.status)" class="shrink-0">{{ statusLabel(c.status) }}</UiPill>
       </div>
     </div>

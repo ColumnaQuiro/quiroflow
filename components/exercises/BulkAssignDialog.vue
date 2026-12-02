@@ -121,7 +121,7 @@ const select = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-
         :key="m"
         type="button"
         :aria-pressed="mode === m"
-        class="h-9 rounded-ctl border px-3 text-[13px] font-medium touch:h-11"
+        class="h-9 rounded-ctl border px-3 text-[13px] font-normal touch:h-11"
         :class="mode === m ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control text-ink-700 hover:bg-surface-subtle'"
         :data-cy="`bulk-assign-mode-${m}`"
         @click="mode = m"
@@ -138,7 +138,7 @@ const select = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-
       <ul v-if="program" class="divide-y divide-line-divider rounded-ctl border border-line">
         <li v-for="i in program.exercise_program_items" :key="i.exercise_id" class="flex items-center gap-3 px-3 py-2 text-[13px]" :class="i.exercises?.archived_at ? 'text-ink-faint line-through' : 'text-ink-700'">
           <span class="min-w-0 flex-1 truncate">{{ i.exercises?.name }}</span>
-          <span class="shrink-0 font-mono text-[12px] text-ink-muted">{{ exerciseDoseLabel(i, t) }}</span>
+          <span class="shrink-0 tabular-nums text-[12px] text-ink-muted">{{ exerciseDoseLabel(i, t) }}</span>
         </li>
       </ul>
       <p v-if="programs.programs.value.length === 0 && !programs.loading.value" class="text-[13px] text-ink-muted">
@@ -183,6 +183,6 @@ const select = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-
       <input v-model="notify" type="checkbox" class="h-4 w-4 accent-brand" data-cy="bulk-assign-notify" />
       {{ t('Tell the patients with a notification in the app', 'Avisar a los pacientes con una notificación en la app') }}
     </label>
-    <p v-if="error" role="alert" class="text-[12.5px] font-semibold text-danger-text">{{ error }}</p>
+    <p v-if="error" role="alert" class="text-[12.5px] font-normal text-danger-text">{{ error }}</p>
   </UiConfirmDialog>
 </template>

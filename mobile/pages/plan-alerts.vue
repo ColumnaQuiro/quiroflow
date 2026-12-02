@@ -123,7 +123,7 @@ function onSent() {
       <div class="shrink-0 border-b border-line bg-surface px-3 pb-2 pt-2 md:px-5">
         <div class="mx-auto max-w-[760px]">
           <div role="tablist" class="grid grid-cols-2 gap-1 rounded-ctl bg-chip-bg p-[3px] md:max-w-[360px]">
-            <button v-for="s in (['mine', 'all'] as const)" :key="s" type="button" role="tab" :aria-selected="scope === s" class="h-8 rounded-ctlSm text-[13px] font-semibold" :class="scope === s ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted'" :data-cy="`plan-alerts-scope-${s}`" @click="scope = s">
+            <button v-for="s in (['mine', 'all'] as const)" :key="s" type="button" role="tab" :aria-selected="scope === s" class="h-8 rounded-ctlSm text-[13px] font-normal" :class="scope === s ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted'" :data-cy="`plan-alerts-scope-${s}`" @click="scope = s">
               {{ s === 'mine' ? t('My patients', 'Mis pacientes') : t('Whole clinic', 'Toda la clínica') }}
             </button>
           </div>
@@ -134,7 +134,7 @@ function onSent() {
       <div class="min-h-0 flex-1 overflow-y-auto px-3 py-3 md:px-5" style="padding-bottom: max(env(safe-area-inset-bottom), 1rem)">
         <AppSkeletonList v-if="contextLoading || loading" :rows="5" />
         <p v-else-if="loadError" class="rounded-card border border-danger-border bg-danger-bg px-3.5 py-3 text-[13.5px] text-danger-text">
-          {{ loadError }} <button type="button" class="ml-1 font-semibold underline" @click="load()">{{ t('Try again', 'Reintentar') }}</button>
+          {{ loadError }} <button type="button" class="ml-1 font-normal underline" @click="load()">{{ t('Try again', 'Reintentar') }}</button>
         </p>
         <p v-else-if="!rows.length && !exerciseRows.length" class="mt-10 text-center text-[14px] text-ink-muted" data-cy="plan-alerts-empty">{{ t('No care plans behind schedule.', 'Ningún plan de cuidados con retraso.') }}</p>
         <div v-else class="mx-auto flex max-w-[760px] flex-col gap-2">
@@ -142,14 +142,14 @@ function onSent() {
           <article v-for="r in rows" :key="r.patient_id" class="rounded-card border border-line bg-surface px-3.5 py-3 shadow-card" data-cy="plan-alert-row">
             <div class="flex items-start gap-3">
               <NuxtLink :to="`/patients/${r.patient_id}`" class="flex min-w-0 flex-1 items-start gap-3">
-                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-tint text-[12px] font-bold text-brand-text">{{ initialsOf(r) }}</span>
+                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-tint text-[12px] font-semibold text-brand-text">{{ initialsOf(r) }}</span>
                 <span class="min-w-0">
-                  <span class="block truncate text-[15px] font-semibold text-ink-900">{{ nameOf(r) }}</span>
+                  <span class="block truncate text-[15px] font-normal text-ink-900">{{ nameOf(r) }}</span>
                   <span class="block truncate text-[12.5px] text-ink-muted">{{ r.care_plan_name ?? t('Care plan', 'Plan') }} · {{ cadence(r) }} · {{ r.total_visits === null ? t(`${r.completed_in_plan} · no end`, `${r.completed_in_plan} · sin fin`) : `${r.completed_in_plan}/${r.total_visits}` }}</span>
                   <span class="block truncate text-[12.5px] text-ink-muted">{{ t('Last visit', 'Última visita') }} {{ shortDate(r.last_appointment_at) }} · {{ t('due', 'tocaba el') }} {{ shortDate(r.due_date) }}</span>
                 </span>
               </NuxtLink>
-              <span class="shrink-0 rounded-pill border border-danger-border bg-danger-bg px-2 py-0.5 text-[11.5px] font-semibold text-danger-text">{{ r.days_overdue === 1 ? t('1 day', '1 día') : t(`${r.days_overdue} days`, `${r.days_overdue} días`) }}</span>
+              <span class="shrink-0 rounded-pill border border-danger-border bg-danger-bg px-2 py-0.5 text-[11.5px] font-normal text-danger-text">{{ r.days_overdue === 1 ? t('1 day', '1 día') : t(`${r.days_overdue} days`, `${r.days_overdue} días`) }}</span>
             </div>
             <div class="mt-2.5 flex gap-2">
               <AppButton variant="primary" v-if="canWhatsApp(r)" class="flex-1" data-cy="plan-alert-whatsapp" @click="sendingTo = r">WhatsApp</AppButton>
@@ -163,16 +163,16 @@ function onSent() {
             <article v-for="r in exerciseRows" :key="`ex-${r.patient_id}`" class="rounded-card border border-line bg-surface px-3.5 py-3 shadow-card" data-cy="exercise-alert-row">
               <div class="flex items-start gap-3">
                 <NuxtLink :to="`/patients/${r.patient_id}`" class="flex min-w-0 flex-1 items-start gap-3">
-                  <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-tint text-[12px] font-bold text-brand-text">{{ initialsOf(r) }}</span>
+                  <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-tint text-[12px] font-semibold text-brand-text">{{ initialsOf(r) }}</span>
                   <span class="min-w-0">
-                    <span class="block truncate text-[15px] font-semibold text-ink-900">{{ nameOf(r) }}</span>
+                    <span class="block truncate text-[15px] font-normal text-ink-900">{{ nameOf(r) }}</span>
                     <span class="block truncate text-[12.5px] text-ink-muted">
                       {{ r.active_exercises === 1 ? t('1 exercise', '1 ejercicio') : t(`${r.active_exercises} exercises`, `${r.active_exercises} ejercicios`) }} ·
                       {{ r.last_done_on ? `${t('last ticked', 'último marcado')} ${shortDate(r.last_done_on)}` : t('never ticked', 'nunca marcado') }}
                     </span>
                   </span>
                 </NuxtLink>
-                <span class="shrink-0 rounded-pill border border-warning-border bg-warning-bg px-2 py-0.5 text-[11.5px] font-semibold text-warning-text">{{ t(`${r.days_without} days`, `${r.days_without} días`) }}</span>
+                <span class="shrink-0 rounded-pill border border-warning-border bg-warning-bg px-2 py-0.5 text-[11.5px] font-normal text-warning-text">{{ t(`${r.days_without} days`, `${r.days_without} días`) }}</span>
               </div>
               <div v-if="canWhatsApp(r) || phones[r.patient_id]" class="mt-2.5 flex gap-2">
                 <AppButton variant="primary" v-if="canWhatsApp(r)" class="flex-1" data-cy="exercise-alert-whatsapp" @click="sendingTo = r">WhatsApp</AppButton>

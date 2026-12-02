@@ -67,7 +67,7 @@ function cellClass(value: PlanCell | string) {
           ) }}
         </p>
       </div>
-      <NuxtLink to="/subscription" class="shrink-0 text-[11.5px] font-semibold text-brand-text hover:underline">
+      <NuxtLink to="/subscription" class="shrink-0 text-[11.5px] font-normal text-brand-text hover:underline">
         {{ t('Compare all features', 'Comparar todas las funciones') }} →
       </NuxtLink>
     </div>
@@ -80,10 +80,10 @@ function cellClass(value: PlanCell | string) {
             <th v-for="col in columns" :key="col.key" class="px-3 py-3 text-left align-top">
               <span class="flex flex-col gap-1">
                 <span class="flex items-center gap-1.5">
-                  <span class="text-[12.5px] font-semibold text-ink-900">{{ col.name }}</span>
+                  <span class="text-[12.5px] font-normal text-ink-900">{{ col.name }}</span>
                   <span
                     v-if="col.current"
-                    class="rounded-pill border border-chip-border bg-chip-bg px-1.5 py-px text-[11px] font-[640] uppercase tracking-[.07em] text-chip-text"
+                    class="rounded-pill border border-chip-border bg-chip-bg px-1.5 py-px text-[11px] font-medium uppercase tracking-[.07em] text-chip-text"
                   >{{ t('Current', 'Actual') }}</span>
                 </span>
                 <span class="text-[11px] font-normal text-ink-muted">{{ col.price }}</span>

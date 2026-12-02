@@ -160,7 +160,7 @@ const visibleRows = computed(() => shownRows.value.slice(0, rowLimit.value))
 const pct = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)}%` : '–')
 const when = (iso: string) => new Date(iso).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short' })
 const figureLabel = 'text-[11px] font-medium uppercase tracking-wide text-ink-muted'
-const figureValue = 'font-mono text-[13.5px] font-semibold tabular-nums text-ink-900'
+const figureValue = 'tabular-nums text-[13.5px] font-normal text-ink-900'
 </script>
 
 <template>
@@ -176,7 +176,7 @@ const figureValue = 'font-mono text-[13.5px] font-semibold tabular-nums text-ink
         v-for="r in ruleOptions"
         :key="r.id"
         type="button"
-        class="flex h-9 shrink-0 items-center whitespace-nowrap rounded-ctl border px-3 text-[13px] font-semibold"
+        class="flex h-9 shrink-0 items-center whitespace-nowrap rounded-ctl border px-3 text-[13px] font-normal"
         :class="chosen.has(r.id) ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-500'"
         :aria-pressed="chosen.has(r.id)"
         data-cy="recalls-rule"
@@ -189,24 +189,24 @@ const figureValue = 'font-mono text-[13.5px] font-semibold tabular-nums text-ink
     <div class="flex flex-col gap-3" data-cy="recalls-report" :data-ready="loading ? undefined : 'true'">
       <p v-if="failed" class="rounded-card border border-danger-border bg-danger-bg px-3.5 py-3 text-[13.5px] text-danger-text" role="alert" data-cy="recalls-failed">
         {{ t('Could not load the report.', 'No se ha podido cargar el informe.') }}
-        <button type="button" class="ml-1 min-h-[44px] font-semibold underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
+        <button type="button" class="ml-1 min-h-[44px] font-normal underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
       </p>
 
       <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
         <ReportsStat :label="t('Contacted', 'Contactados')" :loading="loading">
-          <p class="mt-1.5 font-mono text-[23px] font-semibold text-ink-900" data-cy="recalls-contacted">{{ report.totals.contacted }}</p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="recalls-contacted">{{ report.totals.contacted }}</p>
           <p class="text-[12px] text-ink-muted">{{ t('patients, each counted once', 'pacientes, cada uno una vez') }}</p>
         </ReportsStat>
         <ReportsStat :label="t('Replied', 'Respondieron')" :loading="loading">
-          <p class="mt-1.5 font-mono text-[23px] font-semibold text-ink-900" data-cy="recalls-replied">{{ report.totals.replied }} <span class="text-[14px] text-ink-muted">{{ pct(report.totals.replied, report.totals.contacted) }}</span></p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="recalls-replied">{{ report.totals.replied }} <span class="text-[14px] text-ink-muted">{{ pct(report.totals.replied, report.totals.contacted) }}</span></p>
           <p class="text-[12px] text-ink-muted">{{ t('wrote back on WhatsApp', 'contestaron por WhatsApp') }}</p>
         </ReportsStat>
         <ReportsStat :label="t('Booked', 'Reservaron')" :loading="loading">
-          <p class="mt-1.5 font-mono text-[23px] font-semibold text-ink-900" data-cy="recalls-booked">{{ report.totals.booked }} <span class="text-[14px] text-ink-muted">{{ pct(report.totals.booked, report.totals.contacted) }}</span></p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="recalls-booked">{{ report.totals.booked }} <span class="text-[14px] text-ink-muted">{{ pct(report.totals.booked, report.totals.contacted) }}</span></p>
           <p class="text-[12px] text-ink-muted">{{ t(`${report.totals.came} came · ${report.totals.byReceptionist} by the AI receptionist`, `${report.totals.came} vinieron · ${report.totals.byReceptionist} por la recepcionista IA`) }}</p>
         </ReportsStat>
         <ReportsStat :label="t('Estimated value', 'Valor estimado')" :loading="loading">
-          <p class="mt-1.5 font-mono text-[23px] font-semibold text-ink-900" data-cy="recalls-value">{{ formatEur(report.totals.valueCents) }}</p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="recalls-value">{{ formatEur(report.totals.valueCents) }}</p>
           <p class="text-[12px] text-ink-muted">{{ t('price of the visits booked', 'precio de las visitas reservadas') }}</p>
         </ReportsStat>
       </div>
@@ -216,9 +216,9 @@ const figureValue = 'font-mono text-[13.5px] font-semibold tabular-nums text-ink
         <ul v-else class="mt-1" data-cy="recalls-by-rule">
           <li v-for="r in report.byRule" :key="r.ruleId" class="border-b border-line-divider py-2.5 last:border-b-0" data-cy="recalls-rule-row">
             <div class="flex items-baseline justify-between gap-3">
-              <span class="min-w-0 truncate text-[14.5px] font-medium text-ink-900">{{ r.name }}</span>
+              <span class="min-w-0 truncate text-[14.5px] font-normal text-ink-900">{{ r.name }}</span>
               <span class="shrink-0 text-right">
-                <span class="font-mono text-[14.5px] font-semibold tabular-nums text-success-text" data-cy="recalls-rule-booked">{{ r.booked }}</span>
+                <span class="tabular-nums text-[14.5px] font-normal text-success-text" data-cy="recalls-rule-booked">{{ r.booked }}</span>
                 <span class="ml-1 text-[11.5px] text-ink-muted">{{ t(`booked · ${pct(r.booked, r.contacted)}`, `reservaron · ${pct(r.booked, r.contacted)}`) }}</span>
               </span>
             </div>
@@ -268,7 +268,7 @@ const figureValue = 'font-mono text-[13.5px] font-semibold tabular-nums text-ink
             </template>
           </ReportRow>
         </ul>
-        <button v-if="shownRows.length > rowLimit" type="button" class="mt-1 h-11 w-full rounded-ctl border border-line-control text-[13.5px] font-semibold text-ink-700" data-cy="recalls-patients-more" @click="rowLimit += 50">
+        <button v-if="shownRows.length > rowLimit" type="button" class="mt-1 h-11 w-full rounded-ctl border border-line-control text-[13.5px] font-normal text-ink-700" data-cy="recalls-patients-more" @click="rowLimit += 50">
           {{ t(`Show more (${shownRows.length - rowLimit})`, `Ver más (${shownRows.length - rowLimit})`) }}
         </button>
       </ReportsModule>

@@ -199,7 +199,7 @@ function pickStep(type: string) {
       <span
         v-for="label in layout.labels"
         :key="`${label.parentId}-${label.branch}`"
-        class="absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-pill border px-2 py-0.5 text-[11px] font-semibold"
+        class="absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-pill border px-2 py-0.5 text-[11px] font-normal"
         :class="[
           label.branch === 'yes' || label.branch === 'met' ? 'border-success-border bg-success-bg text-success-text' : 'border-line bg-surface text-ink-500',
           journey ? (journey.steps[label.parentId]?.outlet === label.branch ? 'ring-2 ring-success-accent' : 'opacity-40') : '',
@@ -256,7 +256,7 @@ function pickStep(type: string) {
           v-for="p in layout.inserts"
           :key="insertKey(p)"
           type="button"
-          class="absolute flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border text-[14px] font-semibold leading-none shadow-card touch:h-9 touch:w-9"
+          class="absolute flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border text-[14px] font-normal leading-none shadow-card touch:h-9 touch:w-9"
           :class="activeInsert && insertKey(activeInsert) === insertKey(p) ? 'border-brand bg-brand text-brand-on' : 'border-line-control bg-surface text-ink-muted hover:border-brand hover:text-brand-text'"
           :style="{ left: `${p.x}px`, top: `${p.y}px` }"
           :aria-label="t('Add a step here', 'Añadir un paso aquí')"
@@ -278,13 +278,13 @@ function pickStep(type: string) {
 
     <div class="absolute bottom-4 left-4 flex items-center gap-1 rounded-card border border-line bg-surface p-1 shadow-card" data-test="canvas-controls">
       <button type="button" class="flex h-8 w-8 items-center justify-center rounded-ctl text-[16px] text-ink-700 hover:bg-surface-subtle touch:h-11 touch:w-11" :aria-label="t('Zoom out', 'Alejar')" @click="zoomBy(1 / 1.2)">−</button>
-      <span class="w-12 text-center font-mono text-[11.5px] text-ink-muted" data-test="canvas-zoom">{{ Math.round(zoom * 100) }} %</span>
+      <span class="w-12 text-center tabular-nums text-[11.5px] text-ink-muted" data-test="canvas-zoom">{{ Math.round(zoom * 100) }} %</span>
       <button type="button" class="flex h-8 w-8 items-center justify-center rounded-ctl text-[16px] text-ink-700 hover:bg-surface-subtle touch:h-11 touch:w-11" :aria-label="t('Zoom in', 'Acercar')" @click="zoomBy(1.2)">+</button>
-      <button type="button" class="h-8 rounded-ctl px-2.5 text-[12.5px] font-semibold text-ink-700 hover:bg-surface-subtle touch:h-11" data-test="canvas-fit" @click="fit">{{ t('Fit', 'Ajustar') }}</button>
+      <button type="button" class="h-8 rounded-ctl px-2.5 text-[12.5px] font-normal text-ink-700 hover:bg-surface-subtle touch:h-11" data-test="canvas-fit" @click="fit">{{ t('Fit', 'Ajustar') }}</button>
       <span class="mx-0.5 h-5 w-px bg-line-divider" />
       <button
         type="button"
-        class="h-8 rounded-ctl px-2.5 text-[12.5px] font-semibold text-ink-700 hover:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-40 touch:h-11"
+        class="h-8 rounded-ctl px-2.5 text-[12.5px] font-normal text-ink-700 hover:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-40 touch:h-11"
         :disabled="!b.canUndo.value || readOnly"
         :title="t('Undo (Ctrl/Cmd + Z)', 'Deshacer (Ctrl/Cmd + Z)')"
         data-test="canvas-undo"

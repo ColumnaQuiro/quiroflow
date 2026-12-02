@@ -208,7 +208,7 @@ const weekLabel = computed(() => {
 const memberName = (id: string) => members.value.find((m) => m.id === id)?.full_name ?? ''
 // Under the name: the role in words. Someone on the desk showed "front_desk".
 const roleOf = (m: Member) => (m.is_practitioner ? t('Practitioner', 'Profesional') : m.role === 'owner' ? t('Owner', 'Propietario') : m.role === 'front_desk' ? t('Front Desk', 'Recepción') : m.role)
-const th = 'whitespace-nowrap px-2.5 py-2 text-left text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted'
+const th = 'whitespace-nowrap px-2.5 py-2 text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted'
 const td = 'border-t border-line-row px-2.5 py-2 align-top text-[12.5px] text-ink-900'
 </script>
 
@@ -216,10 +216,10 @@ const td = 'border-t border-line-row px-2.5 py-2 align-top text-[12.5px] text-in
   <div class="flex flex-col gap-4" data-cy="team-shifts">
     <div class="flex items-center gap-2">
       <UiBtn size="sm" :aria-label="t('Previous week', 'Semana anterior')" data-cy="shifts-prev" @click="shiftWeek(-1)"><UiChevron dir="left" /></UiBtn>
-      <span class="text-[13.5px] font-semibold text-ink-900" data-cy="shifts-week">{{ t('Week', 'Semana') }} {{ weekLabel }}</span>
+      <span class="text-[13.5px] font-normal text-ink-900" data-cy="shifts-week">{{ t('Week', 'Semana') }} {{ weekLabel }}</span>
       <UiBtn size="sm" :aria-label="t('Next week', 'Semana siguiente')" data-cy="shifts-next" @click="shiftWeek(1)"><UiChevron dir="right" /></UiBtn>
       <span class="flex-1" />
-      <NuxtLink to="/settings/team" class="text-[12.5px] font-semibold text-brand-text">{{ t('Weekly hours: Settings › Team →', 'Horario semanal: Ajustes › Equipo →') }}</NuxtLink>
+      <NuxtLink to="/settings/team" class="text-[12.5px] font-normal text-brand-text">{{ t('Weekly hours: Settings › Team →', 'Horario semanal: Ajustes › Equipo →') }}</NuxtLink>
     </div>
     <p v-if="error" role="alert" class="text-[12.5px] text-danger-text">{{ error }}</p>
 
@@ -249,9 +249,9 @@ const td = 'border-t border-line-row px-2.5 py-2 align-top text-[12.5px] text-in
           <tr v-for="m in members" :key="m.id" data-cy="shifts-row" :data-name="m.full_name">
             <td :class="td"><strong class="font-semibold">{{ m.full_name }}</strong><div class="text-[11.5px] text-ink-muted">{{ roleOf(m) }}</div></td>
             <td v-for="d in days" :key="d" :class="td">
-              <span v-if="absenceOf(m, d)" class="block rounded-ctlSm bg-warning-bg px-1.5 py-1 text-[11.5px] font-semibold text-warning-text">{{ absenceKindLabel(absenceOf(m, d)!.kind, t) }}</span>
+              <span v-if="absenceOf(m, d)" class="block rounded-ctlSm bg-warning-bg px-1.5 py-1 text-[11.5px] font-normal text-warning-text">{{ absenceKindLabel(absenceOf(m, d)!.kind, t) }}</span>
               <form v-else-if="editing && editing.memberId === m.id && editing.day === d" class="flex flex-col gap-1" @submit.prevent="saveDay">
-                <input v-model="editText" class="h-8 w-full min-w-[6.5rem] rounded-ctlSm border border-line-control bg-surface px-1.5 font-mono text-[11.5px] text-ink-900 focus:border-brand focus:outline-none touch:h-11" placeholder="09:00-14:00" :aria-label="t('Hours that day', 'Horas ese día')" data-cy="shift-edit-input" />
+                <input v-model="editText" class="h-8 w-full min-w-[6.5rem] rounded-ctlSm border border-line-control bg-surface px-1.5 tabular-nums text-[11.5px] text-ink-900 focus:border-brand focus:outline-none touch:h-11" placeholder="09:00-14:00" :aria-label="t('Hours that day', 'Horas ese día')" data-cy="shift-edit-input" />
                 <span class="flex gap-1">
                   <UiBtn size="sm" variant="primary" type="submit" data-cy="shift-edit-save">{{ t('Save', 'Guardar') }}</UiBtn>
                   <UiBtn v-if="changed(m, d)" size="sm" variant="ghost" data-cy="shift-edit-reset" @click="resetDay">{{ t('Usual', 'Habitual') }}</UiBtn>
@@ -261,16 +261,16 @@ const td = 'border-t border-line-row px-2.5 py-2 align-top text-[12.5px] text-in
               <button v-else type="button" class="block w-full rounded-ctlSm text-left hover:bg-surface-subtle" :data-cy="`shift-cell-${d}`" @click="startEdit(m, d)">
                 <span v-if="shiftOf(m, d) === null" class="text-[12px] text-ink-faint">—</span>
                 <span v-else-if="!shiftOf(m, d)!.length" class="text-[12px] text-ink-faint">{{ t('Off', 'Libre') }}</span>
-                <span v-else class="block rounded-ctlSm px-1.5 py-1 font-mono text-[11.5px] leading-snug" :class="changed(m, d) ? 'bg-warning-bg2 text-ink-900 ring-1 ring-warning-border' : 'bg-brand-tint text-brand-text'">
+                <span v-else class="block rounded-ctlSm px-1.5 py-1 tabular-nums text-[11.5px] leading-snug" :class="changed(m, d) ? 'bg-warning-bg2 text-ink-900 ring-1 ring-warning-border' : 'bg-brand-tint text-brand-text'">
                   <span v-for="(r, i) in shiftOf(m, d)!" :key="i" class="block">{{ r[0] }}–{{ r[1] }}</span>
                 </span>
               </button>
             </td>
-            <td :class="td" class="font-mono" data-cy="shifts-hours">
+            <td :class="td" class="tabular-nums" data-cy="shifts-hours">
               <!-- Each figure whole: the cell used to break inside one ("41 h" / "00"). -->
               <span class="whitespace-nowrap">{{ formatWorked(plannedMinutes(m)) }}</span> / <span class="whitespace-nowrap">{{ exempt.has(m.id) ? '—' : formatWorked(clockedMinutes(m)) }}</span>
               <div v-if="exempt.has(m.id)" class="font-sans text-[11.5px] text-ink-muted">{{ t("Doesn't clock", 'No ficha') }}</div>
-              <div v-if="overContract(m)" class="font-sans text-[11.5px] font-semibold text-warning-text" data-cy="shifts-over-contract">{{ t(`${formatWorked(overContract(m))} over their ${contractHours.get(m.id)} h contract`, `${formatWorked(overContract(m))} más que su contrato de ${contractHours.get(m.id)} h`) }}</div>
+              <div v-if="overContract(m)" class="font-sans text-[11.5px] font-normal text-warning-text" data-cy="shifts-over-contract">{{ t(`${formatWorked(overContract(m))} over their ${contractHours.get(m.id)} h contract`, `${formatWorked(overContract(m))} más que su contrato de ${contractHours.get(m.id)} h`) }}</div>
             </td>
           </tr>
         </tbody>
@@ -282,7 +282,7 @@ const td = 'border-t border-line-row px-2.5 py-2 align-top text-[12.5px] text-in
     ran out of the card and cut "Left" off. -->
     <div class="grid gap-4 xl:grid-cols-2">
       <section class="min-w-0 rounded-card border border-line bg-surface px-4 py-3" data-cy="leave-allowances">
-        <h2 class="text-[14.5px] font-bold text-ink-900">{{ t('Holiday this year', 'Vacaciones del año') }}</h2>
+        <h2 class="text-[14.5px] font-semibold text-ink-900">{{ t('Holiday this year', 'Vacaciones del año') }}</h2>
         <div class="overflow-x-auto">
         <table class="mt-1.5 w-full border-collapse">
           <thead><tr><th :class="th">{{ t('Person', 'Persona') }}</th><th :class="th">{{ t('Has', 'Tiene') }}</th><th :class="th">{{ t('Taken', 'Usadas') }}</th><th :class="th">{{ t('Approved', 'Aprobadas') }}</th><th :class="th">{{ t('Left', 'Quedan') }}</th></tr></thead>
@@ -292,10 +292,10 @@ const td = 'border-t border-line-row px-2.5 py-2 align-top text-[12.5px] text-in
           <tbody v-else>
             <tr v-for="m in members" :key="m.id" data-cy="leave-allowance-row" :data-name="m.full_name">
               <td :class="td" class="whitespace-nowrap">{{ m.full_name }}</td>
-              <td :class="td" class="whitespace-nowrap"><input :value="leaveOf(m).base" type="number" min="0" step="0.5" class="h-8 w-16 rounded-ctlSm border border-line-control bg-surface px-1.5 text-right font-mono text-[12.5px] text-ink-900 focus:border-brand focus:outline-none touch:h-11" :aria-label="t(`Days for ${m.full_name}`, `Días de ${m.full_name}`)" data-cy="leave-allowance-input" @change="setAllowance(m, ($event.target as HTMLInputElement).value)" /><span v-if="leaveOf(m).carried" class="ml-1.5 font-mono text-[12px] text-ink-muted" :title="t('Carried over from last year', 'Pasan del año pasado')" data-cy="leave-allowance-carried">+{{ leaveOf(m).carried }}</span></td>
-              <td :class="td" class="font-mono">{{ leaveOf(m).taken }}</td>
-              <td :class="td" class="font-mono">{{ leaveOf(m).coming }}</td>
-              <td :class="td" class="font-mono"><strong>{{ leaveOf(m).left }}</strong></td>
+              <td :class="td" class="whitespace-nowrap"><input :value="leaveOf(m).base" type="number" min="0" step="0.5" class="h-8 w-16 rounded-ctlSm border border-line-control bg-surface px-1.5 text-right tabular-nums text-[12.5px] text-ink-900 focus:border-brand focus:outline-none touch:h-11" :aria-label="t(`Days for ${m.full_name}`, `Días de ${m.full_name}`)" data-cy="leave-allowance-input" @change="setAllowance(m, ($event.target as HTMLInputElement).value)" /><span v-if="leaveOf(m).carried" class="ml-1.5 tabular-nums text-[12px] text-ink-muted" :title="t('Carried over from last year', 'Pasan del año pasado')" data-cy="leave-allowance-carried">+{{ leaveOf(m).carried }}</span></td>
+              <td :class="td" class="tabular-nums">{{ leaveOf(m).taken }}</td>
+              <td :class="td" class="tabular-nums">{{ leaveOf(m).coming }}</td>
+              <td :class="td" class="tabular-nums"><strong>{{ leaveOf(m).left }}</strong></td>
             </tr>
           </tbody>
         </table>
@@ -303,17 +303,17 @@ const td = 'border-t border-line-row px-2.5 py-2 align-top text-[12.5px] text-in
         <p class="mt-2 text-[12px] text-ink-muted">{{ t('Working days, Monday to Friday. Days the whole clinic is closed do not count.', 'Días laborables, de lunes a viernes. Los días que cierra toda la clínica no cuentan.') }}</p>
         <label class="mt-3 flex flex-wrap items-center gap-2 border-t border-line-row pt-3 text-[13px] text-ink-700">
           {{ t('Unused days that carry over to next year, up to', 'Días sin usar que pasan al año siguiente, hasta') }}
-          <input v-model="carryMax" type="number" min="0" max="60" step="0.5" class="h-8 w-16 rounded-ctlSm border border-line-control bg-surface px-1.5 text-right font-mono text-[12.5px] text-ink-900 focus:border-brand focus:outline-none touch:h-11" data-cy="leave-carry-max" @change="setCarryMax(carryMax)" />
+          <input v-model="carryMax" type="number" min="0" max="60" step="0.5" class="h-8 w-16 rounded-ctlSm border border-line-control bg-surface px-1.5 text-right tabular-nums text-[12.5px] text-ink-900 focus:border-brand focus:outline-none touch:h-11" data-cy="leave-carry-max" @change="setCarryMax(carryMax)" />
           <span class="w-full text-[12px] text-ink-muted">{{ t('0 means none carry over. Carried days come from last year’s own allowance and do not carry on again a year later.', '0 si no pasa ninguno. Los días que pasan salen de los del año anterior y no vuelven a pasar al siguiente.') }}</span>
         </label>
       </section>
       <section class="min-w-0 rounded-card border border-line bg-surface px-4 py-3" data-cy="shift-gaps">
-        <h2 class="text-[14.5px] font-bold text-ink-900">{{ t('Clocked against the shift', 'Fichado frente a turno') }}</h2>
+        <h2 class="text-[14.5px] font-semibold text-ink-900">{{ t('Clocked against the shift', 'Fichado frente a turno') }}</h2>
         <!-- Not before the week has loaded: "no differences" is a finding. -->
         <div v-if="!loaded" class="mt-2 flex flex-col gap-2" aria-busy="true"><UiSkeleton v-for="i in 3" :key="i" class="h-3.5 w-full rounded-ctlSm" /></div>
         <p v-else-if="!gaps.length" class="mt-2 text-[13px] text-ink-muted">{{ t('No differences this week.', 'Sin diferencias esta semana.') }}</p>
         <div v-for="g in gaps" :key="`${g.member.id}${g.day}`" class="flex flex-wrap justify-between gap-x-2 gap-y-0.5 border-b border-line-divider py-2 text-[13px] last:border-b-0" data-cy="shift-gap">
-          <span class="capitalize">{{ g.member.full_name }} · {{ dayHead(g.day) }}</span><span class="font-mono text-[12.5px] text-ink-muted">{{ g.text }}</span>
+          <span class="capitalize">{{ g.member.full_name }} · {{ dayHead(g.day) }}</span><span class="tabular-nums text-[12.5px] text-ink-muted">{{ g.text }}</span>
         </div>
         <p class="mt-2 text-[12px] text-ink-muted">{{ t('More than 15 minutes either way. It only informs: what was clocked stays as it is.', 'Más de 15 minutos de diferencia. Solo informa: lo fichado no cambia.') }}</p>
       </section>

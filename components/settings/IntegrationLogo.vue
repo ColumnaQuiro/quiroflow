@@ -44,6 +44,6 @@ const mark = computed(() => (props.brand === 'gocardless' ? null : MARKS[props.b
 <template>
   <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctl border border-line bg-surface" aria-hidden="true" :data-brand="brand">
     <svg v-if="mark" width="20" height="20" viewBox="0 0 24 24" :fill="mark.color"><path :d="mark.d" /></svg>
-    <span v-else class="text-[12px] font-[700] tracking-[-.02em] text-ink-900">GC</span>
+    <span v-else class="text-[12px] font-semibold tracking-[-.02em] text-ink-900">GC</span>
   </span>
 </template>

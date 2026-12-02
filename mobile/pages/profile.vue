@@ -91,11 +91,11 @@ async function deleteAccount() {
           <p class="text-[12.5px] text-ink-muted2">{{ context?.isOwner ? t('Owner', 'Propietario') : t('Team member', 'Miembro del equipo') }}</p>
         </div>
       </div>
-      <p v-if="photoError" class="text-[13px] font-semibold text-danger-text">{{ t('Could not change your photo:', 'No se ha podido cambiar tu foto:') }} {{ photoError }}</p>
+      <p v-if="photoError" class="text-[13px] font-normal text-danger-text">{{ t('Could not change your photo:', 'No se ha podido cambiar tu foto:') }} {{ photoError }}</p>
 
       <!-- Which location the app works in, when the account has more than one -->
       <div v-if="context && clinics.length > 1" class="rounded-card border border-line bg-surface shadow-card px-4 py-3.5" data-cy="clinic-switcher">
-        <p class="text-[13.5px] font-medium text-ink-900">{{ t('Clinic', 'Clínica') }}</p>
+        <p class="text-[13.5px] font-normal text-ink-900">{{ t('Clinic', 'Clínica') }}</p>
         <p class="mt-0.5 text-[12px] text-ink-muted">{{ t('My Day, the calendar and new visits use this location.', 'Mi día, la agenda y las citas nuevas usan esta clínica.') }}</p>
         <div role="radiogroup" :aria-label="t('Clinic', 'Clínica')" class="mt-2.5 flex flex-col gap-1.5">
           <button

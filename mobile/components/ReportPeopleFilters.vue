@@ -26,7 +26,7 @@ watch(
 
 <template>
   <template v-if="showPractitioner">
-    <span v-if="lockedTo" class="inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-ctl bg-chip-bg px-3 text-[12.5px] font-semibold text-chip-text" data-cy="report-own-only">
+    <span v-if="lockedTo" class="inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-ctl bg-chip-bg px-3 text-[12.5px] font-normal text-chip-text" data-cy="report-own-only">
       {{ t('Only your own figures', 'Solo tus datos') }}
     </span>
     <ReportSelect v-else v-model="practitionerId" :options="practitioners" :all-label="t('All practitioners', 'Todos los profesionales')" :label="t('Practitioner', 'Profesional')" data-cy="report-practitioner-filter" />

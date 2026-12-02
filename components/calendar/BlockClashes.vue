@@ -85,12 +85,12 @@ const name = (v: UnderBlockRow) => `${v.patients?.first_name ?? ''} ${v.patients
 
 <template>
   <div v-if="visits.length" role="status" class="rounded-ctl border border-warning-border bg-warning-bg px-3 py-2.5 text-[12.5px]" data-cy="block-clashes">
-    <p class="font-semibold text-warning-text">
+    <p class="font-normal text-warning-text">
       {{ visits.length === 1 ? t('There is already a visit booked in this time', 'Ya hay una cita reservada en este horario') : t(`There are already ${visits.length} visits booked in this time`, `Ya hay ${visits.length} citas reservadas en este horario`) }}
     </p>
     <ul class="mt-1.5 flex flex-col gap-0.5 text-ink-700">
       <li v-for="v in visits.slice(0, SHOWN)" :key="v.id" class="truncate" data-cy="block-clash">
-        {{ formatWeekdayDate(v.starts_at) }} · <span class="font-mono">{{ formatTime(v.starts_at) }}</span> · {{ name(v) }}<template v-if="v.team_members && !practitionerId"> · {{ v.team_members.full_name }}</template>
+        {{ formatWeekdayDate(v.starts_at) }} · <span class="tabular-nums">{{ formatTime(v.starts_at) }}</span> · {{ name(v) }}<template v-if="v.team_members && !practitionerId"> · {{ v.team_members.full_name }}</template>
       </li>
       <li v-if="visits.length > SHOWN" class="text-ink-muted">{{ t(`and ${visits.length - SHOWN} more`, `y ${visits.length - SHOWN} más`) }}</li>
     </ul>

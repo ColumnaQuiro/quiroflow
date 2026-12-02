@@ -16,7 +16,7 @@ defineProps<{ groups: Group[] }>()
 <template>
   <div class="space-y-9">
     <div v-for="group in groups" :key="group.label">
-      <h2 class="text-[15px] font-[620] text-ink-900">{{ group.label }}</h2>
+      <h2 class="text-[15px] font-semibold text-ink-900">{{ group.label }}</h2>
       <div class="mt-3.5 grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
         <NuxtLink
           v-for="item in group.items"
@@ -30,7 +30,7 @@ defineProps<{ groups: Group[] }>()
             </svg>
           </span>
           <div class="min-w-0 pt-0.5">
-            <p class="text-[13.5px] font-[560] text-ink-700 group-hover:text-brand-text">{{ item.label }}</p>
+            <p class="text-[13.5px] font-normal text-ink-700 group-hover:text-brand-text">{{ item.label }}</p>
             <p class="mt-0.5 text-[12.5px] text-ink-muted2">{{ item.description }}</p>
           </div>
         </NuxtLink>

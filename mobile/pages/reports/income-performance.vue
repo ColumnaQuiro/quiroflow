@@ -245,7 +245,7 @@ function previousNote(previous: number | null): string | null {
 
     <p v-if="failed" class="rounded-card border border-danger-border bg-danger-bg px-3.5 py-3 text-[13.5px] text-danger-text" role="alert" data-cy="report-income-performance-error">
       {{ t('Could not load the report.', 'No se ha podido cargar el informe.') }}
-      <button type="button" class="ml-1 min-h-[44px] font-semibold underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
+      <button type="button" class="ml-1 min-h-[44px] font-normal underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
     </p>
 
     <div v-else-if="!loading && filteredPayments.length === 0" class="rounded-card border border-dashed border-line-control bg-surface p-6 text-center text-[13.5px] text-ink-faint" data-cy="report-income-performance-empty">

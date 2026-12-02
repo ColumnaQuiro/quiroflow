@@ -93,13 +93,13 @@ const prevSide = (level: string) => {
 }
 const prevDay = computed(() => (previous.value ? new Date(previous.value.day).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short' }) : ''))
 const sideBtn = (on: boolean) =>
-  `h-7 w-7 rounded-ctlSm text-[11.5px] font-bold ${on ? 'bg-brand text-brand-on' : 'border border-line-control bg-surface text-ink-muted'} ${props.editable ? '' : 'cursor-default'}`
+  `h-7 w-7 rounded-ctlSm text-[11.5px] font-semibold ${on ? 'bg-brand text-brand-on' : 'border border-line-control bg-surface text-ink-muted'} ${props.editable '' 'cursor-default'}`
 </script>
 
 <template>
   <section class="rounded-ctl border border-line bg-surface" data-cy="spinal-listings">
     <button type="button" class="flex w-full items-center gap-2 px-3 py-2.5 text-left" :aria-expanded="open" data-cy="listings-toggle" @click="open = !open">
-      <span class="text-[13px] font-semibold text-ink-900">{{ t('Listings', 'Listados') }}</span>
+      <span class="text-[13px] font-normal text-ink-900">{{ t('Listings', 'Listados') }}</span>
       <span class="min-w-0 flex-1 truncate text-[12.5px]" :class="summary ? 'text-ink-700' : 'text-ink-faint'" data-cy="listings-summary">
         {{ loading ? '' : summary || (editable ? t('None yet — tap to add', 'Ninguno aún — toca para añadir') : t('None', 'Ninguno')) }}
       </span>
@@ -110,8 +110,8 @@ const sideBtn = (on: boolean) =>
     <div v-if="open && !loading" class="border-t border-line-row px-3 pb-3 pt-2.5">
       <div v-if="previous" class="mb-2.5 flex flex-wrap items-center gap-2 rounded-ctlSm bg-surface-subtle px-2.5 py-1.5 text-[12px]" data-cy="listings-previous">
         <span class="text-ink-muted">{{ t(`Last visit (${prevDay}):`, `Visita anterior (${prevDay}):`) }}</span>
-        <span class="font-medium text-ink-800">{{ prevSummary }}</span>
-        <button v-if="editable && !summary" type="button" class="ml-auto font-semibold text-brand-text" data-cy="listings-copy-previous" @click="copyPrevious">{{ t('Same as last time', 'Igual que la última vez') }}</button>
+        <span class="font-normal text-ink-800">{{ prevSummary }}</span>
+        <button v-if="editable && !summary" type="button" class="ml-auto font-normal text-brand-text" data-cy="listings-copy-previous" @click="copyPrevious">{{ t('Same as last time', 'Igual que la última vez') }}</button>
       </div>
 
       <!-- Head to foot down each column, as a spine is read. -->
@@ -119,19 +119,19 @@ const sideBtn = (on: boolean) =>
       <div class="grid grid-cols-1 gap-x-6 gap-y-1" :class="narrow ? '' : 'sm:grid-flow-col sm:grid-cols-2 sm:grid-rows-[repeat(15,minmax(0,auto))]'">
         <div v-for="level in SPINE_LEVELS" :key="level" class="flex items-center gap-1.5" :data-cy="`listing-${level}`">
           <button type="button" :class="sideBtn(hasSide(listings, level, 'L'))" :aria-pressed="hasSide(listings, level, 'L')" :aria-label="`${level} ${t('left', 'izquierda')}`" :disabled="!editable" data-cy="listing-L" @click="tap(level, 'L')">{{ letters.L }}</button>
-          <span class="w-14 text-center text-[12.5px] font-medium text-ink-800">{{ level }}</span>
+          <span class="w-14 text-center text-[12.5px] font-normal text-ink-800">{{ level }}</span>
           <button type="button" :class="sideBtn(hasSide(listings, level, 'R'))" :aria-pressed="hasSide(listings, level, 'R')" :aria-label="`${level} ${t('right', 'derecha')}`" :disabled="!editable" data-cy="listing-R" @click="tap(level, 'R')">{{ letters.R }}</button>
           <span v-if="prevSide(level)" class="text-[11px] text-ink-faint" :title="t('Last visit', 'Visita anterior')" data-cy="listing-prev">{{ t('before', 'antes') }} {{ prevSide(level) }}</span>
         </div>
       </div>
 
-      <button type="button" class="mt-2.5 text-[12.5px] font-medium text-brand-text" data-cy="listings-extremities" @click="showExtremities = !showExtremities">
+      <button type="button" class="mt-2.5 text-[12.5px] font-normal text-brand-text" data-cy="listings-extremities" @click="showExtremities = !showExtremities">
         {{ showExtremities ? t('Hide extremities', 'Ocultar extremidades') : t('+ Extremities', '+ Extremidades') }}
       </button>
       <div v-if="showExtremities" class="mt-1.5 grid grid-cols-1 gap-x-6 gap-y-1" :class="narrow ? '' : 'sm:grid-cols-2'">
         <div v-for="level in EXTREMITY_LEVELS" :key="level" class="flex items-center gap-1.5" :data-cy="`listing-${level}`">
           <button type="button" :class="sideBtn(hasSide(listings, level, 'L'))" :aria-pressed="hasSide(listings, level, 'L')" :aria-label="`${extremityName(level)} ${t('left', 'izquierda')}`" :disabled="!editable" data-cy="listing-L" @click="tap(level, 'L')">{{ letters.L }}</button>
-          <span class="w-20 text-center text-[12.5px] font-medium text-ink-800">{{ extremityName(level) }}</span>
+          <span class="w-20 text-center text-[12.5px] font-normal text-ink-800">{{ extremityName(level) }}</span>
           <button type="button" :class="sideBtn(hasSide(listings, level, 'R'))" :aria-pressed="hasSide(listings, level, 'R')" :aria-label="`${extremityName(level)} ${t('right', 'derecha')}`" :disabled="!editable" data-cy="listing-R" @click="tap(level, 'R')">{{ letters.R }}</button>
         </div>
       </div>

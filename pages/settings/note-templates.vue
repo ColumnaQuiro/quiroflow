@@ -163,7 +163,7 @@ async function confirmDelete() {
             </p>
             <section aria-labelledby="h-note-templates" class="overflow-hidden rounded-card border border-line bg-surface">
               <div class="px-[18px] pb-3 pt-4">
-                <h2 id="h-note-templates" class="text-[16px] font-bold text-ink-900">{{ t(`Templates · ${templates.length}`, `Plantillas · ${templates.length}`) }}</h2>
+                <h2 id="h-note-templates" class="text-[16px] font-semibold text-ink-900">{{ t(`Templates · ${templates.length}`, `Plantillas · ${templates.length}`) }}</h2>
               </div>
               <template v-if="loading">
                 <div v-for="i in 3" :key="i" class="flex items-center gap-3.5 border-t border-line-row px-[18px] py-4">
@@ -197,7 +197,7 @@ async function confirmDelete() {
           <!-- The builder -->
           <section v-else class="overflow-hidden rounded-card border border-line bg-surface" data-cy="note-template-editor">
             <div class="flex flex-wrap items-center gap-3 border-b border-line-row px-[18px] py-3">
-              <button type="button" class="inline-flex h-9 items-center gap-1.5 rounded-ctl px-2 text-[13.5px] font-semibold text-ink-500 hover:bg-surface-subtle touch:h-11" @click="backToList">
+              <button type="button" class="inline-flex h-9 items-center gap-1.5 rounded-ctl px-2 text-[13.5px] font-normal text-ink-500 hover:bg-surface-subtle touch:h-11" @click="backToList">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
                 {{ t('Templates', 'Plantillas') }}
               </button>
@@ -206,7 +206,7 @@ async function confirmDelete() {
             </div>
             <div class="flex flex-col gap-5 p-[18px]">
               <div>
-                <label for="note-template-name" class="block text-[13px] font-semibold text-ink-700">{{ t('Name', 'Nombre') }}</label>
+                <label for="note-template-name" class="block text-[13px] font-normal text-ink-700">{{ t('Name', 'Nombre') }}</label>
                 <input
                   id="note-template-name"
                   v-model="name"
@@ -219,7 +219,7 @@ async function confirmDelete() {
               </div>
 
               <fieldset>
-                <legend class="text-[13px] font-semibold text-ink-700">{{ t('Opens on its own for these appointment types', 'Se abre sola en estos tipos de cita') }}</legend>
+                <legend class="text-[13px] font-normal text-ink-700">{{ t('Opens on its own for these appointment types', 'Se abre sola en estos tipos de cita') }}</legend>
                 <p class="mt-0.5 text-[12.5px] text-ink-muted">{{ t('On any other visit it can still be picked by hand in My Day.', 'En cualquier otra visita se puede elegir a mano en Mi Día.') }}</p>
                 <div class="mt-2 flex flex-wrap gap-1.5">
                   <button

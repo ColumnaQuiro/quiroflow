@@ -79,7 +79,7 @@ const summary = computed(() => {
     <button type="button" class="flex h-7 w-6 shrink-0 items-center justify-center rounded-ctlSm text-ink-500 hover:bg-surface-subtle" :aria-label="t('Previous month', 'Mes anterior')" @click="emit('shift', -1)">
       <svg width="7" height="11" viewBox="0 0 7 11" fill="none" aria-hidden="true"><path d="M6 1L1 5.5L6 10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
     </button>
-    <span class="w-9 shrink-0 text-center text-[13px] font-semibold capitalize text-ink-900" :title="monthLong">{{ monthLabel }}</span>
+    <span class="w-9 shrink-0 text-center text-[13px] font-normal capitalize text-ink-900" :title="monthLong">{{ monthLabel }}</span>
     <button type="button" class="flex h-7 w-6 shrink-0 items-center justify-center rounded-ctlSm text-ink-500 hover:bg-surface-subtle" :aria-label="t('Next month', 'Mes siguiente')" @click="emit('shift', 1)">
       <svg width="7" height="11" viewBox="0 0 7 11" fill="none" aria-hidden="true"><path d="M1 1L6 5.5L1 10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
     </button>
@@ -91,12 +91,12 @@ const summary = computed(() => {
         class="flex h-10 w-[30px] shrink-0 flex-col items-center justify-center gap-px"
         :class="d.onScreen ? 'bg-brand-tint' : ''"
       >
-        <span class="text-[9.5px] font-semibold leading-none" :class="d.weekend ? 'text-ink-faint' : 'text-ink-muted'" aria-hidden="true">{{ d.letter }}</span>
+        <span class="text-[9.5px] font-normal leading-none" :class="d.weekend ? 'text-ink-faint' : 'text-ink-muted'" aria-hidden="true">{{ d.letter }}</span>
         <button
           type="button"
-          class="flex h-[22px] w-[22px] items-center justify-center rounded-pill font-mono text-[11px] leading-none"
+          class="flex h-[22px] w-[22px] items-center justify-center rounded-pill tabular-nums text-[11px] leading-none"
           :class="[
-            d.marked ? (d.past ? 'bg-brand-tintBorder font-semibold text-brand-text' : 'bg-brand font-semibold text-brand-on') : d.today ? 'font-semibold text-brand-text' : d.weekend ? 'text-ink-faint hover:bg-surface-subtle' : 'text-ink-600 hover:bg-surface-subtle',
+            d.marked ? (d.past ? 'bg-brand-tintBorder font-semibold text-brand-text' : 'bg-brand font-normal text-brand-on') : d.today ? 'font-semibold text-brand-text' : d.weekend ? 'text-ink-faint hover:bg-surface-subtle' : 'text-ink-600 hover:bg-surface-subtle',
             d.today ? 'ring-[1.5px] ring-brand' : '',
             d.today && d.marked ? 'ring-offset-1 ring-offset-surface' : '',
           ]"
@@ -114,7 +114,7 @@ const summary = computed(() => {
     <span class="grow" />
 
     <div v-if="patientName" class="flex min-w-0 shrink items-center gap-2 rounded-pill border border-brand-tintBorder bg-brand-tint py-1 pl-3 pr-1 text-[12.5px]" data-cy="month-strip-patient">
-      <span class="truncate font-semibold text-brand-text" :class="privacy ? 'select-none blur-sm' : ''">{{ patientName }}</span>
+      <span class="truncate font-normal text-brand-text" :class="privacy ? 'select-none blur-sm' : ''">{{ patientName }}</span>
       <span class="shrink-0 whitespace-nowrap text-ink-600">{{ summary }}</span>
       <button type="button" class="flex h-6 w-6 shrink-0 items-center justify-center rounded-pill text-ink-500 hover:bg-surface" :aria-label="t('Stop marking this patient', 'Dejar de marcar a este paciente')" @click="emit('clear')">
         <UiCloseIcon />

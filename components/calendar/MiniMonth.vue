@@ -28,7 +28,7 @@ const today = new Date()
   <div data-cy="mini-month">
     <div class="flex items-center justify-between">
       <button type="button" :aria-label="t('Previous month', 'Mes anterior')" class="flex h-7 w-7 items-center justify-center rounded-ctlSm text-ink-faint hover:bg-surface-subtle hover:text-ink-600 touch:h-10 touch:w-10" @click="shift(-1)"><UiChevron dir="left" /></button>
-      <span class="text-[12.5px] font-[640] text-ink-900 first-letter:uppercase">{{ label }}</span>
+      <span class="text-[12.5px] font-medium text-ink-900 first-letter:uppercase">{{ label }}</span>
       <button type="button" :aria-label="t('Next month', 'Mes siguiente')" class="flex h-7 w-7 items-center justify-center rounded-ctlSm text-ink-faint hover:bg-surface-subtle hover:text-ink-600 touch:h-10 touch:w-10" @click="shift(1)"><UiChevron dir="right" /></button>
     </div>
     <div class="mt-2 grid grid-cols-7 gap-y-1 text-center">
@@ -37,8 +37,8 @@ const today = new Date()
         <button
           v-if="cell"
           type="button"
-          class="mx-auto flex h-7 w-7 items-center justify-center rounded-full font-mono text-[11.5px] touch:h-10 touch:w-10"
-          :class="sameDay(cell, today) ? 'bg-brand font-semibold text-brand-on' : sameDay(cell, selected) ? 'font-semibold text-brand-text ring-1 ring-inset ring-brand' : 'text-ink-600 hover:bg-surface-subtle'"
+          class="mx-auto flex h-7 w-7 items-center justify-center rounded-full tabular-nums text-[11.5px] touch:h-10 touch:w-10"
+          :class="sameDay(cell, today) ? 'bg-brand font-normal text-brand-on' : sameDay(cell, selected) ? 'font-semibold text-brand-text ring-1 ring-inset ring-brand' : 'text-ink-600 hover:bg-surface-subtle'"
           :aria-current="sameDay(cell, selected) ? 'date' : undefined"
           @click="emit('pick', cell)"
         >

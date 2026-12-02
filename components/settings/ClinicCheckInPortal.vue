@@ -76,11 +76,11 @@ const textareaClass = 'min-h-[64px] resize-y rounded-ctl border border-line-cont
 
     <template v-else-if="token">
       <div class="flex flex-col gap-1.5">
-        <span class="text-[13px] font-semibold text-ink-700">{{ t('Link for the tablet', 'Enlace para la tablet') }}</span>
+        <span class="text-[13px] font-normal text-ink-700">{{ t('Link for the tablet', 'Enlace para la tablet') }}</span>
         <div class="flex items-center gap-2">
           <code class="flex h-9 touch:h-11 min-w-0 flex-1 items-center truncate rounded-ctl border border-line bg-surface-page px-3 font-mono text-[13px] text-ink-700" data-cy="clinic-check-in-portal-url">{{ url }}</code>
           <UiBtn data-cy="clinic-check-in-portal-copy" @click="copy">{{ copied ? t('Copied', 'Copiado') : t('Copy', 'Copiar') }}</UiBtn>
-          <a :href="url" target="_blank" rel="noopener" class="inline-flex h-9 touch:h-11 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] font-medium text-ink-500 hover:border-line-controlHover" data-cy="clinic-check-in-portal-open">{{ t('Open', 'Abrir') }}</a>
+          <a :href="url" target="_blank" rel="noopener" class="inline-flex h-9 touch:h-11 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] font-normal text-ink-500 hover:border-line-controlHover" data-cy="clinic-check-in-portal-open">{{ t('Open', 'Abrir') }}</a>
         </div>
         <span class="text-[12.5px] leading-snug text-ink-muted">
           {{ t('Open it on the tablet and leave it there, plugged in. It needs no login: the link is the key, so keep it to the tablet. It only finds patients with a visit here starting within 90 minutes. A USB or Bluetooth QR scanner works plugged into the tablet; without one, the tablet uses its own camera.', 'Ábrelo en la tablet y déjalo ahí, enchufada. No necesita iniciar sesión: el enlace es la llave, así que no lo compartas fuera de la tablet. Solo encuentra a pacientes con una cita aquí en los próximos 90 minutos. Un lector de QR USB o Bluetooth funciona conectado a la tablet; sin lector, la tablet usa su propia cámara.') }}
@@ -89,7 +89,7 @@ const textareaClass = 'min-h-[64px] resize-y rounded-ctl border border-line-cont
 
       <div class="flex flex-col gap-4 rounded-ctl border border-line px-4 py-4">
         <div class="flex flex-col gap-1.5">
-          <span id="identify-label" class="text-[13px] font-semibold text-ink-700">{{ t('Patients identify themselves with', 'Los pacientes se identifican con') }}</span>
+          <span id="identify-label" class="text-[13px] font-normal text-ink-700">{{ t('Patients identify themselves with', 'Los pacientes se identifican con') }}</span>
           <div role="radiogroup" aria-labelledby="identify-label" class="flex flex-wrap gap-1.5">
             <button
               v-for="o in [{ value: 'birth_date', label: t('Date of birth', 'Fecha de nacimiento') }, { value: 'national_id', label: t('DNI / NIE', 'DNI / NIE') }]"
@@ -97,7 +97,7 @@ const textareaClass = 'min-h-[64px] resize-y rounded-ctl border border-line-cont
               type="button"
               role="radio"
               :aria-checked="form.identifyBy === o.value"
-              class="h-9 touch:h-11 rounded-ctl px-3.5 text-[14px] font-semibold"
+              class="h-9 touch:h-11 rounded-ctl px-3.5 text-[14px] font-normal"
               :class="form.identifyBy === o.value ? 'border-[1.5px] border-brand bg-brand-tint text-brand-text' : 'border border-line-control bg-surface text-ink-700 hover:bg-surface-subtle'"
               :data-cy="`clinic-check-in-portal-identify-${o.value}`"
               @click="form.identifyBy = o.value as PortalIdentifyBy"
@@ -111,7 +111,7 @@ const textareaClass = 'min-h-[64px] resize-y rounded-ctl border border-line-cont
               : t('Typed as six digits, DDMMYY, matched against the date of birth in their record. Two patients due at once with the same birthday pick theirs from their initials.', 'Se escribe con seis cifras, DDMMAA, y se compara con la fecha de nacimiento de su ficha. Si dos pacientes con cita a la vez cumplen el mismo día, eligen el suyo por las iniciales.') }}
           </span>
         </div>
-        <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+        <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
           {{ t("Tablet's language", 'Idioma de la tablet') }}
           <select v-model="form.language" class="h-9 touch:h-11 max-w-[240px] rounded-ctl border border-line-control bg-surface px-3 text-[14px] font-normal text-ink-900" data-cy="clinic-check-in-portal-language">
             <option v-for="l in PORTAL_LANGUAGES" :key="l" :value="l">{{ PORTAL_LANGUAGE_NAMES[l] }}</option>
@@ -120,15 +120,15 @@ const textareaClass = 'min-h-[64px] resize-y rounded-ctl border border-line-cont
         </label>
 
         <p class="text-[12.5px] leading-snug text-ink-muted">{{ t("Your own wording for the tablet's screens, in its language. Leave one blank for the standard text, shown in grey. A patient who switches language sees the standard text in theirs.", 'Vuestro propio texto para las pantallas de la tablet, en su idioma. Deja uno en blanco para el texto estándar, en gris. Un paciente que cambia de idioma ve el texto estándar en el suyo.') }}</p>
-        <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+        <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
           {{ t('Welcome', 'Bienvenida') }}
           <textarea v-model="form.welcomeMessage" maxlength="300" rows="2" :placeholder="standard.welcomeTitle" :class="textareaClass" data-cy="clinic-check-in-portal-welcome" />
         </label>
-        <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+        <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
           {{ t('Checked in', 'Llegada registrada') }}
           <textarea v-model="form.successMessage" maxlength="300" rows="2" :placeholder="standard.arrived" :class="textareaClass" data-cy="clinic-check-in-portal-success" />
         </label>
-        <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+        <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
           {{ t('Appointment not found', 'Cita no encontrada') }}
           <textarea v-model="form.notFoundMessage" maxlength="300" rows="2" :placeholder="standard.notFoundText" :class="textareaClass" data-cy="clinic-check-in-portal-not-found" />
         </label>

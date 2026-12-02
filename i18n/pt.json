@@ -12186,6 +12186,9 @@
   "Already offered": "Já lhe foi oferecido",
   "A patient reads:": "O paciente lê:",
   "The same message in other languages": "A mesma mensagem noutros idiomas",
-  "A patient whose language this template is not in gets the one ticked for their language.": "Um paciente cujo idioma este modelo não tem recebe o assinalado para o seu idioma."
+  "A patient whose language this template is not in gets the one ticked for their language.": "Um paciente cujo idioma este modelo não tem recebe o assinalado para o seu idioma.",
+  "Form and note templates": "Modelos de formulário e de nota",
+  "Rebuilds the templates imported from PracticeHub exactly as its form editor has them: a signature where the form had one, the image to draw on, every option of every question and what was required. Practitioner forms become note templates. It replaces the questions of those templates, so changes made to them in QuiroFlow since are lost. Forms patients already filled in are not touched.": "Refaz os modelos importados do PracticeHub tal como estão no seu editor de formulários: uma assinatura onde o formulário a tinha, a imagem para desenhar, todas as opções de cada pergunta e o que era obrigatório. Os formulários do profissional passam a ser modelos de nota. Substitui as perguntas desses modelos, por isso perdem-se as alterações feitas no QuiroFlow desde então. Os formulários que os pacientes já preencheram não são alterados.",
+  "PracticeHub’s API does not give the forms as its editor has them, so this reads them from its website with your PracticeHub sign-in. It is the same sign-in as Signed forms and is saved: enter it once.": "A API do PracticeHub não fornece os formulários tal como estão no seu editor, por isso isto lê-os do site com o seu acesso ao PracticeHub. É o mesmo acesso de Formulários assinados e fica guardado: introduz-se uma só vez."
  }
 }

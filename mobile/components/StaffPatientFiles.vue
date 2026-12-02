@@ -196,7 +196,7 @@ async function uploadOne(file: File, patientId: string): Promise<boolean> {
     </div>
 
     <div v-if="loading" class="mt-2 grid grid-cols-3 gap-1.5">
-      <UiSkeleton v-for="i in 3" :key="i" class="aspect-square rounded-[9px]" />
+      <UiSkeleton v-for="i in 3" :key="i" class="aspect-square rounded-ctl" />
     </div>
     <p v-else-if="error" class="mt-2 text-[13px] text-danger-text">{{ error }}</p>
     <template v-else>
@@ -205,7 +205,7 @@ async function uploadOne(file: File, patientId: string): Promise<boolean> {
         <div v-for="f in shown" :key="f.id" class="relative">
           <button
             type="button"
-            class="relative aspect-square w-full overflow-hidden rounded-[9px] text-left"
+            class="relative aspect-square w-full overflow-hidden rounded-ctl text-left"
             :class="isImage(f) && urls[f.id] ? 'bg-black' : 'bg-surface-subtle'"
             :aria-label="f.file_name"
             data-cy="patient-file-tile"

@@ -1071,7 +1071,7 @@ watch(
           </div>
 
           <div v-if="note.loading.value" class="space-y-1.5">
-            <UiSkeleton class="h-[118px] w-full rounded-[10px]" />
+            <UiSkeleton class="h-[118px] w-full rounded-card" />
           </div>
           <div v-else-if="note.loadError.value" class="text-[13px] text-danger-text">
             {{ t("Couldn't load the notes.", 'No se han podido cargar las notas.') }}
@@ -1080,7 +1080,7 @@ watch(
           <template v-else>
             <!-- Other notes on this same visit: someone else's, or (read-only) all of them -->
             <ul v-if="(canWriteNotes ? note.otherNotes.value : note.notes.value).length > 0" class="mb-2 space-y-2" data-cy="visit-note-others">
-              <li v-for="n in canWriteNotes ? note.otherNotes.value : note.notes.value" :key="n.id" class="rounded-[10px] bg-surface-page px-2.5 py-2">
+              <li v-for="n in canWriteNotes ? note.otherNotes.value : note.notes.value" :key="n.id" class="rounded-card bg-surface-page px-2.5 py-2">
                 <p class="text-[11.5px] font-semibold text-ink-muted2">{{ [noteAuthor(n), noteTime(n.created_at)].filter(Boolean).join(' · ') }}</p>
                 <p class="mt-0.5 whitespace-pre-wrap text-[13.5px] leading-snug text-ink-900">{{ noteText(n.body) }}</p>
               </li>
@@ -1098,7 +1098,7 @@ watch(
                 rows="5"
                 :readonly="note.state.value === 'saving'"
                 :placeholder="t('Type, or tap the microphone on the keyboard to dictate…', 'Escribe, o pulsa el micrófono del teclado para dictar…')"
-                class="block min-h-[118px] w-full resize-none rounded-[10px] border border-line-control bg-surface px-2.5 py-2 text-[15px] leading-[1.45] text-ink-900 placeholder:text-ink-faint focus:border-brand-tintBorder focus:outline-none focus:ring-[3px] focus:ring-brand-tint"
+                class="block min-h-[118px] w-full resize-none rounded-ctl border border-line-control bg-surface px-2.5 py-2 text-[15px] leading-[1.45] text-ink-900 placeholder:text-ink-faint focus:border-brand-tintBorder focus:outline-none focus:ring-[3px] focus:ring-brand-tint"
                 data-cy="visit-note-input"
                 @input="note.onInput()"
               ></textarea>
@@ -1134,7 +1134,7 @@ watch(
                 v-model="noteDraft"
                 rows="5"
                 :placeholder="t('Type, or tap the microphone on the keyboard to dictate…', 'Escribe, o pulsa el micrófono del teclado para dictar…')"
-                class="block min-h-[118px] w-full resize-none rounded-[10px] border border-line-control bg-surface px-2.5 py-2 text-[15px] leading-[1.45] text-ink-900 placeholder:text-ink-faint focus:border-brand-tintBorder focus:outline-none focus:ring-[3px] focus:ring-brand-tint"
+                class="block min-h-[118px] w-full resize-none rounded-ctl border border-line-control bg-surface px-2.5 py-2 text-[15px] leading-[1.45] text-ink-900 placeholder:text-ink-faint focus:border-brand-tintBorder focus:outline-none focus:ring-[3px] focus:ring-brand-tint"
                 data-cy="visit-note-input"
                 @input="note.onInput()"
                 @blur="note.save()"

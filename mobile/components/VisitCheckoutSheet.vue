@@ -601,7 +601,7 @@ async function run() {
         <template v-if="canBook">
           <p class="px-4 pb-2 pt-3.5 text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted" data-cy="visit-checkout-next-title">{{ nextTitle }}</p>
           <div v-if="proposalsLoading" class="flex gap-2 overflow-hidden px-3">
-            <UiSkeleton v-for="i in 4" :key="i" class="h-[52px] w-[76px] shrink-0 rounded-[12px]" />
+            <UiSkeleton v-for="i in 4" :key="i" class="h-[52px] w-[76px] shrink-0 rounded-ctl" />
           </div>
           <p v-else-if="booked" class="mx-3 rounded-card border border-success-border bg-success-bg px-3 py-2.5 text-[13px] font-semibold text-success-text" data-cy="visit-checkout-booked">{{ t(`Booked ${dayLabel(booked)} · ${timeLabel(booked)}`, `Reservada ${dayLabel(booked)} · ${timeLabel(booked)}`) }}</p>
           <div v-else role="radiogroup" :aria-label="t('Next visit', 'Próxima cita')" class="flex gap-2 overflow-x-auto px-3 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-cy="visit-checkout-slots">
@@ -612,7 +612,7 @@ async function run() {
               role="radio"
               :aria-checked="picked === s.getTime()"
               :disabled="busy"
-              class="flex h-[52px] shrink-0 flex-col justify-center rounded-[12px] border px-3.5 text-left"
+              class="flex h-[52px] shrink-0 flex-col justify-center rounded-ctl border px-3.5 text-left"
               :class="picked === s.getTime() ? 'border-brand bg-brand-tint ring-1 ring-brand' : 'border-line-control bg-surface'"
               data-cy="visit-checkout-slot"
               @click="pick(s.getTime())"
@@ -620,7 +620,7 @@ async function run() {
               <span class="text-[12px] font-semibold" :class="picked === s.getTime() ? 'text-brand-text' : 'text-ink-muted'">{{ dayLabel(s) }}</span>
               <span class="font-mono text-[15px] font-semibold text-ink-900">{{ timeLabel(s) }}</span>
             </button>
-            <button type="button" class="flex h-[52px] shrink-0 items-center rounded-[12px] border border-dashed border-line-control px-3.5 text-[13px] font-semibold text-brand-text" data-cy="visit-checkout-other-time" @click="bookOther = true">{{ t('Other time…', 'Otra hora…') }}</button>
+            <button type="button" class="flex h-[52px] shrink-0 items-center rounded-ctl border border-dashed border-line-control px-3.5 text-[13px] font-semibold text-brand-text" data-cy="visit-checkout-other-time" @click="bookOther = true">{{ t('Other time…', 'Otra hora…') }}</button>
           </div>
           <p v-if="!proposalsLoading && !booked && futures.length && picked === null" class="px-4 pt-1.5 text-[12px] text-ink-muted">{{ t('They already have a visit booked; pick a time to book another.', 'Ya tiene próxima cita; elige una hora para reservar otra.') }}</p>
         </template>
@@ -634,7 +634,7 @@ async function run() {
               <span class="w-12 shrink-0 font-mono text-[14px] text-ink-900">{{ timeLabel(f.starts_at) }}</span>
               <span class="min-w-0 flex-1 truncate text-[12.5px] text-ink-muted">{{ f.appointment_types?.name ?? t('Appointment', 'Cita') }}</span>
               <button v-if="canBook" type="button" class="flex h-11 shrink-0 items-center" :data-cy="`visit-checkout-move-${f.id}`" @click="moveFor = f">
-                <span class="flex h-9 items-center rounded-[10px] border border-line-control bg-surface px-3 text-[13px] font-semibold text-ink-900">{{ t('Move', 'Mover') }}</span>
+                <span class="flex h-9 items-center rounded-ctl border border-line-control bg-surface px-3 text-[13px] font-semibold text-ink-900">{{ t('Move', 'Mover') }}</span>
               </button>
             </li>
           </ul>
@@ -642,19 +642,19 @@ async function run() {
 
         <!-- Quick actions -->
         <div class="grid grid-cols-4 gap-2 px-3 pt-3" data-cy="visit-checkout-actions">
-          <NuxtLink :to="`/patients/${a.patient_id}?tab=files`" class="flex h-16 flex-col items-center justify-center gap-1 rounded-[12px] bg-surface-subtle text-[11.5px] font-semibold text-ink-700">
+          <NuxtLink :to="`/patients/${a.patient_id}?tab=files`" class="flex h-16 flex-col items-center justify-center gap-1 rounded-ctl bg-surface-subtle text-[11.5px] font-semibold text-ink-700">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5M9 13h6M9 17h4" /></svg>
             {{ t('Forms', 'Formularios') }}
           </NuxtLink>
-          <button type="button" class="flex h-16 flex-col items-center justify-center gap-1 rounded-[12px] bg-surface-subtle text-[11.5px] font-semibold text-ink-700 disabled:opacity-50" :disabled="!canSellBono || !checkoutOffered || ahead || charged || busy || (freeVisit && !bonoTemplates.length)" data-cy="visit-checkout-sell" @click="sellBono">
+          <button type="button" class="flex h-16 flex-col items-center justify-center gap-1 rounded-ctl bg-surface-subtle text-[11.5px] font-semibold text-ink-700 disabled:opacity-50" :disabled="!canSellBono || !checkoutOffered || ahead || charged || busy || (freeVisit && !bonoTemplates.length)" data-cy="visit-checkout-sell" @click="sellBono">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2" /><path d="M15 6v12" stroke-dasharray="2 2" /></svg>
             {{ t('Sell bono', 'Vender bono') }}
           </button>
-          <button type="button" class="flex h-16 flex-col items-center justify-center gap-1 rounded-[12px] bg-surface-subtle text-[11.5px] font-semibold text-ink-700" data-cy="visit-checkout-plan" @click="openPlan">
+          <button type="button" class="flex h-16 flex-col items-center justify-center gap-1 rounded-ctl bg-surface-subtle text-[11.5px] font-semibold text-ink-700" data-cy="visit-checkout-plan" @click="openPlan">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V5M4 19h16M8 15l3-4 3 2 5-6" /></svg>
             {{ t('Plan', 'Plan') }}
           </button>
-          <button type="button" class="flex h-16 flex-col items-center justify-center gap-1 rounded-[12px] bg-surface-subtle text-[11.5px] font-semibold text-ink-700 disabled:opacity-50" :disabled="!showCertificate || certificateBusy" data-cy="visit-checkout-certificate" @click="certificate">
+          <button type="button" class="flex h-16 flex-col items-center justify-center gap-1 rounded-ctl bg-surface-subtle text-[11.5px] font-semibold text-ink-700 disabled:opacity-50" :disabled="!showCertificate || certificateBusy" data-cy="visit-checkout-certificate" @click="certificate">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" /><path d="M9 8h6M9 12h6" /></svg>
             {{ certificateBusy ? t('Preparing…', 'Preparando…') : t('Certificate', 'Justificante') }}
           </button>
@@ -668,7 +668,7 @@ async function run() {
         <template v-if="leadsWithCheckin">
           <button
             type="button"
-            class="flex h-[54px] w-full items-center justify-center rounded-[12px] bg-brand px-4 text-[15px] font-semibold text-brand-on disabled:opacity-60"
+            class="flex h-[54px] w-full items-center justify-center rounded-ctl bg-brand px-4 text-[15px] font-semibold text-brand-on disabled:opacity-60"
             :disabled="busy"
             data-cy="visit-checkout-checkin"
             @click="checkIn"
@@ -677,7 +677,7 @@ async function run() {
           </button>
           <button
             type="button"
-            class="mt-2 flex h-12 w-full items-center justify-center rounded-[12px] border border-line-control bg-surface px-4 text-[14px] font-semibold text-ink-900 disabled:opacity-60"
+            class="mt-2 flex h-12 w-full items-center justify-center rounded-ctl border border-line-control bg-surface px-4 text-[14px] font-semibold text-ink-900 disabled:opacity-60"
             :disabled="busy || !!blockedReason"
             data-cy="visit-checkout-charge"
             @click="run"
@@ -688,7 +688,7 @@ async function run() {
         <button
           v-else
           type="button"
-          class="flex h-[54px] w-full items-center justify-center rounded-[12px] bg-brand px-4 text-[15px] font-semibold text-brand-on disabled:opacity-60"
+          class="flex h-[54px] w-full items-center justify-center rounded-ctl bg-brand px-4 text-[15px] font-semibold text-brand-on disabled:opacity-60"
           :disabled="busy || !!blockedReason"
           data-cy="visit-checkout-primary"
           @click="run"

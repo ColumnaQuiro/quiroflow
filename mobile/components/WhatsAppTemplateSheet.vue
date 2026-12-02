@@ -183,7 +183,7 @@ const inputCls = 'block w-full rounded-ctl border border-line-control bg-surface
         <div v-else class="space-y-3" data-cy="wa-template-form">
           <div>
             <p class="text-[14.5px] font-semibold text-ink-900">{{ selected.name }} <span class="text-[12px] font-medium text-ink-muted2">({{ selected.language }})</span></p>
-            <p class="mt-1.5 whitespace-pre-wrap rounded-[10px] bg-surface-page px-3 py-2.5 text-[13.5px] leading-snug text-ink-700" data-cy="wa-template-body">{{ selected.bodyText }}</p>
+            <p class="mt-1.5 whitespace-pre-wrap rounded-card bg-surface-page px-3 py-2.5 text-[13.5px] leading-snug text-ink-700" data-cy="wa-template-body">{{ selected.bodyText }}</p>
           </div>
 
           <label v-for="(v, i) in variables" :key="i" class="block">

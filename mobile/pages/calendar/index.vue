@@ -1177,7 +1177,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
           v-for="d in weekStrip"
           :key="d.date"
           type="button"
-          class="flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-[3px] rounded-[12px]"
+          class="flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-[3px] rounded-ctl"
           :class="d.date === day && !isWeek ? 'bg-brand text-brand-on' : d.date === todayDate ? 'text-brand-text' : d.closed ? 'text-ink-faint' : 'text-ink-900'"
           :aria-pressed="d.date === day && !isWeek"
           :aria-label="t(`${d.weekday} ${d.number}, ${d.count} visits`, `${d.weekday} ${d.number}, ${d.count} citas`)"
@@ -1359,7 +1359,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
               <button
                 v-if="!gutterTipSeen && !readOnly && !multiDay && appointments.length"
                 type="button"
-                class="absolute left-12 z-[5] max-w-[270px] rounded-[12px] bg-ink-900 px-3 py-2 text-left text-[12.5px] leading-snug text-surface shadow-popover"
+                class="absolute left-12 z-[5] max-w-[270px] rounded-card bg-ink-900 px-3 py-2 text-left text-[12.5px] leading-snug text-surface shadow-popover"
                 :style="{ top: `${(nowTop ?? yOf(range.start + 60)) + 12}px` }"
                 data-cy="agenda-gutter-tip"
                 @click="dismissGutterTip"
@@ -1467,9 +1467,9 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
               <span class="block truncate text-[12.5px] text-ink-muted">{{ rowAction(a).sub }}</span>
             </button>
             <button v-if="can('billing_access') && !readOnly" type="button" class="flex h-11 shrink-0 items-center" :disabled="!!quickFor" :data-cy="`agenda-unprocessed-process-${a.id}`" @click="quickCharge(a)">
-              <span class="flex h-9 items-center rounded-[10px] bg-brand px-3 text-[13px] font-semibold text-brand-on" :class="quickFor && quickFor.id !== a.id ? 'opacity-50' : ''">{{ quickFor?.id === a.id ? t('Charging…', 'Cobrando…') : rowAction(a).label }}</span>
+              <span class="flex h-9 items-center rounded-ctl bg-brand px-3 text-[13px] font-semibold text-brand-on" :class="quickFor && quickFor.id !== a.id ? 'opacity-50' : ''">{{ quickFor?.id === a.id ? t('Charging…', 'Cobrando…') : rowAction(a).label }}</span>
             </button>
-            <NuxtLink v-else :to="`/calendar/${a.id}`" class="flex h-11 shrink-0 items-center"><span class="flex h-9 items-center rounded-[10px] border border-line-control px-3 text-[13px] font-semibold text-ink-900">{{ t('Open', 'Abrir') }}</span></NuxtLink>
+            <NuxtLink v-else :to="`/calendar/${a.id}`" class="flex h-11 shrink-0 items-center"><span class="flex h-9 items-center rounded-ctl border border-line-control px-3 text-[13px] font-semibold text-ink-900">{{ t('Open', 'Abrir') }}</span></NuxtLink>
           </li>
         </ul>
         <p class="px-4 pt-2 text-[12px] leading-snug text-ink-muted">{{ t('Each button charges the visit as its checkout would, and marks that they came. To change anything, tap the name.', 'Cada botón cobra la visita como en su salida y la marca como «vino». Para cambiar algo, toca el nombre.') }}</p>

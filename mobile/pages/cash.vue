@@ -489,7 +489,7 @@ async function closeDayLate(key: string) {
                 <p v-if="unclosedDays.length > 1" class="text-[12.5px] text-warning-text">{{ unclosedDays.length === 2 ? t('and 1 more day', 'y 1 día más') : t(`and ${unclosedDays.length - 1} more days`, `y ${unclosedDays.length - 1} días más`) }}</p>
               </div>
               <button type="button" class="flex h-11 shrink-0 items-center" data-cy="cash-unclosed-open" @click="openDay(unclosedDays[0]!)">
-                <span class="flex h-9 items-center rounded-[10px] border border-line-control bg-surface px-3 text-[13px] font-semibold text-ink-900">{{ t('Close it', 'Cerrarlo') }}</span>
+                <span class="flex h-9 items-center rounded-ctl border border-line-control bg-surface px-3 text-[13px] font-semibold text-ink-900">{{ t('Close it', 'Cerrarlo') }}</span>
               </button>
             </section>
 
@@ -508,7 +508,7 @@ async function closeDayLate(key: string) {
               <p v-if="!blockedByUnprocessed && !pastClosed" class="text-[12.5px] text-warning-text">{{ t('The clinic lets the cash close with them left.', 'La clínica deja cerrar la caja con ellas pendientes.') }}</p>
               <!-- The agenda's filter is today's: a past day's visits open from their chips -->
               <button v-if="!pastKey" type="button" class="flex h-11 items-center self-start" data-cy="cash-process-now" @click="processNow">
-                <span class="flex h-9 items-center rounded-[10px] border border-line-control bg-surface px-3 text-[13px] font-semibold text-ink-900">{{ t('Process them now', 'Procesarlas ahora') }}</span>
+                <span class="flex h-9 items-center rounded-ctl border border-line-control bg-surface px-3 text-[13px] font-semibold text-ink-900">{{ t('Process them now', 'Procesarlas ahora') }}</span>
               </button>
             </section>
 
@@ -587,7 +587,7 @@ async function closeDayLate(key: string) {
 
             <label v-if="!pastClosed" class="flex flex-col gap-1.5">
               <span class="px-1 text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted">{{ t('Note', 'Nota') }}</span>
-              <textarea v-model="closeNote" rows="2" :placeholder="t('Optional', 'Opcional')" class="resize-none rounded-[12px] border border-line-control bg-surface px-3 py-2.5 text-[14px] text-ink-900 focus:border-brand focus:outline-none" data-cy="cash-close-note" />
+              <textarea v-model="closeNote" rows="2" :placeholder="t('Optional', 'Opcional')" class="resize-none rounded-ctl border border-line-control bg-surface px-3 py-2.5 text-[14px] text-ink-900 focus:border-brand focus:outline-none" data-cy="cash-close-note" />
             </label>
             <p v-if="error" role="alert" class="px-1 text-[13px] text-danger-text">{{ error }}</p>
           </template>
@@ -597,7 +597,7 @@ async function closeDayLate(key: string) {
       <div v-if="(shift || pastKey) && !pastClosed && !closed && !loading && !loadError" class="shrink-0 border-t border-line bg-surface px-3 pt-2.5" style="padding-bottom: max(env(safe-area-inset-bottom), 0.75rem)">
         <button
           type="button"
-          class="flex h-[54px] w-full items-center justify-center gap-2 rounded-[12px] text-[15px] font-semibold disabled:cursor-not-allowed"
+          class="flex h-[54px] w-full items-center justify-center gap-2 rounded-ctl text-[15px] font-semibold disabled:cursor-not-allowed"
           :class="blockedByUnprocessed ? 'bg-surface-subtle text-ink-muted' : 'bg-brand text-brand-on'"
           :disabled="closing || blockedByUnprocessed"
           data-cy="cash-close"

@@ -108,7 +108,7 @@ function undoFinding() {
   fields.Objective = lines.join('\n')
   changed()
 }
-const area = 'block w-full resize-none rounded-[10px] border border-line-control bg-surface px-2.5 py-2 text-[15px] leading-[1.45] text-ink-900 placeholder:text-ink-faint focus:border-brand-tintBorder focus:outline-none focus:ring-[3px] focus:ring-brand-tint'
+const area = 'block w-full resize-none rounded-ctl border border-line-control bg-surface px-2.5 py-2 text-[15px] leading-[1.45] text-ink-900 placeholder:text-ink-faint focus:border-brand-tintBorder focus:outline-none focus:ring-[3px] focus:ring-brand-tint'
 </script>
 
 <template>
@@ -120,7 +120,7 @@ const area = 'block w-full resize-none rounded-[10px] border border-line-control
         <button type="button" class="self-start text-[12.5px] font-semibold text-brand-text" :aria-expanded="findingsOpen" data-cy="soap-findings-toggle" @click="findingsOpen = !findingsOpen">
           {{ findingsOpen ? t('Hide quick findings', 'Ocultar hallazgos rápidos') : t('+ Quick findings', '+ Hallazgos rápidos') }}
         </button>
-        <div v-if="findingsOpen" class="flex flex-col gap-1.5 rounded-[10px] bg-surface-page p-2" data-cy="soap-findings">
+        <div v-if="findingsOpen" class="flex flex-col gap-1.5 rounded-card bg-surface-page p-2" data-cy="soap-findings">
           <div class="flex items-center gap-1.5">
             <select v-model="level" class="h-9 rounded-ctl border border-line-control bg-surface px-2 text-[14px] text-ink-900" :aria-label="t('Spine level', 'Nivel vertebral')" data-cy="soap-level">
               <option value="">{{ t('Level', 'Nivel') }}</option>

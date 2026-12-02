@@ -19,7 +19,7 @@ import { deferFirstVisit, findLastCancelledVisit, isFirstVisitStage, recordCance
 import { leadPhoneAsContactNumber, phoneMatches, toE164Loose, whatsappDigits } from '~/utils/phone'
 import { inverseRelation, type FamilyRelation } from '~/utils/familyRelations'
 import { MAX_SLOTS_TO_TAP, SLOT_HOLD_MINUTES, agreedDueAt, cleanSlots, isLateNotice, lateChangeNote, lateChangeStaffNote, priorLateChanges, LATE_NOTICE_WINDOW_DAYS, type LateChangeRow, type OfferedSlot } from '~/utils/receptionistConversion'
-import { BROUGHT_RELATIONS, MINOR_AGE, REPEAT_CHANGE_LIMIT, repeatChangeRefusal, accentBlindPrefix, findTypeByExactName, findTypeByName, matchChild, matchReferrer, newPatientDetails, typePrice } from '~/utils/receptionistTypes'
+import { BROUGHT_RELATIONS, MINOR_AGE, REPEAT_CHANGE_LIMIT, repeatChangeRefusal, countWithChangeToday, repeatChangeAfterCancelNote, repeatChangeOfferRefusal, accentBlindPrefix, findTypeByExactName, findTypeByName, matchChild, matchReferrer, newPatientDetails, typePrice } from '~/utils/receptionistTypes'
 import { offeredTypeAt } from '~/utils/receptionistFollowThrough'
 import type { BookedDetails, StoredOffer, StoredOfferSlot } from '~/utils/receptionistOffers'
 
@@ -288,10 +288,16 @@ export interface BookingContext {
   booked: { appointments: BookedAppointment[]; types: OfferedType[] }
   /**
    * Times their own visit was changed without them coming
-   * (loadChangesWithoutComing). From REPEAT_CHANGE_LIMIT on, book_appointment
+   * (loadRepeatChanges). From REPEAT_CHANGE_LIMIT on, book_appointment
    * refuses a visit of their own, moved or new: it is a person's.
    */
   changesWithoutComing?: number
+  /**
+   * One of those changes was today already, so another today is not a new
+   * one (changes are counted by day). Kept current within the reply: a
+   * cancellation made in it counts at once (countWithChangeToday).
+   */
+  changedToday?: boolean
   /** A returning patient's own practitioner(s); null for anyone. */
   practitionerIds: string[] | null
   person: { kind: 'lead'; leadId: string; patientId: string | null } | { kind: 'patient'; patientId: string }
@@ -1182,6 +1188,11 @@ export function cancelTool(ctx: BookingContext): (input: unknown) => Promise<Too
       .sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0]
     const keeps = kept ? new Date(kept.startsAt).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: ctx.timeZone }) : null
     ctx.cancelledInThisReply = { id: visit.id, firstVisit, keeps }
+    // A change of theirs from now on: book_appointment and offer_times read
+    // the count again in this same reply.
+    ctx.changesWithoutComing = countWithChangeToday(ctx.changesWithoutComing ?? 0, ctx.changedToday === true)
+    ctx.changedToday = true
+    const atLimit = ctx.changesWithoutComing >= REPEAT_CHANGE_LIMIT
     const format = (locale: string) => new Date(visit.startsAt).toLocaleString(locale, { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: ctx.timeZone })
     console.info(`[receptionist] cancelled appointment ${visit.id} (account ${ctx.accountId})`)
     if (reason === 'later' && firstVisit) await deferFirstVisit(writer, ctx.accountId, patientId)
@@ -1204,7 +1215,9 @@ export function cancelTool(ctx: BookingContext): (input: unknown) => Promise<Too
         `Cancelled: ${typeName ?? 'their visit'}, ${format('en-GB')}. The time is free again. Tell them it is cancelled, with the day and time in words.`,
         keeps && !firstVisit
           ? keptVisitNote(keeps)
-          : afterCancellingNote(firstVisit, reason, Boolean(ctx.asksWhyCancelled), { today: clinicDateOf(new Date(visit.startsAt), ctx.timeZone) === clinicDateOf(new Date(), ctx.timeZone), canWriteBack: Boolean(ctx.conversation) }),
+          : atLimit
+            ? repeatChangeAfterCancelNote(ctx.changesWithoutComing)
+            : afterCancellingNote(firstVisit, reason, Boolean(ctx.asksWhyCancelled), { today: clinicDateOf(new Date(visit.startsAt), ctx.timeZone) === clinicDateOf(new Date(), ctx.timeZone), canWriteBack: Boolean(ctx.conversation) }),
         late ? lateChangeNote(priorLate, 'cancelled') : '',
         remaining.length ? `They still have ${remaining.length === 1 ? 'a visit' : 'visits'} on ${remaining.join(' and ')}, which ${remaining.length === 1 ? 'stands' : 'stand'}.` : '',
       ].filter(Boolean).join(' '),
@@ -1356,6 +1369,11 @@ export function offerTimesTool(ctx: BookingContext, onOffered: (slots: OfferedSl
     }
 
     const forOther = (typeof value.for_name === 'string' && value.for_name.trim() !== '') || Boolean(hints.forName)
+    // Their own visit, changed too often without them coming: no times to
+    // tap, since book_appointment would refuse whichever they chose.
+    if (!forOther && (ctx.changesWithoutComing ?? 0) >= REPEAT_CHANGE_LIMIT) {
+      return { content: repeatChangeOfferRefusal(ctx.changesWithoutComing!), isError: true }
+    }
     const moveOn = typeof value.move_visit_on === 'string' ? value.move_visit_on.trim().replace('T', ' ') : ''
     const typeNamed = typeof value.appointment_type === 'string' && value.appointment_type.trim() !== ''
     let moving: BookedAppointment | null = null

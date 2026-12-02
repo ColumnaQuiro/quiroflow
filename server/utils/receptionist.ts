@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '~/types/database.types'
 import { escalationSection } from '~/utils/receptionistBaseRules'
 import type { PromptClinic } from '~/utils/receptionistClinic'
-import { CONFIRM_BEFORE_BOOKING, matchChiropractor, type PhoneSharer, audienceSection, minorsSection, newPatientDetailsSection, offeredAppointmentTypes, laterPricesSection, offeredTypesSection, referralSection, rescheduleSection, repeatChangeSection, changesWithoutComing, REPEAT_CHANGE_WINDOW_DAYS, type DiaryChange, someoneTheyBringSection, type PromptPackage, type BookedVisit, type PromptChild, type PromptType, type ReceptionistAudience } from '~/utils/receptionistTypes'
+import { CONFIRM_BEFORE_BOOKING, matchChiropractor, type PhoneSharer, audienceSection, minorsSection, newPatientDetailsSection, offeredAppointmentTypes, laterPricesSection, offeredTypesSection, referralSection, rescheduleSection, repeatChangeSection, changeDaysWithoutComing, REPEAT_CHANGE_WINDOW_DAYS, type DiaryChange, someoneTheyBringSection, type PromptPackage, type BookedVisit, type PromptChild, type PromptType, type ReceptionistAudience } from '~/utils/receptionistTypes'
 import { WAITLIST_SECTION } from '~/utils/receptionistHistory'
 import { leadFormSection, leadOriginSection, type LeadFormAnswer, type LeadOrigin } from '~/utils/receptionistLeadOrigin'
 import { readInstallmentOptions } from '~/utils/bonoInstallments'
@@ -550,9 +550,12 @@ export async function loadBookedVisits(
  *
  * Any failure reads as none: the rule is a courtesy to the clinic, and
  * refusing to move a visit because a query failed would be the worse error.
+ *
+ * With the count, whether one of those changes was today: a change made later
+ * today, in this reply, is then not a new one (countWithChangeToday).
  */
-export async function loadChangesWithoutComing(supabase: SupabaseClient<Database>, accountId: string, patientId: string | null, timeZone: string): Promise<number> {
-  if (!patientId) return 0
+export async function loadRepeatChanges(supabase: SupabaseClient<Database>, accountId: string, patientId: string | null, timeZone: string): Promise<{ count: number; changedToday: boolean }> {
+  if (!patientId) return { count: 0, changedToday: false }
   const now = Date.now()
   const since = new Date(now - REPEAT_CHANGE_WINDOW_DAYS * 86_400_000).toISOString()
   const [came, changed] = await Promise.all([
@@ -581,10 +584,11 @@ export async function loadChangesWithoutComing(supabase: SupabaseClient<Database
   ])
   if (came.error || changed.error) {
     console.error('[receptionist] could not read their changes:', (came.error ?? changed.error)!.message)
-    return 0
+    return { count: 0, changedToday: false }
   }
   const rows = (changed.data ?? []).map((row) => ({ at: row.created_at, changes: row.changes as DiaryChange['changes'] }))
-  return changesWithoutComing(rows, came.data?.[0]?.starts_at ?? null, timeZone)
+  const days = changeDaysWithoutComing(rows, came.data?.[0]?.starts_at ?? null, timeZone)
+  return { count: days.size, changedToday: days.has(clinicDateOf(new Date(now), timeZone)) }
 }
 
 /** A booked visit as the booking tool needs it: what to move, and its type and practitioner. */
@@ -955,7 +959,7 @@ export function buildSystemPrompt(
     canWaitlist?: boolean
     /** Visits they already have, which they may want to move. */
     bookedVisits?: BookedVisit[]
-    /** Times their visit was changed without them coming (loadChangesWithoutComing). */
+    /** Times their visit was changed without them coming (loadRepeatChanges). */
     changesWithoutComing?: number
     /** A real draft for staff to send, to this person (not Try Alba). */
     draft?: { personName: string | null }

@@ -12,7 +12,7 @@ import { historyLine, standingClockTimes, withDayMarks } from '~/utils/reception
 import { clinicDateOf } from '~/utils/clinicClock'
 import { autoReplyHeldBack, campaignNeedsNoAnswer, handoverStillOpen, isNoReply, isNoReplyMessage, personActiveUntil, personRepliedSince, PERSON_ACTIVE_MINUTES, replyActed } from '~/utils/receptionistAutoReply'
 import { recordReply, type ReplyOutcome } from '~/server/utils/receptionistTrace'
-import { unmarkedPastVisits, loadBookedVisits, loadChangesWithoutComing, loadClinicDetails, loadFamilyAdults, loadPhoneSharers, loadOfferedTypes, loadTeamNames, loadPackagePrices, loadPatientCalendar, loadPatientPractitioners, loadTutorChildren, toConfig, toneWording, uniqueTypes, clinicTodayStart } from '~/server/utils/receptionist'
+import { unmarkedPastVisits, loadBookedVisits, loadRepeatChanges, loadClinicDetails, loadFamilyAdults, loadPhoneSharers, loadOfferedTypes, loadTeamNames, loadPackagePrices, loadPatientCalendar, loadPatientPractitioners, loadTutorChildren, toConfig, toneWording, uniqueTypes, clinicTodayStart } from '~/server/utils/receptionist'
 import { freeTimesLookup, promptFreeTimes, receptionistFallbackModel, receptionistModelName, runReceptionistModel, type FreeTimesForWhom, type ReceptionistRun } from '~/server/utils/receptionistModel'
 import { acceptOfferedTime, alreadyBookedNote, keepOffer } from '~/server/utils/receptionistOffers'
 import { choiceLanguage } from '~/utils/cancellationReason'
@@ -290,7 +290,7 @@ export async function draftPatientReply(
   const { calendar, practitionerIds } = await loadPatientCalendar(service, accountId, config, bookable, own, patientId)
   // Changed twice already without coming: the next change is a person's
   // (repeatChangeSection).
-  const changesWithoutComing = await loadChangesWithoutComing(service as never, accountId, patientId, calendar.timeZone)
+  const { count: changesWithoutComing, changedToday } = await loadRepeatChanges(service as never, accountId, patientId, calendar.timeZone)
   // A child's or a relative's times, by name: with their own practitioner,
   // for the types they may have.
   const forWhom: FreeTimesForWhom = (name) => {
@@ -411,6 +411,7 @@ export async function draftPatientReply(
           types: [...types, ...adOnly],
           booked: { appointments: booked.appointments, types: booked.types },
           changesWithoutComing,
+          changedToday,
           practitionerIds,
           person: { kind: 'patient', patientId },
           minors,

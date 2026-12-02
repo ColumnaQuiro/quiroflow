@@ -75,7 +75,11 @@ export interface DigestEmail {
   lowStock?: { name: string; units: number }[]
   /** Clinical records past the clinic's retention period, to review in Settings › Privacidad. */
   pastRetention?: number
+  /** The receptionist's "Mejoras sugeridas" waiting for a yes (utils/receptionistSuggestions.ts), when there are any. */
+  receptionistSuggestions?: { kind: string; title: string }[]
 }
+
+const SUGGESTION_KIND_ES: Record<string, string> = { new_card: 'Tarjeta nueva', add_lines: 'Añadir', correct_line: 'Corregir' }
 
 /** The push: one line, the headline figures. */
 export function digestPushBody(d: Pick<DigestEmail, 'thisWeek' | 'lastWeek'>): string {
@@ -140,6 +144,11 @@ export function digestEmailHtml(d: DigestEmail): string {
       ${d.pastRetention ? `<h2 style="margin:20px 0 4px;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:#6B7183">Privacidad</h2>
       <table role="presentation" style="width:100%;border-collapse:collapse">
         ${row(d.pastRetention === 1 ? '1 historia ha pasado su plazo de conservación' : `${d.pastRetention} historias han pasado su plazo de conservación`, 'Revisar', '', '/settings/privacy')}
+      </table>` : ''}
+      ${d.receptionistSuggestions?.length ? `<h2 style="margin:20px 0 4px;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:#6B7183">Recepcionista IA</h2>
+      <p style="margin:0 0 4px;color:#3A3F52;font-size:13.5px">${d.receptionistSuggestions.length === 1 ? '1 mejora espera' : `${d.receptionistSuggestions.length} mejoras esperan`} tu visto bueno: cosas que no supo contestar esta semana y tu equipo sí.</p>
+      <table role="presentation" style="width:100%;border-collapse:collapse">
+        ${d.receptionistSuggestions.slice(0, 5).map((s) => row(s.title, SUGGESTION_KIND_ES[s.kind] ?? '', '', '/growth/receptionist?tab=knowledge')).join('')}
       </table>` : ''}
       <p style="margin:20px 0 0"><a href="${d.origin}/reports" style="display:inline-block;background:#4F46E5;color:#fff;text-decoration:none;font-weight:600;font-size:14px;padding:10px 16px;border-radius:9px">Ver los informes</a></p>
     </div>

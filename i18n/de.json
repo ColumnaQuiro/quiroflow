@@ -11998,6 +11998,8 @@
   "Showing": "Anzeigen",
   "Working week only": "Nur Arbeitswoche (Mo–Fr)",
   "Visits at the same time one under the other": "Gleichzeitige Behandlungen untereinander",
+  "A column per room": "Eine Spalte pro Raum",
+  "On the day, when most visits have a room and the rooms fit across": "In der Tagesansicht, wenn die meisten Termine einen Raum haben und die Räume nebeneinander passen",
   "Tapping a visit opens": "Beim Antippen einer Behandlung öffnet sich",
   "Checkout (charge), when they are in or it is unprocessed": "Abschluss (Kassieren), wenn anwesend oder nicht verbucht",
   "Steps of a visit, closing the cash · for everyone": "Schritte einer Behandlung, Kassenabschluss · für alle",

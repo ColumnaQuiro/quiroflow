@@ -21,8 +21,11 @@ const slots = computed(() => bodySlotCount(props.bodyText))
 // Built here: written literally in the template, Vue reads its braces as its own.
 const slotLabel = (i: number) => `{{${i}}}`
 
+// Once one blank is chosen, every blank is kept as it shows on screen, so
+// what is stored is exactly what the clinic saw -- not a gap that means
+// "the old order" and would follow that order if it ever changed.
 function choose(index: number, field: string) {
-  const next = Array.from({ length: Math.max(slots.value, props.modelValue.length) }, (_, i) => props.modelValue[i] ?? null)
+  const next: (string | null)[] = Array.from({ length: slots.value }, (_, i) => appointmentBodyField(i, props.modelValue))
   next[index] = field
   emit('update:modelValue', next)
 }

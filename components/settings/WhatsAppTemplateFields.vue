@@ -1,0 +1,74 @@
+<script setup lang="ts">
+// What each {{n}} of an appointment template carries, chosen beside the
+// template in Settings > WhatsApp, with the message as a patient would read
+// it underneath. That preview is the point: a clinic whose template says
+// "your appointment with {{2}}" sees "with 10 March 2026" here, before a
+// patient does (utils/whatsappTemplateBody.ts).
+import { APPOINTMENT_BODY_FIELDS, appointmentBodyField, appointmentBodyVariables, bodySlotCount, fillBody, type AppointmentBodyField } from '~/utils/whatsappTemplateBody'
+import { templateDateParts } from '~/utils/templateDate'
+
+const props = defineProps<{
+  name: string
+  language: string
+  bodyText: string
+  /** What the clinic chose per blank, indexed n-1; a gap is the old order. */
+  modelValue: (string | null)[]
+}>()
+const emit = defineEmits<{ 'update:modelValue': [value: (string | null)[]] }>()
+const t = useT()
+
+const slots = computed(() => bodySlotCount(props.bodyText))
+// Built here: written literally in the template, Vue reads its braces as its own.
+const slotLabel = (i: number) => `{{${i}}}`
+
+function choose(index: number, field: string) {
+  const next = Array.from({ length: Math.max(slots.value, props.modelValue.length) }, (_, i) => props.modelValue[i] ?? null)
+  next[index] = field
+  emit('update:modelValue', next)
+}
+
+// Sample values in the template's own language, as the send writes them.
+const spanish = computed(() => props.language.toLowerCase().startsWith('es'))
+const sample = computed<Record<AppointmentBodyField, string>>(() => {
+  const { date, time } = templateDateParts('2026-03-10T09:30:00Z', props.language, 'Europe/Madrid')
+  return {
+    first_name: 'Ana',
+    last_name: 'López',
+    date,
+    time,
+    appointment_type: spanish.value ? 'Ajuste' : 'Adjustment',
+    practitioner: 'Dr. Martín',
+    clinic_name: spanish.value ? 'Tu clínica' : 'Your clinic',
+    clinic_address: 'Calle Mayor 1',
+    clinic_phone: '600 000 000',
+  }
+})
+const preview = computed(() => fillBody(props.bodyText, appointmentBodyVariables(props.bodyText, sample.value, props.modelValue)))
+
+const selectClass = 'h-8 touch:h-11 min-w-0 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand'
+</script>
+
+<template>
+  <div v-if="slots > 0" class="flex flex-col gap-2 rounded-ctl bg-surface-subtle px-3 py-2.5" data-cy="whatsapp-template-fields" :data-template-fields="`${name}.${language}`">
+    <span class="text-[12.5px] font-semibold text-ink-700">
+      {{ t(`What fills each blank · ${name} (${language})`, `Qué va en cada hueco · ${name} (${language})`) }}
+    </span>
+    <div class="flex flex-wrap gap-x-4 gap-y-2">
+      <label v-for="i in slots" :key="i" class="flex items-center gap-1.5 text-[13px] text-ink-700">
+        <span class="font-mono text-ink-500">{{ slotLabel(i) }}</span>
+        <select
+          :value="appointmentBodyField(i - 1, modelValue)"
+          :class="selectClass"
+          :data-slot="i"
+          data-cy="whatsapp-template-field"
+          @change="choose(i - 1, ($event.target as HTMLSelectElement).value)"
+        >
+          <option v-for="f in APPOINTMENT_BODY_FIELDS" :key="f.key" :value="f.key">{{ t(f.label.en, f.label.es) }}</option>
+        </select>
+      </label>
+    </div>
+    <p class="text-[12.5px] leading-snug text-ink-600" data-cy="whatsapp-template-fields-preview">
+      <span class="font-semibold text-ink-700">{{ t('A patient reads:', 'El paciente lee:') }}</span> “{{ preview }}”
+    </p>
+  </div>
+</template>

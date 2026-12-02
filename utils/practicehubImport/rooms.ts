@@ -53,8 +53,9 @@ export interface RoomHere {
 }
 
 // Words a clinic puts in front of a room's number. Dropped only for the
-// second, stricter comparison described above.
-const ROOM_WORDS = new Set(['sala', 'room', 'consulta', 'box', 'gabinete', 'camilla', 'cabina', 'despacho', 'habitacion', 'mesa', 'table', 'bench'])
+// second, stricter comparison described above. "Ajuste" is a chiropractic
+// clinic's adjusting table ("Ajuste 1" in PracticeHub, "Camilla 1" here).
+const ROOM_WORDS = new Set(['sala', 'room', 'consulta', 'box', 'gabinete', 'camilla', 'cabina', 'despacho', 'habitacion', 'mesa', 'table', 'bench', 'ajuste'])
 
 /** A room name as compared: lower case, no accents, single spaces. */
 export function roomNameKey(name: string | null | undefined): string {

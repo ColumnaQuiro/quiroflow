@@ -303,7 +303,7 @@ async function load(quiet = false) {
   const clinicId = context.value.clinicId
   const needStatic = !quiet || staticFor !== clinicId
   const none = Promise.resolve({ data: null, error: null })
-  const [ap, bl, pr, links, cl, cs, dh, ov] = await Promise.all([
+  const [ap, bl, pr, links, cl, cs, dh, ov, rm] = await Promise.all([
     supabase
       .from('appointments')
       .select('id, patient_id, clinic_id, starts_at, ends_at, status, checked_in_at, confirmation_status, source, flow_with_practitioner_at, flow_checkout_at, practitioner_id, room_id, appointment_type_id, class_session_id, patients(first_name, last_name, pending_forms, red_flags), appointment_types(name, color, default_price_cents)')
@@ -328,6 +328,8 @@ async function load(quiet = false) {
     // Each practitioner's own price for a type, for "Cobrar 45 €" on the
     // unprocessed list (the checkout itself reads its own).
     needStatic ? supabase.from('appointment_type_overrides').select('appointment_type_id, team_member_id, price_cents') : none,
+    // The clinic's rooms, for the day's room columns. If it fails, no columns.
+    needStatic ? supabase.from('calendar_resources').select('id, name').eq('clinic_id', clinicId) : none,
   ])
   if (run !== loadRun) return
   const failed = [ap, bl, pr, links, cl, cs].find((r) => r.error)
@@ -359,6 +361,8 @@ async function load(quiet = false) {
     }))
     clinicHours.value = hours
     priceOverrides.value = (ov.data as { appointment_type_id: string; team_member_id: string; price_cents: number | null }[] | null) ?? []
+    // "Camilla 2" before "Camilla 10".
+    rooms.value = ((rm.data as Room[] | null) ?? []).sort((x, y) => x.name.localeCompare(y.name, undefined, { numeric: true, sensitivity: 'base' }))
     staticFor = clinicId
   }
   loading.value = false
@@ -521,7 +525,9 @@ function onGutterTap(e: MouseEvent) {
   dismissGutterTip()
   const el = e.currentTarget as HTMLElement
   const m = minuteAtY(el, e.clientY)
-  const only = columns.value.length === 1 ? columns.value[0] : null
+  // Room columns are one diary split by room: their practitioner is the
+  // diary's. The time column books in no room.
+  const only = columns.value.length === 1 || roomColumns.value ? columns.value[0] : null
   gutterMark.value = { top: yOf(m), label: hhmm(m) }
   newVisit.value = { preferredStart: new Date(wallClockToUtc(day.value, hhmm(m), tz.value)).toISOString(), practitionerId: only ? columnPractitioner(only) : null, date: day.value }
 }
@@ -629,9 +635,16 @@ const totalHeight = computed(() => tops.value[tops.value.length - 1])
 const yOf = (minute: number) => gridYAt(tops.value, minute - range.value.start)
 
 // -- Columns ------------------------------------------------------------------
-// A column is a practitioner's day, everyone's day, or (week) one day of the
-// scope's diary.
-interface Column { key: string; practitionerId: string | null; name: string; date: string }
+// A column is a practitioner's day, everyone's day, one room's day, or (week)
+// one day of the scope's diary.
+interface Column {
+  key: string
+  practitionerId: string | null
+  name: string
+  date: string
+  /** A room's column: the room, or null for the visits in none. Undefined: not split by room. */
+  roomId?: string | null
+}
 /** One practitioner's tab is open (not everyone, not "no practitioner"). */
 const scopePractitioner = computed(() => (who.value === ALL_PRACTITIONERS || who.value === UNASSIGNED_PRACTITIONER ? null : who.value))
 // The week's days: the ones anyone works or anything is booked on, so a
@@ -642,9 +655,67 @@ const weekColumnsDates = computed(() => {
   const open = weekDates.value.filter((d) => windowsOn(d).length || busy.has(d))
   return open.length ? open : weekDates.value.slice(0, 5)
 })
+// -- Rooms --------------------------------------------------------------------
+// The day split into a column per room, as the web's day view and
+// PracticeHub's draw it: where a visit sits then says which table it is on,
+// and two visits at the same time in different rooms each get a room's width
+// instead of sharing one column in lanes that shrink to the busiest moment of
+// the whole evening. Only where that reads better than the lanes:
+// - the day (not three days or the week), and not the iPad's whole clinic,
+//   whose columns are the practitioners;
+// - a clinic with rooms, on a day when at least half the visits on screen
+//   have one -- visits imported or booked with no room would otherwise all
+//   pile into "Sin sala" beside empty rooms;
+// - when every room fits across at ROOM_MIN_PX: four on a 375px phone. A
+//   clinic with more rooms keeps the lanes rather than slivers.
+// "Sin sala" is a column only on a day something is in no room. Switched off
+// in the agenda's settings, remembered on this device.
+interface Room { id: string; name: string }
+const rooms = ref<Room[]>([])
+const roomIds = computed(() => new Set(rooms.value.map((r) => r.id)))
+const inRoom = (a: { room_id: string | null }) => !!a.room_id && roomIds.value.has(a.room_id)
+const ROOMS_KEY = 'quiroflow_agenda_rooms'
+const roomColumnsOn = ref(true)
+onMounted(() => {
+  try {
+    roomColumnsOn.value = localStorage.getItem(ROOMS_KEY) !== 'off'
+  } catch {}
+})
+watch(roomColumnsOn, (v) => {
+  try {
+    localStorage.setItem(ROOMS_KEY, v ? 'on' : 'off')
+  } catch {}
+})
+const viewportWidth = ref(390)
+onMounted(() => {
+  const sync = () => (viewportWidth.value = window.innerWidth)
+  sync()
+  window.addEventListener('resize', sync)
+  onBeforeUnmount(() => window.removeEventListener('resize', sync))
+})
+const ROOM_MIN_PX = 72
+// The time column (pl-12) and, at landscape width, the side panel.
+const roomsWidth = computed(() => viewportWidth.value - 48 - (panelWide.value ? 300 : 0))
+const roomColumns = computed<Column[] | null>(() => {
+  if (!roomColumnsOn.value || multiDay.value || rooms.value.length === 0) return null
+  if (wide.value && who.value === ALL_PRACTITIONERS && practitioners.value.length > 0) return null
+  const onDay = shownAppointments.value.filter((a) => inWho(a) && dateOfIso(a.starts_at) === day.value)
+  const roomed = onDay.filter(inRoom).length
+  if (roomed === 0 || roomed * 2 < onDay.length) return null
+  const unroomed = roomed < onDay.length
+  if ((rooms.value.length + (unroomed ? 1 : 0)) * ROOM_MIN_PX > roomsWidth.value) return null
+  const practitionerId = scopePractitioner.value
+  return [
+    ...rooms.value.map((r) => ({ key: `room:${r.id}`, practitionerId, name: r.name, date: day.value, roomId: r.id })),
+    ...(unroomed ? [{ key: 'room:none', practitionerId, name: t('No room', 'Sin sala'), date: day.value, roomId: null }] : []),
+  ]
+})
+const roomName = (id: string | null | undefined) => (id ? (rooms.value.find((r) => r.id === id)?.name ?? null) : null)
+
 const columns = computed<Column[]>(() => {
   if (isWeek.value) return weekColumnsDates.value.map((date) => ({ key: date, practitionerId: scopePractitioner.value, name: dayHead(date), date }))
   if (isThree.value) return spanDates.value.map((date) => ({ key: date, practitionerId: scopePractitioner.value, name: dayHead(date), date }))
+  if (roomColumns.value) return roomColumns.value
   const one = scopePractitioner.value
   if (one) return [{ key: one, practitionerId: one, name: practitionerName(one) ?? context.value?.fullName ?? '', date: day.value }]
   if (who.value === UNASSIGNED_PRACTITIONER) return [{ key: UNASSIGNED_PRACTITIONER, practitionerId: null, name: t('No practitioner', 'Sin profesional'), date: day.value }]
@@ -732,7 +803,15 @@ function layout(list: Appointment[], date: string): Placed[] {
 const listsByColumn = computed(() => {
   const map: Record<string, { list: Appointment[]; date: string }> = {}
   for (const c of columns.value) {
-    const list = shownAppointments.value.filter((a) => inWho(a) && (!c.practitionerId || a.practitioner_id === c.practitionerId) && (!multiDay.value || dateOfIso(a.starts_at) === c.date))
+    const list = shownAppointments.value.filter(
+      (a) =>
+        inWho(a) &&
+        (!c.practitionerId || a.practitioner_id === c.practitionerId) &&
+        (!multiDay.value || dateOfIso(a.starts_at) === c.date) &&
+        // A room's column holds that room's visits; "Sin sala" the rest (a
+        // room since deleted included).
+        (c.roomId === undefined || (c.roomId === null ? !inRoom(a) : a.room_id === c.roomId)),
+    )
     map[c.key] = { list, date: c.date }
   }
   return map
@@ -743,10 +822,16 @@ const placedByColumn = computed(() => {
   return map
 })
 // A practitioner's own blocks in their column; a whole-clinic closure in every
-// column. A room's block closes the room, not a diary, so it is not drawn.
+// column. A room's block closes the room, not a diary, so it is drawn only in
+// that room's own column.
 function blocksFor(c: Column) {
   return blocks.value
-    .filter((b) => (b.practitioner_id === null && b.room_id === null) || (c.practitionerId !== null && b.practitioner_id === c.practitionerId))
+    .filter(
+      (b) =>
+        (b.practitioner_id === null && b.room_id === null) ||
+        (c.practitionerId !== null && b.practitioner_id === c.practitionerId) ||
+        (!!c.roomId && b.practitioner_id === null && b.room_id === c.roomId),
+    )
     .map((b) => ({ b, s: minuteOfDay(b.starts_at, c.date), e: minuteOfDay(b.ends_at, c.date) }))
     // A block on another day of the week sits wholly before or after this one.
     .filter(({ s, e }) => e > s)
@@ -864,8 +949,9 @@ function blockView(a: Appointment, c: Column): BlockView {
 const canChange = (a: Appointment) => !readOnly.value && a.status === 'booked' && !a._class
 
 // -- Sheets --------------------------------------------------------------------
-const newVisit = ref<{ preferredStart: string | null; practitionerId: string | null; date?: string } | null>(null)
-const moveFor = ref<{ a: Appointment; preferredStart: string | null; practitionerId: string | null; date?: string } | null>(null)
+const newVisit = ref<{ preferredStart: string | null; practitionerId: string | null; date?: string; roomId?: string | null } | null>(null)
+// `roomId`: where it was dropped, on the room columns; absent, it keeps its room.
+const moveFor = ref<{ a: Appointment; preferredStart: string | null; practitionerId: string | null; date?: string; roomId?: string | null } | null>(null)
 const cancelFor = ref<Appointment | null>(null)
 const blockAt = ref<{ time: string | null; practitionerId: string | null } | null>(null)
 const notice = ref('')
@@ -932,7 +1018,7 @@ function onSlotDown(e: PointerEvent, c: Column) {
     const m = minuteAtY(column, y)
     ghost.value = { columnKey: c.key, top: yOf(m), height: yOf(m + 30) - yOf(m), label: hhmm(m) }
     navigator.vibrate?.(10)
-    newVisit.value = { preferredStart: new Date(wallClockToUtc(c.date, hhmm(m), tz.value)).toISOString(), practitionerId: columnPractitioner(c), date: c.date }
+    newVisit.value = { preferredStart: new Date(wallClockToUtc(c.date, hhmm(m), tz.value)).toISOString(), practitionerId: columnPractitioner(c), date: c.date, roomId: c.roomId ?? null }
   }, HOLD_MS)
 }
 function onPointerMove(e: PointerEvent) {
@@ -1022,8 +1108,10 @@ function onPointerUp() {
   const c = columns.value.find((x) => x.key === d.columnKey)
   const practitionerId = c?.practitionerId ?? d.a.practitioner_id
   const date = c?.date ?? day.value
-  if (date === dateOfIso(d.a.starts_at) && d.minute === minuteOfDay(d.a.starts_at, date) && practitionerId === d.a.practitioner_id) return
-  moveFor.value = { a: d.a, preferredStart: new Date(wallClockToUtc(date, hhmm(d.minute), tz.value)).toISOString(), practitionerId, date }
+  // Dropped in another room's column: moved into that room ("Sin sala": out of any).
+  const sameRoom = c?.roomId === undefined || (c.roomId === null ? !inRoom(d.a) : c.roomId === d.a.room_id)
+  if (date === dateOfIso(d.a.starts_at) && d.minute === minuteOfDay(d.a.starts_at, date) && practitionerId === d.a.practitioner_id && sameRoom) return
+  moveFor.value = { a: d.a, preferredStart: new Date(wallClockToUtc(date, hhmm(d.minute), tz.value)).toISOString(), practitionerId, date, ...(sameRoom ? {} : { roomId: c!.roomId }) }
 }
 // While a visit is being dragged the page must not scroll under the finger.
 function onTouchMove(e: TouchEvent) {
@@ -1320,6 +1408,8 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
       :date="newVisit.date ?? day"
       :preferred-start="newVisit.preferredStart"
       :practitioner-id="newVisit.practitionerId"
+      :room-id="newVisit.roomId ?? null"
+      :room-name="roomName(newVisit.roomId)"
       :can-block="!wide"
       @booked="(b) => afterBooked(b, t('Visit booked.', 'Cita reservada.'))"
       @block="blockInstead"
@@ -1333,7 +1423,8 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
       :suggested-date="moveFor.date ?? dateOfIso(moveFor.a.starts_at)"
       :preferred-start="moveFor.preferredStart"
       :title="t(`Move · ${shown(nameOf(moveFor.a))}`, `Mover · ${shown(nameOf(moveFor.a))}`)"
-      :move="{ appointmentId: moveFor.a.id, startsAt: moveFor.a.starts_at, endsAt: moveFor.a.ends_at, roomId: moveFor.a.room_id }"
+      :move="{ appointmentId: moveFor.a.id, startsAt: moveFor.a.starts_at, endsAt: moveFor.a.ends_at, roomId: moveFor.a.room_id, ...(moveFor.roomId !== undefined ? { toRoomId: moveFor.roomId } : {}) }"
+      :room-name="moveFor.roomId !== undefined ? (roomName(moveFor.roomId) ?? t('No room', 'Sin sala')) : null"
       @booked="(b) => afterBooked(b, t('Visit moved.', 'Cita movida.'))"
       @close="moveFor = null"
     />
@@ -1404,6 +1495,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
       :can-steps="can('settings_access') && can('clinic_config')"
       :can-cash="can('settings_access') && can('billing_config')"
       :rows-mode="rowsMode"
+      :room-columns="rooms.length ? roomColumnsOn : null"
       :work-week="workWeek"
       :start-view="activeView"
       :view-options="[...viewOptions]"
@@ -1412,6 +1504,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
       :counters="counterLabels.map((c) => ({ key: COUNTER_FILTER[c.key], label: c.label }))"
       @update:view="(patch) => Object.assign(calendarView, patch)"
       @update:rows-mode="(v) => (rowsMode = v)"
+      @update:room-columns="(v) => (roomColumnsOn = v)"
       @update:work-week="(v) => (workWeek = v)"
       @update:start-view="(v) => (view = v)"
       @update:who="setWho"

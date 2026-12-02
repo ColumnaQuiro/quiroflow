@@ -25,6 +25,8 @@ const props = defineProps<{
   canSteps: boolean
   canCash: boolean
   rowsMode: boolean
+  /** The day in a column per room; null when the clinic has no rooms to split by. */
+  roomColumns?: boolean | null
   workWeek: boolean
   startView: AgendaView
   viewOptions: AgendaView[]
@@ -37,6 +39,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   'update:view': [patch: Partial<CalendarViewPrefs>]
   'update:rowsMode': [on: boolean]
+  'update:roomColumns': [on: boolean]
   'update:workWeek': [on: boolean]
   'update:startView': [view: AgendaView]
   'update:who': [who: string]
@@ -292,6 +295,13 @@ const row = 'flex min-h-12 w-full items-center gap-2.5 border-b border-line-row 
           <button type="button" role="switch" :aria-checked="rowsMode" :class="row" data-cy="agenda-stack-rows" @click="emit('update:rowsMode', !rowsMode)">
             <span class="flex-1">{{ t('Visits at the same time one under the other', 'Citas a la misma hora, en filas') }}</span>
             <AppToggleKnob :on="rowsMode" />
+          </button>
+          <button v-if="roomColumns !== null && roomColumns !== undefined" type="button" role="switch" :aria-checked="roomColumns" :class="row" data-cy="agenda-settings-rooms" @click="emit('update:roomColumns', !roomColumns)">
+            <span class="min-w-0 flex-1">
+              <span class="block">{{ t('A column per room', 'Una columna por sala') }}</span>
+              <span class="block text-[12px] leading-snug text-ink-muted">{{ t('On the day, when most visits have a room and the rooms fit across', 'En el día, si la mayoría de citas tiene sala y caben las salas') }}</span>
+            </span>
+            <AppToggleKnob :on="roomColumns" />
           </button>
           <button type="button" role="switch" :aria-checked="privacy" :class="row" data-cy="agenda-privacy" @click="togglePrivacy">
             <span class="flex-1">{{ t('Privacy mode: names as initials', 'Modo privacidad: nombres como iniciales') }}</span>

@@ -13,6 +13,9 @@ const props = defineProps<{
   preferredStart?: string | null
   /** The column it was held in, on iPad. */
   practitionerId?: string | null
+  /** The room column it was held in, and its name (the agenda's room columns). */
+  roomId?: string | null
+  roomName?: string | null
   /** Offer "Block time" instead: the agenda's own block button has no room
    *  on a phone's header (design E1), so it lives here. */
   canBlock?: boolean
@@ -91,6 +94,8 @@ const dayLabel = computed(() => shortDayLabel(new Date(`${props.date}T12:00:00Z`
     :practitioner-id="practitionerId"
     :suggested-date="date"
     :preferred-start="preferredStart"
+    :room-id="roomId ?? null"
+    :room-name="roomName ?? null"
     :title="t(`New visit · ${chosen.name}`, `Nueva cita · ${chosen.name}`)"
     @booked="(b) => emit('booked', b)"
     @close="emit('close')"

@@ -95,6 +95,14 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         return ApplicationDelegateProxy.shared.application(application, continue: userActivity, restorationHandler: restorationHandler)
     }
 
+    // A native screen presented over the web view (the camera, a file picker)
+    // turns with the web view's lock, not with Info.plist, which allows
+    // landscape on iPhone only for the agenda (plugins/orientation.client.ts).
+    // The window passed in, not self.window: with scenes self.window is nil.
+    func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
+        return (window?.rootViewController as? CAPBridgeViewController)?.supportedInterfaceOrientations ?? .all
+    }
+
     // MARK: UISceneSession Lifecycle
 
     func application(_ application: UIApplication, configurationForConnecting connectingSceneSession: UISceneSession, options: UIScene.ConnectionOptions) -> UISceneConfiguration {

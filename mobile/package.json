@@ -19,6 +19,7 @@
     "@capacitor/filesystem": "^7.1.9",
     "@capacitor/ios": "^7.6.9",
     "@capacitor/keyboard": "^7.0.6",
+    "@capacitor/screen-orientation": "^7.0.4",
     "@capacitor/share": "^7.0.4",
     "@capacitor/status-bar": "^7.0.6",
     "@nuxtjs/supabase": "^2.0.10",
@@ -43,6 +44,9 @@
       "vite": "7.3.7"
     },
     "@grpc/grpc-js": "^1.13.6",
+    "archiver-utils": {
+      "glob": "^14.0.7"
+    },
     "postcss-selector-parser": "^7.1.6"
   }
 }

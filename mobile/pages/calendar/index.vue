@@ -202,19 +202,29 @@ const viewOptions = computed(() => (wide.value ? (['day', 'week'] as const) : ([
 // Three days remembered from the phone reads as the day on an iPad.
 const activeView = computed(() => (view.value === 'three' && wide.value ? 'day' : view.value))
 const panelWide = ref(false)
+// A phone on its side (plugins/orientation.client.ts lets only this page
+// turn): wide enough for the iPad's columns but under 400px tall. The header
+// folds to two rows (no week strip; whose diary, the counters and the view
+// share one), and the hours keep the phone's height rather than the iPad's.
+// The same 600px line as the CSS `short:` variant (tailwind.tokens.ts).
+const short = ref(false)
 onMounted(() => {
   const md = window.matchMedia('(min-width: 768px)')
   const lg = window.matchMedia('(min-width: 1024px)')
+  const sh = window.matchMedia('(max-height: 600px)')
   const sync = () => {
     wide.value = md.matches
     panelWide.value = lg.matches
+    short.value = sh.matches
   }
   sync()
   md.addEventListener('change', sync)
   lg.addEventListener('change', sync)
+  sh.addEventListener('change', sync)
   onBeforeUnmount(() => {
     md.removeEventListener('change', sync)
     lg.removeEventListener('change', sync)
+    sh.removeEventListener('change', sync)
   })
 })
 
@@ -558,7 +568,7 @@ function shiftDay(n: number) {
 }
 
 // -- Geometry -----------------------------------------------------------------
-const HOUR = computed(() => Math.round((wide.value ? 72 : 64) * CALENDAR_SIZE_SCALE[calendarView.size]))
+const HOUR = computed(() => Math.round((wide.value && !short.value ? 72 : 64) * CALENDAR_SIZE_SCALE[calendarView.size]))
 // Minutes from midnight on `date` (the day shown, or a week column's day).
 const minuteOfDay = (iso: string | number, date = day.value) => {
   const at = new Date(iso)
@@ -1029,10 +1039,15 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
          buttons on one line, as design E1 lays it out. Privacy mode and "En
          filas" moved into the gear, blocking time into the new-visit sheet
          (still a button here on an iPad, where there is room). -->
-    <div class="qf-plane qf-lip qf-lip-surface qf-fade flex shrink-0 items-center gap-1.5 px-3 pt-2.5 md:px-5">
+    <!-- On its side a phone keeps the same inset on both long edges (the
+         island can be on either), so the right one is padded row by row here:
+         each row's own colour runs to the edge. The side menu pads the left.
+         md:short:, not short:, where md: sets the same property: the plain
+         short: rules come earlier in the CSS than md:'s and would lose. -->
+    <div class="qf-plane qf-lip qf-lip-surface qf-fade flex shrink-0 items-center gap-1.5 px-3 pt-2.5 md:px-5 short:pr-[calc(env(safe-area-inset-right)+0.75rem)] short:pt-1 md:short:pr-[calc(env(safe-area-inset-right)+1.25rem)]">
       <div class="relative flex min-w-0 flex-1">
         <button type="button" class="flex max-w-full items-center gap-1 rounded-ctl py-1 text-left" :aria-label="t(`${title}. Choose a date`, `${title}. Elegir fecha`)" data-cy="agenda-day" @click="openPicker">
-          <span class="truncate text-[22px] font-[650] tracking-[-0.02em] text-ink-900">{{ title }}</span>
+          <span class="truncate text-[22px] font-[650] tracking-[-0.02em] text-ink-900 short:text-[19px]">{{ title }}</span>
           <AppChevron dir="down" class="shrink-0 text-ink-muted" />
         </button>
         <!-- Over the title, invisible: a tap on it is a tap on the native picker
@@ -1061,11 +1076,15 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
       </template>
     </div>
 
-    <div class="flex shrink-0 flex-col gap-1 border-b border-line bg-surface pb-1.5">
+    <!-- On a phone on its side (short:) this folds to one row: the week strip
+         goes (the date and the arrows above still move the day), and whose
+         diary, the counters and the view sit side by side -- the who row is
+         `contents` there, so its children are this row's items, put in order. -->
+    <div class="flex shrink-0 flex-col gap-1 border-b border-line bg-surface pb-1.5 short:flex-row short:items-center short:gap-1.5 short:pb-0 short:pl-5 short:pr-[calc(env(safe-area-inset-right)+1.25rem)]">
       <!-- The week, always on screen: a tap is that day, the dots say how
            full each one is for the diary shown (five lit is the week's
            busiest day). -->
-      <div class="flex gap-0.5 px-2" role="group" :aria-label="t('This week', 'Esta semana')" data-cy="agenda-week-strip">
+      <div class="flex gap-0.5 px-2 short:hidden" role="group" :aria-label="t('This week', 'Esta semana')" data-cy="agenda-week-strip">
         <button
           v-for="d in weekStrip"
           :key="d.date"
@@ -1086,7 +1105,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
       </div>
       <!-- The day's counters, each a filter; and the cash, for whoever takes it.
            Each chip sits in a 44pt tap. -->
-      <div class="flex items-center gap-1.5 overflow-x-auto px-3 [scrollbar-width:none] md:px-5 [&::-webkit-scrollbar]:hidden" data-cy="agenda-counters">
+      <div class="flex items-center gap-1.5 overflow-x-auto px-3 [scrollbar-width:none] md:px-5 [&::-webkit-scrollbar]:hidden short:order-2 short:min-w-0 short:flex-1 short:px-0 md:short:px-0" data-cy="agenda-counters">
         <button
           v-for="c in counters"
           :key="c.key"
@@ -1114,8 +1133,10 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
       <!-- Whose diary and the view. On a phone whose diary is one chip that
            opens the list (design E1); on an iPad the web's tabs, whose badges
            are the legend for the whole-clinic tiles. -->
-      <div class="flex items-center gap-1.5 px-3 md:px-5">
-        <div v-if="showWhoTabs && wide" ref="whoTabs" role="tablist" :aria-label="t('Whose diary', 'De quién')" class="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-cy="agenda-practitioners">
+      <div class="flex items-center gap-1.5 px-3 md:px-5 short:contents">
+        <!-- Short: the phone's one chip, not the iPad's tabs, to leave the
+             row to the counters. -->
+        <div v-if="showWhoTabs && wide && !short" ref="whoTabs" role="tablist" :aria-label="t('Whose diary', 'De quién')" class="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-cy="agenda-practitioners">
           <button type="button" role="tab" :aria-selected="who === ALL_PRACTITIONERS" class="h-10 shrink-0 rounded-full px-3.5 text-[13.5px] font-semibold" :class="who === ALL_PRACTITIONERS ? 'bg-brand text-brand-on' : 'text-ink-600'" data-cy="agenda-practitioner-all" @click="setWho(ALL_PRACTITIONERS)">
             {{ t('Whole clinic', 'Toda la clínica') }}
           </button>
@@ -1127,7 +1148,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
             {{ t('No practitioner', 'Sin profesional') }}
           </button>
         </div>
-        <label v-else-if="showWhoTabs" class="relative flex h-11 min-w-0 flex-1 items-center" data-cy="agenda-who">
+        <label v-else-if="showWhoTabs" class="relative flex h-11 min-w-0 flex-1 items-center short:order-1 short:w-[170px] short:flex-none" data-cy="agenda-who">
           <span class="flex h-[34px] w-full min-w-0 items-center justify-between gap-1.5 rounded-full border border-line bg-surface px-3 text-[13px] font-semibold text-ink-700">
             <span class="truncate">{{ whoLabel }}</span>
             <AppChevron dir="down" :size="14" class="shrink-0 text-ink-muted" />
@@ -1138,8 +1159,8 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
             <option :value="UNASSIGNED_PRACTITIONER">{{ t('No practitioner', 'Sin profesional') }}</option>
           </select>
         </label>
-        <div v-else class="flex-1" />
-        <div role="tablist" :aria-label="t('View', 'Vista')" class="grid h-11 shrink-0 items-center" data-cy="agenda-views">
+        <div v-else class="flex-1 short:hidden" />
+        <div role="tablist" :aria-label="t('View', 'Vista')" class="grid h-11 shrink-0 items-center short:order-3" data-cy="agenda-views">
           <div class="grid gap-0.5 rounded-full bg-chip-bg p-[3px]" :class="wide ? 'grid-cols-2' : 'grid-cols-3'">
             <button v-for="v in viewOptions" :key="v" type="button" role="tab" :aria-selected="activeView === v" class="h-[34px] rounded-full px-3 text-[13px] font-semibold" :class="activeView === v ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted'" :data-cy="`agenda-view-${v}`" @click="view = v">
               {{ v === 'day' ? t('Day', 'Día') : v === 'three' ? t('3 days', '3 días') : t('Week', 'Semana') }}
@@ -1150,7 +1171,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
     </div>
 
     <div class="flex min-h-0 flex-1">
-      <div class="flex min-w-0 flex-1 flex-col bg-surface">
+      <div class="flex min-w-0 flex-1 flex-col bg-surface short:pr-[env(safe-area-inset-right)]">
         <AppSkeletonList v-if="contextLoading || loading" :rows="6" class="flex-1" />
         <p v-else-if="loadError" class="m-4 rounded-card border border-danger-border bg-danger-bg px-3.5 py-3 text-[13.5px] text-danger-text">{{ loadError }}</p>
         <template v-else>

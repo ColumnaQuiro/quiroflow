@@ -160,7 +160,7 @@ const unclosedNames = computed(() => {
       </div>
 
       <div v-if="unclosed" class="mx-[22px] mt-3.5 flex flex-col gap-1.5 rounded-card border border-warning-border bg-warning-bg p-3" data-cy="list-week-unclosed">
-        <p class="text-[13px] font-normal text-warning-text">
+        <p class="text-[13px] font-semibold text-warning-text">
           {{ t(`${unclosed.weekday} was not closed`, `El ${unclosed.weekday} quedó sin cerrar`) }}<template v-if="unclosed.more > 0"> {{ t(`(and ${unclosed.more} more days)`, `(y ${unclosed.more} días más)`) }}</template>
         </p>
         <p v-if="unclosed.visits.length" class="text-[12px] text-warning-text">

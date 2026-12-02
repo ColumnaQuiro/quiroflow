@@ -424,7 +424,7 @@ const row = 'flex justify-between gap-3 border-b border-line-row py-2 text-[13.5
 
       <template v-if="step !== 'result'">
         <div v-if="!current" class="flex flex-col items-center gap-4 rounded-card border border-dashed border-line-control bg-surface p-8 text-center">
-          <p class="text-[15px] font-normal text-ink-900">{{ t(`Photo: ${label(step)}`, `Foto: ${label(step).toLowerCase()}`) }}</p>
+          <p class="text-[15px] font-semibold text-ink-900">{{ t(`Photo: ${label(step)}`, `Foto: ${label(step).toLowerCase()}`) }}</p>
           <ul v-if="!isSquat" class="max-w-[520px] list-disc pl-5 text-left text-[13.5px] leading-relaxed text-ink-700">
             <li>{{ t('Standing, relaxed, arms by the sides, feet hip-width apart, barefoot if possible.', 'De pie, relajado, brazos a los lados, pies a la anchura de las caderas, descalzo si puede ser.') }}</li>
             <li>{{ t('Whole body in the picture, head to feet, against a plain wall.', 'Todo el cuerpo en la foto, de la cabeza a los pies, contra una pared lisa.') }}</li>
@@ -444,7 +444,7 @@ const row = 'flex justify-between gap-3 border-b border-line-row py-2 text-[13.5
             <p v-else class="text-[12.5px] text-ink-muted">{{ level.denied.value ? t('The level needs motion access, which was not allowed.', 'El nivel necesita acceso al movimiento, y no se ha permitido.') : t('Waiting for the level… hold the device upright.', 'Esperando al nivel… pon el dispositivo en vertical.') }}</p>
             <p v-if="level.active.value" class="max-w-[420px] text-[12px] text-ink-muted">{{ t('The photo is corrected by however far the camera is turned when you press Take photo.', 'La foto se corrige con lo que esté girada la cámara al pulsar Hacer foto.') }}</p>
           </div>
-          <p v-if="busy" class="text-[13.5px] font-normal text-ink-700" data-cy="posture-busy">{{ t('Finding the points…', 'Buscando los puntos…') }}</p>
+          <p v-if="busy" class="text-[13.5px] font-semibold text-ink-700" data-cy="posture-busy">{{ t('Finding the points…', 'Buscando los puntos…') }}</p>
           <div v-else class="flex flex-wrap justify-center gap-2">
             <UiBtn v-if="touch" variant="primary" data-cy="posture-camera" @click="openCamera">{{ t('Take photo', 'Hacer foto') }}</UiBtn>
             <UiBtn :variant="touch ? undefined : 'primary'" data-cy="posture-take" @click="openGallery">{{ touch ? t('Choose from gallery', 'Elegir de la galería') : t('Choose photo', 'Elegir foto') }}</UiBtn>

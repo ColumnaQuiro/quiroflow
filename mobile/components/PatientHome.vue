@@ -160,7 +160,7 @@ function eur(cents: number) {
       </div>
 
       <div data-tour="next-visit">
-        <p class="mt-6 text-[13.5px] font-normal text-ink-muted">{{ t('Your next visit', 'Tu próxima cita') }}</p>
+        <p class="mt-6 text-[13.5px] font-semibold text-ink-muted">{{ t('Your next visit', 'Tu próxima cita') }}</p>
         <div v-if="apptLoading" class="mt-2 pb-2"><UiSkeleton class="h-9 w-56 rounded-ctlSm opacity-30" /></div>
         <template v-else-if="next">
           <div class="mt-1 flex items-end justify-between gap-3" data-cy="patient-home-next">
@@ -202,7 +202,7 @@ function eur(cents: number) {
       <!-- Something owed: said first, with the way to settle it -->
       <section v-if="!moneyLoading && amountDueCents > 0" class="mb-3 flex items-center gap-3 rounded-card bg-danger-bg p-4" data-cy="patient-home-owed">
         <div class="min-w-0 flex-1">
-          <p class="text-[15px] font-normal text-danger-text">{{ t(`You owe ${eur(amountDueCents)}`, `Tienes ${eur(amountDueCents)} pendientes`) }}</p>
+          <p class="text-[15px] font-semibold text-danger-text">{{ t(`You owe ${eur(amountDueCents)}`, `Tienes ${eur(amountDueCents)} pendientes`) }}</p>
           <p v-if="!canPayOnline" class="mt-0.5 text-[13px] text-ink-700">{{ t('You can pay it at the clinic.', 'Lo puedes pagar en la clínica.') }}</p>
           <p v-if="payError" role="alert" class="mt-0.5 text-[13px] text-danger-text">{{ payError }}</p>
         </div>
@@ -232,7 +232,7 @@ function eur(cents: number) {
             />
           </div>
           <div class="flex min-w-0 flex-1 flex-col">
-            <p class="text-[13.5px] font-normal text-ink-muted">{{ t('Your care plan', 'Tu plan de tratamiento') }}</p>
+            <p class="text-[13.5px] font-semibold text-ink-muted">{{ t('Your care plan', 'Tu plan de tratamiento') }}</p>
             <p v-if="carePlan.total_visits === null" class="qf-figure mt-1 text-[30px] text-ink-900">{{ planProgress.done }}<span class="text-[16px] font-normal tracking-normal text-ink-muted"> {{ planProgress.done === 1 ? t('visit', 'visita') : t('visits', 'visitas') }}</span></p>
             <p v-else class="qf-figure mt-1 text-[30px] text-ink-900">{{ planProgress.done }}<span class="text-[16px] font-normal tracking-normal text-ink-muted"> {{ t('of', 'de') }} {{ carePlan.total_visits }} {{ t('visits', 'visitas') }}</span></p>
             <p v-if="carePlan.total_visits !== null" class="mt-1 text-[14px] text-ink-muted">
@@ -245,13 +245,13 @@ function eur(cents: number) {
 
         <div class="grid grid-cols-2 gap-3" data-tour="money">
           <NuxtLink to="/visits" class="rounded-card bg-surface p-4 shadow-card">
-            <p class="text-[13.5px] font-normal text-ink-muted">{{ t('Sessions', 'Sesiones') }}</p>
+            <p class="text-[13.5px] font-semibold text-ink-muted">{{ t('Sessions', 'Sesiones') }}</p>
             <p v-if="moneyLoading" class="mt-2"><UiSkeleton class="h-8 w-10 rounded-ctlSm" /></p>
             <p v-else class="qf-figure mt-1 text-[30px] text-ink-900">{{ sessionsLeft }}</p>
             <p class="text-[13px] text-ink-muted">{{ t('left', 'te quedan') }}</p>
           </NuxtLink>
           <NuxtLink to="/visits" class="rounded-card bg-surface p-4 shadow-card">
-            <p class="text-[13.5px] font-normal text-ink-muted">{{ t('Credit', 'Saldo') }}</p>
+            <p class="text-[13.5px] font-semibold text-ink-muted">{{ t('Credit', 'Saldo') }}</p>
             <p v-if="moneyLoading" class="mt-2"><UiSkeleton class="h-8 w-16 rounded-ctlSm" /></p>
             <p v-else class="qf-figure mt-1 text-[30px] text-ink-900">{{ eur(creditLedgerCents) }}</p>
             <p class="text-[13px] text-ink-muted">{{ t('in your favour', 'a tu favor') }}</p>

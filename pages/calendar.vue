@@ -4787,7 +4787,7 @@ function showNowLineOn(day: Date) {
                     <div
                       v-if="g && !g.taken"
                       data-cy="create-ghost"
-                      class="pointer-events-none absolute left-1 right-1 z-[15] flex items-center rounded-ctl bg-brand px-2.5 text-[13px] font-normal text-brand-on shadow-[0_0_0_3px_rgb(var(--color-brand-tint))]"
+                      class="pointer-events-none absolute left-1 right-1 z-[15] flex items-center rounded-ctl bg-brand px-2.5 text-[13px] font-semibold text-brand-on shadow-[0_0_0_3px_rgb(var(--color-brand-tint))]"
                       :style="{ top: `${slotTop(dayTops, g.min) + 1}px`, height: `${slotHeight(dayTops, g.min) - 3}px` }"
                     >
                       {{ t(`New appointment · ${g.label}`, `Nueva cita · ${g.label}`) }}

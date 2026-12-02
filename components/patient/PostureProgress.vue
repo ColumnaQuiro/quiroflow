@@ -315,7 +315,7 @@ const showAll = ref(false)
 
       <section v-if="latest" class="flex items-center gap-3 rounded-card border border-line bg-surface p-4 shadow-card">
         <div class="min-w-0 flex-1">
-          <p class="text-[14.5px] font-normal text-ink-900">{{ t('Your posture report', 'Tu informe postural') }}</p>
+          <p class="text-[14.5px] font-semibold text-ink-900">{{ t('Your posture report', 'Tu informe postural') }}</p>
           <p class="text-[12.5px] text-ink-muted">{{ t(`Assessment of ${longDay(latest!.takenAt)} · PDF`, `Valoración del ${longDay(latest!.takenAt)} · PDF`) }}</p>
         </div>
         <button type="button" class="h-11 shrink-0 rounded-ctl bg-brand px-4 text-[13.5px] font-normal text-brand-on disabled:opacity-60" :disabled="reporting !== null" data-cy="patient-posture-report" @click="openReport(latest!.id)">

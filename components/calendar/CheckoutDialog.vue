@@ -852,7 +852,7 @@ watch(tab, (now, before) => {
             <span class="flex-1">{{ t('Send WhatsApp confirmation', 'Enviar confirmación por WhatsApp') }}</span>
             <SettingsToggle v-model="sendConfirmation" :aria-label="t('Send WhatsApp confirmation', 'Enviar confirmación por WhatsApp')" data-cy="checkout-send-confirmation" />
           </label>
-          <p v-if="booked" class="rounded-ctl border border-success-border bg-success-bg px-3 py-2 text-[13px] font-normal text-success-text" data-cy="checkout-dialog-booked">{{ t(`Booked ${slotDay(booked)} · ${formatTime(booked)}`, `Reservada ${slotDay(booked)} · ${formatTime(booked)}`) }}</p>
+          <p v-if="booked" class="rounded-ctl border border-success-border bg-success-bg px-3 py-2 text-[13px] font-semibold text-success-text" data-cy="checkout-dialog-booked">{{ t(`Booked ${slotDay(booked)} · ${formatTime(booked)}`, `Reservada ${slotDay(booked)} · ${formatTime(booked)}`) }}</p>
         </div>
 
         <!-- 3 · Sus citas y lo pendiente -->

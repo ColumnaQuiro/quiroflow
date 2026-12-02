@@ -476,7 +476,7 @@ const card = 'flex scroll-mt-4 flex-col gap-4 rounded-card border border-line bg
                 <span :class="hint">{{ t('Their sign-in. Only they can change it, from Account Settings.', 'Su acceso. Solo esa persona puede cambiarlo, desde Ajustes de la Cuenta.') }}</span>
               </div>
               <fieldset class="flex flex-col gap-2">
-                <legend class="mb-2 text-[13px] font-normal text-ink-700">{{ t('Colour on the calendar', 'Color en el calendario') }}</legend>
+                <legend class="mb-2 text-[13px] font-semibold text-ink-700">{{ t('Colour on the calendar', 'Color en el calendario') }}</legend>
                 <CalendarColorPicker v-model="form.color" :label="t('Colour on the calendar', 'Color en el calendario')" swatch-cy="member-color" />
               </fieldset>
             </section>

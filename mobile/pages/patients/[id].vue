@@ -517,7 +517,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
                 <PatientsPlanPeriods v-if="plan.started_at" :patient-id="patient!.id" :plan="plan" :time-zone="timeZone" />
               </template>
               <template v-else-if="plan && plan.total_visits !== null">
-                <p class="mt-1 text-[14px] font-normal text-ink-900" data-cy="patient-plan-progress">
+                <p class="mt-1 text-[14px] font-semibold text-ink-900" data-cy="patient-plan-progress">
                   {{ t('Visit', 'Visita') }} {{ Math.min(completedInPlan, plan.total_visits) }} {{ t('of', 'de') }} {{ plan.total_visits }}
                 </p>
                 <div class="mt-1.5 h-[7px] overflow-hidden rounded-full bg-brand-tint">
@@ -659,7 +659,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
                 <p class="truncate text-[12.5px] text-ink-muted2">{{ bonoSummary.sub }}</p>
               </template>
               <template v-else>
-                <p class="text-[14px] font-normal text-ink-900" data-cy="patient-bonos">{{ t('None active', 'Ninguno activo') }}</p>
+                <p class="text-[14px] font-semibold text-ink-900" data-cy="patient-bonos">{{ t('None active', 'Ninguno activo') }}</p>
               </template>
             </section>
             <section class="rounded-card border border-line bg-surface shadow-card px-3.5 py-3">
@@ -673,7 +673,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
                 <p class="truncate text-[12.5px] text-ink-muted2">{{ t('Unpaid charges', 'Cargos sin pagar') }}</p>
               </template>
               <template v-else>
-                <p class="text-[14px] font-normal text-success-text" data-cy="patient-balance">{{ t('Up to date', 'Al día') }}</p>
+                <p class="text-[14px] font-semibold text-success-text" data-cy="patient-balance">{{ t('Up to date', 'Al día') }}</p>
                 <p class="truncate text-[12.5px] text-ink-muted2">
                   {{ money.availableCents.value > 0 ? `${formatEur(money.availableCents.value)} ${t('available', 'disponible')}` : `${formatEur(0)} ${t('due', 'pendiente')}` }}
                 </p>

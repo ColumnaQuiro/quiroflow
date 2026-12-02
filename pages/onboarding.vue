@@ -774,7 +774,7 @@ const LAUNCH_CARDS = computed(() => [
       <!-- Step 4 -->
       <div v-else-if="step === 'preferences'" class="mt-5 flex flex-col gap-[22px] lg:mt-[30px]">
         <div>
-          <p class="mb-2.5 text-[14px] font-normal text-ink-700">{{ t('Appearance', 'Apariencia') }}</p>
+          <p class="mb-2.5 text-[14px] font-semibold text-ink-700">{{ t('Appearance', 'Apariencia') }}</p>
           <OnboardingTileGroup :label="t('Appearance', 'Apariencia')" :columns="3">
             <OnboardingSelectTile
               v-for="opt in (['light', 'dark', 'system'] as const)"
@@ -796,7 +796,7 @@ const LAUNCH_CARDS = computed(() => [
         </div>
 
         <div>
-          <p class="mb-2.5 text-[14px] font-normal text-ink-700">{{ t('Language', 'Idioma') }}</p>
+          <p class="mb-2.5 text-[14px] font-semibold text-ink-700">{{ t('Language', 'Idioma') }}</p>
           <OnboardingTileGroup :label="t('Language', 'Idioma')" :columns="2">
             <OnboardingSelectTile
               v-for="opt in UI_LANGUAGES"

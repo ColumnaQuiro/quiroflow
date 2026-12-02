@@ -603,21 +603,21 @@ function initialsOf(a: Appointment) {
         <div class="h-1" />
         <div class="grid gap-3" :class="seesMoney ? 'grid-cols-3' : 'grid-cols-2'" data-test="myday-figures">
           <div class="min-w-0">
-            <p class="text-[13px] font-normal text-ink-muted">{{ t('Visits', 'Visitas') }}</p>
+            <p class="text-[13px] font-semibold text-ink-muted">{{ t('Visits', 'Visitas') }}</p>
             <UiSkeleton v-if="contextLoading || loading" class="mt-1.5 h-[26px] w-14 rounded-ctlSm opacity-30" />
             <p v-else class="qf-figure mt-0.5 text-[26px] text-ink-900" data-test="myday-visits">
               {{ visitsDone }} <span class="text-[14px] font-normal tracking-normal text-ink-muted">{{ t(`of ${visitsTotal}`, `de ${visitsTotal}`) }}</span>
             </p>
           </div>
           <div class="min-w-0">
-            <p class="text-[13px] font-normal text-ink-muted">{{ t('New', 'Nuevos') }}</p>
+            <p class="text-[13px] font-semibold text-ink-muted">{{ t('New', 'Nuevos') }}</p>
             <UiSkeleton v-if="contextLoading || loading" class="mt-1.5 h-[26px] w-10 rounded-ctlSm opacity-30" />
             <p v-else class="qf-figure mt-0.5 text-[26px] text-ink-900" data-test="myday-new">
               {{ newDone }} <span v-if="newBooked > newDone" class="text-[14px] font-normal tracking-normal text-ink-muted">{{ t(`of ${newBooked}`, `de ${newBooked}`) }}</span>
             </p>
           </div>
           <div v-if="seesMoney" class="min-w-0">
-            <p class="text-[13px] font-normal text-ink-muted">{{ t('Taken', 'Cobrado') }}</p>
+            <p class="text-[13px] font-semibold text-ink-muted">{{ t('Taken', 'Cobrado') }}</p>
             <UiSkeleton v-if="contextLoading || loading" class="mt-1.5 h-[26px] w-14 rounded-ctlSm opacity-30" />
             <p v-else class="qf-figure mt-0.5 truncate text-[26px] text-ink-900" data-test="myday-taken">{{ takingsCents === null ? '—' : shortEur(takingsCents) }}</p>
           </div>
@@ -647,7 +647,7 @@ function initialsOf(a: Appointment) {
           </div>
         </section>
         <section v-else-if="nextUp" class="mt-4 rounded-card bg-surface px-4 py-3.5" data-test="myday-next">
-          <p class="text-[13px] font-normal text-ink-muted">{{ t('Next', 'Siguiente') }} · {{ clinicTime(nextUp.starts_at) }}</p>
+          <p class="text-[13px] font-semibold text-ink-muted">{{ t('Next', 'Siguiente') }} · {{ clinicTime(nextUp.starts_at) }}</p>
           <p class="mt-1 truncate text-[20px] font-semibold tracking-[-0.02em] text-ink-900">{{ shown(patientName(nextUp)) }}</p>
           <p class="truncate text-[14px] text-ink-muted">{{ nextUp.appointment_types?.name ?? t('Appointment', 'Cita') }}</p>
           <div class="mt-3 grid gap-2" :class="canCheckIn(nextUp) ? 'grid-cols-2' : 'grid-cols-1'">
@@ -668,7 +668,7 @@ function initialsOf(a: Appointment) {
         <TimeclockClockCard v-if="context" class="order-first lg:col-span-2" :account-id="context.accountId" :team-member-id="context.teamMemberId" :time-zone="timeZone" month-to="/jornada" />
         <PractitionerLowStock v-if="context?.isOwner" class="order-first lg:col-span-2" />
         <div v-if="errors.length > 0" class="rounded-card border border-danger-border bg-danger-bg px-3.5 py-2.5 lg:col-span-2" data-test="myday-error">
-          <p class="text-[13px] font-normal text-danger-text">{{ t('Some of today could not load', 'No se ha podido cargar parte del día') }}</p>
+          <p class="text-[13px] font-semibold text-danger-text">{{ t('Some of today could not load', 'No se ha podido cargar parte del día') }}</p>
           <p v-for="e in errors" :key="e" class="mt-0.5 text-[12px] text-danger-text">{{ e }}</p>
           <button type="button" class="mt-2 rounded-ctl border border-danger-border bg-surface px-3 py-1.5 text-[12.5px] font-normal text-danger-text" @click="load()">
             {{ t('Try again', 'Reintentar') }}
@@ -738,7 +738,7 @@ function initialsOf(a: Appointment) {
              and the tasks -->
         <p class="order-4 px-0.5 pt-1 text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted lg:order-none lg:pt-0">{{ t('Pending', 'Pendientes') }}</p>
         <div v-if="!loading && seenNoNext.length > 0" class="order-4 rounded-card border border-warning-border bg-warning-bg px-3.5 py-2.5 lg:order-none" data-test="myday-no-next">
-          <p class="text-[14px] font-normal text-ink-900">{{ t('Seen today, no next visit', 'Vistos hoy, sin próxima visita') }} · {{ seenNoNext.length }}</p>
+          <p class="text-[14px] font-semibold text-ink-900">{{ t('Seen today, no next visit', 'Vistos hoy, sin próxima visita') }} · {{ seenNoNext.length }}</p>
           <p v-if="ownDiaryOnly" class="text-[11.5px] text-ink-muted2">{{ t('Your role sees only bookings with you.', 'Tu rol solo ve las citas contigo.') }}</p>
           <div v-for="a in seenNoNext" :key="a.patient_id" class="mt-2 flex items-center gap-2.5">
             <div class="min-w-0 flex-1">
@@ -806,38 +806,38 @@ function initialsOf(a: Appointment) {
         <p class="order-5 px-0.5 pt-1 text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted lg:order-none">{{ t('Also today', 'También hoy') }}</p>
         <div class="order-5 grid grid-cols-2 gap-2 lg:order-none" data-test="myday-also">
           <div class="min-w-0 rounded-card border border-line bg-surface shadow-card px-3 py-2.5">
-            <p class="text-[14px] font-normal text-ink-900">{{ t('Birthdays', 'Cumpleaños') }}</p>
+            <p class="text-[14px] font-semibold text-ink-900">{{ t('Birthdays', 'Cumpleaños') }}</p>
             <UiSkeleton v-if="loading" class="mt-1 h-3.5 w-20 rounded-ctlSm" />
             <p v-else class="mt-0.5 truncate text-[12.5px] text-ink-muted2" data-test="myday-birthdays">{{ birthdayNames || t('None today', 'Ninguno hoy') }}</p>
           </div>
           <NuxtLink v-if="seesRecalls" to="/recalls" class="min-w-0 rounded-card border border-line bg-surface shadow-card px-3 py-2.5" data-cy="myday-recalls-open">
-            <p class="text-[14px] font-normal text-ink-900">{{ t('Recalls', 'Recuperaciones') }}</p>
+            <p class="text-[14px] font-semibold text-ink-900">{{ t('Recalls', 'Recuperaciones') }}</p>
             <UiSkeleton v-if="loading" class="mt-1 h-3.5 w-16 rounded-ctlSm" />
             <p v-else class="mt-0.5 truncate text-[12.5px] text-ink-muted2" data-test="myday-recalls">{{ recallsDue === null ? '—' : t(`${recallsDue} due`, `${recallsDue} pendientes`) }}</p>
           </NuxtLink>
           <NuxtLink v-if="seesRecalls" to="/plan-alerts" class="min-w-0 rounded-card border border-line bg-surface shadow-card px-3 py-2.5" data-cy="myday-plans-open">
-            <p class="text-[14px] font-normal text-ink-900">{{ t('Plans', 'Planes') }}</p>
+            <p class="text-[14px] font-semibold text-ink-900">{{ t('Plans', 'Planes') }}</p>
             <UiSkeleton v-if="loading" class="mt-1 h-3.5 w-16 rounded-ctlSm" />
             <p v-else class="mt-0.5 truncate text-[12.5px]" :class="plansBehind ? 'font-semibold text-danger-text' : 'text-ink-muted2'" data-test="myday-plans">{{ plansBehind === null ? '—' : t(`${plansBehind} behind`, `${plansBehind} con retraso`) }}</p>
           </NuxtLink>
           <NuxtLink v-if="seesRecalls" to="/waitlist" class="min-w-0 rounded-card border border-line bg-surface shadow-card px-3 py-2.5" data-cy="myday-waitlist-open">
-            <p class="text-[14px] font-normal text-ink-900">{{ t('Waitlist', 'Lista de espera') }}</p>
+            <p class="text-[14px] font-semibold text-ink-900">{{ t('Waitlist', 'Lista de espera') }}</p>
             <UiSkeleton v-if="loading" class="mt-1 h-3.5 w-16 rounded-ctlSm" />
             <p v-else class="mt-0.5 truncate text-[12.5px] text-ink-muted2" data-test="myday-waitlist">{{ waitlistActive === null ? '—' : t(`${waitlistActive} waiting`, `${waitlistActive} en espera`) }}<span v-if="waitlistSelfToday > 0" class="font-normal text-brand-text" data-test="myday-waitlist-self"> · {{ t(`+${waitlistSelfToday} today`, `+${waitlistSelfToday} hoy`) }}</span></p>
           </NuxtLink>
           <!-- The front desk's cash shift (the web's Caja), for whoever takes payments -->
           <NuxtLink v-if="can('payments_allocate')" to="/cash" class="min-w-0 rounded-card border border-line bg-surface shadow-card px-3 py-2.5" data-cy="myday-cash-open">
-            <p class="text-[14px] font-normal text-ink-900">{{ t('Cash shift', 'Caja') }}</p>
+            <p class="text-[14px] font-semibold text-ink-900">{{ t('Cash shift', 'Caja') }}</p>
             <p class="mt-0.5 truncate text-[12.5px] text-ink-muted2">{{ t('Today’s shift', 'Turno de hoy') }}</p>
           </NuxtLink>
           <!-- The clinic's figures (the web dashboard), for whoever's role includes them -->
           <NuxtLink v-if="seesNumbers" to="/numbers" class="min-w-0 rounded-card border border-line bg-surface shadow-card px-3 py-2.5" data-cy="myday-numbers-open">
-            <p class="text-[14px] font-normal text-ink-900">{{ t('Numbers', 'Números') }}</p>
+            <p class="text-[14px] font-semibold text-ink-900">{{ t('Numbers', 'Números') }}</p>
             <p class="mt-0.5 truncate text-[12.5px] text-ink-muted2">{{ t('Income, visits, no-shows', 'Ingresos, visitas, ausencias') }}</p>
           </NuxtLink>
           <!-- Paid online today (Stripe): bookings and "Pagar" from the app or portal -->
           <div v-if="onlineToday && onlineToday.count > 0" class="min-w-0 rounded-card border border-line bg-surface shadow-card px-3 py-2.5" data-cy="myday-online-paid">
-            <p class="text-[14px] font-normal text-ink-900">{{ t('Paid online', 'Pagos online') }}</p>
+            <p class="text-[14px] font-semibold text-ink-900">{{ t('Paid online', 'Pagos online') }}</p>
             <p class="mt-0.5 truncate text-[12.5px] font-normal text-success-text">{{ t(`${onlineToday.count} · ${formatEur(onlineToday.cents)}`, `${onlineToday.count} · ${formatEur(onlineToday.cents)}`) }}</p>
           </div>
         </div>

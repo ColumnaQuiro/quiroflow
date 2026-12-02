@@ -55,7 +55,7 @@ async function send() {
       </div>
 
       <fieldset v-if="rooms.length" class="flex flex-col gap-2" data-cy="team-alert-rooms">
-        <legend class="mb-1.5 text-[13.5px] font-normal text-ink-900">{{ t('Where', 'Dónde') }}</legend>
+        <legend class="mb-1.5 text-[13.5px] font-semibold text-ink-900">{{ t('Where', 'Dónde') }}</legend>
         <div class="flex flex-wrap gap-2">
           <button
             v-for="r in [{ id: '', name: t('Not a room', 'Sin sala') }, ...rooms]"

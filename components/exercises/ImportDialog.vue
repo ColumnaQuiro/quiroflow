@@ -293,7 +293,7 @@ const th = 'px-3 py-2 text-left text-[12px] font-normal text-ink-muted'
         <p v-if="result.skipped > 0" class="text-[13.5px] text-ink-700" data-cy="exercise-import-skipped">
           {{ result.skipped === 1 ? t('1 row skipped.', '1 fila omitida.') : t(`${result.skipped} rows skipped.`, `${result.skipped} filas omitidas.`) }}
         </p>
-        <p v-if="saveError" role="alert" class="text-[13px] font-normal text-danger-text">{{ t(`The import stopped: ${saveError}`, `La importación se detuvo: ${saveError}`) }}</p>
+        <p v-if="saveError" role="alert" class="text-[13px] font-semibold text-danger-text">{{ t(`The import stopped: ${saveError}`, `La importación se detuvo: ${saveError}`) }}</p>
         <ul v-if="flagged.length" class="max-h-[200px] divide-y divide-line-divider overflow-y-auto rounded-ctl border border-line text-[13px]">
           <li v-for="r in flagged" :key="r.line" class="flex gap-3 px-3 py-1.5">
             <span class="w-12 shrink-0 tabular-nums text-[12px] text-ink-muted">{{ t(`Row ${r.line}`, `Fila ${r.line}`) }}</span>

@@ -485,7 +485,7 @@ async function closeDayLate(key: string) {
             <section v-else-if="unclosedDays.length" class="flex items-center gap-3 rounded-card border border-warning-border bg-warning-bg px-3.5 py-2.5" data-cy="cash-unclosed-day">
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" class="shrink-0 text-warning-text" aria-hidden="true"><path d="M8 2l6.2 11H1.8z" stroke-linejoin="round" /><path d="M8 6.5v3M8 11.5v.1" stroke-linecap="round" /></svg>
               <div class="min-w-0 flex-1">
-                <p class="text-[14px] font-normal text-warning-text">{{ t(`${dayLabel(unclosedDays[0]!)} was not closed`, `El ${dayLabel(unclosedDays[0]!)} quedó sin cerrar`) }}</p>
+                <p class="text-[14px] font-semibold text-warning-text">{{ t(`${dayLabel(unclosedDays[0]!)} was not closed`, `El ${dayLabel(unclosedDays[0]!)} quedó sin cerrar`) }}</p>
                 <p v-if="unclosedDays.length > 1" class="text-[12.5px] text-warning-text">{{ unclosedDays.length === 2 ? t('and 1 more day', 'y 1 día más') : t(`and ${unclosedDays.length - 1} more days`, `y ${unclosedDays.length - 1} días más`) }}</p>
               </div>
               <button type="button" class="flex h-11 shrink-0 items-center" data-cy="cash-unclosed-open" @click="openDay(unclosedDays[0]!)">

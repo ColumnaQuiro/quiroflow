@@ -62,7 +62,7 @@ const rows = computed(() => {
 
     <OnboardingPreviewFragment v-if="source !== 'other'">
       <div class="border-b border-line-divider px-4 py-[13px]">
-        <p class="text-[13px] font-normal text-ink-900">{{ t('Then: link imported practitioners to your team', 'Después: vincula los profesionales importados a tu equipo') }}</p>
+        <p class="text-[13px] font-semibold text-ink-900">{{ t('Then: link imported practitioners to your team', 'Después: vincula los profesionales importados a tu equipo') }}</p>
         <p class="mt-0.5 text-[12px] text-ink-muted">{{ t('Their visits land in their own calendar column.', 'Sus visitas pasan a su propia columna de la agenda.') }}</p>
       </div>
       <div class="flex items-center gap-3 px-4 py-3">

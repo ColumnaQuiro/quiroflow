@@ -457,7 +457,7 @@ const phoneSections = computed(() => sections.value.filter((s) => s.id !== 'acce
             </div>
 
             <fieldset class="flex flex-col gap-3">
-              <legend class="mb-2 text-[13px] font-normal text-ink-700">{{ t('Your colour on the calendar', 'Tu color en el calendario') }}</legend>
+              <legend class="mb-2 text-[13px] font-semibold text-ink-700">{{ t('Your colour on the calendar', 'Tu color en el calendario') }}</legend>
               <div class="flex flex-col gap-5 sm:flex-row sm:items-start">
                 <div class="self-start" data-cy="account-palette">
                   <CalendarColorPicker v-model="color" :label="t('Colour', 'Color')" />
@@ -585,7 +585,7 @@ const phoneSections = computed(() => sections.value.filter((s) => s.id !== 'acce
             <div class="flex flex-col gap-3.5 border-t border-line-divider px-4 py-4 sm:px-6">
               <div class="flex items-center gap-3">
                 <div class="flex-1">
-                  <p class="text-[14px] font-normal text-ink-900">{{ t('Password', 'Contraseña') }}</p>
+                  <p class="text-[14px] font-semibold text-ink-900">{{ t('Password', 'Contraseña') }}</p>
                   <p class="text-[12.5px] text-ink-muted">{{ t('At least 8 characters, and not one that has appeared in known breaches.', 'Al menos 8 caracteres, y que no aparezca en filtraciones conocidas.') }}</p>
                 </div>
                 <UiBtn class="shrink-0" v-if="!passwordOpen" data-cy="account-password-open" @click="passwordOpen = true">
@@ -615,7 +615,7 @@ const phoneSections = computed(() => sections.value.filter((s) => s.id !== 'acce
             <div class="flex flex-col gap-3 border-t border-line-divider px-4 py-4 sm:px-6" data-testid="two-factor-card">
               <div class="flex items-center gap-3">
                 <div class="flex-1">
-                  <p class="flex flex-wrap items-center gap-2 text-[14px] font-normal text-ink-900">
+                  <p class="flex flex-wrap items-center gap-2 text-[14px] font-semibold text-ink-900">
                     {{ t('Two-factor authentication', 'Verificación en dos pasos') }}
                     <UiPill v-if="twoFactorEnabled" tone="success">{{ t('On', 'Activada') }}</UiPill>
                     <UiPill v-else-if="twoFactorEnabled === false" tone="neutral">{{ t('Off', 'Desactivada') }}</UiPill>
@@ -650,7 +650,7 @@ const phoneSections = computed(() => sections.value.filter((s) => s.id !== 'acce
             <!-- Other devices -->
             <div class="flex flex-col gap-3 border-t border-line-divider px-4 pb-5 pt-4 sm:flex-row sm:items-center sm:px-6">
               <div class="flex-1">
-                <p class="text-[14px] font-normal text-ink-900">{{ t('Other devices', 'Otros dispositivos') }}</p>
+                <p class="text-[14px] font-semibold text-ink-900">{{ t('Other devices', 'Otros dispositivos') }}</p>
                 <p class="text-[12.5px] text-ink-muted">{{ t('Left yourself signed in on the front-desk iPad? Sign out everywhere except here.', '¿Dejaste la sesión abierta en el iPad de recepción? Ciérrala en todos menos en este.') }}</p>
               </div>
               <button

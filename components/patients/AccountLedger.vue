@@ -1015,7 +1015,7 @@ const fieldId = useId()
 <template>
   <section class="rounded-card border border-line bg-surface shadow-card" :aria-label="t('Account ledger', 'Libro de cuenta')">
     <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 pb-3 pt-3.5">
-      <p class="text-[14.5px] font-normal tracking-[-0.012em] text-ink-900">{{ t('Account ledger', 'Libro de cuenta') }}</p>
+      <p class="text-[14.5px] font-semibold tracking-[-0.012em] text-ink-900">{{ t('Account ledger', 'Libro de cuenta') }}</p>
       <div class="flex flex-wrap items-center gap-2">
         <!-- The ledger stays here, on the record, because "what does this
              person owe" is a patient-context question asked with the patient
@@ -1261,7 +1261,7 @@ const fieldId = useId()
 
   <div v-if="transferModalOpen" class="fixed inset-0 z-20 flex items-center justify-center bg-scrim/40 p-4" @click.self="transferModalOpen = false">
     <div ref="transferPanel" role="dialog" aria-modal="true" :aria-labelledby="transferTitleId" class="max-h-full w-full max-w-sm overflow-y-auto rounded-card border border-line bg-surface p-4 shadow-popover">
-      <p :id="transferTitleId" class="text-[13.5px] font-normal text-ink-700">{{ t('Transfer credit', 'Transferir crédito') }}</p>
+      <p :id="transferTitleId" class="text-[13.5px] font-semibold text-ink-700">{{ t('Transfer credit', 'Transferir crédito') }}</p>
       <p class="mt-1 text-[12px] text-ink-faint">{{ t('Moves an amount from this patient\'s credit', 'Mueve un importe del crédito de este paciente') }} ({{ formatEur(spendableCreditCents) }} {{ t('available', 'disponible') }}) {{ t('to another patient\'s account.', 'a la cuenta de otro paciente.') }}</p>
 
       <div class="mt-3">
@@ -1308,7 +1308,7 @@ const fieldId = useId()
 
   <div v-if="methodModalPaymentId" class="fixed inset-0 z-20 flex items-center justify-center bg-scrim/40 p-4" @click.self="closeMethodModal">
     <div ref="methodPanel" role="dialog" aria-modal="true" :aria-labelledby="methodTitleId" class="max-h-full w-full max-w-sm overflow-y-auto rounded-card border border-line bg-surface p-4 shadow-popover" data-cy="payment-method-modal">
-      <p :id="methodTitleId" class="text-[13.5px] font-normal text-ink-700">{{ t('Change payment method', 'Cambiar método de pago') }}</p>
+      <p :id="methodTitleId" class="text-[13.5px] font-semibold text-ink-700">{{ t('Change payment method', 'Cambiar método de pago') }}</p>
       <p class="mt-1 text-[12px] text-ink-faint">
         {{
           t(
@@ -1335,7 +1335,7 @@ const fieldId = useId()
 
   <div v-if="amountModalPaymentId" class="fixed inset-0 z-20 flex items-center justify-center bg-scrim/40 p-4" @click.self="closeAmountModal">
     <div ref="amountPanel" role="dialog" aria-modal="true" :aria-labelledby="amountTitleId" class="max-h-full w-full max-w-sm overflow-y-auto rounded-card border border-line bg-surface p-4 shadow-popover" data-cy="payment-amount-modal">
-      <p :id="amountTitleId" class="text-[13.5px] font-normal text-ink-700">{{ t('Correct payment amount', 'Corregir importe del pago') }}</p>
+      <p :id="amountTitleId" class="text-[13.5px] font-semibold text-ink-700">{{ t('Correct payment amount', 'Corregir importe del pago') }}</p>
       <p class="mt-1 text-[12px] text-ink-faint">
         {{
           t(
@@ -1389,7 +1389,7 @@ const fieldId = useId()
 
   <div v-if="refundModalOpen" class="fixed inset-0 z-20 flex items-center justify-center bg-scrim/40 p-4" @click.self="closeRefundModal">
     <div ref="refundPanel" role="dialog" aria-modal="true" :aria-labelledby="refundTitleId" class="max-h-full w-full max-w-sm overflow-y-auto rounded-card border border-line bg-surface p-4 shadow-popover">
-      <p :id="refundTitleId" class="text-[13.5px] font-normal text-ink-700">{{ t('Refund', 'Reembolso') }}</p>
+      <p :id="refundTitleId" class="text-[13.5px] font-semibold text-ink-700">{{ t('Refund', 'Reembolso') }}</p>
       <p v-if="refundThroughGoCardless" class="mt-1 text-[12px] text-ink-muted2" data-cy="refund-through-gocardless">
         {{ t("Sends the money back to the patient's bank through GoCardless, then records the refund and its rectifying invoice here. If GoCardless refuses, nothing is recorded.", 'Devuelve el dinero al banco del paciente a través de GoCardless y después registra aquí el reembolso y su factura rectificativa. Si GoCardless lo rechaza, no se registra nada.') }}
       </p>

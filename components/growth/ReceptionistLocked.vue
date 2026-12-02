@@ -62,7 +62,7 @@ const t = useT()
             <span class="text-[11px] font-normal text-ink-500">LF</span>
           </div>
           <div class="min-w-0 flex-1">
-            <div class="truncate text-[13px] font-normal text-ink-900">Lucía Ferrer</div>
+            <div class="truncate text-[13px] font-semibold text-ink-900">Lucía Ferrer</div>
             <div class="text-[11.5px] text-ink-muted">WhatsApp · 22:47</div>
           </div>
           <span class="flex shrink-0 items-center gap-1 rounded-pill border border-brand-tintBorder bg-brand-tint px-2 py-[3px] text-[11px] font-normal text-brand-text">

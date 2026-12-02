@@ -359,7 +359,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border bg-surface px-3 text-[15px
             </ol>
 
             <details v-if="archived.length > 0" class="border-t border-line" data-cy="types-archived" open>
-              <summary class="flex min-h-[52px] cursor-pointer items-center px-[18px] text-[14px] font-normal text-ink-700">
+              <summary class="flex min-h-[52px] cursor-pointer items-center px-[18px] text-[14px] font-semibold text-ink-700">
                 {{ t(`Archived · ${archived.length}`, `Archivados · ${archived.length}`) }}
               </summary>
               <div v-for="x in archived" :key="x.id" class="flex items-center gap-3.5 border-t border-line-row px-[18px] py-3" data-cy="type-archived-row" :data-type-id="x.id">

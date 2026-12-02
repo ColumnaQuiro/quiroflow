@@ -109,7 +109,7 @@ const inputClass = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control
           </select>
         </label>
         <fieldset class="flex flex-col gap-2.5">
-          <legend class="mb-1 text-[13px] font-normal text-ink-700">{{ t('What it can do', 'Qué puede hacer') }}</legend>
+          <legend class="mb-1 text-[13px] font-semibold text-ink-700">{{ t('What it can do', 'Qué puede hacer') }}</legend>
           <p class="-mt-1 text-[12.5px] leading-snug text-ink-muted">{{ t('Only what the integration needs. A token that cannot read receipts cannot leak them.', 'Solo lo que necesite la integración. Un token que no puede leer recibos no puede filtrarlos.') }}</p>
           <div v-for="[group, scopes] in scopeGroups" :key="group" class="flex flex-col gap-1.5 rounded-ctl border border-line-row px-3 py-2.5">
             <strong class="text-[11px] font-semibold uppercase tracking-[.07em] text-ink-faint">{{ group }}</strong>
@@ -120,7 +120,7 @@ const inputClass = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control
           </div>
         </fieldset>
         <details>
-          <summary class="cursor-pointer text-[13px] font-normal text-ink-muted">{{ t('Who built it (optional)', 'Quién lo ha hecho (opcional)') }}</summary>
+          <summary class="cursor-pointer text-[13px] font-semibold text-ink-muted">{{ t('Who built it (optional)', 'Quién lo ha hecho (opcional)') }}</summary>
           <div class="mt-2.5 flex flex-col gap-2.5">
             <input v-model="appName" type="text" :placeholder="t('Integration name', 'Nombre de la integración')" :aria-label="t('Integration name', 'Nombre de la integración')" :class="inputClass" />
             <input v-model="appContact" type="email" :placeholder="t('Developer contact', 'Contacto del desarrollador')" :aria-label="t('Developer contact', 'Contacto del desarrollador')" :class="inputClass" />

@@ -395,7 +395,7 @@ const cardStyle = computed(() => ({ width: `${CARD_W_MM * pxPerMm.value}px`, hei
             </div>
 
             <fieldset class="flex flex-col gap-1.5">
-              <legend class="text-[13px] font-normal text-ink-900">{{ t('Points per eye', 'Puntos por ojo') }}</legend>
+              <legend class="text-[13px] font-semibold text-ink-900">{{ t('Points per eye', 'Puntos por ojo') }}</legend>
               <div class="flex flex-wrap gap-1.5">
                 <label
                   v-for="n in pointChoices"
@@ -415,7 +415,7 @@ const cardStyle = computed(() => ({ width: `${CARD_W_MM * pxPerMm.value}px`, hei
             </fieldset>
 
             <fieldset class="flex flex-col gap-1.5">
-              <legend class="text-[13px] font-normal text-ink-900">{{ t('Start with', 'Empezar por') }}</legend>
+              <legend class="text-[13px] font-semibold text-ink-900">{{ t('Start with', 'Empezar por') }}</legend>
               <div class="flex flex-wrap gap-1.5">
                 <label v-for="eye in (['right', 'left'] as const)" :key="eye" class="flex h-11 flex-1 cursor-pointer items-center gap-2 rounded-ctl border px-3 text-[13px]" :class="firstEye === eye ? 'border-brand bg-brand-tint font-semibold text-brand-text' : 'border-line-control text-ink-500'">
                   <input v-model="firstEye" type="radio" name="bs-eye" :value="eye" class="accent-brand" />
@@ -425,7 +425,7 @@ const cardStyle = computed(() => ({ width: `${CARD_W_MM * pxPerMm.value}px`, hei
             </fieldset>
 
             <fieldset v-if="phase !== 'post'" class="flex flex-col gap-1.5">
-              <legend class="text-[13px] font-normal text-ink-900">{{ t('When', 'Cuándo') }}</legend>
+              <legend class="text-[13px] font-semibold text-ink-900">{{ t('When', 'Cuándo') }}</legend>
               <div class="flex flex-wrap gap-1.5">
                 <label class="flex h-11 flex-1 cursor-pointer items-center gap-2 rounded-ctl border px-3 text-[13px]" :class="phase === 'single' ? 'border-brand bg-brand-tint font-semibold text-brand-text' : 'border-line-control text-ink-500'">
                   <input v-model="phase" type="radio" name="bs-phase" value="single" class="accent-brand" />

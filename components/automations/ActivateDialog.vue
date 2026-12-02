@@ -102,7 +102,7 @@ const title = computed(() => t(`Switch on "${props.name}"?`, `¿Activar «${prop
       </p>
       <p class="rounded-ctl border border-line bg-surface-subtle px-3 py-2.5 font-normal text-ink-900" data-test="activate-when">{{ when }}</p>
       <fieldset v-if="offersBackfill" class="flex flex-col gap-2" data-test="activate-backfill">
-        <legend class="mb-1 text-[13px] font-normal text-ink-700">{{ t('Who it includes', '¿A quién incluye?') }}</legend>
+        <legend class="mb-1 text-[13px] font-semibold text-ink-700">{{ t('Who it includes', '¿A quién incluye?') }}</legend>
         <label class="flex items-start gap-2 text-[14px] text-ink-700 touch:min-h-11">
           <input v-model="scope" type="radio" value="now" name="activate-scope" class="mt-1 h-4 w-4 accent-brand" data-test="activate-scope-now" />
           <span>

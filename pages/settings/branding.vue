@@ -294,7 +294,7 @@ const initials = computed(() => shownName.value.split(/\s+/).filter(Boolean).sli
                   </div>
                   <div class="mx-3 rounded-[12px] border border-brand-tintBorder bg-brand-tint p-3">
                     <p class="text-[10.5px] font-medium uppercase tracking-[.06em] text-brand-text">{{ t('Next visit', 'Próxima cita') }}</p>
-                    <p class="mt-1 text-[13px] font-normal">{{ t('Thursday, 10:30', 'Jueves, 10:30') }}</p>
+                    <p class="mt-1 text-[13px] font-semibold">{{ t('Thursday, 10:30', 'Jueves, 10:30') }}</p>
                     <p class="text-[11.5px]" style="color: rgb(var(--pv-muted))">{{ t('Adjustment', 'Ajuste') }}</p>
                   </div>
                   <div class="mx-3 mt-2.5 flex h-9 items-center justify-center rounded-[10px] bg-brand text-[12.5px] font-normal text-brand-on">

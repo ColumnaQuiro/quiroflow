@@ -415,7 +415,7 @@ onMounted(() => {
             </NuxtLink>
             <p v-if="!loading && visible.length === 0" class="border-t border-line-row px-[18px] py-5 text-[14px] text-ink-muted">{{ t('Nobody matches.', 'Nadie coincide.') }}</p>
             <details v-if="deactivated.length" class="border-t border-line" open data-cy="team-deactivated">
-              <summary class="flex min-h-[52px] cursor-pointer items-center px-[18px] text-[14px] font-normal text-ink-700">{{ t(`Deactivated · ${deactivated.length}`, `Desactivados · ${deactivated.length}`) }}</summary>
+              <summary class="flex min-h-[52px] cursor-pointer items-center px-[18px] text-[14px] font-semibold text-ink-700">{{ t(`Deactivated · ${deactivated.length}`, `Desactivados · ${deactivated.length}`) }}</summary>
               <div v-for="m in deactivated" :key="m.id" class="flex items-center gap-3.5 border-t border-line-row px-[18px] py-3" data-cy="team-deactivated-row" :data-member-id="m.id">
                 <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-chip-bg text-[13px] font-semibold text-chip-text">{{ initials(m.full_name) }}</span>
                 <div class="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -476,7 +476,7 @@ onMounted(() => {
               <p class="text-[13px] leading-snug text-ink-muted">
                 {{ t('Everyone on the team signs in with their password and a 6-digit code from an authenticator app. Anyone who has not set it up is asked to the next time they open QuiroFlow.', 'Todo el equipo inicia sesión con su contraseña y un código de 6 dígitos de una app de autenticación. A quien no lo tenga configurado se le pedirá la próxima vez que abra QuiroFlow.') }}
               </p>
-              <p v-if="!requireTwoFactor && !myTwoFactorVerified && !loading" class="text-[13px] font-normal text-warning-text">
+              <p v-if="!requireTwoFactor && !myTwoFactorVerified && !loading" class="text-[13px] font-semibold text-warning-text">
                 {{ t('Set up two-factor on your own login first, in', 'Primero configura la verificación en dos pasos en tu propio acceso, en') }}
                 <NuxtLink to="/account" class="underline">{{ t('Account Settings', 'Ajustes de la Cuenta') }}</NuxtLink>.
               </p>

@@ -137,7 +137,7 @@ const formatDay = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00`).toLo
       <template v-else>
         <div class="flex flex-wrap items-start justify-between gap-2">
           <div class="min-w-0">
-            <p class="text-[13px] font-normal text-ink-700">
+            <p class="text-[13px] font-semibold text-ink-700">
               {{ t('By visit', 'Por visitas') }}: <span class="text-ink-900" data-cy="patient-schedule-name">{{ schedule.name }}</span>
             </p>
             <p class="text-[12.5px] text-ink-muted" data-cy="patient-schedule-visits">

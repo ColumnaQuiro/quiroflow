@@ -113,7 +113,7 @@ const membersLabel = (n: number) => (n === 1 ? t('1 patient', '1 paciente') : t(
         </div>
 
         <div class="rounded-card border border-line bg-surface">
-          <div class="border-b border-line-divider px-4 py-2.5 text-[13px] font-normal text-ink-700">{{ t('Exercises it brings', 'Ejercicios que trae') }}</div>
+          <div class="border-b border-line-divider px-4 py-2.5 text-[13px] font-semibold text-ink-700">{{ t('Exercises it brings', 'Ejercicios que trae') }}</div>
           <div class="flex flex-col gap-3 px-4 py-3">
             <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-700">
               {{ t('Programme, assigned when the type is given', 'Programa, se asigna al poner el tipo') }}
@@ -151,7 +151,7 @@ const membersLabel = (n: number) => (n === 1 ? t('1 patient', '1 paciente') : t(
         </UiBtn>
 
         <div class="rounded-card border border-line bg-surface">
-          <div class="border-b border-line-divider px-4 py-2.5 text-[13px] font-normal text-ink-700">{{ t('Documents and messages', 'Documentos y mensajes') }}</div>
+          <div class="border-b border-line-divider px-4 py-2.5 text-[13px] font-semibold text-ink-700">{{ t('Documents and messages', 'Documentos y mensajes') }}</div>
           <div class="flex flex-col gap-2 px-4 py-3 text-[13px] text-ink-700">
             <p class="text-ink-muted">
               {{

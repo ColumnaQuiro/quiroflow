@@ -51,7 +51,7 @@ async function toggleEditing() {
 <template>
   <div v-if="!loading" class="rounded-card border border-warning-border bg-warning-bg2 p-4 shadow-card" data-cy="sticky-note">
     <div class="flex items-center justify-between gap-2">
-      <p class="text-[13.5px] font-normal text-ink-700">{{ t('Patient note', 'Nota del paciente') }}</p>
+      <p class="text-[13.5px] font-semibold text-ink-700">{{ t('Patient note', 'Nota del paciente') }}</p>
       <button v-if="can('patients_edit')" type="button" class="text-[12px] font-normal text-brand-text hover:text-brand-hover" data-cy="sticky-note-edit" @click="toggleEditing">
         {{ editing ? t('Done', 'Listo') : t('Edit', 'Editar') }}
       </button>

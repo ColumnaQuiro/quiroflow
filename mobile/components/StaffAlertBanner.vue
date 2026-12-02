@@ -66,7 +66,7 @@ async function answer(id: string) {
       </button>
     </div>
     <div v-for="m in answeredMine" :key="m.id" class="flex items-center gap-3 border-b border-success-border bg-success-bg px-4 py-2 text-success-text" data-cy="team-alert-answered">
-      <p class="min-w-0 flex-1 text-[14px] font-normal">{{ t(`${memberName(m.acknowledged_by)} is on their way.`, `${memberName(m.acknowledged_by)} va para allá.`) }}</p>
+      <p class="min-w-0 flex-1 text-[14px] font-semibold">{{ t(`${memberName(m.acknowledged_by)} is on their way.`, `${memberName(m.acknowledged_by)} va para allá.`) }}</p>
       <button type="button" class="-mr-2 flex h-11 w-11 shrink-0 items-center justify-center" :aria-label="t('Close', 'Cerrar')" @click="dismissed = new Set([...dismissed, m.id])">
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
       </button>

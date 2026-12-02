@@ -24,7 +24,7 @@ const BRAND: Record<string, string> = { visa: 'Visa', mastercard: 'Mastercard', 
         <p class="text-[12px] text-ink-muted">{{ t(`Expires ${String(card.expMonth).padStart(2, '0')}/${String(card.expYear).slice(-2)}`, `Caduca ${String(card.expMonth).padStart(2, '0')}/${String(card.expYear).slice(-2)}`) }}</p>
       </template>
       <template v-else>
-        <p class="text-[14px] font-normal text-ink-900">{{ t('No card saved', 'Sin tarjeta guardada') }}</p>
+        <p class="text-[14px] font-semibold text-ink-900">{{ t('No card saved', 'Sin tarjeta guardada') }}</p>
         <p class="text-[12px] text-ink-muted">{{ t('Save one to pay your visits in one tap.', 'Guárdala para pagar tus visitas con un toque.') }}</p>
       </template>
     </div>

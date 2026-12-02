@@ -201,7 +201,7 @@ async function reactivate(c: ClinicRow) {
           </NuxtLink>
 
           <details v-if="archived.length > 0" class="rounded-card border border-line bg-surface" data-cy="clinics-archived" open>
-            <summary class="flex min-h-[52px] cursor-pointer items-center px-5 text-[14px] font-normal text-ink-700">
+            <summary class="flex min-h-[52px] cursor-pointer items-center px-5 text-[14px] font-semibold text-ink-700">
               {{ t(`Archived · ${archived.length}`, `Archivadas · ${archived.length}`) }}
             </summary>
             <div v-for="c in archived" :key="c.id" class="flex items-center gap-4 border-t border-line-row px-5 py-3.5" data-cy="clinic-archived-row" :data-clinic-id="c.id">

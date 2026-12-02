@@ -1097,7 +1097,7 @@ defineExpose({
     <!-- After a no-show: the missed-appointment fee, if the clinic has one. -->
     <div v-if="missedFee || missedFeeResult" class="shrink-0 border-t border-line bg-warning-bg px-5 py-3 sm:px-6" data-cy="missed-fee">
       <template v-if="missedFee">
-        <p class="text-[13.5px] font-normal text-ink-900">{{ t(`Missed-appointment fee: ${formatEur(missedFee.cents)}`, `Cargo por no presentarse: ${formatEur(missedFee.cents)}`) }}</p>
+        <p class="text-[13.5px] font-semibold text-ink-900">{{ t(`Missed-appointment fee: ${formatEur(missedFee.cents)}`, `Cargo por no presentarse: ${formatEur(missedFee.cents)}`) }}</p>
         <div class="mt-2 flex flex-wrap gap-2">
           <button v-if="missedFee.card" type="button" class="h-9 touch:h-11 rounded-ctl bg-brand px-3 text-[13px] font-normal text-brand-on hover:bg-brand-hover disabled:opacity-60" :disabled="missedFeeBusy" data-cy="missed-fee-card" @click="applyMissedFee('card')">{{ t(`Charge ${missedFee.card.brand} ·${missedFee.card.last4}`, `Cobrar a ${missedFee.card.brand} ·${missedFee.card.last4}`) }}</button>
           <button type="button" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[13px] font-normal text-ink-700 disabled:opacity-60" :disabled="missedFeeBusy" data-cy="missed-fee-balance" @click="applyMissedFee('balance')">{{ t('Add to balance', 'Añadir al saldo') }}</button>

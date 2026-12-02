@@ -170,7 +170,7 @@ const RADIO = 'flex w-full items-center gap-2.5 rounded-ctl border px-3 py-2.5 t
         </div>
 
         <fieldset class="flex flex-col gap-2">
-          <legend class="mb-2 text-[13px] font-normal text-ink-900">{{ t('Columns', 'Columnas') }}</legend>
+          <legend class="mb-2 text-[13px] font-semibold text-ink-900">{{ t('Columns', 'Columnas') }}</legend>
           <div class="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
             <label v-for="c in COLUMNS" :key="c.key" class="flex items-center gap-2 text-[13px] text-ink-700 touch:min-h-11">
               <input type="checkbox" class="h-4 w-4 accent-brand" :checked="chosen.has(c.key)" :data-test="`audience-export-col-${c.key}`" @change="toggle(c.key)" />

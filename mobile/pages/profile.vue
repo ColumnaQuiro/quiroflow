@@ -91,7 +91,7 @@ async function deleteAccount() {
           <p class="text-[12.5px] text-ink-muted2">{{ context?.isOwner ? t('Owner', 'Propietario') : t('Team member', 'Miembro del equipo') }}</p>
         </div>
       </div>
-      <p v-if="photoError" class="text-[13px] font-normal text-danger-text">{{ t('Could not change your photo:', 'No se ha podido cambiar tu foto:') }} {{ photoError }}</p>
+      <p v-if="photoError" class="text-[13px] font-semibold text-danger-text">{{ t('Could not change your photo:', 'No se ha podido cambiar tu foto:') }} {{ photoError }}</p>
 
       <!-- Which location the app works in, when the account has more than one -->
       <div v-if="context && clinics.length > 1" class="rounded-card border border-line bg-surface shadow-card px-4 py-3.5" data-cy="clinic-switcher">

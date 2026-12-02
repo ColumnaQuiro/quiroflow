@@ -318,7 +318,7 @@ async function confirmRemove() {
 <template>
   <div class="rounded-card border border-line bg-surface shadow-card">
     <div class="flex items-center justify-between border-b border-line-divider px-4 py-3">
-      <p class="text-[13.5px] font-normal text-ink-700">
+      <p class="text-[13.5px] font-semibold text-ink-700">
         {{ t('Files uploaded by the clinic', 'Archivos subidos por la clínica') }}
         <span v-if="!loading" class="ml-1 font-normal text-ink-faint">{{ files.length }}</span>
       </p>

@@ -85,7 +85,7 @@ async function connect() {
   <div v-if="available" class="rounded-card border border-line-control bg-surface p-4" data-test="whatsapp-connect-card">
     <div class="flex items-start justify-between gap-4">
       <div class="min-w-0">
-        <p class="text-[13.5px] font-normal text-ink-900">{{ t('Connect WhatsApp', 'Conectar WhatsApp') }}</p>
+        <p class="text-[13.5px] font-semibold text-ink-900">{{ t('Connect WhatsApp', 'Conectar WhatsApp') }}</p>
         <!-- The number itself is not stored anywhere, so it is not claimed
         here. It is in the toast the moment the connection lands, which is
         when someone actually wants to check it. -->

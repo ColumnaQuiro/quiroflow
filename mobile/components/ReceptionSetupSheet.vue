@@ -176,7 +176,7 @@ async function start() {
         </p>
 
         <div v-if="needsCode" class="flex flex-col gap-1.5 rounded-card border border-line bg-surface shadow-card-page p-3.5">
-          <p class="text-[13.5px] font-normal text-ink-900">{{ t('Reception code for this device', 'Código de recepción de este dispositivo') }}</p>
+          <p class="text-[13.5px] font-semibold text-ink-900">{{ t('Reception code for this device', 'Código de recepción de este dispositivo') }}</p>
           <p class="text-[12.5px] leading-snug text-ink-muted">{{ t('4 to 6 digits, for whoever takes the device back. Asked once on this device.', 'De 4 a 6 cifras, para quien lo recoja. Se pide una vez en este dispositivo.') }}</p>
           <div class="mt-1 grid grid-cols-2 gap-2">
             <input v-model="code" type="password" inputmode="numeric" autocomplete="off" maxlength="6" :placeholder="t('Code', 'Código')" class="h-11 rounded-ctl border border-line-control bg-surface px-3 text-center text-[18px] tracking-[.3em]" data-cy="reception-code" />

@@ -934,7 +934,7 @@ const errorText = 'text-[12.5px] font-normal text-danger-text'
               </div>
               <p v-if="practitioners.length === 0" class="text-[14px] text-ink-muted">{{ t('There are no active practitioners yet.', 'Todavía no hay profesionales activos.') }}</p>
               <fieldset v-else class="flex flex-col gap-2" data-cy="type-practitioners">
-                <legend class="text-[14.5px] font-normal text-ink-900">{{ t('Who does it', 'Quién lo hace') }}</legend>
+                <legend class="text-[14.5px] font-semibold text-ink-900">{{ t('Who does it', 'Quién lo hace') }}</legend>
                 <div class="flex flex-wrap gap-2">
                   <label
                     v-for="p in practitioners"

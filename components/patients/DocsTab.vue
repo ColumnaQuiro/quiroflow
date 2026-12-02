@@ -365,7 +365,7 @@ function metaFor(doc: Doc) {
   <div class="rounded-card border border-line bg-surface shadow-card">
     <template v-if="!activeDoc">
       <div class="flex items-center justify-between border-b border-line-divider px-4 py-3">
-        <p class="text-[13.5px] font-normal text-ink-700">
+        <p class="text-[13.5px] font-semibold text-ink-700">
           {{ t('Forms sent to the patient', 'Formularios enviados al paciente') }}
           <span v-if="!loading" class="ml-1 font-normal text-ink-faint" data-cy="docs-count">{{ docs.length }}</span>
         </p>

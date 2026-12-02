@@ -286,7 +286,7 @@ const inputClass = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control
                 </label>
               </div>
               <fieldset class="flex flex-col gap-2 rounded-ctl border border-line bg-surface-subtle px-3.5 py-3">
-                <legend class="px-1 text-[13px] font-normal text-ink-700">{{ t('Paying in plazos', 'Pago fraccionado') }}</legend>
+                <legend class="px-1 text-[13px] font-semibold text-ink-700">{{ t('Paying in plazos', 'Pago fraccionado') }}</legend>
                 <p class="text-[12.5px] text-ink-500">
                   {{ t('Optional. Each option has its own price, which can add up to more than paying at once.', 'Opcional. Cada opción tiene su propio precio, que puede sumar más que pagar de una vez.') }}
                 </p>

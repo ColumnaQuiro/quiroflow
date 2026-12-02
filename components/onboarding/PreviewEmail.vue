@@ -14,7 +14,7 @@ const t = useT()
   >
     <OnboardingPreviewFragment>
       <div class="border-b border-line-divider p-4">
-        <p class="text-[15px] font-normal text-ink-900">{{ t('Confirm your email to open QuiroFlow', 'Confirma tu correo para abrir QuiroFlow') }}</p>
+        <p class="text-[15px] font-semibold text-ink-900">{{ t('Confirm your email to open QuiroFlow', 'Confirma tu correo para abrir QuiroFlow') }}</p>
         <div class="mt-[9px] flex items-center gap-[9px]">
           <img src="/logo/quiroflow-mark.svg" alt="" class="h-[26px] w-[26px]" />
           <div class="min-w-0 flex-1">

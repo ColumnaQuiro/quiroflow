@@ -186,7 +186,7 @@ const field = 'h-11 w-full rounded-ctl border border-line-control bg-surface px-
           </div>
           <p v-if="placeError" role="alert" class="text-[12.5px] font-normal text-danger-text">{{ placeError }}</p>
           <div v-if="location !== 'always'" class="rounded-card border border-warning-border bg-warning-bg px-3.5 py-3" data-cy="habit-location-note">
-            <p class="text-[13.5px] font-normal text-ink-900">{{ t('Needs location "Always"', 'Necesita la ubicación «Siempre»') }}</p>
+            <p class="text-[13.5px] font-semibold text-ink-900">{{ t('Needs location "Always"', 'Necesita la ubicación «Siempre»') }}</p>
             <p class="mt-0.5 text-[12.5px] text-ink-700">{{ t('So the phone knows you got home with the app closed. Without it, this habit reminds you by time only. Your location never leaves the phone.', 'Para saber que has llegado a casa con la app cerrada. Si no la das, este hábito avisa solo por horas. Tu ubicación no sale del teléfono.') }}</p>
           </div>
         </template>

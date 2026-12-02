@@ -517,7 +517,7 @@ async function charge() {
     </div>
   </section>
   <section v-else-if="paidAhead" data-cy="visit-checkout-paid-ahead">
-    <p class="rounded-ctl border border-success-border bg-success-bg px-3.5 py-2.5 text-[13px] font-normal text-success-text">
+    <p class="rounded-ctl border border-success-border bg-success-bg px-3.5 py-2.5 text-[13px] font-semibold text-success-text">
       {{ t('Paid ahead. The visit closes when they come.', 'Pagada por adelantado. La visita se cierra cuando venga.') }}
     </p>
   </section>
@@ -532,7 +532,7 @@ async function charge() {
   </section>
   <section v-else-if="nextBonoOffered || nextBonoSold" data-cy="next-bono">
     <h3 class="mb-2.5 text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted">{{ t('Bono used up', 'Bono terminado') }}</h3>
-    <p v-if="nextBonoSold" class="rounded-ctl border border-success-border bg-success-bg px-3.5 py-2.5 text-[13px] font-normal text-success-text" data-cy="next-bono-sold">
+    <p v-if="nextBonoSold" class="rounded-ctl border border-success-border bg-success-bg px-3.5 py-2.5 text-[13px] font-semibold text-success-text" data-cy="next-bono-sold">
       {{ t(`${nextBonoSold} sold. Its first session is the next visit.`, `${nextBonoSold} vendido. Su primera sesión será la próxima visita.`) }}
     </p>
     <div v-else class="rounded-ctl border border-line-control px-3.5 py-3">

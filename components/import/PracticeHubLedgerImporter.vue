@@ -460,7 +460,7 @@ const money = (cents: number) => `${formatEur(cents)}`
 
     <div v-else-if="stage === 'done'" class="mt-4 space-y-3">
       <div class="rounded-ctl border border-line bg-surface p-4">
-        <p class="text-[15px] font-normal text-ink-900">{{ t('Imported', 'Importado') }}</p>
+        <p class="text-[15px] font-semibold text-ink-900">{{ t('Imported', 'Importado') }}</p>
         <ul class="mt-1 space-y-0.5 text-[13px] text-ink-muted2">
           <li>{{ t(`${importedInvoices} invoices`, `${importedInvoices} facturas`) }}</li>
           <li v-if="linkedInvoices">{{ t(`${linkedInvoices} earlier invoices linked to their visit`, `${linkedInvoices} facturas anteriores vinculadas a su visita`) }}</li>

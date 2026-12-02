@@ -474,7 +474,7 @@ const fieldId = useId()
     <!-- Patient details -->
     <div class="rounded-card border border-line bg-surface p-5 shadow-card">
       <div class="flex items-center justify-between">
-        <p class="text-[13.5px] font-normal text-ink-700">{{ t('Patient details', 'Datos del paciente') }}</p>
+        <p class="text-[13.5px] font-semibold text-ink-700">{{ t('Patient details', 'Datos del paciente') }}</p>
         <UiIconBtn v-if="!editing" icon="pencil" :label="t('Edit', 'Editar')" @click="startEditing" />
       </div>
 
@@ -703,7 +703,7 @@ const fieldId = useId()
         </div>
 
         <div class="border-t border-line-divider pt-4">
-          <p class="text-[13px] font-normal text-ink-700">{{ t('Under age & do not contact', 'Menor de edad y no contactar') }}</p>
+          <p class="text-[13px] font-semibold text-ink-700">{{ t('Under age & do not contact', 'Menor de edad y no contactar') }}</p>
           <label class="mt-3 flex items-center gap-1.5 text-[13px] text-ink-600">
             <input v-model="isMinor" type="checkbox" class="rounded border-line-control text-brand focus:ring-brand" />
             {{ t('This patient is under age', 'Este paciente es menor de edad') }}
@@ -748,7 +748,7 @@ const fieldId = useId()
         </div>
 
         <div class="border-t border-line-divider pt-4">
-          <p class="text-[13px] font-normal text-ink-700">{{ t('Communication preferences', 'Preferencias de comunicación') }}</p>
+          <p class="text-[13px] font-semibold text-ink-700">{{ t('Communication preferences', 'Preferencias de comunicación') }}</p>
 
           <div class="mt-3">
             <label :class="labelClass">{{ t('Marketing channels', 'Canales de marketing') }}</label>
@@ -806,7 +806,7 @@ const fieldId = useId()
 
     <div v-if="!editing" class="grid grid-cols-2 gap-4">
       <div class="rounded-card border border-line bg-surface p-5 shadow-card">
-        <p class="text-[13.5px] font-normal text-ink-700">{{ t('Communication preferences', 'Preferencias de comunicación') }}</p>
+        <p class="text-[13.5px] font-semibold text-ink-700">{{ t('Communication preferences', 'Preferencias de comunicación') }}</p>
         <div class="mt-3 space-y-2.5">
           <div class="flex items-center justify-between gap-3">
             <span class="text-[12.5px] text-ink-muted">{{ t('Reminders', 'Recordatorios') }}</span>

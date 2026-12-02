@@ -51,7 +51,7 @@ const outboundParts = computed(() => {
           <span class="text-[11px] font-normal text-ink-500">LF</span>
         </div>
         <div class="flex-1">
-          <div class="text-[13.5px] font-normal text-ink-900">Lucía Ferrer</div>
+          <div class="text-[13.5px] font-semibold text-ink-900">Lucía Ferrer</div>
           <div class="mt-0.5 text-[11.5px] text-ink-muted">WhatsApp · +34 600 00 00 00</div>
         </div>
         <span class="rounded-pill border border-line-control bg-surface-subtle px-2.5 py-[3px] text-[11.5px] font-normal text-ink-muted">{{ thread.badge }}</span>

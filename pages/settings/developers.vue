@@ -202,7 +202,7 @@ const curlExample = `curl "${API_BASE_URL}/appointments?starts_at=gte:2026-03-01
           </section>
 
           <details class="overflow-hidden rounded-card border border-line bg-surface" :open="!loading && tokens.length === 0">
-            <summary class="cursor-pointer px-[18px] py-3.5 text-[14px] font-normal text-ink-700 hover:bg-surface-subtle">{{ t('Quick start', 'Inicio rápido') }}</summary>
+            <summary class="cursor-pointer px-[18px] py-3.5 text-[14px] font-semibold text-ink-700 hover:bg-surface-subtle">{{ t('Quick start', 'Inicio rápido') }}</summary>
             <div class="flex flex-col gap-2.5 px-[18px] pb-4 text-[13px] leading-snug text-ink-700">
               <p>{{ t('Send the token as a bearer header. The base URL is the same for every clinic; the token decides which one you act for.', 'Envía el token en la cabecera Authorization. La URL base es la misma para todas las clínicas; el token decide en nombre de cuál actúas.') }}</p>
               <pre class="overflow-x-auto rounded-ctl bg-[rgb(21,23,30)] p-3 text-[12px] text-[rgb(236,238,243)]"><code>{{ curlExample }}</code></pre>

@@ -216,7 +216,7 @@ async function confirmCancel() {
       </template>
       <template v-else>
         <fieldset v-if="feeCents > 0" class="flex flex-col gap-2" data-cy="cancel-fee">
-          <legend class="mb-1.5 text-[13.5px] font-normal text-ink-900">{{ t('Is the cancellation charged?', '¿Se cobra la cancelación?') }}</legend>
+          <legend class="mb-1.5 text-[13.5px] font-semibold text-ink-900">{{ t('Is the cancellation charged?', '¿Se cobra la cancelación?') }}</legend>
           <label
             v-for="o in feeOptions"
             :key="o.key"
@@ -249,7 +249,7 @@ async function confirmCancel() {
         </fieldset>
 
         <fieldset class="flex flex-col gap-2" data-cy="cancel-slot">
-          <legend class="mb-1.5 text-[13.5px] font-normal text-ink-900">{{ t(`The ${time(appointment.starts_at)} slot`, `El hueco de las ${time(appointment.starts_at)}`) }}</legend>
+          <legend class="mb-1.5 text-[13.5px] font-semibold text-ink-900">{{ t(`The ${time(appointment.starts_at)} slot`, `El hueco de las ${time(appointment.starts_at)}`) }}</legend>
           <template v-if="matches.length">
             <label
               class="flex min-h-11 items-start gap-3 rounded-card px-3.5 py-2.5"

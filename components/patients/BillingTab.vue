@@ -2888,7 +2888,7 @@ const fieldId = useId()
         </div>
         <div v-if="canSendDirectDebitLink" class="mt-3 border-t border-line-divider pt-3" data-cy="direct-debit-link">
           <template v-if="!mandates.length">
-            <p class="text-[14px] font-normal text-ink-900">{{ t('No direct debit', 'Sin domiciliación') }}</p>
+            <p class="text-[14px] font-semibold text-ink-900">{{ t('No direct debit', 'Sin domiciliación') }}</p>
           </template>
           <p class="mt-0.5 text-[12px] text-ink-muted2" data-cy="direct-debit-link-status">
             {{ pendingDdLink
@@ -3049,7 +3049,7 @@ const fieldId = useId()
     <div class="space-y-4">
       <!-- Packages / bonos -- always on screen, above the sub-nav. -->
       <div class="rounded-card border border-line bg-surface p-4 shadow-card">
-        <p class="text-[13.5px] font-normal text-ink-700">{{ t('Bonos', 'Bonos') }}</p>
+        <p class="text-[13.5px] font-semibold text-ink-700">{{ t('Bonos', 'Bonos') }}</p>
         <div v-if="packagesLoading" class="mt-3 space-y-3">
           <div v-for="i in 2" :key="i" class="rounded-ctl border border-line-divider p-3.5">
             <div class="flex items-center justify-between gap-2">
@@ -3376,7 +3376,7 @@ const fieldId = useId()
 
       <!-- Memberships -->
       <div class="rounded-card border border-line bg-surface p-4 shadow-card">
-        <p class="text-[13.5px] font-normal text-ink-700">{{ t('Memberships', 'Membresías') }}</p>
+        <p class="text-[13.5px] font-semibold text-ink-700">{{ t('Memberships', 'Membresías') }}</p>
         <div v-if="membershipsLoading" class="mt-3 space-y-3">
           <div v-for="i in 2" :key="i" class="rounded-ctl border border-line-divider p-3">
             <div class="flex items-center justify-between gap-2">
@@ -3628,7 +3628,7 @@ const fieldId = useId()
       have been charged. Behind the sub-nav with the ledger, because both are
       history you go looking for rather than something you glance at. -->
       <div v-show="subTab === 'documents'" class="rounded-card border border-line bg-surface p-4 shadow-card">
-        <p class="text-[13.5px] font-normal text-ink-700">{{ t('Facturas', 'Facturas') }}</p>
+        <p class="text-[13.5px] font-semibold text-ink-700">{{ t('Facturas', 'Facturas') }}</p>
         <p class="mt-0.5 text-[12px] text-ink-muted2">
           {{ t('One for each payment received. The balance comes from the charges in the account ledger, not from these.', 'Una por cada pago recibido. El saldo sale de los cargos del libro de cuenta, no de estas.') }}
         </p>

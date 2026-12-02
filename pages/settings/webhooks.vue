@@ -176,7 +176,7 @@ if (received.length !== expected.length || !crypto.timingSafeEqual(received, exp
                 <input v-model="url" type="url" data-cy="webhook-url" placeholder="https://example.com/webhooks/quiroflow" :class="[inputClass, 'tabular-nums text-[13px]']" />
               </label>
               <fieldset class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <legend class="mb-2 text-[13px] font-normal text-ink-700">{{ t('Send when', 'Enviar cuando') }}</legend>
+                <legend class="mb-2 text-[13px] font-semibold text-ink-700">{{ t('Send when', 'Enviar cuando') }}</legend>
                 <div v-for="g in EVENT_GROUPS" :key="g.label" class="flex flex-col gap-2">
                   <strong class="text-[11px] font-semibold uppercase tracking-[.07em] text-ink-faint">{{ g.label }}</strong>
                   <label v-for="e in g.events" :key="e.value" class="flex items-center gap-2 text-[13.5px] text-ink-700">
@@ -251,7 +251,7 @@ if (received.length !== expected.length || !crypto.timingSafeEqual(received, exp
           </section>
 
           <details class="overflow-hidden rounded-card border border-line bg-surface">
-            <summary class="cursor-pointer px-[18px] py-3.5 text-[14px] font-normal text-ink-700 hover:bg-surface-subtle">{{ t('Checking a request came from QuiroFlow', 'Comprobar que una solicitud viene de QuiroFlow') }}</summary>
+            <summary class="cursor-pointer px-[18px] py-3.5 text-[14px] font-semibold text-ink-700 hover:bg-surface-subtle">{{ t('Checking a request came from QuiroFlow', 'Comprobar que una solicitud viene de QuiroFlow') }}</summary>
             <div class="flex flex-col gap-2.5 px-[18px] pb-4 text-[13px] leading-snug text-ink-700">
               <p>
                 {{ t('Each POST carries', 'Cada POST lleva') }} <code class="font-mono text-[12px]">X-QuiroFlow-Event</code> {{ t('and', 'y') }}

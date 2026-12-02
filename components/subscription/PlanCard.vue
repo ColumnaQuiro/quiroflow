@@ -59,7 +59,7 @@ const comped = computed(() => props.state === 'comped')
           </svg>
         </span>
         <div>
-          <p class="text-[14px] font-normal text-ink-900">{{ t('Nothing is charged for this account', 'Esta cuenta no tiene ningún cargo') }}</p>
+          <p class="text-[14px] font-semibold text-ink-900">{{ t('Nothing is charged for this account', 'Esta cuenta no tiene ningún cargo') }}</p>
           <p class="mt-1.5 text-[12.5px] leading-[1.5] text-ink-muted">
             <template v-if="compedSince">
               {{ t('Complimentary access since', 'Acceso de cortesía desde el') }} {{ formatLongDate(compedSince) }}.

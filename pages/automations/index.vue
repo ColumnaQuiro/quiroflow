@@ -404,12 +404,12 @@ function hideBanner() {
             <div v-for="i in 4" :key="i" class="h-[72px] border-b border-line-row bg-surface-subtle last:border-0" />
           </div>
           <div v-else-if="rules.length === 0 && view === 'automations'" class="flex flex-col items-center gap-3 px-4 py-12 text-center" data-test="empty">
-            <p class="text-[14px] font-normal text-ink-900">{{ t('No automations yet', 'Aún no hay automatizaciones') }}</p>
+            <p class="text-[14px] font-semibold text-ink-900">{{ t('No automations yet', 'Aún no hay automatizaciones') }}</p>
             <p class="max-w-md text-[13px] text-ink-muted">{{ t('Start from a template -- a reminder, a win-back, a birthday -- or build one from scratch.', 'Empieza desde una plantilla -- un recordatorio, recuperar pacientes, un cumpleaños -- o créala desde cero.') }}</p>
             <UiBtn variant="primary" data-test="empty-templates" @click="templatesOpen = true">{{ t('Start from a template', 'Empezar desde una plantilla') }}</UiBtn>
           </div>
           <div v-else-if="view === 'sends' && viewCounts.sends === 0" class="flex flex-col items-center gap-3 px-4 py-12 text-center" data-test="empty-sends">
-            <p class="text-[14px] font-normal text-ink-900">{{ t('No one-off sends yet', 'Aún no hay envíos') }}</p>
+            <p class="text-[14px] font-semibold text-ink-900">{{ t('No one-off sends yet', 'Aún no hay envíos') }}</p>
             <p class="max-w-md text-[13px] text-ink-muted">{{ t('One message to a list or segment, at a time you choose: the new opening hours, a workshop, an offer.', 'Un mensaje a una lista o un segmento, cuando elijas: el horario nuevo, un taller, una oferta.') }}</p>
             <NuxtLink to="/automations/new?kind=broadcast" class="inline-flex h-9 items-center rounded-ctl bg-brand px-3.5 text-[13px] font-normal text-brand-on hover:bg-brand-hover touch:h-11" data-test="empty-new-send">{{ t('New send', 'Nuevo envío') }}</NuxtLink>
           </div>

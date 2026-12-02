@@ -547,7 +547,7 @@ async function run() {
             </template>
             <!-- Selling a bono, this visit its first session: from "Vender bono" below. -->
             <div v-if="choosingSell" ref="sellBox" class="flex flex-col gap-2 border-t border-line-row bg-brand-tint/40 px-3.5 py-3" data-cy="checkout-sell">
-              <p class="text-[14px] font-normal text-ink-900">{{ t('Sell a bono · this visit is its first session', 'Vender un bono · esta visita es su primera sesión') }}</p>
+              <p class="text-[14px] font-semibold text-ink-900">{{ t('Sell a bono · this visit is its first session', 'Vender un bono · esta visita es su primera sesión') }}</p>
               <select v-model="sellId" :aria-label="t('Bono', 'Bono')" :disabled="busy" data-cy="checkout-sell-select" class="h-11 w-full rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-700">
                 <option value="" disabled>{{ bonoTemplates.length ? t('Choose a bono…', 'Elige un bono…') : t('No bonos set up', 'No hay bonos configurados') }}</option>
                 <option v-for="b in bonoTemplates" :key="b.id" :value="b.id">{{ b.name }} ({{ b.session_count }}, {{ formatEur(b.price_cents) }})</option>
@@ -575,7 +575,7 @@ async function run() {
               {{ t(`Charge ${formatEur(dueCents)} ahead`, `Cobrar ${formatEur(dueCents)} por adelantado`) }}
             </button>
           </div>
-          <p v-else-if="paidAhead && !charged" class="mx-3 rounded-card border border-success-border bg-success-bg px-3.5 py-3 text-[13px] font-normal text-success-text" data-cy="visit-checkout-paid-ahead">
+          <p v-else-if="paidAhead && !charged" class="mx-3 rounded-card border border-success-border bg-success-bg px-3.5 py-3 text-[13px] font-semibold text-success-text" data-cy="visit-checkout-paid-ahead">
             {{ t('Paid ahead. The visit closes when they come.', 'Pagada por adelantado. La visita se cierra cuando venga.') }}
           </p>
           <p v-else-if="finishable && !charged" class="mx-3 rounded-card border border-line bg-surface-subtle px-3.5 py-3 text-[13px] text-ink-700" data-cy="visit-checkout-finish">
@@ -603,7 +603,7 @@ async function run() {
           <div v-if="proposalsLoading" class="flex gap-2 overflow-hidden px-3">
             <UiSkeleton v-for="i in 4" :key="i" class="h-[52px] w-[76px] shrink-0 rounded-ctl" />
           </div>
-          <p v-else-if="booked" class="mx-3 rounded-card border border-success-border bg-success-bg px-3 py-2.5 text-[13px] font-normal text-success-text" data-cy="visit-checkout-booked">{{ t(`Booked ${dayLabel(booked)} · ${timeLabel(booked)}`, `Reservada ${dayLabel(booked)} · ${timeLabel(booked)}`) }}</p>
+          <p v-else-if="booked" class="mx-3 rounded-card border border-success-border bg-success-bg px-3 py-2.5 text-[13px] font-semibold text-success-text" data-cy="visit-checkout-booked">{{ t(`Booked ${dayLabel(booked)} · ${timeLabel(booked)}`, `Reservada ${dayLabel(booked)} · ${timeLabel(booked)}`) }}</p>
           <div v-else role="radiogroup" :aria-label="t('Next visit', 'Próxima cita')" class="flex gap-2 overflow-x-auto px-3 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-cy="visit-checkout-slots">
             <button
               v-for="s in proposals"

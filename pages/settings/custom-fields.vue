@@ -263,7 +263,7 @@ useFocusTrap(draftPanel, () => (draft.value = null), () => !!draft.value)
           </section>
 
           <details v-if="archived.length > 0" class="rounded-card border border-line bg-surface" data-cy="attr-archived">
-            <summary class="cursor-pointer px-[18px] py-3 text-[13.5px] font-normal text-ink-700">{{ t(`Archived · ${archived.length}`, `Archivados · ${archived.length}`) }}</summary>
+            <summary class="cursor-pointer px-[18px] py-3 text-[13.5px] font-semibold text-ink-700">{{ t(`Archived · ${archived.length}`, `Archivados · ${archived.length}`) }}</summary>
             <div v-for="a in archived" :key="a.id" data-cy="attr-archived-row" class="flex min-h-[52px] flex-wrap items-center gap-3 border-t border-line-row py-1.5 pl-[18px] pr-3">
               <div class="flex min-w-0 flex-1 flex-col">
                 <span class="truncate text-[14px] text-ink-700">{{ a.label }}</span>

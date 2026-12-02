@@ -51,7 +51,7 @@ const iconBtn = 'flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justif
     <div v-for="(step, sIdx) in steps" :key="step.id" class="rounded-ctl border border-line-row bg-surface p-3" data-cy="schedule-step">
       <template v-if="step.applied_at">
         <div class="flex items-start justify-between gap-2">
-          <p class="text-[13px] font-normal text-ink-900">
+          <p class="text-[13px] font-semibold text-ink-900">
             {{ t(`From visit ${step.from_visit}`, `Desde la visita ${step.from_visit}`) }}<span v-if="step.label" class="font-normal text-ink-muted"> · {{ step.label }}</span>
           </p>
           <span class="shrink-0 rounded-full bg-success-bg px-2 py-0.5 text-[11.5px] font-normal text-success-text">{{ t('Given', 'Ya dado') }}</span>

@@ -130,7 +130,7 @@ async function resolve(s: Survey) {
       </div>
 
       <div class="mt-4">
-        <h3 class="text-[13px] font-semibold text-ink-900">{{ t('To look at', 'Para revisar') }} <span class="font-normal text-ink-muted">· {{ t('scores of 1 to 3, seen only by owners and managers', 'notas de 1 a 3, solo las ven propietarios y responsables') }}</span></h3>
+        <h3 class="text-[13px] font-semibold text-ink-900">{{ t('To look at', 'Para revisar') }} <span class="font-semibold text-ink-muted">· {{ t('scores of 1 to 3, seen only by owners and managers', 'notas de 1 a 3, solo las ven propietarios y responsables') }}</span></h3>
         <p v-if="!open.length" class="mt-2 text-[12.5px] text-ink-muted" data-cy="satisfaction-no-alerts">{{ t('Nothing to look at.', 'Nada pendiente.') }}</p>
         <ul v-else class="mt-2 divide-y divide-line-divider">
           <li v-for="s in open" :key="s.id" class="flex flex-wrap items-start gap-3 py-2.5" data-cy="satisfaction-alert">

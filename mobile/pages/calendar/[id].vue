@@ -1357,7 +1357,7 @@ watch(
         </div>
         <div class="rounded-card border border-line bg-surface shadow-card-page px-3.5 py-2.5">
           <template v-if="nextVisit">
-            <p class="text-[14px] font-normal text-ink-900">{{ t('Next visit already booked', 'La próxima cita ya está reservada') }}</p>
+            <p class="text-[14px] font-semibold text-ink-900">{{ t('Next visit already booked', 'La próxima cita ya está reservada') }}</p>
             <p class="mt-0.5 text-[12.5px] text-ink-muted2">{{ [when(nextVisit.starts_at), nextVisit.appointment_types?.name, nextVisit.team_members?.full_name].filter(Boolean).join(' · ') }}</p>
           </template>
           <p v-else class="text-[13.5px] text-ink-muted2">{{ t('No next visit booked. Reception can book it.', 'No tiene próxima cita. Recepción puede reservarla.') }}</p>

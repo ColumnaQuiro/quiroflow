@@ -213,7 +213,7 @@ function metaFor(letter: Letter) {
   <div class="rounded-card border border-line bg-surface shadow-card" data-cy="patient-letters" :data-ready="loading ? undefined : 'true'">
     <template v-if="!editing">
       <div class="flex items-center justify-between border-b border-line-divider px-4 py-3">
-        <p class="text-[13.5px] font-normal text-ink-700">
+        <p class="text-[13.5px] font-semibold text-ink-700">
           {{ t('Letters', 'Cartas') }}
           <span v-if="!loading" class="ml-1 font-normal text-ink-faint" data-cy="letters-count">{{ letters.length }}</span>
         </p>

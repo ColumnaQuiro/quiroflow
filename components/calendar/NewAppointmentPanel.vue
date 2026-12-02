@@ -1073,7 +1073,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
         </section>
 
         <details class="rounded-card border border-line" data-cy="create-more">
-          <summary class="flex min-h-9 touch:min-h-11 cursor-pointer items-center px-3.5 text-[13.5px] font-normal text-ink-700">{{ t('More options', 'Más opciones') }}</summary>
+          <summary class="flex min-h-9 touch:min-h-11 cursor-pointer items-center px-3.5 text-[13.5px] font-semibold text-ink-700">{{ t('More options', 'Más opciones') }}</summary>
           <div class="space-y-4 border-t border-line-divider px-3.5 py-3">
             <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-600">{{ t('Note (optional)', 'Nota (opcional)') }}
               <textarea v-model="note" rows="2" :placeholder="t('Any additional notes…', 'Notas adicionales…')" class="rounded-ctl border border-line-control bg-surface px-3 py-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none" />

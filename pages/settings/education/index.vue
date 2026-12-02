@@ -154,7 +154,7 @@ const chip = (on: boolean) => (on ? 'border-brand bg-brand-tint text-brand-text'
           </section>
 
           <details v-if="archived.length" class="rounded-card border border-line bg-surface px-[18px] py-3">
-            <summary class="cursor-pointer text-[13.5px] font-normal text-ink-700">{{ t(`Archived · ${archived.length}`, `Archivadas · ${archived.length}`) }}</summary>
+            <summary class="cursor-pointer text-[13.5px] font-semibold text-ink-700">{{ t(`Archived · ${archived.length}`, `Archivadas · ${archived.length}`) }}</summary>
             <ul class="mt-2 divide-y divide-line-row">
               <li v-for="a in archived" :key="a.id" class="flex items-center gap-3 py-2">
                 <span class="flex-1 text-[13.5px] text-ink-700">{{ a.title }}</span>

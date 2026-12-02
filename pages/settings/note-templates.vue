@@ -219,7 +219,7 @@ async function confirmDelete() {
               </div>
 
               <fieldset>
-                <legend class="text-[13px] font-normal text-ink-700">{{ t('Opens on its own for these appointment types', 'Se abre sola en estos tipos de cita') }}</legend>
+                <legend class="text-[13px] font-semibold text-ink-700">{{ t('Opens on its own for these appointment types', 'Se abre sola en estos tipos de cita') }}</legend>
                 <p class="mt-0.5 text-[12.5px] text-ink-muted">{{ t('On any other visit it can still be picked by hand in My Day.', 'En cualquier otra visita se puede elegir a mano en Mi Día.') }}</p>
                 <div class="mt-2 flex flex-wrap gap-1.5">
                   <button

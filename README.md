@@ -8,7 +8,7 @@ recalls and appointment confirmations, a reports dashboard, a public
 booking widget on a per-clinic subdomain, and a migration path from
 PracticeHub (CSV + a real API integration).
 
-Built with Nuxt 3 + TypeScript + Tailwind, Supabase (Postgres + Auth +
+Built with Nuxt 4 + TypeScript + Tailwind, Supabase (Postgres + Auth +
 Storage + RLS), Stripe, Meta's WhatsApp Cloud API, and Resend for email.
 Deployed on Netlify.
 

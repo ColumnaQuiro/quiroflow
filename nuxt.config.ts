@@ -245,6 +245,12 @@ export default defineNuxtConfig({
   // more often than this hourly default, and when the tab regains focus --
   // so Nuxt's own poll would only repeat it.
   experimental: { checkOutdatedBuildInterval: false },
+  // Nuxt 4 turns noUncheckedIndexedAccess on in the tsconfig it generates.
+  // Nuxt 3 had it off, and switching it on reports ~700 `arr[i]` /
+  // `record[key]` reads across 229 files as possibly undefined. Kept off so
+  // the framework upgrade stays reviewable; turning it on is its own change.
+  // mobile/nuxt.config.ts says the same, since it type-checks the shared code.
+  typescript: { tsConfig: { compilerOptions: { noUncheckedIndexedAccess: false } } },
   supabase: {
     redirectOptions: {
       login: '/login',

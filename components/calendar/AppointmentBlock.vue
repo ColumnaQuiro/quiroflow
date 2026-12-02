@@ -304,6 +304,16 @@ const fitLast = computed(() => (props.view.lastName ?? '').trim())
 const fitName = computed(() => !!fitFirst.value && !ladder.value.nameLines && !ladder.value.narrowName)
 
 const compactSize = computed(() => props.size === 'compact')
+// Day view, nothing after the name on its line (no red flag, stage, money,
+// forms, note): the name runs on to the block's edge, less the few px the
+// rounded corner needs, instead of stopping a padding's width short of it.
+// Week keeps its own tight padding.
+const nameRunsToEdge = computed(() => {
+  if (week.value || showRedFlag.value) return false
+  if (compactSize.value) return true
+  const l = ladder.value
+  return l.pill === 'none' && l.owes !== 'inline' && l.owes !== 'dot' && !l.note && !l.marker && nameFlags.value.length === 0
+})
 // Compacta's stripes, left to right in the order they matter: where the
 // patient is (only the in-clinic stages: the rest are the block's own look),
 // money, the bono, then the person's own flags in the order they chose.
@@ -347,12 +357,14 @@ const ariaLabel = computed(() =>
       isSolid ? 'appt-solid' : '',
       week ? 'rounded-[6px]' : 'rounded-ctl',
       compactSize
-        ? (week || width < 70 ? 'justify-center px-1' : 'justify-center px-2')
+        ? (week || width < 70 ? 'justify-center px-1' : ['justify-center pl-2', nameRunsToEdge ? 'pr-1' : 'pr-2'])
         : ladder.narrow
         ? ladder.badge === 'edge-top' || width < 26
           ? ['justify-center px-0', ladder.badge === 'edge-top' ? 'pt-[2px]' : '']
           : ['justify-center pr-px', ladder.badge === 'edge' ? 'pl-[4px]' : 'pl-px']
-        : ladder.compact ? (week ? 'justify-center px-1 py-0.5' : 'justify-center px-2') : week ? (ladder.tight ? 'justify-center gap-px px-[5px] py-px' : 'gap-px px-[5px] py-1') : 'gap-[3px] px-[9px] py-1.5',
+        : ladder.compact
+        ? (week ? 'justify-center px-1 py-0.5' : ['justify-center pl-2', nameRunsToEdge ? 'pr-1' : 'pr-2'])
+        : week ? (ladder.tight ? 'justify-center gap-px px-[5px] py-px' : 'gap-px px-[5px] py-1') : ['gap-[3px] py-1.5 pl-[9px]', nameRunsToEdge ? 'pr-1' : 'pr-[9px]'],
       selected ? 'ring-2 ring-brand ring-offset-2 ring-offset-brand-tint' : '',
       dim ? 'opacity-[.28]' : '',
       ring ? 'ring-2 ring-warning-accent ring-offset-1 ring-offset-surface' : '',
@@ -373,8 +385,8 @@ const ariaLabel = computed(() =>
           :title="whoTitle"
           data-cy="appt-block-name"
         >
-          <span v-if="fitFirst" class="fit-name" :class="week ? 'fit-clip' : ''"><span class="fit-first">{{ fitFirst }}</span> <span v-if="fitLast" class="fit-last">{{ fitLast }}</span></span>
-          <span v-else class="block truncate">{{ view.name }}</span>
+          <span v-if="fitFirst" class="fit-name"><span class="fit-first">{{ fitFirst }}</span> <span v-if="fitLast" class="fit-last">{{ fitLast }}</span></span>
+          <span v-else class="block overflow-hidden whitespace-nowrap">{{ view.name }}</span>
         </span>
         <CalendarAlertChip v-if="showRedFlag" kind="redFlag" :size="12" :label="t('Red flags on the record', 'Señales rojas en la ficha')" data-cy="appt-block-red-flags" />
       </div>
@@ -386,11 +398,10 @@ const ariaLabel = computed(() =>
     <div class="flex min-w-0 items-center" :class="ladder.narrow ? 'gap-0' : 'gap-[5px]'">
       <span v-if="leadTime && ladder.compact" class="shrink-0 font-mono text-[11.5px] text-ink-muted" data-cy="appt-block-lead-time">{{ view.timeLabel }}</span>
       <span
-        class="min-w-0 shrink truncate font-semibold"
+        class="min-w-0 shrink overflow-hidden whitespace-nowrap font-semibold"
         :class="[
           ladder.tight ? 'leading-[1.15]' : 'leading-[1.2]',
           ladder.narrow ? (ladder.badge === 'edge-top' || width < 26 ? 'w-full text-center text-[9.5px] tracking-[-0.03em]' : 'text-[10.5px] tracking-[-0.01em]') : week ? 'text-[11px]' : 'text-[13px]',
-          week ? 'text-clip' : '',
           view.stage === 'completed' ? 'text-ink-muted' : 'text-ink-900',
           struck ? strikeClass : '',
           privacy ? 'select-none blur-sm' : '',
@@ -399,7 +410,7 @@ const ariaLabel = computed(() =>
         :title="ladder.nameLines ? undefined : whoTitle"
         :data-who="view.practitioner ? (view.practitioner.color ? 'colour' : 'none') : undefined"
         data-cy="appt-block-name"
-      ><span v-if="fitName" class="fit-name" :class="week ? 'fit-clip' : ''"><span class="fit-first">{{ fitFirst }}</span> <span v-if="fitLast" class="fit-last">{{ fitLast }}</span></span><template v-else>{{ ladder.narrowName ?? ladder.nameLines?.[0] ?? ladder.fullerName ?? (ladder.shortName ? view.shortName : view.name) }}</template></span>
+      ><span v-if="fitName" class="fit-name"><span class="fit-first">{{ fitFirst }}</span> <span v-if="fitLast" class="fit-last">{{ fitLast }}</span></span><template v-else>{{ ladder.narrowName ?? ladder.nameLines?.[0] ?? ladder.fullerName ?? (ladder.shortName ? view.shortName : view.name) }}</template></span>
       <!-- Before anything else after the name, and never dropped for room:
            it is the one thing on the block about the patient's safety. -->
       <CalendarAlertChip v-if="showRedFlag" kind="redFlag" :size="week ? 12 : 14" :label="t('Red flags on the record', 'Señales rojas en la ficha')" data-cy="appt-block-red-flags" />
@@ -475,8 +486,9 @@ const ariaLabel = computed(() =>
 /* The name, first name first (fitName above): first name and surname are two
    flex items on a one-line box. A surname that does not fit whole wraps onto a
    second line, and the box clips that line away; a first name that does not
-   fit shrinks and is cut. Ellipsis in day view, a plain cut in week view, as
-   the week's names already were. */
+   fit shrinks and is cut where the block ends, with no "…": the dots cost a
+   letter and a half, and on a phone's day column split into lanes "Vale…"
+   said less than "Valent". The same in day and week view. */
 .fit-name {
   display: flex;
   flex-wrap: wrap;
@@ -490,11 +502,8 @@ const ariaLabel = computed(() =>
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.fit-clip .fit-first {
   text-overflow: clip;
+  white-space: nowrap;
 }
 .fit-last {
   flex: none;

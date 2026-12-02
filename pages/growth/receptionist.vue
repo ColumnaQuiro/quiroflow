@@ -26,6 +26,11 @@ const { config, channels, appointmentTypes, offeredTypes, testModelAvailable, re
 const route = useRoute()
 const router = useRouter()
 
+// "Mejoras sugeridas" (ReceptionistSuggestions.vue): read once the settings
+// have loaded, so a clinic without the receptionist never asks.
+const suggestions = reactive(useReceptionistSuggestions(config))
+watch(() => Boolean(config.value), (ready) => { if (ready && !suggestions.loaded) suggestions.load() }, { immediate: true })
+
 type Tab = 'overview' | 'report' | 'knowledge' | 'behaviour' | 'try'
 const TABS: Tab[] = ['overview', 'report', 'knowledge', 'behaviour', 'try']
 const tabs = computed<{ key: Tab; label: string; narrowOnly?: boolean }[]>(() => [
@@ -139,7 +144,14 @@ const includedLabel = computed(() => (includedBy.value ? t(INCLUDED[includedBy.v
                 tb.narrowOnly ? 'lg:hidden' : '',
               ]"
               @click="show(tb.key)"
-            >{{ tb.label }}</button>
+            >
+              {{ tb.label }}
+              <span
+                v-if="tb.key === 'knowledge' && suggestions.pending.length"
+                class="ml-1.5 rounded-pill border border-brand-tintBorder bg-brand-tint px-1.5 text-[10.5px] font-bold leading-[16px] text-brand-text"
+                data-test="receptionist-suggestions-count"
+              >{{ suggestions.pending.length }}</span>
+            </button>
           </div>
 
           <!-- Overview: what it is doing now, what is left to set up, what
@@ -149,6 +161,7 @@ const includedLabel = computed(() => (includedBy.value ? t(INCLUDED[includedBy.v
               <span class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint">{{ t('Right now', 'Ahora mismo') }}</span>
               <span class="font-semibold text-ink-900">{{ modeSentence }}</span>
             </p>
+            <GrowthReceptionistSuggestionsNotice v-if="suggestions.pending.length" :count="suggestions.pending.length" :persona-name="config.personaName" @review="show('knowledge')" />
             <GrowthReceptionistChecklist :config="config" :offered-types="offeredTypes" :live-channel-count="liveChannelCount" :tried="tried" @go="show" />
             <GrowthReceptionistModeCard :config="config" :channels="channels" :saving="saving" :save="save" />
             <GrowthReceptionistActivity :activity="activity" @reload="reload" />
@@ -167,6 +180,7 @@ const includedLabel = computed(() => (includedBy.value ? t(INCLUDED[includedBy.v
 
           <!-- What it knows: who it is and the facts it repeats. -->
           <template v-else-if="tab === 'knowledge'">
+            <GrowthReceptionistSuggestions :s="suggestions" :cards="config.knowledge" :persona-name="config.personaName" />
             <GrowthReceptionistPersonaCard :config="config" :saving="saving" :save="save" />
             <GrowthReceptionistKnowledgeCard :config="config" :saving="saving" :save="save" />
             <GrowthReceptionistNoReplyCard :config="config" :saving="saving" :save="save" />

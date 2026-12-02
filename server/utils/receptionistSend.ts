@@ -11,6 +11,7 @@ import { teamAnswersOn, withTeamBackOn } from '~/utils/receptionistHandover'
 import type { BusinessHours } from '~/utils/businessHours'
 import { sendWebchatText } from '~/server/utils/webchat'
 import { sendMessengerToLead } from '~/server/utils/messengerSend'
+import { HANDOVER_NOTE_PREFIX } from '~/utils/receptionistSuggestions'
 
 // The AI receptionist sending a reply on its own, and passing a conversation
 // to a person -- what receptionist-draft-cron does instead of leaving a draft
@@ -250,7 +251,8 @@ export async function noteInConversation(service: any, accountId: string, target
  * receptionist quiet there (a lead's ai_state, a patient's handed_over_at).
  */
 export async function announceHandover(service: any, accountId: string, target: ReceptionistTarget, personName: string, reason: string) {
-  await noteInConversation(service, accountId, target, `He pasado esta conversación a una persona. Motivo: ${reason}`)
+  // Mejoras sugeridas finds the week's handovers by this note (receptionistSuggestions.ts).
+  await noteInConversation(service, accountId, target, `${HANDOVER_NOTE_PREFIX}${reason}`)
   await notifyInboxTeamMembers(service, accountId, `${personName} · necesita a una persona`, reason, {
     type: target.kind === 'patient' && target.channel === 'app' ? 'patient_app_message' : 'whatsapp_message',
     key: conversationKeyFor(target),

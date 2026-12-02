@@ -152,6 +152,16 @@ export async function sendOwnerWeeklyDigests(service: Service, origin: string, n
           .rpc('retention_review', { p_account_id: accountId })
           .then(({ data }) => ((data as { kept_until: string | null }[] | null) ?? []).filter((r) => !r.kept_until || r.kept_until < today).length)
           .then((n) => n, () => 0),
+        // The receptionist's suggestions waiting for a yes; this morning's run
+        // (07:00, receptionistSuggestions.ts) has written them by now.
+        receptionistSuggestions: await (service as any)
+          .from('receptionist_suggestions')
+          .select('kind, title')
+          .eq('account_id', accountId)
+          .eq('status', 'pending')
+          .order('times', { ascending: false })
+          .limit(10)
+          .then(({ data }: { data: { kind: string; title: string }[] | null }) => data ?? [], () => []),
       }
 
       const html = digestEmailHtml(digest)

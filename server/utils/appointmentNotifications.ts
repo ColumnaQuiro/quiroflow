@@ -1,9 +1,11 @@
 import { toE164 } from '~/utils/phone'
 import { onlineBookingAlert } from '~/utils/onlineBookingAlert'
 import { templateDateParts } from '~/utils/templateDate'
+import { appointmentBodyVariables, fillBody, languageServes, translationFor } from '~/utils/whatsappTemplateBody'
+import type { TemplateSendValues } from '~/utils/whatsappTemplateDraft'
 import { sendResendEmail } from './resend'
 import { sendWhatsAppTemplate, sendWhatsAppText } from './whatsappSend'
-import { fillTemplateComponents } from './whatsappTemplateFill'
+import { fillTemplateComponents, templateSendValues } from './whatsappTemplateFill'
 import { sendPushToPatients } from './pushNotifications'
 import { contactableTutor, tutorEmailNote } from './minorTutor'
 
@@ -185,25 +187,72 @@ export async function resolveTemplateVariant(
 }
 
 // Meta template variables are positional ({{1}}, {{2}}...), not named merge
-// tags -- fill them with the most generally-useful values in a fixed order
-// (name, date, time, type, practitioner). Date and time are split into their
-// own slots because the one template actually in use for this
-// (appointment_reminder: "el día {{2}} a las {{3}}h") needs them separate.
+// tags. What each one carries is what the clinic chose for this template in
+// Settings > WhatsApp (TemplateSendValues.body); a template nobody chose for
+// is filled in the order every template was filled before that existed --
+// name, date, time, type, practitioner (utils/whatsappTemplateBody.ts).
 // Meta rejects a template send outright (error 131008) if any parameter is
-// an empty string, so a slot beyond what we have -- or one whose real value
-// is empty, e.g. an appointment with no practitioner assigned -- falls back
-// to the patient's first name rather than '' to keep the send from failing.
+// an empty string, so a slot whose real value is empty, e.g. an appointment
+// with no practitioner assigned, falls back to the patient's first name.
 // Date and time are written in the variant's own language (templateDate.ts).
-// {{1}} is the patient's name even when the message goes to a minor's tutor:
+// The name is the patient's even when the message goes to a minor's tutor:
 // it is what tells the parent whose appointment this is ("Hola Lucía, te
 // recordamos tu cita..." on the parent's phone), and the approved templates
 // have no slot for a second name.
-function resolveWhatsAppVariables(bodyText: string, ctx: AppointmentContext, language: string): string[] {
-  const { date: dateOnly, time: timeOnly } = templateDateParts(ctx.startsAt, language, ctx.clinicTimezone)
-  const guesses = [ctx.patientFirstName, dateOnly, timeOnly, ctx.appointmentTypeName, ctx.practitionerName]
-  const slots = new Set<string>()
-  for (const m of bodyText.matchAll(/\{\{(\d+)\}\}/g)) slots.add(m[1])
-  return Array.from({ length: slots.size }, (_, i) => guesses[i] || ctx.patientFirstName)
+function resolveWhatsAppVariables(bodyText: string, ctx: AppointmentContext, language: string, chosen: TemplateSendValues['body'] | null): string[] {
+  const { date, time } = templateDateParts(ctx.startsAt, language, ctx.clinicTimezone)
+  return appointmentBodyVariables(
+    bodyText,
+    {
+      first_name: ctx.patientFirstName,
+      last_name: ctx.patientLastName,
+      date,
+      time,
+      appointment_type: ctx.appointmentTypeName,
+      practitioner: ctx.practitionerName,
+      clinic_name: ctx.clinicName,
+      clinic_address: ctx.clinicAddress,
+      clinic_phone: ctx.clinicPhone,
+    },
+    chosen,
+  )
+}
+
+/**
+ * The template to send this patient: the one chosen in Settings, in their
+ * language when Meta has it under that name; otherwise, when the clinic
+ * linked a template of another name for their language, that one. Null when
+ * Meta's list could not be read -- the send then goes as chosen, as it always
+ * did.
+ */
+async function pickAppointmentTemplate(
+  supabase: any,
+  account: { whatsapp_business_account_id: string | null; whatsapp_access_token: string },
+  accountId: string,
+  templateName: string,
+  templateLanguage: string,
+  patientLanguage: string | null,
+): Promise<{ name: string; language: string; bodyText: string; template: MetaTemplate; values: TemplateSendValues | null } | null> {
+  const wabaId = account.whatsapp_business_account_id ?? ''
+  const variant = await resolveTemplateVariant(wabaId, account.whatsapp_access_token, templateName, templateLanguage, patientLanguage)
+  const chosenValues = await templateSendValues(supabase, accountId, templateName, templateLanguage).catch(() => null)
+
+  if (patientLanguage && !(variant && languageServes(variant.language, patientLanguage))) {
+    const link = translationFor(chosenValues?.translations, patientLanguage)
+    if (link) {
+      const linked = await resolveTemplateVariant(wabaId, account.whatsapp_access_token, link.name, link.language, patientLanguage).catch(() => null)
+      if (linked && languageServes(linked.language, patientLanguage)) {
+        const values = await templateSendValues(supabase, accountId, link.name, linked.language).catch(() => null)
+        return { name: link.name, language: linked.language, bodyText: linked.bodyText, template: linked.template, values }
+      }
+    }
+  }
+  if (!variant) return null
+  // Another language under the same name is the same message, with the same
+  // blanks: what the clinic said for the chosen one holds unless that variant
+  // has its own.
+  const values = variant.language === templateLanguage ? chosenValues : ((await templateSendValues(supabase, accountId, templateName, variant.language).catch(() => null)) ?? chosenValues)
+  return { name: templateName, language: variant.language, bodyText: variant.bodyText, template: variant.template, values }
 }
 
 // Same positional-placeholder approach as resolveWhatsAppVariables above,
@@ -243,21 +292,25 @@ async function sendWhatsApp(
   const to = toE164(target.number, target.country_code)
   if (!to) return false
 
+  let sentName = templateName
   let resolvedLanguage = templateLanguage
   let bodyText = ''
   let template: MetaTemplate | null = null
+  let chosenBody: TemplateSendValues['body'] | null = null
   try {
-    const variant = await resolveTemplateVariant(account.whatsapp_business_account_id ?? '', account.whatsapp_access_token, templateName, templateLanguage, recipient.preferredLanguage)
-    if (variant) {
-      resolvedLanguage = variant.language
-      bodyText = variant.bodyText
-      template = variant.template
+    const picked = await pickAppointmentTemplate(supabase, account, ctx.accountId, templateName, templateLanguage, recipient.preferredLanguage)
+    if (picked) {
+      sentName = picked.name
+      resolvedLanguage = picked.language
+      bodyText = picked.bodyText
+      template = picked.template
+      chosenBody = picked.values?.body ?? null
     }
   } catch {
     // Best-effort: fall back to the account's stored default language/variable
     // count (1 slot, first_name) rather than failing the send outright.
   }
-  const variables = resolveWhatsAppVariables(bodyText, ctx, resolvedLanguage)
+  const variables = resolveWhatsAppVariables(bodyText, ctx, resolvedLanguage, chosenBody)
   // The body is what this has always sent. Anything else the template has
   // (a heading, the clinic's place, a link, a code) comes from what the
   // creator kept with it; a template with only a body gains nothing here.
@@ -277,7 +330,7 @@ async function sendWhatsApp(
         messaging_product: 'whatsapp',
         to,
         type: 'template',
-        template: { name: templateName, language: { code: resolvedLanguage }, components },
+        template: { name: sentName, language: { code: resolvedLanguage }, components },
       },
     })
     wamid = response?.messages?.[0]?.id ?? null
@@ -292,7 +345,7 @@ async function sendWhatsApp(
       patient_id: ctx.patientId,
       appointment_id: ctx.id,
       action: 'sent_whatsapp',
-      note: `Template: ${templateName} (automatic ${purpose}${recipient.isTutor ? ', sent to the tutor' : ''})`,
+      note: `Template: ${sentName} (automatic ${purpose}${recipient.isTutor ? ', sent to the tutor' : ''})`,
       created_by: null,
     }),
     // Filed under whoever it went to: a minor's goes in the tutor's thread,
@@ -307,7 +360,10 @@ async function sendWhatsApp(
       phone_number: to,
       wamid,
       purpose,
-      template_name: templateName,
+      template_name: sentName,
+      // What the patient read, so the Inbox shows the message and not only
+      // a template name -- and a wrong blank is visible without a phone.
+      body_preview: bodyText ? fillBody(bodyText, variables) : null,
       status,
       error_message: errorMessage,
     }),

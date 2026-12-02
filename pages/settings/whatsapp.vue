@@ -2,6 +2,7 @@
 import type { Ref } from 'vue'
 import type { TablesUpdate } from '~/types/database.types'
 import type { EditedTemplateResult, ExistingTemplate } from '~/utils/whatsappTemplateDraft'
+import { languageServes } from '~/utils/whatsappTemplateBody'
 
 const supabase = useSupabaseClient()
 const store = useAccountStore()
@@ -201,6 +202,7 @@ async function loadTemplates() {
     templates.value = list
     inReview.value = pending ?? []
     templatesLoaded.value = true
+    loadTemplateFields(list)
   } catch (err: any) {
     templatesError.value = err?.data?.statusMessage ?? t('Failed to load templates', 'Error al cargar las plantillas')
   } finally {
@@ -306,6 +308,93 @@ function lacksDocumentHeader(use: TemplateUse) {
   return !!tpl && tpl.mediaHeaderFormat !== 'DOCUMENT'
 }
 
+// --- what fills each blank, and the same message in other languages ---
+// For the two messages QuiroFlow fills from an appointment. Meta numbers a
+// template's blanks and keeps nothing about what they mean, so each one is
+// said here (utils/whatsappTemplateBody.ts). Kept per template, beside it,
+// and saved with the page.
+type Link = { name: string; language: string }
+const templateKey = (name: string, language: string) => `${name}.${language}`
+const fieldsByTemplate = ref<Record<string, (string | null)[]>>({})
+const linksByTemplate = ref<Record<string, Link[]>>({})
+// As last read, so Save writes only the templates whose choices changed.
+const storedFields = ref<Record<string, string>>({})
+const storedLinks = ref<Record<string, string>>({})
+function loadTemplateFields(list: Template[]) {
+  const fields: Record<string, (string | null)[]> = {}
+  const links: Record<string, Link[]> = {}
+  for (const tpl of list) {
+    const k = templateKey(tpl.name, tpl.language)
+    fields[k] = [...(tpl.sendValues?.body ?? [])]
+    links[k] = [...(tpl.sendValues?.translations ?? [])]
+  }
+  fieldsByTemplate.value = fields
+  linksByTemplate.value = links
+  storedFields.value = Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, JSON.stringify(v)]))
+  storedLinks.value = Object.fromEntries(Object.entries(links).map(([k, v]) => [k, JSON.stringify(v)]))
+}
+const fillsFromAppointment = (use: TemplateUse) => use.key === 'confirmation' || use.key === 'reminder'
+function chosenTemplate(use: TemplateUse) {
+  return use.name.value ? (templates.value.find((x) => x.name === use.name.value && x.language === use.lang.value) ?? null) : null
+}
+function fieldsModel(tpl: Pick<Template, 'name' | 'language'>) {
+  return fieldsByTemplate.value[templateKey(tpl.name, tpl.language)] ?? []
+}
+function setFields(tpl: Pick<Template, 'name' | 'language'>, value: (string | null)[]) {
+  fieldsByTemplate.value = { ...fieldsByTemplate.value, [templateKey(tpl.name, tpl.language)]: value }
+}
+// Templates of another name and a language the chosen one has no variant in:
+// a variant under the same name is already picked by the patient's language.
+function otherLanguageTemplates(use: TemplateUse) {
+  const chosen = chosenTemplate(use)
+  if (!chosen) return []
+  const covered = templates.value.filter((x) => x.name === chosen.name).map((x) => x.language)
+  return templates.value.filter((x) => x.name !== chosen.name && !covered.some((l) => languageServes(x.language, l) || languageServes(l, x.language)))
+}
+function linksFor(use: TemplateUse): Link[] {
+  const chosen = chosenTemplate(use)
+  return chosen ? (linksByTemplate.value[templateKey(chosen.name, chosen.language)] ?? []) : []
+}
+function isLinked(use: TemplateUse, tpl: Template) {
+  return linksFor(use).some((l) => l.name === tpl.name && l.language === tpl.language)
+}
+function toggleLink(use: TemplateUse, tpl: Template, on: boolean) {
+  const chosen = chosenTemplate(use)
+  if (!chosen) return
+  // One template per language: ticking another in a language replaces it.
+  const rest = linksFor(use).filter((l) => !(l.name === tpl.name && l.language === tpl.language) && l.language !== tpl.language)
+  linksByTemplate.value = { ...linksByTemplate.value, [templateKey(chosen.name, chosen.language)]: on ? [...rest, { name: tpl.name, language: tpl.language }] : rest }
+}
+function linkedTemplates(use: TemplateUse) {
+  return linksFor(use)
+    .map((l) => templates.value.find((x) => x.name === l.name && x.language === l.language))
+    .filter((x): x is Template => !!x)
+}
+async function saveTemplateFields(): Promise<boolean> {
+  const keys = new Set([...Object.keys(fieldsByTemplate.value), ...Object.keys(linksByTemplate.value)])
+  for (const k of keys) {
+    const fields = fieldsByTemplate.value[k] ?? []
+    const links = linksByTemplate.value[k] ?? []
+    const fieldsChanged = JSON.stringify(fields) !== (storedFields.value[k] ?? '[]')
+    const linksChanged = JSON.stringify(links) !== (storedLinks.value[k] ?? '[]')
+    if (!fieldsChanged && !linksChanged) continue
+    const tpl = templates.value.find((x) => templateKey(x.name, x.language) === k)
+    if (!tpl) continue
+    try {
+      await useStaffFetch('/api/whatsapp/template-fields', {
+        method: 'PUT',
+        body: { name: tpl.name, language: tpl.language, ...(fieldsChanged ? { body: fields } : {}), ...(linksChanged ? { translations: links } : {}) },
+      })
+      if (fieldsChanged) storedFields.value = { ...storedFields.value, [k]: JSON.stringify(fields) }
+      if (linksChanged) storedLinks.value = { ...storedLinks.value, [k]: JSON.stringify(links) }
+    } catch (e: any) {
+      showToast(withServerDetail(t(`Could not save what fills “${tpl.name}”.`, `No se pudo guardar qué rellena «${tpl.name}».`), e, t('Detail:', 'Detalle:')), 'error')
+      return false
+    }
+  }
+  return true
+}
+
 const connected = computed(() => !!(phoneNumberId.value && businessAccountId.value && hasStoredToken.value))
 
 const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 placeholder:text-ink-faint2 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand'
@@ -371,6 +460,7 @@ async function save() {
       return
     }
   }
+  if (!(await saveTemplateFields())) return
 
   showToast(t('Saved', 'Guardado'))
   if (accessToken.value.trim()) hasStoredToken.value = true
@@ -545,6 +635,42 @@ async function save() {
                     {{ t('Messages sends this by WhatsApp, so until a template is chosen here it is not sent by WhatsApp at all.', 'En Mensajes se envía por WhatsApp, así que hasta que elijas aquí una plantilla no se envía por WhatsApp.') }}
                   </p>
                   <p v-if="templateBody(u.name.value, u.lang.value)" class="line-clamp-2 text-[12.5px] leading-snug text-ink-500">“{{ templateBody(u.name.value, u.lang.value) }}”</p>
+                  <template v-if="fillsFromAppointment(u) && chosenTemplate(u)">
+                    <SettingsWhatsAppTemplateFields
+                      :name="chosenTemplate(u)!.name"
+                      :language="chosenTemplate(u)!.language"
+                      :body-text="chosenTemplate(u)!.bodyText"
+                      :model-value="fieldsModel(chosenTemplate(u)!)"
+                      @update:model-value="setFields(chosenTemplate(u)!, $event)"
+                    />
+                    <!-- Made as separate templates per language: say which are the
+                    same message, so each patient gets theirs. -->
+                    <div v-if="otherLanguageTemplates(u).length" class="flex flex-col gap-1.5" data-cy="whatsapp-template-languages">
+                      <span class="text-[12.5px] font-semibold text-ink-700">{{ t('The same message in other languages', 'El mismo mensaje en otros idiomas') }}</span>
+                      <span class="text-[12px] leading-snug text-ink-muted">{{ t('A patient whose language this template is not in gets the one ticked for their language.', 'Un paciente cuyo idioma no tiene esta plantilla recibe la marcada para su idioma.') }}</span>
+                      <label v-for="tpl in otherLanguageTemplates(u)" :key="tpl.name + tpl.language" class="flex items-center gap-2 text-[13px] text-ink-900">
+                        <input
+                          type="checkbox"
+                          class="h-4 w-4 accent-brand"
+                          :checked="isLinked(u, tpl)"
+                          :data-link-template="`${tpl.name}.${tpl.language}`"
+                          data-cy="whatsapp-template-language-link"
+                          @change="toggleLink(u, tpl, ($event.target as HTMLInputElement).checked)"
+                        />
+                        <span class="font-mono">{{ tpl.name }}</span>
+                        <span class="text-ink-muted">· {{ tpl.language }}</span>
+                      </label>
+                      <SettingsWhatsAppTemplateFields
+                        v-for="linked in linkedTemplates(u)"
+                        :key="`fields-${linked.name}.${linked.language}`"
+                        :name="linked.name"
+                        :language="linked.language"
+                        :body-text="linked.bodyText"
+                        :model-value="fieldsModel(linked)"
+                        @update:model-value="setFields(linked, $event)"
+                      />
+                    </div>
+                  </template>
                   <p v-if="chosenInReview(u)" class="text-[12.5px] font-semibold leading-snug text-warning-text" data-cy="whatsapp-use-in-review">
                     {{ t(`This template is not approved at Meta right now (${reviewLabel(chosenInReview(u)!.status)}), so this message may not be sent until it is.`, `Esta plantilla no está aprobada en Meta ahora mismo (${reviewLabel(chosenInReview(u)!.status)}), así que puede que este mensaje no se envíe hasta que lo esté.`) }}
                   </p>

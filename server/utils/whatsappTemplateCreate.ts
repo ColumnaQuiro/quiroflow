@@ -15,8 +15,9 @@ import {
   templateMediaPath,
   type Bilingual,
   type TemplateDraft,
+  withClinicChoices,
 } from '~/utils/whatsappTemplateDraft'
-import { saveTemplateSendValues } from '~/server/utils/whatsappTemplateFill'
+import { saveTemplateSendValues, templateSendValues } from '~/server/utils/whatsappTemplateFill'
 import { withMessagingTokens } from '~/server/utils/accountSecrets'
 import { templateMediaFile } from '~/server/utils/whatsappTemplateMedia'
 import { isOwnForm, saveTemplateForm } from '~/server/utils/whatsappTemplateForms'
@@ -295,7 +296,10 @@ export async function editWhatsAppTemplate(
     throw err
   }
   await saveTemplateForm(supabase, accountId, existing.name, existing.language, draftFormId(draft))
-  await saveTemplateSendValues(supabase, accountId, existing.name, existing.language, sendValuesFromDraft(draft))
+  // The same template, changed: what the clinic said each blank carries and
+  // which templates are its other languages stay (Settings > WhatsApp).
+  const clinicChoices = await templateSendValues(supabase, accountId, existing.name, existing.language).catch(() => null)
+  await saveTemplateSendValues(supabase, accountId, existing.name, existing.language, withClinicChoices(sendValuesFromDraft(draft), clinicChoices))
 
   const headerMedia = kept && isMediaHeader(draft.header) ? { type: draft.header, storage_path: kept.storagePath, filename: safeFileName(file!.filename) } : null
   await moveAutomationSteps(supabase, accountId, existing, draft, previous?.path ?? null, headerMedia)

@@ -8,6 +8,7 @@ import { clinicOpenAt } from '~/utils/receptionistAutoReply'
 import { clinicDateOf, DEFAULT_CLINIC_TIMEZONE } from '~/utils/clinicClock'
 import type { BusinessHours } from '~/utils/businessHours'
 import {
+  EARLIER_VISIT_MAX_OFFERS,
   EARLIER_VISIT_MIN_NOTICE_HOURS,
   EARLIER_VISIT_TEMPLATE,
   earlierOfferExpiresAt,
@@ -67,8 +68,8 @@ export async function sweepEarlierVisitOffers(event: H3Event, service: any, orig
   let lapsed = 0
   let offered = 0
   try {
-    // Unanswered: back to waiting, so the time can go to somebody else and
-    // they can be offered another one -- tomorrow at the earliest.
+    // Unanswered: back to waiting, so the time can go to somebody else. With
+    // EARLIER_VISIT_MAX_OFFERS at 1 that was their offer: nothing more is sent.
     const { data: gone } = await service
       .from('earlier_visit_offers')
       .update({ status: 'waiting', ...CLEARED, updated_at: now.toISOString() })
@@ -114,16 +115,20 @@ async function offerEarlierTime(service: any, origin: string, row: OfferRow, now
   // Just booked or moved: they have only now said which day suits them.
   if (!visitSettled(row.visit_changed_at, now)) return false
 
-  // Their other first visits, if they have booked more than one: one offer
-  // a day to the person, and a "no" to one is a no to all of them.
+  // Their other first visits, if they have booked more than one: the offers
+  // count against the person, and a "no" to one is a no to all of them.
   const { data: siblings } = await service
     .from('earlier_visit_offers')
-    .select('status, last_offered_at, appointments!inner(patient_id)')
+    .select('status, offers_made, last_offered_at, appointments!inner(patient_id)')
     .eq('account_id', row.account_id)
     .eq('appointments.patient_id', appt.patient_id)
     .neq('id', row.id)
   const turn = patientOfferTurn(
-    ((siblings ?? []) as { status: string; last_offered_at: string | null }[]).map((s) => ({ status: s.status, lastOfferedDay: s.last_offered_at ? clinicDateOf(new Date(s.last_offered_at), timeZone) : null })),
+    ((siblings ?? []) as { status: string; offers_made: number; last_offered_at: string | null }[]).map((s) => ({
+      status: s.status,
+      offersMade: s.offers_made,
+      lastOfferedDay: s.last_offered_at ? clinicDateOf(new Date(s.last_offered_at), timeZone) : null,
+    })),
     today,
   )
   if (turn === 'declined') {
@@ -189,10 +194,12 @@ async function offerEarlierTime(service: any, origin: string, row: OfferRow, now
   })
   if (problems.length > 0) {
     // Not sent: the time is not held for somebody who never heard of it. The
-    // attempt still counts towards the day and the cap, so a template Meta
-    // has not approved yet is tried once a day, not every quarter of an hour.
+    // attempt still counts towards the day, so a template Meta has not
+    // approved yet is tried once a day, not every quarter of an hour -- but
+    // not towards the cap: with one offer each, a send that failed would
+    // otherwise spend the only one on a message they never got.
     console.error(`[earlier-visit] offer for ${row.id} not sent: ${problems.join(' | ')}`)
-    await service.from('earlier_visit_offers').update({ status: 'waiting', ...CLEARED }).eq('id', row.id).eq('status', 'offered')
+    await service.from('earlier_visit_offers').update({ status: 'waiting', ...CLEARED, offers_made: row.offers_made }).eq('id', row.id).eq('status', 'offered')
     return false
   }
   return true
@@ -365,10 +372,10 @@ export async function loadEarlierVisitFacts(
   service: any,
   accountId: string,
   patientId: string,
-): Promise<{ status: 'waiting' | 'offered'; visitAt: string; offeredAt: string | null; expiresAt: string | null; lastOfferedAt: string | null } | null> {
+): Promise<{ status: 'waiting' | 'offered'; visitAt: string; offeredAt: string | null; expiresAt: string | null; lastOfferedAt: string | null; offersLeft: boolean } | null> {
   const { data } = await service
     .from('earlier_visit_offers')
-    .select('status, offered_starts_at, offer_expires_at, last_offered_at, appointments!inner(patient_id, starts_at)')
+    .select('status, offers_made, offered_starts_at, offer_expires_at, last_offered_at, appointments!inner(patient_id, starts_at)')
     .eq('account_id', accountId)
     .eq('appointments.patient_id', patientId)
     .in('status', ['waiting', 'offered'])
@@ -380,7 +387,7 @@ export async function loadEarlierVisitFacts(
   const appt = data.appointments as { starts_at: string } | null
   if (!appt) return null
   const offered = data.status === 'offered' && data.offer_expires_at && new Date(data.offer_expires_at).getTime() > Date.now()
-  return { status: offered ? 'offered' : 'waiting', visitAt: appt.starts_at, offeredAt: offered ? data.offered_starts_at : null, expiresAt: offered ? data.offer_expires_at : null, lastOfferedAt: data.last_offered_at ?? null }
+  return { status: offered ? 'offered' : 'waiting', visitAt: appt.starts_at, offeredAt: offered ? data.offered_starts_at : null, expiresAt: offered ? data.offer_expires_at : null, lastOfferedAt: data.last_offered_at ?? null, offersLeft: (data.offers_made ?? 0) < EARLIER_VISIT_MAX_OFFERS }
 }
 
 /** They told the receptionist they do not want earlier times offered. True when there was something to stop. */

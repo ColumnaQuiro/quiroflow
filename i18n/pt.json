@@ -12180,6 +12180,7 @@
   "Holidays, a practitioner’s own hours and other clinics are set later, in Settings.": "Os feriados, o horário próprio de cada profissional e outras clínicas configuram-se depois, nas Definições.",
   "Patients book only when you are open": "Os pacientes só marcam quando está aberto",
   "The booking page offers each practitioner within these hours unless they have hours of their own, and closed days never show a slot.": "A página de marcações oferece cada profissional dentro deste horário, salvo se tiver um horário próprio, e um dia fechado nunca mostra vagas.",
-  "A page where patients book themselves, only in the slots and types you allow. It needs opening hours and an appointment type offered online.": "Uma página onde os pacientes marcam sozinhos, apenas nos horários e tipos que permitir. Precisa de um horário de funcionamento e de um tipo de marcação disponível online."
+  "A page where patients book themselves, only in the slots and types you allow. It needs opening hours and an appointment type offered online.": "Uma página onde os pacientes marcam sozinhos, apenas nos horários e tipos que permitir. Precisa de um horário de funcionamento e de um tipo de marcação disponível online.",
+  "Already offered": "Já lhe foi oferecido"
  }
 }

@@ -369,7 +369,10 @@ export async function downloadReportPdf(root: HTMLElement, meta: ReportPdfMeta) 
     p.drawText(n, { x: PAGE_W - MARGIN - regular.widthOfTextAtSize(n, 7.5), y: MARGIN, size: 7.5, font: regular, color: color(FAINT) })
   })
 
-  const bytes = await doc.save()
+  // pdf-lib types save() as a plain Uint8Array, which TypeScript 5.9 reads as
+  // possibly backed by a SharedArrayBuffer and so not a BlobPart. It is a
+  // fresh ArrayBuffer of its own.
+  const bytes = (await doc.save()) as Uint8Array<ArrayBuffer>
   const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }))
   const a = document.createElement('a')
   a.href = url

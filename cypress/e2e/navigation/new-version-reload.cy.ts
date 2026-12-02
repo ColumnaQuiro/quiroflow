@@ -39,11 +39,11 @@ describe('A new release while the tab is open', () => {
   })
 
   it('stays quiet while the tab is on the live build', () => {
+    // The server's own latest.json, not a stub: it is written by the build the
+    // page is running, so its id is the tab's. (This used to stub one with the
+    // id read from window.__NUXT__, which Nuxt 4 removes after hydration.)
+    cy.intercept('GET', LATEST).as('latest')
     openDashboard()
-    cy.window().then((win) => {
-      const buildId = (win as any).__NUXT__.config.app.buildId
-      cy.intercept('GET', LATEST, { id: buildId, timestamp: Date.now() }).as('latest')
-    })
 
     returnToTab()
     cy.wait('@latest')

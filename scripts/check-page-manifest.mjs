@@ -2,7 +2,7 @@
 // Fails if a page is missing from the client build manifest. Run after a build.
 //
 // The server decides what to modulepreload by looking each rendered
-// component's source path up in .nuxt/dist/server/client.manifest.mjs. A page
+// component's source path up in the build's client.manifest.mjs. A page
 // with no key there gets a modulepreload for the entry alone, and its own code
 // is fetched only once the entry has run -- a round trip on every full load,
 // with nothing failing and nothing on screen to say so. A lazily loaded child
@@ -10,14 +10,21 @@
 // pageChunkFacade in nuxt.config.ts); the booking page (#978) and the patient
 // record both shipped like that.
 
-import { existsSync, readdirSync } from 'node:fs'
+import { existsSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
-const manifestFile = join(root, '.nuxt/dist/server/client.manifest.mjs')
-if (!existsSync(manifestFile)) {
-  console.error(`No client manifest at ${relative(root, manifestFile)}: run the build first.`)
+// Nuxt 4 builds into node_modules/.cache/nuxt/.nuxt whenever .nuxt already
+// exists -- which it does after `npm ci`, whose postinstall runs `nuxt
+// prepare` -- so the generated types and the build no longer overwrite each
+// other. Into .nuxt only when it did not. The newer of the two is this build.
+const manifestFile = ['node_modules/.cache/nuxt/.nuxt', '.nuxt']
+  .map((dir) => join(root, dir, 'dist/server/client.manifest.mjs'))
+  .filter((file) => existsSync(file))
+  .sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)[0]
+if (!manifestFile) {
+  console.error('No client manifest in node_modules/.cache/nuxt/.nuxt/dist/server or .nuxt/dist/server: run the build first.')
   process.exit(1)
 }
 const { default: manifest } = await import(pathToFileURL(manifestFile).href)

@@ -9,7 +9,8 @@ import { defineConfig } from 'vitest/config'
 // .github/workflows/receptionist-evals.yml on every pull request that
 // touches the receptionist.
 export default defineConfig({
-  esbuild: { tsconfigRaw: '{}' },
+  // Not reading tsconfig.json, for the reason vitest.config.ts gives.
+  oxc: { tsconfig: false } as Record<string, unknown>,
   resolve: {
     alias: {
       '~': fileURLToPath(new URL('.', import.meta.url)),

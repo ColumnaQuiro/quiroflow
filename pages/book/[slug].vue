@@ -1334,7 +1334,7 @@ function monthOf(dateKey: string) {
 // Runs during setup on the server and again, from the payload, during
 // hydration -- so the HTML and the first client render agree on every phase
 // and selection. Anything that needs `window` is in onMounted below.
-function applyBooking(payload: BookingPayload | null) {
+function applyBooking(payload: BookingPayload | null | undefined) {
   if (!payload || payload.status !== 'ok') {
     phase.value = 'not_found'
     return

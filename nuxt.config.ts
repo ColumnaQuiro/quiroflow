@@ -103,7 +103,10 @@ export default defineNuxtConfig({
       ],
       link: [
         { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
-        { rel: 'alternate icon', href: '/favicon.ico' },
+        // unhead 3 types `rel` as a closed list without the two-word form,
+        // which is still what tells a browser that cannot use the SVG to
+        // fall back to this one.
+        { rel: 'alternate icon' as 'icon', href: '/favicon.ico' },
         // The body face, fetched alongside the stylesheet instead of after it
         // (the browser only discovers an @font-face file once the CSS has
         // parsed and some text needs it). Declared in assets/css/theme.css;
@@ -245,6 +248,12 @@ export default defineNuxtConfig({
   // more often than this hourly default, and when the tab regains focus --
   // so Nuxt's own poll would only repeat it.
   experimental: { checkOutdatedBuildInterval: false },
+  // Nuxt 4 turns noUncheckedIndexedAccess on in the tsconfig it generates.
+  // Nuxt 3 had it off, and switching it on reports ~700 `arr[i]` /
+  // `record[key]` reads across 229 files as possibly undefined. Kept off so
+  // the framework upgrade stays reviewable; turning it on is its own change.
+  // mobile/nuxt.config.ts says the same, since it type-checks the shared code.
+  typescript: { tsConfig: { compilerOptions: { noUncheckedIndexedAccess: false } } },
   supabase: {
     redirectOptions: {
       login: '/login',
@@ -601,16 +610,6 @@ export default defineNuxtConfig({
     },
     server: {
       allowedHosts: ['.localtest.me'],
-      // `nuxt dev` writes Nitro's dev bundle to .nuxt/dev/index.mjs with every
-      // private runtimeConfig value inlined, and Vite would serve it to anyone
-      // who can reach the dev server at /_nuxt/@fs/<path>/.nuxt/dev/index.mjs
-      // (GHSA-648h-gw55-m2g7, fixed only in Nuxt 4.6.3). Harmless on the
-      // default localhost bind; not once someone runs `nuxt dev --host` to try
-      // a real phone on the LAN. Setting `deny` replaces Vite's default list,
-      // so the first four entries are those defaults, kept.
-      fs: {
-        deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/.nuxt/dev/**'],
-      },
       watch: {
         ignored: ['**/mobile/**', '**/.claude/worktrees/**', '**/cypress/screenshots/**', '**/cypress/videos/**', '**/cypress/downloads/**'],
       },

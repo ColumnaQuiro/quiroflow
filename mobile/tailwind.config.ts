@@ -10,9 +10,16 @@ import { tokens, touchVariant } from '../tailwind.tokens'
 // the root config gained a plugin.
 //
 // The app's own shapes on top of them (the three-planes look, see
-// assets/css/main.css): rounder corners and cards that lift with a soft
-// shadow instead of sitting flat on a hairline. Only the app compiles this
-// config, so the shared components change shape here and nowhere else.
+// assets/css/main.css): cards that lift with a soft shadow instead of sitting
+// flat on a hairline. Only the app compiles this config, so the shared
+// components change shape here and nowhere else.
+//
+// The corners are the web's (tailwind.tokens: card 11, ctl 8, ctlSm 7, pill
+// 20). The app had its own, about twice as round (20/14/11/999), until
+// 2 Dec 2026: a calendar visit is a 22-36px tile drawn with rounded-ctl, and
+// 14px corners on that made every visit a pill -- names cut at both ends and
+// no reading of where a visit starts and stops. Bottom sheets keep their
+// larger top edge (rounded-t-[22px], main.css's plane), as iOS draws them.
 const extend = tokens.theme.extend
 export default <Partial<Config>>{
   ...tokens,
@@ -20,13 +27,6 @@ export default <Partial<Config>>{
     ...tokens.theme,
     extend: {
       ...extend,
-      borderRadius: {
-        ...extend.borderRadius,
-        card: '20px',
-        ctl: '14px',
-        ctlSm: '11px',
-        pill: '999px',
-      },
       boxShadow: {
         ...extend.boxShadow,
         card: '0 1px 2px rgba(20,21,43,.04), 0 6px 18px rgba(20,21,43,.05)',

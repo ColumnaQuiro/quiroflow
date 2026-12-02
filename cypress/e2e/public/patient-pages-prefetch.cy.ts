@@ -1,4 +1,4 @@
-// plugins/patient-page-prefetch.server.ts -- the pages a patient opens from a
+// server/plugins/patientPagePrefetch.ts -- the pages a patient opens from a
 // link must not tell their phone to prefetch the staff app. Read from the
 // server-rendered HTML, which is where the hints are, so no clinic is needed:
 // an unknown slug or token renders the same shell.

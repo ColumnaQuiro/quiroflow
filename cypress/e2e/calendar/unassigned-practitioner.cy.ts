@@ -9,6 +9,8 @@
 // from toISOString() like a date input would be: the grid ranges from *local*
 // midnight, so a UTC-derived "today" lands on the wrong day either side of
 // the dateline.
+import { choosePractitioner } from '../../support/calendar'
+
 function todayAtNoonLocal() {
   const d = new Date()
   d.setHours(12, 0, 0, 0)
@@ -71,7 +73,7 @@ describe('Appointments with no practitioner', () => {
 
         // The point of all of the above: it lands on the practitioner's own
         // tab, which is the only place this calendar can show it.
-        cy.get('[data-testid="practitioner-tab"]').should('have.length', 1).and('contain.text', 'Dana Practitioner').and('have.class', 'bg-brand')
+        cy.get('[data-cy=practitioner-picker]').should('contain.text', 'Dana Practitioner')
         cy.contains('Alice Anderson').should('be.visible')
       })
     })
@@ -94,8 +96,8 @@ describe('Appointments with no practitioner', () => {
         cy.login(account.email, account.password)
         cy.visit('/calendar')
         cy.contains('select', 'Work week').select('day')
-        cy.get('[data-testid=practitioner-tab-all]').click()
-        cy.get('[data-testid=practitioner-tab-all]').should('have.attr', 'aria-pressed', 'true')
+        choosePractitioner('all')
+        cy.get('[data-cy=practitioner-picker]').should('contain.text', 'Whole clinic')
 
         cy.clickUntil('[data-cy=new-appointment]', '[data-cy=create-patient-search]')
         cy.get('[data-cy=create-sheet]').within(() => {
@@ -134,7 +136,7 @@ describe('Appointments with no practitioner', () => {
         cy.login(account.email, account.password)
         cy.visit('/calendar')
         cy.contains('select', 'Work week').select('day')
-        cy.get('[data-testid=practitioner-tab-all]').click()
+        choosePractitioner('all')
 
         cy.clickUntil('[data-cy=new-appointment]', '[data-cy=create-patient-search]')
         cy.get('[data-cy=create-sheet]').within(() => {
@@ -146,7 +148,7 @@ describe('Appointments with no practitioner', () => {
         })
         cy.get('[data-cy=create-sheet]').should('not.exist')
 
-        cy.get('[data-testid="practitioner-tab-unassigned"]').click()
+        choosePractitioner('unassigned')
         cy.contains('Nadia Nobody').should('be.visible')
       })
     })
@@ -179,10 +181,10 @@ describe('Appointments with no practitioner', () => {
 
         // The calendar opens on the first practitioner's tab, where this
         // appointment correctly does not belong.
-        cy.get('[data-testid="practitioner-tab"]').should('have.length', 1).and('contain.text', 'Dana Practitioner').and('have.class', 'bg-brand')
+        cy.get('[data-cy=practitioner-picker]').should('contain.text', 'Dana Practitioner')
         cy.contains('Mona Orphan').should('not.exist')
 
-        cy.get('[data-testid="practitioner-tab-unassigned"]').click()
+        choosePractitioner('unassigned')
         cy.contains('Mona Orphan').should('be.visible')
       })
     })

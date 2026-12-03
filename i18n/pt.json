@@ -1838,6 +1838,7 @@
   "This settles {0} without collecting the {1} still owed on it.": "Isto salda {0} sem cobrar os {1} que ainda faltam.",
   "Write off {0}": "Perdoar {0}",
   "Write off {0}…": "Perdoar {0}…",
+  "Whose agenda: {0}": "Agenda de: {0}",
   "Already recorded in QuiroFlow, so skipped: {0} invoices for visits charged here, {1} payments taken here.": "Já registados no QuiroFlow, por isso omitidos: {0} faturas de consultas cobradas aqui, {1} pagamentos recebidos aqui.",
   "{0} {1} already sold through QuiroFlow not imported again: the QuiroFlow sale stays as it is.": "{0} {1|bono=pack|bonos=packs} já {1|bono=vendido|bonos=vendidos} no QuiroFlow não {1|bono=é importado|bonos=são importados} outra vez: a venda do QuiroFlow fica como está."
  },

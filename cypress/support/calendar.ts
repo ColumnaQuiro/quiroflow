@@ -109,8 +109,31 @@ export function chooseFromCalendarMore(item: string, until: string, attempt = 0)
   })
 }
 
+/**
+ * Whose agenda the calendar shows is a drop-down in the toolbar
+ * (CalendarPractitionerPicker): open it, pick, and it closes. clickUntil
+ * because the first press after a visit can land before hydration.
+ */
+function openPractitionerPicker() {
+  cy.clickUntil('[data-cy=practitioner-picker]', '[data-cy=practitioner-picker-menu]')
+}
+export function choosePractitioner(who: 'all' | 'unassigned' | string) {
+  openPractitionerPicker()
+  if (who === 'all') cy.get('[data-testid=practitioner-tab-all]').click()
+  else if (who === 'unassigned') cy.get('[data-testid=practitioner-tab-unassigned]').click()
+  else cy.contains('[data-testid=practitioner-tab]', who).click()
+  cy.get('[data-cy=practitioner-picker-menu]').should('not.exist')
+}
+/** The team has loaded once the picker lists this practitioner; leaves it closed. */
+export function waitForPractitioner(name: string = SEEDED_PRACTITIONER) {
+  openPractitionerPicker()
+  cy.contains('[data-testid=practitioner-tab]', name).should('be.visible')
+  cy.get('[data-cy=practitioner-picker]').click()
+  cy.get('[data-cy=practitioner-picker-menu]').should('not.exist')
+}
+
 export function openNewAppointmentPanel(practitionerName: string = SEEDED_PRACTITIONER) {
-  cy.get('[data-testid="practitioner-tabs"]').contains('button', practitionerName).should('be.visible')
+  waitForPractitioner(practitionerName)
   // First click after a fresh visit can still race Vue hydration -- that is a
   // separate problem from the data above, and both have to be past before the
   // panel is usable. Not clickUntil: the panel is lazy-loaded, so under CI

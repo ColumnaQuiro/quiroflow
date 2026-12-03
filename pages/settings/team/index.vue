@@ -362,7 +362,7 @@ onMounted(() => {
           <section aria-labelledby="h-members" class="overflow-hidden rounded-card border border-line bg-surface">
             <h2 id="h-members" class="px-[18px] pt-[18px] text-[16px] font-semibold text-ink-900">{{ t('Team', 'Equipo') }}</h2>
             <div class="flex flex-wrap items-center gap-2 px-[18px] pb-2.5 pt-3.5">
-              <input v-model="search" type="search" data-cy="team-search" :aria-label="t('Search the team', 'Buscar en el equipo')" :placeholder="t('Search by name', 'Buscar por nombre')" class="h-9 touch:h-11 min-w-[200px] flex-1 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-brand focus:outline-none" />
+              <input v-model="search" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" data-cy="team-search" :aria-label="t('Search the team', 'Buscar en el equipo')" :placeholder="t('Search by name', 'Buscar por nombre')" class="h-9 touch:h-11 min-w-[200px] flex-1 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-brand focus:outline-none" />
               <button
                 v-for="f in [
                   { key: 'all', label: t(`All · ${active.length}`, `Todos · ${active.length}`) },

@@ -91,6 +91,10 @@ watch(search, () => {
       <input
         v-model="search"
         type="search"
+        autocomplete="off"
+        name="search"
+        data-1p-ignore
+        data-lpignore="true"
         :placeholder="t('Search patients…', 'Buscar pacientes…')"
         class="w-full rounded-ctl border border-line-control bg-surface-page px-3 py-2 text-[14px] text-ink-700 focus:border-brand focus:outline-none"
       />

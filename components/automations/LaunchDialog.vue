@@ -59,7 +59,7 @@ async function launch() {
     <p class="text-[14px] leading-relaxed text-ink-500">{{ t('They enter the first step right now, as if the trigger had happened.', 'Entra ahora mismo al primer paso, como si hubiera pasado el disparador.') }}</p>
     <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
       {{ t('Patient', 'Paciente') }}
-      <input v-model="query" :class="FIELD" :placeholder="t('Search by name', 'Buscar por nombre')" data-test="launch-search" />
+      <input type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" v-model="query" :class="FIELD" :placeholder="t('Search by name', 'Buscar por nombre')" data-test="launch-search" />
     </label>
     <ul v-if="results.length && !chosen" class="max-h-48 overflow-y-auto rounded-ctl border border-line">
       <li v-for="p in results" :key="p.id">

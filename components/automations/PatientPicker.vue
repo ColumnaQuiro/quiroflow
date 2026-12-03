@@ -70,6 +70,10 @@ function remove(id: string) {
       <input
         v-model="query"
         type="search"
+        autocomplete="off"
+        name="search"
+        data-1p-ignore
+        data-lpignore="true"
         :class="FIELD"
         :disabled="full"
         :placeholder="t('Search a patient to add…', 'Busca un paciente para añadir…')"

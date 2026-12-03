@@ -346,6 +346,10 @@ const emptyState = computed(() => {
             <input
               v-model="search"
               type="search"
+              autocomplete="off"
+              name="search"
+              data-1p-ignore
+              data-lpignore="true"
               data-cy="billing-search"
               :placeholder="t('Patient or receipt number', 'Paciente o número de recibo')"
               class="h-8 w-full rounded-ctl border border-line-control bg-surface pl-8 pr-2.5 text-[13px] text-ink-900 placeholder:text-ink-faint focus:border-brand focus:shadow-focus focus:outline-none touch:h-11"

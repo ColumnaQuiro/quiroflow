@@ -265,6 +265,10 @@ async function sharePdf(r: FacturaRow) {
       <input
         v-model="search"
         type="search"
+        autocomplete="off"
+        name="search"
+        data-1p-ignore
+        data-lpignore="true"
         :placeholder="t('Number, name, NIF…', 'Número, nombre, NIF…')"
         class="mt-2 h-11 w-full rounded-ctl border border-line-control bg-surface px-3 text-[15px] text-ink-900 focus:border-brand focus:outline-none"
         data-cy="report-facturas-search"

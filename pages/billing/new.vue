@@ -175,7 +175,11 @@ const fieldId = useId()
           <label :for="`${fieldId}-patientQuery`" class="block text-[12.5px] font-normal text-ink-500">{{ t('Patient', 'Paciente') }}</label>
           <input :id="`${fieldId}-patientQuery`"
             v-model="patientQuery"
-            type="text"
+            type="search"
+            autocomplete="off"
+            name="search"
+            data-1p-ignore
+            data-lpignore="true"
             :placeholder="selectedPatientLabel || t('Search patients…', 'Buscar pacientes…')"
             class="mt-1 h-9 w-full rounded-ctl border border-line-control bg-surface px-3 text-[13px] text-ink-900 placeholder:text-ink-faint2 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand touch:h-11"
           />

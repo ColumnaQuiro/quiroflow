@@ -127,7 +127,7 @@ const select = 'h-9 rounded-ctl border border-line-control bg-surface px-2.5 tex
 
     <div class="flex-1 overflow-y-auto bg-surface-page px-4 pb-10 pt-[18px] sm:px-6" data-cy="communications-log" :data-ready="loading ? undefined : 'true'">
       <div class="flex flex-wrap items-center gap-2">
-        <input v-model="search" type="search" :placeholder="t('Search by name, recipient or message', 'Buscar por nombre, destinatario o mensaje')" :class="[select, 'w-full sm:w-72']" data-cy="comms-search" />
+        <input v-model="search" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" :placeholder="t('Search by name, recipient or message', 'Buscar por nombre, destinatario o mensaje')" :class="[select, 'w-full sm:w-72']" data-cy="comms-search" />
         <ReportsDateRangeSelect v-model="range" />
         <select v-model="channel" :class="select" :aria-label="t('Channel', 'Canal')" data-cy="comms-channel">
           <option value="">{{ t('All channels', 'Todos los canales') }}</option>

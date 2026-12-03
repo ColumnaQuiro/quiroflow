@@ -197,7 +197,10 @@ useFocusTrap(panel, () => emit('close'))
         <input
           ref="inputRef"
           v-model="query"
-          type="text"
+          type="search"
+          name="search"
+          data-1p-ignore
+          data-lpignore="true"
           role="combobox"
           aria-autocomplete="list"
           aria-expanded="true"

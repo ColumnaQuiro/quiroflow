@@ -227,7 +227,11 @@ async function remove(link: Link) {
       <div v-else class="relative">
         <input
           v-model="search"
-          type="text"
+          type="search"
+          autocomplete="off"
+          name="search"
+          data-1p-ignore
+          data-lpignore="true"
           :placeholder="t('Search patient by name…', 'Buscar paciente por nombre…')"
           class="h-9 w-full rounded-ctl border border-line-control bg-surface px-2.5 text-[13px] text-ink-700 focus:border-brand focus:outline-none touch:h-11"
           data-cy="family-search"

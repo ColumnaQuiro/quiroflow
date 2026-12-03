@@ -32,6 +32,11 @@ function pick(type: string, locked: boolean) {
   <div role="menu" :aria-label="t('Add a step', 'Añadir un paso')" class="flex max-h-[min(520px,70vh)] w-[300px] flex-col overflow-hidden rounded-card border border-line bg-surface shadow-popover" data-test="add-step-menu" @keydown.esc="emit('close')">
     <div class="border-b border-line-divider p-2">
       <input
+        type="search"
+        autocomplete="off"
+        name="search"
+        data-1p-ignore
+        data-lpignore="true"
         ref="input"
         v-model="query"
         :placeholder="t('Search for a step', 'Buscar un paso')"

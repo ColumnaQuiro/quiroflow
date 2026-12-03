@@ -398,7 +398,7 @@ const input = 'h-10 w-full rounded-ctl border border-line-control bg-surface px-
 
     <form v-if="open" class="mt-3 space-y-2.5 border-t border-line-row pt-3" data-cy="exercises-assign-form" @submit.prevent="save">
       <template v-if="!creating">
-        <input v-model="query" type="search" :class="input" :placeholder="t('Search exercises or programmes', 'Buscar ejercicios o programas')" data-cy="exercise-search" />
+        <input v-model="query" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" :class="input" :placeholder="t('Search exercises or programmes', 'Buscar ejercicios o programas')" data-cy="exercise-search" />
         <div class="max-h-[340px] overflow-y-auto rounded-ctl border border-line-control" data-cy="exercise-pick">
           <template v-for="section in [{ key: 'clinic', label: t('Your programmes', 'Tus programas'), items: clinicPrograms }, { key: 'catalog', label: t('QuiroFlow programmes', 'Programas de QuiroFlow'), items: catalogPrograms }]" :key="section.key">
             <template v-if="section.items.length">

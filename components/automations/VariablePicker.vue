@@ -120,6 +120,10 @@ onUnmounted(() => document.removeEventListener('pointerdown', onOutside, true))
         ref="search"
         v-model="own"
         type="search"
+        autocomplete="off"
+        name="search"
+        data-1p-ignore
+        data-lpignore="true"
         class="mb-1 h-9 w-full shrink-0 rounded-ctl border border-line-control bg-surface px-2.5 text-[13px] text-ink-900 focus:border-brand focus:outline-none touch:h-11"
         :placeholder="t('Search fields…', 'Buscar campo…')"
         data-test="variable-search"

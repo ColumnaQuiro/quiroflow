@@ -658,7 +658,7 @@ const fieldId = useId()
                 <button type="button" class="text-[12px] text-danger-text hover:underline" data-cy="referred-by-remove" @click="removeReferredBy">{{ t('Remove', 'Quitar') }}</button>
               </div>
               <div v-else class="relative mt-1">
-                <input data-cy="referred-by-search" v-model="referredBySearch" type="text" :placeholder="t('Search patient by name…', 'Buscar paciente por nombre…')" :class="inputClass" />
+                <input data-cy="referred-by-search" v-model="referredBySearch" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" :placeholder="t('Search patient by name…', 'Buscar paciente por nombre…')" :class="inputClass" />
                 <ul v-if="referredByResults.length > 0" class="absolute z-10 mt-1 w-full rounded-ctl border border-line bg-surface py-1 shadow-popover">
                   <li v-for="p in referredByResults" :key="p.id">
                     <button type="button" class="block w-full px-3 py-1.5 text-left text-[13px] text-ink-700 hover:bg-surface-subtle" @click="pickReferredBy(p)">
@@ -723,7 +723,7 @@ const fieldId = useId()
               <button type="button" class="text-[12px] text-danger-text hover:underline" data-cy="tutor-remove" @click="removeTutor">{{ t('Remove', 'Quitar') }}</button>
             </div>
             <div v-else class="relative mt-1">
-              <input v-model="tutorSearch" type="text" :placeholder="t('Search patient by name…', 'Buscar paciente por nombre…')" :class="inputClass" />
+              <input v-model="tutorSearch" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" :placeholder="t('Search patient by name…', 'Buscar paciente por nombre…')" :class="inputClass" />
               <ul v-if="tutorResults.length > 0" class="absolute z-10 mt-1 w-full rounded-ctl border border-line bg-surface py-1 shadow-popover">
                 <li v-for="t in tutorResults" :key="t.id">
                   <button type="button" class="block w-full px-3 py-1.5 text-left text-[13px] text-ink-700 hover:bg-surface-subtle" @click="pickTutor(t)">

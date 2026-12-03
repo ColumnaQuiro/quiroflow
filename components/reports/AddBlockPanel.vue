@@ -87,7 +87,7 @@ async function confirmRemove() {
         </button>
         <button type="button" class="h-8 flex-1 rounded-ctlSm text-ink-muted2 hover:text-ink-900 touch:h-10" data-cy="report-add-new" @click="emit('build')">{{ t('New report', 'Nuevo informe') }}</button>
       </div>
-      <input v-model="search" type="search" :placeholder="t('Search: income, retention, no-show…', 'Buscar: ingresos, retención, no presentados…')" class="h-9 w-full rounded-ctl border border-line-control bg-surface px-3 text-[13px] focus:border-brand focus:outline-none touch:h-11" />
+      <input v-model="search" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" :placeholder="t('Search: income, retention, no-show…', 'Buscar: ingresos, retención, no presentados…')" class="h-9 w-full rounded-ctl border border-line-control bg-surface px-3 text-[13px] focus:border-brand focus:outline-none touch:h-11" />
     </div>
 
     <div class="flex-1 space-y-4 overflow-y-auto p-4">

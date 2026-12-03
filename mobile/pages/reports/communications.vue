@@ -153,6 +153,10 @@ function detail(r: LogRow) {
     <input
       v-model="search"
       type="search"
+      autocomplete="off"
+      name="search"
+      data-1p-ignore
+      data-lpignore="true"
       :placeholder="t('Search by name, recipient or message', 'Buscar por nombre, destinatario o mensaje')"
       :aria-label="t('Search', 'Buscar')"
       class="h-11 w-full rounded-ctl border border-line-control bg-surface px-3 text-[15px] text-ink-900 placeholder:text-ink-faint focus:border-brand focus:outline-none"

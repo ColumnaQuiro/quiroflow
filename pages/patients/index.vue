@@ -1144,6 +1144,10 @@ function tagTone(tag: string) {
           <input
             v-model="search"
             type="search"
+            autocomplete="off"
+            name="search"
+            data-1p-ignore
+            data-lpignore="true"
             :aria-label="t('Search patients', 'Buscar pacientes')"
             :placeholder="t('Name, phone, email or ID', 'Nombre, teléfono, correo o DNI')"
             class="h-8 w-full rounded-ctl border border-line-control bg-surface pl-[30px] pr-3 text-[13px] text-ink-700 placeholder:text-ink-faint2 touch:h-11 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"

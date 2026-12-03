@@ -73,7 +73,7 @@ const MODE = 'flex items-start gap-2.5 rounded-ctl border p-3 text-left text-[13
       <div class="px-5 py-2.5">
         <label class="flex h-9 items-center gap-2 rounded-ctl border border-line-control px-3 touch:h-11">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-ink-muted" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
-          <input v-model="q" type="search" :aria-label="t('Search segment', 'Buscar segmento')" :placeholder="t('Search segment', 'Buscar segmento')" class="min-w-0 flex-1 border-0 bg-transparent text-[13px] outline-none" data-test="audience-load-search" />
+          <input v-model="q" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" :aria-label="t('Search segment', 'Buscar segmento')" :placeholder="t('Search segment', 'Buscar segmento')" class="min-w-0 flex-1 border-0 bg-transparent text-[13px] outline-none" data-test="audience-load-search" />
         </label>
       </div>
 

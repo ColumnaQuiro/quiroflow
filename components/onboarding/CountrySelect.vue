@@ -162,7 +162,11 @@ const listboxId = computed(() => `${props.id}-listbox`)
         <input
           ref="search"
           v-model="query"
-          type="text"
+          type="search"
+          autocomplete="off"
+          name="search"
+          data-1p-ignore
+          data-lpignore="true"
           role="combobox"
           aria-autocomplete="list"
           :aria-controls="listboxId"

@@ -128,6 +128,10 @@ export const tokens = {
         card: '11px',
         ctl: '8px',
         ctlSm: '7px',
+        // Every calendar tile (visits, classes, blocked time, drag and
+        // new-visit previews), day and week, web and app. Smaller than ctl so
+        // a 15-minute visit keeps its text; one token so they all match.
+        tile: '6px',
         pill: '20px',
       },
       boxShadow: {

@@ -9,7 +9,7 @@
 //
 // Pure, with no `~` imports: the app auto-imports this directory too, and in
 // its build `~` resolves to mobile/.
-import { bookingSlotsForDay, bookingWindowsFor, clinicTimeLabel, type BookingBusyRange, type OnlineBookingWindows } from './bookingSlots'
+import { bookingSlotsForDay, bookingWindowsFor, busyForType, clinicTimeLabel, type BookingBusyRange, type OnlineBookingWindows, type TypedBusyRange } from './bookingSlots'
 import { practitionerHoursAt, withDayHours, type BusinessHours, type DayHoursRow, type LocationHours } from './businessHours'
 import { DEFAULT_CLINIC_TIMEZONE, clinicDateOf, nextDate, startOfLocalDate } from './clinicClock'
 import type { PromptType } from './receptionistTypes'
@@ -43,10 +43,14 @@ export interface SlotType extends PromptType {
    * on the booking page; null or absent for any free time.
    */
   onlineWindows?: OnlineBookingWindows | null
+  /** appointment_types.places_per_slot: how many of it one practitioner takes at one start; absent for one. */
+  placesPerSlot?: number | null
 }
 
 export interface SlotAppointment extends BookingBusyRange {
   practitionerId: string | null
+  /** Its appointment type, so a type with several places a slot can join it; absent for a hold. */
+  typeId?: string | null
 }
 
 export interface SlotBlock extends BookingBusyRange {
@@ -158,7 +162,7 @@ export function receptionistSlotGroups(q: ReceptionistSlotQuery): ReceptionistAv
       .filter((p) => p.clinicIds.includes(clinic.id))
       .map((p) => ({ ...p, businessHours: withDayHours(practitionerHoursAt(clinic.id, clinic.businessHours, p.businessHours, p.locationHours), p.dayHours) }))
     if (staff.length === 0) continue
-    const busyFor = (practitionerId: string): BookingBusyRange[] => [
+    const busyFor = (practitionerId: string): TypedBusyRange[] => [
       ...q.appointments.filter((a) => a.practitionerId === practitionerId),
       ...q.blocks.filter((b) => b.practitionerId === practitionerId || (b.practitionerId === null && b.clinicId === clinic.id)),
     ]
@@ -200,7 +204,8 @@ export function receptionistSlotGroups(q: ReceptionistSlotQuery): ReceptionistAv
             clinicHours: clinic.businessHours,
             practitionerHours: p.businessHours,
             durationMinutes,
-            busy: busy.get(p.id) ?? [],
+            // A type taking several at once can join one of its own visits.
+            busy: busyForType(busy.get(p.id) ?? [], type),
             notBefore,
             notAfter: windowEnd,
             type: { windows: type.onlineWindows, practitionerId: p.id },

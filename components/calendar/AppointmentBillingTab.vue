@@ -79,6 +79,17 @@ const {
 
 onMounted(init)
 
+// Skeletons only stand in for content not yet seen. Both loads run again after
+// every payment, added service or bono session; swapping the receipt for a
+// skeleton each time collapsed the dialog and grew it back. A reload keeps
+// showing the last content until the new one replaces it.
+const summarySeen = ref(false)
+const receiptSeen = ref(false)
+watch(summaryLoading, (loading) => { if (!loading) summarySeen.value = true }, { immediate: true })
+watch(loadingInvoice, (loading) => { if (!loading) receiptSeen.value = true }, { immediate: true })
+const showSummarySkeleton = computed(() => summaryLoading.value && !summarySeen.value)
+const showReceiptSkeleton = computed(() => loadingInvoice.value && !receiptSeen.value)
+
 // An appointment type with no price of its own (the visit is billed from the
 // services added to it) would otherwise offer "Charge €0.00".
 // The rate a bono button quotes, rounded the way usePackageSession rounds
@@ -154,11 +165,19 @@ async function restoreNormalPrice(line: VisitLineItem) {
 <template>
   <div class="space-y-4 text-[13px]">
     <div class="rounded-card border border-line bg-surface-subtle p-3">
-      <div v-if="summaryLoading" class="space-y-2" aria-busy="true" :aria-label="t('Loading patient summary…', 'Cargando resumen del paciente…')">
-        <UiSkeleton class="h-4 w-40 rounded-ctlSm" />
-        <UiSkeleton class="h-4 w-56 rounded-ctlSm" />
+      <!-- Row for row the shape of what loads below (balance, membership),
+      each row the 20px line box of the real one, so nothing moves when the
+      content arrives. -->
+      <div v-if="showSummarySkeleton" class="space-y-1.5" aria-busy="true" :aria-label="t('Loading patient summary…', 'Cargando resumen del paciente…')">
+        <div class="flex h-5 items-center gap-1.5">
+          <UiSkeleton class="h-3.5 w-14 rounded-ctlSm" />
+          <UiSkeleton class="h-4 w-28 rounded-pill" />
+        </div>
+        <div class="flex h-5 items-center">
+          <UiSkeleton class="h-3.5 w-40 rounded-ctlSm" />
+        </div>
       </div>
-      <div v-else class="space-y-1.5">
+      <div v-else class="space-y-1.5" :aria-busy="summaryLoading || undefined">
         <p class="flex items-center gap-1.5">
           <span class="text-ink-muted2">{{ t('Balance:', 'Saldo:') }}</span>
           <UiBalancePill :available-cents="availableCents" :outstanding-cents="outstandingCents" />
@@ -201,10 +220,25 @@ async function restoreNormalPrice(line: VisitLineItem) {
       </div>
     </div>
 
-    <div v-if="loadingInvoice" class="space-y-2 rounded-card border border-line bg-surface p-3" aria-busy="true" :aria-label="t('Loading receipt…', 'Cargando recibo…')">
-      <UiSkeleton class="h-4 w-28 rounded-ctlSm" />
-      <UiSkeleton class="h-4 w-full rounded-ctlSm" />
-      <UiSkeleton class="ml-auto h-4 w-36 rounded-ctlSm" />
+    <!-- The receipt's own frame: number and status, one line, then Total /
+    Paid / Balance due, with the same gaps and rules as the real one. -->
+    <div v-if="showReceiptSkeleton" class="rounded-card border border-line bg-surface p-3" aria-busy="true" :aria-label="t('Loading receipt…', 'Cargando recibo…')">
+      <div class="flex h-6 items-center justify-between">
+        <UiSkeleton class="h-4 w-20 rounded-ctlSm" />
+        <div class="flex items-center gap-2">
+          <UiSkeleton class="h-4 w-12 rounded-pill" />
+          <UiSkeleton class="h-4 w-24 rounded-ctlSm" />
+        </div>
+      </div>
+      <div class="mt-2 flex h-5 items-center justify-between gap-2">
+        <UiSkeleton class="h-3.5 w-48 rounded-ctlSm" />
+        <UiSkeleton class="h-3.5 w-16 rounded-ctlSm" />
+      </div>
+      <div class="mt-2 space-y-0.5 border-t border-line-divider pt-2">
+        <div class="flex h-5 items-center justify-end"><UiSkeleton class="h-3.5 w-24 rounded-ctlSm" /></div>
+        <div class="flex h-5 items-center justify-end"><UiSkeleton class="h-3.5 w-24 rounded-ctlSm" /></div>
+        <div class="flex h-5 items-center justify-end"><UiSkeleton class="h-3.5 w-32 rounded-ctlSm" /></div>
+      </div>
     </div>
     <p v-else-if="!invoice && appointmentIsUpcoming" class="text-ink-faint">
       {{ t("This appointment hasn't happened yet. To charge it ahead, use “Charge ahead” on the Checkout tab.", 'Esta cita todavía no ha ocurrido. Para cobrarla por adelantado, usa «Cobrar por adelantado» en la pestaña Salida.') }}

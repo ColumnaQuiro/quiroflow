@@ -135,6 +135,8 @@ export interface OfferedType extends PromptType {
   practitionerIds?: string[]
   /** appointment_types.online_booking_windows: the only times it is offered online; null for any free time. */
   onlineWindows?: OnlineBookingWindows | null
+  /** appointment_types.places_per_slot, only when above one: how many it takes at one start. */
+  placesPerSlot?: number
 }
 
 /**
@@ -257,7 +259,7 @@ export async function loadPackagePrices(supabase: SupabaseClient<Database>, acco
 export function readAccountTypes(supabase: SupabaseClient<Database>, accountId: string) {
   return supabase
     .from('appointment_types')
-    .select('id, name, duration_minutes, archived_at, sort_order, stage, online_bookable_by, for_minors, for_referrals, default_price_cents, practitioner_ids, online_booking_windows')
+    .select('id, name, duration_minutes, archived_at, sort_order, stage, online_bookable_by, for_minors, for_referrals, default_price_cents, practitioner_ids, online_booking_windows, places_per_slot')
     .eq('account_id', accountId)
 }
 
@@ -508,7 +510,7 @@ export async function loadBookedVisits(
   const todayStart = await clinicTodayStart(supabase, accountId)
   const { data, error } = await supabase
     .from('appointments')
-    .select('id, starts_at, practitioner_id, appointment_types(id, name, duration_minutes, stage, online_bookable_by, for_minors, for_referrals, default_price_cents, practitioner_ids, online_booking_windows)')
+    .select('id, starts_at, practitioner_id, appointment_types(id, name, duration_minutes, stage, online_bookable_by, for_minors, for_referrals, default_price_cents, practitioner_ids, online_booking_windows, places_per_slot)')
     .eq('account_id', accountId)
     .eq('patient_id', patientId)
     .eq('status', 'booked')
@@ -642,7 +644,7 @@ export function uniqueTypes(...lists: OfferedType[][]): OfferedType[] {
   return [...seen.values()]
 }
 
-export function toOfferedType(type: { id: string; name: string; duration_minutes: number; stage?: string | null; online_bookable_by?: string | null; for_minors?: boolean | null; for_referrals?: boolean | null; default_price_cents?: number | null; practitioner_ids?: string[] | null; online_booking_windows?: unknown }): OfferedType {
+export function toOfferedType(type: { id: string; name: string; duration_minutes: number; stage?: string | null; online_bookable_by?: string | null; for_minors?: boolean | null; for_referrals?: boolean | null; default_price_cents?: number | null; practitioner_ids?: string[] | null; online_booking_windows?: unknown; places_per_slot?: number | null }): OfferedType {
   return {
     id: type.id,
     name: type.name,
@@ -655,6 +657,7 @@ export function toOfferedType(type: { id: string; name: string; duration_minutes
     practitionerIds: type.practitioner_ids ?? [],
     // Only where it has them: a type with none must compare equal to what it was.
     ...(type.online_booking_windows ? { onlineWindows: type.online_booking_windows as OnlineBookingWindows } : {}),
+    ...((type.places_per_slot ?? 1) > 1 ? { placesPerSlot: type.places_per_slot! } : {}),
   }
 }
 
@@ -788,7 +791,7 @@ export async function loadReceptionistCalendar(
       readAll((range) =>
         supabase
           .from('appointments')
-          .select('id, practitioner_id, starts_at, ends_at')
+          .select('id, practitioner_id, appointment_type_id, starts_at, ends_at')
           .eq('account_id', accountId)
           .is('deleted_at', null)
           .neq('status', 'cancelled')
@@ -844,7 +847,7 @@ export async function loadReceptionistCalendar(
       })),
       types,
       appointments: [
-        ...appointments.map((a) => ({ practitionerId: a.practitioner_id, starts_at: a.starts_at, ends_at: a.ends_at })),
+        ...appointments.map((a) => ({ practitionerId: a.practitioner_id, typeId: a.appointment_type_id, starts_at: a.starts_at, ends_at: a.ends_at })),
         ...held.flatMap((h) => practitioners.map((p) => ({ practitionerId: p.id, starts_at: h.starts_at, ends_at: h.ends_at }))),
       ],
       blocks: blocks.map((b): SlotBlock => ({ clinicId: b.clinic_id, practitionerId: b.practitioner_id, starts_at: b.starts_at, ends_at: b.ends_at })),

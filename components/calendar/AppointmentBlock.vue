@@ -355,7 +355,7 @@ const ariaLabel = computed(() =>
     :class="[
       boxClass,
       isSolid ? 'appt-solid' : '',
-      week ? 'rounded-[6px]' : 'rounded-ctl',
+      'rounded-tile',
       compactSize
         ? (week || width < 70 ? 'justify-center px-1' : ['justify-center pl-2', nameRunsToEdge ? 'pr-1' : 'pr-2'])
         : ladder.narrow

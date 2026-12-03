@@ -88,7 +88,7 @@ const bonos = computed(() => activePackages.value.filter((b) => b.sessions_total
       </div>
       <div class="flex flex-col items-start gap-1 rounded-card border border-line bg-surface p-3.5">
         <span class="text-[12px] font-semibold uppercase tracking-[.04em] text-ink-muted">{{ t('Balance', 'Saldo') }}</span>
-        <UiBalancePill class="whitespace-nowrap" :available-cents="availableCents" :outstanding-cents="outstandingCents" />
+        <UiBalancePill class="whitespace-nowrap" :available-cents="availableCents" :outstanding-cents="outstandingCents" :shared-bonos="activePackages.filter((p) => p.shared)" :patient-id="patientId" />
       </div>
     </div>
     <div class="flex flex-col gap-1 rounded-card border border-line bg-surface p-3.5" data-cy="inbox-panel-recall">

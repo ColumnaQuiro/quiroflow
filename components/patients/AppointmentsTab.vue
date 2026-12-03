@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { formatEur, formatTime } from '~/utils/billing'
 import type { VisitPayment } from '~/utils/visitPayment'
+import { normalizeCalendarColor } from '~/utils/calendarPalette'
 
 // Every visit this patient has had or has booked, and -- the part that was
 // missing -- how each one was paid for.
@@ -31,7 +32,7 @@ interface AppointmentRow {
   confirmation_status: string | null
   clinic_id: string | null
   practitioner_name: string | null
-  appointment_types: { name: string } | null
+  appointment_types: { name: string; color: string | null } | null
   team_members: { full_name: string } | null
   calendar_resources: { name: string } | null
 }
@@ -66,7 +67,7 @@ async function load() {
   const { data } = await supabase
     .from('appointments')
     .select(
-      'id, starts_at, ends_at, status, source, confirmation_status, clinic_id, practitioner_name, appointment_types(name), team_members(full_name), calendar_resources(name)',
+      'id, starts_at, ends_at, status, source, confirmation_status, clinic_id, practitioner_name, appointment_types(name, color), team_members(full_name), calendar_resources(name)',
     )
     .eq('patient_id', props.patientId)
     .is('deleted_at', null)
@@ -132,6 +133,21 @@ function statusOf(appt: AppointmentRow): { label: string; tone: Tone } {
   return { label: t('Booked', 'Reservada'), tone: 'neutral' }
 }
 const isCancelled = (appt: AppointmentRow) => appt.status === 'cancelled'
+
+// The type's colour, as a bar down the row's left edge, so a list of forty
+// visits can be scanned for its re-exams without reading each one -- the way
+// PracticeHub marks them, in the colour the calendar paints the type in.
+// It is inset from the row's top and bottom and drawn as a rounded marker
+// rather than a full-height edge, so it reads as a label on the visit and not
+// as the row being selected. A visit that did not happen (no-show,
+// cancelled) keeps its type's colour but as a dashed bar: the calendar does
+// the same, dropping the fill from those blocks. Null with no type, or a
+// colour that is not a hex.
+function typeBar(appt: AppointmentRow): { style: Record<string, string>; missed: boolean } | null {
+  const hex = normalizeCalendarColor(appt.appointment_types?.color)
+  if (!hex) return null
+  return { style: { '--type-color': hex }, missed: appt.status === 'no_show' || appt.status === 'cancelled' }
+}
 
 // A row opens its visit in the calendar: that day, with its panel open
 // (pages/calendar.vue, ?appointment=). The time and type are the link, for
@@ -310,11 +326,22 @@ const stats = computed(() => [
           <li
             v-for="appt in group.rows"
             :key="appt.id"
-            class="group flex flex-col gap-2.5 px-4 py-3 lg:flex-row lg:items-center lg:gap-4"
+            class="group relative flex flex-col gap-2.5 px-4 py-3 lg:flex-row lg:items-center lg:gap-4"
             :class="[isCancelled(appt) ? 'opacity-60' : '', canOpenCalendar ? 'cursor-pointer hover:bg-surface-subtle' : '']"
             data-cy="patient-appointment-row"
             @click="onRowClick(appt, $event)"
           >
+            <!-- The type's colour (typeBar). Decoration: the type's name is
+                 written on the row, so this is aria-hidden. -->
+            <span
+              v-if="typeBar(appt)"
+              aria-hidden="true"
+              class="appt-type-bar"
+              :class="{ 'appt-type-bar-missed': typeBar(appt)!.missed }"
+              :style="typeBar(appt)!.style"
+              data-cy="appt-type-bar"
+              :data-state="typeBar(appt)!.missed ? 'missed' : 'held'"
+            />
             <!-- Date block -->
             <div class="flex h-9 touch:h-11 w-9 touch:w-11 shrink-0 flex-col items-center justify-center rounded-ctl border border-line bg-surface-subtle2">
               <span class="tabular-nums text-[14px] font-normal leading-none text-ink-900">{{ dateBlock(appt.starts_at).day }}</span>
@@ -402,3 +429,42 @@ const stats = computed(() => [
     />
   </div>
 </template>
+
+<style>
+/* The type bar (typeBar in the script). Its colour is data -- the clinic's
+   pick in Settings > Appointment types -- so it arrives as --type-color, not
+   as a theme token. The edge is the calendar's: the colour a step darker in
+   light (calendarBlockColors' border), a step lighter in dark, so a soft
+   pastel keeps its shape on white and a navy or brown does not sink into the
+   dark page. */
+.appt-type-bar {
+  position: absolute;
+  left: 6px;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: 9999px;
+  background: var(--type-color);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--type-color) 78%, black);
+}
+[data-theme='dark'] .appt-type-bar {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--type-color) 70%, white);
+}
+/* Did not happen: the same colour, dashed -- the calendar's dashed and
+   striped blocks for the same two states. */
+.appt-type-bar-missed {
+  box-shadow: none;
+  background: repeating-linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--type-color) 85%, black) 0 3px,
+    transparent 3px 6px
+  );
+}
+[data-theme='dark'] .appt-type-bar-missed {
+  background: repeating-linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--type-color) 80%, white) 0 3px,
+    transparent 3px 6px
+  );
+}
+</style>

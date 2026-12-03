@@ -1,3 +1,4 @@
+import { serverSupabaseServiceRole } from '#supabase/server'
 import { sendResendEmail } from '~/server/utils/resend'
 
 // Send a patient a plain message by email.
@@ -65,8 +66,15 @@ export default defineEventHandler(async (event) => {
   // Recorded after the send and never allowed to fail it: the mail has gone
   // by this point, and throwing over a bookkeeping row would tell the caller
   // it never went and invite them to send it twice.
+  //
+  // With the service role: email_messages has a read policy for staff and no
+  // insert policy at all ("written only by the server and the webhook"), so
+  // the caller's own client was refused on every send and the message never
+  // reached the Communications log or its delivery events (JAVASCRIPT-NUXT-34).
+  // The guard above has already checked the caller may send to this patient.
   if (sent.id) {
-    const { error } = await supabase.from('email_messages').insert({
+    const admin = serverSupabaseServiceRole(event)
+    const { error } = await admin.from('email_messages').insert({
       account_id: teamMember.account_id,
       provider_message_id: sent.id,
       patient_id: patient.id,

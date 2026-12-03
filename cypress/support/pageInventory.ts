@@ -178,6 +178,7 @@ export const NOT_SWEPT_HERE: Record<string, string> = {
   '/settings/migrate-attachments': 'retired; redirects to /settings/files; asserted in settings/data-settings.cy.ts',
   '/reports/custom': 'retired; redirects to /reports; asserted in dashboard/report-pages.cy.ts',
   '/reports/pages/[id]': 'one report page; covered by dashboard/report-pages.cy.ts',
+  '/reports/no-access': 'where a report the role cannot open lands, read from ?report=; covered by dashboard/report-money-permission.cy.ts and settings/permissions-are-enforced.cy.ts',
   '/personal/[id]': "one person's file; covered by team/personal-file.cy.ts",
   '/settings/compress-files': 'now a section of /settings/files and redirects there; asserted in settings/data-settings.cy.ts',
   '/print/desk-sign': 'printable sign opened from /settings/app, no app layout; asserted in settings/app-store-links.cy.ts',

@@ -500,13 +500,13 @@ const sourceFilter = ref<'all' | 'leads' | 'patients'>('all')
 
 // --- The filter row ---------------------------------------------------------
 // Compact chips (the site's 32px tier, 44px on touch), one style for all.
-const chip = 'flex h-8 touch:h-11 items-center gap-1.5 rounded-pill border px-3 text-[13px] font-semibold'
+const chip = 'flex h-8 touch:h-11 items-center gap-1.5 rounded-ctl border px-3 text-[13px] font-normal'
 const chipOn = 'border-brand-tintBorder bg-brand-tint text-brand-text'
 const chipOff = 'border-line-control text-ink-700 hover:bg-surface-subtle'
 // A count in a chip reads as the tabs' does ("Todas 8"): the number after
 // the label, lighter. " · 1" spent a dot and a space on each of seven chips
 // and pushed the Spanish row onto a third line at 1440 wide.
-const chipCount = (on: boolean) => (on ? 'font-medium' : 'font-medium text-ink-muted')
+const chipCount = (on: boolean) => (on ? 'font-normal' : 'font-normal text-ink-muted')
 const menuRow = 'flex min-h-9 touch:min-h-11 w-full items-center gap-2 rounded-ctlSm px-2.5 text-left text-[13.5px] text-ink-700 hover:bg-surface-subtle'
 const moreFiltersOpen = ref(false)
 const moreFiltersEl = ref<HTMLElement>()
@@ -1928,7 +1928,11 @@ function avatarInitials(name: string) {
         <div v-if="composeOpen" class="absolute right-0 top-[calc(100%+4px)] z-30 w-72 rounded-card border border-line bg-surface p-2 shadow-popover">
           <input
             v-model="composeQuery"
-            type="text"
+            type="search"
+            autocomplete="off"
+            name="search"
+            data-1p-ignore
+            data-lpignore="true"
             autofocus
             :aria-label="t('Search patients', 'Buscar pacientes')"
             :placeholder="t('Search patients…', 'Buscar pacientes…')"
@@ -1974,6 +1978,10 @@ function avatarInitials(name: string) {
                 <input
                   v-model="search"
                   type="search"
+                  autocomplete="off"
+                  name="search"
+                  data-1p-ignore
+                  data-lpignore="true"
                   data-cy="inbox-search"
                   :aria-label="t('Search conversations', 'Buscar conversaciones')"
                   :placeholder="t('Name, number or message', 'Nombre, número o mensaje')"
@@ -1983,7 +1991,7 @@ function avatarInitials(name: string) {
               <button
                 type="button"
                 data-cy="inbox-filters-toggle"
-                class="hidden h-9 touch:h-11 min-w-9 touch:min-w-11 shrink-0 items-center justify-center gap-1 rounded-ctl border px-2 text-[13px] font-semibold short:max-md:flex"
+                class="hidden h-9 touch:h-11 min-w-9 touch:min-w-11 shrink-0 items-center justify-center gap-1 rounded-ctl border px-2 text-[13px] font-normal short:max-md:flex"
                 :class="filtersOpen || activeFilterNames.length ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control text-ink-muted hover:bg-surface-subtle'"
                 aria-controls="inbox-filter-rows"
                 :aria-expanded="filtersOpen"
@@ -2045,11 +2053,11 @@ function avatarInitials(name: string) {
                   role="tab"
                   :data-cy="`inbox-tab-${tb.key}`"
                   :aria-selected="tab === tb.key"
-                  class="flex h-8 touch:h-10 flex-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-[7px] px-2.5 text-[13px] font-semibold"
+                  class="flex h-8 touch:h-10 flex-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-[7px] px-2.5 text-[13px] font-normal"
                   :class="tab === tb.key ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-500 hover:text-ink-700'"
                   @click="tab = tb.key as 'all' | 'mine' | 'unassigned'"
                 >
-                  {{ tb.label }} <span v-if="countsLoaded" class="text-[12.5px] font-medium text-ink-muted">{{ tb.count }}</span>
+                  {{ tb.label }} <span v-if="countsLoaded" class="text-[12.5px] font-normal text-ink-muted">{{ tb.count }}</span>
                 </button>
               </div>
               <!-- The filters people reach for daily stay in the row; the rest
@@ -2109,7 +2117,7 @@ function avatarInitials(name: string) {
                   :title="t('They wrote last, and the 24-hour window for a free reply closes within 6 hours. Thank-yous and confirmations are left out.', 'Escribió el último y las 24 horas para responder libremente se cierran en menos de 6 horas. No cuenta agradecimientos ni confirmaciones.')"
                   @click="expiringOnly = !expiringOnly"
                 >
-                  {{ t('Expiring', 'Por caducar') }} <span v-if="expiringCount > 0" class="font-medium text-warning-text">{{ expiringCount }}</span>
+                  {{ t('Expiring', 'Por caducar') }} <span v-if="expiringCount > 0" class="font-normal text-warning-text">{{ expiringCount }}</span>
                 </button>
                 <InboxLabelFilterPicker v-model="labelFilter" :labels="labels" />
                 <!-- Only when there is one. A chip reading "· 0" every day
@@ -2150,7 +2158,7 @@ function avatarInitials(name: string) {
                     <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6l4 4 4-4" stroke-linecap="round" stroke-linejoin="round" /></svg>
                   </button>
                   <div v-if="moreFiltersOpen" role="menu" class="absolute left-0 top-[calc(100%+4px)] z-20 w-64 rounded-card border border-line bg-surface p-1.5 shadow-popover" data-cy="inbox-more-filters-menu">
-                    <p class="px-2.5 pb-1 pt-1.5 text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint">{{ t('Who replies next', 'Quién responde') }}</p>
+                    <p class="px-2.5 pb-1 pt-1.5 text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('Who replies next', 'Quién responde') }}</p>
                     <button
                       v-for="f in [{ key: 'awaiting_patient', label: t('Awaiting patient', 'Esperan al paciente') }]"
                       :key="f.key"
@@ -2166,7 +2174,7 @@ function avatarInitials(name: string) {
                     <!-- Growth only. Without the tier there are no AI-handled
                     conversations, so these would filter a list of nothing. -->
                     <template v-if="hasGrowth">
-                      <p class="mt-1 border-t border-line-divider px-2.5 pb-1 pt-2.5 text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint">{{ t('AI receptionist', 'Recepcionista IA') }}</p>
+                      <p class="mt-1 border-t border-line-divider px-2.5 pb-1 pt-2.5 text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('AI receptionist', 'Recepcionista IA') }}</p>
                       <button
                         v-for="f in [
                           { key: 'ai_handling', label: t('AI handling', 'IA gestionando'), count: aiHandlingCount, test: 'filter-ai-handling' },
@@ -2181,7 +2189,7 @@ function avatarInitials(name: string) {
                         @click="aiFilter = aiFilter === f.key ? 'all' : (f.key as 'ai_handling' | 'needs_human')"
                       >
                         <span class="flex-1">{{ f.label }}</span>
-                        <span class="font-mono text-[11px] text-ink-muted">{{ f.count }}</span>
+                        <span class="tabular-nums text-[11px] text-ink-muted">{{ f.count }}</span>
                         <svg v-if="aiFilter === f.key" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" class="text-brand-text" aria-hidden="true"><path d="M3 8.5l3 3 7-7" stroke-linecap="round" stroke-linejoin="round" /></svg>
                       </button>
                     </template>
@@ -2189,7 +2197,7 @@ function avatarInitials(name: string) {
                       v-if="moreFiltersActive > 0"
                       type="button"
                       data-cy="inbox-more-filters-clear"
-                      class="mt-1 w-full border-t border-line-divider px-2.5 pt-2 text-left text-[13px] font-semibold text-brand-text hover:underline"
+                      class="mt-1 w-full border-t border-line-divider px-2.5 pt-2 text-left text-[13px] font-normal text-brand-text hover:underline"
                       @click="if (replyFilter === 'awaiting_patient') replyFilter = 'all'; if (aiFilter !== 'draft_ready') aiFilter = 'all'"
                     >
                       {{ t('Clear these filters', 'Quitar estos filtros') }}
@@ -2202,7 +2210,7 @@ function avatarInitials(name: string) {
           <div v-else role="region" :aria-label="t('Selection', 'Selección')" class="flex flex-col gap-2 rounded-card border border-brand-tintBorder bg-brand-tint p-2.5" data-cy="inbox-bulk">
             <div class="flex items-center gap-2">
               <strong class="flex-1 text-[14px] text-brand-text">{{ selectedKeys.size === 1 ? t('1 selected', '1 seleccionada') : t(`${selectedKeys.size} selected`, `${selectedKeys.size} seleccionadas`) }}</strong>
-              <button type="button" class="h-9 rounded-ctlSm px-2.5 text-[13.5px] font-semibold text-ink-500 hover:text-ink-700" @click="exitSelectionMode">{{ t('Cancel', 'Cancelar') }}</button>
+              <button type="button" class="h-9 rounded-ctlSm px-2.5 text-[13.5px] font-normal text-ink-500 hover:text-ink-700" @click="exitSelectionMode">{{ t('Cancel', 'Cancelar') }}</button>
             </div>
             <div class="flex flex-wrap items-center gap-1.5">
               <div class="relative" data-assign-menu>
@@ -2231,10 +2239,10 @@ function avatarInitials(name: string) {
                 @toggle-label="(id: string) => toggleLabelForKeys(id, [...selectedKeys])"
                 @create-label="(name: string, color: string) => createLabel(name, color, [...selectedKeys])"
               />
-              <button type="button" data-cy="inbox-bulk-unread" class="h-9 touch:h-11 rounded-ctl border border-brand-tintBorder bg-surface px-3 text-[13.5px] font-semibold text-brand-text disabled:opacity-50" :disabled="selectedKeys.size === 0" @click="bulkMarkUnreadSelected">
+              <button type="button" data-cy="inbox-bulk-unread" class="h-9 touch:h-11 rounded-ctl border border-brand-tintBorder bg-surface px-3 text-[13.5px] font-normal text-brand-text disabled:opacity-50" :disabled="selectedKeys.size === 0" @click="bulkMarkUnreadSelected">
                 {{ t('Mark unread', 'Marcar no leídas') }}
               </button>
-              <button type="button" data-cy="inbox-bulk-archive" class="h-9 touch:h-11 rounded-ctl border border-brand-tintBorder bg-surface px-3 text-[13.5px] font-semibold text-brand-text disabled:opacity-50" :disabled="selectedKeys.size === 0" @click="bulkArchiveSelected(view !== 'archived')">
+              <button type="button" data-cy="inbox-bulk-archive" class="h-9 touch:h-11 rounded-ctl border border-brand-tintBorder bg-surface px-3 text-[13.5px] font-normal text-brand-text disabled:opacity-50" :disabled="selectedKeys.size === 0" @click="bulkArchiveSelected(view !== 'archived')">
                 {{ view === 'archived' ? t('Unarchive', 'Desarchivar') : t('Archive', 'Archivar') }}
               </button>
             </div>
@@ -2330,18 +2338,18 @@ function avatarInitials(name: string) {
               @mouseenter="prefetchLeadThread(row.c)"
               @mouseleave="cancelLeadPrefetch"
             >
-              <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-tint text-[13px] font-bold text-brand-text">
+              <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-tint text-[13px] font-semibold text-brand-text">
                 {{ row.c.initials }}
               </span>
               <div class="min-w-0 flex-1">
                 <div class="flex items-baseline justify-between gap-2">
-                  <span class="truncate text-[15px] text-ink-900" :class="row.c.unread ? 'font-bold' : 'font-medium'">{{ row.c.name }}</span>
+                  <span class="truncate text-[15px] text-ink-900" :class="row.c.unread ? 'font-semibold' : 'font-normal'">{{ row.c.name }}</span>
                   <span class="shrink-0 text-[12.5px] text-ink-muted">{{ listTime(row.c.lastMessageAt) }}</span>
                 </div>
                 <p class="truncate text-[13.5px]" :class="row.c.unread ? 'text-ink-900' : 'text-ink-500'">
                   <!-- Said before the message, not after: the row is truncated,
                   and a marker at the end is the part that gets cut off. -->
-                  <span v-if="row.c.previewWasNotSent" class="font-medium text-warning-text">{{ t('Not sent ·', 'No enviado ·') }} </span>{{ row.c.preview }}
+                  <span v-if="row.c.previewWasNotSent" class="font-normal text-warning-text">{{ t('Not sent ·', 'No enviado ·') }} </span>{{ row.c.preview }}
                 </p>
                 <div class="mt-1 flex flex-wrap items-center gap-1">
                   <!-- Leftmost, because the row truncates from the right and
@@ -2365,7 +2373,7 @@ function avatarInitials(name: string) {
                   <span class="flex-1" />
                   <span
                     v-if="leadOwners[row.c.key]"
-                    class="flex h-[22px] min-w-[22px] items-center justify-center rounded-full border border-chip-border bg-chip-bg px-1 text-[11px] font-bold text-ink-700"
+                    class="flex h-[22px] min-w-[22px] items-center justify-center rounded-full border border-chip-border bg-chip-bg px-1 text-[11px] font-semibold text-ink-700"
                     :title="t(`Assigned to ${memberName(leadOwners[row.c.key])}`, `Asignada a ${memberName(leadOwners[row.c.key])}`)"
                     data-cy="lead-row-owner"
                   >{{ memberInitials(leadOwners[row.c.key]) }}</span>
@@ -2394,17 +2402,17 @@ function avatarInitials(name: string) {
                   <path d="M3 8l3.5 3.5L13 5" />
                 </svg>
               </span>
-              <span class="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[13px] font-bold" :class="row.c.patientId ? 'bg-brand-tint text-brand-text' : 'bg-chip-bg text-ink-700'">
+              <span class="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold" :class="row.c.patientId ? 'bg-brand-tint text-brand-text' : 'bg-chip-bg text-ink-700'">
                 {{ avatarInitials(row.c.name) }}
                 <span
-                  class="absolute -bottom-1 -right-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-surface px-1 text-[11px] font-extrabold"
+                  class="absolute -bottom-1 -right-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-surface px-1 text-[11px] font-semibold"
                   :class="channelTone(row.c.channel)"
                   :title="channelName(row.c.channel)"
                 >{{ channelBadge(row.c.channel) }}</span>
               </span>
               <div class="min-w-0 flex-1">
                 <div class="flex items-baseline justify-between gap-2">
-                  <p class="truncate text-[15px]" :class="row.c.unread ? 'font-bold text-ink-900' : 'font-medium text-ink-800'">{{ row.c.name }}</p>
+                  <p class="truncate text-[15px]" :class="row.c.unread ? 'font-semibold text-ink-900' : 'font-normal text-ink-800'">{{ row.c.name }}</p>
                   <span class="shrink-0 text-[12.5px] text-ink-muted">{{ listTime(row.c.lastMessage!.created_at) }}</span>
                 </div>
                 <div class="flex items-center gap-1.5">
@@ -2430,7 +2438,7 @@ function avatarInitials(name: string) {
                   <span
                     v-for="lid in row.c.labelIds"
                     :key="lid"
-                    class="rounded-pill px-2 py-0.5 text-[11px] font-semibold text-surface"
+                    class="rounded-pill px-2 py-0.5 text-[11px] font-normal text-surface"
                     :style="{ backgroundColor: labels.find((l) => l.id === lid)?.color }"
                   >
                     {{ labels.find((l) => l.id === lid)?.name }}
@@ -2438,7 +2446,7 @@ function avatarInitials(name: string) {
                   <span class="flex-1" />
                   <span
                     v-if="row.c.assignedTo"
-                    class="flex h-[22px] min-w-[22px] items-center justify-center rounded-full border border-chip-border bg-chip-bg px-1 text-[11px] font-bold text-ink-700"
+                    class="flex h-[22px] min-w-[22px] items-center justify-center rounded-full border border-chip-border bg-chip-bg px-1 text-[11px] font-semibold text-ink-700"
                     :title="t(`Assigned to ${memberName(row.c.assignedTo)}`, `Asignada a ${memberName(row.c.assignedTo)}`)"
                     data-cy="inbox-row-owner"
                   >{{ memberInitials(row.c.assignedTo) }}</span>
@@ -2447,7 +2455,7 @@ function avatarInitials(name: string) {
             </button>
           </template>
           <div v-if="hasMore && !loading" class="p-3">
-            <button type="button" data-cy="inbox-load-more" class="h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-surface text-[14px] font-semibold text-ink-700 hover:bg-surface-subtle disabled:opacity-60" :disabled="loadingMore" @click="loadList({ append: true })">
+            <button type="button" data-cy="inbox-load-more" class="h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-surface text-[14px] font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-60" :disabled="loadingMore" @click="loadList({ append: true })">
               {{ loadingMore ? t('Loading…', 'Cargando…') : loadMoreFailed ? t(`Couldn't load them. Try again`, 'No se han podido cargar. Reintentar') : t('Load older conversations', 'Cargar conversaciones anteriores') }}
             </button>
           </div>
@@ -2495,7 +2503,7 @@ function avatarInitials(name: string) {
             <NuxtLink
               v-if="leadThread.patientId"
               :to="{ path: '/calendar', query: { patient: leadThread.patientId } }"
-              class="flex h-9 touch:h-11 shrink-0 items-center rounded-ctl border border-line-control bg-surface px-3 text-[14px] font-semibold text-ink-700 hover:bg-surface-subtle"
+              class="flex h-9 touch:h-11 shrink-0 items-center rounded-ctl border border-line-control bg-surface px-3 text-[14px] font-normal text-ink-700 hover:bg-surface-subtle"
               data-test="lead-thread-book"
             >{{ t('Book appointment', 'Reservar cita') }}</NuxtLink>
             <GrowthConvertLeadButton
@@ -2503,7 +2511,7 @@ function avatarInitials(name: string) {
               v-slot="{ converting }"
               :lead-id="leadThread.id"
               :lead-name="leadThread.name"
-              class="flex h-9 touch:h-11 shrink-0 items-center rounded-ctl bg-brand px-3.5 text-[13px] font-semibold text-brand-on hover:bg-brand-hover disabled:opacity-60"
+              class="flex h-9 touch:h-11 shrink-0 items-center rounded-ctl bg-brand px-3.5 text-[13px] font-normal text-brand-on hover:bg-brand-hover disabled:opacity-60"
               data-test="lead-thread-convert"
             >
               {{ converting ? t('Converting…', 'Convirtiendo…') : t('Convert to patient', 'Convertir en paciente') }}
@@ -2516,7 +2524,7 @@ function avatarInitials(name: string) {
                   data-cy="lead-assign"
                   aria-haspopup="menu"
                   :aria-expanded="assignMenuFor === 'lead'"
-                  class="flex h-9 touch:h-11 items-center gap-2 rounded-ctl border border-line-control bg-surface px-3 text-[14px] font-semibold text-ink-700 hover:bg-surface-subtle"
+                  class="flex h-9 touch:h-11 items-center gap-2 rounded-ctl border border-line-control bg-surface px-3 text-[14px] font-normal text-ink-700 hover:bg-surface-subtle"
                   @click.stop="assignMenuFor = assignMenuFor === 'lead' ? null : 'lead'"
                 >
                   {{ leadOwners[selectedLead.key] ? memberName(leadOwners[selectedLead.key]) : t('Nobody', 'Nadie') }}
@@ -2573,7 +2581,7 @@ function avatarInitials(name: string) {
           >
             <svg width="8" height="13" viewBox="0 0 8 13" fill="none" aria-hidden="true"><path d="M7 1L1 6.5L7 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
           </button>
-          <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[13px] font-bold" :class="selected.patientId ? 'bg-brand-tint text-brand-text' : 'bg-chip-bg text-ink-700'">
+          <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold" :class="selected.patientId ? 'bg-brand-tint text-brand-text' : 'bg-chip-bg text-ink-700'">
             {{ avatarInitials(selected.name) }}
           </span>
           <!-- A floor under the name at every width, so the controls after it
@@ -2585,7 +2593,7 @@ function avatarInitials(name: string) {
               <!-- Named from the channel itself: anything that was not
               WhatsApp used to be labelled "In-app", Instagram included. -->
               <span
-                class="rounded-pill px-2 py-px text-[12px] font-bold"
+                class="rounded-pill px-2 py-px text-[12px] font-semibold"
                 :class="channelTone(replyChannel)"
                 data-cy="thread-channel"
               >{{ channelName(replyChannel) }}</span>
@@ -2604,7 +2612,7 @@ function avatarInitials(name: string) {
             v-if="selected.patientId || selected.phoneNumber"
             type="button"
             data-cy="thread-open-panel"
-            class="flex h-9 touch:h-11 shrink-0 items-center rounded-ctl border border-line-control bg-surface px-3 text-[13.5px] font-semibold text-brand-text hover:bg-surface-subtle xl:hidden"
+            class="flex h-9 touch:h-11 shrink-0 items-center rounded-ctl border border-line-control bg-surface px-3 text-[13.5px] font-normal text-brand-text hover:bg-surface-subtle xl:hidden"
             @click="panelOpen = true"
           >
             {{ selected.patientId ? t('Patient', 'Ficha') : t('Link', 'Vincular') }}
@@ -2615,10 +2623,10 @@ function avatarInitials(name: string) {
               data-cy="thread-assign"
               aria-haspopup="menu"
               :aria-expanded="assignMenuFor === 'thread'"
-              class="flex h-9 touch:h-11 items-center gap-2 rounded-ctl border border-line-control bg-surface px-3 text-[14px] font-semibold text-ink-700 hover:bg-surface-subtle"
+              class="flex h-9 touch:h-11 items-center gap-2 rounded-ctl border border-line-control bg-surface px-3 text-[14px] font-normal text-ink-700 hover:bg-surface-subtle"
               @click.stop="assignMenuFor = assignMenuFor === 'thread' ? null : 'thread'"
             >
-              <span class="flex h-6 min-w-6 items-center justify-center rounded-full bg-chip-bg px-1 text-[11px] font-bold text-ink-700">{{ selected.assignedTo ? memberInitials(selected.assignedTo) : '—' }}</span>
+              <span class="flex h-6 min-w-6 items-center justify-center rounded-full bg-chip-bg px-1 text-[11px] font-semibold text-ink-700">{{ selected.assignedTo ? memberInitials(selected.assignedTo) : '—' }}</span>
               <span class="hidden 2xl:inline">{{ selected.assignedTo ? (selected.assignedTo === myId ? t('Assigned to you', 'Asignada a ti') : memberName(selected.assignedTo)) : t('Unassigned', 'Sin asignar') }}</span>
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
             </button>
@@ -2723,7 +2731,7 @@ function avatarInitials(name: string) {
               v-if="i === 0 || relativeDay(m.created_at) !== relativeDay(thread[i - 1].created_at)"
               class="sticky top-0 z-10 -mx-4 flex justify-center py-1.5"
             >
-              <span class="rounded-pill bg-chip-bg px-2.5 py-0.5 text-[11px] font-medium text-chip-text">{{ relativeDay(m.created_at) }}</span>
+              <span class="rounded-pill bg-chip-bg px-2.5 py-0.5 text-[11px] font-normal text-chip-text">{{ relativeDay(m.created_at) }}</span>
             </div>
             <InboxNoteBubble v-for="n in notesBefore(i)" :key="n.id" :note="n" :team="team" :mine="n.author_id === myId" @delete="removeNote(n.id)" />
             <!-- A reaction stored as its own line (before reactions went on
@@ -2749,13 +2757,13 @@ function avatarInitials(name: string) {
               >
                 <!-- The receptionist answered on its own: said, so nobody
                 reads it as a colleague's reply. -->
-                <p v-if="m.sent_by_ai" class="mb-0.5 text-[11px] font-semibold uppercase tracking-[.04em] opacity-75" data-cy="thread-message-ai">{{ t('AI receptionist', 'Recepcionista IA') }}</p>
+                <p v-if="m.sent_by_ai" class="mb-0.5 text-[11px] font-medium uppercase tracking-[.04em] opacity-75" data-cy="thread-message-ai">{{ t('AI receptionist', 'Recepcionista IA') }}</p>
                 <!-- A parent writing for their child from the app. -->
-                <p v-else-if="m.sent_by_name" class="mb-0.5 text-[11px] font-semibold opacity-75" data-cy="thread-message-family">{{ t(`Sent by ${m.sent_by_name}`, `Enviado por ${m.sent_by_name}`) }}</p>
+                <p v-else-if="m.sent_by_name" class="mb-0.5 text-[11px] font-normal opacity-75" data-cy="thread-message-family">{{ t(`Sent by ${m.sent_by_name}`, `Enviado por ${m.sent_by_name}`) }}</p>
                 <!-- Written on the clinic's phone, in the WhatsApp Business
                 app the number is shared with: not from here, so nobody
                 looks for who on the team sent it. -->
-                <p v-else-if="m.origin === 'business_app'" class="mb-0.5 text-[11px] font-semibold opacity-75" data-cy="thread-message-business-app">{{ t('From the phone', 'Desde el móvil') }}</p>
+                <p v-else-if="m.origin === 'business_app'" class="mb-0.5 text-[11px] font-normal opacity-75" data-cy="thread-message-business-app">{{ t('From the phone', 'Desde el móvil') }}</p>
                 <img
                   v-if="m.media_type === 'image' && m.media_storage_path && mediaUrls[m.media_storage_path]"
                   :src="mediaUrls[m.media_storage_path]"
@@ -2833,7 +2841,7 @@ function avatarInitials(name: string) {
           sent), and the receptionist's suggested reply when the patient wrote
           last. A drafted reply takes the row's full width (ReplyDraft). -->
           <div v-if="!noteMode && (!isNewConversation || showReplyDraft)" class="mb-2 flex flex-wrap items-center gap-2">
-            <button v-if="!isNewConversation" type="button" class="flex h-8 items-center gap-1.5 rounded-pill border border-warning-border bg-warning-bg px-3 text-[12.5px] font-semibold text-warning-text" data-cy="thread-note-open" @click="noteMode = true">
+            <button v-if="!isNewConversation" type="button" class="flex h-8 items-center gap-1.5 rounded-ctl border border-warning-border bg-warning-bg px-3 text-[12.5px] font-normal text-warning-text" data-cy="thread-note-open" @click="noteMode = true">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z" /></svg>
               {{ t('Internal note', 'Nota interna') }}
             </button>
@@ -2912,8 +2920,8 @@ function avatarInitials(name: string) {
       @sent="onTemplateSent"
     />
 
-    <div v-if="snoozeNotice" class="pointer-events-none fixed inset-x-0 bottom-6 z-40 flex justify-center px-4" role="status" data-cy="inbox-snooze-notice">
-      <p class="rounded-full bg-ink-900 px-4 py-2 text-[13.5px] font-medium text-surface shadow-popover">{{ snoozeNotice }}</p>
+    <div v-if="snoozeNotice" class="pointer-events-none fixed inset-x-0 bottom-[calc(1.5rem+var(--bottom-nav-h,0px))] z-40 flex justify-center px-4" role="status" data-cy="inbox-snooze-notice">
+      <p class="rounded-card bg-ink-900 px-4 py-2 text-[13.5px] font-normal text-surface shadow-popover">{{ snoozeNotice }}</p>
     </div>
 
     <div v-if="lightboxUrl" ref="lightboxPanel" role="dialog" aria-modal="true" :aria-label="t('Image', 'Imagen')" class="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-6" @click="lightboxUrl = null">

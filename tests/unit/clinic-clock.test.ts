@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { localDay, nextDate, startOfLocalDate, wallClock, zoneOffsetMinutes } from '../../utils/clinicClock'
+import { clinicDateOf, localDay, nextDate, startOfLocalDate, wallClock, zoneOffsetMinutes } from '../../utils/clinicClock'
 
 // The same-day automation runs at 9:00 where each clinic is, over that
 // clinic's own day (server/api/automations/same-day-cron.post.ts).
@@ -50,5 +50,33 @@ describe('Whole days at a clinic, as instants', () => {
   it('knows a zone\'s offset', () => {
     expect(zoneOffsetMinutes(new Date('2026-07-01T12:00:00Z'), 'Europe/Madrid')).toBe(120)
     expect(zoneOffsetMinutes(new Date('2026-07-01T12:00:00Z'), 'America/Bogota')).toBe(-300)
+  })
+})
+
+// The formatters behind these are built once per zone and kept: rebuilding
+// one per call was most of a large clinic's import plan, and ran its slices
+// past the function's 60 s (Horizon, 2 Dec 2026).
+describe('Kept formatters', () => {
+  it('give each zone its own date, whichever zone was asked first', () => {
+    const lateEvening = new Date('2026-07-15T23:30:00Z')
+    expect(clinicDateOf(lateEvening, 'Europe/Madrid')).toBe('2026-07-16')
+    expect(clinicDateOf(lateEvening, 'America/Bogota')).toBe('2026-07-15')
+    expect(clinicDateOf(lateEvening, 'Europe/Madrid')).toBe('2026-07-16')
+    expect(clinicDateOf(lateEvening, '')).toBe('2026-07-16')
+  })
+
+  it('do not mix a date formatter up with a clock or offset one for the same zone', () => {
+    const at = new Date('2026-01-10T08:05:00Z')
+    expect(clinicDateOf(at, 'Europe/Madrid')).toBe('2026-01-10')
+    expect(wallClock(at, 'Europe/Madrid')).toMatchObject({ hour: 9, minute: 5 })
+    expect(zoneOffsetMinutes(at, 'Europe/Madrid')).toBe(60)
+    expect(clinicDateOf(at, 'Europe/Madrid')).toBe('2026-01-10')
+  })
+
+  it('date ten thousand appointments in a fraction of the time rebuilding them took', () => {
+    const started = performance.now()
+    for (let i = 0; i < 10_000; i++) clinicDateOf(new Date(1_700_000_000_000 + i * 3_600_000), 'Europe/Madrid')
+    // Rebuilt per call this was ~0.9 s on a laptop; kept, ~0.03 s.
+    expect(performance.now() - started).toBeLessThan(400)
   })
 })

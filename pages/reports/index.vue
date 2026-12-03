@@ -54,8 +54,8 @@ const allGroups = computed(() => [
     label: t('Data', 'Datos'),
     items: [
       { to: '/reports/facturas', label: t('Issued facturas', 'Facturas emitidas'), description: t('Every factura issued in a period: number, recipient, base, IVA and total, as a CSV too.', 'Todas las facturas emitidas en un periodo: número, destinatario, base, IVA y total, también en CSV.'), icon: ICONS.billing },
-      { to: '/reports/gestoria', label: t('Accountant', 'Gestoría'), description: t('Facturas and IVA for the quarter, in one download.', 'Facturas e IVA del trimestre, en una descarga.'), icon: ICONS.arrowDownTray },
-      { to: '/reports/data-exports', label: t('Data Exports', 'Exportaciones de datos'), description: t('Patients missing an email, phone, or a consent/data protection form.', 'Pacientes sin correo, teléfono o formulario de consentimiento/protección de datos.'), icon: ICONS.arrowDownTray },
+      { to: '/reports/gestoria', label: t('Accountant', 'Gestoría'), description: t('Facturas, IVA and visits with DNI for the quarter, in one download.', 'Facturas, IVA y visitas con DNI del trimestre, en una descarga.'), icon: ICONS.arrowDownTray },
+      { to: '/reports/data-exports', label: t('Data Exports', 'Exportaciones de datos'), description: t('Patients and appointments as a spreadsheet; patients missing an email, phone or a form.', 'Pacientes y citas en hoja de cálculo; pacientes sin correo, teléfono o formulario.'), icon: ICONS.arrowDownTray },
     ],
   },
 ])
@@ -175,7 +175,7 @@ const SPAN_MINI: Record<number, string> = {
           {{ t('Your role shows you only your own figures: your appointments, your takings and your patients.', 'Tu rol te enseña solo tus datos: tus citas, tus cobros y tus pacientes.') }}
         </p>
         <section class="mt-6 max-w-[960px]" data-cy="report-pages">
-          <h2 class="text-[15px] font-[620] text-ink-900">{{ t('Report pages', 'Páginas de informes') }}</h2>
+          <h2 class="text-[15px] font-semibold text-ink-900">{{ t('Report pages', 'Páginas de informes') }}</h2>
           <p class="mt-0.5 text-[13px] text-ink-muted2">{{ t('Your own dashboards: the numbers you look at together on one page, downloadable as a PDF.', 'Tus propios paneles: las cifras que miras juntas en una página, descargables en PDF.') }}</p>
           <div class="mt-3.5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <template v-if="pagesLoading">
@@ -194,14 +194,14 @@ const SPAN_MINI: Record<number, string> = {
                 <span v-if="p.blocks.length === 0" class="col-span-12 h-8 rounded-sm border border-dashed border-line-control" />
               </div>
               <div class="flex flex-col gap-0.5 p-3">
-                <span class="text-[14px] font-semibold text-ink-900 group-hover:text-brand-text">{{ p.name }}</span>
+                <span class="text-[14px] font-normal text-ink-900 group-hover:text-brand-text">{{ p.name }}</span>
                 <span class="line-clamp-1 text-[12.5px] text-ink-muted2">{{ p.summary || t('No blocks yet', 'Sin bloques todavía') }}</span>
                 <span class="text-[12px] text-ink-faint2">{{ p.meta }}</span>
               </div>
             </NuxtLink>
           </div>
           <div class="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-card border border-dashed border-line-control px-3.5 py-2.5 text-[13px] text-ink-muted2">
-            <button type="button" class="font-medium text-brand-text hover:underline" @click="openCreate()">+ {{ t('New page', 'Nueva página') }}</button>
+            <button type="button" class="font-normal text-brand-text hover:underline" @click="openCreate()">+ {{ t('New page', 'Nueva página') }}</button>
             <span>{{ t('— start empty, or from a template:', '— vacía, o desde una plantilla:') }}</span>
             <template v-for="(tpl, i) in templates" :key="tpl.key">
               <span v-if="i > 0" aria-hidden="true">·</span>
@@ -211,7 +211,7 @@ const SPAN_MINI: Record<number, string> = {
         </section>
 
         <div class="mt-10 max-w-[960px]">
-          <h2 class="text-[15px] font-[620] text-ink-900">{{ t('Standard reports', 'Informes estándar') }}</h2>
+          <h2 class="text-[15px] font-semibold text-ink-900">{{ t('Standard reports', 'Informes estándar') }}</h2>
           <p class="mb-5 mt-0.5 text-[13px] text-ink-muted2">{{ t('Each one downloads as a PDF with its filters, and its sections can be added to a report page.', 'Cada uno se descarga en PDF con sus filtros, y sus secciones se pueden añadir a una página de informes.') }}</p>
           <IconLinkGrid :groups="groups" />
         </div>
@@ -228,11 +228,11 @@ const SPAN_MINI: Record<number, string> = {
       @cancel="creating = false"
     >
       <div class="space-y-3 text-left" data-cy="report-page-create">
-        <label class="block text-[12.5px] font-medium text-ink-700">
+        <label class="block text-[12.5px] font-normal text-ink-700">
           {{ t('Name', 'Nombre') }}
           <input v-model="newName" type="text" maxlength="120" data-cy="report-page-create-name" class="mt-1 h-9 w-full rounded-ctl border border-line-control px-3 text-[13px] font-normal focus:border-brand focus:outline-none" />
         </label>
-        <label class="block text-[12.5px] font-medium text-ink-700">
+        <label class="block text-[12.5px] font-normal text-ink-700">
           {{ t('Start from', 'Empezar desde') }}
           <select v-model="newTemplate" data-cy="report-page-create-template" class="mt-1 h-9 w-full rounded-ctl border border-line-control bg-surface px-2.5 text-[13px] font-normal">
             <option value="">{{ t('An empty page', 'Una página vacía') }}</option>
@@ -240,7 +240,7 @@ const SPAN_MINI: Record<number, string> = {
           </select>
         </label>
         <fieldset class="space-y-1.5 text-[13px] text-ink-700">
-          <legend class="mb-1 text-[12.5px] font-medium">{{ t('Who can see it', 'Quién puede verla') }}</legend>
+          <legend class="mb-1 text-[12.5px] font-normal">{{ t('Who can see it', 'Quién puede verla') }}</legend>
           <label class="flex items-center gap-2"><input v-model="newVisibility" type="radio" value="clinic" class="accent-brand" /> {{ t('Everyone in the clinic with access to reports', 'Todos en la clínica con acceso a informes') }}</label>
           <label class="flex items-center gap-2"><input v-model="newVisibility" type="radio" value="private" class="accent-brand" data-cy="report-page-create-private" /> {{ t('Only me', 'Solo yo') }}</label>
         </fieldset>

@@ -170,7 +170,7 @@ function useDifferentEmail() {
 
         <p class="text-center text-[13.5px] text-ink-muted">
           {{ t('Already have an account?', '¿Ya tienes cuenta?') }}
-          <NuxtLink to="/portal/login" class="font-semibold text-brand-text hover:text-brand-hover">{{ t('Sign in', 'Entra') }}</NuxtLink>
+          <NuxtLink to="/portal/login" class="font-normal text-brand-text hover:text-brand-hover">{{ t('Sign in', 'Entra') }}</NuxtLink>
         </p>
       </form>
 
@@ -182,7 +182,7 @@ function useDifferentEmail() {
           <span v-if="resendIn > 0" class="text-[13px] text-ink-muted" aria-live="off">
             {{ t(`You can resend in ${countdown}`, `Puedes reenviarlo en ${countdown}`) }}
           </span>
-          <span v-if="resent" class="text-[13px] font-semibold text-success-text" role="status">
+          <span v-if="resent" class="text-[13px] font-normal text-success-text" role="status">
             {{ t('Sent again.', 'Enviado de nuevo.') }}
           </span>
         </div>
@@ -190,7 +190,7 @@ function useDifferentEmail() {
 
         <p class="mt-5 border-t border-line-divider pt-[18px] text-[13.5px] leading-[1.55] text-ink-muted">
           {{ t('Nothing arrived? Check spam, or', '¿No ha llegado? Mira en spam, o') }}
-          <button type="button" class="font-semibold text-brand-text hover:text-brand-hover" @click="useDifferentEmail">
+          <button type="button" class="font-normal text-brand-text hover:text-brand-hover" @click="useDifferentEmail">
             {{ t('use a different email', 'usa otro correo') }}</button>.
         </p>
       </div>

@@ -117,13 +117,15 @@ describe('Automations aimed at chosen patients, and limited to a list', () => {
         cy.contains('tr', 'Bruno Prueba').find('[data-cy=select-row]').check()
         cy.get('[data-cy=bulk-send]').click()
         cy.location('pathname').should('eq', '/automations/new')
-        cy.get('[data-test="broadcast-who"]').should('contain', '2 patients chosen')
-        cy.get('[data-test="broadcast-change-who"]').click()
+        cy.get('[data-test="setup-kind-send"]').should('have.attr', 'aria-checked', 'true')
+        cy.get('[data-test="stage-flow"]').click()
         cy.get('[data-test="segment-who-patients"]').should('have.attr', 'aria-pressed', 'true')
         cy.get('[data-test="segment-patients-chosen"]').should('contain', 'Alba Prueba').and('contain', 'Bruno Prueba')
         // A marketing send: Bruno never agreed, so one of the two receives it.
         cy.get('[data-test="segment-count"]').should('contain', '1')
         cy.get('[data-test="segment-count-left-out"]').should('contain', '1 of the 2 chosen')
+        cy.get('[data-test="stage-review"]').click()
+        cy.get('[data-test="review-who"]').should('contain', '2 patients chosen')
       })
     })
   })
@@ -131,7 +133,7 @@ describe('Automations aimed at chosen patients, and limited to a list', () => {
   it('adds patients one by one in the builder', () => {
     patient('Dora', { marketingChannels: ['email'] }).then(() => {
       cy.visit('/automations/new?kind=broadcast')
-      cy.get('[data-test="broadcast-change-who"]').click()
+      cy.get('[data-test="stage-flow"]').click()
       cy.get('[data-test="segment-who-patients"]').click()
       cy.get('[data-test="segment-count"]').should('contain', '0')
       cy.get('[data-test="segment-patients-search"]').type('Dora')

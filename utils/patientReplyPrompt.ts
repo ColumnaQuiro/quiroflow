@@ -210,7 +210,10 @@ This person is a returning patient, not someone new. Never offer them a first vi
   } else if (opts.reactivationType && f.lastVisitAt && lapsed(f.lastVisitAt, opts.now ?? new Date())) {
     // Back after a long break with nothing left to use: the clinic's own
     // visit for that, not the type of a visit a year ago (a report, say).
-    lines.push(`Their last visit was more than ${LAPSED_MONTHS} months ago and they have no package to use. If they want an appointment, offer "${opts.reactivationType}" -- not the type of their last visit, and not a report visit.`)
+    // Its name is internal: "para ti sería una Reactivación paciente de 45
+    // minutos" told a patient on 1 Dec 2026 what the clinic calls him, not
+    // what he was booking.
+    lines.push(`Their last visit was more than ${LAPSED_MONTHS} months ago and they have no package to use. If they want an appointment, offer "${opts.reactivationType}" -- not the type of their last visit, and not a report visit. Never call it a reactivation to them: it is "la cita", with its length and price.`)
   }
   return lines.join('\n\n')
 }
@@ -318,7 +321,7 @@ export function buildPatientReplyPrompt(
     searchTool?: boolean
     /** Their booked visits, whose types they can be offered new times for. */
     bookedVisits?: BookedVisit[]
-    /** Times their visit was changed without them coming (loadChangesWithoutComing). */
+    /** Times their visit was changed without them coming (loadRepeatChanges). */
     changesWithoutComing?: number
     /** Sent without a person reading it first; see buildSystemPrompt's sendsItself. */
     sendsItself?: boolean
@@ -329,7 +332,7 @@ export function buildPatientReplyPrompt(
     /** stop_follow_ups is on this request -- only ever with sendsItself. */
     canStopFollowUps?: boolean
     /** An earlier time for their first visit, offered now or to come (earlierVisitPromptSection). */
-    earlierVisit?: { status: 'waiting' | 'offered'; visitAt: string; offeredAt: string | null; expiresAt: string | null; lastOfferedAt?: string | null } | null
+    earlierVisit?: { status: 'waiting' | 'offered'; visitAt: string; offeredAt: string | null; expiresAt: string | null; lastOfferedAt?: string | null; offersLeft?: boolean } | null
     /** stop_earlier_time_offers is on this request -- only ever with sendsItself. */
     canStopEarlier?: boolean
     /** add_to_waitlist is on this request -- only ever with sendsItself. */
@@ -384,7 +387,7 @@ export function buildPatientReplyPrompt(
     config.neverSays ? `# Never\n\n${config.neverSays}` : '',
     opts.sendsItself
       ? `# This reply is sent as it is\nIt goes straight to them: nobody at the clinic reads it first. Write the message itself and nothing else -- no preamble, no options to choose between, no notes to anyone. Whenever a rule under "Stop and hand over to a person when" applies, they want something you cannot do, or you are not sure what to answer, call hand_over_to_colleague with the reason before you reply. ${opts.canBook ? `${CONFIRM_BEFORE_BOOKING} Then call book_appointment with it (to move a visit they already have, with move_visit_on); only once it confirms, tell them it is booked, with the day, time and who with. If it refuses, offer another free time or call hand_over_to_colleague. To cancel a visit they already have, call cancel_appointment with visit_on.` : 'When they accept a time, call hand_over_to_colleague saying exactly what to book or move (type, day, time and who with): a colleague books it, and you tell them they will get a confirmation.'}`
-      : `# This reply is a draft\nA member of staff will read what you write before it is sent, and may edit it. Write the message itself and nothing else -- no preamble, no options to choose between, no notes to the reader.`,
+      : `# This reply is a draft\nA member of staff will read what you write before it is sent, and may edit it. Write the message itself and nothing else -- no preamble, no options to choose between, no notes to the reader. That member of staff is the colleague who books, moves and cancels, and they do it as they send this: so write it as the clinic answering itself, not as somebody passing it on. When they accept a time or ask for a change or a cancellation, write it as done ("Te confirmo el jueves 3 a las 16:30 con …", "Te la cancelo") -- never "se lo paso a mi compañera" or "mi compañera te lo confirmará", which would reach them from that very colleague. Only something the chiropractor must see (a symptom, a complaint) is still passed on in the words: "se lo paso a [the chiropractor's name]". (A clinic answering in drafts sent none of 26 drafts as written in its first two days: they all said a colleague would confirm, and the colleague was the one sending them, 30 Nov - 1 Dec 2026.)`,
   ]
 
   const conversation = [

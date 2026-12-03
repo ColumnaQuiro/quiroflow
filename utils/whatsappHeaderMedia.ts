@@ -15,6 +15,11 @@ export const WHATSAPP_HEADER_MEDIA_TYPES: Record<string, string[]> = {
   image: ['image/jpeg', 'image/png'],
   video: ['video/mp4', 'video/3gpp'],
   document: ['application/pdf'],
+  // Not a header -- templates cannot carry audio -- but the voice note a
+  // step sends instead of its template inside the 24-hour window
+  // (utils/whatsappSessionMessage.ts), stored the same way. An .ogg must be
+  // Opus, which is what WhatsApp and every phone's voice recorder make.
+  audio: ['audio/ogg', 'audio/mpeg', 'audio/mp4', 'audio/aac', 'audio/amr'],
 }
 
 /**

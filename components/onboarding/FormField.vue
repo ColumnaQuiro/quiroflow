@@ -16,7 +16,7 @@ withDefaults(defineProps<{ id: string; label: string; description?: string; erro
 <template>
   <div>
     <div class="flex items-baseline justify-between gap-3" :class="description ? 'mb-[3px]' : 'mb-1.5'">
-      <label :for="id" class="block text-[14px] font-medium text-ink-700">
+      <label :for="id" class="block text-[14px] font-normal text-ink-700">
         {{ label }}
       </label>
       <!-- e.g. "Forgot your password?" on a sign-in, where it belongs to the

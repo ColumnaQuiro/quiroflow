@@ -13,7 +13,7 @@ import {
   type PracticeHubPatientsDiffOptions,
 } from '../../utils/practicehubImport/patients'
 import type { PracticeHubImportContext, PracticeHubSnapshot } from '../../utils/practicehubImport/types'
-import { practiceHubGovernmentNumbers, practiceHubPatientRows } from '../../utils/practicehubApiRows'
+import { practiceHubFlagsById, practiceHubGovernmentNumbers, practiceHubPatientRows, practiceHubTagsById } from '../../utils/practicehubApiRows'
 
 // The Patients step of the PracticeHub import, shared by the browser screen
 // and the server sync. The pure rules first, then the server planner against
@@ -66,8 +66,11 @@ const ACCOUNT = 'acc'
 function existingPatient(over: Partial<PracticeHubExistingPatient> = {}): PracticeHubExistingPatient {
   return {
     id: 'p1', external_reference: '202400007', email: 'lucia@example.test', first_name: 'Lucía', last_name: 'Demo',
-    date_of_birth: '1990-04-02', referral_source: null, preferred_language: 'es', marketing_channels: [], default_practitioner_id: null,
+    date_of_birth: '1990-04-02', referral_source: null, preferred_language: 'es', marketing_channels: [], default_practitioner_id: null, default_practitioner_name: null,
     created_at: '2024-03-05T09:15:00+00:00', balance_cents: 0, photo_storage_path: null, national_id: null,
+    address: null, postal_code: null, city: null, country: null, gender: null,
+    preferred_name: null, status: 'active', do_not_contact: false, tags: [],
+    chief_complaint: null, diagnosis: null, goals: null, red_flags: null, yellow_flags: null,
     ...over,
   }
 }
@@ -137,6 +140,195 @@ describe('updating a patient already here', () => {
   })
 })
 
+describe('a family sharing one email', () => {
+  // A parent who books for their child with their own email. The people,
+  // numbers and addresses are invented.
+  const family = 'familia@example.test'
+  const rows = (...people: { id: number; patient_number: string; first_name: string; last_name: string; date_of_birth?: string | null }[]) =>
+    practiceHubPatientRows(people.map(({ date_of_birth, ...p }) => ({ ...p, email: family, dob: date_of_birth ?? null })), { practitioners: [], referralSources: [] })
+  const mother = { id: 10, patient_number: '202600010', first_name: 'Marta', last_name: 'Demo', date_of_birth: '1976-01-01' }
+  const daughter = { id: 11, patient_number: '202600011', first_name: 'Nora', last_name: 'Demo Ruiz' }
+  const motherHere = existingPatient({ id: 'mother', external_reference: '202600010', email: family, first_name: 'Marta', last_name: 'Demo', date_of_birth: '1976-01-01' })
+
+  it('creates the child instead of overwriting the parent already here', () => {
+    const diff = practiceHubPatientsDiff(rows(mother, daughter), [motherHere], diffOptions())
+    expect(diff.toUpdate.map((u) => u.id)).not.toContain('mother')
+    expect(diff.toImport.map((c) => c.patient.first_name)).toEqual(['Nora'])
+    expect(diff.toImport[0].patient.external_reference).toBe('202600011')
+  })
+
+  it('still finds a patient created here by hand, with no reference yet, by the email', () => {
+    const typedHere = existingPatient({ id: 'typed', external_reference: null, email: family, first_name: 'Nora', last_name: 'Demo Ruiz', date_of_birth: null })
+    const diff = practiceHubPatientsDiff(rows(mother, daughter), [motherHere, typedHere], diffOptions())
+    expect(diff.toImport).toEqual([])
+    expect(diff.toUpdate.find((u) => u.id === 'typed')?.updates.external_reference).toBe('202600011')
+  })
+
+  it('lets only one row claim a patient found by email', () => {
+    const typedHere = existingPatient({ id: 'typed', external_reference: null, email: family, first_name: 'Marta', last_name: 'Demo' })
+    const diff = practiceHubPatientsDiff(rows(mother, daughter), [typedHere], diffOptions())
+    expect(diff.toUpdate.map((u) => u.id)).toEqual(['typed'])
+    expect(diff.toImport.map((c) => c.patient.first_name)).toEqual(['Nora'])
+  })
+})
+
+describe('the address', () => {
+  // Every PracticeHub record carries one address entry, and its country is
+  // set even when nothing else is: this is how they arrive.
+  const phPatient = (address: Record<string, string | null>) => ({ id: 1, patient_number: '202400007', first_name: 'Lucía', last_name: 'Demo', address: [address] })
+  const blankAddress = { address_one: '', address_two: '', address_three: '', city: '', county_state: '', postcode: '', country: 'ES' }
+  const rowsFor = (address: Record<string, string | null>) => practiceHubPatientRows([phPatient(address)], { practitioners: [], referralSources: [] })
+
+  it('goes onto a new patient, its lines joined, the country as a name', () => {
+    const rows = rowsFor({ ...blankAddress, address_one: 'Calle Mayor 12', address_two: '3º B', postcode: '12540', city: 'Vila-real' })
+    const [created] = practiceHubPatientsDiff(rows, [], diffOptions()).toImport
+    expect(created.patient).toMatchObject({ address: 'Calle Mayor 12, 3º B', postal_code: '12540', city: 'Vila-real', country: 'España' })
+  })
+
+  it('leaves every field blank, country included, for a patient with no address', () => {
+    const [created] = practiceHubPatientsDiff(rowsFor(blankAddress), [], diffOptions()).toImport
+    expect(created.patient).toMatchObject({ address: null, postal_code: null, city: null, country: null })
+    // A record with no address entry at all reads the same.
+    const none = practiceHubPatientRows([{ id: 2, patient_number: '2', first_name: 'Iván', address: null }], { practitioners: [], referralSources: [] })
+    expect(practiceHubPatientsDiff(none, [], diffOptions()).toImport[0].patient.country).toBeNull()
+  })
+
+  it('fills a patient imported before without one, and never blanks one with an empty PracticeHub field', () => {
+    const filled = practiceHubPatientsDiff(rowsFor({ ...blankAddress, address_one: 'Calle Mayor 12', postcode: '12540', city: 'Vila-real' }), [existingPatient()], diffOptions())
+    expect(filled.toUpdate[0].updates).toEqual({ address: 'Calle Mayor 12', postal_code: '12540', city: 'Vila-real', country: 'España' })
+
+    const kept = practiceHubPatientsDiff(rowsFor({ ...blankAddress, address_one: 'Calle Nueva 1' }), [existingPatient({ address: 'Calle Mayor 12', postal_code: '12540', city: 'Vila-real', country: 'España' })], diffOptions())
+    expect(kept.toUpdate[0].updates).toEqual({ address: 'Calle Nueva 1' })
+
+    const nothing = practiceHubPatientsDiff(rowsFor(blankAddress), [existingPatient({ address: 'Calle Mayor 12' })], diffOptions())
+    expect(nothing.toUpdate).toEqual([])
+    expect(nothing.skippedDuplicate).toBe(1)
+  })
+})
+
+describe('the sex', () => {
+  const rowsFor = (sex: string | number | null) => practiceHubPatientRows([{ id: 1, patient_number: '202400007', first_name: 'Lucía', last_name: 'Demo', sex }], { practitioners: [], referralSources: [] })
+  const genderOf = (sex: string | number | null) => practiceHubPatientsDiff(rowsFor(sex), [], diffOptions()).toImport[0].patient.gender
+
+  it('reads PracticeHub Classic\'s codes as the words PracticeHub 2.0 gives the same patients', () => {
+    expect(genderOf('1')).toBe('male')
+    expect(genderOf('2')).toBe('female')
+    expect(genderOf(3)).toBe('other')
+  })
+
+  it('leaves it blank when not given, or when it is a code nobody has seen', () => {
+    expect(genderOf('0')).toBeNull()
+    expect(genderOf(null)).toBeNull()
+    expect(genderOf('9')).toBeNull()
+  })
+
+  it('fills a patient already here, and a blank in PracticeHub never clears one', () => {
+    expect(practiceHubPatientsDiff(rowsFor('2'), [existingPatient()], diffOptions()).toUpdate[0].updates).toEqual({ gender: 'female' })
+    expect(practiceHubPatientsDiff(rowsFor('0'), [existingPatient({ gender: 'female' })], diffOptions()).toUpdate).toEqual([])
+  })
+})
+
+describe('archived and deceased patients', () => {
+  const rowsFor = (patient_status: string | null) => practiceHubPatientRows([{ id: 1, patient_number: '202400007', first_name: 'Lucía', last_name: 'Demo', patient_status }], { practitioners: [], referralSources: [] })
+  const created = (status: string | null) => practiceHubPatientsDiff(rowsFor(status), [], diffOptions()).toImport[0].patient
+  const updated = (status: string | null, over: Partial<PracticeHubExistingPatient> = {}) => practiceHubPatientsDiff(rowsFor(status), [existingPatient(over)], diffOptions()).toUpdate[0]?.updates
+
+  it('come in inactive, and a deceased one is never contacted', () => {
+    expect(created('active')).toMatchObject({ status: 'active', do_not_contact: false })
+    expect(created('archived')).toMatchObject({ status: 'inactive', do_not_contact: false })
+    expect(created('Deceased')).toMatchObject({ status: 'inactive', do_not_contact: true })
+    expect(created(null)).toMatchObject({ status: 'active', do_not_contact: false })
+  })
+
+  it('make an active patient here inactive, never the other way', () => {
+    expect(updated('archived')).toEqual({ status: 'inactive' })
+    expect(updated('deceased')).toEqual({ status: 'inactive', do_not_contact: true })
+    // Made inactive here, or told not to be contacted: PracticeHub does not undo it.
+    expect(updated('active', { status: 'inactive', do_not_contact: true })).toBeUndefined()
+  })
+})
+
+describe('tags', () => {
+  const rowsFor = (tags: string[]) => practiceHubPatientRows(
+    [{ id: 1, patient_number: '202400007', first_name: 'Lucía', last_name: 'Demo' }],
+    { practitioners: [], referralSources: [], tagsById: practiceHubTagsById([{ id: 1, tags: tags.map((name) => ({ name })) }]) },
+  )
+
+  it('are read from PracticeHub 2.0 by PracticeHub id', () => {
+    const map = practiceHubTagsById([{ id: 7, tags: [{ name: ' VIP ' }, { name: '' }] }, { id: '8', tags: [] }, { id: '', tags: [{ name: 'x' }] }])
+    expect([...map]).toEqual([['7', ['VIP']]])
+    expect(practiceHubPatientsDiff(rowsFor(['VIP', '2X3 1X6']), [], diffOptions()).toImport[0].patient.tags).toEqual(['VIP', '2X3 1X6'])
+  })
+
+  it('are only ever added to a patient here, ignoring case', () => {
+    const [u] = practiceHubPatientsDiff(rowsFor(['vip', 'Embarazo']), [existingPatient({ tags: ['VIP', 'Local'] })], diffOptions()).toUpdate
+    expect(u.updates).toEqual({ tags: ['VIP', 'Local', 'Embarazo'] })
+    // None new, and one only here: nothing to write.
+    expect(practiceHubPatientsDiff(rowsFor(['VIP']), [existingPatient({ tags: ['VIP', 'Local'] })], diffOptions()).toUpdate).toEqual([])
+  })
+})
+
+describe('the Flags panel', () => {
+  // As PracticeHub 2.0 sends them: all five on every patient, blank or not.
+  const attributes = (values: Record<string, string>) => ['complaint', 'diagnosis', 'goals', 'red_flags', 'yellow_flags']
+    .map((key) => ({ category: 'clinical', field_type: 'textarea', key, label: key, value: values[key] ?? '' }))
+  const rowsFor = (values: Record<string, string>) => practiceHubPatientRows(
+    [{ id: 1, patient_number: '202400007', first_name: 'Lucía', last_name: 'Demo', note: 'Prefiere por la tarde' }],
+    { practitioners: [], referralSources: [], flagsById: practiceHubFlagsById([{ id: 1, custom_attributes: attributes(values) }]) },
+  )
+
+  it('are read from PracticeHub 2.0 by PracticeHub id, leaving out patients with none', () => {
+    const map = practiceHubFlagsById([
+      { id: 7, custom_attributes: attributes({ complaint: ' Lumbalgia\ndesde enero ', red_flags: 'Anticoagulado' }) },
+      { id: '8', custom_attributes: attributes({}) },
+      { id: '9', custom_attributes: [{ key: 'something_else', value: 'x' }] },
+    ])
+    expect([...map]).toEqual([['7', { complaint: 'Lumbalgia\ndesde enero', red_flags: 'Anticoagulado' }]])
+  })
+
+  // 2.0's patient_number is the custom reference when a patient has one --
+  // 75 patients brought over from AutoChiro all read "From AutoChiro" -- while
+  // Classic has the real number. Joined by number, every one of them lost its
+  // flags and tags; joined by id, each keeps its own.
+  it('reach patients whose 2.0 patient number is a shared custom reference', () => {
+    const classic = [
+      { id: 501, patient_number: '202600035', custom_reference: 'From AutoChiro', first_name: 'Ana', last_name: 'Demo' },
+      { id: 502, patient_number: '202600036', custom_reference: 'From AutoChiro', first_name: 'Bea', last_name: 'Demo' },
+    ]
+    const v3 = [
+      { id: 501, patient_number: 'From AutoChiro', tags: [{ name: 'Embarazo' }], custom_attributes: attributes({ complaint: 'Cervicalgia' }) },
+      { id: 502, patient_number: 'From AutoChiro', tags: [{ name: 'VIP' }], custom_attributes: attributes({ complaint: 'Lumbalgia', red_flags: 'Anticoagulada' }) },
+    ]
+    const rows = practiceHubPatientRows(classic, { practitioners: [], referralSources: [], tagsById: practiceHubTagsById(v3), flagsById: practiceHubFlagsById(v3) })
+    expect(rows.map((r) => [r['Patient Number'], r['Tags'], r['Chief Complaint'], r['Red Flags']])).toEqual([
+      ['202600035', 'Embarazo', 'Cervicalgia', ''],
+      ['202600036', 'VIP', 'Lumbalgia', 'Anticoagulada'],
+    ])
+  })
+
+  it('go into the fields of the same name on a new patient, not into the notes', () => {
+    const patient = practiceHubPatientsDiff(rowsFor({ complaint: 'Cervicalgia', red_flags: 'Osteoporosis', yellow_flags: 'Miedo al movimiento' }), [], diffOptions()).toImport[0].patient
+    expect(patient).toMatchObject({ chief_complaint: 'Cervicalgia', diagnosis: null, goals: null, red_flags: 'Osteoporosis', yellow_flags: 'Miedo al movimiento', notes: 'Prefiere por la tarde' })
+  })
+
+  it('only fill a blank field on a patient here', () => {
+    const [u] = practiceHubPatientsDiff(rowsFor({ complaint: 'Cervicalgia', red_flags: 'Osteoporosis' }), [existingPatient({ red_flags: 'Marcapasos' })], diffOptions()).toUpdate
+    expect(u.updates).toEqual({ chief_complaint: 'Cervicalgia' })
+    expect(practiceHubPatientsDiff(rowsFor({}), [existingPatient()], diffOptions()).toUpdate).toEqual([])
+  })
+})
+
+describe('the preferred name', () => {
+  const rowsFor = (preferred_name: string | null) => practiceHubPatientRows([{ id: 1, patient_number: '202400007', first_name: 'José', last_name: 'Demo', preferred_name }], { practitioners: [], referralSources: [] })
+
+  it('goes onto a new patient and fills or corrects one here, never blanking it', () => {
+    expect(practiceHubPatientsDiff(rowsFor(' Pepe '), [], diffOptions()).toImport[0].patient.preferred_name).toBe('Pepe')
+    expect(practiceHubPatientsDiff(rowsFor(''), [], diffOptions()).toImport[0].patient.preferred_name).toBeNull()
+    expect(practiceHubPatientsDiff(rowsFor('Pepe'), [existingPatient({ first_name: 'José' })], diffOptions()).toUpdate[0].updates).toEqual({ preferred_name: 'Pepe' })
+    expect(practiceHubPatientsDiff(rowsFor(null), [existingPatient({ first_name: 'José', preferred_name: 'Pepe' })], diffOptions()).toUpdate).toEqual([])
+  })
+})
+
 describe('what each row does', () => {
   const row = (over: Record<string, string> = {}) => ({ 'Patient Number': '202400007', 'First Name': 'Lucía', 'Last Name': 'Demo', 'Email Address': 'lucia@example.test', 'Date of Birth': '1990-04-02', 'Preferred Language': 'es', 'Account Balance': '0', ...over })
 
@@ -151,6 +343,23 @@ describe('what each row does', () => {
     expect([d.skippedDeleted, d.skippedNoName, d.toImport.length]).toEqual([1, 1, 3])
     expect(d.toImport[0]!.patient.default_practitioner_id).toBe('tm-1')
     expect(d.unmatchedPractitioners).toEqual([{ name: 'Pablo Nuevo', patients: 2 }])
+  })
+
+  // A clinic imports before its team joins. The name has to stay on the
+  // patient, or the first colleague whose visits are linked takes every
+  // patient they ever saw (20261127153025).
+  it('keeps PracticeHub\'s practitioner by name while nobody on the team has it', () => {
+    const d = practiceHubPatientsDiff([row({ 'Default Practitioner': ' Pablo Nuevo ' }), row({ 'Patient Number': '2', 'Email Address': '' })], [], diffOptions())
+    expect(d.toImport[0]!.patient).toMatchObject({ default_practitioner_id: null, default_practitioner_name: 'Pablo Nuevo' })
+    expect(d.toImport[1]!.patient).toMatchObject({ default_practitioner_id: null, default_practitioner_name: null })
+  })
+
+  it('puts back PracticeHub\'s practitioner over one filled here from a colleague\'s visits', () => {
+    const here = [existingPatient({ default_practitioner_id: 'tm-2' })]
+    const d = practiceHubPatientsDiff([row({ 'Default Practitioner': 'Marta Ruiz' })], here, diffOptions({
+      practitionerFor: practiceHubPractitionerMatcher([{ id: 'tm-1', full_name: 'Marta Ruiz' }, { id: 'tm-2', full_name: 'Pablo Nuevo' }]),
+    }))
+    expect(d.toUpdate[0]!.updates).toEqual({ default_practitioner_id: 'tm-1', default_practitioner_name: 'Marta Ruiz' })
   })
 
   it('a row with only a last name gets it as the first name', () => {
@@ -268,6 +477,18 @@ describe('the server step', () => {
     expect(again.total).toBe(0)
   })
 
+  it('brings the tags in the 2.0 copy, and asks for a key only when there is none', async () => {
+    const tables: Record<string, Row[]> = { team_members: [], patients: [], patient_contact_numbers: [] }
+    const withV3 = { ...snapshot(), lists: { ...snapshot().lists, '/v3/patients': [{ id: 501, patient_number: '202400007', tags: [{ name: 'VIP' }] }] } }
+    const plan = await planPatients(setup(tables), withV3)
+    expect(plan.warnings.some((w) => w.includes('Tags'))).toBe(false)
+    await plan.apply(() => {}, () => false)
+    expect(tables.patients!.find((p) => p.external_reference === '202400007')?.tags).toEqual(['VIP'])
+
+    const without = await planPatients(setup({ team_members: [], patients: [], patient_contact_numbers: [] }), snapshot())
+    expect(without.warnings.some((w) => w.startsWith('Tags, the DNI/NIE'))).toBe(true)
+  })
+
   it('updates what PracticeHub changed and adds only the new number', async () => {
     const tables: Record<string, Row[]> = {
       team_members: [],
@@ -288,7 +509,7 @@ describe('the server step', () => {
   it('brings the DNI/NIE from the 2.0 list in the copy, and says when the copy has none', async () => {
     const tables: Record<string, Row[]> = {
       team_members: [{ id: 'tm-1', account_id: ACCOUNT, full_name: 'Marta Ruiz' }],
-      patients: [{ ...existingPatient({ id: 'p1', balance_cents: -4500, preferred_language: 'fr', default_practitioner_id: 'tm-1', referral_source: 'Google' }), account_id: ACCOUNT }],
+      patients: [{ ...existingPatient({ id: 'p1', balance_cents: -4500, preferred_language: 'fr', default_practitioner_id: 'tm-1', default_practitioner_name: 'Marta Ruiz', referral_source: 'Google' }), account_id: ACCOUNT }],
       patient_contact_numbers: [
         { id: 'n1', account_id: ACCOUNT, patient_id: 'p1', number: '600112233' }, { id: 'n2', account_id: ACCOUNT, patient_id: 'p1', number: '3037105245' },
         { id: 'n3', account_id: ACCOUNT, patient_id: 'p1', number: '700000000' },

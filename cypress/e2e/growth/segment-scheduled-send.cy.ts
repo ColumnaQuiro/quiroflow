@@ -23,16 +23,23 @@ describe('Scheduling a group send', () => {
     cy.task('auto:patient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Bea', tags: [tag] })
 
     cy.visit('/automations/new')
-    cy.get('[data-test="trigger-subject"]').select('group')
-    cy.get('[data-test="segment-once"]').click()
+    // Step 1: a one-off send. Step 2: its date and time.
+    cy.get('[data-test="setup-kind-send"]').click()
+    cy.get('[data-test="setup-next"]').click()
     cy.get('[data-test="segment-once-scheduled"]').click()
     const day = new Date(Date.now() + 3 * 86_400_000)
     const date = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`
     cy.get('[data-test="segment-once-date"]').clear().type(date).blur()
     cy.get('[data-test="segment-once-time"]').clear().type('11:30').blur()
     cy.contains('11:30').should('be.visible')
-    cy.get('[data-test="segment-filter-add"]').select('tag_contains')
-    cy.get('[data-test="segment-filter-tag_contains"] input').type(tag)
+    // Step 3: who, on the flow's entry node.
+    cy.get('[data-test="setup-next"]').click()
+    // Who the filter picks, not marketing consent: as a service notice it reaches everyone who matches.
+    cy.get('[data-test="service-toggle"]').click()
+    cy.get('[data-test="service-reason-clinic"]').check()
+    cy.get('[data-test="cond-add-all"]').select('tags')
+    cy.get('[data-test="cond-all-0"] [data-test="cond-op"]').select('contains')
+    cy.get('[data-test="cond-all-0"] [data-test="cond-value"]').type(tag)
     cy.get('[data-test="segment-count"]').should('contain', '2')
 
     cy.get('[data-test="insert-root-root-0"]').click({ force: true })
@@ -57,14 +64,15 @@ describe('Scheduling a group send', () => {
         expect(at.toLocaleTimeString('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit' })).to.eq('11:30')
 
         // Before the date: nothing, and the send says it is scheduled -- in
-        // the Sends list and on its own checklist.
+        // the Sends list and on its own page, with the date in step 2.
         cron()
         cy.task('auto:runsForRule', { ruleId }).should('have.length', 0)
         cy.visit('/automations?view=sends')
         cy.get(`[data-test="rule-${ruleId}"] [data-test="send-status-scheduled"]`).should('contain', '11:30')
         cy.visit(`/automations/${ruleId}`)
-        cy.get('[data-test="broadcast-status-scheduled"]').should('contain', '11:30')
-        cy.get('[data-test="broadcast-when-scheduled"]').should('have.attr', 'aria-pressed', 'true')
+        cy.get('[data-test="builder-send-status-scheduled"]').should('contain', '11:30')
+        cy.get('[data-test="stage-when"]').click()
+        cy.get('[data-test="segment-once-scheduled"]').should('have.attr', 'aria-pressed', 'true')
 
         // The date arrives (moved back rather than waited for): the group enters, once.
         cy.task('db:updateRows', { table: 'automation_rules', values: { segment: { ...rule.segment, schedule: { ...rule.segment.schedule, starts_at: new Date(Date.now() - 60_000).toISOString() } } }, match: { id: ruleId } })
@@ -77,9 +85,10 @@ describe('Scheduling a group send', () => {
         cy.visit('/automations?view=sends')
         cy.get(`[data-test="rule-${ruleId}"] [data-test="send-status-sent"]`).should('be.visible')
         cy.visit(`/automations/${ruleId}`)
-        cy.get('[data-test="broadcast-status-sent"]').should('be.visible')
-        cy.get('[data-test="broadcast-when-sent"]').should('be.visible')
-        cy.get('[data-test="broadcast-when-date"]').should('not.exist')
+        cy.get('[data-test="builder-send-status-sent"]').should('be.visible')
+        cy.get('[data-test="stage-when"]').click()
+        cy.get('[data-test="segment-once-sent"]').should('be.visible')
+        cy.get('[data-test="segment-once-date"]').should('not.exist')
       })
     })
   })

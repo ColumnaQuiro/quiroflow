@@ -7,6 +7,7 @@ import { pendingFormsLabel, type AppointmentStage } from '../../utils/appointmen
 import { STAGE_TONE, STAGE_TONE_CLASS } from '../../composables/useAppointmentStage'
 import type { VisitBono } from '../../utils/visitPayment'
 import { calendarBlockColors } from '../../utils/calendarPalette'
+import type { CalendarAviso, CalendarMark, CalendarSize } from '../../utils/calendarView'
 
 // One appointment on the grid, drawn the way the canvas's BlockAnatomy board
 // lays it out:
@@ -79,9 +80,22 @@ export interface BlockView {
   /** Deleted ("Eliminar cita"), shown because "Hide deleted" is off. Drawn
    *  with the cancelled look; this only changes the pill's word. */
   deleted?: boolean
+  /** Closed with its charge recorded (isProcessedVisit): struck through. */
+  processed?: boolean
   /** Set on the whole-clinic tab only: one practitioner's own tab has no
    *  need to say whose each visit is. */
   practitioner?: PractitionerBadgeView | null
+  /** The person's order for the optional flags (the gear's "Avisos en la
+   *  cita", applyCalendarAvisos): first first, beside the name and in the
+   *  stripes. Absent: forms, no next visit, bono ending. */
+  flagOrder?: readonly CalendarAviso[]
+  /** "Bono por terminar" switched off: a bono on its last session is drawn
+   *  like any other bono, with no warning colour and no stripe of its own. */
+  quietLowBono?: boolean
+  /** Main marks this person switched off (the gear's "Avisos en la cita",
+   *  applyCalendarAvisos). Only the block obeys it: the data stays, so the
+   *  hover card and the visit's panel still say what is owed or flagged. */
+  hide?: Partial<Record<CalendarMark, boolean>>
 }
 
 const props = withDefaults(
@@ -96,8 +110,15 @@ const props = withDefaults(
     /** Lead a one-line block with its start time. The calendar's rows mode
      *  stacks visits one per line, off their exact times, so the line says it. */
     leadTime?: boolean
+    /** The person's chosen size (utils/calendarView). Compacta draws one line
+     *  -- the name, and the red flag -- with every other flag as a stripe of
+     *  colour along the bottom edge; Normal and Amplia draw what fits (Amplia
+     *  is taller, so more of it does). */
+    size?: CalendarSize
+    /** Ring the block: the day's "sin procesar" filter is on and this is one. */
+    ring?: boolean
   }>(),
-  { selected: false, dim: false, privacy: false, leadTime: false },
+  { selected: false, dim: false, privacy: false, leadTime: false, size: 'normal', ring: false },
 )
 
 const t = useT()
@@ -129,6 +150,24 @@ const bonoText = computed(() => {
   if (!bono) return ''
   return severalBonos.value ? t(`${bono.choices} bonos`, `${bono.choices} bonos`) : `Bono ${bono.remaining}/${bono.total}`
 })
+// What the alert chips print (AlertChip): the datum alone, since the chip's
+// colour and shape already say "owes" and "bono". The words stay in the title
+// and the aria label.
+const owesChipText = computed(() => formatEur(props.view.owesCents))
+const bonoChipText = computed(() => {
+  const bono = props.view.bono
+  if (!bono) return ''
+  return severalBonos.value ? bonoText.value : `${bono.remaining}/${bono.total}`
+})
+
+// The main marks, less the ones this person switched off (view.hide). A
+// bono on its last session still shows with "Bono" off while "Bono ending"
+// is on: off-but-warn-me-when-it-ends is what that pair of switches says.
+const showOwes = computed(() => props.view.owesCents > 0 && !props.view.hide?.owes)
+const showRedFlag = computed(() => !!props.view.redFlags && !props.view.hide?.redFlag)
+const showStage = computed(() => !props.view.hide?.stage)
+const lowBono = computed(() => !!props.view.bono && !severalBonos.value && props.view.bono.remaining <= 1 && !props.view.quietLowBono)
+const showBono = computed(() => !!props.view.bono && (!props.view.hide?.bono || lowBono.value))
 
 // "09:30" and its gap, at the 11.5px mono the time is set in.
 const LEAD_TIME_PX = 40
@@ -138,21 +177,27 @@ const ladder = computed(() =>
     width: width.value - (props.leadTime ? LEAD_TIME_PX : 0),
     height: props.height,
     stage: props.view.stage,
-    owes: props.view.owesCents > 0,
-    bono: !!props.view.bono,
+    owes: showOwes.value,
+    bono: showBono.value,
     note: props.view.hasNote,
     forms: props.view.pendingForms > 0,
     moved: props.view.movedCount,
     noNext: props.view.noNext,
-    marker: !!props.view.marker,
-    badgeText: props.view.practitioner ? props.view.practitioner.initials || '?' : undefined,
+    // The care plan's re-exam mark is no longer drawn on the block (calendar
+    // redesign, 30 Nov): the visit's panel and the new-visit panel still show
+    // it, with the "booked as the wrong type" warning and its fix.
+    marker: false,
+    // No badgeText: the practitioner is the name's underline (whoLineStyle),
+    // which takes no room from anything, so the ladder has nothing to budget.
     pillText: pillText.value,
+    hidePill: !showStage.value,
     nameText: props.density === 'week' ? props.view.shortName : props.view.name,
     firstName: props.view.firstName,
     lastName: props.view.lastName,
-    redFlag: !!props.view.redFlags,
-    owesText: owesText.value,
-    bonoText: bonoText.value,
+    redFlag: showRedFlag.value,
+    owesText: owesChipText.value,
+    bonoText: bonoChipText.value,
+    flagOrder: props.view.flagOrder,
   }),
 )
 
@@ -205,21 +250,85 @@ const boxClass = computed(() => {
   }
 })
 
-const lowBono = computed(() => !!props.view.bono && !severalBonos.value && props.view.bono.remaining <= 1)
-const struck = computed(() => props.view.stage === 'noshow' || props.view.stage === 'cancelled')
+// The optional flags in the person's order (utils/calendarView).
+const DEFAULT_FLAG_ORDER: readonly CalendarAviso[] = ['forms', 'noNext', 'bonoEnding']
+const flagOrder = computed<readonly CalendarAviso[]>(() => props.view.flagOrder ?? DEFAULT_FLAG_ORDER)
+// Beside the name (day view): forms and "no next visit", where the ladder
+// found them room. The bono's own pill says it is ending, by its colour.
+const nameFlags = computed(() =>
+  week.value
+    ? []
+    : flagOrder.value.filter((k): k is 'forms' | 'noNext' => (k === 'forms' && ladder.value.forms) || (k === 'noNext' && ladder.value.noNext)),
+)
+// Week view's bottom strip, after the money.
+const weekStripFlags = computed(() => flagOrder.value.filter((k): k is 'forms' | 'noNext' => (k === 'forms' && ladder.value.forms) || (k === 'noNext' && ladder.value.noNext)))
+// Struck through: did not happen (no-show, cancelled), or processed -- closed
+// with its charge recorded -- the way PracticeHub strikes a processed visit.
+// What is left unstruck on a past day is what still needs someone.
+const struck = computed(() => props.view.stage === 'noshow' || props.view.stage === 'cancelled' || !!props.view.processed)
+// A hairline in the muted grey of a done visit all but disappears at 11px, and
+// the point is to read a past day at a glance: a heavier line, in ink.
+const strikeClass = 'line-through decoration-ink-700 decoration-[1.5px]'
+
+// Whose visit it is, on the whole-clinic tab: the name underlined in their
+// colour, where a badge before the name used to cost it two or three
+// letters. Drawn as a shadow inside the line box rather than a border or a
+// text-decoration: it adds no height to a tight block, and a struck name's
+// line-through keeps the ink colour instead of taking the practitioner's.
+// Dashed grey for a visit nobody is down for.
+const whoLineStyle = computed(() => {
+  const who = props.view.practitioner
+  if (!who) return undefined
+  const px = week.value ? 2 : 2.5
+  if (!who.color) return { backgroundImage: 'linear-gradient(to right, rgb(var(--color-ink-faint3)) 60%, transparent 0)', backgroundSize: `5px ${px - 0.5}px`, backgroundPosition: 'left bottom', backgroundRepeat: 'repeat-x' }
+  return { boxShadow: `inset 0 -${px}px 0 color-mix(in srgb, ${who.color} 70%, rgb(var(--color-ink-900)))` }
+})
+const whoTitle = computed(() => (props.view.practitioner ? (props.view.practitioner.name ?? t('No practitioner', 'Sin profesional')) : undefined))
 
 const metaText = computed(() => {
   if (ladder.value.meta === 'time') return props.view.timeLabel
-  // The badge already says whose visit it is; the name would repeat it in
-  // the line the bono and the other chips compete for.
-  return [props.view.timeLabel, props.view.typeName, props.view.practitioner ? null : props.view.practitionerName].filter(Boolean).join(' · ')
+  // The underline says whose visit it is by colour; where there is a meta
+  // line, the name says it in words.
+  return [props.view.timeLabel, props.view.typeName, props.view.practitionerName].filter(Boolean).join(' · ')
 })
 
-const markerText = computed(() => {
-  const m = props.view.marker
-  if (!m) return ''
-  const what = t(`Visit ${m.visit} · ${m.label}`, `Visita ${m.visit} · ${m.label}`)
-  return m.mismatch && m.expectedTypeName ? `${what} — ${t(`should be ${m.expectedTypeName}`, `debería ser ${m.expectedTypeName}`)}` : what
+// The name, first name first: the surname is added only when the whole of it
+// fits on the line after the first name, and a first name that does not fit
+// is cut where the block ends. Never initials, never half a surname ("Lucía
+// Fer"): which Lucía is answered by the hover card, and a cut surname reads as
+// a different one. Done in CSS (.fit-name: the surname wraps onto a line that
+// is clipped away) because only the browser knows the text's real width.
+// Week and narrow blocks that print the name on two lines keep doing that.
+const fitFirst = computed(() => (props.view.firstName ?? '').trim())
+const fitLast = computed(() => (props.view.lastName ?? '').trim())
+const fitName = computed(() => !!fitFirst.value && !ladder.value.nameLines && !ladder.value.narrowName)
+
+const compactSize = computed(() => props.size === 'compact')
+// Day view, nothing after the name on its line (no red flag, stage, money,
+// forms, note): the name runs on to the block's edge, less the few px the
+// rounded corner needs, instead of stopping a padding's width short of it.
+// Week keeps its own tight padding.
+const nameRunsToEdge = computed(() => {
+  if (week.value || showRedFlag.value) return false
+  if (compactSize.value) return true
+  const l = ladder.value
+  return l.pill === 'none' && l.owes !== 'inline' && l.owes !== 'dot' && !l.note && !l.marker && nameFlags.value.length === 0
+})
+// Compacta's stripes, left to right in the order they matter: where the
+// patient is (only the in-clinic stages: the rest are the block's own look),
+// money, the bono, then the person's own flags in the order they chose.
+const compactStripes = computed(() => {
+  const v = props.view
+  const out: { key: string; cls: string; title: string }[] = []
+  if (showStage.value && (v.stage === 'arrived' || v.stage === 'withp' || v.stage === 'checkout')) out.push({ key: 'stage', cls: STAGE_TONE_CLASS[STAGE_TONE[v.stage]], title: pillText.value })
+  if (showOwes.value) out.push({ key: 'owes', cls: 'bg-danger-text', title: owesText.value })
+  if (v.bono && !v.hide?.bono) out.push({ key: 'bono', cls: 'bg-brand', title: bonoText.value })
+  for (const k of flagOrder.value) {
+    if (k === 'forms' && v.pendingForms > 0) out.push({ key: 'forms', cls: 'bg-warning-text', title: formsText.value })
+    if (k === 'noNext' && v.noNext) out.push({ key: 'noNext', cls: 'bg-ink-500', title: noNextText.value })
+    if (k === 'bonoEnding' && lowBono.value) out.push({ key: 'bonoEnding', cls: 'bg-warning-accent', title: bonoText.value })
+  }
+  return out
 })
 
 const ariaLabel = computed(() =>
@@ -228,7 +337,6 @@ const ariaLabel = computed(() =>
     props.view.practitioner ? (props.view.practitioner.name ?? t('No practitioner', 'Sin profesional')) : null,
     props.view.timeLabel,
     props.view.typeName,
-    markerText.value || null,
     pillText.value,
     props.view.owesCents > 0 ? owesText.value : null,
     props.view.pendingForms > 0 ? formsText.value : null,
@@ -247,65 +355,77 @@ const ariaLabel = computed(() =>
     :class="[
       boxClass,
       isSolid ? 'appt-solid' : '',
-      week ? 'rounded-[6px]' : 'rounded-ctl',
-      ladder.compact ? (week ? 'justify-center px-1 py-0.5' : 'justify-center px-2') : week ? (ladder.tight ? 'justify-center gap-px px-[5px] py-px' : 'gap-px px-[5px] py-1') : 'gap-[3px] px-[9px] py-1.5',
+      'rounded-tile',
+      compactSize
+        ? (week || width < 70 ? 'justify-center px-1' : ['justify-center pl-2', nameRunsToEdge ? 'pr-1' : 'pr-2'])
+        : ladder.narrow
+        ? ladder.badge === 'edge-top' || width < 26
+          ? ['justify-center px-0', ladder.badge === 'edge-top' ? 'pt-[2px]' : '']
+          : ['justify-center pr-px', ladder.badge === 'edge' ? 'pl-[4px]' : 'pl-px']
+        : ladder.compact
+        ? (week ? 'justify-center px-1 py-0.5' : ['justify-center pl-2', nameRunsToEdge ? 'pr-1' : 'pr-2'])
+        : week ? (ladder.tight ? 'justify-center gap-px px-[5px] py-px' : 'gap-px px-[5px] py-1') : ['gap-[3px] py-1.5 pl-[9px]', nameRunsToEdge ? 'pr-1' : 'pr-[9px]'],
       selected ? 'ring-2 ring-brand ring-offset-2 ring-offset-brand-tint' : '',
       dim ? 'opacity-[.28]' : '',
+      ring ? 'ring-2 ring-warning-accent ring-offset-1 ring-offset-surface' : '',
     ]"
     :style="boxStyle"
     :data-stage="view.stage"
+    :data-size="size"
     :aria-label="ariaLabel"
   >
-    <div class="flex min-w-0 items-center gap-[5px]">
-      <span v-if="leadTime && ladder.compact" class="shrink-0 font-mono text-[11.5px] text-ink-muted" data-cy="appt-block-lead-time">{{ view.timeLabel }}</span>
-      <CalendarPractitionerBadge
-        v-if="ladder.badge === 'name' && view.practitioner"
-        :initials="view.practitioner.initials"
-        :color="view.practitioner.color"
-        :name="view.practitioner.name"
-        :size="week ? 'sm' : 'md'"
-        :class="view.stage === 'completed' || struck ? 'opacity-70' : ''"
-      />
+    <!-- Compacta: the name (first name first, the surname only if it all
+         fits) and the red flag; everything else is the stripe underneath. -->
+    <template v-if="compactSize">
+      <div class="flex min-w-0 items-center gap-1">
+        <span
+          class="min-w-0 shrink font-normal leading-[1.2]"
+          :class="[week ? 'text-[11px]' : 'text-[12.5px]', view.stage === 'completed' ? 'text-ink-muted' : 'text-ink-900', struck ? strikeClass : '', privacy ? 'select-none blur-sm' : '']"
+          :style="whoLineStyle"
+          :title="whoTitle"
+          data-cy="appt-block-name"
+        >
+          <span v-if="fitFirst" class="fit-name"><span class="fit-first">{{ fitFirst }}</span> <span v-if="fitLast" class="fit-last">{{ fitLast }}</span></span>
+          <span v-else class="block overflow-hidden whitespace-nowrap">{{ view.name }}</span>
+        </span>
+        <CalendarAlertChip v-if="showRedFlag" kind="redFlag" :size="12" :label="t('Red flags on the record', 'Señales rojas en la ficha')" data-cy="appt-block-red-flags" />
+      </div>
+      <div v-if="compactStripes.length" class="pointer-events-none absolute inset-x-0 bottom-0 flex h-[3px]" data-cy="appt-block-strip">
+        <span v-for="s in compactStripes" :key="s.key" class="flex-1" :class="s.cls" :title="s.title" :data-cy="`appt-block-strip-${s.key}`" />
+      </div>
+    </template>
+    <template v-else>
+    <div class="flex min-w-0 items-center" :class="ladder.narrow ? 'gap-0' : 'gap-[5px]'">
+      <span v-if="leadTime && ladder.compact" class="shrink-0 tabular-nums text-[11.5px] text-ink-muted" data-cy="appt-block-lead-time">{{ view.timeLabel }}</span>
       <span
-        class="min-w-0 shrink truncate font-semibold"
+        class="min-w-0 shrink overflow-hidden whitespace-nowrap font-normal"
         :class="[
           ladder.tight ? 'leading-[1.15]' : 'leading-[1.2]',
-          week ? 'text-[11px]' : 'text-[13px]',
+          ladder.narrow ? (ladder.badge === 'edge-top' || width < 26 ? 'w-full text-center text-[9.5px] tracking-[-0.03em]' : 'text-[10.5px] tracking-[-0.01em]') : week ? 'text-[11px]' : 'text-[13px]',
           view.stage === 'completed' ? 'text-ink-muted' : 'text-ink-900',
-          struck ? 'line-through' : '',
+          struck ? strikeClass : '',
           privacy ? 'select-none blur-sm' : '',
         ]"
+        :style="ladder.nameLines ? undefined : whoLineStyle"
+        :title="ladder.nameLines ? undefined : whoTitle"
+        :data-who="view.practitioner ? (view.practitioner.color ? 'colour' : 'none') : undefined"
         data-cy="appt-block-name"
-      >{{ ladder.nameLines?.[0] ?? ladder.fullerName ?? (ladder.shortName ? view.shortName : view.name) }}</span>
-      <span
-        v-if="ladder.marker"
-        class="inline-flex shrink-0"
-        :class="view.marker?.mismatch ? 'rounded-[4px] bg-warning-bg px-px text-warning-text' : 'text-brand-text'"
-        :title="markerText"
-        data-cy="appt-block-marker"
-        :data-mismatch="view.marker?.mismatch ? 'true' : undefined"
-      >
-        <CalendarVisitMarkerIcon />
-      </span>
+      ><span v-if="fitName" class="fit-name"><span class="fit-first">{{ fitFirst }}</span> <span v-if="fitLast" class="fit-last">{{ fitLast }}</span></span><template v-else>{{ ladder.narrowName ?? ladder.nameLines?.[0] ?? ladder.fullerName ?? (ladder.shortName ? view.shortName : view.name) }}</template></span>
       <!-- Before anything else after the name, and never dropped for room:
            it is the one thing on the block about the patient's safety. -->
-      <span v-if="view.redFlags" class="inline-flex shrink-0 text-danger-text" :title="t('Red flags on the record', 'Señales rojas en la ficha')" data-cy="appt-block-red-flags">
-        <CalendarRedFlagIcon :size="week ? 11 : 12" :label="t('Red flags on the record', 'Señales rojas en la ficha')" />
-      </span>
-      <!-- A clipboard, not the note's page: the two sit side by side. -->
-      <span v-if="ladder.forms" class="inline-flex shrink-0 text-warning-text" :title="formsText" data-cy="appt-block-forms">
-        <CalendarBlockIcon kind="forms" :size="week ? 11 : 12" />
-      </span>
-      <span v-if="ladder.noNext" class="inline-flex shrink-0 text-ink-500" :title="noNextText" data-cy="appt-block-no-next">
-        <CalendarBlockIcon kind="noNext" :size="week ? 11 : 12" />
-      </span>
+      <CalendarAlertChip v-if="showRedFlag" kind="redFlag" :size="week ? 12 : 14" :label="t('Red flags on the record', 'Señales rojas en la ficha')" data-cy="appt-block-red-flags" />
+      <!-- Forms (a clipboard, with how many) and "no next visit", in the person's order. -->
+      <template v-for="k in nameFlags" :key="k">
+        <CalendarAlertChip v-if="k === 'forms'" kind="forms" :text="String(view.pendingForms)" :size="14" :label="formsText" data-cy="appt-block-forms" />
+        <CalendarAlertChip v-else kind="noNext" :size="14" :label="noNextText" data-cy="appt-block-no-next" />
+      </template>
       <span v-if="ladder.note" class="inline-flex shrink-0 text-warning-accent" :title="t('Clinical note', 'Nota clínica')" data-cy="appt-block-note">
         <CalendarBlockIcon kind="note" />
       </span>
       <span class="grow" />
       <span
         v-if="ladder.pill !== 'none'"
-        class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full font-semibold leading-none"
+        class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full font-normal leading-none"
         :class="[STAGE_TONE_CLASS[STAGE_TONE[view.stage]], week ? 'text-[11px]' : 'text-[11px]', ladder.pill === 'label' ? 'px-[7px] py-[3px]' : 'p-[2px]']"
         :title="pillText"
         data-cy="appt-block-stage"
@@ -313,52 +433,83 @@ const ariaLabel = computed(() =>
         <CalendarStageIcon :stage="view.stage" />
         <span v-if="ladder.pill === 'label'">{{ pillText }}</span>
       </span>
-      <span v-if="ladder.owes === 'inline'" class="shrink-0 whitespace-nowrap rounded-[5px] border border-danger-border bg-danger-bg px-1.5 py-0.5 text-[11px] font-bold text-danger-text" data-cy="appt-block-owes">{{ owesText }}</span>
+      <CalendarAlertChip v-if="ladder.owes === 'inline'" kind="owes" :text="owesChipText" :size="16" :label="owesText" data-cy="appt-block-owes" />
     </div>
 
     <!-- Week view's narrow columns: the surnames under the first name. -->
     <span
       v-if="ladder.nameLines"
-      class="min-w-0 truncate text-[11px] font-semibold"
-      :class="[ladder.tight ? 'leading-[1.15]' : 'leading-[1.2]', view.stage === 'completed' ? 'text-ink-muted' : 'text-ink-900', struck ? 'line-through' : '', privacy ? 'select-none blur-sm' : '']"
+      class="min-w-0 self-start truncate text-[11px] font-normal"
+      :class="[ladder.tight ? 'leading-[1.15]' : 'leading-[1.2]', view.stage === 'completed' ? 'text-ink-muted' : 'text-ink-900', struck ? strikeClass : '', privacy ? 'select-none blur-sm' : '', 'text-clip', ladder.narrow ? 'font-normal tracking-[-0.01em]' : '']"
+      :style="whoLineStyle"
+      :title="whoTitle"
+      :data-who="view.practitioner ? (view.practitioner.color ? 'colour' : 'none') : undefined"
       data-cy="appt-block-surname"
     >{{ ladder.nameLines[1] }}</span>
 
-    <div v-if="ladder.meta !== 'none' || ladder.owes === 'meta' || ladder.badge === 'meta'" class="flex min-w-0 items-center gap-1.5 text-[11.5px] text-ink-muted" :class="[ladder.wrap ? 'flex-wrap' : '', ladder.tight ? 'leading-none' : '']">
-      <CalendarPractitionerBadge
-        v-if="ladder.badge === 'meta' && view.practitioner"
-        :initials="view.practitioner.initials"
-        :color="view.practitioner.color"
-        :name="view.practitioner.name"
-        :class="view.stage === 'completed' || struck ? 'opacity-70' : ''"
-      />
+    <div v-if="ladder.meta !== 'none' || ladder.owes === 'meta'" class="flex min-w-0 items-center gap-1.5 text-[11.5px] text-ink-muted" :class="[ladder.wrap ? 'flex-wrap' : '', ladder.tight ? 'leading-none' : '']">
       <span v-if="!isSolid" class="h-2 w-2 shrink-0 rounded-[2px]" :class="view.stage === 'completed' ? 'opacity-70' : ''" :style="{ background: typeColor }" />
       <span v-if="ladder.meta !== 'none'" class="min-w-0 shrink truncate">{{ metaText }}</span>
       <span class="grow" />
       <span v-if="ladder.moved" class="inline-flex shrink-0 items-center gap-0.5" :title="t('Moved before', 'Movida antes')" data-cy="appt-block-moved">
         <CalendarBlockIcon kind="moved" />{{ view.movedCount }}
       </span>
-      <span
-        v-if="ladder.bono"
-        class="shrink-0 whitespace-nowrap rounded-[5px] border px-1.5 py-px text-[11px] font-semibold"
-        :class="lowBono ? 'border-warning-border bg-warning-bg text-warning-text' : 'border-brand-tintBorder bg-brand-tint text-brand-text'"
-        data-cy="appt-block-bono"
-      >{{ bonoText }}</span>
-      <span v-if="ladder.owes === 'meta'" class="shrink-0 whitespace-nowrap rounded-[5px] border border-danger-border bg-danger-bg px-1.5 py-0.5 text-[11px] font-bold text-danger-text" data-cy="appt-block-owes">{{ owesText }}</span>
+      <CalendarAlertChip v-if="ladder.bono" :kind="lowBono ? 'bonoEnding' : 'bono'" :text="bonoChipText" :size="16" :label="bonoText" data-cy="appt-block-bono" />
+      <CalendarAlertChip v-if="ladder.owes === 'meta'" kind="owes" :text="owesChipText" :size="16" :label="owesText" data-cy="appt-block-owes" />
     </div>
 
     <span
       v-if="ladder.owes === 'dot'"
-      class="absolute bottom-[3px] right-[3px] flex h-[13px] w-[13px] items-center justify-center rounded-full bg-danger-text text-[11px] font-bold text-danger-on"
+      class="absolute flex items-center justify-center rounded-full bg-danger-text font-semibold text-danger-on"
+      :class="ladder.narrow ? 'bottom-px right-px h-[10px] w-[10px] text-[8px]' : 'bottom-[3px] right-[3px] h-[13px] w-[13px] text-[11px]'"
       :title="owesText"
       data-cy="appt-block-owes"
     >€</span>
+
+    <!-- Week view's flags, a strip of colour along the bottom edge: they
+         cost the name nothing. The hover card names them. -->
+    <div v-if="week && ladder.strip" class="pointer-events-none absolute inset-x-0 bottom-0 flex h-[3px]" data-cy="appt-block-strip">
+      <span v-if="ladder.owes === 'strip'" class="flex-1 bg-danger-text" :title="owesText" data-cy="appt-block-owes" />
+      <template v-for="k in weekStripFlags" :key="k">
+        <span v-if="k === 'forms'" class="flex-1 bg-warning-accent" :title="formsText" data-cy="appt-block-forms" />
+        <span v-else class="flex-1 bg-ink-500" :title="noNextText" data-cy="appt-block-no-next" />
+      </template>
+    </div>
+
+    </template>
 
     <div v-if="selected && !week" class="absolute bottom-0.5 left-1/2 h-1 w-7 -translate-x-1/2 rounded-sm bg-brand" aria-hidden="true" />
   </div>
 </template>
 
 <style scoped>
+/* The name, first name first (fitName above): first name and surname are two
+   flex items on a one-line box. A surname that does not fit whole wraps onto a
+   second line, and the box clips that line away; a first name that does not
+   fit shrinks and is cut where the block ends, with no "…": the dots cost a
+   letter and a half, and on a phone's day column split into lanes "Vale…"
+   said less than "Valent". The same in day and week view. */
+.fit-name {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.28em;
+  height: 1.2em;
+  line-height: 1.2;
+  overflow: hidden;
+  min-width: 0;
+}
+.fit-first {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+.fit-last {
+  flex: none;
+  white-space: nowrap;
+}
+
 /* Done: the type's hue at less strength than a live visit (16% into the
    surface), mixed into a base a step DEEPER than the surface -- the chip grey
    in light, the page background in dark, where the chip grey is lighter than
@@ -373,9 +524,9 @@ const ariaLabel = computed(() =>
 }
 
 /* Live and filled with the type's colour: the block's own text follows the
-   fill (--appt-on, set from calendarBlockColors), and the little markers that
-   have no background of their own sit on a surface chip so they keep their
-   meaning -- a red flag stays red on a red-orange block. */
+   fill (--appt-on, set from calendarBlockColors). The alerts are chips with
+   their own fill (AlertChip), so they keep their meaning on any colour; the
+   one marker still drawn bare, the note, sits on a surface chip. */
 .appt-solid {
   color: rgb(var(--appt-on));
 }
@@ -387,11 +538,7 @@ const ariaLabel = computed(() =>
 .appt-solid .text-ink-muted {
   color: rgb(var(--appt-on-muted));
 }
-.appt-solid [data-cy='appt-block-red-flags'],
-.appt-solid [data-cy='appt-block-forms'],
-.appt-solid [data-cy='appt-block-no-next'],
-.appt-solid [data-cy='appt-block-note'],
-.appt-solid [data-cy='appt-block-marker']:not([data-mismatch]) {
+.appt-solid [data-cy='appt-block-note'] {
   background: rgb(var(--color-surface));
   border-radius: 9999px;
   padding: 1px;

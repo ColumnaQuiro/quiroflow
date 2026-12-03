@@ -9,22 +9,24 @@
 //
 // Five since Import joined: a clinic arriving from other software was only
 // offered its import as a footnote on the dashboard, after onboarding had
-// already called it "all set".
+// already called it "all set". Six since Hours joined: a clinic finished
+// onboarding with no opening hours, and its booking page offered nobody.
 const props = withDefaults(defineProps<{ current: number; nameOverride?: string }>(), {
   nameOverride: undefined,
 })
 
 const t = useT()
 
-const TOTAL = 5
+const TOTAL = 6
 
 // Row 1 names the step in full; row 3 labels it short enough that four of
-// them fit a 515px measure (five, now). They are separate strings rather than one
+// them fit a 515px measure (six, now). They are separate strings rather than one
 // truncated at render, so Spanish can shorten differently from English --
 // "Preferencias" does not clip where "Preferences" does.
 const stepNames = computed(() => [
   t('Create account', 'Crear cuenta'),
   t('Practice setup', 'Configurar consulta'),
+  t('Opening hours', 'Horario de apertura'),
   t('Preferences', 'Preferencias'),
   t('Bring your data', 'Trae tus datos'),
   t('Launch', 'Empezar'),
@@ -33,17 +35,19 @@ const stepNames = computed(() => [
 const stepLabels = computed(() => [
   t('Account', 'Cuenta'),
   t('Practice', 'Consulta'),
+  t('Hours', 'Horario'),
   t('Preferences', 'Preferencias'),
   t('Import', 'Importar'),
   t('Launch', 'Empezar'),
 ])
 
-// Below lg the third label is the only one that cannot hold its width, so it
-// gets its own string rather than a substring of the one above -- the short
-// form of "Preferencias" is not "Preferen".
+// Below lg the preferences label is the only one that cannot hold its width,
+// so it gets its own string rather than a substring of the one above -- the
+// short form of "Preferencias" is not "Preferen".
 const shortLabels = computed(() => [
   t('Account', 'Cuenta'),
   t('Practice', 'Consulta'),
+  t('Hours', 'Horario'),
   t('Prefs', 'Prefs'),
   t('Import', 'Importar'),
   t('Launch', 'Empezar'),
@@ -56,7 +60,7 @@ const currentName = computed(() => props.nameOverride ?? stepNames.value[props.c
   <div class="flex flex-col gap-2 lg:gap-[9px]">
     <!-- Row 1: where you are, in words. Announced on change by the shell. -->
     <p class="flex items-baseline gap-1.5 lg:gap-[7px]">
-      <span class="text-[12.5px] font-semibold text-ink-500">{{ t(`Step ${current} of ${TOTAL}`, `Paso ${current} de ${TOTAL}`) }}</span>
+      <span class="text-[12.5px] font-normal text-ink-500">{{ t(`Step ${current} of ${TOTAL}`, `Paso ${current} de ${TOTAL}`) }}</span>
       <span aria-hidden="true" class="text-[12.5px] text-ink-faint">·</span>
       <span class="text-[12.5px] text-ink-muted">{{ currentName }}</span>
     </p>

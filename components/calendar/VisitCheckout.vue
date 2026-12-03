@@ -30,6 +30,10 @@ const props = defineProps<{
   /** When they were checked in and when the slot starts, so arriving early offers the checkout at once. */
   checkedInAt?: string | null
   startsAt?: string
+  /** Inside the one-screen checkout (CheckoutDialog): its own footer button
+   *  charges -- together with booking the next visit -- so this one is not
+   *  drawn, and the dialog calls process() through the exposed API. */
+  external?: boolean
 }>()
 const emit = defineEmits<{ completed: []; details: []; offered: [value: boolean] }>()
 
@@ -42,6 +46,8 @@ const {
   spendableCreditCents,
   invoice,
   appointmentIsUpcoming,
+  chargeAhead,
+  finishVisit,
   packageCoverage,
   saving,
   error,
@@ -62,6 +68,8 @@ const {
   sellBonoForVisit,
   sellNextBono,
   recordPayment,
+  services,
+  addService,
 } = useVisitCharging({
   appointmentId: () => props.appointmentId,
   patientId: () => props.patientId,
@@ -77,6 +85,9 @@ const ready = ref(false)
 const method = ref('cash')
 onMounted(async () => {
   await init()
+  // Whether a free visit has a bono to sell is whether the clinic has any:
+  // without one, "Sell a bono" would open on an empty list.
+  if (dueCents.value === 0 && canSellBono.value) await loadBonoTemplates()
   // The method the form opens on is the account's default (init sets it).
   method.value = paymentRows.value[0]?.method ?? 'cash'
   ready.value = true
@@ -117,7 +128,35 @@ watch(
 const dueCents = computed(() =>
   invoice.value ? balanceDueCents.value + (visitMissing.value ? visitPriceCents.value : 0) : visitPriceCents.value,
 )
-const canTakeMoney = computed(() => can('payments_allocate') && dueCents.value > 0)
+
+// Services and products charged with the visit, picked here rather than on
+// the Cobro tab: an adjustment given at a free report visit, a pillow sold at
+// the desk. They go on the visit's receipt when the money option is pressed.
+const extraIds = ref<string[]>([])
+const extras = computed(() => extraIds.value.map((id) => services.value.find((s) => s.id === id)).filter((s): s is NonNullable<typeof s> => !!s))
+const extrasCents = computed(() => extras.value.reduce((n, s) => n + s.price_cents, 0))
+const moneyCents = computed(() => dueCents.value + extrasCents.value)
+const canAddService = computed(() => can('payments_allocate') && services.value.length > 0)
+const addPick = ref('')
+watch(addPick, (id) => {
+  if (!id) return
+  extraIds.value = [...extraIds.value, id]
+  addPick.value = ''
+})
+function takeOffExtra(index: number) {
+  extraIds.value = extraIds.value.filter((_, i) => i !== index)
+}
+const canTakeMoney = computed(() => can('payments_allocate') && moneyCents.value > 0)
+
+// A visit that costs nothing -- a report visit, a free first session -- had no
+// checkout at all, so whatever was sold at it (a bono, an adjustment there and
+// then) had to be done from the patient's record or the Cobro tab. It gets one
+// now, until it is done: a completed free visit has nothing left to settle.
+const freeVisit = computed(() => dueCents.value === 0 && props.status !== 'completed')
+// Only what the clinic actually has to offer: a services catalogue, or bonos.
+// A visit with no type costs nothing too, and at a clinic with neither it is
+// as it was -- no checkout, "Done, nothing to charge".
+const freeVisitHasOffer = computed(() => canAddService.value || (canSellBono.value && bonoTemplates.value.length > 0))
 
 // Offered once the visit can be charged and has not been: the same conditions
 // the Cobro tab applies before it shows its buttons.
@@ -138,25 +177,68 @@ const chargeable = computed(
     !packageCoverage.value &&
     invoice.value?.status !== 'paid' &&
     invoice.value?.status !== 'void' &&
-    !(appointmentIsUpcoming.value && !invoice.value) &&
-    (activePackages.value.length > 0 || canTakeMoney.value),
+    // Still to come, it is charged the same way -- but only while it is booked:
+    // a cancelled visit tomorrow has nothing to charge.
+    !(appointmentIsUpcoming.value && !invoice.value && props.status !== 'booked') &&
+    (activePackages.value.length > 0 || (can('payments_allocate') && dueCents.value > 0) || (freeVisit.value && freeVisitHasOffer.value)),
 )
 watch(offered, (v) => emit('offered', v), { immediate: true })
+
+// A visit that has not happened yet raises nothing on its own (ensureInvoice),
+// but the desk may charge it whenever the patient pays -- on the way out of
+// today's visit for the next one, or on the phone -- and it is charged exactly
+// as it is once they have come: money, a session of a bono they hold, or a bono
+// sold there and then with this visit as its first session. There used to be a
+// separate "Cobrar por adelantado" step, money only, so a bono could be neither
+// sold nor drawn on ahead.
+//
+// Two things differ while it is still to come. Nothing is ticked until the
+// desk picks how it is paid, so the window's one button never charges a future
+// visit that was only opened to be looked at. And credit is not offered: spent
+// on a visit that is then cancelled, it has no way back (the cancel step
+// returns money and bono sessions, not credit spends).
+const ahead = computed(() => appointmentIsUpcoming.value && !invoice.value)
+// Paid for and still to come -- in money, or by a bono session drawn on it --
+// with nothing else to do until they come. Paying did not complete it: nobody
+// has arrived, and it can still be cancelled or marked a no-show.
+const settledAhead = computed(() => invoice.value?.status === 'paid' || !!packageCoverage.value)
+const paidAhead = computed(() => ready.value && !offered.value && appointmentIsUpcoming.value && settledAhead.value && props.status === 'booked')
+// Paid ahead and now happened (or checked in): it is still booked, and closing
+// it is the checkout's job now. Never charged again: a visit a bono covers is
+// not chargeable (packageCoverage), and one paid in money has its receipt paid.
+const finishable = computed(
+  () => ready.value && !offered.value && !appointmentIsUpcoming.value && props.status === 'booked' && settledAhead.value,
+)
+const finishing = ref(false)
+async function finish(): Promise<boolean> {
+  if (finishing.value || !finishable.value) return false
+  finishing.value = true
+  try {
+    return await finishVisit()
+  } finally {
+    finishing.value = false
+  }
+}
 
 // 'money', 'sell', the id of the bono to draw from, or '' when nothing is picked
 // yet. A patient holding one bono has already paid for this visit, so that bono
 // is what opens selected; holding two or more (their own and a shared one, say),
 // none is -- the front desk picks (utils/bonoOrder checkoutDefaultChoice).
+// Still to come, nothing is: see `ahead`.
 const choice = ref<string>('money')
 const chosen = ref(false)
 watch(
-  [activePackages, ready],
+  [activePackages, ready, ahead],
   () => {
     if (chosen.value) return
-    choice.value = checkoutDefaultChoice(activePackages.value)
+    choice.value = ahead.value ? '' : checkoutDefaultChoice(activePackages.value)
   },
   { immediate: true },
 )
+// Credit is not offered ahead (see `ahead`): a method left on it falls back.
+watch(ahead, (isAhead) => {
+  if (isAhead && method.value === 'credit') method.value = paymentMethods.value[0]?.key ?? 'cash'
+})
 function pick(value: string) {
   chosen.value = true
   choice.value = value
@@ -235,31 +317,50 @@ const selectedPackage = computed(() => activePackages.value.find((p) => p.id ===
 const buttonLabel = computed(() => {
   if (saving.value || processing.value) return t('Processing…', 'Procesando…')
   if (selectedPackage.value) return t(`Process · 1 session of ${selectedPackage.value.package_name}`, `Procesar · 1 sesión de ${selectedPackage.value.package_name}`)
-  if (choice.value === '') return t('Process · choose a bono', 'Procesar · elige un bono')
+  if (choice.value === '') return activePackages.value.length > 1 ? t('Process · choose a bono', 'Procesar · elige un bono') : t('Process · choose how it is paid', 'Procesar · elige cómo se paga')
   if (choice.value === 'sell') {
     return sellTemplate.value
       ? t(`Process · sell ${sellTemplate.value.name}, use 1 session`, `Procesar · vender ${sellTemplate.value.name} y usar 1 sesión`)
       : t('Process · choose a bono', 'Procesar · elige un bono')
   }
-  return t(`Process · charge ${formatEur(dueCents.value)}`, `Procesar · cobrar ${formatEur(dueCents.value)}`)
+  if (moneyCents.value === 0) return t('Process · add a service', 'Procesar · añade un servicio')
+  return t(`Process · charge ${formatEur(moneyCents.value)}`, `Procesar · cobrar ${formatEur(moneyCents.value)}`)
 })
 
-async function process() {
-  if (saving.value || processing.value) return
+/** Charge as chosen. True when it went through, so a caller doing more after
+ *  it (CheckoutDialog books the next visit) only goes on when it did. */
+async function process(): Promise<boolean> {
+  if (saving.value || processing.value) return false
   // Nothing picked: without this the press fell through to charging in money.
-  if (choice.value === '') return
-  if (choice.value === 'sell' && !sellTemplate.value) return
+  if (choice.value === '') return false
+  if (choice.value === 'sell' && !sellTemplate.value) return false
   if (choice.value !== 'sell' && !selectedPackage.value && !canTakeMoney.value) {
     emit('details')
-    return
+    return false
   }
   processing.value = true
+  // Charging a visit still to come is this press, and nothing before it: it
+  // is what lets the receipt be raised (useVisitCharging ensureInvoice).
+  if (appointmentIsUpcoming.value) chargeAhead.value = true
   try {
     await charge()
   } finally {
     processing.value = false
   }
+  return !error.value
 }
+
+// What the one-screen checkout's button says this part will do: "con bono",
+// "45,00 € en tarjeta", "vender Bono 10". Empty while nothing is picked.
+const canProcess = computed(() => offered.value && !saving.value && !processing.value && choice.value !== '' && !(choice.value === 'sell' && !sellTemplate.value) && (choice.value === 'sell' || !!selectedPackage.value || canTakeMoney.value))
+const summary = computed(() => {
+  if (!canProcess.value) return ''
+  if (selectedPackage.value) return t('with the bono', 'con bono')
+  if (choice.value === 'sell') return sellTemplate.value ? t(`selling ${sellTemplate.value.name}`, `vendiendo ${sellTemplate.value.name}`) : ''
+  const methodName = paymentMethods.value.find((m) => m.key === method.value)?.name ?? (method.value === 'credit' ? t('credit', 'crédito') : method.value)
+  return t(`${formatEur(moneyCents.value)} by ${methodName.toLowerCase()}`, `${formatEur(moneyCents.value)} en ${methodName.toLowerCase()}`)
+})
+defineExpose({ process, offered, canProcess, summary, paidAhead, finishable, finish, busy: computed(() => saving.value || processing.value || finishing.value) })
 async function charge() {
   if (choice.value === 'sell') {
     if (!sellTemplate.value) return
@@ -274,10 +375,18 @@ async function charge() {
     await usePackageSession(selectedPackage.value)
     return
   }
-  // Raise the receipt if the visit has none, then pay what is due on it in
-  // full by the method chosen: the tab's "Charge" and "Process", in one press.
+  // Raise the receipt if the visit has none, put the services picked on it,
+  // then pay what is due on it in full by the method chosen: the tab's
+  // "Charge", "Add a service" and "Process", in one press. A free visit's
+  // receipt is raised settled (and the visit completed); the services make it
+  // owed again until the payment lands.
   if (!invoice.value || visitMissing.value) await chargeVisit()
-  if (!invoice.value || balanceDueCents.value <= 0) return
+  if (!invoice.value) return
+  while (extraIds.value.length > 0) {
+    if (!(await addService(extraIds.value[0]!))) return
+    extraIds.value = extraIds.value.slice(1)
+  }
+  if (balanceDueCents.value <= 0) return
   paymentRows.value = [{ method: method.value, amount: (balanceDueCents.value / 100).toFixed(2) }]
   await recordPayment()
 }
@@ -285,8 +394,8 @@ async function charge() {
 
 <template>
   <section v-if="offered" data-cy="visit-checkout">
-    <h3 class="mb-2.5 text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted">
-      {{ t('Charge this visit', 'Cobro de esta visita') }}<span v-if="dueCents > 0" class="font-mono font-medium normal-case tracking-normal"> · {{ formatEur(dueCents) }}</span>
+    <h3 class="mb-2.5 text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted">
+      {{ t('Charge this visit', 'Cobro de esta visita') }}<span v-if="dueCents > 0" class="tabular-nums font-normal normal-case tracking-normal"> · {{ formatEur(dueCents) }}</span>
     </h3>
     <div role="radiogroup" :aria-label="t('How this visit is paid', 'Cómo se paga esta visita')" class="flex flex-col gap-2">
       <button
@@ -305,7 +414,7 @@ async function charge() {
           <span v-if="choice === p.id" class="h-2 w-2 rounded-full bg-brand" />
         </span>
         <span class="flex min-w-0 flex-1 flex-col">
-          <span class="text-[14px] font-semibold text-ink-900">
+          <span class="text-[14px] font-normal text-ink-900">
             {{ p.package_name }}
             <UiPill v-if="p.shared" tone="info" class="ml-1">
               {{ p.ownerName ? t(`Shared by ${p.ownerName}`, `Compartido por ${p.ownerName}`) : t('Shared', 'Compartido') }}
@@ -323,31 +432,47 @@ async function charge() {
         </span>
       </button>
 
-      <div v-if="canTakeMoney" class="rounded-ctl border" :class="choice === 'money' ? 'border-brand bg-brand-tint' : 'border-line-control hover:bg-surface-subtle'">
+      <div v-if="canTakeMoney || canAddService" class="rounded-ctl border" :class="choice === 'money' ? 'border-brand bg-brand-tint' : 'border-line-control hover:bg-surface-subtle'">
         <button type="button" role="radio" :aria-checked="choice === 'money'" data-cy="checkout-money" :disabled="saving || processing" class="flex w-full items-center gap-3 px-3.5 py-2.5 text-left" @click="pick('money')">
           <span class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border" :class="choice === 'money' ? 'border-brand' : 'border-line-control'" aria-hidden="true">
             <span v-if="choice === 'money'" class="h-2 w-2 rounded-full bg-brand" />
           </span>
-          <span class="text-[14px] font-semibold text-ink-900">
-            {{ activePackages.length > 0 ? t(`No bono, charge ${formatEur(dueCents)}`, `Sin bono, cobrar ${formatEur(dueCents)}`) : t(`Charge ${formatEur(dueCents)}`, `Cobrar ${formatEur(dueCents)}`) }}
+          <span class="text-[14px] font-normal text-ink-900">
+            <template v-if="moneyCents === 0">{{ t('Charge a service', 'Cobrar un servicio') }}</template>
+            <template v-else>{{ activePackages.length > 0 ? t(`No bono, charge ${formatEur(moneyCents)}`, `Sin bono, cobrar ${formatEur(moneyCents)}`) : t(`Charge ${formatEur(moneyCents)}`, `Cobrar ${formatEur(moneyCents)}`) }}</template>
           </span>
         </button>
-        <label v-if="choice === 'money'" class="flex items-center gap-2 px-3.5 pb-3 pl-[2.85rem] text-[12.5px] font-medium text-ink-600">
-          {{ t('Method', 'Método') }}
-          <select v-model="method" data-cy="checkout-method" :disabled="saving || processing" class="h-9 touch:h-11 min-w-0 flex-1 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none">
-            <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
-            <option v-if="spendableCreditCents >= dueCents" value="credit">{{ t('Credit on account', 'Crédito en cuenta') }} ({{ formatEur(spendableCreditCents) }} {{ t('available', 'disponible') }})</option>
+        <div v-if="choice === 'money'" class="flex flex-col gap-2 px-3.5 pb-3 pl-[2.85rem]">
+          <ul v-if="extras.length" class="flex flex-col gap-1" data-cy="checkout-extras">
+            <li v-for="(s, i) in extras" :key="`${s.id}-${i}`" class="flex items-center gap-2 text-[13px] text-ink-700">
+              <span class="min-w-0 flex-1 truncate">{{ s.name }}</span>
+              <span class="tabular-nums text-[12.5px]">{{ formatEur(s.price_cents) }}</span>
+              <button type="button" data-cy="checkout-extra-off" :disabled="saving || processing" class="flex h-7 w-7 items-center justify-center rounded-ctl text-ink-muted hover:bg-surface-subtle" :aria-label="t(`Take off ${s.name}`, `Quitar ${s.name}`)" @click="takeOffExtra(i)">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+              </button>
+            </li>
+          </ul>
+          <select v-if="canAddService" v-model="addPick" data-cy="checkout-add-service" :disabled="saving || processing" :aria-label="t('Add a service or product', 'Añadir un servicio o producto')" class="h-9 touch:h-11 min-w-0 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none">
+            <option value="">{{ t('+ Add a service or product…', '+ Añadir un servicio o producto…') }}</option>
+            <option v-for="s in services" :key="s.id" :value="s.id">{{ s.name }} ({{ formatEur(s.price_cents) }})</option>
           </select>
-        </label>
+          <label v-if="moneyCents > 0" class="flex items-center gap-2 text-[12.5px] font-normal text-ink-600">
+            {{ t('Method', 'Método') }}
+            <select v-model="method" data-cy="checkout-method" :disabled="saving || processing" class="h-9 touch:h-11 min-w-0 flex-1 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none">
+              <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
+              <option v-if="!ahead && spendableCreditCents >= moneyCents" value="credit">{{ t('Credit on account', 'Crédito en cuenta') }} ({{ formatEur(spendableCreditCents) }} {{ t('available', 'disponible') }})</option>
+            </select>
+          </label>
+        </div>
       </div>
 
-      <div v-if="canSellBono" class="rounded-ctl border" :class="choice === 'sell' ? 'border-brand bg-brand-tint' : 'border-line-control hover:bg-surface-subtle'">
+      <div v-if="canSellBono && (!freeVisit || bonoTemplates.length > 0)" class="rounded-ctl border" :class="choice === 'sell' ? 'border-brand bg-brand-tint' : 'border-line-control hover:bg-surface-subtle'">
         <button type="button" role="radio" :aria-checked="choice === 'sell'" data-cy="checkout-sell-bono" :disabled="saving || processing" class="flex w-full items-center gap-3 px-3.5 py-2.5 text-left" @click="pick('sell')">
           <span class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border" :class="choice === 'sell' ? 'border-brand' : 'border-line-control'" aria-hidden="true">
             <span v-if="choice === 'sell'" class="h-2 w-2 rounded-full bg-brand" />
           </span>
           <span class="flex min-w-0 flex-1 flex-col">
-            <span class="text-[14px] font-semibold text-ink-900">{{ activePackages.length > 0 ? t('Sell a new bono', 'Vender un bono nuevo') : t('Sell a bono', 'Vender un bono') }}</span>
+            <span class="text-[14px] font-normal text-ink-900">{{ activePackages.length > 0 ? t('Sell a new bono', 'Vender un bono nuevo') : t('Sell a bono', 'Vender un bono') }}</span>
             <span class="text-[12.5px] text-ink-muted">{{ t('This visit is its first session', 'Esta visita es su primera sesión') }}</span>
           </span>
         </button>
@@ -374,24 +499,42 @@ async function charge() {
     </div>
 
     <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-      <button type="button" data-cy="checkout-process" :disabled="saving || processing || choice === '' || (choice === 'sell' && !sellTemplate)" class="flex h-10 touch:h-12 items-center rounded-ctl bg-brand px-4 text-[14px] font-bold text-brand-on hover:bg-brand-hover disabled:opacity-60" @click="process">
+      <button v-if="!external" type="button" data-cy="checkout-process" :disabled="saving || processing || choice === '' || (choice === 'sell' && !sellTemplate) || (choice === 'money' && !canTakeMoney)" class="flex h-10 touch:h-12 items-center rounded-ctl bg-brand px-4 text-[14px] font-semibold text-brand-on hover:bg-brand-hover disabled:opacity-60" @click="process">
         {{ buttonLabel }}
       </button>
-      <button type="button" data-cy="checkout-details" class="h-9 touch:h-11 text-[12.5px] font-medium text-ink-muted underline-offset-2 hover:underline" @click="emit('details')">
-        {{ t('Add services or split the payment', 'Añadir servicios o dividir el pago') }}
+      <button type="button" data-cy="checkout-details" class="h-9 touch:h-11 text-[12.5px] font-normal text-ink-muted underline-offset-2 hover:underline" @click="emit('details')">
+        {{ t('Split the payment or change a price', 'Dividir el pago o cambiar un precio') }}
+      </button>
+    </div>
+    <p v-if="error" role="alert" class="mt-2 text-[13px] text-danger-text" data-cy="checkout-error">{{ error }}</p>
+  </section>
+  <section v-else-if="paidAhead" data-cy="visit-checkout-paid-ahead">
+    <p class="rounded-ctl border border-success-border bg-success-bg px-3.5 py-2.5 text-[13px] font-semibold text-success-text">
+      <template v-if="packageCoverage">{{ t(`Covered by ${packageCoverage.packageName}. The visit closes when they come.`, `Cubierta por ${packageCoverage.packageName}. La visita se cierra cuando venga.`) }}</template>
+      <template v-else>{{ t('Paid. The visit closes when they come.', 'Cobrada. La visita se cierra cuando venga.') }}</template>
+    </p>
+  </section>
+  <section v-else-if="finishable" data-cy="visit-checkout-finish">
+    <div class="flex flex-wrap items-center gap-3 rounded-ctl border border-line bg-surface-subtle px-3.5 py-3">
+      <span class="min-w-0 flex-1 text-[13px] text-ink-700">
+        <template v-if="packageCoverage">{{ t(`Covered by ${packageCoverage.packageName}. All that is left is to close the visit.`, `Cubierta por ${packageCoverage.packageName}. Solo falta cerrar la visita.`) }}</template>
+        <template v-else>{{ t('Already paid. All that is left is to close the visit.', 'Ya está pagada. Solo falta cerrar la visita.') }}</template>
+      </span>
+      <button v-if="!external" type="button" data-cy="checkout-finish" :disabled="finishing" class="flex h-10 touch:h-12 shrink-0 items-center rounded-ctl bg-brand px-4 text-[14px] font-semibold text-brand-on hover:bg-brand-hover disabled:opacity-60" @click="finish">
+        {{ finishing ? t('Closing…', 'Cerrando…') : t('Close the visit', 'Cerrar la visita') }}
       </button>
     </div>
     <p v-if="error" role="alert" class="mt-2 text-[13px] text-danger-text" data-cy="checkout-error">{{ error }}</p>
   </section>
   <section v-else-if="nextBonoOffered || nextBonoSold" data-cy="next-bono">
-    <h3 class="mb-2.5 text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted">{{ t('Bono used up', 'Bono terminado') }}</h3>
+    <h3 class="mb-2.5 text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted">{{ t('Bono used up', 'Bono terminado') }}</h3>
     <p v-if="nextBonoSold" class="rounded-ctl border border-success-border bg-success-bg px-3.5 py-2.5 text-[13px] font-semibold text-success-text" data-cy="next-bono-sold">
       {{ t(`${nextBonoSold} sold. Its first session is the next visit.`, `${nextBonoSold} vendido. Su primera sesión será la próxima visita.`) }}
     </p>
     <div v-else class="rounded-ctl border border-line-control px-3.5 py-3">
       <div class="flex flex-wrap items-center gap-3">
         <span class="min-w-0 flex-1 text-[13px] text-ink-700">{{ t('No bono sessions left after this visit.', 'Después de esta visita no le quedan sesiones de bono.') }}</span>
-        <button v-if="!nextBonoOpen" type="button" data-cy="next-bono-open" class="flex h-9 touch:h-11 shrink-0 items-center rounded-ctl bg-brand px-3.5 text-[13.5px] font-bold text-brand-on hover:bg-brand-hover" @click="openNextBono">
+        <button v-if="!nextBonoOpen" type="button" data-cy="next-bono-open" class="flex h-9 touch:h-11 shrink-0 items-center rounded-ctl bg-brand px-3.5 text-[13.5px] font-semibold text-brand-on hover:bg-brand-hover" @click="openNextBono">
           {{ t('Sell a new bono', 'Vender bono nuevo') }}
         </button>
       </div>
@@ -415,10 +558,10 @@ async function charge() {
           :disabled="saving"
         />
         <div class="mt-3 flex flex-wrap items-center gap-2">
-          <button type="button" data-cy="next-bono-sell" :disabled="saving || !sellTemplate" class="flex h-10 touch:h-12 items-center rounded-ctl bg-brand px-4 text-[14px] font-bold text-brand-on hover:bg-brand-hover disabled:opacity-60" @click="sellNext">
+          <button type="button" data-cy="next-bono-sell" :disabled="saving || !sellTemplate" class="flex h-10 touch:h-12 items-center rounded-ctl bg-brand px-4 text-[14px] font-semibold text-brand-on hover:bg-brand-hover disabled:opacity-60" @click="sellNext">
             {{ saving ? t('Selling…', 'Vendiendo…') : sellTemplate ? t(`Sell ${sellTemplate.name}`, `Vender ${sellTemplate.name}`) : t('Choose a bono', 'Elige un bono') }}
           </button>
-          <button type="button" class="h-9 touch:h-11 rounded-ctl px-3 text-[13px] font-semibold text-ink-muted hover:bg-surface-subtle" :disabled="saving" @click="nextBonoOpen = false">{{ t('Cancel', 'Cancelar') }}</button>
+          <button type="button" class="h-9 touch:h-11 rounded-ctl px-3 text-[13px] font-normal text-ink-muted hover:bg-surface-subtle" :disabled="saving" @click="nextBonoOpen = false">{{ t('Cancel', 'Cancelar') }}</button>
         </div>
       </template>
     </div>

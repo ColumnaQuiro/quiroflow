@@ -127,7 +127,7 @@ const select = 'h-9 rounded-ctl border border-line-control bg-surface px-2.5 tex
 
     <div class="flex-1 overflow-y-auto bg-surface-page px-4 pb-10 pt-[18px] sm:px-6" data-cy="communications-log" :data-ready="loading ? undefined : 'true'">
       <div class="flex flex-wrap items-center gap-2">
-        <input v-model="search" type="search" :placeholder="t('Search by name, recipient or message', 'Buscar por nombre, destinatario o mensaje')" :class="[select, 'w-full sm:w-72']" data-cy="comms-search" />
+        <input v-model="search" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" :placeholder="t('Search by name, recipient or message', 'Buscar por nombre, destinatario o mensaje')" :class="[select, 'w-full sm:w-72']" data-cy="comms-search" />
         <ReportsDateRangeSelect v-model="range" />
         <select v-model="channel" :class="select" :aria-label="t('Channel', 'Canal')" data-cy="comms-channel">
           <option value="">{{ t('All channels', 'Todos los canales') }}</option>
@@ -152,7 +152,7 @@ const select = 'h-9 rounded-ctl border border-line-control bg-surface px-2.5 tex
         </div>
         <div class="overflow-x-auto">
           <table class="w-full min-w-[860px] text-[13px]">
-            <thead class="border-y border-line bg-surface-subtle text-left text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted2">
+            <thead class="border-y border-line bg-surface-subtle text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">
               <tr>
                 <th class="px-4 py-2">{{ t('Patient / lead', 'Paciente / lead') }}</th>
                 <th class="px-3 py-2">{{ t('Type', 'Tipo') }}</th>
@@ -168,7 +168,7 @@ const select = 'h-9 rounded-ctl border border-line-control bg-surface px-2.5 tex
               <tr v-else-if="loadError">
                 <td colspan="7" class="px-4 py-6 text-center text-danger-text">
                   {{ t("Couldn't load the messages.", 'No se han podido cargar los mensajes.') }}
-                  <button type="button" class="ml-1 font-semibold underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
+                  <button type="button" class="ml-1 font-normal underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
                 </td>
               </tr>
               <tr v-else-if="!rows.length">
@@ -176,7 +176,7 @@ const select = 'h-9 rounded-ctl border border-line-control bg-surface px-2.5 tex
               </tr>
               <tr v-for="r in loading ? [] : rows" :key="`${r.channel}-${r.id}`" data-cy="comms-row">
                 <td class="max-w-[180px] px-4 py-2 [&>*]:block [&>*]:truncate">
-                  <NuxtLink v-if="r.patient_id" :to="`/patients/${r.patient_id}`" class="font-medium text-ink-900 hover:text-brand-text">{{ r.contact_name ?? t('Patient', 'Paciente') }}</NuxtLink>
+                  <NuxtLink v-if="r.patient_id" :to="`/patients/${r.patient_id}`" class="font-normal text-ink-900 hover:text-brand-text">{{ r.contact_name ?? t('Patient', 'Paciente') }}</NuxtLink>
                   <span v-else-if="r.contact_name" class="text-ink-900">{{ r.contact_name }} <span class="text-[11px] text-ink-faint">· lead</span></span>
                   <span v-else class="text-ink-faint">{{ r.kind === 'broadcast' ? t('Everyone with the app', 'Todos con la app') : '–' }}</span>
                 </td>

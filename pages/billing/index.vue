@@ -300,7 +300,7 @@ const emptyState = computed(() => {
              status chips because it scopes them: with it on, "Unpaid · 3"
              means three for this patient, not three for the clinic. -->
         <div v-if="patientId" class="mb-3 flex flex-wrap items-center gap-2">
-          <span class="flex h-7 items-center gap-2 rounded-pill border border-brand-tintBorder bg-brand-tint pl-3 pr-1.5 text-[12.5px] font-medium text-brand-text">
+          <span class="flex h-7 items-center gap-2 rounded-ctl border border-brand-tintBorder bg-brand-tint pl-3 pr-1.5 text-[12.5px] font-normal text-brand-text">
             {{ patientName || t('This patient', 'Este paciente') }}
             <button
               type="button"
@@ -313,7 +313,7 @@ const emptyState = computed(() => {
               </svg>
             </button>
           </span>
-          <NuxtLink :to="`/patients/${patientId}`" class="text-[12.5px] font-medium text-brand-text hover:text-brand-hover">
+          <NuxtLink :to="`/patients/${patientId}`" class="text-[12.5px] font-normal text-brand-text hover:text-brand-hover">
             {{ t('Open patient record', 'Abrir ficha del paciente') }}
           </NuxtLink>
         </div>
@@ -323,7 +323,7 @@ const emptyState = computed(() => {
             v-for="f in FILTERS"
             :key="f.value"
             type="button"
-            class="flex h-8 items-center gap-1.5 rounded-pill border px-3 text-[12.5px] font-medium transition-colors touch:h-11"
+            class="flex h-8 items-center gap-1.5 rounded-ctl border px-3 text-[12.5px] font-normal transition-colors touch:h-11"
             :class="
               statusFilter === f.value
                 ? 'border-brand-tintBorder bg-brand-tint text-brand-text'
@@ -346,6 +346,10 @@ const emptyState = computed(() => {
             <input
               v-model="search"
               type="search"
+              autocomplete="off"
+              name="search"
+              data-1p-ignore
+              data-lpignore="true"
               data-cy="billing-search"
               :placeholder="t('Patient or receipt number', 'Paciente o número de recibo')"
               class="h-8 w-full rounded-ctl border border-line-control bg-surface pl-8 pr-2.5 text-[13px] text-ink-900 placeholder:text-ink-faint focus:border-brand focus:shadow-focus focus:outline-none touch:h-11"
@@ -417,20 +421,20 @@ const emptyState = computed(() => {
                   @click.stop
                   @change="toggleSelected(invoice.id)"
                 />
-                <span class="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full bg-brand-tint text-[11px] font-semibold text-brand-text">
+                <span class="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full bg-brand-tint text-[11px] font-normal text-brand-text">
                   {{ initials(invoice) }}
                 </span>
                 <div class="min-w-0">
-                  <NuxtLink :to="`/billing/${invoice.id}`" class="block truncate text-[13.5px] font-[560] text-ink-800 after:absolute after:inset-0 focus-visible:outline-none" @click.stop>
+                  <NuxtLink :to="`/billing/${invoice.id}`" class="block truncate text-[13.5px] font-normal text-ink-800 after:absolute after:inset-0 focus-visible:outline-none" @click.stop>
                     {{ invoice.patients?.first_name }} {{ invoice.patients?.last_name }}
                   </NuxtLink>
-                  <p class="mt-0.5 truncate font-mono text-[11.5px] text-ink-muted2">
+                  <p class="mt-0.5 truncate tabular-nums text-[11.5px] text-ink-muted2">
                     {{ invoice.invoice_number }} &middot; {{ formatDate(invoice.created_at) }}
                   </p>
                 </div>
               </div>
               <div class="flex shrink-0 flex-col items-end gap-1">
-                <span class="font-mono text-[13px] font-semibold text-ink-900">{{ formatEur(invoice.total_cents) }}</span>
+                <span class="tabular-nums text-[13px] font-normal text-ink-900">{{ formatEur(invoice.total_cents) }}</span>
                 <UiPill :tone="STATUS_TONE[invoice.status] ?? 'neutral'">{{ statusLabel(invoice.status) }}</UiPill>
               </div>
             </li>

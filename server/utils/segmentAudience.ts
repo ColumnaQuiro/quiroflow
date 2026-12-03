@@ -1,16 +1,20 @@
 import type { AutomationFilters } from '~/server/utils/evaluateAutomationFilters'
 import { carePlanOverdueDays, type OverduePlan, type OverdueVisit } from '~/utils/carePlanOverdue'
-import { needsVisitHistory, noWhatsAppSentMatches, recallParked, respectsRecallQueue, visitHistoryMatches, type AudienceRef, type RecallQueueState } from '~/utils/automationAudience'
+import { needsVisitHistory, noWhatsAppSentMatches, recallParked, respectsRecallQueue, visitHistoryMatches, visitTypeIdsOf, type AudienceRef, type RecallQueueState } from '~/utils/automationAudience'
 import { localParts } from '~/utils/automationTiming'
 import { DEFAULT_CLINIC_TIMEZONE } from '~/utils/clinicClock'
 import { namedRecipients } from '~/server/utils/audienceMembers'
+import { audienceRuleIds } from '~/server/utils/audienceRuleIds'
+import { rulesRespectRecallQueue, segmentConditions, type AudienceRules } from '~/utils/audienceRules'
 
 // Who a segment matches today -- the live "143 patients match today" under the
 // segment trigger, and the count in the activation dialog.
 //
 // It has to agree with the enrolment the cron does (enrolDueSegments in
-// automationEngine.ts: the same candidates, then ruleFiltersMatch per
-// patient). That path asks one query per patient per filter, which is fine
+// automationEngine.ts). Both now ask the one SQL evaluator, audience_rule_ids,
+// for every filter that has a condition (utils/audienceRules.ts); the tests
+// below are the fallback for a rule with a filter that has none yet. Before,
+// the enrolment checked ruleFiltersMatch per patient. That path asks one query per patient per filter, which is fine
 // once a week in the background and far too slow to answer while someone
 // edits a filter, so this answers the same question in bulk: a handful of
 // account-wide reads, then the same tests in memory. growth-automation-
@@ -85,6 +89,28 @@ export interface SegmentAudience {
   /** Of those, how many accepted each marketing channel. */
   whatsapp: number
   email: number
+  /**
+   * Asked for with `withLeftOut`: whoever the filters (or the list) match
+   * but the send's own gates keep out, and which gate. The audience tools
+   * show them as "left out" beside the list.
+   */
+  leftOut?: { id: string; reason: AudienceGateReason }[]
+}
+
+/** Why the send's gates keep someone out who the filters match. */
+export type AudienceGateReason = 'do_not_contact' | 'minor' | 'not_consented'
+
+/**
+ * The enrolment's own gate: nobody who cannot be contacted, and for a
+ * marketing rule nobody with no marketing channel at all. Null when they pass.
+ * Do-not-contact is named first: it is what a person asked for, and it holds
+ * whatever else is true of them.
+ */
+export function audienceGateReason(p: { is_minor: boolean; do_not_contact: boolean; marketing_channels: string[] | null }, isMarketing: boolean): AudienceGateReason | null {
+  if (p.do_not_contact) return 'do_not_contact'
+  if (p.is_minor) return 'minor'
+  if (isMarketing && !(p.marketing_channels ?? []).length) return 'not_consented'
+  return null
 }
 
 export async function segmentAudience(
@@ -92,7 +118,8 @@ export async function segmentAudience(
   accountId: string,
   filters: AutomationFilters | null | undefined,
   isMarketing: boolean,
-  saved?: { audience?: AudienceRef | null; exclude?: AudienceRef[]; patient_ids?: string[] } | null,
+  saved?: { audience?: AudienceRef | null; exclude?: AudienceRef[]; patient_ids?: string[]; rules?: AudienceRules | null } | null,
+  opts?: { withLeftOut?: boolean },
 ): Promise<SegmentAudience> {
   const f = filters ?? {}
   const patients = await allRows<PatientRow>((from, to) =>
@@ -106,16 +133,30 @@ export async function segmentAudience(
       .order('id')
       .range(from, to),
   )
-  // The enrolment's own gate: nobody who cannot be contacted, and for a
-  // marketing rule nobody with no marketing channel at all.
-  let candidates = patients.filter((p) => !p.is_minor && !p.do_not_contact && (!isMarketing || (p.marketing_channels ?? []).length > 0))
+  // The enrolment's own gate (audienceGateReason). Asked who it leaves out,
+  // the gate is applied last instead of first: every test below is a
+  // per-patient predicate, so the order changes nothing about who passes,
+  // and the ones it stops have been through the same filters.
+  const withLeftOut = opts?.withLeftOut === true
+  let candidates = withLeftOut ? patients : patients.filter((p) => !audienceGateReason(p, isMarketing))
+  const finish = (matched: PatientRow[]): SegmentAudience => {
+    if (!withLeftOut) return audienceTotals(matched)
+    const pass: PatientRow[] = []
+    const leftOut: { id: string; reason: AudienceGateReason }[] = []
+    for (const p of matched) {
+      const reason = audienceGateReason(p, isMarketing)
+      if (reason) leftOut.push({ id: p.id, reason })
+      else pass.push(p)
+    }
+    return { ...audienceTotals(pass), leftOut }
+  }
 
   // A saved list or segment, as enrolDueSegments takes it: its members within
   // the same gates, and no filters asked.
   const members = await namedRecipients(service, saved)
   if (members) {
     candidates = candidates.filter((p) => members.has(p.id))
-    return audienceTotals(candidates)
+    return finish(candidates)
   }
 
   const typeIds = f.appointment_type_ids?.length ? f.appointment_type_ids : f.appointment_type_id ? [f.appointment_type_id] : null
@@ -123,15 +164,33 @@ export async function segmentAudience(
   // to an appointment-type or practitioner filter for everyone.
   if (typeIds || f.practitioner_ids?.length) candidates = []
 
-  if (candidates.length && respectsRecallQueue(f, isMarketing)) {
+  // The conditions: the segment's own once the editor wrote them, else its
+  // filters converted (segmentConditions). A filter with no condition yet
+  // falls through to the tests below rather than being dropped.
+  const converted = segmentConditions({ filters: f, rules: saved?.rules })
+
+  if (candidates.length && (converted.unconverted.length ? respectsRecallQueue(f, isMarketing) : rulesRespectRecallQueue(converted.rules, isMarketing))) {
     const { data: clinic } = await service.from('clinics').select('timezone').eq('account_id', accountId).is('archived_at', null).order('created_at').limit(1).maybeSingle()
     candidates = await withoutParkedRecalls(service, accountId, candidates, localParts(new Date(), clinic?.timezone || DEFAULT_CLINIC_TIMEZONE).date)
   }
 
+  // Answered by the one SQL evaluator (audience_rule_ids) the enrolment uses too.
+  if (converted.unconverted.length === 0) {
+    // Through finish(), as every other way out: asked for who is left out, the
+    // gate applies last and they are listed with the reason.
+    if (!candidates.length) return finish(candidates)
+    const ids = await audienceRuleIds(service, accountId, converted.rules)
+    return finish(candidates.filter((p) => ids.has(p.id)))
+  }
+
   if (candidates.length && needsVisitHistory(f)) {
-    const completed = await allRows<{ patient_id: string; starts_at: string }>((from, to) =>
-      service.from('appointments').select('patient_id, starts_at').eq('account_id', accountId).eq('status', 'completed').order('id').range(from, to),
-    )
+    // "Tipo de visita" narrows the history to those types, as ruleFiltersMatch does.
+    const visitTypeIds = visitTypeIdsOf(f)
+    const completed = await allRows<{ patient_id: string; starts_at: string }>((from, to) => {
+      let query = service.from('appointments').select('patient_id, starts_at').eq('account_id', accountId).eq('status', 'completed')
+      if (visitTypeIds) query = query.in('appointment_type_id', visitTypeIds)
+      return query.order('id').range(from, to)
+    })
     const count = new Map<string, number>()
     const last = new Map<string, number>()
     for (const a of completed) {
@@ -234,7 +293,7 @@ export async function segmentAudience(
     candidates = candidates.filter((p) => ok.has(p.id))
   }
 
-  return audienceTotals(candidates)
+  return finish(candidates)
 }
 
 function audienceTotals(candidates: { id: string; marketing_channels: string[] | null }[]): SegmentAudience {

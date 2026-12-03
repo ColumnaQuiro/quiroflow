@@ -1,3 +1,5 @@
+import { rulesAreEmpty, sanitizeAudienceRules, type AudienceRules } from '~/utils/audienceRules'
+
 // The patient list's filters, in the three shapes they take:
 //
 //  - PatientFilterForm: what the toolbar binds to. Every key present, '' or
@@ -45,6 +47,13 @@ export interface PatientFilters {
   family?: PatientFamilyFilter
   familyBono?: true
   marketing?: 'email' | 'whatsapp' | 'any' | 'none'
+  /**
+   * Conditions saved from an automation ("Guardar como segmento"), answered
+   * by the same evaluator every send uses (audience_rule_ids, through
+   * patients_matching). The toolbar does not edit them; it shows them as one
+   * chip that can be taken off.
+   */
+  rules?: AudienceRules
 }
 
 /** What the family filter asks: anyone linked, nobody, or a relation the OTHER person has to them. */
@@ -77,6 +86,7 @@ export interface PatientFilterForm {
   family: '' | PatientFamilyFilter
   familyBono: boolean
   marketing: '' | 'email' | 'whatsapp' | 'any' | 'none'
+  rules: AudienceRules | null
 }
 
 export function emptyFilterForm(): PatientFilterForm {
@@ -106,6 +116,7 @@ export function emptyFilterForm(): PatientFilterForm {
     family: '',
     familyBono: false,
     marketing: '',
+    rules: null,
   }
 }
 
@@ -180,6 +191,17 @@ export function normalizeFilters(input: Record<string, unknown>): PatientFilters
   if (truthy(input.familyBono)) out.familyBono = true
   const marketing = oneOf(input.marketing, ['email', 'whatsapp', 'any', 'none'] as const)
   if (marketing) out.marketing = marketing
+  // In the URL they travel as JSON; nothing that does not read as conditions survives.
+  let rawRules: unknown = input.rules
+  if (typeof rawRules === 'string') {
+    try {
+      rawRules = JSON.parse(rawRules)
+    } catch {
+      rawRules = null
+    }
+  }
+  const rules = rawRules && typeof rawRules === 'object' ? sanitizeAudienceRules(rawRules) : null
+  if (rules && !rulesAreEmpty(rules)) out.rules = rules
   return out
 }
 
@@ -200,6 +222,7 @@ export function filtersToForm(filters: PatientFilters): PatientFilterForm {
     doNotContact: !!f.doNotContact,
     minors: !!f.minors,
     familyBono: !!f.familyBono,
+    rules: f.rules ?? null,
   }
 }
 
@@ -208,6 +231,7 @@ export function filtersToQuery(filters: PatientFilters): Record<string, string> 
   const out: Record<string, string> = {}
   for (const [key, value] of Object.entries(normalizeFilters({ ...filters }))) {
     if (Array.isArray(value)) out[key] = value.join(',')
+    else if (value && typeof value === 'object') out[key] = JSON.stringify(value)
     else if (value === true) out[key] = '1'
     else out[key] = String(value)
   }

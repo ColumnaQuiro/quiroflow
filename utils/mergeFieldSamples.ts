@@ -9,6 +9,8 @@
 // the step failed in the test while working fine for a real patient. A
 // clinic read that as their automation being broken (22 Nov 2026).
 
+import { appLinksText } from './appLinks'
+
 export const MERGE_FIELD_SAMPLES: Record<string, string> = {
   first_name: 'Lucía',
   last_name: 'García',
@@ -29,6 +31,10 @@ export const MERGE_FIELD_SAMPLES: Record<string, string> = {
   practitioner_first_name: 'Ana',
   appointment_practitioner_first_name: 'Ana',
   last_visit_month: 'julio',
+  time_since_last_visit: '4 meses',
+  usual_practitioner_name: 'Ana Martín',
+  last_practitioner_name: 'Ana Martín',
+  app_links: appLinksText(),
   referred_first_name: 'Marta',
   clinic_phone: '+34 600 000 000',
 }
@@ -42,6 +48,7 @@ const ENGLISH: Record<string, string> = {
   earlier_visit_datetime: 'Thursday 23, 10:00',
   invoice_amount_owed: '€45.00',
   last_visit_month: 'July',
+  time_since_last_visit: '4 months',
 }
 
 /**

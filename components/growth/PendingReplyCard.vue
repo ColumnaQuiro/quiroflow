@@ -17,8 +17,8 @@ function startEditing() {
 <template>
   <div class="flex flex-col gap-2.5 border-t border-brand-tintBorder bg-brand-tint p-4" data-test="pending-reply">
     <div class="flex items-center gap-2">
-      <span class="flex h-[18px] w-[18px] items-center justify-center rounded-[6px] bg-brand text-[11px] font-bold text-brand-on">AI</span>
-      <span class="text-[12px] font-semibold text-brand-text">
+      <span class="flex h-[18px] w-[18px] items-center justify-center rounded-[6px] bg-brand text-[11px] font-semibold text-brand-on">AI</span>
+      <span class="text-[12px] font-normal text-brand-text">
         {{ t('Drafted by AI · needs your approval', 'Redactado por la IA · requiere tu aprobación') }}
       </span>
     </div>
@@ -41,13 +41,13 @@ function startEditing() {
       <button
         v-if="!editing"
         type="button"
-        class="flex h-8 touch:h-11 items-center rounded-ctl border border-line-control bg-surface px-3 text-[12px] font-medium text-ink-700 hover:bg-surface-subtle"
+        class="flex h-8 touch:h-11 items-center rounded-ctl border border-line-control bg-surface px-3 text-[12px] font-normal text-ink-700 hover:bg-surface-subtle"
         data-test="edit-reply-start"
         @click="startEditing"
       >{{ t('Edit', 'Editar') }}</button>
       <button
         type="button"
-        class="flex h-8 touch:h-11 items-center rounded-ctl border border-line-control bg-surface px-3 text-[12px] font-medium text-ink-700 hover:bg-surface-subtle"
+        class="flex h-8 touch:h-11 items-center rounded-ctl border border-line-control bg-surface px-3 text-[12px] font-normal text-ink-700 hover:bg-surface-subtle"
         :disabled="busy"
         data-test="discard-reply"
         @click="emit('discard')"

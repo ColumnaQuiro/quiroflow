@@ -12,13 +12,22 @@
 // Only templates this import created are touched: they are found by
 // external_reference, which nothing made in QuiroFlow carries.
 //
+// A form PracticeHub lists as type "Practitioner" is not sent to anyone: the
+// practitioner fills it in beside the visit and it is filed as that visit's
+// note. So it becomes a NOTE template here (note_templates, Settings > Note
+// templates), with the form builder's field names kept beside it -- the
+// Treatment notes step recognises each of those notes' template by them. A
+// note template is only ever created, and after that only its field names
+// are refreshed: the clinic sets its appointment types and where each field
+// starts from on it, and rebuilding its blocks would throw that away.
+//
 // A clinic has a dozen forms, but each editor page is 200 KB and a function
 // has ten seconds, so one call does what fits in its budget and hands back
 // where to carry on from.
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database, Json } from '~/types/database.types'
 import { PracticeHubCodeNeeded, PracticeHubWebError, type PracticeHubWebClient } from '~/server/utils/practicehubWeb'
-import { practiceHubDefinitionBlocks, practiceHubDefinitionImages, practiceHubDiagramUrl } from '~/utils/practicehubFormDefinition'
+import { practiceHubDefinitionBlocks, practiceHubDefinitionFieldNames, practiceHubDefinitionImages, practiceHubDiagramUrl } from '~/utils/practicehubFormDefinition'
 import { sniffImageType } from '~/utils/practicehubProfilePhotos'
 
 const BUDGET_MS = 4_500
@@ -36,6 +45,8 @@ export interface PracticeHubTemplateSync {
   skipped: number
   /** Names of forms whose template could not be written. */
   failed: string[]
+  /** Practitioner forms that became note templates in this call. */
+  noteTemplates: number
 }
 
 export function practiceHubTemplateReference(formId: string): string {
@@ -68,10 +79,14 @@ export async function syncPracticeHubTemplates(
 ): Promise<PracticeHubTemplateSync> {
   const started = Date.now()
   const forms = await client.formList()
-  const result: PracticeHubTemplateSync = { total: forms.length, next: null, updated: 0, created: 0, skipped: 0, failed: [] }
+  const result: PracticeHubTemplateSync = { total: forms.length, next: null, updated: 0, created: 0, skipped: 0, failed: [], noteTemplates: 0 }
 
-  const { data: existing } = await admin.from('doc_templates').select('id, external_reference').eq('account_id', accountId).like('external_reference', 'PH-form-template-%')
+  const [{ data: existing }, { data: existingNotes }] = await Promise.all([
+    admin.from('doc_templates').select('id, external_reference').eq('account_id', accountId).like('external_reference', 'PH-form-template-%'),
+    admin.from('note_templates').select('id, external_reference').eq('account_id', accountId).like('external_reference', 'PH-form-template-%'),
+  ])
   const templateIdByRef = new Map((existing ?? []).map((row) => [row.external_reference as string, row.id]))
+  const noteTemplateIdByRef = new Map((existingNotes ?? []).map((row) => [row.external_reference as string, row.id]))
   const imagePaths = new Map<string, string>()
 
   for (let i = Math.max(0, after); i < forms.length; i++) {
@@ -82,13 +97,52 @@ export async function syncPracticeHubTemplates(
     const form = forms[i]!
     const reference = practiceHubTemplateReference(form.id)
     const templateId = templateIdByRef.get(reference)
-    if (!templateId && !form.active) {
+    const noteTemplateId = noteTemplateIdByRef.get(reference)
+    // An inactive practitioner form is still read: notes were written on it,
+    // and its field names are what ties them to a template.
+    if (!form.practitioner && !templateId && !form.active) {
       result.skipped++
       continue
     }
 
     try {
       const definition = await client.formDefinition(form.id)
+      if (form.practitioner) {
+        const externalFields = practiceHubDefinitionFieldNames(definition)
+        if (noteTemplateId) {
+          const { error } = await admin.from('note_templates').update({ external_fields: externalFields }).eq('id', noteTemplateId).eq('account_id', accountId)
+          if (error) throw new Error(error.message)
+          result.updated++
+          continue
+        }
+        // No pictures fetched for a form nobody will fill in again; an
+        // inactive one is kept only to name the notes written on it.
+        if (form.active) {
+          for (const imageId of practiceHubDefinitionImages(definition)) {
+            if (imagePaths.has(imageId)) continue
+            const path = await storeDiagram(admin, accountId, imageId)
+            if (path) imagePaths.set(imageId, path)
+          }
+        }
+        const blocks = practiceHubDefinitionBlocks(definition, { imagePaths }) as unknown as Json
+        if ((blocks as unknown[]).length === 0) {
+          result.skipped++
+          continue
+        }
+        const name = (form.name || `PracticeHub ${form.id}`).slice(0, 80)
+        const { error } = await admin.from('note_templates').insert({ account_id: accountId, name, fields: blocks, external_reference: reference, external_fields: externalFields })
+        if (error) throw new Error(error.message)
+        result.created++
+        result.noteTemplates++
+        // Before the list's Type column was read, this form was given a
+        // template among the patient forms. It was never one: when no
+        // document was ever made from it, it goes.
+        if (templateId) {
+          const { count } = await admin.from('patient_docs').select('id', { count: 'exact', head: true }).eq('template_id', templateId)
+          if (count === 0) await admin.from('doc_templates').delete().eq('id', templateId).eq('account_id', accountId)
+        }
+        continue
+      }
       for (const imageId of practiceHubDefinitionImages(definition)) {
         if (imagePaths.has(imageId)) continue
         const path = await storeDiagram(admin, accountId, imageId)

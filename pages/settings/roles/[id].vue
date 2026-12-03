@@ -282,10 +282,10 @@ const hint = 'text-[12.5px] font-normal leading-snug text-ink-muted'
       <nav :aria-label="t('Breadcrumb', 'Ruta')" class="flex items-center gap-1.5 text-[13px] text-ink-muted">
         <NuxtLink to="/settings" class="hover:underline">{{ t('Settings', 'Ajustes') }}</NuxtLink>
         <span aria-hidden="true">›</span>
-        <NuxtLink to="/settings/roles" class="font-semibold text-brand-text hover:underline" data-cy="role-back">{{ t('Roles and permissions', 'Roles y permisos') }}</NuxtLink>
+        <NuxtLink to="/settings/roles" class="font-normal text-brand-text hover:underline" data-cy="role-back">{{ t('Roles and permissions', 'Roles y permisos') }}</NuxtLink>
       </nav>
       <div v-if="form" class="flex flex-wrap items-center gap-3">
-        <h1 class="text-[18px] font-[640] tracking-tightTitle text-ink-900" data-cy="role-title">{{ shownTitle || t('Untitled', 'Sin nombre') }}</h1>
+        <h1 class="text-[18px] font-semibold tracking-tightTitle text-ink-900" data-cy="role-title">{{ shownTitle || t('Untitled', 'Sin nombre') }}</h1>
         <UiPill tone="neutral" v-if="isSystem">{{ t('Fixed', 'Fijo') }}</UiPill>
       </div>
       <span v-if="form" class="text-[13px] text-ink-muted" data-cy="role-people-count">{{ peopleLabel }}</span>
@@ -296,7 +296,7 @@ const hint = 'text-[12.5px] font-normal leading-snug text-ink-muted'
         <SettingsNav />
         <UiEmptyState v-if="loaded && missing" class="min-w-0 flex-1 !items-start !justify-start !px-0 !py-0" :title="t('This role does not exist, or is not yours.', 'Este rol no existe o no es tuyo.')" data-cy="role-missing">
           <template #actions>
-            <NuxtLink to="/settings/roles" class="inline-flex h-9 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] font-medium text-ink-500 hover:border-line-controlHover touch:h-11">{{ t('Back to roles', 'Volver a roles') }}</NuxtLink>
+            <NuxtLink to="/settings/roles" class="inline-flex h-9 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] font-normal text-ink-500 hover:border-line-controlHover touch:h-11">{{ t('Back to roles', 'Volver a roles') }}</NuxtLink>
           </template>
         </UiEmptyState>
         <div v-else-if="!form" class="flex min-w-0 max-w-[720px] flex-1 flex-col gap-4" aria-hidden="true">
@@ -318,8 +318,8 @@ const hint = 'text-[12.5px] font-normal leading-snug text-ink-muted'
 
             <!-- El rol -->
             <section id="rol" aria-labelledby="h-rol" class="flex scroll-mt-4 flex-col gap-4 rounded-card border border-line bg-surface p-5 sm:p-6">
-              <h2 id="h-rol" class="text-[16px] font-bold text-ink-900">{{ t('The role', 'El rol') }}</h2>
-              <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+              <h2 id="h-rol" class="text-[16px] font-semibold text-ink-900">{{ t('The role', 'El rol') }}</h2>
+              <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
                 {{ t('Name', 'Nombre') }}
                 <input
                   v-model="nameInput"
@@ -331,12 +331,12 @@ const hint = 'text-[12.5px] font-normal leading-snug text-ink-muted'
                   :aria-invalid="(tried && nameEmpty) || nameTaken ? 'true' : undefined"
                   :class="[inputClass, (tried && nameEmpty) || nameTaken ? 'border-danger-text' : 'border-line-control']"
                 />
-                <span v-if="tried && nameEmpty" class="text-[12.5px] font-semibold text-danger-text" data-cy="role-name-error">{{ t('A role needs a name.', 'El rol necesita un nombre.') }}</span>
-                <span v-else-if="nameTaken" class="text-[12.5px] font-semibold text-danger-text" data-cy="role-name-error">
+                <span v-if="tried && nameEmpty" class="text-[12.5px] font-normal text-danger-text" data-cy="role-name-error">{{ t('A role needs a name.', 'El rol necesita un nombre.') }}</span>
+                <span v-else-if="nameTaken" class="text-[12.5px] font-normal text-danger-text" data-cy="role-name-error">
                   {{ t(`"${displayRoleName(nameTaken.name, t)}" already exists. Choose another name.`, `«${displayRoleName(nameTaken.name, t)}» ya existe. Elige otro nombre.`) }}
                 </span>
               </label>
-              <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+              <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
                 {{ t('Description (optional)', 'Descripción (opcional)') }}
                 <textarea
                   v-model="form.description"
@@ -353,7 +353,7 @@ const hint = 'text-[12.5px] font-normal leading-snug text-ink-muted'
             <!-- Personas -->
             <section id="personas" aria-labelledby="h-personas" class="flex scroll-mt-4 flex-col gap-4 rounded-card border border-line bg-surface p-5 sm:p-6">
               <div class="flex flex-col gap-1">
-                <h2 id="h-personas" class="text-[16px] font-bold text-ink-900">{{ t(`People with this role · ${members.length}`, `Personas con este rol · ${members.length}`) }}</h2>
+                <h2 id="h-personas" class="text-[16px] font-semibold text-ink-900">{{ t(`People with this role · ${members.length}`, `Personas con este rol · ${members.length}`) }}</h2>
                 <p class="text-[13px] text-ink-muted">{{ t("Changed from each person's page.", 'Se cambia desde la ficha de cada persona.') }}</p>
               </div>
               <div v-if="members.length" class="flex flex-wrap gap-2.5">
@@ -362,9 +362,9 @@ const hint = 'text-[12.5px] font-normal leading-snug text-ink-muted'
                   :key="m.id"
                   :to="`/settings/team/${m.id}`"
                   data-cy="role-member"
-                  class="flex h-9 touch:h-11 items-center gap-2.5 rounded-pill border border-line pl-1.5 pr-3.5 text-[14px] font-semibold text-ink-900 hover:bg-surface-subtle"
+                  class="flex h-9 touch:h-11 items-center gap-2.5 rounded-ctl border border-line pl-1.5 pr-3.5 text-[14px] font-normal text-ink-900 hover:bg-surface-subtle"
                 >
-                  <span class="inline-flex h-8 w-8 items-center justify-center rounded-full text-[12px] font-bold" :class="TONES[i % TONES.length]" aria-hidden="true">{{ initials(m.full_name) }}</span>
+                  <span class="inline-flex h-8 w-8 items-center justify-center rounded-full text-[12px] font-semibold" :class="TONES[i % TONES.length]" aria-hidden="true">{{ initials(m.full_name) }}</span>
                   {{ m.full_name }}
                 </NuxtLink>
               </div>
@@ -381,7 +381,7 @@ const hint = 'text-[12.5px] font-normal leading-snug text-ink-muted'
               data-cy="role-group"
             >
               <div class="flex flex-col gap-1 pb-3">
-                <h2 :id="`h-${g.id}`" class="text-[16px] font-bold text-ink-900">{{ g.title }}</h2>
+                <h2 :id="`h-${g.id}`" class="text-[16px] font-semibold text-ink-900">{{ g.title }}</h2>
                 <p v-if="g.subtitle" class="text-[13px] leading-snug text-ink-muted">{{ g.subtitle }}</p>
               </div>
               <SettingsRolePermissionRow
@@ -400,7 +400,7 @@ const hint = 'text-[12.5px] font-normal leading-snug text-ink-muted'
 
             <!-- Eliminar -->
             <section v-if="!isSystem" id="eliminar" aria-labelledby="h-eliminar" class="flex scroll-mt-4 flex-col gap-3 rounded-card border border-line bg-surface p-5 sm:p-6">
-              <h2 id="h-eliminar" class="text-[16px] font-bold text-ink-900">{{ t('Delete the role', 'Eliminar el rol') }}</h2>
+              <h2 id="h-eliminar" class="text-[16px] font-semibold text-ink-900">{{ t('Delete the role', 'Eliminar el rol') }}</h2>
               <div class="flex flex-wrap items-center gap-3.5">
                 <span class="min-w-[240px] flex-1 text-[13.5px] leading-snug text-ink-500">
                   <template v-if="hasHolders">{{ t(`Its ${holdersSentence} move to another role first, so nobody is left without permissions.`, `Primero hay que pasar a otro rol a ${holdersSentence}, para que nadie se quede sin permisos.`) }}</template>
@@ -409,7 +409,7 @@ const hint = 'text-[12.5px] font-normal leading-snug text-ink-muted'
                 <button
                   type="button"
                   data-cy="role-delete"
-                  class="h-9 touch:h-11 shrink-0 rounded-ctl border border-danger-border bg-surface px-3.5 text-[14px] font-semibold text-danger-text hover:bg-danger-bg"
+                  class="h-9 touch:h-11 shrink-0 rounded-ctl border border-danger-border bg-surface px-3.5 text-[14px] font-normal text-danger-text hover:bg-danger-bg"
                   @click="openDelete"
                 >
                   {{ t('Delete…', 'Eliminar…') }}
@@ -429,8 +429,8 @@ const hint = 'text-[12.5px] font-normal leading-snug text-ink-muted'
       data-cy="role-save-bar"
       class="absolute bottom-6 left-1/2 flex w-[min(820px,calc(100%-32px))] -translate-x-1/2 items-center gap-2.5 rounded-card bg-ink-900 py-3 pl-5 pr-3 text-surface-page shadow-popover"
     >
-      <span class="flex-1 text-[14px] font-semibold">{{ t('Unsaved changes', 'Cambios sin guardar') }}</span>
-      <button type="button" data-cy="role-discard" class="h-9 touch:h-11 rounded-ctl border border-surface-page/30 px-3.5 text-[14px] font-semibold" @click="discard">
+      <span class="flex-1 text-[14px] font-normal">{{ t('Unsaved changes', 'Cambios sin guardar') }}</span>
+      <button type="button" data-cy="role-discard" class="h-9 touch:h-11 rounded-ctl border border-surface-page/30 px-3.5 text-[14px] font-normal" @click="discard">
         {{ t('Discard', 'Descartar') }}
       </button>
       <UiBtn variant="primary" data-cy="role-save" :disabled="saving" @click="save">
@@ -468,7 +468,7 @@ const hint = 'text-[12.5px] font-normal leading-snug text-ink-muted'
           {{ t(`It has ${holdersSentence}. Move them to another role so they are not left without permissions.`, `Tiene ${holdersSentence}. Pásalas a otro rol para que no se queden sin permisos.`) }}
         </p>
         <p v-if="deleteBlocked" class="rounded-ctl border border-warning-border bg-warning-bg px-3.5 py-3 text-[13.5px] leading-snug text-warning-text" data-cy="role-delete-blocked">{{ deleteBlocked }}</p>
-        <label v-else class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+        <label v-else class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
           {{ t('Move them to the role', 'Pasar a sus personas al rol') }}
           <select v-model="moveTo" data-cy="role-delete-target" :class="[inputClass, 'border-line-control']">
             <option v-for="r in moveTargets" :key="r.id" :value="r.id">{{ displayRoleName(r.name, t) }}</option>

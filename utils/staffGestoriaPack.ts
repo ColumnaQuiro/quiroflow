@@ -83,7 +83,7 @@ export function buildStaffPack(input: PackInput, t: T = es): { employees: PackPe
     const balance = isEmployee ? teamLeaveBalance(input.absences.filter((a) => a.team_member_id === m.id), input.allowances.get(m.id) ?? input.defaultAllowance, year, last < input.today ? last : input.today, input.closed) : null
 
     const plan = input.plans.get(m.id)
-    const pay = plan && !payPlanIsEmpty(plan) ? computePay(plan, input.facts.get(m.id) ?? { paymentsCents: 0, visits: 0, newPatients: 0, salesCents: 0 }) : null
+    const pay = plan && !payPlanIsEmpty(plan) ? computePay(plan, input.facts.get(m.id) ?? { paymentsCents: 0, visits: 0, sessionValueCents: 0, newPatients: 0, salesCents: 0 }) : null
     const payLines = pay ? pay.lines.filter((l) => l.cents && (!isEmployee || l.key !== 'base')) : []
 
     const changes: string[] = []
@@ -117,6 +117,7 @@ export function buildStaffPack(input: PackInput, t: T = es): { employees: PackPe
 export function payLineLabel(key: string, t: T = es): string {
   if (key === 'base') return t('Fixed', 'Fijo')
   if (key === 'payments') return t('Share of payments', 'Parte de los cobros')
+  if (key === 'sessions') return t('Value of sessions performed', 'Valor de las sesiones realizadas')
   if (key === 'visits') return t('Visits', 'Visitas')
   if (key === 'new_patients') return t('New patients', 'Pacientes nuevos')
   if (key === 'sales') return t('Bonos and memberships sold', 'Bonos y membresías vendidos')

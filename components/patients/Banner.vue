@@ -156,7 +156,7 @@ const telHref = computed(() => (phone.value ? `tel:${phone.value.replace(/[^\d+]
           <NuxtLink
             v-if="patient.is_minor && tutor"
             :to="`/patients/${tutor.id}`"
-            class="inline-flex max-w-full items-center gap-0.5 break-words text-[12px] font-medium text-brand-text outline-none hover:underline focus-visible:shadow-focus"
+            class="inline-flex max-w-full items-center gap-0.5 break-words text-[12px] font-normal text-brand-text outline-none hover:underline focus-visible:shadow-focus"
           >
             <span class="min-w-0">{{ t('Messages go to', 'Los mensajes van a') }} {{ [tutor.first_name, tutor.last_name].filter(Boolean).join(' ') }}</span>
             <UiChevron dir="right" class="!h-3 !w-3" />
@@ -181,7 +181,7 @@ const telHref = computed(() => (phone.value ? `tel:${phone.value.replace(/[^\d+]
         <button
           v-if="messageable"
           type="button"
-          class="hidden h-9 touch:h-11 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[13.5px] font-semibold text-ink-700 outline-none hover:border-line-controlHover focus-visible:shadow-focus lg:flex"
+          class="hidden h-9 touch:h-11 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[13.5px] font-normal text-ink-700 outline-none hover:border-line-controlHover focus-visible:shadow-focus lg:flex"
           @click="$emit('message')"
         >
           {{ t('Message', 'Mensaje') }}
@@ -189,7 +189,7 @@ const telHref = computed(() => (phone.value ? `tel:${phone.value.replace(/[^\d+]
         <button
           v-if="canBook"
           type="button"
-          class="hidden h-9 touch:h-11 items-center rounded-ctl bg-brand px-3.5 text-[13.5px] font-semibold text-brand-on outline-none hover:bg-brand-hover focus-visible:shadow-focus lg:flex"
+          class="hidden h-9 touch:h-11 items-center rounded-ctl bg-brand px-3.5 text-[13.5px] font-normal text-brand-on outline-none hover:bg-brand-hover focus-visible:shadow-focus lg:flex"
           @click="$emit('book')"
         >
           {{ t('Book visit', 'Reservar visita') }}
@@ -272,7 +272,7 @@ const telHref = computed(() => (phone.value ? `tel:${phone.value.replace(/[^\d+]
           <button
             v-if="canManageRecord"
             type="button"
-            class="block w-full px-3 py-3 text-left text-[13px] font-semibold text-danger-text outline-none hover:bg-danger-bg focus-visible:bg-danger-bg lg:py-2"
+            class="block w-full px-3 py-3 text-left text-[13px] font-normal text-danger-text outline-none hover:bg-danger-bg focus-visible:bg-danger-bg lg:py-2"
             @click="closeMenu(false); $emit('remove')"
           >
             {{ t('Delete patient', 'Eliminar paciente') }}
@@ -290,7 +290,7 @@ const telHref = computed(() => (phone.value ? `tel:${phone.value.replace(/[^\d+]
         <!-- The flag was on the old rail's number and is worth keeping: a
              multi-country clinic reads it before the dial code. -->
         <span aria-hidden="true">{{ countryByCode(primaryNumber!.country_code).flag }}</span>
-        <span class="font-mono text-[12.5px] text-ink-500">{{ phone }}</span>
+        <span class="tabular-nums text-[12.5px] text-ink-500">{{ phone }}</span>
         <button
           type="button"
           :aria-label="t('Copy phone number', 'Copiar teléfono')"
@@ -371,14 +371,14 @@ const telHref = computed(() => (phone.value ? `tel:${phone.value.replace(/[^\d+]
       <a
         v-if="messageable && phone"
         :href="telHref!"
-        class="flex h-[46px] flex-1 items-center justify-center rounded-ctl border border-line-control text-[14px] font-semibold text-ink-700"
+        class="flex h-[46px] flex-1 items-center justify-center rounded-ctl border border-line-control text-[14px] font-normal text-ink-700"
       >
         {{ t('Call', 'Llamar') }}
       </a>
       <button
         v-if="messageable"
         type="button"
-        class="flex h-[46px] flex-1 items-center justify-center rounded-ctl border border-line-control text-[14px] font-semibold text-ink-700"
+        class="flex h-[46px] flex-1 items-center justify-center rounded-ctl border border-line-control text-[14px] font-normal text-ink-700"
         @click="$emit('message')"
       >
         {{ t('Message', 'Mensaje') }}
@@ -386,7 +386,7 @@ const telHref = computed(() => (phone.value ? `tel:${phone.value.replace(/[^\d+]
       <button
         v-if="canBook"
         type="button"
-        class="flex h-[46px] flex-1 items-center justify-center rounded-ctl bg-brand text-[14px] font-semibold text-brand-on"
+        class="flex h-[46px] flex-1 items-center justify-center rounded-ctl bg-brand text-[14px] font-normal text-brand-on"
         @click="$emit('book')"
       >
         {{ t('Book', 'Reservar') }}

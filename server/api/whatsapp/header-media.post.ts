@@ -34,14 +34,14 @@ export default defineEventHandler(async (event) => {
   const filename = typeof body?.filename === 'string' ? body.filename : ''
 
   const problem = whatsappHeaderMediaProblem(kind, contentType, bytes)
-  if (problem === 'kind') throw createError({ statusCode: 400, statusMessage: 'kind must be image, video or document.' })
+  if (problem === 'kind') throw createError({ statusCode: 400, statusMessage: 'kind must be image, video, document or audio.' })
   if (problem === 'too_large') {
     throw createError({ statusCode: 400, statusMessage: `That file is larger than ${WHATSAPP_HEADER_MEDIA_MAX_BYTES / (1024 * 1024)} MB, which WhatsApp will not accept.` })
   }
   if (problem === 'type') {
     throw createError({
       statusCode: 400,
-      statusMessage: `WhatsApp accepts ${WHATSAPP_HEADER_MEDIA_TYPES[kind]!.join(' or ')} for a ${kind} header, not ${contentType || 'an unknown type'}.`,
+      statusMessage: `WhatsApp accepts ${WHATSAPP_HEADER_MEDIA_TYPES[kind]!.join(' or ')} for ${kind === 'audio' ? 'an audio message' : `a ${kind} header`}, not ${contentType || 'an unknown type'}.`,
     })
   }
 

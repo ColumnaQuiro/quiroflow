@@ -120,6 +120,10 @@ onUnmounted(() => document.removeEventListener('pointerdown', onOutside, true))
         ref="search"
         v-model="own"
         type="search"
+        autocomplete="off"
+        name="search"
+        data-1p-ignore
+        data-lpignore="true"
         class="mb-1 h-9 w-full shrink-0 rounded-ctl border border-line-control bg-surface px-2.5 text-[13px] text-ink-900 focus:border-brand focus:outline-none touch:h-11"
         :placeholder="t('Search fields…', 'Buscar campo…')"
         data-test="variable-search"
@@ -128,7 +132,7 @@ onUnmounted(() => document.removeEventListener('pointerdown', onOutside, true))
       <div ref="listRef" class="min-h-0 overflow-y-auto" role="listbox">
         <p v-if="!flat.length" class="px-2.5 py-2 text-[12.5px] text-ink-muted">{{ t('No field matches.', 'Ningún campo coincide.') }}</p>
         <template v-for="s in sections" :key="s.key">
-          <p v-if="s.label" class="px-2.5 pb-0.5 pt-2 text-[11px] font-bold uppercase tracking-[.06em] text-ink-faint">{{ s.label }}</p>
+          <p v-if="s.label" class="px-2.5 pb-0.5 pt-2 text-[11px] font-semibold uppercase tracking-[.06em] text-ink-faint">{{ s.label }}</p>
           <button
             v-for="v in s.items"
             :key="v.key"

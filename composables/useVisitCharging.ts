@@ -94,6 +94,13 @@ export function useVisitCharging(ctx: VisitChargingContext) {
   // future booking until it actually happens or someone deliberately bills
   // them (e.g. the patient's own Billing tab).
   const appointmentIsUpcoming = ref(true)
+  // ...unless someone at the desk chose to charge it ahead: "Cobrar por
+  // adelantado" (VisitCheckout). The press is the deliberate act; opening the
+  // visit still raises nothing. Charged ahead, the visit is paid but NOT
+  // completed -- completeUnlessAhead -- so it stays on the calendar as booked,
+  // can still be marked a no-show, and is closed when it happens
+  // (finishVisit), as one paid ahead from the patient app is.
+  const chargeAhead = ref(false)
 
   // 'credit' triggers a compound operation: a payments row (method: 'credit')
   // plus a negative account_credits row -- the same pattern the patient's main
@@ -164,6 +171,37 @@ export function useVisitCharging(ctx: VisitChargingContext) {
   async function loadAppointmentTiming() {
     const { data } = await supabase.from('appointments').select('starts_at, checked_in_at').eq('id', appointmentId()).maybeSingle()
     appointmentIsUpcoming.value = isVisitUpcoming(data)
+  }
+
+  // Paying a visit in full completes it -- PracticeHub's "Process" -- because
+  // paying is what says the patient came. Not one paid AHEAD: nobody has come
+  // yet, and completing it would strike tomorrow's visit through on the
+  // calendar today and lock out "No vino". Read again rather than trusted from
+  // when the screen opened, which may have been before the slot started.
+  // utils/completeVisit is left alone: the app's "Finish visit" calls it too.
+  // A read that fails says nothing about whether it happened, and
+  // isVisitUpcoming(null) is false -- so a failure is not taken as "it did":
+  // it stays open, and the checkout offers to close it later.
+  async function completeUnlessAhead(): Promise<{ completedNow: boolean }> {
+    const { data, error: readError } = await supabase.from('appointments').select('starts_at, checked_in_at').eq('id', appointmentId()).maybeSingle()
+    if (readError || !data) return { completedNow: false }
+    appointmentIsUpcoming.value = isVisitUpcoming(data)
+    if (appointmentIsUpcoming.value) return { completedNow: false }
+    return completeVisit(supabase, appointmentId())
+  }
+
+  // A visit paid ahead, now happened: nothing left to charge, but it is still
+  // booked. Closing it is the one write left, done when the desk presses the
+  // checkout's button -- never on open.
+  async function finishVisit(): Promise<boolean> {
+    const { completedNow, error: e } = await completeVisit(supabase, appointmentId())
+    if (e) {
+      error.value = e
+      return false
+    }
+    ctx.onCompleted?.()
+    if (completedNow) fire('appointment.completed', { patientId: patientId(), appointmentId: appointmentId() })
+    return true
   }
 
   // Other receipts on this appointment, beside the one the panel shows. Set
@@ -251,7 +289,7 @@ export function useVisitCharging(ctx: VisitChargingContext) {
 
     if (existing) return existing
     if (!ctx.can('billing_access')) return null
-    if (appointmentIsUpcoming.value) return null
+    if (appointmentIsUpcoming.value && !chargeAhead.value) return null
 
     // A visit already drawn from a bono is not a billing event -- the patient
     // paid for it when they bought the bono. The panel hides the Charge button
@@ -311,24 +349,31 @@ export function useVisitCharging(ctx: VisitChargingContext) {
     await loadPackageCoverage()
     const inv = await findInvoice()
 
-    invoice.value = inv
-    lineItems.value = []
-    payments.value = []
-    chargedToThirdParty.value = false
+    // Everything is read first and assigned together. Emptying the lines
+    // before the reads returned showed a reload (after every payment or added
+    // service) as a receipt with no lines for a moment, and the panel shrank
+    // and grew back around it.
+    let lines: VisitLineItem[] = []
+    let pays: VisitPaymentRow[] = []
+    let thirdParty = false
     if (inv) {
-      const [{ data: lines }, { data: pays }, { count: tpCharges, error: tpError }] = await Promise.all([
+      const [{ data: lineRows }, { data: payRows }, { count: tpCharges, error: tpError }] = await Promise.all([
         supabase.from('invoice_line_items').select(LINE_COLUMNS).eq('invoice_id', inv.id),
         supabase.from('payments').select('id, amount_cents, method, paid_at').eq('invoice_id', inv.id).order('paid_at', { ascending: false }),
         supabase.from('third_party_charges').select('id', { count: 'exact', head: true }).eq('invoice_id', inv.id).eq('status', 'pending'),
       ])
-      lineItems.value = lines ?? []
-      payments.value = pays ?? []
+      lines = lineRows ?? []
+      pays = payRows ?? []
       // A failed read counts as charged: offering the full price on a visit an
       // insurer covers is the mistake to avoid, and the add-the-visit control
       // missing for one load is not.
-      chargedToThirdParty.value = !!tpError || (tpCharges ?? 0) > 0
-      openPaymentRows()
+      thirdParty = !!tpError || (tpCharges ?? 0) > 0
     }
+    invoice.value = inv
+    lineItems.value = lines
+    payments.value = pays
+    chargedToThirdParty.value = thirdParty
+    if (inv) openPaymentRows()
     loadingInvoice.value = false
   }
 
@@ -409,7 +454,7 @@ export function useVisitCharging(ctx: VisitChargingContext) {
     // payment covering it would have done -- so it completes the visit the
     // same way (recordPayment, afterThirdPartyChange).
     if (inv.status === 'paid') {
-      const { completedNow } = await completeVisit(supabase, appointmentId())
+      const { completedNow } = await completeUnlessAhead()
       ctx.onCompleted?.()
       if (completedNow) fire('appointment.completed', { patientId: patientId(), appointmentId: appointmentId() })
       await refreshSummary()
@@ -468,11 +513,18 @@ export function useVisitCharging(ctx: VisitChargingContext) {
   }
 
   async function addLineItem() {
-    if (!invoice.value || !addServiceId.value) return
-    const svc = services.value.find((s) => s.id === addServiceId.value)
-    if (!svc) return
+    if (!addServiceId.value) return
+    await addService(addServiceId.value)
+    addServiceId.value = ''
+  }
 
-    const { data } = await supabase
+  /** Puts one service or product on the open receipt at its catalogue price.
+   *  False, with the reason in `error`, when the line was not added. */
+  async function addService(serviceId: string): Promise<boolean> {
+    if (!invoice.value) return false
+    const svc = services.value.find((s) => s.id === serviceId)
+    if (!svc) return false
+    const { data, error: insertError } = await supabase
       .from('invoice_line_items')
       .insert({
         account_id: accountId(),
@@ -484,10 +536,13 @@ export function useVisitCharging(ctx: VisitChargingContext) {
       })
       .select(LINE_COLUMNS)
       .single()
-
-    if (data) lineItems.value.push(data)
-    addServiceId.value = ''
+    if (insertError || !data) {
+      error.value = insertError?.message ?? t(`Could not add ${svc.name}.`, `No se ha podido añadir ${svc.name}.`)
+      return false
+    }
+    lineItems.value.push(data)
     await recalcInvoiceTotal()
+    return true
   }
 
   async function removeLineItem(item: VisitLineItem) {
@@ -694,7 +749,7 @@ export function useVisitCharging(ctx: VisitChargingContext) {
     // bono there is either no invoice at all, or one still open for the extras.
     // 'appointment.completed' fires only if this is what completed it: the
     // app's "Finish visit" may have done so already (utils/completeVisit).
-    const { completedNow } = await completeVisit(supabase, appointmentId())
+    const { completedNow } = await completeUnlessAhead()
     ctx.onCompleted?.()
     if (completedNow) fire('appointment.completed', { patientId: patientId(), appointmentId: appointmentId() })
 
@@ -890,7 +945,7 @@ export function useVisitCharging(ctx: VisitChargingContext) {
       // in one action rather than requiring a separate status change.
       // Paying a visit that was already finished does not complete it again,
       // so 'appointment.completed' is not fired a second time.
-      const { completedNow } = await completeVisit(supabase, appointmentId())
+      const { completedNow } = await completeUnlessAhead()
       ctx.onCompleted?.()
       fire('invoice.paid', { patientId: patientId(), appointmentId: appointmentId(), invoiceId: invoice.value.id })
       if (completedNow) fire('appointment.completed', { patientId: patientId(), appointmentId: appointmentId() })
@@ -923,7 +978,7 @@ export function useVisitCharging(ctx: VisitChargingContext) {
   async function afterThirdPartyChange() {
     const inv = await findInvoice()
     if (inv && inv.status !== 'paid' && inv.total_cents === 0 && (await settleInvoiceIfCovered(supabase, inv.id))) {
-      const { completedNow } = await completeVisit(supabase, appointmentId())
+      const { completedNow } = await completeUnlessAhead()
       ctx.onCompleted?.()
       if (completedNow) fire('appointment.completed', { patientId: patientId(), appointmentId: appointmentId() })
     }
@@ -941,6 +996,8 @@ export function useVisitCharging(ctx: VisitChargingContext) {
     addServiceId,
     loadingInvoice,
     appointmentIsUpcoming,
+    chargeAhead,
+    finishVisit,
     packageCoverage,
     otherReceipts,
     saving,
@@ -964,6 +1021,7 @@ export function useVisitCharging(ctx: VisitChargingContext) {
     visitMissing,
     addVisitLine,
     addLineItem,
+    addService,
     removeLineItem,
     canChangeLinePrice,
     changeLinePrice,

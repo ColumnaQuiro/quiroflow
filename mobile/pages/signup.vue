@@ -92,8 +92,50 @@ function useDifferentEmail() {
   checkEmail.value = false
   resent.value = false
   resendError.value = ''
+  enterError.value = ''
   password.value = ''
 }
+
+// Signing in by itself once the email is confirmed. The confirmation link
+// opens in the phone's browser, not here, so this screen used to stay on
+// "check your email" when the patient came back, and they had to find "Back
+// to sign in" and type both again. Several never did: their account existed,
+// confirmed, and was never once signed into the app -- so it was never linked
+// to their record either, since that happens on the first sign-in
+// (claim_patient_profile, in useIdentity). The clinic heard "account not
+// created".
+//
+// The email and password they just typed are still on this page, so coming
+// back to the app tries them. Until the link is opened that fails with
+// email_not_confirmed, which is said only when they asked (the button), not
+// on every return to the app.
+const entering = ref(false)
+const enterError = ref('')
+
+async function enter(asked: boolean) {
+  if (!checkEmail.value || entering.value || !email.value || !password.value) return
+  entering.value = true
+  if (asked) enterError.value = ''
+  const { error: signInError } = await supabase.auth.signInWithPassword({ email: email.value, password: password.value })
+  entering.value = false
+  if (signInError) {
+    if (!asked) return
+    enterError.value = signInError.code === 'email_not_confirmed'
+      ? t("Your email isn't confirmed yet. Open the link we sent you, then come back.", 'Tu correo aún no está confirmado. Abre el enlace que te hemos enviado y vuelve.')
+      : authErrorMessage(signInError)
+    return
+  }
+  enterError.value = ''
+  ;(document.activeElement as HTMLElement | null)?.blur()
+  await new Promise((resolve) => setTimeout(resolve, 350))
+  await navigateTo('/')
+}
+
+function onVisible() {
+  if (document.visibilityState === 'visible') enter(false)
+}
+onMounted(() => document.addEventListener('visibilitychange', onVisible))
+onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisible))
 </script>
 
 <template>
@@ -122,7 +164,7 @@ function useDifferentEmail() {
         <p class="mt-3 text-[14.5px] leading-[1.6] text-ink-muted">
           {{ t('We sent a confirmation link to', 'Te hemos enviado un enlace de confirmación a') }}
           <strong class="font-semibold text-ink-900">{{ email }}</strong>.
-          {{ t('Open it, then come back and sign in.', 'Ábrelo y vuelve para iniciar sesión.') }}
+          {{ t("Open it, then come back here: you'll be signed in.", 'Ábrelo y vuelve aquí: entrarás directamente.') }}
         </p>
       </template>
     </template>
@@ -141,26 +183,30 @@ function useDifferentEmail() {
         </OnboardingPrimaryButton>
         <p class="text-center text-[13.5px] text-ink-muted">
           {{ t('Already have an account?', '¿Ya tienes cuenta?') }}
-          <NuxtLink to="/login" class="font-semibold text-brand-text">{{ t('Sign in', 'Entra') }}</NuxtLink>
+          <NuxtLink to="/login" class="font-normal text-brand-text">{{ t('Sign in', 'Entra') }}</NuxtLink>
         </p>
       </form>
 
       <div v-else>
-        <div class="mt-6 flex flex-wrap items-center gap-3">
+        <OnboardingPrimaryButton type="button" class="mt-6 w-full" :loading="entering" :loading-label="t('Signing in…', 'Entrando…')" data-cy="signup-confirmed-enter" @click="enter(true)">
+          {{ t("I've confirmed it, sign me in", 'Ya lo he confirmado, entrar') }}
+        </OnboardingPrimaryButton>
+        <p v-if="enterError" role="alert" class="mt-2 text-[12.5px] text-danger-text">{{ enterError }}</p>
+        <div class="mt-5 flex flex-wrap items-center gap-3">
           <OnboardingSecondaryButton :disabled="resendIn > 0 || resending" @click="resend">
             {{ resending ? t('Sending…', 'Enviando…') : t('Resend link', 'Reenviar enlace') }}
           </OnboardingSecondaryButton>
           <span v-if="resendIn > 0" class="text-[13px] text-ink-muted" aria-live="off">
             {{ t(`You can resend in ${countdown}`, `Puedes reenviarlo en ${countdown}`) }}
           </span>
-          <span v-if="resent" class="text-[13px] font-semibold text-success-text" role="status">{{ t('Sent again.', 'Enviado de nuevo.') }}</span>
+          <span v-if="resent" class="text-[13px] font-normal text-success-text" role="status">{{ t('Sent again.', 'Enviado de nuevo.') }}</span>
         </div>
         <p v-if="resendError" role="alert" class="mt-2 text-[12.5px] text-danger-text">{{ resendError }}</p>
         <p class="mt-5 border-t border-line-divider pt-[18px] text-[13.5px] leading-[1.55] text-ink-muted">
           {{ t('Nothing arrived? Check spam, or', '¿No ha llegado? Mira en spam, o') }}
-          <button type="button" class="font-semibold text-brand-text" @click="useDifferentEmail">{{ t('use a different email', 'usa otro correo') }}</button>.
+          <button type="button" class="font-normal text-brand-text" @click="useDifferentEmail">{{ t('use a different email', 'usa otro correo') }}</button>.
         </p>
-        <NuxtLink to="/login" class="mt-5 block text-center text-[13.5px] font-semibold text-brand-text">
+        <NuxtLink to="/login" class="mt-5 block text-center text-[13.5px] font-normal text-brand-text">
           <AppChevron dir="left" /> {{ t('Back to sign in', 'Volver a iniciar sesión') }}
         </NuxtLink>
       </div>

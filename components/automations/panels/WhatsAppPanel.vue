@@ -5,6 +5,8 @@ import { FIELD, HINT, LABEL, LINK_BTN, NOTE, REMOVE_BTN, SECTION, WARN } from '~
 import { serverMessage } from '~/utils/serverMessage'
 import { WHATSAPP_HEADER_MEDIA_MAX_BYTES, whatsappHeaderMediaProblem } from '~/utils/whatsappHeaderMedia'
 import { isFormButton, type EditedTemplateResult } from '~/utils/whatsappTemplateDraft'
+import { asEmailDesign, emailDesignHtml, starterEmailDesign } from '~/utils/emailDesign'
+import { fallbackEmailConfig } from '~/utils/automationFallback'
 
 // A WhatsApp step: an approved Meta template, what fills each {{n}}, the
 // header it declares (a file, or a location), and what each dynamic URL
@@ -177,6 +179,56 @@ async function upload(event: Event) {
   }
 }
 
+// ---- instead of the template, when they are already talking to the clinic
+// (utils/whatsappSessionMessage.ts): free text and/or a voice note, sent only
+// inside WhatsApp's 24-hour window. The template above stays the message for
+// everyone else, for a refused send and for "Send test to me".
+const session = computed<{ text?: string; audio?: { storage_path: string; filename?: string; mime_type?: string } }>(() => config.value.session ?? {})
+const sessionOn = computed(() => !!config.value.session)
+function setSessionOn(on: boolean) {
+  set({ session: on ? { text: '', ...(config.value.session ?? {}) } : undefined })
+}
+function patchSession(patch: Record<string, unknown>) {
+  const next: Record<string, unknown> = { ...session.value, ...patch }
+  for (const k of Object.keys(next)) if (next[k] === undefined) delete next[k]
+  set({ session: next })
+}
+const audioUploading = ref(false)
+const audioError = ref('')
+async function uploadAudio(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file) return
+  // Chrome and Safari call an .m4a "audio/x-m4a"; WhatsApp knows it as audio/mp4.
+  const contentType = file.type === 'audio/x-m4a' ? 'audio/mp4' : file.type
+  const problem = whatsappHeaderMediaProblem('audio', contentType, file.size)
+  audioError.value =
+    problem === 'too_large'
+      ? t(`WhatsApp takes audio up to ${WHATSAPP_HEADER_MEDIA_MAX_BYTES / (1024 * 1024)} MB.`, `WhatsApp admite audios de hasta ${WHATSAPP_HEADER_MEDIA_MAX_BYTES / (1024 * 1024)} MB.`)
+      : problem
+        ? t('WhatsApp takes a voice note (.ogg), an MP3, an M4A, AAC or AMR.', 'WhatsApp admite una nota de voz (.ogg), MP3, M4A, AAC o AMR.')
+        : ''
+  if (audioError.value) {
+    input.value = ''
+    return
+  }
+  audioUploading.value = true
+  try {
+    const result = await useStaffFetch<{ storage_path: string; filename: string; token: string }>('/api/whatsapp/header-media', {
+      method: 'POST',
+      body: { kind: 'audio', filename: file.name, contentType, bytes: file.size },
+    })
+    const { error } = await supabase.storage.from('whatsapp-media').uploadToSignedUrl(result.storage_path, result.token, file, { contentType })
+    if (error) throw error
+    patchSession({ audio: { storage_path: result.storage_path, filename: result.filename, mime_type: contentType } })
+  } catch (e) {
+    audioError.value = serverMessage(e) ?? t('Could not upload that file.', 'No se ha podido subir el archivo.')
+  } finally {
+    audioUploading.value = false
+    input.value = ''
+  }
+}
+
 // ---- buttons and documents
 const dynamicButtons = computed(() => (current.value?.buttons ?? []).filter((x) => x.dynamic))
 const slotCount = computed(() => (current.value ? Math.max(current.value.urlButtonCount, 1) : Math.max((config.value.doc_template_ids ?? []).length, 1)))
@@ -224,6 +276,27 @@ function setSlotText(i: number, text: string) {
 }
 
 const isMarketingTemplate = computed(() => current.value?.category === 'MARKETING')
+
+// ---- if it cannot go by WhatsApp
+// No number, no WhatsApp consent on a marketing rule, WhatsApp not connected,
+// or Meta refusing the message: the step sends this email instead
+// (runAutomationActions), through the email's own consent and unsubscribe.
+const { fields: mergeFields, fillHtml, clinicName, logoUrl } = useMergeSamples()
+const fallbackOn = computed(() => config.value.fallback === 'email')
+const fallback = computed(() => fallbackEmailConfig(config.value))
+const fallbackDesign = computed(() => asEmailDesign(fallback.value.design))
+const editingFallback = ref(false)
+function setFallback(value: string) {
+  if (value !== 'email') return set({ fallback: undefined })
+  // What was written before stays, so switching it off and on loses nothing.
+  set({ fallback: 'email', fallback_email: asEmailDesign(config.value.fallback_email?.design) ? config.value.fallback_email : { subject: '', ...(config.value.fallback_email ?? {}), design: starterEmailDesign('es') } })
+}
+function patchFallback(patch: Record<string, any>) {
+  set({ fallback_email: { ...fallback.value, ...patch } })
+}
+const fallbackThumb = computed(() =>
+  fallbackDesign.value ? fillHtml(emailDesignHtml(fallbackDesign.value, { clinicName: clinicName.value, logoUrl: logoUrl.value, unsubscribe: b.draft.value.rule.is_marketing ? { page: '#', oneClick: '#' } : null })) : '',
+)
 
 // ---- a new template, written here rather than in WhatsApp Manager
 const creating = ref(false)
@@ -308,7 +381,7 @@ function templateEdited(result: EditedTemplateResult) {
     <!-- Only when the template declares a header that needs filling: Meta
     rejects the whole send if a required header is missing. -->
     <div v-if="headerFormat === 'LOCATION'" class="flex flex-col gap-2 rounded-ctl border border-line bg-surface-subtle p-3" data-test="header-location">
-      <span class="text-[12px] font-semibold text-ink-700">{{ t('Location shown at the top of the message', 'Ubicación al principio del mensaje') }}</span>
+      <span class="text-[12px] font-normal text-ink-700">{{ t('Location shown at the top of the message', 'Ubicación al principio del mensaje') }}</span>
       <div class="grid grid-cols-2 gap-2">
         <input :class="FIELD" inputmode="decimal" :value="header.latitude ?? ''" :placeholder="t('Latitude', 'Latitud')" @input="setLocation({ latitude: ($event.target as HTMLInputElement).value })" />
         <input :class="FIELD" inputmode="decimal" :value="header.longitude ?? ''" :placeholder="t('Longitude', 'Longitud')" @input="setLocation({ longitude: ($event.target as HTMLInputElement).value })" />
@@ -318,7 +391,7 @@ function templateEdited(result: EditedTemplateResult) {
       <span v-if="keptLocation" :class="HINT" data-test="header-location-kept">{{ t(`Left empty, it sends the template's own place: ${keptLocation.name || keptLocation.address}.`, `Si lo dejas vacío, envía el sitio de la plantilla: ${keptLocation.name || keptLocation.address}.`) }}</span>
     </div>
     <div v-else-if="headerFormat" class="flex flex-col gap-1.5 rounded-ctl border border-line bg-surface-subtle p-3" data-test="header-media">
-      <span class="text-[12px] font-semibold text-ink-700">{{ t('File shown at the top of the message', 'Archivo al principio del mensaje') }} ({{ headerFormat.toLowerCase() }})</span>
+      <span class="text-[12px] font-normal text-ink-700">{{ t('File shown at the top of the message', 'Archivo al principio del mensaje') }} ({{ headerFormat.toLowerCase() }})</span>
       <span v-if="header.filename" class="text-[12px] text-ink-700" data-test="header-media-name">{{ header.filename }}</span>
       <input type="file" class="block w-full text-[12px] text-ink-muted file:mr-2 file:rounded-ctl file:border-0 file:bg-chip-bg file:px-2.5 file:py-1.5 file:text-[12px] file:text-ink-700" :disabled="uploading" data-test="header-media-input" @change="upload" />
       <span v-if="uploading" :class="HINT">{{ t('Uploading…', 'Subiendo…') }}</span>
@@ -329,7 +402,7 @@ function templateEdited(result: EditedTemplateResult) {
     <div v-if="variableRows.length > 0 || !current" class="flex flex-col gap-2">
       <span :class="SECTION">{{ t('Variables', 'Variables') }}</span>
       <div v-for="(v, i) in variableRows" :key="i" class="flex items-center gap-2" :data-test="`variable-${i + 1}`">
-        <span class="w-10 shrink-0 font-mono text-[12px] text-ink-muted" v-text="slotLabel(i)" />
+        <span class="w-10 shrink-0 tabular-nums text-[12px] text-ink-muted" v-text="slotLabel(i)" />
         <select :class="FIELD" :value="v.source" :aria-label="t(`Variable ${i + 1}`, `Variable ${i + 1}`)" @change="setVariable(i, { source: ($event.target as HTMLSelectElement).value })">
           <option value="" disabled>{{ t('Choose…', 'Elige…') }}</option>
           <option v-for="s in VARIABLE_SOURCES" :key="s.value" :value="s.value">{{ say(t, s.label) }}</option>
@@ -395,8 +468,81 @@ function templateEdited(result: EditedTemplateResult) {
       <p v-if="bodyDocSlot" :class="HINT">{{ t('Sent as the last variable, after the ones above.', 'Se envía como la última variable, después de las de arriba.') }}</p>
     </div>
 
+    <div class="flex flex-col gap-2.5 border-t border-line-divider pt-4" data-test="whatsapp-session">
+      <label class="flex items-start gap-2 text-[13px] leading-snug text-ink-700">
+        <input type="checkbox" class="mt-0.5" :checked="sessionOn" data-test="whatsapp-session-on" @change="setSessionOn(($event.target as HTMLInputElement).checked)" />
+        <span class="flex flex-col gap-0.5">
+          {{ t('If they wrote in the last 24 hours, send this instead', 'Si escribió en las últimas 24 horas, enviar esto en su lugar') }}
+          <span :class="HINT">{{ t('WhatsApp lets you write freely, a voice note included, for 24 hours after their last message. Everyone else gets the template above, and so does a test send.', 'WhatsApp deja escribir libremente, nota de voz incluida, durante 24 horas desde su último mensaje. Los demás reciben la plantilla de arriba, y la prueba también.') }}</span>
+        </span>
+      </label>
+      <template v-if="sessionOn">
+        <label :class="LABEL">
+          {{ t('Message', 'Mensaje') }}
+          <textarea
+            :class="[FIELD, 'min-h-[96px]']"
+            :value="session.text ?? ''"
+            :placeholder="t('Hi {{first_name}}! …', '¡Hola {{first_name}}! …')"
+            maxlength="4096"
+            data-test="whatsapp-session-text"
+            @input="patchSession({ text: ($event.target as HTMLTextAreaElement).value })"
+          />
+        </label>
+        <div class="flex flex-col gap-1.5 rounded-ctl border border-line bg-surface-subtle p-3" data-test="whatsapp-session-audio">
+          <span class="text-[12px] font-normal text-ink-700">{{ t('Voice note (optional), sent after the message', 'Nota de voz (opcional), se envía después del mensaje') }}</span>
+          <div v-if="session.audio" class="flex items-center gap-2 text-[12px] text-ink-700">
+            <span data-test="whatsapp-session-audio-name">{{ session.audio.filename || t('Audio', 'Audio') }}</span>
+            <button type="button" :class="REMOVE_BTN" :aria-label="t('Remove voice note', 'Quitar nota de voz')" data-test="whatsapp-session-audio-remove" @click="patchSession({ audio: undefined })"><UiCloseIcon /></button>
+          </div>
+          <input type="file" accept="audio/*" class="block w-full text-[12px] text-ink-muted file:mr-2 file:rounded-ctl file:border-0 file:bg-chip-bg file:px-2.5 file:py-1.5 file:text-[12px] file:text-ink-700" :disabled="audioUploading" data-test="whatsapp-session-audio-input" @change="uploadAudio" />
+          <span v-if="audioUploading" :class="HINT">{{ t('Uploading…', 'Subiendo…') }}</span>
+          <span v-if="audioError" class="text-[12px] text-danger-text">{{ audioError }}</span>
+        </div>
+      </template>
+    </div>
+
+    <div class="flex flex-col gap-2.5 border-t border-line-divider pt-4" data-test="whatsapp-fallback">
+      <label :class="LABEL">
+        {{ t('If it cannot go by WhatsApp', 'Si no se puede por WhatsApp') }}
+        <select :class="FIELD" :value="fallbackOn ? 'email' : ''" data-test="whatsapp-fallback-select" @change="setFallback(($event.target as HTMLSelectElement).value)">
+          <option value="email">{{ t('Send it by email', 'Enviarlo por email') }}</option>
+          <option value="">{{ t('Send nothing', 'No enviar nada') }}</option>
+        </select>
+      </label>
+      <p :class="HINT">
+        {{ b.draft.value.rule.is_marketing
+          ? t('For whoever has no phone, did not accept marketing WhatsApp, or when Meta refuses the message. The email still only reaches those who accepted marketing email.', 'Para quien no tiene teléfono, no aceptó WhatsApp comercial, o si Meta rechaza el mensaje. El email solo llega a quien aceptó email comercial.')
+          : t('For whoever has no phone or WhatsApp, or when Meta refuses the message.', 'Para quien no tiene teléfono ni WhatsApp, o si Meta rechaza el mensaje.') }}
+      </p>
+      <template v-if="fallbackOn">
+        <label :class="LABEL">
+          {{ t('Email subject', 'Asunto del email') }}
+          <AutomationsMergeFieldInput
+            :model-value="fallback.subject ?? ''"
+            :variables="mergeFields"
+            :placeholder="t('What the patient sees in their inbox', 'Lo que el paciente ve en su bandeja')"
+            test-id="whatsapp-fallback-subject"
+            @update:model-value="patchFallback({ subject: $event })"
+          />
+        </label>
+        <AutomationsEmailSenderFields :config="fallback" @update="patchFallback" />
+        <div class="grid items-start gap-3 sm:grid-cols-[150px_minmax(0,1fr)]">
+          <button type="button" class="relative h-[180px] overflow-hidden rounded-ctl border border-line bg-surface-subtle text-left" :aria-label="t('Edit email', 'Editar email')" data-test="whatsapp-fallback-thumbnail" @click="editingFallback = true">
+            <iframe v-if="fallbackThumb" :srcdoc="fallbackThumb" sandbox="" tabindex="-1" aria-hidden="true" class="pointer-events-none absolute left-0 top-0 h-[720px] w-[600px] origin-top-left scale-[.25] border-0" />
+          </button>
+          <div class="flex flex-col gap-2">
+            <UiBtn variant="primary" class="self-start" data-test="whatsapp-fallback-edit" @click="editingFallback = true">{{ t('Edit email', 'Editar email') }}</UiBtn>
+            <p :class="HINT">{{ t('Its own email, with blocks and the clinic\'s branding. The People tab shows who got it this way.', 'Un email propio, con bloques y la marca de la clínica. En Personas se ve a quién le llegó así.') }}</p>
+          </div>
+        </div>
+        <AutomationsEmailBuilder v-if="editingFallback" :step-id="stepId" field="fallback_email" @close="editingFallback = false" />
+      </template>
+    </div>
+
     <p v-if="b.draft.value.rule.is_marketing" :class="NOTE">
-      {{ t('This automation is marked as marketing: only patients who accepted marketing WhatsApp receive it. The rest carry on without being sent anything.', 'Esta automatización es comercial: solo la reciben los pacientes que aceptaron WhatsApp comercial. Los demás siguen sin que se les envíe nada.') }}
+      {{ fallbackOn
+        ? t('This automation is marked as marketing: only patients who accepted marketing WhatsApp receive it. The rest get the email above if they accepted marketing email, and nothing otherwise.', 'Esta automatización es comercial: solo la reciben por WhatsApp los pacientes que lo aceptaron. Los demás reciben el email de arriba si aceptaron email comercial, y nada si no.')
+        : t('This automation is marked as marketing: only patients who accepted marketing WhatsApp receive it. The rest carry on without being sent anything.', 'Esta automatización es comercial: solo la reciben los pacientes que aceptaron WhatsApp comercial. Los demás siguen sin que se les envíe nada.') }}
     </p>
     <p v-else-if="isMarketingTemplate" :class="WARN">
       {{ t('Meta classes this template as marketing. If the message is promotional, mark the automation as marketing in Settings so only patients who accepted it receive it.', 'Meta clasifica esta plantilla como marketing. Si el mensaje es promocional, marca la automatización como comercial en Ajustes para que solo la reciban quienes lo aceptaron.') }}

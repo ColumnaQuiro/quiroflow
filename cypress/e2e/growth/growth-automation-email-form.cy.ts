@@ -65,7 +65,8 @@ describe('Email step with a form', () => {
       cy.visit(`/automations/${ruleId}`)
       cy.get('[data-test="canvas-fit"]').click()
       cy.get(`[data-test="node-${email!.id}"]`).click({ force: true })
-      cy.get('[data-test="email-form-select"]').should('be.visible')
+      // Below the sender fields and the message in the drawer: scrolled to, as a person would.
+      cy.get('[data-test="email-form-select"]').scrollIntoView().should('be.visible')
     })
   }
 

@@ -153,6 +153,10 @@ function detail(r: LogRow) {
     <input
       v-model="search"
       type="search"
+      autocomplete="off"
+      name="search"
+      data-1p-ignore
+      data-lpignore="true"
       :placeholder="t('Search by name, recipient or message', 'Buscar por nombre, destinatario o mensaje')"
       :aria-label="t('Search', 'Buscar')"
       class="h-11 w-full rounded-ctl border border-line-control bg-surface px-3 text-[15px] text-ink-900 placeholder:text-ink-faint focus:border-brand focus:outline-none"
@@ -165,7 +169,7 @@ function detail(r: LogRow) {
       </p>
       <p v-if="loadError && rows.length === 0" class="mt-2 rounded-ctl bg-danger-bg px-3 py-2.5 text-[13.5px] text-danger-text" role="alert">
         {{ t('Could not load the report.', 'No se ha podido cargar el informe.') }}
-        <button type="button" class="ml-1 font-semibold underline" @click="load()">{{ t('Try again', 'Reintentar') }}</button>
+        <button type="button" class="ml-1 font-normal underline" @click="load()">{{ t('Try again', 'Reintentar') }}</button>
       </p>
       <p v-else-if="rows.length === 0" class="py-4 text-center text-[13.5px] text-ink-faint">{{ t('No messages match.', 'Ningún mensaje coincide.') }}</p>
       <template v-else>
@@ -179,7 +183,7 @@ function detail(r: LogRow) {
         </ul>
         <p v-if="loadError" class="mt-2 rounded-ctl bg-danger-bg px-3 py-2.5 text-[13.5px] text-danger-text" role="alert">
           {{ t('Could not load the report.', 'No se ha podido cargar el informe.') }}
-          <button type="button" class="ml-1 font-semibold underline" @click="load(true)">{{ t('Try again', 'Reintentar') }}</button>
+          <button type="button" class="ml-1 font-normal underline" @click="load(true)">{{ t('Try again', 'Reintentar') }}</button>
         </p>
         <AppButton v-else-if="rows.length < total" class="mt-2 w-full" :disabled="loadingMore" data-cy="report-communications-more" @click="load(true)">
           {{ loadingMore ? t('Loading…', 'Cargando…') : t(`Show more (${total - rows.length})`, `Ver más (${total - rows.length})`) }}

@@ -114,18 +114,18 @@ async function setRewarded(r: Referred, rewarded: boolean) {
     <div class="flex flex-col gap-3" data-cy="referrals" :data-ready="loading ? undefined : 'true'">
       <p v-if="failed" class="rounded-card border border-danger-border bg-danger-bg px-3.5 py-3 text-[13.5px] text-danger-text" role="alert" data-cy="referrals-failed">
         {{ t('Could not load the report.', 'No se ha podido cargar el informe.') }}
-        <button type="button" class="ml-1 min-h-[44px] font-semibold underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
+        <button type="button" class="ml-1 min-h-[44px] font-normal underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
       </p>
 
       <div class="grid grid-cols-2 gap-3 md:grid-cols-3">
         <ReportsStat :label="t('Referred', 'Recomendados')" :loading="loading">
-          <p class="mt-1.5 font-mono text-[23px] font-semibold text-ink-900" data-cy="referrals-count">{{ rows.length }}</p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="referrals-count">{{ rows.length }}</p>
         </ReportsStat>
         <ReportsStat :label="t('Came to a visit', 'Vinieron a consulta')" :loading="loading">
-          <p class="mt-1.5 font-mono text-[23px] font-semibold text-ink-900" data-cy="referrals-came">{{ came }}</p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="referrals-came">{{ came }}</p>
         </ReportsStat>
         <ReportsStat class="col-span-2 md:col-span-1" :label="t('Reward to give', 'Detalle pendiente')" :loading="loading">
-          <p class="mt-1.5 font-mono text-[23px] font-semibold" :class="owed ? 'text-warning-text' : 'text-ink-900'" data-cy="referrals-owed">{{ owed }}</p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold" :class="owed ? 'text-warning-text' : 'text-ink-900'" data-cy="referrals-owed">{{ owed }}</p>
         </ReportsStat>
       </div>
 
@@ -143,7 +143,7 @@ async function setRewarded(r: Referred, rewarded: boolean) {
           <li v-for="r in shownRows" :key="r.id" class="border-b border-line-divider py-1 last:border-b-0" data-cy="referrals-row">
             <NuxtLink :to="`/patients/${r.id}`" class="flex min-h-[48px] items-center gap-3 py-1.5 active:bg-surface-subtle">
               <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span class="truncate text-[14.5px] font-medium text-ink-900">{{ shown(name(r) || '—') }}</span>
+                <span class="truncate text-[14.5px] font-normal text-ink-900">{{ shown(name(r) || '—') }}</span>
                 <span class="text-[12.5px] leading-snug text-ink-muted">
                   {{ t(`Since ${when(r.created_at)}`, `Desde el ${when(r.created_at)}`) }} ·
                   <span :class="firstVisit.get(r.id) ? 'text-success-text' : 'text-ink-faint'">{{ firstVisit.get(r.id) ? t(`first visit ${when(firstVisit.get(r.id)!)}`, `primera visita ${when(firstVisit.get(r.id)!)}`) : t('no visit yet', 'aún sin visita') }}</span>
@@ -153,18 +153,18 @@ async function setRewarded(r: Referred, rewarded: boolean) {
             </NuxtLink>
             <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pb-1.5">
               <NuxtLink :to="`/patients/${r.referred_by_patient_id}`" class="flex min-h-[44px] min-w-0 items-center text-[12.5px] text-ink-muted">
-                <span class="truncate">{{ t('Referred by', 'Recomendado por') }} <span class="font-semibold text-ink-700">{{ shown(name(r.referrer) || '—') }}</span></span>
+                <span class="truncate">{{ t('Referred by', 'Recomendado por') }} <span class="font-normal text-ink-700">{{ shown(name(r.referrer) || '—') }}</span></span>
               </NuxtLink>
               <span v-if="r.referral_rewarded_at" class="flex items-center gap-1 text-[12.5px] text-ink-700">
                 {{ t(`Given ${when(r.referral_rewarded_at)}`, `Dado el ${when(r.referral_rewarded_at)}`) }}
                 <button type="button" class="h-11 px-2 text-[12.5px] text-ink-muted" :disabled="savingId === r.id" data-cy="referrals-undo" @click="setRewarded(r, false)">{{ t('Undo', 'Deshacer') }}</button>
               </span>
-              <button v-else-if="firstVisit.get(r.id)" type="button" class="h-11 shrink-0 rounded-ctl border border-line-control px-3 text-[13px] font-semibold text-ink-700 disabled:opacity-50" :disabled="savingId === r.id" data-cy="referrals-mark" @click="setRewarded(r, true)">{{ t('Mark given', 'Marcar como dado') }}</button>
+              <button v-else-if="firstVisit.get(r.id)" type="button" class="h-11 shrink-0 rounded-ctl border border-line-control px-3 text-[13px] font-normal text-ink-700 disabled:opacity-50" :disabled="savingId === r.id" data-cy="referrals-mark" @click="setRewarded(r, true)">{{ t('Mark given', 'Marcar como dado') }}</button>
               <span v-else class="text-[12.5px] text-ink-faint">{{ t('Reward after their first visit', 'Detalle tras su primera visita') }}</span>
             </div>
           </li>
         </ul>
-        <button v-if="rows.length > limit" type="button" class="mt-1 h-11 w-full rounded-ctl border border-line-control text-[13.5px] font-semibold text-ink-700" data-cy="referrals-more" @click="limit += 50">
+        <button v-if="rows.length > limit" type="button" class="mt-1 h-11 w-full rounded-ctl border border-line-control text-[13.5px] font-normal text-ink-700" data-cy="referrals-more" @click="limit += 50">
           {{ t(`Show more (${rows.length - limit})`, `Ver más (${rows.length - limit})`) }}
         </button>
       </ReportsModule>

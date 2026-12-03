@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '~/types/database.types'
 import { escalationSection } from '~/utils/receptionistBaseRules'
 import type { PromptClinic } from '~/utils/receptionistClinic'
-import { CONFIRM_BEFORE_BOOKING, matchChiropractor, type PhoneSharer, audienceSection, minorsSection, newPatientDetailsSection, offeredAppointmentTypes, laterPricesSection, offeredTypesSection, referralSection, rescheduleSection, repeatChangeSection, changesWithoutComing, REPEAT_CHANGE_WINDOW_DAYS, type DiaryChange, someoneTheyBringSection, type PromptPackage, type BookedVisit, type PromptChild, type PromptType, type ReceptionistAudience } from '~/utils/receptionistTypes'
+import { CONFIRM_BEFORE_BOOKING, matchChiropractor, type PhoneSharer, audienceSection, minorsSection, newPatientDetailsSection, offeredAppointmentTypes, laterPricesSection, offeredTypesSection, referralSection, rescheduleSection, repeatChangeSection, changeDaysWithoutComing, REPEAT_CHANGE_WINDOW_DAYS, type DiaryChange, someoneTheyBringSection, type PromptPackage, type BookedVisit, type PromptChild, type PromptType, type ReceptionistAudience } from '~/utils/receptionistTypes'
 import { WAITLIST_SECTION } from '~/utils/receptionistHistory'
 import { leadFormSection, leadOriginSection, type LeadFormAnswer, type LeadOrigin } from '~/utils/receptionistLeadOrigin'
 import { readInstallmentOptions } from '~/utils/bonoInstallments'
@@ -135,6 +135,8 @@ export interface OfferedType extends PromptType {
   practitionerIds?: string[]
   /** appointment_types.online_booking_windows: the only times it is offered online; null for any free time. */
   onlineWindows?: OnlineBookingWindows | null
+  /** appointment_types.places_per_slot, only when above one: how many it takes at one start. */
+  placesPerSlot?: number
 }
 
 /**
@@ -172,7 +174,7 @@ export async function loadClinicDetails(supabase: SupabaseClient<Database>, acco
     supabase.from('clinics').select('id, name, address, phone, email, business_hours').eq('account_id', accountId).is('archived_at', null).order('created_at'),
     supabase
       .from('team_members')
-      .select('business_hours, team_member_clinics(clinic_id, business_hours)')
+      .select('full_name, business_hours, team_member_clinics(clinic_id, business_hours)')
       .eq('account_id', accountId)
       .eq('is_practitioner', true)
       .eq('online_booking_enabled', true)
@@ -182,7 +184,7 @@ export async function loadClinicDetails(supabase: SupabaseClient<Database>, acco
     console.error('[receptionist] could not read clinics:', error.message)
     return []
   }
-  const staff = (practitioners ?? []) as unknown as { business_hours: BusinessHours | null; team_member_clinics: { clinic_id: string; business_hours: BusinessHours | null }[] | null }[]
+  const staff = (practitioners ?? []) as unknown as { full_name: string | null; business_hours: BusinessHours | null; team_member_clinics: { clinic_id: string; business_hours: BusinessHours | null }[] | null }[]
   return ((clinics ?? []) as { id: string; name: string; address: string | null; phone: string | null; email: string | null; business_hours: BusinessHours | null }[]).map((c) => ({
     name: c.name,
     address: c.address,
@@ -191,6 +193,7 @@ export async function loadClinicDetails(supabase: SupabaseClient<Database>, acco
     clinicHours: c.business_hours,
     // Each one's hours AT this clinic, where they have a week per location.
     practitionerHours: staff.filter((p) => (p.team_member_clinics ?? []).some((tmc) => tmc.clinic_id === c.id)).map((p) => practitionerHoursAt(c.id, c.business_hours, p.business_hours, p.team_member_clinics)),
+    practitioners: staff.filter((p) => (p.team_member_clinics ?? []).some((tmc) => tmc.clinic_id === c.id)).map((p) => ({ fullName: p.full_name ?? '', hours: practitionerHoursAt(c.id, c.business_hours, p.business_hours, p.team_member_clinics) })),
   }))
 }
 
@@ -256,7 +259,7 @@ export async function loadPackagePrices(supabase: SupabaseClient<Database>, acco
 export function readAccountTypes(supabase: SupabaseClient<Database>, accountId: string) {
   return supabase
     .from('appointment_types')
-    .select('id, name, duration_minutes, archived_at, sort_order, stage, online_bookable_by, for_minors, for_referrals, default_price_cents, practitioner_ids, online_booking_windows')
+    .select('id, name, duration_minutes, archived_at, sort_order, stage, online_bookable_by, for_minors, for_referrals, default_price_cents, practitioner_ids, online_booking_windows, places_per_slot')
     .eq('account_id', accountId)
 }
 
@@ -507,7 +510,7 @@ export async function loadBookedVisits(
   const todayStart = await clinicTodayStart(supabase, accountId)
   const { data, error } = await supabase
     .from('appointments')
-    .select('id, starts_at, practitioner_id, appointment_types(id, name, duration_minutes, stage, online_bookable_by, for_minors, for_referrals, default_price_cents, practitioner_ids, online_booking_windows)')
+    .select('id, starts_at, practitioner_id, appointment_types(id, name, duration_minutes, stage, online_bookable_by, for_minors, for_referrals, default_price_cents, practitioner_ids, online_booking_windows, places_per_slot)')
     .eq('account_id', accountId)
     .eq('patient_id', patientId)
     .eq('status', 'booked')
@@ -549,9 +552,12 @@ export async function loadBookedVisits(
  *
  * Any failure reads as none: the rule is a courtesy to the clinic, and
  * refusing to move a visit because a query failed would be the worse error.
+ *
+ * With the count, whether one of those changes was today: a change made later
+ * today, in this reply, is then not a new one (countWithChangeToday).
  */
-export async function loadChangesWithoutComing(supabase: SupabaseClient<Database>, accountId: string, patientId: string | null, timeZone: string): Promise<number> {
-  if (!patientId) return 0
+export async function loadRepeatChanges(supabase: SupabaseClient<Database>, accountId: string, patientId: string | null, timeZone: string): Promise<{ count: number; changedToday: boolean }> {
+  if (!patientId) return { count: 0, changedToday: false }
   const now = Date.now()
   const since = new Date(now - REPEAT_CHANGE_WINDOW_DAYS * 86_400_000).toISOString()
   const [came, changed] = await Promise.all([
@@ -580,10 +586,11 @@ export async function loadChangesWithoutComing(supabase: SupabaseClient<Database
   ])
   if (came.error || changed.error) {
     console.error('[receptionist] could not read their changes:', (came.error ?? changed.error)!.message)
-    return 0
+    return { count: 0, changedToday: false }
   }
   const rows = (changed.data ?? []).map((row) => ({ at: row.created_at, changes: row.changes as DiaryChange['changes'] }))
-  return changesWithoutComing(rows, came.data?.[0]?.starts_at ?? null, timeZone)
+  const days = changeDaysWithoutComing(rows, came.data?.[0]?.starts_at ?? null, timeZone)
+  return { count: days.size, changedToday: days.has(clinicDateOf(new Date(now), timeZone)) }
 }
 
 /** A booked visit as the booking tool needs it: what to move, and its type and practitioner. */
@@ -637,7 +644,7 @@ export function uniqueTypes(...lists: OfferedType[][]): OfferedType[] {
   return [...seen.values()]
 }
 
-export function toOfferedType(type: { id: string; name: string; duration_minutes: number; stage?: string | null; online_bookable_by?: string | null; for_minors?: boolean | null; for_referrals?: boolean | null; default_price_cents?: number | null; practitioner_ids?: string[] | null; online_booking_windows?: unknown }): OfferedType {
+export function toOfferedType(type: { id: string; name: string; duration_minutes: number; stage?: string | null; online_bookable_by?: string | null; for_minors?: boolean | null; for_referrals?: boolean | null; default_price_cents?: number | null; practitioner_ids?: string[] | null; online_booking_windows?: unknown; places_per_slot?: number | null }): OfferedType {
   return {
     id: type.id,
     name: type.name,
@@ -650,6 +657,7 @@ export function toOfferedType(type: { id: string; name: string; duration_minutes
     practitionerIds: type.practitioner_ids ?? [],
     // Only where it has them: a type with none must compare equal to what it was.
     ...(type.online_booking_windows ? { onlineWindows: type.online_booking_windows as OnlineBookingWindows } : {}),
+    ...((type.places_per_slot ?? 1) > 1 ? { placesPerSlot: type.places_per_slot! } : {}),
   }
 }
 
@@ -672,6 +680,11 @@ export interface ReceptionistCalendar {
    * normally see, so the patient is told the time is with somebody else.
    */
   insteadOf?: string[] | null
+  /**
+   * The (first) clinic's opening hours: when the team is there to answer a
+   * conversation handed to them (teamAnswersOn). Null or absent when unknown.
+   */
+  businessHours?: BusinessHours | null
 }
 
 /**
@@ -714,7 +727,7 @@ export async function loadReceptionistCalendar(
   // time, the earlier-visit offers, Try Alba -- reads the diary as it is.
   offeredTo?: string | null,
 ): Promise<ReceptionistCalendar> {
-  const fallback = (timeZone = DEFAULT_CLINIC_TIMEZONE): ReceptionistCalendar => ({ now, timeZone, availability: null, withWhom: null })
+  const fallback = (timeZone = DEFAULT_CLINIC_TIMEZONE, businessHours: BusinessHours | null = null): ReceptionistCalendar => ({ now, timeZone, availability: null, withWhom: null, businessHours })
 
   const { data: clinics, error: clinicError } = await supabase
     .from('clinics')
@@ -727,7 +740,8 @@ export async function loadReceptionistCalendar(
     return fallback()
   }
   const timeZone = clinics?.[0]?.timezone || DEFAULT_CLINIC_TIMEZONE
-  if (!clinics?.length || offeredTypes.length === 0) return fallback(timeZone)
+  const businessHours = (clinics?.[0]?.business_hours ?? null) as BusinessHours | null
+  if (!clinics?.length || offeredTypes.length === 0) return fallback(timeZone, businessHours)
 
   try {
     const start = window && window.from > now ? window.from : now
@@ -777,7 +791,7 @@ export async function loadReceptionistCalendar(
       readAll((range) =>
         supabase
           .from('appointments')
-          .select('id, practitioner_id, starts_at, ends_at')
+          .select('id, practitioner_id, appointment_type_id, starts_at, ends_at')
           .eq('account_id', accountId)
           .is('deleted_at', null)
           .neq('status', 'cancelled')
@@ -833,7 +847,7 @@ export async function loadReceptionistCalendar(
       })),
       types,
       appointments: [
-        ...appointments.map((a) => ({ practitionerId: a.practitioner_id, starts_at: a.starts_at, ends_at: a.ends_at })),
+        ...appointments.map((a) => ({ practitionerId: a.practitioner_id, typeId: a.appointment_type_id, starts_at: a.starts_at, ends_at: a.ends_at })),
         ...held.flatMap((h) => practitioners.map((p) => ({ practitionerId: p.id, starts_at: h.starts_at, ends_at: h.ends_at }))),
       ],
       blocks: blocks.map((b): SlotBlock => ({ clinicId: b.clinic_id, practitionerId: b.practitioner_id, starts_at: b.starts_at, ends_at: b.ends_at })),
@@ -845,10 +859,10 @@ export async function loadReceptionistCalendar(
     // Named only when narrowed: "with Natacha" is what a patient of hers
     // expects to hear, and a list of everyone tells a new person nothing.
     const withWhom = practitionerIds && availability ? practitioners.filter((p) => practitionerIds.includes(p.id)).map((p) => p.full_name).filter(Boolean) : null
-    return { now, timeZone, availability, withWhom }
+    return { now, timeZone, availability, withWhom, businessHours }
   } catch (err) {
     console.error('[receptionist] could not compute free times:', (err as Error)?.message ?? err)
-    return fallback(timeZone)
+    return fallback(timeZone, businessHours)
   }
 }
 
@@ -948,7 +962,7 @@ export function buildSystemPrompt(
     canWaitlist?: boolean
     /** Visits they already have, which they may want to move. */
     bookedVisits?: BookedVisit[]
-    /** Times their visit was changed without them coming (loadChangesWithoutComing). */
+    /** Times their visit was changed without them coming (loadRepeatChanges). */
     changesWithoutComing?: number
     /** A real draft for staff to send, to this person (not Try Alba). */
     draft?: { personName: string | null }
@@ -1030,7 +1044,7 @@ export function buildSystemPrompt(
     opts.draft
       ? opts.sendsItself
         ? `# This reply is sent as it is\nIt goes straight to them: nobody at the clinic reads it first. Write the message itself and nothing else -- no preamble, no options to choose between, no notes to anyone. Whenever a rule under "Stop and hand over to a person when" applies, they want something you cannot do, or you are not sure what to answer, call hand_over_to_colleague with the reason before you reply. ${opts.canBook ? `${CONFIRM_BEFORE_BOOKING} Then call book_appointment with it (to move a visit they already have, with move_visit_on); only once it confirms, tell them it is booked, with the day, time and who with. If it refuses, offer another free time or call hand_over_to_colleague. To cancel a visit they already have, call cancel_appointment with visit_on.` : 'When they accept a time, call hand_over_to_colleague saying exactly what to book or move (type, day, time and who with): a colleague books it, and you tell them they will get a confirmation.'}`
-        : `# This reply is a draft\nA member of staff will read what you write before it is sent, and may edit it. Write the message itself and nothing else -- no preamble, no options to choose between, no notes to the reader.`
+        : `# This reply is a draft\nA member of staff will read what you write before it is sent, and may edit it. Write the message itself and nothing else -- no preamble, no options to choose between, no notes to the reader. That member of staff is the colleague who books, moves and cancels, and they do it as they send this: so write it as the clinic answering itself, not as somebody passing it on. When they accept a time or ask for a change or a cancellation, write it as done ("Te confirmo el jueves 3 a las 16:30 con …", "Te la cancelo") -- never "se lo paso a mi compañera" or "mi compañera te lo confirmará", which would reach them from that very colleague. Only something the chiropractor must see (a symptom, a complaint) is still passed on in the words: "se lo paso a [the chiropractor's name]". (A clinic answering in drafts sent none of 26 drafts as written in its first two days: they all said a colleague would confirm, and the colleague was the one sending them, 30 Nov - 1 Dec 2026.)`
       : '',
   ]
 

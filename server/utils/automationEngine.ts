@@ -1,4 +1,6 @@
 import { fireLeadStageTrigger, firePatientTrigger } from '~/server/utils/automationTriggers'
+import { eventConditions, rulesRespectRecallQueue, segmentConditions } from '~/utils/audienceRules'
+import { audienceRuleIds } from '~/server/utils/audienceRuleIds'
 import { triggerTagMatches } from '~/utils/automationTriggerMatch'
 import { eventDelayMinutes, isUpcomingVisitAtom, ruleAtom } from '~/utils/automationTrigger'
 import {
@@ -230,6 +232,8 @@ export async function startPatientRun(
     resumeAt?: string
     /** Ask the rule's "only if" filters again when the run first walks (after the hold). */
     recheckFilters?: boolean
+    /** Enrolled by the switch-on pass over who already met the trigger (server/utils/automationBackfill.ts), at someone's request. */
+    backfill?: { by: string | null }
   },
 ): Promise<string | null> {
   if (!opts.force) {
@@ -258,6 +262,7 @@ export async function startPatientRun(
         triggerBody: opts.triggerBody ?? null,
         extraContext: opts.extraContext ?? null,
         ...(opts.recheckFilters ? { recheckFilters: true } : {}),
+        ...(opts.backfill ? { backfill: { by: opts.backfill.by, at: new Date().toISOString() } } : {}),
       },
     })
     .select(RUN_COLUMNS)
@@ -267,9 +272,20 @@ export async function startPatientRun(
     return null
   }
 
-  await logRunEvent(supabase, run, { outcome: 'started', detail: opts.triggerBody?.triggerEvent ?? null })
+  const startedOn = opts.triggerBody?.triggerEvent ?? null
+  await logRunEvent(supabase, run, { outcome: 'started', detail: opts.backfill ? `backfill${startedOn ? `: ${startedOn}` : ''}` : startedOn })
   if (opts.advance !== false) await advanceRun(supabase, run as SequenceRun, opts.origin)
   return run.id as string
+}
+
+/**
+ * A run the switch-on pass started for someone who already met the trigger:
+ * however personal each message, hundreds go out at once, so its emails wait
+ * for the campaign budget rather than taking the day's reminders' reserve.
+ */
+function isBackfillRun(run: { context?: unknown }): boolean {
+  const ctx = run.context as { backfill?: unknown } | null | undefined
+  return Boolean(ctx && typeof ctx === 'object' && ctx.backfill)
 }
 
 /**
@@ -642,7 +658,7 @@ async function walkRun(supabase: any, run: SequenceRun, origin: string, opts: { 
 
     const step = action
     const result = isMessage(step)
-      ? await withEmailScope({ kind: isBulkEmailRule(rule) ? 'bulk' : 'transactional', accountId: run.account_id }, () => sendStep(supabase, run, subject, step, origin))
+      ? await withEmailScope({ kind: isBulkEmailRule(rule) || isBackfillRun(run) ? 'bulk' : 'transactional', accountId: run.account_id }, () => sendStep(supabase, run, subject, step, origin))
       : await applyStep(supabase, run, rule, subject, action, origin)
 
     // No room in today's email budget. Not a failure, so no attempt is spent:
@@ -1372,6 +1388,23 @@ async function branchFacts(supabase: any, run: SequenceRun, subject: Subject, co
         facts[factKey(c)] = answerInOriginal(block, block?.value) ?? undefined
       }
     }
+    // "Cumple estas condiciones": the group-send conditions, asked of this
+    // patient by audience_rule_ids. None at all is everyone. A failed read
+    // leaves the fact out, so the condition fails whichever way it is put
+    // ("yes" or "no") rather than guessing.
+    if (used.has('patient_rules')) {
+      for (const c of config.conditions ?? []) {
+        if (c.field !== 'patient_rules') continue
+        const rules = eventConditions(c.value)
+        if (!rules) {
+          facts[factKey(c)] = true
+          continue
+        }
+        const { data: hit, error } = await supabase.rpc('audience_rule_ids', { p_account: run.account_id, p_rules: rules, p_patient: p.id })
+        if (error) console.error('[automations] branch conditions could not be read', error.message)
+        else facts[factKey(c)] = (hit ?? []).length > 0
+      }
+    }
     if ((used.has('appointment_type_id') || used.has('practitioner_id')) && run.appointment_id) {
       const { data } = await supabase.from('appointments').select('appointment_type_id, practitioner_id').eq('id', run.appointment_id).maybeSingle()
       facts.appointment_type_id = data?.appointment_type_id ?? null
@@ -1407,6 +1440,21 @@ async function branchFacts(supabase: any, run: SequenceRun, subject: Subject, co
       .eq('direction', 'inbound')
       .gte('created_at', since)
     facts.replied_since_start = (count ?? 0) > 0
+  }
+  if (used.has('reply_text')) {
+    // Every message they sent since the start, as a list: "contains" holds
+    // when any one of them does, so a button tapped after a typed "hola"
+    // still counts. A voice note reads as its caption, if any -- nothing.
+    const { data } = await supabase
+      .from('whatsapp_messages')
+      .select('body_preview')
+      .eq(who.column, who.id)
+      .eq('direction', 'inbound')
+      .gte('created_at', since)
+    facts.reply_text = ((data ?? []) as { body_preview: string | null }[]).map((m) => m.body_preview).filter((t): t is string => !!t)
+  }
+  if (used.has('clinic_hour')) {
+    facts.clinic_hour = Math.floor(localParts(new Date(), await clinicTimezone(supabase, run)).minutes / 60)
   }
   if (used.has('email_opened_since_start') || used.has('email_clicked_since_start')) {
     const { data } = await supabase
@@ -1516,6 +1564,8 @@ export async function stopPatientRuns(
 
 interface SegmentConfig {
   filters?: AutomationFilters
+  /** The conditions (utils/audienceRules.ts), in place of `filters` once the editor has written them. */
+  rules?: unknown
   /** A saved list or segment instead of filters: membership is the match. */
   audience?: unknown
   /** Lists or segments whose members are left out. */
@@ -1617,10 +1667,17 @@ export async function enrolDueSegments(supabase: any, origin: string, now = new 
       // builder says so before it is on).
       const named = await namedRecipients(supabase, segment)
       if (named) candidates = candidates.filter((p: Candidate) => named.has(p.id))
-      const matches = (p: { id: string }) => (named ? Promise.resolve(true) : ruleFiltersMatch(supabase, p.id, segment.filters))
+      // The filters as conditions, answered by the one SQL evaluator
+      // (audience_rule_ids) for the whole account at once -- the same answer
+      // the live count gives. A filter with no condition yet keeps the old
+      // per-patient check rather than being dropped.
+      const converted = named ? null : segmentConditions(segment)
+      const matchedIds = converted && converted.unconverted.length === 0 && candidates.length ? await audienceRuleIds(supabase, rule.account_id, converted.rules) : null
+      const matches = (p: { id: string }) => (named ? Promise.resolve(true) : matchedIds ? Promise.resolve(matchedIds.has(p.id)) : ruleFiltersMatch(supabase, p.id, segment.filters))
       // A recall rule leaves out whoever the Recalls queue has parked --
       // Posponer, Descartar, a "Más adelante" reply -- as the live count does.
-      if (candidates.length && respectsRecallQueue(segment.filters, Boolean(rule.is_marketing))) {
+      const recallQueue = converted && converted.unconverted.length === 0 ? rulesRespectRecallQueue(converted.rules, Boolean(rule.is_marketing)) : respectsRecallQueue(segment.filters, Boolean(rule.is_marketing))
+      if (candidates.length && recallQueue) {
         candidates = await withoutParkedRecalls(supabase, rule.account_id, candidates, localParts(now, tz).date)
       }
 

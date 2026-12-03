@@ -190,13 +190,13 @@ async function uploadOne(file: File, patientId: string): Promise<boolean> {
   <section class="rounded-card border border-line bg-surface shadow-card px-3.5 py-3" data-cy="patient-files">
     <div class="flex items-center justify-between">
       <h2 class="text-[11px] font-semibold uppercase tracking-[.05em] text-ink-muted">{{ t('Files', 'Archivos') }}</h2>
-      <button v-if="files.length > PREVIEW_COUNT" type="button" class="text-[12.5px] font-medium text-brand-text" @click="showAll = !showAll">
+      <button v-if="files.length > PREVIEW_COUNT" type="button" class="text-[12.5px] font-normal text-brand-text" @click="showAll = !showAll">
         <template v-if="showAll">{{ t('Fewer', 'Menos') }}</template><template v-else>{{ t('All', 'Todos') }} {{ files.length }} <AppChevron :size="12" /></template>
       </button>
     </div>
 
     <div v-if="loading" class="mt-2 grid grid-cols-3 gap-1.5">
-      <UiSkeleton v-for="i in 3" :key="i" class="aspect-square rounded-[9px]" />
+      <UiSkeleton v-for="i in 3" :key="i" class="aspect-square rounded-ctl" />
     </div>
     <p v-else-if="error" class="mt-2 text-[13px] text-danger-text">{{ error }}</p>
     <template v-else>
@@ -205,7 +205,7 @@ async function uploadOne(file: File, patientId: string): Promise<boolean> {
         <div v-for="f in shown" :key="f.id" class="relative">
           <button
             type="button"
-            class="relative aspect-square w-full overflow-hidden rounded-[9px] text-left"
+            class="relative aspect-square w-full overflow-hidden rounded-ctl text-left"
             :class="isImage(f) && urls[f.id] ? 'bg-black' : 'bg-surface-subtle'"
             :aria-label="f.file_name"
             data-cy="patient-file-tile"
@@ -213,10 +213,10 @@ async function uploadOne(file: File, patientId: string): Promise<boolean> {
           >
             <template v-if="isImage(f) && urls[f.id]">
               <img :src="urls[f.id]" :alt="f.file_name" class="h-full w-full object-cover" loading="lazy" />
-              <span class="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/60 to-transparent px-1.5 pb-1 pt-3 text-[10px] font-semibold text-white">{{ shortName(f) }}</span>
+              <span class="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/60 to-transparent px-1.5 pb-1 pt-3 text-[10px] font-normal text-white">{{ shortName(f) }}</span>
             </template>
             <span v-else class="flex h-full w-full flex-col items-center justify-center gap-0.5 px-1.5">
-              <span class="text-[11.5px] font-bold text-ink-muted">{{ kindLabel(f) }}</span>
+              <span class="text-[11.5px] font-semibold text-ink-muted">{{ kindLabel(f) }}</span>
               <span class="w-full truncate text-center text-[10px] text-ink-faint">{{ shortName(f) }}</span>
             </span>
           </button>
@@ -239,7 +239,7 @@ async function uploadOne(file: File, patientId: string): Promise<boolean> {
       <p v-if="uploadError" class="mt-2 text-[12.5px] text-danger-text">{{ uploadError }}</p>
       <p v-if="uploading" class="mt-2.5 text-center text-[13.5px] text-ink-muted">{{ t('Uploading…', 'Subiendo…') }}</p>
       <div class="mt-2.5 grid grid-cols-2 gap-2" :class="uploading ? 'pointer-events-none opacity-60' : ''">
-        <label class="flex min-h-11 items-center justify-center gap-1.5 rounded-card border border-line-control bg-surface text-[15px] font-medium text-ink-700">
+        <label class="flex min-h-11 items-center justify-center gap-1.5 rounded-card border border-line-control bg-surface text-[15px] font-normal text-ink-700">
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
             <path d="M2 5.5A1.5 1.5 0 013.5 4h1.6l1-1.5h3.8l1 1.5h1.6A1.5 1.5 0 0114 5.5v6A1.5 1.5 0 0112.5 13h-9A1.5 1.5 0 012 11.5z" stroke-linejoin="round" />
             <circle cx="8" cy="8.3" r="2.3" />
@@ -247,7 +247,7 @@ async function uploadOne(file: File, patientId: string): Promise<boolean> {
           {{ t('Camera', 'Cámara') }}
           <input ref="cameraInput" type="file" accept="image/*" capture="environment" class="hidden" :disabled="uploading" data-cy="patient-file-camera" @change="onFilesChosen" />
         </label>
-        <label class="flex min-h-11 items-center justify-center gap-1.5 rounded-card border border-line-control bg-surface text-[15px] font-medium text-ink-700">
+        <label class="flex min-h-11 items-center justify-center gap-1.5 rounded-card border border-line-control bg-surface text-[15px] font-normal text-ink-700">
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M8 10.5V2.5M5 5.5l3-3 3 3" />
             <path d="M2.5 10v2.5a1 1 0 001 1h9a1 1 0 001-1V10" />
@@ -290,7 +290,7 @@ async function uploadOne(file: File, patientId: string): Promise<boolean> {
       </div>
       <div v-if="lightbox" class="fixed inset-0 z-[60] flex flex-col bg-black/95" data-cy="patient-file-lightbox" @click="lightbox = null">
         <div class="flex items-center gap-3 px-3 py-2" style="padding-top: calc(env(safe-area-inset-top) + 8px)">
-          <p class="min-w-0 flex-1 truncate text-[13.5px] font-medium text-white">{{ lightbox.file_name }}</p>
+          <p class="min-w-0 flex-1 truncate text-[13.5px] font-normal text-white">{{ lightbox.file_name }}</p>
           <button type="button" class="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white" :aria-label="t('Close', 'Cerrar')" @click.stop="lightbox = null">
             <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 3l10 10M13 3 3 13" stroke-linecap="round" /></svg>
           </button>

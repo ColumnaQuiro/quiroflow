@@ -5,12 +5,15 @@ import { quarterBounds, type IvaLine } from '~/utils/gestoriaExport'
 // Informes > Gestoría: a quarter (or a month) of facturas for the clinic's
 // accountant, in one download -- the libro registro de facturas expedidas,
 // the IVA summary by rate (exempt services next to products at 21/10/4 %),
-// the money in by payment method, and optionally every factura's PDF.
+// the money in by payment method, the visits (who was seen, with their DNI,
+// and what each visit was charged: most visits raise no factura, so this is
+// what documents the rest of the income), and optionally every factura's PDF.
 // The figures on screen are the ZIP's (server/api/reports/gestoria-export).
 const t = useT()
 const store = useAccountStore()
 const authedFetch = useAuthedFetch()
 const { labelFor, ensureLoaded } = usePaymentMethods()
+const logAccess = useAccessLog()
 
 const now = new Date()
 const year = ref(now.getFullYear())
@@ -26,7 +29,8 @@ const range = computed(() => {
 })
 const periodLabel = computed(() => (month.value ? new Date(`${month.value}-15T12:00:00Z`).toLocaleDateString(t('en-GB', 'es-ES'), { month: 'long', year: 'numeric', timeZone: 'UTC' }) : `${t('Q', 'T')}${quarter.value} ${year.value}`))
 
-interface Preview { count: number; iva: { lines: IvaLine[]; total: IvaLine }; byMethod: { method: string; count: number; cents: number }[]; pdfParts: number }
+interface VisitsPreview { attended: number; unmarked: number; missingDniCount: number; missingDni: { patientId: string; name: string; visits: number }[] }
+interface Preview { count: number; iva: { lines: IvaLine[]; total: IvaLine }; byMethod: { method: string; count: number; cents: number }[]; pdfParts: number; visits: VisitsPreview }
 const preview = ref<Preview | null>(null)
 const loading = ref(false)
 const error = ref('')
@@ -61,7 +65,10 @@ async function download(part: number | null = null) {
   downloading.value = part ?? 'book'
   error.value = ''
   try {
-    const r = await authedFetch<{ url: string }>('/api/reports/gestoria-export', { method: 'POST', body: { ...range.value, ...(part !== null ? { pdfPart: part } : {}) } })
+    const r = await authedFetch<{ url: string; visits?: number }>('/api/reports/gestoria-export', { method: 'POST', body: { ...range.value, ...(part !== null ? { pdfPart: part } : {}) } })
+    // visitas.csv names every patient seen, with their DNI: an export of
+    // patient data, as Exportaciones de datos is.
+    if (part === null) logAccess('export', null, { export: 'gestoria', from: range.value.from, to: range.value.to, visits: r.visits ?? 0 })
     window.location.href = r.url
   } catch (e: any) {
     error.value = e?.data?.statusMessage ?? t("Couldn't make the download.", 'No se ha podido preparar la descarga.')
@@ -69,13 +76,15 @@ async function download(part: number | null = null) {
     downloading.value = null
   }
 }
-const th = 'px-3 py-2 text-left text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted'
+// Nothing to hand over: no facturas and no visits in the period.
+const nothingToDownload = computed(() => !preview.value?.count && !preview.value?.visits.attended)
+const th = 'px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted'
 const td = 'border-t border-line-row px-3 py-2.5 text-[13.5px] text-ink-900'
 </script>
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Accountant', 'Gestoría')" :meta="t('Facturas and IVA for the quarter, in one download', 'Facturas e IVA del trimestre, en una descarga')">
+    <PageHeader :title="t('Accountant', 'Gestoría')" :meta="t('Facturas, IVA and visits for the quarter, in one download', 'Facturas, IVA y visitas del trimestre, en una descarga')">
       <ReportsBackLink />
     </PageHeader>
     <div class="flex-1 overflow-y-auto bg-surface-page px-4 pb-10 pt-[18px] sm:px-6" data-cy="gestoria" :data-ready="loading ? undefined : 'true'">
@@ -94,7 +103,7 @@ const td = 'border-t border-line-row px-3 py-2.5 text-[13.5px] text-ink-900'
         <section class="overflow-hidden rounded-card border border-line bg-surface shadow-card">
           <div class="flex items-baseline justify-between px-4 pt-3.5">
             <h2 class="text-[15px] font-semibold capitalize tracking-tightTitle text-ink-900">{{ periodLabel }}</h2>
-            <span class="whitespace-nowrap text-[13px] text-ink-muted" data-cy="gestoria-count"><span class="font-mono">{{ preview?.count ?? 0 }}</span> {{ t('facturas', 'facturas') }}</span>
+            <span class="whitespace-nowrap text-[13px] text-ink-muted" data-cy="gestoria-count"><span class="tabular-nums">{{ preview?.count ?? 0 }}</span> {{ t('facturas', 'facturas') }}</span>
           </div>
           <!-- Scrolls inside the card on a phone: five money columns do not fit
           in 343px, and the card clips what overflows it. -->
@@ -104,17 +113,17 @@ const td = 'border-t border-line-row px-3 py-2.5 text-[13.5px] text-ink-900'
             <tbody>
               <tr v-for="l in preview?.iva.lines ?? []" :key="l.key" data-cy="gestoria-iva-line" :data-key="l.key">
                 <td :class="td">{{ l.label }}</td>
-                <td :class="td" class="text-right font-mono">{{ l.count }}</td>
-                <td :class="td" class="text-right font-mono">{{ formatEur(l.baseCents) }}</td>
-                <td :class="td" class="text-right font-mono">{{ formatEur(l.cuotaCents) }}</td>
-                <td :class="td" class="text-right font-mono">{{ formatEur(l.totalCents) }}</td>
+                <td :class="td" class="text-right tabular-nums">{{ l.count }}</td>
+                <td :class="td" class="text-right tabular-nums">{{ formatEur(l.baseCents) }}</td>
+                <td :class="td" class="text-right tabular-nums">{{ formatEur(l.cuotaCents) }}</td>
+                <td :class="td" class="text-right tabular-nums">{{ formatEur(l.totalCents) }}</td>
               </tr>
-              <tr v-if="preview && preview.iva.lines.length" class="bg-surface-subtle font-semibold">
+              <tr v-if="preview && preview.iva.lines.length" class="bg-surface-subtle font-normal">
                 <td :class="td">{{ t('Total', 'Total') }}</td>
-                <td :class="td" class="text-right font-mono">{{ preview.iva.total.count }}</td>
-                <td :class="td" class="text-right font-mono">{{ formatEur(preview.iva.total.baseCents) }}</td>
-                <td :class="td" class="text-right font-mono" data-cy="gestoria-iva-total">{{ formatEur(preview.iva.total.cuotaCents) }}</td>
-                <td :class="td" class="text-right font-mono">{{ formatEur(preview.iva.total.totalCents) }}</td>
+                <td :class="td" class="text-right tabular-nums">{{ preview.iva.total.count }}</td>
+                <td :class="td" class="text-right tabular-nums">{{ formatEur(preview.iva.total.baseCents) }}</td>
+                <td :class="td" class="text-right tabular-nums" data-cy="gestoria-iva-total">{{ formatEur(preview.iva.total.cuotaCents) }}</td>
+                <td :class="td" class="text-right tabular-nums">{{ formatEur(preview.iva.total.totalCents) }}</td>
               </tr>
               <tr v-if="preview && !preview.iva.lines.length"><td :class="td" colspan="5" class="text-ink-muted">{{ t('No facturas in this period.', 'No hay facturas en este periodo.') }}</td></tr>
             </tbody>
@@ -126,14 +135,37 @@ const td = 'border-t border-line-row px-3 py-2.5 text-[13.5px] text-ink-900'
         <section v-if="preview?.byMethod.length" class="rounded-card border border-line bg-surface px-4 py-3 shadow-card" data-cy="gestoria-methods">
           <h2 class="text-[14.5px] font-semibold tracking-tightTitle text-ink-900">{{ t('Money in by method', 'Cobros por forma de pago') }}</h2>
           <div v-for="m in preview.byMethod" :key="m.method" class="flex justify-between border-b border-line-divider py-2 text-[13.5px] last:border-b-0">
-            <span>{{ labelFor(m.method) }} <span class="text-ink-muted">· <span class="font-mono">{{ m.count }}</span></span></span><span class="font-mono">{{ formatEur(m.cents) }}</span>
+            <span>{{ labelFor(m.method) }} <span class="text-ink-muted">· <span class="tabular-nums">{{ m.count }}</span></span></span><span class="tabular-nums">{{ formatEur(m.cents) }}</span>
+          </div>
+        </section>
+
+        <!-- The visits: what documents the income no factura covers. Says
+        what the file will be missing before the accountant has to. -->
+        <section v-if="preview" class="flex flex-col gap-2.5 rounded-card border border-line bg-surface px-4 py-3.5 shadow-card" data-cy="gestoria-visits">
+          <div class="flex items-baseline justify-between gap-3">
+            <h2 class="text-[14.5px] font-semibold tracking-tightTitle text-ink-900">{{ t('Visits', 'Visitas') }}</h2>
+            <span class="whitespace-nowrap text-[13px] text-ink-muted" data-cy="gestoria-visits-count"><span class="tabular-nums">{{ preview.visits.attended }}</span> {{ t('attended', 'atendidas') }}</span>
+          </div>
+          <p class="text-[13px] text-ink-muted">{{ t('Every visit that took place, with the patient\'s name and DNI/NIE, who saw them and what was charged (or the bono it used), in visitas.csv inside the ZIP.', 'Cada visita atendida, con el nombre y el DNI/NIE del paciente, quién le atendió y qué se cobró (o el bono que gastó), en visitas.csv dentro del ZIP.') }}</p>
+          <p v-if="preview.visits.unmarked" class="rounded-ctl border border-warning-border bg-warning-bg px-3 py-2 text-[13px] text-warning-text" data-cy="gestoria-visits-unmarked">
+            {{ t(`${preview.visits.unmarked} past appointments are still "Booked" and are not in the file. Mark the ones that took place as completed in the calendar.`, `${preview.visits.unmarked} citas pasadas siguen como «Reservada» y no entran en el archivo. Marca como completadas las que se hicieron, desde la agenda.`) }}
+          </p>
+          <div v-if="preview.visits.missingDniCount" class="rounded-ctl border border-warning-border bg-warning-bg px-3 py-2 text-[13px] text-warning-text" data-cy="gestoria-visits-missing-dni">
+            <p>{{ t(`${preview.visits.missingDniCount} patients seen in this period have no DNI/NIE on their record; their rows will have it blank.`, `${preview.visits.missingDniCount} pacientes atendidos en este periodo no tienen DNI/NIE en su ficha; sus filas saldrán sin él.`) }}</p>
+            <ul class="mt-1.5 flex flex-wrap gap-x-3 gap-y-1">
+              <li v-for="p in preview.visits.missingDni" :key="p.patientId">
+                <NuxtLink :to="`/patients/${p.patientId}`" class="font-normal underline-offset-2 hover:underline" data-cy="gestoria-missing-dni-patient">{{ p.name || t('No name', 'Sin nombre') }}</NuxtLink>
+                <span class="text-ink-muted"> · <span class="tabular-nums">{{ p.visits }}</span></span>
+              </li>
+              <li v-if="preview.visits.missingDniCount > preview.visits.missingDni.length" class="text-ink-muted">{{ t(`and ${preview.visits.missingDniCount - preview.visits.missingDni.length} more`, `y ${preview.visits.missingDniCount - preview.visits.missingDni.length} más`) }}</li>
+            </ul>
           </div>
         </section>
 
         <section class="flex flex-col gap-2.5 rounded-card border border-line bg-surface px-4 py-3.5 shadow-card">
           <h2 class="text-[14.5px] font-semibold tracking-tightTitle text-ink-900">{{ t('Download for the accountant', 'Descargar para la gestoría') }}</h2>
-          <p class="text-[13px] text-ink-muted">{{ t('A ZIP with the facturas book (libro registro de facturas expedidas), the IVA summary and the payments, as CSV files that open in Excel; and, if they want them, the facturas themselves as PDF.', 'Un ZIP con el libro registro de facturas expedidas, el resumen de IVA y los cobros, en CSV que se abren en Excel; y, si las quieren, las facturas en PDF.') }}</p>
-          <UiBtn variant="primary" class="self-start" :disabled="downloading !== null || !preview?.count" data-cy="gestoria-download" @click="download()">{{ downloading === 'book' ? t('Preparing…', 'Preparando…') : t('Download ZIP', 'Descargar ZIP') }}</UiBtn>
+          <p class="text-[13px] text-ink-muted">{{ t('A ZIP with the facturas book (libro registro de facturas expedidas), the IVA summary, the payments and the visits, as CSV files that open in Excel; and, if they want them, the facturas themselves as PDF.', 'Un ZIP con el libro registro de facturas expedidas, el resumen de IVA, los cobros y las visitas, en CSV que se abren en Excel; y, si las quieren, las facturas en PDF.') }}</p>
+          <UiBtn variant="primary" class="self-start" :disabled="downloading !== null || nothingToDownload" data-cy="gestoria-download" @click="download()">{{ downloading === 'book' ? t('Preparing…', 'Preparando…') : t('Download ZIP', 'Descargar ZIP') }}</UiBtn>
           <div v-if="preview?.pdfParts" class="flex flex-wrap items-center gap-2 border-t border-line-divider pt-2.5">
             <span class="text-[13px] text-ink-700">{{ t('The facturas as PDF', 'Las facturas en PDF') }}<template v-if="preview.pdfParts > 1"> · {{ t(`in ${preview.pdfParts} parts`, `en ${preview.pdfParts} partes`) }}</template></span>
             <UiBtn v-for="n in preview.pdfParts" :key="n" size="sm" :disabled="downloading !== null" :data-cy="`gestoria-pdfs-${n}`" @click="download(n - 1)">{{ downloading === n - 1 ? t('Preparing…', 'Preparando…') : preview.pdfParts > 1 ? t(`Part ${n}`, `Parte ${n}`) : t('Download PDFs', 'Descargar PDF') }}</UiBtn>
@@ -142,7 +174,7 @@ const td = 'border-t border-line-row px-3 py-2.5 text-[13.5px] text-ink-900'
 
         <!-- The team's month for the payslips: owners only, as Personal is. -->
         <section v-if="store.isOwner && store.hasStaffSection" class="flex flex-col gap-3" data-cy="gestoria-staff">
-          <h2 class="text-[15px] font-bold text-ink-900">{{ t('For the payslips', 'Para las nóminas') }}</h2>
+          <h2 class="text-[15px] font-semibold text-ink-900">{{ t('For the payslips', 'Para las nóminas') }}</h2>
           <StaffGestoriaPack />
         </section>
       </div>

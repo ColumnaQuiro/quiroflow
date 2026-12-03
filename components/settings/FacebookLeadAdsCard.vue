@@ -127,7 +127,7 @@ async function disconnect() {
   <section aria-labelledby="h-fb-leads" class="overflow-hidden rounded-card border border-line bg-surface" data-cy="facebook-lead-ads">
     <div class="flex items-start gap-4 px-[18px] pb-3.5 pt-4">
       <div class="min-w-0 flex-1">
-        <h2 id="h-fb-leads" class="text-[16px] font-bold text-ink-900">{{ t('Facebook & Instagram lead ads', 'Anuncios de clientes potenciales de Facebook e Instagram') }}</h2>
+        <h2 id="h-fb-leads" class="text-[16px] font-semibold text-ink-900">{{ t('Facebook & Instagram lead ads', 'Anuncios de clientes potenciales de Facebook e Instagram') }}</h2>
         <p class="mt-1 text-[13px] leading-snug text-ink-muted">
           {{
             t(
@@ -149,7 +149,7 @@ async function disconnect() {
     <div v-for="page in pages" :key="page.page_id" class="border-t border-line-row px-[18px] py-3.5" :data-page-id="page.page_id" data-cy="facebook-lead-page">
       <div class="flex flex-wrap items-start gap-3">
         <div class="min-w-[220px] flex-1">
-          <p class="text-[14.5px] font-bold text-ink-900">{{ page.page_name ?? page.page_id }}</p>
+          <p class="text-[14.5px] font-semibold text-ink-900">{{ page.page_name ?? page.page_id }}</p>
           <p class="mt-0.5 text-[12.5px] text-ink-muted2">
             <template v-if="page.last_lead_at">{{ t('Last lead', 'Último lead') }}: {{ when(page.last_lead_at) }}</template>
             <template v-else>{{ t('No leads yet since connecting', 'Aún no ha llegado ningún lead desde que se conectó') }}</template>

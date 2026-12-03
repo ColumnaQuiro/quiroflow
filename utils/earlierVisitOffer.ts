@@ -16,8 +16,13 @@ export const EARLIER_VISIT_MIN_NOTICE_HOURS = 3
 export const EARLIER_VISIT_REPLY_MINUTES = 45
 /** Never open past this close to the time itself (as the waitlist's own offers). */
 export const EARLIER_VISIT_CUTOFF_MINUTES = 20
-/** The most times one visit is offered an earlier time, at one a day. */
-export const EARLIER_VISIT_MAX_OFFERS = 3
+/**
+ * The most times one person is offered an earlier time for their first visit.
+ * It was three, at one a day; over the first three weeks at Columnaquiro
+ * (11 Nov - 2 Dec 2026) 54 patients got 70 offers between them, 39 said no and
+ * 7 took one, and the clinic would rather ask once than keep writing.
+ */
+export const EARLIER_VISIT_MAX_OFFERS = 1
 /**
  * No offer within this long of the visit being booked or moved
  * (earlier_visit_offers.visit_changed_at). Whoever has just chosen a day has
@@ -42,13 +47,16 @@ export function visitSettled(visitChangedAt: string | Date | null | undefined, n
  * from booking twice -- they got two offers at once and a third the next
  * morning, after being told "no te escribiremos más" (12 Nov 2026).
  * 'declined' when they already said no on another: close this one too.
+ * And the cap is the person's, not the visit's: one already offered on
+ * another of their visits is their offer used.
  */
 export function patientOfferTurn(
-  siblings: { status: string; lastOfferedDay: string | null }[],
+  siblings: { status: string; lastOfferedDay: string | null; offersMade?: number }[],
   today: string,
 ): 'offer' | 'wait' | 'declined' {
   if (siblings.some((s) => s.status === 'declined')) return 'declined'
   if (siblings.some((s) => s.status === 'offered' || s.lastOfferedDay === today)) return 'wait'
+  if (siblings.reduce((sum, s) => sum + (s.offersMade ?? 0), 0) >= EARLIER_VISIT_MAX_OFFERS) return 'wait'
   return 'offer'
 }
 
@@ -231,7 +239,7 @@ function clockStamp(iso: string, timeZone: string): { date: string; time: string
  * 18?" in answer to it would read as out of nowhere.
  */
 export function earlierVisitPromptSection(
-  facts: { status: 'waiting' | 'offered'; visitAt: string; offeredAt: string | null; expiresAt: string | null; lastOfferedAt?: string | null } | null | undefined,
+  facts: { status: 'waiting' | 'offered'; visitAt: string; offeredAt: string | null; expiresAt: string | null; lastOfferedAt?: string | null; offersLeft?: boolean } | null | undefined,
   timeZone: string,
   opts: { canBook?: boolean; canStop?: boolean; now?: Date },
 ): string {
@@ -259,5 +267,10 @@ export function earlierVisitPromptSection(
   const answer = lapsed
     ? `\nOn ${earlierVisitWhen(facts.lastOfferedAt!, timeZone, 'en')} the clinic offered them an earlier time by WhatsApp (the "${EARLIER_VISIT_TEMPLATE}" message); that offer has lapsed. A message that answers it -- they keep theirs, or they name their own day ("el ${earlierVisitWhen(facts.visitAt, timeZone, 'es').split(' a las ')[0]} está bien") -- always gets a reply: one sentence saying they keep their first visit on that day and time${opts.canStop ? ', and call stop_earlier_time_offers' : ''}. Never leave it unanswered.`
     : ''
+  // Their one offer used (EARLIER_VISIT_MAX_OFFERS): nothing more is coming,
+  // so nothing more is promised.
+  if (facts.offersLeft === false) {
+    return answer ? `# Earlier times for their first visit\nTheir first visit is on ${visitWords}.${answer}` : ''
+  }
   return `# Earlier times for their first visit\nTheir first visit is on ${visitWords}. If an earlier time frees up, the clinic will offer it to them by WhatsApp.${stop}${answer}`
 }

@@ -10,7 +10,9 @@ import { REPORT_WEEK_CHOICES, shareOf, type ReceptionistReport, type ReportActor
 const t = useT()
 
 const weeks = ref<number>(8)
-const { data: report, pending, error, refresh } = useLazyFetch<ReceptionistReport>('/api/growth/receptionist/report', { query: { weeks }, server: false })
+// `status`, not `pending`: under Nuxt 4 `pending` is false until the fetch
+// starts, and this one is client-only, so the first frame showed nothing.
+const { data: report, status, error, refresh } = useLazyFetch<ReceptionistReport>('/api/growth/receptionist/report', { query: { weeks }, server: false })
 
 const nf = (n: number) => n.toLocaleString('es-ES')
 
@@ -83,7 +85,7 @@ function pct(n: number, total: number) {
           v-for="n in REPORT_WEEK_CHOICES"
           :key="n"
           type="button"
-          class="h-7 touch:h-11 rounded-ctl border px-2.5 text-[11.5px] font-semibold"
+          class="h-7 touch:h-11 rounded-ctl border px-2.5 text-[11.5px] font-normal"
           :class="weeks === n ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-muted hover:border-line-controlHover'"
           :aria-pressed="weeks === n"
           :data-test="`report-weeks-${n}`"
@@ -94,7 +96,7 @@ function pct(n: number, total: number) {
 
     <GrowthPageNotice v-if="error" kind="error" :title="t('The report could not be read.', 'No se ha podido leer el informe.')" @retry="refresh" />
 
-    <div v-else-if="pending && !report" class="grid animate-pulse gap-4" aria-hidden="true">
+    <div v-else-if="(status === 'idle' || status === 'pending') && !report" class="grid animate-pulse gap-4" aria-hidden="true">
       <div class="h-56 rounded-card border border-line bg-surface shadow-card" />
       <div class="h-40 rounded-card border border-line bg-surface shadow-card" />
     </div>
@@ -108,14 +110,14 @@ function pct(n: number, total: number) {
         <div v-else class="-mx-1 overflow-x-auto">
           <table class="w-full min-w-[560px] text-[12px]" data-test="report-weeks">
             <thead>
-              <tr class="text-left text-[11px] font-[640] uppercase tracking-[.05em] text-ink-faint">
-                <th class="px-1 py-1.5 font-[640]">{{ t('Week of', 'Semana del') }}</th>
-                <th class="px-1 py-1.5 text-right font-[640]">{{ t('Replies', 'Respuestas') }}</th>
-                <th class="px-1 py-1.5 text-right font-[640]">{{ t('Chats', 'Conversaciones') }}</th>
-                <th class="px-1 py-1.5 text-right font-[640]">{{ t('Booked', 'Reservas') }}</th>
-                <th class="px-1 py-1.5 text-right font-[640]">{{ t('Moved', 'Cambios') }}</th>
-                <th class="px-1 py-1.5 text-right font-[640]">{{ t('Cancelled', 'Cancelaciones') }}</th>
-                <th class="px-1 py-1.5 text-right font-[640]">{{ t('To a person', 'A una persona') }}</th>
+              <tr class="text-left text-[11px] font-medium uppercase tracking-[.05em] text-ink-faint">
+                <th class="px-1 py-1.5 font-normal">{{ t('Week of', 'Semana del') }}</th>
+                <th class="px-1 py-1.5 text-right font-normal">{{ t('Replies', 'Respuestas') }}</th>
+                <th class="px-1 py-1.5 text-right font-normal">{{ t('Chats', 'Conversaciones') }}</th>
+                <th class="px-1 py-1.5 text-right font-normal">{{ t('Booked', 'Reservas') }}</th>
+                <th class="px-1 py-1.5 text-right font-normal">{{ t('Moved', 'Cambios') }}</th>
+                <th class="px-1 py-1.5 text-right font-normal">{{ t('Cancelled', 'Cancelaciones') }}</th>
+                <th class="px-1 py-1.5 text-right font-normal">{{ t('To a person', 'A una persona') }}</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-line-divider tabular-nums">
@@ -130,7 +132,7 @@ function pct(n: number, total: number) {
               </tr>
             </tbody>
             <tfoot>
-              <tr class="border-t border-line font-semibold text-ink-900 tabular-nums">
+              <tr class="border-t border-line font-normal text-ink-900 tabular-nums">
                 <td class="px-1 py-1.5">{{ t('Total', 'Total') }}</td>
                 <td class="px-1 py-1.5 text-right">{{ nf(totals.sent) }}<span v-if="totals.drafted" class="font-normal text-ink-faint"> +{{ nf(totals.drafted) }}</span></td>
                 <td class="px-1 py-1.5" />
@@ -166,12 +168,12 @@ function pct(n: number, total: number) {
         <div class="-mx-1 overflow-x-auto border-t border-line-divider pt-2.5">
           <table class="w-full min-w-[480px] text-[12px]" data-test="report-came-back">
             <thead>
-              <tr class="text-left text-[11px] font-[640] uppercase tracking-[.05em] text-ink-faint">
-                <th class="px-1 py-1.5 font-[640]">{{ t('Cancelled by', 'Canceló') }}</th>
-                <th class="px-1 py-1.5 text-right font-[640]">{{ t('Visits', 'Citas') }}</th>
-                <th class="px-1 py-1.5 text-right font-[640]">{{ t('Came back', 'Volvieron') }}</th>
-                <th class="px-1 py-1.5 text-right font-[640]">{{ t('First visits', 'Primeras visitas') }}</th>
-                <th class="px-1 py-1.5 text-right font-[640]">{{ t('Came back', 'Volvieron') }}</th>
+              <tr class="text-left text-[11px] font-medium uppercase tracking-[.05em] text-ink-faint">
+                <th class="px-1 py-1.5 font-normal">{{ t('Cancelled by', 'Canceló') }}</th>
+                <th class="px-1 py-1.5 text-right font-normal">{{ t('Visits', 'Citas') }}</th>
+                <th class="px-1 py-1.5 text-right font-normal">{{ t('Came back', 'Volvieron') }}</th>
+                <th class="px-1 py-1.5 text-right font-normal">{{ t('First visits', 'Primeras visitas') }}</th>
+                <th class="px-1 py-1.5 text-right font-normal">{{ t('Came back', 'Volvieron') }}</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-line-divider tabular-nums">

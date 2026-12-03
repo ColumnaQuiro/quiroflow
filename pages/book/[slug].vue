@@ -3,9 +3,11 @@ import { COUNTRIES_BY_NAME } from '~/utils/countries'
 import { looksLikePhoneNumber } from '~/utils/phone'
 import { effectiveDuration, effectivePriceCents, type AppointmentTypeOverride } from '~/utils/appointmentOverrides'
 import { practitionerHoursAt, practitionerWindowsForDay, withDayHours, type DayHoursRow } from '~/utils/businessHours'
-import { bookingSlotsForDay, bookingWindowsFor, calendarDateKey, clinicHourOf, clinicTimeLabel, spreadDaySlots, type OnlineBookingWindows } from '~/utils/bookingSlots'
+import { bookingSlotsForDay, bookingWindowsFor, calendarDateKey, clinicHourOf, clinicTimeLabel, spreadDaySlots, type OnlineBookingWindows, type BookingBusyRange } from '~/utils/bookingSlots'
 import { clinicDateOf, DEFAULT_CLINIC_TIMEZONE } from '~/utils/clinicClock'
 import { BOOKING_LANGUAGES, bookingLanguageFromAcceptLanguage, bookingLanguageFromList, bookingLanguageOfTag, type BookingLanguage } from '~/utils/bookingLanguage'
+import { bookingLinkIds, bookingLinkPick, narrowUnlessEmpty } from '~/utils/bookingLink'
+import { parseServiceTranslations, serviceTextIn, translationsAreCurrent, type ServiceTranslations } from '~/utils/serviceTranslations'
 
 definePageMeta({ layout: false })
 
@@ -165,11 +167,49 @@ const info = ref<BookingInfo | null>(null)
 const clinicId = ref('')
 const appointmentTypeId = ref('')
 const teamMemberId = ref('')
-// True once a valid ?type= deep-link has forced the appointment type -- a
-// marketing page linking to one specific offer (e.g. a promo's discounted
-// first visit) shouldn't let the patient switch to some other, unrelated
-// service from the dropdown.
-const typeLockedByQuery = ref(false)
+// --- what this link offers (?clinic=, ?practitioner=, ?type=; utils/bookingLink.ts) ---
+//
+// A clinic's website can put a different widget on each page: one per
+// practitioner, one that only books a first visit. The link narrows what the
+// page offers; an id the page does not know is ignored, and so is a parameter
+// left with none. Read once: this page never navigates.
+const linkClinicIds = bookingLinkIds(route.query.clinic)
+const linkPractitionerIds = bookingLinkIds(route.query.practitioner)
+const linkTypeIds = bookingLinkIds(route.query.type)
+// null is "the link does not choose", not "nobody".
+const linkedPractitionerIds = computed(() => bookingLinkPick(info.value?.team_members ?? [], linkPractitionerIds)?.map((m) => m.id) ?? null)
+// The locations offered: those the link names, and of those, where its
+// practitioners work.
+const offeredClinics = computed(() => {
+  const all = info.value?.clinics ?? []
+  const named = bookingLinkPick(all, linkClinicIds) ?? all
+  const who = linkedPractitionerIds.value
+  if (!who) return named
+  return narrowUnlessEmpty(named, (c) => (info.value?.team_members ?? []).some((m) => who.includes(m.id) && m.clinic_ids.includes(c.id)))
+})
+// The services offered: those the link names, and of those, what its
+// practitioners do. One left is the service, and the list is not shown --
+// a marketing page linking to one offer (a promo's first visit) does not let
+// the patient switch to some other service.
+// Each service in the page's language: its English or French name and
+// description where the clinic's are translated (appointment_types.
+// online_translations, utils/serviceTranslations.ts), the clinic's own words
+// otherwise. Everything the patient reads takes the type from here; what is
+// sent on (the analytics event, the success URL) keeps the clinic's name.
+const typeTranslations = ref<Record<string, ServiceTranslations>>({})
+const localTypes = computed(() =>
+  (info.value?.appointment_types ?? []).map((t) => {
+    const text = serviceTextIn(lang.value, t, typeTranslations.value[t.id])
+    return text.name === t.name && text.description === (t.online_description ?? null) ? t : { ...t, name: text.name, online_description: text.description }
+  }),
+)
+const offeredTypes = computed(() => {
+  const all = localTypes.value
+  const named = bookingLinkPick(all, linkTypeIds) ?? all
+  const who = linkedPractitionerIds.value
+  if (!who) return named
+  return narrowUnlessEmpty(named, (t) => !t.practitioner_ids?.length || t.practitioner_ids.some((id) => who.includes(id)))
+})
 // Sentinel teamMemberId meaning "let the patient skip picking a specific
 // practitioner" -- distinct from bypassPractitioner below (an admin-forced
 // auto-pick with no UI at all). Resolved to a real member id the moment a
@@ -178,13 +218,14 @@ const typeLockedByQuery = ref(false)
 const ANY_PRACTITIONER = '__any__'
 
 const clinic = computed(() => info.value?.clinics.find((c) => c.id === clinicId.value) ?? null)
-const appointmentType = computed(() => info.value?.appointment_types.find((t) => t.id === appointmentTypeId.value) ?? null)
+const appointmentType = computed(() => localTypes.value.find((t) => t.id === appointmentTypeId.value) ?? null)
+// The clinic's own name for it, whatever language the page is in: what its
+// GTM container and success page are set up to receive.
+const ownTypeName = () => info.value?.appointment_types.find((t) => t.id === appointmentTypeId.value)?.name ?? ''
 // The type's description goes in the summary only where no service card showed
 // it: a clinic with one type, or a link that fixes one (?type=). Those links
 // often skip to the date too, so every step's summary carries it.
-const summaryDescription = computed(() =>
-  (info.value?.appointment_types.length ?? 0) > 1 && !typeLockedByQuery.value ? null : (appointmentType.value?.online_description ?? null),
-)
+const summaryDescription = computed(() => (offeredTypes.value.length > 1 ? null : (appointmentType.value?.online_description ?? null)))
 // The week each practitioner works at a location, for those who have one
 // per location (get_practitioner_location_hours). Empty for everybody else.
 const locationHours = ref<{ team_member_id: string; clinic_id: string; business_hours: Record<string, [string, string][]> | null }[]>([])
@@ -224,10 +265,12 @@ const membersHere = computed<BookingTeamMember[]>(() =>
   })),
 )
 const teamMember = computed(() => membersHere.value.find((m) => m.id === teamMemberId.value) ?? null)
-// At the clinic chosen, and doing the type chosen when only some do it.
+// At the clinic chosen, doing the type chosen when only some do it, and
+// among those the link names (?practitioner=) when it names any.
 const availablePractitioners = computed(() => {
   const only = appointmentType.value?.practitioner_ids ?? []
-  return membersHere.value.filter((m) => m.clinic_ids.includes(clinicId.value) && (only.length === 0 || only.includes(m.id)))
+  const linked = linkedPractitionerIds.value
+  return membersHere.value.filter((m) => m.clinic_ids.includes(clinicId.value) && (only.length === 0 || only.includes(m.id)) && (!linked || linked.includes(m.id)))
 })
 const anyPractitionerMode = computed(() => teamMemberId.value === ANY_PRACTITIONER)
 // Every time on this page is the clinic's. Slots used to be built with
@@ -516,7 +559,10 @@ function onClinicChange() {
 // already did before this feature existed.
 const bypassPractitioner = computed(() => !!appointmentType.value?.online_bypass_practitioner)
 watch(appointmentTypeId, () => {
-  if (bypassPractitioner.value) teamMemberId.value = availablePractitioners.value[0]?.id ?? ''
+  // One practitioner left (the type's, or the link's) is no choice: picked,
+  // as at load, so the page moves on rather than waiting on a Continue
+  // button with nobody chosen.
+  if (bypassPractitioner.value || availablePractitioners.value.length === 1) teamMemberId.value = availablePractitioners.value[0]?.id ?? ''
   // Someone picked before the type who does not do it is no longer a choice.
   else if (teamMemberId.value && teamMemberId.value !== ANY_PRACTITIONER && !availablePractitioners.value.some((m) => m.id === teamMemberId.value)) teamMemberId.value = ''
 })
@@ -625,7 +671,7 @@ const selectedSlot = ref<Date | null>(null)
 // just a map with one entry. Loaded for the whole visible 42-day grid at
 // once (see loadMonthAvailability) so the calendar can grey out a day with
 // no free slot left without a fetch per day.
-const monthBusyByMember = ref<Record<string, { starts_at: string; ends_at: string }[]>>({})
+const monthBusyByMember = ref<Record<string, BookingBusyRange[]>>({})
 // Blocked time isn't practitioner-specific (availability_blocks has no
 // practitioner column, only an optional room), and the widget never lets a
 // patient pick a room -- so any block for the clinic counts as unavailable
@@ -760,13 +806,16 @@ async function loadMonthAvailability() {
   const [busyEntries, blockedResult, dayHoursResult] = await Promise.all([
     Promise.all(
       memberIds.map(async (id) => {
-        const { data } = await supabase.rpc('get_booking_busy_times', {
+        // For the type being booked: a visit of it with a place left at its
+        // start (appointment_types.places_per_slot) can be joined there.
+        const { data } = await supabase.rpc('get_booking_busy_times_for_type', {
           p_clinic_id: clinicId.value,
           p_team_member_id: id,
           p_from: fromIso,
           p_to: toIso,
+          p_appointment_type_id: appointmentTypeId.value,
         })
-        return [id, (data as { starts_at: string; ends_at: string }[]) ?? []] as const
+        return [id, (data as BookingBusyRange[]) ?? []] as const
       }),
     ),
     supabase.rpc('get_booking_blocked_times', { p_clinic_id: clinicId.value, p_from: fromIso, p_to: toIso }),
@@ -794,7 +843,7 @@ function slotsForMember(
   date: Date,
   memberId: string,
   memberBusinessHours: Record<string, [string, string][]> | null | undefined,
-  busy: { starts_at: string; ends_at: string }[],
+  busy: BookingBusyRange[],
 ): Date[] {
   return bookingSlotsForDay({
     date: calendarDateKey(date),
@@ -988,13 +1037,13 @@ async function submitBooking() {
   // rather than only after a successful online payment.
   lastBooking.value = {
     appointmentId: result.appointment_id,
-    typeName: appointmentType.value?.name ?? '',
+    typeName: ownTypeName(),
     valueEur: effectivePrice.value ? effectivePrice.value / 100 : 0,
   }
   ;(window as any).dataLayer = (window as any).dataLayer || []
   ;(window as any).dataLayer.push({
     event: 'booking_completed',
-    booking_appointment_type: appointmentType.value?.name ?? '',
+    booking_appointment_type: ownTypeName(),
     booking_value: effectivePrice.value ? effectivePrice.value / 100 : 0,
     booking_currency: 'EUR',
   })
@@ -1199,7 +1248,7 @@ if (import.meta.client) {
 // way down, and nothing after an await here may call a composable.
 type BookingPolicy = NonNullable<typeof policy.value>
 type BookingPayload =
-  | { status: 'ok'; info: BookingInfo; policy: BookingPolicy | null; giftsSold: boolean; credit?: boolean; locationHours?: typeof locationHours.value; typeWindows?: typeof typeWindows.value; minNoticeHours?: number; slotsPerDay?: typeof slotsPerDay.value }
+  | { status: 'ok'; info: BookingInfo; policy: BookingPolicy | null; giftsSold: boolean; credit?: boolean; locationHours?: typeof locationHours.value; typeWindows?: typeof typeWindows.value; minNoticeHours?: number; slotsPerDay?: typeof slotsPerDay.value; translations?: Record<string, ServiceTranslations> }
   | { status: 'not_found' }
   // The RPC itself failed (database, network), as opposed to answering that
   // there is no such clinic. Kept apart so that a blip is not cached as
@@ -1247,7 +1296,7 @@ const { data: booking, refresh: refreshBooking } = await useAsyncData<BookingPay
   // a window -- a wasted form, never a booking at the wrong time.
   const shared = parsed.team_members.filter((m) => m.clinic_ids.length > 1).map((m) => m.id)
   const typeIds = parsed.appointment_types.map((t) => t.id)
-  const [perLocation, windows, noticeHours, perDay] = await Promise.all([
+  const [perLocation, windows, noticeHours, perDay, translated] = await Promise.all([
     shared.length
       ? supabase.rpc('get_practitioner_location_hours' as never, { p_team_member_ids: shared } as never).then(({ data }) => (data as unknown as typeof locationHours.value | null) ?? [])
       : Promise.resolve([] as typeof locationHours.value),
@@ -1260,8 +1309,19 @@ const { data: booking, refresh: refreshBooking } = await useAsyncData<BookingPay
     typeIds.length
       ? supabase.rpc('get_appointment_type_slots_per_day', { p_type_ids: typeIds }).then(({ data }) => Object.fromEntries((data ?? []).map((r) => [r.appointment_type_id, r.online_slots_per_day])))
       : Promise.resolve({} as typeof slotsPerDay.value),
+    // Failing shows every service in the clinic's own words, as before.
+    typeIds.length
+      ? supabase.rpc('get_appointment_type_translations', { p_type_ids: typeIds }).then(({ data }) => {
+          const out: Record<string, ServiceTranslations> = {}
+          for (const r of data ?? []) {
+            const parsedRow = parseServiceTranslations(r.online_translations)
+            if (parsedRow) out[r.appointment_type_id] = parsedRow
+          }
+          return out
+        })
+      : Promise.resolve({} as Record<string, ServiceTranslations>),
   ])
-  return { status: 'ok', info: parsed, policy: (policyResult.data as BookingPolicy | null) ?? null, giftsSold, credit, locationHours: perLocation, typeWindows: windows, minNoticeHours: noticeHours, slotsPerDay: perDay }
+  return { status: 'ok', info: parsed, policy: (policyResult.data as BookingPolicy | null) ?? null, giftsSold, credit, locationHours: perLocation, typeWindows: windows, minNoticeHours: noticeHours, slotsPerDay: perDay, translations: translated }
 })
 
 if (import.meta.server) {
@@ -1277,7 +1337,7 @@ function monthOf(dateKey: string) {
 // Runs during setup on the server and again, from the payload, during
 // hydration -- so the HTML and the first client render agree on every phase
 // and selection. Anything that needs `window` is in onMounted below.
-function applyBooking(payload: BookingPayload | null) {
+function applyBooking(payload: BookingPayload | null | undefined) {
   if (!payload || payload.status !== 'ok') {
     phase.value = 'not_found'
     return
@@ -1288,30 +1348,20 @@ function applyBooking(payload: BookingPayload | null) {
   typeWindows.value = payload.typeWindows ?? {}
   minNoticeHours.value = payload.minNoticeHours ?? 0
   slotsPerDay.value = payload.slotsPerDay ?? {}
+  typeTranslations.value = payload.translations ?? {}
   // The embedding site's language, now that the clinic's settings say
   // whether to follow it. Here so that the server's HTML is in it already.
   if (!queryLang && siteLang && parsed.account.online_booking_hide_language_picker) lang.value = siteLang
   policy.value = payload.policy
   if (payload.giftsSold) giftOffered.value = true
   dialCode.value = parsed.account.default_phone_country || 'ES'
-  clinicId.value = parsed.clinics[0].id
-  // Marketing pages can deep-link straight into a specific offer (e.g. a
-  // promo page's own appointment type/practitioner) via ?type=&practitioner=
-  // -- falls back to the usual auto-select when absent or invalid.
-  const queryTypeId = typeof route.query.type === 'string' ? route.query.type : null
-  const queryPractitionerId = typeof route.query.practitioner === 'string' ? route.query.practitioner : null
-  if (queryTypeId && parsed.appointment_types.some((t) => t.id === queryTypeId)) {
-    appointmentTypeId.value = queryTypeId
-    typeLockedByQuery.value = true
-  } else if (parsed.appointment_types.length === 1) {
-    appointmentTypeId.value = parsed.appointment_types[0].id
-  }
-  const forClinic = parsed.team_members.filter((m) => m.clinic_ids.includes(clinicId.value))
-  if (queryPractitionerId && forClinic.some((m) => m.id === queryPractitionerId)) {
-    teamMemberId.value = queryPractitionerId
-  } else if (forClinic.length === 1 || bypassPractitioner.value) {
-    teamMemberId.value = forClinic[0]?.id ?? ''
-  }
+  // What the link offers (?clinic=, ?practitioner=, ?type=) is already in
+  // offeredClinics / offeredTypes / availablePractitioners; one of anything
+  // is chosen here, so the page opens past every step that has no choice.
+  clinicId.value = offeredClinics.value[0]?.id ?? parsed.clinics[0].id
+  if (offeredTypes.value.length === 1) appointmentTypeId.value = offeredTypes.value[0].id
+  const forClinic = availablePractitioners.value
+  if (forClinic.length === 1 || bypassPractitioner.value) teamMemberId.value = forClinic[0]?.id ?? ''
   // The calendar opens on the clinic's current month. new Date() alone is the
   // month wherever the code runs -- UTC on the server, the visitor's zone in
   // the browser -- and the two disagree for the first and last hours of every
@@ -1350,6 +1400,28 @@ onMounted(async () => {
     applyBooking(booking.value)
   }
 
+  // A service with no current English and French -- made before they
+  // existed, by an importer, or just renamed -- has them made now and kept
+  // (server/api/public-booking/service-translations.post.ts), so the next
+  // visitor's page has them from the start. From here rather than the
+  // server's render, which would make this one visitor wait on the model:
+  // the names change in place a moment later instead. Once per service, not
+  // per visit, since after that nothing is missing. A failure leaves them in
+  // Spanish, which is what they were.
+  const types = info.value?.appointment_types ?? []
+  if (types.some((t) => !translationsAreCurrent(typeTranslations.value[t.id], t.name, t.online_description))) {
+    $fetch<{ translations: Record<string, unknown> }>('/api/public-booking/service-translations', { method: 'POST', body: { slug } })
+      .then((made) => {
+        const next = { ...typeTranslations.value }
+        for (const [id, value] of Object.entries(made.translations ?? {})) {
+          const parsedRow = parseServiceTranslations(value)
+          if (parsedRow) next[id] = parsedRow
+        }
+        typeTranslations.value = next
+      })
+      .catch(() => {})
+  }
+
   const gtmId = info.value?.account.online_booking_gtm_id
   if (gtmId) {
     const script = document.createElement('script')
@@ -1368,7 +1440,7 @@ const fieldId = useId()
 // waitlist's with no focus at all, none sized for a finger. 16px text below
 // sm keeps iOS from zooming into the field on focus.
 const FIELD_CLASS = 'mt-1 h-9 w-full rounded-ctl border border-line-control bg-surface px-3 text-base text-ink-900 placeholder:text-ink-faint2 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand touch:h-11 sm:text-sm'
-const LABEL_CLASS = 'block text-sm font-medium text-ink-700'
+const LABEL_CLASS = 'block text-sm font-normal text-ink-700'
 </script>
 
 <template>
@@ -1403,7 +1475,7 @@ const LABEL_CLASS = 'block text-sm font-medium text-ink-700'
               :key="l"
               type="button"
               :lang="l"
-              class="rounded-[6px] px-2.5 py-1 font-medium touch:min-h-[44px]"
+              class="rounded-[6px] px-2.5 py-1 font-normal touch:min-h-[44px]"
               :class="l === lang ? 'bg-brand text-brand-on' : 'text-ink-muted hover:text-ink-900'"
               :aria-pressed="l === lang"
               :disabled="!hydrated"
@@ -1435,19 +1507,19 @@ const LABEL_CLASS = 'block text-sm font-medium text-ink-700'
 
           <div class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
             <div class="min-w-0 space-y-6">
-              <div v-if="info.clinics.length > 1">
+              <div v-if="offeredClinics.length > 1">
                 <label :for="`${fieldId}-clinicId`" :class="LABEL_CLASS">{{ say({ es: 'Clínica', en: 'Clinic', fr: 'Cabinet' }) }}</label>
-                <select :id="`${fieldId}-clinicId`" v-model="clinicId" :class="FIELD_CLASS" class="max-w-md" @change="onClinicChange">
-                  <option v-for="c in info.clinics" :key="c.id" :value="c.id">{{ c.name }}</option>
+                <select :id="`${fieldId}-clinicId`" v-model="clinicId" :class="FIELD_CLASS" class="max-w-md" data-cy="booking-clinic-select" @change="onClinicChange">
+                  <option v-for="c in offeredClinics" :key="c.id" :value="c.id">{{ c.name }}</option>
                 </select>
               </div>
               <!-- Every service in view at once, with its length and price, in
                    place of a dropdown that showed one line and hid the price. -->
-              <div v-if="info.appointment_types.length > 1 && !typeLockedByQuery" role="radiogroup" :aria-labelledby="`${fieldId}-service-label`">
-                <p :id="`${fieldId}-service-label`" class="text-sm font-semibold text-ink-700">{{ say({ es: 'Servicio', en: 'Service', fr: 'Prestation' }) }}</p>
+              <div v-if="offeredTypes.length > 1" role="radiogroup" :aria-labelledby="`${fieldId}-service-label`">
+                <p :id="`${fieldId}-service-label`" class="text-sm font-normal text-ink-700">{{ say({ es: 'Servicio', en: 'Service', fr: 'Prestation' }) }}</p>
                 <div class="mt-2 grid gap-2.5 sm:grid-cols-2">
                   <button
-                    v-for="ty in info.appointment_types"
+                    v-for="ty in offeredTypes"
                     :key="ty.id"
                     type="button"
                     role="radio"
@@ -1467,17 +1539,17 @@ const LABEL_CLASS = 'block text-sm font-medium text-ink-700'
                       aria-hidden="true"
                     ></span>
                     <span class="min-w-0 flex-1">
-                      <span class="block break-words font-semibold text-ink-900">{{ ty.name }}</span>
+                      <span class="block break-words font-normal text-ink-900">{{ ty.name }}</span>
                       <span class="block text-sm text-ink-muted">{{ ty.duration_minutes }} min</span>
                       <span v-if="ty.online_description" class="mt-1.5 block whitespace-pre-line break-words text-sm text-ink-700" data-cy="booking-service-description">{{ ty.online_description }}</span>
                     </span>
-                    <span v-if="ty.default_price_cents > 0" class="shrink-0 font-mono text-sm font-medium text-ink-900">{{ formatPrice(effectivePriceCents(ty.default_price_cents, ty.id, '', info.overrides)) }}</span>
+                    <span v-if="ty.default_price_cents > 0" class="shrink-0 tabular-nums text-sm font-normal text-ink-900">{{ formatPrice(effectivePriceCents(ty.default_price_cents, ty.id, '', info.overrides)) }}</span>
                   </button>
                 </div>
               </div>
 
               <div v-if="showPractitionerCards">
-                <p class="text-sm font-semibold text-ink-700">{{ say({ es: 'Profesional', en: 'Practitioner', fr: 'Praticien' }) }}</p>
+                <p class="text-sm font-normal text-ink-700">{{ say({ es: 'Profesional', en: 'Practitioner', fr: 'Praticien' }) }}</p>
                 <p v-if="!appointmentTypeId" class="mt-0.5 text-sm text-ink-muted">{{ say({ es: 'Elija primero el servicio.', en: 'Choose the service first.', fr: 'Choisissez d’abord la prestation.' }) }}</p>
                 <div class="mt-2 divide-y divide-line-divider overflow-hidden rounded-card border border-line bg-surface shadow-card" :class="{ 'opacity-50': !appointmentTypeId }">
                   <button
@@ -1492,7 +1564,7 @@ const LABEL_CLASS = 'block text-sm font-medium text-ink-700'
                       <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z" /></svg>
                     </span>
                     <span class="min-w-0 flex-1">
-                      <span class="block font-semibold text-ink-900">{{ t('any_practitioner_label', { es: 'Cualquier profesional', en: 'Any practitioner', fr: 'N’importe quel praticien' }) }}</span>
+                      <span class="block font-normal text-ink-900">{{ t('any_practitioner_label', { es: 'Cualquier profesional', en: 'Any practitioner', fr: 'N’importe quel praticien' }) }}</span>
                       <span class="mt-0.5 block text-sm text-ink-muted">
                         {{
                           t('any_practitioner_description', {
@@ -1515,18 +1587,18 @@ const LABEL_CLASS = 'block text-sm font-medium text-ink-700'
                     data-cy="booking-practitioner"
                     @click="chooseTeamMember(m.id)"
                   >
-                    <span class="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-tint text-sm font-semibold text-brand-text" aria-hidden="true">
+                    <span class="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-tint text-sm font-normal text-brand-text" aria-hidden="true">
                       <img v-if="practitionerPhotoUrl(m)" :src="practitionerPhotoUrl(m)!" class="h-full w-full object-cover" alt="" />
                       <template v-else>{{ practitionerInitials(m.full_name) }}</template>
                     </span>
                     <span class="min-w-0 flex-1">
-                      <span class="block break-words font-semibold text-ink-900">{{ m.full_name }}</span>
+                      <span class="block break-words font-normal text-ink-900">{{ m.full_name }}</span>
                       <span class="sr-only">{{ practitionerAvailabilityLabel(m) }}</span>
                       <span class="mt-1.5 flex gap-1" aria-hidden="true">
                         <span
                           v-for="(works, i) in practitionerWorkDays(m)"
                           :key="i"
-                          class="flex h-6 w-6 items-center justify-center rounded-[6px] text-[11px] font-semibold"
+                          class="flex h-6 w-6 items-center justify-center rounded-[6px] text-[11px] font-normal"
                           :class="works ? 'bg-brand-tint text-brand-text' : 'bg-surface-subtle text-ink-faint2'"
                         >{{ WEEKDAY_INITIALS[lang][i] }}</span>
                       </span>
@@ -1588,7 +1660,7 @@ const LABEL_CLASS = 'block text-sm font-medium text-ink-700'
               @click="pickClassSession(session)"
             >
               <span class="min-w-0 flex-1">
-                <span class="block text-[15px] font-semibold" :class="session.places_left > 0 ? 'text-ink-900' : 'text-ink-faint'">{{ classSessionLabel(session) }}</span>
+                <span class="block text-[15px] font-normal" :class="session.places_left > 0 ? 'text-ink-900' : 'text-ink-faint'">{{ classSessionLabel(session) }}</span>
                 <span class="block text-xs text-ink-muted">{{ session.practitioner_name }}<template v-if="session.room_name"> · {{ session.room_name }}</template></span>
               </span>
               <UiPill class="shrink-0" :tone="session.places_left > 0 ? 'brand' : 'warning'">{{
@@ -1621,7 +1693,7 @@ const LABEL_CLASS = 'block text-sm font-medium text-ink-700'
               </template>
               <template v-else>
                 <p class="text-sm text-ink-muted">{{ say({ es: 'Su puesto en la lista de espera', en: 'Your place on the waitlist', fr: 'Votre position sur la liste d’attente' }) }}</p>
-                <p class="mt-1 font-mono text-[23px] font-semibold text-ink-900" data-cy="waitlist-position">{{ waitlistPosition }}</p>
+                <p class="mt-1 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="waitlist-position">{{ waitlistPosition }}</p>
                 <p class="mt-1 text-sm text-ink-muted">{{ say({ es: 'Si se libera una plaza, la clínica podrá ofrecérsela por orden de lista.', en: 'If a place comes free, the clinic can offer it to you in waitlist order.', fr: 'Si une place se libère, le cabinet pourra vous la proposer dans l’ordre de la liste.' }) }}</p>
               </template>
             </div>
@@ -1631,10 +1703,10 @@ const LABEL_CLASS = 'block text-sm font-medium text-ink-700'
               <div class="border-b border-line-divider p-4 sm:border-b-0 sm:border-r sm:p-5" data-cy="booking-calendar">
                 <div class="flex items-center justify-between">
                   <button type="button" class="inline-flex h-8 w-8 items-center justify-center rounded-ctlSm text-ink-muted hover:bg-surface-subtle hover:text-ink-900 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand touch:h-11 touch:w-11" :disabled="!hydrated" :aria-label="say({ es: 'Mes anterior', en: 'Previous month', fr: 'Mois précédent' })" @click="prevMonth"><UiChevron dir="left" /></button>
-                  <span class="text-[15px] font-semibold text-ink-900 first-letter:uppercase">{{ monthLabel }}</span>
+                  <span class="text-[15px] font-medium text-ink-900 first-letter:uppercase">{{ monthLabel }}</span>
                   <button type="button" class="inline-flex h-8 w-8 items-center justify-center rounded-ctlSm text-ink-muted hover:bg-surface-subtle hover:text-ink-900 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand touch:h-11 touch:w-11" :disabled="!hydrated" :aria-label="say({ es: 'Mes siguiente', en: 'Next month', fr: 'Mois suivant' })" @click="nextMonth"><UiChevron dir="right" /></button>
                 </div>
-                <div class="mt-3 grid grid-cols-7 gap-1 text-center text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint" aria-hidden="true">
+                <div class="mt-3 grid grid-cols-7 gap-1 text-center text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint" aria-hidden="true">
                   <span v-for="(l, i) in WEEKDAY_LABELS[lang]" :key="i">{{ l }}</span>
                 </div>
                 <div class="mt-1 grid grid-cols-7 gap-1">
@@ -1643,11 +1715,11 @@ const LABEL_CLASS = 'block text-sm font-medium text-ink-700'
                     :key="i"
                     type="button"
                     :disabled="!day.bookable || !hydrated"
-                    class="aspect-square rounded-full text-sm font-medium tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-1"
+                    class="aspect-square rounded-full text-sm font-normal tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-1"
                     :class="[
                       !day.bookable ? (day.inMonth ? 'text-ink-faint' : 'text-ink-faint opacity-60') : '',
                       day.bookable && !(selectedDate && isSameDay(day.date, selectedDate)) ? 'bg-brand-tint font-semibold text-brand-text hover:ring-1 hover:ring-inset hover:ring-brand' : '',
-                      selectedDate && isSameDay(day.date, selectedDate) ? 'bg-brand font-semibold text-brand-on' : '',
+                      selectedDate && isSameDay(day.date, selectedDate) ? 'bg-brand font-normal text-brand-on' : '',
                     ]"
                     :aria-pressed="!!(selectedDate && isSameDay(day.date, selectedDate))"
                     :aria-label="day.date.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })"
@@ -1680,7 +1752,7 @@ const LABEL_CLASS = 'block text-sm font-medium text-ink-700'
                   <template v-else>
                     <div v-if="daySlots.length === 0" class="mt-3 text-sm text-ink-muted">{{ say({ es: 'Ya no quedan horas libres ese día. Elija otro, por favor.', en: 'There are no free times left that day. Please choose another.', fr: 'Il n’y a plus de créneaux libres ce jour-là. Veuillez en choisir un autre.' }) }}</div>
                     <div v-for="group in slotGroups" :key="group.key" class="mt-4">
-                      <p class="text-[13px] font-semibold text-ink-700">
+                      <p class="text-[13px] font-normal text-ink-700">
                         {{ group.label }} <span class="font-normal text-ink-faint">· {{ group.slots.length }}</span>
                       </p>
                       <div class="mt-2 grid grid-cols-[repeat(auto-fill,minmax(4.75rem,1fr))] gap-2">
@@ -1688,7 +1760,7 @@ const LABEL_CLASS = 'block text-sm font-medium text-ink-700'
                           v-for="s in group.slots"
                           :key="s.time.toISOString() + s.memberId"
                           type="button"
-                          class="h-10 rounded-ctl border px-2 font-mono text-[14px] font-semibold tabular-nums transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-1 touch:h-11"
+                          class="h-10 rounded-ctl border px-2 tabular-nums text-[14px] font-normal transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-1 touch:h-11"
                           :class="isPickedSlot(s) ? 'border-brand bg-brand text-brand-on' : 'border-line-control bg-surface text-brand-text hover:border-brand hover:bg-brand-tint'"
                           :aria-pressed="isPickedSlot(s)"
                           data-cy="booking-slot"
@@ -1768,7 +1840,7 @@ const LABEL_CLASS = 'block text-sm font-medium text-ink-700'
                 <textarea :id="`${fieldId}-note`" v-model="note" rows="3" :placeholder="say({ es: '¿Algo que quiera que sepamos?', en: 'Anything you would like us to know?', fr: 'Quelque chose que vous souhaitez nous dire ?' })" :class="FIELD_CLASS" class="!h-auto py-2"></textarea>
               </div>
               <div v-if="giftOffered" class="mt-4" data-cy="booking-gift">
-                <button v-if="!giftOpen" type="button" class="inline-flex items-center text-sm font-medium text-brand-text hover:underline touch:min-h-[44px]" data-cy="booking-gift-open" @click="giftOpen = true">{{ say({ es: 'Tengo un bono regalo', en: 'I have a gift voucher', fr: 'J’ai un bon cadeau' }) }}</button>
+                <button v-if="!giftOpen" type="button" class="inline-flex items-center text-sm font-normal text-brand-text hover:underline touch:min-h-[44px]" data-cy="booking-gift-open" @click="giftOpen = true">{{ say({ es: 'Tengo un bono regalo', en: 'I have a gift voucher', fr: 'J’ai un bon cadeau' }) }}</button>
                 <template v-else>
                   <label for="gift-code" :class="LABEL_CLASS">{{ say({ es: 'Código del bono regalo', en: 'Gift voucher code', fr: 'Code du bon cadeau' }) }}</label>
                   <div class="mt-1 flex max-w-[320px] items-start gap-2">
@@ -1829,7 +1901,7 @@ const LABEL_CLASS = 'block text-sm font-medium text-ink-700'
 
         <!-- Success -->
         <BookingResult v-else-if="phase === 'success'" class="mt-10" :title="t('success_heading', { es: '¡Cita reservada!', en: 'Appointment booked!', fr: 'Rendez-vous réservé !' })" data-cy="booking-success">
-          <p class="font-medium text-ink-900">
+          <p class="font-normal text-ink-900">
             {{ confirmation ? new Date(confirmation.starts_at).toLocaleString(locale, { dateStyle: 'full', timeStyle: 'short', hourCycle: 'h23', timeZone: clinicTimeZone }) : '' }}
           </p>
           <p class="mt-1">{{ teamMember?.full_name }} · {{ clinic?.name }}</p>
@@ -1838,9 +1910,9 @@ const LABEL_CLASS = 'block text-sm font-medium text-ink-700'
           <div v-if="clinic?.address || clinic?.phone || clinic?.email" class="mt-3 flex flex-col gap-0.5 border-t border-line-divider pt-3" data-cy="booking-clinic-contact">
             <span v-if="clinic?.address" class="whitespace-pre-line">{{ clinic?.address }}</span>
             <span v-if="clinic?.phone || clinic?.email" class="break-words">
-              <a v-if="clinic?.phone" :href="`tel:${(clinic?.phone ?? '').replace(/\s+/g, '')}`" class="font-medium text-brand-text hover:underline">{{ clinic?.phone }}</a>
+              <a v-if="clinic?.phone" :href="`tel:${(clinic?.phone ?? '').replace(/\s+/g, '')}`" class="font-normal text-brand-text hover:underline">{{ clinic?.phone }}</a>
               <template v-if="clinic?.phone && clinic?.email"> · </template>
-              <a v-if="clinic?.email" :href="`mailto:${clinic?.email ?? ''}`" class="font-medium text-brand-text hover:underline">{{ clinic?.email }}</a>
+              <a v-if="clinic?.email" :href="`mailto:${clinic?.email ?? ''}`" class="font-normal text-brand-text hover:underline">{{ clinic?.email }}</a>
             </span>
           </div>
           <p v-if="discountAppliedCents > 0" class="mt-3 text-success-text">{{ say({ es: 'Descuento aplicado', en: 'Discount applied', fr: 'Réduction appliquée' }) }}: {{ formatPrice(discountAppliedCents) }}</p>

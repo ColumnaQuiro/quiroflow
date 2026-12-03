@@ -37,7 +37,9 @@ const periodLabel = computed(() => (month.value ? new Date(`${month.value}-15T12
 // The web capitalises it with CSS; a module title is plain text.
 const periodTitle = computed(() => periodLabel.value.charAt(0).toUpperCase() + periodLabel.value.slice(1))
 
-interface Preview { count: number; iva: { lines: IvaLine[]; total: IvaLine }; byMethod: { method: string; count: number; cents: number }[]; pdfParts: number }
+// visits: what visitas.csv in the ZIP holds (utils/visitsExport). Optional:
+// a store build outlives server releases in both directions.
+interface Preview { count: number; iva: { lines: IvaLine[]; total: IvaLine }; byMethod: { method: string; count: number; cents: number }[]; pdfParts: number; visits?: { attended: number; unmarked: number; missingDniCount: number } }
 const preview = ref<Preview | null>(null)
 const loading = ref(true)
 const error = ref('')
@@ -108,11 +110,11 @@ async function download(part: number | null = null) {
   }
 }
 
-const chip = (on: boolean) => ['flex h-9 shrink-0 items-center rounded-full border px-3.5 text-[13px] font-semibold', on ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700']
+const chip = (on: boolean) => ['flex h-9 shrink-0 items-center rounded-ctl border px-3.5 text-[13px] font-normal', on ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700']
 </script>
 
 <template>
-  <ReportScreen :title="t('Accountant', 'Gestoría')" path="/reports/gestoria" :description="t('Facturas and IVA for the quarter, in one download', 'Facturas e IVA del trimestre, en una descarga')">
+  <ReportScreen :title="t('Accountant', 'Gestoría')" path="/reports/gestoria" :description="t('Facturas, IVA and visits for the quarter, in one download', 'Facturas, IVA y visitas del trimestre, en una descarga')">
     <template #filters>
       <ReportSelect v-model="yearModel" :options="yearOptions" :label="t('Year', 'Año')" data-cy="report-gestoria-year" />
       <button v-for="q in [1, 2, 3, 4]" :key="q" type="button" :class="chip(!month && quarter === q)" :aria-pressed="!month && quarter === q" :data-cy="`report-gestoria-q${q}`" @click="pickQuarter(q)">{{ t('Q', 'T') }}{{ q }}</button>
@@ -126,7 +128,7 @@ const chip = (on: boolean) => ['flex h-9 shrink-0 items-center rounded-full bord
 
     <p v-if="error" class="rounded-card border border-danger-border bg-danger-bg px-3.5 py-3 text-[13.5px] text-danger-text" role="alert">
       {{ error }}
-      <button v-if="!preview" type="button" class="ml-1 font-semibold underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
+      <button v-if="!preview" type="button" class="ml-1 font-normal underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
     </p>
     <div v-if="shareNote" class="flex items-center gap-3 rounded-card border border-line bg-surface px-3.5 py-2.5 text-[13.5px] text-ink-700" role="status" data-cy="report-gestoria-share-note">
       <span class="min-w-0 flex-1">{{ shareNote }}</span>
@@ -134,7 +136,9 @@ const chip = (on: boolean) => ['flex h-9 shrink-0 items-center rounded-full bord
     </div>
 
     <ReportsModule :title="periodTitle" :loading="loading" skeleton="list" :rows="4">
-      <p class="text-[12.5px] text-ink-muted" data-cy="report-gestoria-count">{{ preview?.count ?? 0 }} {{ t('facturas', 'facturas') }}</p>
+      <p class="text-[12.5px] text-ink-muted" data-cy="report-gestoria-count">{{ preview?.count ?? 0 }} {{ t('facturas', 'facturas') }}<template v-if="preview?.visits"> · {{ preview.visits.attended }} {{ t('visits', 'visitas') }}</template></p>
+      <p v-if="preview?.visits?.unmarked" class="text-[12.5px] text-warning-text" data-cy="report-gestoria-unmarked">{{ t(`${preview.visits.unmarked} past appointments are still "Booked" and are not in the file. Mark the ones that took place as completed in the calendar.`, `${preview.visits.unmarked} citas pasadas siguen como «Reservada» y no entran en el archivo. Marca como completadas las que se hicieron, desde la agenda.`) }}</p>
+      <p v-if="preview?.visits?.missingDniCount" class="text-[12.5px] text-warning-text">{{ t(`${preview.visits.missingDniCount} patients seen in this period have no DNI/NIE on their record; their rows will have it blank.`, `${preview.visits.missingDniCount} pacientes atendidos en este periodo no tienen DNI/NIE en su ficha; sus filas saldrán sin él.`) }}</p>
       <p v-if="!preview?.iva.lines.length" class="py-4 text-center text-[13.5px] text-ink-faint">{{ t('No facturas in this period.', 'No hay facturas en este periodo.') }}</p>
       <ul v-else class="mt-1" data-cy="report-gestoria-iva">
         <ReportRow
@@ -151,7 +155,7 @@ const chip = (on: boolean) => ['flex h-9 shrink-0 items-center rounded-full bord
           :subtitle="`${preview.iva.total.count} factura(s) · ${t('Base', 'Base imponible')} ${formatEur(preview.iva.total.baseCents)}`"
           :value="formatEur(preview.iva.total.totalCents)"
           :value-note="`${t('IVA', 'Cuota IVA')} ${formatEur(preview.iva.total.cuotaCents)}`"
-          class="font-semibold"
+          class="font-normal"
           data-cy="report-gestoria-iva-total"
         />
       </ul>
@@ -165,9 +169,9 @@ const chip = (on: boolean) => ['flex h-9 shrink-0 items-center rounded-full bord
     </ReportsModule>
 
     <section class="flex flex-col gap-2.5 rounded-card border border-line bg-surface px-4 py-3.5">
-      <h2 class="text-[14.5px] font-bold text-ink-900">{{ t('Download for the accountant', 'Descargar para la gestoría') }}</h2>
-      <p class="text-[13px] text-ink-muted">{{ t('A ZIP with the facturas book (libro registro de facturas expedidas), the IVA summary and the payments, as CSV files that open in Excel; and, if they want them, the facturas themselves as PDF.', 'Un ZIP con el libro registro de facturas expedidas, el resumen de IVA y los cobros, en CSV que se abren en Excel; y, si las quieren, las facturas en PDF.') }}</p>
-      <AppButton variant="primary" :disabled="downloading !== null || !preview?.count" data-cy="report-gestoria-download" @click="download()">{{ downloading === 'book' ? t('Preparing…', 'Preparando…') : t('Download ZIP', 'Descargar ZIP') }}</AppButton>
+      <h2 class="text-[14.5px] font-semibold text-ink-900">{{ t('Download for the accountant', 'Descargar para la gestoría') }}</h2>
+      <p class="text-[13px] text-ink-muted">{{ t('A ZIP with the facturas book (libro registro de facturas expedidas), the IVA summary, the payments and the visits, as CSV files that open in Excel; and, if they want them, the facturas themselves as PDF.', 'Un ZIP con el libro registro de facturas expedidas, el resumen de IVA, los cobros y las visitas, en CSV que se abren en Excel; y, si las quieren, las facturas en PDF.') }}</p>
+      <AppButton variant="primary" :disabled="downloading !== null || (!preview?.count && !preview?.visits?.attended)" data-cy="report-gestoria-download" @click="download()">{{ downloading === 'book' ? t('Preparing…', 'Preparando…') : t('Download ZIP', 'Descargar ZIP') }}</AppButton>
       <div v-if="preview?.pdfParts" class="flex flex-col gap-2 border-t border-line-divider pt-2.5">
         <span class="text-[13px] text-ink-700">{{ t('The facturas as PDF', 'Las facturas en PDF') }}<template v-if="preview.pdfParts > 1"> · {{ t(`in ${preview.pdfParts} parts`, `en ${preview.pdfParts} partes`) }}</template></span>
         <div class="grid grid-cols-2 gap-2">

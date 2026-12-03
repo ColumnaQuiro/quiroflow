@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { OUTCOMES, STOP_REASONS, say } from '~/utils/automationCatalog'
+import { runEventDetailText } from '~/utils/automationFallback'
 import { stepTitle } from '~/utils/automationDescribe'
 import { FIELD } from '~/utils/automationUi'
 import { serverMessage } from '~/utils/serverMessage'
@@ -207,6 +208,10 @@ function stepNote(id: string, j: StepJourney): string {
   }
   if (j.state === 'skipped') return t('Skipped', 'Saltado')
   const last = j.messages[j.messages.length - 1]
+  // A WhatsApp step that could not go by WhatsApp and sent its email instead.
+  if (last && step?.action_type === 'whatsapp_template' && last.channel === 'email') {
+    return last.status === 'dry_run' ? t('Recorded by email (no WhatsApp, test mode)', 'Registrado por email (sin WhatsApp, modo prueba)') : t(`Sent by email (no WhatsApp) ${when(last.at)}`, `Enviado por email (sin WhatsApp) ${when(last.at)}`)
+  }
   if (last) return messageNote(last)
   if (j.outlet === 'yes') return t('Went: Yes', 'Fue por: Sí')
   if (j.outlet === 'no') return t('Went: No', 'Fue por: No')
@@ -257,7 +262,7 @@ const inboxLink = computed(() => {
           v-for="x in TABS"
           :key="x.key"
           type="button"
-          class="h-8 rounded-pill border px-3 text-[12.5px] font-semibold touch:h-11"
+          class="h-8 rounded-ctl border px-3 text-[12.5px] font-normal touch:h-11"
           :class="tab === x.key ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line bg-surface text-ink-700 hover:bg-surface-subtle'"
           :aria-pressed="tab === x.key"
           :data-test="`people-tab-${x.key}`"
@@ -285,7 +290,7 @@ const inboxLink = computed(() => {
         <div v-else class="overflow-x-auto">
           <table class="w-full text-[13px]">
             <thead>
-              <tr class="border-b border-line-divider text-left text-[11px] font-bold uppercase tracking-[.06em] text-ink-faint">
+              <tr class="border-b border-line-divider text-left text-[11px] font-semibold uppercase tracking-[.06em] text-ink-faint">
                 <th class="px-4 py-2.5">{{ t('Person', 'Persona') }}</th>
                 <th class="px-2 py-2.5">{{ t('Where they are', 'Dónde está') }}</th>
                 <th class="hidden px-2 py-2.5 md:table-cell">{{ t('Since', 'Desde') }}</th>
@@ -304,9 +309,9 @@ const inboxLink = computed(() => {
               >
                 <td class="px-4 py-2.5">
                   <span class="flex items-center gap-2.5">
-                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-tint text-[11.5px] font-bold text-brand-text">{{ initials(r.subject.name) }}</span>
-                    <span class="whitespace-nowrap font-semibold text-ink-900">{{ r.subject.name }}</span>
-                    <span v-if="r.subject.kind === 'lead'" class="rounded-pill bg-chip-bg px-1.5 text-[11px] font-semibold text-chip-text">Lead</span>
+                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-tint text-[11.5px] font-semibold text-brand-text">{{ initials(r.subject.name) }}</span>
+                    <span class="whitespace-nowrap font-normal text-ink-900">{{ r.subject.name }}</span>
+                    <span v-if="r.subject.kind === 'lead'" class="rounded-pill bg-chip-bg px-1.5 text-[11px] font-normal text-chip-text">Lead</span>
                   </span>
                 </td>
                 <td class="px-2 py-2.5 text-ink-700">{{ r.status === 'running' || r.status === 'failed' ? whereLabel(r) : '—' }}</td>
@@ -327,19 +332,19 @@ const inboxLink = computed(() => {
 
   <div v-else class="flex min-h-0 flex-1 flex-col" :aria-label="t('Their journey', 'Su recorrido')" data-test="run-detail">
     <div class="flex flex-wrap items-center gap-3 border-b border-line bg-surface px-4 py-3 sm:px-6">
-      <button type="button" class="flex h-9 items-center gap-1.5 rounded-ctl border border-line-control bg-surface px-3 text-[13px] font-semibold text-ink-700 hover:bg-surface-subtle touch:h-11" data-test="people-back" @click="close">
+      <button type="button" class="flex h-9 items-center gap-1.5 rounded-ctl border border-line-control bg-surface px-3 text-[13px] font-normal text-ink-700 hover:bg-surface-subtle touch:h-11" data-test="people-back" @click="close">
         <svg width="7" height="11" viewBox="0 0 8 13" fill="none" aria-hidden="true"><path d="M7 1L1 6.5L7 12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
         {{ t('People', 'Personas') }}
       </button>
       <template v-if="detail">
-        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-tint text-[12px] font-bold text-brand-text">{{ initials(detail.run.subject.name) }}</span>
+        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-tint text-[12px] font-semibold text-brand-text">{{ initials(detail.run.subject.name) }}</span>
         <div class="flex min-w-0 flex-col">
-          <NuxtLink :to="personLink(detail.run.subject)" class="truncate text-[15px] font-bold text-ink-900 hover:underline">{{ detail.run.subject.name }}</NuxtLink>
+          <NuxtLink :to="personLink(detail.run.subject)" class="truncate text-[15px] font-semibold text-ink-900 hover:underline">{{ detail.run.subject.name }}</NuxtLink>
           <span class="truncate text-[12px] text-ink-muted">{{ detail.run.subject.kind === 'lead' ? 'Lead' : t('Patient', 'Paciente') }}<template v-if="detail.run.subject.contact"> · {{ detail.run.subject.contact }}</template> · {{ t(`entered ${when(detail.run.startedAt)}`, `entró el ${when(detail.run.startedAt)}`) }}</span>
         </div>
         <UiPill :tone="statusTone(detail.run)" data-test="run-status">{{ statusLabel(detail.run) }}</UiPill>
         <span class="flex-1" />
-        <NuxtLink v-if="inboxLink" :to="inboxLink" class="flex h-9 items-center rounded-ctl px-3 text-[13px] font-semibold text-brand-text hover:bg-brand-tint touch:h-11" data-test="run-inbox">{{ t('Open in Inbox', 'Ver en la Bandeja') }}</NuxtLink>
+        <NuxtLink v-if="inboxLink" :to="inboxLink" class="flex h-9 items-center rounded-ctl px-3 text-[13px] font-normal text-brand-text hover:bg-brand-tint touch:h-11" data-test="run-inbox">{{ t('Open in Inbox', 'Ver en la Bandeja') }}</NuxtLink>
         <template v-if="live">
           <UiBtn v-if="detail.run.status === 'failed'" variant="primary" :disabled="!!acting" data-test="run-retry" @click="act('retry')">{{ acting === 'retry' ? t('Retrying…', 'Reintentando…') : t('Retry this step', 'Reintentar este paso') }}</UiBtn>
           <UiBtn :disabled="!!acting" data-test="run-skip" @click="act('skip')">{{ t('Skip to the next', 'Saltar al siguiente') }}</UiBtn>
@@ -367,13 +372,13 @@ const inboxLink = computed(() => {
 
         <aside class="flex min-h-0 flex-col overflow-y-auto border-l border-line bg-surface" data-test="journey-step">
           <div v-if="pickedStep === 'trigger'" class="flex flex-col gap-1 border-b border-line-divider px-5 py-4">
-            <span class="text-[11px] font-bold uppercase tracking-[.06em] text-ink-faint">{{ t('Trigger', 'Disparador') }}</span>
+            <span class="text-[11px] font-semibold uppercase tracking-[.06em] text-ink-faint">{{ t('Trigger', 'Disparador') }}</span>
             <strong class="text-[15px] text-ink-900">{{ t(`Entered ${when(detail.run.startedAt)}`, `Entró el ${when(detail.run.startedAt)}`) }}</strong>
           </div>
           <div v-else-if="picked" class="flex flex-col gap-3 border-b border-line-divider px-5 py-4">
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
-                <span class="text-[11px] font-bold uppercase tracking-[.06em] text-ink-faint">{{ t('Step', 'Paso') }}</span>
+                <span class="text-[11px] font-semibold uppercase tracking-[.06em] text-ink-faint">{{ t('Step', 'Paso') }}</span>
                 <strong class="block text-[15px] leading-snug text-ink-900">{{ picked.step ? stepTitle(t, picked.step, b.lookup.value) : '—' }}</strong>
               </div>
               <UiPill v-if="picked.j" :tone="STATE_TONE[picked.j.state]" data-test="journey-step-state">{{ STATE_LABEL[picked.j.state] }}</UiPill>
@@ -404,7 +409,7 @@ const inboxLink = computed(() => {
             <ol v-if="picked.j?.events.length" class="flex flex-col gap-1.5 border-t border-line-divider pt-3">
               <li v-for="e in picked.j.events" :key="e.id" class="text-[12.5px] leading-snug" :class="e.outcome === 'failed' ? 'text-danger-text' : 'text-ink-700'">
                 <strong>{{ when(e.at) }}</strong> · {{ say(t, OUTCOMES[e.outcome] ?? [e.outcome, e.outcome]) }}
-                <span v-if="e.detail" class="block text-[11.5px] text-ink-muted [overflow-wrap:anywhere]">{{ e.detail }}</span>
+                <span v-if="e.detail" class="block text-[11.5px] text-ink-muted [overflow-wrap:anywhere]">{{ runEventDetailText(t, e.detail) }}</span>
                 <span v-if="e.actor" class="block text-[11.5px] text-ink-muted">{{ t(`by ${e.actor}`, `por ${e.actor}`) }}</span>
               </li>
             </ol>
@@ -416,13 +421,13 @@ const inboxLink = computed(() => {
           </div>
 
           <details class="px-5 py-4" open>
-            <summary class="cursor-pointer text-[12.5px] font-bold uppercase tracking-[.06em] text-ink-faint">{{ t('Whole journey', 'Todo el recorrido') }}</summary>
+            <summary class="cursor-pointer text-[12.5px] font-semibold uppercase tracking-[.06em] text-ink-faint">{{ t('Whole journey', 'Todo el recorrido') }}</summary>
             <ol class="mt-3 flex flex-col gap-2" data-test="run-events">
               <li v-for="e in detail.events" :key="e.id" class="text-[12.5px] leading-snug" :class="e.outcome === 'failed' ? 'text-danger-text' : 'text-ink-700'" :data-test="`run-event-${e.outcome}`">
                 <strong>{{ when(e.at) }}</strong> ·
                 {{ e.stepLabel ?? say(t, OUTCOMES[e.outcome] ?? [e.outcome, e.outcome]) }}
                 <span v-if="e.stepLabel" class="text-ink-muted"> · {{ say(t, OUTCOMES[e.outcome] ?? [e.outcome, e.outcome]) }}</span>
-                <span v-if="e.detail" class="block text-[11.5px] text-ink-muted [overflow-wrap:anywhere]">{{ e.detail }}</span>
+                <span v-if="e.detail" class="block text-[11.5px] text-ink-muted [overflow-wrap:anywhere]">{{ runEventDetailText(t, e.detail) }}</span>
                 <span v-if="e.actor" class="block text-[11.5px] text-ink-muted">{{ t(`by ${e.actor}`, `por ${e.actor}`) }}</span>
               </li>
             </ol>

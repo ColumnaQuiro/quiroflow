@@ -227,11 +227,15 @@ export function useSetupChecklist() {
       done: facts.onlineBooking,
       skippable: true,
       title: t('Online booking', 'Reserva online'),
+      // Done only once a patient could actually book: booking switched on, a
+      // practitioner with hours (theirs or the clinic's) and a type offered
+      // online -- setup_checklist() checks all three, so say what it needs.
       body: t(
-        'A page where patients book themselves, only in the slots and types you allow.',
-        'Una página donde los pacientes reservan solos, solo en los huecos y tipos que tú permitas.',
+        'A page where patients book themselves, only in the slots and types you allow. It needs opening hours and an appointment type offered online.',
+        'Una página donde los pacientes reservan solos, solo en los huecos y tipos que tú permitas. Necesita un horario de apertura y un tipo de cita que se reserve online.',
       ),
       action: { label: t('Set it up', 'Configurar'), to: '/settings/online-booking' },
+      alternative: { label: t('Opening hours', 'Horario de apertura'), to: '/settings/clinics' },
     },
     {
       key: 'fiscal',

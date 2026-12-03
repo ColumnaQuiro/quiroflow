@@ -37,7 +37,7 @@ const tabs = computed(() => [
         role="tab"
         :aria-selected="tab === tb.key"
         :data-cy="`staff-tab-${tb.key}`"
-        class="-mb-px flex h-12 shrink-0 items-center border-b-2 px-3 text-[14px] font-semibold"
+        class="-mb-px flex h-12 shrink-0 items-center border-b-2 px-3 text-[14px] font-normal"
         :class="tab === tb.key ? 'border-brand text-ink-900' : 'border-transparent text-ink-muted hover:text-ink-700'"
         @click="tab = tb.key"
       >

@@ -77,7 +77,7 @@ onUnmounted(() => document.removeEventListener('click', onClickOutside))
           class="h-7 min-w-0 flex-1 rounded-ctlSm border border-line-control bg-surface px-2 text-[12.5px] text-ink-700 placeholder:text-ink-faint focus:border-brand focus:outline-none"
           @keydown.enter.prevent="submitNewLabel"
         />
-        <button type="button" class="shrink-0 text-[12px] font-medium text-brand-text hover:text-brand-hover disabled:opacity-40" :disabled="!newName.trim()" @click="submitNewLabel">
+        <button type="button" class="shrink-0 text-[12px] font-normal text-brand-text hover:text-brand-hover disabled:opacity-40" :disabled="!newName.trim()" @click="submitNewLabel">
           {{ t('Add', 'Añadir') }}
         </button>
       </div>

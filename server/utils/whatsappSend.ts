@@ -108,6 +108,14 @@ export async function sendWhatsAppMedia(
   return metaSend(account, { to, type: mediaType, [mediaType]: mediaObj })
 }
 
+/**
+ * A file by link rather than by uploaded id: what a private Storage file
+ * goes out as, through a short-lived signed URL (Meta fetches it at send).
+ */
+export async function sendWhatsAppMediaLink(account: WhatsAppAccount, to: string, mediaType: MediaKind, link: string) {
+  return metaSend(account, { to, type: mediaType, [mediaType]: { link } })
+}
+
 // Meta's media upload is strict about the Content-Type matching exactly
 // one of its documented values -- notably, a codec parameter (as
 // MediaRecorder reports it, e.g. "audio/mp4; codecs=mp4a.40.2") makes Meta
@@ -125,7 +133,9 @@ function normalizeMimeTypeForMeta(mimeType: string): string {
 export async function uploadMediaToMeta(account: WhatsAppAccount, fileBuffer: Buffer, mimeType: string, filename: string): Promise<string> {
   const form = new FormData()
   form.append('messaging_product', 'whatsapp')
-  form.append('file', new Blob([fileBuffer], { type: normalizeMimeTypeForMeta(mimeType) }), filename)
+  // TypeScript 5.9 reads a Buffer as possibly SharedArrayBuffer-backed, which
+  // is not a BlobPart; Node never makes one that way.
+  form.append('file', new Blob([fileBuffer as Buffer<ArrayBuffer>], { type: normalizeMimeTypeForMeta(mimeType) }), filename)
   const response = await $fetch<{ id: string }>(`${graphBase()}/${account.whatsapp_phone_number_id}/media`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${account.whatsapp_access_token}` },

@@ -91,15 +91,37 @@ describe('Every time of the day, for staff', () => {
     // A visit 10:00-11:00 on Monday 5 Oct.
     const busy = [{ starts_at: '2026-10-05T08:00:00Z', ends_at: '2026-10-05T09:00:00Z' }]
     const times = label(staffDayTimes({ ...base, date: '2026-10-05', busy, latest: '13:00' }))
-    expect(times).toEqual(['08:00 closed', '09:00 free', '10:00 busy', '11:00 free', '12:00 closed'])
-    // The free ones are exactly what a patient would be offered.
+    expect(times).toEqual(['08:00 closed', '08:30 closed', '09:00 free', '09:30 busy', '10:00 busy', '10:30 busy', '11:00 free', '11:30 closed', '12:00 closed'])
+    // Every time a patient would be offered is free here too.
     const free = staffDayTimes({ ...base, date: '2026-10-05', busy }).filter((x) => x.state === 'free').map((x) => x.at.toISOString())
-    expect(free).toEqual(bookingSlotsForDay({ ...base, date: '2026-10-05', busy }).map((d) => d.toISOString()))
+    for (const d of bookingSlotsForDay({ ...base, date: '2026-10-05', busy })) expect(free).toContain(d.toISOString())
+  })
+
+  it('offers the half hour a cancellation leaves, not only the hour', () => {
+    // Hours 15:00-20:00 on Monday 30 Nov 2026; a 60-minute visit; the next one
+    // at 16:30. Stepped by the hour from 15:00, 15:30 was never on the list.
+    const afternoons = { ...weekdays, mon: [['15:00', '20:00']] as [string, string][] }
+    const busy = [{ starts_at: '2026-11-30T15:30:00Z', ends_at: '2026-11-30T16:00:00Z' }]
+    const times = label(staffDayTimes({ ...base, clinicHours: afternoons, date: '2026-11-30', busy }))
+    expect(times).toContain('15:30 free')
+    expect(times).toContain('16:00 busy')
+  })
+
+  it('steps a short visit by its own length', () => {
+    const times = staffDayTimes({ ...base, durationMinutes: 15, date: '2026-10-05' })
+    expect(label(times).filter((x) => x.endsWith('free')).slice(0, 4)).toEqual(['09:00 free', '09:15 free', '09:30 free', '09:45 free'])
+  })
+
+  it('starts on time when the hours open off the grid', () => {
+    const split = { ...weekdays, mon: [['09:00', '12:00'], ['16:15', '18:00']] as [string, string][] }
+    const free = label(staffDayTimes({ ...base, clinicHours: split, date: '2026-10-05' })).filter((x) => x.endsWith('free'))
+    expect(free).toContain('16:15 free')
+    expect(free).toContain('16:45 free')
   })
 
   it('lists a day nobody works, all of it outside the hours', () => {
     const times = staffDayTimes({ ...base, date: '2026-10-06', latest: '11:00' })
-    expect(label(times)).toEqual(['08:00 closed', '09:00 closed', '10:00 closed'])
+    expect(label(times)).toEqual(['08:00 closed', '08:30 closed', '09:00 closed', '09:30 closed', '10:00 closed'])
   })
 
   it('adds a start off the grid, marked by the same rule', () => {
@@ -111,6 +133,7 @@ describe('Every time of the day, for staff', () => {
   it('leaves out times already past', () => {
     const notBefore = new Date(wallClockToUtc('2026-10-05', '10:30', 'Europe/Madrid'))
     expect(label(staffDayTimes({ ...base, date: '2026-10-05', notBefore, latest: '12:00' }))).toEqual(['11:00 free'])
+    expect(label(staffDayTimes({ ...base, date: '2026-10-05', notBefore, latest: '12:30' }))).toEqual(['11:00 free', '11:30 closed'])
   })
 })
 

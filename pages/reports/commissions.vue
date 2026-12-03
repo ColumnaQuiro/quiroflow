@@ -68,10 +68,10 @@ function csvEscape(v: string) {
 }
 function exportCsv() {
   const euros = (c: number) => (c / 100).toFixed(2)
-  const header = [t('Person', 'Persona'), t('Visits', 'Visitas'), t('New patients', 'Pacientes nuevos'), t('Payments attributed', 'Cobros atribuidos'), t('Sales', 'Ventas'), ...Object.values(LINE).map(([en, es]) => t(en, es)), t('Total', 'Total')]
+  const header = [t('Person', 'Persona'), t('Visits', 'Visitas'), t('Sessions value', 'Valor sesiones'), t('New patients', 'Pacientes nuevos'), t('Payments attributed', 'Cobros atribuidos'), t('Sales', 'Ventas'), ...Object.values(LINE).map(([en, es]) => t(en, es)), t('Total', 'Total')]
   const lines = rows.value.map((r) => {
     const part = (k: string) => euros(r.pay?.lines.find((l) => l.key === k)?.cents ?? 0)
-    return [r.member.full_name, String(r.facts.visits), String(r.facts.newPatients), euros(r.facts.paymentsCents), euros(r.facts.salesCents), ...Object.keys(LINE).map(part), euros(r.pay?.totalCents ?? 0)]
+    return [r.member.full_name, String(r.facts.visits), euros(r.facts.sessionValueCents), String(r.facts.newPatients), euros(r.facts.paymentsCents), euros(r.facts.salesCents), ...Object.keys(LINE).map(part), euros(r.pay?.totalCents ?? 0)]
   })
   const csv = [header, ...lines].map((cols) => cols.map(csvEscape).join(',')).join('\n')
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }))
@@ -81,8 +81,8 @@ function exportCsv() {
   a.click()
   URL.revokeObjectURL(url)
 }
-const th = 'px-3 py-2 text-left text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted2'
-const td = 'px-3 py-2.5 font-mono text-[13px] text-ink-800'
+const th = 'px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2'
+const td = 'px-3 py-2.5 tabular-nums text-[13px] text-ink-800'
 </script>
 
 <template>
@@ -98,7 +98,7 @@ const td = 'px-3 py-2.5 font-mono text-[13px] text-ink-800'
       <div class="flex flex-wrap items-center gap-3">
         <input v-model="month" type="month" class="h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-900 touch:h-11" :aria-label="t('Month', 'Mes')" data-cy="commissions-month" />
         <span class="text-[13px] text-ink-muted">{{ monthLabel }}</span>
-        <span class="ml-auto text-[13px] text-ink-700">{{ t('Total', 'Total') }}: <strong class="font-mono text-[15px] text-ink-900" data-cy="commissions-total">{{ formatEur(totalCents) }}</strong></span>
+        <span class="ml-auto text-[13px] text-ink-700">{{ t('Total', 'Total') }}: <strong class="tabular-nums text-[15px] text-ink-900" data-cy="commissions-total">{{ formatEur(totalCents) }}</strong></span>
       </div>
 
       <div class="mt-4 overflow-x-auto rounded-card border border-line bg-surface shadow-card">
@@ -108,6 +108,7 @@ const td = 'px-3 py-2.5 font-mono text-[13px] text-ink-800'
             <tr>
               <th :class="th">{{ t('Person', 'Persona') }}</th>
               <th :class="th">{{ t('Visits', 'Visitas') }}</th>
+              <th :class="th" :title="t('What those visits were worth: the bono session\'s share of its bono, else the visit\'s invoice', 'Lo que valían esas visitas: la parte de su bono si gastaron una sesión, si no su factura')">{{ t('Sessions value', 'Valor sesiones') }}</th>
               <th :class="th">{{ t('New', 'Nuevos') }}</th>
               <th :class="th">{{ t('Payments', 'Cobros') }}</th>
               <th :class="th">{{ t('Sales', 'Ventas') }}</th>
@@ -118,25 +119,26 @@ const td = 'px-3 py-2.5 font-mono text-[13px] text-ink-800'
           <tbody class="divide-y divide-line-divider">
             <template v-for="r in rows" :key="r.member.id">
               <tr class="cursor-pointer hover:bg-surface-subtle" data-cy="commissions-row" @click="open = open === r.member.id ? null : r.member.id">
-                <td class="px-3 py-2.5 text-[13.5px] font-medium text-ink-900">{{ r.member.full_name }}</td>
+                <td class="px-3 py-2.5 text-[13.5px] font-normal text-ink-900">{{ r.member.full_name }}</td>
                 <td :class="td">{{ r.facts.visits }}</td>
+                <td :class="td" data-cy="commissions-session-value">{{ formatEur(r.facts.sessionValueCents) }}</td>
                 <td :class="td">{{ r.facts.newPatients }}</td>
                 <td :class="td">{{ formatEur(r.facts.paymentsCents) }}</td>
                 <td :class="td">{{ formatEur(r.facts.salesCents) }}</td>
-                <td class="px-3 py-2.5 font-mono text-[14px] font-semibold text-ink-900" data-cy="commissions-earned">
+                <td class="px-3 py-2.5 tabular-nums text-[14px] font-normal text-ink-900" data-cy="commissions-earned">
                   <template v-if="r.pay">{{ formatEur(r.pay.totalCents) }}</template>
                   <span v-else class="font-sans text-[12.5px] font-normal text-ink-faint">{{ t('No pay plan', 'Sin retribución') }}</span>
                 </td>
                 <td class="px-3 py-2.5 text-right">
-                  <button type="button" class="inline-flex h-8 items-center whitespace-nowrap rounded-ctl px-2 text-[12.5px] font-medium text-brand-text hover:bg-brand-tint touch:h-11" data-cy="commissions-edit" @click.stop="editing = { id: r.member.id, name: r.member.full_name, plan: r.plan }">{{ r.plan ? t('Edit plan', 'Editar') : t('Set up', 'Configurar') }}</button>
+                  <button type="button" class="inline-flex h-8 items-center whitespace-nowrap rounded-ctl px-2 text-[12.5px] font-normal text-brand-text hover:bg-brand-tint touch:h-11" data-cy="commissions-edit" @click.stop="editing = { id: r.member.id, name: r.member.full_name, plan: r.plan }">{{ r.plan ? t('Edit plan', 'Editar') : t('Set up', 'Configurar') }}</button>
                 </td>
               </tr>
               <tr v-if="open === r.member.id && r.pay" class="bg-surface-subtle/60" data-cy="commissions-detail">
-                <td colspan="7" class="px-5 py-3">
+                <td colspan="8" class="px-5 py-3">
                   <ul class="flex flex-col gap-1">
                     <li v-for="l in r.pay.lines" :key="l.key" class="flex justify-between gap-4 text-[13px] text-ink-700">
                       <span>{{ t(LINE[l.key]![0], LINE[l.key]![1]) }}<span v-if="l.detail" class="ml-2 text-ink-faint">{{ l.detail }}</span></span>
-                      <span class="font-mono">{{ formatEur(l.cents) }}</span>
+                      <span class="tabular-nums">{{ formatEur(l.cents) }}</span>
                     </li>
                   </ul>
                 </td>

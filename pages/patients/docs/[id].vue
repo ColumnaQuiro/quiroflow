@@ -89,7 +89,7 @@ const meta = computed(() => {
       <NuxtLink
         v-if="doc"
         :to="`/patients/${doc.patient_id}?tab=attachments`"
-        class="inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] font-medium text-ink-500 outline-none hover:border-line-controlHover focus-visible:shadow-focus touch:h-11"
+        class="inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] font-normal text-ink-500 outline-none hover:border-line-controlHover focus-visible:shadow-focus touch:h-11"
       >
         <UiChevron />{{ t('Patient record', 'Ficha del paciente') }}
       </NuxtLink>

@@ -77,10 +77,12 @@ describe('Automation canvas', () => {
 
   it('builds a flow with two paths, and the engine walks the one each person qualifies for', () => {
     cy.visit('/automations/new')
-    cy.get('[data-test="node-trigger"]').should('be.visible')
     cy.get('[data-test="automation-name"]').clear().type('Seguimiento VIP')
+    cy.get('[data-test="stage-when"]').click()
     cy.get('[data-test="trigger-subject"]').should('have.value', 'appointment')
     cy.get('[data-test="trigger-moment"]').should('have.value', 'completed')
+    cy.get('[data-test="stage-flow"]').click()
+    cy.get('[data-test="node-trigger"]').should('be.visible')
 
     add('[data-test="insert-root-root-0"]', 'whatsapp_template')
     cy.get('[data-test="template-select"]').select('primera::es')
@@ -170,6 +172,57 @@ describe('Automation canvas', () => {
     })
   })
 
+  it('branches on a group send\'s conditions, asked of the patient who reaches it', () => {
+    cy.visit('/automations/new')
+    cy.get('[data-test="automation-name"]').clear().type('Rama por condiciones')
+    cy.get('[data-test="stage-flow"]').click()
+    add('[data-test="insert-root-root-0"]', 'branch')
+    cy.get('[data-test="condition-add"]').click()
+    cy.get('[data-test="condition-0"] [data-test="condition-field"]').select('patient_rules')
+    // The group-send editor, inside the row: tagged vip, and never tagged baja.
+    cy.get('[data-test="branch-cond-0-add-all"]').select('tags')
+    cy.get('[data-test="branch-cond-0-all-0"] [data-test="cond-op"]').select('contains')
+    cy.get('[data-test="branch-cond-0-all-0"] [data-test="cond-value"]').type('vip')
+    cy.get('[data-test="branch-cond-0-add-never"]').select('tags')
+    cy.get('[data-test="branch-cond-0-never-0"] [data-test="cond-op"]').select('contains')
+    cy.get('[data-test="branch-cond-0-never-0"] [data-test="cond-value"]').type('baja')
+    add('[data-test^="insert-"][data-test$="-yes-0"]', 'whatsapp_template')
+    cy.get('[data-test="template-select"]').select('primera::es')
+    add('[data-test^="insert-"][data-test$="-no-0"]', 'whatsapp_template')
+    cy.get('[data-test="template-select"]').select('segunda::es')
+
+    cy.get('[data-test="tab-settings"]').click()
+    cy.get('[data-test="dry-run-toggle"]').click()
+    cy.get('[data-test="tab-flow"]').click()
+    autoSaved()
+    cy.location('pathname').should('match', /^\/automations\/[0-9a-f-]{36}$/)
+    cy.get('[data-test="automation-enabled"]').click()
+    cy.get('[data-cy="confirm-dialog-confirm"]').click()
+    cy.get('[data-test="automation-enabled"]').should('have.attr', 'aria-checked', 'true')
+
+    cy.location('pathname').then((path) => {
+      const ruleId = path.split('/').pop()!
+      cy.task<Step[]>('auto:actionsForRule', { ruleId }).then((steps) => {
+        const branch = steps.find((s) => s.action_type === 'branch')!
+        expect(branch.config.conditions).to.deep.eq([
+          {
+            field: 'patient_rules',
+            op: 'is_true',
+            value: { all: [{ field: 'tags', op: 'contains', value: 'vip' }], any_of: [], never: [{ field: 'tags', op: 'contains', value: 'baja' }] },
+          },
+        ])
+      })
+      patient({ tags: ['Cliente VIP'] }).then((vip) => {
+        patient({ tags: ['vip', 'baja'] }).then((left) => {
+          complete(vip.id)
+          complete(left.id)
+          templates(vip.id).should('deep.eq', ['primera'])
+          templates(left.id).should('deep.eq', ['segunda'])
+        })
+      })
+    })
+  })
+
   it('waits for a form and branches on one of its answers', () => {
     const fields = [
       { id: 'q-how', type: 'choice', label: '¿Cómo te encuentras?', options: ['Mejor', 'Igual'] },
@@ -177,6 +230,7 @@ describe('Automation canvas', () => {
     ]
     cy.task<{ id: string }>('db:createDocTemplate', { accountId: account.accountId, title: 'Revisión quiropráctica', fields }).then((form) => {
       cy.visit('/automations/new')
+      cy.get('[data-test="stage-flow"]').click()
       cy.get('[data-test="node-trigger"]').should('be.visible')
       cy.get('[data-test="automation-name"]').clear().type('Reseña tras la revisión')
 

@@ -5,7 +5,7 @@ const user = useSupabaseUser()
 watch(user, (u) => { if (!u) navigateTo('/login') }, { immediate: true })
 
 const t = useT()
-const { patient, teamMember, twoFactor, loading, reload } = useIdentity()
+const { patient, teamMember, twoFactor, loading, claimError, reload } = useIdentity()
 
 // The patient tabs belong to a signed-in patient. While identity loads, while
 // the authenticator code is still owed, or for an account linked to nothing,
@@ -79,17 +79,34 @@ async function signOut() {
       <div class="mt-5">
         <AuthTwoFactorCode v-if="twoFactor === 'verify'" @verified="reload" />
         <AuthTwoFactorEnroll v-else required @enabled="reload" />
-        <button type="button" class="mt-6 text-[13.5px] font-medium text-ink-muted" @click="signOut">{{ t('Sign out', 'Cerrar sesión') }}</button>
+        <button type="button" class="mt-6 text-[13.5px] font-normal text-ink-muted" @click="signOut">{{ t('Sign out', 'Cerrar sesión') }}</button>
       </div>
     </template>
 
   </OnboardingLayout>
 
-  <div v-else-if="!patient && !teamMember" class="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-6 py-16 text-center">
+  <!-- Signed in, but claim_patient_profile() found no record to link: the
+       clinic has a different email on the record, or none, or the same one
+       on several. It used to say only "not linked yet", which reached the
+       front desk as "account not created" -- so it names the email it
+       looked for and what the clinic has to do, and lets them retry once
+       the clinic has. -->
+  <div v-else-if="!patient && !teamMember" class="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-6 py-16 text-center" data-cy="account-unlinked">
+    <h1 class="text-[17px] font-semibold text-ink-900">
+      {{ claimError === 'shared' ? t('Your clinic needs to link your account', 'Tu clínica tiene que vincular tu cuenta') : t("We couldn't find your patient record", 'No encontramos tu ficha de paciente') }}
+    </h1>
     <p class="max-w-xs text-sm text-ink-muted">
-      {{ t("This account isn't linked to a patient or team record yet.", 'Esta cuenta todavía no está vinculada a una ficha de paciente o de equipo.') }}
+      <template v-if="claimError === 'shared'">{{ t(
+        `More than one person at your clinic has ${user?.email ?? 'this email'}, so we cannot tell which record is yours. Ask the clinic to link your account.`,
+        `En tu clínica hay varias personas con ${user?.email ?? 'este correo'}, así que no sabemos cuál es tu ficha. Pide en la clínica que vinculen tu cuenta.`,
+      ) }}</template>
+      <template v-else>{{ t(
+        `Your account is created, but your clinic doesn't have ${user?.email ?? 'this email'} on your record. Ask them to add it, then tap Try again.`,
+        `Tu cuenta está creada, pero tu clínica no tiene ${user?.email ?? 'este correo'} en tu ficha. Pide que lo añadan y pulsa Volver a intentar.`,
+      ) }}</template>
     </p>
-    <AppButton @click="signOut">{{ t('Sign out', 'Cerrar sesión') }}</AppButton>
+    <AppButton @click="reload">{{ t('Try again', 'Volver a intentar') }}</AppButton>
+    <AppButton variant="quiet" @click="signOut">{{ t('Sign out', 'Cerrar sesión') }}</AppButton>
   </div>
 
   <PatientHome v-else-if="patient" :patient-id="patient.id" :patient-first-name="patient.first_name" />

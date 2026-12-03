@@ -451,9 +451,9 @@ await sleep(500)
 // --- titles and captions, drawn by the browser in the app's own typeface
 
 const font = (f) => fs.readFileSync(new URL(`../../public/fonts/${f}`, import.meta.url)).toString('base64')
-const css = `@font-face{font-family:'Instrument Sans';src:url(data:font/woff2;base64,${font('instrument-sans-latin.woff2')}) format('woff2');font-weight:400 700}
-@font-face{font-family:'Instrument Sans';src:url(data:font/woff2;base64,${font('instrument-sans-latin-ext.woff2')}) format('woff2');font-weight:400 700;unicode-range:U+0100-02AF,U+2000-206F}
-*{margin:0;box-sizing:border-box} body{font-family:'Instrument Sans',system-ui,sans-serif;-webkit-font-smoothing:antialiased}`
+const css = `@font-face{font-family:'Inter';src:url(data:font/woff2;base64,${font('inter-latin.woff2')}) format('woff2');font-weight:400 700}
+@font-face{font-family:'Inter';src:url(data:font/woff2;base64,${font('inter-latin-ext.woff2')}) format('woff2');font-weight:400 700;unicode-range:U+0100-02AF,U+2000-206F}
+*{margin:0;box-sizing:border-box} body{font-family:'Inter',system-ui,sans-serif;-webkit-font-smoothing:antialiased}`
 const logo = fs.readFileSync(new URL('../../public/logo/quiroflow-lockup-white.svg', import.meta.url), 'utf8')
 const logoAt = (h) => logo.replace(/ width="\d+" height="\d+"/, ` height="${h}"`)
 const painter = await (await browser.newContext({ viewport: { width: W, height: H } })).newPage()

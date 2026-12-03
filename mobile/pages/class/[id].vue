@@ -92,7 +92,7 @@ async function allOthersCame() {
           <div class="rounded-card border border-line bg-surface px-4 py-3">
             <p class="text-[13.5px] capitalize text-ink-700">{{ when }}</p>
             <p class="text-[13px] text-ink-muted">{{ session.team_members?.full_name }}<template v-if="session.calendar_resources"> · {{ session.calendar_resources.name }}</template></p>
-            <p class="mt-2 inline-flex h-6 items-center rounded-pill bg-brand-tint px-2.5 text-[12px] font-semibold text-brand-text" data-cy="class-screen-places">
+            <p class="mt-2 inline-flex h-6 items-center rounded-pill bg-brand-tint px-2.5 text-[12px] font-normal text-brand-text" data-cy="class-screen-places">
               {{ t(`${places.length} of ${session.capacity} places`, `${places.length} de ${session.capacity} plazas`) }}
             </p>
             <p v-if="session.cancelled_at" class="mt-2 text-[13px] text-danger-text">{{ t('This class was cancelled.', 'Esta clase se canceló.') }}</p>
@@ -103,10 +103,10 @@ async function allOthersCame() {
           <div class="rounded-card border border-line bg-surface px-4 py-1">
             <p v-if="!places.length" class="py-3 text-[13.5px] text-ink-muted">{{ t('Nobody has a place yet.', 'Todavía no hay nadie apuntado.') }}</p>
             <div v-for="p in places" :key="p.id" class="flex items-center gap-2 border-b border-line-divider py-2.5 last:border-b-0" data-cy="class-screen-place" :data-status="p.status">
-              <NuxtLink :to="`/calendar/${p.id}`" class="min-w-0 flex-1 truncate text-[15px] font-medium text-ink-900">{{ name(p) }}</NuxtLink>
+              <NuxtLink :to="`/calendar/${p.id}`" class="min-w-0 flex-1 truncate text-[15px] font-normal text-ink-900">{{ name(p) }}</NuxtLink>
               <template v-if="!readOnly && !session.cancelled_at">
-                <button type="button" class="h-10 rounded-ctl border px-3 text-[13px] font-semibold disabled:opacity-60" :class="p.status === 'completed' ? 'border-success-border bg-success-bg text-success-text' : 'border-line-control bg-surface text-ink-500'" :disabled="busy || p.status !== 'booked'" data-cy="class-screen-came" @click="mark(p, 'came')">{{ t('Came', 'Vino') }}</button>
-                <button type="button" class="h-10 rounded-ctl border px-3 text-[13px] font-semibold disabled:opacity-60" :class="p.status === 'no_show' ? 'border-danger-border bg-danger-bg text-danger-text' : 'border-line-control bg-surface text-ink-500'" :disabled="busy || p.status !== 'booked'" data-cy="class-screen-missed" @click="mark(p, 'missed')">{{ t("Didn't", 'No vino') }}</button>
+                <button type="button" class="h-10 rounded-ctl border px-3 text-[13px] font-normal disabled:opacity-60" :class="p.status === 'completed' ? 'border-success-border bg-success-bg text-success-text' : 'border-line-control bg-surface text-ink-500'" :disabled="busy || p.status !== 'booked'" data-cy="class-screen-came" @click="mark(p, 'came')">{{ t('Came', 'Vino') }}</button>
+                <button type="button" class="h-10 rounded-ctl border px-3 text-[13px] font-normal disabled:opacity-60" :class="p.status === 'no_show' ? 'border-danger-border bg-danger-bg text-danger-text' : 'border-line-control bg-surface text-ink-500'" :disabled="busy || p.status !== 'booked'" data-cy="class-screen-missed" @click="mark(p, 'missed')">{{ t("Didn't", 'No vino') }}</button>
               </template>
             </div>
           </div>

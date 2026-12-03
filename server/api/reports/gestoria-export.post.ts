@@ -6,12 +6,16 @@ import { generateInvoicePdf } from '~/server/utils/invoiceData'
 import { mapWithConcurrency } from '~/server/utils/concurrency'
 import { DEFAULT_CLINIC_TIMEZONE, nextDate, startOfLocalDate } from '~/utils/clinicClock'
 import { eurPlain, facturaBookRows, ivaSummary, ivaSummaryRows, paymentsByMethod, type GestoriaFactura, type GestoriaPayment } from '~/utils/gestoriaExport'
+import { visitRows, visitsSummary } from '~/utils/visitsExport'
+import { loadPeriodVisits } from '~/server/utils/periodVisits'
 
 // Reports > Gestoría: a period's facturas for the clinic's accountant
 // (utils/gestoriaExport.ts). { from, to } as YYYY-MM-DD on the clinic's clock.
 //   preview: true   the IVA summary and the money by method, for the page
 //   otherwise       a ZIP -- the libro registro de facturas expedidas, the
-//                   IVA summary and the payments -- stored privately and
+//                   IVA summary, the payments and the visits (visitas.csv:
+//                   who was seen, with their DNI, and what each visit was
+//                   charged; utils/visitsExport.ts) -- stored privately and
 //                   handed back as a link valid for an hour, as the GDPR
 //                   export is: a function answers at most ~6 MB.
 //   pdfPart: n      instead, a ZIP of the facturas' PDFs, the n-th group
@@ -23,6 +27,8 @@ const LINK_SECONDS = 3600
 const KEEP_HOURS = 24
 /** PDFs per part: comfortably inside a function's time. */
 const PDF_PART = 80
+/** Patients without a DNI named on the page; the count says how many more. */
+const MISSING_DNI_SHOWN = 50
 
 export default defineEventHandler(async (event) => {
   const { supabase, teamMember } = await requireAllPermissions(event, ['reports_access', 'billing_access'])
@@ -84,11 +90,21 @@ export default defineEventHandler(async (event) => {
     if (!data || data.length < 1000) break
   }
 
+  const part = typeof body.pdfPart === 'number' && Number.isInteger(body.pdfPart) && body.pdfPart >= 0 ? body.pdfPart : null
+  // The visits, for the page's counts and visitas.csv -- not for a part of PDFs.
+  const visits = part === null ? await loadPeriodVisits(supabase, accountId, start, end) : []
+
   if (body.preview) {
-    return { count: facturas.length, iva: ivaSummary(facturas), byMethod: paymentsByMethod(payments), pdfParts: Math.ceil(facturas.length / PDF_PART) }
+    const v = visitsSummary(visits, Date.now())
+    return {
+      count: facturas.length,
+      iva: ivaSummary(facturas),
+      byMethod: paymentsByMethod(payments),
+      pdfParts: Math.ceil(facturas.length / PDF_PART),
+      visits: { attended: v.attended, unmarked: v.unmarked, missingDniCount: v.missingDni.length, missingDni: v.missingDni.slice(0, MISSING_DNI_SHOWN) },
+    }
   }
 
-  const part = typeof body.pdfPart === 'number' && Number.isInteger(body.pdfPart) && body.pdfPart >= 0 ? body.pdfPart : null
   const entries: ZipEntry[] = part !== null ? [] : [
     { name: 'libro-facturas-expedidas.csv', data: toCsv(facturaBookRows(facturas, tz)) },
     { name: 'resumen-iva.csv', data: toCsv(ivaSummaryRows(facturas)) },
@@ -101,6 +117,7 @@ export default defineEventHandler(async (event) => {
         Factura: p.factura_number ?? '',
       }))),
     },
+    { name: 'visitas.csv', data: toCsv(visitRows(visits, { timeZone: tz, money: true })) },
   ]
   if (part !== null) {
     const slice = facturas.slice(part * PDF_PART, (part + 1) * PDF_PART)
@@ -124,5 +141,5 @@ export default defineEventHandler(async (event) => {
   if (uploadError) throw createError({ statusCode: 500, statusMessage: 'Could not store the export.' })
   const { data: signed } = await service.storage.from('patient-files').createSignedUrl(path, LINK_SECONDS, { download: fileName })
   if (!signed?.signedUrl) throw createError({ statusCode: 500, statusMessage: 'Could not create the download link.' })
-  return { url: signed.signedUrl, fileName, count: facturas.length, expiresInSeconds: LINK_SECONDS }
+  return { url: signed.signedUrl, fileName, count: facturas.length, visits: visitsSummary(visits, Date.now()).attended, expiresInSeconds: LINK_SECONDS }
 })

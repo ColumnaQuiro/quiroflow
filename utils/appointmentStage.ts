@@ -192,11 +192,79 @@ export function nextStep(stage: AppointmentStage): NextStep | null {
   }
 }
 
-/** The counts row's toggles. `owes` is money, not a stage, but filters the same way. */
-export type StageFilter = 'pending' | 'resched' | 'arrived' | 'withp' | 'checkout' | 'owes'
-export const STAGE_FILTERS: StageFilter[] = ['pending', 'resched', 'arrived', 'withp', 'checkout', 'owes']
+/**
+ * nextStep, skipping the steps this clinic does not mark
+ * (accounts.calendar_flow_steps: 'arrived', 'withp', 'checkout'). A clinic
+ * that only marks arrival goes from "Llegó" straight to charging; one that
+ * marks nothing is offered the charge from the start -- charging is what says
+ * the patient came (utils/completeVisit). Omitting `steps` keeps every one.
+ */
+export function nextStepWithin(stage: AppointmentStage, steps?: readonly string[] | null): NextStep | null {
+  let n = nextStep(stage)
+  if (!steps) return n
+  const stepOf: Record<'checkin' | 'withp' | 'checkout', string> = { checkin: 'arrived', withp: 'withp', checkout: 'checkout' }
+  while (n && n !== 'charge' && !steps.includes(stepOf[n])) n = n === 'checkin' ? 'withp' : n === 'withp' ? 'checkout' : 'charge'
+  return n
+}
 
-export function matchesFilter(filter: StageFilter, stage: AppointmentStage, owesCents: number): boolean {
+/**
+ * What the salida's main button does first: mark the patient as arrived, or
+ * charge. Check-in leads only where the clinic marks arrivals
+ * (accounts.calendar_flow_steps has 'arrived'), the visit is today and not
+ * over yet, and nobody has marked it: the desk opens the visit as the patient
+ * walks in. Everything else -- a clinic that does not check in, a patient
+ * already in, a visit that has ended or is on another day -- leads with the
+ * charge, which needs no step before it (utils/completeVisit). The middle
+ * steps ("En consulta", "Pasa a cobro") never lead: they are the
+ * practitioner's, and a patient standing at the desk is there to pay.
+ */
+export function salidaLeadsWith(
+  stage: AppointmentStage,
+  flowSteps: readonly string[] | null | undefined,
+  startsAt: string | Date,
+  endsAt: string | Date,
+  now: Date = new Date(),
+): 'checkin' | 'charge' {
+  if (nextStepWithin(stage, flowSteps) !== 'checkin') return 'charge'
+  const start = typeof startsAt === 'string' ? new Date(startsAt) : startsAt
+  const end = typeof endsAt === 'string' ? new Date(endsAt) : endsAt
+  const sameDay = start.getFullYear() === now.getFullYear() && start.getMonth() === now.getMonth() && start.getDate() === now.getDate()
+  return sameDay && end > now ? 'checkin' : 'charge'
+}
+
+/** The counts row's toggles. `owes` is money, not a stage, but filters the same way. */
+export type StageFilter = 'pending' | 'resched' | 'arrived' | 'withp' | 'checkout' | 'unprocessed' | 'owes'
+export const STAGE_FILTERS: StageFilter[] = ['pending', 'resched', 'arrived', 'withp', 'checkout', 'unprocessed', 'owes']
+
+/**
+ * Processed, the way PracticeHub says it: the visit is closed AND its charge
+ * is recorded -- a receipt raised, or a bono session drawn. The calendar
+ * strikes a processed visit through, so what is left unstruck on a past day is
+ * what still needs someone.
+ *
+ * `charged` is null while the range's payment details have not arrived; a
+ * completed visit then counts as processed rather than flashing up as
+ * "unprocessed" for the second it takes them to land.
+ */
+export function isProcessedVisit(stage: AppointmentStage, charged: boolean | null): boolean {
+  return stage === 'completed' && charged !== false
+}
+
+/**
+ * Its time is over and it is not processed: never closed (booked, arrived,
+ * in session, waiting to pay), or closed with nothing charged for it. The
+ * second is what the cash shift used to be the only place to find
+ * ("completed with no charge recorded"). No-shows and cancellations need no
+ * processing; a visit still running is not late yet.
+ */
+export function isUnprocessedVisit(stage: AppointmentStage, endsAt: string | Date, charged: boolean | null, now: Date = new Date()): boolean {
+  if (stage === 'noshow' || stage === 'cancelled') return false
+  const end = typeof endsAt === 'string' ? new Date(endsAt) : endsAt
+  if (end > now) return false
+  return !isProcessedVisit(stage, charged)
+}
+
+export function matchesFilter(filter: StageFilter, stage: AppointmentStage, owesCents: number, unprocessed = false): boolean {
   switch (filter) {
     case 'pending':
       // Online bookings are "sin confirmar" too; the chip is about who still
@@ -204,6 +272,8 @@ export function matchesFilter(filter: StageFilter, stage: AppointmentStage, owes
       return stage === 'pending' || stage === 'online'
     case 'owes':
       return owesCents > 0
+    case 'unprocessed':
+      return unprocessed
     default:
       return stage === filter
   }
@@ -213,6 +283,8 @@ export interface CountsInput {
   stage: AppointmentStage
   patientId: string
   owesCents: number
+  /** isUnprocessedVisit, worked out by the caller (it needs the time and the charge). */
+  unprocessed?: boolean
 }
 
 /**
@@ -229,7 +301,7 @@ export function stageCounts(rows: CountsInput[]): { total: number; counts: Recor
     if (r.stage === 'cancelled') continue
     total++
     for (const f of STAGE_FILTERS) {
-      if (f !== 'owes' && matchesFilter(f, r.stage, r.owesCents)) counts[f]++
+      if (f !== 'owes' && matchesFilter(f, r.stage, r.owesCents, r.unprocessed)) counts[f]++
     }
     if (r.owesCents > 0) debtors.set(r.patientId, r.owesCents)
   }

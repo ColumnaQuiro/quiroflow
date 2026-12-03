@@ -98,7 +98,7 @@ async function copyInvite() {
     <button
       v-if="state === 'none' && canContact && store.accountSlug"
       type="button"
-      class="text-[12px] font-semibold text-brand-text outline-none hover:underline focus-visible:underline"
+      class="text-[12px] font-normal text-brand-text outline-none hover:underline focus-visible:underline"
       data-cy="patient-app-invite"
       @click="copyInvite"
     >

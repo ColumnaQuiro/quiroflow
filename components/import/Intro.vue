@@ -23,7 +23,7 @@ defineProps<{
       <div v-for="note in notes" :key="note.title" class="flex gap-2.5 rounded-ctl border border-line-divider bg-surface-subtle p-3">
         <span class="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-ink-faint3" />
         <p class="text-[12.5px] leading-relaxed text-ink-600">
-          <span class="font-medium text-ink-700">{{ note.title }}</span>
+          <span class="font-normal text-ink-700">{{ note.title }}</span>
           {{ note.body }}
         </p>
       </div>

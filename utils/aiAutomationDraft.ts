@@ -35,6 +35,8 @@ const AI_CONDITIONS: Record<string, { ops: string[]; value: 'none' | 'number' | 
   tags: { ops: ['contains', 'not_contains'], value: 'text' },
   membership_active: { ops: ['is_true', 'is_false'], value: 'none' },
   replied_since_start: { ops: ['is_true', 'is_false'], value: 'none' },
+  reply_text: { ops: ['contains', 'is', 'not_contains'], value: 'text' },
+  clinic_hour: { ops: ['gte', 'lt'], value: 'number' },
   email_opened_since_start: { ops: ['is_true', 'is_false'], value: 'none' },
   email_clicked_since_start: { ops: ['is_true', 'is_false'], value: 'none' },
   has_email: { ops: ['is_true', 'is_false'], value: 'none' },
@@ -151,7 +153,7 @@ Step types (fields a step does not use are "", 0, [], "none" or their first opti
 ${templates}
 - delay: wait "wait_amount" "wait_unit" (hours, days, weeks) before the next step.
 - wait_until: wait for "wait_event" for at most "wait_amount" "wait_unit", then continue under "met" (it happened) or "timeout" (it did not).
-- branch: if/else on the patient's details: "conditions" (field, op, value) joined by "match" (all/any). Fields: has_future_appointment, membership_active, replied_since_start, email_opened_since_start, email_clicked_since_start, has_email, has_phone (op is_true/is_false, value ""); total_visits (op gte/lte/is, value a number); tags (op contains/not_contains, value the tag); lead_source (op contains/is, value text) and lead_stage (op in/not_in, value comma-separated stages) only for lead triggers.
+- branch: if/else on the patient's details: "conditions" (field, op, value) joined by "match" (all/any). Fields: has_future_appointment, membership_active, replied_since_start, email_opened_since_start, email_clicked_since_start, has_email, has_phone (op is_true/is_false, value ""); total_visits (op gte/lte/is, value a number); reply_text (op contains/is/not_contains, value text: what they wrote back on WhatsApp since the start, a quick-reply button's tap reads as its title); clinic_hour (op gte/lt, value an hour 0-23 on the clinic's clock, e.g. gte 8 and lt 12 for mornings); tags (op contains/not_contains, value the tag); lead_source (op contains/is, value text) and lead_stage (op in/not_in, value comma-separated stages) only for lead triggers.
 - tag: add or remove "tag" ("tag_mode").
 - notify: tell someone at the clinic, "notify_text", sent to "notify_who": practitioner_of_appointment (only with an appointment trigger) or patients_practitioner; "none" if it should be someone else, for staff to choose.
 - lead_stage: move a lead to "lead_stage" (lead triggers only).

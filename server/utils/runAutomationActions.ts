@@ -7,6 +7,9 @@ import { patientAttributeMergeVars } from '~/utils/patientAttributes'
 import { templateVariantForLanguage } from '~/utils/templateLanguage'
 import { phoneForUrlButton } from '~/utils/whatsappUrlButton'
 import { isFormButton } from '~/utils/whatsappTemplateDraft'
+import { metaSendErrorMessage } from '~/utils/whatsappTemplateSend'
+import { fillSessionText, inServiceWindow, sessionMessageOf, type SessionMessage } from '~/utils/whatsappSessionMessage'
+import { sendWhatsAppMediaLink, sendWhatsAppText } from '~/server/utils/whatsappSend'
 import { templateForm } from '~/server/utils/whatsappTemplateForms'
 import { fillTemplateComponents, templateSendValues } from '~/server/utils/whatsappTemplateFill'
 import { automationEmailHtml, unsubscribeHeaders, type UnsubscribeLinks } from '~/utils/automationEmail'
@@ -15,6 +18,7 @@ import { serviceSupabase } from '~/server/utils/serviceSupabase'
 import { unsubscribeLinks } from '~/server/utils/unsubscribe'
 import { contactableTutor, tutorEmailNote } from '~/server/utils/minorTutor'
 import { EmailDeferred } from '~/server/utils/emailBudget'
+import { emailFromOf, emailSenderFor, fallbackEmailConfig, sentByEmailDetail, whatsAppFallbackApplies, type WhatsAppMiss } from '~/utils/automationFallback'
 
 // The server runs in UTC, so formatting a UTC Date with toLocaleString and no
 // timeZone renders the UTC wall-clock time, not the clinic's -- a booking at
@@ -172,7 +176,22 @@ export interface ActionRow {
  * them -- but the reason is kept, because "why did this lead get nothing" is
  * exactly the question the Executions tab exists to answer.
  */
-export class ActionSkipped extends Error {}
+export class ActionSkipped extends Error {
+  /** For a WhatsApp step: why, in the terms its email fallback decides on (utils/automationFallback.ts). */
+  constructor(message: string, readonly miss?: WhatsAppMiss) {
+    super(message)
+  }
+}
+
+/** Meta refused a WhatsApp message that was sent: a failure, and one a step's email fallback covers. */
+export class WhatsAppRefused extends Error {}
+
+/** Why a WhatsApp send threw, when it is a reason its email fallback can stand in for. */
+function whatsAppMissOf(e: unknown): WhatsAppMiss | null {
+  if (e instanceof WhatsAppRefused) return 'refused'
+  if (e instanceof ActionSkipped) return e.miss ?? null
+  return null
+}
 
 /** What one action did, for the sequence runner's execution history. */
 export interface ActionOutcome {
@@ -335,47 +354,49 @@ export async function runPatientRuleActions(
   return outcomes
 }
 
-async function runForRecipient(
+/**
+ * Everything a step's merge fields are filled from, for one recipient: the
+ * appointment, the clinic, the account's links, and the patient's
+ * practitioners and last visit.
+ *
+ * Resolved once per rule firing, not per action. The patient lookups run only
+ * when `uses` says a step needs them -- one more read each, for a patient --
+ * so a confirmation does not pay for a recall's fields. Shared by the send
+ * and by the email editor's "Ver como" (previewMergeValues), so a preview
+ * fills a field exactly the way the send will.
+ */
+async function buildMergeContext(
   supabase: any,
   accountId: string,
-  actions: ActionRow[],
   recipient: Recipient,
-  origin: string,
-  isMarketing = false,
-  appointmentId?: string,
-  triggerBody?: TriggerBody,
-  whatsappOverrideNumber?: string,
-  extraContext?: Partial<MergeContext>,
-  dryRun = false,
-  // Which campaign this firing belongs to, so a sent email can be counted
-  // against it later. Undefined for a test send and for the one-off sends that
-  // are not a campaign.
-  ruleId?: string,
-) {
-  const canContact = recipient.canContact
-  // Marketing rules (birthday campaigns, a lead welcome drip, or any rule
-  // staff flagged as promotional rather than transactional) only reach a
-  // recipient who opted that channel in -- LSSI-CE and GDPR require real
-  // opt-in for unsolicited commercial communications, distinct from
-  // transactional ones like an appointment confirmation.
-  const channelAllowed = (channel: string) => !isMarketing || recipient.marketingChannels.includes(channel)
-
-  // Resolved once per rule firing (not per-action) since the {{next_appointment}}
-  // merge token always refers to the appointment that triggered this rule --
-  // there's no other appointment in scope an email action could mean instead.
+  opts: {
+    origin: string
+    appointmentId?: string
+    extraContext?: Partial<MergeContext>
+    ruleId?: string
+    /** A dry run, a test send or a preview: nothing that counts as sent is minted. */
+    rehearsal: boolean
+    uses: (source: string) => boolean
+  },
+): Promise<MergeContext> {
+  const { origin, appointmentId, extraContext, ruleId, rehearsal, uses } = opts
+  // The {{next_appointment}} merge token always refers to the appointment
+  // that triggered this rule -- there's no other appointment in scope an
+  // email action could mean instead.
   let nextAppointmentAt: string | undefined
   // The clinic behind the message: the appointment's own, else the account's
   // first active one. Its time zone formats the appointment variables, and its
   // name, phone and address are variables of their own (clinic_*), so a
-  // clinic's WhatsApp template can say how to reach that location.
-  let clinic: { name: string | null; phone: string | null; address: string | null; timezone: string | null; logo_storage_path?: string | null } | null = null
+  // clinic's WhatsApp template can say how to reach that location. Its email
+  // is where a reply to an automated email goes.
+  let clinic: { name: string | null; phone: string | null; address: string | null; timezone: string | null; email?: string | null; logo_storage_path?: string | null } | null = null
   // {{appointment_practitioner_first_name}}: who this appointment is with --
   // the team member, else the name an import or the API left on the row.
   let appointmentPractitionerFirstName: string | undefined
   if (appointmentId) {
     const { data: appt } = await supabase
       .from('appointments')
-      .select('starts_at, practitioner_name, team_members(full_name), clinics(name, phone, address, timezone, logo_storage_path)')
+      .select('starts_at, practitioner_name, team_members(full_name), clinics(name, phone, address, timezone, email, logo_storage_path)')
       .eq('id', appointmentId)
       .maybeSingle()
     nextAppointmentAt = appt?.starts_at ?? undefined
@@ -384,7 +405,7 @@ async function runForRecipient(
     clinic = (appt?.clinics as typeof clinic) ?? null
   }
   if (!clinic) {
-    const { data } = await supabase.from('clinics').select('name, phone, address, timezone, logo_storage_path').eq('account_id', accountId).is('archived_at', null).order('created_at').limit(1).maybeSingle()
+    const { data } = await supabase.from('clinics').select('name, phone, address, timezone, email, logo_storage_path').eq('account_id', accountId).is('archived_at', null).order('created_at').limit(1).maybeSingle()
     clinic = data ?? null
   }
   // Also resolved once per firing, not per-action -- backs {{google_review_link}}
@@ -402,24 +423,29 @@ async function runForRecipient(
     //
     // A test send and a dry run are excluded for the same reason: neither
     // reaches anybody, and both would still be counted.
-    record: !dryRun && !whatsappOverrideNumber && actionsUseReviewLink(actions),
+    record: !rehearsal && uses('google_review_link'),
   })
 
   // {{satisfaction_link}}: the visit's "how did we do" page. Minted only when
   // a step here sends it, for a real patient and a real visit -- a test send
   // or a dry run reaches nobody, and Reputation counts the rows as sent.
   const satisfactionUrl =
-    !dryRun && !whatsappOverrideNumber && appointmentId && recipient.kind === 'patient' && actionsUse(actions, 'satisfaction_link')
+    !rehearsal && appointmentId && recipient.kind === 'patient' && uses('satisfaction_link')
       ? await satisfactionLink(supabase, accountId, appointmentId, origin, ruleId)
       : undefined
 
-  // {{practitioner_first_name}} and {{last_visit_month}}, the two a recall
-  // reads: who the patient sees, and when they last came. Looked up only
-  // when a step here uses them -- one more read each, for a patient.
-  let practitionerFirstName: string | undefined
-  if (recipient.kind === 'patient' && actionsUse(actions, 'practitioner_first_name')) {
+  // The patient's own practitioner, read once for the fields that name them.
+  const needsUsual = uses('practitioner_first_name') || uses('usual_practitioner_name')
+  let usual: string | null = null
+  if (recipient.kind === 'patient' && needsUsual) {
     const { data: p } = await supabase.from('patients').select('default_practitioner_id').eq('id', recipient.id).maybeSingle()
-    const usual = p?.default_practitioner_id ?? null
+    usual = p?.default_practitioner_id ?? null
+  }
+
+  // {{practitioner_first_name}} and {{last_visit_month}}, the two a recall
+  // reads: who the patient sees, and when they last came.
+  let practitionerFirstName: string | undefined
+  if (recipient.kind === 'patient' && uses('practitioner_first_name')) {
     // Their own practitioner unless they are away (recallSignerId); the rest
     // is read only then.
     const today = new Date().toISOString().slice(0, 10)
@@ -449,20 +475,31 @@ async function runForRecipient(
       practitionerFirstName = String(member?.full_name ?? '').trim().split(/\s+/)[0] || undefined
     }
   }
+  // {{usual_practitioner_name}}: the one on the record, away or not -- and
+  // what an email "from their practitioner" is signed with.
+  let usualPractitionerName: string | undefined
+  if (usual && uses('usual_practitioner_name')) {
+    const { data: member } = await supabase.from('team_members').select('full_name').eq('id', usual).maybeSingle()
+    usualPractitionerName = String(member?.full_name ?? '').trim() || undefined
+  }
+  // {{last_visit_month}}, {{time_since_last_visit}} and {{last_practitioner_name}}:
+  // their last completed visit, and who saw them at it.
   let lastVisitAt: string | undefined
-  if (recipient.kind === 'patient' && actionsUse(actions, 'last_visit_month')) {
+  let lastPractitionerName: string | undefined
+  if (recipient.kind === 'patient' && (uses('last_visit_month') || uses('time_since_last_visit') || uses('last_practitioner_name'))) {
     const { data: last } = await supabase
       .from('appointments')
-      .select('starts_at')
+      .select('starts_at, practitioner_name, team_members(full_name)')
       .eq('patient_id', recipient.id)
       .eq('status', 'completed')
       .order('starts_at', { ascending: false })
       .limit(1)
       .maybeSingle()
     lastVisitAt = last?.starts_at ?? undefined
+    lastPractitionerName = String((last?.team_members as { full_name?: string } | null)?.full_name ?? last?.practitioner_name ?? '').trim() || undefined
   }
 
-  const context: MergeContext = {
+  return {
     ...extraContext,
     nextAppointmentAt,
     googleReviewUrl,
@@ -470,6 +507,8 @@ async function runForRecipient(
     practitionerFirstName,
     appointmentPractitionerFirstName,
     lastVisitAt,
+    usualPractitionerName,
+    lastPractitionerName,
     // The language an email goes out in. A WhatsApp step overrides it with
     // the template language it settles on.
     language: recipient.preferredLanguage ?? 'es',
@@ -477,6 +516,7 @@ async function runForRecipient(
     clinicPhone: clinic?.phone ?? undefined,
     clinicAddress: clinic?.address ?? undefined,
     clinicTimezone: clinic?.timezone ?? undefined,
+    clinicEmail: clinic?.email ?? undefined,
     // For an email step's logo and booking button (automationEmailHtml), and
     // the {{booking_link}} variable.
     clinicLogoUrl: clinic?.logo_storage_path ? supabase.storage.from('clinic-logos').getPublicUrl(clinic.logo_storage_path).data.publicUrl : undefined,
@@ -484,6 +524,46 @@ async function runForRecipient(
     // The clinic's colours and typeface, for an email built from blocks.
     emailBranding: (account?.email_branding as Partial<EmailTheme> | null) ?? undefined,
   }
+}
+
+async function runForRecipient(
+  supabase: any,
+  accountId: string,
+  actions: ActionRow[],
+  recipient: Recipient,
+  origin: string,
+  isMarketing = false,
+  appointmentId?: string,
+  triggerBody?: TriggerBody,
+  whatsappOverrideNumber?: string,
+  extraContext?: Partial<MergeContext>,
+  dryRun = false,
+  // Which campaign this firing belongs to, so a sent email can be counted
+  // against it later. Undefined for a test send and for the one-off sends that
+  // are not a campaign.
+  ruleId?: string,
+) {
+  const canContact = recipient.canContact
+  // Marketing rules (birthday campaigns, a lead welcome drip, or any rule
+  // staff flagged as promotional rather than transactional) only reach a
+  // recipient who opted that channel in -- LSSI-CE and GDPR require real
+  // opt-in for unsolicited commercial communications, distinct from
+  // transactional ones like an appointment confirmation.
+  const channelAllowed = (channel: string) => !isMarketing || recipient.marketingChannels.includes(channel)
+
+  const context = await buildMergeContext(supabase, accountId, recipient, {
+    origin,
+    appointmentId,
+    extraContext,
+    ruleId,
+    // A test send and a dry run reach nobody, so they mint no review or
+    // satisfaction link that Reputation would count as sent.
+    rehearsal: dryRun || Boolean(whatsappOverrideNumber),
+    uses: (source) =>
+      actionsUse(actions, source) ||
+      // An email signed by the patient's practitioner needs their name.
+      (source === 'usual_practitioner_name' && actions.some((a) => emailConfigsOf(a).some((c) => emailFromOf(c).kind === 'practitioner'))),
+  })
 
   // Why an action did nothing, in the sender's words. Actions stay
   // best-effort -- one failure must not stop the rest of a rule -- but the
@@ -500,44 +580,89 @@ async function runForRecipient(
       ? `${channel}: this recipient is marked do-not-contact, or is a minor with no tutor who can be contacted.`
       : `${channel}: this is a marketing rule and the recipient has not opted in to ${channel}.`
 
+  // One email, whether it is an email step or the email a WhatsApp step sends
+  // instead (`config` is then its fallback_email). actionId attributes the
+  // row to the step either way, so a WhatsApp step's journey shows the email
+  // it sent.
+  const sendEmail = async (config: Record<string, any>, actionId: string) => {
+    // Recorded with the service role, whoever fired the rule. The row is
+    // what the campaign's email metrics count, and email_messages has no
+    // staff insert policy -- so a rule fired from the app (fire.post.ts,
+    // send-now, with the caller's own client) used to send the email
+    // and silently lose the row, while the same rule run by a cron
+    // recorded it. A test send (no ruleId) records nothing, as before.
+    const record = ruleId ? { supabase: serviceSupabase() ?? supabase, accountId, ruleId, actionId } : undefined
+    // A marketing email carries a way out: the footer link and the
+    // List-Unsubscribe headers, signed for this one recipient.
+    const unsubscribe = isMarketing && ruleId ? unsubscribeLinks(origin, recipient.kind, recipient.id) : null
+    // {{form_link}}: this step's own form, so resolved per step rather
+    // than once per firing like the links above -- and by the email
+    // itself, once it knows it can go out (see emailFormLink).
+    const formLink = emailStepSendsForm(config)
+      ? () => emailFormLink(supabase, accountId, recipient, config, origin, { rehearsal: dryRun || Boolean(extraContext?.samples) })
+      : undefined
+    return runEmailAction(recipient, config, context, record, dryRun, unsubscribe, formLink)
+  }
+
   for (const action of actions) {
     const outcome = (status: ActionOutcome['status'], detail: string | null, retryAt?: Date) =>
       outcomes.push({ actionId: action.id, actionType: action.action_type, status, detail, ...(retryAt ? { retryAt: retryAt.toISOString() } : {}) })
     try {
       if (action.action_type === 'whatsapp_template') {
-        if (canContact && channelAllowed('whatsapp')) {
-          const result = await runWhatsAppAction(supabase, accountId, recipient, action.config, origin, appointmentId, whatsappOverrideNumber, context, dryRun, { ruleId, actionId: action.id })
-          outcome(result, null)
+        // Why WhatsApp did not go out, when it did not.
+        let miss: WhatsAppMiss
+        let missMessage: string
+        if (!canContact) {
+          miss = 'do_not_contact'
+          missMessage = skipped('WhatsApp')
+        } else if (!channelAllowed('whatsapp')) {
+          miss = 'no_consent'
+          missMessage = skipped('WhatsApp')
         } else {
-          problems.push(skipped('WhatsApp'))
-          outcome('skipped', skipped('WhatsApp'))
+          try {
+            const result = await runWhatsAppAction(supabase, accountId, recipient, action.config, origin, appointmentId, whatsappOverrideNumber, context, dryRun, { ruleId, actionId: action.id })
+            outcome(result, null)
+            continue
+          } catch (e: any) {
+            const m = whatsAppMissOf(e)
+            // Anything else -- a step set up wrong, a form that could not be
+            // made -- is the step's own failure, and an email would only hide it.
+            if (!m || !whatsAppFallbackApplies(action.config, m)) throw e
+            miss = m
+            missMessage = e.message
+          }
+        }
+        if (!whatsAppFallbackApplies(action.config, miss)) {
+          problems.push(missMessage)
+          outcome('skipped', missMessage)
+          continue
+        }
+        // "Si no se puede por WhatsApp: enviarlo por email", through every
+        // gate an email step has: consent for marketing email, the minor's
+        // tutor (the recipient already is them), the unsubscribe link, test mode.
+        if (!channelAllowed('email')) {
+          const message = `${missMessage} Nor by email instead: ${skipped('email')}`
+          problems.push(message)
+          outcome('skipped', message)
+          continue
+        }
+        try {
+          const result = await sendEmail(fallbackEmailConfig(action.config), action.id)
+          outcome(result, sentByEmailDetail(miss, result === 'dry_run'))
+        } catch (e: any) {
+          if (e instanceof EmailDeferred) throw e
+          const message = `${missMessage} By email instead: ${e?.message ?? String(e)}`
+          throw e instanceof ActionSkipped ? new ActionSkipped(message) : new Error(message, { cause: e })
         }
       } else if (action.action_type === 'email') {
         if (canContact && channelAllowed('email')) {
-          // Recorded with the service role, whoever fired the rule. The row is
-          // what the campaign's email metrics count, and email_messages has no
-          // staff insert policy -- so a rule fired from the app (fire.post.ts,
-          // send-now, with the caller's own client) used to send the email
-          // and silently lose the row, while the same rule run by a cron
-          // recorded it. A test send (no ruleId) records nothing, as before.
-          // actionId attributes the row to its step, for per-step stats.
-          const record = ruleId ? { supabase: serviceSupabase() ?? supabase, accountId, ruleId, actionId: action.id } : undefined
-          // A marketing email carries a way out: the footer link and the
-          // List-Unsubscribe headers, signed for this one recipient.
-          const unsubscribe = isMarketing && ruleId ? unsubscribeLinks(origin, recipient.kind, recipient.id) : null
-          // {{form_link}}: this step's own form, so resolved per step rather
-          // than once per firing like the links above -- and by the email
-          // itself, once it knows it can go out (see emailFormLink).
-          const formLink = emailStepSendsForm(action.config)
-            ? () => emailFormLink(supabase, accountId, recipient, action.config, origin, { rehearsal: dryRun || Boolean(extraContext?.samples) })
-            : undefined
-          const result = await runEmailAction(recipient, action.config, context, record, dryRun, unsubscribe, formLink)
+          const result = await sendEmail(action.config, action.id)
           outcome(result, null)
         } else {
           problems.push(skipped('Email'))
           outcome('skipped', skipped('Email'))
         }
-      } else if (action.action_type === 'webhook') {
+    } else if (action.action_type === 'webhook') {
         const result = await runWebhookAction(action.config, triggerBody ?? { triggerEvent: 'manual', patientId: recipient.id, appointmentId }, dryRun)
         outcome(result, result === 'dry_run' ? 'Test mode: the webhook was not called.' : null)
       }
@@ -668,22 +793,28 @@ async function buildHeaderComponent(supabase: any, header: Record<string, any> |
 }
 
 /**
- * Whether any action in this rule actually sends the review link -- as a
- * WhatsApp template variable, or as a {{google_review_link}} merge token in
- * an email body.
+ * The email configs an action can send: an email step's own, and the email a
+ * WhatsApp step sends instead when it falls back.
  */
-function actionsUseReviewLink(actions: ActionRow[]) {
-  return actionsUse(actions, 'google_review_link')
+function emailConfigsOf(action: ActionRow): Record<string, any>[] {
+  const config = action.config ?? {}
+  if (action.action_type === 'email') return [config]
+  if (action.action_type === 'whatsapp_template' && config.fallback === 'email') return [fallbackEmailConfig(config)]
+  return []
 }
 
-/** Whether any action sends this variable, in a WhatsApp template or an email body. */
+/** Whether any action sends this variable: in a WhatsApp template, or an email's subject, body or blocks. */
 function actionsUse(actions: ActionRow[], source: string) {
+  const token = `{{${source}}}`
   return actions.some((action) => {
     const config = action.config ?? {}
     if (Array.isArray(config.variables) && config.variables.some((v: { source?: string }) => v?.source === source)) return true
-    if (typeof config.body === 'string' && config.body.includes(`{{${source}}}`)) return true
-    const design = asEmailDesign(config.design)
-    return !!design && emailDesignTokens(design).has(source)
+    return emailConfigsOf(action).some((email) => {
+      if (typeof email.subject === 'string' && email.subject.includes(token)) return true
+      if (typeof email.body === 'string' && email.body.includes(token)) return true
+      const design = asEmailDesign(email.design)
+      return !!design && emailDesignTokens(design).has(source)
+    })
   })
 }
 
@@ -906,7 +1037,7 @@ async function runWhatsAppAction(
   // unconnected account cannot catch a wrong variable count. Worth having
   // anyway, and worth not pretending otherwise.
   if (!dryRun && (!account?.whatsapp_phone_number_id || !account?.whatsapp_access_token)) {
-    throw new ActionSkipped('WhatsApp is not connected for this clinic.')
+    throw new ActionSkipped('WhatsApp is not connected for this clinic.', 'not_connected')
   }
 
   let to = toOverride
@@ -920,10 +1051,25 @@ async function runWhatsAppAction(
       .select('number, country_code, is_whatsapp')
       .eq('patient_id', recipient.contactPatientId)
     const target = numbers?.find((n: any) => n.is_whatsapp) ?? numbers?.[0]
-    if (!target) throw new ActionSkipped('No phone number to send WhatsApp to.')
+    if (!target) throw new ActionSkipped('No phone number to send WhatsApp to.', 'no_phone')
     to = toE164(target.number, target.country_code) ?? undefined
   }
-  if (!to) throw new ActionSkipped('No phone number to send WhatsApp to.')
+  if (!to) throw new ActionSkipped('No phone number to send WhatsApp to.', 'no_phone')
+
+  // Already talking to the clinic: inside WhatsApp's 24-hour window the step
+  // may send its free text or voice note instead of the template -- what an
+  // agency flow does ("if they answered, the audio; if not, the template").
+  // Never for a test send (the staff member's own window says nothing about
+  // the patient's) or a recall (whose hold rules are about the template).
+  // Refused by Meta, it falls through to the template below.
+  // Nor a confirmation or reminder template: its Confirmar/Cambiar/Cancelar
+  // buttons, and the appointment marked pending below, are the point of it.
+  const asksToConfirm = templateName === account?.whatsapp_confirmation_template_name || templateName === account?.whatsapp_reminder_template_name
+  const session = sessionMessageOf(config, accountId)
+  if (session && !toOverride && config.purpose !== 'recall' && !asksToConfirm && (await lastInboundWithinWindow(supabase, recipient))) {
+    const outcome = await sendSessionMessage(supabase, accountId, account, recipient, to, session, appointmentId, context, dryRun, attribution)
+    if (outcome) return outcome
+  }
 
   // Each configured variable slot maps to a patient field (first_name,
   // last_name, email) or fixed text -- lets a template with more than one
@@ -1122,7 +1268,7 @@ async function runWhatsAppAction(
   // test to me", which goes to the sender's own number.
   if (purpose === 'recall' && recipient.kind === 'patient' && !toOverride) {
     const hold = recallHoldReason(await recallHoldFacts(supabase, accountId, recipient, templateName, to))
-    if (hold) throw new ActionSkipped(hold)
+    if (hold) throw new ActionSkipped(hold, 'held')
   }
 
   // Everything the step did not fill, from what QuiroFlow kept with the
@@ -1179,7 +1325,7 @@ async function runWhatsAppAction(
     )
     wamid = response?.messages?.[0]?.id ?? null
   } catch (e: any) {
-    errorMessage = e?.data?.error?.message ?? e?.message ?? 'Unknown error'
+    errorMessage = metaSendErrorMessage(e)
   }
 
 
@@ -1243,8 +1389,92 @@ async function runWhatsAppAction(
   // the whatsapp_messages row is what the Inbox shows, and it must exist
   // whether or not anyone upstream is listening. Before this, a refusal from
   // Meta ended here as a normal return and a drip counted it as delivered.
-  if (!wamid) throw new Error(`Meta refused the WhatsApp message: ${errorMessage ?? 'no message id returned'}`)
+  if (!wamid) throw new WhatsAppRefused(`Meta refused the WhatsApp message: ${errorMessage ?? 'no message id returned'}`)
   return 'sent'
+}
+
+/** Whether they wrote to the clinic in the last 24 hours, on the thread this step sends to. */
+async function lastInboundWithinWindow(supabase: any, recipient: Recipient): Promise<boolean> {
+  const column = recipient.kind === 'lead' ? 'lead_id' : 'patient_id'
+  const id = recipient.kind === 'lead' ? recipient.id : (recipient.contactPatientId ?? recipient.id)
+  const { data } = await supabase
+    .from('whatsapp_messages')
+    .select('created_at')
+    .eq(column, id)
+    .eq('direction', 'inbound')
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+  return inServiceWindow(data?.created_at ?? null)
+}
+
+/**
+ * The step's free text, then its voice note, logged like any message so the
+ * Inbox and the journey show them. Null when Meta refused the first part:
+ * the caller then sends the template, which needs no open window.
+ */
+async function sendSessionMessage(
+  supabase: any,
+  accountId: string,
+  account: { whatsapp_phone_number_id: string; whatsapp_access_token: string },
+  recipient: Recipient,
+  to: string,
+  session: SessionMessage,
+  appointmentId: string | undefined,
+  context: MergeContext | undefined,
+  dryRun: boolean,
+  attribution?: { ruleId?: string; actionId?: string },
+): Promise<'sent' | 'dry_run' | null> {
+  const text = session.text ? fillSessionText(session.text, (key) => recipientFieldValue(recipient, key, context)) : ''
+  const base = {
+    account_id: accountId,
+    patient_id: recipient.contactPatientId ?? null,
+    lead_id: recipient.kind === 'lead' ? recipient.id : null,
+    appointment_id: appointmentId ?? null,
+    purpose: 'other',
+    template_name: null,
+    phone_number: to,
+    ...attributionColumns(attribution),
+  }
+  const audioColumns = session.audio
+    ? { media_type: 'audio', media_storage_path: session.audio.storage_path, media_mime_type: session.audio.mime_type ?? null, media_filename: session.audio.filename ?? null }
+    : null
+
+  if (dryRun) {
+    if (text) await supabase.from('whatsapp_messages').insert({ ...base, wamid: null, body_preview: text, status: 'would_send' })
+    if (audioColumns) await supabase.from('whatsapp_messages').insert({ ...base, ...audioColumns, wamid: null, body_preview: null, status: 'would_send' })
+    return 'dry_run'
+  }
+
+  let sentAny = false
+  if (text) {
+    let wamid: string | null = null
+    let errorMessage: string | null = null
+    try {
+      wamid = await sendWhatsAppText(account, to, text)
+    } catch (e) {
+      errorMessage = metaSendErrorMessage(e)
+    }
+    await supabase.from('whatsapp_messages').insert({ ...base, wamid, body_preview: text, status: wamid ? 'sent' : 'failed', error_message: errorMessage })
+    if (!wamid) return null
+    sentAny = true
+  }
+  if (session.audio && audioColumns) {
+    let wamid: string | null = null
+    let errorMessage: string | null = null
+    const { data: signed } = await supabase.storage.from('whatsapp-media').createSignedUrl(session.audio.storage_path, SIGNED_URL_SECONDS)
+    if (!signed?.signedUrl) errorMessage = 'The voice note could not be read from storage.'
+    else {
+      try {
+        wamid = await sendWhatsAppMediaLink(account, to, 'audio', signed.signedUrl)
+      } catch (e) {
+        errorMessage = metaSendErrorMessage(e)
+      }
+    }
+    await supabase.from('whatsapp_messages').insert({ ...base, ...audioColumns, wamid, body_preview: null, status: wamid ? 'sent' : 'failed', error_message: errorMessage })
+    sentAny = sentAny || !!wamid
+  }
+  return sentAny ? 'sent' : null
 }
 
 /**
@@ -1355,6 +1585,7 @@ async function runEmailAction(
           logoUrl: context?.clinicLogoUrl,
           branding: context?.emailBranding,
           prefixHtml: tutorNote || undefined,
+          language: context?.language,
         }),
       )
     : automationEmailHtml(tutorNote + styleLinks(mergeHtml(rawBody!)), {
@@ -1402,6 +1633,9 @@ async function runEmailAction(
       to: recipient.email,
       subject: mergedSubject,
       html,
+      // As the clinic (or the patient's practitioner, or a name the step
+      // sets), from our own address, with replies going to the clinic.
+      ...emailSenderFor(config, context ?? {}),
       ...(unsubscribe ? { headers: unsubscribeHeaders(unsubscribe) } : {}),
     })
 
@@ -1470,4 +1704,52 @@ async function runWebhookAction(config: Record<string, any>, body: TriggerBody, 
     throw new Error(`The webhook did not accept the call${status ? ` (HTTP ${status})` : ''}: ${e?.message ?? 'unknown error'}`, { cause: e })
   }
   return 'sent'
+}
+
+/**
+ * The email editor's "Ver como": every merge field filled with one real
+ * patient's data, the way a send to them would fill it -- the same context
+ * builder, with nothing minted (no review or satisfaction link is counted as
+ * sent by a preview). The appointment is their next booked one, which is
+ * what an appointment reminder would be about.
+ *
+ * Only the fields that have a value come back: the editor shows the example
+ * for the rest, rather than a gap that reads like a bug.
+ */
+export async function previewMergeValues(
+  supabase: any,
+  accountId: string,
+  patientId: string,
+  origin: string,
+  keys: string[],
+): Promise<{ values: Record<string, string>; sender: { clinicName: string | null; clinicEmail: string | null; usualPractitionerName: string | null }; viaTutor: boolean } | null> {
+  const { data: patient } = await supabase
+    .from('patients')
+    .select('id, first_name, last_name, email, is_minor, do_not_contact, marketing_channels, preferred_language')
+    .eq('id', patientId)
+    .eq('account_id', accountId)
+    .maybeSingle()
+  if (!patient) return null
+  const { data: next } = await supabase
+    .from('appointments')
+    .select('id')
+    .eq('patient_id', patientId)
+    .eq('status', 'booked')
+    .is('deleted_at', null)
+    .gte('starts_at', new Date().toISOString())
+    .order('starts_at')
+    .limit(1)
+    .maybeSingle()
+  const recipient = await patientRecipient(supabase, patient as PatientForAction, false)
+  const context = await buildMergeContext(supabase, accountId, recipient, { origin, appointmentId: next?.id ?? undefined, rehearsal: true, uses: () => true })
+  const values: Record<string, string> = {}
+  for (const key of keys) {
+    const value = recipientFieldValue(recipient, key, context)
+    if (value) values[key] = value
+  }
+  return {
+    values,
+    sender: { clinicName: context.clinicName ?? null, clinicEmail: context.clinicEmail ?? null, usualPractitionerName: context.usualPractitionerName ?? null },
+    viaTutor: recipient.viaTutor,
+  }
 }

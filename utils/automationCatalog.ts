@@ -532,6 +532,19 @@ export const ENTRY_MODES: { value: 'every_time' | 'one_at_a_time' | 'once_ever';
 
 export const DEFAULT_QUIET_HOURS = { from: '10:00', to: '20:00', days: [1, 2, 3, 4, 5, 6] }
 
+/**
+ * Why a message may also reach patients who did not accept marketing: it is
+ * a service message. An offer or a promotion is not one -- sending it to them
+ * breaks the LSSI (art. 21) and the GDPR -- so the person switching it on says
+ * which of these it is, and the audit trail keeps their answer.
+ */
+export const SERVICE_REASONS: { value: string; label: Pair }[] = [
+  { value: 'appointment', label: ['It is about their appointment or treatment', 'Es sobre su cita o su tratamiento'] },
+  { value: 'clinic', label: ['The clinic closes or changes its hours', 'Cierre o cambio de horario de la clínica'] },
+  { value: 'billing', label: ['It is about an invoice or a payment of theirs', 'Es sobre una factura o un pago suyo'] },
+  { value: 'other', label: ['Another service notice', 'Otro aviso de servicio'] },
+]
+
 const WEEKDAYS: Pair[] = [
   ['Monday', 'lunes'],
   ['Tuesday', 'martes'],
@@ -556,7 +569,7 @@ export function quietHoursText(t: Translate, q: { from: string; to: string; days
 
 // ------------------------------------------------------------------ conditions
 
-export type ValueKind = 'none' | 'text' | 'number' | 'multi' | 'balance' | 'channel' | 'doc_answer' | 'lead_answer'
+export type ValueKind = 'none' | 'text' | 'number' | 'multi' | 'balance' | 'channel' | 'doc_answer' | 'lead_answer' | 'patient_rules'
 export type OptionSource = 'appointment_types' | 'practitioners' | 'lead_stages' | 'lead_channels' | 'clinics' | 'memberships' | 'patient_types'
 
 export interface ConditionFieldDef {
@@ -635,6 +648,30 @@ export const BRANCH_FIELDS: ConditionFieldDef[] = [
     subject: 'patient',
   },
   { field: 'replied_since_start', label: ['Replied on WhatsApp', 'Respondió por WhatsApp'], ops: BOOL_OPS, value: 'none' },
+  {
+    // Every WhatsApp message they sent since the run started. A tap on a
+    // template's quick-reply button arrives as the button's own words, so
+    // "contains · Prefiero que me llaméis" follows the button.
+    field: 'reply_text',
+    label: ['Their WhatsApp reply', 'Su respuesta por WhatsApp'],
+    ops: [
+      { op: 'contains', label: ['contains', 'contiene'] },
+      { op: 'is', label: ['is exactly', 'es exactamente'] },
+      { op: 'not_contains', label: ['does not contain', 'no contiene'] },
+    ],
+    value: 'text',
+  },
+  {
+    // The clinic's clock when the run gets here, as a whole hour (09:45 is
+    // 9). Two of them, "from 8" and "before 12", make a morning.
+    field: 'clinic_hour',
+    label: ['Time at the clinic (hour, 0-23)', 'Hora en la clínica (0-23)'],
+    ops: [
+      { op: 'gte', label: ['is from', 'es desde las'] },
+      { op: 'lt', label: ['is before', 'es antes de las'] },
+    ],
+    value: 'number',
+  },
   { field: 'email_opened_since_start', label: ['Opened the email', 'Abrió el email'], ops: BOOL_OPS, value: 'none' },
   { field: 'email_clicked_since_start', label: ['Clicked the email', 'Hizo clic en el email'], ops: BOOL_OPS, value: 'none' },
   { field: 'has_email', label: ['Has an email address', 'Tiene email'], ops: BOOL_OPS, value: 'none' },
@@ -666,6 +703,18 @@ export const BRANCH_FIELDS: ConditionFieldDef[] = [
     value: 'text',
     subject: 'lead',
   },
+  // The conditions of a group send (utils/audienceRules.ts) as one question:
+  // every field they have, answered for this patient by the same evaluator.
+  {
+    field: 'patient_rules',
+    label: ['Meets these conditions', 'Cumple estas condiciones'],
+    ops: [
+      { op: 'is_true', label: ['yes', 'sí'] },
+      { op: 'is_false', label: ['no', 'no'] },
+    ],
+    value: 'patient_rules',
+    subject: 'patient',
+  },
 ]
 export const conditionFieldDef = (field: string) => BRANCH_FIELDS.find((f) => f.field === field) ?? null
 
@@ -688,6 +737,7 @@ export const CONSENT_CHANNEL_OPTIONS: { value: string; label: Pair }[] = [
 
 export type FilterKey =
   | 'appointment_types'
+  | 'visit_types'
   | 'practitioners'
   | 'total_visits'
   | 'no_prior_appointments'
@@ -726,6 +776,8 @@ export interface FilterDef {
   segment?: boolean
   /** Only for these moments, as "subject.moment". */
   moments?: string[]
+  /** Not offered where an appointment is in scope: "Appointment type" says it there. */
+  noAppointment?: boolean
 }
 
 // Exactly the filter set evaluateAutomationFilters understands (plus the two
@@ -734,6 +786,11 @@ export interface FilterDef {
 // editor did, so a rule saved here and a rule saved there read the same.
 export const FILTERS: FilterDef[] = [
   { key: 'appointment_types', label: ['Appointment type', 'Tipo de cita'], appointment: true },
+  // The same types, asked of the patient's history rather than of an
+  // appointment in scope: a group send (a one-off above all) has none, so
+  // "Appointment type" cannot be offered there. Completed visits of any of
+  // these; with it, the visit-count and last-visit filters count only them.
+  { key: 'visit_types', label: ['Visit type', 'Tipo de visita'], segment: true, noAppointment: true },
   { key: 'practitioners', label: ['Practitioner', 'Profesional'], appointment: true },
   { key: 'total_visits', label: ['Completed visits', 'Nº de visitas'], segment: true },
   { key: 'no_prior_appointments', label: ['First-time patient', 'Paciente nuevo'], appointment: true },
@@ -781,6 +838,7 @@ export function filtersInUse(filters: Record<string, unknown> | null | undefined
   // moment it was added -- so "Tipo de cita" could never be picked at all.
   // An empty list means "any" to evaluateAutomationFilters and segmentAudience.
   if (Array.isArray(f.appointment_type_ids) || typeof f.appointment_type_id === 'string') used.push('appointment_types')
+  if (Array.isArray(f.visit_type_ids)) used.push('visit_types')
   if (Array.isArray(f.practitioner_ids)) used.push('practitioners')
   if (has('total_visits')) used.push('total_visits')
   if (f.no_prior_appointments === true) used.push('no_prior_appointments')
@@ -816,6 +874,7 @@ export function filtersInUse(filters: Record<string, unknown> | null | undefined
 /** The stored keys a filter owns, so removing it removes exactly those. */
 export const FILTER_KEYS: Record<FilterKey, string[]> = {
   appointment_types: ['appointment_type_ids', 'appointment_type_id'],
+  visit_types: ['visit_type_ids'],
   practitioners: ['practitioner_ids'],
   total_visits: ['total_visits'],
   no_prior_appointments: ['no_prior_appointments'],
@@ -851,6 +910,8 @@ export function defaultFilterValue(key: FilterKey): Record<string, unknown> {
   switch (key) {
     case 'appointment_types':
       return { appointment_type_ids: [] }
+    case 'visit_types':
+      return { visit_type_ids: [] }
     case 'practitioners':
       return { practitioner_ids: [] }
     case 'total_visits':
@@ -959,6 +1020,13 @@ export const VARIABLE_SOURCES: { value: string; label: Pair; group?: VariableGro
   // first on the team. The clinic's name outside an appointment trigger.
   { value: 'appointment_practitioner_first_name', label: ["Appointment's practitioner (first name)", 'Profesional de la cita (nombre)'], group: 'appointment' },
   { value: 'last_visit_month', label: ['Month of their last visit', 'Mes de su última visita'], group: 'patient' },
+  // "4 meses": how long since their last completed visit.
+  { value: 'time_since_last_visit', label: ['Time since their last visit', 'Tiempo desde su última cita'], group: 'patient' },
+  // Full names. {{practitioner_first_name}} stands in a colleague while their
+  // own is away; these two always name the person on the record.
+  { value: 'usual_practitioner_name', label: ['Their usual practitioner', 'Profesional habitual'], group: 'patient' },
+  { value: 'last_practitioner_name', label: ['Who saw them last', 'Último profesional que le atendió'], group: 'patient' },
+  { value: 'app_links', label: ['Links to the app', 'Enlaces a la app'], group: 'links' },
   // Only on "Referred patient completes a visit": who they referred.
   { value: 'referred_first_name', label: ['First name of who they referred', 'Nombre del paciente referido'], group: 'patient' },
   { value: 'text', label: ['Fixed text', 'Texto fijo'] },

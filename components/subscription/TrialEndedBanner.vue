@@ -43,7 +43,7 @@ const graceEndsOn = computed(() => (props.graceEndsAt ? formatLongDate(props.gra
       </div>
       <button
         type="button"
-        class="flex h-9 touch:h-11 items-center justify-center gap-1.5 rounded-ctl bg-brand px-3.5 text-[13.5px] font-semibold text-white outline-none hover:bg-brand-hover focus-visible:shadow-focus disabled:opacity-60 lg:h-[34px]"
+        class="flex h-9 touch:h-11 items-center justify-center gap-1.5 rounded-ctl bg-brand px-3.5 text-[13.5px] font-normal text-white outline-none hover:bg-brand-hover focus-visible:shadow-focus disabled:opacity-60 lg:h-[34px]"
         :disabled="busy"
         data-cy="trial-ended-add-card"
         @click="$emit('addCard')"

@@ -3,6 +3,7 @@ import type Stripe from 'stripe'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '~/types/database.types'
 import { stripeClientFor } from '~/server/utils/stripe'
+import { NOT_REFUNDABLE_METHODS } from '~/utils/prepaidVisit'
 import { issueFacturaServer, issueRectificativaServer } from '~/server/utils/facturas'
 import { pushPatientAction } from '~/server/utils/staffPush'
 import { ruleFiltersMatch, type AutomationFilters } from '~/server/utils/evaluateAutomationFilters'
@@ -406,13 +407,30 @@ async function fireVisitRules(service: Service, accountId: string, appointmentId
   }
 }
 
-/** Card money taken through Stripe for one visit, and how much of each payment is still refundable. */
-export async function visitCardPayments(service: Service, visitId: string) {
+/**
+ * Money paid for one visit, and how much of each payment is still refundable:
+ * card money taken through Stripe, and with `deskMoney` also what the desk
+ * took for it -- cash, a card terminal, Bizum, a transfer -- now that a visit
+ * can be charged ahead at the desk (VisitCheckout's "Cobrar por adelantado").
+ *
+ * Never credit spent from the account or a write-off: neither is money that
+ * came in, and handing either "back" would pay the patient twice. Nor a
+ * GoCardless collection, whose refund goes through GoCardless from the Money
+ * tab (server/api/gocardless/refunds). And desk money only when it was paid
+ * BEFORE the visit's start: that is what paid ahead means. A visit paid at the
+ * desk after it happened and then cancelled (booked on the wrong day, say)
+ * would otherwise get a refund written for money nobody handed back. The same
+ * selection as utils/prepaidVisit, which the cancel step reads to ask the
+ * question.
+ */
+export async function visitCardPayments(service: Service, visitId: string, opts: { deskMoney?: boolean } = {}) {
   const invoices = await visitInvoices(service, visitId)
   if (invoices.length === 0) return []
   const ids = invoices.map((i) => i.id)
+  const { data: visit } = opts.deskMoney ? await service.from('appointments').select('starts_at').eq('id', visitId).maybeSingle() : { data: null }
+  const startsAt = visit?.starts_at ? new Date(visit.starts_at).getTime() : null
   const [{ data: payments }, { data: refunds }] = await Promise.all([
-    service.from('payments').select('id, invoice_id, amount_cents, method, stripe_payment_intent_id').in('invoice_id', ids),
+    service.from('payments').select('id, invoice_id, amount_cents, method, paid_at, stripe_payment_intent_id, gocardless_payment_id').in('invoice_id', ids),
     service.from('invoices').select('id, status, total_cents, is_refund, refunds_invoice_id, refunds_payment_id').in('refunds_invoice_id', ids),
   ])
   const refundIds = (refunds ?? []).map((r) => r.id)
@@ -420,7 +438,12 @@ export async function visitCardPayments(service: Service, visitId: string) {
     ? await service.from('payments').select('invoice_id, amount_cents, method').in('invoice_id', refundIds)
     : { data: [] as { invoice_id: string | null; amount_cents: number; method: string }[] }
   return (payments ?? [])
-    .filter((p) => p.stripe_payment_intent_id && p.amount_cents > 0)
+    .filter(
+      (p) =>
+        p.amount_cents > 0 &&
+        (!!p.stripe_payment_intent_id ||
+          (!!opts.deskMoney && startsAt !== null && new Date(p.paid_at).getTime() < startsAt && !p.gocardless_payment_id && !NOT_REFUNDABLE_METHODS.includes(p.method))),
+    )
     .map((p) => ({
       ...p,
       invoice: invoices.find((i) => i.id === p.invoice_id)!,
@@ -444,22 +467,31 @@ export async function refundVisitCardPayments(
   visit: { id: string; account_id: string; patient_id: string },
   opts: { reason: string; onlyAppPayments: boolean },
 ): Promise<{ refundedCents: number }> {
-  const payments = await visitCardPayments(service, visit.id)
+  // The patient's own cancellation refunds only what they paid from the app;
+  // the clinic's refunds what the desk took too.
+  const payments = await visitCardPayments(service, visit.id, { deskMoney: !opts.onlyAppPayments })
   if (payments.length === 0) return { refundedCents: 0 }
   const account = await appPaymentsAccount(service, visit.account_id)
   if (!account) return { refundedCents: 0 }
-  const { stripe, options } = await stripeClientFor(event, account.id, account)
+  // Only built when there is Stripe money to send back: a clinic without
+  // Stripe can still refund the cash it took ahead.
+  const stripeClient = payments.some((p) => p.stripe_payment_intent_id) ? await stripeClientFor(event, account.id, account) : null
 
   let refundedCents = 0
   for (const p of payments) {
-    if (opts.onlyAppPayments) {
-      const intent = await stripe.paymentIntents.retrieve(p.stripe_payment_intent_id!, undefined, options)
-      if (intent.metadata?.app_visit_id !== visit.id) continue
+    if (p.stripe_payment_intent_id && stripeClient) {
+      const { stripe, options } = stripeClient
+      if (opts.onlyAppPayments) {
+        const intent = await stripe.paymentIntents.retrieve(p.stripe_payment_intent_id, undefined, options)
+        if (intent.metadata?.app_visit_id !== visit.id) continue
+      }
+      await stripe.refunds.create(
+        { payment_intent: p.stripe_payment_intent_id, amount: p.refundableCents, metadata: { payment_id: p.id, appointment_id: visit.id } },
+        { ...options, idempotencyKey: `app-visit-refund:${p.id}:${p.refundableCents}` },
+      )
     }
-    await stripe.refunds.create(
-      { payment_intent: p.stripe_payment_intent_id!, amount: p.refundableCents, metadata: { payment_id: p.id, appointment_id: visit.id } },
-      { ...options, idempotencyKey: `app-visit-refund:${p.id}:${p.refundableCents}` },
-    )
+    // Desk money is handed back at the desk, the way it was paid; what is
+    // written for it is what BillingTab.createRefund writes.
 
     const { data: refundNumber } = await service.rpc('next_invoice_number', { p_account_id: account.id, p_prefix: 'REF-' })
     if (!refundNumber) throw new Error(`refunded ${p.stripe_payment_intent_id} but could not number its receipt`)
@@ -487,7 +519,7 @@ export async function refundVisitCardPayments(
     })
     const { data: refundPayment } = await service
       .from('payments')
-      .insert({ account_id: account.id, patient_id: visit.patient_id, invoice_id: refund.id, amount_cents: -p.refundableCents, method: 'card' })
+      .insert({ account_id: account.id, patient_id: visit.patient_id, invoice_id: refund.id, amount_cents: -p.refundableCents, method: p.stripe_payment_intent_id ? 'card' : p.method })
       .select('id')
       .single()
     if (refundPayment) {
@@ -509,14 +541,14 @@ export async function refundVisitCardPayments(
 }
 
 /**
- * Keeps a cancelled visit's card money as credit on the patient's account
+ * Keeps a cancelled visit's money -- card or desk -- as credit on the patient's account
  * instead: its receipt is voided -- there is no visit to charge -- and each
  * payment becomes a top-up, exactly as "Add credit" at the desk writes one
  * (a payment for 'on_account' and a credit row restating it). The factura
  * stands: the money was received and still is.
  */
 export async function keepVisitPaymentsAsCredit(service: Service, visit: { id: string; account_id: string; patient_id: string }): Promise<{ creditedCents: number }> {
-  const payments = await visitCardPayments(service, visit.id)
+  const payments = await visitCardPayments(service, visit.id, { deskMoney: true })
   let creditedCents = 0
   for (const p of payments) {
     // Only a receipt the card money alone pays, untouched by any refund: one
@@ -530,7 +562,10 @@ export async function keepVisitPaymentsAsCredit(service: Service, visit: { id: s
       patient_id: visit.patient_id,
       amount_cents: p.amount_cents,
       reason: `Visita cancelada (${p.invoice.invoice_number}): el pago queda como saldo`,
-      method: 'card',
+      // account_credits.method only knows card, cash and other (0079): a
+      // clinic's own methods (Bizum, transfer) are 'other' there; the payment
+      // row keeps the real one.
+      method: p.stripe_payment_intent_id || p.method === 'card' ? 'card' : p.method === 'cash' ? 'cash' : 'other',
       payment_id: p.id,
     })
     creditedCents += p.amount_cents

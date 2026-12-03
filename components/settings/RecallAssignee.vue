@@ -73,7 +73,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
 <template>
   <section aria-labelledby="h-recall-assignee" class="overflow-hidden rounded-card border border-line bg-surface" data-cy="recall-assignee-settings" :data-ready="loading ? undefined : 'true'">
     <div class="px-[18px] pb-3 pt-4">
-      <h2 id="h-recall-assignee" class="text-[16px] font-bold text-ink-900">{{ t('Who follows up new recalls', 'Quién hace el seguimiento de los nuevos') }}</h2>
+      <h2 id="h-recall-assignee" class="text-[16px] font-semibold text-ink-900">{{ t('Who follows up new recalls', 'Quién hace el seguimiento de los nuevos') }}</h2>
       <p class="mt-1 text-[13px] leading-snug text-ink-muted">
         {{ t('When a patient joins the Recalls list and nobody has assigned them yet. Assigning someone by hand on Recalls always wins.', 'Cuando un paciente entra en Recordatorios y nadie lo ha asignado todavía. Asignarlo a mano en Recordatorios siempre prevalece.') }}
       </p>

@@ -119,7 +119,7 @@ async function useWholeProduct() {
             <UiBtn variant="ghost" @click="picking = false">{{ t('Cancel', 'Cancelar') }}</UiBtn>
           </div>
           <label for="bs-search" class="sr-only">{{ t('Search patient', 'Buscar paciente') }}</label>
-          <input id="bs-search" v-model="search" type="search" :placeholder="t('Search by name', 'Buscar por nombre')" class="h-9 rounded-ctl border border-line-control bg-surface px-3 text-[13px] touch:h-11" data-cy="blind-spot-search" />
+          <input id="bs-search" v-model="search" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" :placeholder="t('Search by name', 'Buscar por nombre')" class="h-9 rounded-ctl border border-line-control bg-surface px-3 text-[13px] touch:h-11" data-cy="blind-spot-search" />
           <ul v-if="found.length" class="flex flex-col divide-y divide-line-row overflow-hidden rounded-card border border-line">
             <li v-for="p in found" :key="p.id">
               <button type="button" class="flex h-11 w-full items-center px-3.5 text-left text-[13.5px] text-ink-900 hover:bg-surface-subtle" @click="startFor(p.id)">
@@ -132,12 +132,12 @@ async function useWholeProduct() {
 
         <div class="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
           <div class="rounded-card border border-line bg-surface p-3.5 shadow-card">
-            <p class="text-[11px] font-[640] uppercase tracking-[.04em] text-ink-muted">{{ t('Tests this month', 'Pruebas este mes') }}</p>
-            <p class="mt-1 font-mono text-[22px] font-semibold text-ink-900">{{ monthCount }}</p>
+            <p class="text-[11px] font-medium uppercase tracking-[.04em] text-ink-muted">{{ t('Tests this month', 'Pruebas este mes') }}</p>
+            <p class="mt-1 tabular-nums text-[22px] font-semibold text-ink-900">{{ monthCount }}</p>
           </div>
           <div class="rounded-card border border-line bg-surface p-3.5 shadow-card">
-            <p class="text-[11px] font-[640] uppercase tracking-[.04em] text-ink-muted">{{ t('Patients tested', 'Pacientes evaluados') }}</p>
-            <p class="mt-1 font-mono text-[22px] font-semibold text-ink-900">{{ patientsTested }}</p>
+            <p class="text-[11px] font-medium uppercase tracking-[.04em] text-ink-muted">{{ t('Patients tested', 'Pacientes evaluados') }}</p>
+            <p class="mt-1 tabular-nums text-[22px] font-semibold text-ink-900">{{ patientsTested }}</p>
           </div>
         </div>
 
@@ -151,20 +151,20 @@ async function useWholeProduct() {
           <div v-else class="overflow-x-auto">
             <table class="w-full min-w-[640px] border-collapse text-[13px]" data-cy="blind-spot-home-table">
               <thead>
-                <tr class="text-left text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted">
-                  <th class="px-4 py-2.5 font-[640]">{{ t('Patient', 'Paciente') }}</th>
-                  <th class="px-4 py-2.5 font-[640]">{{ t('Date', 'Fecha') }}</th>
-                  <th class="px-4 py-2.5 text-right font-[640]">{{ t('L', 'OI') }}</th>
-                  <th class="px-4 py-2.5 text-right font-[640]">{{ t('R', 'OD') }}</th>
-                  <th class="px-4 py-2.5 font-[640]">{{ t('Difference', 'Diferencia') }}</th>
+                <tr class="text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">
+                  <th class="px-4 py-2.5 font-normal">{{ t('Patient', 'Paciente') }}</th>
+                  <th class="px-4 py-2.5 font-normal">{{ t('Date', 'Fecha') }}</th>
+                  <th class="px-4 py-2.5 text-right font-normal">{{ t('L', 'OI') }}</th>
+                  <th class="px-4 py-2.5 text-right font-normal">{{ t('R', 'OD') }}</th>
+                  <th class="px-4 py-2.5 font-normal">{{ t('Difference', 'Diferencia') }}</th>
                 </tr>
               </thead>
               <tbody>
                 <tr v-for="s in sessions" :key="s.id" class="border-t border-line-row">
-                  <td class="px-4 py-3"><NuxtLink :to="`/patients/${s.patientId}?tab=blind-spot`" class="font-semibold text-ink-900 hover:text-brand-text">{{ s.name }}</NuxtLink></td>
+                  <td class="px-4 py-3"><NuxtLink :to="`/patients/${s.patientId}?tab=blind-spot`" class="font-normal text-ink-900 hover:text-brand-text">{{ s.name }}</NuxtLink></td>
                   <td class="px-4 py-3 text-ink-muted">{{ when(s.testedAt) }}<span v-if="s.paired"> · {{ t('before/after', 'antes/después') }}</span></td>
-                  <td class="px-4 py-3 text-right font-mono">{{ s.left }}</td>
-                  <td class="px-4 py-3 text-right font-mono">{{ s.right }}</td>
+                  <td class="px-4 py-3 text-right tabular-nums">{{ s.left }}</td>
+                  <td class="px-4 py-3 text-right tabular-nums">{{ s.right }}</td>
                   <td class="px-4 py-3"><UiPill v-if="s.asymmetry !== null" :tone="s.asymmetry >= 15 ? 'warning' : 'neutral'">{{ s.asymmetry }} %</UiPill></td>
                 </tr>
               </tbody>
@@ -174,7 +174,7 @@ async function useWholeProduct() {
 
         <section v-if="store.isOwner" class="flex flex-wrap items-center gap-3 rounded-card border border-line bg-surface p-4 shadow-card">
           <div class="min-w-0 flex-1">
-            <p class="font-semibold text-ink-900">{{ t('Diary, patient records and invoicing?', '¿Agenda, fichas y facturación?') }}</p>
+            <p class="font-normal text-ink-900">{{ t('Diary, patient records and invoicing?', '¿Agenda, fichas y facturación?') }}</p>
             <p class="text-[13px] text-ink-muted">{{ t('Move to the whole of QuiroFlow: your patients and their tests stay where they are.', 'Pasa a QuiroFlow completo: tus pacientes y sus pruebas siguen donde están.') }}</p>
           </div>
           <UiBtn :disabled="upgrading" data-cy="blind-spot-upgrade" @click="useWholeProduct">{{ t('Use the whole of QuiroFlow', 'Pasar a QuiroFlow completo') }}</UiBtn>

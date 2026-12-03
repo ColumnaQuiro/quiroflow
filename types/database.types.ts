@@ -319,6 +319,60 @@ export type Database = {
           },
         ]
       }
+      note_templates: {
+        Row: {
+          account_id: string
+          appointment_type_ids: string[]
+          created_at: string
+          created_by: string | null
+          external_fields: string[] | null
+          external_reference: string | null
+          fields: Json
+          id: string
+          name: string
+          updated_at: string
+        }
+        Insert: {
+          account_id: string
+          appointment_type_ids?: string[]
+          created_at?: string
+          created_by?: string | null
+          external_fields?: string[] | null
+          external_reference?: string | null
+          fields?: Json
+          id?: string
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          account_id?: string
+          appointment_type_ids?: string[]
+          created_at?: string
+          created_by?: string | null
+          external_fields?: string[] | null
+          external_reference?: string | null
+          fields?: Json
+          id?: string
+          name?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "note_templates_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "note_templates_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       patient_gocardless_mandates: {
         Row: {
           account_id: string
@@ -1420,6 +1474,7 @@ export type Database = {
           dismissed_at: string | null
           drafted_through_at: string
           handed_over_at: string | null
+          handover_lifts_on_reply: boolean
         }
         Insert: {
           account_id: string
@@ -1429,6 +1484,7 @@ export type Database = {
           dismissed_at?: string | null
           drafted_through_at: string
           handed_over_at?: string | null
+          handover_lifts_on_reply?: boolean
         }
         Update: {
           account_id?: string
@@ -1438,6 +1494,7 @@ export type Database = {
           dismissed_at?: string | null
           drafted_through_at?: string
           handed_over_at?: string | null
+          handover_lifts_on_reply?: boolean
         }
         Relationships: []
       }
@@ -1690,7 +1747,10 @@ export type Database = {
           appointment_reminder_enabled: boolean
           appointment_reminder_days_before: number
           appointment_reminder_hours_before: number
+          calendar_flow_steps: string[]
           cancellation_fee_cents: number | null
+          cash_close_count_cash: boolean
+          cash_close_requires_processed: boolean
           clinical_retention_years: number
           created_at: string
           default_phone_country: string
@@ -1825,7 +1885,10 @@ export type Database = {
           appointment_reminder_enabled?: boolean
           appointment_reminder_days_before?: number
           appointment_reminder_hours_before?: number
+          calendar_flow_steps?: string[]
           cancellation_fee_cents?: number | null
+          cash_close_count_cash?: boolean
+          cash_close_requires_processed?: boolean
           clinical_retention_years?: number
           created_at?: string
           earlier_first_visit_offers?: boolean
@@ -1959,7 +2022,10 @@ export type Database = {
           appointment_reminder_enabled?: boolean
           appointment_reminder_days_before?: number
           appointment_reminder_hours_before?: number
+          calendar_flow_steps?: string[]
           cancellation_fee_cents?: number | null
+          cash_close_count_cash?: boolean
+          cash_close_requires_processed?: boolean
           clinical_retention_years?: number
           created_at?: string
           default_phone_country?: string
@@ -2470,6 +2536,8 @@ export type Database = {
           online_description: string | null
           online_max_days_ahead: number | null
           online_slots_per_day: number | null
+          online_translations: Json | null
+          places_per_slot: number
           practitioner_ids: string[]
           online_payment_required: boolean
           sort_order: number | null
@@ -2495,6 +2563,8 @@ export type Database = {
           online_description?: string | null
           online_max_days_ahead?: number | null
           online_slots_per_day?: number | null
+          online_translations?: Json | null
+          places_per_slot?: number
           practitioner_ids?: string[]
           online_payment_required?: boolean
           sort_order?: number | null
@@ -2520,6 +2590,8 @@ export type Database = {
           online_description?: string | null
           online_max_days_ahead?: number | null
           online_slots_per_day?: number | null
+          online_translations?: Json | null
+          places_per_slot?: number
           practitioner_ids?: string[]
           online_payment_required?: boolean
           sort_order?: number | null
@@ -2988,6 +3060,7 @@ export type Database = {
           filters: Json
           id: string
           is_marketing: boolean
+          service_reason: string | null
           name: string
           quiet_hours: Json | null
           segment: Json | null
@@ -3006,6 +3079,7 @@ export type Database = {
           filters?: Json
           id?: string
           is_marketing?: boolean
+          service_reason?: string | null
           name?: string
           quiet_hours?: Json | null
           segment?: Json | null
@@ -3024,6 +3098,7 @@ export type Database = {
           filters?: Json
           id?: string
           is_marketing?: boolean
+          service_reason?: string | null
           name?: string
           quiet_hours?: Json | null
           segment?: Json | null
@@ -3687,8 +3762,12 @@ export type Database = {
           account_id: string
           closed_at: string | null
           closed_by: string | null
+          counted_cash_cents: number | null
+          expected_cash_cents: number | null
           id: string
           note: string | null
+          late_closed_at: string | null
+          late_closed_by: string | null
           opened_at: string
           opened_by: string
           opening_float_cents: number
@@ -3697,8 +3776,12 @@ export type Database = {
           account_id: string
           closed_at?: string | null
           closed_by?: string | null
+          counted_cash_cents?: number | null
+          expected_cash_cents?: number | null
           id?: string
           note?: string | null
+          late_closed_at?: string | null
+          late_closed_by?: string | null
           opened_at?: string
           opened_by: string
           opening_float_cents?: number
@@ -3707,8 +3790,12 @@ export type Database = {
           account_id?: string
           closed_at?: string | null
           closed_by?: string | null
+          counted_cash_cents?: number | null
+          expected_cash_cents?: number | null
           id?: string
           note?: string | null
+          late_closed_at?: string | null
+          late_closed_by?: string | null
           opened_at?: string
           opened_by?: string
           opening_float_cents?: number
@@ -5663,7 +5750,10 @@ export type Database = {
           account_id: string
           announced_at: string | null
           archived_at: string | null
+          asset_paths: string[]
           body: string
+          content: Json
+          cover_path: string | null
           created_at: string
           created_by: string | null
           exercise_program_id: string | null
@@ -5674,6 +5764,7 @@ export type Database = {
           summary: string | null
           tags: string[]
           title: string
+          translations: Json
           updated_at: string
           video_url: string | null
           visible_to_patients: boolean
@@ -5682,7 +5773,10 @@ export type Database = {
           account_id: string
           announced_at?: string | null
           archived_at?: string | null
+          asset_paths?: string[]
           body?: string
+          content?: Json
+          cover_path?: string | null
           created_at?: string
           created_by?: string | null
           exercise_program_id?: string | null
@@ -5693,6 +5787,7 @@ export type Database = {
           summary?: string | null
           tags?: string[]
           title: string
+          translations?: Json
           updated_at?: string
           video_url?: string | null
           visible_to_patients?: boolean
@@ -5701,7 +5796,10 @@ export type Database = {
           account_id?: string
           announced_at?: string | null
           archived_at?: string | null
+          asset_paths?: string[]
           body?: string
+          content?: Json
+          cover_path?: string | null
           created_at?: string
           created_by?: string | null
           exercise_program_id?: string | null
@@ -5712,6 +5810,7 @@ export type Database = {
           summary?: string | null
           tags?: string[]
           title?: string
+          translations?: Json
           updated_at?: string
           video_url?: string | null
           visible_to_patients?: boolean
@@ -7669,6 +7768,7 @@ export type Database = {
           created_at: string
           date_of_birth: string | null
           default_practitioner_id: string | null
+          default_practitioner_name: string | null
           diagnosis: string | null
           do_not_contact: boolean
           app_push_opted_out: boolean
@@ -7691,6 +7791,7 @@ export type Database = {
           occupation: string | null
           photo_storage_path: string | null
           postal_code: string | null
+          preferred_name: string | null
           preferred_language: string
           pregnancy_due_date: string | null
           pregnancy_multiples: number | null
@@ -7731,6 +7832,7 @@ export type Database = {
           created_at?: string
           date_of_birth?: string | null
           default_practitioner_id?: string | null
+          default_practitioner_name?: string | null
           diagnosis?: string | null
           do_not_contact?: boolean
           app_push_opted_out?: boolean
@@ -7753,6 +7855,7 @@ export type Database = {
           occupation?: string | null
           photo_storage_path?: string | null
           postal_code?: string | null
+          preferred_name?: string | null
           preferred_language?: string
           pregnancy_due_date?: string | null
           pregnancy_multiples?: number | null
@@ -7793,6 +7896,7 @@ export type Database = {
           created_at?: string
           date_of_birth?: string | null
           default_practitioner_id?: string | null
+          default_practitioner_name?: string | null
           diagnosis?: string | null
           do_not_contact?: boolean
           app_push_opted_out?: boolean
@@ -7815,6 +7919,7 @@ export type Database = {
           occupation?: string | null
           photo_storage_path?: string | null
           postal_code?: string | null
+          preferred_name?: string | null
           preferred_language?: string
           pregnancy_due_date?: string | null
           pregnancy_multiples?: number | null
@@ -7926,6 +8031,7 @@ export type Database = {
           new_patient_cents: number
           payments_pct: number
           sales_pct: number
+          sessions_pct: number
           team_member_id: string
           tier_mode: string
           tiers: Json
@@ -7939,6 +8045,7 @@ export type Database = {
           new_patient_cents?: number
           payments_pct?: number
           sales_pct?: number
+          sessions_pct?: number
           team_member_id: string
           tier_mode?: string
           tiers?: Json
@@ -7952,6 +8059,7 @@ export type Database = {
           new_patient_cents?: number
           payments_pct?: number
           sales_pct?: number
+          sessions_pct?: number
           team_member_id?: string
           tier_mode?: string
           tiers?: Json
@@ -9211,6 +9319,7 @@ export type Database = {
           account_id: string
           cost_cents: number | null
           created_at: string
+          external_reference: string | null
           id: string
           kind: string
           min_stock: number | null
@@ -9223,6 +9332,7 @@ export type Database = {
           account_id: string
           cost_cents?: number | null
           created_at?: string
+          external_reference?: string | null
           id?: string
           kind?: string
           min_stock?: number | null
@@ -9235,6 +9345,7 @@ export type Database = {
           account_id?: string
           cost_cents?: number | null
           created_at?: string
+          external_reference?: string | null
           id?: string
           kind?: string
           min_stock?: number | null
@@ -10496,7 +10607,10 @@ export type Database = {
           created_at: string
           created_by: string | null
           external_reference: string | null
+          fields: Json | null
           id: string
+          template_id: string | null
+          template_name: string | null
         }
         Insert: {
           account_id: string
@@ -10505,7 +10619,10 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           external_reference?: string | null
+          fields?: Json | null
           id?: string
+          template_id?: string | null
+          template_name?: string | null
         }
         Update: {
           account_id?: string
@@ -10514,9 +10631,19 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           external_reference?: string | null
+          fields?: Json | null
           id?: string
+          template_id?: string | null
+          template_name?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "visit_notes_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "note_templates"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "visit_notes_account_id_fkey"
             columns: ["account_id"]
@@ -11375,6 +11502,16 @@ export type Database = {
         Args: { p_since: string }
         Returns: Json
       }
+      appointment_slot_taken: {
+        Args: {
+          p_appointment_type_id: string
+          p_ends_at: string
+          p_except_id?: string
+          p_practitioner_id: string
+          p_starts_at: string
+        }
+        Returns: boolean
+      }
       claim_bulk_email: {
         Args: { p_account_id: string; p_resend_limit: number | null; p_brevo_limit: number | null; p_reserve: number }
         Returns: string
@@ -11728,6 +11865,7 @@ export type Database = {
               p_owner_is_practitioner?: boolean
               p_clinic_country?: string
               p_owner_phone?: string
+              p_clinic_timezone?: string
             }
             Returns: {
               account_id: string
@@ -11792,6 +11930,13 @@ export type Database = {
           online_slots_per_day: number
         }[]
       }
+      get_appointment_type_translations: {
+        Args: { p_type_ids: string[] }
+        Returns: {
+          appointment_type_id: string
+          online_translations: Json
+        }[]
+      }
       get_booking_blocked_times: {
         Args: { p_clinic_id: string; p_from: string; p_to: string }
         Returns: {
@@ -11809,6 +11954,20 @@ export type Database = {
         }
         Returns: {
           ends_at: string
+          starts_at: string
+        }[]
+      }
+      get_booking_busy_times_for_type: {
+        Args: {
+          p_appointment_type_id: string
+          p_clinic_id: string
+          p_from: string
+          p_team_member_id: string
+          p_to: string
+        }
+        Returns: {
+          ends_at: string
+          joinable: boolean
           starts_at: string
         }[]
       }
@@ -11898,6 +12057,20 @@ export type Database = {
       }
       undo_visit: {
         Args: { p_appointment_id: string }
+        Returns: Json
+      }
+      return_visit_bono_session: {
+        Args: { p_appointment_id: string }
+        Returns: Json
+      }
+      void_bono: {
+        Args: {
+          p_package_purchase_id: string
+          p_payments?: string | null
+          p_payments_to?: string | null
+          p_sessions?: string | null
+          p_sessions_to?: string | null
+        }
         Returns: Json
       }
       start_exercise_schedule_for: {

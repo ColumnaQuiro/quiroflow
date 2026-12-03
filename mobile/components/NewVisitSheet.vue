@@ -13,8 +13,14 @@ const props = defineProps<{
   preferredStart?: string | null
   /** The column it was held in, on iPad. */
   practitionerId?: string | null
+  /** The room column it was held in, and its name (the agenda's room columns). */
+  roomId?: string | null
+  roomName?: string | null
+  /** Offer "Block time" instead: the agenda's own block button has no room
+   *  on a phone's header (design E1), so it lives here. */
+  canBlock?: boolean
 }>()
-const emit = defineEmits<{ booked: [{ appointmentId: string; startsAt: string; endsAt: string }]; close: [] }>()
+const emit = defineEmits<{ booked: [{ appointmentId: string; startsAt: string; endsAt: string }]; block: []; close: [] }>()
 
 const supabase = useSupabaseClient()
 const t = useT()
@@ -88,6 +94,8 @@ const dayLabel = computed(() => shortDayLabel(new Date(`${props.date}T12:00:00Z`
     :practitioner-id="practitionerId"
     :suggested-date="date"
     :preferred-start="preferredStart"
+    :room-id="roomId ?? null"
+    :room-name="roomName ?? null"
     :title="t(`New visit · ${chosen.name}`, `Nueva cita · ${chosen.name}`)"
     @booked="(b) => emit('booked', b)"
     @close="emit('close')"
@@ -104,13 +112,22 @@ const dayLabel = computed(() => shortDayLabel(new Date(`${props.date}T12:00:00Z`
       :aria-label="t('New visit', 'Nueva cita')"
     >
       <div class="mx-auto mb-0.5 h-1 w-[38px] shrink-0 rounded-full bg-line-control md:hidden" />
-      <p class="text-[17px] font-semibold text-ink-900">
-        {{ t('New visit', 'Nueva cita') }} · <span class="capitalize">{{ dayLabel }}</span><template v-if="preferredStart">, {{ clinicTimeLabel(new Date(preferredStart), context?.timeZone) }}</template>
-      </p>
+      <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 text-[17px] font-semibold text-ink-900">
+          {{ t('New visit', 'Nueva cita') }} · <span class="capitalize">{{ dayLabel }}</span><template v-if="preferredStart">, {{ clinicTimeLabel(new Date(preferredStart), context?.timeZone) }}</template>
+        </p>
+        <button v-if="canBlock" type="button" class="flex h-11 shrink-0 items-center gap-1.5 rounded-ctl px-1 text-[13px] font-normal text-ink-600" data-cy="new-visit-block" @click="emit('block')">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M6 6l12 12" /></svg>
+          {{ t('Block time', 'Bloquear') }}
+        </button>
+      </div>
       <input
         ref="input"
         v-model="term"
         type="search"
+        name="search"
+        data-1p-ignore
+        data-lpignore="true"
         autocomplete="off"
         autocapitalize="words"
         :placeholder="t('Search the patient…', 'Busca el paciente…')"
@@ -127,9 +144,9 @@ const dayLabel = computed(() => shortDayLabel(new Date(`${props.date}T12:00:00Z`
           data-cy="new-visit-result"
           @click="pick(p)"
         >
-          <span class="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-brand-tint text-[11px] font-semibold text-brand-text">{{ initials(p) }}</span>
+          <span class="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-brand-tint text-[11px] font-normal text-brand-text">{{ initials(p) }}</span>
           <span class="min-w-0">
-            <span class="block truncate text-[14px] font-semibold text-ink-900">{{ nameOf(p) }}</span>
+            <span class="block truncate text-[14px] font-normal text-ink-900">{{ nameOf(p) }}</span>
             <span v-if="phoneOf(p)" class="block text-[12px] text-ink-muted">{{ phoneOf(p) }}</span>
           </span>
         </button>

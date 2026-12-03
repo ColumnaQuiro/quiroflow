@@ -9,6 +9,7 @@ import type { Tables, TablesUpdate } from '~/types/database.types'
 const supabase = useSupabaseClient()
 const store = useAccountStore()
 const route = useRoute()
+useScrollToHash()
 const t = useT()
 
 const connectAccountId = ref<string | null>(null)
@@ -312,7 +313,7 @@ const GENERIC_ICON = 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6'
           <section aria-labelledby="h-methods" class="overflow-hidden rounded-card border border-line bg-surface">
             <div class="flex items-baseline gap-3 px-[18px] pb-3 pt-4">
               <div class="flex-1">
-                <h2 id="h-methods" class="text-[16px] font-bold text-ink-900">{{ t(`Payment methods · ${methods.length}`, `Métodos de pago · ${methods.length}`) }}</h2>
+                <h2 id="h-methods" class="text-[16px] font-semibold text-ink-900">{{ t(`Payment methods · ${methods.length}`, `Métodos de pago · ${methods.length}`) }}</h2>
                 <p class="mt-1 text-[13px] text-ink-muted">
                   {{ t('What staff pick when they record a payment. Turn one off to stop offering it; payments already taken keep it.', 'Lo que elige el personal al registrar un pago. Desactiva uno para dejar de ofrecerlo; los pagos ya registrados lo conservan.') }}
                 </p>
@@ -369,13 +370,13 @@ const GENERIC_ICON = 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6'
                 class="h-9 touch:h-11 min-w-0 flex-1 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
               />
               <UiBtn type="submit" data-cy="method-add" :disabled="addingMethod || !newMethod.trim()">{{ addingMethod ? t('Adding…', 'Añadiendo…') : t('Add', 'Añadir') }}</UiBtn>
-              <p v-if="methodError" class="w-full text-[12.5px] font-semibold text-danger-text" data-cy="method-error">{{ methodError }}</p>
+              <p v-if="methodError" class="w-full text-[12.5px] font-normal text-danger-text" data-cy="method-error">{{ methodError }}</p>
             </form>
 
             <div class="flex flex-col gap-2 border-t border-line px-[18px] pb-3.5 pt-3">
-              <span class="text-[12.5px] font-semibold text-ink-500">{{ t('Built in, always available', 'Integrados, siempre disponibles') }}</span>
+              <span class="text-[12.5px] font-normal text-ink-500">{{ t('Built in, always available', 'Integrados, siempre disponibles') }}</span>
               <div class="flex flex-wrap gap-2">
-                <span v-for="label in [t('Credit on account', 'Saldo a favor'), t('Write-off', 'Baja contable')]" :key="label" class="inline-flex h-7 items-center gap-1.5 rounded-pill bg-chip-bg px-2.5 text-[13px] text-ink-500">
+                <span v-for="label in [t('Credit on account', 'Saldo a favor'), t('Write-off', 'Baja contable')]" :key="label" class="inline-flex h-7 items-center gap-1.5 rounded-ctl bg-chip-bg px-2.5 text-[13px] text-ink-500">
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
                   {{ label }}
                 </span>
@@ -392,7 +393,7 @@ const GENERIC_ICON = 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6'
               </span>
               <div class="flex min-w-0 flex-1 flex-col gap-1">
                 <div class="flex flex-wrap items-center gap-2.5">
-                  <h2 id="h-stripe" class="text-[16px] font-bold text-ink-900">{{ t('Card payments with Stripe', 'Cobros con tarjeta con Stripe') }}</h2>
+                  <h2 id="h-stripe" class="text-[16px] font-semibold text-ink-900">{{ t('Card payments with Stripe', 'Cobros con tarjeta con Stripe') }}</h2>
                   <UiSkeleton v-if="loading" class="h-6 w-24 rounded-pill" />
                   <UiPill v-else-if="connectAccountId" tone="success" dot data-cy="stripe-status">{{ t('Connected', 'Conectado') }}</UiPill>
                   <UiPill v-else-if="hasStoredSecretKey" tone="neutral" data-cy="stripe-status">{{ t('Using API keys', 'Con claves de API') }}</UiPill>
@@ -430,15 +431,15 @@ const GENERIC_ICON = 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6'
                 <span class="flex-1 text-[12.5px] text-ink-muted">{{ t('No webhook to set up.', 'Sin webhook que configurar.') }}</span>
                 <UiBtn :disabled="testing" data-cy="stripe-test" @click="testConnection">{{ testing ? t('Testing…', 'Probando…') : t('Test connection', 'Probar conexión') }}</UiBtn>
                 <UiBtn class="!border-danger-border !text-danger-text" data-cy="stripe-disconnect" @click="disconnectOpen = true">{{ t('Disconnect', 'Desconectar') }}</UiBtn>
-                <p v-if="testResult" class="w-full text-[12.5px] font-semibold text-success-text">{{ testResult }}</p>
-                <p v-if="testError" class="w-full text-[12.5px] font-semibold text-danger-text">{{ testError }}</p>
+                <p v-if="testResult" class="w-full text-[12.5px] font-normal text-success-text">{{ testResult }}</p>
+                <p v-if="testError" class="w-full text-[12.5px] font-normal text-danger-text">{{ testError }}</p>
               </div>
               <div v-else class="flex flex-wrap items-center gap-3 border-t border-line-row px-[18px] py-3">
                 <span class="flex-1 text-[13.5px] text-ink-700">{{ t('Connect your Stripe account in one click. No API keys to copy.', 'Conecta tu cuenta de Stripe con un clic. Sin claves de API que copiar.') }}</span>
                 <!-- A new tab, so this page and anything unsaved on it stay
                      where they are while the clinic goes through Stripe's
                      onboarding. refreshConnection() catches up on return. -->
-                <a href="/api/stripe/connect/start" target="_blank" rel="noopener" data-cy="stripe-connect" class="inline-flex h-9 touch:h-11 items-center rounded-ctl border border-brand bg-brand px-3.5 text-[13px] font-semibold text-brand-on hover:bg-brand-hover">
+                <a href="/api/stripe/connect/start" target="_blank" rel="noopener" data-cy="stripe-connect" class="inline-flex h-9 touch:h-11 items-center rounded-ctl border border-brand bg-brand px-3.5 text-[13px] font-normal text-brand-on hover:bg-brand-hover">
                   {{ t('Connect with Stripe', 'Conectar con Stripe') }}
                 </a>
               </div>
@@ -470,7 +471,7 @@ const GENERIC_ICON = 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6'
               </div>
 
               <div class="border-t border-line">
-                <button type="button" class="flex min-h-[48px] w-full items-center gap-2 px-[18px] text-left text-[13.5px] font-semibold text-ink-500 hover:bg-surface-subtle" :aria-expanded="showLegacyForm" @click="showLegacyForm = !showLegacyForm">
+                <button type="button" class="flex min-h-[48px] w-full items-center gap-2 px-[18px] text-left text-[13.5px] font-normal text-ink-500 hover:bg-surface-subtle" :aria-expanded="showLegacyForm" @click="showLegacyForm = !showLegacyForm">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="transition-transform" :class="showLegacyForm ? 'rotate-90' : ''"><path d="M9 6l6 6-6 6" /></svg>
                   {{ t('Advanced: use your own Stripe API keys instead', 'Avanzado: usar tus propias claves de API de Stripe') }}
                 </button>
@@ -478,15 +479,15 @@ const GENERIC_ICON = 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6'
                   <p class="text-[12.5px] text-ink-muted">
                     {{ t('Paste your own Stripe keys. Prefer "Connect with Stripe" when you can.', 'Pega tus propias claves de Stripe. Mejor "Conectar con Stripe" cuando sea posible.') }}
                   </p>
-                  <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+                  <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
                     {{ t('Publishable key', 'Clave publicable') }}
                     <input v-model="publishableKey" type="text" placeholder="pk_test_…" class="h-9 touch:h-11 max-w-[360px] rounded-ctl border border-line-control bg-surface px-3 text-[14px] font-normal text-ink-900 focus:border-brand focus:outline-none" />
                   </label>
-                  <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+                  <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
                     {{ t('Secret key', 'Clave secreta') }}
                     <input v-model="secretKey" type="password" autocomplete="off" :placeholder="hasStoredSecretKey ? '••••••••••••••••••••' : 'sk_test_…'" class="h-9 touch:h-11 max-w-[360px] rounded-ctl border border-line-control bg-surface px-3 text-[14px] font-normal text-ink-900 focus:border-brand focus:outline-none" />
                   </label>
-                  <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+                  <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
                     {{ t('Webhook signing secret', 'Secreto de firma del webhook') }}
                     <input v-model="webhookSecret" type="password" autocomplete="off" :placeholder="hasStoredWebhookSecret ? '••••••••••••••••••••' : 'whsec_…'" class="h-9 touch:h-11 max-w-[360px] rounded-ctl border border-line-control bg-surface px-3 text-[14px] font-normal text-ink-900 focus:border-brand focus:outline-none" />
                   </label>

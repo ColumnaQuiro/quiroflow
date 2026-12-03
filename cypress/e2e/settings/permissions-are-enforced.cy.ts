@@ -236,6 +236,10 @@ describe('Permissions that are enforced', () => {
             cy.get('[data-cy=myday-sign]').should('have.text', 'Sign note').click()
             cy.contains('read-only calendar, so the front desk marks the visit complete').should('be.visible')
             cy.contains("couldn't be marked complete").should('not.exist')
+            // Signed is this role's part done: the note closes, without
+            // claiming the visit was completed.
+            cy.get('[data-cy=soap-subjective]').should('not.exist')
+            cy.contains('visit completed').should('not.exist')
             cy.task<{ body: string }[]>('db:selectRows', { table: 'visit_notes', columns: 'body', match: { appointment_id: appt.id } }).its('0.body').should('include', 'Pain 2/10.')
             cy.task('db:appointmentById', { appointmentId: appt.id }).its('status').should('eq', 'booked')
             // No write the database was always going to refuse.

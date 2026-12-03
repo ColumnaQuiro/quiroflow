@@ -111,12 +111,14 @@ export async function acceptOfferedTime(opts: {
   inbound: string[]
   language: SlotLanguage
   newPersonReady: boolean
+  /** The team's full names: a chiropractor named who is not the one the time is with leaves it to the model (matchAcceptedSlot). */
+  teamNames?: string[]
 }): Promise<AcceptedOffer | null> {
   if (!opts.ours || !opts.ours.sentByAi || opts.ours.automated) return null
   const offer = await loadOpenOffer(opts.service, opts.accountId, opts.conversationKey)
   // Kept right after its message was sent: a message newer than the offer is something said since.
   if (!offer || new Date(offer.createdAt).getTime() < new Date(opts.ours.createdAt).getTime()) return null
-  const slot = matchAcceptedSlot(offer.slots, opts.inbound)
+  const slot = matchAcceptedSlot(offer.slots, opts.inbound, opts.teamNames)
   if (!slot) return null
   // Theirs, but the booking needs something the code does not have: the
   // time is held while the model gets it, never offered away meanwhile.
@@ -320,7 +322,7 @@ async function checkOne(supabase: any, row: OfferRow, now: Date): Promise<string
     await supabase.from('leads').update({ ai_state: 'needs_human' }).eq('id', leadId).eq('account_id', row.account_id).in('ai_state', ['handling', 'none'])
     target = { kind: 'lead', leadId }
   } else {
-    await supabase.from('inbox_reply_drafts').upsert({ account_id: row.account_id, conversation_key: patientId, body: '-', drafted_through_at: acceptedAt, dismissed_at: at, handed_over_at: at })
+    await supabase.from('inbox_reply_drafts').upsert({ account_id: row.account_id, conversation_key: patientId, body: '-', drafted_through_at: acceptedAt, dismissed_at: at, handed_over_at: at, handover_lifts_on_reply: false })
     target = { kind: 'patient', patientId: patientId!, channel: app ? 'app' : 'whatsapp' }
   }
   await announceHandover(supabase, row.account_id, target, name, reason)

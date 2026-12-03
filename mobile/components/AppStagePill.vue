@@ -14,7 +14,7 @@ const label = computed(() => stageLabel(props.stage, props.arrivedAt))
 
 <template>
   <span
-    class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full font-semibold leading-none"
+    class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full font-normal leading-none"
     :class="[STAGE_TONE_CLASS[STAGE_TONE[stage]], icon ? 'p-[2px] text-[10.5px]' : 'px-[7px] py-[3px] text-[11.5px]']"
     :title="label"
     :aria-label="icon ? label : undefined"

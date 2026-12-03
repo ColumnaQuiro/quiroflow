@@ -30,12 +30,12 @@ const t = useT()
       <div class="mt-4 flex flex-col items-center gap-3 lg:flex-row">
         <NuxtLink
           to="/calendar"
-          class="flex h-9 touch:h-11 items-center justify-center rounded-ctl border border-line-control bg-surface px-3.5 text-[13.5px] font-semibold text-ink-700 outline-none hover:border-line-controlHover focus-visible:shadow-focus lg:h-[34px]"
+          class="flex h-9 touch:h-11 items-center justify-center rounded-ctl border border-line-control bg-surface px-3.5 text-[13.5px] font-normal text-ink-700 outline-none hover:border-line-controlHover focus-visible:shadow-focus lg:h-[34px]"
         >
           {{ t('Back to calendar', 'Volver a la agenda') }}
         </NuxtLink>
         <span class="text-[12.5px] text-ink-muted">
-          <a :href="`mailto:${supportEmail}`" class="font-semibold text-brand-text hover:text-brand-hover">{{ supportEmail }}</a>
+          <a :href="`mailto:${supportEmail}`" class="font-normal text-brand-text hover:text-brand-hover">{{ supportEmail }}</a>
         </span>
       </div>
     </div>

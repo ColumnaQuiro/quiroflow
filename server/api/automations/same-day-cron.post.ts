@@ -8,6 +8,7 @@ import { sendOpenDayReminders } from '~/server/utils/timeClock'
 import { pushChangedWalletPasses } from '~/server/utils/walletPush'
 import { syncChangedGoogleWalletPasses } from '~/server/utils/googleWallet'
 import { closeNewPublicHolidays } from '~/server/utils/publicHolidays'
+import { dispatchDueReceptionistSuggestions } from '~/server/utils/receptionistSuggestions'
 
 // Fires the automations timed from an appointment's start at a time of day
 // (the morning of it, the evening before...), for accounts with one -- same reasoning/auth
@@ -53,6 +54,10 @@ export default defineEventHandler(async (event) => {
   // that close on them automatically (server/utils/publicHolidays.ts). A no-op
   // every other run: their marker is already at the end of what is known.
   await closeNewPublicHolidays(supabase, now)
+  // And the receptionist's weekly "Mejoras sugeridas", Monday from 07:00
+  // there: each clinic's in a function call of its own, so a model call
+  // holds up nothing here (server/utils/receptionistSuggestions.ts).
+  await dispatchDueReceptionistSuggestions(supabase, { url: `${getRequestURL(event).origin}/api/automations/receptionist-suggestions`, secret: runtimeConfig.cronSecret, now })
 
   // The automations timed from an appointment's start at a time of day --
   // "the day of the appointment, at 9:00" (what appointment.same_day was),

@@ -176,7 +176,7 @@ function curlFor(method: string, path: string) {
               <p v-if="entry.op.description" class="dp-prose whitespace-pre-line text-[13px] leading-relaxed text-ink-muted2" v-html="inlineCode(entry.op.description)" />
 
               <template v-if="controlParams(entry.op).length">
-                <p class="mt-4 text-[12.5px] font-[560] text-ink-700">Parameters</p>
+                <p class="mt-4 text-[12.5px] font-normal text-ink-700">Parameters</p>
                 <DevportalParams
                   :params="controlParams(entry.op).map((p) => ({
                     name: p.name,
@@ -188,20 +188,20 @@ function curlFor(method: string, path: string) {
               </template>
 
               <template v-if="filterableFields(entry.op).length">
-                <p class="mt-3 text-[12.5px] font-[560] text-ink-700">Filterable fields</p>
+                <p class="mt-3 text-[12.5px] font-normal text-ink-700">Filterable fields</p>
                 <p class="mt-1.5 flex flex-wrap gap-1.5">
                   <code v-for="field in filterableFields(entry.op)" :key="field" class="rounded-ctlSm bg-surface px-1.5 py-0.5 font-mono text-[11.5px] text-ink-700">{{ field }}</code>
                 </p>
               </template>
 
               <template v-if="bodyFields(entry.op).length">
-                <p class="mt-4 text-[12.5px] font-[560] text-ink-700">Request body</p>
+                <p class="mt-4 text-[12.5px] font-normal text-ink-700">Request body</p>
                 <!-- eslint-disable-next-line vue/no-v-html -- our own spec text, escaped by inlineCode -->
                 <p v-if="bodyNote(entry.op)" class="mt-1 text-[12.5px] leading-relaxed text-ink-muted2" v-html="inlineCode(bodyNote(entry.op) ?? '')" />
                 <DevportalParams :params="bodyFields(entry.op)" />
               </template>
 
-              <p class="mt-4 text-[12.5px] font-[560] text-ink-700">Responses</p>
+              <p class="mt-4 text-[12.5px] font-normal text-ink-700">Responses</p>
               <ul class="mt-1.5 space-y-1">
                 <li v-for="(response, status) in entry.op.responses" :key="status" class="flex gap-2.5 text-[12.5px]">
                   <code class="w-[36px] shrink-0 font-mono text-ink-900">{{ status }}</code>

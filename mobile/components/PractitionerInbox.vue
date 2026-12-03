@@ -64,13 +64,19 @@ const { can, restricted, context: staffContext } = usePractitionerContext()
 const hasReceptionist = computed(() => !!staffContext.value?.hasReceptionist)
 const { keyboardHeight } = useKeyboardInset()
 const messagesEl = ref<HTMLElement>()
+const messagesContent = ref<HTMLElement>()
+// Follows the newest message while the reader is at the bottom -- through the
+// keyboard opening and closing, the composer growing, media loading late --
+// and stays put once they scroll up to read (useStickToBottom).
+const { scrollToBottom } = useStickToBottom(messagesEl, messagesContent)
 function scrollThreadToBottom() {
-  nextTick(() => {
-    if (messagesEl.value) messagesEl.value.scrollTop = messagesEl.value.scrollHeight
-  })
+  nextTick(scrollToBottom)
 }
-watch(keyboardHeight, (h) => {
-  if (h > 0) scrollThreadToBottom()
+// Opening the keyboard (iOS) goes to the newest message, as it always has.
+// Only the opening: iOS reports a new height whenever the predictive bar
+// comes or goes, and following the bottom through that is the observer's job.
+watch(keyboardHeight, (h, prev) => {
+  if (h > 0 && !prev) scrollThreadToBottom()
 })
 
 // Edge-swipe from the thread back to the conversation list, like the
@@ -695,7 +701,7 @@ function clearFilters() {
   draftReadyOnly.value = false
   needsHumanOnly.value = false
 }
-const chipBase = 'flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-[13px] font-medium'
+const chipBase = 'flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-ctl border px-3 text-[13px] font-normal'
 const chipClass = (on: boolean) => `${chipBase} ${on ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700'}`
 
 // "AG" for Ana García; a number or an Instagram account has no initials,
@@ -825,10 +831,19 @@ const thread = computed(() =>
 // Whether the open thread's messages have arrived. The composer's 24-hour
 // rule and "they have not written yet" are read from them, so they wait.
 const threadReady = computed(() => !selectedKey.value || loadedThreads.value.has(selectedKey.value) || thread.value.length > 0)
-// Follows the bottom of the thread automatically -- a reply the practitioner
-// just sent, or a message that just arrived, used to sit hidden behind the
-// composer bar until they scrolled by hand.
-watch(thread, () => scrollThreadToBottom())
+// A message that arrives while the reader is at the bottom is followed by
+// useStickToBottom; one that arrives while they have scrolled up to read
+// leaves them where they are. This used to scroll to the bottom on every
+// recompute of `thread` -- the minute poll, a realtime refresh, a sent bubble
+// settling, another chat being prefetched -- which yanked a reader back down
+// mid-sentence. What the practitioner sends themself always shows.
+watch(
+  () => thread.value.at(-1)?.renderKey,
+  (last, prev) => {
+    const m = thread.value.at(-1)
+    if (last && last !== prev && m?.direction === 'outbound' && m.pending) scrollThreadToBottom()
+  },
+)
 watch(selectedKey, (key) => {
   if (key) scrollThreadToBottom()
 })
@@ -1373,6 +1388,23 @@ const composerTextarea = ref<HTMLTextAreaElement>()
 const fileInput = ref<HTMLInputElement>()
 const cameraInput = ref<HTMLInputElement>()
 
+// The composer grows a line at a time with what is typed, up to its
+// max-h-24 (about four lines), and scrolls inside itself after that. It was
+// one row tall whatever it held, so a longer reply scrolled out of sight
+// inside a one-line box while it was being written. Whatever sets the text
+// -- typing, a chip, a draft, clearing it on send -- resizes it, and
+// useStickToBottom keeps the newest message above it as it grows.
+watch(
+  [composerText, composerTextarea],
+  () => {
+    const el = composerTextarea.value
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`
+  },
+  { flush: 'post' },
+)
+
 // One-tap Send on the receptionist's suggested reply (InboxReplyDraft): the
 // way a typed reply goes.
 function sendDraft(text: string) {
@@ -1850,7 +1882,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
            whole screen on a phone. -->
       <div v-if="!selectionMode" class="qf-plane qf-lip qf-lip-surface qf-fade shrink-0 px-4 pt-2" data-cy="inbox-chips">
         <div class="flex min-h-[52px] items-center gap-2">
-          <h1 class="min-w-0 flex-1 truncate text-[22px] font-[650] leading-tight tracking-[-0.02em] text-ink-900">{{ t('Inbox', 'Bandeja') }}</h1>
+          <h1 class="min-w-0 flex-1 truncate text-[22px] font-semibold leading-tight tracking-[-0.02em] text-ink-900">{{ t('Inbox', 'Bandeja') }}</h1>
           <button
             type="button"
             class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full"
@@ -1879,7 +1911,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
             @click="filtersOpen = true"
           >
             <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 5.5h14M5.5 10h9M8 14.5h4" /></svg>
-            <span v-if="activeFilterChips.length" class="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-brand px-1 text-[10.5px] font-bold text-brand-on">{{ activeFilterChips.length }}</span>
+            <span v-if="activeFilterChips.length" class="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-brand px-1 text-[10.5px] font-semibold text-brand-on">{{ activeFilterChips.length }}</span>
           </button>
         </div>
         <slot name="list-top" />
@@ -1888,8 +1920,12 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
           ref="searchInput"
           v-model="search"
           type="search"
+          autocomplete="off"
+          name="search"
+          data-1p-ignore
+          data-lpignore="true"
           :placeholder="t('Search name, number, messages…', 'Nombre, nº o mensaje')"
-          class="mt-2 h-11 w-full rounded-full border border-transparent bg-surface px-4 text-[15px] text-ink-900 placeholder:text-ink-faint focus:border-brand focus:outline-none"
+          class="mt-2 h-11 w-full rounded-ctl border border-transparent bg-surface px-4 text-[15px] text-ink-900 placeholder:text-ink-faint focus:border-brand focus:outline-none"
           data-cy="inbox-search"
         />
         <div role="tablist" :aria-label="t('View', 'Vista')" class="mt-3 flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -1899,13 +1935,13 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
             type="button"
             role="tab"
             :aria-selected="segment === s[0]"
-            class="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[14px] font-semibold"
+            class="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-ctl px-3.5 text-[14px] font-normal"
             :class="segment === s[0] ? 'bg-brand text-brand-on' : 'text-ink-muted ring-1 ring-inset ring-line'"
             :data-cy="`inbox-view-${s[0]}`"
             @click="setSegment(s[0])"
           >
             {{ s[1] }}
-            <span v-if="s[2]" class="text-[12.5px] font-bold" :class="segment === s[0] ? 'text-brand-on' : 'text-ink-muted2'">{{ s[2] }}</span>
+            <span v-if="s[2]" class="text-[12.5px] font-semibold" :class="segment === s[0] ? 'text-brand-on' : 'text-ink-muted2'">{{ s[2] }}</span>
           </button>
         </div>
         <!-- Only what is narrowing the list, each with its own way out -->
@@ -1914,7 +1950,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
             v-for="c in activeFilterChips"
             :key="c.key"
             type="button"
-            class="flex h-8 items-center gap-1 rounded-full border border-brand-tintBorder bg-brand-tint pl-3 pr-2 text-[12.5px] font-semibold text-brand-text"
+            class="flex h-8 items-center gap-1 rounded-ctl border border-brand-tintBorder bg-brand-tint pl-3 pr-2 text-[12.5px] font-normal text-brand-text"
             :aria-label="t(`Remove the ${c.label} filter`, `Quitar el filtro ${c.label}`)"
             @click="c.clear()"
           >
@@ -1929,13 +1965,13 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
         <div class="flex shrink-0 items-center gap-3">
           <button
             type="button"
-            class="text-[13px] font-medium text-brand-text disabled:opacity-40"
+            class="text-[13px] font-normal text-brand-text disabled:opacity-40"
             :disabled="selectedKeys.size === 0"
             @click="bulkArchiveSelected(view !== 'archived')"
           >
             {{ view === 'archived' ? t('Unarchive', 'Desarchivar') : t('Archive', 'Archivar') }}
           </button>
-          <button type="button" class="text-[13px] font-medium text-brand-text disabled:opacity-40" :disabled="selectedKeys.size === 0" @click="bulkMarkUnreadSelected">{{ t('Unread', 'No leídas') }}</button>
+          <button type="button" class="text-[13px] font-normal text-brand-text disabled:opacity-40" :disabled="selectedKeys.size === 0" @click="bulkMarkUnreadSelected">{{ t('Unread', 'No leídas') }}</button>
           <!-- Last, at the right edge: its menu is 256px wide and opens leftwards
                from the button, so anything after it pushed the menu off the
                left of a phone screen -- by ~17px in Spanish, where "Archivar"
@@ -1961,14 +1997,9 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
           :style="{ height: pullRefreshing ? '56px' : `${pullDistance}px` }"
           :aria-hidden="!pullRefreshing"
         >
-          <!-- A thumb-sized disc, turning as it is pulled: the bare 16px icon was
-             hard to see under a finger. -->
-          <span class="flex h-10 w-10 items-center justify-center rounded-full border border-line bg-surface shadow-card">
-            <svg viewBox="0 0 24 24" class="h-[22px] w-[22px] text-brand" :class="{ 'animate-spin': pullRefreshing }" :style="pullRefreshing ? undefined : { transform: `rotate(${pullDistance * 3}deg)` }" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
-            <path d="M4 12a8 8 0 0 1 14.5-4.6M20 12a8 8 0 0 1-14.5 4.6" />
-            <path d="M17.5 3v5h-5M6.5 21v-5h5" />
-          </svg>
-          </span>
+          <!-- The iOS spinner, as under WhatsApp's list: its spokes appear as
+               it is pulled (64px is usePullToRefresh's threshold), then turn. -->
+          <IosActivityIndicator :progress="pullDistance / 64" :spinning="pullRefreshing" />
         </div>
         <!-- Only while there is nothing to show yet. The rows below render
              whatever `loading` says, so a skeleton drawn over a list that is
@@ -1980,7 +2011,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
           <template v-else-if="conversations.length === 0">{{ t('No conversations yet.', 'Aún no hay conversaciones.') }}</template>
           <template v-else-if="segment === 'awaiting' && !search.trim() && !activeFilterChips.length">
             {{ t('Nobody is waiting for a reply.', 'Nadie espera respuesta.') }}
-            <button type="button" class="mt-1 block w-full py-2 font-semibold text-brand-text" data-cy="inbox-show-all" @click="setSegment('all')">{{ t('Show all conversations', 'Ver todas las conversaciones') }}</button>
+            <button type="button" class="mt-1 block w-full py-2 font-normal text-brand-text" data-cy="inbox-show-all" @click="setSegment('all')">{{ t('Show all conversations', 'Ver todas las conversaciones') }}</button>
           </template>
           <template v-else-if="search.trim() || activeFilterChips.length || segment !== 'all'">{{ t('Nothing matches these filters.', 'Nada coincide con estos filtros.') }}</template>
           <template v-else>{{ t('No conversations yet.', 'Aún no hay conversaciones.') }}</template>
@@ -1989,10 +2020,10 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
           <!-- Only there while the row is swiped: left drawn underneath, a
                sliver of it showed below every row as a coloured line. -->
           <div class="absolute inset-y-0 right-0 flex" :class="swipedKey === c.key || draggingKey === c.key ? '' : 'invisible'">
-            <button type="button" class="flex w-[76px] items-center justify-center bg-brand text-[12px] font-medium text-brand-on" @click="toggleUnread(c)">
+            <button type="button" class="flex w-[76px] items-center justify-center bg-brand text-[12px] font-normal text-brand-on" @click="toggleUnread(c)">
               {{ c.unread ? t('Read', 'Leída') : t('Unread', 'No leída') }}
             </button>
-            <button type="button" class="flex w-[76px] items-center justify-center bg-ink-muted text-[12px] font-medium text-surface" @click="toggleArchive(c)">
+            <button type="button" class="flex w-[76px] items-center justify-center bg-ink-muted text-[12px] font-normal text-surface" @click="toggleArchive(c)">
               {{ archivedKeys.has(c.key) ? t('Unarchive', 'Desarchivar') : t('Archive', 'Archivar') }}
             </button>
           </div>
@@ -2017,7 +2048,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
               <path d="M3 8l3.5 3.5L13 5" />
             </svg>
           </span>
-          <span class="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-tint text-[13px] font-semibold text-brand-text">
+          <span class="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-tint text-[13px] font-normal text-brand-text">
             <template v-if="initialsOf(c.name)">{{ initialsOf(c.name) }}</template>
             <svg v-else width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5" /><path d="M5 20c0-3.6 3.1-5.5 7-5.5s7 1.9 7 5.5" /></svg>
             <span v-if="c.channel === 'whatsapp'" class="absolute -bottom-0.5 -right-0.5 flex h-[15px] w-[15px] items-center justify-center rounded-full border border-surface bg-[#25D366]" title="WhatsApp">
@@ -2029,19 +2060,19 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
           </span>
           <div class="min-w-0 flex-1">
             <div class="flex items-center justify-between gap-2">
-              <p class="truncate text-[14px] font-[560]" :class="c.unread ? 'text-ink-900' : 'text-ink-700'">
+              <p class="truncate text-[14px] font-normal" :class="c.unread ? 'text-ink-900' : 'text-ink-700'">
                 {{ c.name }}
                 <span v-if="c.leadId" class="font-normal text-ink-muted2">· {{ t('lead', 'lead') }}</span>
                 <span v-if="c.phoneNumber && c.patientId" class="font-normal text-ink-faint">{{ c.phoneNumber }}</span>
               </p>
               <span class="shrink-0 text-[12px] text-ink-faint">{{ listTime(c.lastMessage.created_at) }}</span>
             </div>
-            <p class="truncate text-[13px]" :class="c.unread ? 'font-medium text-ink-800' : 'text-ink-muted2'">
+            <p class="truncate text-[13px]" :class="c.unread ? 'font-normal text-ink-800' : 'text-ink-muted2'">
               {{ c.lastMessage.direction === 'outbound' ? t('You: ', 'Tú: ') : '' }}{{ previewText(c.lastMessage) }}
             </p>
             <!-- One status line, the label dots and who has it -->
             <div v-if="rowStatus(c) || myLabelsByKey[c.key]?.length || assignments[c.key]" class="mt-1 flex items-center gap-2">
-              <span v-if="rowStatus(c)" class="flex min-w-0 items-center gap-1.5 text-[12.5px] font-semibold" :class="STATUS_TONE[rowStatus(c)!.tone]" :data-cy="`inbox-row-${rowStatus(c)!.key}`">
+              <span v-if="rowStatus(c)" class="flex min-w-0 items-center gap-1.5 text-[12.5px] font-normal" :class="STATUS_TONE[rowStatus(c)!.tone]" :data-cy="`inbox-row-${rowStatus(c)!.key}`">
                 <svg v-if="rowStatus(c)!.icon === 'ai'" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" class="shrink-0" aria-hidden="true"><path d="M8 1.5l1.6 4.2 4.4.3-3.4 2.8 1.1 4.3L8 10.8l-3.7 2.3 1.1-4.3L2 6l4.4-.3z" /></svg>
                 <svg v-else-if="rowStatus(c)!.icon === 'clock'" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" class="shrink-0" aria-hidden="true"><circle cx="8" cy="8" r="6" /><path d="M8 4.5V8l2.2 1.6" /></svg>
                 <span v-else class="h-[7px] w-[7px] shrink-0 rounded-full bg-current" aria-hidden="true" />
@@ -2060,7 +2091,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
               <!-- Who has it, as initials: the web list shows the same. -->
               <span
                 v-if="assignments[c.key]"
-                class="ml-auto flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full border border-chip-border bg-chip-bg px-1 text-[9.5px] font-bold text-ink-700"
+                class="ml-auto flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full border border-chip-border bg-chip-bg px-1 text-[9.5px] font-semibold text-ink-700"
                 :aria-label="t(`Assigned to ${assigneeName(c.key)}`, `Asignada a ${assigneeName(c.key)}`)"
                 data-cy="inbox-row-owner"
               >{{ memberInitials(assignments[c.key]) }}</span>
@@ -2072,7 +2103,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
         <button
           v-if="!loading && hasMoreSummaries && !search.trim()"
           type="button"
-          class="block w-full py-4 text-center text-[13.5px] font-semibold text-brand-text disabled:text-ink-muted"
+          class="block w-full py-4 text-center text-[13.5px] font-normal text-brand-text disabled:text-ink-muted"
           :disabled="loadingMore"
           data-cy="inbox-load-more"
           @click="loadMoreSummaries"
@@ -2106,12 +2137,12 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
         <button type="button" class="flex h-11 w-11 shrink-0 items-center justify-center text-brand-text lg:hidden" :aria-label="t('Back to conversations', 'Volver a las conversaciones')" @click="selectedKey = null">
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7" /></svg>
         </button>
-        <p class="min-w-0 flex-1 truncate text-[15px] font-[650] text-ink-900" data-cy="thread-name">{{ selected.name }}</p>
+        <p class="min-w-0 flex-1 truncate text-[15px] font-normal text-ink-900" data-cy="thread-name">{{ selected.name }}</p>
         <InboxSnoozeMenu size="md" :snoozed-until="selected.snoozedUntil" :time-zone="staffContext?.timeZone" @snooze="(at: string) => snoozeKey(selected!.key, at)" @unsnooze="snoozeKey(selected!.key, null)" />
         <button type="button" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctl border border-line-control text-ink-700" :aria-label="t('Assign', 'Asignar')" data-cy="inbox-assign" @click="assignOpen = true">
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M6.5 7.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5zM2 13.5c0-2.2 2-3.5 4.5-3.5 1 0 1.9.2 2.6.6M12 9.5v4M10 11.5h4" /></svg>
         </button>
-        <button v-if="canLinkSelected" type="button" class="flex h-9 shrink-0 items-center rounded-ctl bg-brand px-2.5 text-[13px] font-semibold text-brand-on" data-cy="inbox-link" @click="linkOpen = true">{{ t('Link', 'Vincular') }}</button>
+        <button v-if="canLinkSelected" type="button" class="flex h-9 shrink-0 items-center rounded-ctl bg-brand px-2.5 text-[13px] font-normal text-brand-on" data-cy="inbox-link" @click="linkOpen = true">{{ t('Link', 'Vincular') }}</button>
         <!-- Record, the booking link and a payment link (InboxChatActions, as
              on the web); Book stays a button of its own, the one used most. -->
         <InboxChatActions
@@ -2128,7 +2159,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
           @open-record="navigateTo(`/patients/${selected!.patientId}`)"
         />
         <template v-if="selected.patientId">
-          <NuxtLink v-if="canBookFromThread" :to="`/patients/${selected.patientId}?book=1`" class="flex h-9 shrink-0 items-center rounded-ctl bg-brand px-2.5 text-[13px] font-semibold text-brand-on" data-cy="inbox-book">
+          <NuxtLink v-if="canBookFromThread" :to="`/patients/${selected.patientId}?book=1`" class="flex h-9 shrink-0 items-center rounded-ctl bg-brand px-2.5 text-[13px] font-normal text-brand-on" data-cy="inbox-book">
             {{ t('Book', 'Reservar') }}
           </NuxtLink>
         </template>
@@ -2146,8 +2177,8 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
         </span>
         <template v-if="selected.patientId && nextVisitLoaded">
           <span aria-hidden="true">·</span>
-          <NuxtLink v-if="nextVisit" :to="`/calendar/${nextVisit.id}`" class="shrink-0 font-medium text-brand-text" data-cy="thread-next-visit">{{ t('Next', 'Próxima') }}: {{ nextVisitWhen(nextVisit.starts_at) }}</NuxtLink>
-          <span v-else class="shrink-0 font-semibold text-warning-text" data-cy="thread-next-visit">{{ t('Nothing booked', 'Sin cita') }}</span>
+          <NuxtLink v-if="nextVisit" :to="`/calendar/${nextVisit.id}`" class="shrink-0 font-normal text-brand-text" data-cy="thread-next-visit">{{ t('Next', 'Próxima') }}: {{ nextVisitWhen(nextVisit.starts_at) }}</NuxtLink>
+          <span v-else class="shrink-0 font-normal text-warning-text" data-cy="thread-next-visit">{{ t('Nothing booked', 'Sin cita') }}</span>
         </template>
         <template v-else-if="selected.phoneNumber"><span aria-hidden="true">·</span><span class="shrink-0">{{ selected.phoneNumber }}</span></template>
         <span v-if="assigneeName(selected.key)" class="shrink-0" data-cy="inbox-assignee">· {{ assigneeName(selected.key) }}</span>
@@ -2180,7 +2211,10 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
         @mark-handled="onPatientMarkHandled"
       />
 
-      <div ref="messagesEl" class="flex-1 space-y-2.5 overflow-y-auto overflow-x-hidden px-3 py-3">
+      <!-- The inner box is what grows as messages, notes and late-loading
+           media arrive; useStickToBottom watches it and the scroller both. -->
+      <div ref="messagesEl" class="flex-1 overflow-y-auto overflow-x-hidden px-3 py-3">
+        <div ref="messagesContent" class="space-y-2.5">
         <div v-if="!threadReady" class="flex flex-col gap-2.5" data-cy="thread-loading">
           <div class="h-10 w-2/5 animate-pulse self-start rounded-card bg-surface-subtle" />
           <div class="h-14 w-3/5 animate-pulse self-start rounded-card bg-surface-subtle" />
@@ -2191,7 +2225,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
             v-if="i === 0 || relativeDay(m.created_at) !== relativeDay(thread[i - 1].created_at)"
             class="sticky top-0 z-10 -mx-3 flex justify-center py-1.5"
           >
-            <span class="rounded-pill bg-chip-bg px-2.5 py-0.5 text-[11px] font-medium text-chip-text">{{ relativeDay(m.created_at) }}</span>
+            <span class="rounded-pill bg-chip-bg px-2.5 py-0.5 text-[11px] font-normal text-chip-text">{{ relativeDay(m.created_at) }}</span>
           </div>
         <InboxNoteBubble v-for="n in notesBefore(i)" :key="n.id" :note="n" :team="teamNames" :mine="n.author_id === teamMemberId" @delete="removeNote(n.id)" />
         <!-- A reaction stored as its own line (before reactions went on the
@@ -2210,10 +2244,10 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
           >
             <!-- The receptionist answered on its own: said, for the team
             only -- the patient got the message alone. -->
-            <p v-if="m.sent_by_ai" class="mb-0.5 text-[10.5px] font-semibold uppercase tracking-[.04em] opacity-75" data-testid="message-ai">{{ t('AI receptionist', 'Recepcionista IA') }}</p>
+            <p v-if="m.sent_by_ai" class="mb-0.5 text-[10.5px] font-medium uppercase tracking-[.04em] opacity-75" data-testid="message-ai">{{ t('AI receptionist', 'Recepcionista IA') }}</p>
             <!-- Same as the web Inbox: sent from the WhatsApp Business app the number is shared with. -->
-            <p v-else-if="m.origin === 'business_app'" class="mb-0.5 text-[10.5px] font-semibold opacity-75" data-testid="message-business-app">{{ t('From the phone', 'Desde el móvil') }}</p>
-            <p v-else-if="m.sent_by_name" class="mb-0.5 text-[10.5px] font-semibold opacity-75">{{ t(`Sent by ${m.sent_by_name}`, `Enviado por ${m.sent_by_name}`) }}</p>
+            <p v-else-if="m.origin === 'business_app'" class="mb-0.5 text-[10.5px] font-normal opacity-75" data-testid="message-business-app">{{ t('From the phone', 'Desde el móvil') }}</p>
+            <p v-else-if="m.sent_by_name" class="mb-0.5 text-[10.5px] font-normal opacity-75">{{ t(`Sent by ${m.sent_by_name}`, `Enviado por ${m.sent_by_name}`) }}</p>
             <img
               v-if="m.media_type === 'image' && m.media_storage_path && mediaUrls[m.media_storage_path]"
               :src="mediaUrls[m.media_storage_path]"
@@ -2268,6 +2302,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
         </div>
         </template>
         <InboxNoteBubble v-for="n in notesAfterLast" :key="n.id" :note="n" :team="teamNames" :mine="n.author_id === teamMemberId" @delete="removeNote(n.id)" />
+        </div>
       </div>
 
       <div class="shrink-0 border-t border-line bg-surface p-3">
@@ -2278,7 +2313,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
              were two stacked blocks, so the pills sat on separate lines. A
              drafted reply takes the row's full width (ReplyDraft). -->
         <div v-if="!noteMode && (thread.length > 0 || showReplyDraft)" class="mb-2 flex flex-wrap items-center gap-2">
-          <button v-if="thread.length > 0" type="button" class="flex h-10 items-center gap-1.5 rounded-pill border border-warning-border bg-warning-bg px-3 text-[12.5px] font-semibold text-warning-text" data-cy="thread-note-open" @click="noteMode = true">
+          <button v-if="thread.length > 0" type="button" class="flex h-10 items-center gap-1.5 rounded-ctl border border-warning-border bg-warning-bg px-3 text-[12.5px] font-normal text-warning-text" data-cy="thread-note-open" @click="noteMode = true">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z" /></svg>
             {{ t('Internal note', 'Nota interna') }}
           </button>
@@ -2391,6 +2426,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
               class="block max-h-24 min-h-11 w-full resize-none rounded-ctl border border-line-control bg-surface px-3 py-2.5 text-[14px] text-ink-700 focus:border-brand focus:outline-none"
               data-cy="inbox-composer"
               @keydown.enter.exact.prevent="sendText"
+              @focus="scrollThreadToBottom"
             />
             <span v-if="!composerText" aria-hidden="true" class="pointer-events-none absolute inset-x-3 top-2.5 truncate text-[14px] text-ink-faint" data-cy="inbox-composer-placeholder">
               {{ t('Type a message…', 'Mensaje…') }}
@@ -2448,25 +2484,25 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
         <div class="mx-auto h-1 w-[38px] shrink-0 rounded-full bg-line-control md:hidden" />
         <div class="flex items-center justify-between">
           <p class="text-[17px] font-semibold text-ink-900">{{ t('Filters', 'Filtros') }}</p>
-          <button type="button" class="-my-2 h-10 px-1 text-[14px] font-semibold text-brand-text disabled:opacity-40" :disabled="!activeFilterChips.length" @click="clearFilters(); filtersOpen = false">{{ t('Clear', 'Limpiar') }}</button>
+          <button type="button" class="-my-2 h-10 px-1 text-[14px] font-normal text-brand-text disabled:opacity-40" :disabled="!activeFilterChips.length" @click="clearFilters(); filtersOpen = false">{{ t('Clear', 'Limpiar') }}</button>
         </div>
 
         <fieldset class="flex flex-col gap-1.5">
-          <legend class="mb-1.5 text-[11.5px] font-semibold uppercase tracking-[.05em] text-ink-muted">{{ t('Assigned to', 'De quién') }}</legend>
+          <legend class="mb-1.5 text-[11.5px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t('Assigned to', 'De quién') }}</legend>
           <div class="grid grid-cols-3 gap-[3px] rounded-ctl bg-chip-bg p-[3px]">
-            <button v-for="o in ([['all', t('Anyone', 'Todas')], ['mine', t('Me', 'Mías')], ['unassigned', t('Nobody', 'Sin asignar')]] as const)" :key="o[0]" type="button" :aria-pressed="assignFilter === o[0]" class="h-9 rounded-[7px] text-[13px]" :class="assignFilter === o[0] ? 'bg-surface font-semibold text-ink-900 shadow-card' : 'font-medium text-ink-muted'" :data-cy="o[0] === 'all' ? undefined : `inbox-filter-${o[0]}`" @click="assignFilter = o[0]">{{ o[1] }}</button>
+            <button v-for="o in ([['all', t('Anyone', 'Todas')], ['mine', t('Me', 'Mías')], ['unassigned', t('Nobody', 'Sin asignar')]] as const)" :key="o[0]" type="button" :aria-pressed="assignFilter === o[0]" class="h-9 rounded-[7px] text-[13px]" :class="assignFilter === o[0] ? 'bg-surface font-semibold text-ink-900 shadow-card' : 'font-normal text-ink-muted'" :data-cy="o[0] === 'all' ? undefined : `inbox-filter-${o[0]}`" @click="assignFilter = o[0]">{{ o[1] }}</button>
           </div>
         </fieldset>
 
         <fieldset v-if="leadThreadsAreSeparate" class="flex flex-col gap-1.5">
-          <legend class="mb-1.5 text-[11.5px] font-semibold uppercase tracking-[.05em] text-ink-muted">{{ t('Who is writing', 'Quién escribe') }}</legend>
+          <legend class="mb-1.5 text-[11.5px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t('Who is writing', 'Quién escribe') }}</legend>
           <div class="grid grid-cols-3 gap-[3px] rounded-ctl bg-chip-bg p-[3px]">
-            <button v-for="o in ([['all', t('Everyone', 'Todos')], ['patients', t('Patients', 'Pacientes')], ['leads', t('Leads', 'Leads')]] as const)" :key="o[0]" type="button" :aria-pressed="sourceFilter === o[0]" class="h-9 rounded-[7px] text-[13px]" :class="sourceFilter === o[0] ? 'bg-surface font-semibold text-ink-900 shadow-card' : 'font-medium text-ink-muted'" :data-cy="o[0] === 'all' ? undefined : `inbox-chip-${o[0]}`" @click="sourceFilter = o[0]">{{ o[1] }}</button>
+            <button v-for="o in ([['all', t('Everyone', 'Todos')], ['patients', t('Patients', 'Pacientes')], ['leads', t('Leads', 'Leads')]] as const)" :key="o[0]" type="button" :aria-pressed="sourceFilter === o[0]" class="h-9 rounded-[7px] text-[13px]" :class="sourceFilter === o[0] ? 'bg-surface font-semibold text-ink-900 shadow-card' : 'font-normal text-ink-muted'" :data-cy="o[0] === 'all' ? undefined : `inbox-chip-${o[0]}`" @click="sourceFilter = o[0]">{{ o[1] }}</button>
           </div>
         </fieldset>
 
         <fieldset class="flex flex-col">
-          <legend class="mb-1 text-[11.5px] font-semibold uppercase tracking-[.05em] text-ink-muted">{{ t('Only', 'Solo') }}</legend>
+          <legend class="mb-1 text-[11.5px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t('Only', 'Solo') }}</legend>
           <label class="flex min-h-12 items-center justify-between gap-3 border-b border-line-row text-[15px] text-ink-900">
             <span>{{ t('Unread', 'No leídas') }} <span v-if="unreadCount" class="text-[13px] text-ink-muted2">· {{ unreadCount }}</span></span>
             <input v-model="unreadOnly" type="checkbox" class="h-5 w-5 accent-brand" data-cy="inbox-chip-unread" />
@@ -2486,7 +2522,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
         </fieldset>
 
         <fieldset v-if="labels.length" class="flex flex-col gap-1.5">
-          <legend class="mb-1.5 text-[11.5px] font-semibold uppercase tracking-[.05em] text-ink-muted">{{ t('Label', 'Etiqueta') }}</legend>
+          <legend class="mb-1.5 text-[11.5px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t('Label', 'Etiqueta') }}</legend>
           <div class="flex flex-wrap gap-1.5">
             <button
               v-for="l in labels"
@@ -2502,9 +2538,9 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
         </fieldset>
 
         <fieldset class="flex flex-col gap-1.5">
-          <legend class="mb-1.5 text-[11.5px] font-semibold uppercase tracking-[.05em] text-ink-muted">{{ t('Show', 'Ver') }}</legend>
+          <legend class="mb-1.5 text-[11.5px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t('Show', 'Ver') }}</legend>
           <div class="grid grid-cols-3 gap-[3px] rounded-ctl bg-chip-bg p-[3px]">
-            <button v-for="o in ([['active', t('Active', 'Activas')], ['snoozed', t('Snoozed', 'Pospuestas')], ['archived', t('Archived', 'Archivadas')]] as const)" :key="o[0]" type="button" :aria-pressed="view === o[0]" class="h-9 rounded-[7px] text-[13px]" :class="view === o[0] ? 'bg-surface font-semibold text-ink-900 shadow-card' : 'font-medium text-ink-muted'" :data-cy="o[0] === 'snoozed' ? 'inbox-snoozed-toggle' : o[0] === 'archived' ? 'inbox-archived-toggle' : undefined" @click="view = o[0]">{{ o[1] }}</button>
+            <button v-for="o in ([['active', t('Active', 'Activas')], ['snoozed', t('Snoozed', 'Pospuestas')], ['archived', t('Archived', 'Archivadas')]] as const)" :key="o[0]" type="button" :aria-pressed="view === o[0]" class="h-9 rounded-[7px] text-[13px]" :class="view === o[0] ? 'bg-surface font-semibold text-ink-900 shadow-card' : 'font-normal text-ink-muted'" :data-cy="o[0] === 'snoozed' ? 'inbox-snoozed-toggle' : o[0] === 'archived' ? 'inbox-archived-toggle' : undefined" @click="view = o[0]">{{ o[1] }}</button>
           </div>
         </fieldset>
 
@@ -2566,7 +2602,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
     </div>
     </Teleport>
     <div v-if="notice" class="pointer-events-none absolute inset-x-0 bottom-20 z-50 flex justify-center px-4" role="status" data-cy="inbox-snooze-notice">
-      <p class="rounded-full bg-ink-900 px-4 py-2 text-[13px] font-medium text-surface shadow-popover">{{ notice }}</p>
+      <p class="rounded-card bg-ink-900 px-4 py-2 text-[13px] font-normal text-surface shadow-popover">{{ notice }}</p>
     </div>
   </div>
 </template>

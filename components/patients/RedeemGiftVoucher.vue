@@ -35,7 +35,7 @@ async function redeem() {
   <form class="flex flex-wrap items-end gap-2" data-cy="redeem-gift" @submit.prevent="redeem">
     <div>
       <label for="gift-code" class="block text-[11px] text-ink-muted">{{ t('Gift voucher code', 'Código del bono regalo') }}</label>
-      <input id="gift-code" v-model="code" class="h-9 w-48 rounded-ctl border border-line-control bg-surface px-2.5 font-mono text-[13px] uppercase text-ink-900" placeholder="REGALO-…" data-cy="redeem-gift-code" />
+      <input id="gift-code" v-model="code" class="h-9 w-48 rounded-ctl border border-line-control bg-surface px-2.5 tabular-nums text-[13px] uppercase text-ink-900" placeholder="REGALO-…" data-cy="redeem-gift-code" />
     </div>
     <UiBtn type="submit" variant="primary" size="sm" :disabled="busy || !code.trim()" data-cy="redeem-gift-submit">{{ busy ? t('Redeeming…', 'Canjeando…') : t('Redeem', 'Canjear') }}</UiBtn>
     <p v-if="error" role="alert" class="w-full text-[12.5px] text-danger-text" data-cy="redeem-gift-error">{{ error }}</p>

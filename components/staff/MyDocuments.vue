@@ -51,7 +51,7 @@ async function open(d: StaffDocument) {
 
 <template>
   <section class="flex flex-col gap-2 rounded-card border border-line bg-surface px-4 py-3" data-cy="my-documents" :data-ready="loaded ? 'true' : undefined">
-    <h2 class="text-[14.5px] font-bold text-ink-900">{{ t('My documents', 'Mis documentos') }}</h2>
+    <h2 class="text-[14.5px] font-semibold text-ink-900">{{ t('My documents', 'Mis documentos') }}</h2>
     <p v-if="error" role="alert" class="text-[12.5px] text-danger-text">{{ error }}</p>
     <div v-if="!loaded" aria-busy="true"><UiSkeleton class="h-10 w-full rounded-ctl" /></div>
     <p v-else-if="!docs.length" class="text-[13px] text-ink-muted" data-cy="my-documents-empty">{{ t('Your payslips and contract will be here when the clinic uploads them.', 'Aquí estarán tus nóminas y tu contrato cuando la clínica los suba.') }}</p>
@@ -66,7 +66,7 @@ async function open(d: StaffDocument) {
           @click="open(d)"
         >
           <span class="min-w-0 flex-1">
-            <span class="block truncate text-[14px] font-semibold text-ink-900">{{ staffDocumentName(d, t, locale) }}</span>
+            <span class="block truncate text-[14px] font-normal text-ink-900">{{ staffDocumentName(d, t, locale) }}</span>
             <span class="block text-[12px] text-ink-muted">{{ staffDocumentCategoryLabel(d.category, t) }} · {{ fmt(d.uploaded_at) }}</span>
           </span>
           <UiPill v-if="!d.first_viewed_at" tone="brand" data-cy="my-documents-new">{{ t('New', 'Nuevo') }}</UiPill>

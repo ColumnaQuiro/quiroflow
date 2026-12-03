@@ -5,9 +5,10 @@
 // same checks before it writes anything, so the two cannot disagree about
 // what a valid automation is.
 
-import { asEmailDesign, emailDesignHasContent, emailStepSendsForm } from './emailDesign'
+import { asEmailDesign, emailDesignHasContent, emailDesignTokens, emailStepSendsForm } from './emailDesign'
 import { asAudienceRef, asAudienceRefs, asPatientIds, type AudienceRef } from './automationAudience'
 import { MESSAGE_STEPS, OUTLETS, VALUELESS_OPS, conditionFieldDef, stepDef, waitEventDef, type Pair } from './automationCatalog'
+import { audienceFieldDef, conditionIncomplete, rulesAreEmpty, sanitizeAudienceRules, segmentConditions, type AudienceRules } from './audienceRules'
 import { asTriggerAtom, atomFromLegacy, atomProblem, isGroupAtom, isLeadAtom, onlyIfFilters, ruleAtom, type TriggerAtom } from './automationTrigger'
 
 export interface DraftStep {
@@ -32,12 +33,22 @@ export interface DraftRule {
   /** The "only if" filters (no old trigger settings in them). */
   filters: Record<string, any>
   is_marketing: boolean
+  /**
+   * Why a message that also reaches patients who did not accept marketing is
+   * a service message (SERVICE_REASONS in utils/automationCatalog.ts). Asked
+   * for when someone switches "Send it also to whoever does not accept
+   * marketing" on; null on a marketing rule and on rules from before it was
+   * asked (reminders, confirmations).
+   */
+  service_reason?: string | null
   dry_run: boolean
   entry_mode: 'every_time' | 'one_at_a_time' | 'once_ever'
   exit_on: string[]
   quiet_hours: { from: string; to: string; days?: number[] } | null
   segment: {
     filters?: Record<string, any>
+    /** The conditions (utils/audienceRules.ts); once present they are who it reaches, and `filters` is left empty. */
+    rules?: AudienceRules | null
     /** A saved list or segment in place of filters; membership is the match. */
     audience?: AudienceRef | null
     /** Lists or segments whose members are left out. */
@@ -227,6 +238,15 @@ export function findProblems(rule: DraftRule, steps: DraftStep[], templates: Tem
   if ((Array.isArray(rule.filters?.in_audiences) || Array.isArray(rule.filters?.not_in_audiences)) && !asAudienceRefs(rule.filters?.in_audiences).length && !asAudienceRefs(rule.filters?.not_in_audiences).length) {
     add(null, 'Choose the list or segment under "In a list or segment", or remove that filter.', 'Elige la lista o el segmento en «En una lista o segmento», o quita ese filtro.')
   }
+  // The same for an event's "And the patient…" conditions.
+  if (!isGroupAtom(atom) && rule.filters?.rules) {
+    const conditions = sanitizeAudienceRules(rule.filters.rules)
+    for (const c of conditions ? [...conditions.all, ...(conditions.any_of ?? []).flat(), ...(conditions.never ?? [])] : []) {
+      if (!conditionIncomplete(c)) continue
+      const label = audienceFieldDef(c.field)?.label ?? [c.field, c.field]
+      add(null, `Choose at least one value in "${label[0]}".`, `Elige al menos un valor en «${label[1]}».`)
+    }
+  }
   if (atom?.subject === 'patient' && atom.moment === 'entered_audience' && !asAudienceRef(atom.options?.trigger_audience)) {
     add(null, 'Choose the list or segment people enter.', 'Elige la lista o el segmento al que entran.')
   }
@@ -235,8 +255,19 @@ export function findProblems(rule: DraftRule, steps: DraftStep[], templates: Tem
     if (!schedule || !['once', 'daily', 'weekly'].includes(schedule.kind)) add(null, 'Choose when the group is checked.', 'Elige cuándo se revisa el grupo.')
     else if (schedule.kind !== 'once' && !/^\d{1,2}:\d{2}$/.test(schedule.time ?? '')) add(null, 'Choose the time the group is checked.', 'Elige a qué hora se revisa el grupo.')
     const f = rule.segment?.filters ?? {}
-    if (!asAudienceRef(rule.segment?.audience) && !asPatientIds(rule.segment?.patient_ids).length && Object.keys(f).filter((k) => f[k] !== undefined && f[k] !== null && !(Array.isArray(f[k]) && f[k].length === 0)).length === 0) {
-      add(null, 'Choose a list or segment, or at least one filter: otherwise it is every patient.', 'Elige una lista o un segmento, o al menos un filtro: si no, serían todos los pacientes.')
+    const named = !!asAudienceRef(rule.segment?.audience) || asPatientIds(rule.segment?.patient_ids).length > 0
+    const conditions = segmentConditions(rule.segment).rules
+    if (!named && rulesAreEmpty(conditions)) {
+      add(null, 'Choose a list or segment, or at least one condition: otherwise it is every patient.', 'Elige una lista o un segmento, o al menos una condición: si no, serían todos los pacientes.')
+    }
+    // A condition with its list left empty ("Tipo de cita: la última fue …"
+    // with no type ticked) matches nobody, which looks like a quiet week.
+    if (!named) {
+      for (const c of [...conditions.all, ...(conditions.any_of ?? []).flat(), ...(conditions.never ?? [])]) {
+        if (!conditionIncomplete(c)) continue
+        const label = audienceFieldDef(c.field)?.label ?? [c.field, c.field]
+        add(null, `Choose at least one value in "${label[0]}".`, `Elige al menos un valor en «${label[1]}».`)
+      }
     }
     const limit = rule.segment?.daily_limit
     if (limit !== undefined && limit !== null && !(Number(limit) >= 1)) {
@@ -264,6 +295,14 @@ export function findProblems(rule: DraftRule, steps: DraftStep[], templates: Tem
     const en = stepNameEn(step)
     switch (step.action_type) {
       case 'whatsapp_template': {
+        // The email it sends when WhatsApp cannot: written, like any email step.
+        if (c.fallback === 'email') {
+          const email = c.fallback_email ?? {}
+          if (!String(email.subject ?? '').trim()) add(step.id, 'The email a WhatsApp step sends instead has no subject.', 'El email que envía un WhatsApp si no puede no tiene asunto.')
+          const design = asEmailDesign(email.design)
+          if (!design || !emailDesignHasContent(design)) add(step.id, 'The email a WhatsApp step sends instead has no body.', 'El email que envía un WhatsApp si no puede no tiene texto.')
+          if (design && emailDesignTokens(design).has('form_link') && !email.doc_template_id) add(step.id, 'The email a WhatsApp step sends instead links to a form, but no form is chosen.', 'El email que envía un WhatsApp si no puede enlaza a un formulario, pero no hay ninguno elegido.')
+        }
         if (!c.template_name) {
           add(step.id, 'A WhatsApp step has no template chosen.', 'Un paso de WhatsApp no tiene plantilla.')
           break
@@ -342,6 +381,14 @@ export function findProblems(rule: DraftRule, steps: DraftStep[], templates: Tem
           }
           if (def.value === 'lead_answer' && !cond.answer_key) {
             add(step.id, 'A lead form condition does not say which question.', 'Una condición del formulario del lead no dice qué pregunta.')
+          }
+          if (def.value === 'patient_rules') {
+            const rules = sanitizeAudienceRules(cond.value)
+            for (const rc of rules ? [...rules.all, ...(rules.any_of ?? []).flat(), ...(rules.never ?? [])] : []) {
+              if (!conditionIncomplete(rc)) continue
+              const label = audienceFieldDef(rc.field)?.label ?? [rc.field, rc.field]
+              add(step.id, `Choose at least one value in "${label[0]}".`, `Elige al menos un valor en «${label[1]}».`)
+            }
           }
           if (!cond.op) add(step.id, `The condition "${def.label[0]}" has no comparison.`, `La condición «${def.label[1]}» no tiene comparación.`)
           const valueless = VALUELESS_OPS.includes(String(cond.op))

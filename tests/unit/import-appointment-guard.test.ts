@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { quiroflowKeeps, type AppointmentHere } from '../../utils/importAppointmentGuard'
+import { practiceHubClosesVisit, quiroflowKeeps, type AppointmentHere } from '../../utils/importAppointmentGuard'
 
 // When a PracticeHub re-run may change a visit already here. The cases are
 // Columnaquiro's, as they stood in production on 30 Sep 2026, three weeks
@@ -57,5 +57,21 @@ describe('Whether QuiroFlow keeps its version of a visit', () => {
 
   it('has nothing to keep when the row changes nothing', () => {
     expect(quiroflowKeeps(here({ status: 'completed', rescheduled: true }), [])).to.equal(null)
+  })
+})
+
+describe('Whether PracticeHub may still close a kept visit', () => {
+  const now = new Date('2026-11-30T19:30:00Z')
+  it('closes a visit under way here that PracticeHub has processed', () => {
+    expect(practiceHubClosesVisit({ status: 'booked', startsAt: '2026-11-30T16:30:00Z' }, 'completed', now)).to.equal(true)
+  })
+  it('only ever closes: never misses, cancels or reopens', () => {
+    expect(practiceHubClosesVisit({ status: 'booked', startsAt: '2026-11-30T16:30:00Z' }, 'no_show', now)).to.equal(false)
+    expect(practiceHubClosesVisit({ status: 'booked', startsAt: '2026-11-30T16:30:00Z' }, 'cancelled', now)).to.equal(false)
+    expect(practiceHubClosesVisit({ status: 'cancelled', startsAt: '2026-11-30T16:30:00Z' }, 'completed', now)).to.equal(false)
+    expect(practiceHubClosesVisit({ status: 'no_show', startsAt: '2026-11-30T16:30:00Z' }, 'completed', now)).to.equal(false)
+  })
+  it('does not close a visit that has not started here', () => {
+    expect(practiceHubClosesVisit({ status: 'booked', startsAt: '2026-12-02T16:30:00Z' }, 'completed', now)).to.equal(false)
   })
 })

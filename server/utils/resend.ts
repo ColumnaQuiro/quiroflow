@@ -43,6 +43,16 @@ export interface OutgoingEmail {
   html: string
   attachments?: ResendAttachment[]
   headers?: Record<string, string>
+  /**
+   * The name the inbox shows beside the address: the clinic's, a
+   * practitioner's, or one the step sets. The address itself is always ours
+   * (FROM_EMAIL): it is the domain Resend and Brevo have verified, and a
+   * clinic's own address on it would fail SPF/DKIM and land in spam.
+   * Unset is "QuiroFlow", as every email was before.
+   */
+  fromName?: string | null
+  /** Where a reply goes -- the clinic's own inbox, since nobody reads notifications@. */
+  replyTo?: string | null
 }
 
 export class EmailSendError extends Error {
@@ -62,13 +72,42 @@ export class EmailSendError extends Error {
 const FROM_NAME = 'QuiroFlow'
 const FROM_EMAIL = 'notifications@quiroflow.com'
 
+/**
+ * A display name safe to put in a From header: no quotes, angle brackets,
+ * commas or line breaks (any of which would let the text be read as a second
+ * address, or a header of its own), and short enough that a mail client shows
+ * it whole. Empty falls back to QuiroFlow.
+ */
+export function emailFromName(name: string | null | undefined): string {
+  const clean = String(name ?? '')
+    .replace(/[\r\n\t]+/g, ' ')
+    .replace(/["<>,;\\]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 70)
+    .trim()
+  return clean || FROM_NAME
+}
+
+/** A reply-to address, or null when it is not one: never a list, never a header injection. */
+export function emailReplyToAddress(address: string | null | undefined): string | null {
+  const a = String(address ?? '').trim()
+  return /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/.test(a) && a.length <= 254 ? a : null
+}
+
+/** The From header: our address under the name the email goes out as. */
+function fromHeader(email: OutgoingEmail): string {
+  return `"${emailFromName(email.fromName)}" <${FROM_EMAIL}>`
+}
+
 async function sendViaResend(apiKey: string, email: OutgoingEmail): Promise<{ ok: true; id: string | null } | { ok: false; status: number; detail: string; name: string | null }> {
   const response = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      from: `${FROM_NAME} <${FROM_EMAIL}>`,
+      from: fromHeader(email),
       to: email.to,
+      ...(emailReplyToAddress(email.replyTo) ? { reply_to: emailReplyToAddress(email.replyTo) } : {}),
       subject: email.subject,
       html: email.html,
       ...(email.attachments ? { attachments: email.attachments } : {}),
@@ -155,8 +194,9 @@ async function sendViaBrevo(apiKey: string, senderEmail: string, email: Outgoing
     method: 'POST',
     headers: { 'api-key': apiKey, 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify({
-      sender: { name: FROM_NAME, email: senderEmail },
+      sender: { name: emailFromName(email.fromName), email: senderEmail },
       to: [{ email: email.to }],
+      ...(emailReplyToAddress(email.replyTo) ? { replyTo: { email: emailReplyToAddress(email.replyTo) } } : {}),
       subject: email.subject,
       htmlContent: email.html,
       ...(email.attachments ? { attachment: email.attachments.map((a) => ({ name: a.filename, content: a.content })) } : {}),

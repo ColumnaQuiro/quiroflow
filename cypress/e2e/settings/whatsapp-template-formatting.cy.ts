@@ -36,7 +36,7 @@ describe('Formatting a WhatsApp template', () => {
         select(5, 8)
         cy.get('[data-cy="wa-format-bold"]').click()
         cy.get('[data-cy="template-body"]').should('have.value', 'Hola *Ana*, trae ropa cómoda')
-        cy.get('[data-cy="template-preview-body"]').should('contain', 'Hola Ana, trae').contains('span', 'Ana').should('have.css', 'font-weight', '700')
+        cy.get('[data-cy="template-preview-body"]').should('contain', 'Hola Ana, trae').contains('span', 'Ana').should('have.css', 'font-weight', '600')
 
         // The selection stays on "Ana", so a second press takes it off.
         cy.get('[data-cy="wa-format-bold"]').click()

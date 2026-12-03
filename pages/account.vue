@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { UiLanguage } from '~/utils/uiLanguage'
-import type { BusinessHours } from '~/utils/businessHours'
-import { hasBusinessHoursConfigured } from '~/utils/businessHours'
+import { hasBusinessHoursConfigured, practitionerHoursAt, type BusinessHours, type LocationHours } from '~/utils/businessHours'
 import { formatTime } from '~/utils/billing'
 
 // "Mi cuenta": the signed-in person's own page. Design: the "QuiroFlow Mi
@@ -72,6 +71,8 @@ interface Me {
 const me = ref<Me | null>(null)
 const roleName = ref<string | null>(null)
 const myClinicIds = ref<string[]>([])
+// Their week at each clinic, where one has been set (team_member_clinics.business_hours).
+const myLocations = ref<LocationHours[]>([])
 const ownerCount = ref<number | null>(null)
 const twoFactorSince = ref<string | null>(null)
 const twoFactorEnabled = ref<boolean | null>(null)
@@ -81,13 +82,14 @@ async function loadMe() {
   if (!tm) return
   const [{ data: row }, { data: memberClinics }, owners] = await Promise.all([
     supabase.from('team_members').select('is_practitioner, online_booking_enabled, business_hours, role_id').eq('id', tm.id).maybeSingle(),
-    supabase.from('team_member_clinics').select('clinic_id').eq('team_member_id', tm.id),
+    supabase.from('team_member_clinics').select('clinic_id, business_hours').eq('team_member_id', tm.id),
     tm.is_owner
       ? supabase.from('team_members').select('id', { count: 'exact', head: true }).eq('account_id', tm.account_id).eq('is_owner', true).is('deleted_at', null)
       : Promise.resolve({ count: null }),
   ])
   me.value = row ? { ...row, business_hours: (row.business_hours as BusinessHours | null) ?? null } : null
   myClinicIds.value = (memberClinics ?? []).map((c) => c.clinic_id)
+  myLocations.value = (memberClinics ?? []).map((c) => ({ clinic_id: c.clinic_id, business_hours: (c.business_hours as BusinessHours | null) ?? null }))
   ownerCount.value = owners.count ?? null
   if (row?.role_id) {
     const { data: role } = await supabase.from('account_roles').select('name').eq('id', row.role_id).maybeSingle()
@@ -204,9 +206,9 @@ const WEEK: { key: string; en: string; es: string }[] = [
 ]
 const ownHours = computed(() => hasBusinessHoursConfigured(me.value?.business_hours))
 const hoursSource = computed<BusinessHours | null>(() => (ownHours.value ? (me.value?.business_hours ?? null) : (store.currentClinic?.business_hours ?? null)))
-const weekRows = computed(() =>
-  WEEK.map((d) => {
-    const windows = hoursSource.value?.[d.key] ?? []
+function rowsOf(hours: BusinessHours | null | undefined) {
+  return WEEK.map((d) => {
+    const windows = hours?.[d.key] ?? []
     return {
       key: d.key,
       day: t(d.en, d.es),
@@ -214,8 +216,21 @@ const weekRows = computed(() =>
       // never through the middle of "16:00–21:00".
       ranges: windows.map(([a, b]) => `${a}–${b}`),
     }
-  }),
-)
+  })
+}
+const weekRows = computed(() => rowsOf(hoursSource.value))
+// Somebody at more than one clinic with a week set for any of them works
+// different hours at each: one week per clinic, read the way booking and the
+// calendar read it (practitionerHoursAt). Everybody else sees the one week.
+const hoursPerClinic = computed(() => {
+  const mine = store.clinics.filter((c) => myClinicIds.value.includes(c.id))
+  if (mine.length < 2 || !myLocations.value.some((l) => hasBusinessHoursConfigured(l.business_hours))) return []
+  return mine.map((c) => ({
+    id: c.id,
+    name: c.name,
+    rows: rowsOf(practitionerHoursAt(c.id, c.business_hours as BusinessHours | null, me.value?.business_hours, myLocations.value)),
+  }))
+})
 const anyHours = computed(() => hasBusinessHoursConfigured(hoursSource.value))
 
 // --- Idioma: applies at once ------------------------------------------------
@@ -362,7 +377,7 @@ const phoneSections = computed(() => sections.value.filter((s) => s.id !== 'acce
             v-for="s in sections"
             :key="s.id"
             :href="`#${s.id}`"
-            class="flex min-h-10 items-center rounded-ctl px-3 text-[14px] font-semibold hover:bg-surface-subtle"
+            class="flex min-h-10 items-center rounded-ctl px-3 text-[14px] font-normal hover:bg-surface-subtle"
             :class="s.id === 'acceso' ? 'text-danger-text' : 'text-ink-500'"
           >
             {{ s.label }}
@@ -374,7 +389,7 @@ const phoneSections = computed(() => sections.value.filter((s) => s.id !== 'acce
 
           <!-- On a phone: the same anchors as chips -->
           <nav :aria-label="t('Sections', 'Secciones')" class="-mx-4 flex gap-1.5 overflow-x-auto px-4 lg:hidden">
-            <a v-for="s in phoneSections" :key="s.id" :href="`#${s.id}`" class="flex h-9 shrink-0 items-center rounded-full border border-line-control px-3 text-[13px] font-semibold text-ink-700">
+            <a v-for="s in phoneSections" :key="s.id" :href="`#${s.id}`" class="flex h-9 shrink-0 items-center rounded-ctl border border-line-control px-3 text-[13px] font-normal text-ink-700">
               {{ s.label }}
             </a>
           </nav>
@@ -382,7 +397,7 @@ const phoneSections = computed(() => sections.value.filter((s) => s.id !== 'acce
           <!-- 1. Tú -->
           <section id="tu" aria-labelledby="h-tu" data-cy="account-you" class="flex scroll-mt-6 flex-col gap-5 rounded-card border border-line bg-surface p-4 sm:p-6">
             <div>
-              <h2 id="h-tu" class="text-[16px] font-bold text-ink-900">{{ t('You', 'Tú') }}</h2>
+              <h2 id="h-tu" class="text-[16px] font-semibold text-ink-900">{{ t('You', 'Tú') }}</h2>
               <p class="mt-1 text-[13px] text-ink-muted">{{ t('How the rest of the team sees you, and patients if they book with you.', 'Cómo te ve el resto del equipo, y los pacientes si reservan contigo.') }}</p>
             </div>
             <div v-if="store.teamMember" class="flex items-center gap-4">
@@ -398,7 +413,7 @@ const phoneSections = computed(() => sections.value.filter((s) => s.id !== 'acce
               />
               <p class="text-[12.5px] text-ink-muted">{{ t('Tap your photo to change it. It shows in the sidebar and, if you see patients, on online booking.', 'Toca tu foto para cambiarla. Sale en la barra lateral y, si atiendes citas, en la reserva online.') }}</p>
             </div>
-            <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+            <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
               {{ t('Full name', 'Nombre completo') }}
               <input
                 v-model="fullName"
@@ -409,23 +424,23 @@ const phoneSections = computed(() => sections.value.filter((s) => s.id !== 'acce
               />
             </label>
             <div class="flex flex-col gap-1.5">
-              <span class="text-[13px] font-semibold text-ink-700">{{ t('Login email', 'Correo de acceso') }}</span>
+              <span class="text-[13px] font-normal text-ink-700">{{ t('Login email', 'Correo de acceso') }}</span>
               <div class="flex min-h-9 touch:min-h-11 items-center gap-2.5 rounded-ctl border border-line bg-surface-subtle px-3" data-cy="account-email">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-ink-muted" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
                 <span class="min-w-0 break-all text-[15px] text-ink-900">{{ user?.email }}</span>
               </div>
               <span class="text-[12px] text-ink-muted">
                 {{ t("It's what you sign in with, so it isn't changed here. To change it, write to", 'Es tu usuario para entrar, así que no se cambia desde aquí. Para cambiarlo, escribe a') }}
-                <a href="mailto:hola@quiroflow.com" class="font-medium text-brand-text underline">hola@quiroflow.com</a>.
+                <a href="mailto:hola@quiroflow.com" class="font-normal text-brand-text underline">hola@quiroflow.com</a>.
               </span>
             </div>
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div class="flex flex-col gap-1.5">
-                <span class="text-[13px] font-semibold text-ink-700">{{ t('Role', 'Rol') }}</span>
+                <span class="text-[13px] font-normal text-ink-700">{{ t('Role', 'Rol') }}</span>
                 <UiPill tone="brand" class="self-start" data-cy="account-role">{{ roleLabel }}</UiPill>
               </div>
               <div class="flex flex-col gap-1.5">
-                <span class="text-[13px] font-semibold text-ink-700">{{ clinicNames.length === 1 ? t('Clinic', 'Clínica') : t('Clinics', 'Clínicas') }}</span>
+                <span class="text-[13px] font-normal text-ink-700">{{ clinicNames.length === 1 ? t('Clinic', 'Clínica') : t('Clinics', 'Clínicas') }}</span>
                 <span class="flex flex-wrap gap-1.5" data-cy="account-clinics">
                   <UiPill v-for="c in clinicNames" :key="c">{{ c }}</UiPill>
                 </span>
@@ -437,7 +452,7 @@ const phoneSections = computed(() => sections.value.filter((s) => s.id !== 'acce
           <!-- 2. Tu agenda: practitioners only -->
           <section v-if="isPractitioner" id="agenda" aria-labelledby="h-agenda" data-cy="account-schedule" class="flex scroll-mt-6 flex-col gap-5 rounded-card border border-line bg-surface p-4 sm:p-6">
             <div>
-              <h2 id="h-agenda" class="text-[16px] font-bold text-ink-900">{{ t('Your schedule', 'Tu agenda') }}</h2>
+              <h2 id="h-agenda" class="text-[16px] font-semibold text-ink-900">{{ t('Your schedule', 'Tu agenda') }}</h2>
               <p class="mt-1 text-[13px] text-ink-muted">{{ t('How you show on the calendar, and when you can be booked.', 'Cómo apareces en el calendario y cuándo se te puede reservar.') }}</p>
             </div>
 
@@ -449,7 +464,7 @@ const phoneSections = computed(() => sections.value.filter((s) => s.id !== 'acce
                 </div>
                 <div class="flex flex-1 flex-col gap-1.5" aria-hidden="true">
                   <span class="text-[12px] text-ink-muted">{{ t('How it looks on the calendar', 'Así se ve en el calendario') }}</span>
-                  <span class="flex h-8 items-center gap-1.5 self-start rounded-full border border-line-control pl-2 pr-3 text-[13px] font-semibold text-ink-900">
+                  <span class="flex h-8 items-center gap-1.5 self-start rounded-ctl border border-line-control pl-2 pr-3 text-[13px] font-normal text-ink-900">
                     <span class="h-2.5 w-2.5 rounded-full" :style="{ background: color }" />{{ firstName }}
                   </span>
                   <span
@@ -465,21 +480,37 @@ const phoneSections = computed(() => sections.value.filter((s) => s.id !== 'acce
 
             <div class="flex flex-col gap-2" data-cy="account-hours">
               <div class="flex flex-wrap items-baseline justify-between gap-x-3">
-                <span class="text-[13px] font-semibold text-ink-700">{{ t('Your hours', 'Tu horario') }}</span>
+                <span class="text-[13px] font-normal text-ink-700">{{ t('Your hours', 'Tu horario') }}</span>
                 <span class="text-[12px] text-ink-muted">{{ t('An owner changes them in Settings › Team', 'Lo cambia una persona propietaria en Ajustes › Equipo') }}</span>
               </div>
-              <p v-if="!ownHours" class="text-[12.5px] text-ink-muted">
-                {{ anyHours ? t("You follow the clinic's hours:", 'Sigues el horario de la clínica:') : t('No hours set yet, for you or the clinic.', 'Aún no hay horario, ni tuyo ni de la clínica.') }}
-              </p>
-              <div v-if="anyHours" class="overflow-hidden rounded-ctl border border-line">
-                <div v-for="(r, i) in weekRows" :key="r.key" class="flex items-center gap-3 px-3.5 py-2 text-[13.5px]" :class="i ? 'border-t border-line-divider' : ''">
-                  <span class="w-[90px] shrink-0 font-semibold text-ink-900">{{ r.day }}</span>
-                  <span v-if="r.ranges.length" class="flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-[12.5px] text-ink-700">
-                    <span v-for="range in r.ranges" :key="range" class="whitespace-nowrap">{{ range }}</span>
-                  </span>
-                  <span v-else class="text-[13px] text-ink-faint">{{ t('Not working', 'No trabaja') }}</span>
+              <template v-if="hoursPerClinic.length">
+                <div v-for="c in hoursPerClinic" :key="c.id" class="flex flex-col gap-1.5" data-cy="account-hours-clinic">
+                  <span class="text-[12.5px] font-normal text-ink-700">{{ c.name }}</span>
+                  <div class="overflow-hidden rounded-ctl border border-line">
+                    <div v-for="(r, i) in c.rows" :key="r.key" class="flex items-center gap-3 px-3.5 py-2 text-[13.5px]" :class="i ? 'border-t border-line-divider' : ''" :data-cy="`account-hours-${r.key}`">
+                      <span class="w-[90px] shrink-0 font-normal text-ink-900">{{ r.day }}</span>
+                      <span v-if="r.ranges.length" class="flex flex-wrap gap-x-3 gap-y-0.5 tabular-nums text-[12.5px] text-ink-700">
+                        <span v-for="range in r.ranges" :key="range" class="whitespace-nowrap">{{ range }}</span>
+                      </span>
+                      <span v-else class="text-[13px] text-ink-faint">{{ t('Not working', 'No trabaja') }}</span>
+                    </div>
+                  </div>
                 </div>
-              </div>
+              </template>
+              <template v-else>
+                <p v-if="!ownHours" class="text-[12.5px] text-ink-muted">
+                  {{ anyHours ? t("You follow the clinic's hours:", 'Sigues el horario de la clínica:') : t('No hours set yet, for you or the clinic.', 'Aún no hay horario, ni tuyo ni de la clínica.') }}
+                </p>
+                <div v-if="anyHours" class="overflow-hidden rounded-ctl border border-line">
+                  <div v-for="(r, i) in weekRows" :key="r.key" class="flex items-center gap-3 px-3.5 py-2 text-[13.5px]" :class="i ? 'border-t border-line-divider' : ''">
+                    <span class="w-[90px] shrink-0 font-normal text-ink-900">{{ r.day }}</span>
+                    <span v-if="r.ranges.length" class="flex flex-wrap gap-x-3 gap-y-0.5 tabular-nums text-[12.5px] text-ink-700">
+                      <span v-for="range in r.ranges" :key="range" class="whitespace-nowrap">{{ range }}</span>
+                    </span>
+                    <span v-else class="text-[13px] text-ink-faint">{{ t('Not working', 'No trabaja') }}</span>
+                  </div>
+                </div>
+              </template>
             </div>
 
             <div
@@ -498,7 +529,7 @@ const phoneSections = computed(() => sections.value.filter((s) => s.id !== 'acce
           <!-- 3. Idioma -->
           <section id="idioma" aria-labelledby="h-idioma" class="flex scroll-mt-6 flex-col gap-4 rounded-card border border-line bg-surface p-4 sm:flex-row sm:items-center sm:gap-6 sm:p-6">
             <div class="flex-1">
-              <h2 id="h-idioma" class="text-[16px] font-bold text-ink-900">{{ t('Language', 'Idioma') }}</h2>
+              <h2 id="h-idioma" class="text-[16px] font-semibold text-ink-900">{{ t('Language', 'Idioma') }}</h2>
               <p class="mt-1 text-[13px] text-ink-muted">{{ t('Applies at once, and only to you.', 'Se aplica al momento y solo a ti.') }}</p>
             </div>
             <div role="radiogroup" aria-labelledby="h-idioma" class="grid grid-cols-2 gap-0.5 rounded-ctl bg-chip-bg p-[3px] min-[480px]:flex sm:w-[360px]" data-cy="account-language">
@@ -511,7 +542,7 @@ const phoneSections = computed(() => sections.value.filter((s) => s.id !== 'acce
                 :disabled="savingLang"
                 :lang="opt.value"
                 :data-lang="opt.value"
-                class="h-8 touch:h-10 flex-1 whitespace-nowrap rounded-[7px] px-2.5 text-[13px] font-semibold"
+                class="h-8 touch:h-10 flex-1 whitespace-nowrap rounded-[7px] px-2.5 text-[13px] font-normal"
                 :class="langPreference === opt.value ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted'"
                 @click="chooseLanguage(opt.value)"
               >
@@ -524,7 +555,7 @@ const phoneSections = computed(() => sections.value.filter((s) => s.id !== 'acce
           the app, where Avisos has the same switch). -->
           <section v-if="store.isOwner" id="resumen" aria-labelledby="h-resumen" class="flex scroll-mt-6 items-center gap-4 rounded-card border border-line bg-surface p-4 sm:gap-6 sm:p-6" data-cy="account-weekly-digest">
             <div class="flex-1">
-              <h2 id="h-resumen" class="text-[16px] font-bold text-ink-900">{{ t('Weekly summary', 'Resumen semanal') }}</h2>
+              <h2 id="h-resumen" class="text-[16px] font-semibold text-ink-900">{{ t('Weekly summary', 'Resumen semanal') }}</h2>
               <p class="mt-1 text-[13px] text-ink-muted">{{ t("Every Monday at 8:00, last week's takings and payments, visits, no-shows and new patients, by email.", 'Cada lunes a las 8:00, lo cobrado y los pagos, las visitas, quién no vino y los pacientes nuevos de la semana pasada, por email.') }}</p>
               <p v-if="digestError" role="alert" class="mt-1 text-[12.5px] text-danger-text">{{ digestError }}</p>
             </div>
@@ -546,7 +577,7 @@ const phoneSections = computed(() => sections.value.filter((s) => s.id !== 'acce
           <!-- 4. Seguridad -->
           <section id="seguridad" aria-labelledby="h-seg" class="flex scroll-mt-6 flex-col rounded-card border border-line bg-surface">
             <div class="px-4 pb-2 pt-4 sm:px-6 sm:pt-6">
-              <h2 id="h-seg" class="text-[16px] font-bold text-ink-900">{{ t('Security', 'Seguridad') }}</h2>
+              <h2 id="h-seg" class="text-[16px] font-semibold text-ink-900">{{ t('Security', 'Seguridad') }}</h2>
               <p v-if="lastSignIn" class="mt-1 text-[13px] text-ink-muted" data-cy="account-last-sign-in">{{ t('Last sign-in:', 'Último inicio de sesión:') }} {{ lastSignIn }}.</p>
             </div>
 
@@ -562,11 +593,11 @@ const phoneSections = computed(() => sections.value.filter((s) => s.id !== 'acce
                 </UiBtn>
               </div>
               <form v-if="passwordOpen" class="grid grid-cols-1 gap-3 sm:grid-cols-2" data-cy="account-password-form" @submit.prevent="changePassword">
-                <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+                <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
                   {{ t('New password', 'Nueva contraseña') }}
                   <input v-model="newPassword" data-cy="account-new-password" type="password" autocomplete="new-password" required minlength="8" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] font-normal text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand" />
                 </label>
-                <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+                <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
                   {{ t('Repeat it', 'Repítela') }}
                   <input v-model="confirmPassword" data-cy="account-confirm-password" type="password" autocomplete="new-password" required minlength="8" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] font-normal text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand" />
                 </label>
@@ -626,7 +657,7 @@ const phoneSections = computed(() => sections.value.filter((s) => s.id !== 'acce
                 type="button"
                 data-cy="account-sign-out-others"
                 :disabled="signingOutOthers || signedOutOthers"
-                class="h-9 touch:h-11 shrink-0 self-start rounded-ctl border px-3.5 text-[13.5px] font-semibold sm:self-auto"
+                class="h-9 touch:h-11 shrink-0 self-start rounded-ctl border px-3.5 text-[13.5px] font-normal sm:self-auto"
                 :class="signedOutOthers ? 'border-success-border bg-success-bg text-success-text' : 'border-line-control bg-surface text-ink-700 hover:bg-surface-subtle'"
                 @click="signOutOthers"
               >
@@ -637,7 +668,7 @@ const phoneSections = computed(() => sections.value.filter((s) => s.id !== 'acce
 
           <!-- 5. Remove my access: set apart -->
           <section id="acceso" aria-labelledby="h-del" data-cy="account-remove-access" class="mt-4 flex scroll-mt-6 flex-col gap-3 rounded-card border border-danger-border bg-surface p-4 sm:p-6">
-            <h2 id="h-del" class="text-[16px] font-bold text-danger-text">{{ t('Remove my access', 'Eliminar mi acceso') }}</h2>
+            <h2 id="h-del" class="text-[16px] font-semibold text-danger-text">{{ t('Remove my access', 'Eliminar mi acceso') }}</h2>
             <p class="text-[13.5px] leading-relaxed text-ink-500">
               {{
                 t(
@@ -651,14 +682,14 @@ const phoneSections = computed(() => sections.value.filter((s) => s.id !== 'acce
               <span>
                 <strong class="text-warning-text">{{ t("You're the only owner.", 'Eres la única persona propietaria.') }}</strong>
                 {{ t('Make someone else an owner in Settings › Team before removing your access. To close the whole clinic account, write to', 'Nombra a otra en Ajustes › Equipo antes de eliminar tu acceso. Si quieres cerrar la cuenta de la clínica entera, escribe a') }}
-                <a href="mailto:hola@quiroflow.com" class="font-medium text-brand-text underline">hola@quiroflow.com</a>.
+                <a href="mailto:hola@quiroflow.com" class="font-normal text-brand-text underline">hola@quiroflow.com</a>.
               </span>
             </div>
             <button
               type="button"
               data-cy="account-remove-access-open"
               :disabled="soleOwner"
-              class="h-9 touch:h-11 self-start rounded-ctl border bg-surface px-4 text-[14px] font-semibold disabled:cursor-not-allowed disabled:border-line disabled:text-ink-faint"
+              class="h-9 touch:h-11 self-start rounded-ctl border bg-surface px-4 text-[14px] font-normal disabled:cursor-not-allowed disabled:border-line disabled:text-ink-faint"
               :class="soleOwner ? '' : 'border-danger-border text-danger-text hover:bg-danger-bg'"
               @click="confirmingDelete = true"
             >
@@ -670,9 +701,9 @@ const phoneSections = computed(() => sections.value.filter((s) => s.id !== 'acce
     </div>
 
     <!-- Unsaved changes: only "Tú" and "Tu agenda" wait for Guardar -->
-    <div v-if="dirty" role="status" data-cy="account-unsaved" class="fixed inset-x-4 bottom-4 z-40 mx-auto flex max-w-[720px] items-center gap-3 rounded-card bg-ink-900 py-3 pl-5 pr-3 text-surface-page shadow-popover">
-      <span class="flex-1 text-[14px] font-semibold">{{ t('You have unsaved changes', 'Tienes cambios sin guardar') }}</span>
-      <button type="button" data-cy="account-discard" class="h-9 touch:h-11 rounded-ctl px-3.5 text-[14px] font-semibold text-surface-page hover:opacity-80" @click="discardProfile">{{ t('Discard', 'Descartar') }}</button>
+    <div v-if="dirty" role="status" data-cy="account-unsaved" class="fixed inset-x-4 bottom-[calc(1rem+var(--bottom-nav-h,0px))] z-40 mx-auto flex max-w-[720px] items-center gap-3 rounded-card bg-ink-900 py-3 pl-5 pr-3 text-surface-page shadow-popover">
+      <span class="flex-1 text-[14px] font-normal">{{ t('You have unsaved changes', 'Tienes cambios sin guardar') }}</span>
+      <button type="button" data-cy="account-discard" class="h-9 touch:h-11 rounded-ctl px-3.5 text-[14px] font-normal text-surface-page hover:opacity-80" @click="discardProfile">{{ t('Discard', 'Descartar') }}</button>
       <UiBtn variant="primary" data-cy="account-save" :disabled="savingProfile" @click="saveProfile">
         {{ savingProfile ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}
       </UiBtn>
@@ -706,11 +737,11 @@ const phoneSections = computed(() => sections.value.filter((s) => s.id !== 'acce
     >
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div class="flex flex-col gap-1.5 rounded-ctl border border-danger-border bg-danger-bg px-3.5 py-3">
-          <span class="text-[12px] font-bold tracking-wide text-danger-text">{{ t('GOES', 'SE VA') }}</span>
+          <span class="text-[12px] font-semibold tracking-wide text-danger-text">{{ t('GOES', 'SE VA') }}</span>
           <span class="text-[13.5px] leading-snug text-ink-900">{{ t("Your login and password, at once. You're signed out on all your devices.", 'Tu usuario y tu contraseña, al momento. Sales de QuiroFlow en todos tus dispositivos.') }}</span>
         </div>
         <div class="flex flex-col gap-1.5 rounded-ctl border border-line bg-surface-subtle px-3.5 py-3">
-          <span class="text-[12px] font-bold tracking-wide text-ink-muted">{{ t('STAYS', 'SE QUEDA') }}</span>
+          <span class="text-[12px] font-semibold tracking-wide text-ink-muted">{{ t('STAYS', 'SE QUEDA') }}</span>
           <span class="text-[13.5px] leading-snug text-ink-900">{{ t("Your name on appointments, payments, invoices and notes. They are the clinic's history.", 'Tu nombre en citas, cobros, facturas y notas. Son historia de la clínica.') }}</span>
         </div>
       </div>

@@ -52,21 +52,21 @@ const inputClass = 'mt-1 w-full rounded-md border border-line-control bg-surface
   <div>
     <!-- A code PracticeHub is waiting for. Above everything else: nothing moves until it is typed. -->
     <form v-if="status.code" class="mt-4 max-w-md space-y-3 rounded-card border border-warning-border bg-warning-bg p-4" data-cy="ph-web-code" @submit.prevent="sendCode">
-      <p class="text-[13px] font-medium text-ink-900">{{ t('PracticeHub is asking for a verification code', 'PracticeHub pide un código de verificación') }}</p>
+      <p class="text-[13px] font-normal text-ink-900">{{ t('PracticeHub is asking for a verification code', 'PracticeHub pide un código de verificación') }}</p>
       <p class="text-[12.5px] text-ink-700">
         {{ status.code.method === 'app'
           ? t('Enter the code from the authenticator app you use for PracticeHub.', 'Escribe el código de la aplicación de autenticación que usas con PracticeHub.')
           : t(`PracticeHub has just sent a code to ${status.email}. Enter it here.`, `PracticeHub acaba de enviar un código a ${status.email}. Escríbelo aquí.`) }}
       </p>
       <div>
-        <label :for="`${fieldId}-code`" class="block text-sm font-medium text-ink-700">{{ t('Verification code', 'Código de verificación') }}</label>
+        <label :for="`${fieldId}-code`" class="block text-sm font-normal text-ink-700">{{ t('Verification code', 'Código de verificación') }}</label>
         <input :id="`${fieldId}-code`" v-model="code" type="text" inputmode="numeric" autocomplete="one-time-code" required :class="inputClass" data-cy="ph-web-code-input" />
       </div>
       <div class="flex flex-wrap items-center gap-3">
         <UiBtn variant="primary" type="submit" :disabled="busy">{{ t('Confirm code', 'Confirmar código') }}</UiBtn>
         <template v-if="status.code.method === 'email'">
-          <button type="button" class="text-sm font-medium text-ink-600 hover:underline" :disabled="busy" @click="resend('email')">{{ t('Send it again by email', 'Enviar de nuevo por correo') }}</button>
-          <button v-if="status.code.phone" type="button" class="text-sm font-medium text-ink-600 hover:underline" :disabled="busy" @click="resend('sms')">{{ t(`Send by SMS to ${status.code.phone}`, `Enviar por SMS al ${status.code.phone}`) }}</button>
+          <button type="button" class="text-sm font-normal text-ink-600 hover:underline" :disabled="busy" @click="resend('email')">{{ t('Send it again by email', 'Enviar de nuevo por correo') }}</button>
+          <button v-if="status.code.phone" type="button" class="text-sm font-normal text-ink-600 hover:underline" :disabled="busy" @click="resend('sms')">{{ t(`Send by SMS to ${status.code.phone}`, `Enviar por SMS al ${status.code.phone}`) }}</button>
         </template>
       </div>
       <p v-if="resent" class="text-[12.5px] text-ink-muted2">{{ t('PracticeHub was asked to send a new code.', 'Se ha pedido a PracticeHub un código nuevo.') }}</p>
@@ -74,25 +74,25 @@ const inputClass = 'mt-1 w-full rounded-md border border-line-control bg-surface
 
     <form v-if="!status.email || changing" class="mt-4 max-w-md space-y-4" data-cy="ph-web-connect" @submit.prevent="connect">
       <div>
-        <label :for="`${fieldId}-email`" class="block text-sm font-medium text-ink-700">{{ t('Email you sign in to PracticeHub with', 'Correo con el que entras en PracticeHub') }}</label>
+        <label :for="`${fieldId}-email`" class="block text-sm font-normal text-ink-700">{{ t('Email you sign in to PracticeHub with', 'Correo con el que entras en PracticeHub') }}</label>
         <input :id="`${fieldId}-email`" v-model="email" type="email" autocomplete="off" required :class="inputClass" data-cy="ph-web-email" />
       </div>
       <div>
-        <label :for="`${fieldId}-password`" class="block text-sm font-medium text-ink-700">{{ t('PracticeHub password', 'Contraseña de PracticeHub') }}</label>
+        <label :for="`${fieldId}-password`" class="block text-sm font-normal text-ink-700">{{ t('PracticeHub password', 'Contraseña de PracticeHub') }}</label>
         <input :id="`${fieldId}-password`" v-model="password" type="password" autocomplete="new-password" required :class="inputClass" data-cy="ph-web-password" />
         <p class="mt-1 text-[12px] text-ink-faint">{{ t('An account that only signs in with Google has no password: set one in PracticeHub first.', 'Una cuenta que solo entra con Google no tiene contraseña: ponle una antes en PracticeHub.') }}</p>
       </div>
       <div class="flex items-center gap-3">
         <UiBtn variant="primary" type="submit" :disabled="busy" data-cy="ph-web-connect-submit">{{ busy ? t('Signing in…', 'Entrando…') : t('Sign in to PracticeHub', 'Entrar en PracticeHub') }}</UiBtn>
-        <button v-if="changing" type="button" class="text-sm font-medium text-ink-600 hover:underline" @click="changing = false">{{ t('Cancel', 'Cancelar') }}</button>
+        <button v-if="changing" type="button" class="text-sm font-normal text-ink-600 hover:underline" @click="changing = false">{{ t('Cancel', 'Cancelar') }}</button>
       </div>
     </form>
 
     <div v-else class="mt-4 space-y-4">
       <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-ink-700">
         <span data-cy="ph-web-connected">{{ status.connected ? t(`Signed in to PracticeHub as ${status.email}`, `Sesión iniciada en PracticeHub como ${status.email}`) : t(`Saved sign-in: ${status.email}`, `Acceso guardado: ${status.email}`) }}</span>
-        <button type="button" class="text-sm font-medium text-ink-600 hover:underline" :disabled="busy || locked" @click="changing = true">{{ t('Change', 'Cambiar') }}</button>
-        <button type="button" class="text-sm font-medium text-ink-600 hover:underline" :disabled="busy || locked" @click="forget">{{ t('Remove', 'Quitar') }}</button>
+        <button type="button" class="text-sm font-normal text-ink-600 hover:underline" :disabled="busy || locked" @click="changing = true">{{ t('Change', 'Cambiar') }}</button>
+        <button type="button" class="text-sm font-normal text-ink-600 hover:underline" :disabled="busy || locked" @click="forget">{{ t('Remove', 'Quitar') }}</button>
       </div>
       <slot />
     </div>

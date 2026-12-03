@@ -96,7 +96,7 @@ async function load() {
 async function loadContext() {
   const now = new Date().toISOString()
   const [links, upcoming, all, others, fiscal, facturas] = await Promise.all([
-    supabase.from('team_member_clinics').select('team_members(id, full_name, is_practitioner, deleted_at, business_hours)').eq('clinic_id', clinicId),
+    supabase.from('team_member_clinics').select('business_hours, team_members(id, full_name, is_practitioner, deleted_at, business_hours)').eq('clinic_id', clinicId),
     supabase
       .from('appointments')
       .select('id', { count: 'exact', head: true })
@@ -113,10 +113,15 @@ async function loadContext() {
   ])
   fiscalClinic.value = fiscal.data ?? null
   facturaCount.value = facturas.count ?? 0
+  // A week set for THIS clinic is theirs here just as much as a week of their
+  // own is (practitionerHoursAt): either way these hours do not apply to them.
   practitioners.value = ((links.data ?? []) as any[])
-    .map((l) => l.team_members)
-    .filter((m) => m && m.is_practitioner && !m.deleted_at)
-    .map((m) => ({ id: m.id, full_name: m.full_name, ownHours: hasBusinessHoursConfigured(m.business_hours as BusinessHours | null) }))
+    .filter((l) => l.team_members && l.team_members.is_practitioner && !l.team_members.deleted_at)
+    .map((l) => ({
+      id: l.team_members.id,
+      full_name: l.team_members.full_name,
+      ownHours: hasBusinessHoursConfigured(l.team_members.business_hours as BusinessHours | null) || hasBusinessHoursConfigured(l.business_hours as BusinessHours | null),
+    }))
     .sort((a, b) => a.full_name.localeCompare(b.full_name, 'es'))
   upcomingCount.value = upcoming.count ?? 0
   appointmentCount.value = all.count ?? 0
@@ -325,16 +330,16 @@ const hint = 'text-[12.5px] font-normal leading-snug text-ink-muted'
       <nav :aria-label="t('Breadcrumb', 'Ruta')" class="flex items-center gap-1.5 text-[13px] text-ink-muted">
         <NuxtLink to="/settings" class="hover:underline">{{ t('Settings', 'Ajustes') }}</NuxtLink>
         <span aria-hidden="true">›</span>
-        <NuxtLink to="/settings/clinics" class="font-semibold text-brand-text hover:underline" data-cy="clinic-back">{{ t('Clinics', 'Clínicas') }}</NuxtLink>
+        <NuxtLink to="/settings/clinics" class="font-normal text-brand-text hover:underline" data-cy="clinic-back">{{ t('Clinics', 'Clínicas') }}</NuxtLink>
       </nav>
       <div v-if="form" class="flex flex-wrap items-center gap-3">
-        <span class="flex h-9 touch:h-11 w-9 touch:w-11 items-center justify-center rounded-ctl bg-brand-tint text-[14px] font-bold text-brand-text">{{ initials }}</span>
-        <h1 class="text-[18px] font-[640] tracking-tightTitle text-ink-900" data-cy="clinic-title">{{ form.name || t('Untitled', 'Sin nombre') }}</h1>
+        <span class="flex h-9 touch:h-11 w-9 touch:w-11 items-center justify-center rounded-ctl bg-brand-tint text-[14px] font-semibold text-brand-text">{{ initials }}</span>
+        <h1 class="text-[18px] font-semibold tracking-tightTitle text-ink-900" data-cy="clinic-title">{{ form.name || t('Untitled', 'Sin nombre') }}</h1>
         <UiPill tone="neutral" v-if="archivedAt" data-cy="clinic-archived-chip">{{ t('Archived', 'Archivada') }}</UiPill>
         <NuxtLink
           v-else
           to="/settings/online-booking"
-          class="rounded-pill px-2.5 py-0.5 text-[12.5px] font-bold"
+          class="rounded-pill px-2.5 py-0.5 text-[12.5px] font-semibold"
           :class="onlineBooking ? 'bg-success-bg text-success-text' : 'bg-chip-bg text-chip-text'"
         >
           {{ onlineBooking ? t('Online booking on', 'Reserva online activa') : t('Online booking off', 'Sin reserva online') }}
@@ -347,7 +352,7 @@ const hint = 'text-[12.5px] font-normal leading-snug text-ink-muted'
         <SettingsNav />
         <UiEmptyState v-if="loaded && missing" class="min-w-0 flex-1 !items-start !justify-start !px-0 !py-0" :title="t('This clinic does not exist, or is not yours.', 'Esta clínica no existe o no es tuya.')" data-cy="clinic-missing">
           <template #actions>
-            <NuxtLink to="/settings/clinics" class="inline-flex h-9 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] font-medium text-ink-500 hover:border-line-controlHover touch:h-11">{{ t('Back to clinics', 'Volver a clínicas') }}</NuxtLink>
+            <NuxtLink to="/settings/clinics" class="inline-flex h-9 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] font-normal text-ink-500 hover:border-line-controlHover touch:h-11">{{ t('Back to clinics', 'Volver a clínicas') }}</NuxtLink>
           </template>
         </UiEmptyState>
         <div v-else-if="!form" class="flex min-w-0 max-w-[720px] flex-1 flex-col gap-4" aria-hidden="true">
@@ -379,21 +384,21 @@ const hint = 'text-[12.5px] font-normal leading-snug text-ink-muted'
             <!-- La sede -->
             <section id="sede" aria-labelledby="h-sede" class="flex scroll-mt-4 flex-col gap-4 rounded-card border border-line bg-surface p-6">
               <div class="flex flex-col gap-1">
-                <h2 id="h-sede" class="text-[16px] font-bold text-ink-900">{{ t('The location', 'La sede') }}</h2>
+                <h2 id="h-sede" class="text-[16px] font-semibold text-ink-900">{{ t('The location', 'La sede') }}</h2>
                 <p class="text-[13px] text-ink-muted">{{ t('What it is called and where it is.', 'Cómo se llama y dónde está.') }}</p>
               </div>
-              <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+              <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
                 {{ t('Name', 'Nombre') }}
                 <input v-model="form.name" data-cy="clinic-name" type="text" :class="[inputClass, tried && nameMissing ? 'border-danger-text' : 'border-line-control']" />
-                <span v-if="tried && nameMissing" class="text-[12.5px] font-semibold text-danger-text">{{ t('A location needs a name.', 'La sede necesita un nombre.') }}</span>
+                <span v-if="tried && nameMissing" class="text-[12.5px] font-normal text-danger-text">{{ t('A location needs a name.', 'La sede necesita un nombre.') }}</span>
                 <span v-else :class="hint">{{ t('Your team sees it in the clinic switcher, and patients in online booking.', 'Lo ve tu equipo en el selector de clínica y los pacientes en la reserva online.') }}</span>
               </label>
-              <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+              <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
                 {{ t('Address', 'Dirección') }}
                 <textarea v-model="form.address" data-cy="clinic-address" rows="2" :class="[inputClass, 'h-[72px] resize-y border-line-control py-2.5 leading-snug']" />
                 <span :class="hint">{{ t('Printed on your facturas and receipts, and shown in online booking.', 'Aparece en tus facturas y recibos, y en la reserva online.') }}</span>
               </label>
-              <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+              <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
                 {{ t('Country', 'País') }}
                 <select v-model="form.country" data-cy="clinic-country" :class="[inputClass, 'border-line-control']">
                   <!-- A stored code this list does not know still shows, rather than reading as blank. -->
@@ -407,19 +412,19 @@ const hint = 'text-[12.5px] font-normal leading-snug text-ink-muted'
             <!-- Contacto -->
             <section id="contacto" aria-labelledby="h-contacto" class="flex scroll-mt-4 flex-col gap-4 rounded-card border border-line bg-surface p-6">
               <div class="flex flex-col gap-1">
-                <h2 id="h-contacto" class="text-[16px] font-bold text-ink-900">{{ t('Contact', 'Contacto') }}</h2>
+                <h2 id="h-contacto" class="text-[16px] font-semibold text-ink-900">{{ t('Contact', 'Contacto') }}</h2>
                 <p class="text-[13px] text-ink-muted">{{ t('So patients know how to reach this location.', 'Para que los pacientes sepan cómo llegar a vosotros.') }}</p>
               </div>
               <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+                <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
                   {{ t('Phone', 'Teléfono') }}
                   <input v-model="form.phone" data-cy="clinic-phone" type="tel" autocomplete="tel" :class="[inputClass, phoneBad ? 'border-danger-text' : 'border-line-control']" />
-                  <span v-if="phoneBad" class="text-[12.5px] font-semibold text-danger-text">{{ t('That does not look like a phone number.', 'Eso no parece un número de teléfono.') }}</span>
+                  <span v-if="phoneBad" class="text-[12.5px] font-normal text-danger-text">{{ t('That does not look like a phone number.', 'Eso no parece un número de teléfono.') }}</span>
                 </label>
-                <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+                <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
                   {{ t('Email', 'Email') }}
                   <input v-model="form.email" data-cy="clinic-email" type="email" autocomplete="email" :class="[inputClass, emailBad ? 'border-danger-text' : 'border-line-control']" />
-                  <span v-if="emailBad" class="text-[12.5px] font-semibold text-danger-text">{{ t('That does not look like an email address.', 'Eso no parece un email.') }}</span>
+                  <span v-if="emailBad" class="text-[12.5px] font-normal text-danger-text">{{ t('That does not look like an email address.', 'Eso no parece un email.') }}</span>
                 </label>
               </div>
               <p :class="hint">{{ t('Shown to patients once they have booked online and at the foot of confirmation and reminder emails, and available to WhatsApp templates and automated emails as "Clinic phone" and "Clinic address". Leave them empty to show nothing.', 'Se muestran al paciente cuando reserva online y al pie de los emails de confirmación y recordatorio, y tus plantillas de WhatsApp y emails automáticos pueden usarlos como «Teléfono de la clínica» y «Dirección de la clínica». Déjalos vacíos para no mostrar nada.') }}</p>
@@ -428,7 +433,7 @@ const hint = 'text-[12.5px] font-normal leading-snug text-ink-muted'
             <!-- Horario -->
             <section id="horario" aria-labelledby="h-horario" class="flex scroll-mt-4 flex-col gap-4 rounded-card border border-line bg-surface p-6">
               <div class="flex flex-col gap-1">
-                <h2 id="h-horario" class="text-[16px] font-bold text-ink-900">{{ t('Opening hours', 'Horario de apertura') }}</h2>
+                <h2 id="h-horario" class="text-[16px] font-semibold text-ink-900">{{ t('Opening hours', 'Horario de apertura') }}</h2>
                 <p class="text-[13px] text-ink-muted">
                   {{ t('The default hours: used by the calendar, by online booking with "any practitioner", by the API, and by any practitioner without hours of their own.', 'El horario por defecto: lo usa el calendario, la reserva online con «cualquier profesional», la API y cualquier profesional que no tenga horario propio.') }}
                 </p>
@@ -449,7 +454,7 @@ const hint = 'text-[12.5px] font-normal leading-snug text-ink-muted'
                   <template v-if="withOwnHours.length > 0 && withoutOwnHours.length > 0">
                     {{ t(`Using these: ${withoutOwnHours.map((p) => p.full_name).join(', ')}.`, `Usan el de la sede: ${withoutOwnHours.map((p) => p.full_name).join(', ')}.`) }}
                   </template>
-                  <NuxtLink to="/settings/team" class="font-semibold text-brand-text hover:underline">{{ t('See hours in Team', 'Ver horarios en Equipo') }}</NuxtLink>
+                  <NuxtLink to="/settings/team" class="font-normal text-brand-text hover:underline">{{ t('See hours in Team', 'Ver horarios en Equipo') }}</NuxtLink>
                 </span>
               </div>
             </section>
@@ -457,7 +462,7 @@ const hint = 'text-[12.5px] font-normal leading-snug text-ink-muted'
             <!-- Cierres y festivos -->
             <section id="cierres" aria-labelledby="h-cierres" class="flex scroll-mt-4 flex-col gap-4 rounded-card border border-line bg-surface p-6">
               <div class="flex flex-col gap-1">
-                <h2 id="h-cierres" class="text-[16px] font-bold text-ink-900">{{ t('Holidays and closures', 'Cierres y festivos') }}</h2>
+                <h2 id="h-cierres" class="text-[16px] font-semibold text-ink-900">{{ t('Holidays and closures', 'Cierres y festivos') }}</h2>
                 <p class="text-[13px] text-ink-muted">{{ t('Whole days the location is shut, for everyone. Shown in the calendar and taken out of online booking. Saved as soon as it is added.', 'Días enteros en que la sede cierra, para todo el equipo. Se ven en el calendario y salen de la reserva online. Se guarda al añadirlo.') }}</p>
               </div>
               <SettingsClinicHolidays :clinic-id="clinicId" :timezone="savedTimezone" @changed="closuresVersion++" />
@@ -467,16 +472,16 @@ const hint = 'text-[12.5px] font-normal leading-snug text-ink-muted'
             <!-- Zona horaria y calendario -->
             <section id="zona" aria-labelledby="h-zona" class="flex scroll-mt-4 flex-col gap-5 rounded-card border border-line bg-surface p-6">
               <div class="flex flex-col gap-1">
-                <h2 id="h-zona" class="text-[16px] font-bold text-ink-900">{{ t('Time zone and calendar', 'Zona horaria y calendario') }}</h2>
+                <h2 id="h-zona" class="text-[16px] font-semibold text-ink-900">{{ t('Time zone and calendar', 'Zona horaria y calendario') }}</h2>
                 <p class="text-[13px] text-ink-muted">{{ t('The location\'s local time.', 'La hora de la sede.') }}</p>
               </div>
               <div class="flex flex-col gap-1.5">
-                <span class="text-[13px] font-semibold text-ink-700">{{ t('Time zone', 'Zona horaria') }}</span>
+                <span class="text-[13px] font-normal text-ink-700">{{ t('Time zone', 'Zona horaria') }}</span>
                 <SettingsTimeZonePicker v-model="form.timezone" />
                 <span :class="hint">{{ t('Changing it moves no appointment: each keeps its exact moment. It sets the hours online booking offers and the time printed in confirmation and reminder emails.', 'Cambiarla no mueve ninguna cita: cada una conserva su momento exacto. Decide las horas que ofrece la reserva online y la hora que aparece en los emails de confirmación y recordatorio.') }}</span>
               </div>
               <div class="flex flex-col gap-1.5">
-                <span id="slot-label" class="text-[13px] font-semibold text-ink-700">{{ t('Calendar slot', 'Franja del calendario') }}</span>
+                <span id="slot-label" class="text-[13px] font-normal text-ink-700">{{ t('Calendar slot', 'Franja del calendario') }}</span>
                 <div role="radiogroup" aria-labelledby="slot-label" class="flex flex-wrap gap-1.5">
                   <button
                     v-for="m in SLOTS"
@@ -486,7 +491,7 @@ const hint = 'text-[12.5px] font-normal leading-snug text-ink-muted'
                     data-cy="clinic-slot"
                     :data-minutes="m"
                     :aria-checked="form.slot_duration_minutes === m"
-                    class="h-9 touch:h-11 min-w-[72px] rounded-ctl px-3 text-[14px] font-semibold"
+                    class="h-9 touch:h-11 min-w-[72px] rounded-ctl px-3 text-[14px] font-normal"
                     :class="form.slot_duration_minutes === m ? 'border-[1.5px] border-brand bg-brand-tint text-brand-text' : 'border border-line-control bg-surface text-ink-700 hover:bg-surface-subtle'"
                     @click="form.slot_duration_minutes = m"
                   >
@@ -501,7 +506,7 @@ const hint = 'text-[12.5px] font-normal leading-snug text-ink-muted'
             <section id="fiscal" aria-labelledby="h-fiscal" class="flex scroll-mt-4 flex-col gap-4 rounded-card border border-line bg-surface p-6">
               <div class="flex items-start gap-3">
                 <div class="flex flex-1 flex-col gap-1">
-                  <h2 id="h-fiscal" class="text-[16px] font-bold text-ink-900">{{ t('Billing details', 'Datos fiscales') }}</h2>
+                  <h2 id="h-fiscal" class="text-[16px] font-semibold text-ink-900">{{ t('Billing details', 'Datos fiscales') }}</h2>
                   <p v-if="isFiscal" class="text-[13px] text-ink-muted" data-cy="clinic-fiscal-issuer">{{ t('What a factura needs to be valid. Every factura carries this legal name and NIF, whichever location it is issued from.', 'Lo que exige una factura para ser válida. Todas las facturas llevan esta razón social y este NIF, sea cual sea la sede que la emite.') }}</p>
                   <p v-else class="text-[13px] text-ink-muted">{{ t('Printed on this location\'s facturas and receipts.', 'Se imprime en facturas y recibos de esta sede.') }}</p>
                 </div>
@@ -509,21 +514,21 @@ const hint = 'text-[12.5px] font-normal leading-snug text-ink-muted'
               </div>
               <p v-if="!isFiscal && fiscalClinic" class="rounded-ctl border border-line bg-surface-subtle px-3.5 py-3 text-[13.5px] leading-snug text-ink-700" data-cy="clinic-fiscal-elsewhere">
                 {{ t('Facturas from this location are issued under', 'Las facturas de esta sede se emiten con la razón social y el NIF de') }}
-                <NuxtLink :to="`/settings/clinics/${fiscalClinic.id}#fiscal`" class="font-semibold text-brand-text hover:underline">{{ fiscalClinic.name }}</NuxtLink>{{ t('’s legal name and NIF', '') }}
+                <NuxtLink :to="`/settings/clinics/${fiscalClinic.id}#fiscal`" class="font-normal text-brand-text hover:underline">{{ fiscalClinic.name }}</NuxtLink>{{ t('’s legal name and NIF', '') }}
                 <template v-if="fiscalClinic.tax_id"> ({{ fiscalClinic.legal_name || fiscalClinic.name }} · {{ fiscalClinic.tax_id }})</template>{{ t(': the account is one taxpayer. What differs per location is the address, the footer and the logo.', ': la cuenta es un solo contribuyente. Lo que cambia por sede es la dirección, el pie y el logotipo.') }}
               </p>
               <div v-if="isFiscal" class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+                <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
                   {{ t('Legal name', 'Razón social') }}
                   <input v-model="form.legal_name" data-cy="clinic-legal-name" type="text" :class="[inputClass, 'border-line-control']" />
                 </label>
-                <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+                <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
                   {{ t('Tax ID', 'NIF / CIF') }}
                   <input v-model="form.tax_id" data-cy="clinic-tax-id" type="text" placeholder="B12345678" :class="[inputClass, !form.tax_id.trim() ? 'border-warning-accent' : 'border-line-control']" />
-                  <span v-if="!form.tax_id.trim()" class="text-[12.5px] font-semibold text-warning-text">{{ t('Missing. Without it no factura can be issued.', 'Falta. Sin NIF no se pueden emitir facturas.') }}</span>
+                  <span v-if="!form.tax_id.trim()" class="text-[12.5px] font-normal text-warning-text">{{ t('Missing. Without it no factura can be issued.', 'Falta. Sin NIF no se pueden emitir facturas.') }}</span>
                 </label>
               </div>
-              <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+              <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
                 {{ t('Invoice footer', 'Pie de factura') }}
                 <textarea v-model="form.invoice_footer_text" data-cy="clinic-footer" rows="2" :class="[inputClass, 'h-[72px] resize-y border-line-control py-2.5 leading-snug']" />
                 <span :class="hint">{{ t('Printed at the foot of facturas and receipts. Changes apply to new facturas; ones already issued keep what they were issued with.', 'Se imprime al pie de facturas y recibos. Los cambios valen para las facturas nuevas; las ya emitidas conservan lo que tenían.') }}</span>
@@ -533,7 +538,7 @@ const hint = 'text-[12.5px] font-normal leading-snug text-ink-muted'
             <!-- Logotipo -->
             <section id="logo" aria-labelledby="h-logo" class="flex scroll-mt-4 flex-col gap-4 rounded-card border border-line bg-surface p-6">
               <div class="flex flex-col gap-1">
-                <h2 id="h-logo" class="text-[16px] font-bold text-ink-900">{{ t('Logo', 'Logotipo') }}</h2>
+                <h2 id="h-logo" class="text-[16px] font-semibold text-ink-900">{{ t('Logo', 'Logotipo') }}</h2>
                 <p class="text-[13px] text-ink-muted">{{ t('On this location\'s facturas, receipts and online booking. Saved as soon as it is uploaded.', 'Aparece en facturas, recibos y la reserva online de esta sede. Se guarda al subirlo.') }}</p>
               </div>
               <SettingsClinicLogoUpload :clinic-id="clinicId" :logo-storage-path="logoPath" @uploaded="onLogoUploaded" />
@@ -542,7 +547,7 @@ const hint = 'text-[12.5px] font-normal leading-snug text-ink-muted'
             <!-- Portal de llegada -->
             <section v-if="!archivedAt" id="llegada" aria-labelledby="h-llegada" class="flex scroll-mt-4 flex-col gap-4 rounded-card border border-line bg-surface p-6">
               <div class="flex flex-col gap-1">
-                <h2 id="h-llegada" class="text-[16px] font-bold text-ink-900">{{ t('Check-in portal', 'Portal de llegada') }}</h2>
+                <h2 id="h-llegada" class="text-[16px] font-semibold text-ink-900">{{ t('Check-in portal', 'Portal de llegada') }}</h2>
                 <p class="text-[13px] text-ink-muted">{{ t('A tablet at the front desk where patients type their date of birth or DNI/NIE, or show the QR code in their app, to say they have arrived. They show as arrived on the calendar and My Day, and their practitioner is told. Saved on its own, apart from the rest of this page.', 'Una tablet en recepción donde los pacientes escriben su fecha de nacimiento o su DNI/NIE, o enseñan el código QR de su app, para avisar de que han llegado. Aparecen como llegados en el calendario y en Mi día, y se avisa a su profesional. Se guarda aparte del resto de esta página.') }}</p>
               </div>
               <SettingsClinicCheckInPortal :clinic-id="clinicId" />
@@ -551,7 +556,7 @@ const hint = 'text-[12.5px] font-normal leading-snug text-ink-muted'
             <!-- Cerrar -->
             <section v-if="!archivedAt" id="cerrar" aria-labelledby="h-cerrar" class="flex scroll-mt-4 flex-col gap-3 rounded-card border border-line bg-surface p-6">
               <div class="flex flex-col gap-1">
-                <h2 id="h-cerrar" class="text-[16px] font-bold text-ink-900">{{ t('Close this location', 'Cerrar esta sede') }}</h2>
+                <h2 id="h-cerrar" class="text-[16px] font-semibold text-ink-900">{{ t('Close this location', 'Cerrar esta sede') }}</h2>
                 <p class="text-[13px] text-ink-muted">{{ t('For a location you no longer use. None of its history is lost.', 'Para una sede que ya no usáis. Nada de su historial se pierde.') }}</p>
               </div>
               <div class="flex flex-wrap items-center gap-4 rounded-ctl border border-line px-4 py-3.5">
@@ -581,7 +586,7 @@ const hint = 'text-[12.5px] font-normal leading-snug text-ink-muted'
                   type="button"
                   data-cy="clinic-delete"
                   :disabled="appointmentCount > 0 || otherActiveCount === 0 || (isFiscal && facturaCount > 0)"
-                  class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-4 text-[14px] font-semibold text-danger-text hover:bg-surface-subtle disabled:cursor-not-allowed disabled:border-line disabled:text-ink-faint"
+                  class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-4 text-[14px] font-normal text-danger-text hover:bg-surface-subtle disabled:cursor-not-allowed disabled:border-line disabled:text-ink-faint"
                   @click="deleteOpen = true"
                 >
                   {{ t('Delete…', 'Eliminar…') }}
@@ -601,8 +606,8 @@ const hint = 'text-[12.5px] font-normal leading-snug text-ink-muted'
       data-cy="clinic-save-bar"
       class="absolute bottom-6 left-1/2 flex w-[min(720px,calc(100%-32px))] -translate-x-1/2 items-center gap-2.5 rounded-card bg-ink-900 py-3 pl-5 pr-3 text-surface-page shadow-popover"
     >
-      <span class="flex-1 text-[14px] font-semibold">{{ t('Unsaved changes', 'Cambios sin guardar') }}</span>
-      <button type="button" data-cy="clinic-discard" class="h-9 touch:h-11 rounded-ctl border border-surface-page/30 px-3.5 text-[14px] font-semibold" @click="discard">
+      <span class="flex-1 text-[14px] font-normal">{{ t('Unsaved changes', 'Cambios sin guardar') }}</span>
+      <button type="button" data-cy="clinic-discard" class="h-9 touch:h-11 rounded-ctl border border-surface-page/30 px-3.5 text-[14px] font-normal" @click="discard">
         {{ t('Discard', 'Descartar') }}
       </button>
       <UiBtn variant="primary" data-cy="clinic-save" :disabled="saving" @click="save">

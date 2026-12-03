@@ -350,7 +350,7 @@ export function useAutomationBuilder() {
     if (!UUID.test(id)) return null
     const accountId = store.accountId ?? ''
     const [rule, steps] = await Promise.all([
-      supabase.from('automation_rules').select('name, trigger, trigger_event, enabled, filters, is_marketing, dry_run, entry_mode, exit_on, quiet_hours, segment, segment_last_run_at, created_at').eq('id', id).eq('account_id', accountId).maybeSingle(),
+      supabase.from('automation_rules').select('name, trigger, trigger_event, enabled, filters, is_marketing, service_reason, dry_run, entry_mode, exit_on, quiet_hours, segment, segment_last_run_at, created_at').eq('id', id).eq('account_id', accountId).maybeSingle(),
       supabase.from('automation_actions').select('id, action_type, position, config, parent_id, branch').eq('rule_id', id).eq('account_id', accountId).order('position'),
     ])
     if (rule.error) throw rule.error
@@ -436,6 +436,7 @@ export function useAutomationBuilder() {
           trigger: rest.trigger,
           filters: rest.filters,
           is_marketing: rest.is_marketing ?? false,
+          service_reason: rest.service_reason ?? null,
           dry_run: rest.dry_run ?? false,
           entry_mode: rest.entry_mode ?? 'every_time',
           exit_on: rest.exit_on ?? [],

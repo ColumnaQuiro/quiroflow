@@ -66,7 +66,7 @@ const boxClass = computed(() =>
       </svg>
       <span class="flex flex-col items-start leading-none">
         <span class="store-sub opacity-70">{{ t('Download on the', 'Descárgalo en el', 'Disponible sur') }}</span>
-        <span class="store-name mt-[3px] font-[620] tracking-tightTitle">App Store</span>
+        <span class="store-name mt-[3px] font-normal tracking-tightTitle">App Store</span>
       </span>
     </a>
 
@@ -83,7 +83,7 @@ const boxClass = computed(() =>
       </svg>
       <span class="flex flex-col items-start leading-none">
         <span class="store-sub opacity-70">{{ t('Get it on', 'Disponible en', 'Disponible sur') }}</span>
-        <span class="store-name mt-[3px] font-[620] tracking-tightTitle">Google Play</span>
+        <span class="store-name mt-[3px] font-normal tracking-tightTitle">Google Play</span>
       </span>
     </a>
   </div>

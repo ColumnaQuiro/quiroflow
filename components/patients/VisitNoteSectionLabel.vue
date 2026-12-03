@@ -24,9 +24,9 @@ const name = computed(
 <template>
   <component :is="props.for ? 'label' : 'span'" :for="props.for" class="flex items-center gap-2">
     <span
-      class="inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-ctlSm border border-chip-border bg-chip-bg text-[12px] font-[640] leading-none text-ink-900"
+      class="inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-ctlSm border border-chip-border bg-chip-bg text-[12px] font-normal leading-none text-ink-900"
       aria-hidden="true"
     >{{ LETTER[props.section] }}</span>
-    <span class="text-[12.5px] font-semibold text-ink-900">{{ name }}</span>
+    <span class="text-[12.5px] font-normal text-ink-900">{{ name }}</span>
   </component>
 </template>

@@ -42,7 +42,7 @@ function pick(id: string) {
       <span class="min-w-0 flex-1 truncate">
         {{ current.city }}<span v-if="current.region" class="text-ink-muted"> · {{ current.region }}</span>
       </span>
-      <span class="font-mono text-[13px] text-ink-500">{{ utcOffsetLabel(modelValue) }}</span>
+      <span class="tabular-nums text-[13px] text-ink-500">{{ utcOffsetLabel(modelValue) }}</span>
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
     </button>
     <div v-if="open" class="flex flex-col gap-1 rounded-card border border-line bg-surface p-2 shadow-popover">
@@ -50,12 +50,16 @@ function pick(id: string) {
         ref="search"
         v-model="query"
         type="search"
+        autocomplete="off"
+        name="search"
+        data-1p-ignore
+        data-lpignore="true"
         data-cy="tz-picker-search"
         :aria-label="t('Search time zones', 'Buscar zona horaria')"
         :placeholder="t('Search a city, country or zone', 'Busca una ciudad, país o zona')"
         class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
       />
-      <span class="px-2 pt-1.5 text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted">
+      <span class="px-2 pt-1.5 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">
         {{ query.trim() ? t('Results', 'Resultados') : t('Frequent · or search them all', 'Frecuentes · o busca entre todas') }}
       </span>
       <div :id="listId" role="listbox" :aria-label="t('Time zones', 'Zonas horarias')" class="flex max-h-64 flex-col overflow-y-auto">
@@ -72,7 +76,7 @@ function pick(id: string) {
           @click="pick(z.id)"
         >
           <span class="min-w-0 flex-1 truncate">{{ z.city }}<span v-if="z.region" class="text-ink-muted"> · {{ z.region }}</span></span>
-          <span class="font-mono text-[12.5px] text-ink-500">{{ utcOffsetLabel(z.id) }}</span>
+          <span class="tabular-nums text-[12.5px] text-ink-500">{{ utcOffsetLabel(z.id) }}</span>
         </button>
         <p v-if="shown.length === 0" class="px-2.5 py-3 text-[13.5px] text-ink-muted">{{ t('No zone matches.', 'Ninguna zona coincide.') }}</p>
         <p v-else-if="matches.length > LIMIT" class="px-2.5 py-2 text-[12.5px] text-ink-muted">

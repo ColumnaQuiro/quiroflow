@@ -109,16 +109,15 @@ describe('A form answer that goes to the chiropractor, decided in code', () => {
   const theirs = { direction: 'inbound', automated: false }
 
   it.each([
-    'Sufro de migraña cada vez más intensas y frecuentes.',
-    'Dolor lumbar desde que amanezco y empeora durante el día',
-    'Llevo un mes con ciática y va a peor',
-    'El dolor de cuello está cada día peor',
     'Hormigueo en la mano derecha desde hace semanas',
     'Se me duermen los dedos por la noche',
     'Dolor cervical con mareos',
     'Pérdida de fuerza en la pierna izquierda',
-    'My back pain keeps getting worse',
     'Numbness and tingling down my left arm',
+    'Me caí la semana pasada y me duele la espalda',
+    'Dolor lumbar y fiebre desde ayer',
+    'Tengo una fractura en una vértebra',
+    'Dolor de espalda y no puedo controlar al orinar',
   ])('reads "%s" as one', (text) => {
     expect(formSymptomToHandOver(answer(text))).toBe(text)
   })
@@ -129,21 +128,28 @@ describe('A form answer that goes to the chiropractor, decided in code', () => {
     'Quiero mejorar mi postura',
     'Me duele la lumbar pero no empeora',
     'Lower back pain after the gym',
+    // Pain getting worse, in someone new, is booked with a note for the
+    // chiropractor since 1 Dec 2026 (NEW_PERSON_IN_PAIN), not handed over.
+    'Sufro de migraña cada vez más intensas y frecuentes.',
+    'Dolor lumbar desde que amanezco y empeora durante el día',
+    'Llevo un mes con ciática y va a peor',
+    'El dolor de cuello está cada día peor',
+    'My back pain keeps getting worse',
   ])('leaves "%s" to the conversation', (text) => {
     expect(formSymptomToHandOver(answer(text))).toBeNull()
   })
 
   it('reads every answer of the form, not only the first', () => {
-    expect(formSymptomToHandOver([{ question: 'Nombre', answer: 'Persona Inventada' }, ...answer('Cada vez peor de la espalda')])).toBe('Cada vez peor de la espalda')
+    expect(formSymptomToHandOver([{ question: 'Nombre', answer: 'Persona Inventada' }, ...answer('Hormigueo en el brazo')])).toBe('Hormigueo en el brazo')
     expect(formSymptomToHandOver([])).toBeNull()
   })
 
   it('hands it over with the first reply: an automated welcome is not an answer', () => {
-    expect(formAnswerToHandOverNow(answer('Migrañas cada vez más frecuentes'), [welcome, theirs])).toBe('Migrañas cada vez más frecuentes')
+    expect(formAnswerToHandOverNow(answer('Mareos y dolor cervical'), [welcome, theirs])).toBe('Mareos y dolor cervical')
   })
 
   it('not again once the receptionist or a person has written', () => {
-    expect(formAnswerToHandOverNow(answer('Migrañas cada vez más frecuentes'), [welcome, theirs, { direction: 'outbound', automated: false }, theirs])).toBeNull()
+    expect(formAnswerToHandOverNow(answer('Mareos y dolor cervical'), [welcome, theirs, { direction: 'outbound', automated: false }, theirs])).toBeNull()
   })
 
   it('tells the person reading the handover what they wrote, and the model to say so and not book', () => {

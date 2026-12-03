@@ -76,12 +76,12 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
   <section v-if="progress || editing" aria-labelledby="ov-pregnancy" class="rounded-card border border-line bg-surface p-4 shadow-card" data-cy="pregnancy-card">
     <div class="flex items-center justify-between gap-2">
       <h2 id="ov-pregnancy" class="text-[13.5px] font-semibold text-ink-700">{{ t('Pregnancy', 'Embarazo') }}</h2>
-      <button v-if="progress && !editing && can('patients_edit')" type="button" class="text-[12.5px] font-medium text-brand-text hover:underline" data-cy="pregnancy-edit" @click="startEditing">{{ t('Edit', 'Editar') }}</button>
+      <button v-if="progress && !editing && can('patients_edit')" type="button" class="text-[12.5px] font-normal text-brand-text hover:underline" data-cy="pregnancy-edit" @click="startEditing">{{ t('Edit', 'Editar') }}</button>
     </div>
 
     <template v-if="!editing && progress">
       <p class="mt-2 flex items-baseline gap-2">
-        <span class="font-mono text-[20px] font-semibold text-ink-900" data-cy="pregnancy-weeks">{{ pregnancyWeeksLabel(progress, t) }}</span>
+        <span class="tabular-nums text-[20px] font-semibold text-ink-900" data-cy="pregnancy-weeks">{{ pregnancyWeeksLabel(progress, t) }}</span>
         <span class="text-[13px] text-ink-muted">{{ TRIMESTER[progress.trimester] }}</span>
         <UiPill v-if="patient.pregnancy_multiples" tone="neutral">{{ multiplesLabel(patient.pregnancy_multiples) }}</UiPill>
       </p>
@@ -101,11 +101,11 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
     </template>
 
     <form v-else class="mt-3 flex flex-col gap-2.5" @submit.prevent="save">
-      <label class="flex flex-col gap-1 text-[12.5px] font-medium text-ink-600">
+      <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-600">
         {{ t('Due date', 'Fecha prevista de parto') }}
         <input v-model="dueDate" type="date" data-cy="pregnancy-due-input" :class="inputClass" />
       </label>
-      <label class="flex flex-col gap-1 text-[12.5px] font-medium text-ink-600">
+      <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-600">
         {{ t('Babies', 'Bebés') }}
         <select v-model="multiples" data-cy="pregnancy-multiples" :class="inputClass">
           <option :value="null">{{ t('One', 'Uno') }}</option>
@@ -113,21 +113,21 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
           <option :value="3">{{ t('Triplets', 'Trillizos') }}</option>
         </select>
       </label>
-      <label class="flex flex-col gap-1 text-[12.5px] font-medium text-ink-600">
+      <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-600">
         {{ t('Note', 'Nota') }}
         <textarea v-model="notes" rows="2" maxlength="1000" data-cy="pregnancy-notes" class="resize-y rounded-ctl border border-line-control bg-surface px-2.5 py-2 text-[14px] text-ink-900 focus:border-brand focus:outline-none" />
       </label>
       <div class="flex flex-wrap items-center gap-2">
         <UiBtn variant="primary" :disabled="saving" data-cy="pregnancy-save" @click="save">{{ t('Save', 'Guardar') }}</UiBtn>
         <UiBtn variant="ghost" type="button" @click="editing = false">{{ t('Cancel', 'Cancelar') }}</UiBtn>
-        <button v-if="progress" type="button" class="ml-auto text-[12.5px] font-medium text-danger-text hover:underline" :disabled="saving" data-cy="pregnancy-end" @click="end">{{ t('End pregnancy', 'Finalizar embarazo') }}</button>
+        <button v-if="progress" type="button" class="ml-auto text-[12.5px] font-normal text-danger-text hover:underline" :disabled="saving" data-cy="pregnancy-end" @click="end">{{ t('End pregnancy', 'Finalizar embarazo') }}</button>
       </div>
     </form>
   </section>
   <button
     v-else-if="can('patients_edit') && !patient.is_minor && patient.gender !== 'male'"
     type="button"
-    class="-my-1.5 inline-flex h-8 items-center self-start rounded-ctlSm text-[12.5px] font-medium text-brand-text outline-none hover:underline focus-visible:shadow-focus touch:h-11"
+    class="-my-1.5 inline-flex h-8 items-center self-start rounded-ctlSm text-[12.5px] font-normal text-brand-text outline-none hover:underline focus-visible:shadow-focus touch:h-11"
     data-cy="pregnancy-record"
     @click="startEditing"
   >

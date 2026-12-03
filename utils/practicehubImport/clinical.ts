@@ -2,6 +2,11 @@ import { readAllForAccount, withConcurrency } from '~/utils/practicehubImport/ap
 import { practiceHubList, type PracticeHubImportContext, type PracticeHubListPath, type PracticeHubPlan, type PracticeHubStepPlanner, type PracticeHubSnapshot } from '~/utils/practicehubImport/types'
 import { clinicDateOf, DEFAULT_CLINIC_TIMEZONE } from '~/utils/clinicClock'
 import { practiceHubUtc } from '~/utils/practicehubApiRows'
+import type { Json } from '~/types/database.types'
+import type { DocField } from '~/utils/docFields'
+import { composeTemplatedNote } from '~/utils/noteTemplates'
+import { composeVisitNote, NOTE_SECTIONS, parseVisitNote, type NoteSection } from '~/utils/visitNote'
+import { practiceHubFormBlocks, type PracticeHubFormField } from '~/utils/practicehubFormFields'
 import { buildStickyNotePlan, collectFieldNames, detectStickyField, type ExistingPatient, type PracticeHubPatientRecord } from '~/utils/practiceHubStickyNotes'
 
 // The clinical steps of a PracticeHub import, run on the server
@@ -29,7 +34,7 @@ import { buildStickyNotePlan, collectFieldNames, detectStickyField, type Existin
 
 // --- PracticeHub's rows, as the Classic API sends them ---------------------------------
 
-export interface PracticeHubSoapItem { key?: string; val?: string; label?: string; value?: string }
+export interface PracticeHubSoapItem { key?: string; val?: string; label?: string; value?: string; name?: string | null }
 export interface PracticeHubClinicalNote {
   id: number
   patient_id: number | string
@@ -74,6 +79,131 @@ export function practiceHubClinicalNoteText(note: Pick<PracticeHubClinicalNote, 
     })
     .filter(Boolean)
   return lines.join('\n') || '(empty)'
+}
+
+// --- a SOAP note ------------------------------------------------------------------------
+//
+// PracticeHub's own treatment note (types simple_soap and advanced_visit) has
+// four boxes labelled Subjective, Objective, Action and Plan -- the same four,
+// with the same unusual Action, as QuiroFlow's charting pane
+// (utils/visitNote.ts). But the text above joins them with single line breaks,
+// and the pane's reader splits sections on a BLANK line: the whole note read
+// as one Subjective holding "Objective: … Action: … Plan: …" inside it. 4,007
+// of one clinic's 4,075 imported notes were in that shape (2 Dec 2026).
+//
+// So a SOAP note is written the way the pane writes one, and opens in the same
+// four boxes as a note written here.
+
+/**
+ * A PracticeHub SOAP note as QuiroFlow writes its own (composeVisitNote), or
+ * null when it is not one: a practitioner form, a label that is not one of
+ * the four, a section given twice, or nothing in it. Those stay as text.
+ */
+export function practiceHubSoapNoteBody(note: Pick<PracticeHubClinicalNote, 'type' | 'data'>): string | null {
+  if (isCustomFormNote(note)) return null
+  const sections: Record<NoteSection, string> = { Subjective: '', Objective: '', Action: '', Plan: '' }
+  let filled = false
+  for (const item of note.data?.soap_data ?? []) {
+    const value = clinicalNoteStripHtml(item.val ?? item.value ?? '')
+    if (!value) continue
+    const label = (item.key ?? item.label ?? '').trim().toLowerCase()
+    const section = NOTE_SECTIONS.find((s) => s.toLowerCase() === label)
+    if (!section || sections[section]) return null
+    sections[section] = value
+    filled = true
+  }
+  return filled ? composeVisitNote(sections) : null
+}
+
+// --- a note written on a "Practitioner" custom form ------------------------------------
+//
+// PracticeHub lets a clinic build its own note as a custom form of type
+// Practitioner (Settings > Custom Forms), filled in beside the visit. Such a
+// note arrives as type "custom_form", its soap_data one row per field in the
+// shape a form response has -- {name, label, value}, the name being the one
+// the form builder gave the field ("textarea-1694415542739",
+// "checkbox-group-1694201924136[]" once per ticked option) -- plus two rows a
+// response never has:
+//
+//   { name: "", value: '<header name="control-9998997">Motion palpation</header>' }
+//   { name: "sketchpad-drawableimage-1694415542739", value: "sketchpad-drawableimage-1793707695362" }
+//
+// a section heading, and a drawing, of which the API sends only the widget's
+// id. Read as "Label: text" lines those became ": CONDICIÓN" and
+// ": sketchpad-drawableimage-1694415542739" in the middle of the note: one
+// clinic's 679 first-visit notes, about 1,950 characters each, shown as a
+// single block of text. Here it becomes the blocks of a templated note
+// (utils/noteTemplates.ts), which the history reads section by section.
+
+const isCustomFormNote = (note: Pick<PracticeHubClinicalNote, 'type'>) => note.type === 'custom_form'
+const HEADER_ROW = /^\s*<header\b/i
+const isDrawingRow = (name: string) => /sketchpad|drawableimage/i.test(name)
+/** A field's name as the form builder has it: a ticked option's row adds "[]". */
+export const practiceHubFieldName = (name: string | null | undefined) => (name ?? '').replace(/\[\]$/, '')
+
+/**
+ * The blocks of a note written on a practitioner form, with its answers.
+ * Empty when the note is not one, or holds nothing.
+ */
+export function practiceHubNoteBlocks(note: Pick<PracticeHubClinicalNote, 'type' | 'data'>, t: (en: string, es: string) => string, newId: () => string = () => crypto.randomUUID()): DocField[] {
+  if (!isCustomFormNote(note)) return []
+  const blocks: DocField[] = []
+  let run: PracticeHubFormField[] = []
+  const flush = () => {
+    if (run.length) blocks.push(...practiceHubFormBlocks(run, { newId }))
+    run = []
+  }
+  for (const item of note.data?.soap_data ?? []) {
+    const name = item.name ?? ''
+    const value = item.value ?? item.val ?? ''
+    const label = item.label ?? item.key ?? ''
+    if (!name && HEADER_ROW.test(value)) {
+      flush()
+      const title = clinicalNoteStripHtml(value)
+      if (title) blocks.push({ id: newId(), type: 'heading', label: title })
+    } else if (isDrawingRow(name)) {
+      flush()
+      // The drawing itself is only in the PDF PracticeHub's website renders.
+      // Saying so keeps the note honest about what the practitioner recorded.
+      blocks.push({ id: newId(), type: 'short_text', label: clinicalNoteStripHtml(label) || t('Diagram', 'Diagrama'), value: t('Drawn in PracticeHub (the drawing is not in its export)', 'Dibujado en PracticeHub (el dibujo no viene en su exportación)') })
+    } else if (/^textarea-/i.test(name)) {
+      flush()
+      // A paragraph field stays one whatever it holds today: read by its
+      // length, a two-word answer would be corrected in a one-line box.
+      blocks.push({ id: newId(), type: 'long_text', label: clinicalNoteStripHtml(label) || t('Notes', 'Notas'), value: clinicalNoteStripHtml(value) || null })
+    } else if (name || clinicalNoteStripHtml(value)) {
+      run.push({ name, value, label })
+    }
+  }
+  flush()
+  return blocks
+}
+
+/** A note template as the import needs it to recognise its notes. */
+export interface PracticeHubNoteTemplateHere { id: string; name: string; external_fields: string[] | null }
+
+/**
+ * The template a practitioner note was written on, or null.
+ *
+ * The note does not say. Its rows carry the form builder's field names, which
+ * are unique to the form they were made in -- so the template sharing the most
+ * of them is the one. A form made by duplicating another shares all its
+ * names; then the first by name wins, and the note still reads the same,
+ * since it keeps its own copy of its questions.
+ */
+export function practiceHubNoteTemplate<Tpl extends PracticeHubNoteTemplateHere>(note: Pick<PracticeHubClinicalNote, 'data'>, templates: Tpl[]): Tpl | null {
+  const names = new Set((note.data?.soap_data ?? []).map((item) => practiceHubFieldName(item.name)).filter(Boolean))
+  if (!names.size) return null
+  let best: Tpl | null = null
+  let bestShared = 0
+  for (const template of [...templates].sort((a, b) => a.name.localeCompare(b.name))) {
+    const shared = (template.external_fields ?? []).filter((name) => names.has(name)).length
+    if (shared > bestShared) {
+      best = template
+      bestShared = shared
+    }
+  }
+  return best
 }
 
 /**
@@ -313,6 +443,7 @@ export function practiceHubNoteVisit(
 
 const NOTE_PREFIX = 'PH-clinicalnote-'
 const VISIT_NOTE_CHUNK = 200
+const STRUCTURE_CONCURRENCY = 6
 
 /**
  * Treatment notes: each one onto the visit it was written at (visit_notes),
@@ -334,7 +465,7 @@ export const planTreatmentNotes: PracticeHubStepPlanner = async (ctx, snapshot):
 
   const phPatients = practiceHubList<{ id: number | string; patient_number: string }>(snapshot, '/patients')
   const phNotes = practiceHubList<PracticeHubClinicalNote>(snapshot, '/clinical_notes')
-  const [ourPatientByRef, historyRows, visitNoteRows, appointments, clinics] = await Promise.all([
+  const [ourPatientByRef, historyRows, visitNoteRows, appointments, clinics, noteTemplates, unstructuredRows] = await Promise.all([
     patientsHereByRef(ctx),
     readAllForAccount<{ id: string; external_reference: string | null }>(supabase, accountId, 'contact_log', 'id, external_reference', (q) => q.like('external_reference', `${NOTE_PREFIX}%`)),
     readAllForAccount<{ external_reference: string | null }>(supabase, accountId, 'visit_notes', 'external_reference', (q) => q.like('external_reference', `${NOTE_PREFIX}%`)),
@@ -342,6 +473,10 @@ export const planTreatmentNotes: PracticeHubStepPlanner = async (ctx, snapshot):
       supabase, accountId, 'appointments', 'id, patient_id, starts_at, status, clinic_id, external_reference', (q) => q.is('deleted_at', null),
     ),
     readAllForAccount<{ id: string; timezone: string | null }>(supabase, accountId, 'clinics', 'id, timezone'),
+    // The clinic's note templates that came from PracticeHub, to recognise each practitioner note's.
+    readAllForAccount<PracticeHubNoteTemplateHere>(supabase, accountId, 'note_templates', 'id, name, external_fields', (q) => q.not('external_fields', 'is', null)),
+    // Notes imported before a practitioner note was read as anything but text.
+    readAllForAccount<{ id: string; external_reference: string | null; body: string }>(supabase, accountId, 'visit_notes', 'id, external_reference, body', (q) => q.like('external_reference', `${NOTE_PREFIX}%`).is('fields', null)),
   ])
 
   const zoneOf = new Map(clinics.map((c) => [c.id, c.timezone || DEFAULT_CLINIC_TIMEZONE]))
@@ -367,12 +502,26 @@ export const planTreatmentNotes: PracticeHubStepPlanner = async (ctx, snapshot):
   const historyIdByRef = new Map(historyRows.filter((r) => r.external_reference).map((r) => [r.external_reference!, r.id]))
   const patientNumberById = new Map(phPatients.map((p) => [String(p.id), p.patient_number]))
 
-  const toVisit: { ref: string; appointmentId: string; body: string; createdAt: string; historyId: string | null; patientLabel: string; day: string; type: string }[] = []
+  // What a practitioner note is written as, beyond its text.
+  const structured = (note: PracticeHubClinicalNote) => {
+    const fields = practiceHubNoteBlocks(note, t)
+    const body = fields.length ? composeTemplatedNote(fields, t) : ''
+    if (!body) return null
+    const template = practiceHubNoteTemplate(note, noteTemplates)
+    return { body, fields, template_id: template?.id ?? null, template_name: template?.name ?? null }
+  }
+  const unstructuredByRef = new Map(unstructuredRows.filter((r) => r.external_reference).map((r) => [r.external_reference!, r]))
+  // Already here as text: given its sections, unless someone has since
+  // changed the note here -- then it is theirs, and stays as they left it.
+  // A SOAP note is given them in its text alone, with no fields.
+  const toStructure: { id: string; body: string; fields: DocField[] | null; template_id: string | null; template_name: string | null }[] = []
+
+  const toVisit: { ref: string; appointmentId: string; body: string; createdAt: string; historyId: string | null; patientLabel: string; day: string; type: string; fields?: DocField[]; template_id?: string | null; template_name?: string | null }[] = []
   const toHistory: { ref: string; patientId: string; patientLabel: string; note: string; createdAt: string; type: string }[] = []
   // Contact-history copies of notes already on their visit: a move cut off
   // between its two writes.
   const leftovers: string[] = []
-  let already = 0, unmatched = 0, empty = 0, stayInHistory = 0
+  let already = 0, unmatched = 0, empty = 0, stayInHistory = 0, deleted = 0
 
   for (const note of phNotes) {
     const ref = `${NOTE_PREFIX}${note.id}`
@@ -380,8 +529,24 @@ export const planTreatmentNotes: PracticeHubStepPlanner = async (ctx, snapshot):
     if (onVisit.has(ref)) {
       already++
       if (historyId) leftovers.push(historyId)
+      const here = unstructuredByRef.get(ref)
+      if (here && here.body === practiceHubClinicalNoteText(note)) {
+        if (isCustomFormNote(note)) {
+          const shaped = structured(note)
+          if (shaped) toStructure.push({ id: here.id, ...shaped })
+        } else {
+          // Rewritten only where it reads differently: a note with one
+          // section already parsed right, and is left as it is.
+          const soap = practiceHubSoapNoteBody(note)
+          if (soap && JSON.stringify(parseVisitNote(soap).sections) !== JSON.stringify(parseVisitNote(here.body).sections)) {
+            toStructure.push({ id: here.id, body: soap, fields: null, template_id: null, template_name: null })
+          }
+        }
+      }
       continue
     }
+    // Deleted in PracticeHub: not a note any more.
+    if (note.state === 'deleted') { deleted++; continue }
     const patientNumber = patientNumberById.get(String(note.patient_id))
     const patient = patientNumber ? ourPatientByRef.get(patientNumber) : undefined
     if (!patient) { unmatched++; continue }
@@ -396,7 +561,9 @@ export const planTreatmentNotes: PracticeHubStepPlanner = async (ctx, snapshot):
     const appointmentRef = (note as { appointment_id?: number | string | null }).appointment_id
     const visit = practiceHubNoteVisit({ createdAt: writtenAt, day, appointmentRef: appointmentRef != null ? String(appointmentRef) : null }, visitsByPatient.get(patient.id) ?? [])
     if (visit) {
-      toVisit.push({ ref, appointmentId: visit.id, body, createdAt: writtenAt, historyId, patientLabel: patient.label, day, type: note.type })
+      const shaped = isCustomFormNote(note) ? structured(note) : null
+      const soap = shaped ? null : practiceHubSoapNoteBody(note)
+      toVisit.push({ ref, appointmentId: visit.id, body: shaped?.body ?? soap ?? body, createdAt: writtenAt, historyId, patientLabel: patient.label, day, type: note.type, ...(shaped ?? {}) })
     } else if (historyId) {
       stayInHistory++
     } else {
@@ -405,7 +572,7 @@ export const planTreatmentNotes: PracticeHubStepPlanner = async (ctx, snapshot):
   }
 
   const moving = toVisit.filter((v) => v.historyId).length
-  const total = toVisit.length + toHistory.length + (leftovers.length ? 1 : 0)
+  const total = toVisit.length + toHistory.length + (leftovers.length ? 1 : 0) + toStructure.length
   const warnings: string[] = []
   if (unmatched) warnings.push(t(`${nf.format(unmatched)} notes are skipped because their patient is not here yet. Run Patients first.`, `Se omiten ${nf.format(unmatched)} notas porque su paciente aún no está aquí. Ejecuta antes Pacientes.`))
   if (toHistory.length || stayInHistory) warnings.push(t(
@@ -419,6 +586,8 @@ export const planTreatmentNotes: PracticeHubStepPlanner = async (ctx, snapshot):
       { label: t('Moved from the history onto their visit', 'Movidas del historial a su visita'), value: nf.format(moving), tone: 'good' },
       { label: t('Into the history (no visit that day)', 'Al historial (sin visita ese día)'), value: nf.format(toHistory.length) },
       { label: t('Already on their visit', 'Ya en su visita'), value: nf.format(already) },
+      { label: t('Already here, now read section by section', 'Ya aquí, ahora leídas por secciones'), value: nf.format(toStructure.length), tone: 'good' },
+      { label: t('Deleted in PracticeHub', 'Eliminadas en PracticeHub'), value: nf.format(deleted) },
       { label: t('Empty in PracticeHub', 'Vacías en PracticeHub'), value: nf.format(empty) },
       { label: t('No matching patient', 'Sin paciente coincidente'), value: nf.format(unmatched) },
     ],
@@ -443,7 +612,11 @@ export const planTreatmentNotes: PracticeHubStepPlanner = async (ctx, snapshot):
         const chunk = toVisit.slice(i, i + VISIT_NOTE_CHUNK)
         const { data, error } = await supabase
           .from('visit_notes')
-          .insert(chunk.map((v) => ({ account_id: accountId, appointment_id: v.appointmentId, body: v.body, created_at: v.createdAt, external_reference: v.ref })))
+          .insert(chunk.map((v) => ({
+            account_id: accountId, appointment_id: v.appointmentId, body: v.body, created_at: v.createdAt, external_reference: v.ref,
+            // Every row of one insert names the same columns, a practitioner note or not.
+            fields: (v.fields ?? null) as unknown as Json, template_id: v.template_id ?? null, template_name: v.template_name ?? null,
+          })))
           .select('external_reference')
         if (error) {
           errors.push(t(`Notes ${i + 1}-${i + chunk.length} were not saved on their visits: ${error.message}`, `No se guardaron en sus visitas las notas ${i + 1}-${i + chunk.length}: ${error.message}`))
@@ -471,6 +644,17 @@ export const planTreatmentNotes: PracticeHubStepPlanner = async (ctx, snapshot):
         done += chunk.length
         progress(done)
       }
+      // One write each: every note has its own fields. Text and fields go
+      // together, so the note is never left saying two things.
+      let structureFailed = 0
+      await withConcurrency(toStructure, STRUCTURE_CONCURRENCY, async (note) => {
+        if (shouldStop()) return
+        const { data, error } = await supabase.from('visit_notes').update({ body: note.body, fields: note.fields as unknown as Json, template_id: note.template_id, template_name: note.template_name }).eq('id', note.id).eq('account_id', accountId).select('id')
+        if (error || !data?.length) structureFailed++
+        else written++
+        progress(++done)
+      })
+      if (structureFailed) errors.push(t(`${structureFailed} notes already here could not be given their sections (the next sync tries again).`, `${structureFailed} notas que ya estaban aquí no se pudieron pasar a secciones (la próxima sincronización lo reintenta).`))
       if (leftovers.length && !shouldStop()) {
         for (let i = 0; i < leftovers.length; i += 500) {
           const { error } = await supabase.from('contact_log').delete().eq('account_id', accountId).in('id', leftovers.slice(i, i + 500))

@@ -95,30 +95,30 @@ async function disconnect() {
     </div>
     <form v-else class="mt-4 space-y-4" data-cy="qc-connection" @submit.prevent="save">
       <div>
-        <label :for="`${fieldId}-url`" class="block text-sm font-medium text-ink-700">{{ t('Quirocitas address', 'Dirección de Quirocitas') }}</label>
+        <label :for="`${fieldId}-url`" class="block text-sm font-normal text-ink-700">{{ t('Quirocitas address', 'Dirección de Quirocitas') }}</label>
         <input :id="`${fieldId}-url`" v-model="baseUrl" type="text" placeholder="https://quirocitas-yourclinic.es/chiro" data-cy="qc-url"
           class="mt-1 w-full rounded-md border border-line-control bg-surface px-3 py-2 text-sm text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand" />
         <p class="mt-1 text-xs text-ink-muted2">{{ t('Paste the address of any Quirocitas page you are signed in to; it is cut back to the part that is needed.', 'Pega la dirección de cualquier página de Quirocitas en la que hayas iniciado sesión; se recorta a la parte necesaria.') }}</p>
       </div>
       <div>
-        <label :for="`${fieldId}-user`" class="block text-sm font-medium text-ink-700">{{ t('Username', 'Usuario') }}</label>
+        <label :for="`${fieldId}-user`" class="block text-sm font-normal text-ink-700">{{ t('Username', 'Usuario') }}</label>
         <input :id="`${fieldId}-user`" v-model="username" type="text" autocomplete="off" data-cy="qc-username"
           class="mt-1 w-full rounded-md border border-line-control bg-surface px-3 py-2 text-sm text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand" />
       </div>
       <div>
-        <label :for="`${fieldId}-password`" class="block text-sm font-medium text-ink-700">{{ t('Password', 'Contraseña') }}</label>
+        <label :for="`${fieldId}-password`" class="block text-sm font-normal text-ink-700">{{ t('Password', 'Contraseña') }}</label>
         <input :id="`${fieldId}-password`" v-model="password" type="password" autocomplete="new-password" data-cy="qc-password"
           :placeholder="hasStoredPassword ? '••••••••••••' : ''"
           class="mt-1 w-full rounded-md border border-line-control bg-surface px-3 py-2 text-sm text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand" />
       </div>
       <div class="flex flex-wrap items-center gap-3">
-        <button type="submit" class="rounded-md bg-brand px-4 py-2 text-sm font-medium text-brand-on hover:bg-brand-hover disabled:opacity-50" :disabled="saving || checking" data-cy="qc-save">
+        <button type="submit" class="rounded-md bg-brand px-4 py-2 text-sm font-normal text-brand-on hover:bg-brand-hover disabled:opacity-50" :disabled="saving || checking" data-cy="qc-save">
           {{ saving ? t('Saving…', 'Guardando…') : t('Save and test', 'Guardar y probar') }}
         </button>
-        <button v-if="hasStoredPassword" type="button" class="rounded-md border border-line-control px-3 py-2 text-sm font-medium text-ink-700 hover:bg-surface-subtle disabled:opacity-50" :disabled="checking || saving" @click="check">
+        <button v-if="hasStoredPassword" type="button" class="rounded-md border border-line-control px-3 py-2 text-sm font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-50" :disabled="checking || saving" @click="check">
           {{ checking ? t('Checking…', 'Comprobando…') : t('Test connection', 'Probar conexión') }}
         </button>
-        <button v-if="hasStoredPassword" type="button" class="text-sm font-medium text-danger-text hover:underline" :disabled="saving" @click="disconnecting = true">
+        <button v-if="hasStoredPassword" type="button" class="text-sm font-normal text-danger-text hover:underline" :disabled="saving" @click="disconnecting = true">
           {{ t('Disconnect', 'Desconectar') }}
         </button>
       </div>

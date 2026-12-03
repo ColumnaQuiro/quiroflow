@@ -34,7 +34,7 @@ describe('the gestoría pack', () => {
     allowances: new Map<string, number>(),
     defaultAllowance: 22,
     closed: new Set(['2026-10-12']),
-    facts: new Map([['ana', { paymentsCents: 400000, visits: 100, newPatients: 2, salesCents: 0 }], ['leo', { paymentsCents: 300000, visits: 60, newPatients: 0, salesCents: 0 }]]),
+    facts: new Map([['ana', { paymentsCents: 400000, visits: 100, sessionValueCents: 0, newPatients: 2, salesCents: 0 }], ['leo', { paymentsCents: 300000, visits: 60, sessionValueCents: 0, newPatients: 0, salesCents: 0 }]]),
   }
   const pack = buildStaffPack({
     ...base,
@@ -80,7 +80,7 @@ describe('profitability', () => {
     members: [{ id: 'ana', full_name: 'Ana', is_practitioner: true }, { id: 'leo', full_name: 'Leo', is_practitioner: true }, { id: 'eva', full_name: 'Eva', is_practitioner: false }],
     employmentType: new Map([['leo', 'self_employed']]),
     plans: new Map([['ana', plan({ base_cents: 150000 })], ['leo', plan({ payments_pct: 50 })], ['eva', plan({ base_cents: 120000 })]]),
-    facts: new Map([['ana', { paymentsCents: 400000, visits: 100, newPatients: 0, salesCents: 0 }], ['leo', { paymentsCents: 300000, visits: 60, newPatients: 0, salesCents: 0 }]]),
+    facts: new Map([['ana', { paymentsCents: 400000, visits: 100, sessionValueCents: 0, newPatients: 0, salesCents: 0 }], ['leo', { paymentsCents: 300000, visits: 60, sessionValueCents: 0, newPatients: 0, salesCents: 0 }]]),
     costs: new Map([['ana', 250000]]),
     minutesClocked: new Map([['ana', 160 * 60]]),
   }

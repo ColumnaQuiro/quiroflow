@@ -3,14 +3,16 @@ import { formatEur, formatTime } from '~/utils/billing'
 import type { BusinessHours, DayHoursRow } from '~/utils/businessHours'
 import { dateKeyFor, dayHoursOn, dayKeyFor, hasBusinessHoursConfigured, hoursKnownOn, outsideWorkingHours, practitionerHoursAt, practitionerWindowsForDay, practitionerWindowsOn, unionWorkingWindows, windowsForDay, withDayHours, withinWindows } from '~/utils/businessHours'
 import type { AppointmentTypeOverride } from '~/utils/appointmentOverrides'
-import { appointmentStage, matchesFilter, needsNextBookingFlag, pendingFormsFlag, STAGE_FILTERS, stageCounts, type AppointmentStage, type StageFilter } from '~/utils/appointmentStage'
+import { appointmentStage, isProcessedVisit, isUnprocessedVisit, matchesFilter, needsNextBookingFlag, pendingFormsFlag, STAGE_FILTERS, stageCounts, type AppointmentStage, type StageFilter } from '~/utils/appointmentStage'
 import { practitionerBadgeLabels, shortPatientName } from '~/utils/appointmentBlock'
 import { bonoForVisit, type VisitPayment } from '~/utils/visitPayment'
+import { listDayCloseState, listPaymentTotals, type ListAction, type ListDayClose, type ListVisit } from '~/utils/calendarList'
 import { visitPaymentsFromRows, type VisitPaymentRows } from '~/composables/useVisitPayments'
 import { visitMarkerLabel } from '~/utils/carePlanVisitMarkers'
 import { raiseInvoice } from '~/utils/raiseInvoice'
 import { effectivePriceCents } from '~/utils/appointmentOverrides'
 import { orderTypes } from '~/utils/appointmentTypes'
+import { applyCalendarAvisos, CALENDAR_SIZE_SCALE, clickOpensPanel, defaultCalendarView, loadCalendarView, saveCalendarView } from '~/utils/calendarView'
 import { gridEndHour, gridLinearTops, gridOpenHourRange, gridMinuteAt, gridRowsPerHour, gridStackRows, gridStretchedTops, gridYAt, type HourTops } from '~/utils/calendarRows'
 import { onlineBookingBands, type PractitionerDay } from '~/utils/calendarBookingWindows'
 import type { OnlineBookingWindows } from '~/utils/bookingSlots'
@@ -41,9 +43,25 @@ const WEEK_ROOM_ROW_PX = 26 // the room-label row of WEEK_HEADER_PX, absent when
 const WEEK_ROOM_COL_PX = 128 // min width per room sub-column, when there is room for it
 // ...and the narrowest it gives way to before the week scrolls sideways. At
 // 128 a working week with one room and Unassigned needed 1,338px, so on a
-// 1440px laptop Friday started off the edge of the screen. Narrower columns
-// still fit a visit's name and time; the cards truncate, as on a phone.
-const WEEK_ROOM_COL_MIN_PX = 76
+// 1440px laptop Friday started off the edge of the screen. The floor was then
+// 76, which a clinic with six tables and a first-visit room still blew
+// through: eight sub-columns a day is 3,040px for the working week, and the
+// front desk saw under two days of it at a time. A week is read across, so
+// it now always fits on a laptop; under WEEK_NARROW_BELOW_PX a block keeps
+// only the patient's first name or initials and the practitioner's colour
+// (utils/appointmentBlock). Below this, two letters no longer fit and the
+// week scrolls again -- in practice a tablet, or a full week of nine
+// sub-columns a day.
+const WEEK_ROOM_COL_MIN_PX = 18
+// Narrower than this, a room sub-column gives up the double-booking strip
+// down its right (its few pixels are the name's) and splits overlapping
+// visits into fewer lanes: past these, the rest are a "+N" chip. 70 is where
+// a block beside the strip falls under WEEK_NARROW_BELOW_PX (56 + the 10px
+// strip + 2px a side), so the strip goes when the block turns narrow and not
+// before; every width the old 76px floor allowed is untouched.
+const WEEK_NARROW_COL_PX = 70
+const WEEK_NARROW_MAX_LANES = 2
+const WEEK_SLIVER_COL_PX = 36
 
 const scrollAreaRef = ref<HTMLElement | null>(null)
 // The panels and dialogs load when first opened (Lazy*): the new- and
@@ -65,8 +83,18 @@ onMounted(() => {
 })
 onUnmounted(() => scrollAreaObserver?.disconnect())
 
-const DAY_HOUR_PX = computed(() => Math.max(DAY_HOUR_PX_MIN, Math.floor((scrollAreaHeight.value - dayHeaderPx.value) / gridHours.value)))
-const WEEK_HOUR_PX = computed(() => Math.max(WEEK_HOUR_PX_MIN, Math.floor((scrollAreaHeight.value - weekHeaderPx.value) / gridHours.value)))
+// The person's own view (the gear's "Tu vista", utils/calendarView): how big
+// a visit is drawn, which flags they want on it, what a click opens. Per
+// browser, read once the page is in the browser, saved on every change.
+const calendarView = reactive(defaultCalendarView())
+onMounted(() => Object.assign(calendarView, loadCalendarView()))
+watch(calendarView, (v) => saveCalendarView(v), { deep: true })
+// Compacta fits most of a working day on a laptop screen, Amplia gives a
+// short visit room for its type and practitioner; Normal is what it was.
+const sizeScale = computed(() => CALENDAR_SIZE_SCALE[calendarView.size])
+
+const DAY_HOUR_PX = computed(() => Math.round(Math.max(DAY_HOUR_PX_MIN, Math.floor((scrollAreaHeight.value - dayHeaderPx.value) / gridHours.value)) * sizeScale.value))
+const WEEK_HOUR_PX = computed(() => Math.round(Math.max(WEEK_HOUR_PX_MIN, Math.floor((scrollAreaHeight.value - weekHeaderPx.value) / gridHours.value)) * sizeScale.value))
 
 // A short appointment's floor only needs to fit one line: below 40px a
 // block collapses to name, stage and money on a single row (utils/
@@ -144,7 +172,7 @@ interface AppointmentRow {
   same_day_info_sent_at: string | null
   created_at: string
   /** pending_forms: the computed field (20261020065435_patient_pending_forms.sql). */
-  patients: { first_name: string; last_name: string | null; sticky_note: string | null; pending_forms?: number; red_flags?: string | null; tags?: string[] } | null
+  patients: { first_name: string; last_name: string | null; sticky_note: string | null; photo_storage_path?: string | null; pending_forms?: number; red_flags?: string | null; tags?: string[] } | null
   appointment_types: { name: string; color: string; default_price_cents: number } | null
   team_members: { full_name: string; color: string } | null
   /**
@@ -188,6 +216,9 @@ const SLOT_MIN = computed(() => store.currentClinic?.slot_duration_minutes ?? 30
 // surfacing it directly on the calendar too, where staff actually work
 // through the day, matches PracticeHub's placement.
 const cashShiftOpen = ref(false)
+// The calendar's settings (canvas D1): a wide panel over the calendar,
+// with the person's own view and, for owners, the clinic's rules.
+const settingsPanelOpen = ref(false)
 // The "Today" drawer: who is in the building (the flow tracker) and the
 // day's numbers. It used to sit, with the mini month, the display switches
 // and the legend, in a permanent 238px column beside the grid; that column
@@ -217,7 +248,7 @@ function toggleToday() {
 // actions). One open at a time; a press anywhere outside the one that is
 // open, or Escape, closes it. A press rather than an overlay, so the grid
 // underneath stays usable with a popover open.
-type CalendarPop = 'date' | 'display' | 'more'
+type CalendarPop = 'date' | 'more'
 const openPop = ref<CalendarPop | null>(null)
 function togglePop(pop: CalendarPop) {
   openPop.value = openPop.value === pop ? null : pop
@@ -262,6 +293,127 @@ onMounted(() => {
   else if (window.matchMedia('(max-width: 767px)').matches) viewMode.value = 'day'
 })
 watch(viewMode, (v) => localStorage.setItem(CALENDAR_VIEW_MODE_KEY, v))
+const viewOptions = computed(() => [
+  { key: 'day' as const, label: t('Day', 'Día') },
+  { key: 'workweek' as const, label: t('Work week', 'Semana laboral') },
+  { key: 'week' as const, label: t('Week', 'Semana') },
+  { key: 'month' as const, label: t('Month', 'Mes') },
+])
+// "Calendario | Lista" (canvas B3 for a day, C2 for a week): the range as a
+// list of what is left to do, with the cash close beside it. Remembered per
+// browser like the view; a month has no list.
+const CALENDAR_LIST_KEY = 'quiroflow-calendar-list'
+const listMode = ref(false)
+onMounted(() => {
+  try {
+    listMode.value = localStorage.getItem(CALENDAR_LIST_KEY) === '1'
+  } catch {
+    // Storage blocked: the grid.
+  }
+})
+watch(listMode, (v) => {
+  try {
+    localStorage.setItem(CALENDAR_LIST_KEY, v ? '1' : '0')
+  } catch {
+    // Storage blocked: it lasts until the page is left.
+  }
+})
+const showList = computed(() => listMode.value && viewMode.value !== 'month' && !isPhone.value)
+
+// What the list shows (CalendarListView): the range's visits, as the list's
+// rules read them (utils/calendarList). Classes, moved-away markers, cancelled
+// and deleted visits are not things left to do.
+const listRefreshKey = ref(0)
+const clinicCal = useCalendarClinicSettings(computed(() => store.accountId))
+onMounted(() => void clinicCal.ensure())
+const listDays = computed(() => (viewMode.value === 'day' ? [anchorDate.value] : visibleWeekDays.value))
+function toListVisit(a: AppointmentRow): ListVisit {
+  const payment = visitPaymentById.value[a.id] ?? null
+  return {
+    id: a.id,
+    patientId: a.patient_id,
+    patientName: `${a.patients?.first_name ?? ''} ${a.patients?.last_name ?? ''}`.trim(),
+    startsAt: a.starts_at,
+    endsAt: a.ends_at,
+    typeName: a.appointment_types?.name ?? null,
+    roomName: rooms.value.find((r) => r.id === a.room_id)?.name ?? null,
+    stage: stageOf(a),
+    unprocessed: unprocessedOf(a),
+    payment,
+    bono: bonoForVisit(payment ?? { kind: 'none' }, packagesByPatient.value[a.patient_id]),
+    priceCents: priceFor(a),
+    owesCents: owesCents(a.patient_id),
+    hasNext: hasFutureAppointment(a),
+  }
+}
+const listVisits = computed(() =>
+  showList.value
+    ? listDays.value
+        .flatMap((d) => appointmentsByDay.value.get(toDateKey(d)) ?? [])
+        .filter((a) => !a.deleted_at && !a._movedFrom && !a._class && !a.class_session_id && a.status !== 'cancelled')
+        .map(toListVisit)
+    : [],
+)
+// A row's button, routed to what the panel would do: the same writes, the
+// same automations. An update RLS refuses matches no rows and answers
+// success, hence the read-back.
+type ListWrite = { confirmation_status: 'confirmed' } | { checked_in_at: string } | { flow_with_practitioner_at: string } | { flow_checkout_at: string }
+async function listWrite(id: string, values: ListWrite) {
+  const { data, error } = await supabase.from('appointments').update(values).eq('id', id).select('id')
+  if (error || !data?.length) {
+    console.error('calendar list: write failed', error ?? 'no row updated')
+    return false
+  }
+  await reloadAfterChange({ money: false })
+  return true
+}
+async function onListAction(action: ListAction, id: string) {
+  const appt = findVisit(id)
+  if (!appt || readOnly.value) return
+  const at = new Date().toISOString()
+  switch (action) {
+    case 'confirm':
+      await listWrite(id, { confirmation_status: 'confirmed' })
+      return
+    case 'checkin':
+      if (await listWrite(id, { checked_in_at: at })) fire('appointment.checked_in', { patientId: appt.patient_id, appointmentId: id })
+      return
+    case 'withp':
+      await listWrite(id, { flow_with_practitioner_at: at })
+      return
+    case 'checkout':
+      // Not advanceFromFlow: with the clinic's steps skipped, "a cobro" can
+      // come straight from "llegó".
+      await listWrite(id, { flow_checkout_at: at })
+      return
+    case 'charge':
+    case 'process':
+      if (can('billing_access')) openCheckout(appt)
+      else openEditModal(appt, 'billing')
+      return
+    case 'receipt':
+    case 'collect':
+      openEditModal(appt, 'billing')
+      return
+    case 'reschedule':
+      startReschedule(appt)
+      return
+    case 'book':
+      void bookNextFor(appt)
+      return
+    case 'remind':
+      useStaffFetch('/api/appointments/send-confirmation', { method: 'POST', body: { appointmentId: id } }).catch((e) => console.error('calendar list: reminder failed', e))
+  }
+}
+function onListOpen(id: string) {
+  const a = findVisit(id)
+  if (a) handleAppointmentClick(a)
+}
+function onListOpenDay(key: string) {
+  const [y, m, d] = key.split('-').map(Number)
+  anchorDate.value = new Date(y!, m! - 1, d!)
+  viewMode.value = 'day'
+}
 // How visits at the same time share a column: side by side ('columns', the
 // default) or one under the other ('rows'), with the hour growing to fit
 // them. Rows are for an open treatment room -- one room, several tables, ten
@@ -384,7 +536,23 @@ watch(
   },
   { immediate: true },
 )
+// "Reservar otra": several visits for one patient at times that follow no
+// rule (Repeat covers the ones that do). Once a booking made for a patient --
+// from their record, or "Reservar próxima cita" -- is saved, a strip offers
+// another; taking it pins them again, with the practitioner and type the last
+// one was opened with, so the desk keeps clicking slots without searching for
+// them each time.
+const bookAgain = ref<{ patientId: string; name: string; practitionerId: string; appointmentTypeId: string } | null>(null)
+const bookAgainCarry = ref<{ patientId: string; practitionerId: string; appointmentTypeId: string } | null>(null)
+function startBookAgain() {
+  const b = bookAgain.value
+  if (!b) return
+  bookAgain.value = null
+  bookAgainCarry.value = { patientId: b.patientId, practitionerId: b.practitionerId, appointmentTypeId: b.appointmentTypeId }
+  navigateTo({ query: { ...route.query, patient: b.patientId, repeat: undefined } }, { replace: true })
+}
 function stopBookingFor() {
+  bookAgainCarry.value = null
   bookingFor.value = null
   navigateTo({ query: { ...route.query, patient: undefined, repeat: undefined } }, { replace: true })
 }
@@ -401,10 +569,14 @@ const blockPrefill = ref<{ date: string; time: string; roomId: string } | null>(
 // through block sitting in it reads as "taken". showCancelled brings them
 // back for the times someone needs to see what was there. (It was
 // hideCancelled, default on; flipped so the switch reads the way it acts.)
+// No-shows stay by default: the visit happened on paper and the team wants to
+// see who did not come. hideNoShows takes them off for a clinic that would
+// rather read the slot as free, the way a cancellation is.
 const settings = reactive({
   privacyMode: false,
   showAvailability: true,
   showCancelled: false,
+  hideNoShows: false,
   hideRescheduled: false,
   hideDeleted: true,
   openHoursOnly: false,
@@ -413,6 +585,7 @@ const displayToggles = computed<{ key: keyof typeof settings; label: string }[]>
   { key: 'privacyMode', label: t('Privacy mode', 'Modo privacidad') },
   { key: 'showAvailability', label: t('Show availability', 'Mostrar disponibilidad') },
   { key: 'showCancelled', label: t('Show cancelled', 'Mostrar canceladas') },
+  { key: 'hideNoShows', label: t('Hide no-shows', 'Ocultar no presentadas') },
   { key: 'hideRescheduled', label: t('Hide rescheduled', 'Ocultar reprogramadas') },
   { key: 'hideDeleted', label: t('Hide deleted', 'Ocultar eliminadas') },
   { key: 'openHoursOnly', label: t('Opening hours only', 'Solo horario de apertura') },
@@ -711,7 +884,7 @@ async function loadRooms() {
 // row), so "has forms to complete" rides in this same read -- no request of
 // its own per range, none per block.
 const APPOINTMENT_SELECT =
-  'id, patient_id, room_id, practitioner_id, appointment_type_id, starts_at, ends_at, status, checked_in_at, flow_with_practitioner_at, flow_checkout_at, rescheduled, confirmation_status, confirmation_sent_at, reminder_sent_at, reminder_claimed_at, same_day_info_sent_at, created_at, deleted_at, note, source, patients(first_name, last_name, sticky_note, pending_forms, red_flags, tags), appointment_types(name, color, default_price_cents), team_members(full_name, color), class_session_id'
+  'id, patient_id, room_id, practitioner_id, appointment_type_id, starts_at, ends_at, status, checked_in_at, flow_with_practitioner_at, flow_checkout_at, rescheduled, confirmation_status, confirmation_sent_at, reminder_sent_at, reminder_claimed_at, same_day_info_sent_at, created_at, deleted_at, note, source, patients(first_name, last_name, sticky_note, photo_storage_path, pending_forms, red_flags, tags), appointment_types(name, color, default_price_cents), team_members(full_name, color), class_session_id'
 
 // `keepClasses` is for the reload after a write to an appointment: the class
 // sessions themselves only change through the class panels, which reload the
@@ -932,6 +1105,7 @@ let todayTakingsStale = true
  * `money: false` when the write cannot have taken or charged anything.
  */
 function reloadAfterChange({ money = true }: { money?: boolean } = {}) {
+  listRefreshKey.value++
   todayStale = true
   if (money) todayTakingsStale = true
   return loadAppointments(true, true)
@@ -1262,6 +1436,7 @@ onMounted(async () => {
   // team was still loading -- means the early answer is for the wrong range.
   if (store.currentClinicId !== clinicAtStart) await onClinicChanged()
   else if (rangeKey() !== early) await loadRange()
+  if (typeof route.query.appointment === 'string' && route.query.appointment) await openFromLink(route.query.appointment)
 })
 function rangeKey() {
   return `${viewMode.value}|${toDateKey(anchorDate.value)}|${practitionerFilter.value}`
@@ -1284,6 +1459,63 @@ watch([viewMode, anchorDate, practitionerFilter], () => {
   if (!mounted) return
   loadRange()
 })
+
+// Opening one visit from elsewhere (/calendar?appointment=<id>) -- a row in
+// the patient's Appointments tab. The calendar moves to that visit's clinic,
+// day and a practitioner tab that shows it, then opens its panel once the
+// range holding it has loaded. Closing the panel leaves you on that day.
+const pendingOpenId = ref<string | null>(null)
+async function openFromLink(id: string) {
+  const { data, error } = await supabase
+    .from('appointments')
+    .select('id, clinic_id, practitioner_id, starts_at, class_session_id')
+    .eq('id', id)
+    .is('deleted_at', null)
+    .maybeSingle()
+  if (route.query.appointment !== id) return
+  navigateTo({ query: { ...route.query, appointment: undefined } }, { replace: true })
+  if (error || !data) {
+    if (error) console.error('calendar: linked appointment failed', error)
+    showToast(t('That appointment is no longer in the calendar.', 'Esa cita ya no está en la agenda.'), 'error')
+    return
+  }
+  if (data.clinic_id && data.clinic_id !== store.currentClinicId && store.clinics.some((c) => c.id === data.clinic_id)) {
+    store.setCurrentClinic(data.clinic_id)
+    // The clinic watcher settles its own tab first, so the one chosen below wins.
+    await nextTick()
+  }
+  // Keep the tab in use when it already shows the visit ("everyone", or its
+  // own practitioner); otherwise its practitioner's tab, or everyone's when
+  // that practitioner has no tab here any more.
+  const own = data.practitioner_id ?? UNASSIGNED_PRACTITIONER
+  if (clinicTeamMembers.value.length > 0 && practitionerFilter.value !== ALL_PRACTITIONERS && practitionerFilter.value !== own) {
+    practitionerFilter.value = clinicTeamMembers.value.some((m) => m.id === data.practitioner_id) ? data.practitioner_id! : ALL_PRACTITIONERS
+  }
+  if (viewMode.value === 'month') viewMode.value = 'day'
+  anchorDate.value = new Date(data.starts_at)
+  if (data.class_session_id) {
+    classPanelId.value = data.class_session_id
+    return
+  }
+  pendingOpenId.value = data.id
+  // Lets the watchers above start the range's load before looking for it.
+  await nextTick()
+  openPendingIfLoaded()
+}
+function openPendingIfLoaded() {
+  const id = pendingOpenId.value
+  if (!id || loading.value) return
+  pendingOpenId.value = null
+  const appt = appointments.value.find((a) => a.id === id)
+  if (appt) openEditModal(appt)
+}
+watch(loading, openPendingIfLoaded)
+watch(
+  () => route.query.appointment,
+  (id) => {
+    if (mounted && typeof id === 'string' && id) openFromLink(id)
+  },
+)
 
 // A clinic with no rooms (Settings -> Rooms) has one column a
 // day, and it is not "Unassigned": there is nothing to assign a visit to.
@@ -1345,6 +1577,7 @@ function refreshAfterAbsence() {
 
 function isApptVisible(appt: AppointmentRow) {
   if (appt.status === 'cancelled' && !settings.showCancelled) return false
+  if (appt.status === 'no_show' && settings.hideNoShows) return false
   // A moved visit is a real visit wherever it now sits, so it always shows.
   // What "Hide rescheduled" hides is the marker left at its old slot.
   if (appt._movedFrom) {
@@ -1613,6 +1846,17 @@ function stageOf(appt: AppointmentRow): AppointmentStage {
   return appointmentStage(appt, appt._class ? null : reminderSettings.value)
 }
 
+// Whether the visit's charge is recorded (a receipt or a bono session); null
+// until the range's payment details have arrived.
+function chargedOf(appt: AppointmentRow): boolean | null {
+  const payment = visitPaymentById.value[appt.id]
+  if (!payment) return null
+  return payment.kind !== 'none' && payment.kind !== 'void'
+}
+function unprocessedOf(appt: AppointmentRow): boolean {
+  return !appt.deleted_at && !appt._class && isUnprocessedVisit(stageOf(appt), appt.ends_at, chargedOf(appt), now.value)
+}
+
 function firstName(full: string | null | undefined) {
   return (full ?? '').trim().split(/\s+/)[0] || null
 }
@@ -1651,7 +1895,12 @@ function buildBlockView(appt: AppointmentRow): BlockView {
   // (forms pending, no next visit). The pill says "Eliminada".
   const stage = appt.deleted_at ? 'cancelled' : stageOf(appt)
   const payment = visitPaymentById.value[appt.id] ?? { kind: 'none' as const }
-  return {
+  // The flags this person switched off are dropped before the block decides
+  // what fits. The clinical-note and "moved N times" marks are no longer
+  // drawn on the block at all (the calendar redesign took them off): the note
+  // is the hover card's and the panel's, and a move count said little the
+  // history does not.
+  return applyCalendarAvisos({
     id: appt.id,
     name: `${appt.patients?.first_name ?? ''} ${appt.patients?.last_name ?? ''}`.trim(),
     shortName: shortPatientName(appt.patients?.first_name, appt.patients?.last_name),
@@ -1659,6 +1908,7 @@ function buildBlockView(appt: AppointmentRow): BlockView {
     lastName: appt.patients?.last_name?.trim(),
     stage,
     deleted: !!appt.deleted_at,
+    processed: !appt.deleted_at && isProcessedVisit(stage, chargedOf(appt)),
     arrivedAt: appt.checked_in_at ? formatTime(appt.checked_in_at) : null,
     timeLabel: formatTime(appt.starts_at),
     typeName: appt.appointment_types?.name ?? null,
@@ -1666,61 +1916,207 @@ function buildBlockView(appt: AppointmentRow): BlockView {
     practitionerName: firstName(appt.team_members?.full_name),
     owesCents: owesCents(appt.patient_id),
     bono: bonoForVisit(payment, packagesByPatient.value[appt.patient_id]),
-    hasNote: !!appt.patients?.sticky_note?.trim(),
+    hasNote: false,
     pendingForms: pendingFormsFlag(stage, appt.starts_at, appt.patients?.pending_forms, now.value),
     redFlags: appt.patients?.red_flags?.trim() || null,
     tags: appt.patients?.tags ?? [],
-    movedCount: movedCountById.value[appt.id] ?? 0,
+    movedCount: 0,
     noNext: needsNextBookingFlag(stage, appt.starts_at, hasFutureAppointment(appt), now.value),
     marker: visitMarkerById.value[appt.id] ?? null,
     practitioner: practitionerFilter.value === ALL_PRACTITIONERS ? practitionerBadgeFor(appt.practitioner_id, appt.team_members) : null,
-  }
+  }, calendarView)
 }
 
-// The counts row's toggle. One at a time: it answers "show me who is X", and
+// The counts' toggle. One at a time: it answers "show me who is X", and
 // everything else dims rather than disappears, so the day keeps its shape.
+// A day header's count ("3 sin confirmar" over Tuesday) narrows it to that
+// day; the footer's chips cover everything on screen.
 const stageFilter = ref<StageFilter | null>(null)
+const stageFilterDay = ref<string | null>(null)
 function isDimmed(appt: AppointmentRow) {
-  return !!stageFilter.value && !matchesFilter(stageFilter.value, stageOf(appt), owesCents(appt.patient_id))
+  if (!stageFilter.value) return false
+  if (stageFilterDay.value && toDateKey(new Date(appt.starts_at)) !== stageFilterDay.value) return true
+  return !matchesFilter(stageFilter.value, stageOf(appt), owesCents(appt.patient_id), unprocessedOf(appt))
 }
-function toggleStageFilter(f: StageFilter) {
-  stageFilter.value = stageFilter.value === f ? null : f
+function toggleStageFilter(f: StageFilter, day: Date | null = null) {
+  const dayKey = day ? toDateKey(day) : null
+  const same = stageFilter.value === f && stageFilterDay.value === dayKey
+  stageFilter.value = same ? null : f
+  stageFilterDay.value = same ? null : dayKey
+}
+function clearStageFilter() {
+  stageFilter.value = null
+  stageFilterDay.value = null
+}
+function isDayFilter(f: StageFilter, day: Date) {
+  return stageFilter.value === f && stageFilterDay.value === toDateKey(day)
 }
 
 function countsFor(rows: AppointmentRow[]) {
-  return stageCounts(rows.filter((a) => !a.deleted_at).map((a) => ({ stage: stageOf(a), patientId: a.patient_id, owesCents: owesCents(a.patient_id) })))
+  return stageCounts(rows.filter((a) => !a.deleted_at).map((a) => ({ stage: stageOf(a), patientId: a.patient_id, owesCents: owesCents(a.patient_id), unprocessed: unprocessedOf(a) })))
 }
 // The row above the grid covers what the grid shows: the day in Day view,
 // the visible days otherwise.
+// Today's visits still to process, for the footer's "Caja · faltan N": the
+// close waits on them (cash_close_requires_processed), so the desk sees how
+// many are left before opening it.
+const todayUnprocessed = computed(() => countsFor(todayRows.value).counts.unprocessed)
 const rangeCounts = computed(() => {
   const days = viewMode.value === 'day' ? [anchorDate.value] : visibleWeekDays.value
   return countsFor(days.flatMap((d) => appointmentsByDay.value.get(toDateKey(d)) ?? []))
 })
 const { stageLabel, filterLabel } = useStageLabels()
+// "Sin procesar" leads (canvas A3/C1): it is the one that holds up the close.
 const countChips = computed(() =>
-  STAGE_FILTERS.map((f) => ({
+  [...STAGE_FILTERS].sort((a, b) => Number(b === 'unprocessed') - Number(a === 'unprocessed')).map((f) => ({
     key: f,
     n: rangeCounts.value.counts[f],
     label: f === 'owes' ? `${filterLabel(f)} · ${formatEur(rangeCounts.value.owedCents)}` : filterLabel(f),
-  })).filter((c) => c.n > 0 || stageFilter.value === c.key),
+  })).filter((c) => (c.n > 0 && !calendarView.hiddenCounts.includes(c.key)) || (stageFilter.value === c.key && !stageFilterDay.value)),
 )
-/** The words after the bold total: "citas hoy". */
+/** The words after the bold total: "citas hoy", "citas esta semana". */
 const countsNoun = computed(() => {
   const one = rangeCounts.value.total === 1
-  const today = viewMode.value === 'day' && isSameDate(anchorDate.value, new Date())
   const noun = t(one ? 'appointment' : 'appointments', one ? 'cita' : 'citas')
-  return today ? `${noun} ${t('today', 'hoy')}` : noun
+  if (viewMode.value === 'day') return isSameDate(anchorDate.value, new Date()) ? `${noun} ${t('today', 'hoy')}` : noun
+  return rangeIncludesToday.value ? `${noun} ${t('this week', 'esta semana')}` : noun
 })
+
+// "Sin procesar" in the band: besides dimming the rest, it lists those
+// visits (canvas C1), each one a press away from its checkout. In a week
+// they are spread over five columns and easy to miss one by one.
+const unprocessedListOpen = ref(false)
+function onCountChip(f: StageFilter) {
+  if (f === 'unprocessed' && rangeCounts.value.counts.unprocessed > 0) {
+    if (!(stageFilter.value === f && !stageFilterDay.value)) toggleStageFilter(f)
+    unprocessedListOpen.value = !unprocessedListOpen.value
+    return
+  }
+  toggleStageFilter(f)
+}
+const rangeUnprocessed = computed(() => {
+  const days = viewMode.value === 'day' ? [anchorDate.value] : visibleWeekDays.value
+  return days
+    .flatMap((d) => appointmentsByDay.value.get(toDateKey(d)) ?? [])
+    .filter((a) => unprocessedOf(a))
+    .sort((a, b) => a.starts_at.localeCompare(b.starts_at))
+    .map((appt) => {
+      const view = blockView(appt)
+      const room = rooms.value.find((r) => r.id === appt.room_id)?.name
+      const price = priceFor(appt)
+      const money = view.bono ? t('bono', 'bono') : price > 0 ? formatEur(price) : null
+      return {
+        appt,
+        when: viewMode.value === 'day' ? formatTime(appt.starts_at) : `${formatWeekdayDate(new Date(appt.starts_at)).split(' ')[0]} · ${formatTime(appt.starts_at)}`,
+        name: view.name,
+        what: [view.typeName, room, money].filter(Boolean).join(' · '),
+      }
+    })
+})
+const unprocessedListTitle = computed(() => {
+  const n = rangeUnprocessed.value.length
+  return viewMode.value === 'day'
+    ? t(`${n} unprocessed on this day`, `${n} sin procesar este día`)
+    : t(`${n} unprocessed this week`, `${n} sin procesar esta semana`)
+})
+watch(() => rangeUnprocessed.value.length, (n) => { if (n === 0) unprocessedListOpen.value = false })
+function processFromList(appt: AppointmentRow) {
+  unprocessedListOpen.value = false
+  if (can('billing_access') && !readOnly.value) openCheckout(appt)
+  else openEditModal(appt)
+}
+
+// How each day of the week on screen ended at the cash desk (canvas C1):
+// "L ✓", "M −5 €", "X sin cerrar", and the week's takings. Read from the
+// week's cash shifts and payments (useWeekCloses, the list's own source), only
+// for someone who may see the cash -- and only on the grid: the list reads
+// its own.
+const gridCloseRange = computed(() => {
+  if (viewMode.value === 'day' || viewMode.value === 'month' || showList.value || !can('payments_allocate')) return null
+  const days = visibleWeekDays.value
+  if (!days.length) return null
+  const first = days[0]!
+  const last = days[days.length - 1]!
+  return { start: new Date(first.getFullYear(), first.getMonth(), first.getDate()), end: new Date(last.getFullYear(), last.getMonth(), last.getDate() + 1) }
+})
+const gridCloseRangeKey = computed(() => (gridCloseRange.value ? `${gridCloseRange.value.start.toISOString()}|${gridCloseRange.value.end.toISOString()}` : ''))
+const gridCloseStable = ref<{ start: Date; end: Date } | null>(null)
+watch(gridCloseRangeKey, () => (gridCloseStable.value = gridCloseRange.value), { immediate: true })
+const gridWeek = useWeekCloses(gridCloseStable)
+watch(listRefreshKey, () => {
+  if (gridCloseStable.value) void gridWeek.load()
+})
+function dayCloseOf(day: Date): ListDayClose | null {
+  if (!gridCloseStable.value) return null
+  const active = (appointmentsByDay.value.get(toDateKey(day)) ?? []).length > 0
+  return listDayCloseState(day, gridWeek.shifts.value, now.value, active)
+}
+/** "cerrado 19:32", "cerrado · −5 €", "sin cerrar", "abierto", "mañana". */
+function dayCloseNote(day: Date): { label: string; cls: string } | null {
+  const c = dayCloseOf(day)
+  if (!c) return null
+  switch (c.kind) {
+    case 'closed':
+      if (c.diffCents) return { label: c.late ? t(`closed late · ${formatEur(c.diffCents)}`, `cerrado tarde · ${formatEur(c.diffCents)}`) : t(`closed · ${formatEur(c.diffCents)}`, `cerrado · ${formatEur(c.diffCents)}`), cls: 'text-danger-text' }
+      return { label: c.late ? t('closed late', 'cerrado tarde') : t(`closed ${formatTime(c.at)}`, `cerrado ${formatTime(c.at)}`), cls: 'text-success-text' }
+    case 'open':
+      return { label: t('open', 'abierto'), cls: 'text-warning-text' }
+    case 'unclosed':
+      return { label: t('not closed', 'sin cerrar'), cls: 'text-warning-text' }
+    case 'tomorrow':
+      return { label: t('tomorrow', 'mañana'), cls: 'text-ink-faint' }
+    default:
+      return null
+  }
+}
+const weekCloses = computed(() =>
+  gridCloseStable.value
+    ? visibleWeekDays.value.map((day) => {
+        const c = dayCloseOf(day)
+        const letter = formatWeekdayDate(day).split(' ')[0]!.slice(0, 1).toUpperCase()
+        const note = dayCloseNote(day)
+        let label = letter
+        let cls = 'text-ink-faint'
+        if (c?.kind === 'closed') {
+          label = c.diffCents ? `${letter} ${formatEur(c.diffCents)}` : `${letter} ✓`
+          cls = c.diffCents ? 'bg-danger-bg text-danger-text' : 'bg-success-bg text-success-text'
+        } else if (c?.kind === 'open' || c?.kind === 'unclosed') {
+          label = `${letter} ${note?.label ?? ''}`
+          cls = 'bg-warning-bg text-warning-text'
+        }
+        // A day not closed yet (or today's) opens its close: that day's list,
+        // with the cash panel beside it.
+        const opens = c?.kind === 'unclosed' || c?.kind === 'open'
+        return { key: toDateKey(day), label, title: `${formatWeekdayDate(day)}${note ? ` · ${note.label}` : ''}`, cls, opens }
+      })
+    : [],
+)
+const weekTakingsCents = computed(() => (gridCloseStable.value ? listPaymentTotals(gridWeek.payments.value).totalCents : null))
 const dayHeaderCountsByDay = computed(() => {
-  const byDay = new Map<string, { unconfirmed: number; owe: number }>()
+  const byDay = new Map<string, { unconfirmed: number; owe: number; unprocessed: number }>()
   for (const [key, rows] of appointmentsByDay.value) {
     const c = countsFor(rows).counts
-    byDay.set(key, { unconfirmed: c.pending, owe: c.owes })
+    byDay.set(key, { unconfirmed: c.pending, owe: c.owes, unprocessed: c.unprocessed })
   }
   return byDay
 })
+/** A week day header's "22 citas" (canvas C1): the visits that are on, not
+ *  the cancelled or deleted ones a display switch may be showing. */
+function dayTotal(day: Date) {
+  return (appointmentsByDay.value.get(toDateKey(day)) ?? []).filter((a) => !a.deleted_at && !a._class && stageOf(a) !== 'cancelled').length
+}
 function dayHeaderCounts(day: Date) {
-  return dayHeaderCountsByDay.value.get(toDateKey(day)) ?? { unconfirmed: 0, owe: 0 }
+  return dayHeaderCountsByDay.value.get(toDateKey(day)) ?? { unconfirmed: 0, owe: 0, unprocessed: 0 }
+}
+/** A week day header's counts, as buttons: "3 sin confirmar · 2 sin procesar · 1 deben". */
+function dayHeaderItems(day: Date) {
+  const c = dayHeaderCounts(day)
+  const items: { key: StageFilter; n: number; cls: string; label: string }[] = [
+    { key: 'pending', n: c.unconfirmed, cls: 'text-warning-text', label: t(`${c.unconfirmed} unconfirmed`, `${c.unconfirmed} sin confirmar`) },
+    { key: 'unprocessed', n: c.unprocessed, cls: 'text-ink-700', label: t(`${c.unprocessed} unprocessed`, `${c.unprocessed} sin procesar`) },
+    { key: 'owes', n: c.owe, cls: 'text-danger-text', label: t(`${c.owe} owe`, `${c.owe} deben`) },
+  ]
+  return items.filter((i) => i.n > 0 || isDayFilter(i.key, day))
 }
 
 // Equal-width column positioning for an overlapping block: each lane gets
@@ -1729,13 +2125,25 @@ function dayHeaderCounts(day: Date) {
 // other, so there's no need to crop height or stack z-index to keep a
 // block from hiding the one behind it.
 // The lanes share what is left of the column beside its gutter.
-const gutterPx = computed(() => (viewMode.value === 'day' ? DAY_GUTTER_PX : WEEK_GUTTER_PX))
+const weekNarrow = computed(() => viewMode.value !== 'day' && weekColPx.value < WEEK_NARROW_COL_PX)
+// A room's heading in a narrow week column: "Sala 3" is "3" there, the word
+// every heading shares being the part that pushed the numbers off. The full
+// name is the heading's tooltip.
+function roomShortLabel(name: string) {
+  return name.replace(/^(sala|room|camilla|cabina|box|consulta|consultorio)\s+/i, '')
+}
+const gutterPx = computed(() => (viewMode.value === 'day' ? DAY_GUTTER_PX : weekNarrow.value ? 0 : WEEK_GUTTER_PX))
+// The gap either side of a block: 2px, 1px in a narrow week column, none in a
+// full week's 20px one, where the column's own divider separates the blocks
+// and those 2px are what two initials needed.
+const blockInsetPx = computed(() => (!weekNarrow.value ? 2 : weekColPx.value < 26 ? 0 : 1))
 function columnStyle(block: LayoutBlock, top: number, height: number) {
   const totalCols = Math.max(block._totalCols, 1)
   const lanes = `(100% - ${gutterPx.value}px)`
+  const inset = blockInsetPx.value
   return {
-    left: `calc(${lanes} * ${block._col / totalCols} + 2px)`,
-    width: `calc(${lanes} / ${totalCols} - 4px)`,
+    left: `calc(${lanes} * ${block._col / totalCols} + ${inset}px)`,
+    width: `calc(${lanes} / ${totalCols} - ${inset * 2}px)`,
     top: `${top}px`,
     height: `${height}px`,
     zIndex: '10',
@@ -1746,8 +2154,8 @@ function openCreateModal() {
   openCreateAt(anchorDate.value, '09:00', null)
 }
 function openCreateModalForDay(day: Date) {
-  if (reschedulingAppointment.value) {
-    pickRescheduleSlot(day, '09:00', null)
+  if (picking.value) {
+    pickSlot(day, '09:00', null)
     return
   }
   openCreateAt(day, '09:00', null)
@@ -1904,6 +2312,10 @@ function assignRowLayout(sorted: AppointmentRow[], tops: HourTops, rowPx: number
     return a as LaidOutAppointment
   })
 }
+// Two visits side by side in a 40px column are 18px each, which still holds
+// two initials; in a sliver of one, a second lane would hold nothing, so the
+// second visit is the "+1" chip that opens the day.
+const weekMaxLanes = computed(() => (weekColPx.value >= WEEK_NARROW_COL_PX ? WEEK_MAX_LANES : weekColPx.value >= WEEK_SLIVER_COL_PX ? WEEK_NARROW_MAX_LANES : 1))
 const layoutByColumn = computed(() => {
   const day = viewMode.value === 'day'
   const rows = rowsMode.value
@@ -1916,7 +2328,7 @@ const layoutByColumn = computed(() => {
         key,
         day
           ? assignOverlapLayout(list, DAY_MAX_LANES, DAY_HOUR_PX.value, DAY_MIN_BLOCK_PX)
-          : assignOverlapLayout(list, WEEK_MAX_LANES, WEEK_HOUR_PX.value, WEEK_MIN_BLOCK_PX),
+          : assignOverlapLayout(list, weekMaxLanes.value, WEEK_HOUR_PX.value, WEEK_MIN_BLOCK_PX),
       )
   }
   return { blocks, boxes }
@@ -2048,6 +2460,14 @@ function openOverflowEntry(a: AppointmentRow, e: MouseEvent) {
 }
 function openEditModal(appointment: AppointmentRow, tab: 'summary' | 'billing' = 'summary') {
   closeHoverCardNow()
+  // The visit's window, not the side panel (canvas G1-G3): every way of
+  // opening a visit -- a click, the list, the flow tracker's "Cobrar", a deep
+  // link -- lands in the one window, on La cita or Cobro. The side panel is
+  // left for the test suite, which pins it (clickOpensPanel), and classes.
+  if (!clickOpensPanel() && !appointment._class) {
+    openCheckout(appointment, tab === 'billing' ? 'cobro' : 'cita')
+    return
+  }
   panelInitialTab.value = tab
   editingAppointment.value = appointment
   modalMode.value = 'edit'
@@ -2057,9 +2477,17 @@ async function onSaved() {
   modalOpen.value = false
   await reloadAfterChange()
 }
-async function onCreated() {
+async function onCreated(booked?: { patientId: string; practitionerId: string; appointmentTypeId: string }) {
+  // Only a booking that started on a patient offers another: one opened from
+  // an empty slot was not "this patient's visits".
+  const pinned = !!(bookNext.value || bookingFor.value)
   if (bookingFor.value) stopBookingFor()
+  bookAgain.value = null
   await onSaved()
+  if (!pinned || !booked?.patientId || readOnly.value) return
+  const { data } = await supabase.from('patients').select('first_name, last_name').eq('id', booked.patientId).maybeSingle()
+  if (!data) return
+  bookAgain.value = { ...booked, name: `${data.first_name} ${data.last_name ?? ''}`.trim() }
 }
 
 // --- Drag-to-move / drag-to-resize ---
@@ -2151,7 +2579,7 @@ function startAppointmentDrag(appt: AppointmentRow, mode: 'move' | 'resize', e: 
   // A slot click while reschedule-mode is active (see startReschedule below)
   // is what moves the appointment now -- starting an unrelated drag on some
   // other block mid-pick would just be confusing.
-  if (reschedulingAppointment.value) return
+  if (picking.value) return
   e.stopPropagation()
   // Read before the drag starts: once it has, the scale is the held one.
   heldTops = rowsMode.value ? topsForView() : null
@@ -2498,6 +2926,7 @@ function startReschedule(appt: {
 }) {
   modalOpen.value = false
   hoveredAppt.value = null
+  pickingNextFor.value = null
   reschedulingAppointment.value = {
     id: appt.id,
     patientId: appt.patient_id,
@@ -2733,11 +3162,152 @@ function handleAppointmentClick(appt: AppointmentRow, e?: MouseEvent) {
   // lost either: it picks the slot under the card, which then asks about the
   // clash like any other move onto a taken time. It used to do nothing, so a
   // visit could not be moved beside another one this way at all.
-  if (reschedulingAppointment.value) {
-    if (e && appt.id !== reschedulingAppointment.value.id) pickSlotUnder(e)
+  if (picking.value) {
+    if (e && appt.id !== reschedulingAppointment.value?.id) pickSlotUnder(e)
+    return
+  }
+  if (opensCheckout(appt)) {
+    openCheckout(appt)
     return
   }
   openEditModal(appt)
+}
+
+// A click on a visit opens its window (CalendarCheckoutDialog, canvas B2 and
+// G1-G3) on the salida, whatever its stage: it is where the desk checks the
+// patient in or charges them, as the clinic's steps say (salidaLeadsWith), and
+// books the next one. Its "La cita" tab is what the side panel was. A class,
+// the ghost of a moved visit, a deleted one, someone who cannot take payments
+// or is only looking (read-only) open the same window on La cita instead
+// (openEditModal).
+function opensCheckout(appt: AppointmentRow): boolean {
+  if (readOnly.value || appt._class || appt._movedFrom || appt.deleted_at) return false
+  if (!can('billing_access') || clickOpensPanel()) return false
+  return true
+}
+const checkoutAppointment = ref<AppointmentRow | null>(null)
+const checkoutTab = ref<'salida' | 'cita' | 'cobro'>('salida')
+function openCheckout(appt: AppointmentRow, tab: 'salida' | 'cita' | 'cobro' = 'salida') {
+  closeHoverCardNow()
+  modalOpen.value = false
+  checkoutTab.value = tab
+  checkoutAppointment.value = appt
+  // A time picked on the calendar belongs to the window it was picked for,
+  // and is set again right after this by the pick that reopens it.
+  checkoutPick.value = null
+}
+// Looked up by id in the live list, as openAppointment is: a step taken in the
+// window reloads the grid, and the window is handed the fresh row.
+const checkoutRow = computed(() => {
+  const c = checkoutAppointment.value
+  if (!c) return null
+  return appointments.value.find((a) => a.id === c.id) ?? todayRows.value.find((a) => a.id === c.id) ?? c
+})
+// What the window's "La cita" tab draws: the props the side panel was given.
+const checkoutPanel = computed(() => {
+  const r = checkoutRow.value
+  if (!r) return null
+  return {
+    appointment: r,
+    view: blockView(r),
+    payment: paymentFor(r),
+    priceCents: priceFor(r),
+    rooms: rooms.value,
+    appointmentTypes: typesForPanel(r.appointment_type_id),
+    teamMembers: clinicTeamMembers.value,
+    overrides: overrides.value,
+  }
+})
+// "Elegir en el calendario" in the window: the window closes, the calendar
+// itself is where the next visit's time is picked -- any day, any column, as
+// "Mover…" picks a new time -- and the window opens again with that time
+// ticked, so its one button charges and books it. It used to open the
+// new-appointment side panel instead, which took the visit out of the window
+// it was being charged in.
+const pickingNextFor = ref<AppointmentRow | null>(null)
+/** The time picked on the calendar, handed to the window as it reopens. */
+const checkoutPick = ref<{ at: string; roomId: string | null } | null>(null)
+// Either pick mode: a slot click picks rather than books.
+const picking = computed(() => !!reschedulingAppointment.value || !!pickingNextFor.value)
+function checkoutBookOnCalendar() {
+  const row = checkoutRow.value
+  checkoutAppointment.value = null
+  checkoutPick.value = null
+  if (!row || readOnly.value) return
+  reschedulingAppointment.value = null
+  pickingNextFor.value = row
+}
+/** Out of the pick, back to the window it came from, as it was. */
+function cancelPickNext() {
+  const row = pickingNextFor.value
+  pickingNextFor.value = null
+  if (row) openCheckout(row)
+}
+function closeCheckout() {
+  checkoutAppointment.value = null
+  checkoutPick.value = null
+}
+function pickSlot(day: Date, time: string, roomId: string | null) {
+  if (reschedulingAppointment.value) void pickRescheduleSlot(day, time, roomId)
+  else if (pickingNextFor.value) void pickNextVisitSlot(day, time, roomId)
+}
+// The same questions a move asks before it lands -- outside working hours,
+// blocked time -- then the window, with the time ticked.
+async function pickNextVisitSlot(day: Date, time: string, roomId: string | null) {
+  const src = pickingNextFor.value
+  if (!src || moveClash.value || outOfHoursAsk.value) return
+  const [h, m] = time.split(':').map(Number)
+  const startsAt = new Date(day.getFullYear(), day.getMonth(), day.getDate(), h, m, 0, 0)
+  if (startsAt.getTime() < Date.now()) {
+    useToast().showToast(t('That time has already passed. Pick a later one.', 'Esa hora ya ha pasado. Elige una posterior.'), 'error')
+    return
+  }
+  const endsAt = new Date(startsAt.getTime() + (new Date(src.ends_at).getTime() - new Date(src.starts_at).getTime()))
+  if (apptOutsideWorkingHours(startsAt, src.practitioner_id) || apptOutsideWorkingHours(new Date(endsAt.getTime() - 1), src.practitioner_id)) {
+    if (!(await askOutOfHours('save'))) return
+    if (pickingNextFor.value !== src) return
+  }
+  const clashes = await findMoveClashes({ appointmentId: src.id, practitionerId: src.practitioner_id, roomId, startsAt, endsAt })
+  if (pickingNextFor.value !== src) return
+  const place = () => {
+    pickingNextFor.value = null
+    openCheckout(src)
+    checkoutPick.value = { at: startsAt.toISOString(), roomId }
+  }
+  // Going back leaves the pick on: the next click is another try.
+  if (clashes.length) {
+    moveClash.value = { clashes, proceed: place, back: () => {} }
+    return
+  }
+  place()
+}
+// Escape leaves either pick, when nothing is open on top of the calendar.
+function onPickKey(e: KeyboardEvent) {
+  if (e.key !== 'Escape' || e.defaultPrevented || moveClash.value || outOfHoursAsk.value || pendingReschedule.value) return
+  if (pickingNextFor.value) cancelPickNext()
+  else if (reschedulingAppointment.value) cancelRescheduleMode()
+}
+onMounted(() => window.addEventListener('keydown', onPickKey))
+onBeforeUnmount(() => window.removeEventListener('keydown', onPickKey))
+function checkoutReschedule(appointmentId: string) {
+  checkoutAppointment.value = null
+  checkoutPick.value = null
+  // Their future visit is usually outside the range on screen: read it, then
+  // hand it to the same reschedule mode the panel's "Move" starts.
+  void supabase
+    .from('appointments')
+    .select(APPOINTMENT_SELECT)
+    .eq('id', appointmentId)
+    .maybeSingle()
+    .then(({ data }) => {
+      if (data) startReschedule(data as unknown as AppointmentRow)
+    })
+}
+// A day counts as open for the next visit if anyone works it (the same rule
+// that hatches closed hours on the grid).
+function isOpenDayForCheckout(day: Date): boolean {
+  const w = workingWindowsFor(day)
+  return w === null || w.length > 0
 }
 // The slot of the column a click on a card landed in.
 function pickSlotUnder(e: MouseEvent) {
@@ -2745,7 +3315,7 @@ function pickSlotUnder(e: MouseEvent) {
   const c = gridColumns.value.find((g) => g.dayKey === colEl?.dataset.dayKey && g.roomId === colEl?.dataset.roomId)
   if (!colEl || !c) return
   const min = snapMin(e.clientY - colEl.getBoundingClientRect().top, topsForView())
-  pickRescheduleSlot(c.day, slotLabel(min), c.roomId === '__none' ? null : c.roomId)
+  pickSlot(c.day, slotLabel(min), c.roomId === '__none' ? null : c.roomId)
 }
 
 const { fire } = useAutomations()
@@ -2999,7 +3569,7 @@ function createGhostFor(dayKey: string, roomId: string) {
 function gutterMarkFor(dayKey: string, roomId: string): { min: number; solid: boolean } | null {
   const creating = createGhostFor(dayKey, roomId)
   if (creating) return creating.taken ? { min: creating.min, solid: true } : null
-  if (readOnly.value || reschedulingAppointment.value || modalOpen.value) return null
+  if (readOnly.value || picking.value || modalOpen.value) return null
   const cell = gridHasFocus.value && focusCell.value ? (focusByTouch.value ? focusCell.value : null) : hoverCell.value
   if (!cell) return null
   const c = gridColumns.value[cell.col]
@@ -3008,7 +3578,7 @@ function gutterMarkFor(dayKey: string, roomId: string): { min: number; solid: bo
 }
 function ghostFor(dayKey: string, roomId: string) {
   const cell = ghostCell.value
-  if (!cell || readOnly.value || reschedulingAppointment.value || (modalOpen.value && modalMode.value === 'create')) return null
+  if (!cell || readOnly.value || picking.value || (modalOpen.value && modalMode.value === 'create')) return null
   const c = gridColumns.value[cell.col]
   if (!c || c.dayKey !== dayKey || c.roomId !== roomId) return null
   if (appointmentAtCell(cell)) return null
@@ -3037,8 +3607,27 @@ watch(
   },
 )
 
+// The time the pointer is at, marked in the hour gutter so a row can be read
+// off without following a gridline across the screen. Unlike hoverCell it
+// follows the pointer over blocks too: the question "what time is this?" is
+// the same over a visit as over an empty slot.
+const pointerGutterMin = ref<number | null>(null)
+const gutterHoverMin = computed(() => {
+  if (gridHasFocus.value && focusCell.value && !focusByTouch.value) return focusCell.value.min
+  return pointerGutterMin.value
+})
+function clearColumnHover() {
+  hoverCell.value = null
+  pointerGutterMin.value = null
+}
+
 function onColumnPointerMove(e: PointerEvent, dayKey: string, roomId: string, tops: HourTops) {
-  if (e.pointerType !== 'mouse' || dragState.value) return
+  if (e.pointerType !== 'mouse' || dragState.value) {
+    pointerGutterMin.value = null
+    return
+  }
+  const gutterMin = snapMin(yInColumn(e), tops)
+  if (pointerGutterMin.value !== gutterMin) pointerGutterMin.value = gutterMin
   // Only the bare column: over a block or a band the pointer is on that, not
   // on a free slot.
   if (e.target !== e.currentTarget) {
@@ -3062,8 +3651,8 @@ function onColumnClick(e: MouseEvent, day: Date, roomId: string, tops: HourTops)
   const cell = { col: colIndex(toDateKey(day), roomId), min: snapMin(yInColumn(e), tops) }
   const time = slotLabel(cell.min)
   const room = roomId === '__none' ? null : roomId
-  if (reschedulingAppointment.value) {
-    pickRescheduleSlot(day, time, room)
+  if (picking.value) {
+    pickSlot(day, time, room)
     return
   }
   if (lastPointerType === 'touch' || lastPointerType === 'pen') {
@@ -3084,7 +3673,12 @@ function openCreateAt(day: Date, time: string, roomId: string | null) {
   if (readOnly.value) return
   // A slot clicked while "book next" is open only moves that booking; any
   // other way in starts from nothing.
-  if (!(modalOpen.value && modalMode.value === 'create')) bookNext.value = null
+  // "Reservar otra" carries the last booking's practitioner and type while
+  // the patient stays pinned.
+  if (!(modalOpen.value && modalMode.value === 'create')) {
+    const carry = bookAgainCarry.value
+    bookNext.value = carry && bookingFor.value?.id === carry.patientId ? { ...carry } : null
+  }
   prefill.value = { date: toDateKey(day), time, roomId: roomId ?? '' }
   modalMode.value = 'create'
   editingAppointment.value = null
@@ -3181,10 +3775,10 @@ function onGridKeydown(e: KeyboardEvent) {
       if (loading.value) return
       const appt = appointmentAtCell(cell)
       // Picking a new time for a visit: Enter picks the cell, taken or not.
-      if (appt && !reschedulingAppointment.value) handleAppointmentClick(appt)
+      if (appt && !picking.value) handleAppointmentClick(appt)
       else {
         const c = gridColumns.value[cell.col]
-        if (reschedulingAppointment.value) pickRescheduleSlot(c.day, slotLabel(cell.min), c.roomId === '__none' ? null : c.roomId)
+        if (picking.value) pickSlot(c.day, slotLabel(cell.min), c.roomId === '__none' ? null : c.roomId)
         else openCreateAt(c.day, slotLabel(cell.min), c.roomId === '__none' ? null : c.roomId)
       }
       return
@@ -3300,6 +3894,85 @@ const rangeIncludesToday = computed(() => {
   if (viewMode.value === 'month') return anchorDate.value.getFullYear() === n.getFullYear() && anchorDate.value.getMonth() === n.getMonth()
   return visibleWeekDays.value.some((d) => isSameDate(d, n))
 })
+
+// "Expand the calendar" (useCalendarWide): the sidebar folds to its icons and
+// the month shows as one row over the grid (CalendarMonthStrip). Hovering a
+// visit then marks, in that row, the days the patient comes this month, and
+// rings their visits on the grid -- "when is she coming back?" without
+// opening anything. The patient stays marked when the pointer leaves the
+// visit, so it can go up and read the row, until another visit is hovered or
+// the row's × is pressed.
+const { wide: calendarWide, toggleWide: toggleCalendarWide } = useCalendarWide()
+// Shown expanded or not: with the full menu it is the only way to see when a
+// hovered patient comes back without opening anything, and a clinic that
+// never presses "Expand" lost it entirely.
+const showMonthStrip = computed(() => viewMode.value !== 'month' && !isPhone.value)
+const stripRange = computed<[Date, Date]>(() => {
+  if (viewMode.value === 'day') return [anchorDate.value, anchorDate.value]
+  const days = visibleWeekDays.value
+  return [days[0] ?? anchorDate.value, days[days.length - 1] ?? anchorDate.value]
+})
+const stripMonth = ref(new Date(anchorDate.value.getFullYear(), anchorDate.value.getMonth(), 1))
+// The row follows the grid to the month most of the visible days are in.
+watch(
+  stripRange,
+  ([start, end]) => {
+    const mid = new Date((start.getTime() + end.getTime()) / 2)
+    stripMonth.value = new Date(mid.getFullYear(), mid.getMonth(), 1)
+  },
+  { immediate: true },
+)
+function shiftStripMonth(months: -1 | 1) {
+  stripMonth.value = new Date(stripMonth.value.getFullYear(), stripMonth.value.getMonth() + months, 1)
+}
+const stripPatient = ref<{ id: string; name: string } | null>(null)
+watch(hoveredAppt, (appt) => {
+  if (!calendarView.markPatientDays || !appt?.patient_id || !showMonthStrip.value || stripPatient.value?.id === appt.patient_id) return
+  stripPatient.value = { id: appt.patient_id, name: blockView(appt).name }
+})
+watch(showMonthStrip, (on) => {
+  if (!on) stripPatient.value = null
+})
+watch(() => calendarView.markPatientDays, (on) => {
+  if (!on) stripPatient.value = null
+})
+const stripMarked = ref(new Set<string>())
+const stripMarkedState = ref<'ready' | 'loading' | 'failed'>('ready')
+let stripToken = 0
+// Asked fresh whenever the patient or the month changes: one small query per
+// patient hovered, and never a stale answer after a visit is booked or moved.
+watch([() => stripPatient.value?.id ?? null, stripMonth], async ([patientId, month]) => {
+  const token = ++stripToken
+  if (!patientId) {
+    stripMarked.value = new Set()
+    stripMarkedState.value = 'ready'
+    return
+  }
+  stripMarkedState.value = 'loading'
+  const from = new Date(month.getFullYear(), month.getMonth(), 1)
+  const to = new Date(month.getFullYear(), month.getMonth() + 1, 1)
+  const { data, error } = await supabase
+    .from('appointments')
+    .select('starts_at')
+    .eq('patient_id', patientId)
+    .is('deleted_at', null)
+    .not('status', 'in', '(cancelled,no_show)')
+    .gte('starts_at', from.toISOString())
+    .lt('starts_at', to.toISOString())
+  if (token !== stripToken) return
+  // supabase-js answers a failure with { data: null, error }: saying "0
+  // visits" then would be a wrong answer, not an empty one.
+  if (error) {
+    stripMarked.value = new Set()
+    stripMarkedState.value = 'failed'
+    return
+  }
+  stripMarked.value = new Set((data ?? []).map((r) => toDateKey(new Date(r.starts_at))))
+  stripMarkedState.value = 'ready'
+})
+function isMarkedPatient(appt: AppointmentRow) {
+  return showMonthStrip.value && !!stripPatient.value && appt.patient_id === stripPatient.value.id
+}
 let nowTimer: ReturnType<typeof setInterval> | null = null
 // A tab left in the background can go minutes without its timers firing;
 // catch up the moment it is looked at again.
@@ -3318,14 +3991,14 @@ onUnmounted(() => {
   document.removeEventListener('visibilitychange', onVisible)
 })
 const nowWithinHours = computed(() => now.value.getHours() >= startHour.value && now.value.getHours() < endHour.value)
-const showNowLine = computed(() => viewMode.value === 'day' && isSameDate(now.value, anchorDate.value) && nowWithinHours.value)
+const showNowLine = computed(() => calendarView.nowLine && viewMode.value === 'day' && isSameDate(now.value, anchorDate.value) && nowWithinHours.value)
 const nowLinePx = computed(() => timeToPx(now.value.toISOString(), dayTops.value))
 // Week views: the line runs across today's room columns only, and the time
 // sits in the gutter when today is one of the days shown.
-const showWeekNowLabel = computed(() => viewMode.value !== 'day' && nowWithinHours.value && visibleWeekDays.value.some((d) => isSameDate(d, now.value)))
+const showWeekNowLabel = computed(() => calendarView.nowLine && viewMode.value !== 'day' && nowWithinHours.value && visibleWeekDays.value.some((d) => isSameDate(d, now.value)))
 const nowLineWeekPx = computed(() => timeToPx(now.value.toISOString(), weekTops.value))
 function showNowLineOn(day: Date) {
-  return nowWithinHours.value && isSameDate(day, now.value)
+  return calendarView.nowLine && nowWithinHours.value && isSameDate(day, now.value)
 }
 </script>
 
@@ -3339,11 +4012,11 @@ function showNowLineOn(day: Date) {
          right one and nothing jumps on load. -->
     <header class="relative flex shrink-0 flex-col border-b border-line bg-surface px-3 py-2 md:hidden" data-cy="calendar-phone-header">
       <div class="flex items-center gap-1.5">
-        <p class="min-w-0 flex-1 truncate pl-1 text-[16px] font-[640] tracking-tightTitle text-ink-900">{{ rangeLabel }}</p>
+        <p class="min-w-0 flex-1 truncate pl-1 text-[16px] font-semibold tracking-tightTitle text-ink-900">{{ rangeLabel }}</p>
         <button
           v-if="!isTodayShown"
           type="button"
-          class="h-9 shrink-0 rounded-ctlSm border border-line-control px-3 text-[13px] font-medium text-ink-600"
+          class="h-9 shrink-0 rounded-ctlSm border border-line-control px-3 text-[13px] font-normal text-ink-600"
           @click="goToday"
         >
           {{ t('Today', 'Hoy') }}
@@ -3365,18 +4038,23 @@ function showNowLineOn(day: Date) {
           <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
         </button>
       </div>
-      <div v-if="bookingFor || readOnly" class="mt-2 flex">
-        <span v-if="bookingFor && !readOnly" class="inline-flex h-8 max-w-full items-center gap-1.5 rounded-pill bg-brand-tint pl-3 pr-1.5 text-[12.5px] font-semibold text-brand-text">
+      <div v-if="bookingFor || bookAgain || readOnly" class="mt-2 flex">
+        <span v-if="bookingFor && !readOnly" class="inline-flex h-8 max-w-full items-center gap-1.5 rounded-ctl bg-brand-tint pl-3 pr-1.5 text-[12.5px] font-normal text-brand-text">
           <span class="truncate">{{ t(`Booking for ${bookingFor.name} · pick a time`, `Reservando para ${bookingFor.name} · elige una hora`) }}</span>
           <button type="button" class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-pill hover:bg-surface relative touch:after:absolute touch:after:-inset-3 touch:after:content-['']" :aria-label="t('Stop booking for this patient', 'Dejar de reservar para este paciente')" @click="stopBookingFor"><UiCloseIcon /></button>
         </span>
-        <span v-else-if="readOnly" class="inline-flex h-7 items-center rounded-pill bg-chip-bg px-3 text-[12.5px] font-semibold text-chip-text">{{ t('Read-only', 'Solo lectura') }}</span>
+        <span v-else-if="bookAgain && !readOnly" class="inline-flex h-8 max-w-full items-center gap-1.5 rounded-ctl bg-success-bg pl-3 pr-1.5 text-[12.5px] font-normal text-success-text">
+          <span class="truncate">{{ t(`Booked for ${bookAgain.name}`, `Reservada para ${bookAgain.name}`) }}</span>
+          <button type="button" class="shrink-0 rounded-pill px-2 py-0.5 text-brand-text underline-offset-2 hover:underline" @click="startBookAgain">{{ t('Book another', 'Reservar otra') }}</button>
+          <button type="button" class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-pill hover:bg-surface relative touch:after:absolute touch:after:-inset-3 touch:after:content-['']" :aria-label="t('Dismiss', 'Descartar')" @click="bookAgain = null"><UiCloseIcon /></button>
+        </span>
+        <span v-else-if="readOnly" class="inline-flex h-7 items-center rounded-ctl bg-chip-bg px-3 text-[12.5px] font-normal text-chip-text">{{ t('Read-only', 'Solo lectura') }}</span>
       </div>
 
       <template v-if="phoneMenuOpen">
         <div class="fixed inset-0 z-30" @click="phoneMenuOpen = false" />
         <div class="absolute right-3 top-[calc(100%-4px)] z-40 w-60 overflow-hidden rounded-card border border-line bg-surface py-1 shadow-popover" role="menu" data-cy="calendar-phone-menu">
-          <p class="px-3.5 pb-1 pt-2 text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint">{{ t('View', 'Vista') }}</p>
+          <p class="px-3.5 pb-1 pt-2 text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('View', 'Vista') }}</p>
           <button
             v-for="v in ([['day', t('Day', 'Día')], ['workweek', t('Work week', 'Semana laboral')], ['week', t('Week', 'Semana')], ['month', t('Month', 'Mes')]] as const)"
             :key="v[0]"
@@ -3390,7 +4068,7 @@ function showNowLineOn(day: Date) {
             <svg v-if="viewMode === v[0]" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 8.4L6.6 11.4L12.5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="text-brand" /></svg>
           </button>
           <div class="my-1 h-px bg-line-divider" />
-          <button v-if="!readOnly && !showAgenda" type="button" role="menuitem" class="flex h-10 w-full items-center px-3.5 text-left text-[14px] font-medium text-brand-text active:bg-surface-subtle" @click="phoneMenu(() => openCreateModal())">
+          <button v-if="!readOnly && !showAgenda" type="button" role="menuitem" class="flex h-10 w-full items-center px-3.5 text-left text-[14px] font-normal text-brand-text active:bg-surface-subtle" @click="phoneMenu(() => openCreateModal())">
             {{ t('New appointment', 'Nueva cita') }}
           </button>
           <button v-if="!readOnly" type="button" role="menuitem" class="flex h-10 w-full items-center px-3.5 text-left text-[14px] text-ink-900 active:bg-surface-subtle" @click="phoneMenu(() => openBlockCreateModal())">
@@ -3419,39 +4097,92 @@ function showNowLineOn(day: Date) {
     <h1 class="sr-only">{{ t('Calendar', 'Calendario') }}</h1>
     <h2 class="sr-only" data-cy="calendar-range-heading">{{ rangeLabel }}</h2>
     <header class="hidden h-12 shrink-0 items-center gap-2 border-b border-line bg-surface px-4 md:flex lg:px-5 xl:gap-3 touch:h-[60px]" data-cy="calendar-toolbar">
+      <!-- The arrows and "Today" come first, and never move. With the date
+           in front of them, every change in its length ("23 nov – 27 nov",
+           then "30 nov – 4 dic") slid them sideways under the pointer, so
+           the next press of ‹ missed. "Today" is always there, greyed while
+           today is on screen, instead of appearing and pushing the rest of
+           the row along; the date follows in a slot of fixed width for the
+           same reason. -->
+      <button
+        type="button"
+        data-cy="calendar-wide"
+        :aria-pressed="calendarWide"
+        :aria-label="t('Expand calendar', 'Ampliar calendario')"
+        :title="calendarWide ? t('Back to the full menu', 'Volver al menú completo') : t('Expand the calendar: fold the menu', 'Ampliar el calendario: plegar el menú')"
+        class="hidden h-8 shrink-0 items-center gap-1.5 rounded-ctl border px-2 text-[12.5px] font-normal lg:flex touch:h-11"
+        :class="calendarWide ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-500 hover:border-line-controlHover hover:bg-surface-subtle'"
+        @click="toggleCalendarWide"
+      >
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="2" /><path d="M6 2.5v11" /><path :d="calendarWide ? 'M10.5 6.5L9 8l1.5 1.5' : 'M9 6.5L10.5 8L9 9.5'" /></svg>
+        <span class="hidden 2xl:inline">{{ calendarWide ? t('Full menu', 'Menú completo') : t('Expand', 'Ampliar') }}</span>
+      </button>
+
       <div class="relative flex shrink-0 items-center gap-0.5" data-pop="date">
+        <button type="button" data-cy="calendar-prev" :aria-label="t('Previous', 'Anterior')" class="flex h-8 w-8 items-center justify-center rounded-ctlSm border border-line-control text-ink-500 hover:border-line-controlHover hover:bg-surface-subtle touch:h-11 touch:w-11" @click="stepDate(-1)">
+          <svg width="7" height="11" viewBox="0 0 7 11" fill="none" aria-hidden="true"><path d="M6 1L1 5.5L6 10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
+        </button>
+        <button type="button" data-cy="calendar-next" :aria-label="t('Next', 'Siguiente')" class="flex h-8 w-8 items-center justify-center rounded-ctlSm border border-line-control text-ink-500 hover:border-line-controlHover hover:bg-surface-subtle touch:h-11 touch:w-11" @click="stepDate(1)">
+          <svg width="7" height="11" viewBox="0 0 7 11" fill="none" aria-hidden="true"><path d="M1 1L6 5.5L1 10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
+        </button>
+        <button
+          type="button"
+          data-cy="calendar-today"
+          :disabled="rangeIncludesToday"
+          class="ml-1 h-8 rounded-ctlSm border border-line-control px-2.5 text-[12.5px] font-normal text-ink-600 enabled:hover:border-line-controlHover enabled:hover:bg-surface-subtle disabled:cursor-default disabled:border-line disabled:text-ink-faint touch:h-11"
+          @click="goToday"
+        >
+          {{ t('Today', 'Hoy') }}
+        </button>
         <button
           type="button"
           data-cy="calendar-date-picker"
           :aria-expanded="openPop === 'date'"
           :aria-label="t(`Pick a date: ${rangeLabel}`, `Elegir fecha: ${rangeLabel}`)"
-          class="-ml-1.5 flex h-8 items-center gap-1.5 rounded-ctl px-1.5 text-[16px] font-[640] tracking-tightTitle text-ink-900 hover:bg-surface-subtle touch:h-11"
+          class="ml-1.5 flex h-8 min-w-[10.5rem] items-center gap-1.5 rounded-ctl px-1.5 text-[16px] font-semibold tabular-nums tracking-tightTitle text-ink-900 hover:bg-surface-subtle xl:min-w-[15rem] touch:h-11"
           :class="openPop === 'date' ? 'bg-surface-subtle' : ''"
           @click="togglePop('date')"
         >
           <span class="hidden whitespace-nowrap first-letter:uppercase xl:inline">{{ rangeLabel }}</span>
           <span class="whitespace-nowrap first-letter:uppercase xl:hidden">{{ rangeLabelShort }}</span>
-          <span v-if="viewMode === 'day' && isTodayShown" class="rounded-pill bg-brand-tint px-[7px] py-[3px] text-[11px] font-semibold leading-none tracking-normal text-brand-text">{{ t('Today', 'Hoy') }}</span>
+          <span v-if="viewMode === 'day' && isTodayShown" class="rounded-pill bg-brand-tint px-[7px] py-[3px] text-[11px] font-normal leading-none tracking-normal text-brand-text">{{ t('Today', 'Hoy') }}</span>
           <svg width="10" height="7" viewBox="0 0 11 7" fill="none" class="text-ink-faint" aria-hidden="true"><path d="M1 1L5.5 6L10 1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
         </button>
-        <button type="button" :aria-label="t('Previous', 'Anterior')" class="flex h-8 w-8 items-center justify-center rounded-ctlSm text-ink-500 hover:bg-surface-subtle touch:h-11 touch:w-11" @click="stepDate(-1)">
-          <svg width="7" height="11" viewBox="0 0 7 11" fill="none" aria-hidden="true"><path d="M6 1L1 5.5L6 10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
-        </button>
-        <button type="button" :aria-label="t('Next', 'Siguiente')" class="flex h-8 w-8 items-center justify-center rounded-ctlSm text-ink-500 hover:bg-surface-subtle touch:h-11 touch:w-11" @click="stepDate(1)">
-          <svg width="7" height="11" viewBox="0 0 7 11" fill="none" aria-hidden="true"><path d="M1 1L6 5.5L1 10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
-        </button>
-        <button v-if="!rangeIncludesToday" type="button" data-cy="calendar-today" class="ml-1 h-8 rounded-ctlSm border border-line-control px-2.5 text-[12.5px] font-medium text-ink-600 hover:border-line-controlHover hover:bg-surface-subtle touch:h-11" @click="goToday">{{ t('Today', 'Hoy') }}</button>
         <div v-if="openPop === 'date'" class="absolute left-0 top-[calc(100%+6px)] z-40 w-[252px] rounded-card border border-line bg-surface p-3 shadow-popover">
           <CalendarMiniMonth :selected="anchorDate" @pick="(d: Date) => { anchorDate = d; openPop = null }" />
         </div>
       </div>
 
-      <select v-model="viewMode" :aria-label="t('View', 'Vista')" class="h-8 shrink-0 rounded-ctlSm border border-line-control bg-surface px-2 text-[12.5px] font-medium text-ink-600 hover:border-line-controlHover focus:border-brand focus:outline-none touch:h-11">
-        <option value="day">{{ t('Day', 'Día') }}</option>
-        <option value="workweek">{{ t('Work week', 'Semana laboral') }}</option>
-        <option value="week">{{ t('Week', 'Semana') }}</option>
-        <option value="month">{{ t('Month', 'Mes') }}</option>
+      <!-- The view as a segmented control where the row has room (canvas C1,
+           B3); a select below that. Then "Calendario | Lista": the same
+           range as a list of what is left to do, with the cash close beside
+           it. -->
+      <div role="group" :aria-label="t('View', 'Vista')" class="hidden h-8 shrink-0 items-center rounded-ctl bg-chip-bg p-0.5 2xl:flex touch:h-11" data-cy="calendar-view-seg">
+        <button
+          v-for="v in viewOptions"
+          :key="v.key"
+          type="button"
+          class="h-full whitespace-nowrap rounded-[6px] px-2.5 text-[12.5px] font-normal"
+          :class="viewMode === v.key ? 'bg-surface text-ink-900 shadow-[0_1px_2px_rgba(0,0,0,.08)]' : 'text-ink-muted hover:text-ink-900'"
+          :aria-pressed="viewMode === v.key"
+          @click="viewMode = v.key"
+        >{{ v.label }}</button>
+      </div>
+      <select v-model="viewMode" :aria-label="t('View', 'Vista')" class="h-8 shrink-0 rounded-ctlSm border border-line-control bg-surface px-2 text-[12.5px] font-normal text-ink-600 hover:border-line-controlHover focus:border-brand focus:outline-none touch:h-11 2xl:hidden">
+        <option v-for="v in viewOptions" :key="v.key" :value="v.key">{{ v.label }}</option>
       </select>
+      <div v-if="viewMode !== 'month'" role="group" :aria-label="t('Show as', 'Ver como')" class="flex h-8 shrink-0 items-center rounded-ctl bg-chip-bg p-0.5 touch:h-11" data-cy="calendar-list-toggle">
+        <button
+          v-for="v in ([[false, t('Calendar', 'Calendario')], [true, t('List', 'Lista')]] as const)"
+          :key="String(v[0])"
+          type="button"
+          class="h-full whitespace-nowrap rounded-[6px] px-2.5 text-[12.5px] font-normal"
+          :class="listMode === v[0] ? 'bg-surface text-ink-900 shadow-[0_1px_2px_rgba(0,0,0,.08)]' : 'text-ink-muted hover:text-ink-900'"
+          :aria-pressed="listMode === v[0]"
+          :data-cy="v[0] ? 'calendar-show-list' : 'calendar-show-grid'"
+          @click="listMode = v[0]"
+        >{{ v[1] }}</button>
+      </div>
 
       <!-- Whose agenda: the whole clinic, one practitioner, or the visits
            with nobody. Initials, with the name on the one chosen, and on all
@@ -3470,7 +4201,7 @@ function showNowLineOn(day: Date) {
           <button
             type="button"
             data-testid="practitioner-tab-all"
-            class="h-7 shrink-0 rounded-pill px-3 text-[12.5px] font-medium transition-colors touch:h-11"
+            class="h-7 shrink-0 rounded-ctl px-3 text-[12.5px] font-normal transition-colors touch:h-11"
             :class="practitionerFilter === ALL_PRACTITIONERS ? 'bg-brand text-brand-on' : 'text-ink-600 hover:bg-surface-subtle'"
             :aria-pressed="practitionerFilter === ALL_PRACTITIONERS"
             @click="practitionerFilter = ALL_PRACTITIONERS"
@@ -3482,7 +4213,7 @@ function showNowLineOn(day: Date) {
             :key="m.id"
             type="button"
             data-testid="practitioner-tab"
-            class="flex h-7 shrink-0 items-center gap-1.5 rounded-pill pl-[5px] text-[12.5px] font-medium transition-colors touch:h-11"
+            class="flex h-7 shrink-0 items-center gap-1.5 rounded-ctl pl-[5px] text-[12.5px] font-normal transition-colors touch:h-11"
             :class="practitionerFilter === m.id ? 'bg-brand pr-3 text-brand-on' : 'pr-[5px] text-ink-600 hover:bg-surface-subtle 2xl:pr-3'"
             :aria-pressed="practitionerFilter === m.id"
             :aria-label="m.full_name"
@@ -3495,7 +4226,7 @@ function showNowLineOn(day: Date) {
           <button
             type="button"
             data-testid="practitioner-tab-unassigned"
-            class="flex h-7 shrink-0 items-center gap-1.5 rounded-pill pl-[5px] text-[12.5px] font-medium transition-colors touch:h-11"
+            class="flex h-7 shrink-0 items-center gap-1.5 rounded-ctl pl-[5px] text-[12.5px] font-normal transition-colors touch:h-11"
             :class="practitionerFilter === UNASSIGNED_PRACTITIONER ? 'bg-brand pr-3 text-brand-on' : 'pr-[5px] text-ink-faint hover:bg-surface-subtle 2xl:pr-3'"
             :aria-pressed="practitionerFilter === UNASSIGNED_PRACTITIONER"
             :aria-label="t('No practitioner', 'Sin profesional')"
@@ -3510,7 +4241,7 @@ function showNowLineOn(day: Date) {
 
       <span class="grow" />
 
-      <span v-if="readOnly" class="inline-flex h-7 shrink-0 items-center rounded-pill bg-chip-bg px-3 text-[12.5px] font-semibold text-chip-text" data-cy="calendar-read-only">{{ t('Read-only', 'Solo lectura') }}</span>
+      <span v-if="readOnly" class="inline-flex h-7 shrink-0 items-center rounded-ctl bg-chip-bg px-3 text-[12.5px] font-normal text-chip-text" data-cy="calendar-read-only">{{ t('Read-only', 'Solo lectura') }}</span>
 
       <!-- Who is in the building now; opens the "Today" drawer. -->
       <button
@@ -3519,38 +4250,28 @@ function showNowLineOn(day: Date) {
         aria-controls="calendar-today"
         :aria-expanded="todayOpen"
         :title="t('Who is in the clinic, and today in numbers', 'Quién está en la clínica, y el día en números')"
-        class="flex h-8 shrink-0 items-center gap-1.5 rounded-ctl border px-2.5 text-[12.5px] font-medium touch:h-11"
+        class="flex h-8 shrink-0 items-center gap-1.5 rounded-ctl border px-2.5 text-[12.5px] font-normal touch:h-11"
         :class="todayOpen ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-500 hover:border-line-controlHover hover:bg-surface-subtle'"
         @click="toggleToday"
       >
         <span class="h-[7px] w-[7px] rounded-full bg-info-accent" aria-hidden="true" />
         <span class="hidden xl:inline">{{ t('In the clinic', 'En clínica') }}</span>
-        <span class="rounded-pill bg-info-bg px-1.5 py-[3px] font-mono text-[11px] font-semibold leading-none text-info-text">{{ todayLoaded ? flowRows.length : '–' }}</span>
+        <span class="rounded-pill bg-info-bg px-1.5 py-[3px] tabular-nums text-[11px] font-normal leading-none text-info-text">{{ todayLoaded ? flowRows.length : '–' }}</span>
       </button>
 
-      <div class="relative shrink-0" data-pop="display">
-        <button
+      <button
           type="button"
           data-cy="calendar-display"
-          :aria-expanded="openPop === 'display'"
-          :aria-label="t('Display and key', 'Visualización y leyenda')"
-          :title="t('Display and key', 'Visualización y leyenda')"
-          class="flex h-8 w-8 items-center justify-center rounded-ctl border touch:h-11 touch:w-11"
-          :class="openPop === 'display' ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-500 hover:border-line-controlHover hover:bg-surface-subtle'"
-          @click="togglePop('display')"
+          :aria-expanded="settingsPanelOpen"
+          aria-haspopup="dialog"
+          :aria-label="t('Calendar settings', 'Ajustes del calendario')"
+          :title="t('Calendar settings', 'Ajustes del calendario')"
+          class="flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl border touch:h-11 touch:w-11"
+          :class="settingsPanelOpen ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-500 hover:border-line-controlHover hover:bg-surface-subtle'"
+          @click="openPop = null; settingsPanelOpen = true"
         >
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2 4.5h7M12.5 4.5H14M2 11.5h1.5M7 11.5h7" /><circle cx="10.7" cy="4.5" r="1.8" /><circle cx="5.3" cy="11.5" r="1.8" /></svg>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
         </button>
-        <div v-if="openPop === 'display'" class="absolute right-0 top-[calc(100%+6px)] z-40 max-h-[calc(100vh-140px)] w-[300px] overflow-y-auto rounded-card border border-line bg-surface p-3.5 shadow-popover" data-cy="calendar-display-panel">
-          <CalendarDisplayOptions
-            :settings="settings"
-            :toggles="displayToggles"
-            :stack-mode="viewMode === 'month' ? null : stackMode"
-            @toggle="(k) => (settings[k] = !settings[k])"
-            @update:stack-mode="(m) => (stackMode = m)"
-          />
-        </div>
-      </div>
 
       <div v-if="!readOnly || can('payments_allocate')" class="relative shrink-0" data-pop="more">
         <button
@@ -3595,11 +4316,26 @@ function showNowLineOn(day: Date) {
       </UiBtn>
     </header>
 
+    <CalendarMonthStrip
+      v-if="showMonthStrip"
+      :month="stripMonth"
+      :range-start="stripRange[0]"
+      :range-end="stripRange[1]"
+      :marked="stripMarked"
+      :marked-state="stripMarkedState"
+      :patient-name="stripPatient?.name ?? null"
+      :privacy="settings.privacyMode"
+      :mark-on-hover="calendarView.markPatientDays"
+      @pick="(d: Date) => (anchorDate = d)"
+      @shift="shiftStripMonth"
+      @clear="stripPatient = null"
+    />
+
     <!-- Booking for a patient (from their record, a plan or a lead): a
          passing state, so a strip of its own like rescheduling below,
          rather than a permanent place in the toolbar. -->
     <div v-if="bookingFor && !readOnly" class="hidden h-10 shrink-0 items-center gap-3 border-b border-line bg-brand-tint px-4 md:flex lg:px-5">
-      <span class="flex min-w-0 items-center gap-1.5 text-[13px] font-semibold text-brand-text" data-cy="booking-for">
+      <span class="flex min-w-0 items-center gap-1.5 text-[13px] font-normal text-brand-text" data-cy="booking-for">
         <span class="truncate">{{ t(`Booking for ${bookingFor.name} · pick a time`, `Reservando para ${bookingFor.name} · elige una hora`) }}</span>
         <button
           type="button"
@@ -3609,6 +4345,19 @@ function showNowLineOn(day: Date) {
           @click="stopBookingFor"
         ><UiCloseIcon /></button>
       </span>
+    </div>
+    <!-- Just booked for a pinned patient: another, at a time that follows no
+         rule, without searching for them again. -->
+    <div v-else-if="bookAgain && !readOnly" class="hidden h-10 shrink-0 items-center gap-3 border-b border-line bg-success-bg px-4 md:flex lg:px-5" data-cy="book-again">
+      <span class="min-w-0 truncate text-[13px] font-normal text-success-text">{{ t(`Booked for ${bookAgain.name}`, `Reservada para ${bookAgain.name}`) }}</span>
+      <button type="button" class="h-7 shrink-0 rounded-ctlSm px-2 text-[13px] font-normal text-brand-text hover:bg-surface" data-cy="book-again-start" @click="startBookAgain">{{ t('Book another', 'Reservar otra') }}</button>
+      <button
+        type="button"
+        class="relative ml-auto inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-pill text-success-text hover:bg-surface touch:after:absolute touch:after:-inset-3 touch:after:content-['']"
+        :aria-label="t('Dismiss', 'Descartar')"
+        data-cy="book-again-dismiss"
+        @click="bookAgain = null"
+      ><UiCloseIcon /></button>
     </div>
 
     <!-- On a phone showing a week, the practitioners keep a row of their
@@ -3622,7 +4371,7 @@ function showNowLineOn(day: Date) {
       <button
         type="button"
         data-testid="practitioner-tab-all"
-        class="h-8 shrink-0 rounded-ctlSm px-3 text-[12.5px] font-medium transition-colors touch:h-11"
+        class="h-8 shrink-0 rounded-ctlSm px-3 text-[12.5px] font-normal transition-colors touch:h-11"
         :class="practitionerFilter === ALL_PRACTITIONERS ? 'bg-brand text-brand-on' : 'text-ink-600 hover:bg-surface-subtle'"
         :aria-pressed="practitionerFilter === ALL_PRACTITIONERS"
         @click="practitionerFilter = ALL_PRACTITIONERS"
@@ -3635,7 +4384,7 @@ function showNowLineOn(day: Date) {
         :key="m.id"
         type="button"
         data-testid="practitioner-tab"
-        class="flex h-8 shrink-0 items-center gap-1.5 rounded-ctlSm px-3 text-[12.5px] font-medium transition-colors touch:h-11"
+        class="flex h-8 shrink-0 items-center gap-1.5 rounded-ctlSm px-3 text-[12.5px] font-normal transition-colors touch:h-11"
         :class="practitionerFilter === m.id ? 'bg-brand text-brand-on' : 'text-ink-600 hover:bg-surface-subtle'"
         :aria-pressed="practitionerFilter === m.id"
         @click="practitionerFilter = m.id"
@@ -3646,7 +4395,7 @@ function showNowLineOn(day: Date) {
       <button
         type="button"
         data-testid="practitioner-tab-unassigned"
-        class="h-8 shrink-0 rounded-ctlSm px-3 text-[12.5px] font-medium transition-colors touch:h-11"
+        class="h-8 shrink-0 rounded-ctlSm px-3 text-[12.5px] font-normal transition-colors touch:h-11"
         :class="practitionerFilter === UNASSIGNED_PRACTITIONER ? 'bg-brand text-brand-on' : 'text-ink-faint hover:bg-surface-subtle'"
         :aria-pressed="practitionerFilter === UNASSIGNED_PRACTITIONER"
         @click="practitionerFilter = UNASSIGNED_PRACTITIONER"
@@ -3660,11 +4409,23 @@ function showNowLineOn(day: Date) {
 
     <div v-if="reschedulingAppointment" class="flex h-10 shrink-0 items-center justify-between gap-3 border-b border-line bg-brand-tint px-6">
       <p class="truncate text-[13px] text-brand-text">
-        <span class="font-semibold">{{ t('Rescheduling', 'Reprogramando') }}</span>
+        <span class="font-normal">{{ t('Rescheduling', 'Reprogramando') }}</span>
         {{ reschedulingAppointment.patientName }}<template v-if="reschedulingAppointment.appointmentTypeName"> · {{ reschedulingAppointment.appointmentTypeName }}</template> —
         {{ t('navigate to any day and click an open slot to move it there.', 'navega a cualquier día y haz clic en un hueco libre para moverla ahí.') }}
       </p>
-      <button type="button" class="shrink-0 rounded-ctlSm border border-brand/30 px-2.5 py-1 text-[12.5px] font-medium text-brand-text hover:bg-surface" @click="cancelRescheduleMode">
+      <button type="button" class="shrink-0 rounded-ctlSm border border-brand/30 px-2.5 py-1 text-[12.5px] font-normal text-brand-text hover:bg-surface" @click="cancelRescheduleMode">
+        {{ t('Cancel', 'Cancelar') }}
+      </button>
+    </div>
+    <!-- Picking the next visit's time for a visit's window ("Elegir en el
+         calendario"): a click on any slot takes the time back to the window. -->
+    <div v-else-if="pickingNextFor" class="flex h-10 shrink-0 items-center justify-between gap-3 border-b border-line bg-brand-tint px-6" data-cy="pick-next-banner">
+      <p class="truncate text-[13px] text-brand-text">
+        <span class="font-normal">{{ t('Next visit', 'Próxima cita') }}</span>
+        {{ pickingNextFor.patients ? `${pickingNextFor.patients.first_name} ${pickingNextFor.patients.last_name ?? ''}`.trim() : '' }}<template v-if="pickingNextFor.appointment_types?.name"> · {{ pickingNextFor.appointment_types.name }}</template> —
+        {{ t('go to any day and click a free slot to pick its time.', 've a cualquier día y haz clic en un hueco libre para elegir la hora.') }}
+      </p>
+      <button type="button" class="shrink-0 rounded-ctlSm border border-brand/30 px-2.5 py-1 text-[12.5px] font-normal text-brand-text hover:bg-surface" data-cy="pick-next-cancel" @click="cancelPickNext">
         {{ t('Cancel', 'Cancelar') }}
       </button>
     </div>
@@ -3678,13 +4439,135 @@ function showNowLineOn(day: Date) {
       data-cy="calendar-range-failed"
     >
       <p class="min-w-0 flex-1 text-[13px] text-danger-text">
-        <span class="font-semibold">{{ viewMode === 'day' ? t(`Couldn't load this day's appointments.`, 'No se han podido cargar las citas de este día.') : t(`Couldn't load this week's appointments.`, 'No se han podido cargar las citas de esta semana.') }}</span>
+        <span class="font-normal">{{ viewMode === 'day' ? t(`Couldn't load this day's appointments.`, 'No se han podido cargar las citas de este día.') : t(`Couldn't load this week's appointments.`, 'No se han podido cargar las citas de esta semana.') }}</span>
         {{ t('Booking here is paused until they load, so nothing gets booked on top of a visit.', 'Reservar aquí queda en pausa hasta que carguen, para no reservar encima de otra visita.') }}
       </p>
       <UiBtn size="sm" :disabled="retryingRange" data-cy="calendar-range-retry" @click="retryRange">
         {{ retryingRange ? t('Trying again…', 'Reintentando…') : t('Try again', 'Reintentar') }}
       </UiBtn>
     </div>
+    <!-- The range, counted, in a band over the grid (canvas A3 for a day,
+         C1 for a week): it used to be a footer under the grid, where it was
+         read last. Each count is a filter: it dims every block that does not
+         match, so the day keeps its shape while one kind stands out.
+         "Sin procesar" also lists those visits, to process each one from
+         there. Today's takings and the cash close at the far end. -->
+    <div
+      v-if="store.currentClinicId && !showAgenda && !showList"
+      class="relative flex h-11 shrink-0 items-center gap-2 border-b border-line bg-surface-subtle px-4 lg:px-5 touch:h-14"
+      data-cy="calendar-foot"
+    >
+      <div class="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto [scrollbar-width:none]">
+      <template v-if="viewMode !== 'month'">
+        <div v-if="loading" class="flex shrink-0 items-center gap-2" aria-busy="true">
+          <UiSkeleton class="mr-1 h-3.5 w-20 shrink-0 rounded-ctlSm" />
+          <UiSkeleton v-for="w in [104, 88, 118]" :key="w" class="h-[26px] shrink-0 rounded-pill touch:h-11" :style="{ width: `${w}px` }" />
+        </div>
+        <div v-else data-cy="day-counts" class="flex shrink-0 items-center gap-2">
+          <span class="shrink-0 pr-1 text-[12.5px] text-ink-muted" data-cy="day-counts-total"><strong class="font-semibold text-ink-900">{{ rangeCounts.total }}</strong> {{ countsNoun }}</span>
+          <button
+            v-for="c in countChips"
+            :key="c.key"
+            type="button"
+            :data-cy="`day-filter-${c.key}`"
+            :aria-pressed="stageFilter === c.key && !stageFilterDay"
+            class="flex h-[26px] shrink-0 items-center gap-1.5 rounded-ctl border px-2.5 text-[12.5px] transition-colors touch:h-11"
+            :class="c.key === 'unprocessed' && c.n > 0
+              ? (stageFilter === c.key && !stageFilterDay ? 'border-warning-accent bg-warning-accent text-warning-on' : 'border-warning-border bg-warning-bg text-warning-text hover:border-warning-accent')
+              : stageFilter === c.key && !stageFilterDay ? 'border-brand bg-brand-tint text-brand-text shadow-[inset_0_0_0_0.5px_rgb(var(--color-brand))]' : 'border-line-control bg-surface text-ink-700 hover:border-line-controlHover'"
+            :aria-haspopup="c.key === 'unprocessed' ? 'dialog' : undefined"
+            :aria-expanded="c.key === 'unprocessed' ? unprocessedListOpen : undefined"
+            @click="onCountChip(c.key)"
+          >
+            <span v-if="c.key !== 'unprocessed' || c.n === 0" class="h-[7px] w-[7px] shrink-0 rounded-full" :class="FILTER_DOT_CLASS[c.key]" aria-hidden="true" />
+            <strong class="font-semibold">{{ c.n }}</strong>{{ c.label }}
+            <svg v-if="c.key === 'unprocessed' && c.n > 0" width="9" height="6" viewBox="0 0 11 7" fill="none" aria-hidden="true"><path d="M1 1L5.5 6L10 1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+          </button>
+          <button
+            v-if="stageFilter"
+            type="button"
+            data-cy="day-filter-clear"
+            class="h-[26px] shrink-0 rounded-ctl px-2.5 text-[12.5px] font-normal text-brand-text hover:bg-brand-tint touch:h-11"
+            @click="clearStageFilter"
+          >
+            {{ t('Show all', 'Ver todas') }}
+          </button>
+        </div>
+      </template>
+      </div>
+
+      <!-- The visits still to process on screen, each with its way out.
+           Pressing a name (or "Procesar") opens its checkout; they are what
+           keeps that day's cash from closing. -->
+      <template v-if="unprocessedListOpen">
+        <div class="fixed inset-0 z-30" aria-hidden="true" @click="unprocessedListOpen = false" />
+        <div
+          role="dialog"
+          :aria-label="t('Unprocessed visits', 'Visitas sin procesar')"
+          class="absolute left-4 top-[calc(100%+4px)] z-40 w-[420px] max-w-[calc(100vw-32px)] overflow-hidden rounded-card border border-line bg-surface p-1.5 shadow-popover lg:left-5"
+          data-cy="unprocessed-list"
+          @keydown.esc="unprocessedListOpen = false"
+        >
+          <div class="flex items-baseline gap-2 px-3 pb-2 pt-2.5">
+            <span class="flex-1 text-[13px] font-normal text-ink-900">{{ unprocessedListTitle }}</span>
+            <span class="text-[12px] text-ink-muted">{{ t('They hold up their day\'s cash close', 'Bloquean el cierre de su día') }}</span>
+          </div>
+          <ul class="max-h-[50vh] overflow-y-auto">
+            <li v-for="u in rangeUnprocessed" :key="u.appt.id" class="flex items-center gap-3 border-t border-line-divider px-3 py-2">
+              <span class="w-[88px] shrink-0 tabular-nums text-[12px] font-normal text-ink-900">{{ u.when }}</span>
+              <button type="button" class="min-w-0 flex-1 text-left" @click="processFromList(u.appt)">
+                <span class="block truncate text-[13px] font-normal text-ink-900" :class="settings.privacyMode ? 'select-none blur-sm' : ''">{{ u.name }}</span>
+                <span class="block truncate text-[12px] text-ink-muted">{{ u.what }}</span>
+              </button>
+              <button type="button" class="h-7 shrink-0 rounded-ctlSm bg-warning-accent px-2.5 text-[12px] font-normal text-warning-on hover:opacity-90 touch:h-11" data-cy="unprocessed-process" @click="processFromList(u.appt)">{{ t('Process', 'Procesar') }}</button>
+            </li>
+          </ul>
+          <div class="flex items-center gap-2 border-t border-line-divider px-3 pb-1.5 pt-2">
+            <span class="flex-1 text-[12px] text-ink-muted">{{ t('Press a name to open its checkout.', 'Pulsa un nombre para abrir su salida.') }}</span>
+            <button v-if="!isPhone" type="button" class="text-[12px] font-normal text-brand-text hover:underline" data-cy="unprocessed-see-list" @click="unprocessedListOpen = false; listMode = true">{{ t('See in the list', 'Ver en lista') }}</button>
+          </div>
+        </div>
+      </template>
+
+      <!-- A week shows how each day's cash ended (canvas C1). -->
+      <div v-if="viewMode !== 'day' && viewMode !== 'month' && weekCloses.length" class="hidden shrink-0 items-center gap-1 xl:flex" data-cy="week-closes">
+        <span class="mr-1 text-[12px] text-ink-muted">{{ t('Closes', 'Cierres') }}</span>
+        <template v-for="c in weekCloses" :key="c.key">
+          <button v-if="c.opens" type="button" class="inline-flex h-[22px] items-center whitespace-nowrap rounded-[6px] px-1.5 text-[11.5px] font-normal hover:underline" :class="c.cls" :title="c.title" data-cy="week-close-open" @click="listMode = true; onListOpenDay(c.key)">{{ c.label }}</button>
+          <span v-else class="inline-flex h-[22px] items-center whitespace-nowrap rounded-[6px] px-1.5 text-[11.5px] font-normal" :class="c.cls" :title="c.title">{{ c.label }}</span>
+        </template>
+      </div>
+      <div v-if="weekTakingsCents !== null && viewMode !== 'day'" class="hidden shrink-0 flex-col items-end leading-tight 2xl:flex" data-cy="week-takings">
+        <span class="text-[11px] text-ink-muted">{{ t('Taken this week', 'Cobrado semana') }}</span>
+        <span class="tabular-nums text-[12.5px] font-normal text-ink-900">{{ formatEur(weekTakingsCents) }}</span>
+      </div>
+      <button
+        v-if="can('payments_allocate')"
+        type="button"
+        data-cy="footer-cash"
+        class="flex h-[26px] shrink-0 items-center gap-1.5 rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-normal text-ink-700 hover:border-line-controlHover touch:h-11"
+        @click="cashShiftOpen = true"
+      >
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /></svg>
+        {{ t('Close the cash', 'Cerrar caja') }}
+        <span v-if="todayUnprocessed > 0" class="font-normal text-warning-text" data-cy="footer-cash-left">· {{ t(`${todayUnprocessed} left`, `faltan ${todayUnprocessed}`) }}</span>
+      </button>
+      <NuxtLink
+        v-if="!isPhone && takingsRows.length"
+        to="/reports/daily-transactions"
+        data-cy="glance-takings"
+        :title="t('Open Daily transactions', 'Abrir Transacciones del día')"
+        class="-mr-2 flex shrink-0 items-baseline gap-3 whitespace-nowrap rounded-ctlSm px-2 py-1 text-[12.5px] text-ink-muted hover:bg-chip-bg"
+      >
+        <span class="text-ink-faint">{{ t('Today', 'Hoy') }}</span>
+        <span v-for="row in takingsRows" :key="row.key" :data-cy="`glance-${row.key}`" class="flex items-baseline gap-1.5">
+          {{ row.label }}
+          <UiSkeleton v-if="!takings.loaded.value" class="h-3.5 w-12 self-center rounded-ctlSm" />
+          <span v-else class="tabular-nums font-normal text-ink-900">{{ row.value }}</span>
+        </span>
+      </NuxtLink>
+    </div>
+
     <div class="flex flex-1 overflow-hidden">
       <!-- Main content -->
       <!-- Each view below is its own scroller, both ways. The room and day
@@ -3719,12 +4602,12 @@ function showNowLineOn(day: Date) {
           <div class="w-[58px] shrink-0 border-r border-line">
             <div class="border-b border-line" :style="{ height: `${viewMode === 'day' ? DAY_HEADER_PX : WEEK_HEADER_PX}px` }" />
             <div class="relative" :style="{ height: `${viewMode === 'day' ? dayGridHeight : weekGridHeight}px` }">
-              <span v-for="h in hourMarks" :key="h" class="absolute left-0 right-0 px-2 font-mono text-[11px] text-ink-faint" :style="{ top: `${Math.max(0, gridYAt(topsForView(), (h - startHour) * 60) - 7)}px` }">{{ hourLabel(h) }}</span>
+              <span v-for="h in hourMarks" :key="h" class="absolute left-0 right-0 px-2 tabular-nums text-[11px] text-ink-faint" :style="{ top: `${Math.max(0, gridYAt(topsForView(), (h - startHour) * 60) - 7)}px` }">{{ hourLabel(h) }}</span>
             </div>
           </div>
           <div v-for="(day, i) in skeletonColumns" :key="i" class="flex min-w-0 flex-1 flex-col border-r border-line last:border-r-0">
             <div class="flex shrink-0 flex-col items-center justify-center gap-1.5 border-b border-line" :style="{ height: `${viewMode === 'day' ? DAY_HEADER_PX : WEEK_HEADER_PX}px` }">
-              <span v-if="day" class="text-[12.5px] font-medium text-ink-900">{{ formatWeekdayDate(day) }}</span>
+              <span v-if="day" class="text-[12.5px] font-normal text-ink-900">{{ formatWeekdayDate(day) }}</span>
               <UiSkeleton class="h-3 w-20 rounded-ctlSm" />
             </div>
             <div class="relative" :style="{ height: `${viewMode === 'day' ? dayGridHeight : weekGridHeight}px` }">
@@ -3747,6 +4630,28 @@ function showNowLineOn(day: Date) {
           @scope="setAgendaScope"
           :can-create="!readOnly"
           @create="openCreateModal()"
+        />
+
+        <!-- "Lista" (canvas B3 for a day, C2 for a week): what is left to do
+             in the range, with the cash close beside it. -->
+        <CalendarListView
+          v-else-if="showList"
+          :mode="viewMode === 'day' ? 'day' : 'week'"
+          :visits="listVisits"
+          :day="anchorDate"
+          :days="listDays"
+          :now="now"
+          :flow-steps="clinicCal.settings.value.flowSteps"
+          :privacy="settings.privacyMode"
+          :loading="loading"
+          :read-only="readOnly"
+          :refresh-key="listRefreshKey"
+          :clinic-name="store.currentClinic?.name ?? null"
+          :caption="t('Sorted by time', 'Ordenado por hora')"
+          @action="onListAction"
+          @open="onListOpen"
+          @open-day="onListOpenDay"
+          @open-cash="cashShiftOpen = true"
         />
 
         <!-- The grid takes keyboard focus as one stop; arrow keys then move a
@@ -3772,7 +4677,7 @@ function showNowLineOn(day: Date) {
               <div v-if="hasRooms" class="sticky top-0 z-30 flex bg-surface">
                 <div class="sticky left-0 z-10 h-10 w-[58px] shrink-0 border-b border-r border-line bg-surface"></div>
                 <div v-for="col in dayColumns" :key="col.id" class="flex h-10 flex-1 flex-col items-center justify-center border-b border-r border-line last:border-r-0" data-cy="day-column-head" :data-room="col.name">
-                  <span class="text-[13px] font-semibold text-ink-900">{{ col.name }}</span>
+                  <span class="text-[13px] font-normal text-ink-900">{{ col.name }}</span>
                   <span v-if="!loading && roomPractitionerLabel(col.id)" class="text-[11.5px] leading-none text-ink-muted2" data-cy="day-column-staff">{{ roomPractitionerLabel(col.id) }}</span>
                 </div>
               </div>
@@ -3780,11 +4685,12 @@ function showNowLineOn(day: Date) {
               <div class="relative flex" :style="{ height: `${dayGridHeight}px` }">
                 <div class="sticky left-0 z-[25] w-[58px] shrink-0 border-r border-line bg-surface">
                   <!-- In the gutter, which stays put when the rooms scroll sideways. -->
-                  <span v-if="showNowLine" class="pointer-events-none absolute left-1 z-10 -translate-y-1/2 rounded-full bg-danger-text px-1.5 py-px font-mono text-[11px] font-semibold leading-4 text-danger-on" data-cy="now-label" :style="{ top: `${nowLinePx}px` }">{{ formatTime(now) }}</span>
+                  <span v-if="showNowLine" class="pointer-events-none absolute left-1 z-10 -translate-y-1/2 rounded-full bg-danger-text px-1.5 py-px tabular-nums text-[11px] font-normal leading-4 text-danger-on" data-cy="now-label" :style="{ top: `${nowLinePx}px` }">{{ formatTime(now) }}</span>
+                  <span v-if="gutterHoverMin !== null" class="pointer-events-none absolute left-1 z-[11] -translate-y-1/2 rounded-full bg-ink-900 px-1.5 py-px tabular-nums text-[11px] font-normal leading-4 text-surface shadow-card" data-cy="hover-time-label" :style="{ top: `${gridYAt(dayTops, gutterHoverMin)}px` }">{{ slotLabel(gutterHoverMin) }}</span>
                   <span
                     v-for="h in hourMarks"
                     :key="h"
-                    class="pointer-events-none absolute left-0 right-0 px-2 font-mono text-[11px] text-ink-faint"
+                    class="pointer-events-none absolute left-0 right-0 px-2 tabular-nums text-[11px] text-ink-faint"
                     :style="{ top: `${Math.max(0, gridYAt(dayTops, (h - startHour) * 60) - 7)}px` }"
                   >
                     {{ hourLabel(h) }}
@@ -3792,7 +4698,7 @@ function showNowLineOn(day: Date) {
                   <span
                     v-for="m in slotMarks"
                     :key="`slot-label-${m}`"
-                    class="pointer-events-none absolute left-0 right-0 px-2 font-mono text-[11px] text-ink-faint2"
+                    class="pointer-events-none absolute left-0 right-0 px-2 tabular-nums text-[11px] text-ink-faint2"
                     :style="{ top: `${Math.max(0, gridYAt(dayTops, m) - 6)}px` }"
                   >
                     {{ slotLabel(m) }}
@@ -3809,13 +4715,13 @@ function showNowLineOn(day: Date) {
                   :class="{ 'pointer-events-none': loading }"
                   @pointerdown="onColumnPointerDown"
                   @pointermove="onColumnPointerMove($event, toDateKey(anchorDate), col.id, dayTops)"
-                  @pointerleave="hoverCell = null"
+                  @pointerleave="clearColumnHover"
                   @click="onColumnClick($event, anchorDate, col.id, dayTops)"
                 >
-                  <div v-for="rect in closedRectsFor(anchorDate)" :key="rect.top" data-cy="closed-hours" class="cal-closed pointer-events-none absolute left-0 right-0 flex items-start px-2 pt-1.5 text-[12px] font-medium text-ink-450" :style="{ top: `${rect.top}px`, height: `${rect.height}px` }">
+                  <div v-for="rect in closedRectsFor(anchorDate)" :key="rect.top" data-cy="closed-hours" class="cal-closed pointer-events-none absolute left-0 right-0 flex items-start px-2 pt-1.5 text-[12px] font-normal text-ink-450" :style="{ top: `${rect.top}px`, height: `${rect.height}px` }">
                     <span v-if="rect.height >= 28">{{ t('Nobody working', 'Fuera de horario') }}</span>
                   </div>
-                  <div v-for="band in bookingBandsFor(anchorDate)" :key="band.key" data-cy="online-booking-window" class="pointer-events-none absolute left-0 right-0 flex items-start pl-2.5 pr-2 pt-1 text-[11.5px] font-semibold text-ink-500" :style="bookingBandStyle(band, ci === 0)">
+                  <div v-for="band in bookingBandsFor(anchorDate)" :key="band.key" data-cy="online-booking-window" class="pointer-events-none absolute left-0 right-0 flex items-start pl-2.5 pr-2 pt-1 text-[11.5px] font-normal text-ink-500" :style="bookingBandStyle(band, ci === 0)">
                     <span v-if="ci === 0 && band.height >= 22" class="truncate">{{ band.label }} · {{ t('online', 'online') }}</span>
                   </div>
                   <div v-for="m in slotMarks" :key="`slot-${m}`" class="pointer-events-none absolute left-0 right-0 border-t border-dashed border-line-divider" :style="{ top: `${gridYAt(dayTops, m)}px` }" />
@@ -3824,14 +4730,14 @@ function showNowLineOn(day: Date) {
                   <!-- A range loading: placeholders where the visits go, and
                        nothing to click until it is known what is free. -->
                   <template v-if="loading">
-                    <UiSkeleton v-for="(b, j) in skeletonInColumn(col.id) ? skeletonBlocks(ci, dayTops, anchorDate) : []" :key="`sk-${j}`" class="absolute left-1 right-1 rounded-ctl" :style="{ top: `${b.top}px`, height: `${b.height}px` }" />
+                    <UiSkeleton v-for="(b, j) in skeletonInColumn(col.id) ? skeletonBlocks(ci, dayTops, anchorDate) : []" :key="`sk-${j}`" class="absolute left-1 right-1 rounded-tile" :style="{ top: `${b.top}px`, height: `${b.height}px` }" />
                   </template>
                   <template v-else>
 
                   <div
                     v-for="block in blocksForRoom(col.id)"
                     :key="block.id"
-                    class="cal-blocked absolute left-1 right-1 z-0 flex cursor-pointer items-center justify-center gap-1.5 overflow-hidden rounded-ctl border border-line text-[12px] text-ink-muted"
+                    class="cal-blocked absolute left-1 right-1 z-0 flex cursor-pointer items-center justify-center gap-1.5 overflow-hidden rounded-tile border border-line text-[12px] text-ink-muted"
                     :style="{ top: `${blockBoxOnDay(block, anchorDate, dayTops, DAY_MIN_AVAILABILITY_PX).top + 1}px`, height: `${blockBoxOnDay(block, anchorDate, dayTops, DAY_MIN_AVAILABILITY_PX).height - 3}px` }"
                     data-cy="cal-blocked"
                     @click.stop="openBlockEditModal(block)"
@@ -3844,7 +4750,7 @@ function showNowLineOn(day: Date) {
                     :key="o.id"
                     data-cy="freed-slot"
                     role="note"
-                    class="absolute left-1 right-1 z-[5] flex cursor-default items-center gap-1.5 overflow-hidden rounded-ctl border-[1.5px] border-dashed border-success-accent bg-success-bg px-2.5 text-[12px] text-success-text"
+                    class="absolute left-1 right-1 z-[5] flex cursor-default items-center gap-1.5 overflow-hidden rounded-tile border-[1.5px] border-dashed border-success-accent bg-success-bg px-2.5 text-[12px] text-success-text"
                     :style="{ top: `${timeToPx(o.offered_starts_at, dayTops) + 1}px`, height: `${durationToPx(o.offered_starts_at, o.offered_ends_at ?? o.offered_starts_at, dayTops, DAY_MIN_BLOCK_PX) - 3}px` }"
                     @click.stop
                   >
@@ -3862,7 +4768,7 @@ function showNowLineOn(day: Date) {
                       <button
                         type="button"
                         data-cy="day-overflow-chip"
-                        class="flex h-full w-full items-center justify-center overflow-hidden rounded-[7px] border border-line bg-surface text-[11px] font-medium text-ink-muted2 shadow-card hover:border-line-controlHover"
+                        class="flex h-full w-full items-center justify-center overflow-hidden rounded-[7px] border border-line bg-surface text-[11px] font-normal text-ink-muted2 shadow-card hover:border-line-controlHover"
                         :aria-expanded="openOverflowKey === `${col.id}-${i}`"
                         :title="appt.count === 1 ? t('1 more appointment at this time. Click to see it.', '1 cita más a esta hora. Haz clic para verla.') : t(`${appt.count} more appointments at this time. Click to see them.`, `${appt.count} citas más a esta hora. Haz clic para verlas.`)"
                         @click.stop="toggleOverflowList(`${col.id}-${i}`)"
@@ -3883,7 +4789,7 @@ function showNowLineOn(day: Date) {
                             class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12.5px] text-ink-900 hover:bg-surface-subtle"
                             @click="openOverflowEntry(h, $event)"
                           >
-                            <span class="shrink-0 font-mono text-[11.5px] text-ink-muted">{{ formatTime(h.starts_at) }}</span>
+                            <span class="shrink-0 tabular-nums text-[11.5px] text-ink-muted">{{ formatTime(h.starts_at) }}</span>
                             <span class="truncate" :class="settings.privacyMode && !h._class ? 'select-none blur-sm' : ''">{{ overflowEntryName(h) }}</span>
                           </button>
                         </li>
@@ -3894,12 +4800,12 @@ function showNowLineOn(day: Date) {
                       type="button"
                       data-cy="class-block"
                       :data-session-id="appt._class.sessionId"
-                      class="absolute flex flex-col items-start overflow-hidden rounded-ctl border border-brand bg-brand px-2.5 py-1 text-left text-[12px] leading-tight text-brand-on shadow-card"
+                      class="absolute flex flex-col items-start overflow-hidden rounded-tile border border-brand bg-brand px-2.5 py-1 text-left text-[12px] leading-tight text-brand-on shadow-card"
                       :style="apptStyle(appt, dayTops, DAY_MIN_BLOCK_PX, 1, 2)"
                       @click.stop="classPanelId = appt._class.sessionId"
                     >
                       <strong class="truncate font-semibold">{{ appt.appointment_types?.name }}</strong>
-                      <span class="font-mono" data-cy="class-block-places">{{ appt._class.taken }}/{{ appt._class.capacity }}</span>
+                      <span class="tabular-nums" data-cy="class-block-places">{{ appt._class.taken }}/{{ appt._class.capacity }}</span>
                       <span class="truncate opacity-85">{{ appt._class.capacity - appt._class.taken > 1 ? t(`${appt._class.capacity - appt._class.taken} places left`, `${appt._class.capacity - appt._class.taken} plazas libres`) : appt._class.capacity - appt._class.taken === 1 ? t('1 place left', '1 plaza libre') : t('Full', 'Completa') }}</span>
                     </button>
                     <div
@@ -3911,8 +4817,8 @@ function showNowLineOn(day: Date) {
                       :title="`${movedMarkerName(appt)} · ${movedMarkerLabel(appt)}`"
                       @click.stop="openEditModal(appt._movedFrom)"
                     >
-                      <div class="flex h-full flex-col overflow-hidden rounded-ctl border border-dashed border-line-control bg-surface-page px-2.5 py-1 text-[12px] leading-tight text-ink-muted opacity-60 hover:opacity-90">
-                        <span class="truncate font-semibold">{{ movedMarkerName(appt) }}</span>
+                      <div class="flex h-full flex-col overflow-hidden rounded-tile border border-dashed border-line-control bg-surface-page px-2.5 py-1 text-[12px] leading-tight text-ink-muted opacity-60 hover:opacity-90">
+                        <span class="truncate font-normal">{{ movedMarkerName(appt) }}</span>
                         <span class="truncate">{{ movedMarkerLabel(appt) }}</span>
                       </div>
                     </div>
@@ -3923,7 +4829,8 @@ function showNowLineOn(day: Date) {
                       :data-stage="stageOf(appt)"
                       :data-dimmed="isDimmed(appt) || undefined"
                       class="absolute scroll-mt-10 select-none"
-                      :class="appt.status === 'booked' ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'"
+                      :class="[appt.status === 'booked' ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer', isMarkedPatient(appt) ? 'rounded-tile ring-2 ring-brand ring-offset-1 ring-offset-surface' : '']"
+                      :data-marked-patient="isMarkedPatient(appt) || undefined"
                       :style="apptStyle(appt, dayTops, DAY_MIN_BLOCK_PX, 1, 2)"
                       @pointerdown="startAppointmentDrag(appt, 'move', $event)"
                       @click.stop="handleAppointmentClick(appt, $event)"
@@ -3938,6 +4845,8 @@ function showNowLineOn(day: Date) {
                         :lead-time="rowsMode"
                         :selected="selectedApptId === appt.id"
                         :dim="isDimmed(appt)"
+                        :size="calendarView.size"
+                        :ring="stageFilter === 'unprocessed' && unprocessedOf(appt) && !isDimmed(appt)"
                         :privacy="settings.privacyMode"
                       />
                       <!-- Rows are one line each whatever the visit's length, so
@@ -3954,7 +4863,7 @@ function showNowLineOn(day: Date) {
                     <div
                       v-if="g && g.free"
                       data-cy="slot-ghost"
-                      class="pointer-events-none absolute left-1 right-1 z-[15] flex items-center gap-1.5 rounded-ctl border-2 border-brand bg-surface px-2.5 text-[13px] font-semibold text-brand-text"
+                      class="pointer-events-none absolute left-1 right-1 z-[15] flex items-center gap-1.5 rounded-tile border-2 border-brand bg-surface px-2.5 text-[13px] font-normal text-brand-text"
                       :style="{ top: `${slotTop(dayTops, g.min) + 1}px`, height: `${slotHeight(dayTops, g.min) - 3}px` }"
                     >
                       + {{ t(`Book ${g.label}`, `Reservar ${g.label}`) }}<span class="font-normal text-ink-muted"> · {{ t('Enter', 'Intro') }}</span>
@@ -3964,7 +4873,7 @@ function showNowLineOn(day: Date) {
                     <div
                       v-if="g && !g.taken"
                       data-cy="create-ghost"
-                      class="pointer-events-none absolute left-1 right-1 z-[15] flex items-center rounded-ctl bg-brand px-2.5 text-[13px] font-semibold text-brand-on shadow-[0_0_0_3px_rgb(var(--color-brand-tint))]"
+                      class="pointer-events-none absolute left-1 right-1 z-[15] flex items-center rounded-tile bg-brand px-2.5 text-[13px] font-semibold text-brand-on shadow-[0_0_0_3px_rgb(var(--color-brand-tint))]"
                       :style="{ top: `${slotTop(dayTops, g.min) + 1}px`, height: `${slotHeight(dayTops, g.min) - 3}px` }"
                     >
                       {{ t(`New appointment · ${g.label}`, `Nueva cita · ${g.label}`) }}
@@ -3975,7 +4884,7 @@ function showNowLineOn(day: Date) {
                       v-if="g"
                       data-cy="gutter-ghost"
                       :data-solid="g.solid || undefined"
-                      class="pointer-events-none absolute right-0.5 z-[15] flex items-center justify-center rounded-[5px] border-2 border-brand text-[13px] font-semibold leading-none"
+                      class="pointer-events-none absolute right-0.5 z-[15] flex items-center justify-center rounded-tile border-2 border-brand text-[13px] font-normal leading-none"
                       :class="g.solid ? 'bg-brand text-brand-on' : 'bg-surface text-brand-text'"
                       :style="{ top: `${slotTop(dayTops, g.min) + 1}px`, height: `${slotHeight(dayTops, g.min) - 3}px`, width: `${DAY_GUTTER_PX - 3}px` }"
                     >
@@ -3984,7 +4893,7 @@ function showNowLineOn(day: Date) {
                   </template>
                   </template>
                   <template v-for="r in [focusRectFor(toDateKey(anchorDate), col.id, dayTops)]" :key="`focus-${col.id}`">
-                    <div v-if="r" data-grid-focus class="pointer-events-none absolute left-0.5 right-0.5 z-[16] rounded-ctl ring-2 ring-inset ring-brand/60" :style="{ top: `${r.top}px`, height: `${r.height}px` }" />
+                    <div v-if="r" data-grid-focus class="pointer-events-none absolute left-0.5 right-0.5 z-[16] rounded-tile ring-2 ring-inset ring-brand/60" :style="{ top: `${r.top}px`, height: `${r.height}px` }" />
                   </template>
                 </div>
 
@@ -4002,11 +4911,12 @@ function showNowLineOn(day: Date) {
               <div class="sticky left-0 z-[25] w-[58px] shrink-0 bg-surface">
                 <div class="sticky top-0 z-30 border-b border-r border-line bg-surface" :style="{ height: `${weekHeaderPx}px` }"></div>
                 <div class="relative border-r border-line" :style="{ height: `${weekGridHeight}px` }">
-                  <span v-if="showWeekNowLabel" class="pointer-events-none absolute left-1 z-20 -translate-y-1/2 rounded-full bg-danger-text px-1.5 py-px font-mono text-[11px] font-semibold leading-4 text-danger-on" data-cy="now-label" :style="{ top: `${nowLineWeekPx}px` }">{{ formatTime(now) }}</span>
+                  <span v-if="showWeekNowLabel" class="pointer-events-none absolute left-1 z-20 -translate-y-1/2 rounded-full bg-danger-text px-1.5 py-px tabular-nums text-[11px] font-normal leading-4 text-danger-on" data-cy="now-label" :style="{ top: `${nowLineWeekPx}px` }">{{ formatTime(now) }}</span>
+                  <span v-if="gutterHoverMin !== null" class="pointer-events-none absolute left-1 z-[21] -translate-y-1/2 rounded-full bg-ink-900 px-1.5 py-px tabular-nums text-[11px] font-normal leading-4 text-surface shadow-card" data-cy="hover-time-label" :style="{ top: `${gridYAt(weekTops, gutterHoverMin)}px` }">{{ slotLabel(gutterHoverMin) }}</span>
                   <span
                     v-for="h in hourMarks"
                     :key="h"
-                    class="pointer-events-none absolute left-0 right-0 px-2 font-mono text-[11px] text-ink-faint"
+                    class="pointer-events-none absolute left-0 right-0 px-2 tabular-nums text-[11px] text-ink-faint"
                     :style="{ top: `${Math.max(0, gridYAt(weekTops, (h - startHour) * 60) - 7)}px` }"
                   >
                     {{ hourLabel(h) }}
@@ -4014,7 +4924,7 @@ function showNowLineOn(day: Date) {
                   <span
                     v-for="m in slotMarks"
                     :key="`slot-label-${m}`"
-                    class="pointer-events-none absolute left-0 right-0 px-2 font-mono text-[11px] text-ink-faint2"
+                    class="pointer-events-none absolute left-0 right-0 px-2 tabular-nums text-[11px] text-ink-faint2"
                     :style="{ top: `${Math.max(0, gridYAt(weekTops, m) - 5)}px` }"
                   >
                     {{ slotLabel(m) }}
@@ -4022,34 +4932,49 @@ function showNowLineOn(day: Date) {
                 </div>
               </div>
 
-              <div v-for="(day, di) in visibleWeekDays" :key="toDateKey(day)" data-cy="week-day-col" :data-day="dayKeyFor(day)" class="flex flex-1 flex-col border-r border-line last:border-r-0">
+              <div v-for="(day, di) in visibleWeekDays" :key="toDateKey(day)" data-cy="week-day-col" :data-day="dayKeyFor(day)" class="flex min-w-0 flex-1 flex-col border-r border-line last:border-r-0">
                 <div class="sticky top-0 z-30 bg-surface">
                   <div
                     class="relative flex h-6 items-center justify-center gap-1"
                     :class="isSameDate(day, new Date()) ? 'bg-brand-tintDeep' : ''"
                   >
-                    <span class="text-[11px] font-semibold uppercase tracking-[.04em] text-ink-muted2">{{ formatWeekdayDate(day).split(' ')[0] }}</span>
-                    <span class="text-[12.5px] font-medium" :class="isSameDate(day, new Date()) ? 'text-brand-text' : 'text-ink-900'">{{ day.getDate() }}</span>
+                    <span class="text-[11px] font-medium uppercase tracking-[.04em] text-ink-muted2">{{ formatWeekdayDate(day).split(' ')[0] }}</span>
+                    <span class="text-[12.5px] font-normal" :class="isSameDate(day, new Date()) ? 'text-brand-text' : 'text-ink-900'">{{ day.getDate() }}</span>
+                    <span v-if="!weekNarrow && !loading && dayTotal(day) > 0" class="ml-1 tabular-nums text-[11px] text-ink-faint" data-cy="day-header-total">{{ t(`${dayTotal(day)} appts`, `${dayTotal(day)} citas`) }}</span>
                     <button v-if="!readOnly" type="button" :aria-label="t('New appointment on this day', 'Nueva cita este día')" :title="t('New appointment on this day', 'Nueva cita este día')" class="absolute right-0.5 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-ctlSm text-ink-faint hover:bg-surface-subtle hover:text-brand-text touch:after:absolute touch:after:-inset-2.5 touch:after:content-['']" @click.stop="openCreateModalForDay(day)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" class="h-3 w-3"><path stroke-linecap="round" d="M12 5v14M5 12h14" /></svg></button>
                   </div>
-                  <!-- Per-day counts: the two that need someone to act. -->
-                  <div class="flex h-[18px] items-center justify-center gap-2 border-b border-line text-[11px] text-ink-muted" data-cy="day-header-counts" :class="isSameDate(day, new Date()) ? 'bg-brand-tintDeep' : ''">
+                  <!-- Per-day counts: the ones that need someone to act. Each is a
+                       filter for that day: pressing it dims everything else on
+                       screen, so its visits are the ones left standing. -->
+                  <div class="flex h-[18px] items-center justify-center gap-0.5 overflow-hidden border-b border-line text-[11px] text-ink-muted" data-cy="day-header-counts" :class="isSameDate(day, new Date()) ? 'bg-brand-tintDeep' : ''">
                     <UiSkeleton v-if="loading" class="h-2.5 w-16 rounded-ctlSm" />
                     <template v-else>
-                      <template v-for="c in [dayHeaderCounts(day)]" :key="`c-${toDateKey(day)}`">
-                        <span v-if="c.unconfirmed > 0" class="inline-flex items-center gap-1 text-warning-text"><span class="h-1.5 w-1.5 rounded-full bg-warning-accent" />{{ t(`${c.unconfirmed} unconfirmed`, `${c.unconfirmed} sin confirmar`) }}</span>
-                        <span v-if="c.owe > 0" class="inline-flex items-center gap-1 text-danger-text"><span class="h-1.5 w-1.5 rounded-full bg-danger-text" />{{ t(`${c.owe} owe`, `${c.owe} deben`) }}</span>
-                      </template>
+                      <button
+                        v-for="item in dayHeaderItems(day)"
+                        :key="item.key"
+                        type="button"
+                        class="inline-flex min-w-0 items-center gap-1 whitespace-nowrap rounded-[4px] px-1 leading-[16px] hover:bg-surface-subtle"
+                        :class="[item.cls, isDayFilter(item.key, day) ? 'bg-brand-tint font-semibold shadow-[inset_0_0_0_1px_rgb(var(--color-brand))]' : '']"
+                        :aria-pressed="isDayFilter(item.key, day)"
+                        :title="item.label"
+                        :data-cy="`day-header-filter-${item.key}`"
+                        @click.stop="toggleStageFilter(item.key, day)"
+                      >
+                        <span class="h-1.5 w-1.5 shrink-0 rounded-full" :class="FILTER_DOT_CLASS[item.key]" aria-hidden="true" /><span class="truncate">{{ item.label }}</span>
+                      </button>
+                      <span v-if="!weekNarrow && dayCloseNote(day)" class="truncate whitespace-nowrap px-1 leading-[16px]" :class="dayCloseNote(day)!.cls" data-cy="day-header-close">{{ dayCloseNote(day)!.label }}</span>
                     </template>
                   </div>
                   <div v-if="hasRooms" class="flex h-[26px] border-b border-line">
                     <div
                       v-for="col in dayColumns"
                       :key="col.id"
-                      class="flex flex-1 items-center justify-center truncate border-r border-line-divider px-1 text-[11px] font-medium text-ink-muted2 last:border-r-0"
+                      class="flex flex-1 items-center justify-center truncate border-r border-line-divider text-[11px] font-normal text-ink-muted2 last:border-r-0"
+                      :class="weekNarrow ? 'px-px' : 'px-1'"
                       :style="{ minWidth: `${weekColPx}px` }"
+                      :title="col.name"
                     >
-                      {{ col.name }}
+                      <span class="truncate">{{ !weekNarrow ? col.name : col.id === '__none' ? t('N/A', 'S/A') : roomShortLabel(col.name) }}</span>
                     </div>
                   </div>
                 </div>
@@ -4070,18 +4995,18 @@ function showNowLineOn(day: Date) {
                     :style="{ minWidth: `${weekColPx}px` }"
                     @pointerdown="onColumnPointerDown"
                     @pointermove="onColumnPointerMove($event, toDateKey(day), col.id, weekTops)"
-                    @pointerleave="hoverCell = null"
+                    @pointerleave="clearColumnHover"
                     @click="onColumnClick($event, day, col.id, weekTops)"
                   >
                     <div v-for="rect in closedRectsFor(day)" :key="rect.top" data-cy="closed-hours" class="cal-closed pointer-events-none absolute left-0 right-0" :style="{ top: `${rect.top}px`, height: `${rect.height}px` }" />
-                    <div v-for="band in bookingBandsFor(day)" :key="band.key" data-cy="online-booking-window" class="pointer-events-none absolute left-0 right-0 flex items-start pl-2 pr-1 pt-1 text-[11px] font-semibold text-ink-500" :style="bookingBandStyle(band, ci === 0)">
+                    <div v-for="band in bookingBandsFor(day)" :key="band.key" data-cy="online-booking-window" class="pointer-events-none absolute left-0 right-0 flex items-start pl-2 pr-1 pt-1 text-[11px] font-normal text-ink-500" :style="bookingBandStyle(band, ci === 0)">
                       <span v-if="ci === 0 && band.height >= 22" class="truncate">{{ band.label }}</span>
                     </div>
                     <div v-for="m in slotMarks" :key="`slot-${m}`" class="pointer-events-none absolute left-0 right-0 border-t border-dashed border-line-divider" :style="{ top: `${gridYAt(weekTops, m)}px` }" />
                     <div v-for="h in hourMarks" :key="h" class="pointer-events-none absolute left-0 right-0 border-t border-line" :style="{ top: `${gridYAt(weekTops, (h - startHour) * 60)}px` }" />
 
                     <template v-if="loading">
-                      <UiSkeleton v-for="(b, j) in skeletonInColumn(col.id) ? skeletonBlocks(di + ci, weekTops, day) : []" :key="`sk-${j}`" class="absolute left-0.5 right-0.5 rounded-[6px]" :style="{ top: `${b.top}px`, height: `${b.height}px` }" />
+                      <UiSkeleton v-for="(b, j) in skeletonInColumn(col.id) ? skeletonBlocks(di + ci, weekTops, day) : []" :key="`sk-${j}`" class="absolute left-0.5 right-0.5 rounded-tile" :style="{ top: `${b.top}px`, height: `${b.height}px` }" />
                     </template>
                     <template v-else>
 
@@ -4097,17 +5022,17 @@ function showNowLineOn(day: Date) {
                     <div
                       v-for="block in blocksForRoomOnDay(day, col.id)"
                       :key="block.id"
-                      class="cal-blocked absolute left-0.5 right-0.5 z-0 flex cursor-pointer items-center justify-center overflow-hidden rounded-[6px] border border-line px-0.5 text-[11px] text-ink-muted2"
+                      class="cal-blocked absolute left-0.5 right-0.5 z-0 flex cursor-pointer items-center justify-center overflow-hidden rounded-tile border border-line px-0.5 text-[11px] text-ink-muted2"
                       :style="{ top: `${blockBoxOnDay(block, day, weekTops, WEEK_MIN_AVAILABILITY_PX).top}px`, height: `${blockBoxOnDay(block, day, weekTops, WEEK_MIN_AVAILABILITY_PX).height}px` }"
                       :title="blockLabel(block)"
                       data-cy="cal-blocked"
                       @click.stop="openBlockEditModal(block)"
                     >
                       <span v-if="block.note" class="flex max-w-full flex-col items-center rounded-[4px] bg-surface px-1 py-px text-center leading-tight">
-                        <span class="max-w-full truncate font-semibold text-ink-700">{{ blockLabelLines(block)[0] }}</span>
+                        <span class="max-w-full truncate font-normal text-ink-700">{{ blockLabelLines(block)[0] }}</span>
                         <span v-if="blockLabelLines(block)[1]" class="max-w-full truncate">{{ blockLabelLines(block)[1] }}</span>
                       </span>
-                      <span v-else class="max-w-full truncate rounded-[4px] bg-surface px-1 py-px font-mono text-ink-700">{{ t('Blocked', 'Bloqueado') }}</span>
+                      <span v-else class="max-w-full truncate rounded-[4px] bg-surface px-1 py-px tabular-nums text-ink-700">{{ t('Blocked', 'Bloqueado') }}</span>
                     </div>
 
                     <div
@@ -4115,7 +5040,7 @@ function showNowLineOn(day: Date) {
                       :key="o.id"
                       data-cy="freed-slot"
                       role="note"
-                      class="absolute left-0.5 right-0.5 z-[5] flex cursor-default items-center overflow-hidden rounded-[6px] border-[1.5px] border-dashed border-success-accent bg-success-bg px-1 text-[11px] font-semibold text-success-text"
+                      class="absolute left-0.5 right-0.5 z-[5] flex cursor-default items-center overflow-hidden rounded-tile border-[1.5px] border-dashed border-success-accent bg-success-bg px-1 text-[11px] font-normal text-success-text"
                       :title="`${freedSlotLabel(o)} · ${freedSlotUntil(o)}`"
                       :style="{ top: `${timeToPx(o.offered_starts_at, weekTops)}px`, height: `${durationToPx(o.offered_starts_at, o.offered_ends_at ?? o.offered_starts_at, weekTops, WEEK_MIN_BLOCK_PX) - 2}px` }"
                       @click.stop
@@ -4127,7 +5052,7 @@ function showNowLineOn(day: Date) {
                       <button
                         v-if="isOverflowBlock(appt)"
                         type="button"
-                        class="absolute flex items-center justify-center overflow-hidden rounded-[7px] border border-line bg-surface text-[11px] font-medium text-ink-muted2 shadow-card hover:border-line-controlHover"
+                        class="absolute flex items-center justify-center overflow-hidden rounded-[7px] border border-line bg-surface text-[11px] font-normal text-ink-muted2 shadow-card hover:border-line-controlHover"
                         :title="appt.count === 1 ? t('1 more appointment at this time. Click to see it in Day view.', '1 cita más a esta hora. Haz clic para verla en la vista Día.') : t(`${appt.count} more appointments at this time. Click to see them all in Day view.`, `${appt.count} citas más a esta hora. Haz clic para verlas todas en la vista Día.`)"
                         :style="columnStyle(appt, timeToPx(appt.starts_at, weekTops), OVERFLOW_CHIP_PX)"
                         @click.stop="showOverflowDay(day)"
@@ -4144,7 +5069,7 @@ function showNowLineOn(day: Date) {
                         @click.stop="classPanelId = appt._class.sessionId"
                       >
                         <strong class="truncate font-semibold">{{ appt.appointment_types?.name }}</strong>
-                        <span class="font-mono">{{ appt._class.taken }}/{{ appt._class.capacity }}</span>
+                        <span class="tabular-nums">{{ appt._class.taken }}/{{ appt._class.capacity }}</span>
                       </button>
                       <div
                         v-else-if="appt._movedFrom"
@@ -4155,8 +5080,8 @@ function showNowLineOn(day: Date) {
                         :title="`${movedMarkerName(appt)} · ${movedMarkerLabel(appt)}`"
                         @click.stop="openEditModal(appt._movedFrom)"
                       >
-                        <div class="flex h-full flex-col overflow-hidden rounded-[6px] border border-dashed border-line-control bg-surface-page px-1 py-0.5 text-[11px] leading-tight text-ink-muted opacity-60 hover:opacity-90">
-                          <span class="truncate font-semibold">{{ movedMarkerName(appt) }}</span>
+                        <div class="flex h-full flex-col overflow-hidden rounded-tile border border-dashed border-line-control bg-surface-page px-1 py-0.5 text-[11px] leading-tight text-ink-muted opacity-60 hover:opacity-90">
+                          <span class="truncate font-normal">{{ movedMarkerName(appt) }}</span>
                           <span class="truncate">{{ movedMarkerLabel(appt) }}</span>
                         </div>
                       </div>
@@ -4167,7 +5092,8 @@ function showNowLineOn(day: Date) {
                         :data-stage="stageOf(appt)"
                       :data-dimmed="isDimmed(appt) || undefined"
                         class="absolute select-none"
-                        :class="appt.status === 'booked' ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'"
+                        :class="[appt.status === 'booked' ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer', isMarkedPatient(appt) ? 'rounded-tile ring-2 ring-brand ring-offset-1 ring-offset-surface' : '']"
+                        :data-marked-patient="isMarkedPatient(appt) || undefined"
                         :style="apptStyle(appt, weekTops, WEEK_MIN_BLOCK_PX, 0, 2)"
                         @pointerdown="startAppointmentDrag(appt, 'move', $event)"
                         @click.stop="handleAppointmentClick(appt, $event)"
@@ -4181,6 +5107,8 @@ function showNowLineOn(day: Date) {
                           :height="Math.max(0, apptBox(appt, weekTops, WEEK_MIN_BLOCK_PX).height - 2)"
                           :selected="selectedApptId === appt.id"
                           :dim="isDimmed(appt)"
+                        :size="calendarView.size"
+                        :ring="stageFilter === 'unprocessed' && unprocessedOf(appt) && !isDimmed(appt)"
                           :privacy="settings.privacyMode"
                         />
                         <div
@@ -4195,7 +5123,7 @@ function showNowLineOn(day: Date) {
                       <div
                         v-if="g && g.free"
                         data-cy="slot-ghost"
-                        class="pointer-events-none absolute left-0.5 right-0.5 z-[15] flex items-center overflow-hidden whitespace-nowrap rounded-[6px] border-2 border-brand bg-surface px-1 text-[11px] font-semibold text-brand-text"
+                        class="pointer-events-none absolute left-0.5 right-0.5 z-[15] flex items-center overflow-hidden whitespace-nowrap rounded-tile border-2 border-brand bg-surface px-1 text-[11px] font-normal text-brand-text"
                         :style="{ top: `${slotTop(weekTops, g.min)}px`, height: `${slotHeight(weekTops, g.min) - 2}px` }"
                       >
                         + {{ g.label }}
@@ -4205,18 +5133,18 @@ function showNowLineOn(day: Date) {
                       <div
                         v-if="g && !g.taken"
                         data-cy="create-ghost"
-                        class="pointer-events-none absolute left-0.5 right-0.5 z-[15] flex items-center overflow-hidden whitespace-nowrap rounded-[6px] bg-brand px-1 text-[11px] font-semibold text-brand-on"
+                        class="pointer-events-none absolute left-0.5 right-0.5 z-[15] flex items-center overflow-hidden whitespace-nowrap rounded-tile bg-brand px-1 text-[11px] font-normal text-brand-on"
                         :style="{ top: `${slotTop(weekTops, g.min)}px`, height: `${slotHeight(weekTops, g.min) - 2}px` }"
                       >
                         {{ g.label }}
                       </div>
                     </template>
-                    <template v-for="g in [gutterMarkFor(toDateKey(day), col.id)]" :key="`gutter-${toDateKey(day)}-${col.id}`">
+                    <template v-for="g in [weekNarrow ? null : gutterMarkFor(toDateKey(day), col.id)]" :key="`gutter-${toDateKey(day)}-${col.id}`">
                       <div
                         v-if="g"
                         data-cy="gutter-ghost"
                         :data-solid="g.solid || undefined"
-                        class="pointer-events-none absolute right-px z-[15] flex items-center justify-center rounded-[4px] border-2 border-brand text-[11px] font-semibold leading-none"
+                        class="pointer-events-none absolute right-px z-[15] flex items-center justify-center rounded-[4px] border-2 border-brand text-[11px] font-normal leading-none"
                         :class="g.solid ? 'bg-brand text-brand-on' : 'bg-surface text-brand-text'"
                         :style="{ top: `${slotTop(weekTops, g.min)}px`, height: `${slotHeight(weekTops, g.min) - 2}px`, width: `${WEEK_GUTTER_PX - 2}px` }"
                       >
@@ -4225,7 +5153,7 @@ function showNowLineOn(day: Date) {
                     </template>
                     </template>
                     <template v-for="r in [focusRectFor(toDateKey(day), col.id, weekTops)]" :key="`focus-${toDateKey(day)}-${col.id}`">
-                      <div v-if="r" data-grid-focus class="pointer-events-none absolute left-0 right-0 z-[16] rounded-[6px] ring-2 ring-inset ring-brand/60" :style="{ top: `${r.top}px`, height: `${r.height}px` }" />
+                      <div v-if="r" data-grid-focus class="pointer-events-none absolute left-0 right-0 z-[16] rounded-tile ring-2 ring-inset ring-brand/60" :style="{ top: `${r.top}px`, height: `${r.height}px` }" />
                     </template>
                   </div>
                 </div>
@@ -4246,7 +5174,7 @@ function showNowLineOn(day: Date) {
         class="fixed inset-y-0 right-0 z-40 w-[300px] max-w-[88vw] shrink-0 overflow-y-auto border-l border-line bg-surface-sidebar pb-3 shadow-drawer lg:static lg:z-auto lg:w-[264px] lg:shadow-none"
       >
         <div class="sticky top-0 z-10 flex h-11 items-center justify-between bg-surface-sidebar pl-4 pr-2">
-          <span class="text-[13px] font-[640] text-ink-900">{{ t('Today in the clinic', 'Hoy en la clínica') }}</span>
+          <span class="text-[13px] font-normal text-ink-900">{{ t('Today in the clinic', 'Hoy en la clínica') }}</span>
           <button type="button" data-cy="calendar-today-close" :aria-label="t('Close', 'Cerrar')" class="flex h-8 w-8 items-center justify-center rounded-ctlSm text-ink-muted2 hover:bg-surface-subtle touch:h-11 touch:w-11" @click="toggleToday">
             <svg width="13" height="13" viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" /></svg>
           </button>
@@ -4262,20 +5190,20 @@ function showNowLineOn(day: Date) {
         </div>
 
         <div data-cy="today-glance" class="mx-3 mb-3 rounded-card border border-line bg-surface p-3">
-          <p class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint">{{ t('Today at a glance', 'Hoy de un vistazo') }}</p>
+          <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('Today at a glance', 'Hoy de un vistazo') }}</p>
           <!-- Takings sit in the strip under the grid, except on a phone. -->
           <NuxtLink v-if="isPhone && takingsRows.length" to="/reports/daily-transactions" class="mt-2 grid grid-cols-2 gap-2" data-cy="glance-takings" :title="t('Open Daily transactions', 'Abrir Transacciones del día')">
             <span v-for="row in takingsRows" :key="row.key" class="rounded-ctl bg-surface-subtle px-2.5 py-2" :data-cy="`glance-${row.key}`">
               <span class="block text-[11px] text-ink-muted">{{ row.label }}</span>
               <UiSkeleton v-if="!takings.loaded.value" class="mt-1 h-4 w-14 rounded-ctlSm" />
-              <span v-else class="block font-mono text-[14px] font-semibold text-ink-900">{{ row.value }}</span>
+              <span v-else class="block tabular-nums text-[14px] font-normal text-ink-900">{{ row.value }}</span>
             </span>
           </NuxtLink>
           <div class="mt-2 space-y-1.5">
             <div v-for="row in glanceRows" :key="row.key" :data-cy="`glance-${row.key}`" class="flex items-center justify-between text-[12.5px]">
               <span :class="row.key === 'booked' ? 'text-ink-600' : row.tone">{{ row.label }}</span>
               <UiSkeleton v-if="!todayLoaded" class="h-3.5 rounded-ctlSm" :class="row.key === 'booked' ? 'w-6' : 'w-14'" />
-              <span v-else class="font-mono text-[12.5px] font-medium" :class="row.tone">{{ row.value }}</span>
+              <span v-else class="tabular-nums text-[12.5px] font-normal" :class="row.tone">{{ row.value }}</span>
             </div>
           </div>
         </div>
@@ -4292,62 +5220,6 @@ function showNowLineOn(day: Date) {
       </aside>
     </div>
 
-    <!-- The day, counted, under the grid where a ledger keeps its totals.
-         Each count is a filter: it dims every block that does not match, so
-         the day keeps its shape while one kind stands out. Today's takings
-         at the far end. -->
-    <footer
-      v-if="store.currentClinicId && !showAgenda"
-      class="flex h-9 shrink-0 items-center gap-2 overflow-x-auto border-t border-line bg-surface-subtle px-4 [scrollbar-width:none] lg:px-5 touch:h-14"
-      data-cy="calendar-foot"
-    >
-      <template v-if="viewMode !== 'month'">
-        <div v-if="loading" class="flex shrink-0 items-center gap-2" aria-busy="true">
-          <UiSkeleton class="mr-1 h-3.5 w-20 shrink-0 rounded-ctlSm" />
-          <UiSkeleton v-for="w in [104, 88, 118]" :key="w" class="h-[26px] shrink-0 rounded-pill touch:h-11" :style="{ width: `${w}px` }" />
-        </div>
-        <div v-else data-cy="day-counts" class="flex shrink-0 items-center gap-2">
-          <span class="shrink-0 pr-1 text-[12.5px] text-ink-muted" data-cy="day-counts-total"><strong class="font-semibold text-ink-900">{{ rangeCounts.total }}</strong> {{ countsNoun }}</span>
-          <button
-            v-for="c in countChips"
-            :key="c.key"
-            type="button"
-            :data-cy="`day-filter-${c.key}`"
-            :aria-pressed="stageFilter === c.key"
-            class="flex h-[26px] shrink-0 items-center gap-1.5 rounded-pill border px-2.5 text-[12.5px] transition-colors touch:h-11"
-            :class="stageFilter === c.key ? 'border-brand bg-brand-tint text-brand-text shadow-[inset_0_0_0_0.5px_rgb(var(--color-brand))]' : 'border-line-control bg-surface text-ink-700 hover:border-line-controlHover'"
-            @click="toggleStageFilter(c.key)"
-          >
-            <span class="h-[7px] w-[7px] shrink-0 rounded-full" :class="FILTER_DOT_CLASS[c.key]" aria-hidden="true" />
-            <strong class="font-semibold">{{ c.n }}</strong>{{ c.label }}
-          </button>
-          <button
-            v-if="stageFilter"
-            type="button"
-            data-cy="day-filter-clear"
-            class="h-[26px] shrink-0 rounded-pill px-2.5 text-[12.5px] font-medium text-brand-text hover:bg-brand-tint touch:h-11"
-            @click="stageFilter = null"
-          >
-            {{ t('Show all', 'Ver todas') }}
-          </button>
-        </div>
-      </template>
-      <span class="grow" />
-      <NuxtLink
-        v-if="!isPhone && takingsRows.length"
-        to="/reports/daily-transactions"
-        data-cy="glance-takings"
-        :title="t('Open Daily transactions', 'Abrir Transacciones del día')"
-        class="-mr-2 flex shrink-0 items-baseline gap-3 whitespace-nowrap rounded-ctlSm px-2 py-1 text-[12.5px] text-ink-muted hover:bg-chip-bg"
-      >
-        <span class="text-ink-faint">{{ t('Today', 'Hoy') }}</span>
-        <span v-for="row in takingsRows" :key="row.key" :data-cy="`glance-${row.key}`" class="flex items-baseline gap-1.5">
-          {{ row.label }}
-          <UiSkeleton v-if="!takings.loaded.value" class="h-3.5 w-12 self-center rounded-ctlSm" />
-          <span v-else class="font-mono font-semibold text-ink-900">{{ row.value }}</span>
-        </span>
-      </NuxtLink>
-    </footer>
 
     <LazyCalendarNewAppointmentPanel
       v-if="modalOpen && modalMode === 'create'"
@@ -4382,6 +5254,38 @@ function showNowLineOn(day: Date) {
       @changed="reloadAfterChange()"
       @reschedule="startReschedule(openAppointment!)"
       @book-next="bookNextFor(openAppointment!)"
+    />
+    <LazyCalendarCheckoutDialog
+      v-if="checkoutRow"
+      :key="checkoutRow.id"
+      :appointment="checkoutRow"
+      :panel="checkoutPanel"
+      :initial-tab="checkoutTab"
+      :no-billing="!can('billing_access') || !!checkoutRow.deleted_at"
+      :owes-cents="owesCents(checkoutRow.patient_id)"
+      :stage="stageOf(checkoutRow)"
+      :flow-steps="clinicCal.settings.value.flowSteps"
+      :day-start-hour="startHour"
+      :day-end-hour="endHour"
+      :step-min="SLOT_MIN"
+      :is-open-day="isOpenDayForCheckout"
+      :read-only="readOnly"
+      :initial-pick="checkoutPick"
+      @close="closeCheckout"
+      @changed="reloadAfterChange()"
+      @reschedule="checkoutReschedule"
+      @book-on-calendar="checkoutBookOnCalendar"
+    />
+    <LazyCalendarSettingsPanel
+      v-if="settingsPanelOpen"
+      :model-value="calendarView"
+      :settings="settings"
+      :toggles="displayToggles"
+      :stack-mode="viewMode === 'month' ? null : stackMode"
+      @update:model-value="(v) => Object.assign(calendarView, v)"
+      @toggle="(k) => (settings[k] = !settings[k])"
+      @update:stack-mode="(m) => (stackMode = m)"
+      @close="settingsPanelOpen = false"
     />
 
     <LazyCalendarRescheduleConfirmModal
@@ -4457,7 +5361,7 @@ function showNowLineOn(day: Date) {
         :key="side"
         data-cy="drag-period-strip"
         :data-side="side"
-        class="pointer-events-none fixed z-[35] flex flex-col items-center justify-center gap-1.5 border-line-control text-[11px] font-semibold transition-colors"
+        class="pointer-events-none fixed z-[35] flex flex-col items-center justify-center gap-1.5 border-line-control text-[11px] font-normal transition-colors"
         :class="[
           side === -1 ? 'border-r' : 'border-l',
           dragPeriodEdge === side ? 'bg-brand text-brand-on' : 'bg-surface/80 text-ink-muted',

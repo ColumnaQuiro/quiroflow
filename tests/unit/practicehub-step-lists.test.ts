@@ -14,6 +14,7 @@ const PLANNER_FILES: Record<string, PracticeHubStepKind[]> = {
   'patients.ts': ['patients'],
   'appointments.ts': ['appointments'],
   'appointmentTypes.ts': ['appointment_types'],
+  'products.ts': ['products'],
   'ledger.ts': ['ledger'],
   'bonos.ts': ['bonos'],
   'clinical.ts': ['treatment_notes', 'patient_logs', 'sticky_notes'],

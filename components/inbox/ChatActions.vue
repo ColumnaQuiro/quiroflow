@@ -122,8 +122,8 @@ const btn = computed(() => (props.size === 'lg' ? 'h-11 w-11' : props.size === '
         <p class="px-2.5 pb-1 pt-1.5 text-[11.5px] leading-snug text-ink-faint">{{ t('Links go in the reply box; nothing is sent until you press Send.', 'Los enlaces van al cuadro de respuesta; no se envía nada hasta que pulses Enviar.') }}</p>
       </template>
       <template v-else>
-        <button type="button" class="mb-1 flex h-9 items-center gap-1 px-1.5 text-[13px] font-medium text-brand-text" @click="view = 'menu'">‹ {{ t('Back', 'Volver') }}</button>
-        <p class="px-2.5 pb-1 text-[12.5px] font-semibold text-ink-muted">{{ t('Which invoice?', '¿Qué factura?') }}</p>
+        <button type="button" class="mb-1 flex h-9 items-center gap-1 px-1.5 text-[13px] font-normal text-brand-text" @click="view = 'menu'">‹ {{ t('Back', 'Volver') }}</button>
+        <p class="px-2.5 pb-1 text-[12.5px] font-normal text-ink-muted">{{ t('Which invoice?', '¿Qué factura?') }}</p>
         <p v-if="invoices === null" class="px-2.5 py-2 text-[13px] text-ink-faint">{{ t('Loading…', 'Cargando…') }}</p>
         <p v-else-if="invoices.length === 0" class="px-2.5 py-2 text-[13px] text-ink-muted" data-cy="thread-action-no-invoices">{{ t('Nothing unpaid.', 'No tiene nada pendiente.') }}</p>
         <button v-for="inv in invoices ?? []" :key="inv.id" type="button" role="menuitem" :class="item" :disabled="!!paying" data-cy="thread-action-invoice" @click="payLinkFor(inv)">

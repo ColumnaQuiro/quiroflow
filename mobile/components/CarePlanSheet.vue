@@ -136,19 +136,19 @@ const stepBtn = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-ctl
       <div class="mx-auto mb-0.5 h-1 w-[38px] shrink-0 rounded-full bg-line-control md:hidden" />
       <p class="text-[17px] font-semibold text-ink-900">{{ plan ? t('Edit plan', 'Editar plan') : t('New care plan', 'Nuevo plan de cuidados') }}</p>
 
-      <label class="flex flex-col gap-1 text-[12.5px] font-medium text-ink-muted">
+      <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
         {{ t('Name', 'Nombre') }}
         <input v-model="name" type="text" :class="field" data-cy="plan-name" />
       </label>
 
       <div class="flex flex-col gap-1.5">
-        <p class="text-[12.5px] font-medium text-ink-muted">{{ t('How often', 'Frecuencia') }}</p>
+        <p class="text-[12.5px] font-normal text-ink-muted">{{ t('How often', 'Frecuencia') }}</p>
         <div class="flex flex-wrap gap-1.5">
           <button
             v-for="p in PRESETS"
             :key="p.label"
             type="button"
-            class="h-9 rounded-full border px-3 text-[13px] font-medium"
+            class="h-9 rounded-ctl border px-3 text-[13px] font-normal"
             :class="every === p.every && unit === p.unit && perPeriod === p.per ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control text-ink-700'"
             :aria-pressed="every === p.every && unit === p.unit && perPeriod === p.per"
             :data-cy="`plan-preset-${p.per}-${p.every}-${p.unit}`"
@@ -188,20 +188,20 @@ const stepBtn = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-ctl
         {{ t('No end · until someone closes it', 'Sin fin · sigue hasta que alguien lo cierre') }}
       </label>
 
-      <label class="flex flex-col gap-1 text-[12.5px] font-medium text-ink-muted">
+      <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
         {{ t('Starts', 'Empieza') }}
         <input v-model="startedAt" type="date" :class="field" data-cy="plan-start" />
       </label>
 
       <div class="flex flex-col gap-1.5" data-cy="plan-payment">
-        <p class="text-[12.5px] font-medium text-ink-muted">{{ t('How it is paid', 'Cómo se paga') }}</p>
+        <p class="text-[12.5px] font-normal text-ink-muted">{{ t('How it is paid', 'Cómo se paga') }}</p>
         <div class="flex gap-1.5" role="radiogroup" :aria-label="t('How it is paid', 'Cómo se paga')">
           <button
             v-for="k in (['per_visit', 'bono', 'membership'] as const)"
             :key="k"
             type="button"
             role="radio"
-            class="h-10 flex-1 rounded-ctl border text-[13.5px] font-medium"
+            class="h-10 flex-1 rounded-ctl border text-[13.5px] font-normal"
             :class="paymentKind === k ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control text-ink-700'"
             :aria-checked="paymentKind === k"
             :data-cy="`plan-pay-${k}`"

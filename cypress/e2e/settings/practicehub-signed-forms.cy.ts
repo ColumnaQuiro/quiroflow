@@ -119,6 +119,15 @@ describe('Bringing signed form originals from PracticeHub', () => {
               expect(JSON.stringify(templates[0].fields)).not.to.contain('guessed')
             })
 
+            // The same rebuild sits under Treatment notes, where people look
+            // for note templates, on the sign-in already saved: no form to fill.
+            cy.visit('/settings/import?source=practicehub&step=treatment_notes&type=treatment_notes')
+            cy.get('[data-cy=import-settings][data-ready=true]')
+            cy.get('[data-cy=ph-templates-step] [data-cy=ph-web-connected]').should('contain', web.email)
+            cy.get('[data-cy=ph-templates-step] [data-cy=ph-web-connect]').should('not.exist')
+            cy.get('[data-cy=ph-templates-step] [data-cy=ph-templates-sync]').click()
+            cy.get('[data-cy=ph-templates-step] [data-cy=ph-templates-done]', { timeout: 30000 }).should('contain', '1')
+
             // And from the form itself, the way to its signed original.
             cy.visit(`/patients/docs/${doc.id}`)
             cy.get('[data-cy=doc-signed-original]').should('be.visible')

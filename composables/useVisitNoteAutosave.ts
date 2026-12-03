@@ -46,6 +46,12 @@ export function useVisitNoteAutosave(opts: {
   noteId: Ref<string | null>
   /** The text to save, as it stands now. */
   body: () => string
+  /**
+   * What else is written with the text, in the same write: a templated note
+   * its blocks and template (utils/noteTemplates.ts). Read when the save
+   * runs, like the text, so the two are always of the same moment.
+   */
+  extra?: () => Record<string, unknown>
   /** After every confirmed save, with whether it created the row. */
   onSaved?: (row: AutosavedVisitNote, created: boolean) => void
 }) {
@@ -128,6 +134,7 @@ export function useVisitNoteAutosave(opts: {
     const gen = generation
     const appointmentId = opts.appointmentId()
     const me = store.teamMember?.id ?? null
+    const extra = opts.extra?.() ?? {}
     clearTimeout(retry)
     dirty = false
     state.value = 'saving'
@@ -156,7 +163,7 @@ export function useVisitNoteAutosave(opts: {
       }
       if (opts.noteId.value) {
         const id = opts.noteId.value
-        const { data, error } = await supabase.from('visit_notes').update({ body }).eq('id', id).select('id, body, created_at')
+        const { data, error } = await supabase.from('visit_notes').update({ ...extra, body }).eq('id', id).select('id, body, created_at')
         if (error) throw error
         row = (data as AutosavedVisitNote[] | null)?.[0] ?? null
         if (!row) {
@@ -174,7 +181,7 @@ export function useVisitNoteAutosave(opts: {
         unconfirmedInserts.push(body)
         const { data, error } = await supabase
           .from('visit_notes')
-          .insert({ account_id: accountId, appointment_id: appointmentId, body, created_by: me })
+          .insert({ ...extra, account_id: accountId, appointment_id: appointmentId, body, created_by: me })
           .select('id, body, created_at')
           .single()
         if (error) throw error

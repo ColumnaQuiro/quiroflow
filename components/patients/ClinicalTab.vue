@@ -30,6 +30,9 @@ const patient = ref<Pick<Tables<'patients'>, 'chief_complaint' | 'diagnosis' | '
 interface NoteRow {
   id: string
   body: string
+  // A note written on a clinic template: its blocks, and what the template was called.
+  fields: unknown
+  template_name: string | null
   created_at: string
   appointment_id: string
   appointments: {
@@ -60,7 +63,7 @@ async function load({ silent = false } = {}) {
     supabase.from('patients').select('chief_complaint, diagnosis, red_flags, yellow_flags, goals, user_id, first_name, preferred_language, is_minor, do_not_contact').eq('id', props.patientId).maybeSingle(),
     supabase
       .from('visit_notes')
-      .select('id, body, created_at, appointment_id, appointments!inner(starts_at, patient_id, appointment_types(name), team_members(full_name), practitioner_name)')
+      .select('id, body, fields, template_name, created_at, appointment_id, appointments!inner(starts_at, patient_id, appointment_types(name), team_members(full_name), practitioner_name)')
       .eq('appointments.patient_id', props.patientId),
     // A note belongs to an appointment -- there is no such thing as a
     // free-floating one -- so "Add note" needs the visit to attach it to.
@@ -176,14 +179,14 @@ function closeNotes() {
         <div class="flex flex-col-reverse gap-3 sm:flex-row sm:items-start">
           <dl class="grid min-w-0 flex-1 gap-4 sm:grid-cols-2">
             <div>
-              <dt class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted2">{{ t('Chief complaint', 'Motivo de consulta') }}</dt>
+              <dt class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">{{ t('Chief complaint', 'Motivo de consulta') }}</dt>
               <!-- No onset date: the schema keeps the complaint as one text
                    column and has nowhere to put "since when". Recording it
                    needs a migration, not a guess from the first visit date. -->
               <dd class="mt-1 text-[15px] text-ink-900">{{ patient?.chief_complaint || t('Not recorded', 'Sin registrar') }}</dd>
             </div>
             <div>
-              <dt class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted2">{{ t('Working diagnosis', 'Diagnóstico de trabajo') }}</dt>
+              <dt class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">{{ t('Working diagnosis', 'Diagnóstico de trabajo') }}</dt>
               <!-- Likewise no since-date and no author: diagnosis is a single
                    column with no history behind it. -->
               <dd class="mt-1 text-[15px] text-ink-900">{{ patient?.diagnosis || t('Not recorded', 'Sin registrar') }}</dd>
@@ -264,23 +267,24 @@ function closeNotes() {
               @click="toggle(note.id)"
             >
               <span class="min-w-0">
-                <span class="text-[13px] font-medium text-ink-900">{{ visitDate(note) }}</span>
+                <span class="text-[13px] font-normal text-ink-900">{{ visitDate(note) }}</span>
                 <span v-if="visitType(note)" class="text-[12.5px] text-ink-muted2"> · {{ visitType(note) }}</span>
+                <span v-if="note.template_name && note.template_name.trim().toLowerCase() !== (visitType(note) ?? '').trim().toLowerCase()" class="ml-1.5 rounded-pill bg-chip-bg px-1.5 py-0.5 text-[11.5px] font-normal text-ink-muted" data-cy="clinical-note-template">{{ note.template_name }}</span>
               </span>
-              <span class="shrink-0 text-[12px] font-medium text-brand-text">
+              <span class="shrink-0 text-[12px] font-normal text-brand-text">
                 {{ expanded.has(note.id) ? t('Close', 'Cerrar') : t('Open', 'Abrir') }}
               </span>
             </button>
 
             <p v-if="!expanded.has(note.id)" class="mt-0.5 truncate text-[12.5px] text-ink-muted2">
-              {{ visitNotePreview(note.body) }}
+              {{ Array.isArray(note.fields) ? templatedNotePreview(note.fields, t) || visitNotePreview(note.body) : visitNotePreview(note.body) }}
             </p>
 
             <div v-else class="mt-2">
               <!-- Structured notes keep their structure, under the same
                    headings as My Day's history. An unstructured one is shown
                    as written rather than forced into headings it never had. -->
-              <PatientsVisitNoteSections :body="note.body" />
+              <PatientsVisitNoteSections :body="note.body" :fields="note.fields" />
 
               <div class="mt-2.5 flex items-center justify-between gap-3 border-t border-line-divider pt-2">
                 <p class="min-w-0 text-[11.5px] text-ink-faint">
@@ -292,8 +296,11 @@ function closeNotes() {
                      through it rather than giving this tab a second textarea
                      keeps one editor for a visit note across the app -- the
                      calendar and My Day open the same component. -->
+                <!-- A note on a template is corrected field by field, in
+                     the visit's history (PatientsVisitNotesTab); this panel
+                     edits text, and would flatten it. -->
                 <UiBtn
-                  v-if="can('visit_notes_edit')"
+                  v-if="can('visit_notes_edit') && !Array.isArray(note.fields)"
                   variant="ghost"
                   size="sm"
                   class="shrink-0"

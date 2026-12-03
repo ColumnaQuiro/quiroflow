@@ -37,7 +37,7 @@ function onKey(e: KeyboardEvent, index: number) {
 <template>
   <div v-if="row.kind === 'toggle'" class="flex items-start gap-3.5 border-t border-line-row py-3" data-cy="role-perm" :data-key="row.key">
     <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-      <label :for="uid" class="cursor-pointer text-[14.5px] font-semibold text-ink-900" :class="disabled ? 'cursor-default' : ''">{{ row.label }}</label>
+      <label :for="uid" class="cursor-pointer text-[14.5px] font-normal text-ink-900" :class="disabled ? 'cursor-default' : ''">{{ row.label }}</label>
       <span v-if="row.description" :id="`${uid}-d`" class="text-[13px] leading-snug text-ink-500">{{ row.description }}</span>
     </div>
     <button
@@ -58,7 +58,7 @@ function onKey(e: KeyboardEvent, index: number) {
 
   <div v-else class="flex flex-col gap-2 border-t border-line-row py-3" data-cy="role-perm" :data-key="row.key">
     <div class="flex flex-col gap-0.5">
-      <span :id="`${uid}-l`" class="text-[14.5px] font-semibold text-ink-900">{{ row.label }}</span>
+      <span :id="`${uid}-l`" class="text-[14.5px] font-normal text-ink-900">{{ row.label }}</span>
       <span v-if="row.description" :id="`${uid}-d`" class="text-[13px] leading-snug text-ink-500">{{ row.description }}</span>
     </div>
     <div
@@ -77,7 +77,7 @@ function onKey(e: KeyboardEvent, index: number) {
         :disabled="disabled"
         data-cy="role-perm-option"
         :data-value="o.value"
-        class="min-h-9 touch:min-h-11 flex-1 rounded-[9px] px-2 text-[13.5px] font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:cursor-not-allowed"
+        class="min-h-9 touch:min-h-11 flex-1 rounded-[9px] px-2 text-[13.5px] font-normal focus:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:cursor-not-allowed"
         :class="modelValue === o.value ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-500 hover:text-ink-700'"
         @click="pick(o.value)"
         @keydown="onKey($event, i)"

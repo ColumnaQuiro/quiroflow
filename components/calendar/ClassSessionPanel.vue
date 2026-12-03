@@ -275,16 +275,18 @@ async function cancelClass() {
   emit('close')
 }
 
-const toggle = 'h-[30px] rounded-ctl border px-2.5 text-[12px] font-semibold disabled:opacity-50'
+const toggle = 'h-[30px] rounded-ctl border px-2.5 text-[12px] font-normal disabled:opacity-50'
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex justify-end bg-scrim/20" @click.self="emit('close')">
-    <aside class="flex h-full w-full max-w-[420px] flex-col gap-3 overflow-y-auto border-l border-line bg-surface p-5 shadow-popover" ref="dialogPanel" role="dialog" aria-modal="true" aria-labelledby="class-title" data-cy="class-panel">
+  <!-- A window in the middle, as a visit opens (CheckoutDialog), not a side
+       panel: the calendar has no side panels any more. -->
+  <div class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 md:items-center md:p-6" @click.self="emit('close')">
+    <section class="flex max-h-[calc(100vh-24px)] w-full flex-col gap-3 overflow-y-auto rounded-t-[18px] bg-surface p-5 shadow-popover md:max-h-[calc(100vh-48px)] md:max-w-[560px] md:rounded-card md:p-6" ref="dialogPanel" role="dialog" aria-modal="true" aria-labelledby="class-title" data-cy="class-panel">
       <div class="flex items-start justify-between gap-2">
         <div>
           <p class="text-[12px] text-ink-muted">{{ t('Class', 'Clase') }}</p>
-          <h2 id="class-title" class="mt-0.5 text-[18px] font-bold text-ink-900">{{ session?.appointment_types?.name }}</h2>
+          <h2 id="class-title" class="mt-0.5 text-[18px] font-semibold text-ink-900">{{ session?.appointment_types?.name }}</h2>
           <p class="mt-0.5 text-[12.5px] capitalize text-ink-muted">{{ when }}</p>
           <p class="text-[12.5px] text-ink-muted">{{ session?.team_members?.full_name }}<template v-if="session?.calendar_resources"> · {{ session.calendar_resources.name }}</template></p>
         </div>
@@ -293,30 +295,30 @@ const toggle = 'h-[30px] rounded-ctl border px-2.5 text-[12px] font-semibold dis
 
       <p v-if="session?.cancelled_at" class="rounded-ctl bg-danger-bg px-3 py-2 text-[13px] text-danger-text">{{ t('This class was cancelled.', 'Esta clase se canceló.') }}</p>
       <div class="flex flex-wrap gap-2">
-        <span class="inline-flex h-[22px] items-center rounded-pill bg-brand-tint px-2 text-[11.5px] font-semibold text-brand-text" data-cy="class-places">
+        <span class="inline-flex h-[22px] items-center rounded-pill bg-brand-tint px-2 text-[11.5px] font-normal text-brand-text" data-cy="class-places">
           {{ t(`${places.length} of ${session?.capacity ?? 0} places`, `${places.length} de ${session?.capacity ?? 0} plazas`) }}
         </span>
-        <span v-if="placesLeft === 0" class="inline-flex h-[22px] items-center rounded-pill bg-warning-bg px-2 text-[11.5px] font-semibold text-warning-text">{{ t('Full', 'Completa') }}</span>
+        <span v-if="placesLeft === 0" class="inline-flex h-[22px] items-center rounded-pill bg-warning-bg px-2 text-[11.5px] font-normal text-warning-text">{{ t('Full', 'Completa') }}</span>
       </div>
 
       <p v-if="error" role="alert" class="text-[12.5px] text-danger-text">{{ error }}</p>
 
       <UiBtn v-if="session && !readOnly && !session.cancelled_at && !isPast && !editing" size="sm" class="self-start" data-cy="class-edit" @click="startEdit">{{ t('Edit class', 'Editar clase') }}</UiBtn>
       <form v-if="editing" class="grid grid-cols-2 gap-2.5 rounded-card border border-line bg-surface-subtle p-3" data-cy="class-edit-form" @submit.prevent="saveEdit">
-        <label class="text-[12px] font-medium text-ink-600">{{ t('Day', 'Día') }}<input v-model="edit.date" type="date" class="mt-1 h-9 w-full rounded-ctl border border-line-control bg-surface px-2 text-[13px]" data-cy="class-edit-date" /></label>
-        <label class="text-[12px] font-medium text-ink-600">{{ t('Time', 'Hora') }}<input v-model="edit.time" type="time" class="mt-1 h-9 w-full rounded-ctl border border-line-control bg-surface px-2 text-[13px]" data-cy="class-edit-time" /></label>
-        <label class="text-[12px] font-medium text-ink-600">{{ t('Given by', 'La da') }}
+        <label class="text-[12px] font-normal text-ink-600">{{ t('Day', 'Día') }}<input v-model="edit.date" type="date" class="mt-1 h-9 w-full rounded-ctl border border-line-control bg-surface px-2 text-[13px]" data-cy="class-edit-date" /></label>
+        <label class="text-[12px] font-normal text-ink-600">{{ t('Time', 'Hora') }}<input v-model="edit.time" type="time" class="mt-1 h-9 w-full rounded-ctl border border-line-control bg-surface px-2 text-[13px]" data-cy="class-edit-time" /></label>
+        <label class="text-[12px] font-normal text-ink-600">{{ t('Given by', 'La da') }}
           <select v-model="edit.practitionerId" class="mt-1 h-9 w-full rounded-ctl border border-line-control bg-surface px-2 text-[13px]" data-cy="class-edit-practitioner">
             <option v-for="p in editPeople" :key="p.id" :value="p.id">{{ p.full_name }}</option>
           </select>
         </label>
-        <label class="text-[12px] font-medium text-ink-600">{{ t('Room', 'Sala') }}
+        <label class="text-[12px] font-normal text-ink-600">{{ t('Room', 'Sala') }}
           <select v-model="edit.roomId" class="mt-1 h-9 w-full rounded-ctl border border-line-control bg-surface px-2 text-[13px]" data-cy="class-edit-room">
             <option value="">{{ t('None', 'Ninguna') }}</option>
             <option v-for="r in editRooms" :key="r.id" :value="r.id">{{ r.name }}</option>
           </select>
         </label>
-        <label class="text-[12px] font-medium text-ink-600">{{ t('Places', 'Plazas') }}<input v-model.number="edit.capacity" type="number" min="1" max="200" class="mt-1 h-9 w-full rounded-ctl border border-line-control bg-surface px-2 text-[13px]" data-cy="class-edit-capacity" /></label>
+        <label class="text-[12px] font-normal text-ink-600">{{ t('Places', 'Plazas') }}<input v-model.number="edit.capacity" type="number" min="1" max="200" class="mt-1 h-9 w-full rounded-ctl border border-line-control bg-surface px-2 text-[13px]" data-cy="class-edit-capacity" /></label>
         <label v-if="places.length" class="col-span-2 flex items-center gap-2 text-[12.5px] text-ink-700"><input v-model="edit.notify" type="checkbox" data-cy="class-edit-notify" />{{ t('Tell the patients if the time changes', 'Avisar a los pacientes si cambia la hora') }}</label>
         <div class="col-span-2 flex justify-end gap-2">
           <UiBtn size="sm" @click="editing = false">{{ t('Cancel', 'Cancelar') }}</UiBtn>
@@ -360,15 +362,15 @@ const toggle = 'h-[30px] rounded-ctl border px-2.5 text-[12px] font-semibold dis
         </UiBtn>
 
         <div class="flex flex-col gap-1.5 border-t border-line-divider pt-3">
-          <label class="text-[12.5px] font-medium text-ink-600" for="class-add">{{ placesLeft > 0 ? t('Add to the class', 'Añadir a la clase') : t('Add to the waitlist', 'Añadir a la lista de espera') }}</label>
-          <input id="class-add" v-model="query" type="search" :placeholder="t('Search patient', 'Buscar paciente')" class="h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[13px] text-ink-900" data-cy="class-add-search" />
+          <label class="text-[12.5px] font-normal text-ink-600" for="class-add">{{ placesLeft > 0 ? t('Add to the class', 'Añadir a la clase') : t('Add to the waitlist', 'Añadir a la lista de espera') }}</label>
+          <input id="class-add" v-model="query" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" :placeholder="t('Search patient', 'Buscar paciente')" class="h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[13px] text-ink-900" data-cy="class-add-search" />
           <button v-for="r in results" :key="r.id" type="button" class="rounded-ctl px-2.5 py-1.5 text-left text-[13px] text-ink-900 hover:bg-surface-subtle" :disabled="busy" data-cy="class-add-result" @click="add(r.id)">
             {{ r.first_name }} {{ r.last_name ?? '' }}
           </button>
         </div>
 
         <div v-if="waiting.length" class="flex flex-col border-t border-line-divider pt-3" data-cy="class-waitlist">
-          <p class="text-[12.5px] font-semibold text-ink-700">{{ t('Waitlist', 'Lista de espera') }} · {{ waiting.length }}</p>
+          <p class="text-[12.5px] font-normal text-ink-700">{{ t('Waitlist', 'Lista de espera') }} · {{ waiting.length }}</p>
           <p class="text-[12px] text-ink-muted">{{ t('When a place is cancelled it is offered to them in this order, with a link to take it.', 'Si se cancela una plaza, se les ofrece por este orden, con un enlace para quedársela.') }}</p>
           <div v-for="(w, i) in waiting" :key="w.id" class="flex items-center gap-2 border-b border-line-divider py-2 text-[13px]" data-cy="class-waiting" :data-name="waitingName(w)" :data-status="w.status">
             <span class="w-5 text-ink-muted">{{ i + 1 }}.</span>
@@ -393,6 +395,6 @@ const toggle = 'h-[30px] rounded-ctl border px-2.5 text-[12px] font-semibold dis
           </div>
         </div>
       </template>
-    </aside>
+    </section>
   </div>
 </template>

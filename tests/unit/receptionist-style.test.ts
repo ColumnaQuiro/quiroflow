@@ -41,7 +41,7 @@ describe('House style, checked after the model writes', () => {
   })
 
   it('mends emojis, openers and surnames by itself, and sends the rest back for rewording', () => {
-    expect(FIXED_IN_CODE).toEqual(['emoji', 'opener', 'surname', 'affection'])
+    expect(FIXED_IN_CODE).toEqual(['emoji', 'opener', 'surname', 'affection', 'self_gender'])
     expect(fixStyle('¡Perfecto! tu cita queda con Marta Soler 🙏', team)).toBe('Tu cita queda con Marta')
     expect(fixStyle('¡Hola, Ana! Te espero el martes.', team)).toBe('Hola, Ana. Te espero el martes.')
     expect(fixStyle('Claro, te la cambio.', team)).toBe('Te la cambio.')

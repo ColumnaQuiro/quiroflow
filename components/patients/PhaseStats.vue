@@ -111,8 +111,8 @@ function bookPlan() {
     </div>
     <template v-else>
       <div class="flex items-center justify-between gap-2">
-        <p class="truncate text-[13.5px] font-semibold text-ink-700">{{ plan ? plan.name : t('No care plan', 'Sin plan de cuidados') }}</p>
-        <button v-if="editable" type="button" class="shrink-0 text-[12px] font-medium text-brand-text hover:text-brand-hover" data-cy="care-plan-edit" @click="editOpen = true">
+        <p class="truncate text-[13.5px] font-normal text-ink-700">{{ plan ? plan.name : t('No care plan', 'Sin plan de cuidados') }}</p>
+        <button v-if="editable" type="button" class="shrink-0 text-[12px] font-normal text-brand-text hover:text-brand-hover" data-cy="care-plan-edit" @click="editOpen = true">
           {{ plan ? t('Edit', 'Editar') : t('+ Add plan', '+ Añadir plan') }}
         </button>
       </div>
@@ -131,25 +131,25 @@ function bookPlan() {
           </div>
 
           <p class="mt-2 text-[12px] text-ink-muted2">
-            <span class="font-medium text-ink-600">{{ t(`${completedInPlan} completed`, `${completedInPlan} completadas`) }}</span> / {{ t(`${remaining} remaining`, `${remaining} restantes`) }}
+            <span class="font-normal text-ink-600">{{ t(`${completedInPlan} completed`, `${completedInPlan} completadas`) }}</span> / {{ t(`${remaining} remaining`, `${remaining} restantes`) }}
           </p>
         </template>
-        <p v-if="openEnded && upcomingInPlan === 0" class="mt-2 rounded-ctl bg-warning-bg px-2.5 py-1.5 text-[12px] font-medium text-warning-text" data-cy="care-plan-no-next">
+        <p v-if="openEnded && upcomingInPlan === 0" class="mt-2 rounded-ctl bg-warning-bg px-2.5 py-1.5 text-[12px] font-normal text-warning-text" data-cy="care-plan-no-next">
           {{ t('No next visit booked.', 'No tiene la próxima visita reservada.') }}
         </p>
         <p v-for="(line, i) in markerLines" :key="i" class="mt-1 flex items-center gap-1.5 text-[12px] text-ink-muted2" data-cy="care-plan-marker">
           <CalendarVisitMarkerIcon class="text-brand-text" />{{ line }}
         </p>
         <p v-for="(line, i) in nextPhaseLines" :key="`next-${i}`" class="mt-1 text-[12px] text-ink-muted2" data-cy="care-plan-next-phase">
-          <span class="font-medium text-ink-600">{{ i === 0 ? t('Then', 'Después') : t('And then', 'Y luego') }}:</span> {{ line }}
+          <span class="font-normal text-ink-600">{{ i === 0 ? t('Then', 'Después') : t('And then', 'Y luego') }}:</span> {{ line }}
         </p>
         <PatientsPlanPayment :plan="plan" :visits-left="remaining" />
       </template>
       <p v-else class="mt-1 text-[12.5px] text-ink-faint">{{ t('No plan set up for this patient yet.', 'Aún no se ha configurado un plan para este paciente.') }}</p>
 
       <div v-if="plan && editable && toBook > 0" class="mt-2.5 rounded-ctl px-3 py-2" :class="justSaved ? 'bg-brand-tint' : 'bg-surface-subtle'" data-cy="care-plan-book">
-        <p v-if="justSaved" class="text-[12.5px] font-medium text-ink-900">{{ t('Plan saved. Book its visits now?', 'Plan guardado. ¿Reservas ya sus visitas?') }}</p>
-        <button type="button" class="inline-flex items-center gap-0.5 text-[12.5px] font-semibold text-brand-text outline-none hover:underline focus-visible:shadow-focus" data-cy="care-plan-book-open" @click="bookPlan">
+        <p v-if="justSaved" class="text-[12.5px] font-normal text-ink-900">{{ t('Plan saved. Book its visits now?', 'Plan guardado. ¿Reservas ya sus visitas?') }}</p>
+        <button type="button" class="inline-flex items-center gap-0.5 text-[12.5px] font-normal text-brand-text outline-none hover:underline focus-visible:shadow-focus" data-cy="care-plan-book-open" @click="bookPlan">
           <template v-if="openEnded">{{ toBook === 1 ? t('Book the next visit', 'Reservar la próxima visita') : t(`Book the next ${toBook} visits`, `Reservar las próximas ${toBook} visitas`) }}</template>
           <template v-else>{{ toBook === 1 ? t('Book the 1 visit left', 'Reservar la visita que falta') : t(`Book the ${toBook} visits left`, `Reservar las ${toBook} visitas que faltan`) }}</template>
           <UiChevron dir="right" class="!h-3.5 !w-3.5" />

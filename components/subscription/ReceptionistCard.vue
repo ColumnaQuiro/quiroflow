@@ -55,7 +55,7 @@ const pill = computed(() => {
     <div data-cy="subscription-receptionist">
       <div class="flex flex-wrap items-center gap-2.5">
         <h3 class="flex-1 text-[14px] font-semibold text-ink-900">{{ t('AI receptionist', 'Recepcionista IA') }}</h3>
-        <span class="inline-flex h-[22px] items-center rounded-pill px-2 text-[11.5px] font-semibold" :class="pill.cls" data-cy="subscription-receptionist-state">{{ pill.label }}</span>
+        <span class="inline-flex h-[22px] items-center rounded-pill px-2 text-[11.5px] font-normal" :class="pill.cls" data-cy="subscription-receptionist-state">{{ pill.label }}</span>
       </div>
 
       <template v-if="includedBy">
@@ -86,7 +86,7 @@ const pill = computed(() => {
             ? t(`${extra.toLocaleString('es-ES')} extra ${extra === 1 ? 'reply' : 'replies'} so far this month: ${extraCost} + IVA.`, `${extra.toLocaleString('es-ES')} ${extra === 1 ? 'respuesta' : 'respuestas'} de más este mes: ${extraCost} + IVA.`)
             : t(`${extra.toLocaleString('es-ES')} extra ${extra === 1 ? 'reply' : 'replies'} this month, not charged.`, `${extra.toLocaleString('es-ES')} ${extra === 1 ? 'respuesta' : 'respuestas'} de más este mes, sin cargo.`) }}
         </p>
-        <NuxtLink to="/growth/receptionist" class="mt-3 inline-flex text-[12.5px] font-semibold text-brand-text hover:text-brand-hover">{{ t('Set it up, and a monthly ceiling →', 'Configurarla, y un tope mensual →') }}</NuxtLink>
+        <NuxtLink to="/growth/receptionist" class="mt-3 inline-flex text-[12.5px] font-normal text-brand-text hover:text-brand-hover">{{ t('Set it up, and a monthly ceiling →', 'Configurarla, y un tope mensual →') }}</NuxtLink>
       </template>
 
       <template v-else>

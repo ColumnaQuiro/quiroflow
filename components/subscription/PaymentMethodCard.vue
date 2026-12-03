@@ -16,7 +16,7 @@ const t = useT()
         </svg>
       </span>
       <div class="min-w-0 flex-1">
-        <div class="font-mono text-[13.5px] font-medium capitalize text-ink-900">
+        <div class="tabular-nums text-[13.5px] font-normal capitalize text-ink-900">
           <template v-if="card">{{ billingMethodLabel(card) }}</template>
           <template v-else>{{ t('No card on file', 'Sin tarjeta guardada') }}</template>
         </div>

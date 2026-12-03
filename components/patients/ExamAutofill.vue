@@ -159,9 +159,15 @@ function touch() {
   else autosave.changed()
 }
 
-/** Writes the note now, typed in or not: "Sign" commits what is on screen. */
-function save() {
-  return autosave.saveNowForced()
+/**
+ * Writes the note now, typed in or not: "Sign" commits what is on screen.
+ * Resolves false when the write failed -- the engine never rejects, it marks
+ * itself 'error' and retries -- so a caller about to close this pane can
+ * leave it open, with the failure on screen, instead of hiding it.
+ */
+async function save(): Promise<boolean> {
+  await autosave.saveNowForced()
+  return autosave.state.value !== 'error'
 }
 
 // Pulls the patient's most recent note from a different appointment and
@@ -275,12 +281,12 @@ const fieldId = useId()
     <!-- Quick add -->
     <div class="border-b border-line-row px-5 py-3">
       <div class="flex items-center justify-between">
-        <p class="text-[11px] font-[640] uppercase tracking-[.04em] text-ink-faint">{{ t('Quick add', 'Añadir rápido') }}</p>
+        <p class="text-[11px] font-medium uppercase tracking-[.04em] text-ink-faint">{{ t('Quick add', 'Añadir rápido') }}</p>
         <div class="flex items-center gap-2.5">
           <AppointmentsNoteSaveStatus :state="saveState" :error-kind="saveErrorKind" />
           <button
             type="button"
-            class="rounded-ctlSm border border-line-control bg-surface px-2.5 py-1 text-[12px] font-semibold text-ink-700 hover:border-line-controlHover disabled:cursor-not-allowed disabled:opacity-40"
+            class="rounded-ctlSm border border-line-control bg-surface px-2.5 py-1 text-[12px] font-normal text-ink-700 hover:border-line-controlHover disabled:cursor-not-allowed disabled:opacity-40"
             :disabled="saveState === 'saving' || (saveState !== 'dirty' && saveState !== 'error')"
             @click="autosave.save()"
           >
@@ -293,7 +299,7 @@ const fieldId = useId()
           v-for="chip in QUICK_ADD_FINDINGS"
           :key="chip"
           type="button"
-          class="rounded-pill border border-chip-border bg-chip-bg px-2.5 py-1 text-[12px] font-medium text-chip-text hover:border-line-controlHover hover:bg-chip-bg2"
+          class="rounded-ctl border border-chip-border bg-chip-bg px-2.5 py-1 text-[12px] font-normal text-chip-text hover:border-line-controlHover hover:bg-chip-bg2"
           @click="pickCode(chip)"
         >
           {{ chip }}
@@ -304,7 +310,7 @@ const fieldId = useId()
     <!-- S/O/A/P grid -->
     <div class="grid grid-cols-1 gap-3 p-5">
       <div>
-        <label :for="`${fieldId}-subjective`" class="mb-1 block text-[11px] font-[640] uppercase tracking-[.04em] text-ink-faint">{{ t('Subjective', 'Subjetivo') }}</label>
+        <label :for="`${fieldId}-subjective`" class="mb-1 block text-[11px] font-medium uppercase tracking-[.04em] text-ink-faint">{{ t('Subjective', 'Subjetivo') }}</label>
         <textarea :id="`${fieldId}-subjective`"
           v-model="subjective"
           data-cy="soap-subjective"
@@ -313,7 +319,7 @@ const fieldId = useId()
         ></textarea>
       </div>
       <div>
-        <label :for="`${fieldId}-objective`" class="mb-1 block text-[11px] font-[640] uppercase tracking-[.04em] text-ink-faint">{{ t('Objective', 'Objetivo') }}</label>
+        <label :for="`${fieldId}-objective`" class="mb-1 block text-[11px] font-medium uppercase tracking-[.04em] text-ink-faint">{{ t('Objective', 'Objetivo') }}</label>
         <textarea :id="`${fieldId}-objective`"
           v-model="objective"
           data-cy="soap-objective"
@@ -322,7 +328,7 @@ const fieldId = useId()
         ></textarea>
       </div>
       <div>
-        <label :for="`${fieldId}-action`" class="mb-1 block text-[11px] font-[640] uppercase tracking-[.04em] text-ink-faint">{{ t('Action', 'Acción') }}</label>
+        <label :for="`${fieldId}-action`" class="mb-1 block text-[11px] font-medium uppercase tracking-[.04em] text-ink-faint">{{ t('Action', 'Acción') }}</label>
         <textarea :id="`${fieldId}-action`"
           v-model="action"
           data-cy="soap-action"
@@ -331,7 +337,7 @@ const fieldId = useId()
         ></textarea>
       </div>
       <div>
-        <label :for="`${fieldId}-plan`" class="mb-1 block text-[11px] font-[640] uppercase tracking-[.04em] text-ink-faint">{{ t('Plan', 'Plan') }}</label>
+        <label :for="`${fieldId}-plan`" class="mb-1 block text-[11px] font-medium uppercase tracking-[.04em] text-ink-faint">{{ t('Plan', 'Plan') }}</label>
         <textarea :id="`${fieldId}-plan`"
           v-model="plan"
           data-cy="soap-plan"
@@ -345,7 +351,7 @@ const fieldId = useId()
     <div class="border-t border-line-row">
       <button
         type="button"
-        class="flex w-full items-center justify-between px-5 py-2.5 text-[12.5px] font-medium text-ink-muted2 hover:text-ink-600"
+        class="flex w-full items-center justify-between px-5 py-2.5 text-[12.5px] font-normal text-ink-muted2 hover:text-ink-600"
         @click="advancedOpen = !advancedOpen"
       >
         <span>{{ t('Advanced findings picker (spine segments & codes)', 'Selector avanzado de hallazgos (segmentos vertebrales y códigos)') }}</span>
@@ -360,16 +366,16 @@ const fieldId = useId()
           <div v-for="seg in SEGMENTS" :key="seg.level" class="mb-0.5 flex items-center gap-1 rounded-ctlSm px-1 py-0.5 text-[11px]" :class="BAND_CLASS[seg.band]">
             <button
               type="button"
-              class="w-5 rounded-[5px] text-center font-medium"
+              class="w-5 rounded-[5px] text-center font-normal"
               :class="selectedSegment?.level === seg.level && selectedSegment?.side === 'L' ? 'bg-brand text-brand-on' : 'text-ink-muted2 hover:bg-surface'"
               @click="pickSegment(seg.level, 'L')"
             >
               L
             </button>
-            <span class="flex-1 text-center font-semibold text-ink-600">{{ seg.level }}</span>
+            <span class="flex-1 text-center font-normal text-ink-600">{{ seg.level }}</span>
             <button
               type="button"
-              class="w-5 rounded-[5px] text-center font-medium"
+              class="w-5 rounded-[5px] text-center font-normal"
               :class="selectedSegment?.level === seg.level && selectedSegment?.side === 'R' ? 'bg-brand text-brand-on' : 'text-ink-muted2 hover:bg-surface'"
               @click="pickSegment(seg.level, 'R')"
             >
@@ -381,15 +387,15 @@ const fieldId = useId()
         <!-- Utility + modifier + code grid -->
         <div class="min-w-0 flex-1">
           <p class="text-[11.5px] text-ink-muted2">
-            {{ t('Selected:', 'Seleccionado:') }} <span class="font-medium text-ink-700">{{ selectedSegment ? `${selectedSegment.level}${selectedSegment.side}` : t('None', 'Ninguno') }}</span>
+            {{ t('Selected:', 'Seleccionado:') }} <span class="font-normal text-ink-700">{{ selectedSegment ? `${selectedSegment.level}${selectedSegment.side}` : t('None', 'Ninguno') }}</span>
             <span v-if="selectedModifier"> &middot; {{ selectedModifier }}</span>
           </p>
 
           <div class="mt-2 grid grid-cols-4 gap-1 text-[11px]">
-            <button type="button" class="rounded-ctlSm border border-line-control py-1.5 font-medium text-ink-500 hover:border-line-controlHover" @click="insertDatestamp">{{ t('Datestamp', 'Marca de fecha') }}</button>
-            <button type="button" class="rounded-ctlSm border border-line-control py-1.5 font-medium text-ink-500 hover:border-line-controlHover" @click="clearAll">{{ t('Clear all', 'Borrar todo') }}</button>
-            <button type="button" class="rounded-ctlSm border border-line-control py-1.5 font-medium text-ink-500 hover:border-line-controlHover" @click="newLine">{{ t('New line', 'Nueva línea') }}</button>
-            <button type="button" class="rounded-ctlSm border border-line-control py-1.5 font-medium text-ink-500 hover:border-line-controlHover" @click="undoLast">{{ t('Undo last', 'Deshacer último') }}</button>
+            <button type="button" class="rounded-ctlSm border border-line-control py-1.5 font-normal text-ink-500 hover:border-line-controlHover" @click="insertDatestamp">{{ t('Datestamp', 'Marca de fecha') }}</button>
+            <button type="button" class="rounded-ctlSm border border-line-control py-1.5 font-normal text-ink-500 hover:border-line-controlHover" @click="clearAll">{{ t('Clear all', 'Borrar todo') }}</button>
+            <button type="button" class="rounded-ctlSm border border-line-control py-1.5 font-normal text-ink-500 hover:border-line-controlHover" @click="newLine">{{ t('New line', 'Nueva línea') }}</button>
+            <button type="button" class="rounded-ctlSm border border-line-control py-1.5 font-normal text-ink-500 hover:border-line-controlHover" @click="undoLast">{{ t('Undo last', 'Deshacer último') }}</button>
           </div>
 
           <div class="mt-1 grid grid-cols-6 gap-1 text-[11px]">
@@ -397,7 +403,7 @@ const fieldId = useId()
               v-for="m in MODIFIERS"
               :key="m"
               type="button"
-              class="rounded-ctlSm py-1.5 font-medium"
+              class="rounded-ctlSm py-1.5 font-normal"
               :class="selectedModifier === m ? 'bg-brand text-brand-on' : 'bg-ink-700 text-surface hover:bg-ink-600'"
               @click="toggleModifier(m)"
             >
@@ -410,7 +416,7 @@ const fieldId = useId()
               v-for="code in CODE_GRID.flat()"
               :key="code"
               type="button"
-              class="rounded-ctlSm bg-brand-tint px-1 py-2 text-center font-medium text-brand-text2 hover:bg-brand-tintDeep"
+              class="rounded-ctlSm bg-brand-tint px-1 py-2 text-center font-normal text-brand-text2 hover:bg-brand-tintDeep"
               @click="pickCode(code)"
             >
               {{ code }}

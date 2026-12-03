@@ -1,5 +1,5 @@
 // An email built from blocks (header, heading, text, image, button, columns,
-// divider, spacer, footer) and the one function that turns it into the HTML
+// divider, spacer, footer, the app's store buttons) and the one function that turns it into the HTML
 // a patient receives. The editor's preview, "Send test" and the real send
 // all call emailDesignHtml, so what the builder shows is what goes out.
 //
@@ -15,6 +15,7 @@
 // plain editor. Pure, and shared by the pages and the server.
 
 import { DEFAULT_BOOKING_BUTTON_TEXT, DEFAULT_FORM_BUTTON_TEXT, unsubscribeFooterHtml, type UnsubscribeLinks } from './automationEmail'
+import { appStoreUrl, playStoreUrl } from './appLinks'
 
 // ------------------------------------------------------------------ the model
 
@@ -54,6 +55,8 @@ export type EmailBlock =
   | { id: string; type: 'divider' }
   | { id: string; type: 'spacer'; height: number }
   | { id: string; type: 'footer'; html: string }
+  // The patient app's App Store and Google Play buttons, each to its listing.
+  | { id: string; type: 'app_buttons'; align: Align }
 
 export interface EmailColumn {
   image: { src: string; alt: string } | null
@@ -109,7 +112,7 @@ export function resolveEmailTheme(...layers: (Partial<EmailTheme> | null | undef
   return out
 }
 
-export const EMAIL_BLOCK_TYPES: EmailBlockType[] = ['header', 'heading', 'text', 'image', 'button', 'columns', 'divider', 'spacer', 'footer']
+export const EMAIL_BLOCK_TYPES: EmailBlockType[] = ['header', 'heading', 'text', 'image', 'button', 'columns', 'divider', 'spacer', 'app_buttons', 'footer']
 
 let seq = 0
 export function blockId(): string {
@@ -140,6 +143,8 @@ export function newEmailBlock(type: EmailBlockType, lang: 'es' | 'en' = 'es'): E
       return { id, type, height: 24 }
     case 'footer':
       return { id, type, html: '<p>{{clinic_name}}<br>{{clinic_address}}<br>{{clinic_phone}}</p>' }
+    case 'app_buttons':
+      return { id, type, align: 'center' }
   }
 }
 
@@ -262,6 +267,7 @@ export function emailDesignHasContent(design: EmailDesign): boolean {
     (b.type === 'heading' && b.text.trim()) ||
     (b.type === 'image' && b.src) ||
     (b.type === 'button' && b.text.trim()) ||
+    b.type === 'app_buttons' ||
     (b.type === 'columns' && b.columns.some((c) => words(c.html) || c.image?.src)),
   )
 }
@@ -288,6 +294,8 @@ export interface EmailRenderContext {
   prefixHtml?: string
   /** The editor's canvas: each block's row carries data-block="<id>" so a click can find it. */
   markBlocks?: boolean
+  /** 'es' or 'en': the language of the words the email adds itself (the store buttons). */
+  language?: string | null
 }
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
@@ -321,6 +329,27 @@ function button(text: string, href: string, align: Align | 'full', theme: EmailT
   const a = `<a href="${esc(href)}" target="_blank" style="display:${full ? 'block' : 'inline-block'};background:${theme.brandColor};color:${theme.buttonTextColor};font-family:${fontStack};font-size:15px;font-weight:600;line-height:20px;text-decoration:none;text-align:center;padding:12px 24px;border-radius:8px;mso-padding-alt:0;">${label}</a>`
   const vml = `<!--[if mso]><v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${esc(href)}" style="height:44px;v-text-anchor:middle;width:${vmlWidth}px;" arcsize="18%" stroke="f" fillcolor="${theme.brandColor}"><w:anchorlock/><center style="color:${theme.buttonTextColor};font-family:Arial,sans-serif;font-size:15px;font-weight:bold;">${label}</center></v:roundrect><![endif]-->`
   return `<div style="text-align:${full ? 'center' : align};">${vml}<!--[if !mso]><!-->${a}<!--<![endif]--></div>`
+}
+
+/**
+ * The two store buttons: dark rounded badges with the store's name, drawn in
+ * HTML rather than as the stores' badge images, which would have to be
+ * hosted somewhere and arrive blocked by default in most mail clients. Side
+ * by side, wrapping one under the other on a narrow phone.
+ */
+function appButtons(align: Align, fontStack: string, language?: string | null) {
+  const en = (language ?? 'es').toLowerCase().startsWith('en')
+  const badge = (href: string, small: string, big: string) =>
+    `<a href="${esc(href)}" target="_blank" style="display:inline-block;margin:4px 6px;background:#111111;color:#FFFFFF;text-decoration:none;border-radius:8px;padding:7px 16px 8px;font-family:${fontStack};text-align:left;min-width:132px;">` +
+    `<span style="display:block;font-size:10.5px;line-height:13px;color:#FFFFFF;">${esc(small)}</span>` +
+    `<span style="display:block;font-size:17px;line-height:21px;font-weight:600;color:#FFFFFF;">${esc(big)}</span></a>`
+  const ios = appStoreUrl()
+  return (
+    `<div style="text-align:${align};font-size:0;">` +
+    (ios ? badge(ios, en ? 'Download on the' : 'Descárgala en el', 'App Store') : '') +
+    badge(playStoreUrl(), en ? 'Get it on' : 'Disponible en', 'Google Play') +
+    `</div>`
+  )
 }
 
 function image(src: string, alt: string, href: string, width: number) {
@@ -374,6 +403,8 @@ function blockHtml(b: EmailBlock, theme: EmailTheme, fontStack: string, ctx: Ema
         `8px ${PAD}px`,
       )
     }
+    case 'app_buttons':
+      return row(appButtons(b.align, fontStack, ctx.language), `8px ${PAD - 6}px 12px`)
     case 'footer':
       return row(styleTextHtml(b.html, { ...theme, textColor: mix(theme.textColor, theme.contentColor, 0.65) }, fontStack).replace(/font-size:15px/g, 'font-size:12.5px'), `16px ${PAD}px 24px`)
   }

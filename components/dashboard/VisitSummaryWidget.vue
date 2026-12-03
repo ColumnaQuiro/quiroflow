@@ -134,30 +134,30 @@ function euros(cents: number) {
     <ul class="divide-y divide-line-row2 text-[13px]">
       <li class="flex items-center justify-between py-1.5">
         <span class="text-ink-700">{{ t('Visits still to come', 'Visitas por venir') }}</span>
-        <span class="font-mono text-[12.5px] text-ink-900">{{ remaining }}</span>
+        <span class="tabular-nums text-[12.5px] text-ink-900">{{ remaining }}</span>
       </li>
       <li class="flex items-center justify-between py-1.5">
         <span class="text-ink-700">{{ t('Visits booked or done', 'Visitas reservadas o hechas') }}</span>
-        <span class="font-mono text-[12.5px] text-ink-900">{{ estimated }}</span>
+        <span class="tabular-nums text-[12.5px] text-ink-900">{{ estimated }}</span>
       </li>
       <li class="flex items-center justify-between py-1.5">
         <span class="text-ink-700">{{ t('Collected', 'Cobrado') }}</span>
-        <span class="font-mono text-[12.5px] text-ink-900">{{ euros(paymentsCents) }}</span>
+        <span class="tabular-nums text-[12.5px] text-ink-900">{{ euros(paymentsCents) }}</span>
       </li>
       <li class="flex items-center justify-between py-1.5">
         <span class="text-ink-700">{{ t('Services invoiced', 'Servicios facturados') }}</span>
-        <span class="font-mono text-[12.5px] text-ink-900">{{ euros(serviceCents) }}</span>
+        <span class="tabular-nums text-[12.5px] text-ink-900">{{ euros(serviceCents) }}</span>
       </li>
       <li class="flex items-center justify-between py-1.5">
         <span class="text-ink-700">{{ t('Cancellations', 'Cancelaciones') }}</span>
-        <span class="font-mono text-[12.5px]" :class="cancellations > 0 ? 'text-danger-text' : 'text-ink-900'">{{ cancellations }}</span>
+        <span class="tabular-nums text-[12.5px]" :class="cancellations > 0 ? 'text-danger-text' : 'text-ink-900'">{{ cancellations }}</span>
       </li>
     </ul>
     <div v-if="byType.length > 0" class="mt-2 border-t border-line-row2 pt-2">
-      <p class="mb-1 text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint">{{ t('By type', 'Por tipo') }}</p>
+      <p class="mb-1 text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('By type', 'Por tipo') }}</p>
       <div v-for="bt in byType" :key="bt.name" class="flex items-center justify-between py-0.5 text-[12.5px]">
         <span class="text-ink-muted2">{{ bt.name }}</span>
-        <span class="font-mono text-ink-600">{{ bt.count }}</span>
+        <span class="tabular-nums text-ink-600">{{ bt.count }}</span>
       </div>
     </div>
   </div>

@@ -9,11 +9,11 @@ const props = defineProps<{ text: string }>()
 const lines = computed(() => parseWhatsAppText(props.text))
 
 const STYLE_CLASS: Record<WhatsAppStyle, string> = {
-  bold: 'font-bold',
+  bold: 'font-semibold',
   italic: 'italic',
   strike: 'line-through',
-  mono: 'font-mono text-[12px]',
-  code: 'rounded-[4px] bg-ink-900/[.07] px-1 font-mono text-[12px]',
+  mono: 'tabular-nums text-[12px]',
+  code: 'rounded-[4px] bg-ink-900/[.07] px-1 tabular-nums text-[12px]',
 }
 const classes = (styles: WhatsAppStyle[]) => styles.map((s) => STYLE_CLASS[s])
 </script>

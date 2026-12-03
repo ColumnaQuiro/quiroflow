@@ -1,7 +1,8 @@
+import { eventConditions } from '~/utils/audienceRules'
 import { carePlanOverdueDays } from '~/utils/carePlanOverdue'
 import { ageMatches, visitNumberMatches, type VisitNumberFilter } from '~/utils/automationTrigger'
 import { answeredAReminderAmong } from '~/server/utils/reminderAnswers'
-import { asAudienceRefs, audienceFilterMatches, needsAudienceMembership, needsVisitHistory, newestAt, noWhatsAppSentMatches, visitHistoryMatches } from '~/utils/automationAudience'
+import { asAudienceRefs, audienceFilterMatches, needsAudienceMembership, needsVisitHistory, newestAt, noWhatsAppSentMatches, visitHistoryMatches, visitTypeIdsOf } from '~/utils/automationAudience'
 // automation_rules.filters narrows a trigger down to a specific audience --
 // e.g. "only when the appointment type is Primera visita, and only the
 // first time it's ever completed for this patient" -- mirroring the
@@ -9,6 +10,8 @@ import { asAudienceRefs, audienceFilterMatches, needsAudienceMembership, needsVi
 // endpoint and the birthday cron task both need to evaluate the same way
 // before running a rule's actions.
 export interface AutomationFilters {
+  /** Conditions on the patient (utils/audienceRules.ts), answered by audience_rule_ids for this one patient. */
+  rules?: unknown
   // appointment_type_id (singular) is the legacy shape, still read from rules
   // saved before multi-select existed -- appointment_type_ids (plural) is
   // what the UI writes now. A rule matches if the appointment's type is *any*
@@ -16,6 +19,11 @@ export interface AutomationFilters {
   // to match several at once (AND) could never fire.
   appointment_type_id?: string
   appointment_type_ids?: string[]
+  // "Tipo de visita", for a group of patients, which has no appointment in
+  // scope for appointment_type_ids to be asked of: at least one completed
+  // visit of any of these types. With it, the visit-history filters below
+  // (counts and last visit) look at visits of these types only.
+  visit_type_ids?: string[]
   total_visits?: number
   no_prior_appointments?: boolean
   has_future_appointment?: boolean
@@ -162,9 +170,14 @@ export async function ruleFiltersMatch(
 
   // The visit-history filters, from one read of the patient's completed
   // visits: the count (of the chosen types, when a trigger names any -- a
-  // segment never does) and the most recent of them all.
+  // segment never does) and the most recent of them all. "Tipo de visita"
+  // (visit_type_ids) narrows that history itself, count and last visit alike;
+  // segmentAudience reads it the same way, so the count and the cron agree.
   if (needsVisitHistory(filters)) {
-    const { data: completed } = await supabase.from('appointments').select('starts_at, appointment_type_id').eq('patient_id', patientId).eq('status', 'completed')
+    const visitTypeIds = visitTypeIdsOf(filters)
+    let query = supabase.from('appointments').select('starts_at, appointment_type_id').eq('patient_id', patientId).eq('status', 'completed')
+    if (visitTypeIds) query = query.in('appointment_type_id', visitTypeIds)
+    const { data: completed } = await query
     const visits: { starts_at: string; appointment_type_id: string | null }[] = completed ?? []
     const count = typeIds ? visits.filter((v) => v.appointment_type_id && typeIds.includes(v.appointment_type_id)).length : visits.length
     const lastVisitAt = newestAt(visits.map((v) => ({ at: v.starts_at })))
@@ -269,6 +282,21 @@ export async function ruleFiltersMatch(
     if ((count ?? 0) === 0) return false
   }
 
+
+  // The conditions on the patient (the same editor and evaluator as a group
+  // send), asked last: one query whatever they say. A failed read matches
+  // nobody -- a message held back is recoverable, one sent is not.
+  const rules = eventConditions(filters.rules)
+  if (rules) {
+    const { data: who } = await supabase.from('patients').select('account_id').eq('id', patientId).maybeSingle()
+    if (!who) return false
+    const { data: hit, error } = await supabase.rpc('audience_rule_ids', { p_account: who.account_id, p_rules: rules, p_patient: patientId })
+    if (error) {
+      console.error('[automations] "only if" conditions could not be read', error.message)
+      return false
+    }
+    if (!(hit ?? []).length) return false
+  }
   return true
 }
 
@@ -319,11 +347,14 @@ async function atomFiltersMatch(supabase: any, patientId: string, filters: Autom
   const needsPatient =
     filters.age_min !== undefined || filters.age_max !== undefined || filters.has_email !== undefined || filters.has_phone !== undefined || !!filters.marketing_channels_any?.length
   if (needsPatient) {
-    const { data: p } = await supabase.from('patients').select('date_of_birth, email, phone, marketing_channels').eq('id', patientId).maybeSingle()
+    const { data: p } = await supabase.from('patients').select('date_of_birth, email, has_phone, marketing_channels').eq('id', patientId).maybeSingle()
     if (!p) return false
     if ((filters.age_min !== undefined || filters.age_max !== undefined) && !ageMatches(p.date_of_birth, filters.age_min, filters.age_max, new Date())) return false
     if (filters.has_email !== undefined && !!String(p.email ?? '').trim() !== filters.has_email) return false
-    if (filters.has_phone !== undefined && !!String(p.phone ?? '').trim() !== filters.has_phone) return false
+    // The phone lives in patient_contact_numbers; has_phone is kept from it by a
+    // trigger (0061). This used to read patients.phone, which 0007 dropped:
+    // the select failed and age, contact and consent filters never matched.
+    if (filters.has_phone !== undefined && !!p.has_phone !== filters.has_phone) return false
     if (filters.marketing_channels_any?.length && !((p.marketing_channels ?? []) as string[]).some((c) => filters.marketing_channels_any!.includes(c))) return false
   }
 

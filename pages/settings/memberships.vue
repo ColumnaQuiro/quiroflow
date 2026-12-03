@@ -167,20 +167,20 @@ const inputClass = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control
 
           <div class="grid grid-cols-2 gap-3">
             <div class="flex flex-col gap-1 rounded-card border border-line bg-surface px-[18px] py-4">
-              <span class="text-[12.5px] font-semibold text-ink-muted">{{ t('Active members', 'Miembros activos') }}</span>
+              <span class="text-[12.5px] font-normal text-ink-muted">{{ t('Active members', 'Miembros activos') }}</span>
               <UiSkeleton v-if="loading" class="mt-1 h-7 w-12 rounded-ctlSm" />
-              <strong v-else class="font-mono text-[23px] font-semibold text-ink-900" data-cy="membership-total-members">{{ totalMembers }}</strong>
+              <strong v-else class="tabular-nums text-[23px] font-semibold text-ink-900" data-cy="membership-total-members">{{ totalMembers }}</strong>
             </div>
             <div class="flex flex-col gap-1 rounded-card border border-line bg-surface px-[18px] py-4">
-              <span class="text-[12.5px] font-semibold text-ink-muted">{{ t('Recurring each month', 'Ingresos recurrentes al mes') }}</span>
+              <span class="text-[12.5px] font-normal text-ink-muted">{{ t('Recurring each month', 'Ingresos recurrentes al mes') }}</span>
               <UiSkeleton v-if="loading" class="mt-1 h-7 w-24 rounded-ctlSm" />
-              <strong v-else class="font-mono text-[23px] font-semibold text-ink-900" data-cy="membership-total-monthly">{{ formatEur(totalMonthly) }}</strong>
+              <strong v-else class="tabular-nums text-[23px] font-semibold text-ink-900" data-cy="membership-total-monthly">{{ formatEur(totalMonthly) }}</strong>
             </div>
           </div>
 
           <section aria-labelledby="h-plans" class="overflow-hidden rounded-card border border-line bg-surface">
             <div class="px-[18px] pb-3 pt-4">
-              <h2 id="h-plans" class="text-[16px] font-bold text-ink-900">{{ t(`Plans · ${plans.length}`, `Planes · ${plans.length}`) }}</h2>
+              <h2 id="h-plans" class="text-[16px] font-semibold text-ink-900">{{ t(`Plans · ${plans.length}`, `Planes · ${plans.length}`) }}</h2>
             </div>
 
             <template v-if="loading">
@@ -203,7 +203,7 @@ const inputClass = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control
                   <span class="text-[13.5px] text-ink-500" data-cy="membership-price">{{ formatEur(p.price_cents) }} / {{ periodLabel(p, t) }}</span>
                 </div>
                 <div class="flex shrink-0 flex-col items-end gap-0.5 text-right">
-                  <span class="text-[13.5px] font-semibold text-ink-700">{{ membersLabel(p.id) }}</span>
+                  <span class="text-[13.5px] font-normal text-ink-700">{{ membersLabel(p.id) }}</span>
                   <span v-if="planMembers(p.id).count > 0" class="text-[12.5px] text-ink-muted">{{ t(`${formatEur(planMonthlyCents(p))} a month`, `${formatEur(planMonthlyCents(p))} al mes`) }}</span>
                 </div>
                 <button
@@ -221,15 +221,15 @@ const inputClass = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control
             <form v-if="editing" data-cy="membership-form" class="flex flex-col gap-3.5 border-t-[1.5px] border-brand bg-surface p-[18px]" @submit.prevent="save">
               <strong class="text-[15px] text-ink-900">{{ editing === 'new' ? t('New plan', 'Nuevo plan') : t(`Editing "${editing.name}"`, `Editando "${editing.name}"`) }}</strong>
               <div class="grid grid-cols-2 gap-3 sm:grid-cols-[2fr_1fr_1fr]">
-                <label class="col-span-2 flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700 sm:col-span-1">
+                <label class="col-span-2 flex flex-col gap-1.5 text-[13px] font-normal text-ink-700 sm:col-span-1">
                   {{ t('Name', 'Nombre') }}
                   <input v-model="formName" data-cy="membership-name-input" type="text" :placeholder="t('E.g. Monthly maintenance', 'Ej. Mantenimiento mensual')" :class="inputClass" />
                 </label>
-                <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+                <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
                   {{ t('Price (€)', 'Precio (€)') }}
                   <input v-model="formPrice" data-cy="membership-price-input" type="text" inputmode="decimal" placeholder="49,00" :class="[inputClass, 'text-right']" />
                 </label>
-                <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+                <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
                   {{ t('Every', 'Cada') }}
                   <select v-model="formPeriod" data-cy="membership-period-input" :class="inputClass">
                     <option v-for="o in periodOptions" :key="o.key" :value="o.key">{{ optionLabel(o) }}</option>
@@ -250,7 +250,7 @@ const inputClass = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control
                   {{ saving ? t('Saving…', 'Guardando…') : editing === 'new' ? t('Create plan', 'Crear plan') : t('Save', 'Guardar') }}
                 </UiBtn>
               </div>
-              <p v-if="formError" class="text-[12.5px] font-semibold text-danger-text">{{ formError }}</p>
+              <p v-if="formError" class="text-[12.5px] font-normal text-danger-text">{{ formError }}</p>
             </form>
           </section>
 

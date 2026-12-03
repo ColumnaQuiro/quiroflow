@@ -48,13 +48,13 @@ const outboundParts = computed(() => {
     <OnboardingPreviewFragment>
       <div class="flex items-center gap-2.5 border-b border-line-divider px-4 py-[13px]">
         <div class="flex h-7 w-7 items-center justify-center rounded-full border border-line-control bg-surface-subtle">
-          <span class="text-[11px] font-semibold text-ink-500">LF</span>
+          <span class="text-[11px] font-normal text-ink-500">LF</span>
         </div>
         <div class="flex-1">
           <div class="text-[13.5px] font-semibold text-ink-900">Lucía Ferrer</div>
           <div class="mt-0.5 text-[11.5px] text-ink-muted">WhatsApp · +34 600 00 00 00</div>
         </div>
-        <span class="rounded-pill border border-line-control bg-surface-subtle px-2.5 py-[3px] text-[11.5px] font-semibold text-ink-muted">{{ thread.badge }}</span>
+        <span class="rounded-pill border border-line-control bg-surface-subtle px-2.5 py-[3px] text-[11.5px] font-normal text-ink-muted">{{ thread.badge }}</span>
       </div>
 
       <div class="flex flex-col gap-3 p-4">
@@ -81,7 +81,7 @@ const outboundParts = computed(() => {
           <svg viewBox="0 0 12 12" fill="none" aria-hidden="true" class="h-3.5 w-3.5 shrink-0 text-success-text">
             <path d="M2.4 6.3L4.8 8.7L9.6 3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
           </svg>
-          <span class="text-[12.5px] font-semibold text-success-text">{{ thread.confirmed }}</span>
+          <span class="text-[12.5px] font-normal text-success-text">{{ thread.confirmed }}</span>
           <span class="text-[12.5px] text-ink-muted">{{ thread.confirmedDetail }}</span>
         </div>
 

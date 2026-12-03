@@ -23,7 +23,7 @@ const { formatLongDate } = useDates()
     <h2 class="text-[16px] font-semibold text-ink-900">{{ t('Your last payment failed', 'Tu último pago fue rechazado') }}</h2>
     <p class="mt-2 text-[13px] leading-[1.55] text-ink-700">
       <template v-if="amountCents !== null && attemptedOn">
-        {{ t('We tried to charge', 'Intentamos cobrar') }} <strong class="font-mono font-semibold">{{ formatEur(amountCents) }}</strong>
+        {{ t('We tried to charge', 'Intentamos cobrar') }} <strong class="tabular-nums font-semibold">{{ formatEur(amountCents) }}</strong>
         {{ t('on', 'el') }} {{ formatLongDate(attemptedOn) }}<template v-if="card">&nbsp;{{ t('to', 'a la') }} <span class="capitalize">{{ card.brand }}</span><template v-if="card.last4"> ·· {{ card.last4 }}</template></template>.
       </template>
       <template v-if="declineReason">{{ declineReason }}</template>
@@ -32,7 +32,7 @@ const { formatLongDate } = useDates()
     <!-- Nested and neutral: the consequences matter, but they are not another
          alarm. The reassurance is the most important sentence on the page. -->
     <div class="mt-3.5 rounded-ctl border border-line bg-surface px-3.5 py-3">
-      <p class="text-[12.5px] font-semibold text-ink-900">{{ t(`What happens if it isn't paid`, 'Qué pasa si no se paga') }}</p>
+      <p class="text-[12.5px] font-normal text-ink-900">{{ t(`What happens if it isn't paid`, 'Qué pasa si no se paga') }}</p>
       <p class="mt-1.5 text-[12.5px] leading-[1.55] text-ink-muted">
         <template v-if="nextAttemptAt">
           {{ t('We try again on', 'Lo volvemos a intentar el') }} {{ formatLongDate(nextAttemptAt) }}.
@@ -63,7 +63,7 @@ const { formatLongDate } = useDates()
     <div class="mt-3.5 flex flex-col gap-2.5 lg:flex-row lg:items-center">
       <button
         type="button"
-        class="flex h-9 touch:h-11 items-center justify-center gap-1.5 rounded-ctl bg-danger-text px-3.5 text-[13.5px] font-semibold text-danger-on outline-none focus-visible:shadow-focusDanger lg:h-[34px]"
+        class="flex h-9 touch:h-11 items-center justify-center gap-1.5 rounded-ctl bg-danger-text px-3.5 text-[13.5px] font-normal text-danger-on outline-none focus-visible:shadow-focusDanger lg:h-[34px]"
         @click="$emit('updateCard')"
       >
         {{ t('Update card in Stripe', 'Actualizar tarjeta en Stripe') }}
@@ -77,7 +77,7 @@ const { formatLongDate } = useDates()
         :href="invoiceUrl"
         target="_blank"
         rel="noopener noreferrer"
-        class="flex h-9 touch:h-11 items-center justify-center rounded-ctl px-3.5 text-[13.5px] font-semibold text-ink-700 outline-none hover:bg-surface focus-visible:shadow-focus lg:h-[34px]"
+        class="flex h-9 touch:h-11 items-center justify-center rounded-ctl px-3.5 text-[13.5px] font-normal text-ink-700 outline-none hover:bg-surface focus-visible:shadow-focus lg:h-[34px]"
       >
         {{ t('View the failed invoice', 'Ver la factura rechazada') }}
       </a>

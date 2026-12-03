@@ -3,22 +3,38 @@
 // (components/CashShiftModal.vue), with its reads and writes, gated as the web
 // gates it (payments_allocate). What was charged and collected this shift by
 // method, money that settled something without coming in, finished visits
-// with nothing charged, the drawer (cash payments + cash in - cash out),
-// cash in/out movements, and closing the shift with a note.
+// still unprocessed, today's cash (cash payments + cash in - cash out, no
+// opening float), cash in/out movements, and closing the shift with a note.
+//
+// The close follows the clinic's rules (calendar gear > De la clínica):
+// refused while a visit of the day is unprocessed, and asking for the cash
+// counted when the clinic counts it -- the same rules and the same helpers as
+// the web (utils/cashClose).
 //
 // The shift is a daily boundary, as on the web: one left open from an
 // earlier day closes itself at the rollover, and if none is open, one opens
 // stamped at the start of today. "Today" is the clinic's day here, in its
 // time zone (the web uses the browser's).
+//
+// With ?day=YYYY-MM-DD (a day before today) it is that day's close, made late
+// -- the web's useCashClose with a `day`: that day's rows only, nothing opened
+// or rolled over, no cash in/out (a movement is stamped now and would land in
+// today), and closing writes late_closed_at/late_closed_by with the count and
+// the note (20261130181418_cash_shift_late_close.sql). A day nobody opened
+// the cash on gets its shift inserted, already closed. Once closed, the same
+// day or late, it only reads. Today's screen points at a recent day left
+// unclosed (utils/calendarList listDayCloseState's rule).
 import { formatEur } from '../../utils/billing'
 import { isReceipt } from '../../utils/paymentReceipts'
+import { cashDifferenceCents, expectedCashCents, parseCountedCents, unpaidForClose, unprocessedForClose } from '../../utils/cashClose'
 
 definePageMeta({ layout: 'practitioner' })
 
 const user = useSupabaseUser()
 watch(user, (u) => { if (!u) navigateTo('/login') }, { immediate: true })
 
-interface Shift { id: string; opened_at: string; note: string | null; opening_float_cents: number }
+interface Shift { id: string; opened_at: string; opened_by: string | null; note: string | null; closed_at: string | null; late_closed_at: string | null }
+const SHIFT_COLUMNS = 'id, opened_at, opened_by, note, closed_at, late_closed_at'
 interface Movement { id: string; type: 'cash_in' | 'cash_out'; amount_cents: number; note: string | null; created_at: string }
 
 const supabase = useSupabaseClient()
@@ -27,6 +43,10 @@ const router = useRouter()
 const { context, loading: contextLoading, can } = usePractitionerContext()
 const allowed = computed(() => can('payments_allocate'))
 const tz = computed(() => context.value?.timeZone ?? DEFAULT_CLINIC_TIMEZONE)
+// The clinic's close rules (calendar gear > De la clínica), and how each visit
+// was paid -- read before load() below runs, on mount.
+const { fetchVisitPayments } = useVisitPayments()
+const clinicSettings = useCalendarClinicSettings(computed(() => context.value?.accountId ?? null))
 
 const loading = ref(true)
 const loadError = ref('')
@@ -37,6 +57,11 @@ const settledWithoutMoney = ref<{ method: string; cents: number }[]>([])
 const cashPaymentsCents = ref(0)
 const movements = ref<Movement[]>([])
 const unprocessed = ref<{ appointmentId: string; patientId: string; name: string; startsAt: string }[]>([])
+const unpaid = ref<{ appointmentId: string; patientId: string; name: string; startsAt: string }[]>([])
+// Who opened the shift, for the header (design E4), and the bono sessions
+// drawn today: visits paid with no money coming in.
+const openedByName = ref<string | null>(null)
+const bonoSessions = ref(0)
 
 const METHOD_LABEL = computed<Record<string, string>>(() => ({
   card: t('Card', 'Tarjeta'),
@@ -50,13 +75,51 @@ const METHOD_LABEL = computed<Record<string, string>>(() => ({
 
 const todayKey = () => clinicDateOf(new Date(), tz.value)
 const isToday = (iso: string) => clinicDateOf(new Date(iso), tz.value) === todayKey()
+/** The calendar date before `key`, as YYYY-MM-DD. */
+function dayBefore(key: string) {
+  const [y, m, d] = key.split('-').map(Number)
+  return new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10)
+}
+const dayStartIso = (key: string) => startOfLocalDate(key, tz.value).toISOString()
+const dayEndIso = (key: string) => startOfLocalDate(nextDate(key), tz.value).toISOString()
+
+/** The past day this close is for (?day=), or null for today's shift. */
+const route = useRoute()
+const pastKey = computed(() => {
+  const q = route.query.day
+  return typeof q === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(q) && q < todayKey() ? q : null
+})
+/** A past day already closed, the same day or afterwards: nothing left but to read it. */
+const pastClosed = computed(() => {
+  const s = shift.value
+  if (!pastKey.value || !s) return null
+  if (s.late_closed_at) return { at: s.late_closed_at, late: true }
+  if (s.closed_at && new Date(s.closed_at) < new Date(dayEndIso(pastKey.value))) return { at: s.closed_at, late: false }
+  return null
+})
 
 async function loadOpenShift() {
   const { data, error } = await supabase
     .from('cash_shifts')
-    .select('id, opened_at, note, opening_float_cents')
+    .select(SHIFT_COLUMNS)
     .eq('account_id', context.value!.accountId)
     .is('closed_at', null)
+    .order('opened_at', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+  if (error) throw error
+  shift.value = data as Shift | null
+}
+
+// A past day: its last shift, open or not. None when nobody opened the cash
+// that day.
+async function loadDayShift(key: string) {
+  const { data, error } = await supabase
+    .from('cash_shifts')
+    .select(SHIFT_COLUMNS)
+    .eq('account_id', context.value!.accountId)
+    .gte('opened_at', dayStartIso(key))
+    .lt('opened_at', dayEndIso(key))
     .order('opened_at', { ascending: false })
     .limit(1)
     .maybeSingle()
@@ -69,7 +132,9 @@ async function ensureTodayShift() {
   if (shift.value && !isToday(shift.value.opened_at)) {
     await supabase
       .from('cash_shifts')
-      .update({ closed_at: new Date().toISOString(), closed_by: me, note: shift.value.note ?? 'Auto-closed at day rollover' } as never)
+      // Ended, not closed: nobody counted it, so nobody is named as having
+      // closed it. The day can still be closed late (?day=).
+      .update({ closed_at: new Date().toISOString(), closed_by: null, note: shift.value.note ?? 'Auto-closed at day rollover' } as never)
       .eq('id', shift.value.id)
     shift.value = null
   }
@@ -85,28 +150,51 @@ let run = 0
 async function load() {
   if (!context.value || !allowed.value) return
   const mine = ++run
+  const past = pastKey.value
   loading.value = true
   loadError.value = ''
   try {
-    await loadOpenShift()
-    await ensureTodayShift()
+    if (past) {
+      await loadDayShift(past)
+    } else {
+      await loadOpenShift()
+      await ensureTodayShift()
+    }
   } catch {
-    loadError.value = t('Could not open today’s shift.', 'No se ha podido abrir el turno de hoy.')
+    loadError.value = past ? t('Could not load that day.', 'No se ha podido cargar ese día.') : t('Could not open today’s shift.', 'No se ha podido abrir el turno de hoy.')
     loading.value = false
     return
   }
-  if (mine !== run || !shift.value) {
+  if (mine !== run || (!past && !shift.value)) {
     loading.value = false
     return
   }
+  if (!past) void loadUnclosedDays(mine)
   const accountId = context.value.accountId
-  const openedAt = shift.value.opened_at
-  const [inv, pays, appts, moves] = await Promise.all([
+  // The window read: today's shift from its opening on; a past day, that
+  // whole day and nothing after it.
+  const openedAt = past ? dayStartIso(past) : shift.value!.opened_at
+  const until = past ? dayEndIso(past) : '9999-12-31T00:00:00Z'
+  const nowIso = new Date().toISOString()
+  const endedBy = past && new Date(until) < new Date() ? until : nowIso
+  const openedBy = shift.value?.opened_by ?? null
+  const [inv, pays, appts, moves, sessions, opener] = await Promise.all([
     // A void receipt charges nobody anything.
-    supabase.from('invoices').select('total_cents').eq('account_id', accountId).neq('status', 'void').gte('created_at', openedAt),
-    supabase.from('payments').select('amount_cents, method').eq('account_id', accountId).gte('paid_at', openedAt),
-    supabase.from('appointments').select('id, starts_at, patient_id, patients(first_name, last_name)').eq('account_id', accountId).eq('status', 'completed').gte('starts_at', openedAt),
-    supabase.from('cash_movements').select('id, type, amount_cents, note, created_at').eq('account_id', accountId).gte('created_at', openedAt).order('created_at', { ascending: false }),
+    supabase.from('invoices').select('total_cents').eq('account_id', accountId).neq('status', 'void').gte('created_at', openedAt).lt('created_at', until),
+    supabase.from('payments').select('amount_cents, method').eq('account_id', accountId).gte('paid_at', openedAt).lt('paid_at', until),
+    // Every visit of the shift that has ended: one nobody touched is the
+    // likeliest to be forgotten (utils/cashClose).
+    supabase
+      .from('appointments')
+      .select('id, starts_at, ends_at, status, class_session_id, deleted_at, patient_id, patients(first_name, last_name)')
+      .eq('account_id', accountId)
+      .in('status', ['booked', 'completed'])
+      .is('deleted_at', null)
+      .gte('starts_at', openedAt)
+      .lte('ends_at', endedBy),
+    supabase.from('cash_movements').select('id, type, amount_cents, note, created_at').eq('account_id', accountId).gte('created_at', openedAt).lt('created_at', until).order('created_at', { ascending: false }),
+    supabase.from('package_sessions').select('id', { count: 'exact', head: true }).eq('account_id', accountId).gte('used_at', openedAt).lt('used_at', until),
+    openedBy ? supabase.from('team_members').select('full_name').eq('id', openedBy).maybeSingle() : Promise.resolve({ data: null, error: null }),
   ])
   if (mine !== run) return
   if (inv.error || pays.error || appts.error || moves.error) {
@@ -124,62 +212,137 @@ async function load() {
   settledWithoutMoney.value = byMethod.filter((m) => !isReceipt(m.method))
   cashPaymentsCents.value = totals.get('cash') ?? 0
   movements.value = (moves.data as Movement[]) ?? []
+  bonoSessions.value = sessions.error ? 0 : (sessions.count ?? 0)
+  openedByName.value = (opener.data as { full_name: string } | null)?.full_name ?? null
 
-  // Finished visits with no standing charge: the one that stands decides
-  // (paid over open, either over void), as on the web.
-  const done = (appts.data as unknown as { id: string; starts_at: string; patient_id: string; patients: { first_name: string; last_name: string | null } | null }[]) ?? []
-  const byAppt = new Map<string, string>()
-  if (done.length) {
-    const { data: apptInvoices } = await supabase.from('invoices').select('appointment_id, status').in('appointment_id', done.map((a) => a.id))
-    const weight = (s: string) => (s === 'paid' ? 2 : s === 'void' ? 0 : 1)
-    for (const i of (apptInvoices as { appointment_id: string | null; status: string }[]) ?? []) {
-      if (!i.appointment_id) continue
-      const seen = byAppt.get(i.appointment_id)
-      if (!seen || weight(i.status) > weight(seen)) byAppt.set(i.appointment_id, i.status)
-    }
+  // Still to process: ended, not a no-show, and not completed with its charge
+  // recorded (a bono session or a receipt that stands) -- the calendar's rule.
+  const ended = (appts.data as unknown as { id: string; starts_at: string; ends_at: string; status: string; class_session_id: string | null; deleted_at: string | null; patient_id: string; patients: { first_name: string; last_name: string | null } | null }[]) ?? []
+  let visitPayments: Awaited<ReturnType<typeof fetchVisitPayments>> = {}
+  try {
+    visitPayments = await fetchVisitPayments(ended.map((a) => a.id))
+  } catch {
+    // Unreadable: every ended visit shows as still to process -- better to
+    // look again than to close over a forgotten one.
   }
+  await clinicSettings.ensure()
   if (mine !== run) return
-  unprocessed.value = done
-    .filter((a) => {
-      const s = byAppt.get(a.id)
-      return !s || (s !== 'paid' && s !== 'void')
-    })
+  const pending = new Set(unprocessedForClose(ended, visitPayments))
+  // Charged and still owed: listed, as the close always listed them, but
+  // they do not hold it -- the money is the patient's balance now.
+  const owed = new Set(unpaidForClose(ended, visitPayments))
+  unpaid.value = ended
+    .filter((a) => owed.has(a.id))
+    .map((a) => ({ appointmentId: a.id, patientId: a.patient_id, name: a.patients ? `${a.patients.first_name} ${a.patients.last_name ?? ''}`.trim() : t('Unknown patient', 'Paciente desconocido'), startsAt: a.starts_at }))
+    .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
+  unprocessed.value = ended
+    .filter((a) => pending.has(a.id))
     .map((a) => ({ appointmentId: a.id, patientId: a.patient_id, name: a.patients ? `${a.patients.first_name} ${a.patients.last_name ?? ''}`.trim() : t('Unknown patient', 'Paciente desconocido'), startsAt: a.starts_at }))
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
   loading.value = false
 }
-watch([() => context.value?.accountId, allowed], load, { immediate: true })
+// Kept on the same page instance between /cash and /cash?day=: a new day is a
+// fresh screen, with nothing typed carried over.
+watch(pastKey, () => {
+  closed.value = false
+  countedInput.value = ''
+  closeNote.value = ''
+  error.value = ''
+  movementsOpen.value = false
+  unclosedDays.value = []
+})
+watch([() => context.value?.accountId, allowed, pastKey], load, { immediate: true })
+
+// -- Days left unclosed ------------------------------------------------------------
+// The last seven days before today, each unclosed by listDayCloseState's rule:
+// its last shift neither closed that same day nor closed late afterwards, or
+// no shift at all on a day that had visits. Kept cheap: one read of the
+// week's shifts, and a head count of visits only for the days with no shift.
+// Never fatal: unreadable, the card just does not show.
+const unclosedDays = ref<string[]>([])
+async function loadUnclosedDays(mine: number) {
+  if (!context.value) return
+  const accountId = context.value.accountId
+  const today = todayKey()
+  const keys: string[] = []
+  for (let k = dayBefore(today); keys.length < 7; k = dayBefore(k)) keys.push(k)
+  const { data, error: e } = await supabase
+    .from('cash_shifts')
+    .select('opened_at, closed_at, late_closed_at')
+    .eq('account_id', accountId)
+    .gte('opened_at', dayStartIso(keys[keys.length - 1]!))
+    .lt('opened_at', dayStartIso(today))
+  if (e || mine !== run) return
+  const byDay = new Map<string, { opened_at: string; closed_at: string | null; late_closed_at: string | null }[]>()
+  for (const s of (data as { opened_at: string; closed_at: string | null; late_closed_at: string | null }[]) ?? []) {
+    const k = clinicDateOf(new Date(s.opened_at), tz.value)
+    ;(byDay.get(k) ?? byDay.set(k, []).get(k)!).push(s)
+  }
+  const quiet = keys.filter((k) => !byDay.has(k))
+  const counts = await Promise.all(
+    quiet.map((k) =>
+      supabase
+        .from('appointments')
+        .select('id', { count: 'exact', head: true })
+        .eq('account_id', accountId)
+        .neq('status', 'cancelled')
+        .is('deleted_at', null)
+        .gte('starts_at', dayStartIso(k))
+        .lt('starts_at', dayEndIso(k)),
+    ),
+  )
+  if (mine !== run) return
+  const hadVisits = new Set(quiet.filter((_, i) => !counts[i]!.error && (counts[i]!.count ?? 0) > 0))
+  unclosedDays.value = keys.filter((k) => {
+    const ofDay = byDay.get(k)
+    if (!ofDay) return hadVisits.has(k)
+    const sorted = [...ofDay].sort((a, b) => new Date(a.opened_at).getTime() - new Date(b.opened_at).getTime())
+    const last = sorted[sorted.length - 1]!
+    const closedSameDay = !!last.closed_at && clinicDateOf(new Date(last.closed_at), tz.value) === k
+    return !closedSameDay && !ofDay.some((s) => s.late_closed_at)
+  })
+}
+/** "miércoles 26", on the clinic's calendar. */
+function dayLabel(key: string) {
+  return startOfLocalDate(key, tz.value).toLocaleDateString(locale.value, { weekday: 'long', day: 'numeric', timeZone: tz.value })
+}
+function weekdayOf(key: string) {
+  return startOfLocalDate(key, tz.value).toLocaleDateString(locale.value, { weekday: 'long', timeZone: tz.value })
+}
+function openDay(key: string) {
+  navigateTo({ path: '/cash', query: { day: key } })
+}
 
 const movementsIn = computed(() => movements.value.filter((m) => m.type === 'cash_in').reduce((s, m) => s + m.amount_cents, 0))
 const movementsOut = computed(() => movements.value.filter((m) => m.type === 'cash_out').reduce((s, m) => s + m.amount_cents, 0))
-// The change the drawer started with: carried from the last shift by the
-// database (cash_shift_carry_float), corrected here when it differs.
-const floatCents = computed(() => shift.value?.opening_float_cents ?? 0)
-const expectedInDrawer = computed(() => floatCents.value + cashPaymentsCents.value + movementsIn.value - movementsOut.value)
-
-const editingFloat = ref(false)
-const floatInput = ref('')
-const savingFloat = ref(false)
-function editFloat() {
-  floatInput.value = (floatCents.value / 100).toFixed(2)
-  editingFloat.value = true
-}
-async function saveFloat() {
-  if (!shift.value || savingFloat.value) return
-  const cents = Math.round((parseFloat(floatInput.value.replace(',', '.')) || 0) * 100)
-  if (cents < 0) return
-  savingFloat.value = true
-  const { error: e } = await supabase.from('cash_shifts').update({ opening_float_cents: cents } as never).eq('id', shift.value.id)
-  savingFloat.value = false
-  if (e) {
-    error.value = e.message
-    return
-  }
-  shift.value = { ...shift.value, opening_float_cents: cents }
-  editingFloat.value = false
-}
+// Only today's cash: what came in by cash payments, put in and taken out. The
+// change already in the drawer is neither asked for nor counted -- nobody
+// knows reliably how much was there.
+const expectedToday = computed(() => expectedCashCents(cashPaymentsCents.value, movementsIn.value, movementsOut.value))
+const countCash = computed(() => clinicSettings.settings.value.countCash)
+const blockedByUnprocessed = computed(() => clinicSettings.settings.value.requiresProcessed && unprocessed.value.length > 0)
+const countedInput = ref('')
+const countedCents = computed(() => parseCountedCents(countedInput.value))
+const differenceCents = computed(() => cashDifferenceCents(countedCents.value, expectedToday.value))
 const totalCollected = computed(() => paidByMethod.value.reduce((s, m) => s + m.cents, 0))
 const hhmm = (iso: string) => clinicTimeLabel(new Date(iso), tz.value)
+const locale = computed(() => t('en-GB', 'es-ES'))
+const headerTitle = computed(() => (pastKey.value ? `${t('Closing the cash', 'Cierre de caja')} · ${dayLabel(pastKey.value)}` : t('Closing the cash', 'Cierre de caja')))
+/** "jue 09:10", for "Cerrado tarde · jue 09:10". */
+function whenLabel(iso: string) {
+  return `${new Date(iso).toLocaleDateString(locale.value, { weekday: 'short', timeZone: tz.value }).replace('.', '')} ${hhmm(iso)}`
+}
+const headerSub = computed(() => {
+  if (!shift.value || pastKey.value) return undefined
+  const d = new Date(shift.value.opened_at).toLocaleDateString(locale.value, { weekday: 'long', day: 'numeric', month: 'short', timeZone: tz.value }).replace('.', '')
+  return [d.charAt(0).toUpperCase() + d.slice(1), t(`open ${hhmm(shift.value.opened_at)}`, `abierta ${hhmm(shift.value.opened_at)}`), openedByName.value].filter(Boolean).join(' · ')
+})
+// "Procesarlas ahora": today's unprocessed visits on the agenda, where each is
+// processed from the list (design E2).
+function processNow() {
+  navigateTo({ path: '/calendar', query: { filter: 'unprocessed', w: String(Date.now()) } })
+}
+const movementsOpen = ref(false)
 
 // -- Cash in / out ------------------------------------------------------------
 const type = ref<'cash_in' | 'cash_out'>('cash_in')
@@ -190,6 +353,8 @@ const error = ref('')
 async function addMovement() {
   if (saving.value || !context.value) return
   error.value = ''
+  // Today's drawer only: a movement is stamped now, so it would land in today.
+  if (pastKey.value) return
   const cents = Math.round((parseFloat(String(amount.value).replace(',', '.')) || 0) * 100)
   if (cents <= 0) {
     error.value = t('Enter an amount.', 'Introduce un importe.')
@@ -219,11 +384,22 @@ const closeNote = ref('')
 const closing = ref(false)
 const closed = ref(false)
 async function closeShift() {
+  if (pastKey.value) return closeDayLate(pastKey.value)
   if (!shift.value || !context.value || closing.value) return
+  if (blockedByUnprocessed.value) return
+  if (countCash.value && countedCents.value === null) {
+    error.value = t('Type the cash you counted first.', 'Escribe primero el efectivo que has contado.')
+    return
+  }
   closing.value = true
   const { error: e } = await supabase
     .from('cash_shifts')
-    .update({ closed_at: new Date().toISOString(), closed_by: context.value.teamMemberId, note: closeNote.value.trim() || null } as never)
+    .update({
+      closed_at: new Date().toISOString(),
+      closed_by: context.value.teamMemberId,
+      note: closeNote.value.trim() || null,
+      ...(countCash.value ? { counted_cash_cents: countedCents.value, expected_cash_cents: expectedToday.value } : {}),
+    } as never)
     .eq('id', shift.value.id)
   closing.value = false
   if (e) {
@@ -234,94 +410,205 @@ async function closeShift() {
   closed.value = true
   shift.value = null
 }
-const row = 'flex items-center justify-between gap-3 text-[14px]'
+
+// A past day, closed now: the same refusals as a close on the day, then the
+// count and note on that day's shift -- or on a shift inserted for it, when
+// nobody opened the cash that day. Read again afterwards, so the screen turns
+// to "Cerrado tarde".
+async function closeDayLate(key: string) {
+  if (!context.value || closing.value || pastClosed.value) return
+  error.value = ''
+  if (blockedByUnprocessed.value) return
+  if (countCash.value && countedCents.value === null) {
+    error.value = t('Type the cash you counted first.', 'Escribe primero el efectivo que has contado.')
+    return
+  }
+  closing.value = true
+  const me = context.value.teamMemberId
+  const now = new Date().toISOString()
+  const values = {
+    late_closed_at: now,
+    late_closed_by: me,
+    note: closeNote.value.trim() || null,
+    ...(countCash.value ? { counted_cash_cents: countedCents.value, expected_cash_cents: expectedToday.value } : {}),
+  }
+  const s = shift.value
+  // A shift still open from that day (nobody has opened the cash since) is
+  // ended now too, so today's can open.
+  const { error: e } = s
+    ? await supabase.from('cash_shifts').update({ ...values, ...(s.closed_at ? {} : { closed_at: now, closed_by: me }) } as never).eq('id', s.id)
+    : await supabase.from('cash_shifts').insert({ account_id: context.value.accountId, opened_by: me, opened_at: dayStartIso(key), closed_at: now, closed_by: me, ...values } as never)
+  closing.value = false
+  if (e) {
+    error.value = e.message
+    return
+  }
+  closeNote.value = ''
+  countedInput.value = ''
+  await load()
+}
 </script>
 
 <template>
   <div class="flex h-full min-h-0 flex-col bg-surface-page" data-cy="cash">
-    <AppPageHeader :title="t('Cash shift', 'Caja')" back @back="router.back()" />
+    <AppPageHeader :title="headerTitle" :sub="closed ? undefined : headerSub" back @back="router.back()" />
 
     <p v-if="!contextLoading && !allowed" class="m-4 rounded-card border border-line bg-surface px-3.5 py-3 text-[13.5px] text-ink-muted">{{ t('Your role does not take payments.', 'Tu rol no registra cobros.') }}</p>
-    <div v-else class="min-h-0 flex-1 overflow-y-auto px-3 py-3 md:px-5" style="padding-bottom: max(env(safe-area-inset-bottom), 1rem)">
-      <div class="mx-auto flex max-w-[640px] flex-col gap-2.5">
-        <AppSkeletonList v-if="contextLoading || loading" :rows="4" />
-        <p v-else-if="loadError" class="rounded-card border border-danger-border bg-danger-bg px-3.5 py-3 text-[13.5px] text-danger-text">
-          {{ loadError }} <button type="button" class="ml-1 font-semibold underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
-        </p>
-        <div v-else-if="closed" class="mt-8 flex flex-col items-center px-6 text-center" data-cy="cash-closed">
-          <p class="text-[16px] font-semibold text-ink-900">{{ t('Shift closed.', 'Turno cerrado.') }}</p>
-          <p class="mt-1 text-[13px] text-ink-muted">{{ t('A new one opens itself the next time anyone looks.', 'Se abre uno nuevo la próxima vez que alguien entre.') }}</p>
-        </div>
-        <template v-else-if="shift">
-          <p class="px-1 text-[12.5px] leading-snug text-ink-muted">
-            {{ t(`Today’s shift, open since ${hhmm(shift.opened_at)}. It closes itself overnight; close it now only to leave a note.`, `Turno de hoy, abierto desde las ${hhmm(shift.opened_at)}. Se cierra solo por la noche; ciérralo ahora solo si quieres dejar una nota.`) }}
+    <template v-else>
+      <div class="min-h-0 flex-1 overflow-y-auto px-3 py-3 md:px-5">
+        <div class="mx-auto flex max-w-[640px] flex-col gap-3">
+          <AppSkeletonList v-if="contextLoading || loading" :rows="4" />
+          <p v-else-if="loadError" class="rounded-card border border-danger-border bg-danger-bg px-3.5 py-3 text-[13.5px] text-danger-text">
+            {{ loadError }} <button type="button" class="ml-1 min-h-11 font-normal underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
           </p>
-
-          <section class="rounded-card border border-line bg-surface px-3.5 py-3 shadow-card" data-cy="cash-totals">
-            <div :class="row" class="text-ink-muted"><span>{{ t('Charged this shift', 'Cargado en este turno') }}</span><span class="tabular-nums">{{ formatEur(invoicedCents) }}</span></div>
-            <div :class="row" class="mt-1.5 border-t border-line-row pt-1.5 font-semibold text-ink-900"><span>{{ t('Total collected', 'Total cobrado') }}</span><span class="tabular-nums" data-cy="cash-collected">{{ formatEur(totalCollected) }}</span></div>
-            <div v-for="m in paidByMethod" :key="m.method" :class="row" class="mt-1 text-[13px] text-ink-muted"><span>{{ METHOD_LABEL[m.method] ?? m.method }}</span><span class="tabular-nums">{{ formatEur(m.cents) }}</span></div>
-            <template v-if="settledWithoutMoney.length">
-              <p class="mt-2 border-t border-line-row pt-2 text-[12px] text-ink-faint">{{ t('Settled without money coming in (not in the total):', 'Saldado sin entrada de dinero (no incluido en el total):') }}</p>
-              <div v-for="m in settledWithoutMoney" :key="m.method" :class="row" class="text-[12.5px] text-ink-faint"><span>{{ METHOD_LABEL[m.method] ?? m.method }}</span><span class="tabular-nums">{{ formatEur(m.cents) }}</span></div>
-            </template>
-          </section>
-
-          <section v-if="unprocessed.length" class="rounded-card border border-warning-border bg-warning-bg px-3.5 py-3" data-cy="cash-unprocessed">
-            <p class="text-[13px] font-semibold text-warning-text">{{ unprocessed.length === 1 ? t('1 finished visit with nothing charged', '1 visita terminada sin cobrar') : t(`${unprocessed.length} finished visits with nothing charged`, `${unprocessed.length} visitas terminadas sin cobrar`) }}</p>
-            <NuxtLink v-for="a in unprocessed" :key="a.appointmentId" :to="`/calendar/${a.appointmentId}`" class="mt-1 flex min-h-9 items-center justify-between gap-2 text-[13.5px] text-warning-text underline-offset-2">
-              <span class="truncate">{{ hhmm(a.startsAt) }} · {{ a.name }}</span>
-              <AppChevron :size="12" />
-            </NuxtLink>
-          </section>
-
-          <section class="rounded-card border border-line bg-surface px-3.5 py-3 shadow-card" data-cy="cash-drawer">
-            <p class="text-[11px] font-semibold uppercase tracking-[.05em] text-ink-muted">{{ t('Cash drawer', 'Caja registradora') }}</p>
-            <form v-if="editingFloat" :class="row" class="mt-1.5 text-ink-muted" @submit.prevent="saveFloat">
-              <span class="flex-1">{{ t('Change at the start', 'Cambio inicial') }}</span>
-              <input v-model="floatInput" type="text" inputmode="decimal" class="h-9 w-24 rounded-ctl border border-line-control bg-surface px-2 text-right text-[15px] text-ink-900 focus:border-brand focus:outline-none" data-cy="cash-float-input" />
-              <button type="submit" :disabled="savingFloat" class="h-9 rounded-ctl bg-brand px-3 text-[13px] font-semibold text-brand-on disabled:opacity-50" data-cy="cash-float-save">{{ t('Save', 'Guardar') }}</button>
-            </form>
-            <div v-else :class="row" class="mt-1.5 text-ink-muted">
-              <button type="button" class="text-left" data-cy="cash-float-edit" @click="editFloat">{{ t('Change at the start', 'Cambio inicial') }} <span class="text-[12px] font-semibold text-brand">{{ t('Edit', 'Editar') }}</span></button>
-              <span class="tabular-nums" data-cy="cash-float">{{ formatEur(floatCents) }}</span>
+          <div v-else-if="closed" class="mt-8 flex flex-col items-center px-6 text-center" data-cy="cash-closed">
+            <p class="text-[16px] font-semibold text-ink-900">{{ t('Cash closed.', 'Caja cerrada.') }}</p>
+            <p class="mt-1 text-[13px] text-ink-muted">{{ t('A new shift opens itself the next time anyone looks.', 'Se abre un turno nuevo la próxima vez que alguien entre.') }}</p>
+          </div>
+          <template v-else-if="shift || pastKey">
+            <!-- A past day: whether it was closed, and how -->
+            <div v-if="pastKey" class="flex flex-col gap-1.5 px-1" data-cy="cash-past-state">
+              <span
+                class="self-start rounded-pill border px-2.5 py-0.5 text-[12px] font-normal"
+                :class="pastClosed ? 'border-success-border bg-success-bg text-success-text' : 'border-warning-border bg-warning-bg text-warning-text'"
+                :data-cy="pastClosed ? 'cash-past-closed' : 'cash-past-unclosed'"
+              >
+                {{ pastClosed ? (pastClosed.late ? `${t('Closed late', 'Cerrado tarde')} · ${whenLabel(pastClosed.at)}` : `${t('Closed', 'Cerrado')} ${hhmm(pastClosed.at)}`) : t('Not closed', 'Sin cerrar') }}
+              </span>
+              <p v-if="!pastClosed" class="text-[13px] text-ink-muted">
+                {{ shift ? t('Nobody closed it that day. Close it now with its count.', 'Nadie lo cerró ese día. Ciérralo ahora con su recuento.') : t('Nobody opened the cash that day. Close it now with its count.', 'Nadie abrió la caja ese día. Ciérralo ahora con su recuento.') }}
+              </p>
+              <p v-else-if="shift?.note" class="text-[13px] text-ink-muted">{{ shift.note }}</p>
             </div>
-            <div :class="row" class="text-ink-muted"><span>{{ t('Cash payments', 'Pagos en efectivo') }}</span><span class="tabular-nums">{{ formatEur(cashPaymentsCents) }}</span></div>
-            <div :class="row" class="text-ink-muted"><span>{{ t('Cash in', 'Entradas') }}</span><span class="tabular-nums">{{ formatEur(movementsIn) }}</span></div>
-            <div :class="row" class="text-ink-muted"><span>{{ t('Cash out', 'Salidas') }}</span><span class="tabular-nums">-{{ formatEur(movementsOut) }}</span></div>
-            <div :class="row" class="mt-1.5 border-t border-line-row pt-1.5 text-[15px] font-semibold text-ink-900"><span>{{ t('Expected in drawer', 'Esperado en caja') }}</span><span class="tabular-nums" data-cy="cash-expected">{{ formatEur(expectedInDrawer) }}</span></div>
 
-            <form class="mt-3 flex flex-col gap-2 border-t border-line-row pt-3" @submit.prevent="addMovement">
-              <div role="tablist" class="grid grid-cols-2 gap-1 rounded-ctl bg-chip-bg p-[3px]">
-                <button v-for="k in (['cash_in', 'cash_out'] as const)" :key="k" type="button" role="tab" :aria-selected="type === k" class="h-8 rounded-ctlSm text-[13px] font-semibold" :class="type === k ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted'" :data-cy="`cash-type-${k}`" @click="type = k">
-                  {{ k === 'cash_in' ? t('Cash in', 'Entrada') : t('Cash out', 'Salida') }}
-                </button>
+            <!-- Today's: a recent day nobody closed, to close now -->
+            <section v-else-if="unclosedDays.length" class="flex items-center gap-3 rounded-card border border-warning-border bg-warning-bg px-3.5 py-2.5" data-cy="cash-unclosed-day">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" class="shrink-0 text-warning-text" aria-hidden="true"><path d="M8 2l6.2 11H1.8z" stroke-linejoin="round" /><path d="M8 6.5v3M8 11.5v.1" stroke-linecap="round" /></svg>
+              <div class="min-w-0 flex-1">
+                <p class="text-[14px] font-semibold text-warning-text">{{ t(`${dayLabel(unclosedDays[0]!)} was not closed`, `El ${dayLabel(unclosedDays[0]!)} quedó sin cerrar`) }}</p>
+                <p v-if="unclosedDays.length > 1" class="text-[12.5px] text-warning-text">{{ unclosedDays.length === 2 ? t('and 1 more day', 'y 1 día más') : t(`and ${unclosedDays.length - 1} more days`, `y ${unclosedDays.length - 1} días más`) }}</p>
               </div>
-              <div class="flex gap-2">
-                <input v-model="amount" type="text" inputmode="decimal" :placeholder="t('Amount €', 'Importe €')" class="h-11 w-28 rounded-ctl border border-line-control bg-surface px-3 text-[15px] text-ink-900 focus:border-brand focus:outline-none" data-cy="cash-amount" />
-                <input v-model="note" type="text" :placeholder="t('Note, e.g. bank drop', 'Nota, p. ej. ingreso en banco')" class="h-11 min-w-0 flex-1 rounded-ctl border border-line-control bg-surface px-3 text-[15px] text-ink-900 focus:border-brand focus:outline-none" data-cy="cash-note" />
+              <button type="button" class="flex h-11 shrink-0 items-center" data-cy="cash-unclosed-open" @click="openDay(unclosedDays[0]!)">
+                <span class="flex h-9 items-center rounded-ctl border border-line-control bg-surface px-3 text-[13px] font-normal text-ink-900">{{ t('Close it', 'Cerrarlo') }}</span>
+              </button>
+            </section>
+
+            <!-- What still holds the close: first, with the way to clear it -->
+            <section v-if="unprocessed.length" class="flex flex-col gap-2 rounded-card border border-warning-border bg-warning-bg px-3.5 py-3" data-cy="cash-unprocessed">
+              <p class="flex items-center gap-2 text-[14px] font-normal text-warning-text">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" class="shrink-0" aria-hidden="true"><path d="M8 2l6.2 11H1.8z" stroke-linejoin="round" /><path d="M8 6.5v3M8 11.5v.1" stroke-linecap="round" /></svg>
+                {{ unprocessed.length === 1 ? t('1 visit still to process', 'Falta 1 visita por procesar') : t(`${unprocessed.length} visits still to process`, `Faltan ${unprocessed.length} visitas por procesar`) }}
+              </p>
+              <div class="flex flex-wrap gap-1.5">
+                <NuxtLink v-for="a in unprocessed.slice(0, 6)" :key="a.appointmentId" :to="`/calendar/${a.appointmentId}`" class="flex h-11 items-center">
+                  <span class="flex h-[30px] items-center gap-1.5 rounded-ctl border border-line bg-surface px-3 text-[13px] font-normal text-ink-700">{{ a.name }} <span class="tabular-nums text-[12px] font-normal text-ink-muted">{{ hhmm(a.startsAt) }}</span></span>
+                </NuxtLink>
+                <span v-if="unprocessed.length > 6" class="flex h-11 items-center px-1 text-[13px] font-normal text-warning-text">{{ t(`and ${unprocessed.length - 6} more`, `y ${unprocessed.length - 6} más`) }}</span>
               </div>
-              <p v-if="error" role="alert" class="text-[13px] text-danger-text">{{ error }}</p>
-              <AppButton variant="primary" type="submit" :disabled="saving" data-cy="cash-add">{{ saving ? t('Saving…', 'Guardando…') : t('Add', 'Añadir') }}</AppButton>
-            </form>
+              <p v-if="!blockedByUnprocessed && !pastClosed" class="text-[12.5px] text-warning-text">{{ t('The clinic lets the cash close with them left.', 'La clínica deja cerrar la caja con ellas pendientes.') }}</p>
+              <!-- The agenda's filter is today's: a past day's visits open from their chips -->
+              <button v-if="!pastKey" type="button" class="flex h-11 items-center self-start" data-cy="cash-process-now" @click="processNow">
+                <span class="flex h-9 items-center rounded-ctl border border-line-control bg-surface px-3 text-[13px] font-normal text-ink-900">{{ t('Process them now', 'Procesarlas ahora') }}</span>
+              </button>
+            </section>
 
-            <ul v-if="movements.length" class="mt-3 space-y-1 border-t border-line-row pt-2" data-cy="cash-movements">
-              <li v-for="m in movements" :key="m.id" class="flex justify-between gap-3 text-[12.5px] text-ink-muted">
-                <span class="min-w-0 truncate">{{ hhmm(m.created_at) }} · {{ m.type === 'cash_in' ? t('In', 'Entrada') : t('Out', 'Salida') }}<template v-if="m.note"> · {{ m.note }}</template></span>
-                <span class="shrink-0 tabular-nums">{{ m.type === 'cash_out' ? '-' : '' }}{{ formatEur(m.amount_cents) }}</span>
-              </li>
-            </ul>
-          </section>
+            <!-- Cobrado hoy -->
+            <section data-cy="cash-totals">
+              <p class="px-1 pb-2 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ pastKey ? t('Taken that day', 'Cobrado ese día') : t('Taken today', 'Cobrado hoy') }}</p>
+              <div class="rounded-card border border-line bg-surface">
+                <div v-for="m in paidByMethod" :key="m.method" class="flex min-h-11 items-center gap-3 border-b border-line-row px-3.5 last:border-b-0">
+                  <span class="flex-1 text-[14px] font-normal text-ink-900">{{ METHOD_LABEL[m.method] ?? m.method }}</span>
+                  <span class="tabular-nums text-[14px] text-ink-900">{{ formatEur(m.cents) }}</span>
+                </div>
+                <div v-if="!paidByMethod.length" class="flex min-h-11 items-center border-b border-line-row px-3.5 text-[13.5px] text-ink-muted last:border-b-0">{{ pastKey ? t('Nothing was taken that day.', 'Ese día no se cobró nada.') : t('Nothing taken yet.', 'Aún no se ha cobrado nada.') }}</div>
+                <div v-if="bonoSessions" class="flex min-h-11 items-center gap-3 border-b border-line-row px-3.5 last:border-b-0" data-cy="cash-bono-sessions">
+                  <span class="flex-1 text-[14px] text-ink-muted">{{ t('Bono sessions', 'Sesiones de bono') }}</span>
+                  <span class="tabular-nums text-[14px] text-ink-900">{{ t(`${bonoSessions} · no money`, `${bonoSessions} · sin dinero`) }}</span>
+                </div>
+                <div v-for="m in settledWithoutMoney" :key="m.method" class="flex min-h-11 items-center gap-3 border-b border-line-row px-3.5 last:border-b-0">
+                  <span class="flex-1 text-[13.5px] text-ink-muted">{{ METHOD_LABEL[m.method] ?? m.method }} · {{ t('no money in', 'sin entrada de dinero') }}</span>
+                  <span class="tabular-nums text-[13.5px] text-ink-muted">{{ formatEur(m.cents) }}</span>
+                </div>
+              </div>
+              <p class="px-1 pt-1.5 text-[12px] text-ink-faint" data-cy="cash-collected">{{ t(`Total taken ${formatEur(totalCollected)} · charged ${formatEur(invoicedCents)}`, `Total cobrado ${formatEur(totalCollected)} · cargado ${formatEur(invoicedCents)}`) }}</p>
+            </section>
 
-          <section class="rounded-card border border-line bg-surface px-3.5 py-3 shadow-card">
-            <label class="flex flex-col gap-1 text-[12.5px] font-medium text-ink-muted">
-              {{ t('End of shift note', 'Nota de fin de turno') }}
-              <input v-model="closeNote" type="text" :placeholder="t('Optional', 'Opcional')" class="h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] text-ink-900 focus:border-brand focus:outline-none" data-cy="cash-close-note" />
+            <section v-if="unpaid.length" class="rounded-card border border-line bg-surface px-3.5 py-3" data-cy="cash-unpaid">
+              <p class="text-[13px] font-normal text-ink-700">{{ unpaid.length === 1 ? t('1 visit charged and not paid yet (does not stop the close):', '1 visita cobrada y sin pagar todavía (no impide cerrar):') : t(`${unpaid.length} visits charged and not paid yet (do not stop the close):`, `${unpaid.length} visitas cobradas y sin pagar todavía (no impiden cerrar):`) }}</p>
+              <NuxtLink v-for="a in unpaid" :key="a.appointmentId" :to="`/calendar/${a.appointmentId}`" class="mt-1 flex min-h-11 items-center justify-between gap-2 text-[13.5px] text-ink-700">
+                <span class="truncate">{{ hhmm(a.startsAt) }} · {{ a.name }}</span>
+                <AppChevron :size="12" />
+              </NuxtLink>
+            </section>
+
+            <!-- Efectivo de hoy: only what came in today, no float -->
+            <section class="flex flex-col gap-2.5 rounded-card border border-line bg-surface px-3.5 py-3" data-cy="cash-drawer">
+              <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ pastKey ? t("That day's cash", 'Efectivo de ese día') : t("Today's cash", 'Efectivo de hoy') }}</p>
+              <div class="flex items-center gap-3 text-[14px] text-ink-900"><span class="flex-1">{{ t('Taken in cash', 'Cobrado en efectivo') }}</span><span class="tabular-nums">{{ formatEur(cashPaymentsCents) }}</span></div>
+              <div v-if="movementsIn" class="flex items-center gap-3 text-[14px] text-ink-muted"><span class="flex-1">{{ t('Put in', 'Entradas') }}</span><span class="tabular-nums">{{ formatEur(movementsIn) }}</span></div>
+              <div v-if="movementsOut" class="flex items-center gap-3 text-[14px] text-ink-muted"><span class="flex-1">{{ t('Taken out', 'Salidas') }}</span><span class="tabular-nums">-{{ formatEur(movementsOut) }}</span></div>
+              <div v-if="movementsIn || movementsOut || !countCash || pastClosed" class="flex items-center gap-3 text-[14px] font-normal text-ink-900"><span class="flex-1">{{ t('Should be there', 'Debería haber') }}</span><span class="tabular-nums" data-cy="cash-expected">{{ formatEur(expectedToday) }}</span></div>
+              <template v-if="countCash && !pastClosed">
+                <label class="flex items-center gap-3 text-[14px] font-normal text-ink-900">
+                  <span class="flex-1">{{ t('What you counted', 'Lo que has contado') }}</span>
+                  <input v-model="countedInput" type="text" inputmode="decimal" placeholder="0,00" class="h-11 w-28 rounded-ctl border border-line-control bg-surface px-2.5 text-right tabular-nums text-[14px] text-ink-900 focus:border-brand focus:outline-none" data-cy="cash-counted" />
+                </label>
+                <div class="h-px bg-line-row" />
+                <div v-if="differenceCents !== null" class="flex items-center gap-3 text-[14px] font-normal" :class="differenceCents === 0 ? 'text-success-text' : 'text-danger-text'" data-cy="cash-difference">
+                  <span class="flex-1">{{ differenceCents === 0 ? t('It adds up', 'Cuadra') : differenceCents < 0 ? t('Missing', 'Faltan') : t('Over', 'Sobran') }}</span>
+                  <span class="tabular-nums">{{ formatEur(Math.abs(differenceCents)) }}</span>
+                </div>
+                <p class="text-[12px] leading-snug text-ink-muted">{{ pastKey ? t('Only what came in that day, not the change that was already in the drawer. Shown because the clinic has “Count the cash when closing” on.', 'Solo lo que entró ese día, sin el cambio que ya estaba en el cajón. Sale si la clínica tiene encendido «Cuadrar el efectivo al cerrar».') : t('Only what came in today, not the change that was already in the drawer. Shown because the clinic has “Count the cash when closing” on.', 'Solo lo que ha entrado hoy, sin el cambio que ya estaba en el cajón. Sale si la clínica tiene encendido «Cuadrar el efectivo al cerrar».') }}</p>
+              </template>
+
+              <!-- Money put in or taken out of the drawer: today's only -->
+              <button v-if="!pastKey" type="button" class="flex min-h-11 items-center gap-1.5 self-start text-[13px] font-normal text-brand-text" :aria-expanded="movementsOpen" data-cy="cash-movements-toggle" @click="movementsOpen = !movementsOpen">
+                {{ t('Cash put in or taken out', 'Entrada o salida de efectivo') }} <AppChevron :dir="movementsOpen ? 'up' : 'down'" :size="13" />
+              </button>
+              <form v-if="movementsOpen && !pastKey" class="flex flex-col gap-2" @submit.prevent="addMovement">
+                <div role="tablist" class="grid grid-cols-2 gap-1 rounded-ctl bg-chip-bg p-[3px]">
+                  <button v-for="k in (['cash_in', 'cash_out'] as const)" :key="k" type="button" role="tab" :aria-selected="type === k" class="h-10 rounded-ctlSm text-[13px] font-normal" :class="type === k ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted'" :data-cy="`cash-type-${k}`" @click="type = k">
+                    {{ k === 'cash_in' ? t('Cash in', 'Entrada') : t('Cash out', 'Salida') }}
+                  </button>
+                </div>
+                <div class="flex gap-2">
+                  <input v-model="amount" type="text" inputmode="decimal" :placeholder="t('Amount €', 'Importe €')" class="h-11 w-28 rounded-ctl border border-line-control bg-surface px-3 text-[15px] text-ink-900 focus:border-brand focus:outline-none" data-cy="cash-amount" />
+                  <input v-model="note" type="text" :placeholder="t('Note, e.g. bank drop', 'Nota, p. ej. ingreso en banco')" class="h-11 min-w-0 flex-1 rounded-ctl border border-line-control bg-surface px-3 text-[15px] text-ink-900 focus:border-brand focus:outline-none" data-cy="cash-note" />
+                </div>
+                <AppButton variant="primary" type="submit" :disabled="saving" data-cy="cash-add">{{ saving ? t('Saving…', 'Guardando…') : t('Add', 'Añadir') }}</AppButton>
+              </form>
+              <ul v-if="movements.length" class="space-y-1 border-t border-line-row pt-2" data-cy="cash-movements">
+                <li v-for="m in movements" :key="m.id" class="flex justify-between gap-3 text-[12.5px] text-ink-muted">
+                  <span class="min-w-0 truncate">{{ hhmm(m.created_at) }} · {{ m.type === 'cash_in' ? t('In', 'Entrada') : t('Out', 'Salida') }}<template v-if="m.note"> · {{ m.note }}</template></span>
+                  <span class="shrink-0 tabular-nums">{{ m.type === 'cash_out' ? '-' : '' }}{{ formatEur(m.amount_cents) }}</span>
+                </li>
+              </ul>
+            </section>
+
+            <label v-if="!pastClosed" class="flex flex-col gap-1.5">
+              <span class="px-1 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Note', 'Nota') }}</span>
+              <textarea v-model="closeNote" rows="2" :placeholder="t('Optional', 'Opcional')" class="resize-none rounded-ctl border border-line-control bg-surface px-3 py-2.5 text-[14px] text-ink-900 focus:border-brand focus:outline-none" data-cy="cash-close-note" />
             </label>
-            <AppButton variant="strong" class="mt-2 w-full" :disabled="closing" data-cy="cash-close" @click="closeShift">{{ closing ? t('Closing…', 'Cerrando…') : t('Close shift', 'Cerrar turno') }}</AppButton>
-          </section>
-        </template>
+            <p v-if="error" role="alert" class="px-1 text-[13px] text-danger-text">{{ error }}</p>
+          </template>
+        </div>
       </div>
-    </div>
+      <!-- The one button, at the foot -->
+      <div v-if="(shift || pastKey) && !pastClosed && !closed && !loading && !loadError" class="shrink-0 border-t border-line bg-surface px-3 pt-2.5" style="padding-bottom: max(env(safe-area-inset-bottom), 0.75rem)">
+        <button
+          type="button"
+          class="flex h-[54px] w-full items-center justify-center gap-2 rounded-ctl text-[15px] font-normal disabled:cursor-not-allowed"
+          :class="blockedByUnprocessed ? 'bg-surface-subtle text-ink-muted' : 'bg-brand text-brand-on'"
+          :disabled="closing || blockedByUnprocessed"
+          data-cy="cash-close"
+          @click="closeShift"
+        >
+          <svg v-if="blockedByUnprocessed" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+          <template v-if="closing">{{ t('Closing…', 'Cerrando…') }}</template>
+          <template v-else-if="pastKey">{{ blockedByUnprocessed ? t(`Close ${weekdayOf(pastKey)} · ${unprocessed.length} left`, `Cerrar el ${weekdayOf(pastKey)} · faltan ${unprocessed.length}`) : t(`Close ${weekdayOf(pastKey)}`, `Cerrar el ${weekdayOf(pastKey)}`) }}</template>
+          <template v-else>{{ blockedByUnprocessed ? t(`Close the cash · ${unprocessed.length} left`, `Cerrar caja · faltan ${unprocessed.length}`) : t('Close the cash', 'Cerrar caja') }}</template>
+        </button>
+      </div>
+    </template>
   </div>
 </template>

@@ -54,7 +54,7 @@ watch(code, (value) => {
         required
         :readonly="loading"
         :aria-invalid="!!error || undefined"
-        class="h-12 w-full rounded-ctl border border-line-control bg-surface px-3 text-center font-mono text-[20px] tracking-[.3em] text-ink-900 outline-none transition-shadow placeholder:text-ink-faint focus:border-brand focus:shadow-focus"
+        class="h-12 w-full rounded-ctl border border-line-control bg-surface px-3 text-center tabular-nums text-[20px] tracking-[.3em] text-ink-900 outline-none transition-shadow placeholder:text-ink-faint focus:border-brand focus:shadow-focus"
       />
     </OnboardingFormField>
     <OnboardingPrimaryButton :loading="loading" :loading-label="t('Checking…', 'Comprobando…')">

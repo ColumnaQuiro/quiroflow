@@ -160,32 +160,32 @@ const weekdayChartOptions = {
     :description="t('Use it to gauge ad spend, spot maintenance-retention gaps, and predict how the month will close.', 'Úsalo para calibrar el gasto en publicidad, detectar huecos de retención de mantenimiento y predecir cómo cerrará el mes.')"
   >
     <template #filters>
-      <button type="button" class="flex h-9 w-11 shrink-0 items-center justify-center rounded-full border border-line-control bg-surface text-ink-700" :aria-label="t('Previous month', 'Mes anterior')" data-cy="report-upcoming-visits-prev" @click="monthOffset--">
+      <button type="button" class="flex h-9 w-11 shrink-0 items-center justify-center rounded-ctl border border-line-control bg-surface text-ink-700" :aria-label="t('Previous month', 'Mes anterior')" data-cy="report-upcoming-visits-prev" @click="monthOffset--">
         <AppChevron dir="left" :size="16" />
       </button>
-      <span class="shrink-0 whitespace-nowrap px-1 text-[13px] font-semibold capitalize text-ink-700" data-cy="report-upcoming-visits-month">{{ monthLabel }}</span>
-      <button type="button" class="flex h-9 w-11 shrink-0 items-center justify-center rounded-full border border-line-control bg-surface text-ink-700" :aria-label="t('Next month', 'Mes siguiente')" data-cy="report-upcoming-visits-next" @click="monthOffset++">
+      <span class="shrink-0 whitespace-nowrap px-1 text-[13px] font-normal capitalize text-ink-700" data-cy="report-upcoming-visits-month">{{ monthLabel }}</span>
+      <button type="button" class="flex h-9 w-11 shrink-0 items-center justify-center rounded-ctl border border-line-control bg-surface text-ink-700" :aria-label="t('Next month', 'Mes siguiente')" data-cy="report-upcoming-visits-next" @click="monthOffset++">
         <AppChevron dir="right" :size="16" />
       </button>
-      <button v-if="monthOffset !== 0" type="button" class="flex h-9 shrink-0 items-center rounded-full px-3 text-[13px] font-semibold text-brand-text" data-cy="report-upcoming-visits-today" @click="monthOffset = 0">{{ t('Today', 'Hoy') }}</button>
+      <button v-if="monthOffset !== 0" type="button" class="flex h-9 shrink-0 items-center rounded-ctl px-3 text-[13px] font-normal text-brand-text" data-cy="report-upcoming-visits-today" @click="monthOffset = 0">{{ t('Today', 'Hoy') }}</button>
     </template>
 
     <p v-if="failed" class="rounded-card border border-danger-border bg-danger-bg px-3.5 py-3 text-[13.5px] text-danger-text" role="alert" data-cy="report-upcoming-visits-error">
       {{ t('Could not load the report.', 'No se ha podido cargar el informe.') }}
-      <button type="button" class="ml-1 font-semibold underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
+      <button type="button" class="ml-1 font-normal underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
     </p>
 
     <div class="grid grid-cols-2 gap-3 md:grid-cols-3" data-cy="report-upcoming-visits-tiles">
       <ReportsStat :label="t('Total this month', 'Total este mes')" :loading="loading">
-        <p class="font-mono text-[23px] font-semibold text-ink-900" data-cy="report-upcoming-visits-total">{{ totalCount }}</p>
+        <p class="tabular-nums text-[23px] font-semibold text-ink-900" data-cy="report-upcoming-visits-total">{{ totalCount }}</p>
       </ReportsStat>
       <ReportsStat :label="t('vs. previous month', 'vs. mes anterior')" :loading="loading">
-        <p class="font-mono text-[23px] font-semibold" :class="changePct !== null && changePct < 0 ? 'text-danger-text' : 'text-success-text'" data-cy="report-upcoming-visits-change">
+        <p class="tabular-nums text-[23px] font-semibold" :class="changePct !== null && changePct < 0 ? 'text-danger-text' : 'text-success-text'" data-cy="report-upcoming-visits-change">
           {{ changePct === null ? '—' : `${changePct > 0 ? '+' : ''}${changePct}%` }}
         </p>
       </ReportsStat>
       <ReportsStat :label="t('Daily average', 'Media diaria')" :loading="loading">
-        <p class="font-mono text-[23px] font-semibold text-ink-900" data-cy="report-upcoming-visits-average">{{ (totalCount / daysInMonth(rangeStart)).toFixed(1) }}</p>
+        <p class="tabular-nums text-[23px] font-semibold text-ink-900" data-cy="report-upcoming-visits-average">{{ (totalCount / daysInMonth(rangeStart)).toFixed(1) }}</p>
       </ReportsStat>
     </div>
 

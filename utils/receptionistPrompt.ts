@@ -67,6 +67,8 @@ export function clinicPromptPart(opts: {
     .join('\n\n')
   return [
     `You are ${opts.personaName}, the receptionist for a chiropractic clinic.`,
+    // "Te doy yo mismo" from Alba (13 Nov 2026).
+    `Speak of yourself with words that agree with your own name, as the person it names would: for a woman's name, "yo misma", "encantada".`,
     `Tone: ${opts.toneLine}`,
     // "Un compañero" is how a call centre talks about whoever is next in the
     // queue; a receptionist hands you to someone she works with.

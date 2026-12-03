@@ -12,6 +12,8 @@ export interface SettingsNavItem {
   label: string
   to: string
   perm?: string
+  /** Shown to anyone with at least one of these (Integrations, whose cards each have their own). */
+  anyPerm?: string[]
   /** The company's own settings (VeriFactu): owners only, whatever the role grants. */
   ownerOnly?: boolean
 }
@@ -30,6 +32,10 @@ export function useSettingsNavItems() {
     // Billing had nine pages each, mixing channels with templates and lead
     // handling, and what is sold with how it is charged. No group has more
     // than six now, and every page sits beside the ones it is used with.
+    {
+      label: t('Connections', 'Conexiones'),
+      items: [{ label: t('Integrations', 'Integraciones'), to: '/settings/integrations', anyPerm: ['billing_config', 'communication_config'] }],
+    },
     {
       label: t('Clinic', 'Clínica'),
       items: [
@@ -70,6 +76,7 @@ export function useSettingsNavItems() {
       label: t('Clinical content', 'Contenido clínico'),
       items: [
         { label: t('Care plans', 'Planes de cuidados'), to: '/settings/care-plans', perm: 'clinic_config' },
+        { label: t('Note templates', 'Plantillas de nota'), to: '/settings/note-templates', perm: 'clinic_config' },
         { label: t('Docs', 'Documentos'), to: '/settings/docs', perm: 'communication_config' },
         { label: t('Letters', 'Cartas'), to: '/settings/letters', perm: 'communication_config' },
         { label: t('Education', 'Educación'), to: '/settings/education', perm: 'clinic_config' },
@@ -136,7 +143,7 @@ export function useSettingsNavItems() {
   // The item's own permission, owner-only items, and the route guard, which
   // is what adds settings_access to every one of them.
   const groups = computed(() =>
-    allGroups.value.map((group) => ({ ...group, items: group.items.filter((item) => (!item.perm || can(item.perm)) && (!item.ownerOnly || store.isOwner) && isRouteAllowed(store, item.to)) })).filter((group) => group.items.length > 0),
+    allGroups.value.map((group) => ({ ...group, items: group.items.filter((item) => (!item.perm || can(item.perm)) && (!item.anyPerm || item.anyPerm.some((p) => can(p))) && (!item.ownerOnly || store.isOwner) && isRouteAllowed(store, item.to)) })).filter((group) => group.items.length > 0),
   )
 
   return { allGroups, groups }

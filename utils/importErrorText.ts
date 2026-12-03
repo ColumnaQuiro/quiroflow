@@ -93,6 +93,53 @@ const KNOWN: { starts: string; en: string; es: string }[] = [
     en: 'Quirocitas showed no patient list. Check the address ends in /chiro and that this user can search patients.',
     es: 'Quirocitas no mostró ninguna lista de pacientes. Comprueba que la dirección termina en /chiro y que este usuario puede buscar pacientes.',
   },
+  // server/api/import/quirohiro-connection.put.ts, and refusal() in
+  // server/utils/quirohiro.ts, which puts QuiroHiro's own 401/403/404 into words.
+  {
+    starts: 'Paste the address of any QuiroHiro page',
+    en: 'Paste the address of any QuiroHiro page while signed in: it looks like https://app.quirohiro.io/v2/location/... and the part after /location/ is what identifies your clinic.',
+    es: 'Pega la dirección de cualquier página de QuiroHiro con la sesión iniciada: se parece a https://app.quirohiro.io/v2/location/... y lo que va después de /location/ es lo que identifica a tu clínica.',
+  },
+  {
+    starts: 'That is GoHighLevel\'s old API key',
+    en: 'That is the old QuiroHiro API key, not a Private Integration token. In QuiroHiro, open Settings → Private Integrations, create one and paste the token it shows, which starts with "pit-".',
+    es: 'Esa es la antigua clave API de QuiroHiro, no el token de una integración privada. En QuiroHiro, abre Configuración → Integraciones Privado, crea una y pega el token que aparece, que empieza por «pit-».',
+  },
+  {
+    starts: 'That is not a Private Integration token',
+    en: 'That is not a Private Integration token: QuiroHiro shows one starting with "pit-" when you create the integration, under Settings → Private Integrations.',
+    es: 'Eso no es el token de una integración privada: QuiroHiro muestra uno que empieza por «pit-» al crear la integración, en Configuración → Integraciones Privado.',
+  },
+  {
+    starts: 'Paste the Private Integration token',
+    en: 'Paste the Private Integration token as well.',
+    es: 'Pega también el token de la integración privada.',
+  },
+  {
+    starts: 'QuiroHiro refused the token',
+    en: 'QuiroHiro refused the token: it may have been deleted or rotated. Create a new Private Integration in QuiroHiro and save its token again.',
+    es: 'QuiroHiro rechazó el token: puede que se haya borrado o renovado. Crea una nueva integración privada en QuiroHiro y guarda otra vez su token.',
+  },
+  {
+    starts: 'The QuiroHiro token is missing a permission',
+    en: 'The QuiroHiro token is missing a permission this needs. Edit the Private Integration in QuiroHiro and tick the six read-only scopes listed above.',
+    es: 'Al token de QuiroHiro le falta un permiso que hace falta. Edita la integración privada en QuiroHiro y marca los seis ámbitos de solo lectura que aparecen arriba.',
+  },
+  {
+    starts: 'That token does not belong to this QuiroHiro location',
+    en: 'That token does not belong to this QuiroHiro location. Check the address you saved, and that the token was created inside that clinic\'s QuiroHiro.',
+    es: 'Ese token no pertenece a esta ubicación de QuiroHiro. Comprueba la dirección que has guardado y que el token se creó dentro del QuiroHiro de esa clínica.',
+  },
+  {
+    starts: 'QuiroHiro has no ',
+    en: 'QuiroHiro found nothing at that address for this location. Check the address you saved.',
+    es: 'QuiroHiro no encontró nada en esa dirección para esta ubicación. Comprueba la dirección que has guardado.',
+  },
+  {
+    starts: 'QuiroHiro did not answer',
+    en: 'QuiroHiro did not answer. Try again in a minute.',
+    es: 'QuiroHiro no respondió. Vuelve a intentarlo en un minuto.',
+  },
 ]
 
 /** The server's own text, from the response body (see utils/serverMessage.ts). */

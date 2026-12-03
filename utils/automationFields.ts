@@ -9,6 +9,7 @@
 import type { EmailTheme } from './emailDesign'
 import { earlierVisitLanguage, earlierVisitWhen } from './earlierVisitOffer'
 import { mergeFieldSample } from './mergeFieldSamples'
+import { appLinksText } from './appLinks'
 
 export const DEFAULT_TIMEZONE = 'Europe/Madrid'
 
@@ -55,8 +56,14 @@ export interface MergeContext {
   practitionerFirstName?: string
   /** The triggering appointment's practitioner's first name; {{appointment_practitioner_first_name}} falls back to clinicName. */
   appointmentPractitionerFirstName?: string
-  /** When the patient's last completed visit started, for {{last_visit_month}}. */
+  /** When the patient's last completed visit started, for {{last_visit_month}} and {{time_since_last_visit}}. */
   lastVisitAt?: string
+  /** The practitioner on the patient's record (patients.default_practitioner_id), full name, for {{usual_practitioner_name}}. */
+  usualPractitionerName?: string
+  /** Who saw them at their last completed visit, full name, for {{last_practitioner_name}}. */
+  lastPractitionerName?: string
+  /** The clinic's general email (clinics.email): an automated email's reply-to unless the step sets another. */
+  clinicEmail?: string
   /** referral.visit_completed: the first name of the patient they referred, for {{referred_first_name}}. */
   referredFirstName?: string
   /** 'es' or 'en': the language the message goes out in, for month names. */
@@ -223,6 +230,14 @@ function fieldValue(recipient: MergeRecipient, source: string, context?: MergeCo
     const locale = (context.language ?? 'es').toLowerCase().startsWith('en') ? 'en-GB' : 'es-ES'
     return new Date(context.lastVisitAt).toLocaleString(locale, { month: 'long', timeZone })
   }
+  // "4 meses": how long since the last completed visit, in the message's language.
+  if (source === 'time_since_last_visit') return context?.lastVisitAt ? timeSinceLastVisit(context.lastVisitAt, context.language) : ''
+  // The clinic's name when there is nobody, like {{practitioner_first_name}}:
+  // Meta refuses a message with an empty parameter.
+  if (source === 'usual_practitioner_name') return (context?.usualPractitionerName ?? '').trim() || context?.clinicName || ''
+  if (source === 'last_practitioner_name') return (context?.lastPractitionerName ?? '').trim() || context?.clinicName || ''
+  // The patient app in both stores. The same for every clinic: it is one app.
+  if (source === 'app_links') return appLinksText()
   // One line: a template variable cannot hold a line break.
   if (source === 'clinic_address') return (context?.clinicAddress ?? '').replace(/\s*\n\s*/g, ', ')
   if (source === 'next_appointment') {
@@ -247,6 +262,32 @@ function fieldValue(recipient: MergeRecipient, source: string, context?: MergeCo
     return (answer ?? '').trim().replace(/\s*\n\s*/g, ', ')
   }
   return ''
+}
+
+/**
+ * {{time_since_last_visit}}: "4 meses", "2 semanas", "1 año y 3 meses".
+ *
+ * Calendar months rather than 30-day blocks, so a visit on 10 March is
+ * "4 meses" on 10 July and not a day before. Under two weeks it counts days,
+ * under eight weeks weeks, and from a year it says years and months -- the
+ * words a person would use in "han pasado … desde tu última visita".
+ */
+export function timeSinceLastVisit(lastVisitAt: string, language?: string | null, now: Date = new Date()): string {
+  const from = new Date(lastVisitAt)
+  if (Number.isNaN(from.getTime())) return ''
+  const en = (language ?? 'es').toLowerCase().startsWith('en')
+  const word = (n: number, one: [string, string], many: [string, string]) => `${n} ${en ? (n === 1 ? one[0] : many[0]) : n === 1 ? one[1] : many[1]}`
+  const days = Math.max(0, Math.floor((now.getTime() - from.getTime()) / 86_400_000))
+  if (days < 14) return word(Math.max(1, days), ['day', 'día'], ['days', 'días'])
+  if (days < 56) return word(Math.floor(days / 7), ['week', 'semana'], ['weeks', 'semanas'])
+  let months = (now.getUTCFullYear() - from.getUTCFullYear()) * 12 + (now.getUTCMonth() - from.getUTCMonth())
+  if (now.getUTCDate() < from.getUTCDate()) months--
+  months = Math.max(1, months)
+  if (months < 12) return word(months, ['month', 'mes'], ['months', 'meses'])
+  const years = Math.floor(months / 12)
+  const rest = months % 12
+  const y = word(years, ['year', 'año'], ['years', 'años'])
+  return rest ? `${y} ${en ? 'and' : 'y'} ${word(rest, ['month', 'mes'], ['months', 'meses'])}` : y
 }
 
 /**

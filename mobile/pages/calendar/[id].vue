@@ -15,11 +15,9 @@
 //     (calendar_read_only), which the database refuses anyway (0047);
 //   - booking the next visit as the patient record offers it.
 import { formatEur } from '../../../utils/billing'
-import { checkoutDefaultChoice } from '../../../utils/bonoOrder'
-import { specialBonoPriceCents } from '../../../utils/bonoSale'
 import { openEndedPlanLabel } from '../../../utils/planRenewal'
 import { listingActionLine, listingSummary, sideLettersFor, syncListingLine, type Listings } from '../../../utils/spinalListings'
-import { appointmentStage, hasArrived, isUnconfirmedStage, nextStep, STAGE_TRACK, trackIndex } from '../../../utils/appointmentStage'
+import { appointmentStage, hasArrived, isUnconfirmedStage, nextStepWithin, STAGE_TRACK, trackIndex } from '../../../utils/appointmentStage'
 
 definePageMeta({ layout: 'practitioner' })
 
@@ -61,11 +59,6 @@ const { keyboardHeight } = useKeyboardInset()
 
 const appointment = ref<Appointment | null>(null)
 const loading = ref(true)
-const billingOpen = ref(false)
-// The practitioner's own price for this type when they have one -- what the
-// desktop calendar and online booking charge (effectivePriceCents) -- else
-// the type's default. Read when billing opens.
-const visitPriceCents = ref<number | undefined>(undefined)
 
 async function loadAppointment() {
   const { data } = await supabase
@@ -125,6 +118,11 @@ const { stageLabel, stageLine } = useStageLabels()
 const stage = computed(() => (appointment.value ? appointmentStage(appointment.value) : null))
 const arrivedAt = computed(() => (appointment.value?.checked_in_at ? clinicTimeLabel(new Date(appointment.value.checked_in_at), timeZone.value) : null))
 const onTrack = computed(() => !!stage.value && stage.value !== 'noshow' && stage.value !== 'cancelled')
+// Only the steps this clinic marks (calendar settings > De la clínica), as
+// on the web's panel: charging is always there and says the patient came.
+const clinicSteps = useCalendarClinicSettings(computed(() => context.value?.accountId ?? null))
+watch(() => context.value?.accountId, (id) => { if (id) void clinicSteps.ensure() }, { immediate: true })
+const flowSteps = computed(() => clinicSteps.settings.value.flowSteps as readonly string[])
 const trackSteps = computed(() => {
   const a = appointment.value
   const s = stage.value
@@ -138,7 +136,7 @@ const trackSteps = computed(() => {
     label: labels[i],
     when: times[i] ? clinicTimeLabel(new Date(times[i]!), timeZone.value) : '',
     state: waiting && i === 0 ? 'waiting' : i < idx ? 'done' : i === idx ? 'current' : 'next',
-  }))
+  })).filter((st) => st.key === 'confirmed' || st.key === 'completed' || flowSteps.value.includes(st.key) || st.state === 'current')
 })
 // The detail under the track ("había confirmado"). The not-yet-confirmed
 // stages have their own box below the track, which says what to do about it.
@@ -153,7 +151,7 @@ const stageText = computed(() => {
 // to charge, as the web's "Hecha, sin cobro" does.
 const next = computed(() => {
   if (!stage.value || readOnlyCalendar.value) return null
-  const n = nextStep(stage.value)
+  const n = nextStepWithin(stage.value, flowSteps.value)
   if (n === 'charge' && (!can('billing_access') || billingOpen.value)) return null
   return n
 })
@@ -322,9 +320,11 @@ function backToHeader() {
   headerCard.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
-// -- Charging (unchanged: composables/useVisitCharging.ts) -----------------------
-// Charging the visit is the web's own implementation, which the calendar's
-// Billing tab uses too. Who is charging comes from usePractitionerContext,
+// -- Charging and the checkout: composables/useVisitCheckout.ts ----------------
+// The web's own charging (useVisitCharging), with the app's checkout on top:
+// how the visit is paid, already chosen, and one button. The agenda's checkout
+// sheet (VisitCheckoutSheet) charges through the same composable, so the two
+// cannot charge differently. Who is charging comes from usePractitionerContext,
 // since there is no account store in this app.
 const {
   spendableCreditCents,
@@ -342,26 +342,49 @@ const {
   paymentMethods,
   paymentRows,
   paymentTotalCents,
-  init: initCharging,
-  loadAppointmentTiming,
   loadInvoice,
   chargeVisit,
   visitMissing,
   addVisitLine,
   usePackageSession,
   bonoTemplates,
-  loadBonoTemplates,
   canSellBono,
-  sellBonoForVisit,
   recordPayment,
-} = useVisitCharging({
+  billingOpen,
+  visitPriceCents,
+  openBilling: openCheckoutBilling,
+  refreshTiming,
+  chargingReady,
+  bonoRateLabel,
+  processing,
+  checkoutMethod,
+  dueCents,
+  services,
+  extras,
+  moneyCents,
+  canAddService,
+  addExtra,
+  takeOffExtra,
+  freeVisit,
+  canTakeMoney,
+  checkoutOffered,
+  checkoutChoice,
+  pickCheckout,
+  sellId,
+  sellAmount,
+  sellPrice,
+  sellDiscounting,
+  sellMethod,
+  sellTemplate,
+  sellAmountCents,
+  sellSpecialCents,
+  sellSpecialInvalid,
+  sellPriceCents,
+  checkoutLabel,
+  processCheckout,
+} = useVisitCheckout({
   appointmentId,
-  patientId: () => appointment.value?.patient_id ?? '',
-  appointmentTypeName: () => appointment.value?.appointment_types?.name,
-  appointmentTypePriceCents: visitPriceCents,
-  accountId: () => context.value?.accountId,
-  teamMemberId: () => context.value?.teamMemberId,
-  can,
+  appointment: () => appointment.value,
   // Paying in full or drawing a bono session completes the visit. When that
   // is what completed it, it is finished: the next step is the same as
   // "Finish visit" -- book the next one.
@@ -371,6 +394,12 @@ const {
     if (wasOpen && appointment.value?.status === 'completed') afterFinish()
   },
 })
+// The add-a-service picker is a plain select that adds and goes back to its prompt.
+function onAddServicePick(e: Event) {
+  const el = e.target as HTMLSelectElement
+  addExtra(el.value)
+  el.value = ''
+}
 
 const bonoChip = computed(() => {
   if (!showMoney.value) return null
@@ -381,179 +410,19 @@ const bonoChip = computed(() => {
   return `${name} · ${left === 1 ? t('1 left', 'queda 1') : t(`${left} left`, `quedan ${left}`)}`
 })
 
-async function loadVisitPrice() {
-  const appt = appointment.value
-  if (!appt) return
-  let priceCents = appt.appointment_types?.default_price_cents ?? 0
-  if (appt.appointment_type_id && appt.practitioner_id) {
-    const { data: override } = await supabase
-      .from('appointment_type_overrides')
-      .select('price_cents')
-      .eq('appointment_type_id', appt.appointment_type_id)
-      .eq('team_member_id', appt.practitioner_id)
-      .maybeSingle()
-    const own = (override as { price_cents: number | null } | null)?.price_cents
-    if (own != null) priceCents = own
-  }
-  visitPriceCents.value = priceCents
-}
-
-// Opening billing is a read. Nothing is written until "Charge" or a bono is
-// pressed -- the same choice the web's Billing tab offers.
 async function openBilling() {
-  billingOpen.value = true
-  await loadVisitPrice()
-  await initCharging()
-  // The method the checkout opens on is the account's default (init sets it).
-  checkoutMethod.value = paymentRows.value[0]?.method ?? 'cash'
-  chargingReady.value = true
+  await openCheckoutBilling()
 }
 function euros(cents: number) {
   return formatEur(cents)
 }
-// The rate a bono button quotes, rounded the way the session is billed.
-// A bono invoiced in full when it was sold charges nothing per visit
-// (bonoVisitChargeCents), so it says that instead of a rate.
-function bonoRateLabel(p: { price_cents: number; sessions_total: number; charged_at_purchase?: boolean }) {
-  if (!p.sessions_total) return '—'
-  if (p.charged_at_purchase) return t('already paid', 'ya pagado')
-  return euros(bonoVisitChargeCents(p))
-}
-
-// -- Checkout: how the visit is paid, already chosen, and one button -------------
-// The web panel's CalendarVisitCheckout, for the same reason: taking a bono
-// session here was "Bill this visit" at the foot of the screen, under the
-// notes, and then the bono; paying in money was a third tap. Now the choice
-// sits under the stage track as soon as the visit can be charged, the bono
-// selected, and "Process" does it. Nothing is written until it is pressed.
-// The billing card further down stays for a part payment or a split.
-const chargingReady = ref(false)
-// Whether the visit is still "upcoming" is read when charging is set up.
 // Checking in early -- or undoing the arrival, or moving the appointment --
-// changes the answer without leaving this screen, and the checkout stayed
+// changes whether the visit is still "upcoming", and the checkout stayed
 // hidden until the appointment was opened again. Read it again when they move.
 watch(
   () => [appointment.value?.checked_in_at ?? null, appointment.value?.starts_at ?? null],
-  () => {
-    if (chargingReady.value) void loadAppointmentTiming()
-  },
+  () => refreshTiming(),
 )
-const processing = ref(false)
-const checkoutMethod = ref('cash')
-// A receipt missing the visit itself (raised while its type cost 0 €) gets the
-// visit added when Process is pressed -- useVisitCharging chargeVisit -- so it
-// is quoted with it.
-const dueCents = computed(() =>
-  invoice.value ? balanceDueCents.value + (visitMissing.value ? (visitPriceCents.value ?? 0) : 0) : (visitPriceCents.value ?? 0),
-)
-const canTakeMoney = computed(() => can('payments_allocate') && dueCents.value > 0)
-const checkoutOffered = computed(
-  () =>
-    chargingReady.value &&
-    !readOnlyCalendar.value &&
-    (processing.value ||
-      (can('billing_access') &&
-        (appointment.value?.status === 'booked' || appointment.value?.status === 'completed') &&
-        !packageCoverage.value &&
-        invoice.value?.status !== 'paid' &&
-        invoice.value?.status !== 'void' &&
-        !(appointmentIsUpcoming.value && !invoice.value) &&
-        (activePackages.value.length > 0 || canTakeMoney.value))),
-)
-// 'money', 'sell', the id of the bono to draw from, or '' when nothing is picked
-// yet: a patient holding one bono has already paid for this visit, so that bono
-// is what opens selected; holding two or more, none is -- the front desk picks
-// (utils/bonoOrder checkoutDefaultChoice, as on web).
-const checkoutChoice = ref('money')
-let checkoutChosen = false
-watch(
-  [activePackages, chargingReady],
-  () => {
-    if (!checkoutChosen) checkoutChoice.value = checkoutDefaultChoice(activePackages.value)
-  },
-  { immediate: true },
-)
-function pickCheckout(value: string) {
-  checkoutChosen = true
-  checkoutChoice.value = value
-  if (value === 'sell' && bonoTemplates.value.length === 0) void loadBonoTemplates()
-}
-// Selling a bono with this visit as its first session -- the web checkout's
-// "Vender un bono" (useVisitCharging.sellBonoForVisit). Paid at once, in full
-// or in part, as the record's own "Vender bono" here; a sale in plazos is the
-// web's.
-const sellId = ref('')
-const sellAmount = ref('')
-// The price it is sold at: the bono's own, or lower for a discount (the web
-// checkout's, utils/bonoSale specialBonoPriceCents).
-const sellPrice = ref('')
-// Shown only once reception asks for a discount (RecordMoneySheet says why).
-const sellDiscounting = ref(false)
-const sellMethod = ref('cash')
-const sellTemplate = computed(() => bonoTemplates.value.find((b) => b.id === sellId.value) ?? null)
-const sellAmountCents = computed(() => Math.round((parseFloat(sellAmount.value.replace(',', '.')) || 0) * 100))
-const sellSpecialCents = computed(() => (sellTemplate.value && sellDiscounting.value ? specialBonoPriceCents(sellTemplate.value.price_cents, sellPrice.value) : null))
-const sellSpecialInvalid = computed(() => sellSpecialCents.value !== null && (sellSpecialCents.value < 0 || sellSpecialCents.value > (sellTemplate.value?.price_cents ?? 0)))
-const sellPriceCents = computed(() => sellSpecialCents.value ?? sellTemplate.value?.price_cents ?? 0)
-function prefillSell() {
-  sellPrice.value = sellTemplate.value ? (sellTemplate.value.price_cents / 100).toFixed(2) : ''
-  sellAmount.value = sellPrice.value
-}
-watch(sellId, () => {
-  sellDiscounting.value = false
-  prefillSell()
-  sellMethod.value = checkoutMethod.value !== 'credit' ? checkoutMethod.value : (paymentMethods.value[0]?.key ?? 'cash')
-})
-watch(sellDiscounting, (on) => {
-  if (!on) prefillSell()
-})
-// What is taken now follows a discounted price, so the discount is not left owed.
-watch(sellPrice, (value) => {
-  if (sellTemplate.value && sellDiscounting.value) sellAmount.value = value
-})
-const checkoutPackage = computed(() => activePackages.value.find((p) => p.id === checkoutChoice.value) ?? null)
-const checkoutLabel = computed(() => {
-  if (saving.value || processing.value) return t('Processing…', 'Procesando…')
-  if (checkoutPackage.value) return t(`Process · 1 session of ${checkoutPackage.value.package_name}`, `Procesar · 1 sesión de ${checkoutPackage.value.package_name}`)
-  if (checkoutChoice.value === '') return t('Process · choose a bono', 'Procesar · elige un bono')
-  if (checkoutChoice.value === 'sell') {
-    return sellTemplate.value
-      ? t(`Process · sell ${sellTemplate.value.name}, use 1 session`, `Procesar · vender ${sellTemplate.value.name} y usar 1 sesión`)
-      : t('Process · choose a bono', 'Procesar · elige un bono')
-  }
-  return t(`Process · charge ${euros(dueCents.value)}`, `Procesar · cobrar ${euros(dueCents.value)}`)
-})
-async function processCheckout() {
-  if (saving.value || processing.value) return
-  // Nothing picked: without this the press fell through to charging in money.
-  if (checkoutChoice.value === '') return
-  if (checkoutChoice.value === 'sell' && (!sellTemplate.value || sellSpecialInvalid.value)) return
-  if (checkoutChoice.value !== 'sell' && !checkoutPackage.value && !canTakeMoney.value) return
-  // Held on screen until both writes are in: charging in money raises the
-  // receipt and then pays it, with a reload between that is not "done".
-  processing.value = true
-  try {
-    if (checkoutChoice.value === 'sell') {
-      if (!sellTemplate.value) return
-      const sold = await sellBonoForVisit({ packageId: sellTemplate.value.id, installments: 1, amountCents: sellAmountCents.value, priceCents: sellSpecialCents.value, method: sellMethod.value })
-      // Sold but its session not taken (the payment failed): the next press
-      // takes the new bono's session, not a second sale.
-      if (sold && activePackages.value.some((p) => p.id === sold)) checkoutChoice.value = sold
-      if (sold) sellId.value = ''
-      return
-    }
-    if (checkoutPackage.value) {
-      await usePackageSession(checkoutPackage.value)
-      return
-    }
-    if (!invoice.value || visitMissing.value) await chargeVisit()
-    if (!invoice.value || balanceDueCents.value <= 0) return
-    paymentRows.value = [{ method: checkoutMethod.value, amount: (balanceDueCents.value / 100).toFixed(2) }]
-    await recordPayment()
-  } finally {
-    processing.value = false
-  }
-}
 
 // -- Today's note ------------------------------------------------------------------
 const note = useVisitNoteDraft({
@@ -979,7 +848,7 @@ watch(
       <button type="button" class="-ml-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-900 active:bg-surface" :aria-label="t('Back', 'Atrás')" @click="goBack">
         <AppChevron dir="left" :size="24" />
       </button>
-      <h1 class="min-h-14 min-w-0 flex-1 truncate py-3.5 text-[22px] font-[650] leading-tight tracking-[-0.02em] text-ink-900" data-cy="visit-patient-name">{{ appointment ? fullName : t('Visit', 'Visita') }}</h1>
+      <h1 class="min-h-14 min-w-0 flex-1 truncate py-3.5 text-[22px] font-semibold leading-tight tracking-[-0.02em] text-ink-900" data-cy="visit-patient-name">{{ appointment ? fullName : t('Visit', 'Visita') }}</h1>
       <AppStagePill v-if="stage" :stage="stage" :arrived-at="arrivedAt" data-cy="visit-status" />
     </div>
 
@@ -1004,20 +873,20 @@ watch(
         @click="backToHeader"
       >
         <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" class="mt-0.5 shrink-0" :class="pinnedAlert.key === 'red' ? 'text-danger-text' : 'text-warning-text'" aria-hidden="true"><path d="M8 2l6.2 11H1.8z" stroke-linejoin="round" /><path d="M8 6.5v3M8 11.5v.1" stroke-linecap="round" /></svg>
-        <span class="line-clamp-2 min-w-0 flex-1 text-[13px] font-medium leading-snug text-ink-900">{{ pinnedAlert.text }}</span>
-        <span v-if="pinnedMore > 0" class="mt-px shrink-0 text-[12px] font-semibold" :class="pinnedAlert.key === 'red' ? 'text-danger-text' : 'text-warning-text'">+{{ pinnedMore }}</span>
+        <span class="line-clamp-2 min-w-0 flex-1 text-[13px] font-normal leading-snug text-ink-900">{{ pinnedAlert.text }}</span>
+        <span v-if="pinnedMore > 0" class="mt-px shrink-0 text-[12px] font-normal" :class="pinnedAlert.key === 'red' ? 'text-danger-text' : 'text-warning-text'">+{{ pinnedMore }}</span>
       </button>
       <div ref="scroller" class="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-3.5 py-3 md:px-[max(1.5rem,calc((100%_-_44rem)/2))] lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:content-start lg:items-start lg:gap-4 lg:px-6" :style="keyboardHeight ? { paddingBottom: `${keyboardHeight + 16}px` } : undefined">
         <div class="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-2.5">
-        <p v-if="bookedNotice" class="rounded-card border border-success-border bg-success-bg px-3 py-2 text-[13px] font-medium text-success-text" role="status" data-cy="visit-booked-notice">{{ bookedNotice }}</p>
+        <p v-if="bookedNotice" class="rounded-card border border-success-border bg-success-bg px-3 py-2 text-[13px] font-normal text-success-text" role="status" data-cy="visit-booked-notice">{{ bookedNotice }}</p>
 
         <!-- Who, what, the plan, what to watch for -->
         <section ref="headerCard" class="scroll-mt-3 rounded-card border border-line bg-surface shadow-card px-3.5 py-3" data-cy="visit-header">
           <div class="flex items-center gap-2">
           <NuxtLink :to="`/patients/${appointment.patient_id}`" class="flex min-w-0 flex-1 items-center gap-2.5">
-            <span class="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-brand-tint text-[12.5px] font-bold text-brand-text">{{ initials }}</span>
+            <span class="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-brand-tint text-[12.5px] font-semibold text-brand-text">{{ initials }}</span>
             <span class="min-w-0 flex-1">
-              <span class="block truncate text-[14px] font-semibold text-ink-900">{{ typeName }} · {{ timeRange }}</span>
+              <span class="block truncate text-[14px] font-normal text-ink-900">{{ typeName }} · {{ timeRange }}</span>
               <span v-if="plan && visitNumber && !ownDiaryOnly" class="block truncate text-[12.5px] text-ink-muted2" data-cy="visit-plan">
                 <template v-if="plan.total_visits === null">{{ t('Care plan', 'Plan') }}: {{ openEndedPlanLabel(visitNumber, plan.started_at, t) }} · {{ cadenceLabel(plan, t) }}</template>
                 <template v-else>{{ t('Care plan', 'Plan') }}: {{ t('visit', 'visita') }} {{ visitNumber }} {{ t('of', 'de') }} {{ plan.total_visits }} · {{ cadenceLabel(plan, t) }}</template>
@@ -1028,7 +897,7 @@ watch(
               <span v-else class="block truncate text-[12.5px] text-ink-muted2">{{ t('Patient record', 'Ficha del paciente') }} <AppChevron :size="11" /></span>
             </span>
           </NuxtLink>
-          <button type="button" class="flex h-9 shrink-0 items-center rounded-ctl border border-line-control px-2.5 text-[12.5px] font-semibold text-brand-text" data-cy="visit-plan-edit" @click="planSheetOpen = true">{{ plan ? t('Plan', 'Plan') : t('+ Plan', '+ Plan') }}</button>
+          <button type="button" class="flex h-9 shrink-0 items-center rounded-ctl border border-line-control px-2.5 text-[12.5px] font-normal text-brand-text" data-cy="visit-plan-edit" @click="planSheetOpen = true">{{ plan ? t('Plan', 'Plan') : t('+ Plan', '+ Plan') }}</button>
           </div>
           <!-- Why they came and the working diagnosis, read before treating -->
           <dl v-if="appointment.patients?.chief_complaint?.trim() || appointment.patients?.diagnosis?.trim()" class="mt-2 space-y-0.5 text-[12.5px] leading-snug" data-cy="visit-clinical">
@@ -1036,11 +905,11 @@ watch(
             <div v-if="appointment.patients?.diagnosis?.trim()" class="flex gap-1.5"><dt class="shrink-0 text-ink-muted2">{{ t('Diagnosis', 'Diagnóstico') }}:</dt><dd class="line-clamp-2 text-ink-900">{{ appointment.patients.diagnosis }}</dd></div>
           </dl>
           <div v-if="alerts.length > 0 || bonoChip" class="mt-2 flex flex-wrap gap-1.5" data-cy="visit-alerts">
-            <span v-for="al in alerts" :key="al.key" class="inline-flex min-h-6 max-w-full items-center gap-1 rounded-card px-2.5 py-[3px] text-[11.5px] font-semibold leading-snug" :class="al.cls">
+            <span v-for="al in alerts" :key="al.key" class="inline-flex min-h-6 max-w-full items-center gap-1 rounded-card px-2.5 py-[3px] text-[11.5px] font-normal leading-snug" :class="al.cls">
               <svg v-if="al.key !== 'note'" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" class="shrink-0" aria-hidden="true"><path d="M8 2l6.2 11H1.8z" stroke-linejoin="round" /><path d="M8 6.5v3M8 11.5v.1" stroke-linecap="round" /></svg>
               <span class="line-clamp-2">{{ al.text }}</span>
             </span>
-            <span v-if="bonoChip" class="inline-flex h-6 items-center rounded-pill bg-warning-bg px-2.5 text-[11.5px] font-semibold text-warning-text" data-cy="visit-bono">{{ bonoChip }}</span>
+            <span v-if="bonoChip" class="inline-flex h-6 items-center rounded-pill bg-warning-bg px-2.5 text-[11.5px] font-normal text-warning-text" data-cy="visit-bono">{{ bonoChip }}</span>
           </div>
         </section>
 
@@ -1050,16 +919,16 @@ watch(
           <ol v-if="onTrack" class="grid grid-cols-5 gap-1.5" :aria-label="t('Appointment stage', 'Estado de la cita')" data-cy="visit-stage-track">
             <li v-for="s in trackSteps" :key="s.key" class="flex min-w-0 flex-col gap-1" :data-state="s.state" :aria-current="s.state === 'current' ? 'step' : undefined">
               <span class="h-1.5 rounded-[3px]" :class="s.state === 'done' || s.state === 'current' ? 'bg-success-accent' : s.state === 'waiting' ? 'bg-warning-accent' : 'bg-line'" />
-              <span class="text-[11.5px] font-semibold leading-tight [overflow-wrap:anywhere]" :class="s.state === 'next' ? 'text-ink-faint' : s.state === 'current' ? 'font-bold text-success-text' : s.state === 'waiting' ? 'font-bold text-warning-text' : 'text-ink-700'">{{ s.label }}</span>
-              <span class="font-mono text-[11px] text-ink-muted">{{ s.when || '\u00A0' }}</span>
+              <span class="text-[11.5px] font-normal leading-tight [overflow-wrap:anywhere]" :class="s.state === 'next' ? 'text-ink-faint' : s.state === 'current' ? 'font-semibold text-success-text' : s.state === 'waiting' ? 'font-semibold text-warning-text' : 'text-ink-700'">{{ s.label }}</span>
+              <span class="tabular-nums text-[11px] text-ink-muted">{{ s.when || '\u00A0' }}</span>
             </li>
           </ol>
-          <p v-else-if="stageText" class="text-[14px] font-semibold text-ink-700" data-cy="visit-stage-off-track">{{ stageText.title }}</p>
+          <p v-else-if="stageText" class="text-[14px] font-normal text-ink-700" data-cy="visit-stage-off-track">{{ stageText.title }}</p>
           <p v-if="onTrack && stageText?.sub && !unconfirmed" class="mt-2 text-[12.5px] text-ink-muted">{{ stageText.title }} · {{ stageText.sub }}</p>
 
           <!-- Whether they are coming, while that is still open -->
           <div v-if="canAct && unconfirmed" class="mt-2.5 rounded-card border border-warning-border bg-warning-bg px-3.5 py-3" data-cy="visit-unconfirmed">
-            <p class="text-[14px] font-semibold text-warning-text">{{ unconfirmed.title }}</p>
+            <p class="text-[14px] font-normal text-warning-text">{{ unconfirmed.title }}</p>
             <p class="mt-0.5 text-[12.5px] leading-snug text-ink-700">{{ unconfirmed.sub }}</p>
             <AppButton class="mt-2.5 w-full" :disabled="busy" data-cy="visit-confirm" @click="markConfirmed">{{ t('Mark as confirmed', 'Marcar como confirmada') }}</AppButton>
           </div>
@@ -1073,7 +942,7 @@ watch(
         <!-- Checkout: the bono already chosen, and one button (see the script) -->
         <section v-if="checkoutOffered" class="rounded-card border border-line bg-surface shadow-card px-3.5 py-3" data-cy="visit-checkout">
           <h2 class="mb-2 text-[10.5px] font-semibold uppercase tracking-[.05em] text-ink-muted">
-            {{ t('Charge this visit', 'Cobro de esta visita') }}<span v-if="dueCents > 0" class="font-mono font-medium normal-case tracking-normal"> · {{ euros(dueCents) }}</span>
+            {{ t('Charge this visit', 'Cobro de esta visita') }}<span v-if="dueCents > 0" class="tabular-nums font-normal normal-case tracking-normal"> · {{ euros(dueCents) }}</span>
           </h2>
           <div role="radiogroup" :aria-label="t('How this visit is paid', 'Cómo se paga esta visita')" class="flex flex-col gap-2">
             <button
@@ -1092,10 +961,10 @@ watch(
                 <span v-if="checkoutChoice === p.id" class="h-2 w-2 rounded-full bg-brand" />
               </span>
               <span class="flex min-w-0 flex-1 flex-col">
-                <span class="text-[14px] font-semibold text-ink-900">{{ p.package_name }}</span>
+                <span class="text-[14px] font-normal text-ink-900">{{ p.package_name }}</span>
                 <!-- Which bono is whose: a patient's own and a family one shared
                      with them often carry the same name. -->
-                <span v-if="p.shared" class="text-[12px] font-semibold text-info-text" data-cy="checkout-bono-shared">
+                <span v-if="p.shared" class="text-[12px] font-normal text-info-text" data-cy="checkout-bono-shared">
                   {{ p.ownerName ? t(`Shared by ${p.ownerName}`, `Compartido por ${p.ownerName}`) : t('Shared', 'Compartido') }}
                 </span>
                 <span class="text-[12.5px] text-ink-muted">
@@ -1104,29 +973,45 @@ watch(
                 </span>
               </span>
             </button>
-            <div v-if="canTakeMoney" class="rounded-ctl border" :class="checkoutChoice === 'money' ? 'border-brand bg-brand-tint' : 'border-line-control'">
+            <div v-if="canTakeMoney || canAddService" class="rounded-ctl border" :class="checkoutChoice === 'money' ? 'border-brand bg-brand-tint' : 'border-line-control'">
               <button type="button" role="radio" :aria-checked="checkoutChoice === 'money'" :disabled="saving || processing" data-cy="checkout-money" class="flex min-h-11 w-full items-center gap-3 px-3.5 py-2.5 text-left" @click="pickCheckout('money')">
                 <span class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border" :class="checkoutChoice === 'money' ? 'border-brand' : 'border-line-control'" aria-hidden="true">
                   <span v-if="checkoutChoice === 'money'" class="h-2 w-2 rounded-full bg-brand" />
                 </span>
-                <span class="text-[14px] font-semibold text-ink-900">
-                  {{ activePackages.length > 0 ? t(`No bono, charge ${euros(dueCents)}`, `Sin bono, cobrar ${euros(dueCents)}`) : t(`Charge ${euros(dueCents)}`, `Cobrar ${euros(dueCents)}`) }}
+                <span class="text-[14px] font-normal text-ink-900">
+                  <template v-if="moneyCents === 0">{{ t('Charge a service', 'Cobrar un servicio') }}</template>
+                  <template v-else>{{ activePackages.length > 0 ? t(`No bono, charge ${euros(moneyCents)}`, `Sin bono, cobrar ${euros(moneyCents)}`) : t(`Charge ${euros(moneyCents)}`, `Cobrar ${euros(moneyCents)}`) }}</template>
                 </span>
               </button>
-              <div v-if="checkoutChoice === 'money'" class="px-3.5 pb-3">
-                <select v-model="checkoutMethod" :aria-label="t('Method', 'Método')" :disabled="saving || processing" data-cy="checkout-method" class="h-11 w-full rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-700">
+              <div v-if="checkoutChoice === 'money'" class="flex flex-col gap-2 px-3.5 pb-3">
+                <!-- Services and products charged with the visit (useVisitCheckout extras). -->
+                <ul v-if="extras.length" class="flex flex-col" data-cy="checkout-extras">
+                  <li v-for="(s, i) in extras" :key="`${s.id}-${i}`" class="flex min-h-11 items-center gap-2 text-[14px] text-ink-700" data-cy="checkout-extra">
+                    <span class="min-w-0 flex-1 truncate">{{ s.name }}</span>
+                    <span class="shrink-0 tabular-nums text-[13px]">{{ euros(s.price_cents) }}</span>
+                    <button type="button" :disabled="saving || processing" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-ctl text-ink-muted" :aria-label="t(`Take off ${s.name}`, `Quitar ${s.name}`)" data-cy="checkout-extra-off" @click="takeOffExtra(i)">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+                    </button>
+                  </li>
+                </ul>
+                <select v-if="canAddService" :disabled="saving || processing" :aria-label="t('Add a service or product', 'Añadir un servicio o producto')" data-cy="checkout-add-service" class="h-11 w-full rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-700" @change="onAddServicePick">
+                  <option value="">{{ t('+ Add a service or product…', '+ Añadir un servicio o producto…') }}</option>
+                  <option v-for="s in services" :key="s.id" :value="s.id">{{ s.name }} ({{ euros(s.price_cents) }})</option>
+                </select>
+                <select v-if="moneyCents > 0" v-model="checkoutMethod" :aria-label="t('Method', 'Método')" :disabled="saving || processing" data-cy="checkout-method" class="h-11 w-full rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-700">
                   <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
-                  <option v-if="spendableCreditCents >= dueCents" value="credit">{{ t(`Credit on account (${euros(spendableCreditCents)} available)`, `Saldo a favor (${euros(spendableCreditCents)} disponible)`) }}</option>
+                  <option v-if="spendableCreditCents >= moneyCents" value="credit">{{ t(`Credit on account (${euros(spendableCreditCents)} available)`, `Saldo a favor (${euros(spendableCreditCents)} disponible)`) }}</option>
                 </select>
               </div>
             </div>
-            <div v-if="canSellBono" class="rounded-ctl border" :class="checkoutChoice === 'sell' ? 'border-brand bg-brand-tint' : 'border-line-control'">
+            <!-- On a free visit, only where the clinic has a bono to sell. -->
+            <div v-if="canSellBono && (!freeVisit || bonoTemplates.length > 0)" class="rounded-ctl border" :class="checkoutChoice === 'sell' ? 'border-brand bg-brand-tint' : 'border-line-control'">
               <button type="button" role="radio" :aria-checked="checkoutChoice === 'sell'" :disabled="saving || processing" data-cy="checkout-sell-bono" class="flex min-h-11 w-full items-center gap-3 px-3.5 py-2.5 text-left" @click="pickCheckout('sell')">
                 <span class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border" :class="checkoutChoice === 'sell' ? 'border-brand' : 'border-line-control'" aria-hidden="true">
                   <span v-if="checkoutChoice === 'sell'" class="h-2 w-2 rounded-full bg-brand" />
                 </span>
                 <span class="flex min-w-0 flex-1 flex-col">
-                  <span class="text-[14px] font-semibold text-ink-900">{{ activePackages.length > 0 ? t('Sell a new bono', 'Vender un bono nuevo') : t('Sell a bono', 'Vender un bono') }}</span>
+                  <span class="text-[14px] font-normal text-ink-900">{{ activePackages.length > 0 ? t('Sell a new bono', 'Vender un bono nuevo') : t('Sell a bono', 'Vender un bono') }}</span>
                   <span class="text-[12.5px] text-ink-muted">{{ t('This visit is its first session', 'Esta visita es su primera sesión') }}</span>
                 </span>
               </button>
@@ -1136,14 +1021,14 @@ watch(
                   <option v-for="b in bonoTemplates" :key="b.id" :value="b.id">{{ b.name }} ({{ b.session_count }}, {{ euros(b.price_cents) }})</option>
                 </select>
                 <template v-if="sellTemplate">
-                  <label v-if="sellDiscounting" class="flex flex-col gap-1 text-[12.5px] font-medium text-ink-muted">
+                  <label v-if="sellDiscounting" class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
                     {{ t('Discounted price (€)', 'Precio con descuento (€)') }}
                     <input v-model="sellPrice" type="text" inputmode="decimal" :disabled="saving || processing" data-cy="checkout-sell-price" class="h-11 w-full rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-700" />
                   </label>
-                  <button type="button" :disabled="saving || processing" class="self-start text-[13px] font-medium text-brand disabled:opacity-50" data-cy="checkout-sell-discount-toggle" @click="sellDiscounting = !sellDiscounting">
+                  <button type="button" :disabled="saving || processing" class="self-start text-[13px] font-normal text-brand disabled:opacity-50" data-cy="checkout-sell-discount-toggle" @click="sellDiscounting = !sellDiscounting">
                     {{ sellDiscounting ? t('Remove discount', 'Quitar descuento') : t('Apply a discount', 'Aplicar descuento') }}
                   </button>
-                  <p v-if="sellSpecialCents !== null" class="text-[12px] font-medium" :class="sellSpecialInvalid ? 'text-danger-text' : 'text-warning-text'" data-cy="checkout-sell-discount-note">
+                  <p v-if="sellSpecialCents !== null" class="text-[12px] font-normal" :class="sellSpecialInvalid ? 'text-danger-text' : 'text-warning-text'" data-cy="checkout-sell-discount-note">
                     {{
                       sellSpecialInvalid
                         ? t(`The price can be lowered, not raised: at most ${euros(sellTemplate.price_cents)}.`, `El precio se puede bajar, no subir: como máximo ${euros(sellTemplate.price_cents)}.`)
@@ -1164,7 +1049,7 @@ watch(
               </div>
             </div>
           </div>
-          <AppButton variant="primary" class="mt-2.5 w-full" :disabled="saving || processing || checkoutChoice === '' || (checkoutChoice === 'sell' && (!sellTemplate || sellSpecialInvalid))" data-cy="checkout-process" @click="processCheckout">{{ checkoutLabel }}</AppButton>
+          <AppButton variant="primary" class="mt-2.5 w-full" :disabled="saving || processing || checkoutChoice === '' || (checkoutChoice === 'sell' && (!sellTemplate || sellSpecialInvalid)) || (checkoutChoice === 'money' && !canTakeMoney)" data-cy="checkout-process" @click="processCheckout">{{ checkoutLabel }}</AppButton>
           <p v-if="error" class="mt-2 text-[12.5px] text-danger-text">{{ error }}</p>
         </section>
 
@@ -1186,17 +1071,17 @@ watch(
           </div>
 
           <div v-if="note.loading.value" class="space-y-1.5">
-            <UiSkeleton class="h-[118px] w-full rounded-[10px]" />
+            <UiSkeleton class="h-[118px] w-full rounded-card" />
           </div>
           <div v-else-if="note.loadError.value" class="text-[13px] text-danger-text">
             {{ t("Couldn't load the notes.", 'No se han podido cargar las notas.') }}
-            <button type="button" class="ml-1 font-medium text-brand-text" @click="note.load()">{{ t('Retry', 'Reintentar') }}</button>
+            <button type="button" class="ml-1 font-normal text-brand-text" @click="note.load()">{{ t('Retry', 'Reintentar') }}</button>
           </div>
           <template v-else>
             <!-- Other notes on this same visit: someone else's, or (read-only) all of them -->
             <ul v-if="(canWriteNotes ? note.otherNotes.value : note.notes.value).length > 0" class="mb-2 space-y-2" data-cy="visit-note-others">
-              <li v-for="n in canWriteNotes ? note.otherNotes.value : note.notes.value" :key="n.id" class="rounded-[10px] bg-surface-page px-2.5 py-2">
-                <p class="text-[11.5px] font-semibold text-ink-muted2">{{ [noteAuthor(n), noteTime(n.created_at)].filter(Boolean).join(' · ') }}</p>
+              <li v-for="n in canWriteNotes ? note.otherNotes.value : note.notes.value" :key="n.id" class="rounded-card bg-surface-page px-2.5 py-2">
+                <p class="text-[11.5px] font-normal text-ink-muted2">{{ [noteAuthor(n), noteTime(n.created_at)].filter(Boolean).join(' · ') }}</p>
                 <p class="mt-0.5 whitespace-pre-wrap text-[13.5px] leading-snug text-ink-900">{{ noteText(n.body) }}</p>
               </li>
             </ul>
@@ -1213,14 +1098,14 @@ watch(
                 rows="5"
                 :readonly="note.state.value === 'saving'"
                 :placeholder="t('Type, or tap the microphone on the keyboard to dictate…', 'Escribe, o pulsa el micrófono del teclado para dictar…')"
-                class="block min-h-[118px] w-full resize-none rounded-[10px] border border-line-control bg-surface px-2.5 py-2 text-[15px] leading-[1.45] text-ink-900 placeholder:text-ink-faint focus:border-brand-tintBorder focus:outline-none focus:ring-[3px] focus:ring-brand-tint"
+                class="block min-h-[118px] w-full resize-none rounded-ctl border border-line-control bg-surface px-2.5 py-2 text-[15px] leading-[1.45] text-ink-900 placeholder:text-ink-faint focus:border-brand-tintBorder focus:outline-none focus:ring-[3px] focus:ring-brand-tint"
                 data-cy="visit-note-input"
                 @input="note.onInput()"
               ></textarea>
               <div class="mt-1.5 flex items-start justify-between gap-3">
                 <p class="text-[12.5px] leading-snug" :class="addStatus.cls" role="status" data-cy="visit-note-status">
                   {{ addStatus.text }}
-                  <button v-if="note.state.value === 'error' && note.errorKind.value !== 'refused'" type="button" class="ml-1 font-medium text-brand-text" @click="note.save()">{{ t('Retry now', 'Reintentar') }}</button>
+                  <button v-if="note.state.value === 'error' && note.errorKind.value !== 'refused'" type="button" class="ml-1 font-normal text-brand-text" @click="note.save()">{{ t('Retry now', 'Reintentar') }}</button>
                 </p>
                 <UiBtn
                   size="sm"
@@ -1238,7 +1123,7 @@ watch(
             <AppointmentsPainScore v-if="canReadNotes && appointment && context" class="mb-3" :appointment-id="appointment.id" :account-id="context.accountId" :team-member-id="context.teamMemberId" :editable="canWriteNotes" />
             <template v-if="canWriteNotes">
               <div role="tablist" :aria-label="t('Note format', 'Formato de la nota')" class="mb-2 grid grid-cols-2 gap-1 rounded-ctl bg-chip-bg p-[3px]">
-                <button v-for="m in (['free', 'soap'] as const)" :key="m" type="button" role="tab" :aria-selected="noteMode === m" class="h-8 rounded-ctlSm text-[12.5px] font-semibold" :class="noteMode === m ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted'" :data-cy="`visit-note-mode-${m}`" @click="setNoteMode(m)">
+                <button v-for="m in (['free', 'soap'] as const)" :key="m" type="button" role="tab" :aria-selected="noteMode === m" class="h-8 rounded-ctlSm text-[12.5px] font-normal" :class="noteMode === m ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted'" :data-cy="`visit-note-mode-${m}`" @click="setNoteMode(m)">
                   {{ m === 'free' ? t('Free text', 'Libre') : t('S · O · A · P', 'Por apartados') }}
                 </button>
               </div>
@@ -1249,7 +1134,7 @@ watch(
                 v-model="noteDraft"
                 rows="5"
                 :placeholder="t('Type, or tap the microphone on the keyboard to dictate…', 'Escribe, o pulsa el micrófono del teclado para dictar…')"
-                class="block min-h-[118px] w-full resize-none rounded-[10px] border border-line-control bg-surface px-2.5 py-2 text-[15px] leading-[1.45] text-ink-900 placeholder:text-ink-faint focus:border-brand-tintBorder focus:outline-none focus:ring-[3px] focus:ring-brand-tint"
+                class="block min-h-[118px] w-full resize-none rounded-ctl border border-line-control bg-surface px-2.5 py-2 text-[15px] leading-[1.45] text-ink-900 placeholder:text-ink-faint focus:border-brand-tintBorder focus:outline-none focus:ring-[3px] focus:ring-brand-tint"
                 data-cy="visit-note-input"
                 @input="note.onInput()"
                 @blur="note.save()"
@@ -1257,9 +1142,9 @@ watch(
               <div class="mt-1.5 flex items-start justify-between gap-3">
                 <p class="text-[12.5px] leading-snug" :class="noteStatus.cls" role="status" data-cy="visit-note-status">
                   {{ noteStatus.text }}
-                  <button v-if="note.state.value === 'error' && note.errorKind.value !== 'refused'" type="button" class="ml-1 font-medium text-brand-text" @click="note.save()">{{ t('Retry now', 'Reintentar') }}</button>
+                  <button v-if="note.state.value === 'error' && note.errorKind.value !== 'refused'" type="button" class="ml-1 font-normal text-brand-text" @click="note.save()">{{ t('Retry now', 'Reintentar') }}</button>
                 </p>
-                <button type="button" class="flex shrink-0 items-center gap-1 text-[12.5px] font-medium text-brand-text" :aria-label="t('Dictate with the keyboard microphone', 'Dictar con el micrófono del teclado')" @click="focusNote">
+                <button type="button" class="flex shrink-0 items-center gap-1 text-[12.5px] font-normal text-brand-text" :aria-label="t('Dictate with the keyboard microphone', 'Dictar con el micrófono del teclado')" @click="focusNote">
                   <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5.5" y="1.5" width="5" height="8.5" rx="2.5" /><path d="M3 7.5a5 5 0 0010 0M8 12.5v2" stroke-linecap="round" /></svg>
                   {{ t('Dictate', 'Dictar') }}
                 </button>
@@ -1286,11 +1171,11 @@ watch(
           <p v-else-if="pastNotes.length === 0" class="text-[13px] text-ink-faint">{{ t('No notes from earlier visits.', 'No hay notas de visitas anteriores.') }}</p>
           <div v-else class="flex flex-col gap-2 border-l-2 border-line-control pl-2.5">
             <div v-for="n in pastNotes.slice(0, PAST_PREVIEW)" :key="n.id">
-              <p class="truncate text-[12.5px] font-semibold text-ink-700">{{ pastHeading(n) }}</p>
-              <p v-if="pastListing(n)" class="truncate text-[12.5px] font-medium text-ink-900" data-cy="visit-past-listing">{{ pastListing(n) }}</p>
+              <p class="truncate text-[12.5px] font-normal text-ink-700">{{ pastHeading(n) }}</p>
+              <p v-if="pastListing(n)" class="truncate text-[12.5px] font-normal text-ink-900" data-cy="visit-past-listing">{{ pastListing(n) }}</p>
               <p class="line-clamp-3 whitespace-pre-line text-[13px] leading-snug text-ink-900">{{ noteText(n.body) }}</p>
             </div>
-            <button v-if="pastNotes.length > PAST_PREVIEW" type="button" class="self-start text-[12.5px] font-medium text-brand-text" data-cy="visit-all-notes" @click="allNotesOpen = true">
+            <button v-if="pastNotes.length > PAST_PREVIEW" type="button" class="self-start text-[12.5px] font-normal text-brand-text" data-cy="visit-all-notes" @click="allNotesOpen = true">
               {{ t(`All ${pastNotes.length} notes`, `Las ${pastNotes.length} notas`) }} <AppChevron :size="12" />
             </button>
           </div>
@@ -1304,7 +1189,7 @@ watch(
         </div>
 
         <div v-else-if="billingOpen && !(checkoutOffered && !invoice)" ref="billingCard" class="scroll-mt-3 rounded-card border border-line bg-surface shadow-card p-3.5" data-cy="visit-billing">
-          <p class="mb-2 text-[10.5px] font-semibold uppercase tracking-[.05em] text-ink-muted">{{ t('Billing', 'Cobro') }}</p>
+          <p class="mb-2 text-[10.5px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t('Billing', 'Cobro') }}</p>
           <p v-if="loadingInvoice" class="text-[13px] text-ink-faint">{{ t('Loading…', 'Cargando…') }}</p>
           <p v-else-if="!invoice && appointmentIsUpcoming" class="text-[13px] text-ink-faint">
             {{ t("This appointment hasn't happened yet — no receipt until it does.", 'Esta cita aún no ha tenido lugar: no hay recibo hasta entonces.') }}
@@ -1348,7 +1233,7 @@ watch(
             price, and nothing else here could put it back. -->
             <div v-if="can('billing_access') && visitMissing" class="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-ctl bg-warning-bg px-3 py-2" data-cy="visit-add-visit-line">
               <span class="text-[13px] text-warning-text">{{ t('The visit is not on this receipt.', 'La visita no está en este recibo.') }}</span>
-              <button type="button" class="min-h-11 rounded-ctl border border-line-control bg-surface px-3 text-[13.5px] font-semibold text-brand-text" :disabled="saving" @click="addVisitLine">
+              <button type="button" class="min-h-11 rounded-ctl border border-line-control bg-surface px-3 text-[13.5px] font-normal text-brand-text" :disabled="saving" @click="addVisitLine">
                 {{ saving ? t('Working…', 'Procesando…') : `${t('Add', 'Añadir')} ${appointment?.appointment_types?.name || t('the visit', 'la visita')} — ${euros(visitPriceCents ?? 0)}` }}
               </button>
             </div>
@@ -1370,7 +1255,7 @@ watch(
                 v-for="p in activePackages"
                 :key="p.id"
                 type="button"
-                class="rounded-ctl border border-brand-tintBorder bg-brand-tint px-2 py-1 text-[12px] font-medium text-brand-text active:brightness-95"
+                class="rounded-ctl border border-brand-tintBorder bg-brand-tint px-2 py-1 text-[12px] font-normal text-brand-text active:brightness-95"
                 :disabled="saving"
                 @click="usePackageSession(p)"
               >
@@ -1488,12 +1373,12 @@ watch(
           <div class="mx-auto mb-2 h-1 w-[38px] rounded-full bg-line-control md:hidden" />
           <div class="flex items-center justify-between pb-2">
             <p class="text-[16px] font-semibold text-ink-900">{{ t(`${pastNotes.length} previous notes`, `${pastNotes.length} notas anteriores`) }}</p>
-            <button type="button" class="py-1 text-[14px] font-medium text-brand-text" @click="allNotesOpen = false">{{ t('Close', 'Cerrar') }}</button>
+            <button type="button" class="py-1 text-[14px] font-normal text-brand-text" @click="allNotesOpen = false">{{ t('Close', 'Cerrar') }}</button>
           </div>
         </div>
         <ul class="flex-1 space-y-3 overflow-y-auto border-t border-line-divider px-4 pt-3" style="padding-bottom: max(env(safe-area-inset-bottom), 1.25rem)">
           <li v-for="n in pastNotes" :key="n.id">
-            <p class="text-[12.5px] font-semibold text-ink-700">{{ pastHeading(n) }}</p>
+            <p class="text-[12.5px] font-normal text-ink-700">{{ pastHeading(n) }}</p>
             <p class="mt-0.5 whitespace-pre-wrap text-[13.5px] leading-snug text-ink-900">{{ noteText(n.body) }}</p>
           </li>
         </ul>

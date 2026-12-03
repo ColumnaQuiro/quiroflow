@@ -89,7 +89,7 @@ export async function copyLargePracticeHubFile(
   let moved = 0
 
   /** One piece from S3, and the file's full size from its Content-Range. */
-  const piece = async (from: number, total: number | null): Promise<{ bytes: Uint8Array; total: number }> => {
+  const piece = async (from: number, total: number | null): Promise<{ bytes: Uint8Array<ArrayBuffer>; total: number }> => {
     const to = (total === null ? from + LARGE_COPY_CHUNK_BYTES : Math.min(from + LARGE_COPY_CHUNK_BYTES, total)) - 1
     const res = await deps.fetch(source, { redirect: 'error', headers: { range: `bytes=${from}-${to}` }, signal: AbortSignal.timeout(timeout) })
     await refusePracticeHubS3(res)
@@ -122,7 +122,7 @@ export async function copyLargePracticeHubFile(
     let offset = state ? await offsetOf(state.uploadUrl) : null
     if (offset === null) state = null
 
-    let first: Uint8Array | null = null
+    let first: Uint8Array<ArrayBuffer> | null = null
     if (!state) {
       if (shouldStop()) return { done: false, moved }
       const head = await piece(0, null)

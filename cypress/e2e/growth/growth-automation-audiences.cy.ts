@@ -163,23 +163,25 @@ describe('Automations aimed at lists and segments', () => {
     })
   })
 
-  it('opens a new one-off send as a checklist, from its own tab', () => {
+  it('opens a new one-off send on its first step, from its own tab', () => {
     list('Boletín').then(() => {
       cy.visit('/automations?view=sends')
       cy.get('[data-test="empty-sends"]').should('be.visible')
       cy.get('[data-test="new-send"]').click()
-      cy.get('[data-test="broadcast-checklist"]').should('be.visible')
-      cy.get('[data-test="broadcast-message"]').should('contain', 'Email')
-      cy.get('[data-test="broadcast-change-who"]').click()
+      // Step 1 already says what it is: a one-off send, by email.
+      cy.get('[data-test="setup-kind-send"]').should('have.attr', 'aria-checked', 'true')
+      cy.get('[data-test="setup-channel-email"]').should('have.attr', 'aria-checked', 'true')
+      // Who, on the flow's entry node.
+      cy.get('[data-test="stage-flow"]').click()
+      cy.get('[data-test="node-trigger"]').should('be.visible')
       cy.get('[data-test="segment-who-saved"]').click()
       cy.get('[data-test="segment-audience"]').find('option').contains('Boletín').then((opt) => {
         cy.get('[data-test="segment-audience"]').select(opt.val() as string)
       })
       cy.get('[data-test="segment-count"]').should('contain', '0')
-      cy.get('[data-test="broadcast-who"]').should('contain', 'Boletín')
-      // The canvas is one click away for a send that grows follow-ups.
-      cy.get('[data-test="broadcast-show-flow"]').click()
-      cy.get('[data-test="node-trigger"]').should('be.visible')
+      cy.get('[data-test="builder-count"]').should('contain', '0')
+      cy.get('[data-test="stage-review"]').click()
+      cy.get('[data-test="review-who"]').should('contain', 'saved list or segment')
     })
   })
 })

@@ -21,6 +21,35 @@ const DAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
 export interface BookingBusyRange {
   starts_at: string
   ends_at: string
+  /**
+   * A visit of the type being booked, which has places left at this start
+   * (appointment_types.places_per_slot): a slot starting exactly here joins
+   * it instead of clashing. Any other start overlapping it still clashes.
+   */
+  joinable?: boolean
+}
+
+/** A visit as the slot builders read it, with its type when it is known. */
+export interface TypedBusyRange extends BookingBusyRange {
+  typeId?: string | null
+}
+
+/**
+ * The busy times for booking one type: its visits that still have a place at
+ * their start become joinable, as get_booking_busy_times_for_type marks them
+ * and appointment_slot_taken (20261202164523_places_per_slot.sql) accepts.
+ * A type with one place per slot gets the list back unchanged.
+ */
+export function busyForType(busy: TypedBusyRange[], type: { id: string; placesPerSlot?: number | null }): BookingBusyRange[] {
+  const places = Math.max(1, Math.floor(Number(type.placesPerSlot) || 1))
+  if (places <= 1) return busy
+  const taken = new Map<number, number>()
+  for (const b of busy) {
+    if (b.typeId !== type.id) continue
+    const at = Date.parse(b.starts_at)
+    taken.set(at, (taken.get(at) ?? 0) + 1)
+  }
+  return busy.map((b) => (b.typeId === type.id && (taken.get(Date.parse(b.starts_at)) ?? 0) < places ? { ...b, joinable: true } : b))
 }
 
 /** "2026-10-05" for the calendar cell a Date stands for (its own y/m/d, as the grid built it). */
@@ -126,7 +155,7 @@ export function bookingSlotsForDay(q: BookingSlotQuery): Date[] {
   if (duration <= 0) return []
   const notBefore = (q.notBefore ?? new Date()).getTime()
   const notAfter = q.notAfter?.getTime()
-  const busy = q.busy.map((b) => ({ start: Date.parse(b.starts_at), end: Date.parse(b.ends_at) }))
+  const busy = q.busy.map((b) => ({ start: Date.parse(b.starts_at), end: Date.parse(b.ends_at), joinable: b.joinable === true }))
   const out: Date[] = []
   for (const [open, close] of bookingWindowsFor(q.date, q.clinicHours, q.practitionerHours, q.type)) {
     const windowEnd = wallClockToUtc(q.date, close, timeZone)
@@ -134,7 +163,9 @@ export function bookingSlotsForDay(q: BookingSlotQuery): Date[] {
       if (cursor <= notBefore) continue
       if (notAfter !== undefined && cursor > notAfter) continue
       const end = cursor + duration
-      if (busy.some((b) => b.start < end && b.end > cursor)) continue
+      // Overlapping anything busy clashes, except joining a visit of this
+      // type at its own start while it has a place left.
+      if (busy.some((b) => b.start < end && b.end > cursor && !(b.joinable && b.start === cursor))) continue
       out.push(new Date(cursor))
     }
   }
@@ -170,12 +201,18 @@ export interface StaffTime {
  * calendar lets it after asking -- so the taken and out-of-hours times are
  * listed too, marked, rather than left out.
  *
- * The free starts of bookingSlotsForDay, plus a grid in steps of the visit's
- * length (half an hour for anything longer than an hour) from the first
- * window back to `earliest` and on to `latest` or the last window's close.
- * `extra` adds starts off the grid (a time held down on the agenda). Each is
- * marked on its own, so a start off the grid is still called free or not by
- * the same rule.
+ * A grid every half hour (every visit, for one shorter than that) from the
+ * first window back to `earliest` and on to `latest` or the last window's
+ * close, plus the same steps from the start of every other window, so hours
+ * that open off the grid (16:15) still start on time. `extra` adds starts off
+ * the grid (a time held down on the agenda). Each is marked on its own, so a
+ * start off the grid is still called free or not by the same rule.
+ *
+ * Not stepped by the visit's length, as a patient's slots are: the desk fills
+ * a diary of mixed lengths, and a 60-minute visit stepped by the hour from a
+ * 15:00 opening never offered 15:30 -- the one free hour a cancellation left
+ * between 15:30 and 16:30 read as "no free times left" (30 Nov 2026). The web
+ * calendar's new-visit panel steps every 30 minutes too.
  */
 export function staffDayTimes(q: BookingSlotQuery & { extra?: Date[]; earliest?: string; latest?: string }): StaffTime[] {
   const timeZone = q.timeZone || DEFAULT_CLINIC_TIMEZONE
@@ -187,14 +224,14 @@ export function staffDayTimes(q: BookingSlotQuery & { extra?: Date[]; earliest?:
     close: wallClockToUtc(q.date, close, timeZone),
   }))
   const busy = q.busy.map((b) => ({ start: Date.parse(b.starts_at), end: Date.parse(b.ends_at) }))
-  const step = (q.durationMinutes <= 60 ? Math.max(q.durationMinutes, 10) : 30) * 60000
+  const step = Math.min(Math.max(q.durationMinutes, 10), 30) * 60000
   const earliest = wallClockToUtc(q.date, q.earliest ?? '08:00', timeZone)
   const latest = Math.max(wallClockToUtc(q.date, q.latest ?? '21:00', timeZone), ...windows.map((w) => w.close))
   let first = windows.length ? Math.min(...windows.map((w) => w.open)) : earliest
   while (first - step >= earliest) first -= step
   const starts = new Set<number>()
   for (let at = first; at + duration <= latest; at += step) starts.add(at)
-  for (const d of bookingSlotsForDay({ ...q, type: null })) starts.add(d.getTime())
+  for (const w of windows) for (let at = w.open; at + duration <= w.close; at += step) starts.add(at)
   for (const d of q.extra ?? []) starts.add(d.getTime())
   return [...starts]
     .filter((at) => at > notBefore && (q.notAfter === undefined || at <= q.notAfter.getTime()))

@@ -49,33 +49,35 @@ describe('Team messages', () => {
     })
   })
 
+  // Neither the web (28 Nov 2026) nor the phone app (3 Dec 2026) has a button
+  // to raise an alarm any more; both read as "help". An alert already in
+  // team_messages still has to show to everyone and be answerable.
   it('puts an alert on every screen until someone answers it', () => {
     cy.seedStaffAccount().then((account) => {
-      cy.task<{ id: string }>('db:createRoom', { accountId: account.accountId, clinicId: account.clinicId, name: 'Sala 2' })
-      colleague(account, 'Pablo').then((pablo) => {
-        cy.login(pablo.email, pablo.password)
-        cy.visit('/dashboard')
-        cy.get('[data-cy=team-alert-open]').click()
-        cy.get('[data-cy=team-alert-room]').select('Sala 2')
-        cy.get('[data-cy=team-alert-note]').type('Patient is aggressive')
-        cy.get('[data-cy=team-alert-send]').click()
-        cy.get('[data-cy=team-alert-banner]').should('contain.text', 'Your alert is out')
-        // The confirmation toast sits over the account menu until it fades.
-        cy.contains('The team has been alerted.', { timeout: 10000 }).should('not.exist')
+      cy.task<{ id: string }>('db:createRoom', { accountId: account.accountId, clinicId: account.clinicId, name: 'Sala 2' }).then((room) => {
+        colleague(account, 'Pablo').then((pablo) => {
+          cy.task('db:raiseTeamAlert', { accountId: account.accountId, senderId: pablo.teamMemberId, body: 'Patient is aggressive', clinicId: account.clinicId, roomId: room.id })
 
-        cy.logout()
-        cy.login(account.email, account.password)
-        cy.visit('/calendar')
-        cy.get('[data-cy=team-alert-banner]', { timeout: 15000 }).should('contain.text', 'Pablo Quiro needs help').and('contain.text', 'Sala 2').and('contain.text', 'Patient is aggressive')
-        cy.get('[data-cy=team-alert-answer]').click()
-        cy.get('[data-cy=team-alert-banner]').should('not.exist')
+          cy.login(pablo.email, pablo.password)
+          cy.visit('/dashboard')
+          cy.get('[data-cy=team-alert-banner]', { timeout: 15000 }).should('contain.text', 'Your alert is out')
+          cy.get('[data-cy=team-alert-open]').should('not.exist')
 
-        // Answered for everyone, the sender included.
-        cy.logout()
-        cy.login(pablo.email, pablo.password)
-        cy.visit('/dashboard')
-        cy.get('[data-cy=team-alert-open]').should('be.visible')
-        cy.get('[data-cy=team-alert-banner]').should('not.exist')
+          cy.logout()
+          cy.login(account.email, account.password)
+          cy.visit('/calendar')
+          cy.get('[data-cy=team-alert-banner]', { timeout: 15000 }).should('contain.text', 'Pablo Quiro needs help').and('contain.text', 'Sala 2').and('contain.text', 'Patient is aggressive')
+          cy.get('[data-cy=team-alert-answer]').click()
+          cy.get('[data-cy=team-alert-banner]').should('not.exist')
+
+          // Answered for everyone, the sender included.
+          cy.logout()
+          cy.login(pablo.email, pablo.password)
+          cy.visit('/dashboard')
+          // Hydrated (the sidebar says so), so "no banner" is an answer, not a page still loading.
+          cy.get('[data-cy=sidebar][data-ready=true]').should('exist')
+          cy.get('[data-cy=team-alert-banner]').should('not.exist')
+        })
       })
     })
   })

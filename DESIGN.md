@@ -44,41 +44,43 @@ colors:
   scrim: "#15171E"
 typography:
   display:
-    fontFamily: "Instrument Sans, ui-sans-serif, system-ui, sans-serif"
+    fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif"
     fontSize: "30px"
     fontWeight: 600
     lineHeight: 1.18
     letterSpacing: "-0.012em"
   headline:
-    fontFamily: "Instrument Sans, ui-sans-serif, system-ui, sans-serif"
+    fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif"
     fontSize: "18px"
-    fontWeight: 640
+    fontWeight: 600
     letterSpacing: "-0.012em"
   title:
-    fontFamily: "Instrument Sans, ui-sans-serif, system-ui, sans-serif"
+    fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif"
     fontSize: "16px"
     fontWeight: 600
     letterSpacing: "-0.012em"
   body:
-    fontFamily: "Instrument Sans, ui-sans-serif, system-ui, sans-serif"
+    fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif"
     fontSize: "13px"
     fontWeight: 400
     lineHeight: 1.5
   body-sm:
-    fontFamily: "Instrument Sans, ui-sans-serif, system-ui, sans-serif"
+    fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif"
     fontSize: "12.5px"
     fontWeight: 400
     lineHeight: 1.55
   label:
-    fontFamily: "Instrument Sans, ui-sans-serif, system-ui, sans-serif"
+    fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif"
     fontSize: "11px"
-    fontWeight: 640
+    fontWeight: 500
     letterSpacing: "0.07em"
   figure:
-    fontFamily: "JetBrains Mono, ui-monospace, SFMono-Regular, monospace"
+    fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif"
+    fontFeature: "tnum"
     fontSize: "23px"
     fontWeight: 600
 rounded:
+  tile: "6px"
   ctlSm: "7px"
   ctl: "8px"
   card: "11px"
@@ -164,8 +166,8 @@ Three looks are ruled out. Generic SaaS gloss (gradients, glass, hero illustrati
 **Key Characteristics:**
 - Paper-white surfaces on a cool off-white page, ruled with 1px hairlines.
 - A single indigo accent for action, selection and the current place.
-- Small, dense Instrument Sans (13px body) with tight-tracked semibold titles.
-- Monospaced JetBrains Mono for figures: money, counts, times, invoice numbers.
+- Small, light Inter (13px body at 400) with tight-tracked 600 titles.
+- Tabular figures for money, counts, times and invoice numbers, so columns line up.
 - Status as soft tinted fills with strong text, never as saturated blocks.
 - Controls sized for both a mouse (36px) and a finger on the front-desk iPad (44px).
 - Every grey that carries words meets WCAG AA (4.5:1); nothing smaller than 11px.
@@ -217,25 +219,27 @@ Charts add `chart-cancelled` (`#F6C7CE`) and `chart-projected` (`#C7CBFA`), and 
 
 ## Typography
 
-**Display Font:** Instrument Sans (with ui-sans-serif, system-ui)
-**Body Font:** Instrument Sans
-**Label/Mono Font:** JetBrains Mono, for figures
+**Display Font:** Inter (with ui-sans-serif, system-ui)
+**Body Font:** Inter
+**Mono Font:** JetBrains Mono, for code only (API keys, ids, webhook events, template placeholders)
 
-**Character:** A crisp, slightly condensed grotesque used small and even, with weight doing the work that size does elsewhere. JetBrains Mono sets the numbers the way a ledger column would. Both are self-hosted from `public/fonts/` (Instrument Sans is one variable file, 400 to 700). Until it loads, text is set in a metric-matched Arial or Roboto fallback (`Instrument Sans Fallback`) with `font-display: optional`, so the page never reflows when the font arrives.
+**Character:** An open, neutral grotesque made for small text on screens, set light: almost everything at 400, with 600 kept for headings so they are the only heavy thing on a page. Numbers use Inter's tabular figures (`tabular-nums`) so a column of amounts or times lines up like a ledger. Both faces are self-hosted from `public/fonts/` (Inter is one variable file, 400 to 700). Until it loads, text is set in a metric-matched Arial or Roboto fallback (`Inter Fallback`) with `font-display: optional`, so the page never reflows when the font arrives.
+
+Until December 2026 the face was Instrument Sans, mostly at 600, with JetBrains Mono for every figure. At 12 to 13px that read heavy and cramped; the switch made text one to two steps lighter everywhere.
 
 ### Hierarchy
 - **Display** (600, 30px, 25px below `lg`, line-height 1.18, -0.012em): sign-in, sign-up and onboarding headings only. The app itself has no display text.
-- **Headline** (640, 18px, -0.012em): the page title in the page header bar, and dialog titles.
+- **Headline** (600, 18px, -0.012em): the page title in the page header bar, and dialog titles.
 - **Title** (600, 16px, -0.012em): section and card titles, empty-state titles. Card headers in dense screens drop to 14 to 14.5px.
-- **Body** (400 to 500, 13px, about 1.5): the workhorse: table cells, form text, nav items (13.5px), buttons (13px).
+- **Body** (400, 13px, about 1.5): the workhorse: table cells, form text, names in lists and on calendar tiles, nav items (13.5px), buttons and chips (13px).
 - **Body small** (400, 12.5px, 1.55): descriptions, meta beside the page title, helper text. Keep descriptions under about 46ch.
-- **Label** (640, 11px, 0.07em, uppercase): sidebar group headings and section eyebrows. Pills use 11px semibold, not uppercase.
-- **Figure** (JetBrains Mono 600, 23px): KPI values on dashboards and reports. Smaller mono (11px) for counts in the nav and times in lists.
+- **Label** (500, 11px, 0.07em, uppercase): sidebar group headings, section eyebrows and table headers. The only place 500 is used. Pills use 11px at 400, not uppercase.
+- **Figure** (600, 23px, tabular): KPI values on dashboards and reports. Counts in the nav and times in lists are body text with `tabular-nums`.
 
 ### Named Rules
-**The Small Type Rule.** Body is 13px and the scale stays between 11px and 18px inside the app. 11px is the floor: nothing smaller. Hierarchy comes from weight (400, 500, 600, 640) and ink colour before it comes from size.
+**The Small Type Rule.** Body is 13px and the scale stays between 11px and 18px inside the app. 11px is the floor: nothing smaller. Hierarchy comes from ink colour first and then weight: 400 for text, 500 for uppercase labels, 600 for headings and figures. Nothing is 700, and nothing below 16px is 600 unless it is a heading, emphasis (`<strong>`) or a state (selected, unread, today).
 
-**The Ledger Figures Rule.** Money, counts, times and document numbers use JetBrains Mono so they align in columns. Prose about the number stays in Instrument Sans.
+**The Ledger Figures Rule.** Money, counts, times and document numbers use tabular figures (`tabular-nums`) so they align in columns. JetBrains Mono (`font-mono`) is for code, not numbers.
 
 ## Layout
 
@@ -247,6 +251,8 @@ The `touch:` variant (`@media (pointer: coarse)`, in `tailwind.tokens.ts`) grows
 
 ### Named Rules
 **The Two-Pointer Rule.** Every interactive control declares both sizes: `h-9 touch:h-11` (or `h-8 touch:h-11` for compact ones). A control sized only for a mouse is too small on the front-desk iPad.
+
+**The One Corner Rule.** Controls, chips and inputs are 8px (`rounded-ctl`), cards and dialogs 11px (`rounded-card`), and every calendar tile is 6px (`rounded-tile`): visits, classes, blocked time, drag and new-visit previews, in day and week, on web and in the app. Never a hand-written `rounded-[Npx]`: a tile at 6px beside one at 8px is the difference people notice. Only dots, avatars and count badges are round.
 
 ## Elevation & Depth
 
@@ -272,8 +278,8 @@ Icons are stroked line icons (Heroicons outline style), 15 to 16px, stroke 1.3 t
 
 ### Buttons
 Restrained and exact: a solid indigo for the one main action, outlined paper for everything else.
-- **Shape:** gently rounded (8px), 36px tall at 14px side padding, 13px medium text (`UiBtn`, size `md`). `sm` is 32px at 12.5px; `lg` is 44px at 14px for thumb targets in the app.
-- **Primary:** indigo fill and border, semibold `brand-on` text, darkening to `brand-hover`.
+- **Shape:** gently rounded (8px), 36px tall at 14px side padding, 13px regular text (`UiBtn`, size `md`). `sm` is 32px at 12.5px; `lg` is 44px at 14px for thumb targets in the app.
+- **Primary:** indigo fill and border, `brand-on` text at 400, darkening to `brand-hover`.
 - **Secondary (default):** white fill, `line-control` border, `ink-500` text; the border darkens to `line-controlHover` on hover.
 - **Ghost:** no border, `ink-muted2` text, `surface-subtle` fill on hover.
 - **Disabled:** 50% opacity and a not-allowed cursor.
@@ -281,7 +287,7 @@ Restrained and exact: a solid indigo for the one main action, outlined paper for
 - **Confirm dialogs** commit with a near-black `ink-900` button, or `danger-text` red when the action destroys something.
 
 ### Chips
-- **Style** (`UiPill`): 11px semibold text on a soft tinted fill, fully rounded, 2px by 8px, in six tones: neutral, brand, success, warning, info, danger.
+- **Style** (`UiPill`): 11px text at 400 on a soft tinted fill, fully rounded, 2px by 8px, in six tones: neutral, brand, success, warning, info, danger.
 - **Dot:** an optional 6px dot in the tone's accent colour before the label.
 - **Counts:** nav counts are neutral pills; unread inbox counts are indigo pills with white text.
 
@@ -298,9 +304,9 @@ Restrained and exact: a solid indigo for the one main action, outlined paper for
 - **Error / Disabled:** red border with the `focusDanger` ring; disabled controls fade and lose the pointer.
 
 ### Navigation
-- **Sidebar:** Sidebar Paper column with a hairline on its right. The brand row has a 24px indigo tile with the white mark and "QuiroFlow" in 14.5px 640. Below it is a clinic switcher (white control with a tinted initials square).
-- **Groups:** 11px uppercase 640 labels in `ink-faint`, collapsible, with their chevron showing on hover.
-- **Items:** 32px tall (44px on touch), 13.5px `ink-600` with a 15px line icon, `surface-sidebarHover` on hover. The active item is Indigo Wash with Indigo Ink semibold text and `aria-current="page"`.
+- **Sidebar:** Sidebar Paper column with a hairline on its right. The brand row has a 24px indigo tile with the white mark and "QuiroFlow" in 14.5px. Below it is a clinic switcher (white control with a tinted initials square).
+- **Groups:** 11px uppercase 500 labels in `ink-faint`, collapsible, with their chevron showing on hover.
+- **Items:** 32px tall (44px on touch), 13.5px `ink-600` with a 15px line icon, `surface-sidebarHover` on hover. The active item is Indigo Wash with Indigo Ink 600 text and `aria-current="page"`.
 - **Mobile:** below `lg` the sidebar is a drawer over a scrim. Collapsed, items become 36px icon squares with the label as tooltip.
 
 ### Empty State
@@ -317,7 +323,7 @@ The app in `mobile/` (staff and patients, iOS and Android) keeps every role, tok
 - **The sheet**: the content, on `surface-page` (`#F3F4FA`), whose 24px rounded top edge is drawn at the foot of the plane (`.qf-lip`; `.qf-lip-surface` where the content starts on white). Cards on it are white, 20px corners, lifted by a soft shadow rather than a hairline.
 - **The floating bar**: the tab bar is a capsule (`shadow-float`) over the sheet, the current tab a brand-tint pill. It stays in the layout's flow, so no screen pads its own bottom for it.
 - **Clinic colour**: on the patient side the plane is a deep shade of the clinic's colour (`mobile/utils/planePalette.ts`, walked dark until white text reaches 7:1); staff keep QuiroFlow's indigo.
-- **Shapes and type**: controls 14px corners and buttons fully round; headlines 22px (30px on the patient tabs); figures on the plane 26 to 40px, 650, -0.03em, tabular (`.qf-figure`). The 18px ceiling of the Small Type Rule is a web rule and does not apply here.
+- **Shapes and type**: controls 14px corners and buttons fully round; headlines 22px (30px on the patient tabs); figures on the plane 26 to 40px, 600, -0.03em, tabular (`.qf-figure`). The 18px ceiling of the Small Type Rule is a web rule and does not apply here.
 - **Live colour**: `--plane-live` (teal `#5EE0C8`) marks what is happening now on the plane, the patient in the room and today's bar, and nothing else.
 
 ## Do's and Don'ts
@@ -326,7 +332,7 @@ The app in `mobile/` (staff and patients, iOS and Android) keeps every role, tok
 - **Do** use the theme variables through Tailwind (`bg-surface`, `text-ink-700`, `border-line`) so every screen works in both themes.
 - **Do** keep indigo for the one primary action, the current place and selection (The One Ink Rule).
 - **Do** size every control for both pointers: `h-9 touch:h-11`, or `h-8 touch:h-11` when compact.
-- **Do** set money, counts, times and document numbers in JetBrains Mono.
+- **Do** set money, counts, times and document numbers with `tabular-nums`; keep `font-mono` for code.
 - **Do** put `text-brand-on` (or the matching `-on`) on solid fills, and `bg-scrim/40` behind modals.
 - **Do** show status as a `UiPill` (tinted fill, strong text, optional 6px dot).
 - **Do** use the shared primitives (`UiBtn`, `UiIconBtn`, `UiPill`, `UiEmptyState`, `PageHeader`, `UiConfirmDialog`) before writing a new one.

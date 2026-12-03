@@ -91,7 +91,7 @@ function detail(event: ReceptionistEvent) {
       </ul>
 
       <div class="flex flex-col gap-1.5 border-t border-line-divider pt-2.5">
-        <span class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint">{{ t('Most recent', 'Lo más reciente') }}</span>
+        <span class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('Most recent', 'Lo más reciente') }}</span>
         <p v-if="!activity.recent.length" class="text-[11.5px] text-ink-muted" data-test="activity-empty">
           {{ t('Nothing yet. What it books, moves or hands over appears here, with a note in the conversation.', 'Nada todavía. Lo que reserve, mueva o pase a una persona aparece aquí, con una nota en la conversación.') }}
         </p>
@@ -101,7 +101,7 @@ function detail(event: ReceptionistEvent) {
               <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full" :class="TONE[event.kind]" />
               <span class="flex min-w-0 flex-1 flex-col">
                 <span class="flex flex-wrap items-baseline gap-x-2 text-[12px]">
-                  <span class="font-semibold text-ink-900 group-hover:text-brand-text">{{ label(event) }}</span>
+                  <span class="font-normal text-ink-900 group-hover:text-brand-text">{{ label(event) }}</span>
                   <span v-if="event.name" class="text-ink-700">· {{ event.name }}</span>
                   <span class="text-[11px] text-ink-faint">{{ when(event.at) }}</span>
                 </span>

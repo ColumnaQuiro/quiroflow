@@ -181,7 +181,7 @@ const iconBtn = 'flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justif
             class="overflow-hidden rounded-card border border-line bg-surface"
           >
             <div class="flex items-center gap-3 px-[18px] pb-3 pt-4">
-              <h2 :id="`h-clinic-${g.clinic.id}`" class="flex-1 text-[16px] font-bold text-ink-900">{{ roomsHeading(g.clinic.name, g.rooms.length) }}</h2>
+              <h2 :id="`h-clinic-${g.clinic.id}`" class="flex-1 text-[16px] font-semibold text-ink-900">{{ roomsHeading(g.clinic.name, g.rooms.length) }}</h2>
               <UiBtn @click="startAdd(g.clinic.id)">{{ t('Add room', 'Añadir sala') }}</UiBtn>
             </div>
 
@@ -217,7 +217,7 @@ const iconBtn = 'flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justif
               <input v-model="newName" data-cy="room-new-name" type="text" required :placeholder="t('E.g. Sala 2', 'Ej. Sala 2')" :aria-label="t('New room name', 'Nombre de la nueva sala')" :class="inputClass" @keydown.esc="addingFor = null" />
               <UiBtn variant="ghost" @click="addingFor = null">{{ t('Cancel', 'Cancelar') }}</UiBtn>
               <UiBtn variant="primary" type="submit" data-cy="room-new-save" :disabled="saving || !newName.trim()">{{ saving ? t('Adding…', 'Añadiendo…') : t('Add room', 'Añadir sala') }}</UiBtn>
-              <p v-if="addError" class="w-full text-[12.5px] font-semibold text-danger-text">{{ addError }}</p>
+              <p v-if="addError" class="w-full text-[12.5px] font-normal text-danger-text">{{ addError }}</p>
             </form>
           </section>
 

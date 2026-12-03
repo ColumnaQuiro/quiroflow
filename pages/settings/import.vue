@@ -43,7 +43,7 @@ const { job: quirohiroJob } = useImportJob('quirohiro')
 
 // Head counts scoped to the account: a select of the rows would stop at
 // PostgREST's 1,000-row cap and show that as the total.
-function counted(table: 'patients' | 'appointments' | 'payments' | 'package_purchases' | 'contact_log' | 'care_plans' | 'patient_docs' | 'patient_files' | 'exercises', prefix?: string) {
+function counted(table: 'patients' | 'appointments' | 'payments' | 'package_purchases' | 'contact_log' | 'care_plans' | 'patient_docs' | 'patient_files' | 'exercises' | 'services_products', prefix?: string) {
   return () => {
     const q = supabase.from(table).select('*', { count: 'exact', head: true }).eq('account_id', store.accountId!)
     // Unprefixed is PracticeHub's (bare numbers): not the "QC-" rows Quirocitas
@@ -99,6 +99,7 @@ const sources = computed<Source[]>(() => [
           { key: 'ledger', label: t('Ledger', 'Libro mayor'), hint: t('PracticeHub’s own invoices and payments, as it holds them. Needs Patients and Appointments first.', 'Las facturas y pagos propios de PracticeHub, tal y como los tiene. Requiere Pacientes y Citas antes.'), count: counted('payments', 'phpay-') },
           { key: 'invoice_pdfs', label: t('Invoice originals', 'Originales de facturas'), hint: t('Each invoice as the PDF PracticeHub printed, filed with the patient. Runs on the server; needs Ledger first.', 'Cada factura como el PDF que imprimía PracticeHub, en la ficha del paciente. Funciona en el servidor; requiere antes Libro mayor.'), count: counted('patient_files', 'PH-invoice-pdf-') },
           { key: 'patient_packages', label: t('Packages / bonos', 'Bonos'), hint: t('Sessions, price, family sharing and autopay.', 'Sesiones, precio, bonos compartidos y cobro automático.'), count: counted('package_purchases', 'PH-package-') },
+          { key: 'products', label: t('Products', 'Productos'), hint: t('What you sell over the counter, with its price, into Products & stock. Needs a PracticeHub 2.0 API key.', 'Lo que vendes en mostrador, con su precio, a Productos y stock. Requiere una clave de la API 2.0 de PracticeHub.'), count: counted('services_products', 'PH-product-') },
           { key: 'care_plans_v3', label: t('2.0 care plans', 'Planes 2.0'), hint: t('For a clinic already on PracticeHub 2.0: its bonos and memberships, read through the PracticeHub API. Read-only for now.', 'Para una clínica ya en PracticeHub 2.0: sus bonos y membresías, leídos con la PracticeHub API. Solo lectura por ahora.') },
           { key: 'gocardless', label: t('Direct debits (GoCardless)', 'Domiciliaciones (GoCardless)'), hint: t('Pairs the mandates in your GoCardless account with their patients, so memberships are collected without anyone signing again. Needs GoCardless connected in Settings › Payments.', 'Empareja las domiciliaciones de tu cuenta de GoCardless con sus pacientes, para cobrar las membresías sin que nadie vuelva a firmar. Requiere GoCardless conectado en Ajustes › Pagos.') },
         ],
@@ -443,7 +444,7 @@ onBeforeUnmount(() => panelObserver?.disconnect())
               :class="sourceKey === s.key ? 'border-brand ring-1 ring-brand' : 'border-line hover:border-line-controlHover'"
               @click="selectSource(s.key)"
             >
-              <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-[9px] text-[14px] font-bold" :class="s.key !== 'other' ? 'bg-brand-tint text-brand-text' : 'bg-surface-subtle text-ink-muted'" aria-hidden="true">
+              <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-[9px] text-[14px] font-semibold" :class="s.key !== 'other' ? 'bg-brand-tint text-brand-text' : 'bg-surface-subtle text-ink-muted'" aria-hidden="true">
                 <template v-if="s.key === 'practicehub'">PH</template>
                 <template v-else-if="s.key === 'quirocitas'">QC</template>
                 <template v-else-if="s.key === 'quirohiro'">QH</template>
@@ -461,7 +462,7 @@ onBeforeUnmount(() => panelObserver?.disconnect())
             <!-- The steps, each saying how far it got -->
             <nav :aria-label="t('Steps', 'Pasos')" class="shrink-0 border-line py-2 max-md:border-b md:w-[280px] md:border-r">
               <div v-for="group in activeSource.groups" :key="group.key" class="pb-1">
-                <p class="px-4 pb-1 pt-2.5 text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint">{{ group.label }}</p>
+                <p class="px-4 pb-1 pt-2.5 text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ group.label }}</p>
                 <button
                   v-for="step in group.steps"
                   :key="step.key"
@@ -475,7 +476,7 @@ onBeforeUnmount(() => panelObserver?.disconnect())
                   @click="stepKey = step.key"
                 >
                   <span
-                    class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold"
+                    class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold"
                     :class="statusOf(step)?.done ? 'bg-success-bg text-success-text' : 'border-[1.5px] border-line-control'"
                     aria-hidden="true"
                   >
@@ -493,7 +494,7 @@ onBeforeUnmount(() => panelObserver?.disconnect())
             <!-- The open step -->
             <div ref="panel" class="flex min-w-0 flex-1 scroll-mt-4 flex-col gap-4 p-5" data-cy="import-panel">
               <!-- Each importer opens with its own explanation; the hint is the step button's tooltip. -->
-              <h2 class="text-[16px] font-bold text-ink-900">{{ activeStep.label }}</h2>
+              <h2 class="text-[16px] font-semibold text-ink-900">{{ activeStep.label }}</h2>
               <template v-if="sourceKey === 'practicehub'">
                 <ImportPracticeHubGeneralSettings v-if="activeStep.key === 'general'" />
                 <ImportPracticeHubFullSync v-else-if="activeStep.key === 'full'" />
@@ -514,7 +515,10 @@ onBeforeUnmount(() => panelObserver?.disconnect())
                 <ImportPracticeHubSignedForms v-else-if="activeStep.key === 'signed_forms'" />
                 <ImportPracticeHubInvoicePdfs v-else-if="activeStep.key === 'invoice_pdfs'" />
                 <ImportPracticeHubExercisesImporter v-else-if="activeStep.key === 'exercises'" />
+                <ImportPracticeHubProductsImporter v-else-if="activeStep.key === 'products'" />
                 <ImportPracticeHubFilesImporter v-else-if="activeStep.key === 'file_attachments'" />
+                <!-- Rebuilding the templates also lives under Signed forms, where its sign-in was first asked for. -->
+                <ImportPracticeHubTemplatesStep v-if="activeStep.key === 'treatment_notes' || activeStep.key === 'custom_form_responses'" :key="activeStep.key" />
               </template>
               <template v-else-if="sourceKey === 'quirocitas'">
                 <ImportQuirocitasConnection v-if="activeStep.key === 'general'" />
@@ -532,14 +536,14 @@ onBeforeUnmount(() => panelObserver?.disconnect())
               </template>
               <ImportGenericCsvPatientsImporter v-else />
               <div v-if="previousStep || nextStep" class="flex flex-wrap items-center justify-between gap-3 border-t border-line-divider pt-4" data-cy="import-step-nav">
-                <button v-if="previousStep" type="button" class="text-[13px] font-medium text-ink-600 hover:underline" data-cy="import-previous-step" @click="stepKey = previousStep.key">
+                <button v-if="previousStep" type="button" class="text-[13px] font-normal text-ink-600 hover:underline" data-cy="import-previous-step" @click="stepKey = previousStep.key">
                   ← {{ previousStep.label }}
                 </button>
                 <span v-else />
                 <button
                   v-if="nextStep"
                   type="button"
-                  class="rounded-md px-4 py-2 text-sm font-medium"
+                  class="rounded-md px-4 py-2 text-sm font-normal"
                   :class="stepHasWritten ? 'bg-brand text-brand-on hover:bg-brand-hover' : 'border border-line-control text-ink-700 hover:bg-surface-subtle'"
                   data-cy="import-next-step"
                   @click="stepKey = nextStep.key"

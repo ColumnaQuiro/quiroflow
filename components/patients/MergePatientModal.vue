@@ -161,7 +161,7 @@ const money = (cents: number) => formatEur(cents)
   <div class="fixed inset-0 z-50 flex justify-end bg-scrim/30" @click.self="emit('close')">
     <div ref="dialogPanel" role="dialog" aria-modal="true" :aria-labelledby="dialogTitleId" class="flex h-full w-full max-w-lg flex-col overflow-y-auto border-l border-line bg-surface p-4 shadow-popover sm:p-6">
       <div class="flex items-center justify-between">
-        <h2 :id="dialogTitleId" class="text-[16px] font-[640] text-ink-900">{{ t('Merge patient', 'Fusionar paciente') }}</h2>
+        <h2 :id="dialogTitleId" class="text-[16px] font-semibold text-ink-900">{{ t('Merge patient', 'Fusionar paciente') }}</h2>
         <button type="button" :aria-label="t('Close', 'Cerrar')" class="text-ink-faint hover:text-ink-600 -m-2 p-2 touch:-m-3 touch:p-3" @click="emit('close')"><UiCloseIcon /></button>
       </div>
 
@@ -170,11 +170,14 @@ const money = (cents: number) => formatEur(cents)
       </p>
 
       <div class="mt-4">
-        <label class="block text-sm font-medium text-ink-700" for="merge-search">{{ t('Search by name, email or reference', 'Buscar por nombre, correo o referencia') }}</label>
+        <label class="block text-sm font-normal text-ink-700" for="merge-search">{{ t('Search by name, email or reference', 'Buscar por nombre, correo o referencia') }}</label>
         <input
           id="merge-search"
           v-model="search"
-          type="text"
+          type="search"
+          name="search"
+          data-1p-ignore
+          data-lpignore="true"
           autocomplete="off"
           class="mt-1 w-full rounded-ctl border border-line-control px-3 py-2 text-sm text-ink-700 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
           @input="runSearch"
@@ -189,7 +192,7 @@ const money = (cents: number) => formatEur(cents)
       <ul v-if="results.length && !selected" class="mt-2 divide-y divide-line rounded-card border border-line">
         <li v-for="r in results" :key="r.id">
           <button type="button" class="flex w-full flex-col items-start px-3 py-2 text-left hover:bg-surface-page" @click="choose(r)">
-            <span class="text-[13px] font-medium text-ink-900">{{ fullName(r) }}</span>
+            <span class="text-[13px] font-normal text-ink-900">{{ fullName(r) }}</span>
             <span class="text-[12px] text-ink-muted2">
               {{ r.external_reference || t('no reference', 'sin referencia') }}
               <template v-if="r.email"> · {{ r.email }}</template>
@@ -208,8 +211,8 @@ const money = (cents: number) => formatEur(cents)
               :class="keep === 'current' ? 'bg-brand-bg' : 'hover:bg-surface-page'"
               @click="keep = 'current'"
             >
-              <span class="block text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted2">{{ keep === 'current' ? t('Keeps everything', 'Conserva todo') : t('Moves across, then deleted', 'Se traslada y se elimina') }}</span>
-              <span class="block text-[13px] font-medium text-ink-900">{{ fullName(patient) }}</span>
+              <span class="block text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">{{ keep === 'current' ? t('Keeps everything', 'Conserva todo') : t('Moves across, then deleted', 'Se traslada y se elimina') }}</span>
+              <span class="block text-[13px] font-normal text-ink-900">{{ fullName(patient) }}</span>
               <span class="block text-[12px] text-ink-muted2">{{ patient.external_reference || t('no reference', 'sin referencia') }}</span>
             </button>
             <button
@@ -218,8 +221,8 @@ const money = (cents: number) => formatEur(cents)
               :class="keep === 'other' ? 'bg-brand-bg' : 'hover:bg-surface-page'"
               @click="keep = 'other'"
             >
-              <span class="block text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted2">{{ keep === 'other' ? t('Keeps everything', 'Conserva todo') : t('Moves across, then deleted', 'Se traslada y se elimina') }}</span>
-              <span class="block text-[13px] font-medium text-ink-900">{{ fullName(selected) }}</span>
+              <span class="block text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">{{ keep === 'other' ? t('Keeps everything', 'Conserva todo') : t('Moves across, then deleted', 'Se traslada y se elimina') }}</span>
+              <span class="block text-[13px] font-normal text-ink-900">{{ fullName(selected) }}</span>
               <span class="block text-[12px] text-ink-muted2">{{ selected.external_reference || t('no reference', 'sin referencia') }}</span>
             </button>
           </div>
@@ -227,36 +230,36 @@ const money = (cents: number) => formatEur(cents)
           <table class="w-full border-t border-line text-[13px]">
             <thead>
               <tr class="text-ink-muted2">
-                <th class="px-3 py-1.5 text-left font-medium">{{ t('On each record', 'En cada ficha') }}</th>
-                <th class="px-3 py-1.5 text-right font-medium">{{ t('Already kept', 'Ya en la que queda') }}</th>
-                <th class="px-3 py-1.5 text-right font-medium">{{ t('Moves across', 'Se traslada') }}</th>
+                <th class="px-3 py-1.5 text-left font-normal">{{ t('On each record', 'En cada ficha') }}</th>
+                <th class="px-3 py-1.5 text-right font-normal">{{ t('Already kept', 'Ya en la que queda') }}</th>
+                <th class="px-3 py-1.5 text-right font-normal">{{ t('Moves across', 'Se traslada') }}</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-line">
               <tr>
                 <td class="px-3 py-1.5">{{ t('Appointments', 'Citas') }}</td>
                 <td class="px-3 py-1.5 text-right">{{ survivorHoldings?.appointments ?? '—' }}</td>
-                <td class="px-3 py-1.5 text-right font-medium">{{ duplicateHoldings?.appointments ?? '—' }}</td>
+                <td class="px-3 py-1.5 text-right font-normal">{{ duplicateHoldings?.appointments ?? '—' }}</td>
               </tr>
               <tr>
                 <td class="px-3 py-1.5">{{ t('Receipts', 'Recibos') }}</td>
                 <td class="px-3 py-1.5 text-right">{{ survivorHoldings?.invoices ?? '—' }}</td>
-                <td class="px-3 py-1.5 text-right font-medium">{{ duplicateHoldings?.invoices ?? '—' }}</td>
+                <td class="px-3 py-1.5 text-right font-normal">{{ duplicateHoldings?.invoices ?? '—' }}</td>
               </tr>
               <tr>
                 <td class="px-3 py-1.5">{{ t('Bonos', 'Bonos') }}</td>
                 <td class="px-3 py-1.5 text-right">{{ survivorHoldings?.bonos ?? '—' }}</td>
-                <td class="px-3 py-1.5 text-right font-medium">{{ duplicateHoldings?.bonos ?? '—' }}</td>
+                <td class="px-3 py-1.5 text-right font-normal">{{ duplicateHoldings?.bonos ?? '—' }}</td>
               </tr>
               <tr>
                 <td class="px-3 py-1.5">{{ t('Credit', 'Crédito') }}</td>
                 <td class="px-3 py-1.5 text-right">{{ survivorHoldings ? money(survivorHoldings.creditCents) : '—' }}</td>
-                <td class="px-3 py-1.5 text-right font-medium">{{ duplicateHoldings ? money(duplicateHoldings.creditCents) : '—' }}</td>
+                <td class="px-3 py-1.5 text-right font-normal">{{ duplicateHoldings ? money(duplicateHoldings.creditCents) : '—' }}</td>
               </tr>
               <tr>
                 <td class="px-3 py-1.5">{{ t('Docs and files', 'Documentos y archivos') }}</td>
                 <td class="px-3 py-1.5 text-right">{{ survivorHoldings ? survivorHoldings.docs + survivorHoldings.files : '—' }}</td>
-                <td class="px-3 py-1.5 text-right font-medium">{{ duplicateHoldings ? duplicateHoldings.docs + duplicateHoldings.files : '—' }}</td>
+                <td class="px-3 py-1.5 text-right font-normal">{{ duplicateHoldings ? duplicateHoldings.docs + duplicateHoldings.files : '—' }}</td>
               </tr>
             </tbody>
           </table>

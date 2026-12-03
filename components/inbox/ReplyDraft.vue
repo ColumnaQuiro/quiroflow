@@ -95,7 +95,7 @@ const btnH = computed(() => (props.size === 'lg' ? 'h-10' : 'h-8 touch:h-10'))
     <div v-else class="flex flex-wrap items-center gap-2">
       <button
         type="button"
-        class="flex items-center gap-1.5 rounded-pill border border-brand-tintBorder bg-brand-tint px-3 text-[12.5px] font-semibold text-brand-text disabled:opacity-60"
+        class="flex items-center gap-1.5 rounded-ctl border border-brand-tintBorder bg-brand-tint px-3 text-[12.5px] font-normal text-brand-text disabled:opacity-60"
         :class="btnH"
         :disabled="drafting"
         data-cy="reply-draft-ask"

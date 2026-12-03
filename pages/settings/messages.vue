@@ -33,6 +33,15 @@ function reminderDaysLabel(days: number) {
 const emailReminderSubject = ref('')
 const emailReminderBody = ref('')
 
+// The WhatsApp template each message is sent with, chosen in Settings >
+// WhatsApp. Read here only to warn: WhatsApp lets a business start a
+// conversation with an approved template and nothing else, so with the
+// channel ticked and no template the sender skips WhatsApp without a word
+// (server/utils/appointmentNotifications.ts). The cron still claims each
+// visit, so nothing retries either: one clinic sent no reminder for a week,
+// with both switches on, before anyone noticed.
+const whatsappTemplate = ref<Record<'confirmation' | 'reminder', string>>({ confirmation: '', reminder: '' })
+
 const { showToast } = useToast()
 const loading = ref(true)
 const saving = ref(false)
@@ -42,7 +51,7 @@ async function load() {
   const { data } = await supabase
     .from('accounts')
     .select(
-      'appointment_confirmation_enabled, appointment_confirmation_channels, email_confirmation_subject, email_confirmation_body, appointment_reminder_enabled, appointment_reminder_channels, appointment_reminder_days_before, email_reminder_subject, email_reminder_body',
+      'appointment_confirmation_enabled, appointment_confirmation_channels, email_confirmation_subject, email_confirmation_body, appointment_reminder_enabled, appointment_reminder_channels, appointment_reminder_days_before, email_reminder_subject, email_reminder_body, whatsapp_confirmation_template_name, whatsapp_reminder_template_name',
     )
     .eq('id', store.accountId!)
     .maybeSingle()
@@ -55,6 +64,10 @@ async function load() {
   reminderDaysBefore.value = clampReminderDays(data?.appointment_reminder_days_before)
   emailReminderSubject.value = data?.email_reminder_subject ?? ''
   emailReminderBody.value = data?.email_reminder_body ?? ''
+  whatsappTemplate.value = {
+    confirmation: data?.whatsapp_confirmation_template_name?.trim() ?? '',
+    reminder: data?.whatsapp_reminder_template_name?.trim() ?? '',
+  }
   loading.value = false
 }
 onMounted(load)
@@ -108,6 +121,14 @@ const CHANNELS = computed<{ key: Channel; label: string }[]>(() => [
 ])
 function toggled(list: string[], key: Channel) {
   return list.includes(key) ? list.filter((c) => c !== key) : [...list, key]
+}
+// What goes out by WhatsApp for this message without a template: nothing.
+// 'nothing' when WhatsApp is the only channel ticked, so the message is not
+// sent at all; 'whatsapp' when email or the app still carry it.
+function missingTemplate(key: string): 'nothing' | 'whatsapp' | null {
+  const channels = key === 'confirmation' ? confirmationChannels.value : reminderChannels.value
+  if (!channels.includes('whatsapp') || whatsappTemplate.value[key as 'confirmation' | 'reminder']) return null
+  return channels.some((c) => c !== 'whatsapp') ? 'whatsapp' : 'nothing'
 }
 
 // Every field appointmentNotifications.mergeText fills in -- the old page
@@ -182,7 +203,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
             >
               <div class="flex items-start gap-4 px-[18px] pb-3.5 pt-4">
                 <div class="flex-1">
-                  <h2 :id="`h-${m.key}`" class="text-[16px] font-bold text-ink-900">{{ m.title }}</h2>
+                  <h2 :id="`h-${m.key}`" class="text-[16px] font-semibold text-ink-900">{{ m.title }}</h2>
                   <p class="mt-1 text-[13px] leading-snug text-ink-muted">{{ m.sub }}</p>
                 </div>
                 <button
@@ -202,7 +223,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
               <template v-if="m.key === 'confirmation' ? confirmationEnabled : reminderEnabled">
                 <div v-if="m.key === 'reminder'" class="flex flex-wrap items-center gap-4 border-t border-line-row px-[18px] py-3">
                   <div class="flex min-w-[220px] flex-1 flex-col gap-0.5">
-                    <label for="reminder-days" class="text-[14.5px] font-bold text-ink-900">{{ t('When', 'Cuándo') }}</label>
+                    <label for="reminder-days" class="text-[14.5px] font-semibold text-ink-900">{{ t('When', 'Cuándo') }}</label>
                     <span class="text-[13px] text-ink-500">{{ t(`A day's reminders all go out together, at ${reminderSendTime} clinic time. A patient's record can set their own.`, `Los recordatorios de un día salen todos juntos, a las ${reminderSendTime} (hora de la clínica). En la ficha de un paciente se puede fijar otra antelación.`) }}</span>
                   </div>
                   <label class="flex items-center gap-2 text-[14px] text-ink-500">
@@ -214,7 +235,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
                 </div>
 
                 <div class="flex flex-col gap-2.5 border-t border-line-row px-[18px] py-3.5">
-                  <span :id="`send-by-${m.key}`" class="text-[12.5px] font-semibold text-ink-500">{{ t('Send by', 'Enviar por') }}</span>
+                  <span :id="`send-by-${m.key}`" class="text-[12.5px] font-normal text-ink-500">{{ t('Send by', 'Enviar por') }}</span>
                   <div role="group" :aria-labelledby="`send-by-${m.key}`" class="flex flex-wrap gap-2">
                     <button
                       v-for="c in CHANNELS"
@@ -229,16 +250,24 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
                       {{ c.label }}
                     </button>
                   </div>
+                  <p v-if="missingTemplate(m.key)" role="alert" class="rounded-ctl bg-warning-bg px-3 py-2.5 text-[13px] font-normal leading-snug text-warning-text" data-cy="messages-whatsapp-no-template" :data-missing="missingTemplate(m.key)">
+                    {{
+                      missingTemplate(m.key) === 'nothing'
+                        ? t('No WhatsApp template is chosen for this message, so it is not being sent to anyone. Choose one in', 'No hay ninguna plantilla de WhatsApp elegida para este mensaje, así que no se le está enviando a nadie. Elígela en')
+                        : t('No WhatsApp template is chosen for this message, so it is not going out by WhatsApp. Choose one in', 'No hay ninguna plantilla de WhatsApp elegida para este mensaje, así que no sale por WhatsApp. Elígela en')
+                    }}
+                    <NuxtLink to="/settings/whatsapp" data-cy="messages-whatsapp-no-template-link" class="underline">{{ t('Settings › WhatsApp', 'Ajustes › WhatsApp') }}</NuxtLink>.
+                  </p>
                   <span class="text-[12.5px] leading-snug text-ink-muted">
                     {{ t('The app only reaches patients who have it, so it adds to WhatsApp and email rather than replacing them. WhatsApp templates are chosen in', 'La app solo llega a quien la tiene, así que se suma a WhatsApp y al correo en lugar de sustituirlos. Las plantillas de WhatsApp se eligen en') }}
-                    <NuxtLink to="/settings/whatsapp" class="font-semibold text-brand-text hover:underline">WhatsApp</NuxtLink>.
+                    <NuxtLink to="/settings/whatsapp" class="font-normal text-brand-text hover:underline">WhatsApp</NuxtLink>.
                   </span>
                 </div>
 
                 <!-- The email, beside what a patient receives -->
                 <div v-if="(m.key === 'confirmation' ? confirmationChannels : reminderChannels).includes('email')" class="flex flex-col gap-5 border-t border-line-row px-[18px] pb-[18px] pt-3.5 md:flex-row">
                   <div class="flex min-w-0 flex-1 flex-col gap-2.5">
-                    <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+                    <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
                       {{ t('Email subject', 'Asunto del correo') }}
                       <input
                         v-if="m.key === 'confirmation'"
@@ -251,13 +280,13 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
                       <input v-else v-model="emailReminderSubject" type="text" data-cy="email-subject" :placeholder="t('E.g. See you tomorrow', 'Ej. Te esperamos mañana')" :class="[inputClass, 'w-full font-normal']" />
                     </label>
                     <div class="flex flex-col gap-1.5">
-                      <span class="text-[13px] font-semibold text-ink-700">{{ t('Email message', 'Mensaje del correo') }}</span>
+                      <span class="text-[13px] font-normal text-ink-700">{{ t('Email message', 'Mensaje del correo') }}</span>
                       <AutomationsRichTextEditor v-if="m.key === 'confirmation'" v-model="emailConfirmationBody" :variables="MERGE_FIELDS" />
                       <AutomationsRichTextEditor v-else v-model="emailReminderBody" :variables="MERGE_FIELDS" />
                     </div>
                   </div>
                   <figure class="flex w-full shrink-0 flex-col gap-2 md:w-[300px]" data-cy="email-preview">
-                    <figcaption class="text-[12.5px] font-semibold text-ink-500">{{ t('What Lucía receives', 'Lo que recibe Lucía') }}</figcaption>
+                    <figcaption class="text-[12.5px] font-normal text-ink-500">{{ t('What Lucía receives', 'Lo que recibe Lucía') }}</figcaption>
                     <div class="flex flex-col gap-2 rounded-ctl border border-line bg-surface-subtle p-3.5 text-[13px] leading-relaxed text-ink-700">
                       <strong class="text-[13.5px] text-ink-900">{{ sample(m.key === 'confirmation' ? emailConfirmationSubject : emailReminderSubject) || t('(no subject)', '(sin asunto)') }}</strong>
                       <span class="whitespace-pre-line">{{ sample(m.key === 'confirmation' ? emailConfirmationBody : emailReminderBody) || t('(empty message)', '(mensaje vacío)') }}</span>
@@ -269,9 +298,9 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
 
             <p class="rounded-ctl border border-line bg-surface-subtle px-3.5 py-3 text-[13.5px] leading-snug text-ink-700" data-cy="messages-moved">
               {{ t('Alerts to the team about a new booking or lead are in', 'Los avisos al equipo de una reserva o un lead nuevos están en') }}
-              <NuxtLink to="/settings/team-alerts" data-cy="messages-team-alerts-link" class="font-semibold text-brand-text hover:underline">{{ t('Team alerts', 'Avisos al equipo') }}</NuxtLink>{{ t('; the default phone country in', '; el país de teléfono por defecto, en') }}
-              <NuxtLink to="/settings/new-patient-fields" data-cy="messages-phone-country-link" class="font-semibold text-brand-text hover:underline">{{ t('New Patient Fields', 'Campos de nuevo paciente') }}</NuxtLink>{{ t('; and the Google review link in', '; y el enlace de reseñas de Google, en') }}
-              <NuxtLink to="/settings/reviews" data-cy="messages-reviews-link" class="font-semibold text-brand-text hover:underline">{{ t('Reviews', 'Reseñas') }}</NuxtLink>.
+              <NuxtLink to="/settings/team-alerts" data-cy="messages-team-alerts-link" class="font-normal text-brand-text hover:underline">{{ t('Team alerts', 'Avisos al equipo') }}</NuxtLink>{{ t('; the default phone country in', '; el país de teléfono por defecto, en') }}
+              <NuxtLink to="/settings/new-patient-fields" data-cy="messages-phone-country-link" class="font-normal text-brand-text hover:underline">{{ t('New Patient Fields', 'Campos de nuevo paciente') }}</NuxtLink>{{ t('; and the Google review link in', '; y el enlace de reseñas de Google, en') }}
+              <NuxtLink to="/settings/reviews" data-cy="messages-reviews-link" class="font-normal text-brand-text hover:underline">{{ t('Reviews', 'Reseñas') }}</NuxtLink>.
             </p>
           </template>
         </div>

@@ -40,7 +40,7 @@ const initials = computed(() =>
           <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z" /></svg>
         </span>
         <div class="min-w-0">
-          <p class="font-semibold text-ink-900">{{ clinic.name }}</p>
+          <p class="font-normal text-ink-900">{{ clinic.name }}</p>
           <p v-if="clinic.address" class="whitespace-pre-line text-ink-muted">{{ clinic.address }}</p>
         </div>
       </div>
@@ -50,32 +50,32 @@ const initials = computed(() =>
         </span>
         <div class="min-w-0 flex-1">
           <div class="flex items-baseline justify-between gap-3">
-            <p class="font-semibold text-ink-900">{{ appointmentType.name }}</p>
-            <span class="shrink-0 font-mono font-medium text-ink-900">{{ formatPrice(priceCents) }}</span>
+            <p class="font-normal text-ink-900">{{ appointmentType.name }}</p>
+            <span class="shrink-0 tabular-nums font-normal text-ink-900">{{ formatPrice(priceCents) }}</span>
           </div>
           <p v-if="durationMinutes" class="text-ink-muted">{{ durationMinutes }} min</p>
           <p v-if="description" class="mt-1 whitespace-pre-line break-words text-ink-700" data-cy="booking-summary-description">{{ description }}</p>
           <div v-if="onlinePaymentRequired !== undefined" class="mt-1.5 space-y-0.5 text-xs">
             <div class="flex items-center justify-between">
               <span class="text-ink-muted">{{ say({ es: 'Pagar ahora', en: 'Pay now', fr: 'À payer maintenant' }) }}</span>
-              <span class="font-mono font-medium text-ink-900">{{ formatPrice(dueNowCents) }}</span>
+              <span class="tabular-nums font-normal text-ink-900">{{ formatPrice(dueNowCents) }}</span>
             </div>
             <div class="flex items-center justify-between">
               <span class="text-ink-muted">{{ say({ es: 'Pagar en la consulta', en: 'Pay at the clinic', fr: 'À payer au cabinet' }) }}</span>
-              <span class="font-mono font-medium text-ink-900">{{ formatPrice(dueAtVisitCents) }}</span>
+              <span class="tabular-nums font-normal text-ink-900">{{ formatPrice(dueAtVisitCents) }}</span>
             </div>
           </div>
         </div>
       </div>
       <div v-if="teamMember" class="flex items-center gap-3 py-3">
-        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-tint text-[11px] font-semibold text-brand-text" aria-hidden="true">{{ initials }}</span>
-        <p class="font-semibold text-ink-900">{{ teamMember.full_name }}</p>
+        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-tint text-[11px] font-normal text-brand-text" aria-hidden="true">{{ initials }}</span>
+        <p class="font-normal text-ink-900">{{ teamMember.full_name }}</p>
       </div>
       <div v-if="slot || awaitingSlot" class="flex items-center gap-3 py-3">
         <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-tint text-brand-text" aria-hidden="true">
           <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" /></svg>
         </span>
-        <p v-if="slot" class="font-semibold text-ink-900" data-cy="booking-summary-slot">
+        <p v-if="slot" class="font-normal text-ink-900" data-cy="booking-summary-slot">
           {{ slot.toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short', timeZone }) }}
           · {{ slot.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone }) }}
         </p>

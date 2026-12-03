@@ -139,6 +139,34 @@ describe('Opening a visit', () => {
     })
   })
 
+  it('closes a visit at checkout whose receipt is already paid, instead of charging it', () => {
+    // A clinic charging in PracticeHub: walked through to checkout here, the
+    // paid receipt brought in by the sync. "Charge" would open a tab with
+    // nothing left to charge.
+    cy.seedStaffAccount().then((account) =>
+      cy.task<{ id: string }>('db:createRoom', { accountId: account.accountId, clinicId: account.clinicId, name: 'Sala 1' }).then((room) => {
+        cy.task('db:setTeamMemberHours', { teamMemberId: account.teamMemberId, hours: EVERY_DAY_9_TO_7 })
+        seedVisit(account, room.id, 'Elena', 'Prieto', 10, 0, {
+          confirmationStatus: 'confirmed',
+          checkedInAt: todayAt(10, 0),
+          flowWithPractitionerAt: todayAt(10, 5),
+          flowCheckoutAt: todayAt(10, 20),
+        }).then(({ patientId, appointmentId }) => {
+          cy.task('db:createInvoice', { accountId: account.accountId, patientId, appointmentId, invoiceNumber: 'PHI-900', totalCents: 5500, status: 'paid' })
+        })
+        openCalendar(account, 'Elena Prieto')
+        block('Elena Prieto').should('have.attr', 'data-stage', 'checkout').click()
+        cy.get('[data-cy=appt-sheet]').within(() => {
+          cy.get('[data-cy=visit-money]').should('contain.text', 'Paid').and('contain.text', 'PHI-900')
+          cy.get('[data-cy=mark-done]').should('not.exist')
+          cy.get('[data-cy=advance-stage]').should('have.attr', 'data-next', 'charge').and('contain.text', 'Mark as done').click()
+          cy.get('[data-cy=appt-tab-billing]').should('have.attr', 'aria-selected', 'false')
+        })
+        block('Elena Prieto').should('have.attr', 'data-stage', 'completed')
+      }),
+    )
+  })
+
   it('says a patient who owes and holds no credit owes -- and nothing else', () => {
     // Laura above holds a bono, so her balance row has credit to show. With no
     // credit at all, the row used to fall through to "Nothing owed" under

@@ -103,14 +103,17 @@ export default defineNuxtConfig({
       ],
       link: [
         { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
-        { rel: 'alternate icon', href: '/favicon.ico' },
+        // unhead 3 types `rel` as a closed list without the two-word form,
+        // which is still what tells a browser that cannot use the SVG to
+        // fall back to this one.
+        { rel: 'alternate icon' as 'icon', href: '/favicon.ico' },
         // The body face, fetched alongside the stylesheet instead of after it
         // (the browser only discovers an @font-face file once the CSS has
         // parsed and some text needs it). Declared in assets/css/theme.css;
         // the mono face and the latin-ext subsets are left to load on demand.
         // `crossorigin` is required even same-origin -- font requests are
         // CORS-mode, and a preload without it is fetched twice.
-        { rel: 'preload', as: 'font', type: 'font/woff2', href: '/fonts/instrument-sans-latin.woff2', crossorigin: 'anonymous' },
+        { rel: 'preload', as: 'font', type: 'font/woff2', href: '/fonts/inter-latin.woff2', crossorigin: 'anonymous' },
       ],
     },
   },
@@ -245,6 +248,12 @@ export default defineNuxtConfig({
   // more often than this hourly default, and when the tab regains focus --
   // so Nuxt's own poll would only repeat it.
   experimental: { checkOutdatedBuildInterval: false },
+  // Nuxt 4 turns noUncheckedIndexedAccess on in the tsconfig it generates.
+  // Nuxt 3 had it off, and switching it on reports ~700 `arr[i]` /
+  // `record[key]` reads across 229 files as possibly undefined. Kept off so
+  // the framework upgrade stays reviewable; turning it on is its own change.
+  // mobile/nuxt.config.ts says the same, since it type-checks the shared code.
+  typescript: { tsConfig: { compilerOptions: { noUncheckedIndexedAccess: false } } },
   supabase: {
     redirectOptions: {
       login: '/login',
@@ -588,9 +597,11 @@ export default defineNuxtConfig({
     // The CI e2e build skips gzipping every client chunk to print its size:
     // a few seconds nobody reads on the path every shard waits on.
     build: process.env.E2E_BUILD ? { reportCompressedSize: false } : {},
-    // Sentry runs errors-only here (tracesSampleRate 0, no replay -- see
-    // sentry.client.config.ts), so its tracing and debug-logging code is dead
-    // weight in the bundle every page loads. These are the flags Sentry's own
+    // Sentry runs errors-only in the browser (tracesSampleRate 0, no replay --
+    // see sentry.client.config.ts), so its tracing and debug-logging code is
+    // dead weight in the bundle every page loads. Server tracing
+    // (sentry.server.config.ts) is bundled by Nitro, not Vite, so this does
+    // not reach it. These are the flags Sentry's own
     // bundleSizeOptimizations sets, set here so they apply to every build:
     // the module only adds its plugin when source maps are being uploaded.
     define: {

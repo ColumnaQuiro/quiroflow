@@ -49,14 +49,14 @@ function remember() {
     <!-- Wraps rather than truncating: on a phone the links beside it cut
          this down to "Puesta e…" and hid the count it exists to show. -->
     <p class="min-w-[11rem] flex-1 truncate text-[13px] text-ink-600">
-      <span class="font-semibold text-ink-900">{{ t('Getting set up', 'Puesta en marcha') }}</span>
+      <span class="font-normal text-ink-900">{{ t('Getting set up', 'Puesta en marcha') }}</span>
       · {{ t(`${settledCount} of ${total} done`, `${settledCount} de ${total} hechos`) }}
     </p>
     <div class="ml-auto flex shrink-0 items-center gap-3">
-      <NuxtLink to="/setup" class="inline-flex h-7 items-center text-[12.5px] font-semibold text-brand-text hover:text-brand-hover touch:h-10" data-cy="setup-progress-open">
+      <NuxtLink to="/setup" class="inline-flex h-7 items-center text-[12.5px] font-normal text-brand-text hover:text-brand-hover touch:h-10" data-cy="setup-progress-open">
         {{ t('See what is left', 'Ver lo que falta') }}
       </NuxtLink>
-      <button type="button" class="inline-flex h-7 shrink-0 items-center rounded-ctlSm px-1.5 text-[12px] font-medium text-ink-muted2 hover:bg-surface-subtle hover:text-ink-600 touch:h-10" @click="remember">
+      <button type="button" class="inline-flex h-7 shrink-0 items-center rounded-ctlSm px-1.5 text-[12px] font-normal text-ink-muted2 hover:bg-surface-subtle hover:text-ink-600 touch:h-10" @click="remember">
         {{ t('Hide', 'Ocultar') }}
       </button>
     </div>

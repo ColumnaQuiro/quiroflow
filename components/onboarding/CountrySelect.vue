@@ -138,7 +138,7 @@ const listboxId = computed(() => `${props.id}-listbox`)
       @keydown="onTriggerKeydown"
     >
       <OnboardingCountryFlag :code="selected.code" />
-      <span v-if="dial" class="text-[15px] font-semibold text-ink-900 lg:text-[14px]">{{ selected.dial || '—' }}</span>
+      <span v-if="dial" class="text-[15px] font-normal text-ink-900 lg:text-[14px]">{{ selected.dial || '—' }}</span>
       <span class="truncate text-[15px] lg:text-[14px]" :class="dial ? 'text-ink-500' : 'text-ink-900'">{{ selected.name }}</span>
       <span class="flex-1" />
       <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="h-3.5 w-3.5 shrink-0 text-ink-muted">
@@ -162,7 +162,11 @@ const listboxId = computed(() => `${props.id}-listbox`)
         <input
           ref="search"
           v-model="query"
-          type="text"
+          type="search"
+          autocomplete="off"
+          name="search"
+          data-1p-ignore
+          data-lpignore="true"
           role="combobox"
           aria-autocomplete="list"
           :aria-controls="listboxId"
@@ -192,7 +196,7 @@ const listboxId = computed(() => `${props.id}-listbox`)
           @mousemove="activeIndex = i"
         >
           <OnboardingCountryFlag :code="country.code" />
-          <span v-if="dial" class="w-[42px] shrink-0 text-[13.5px] font-semibold text-ink-900">{{ country.dial }}</span>
+          <span v-if="dial" class="w-[42px] shrink-0 text-[13.5px] font-normal text-ink-900">{{ country.dial }}</span>
           <span class="flex-1 truncate text-[13.5px] text-ink-700">{{ country.name }}</span>
           <svg v-if="country.code === model" viewBox="0 0 12 12" fill="none" aria-hidden="true" class="h-[13px] w-[13px] shrink-0 text-brand-text">
             <path d="M2.4 6.3L4.8 8.7L9.6 3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />

@@ -5,7 +5,7 @@ import { tryFetchWhatsAppTemplates } from '~/server/utils/whatsappTemplates'
 import { templateMediaFiles } from '~/server/utils/whatsappTemplateMedia'
 import { allTemplateSendValues } from '~/server/utils/whatsappTemplateFill'
 import { serviceSupabase } from '~/server/utils/serviceSupabase'
-import { EXIT_EVENTS } from '~/utils/automationCatalog'
+import { EXIT_EVENTS, SERVICE_REASONS } from '~/utils/automationCatalog'
 import { atomProblem, isGroupAtom, isLeadAtom, ruleAtom, ruleColumnsForAtom } from '~/utils/automationTrigger'
 import { asAudienceRef, asAudienceRefs, asPatientIds, type AudienceRef } from '~/utils/automationAudience'
 import { audienceExists } from '~/server/utils/audienceMembers'
@@ -21,6 +21,7 @@ import {
   type Problem,
 } from '~/utils/automationTree'
 import { isValidQuietHours } from '~/utils/automationTiming'
+import { rulesAreEmpty, sanitizeAudienceRules } from '~/utils/audienceRules'
 
 // Reading and writing one automation -- the rule row and its tree of steps --
 // for the Automations builder.
@@ -36,7 +37,7 @@ import { isValidQuietHours } from '~/utils/automationTiming'
 // and when people are on a removed step, it asks what to do with them.
 
 export const RULE_COLUMNS =
-  'id, account_id, name, trigger, trigger_event, enabled, filters, is_marketing, dry_run, entry_mode, exit_on, quiet_hours, segment, segment_last_run_at, created_at, created_by'
+  'id, account_id, name, trigger, trigger_event, enabled, filters, is_marketing, service_reason, dry_run, entry_mode, exit_on, quiet_hours, segment, segment_last_run_at, created_at, created_by'
 export const STEP_COLUMNS = 'id, rule_id, action_type, position, config, parent_id, branch'
 
 export interface StoredRule extends DraftRule {
@@ -77,6 +78,13 @@ export function sanitizeRule(body: any): DraftRule {
 
   const filters = raw.filters
   if (JSON.stringify(filters).length > 20_000) throw createError({ statusCode: 400, statusMessage: 'filters are too large' })
+  // "Solo si…" conditions on the patient (utils/audienceRules.ts): kept only
+  // in the shape the evaluator reads, and not at all when they ask nothing.
+  if ('rules' in filters) {
+    const rules = plainObject(filters.rules) ? sanitizeAudienceRules(filters.rules) : null
+    if (rules && !rulesAreEmpty(rules)) filters.rules = rules
+    else delete filters.rules
+  }
 
   const exitOn = Array.isArray(body.exit_on)
     ? [...new Set(body.exit_on.filter((e: unknown) => EXIT_EVENTS.some((x) => x.value === e)))]
@@ -91,6 +99,9 @@ export function sanitizeRule(body: any): DraftRule {
     const schedule = plainObject(raw.schedule) ? raw.schedule : { kind: 'weekly', weekday: 1, time: '10:00' }
     segment = {
       filters: plainObject(raw.filters) ? raw.filters : {},
+      // The conditions (utils/audienceRules.ts), once the editor has written
+      // them: they replace `filters`, which old rules keep until edited.
+      ...(plainObject(raw.rules) ? { rules: sanitizeAudienceRules(raw.rules) } : {}),
       // A saved list or segment in place of filters (server/utils/audienceMembers.ts).
       audience: asAudienceRef(raw.audience),
       exclude: asAudienceRefs(raw.exclude),
@@ -121,6 +132,8 @@ export function sanitizeRule(body: any): DraftRule {
     trigger: atom,
     filters,
     is_marketing: body.is_marketing === true,
+    // Only a service message has a reason to be one.
+    service_reason: body.is_marketing !== true && SERVICE_REASONS.some((r) => r.value === body.service_reason) ? body.service_reason : null,
     dry_run: body.dry_run === true,
     entry_mode: entryMode,
     exit_on: exitOn as string[],
@@ -313,6 +326,7 @@ export async function saveRuleTree(opts: {
     trigger_event: columns.trigger_event,
     filters: columns.filters,
     is_marketing: opts.rule.is_marketing,
+    service_reason: opts.rule.service_reason ?? null,
     dry_run: opts.rule.dry_run,
     entry_mode: opts.rule.entry_mode,
     exit_on: opts.rule.exit_on,

@@ -89,7 +89,7 @@ async function claim() {
         <div class="flex h-12 w-12 items-center justify-center rounded-card border border-line bg-surface-subtle text-ink-muted">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
         </div>
-        <p class="mt-4 text-[15px] font-semibold leading-snug text-ink-900">{{ error }}</p>
+        <p class="mt-4 text-[15px] font-normal leading-snug text-ink-900">{{ error }}</p>
       </div>
 
       <template v-else-if="phase === 'ready' || phase === 'claiming'">

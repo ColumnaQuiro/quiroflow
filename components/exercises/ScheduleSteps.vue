@@ -54,18 +54,18 @@ const iconBtn = 'flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justif
           <p class="text-[13px] font-semibold text-ink-900">
             {{ t(`From visit ${step.from_visit}`, `Desde la visita ${step.from_visit}`) }}<span v-if="step.label" class="font-normal text-ink-muted"> · {{ step.label }}</span>
           </p>
-          <span class="shrink-0 rounded-full bg-success-bg px-2 py-0.5 text-[11.5px] font-medium text-success-text">{{ t('Given', 'Ya dado') }}</span>
+          <span class="shrink-0 rounded-full bg-success-bg px-2 py-0.5 text-[11.5px] font-normal text-success-text">{{ t('Given', 'Ya dado') }}</span>
         </div>
         <p class="mt-0.5 text-[12.5px] text-ink-muted">{{ step.items.map((i) => nameOf(i.exercise_id)).join(' · ') }}</p>
       </template>
 
       <template v-else>
         <div class="flex flex-wrap items-end gap-2">
-          <label :for="`${fieldId}-v-${sIdx}`" class="w-24 shrink-0 text-[12.5px] font-medium text-ink-700">
+          <label :for="`${fieldId}-v-${sIdx}`" class="w-24 shrink-0 text-[12.5px] font-normal text-ink-700">
             {{ t('From visit', 'Desde la visita') }}
             <input :id="`${fieldId}-v-${sIdx}`" v-model="step.from_visit" inputmode="numeric" :class="[input, 'mt-1']" data-cy="schedule-step-visit" />
           </label>
-          <label :for="`${fieldId}-l-${sIdx}`" class="min-w-[10rem] flex-1 text-[12.5px] font-medium text-ink-700">
+          <label :for="`${fieldId}-l-${sIdx}`" class="min-w-[10rem] flex-1 text-[12.5px] font-normal text-ink-700">
             {{ t('Name (optional)', 'Nombre (opcional)') }}
             <input :id="`${fieldId}-l-${sIdx}`" v-model="step.label" maxlength="40" :class="[input, 'mt-1']" :placeholder="t('e.g. Week 2, Maintenance', 'p. ej. Semana 2, Mantenimiento')" data-cy="schedule-step-label" />
           </label>
@@ -101,7 +101,7 @@ const iconBtn = 'flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justif
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <button v-if="step.items.length < MAX_STEP_ITEMS" type="button" class="text-[13px] font-medium text-brand-text" data-cy="schedule-item-add" @click="step.items.push(blankScheduleItem())">{{ t('+ Add exercise', '+ Añadir ejercicio') }}</button>
+            <button v-if="step.items.length < MAX_STEP_ITEMS" type="button" class="text-[13px] font-normal text-brand-text" data-cy="schedule-item-add" @click="step.items.push(blankScheduleItem())">{{ t('+ Add exercise', '+ Añadir ejercicio') }}</button>
             <select v-if="programs?.length" class="h-8 rounded-ctl border border-line-control bg-surface px-2 text-[12.5px] text-ink-700" :aria-label="t('Add a programme to this step', 'Añadir un programa a este paso')" data-cy="schedule-step-program" @change="copyProgram(step, ($event.target as HTMLSelectElement).value); ($event.target as HTMLSelectElement).value = ''">
               <option value="">{{ t('+ Add a programme…', '+ Añadir un programa…') }}</option>
               <option v-for="p in programs" :key="p.id" :value="p.id">{{ p.name }}</option>
@@ -111,6 +111,6 @@ const iconBtn = 'flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justif
       </template>
     </div>
 
-    <button v-if="steps.length < MAX_SCHEDULE_STEPS" type="button" class="text-[13px] font-semibold text-brand-text" data-cy="schedule-step-add" @click="addStep">{{ t('+ Add step', '+ Añadir paso') }}</button>
+    <button v-if="steps.length < MAX_SCHEDULE_STEPS" type="button" class="text-[13px] font-normal text-brand-text" data-cy="schedule-step-add" @click="addStep">{{ t('+ Add step', '+ Añadir paso') }}</button>
   </div>
 </template>

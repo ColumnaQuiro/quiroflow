@@ -90,7 +90,7 @@ const biometryLabel = computed(() => (kind.value === 'faceId' ? 'Face ID' : kind
       </AppButton>
 
       <form v-if="!usePassword" class="flex flex-col gap-2" @submit.prevent="tryCode">
-        <label class="text-[12.5px] font-medium text-ink-muted" for="reception-exit-code">{{ t('Reception code', 'Código de recepción') }}</label>
+        <label class="text-[12.5px] font-normal text-ink-muted" for="reception-exit-code">{{ t('Reception code', 'Código de recepción') }}</label>
         <input
           id="reception-exit-code"
           v-model="code"
@@ -108,7 +108,7 @@ const biometryLabel = computed(() => (kind.value === 'faceId' ? 'Face ID' : kind
       </form>
 
       <form v-else class="flex flex-col gap-2" @submit.prevent="tryPassword">
-        <label class="text-[12.5px] font-medium text-ink-muted" for="reception-exit-password">{{ t(`Password for ${staffEmail}`, `Contraseña de ${staffEmail}`) }}</label>
+        <label class="text-[12.5px] font-normal text-ink-muted" for="reception-exit-password">{{ t(`Password for ${staffEmail}`, `Contraseña de ${staffEmail}`) }}</label>
         <input id="reception-exit-password" v-model="password" type="password" autocomplete="current-password" class="h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] focus:border-brand focus:outline-none" data-cy="reception-exit-password" />
         <AppButton type="submit" :disabled="!password || checking">{{ t('Unlock', 'Desbloquear') }}</AppButton>
         <button type="button" class="text-[12.5px] text-brand-text" @click="usePassword = false; error = ''">{{ t('Use the code', 'Usar el código') }}</button>

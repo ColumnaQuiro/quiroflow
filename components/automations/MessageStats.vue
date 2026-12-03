@@ -44,12 +44,12 @@ const cells = computed(() => {
 
 <template>
   <div class="flex flex-col gap-2 rounded-ctl border border-line bg-surface-subtle p-3" :data-test="testId">
-    <span class="text-[11px] font-bold uppercase tracking-[.06em] text-ink-faint">{{ channel === 'whatsapp' ? 'WhatsApp' : 'Email' }} · {{ t('last 30 days', 'últimos 30 días') }}</span>
+    <span class="text-[11px] font-semibold uppercase tracking-[.06em] text-ink-faint">{{ channel === 'whatsapp' ? 'WhatsApp' : 'Email' }} · {{ t('last 30 days', 'últimos 30 días') }}</span>
     <p v-if="hidden" class="text-[12px] text-ink-muted">{{ t('Needs Inbox access.', 'Necesita acceso a la Bandeja.') }}</p>
     <div v-else class="grid grid-cols-3 gap-x-3 gap-y-2">
       <div v-for="c in cells" :key="c.label" class="flex flex-col" :data-test="`${testId}-${c.label}`">
         <span class="text-[11px] text-ink-muted">{{ c.label }}</span>
-        <span class="font-mono text-[14px] font-semibold" :class="c.danger ? 'text-danger-text' : 'text-ink-900'">
+        <span class="tabular-nums text-[14px] font-normal" :class="c.danger ? 'text-danger-text' : 'text-ink-900'">
           {{ c.value }}<span v-if="c.sub" class="ml-1 text-[11px] font-normal text-ink-muted">{{ c.sub }}</span>
         </span>
       </div>

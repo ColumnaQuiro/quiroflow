@@ -108,7 +108,7 @@ function confirm() {
     @cancel="emit('cancel')"
   >
     <div data-cy="log-session-dialog" class="flex flex-col gap-3 text-[13px] text-ink-700">
-      <p class="font-semibold text-ink-900">{{ t('Which visit is this session for?', '¿A qué visita corresponde esta sesión?') }}</p>
+      <p class="font-normal text-ink-900">{{ t('Which visit is this session for?', '¿A qué visita corresponde esta sesión?') }}</p>
 
       <p v-if="loading" class="text-ink-muted">{{ t('Looking for visits…', 'Buscando visitas…') }}</p>
 
@@ -126,7 +126,7 @@ function confirm() {
         >
           <input v-model="selected" type="radio" name="log-session-visit" :value="v.id" class="mt-0.5" />
           <span class="min-w-0">
-            <span class="block font-medium text-ink-900">
+            <span class="block font-normal text-ink-900">
               {{ visitLabel(v) }}
               <UiPill v-if="isToday(v)" tone="brand" class="ml-1 align-middle">{{ t('Today', 'Hoy') }}</UiPill>
             </span>
@@ -156,7 +156,7 @@ function confirm() {
         >
           <input v-model="selected" type="radio" name="log-session-visit" :value="NEW" class="mt-0.5" />
           <span class="min-w-0 flex-1">
-            <span class="block font-medium text-ink-900">{{ t('A visit that is not on the calendar', 'Una visita que no está en el calendario') }}</span>
+            <span class="block font-normal text-ink-900">{{ t('A visit that is not on the calendar', 'Una visita que no está en el calendario') }}</span>
             <span class="mt-0.5 block text-[12px] text-ink-muted2">
               {{ t('A visit is recorded on this day for the patient’s practitioner.', 'Se registra una visita en este día con el profesional del paciente.') }}
             </span>

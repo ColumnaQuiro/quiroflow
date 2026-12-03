@@ -55,6 +55,8 @@ describe('Automation triggers as atoms', () => {
   it('builds "24 hours before an appointment starts" and saves it as the reminder it always was', () => {
     cy.visit('/automations/new')
     cy.get('[data-test="automation-name"]').clear().type('Recordatorio atomico')
+    // What starts it is step 2.
+    cy.get('[data-test="stage-when"]').click()
     cy.get('[data-test="trigger-subject"]').select('appointment')
     cy.get('[data-test="trigger-moment"]').select('start')
     // A start is a date: it is counted before or after, never "as it happens".
@@ -62,9 +64,10 @@ describe('Automation triggers as atoms', () => {
     cy.get('[data-test="trigger-amount"]').should('have.value', '24')
     cy.get('[data-test="trigger-unit"]').should('have.value', 'hours')
     cy.get('[data-test="trigger-before"]').should('have.attr', 'aria-pressed', 'true')
-    // Only booked visits, unless the clinic says otherwise.
-    cy.get('[data-test="trigger-filter-appointment_status"]').should('be.visible')
     cy.get('[data-test="trigger-timing-text"]').should('contain', '24 h')
+    // Only booked visits, unless the clinic says otherwise: on the entry node.
+    cy.get('[data-test="stage-flow"]').click()
+    cy.get('[data-test="trigger-filter-appointment_status"]').should('be.visible')
 
     // A step, so there is something to run; auto-saved as it is edited.
     cy.get('[data-test="insert-root-root-0"]').click({ force: true })
@@ -81,9 +84,11 @@ describe('Automation triggers as atoms', () => {
     })
 
     // A moment no old trigger had is saved as one only the atoms say.
-    cy.get('[data-test="node-trigger"]').click()
+    cy.get('[data-test="stage-when"]').click()
     cy.get('[data-test="trigger-subject"]').select('patient')
     cy.get('[data-test="trigger-moment"]').select('created')
+    cy.get('[data-test="stage-flow"]').click()
+    cy.get('[data-test="node-trigger"]').click()
     cy.get('[data-test="trigger-filter-appointment_status"]').should('not.exist')
     autoSaved()
     cy.location('pathname').then((path) => {
@@ -104,12 +109,15 @@ describe('Automation triggers as atoms', () => {
       actions: [{ type: 'email', config: { subject: 'Resena', body: '<p>Hola</p>' } }],
     }).then((r) => {
       cy.visit(`/automations/${r.id}`)
-      cy.get('[data-test="node-trigger"]').should('contain', '3 days after it ends').click()
+      cy.get('[data-test="node-trigger"]').should('contain', '3 days after it ends')
+      cy.get('[data-test="stage-when"]').click()
       cy.get('[data-test="trigger-subject"]').should('have.value', 'appointment')
       cy.get('[data-test="trigger-moment"]').should('have.value', 'end')
       cy.get('[data-test="trigger-amount"]').should('have.value', '3')
       cy.get('[data-test="trigger-unit"]').should('have.value', 'days')
-      // What the old trigger decided by itself is an "only if" filter now.
+      // What the old trigger decided by itself is an "only if" filter now, on the entry node.
+      cy.get('[data-test="stage-flow"]').click()
+      cy.get('[data-test="node-trigger"]').click()
       cy.get('[data-test="trigger-filter-appointment_status"]').should('be.visible')
     })
   })

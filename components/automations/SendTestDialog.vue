@@ -32,6 +32,13 @@ async function send() {
     failed.value = true
     return
   }
+  // A WhatsApp step with no template chosen cannot be sent; say so here
+  // rather than round-tripping to a server that would refuse it.
+  if (steps.value.some((s) => s.action_type === 'whatsapp_template' && !s.config.template_name)) {
+    result.value = t('Choose a WhatsApp template for every WhatsApp step first.', 'Elige primero una plantilla de WhatsApp en cada paso de WhatsApp.')
+    failed.value = true
+    return
+  }
   busy.value = true
   result.value = ''
   try {
@@ -67,7 +74,7 @@ async function send() {
     <p class="text-[14px] leading-relaxed text-ink-500">
       {{ t(`The ${steps.length} message step(s) on screen, saved or not, to you. Waits and conditions are skipped.`, `Los ${steps.length} pasos de mensaje que ves, guardados o no, a ti. Las esperas y condiciones se saltan.`) }}
     </p>
-    <label v-if="hasWhatsApp" class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+    <label v-if="hasWhatsApp" class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
       {{ t('Your WhatsApp number', 'Tu número de WhatsApp') }}
       <input v-model="number" :class="FIELD" placeholder="+34600000000" data-test="test-whatsapp-number" />
     </label>

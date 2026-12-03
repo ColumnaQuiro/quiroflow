@@ -68,11 +68,11 @@ const bonos = computed(() => activePackages.value.filter((b) => b.sessions_total
       <span v-if="phone" class="text-[13px] text-ink-muted">{{ phone }}</span>
     </div>
     <div class="flex gap-2">
-      <NuxtLink :to="`/patients/${patientId}`" class="flex h-9 touch:h-11 flex-1 items-center justify-center rounded-ctl border border-line-control bg-surface text-[14px] font-semibold text-ink-700 hover:bg-surface-subtle">{{ t('Open record', 'Abrir ficha') }}</NuxtLink>
-      <NuxtLink :to="`/calendar?patient=${patientId}`" class="flex h-9 touch:h-11 flex-1 items-center justify-center rounded-ctl bg-brand text-[14px] font-bold text-surface hover:bg-brand-hover">{{ t('Book visit', 'Reservar cita') }}</NuxtLink>
+      <NuxtLink :to="`/patients/${patientId}`" class="flex h-9 touch:h-11 flex-1 items-center justify-center rounded-ctl border border-line-control bg-surface text-[14px] font-normal text-ink-700 hover:bg-surface-subtle">{{ t('Open record', 'Abrir ficha') }}</NuxtLink>
+      <NuxtLink :to="`/calendar?patient=${patientId}`" class="flex h-9 touch:h-11 flex-1 items-center justify-center rounded-ctl bg-brand text-[14px] font-semibold text-surface hover:bg-brand-hover">{{ t('Book visit', 'Reservar cita') }}</NuxtLink>
     </div>
     <div class="flex flex-col gap-1 rounded-card border border-line bg-surface p-3.5" data-cy="inbox-panel-next">
-      <span class="text-[12px] font-bold uppercase tracking-[.04em] text-ink-muted">{{ t('Next visit', 'Próxima cita') }}</span>
+      <span class="text-[12px] font-semibold uppercase tracking-[.04em] text-ink-muted">{{ t('Next visit', 'Próxima cita') }}</span>
       <template v-if="next">
         <strong class="text-[14.5px] text-ink-900">{{ when(next) }}</strong>
         <span class="text-[13px] text-ink-500">{{ [next.appointment_types?.name, next.team_members?.full_name, next.clinics?.name].filter(Boolean).join(' · ') }}</span>
@@ -83,20 +83,20 @@ const bonos = computed(() => activePackages.value.filter((b) => b.sessions_total
     "40,00 € disponible" stays on one line in a 300px panel. -->
     <div class="grid grid-cols-[auto_minmax(0,1fr)] gap-2.5">
       <div class="flex flex-col gap-1 rounded-card border border-line bg-surface p-3.5">
-        <span class="text-[12px] font-bold uppercase tracking-[.04em] text-ink-muted">{{ t('Last visit', 'Última visita') }}</span>
+        <span class="text-[12px] font-semibold uppercase tracking-[.04em] text-ink-muted">{{ t('Last visit', 'Última visita') }}</span>
         <strong class="text-[14.5px] text-ink-900">{{ last ? formatShortDate(last.starts_at) : '—' }}</strong>
       </div>
       <div class="flex flex-col items-start gap-1 rounded-card border border-line bg-surface p-3.5">
-        <span class="text-[12px] font-bold uppercase tracking-[.04em] text-ink-muted">{{ t('Balance', 'Saldo') }}</span>
+        <span class="text-[12px] font-semibold uppercase tracking-[.04em] text-ink-muted">{{ t('Balance', 'Saldo') }}</span>
         <UiBalancePill class="whitespace-nowrap" :available-cents="availableCents" :outstanding-cents="outstandingCents" />
       </div>
     </div>
     <div class="flex flex-col gap-1 rounded-card border border-line bg-surface p-3.5" data-cy="inbox-panel-recall">
-      <span class="text-[12px] font-bold uppercase tracking-[.04em] text-ink-muted">{{ t('Recall', 'Recordatorio') }}</span>
+      <span class="text-[12px] font-semibold uppercase tracking-[.04em] text-ink-muted">{{ t('Recall', 'Recordatorio') }}</span>
       <span class="text-[14px] text-ink-900">{{ recallText }}</span>
     </div>
     <div v-if="bonos.length" class="flex flex-col gap-1 rounded-card border border-line bg-surface p-3.5">
-      <span class="text-[12px] font-bold uppercase tracking-[.04em] text-ink-muted">{{ t('Bono', 'Bono') }}</span>
+      <span class="text-[12px] font-semibold uppercase tracking-[.04em] text-ink-muted">{{ t('Bono', 'Bono') }}</span>
       <span v-for="b in bonos" :key="b.id" class="text-[14px] text-ink-900">{{ b.package_name }} · {{ t(`${b.sessions_total - b.sessions_used} left`, `quedan ${b.sessions_total - b.sessions_used}`) }}</span>
     </div>
   </aside>

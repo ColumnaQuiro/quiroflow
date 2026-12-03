@@ -4,6 +4,7 @@ import { WEEK, dayRangesText } from '~/utils/clinicHours'
 import { formatEur } from '~/utils/billing'
 import { orderTypes } from '~/utils/appointmentTypes'
 import { nextDate, startOfLocalDate } from '~/utils/clinicClock'
+import { bookingEmbedSnippet, bookingLinkIds, bookingPageUrl } from '~/utils/bookingLink'
 import type { Tables, TablesUpdate } from '~/types/database.types'
 
 const supabase = useSupabaseClient()
@@ -141,34 +142,19 @@ const mounted = ref(false)
 onMounted(() => (mounted.value = true))
 
 function bookingUrl(slug: string) {
-  const domain = config.public.appDomain
-  if (!domain) return `${window.location.origin}/book/${slug}`
-  const port = window.location.port ? `:${window.location.port}` : ''
-  return `${window.location.protocol}//${slug}.${domain}${port}/`
+  return bookingPageUrl(slug, config.public.appDomain, window.location)
 }
+// An appointment type's page links here with ?type=<id>#booking-link-builder,
+// to make a link for that service: the builder opens with it ticked.
+const route = useRoute()
+const builderTypes = bookingLinkIds(route.query.type as string | string[] | undefined)
 function copy(text: string) {
   navigator.clipboard?.writeText(text)
 }
 
-/**
- * What a clinic pastes into its own website to embed the booking widget.
- *
- * The script tag is the part that is easy to leave out and expensive to
- * leave out. The widget reads gclid/utm_* from its own query string, and an
- * iframe src does not inherit the page's -- so an embed without embed.js
- * records every booking as though it arrived from nowhere, including the ones
- * an ad was paid for. That was true of our own site for a week: 7 bookings,
- * none carrying a campaign, against 48 paid clicks to the page in the same
- * window. Handing over a snippet that already has it is the only version of
- * this a clinic cannot get wrong.
- *
- * Built from the origin the clinic is looking at rather than a constant, so
- * the snippet is right in development and on any future domain without
- * anyone remembering to change it here.
- */
+// The full page's embed; SettingsBookingLinkBuilder makes narrower ones.
 function embedSnippet(slug: string) {
-  const origin = window.location.origin
-  return `<div data-quiroflow-booking data-slug="${slug}"></div>\n<script src="${origin}/embed.js" async><\/script>` // eslint-disable-line no-useless-escape -- unescaped, the closing script tag would end this component's own script block
+  return bookingEmbedSnippet(window.location.origin, slug)
 }
 
 // --- Clinics & Hours: per-clinic enable toggle ---
@@ -362,14 +348,14 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" /></svg>
               </span>
               <div class="flex min-w-[220px] flex-1 flex-col gap-1">
-                <h2 id="h-page" class="text-[16px] font-bold text-ink-900">
+                <h2 id="h-page" class="text-[16px] font-semibold text-ink-900">
                   {{ bookableClinics > 0 && onlineTypes > 0 ? t('Your booking page is live', 'Tu página de reservas está activa') : t('Nothing can be booked yet', 'Aún no se puede reservar nada') }}
                 </h2>
                 <p class="text-[13.5px] text-ink-500" data-cy="booking-status">
                   {{ t(`Bookable at ${bookableClinics} of ${bookingClinics.length} clinics, for ${onlineTypes} of ${types.length} appointment types.`, `Se puede reservar en ${bookableClinics} de ${bookingClinics.length} clínicas, para ${onlineTypes} de ${types.length} tipos de cita.`) }}
                 </p>
               </div>
-              <a :href="bookingUrl(store.accountSlug)" target="_blank" rel="noopener" class="inline-flex h-9 touch:h-11 items-center gap-1.5 rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] font-medium text-ink-500 hover:border-line-controlHover">
+              <a :href="bookingUrl(store.accountSlug)" target="_blank" rel="noopener" class="inline-flex h-9 touch:h-11 items-center gap-1.5 rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] font-normal text-ink-500 hover:border-line-controlHover">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg>
                 {{ t('Open page', 'Abrir página') }}
               </a>
@@ -378,19 +364,19 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
               <div class="flex flex-wrap items-center gap-2.5">
                 <!-- The label takes its own line on a phone; beside it the link was
                      squeezed to "http: …" between it and Copy. -->
-                <span class="w-full shrink-0 text-[13.5px] font-semibold text-ink-700 sm:w-[110px]">{{ t('Link', 'Enlace') }}</span>
+                <span class="w-full shrink-0 text-[13.5px] font-normal text-ink-700 sm:w-[110px]">{{ t('Link', 'Enlace') }}</span>
                 <code class="min-w-0 flex-1 truncate rounded-ctlSm bg-surface-page px-2.5 py-2 font-mono text-[12.5px] text-ink-500">{{ bookingUrl(store.accountSlug) }}</code>
                 <UiBtn class="w-24" @click="copy(bookingUrl(store.accountSlug))">{{ t('Copy', 'Copiar') }}</UiBtn>
               </div>
               <div class="flex flex-wrap items-start gap-2.5">
-                <span class="w-full shrink-0 text-[13.5px] font-semibold text-ink-700 sm:w-[110px] sm:pt-2">{{ t('Website embed', 'Insertar en tu web') }}</span>
+                <span class="w-full shrink-0 text-[13.5px] font-normal text-ink-700 sm:w-[110px] sm:pt-2">{{ t('Website embed', 'Insertar en tu web') }}</span>
                 <textarea
                   :value="embedSnippet(store.accountSlug)"
                   data-test="booking-embed-snippet"
                   readonly
                   rows="2"
                   :aria-label="t('Website embed code', 'Código para insertar en tu web')"
-                  class="min-w-0 flex-1 resize-none rounded-ctlSm border-0 bg-surface-page px-2.5 py-2 font-mono text-[12px] leading-relaxed text-ink-500"
+                  class="min-w-0 flex-1 resize-none rounded-ctlSm border-0 bg-surface-page px-2.5 py-2 tabular-nums text-[12px] leading-relaxed text-ink-500"
                 />
                 <UiBtn class="w-24" @click="copy(embedSnippet(store.accountSlug))">{{ t('Copy', 'Copiar') }}</UiBtn>
               </div>
@@ -398,16 +384,23 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
                 {{ t('The script tells paid bookings (Google, Meta) apart from the rest. Already embedded the widget by hand? Adding just the script tag is enough.', 'El script distingue las reservas de pago (Google, Meta) del resto. ¿Ya insertaste el widget a mano? Basta con añadir la etiqueta script.') }}
               </p>
             </div>
+            <SettingsBookingLinkBuilder
+              :slug="store.accountSlug"
+              :page-url="bookingUrl(store.accountSlug)"
+              :clinics="bookingClinics.filter((c) => c.online_booking_enabled)"
+              :types="types.filter((x) => x.online_booking_enabled)"
+              :initial-types="builderTypes"
+            />
           </section>
 
           <nav :aria-label="t('Sections', 'Secciones')" class="flex flex-wrap gap-2">
-            <a v-for="s in SECTIONS" :key="s.id" :href="`#${s.id}`" class="inline-flex h-8 touch:h-11 items-center rounded-pill border border-line-control bg-surface px-3 text-[13px] text-ink-500 hover:border-line-controlHover">{{ s.label }}</a>
+            <a v-for="s in SECTIONS" :key="s.id" :href="`#${s.id}`" class="inline-flex h-8 touch:h-11 items-center rounded-ctl border border-line-control bg-surface px-3 text-[13px] text-ink-500 hover:border-line-controlHover">{{ s.label }}</a>
           </nav>
 
           <!-- Where & what -->
           <section id="where" aria-labelledby="h-where" class="scroll-mt-4 overflow-hidden rounded-card border border-line bg-surface">
             <div class="px-[18px] pb-3 pt-4">
-              <h2 id="h-where" class="text-[16px] font-bold text-ink-900">{{ t('Where & what can be booked', 'Dónde y qué se puede reservar') }}</h2>
+              <h2 id="h-where" class="text-[16px] font-semibold text-ink-900">{{ t('Where & what can be booked', 'Dónde y qué se puede reservar') }}</h2>
               <p class="mt-1 text-[13px] leading-snug text-ink-muted">
                 {{ t('Hours are each clinic’s own. Each appointment type decides whether it is bookable online, how far ahead and whether it is paid when booking.', 'El horario es el de cada clínica. Cada tipo de cita decide si se reserva online, con cuánta antelación y si se paga al reservar.') }}
               </p>
@@ -435,21 +428,21 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
                   </template>
                 </dl>
               </div>
-              <NuxtLink :to="`/settings/clinics/${c.id}#horario`" class="text-[13px] font-semibold text-brand-text hover:text-brand-hover" data-cy="booking-clinic-edit-hours">
+              <NuxtLink :to="`/settings/clinics/${c.id}#horario`" class="text-[13px] font-normal text-brand-text hover:text-brand-hover" data-cy="booking-clinic-edit-hours">
                 {{ t('Edit hours', 'Editar horario') }}
               </NuxtLink>
             </div>
             <p v-if="bookingClinics.length === 0" class="border-t border-line-row px-[18px] py-6 text-center text-[14px] text-ink-muted">{{ t('No clinics yet.', 'Todavía no hay clínicas.') }}</p>
-            <p v-if="hoursError" class="border-t border-line-row px-[18px] py-2.5 text-[12.5px] font-semibold text-danger-text">{{ hoursError }}</p>
+            <p v-if="hoursError" class="border-t border-line-row px-[18px] py-2.5 text-[12.5px] font-normal text-danger-text">{{ hoursError }}</p>
 
             <div class="flex flex-col gap-2 border-t border-line px-[18px] pb-4 pt-3" data-cy="booking-types-note">
-              <span class="text-[12.5px] font-semibold text-ink-500">{{ t('Appointment types', 'Tipos de cita') }}</span>
+              <span class="text-[12.5px] font-normal text-ink-500">{{ t('Appointment types', 'Tipos de cita') }}</span>
               <ul v-if="types.length > 0" class="flex flex-wrap gap-1.5">
                 <li v-for="at in types" :key="at.id">
                   <NuxtLink
                     :to="`/settings/appointment-types/${at.id}#online`"
                     data-cy="booking-type-link"
-                    class="inline-flex min-h-[32px] items-center gap-1.5 rounded-pill border border-line-control px-3 text-[13px] font-semibold hover:bg-surface-subtle"
+                    class="inline-flex min-h-[32px] items-center gap-1.5 rounded-ctl border border-line-control px-3 text-[13px] font-normal hover:bg-surface-subtle"
                     :class="at.online_booking_enabled ? 'bg-surface text-ink-700' : 'bg-surface-subtle text-ink-muted'"
                   >
                     {{ at.name }}
@@ -457,7 +450,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
                   </NuxtLink>
                 </li>
               </ul>
-              <NuxtLink v-else to="/settings/appointment-types" class="text-[13px] font-semibold text-brand-text hover:underline">{{ t('Create an appointment type', 'Crea un tipo de cita') }}</NuxtLink>
+              <NuxtLink v-else to="/settings/appointment-types" class="text-[13px] font-normal text-brand-text hover:underline">{{ t('Create an appointment type', 'Crea un tipo de cita') }}</NuxtLink>
             </div>
           </section>
 
@@ -468,10 +461,10 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
           <template v-else>
             <!-- Rules -->
             <section id="rules" aria-labelledby="h-rules" class="scroll-mt-4 overflow-hidden rounded-card border border-line bg-surface">
-              <h2 id="h-rules" class="px-[18px] pb-2 pt-4 text-[16px] font-bold text-ink-900">{{ t('Rules', 'Reglas') }}</h2>
+              <h2 id="h-rules" class="px-[18px] pb-2 pt-4 text-[16px] font-semibold text-ink-900">{{ t('Rules', 'Reglas') }}</h2>
               <div class="flex flex-wrap items-center gap-4 border-t border-line-row px-[18px] py-3">
                 <div class="flex min-w-[220px] flex-1 flex-col gap-0.5">
-                  <label for="max-days" class="text-[14.5px] font-bold text-ink-900">{{ t('How far ahead', 'Con cuánta antelación') }}</label>
+                  <label for="max-days" class="text-[14.5px] font-semibold text-ink-900">{{ t('How far ahead', 'Con cuánta antelación') }}</label>
                   <span class="text-[13px] text-ink-500">{{ t('The furthest ahead a patient can book. An appointment type can set its own.', 'Lo más lejos que un paciente puede reservar. Un tipo de cita puede fijar la suya.') }}</span>
                 </div>
                 <label class="flex items-center gap-2 text-[14px] text-ink-500">
@@ -481,7 +474,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
               </div>
               <div class="flex flex-wrap items-center gap-4 border-t border-line-row px-[18px] py-3">
                 <div class="flex min-w-[220px] flex-1 flex-col gap-0.5">
-                  <label for="min-notice" class="text-[14.5px] font-bold text-ink-900">{{ t('Minimum notice', 'Antelación mínima') }}</label>
+                  <label for="min-notice" class="text-[14.5px] font-semibold text-ink-900">{{ t('Minimum notice', 'Antelación mínima') }}</label>
                   <span class="text-[13px] text-ink-500">{{ t('The soonest a patient can book, counted from now. 0 offers the next free time. Your team can still book any time from the calendar.', 'Lo más pronto que un paciente puede reservar, contando desde ahora. Con 0 se ofrece la próxima hora libre. Desde la agenda podéis seguir citando a cualquier hora.') }}</span>
                 </div>
                 <label class="flex items-center gap-2 text-[14px] text-ink-500">
@@ -515,7 +508,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
             <!-- Look, beside the page it changes -->
             <section id="look" aria-labelledby="h-look" class="scroll-mt-4 overflow-hidden rounded-card border border-line bg-surface">
               <div class="px-[18px] pb-2 pt-4">
-                <h2 id="h-look" class="text-[16px] font-bold text-ink-900">{{ t('Look', 'Aspecto') }}</h2>
+                <h2 id="h-look" class="text-[16px] font-semibold text-ink-900">{{ t('Look', 'Aspecto') }}</h2>
                 <p class="mt-1 text-[13px] text-ink-muted">{{ t('The page is always light; the background lets it blend into a site that embeds it.', 'La página siempre es clara; el fondo permite integrarla en la web que la inserta.') }}</p>
               </div>
               <div class="flex flex-col gap-6 px-[18px] pb-[18px] pt-1 md:flex-row">
@@ -527,7 +520,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
                   ]" :key="c.key" class="flex min-h-[52px] items-center gap-3 border-b border-line-row">
                     <label :for="`color-${c.key}`" class="flex-1 text-[14px] text-ink-900">{{ c.label }}</label>
                     <input type="color" :value="c.model || c.placeholder" :aria-label="c.label" :class="pickerClass" @input="c.set(($event.target as HTMLInputElement).value)" />
-                    <input :id="`color-${c.key}`" :value="c.model" type="text" :placeholder="c.placeholder" :data-cy="`booking-color-${c.key}`" :class="[inputClass, 'w-28 font-mono text-[13px]']" @input="c.set(($event.target as HTMLInputElement).value)" />
+                    <input :id="`color-${c.key}`" :value="c.model" type="text" :placeholder="c.placeholder" :data-cy="`booking-color-${c.key}`" :class="[inputClass, 'w-28 tabular-nums text-[13px]']" @input="c.set(($event.target as HTMLInputElement).value)" />
                   </div>
                   <!-- Each "show" switch stores its hide_ column, so a page saved
                        before the switch existed keeps showing it. -->
@@ -573,21 +566,21 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
                 </div>
                 <!-- An illustration of the colours, not the page itself. -->
                 <figure class="flex w-full shrink-0 flex-col gap-2 md:w-[320px]" aria-hidden="true">
-                  <figcaption class="text-[12.5px] font-semibold text-ink-500">{{ t('Preview', 'Vista previa') }}</figcaption>
+                  <figcaption class="text-[12.5px] font-normal text-ink-500">{{ t('Preview', 'Vista previa') }}</figcaption>
                   <div class="flex flex-col items-center gap-3 rounded-card border border-line px-[18px] py-5" :style="{ background: backgroundColor || '#F7F8FA' }">
-                    <span v-if="!hideLogo" class="flex h-10 w-10 items-center justify-center rounded-[10px] text-[11px] font-bold text-white" :style="{ background: primaryColor || '#4C6FEB' }">LOGO</span>
+                    <span v-if="!hideLogo" class="flex h-10 w-10 items-center justify-center rounded-[10px] text-[11px] font-semibold text-white" :style="{ background: primaryColor || '#4C6FEB' }">LOGO</span>
                     <strong v-if="!hideHeading" class="text-[17px] text-[#15171E]">{{ textOverrides.heading || 'Reservar una cita' }}</strong>
                     <div class="flex w-full flex-col gap-2">
                       <div class="flex items-center gap-2.5 rounded-ctl border-[1.5px] bg-white px-3 py-2.5" :style="{ borderColor: primaryColor || '#4C6FEB' }">
                         <span class="h-7 w-7 rounded-full" :style="{ background: secondaryColor || '#EEF1FF' }" />
-                        <span class="text-[13px] font-semibold text-[#15171E]">{{ textOverrides.any_practitioner_label || 'Cualquier profesional' }}</span>
+                        <span class="text-[13px] font-normal text-[#15171E]">{{ textOverrides.any_practitioner_label || 'Cualquier profesional' }}</span>
                       </div>
                       <div class="flex items-center gap-2.5 rounded-ctl border border-[#E8E9ED] bg-white px-3 py-2.5">
                         <span class="h-7 w-7 rounded-full" :style="{ background: secondaryColor || '#EEF1FF' }" />
                         <span class="text-[13px] text-[#15171E]">{{ t('A practitioner', 'Un profesional') }}</span>
                       </div>
                     </div>
-                    <span class="flex h-9 w-full items-center justify-center rounded-ctl text-[13px] font-semibold text-white" :style="{ background: primaryColor || '#4C6FEB' }">{{ textOverrides.confirm_button || 'Reservar cita' }}</span>
+                    <span class="flex h-9 w-full items-center justify-center rounded-ctl text-[13px] font-normal text-white" :style="{ background: primaryColor || '#4C6FEB' }">{{ textOverrides.confirm_button || 'Reservar cita' }}</span>
                   </div>
                 </figure>
               </div>
@@ -596,7 +589,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
             <!-- Texts -->
             <section id="texts" aria-labelledby="h-texts" class="scroll-mt-4 overflow-hidden rounded-card border border-line bg-surface">
               <div class="px-[18px] pb-3 pt-4">
-                <h2 id="h-texts" class="text-[16px] font-bold text-ink-900">{{ t('Texts', 'Textos') }}</h2>
+                <h2 id="h-texts" class="text-[16px] font-semibold text-ink-900">{{ t('Texts', 'Textos') }}</h2>
                 <p class="mt-1 text-[13px] text-ink-muted">{{ t('Replace any of the booking page’s own words. Leave a line empty to keep the original. They replace the Spanish page: a patient booking in English or French sees its own translation.', 'Sustituye cualquier texto de la página de reservas. Deja una línea vacía para mantener el original. Sustituyen la página en español: quien reserva en inglés o francés ve su traducción.') }}</p>
               </div>
               <div v-for="s in OVERRIDABLE_STRINGS" :key="s.key" class="grid grid-cols-1 items-center gap-2 border-t border-line-row px-[18px] py-2.5 sm:grid-cols-2 sm:gap-4" :data-text-key="s.key">
@@ -617,12 +610,12 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
           <!-- Discount codes: saved as they change, like the clinic switches -->
           <section id="codes" aria-labelledby="h-codes" class="scroll-mt-4 overflow-hidden rounded-card border border-line bg-surface">
             <div class="flex items-baseline gap-3 px-[18px] pb-3 pt-4">
-              <h2 id="h-codes" class="flex-1 text-[16px] font-bold text-ink-900">{{ t(`Discount codes · ${codes.length}`, `Códigos de descuento · ${codes.length}`) }}</h2>
+              <h2 id="h-codes" class="flex-1 text-[16px] font-semibold text-ink-900">{{ t(`Discount codes · ${codes.length}`, `Códigos de descuento · ${codes.length}`) }}</h2>
               <span v-if="codes.length" class="text-[13px] text-ink-muted">{{ t('Active', 'Activo') }}</span>
             </div>
             <p v-if="codes.length === 0" class="border-t border-line-row px-[18px] py-5 text-center text-[14px] text-ink-muted">{{ t('No discount codes yet.', 'Todavía no hay códigos de descuento.') }}</p>
             <div v-for="c in codes" :key="c.id" data-cy="booking-code" class="flex min-h-[60px] flex-wrap items-center gap-3.5 border-t border-line-row py-2 pl-[18px] pr-3">
-              <code class="rounded-ctlSm bg-brand-tint px-2.5 py-1 font-mono text-[13.5px] font-semibold text-brand-text">{{ c.code }}</code>
+              <code class="rounded-ctlSm bg-brand-tint px-2.5 py-1 font-mono text-[13.5px] font-normal text-brand-text">{{ c.code }}</code>
               <div class="flex min-w-[160px] flex-1 flex-col gap-0.5">
                 <strong class="text-[14.5px] text-ink-900">{{ codeOff(c) }}</strong>
                 <span class="text-[13px] text-ink-500">{{ codeMeta(c) }}</span>
@@ -643,13 +636,13 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
               </button>
             </div>
             <form class="grid grid-cols-2 items-end gap-2.5 border-t border-line-row bg-surface-subtle px-[18px] py-3 sm:grid-cols-[1.3fr_.7fr_.7fr_1fr_.8fr_auto]" @submit.prevent="addCode">
-              <label class="col-span-2 flex flex-col gap-1.5 text-[12.5px] font-semibold text-ink-700 sm:col-span-1">{{ t('Code', 'Código') }}<input v-model="newCode" type="text" required placeholder="BIENVENIDA" :class="[inputClass, 'uppercase']" /></label>
-              <label class="flex flex-col gap-1.5 text-[12.5px] font-semibold text-ink-700">{{ t('% off', '% dto.') }}<input v-model="newPercentOff" type="number" min="1" max="100" :class="inputClass" /></label>
-              <label class="flex flex-col gap-1.5 text-[12.5px] font-semibold text-ink-700">{{ t('€ off', '€ dto.') }}<input v-model="newAmountOff" type="number" min="0" step="0.01" :class="inputClass" /></label>
-              <label class="flex flex-col gap-1.5 text-[12.5px] font-semibold text-ink-700">{{ t('Expires', 'Caduca') }}<input v-model="newExpiresAt" type="date" :class="inputClass" /></label>
-              <label class="flex flex-col gap-1.5 text-[12.5px] font-semibold text-ink-700">{{ t('Max uses', 'Usos máx.') }}<input v-model="newMaxUses" type="number" min="1" placeholder="∞" :class="inputClass" /></label>
+              <label class="col-span-2 flex flex-col gap-1.5 text-[12.5px] font-normal text-ink-700 sm:col-span-1">{{ t('Code', 'Código') }}<input v-model="newCode" type="text" required placeholder="BIENVENIDA" :class="[inputClass, 'uppercase']" /></label>
+              <label class="flex flex-col gap-1.5 text-[12.5px] font-normal text-ink-700">{{ t('% off', '% dto.') }}<input v-model="newPercentOff" type="number" min="1" max="100" :class="inputClass" /></label>
+              <label class="flex flex-col gap-1.5 text-[12.5px] font-normal text-ink-700">{{ t('€ off', '€ dto.') }}<input v-model="newAmountOff" type="number" min="0" step="0.01" :class="inputClass" /></label>
+              <label class="flex flex-col gap-1.5 text-[12.5px] font-normal text-ink-700">{{ t('Expires', 'Caduca') }}<input v-model="newExpiresAt" type="date" :class="inputClass" /></label>
+              <label class="flex flex-col gap-1.5 text-[12.5px] font-normal text-ink-700">{{ t('Max uses', 'Usos máx.') }}<input v-model="newMaxUses" type="number" min="1" placeholder="∞" :class="inputClass" /></label>
               <UiBtn type="submit" :disabled="addingCode">{{ addingCode ? t('Adding…', 'Añadiendo…') : t('Add', 'Añadir') }}</UiBtn>
-              <p v-if="codeError" class="col-span-full text-[12.5px] font-semibold text-danger-text">{{ codeError }}</p>
+              <p v-if="codeError" class="col-span-full text-[12.5px] font-normal text-danger-text">{{ codeError }}</p>
             </form>
           </section>
 
@@ -658,7 +651,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
             <section id="referrals" aria-labelledby="h-referrals" class="scroll-mt-4 overflow-hidden rounded-card border border-line bg-surface" data-cy="settings-referrals">
               <div class="flex items-start gap-4 px-[18px] pb-3 pt-4">
                 <div class="flex-1">
-                  <h2 id="h-referrals" class="text-[16px] font-bold text-ink-900">{{ t('Referral programme', 'Programa de recomendación') }}</h2>
+                  <h2 id="h-referrals" class="text-[16px] font-semibold text-ink-900">{{ t('Referral programme', 'Programa de recomendación') }}</h2>
                   <p class="mt-1 text-[13px] leading-snug text-ink-500">{{ t("Each patient gets their own link to this page in the app and the portal. Someone new who books through it is saved as referred by them, and the clinic's \"patient referred\" automations run.", 'Cada paciente tiene su propio enlace a esta página en la app y el portal. Quien reserve por primera vez con él queda guardado como recomendado por esa persona, y se lanzan las automatizaciones de «paciente recomendado».') }}</p>
                 </div>
                 <button type="button" role="switch" :aria-checked="referralsOn" aria-labelledby="h-referrals" class="relative h-[26px] w-11 shrink-0 rounded-full" :class="referralsOn ? 'bg-brand' : 'bg-toggle-off'" data-cy="settings-referrals-toggle" @click="referralsOn = !referralsOn">
@@ -667,7 +660,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
               </div>
               <div v-if="referralsOn" class="flex flex-wrap items-center gap-4 border-t border-line-row px-[18px] py-3">
                 <div class="flex min-w-[220px] flex-1 flex-col gap-0.5">
-                  <label for="referral-reward" class="text-[14.5px] font-bold text-ink-900">{{ t('What they get', 'Qué reciben') }}</label>
+                  <label for="referral-reward" class="text-[14.5px] font-semibold text-ink-900">{{ t('What they get', 'Qué reciben') }}</label>
                   <span class="text-[13px] text-ink-500">{{ t('Shown to the patient beside their link. You give it; mark it in Reports › Referrals.', 'Se muestra al paciente junto a su enlace. Lo das tú; márcalo en Informes › Recomendaciones.') }}</span>
                 </div>
                 <input id="referral-reward" v-model="referralReward" type="text" maxlength="160" :placeholder="t('A free session when your friend comes to their first visit', 'Una sesión gratis cuando tu amigo venga a su primera visita')" :class="[inputClass, 'w-full sm:w-[340px]']" data-cy="settings-referrals-reward" />
@@ -679,25 +672,25 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
                  pointer, so the jump link and old #notify links land somewhere. -->
             <p id="notify" class="scroll-mt-4 rounded-ctl border border-line bg-surface-subtle px-3.5 py-3 text-[13.5px] leading-snug text-ink-700" data-cy="booking-alerts-moved">
               {{ t('Who at the clinic is told about a new booking is in', 'A quién de la clínica se avisa de una reserva nueva está en') }}
-              <NuxtLink to="/settings/team-alerts" data-cy="booking-team-alerts-link" class="font-semibold text-brand-text hover:underline">{{ t('Team alerts', 'Avisos al equipo') }}</NuxtLink>.
+              <NuxtLink to="/settings/team-alerts" data-cy="booking-team-alerts-link" class="font-normal text-brand-text hover:underline">{{ t('Team alerts', 'Avisos al equipo') }}</NuxtLink>.
             </p>
 
             <!-- Tracking -->
             <section id="tracking" aria-labelledby="h-track" class="scroll-mt-4 overflow-hidden rounded-card border border-line bg-surface">
               <div class="px-[18px] pb-2 pt-4">
-                <h2 id="h-track" class="text-[16px] font-bold text-ink-900">{{ t('Tracking', 'Seguimiento') }}</h2>
+                <h2 id="h-track" class="text-[16px] font-semibold text-ink-900">{{ t('Tracking', 'Seguimiento') }}</h2>
                 <p class="mt-1 text-[13px] text-ink-muted">{{ t('For measuring ads. Leave empty if you don’t run any.', 'Para medir anuncios. Déjalo vacío si no tienes.') }}</p>
               </div>
               <div class="flex flex-wrap items-center gap-4 border-t border-line-row px-[18px] py-3">
                 <div class="flex min-w-[220px] flex-1 flex-col gap-0.5">
-                  <label for="gtm" class="text-[14.5px] font-bold text-ink-900">Google Tag Manager</label>
+                  <label for="gtm" class="text-[14.5px] font-semibold text-ink-900">Google Tag Manager</label>
                   <span class="text-[13px] text-ink-500">{{ t('Loaded on the booking page.', 'Se carga en la página de reservas.') }}</span>
                 </div>
-                <input id="gtm" v-model="gtmId" type="text" placeholder="GTM-XXXXXXX" :class="[inputClass, 'w-full font-mono text-[13px] sm:w-[280px]']" />
+                <input id="gtm" v-model="gtmId" type="text" placeholder="GTM-XXXXXXX" :class="[inputClass, 'w-full tabular-nums text-[13px] sm:w-[280px]']" />
               </div>
               <div class="flex flex-wrap items-center gap-4 border-t border-line-row px-[18px] py-3">
                 <div class="flex min-w-[220px] flex-1 flex-col gap-0.5">
-                  <label for="success-url" class="text-[14.5px] font-bold text-ink-900">{{ t('Thank-you page', 'Página de agradecimiento') }}</label>
+                  <label for="success-url" class="text-[14.5px] font-semibold text-ink-900">{{ t('Thank-you page', 'Página de agradecimiento') }}</label>
                   <span class="text-[13px] leading-snug text-ink-500">
                     {{ t('Send patients to your own page after booking, instead of the built-in confirmation, to fire a conversion there. The booking, type, value and currency are added to the address.', 'Envía a los pacientes a tu propia página tras reservar, en lugar de la confirmación integrada, para registrar la conversión allí. La reserva, el tipo, el importe y la moneda se añaden a la dirección.') }}
                   </span>

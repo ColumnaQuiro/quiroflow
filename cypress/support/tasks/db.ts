@@ -177,6 +177,24 @@ async function ownerIsPractitioner(opts: { email: string }) {
   return member.is_practitioner as boolean
 }
 
+/** The first clinic of the account the owner signed up as this email made: what onboarding saved on it. */
+async function ownerFirstClinic(opts: { email: string }) {
+  const { data: users, error } = await admin.auth.admin.listUsers({ perPage: 1000 })
+  if (error) throw error
+  const user = users.users.find((u) => u.email === opts.email)
+  if (!user) throw new Error(`No user ${opts.email}`)
+  const member = unwrap(await admin.from('team_members').select('account_id').eq('user_id', user.id).eq('is_owner', true).single())
+  return unwrap(
+    await admin
+      .from('clinics')
+      .select('country, timezone, business_hours')
+      .eq('account_id', member.account_id)
+      .order('created_at')
+      .limit(1)
+      .single(),
+  )
+}
+
 /** The attribution row a public booking recorded, if any -- keyed by account since the spec does not know the appointment id. */
 async function bookingAttribution(opts: { accountId: string }) {
   const { data } = await admin
@@ -526,6 +544,12 @@ async function createAppointmentType(opts: {
       .single(),
   )
   return row as { id: string; name: string; duration_minutes: number }
+}
+
+/** Who does a type (Settings -> Appointment Types -> Profesionales); empty for everyone. */
+async function setAppointmentTypePractitioners(opts: { id: string; practitionerIds: string[] }) {
+  assertOk(await admin.from('appointment_types').update({ practitioner_ids: opts.practitionerIds }).eq('id', opts.id))
+  return { ok: true }
 }
 
 /** One appointment type as stored, with its per-practitioner overrides. */
@@ -2013,6 +2037,21 @@ async function issueReceiptNumber(opts: { accountId: string }) {
 }
 
 /**
+ * A profile photo on a patient, as PhotoUpload leaves it: an image in the
+ * public patient-photos bucket under the account's folder, and its path on
+ * the patient row. The posture fixture stands in for a face.
+ */
+async function setPatientPhoto(opts: { accountId: string; patientId: string }) {
+  const { readFileSync } = await import('node:fs')
+  const image = readFileSync('cypress/fixtures/posture-figure.png')
+  const path = `${opts.accountId}/${opts.patientId}/${Date.now()}-photo.png`
+  const { error } = await admin.storage.from('patient-photos').upload(path, image, { contentType: 'image/png', upsert: true })
+  if (error) throw error
+  assertOk(await admin.from('patients').update({ photo_storage_path: path }).eq('id', opts.patientId))
+  return path
+}
+
+/**
  * The posture fixture (a 300 x 600 standing figure) stored at each path, so a
  * seeded posture_assessments row has photos the screens can show and the
  * reports can draw on.
@@ -2128,7 +2167,7 @@ async function setPatientClinical(opts: {
 async function patientByName(opts: { accountId: string; firstName: string; lastName: string }) {
   const { data } = await admin
     .from('patients')
-    .select('id, first_name, last_name, default_practitioner_id')
+    .select('id, first_name, last_name, default_practitioner_id, date_of_birth')
     .eq('account_id', opts.accountId)
     .eq('first_name', opts.firstName)
     .eq('last_name', opts.lastName)
@@ -2818,6 +2857,8 @@ async function createLead(opts: {
   stageChangedAt?: string
   /** Backdates created_at, for the dashboard's stale-lead and cohort maths. */
   createdAt?: string
+  /** Backdates converted_at, for counting conversions by the month they happened. */
+  convertedAt?: string
   events?: { kind: string; title: string; detail?: string; body?: unknown; occurredAt?: string }[]
   attribution?: { campaign?: string; ad?: string; audience?: string; firstTouch?: string; lastTouch?: string; costCents?: number }
 }) {
@@ -2843,13 +2884,14 @@ async function createLead(opts: {
   // Set after insert rather than in it: the leads_touch_updated_at trigger
   // only fires on UPDATE, so an insert cannot be backdated through it, and a
   // backdated stage_changed_at is what makes "2 d in stage" testable.
-  if (opts.stageChangedAt || opts.createdAt) {
+  if (opts.stageChangedAt || opts.createdAt || opts.convertedAt) {
     assertOk(
       await admin
         .from('leads')
         .update({
           ...(opts.stageChangedAt ? { stage_changed_at: opts.stageChangedAt } : {}),
           ...(opts.createdAt ? { created_at: opts.createdAt } : {}),
+          ...(opts.convertedAt ? { converted_at: opts.convertedAt } : {}),
         })
         .eq('id', lead.id),
     )
@@ -4230,6 +4272,18 @@ async function createRoom(opts: { accountId: string; clinicId: string; name: str
   return row as { id: string }
 }
 
+/** An "I need help" alert, as the phone app raises it (the web has no button for it since 28 Nov 2026). */
+async function raiseTeamAlert(opts: { accountId: string; senderId: string; body: string; clinicId?: string | null; roomId?: string | null }) {
+  const row = unwrap(
+    await admin
+      .from('team_messages')
+      .insert({ account_id: opts.accountId, sender_id: opts.senderId, kind: 'alert', body: opts.body, clinic_id: opts.clinicId ?? null, room_id: opts.roomId ?? null })
+      .select('id')
+      .single(),
+  )
+  return row as { id: string }
+}
+
 /** Every room of a clinic gone, as in a clinic that never set any up. */
 async function deleteRooms(opts: { clinicId: string }) {
   assertOk(await admin.from('calendar_resources').delete().eq('clinic_id', opts.clinicId))
@@ -4821,6 +4875,7 @@ async function legalAcceptances(email: string) {
 }
 
 export const dbTasks = {
+  'db:setPatientPhoto': setPatientPhoto,
   'db:legalAcceptances': legalAcceptances,
   'db:updateAsStaff': updateAsStaff,
   'db:tryInsertRows': tryInsertRows,
@@ -4911,10 +4966,12 @@ export const dbTasks = {
   'db:createLoneUser': createLoneUser,
   'db:createInvite': createInvite,
   'db:ownerIsPractitioner': ownerIsPractitioner,
+  'db:ownerFirstClinic': ownerFirstClinic,
   'db:createPatient': createPatient,
   'db:seedManyPatients': seedManyPatients,
   'db:patientByName': patientByName,
   'db:createAppointmentType': createAppointmentType,
+  'db:setAppointmentTypePractitioners': setAppointmentTypePractitioners,
   'db:appointmentTypeRow': appointmentTypeRow,
   'db:deleteAppointmentType': deleteAppointmentType,
   'db:appointmentTypesFor': appointmentTypesFor,
@@ -5041,6 +5098,7 @@ export const dbTasks = {
   'db:createWaitlistEntry': createWaitlistEntry,
   'db:waitlistEntryById': waitlistEntryById,
   'db:createRoom': createRoom,
+  'db:raiseTeamAlert': raiseTeamAlert,
   'db:deleteRooms': deleteRooms,
   'db:setTeamMemberHours': setTeamMemberHours,
   'db:setRecallState': setRecallState,

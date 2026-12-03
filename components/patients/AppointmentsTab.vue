@@ -133,6 +133,20 @@ function statusOf(appt: AppointmentRow): { label: string; tone: Tone } {
 }
 const isCancelled = (appt: AppointmentRow) => appt.status === 'cancelled'
 
+// A row opens its visit in the calendar: that day, with its panel open
+// (pages/calendar.vue, ?appointment=). The time and type are the link, for
+// the keyboard; a click anywhere else on the row that is not one of its own
+// buttons does the same.
+const canOpenCalendar = computed(() => isRouteAllowed(store, '/calendar'))
+const calendarLink = (appt: AppointmentRow) => ({ path: '/calendar', query: { appointment: appt.id } })
+function onRowClick(appt: AppointmentRow, e: MouseEvent) {
+  if (!canOpenCalendar.value) return
+  if ((e.target as HTMLElement).closest('a, button')) return
+  // Selecting a factura number to copy it is not a request to leave.
+  if (window.getSelection()?.toString()) return
+  navigateTo(calendarLink(appt))
+}
+
 const METHOD_LABELS = computed<Record<string, string>>(() => ({
   cash: t('Cash', 'Efectivo'),
   card: t('Card', 'Tarjeta'),
@@ -232,7 +246,7 @@ const stats = computed(() => [
     <dl class="grid grid-cols-2 gap-3 sm:grid-cols-4">
       <div v-for="stat in stats" :key="stat.key" class="rounded-card border border-line bg-surface p-4 shadow-card">
         <dt class="text-[11.5px] text-ink-muted2">{{ stat.label }}</dt>
-        <dd class="mt-1 font-mono text-[20px] font-semibold" :class="loading ? 'text-ink-faint' : stat.tone">
+        <dd class="mt-1 tabular-nums text-[20px] font-semibold" :class="loading ? 'text-ink-faint' : stat.tone">
           {{ loading ? '—' : stat.value }}
         </dd>
       </div>
@@ -296,19 +310,33 @@ const stats = computed(() => [
           <li
             v-for="appt in group.rows"
             :key="appt.id"
-            class="flex flex-col gap-2.5 px-4 py-3 lg:flex-row lg:items-center lg:gap-4"
-            :class="isCancelled(appt) ? 'opacity-60' : ''"
+            class="group flex flex-col gap-2.5 px-4 py-3 lg:flex-row lg:items-center lg:gap-4"
+            :class="[isCancelled(appt) ? 'opacity-60' : '', canOpenCalendar ? 'cursor-pointer hover:bg-surface-subtle' : '']"
+            data-cy="patient-appointment-row"
+            @click="onRowClick(appt, $event)"
           >
             <!-- Date block -->
             <div class="flex h-9 touch:h-11 w-9 touch:w-11 shrink-0 flex-col items-center justify-center rounded-ctl border border-line bg-surface-subtle2">
-              <span class="font-mono text-[14px] font-semibold leading-none text-ink-900">{{ dateBlock(appt.starts_at).day }}</span>
+              <span class="tabular-nums text-[14px] font-normal leading-none text-ink-900">{{ dateBlock(appt.starts_at).day }}</span>
               <span class="mt-0.5 text-[11px] uppercase leading-none text-ink-muted2">{{ dateBlock(appt.starts_at).month }}</span>
             </div>
 
             <div class="min-w-0 flex-1">
               <p class="truncate text-[13.5px] text-ink-900">
-                <span class="font-mono">{{ formatTime(appt.starts_at) }}</span>
-                <span v-if="appt.appointment_types?.name"> · {{ appt.appointment_types.name }}</span>
+                <NuxtLink
+                  v-if="canOpenCalendar"
+                  :to="calendarLink(appt)"
+                  class="rounded-ctlSm outline-none group-hover:underline focus-visible:shadow-focus"
+                  :title="t('Open in the calendar', 'Abrir en la agenda')"
+                  data-cy="open-in-calendar"
+                >
+                  <span class="tabular-nums">{{ formatTime(appt.starts_at) }}</span>
+                  <span v-if="appt.appointment_types?.name"> · {{ appt.appointment_types.name }}</span>
+                </NuxtLink>
+                <template v-else>
+                  <span class="tabular-nums">{{ formatTime(appt.starts_at) }}</span>
+                  <span v-if="appt.appointment_types?.name"> · {{ appt.appointment_types.name }}</span>
+                </template>
               </p>
               <p v-if="whereLine(appt)" class="truncate text-[12px] text-ink-muted2">{{ whereLine(appt) }}</p>
               <!-- What happened to the fee, for the two statuses where the
@@ -331,7 +359,7 @@ const stats = computed(() => [
                 >
                   {{ paymentLine(appt)!.text }}
                 </p>
-                <p v-if="paymentLine(appt)!.mono" class="truncate font-mono text-[11.5px] text-ink-faint">{{ paymentLine(appt)!.mono }}</p>
+                <p v-if="paymentLine(appt)!.mono" class="truncate tabular-nums text-[11.5px] text-ink-faint">{{ paymentLine(appt)!.mono }}</p>
               </template>
               <p v-else class="text-[12.5px] text-ink-faint2">{{ t('Not charged', 'Sin cargo') }}</p>
             </div>
@@ -345,7 +373,7 @@ const stats = computed(() => [
             <div class="flex shrink-0 items-center gap-3">
               <button
                 type="button"
-                class="text-[12px] font-medium text-brand-text outline-none hover:text-brand-hover focus-visible:shadow-focus"
+                class="text-[12px] font-normal text-brand-text outline-none hover:text-brand-hover focus-visible:shadow-focus"
                 @click="notesAppointmentId = appt.id"
               >
                 {{ t('Notes', 'Notas') }}

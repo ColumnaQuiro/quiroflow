@@ -85,6 +85,7 @@ describe('returning patients', () => {
     const lapsed = { ...facts, lastVisitAt: '2025-10-23T08:00:00Z', lastVisitType: 'Informe Quiropractico', bono: null }
     const s = returningPatientSection(lapsed, { reactivationType: 'Reactivación paciente', now })
     expect(s).toContain('offer "Reactivación paciente" -- not the type of their last visit, and not a report visit')
+    expect(s).toContain('Never call it a reactivation to them')
   })
 
   it('keeps the usual type when the clinic has named no reactivation visit, the visit was recent, or a bono is open', () => {

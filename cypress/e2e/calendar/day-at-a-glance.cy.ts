@@ -97,9 +97,11 @@ describe('Calendar: the day at a glance', () => {
       // The stage label says where the patient is; "Arrived" carries the time.
       block('Laura Gómez').find('[data-cy=appt-block-stage]').should('contain.text', 'Arrived 10:16')
       // Red is money: the patient's balance, on the block.
-      block('Laura Gómez').find('[data-cy=appt-block-owes]').should('contain.text', 'Owes').and('contain.text', '45,00')
-      block('Laura Gómez').find('[data-cy=appt-block-note]').should('exist')
-      block('Sergio Navarro').find('[data-cy=appt-block-moved]').should('contain.text', '2')
+      block('Laura Gómez').find('[data-cy=appt-block-owes]').should('contain.text', '45,00').and('have.attr', 'aria-label').and('contain', 'Owes')
+      // The clinical note is the hover card's and the panel's, no longer a mark on the block.
+      block('Laura Gómez').find('[data-cy=appt-block-note]').should('not.exist')
+      // How many times a visit was moved is the history's, not a mark on the block.
+      block('Sergio Navarro').find('[data-cy=appt-block-moved]').should('not.exist')
       // In the room with nothing booked after: the moment to book the next one.
       block('Jordi Mas').find('[data-cy=appt-block-no-next]').should('have.attr', 'title', 'No next visit booked')
       // ...and not on a visit still to come.
@@ -107,13 +109,13 @@ describe('Calendar: the day at a glance', () => {
 
       // Cancelled visits leave the grid until asked for.
       cy.contains('[data-cy=appt-block]', 'Carla Cancel').should('not.exist')
-      // The switch is in the toolbar's display popover.
+      // The switch is in the calendar's settings panel.
       cy.clickUntil('[data-cy=calendar-display]', '[data-cy=calendar-display-panel]')
       cy.get('[data-cy=display-showCancelled]').click()
       block('Carla Cancel').should('have.attr', 'data-stage', 'cancelled')
       cy.get('[data-cy=display-showCancelled]').click()
       cy.contains('[data-cy=appt-block]', 'Carla Cancel').should('not.exist')
-      cy.get('[data-cy=calendar-display]').click()
+      cy.get('[data-cy=calendar-settings-done]').click()
       cy.get('[data-cy=calendar-display-panel]').should('not.exist')
 
       // Hours nobody works are hatched (08:00-09:00 here).

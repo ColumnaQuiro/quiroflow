@@ -7,7 +7,7 @@ defineProps<{ title: string; meta?: string }>()
     <!-- Wraps on a phone, so a long meta drops under the title rather than
          squeezing "Daily Transactions" onto two lines beside it. -->
     <div class="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-      <h1 class="text-[18px] font-[640] tracking-tightTitle text-ink-900">{{ title }}</h1>
+      <h1 class="text-[18px] font-semibold tracking-tightTitle text-ink-900">{{ title }}</h1>
       <p v-if="meta" class="text-[12.5px] text-ink-muted2">{{ meta }}</p>
     </div>
     <div class="flex flex-wrap items-center gap-2">

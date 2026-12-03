@@ -3,6 +3,7 @@ import type { GrowthLead, GrowthLeadColumn } from '~/composables/useGrowthLeads'
 
 const t = useT()
 const route = useRoute()
+const { showToast } = useToast()
 const { can } = usePermission()
 const { hasGrowth, resolved } = useGrowthTier()
 const { columns, summary, loading, error, moveLead, reload, search: searchLeads, expand, showAll } = useGrowthLeads()
@@ -86,10 +87,141 @@ async function onConverted() {
 async function onLeadChanged() {
   await Promise.all([reload(), refreshLead()])
 }
+
+// "Add lead". The new lead opens in the drawer, where the rest of it is filled.
+const addOpen = ref(false)
+async function onLeadCreated(id: string) {
+  addOpen.value = false
+  await reload()
+  loadLead(id)
+}
+
+// ---- Below md: one stage at a time ----------------------------------------
+// The board is seven 200px columns, and a phone showed one and a half of them
+// with no hint of the rest; the table needs 640px. Below md the page is a
+// strip of stages over full-width panes that snap as they are swiped, "All"
+// first in place of the table. Not CSS-only (md:hidden on one, hidden md:flex
+// on the other): both would be in the DOM, and every lead twice.
+const isPhone = useMediaQuery('(max-width: 767px)')
+
+const phoneSearchOpen = ref(false)
+const phoneSearchInput = ref<HTMLInputElement | null>(null)
+async function openPhoneSearch() {
+  phoneSearchOpen.value = true
+  await nextTick()
+  phoneSearchInput.value?.focus()
+}
+function closePhoneSearch() {
+  phoneSearchOpen.value = false
+  search.value = ''
+}
+
+/** A stage's figure on its chip: what the search found in it, while searching. */
+function stageCount(column: GrowthLeadColumn) {
+  return searching.value ? (column.found ?? 0) : column.count
+}
+const allCount = computed(() => visibleColumns.value.reduce((n, c) => n + stageCount(c), 0))
+const allRows = computed(() => visibleColumns.value.flatMap((c) => c.cards.map((lead) => ({ lead, stage: c.title, stageKey: c.key }))))
+function paneTitle(key: string) {
+  return key === 'all' ? t('All', 'Todos') : (visibleColumns.value.find((c) => c.key === key)?.title ?? key)
+}
+function paneCount(key: string) {
+  if (key === 'all') return allCount.value
+  const column = visibleColumns.value.find((c) => c.key === key)
+  return column ? stageCount(column) : 0
+}
+const allHidden = computed(() => visibleColumns.value.some((c) => (c.hidden ?? 0) > 0))
+
+// The pane on screen. The pager scrolls; this follows it, and a chip moves it.
+const panes = computed(() => ['all', ...visibleColumns.value.map((c) => c.key)])
+const activePane = ref('new')
+const pager = ref<HTMLElement | null>(null)
+const chipStrip = ref<HTMLElement | null>(null)
+function showPane(key: string, smooth = true) {
+  activePane.value = key
+  const el = pager.value
+  const index = panes.value.indexOf(key)
+  if (el && index >= 0) el.scrollTo({ left: index * el.clientWidth, behavior: smooth ? smoothScroll() : 'auto' })
+}
+let paneFrame = 0
+function onPagerScroll() {
+  cancelAnimationFrame(paneFrame)
+  paneFrame = requestAnimationFrame(() => {
+    const el = pager.value
+    if (!el || !el.clientWidth) return
+    const key = panes.value[Math.round(el.scrollLeft / el.clientWidth)]
+    if (key) activePane.value = key
+  })
+}
+// The pager is drawn again after a load or a search: put it back on its pane.
+watch(pager, (el) => {
+  if (el) nextTick(() => showPane(activePane.value, false))
+})
+// And keep the active chip in sight as the panes are swiped.
+watch(activePane, (key) => {
+  chipStrip.value?.querySelector<HTMLElement>(`[data-pane="${key}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: smoothScroll() })
+})
+
+// Moving without dragging: the phone card's "Move", and the drawer's stage.
+const moveTarget = ref<{ id: string; name: string; stageKey: string; fromDrawer: boolean } | null>(null)
+const moveStages = computed(() => visibleColumns.value.map((c) => ({ key: c.key, title: c.title, count: c.count })))
+function startMove(lead: GrowthLead, stageKey: string) {
+  moveTarget.value = { id: lead.id, name: lead.name, stageKey, fromDrawer: false }
+}
+function startDrawerMove() {
+  if (!openLead.value) return
+  moveTarget.value = { id: openLead.value.id, name: openLead.value.name, stageKey: openLead.value.stageKey, fromDrawer: true }
+}
+async function onMovePicked(key: string) {
+  const target = moveTarget.value
+  moveTarget.value = null
+  if (!target) return
+  if (!target.fromDrawer) {
+    // Optimistic, and put back on failure, exactly as a drag is.
+    await moveLead(target.id, key)
+    return
+  }
+  // From the drawer the lead may not be among the cards drawn (25 a stage),
+  // which moveLead needs; so ask the server, then redraw both.
+  try {
+    await useStaffFetch(`/api/growth/leads/${target.id}`, { method: 'PATCH', body: { stage: key } })
+    await onLeadChanged()
+  } catch {
+    showToast(t('Could not move that lead.', 'No se ha podido mover el lead.'), 'error')
+  }
+}
 </script>
 
 <template>
+  <header v-if="isPhone" class="flex shrink-0 items-center gap-1.5 border-b border-line bg-surface py-2 pl-4 pr-2" data-test="leads-phone-header">
+    <div class="min-w-0 flex-1">
+      <h1 class="text-[18px] font-semibold tracking-tightTitle text-ink-900">{{ t('Leads', 'Leads') }}</h1>
+      <p v-if="summary && !showEmpty && !showLoading" class="flex flex-wrap items-center gap-x-2 text-[12px] text-ink-muted2">
+        <span>{{ t(`${summary.openLeads} open`, `${summary.openLeads} abiertos`) }} · <span class="tabular-nums">{{ summary.estimatedValue }}</span></span>
+        <span v-if="summary.handledByAi" class="flex items-center gap-1"><span class="h-1.5 w-1.5 rounded-full bg-brand" />{{ t(`${summary.handledByAi} with the AI`, `${summary.handledByAi} con la IA`) }}</span>
+      </p>
+    </div>
+    <template v-if="allowed && (!resolved || hasGrowth)">
+      <button
+        v-if="!showEmpty"
+        type="button"
+        class="flex h-11 w-11 shrink-0 items-center justify-center rounded-ctl border border-line-control text-ink-muted"
+        :class="phoneSearchOpen ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : ''"
+        :aria-label="t('Search leads', 'Buscar leads')"
+        :aria-pressed="phoneSearchOpen"
+        data-test="leads-phone-search-toggle"
+        @click="phoneSearchOpen ? closePhoneSearch() : openPhoneSearch()"
+      >
+        <svg width="16" height="16" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="6" r="4.2" /><path d="M9.2 9.2L12 12" /></svg>
+      </button>
+      <button type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-ctl bg-brand text-brand-on hover:bg-brand-hover" :aria-label="t('Add lead', 'Añadir lead')" data-test="leads-add" @click="addOpen = true">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
+      </button>
+    </template>
+  </header>
+
   <PageHeader
+    v-else
     :title="t('Leads', 'Leads')"
     :meta="summary && !showEmpty && !showLoading
       ? `${summary.openLeads} ${t('open leads', 'leads abiertos')} · ${summary.estimatedValue} ${t('estimated value', 'de valor estimado')}`
@@ -100,13 +232,13 @@ async function onLeadChanged() {
         v-for="opt in (['board', 'table'] as const)"
         :key="opt"
         type="button"
-        class="h-7 rounded-ctlSm px-2.5 text-[12px] font-medium touch:h-[34px]"
+        class="h-7 rounded-ctlSm px-2.5 text-[12px] font-normal touch:h-[34px]"
         :aria-pressed="view === opt"
         :class="view === opt ? 'bg-brand-tint text-brand-text' : 'text-ink-muted hover:text-ink-700'"
         @click="view = opt"
       >{{ opt === 'board' ? t('Board', 'Tablero') : t('Table', 'Tabla') }}</button>
     </div>
-    <UiBtn variant="primary" size="sm">{{ t('Add lead', 'Añadir lead') }}</UiBtn>
+    <UiBtn variant="primary" size="sm" data-test="leads-add" @click="addOpen = true">{{ t('Add lead', 'Añadir lead') }}</UiBtn>
   </PageHeader>
 
   <div class="flex flex-1 flex-col overflow-hidden">
@@ -117,6 +249,134 @@ async function onLeadChanged() {
     <GrowthPageNotice v-else-if="resolved && !hasGrowth" kind="not-in-tier" :title="t('Leads are part of Growth.', 'Los leads forman parte de Growth.')" />
 
     <GrowthLeadsEmptyState v-else-if="showEmpty" />
+
+    <template v-else-if="isPhone">
+      <div class="shrink-0 border-b border-line bg-surface">
+        <div v-if="phoneSearchOpen" class="flex items-center gap-1 pl-1 pr-4 pt-2">
+          <button type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-ctl text-ink-muted" :aria-label="t('Close search', 'Cerrar búsqueda')" @click="closePhoneSearch">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3L5 8l5 5" /></svg>
+          </button>
+          <label class="relative flex flex-1 items-center">
+            <span class="sr-only">{{ t('Search leads', 'Buscar leads') }}</span>
+            <input
+              ref="phoneSearchInput"
+              v-model="search"
+              type="search"
+              autocomplete="off"
+              name="search"
+              data-1p-ignore
+              data-lpignore="true"
+              :disabled="showLoading"
+              data-test="leads-phone-search"
+              class="h-11 w-full rounded-ctl border border-line-control bg-surface px-3 text-[16px] text-ink-900 placeholder:text-[14px] placeholder:text-ink-faint focus:border-brand focus:outline-none disabled:opacity-60"
+              :placeholder="t('Name, phone or email', 'Nombre, teléfono o email')"
+            >
+          </label>
+        </div>
+        <div ref="chipStrip" role="tablist" :aria-label="t('Stages', 'Etapas')" class="flex gap-1.5 overflow-x-auto px-4 pb-2.5 pt-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-test="leads-stage-strip">
+          <button
+            v-for="key in panes"
+            :key="key"
+            type="button"
+            role="tab"
+            :data-pane="key"
+            :data-test="`leads-stage-${key}`"
+            :aria-selected="activePane === key"
+            class="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-ctl border px-3 text-[13px]"
+            :class="activePane === key ? 'border-brand-tintBorder bg-brand-tint font-semibold text-brand-text' : 'border-line-control bg-surface font-normal text-ink-500'"
+            @click="showPane(key)"
+          >
+            {{ paneTitle(key) }}
+            <span class="tabular-nums text-[11px]" :class="activePane === key ? 'text-brand-text' : 'text-ink-faint'">{{ paneCount(key) }}</span>
+          </button>
+        </div>
+      </div>
+
+      <div v-if="error" class="flex-1 overflow-y-auto">
+        <GrowthPageNotice kind="error" :title="error" data-test="leads-error" @retry="reload" />
+      </div>
+      <div v-else-if="nothingFound" class="flex-1 overflow-y-auto">
+        <UiEmptyState :title="t('No lead matches that name, phone or email.', 'Ningún lead coincide con ese nombre, teléfono o email.')" data-test="leads-no-match">
+          <template #actions>
+            <UiBtn @click="search = ''">{{ t('Clear search', 'Borrar búsqueda') }}</UiBtn>
+          </template>
+        </UiEmptyState>
+      </div>
+      <div v-else-if="showLoading" class="flex flex-1 flex-col gap-2 overflow-hidden p-4">
+        <UiSkeleton v-for="n in 4" :key="n" class="h-[120px] w-full rounded-card" />
+      </div>
+      <div
+        v-else
+        ref="pager"
+        class="flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        data-test="leads-pager"
+        @scroll.passive="onPagerScroll"
+      >
+        <section
+          role="tabpanel"
+          :aria-label="t('All leads', 'Todos los leads')"
+          class="flex w-full shrink-0 snap-start snap-always flex-col overflow-y-auto px-4 pb-4"
+          data-test="leads-pane-all"
+        >
+          <p class="py-2.5 text-[12px] text-ink-faint">{{ t(`${allCount} leads`, `${allCount} leads`) }}</p>
+          <div v-if="allRows.length" class="overflow-hidden rounded-card border border-line bg-surface">
+            <button
+              v-for="(row, i) in allRows"
+              :key="row.lead.id"
+              type="button"
+              class="flex min-h-16 w-full items-center gap-3 px-3.5 py-2.5 text-left"
+              :class="i < allRows.length - 1 ? 'border-b border-line-divider' : ''"
+              data-test="lead-row"
+              @click="onOpen(row.lead)"
+            >
+              <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span class="break-words text-[14px] font-normal text-ink-900">{{ row.lead.name }}</span>
+                <span class="truncate text-[12px] text-ink-faint">{{ row.lead.source }} · {{ row.lead.timeInStage }}</span>
+              </span>
+              <span class="flex shrink-0 flex-col items-end gap-1">
+                <UiPill :tone="row.stageKey === 'booked' || row.stageKey === 'converted' ? 'success' : row.stageKey === 'lost' ? 'danger' : 'neutral'">{{ row.stage }}</UiPill>
+                <span class="tabular-nums text-[11.5px] text-ink-700">{{ row.lead.value }}</span>
+              </span>
+            </button>
+          </div>
+          <UiBtn v-if="allHidden" class="mt-3 self-center" data-test="leads-show-all" @click="showAll(true)">{{ t('Show every lead', 'Ver todos los leads') }}</UiBtn>
+        </section>
+
+        <section
+          v-for="column in visibleColumns"
+          :key="column.key"
+          role="tabpanel"
+          :aria-label="column.title"
+          class="flex w-full shrink-0 snap-start snap-always flex-col gap-2 overflow-y-auto px-4 pb-4"
+          :data-test="`leads-pane-${column.key}`"
+        >
+          <p class="flex justify-between pt-2.5 text-[12px] text-ink-faint">
+            <span>{{ t(`${stageCount(column)} leads`, `${stageCount(column)} leads`) }}</span>
+            <span class="tabular-nums">{{ column.value }}</span>
+          </p>
+          <div
+            v-if="column.emptyTitle && !column.cards.length"
+            class="flex flex-col gap-1 rounded-card border border-dashed border-line-control px-3 py-6 text-center"
+          >
+            <span class="text-[12.5px] font-normal text-ink-muted">{{ column.emptyTitle }}</span>
+            <span class="text-[12px] text-ink-faint">{{ column.emptyDetail }}</span>
+          </div>
+          <p v-else-if="!column.cards.length" class="rounded-card border border-dashed border-line-control px-3 py-6 text-center text-[12.5px] text-ink-faint">
+            {{ t('No leads in this stage.', 'No hay leads en esta etapa.') }}
+          </p>
+          <GrowthLeadPhoneCard
+            v-for="lead in column.cards"
+            :key="lead.id"
+            :lead="lead"
+            @open="onOpen(lead)"
+            @move="startMove(lead, column.key)"
+          />
+          <UiBtn v-if="column.hidden" class="self-center" data-test="lead-column-more" @click="expand(column.key)">
+            {{ t(`Show ${column.hidden} more`, `Ver ${column.hidden} más`) }}
+          </UiBtn>
+        </section>
+      </div>
+    </template>
 
     <template v-else>
       <div class="flex shrink-0 flex-wrap items-center gap-2 border-b border-line bg-surface px-4 py-2.5 sm:px-6">
@@ -130,6 +390,10 @@ async function onLeadChanged() {
           <input
             v-model="search"
             type="search"
+            autocomplete="off"
+            name="search"
+            data-1p-ignore
+            data-lpignore="true"
             :disabled="showLoading"
             class="h-8 touch:h-11 w-full rounded-ctl border border-line-control bg-surface px-2.5 text-[12px] text-ink-700 placeholder:text-ink-faint focus:border-brand focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
             :placeholder="t('Search name, phone or email', 'Buscar nombre, teléfono o email')"
@@ -187,12 +451,12 @@ async function onLeadChanged() {
       <div v-else class="flex-1 overflow-auto px-4 pb-4 pt-4 sm:px-6">
         <table class="w-full min-w-[640px] border-collapse text-[12px]">
           <thead>
-            <tr class="border-b border-line text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint">
-              <th class="px-2 pb-2 text-left font-[640]">{{ t('Name', 'Nombre') }}</th>
-              <th class="px-2 pb-2 text-left font-[640]">{{ t('Stage', 'Etapa') }}</th>
-              <th class="px-2 pb-2 text-left font-[640]">{{ t('Source', 'Origen') }}</th>
-              <th class="px-2 pb-2 text-left font-[640]">{{ t('Time in stage', 'Tiempo en etapa') }}</th>
-              <th class="px-2 pb-2 text-right font-[640]">{{ t('Value', 'Valor') }}</th>
+            <tr class="border-b border-line text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">
+              <th class="px-2 pb-2 text-left font-normal">{{ t('Name', 'Nombre') }}</th>
+              <th class="px-2 pb-2 text-left font-normal">{{ t('Stage', 'Etapa') }}</th>
+              <th class="px-2 pb-2 text-left font-normal">{{ t('Source', 'Origen') }}</th>
+              <th class="px-2 pb-2 text-left font-normal">{{ t('Time in stage', 'Tiempo en etapa') }}</th>
+              <th class="px-2 pb-2 text-right font-normal">{{ t('Value', 'Valor') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -203,11 +467,11 @@ async function onLeadChanged() {
                 class="cursor-pointer border-b border-line-divider text-ink-700 hover:bg-surface-subtle"
                 @click="onOpen(lead)"
               >
-                <td class="px-2 py-2 font-medium text-ink-900">{{ lead.name }}</td>
+                <td class="px-2 py-2 font-normal text-ink-900">{{ lead.name }}</td>
                 <td class="px-2 py-2">{{ column.title }}</td>
                 <td class="px-2 py-2">{{ lead.source }}</td>
                 <td class="px-2 py-2 text-ink-muted">{{ lead.timeInStage }}</td>
-                <td class="px-2 py-2 text-right font-mono">{{ lead.value }}</td>
+                <td class="px-2 py-2 text-right tabular-nums">{{ lead.value }}</td>
               </tr>
             </template>
           </tbody>
@@ -216,7 +480,7 @@ async function onLeadChanged() {
     </template>
   </div>
 
-  <GrowthLeadDrawer v-if="openLead" :lead="openLead" @close="closeLead" @converted="onConverted" @changed="onLeadChanged" />
+  <GrowthLeadDrawer v-if="openLead" :lead="openLead" @close="closeLead" @converted="onConverted" @changed="onLeadChanged" @move="startDrawerMove" />
   <!-- The drawer opens on click and fills in when the fetch lands, rather
   than the row staying inert until it does. -->
   <div v-else-if="leadLoading" class="fixed inset-0 z-50 flex justify-end" data-test="lead-drawer-loading">
@@ -228,4 +492,14 @@ async function onLeadChanged() {
       <UiSkeleton class="h-24 w-full rounded-card" />
     </aside>
   </div>
+
+  <GrowthLeadMoveSheet
+    v-if="moveTarget"
+    :name="moveTarget.name"
+    :current="moveTarget.stageKey"
+    :stages="moveStages"
+    @pick="onMovePicked"
+    @close="moveTarget = null"
+  />
+  <GrowthAddLeadDialog v-if="addOpen" @close="addOpen = false" @created="onLeadCreated" />
 </template>

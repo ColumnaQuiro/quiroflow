@@ -48,7 +48,7 @@ export interface PracticeHubTypePrice {
 }
 
 /** "Informe Quiropráctico " and "informe quiropractico" are the same name. */
-function practiceHubPriceNameKey(name: string): string {
+export function practiceHubPriceNameKey(name: string): string {
   return name
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')

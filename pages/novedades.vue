@@ -2,10 +2,9 @@
 import { NEWS_AREAS, newsWeekStart, type NewsArea, type NewsEntry, type NewsKind } from '../utils/productNews'
 
 // Novedades: every change worth telling a clinic about, a week at a time,
-// from utils/productNews.ts. Open to every team member: it describes the
-// product, not the clinic's data. A "Go there" button can still lead to a
-// screen the person has no access to; the route guard answers that as it
-// does for any other link.
+// from utils/productNews.ts. Owners only (utils/routePermissions.ts, and the
+// top bar shows the button to no one else): what changes in the product is
+// the owner's to read and pass on to the team.
 const t = useT()
 const { entries, unreadIds, markSeen } = useProductNews()
 
@@ -133,11 +132,11 @@ function kindLabel(kind: NewsKind) {
           :data-cy="`news-filter-${f.id}`"
           :aria-pressed="filter === f.id"
           class="flex h-8 items-center gap-1.5 rounded-ctl border px-3 text-[13px] touch:h-11"
-          :class="filter === f.id ? 'border-brand bg-brand font-semibold text-brand-on' : 'border-line-control bg-surface font-medium text-ink-500 hover:border-line-controlHover'"
+          :class="filter === f.id ? 'border-brand bg-brand font-normal text-brand-on' : 'border-line-control bg-surface font-normal text-ink-500 hover:border-line-controlHover'"
           @click="filter = f.id"
         >
           {{ f.label() }}
-          <span class="font-mono text-[11px]" :class="filter === f.id ? '' : 'text-ink-muted'">{{ counts[f.id] }}</span>
+          <span class="tabular-nums text-[11px]" :class="filter === f.id ? '' : 'text-ink-muted'">{{ counts[f.id] }}</span>
         </button>
       </div>
     </PageHeader>
@@ -151,8 +150,8 @@ function kindLabel(kind: NewsKind) {
 
           <section v-for="w in weeks" :key="w.start" class="flex flex-col gap-3" data-cy="news-week">
             <div class="flex items-center gap-2.5">
-              <h2 class="text-[11px] font-[640] uppercase tracking-[0.07em] text-ink-500">{{ weekLabel(w.start) }}</h2>
-              <span class="font-mono text-[11px] text-ink-muted">{{ weekRange(w.start) }}</span>
+              <h2 class="text-[11px] font-semibold uppercase tracking-[0.07em] text-ink-500">{{ weekLabel(w.start) }}</h2>
+              <span class="tabular-nums text-[11px] text-ink-muted">{{ weekRange(w.start) }}</span>
               <span class="h-px flex-1 bg-line" />
               <span class="text-[12px] text-ink-muted">{{ t(`${w.total} changes`, `${w.total} cambios`) }}</span>
             </div>
@@ -163,7 +162,7 @@ function kindLabel(kind: NewsKind) {
                   <span v-if="unreadIds.has(e.id)" class="h-1.5 w-1.5 rounded-full bg-brand" :title="t('Unread', 'Sin leer')" />
                   <UiPill :tone="KIND_TONE[e.kind]" dot>{{ kindLabel(e.kind) }}</UiPill>
                   <span class="text-[12px] text-ink-muted">{{ t(...NEWS_AREAS[e.area]) }}</span>
-                  <span class="ml-auto font-mono text-[11px] text-ink-muted">{{ dayLabel(e.date) }}</span>
+                  <span class="ml-auto tabular-nums text-[11px] text-ink-muted">{{ dayLabel(e.date) }}</span>
                 </div>
                 <h3 class="text-[16px] font-semibold tracking-tightTitle text-ink-900">{{ t(...e.title) }}</h3>
                 <p v-if="e.body" class="text-[12.5px] leading-[1.55] text-ink-muted2">{{ t(...e.body) }}</p>
@@ -186,7 +185,7 @@ function kindLabel(kind: NewsKind) {
                     :data-cy="`news-toggle-${e.id}`"
                     @click="openId = openId === e.id ? null : e.id"
                   >
-                    <span class="flex items-center gap-1.5 text-[13px] font-medium text-ink-900">
+                    <span class="flex items-center gap-1.5 text-[13px] font-normal text-ink-900">
                       <span v-if="unreadIds.has(e.id)" class="h-1.5 w-1.5 shrink-0 rounded-full bg-brand" :title="t('Unread', 'Sin leer')" />
                       {{ t(...e.title) }}
                     </span>
@@ -195,13 +194,13 @@ function kindLabel(kind: NewsKind) {
                   <p v-if="e.where" class="mt-1 flex items-center gap-1.5 text-[12px] text-ink-500">
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-ink-muted" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-10.5a6.5 6.5 0 0113 0C18.5 15.4 12 21 12 21z" /><circle cx="12" cy="10.5" r="2" /></svg>
                     <span class="text-ink-muted">{{ t('Where:', 'Dónde:') }}</span>
-                    <span class="font-medium">{{ t(...e.where.label) }}</span>
+                    <span class="font-normal">{{ t(...e.where.label) }}</span>
                   </p>
                   <UiPill v-if="e.tag" :tone="e.tag.tone" class="mt-1.5">{{ t(...e.tag.label) }}</UiPill>
                   <NewsHowTo v-if="e.steps && openId === e.id" :entry="e" boxed class="mt-2" />
                 </div>
                 <span class="hidden pt-px text-[12px] text-ink-muted sm:block">{{ t(...NEWS_AREAS[e.area]) }}</span>
-                <span class="hidden pt-0.5 text-right font-mono text-[11px] text-ink-muted sm:block">{{ dayLabel(e.date) }}</span>
+                <span class="hidden pt-0.5 text-right tabular-nums text-[11px] text-ink-muted sm:block">{{ dayLabel(e.date) }}</span>
               </div>
 
               <template v-if="w.fixes.length">
@@ -221,7 +220,7 @@ function kindLabel(kind: NewsKind) {
                     <span class="hidden sm:block" />
                     <span class="text-[12.5px] text-ink-600">{{ t(...e.title) }}</span>
                     <span class="hidden text-[12px] text-ink-muted sm:block">{{ t(...NEWS_AREAS[e.area]) }}</span>
-                    <span class="hidden text-right font-mono text-[11px] text-ink-muted sm:block">{{ dayLabel(e.date) }}</span>
+                    <span class="hidden text-right tabular-nums text-[11px] text-ink-muted sm:block">{{ dayLabel(e.date) }}</span>
                   </div>
                 </template>
               </template>
@@ -231,7 +230,7 @@ function kindLabel(kind: NewsKind) {
 
         <aside class="flex w-full flex-col gap-3 lg:max-w-[260px] lg:flex-[1_1_232px]">
           <div class="rounded-card border border-line bg-surface px-4 py-3.5 shadow-card">
-            <h2 class="mb-1.5 text-[11px] font-[640] uppercase tracking-[0.07em] text-ink-faint">{{ t('By area', 'Por área') }}</h2>
+            <h2 class="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.07em] text-ink-faint">{{ t('By area', 'Por área') }}</h2>
             <button
               v-for="[key, n] in areaCounts"
               :key="key"
@@ -243,7 +242,7 @@ function kindLabel(kind: NewsKind) {
               @click="area = area === key ? null : key"
             >
               <span>{{ t(...NEWS_AREAS[key]) }}</span>
-              <span class="font-mono text-[11px] text-ink-muted">{{ n }}</span>
+              <span class="tabular-nums text-[11px] text-ink-muted">{{ n }}</span>
             </button>
           </div>
         </aside>

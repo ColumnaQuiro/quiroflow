@@ -150,3 +150,18 @@ export function templateMediaFormat(template: MetaTemplateDefinition | null | un
 export function formButtonIndex(template: MetaTemplateDefinition | null | undefined): number {
   return buttonsOf(template).findIndex((b) => b.type?.toUpperCase() === 'URL' && /\/doc\/\{\{1\}\}$/.test(b.url ?? ''))
 }
+
+/**
+ * Why Meta refused a send, from the error `$fetch` threw. Meta's `message` is
+ * only a category -- "(#100) Invalid parameter" -- and `error_data.details` is
+ * where it says WHICH parameter and why. Every manual send path already joins
+ * the two; the automation path kept only the category, so a clinic testing a
+ * campaign saw "(#100) Invalid parameter" thirteen times in a week with
+ * nothing to act on (Sentry JAVASCRIPT-NUXT-1D).
+ */
+export function metaSendErrorMessage(e: any): string {
+  const metaError = e?.data?.error
+  const message = metaError?.message ?? e?.message ?? 'Unknown error'
+  const details = metaError?.error_data?.details ?? metaError?.error_user_msg
+  return details && details !== message ? `${message}: ${details}` : message
+}

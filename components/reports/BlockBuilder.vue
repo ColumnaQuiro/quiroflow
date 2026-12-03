@@ -190,8 +190,8 @@ const optionClass = (on: boolean) =>
       <div class="flex min-h-0 flex-1 flex-col lg:flex-row">
         <div class="space-y-5 overflow-y-auto border-line p-5 lg:w-[460px] lg:shrink-0 lg:border-r">
           <div class="space-y-2">
-            <p class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted2">1 · {{ t('What to measure', 'Qué medir') }}</p>
-            <input v-model="search" type="search" data-cy="report-builder-search" :placeholder="t(`Search ${METRICS.length} metrics…`, `Buscar entre ${METRICS.length} métricas…`)" class="h-9 w-full rounded-ctl border border-line-control bg-surface px-3 text-[13px] focus:border-brand focus:outline-none touch:h-11" />
+            <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">1 · {{ t('What to measure', 'Qué medir') }}</p>
+            <input v-model="search" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" data-cy="report-builder-search" :placeholder="t(`Search ${METRICS.length} metrics…`, `Buscar entre ${METRICS.length} métricas…`)" class="h-9 w-full rounded-ctl border border-line-control bg-surface px-3 text-[13px] focus:border-brand focus:outline-none touch:h-11" />
             <div v-if="!search" class="flex flex-wrap gap-1.5">
               <button v-for="a in AREAS" :key="a.key" type="button" class="h-8 rounded-ctl border px-2.5 text-[12.5px] touch:h-11" :class="optionClass(area === a.key)" @click="area = a.key">{{ t(...a.label) }}</button>
             </div>
@@ -241,7 +241,7 @@ const optionClass = (on: boolean) =>
           </div>
 
           <div v-if="def.splits.length > 1" class="space-y-2">
-            <p class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted2">2 · {{ t('Split by', 'Dividir por') }}</p>
+            <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">2 · {{ t('Split by', 'Dividir por') }}</p>
             <div class="flex flex-wrap gap-1.5">
               <button v-for="s in def.splits" :key="s" type="button" class="h-8 rounded-ctl border px-2.5 text-[12.5px] touch:h-11" :class="optionClass(split === s)" :data-cy="`report-split-${s}`" @click="split = s">
                 {{ t(...SPLIT_LABELS[s]) }}
@@ -250,7 +250,7 @@ const optionClass = (on: boolean) =>
           </div>
 
           <div class="space-y-2">
-            <p class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted2">3 · {{ t('Show as', 'Mostrar como') }}</p>
+            <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">3 · {{ t('Show as', 'Mostrar como') }}</p>
             <div class="flex flex-wrap gap-1.5">
               <button v-for="c in charts" :key="c.key" type="button" class="h-8 rounded-ctl border px-2.5 text-[12.5px] touch:h-11" :class="optionClass(chart === c.key)" :data-cy="`report-chart-${c.key}`" @click="chart = c.key">{{ c.label }}</button>
             </div>
@@ -264,7 +264,7 @@ const optionClass = (on: boolean) =>
           </div>
 
           <div v-if="!def.clinicWide" class="space-y-2">
-            <p class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted2">4 · {{ t('Only include', 'Incluir solo') }}</p>
+            <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">4 · {{ t('Only include', 'Incluir solo') }}</p>
             <div class="flex flex-wrap gap-2">
               <select v-if="!ownOnly" v-model="practitionerFilter" class="h-8 rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] touch:h-11" :aria-label="t('Practitioner', 'Profesional')">
                 <option value="">{{ t('Every practitioner on the page', 'Todos los profesionales de la página') }}</option>
@@ -282,7 +282,7 @@ const optionClass = (on: boolean) =>
             <div v-if="honours.size" class="space-y-2.5 pt-1">
               <p v-if="followsNewPatients" class="text-[12px] text-ink-muted2">{{ t('These choose the first visit each new patient starts from; every later visit counts.', 'Eligen la primera visita de la que parte cada paciente nuevo; todas las visitas siguientes cuentan.') }}</p>
               <div v-if="honours.has('stage')" class="space-y-1.5">
-                <p class="text-[12px] font-semibold text-ink-600">{{ followsNewPatients ? t('First visit', 'Primera visita') : t('Stage', 'Etapa') }}</p>
+                <p class="text-[12px] font-normal text-ink-600">{{ followsNewPatients ? t('First visit', 'Primera visita') : t('Stage', 'Etapa') }}</p>
                 <div class="flex flex-wrap gap-1.5">
                   <button
                     v-for="s in followsNewPatients ? ['first_visit', 'first_visit_offer'] : STAGES"
@@ -299,7 +299,7 @@ const optionClass = (on: boolean) =>
                 </div>
               </div>
               <div v-if="honours.has('appointment_type') && appointmentTypes.length" class="space-y-1.5">
-                <p class="text-[12px] font-semibold text-ink-600">{{ followsNewPatients ? t('Type of the first visit', 'Tipo de la primera visita') : t('Appointment type', 'Tipo de cita') }}</p>
+                <p class="text-[12px] font-normal text-ink-600">{{ followsNewPatients ? t('Type of the first visit', 'Tipo de la primera visita') : t('Appointment type', 'Tipo de cita') }}</p>
                 <div class="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto">
                   <button
                     v-for="ty in followsNewPatients ? appointmentTypes.filter((x) => x.stage === 'first_visit' || x.stage === 'first_visit_offer') : appointmentTypes"
@@ -331,7 +331,7 @@ const optionClass = (on: boolean) =>
           </div>
 
           <div v-if="!def.snapshot" class="space-y-2">
-            <p class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted2">5 · {{ t('Period', 'Periodo') }}</p>
+            <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">5 · {{ t('Period', 'Periodo') }}</p>
             <label class="flex items-center gap-2 text-[13px] text-ink-700"><input v-model="periodMode" type="radio" value="page" class="accent-brand" /> {{ t("Follow the page", 'Seguir la página') }}</label>
             <label class="flex items-center gap-2 text-[13px] text-ink-700">
               <input v-model="periodMode" type="radio" value="own" class="accent-brand" data-cy="report-period-own" /> {{ t('Its own:', 'El suyo:') }}
@@ -343,7 +343,7 @@ const optionClass = (on: boolean) =>
         </div>
 
         <div class="min-h-[280px] flex-1 space-y-3 overflow-y-auto bg-surface-page p-5">
-          <p class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted2">{{ t('Preview', 'Vista previa') }}</p>
+          <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">{{ t('Preview', 'Vista previa') }}</p>
           <ReportsBlock :block="draft" :range="range" :compare="compare" :practitioner-id="practitionerId" :clinic-id="clinicId" :own-only="ownOnly" />
           <p class="text-[12px] text-ink-faint2">{{ t("The preview uses this page's filters, so this is what the block will show.", 'La vista previa usa los filtros de esta página: es lo que mostrará el bloque.') }}</p>
         </div>

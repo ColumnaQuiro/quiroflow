@@ -54,15 +54,15 @@ const error = `{
       <table class="w-full min-w-[520px] text-[12.5px]">
         <thead class="bg-surface-subtle">
           <tr class="text-left text-[11px] uppercase tracking-wide text-ink-faint">
-            <th class="px-3 py-2 font-[620]">Operator</th>
-            <th class="px-3 py-2 font-[620]">Means</th>
-            <th class="px-3 py-2 font-[620]">Example</th>
+            <th class="px-3 py-2 font-normal">Operator</th>
+            <th class="px-3 py-2 font-normal">Means</th>
+            <th class="px-3 py-2 font-normal">Example</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-line-row">
           <tr v-for="row in OPERATORS" :key="row.op" class="align-top">
             <td class="px-3 py-2"><code class="font-mono text-[12px] text-ink-900">{{ row.op }}</code></td>
-            <td class="px-3 py-2 font-mono text-[11.5px] text-ink-muted2">{{ row.meaning }}</td>
+            <td class="px-3 py-2 tabular-nums text-[11.5px] text-ink-muted2">{{ row.meaning }}</td>
             <td class="px-3 py-2 text-ink-muted2">
               <code class="font-mono text-[11.5px] text-ink-900">{{ row.example }}</code>
               <!-- eslint-disable-next-line vue/no-v-html -- authored copy, not user input -->

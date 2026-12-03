@@ -483,7 +483,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
           `Not counted anywhere below, because they have no stage yet: ${unclassifiedTypeNames.join(', ')}. Tag them in`,
           `No se cuentan en nada de lo de abajo, porque todavía no tienen etapa: ${unclassifiedTypeNames.join(', ')}. Asígnala en`,
         ) }}
-        <NuxtLink to="/settings/appointment-types" class="font-medium underline">{{ t('Settings → Appointment Types', 'Ajustes → Tipos de cita') }}</NuxtLink>.
+        <NuxtLink to="/settings/appointment-types" class="font-normal underline">{{ t('Settings → Appointment Types', 'Ajustes → Tipos de cita') }}</NuxtLink>.
       </p>
 
       <div class="mt-4 flex flex-wrap items-center gap-2 first:mt-0">
@@ -499,15 +499,15 @@ const pdfRoot = ref<HTMLElement | null>(null)
       <div class="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div v-for="tile in tiles" :key="tile.key" class="rounded-card border border-line bg-surface p-4 shadow-card" :aria-busy="appointmentsLoading || undefined">
           <template v-if="appointmentsLoading">
-            <div class="flex items-center font-mono text-[23px]" aria-hidden="true">&#8203;<UiSkeleton class="h-[23px] w-12 rounded-ctlSm" /></div>
+            <div class="flex items-center tabular-nums text-[23px]" aria-hidden="true">&#8203;<UiSkeleton class="h-[23px] w-12 rounded-ctlSm" /></div>
             <p class="text-[12px] text-ink-muted2">{{ tile.label }}</p>
             <UiSkeleton class="mt-2 h-3 w-20 rounded-ctlSm" />
           </template>
           <template v-else>
-            <p class="font-mono text-[23px] font-semibold text-ink-900">{{ tile.value }}</p>
+            <p class="tabular-nums text-[23px] font-semibold text-ink-900">{{ tile.value }}</p>
             <p class="text-[12px] text-ink-muted2">{{ tile.label }}</p>
             <p v-if="delta(tile.value, tile.previous)" class="mt-1 text-[11.5px]" :class="delta(tile.value, tile.previous)!.up ? 'text-success-text' : 'text-danger-text'">
-              <ReportsTrendArrow :up="delta(tile.value, tile.previous)!.up" /> <span class="font-mono">{{ delta(tile.value, tile.previous)!.pct }}%</span> <span class="text-ink-faint2">{{ t(`vs ${tile.previous}`, `vs ${tile.previous}`) }}</span>
+              <ReportsTrendArrow :up="delta(tile.value, tile.previous)!.up" /> <span class="tabular-nums">{{ delta(tile.value, tile.previous)!.pct }}%</span> <span class="text-ink-faint2">{{ t(`vs ${tile.previous}`, `vs ${tile.previous}`) }}</span>
             </p>
             <p v-else class="mt-1 text-[11.5px] text-ink-faint2">{{ t(`vs ${tile.previous} before`, `vs ${tile.previous} antes`) }}</p>
             <p v-if="tile.booked || tile.missed" class="mt-1 text-[11px] text-ink-faint2">
@@ -518,8 +518,8 @@ const pdfRoot = ref<HTMLElement | null>(null)
           </template>
         </div>
         <div class="rounded-card border border-line bg-surface p-4 shadow-card" :aria-busy="appointmentsLoading || undefined">
-          <div v-if="appointmentsLoading" class="flex items-center font-mono text-[23px]" aria-hidden="true">&#8203;<UiSkeleton class="h-[23px] w-20 rounded-ctlSm" /></div>
-          <p v-else data-test="stats-pva" class="font-mono text-[23px] font-semibold text-ink-900">{{ pva !== null ? pva.toFixed(1) : '—' }}</p>
+          <div v-if="appointmentsLoading" class="flex items-center tabular-nums text-[23px]" aria-hidden="true">&#8203;<UiSkeleton class="h-[23px] w-20 rounded-ctlSm" /></div>
+          <p v-else data-test="stats-pva" class="tabular-nums text-[23px] font-semibold text-ink-900">{{ pva !== null ? pva.toFixed(1) : '—' }}</p>
           <p class="text-[12px] text-ink-muted2">{{ t('PVA (visits / new patient)', 'PVA (visitas / paciente nuevo)') }}</p>
           <p v-if="!appointmentsLoading" data-test="stats-pva-parts" class="mt-1 text-[11.5px] text-ink-faint2">
             {{ pvaPartsLabel }}
@@ -529,7 +529,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
 
       <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
         <ReportsStat :label="t('Conversion to 3rd visit', 'Conversión a 3ª visita')" :loading="appointmentsLoading">
-          <p class="mt-1.5 font-mono text-[23px] font-semibold text-ink-900">{{ conversionToAdjustment ? `${conversionToAdjustment.pct}%` : '—' }}</p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900">{{ conversionToAdjustment ? `${conversionToAdjustment.pct}%` : '—' }}</p>
           <p v-if="conversionToAdjustment" class="text-[12px] text-ink-faint2">
             {{ t(
               `${conversionToAdjustment.converted} of ${conversionToAdjustment.reached} patients given their report came to a chiropractic adjustment`,
@@ -542,7 +542,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
           </p>
         </ReportsStat>
         <ReportsStat :label="t('Retention post-revision', 'Retención tras revisión')" :loading="appointmentsLoading">
-          <p class="mt-1.5 font-mono text-[23px] font-semibold text-ink-900">{{ retentionToMaintenance ? `${retentionToMaintenance.pct}%` : '—' }}</p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900">{{ retentionToMaintenance ? `${retentionToMaintenance.pct}%` : '—' }}</p>
           <p v-if="retentionToMaintenance" class="text-[12px] text-ink-faint2">
             {{ t(
               `${retentionToMaintenance.converted} of ${retentionToMaintenance.reached} patients at revision 1 went on to a maintenance visit`,
@@ -555,7 +555,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
           </p>
         </ReportsStat>
         <ReportsStat :label="t('Overall retention', 'Retención global')" :loading="appointmentsLoading">
-          <p class="mt-1.5 font-mono text-[23px] font-semibold text-ink-900">{{ retentionRate !== null ? `${retentionRate}%` : '—' }}</p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900">{{ retentionRate !== null ? `${retentionRate}%` : '—' }}</p>
           <p class="text-[12px] text-ink-faint2">{{ t('Of patients seen this period, % also seen before it', 'Del total de pacientes atendidos en este periodo, % también atendidos antes') }}</p>
         </ReportsStat>
       </div>

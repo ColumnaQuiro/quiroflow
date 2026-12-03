@@ -35,7 +35,8 @@ tree_before=$(scripts/preflight-stamp.sh tree)
 # in both places.
 for script in check-migration-versions check-migration-compatibility \
               check-e2e-shards check-theme-tokens check-rls-initplan \
-              check-rls-two-factor i18n-extract check-table-grants; do
+              check-rls-two-factor i18n-extract check-table-grants \
+              check-function-restatements; do
   echo "> $script"
   node "scripts/$script.mjs" || { echo "preflight: $script failed" >&2; exit 1; }
 done

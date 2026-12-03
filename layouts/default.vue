@@ -26,7 +26,6 @@ const currentPath = computed(() => router.currentRoute.value.path)
 // for a control that's really about the whole app, not sidebar navigation --
 // moved to this persistent top bar instead, alongside the account menu.
 const paletteOpen = ref(false)
-const mobileSidebarOpen = ref(false)
 function onKeydown(e: KeyboardEvent) {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
     e.preventDefault()
@@ -180,55 +179,59 @@ watch(supabaseFailure, (f) => {
   absolutely positioned element with no positioned ancestor (an sr-only label
   in a wide table cell, say): left alone those resolve against the page
   itself and let an iPhone pan the whole app sideways. -->
-  <div class="relative flex h-screen supports-[height:100dvh]:h-dvh flex-col overflow-hidden bg-surface-page">
+  <!-- --bottom-nav-h: the height of AppBottomNav below lg, for anything a
+  page pins to the bottom of the screen (a floating menu button, an unsaved
+  bar) to sit above it rather than under it. Zero from lg up, where there is
+  no bottom bar. -->
+  <div class="relative flex h-screen supports-[height:100dvh]:h-dvh flex-col overflow-hidden bg-surface-page max-lg:[--bottom-nav-h:calc(3.75rem_+_max(env(safe-area-inset-bottom),0.5rem))]">
     <!-- First thing a keyboard reaches: otherwise eighteen sidebar links and
     the top bar come before the page, on every page. Hidden until focused. -->
     <a
       href="#main-content"
       data-cy="skip-to-content"
-      class="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-ctl focus:bg-surface focus:px-3 focus:py-2 focus:text-[13.5px] focus:font-semibold focus:border focus:border-brand focus:text-ink-900 focus:shadow-focus"
+      class="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-ctl focus:bg-surface focus:px-3 focus:py-2 focus:text-[13.5px] focus:font-normal focus:border focus:border-brand focus:text-ink-900 focus:shadow-focus"
     >
       {{ t('Skip to content', 'Saltar al contenido') }}
     </a>
     <BillingBanner />
     <div class="flex flex-1 overflow-hidden">
-      <AppSidebar :open="mobileSidebarOpen" @close="mobileSidebarOpen = false" />
+      <AppSidebar />
       <div class="flex flex-1 flex-col overflow-hidden">
         <!-- Persistent across every page (unlike each page's own PageHeader,
         which not every page even has) so the account menu has one home
         instead of living in the sidebar, where it permanently cost a row of
         vertical space on every screen. -->
         <div class="relative flex h-10 shrink-0 items-center justify-between gap-2 border-b border-line bg-surface px-4 touch:h-12">
-          <div class="flex min-w-0 items-center gap-2">
-            <!-- The sidebar is an off-canvas drawer below lg (AppSidebar.vue),
-            so this is the only way to reach it on a phone or narrow tablet. -->
+          <div class="flex min-w-0 flex-1 items-center gap-2 lg:flex-none">
+            <!-- Below lg the pages are in the bottom bar (AppBottomNav), and
+            the clinic takes the hamburger's place: the switcher used to be
+            reachable only inside the drawer. -->
+            <AppClinicMenu class="lg:hidden" />
             <button
               type="button"
-              class="flex h-7 w-7 shrink-0 items-center justify-center rounded-ctl border border-line-control bg-chip-bg text-ink-muted hover:bg-surface-subtle touch:h-11 touch:w-11 lg:hidden"
-              data-cy="open-sidebar"
-              :aria-label="t('Open menu', 'Abrir menú')"
-              @click="mobileSidebarOpen = true"
-            >
-              <svg width="14" height="14" viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M1.5 3.5h11M1.5 7h11M1.5 10.5h11" /></svg>
-            </button>
-            <button
-              type="button"
-              class="flex h-7 w-7 shrink-0 items-center justify-center rounded-ctl border border-line-control bg-chip-bg text-left text-[13px] text-ink-muted hover:bg-surface-subtle touch:h-11 touch:min-w-11 lg:w-64 lg:justify-start lg:gap-2 lg:px-2.5"
+              class="flex h-7 w-7 shrink-0 items-center justify-center rounded-ctl border border-line-control bg-chip-bg text-left text-[13px] text-ink-muted hover:bg-surface-subtle touch:h-11 touch:min-w-11 max-lg:ml-auto lg:w-64 lg:justify-start lg:gap-2 lg:px-2.5"
               :title="t('Search or jump to (⌘K)', 'Buscar o ir a (⌘K)')"
+              :aria-label="t('Search or jump to', 'Buscar o ir a')"
               @click="paletteOpen = true"
             >
               <svg width="13" height="13" viewBox="0 0 14 14" class="shrink-0"><circle cx="6" cy="6" r="4.2" stroke="currentColor" stroke-width="1.4" fill="none" /><line x1="9.2" y1="9.2" x2="12" y2="12" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /></svg>
               <span class="hidden flex-1 lg:inline">{{ t('Search or jump to', 'Buscar o ir a') }}</span>
-              <span class="hidden rounded border border-line-control bg-surface px-1 py-px font-mono text-[11px] text-ink-faint2 lg:inline">⌘K</span>
+              <span class="hidden rounded border border-line-control bg-surface px-1 py-px tabular-nums text-[11px] text-ink-faint2 lg:inline">⌘K</span>
             </button>
           </div>
           <div class="flex shrink-0 items-center gap-2">
-            <TeamAlertButton />
+            <!-- The red "Ayuda" alarm (TeamAlertButton) was taken out of the
+            top bar on 28 Nov 2026: it read as a help button. An alert is
+            raised from the phone app (mobile/components/StaffHelpButton.vue)
+            and still shows here on every screen (TeamAlertBanner). -->
             <!-- Where the help assistant (SupportHelpWidget) was until
             27 Nov 2026: in production it had been asked three questions in
             all, and no clinic had ever escalated one to a person. -->
-            <NewsTopBarButton />
-            <AppThemeToggle />
+            <!-- Owners only, as /novedades is (utils/routePermissions.ts). -->
+            <NewsTopBarButton v-if="store.isOwner" />
+            <!-- In the account menu below lg, to leave the phone's top bar to
+            the clinic, search and the account. -->
+            <AppThemeToggle class="hidden lg:block" />
             <AppAccountMenu />
           </div>
         </div>
@@ -239,15 +242,16 @@ watch(supabaseFailure, (f) => {
           class="flex items-center justify-between gap-3 border-b border-info-border bg-info-bg px-6 py-2 text-sm text-info-text"
         >
           <span>{{ t('A new version of QuiroFlow is available. It loads when you change screen.', 'Hay una versión nueva de QuiroFlow. Se cargará al cambiar de pantalla.') }}</span>
-          <button type="button" class="shrink-0 font-medium underline" @click="reloadForNewVersion">{{ t('Reload now', 'Recargar ahora') }}</button>
+          <button type="button" class="shrink-0 font-normal underline" @click="reloadForNewVersion">{{ t('Reload now', 'Recargar ahora') }}</button>
         </div>
         <div v-if="showDenied" class="flex items-center justify-between bg-warning-bg px-6 py-2 text-sm text-warning-text">
           <span>{{ t("You don't have access to that section.", 'No tienes acceso a esa sección.') }}</span>
-          <button type="button" class="font-medium underline" @click="dismissDenied">{{ t('Dismiss', 'Cerrar') }}</button>
+          <button type="button" class="font-normal underline" @click="dismissDenied">{{ t('Dismiss', 'Cerrar') }}</button>
         </div>
         <main id="main-content" tabindex="-1" class="flex flex-1 flex-col overflow-hidden outline-none">
           <slot />
         </main>
+        <AppBottomNav />
       </div>
     </div>
     <AppCommandPalette v-if="paletteOpen" @close="paletteOpen = false" @shortcuts="(paletteOpen = false), (shortcutsOpen = true)" />

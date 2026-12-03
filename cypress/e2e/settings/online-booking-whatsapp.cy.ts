@@ -82,4 +82,50 @@ describe('WhatsApp settings', () => {
       cy.wait('@saveAccount').its('request.body.whatsapp_reminder_template_name').should('eq', 'recordatorio_manual')
     })
   })
+
+  it('turns a typed name into one Meta can accept, and flags one stored before', () => {
+    // A clinic typed "confirmación_cita" before connecting, and every
+    // confirmation after that was refused by Meta with nothing on screen.
+    cy.seedStaffAccount().then((account) => {
+      cy.task('auto:setReminderTemplate', { accountId: account.accountId, name: 'recordatorio_próximo' })
+      cy.intercept('PATCH', '**/rest/v1/accounts*').as('saveAccount')
+      cy.login(account.email, account.password)
+      cy.visit('/settings/whatsapp')
+      cy.get('[data-cy="whatsapp-settings"][data-ready="true"]')
+
+      // Stored with an accent before names were cleaned: said, not hidden.
+      cy.get('[data-template-use="reminder"] [data-cy="whatsapp-use-invalid-name"]').should('be.visible')
+
+      // Typed now: the accent, the capital and the space never make it in.
+      cy.get('[data-template-use="confirmation"] [data-cy="whatsapp-template-name"]').type('Confirmación cita')
+      cy.get('[data-template-use="confirmation"] [data-cy="whatsapp-template-name"]').should('have.value', 'confirmacion_cita')
+      cy.get('[data-template-use="confirmation"] [data-cy="whatsapp-use-invalid-name"]').should('not.exist')
+      // Not connected: nothing to check the name against, so no claim about Meta.
+      cy.get('[data-template-use="confirmation"] [data-cy="whatsapp-use-missing-at-meta"]').should('not.exist')
+
+      cy.get('[data-cy="whatsapp-save"]').click()
+      cy.wait('@saveAccount').its('request.body').should((body) => {
+        expect(body.whatsapp_confirmation_template_name).to.eq('confirmacion_cita')
+        expect(body.whatsapp_reminder_template_name).to.eq('recordatorio_proximo')
+      })
+    })
+  })
+
+  it('warns that a chosen template Meta does not have is not being sent', () => {
+    cy.seedStaffAccount().then((account) => {
+      cy.task('db:startMetaGraphStub', {})
+      cy.task('db:setWhatsappBusinessAccount', { accountId: account.accountId, businessAccountId: '232335383285622' })
+      cy.task('db:setAccountWhatsappToken', { accountId: account.accountId, token: 'EAAT-stub-token' })
+      cy.task('auto:setReminderTemplate', { accountId: account.accountId, name: 'plantilla_que_no_existe' })
+      cy.login(account.email, account.password)
+      cy.visit('/settings/whatsapp')
+      cy.get('[data-cy="whatsapp-settings"][data-ready="true"]')
+
+      cy.get('[data-template-use="reminder"] [data-cy="whatsapp-use-missing-at-meta"]').should('contain', 'plantilla_que_no_existe')
+      cy.get('[data-template-use="reminder"] [data-cy="whatsapp-template-select"] option').contains('recordatorio_cita').then((option) => {
+        cy.get('[data-template-use="reminder"] [data-cy="whatsapp-template-select"]').select(String(option.val()))
+      })
+      cy.get('[data-template-use="reminder"] [data-cy="whatsapp-use-missing-at-meta"]').should('not.exist')
+    })
+  })
 })

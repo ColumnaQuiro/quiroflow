@@ -23,7 +23,25 @@ export async function completeVisit(supabase: any, appointmentId: string): Promi
     .update({ status: 'completed' })
     .eq('id', appointmentId)
     .neq('status', 'completed')
-    .select('id')
+    .select('id, starts_at, ends_at, checked_in_at')
   if (error) return { completedNow: false, error: error.message as string }
-  return { completedNow: ((data as unknown[] | null) ?? []).length > 0, error: null }
+  const rows = (data as { id: string; starts_at: string; ends_at: string; checked_in_at: string | null }[] | null) ?? []
+  // Charged or finished with nobody having marked the arrival: the patient
+  // came -- that is what taking their money says -- so the visit gets an
+  // arrival too, instead of a completed visit with no "Llegó" in its history
+  // and in the reports that count arrivals. Many clinics do not mark arrival
+  // at all (calendar settings > De la clínica > steps), and none should have
+  // to just to say the patient was there. Stamped now while the visit is on;
+  // processed after it ended, it gets its booked start, not the evening hour
+  // someone caught up with it. Paid ahead of the visit (the patient app's
+  // payments complete a visit too): nothing, since nobody has arrived yet.
+  // Best effort: the completion stands whether or not this lands, and
+  // `.is(null)` never overwrites a real arrival.
+  const row = rows[0]
+  if (row && !row.checked_in_at && Date.now() >= new Date(row.starts_at).getTime()) {
+    const now = Date.now()
+    const arrivedAt = now <= new Date(row.ends_at).getTime() ? new Date(now).toISOString() : row.starts_at
+    await supabase.from('appointments').update({ checked_in_at: arrivedAt }).eq('id', appointmentId).is('checked_in_at', null)
+  }
+  return { completedNow: rows.length > 0, error: null }
 }

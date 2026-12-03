@@ -3,6 +3,9 @@ import type { UiLanguage } from '~/utils/uiLanguage'
 import { COUNTRIES, countryByCode } from '~/utils/countries'
 import { looksLikePhoneNumber, toE164Loose } from '~/utils/phone'
 import { previewSlug, type ImportSource } from '~/components/onboarding/previewFixtures'
+import { hasBusinessHoursConfigured, type BusinessHours } from '~/utils/businessHours'
+import { fullWeek, hoursProblems, normalizeHours } from '~/utils/clinicHours'
+import { clinicZoneForCountry, countryForZone, utcOffsetLabel, zoneFromId, zoneInCountry } from '~/utils/timeZones'
 
 definePageMeta({ layout: false })
 
@@ -42,31 +45,107 @@ const clinicInput = ref<{ focus: () => void } | null>(null)
 // ("Phone numbers are mostly from"); a clinic whose patients mostly phone
 // from abroad changes it in Settings -> Messages.
 //
-// Guessed from the browser's own region so most practices never touch it;
-// anything unrecognised lands on ES, which is what it was before.
+// Guessed from where the browser's clock is set, then from the region of its
+// language, so most practices never touch it; anything unrecognised lands on
+// ES, which is what it was before. The clock comes first because the language
+// misleads: an owner in Valencia with an en-GB browser was offered the United
+// Kingdom, and -- once the zone followed the country -- London's clock too.
 const country = ref('ES')
 
 // Guessed on the client only: this page server-renders, and `navigator`
 // doesn't exist there. Starting at ES and correcting on mount keeps the
 // server and client markup identical.
 onMounted(() => {
-  try {
-    const region = new Intl.Locale(navigator.language || 'es-ES').maximize().region
-    if (region && COUNTRIES.some((c) => c.code === region)) country.value = region
-  } catch {
-    // An exotic or missing navigator.language just leaves the default.
+  const fromZone = countryForZone(browserZone())
+  if (fromZone && COUNTRIES.some((c) => c.code === fromZone)) {
+    country.value = fromZone
+  } else {
+    try {
+      const region = new Intl.Locale(navigator.language || 'es-ES').maximize().region
+      if (region && COUNTRIES.some((c) => c.code === region)) country.value = region
+    } catch {
+      // An exotic or missing navigator.language just leaves the default.
+    }
   }
+  timezone.value = clinicZoneForCountry(country.value, browserZone())
 })
+
+// The first clinic's time zone (clinics.timezone). Every clinic used to be
+// created in Madrid's, whatever the country, which put a clinic in Lisbon or
+// Las Palmas an hour out in its calendar, its booking page and its reminders.
+// Worked out from the country, believing the browser when it is in one of
+// that country's zones -- the only way to tell Canarias from the Peninsula --
+// and shown with the hours, where it can be changed.
+const timezone = ref('Europe/Madrid')
+const zonePickerOpen = ref(false)
+function browserZone(): string | null {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || null
+  } catch {
+    return null
+  }
+}
+// A zone picked by hand survives a change of country only while it is still
+// one of that country's.
+watch(country, (code) => {
+  if (!zoneInCountry(timezone.value, code)) timezone.value = clinicZoneForCountry(code, browserZone())
+})
+const zoneLabel = computed(() => {
+  const z = zoneFromId(timezone.value)
+  return `${z.city}${z.region ? ` · ${z.region}` : ''} (${utcOffsetLabel(timezone.value)})`
+})
+
+// The first clinic's opening hours (clinics.business_hours). A clinic created
+// without them has every day empty, which the calendar reads as "not set" and
+// the booking page as nobody to offer: an owner with no hours of their own is
+// bookable only within the clinic's. So the page asks, starting from the week
+// most clinics keep, rather than leaving a booking page with nothing on it.
+const MORNING_AND_AFTERNOON: [string, string][] = [['09:00', '14:00'], ['16:00', '20:00']]
+const TYPICAL_WEEK: BusinessHours = Object.fromEntries(['mon', 'tue', 'wed', 'thu', 'fri'].map((d) => [d, MORNING_AND_AFTERNOON]))
+const hours = ref<BusinessHours>(fullWeek(TYPICAL_WEEK))
+const hoursProblemsByDay = computed(() => hoursProblems(hours.value))
+const hoursError = ref('')
+const savingHours = ref(false)
+
+async function saveHours() {
+  if (savingHours.value) return
+  hoursError.value = ''
+  if (Object.keys(hoursProblemsByDay.value).length > 0) {
+    hoursError.value = t('Fix the times marked in red.', 'Corrige las horas marcadas en rojo.')
+    return
+  }
+  if (!hasBusinessHoursConfigured(hours.value)) {
+    hoursError.value = t('Switch on at least one day you open.', 'Activa al menos un día en que abras.')
+    return
+  }
+  const clinicId = store.clinics[0]?.id
+  if (!clinicId) {
+    hoursError.value = t('The hours weren’t saved. Try again.', 'No se ha guardado el horario. Inténtalo de nuevo.')
+    return
+  }
+  savingHours.value = true
+  const { error: updateError } = await supabase
+    .from('clinics')
+    .update({ business_hours: normalizeHours(hours.value), timezone: timezone.value })
+    .eq('id', clinicId)
+  savingHours.value = false
+  if (updateError) {
+    hoursError.value = t('The hours weren’t saved. Try again.', 'No se ha guardado el horario. Inténtalo de nuevo.')
+    return
+  }
+  step.value = 'preferences'
+}
+
 const error = ref('')
 const loading = ref(false)
-// 'form' -> 'preferences' -> 'import' -> 'launch': a couple of quick
-// preference picks, where the clinic's records are coming from, and a brief
-// "you're all set" moment instead of dropping straight into the dashboard
-// the instant the account exists -- matches signup.vue's step 1, this page
-// covering steps 2-5 of the same flow.
-const step = ref<'form' | 'preferences' | 'import' | 'launch'>('form')
+// 'form' -> 'hours' -> 'preferences' -> 'import' -> 'launch': when the first
+// clinic opens, a couple of quick preference picks, where the clinic's records
+// are coming from, and a brief "you're all set" moment instead of dropping
+// straight into the dashboard the instant the account exists -- matches
+// signup.vue's step 1, this page covering steps 2-6 of the same flow.
+const step = ref<'form' | 'hours' | 'preferences' | 'import' | 'launch'>('form')
 
-const stepNumber = computed(() => ({ form: 2, preferences: 3, import: 4, launch: 5 })[step.value])
+const stepNumber = computed(() => ({ form: 2, hours: 3, preferences: 4, import: 5, launch: 6 })[step.value])
 
 // Optional, and nothing is imported here: the import needs the clinic's
 // PracticeHub key or Quirocitas login, and runs for minutes, so it belongs
@@ -195,6 +274,7 @@ async function createPractice() {
     p_owner_is_practitioner: ownerIsPractitioner.value,
     p_clinic_country: country.value,
     p_owner_phone: ownerPhoneE164(),
+    p_clinic_timezone: timezone.value,
   })
   if (rpcError) return rpcError.message
   localStorage.removeItem('signup_referred_by')
@@ -247,7 +327,7 @@ async function updatePractice() {
   if (accountError) return accountError.message
 
   if (clinicId) {
-    const { error: clinicError } = await supabase.from('clinics').update({ name: clinicName.value, country: country.value }).eq('id', clinicId)
+    const { error: clinicError } = await supabase.from('clinics').update({ name: clinicName.value, country: country.value, timezone: timezone.value }).eq('id', clinicId)
     if (clinicError) return clinicError.message
   }
 
@@ -318,7 +398,7 @@ async function onSubmit() {
       // the owner can still narrow later. Better than a sign-up that stops.
     }
   }
-  step.value = 'preferences'
+  step.value = 'hours'
 }
 
 // Step 2's Back is the only one that leaves the page. The auth user already
@@ -406,7 +486,7 @@ const LAUNCH_CARDS = computed(() => [
 </script>
 
 <template>
-  <OnboardingLayout :align="step === 'form' || step === 'launch' ? 'start' : 'center'">
+  <OnboardingLayout :align="step === 'form' || step === 'hours' || step === 'launch' ? 'start' : 'center'">
     <template #stepper>
       <OnboardingStepper :current="stepNumber" />
     </template>
@@ -435,6 +515,20 @@ const LAUNCH_CARDS = computed(() => [
           t(
             'The practice is your business; a clinic is a place where you see patients. Add the one you work from today, and any others later.',
             'La consulta es tu negocio; una clínica, cada sitio donde atiendes. Añade la clínica en la que trabajas hoy, y las demás más adelante.',
+          )
+        }}
+      </p>
+    </template>
+
+    <template v-else-if="step === 'hours'" #heading>
+      <h1 ref="headingEl" tabindex="-1" class="text-[25px] font-semibold leading-[1.18] tracking-tightTitle text-ink-900 outline-none lg:text-[30px]">
+        {{ t(`When is ${clinicName} open?`, `¿Cuándo abre ${clinicName}?`) }}
+      </h1>
+      <p class="mt-2 text-[14.5px] leading-[1.55] text-ink-muted lg:mt-[11px] lg:text-[15px]">
+        {{
+          t(
+            'Your booking page offers visits only within these hours, and the calendar shades the rest. This is a typical week: make it yours.',
+            'Tu página de reservas solo ofrece citas dentro de este horario, y la agenda sombrea el resto. Es una semana típica: ajústala a la tuya.',
           )
         }}
       </p>
@@ -529,7 +623,7 @@ const LAUNCH_CARDS = computed(() => [
         </p>
 
         <div>
-          <p class="mb-1.5 text-[14px] font-medium text-ink-700">
+          <p class="mb-1.5 text-[14px] font-normal text-ink-700">
             {{ t('Do you see patients yourself?', '¿Atiendes pacientes tú?') }}
           </p>
           <OnboardingTileGroup :label="t('Do you see patients yourself?', '¿Atiendes pacientes tú?')" :columns="2">
@@ -542,7 +636,7 @@ const LAUNCH_CARDS = computed(() => [
               @click="ownerIsPractitioner = opt"
             >
               <span class="min-w-0 flex-1">
-                <span class="block text-[13.5px] font-semibold text-ink-700">
+                <span class="block text-[13.5px] font-normal text-ink-700">
                   {{ opt ? t('Yes, I treat patients', 'Sí, atiendo pacientes') : t('No, I run the practice', 'No, gestiono la consulta') }}
                 </span>
                 <span class="mt-0.5 block text-[12px] text-ink-muted">
@@ -593,7 +687,7 @@ const LAUNCH_CARDS = computed(() => [
         <!-- The booking URL the right panel shows, folded inline where there is
              no right panel to show it in. -->
         <div class="rounded-ctl border border-brand-tintBorder bg-brand-tint px-3 py-2.5 lg:hidden">
-          <p class="text-[11.5px] font-semibold text-brand-text">{{ t('Your booking page', 'Tu página de reservas') }}</p>
+          <p class="text-[11.5px] font-normal text-brand-text">{{ t('Your booking page', 'Tu página de reservas') }}</p>
           <p class="mt-1 truncate text-[13px] leading-[1.4] text-ink-700">
             <strong class="font-semibold">{{ previewSlug(accountName) || t('your-practice', 'tu-consulta') }}</strong>.app.quiroflow.com
           </p>
@@ -611,7 +705,7 @@ const LAUNCH_CARDS = computed(() => [
           <p>
             {{ error }}
             {{ t('If it keeps happening, write to', 'Si vuelve a pasar, escríbenos a') }}
-            <a href="mailto:hola@quiroflow.com" class="font-semibold underline">hola@quiroflow.com</a>.
+            <a href="mailto:hola@quiroflow.com" class="font-normal underline">hola@quiroflow.com</a>.
           </p>
           <p v-if="errorDetail" class="mt-1 text-ink-muted">{{ t('Details:', 'Detalle:') }} {{ errorDetail }}</p>
         </div>
@@ -627,6 +721,57 @@ const LAUNCH_CARDS = computed(() => [
       </form>
 
       <!-- Step 3 -->
+      <div v-else-if="step === 'hours'" class="mt-5 flex flex-col gap-4 lg:mt-7" data-cy="onboarding-hours">
+        <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13.5px] text-ink-700" data-cy="onboarding-timezone">
+          <span>
+            {{ t('Times are in', 'Horas de') }}
+            <strong class="font-semibold text-ink-900" data-cy="onboarding-timezone-label">{{ zoneLabel }}</strong>
+          </span>
+          <button
+            type="button"
+            class="font-normal text-brand-text hover:text-brand-hover"
+            data-cy="onboarding-timezone-change"
+            :aria-expanded="zonePickerOpen"
+            @click="zonePickerOpen = !zonePickerOpen"
+          >
+            {{ zonePickerOpen ? t('Done', 'Listo') : t('Change', 'Cambiar') }}
+          </button>
+        </div>
+        <SettingsTimeZonePicker v-if="zonePickerOpen" v-model="timezone" />
+
+        <SettingsClinicHoursEditor v-model="hours" :problems="hoursProblemsByDay" />
+
+        <p v-if="hoursError" role="alert" class="text-[12.5px] font-normal leading-[1.45] text-danger-text" data-cy="onboarding-hours-error">
+          {{ hoursError }}
+        </p>
+
+        <p class="text-[12.5px] leading-[1.5] text-ink-muted">
+          {{
+            t(
+              'Holidays, a practitioner’s own hours and other clinics are set later, in Settings.',
+              'Los festivos, el horario de cada profesional y otras clínicas se configuran después, en Ajustes.',
+            )
+          }}
+        </p>
+
+        <div class="flex gap-2.5">
+          <OnboardingSecondaryButton :disabled="savingHours" @click="step = 'form'">
+            {{ t('Back', 'Atrás') }}
+          </OnboardingSecondaryButton>
+          <OnboardingPrimaryButton
+            class="flex-1"
+            type="button"
+            data-test="hours-continue"
+            :loading="savingHours"
+            :loading-label="t('Saving…', 'Guardando…')"
+            @click="saveHours"
+          >
+            {{ t('Continue', 'Continuar') }}
+          </OnboardingPrimaryButton>
+        </div>
+      </div>
+
+      <!-- Step 4 -->
       <div v-else-if="step === 'preferences'" class="mt-5 flex flex-col gap-[22px] lg:mt-[30px]">
         <div>
           <p class="mb-2.5 text-[14px] font-semibold text-ink-700">{{ t('Appearance', 'Apariencia') }}</p>
@@ -640,7 +785,7 @@ const LAUNCH_CARDS = computed(() => [
             >
               <OnboardingThemeThumbnail :variant="opt" />
               <div class="flex w-full items-center gap-1.5">
-                <span class="text-[13.5px] font-semibold text-ink-700">
+                <span class="text-[13.5px] font-normal text-ink-700">
                   {{ opt === 'light' ? t('Light', 'Clara') : opt === 'dark' ? t('Dark', 'Oscura') : t('System', 'Sistema') }}
                 </span>
                 <span class="flex-1" />
@@ -662,7 +807,7 @@ const LAUNCH_CARDS = computed(() => [
             >
               <OnboardingCountryFlag :code="opt.flag" :width="22" />
               <span class="min-w-0 flex-1" :lang="opt.value">
-                <span class="block text-[13.5px] font-semibold text-ink-700">{{ opt.label }}</span>
+                <span class="block text-[13.5px] font-normal text-ink-700">{{ opt.label }}</span>
                 <span class="mt-0.5 block text-[12px] text-ink-muted">
                   {{ MENUS_AND_SCREENS[opt.value] }}
                 </span>
@@ -682,7 +827,7 @@ const LAUNCH_CARDS = computed(() => [
         </p>
 
         <div class="flex gap-2.5">
-          <OnboardingSecondaryButton @click="step = 'form'">
+          <OnboardingSecondaryButton @click="step = 'hours'">
             {{ t('Back', 'Atrás') }}
           </OnboardingSecondaryButton>
           <OnboardingPrimaryButton class="flex-1" type="button" @click="step = 'import'">
@@ -691,7 +836,7 @@ const LAUNCH_CARDS = computed(() => [
         </div>
       </div>
 
-      <!-- Step 4 -->
+      <!-- Step 5 -->
       <div v-else-if="step === 'import'" class="mt-5 flex flex-col gap-[22px] lg:mt-[30px]">
         <OnboardingTileGroup :label="t('Where are your records now?', '¿Dónde están ahora tus datos?')" :columns="2">
           <OnboardingSelectTile
@@ -703,7 +848,7 @@ const LAUNCH_CARDS = computed(() => [
             @click="importSource = opt.key"
           >
             <span class="min-w-0 flex-1">
-              <span class="block text-[13.5px] font-semibold text-ink-700">{{ opt.title }}</span>
+              <span class="block text-[13.5px] font-normal text-ink-700">{{ opt.title }}</span>
               <span class="mt-0.5 block text-[12px] text-ink-muted">{{ opt.body }}</span>
             </span>
             <OnboardingTileCheck :selected="importSource === opt.key" />
@@ -729,7 +874,7 @@ const LAUNCH_CARDS = computed(() => [
         </div>
       </div>
 
-      <!-- Step 5 -->
+      <!-- Step 6 -->
       <div v-else class="mt-4 lg:mt-5">
         <!-- One list rather than a 2x2 grid of cards: the grid made the step
              taller than a laptop screen, so the button that finishes
@@ -759,7 +904,7 @@ const LAUNCH_CARDS = computed(() => [
               </svg>
             </div>
             <div class="min-w-0 flex-1">
-              <p class="text-[14px] font-semibold text-ink-900">{{ card.title }}</p>
+              <p class="text-[14px] font-normal text-ink-900">{{ card.title }}</p>
               <p class="mt-0.5 text-[13px] leading-[1.45] text-ink-muted">{{ card.body }}</p>
             </div>
           </li>
@@ -771,7 +916,7 @@ const LAUNCH_CARDS = computed(() => [
           </OnboardingPrimaryButton>
           <p class="mt-2.5 text-center text-[12.5px] text-ink-muted">
             {{ t('Or', 'O') }}
-            <NuxtLink to="/dashboard" class="font-semibold text-brand-text hover:text-brand-hover">{{ t('go to the dashboard first', 've antes al panel') }}</NuxtLink>{{
+            <NuxtLink to="/dashboard" class="font-normal text-brand-text hover:text-brand-hover">{{ t('go to the dashboard first', 've antes al panel') }}</NuxtLink>{{
               t(': importing stays on your list of first steps there.', ': la importación seguirá en tu lista de primeros pasos.')
             }}
           </p>
@@ -787,7 +932,7 @@ const LAUNCH_CARDS = computed(() => [
         <!-- Was a fourth card; a line costs a fifth of the height. -->
         <p class="mt-1.5 text-center text-[12.5px] text-ink-muted">
           {{ t('Need a hand? Write to', '¿Necesitas ayuda? Escríbenos a') }}
-          <a href="mailto:hola@quiroflow.com" class="font-semibold text-brand-text hover:text-brand-hover">hola@quiroflow.com</a>
+          <a href="mailto:hola@quiroflow.com" class="font-normal text-brand-text hover:text-brand-hover">hola@quiroflow.com</a>
           {{ t('— a real person answers.', '— te responde una persona.') }}
         </p>
       </div>
@@ -799,6 +944,16 @@ const LAUNCH_CARDS = computed(() => [
         :practice="accountName"
         :location="clinicName"
         :country-code="country"
+      />
+      <OnboardingPreviewCalendar
+        v-else-if="step === 'hours'"
+        :title="t('Patients book only when you are open', 'Los pacientes solo reservan cuando abres')"
+        :body="
+          t(
+            'The booking page offers each practitioner within these hours unless they have hours of their own, and closed days never show a slot.',
+            'La página de reservas ofrece a cada profesional dentro de este horario salvo que tenga uno propio, y un día cerrado nunca muestra huecos.',
+          )
+        "
       />
       <OnboardingPreviewReminders
         v-else-if="step === 'preferences'"

@@ -41,6 +41,15 @@ export function playStoreUrl(): string {
   return `https://play.google.com/store/apps/details?id=${APP_BUNDLE_ID}`
 }
 
+/**
+ * {{app_links}}: both stores on one line, for a WhatsApp variable (which
+ * cannot hold a line break) as much as for an email.
+ */
+export function appLinksText(): string {
+  const ios = appStoreUrl()
+  return [ios ? `App Store: ${ios}` : null, `Google Play: ${playStoreUrl()}`].filter(Boolean).join(' · ')
+}
+
 /** False only while the App Store ID is still missing, i.e. iOS is hidden everywhere. */
 export function hasBothStores(): boolean {
   return appStoreUrl() !== null

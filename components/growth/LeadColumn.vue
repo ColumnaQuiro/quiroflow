@@ -38,9 +38,9 @@ function onDragOver(e: DragEvent) {
     <header class="flex items-baseline justify-between gap-2 px-0.5">
       <div class="flex items-center gap-1.5">
         <h2 class="text-[12px] font-semibold tracking-tightTitle text-ink-900">{{ column.title }}</h2>
-        <UiPill data-test="lead-count" class="font-mono">{{ column.count }}</UiPill>
+        <UiPill data-test="lead-count" class="tabular-nums">{{ column.count }}</UiPill>
       </div>
-      <span class="font-mono text-[11px] text-ink-faint">{{ column.value }}</span>
+      <span class="tabular-nums text-[11px] text-ink-faint">{{ column.value }}</span>
     </header>
 
     <div class="flex min-h-[80px] flex-col gap-2">
@@ -48,7 +48,7 @@ function onDragOver(e: DragEvent) {
         v-if="column.emptyTitle && !column.cards.length"
         class="flex flex-col gap-1 rounded-card border border-dashed border-line-control px-2.5 py-4 text-center"
       >
-        <span class="text-[11px] font-semibold text-ink-muted">{{ column.emptyTitle }}</span>
+        <span class="text-[11px] font-normal text-ink-muted">{{ column.emptyTitle }}</span>
         <span class="text-[11px] text-ink-faint">{{ column.emptyDetail }}</span>
       </div>
 
@@ -71,7 +71,7 @@ function onDragOver(e: DragEvent) {
       <button
         v-if="column.hidden"
         type="button"
-        class="px-0.5 py-1 text-left text-[11px] font-medium text-brand-text hover:underline"
+        class="px-0.5 py-1 text-left text-[11px] font-normal text-brand-text hover:underline"
         data-test="lead-column-more"
         @click="emit('more')"
       >{{ t(`Show ${column.hidden} more`, `Ver ${column.hidden} más`) }}</button>

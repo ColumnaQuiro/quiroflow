@@ -22,22 +22,31 @@ import { HINT, LABEL } from '~/utils/automationUi'
 // Nothing here is saved on its own: every change goes into the step's
 // config.design in the automation's draft, the way every other edit on the
 // page does, and the page's one Save writes it. Done returns to the flow.
+//
+// `field` edits a WhatsApp step's fallback email instead (config.fallback_email:
+// "if it cannot go by WhatsApp, send this email"), in the same shape.
 
-const props = defineProps<{ stepId: string }>()
+const props = defineProps<{ stepId: string; field?: 'fallback_email' }>()
 const emit = defineEmits<{ close: [] }>()
 const b = useBuilder()
 const t = useT()
 const supabase = useSupabaseClient()
 const store = useAccountStore()
-const { fields, fillHtml, fillText, clinicName, logoUrl } = useMergeSamples()
+const { fields, fillHtml, fillText, clinicName, logoUrl, viewAs } = useMergeSamples()
 
-const config = computed(() => b.stepsById.value.get(props.stepId)?.config ?? {})
+const stepConfig = computed(() => b.stepsById.value.get(props.stepId)?.config ?? {})
+const config = computed<Record<string, any>>(() => (props.field ? (stepConfig.value[props.field] ?? {}) : stepConfig.value))
+/** A change to the email being edited: the step's own config, or its fallback email. */
+function patchConfig(patch: Record<string, any>) {
+  if (props.field) b.updateStepConfig(props.stepId, { [props.field]: { ...config.value, ...patch } })
+  else b.updateStepConfig(props.stepId, patch)
+}
 const formTitle = computed(() => b.docTemplates.value.find((d) => d.id === config.value.doc_template_id)?.title ?? '')
 const design = computed<EmailDesign>(() => config.value.design ?? { version: 1, blocks: [] })
 const marketing = computed(() => !!b.draft.value.rule.is_marketing)
 
 function setDesign(next: EmailDesign) {
-  b.updateStepConfig(props.stepId, { design: next })
+  patchConfig({ design: next })
 }
 function setBlocks(blocks: EmailBlock[]) {
   setDesign({ ...design.value, blocks })
@@ -94,6 +103,7 @@ const BLOCK_LABEL: Record<EmailBlockType, readonly [string, string]> = {
   columns: ['Columns', 'Columnas'],
   divider: ['Divider', 'Separador'],
   spacer: ['Space', 'Espacio'],
+  app_buttons: ['App buttons', 'Botones de la app'],
   footer: ['Footer', 'Pie'],
 }
 // 24x18 line drawings of each block, stroke only, in the text colour.
@@ -106,6 +116,7 @@ const BLOCK_ICON: Record<EmailBlockType, string> = {
   columns: 'M2 2h9v14H2zM13 2h9v14h-9z',
   divider: 'M2 9h20',
   spacer: 'M12 2v14M8 5l4-3 4 3M8 13l4 3 4-3',
+  app_buttons: 'M1 5h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H1zM13 5h10v8H13zM4 9h5M16 9h5',
   footer: 'M6 6h12M8 10h8M2 14h20',
 }
 function rowLabel(block: EmailBlock) {
@@ -252,7 +263,7 @@ function applyTemplate(next: EmailDesign, subject: string) {
   setDesign(next)
   // The template's subject only when this email has none yet: one already
   // written is the sender's, not the template's.
-  if (!String(config.value.subject ?? '').trim() && subject) b.updateStepConfig(props.stepId, { subject })
+  if (!String(config.value.subject ?? '').trim() && subject) patchConfig({ subject })
   selectedId.value = next.blocks.find((x) => x.type === 'text')?.id ?? null
   railTab.value = 'blocks'
 }
@@ -292,11 +303,11 @@ async function openSave() {
     <div ref="panel" role="dialog" aria-modal="true" :aria-label="t('Email editor', 'Editor de email')" class="fixed inset-0 z-50 flex flex-col bg-surface-page" data-test="email-builder">
       <header class="flex shrink-0 flex-wrap items-center gap-2.5 border-b border-line bg-surface px-4 py-2.5">
         <UiBtn data-test="email-builder-back" @click="emit('close')"><UiChevron dir="left" />{{ t('Back to the flow', 'Volver al flujo') }}</UiBtn>
-        <span class="min-w-0 truncate text-[12.5px] text-ink-muted">{{ b.draft.value.rule.name }} <span class="text-ink-faint3" aria-hidden="true">/</span> <strong class="text-[14px] font-semibold text-ink-900">{{ config.subject || t('Email', 'Email') }}</strong></span>
+        <span class="min-w-0 truncate text-[12.5px] text-ink-muted">{{ b.draft.value.rule.name }} <span class="text-ink-faint3" aria-hidden="true">/</span> <strong class="text-[14px] font-semibold text-ink-900">{{ config.subject || t('Email', 'Email') }}</strong><span v-if="field" class="ml-1.5 text-ink-muted" data-test="email-builder-fallback">· {{ t('if it cannot go by WhatsApp', 'si no se puede por WhatsApp') }}</span></span>
         <span class="flex-1" />
         <span class="inline-flex rounded-ctl border border-line-control bg-surface p-0.5" role="group" :aria-label="t('Preview size', 'Tamaño de la vista previa')">
-          <button type="button" class="h-8 rounded-ctlSm px-3 text-[12.5px] font-semibold touch:h-10" :class="device === 'desktop' ? 'bg-brand-tint text-brand-text' : 'text-ink-muted hover:text-ink-700'" :aria-pressed="device === 'desktop'" data-test="email-builder-desktop" @click="device = 'desktop'">{{ t('Desktop', 'Escritorio') }}</button>
-          <button type="button" class="h-8 rounded-ctlSm px-3 text-[12.5px] font-semibold touch:h-10" :class="device === 'mobile' ? 'bg-brand-tint text-brand-text' : 'text-ink-muted hover:text-ink-700'" :aria-pressed="device === 'mobile'" data-test="email-builder-mobile" @click="device = 'mobile'">{{ t('Mobile', 'Móvil') }}</button>
+          <button type="button" class="h-8 rounded-ctlSm px-3 text-[12.5px] font-normal touch:h-10" :class="device === 'desktop' ? 'bg-brand-tint text-brand-text' : 'text-ink-muted hover:text-ink-700'" :aria-pressed="device === 'desktop'" data-test="email-builder-desktop" @click="device = 'desktop'">{{ t('Desktop', 'Escritorio') }}</button>
+          <button type="button" class="h-8 rounded-ctlSm px-3 text-[12.5px] font-normal touch:h-10" :class="device === 'mobile' ? 'bg-brand-tint text-brand-text' : 'text-ink-muted hover:text-ink-700'" :aria-pressed="device === 'mobile'" data-test="email-builder-mobile" @click="device = 'mobile'">{{ t('Mobile', 'Móvil') }}</button>
         </span>
         <span v-if="savedNote" class="text-[12.5px] text-ink-muted" role="status" data-test="email-template-saved">{{ savedNote }}</span>
         <UiBtn v-if="canManageEmail" data-test="email-builder-save-template" @click="openSave">{{ t('Save as template', 'Guardar como plantilla') }}</UiBtn>
@@ -304,31 +315,32 @@ async function openSave() {
         <UiBtn variant="primary" data-test="email-builder-done" @click="emit('close')">{{ t('Done', 'Hecho') }}</UiBtn>
       </header>
 
-      <div class="grid shrink-0 gap-3 border-b border-line bg-surface px-4 py-3 md:grid-cols-[1.3fr_1fr]">
+      <div class="grid shrink-0 items-start gap-3 border-b border-line bg-surface px-4 py-3 md:grid-cols-[1.3fr_1fr] xl:grid-cols-[1.4fr_1.1fr_1fr_1fr]">
         <label :class="LABEL">
           {{ t('Subject', 'Asunto') }}
-          <AutomationsMergeFieldInput :model-value="config.subject ?? ''" :variables="fields" :placeholder="t('What the patient sees in their inbox', 'Lo que el paciente ve en su bandeja')" test-id="email-builder-subject" @update:model-value="b.updateStepConfig(stepId, { subject: $event })" />
+          <AutomationsMergeFieldInput :model-value="config.subject ?? ''" :variables="fields" :placeholder="t('What the patient sees in their inbox', 'Lo que el paciente ve en su bandeja')" test-id="email-builder-subject" @update:model-value="patchConfig({ subject: $event })" />
         </label>
         <label :class="LABEL">
           {{ t('Preview text', 'Texto de vista previa') }}
           <AutomationsMergeFieldInput :model-value="design.preheader ?? ''" :variables="fields" :placeholder="t('Shown after the subject in the inbox', 'Se ve tras el asunto en la bandeja')" test-id="email-builder-preheader" @update:model-value="setDesign({ ...design, preheader: $event })" />
         </label>
+        <AutomationsEmailSenderFields compact :config="config" @update="patchConfig" />
       </div>
 
       <div class="grid min-h-0 flex-1 grid-cols-[220px_minmax(0,1fr)_280px] xl:grid-cols-[248px_minmax(0,1fr)_320px]">
         <!-- left: blocks and branding -->
         <aside class="flex min-h-0 flex-col border-r border-line bg-surface">
           <nav role="tablist" class="flex shrink-0 gap-1 border-b border-line px-3">
-            <button v-for="x in [{ key: 'blocks', label: t('Blocks', 'Bloques') }, { key: 'templates', label: t('Templates', 'Plantillas') }, { key: 'brand', label: t('Branding', 'Marca') }]" :key="x.key" type="button" role="tab" :aria-selected="railTab === x.key" class="-mb-px h-10 border-b-2 px-2 text-[13px] font-semibold touch:h-11" :class="railTab === x.key ? 'border-brand text-ink-900' : 'border-transparent text-ink-muted hover:text-ink-700'" :data-test="`email-tab-${x.key}`" @click="railTab = x.key as 'blocks'">{{ x.label }}</button>
+            <button v-for="x in [{ key: 'blocks', label: t('Blocks', 'Bloques') }, { key: 'templates', label: t('Templates', 'Plantillas') }, { key: 'brand', label: t('Branding', 'Marca') }]" :key="x.key" type="button" role="tab" :aria-selected="railTab === x.key" class="-mb-px h-10 border-b-2 px-2 text-[13px] font-normal touch:h-11" :class="railTab === x.key ? 'border-brand text-ink-900' : 'border-transparent text-ink-muted hover:text-ink-700'" :data-test="`email-tab-${x.key}`" @click="railTab = x.key as 'blocks'">{{ x.label }}</button>
           </nav>
           <div v-if="railTab === 'blocks'" class="min-h-0 flex-1 overflow-y-auto p-3">
-            <p class="mb-2 text-[11px] font-bold uppercase tracking-[.06em] text-ink-faint">{{ t('Add', 'Añadir') }}</p>
+            <p class="mb-2 text-[11px] font-semibold uppercase tracking-[.06em] text-ink-faint">{{ t('Add', 'Añadir') }}</p>
             <div class="grid grid-cols-2 gap-1.5 xl:grid-cols-3">
               <button
                 v-for="type in EMAIL_BLOCK_TYPES"
                 :key="type"
                 type="button"
-                class="flex flex-col items-center gap-1 rounded-ctl border border-line bg-surface px-1 pb-1.5 pt-2 text-[11.5px] font-semibold text-ink-600 hover:border-brand-tintBorder hover:bg-brand-tint hover:text-brand-text touch:min-h-11"
+                class="flex flex-col items-center gap-1 rounded-ctl border border-line bg-surface px-1 pb-1.5 pt-2 text-[11.5px] font-normal text-ink-600 hover:border-brand-tintBorder hover:bg-brand-tint hover:text-brand-text touch:min-h-11"
                 :data-test="`email-add-${type}`"
                 @click="addBlock(type)"
               >
@@ -336,7 +348,7 @@ async function openSave() {
                 {{ t(...BLOCK_LABEL[type]) }}
               </button>
             </div>
-            <p class="mb-2 mt-5 text-[11px] font-bold uppercase tracking-[.06em] text-ink-faint">{{ t('In this email', 'En este email') }}</p>
+            <p class="mb-2 mt-5 text-[11px] font-semibold uppercase tracking-[.06em] text-ink-faint">{{ t('In this email', 'En este email') }}</p>
             <ol class="flex flex-col gap-0.5" data-test="email-block-list">
               <li
                 v-for="(block, i) in design.blocks"
@@ -356,10 +368,10 @@ async function openSave() {
           </div>
           <div v-else class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3" data-test="email-branding">
             <p :class="HINT">{{ t("This email follows the clinic's branding. A change here is for this email only, unless you save it for all of them.", 'Este email sigue la marca de la clínica. Lo que cambies aquí es solo para este email, salvo que lo guardes para todos.') }}</p>
-            <label v-for="f in COLOR_FIELDS" :key="f.key" class="flex items-center justify-between gap-2 text-[12.5px] font-semibold text-ink-700">
+            <label v-for="f in COLOR_FIELDS" :key="f.key" class="flex items-center justify-between gap-2 text-[12.5px] font-normal text-ink-700">
               <span>{{ t(f.label[0], f.label[1]) }}<span v-if="ownTheme[f.key]" class="ml-1 font-normal text-ink-muted">· {{ t('this email', 'este email') }}</span></span>
               <span class="flex items-center gap-1.5">
-                <span class="font-mono text-[11px] font-normal uppercase text-ink-muted">{{ theme[f.key] }}</span>
+                <span class="tabular-nums text-[11px] font-normal uppercase text-ink-muted">{{ theme[f.key] }}</span>
                 <input type="color" class="h-8 w-9 cursor-pointer rounded-ctlSm border border-line-control bg-surface p-0.5 touch:h-11 touch:w-11" :value="theme[f.key]" :aria-label="t(f.label[0], f.label[1])" :data-test="`email-color-${f.key}`" @input="setTheme(f.key, ($event.target as HTMLInputElement).value)" />
               </span>
             </label>
@@ -380,6 +392,7 @@ async function openSave() {
 
         <!-- middle: the email -->
         <main ref="stage" class="min-h-0 overflow-y-auto px-4 py-6" :aria-label="t('The email', 'El email')">
+          <div class="mx-auto mb-4 max-w-[600px]"><AutomationsEmailViewAs /></div>
           <div class="mx-auto" :style="{ width: `${frameWidth * scale}px`, height: `${frameHeight * scale}px` }">
             <iframe
               ref="frame"
@@ -393,7 +406,7 @@ async function openSave() {
               @load="onLoad"
             />
           </div>
-          <p class="mx-auto mt-3 max-w-[600px] text-center text-[12px] text-ink-muted">{{ t('Filled in with an example patient. Click a part of the email to change it.', 'Rellenado con un paciente de ejemplo. Pulsa una parte del email para cambiarla.') }}</p>
+          <p class="mx-auto mt-3 max-w-[600px] text-center text-[12px] text-ink-muted">{{ viewAs ? t(`Filled in with ${viewAs.name}'s details. Click a part of the email to change it.`, `Rellenado con los datos de ${viewAs.name}. Pulsa una parte del email para cambiarla.`) : t('Filled in with an example patient. Click a part of the email to change it.', 'Rellenado con un paciente de ejemplo. Pulsa una parte del email para cambiarla.') }}</p>
         </main>
 
         <!-- right: the selected block -->

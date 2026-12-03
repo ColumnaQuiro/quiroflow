@@ -231,7 +231,7 @@ function clear() {
         @pointerleave="leave"
       ></canvas>
     </div>
-    <button type="button" class="mt-1 text-xs font-medium text-brand-text hover:text-brand-text2" @click="clear">
+    <button type="button" class="mt-1 text-xs font-normal text-brand-text hover:text-brand-text2" @click="clear">
       {{ hasInk ? t('Clear drawing', 'Borrar dibujo') : t('Clear', 'Borrar') }}
     </button>
   </div>

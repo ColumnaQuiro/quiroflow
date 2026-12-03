@@ -654,7 +654,7 @@ async function addPaymentMethod() {
 
       <div v-else-if="!subscription" class="text-[13px] text-ink-muted">
         {{ t('No subscription found. Contact', 'No se ha encontrado ninguna suscripción. Escríbenos a') }}
-        <a :href="contactHref" class="font-semibold text-brand-text hover:text-brand-hover">{{ SUPPORT_EMAIL }}</a>.
+        <a :href="contactHref" class="font-normal text-brand-text hover:text-brand-hover">{{ SUPPORT_EMAIL }}</a>.
       </div>
 
       <template v-else>
@@ -807,7 +807,7 @@ async function addPaymentMethod() {
                 <h3 class="flex-1 text-[14px] font-semibold text-ink-900">{{ t('Recent payments', 'Pagos recientes') }}</h3>
                 <button
                   type="button"
-                  class="inline-flex min-h-[44px] items-center text-[12.5px] font-semibold text-brand-text hover:text-brand-hover lg:min-h-0"
+                  class="inline-flex min-h-[44px] items-center text-[12.5px] font-normal text-brand-text hover:text-brand-hover lg:min-h-0"
                   @click="view = 'payments'"
                 >
                   {{ t('View all payments', 'Ver todos los pagos') }}
@@ -821,7 +821,7 @@ async function addPaymentMethod() {
                 >
                   <span class="w-[120px] shrink-0 text-[12.5px] text-ink-muted lg:w-[178px]">{{ formatLongDate(payment.date) }}</span>
                   <span class="min-w-0 flex-1 truncate text-[13.5px] text-ink-700">{{ payment.product }}</span>
-                  <span class="font-mono text-[13px] font-medium text-ink-900">{{ formatEur(payment.transactionAmountCents) }}</span>
+                  <span class="tabular-nums text-[13px] font-normal text-ink-900">{{ formatEur(payment.transactionAmountCents) }}</span>
                 </div>
               </div>
               <p v-else class="mt-2.5 text-[12.5px] text-ink-muted">
@@ -916,8 +916,8 @@ async function addPaymentMethod() {
                   <path d="M2.6 7.2H15.4" stroke="currentColor" stroke-width="1.4" />
                 </svg>
               </span>
-              <span class="text-[12.5px] font-semibold text-ink-muted">{{ t('Next payment', 'Próximo pago') }}</span>
-              <span class="font-mono text-[17px] font-semibold text-ink-900">{{ nextChargeCents === null ? '—' : formatEur(nextChargeCents) }}</span>
+              <span class="text-[12.5px] font-normal text-ink-muted">{{ t('Next payment', 'Próximo pago') }}</span>
+              <span class="tabular-nums text-[17px] font-semibold text-ink-900">{{ nextChargeCents === null ? '—' : formatEur(nextChargeCents) }}</span>
               <span class="text-[13px] text-ink-500">
                 <template v-if="billingInfo?.nextPaymentDate">{{ t('on', 'el') }} {{ formatLongDate(billingInfo.nextPaymentDate) }}</template>
                 <template v-if="nextChargeSubtotal !== null && nextChargeTax"> · {{ formatEur(nextChargeSubtotal) }} + {{ formatEur(nextChargeTax) }} IVA</template>

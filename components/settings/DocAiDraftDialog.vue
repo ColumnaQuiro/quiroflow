@@ -94,7 +94,7 @@ async function draft() {
       <p class="text-[14px] leading-snug text-ink-700">
         {{ t('Describe the form, or paste the one you used before. You get a draft to check and edit; nothing is saved until you save it.', 'Describe el formulario, o pega el que usabas antes. Recibirás un borrador para revisar y editar; no se guarda nada hasta que lo guardes.') }}
       </p>
-      <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+      <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
         {{ t('What should the form be?', '¿Cómo debe ser el formulario?') }}
         <textarea
           v-model="description"
@@ -112,7 +112,7 @@ async function draft() {
           :key="ex.label"
           type="button"
           :disabled="busy"
-          class="rounded-pill border border-line-control px-3 py-1 text-[13px] font-semibold text-ink-700 hover:border-brand hover:text-brand-text disabled:opacity-60"
+          class="rounded-ctl border border-line-control px-3 py-1 text-[13px] font-normal text-ink-700 hover:border-brand hover:text-brand-text disabled:opacity-60"
           @click="description = ex.text"
         >
           {{ ex.label }}
@@ -121,14 +121,14 @@ async function draft() {
       <button
         v-if="!pasting"
         type="button"
-        class="self-start text-[13.5px] font-semibold text-brand-text hover:underline"
+        class="self-start text-[13.5px] font-normal text-brand-text hover:underline"
         data-cy="doc-ai-paste-toggle"
         :disabled="busy"
         @click="pasting = true"
       >
         + {{ t('Paste a form from your previous software', 'Pegar un formulario de tu programa anterior') }}
       </button>
-      <label v-else class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+      <label v-else class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
         {{ t('Your current form', 'Tu formulario actual') }}
         <textarea
           v-model="source"

@@ -63,7 +63,7 @@ const forbidden = `{
     </p>
 
     <div v-for="[group, scopes] in scopeGroups" :key="group" class="mt-4">
-      <p class="text-[12.5px] font-[560] text-ink-700">{{ group }}</p>
+      <p class="text-[12.5px] font-normal text-ink-700">{{ group }}</p>
       <div class="mt-1.5 overflow-x-auto rounded-card border border-line">
         <table class="w-full min-w-[520px] text-[12.5px]">
           <tbody class="divide-y divide-line-row">

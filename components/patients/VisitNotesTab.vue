@@ -1,12 +1,19 @@
 <script setup lang="ts">
 import { listingSummary, sideLettersFor, type Listings } from '~/utils/spinalListings'
 import { NOTE_SECTIONS, composeVisitNote, parseVisitNote, visitNoteEditSections, type NoteSection } from '~/utils/visitNote'
+import type { Json } from '~/types/database.types'
+import type { DocField } from '~/utils/docFields'
+import { composeTemplatedNote, withOriginsCleared } from '~/utils/noteTemplates'
 const props = defineProps<{ patientId: string }>()
 
 interface VisitNoteRow {
   id: string
   appointment_id: string
   body: string
+  // A note written on a clinic template (utils/noteTemplates.ts): its blocks
+  // with their answers, and what the template was called.
+  fields: DocField[] | null
+  template_name: string | null
   created_at: string
   appointments: {
     starts_at: string
@@ -39,7 +46,44 @@ const { editingId, editDraft, startEdit, finishEdit, cancelEdit, onEditInput, ed
 // note written as free text is corrected as free text.
 const editSections = reactive<Record<NoteSection, string>>({ Subjective: '', Objective: '', Action: '', Plan: '' })
 const editStructured = ref(false)
+// A note on a template is corrected in its own fields, the way it was
+// written. Not saved as it is typed like the boxes below: "Cancel" has to put
+// a drawing or a ticked option back, and the note is whole only once its
+// text and its fields are written together -- which Save does, in one write.
+const templateEditId = ref<string | null>(null)
+const templateEditFields = ref<DocField[]>([])
+const templateEditSaving = ref(false)
+const templateEditFailed = ref(false)
+function onTemplateEditFields(next: DocField[]) {
+  templateEditFields.value = withOriginsCleared(templateEditFields.value, next)
+}
+async function saveTemplateEdit(note: VisitNoteRow) {
+  const fields = templateEditFields.value
+  const body = composeTemplatedNote(fields, t)
+  if (!body) return
+  templateEditSaving.value = true
+  templateEditFailed.value = false
+  // Read back: a write RLS refuses changes no row and reports no error.
+  const { data, error } = await supabase.from('visit_notes').update({ fields: fields as unknown as Json, body }).eq('id', note.id).select('id')
+  templateEditSaving.value = false
+  if (error || !data?.length) {
+    templateEditFailed.value = true
+    return
+  }
+  note.fields = fields
+  note.body = body
+  templateEditId.value = null
+}
+
 async function beginEdit(note: VisitNoteRow) {
+  if (Array.isArray(note.fields)) {
+    if (!(await finishEdit())) return
+    templateEditFailed.value = false
+    templateEditFields.value = JSON.parse(JSON.stringify(note.fields)) as DocField[]
+    templateEditId.value = note.id
+    return
+  }
+  templateEditId.value = null
   await startEdit(note, note.appointment_id)
   if (editingId.value !== note.id) return
   editStructured.value = parseVisitNote(note.body).structured
@@ -62,7 +106,7 @@ async function load() {
   const { data } = await supabase
     .from('visit_notes')
     .select(
-      'id, appointment_id, body, created_at, appointments!inner(starts_at, patient_id, appointment_types(name), team_members(full_name), practitioner_name)',
+      'id, appointment_id, body, fields, template_name, created_at, appointments!inner(starts_at, patient_id, appointment_types(name), team_members(full_name), practitioner_name)',
     )
     .eq('appointments.patient_id', props.patientId)
   // Newest VISIT first, as the Clinical tab orders them. Ordering by the
@@ -98,7 +142,10 @@ onMounted(load)
 watch(() => props.patientId, load)
 
 function metaLine(note: VisitNoteRow) {
-  return [note.appointments?.appointment_types?.name ?? t('Visit', 'Visita'), practitionerLabel(note)].filter(Boolean).join(' · ')
+  const type = note.appointments?.appointment_types?.name ?? t('Visit', 'Visita')
+  // A template is usually named after the visit it is for: said once.
+  const template = note.template_name && note.template_name.trim().toLowerCase() !== type.trim().toLowerCase() ? note.template_name : null
+  return [type, template, practitionerLabel(note)].filter(Boolean).join(' · ')
 }
 function visitDay(note: VisitNoteRow) {
   return formatShortDateYear(note.appointments?.starts_at ?? note.created_at)
@@ -151,7 +198,7 @@ async function deleteNote() {
       v-for="(note, index) in notes"
       :key="note.id"
       class="overflow-hidden rounded-card border bg-surface shadow-card"
-      :class="editingId === note.id ? 'border-brand-tintBorder' : 'border-line'"
+      :class="editingId === note.id || templateEditId === note.id ? 'border-brand-tintBorder' : 'border-line'"
       data-cy="note-history-item"
     >
       <header class="flex items-start gap-3 border-b border-line-divider bg-surface-subtle px-4 py-3">
@@ -159,11 +206,11 @@ async function deleteNote() {
           <h3 class="text-[14px] font-semibold leading-tight text-ink-900">{{ visitDay(note) }}</h3>
           <p class="mt-1 truncate text-[12.5px] text-ink-muted">{{ metaLine(note) }}</p>
           <p v-if="listingLine(note)" class="mt-1.5 text-[12.5px] text-ink-700" data-cy="note-history-listing">
-            <span class="font-semibold text-ink-900">{{ t('Listing', 'Listado') }}</span>
+            <span class="font-normal text-ink-900">{{ t('Listing', 'Listado') }}</span>
             <span class="text-ink-faint3" aria-hidden="true"> · </span>{{ listingLine(note) }}
           </p>
         </div>
-        <div v-if="editingId !== note.id && (can('visit_notes_edit') || can('visit_notes_delete'))" class="-my-0.5 flex shrink-0 items-center gap-1">
+        <div v-if="editingId !== note.id && templateEditId !== note.id && (can('visit_notes_edit') || can('visit_notes_delete'))" class="-my-0.5 flex shrink-0 items-center gap-1">
           <UiBtn v-if="can('visit_notes_edit')" size="sm" :aria-label="`${t('Edit note', 'Editar nota')} · ${visitDay(note)}`" data-cy="note-history-edit" @click="beginEdit(note)">
             <svg class="h-[15px] w-[15px]" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" aria-hidden="true">
               <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125" />
@@ -184,7 +231,19 @@ async function deleteNote() {
       </header>
 
       <div class="px-4 pb-1">
-        <template v-if="editingId === note.id">
+        <template v-if="templateEditId === note.id">
+          <div class="py-3" data-cy="note-history-template-edit">
+            <DocBlocks :fields="templateEditFields" mode="fill" kind="note" @update:fields="onTemplateEditFields" />
+          </div>
+          <div class="flex flex-wrap items-center gap-2 border-t border-line-divider py-3">
+            <UiBtn size="sm" variant="primary" :disabled="templateEditSaving || !composeTemplatedNote(templateEditFields, t)" data-cy="note-history-save" @click="saveTemplateEdit(note)">
+              {{ templateEditSaving ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}
+            </UiBtn>
+            <UiBtn size="sm" variant="ghost" :disabled="templateEditSaving" @click="templateEditId = null">{{ t('Cancel', 'Cancelar') }}</UiBtn>
+            <p v-if="templateEditFailed" role="alert" class="text-[11.5px] text-danger-text">{{ t('Not saved. Check the connection, or your role may not change this note.', 'No se ha guardado. Revisa la conexión, o puede que tu rol no pueda modificar esta nota.') }}</p>
+          </div>
+        </template>
+        <template v-else-if="editingId === note.id">
           <div v-if="editStructured" class="divide-y divide-line-divider">
             <div v-for="key in NOTE_SECTIONS" :key="key" class="flex flex-wrap gap-x-4 gap-y-1.5 py-3">
               <PatientsVisitNoteSectionLabel :section="key" :for="`${editFieldId}-${key}`" class="w-[7.5rem] shrink-0 self-start pt-2" />
@@ -218,7 +277,7 @@ async function deleteNote() {
 
         <!-- The newest note in full; older ones three lines a section, every
              heading still showing, opened in place. -->
-        <PatientsVisitNoteSections v-else :body="note.body" :collapsible="index > 0" />
+        <PatientsVisitNoteSections v-else :body="note.body" :fields="note.fields" :collapsible="index > 0" />
       </div>
     </article>
 

@@ -2,7 +2,7 @@
 import Papa from 'papaparse'
 import type { TablesInsert, TablesUpdate } from '~/types/database.types'
 import { matchIncomingAppointments, type HeldReason, type IncomingAppointment } from '~/utils/importAppointmentMatch'
-import { quiroflowKeeps, type KeptReason } from '~/utils/importAppointmentGuard'
+import { practiceHubClosesVisit, quiroflowKeeps, type KeptReason } from '~/utils/importAppointmentGuard'
 import { practiceHubAppointmentRows, practiceHubPatientNumberMap, practiceHubWallClock, type PHApiAppointment, type PHApiPatient, type PHNamed } from '~/utils/practicehubApiRows'
 import {
   APPOINTMENT_DATE_FIELDS as DATE_FIELDS,
@@ -401,15 +401,21 @@ async function proceedToPreview() {
       diff.map((d) => d.field),
     )
     if (keptReason) {
-      keptRows.push({
-        sourceRow: index + 2,
-        ref: extRef,
-        here: `${new Date(existing.starts_at).toLocaleString()} · ${statusLabel(existing.status)}`,
-        practiceHub: `${start.toLocaleString()} · ${statusLabel(incomingFields.status!)}`,
-        reason: keptReason,
-      })
-      fieldUpdates = {}
-      diff = []
+      // Kept, but closed in PracticeHub: the status still goes through
+      // (practiceHubClosesVisit), and the row is listed as kept only for
+      // whatever else it would have changed.
+      const closes = practiceHubClosesVisit({ status: existing.status, startsAt: existing.starts_at }, incomingFields.status)
+      if (diff.some((d) => !(closes && d.field === 'status'))) {
+        keptRows.push({
+          sourceRow: index + 2,
+          ref: extRef,
+          here: `${new Date(existing.starts_at).toLocaleString()} · ${statusLabel(existing.status)}`,
+          practiceHub: `${start.toLocaleString()} · ${statusLabel(incomingFields.status!)}`,
+          reason: keptReason,
+        })
+      }
+      fieldUpdates = closes ? { status: 'completed' } : {}
+      diff = closes ? diff.filter((d) => d.field === 'status') : []
     }
     // An adopted visit still takes the new id when its fields are kept, so
     // the next run and the ledger import find it.
@@ -629,7 +635,7 @@ const fieldId = useId()
     <div v-if="stage === 'pick'" class="mt-4 space-y-3">
       <div class="flex flex-wrap items-center gap-3 rounded-lg border border-line bg-surface p-4">
         <div class="min-w-0 flex-1">
-          <p class="text-sm font-medium text-ink-900">{{ t('From PracticeHub', 'Desde PracticeHub') }}</p>
+          <p class="text-sm font-normal text-ink-900">{{ t('From PracticeHub', 'Desde PracticeHub') }}</p>
           <p class="text-[12.5px] text-ink-muted2">
             {{ connection
               ? (loadingFromApi ? apiProgress : t('Reads every appointment through the saved connection. Takes a few minutes.', 'Lee todas las citas con la conexión guardada. Tarda unos minutos.'))
@@ -638,7 +644,7 @@ const fieldId = useId()
         </div>
         <button
           type="button"
-          class="rounded-md bg-brand px-4 py-2 text-sm font-medium text-brand-on hover:bg-brand-hover disabled:opacity-50"
+          class="rounded-md bg-brand px-4 py-2 text-sm font-normal text-brand-on hover:bg-brand-hover disabled:opacity-50"
           :disabled="!connection || loadingFromApi"
           data-cy="ph-appointments-from-api"
           @click="loadFromPracticeHub"
@@ -655,7 +661,7 @@ const fieldId = useId()
         @drop.prevent="onDrop"
       >
         <p class="text-sm text-ink-600">{{ t('Or drag and drop a PracticeHub CSV export here, or', 'O arrastra y suelta aquí una exportación CSV de PracticeHub, o') }}</p>
-        <label class="mt-2 cursor-pointer text-sm font-medium text-brand-text hover:text-brand-text">
+        <label class="mt-2 cursor-pointer text-sm font-normal text-brand-text hover:text-brand-text">
           {{ t('browse for a file', 'busca un archivo') }}
           <input type="file" accept=".csv" class="hidden" @change="onFileInput" />
         </label>
@@ -665,11 +671,11 @@ const fieldId = useId()
 
     <div v-else-if="stage === 'mapping'" class="mt-4 space-y-4">
       <div class="rounded-lg border border-line bg-surface p-4">
-        <p class="text-sm font-medium text-ink-900">{{ fileName }} &middot; {{ totalRows }} {{ t('rows', 'filas') }}</p>
+        <p class="text-sm font-normal text-ink-900">{{ fileName }} &middot; {{ totalRows }} {{ t('rows', 'filas') }}</p>
       </div>
 
       <div>
-        <label :for="`${fieldId}-targetClinicId`" class="block text-sm font-medium text-ink-700">{{ t('Import into clinic', 'Importar a la clínica') }}</label>
+        <label :for="`${fieldId}-targetClinicId`" class="block text-sm font-normal text-ink-700">{{ t('Import into clinic', 'Importar a la clínica') }}</label>
         <select :id="`${fieldId}-targetClinicId`" v-model="targetClinicId" class="mt-1 w-full rounded-md border border-line-control bg-surface px-3 py-2 text-sm text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand">
           <option value="" disabled>{{ t('Select a clinic', 'Selecciona una clínica') }}</option>
           <option v-for="c in store.clinics" :key="c.id" :value="c.id">{{ c.name }}</option>
@@ -715,12 +721,12 @@ const fieldId = useId()
         <button
           type="button"
           :disabled="!targetClinicId || preparingPreview"
-          class="rounded-md bg-brand px-4 py-2 text-sm font-medium text-brand-on hover:bg-brand-hover disabled:opacity-50"
+          class="rounded-md bg-brand px-4 py-2 text-sm font-normal text-brand-on hover:bg-brand-hover disabled:opacity-50"
           @click="proceedToPreview"
         >
           {{ preparingPreview ? t('Preparing…', 'Preparando…') : t('Continue', 'Continuar') }}
         </button>
-        <button type="button" class="rounded-md px-4 py-2 text-sm font-medium text-ink-600 hover:bg-surface-subtle" @click="reset">
+        <button type="button" class="rounded-md px-4 py-2 text-sm font-normal text-ink-600 hover:bg-surface-subtle" @click="reset">
           {{ t('Cancel', 'Cancelar') }}
         </button>
       </div>
@@ -729,14 +735,14 @@ const fieldId = useId()
     <div v-else-if="stage === 'preview'" class="mt-4 space-y-4">
       <div class="rounded-lg border border-line bg-surface p-4">
         <dl class="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
-          <div><dt class="text-ink-muted2">{{ t('Total rows', 'Filas totales') }}</dt><dd class="font-medium text-ink-900">{{ totalRows }}</dd></div>
-          <div><dt class="text-ink-muted2">{{ t('Will import', 'Se importarán') }}</dt><dd class="font-medium text-success-text">{{ toImport.length }}</dd></div>
-          <div><dt class="text-ink-muted2">{{ t('Will update', 'Se actualizarán') }}</dt><dd class="font-medium text-brand-text">{{ toUpdate.length }}</dd></div>
-          <div><dt class="text-ink-muted2">{{ t('Re-created in PracticeHub, already here', 'Recreadas en PracticeHub, ya aquí') }}</dt><dd class="font-medium text-brand-text">{{ adoptedCount }}</dd></div>
-          <div><dt class="text-ink-muted2">{{ t('QuiroFlow version kept', 'Se conserva la versión de QuiroFlow') }}</dt><dd class="font-medium text-ink-900">{{ kept.length }}</dd></div>
-          <div><dt class="text-ink-muted2">{{ t('Held for review', 'Apartadas para revisar') }}</dt><dd class="font-medium" :class="held.length > 0 ? 'text-danger-text' : 'text-ink-900'">{{ held.length }}</dd></div>
-          <div><dt class="text-ink-muted2">{{ t('No matching patient', 'Sin paciente coincidente') }}</dt><dd class="font-medium text-ink-900">{{ skippedNoPatient }}</dd></div>
-          <div><dt class="text-ink-muted2">{{ t('Unchanged or unreadable date', 'Sin cambios o fecha ilegible') }}</dt><dd class="font-medium text-ink-900">{{ skippedDuplicate + skippedInvalidDate }}</dd></div>
+          <div><dt class="text-ink-muted2">{{ t('Total rows', 'Filas totales') }}</dt><dd class="font-normal text-ink-900">{{ totalRows }}</dd></div>
+          <div><dt class="text-ink-muted2">{{ t('Will import', 'Se importarán') }}</dt><dd class="font-normal text-success-text">{{ toImport.length }}</dd></div>
+          <div><dt class="text-ink-muted2">{{ t('Will update', 'Se actualizarán') }}</dt><dd class="font-normal text-brand-text">{{ toUpdate.length }}</dd></div>
+          <div><dt class="text-ink-muted2">{{ t('Re-created in PracticeHub, already here', 'Recreadas en PracticeHub, ya aquí') }}</dt><dd class="font-normal text-brand-text">{{ adoptedCount }}</dd></div>
+          <div><dt class="text-ink-muted2">{{ t('QuiroFlow version kept', 'Se conserva la versión de QuiroFlow') }}</dt><dd class="font-normal text-ink-900">{{ kept.length }}</dd></div>
+          <div><dt class="text-ink-muted2">{{ t('Held for review', 'Apartadas para revisar') }}</dt><dd class="font-normal" :class="held.length > 0 ? 'text-danger-text' : 'text-ink-900'">{{ held.length }}</dd></div>
+          <div><dt class="text-ink-muted2">{{ t('No matching patient', 'Sin paciente coincidente') }}</dt><dd class="font-normal text-ink-900">{{ skippedNoPatient }}</dd></div>
+          <div><dt class="text-ink-muted2">{{ t('Unchanged or unreadable date', 'Sin cambios o fecha ilegible') }}</dt><dd class="font-normal text-ink-900">{{ skippedDuplicate + skippedInvalidDate }}</dd></div>
         </dl>
       </div>
 
@@ -845,12 +851,12 @@ const fieldId = useId()
         <button
           type="button"
           :disabled="toImport.length === 0 && toUpdate.length === 0"
-          class="rounded-md bg-brand px-4 py-2 text-sm font-medium text-brand-on hover:bg-brand-hover disabled:opacity-50"
+          class="rounded-md bg-brand px-4 py-2 text-sm font-normal text-brand-on hover:bg-brand-hover disabled:opacity-50"
           @click="runImport"
         >
           {{ t(`Import ${toImport.length}, update ${toUpdate.length}`, `Importar ${toImport.length}, actualizar ${toUpdate.length}`) }}
         </button>
-        <button type="button" class="rounded-md px-4 py-2 text-sm font-medium text-ink-600 hover:bg-surface-subtle" @click="reset">
+        <button type="button" class="rounded-md px-4 py-2 text-sm font-normal text-ink-600 hover:bg-surface-subtle" @click="reset">
           {{ t('Cancel', 'Cancelar') }}
         </button>
       </div>
@@ -869,27 +875,27 @@ const fieldId = useId()
 
     <div v-else-if="stage === 'error'" class="mt-4 space-y-4">
       <div class="rounded-lg border border-danger-border bg-danger-bg p-4 text-sm text-danger-text">
-        <p class="font-medium">{{ t('The import stopped before it finished.', 'La importación se detuvo antes de terminar.') }}</p>
+        <p class="font-normal">{{ t('The import stopped before it finished.', 'La importación se detuvo antes de terminar.') }}</p>
         <p class="mt-1">{{ t('Appointments written before it stopped are kept. Retry compares again and carries on without duplicating them.', 'Las citas escritas antes de detenerse se conservan. Reintentar vuelve a comparar y sigue sin duplicarlas.') }}</p>
         <p class="mt-1 text-[12.5px] opacity-80">{{ runError }}</p>
       </div>
-      <button type="button" class="rounded-md bg-brand px-4 py-2 text-sm font-medium text-brand-on hover:bg-brand-hover" @click="retryImport">
+      <button type="button" class="rounded-md bg-brand px-4 py-2 text-sm font-normal text-brand-on hover:bg-brand-hover" @click="retryImport">
         {{ t('Retry', 'Reintentar') }}
       </button>
     </div>
 
     <div v-else-if="stage === 'done'" class="mt-4 space-y-4">
       <div v-if="importErrors.length > 0" class="rounded-lg border border-danger-border bg-danger-bg p-4 text-sm text-danger-text">
-        <p class="font-medium">{{ t('Some rows were not saved:', 'Algunas filas no se guardaron:') }}</p>
+        <p class="font-normal">{{ t('Some rows were not saved:', 'Algunas filas no se guardaron:') }}</p>
         <ul class="mt-1 list-disc pl-5">
           <li v-for="(e, i) in importErrors" :key="i">{{ e }}</li>
         </ul>
       </div>
       <div class="flex gap-3">
-        <NuxtLink to="/calendar" class="rounded-md bg-brand px-4 py-2 text-sm font-medium text-brand-on hover:bg-brand-hover">
+        <NuxtLink to="/calendar" class="rounded-md bg-brand px-4 py-2 text-sm font-normal text-brand-on hover:bg-brand-hover">
           {{ t('View calendar', 'Ver calendario') }}
         </NuxtLink>
-        <button type="button" class="rounded-md px-4 py-2 text-sm font-medium text-ink-600 hover:bg-surface-subtle" @click="reset">
+        <button type="button" class="rounded-md px-4 py-2 text-sm font-normal text-ink-600 hover:bg-surface-subtle" @click="reset">
           {{ t('Start again', 'Empezar de nuevo') }}
         </button>
       </div>

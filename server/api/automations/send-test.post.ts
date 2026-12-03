@@ -51,6 +51,14 @@ export default defineEventHandler(async (event) => {
     if (!whatsappNumber) throw createError({ statusCode: 400, statusMessage: 'That WhatsApp number looks invalid.' })
   }
 
+  // A WhatsApp step with no template picked is a step not finished yet, not a
+  // failed send: say so as a 400 before anything goes out, instead of letting
+  // runWhatsAppAction throw it back as a 502 (which Sentry records as a server
+  // error every time someone tests a half-built flow).
+  if (body.actions.some((a) => a.action_type === 'whatsapp_template' && !a.config?.template_name)) {
+    throw createError({ statusCode: 400, statusMessage: 'No WhatsApp template is chosen for this step.' })
+  }
+
   const fullName = member?.full_name?.trim() || 'Test'
   const [firstName, ...rest] = fullName.split(' ')
 

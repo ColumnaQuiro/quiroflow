@@ -162,8 +162,8 @@ const monthLabel = (m: string) => {
 const practitionerName = (id: string | null) => practitioners.value.find((p) => p.id === id)?.name ?? t('No practitioner', 'Sin profesional')
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short', year: 'numeric' }) : '–')
 const pdfRoot = ref<HTMLElement | null>(null)
-const th = 'px-3 py-2 text-left text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted2'
-const td = 'px-3 py-2 font-mono text-[13px] text-ink-800'
+const th = 'px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2'
+const td = 'px-3 py-2 tabular-nums text-[13px] text-ink-800'
 </script>
 
 <template>
@@ -183,19 +183,19 @@ const td = 'px-3 py-2 font-mono text-[13px] text-ink-800'
 
       <div class="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <ReportsStat :label="t('New patients', 'Pacientes nuevos')" :loading="loading">
-          <p class="mt-1.5 font-mono text-[23px] font-semibold text-ink-900" data-cy="retention-new">{{ totals.newPatients }}</p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="retention-new">{{ totals.newPatients }}</p>
           <p class="text-[12px] text-ink-faint2">{{ t('first visit in the period', 'primera visita en el periodo') }}</p>
         </ReportsStat>
         <ReportsStat :label="t('Came back', 'Volvieron')" :loading="loading">
-          <p class="mt-1.5 font-mono text-[23px] font-semibold text-ink-900" data-cy="retention-came-back">{{ show(totals.cameBack) }}</p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="retention-came-back">{{ show(totals.cameBack) }}</p>
           <p class="text-[12px] text-ink-faint2">{{ t('had a second visit', 'tuvieron una segunda visita') }}</p>
         </ReportsStat>
         <ReportsStat :label="t('Still coming at 3 months', 'Siguen a los 3 meses')" :loading="loading">
-          <p class="mt-1.5 font-mono text-[23px] font-semibold text-ink-900" data-cy="retention-90">{{ show(totals.at90) }}</p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="retention-90">{{ show(totals.at90) }}</p>
           <p class="text-[12px] text-ink-faint2">{{ t('a visit 90 days or more after the first', 'una visita 90 días o más tras la primera') }}</p>
         </ReportsStat>
         <ReportsStat :label="t('Left with the next one booked', 'Salieron con la siguiente reservada')" :loading="loading">
-          <p class="mt-1.5 font-mono text-[23px] font-semibold text-ink-900" data-cy="retention-rebooked">{{ show(totals.rebooked) }}</p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="retention-rebooked">{{ show(totals.rebooked) }}</p>
           <p class="text-[12px] text-ink-faint2">{{ t('of visits in the period', 'de las visitas del periodo') }}</p>
         </ReportsStat>
       </div>
@@ -210,7 +210,7 @@ const td = 'px-3 py-2 font-mono text-[13px] text-ink-800'
         :rows="1"
       >
         <p class="mt-2 text-[13.5px] text-ink-700" data-cy="retention-win-back">
-          <span class="font-mono text-[18px] font-semibold text-ink-900">{{ winBack.booked }}</span>
+          <span class="tabular-nums text-[18px] font-semibold text-ink-900">{{ winBack.booked }}</span>
           {{ t(`of ${winBack.contacted} contacted booked`, `de ${winBack.contacted} contactados reservaron`) }}
           <template v-if="winBack.contacted"> ({{ show(retentionPct(winBack.booked, winBack.contacted)) }})</template>
           <span v-if="winBack.waiting" class="text-ink-muted"> &middot; {{ t(`${winBack.waiting} contacted under 30 days ago, still to tell`, `${winBack.waiting} contactados hace menos de 30 días, aún por ver`) }}</span>
@@ -301,11 +301,11 @@ const td = 'px-3 py-2 font-mono text-[13px] text-ink-800'
             <tbody class="divide-y divide-line-divider">
               <tr v-for="p in shownPlans" :key="p.patient_id" data-cy="retention-plan-row">
                 <td class="px-3 py-2" data-pdf-skip><input type="checkbox" class="h-4 w-4 accent-brand" :checked="picked.has(p.patient_id)" :aria-label="t('Select', 'Seleccionar')" data-cy="retention-plan-pick" @change="togglePick(p.patient_id)" /></td>
-                <td class="px-3 py-2 text-[13px]"><NuxtLink :to="`/patients/${p.patient_id}`" class="font-medium text-ink-900 hover:text-brand-text">{{ `${p.first_name ?? ''} ${p.last_name ?? ''}`.trim() }}</NuxtLink></td>
+                <td class="px-3 py-2 text-[13px]"><NuxtLink :to="`/patients/${p.patient_id}`" class="font-normal text-ink-900 hover:text-brand-text">{{ `${p.first_name ?? ''} ${p.last_name ?? ''}`.trim() }}</NuxtLink></td>
                 <td class="px-3 py-2 text-[13px] text-ink-700">{{ p.care_plan_name }}</td>
                 <td :class="td">{{ p.total_visits === null ? t(`${p.completed_in_plan} · no end`, `${p.completed_in_plan} · sin fin`) : `${p.completed_in_plan} / ${p.total_visits}` }}</td>
                 <td class="px-3 py-2 text-[13px] text-ink-muted">{{ when(p.last_appointment_at) }}</td>
-                <td class="whitespace-nowrap px-3 py-2 font-mono text-[13px]" :class="p.days_overdue > 30 ? 'font-semibold text-danger-text' : 'text-warning-text'">{{ t(`${p.days_overdue} days`, `${p.days_overdue} días`) }}</td>
+                <td class="whitespace-nowrap px-3 py-2 tabular-nums text-[13px]" :class="p.days_overdue > 30 ? 'font-semibold text-danger-text' : 'text-warning-text'">{{ t(`${p.days_overdue} days`, `${p.days_overdue} días`) }}</td>
               </tr>
             </tbody>
           </table>

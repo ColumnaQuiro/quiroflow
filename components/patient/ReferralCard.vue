@@ -50,13 +50,13 @@ async function copy() {
 
 <template>
   <section v-if="link" class="rounded-card border border-line bg-surface p-4 shadow-card" data-cy="patient-referral">
-    <p class="text-[11px] font-[640] uppercase tracking-[.05em] text-ink-muted">{{ t('Invite a friend', 'Invita a un amigo') }}</p>
+    <p class="text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t('Invite a friend', 'Invita a un amigo') }}</p>
     <p class="mt-1.5 text-[14px] text-ink-900">{{ t('Share your link: when a friend books their first visit with it, we will know it was you.', 'Comparte tu enlace: cuando alguien reserve su primera visita con él, sabremos que fue gracias a ti.') }}</p>
-    <p v-if="info?.reward" class="mt-1 text-[13px] font-medium text-brand-text" data-cy="patient-referral-reward">{{ info.reward }}</p>
-    <p class="mt-2 truncate rounded-ctl bg-surface-subtle px-3 py-2 font-mono text-[12.5px] text-ink-700" data-cy="patient-referral-link">{{ link }}</p>
+    <p v-if="info?.reward" class="mt-1 text-[13px] font-normal text-brand-text" data-cy="patient-referral-reward">{{ info.reward }}</p>
+    <p class="mt-2 truncate rounded-ctl bg-surface-subtle px-3 py-2 tabular-nums text-[12.5px] text-ink-700" data-cy="patient-referral-link">{{ link }}</p>
     <div class="mt-2.5 flex gap-2">
-      <button v-if="canShare" type="button" class="min-h-10 flex-1 rounded-ctl bg-brand px-3 text-[13.5px] font-semibold text-brand-on" data-cy="patient-referral-share" @click="share">{{ t('Share', 'Compartir') }}</button>
-      <button type="button" class="min-h-10 flex-1 rounded-ctl border border-line-control bg-surface px-3 text-[13.5px] font-medium text-ink-700" data-cy="patient-referral-copy" @click="copy">{{ copied ? t('Copied', 'Copiado') : t('Copy link', 'Copiar enlace') }}</button>
+      <button v-if="canShare" type="button" class="min-h-10 flex-1 rounded-ctl bg-brand px-3 text-[13.5px] font-normal text-brand-on" data-cy="patient-referral-share" @click="share">{{ t('Share', 'Compartir') }}</button>
+      <button type="button" class="min-h-10 flex-1 rounded-ctl border border-line-control bg-surface px-3 text-[13.5px] font-normal text-ink-700" data-cy="patient-referral-copy" @click="copy">{{ copied ? t('Copied', 'Copiado') : t('Copy link', 'Copiar enlace') }}</button>
     </div>
   </section>
 </template>

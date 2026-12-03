@@ -319,10 +319,10 @@ const summary = computed(() => {
         <div class="flex items-center gap-3.5">
           <SubscriptionSeatStepper v-model="extraSeats" :min="0" :max="50" />
           <div class="w-[152px]">
-            <div class="text-[12.5px] font-semibold text-ink-900">
+            <div class="text-[12.5px] font-normal text-ink-900">
               {{ extraSeats === 0 ? t('No extra seats', 'Sin plazas extra') : t(`+${extraSeats} extra seat(s)`, `+${extraSeats} plaza(s) extra`) }}
             </div>
-            <div v-if="extraSeats > 0 && selectedPlan" class="mt-0.5 font-mono text-[12.5px] text-ink-muted">
+            <div v-if="extraSeats > 0 && selectedPlan" class="mt-0.5 tabular-nums text-[12.5px] text-ink-muted">
               {{ formatEur(extraSeats * (selectedPlan.extra_professional_price_cents ?? 0)) }}{{ t('/mo + IVA', '/mes + IVA') }}
             </div>
           </div>
@@ -344,7 +344,7 @@ const summary = computed(() => {
               )
             }}
           </p>
-          <p v-if="clinicsShort > 0" role="alert" class="mt-1.5 text-[12.5px] font-semibold text-warning-text" data-testid="extra-clinics-short">
+          <p v-if="clinicsShort > 0" role="alert" class="mt-1.5 text-[12.5px] font-normal text-warning-text" data-testid="extra-clinics-short">
             {{
               t(
                 `You have ${openClinicCount} clinics open: add ${clinicsShort} more here, or archive one first.`,
@@ -362,10 +362,10 @@ const summary = computed(() => {
             :increase-label="t('Add a clinic', 'Añadir una clínica')"
           />
           <div class="w-[152px]">
-            <div class="text-[12.5px] font-semibold text-ink-900">
+            <div class="text-[12.5px] font-normal text-ink-900">
               {{ extraClinics === 0 ? t('No extra clinics', 'Sin clínicas extra') : t(`+${extraClinics} extra clinic(s)`, `+${extraClinics} clínica(s) extra`) }}
             </div>
-            <div v-if="extraClinics > 0" class="mt-0.5 font-mono text-[12.5px] text-ink-muted">
+            <div v-if="extraClinics > 0" class="mt-0.5 tabular-nums text-[12.5px] text-ink-muted">
               {{ formatEur(extraClinics * (selectedPlan.extra_clinic_price_cents ?? 0)) }}{{ t('/mo + IVA', '/mes + IVA') }}
             </div>
           </div>
@@ -395,7 +395,7 @@ const summary = computed(() => {
         </div>
         <div class="flex items-center gap-3.5">
           <div v-if="!selectedIncludesGrowth && growthAddon" class="w-[152px] text-right">
-            <div class="font-mono text-[13.5px] font-semibold text-ink-900">
+            <div class="tabular-nums text-[13.5px] font-normal text-ink-900">
               {{ formatEur(interval === 'annual' ? growthAddon.annual_price_cents : growthAddon.monthly_price_cents) }}{{ t('/mo + IVA', '/mes + IVA') }}
             </div>
             <div class="mt-0.5 text-[12px] text-ink-muted">
@@ -440,7 +440,7 @@ const summary = computed(() => {
         </div>
         <div class="flex items-center gap-3.5">
           <div v-if="!receptionistIncluded && receptionistAddon" class="w-[152px] text-right">
-            <div class="font-mono text-[13.5px] font-semibold text-ink-900">
+            <div class="tabular-nums text-[13.5px] font-normal text-ink-900">
               {{ formatEur(interval === 'annual' ? receptionistAddon.annual_price_cents : receptionistAddon.monthly_price_cents) }}{{ t('/mo + IVA', '/mes + IVA') }}
             </div>
             <div class="mt-0.5 text-[12px] text-ink-muted">
@@ -467,7 +467,7 @@ const summary = computed(() => {
     <SubscriptionCard tone="subtle">
       <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:gap-5">
         <div class="flex-1">
-          <p class="text-[13.5px] font-semibold text-ink-900">{{ summary }}</p>
+          <p class="text-[13.5px] font-normal text-ink-900">{{ summary }}</p>
           <p class="mt-1.5 text-[12.5px] text-ink-muted">
             <template v-if="card">{{ t('Charged to', 'Se cobra a') }} {{ billingMethodLabel(card) }}. </template>
             {{ t('Cancel or change the card in Stripe — we never hold it here.', 'Cancela o cambia la tarjeta en Stripe: aquí nunca la guardamos.') }}
@@ -475,7 +475,7 @@ const summary = computed(() => {
           <p v-if="confirmError" role="alert" class="mt-1.5 text-[12.5px] text-danger-text">{{ confirmError }}</p>
         </div>
         <div class="text-right">
-          <div class="font-mono text-[19px] font-semibold text-ink-900">{{ formatEur(chargeCents) }} + IVA</div>
+          <div class="tabular-nums text-[19px] font-semibold text-ink-900">{{ formatEur(chargeCents) }} + IVA</div>
           <div class="mt-0.5 text-[12px] text-ink-muted">
             {{
               interval === 'annual'
@@ -487,7 +487,7 @@ const summary = computed(() => {
         <button
           type="button"
           :disabled="confirming"
-          class="flex h-12 items-center justify-center rounded-ctl bg-brand px-4 text-[13.5px] font-semibold text-brand-on outline-none hover:bg-brand-hover focus-visible:shadow-focus disabled:cursor-wait lg:h-10"
+          class="flex h-12 items-center justify-center rounded-ctl bg-brand px-4 text-[13.5px] font-normal text-brand-on outline-none hover:bg-brand-hover focus-visible:shadow-focus disabled:cursor-wait lg:h-10"
           @click="confirm"
         >
           {{ confirming ? t('Working…', 'Procesando…') : t('Confirm change', 'Confirmar cambio') }}

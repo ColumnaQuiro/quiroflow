@@ -105,6 +105,24 @@ export function personRepliedSince(messages: ConversationMessage[], since: strin
 }
 
 /**
+ * Whether a handover still keeps the receptionist quiet: until somebody from
+ * the clinic has written -- or, for one that only waited on the patient
+ * (inbox_reply_drafts.handover_lifts_on_reply: an unanswered "¿te la quito?",
+ * a promise a colleague was told to keep), until the patient writes again.
+ *
+ * An unanswered cancel question went to a person; the patient then answered
+ * "ponme el jueves a las 17:15" and waited three and a half hours, and 17:15
+ * was gone by then (1 Dec 2026).
+ */
+export function handoverStillOpen(messages: ConversationMessage[], handover: { handedOverAt: string | null; liftsOnReply: boolean }): boolean {
+  if (!handover.handedOverAt) return false
+  if (personRepliedSince(messages, handover.handedOverAt)) return false
+  if (!handover.liftsOnReply) return true
+  const from = new Date(handover.handedOverAt).getTime()
+  return !messages.some((m) => m.direction === 'inbound' && new Date(m.createdAt).getTime() > from)
+}
+
+/**
  * Whether a reply puts a time that has already gone by on "hoy" / "today":
  * "¿te viene bien hoy jueves a las 18:00?" sent at 18:30, the time copied
  * from its own message three hours earlier (22 Oct 2026). The free times it
@@ -117,7 +135,21 @@ export function personRepliedSince(messages: ConversationMessage[], since: strin
  * earlier today ("tu cita de hoy era a las 15:00") is caught too; that only
  * makes it a draft for a person, which is the safe way to be wrong.
  */
-export function offersPastTimeToday(text: string, now: Date, timeZone: string | null | undefined): boolean {
+export function offersPastTimeToday(
+  text: string,
+  now: Date,
+  timeZone: string | null | undefined,
+  // Their own visits today, as "HH:MM" in the clinic's time: "tu cita de hoy a
+  // las 17:30 sigue en pie" to somebody writing at 17:37 that the metro is late
+  // is the truth, not an offer. Held for it, five replies to people on their
+  // way went unanswered at one clinic in a week, each with a note to the desk
+  // that it had offered a time already gone (23-27 Nov 2026).
+  ownVisitTimes: string[] = [],
+): boolean {
+  const own = new Set(ownVisitTimes.map((time) => {
+    const [h, m] = time.split(':').map(Number)
+    return (h ?? 0) * 60 + (m ?? 0)
+  }))
   const { hour, minute } = wallClock(now, timeZone || DEFAULT_CLINIC_TIMEZONE)
   const nowMinutes = hour * 60 + minute
   const weekday = 'lunes|martes|miércoles|miercoles|jueves|viernes|sábado|sabado|domingo|monday|tuesday|wednesday|thursday|friday|saturday|sunday'
@@ -129,7 +161,8 @@ export function offersPastTimeToday(text: string, now: Date, timeZone: string | 
     const end = rest.search(otherDay)
     const span = end === -1 ? rest : rest.slice(0, end)
     for (const time of span.matchAll(/(?<!\d)([01]?\d|2[0-3])[:.]([0-5]\d)(?!\d)/g)) {
-      if (Number(time[1]) * 60 + Number(time[2]) < nowMinutes) return true
+      const minutes = Number(time[1]) * 60 + Number(time[2])
+      if (minutes < nowMinutes && !own.has(minutes)) return true
     }
   }
   return false
@@ -229,6 +262,37 @@ const COURTESY = new Set([
 function onlyCourtesy(text: string): boolean {
   const words = normalized(text).split(' ').filter(Boolean)
   return words.length > 0 && words.every((word) => COURTESY.has(word) || /^\p{Extended_Pictographic}+$/u.test(word))
+}
+
+/**
+ * Words a "no thank you" or a season's greeting is made of, on top of
+ * COURTESY. Never "sí": that is the answer a campaign is waiting for.
+ */
+const DECLINE_OR_GREETING = new Set([
+  'y', 'e', 'and', 'todos', 'todas', 'no', 'nop', 'nope', 'me', 'interesa', 'ahora', 'momento', 'por', 'el', 'la', 'esta', 'vez', 'otra', 'tampoco', 'tambien',
+  'feliz', 'felices', 'fiestas', 'navidad', 'navidades', 'prospero', 'ano', 'nuevo', 'happy', 'merry', 'christmas', 'holidays', 'new', 'year', 'thx',
+])
+
+/**
+ * Whether what they answered a campaign with wants no answer at all: its "No
+ * gracias" button, "no me interesa", a thanks, "¡Felices fiestas!" or a
+ * reaction -- the whole message, so "No gracias, pero ¿y el bono?" is still a
+ * question.
+ *
+ * A reply to a campaign goes to a person (answeringCampaign). On the first day
+ * of the Christmas campaign (1 Dec 2026) 42 of its 859 patients tapped "No
+ * gracias", and each would have been told "Se lo paso a mi compañera y te
+ * contesta en cuanto pueda" while a colleague got a task for it. "No gracias"
+ * is on no no-reply list, because after a question of ours a "no" is an answer
+ * that needs one.
+ */
+export function campaignNeedsNoAnswer(messagesSinceCampaign: string[]): boolean {
+  if (messagesSinceCampaign.length === 0) return false
+  return messagesSinceCampaign.every((text) => {
+    if (isReactionBody(text)) return true
+    const words = normalized(text).split(' ').filter(Boolean)
+    return words.length > 0 && words.every((word) => COURTESY.has(word) || DECLINE_OR_GREETING.has(word) || /^\p{Extended_Pictographic}+$/u.test(word))
+  })
 }
 
 function saysThanks(text: string): boolean {

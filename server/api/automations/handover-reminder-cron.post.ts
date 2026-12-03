@@ -23,8 +23,9 @@ import { handOverAcceptedUnbooked } from '~/server/utils/receptionistOffers'
 // since the handover: the same Inbox push again, saying it is still waiting.
 // Once per task (reminded_at), and only while the clinic is open, so it is
 // not spent on a closed clinic overnight. A task whose conversation a person
-// already answered is marked dealt with and never looked at again; the task
-// itself is left for them to tick off.
+// already answered -- or the receptionist did, once the patient wrote again
+// to a handover that only waited on them -- is ticked off and never looked at
+// again.
 //
 // Every 15 minutes, like same-day-cron. Bounded per tick; anything over the
 // limit is the next tick's.
@@ -92,9 +93,10 @@ export default defineEventHandler(async (event) => {
 
   const accountIds = [...new Set(rows.map((t) => t.account_id))]
   const since = rows.reduce((min, t) => (t.created_at < min ? t.created_at : min), rows[0]!.created_at)
-  const [lastReply, open] = await Promise.all([
+  const [lastReply, open, takenBack] = await Promise.all([
     lastPersonReplies(supabase, rows, since),
     clinicsOpenNow(supabase, accountIds, now),
+    receptionistTookBack(supabase, rows, since),
   ])
 
   const reminded: string[] = []
@@ -102,7 +104,11 @@ export default defineEventHandler(async (event) => {
   for (const task of rows) {
     const key = task.lead_id ? `lead:${task.lead_id}` : task.patient_id
     if (!key) continue
-    const decision = handoverReminderDecision(task, lastReply.get(key) ?? null, open.get(task.account_id) ?? null, now)
+    // The receptionist answered them again once they wrote, the handover
+    // having only waited on them (handoverStillOpen): as answered as a person.
+    const back = takenBack.get(key)
+    const answeredByReceptionist = Boolean(back && back.aiAt > task.created_at && (!back.handedOverAt || back.handedOverAt < task.created_at))
+    const decision = answeredByReceptionist ? 'answered' : handoverReminderDecision(task, lastReply.get(key) ?? null, open.get(task.account_id) ?? null, now)
     if (decision === 'wait') continue
 
     // Claimed before the push, and only if still unclaimed: a second call in
@@ -110,7 +116,10 @@ export default defineEventHandler(async (event) => {
     // sends nothing.
     const { data: claimed } = await supabase
       .from('staff_tasks')
-      .update({ reminded_at: now.toISOString() })
+      // Answered: ticked off too. Left for a person to tick, a clinic that
+      // works from the Inbox never did -- 47 of 47 handover tasks still open
+      // at one clinic, 39 of them answered (1 Dec 2026).
+      .update({ reminded_at: now.toISOString(), ...(decision === 'answered' ? { done_at: now.toISOString() } : {}) })
       .eq('id', task.id)
       .is('reminded_at', null)
       .is('done_at', null)
@@ -167,6 +176,33 @@ async function lastPersonReplies(
   for (const m of (leadWa.data ?? []) as { lead_id: string; created_at: string }[]) note(`lead:${m.lead_id}`, m.created_at)
   for (const m of [...(patientWa.data ?? []), ...(patientApp.data ?? [])] as { patient_id: string; created_at: string }[]) note(m.patient_id, m.created_at)
   return newest
+}
+
+/**
+ * For each patient's conversation, the receptionist's newest message since
+ * `since` and the handover the conversation is under now (null once the
+ * receptionist answered again without handing over). Leads keep their own
+ * ai_state and are not taken back.
+ */
+async function receptionistTookBack(
+  supabase: any,
+  tasks: { patient_id: string | null; lead_id: string | null }[],
+  since: string,
+): Promise<Map<string, { aiAt: string; handedOverAt: string | null }>> {
+  const patientIds = [...new Set(tasks.filter((t) => !t.lead_id).map((t) => t.patient_id).filter((id): id is string => Boolean(id)))]
+  const out = new Map<string, { aiAt: string; handedOverAt: string | null }>()
+  if (!patientIds.length) return out
+  const [wa, app, drafts] = await Promise.all([
+    supabase.from('whatsapp_messages').select('patient_id, created_at').in('patient_id', patientIds).eq('direction', 'outbound').eq('sent_by_ai', true).gt('created_at', since).limit(1000),
+    supabase.from('patient_app_messages').select('patient_id, created_at').in('patient_id', patientIds).eq('direction', 'outbound').eq('sent_by_ai', true).gt('created_at', since).limit(1000),
+    supabase.from('inbox_reply_drafts').select('conversation_key, handed_over_at').in('conversation_key', patientIds),
+  ])
+  const handed = new Map<string, string | null>(((drafts.data ?? []) as { conversation_key: string; handed_over_at: string | null }[]).map((d) => [d.conversation_key, d.handed_over_at]))
+  for (const m of [...(wa.data ?? []), ...(app.data ?? [])] as { patient_id: string; created_at: string }[]) {
+    const seen = out.get(m.patient_id)
+    if (!seen || m.created_at > seen.aiAt) out.set(m.patient_id, { aiAt: m.created_at, handedOverAt: handed.get(m.patient_id) ?? null })
+  }
+  return out
 }
 
 /** Whether each account's first clinic is open at `now` (null: no hours set). */

@@ -19,7 +19,7 @@ function source(size: number) {
 
 interface Upload { length: number; received: Uint8Array; offset: number; metadata: string; upsert: string | null }
 
-function world(file: Uint8Array, opts: { limit?: number; ignoreRange?: boolean; expireLinkAfter?: number } = {}) {
+function world(file: Uint8Array<ArrayBuffer>, opts: { limit?: number; ignoreRange?: boolean; expireLinkAfter?: number } = {}) {
   const uploads = new Map<string, Upload>()
   const state = new Map<string, LargeCopyState>()
   const log: string[] = []

@@ -51,7 +51,7 @@ const dot = computed(() =>
     <button
       v-if="state === 'error'"
       type="button"
-      class="shrink-0 rounded-ctl border border-line-control px-2 py-0.5 font-semibold text-ink-700 hover:bg-surface-subtle touch:min-h-11"
+      class="shrink-0 rounded-ctl border border-line-control px-2 py-0.5 font-normal text-ink-700 hover:bg-surface-subtle touch:min-h-11"
       data-test="save-retry"
       @click="emit('retry')"
     >{{ t('Retry', 'Reintentar') }}</button>

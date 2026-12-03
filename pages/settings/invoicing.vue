@@ -326,7 +326,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
 
           <!-- Readiness: the question the owner actually has. -->
           <section aria-labelledby="h-ready" class="overflow-hidden rounded-card border border-line bg-surface">
-            <h2 id="h-ready" class="px-[18px] pb-2.5 pt-3.5 text-[14px] font-bold text-ink-700">{{ t('Ready to issue facturas?', '¿Listo para emitir facturas?') }}</h2>
+            <h2 id="h-ready" class="px-[18px] pb-2.5 pt-3.5 text-[14px] font-semibold text-ink-700">{{ t('Ready to issue facturas?', '¿Listo para emitir facturas?') }}</h2>
             <div class="grid grid-cols-1 border-t border-line-row sm:grid-cols-3">
               <a href="#fiscal" class="flex gap-3 border-line-row px-[18px] py-3.5 hover:bg-surface-subtle max-sm:border-b sm:border-r" data-cy="ready-fiscal">
                 <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full" :class="completeClinics === store.clinics.length ? 'bg-success-bg text-success-text' : 'bg-warning-bg text-warning-text'" aria-hidden="true">
@@ -368,13 +368,13 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
               { id: 'numbering', label: t('Numbering', 'Numeración') },
               { id: 'receipt', label: t('What receipts show', 'Qué muestran los recibos') },
               { id: 'email', label: t('Receipt email', 'Correo del recibo') },
-            ]" :key="s.id" :href="`#${s.id}`" class="inline-flex h-8 touch:h-11 items-center rounded-pill border border-line-control bg-surface px-3 text-[13px] text-ink-500 hover:border-line-controlHover">{{ s.label }}</a>
+            ]" :key="s.id" :href="`#${s.id}`" class="inline-flex h-8 touch:h-11 items-center rounded-ctl border border-line-control bg-surface px-3 text-[13px] text-ink-500 hover:border-line-controlHover">{{ s.label }}</a>
           </nav>
 
           <!-- Fiscal data -->
           <section id="fiscal" aria-labelledby="h-fiscal" class="scroll-mt-4 overflow-hidden rounded-card border border-line bg-surface">
             <div class="px-[18px] pb-3 pt-4">
-              <h2 id="h-fiscal" class="text-[16px] font-bold text-ink-900">{{ t('Fiscal data', 'Datos fiscales') }}</h2>
+              <h2 id="h-fiscal" class="text-[16px] font-semibold text-ink-900">{{ t('Fiscal data', 'Datos fiscales') }}</h2>
               <p class="mt-1 text-[13px] leading-snug text-ink-muted">
                 {{ t('The legal name, NIF and address each clinic’s facturas and receipts are issued with. Required for a factura to be fiscally valid; a factura already issued keeps the details it had.', 'La razón social, el NIF y la dirección con los que se emiten las facturas y recibos de cada clínica. Necesarios para que una factura sea válida; una factura ya emitida conserva los datos que tenía.') }}
               </p>
@@ -406,7 +406,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
             <!-- IVA -->
             <section id="tax" aria-labelledby="h-tax" class="scroll-mt-4 overflow-hidden rounded-card border border-line bg-surface" data-cy="factura-tax">
               <div class="px-[18px] pb-3 pt-4">
-                <h2 id="h-tax" class="text-[16px] font-bold text-ink-900">{{ t('IVA', 'IVA') }}</h2>
+                <h2 id="h-tax" class="text-[16px] font-semibold text-ink-900">{{ t('IVA', 'IVA') }}</h2>
                 <p class="mt-1 text-[13px] leading-snug text-ink-muted">
                   {{ t('How facturas treat IVA. It applies to facturas issued from now on; each one already issued keeps the treatment it was issued with.', 'Cómo tratan el IVA las facturas. Se aplica a las facturas que se emitan a partir de ahora; las ya emitidas conservan el tratamiento con el que se emitieron.') }}
                 </p>
@@ -430,7 +430,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
                     <span v-if="taxMode === 'taxed'" class="flex items-center gap-2 text-[14px] text-ink-700">
                       <input v-model="taxRate" type="text" inputmode="decimal" data-cy="tax-rate" :aria-label="t('IVA rate (%)', 'Tipo de IVA (%)')" :class="[inputClass, 'w-20 text-right']" /> %
                     </span>
-                    <span v-if="taxError" class="text-[12.5px] font-semibold text-danger-text">{{ taxError }}</span>
+                    <span v-if="taxError" class="text-[12.5px] font-normal text-danger-text">{{ taxError }}</span>
                   </span>
                 </label>
               </div>
@@ -439,12 +439,12 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
             <!-- Numbering -->
             <section id="numbering" aria-labelledby="h-num" class="scroll-mt-4 overflow-hidden rounded-card border border-line bg-surface" data-cy="factura-numbering">
               <div class="px-[18px] pb-3 pt-4">
-                <h2 id="h-num" class="text-[16px] font-bold text-ink-900">{{ t('Numbering', 'Numeración') }}</h2>
+                <h2 id="h-num" class="text-[16px] font-semibold text-ink-900">{{ t('Numbering', 'Numeración') }}</h2>
                 <p class="mt-1 text-[13px] leading-snug text-ink-muted">
                   {{ t('Facturas are numbered PREFIX-YEAR-NUMBER and start again at 1 every year. A number can move forward — for example to continue your previous system’s series — never back: those numbers are already on facturas.', 'Las facturas se numeran PREFIJO-AÑO-NÚMERO y vuelven a empezar en 1 cada año. Un número puede avanzar — por ejemplo para continuar la serie de tu sistema anterior — nunca retroceder: esos números ya están en facturas.') }}
                 </p>
               </div>
-              <div class="hidden grid-cols-[1.2fr_110px_150px_1fr] items-center gap-3 border-t border-line-row bg-surface-subtle px-[18px] py-2 text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted sm:grid">
+              <div class="hidden grid-cols-[1.2fr_110px_150px_1fr] items-center gap-3 border-t border-line-row bg-surface-subtle px-[18px] py-2 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted sm:grid">
                 <span>{{ t('Series', 'Serie') }}</span><span>{{ t('Prefix', 'Prefijo') }}</span><span>{{ numbering ? t(`Next (${numbering.year})`, `Próximo (${numbering.year})`) : t('Next', 'Próximo') }}</span><span>{{ t('Next document', 'Próximo documento') }}</span>
               </div>
               <template v-if="numbering">
@@ -452,34 +452,34 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
                   <strong class="col-span-2 text-[14.5px] text-ink-900 sm:col-span-1">{{ t('Facturas', 'Facturas') }}</strong>
                   <input v-model="facturaPrefix" type="text" maxlength="10" data-cy="factura-prefix" :aria-label="t('Factura prefix', 'Prefijo de facturas')" :class="[inputClass, 'w-full']" />
                   <input v-model="nextFactura" type="number" :min="numbering.next_factura" data-cy="factura-next" :aria-label="t(`Next factura number (${numbering.year})`, `Próximo número de factura (${numbering.year})`)" :class="[inputClass, 'w-full text-right']" />
-                  <code class="col-span-2 font-mono text-[14px] font-medium text-ink-900 sm:col-span-1" data-cy="factura-preview">{{ facturaNumberPreview(facturaPrefix, nextFactura) }}</code>
+                  <code class="col-span-2 font-mono text-[14px] font-normal text-ink-900 sm:col-span-1" data-cy="factura-preview">{{ facturaNumberPreview(facturaPrefix, nextFactura) }}</code>
                 </div>
                 <div class="grid grid-cols-2 items-center gap-3 border-t border-line-row px-[18px] py-3 sm:grid-cols-[1.2fr_110px_150px_1fr]">
                   <strong class="col-span-2 text-[14.5px] text-ink-900 sm:col-span-1">{{ t('Rectificativas', 'Rectificativas') }}</strong>
                   <input v-model="rectificativaPrefix" type="text" maxlength="10" data-cy="rectificativa-prefix" :aria-label="t('Rectificativa prefix', 'Prefijo de rectificativas')" :class="[inputClass, 'w-full']" />
                   <input v-model="nextRectificativa" type="number" :min="numbering.next_rectificativa" data-cy="rectificativa-next" :aria-label="t(`Next rectificativa number (${numbering.year})`, `Próximo número de rectificativa (${numbering.year})`)" :class="[inputClass, 'w-full text-right']" />
-                  <code class="col-span-2 font-mono text-[14px] font-medium text-ink-900 sm:col-span-1" data-cy="rectificativa-preview">{{ facturaNumberPreview(rectificativaPrefix, nextRectificativa) }}</code>
+                  <code class="col-span-2 font-mono text-[14px] font-normal text-ink-900 sm:col-span-1" data-cy="rectificativa-preview">{{ facturaNumberPreview(rectificativaPrefix, nextRectificativa) }}</code>
                 </div>
               </template>
               <div class="grid grid-cols-2 items-center gap-3 border-t border-line-row px-[18px] py-3 sm:grid-cols-[1.2fr_110px_150px_1fr]">
                 <strong class="col-span-2 text-[14.5px] text-ink-900 sm:col-span-1">{{ t('Receipts', 'Recibos') }}</strong>
-                <span class="font-mono text-[13px] text-ink-muted" :title="t('Fixed: receipts are one series', 'Fijo: los recibos son una sola serie')">INV-</span>
+                <span class="tabular-nums text-[13px] text-ink-muted" :title="t('Fixed: receipts are one series', 'Fijo: los recibos son una sola serie')">INV-</span>
                 <input v-model="nextReceipt" type="number" :min="receiptCurrent ?? 1" data-cy="receipt-next" :aria-label="t('Next receipt number', 'Próximo número de recibo')" :class="[inputClass, 'w-full text-right']" />
-                <code class="col-span-2 font-mono text-[14px] font-medium text-ink-900 sm:col-span-1" data-cy="receipt-preview">{{ receiptNumberPreview(receiptNext) }}</code>
+                <code class="col-span-2 font-mono text-[14px] font-normal text-ink-900 sm:col-span-1" data-cy="receipt-preview">{{ receiptNumberPreview(receiptNext) }}</code>
               </div>
-              <p v-if="numberingError" class="border-t border-line-row px-[18px] py-2.5 text-[12.5px] font-semibold text-danger-text" data-cy="factura-numbering-error">{{ numberingError }}</p>
+              <p v-if="numberingError" class="border-t border-line-row px-[18px] py-2.5 text-[12.5px] font-normal text-danger-text" data-cy="factura-numbering-error">{{ numberingError }}</p>
             </section>
 
             <!-- What receipts show, beside the receipt -->
             <section id="receipt" aria-labelledby="h-rec" class="scroll-mt-4 overflow-hidden rounded-card border border-line bg-surface">
               <div class="px-[18px] pt-4">
-                <h2 id="h-rec" class="text-[16px] font-bold text-ink-900">{{ t('What receipts show', 'Qué muestran los recibos') }}</h2>
+                <h2 id="h-rec" class="text-[16px] font-semibold text-ink-900">{{ t('What receipts show', 'Qué muestran los recibos') }}</h2>
                 <p class="mt-1 text-[13px] text-ink-muted">{{ t('On the receipt PDF patients download or are emailed. Facturas always carry what the law requires.', 'En el PDF del recibo que el paciente descarga o recibe por correo. Las facturas siempre llevan lo que exige la ley.') }}</p>
               </div>
               <div class="flex flex-col gap-6 px-[18px] pb-[18px] pt-2 md:flex-row">
                 <div class="flex min-w-0 flex-1 flex-col">
                   <div v-for="g in receiptGroups" :key="g.label" class="flex flex-col pt-2.5">
-                    <span class="pb-0.5 text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted">{{ g.label }}</span>
+                    <span class="pb-0.5 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ g.label }}</span>
                     <div v-for="o in g.options" :key="o.key" class="flex min-h-[46px] items-center gap-3 border-b border-line-row">
                       <span :id="`receipt-${o.key}`" class="flex-1 text-[14px] text-ink-900">{{ o.label }}</span>
                       <button
@@ -502,10 +502,10 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
                      template: it follows each switch so the effect is seen
                      before saving. -->
                 <figure class="flex w-full shrink-0 flex-col gap-2 md:w-[320px]" aria-hidden="true">
-                  <figcaption class="text-[12.5px] font-semibold text-ink-500">{{ t('Preview', 'Vista previa') }}</figcaption>
+                  <figcaption class="text-[12.5px] font-normal text-ink-500">{{ t('Preview', 'Vista previa') }}</figcaption>
                   <div class="flex flex-col gap-3 rounded-ctl border border-line bg-white p-5 text-[12px] text-[#22252F] shadow-card">
                     <div class="flex items-start justify-between">
-                      <span v-if="!hideLogo" class="flex h-10 w-10 items-center justify-center rounded-ctl bg-[#EEF0FE] text-[11px] font-bold text-[#3B32C9]">LOGO</span>
+                      <span v-if="!hideLogo" class="flex h-10 w-10 items-center justify-center rounded-ctl bg-[#EEF0FE] text-[11px] font-semibold text-[#3B32C9]">LOGO</span>
                       <span v-else />
                       <span class="text-right leading-snug"><strong class="text-[13px]">{{ t('Receipt', 'Recibo') }} {{ receiptNumberPreview(receiptNext) }}</strong><br />{{ new Date().toLocaleDateString('es-ES') }}</span>
                     </div>
@@ -519,7 +519,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
                       <div v-if="!hideProvider" class="text-[#6B7180]">{{ t('Practitioner', 'Profesional') }}: …</div>
                       <div v-if="showTaxes" class="flex justify-between text-[#6B7180]"><span>{{ t('Tax', 'Impuestos') }}</span><span>0,00 €</span></div>
                     </div>
-                    <div class="flex justify-between text-[13px] font-bold"><span>Total</span><span>40,00 €</span></div>
+                    <div class="flex justify-between text-[13px] font-semibold"><span>Total</span><span>40,00 €</span></div>
                     <div v-if="!hidePayments" class="flex justify-between"><span>{{ t('Paid', 'Pagado') }}</span><span>40,00 €</span></div>
                     <div v-if="!hideInvoiceBalance" class="flex justify-between"><span>{{ t('Outstanding', 'Pendiente') }}</span><span>0,00 €</span></div>
                     <div v-if="!hideAccountBalance" class="flex justify-between"><span>{{ t('Account balance', 'Saldo de la cuenta') }}</span><span>0,00 €</span></div>
@@ -532,7 +532,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
             <!-- Receipt email -->
             <section id="email" aria-labelledby="h-email" class="scroll-mt-4 overflow-hidden rounded-card border border-line bg-surface">
               <div class="px-[18px] pt-4">
-                <h2 id="h-email" class="text-[16px] font-bold text-ink-900">{{ t('Receipt email', 'Correo del recibo') }}</h2>
+                <h2 id="h-email" class="text-[16px] font-semibold text-ink-900">{{ t('Receipt email', 'Correo del recibo') }}</h2>
               </div>
               <div class="flex flex-col gap-3.5 px-[18px] pb-[18px]">
                 <SettingsSwitchRow
@@ -542,11 +542,11 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
                   :title="t('Email receipts automatically', 'Enviar recibos por correo automáticamente')"
                   :description="t('What new patients start with. It can still be changed on each patient.', 'Con lo que empiezan los pacientes nuevos. Se puede cambiar en cada paciente.')"
                 />
-                <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+                <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
                   {{ t('Subject', 'Asunto') }}
                   <input v-model="emailSubject" type="text" :placeholder="t('Empty: “Recibo” and its number', 'Vacío: «Recibo» y su número')" :class="[inputClass, 'w-full font-normal']" />
                 </label>
-                <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+                <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
                   {{ t('Message', 'Mensaje') }}
                   <textarea v-model="emailBody" rows="4" :placeholder="t('Copy for automatic receipt emails sent to patients', 'Texto para los correos automáticos de recibo enviados a los pacientes')" class="rounded-ctl border border-line-control bg-surface px-3 py-2 text-[14px] font-normal leading-snug text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand" />
                 </label>

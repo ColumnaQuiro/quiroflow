@@ -50,7 +50,7 @@ export function tidyTranscript(text: string): string {
 }
 
 /** One audio file to text via Voxtral; null when it heard nothing. Throws on a failed call. */
-export async function transcribeAudio(apiKey: string, bytes: Uint8Array, mimeType: string, filename: string): Promise<string | null> {
+export async function transcribeAudio(apiKey: string, bytes: Uint8Array<ArrayBuffer>, mimeType: string, filename: string): Promise<string | null> {
   const form = new FormData()
   form.append('model', MODEL)
   form.append('stream', 'false')

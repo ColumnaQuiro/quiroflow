@@ -152,25 +152,29 @@ function categoryLabel(category: string) {
 <template>
   <div data-cy="whatsapp-template-picker">
     <div class="flex items-center justify-between gap-2">
-      <span class="text-xs font-medium text-ink-muted">{{ t('Template', 'Plantilla') }}</span>
-      <button v-if="selected && !open" type="button" class="text-xs font-semibold text-brand-text hover:underline" data-cy="whatsapp-template-change" @click="open = true">
+      <span class="text-xs font-normal text-ink-muted">{{ t('Template', 'Plantilla') }}</span>
+      <button v-if="selected && !open" type="button" class="text-xs font-normal text-brand-text hover:underline" data-cy="whatsapp-template-change" @click="open = true">
         {{ t('Change', 'Cambiar') }}
       </button>
-      <button v-else-if="selected && open" type="button" class="text-xs font-semibold text-ink-muted hover:underline" @click="open = false">
+      <button v-else-if="selected && open" type="button" class="text-xs font-normal text-ink-muted hover:underline" @click="open = false">
         {{ t('Keep', 'Mantener') }} «{{ readableName(selected.name) }}»
       </button>
     </div>
 
     <!-- Chosen: one line, the dialog shows the whole message under it. -->
     <div v-if="selected && !open" class="mt-1 flex items-center gap-2 rounded-ctl border border-brand-tintBorder bg-brand-tint px-3 py-2" data-cy="whatsapp-template-selected">
-      <span class="min-w-0 flex-1 truncate text-[13px] font-semibold text-ink-900">{{ readableName(selected.name) }}</span>
-      <span class="shrink-0 text-[11px] font-medium text-ink-muted">{{ languageName(selected.language) }}</span>
+      <span class="min-w-0 flex-1 truncate text-[13px] font-normal text-ink-900">{{ readableName(selected.name) }}</span>
+      <span class="shrink-0 text-[11px] font-normal text-ink-muted">{{ languageName(selected.language) }}</span>
     </div>
 
     <template v-else>
       <input
         v-model="query"
         type="search"
+        autocomplete="off"
+        name="search"
+        data-1p-ignore
+        data-lpignore="true"
         :placeholder="t('Search by name or text', 'Buscar por nombre o texto')"
         :aria-label="t('Search templates', 'Buscar plantillas')"
         class="mt-1 h-9 w-full rounded-ctl border border-line-control bg-surface px-3 text-[13px] text-ink-900 placeholder:text-ink-faint focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand/20"
@@ -182,7 +186,7 @@ function categoryLabel(category: string) {
           v-for="code in [...languages, 'all']"
           :key="code"
           type="button"
-          class="rounded-pill border px-2.5 py-1 text-[12px] font-semibold"
+          class="rounded-pill border px-2.5 py-1 text-[12px] font-normal"
           :class="language === code ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line bg-surface text-ink-600 hover:bg-surface-subtle'"
           :aria-pressed="language === code"
           :data-cy="`whatsapp-template-lang-${code}`"
@@ -203,15 +207,15 @@ function categoryLabel(category: string) {
             @click="choose(tpl)"
           >
             <span class="flex items-baseline gap-2">
-              <span class="min-w-0 flex-1 truncate text-[13px] font-semibold text-ink-900">{{ readableName(tpl.name) }}</span>
-              <span class="shrink-0 text-[11px] font-medium text-ink-faint">
+              <span class="min-w-0 flex-1 truncate text-[13px] font-normal text-ink-900">{{ readableName(tpl.name) }}</span>
+              <span class="shrink-0 text-[11px] font-normal text-ink-faint">
                 <template v-if="language === 'all'">{{ languageName(tpl.language) }} · </template>{{ categoryLabel(tpl.category) }}
               </span>
             </span>
             <span class="mt-1 line-clamp-3 whitespace-pre-line text-xs leading-snug text-ink-muted2">
               <template v-for="(seg, i) in segments(tpl.bodyText)" :key="i">
-                <span v-if="seg.slot && seg.filled" class="font-semibold text-ink-800">{{ seg.text }}</span>
-                <span v-else-if="seg.slot" class="rounded bg-chip-bg px-1 text-[11px] text-chip-text" :class="{ 'font-mono': !slotLabels?.[seg.slot] }">{{ seg.text }}</span>
+                <span v-if="seg.slot && seg.filled" class="font-normal text-ink-800">{{ seg.text }}</span>
+                <span v-else-if="seg.slot" class="rounded bg-chip-bg px-1 text-[11px] text-chip-text" :class="{ 'tabular-nums': !slotLabels?.[seg.slot] }">{{ seg.text }}</span>
                 <template v-else>{{ seg.text }}</template>
               </template>
             </span>
@@ -219,7 +223,7 @@ function categoryLabel(category: string) {
         </li>
         <li v-if="visible.length === 0" class="rounded-ctl border border-dashed border-line px-3 py-4 text-center text-[13px] text-ink-faint">
           {{ t('No template matches.', 'Ninguna plantilla coincide.') }}
-          <button v-if="hiddenMatches > 0" type="button" class="font-semibold text-brand-text hover:underline" @click="language = 'all'">
+          <button v-if="hiddenMatches > 0" type="button" class="font-normal text-brand-text hover:underline" @click="language = 'all'">
             {{ t(`See ${hiddenMatches} in other languages`, `Ver ${hiddenMatches} en otros idiomas`) }}
           </button>
         </li>

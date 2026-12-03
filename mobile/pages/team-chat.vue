@@ -145,14 +145,11 @@ function bubbleTime(iso: string) {
     <!-- The same title and tabs as the Inbox's (components/PractitionerInbox.vue). -->
     <div v-if="context && can('inbox_access')" class="qf-plane qf-lip qf-lip-surface qf-fade shrink-0 px-4 pt-2 md:px-5">
       <div class="flex min-h-[52px] items-center gap-2">
-        <h1 class="min-w-0 flex-1 truncate text-[22px] font-[650] leading-tight tracking-[-0.02em] text-ink-900">{{ t('Inbox', 'Bandeja') }}</h1>
-        <StaffHelpButton />
+        <h1 class="min-w-0 flex-1 truncate text-[22px] font-semibold leading-tight tracking-[-0.02em] text-ink-900">{{ t('Inbox', 'Bandeja') }}</h1>
       </div>
       <InboxTeamSwitch current="team" />
     </div>
-    <AppPageHeader v-else :title="t('Team', 'Equipo')">
-      <StaffHelpButton v-if="context" />
-    </AppPageHeader>
+    <AppPageHeader v-else :title="t('Team', 'Equipo')" />
 
     <AppSkeletonList v-if="contextLoading || (context && !loaded)" avatar class="min-h-0 flex-1" />
     <p v-else-if="!context" class="flex min-h-0 flex-1 items-center justify-center px-6 text-center text-sm text-ink-muted">
@@ -168,17 +165,17 @@ function bubbleTime(iso: string) {
             :data-cy="`team-thread-${r.key === 'team' ? 'team' : 'member'}`"
             @click="open(r.key)"
           >
-            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[13px] font-bold" :class="r.key === 'team' ? 'bg-brand text-brand-on' : 'bg-brand-tint text-brand-text'">
+            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold" :class="r.key === 'team' ? 'bg-brand text-brand-on' : 'bg-brand-tint text-brand-text'">
               {{ r.key === 'team' ? '#' : initials(r.name) }}
             </span>
             <span class="flex min-w-0 flex-1 flex-col gap-0.5">
               <span class="flex items-center justify-between gap-2">
-                <span class="truncate text-[15px]" :class="r.unread ? 'font-bold text-ink-900' : 'font-semibold text-ink-700'">{{ r.name }}</span>
+                <span class="truncate text-[15px]" :class="r.unread ? 'font-semibold text-ink-900' : 'font-semibold text-ink-700'">{{ r.name }}</span>
                 <span v-if="r.lastAt" class="shrink-0 text-[12px]" :class="r.unread ? 'font-semibold text-brand-text' : 'text-ink-faint'">{{ when(r.lastAt) }}</span>
               </span>
               <span class="flex items-center justify-between gap-2">
                 <span class="truncate text-[13px] text-ink-muted">{{ r.last ?? (r.key === 'team' ? t('Everyone who works here', 'Todas las personas de la clínica') : t('No messages yet', 'Sin mensajes todavía')) }}</span>
-                <span v-if="r.unread" class="flex h-[19px] min-w-[19px] shrink-0 items-center justify-center rounded-full bg-brand px-1.5 text-[11px] font-bold text-brand-on" data-cy="team-thread-unread">{{ r.unread }}</span>
+                <span v-if="r.unread" class="flex h-[19px] min-w-[19px] shrink-0 items-center justify-center rounded-full bg-brand px-1.5 text-[11px] font-semibold text-brand-on" data-cy="team-thread-unread">{{ r.unread }}</span>
               </span>
             </span>
           </button>
@@ -213,8 +210,8 @@ function bubbleTime(iso: string) {
               class="max-w-[80%] rounded-[16px] px-3 py-2"
               :class="m.kind === 'alert' ? 'border border-danger-border bg-danger-bg text-danger-text' : m.sender_id === me ? 'bg-brand text-brand-on' : 'border border-line bg-surface text-ink-900'"
             >
-              <p v-if="m.sender_id !== me && selected === 'team'" class="mb-0.5 text-[12px] font-semibold" :class="m.kind === 'alert' ? '' : 'text-brand-text'">{{ chat.memberName(m.sender_id) }}</p>
-              <p v-if="m.kind === 'alert'" class="text-[11.5px] font-bold uppercase tracking-[.04em]">{{ t('Help needed', 'Piden ayuda') }}</p>
+              <p v-if="m.sender_id !== me && selected === 'team'" class="mb-0.5 text-[12px] font-normal" :class="m.kind === 'alert' ? '' : 'text-brand-text'">{{ chat.memberName(m.sender_id) }}</p>
+              <p v-if="m.kind === 'alert'" class="text-[11.5px] font-semibold uppercase tracking-[.04em]">{{ t('Help needed', 'Piden ayuda') }}</p>
               <p class="whitespace-pre-wrap break-words text-[15px] leading-snug">{{ m.body }}</p>
               <p class="mt-0.5 text-right text-[11px] opacity-70">
                 {{ bubbleTime(m.created_at) }}

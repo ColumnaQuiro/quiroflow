@@ -1,7 +1,7 @@
 import { orderTypes } from './appointmentTypes'
 import { FAMILY_RELATIONS } from './familyRelations'
 import { cameFromAd, type LeadOrigin } from './receptionistLeadOrigin'
-import { clinicDateOf } from './clinicClock'
+import { clinicDateOf, clinicStamp } from './clinicClock'
 
 // Which appointment types the AI receptionist may offer.
 //
@@ -269,7 +269,7 @@ export function someoneTheyBringSection(opts: { types: PromptType[]; referred: b
   const list = opts.types.length ? quotedTypes(opts.types) : 'none -- your colleague arranges it'
   return [
     `# Someone new they bring\nThey may want a first visit for someone who has not been to the clinic -- their partner, a relative, a friend -- instead of or as well as for themselves. That person is then a new patient, referred by the person writing: the visit is in that person's own name, and they get the confirmation on their own phone.${opts.referred ? '' : ' The person writing has not been to the clinic themselves, so the referral visit and its price are not for that person: offer only what is listed here.'}`,
-    `- Ask that person's first name and surname(s) and their mobile number, together, once. Offer them: ${list}.`,
+    `- Ask that person's first name and surname(s) and their mobile number, together, once -- only what you do not have yet. Offer them: ${list}. If they asked when there is time, offer times in the same reply as that question: the mobile is needed to book, not to show times.`,
     opts.canBook
       ? `- To book it, call book_appointment with other_person_name, other_person_phone and, if they said it, other_person_relation (what that person is to them). If it says that person may already be on file, do as it says.`
       : `- When they pick a time, say your colleague will confirm it.`,
@@ -323,7 +323,11 @@ export function minorsSection(opts: { forNewChild: PromptType[]; forReturningChi
   const probable = opts.children.filter((c) => c.linked === false).map(line)
   return [
     `# Appointments for their children\nThe person writing may want an appointment for their son or daughter rather than for themselves. The child is then the patient, and the person writing is the child's tutor (legal guardian), who gets the confirmation and the reminders. Everything above about prices, types and first visits is about the person writing; for their child, use this section.`,
-    `- If it is not clear who the appointment is for, ask. If it is for a child and you do not have them yet, ask the child's first name and surname and their age.`,
+    // "Es para mi hijo, ¿qué tardes tenéis?" got three questions in three
+    // replies -- name and age, "¿me confirmas que tiene 60?", then his mobile
+    // -- and not one time, and the mother gave up (1 Dec 2026).
+    `- If it is not clear who the appointment is for, ask. If it is for a son or daughter you do not have yet, ask everything you need in ONE message: their first name and surname(s), their age${opts.bringsSomeone ? ` and, in case they are ${MINOR_AGE} or over, their mobile` : ''}. Never spread these over several replies.`,
+    `- The age they give is the answer, whatever it is -- a son of 60 is an adult son: never ask them to confirm it. Once you know who it is for and their age, that same reply offers times: never send another reply that only asks something.`,
     `- Under ${MINOR_AGE}, for a child who has not been to the clinic yet, offer only: ${list(opts.forNewChild)}. For a child who has been: ${list(opts.forReturningChild)}. A child who has been is seen by their own practitioner, not necessarily the one the person writing sees: look up their free times with find_free_times and for_name set to the child's name, and offer those. When they want several children seen, offer times next to each other, and book each child in turn.`,
     `- ${MINOR_AGE} or over: an adult, not a child -- see "Appointments for an adult in their family" if it is there; otherwise ${opts.bringsSomeone ? 'see "Someone new they bring"' : `ask that person's first name and surname, offer times, and ${opts.sendsItself ? 'call hand_over_to_colleague with the name and the time they accepted' : 'say your colleague will confirm it'}`}. Never tell them that person has to write to the clinic themselves.`,
     opts.canBook ? `- To book it, call book_appointment with child_name and child_age as well: the visit is then in the child's name, with the person writing as their tutor. Moving or cancelling a child's visit is your colleague's: hand those over.` : '',
@@ -492,6 +496,19 @@ export function matchChiropractor<T extends { fullName: string }>(team: T[], nam
 const foldTypeName = (name: string) => fold(name).replace(/[^a-z0-9]+/g, ' ').trim()
 
 /**
+ * The one type whose name is exactly `name`, case and accents aside -- no
+ * partial match. "Primera Visita Referido" is contained in no other name but
+ * contains "Primera visita", so findTypeByName read it as the regular first
+ * visit and a referred patient was booked at the full price (30 Nov 2026).
+ */
+export function findTypeByExactName<T extends { name: string }>(types: T[], name: unknown): T | undefined {
+  const wanted = typeof name === 'string' ? foldTypeName(name) : ''
+  if (!wanted) return undefined
+  const exact = types.filter((type) => foldTypeName(type.name) === wanted)
+  return exact.length === 1 ? exact[0] : undefined
+}
+
+/**
  * The type a name the model wrote means, among the ones this person may
  * have: the same name whatever its accents and case ("Ajuste Quiropráctico"
  * for a type called "Ajuste Quiropractico"); failing that, the one type whose
@@ -514,6 +531,31 @@ export function findTypeByName<T extends { name: string }>(types: T[], name: unk
     return own.includes(wanted) || wanted.includes(own)
   })
   return partial.length === 1 ? partial[0] : undefined
+}
+
+/**
+ * The type find_free_times looks up when it is to move a visit they already
+ * have (move_visit_on): that visit's own type, whatever type the model named.
+ * offer_times and book_appointment already keep it; the look-up did not, so
+ * a returning patient's 15-minute adjustment was searched as the 45-minute
+ * first-visit offer and one free time came back in ten days (29 Nov 2026).
+ * `visitOn` is "YYYY-MM-DD HH:MM" on the clinic's clock (clinicStamp).
+ */
+export function typeForMove<T extends { id: string; name: string }>(
+  visitOn: string,
+  visits: { startsAt: string; typeId: string | null }[],
+  types: T[],
+  timeZone: string,
+): { type: T } | { error: string } {
+  const wanted = visitOn.trim().replace('T', ' ')
+  const visit = visits.find((v) => clinicStamp(v.startsAt, timeZone) === wanted)
+  if (!visit) {
+    const theirs = visits.map((v) => clinicStamp(v.startsAt, timeZone)).join(', ')
+    return { error: `They have no booked visit at ${wanted}. Their visits: ${theirs || 'none'}. Call it again with the right move_visit_on, or without it for a new visit.` }
+  }
+  const type = types.find((t) => t.id === visit.typeId)
+  if (!type) return { error: 'That visit has no type the clinic offers here. Call hand_over_to_colleague saying which visit they want to move and when.' }
+  return { type }
 }
 
 /**
@@ -559,7 +601,13 @@ export function offeredTypesSection(offeredTypes: PromptType[], adOnly: PromptTy
     adOnly.length
       ? `The clinic also has a first-visit offer, which is NOT for everyone:\n${adOnly.map(line).join('\n')}\nDo not mention it, and do not ask how they found the clinic: give them the regular first-visit price. Only if they say themselves that they came from one of the clinic's ads${opts.referralVisit ? '' : ' or were recommended'} -- or whatever else the clinic knowledge says qualifies -- offer it, as an offer the clinic has right now ("ahora mismo tenemos una oferta de primera visita por Y €"), never as "because you came from our ad".`
       : '',
-    `Offer only these, by these names. If the patient wants something that is not on this list, do not offer a time for it: say your colleague will arrange it.`,
+    `Offer only these. If the patient wants something that is not on this list, do not offer a time for it: say your colleague will arrange it.`,
+    // The names are the clinic's labels for its diary. "Para ti sería una
+    // Reactivación paciente de 45 minutos" (1 Dec 2026) told a patient how
+    // the clinic files him; "Oferta Primera visita", "Revisión Quiropractica"
+    // read the same way. A first visit and a report visit are the two a
+    // patient already knows by name, from the ad and from the chiropractor.
+    `These names are the clinic's own labels, for booking and for notes to your colleagues. Never write them to the patient. Call it "la cita" or "la sesión" and give its length and price ("la cita sería de 45 minutos y cuesta 60 €"). Only two kinds keep a name with the patient, in plain words: a first visit, of any of its types ("la primera visita"), and a report visit ("la visita de informe"). If they ask what the visit includes, explain it from the clinic knowledge.`,
   ]
     .filter(Boolean)
     .join('\n\n')
@@ -674,7 +722,7 @@ export function rescheduleSection(visits: BookedVisit[], timeZone: string, opts:
     // patient stuck on the motorway at 19:17 was offered other days while her
     // 19:30 stayed booked -- the 27th's migraine at 9:30 ended as a no-show
     // the same way, two hours after she warned the clinic.
-    `If they want to change the day or time of one of these, offer new times for that same type of appointment -- from the Booking list, or find_free_times -- and never a different type: only times listed under that type's own name, since a time free for a shorter type may not fit theirs. Look at their other booked visits first: a time the day before, the same day or the day after another of them is offered only by saying so ("ya tienes cita el miércoles 21 a las 17:30"). This holds even when that type is not under "What you can offer", which is about new appointments. ${opts.canBook ? `${CONFIRM_BEFORE_BOOKING} Then move it with book_appointment (move_visit_on = its current day and time), and only once that confirms tell them it is moved.` : 'When they pick one, say you are passing the change on and that they will get a confirmation: it is not moved until then, and their current time stands meanwhile.'} ${opts.canBook ? CANCEL_FIRST_BOOKING : CANCEL_FIRST_DRAFT}`,
+    `If they want to change the day or time of one of these, offer new times for that same type of appointment -- from the Booking list, or find_free_times with move_visit_on (its current day and time) -- and never a different type: only times listed under that type's own name, since a time free for a shorter type may not fit theirs. Look at their other booked visits first: a time the day before, the same day or the day after another of them is offered only by saying so ("ya tienes cita el miércoles 21 a las 17:30"). This holds even when that type is not under "What you can offer", which is about new appointments. ${opts.canBook ? `${CONFIRM_BEFORE_BOOKING} Then move it with book_appointment (move_visit_on = its current day and time), and only once that confirms tell them it is moved.` : 'When they pick one, say you are passing the change on and that they will get a confirmation: it is not moved until then, and their current time stands meanwhile.'} ${opts.canBook ? CANCEL_FIRST_BOOKING : CANCEL_FIRST_DRAFT}`,
   ]
     .filter(Boolean)
     .join('\n')
@@ -704,13 +752,18 @@ export interface DiaryChange {
  * How many times their visits were changed without them coming: the days on
  * which one was moved to another day, or cancelled, since they last came.
  * Which changes count -- the receptionist's and the staff's -- is the
- * caller's (loadChangesWithoutComing).
+ * caller's (loadRepeatChanges).
  *
  * Counted by day, so "mejor el jueves... no, el viernes" in one conversation
  * is one change, and so is a whole series cancelled at once; a new time the
  * same day is none.
  */
 export function changesWithoutComing(rows: DiaryChange[], lastCameAt: string | null, timeZone: string): number {
+  return changeDaysWithoutComing(rows, lastCameAt, timeZone).size
+}
+
+/** The clinic days those changes fall on (changesWithoutComing counts them). */
+export function changeDaysWithoutComing(rows: DiaryChange[], lastCameAt: string | null, timeZone: string): Set<string> {
   const cameAt = lastCameAt ? new Date(lastCameAt).getTime() : 0
   const days = new Set<string>()
   for (const row of rows) {
@@ -721,7 +774,7 @@ export function changesWithoutComing(rows: DiaryChange[], lastCameAt: string | n
     const cancelled = row.changes?.status?.to === 'cancelled'
     if (otherDay || cancelled) days.add(clinicDateOf(at, timeZone))
   }
-  return days.size
+  return days
 }
 
 const timesInWords = (n: number) => (n === 2 ? 'twice' : `${n} times`)
@@ -730,6 +783,30 @@ const vecesInWords = (n: number) => (n === 2 ? 'dos veces' : n === 3 ? 'tres vec
 /** What book_appointment answers for their own visit once the limit is reached. */
 export function repeatChangeRefusal(changes: number): string {
   return `Their visit has already been changed or cancelled ${timesInWords(changes)} without them coming, so this one is not yours to book or move. Do not offer times and do not say anything is booked or moved. Call hand_over_to_colleague with the visit and the day and time they want, and tell them, kindly, that it has already been changed ${vecesInWords(changes)} without them having come, that you are passing it to your colleague, and that their place cannot be guaranteed.`
+}
+
+/**
+ * The count once a visit of theirs is cancelled now, in this reply. Read
+ * before the reply, the count does not have it: on 1 Dec 2026 a patient's
+ * cancellation at 9:34 was their second change, the replies after it still
+ * offered times as buttons, and the code then refused to book the one they
+ * tapped, leaving a bare "mi compañera se pondrá en contacto contigo".
+ */
+export function countWithChangeToday(count: number, changedToday: boolean): number {
+  return changedToday ? count : count + 1
+}
+
+/**
+ * What cancel_appointment says next once that cancellation reaches the
+ * limit: no times, the reason, and the new day is a colleague's.
+ */
+export function repeatChangeAfterCancelNote(changes: number): string {
+  return `This cancellation makes ${timesInWords(changes)} their visit has been changed or cancelled without them coming, so a new one is not yours to offer or book. Do not offer times and do not call offer_times. In this same reply tell them, kindly, that it is cancelled (day and time in words), that their visit has already been changed ${vecesInWords(changes)} without them having been able to come, and that you are passing it to your colleague, who will find them a new time but cannot guarantee their place this time. If they have not said which day or time would suit them, ask it in that same reply. Then call hand_over_to_colleague saying which visit was cancelled and what they want.`
+}
+
+/** What offer_times answers for their own visit once the limit is reached. */
+export function repeatChangeOfferRefusal(changes: number): string {
+  return `Not offered. ${repeatChangeRefusal(changes)} Do not write in the reply any of the times you found either.`
 }
 
 /**

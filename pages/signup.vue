@@ -181,7 +181,7 @@ async function onSubmit() {
           />
           <template v-if="emailError === 'taken'" #error>
             {{ t('That email already has a QuiroFlow account.', 'Ese correo ya tiene una cuenta de QuiroFlow.') }}
-            <NuxtLink to="/login" class="font-semibold text-danger-text underline">{{ t('Sign in', 'Inicia sesión') }}</NuxtLink>
+            <NuxtLink to="/login" class="font-normal text-danger-text underline">{{ t('Sign in', 'Inicia sesión') }}</NuxtLink>
             {{ t('instead, or use a different address.', 'o usa otra dirección.') }}
           </template>
         </OnboardingFormField>
@@ -224,7 +224,7 @@ async function onSubmit() {
 
         <p v-else class="text-center text-[13.5px] text-ink-muted">
           {{ t('Already using QuiroFlow?', '¿Ya usas QuiroFlow?') }}
-          <NuxtLink to="/login" class="font-semibold text-brand-text hover:text-brand-hover">{{ t('Sign in', 'Inicia sesión') }}</NuxtLink>
+          <NuxtLink to="/login" class="font-normal text-brand-text hover:text-brand-hover">{{ t('Sign in', 'Inicia sesión') }}</NuxtLink>
         </p>
       </form>
     </template>

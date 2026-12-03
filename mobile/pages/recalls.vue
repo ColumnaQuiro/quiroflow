@@ -315,18 +315,18 @@ const canBook = computed(() => !!context.value && !restricted('calendar_read_onl
       <div class="shrink-0 border-b border-line bg-surface px-3 pb-2 pt-2 md:px-5">
         <div class="mx-auto max-w-[760px]">
         <div role="tablist" :aria-label="t('List', 'Lista')" class="mb-1.5 grid grid-cols-3 gap-1 rounded-ctl bg-chip-bg p-[3px] md:max-w-[460px]">
-          <button v-for="v in (['queue', 'snoozed', 'dismissed'] as const)" :key="v" type="button" role="tab" :aria-selected="view === v" class="h-8 rounded-ctlSm text-[12.5px] font-semibold" :class="view === v ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted'" :data-cy="`recalls-view-${v}`" @click="view = v">
+          <button v-for="v in (['queue', 'snoozed', 'dismissed'] as const)" :key="v" type="button" role="tab" :aria-selected="view === v" class="h-8 rounded-ctlSm text-[12.5px] font-normal" :class="view === v ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted'" :data-cy="`recalls-view-${v}`" @click="view = v">
             {{ v === 'queue' ? t('To contact', 'Por contactar') : v === 'snoozed' ? t('Snoozed', 'Pospuestos') : t('Dismissed', 'Descartados') }}
           </button>
         </div>
         <div role="tablist" class="grid grid-cols-2 gap-1 rounded-ctl bg-chip-bg p-[3px] md:max-w-[360px]">
-          <button v-for="s in (['mine', 'all'] as const)" :key="s" type="button" role="tab" :aria-selected="scope === s" class="h-8 rounded-ctlSm text-[13px] font-semibold" :class="scope === s ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted'" :data-cy="`recalls-scope-${s}`" @click="scope = s">
+          <button v-for="s in (['mine', 'all'] as const)" :key="s" type="button" role="tab" :aria-selected="scope === s" class="h-8 rounded-ctlSm text-[13px] font-normal" :class="scope === s ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted'" :data-cy="`recalls-scope-${s}`" @click="scope = s">
             {{ s === 'mine' ? t('My patients', 'Mis pacientes') : t('Whole clinic', 'Toda la clínica') }}
           </button>
         </div>
         <button v-if="view === 'queue'" type="button" role="switch" :aria-checked="everyone" class="mt-1.5 flex min-h-9 w-full items-center justify-between gap-3 text-left md:max-w-[360px]" data-cy="recalls-everyone" @click="everyone = !everyone">
           <span class="text-[12.5px] text-ink-muted">{{ everyone ? t('Everyone with nothing booked', 'Todos los que no tienen cita') : t(`No visit for ${MIN_WEEKS} weeks or more`, `Sin venir desde hace ${MIN_WEEKS} semanas o más`) }}</span>
-          <span class="text-[12.5px] font-semibold text-brand-text">{{ everyone ? t(`${MIN_WEEKS}+ weeks only`, `Solo ${MIN_WEEKS}+ semanas`) : t('Show everyone', 'Ver todos') }}</span>
+          <span class="text-[12.5px] font-normal text-brand-text">{{ everyone ? t(`${MIN_WEEKS}+ weeks only`, `Solo ${MIN_WEEKS}+ semanas`) : t('Show everyone', 'Ver todos') }}</span>
         </button>
         </div>
       </div>
@@ -340,37 +340,37 @@ const canBook = computed(() => !!context.value && !restricted('calendar_read_onl
           <div v-else class="mx-auto flex max-w-[760px] flex-col gap-2">
             <article v-for="r in parked" :key="r.patient_id" class="flex items-center gap-3 rounded-card border border-line bg-surface px-3.5 py-3 shadow-card" data-cy="recall-parked-row">
               <NuxtLink :to="`/patients/${r.patient_id}`" class="min-w-0 flex-1">
-                <span class="block truncate text-[15px] font-semibold text-ink-900">{{ `${r.first_name ?? ''} ${r.last_name ?? ''}`.trim() }}</span>
+                <span class="block truncate text-[15px] font-normal text-ink-900">{{ `${r.first_name ?? ''} ${r.last_name ?? ''}`.trim() }}</span>
                 <span class="block truncate text-[12.5px] text-ink-muted">
                   <template v-if="view === 'snoozed' && r.recall_snoozed_until">{{ t('Snoozed until', 'Pospuesto hasta el') }} {{ shortDate(`${r.recall_snoozed_until.slice(0, 10)}T12:00:00Z`) }}</template>
                   <template v-else-if="r.recall_dismissed_at">{{ t('Dismissed on', 'Descartado el') }} {{ shortDate(r.recall_dismissed_at) }}</template>
                   <template v-if="r.last_appointment_at"> · {{ t('last visit', 'última visita') }} {{ shortDate(r.last_appointment_at) }}</template>
                 </span>
               </NuxtLink>
-              <button type="button" class="flex h-9 shrink-0 items-center rounded-ctl border border-line-control px-3 text-[13px] font-semibold text-brand-text" data-cy="recall-restore" @click="restore(r)">{{ t('Restore', 'Restaurar') }}</button>
+              <button type="button" class="flex h-9 shrink-0 items-center rounded-ctl border border-line-control px-3 text-[13px] font-normal text-brand-text" data-cy="recall-restore" @click="restore(r)">{{ t('Restore', 'Restaurar') }}</button>
             </article>
           </div>
         </template>
         <AppSkeletonList v-else-if="contextLoading || loading" :rows="6" />
         <p v-else-if="loadError" class="rounded-card border border-danger-border bg-danger-bg px-3.5 py-3 text-[13.5px] text-danger-text">
-          {{ loadError }} <button type="button" class="ml-1 font-semibold underline" @click="load()">{{ t('Try again', 'Reintentar') }}</button>
+          {{ loadError }} <button type="button" class="ml-1 font-normal underline" @click="load()">{{ t('Try again', 'Reintentar') }}</button>
         </p>
         <p v-else-if="!recalls.length" class="mt-10 text-center text-[14px] text-ink-muted" data-cy="recalls-empty">{{ everyone ? t('Nobody to recall. Everyone has something booked.', 'Nadie por contactar. Todos tienen cita.') : t(`Nobody without a visit for ${MIN_WEEKS} weeks.`, `Nadie lleva ${MIN_WEEKS} semanas sin venir.`) }}</p>
         <div v-else class="mx-auto flex max-w-[760px] flex-col gap-2">
           <article v-for="r in recalls" :key="r.patient_id" class="rounded-card border border-line bg-surface px-3.5 py-3 shadow-card" data-cy="recall-row">
             <div class="flex items-start gap-3">
               <NuxtLink :to="`/patients/${r.patient_id}`" class="flex min-w-0 flex-1 items-start gap-3">
-                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-tint text-[12px] font-bold text-brand-text">{{ initialsOf(r) }}</span>
+                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-tint text-[12px] font-semibold text-brand-text">{{ initialsOf(r) }}</span>
                 <span class="min-w-0">
                   <span class="flex items-center gap-1.5">
                     <span v-if="r.recall_priority" class="text-[12px] text-warning-text" :title="t('Priority', 'Prioritario')" aria-hidden="true">★</span>
-                    <span class="truncate text-[15px] font-semibold text-ink-900">{{ nameOf(r) }}</span>
+                    <span class="truncate text-[15px] font-normal text-ink-900">{{ nameOf(r) }}</span>
                   </span>
                   <span class="block truncate text-[12.5px] text-ink-muted">{{ lastSeen(r) }}</span>
                   <span class="block truncate text-[12.5px]" :class="contactLine(r).tone === 'done' ? 'text-success-text' : contactLine(r).tone === 'warn' ? 'text-warning-text' : 'text-ink-muted'" data-cy="recall-last-contact">{{ contactLine(r).text }}</span>
                 </span>
               </NuxtLink>
-              <span class="shrink-0 rounded-full px-2 py-0.5 text-[11.5px] font-semibold" :class="longLapse(r) ? 'border border-warning-border bg-warning-bg text-warning-text' : 'bg-chip-bg text-chip-text'">{{ overdue(r) }}</span>
+              <span class="shrink-0 rounded-pill px-2 py-0.5 text-[11.5px] font-normal" :class="longLapse(r) ? 'border border-warning-border bg-warning-bg text-warning-text' : 'bg-chip-bg text-chip-text'">{{ overdue(r) }}</span>
             </div>
             <div class="mt-2.5 flex gap-2">
               <AppButton variant="primary" v-if="canWhatsApp(r)" class="flex-1" data-cy="recall-whatsapp" @click="sendingTo = r">
@@ -394,7 +394,7 @@ const canBook = computed(() => !!context.value && !restricted('calendar_read_onl
     </template>
 
     <div v-if="notice" class="pointer-events-none fixed inset-x-0 bottom-24 z-40 flex justify-center px-4 md:bottom-6" role="status">
-      <span class="rounded-full bg-ink-900 px-4 py-2 text-[13px] font-medium text-surface shadow-popover" data-cy="recalls-notice">{{ notice }}</span>
+      <span class="rounded-card bg-ink-900 px-4 py-2 text-[13px] font-normal text-surface shadow-popover" data-cy="recalls-notice">{{ notice }}</span>
     </div>
 
     <!-- More: log a call, book, snooze, dismiss; and, back from a call, how it went -->
@@ -402,7 +402,7 @@ const canBook = computed(() => !!context.value && !restricted('calendar_read_onl
       <div v-sheet-drag="() => { menuFor = null; calledFor = null }" class="flex max-h-[92%] w-full flex-col gap-1 overflow-y-auto rounded-t-[22px] bg-surface px-4 pt-2.5 shadow-popover md:max-w-[440px] md:rounded-[18px] md:pt-5" style="padding-bottom: max(env(safe-area-inset-bottom), 1.25rem)" role="dialog" aria-modal="true" :aria-label="nameOf((menuFor ?? calledFor)!)">
         <div class="mx-auto mb-1.5 h-1 w-[38px] shrink-0 rounded-full bg-line-control md:hidden" />
         <p class="px-1 text-[16px] font-semibold text-ink-900">{{ nameOf((menuFor ?? calledFor)!) }}</p>
-        <p class="px-1 pb-1 text-[11px] font-semibold uppercase tracking-[.05em] text-ink-muted">{{ calledFor ? t('How did the call go?', '¿Cómo ha ido la llamada?') : t('Log a call', 'Registrar llamada') }}</p>
+        <p class="px-1 pb-1 text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ calledFor ? t('How did the call go?', '¿Cómo ha ido la llamada?') : t('Log a call', 'Registrar llamada') }}</p>
         <div class="grid grid-cols-1 gap-1.5">
           <button v-for="a in (['called_no_answer', 'called_left_message', 'booked'] as const)" :key="a" type="button" class="flex min-h-11 items-center rounded-ctl border border-line-control px-3.5 text-left text-[14px] text-ink-900 disabled:opacity-50" :disabled="busy" :data-cy="`recall-log-${a}`" @click="logCall((menuFor ?? calledFor)!, a)">
             {{ t(ACTIONS[a][0], ACTIONS[a][1]) }}
@@ -410,9 +410,9 @@ const canBook = computed(() => !!context.value && !restricted('calendar_read_onl
         </div>
         <template v-if="menuFor">
           <AppButton variant="primary" v-if="canBook" :to="`/patients/${menuFor.patient_id}?book=1`" class="mt-2" data-cy="recall-book">{{ t('Book a visit', 'Reservar cita') }}</AppButton>
-          <p class="px-1 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-[.05em] text-ink-muted">{{ t('Snooze', 'Posponer') }}</p>
+          <p class="px-1 pb-1 pt-3 text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t('Snooze', 'Posponer') }}</p>
           <div class="grid grid-cols-4 gap-1.5">
-            <button v-for="s in SNOOZES" :key="s.days" type="button" class="h-11 rounded-card border border-line-control text-[13px] font-medium text-ink-700 disabled:opacity-50" :disabled="busy" :data-cy="`recall-snooze-${s.days}`" @click="snooze(menuFor, s.days)">{{ s.label }}</button>
+            <button v-for="s in SNOOZES" :key="s.days" type="button" class="h-11 rounded-card border border-line-control text-[13px] font-normal text-ink-700 disabled:opacity-50" :disabled="busy" :data-cy="`recall-snooze-${s.days}`" @click="snooze(menuFor, s.days)">{{ s.label }}</button>
           </div>
           <AppButton variant="danger" class="mt-3" data-cy="recall-dismiss" @click="dismiss(menuFor)">{{ t('Dismiss from recalls', 'Descartar de recordatorios') }}</AppButton>
         </template>

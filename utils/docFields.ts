@@ -52,6 +52,20 @@ export interface DocField {
   // diagram leaves the old object exactly where the signed documents that
   // already point at it expect to find it.
   imagePath?: string
+  // The three below are only set on a note template's blocks and on the notes
+  // written from one (utils/noteTemplates.ts); a patient form never has them.
+  //
+  // The patient-form question this field starts from, as
+  // "<doc template id>:<block id>": the practitioner's "Reason for visit"
+  // opens holding what the patient answered to "What brings you in?", instead
+  // of being typed again.
+  fillFrom?: string
+  // Starts from what this same field held in the patient's last note on the
+  // template: what was adjusted, the advice given.
+  remember?: boolean
+  // On a note: where the answer on screen came from, for as long as the
+  // practitioner has not changed it.
+  origin?: 'patient' | 'last'
 }
 
 // Only fields a plain text/date patient column can sensibly hold both ends

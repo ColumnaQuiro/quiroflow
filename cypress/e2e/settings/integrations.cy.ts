@@ -1,0 +1,122 @@
+// Settings › Integrations: every outside service on one page, connected ones
+// with how they are doing, the rest offered without being nagged about.
+//
+// What these hold it to: an integration a clinic does not use is never shown
+// as a problem, one that has stopped working is, and nobody sees a card for an
+// integration whose own settings page they could not open.
+//
+// Every name and id here is invented.
+
+const PASSWORD = 'Test1234!'
+
+function frontDesk(account: { accountId: string; clinicId: string }, patch: Record<string, unknown>) {
+  const email = `integrations-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.test`
+  cy.task('db:setRolePermissions', { accountId: account.accountId, roleName: 'Front Desk', patch })
+  return cy.task('db:createTeamMemberWithRole', { accountId: account.accountId, clinicId: account.clinicId, roleName: 'Front Desk', email, password: PASSWORD, fullName: 'Recepción Demo' }).then(() => email)
+}
+
+const ready = () => cy.get('[data-cy="integrations"][data-ready="true"]', { timeout: 30_000 })
+
+describe('Settings › Integrations', () => {
+  afterEach(() => cy.task('gc:stop'))
+
+  it('offers what is not connected without calling it missing', () => {
+    cy.seedStaffAccount().then((account) => {
+      cy.login(account.email, account.password)
+      cy.visit('/settings/integrations')
+      ready()
+      cy.get('[data-cy="integrations-connected"]').should('not.exist')
+      cy.get('[data-cy^="integration-attention-"]').should('not.exist')
+      cy.get('[data-cy="integrations-available"]').within(() => {
+        cy.get('[data-cy="integration-whatsapp"]').should('contain.text', 'WhatsApp')
+        cy.get('[data-cy="integration-connect-whatsapp"]').should('have.attr', 'href', '/settings/whatsapp')
+      })
+      cy.get('[data-cy="integrations"]').should('not.contain.text', 'Not connected')
+      cy.get('#settings-sections').contains('a', 'Integrations').should('have.attr', 'href', '/settings/integrations')
+    })
+  })
+
+  it('shows what is connected, and raises the one that has stopped working', () => {
+    cy.seedStaffAccount().then((account) => {
+      cy.task('db:updateRows', {
+        table: 'accounts',
+        values: {
+          whatsapp_phone_number_id: '100200300400500',
+          whatsapp_business_account_id: '900800700600500',
+          stripe_connect_account_id: 'acct_demo123',
+          gocardless_organisation_id: 'OR-DEMO-1',
+          gocardless_environment: 'sandbox',
+          gocardless_verification_status: 'successful',
+          google_business_location: 'locations/456',
+          google_business_location_title: 'Clínica Demo Centro',
+        },
+        match: { id: account.accountId },
+      })
+      cy.task('db:setAccountSecret', { accountId: account.accountId, name: 'whatsapp_access_token', value: 'EAA-not-a-real-token' })
+      cy.task('db:setAccountSecret', { accountId: account.accountId, name: 'gocardless_access_token', value: 'STUB-GC-TOKEN' })
+      // GoCardless has since asked for more information: the page reads it
+      // live, as the Payments card does, rather than trusting what was stored.
+      cy.task('gc:start', { organisationName: 'Clínica Demo', verificationStatus: 'action_required' })
+
+      cy.login(account.email, account.password)
+      cy.visit('/settings/integrations')
+      ready()
+      cy.get('[data-cy="integrations-connected"]').within(() => {
+        cy.get('[data-cy="integration-whatsapp"]').should('contain.text', 'Connected').and('contain.text', '900800700600500')
+        cy.get('[data-cy="integration-stripe"]').should('contain.text', 'Connected').and('contain.text', 'acct_demo123')
+        cy.get('[data-cy="integration-settings-stripe"]').should('have.attr', 'href', '/settings/payments#h-stripe')
+        cy.get('[data-cy="integration-gocardless"]').should('contain.text', 'Verification needed').and('contain.text', 'Clínica Demo')
+        // Made in Growth › Reputation, so that is where its Settings link goes.
+        cy.get('[data-cy="integration-googleBusiness"]').should('contain.text', 'Connected').and('contain.text', 'Clínica Demo Centro')
+        cy.get('[data-cy="integration-settings-googleBusiness"]').should('have.attr', 'href', '/growth/reputation')
+        // Each card carries its own brand's mark.
+        cy.get('[data-cy="integration-whatsapp"] [data-brand="whatsapp"]').should('exist')
+        cy.get('[data-cy="integration-stripe"] [data-brand="stripe"]').should('exist')
+      })
+      cy.get('[data-cy="integration-attention-gocardless"]').should('contain.text', 'More information is needed before this account can collect')
+      cy.get('[data-cy^="integration-attention-"]').should('have.length', 1)
+      // Connected ones are not offered again.
+      cy.get('[data-cy="integrations-available"] [data-cy="integration-whatsapp"]').should('not.exist')
+      cy.get('[data-cy="integrations-available"] [data-cy="integration-stripe"]').should('not.exist')
+    })
+  })
+
+  it('raises a Google connection that never chose its listing', () => {
+    cy.seedStaffAccount().then((account) => {
+      // Back from Google's consent screen without picking the clinic's listing:
+      // Google holds the permission and no review is being read.
+      cy.task('db:setAccountSecret', { accountId: account.accountId, name: 'google_business_refresh_token', value: 'not-a-real-refresh-token' })
+      cy.login(account.email, account.password)
+      cy.visit('/settings/integrations')
+      ready()
+      cy.get('[data-cy="integration-googleBusiness"]').should('contain.text', 'No listing chosen')
+      cy.get('[data-cy="integration-attention-googleBusiness"]')
+        .should('contain.text', 'no listing has been chosen')
+        .contains('a', 'Choose listing')
+        .should('have.attr', 'href', '/growth/reputation?google=choose')
+    })
+  })
+
+  it('shows each person only the integrations they could open', () => {
+    cy.seedStaffAccount().then((account) => {
+      frontDesk(account, { settings_access: true, communication_config: true, billing_config: false }).then((email) => {
+        cy.login(email as string, PASSWORD)
+        cy.visit('/settings/integrations')
+        ready()
+        cy.get('[data-cy="integration-whatsapp"]').should('exist')
+        cy.get('[data-cy="integration-stripe"]').should('not.exist')
+        cy.get('[data-cy="integration-gocardless"]').should('not.exist')
+      })
+    })
+  })
+
+  it('is closed to someone who can open neither payments nor communication settings', () => {
+    cy.seedStaffAccount().then((account) => {
+      frontDesk(account, { settings_access: true, communication_config: false, billing_config: false }).then((email) => {
+        cy.login(email as string, PASSWORD)
+        cy.visit('/settings/integrations')
+        cy.location('pathname').should('not.eq', '/settings/integrations')
+      })
+    })
+  })
+})

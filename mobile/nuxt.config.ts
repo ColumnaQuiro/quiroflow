@@ -51,6 +51,8 @@ export default defineNuxtConfig({
   // token there is nowhere to send them, so none are made.
   sourcemap: { client: process.env.SENTRY_AUTH_TOKEN ? 'hidden' : false },
   modules: ['@nuxtjs/tailwindcss', '@nuxtjs/supabase'],
+  // Off, as it was under Nuxt 3, to match the web app (see nuxt.config.ts).
+  typescript: { tsConfig: { compilerOptions: { noUncheckedIndexedAccess: false } } },
   // theme.css declares its fonts at /fonts/… (the repo's public/fonts/), and
   // inside the WebView that path is capacitor://localhost/fonts/…, served
   // from this build's own output. Listing the directory here has

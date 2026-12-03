@@ -17,6 +17,27 @@ export interface PromptClinic {
   clinicHours: BusinessHours | null
   /** The hours of each practitioner who takes bookings there (team_members.business_hours). */
   practitionerHours: (BusinessHours | null)[]
+  /** The same people with their names, for the days each one sees patients (practitionerDays). */
+  practitioners?: { fullName: string; hours: BusinessHours | null }[]
+}
+
+/**
+ * The days each practitioner sees patients at a clinic, one line each, when
+ * there are two or more: "Natacha: Tuesday, Wednesday and Thursday". Asked
+ * which days Natacha does not work (18 Nov 2026), Alba had only the team's
+ * hours merged, and no way to tell. Null for a single practitioner (the
+ * clinic's own days say it) or when nobody's days can be told.
+ */
+export function practitionerDays(clinic: Pick<PromptClinic, 'clinicHours' | 'practitioners'>): string[] | null {
+  const people = (clinic.practitioners ?? []).filter((p) => p.fullName.trim())
+  if (people.length < 2) return null
+  const called = teamCallNames(people.map((p) => p.fullName))
+  const lines = people.map((person) => {
+    const days = DAYS.filter(([key]) => practitionerWindowsForDay(clinic.clinicHours?.[key] ?? [], person.hours, key).length > 0).map(([, day]) => day)
+    const name = called.get(person.fullName.replace(/\s+/g, ' ').trim()) ?? person.fullName
+    return days.length ? `${name}: ${days.length === 1 ? days[0] : `${days.slice(0, -1).join(', ')} and ${days[days.length - 1]}`}` : null
+  })
+  return lines.every(Boolean) ? (lines as string[]) : null
 }
 
 const DAYS: [string, string][] = [
@@ -54,6 +75,7 @@ export function clinicDetailsSection(clinics: PromptClinic[]): string {
   if (!clinics.length) return ''
   const blocks = clinics.map((clinic) => {
     const hours = clinicOpeningHours(clinic)
+    const days = practitionerDays(clinic)
     const address = clinic.address?.replace(/\s+,/g, ',').replace(/\s+/g, ' ').trim()
     return [
       clinics.length > 1 ? `## ${clinic.name}` : `Name: ${clinic.name}`,
@@ -61,6 +83,7 @@ export function clinicDetailsSection(clinics: PromptClinic[]): string {
       clinic.phone?.trim() ? `Phone: ${clinic.phone.trim()}` : '',
       clinic.email?.trim() ? `Email: ${clinic.email.trim()}` : '',
       hours ? `When patients are seen:\n${hours.map((line) => `- ${line}`).join('\n')}` : '',
+      days ? `Days each chiropractor sees patients:\n${days.map((line) => `- ${line}`).join('\n')}\nWhen they ask for one of them on a day she or he does not work, say so and offer that person's own days.` : '',
     ].filter(Boolean).join('\n')
   })
   return [

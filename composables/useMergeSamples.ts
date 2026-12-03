@@ -6,14 +6,33 @@ import { MERGE_FIELD_SAMPLES } from '~/utils/mergeFieldSamples'
 // full-screen email editor. The real values arrive per patient at send time;
 // the examples themselves live in utils/mergeFieldSamples.ts, shared with
 // "Send test to me".
+//
+// "Ver como" (components/automations/email/ViewAs.vue) swaps the example for
+// one real patient: their values, as the send would resolve them
+// (/api/automations/merge-preview), for every preview at once. A field with
+// nothing behind it for that patient still shows the example.
 
 const escapeHtml = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+
+export interface MergePreviewPatient {
+  id: string
+  name: string
+  values: Record<string, string>
+  sender: { clinicName: string | null; clinicEmail: string | null; usualPractitionerName: string | null }
+  viaTutor: boolean
+}
+
+/** The patient every email preview is shown as, or null for the example one. */
+export function useMergePreviewPatient() {
+  return useState<MergePreviewPatient | null>('automation-merge-preview-patient', () => null)
+}
 
 export function useMergeSamples() {
   const t = useT()
   const b = useBuilder()
   const store = useAccountStore()
   const supabase = useSupabaseClient()
+  const viewAs = useMergePreviewPatient()
 
   const clinicName = computed(() => store.currentClinic?.name ?? '')
   const logoUrl = computed(() => {
@@ -23,6 +42,8 @@ export function useMergeSamples() {
   const bookingUrl = computed(() => (store.accountSlug && import.meta.client ? `${window.location.origin}/book/${store.accountSlug}` : 'https://app.quiroflow.com/book/clinica-demo'))
 
   function sample(key: string): string {
+    const real = viewAs.value?.values[key]
+    if (real) return real
     if (key === 'clinic_name') return clinicName.value
     if (key === 'clinic_address') return store.currentClinic?.address ?? ''
     if (key === 'booking_link') return bookingUrl.value
@@ -41,5 +62,5 @@ export function useMergeSamples() {
     ...(b.isLead.value ? b.leadQuestions.value.map((q) => ({ key: q.key, label: short(q.question), group: 'lead' as const })) : []),
   ])
 
-  return { sample, fillHtml, fillText, fields, clinicName, logoUrl, bookingUrl }
+  return { sample, fillHtml, fillText, fields, clinicName, logoUrl, bookingUrl, viewAs }
 }

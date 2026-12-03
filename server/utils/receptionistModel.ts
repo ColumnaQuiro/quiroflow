@@ -6,17 +6,19 @@ import { availabilityLists, FREE_TIMES_MAX_DAYS, FREE_TIMES_MAX_TIMES, parseFree
 import { clinicDateOf, startOfLocalDate } from '~/utils/clinicClock'
 import { briefingLeak } from '~/utils/receptionistGuard'
 import { isNoReply, replyActed } from '~/utils/receptionistAutoReply'
-import { FIXED_IN_CODE, fixStyle, styleNote, styleProblems } from '~/utils/receptionistStyle'
+import { FIXED_IN_CODE, fixStyle, styleNote, styleProblems, type StyleContext } from '~/utils/receptionistStyle'
 import { receptionistSystemBlocks, withTailBreakpoint, type ReceptionistPrompt } from '~/utils/receptionistPrompt'
 import { ADD_TO_WAITLIST, ASK_WHY_CANCELLED, BOOK_APPOINTMENT, CANCEL_APPOINTMENT, GIVE_VISIT_TO, OFFER_TIMES, RECORD_CANCELLATION_REASON, STOP_EARLIER_TIME_OFFERS, STOP_FOLLOW_UPS, WRITE_BACK_ON, type OfferDraft, type OfferHints } from '~/server/utils/receptionistBooking'
 import type { OfferedSlot, SlotLanguage } from '~/utils/receptionistConversion'
-import { confirmationInWords, confirmationIsPlain, offerInWords, withOfferLead, wordsMatchOffer, type BookedDetails } from '~/utils/receptionistOffers'
-import { findTypeByName } from '~/utils/receptionistTypes'
+import { confirmationInWords, confirmationIsPlain, offerInWords, slotClock, withOfferLead, wordsMatchOffer, type BookedDetails } from '~/utils/receptionistOffers'
+import { findTypeByName, typeForMove } from '~/utils/receptionistTypes'
 import { cleanReply, clockTimes, misstatedVisitNote, misstatedVisitTime, offeredTimeCount, tooManyTimesNote, unbookedClaim, unbookedClaimNote } from '~/utils/receptionistHistory'
 import { colleaguePromise, colleaguePromiseReason, handoverReasonSaysNothing, UNEXPLAINED_HANDOVER_REASON } from '~/utils/receptionistFollowThrough'
-import { contradictingTimes, fullClaimNote, noFreeTimeClaim, type FreeTimesSource } from '~/utils/receptionistFullClaims'
+import { contradictingTimes, fullClaimNote, noFreeTimeClaim, onlyClaimNote, onlyFreeTimeClaim, otherFreeTimes, skippedFreeTime, skippedNote, type FreeTimesSource } from '~/utils/receptionistFullClaims'
 import { languageNote, languageProblem, theirLanguage } from '~/utils/receptionistLanguageCheck'
+import { REASON_TIMES_NOTE, REPEATED_OFFER_NOTE, reasonAsksForTimes, sameTimesAsLastOffer } from '~/utils/receptionistRepeatOffer'
 import { shiftDate } from '~/utils/automationTriggerMatch'
+import { teamBackOnNote, withTeamBackOn, type TeamBackOn } from '~/utils/receptionistHandover'
 
 // How the receptionist talks to the model, for all three of its callers --
 // lead drafts, patient drafts and "Try Alba" -- so they cannot drift apart.
@@ -75,7 +77,8 @@ const FIND_FREE_TIMES: Anthropic.Tool = {
     properties: {
       from_date: { type: 'string', description: 'First date to look at, as YYYY-MM-DD.' },
       to_date: { type: 'string', description: `Last date, as YYYY-MM-DD, at most ${FREE_TIMES_MAX_DAYS - 1} days after from_date. Leave out to look at one day.` },
-      appointment_type: { type: 'string', description: 'One of the appointment types you can offer, by its exact name. Leave out for all of them.' },
+      appointment_type: { type: 'string', description: 'One of the appointment types you can offer, by its exact name. Leave out for all of them, and leave out when moving a visit (move_visit_on): the times are then for that visit\'s own type.' },
+      move_visit_on: { type: 'string', description: 'When the times are to move a visit they already have: that visit\'s current day and time, as "YYYY-MM-DD HH:MM". The times are then for that visit\'s own type, never a first visit or an offer. Leave out for a new visit.' },
       for_name: {
         type: 'string',
         description: "When the visit is for one of their children, or an adult in their family listed in your instructions, rather than for them: that person's name. Their times are then with that person's own practitioner. Leave out for the person writing.",
@@ -123,6 +126,8 @@ export interface ReceptionistToolUse {
   name: string
   input: Record<string, unknown>
   ok: boolean
+  /** What the tool told the model when it refused (traceToolUses keeps only its kind). */
+  error?: string
 }
 
 /**
@@ -167,6 +172,8 @@ export function freeTimesLookup(
   forWhom: FreeTimesForWhom | null = null,
   // The conversation the times are offered in (loadReceptionistCalendar's offeredTo).
   offeredTo?: string | null,
+  // Their booked visits and those visits' types, for move_visit_on (typeForMove).
+  booked: { appointments: { startsAt: string; typeId: string | null }[]; types: OfferedType[] } | null = null,
 ): FreeTimesLookup {
   return async (input) => {
     const now = new Date()
@@ -184,8 +191,18 @@ export function freeTimesLookup(
       whose = found
     }
 
-    const named = query.typeName ? findTypeByName(whose.types, query.typeName) : null
-    let chosen = query.typeName ? (named ? [named] : []) : whose.types
+    // Moving a visit they have: its own type, whatever was named (typeForMove).
+    const moveOn = typeof (input as { move_visit_on?: unknown } | null)?.move_visit_on === 'string' ? (input as { move_visit_on: string }).move_visit_on.trim() : ''
+    let moving: OfferedType | null = null
+    if (moveOn) {
+      if (forName) return { content: 'move_visit_on is only for a visit of the person writing. Leave it out when looking up times for someone else.', isError: true }
+      const found = typeForMove(moveOn, booked?.appointments ?? [], booked?.types ?? [], timeZone)
+      if ('error' in found) return { content: found.error, isError: true }
+      moving = found.type
+    }
+
+    const named = !moving && query.typeName ? findTypeByName(whose.types, query.typeName) : null
+    let chosen = moving ? [moving] : query.typeName ? (named ? [named] : []) : whose.types
     if (chosen.length === 0) {
       return { content: `"${query.typeName}" is not a type you can offer${forName ? ` ${forName}` : ''}. Use one of: ${whose.types.map((type) => type.name).join(', ')}.`, isError: true }
     }
@@ -194,6 +211,7 @@ export function freeTimesLookup(
     // types she does (20 Nov 2026, matchChiropractor).
     const asked = typeof (input as { chiropractor?: unknown } | null)?.chiropractor === 'string' ? ((input as { chiropractor: string }).chiropractor).replace(/\s+/g, ' ').trim().slice(0, 80) : ''
     let withWhom: string | null = null
+    let askedId: string | null = null
     if (asked && !forName) {
       const found = await findChiropractor(calendarClient, accountId, asked)
       if ('error' in found) return { content: found.error, isError: true }
@@ -202,19 +220,55 @@ export function freeTimesLookup(
       chosen = hers
       whose = { ...whose, practitionerIds: [found.id] }
       withWhom = found.fullName
+      askedId = found.id
     }
 
-    const calendar = await loadReceptionistCalendar(calendarClient, accountId, config, chosen, now, {
+    let calendar = await loadReceptionistCalendar(calendarClient, accountId, config, chosen, now, {
       from: startOfLocalDate(query.from, timeZone),
       days: query.days,
       maxTimesPerList: FREE_TIMES_MAX_TIMES,
     }, whose.practitionerIds, offeredTo)
+    // Read once more before giving up: the same look-up, a moment earlier
+    // in the same reply, had worked, and the second failing sent a parent
+    // asking for two children's visits to a person at 22:20 (30 Nov 2026).
     if (!calendar.availability) {
-      return { content: 'The calendar could not be read. Do not offer a time: ask which days suit them and say your colleague will confirm an exact time shortly.', isError: true }
+      calendar = await loadReceptionistCalendar(calendarClient, accountId, config, chosen, now, {
+        from: startOfLocalDate(query.from, timeZone),
+        days: query.days,
+        maxTimesPerList: FREE_TIMES_MAX_TIMES,
+      }, whose.practitionerIds, offeredTo)
     }
     const span = `the ${query.days} day${query.days === 1 ? '' : 's'} from ${query.from}`
+    // Nothing to compute from is mostly not a calendar that failed: it is
+    // their own chiropractor not working any of those days (Monday, for one
+    // who works Tuesday to Thursday), or one no longer booked online. Told
+    // "the calendar could not be read", the model handed four patients to a
+    // person in ten days, one of whom waited about a hundred hours (21 Nov -
+    // 1 Dec 2026). Unasked-for narrowing is widened to the team, as the
+    // prompt's own list already is (loadPatientCalendar); a chiropractor they
+    // asked for, or the one a visit being moved stays with, is said plainly.
+    let widened = false
+    if (!calendar.availability && whose.practitionerIds && !withWhom && !moving) {
+      const team = await loadReceptionistCalendar(calendarClient, accountId, config, chosen, now, {
+        from: startOfLocalDate(query.from, timeZone),
+        days: query.days,
+        maxTimesPerList: FREE_TIMES_MAX_TIMES,
+      }, null, offeredTo)
+      if (team.availability) {
+        calendar = team
+        widened = true
+      }
+    }
+    if (!calendar.availability) {
+      const ids = askedId ? [askedId] : whose.practitionerIds
+      const days = ids ? await workingDaysOf(calendarClient, accountId, ids) : null
+      if (days) return { content: `${days} Nothing is free with them in ${span}. Look up one of the days they work instead, or another chiropractor if the person would rather keep the day; never say the calendar could not be read.`, isError: true }
+      return { content: 'The calendar could not be read. Do not offer a time: ask which days suit them and say your colleague will confirm an exact time shortly.', isError: true }
+    }
+    const usualDays = widened && whose.practitionerIds ? await workingDaysOf(calendarClient, accountId, whose.practitionerIds) : null
+    const widenedNote = widened ? ` Their usual chiropractor has no hours on those days (a day off, or no longer booked online), so these are the rest of the team's: say they are with another chiropractor, and book with any_chiropractor true.${usualDays ? ` ${usualDays} If they would rather keep their own, look up one of those days.` : ''}` : ''
     return {
-      content: [`Free start times${forName ? ` for ${forName}` : ''}${withWhom ? ` with ${withWhom} only` : ''} for ${span}, in the clinic's local time. A day not listed has nothing free.${withWhom ? ` Book any of them with chiropractor "${withWhom}".` : ''}`, ...availabilityLists(calendar.availability, `in ${span}`)].join('\n\n'),
+      content: [`Free start times${forName ? ` for ${forName}` : ''}${withWhom ? ` with ${withWhom} only` : ''} for ${span}, in the clinic's local time. A day not listed has nothing free.${withWhom ? ` Book any of them with chiropractor "${withWhom}".` : ''}${widenedNote}`, ...availabilityLists(calendar.availability, `in ${span}`)].join('\n\n'),
       isError: false,
       source: {
         from: query.from,
@@ -268,6 +322,15 @@ function pushNote(messages: Anthropic.MessageParam[], content: Anthropic.Content
   } else {
     messages.push({ role: 'user', content: note })
   }
+}
+
+/**
+ * The last line they wrote: a user turn can hold several of their messages
+ * (and a day mark), and "Cambiar cita" is a whole message of its own.
+ */
+function lastInboundText(text: string): string {
+  const lines = text.split('\n').map((line) => line.trim()).filter(Boolean)
+  return lines[lines.length - 1] ?? ''
 }
 
 /** The words of a message, its images and documents left out. */
@@ -406,6 +469,18 @@ async function runOnce(
     teamNames?: string[]
     /** Names the conversation in the log when a draft is withheld; never its content. */
     logLabel: string
+    /**
+     * The day the team is back, when the clinic will not open again today
+     * (teamAnswersOn): a handover says it instead of "en breve"
+     * (utils/receptionistHandover.ts).
+     */
+    teamBackOn?: TeamBackOn | null
+    /**
+     * What the house-style checks read beside the text (utils/receptionistStyle.ts):
+     * the clinic's type names and cards, and the receptionist's name. Their
+     * last message is added here.
+     */
+    style?: Omit<StyleContext, 'lastInbound'>
   },
 ): Promise<ReceptionistRun> {
   const messages: Anthropic.MessageParam[] = [...opts.messages]
@@ -489,7 +564,18 @@ async function runOnce(
   // The language they write in, from their own messages (utils/receptionistLanguageCheck.ts),
   // and whether a reply in another one, or with English words in Spanish, has been sent back once.
   const theirs = theirLanguage(opts.messages.filter((m) => m.role === 'user').map((m) => messageText(m.content)))
+  const lastUser = [...opts.messages].reverse().find((m) => m.role === 'user')
+  const styleContext: StyleContext = { ...opts.style, lastInbound: lastUser ? lastInboundText(messageText(lastUser.content)) : undefined }
   let languageRewritten = false
+  // The clinic's last message, to tell an offer of the same times again
+  // (sameTimesAsLastOffer), and whether such a reply was sent back once.
+  const lastAssistant = [...opts.messages].reverse().find((m) => m.role === 'assistant')
+  const lastClinicMessage = lastAssistant ? messageText(lastAssistant.content) : null
+  let repeatRewritten = false
+  // A cancellation reason recorded whose instruction is to offer two times
+  // (reasonAsksForTimes), and whether a reply offering none went back once.
+  let reasonWantsTimes = false
+  let reasonRewritten = false
   for (let round = 0; ; round++) {
     const message = await client.messages.create({
       model: opts.model,
@@ -582,9 +668,20 @@ async function runOnce(
       }
       // Their visit's time is the diary's: a reply giving it another, because
       // they insisted, goes back once and is refused the second time.
-      const misstated = opts.standingTimes && text ? misstatedVisitTime(text, done, opts.standingTimes) : null
+      // The times offer_times offered in this reply are offers, not their
+      // visit's time: "Tu cita del miércoles 2 a las 12:00: te propongo el
+      // jueves 3 a las 12:30..." was read as giving the visit 12:30, held back
+      // twice and sent to Sonnet at fifty times the price (29 Nov 2026).
+      const offeredClocks = offering ? offeredSlots.map(slotClock) : []
+      const misstated = opts.standingTimes && text ? misstatedVisitTime(text, new Set([...done, ...offeredClocks]), opts.standingTimes) : null
       if (misstated) {
         if (timeRewritten) {
+          // With times to tap, the code can word the offer itself: better
+          // than nothing, or a second, dearer model.
+          if (offering) {
+            checks.push('visit_time_offer_in_code')
+            return run(offerInWords(offer?.slots ?? offeredSlots, language), false)
+          }
           console.warn(`[receptionist] withheld a reply for ${opts.logLabel}: it gives a visit a time the diary does not have`)
           checks.push('visit_time_withheld')
           return run('', true)
@@ -616,11 +713,59 @@ async function runOnce(
         messages.push({ role: 'user', content: fullClaimNote(fullClaim, contradicted) })
         continue
       }
+      // "El único hueco de la semana que viene por la tarde" while the list
+      // has others that week (27 Nov 2026), and "esta semana no tenemos
+      // huecos" followed by times a week later than the next free ones
+      // (26 Nov): back once each time with the times; a second attempt goes
+      // as it is rather than leave them without an answer.
+      const onlyClaim = opts.freeTimes && text && !booked && !fullClaimRewritten && !isNoReply(text) ? onlyFreeTimeClaim(text, opts.freeTimes.from, opts.teamNames) : null
+      const others = onlyClaim ? otherFreeTimes(onlyClaim, sources) : null
+      if (onlyClaim && others) {
+        fullClaimRewritten = true
+        checks.push('only_claim_rewritten')
+        messages.push({ role: 'assistant', content: message.content })
+        messages.push({ role: 'user', content: onlyClaimNote(onlyClaim, others) })
+        continue
+      }
+      const skipped = fullClaim && offering && !fullClaimRewritten ? skippedFreeTime(fullClaim, offeredSlots, sources) : null
+      if (fullClaim && skipped) {
+        fullClaimRewritten = true
+        checks.push('skipped_week_rewritten')
+        messages.push({ role: 'assistant', content: message.content })
+        messages.push({ role: 'user', content: skippedNote(fullClaim, skipped) })
+        continue
+      }
+      // The same two times they have just answered with something else
+      // ("por las mañanas"), offered a third time to a lead (30 Nov 2026):
+      // back once to look further ahead for what they asked.
+      if (text && offering && !repeatRewritten && !isNoReply(text) && sameTimesAsLastOffer(offeredSlots, lastClinicMessage)) {
+        repeatRewritten = true
+        checks.push('repeated_offer_rewritten')
+        messages.push({ role: 'assistant', content: message.content })
+        messages.push({ role: 'user', content: REPEATED_OFFER_NOTE })
+        continue
+      }
+      // A first visit cancelled "por motivos míos", recorded as "other" --
+      // offer two times in the same reply -- and closed with "escríbenos"
+      // instead (30 Nov 2026): back once; a second attempt goes as it is.
+      if (text && reasonWantsTimes && !offering && !bookedVisit && !reasonRewritten && !isNoReply(text)) {
+        reasonRewritten = true
+        checks.push('reason_times_rewritten')
+        messages.push({ role: 'assistant', content: message.content })
+        messages.push({ role: 'user', content: REASON_TIMES_NOTE })
+        continue
+      }
       // Their language, checked in code: "¿Also cancelo…?" in a Spanish
       // reply (22 Nov 2026), or a reply in English to someone writing in
       // Spanish. Back once, not after a booking; if it is still wrong it goes
       // as it is rather than leave them without an answer.
-      const wrongLanguage = text && !booked && !languageRewritten && !isNoReply(text) ? languageProblem(text, theirs) : null
+      // A booking's confirmation is checked too, for a whole reply in the
+      // wrong language only: a daughter writing in Spanish for her mother,
+      // who speaks English, got the confirmation entirely in English
+      // (30 Nov 2026). The second round cannot book again: book_appointment
+      // refuses the same person twice in one reply.
+      const checkedLanguage = text && !languageRewritten && !isNoReply(text) ? languageProblem(text, theirs) : null
+      const wrongLanguage = checkedLanguage && (!booked || checkedLanguage.kind === 'wrong_language') ? checkedLanguage : null
       if (wrongLanguage) {
         languageRewritten = true
         checks.push(wrongLanguage.kind === 'wrong_language' ? 'language_rewritten' : 'english_words_rewritten')
@@ -631,7 +776,7 @@ async function runOnce(
       // The house style, checked in code (utils/receptionistStyle.ts): what
       // needs rewording goes back once -- not after a booking, which a second
       // round must not be tempted to repeat -- and the rest is mended here.
-      const needsWords = text ? styleProblems(text, opts.teamNames).filter((problem) => !FIXED_IN_CODE.includes(problem)) : []
+      const needsWords = text ? styleProblems(text, opts.teamNames, styleContext).filter((problem) => !FIXED_IN_CODE.includes(problem)) : []
       if (needsWords.length && !styleRewritten && !booked) {
         styleRewritten = true
         checks.push('style_rewritten')
@@ -639,7 +784,7 @@ async function runOnce(
         messages.push({ role: 'user', content: styleNote(needsWords) })
         continue
       }
-      const reply = text && !isNoReply(text) ? fixStyle(text, opts.teamNames) : text
+      const reply = text && !isNoReply(text) ? fixStyle(text, opts.teamNames, styleContext) : text
       const leak = reply ? briefingLeak(reply, opts.internalNotes) : null
       if (leak) {
         console.warn(`[receptionist] withheld a draft for ${opts.logLabel}: it ${leak}`)
@@ -660,6 +805,15 @@ async function runOnce(
         handedOver = mustHandOver
         checks.push('form_handed_over')
       }
+      // Handed to a team that is not there until another day: the reply
+      // says which day, never "en breve" (28 Nov 2026).
+      if (handedOver && opts.teamBackOn && reply && !isNoReply(reply) && language !== 'fr') {
+        const told = withTeamBackOn(reply, opts.teamBackOn, language === 'en' ? 'en' : 'es')
+        if (told !== reply) {
+          checks.push('team_back_on_said')
+          return run(told, false)
+        }
+      }
       return run(reply, false)
     }
 
@@ -679,7 +833,7 @@ async function runOnce(
         await (async (): Promise<Anthropic.ToolResultBlockParam> => {
         let result: { content: string; isError: boolean }
         if (use.name === 'book_appointment' && opts.book && mustHandOver) {
-          result = { content: 'Not booked: what they wrote in the clinic\'s form goes to the chiropractor first. Do not say anything is booked and do not offer times: tell them the chiropractor will write to them.', isError: true }
+          result = { content: 'Not booked: what they wrote in the clinic\'s form goes to the chiropractor first. Do not say anything is booked and do not offer times: tell them the chiropractor will write to them. Still answer anything else they asked that you can answer (a price, the address, the hours).', isError: true }
         } else if (use.name === 'book_appointment' && opts.book) {
           result = await opts.book(use.input).catch((err) => {
             console.error('[receptionist] book_appointment failed:', (err as Error)?.message ?? err)
@@ -722,6 +876,7 @@ async function runOnce(
             console.error('[receptionist] record_cancellation_reason failed:', (err as Error)?.message ?? err)
             return { content: 'It could not be recorded. Just answer them.', isError: true }
           })
+          if (!result.isError && reasonAsksForTimes(result.content)) reasonWantsTimes = true
         } else if (use.name === 'give_visit_to' && opts.give) {
           result = await opts.give(use.input).catch((err) => {
             console.error('[receptionist] give_visit_to failed:', (err as Error)?.message ?? err)
@@ -767,7 +922,7 @@ async function runOnce(
             // the question still gets its answer in the last message.
             result = mustHandOver
               ? { content: 'Done: the chiropractor has been told, and you will not answer in this conversation until someone at the clinic has. Now write your last message, in two parts: first answer what they asked in their last message (a price they asked for, in euros), then tell them you have passed what they described on to the chiropractor, who will write to them. Do not offer times and do not promise when.', isError: false }
-              : { content: 'Done: your colleagues have been told, and you will not answer in this conversation until one of them has. Now write your last message: tell them your colleague will pick this up shortly. Do not promise a time.', isError: false }
+              : { content: opts.teamBackOn ? `Done: your colleagues have been told, and you will not answer in this conversation until one of them has. ${teamBackOnNote(opts.teamBackOn)} Now write your last message.` : 'Done: your colleagues have been told, and you will not answer in this conversation until one of them has. Now write your last message: tell them your colleague will pick this up shortly. Do not promise a time.', isError: false }
           }
         } else {
           result = { content: `There is no tool called ${use.name}.`, isError: true }
@@ -775,7 +930,7 @@ async function runOnce(
         if (!result.isError && (use.name === 'book_appointment' || use.name === 'cancel_appointment' || use.name === 'give_visit_to')) {
           for (const t of clockTimes(JSON.stringify(use.input ?? {}))) done.add(t)
         }
-        toolUses.push({ name: use.name, input: (use.input ?? {}) as Record<string, unknown>, ok: !result.isError })
+        toolUses.push({ name: use.name, input: (use.input ?? {}) as Record<string, unknown>, ok: !result.isError, ...(result.isError ? { error: result.content } : {}) })
         // Told, so it does not write them again: they go out in front of its reply (withOfferLead).
         if (use.name === 'offer_times' && !result.isError && offerWords) result = { ...result, content: `${result.content} ${OFFER_LEAD_NOTE}` }
         return { type: 'tool_result', tool_use_id: use.id, content: result.content, is_error: result.isError }
@@ -798,4 +953,28 @@ const HAND_OVER: Anthropic.Tool = {
     required: ['reason'],
     additionalProperties: false,
   },
+}
+
+const WEEKDAYS: [string, string][] = [['mon', 'Monday'], ['tue', 'Tuesday'], ['wed', 'Wednesday'], ['thu', 'Thursday'], ['fri', 'Friday'], ['sat', 'Saturday'], ['sun', 'Sunday']]
+
+/**
+ * Which weekdays these chiropractors work, in a sentence for the model --
+ * "Natacha Felix works on Tuesday, Wednesday and Thursday." -- or that one can
+ * no longer be booked online. Null when it cannot be told (no hours set, a
+ * read that failed): then the calendar really is the unknown.
+ */
+async function workingDaysOf(client: SupabaseClient<Database>, accountId: string, ids: string[]): Promise<string | null> {
+  const { data, error } = await client.from('team_members').select('full_name, business_hours, online_booking_enabled').eq('account_id', accountId).in('id', ids)
+  if (error || !data?.length) return null
+  const lines = (data as { full_name: string | null; business_hours: Record<string, unknown> | null; online_booking_enabled: boolean | null }[]).map((m) => {
+    const name = m.full_name || 'Their chiropractor'
+    if (m.online_booking_enabled === false) return `${name} cannot be booked by you at the moment.`
+    const hours = m.business_hours ?? null
+    if (!hours) return null
+    const days = WEEKDAYS.filter(([key]) => Array.isArray(hours[key]) && (hours[key] as unknown[]).length > 0).map(([, day]) => day)
+    if (!days.length) return null
+    return `${name} works on ${days.length > 1 ? `${days.slice(0, -1).join(', ')} and ${days[days.length - 1]}` : days[0]}.`
+  })
+  if (lines.some((line) => line === null)) return null
+  return lines.join(' ')
 }

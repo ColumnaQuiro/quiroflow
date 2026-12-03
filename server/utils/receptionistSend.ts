@@ -1,4 +1,5 @@
 import type { H3Event } from 'h3'
+import { textLanguage } from '~/utils/receptionistLanguageCheck'
 import { sendInboxMessage, withChoiceLines } from '~/server/utils/inboxSend'
 import type { WhatsAppChoices } from '~/server/utils/whatsappSend'
 import { CANCELLATION_REASON_BUTTON, cancellationReasonRows, choiceLanguage } from '~/utils/cancellationReason'
@@ -6,8 +7,11 @@ import { slotChoices, type OfferedSlot } from '~/utils/receptionistConversion'
 import { notifyInboxTeamMembers, sendPushToPatients } from '~/server/utils/pushNotifications'
 import { changesTheDiary, offersPastTimeToday } from '~/utils/receptionistAutoReply'
 import { HANDED_OVER_REPLY } from '~/utils/receptionistFollowThrough'
+import { teamAnswersOn, withTeamBackOn } from '~/utils/receptionistHandover'
+import type { BusinessHours } from '~/utils/businessHours'
 import { sendWebchatText } from '~/server/utils/webchat'
 import { sendMessengerToLead } from '~/server/utils/messengerSend'
+import { HANDOVER_NOTE_PREFIX } from '~/utils/receptionistSuggestions'
 
 // The AI receptionist sending a reply on its own, and passing a conversation
 // to a person -- what receptionist-draft-cron does instead of leaving a draft
@@ -32,9 +36,18 @@ export function reasonChoices(preferredLanguage: string | null | undefined): Wha
  * cancelling (ask_why_cancelled), the times it offers (offer_times), or
  * nothing.
  */
-export function replyChoices(run: { choices: 'cancellation_reason' | 'times' | null; offeredSlots: OfferedSlot[] }, preferredLanguage: string | null | undefined): WhatsAppChoices | null {
-  if (run.choices === 'cancellation_reason') return reasonChoices(preferredLanguage)
-  if (run.choices === 'times' && run.offeredSlots.length) return slotChoices(run.offeredSlots, choiceLanguage(preferredLanguage))
+export function replyChoices(
+  run: { choices: 'cancellation_reason' | 'times' | null; offeredSlots: OfferedSlot[] },
+  preferredLanguage: string | null | undefined,
+  // The words they go under: the buttons speak the reply's language. Spanish
+  // text went out with "• Another day" under it, from a record marked
+  // English; the patient tapped it and the rest of the conversation went on in
+  // English to somebody who writes Spanish (24 Nov 2026).
+  replyText?: string | null,
+): WhatsAppChoices | null {
+  const language = (replyText ? textLanguage(replyText) : null) ?? preferredLanguage
+  if (run.choices === 'cancellation_reason') return reasonChoices(language)
+  if (run.choices === 'times' && run.offeredSlots.length) return slotChoices(run.offeredSlots, choiceLanguage(language))
   return null
 }
 
@@ -78,6 +91,37 @@ export async function sendAsReceptionist(event: H3Event, service: any, accountId
 }
 
 /**
+ * The times of their own visits today that have already begun, as "HH:MM" in
+ * the clinic's time (offersPastTimeToday). A lead's, through the patient
+ * record it became. Read only when a reply names a past time today.
+ */
+async function ownVisitTimesToday(service: any, accountId: string, who: { patientId: string | null; leadId: string | null }, timeZone: string): Promise<string[]> {
+  let patientId = who.patientId
+  if (!patientId && who.leadId) {
+    const { data: lead } = await service.from('leads').select('patient_id').eq('id', who.leadId).eq('account_id', accountId).maybeSingle()
+    patientId = lead?.patient_id ?? null
+  }
+  if (!patientId) return []
+  const now = new Date()
+  const { data } = await service
+    .from('appointments')
+    .select('starts_at')
+    .eq('account_id', accountId)
+    .eq('patient_id', patientId)
+    .is('deleted_at', null)
+    .neq('status', 'cancelled')
+    .gt('starts_at', new Date(now.getTime() - 86_400_000).toISOString())
+    .lte('starts_at', now.toISOString())
+    .limit(10)
+  const day = (at: Date) => at.toLocaleDateString('en-CA', { timeZone })
+  const today = day(now)
+  return ((data ?? []) as { starts_at: string }[])
+    .map((a) => new Date(a.starts_at))
+    .filter((at) => day(at) === today)
+    .map((at) => at.toLocaleTimeString('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hour12: false }))
+}
+
+/**
  * Why a reply written from the diary as it was at `readAt` must not go out
  * now, or null -- checked again in the last moment before sending, because a
  * reply takes seconds to write and the front desk does not wait for it.
@@ -117,11 +161,14 @@ export async function tellHandedOver(
   who: { patientId: string | null; leadId: string | null },
   readAt: string,
   timeZone: string,
+  // The clinic's hours: out of them, the message says the day the team is back (teamAnswersOn).
+  businessHours: BusinessHours | null = null,
 ): Promise<boolean> {
-  const held = await heldBackBeforeSending(service, accountId, who, readAt, HANDED_OVER_REPLY, timeZone)
+  const text = withTeamBackOn(HANDED_OVER_REPLY, teamAnswersOn(new Date(), timeZone, businessHours))
+  const held = await heldBackBeforeSending(service, accountId, who, readAt, text, timeZone)
   if (held === 'person' || held === 'diary') return false
   try {
-    await sendAsReceptionist(event, service, accountId, target, HANDED_OVER_REPLY)
+    await sendAsReceptionist(event, service, accountId, target, text)
     return true
   } catch (err) {
     console.error('[receptionist] could not say it was handed over:', (err as Error)?.message ?? err)
@@ -138,7 +185,7 @@ export async function heldBackBeforeSending(
   timeZone: string,
   newestInboundAt: string | null = null,
 ): Promise<'person' | 'diary' | 'past_time' | 'newer_message' | null> {
-  if (offersPastTimeToday(text, new Date(), timeZone)) return 'past_time'
+  if (offersPastTimeToday(text, new Date(), timeZone) && offersPastTimeToday(text, new Date(), timeZone, await ownVisitTimesToday(service, accountId, who, timeZone))) return 'past_time'
 
   // A person's message: not the receptionist's, not a template or automation.
   const byPerson = (query: any) => query.eq('account_id', accountId).eq('direction', 'outbound').not('sent_by_ai', 'is', true).gt('created_at', readAt).limit(1)
@@ -204,7 +251,8 @@ export async function noteInConversation(service: any, accountId: string, target
  * receptionist quiet there (a lead's ai_state, a patient's handed_over_at).
  */
 export async function announceHandover(service: any, accountId: string, target: ReceptionistTarget, personName: string, reason: string) {
-  await noteInConversation(service, accountId, target, `He pasado esta conversación a una persona. Motivo: ${reason}`)
+  // Mejoras sugeridas finds the week's handovers by this note (receptionistSuggestions.ts).
+  await noteInConversation(service, accountId, target, `${HANDOVER_NOTE_PREFIX}${reason}`)
   await notifyInboxTeamMembers(service, accountId, `${personName} · necesita a una persona`, reason, {
     type: target.kind === 'patient' && target.channel === 'app' ? 'patient_app_message' : 'whatsapp_message',
     key: conversationKeyFor(target),

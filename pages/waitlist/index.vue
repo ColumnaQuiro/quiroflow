@@ -235,7 +235,7 @@ const INSET_EMPTY = '!py-0 [&>div]:max-w-none [&>div]:gap-3 [&>div]:border-0 [&>
           </template>
         </UiEmptyState>
         <table v-else class="w-full min-w-[640px] text-[13px]">
-          <thead class="border-b border-line bg-surface-subtle text-left text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted2">
+          <thead class="border-b border-line bg-surface-subtle text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">
             <tr>
               <th class="px-3 py-2">{{ t('Patient', 'Paciente') }}</th>
               <th class="px-3 py-2">{{ t('Wants', 'Quiere') }}</th>
@@ -259,7 +259,7 @@ const INSET_EMPTY = '!py-0 [&>div]:max-w-none [&>div]:gap-3 [&>div]:border-0 [&>
             <tr v-for="row in loading ? [] : rows" :key="row.id">
               <td class="px-3 py-2">
                 <!-- A link to the record, as on Recalls and Care plan alerts. -->
-                <NuxtLink v-if="row.patients" :to="`/patients/${row.patients.id}`" class="whitespace-nowrap font-medium text-ink-900 hover:text-brand-text">{{ patientName(row) }}</NuxtLink>
+                <NuxtLink v-if="row.patients" :to="`/patients/${row.patients.id}`" class="whitespace-nowrap font-normal text-ink-900 hover:text-brand-text">{{ patientName(row) }}</NuxtLink>
                 <span v-else class="whitespace-nowrap text-ink-900">{{ patientName(row) }}</span>
                 <!-- Its own line: run on after the name, it wrapped mid-phrase
                      under it in a narrow column. -->
@@ -302,17 +302,20 @@ const INSET_EMPTY = '!py-0 [&>div]:max-w-none [&>div]:gap-3 [&>div]:border-0 [&>
 
         <form class="mt-4 space-y-4" @submit.prevent="addToWaitlist">
           <div>
-            <label :for="`${fieldId}-patientQuery`" class="block text-[12.5px] font-medium text-ink-600">{{ t('Patient', 'Paciente') }}</label>
+            <label :for="`${fieldId}-patientQuery`" class="block text-[12.5px] font-normal text-ink-600">{{ t('Patient', 'Paciente') }}</label>
             <!-- The chosen patient is shown as chosen. It used to be only the
                  search box's grey placeholder, which reads as nothing picked. -->
             <div v-if="selectedPatient" class="mt-1 flex h-9 items-center gap-2 rounded-ctl border border-brand-tintBorder bg-brand-tint pl-3 pr-1 touch:h-11" data-cy="waitlist-add-patient">
-              <span class="min-w-0 flex-1 truncate text-[13px] font-semibold text-brand-text">{{ patientOptionName(selectedPatient) }}</span>
+              <span class="min-w-0 flex-1 truncate text-[13px] font-normal text-brand-text">{{ patientOptionName(selectedPatient) }}</span>
               <UiBtn variant="ghost" size="sm" @click="changePatient">{{ t('Change', 'Cambiar') }}</UiBtn>
             </div>
             <template v-else>
               <input :id="`${fieldId}-patientQuery`"
                 v-model="patientQuery"
-                type="text"
+                type="search"
+                name="search"
+                data-1p-ignore
+                data-lpignore="true"
                 autocomplete="off"
                 :placeholder="t('Search by name…', 'Buscar por nombre…')"
                 class="mt-1 h-9 w-full rounded-ctl border border-line-control bg-surface px-3 text-[13px] text-ink-900 placeholder:text-ink-faint2 focus:border-brand focus:outline-none touch:h-11"
@@ -330,7 +333,7 @@ const INSET_EMPTY = '!py-0 [&>div]:max-w-none [&>div]:gap-3 [&>div]:border-0 [&>
           </div>
 
           <div>
-            <label :for="`${fieldId}-appointmentTypeId`" class="block text-[12.5px] font-medium text-ink-600">{{ t('Appointment type', 'Tipo de cita') }}</label>
+            <label :for="`${fieldId}-appointmentTypeId`" class="block text-[12.5px] font-normal text-ink-600">{{ t('Appointment type', 'Tipo de cita') }}</label>
             <select :id="`${fieldId}-appointmentTypeId`" v-model="appointmentTypeId" class="mt-1 h-9 w-full rounded-ctl border border-line-control bg-surface px-3 text-[13px] text-ink-900 focus:border-brand focus:outline-none touch:h-11">
               <option value="">{{ t('Any type', 'Cualquier tipo') }}</option>
               <option v-for="a in appointmentTypes" :key="a.id" :value="a.id">{{ a.name }}</option>
@@ -338,7 +341,7 @@ const INSET_EMPTY = '!py-0 [&>div]:max-w-none [&>div]:gap-3 [&>div]:border-0 [&>
           </div>
 
           <div>
-            <label :for="`${fieldId}-practitionerId`" class="block text-[12.5px] font-medium text-ink-600">{{ t('Practitioner', 'Profesional') }}</label>
+            <label :for="`${fieldId}-practitionerId`" class="block text-[12.5px] font-normal text-ink-600">{{ t('Practitioner', 'Profesional') }}</label>
             <select :id="`${fieldId}-practitionerId`" v-model="practitionerId" class="mt-1 h-9 w-full rounded-ctl border border-line-control bg-surface px-3 text-[13px] text-ink-900 focus:border-brand focus:outline-none touch:h-11">
               <option value="">{{ t('Any practitioner', 'Cualquier profesional') }}</option>
               <option v-for="m in teamMembers" :key="m.id" :value="m.id">{{ m.full_name }}</option>

@@ -133,4 +133,18 @@ describe('sending in the patient language', () => {
     expect(templateVariantForLanguage(variants, 'de')).toBeNull()
     expect(templateVariantForLanguage(variants, null)).toBeNull()
   })
+
+  // "Cumple estas condiciones" (patient_rules): the engine answers each one
+  // with audience_rule_ids and stores it under its own key.
+  it('asks each set of patient conditions under its own key, yes or no', () => {
+    const vip = { field: 'patient_rules', op: 'is_true' as const, value: { all: [{ field: 'tags', op: 'contains', value: 'vip' }] } }
+    const owes = { field: 'patient_rules', op: 'is_false' as const, value: { all: [{ field: 'balance', op: 'is', value: 'owes' }] } }
+    expect(factKey(vip)).not.toBe(factKey(owes))
+    const config = { match: 'all' as const, conditions: [vip, owes] }
+    expect(evaluateBranch(config, { [factKey(vip)]: true, [factKey(owes)]: false })).toBe(true)
+    expect(evaluateBranch(config, { [factKey(vip)]: true, [factKey(owes)]: true })).toBe(false)
+    // Not read (an error): neither "yes" nor "no" holds.
+    expect(evaluateBranch({ conditions: [vip] }, {})).toBe(false)
+    expect(evaluateBranch({ conditions: [owes] }, {})).toBe(false)
+  })
 })

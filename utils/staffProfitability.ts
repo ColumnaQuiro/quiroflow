@@ -41,7 +41,7 @@ export interface ProfitInput {
   minutesClocked: Map<string, number>
 }
 
-const EMPTY: PayFacts = { paymentsCents: 0, visits: 0, newPatients: 0, salesCents: 0 }
+const EMPTY: PayFacts = { paymentsCents: 0, visits: 0, sessionValueCents: 0, newPatients: 0, salesCents: 0 }
 
 export function costOf(id: string, input: Pick<ProfitInput, 'employmentType' | 'plans' | 'facts' | 'costs'>): { cents: number | null; source: CostSource } {
   const entered = input.costs.get(id)

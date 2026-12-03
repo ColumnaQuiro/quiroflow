@@ -1,3 +1,4 @@
+import { teamAnswersOn, withTeamBackOn } from '~/utils/receptionistHandover'
 import type { H3Event } from 'h3'
 import { createAnthropicClient } from '~/server/utils/anthropicClient'
 import { overMonthlyLimit, overTrialAllowance, recordReceptionistReply } from '~/server/utils/receptionistUsage'
@@ -10,7 +11,7 @@ import { historyLine, standingClockTimes, withDayMarks } from '~/utils/reception
 import { clinicDateOf } from '~/utils/clinicClock'
 import { autoReplyHeldBack, isNoReply, isNoReplyMessage, personActiveUntil, PERSON_ACTIVE_MINUTES, replyActed } from '~/utils/receptionistAutoReply'
 import { recordReply, type ReplyOutcome } from '~/server/utils/receptionistTrace'
-import { buildSystemPrompt, unmarkedPastVisits, loadBookedVisits, loadChangesWithoutComing, loadClinicDetails, loadOfferedTypes, loadTeamNames, loadPackagePrices, loadPatientCalendar, loadPatientPractitioners, loadTutorChildren, toConfig, uniqueTypes, type LeadOrigin } from '~/server/utils/receptionist'
+import { buildSystemPrompt, unmarkedPastVisits, loadBookedVisits, loadRepeatChanges, loadClinicDetails, loadOfferedTypes, loadTeamNames, loadPackagePrices, loadPatientCalendar, loadPatientPractitioners, loadTutorChildren, toConfig, uniqueTypes, type LeadOrigin } from '~/server/utils/receptionist'
 import { freeTimesLookup, promptFreeTimes, receptionistFallbackModel, receptionistModelName, runReceptionistModel, type ReceptionistRun } from '~/server/utils/receptionistModel'
 import { acceptOfferedTime, alreadyBookedNote, keepOffer } from '~/server/utils/receptionistOffers'
 import { cameFromAd, formAnswerToHandOverNow, formHandOverNote, formHandOverReason, leadFormAnswers } from '~/utils/receptionistLeadOrigin'
@@ -271,8 +272,8 @@ export async function draftLeadReply(
   const { calendar, practitionerIds } = await loadPatientCalendar(calendarClient, accountId, config, bookable, own, `lead:${leadId}`)
   // Changed twice already without coming: the next change is a person's
   // (repeatChangeSection).
-  const changesWithoutComing = await loadChangesWithoutComing(calendarClient as never, accountId, lead.patient_id ?? null, calendar.timeZone)
-  const findFreeTimes = calendar.availability ? freeTimesLookup(calendarClient, accountId, config, bookable, calendar.timeZone, practitionerIds, null, `lead:${leadId}`) : null
+  const { count: changesWithoutComing, changedToday } = await loadRepeatChanges(calendarClient as never, accountId, lead.patient_id ?? null, calendar.timeZone)
+  const findFreeTimes = calendar.availability ? freeTimesLookup(calendarClient, accountId, config, bookable, calendar.timeZone, practitionerIds, null, `lead:${leadId}`, booked) : null
 
   // Sent rather than drafted: asked for, a conversation on a channel it can
   // send on by itself (AUTO_SEND_CHANNELS), and nothing holding it back in
@@ -308,7 +309,7 @@ export async function draftLeadReply(
     await record('voice_note', null, { handedOver: true })
     await handToPerson(supabase, accountId, leadId)
     try {
-      await sendAsReceptionist(opts.send.event, supabase, accountId, target, VOICE_NOTE_REPLY)
+      await sendAsReceptionist(opts.send.event, supabase, accountId, target, withTeamBackOn(VOICE_NOTE_REPLY, teamAnswersOn(new Date(), calendar.timeZone, calendar.businessHours)))
     } catch (err) {
       console.error(`[receptionist] could not send to lead ${leadId}:`, (err as Error)?.message ?? err)
       await announceHandover(supabase, accountId, target, name, `${VOICE_NOTE_REASON} ${sendFailedReason(err)}`)
@@ -337,6 +338,7 @@ export async function draftLeadReply(
           types: [...types, ...adOnly],
           booked: { appointments: booked.appointments, types: booked.types },
           changesWithoutComing,
+          changedToday,
           practitionerIds,
           person: { kind: 'lead', leadId, patientId: lead.patient_id ?? null },
           minors,
@@ -401,6 +403,7 @@ export async function draftLeadReply(
         inbound: ordered.slice(lastOutbound + 1).filter((m: { direction: string }) => m.direction === 'inbound').map((m: { body_preview: string | null }) => m.body_preview ?? ''),
         language: 'es',
         newPersonReady: Boolean(lead.patient_id) || (known.name && known.email && known.phone),
+        teamNames: team,
       })
     : null
   // Booked in code, with a confirmation that is the model's to word: told so
@@ -436,6 +439,8 @@ export async function draftLeadReply(
     internalNotes: internalNotes(config),
     teamNames: team,
     logLabel: `lead ${leadId}`,
+    teamBackOn: teamAnswersOn(new Date(), calendar.timeZone, calendar.businessHours),
+    style: { typeNames: bookable.map((type) => type.name), knowledge: JSON.stringify(config.knowledge ?? []), personaName: config.personaName },
   })
   const { text: draft, refused, handedOver, toolUses } = run
 
@@ -464,7 +469,7 @@ export async function draftLeadReply(
       // And they are told so, unless a person is already writing to them:
       // handed over in silence, a lead who proposed a time at 19:49 heard
       // nothing until 9:27 the next morning (11 Nov 2026).
-      const told = await tellHandedOver(opts.send.event, supabase, accountId, target, { patientId: lead.patient_id ?? null, leadId }, readAt, calendar.timeZone)
+      const told = await tellHandedOver(opts.send.event, supabase, accountId, target, { patientId: lead.patient_id ?? null, leadId }, readAt, calendar.timeZone, calendar.businessHours)
       await announceHandover(supabase, accountId, target, name, told ? REFUSED_REASON : 'La recepcionista no ha podido responder a su último mensaje.')
       return { status: 'refused' }
     }
@@ -497,7 +502,7 @@ export async function draftLeadReply(
     }
     if (heldBack) return { status: 'drafted', draft }
     try {
-      await sendAsReceptionist(opts.send.event, supabase, accountId, target, draft, replyChoices(run, null))
+      await sendAsReceptionist(opts.send.event, supabase, accountId, target, draft, replyChoices(run, null, draft))
     } catch (err) {
       // Refused by WhatsApp (the window closed, a bad number): it stays a
       // draft, so a person still sees what it would have said.

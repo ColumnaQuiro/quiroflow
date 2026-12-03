@@ -253,7 +253,7 @@ export function unbookedClaim(text: string, done: Set<string>, standing: Set<str
 // A sentence about THEIR visit: "tu cita", "la tuya", "te esperamos".
 const OWN_VISIT = /\b(?:tu|su)\s+(?:cita|visita|sesi[oó]n|primera\s+visita|revisi[oó]n)\b|\bla\s+tuya\b|\bte\s+esperamos\b|\byour\s+(?:appointment|visit)\b/i
 // ...that offers a time rather than stating one: those are checked as offers.
-const OFFER_WORDS = /\b(?:tengo|tenemos|hay|hueco|huecos|libre|libres|disponib\w*|puedo\s+ofrecer|te\s+puedo|podr[ií]a|ser[ií]a|alternativa|otra\s+hora|have|free|available|could)\b/i
+const OFFER_WORDS = /\b(?:tengo|tenemos|hay|hueco|huecos|libre|libres|disponib\w*|puedo\s+ofrecer|te\s+puedo|te\s+propongo|te\s+ofrezco|opci[oó]n|opciones|prefieres|podr[ií]a|ser[ií]a|alternativa|otra\s+hora|have|free|available|could|suggest|prefer)\b/i
 
 /**
  * The sentence of a finished reply that states a time for their own visit
@@ -344,7 +344,7 @@ export function replyLanguageLine(languages: string[]): string {
   const names = languages.map((code) => RECEPTIONIST_LANGUAGES[code]?.en ?? code).join(', ')
   // "Hola! Do you have any appointments later this afternoon...?" was
   // answered in Spanish, twice (3 Nov 2026): the greeting set the language.
-  return `Reply in the language of their latest message, whatever it is: French gets French, English gets English. Never answer in Spanish someone who wrote in another language. Judge it by the message as a whole, not its greeting: "Hola! Do you have anything later today?" is English, and gets English. A button they tapped ("Confirmar", "Cambiar cita", "Más adelante") or a message too short to tell is answered in the language of the rest of the conversation, Spanish when there is none: never switch to English for it. Visits themselves can be held in: ${names}; if theirs is not one of those and they want to come, say so, in their language.`
+  return `Reply in the language of their latest message, whatever it is: French gets French, English gets English. Never answer in Spanish someone who wrote in another language. Judge it by the message as a whole, not its greeting: "Hola! Do you have anything later today?" is English, and gets English. The visit being for someone who speaks another language changes nothing: a daughter writing in Spanish for her English-speaking mother gets Spanish. A button they tapped ("Confirmar", "Cambiar cita", "Más adelante") or a message too short to tell is answered in the language of the rest of the conversation, Spanish when there is none: never switch to English for it. Visits themselves can be held in: ${names}; if theirs is not one of those and they want to come, say so, in their language.`
 }
 
 /**

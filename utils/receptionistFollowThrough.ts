@@ -46,6 +46,49 @@ export function sendFailedReason(err: unknown): string {
  */
 export const HANDED_OVER_REPLY = 'Se lo paso a mi compañera y te contesta en cuanto pueda.'
 
+/**
+ * A reply to a campaign: a WhatsApp an automation sent once to a list of
+ * patients (a segment rule), that is not a recall. The receptionist knows
+ * nothing of what a campaign offers -- the template is all it sees -- so it
+ * answered "Tarjeta Digital", a reply to a Christmas gift-check campaign, as an
+ * ordinary booking, asked three questions in a row, and priced the gift at the
+ * referral visit's 50 €; the patient said "no me interesa" (1 Dec 2026). Recalls
+ * are not campaigns: the receptionist knows what they are for and books them.
+ */
+export interface CampaignTurn {
+  direction: string
+  sentByAi: boolean
+  /** The template's name when it was a campaign's send; null for anything else. */
+  campaign: string | null
+  createdAt: string
+}
+
+/** How long after a campaign's send a reply is still taken as answering it. */
+export const CAMPAIGN_REPLY_DAYS = 14
+
+/**
+ * The campaign they are answering: the last message the clinic sent that was
+ * not the receptionist's is a campaign's, sent no more than CAMPAIGN_REPLY_DAYS
+ * ago, and they have written since. A person who has written since, or a
+ * reminder sent since, means the conversation has moved on.
+ */
+export function answeringCampaign(turns: CampaignTurn[], now: Date): string | null {
+  let wroteSince = false
+  for (let i = turns.length - 1; i >= 0; i--) {
+    const turn = turns[i]!
+    if (turn.direction === 'inbound') { wroteSince = true; continue }
+    if (turn.sentByAi) continue
+    if (!turn.campaign || !wroteSince) return null
+    return now.getTime() - new Date(turn.createdAt).getTime() <= CAMPAIGN_REPLY_DAYS * 86_400_000 ? turn.campaign : null
+  }
+  return null
+}
+
+/** Why a reply to a campaign went to a person, for the handover note. */
+export function campaignReason(template: string): string {
+  return `Ha contestado a la campaña «${template}». La recepcionista no sabe qué ofrece la campaña: contéstale tú.`
+}
+
 /** Why a reply that could not be written went to a person, for the handover note. */
 export const REFUSED_REASON = 'La recepcionista no ha podido responder a su último mensaje. Le he dicho que mi compañera le contestará.'
 

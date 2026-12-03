@@ -32,7 +32,7 @@ const t = useT()
         <AppChevron dir="left" :size="24" />
       </button>
       <div class="min-w-0 flex-1" :class="back ? '' : 'pl-1'">
-        <h1 class="truncate text-[22px] font-[650] leading-tight tracking-[-0.02em] text-ink-900">{{ title }}</h1>
+        <h1 class="truncate text-[22px] font-semibold leading-tight tracking-[-0.02em] text-ink-900">{{ title }}</h1>
         <p v-if="sub" class="truncate text-[13.5px] text-ink-muted">{{ sub }}</p>
       </div>
       <slot />

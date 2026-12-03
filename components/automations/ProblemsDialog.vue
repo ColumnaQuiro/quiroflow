@@ -21,7 +21,7 @@ const t = useT()
     <ul class="flex list-disc flex-col gap-1.5 pl-5 text-[14px] leading-snug text-ink-700" data-test="problems-list">
       <li v-for="(p, i) in problems" :key="i">
         {{ t(p.message[0], p.message[1]) }}
-        <button v-if="p.stepId" type="button" class="ml-1 font-semibold text-brand-text underline" @click="emit('goto', p.stepId)">{{ t('Go to the step', 'Ir al paso') }}</button>
+        <button v-if="p.stepId" type="button" class="ml-1 font-normal text-brand-text underline" @click="emit('goto', p.stepId)">{{ t('Go to the step', 'Ir al paso') }}</button>
       </li>
     </ul>
   </UiConfirmDialog>

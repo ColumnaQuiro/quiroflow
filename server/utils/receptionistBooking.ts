@@ -13,13 +13,13 @@ import { claimAutomaticConfirmation, sendAppointmentConfirmation } from '~/serve
 import { receptionistServiceClient } from '~/server/utils/receptionistAudit'
 import { applyPatientLeft } from '~/server/utils/recallReplies'
 import { earlierVisitEnrolled, stopEarlierVisitOffers } from '~/server/utils/earlierVisitOffers'
-import { clinicDateOf, startOfLocalDate, wallClockToUtc } from '~/utils/clinicClock'
+import { clinicDateOf, clinicStamp, startOfLocalDate, wallClockToUtc } from '~/utils/clinicClock'
 import { CANCELLATION_REASONS, isCancellationReason, type CancellationReason } from '~/utils/cancellationReason'
 import { deferFirstVisit, findLastCancelledVisit, isFirstVisitStage, recordCancellationReason } from '~/server/utils/cancellationReasons'
 import { leadPhoneAsContactNumber, phoneMatches, toE164Loose, whatsappDigits } from '~/utils/phone'
 import { inverseRelation, type FamilyRelation } from '~/utils/familyRelations'
 import { MAX_SLOTS_TO_TAP, SLOT_HOLD_MINUTES, agreedDueAt, cleanSlots, isLateNotice, lateChangeNote, lateChangeStaffNote, priorLateChanges, LATE_NOTICE_WINDOW_DAYS, type LateChangeRow, type OfferedSlot } from '~/utils/receptionistConversion'
-import { BROUGHT_RELATIONS, MINOR_AGE, REPEAT_CHANGE_LIMIT, repeatChangeRefusal, accentBlindPrefix, findTypeByName, matchChild, matchReferrer, newPatientDetails, typePrice } from '~/utils/receptionistTypes'
+import { BROUGHT_RELATIONS, MINOR_AGE, REPEAT_CHANGE_LIMIT, repeatChangeRefusal, countWithChangeToday, repeatChangeAfterCancelNote, repeatChangeOfferRefusal, accentBlindPrefix, findTypeByExactName, findTypeByName, matchChild, matchReferrer, newPatientDetails, typePrice } from '~/utils/receptionistTypes'
 import { offeredTypeAt } from '~/utils/receptionistFollowThrough'
 import type { BookedDetails, StoredOffer, StoredOfferSlot } from '~/utils/receptionistOffers'
 
@@ -84,6 +84,7 @@ export const BOOK_APPOINTMENT: Anthropic.Tool = {
       other_person_phone: { type: 'string', description: 'With other_person_name: that person\'s own mobile number, as given.' },
       other_person_relation: { type: 'string', enum: [...BROUGHT_RELATIONS], description: 'With other_person_name, if they said it: what that person is to them.' },
       referred_by: { type: 'string', description: 'When booking someone new as referred by a patient (see "Referred by a patient"): the first name and surname of the patient who referred them, exactly as they gave it.' },
+      note_for_chiropractor: { type: 'string', description: 'For someone coming for the first time who told you what hurts or why they are coming: that, in a few words in Spanish, for the chiropractor -- it goes on the visit ("lumbalgia fuerte desde ayer, va a peor"). Leave out when they said nothing about it.' },
       any_chiropractor: { type: 'boolean', description: 'true when the time is one find_free_times gave with any_chiropractor: a new visit for the person writing with whoever of the team is free, because they are in a hurry and their own chiropractor has nothing. Never to move a visit.' },
       chiropractor: { type: 'string', description: 'When they asked for one chiropractor by name, or you offered the time as with one by name: that name. The visit is then booked only with that chiropractor; when the time is not free with them it is not booked with anyone else. Leave out otherwise.' },
     },
@@ -287,10 +288,16 @@ export interface BookingContext {
   booked: { appointments: BookedAppointment[]; types: OfferedType[] }
   /**
    * Times their own visit was changed without them coming
-   * (loadChangesWithoutComing). From REPEAT_CHANGE_LIMIT on, book_appointment
+   * (loadRepeatChanges). From REPEAT_CHANGE_LIMIT on, book_appointment
    * refuses a visit of their own, moved or new: it is a person's.
    */
   changesWithoutComing?: number
+  /**
+   * One of those changes was today already, so another today is not a new
+   * one (changes are counted by day). Kept current within the reply: a
+   * cancellation made in it counts at once (countWithChangeToday).
+   */
+  changedToday?: boolean
   /** A returning patient's own practitioner(s); null for anyone. */
   practitionerIds: string[] | null
   person: { kind: 'lead'; leadId: string; patientId: string | null } | { kind: 'patient'; patientId: string }
@@ -327,7 +334,9 @@ export interface BookingContext {
    * ask_why_cancelled and record_cancellation_reason to find without asking
    * the database which one it was.
    */
-  cancelledInThisReply?: { id: string; firstVisit: boolean }
+  cancelledInThisReply?: { id: string; firstVisit: boolean; keeps?: string | null }
+  /** offer_times was refused once because they keep another visit that week: a second call is theirs to make. */
+  offerAfterKeptRefused?: boolean
   /** ask_why_cancelled is offered in this reply, so a cancelled first visit's reason is asked with it. */
   asksWhyCancelled?: boolean
 }
@@ -361,7 +370,7 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/
 export function bookingTool(ctx: BookingContext): (input: unknown) => Promise<BookingResult> {
   const used = new Set<string>()
   return async (input) => {
-    const value = (input ?? {}) as { appointment_type?: unknown; date?: unknown; time?: unknown; move_visit_on?: unknown; full_name?: unknown; email?: unknown; phone?: unknown; child_name?: unknown; child_age?: unknown; family_member_name?: unknown; other_person_name?: unknown; other_person_phone?: unknown; other_person_relation?: unknown; referred_by?: unknown; any_chiropractor?: unknown; chiropractor?: unknown }
+    const value = (input ?? {}) as { appointment_type?: unknown; date?: unknown; time?: unknown; move_visit_on?: unknown; full_name?: unknown; email?: unknown; phone?: unknown; child_name?: unknown; child_age?: unknown; family_member_name?: unknown; other_person_name?: unknown; other_person_phone?: unknown; other_person_relation?: unknown; referred_by?: unknown; any_chiropractor?: unknown; chiropractor?: unknown; note_for_chiropractor?: unknown }
     const date = typeof value.date === 'string' ? value.date.trim() : ''
     // A time listed as "10:00*" (next to a visit, receptionistSlots.ts) is 10:00.
     const time = typeof value.time === 'string' ? value.time.trim().replace(/\*+$/, '') : ''
@@ -469,7 +478,9 @@ export function bookingTool(ctx: BookingContext): (input: unknown) => Promise<Bo
       // referral visit because its name contains it.
       const referralOnly = (ctx.referral?.types ?? []).filter((t) => !ctx.types.includes(t))
       const named = typeof value.appointment_type === 'string' && value.appointment_type.trim() !== ''
-      type = findTypeByName(ctx.types, value.appointment_type) ?? (named ? findTypeByName(referralOnly, value.appointment_type) : undefined)
+      // The referral visit by its exact name first: its name contains
+      // "Primera visita", which the partial match took instead (30 Nov 2026).
+      type = findTypeByExactName(referralOnly, value.appointment_type) ?? findTypeByName(ctx.types, value.appointment_type) ?? (named ? findTypeByName(referralOnly, value.appointment_type) : undefined)
       if (!type) return { content: typeRefusal(ctx.types, ''), isError: true }
       if (type.forReferrals && !referrer) {
         return { content: `${type.name} is only for someone a patient referred. Ask the first name and surname of the patient who referred them and book with referred_by; if no patient referred them, offer ${ctx.types.map((t) => t.name).join(', ') || 'what a colleague arranges'} instead. Do not say it is booked.`, isError: true }
@@ -491,7 +502,12 @@ export function bookingTool(ctx: BookingContext): (input: unknown) => Promise<Bo
     if (!moving) {
       const offeredAs = await loadOfferedTypeAt(ctx, date, time)
       const offeredType = offeredAs ? findTypeByName([type, ...ctx.types, ...(ctx.bringsSomeone?.types ?? []), ...(ctx.family?.forNew ?? []), ...(ctx.family?.forReturning ?? []), ...(ctx.minors?.forNewChild ?? []), ...(ctx.minors?.forReturningChild ?? [])], offeredAs) : undefined
-      if (offeredType && offeredType.id !== type.id) {
+      // Except the referral visit, once the patient who referred them is
+      // matched: they were offered the regular first visit before they said
+      // who sent them, and the same time at the referral price is what they
+      // are owed (30 Nov 2026).
+      const nowReferred = type.forReferrals && Boolean(referrer) && offeredType && !offeredType.forReferrals && !offeredType.forMinors
+      if (offeredType && offeredType.id !== type.id && !nowReferred) {
         return { content: `${time} on ${date} was offered to them as ${offeredType.name}, and that is what they accepted, at its price. Book it as ${offeredType.name}. If it should really be ${type.name}, tell them so, with its price, and ask before booking; do not say anything is booked.`, isError: true }
       }
     }
@@ -583,6 +599,7 @@ export function bookingTool(ctx: BookingContext): (input: unknown) => Promise<Bo
     const lateMove = Boolean(moving) && isLateNotice(new Date(), moving!.startsAt) && clinicDateOf(new Date(moving!.startsAt), ctx.timeZone) !== date
     const priorLateMoves = lateMove && ctx.person.patientId ? await loadPriorLateChanges(ctx, ctx.person.patientId) : 0
 
+    const chiropractorNote = !moving && typeof value.note_for_chiropractor === 'string' ? value.note_for_chiropractor.replace(/\s+/g, ' ').trim().slice(0, 300) : ''
     used.add(whom)
     let appointmentId: string
     try {
@@ -602,6 +619,10 @@ export function bookingTool(ctx: BookingContext): (input: unknown) => Promise<Bo
               ends_at: window.endsAt,
               status: 'booked',
               source: 'receptionist',
+              // What someone new said hurts, for the chiropractor at the
+              // first visit (NEW_PERSON_IN_PAIN): booked rather than handed
+              // over, the chiropractor still hears of it.
+              ...(chiropractorNote ? { note: chiropractorNote } : {}),
             },
         { checkOverlap: true, checkBlocks: true },
       )
@@ -624,7 +645,7 @@ export function bookingTool(ctx: BookingContext): (input: unknown) => Promise<Bo
       : relative ? ` para ${[relative.firstName, relative.lastName].filter(Boolean).join(' ')} (familiar en su ficha)` : brought ? ` para ${brought.name} (ficha nueva, referida por quien escribe)` : referrer ? ' (referido por un paciente, anotado en su ficha)' : ''
     const summary = moving
       ? `He movido su ${type.name} del ${was} al ${when}${practitionerName ? ` con ${practitionerName}` : ''}.${lateMove ? lateChangeStaffNote(priorLateMoves) : ''}`
-      : `He reservado ${type.name}${forChild} el ${when}${practitionerName ? ` con ${practitionerName}` : ''}.`
+      : `He reservado ${type.name}${forChild} el ${when}${practitionerName ? ` con ${practitionerName}` : ''}.${chiropractorNote ? ` Lo que cuenta (anotado en la cita): «${chiropractorNote}».` : ''}`
     console.info(`[receptionist] ${moving ? 'moved' : 'booked'} appointment ${appointmentId} (account ${ctx.accountId})`)
 
     // What follows any booking nobody at the clinic made: the note in the
@@ -1158,7 +1179,20 @@ export function cancelTool(ctx: BookingContext): (input: unknown) => Promise<Too
     const type = ctx.booked.types.find((t) => t.id === visit.typeId) ?? null
     const typeName = type?.name ?? null
     const firstVisit = isFirstVisitStage(type?.stage)
-    ctx.cancelledInThisReply = { id: visit.id, firstVisit }
+    // Another visit of theirs within a week of this one stands in for it:
+    // "el lunes no puedo, me quedo con el jueves que ya tengo" was answered
+    // with the Monday cancelled and two more times offered (28 Nov 2026).
+    const cancelledAt = new Date(visit.startsAt).getTime()
+    const kept = ctx.booked.appointments
+      .filter((a) => a.id !== visit.id && new Date(a.startsAt).getTime() > Date.now() && Math.abs(new Date(a.startsAt).getTime() - cancelledAt) <= KEPT_VISIT_WINDOW_MS)
+      .sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0]
+    const keeps = kept ? new Date(kept.startsAt).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: ctx.timeZone }) : null
+    ctx.cancelledInThisReply = { id: visit.id, firstVisit, keeps }
+    // A change of theirs from now on: book_appointment and offer_times read
+    // the count again in this same reply.
+    ctx.changesWithoutComing = countWithChangeToday(ctx.changesWithoutComing ?? 0, ctx.changedToday === true)
+    ctx.changedToday = true
+    const atLimit = ctx.changesWithoutComing >= REPEAT_CHANGE_LIMIT
     const format = (locale: string) => new Date(visit.startsAt).toLocaleString(locale, { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: ctx.timeZone })
     console.info(`[receptionist] cancelled appointment ${visit.id} (account ${ctx.accountId})`)
     if (reason === 'later' && firstVisit) await deferFirstVisit(writer, ctx.accountId, patientId)
@@ -1179,13 +1213,25 @@ export function cancelTool(ctx: BookingContext): (input: unknown) => Promise<Too
     return {
       content: [
         `Cancelled: ${typeName ?? 'their visit'}, ${format('en-GB')}. The time is free again. Tell them it is cancelled, with the day and time in words.`,
-        afterCancellingNote(firstVisit, reason, Boolean(ctx.asksWhyCancelled), { today: clinicDateOf(new Date(visit.startsAt), ctx.timeZone) === clinicDateOf(new Date(), ctx.timeZone), canWriteBack: Boolean(ctx.conversation) }),
+        keeps && !firstVisit
+          ? keptVisitNote(keeps)
+          : atLimit
+            ? repeatChangeAfterCancelNote(ctx.changesWithoutComing)
+            : afterCancellingNote(firstVisit, reason, Boolean(ctx.asksWhyCancelled), { today: clinicDateOf(new Date(visit.startsAt), ctx.timeZone) === clinicDateOf(new Date(), ctx.timeZone), canWriteBack: Boolean(ctx.conversation) }),
         late ? lateChangeNote(priorLate, 'cancelled') : '',
         remaining.length ? `They still have ${remaining.length === 1 ? 'a visit' : 'visits'} on ${remaining.join(' and ')}, which ${remaining.length === 1 ? 'stands' : 'stand'}.` : '',
       ].filter(Boolean).join(' '),
       isError: false,
     }
   }
+}
+
+/** How close another visit has to be to the cancelled one to stand in for it. */
+const KEPT_VISIT_WINDOW_MS = 7 * 86400_000
+
+/** What the model is told once a visit is cancelled while another, close to it, stands. */
+export function keptVisitNote(keeps: string): string {
+  return `Their visit on ${keeps} stands and is their next one, in place of this. Do not offer new times: tell them this one is cancelled and the ${keeps.split(',')[0]} one stays. Offer another time only if they asked for one as well.`
 }
 
 /**
@@ -1314,8 +1360,20 @@ export function offerTimesTool(ctx: BookingContext, onOffered: (slots: OfferedSl
     const today = clinicDateOf(new Date(), ctx.timeZone)
     const asked = cleanSlots(value.times, Math.min(MAX_SLOTS_TO_TAP, Math.max(1, ctx.config.slotsPerReply))).filter((slot) => slot.date >= today && wallClockToUtc(slot.date, slot.time, ctx.timeZone) > Date.now())
     if (!asked.length) return { content: 'No valid times were given: each needs date as YYYY-MM-DD and time as HH:MM, in the future. Offer the times in words only, or call it again.', isError: true }
+    // Cancelled one visit and keeping another that week: nothing to offer,
+    // unless they asked for another time too -- then the second call goes.
+    const keeps = ctx.cancelledInThisReply?.keeps
+    if (keeps && !ctx.cancelledInThisReply?.firstVisit && !ctx.offerAfterKeptRefused) {
+      ctx.offerAfterKeptRefused = true
+      return { content: `Not offered: their visit on ${keeps} stands in place of the one cancelled. Tell them it is cancelled and that one stays, and offer nothing. Only if they asked in so many words for another time as well, call offer_times again.`, isError: true }
+    }
 
     const forOther = (typeof value.for_name === 'string' && value.for_name.trim() !== '') || Boolean(hints.forName)
+    // Their own visit, changed too often without them coming: no times to
+    // tap, since book_appointment would refuse whichever they chose.
+    if (!forOther && (ctx.changesWithoutComing ?? 0) >= REPEAT_CHANGE_LIMIT) {
+      return { content: repeatChangeOfferRefusal(ctx.changesWithoutComing!), isError: true }
+    }
     const moveOn = typeof value.move_visit_on === 'string' ? value.move_visit_on.trim().replace('T', ' ') : ''
     const typeNamed = typeof value.appointment_type === 'string' && value.appointment_type.trim() !== ''
     let moving: BookedAppointment | null = null
@@ -1428,11 +1486,7 @@ export function writeBackTool(ctx: BookingContext): (input: unknown) => Promise<
 }
 
 /** "YYYY-MM-DD HH:MM" on the clinic's clock. */
-function localStamp(iso: string, timeZone: string): string {
-  const at = new Date(iso)
-  const hm = at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone })
-  return `${clinicDateOf(at, timeZone)} ${hm}`
-}
+const localStamp = clinicStamp
 
 async function candidatePractitioners(ctx: BookingContext, moving: BookedAppointment | null, own: string[] | null = ctx.practitionerIds): Promise<string[]> {
   const preferred = [moving?.practitionerId, ...(own ?? [])].filter((id): id is string => Boolean(id))

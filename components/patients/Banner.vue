@@ -19,6 +19,8 @@ const props = defineProps<{
   availableCents: number
   /** What is unpaid; see UiBalancePill. Not the balance. */
   outstandingCents: number
+  /** Live bonos someone else shared with them; see UiBalancePill. */
+  sharedBonos?: { id: string; package_name: string; sessions_total: number; sessions_used: number; ownerName?: string }[]
   clinicName: string | null
   practitionerName: string | null
   canContact: boolean
@@ -149,7 +151,7 @@ const telHref = computed(() => (phone.value ? `tel:${phone.value.replace(/[^\d+]
           <!-- Money owed and money available, each when it applies, the debt
                first -- what the front desk glances at. UiBalancePill decides,
                and renders nothing when neither is true. -->
-          <UiBalancePill :available-cents="availableCents" :outstanding-cents="outstandingCents" />
+          <UiBalancePill :available-cents="availableCents" :outstanding-cents="outstandingCents" :shared-bonos="sharedBonos" :patient-id="patient.id" />
           <UiPill v-if="patient.is_minor" tone="brand">{{ t('Minor', 'Menor') }}</UiPill>
           <!-- A minor has no Communications tab, which states the rule and
                not where to act on it. This is where to act on it. -->

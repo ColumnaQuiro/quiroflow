@@ -1815,7 +1815,8 @@
   "{0} new suggestions.": "{0} sugestões novas.",
   "When is {0} open?": "Quando abre {0}?",
   "What fills each blank · {0} ({1})": "O que preenche cada espaço · {0} ({1})",
-  "Could not save what fills “{0}”.": "Não foi possível guardar o que preenche «{0}»."
+  "Could not save what fills “{0}”.": "Não foi possível guardar o que preenche «{0}».",
+  "Receipt {0} created for {1}.": "Recibo {0} criado para {1}."
  },
  "s": {
   "1 visit charged and not paid yet (does not stop the close):": "1 consulta cobrada e ainda por pagar (não impede o fecho):",
@@ -12200,6 +12201,8 @@
   "Each attended visit, for whoever did it, at its price, or its share of the bono it used, in the month it happens.": "Cada consulta realizada, para quem a faz, ao seu preço ou à parte do pacote que usou, no mês em que acontece.",
   "Sessions value": "Valor das sessões",
   "What those visits were worth: the bono session's share of its bono, else the visit's invoice": "O que essas consultas valiam: a parte do pacote se gastaram uma sessão, senão a sua fatura",
-  "Value of sessions performed": "Valor das sessões realizadas"
+  "Value of sessions performed": "Valor das sessões realizadas",
+  "More to create": "Mais para criar",
+  "New…": "Novo…"
  }
 }

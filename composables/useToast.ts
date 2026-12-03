@@ -2,6 +2,8 @@ export interface ToastItem {
   id: number
   type: 'success' | 'error' | 'info'
   message: string
+  /** A place the toast points to ("Ver paciente"), shown as a link after the message. */
+  link?: { label: string; to: string }
 }
 
 // Module-scoped, not useState -- toasts are ephemeral client-only UI state
@@ -14,10 +16,10 @@ let nextId = 0
 let lastErrorAt = 0
 
 export function useToast() {
-  function showToast(message: string, type: ToastItem['type'] = 'success', durationMs = 4000) {
+  function showToast(message: string, type: ToastItem['type'] = 'success', durationMs = 4000, link?: ToastItem['link']) {
     const id = ++nextId
     if (type === 'error') lastErrorAt = Date.now()
-    toasts.value.push({ id, type, message })
+    toasts.value.push({ id, type, message, ...(link ? { link } : {}) })
     setTimeout(() => dismissToast(id), durationMs)
   }
   function dismissToast(id: number) {

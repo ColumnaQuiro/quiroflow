@@ -1432,6 +1432,13 @@ onMounted(async () => {
   if (store.currentClinicId !== clinicAtStart) await onClinicChanged()
   else if (rangeKey() !== early) await loadRange()
   if (typeof route.query.appointment === 'string' && route.query.appointment) await openFromLink(route.query.appointment)
+  // ?new=1: "+ Nuevo › Nueva cita" from another screen (AppNewMenu). Opens the
+  // same panel as the toolbar's button, then drops the query so a reload or
+  // Back does not open it again.
+  if (route.query.new === '1') {
+    await navigateTo({ query: { ...route.query, new: undefined } }, { replace: true })
+    if (!readOnly.value) openCreateModal()
+  }
 })
 function rangeKey() {
   return `${viewMode.value}|${toDateKey(anchorDate.value)}|${practitionerFilter.value}`
@@ -4236,10 +4243,9 @@ function showNowLineOn(day: Date) {
         </div>
       </div>
 
-      <UiBtn v-if="!readOnly" variant="primary" size="sm" data-cy="new-appointment" class="shrink-0" :aria-label="t('New appointment', 'Nueva cita')" @click="openCreateModal()">
-        <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M7 2.5v9M2.5 7h9" /></svg>
-        <span class="hidden xl:inline">{{ t('New appointment', 'Nueva cita') }}</span>
-      </UiBtn>
+      <!-- "+ Nueva cita", with "+ Nuevo"'s menu on a chevron (Nuevo recibo).
+      The top bar leaves its own out on this screen. -->
+      <AppNewMenu split :on-new-appointment="openCreateModal" />
     </header>
 
     <CalendarMonthStrip

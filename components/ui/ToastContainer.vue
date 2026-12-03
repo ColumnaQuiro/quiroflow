@@ -27,7 +27,10 @@ function iconClasses(type: string) {
           <svg v-else-if="t.type === 'info'" class="h-3 w-3" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0v-4a1 1 0 112 0v4zm-1-8a1.25 1.25 0 100 2.5 1.25 1.25 0 000-2.5z" clip-rule="evenodd" /></svg>
           <svg v-else class="h-3 w-3" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M16.704 5.29a1 1 0 010 1.415l-7.005 7a1 1 0 01-1.414 0l-3.005-3a1 1 0 111.414-1.414l2.298 2.297 6.298-6.298a1 1 0 011.414 0z" clip-rule="evenodd" /></svg>
         </span>
-        <span class="flex-1 pt-0.5 text-ink-700">{{ t.message }}</span>
+        <span class="flex-1 pt-0.5 text-ink-700">
+          {{ t.message }}
+          <NuxtLink v-if="t.link" :to="t.link.to" data-cy="toast-link" class="ml-1 font-normal text-brand-text underline hover:text-brand-hover" @click="dismissToast(t.id)">{{ t.link.label }}</NuxtLink>
+        </span>
         <button type="button" class="shrink-0 pt-0.5 text-ink-faint2 hover:text-ink-600" @click="dismissToast(t.id)">✕</button>
       </div>
     </TransitionGroup>

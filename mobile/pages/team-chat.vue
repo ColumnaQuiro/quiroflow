@@ -146,13 +146,10 @@ function bubbleTime(iso: string) {
     <div v-if="context && can('inbox_access')" class="qf-plane qf-lip qf-lip-surface qf-fade shrink-0 px-4 pt-2 md:px-5">
       <div class="flex min-h-[52px] items-center gap-2">
         <h1 class="min-w-0 flex-1 truncate text-[22px] font-semibold leading-tight tracking-[-0.02em] text-ink-900">{{ t('Inbox', 'Bandeja') }}</h1>
-        <StaffHelpButton />
       </div>
       <InboxTeamSwitch current="team" />
     </div>
-    <AppPageHeader v-else :title="t('Team', 'Equipo')">
-      <StaffHelpButton v-if="context" />
-    </AppPageHeader>
+    <AppPageHeader v-else :title="t('Team', 'Equipo')" />
 
     <AppSkeletonList v-if="contextLoading || (context && !loaded)" avatar class="min-h-0 flex-1" />
     <p v-else-if="!context" class="flex min-h-0 flex-1 items-center justify-center px-6 text-center text-sm text-ink-muted">

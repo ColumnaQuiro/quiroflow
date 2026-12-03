@@ -49,9 +49,9 @@ describe('Team messages', () => {
     })
   })
 
-  // The web top bar has no alarm button since 28 Nov 2026: it is raised from
-  // the phone app (mobile/components/StaffHelpButton.vue). The web still has
-  // to show it to everyone and let them answer it.
+  // Neither the web (28 Nov 2026) nor the phone app (3 Dec 2026) has a button
+  // to raise an alarm any more; both read as "help". An alert already in
+  // team_messages still has to show to everyone and be answerable.
   it('puts an alert on every screen until someone answers it', () => {
     cy.seedStaffAccount().then((account) => {
       cy.task<{ id: string }>('db:createRoom', { accountId: account.accountId, clinicId: account.clinicId, name: 'Sala 2' }).then((room) => {

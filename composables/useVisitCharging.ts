@@ -349,24 +349,31 @@ export function useVisitCharging(ctx: VisitChargingContext) {
     await loadPackageCoverage()
     const inv = await findInvoice()
 
-    invoice.value = inv
-    lineItems.value = []
-    payments.value = []
-    chargedToThirdParty.value = false
+    // Everything is read first and assigned together. Emptying the lines
+    // before the reads returned showed a reload (after every payment or added
+    // service) as a receipt with no lines for a moment, and the panel shrank
+    // and grew back around it.
+    let lines: VisitLineItem[] = []
+    let pays: VisitPaymentRow[] = []
+    let thirdParty = false
     if (inv) {
-      const [{ data: lines }, { data: pays }, { count: tpCharges, error: tpError }] = await Promise.all([
+      const [{ data: lineRows }, { data: payRows }, { count: tpCharges, error: tpError }] = await Promise.all([
         supabase.from('invoice_line_items').select(LINE_COLUMNS).eq('invoice_id', inv.id),
         supabase.from('payments').select('id, amount_cents, method, paid_at').eq('invoice_id', inv.id).order('paid_at', { ascending: false }),
         supabase.from('third_party_charges').select('id', { count: 'exact', head: true }).eq('invoice_id', inv.id).eq('status', 'pending'),
       ])
-      lineItems.value = lines ?? []
-      payments.value = pays ?? []
+      lines = lineRows ?? []
+      pays = payRows ?? []
       // A failed read counts as charged: offering the full price on a visit an
       // insurer covers is the mistake to avoid, and the add-the-visit control
       // missing for one load is not.
-      chargedToThirdParty.value = !!tpError || (tpCharges ?? 0) > 0
-      openPaymentRows()
+      thirdParty = !!tpError || (tpCharges ?? 0) > 0
     }
+    invoice.value = inv
+    lineItems.value = lines
+    payments.value = pays
+    chargedToThirdParty.value = thirdParty
+    if (inv) openPaymentRows()
     loadingInvoice.value = false
   }
 

@@ -60,6 +60,8 @@ describe('Bonos shared with a patient, on the calendar', () => {
 
         block('Lucía Familia').find('[data-cy=appt-block-bono]').should('have.text', '6/10').and('have.attr', 'title', 'Bono 6/10')
         hover('Lucía Familia').find('[data-cy=appt-hover-bono]').should('contain.text', 'Bono Familia 10').and('contain.text', '6 left')
+        // Whose it is: the bono is someone else's, so the hover says so.
+        cy.get('[data-cy=appt-hover-bono-shared]').should('have.text', 'Shared by Pablo Familia')
         leave('Lucía Familia')
 
         block('Marta Doble').find('[data-cy=appt-block-bono]').should('have.text', '2 bonos')
@@ -73,6 +75,8 @@ describe('Bonos shared with a patient, on the calendar', () => {
 
         block('Sergio Propio').find('[data-cy=appt-block-bono]').should('have.text', '1/10').and('have.attr', 'data-alert', 'bonoEnding')
         hover('Sergio Propio').find('[data-cy=appt-hover-bono]').should('contain.text', 'Bono Sergio 10').and('contain.text', '1 left')
+        // Their own bono: nothing about sharing.
+        cy.get('[data-cy=appt-hover-bono-shared]').should('not.exist')
         leave('Sergio Propio')
 
         // The practitioner's day loads one visit on its own (appointment_panel)

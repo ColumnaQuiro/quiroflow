@@ -4644,14 +4644,14 @@ function showNowLineOn(day: Date) {
                   <!-- A range loading: placeholders where the visits go, and
                        nothing to click until it is known what is free. -->
                   <template v-if="loading">
-                    <UiSkeleton v-for="(b, j) in skeletonInColumn(col.id) ? skeletonBlocks(ci, dayTops, anchorDate) : []" :key="`sk-${j}`" class="absolute left-1 right-1 rounded-ctl" :style="{ top: `${b.top}px`, height: `${b.height}px` }" />
+                    <UiSkeleton v-for="(b, j) in skeletonInColumn(col.id) ? skeletonBlocks(ci, dayTops, anchorDate) : []" :key="`sk-${j}`" class="absolute left-1 right-1 rounded-tile" :style="{ top: `${b.top}px`, height: `${b.height}px` }" />
                   </template>
                   <template v-else>
 
                   <div
                     v-for="block in blocksForRoom(col.id)"
                     :key="block.id"
-                    class="cal-blocked absolute left-1 right-1 z-0 flex cursor-pointer items-center justify-center gap-1.5 overflow-hidden rounded-ctl border border-line text-[12px] text-ink-muted"
+                    class="cal-blocked absolute left-1 right-1 z-0 flex cursor-pointer items-center justify-center gap-1.5 overflow-hidden rounded-tile border border-line text-[12px] text-ink-muted"
                     :style="{ top: `${blockBoxOnDay(block, anchorDate, dayTops, DAY_MIN_AVAILABILITY_PX).top + 1}px`, height: `${blockBoxOnDay(block, anchorDate, dayTops, DAY_MIN_AVAILABILITY_PX).height - 3}px` }"
                     data-cy="cal-blocked"
                     @click.stop="openBlockEditModal(block)"
@@ -4664,7 +4664,7 @@ function showNowLineOn(day: Date) {
                     :key="o.id"
                     data-cy="freed-slot"
                     role="note"
-                    class="absolute left-1 right-1 z-[5] flex cursor-default items-center gap-1.5 overflow-hidden rounded-ctl border-[1.5px] border-dashed border-success-accent bg-success-bg px-2.5 text-[12px] text-success-text"
+                    class="absolute left-1 right-1 z-[5] flex cursor-default items-center gap-1.5 overflow-hidden rounded-tile border-[1.5px] border-dashed border-success-accent bg-success-bg px-2.5 text-[12px] text-success-text"
                     :style="{ top: `${timeToPx(o.offered_starts_at, dayTops) + 1}px`, height: `${durationToPx(o.offered_starts_at, o.offered_ends_at ?? o.offered_starts_at, dayTops, DAY_MIN_BLOCK_PX) - 3}px` }"
                     @click.stop
                   >
@@ -4714,7 +4714,7 @@ function showNowLineOn(day: Date) {
                       type="button"
                       data-cy="class-block"
                       :data-session-id="appt._class.sessionId"
-                      class="absolute flex flex-col items-start overflow-hidden rounded-ctl border border-brand bg-brand px-2.5 py-1 text-left text-[12px] leading-tight text-brand-on shadow-card"
+                      class="absolute flex flex-col items-start overflow-hidden rounded-tile border border-brand bg-brand px-2.5 py-1 text-left text-[12px] leading-tight text-brand-on shadow-card"
                       :style="apptStyle(appt, dayTops, DAY_MIN_BLOCK_PX, 1, 2)"
                       @click.stop="classPanelId = appt._class.sessionId"
                     >
@@ -4731,7 +4731,7 @@ function showNowLineOn(day: Date) {
                       :title="`${movedMarkerName(appt)} · ${movedMarkerLabel(appt)}`"
                       @click.stop="openEditModal(appt._movedFrom)"
                     >
-                      <div class="flex h-full flex-col overflow-hidden rounded-ctl border border-dashed border-line-control bg-surface-page px-2.5 py-1 text-[12px] leading-tight text-ink-muted opacity-60 hover:opacity-90">
+                      <div class="flex h-full flex-col overflow-hidden rounded-tile border border-dashed border-line-control bg-surface-page px-2.5 py-1 text-[12px] leading-tight text-ink-muted opacity-60 hover:opacity-90">
                         <span class="truncate font-normal">{{ movedMarkerName(appt) }}</span>
                         <span class="truncate">{{ movedMarkerLabel(appt) }}</span>
                       </div>
@@ -4743,7 +4743,7 @@ function showNowLineOn(day: Date) {
                       :data-stage="stageOf(appt)"
                       :data-dimmed="isDimmed(appt) || undefined"
                       class="absolute scroll-mt-10 select-none"
-                      :class="[appt.status === 'booked' ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer', isMarkedPatient(appt) ? 'rounded-ctl ring-2 ring-brand ring-offset-1 ring-offset-surface' : '']"
+                      :class="[appt.status === 'booked' ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer', isMarkedPatient(appt) ? 'rounded-tile ring-2 ring-brand ring-offset-1 ring-offset-surface' : '']"
                       :data-marked-patient="isMarkedPatient(appt) || undefined"
                       :style="apptStyle(appt, dayTops, DAY_MIN_BLOCK_PX, 1, 2)"
                       @pointerdown="startAppointmentDrag(appt, 'move', $event)"
@@ -4777,7 +4777,7 @@ function showNowLineOn(day: Date) {
                     <div
                       v-if="g && g.free"
                       data-cy="slot-ghost"
-                      class="pointer-events-none absolute left-1 right-1 z-[15] flex items-center gap-1.5 rounded-ctl border-2 border-brand bg-surface px-2.5 text-[13px] font-normal text-brand-text"
+                      class="pointer-events-none absolute left-1 right-1 z-[15] flex items-center gap-1.5 rounded-tile border-2 border-brand bg-surface px-2.5 text-[13px] font-normal text-brand-text"
                       :style="{ top: `${slotTop(dayTops, g.min) + 1}px`, height: `${slotHeight(dayTops, g.min) - 3}px` }"
                     >
                       + {{ t(`Book ${g.label}`, `Reservar ${g.label}`) }}<span class="font-normal text-ink-muted"> · {{ t('Enter', 'Intro') }}</span>
@@ -4787,7 +4787,7 @@ function showNowLineOn(day: Date) {
                     <div
                       v-if="g && !g.taken"
                       data-cy="create-ghost"
-                      class="pointer-events-none absolute left-1 right-1 z-[15] flex items-center rounded-ctl bg-brand px-2.5 text-[13px] font-semibold text-brand-on shadow-[0_0_0_3px_rgb(var(--color-brand-tint))]"
+                      class="pointer-events-none absolute left-1 right-1 z-[15] flex items-center rounded-tile bg-brand px-2.5 text-[13px] font-semibold text-brand-on shadow-[0_0_0_3px_rgb(var(--color-brand-tint))]"
                       :style="{ top: `${slotTop(dayTops, g.min) + 1}px`, height: `${slotHeight(dayTops, g.min) - 3}px` }"
                     >
                       {{ t(`New appointment · ${g.label}`, `Nueva cita · ${g.label}`) }}
@@ -4798,7 +4798,7 @@ function showNowLineOn(day: Date) {
                       v-if="g"
                       data-cy="gutter-ghost"
                       :data-solid="g.solid || undefined"
-                      class="pointer-events-none absolute right-0.5 z-[15] flex items-center justify-center rounded-[5px] border-2 border-brand text-[13px] font-normal leading-none"
+                      class="pointer-events-none absolute right-0.5 z-[15] flex items-center justify-center rounded-tile border-2 border-brand text-[13px] font-normal leading-none"
                       :class="g.solid ? 'bg-brand text-brand-on' : 'bg-surface text-brand-text'"
                       :style="{ top: `${slotTop(dayTops, g.min) + 1}px`, height: `${slotHeight(dayTops, g.min) - 3}px`, width: `${DAY_GUTTER_PX - 3}px` }"
                     >
@@ -4807,7 +4807,7 @@ function showNowLineOn(day: Date) {
                   </template>
                   </template>
                   <template v-for="r in [focusRectFor(toDateKey(anchorDate), col.id, dayTops)]" :key="`focus-${col.id}`">
-                    <div v-if="r" data-grid-focus class="pointer-events-none absolute left-0.5 right-0.5 z-[16] rounded-ctl ring-2 ring-inset ring-brand/60" :style="{ top: `${r.top}px`, height: `${r.height}px` }" />
+                    <div v-if="r" data-grid-focus class="pointer-events-none absolute left-0.5 right-0.5 z-[16] rounded-tile ring-2 ring-inset ring-brand/60" :style="{ top: `${r.top}px`, height: `${r.height}px` }" />
                   </template>
                 </div>
 
@@ -4920,7 +4920,7 @@ function showNowLineOn(day: Date) {
                     <div v-for="h in hourMarks" :key="h" class="pointer-events-none absolute left-0 right-0 border-t border-line" :style="{ top: `${gridYAt(weekTops, (h - startHour) * 60)}px` }" />
 
                     <template v-if="loading">
-                      <UiSkeleton v-for="(b, j) in skeletonInColumn(col.id) ? skeletonBlocks(di + ci, weekTops, day) : []" :key="`sk-${j}`" class="absolute left-0.5 right-0.5 rounded-[6px]" :style="{ top: `${b.top}px`, height: `${b.height}px` }" />
+                      <UiSkeleton v-for="(b, j) in skeletonInColumn(col.id) ? skeletonBlocks(di + ci, weekTops, day) : []" :key="`sk-${j}`" class="absolute left-0.5 right-0.5 rounded-tile" :style="{ top: `${b.top}px`, height: `${b.height}px` }" />
                     </template>
                     <template v-else>
 
@@ -4936,7 +4936,7 @@ function showNowLineOn(day: Date) {
                     <div
                       v-for="block in blocksForRoomOnDay(day, col.id)"
                       :key="block.id"
-                      class="cal-blocked absolute left-0.5 right-0.5 z-0 flex cursor-pointer items-center justify-center overflow-hidden rounded-[6px] border border-line px-0.5 text-[11px] text-ink-muted2"
+                      class="cal-blocked absolute left-0.5 right-0.5 z-0 flex cursor-pointer items-center justify-center overflow-hidden rounded-tile border border-line px-0.5 text-[11px] text-ink-muted2"
                       :style="{ top: `${blockBoxOnDay(block, day, weekTops, WEEK_MIN_AVAILABILITY_PX).top}px`, height: `${blockBoxOnDay(block, day, weekTops, WEEK_MIN_AVAILABILITY_PX).height}px` }"
                       :title="blockLabel(block)"
                       data-cy="cal-blocked"
@@ -4954,7 +4954,7 @@ function showNowLineOn(day: Date) {
                       :key="o.id"
                       data-cy="freed-slot"
                       role="note"
-                      class="absolute left-0.5 right-0.5 z-[5] flex cursor-default items-center overflow-hidden rounded-[6px] border-[1.5px] border-dashed border-success-accent bg-success-bg px-1 text-[11px] font-normal text-success-text"
+                      class="absolute left-0.5 right-0.5 z-[5] flex cursor-default items-center overflow-hidden rounded-tile border-[1.5px] border-dashed border-success-accent bg-success-bg px-1 text-[11px] font-normal text-success-text"
                       :title="`${freedSlotLabel(o)} · ${freedSlotUntil(o)}`"
                       :style="{ top: `${timeToPx(o.offered_starts_at, weekTops)}px`, height: `${durationToPx(o.offered_starts_at, o.offered_ends_at ?? o.offered_starts_at, weekTops, WEEK_MIN_BLOCK_PX) - 2}px` }"
                       @click.stop
@@ -4994,7 +4994,7 @@ function showNowLineOn(day: Date) {
                         :title="`${movedMarkerName(appt)} · ${movedMarkerLabel(appt)}`"
                         @click.stop="openEditModal(appt._movedFrom)"
                       >
-                        <div class="flex h-full flex-col overflow-hidden rounded-[6px] border border-dashed border-line-control bg-surface-page px-1 py-0.5 text-[11px] leading-tight text-ink-muted opacity-60 hover:opacity-90">
+                        <div class="flex h-full flex-col overflow-hidden rounded-tile border border-dashed border-line-control bg-surface-page px-1 py-0.5 text-[11px] leading-tight text-ink-muted opacity-60 hover:opacity-90">
                           <span class="truncate font-normal">{{ movedMarkerName(appt) }}</span>
                           <span class="truncate">{{ movedMarkerLabel(appt) }}</span>
                         </div>
@@ -5006,7 +5006,7 @@ function showNowLineOn(day: Date) {
                         :data-stage="stageOf(appt)"
                       :data-dimmed="isDimmed(appt) || undefined"
                         class="absolute select-none"
-                        :class="[appt.status === 'booked' ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer', isMarkedPatient(appt) ? 'rounded-[6px] ring-2 ring-brand ring-offset-1 ring-offset-surface' : '']"
+                        :class="[appt.status === 'booked' ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer', isMarkedPatient(appt) ? 'rounded-tile ring-2 ring-brand ring-offset-1 ring-offset-surface' : '']"
                         :data-marked-patient="isMarkedPatient(appt) || undefined"
                         :style="apptStyle(appt, weekTops, WEEK_MIN_BLOCK_PX, 0, 2)"
                         @pointerdown="startAppointmentDrag(appt, 'move', $event)"
@@ -5037,7 +5037,7 @@ function showNowLineOn(day: Date) {
                       <div
                         v-if="g && g.free"
                         data-cy="slot-ghost"
-                        class="pointer-events-none absolute left-0.5 right-0.5 z-[15] flex items-center overflow-hidden whitespace-nowrap rounded-[6px] border-2 border-brand bg-surface px-1 text-[11px] font-normal text-brand-text"
+                        class="pointer-events-none absolute left-0.5 right-0.5 z-[15] flex items-center overflow-hidden whitespace-nowrap rounded-tile border-2 border-brand bg-surface px-1 text-[11px] font-normal text-brand-text"
                         :style="{ top: `${slotTop(weekTops, g.min)}px`, height: `${slotHeight(weekTops, g.min) - 2}px` }"
                       >
                         + {{ g.label }}
@@ -5047,7 +5047,7 @@ function showNowLineOn(day: Date) {
                       <div
                         v-if="g && !g.taken"
                         data-cy="create-ghost"
-                        class="pointer-events-none absolute left-0.5 right-0.5 z-[15] flex items-center overflow-hidden whitespace-nowrap rounded-[6px] bg-brand px-1 text-[11px] font-normal text-brand-on"
+                        class="pointer-events-none absolute left-0.5 right-0.5 z-[15] flex items-center overflow-hidden whitespace-nowrap rounded-tile bg-brand px-1 text-[11px] font-normal text-brand-on"
                         :style="{ top: `${slotTop(weekTops, g.min)}px`, height: `${slotHeight(weekTops, g.min) - 2}px` }"
                       >
                         {{ g.label }}
@@ -5067,7 +5067,7 @@ function showNowLineOn(day: Date) {
                     </template>
                     </template>
                     <template v-for="r in [focusRectFor(toDateKey(day), col.id, weekTops)]" :key="`focus-${toDateKey(day)}-${col.id}`">
-                      <div v-if="r" data-grid-focus class="pointer-events-none absolute left-0 right-0 z-[16] rounded-[6px] ring-2 ring-inset ring-brand/60" :style="{ top: `${r.top}px`, height: `${r.height}px` }" />
+                      <div v-if="r" data-grid-focus class="pointer-events-none absolute left-0 right-0 z-[16] rounded-tile ring-2 ring-inset ring-brand/60" :style="{ top: `${r.top}px`, height: `${r.height}px` }" />
                     </template>
                   </div>
                 </div>

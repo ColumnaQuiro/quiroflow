@@ -47,6 +47,9 @@ describe("The patient record's back arrow", () => {
         cy.login(account.email, account.password)
         cy.visit('/patients')
         cy.get('input[name=search][type=search]').type('vuelta lista')
+        // The search reaches the address after its debounce; the only patient
+        // here is listed before that, so wait for it rather than click first.
+        cy.location('search').should('contain', 'q=vuelta')
         cy.contains('a', 'Vuelta Lista').click()
 
         cy.location('pathname').should('eq', `/patients/${patient.id}`)

@@ -1287,7 +1287,7 @@ async function stripeScheduleState(opts: { subscriptionId: string }) {
 async function facturasFor(opts: { patientId: string }) {
   const { data, error } = await admin
     .from('facturas')
-    .select('id, number, kind, description, amount_cents, tax_base_cents, tax_rate_bp, tax_amount_cents, tax_exemption_code, recipient_nif, payment_id, created_by, rectifies_factura_id, issuer_clinic_id, issuer_name, issuer_legal_name, issuer_address, issuer_tax_id, issuer_footer_text, annulled_at, annulment_reason')
+    .select('id, number, kind, description, amount_cents, tax_base_cents, tax_rate_bp, tax_amount_cents, tax_exemption_code, recipient_nif, payment_id, created_by, rectifies_factura_id, issuer_clinic_id, issuer_name, issuer_legal_name, issuer_address, issuer_tax_id, issuer_footer_text, annulled_at, annulment_reason, issued_at')
     .eq('patient_id', opts.patientId)
     .order('issued_at')
   if (error) throw error
@@ -2657,7 +2657,7 @@ async function settingsWriteAsStaff(opts: {
 async function writeAsStaff(opts: {
   email: string
   password: string
-  op: 'deleteAppointment' | 'softDeleteAppointment' | 'setPatientTags' | 'insertPackagePurchase' | 'setPaymentMethod' | 'setPaymentAmount'
+  op: 'deleteAppointment' | 'softDeleteAppointment' | 'setPatientTags' | 'insertPackagePurchase' | 'setPaymentMethod' | 'setPaymentAmount' | 'setPaymentPaidAt' | 'changePaymentDate'
   appointmentId?: string
   patientId?: string
   tags?: string[]
@@ -2665,6 +2665,8 @@ async function writeAsStaff(opts: {
   paymentId?: string
   method?: string
   amountCents?: number
+  /** setPaymentPaidAt: an ISO timestamp. changePaymentDate: a day, 'YYYY-MM-DD'. */
+  paidAt?: string
 }) {
   const userClient = createClient(SUPABASE_URL, ANON_KEY, { auth: { autoRefreshToken: false, persistSession: false } })
   const { error: signInErr } = await userClient.auth.signInWithPassword({ email: opts.email, password: opts.password })
@@ -2680,6 +2682,11 @@ async function writeAsStaff(opts: {
     result = await userClient.from('payments').update({ method: opts.method! }).eq('id', opts.paymentId!).select('id')
   } else if (opts.op === 'setPaymentAmount') {
     result = await userClient.from('payments').update({ amount_cents: opts.amountCents! }).eq('id', opts.paymentId!).select('id')
+  } else if (opts.op === 'setPaymentPaidAt') {
+    result = await userClient.from('payments').update({ paid_at: opts.paidAt! }).eq('id', opts.paymentId!).select('id')
+  } else if (opts.op === 'changePaymentDate') {
+    const { data, error } = await userClient.rpc('change_payment_date' as never, { p_payment_id: opts.paymentId!, p_paid_on: opts.paidAt! } as never)
+    result = { data: data ? [data] : null, error }
   } else {
     result = await userClient.from('package_purchases').insert(opts.purchase as never).select('id')
   }

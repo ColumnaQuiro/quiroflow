@@ -1826,7 +1826,8 @@
   "Paid on (recorded: {0})": "Pago em (registado: {0})",
   "Factura {0} of {1} does not change: it keeps its issue date and its VeriFactu record.": "A fatura {0} de {1} não muda: mantém a data de emissão e o registo VeriFactu.",
   "The cash for {0} was already counted and closed. That close keeps the figures it was closed with; the day's report will no longer match it.": "A caixa de {0} já foi contada e fechada. Esse fecho mantém os seus valores; o relatório do dia deixará de coincidir com ele.",
-  "Payment moved to {0}.": "Pagamento movido para {0}."
+  "Payment moved to {0}.": "Pagamento movido para {0}.",
+  "Receipt {0} created for {1}.": "Recibo {0} criado para {1}."
  },
  "s": {
   "1 visit charged and not paid yet (does not stop the close):": "1 consulta cobrada e ainda por pagar (não impede o fecho):",
@@ -12225,6 +12226,8 @@
   "For a payment recorded on the wrong day. The amount, method and receipt stay as they are; reports move it to the new day, and the change is logged with your name.": "Para um pagamento registado no dia errado. O valor, o método e o recibo não mudam; os relatórios passam-no para o novo dia e a alteração fica registada com o seu nome.",
   "This payment went through a payment processor, which dated it. Its date cannot be changed.": "Este pagamento passou por um processador de pagamentos, que lhe atribuiu a data. Não pode ser alterada.",
   "Change date": "Alterar data",
-  "The date was not changed": "A data não foi alterada"
+  "The date was not changed": "A data não foi alterada",
+  "More to create": "Mais para criar",
+  "New…": "Novo…"
  }
 }

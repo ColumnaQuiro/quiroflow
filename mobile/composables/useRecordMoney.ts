@@ -1,5 +1,17 @@
 import { settleInvoiceIfCovered } from '../../utils/settleInvoice'
 import { recordBonoSale } from '../../utils/bonoSale'
+import { owedByInvoice } from '../../utils/owing'
+
+/** An unpaid charge, with what is really owed on it (utils/owing owedByInvoice). */
+export interface OwedReceipt {
+  id: string
+  invoice_number: string
+  created_at: string
+  total_cents: number
+  dueCents: number
+  /** Already paid by money that names no receipt (imported PracticeHub payments): settleInvoiceIfCovered's coveredCents. */
+  coveredCents: number
+}
 
 // Taking money at the desk from a patient's record, in the app: paying an
 // unpaid invoice, and selling a bono. Step for step what the web's patient
@@ -21,8 +33,59 @@ export function useRecordMoney(opts: { patientId: () => string; accountId: () =>
 
   const refused = (error: { message?: string } | null) => t('The payment could not be recorded', 'No se pudo registrar el pago') + (error?.message ? `: ${error.message}` : '.')
 
+  /**
+   * The patient's unpaid charges, oldest first, with what is really owed on
+   * each -- null when they could not be read. Every invoice and payment is
+   * read, not only the unpaid ones and the allocated money: what an imported
+   * PracticeHub payment covers is worked out from all of them, the same way
+   * the record's "pendiente" figure is (usePatientFinancialSummary). Read off
+   * the allocated payments alone, a visit PracticeHub money had paid all but
+   * 5,00 of was listed at 50,00.
+   */
+  async function loadOwedReceipts(): Promise<OwedReceipt[] | null> {
+    const [inv, pays] = await Promise.all([
+      supabase.from('invoices').select('id, invoice_number, created_at, total_cents, status, is_refund').eq('patient_id', opts.patientId()),
+      supabase.from('payments').select('invoice_id, amount_cents, method').eq('patient_id', opts.patientId()),
+    ])
+    if (inv.error || pays.error) return null
+    const invoices = (inv.data as { id: string; invoice_number: string; created_at: string; total_cents: number; status: string; is_refund: boolean }[]) ?? []
+    const payments = (pays.data as { invoice_id: string | null; amount_cents: number; method: string }[]) ?? []
+    const owed = owedByInvoice(invoices, payments)
+    const allocated = new Map<string, number>()
+    for (const p of payments) if (p.invoice_id) allocated.set(p.invoice_id, (allocated.get(p.invoice_id) ?? 0) + p.amount_cents)
+    return invoices
+      .filter((i) => (owed.get(i.id) ?? 0) > 0)
+      .map((i) => {
+        const dueCents = owed.get(i.id) ?? 0
+        return { id: i.id, invoice_number: i.invoice_number, created_at: i.created_at, total_cents: i.total_cents, dueCents, coveredCents: Math.max(0, i.total_cents - (allocated.get(i.id) ?? 0) - dueCents) }
+      })
+      .sort((a, b) => a.created_at.localeCompare(b.created_at))
+  }
+
+  /**
+   * Condones what is still owed on a charge: settles it without collecting
+   * money, as the web's Billing tab "Write off" does -- a 'write_off' payment,
+   * no factura (nothing was paid), and the invoice marked paid. Returns why it
+   * failed, or null.
+   */
+  async function writeOffInvoice(receipt: Pick<OwedReceipt, 'id' | 'dueCents' | 'coveredCents'>): Promise<string | null> {
+    const accountId = opts.accountId()
+    const failed = (error: { message?: string } | null) => t('Could not write it off', 'No se ha podido condonar') + (error?.message ? `: ${error.message}` : '.')
+    if (!accountId || receipt.dueCents <= 0) return failed(null)
+    const { error } = await supabase
+      .from('payments')
+      .insert({ account_id: accountId, patient_id: opts.patientId(), invoice_id: receipt.id, amount_cents: receipt.dueCents, method: 'write_off', purpose: 'visit' } as never)
+    if (error) return failed(error)
+    try {
+      await settleInvoiceIfCovered(supabase, receipt.id, receipt.coveredCents)
+    } catch (err: any) {
+      return t('The write-off was recorded, but the charge could not be marked as paid.', 'La condonación se ha registrado, pero no se ha podido marcar el cargo como pagado.') + (err?.message ? ` (${err.message})` : '')
+    }
+    return null
+  }
+
   /** Pays (part of) an unpaid invoice. Returns why it failed, or null. */
-  async function payInvoice(invoiceId: string, amountCents: number, method: string): Promise<string | null> {
+  async function payInvoice(invoiceId: string, amountCents: number, method: string, coveredCents = 0): Promise<string | null> {
     const accountId = opts.accountId()
     if (!accountId || amountCents <= 0) return refused(null)
     const { data: payment, error } = await supabase
@@ -32,7 +95,7 @@ export function useRecordMoney(opts: { patientId: () => string; accountId: () =>
       .single()
     if (error || !payment) return refused(error)
     await issueFactura({ accountId, patientId: opts.patientId(), paymentId: (payment as { id: string }).id, amountCents, purpose: 'visit' })
-    if (await settleInvoiceIfCovered(supabase, invoiceId)) {
+    if (await settleInvoiceIfCovered(supabase, invoiceId, coveredCents)) {
       // As the web: an invoice paid off is emailed when the patient opted in.
       const { data: p } = await supabase.from('patients').select('invoice_email_enabled, email').eq('id', opts.patientId()).maybeSingle()
       const patient = p as { invoice_email_enabled: boolean; email: string | null } | null
@@ -72,5 +135,5 @@ export function useRecordMoney(opts: { patientId: () => string; accountId: () =>
     return { error, sold: !!purchase }
   }
 
-  return { payInvoice, sellBono }
+  return { loadOwedReceipts, payInvoice, writeOffInvoice, sellBono }
 }

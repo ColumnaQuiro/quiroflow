@@ -22,8 +22,14 @@
  * Returns true when this call settled the invoice -- the appointment dialog
  * needs to know, since completing the visit and firing invoice.paid hang off
  * the same answer.
+ *
+ * `coveredCents` is the part of the invoice already paid by money that names
+ * no invoice -- an imported PracticeHub payment -- as utils/owing
+ * owedByInvoice() spreads it. A receipt left 5,00 short by that money is
+ * settled by 5,00, not by its whole total. Callers that do not know pass
+ * nothing, and the check is the one it always was.
  */
-export async function settleInvoiceIfCovered(supabase: any, invoiceId: string): Promise<boolean> {
+export async function settleInvoiceIfCovered(supabase: any, invoiceId: string, coveredCents = 0): Promise<boolean> {
   const [{ data: invoice }, { data: payments }] = await Promise.all([
     supabase.from('invoices').select('total_cents, status').eq('id', invoiceId).maybeSingle(),
     supabase.from('payments').select('amount_cents').eq('invoice_id', invoiceId),
@@ -34,7 +40,7 @@ export async function settleInvoiceIfCovered(supabase: any, invoiceId: string): 
   if (invoice.status === 'paid') return true
 
   const paidCents = (payments ?? []).reduce((sum: number, p: { amount_cents: number }) => sum + p.amount_cents, 0)
-  if (paidCents < invoice.total_cents) return false
+  if (paidCents + Math.max(0, coveredCents) < invoice.total_cents) return false
 
   const { error } = await supabase.from('invoices').update({ status: 'paid' }).eq('id', invoiceId)
   if (error) throw error

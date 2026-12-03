@@ -22,6 +22,8 @@ const t = useT()
 const range = ref(computePresetRange({ months: 1 }))
 // reports_own_only: pinned to the viewer, with the picker hidden (useOwnScope).
 const { reportsPractitionerId } = useOwnScope()
+// Pinned to someone who sees no patients: there is no money to show, so say so (useReportMoneyLock).
+const { locked: moneyLocked, reason: moneyLockReason } = useReportMoneyLock()
 const practitionerFilter = ref(reportsPractitionerId.value ?? '')
 const clinicFilter = ref('')
 // The money (with everything read off it) arrives in one go; the names that
@@ -82,6 +84,7 @@ interface EmbeddedInvoiceRow extends InvoiceRow {
 // latest may write.
 let run = 0
 async function load() {
+  if (moneyLocked.value) return
   const mine = ++run
   baseLoading.value = true
   const { from, to } = rangeBounds(range.value)
@@ -422,11 +425,14 @@ const pdfRoot = ref<HTMLElement | null>(null)
     <PageHeader :title="t('Income & Payments', 'Ingresos y pagos')" :meta="t('Revenue over time, by method, practitioner, and service', 'Ingresos a lo largo del tiempo, por método, profesional y servicio')">
       <div class="flex items-center gap-3">
         <ReportsBackLink />
-        <ReportsPdfButton :target="pdfRoot" :title="t('Income & Payments', 'Ingresos y pagos')" :range="range" :practitioner-id="practitionerFilter || null" :clinic-id="clinicFilter || null" />
+        <ReportsPdfButton v-if="!moneyLocked" :target="pdfRoot" :title="t('Income & Payments', 'Ingresos y pagos')" :range="range" :practitioner-id="practitionerFilter || null" :clinic-id="clinicFilter || null" />
       </div>
     </PageHeader>
 
-    <div ref="pdfRoot" class="flex-1 overflow-y-auto bg-surface-page px-4 pb-10 pt-[18px] sm:px-6">
+    <div v-if="moneyLocked" class="flex-1 overflow-y-auto bg-surface-page px-4 pb-10 pt-[18px] sm:px-6">
+      <ReportsNoPermission :reason="moneyLockReason" />
+    </div>
+    <div v-else ref="pdfRoot" class="flex-1 overflow-y-auto bg-surface-page px-4 pb-10 pt-[18px] sm:px-6">
       <div class="flex flex-wrap items-center gap-2">
         <ReportsDateRangeSelect v-model="range" />
         <ReportsPractitionerClinicFilters v-model:practitioner-id="practitionerFilter" :locked-to="reportsPractitionerId" v-model:clinic-id="clinicFilter" :practitioners="practitioners" :clinics="clinics" />

@@ -62,9 +62,10 @@ describe('Permissions that are enforced', () => {
         cy.get('[data-cy=report-practitioner-filter]').should('not.exist')
 
         // Typing the address is not a way round it.
+        // It lands on the reports' own "no permission" page, which says why.
         cy.visit('/reports/debtors')
-        cy.location('pathname', { timeout: 20000 }).should('eq', '/dashboard')
-        cy.contains("You don't have access to that section.").should('exist')
+        cy.location('pathname', { timeout: 20000 }).should('eq', '/reports/no-access')
+        cy.get('[data-cy=report-no-permission]').should('contain.text', 'about the whole clinic')
 
         // The owner is never narrowed, whatever their role says.
         cy.login(account.email, account.password)

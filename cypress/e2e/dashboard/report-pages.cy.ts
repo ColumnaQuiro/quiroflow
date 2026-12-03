@@ -247,7 +247,11 @@ describe('Report pages', () => {
   it("shows someone who sees only their own figures their own, and nothing about the whole clinic", () => {
     cy.seedStaffAccount().then((account) => {
       const email = `own-${Date.now()}@example.test`
-      cy.task<{ teamMemberId: string }>('db:createTeamMemberWithRole', { accountId: account.accountId, clinicId: account.clinicId, roleName: 'Practitioner', email, password: PASSWORD, fullName: 'Ana Propia' }).then(() => {
+      // A practitioner: someone pinned to their own figures who sees no patients
+      // gets the "no permission" lock on money blocks instead (useReportMoneyLock).
+      // The owner already fills the plan's one included practitioner seat.
+      cy.setExtraProfessionals(account.accountId, 1)
+      cy.task<{ teamMemberId: string }>('db:createTeamMemberWithRole', { accountId: account.accountId, clinicId: account.clinicId, roleName: 'Practitioner', email, password: PASSWORD, fullName: 'Ana Propia', isPractitioner: true }).then(() => {
         createPage(account, 'For everyone', [
           { title: 'Income paid', metric: 'income_paid' },
           { title: 'Bono debt', metric: 'bono_debt' },

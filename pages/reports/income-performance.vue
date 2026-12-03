@@ -20,6 +20,8 @@ const t = useT()
 const range = ref(computePresetRange({ months: 1 }))
 // reports_own_only: pinned to the viewer, with the picker hidden (useOwnScope).
 const { reportsPractitionerId } = useOwnScope()
+// Pinned to someone who sees no patients: there is no money to show, so say so (useReportMoneyLock).
+const { locked: moneyLocked, reason: moneyLockReason } = useReportMoneyLock()
 const practitionerFilter = ref(reportsPractitionerId.value ?? '')
 const clinicFilter = ref('')
 const loading = ref(true)
@@ -33,6 +35,7 @@ const teamMembers = ref<TeamMemberRow[]>([])
 // may write, or a slow earlier answer lands over the newer one.
 let run = 0
 async function load() {
+  if (moneyLocked.value) return
   const mine = ++run
   loading.value = true
   const { from, to } = rangeBounds(range.value)
@@ -197,11 +200,14 @@ const pdfRoot = ref<HTMLElement | null>(null)
     <PageHeader :title="t('Income Performance', 'Rendimiento de ingresos')" :meta="t('Compare practitioners month over month', 'Compara profesionales mes a mes')">
       <div class="flex items-center gap-3">
         <ReportsBackLink />
-        <ReportsPdfButton :target="pdfRoot" :title="t('Income Performance', 'Rendimiento de ingresos')" :range="range" :practitioner-id="practitionerFilter || null" :clinic-id="clinicFilter || null" />
+        <ReportsPdfButton v-if="!moneyLocked" :target="pdfRoot" :title="t('Income Performance', 'Rendimiento de ingresos')" :range="range" :practitioner-id="practitionerFilter || null" :clinic-id="clinicFilter || null" />
       </div>
     </PageHeader>
 
-    <div ref="pdfRoot" class="flex-1 overflow-y-auto bg-surface-page px-4 pb-10 pt-[18px] sm:px-6">
+    <div v-if="moneyLocked" class="flex-1 overflow-y-auto bg-surface-page px-4 pb-10 pt-[18px] sm:px-6">
+      <ReportsNoPermission :reason="moneyLockReason" />
+    </div>
+    <div v-else ref="pdfRoot" class="flex-1 overflow-y-auto bg-surface-page px-4 pb-10 pt-[18px] sm:px-6">
       <div class="flex flex-wrap items-center gap-2">
         <ReportsDateRangeSelect v-model="range" />
         <ReportsPractitionerClinicFilters v-model:practitioner-id="practitionerFilter" :locked-to="reportsPractitionerId" v-model:clinic-id="clinicFilter" :practitioners="practitioners" :clinics="clinics" />

@@ -179,6 +179,12 @@ export default defineNuxtRouteMiddleware(async (to) => {
     return navigateTo('/dashboard')
   }
 
+  // A report this role cannot open says why, on the reports' own page, rather
+  // than dropping the person on the dashboard (pages/reports/no-access.vue).
+  if (hasAccount && to.path.startsWith('/reports/') && to.path !== '/reports/no-access' && !isRouteAllowed(store, to.path) && isRouteAllowed(store, '/reports/no-access')) {
+    return navigateTo({ path: '/reports/no-access', query: { report: to.path } })
+  }
+
   // Guard against a redirect loop if a role also can't see the Dashboard itself.
   if (hasAccount && to.path !== '/dashboard' && !isRouteAllowed(store, to.path)) {
     return navigateTo('/dashboard?denied=1')

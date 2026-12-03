@@ -1840,6 +1840,15 @@
   "Write off {0}…": "Perdoar {0}…"
  },
  "s": {
+  "Your role shows no money.": "A sua função não mostra valores monetários.",
+  "You don't have permission to see this figure": "Não tem permissão para ver este valor",
+  "You don't have permission to see this report": "Não tem permissão para ver este relatório",
+  "Only the clinic owner can see it.": "Só o proprietário da clínica o pode ver.",
+  "The clinic owner can give it to you in Settings → Roles.": "O proprietário da clínica pode dar-lha em Definições → Funções e permissões.",
+  "This report needs the “Charge and issue receipts” permission.": "Este relatório precisa da permissão «Cobrar e emitir recibos».",
+  "It shows what each person earns or costs.": "Mostra o que cada pessoa ganha ou custa.",
+  "Your role only shows your own figures (“Only their own figures”), and this report is about the whole clinic.": "A sua função só mostra os seus próprios números («Só os seus próprios números») e este relatório refere-se a toda a clínica.",
+  "Your role only shows your own figures (“Only their own figures”), and you have no visits of your own as a practitioner.": "A sua função só mostra os seus próprios números («Só os seus próprios números») e não tem consultas próprias como profissional.",
   "Shared bono · 1 left": "Pack partilhado · resta 1",
   "Shared bonos": "Packs partilhados",
   "Shared with this patient": "Partilhado com este paciente",

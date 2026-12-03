@@ -42,6 +42,8 @@ function todayISO() {
 const dateStr = ref(todayISO())
 // reports_own_only: pinned to the viewer, with the picker hidden (useOwnScope).
 const { reportsPractitionerId } = useOwnScope()
+// Pinned to someone who sees no patients: there is no money to show, so say so (useReportMoneyLock).
+const { locked: moneyLocked, reason: moneyLockReason } = useReportMoneyLock()
 const practitionerFilter = ref(reportsPractitionerId.value ?? '')
 const clinicFilter = ref('')
 const loading = ref(true)
@@ -65,6 +67,7 @@ function shiftDay(days: number) {
 // another's date.
 let run = 0
 async function load() {
+  if (moneyLocked.value) return
   const mine = ++run
   loading.value = true
   const { from, to } = rangeBounds({ from: dateStr.value, to: dateStr.value })
@@ -249,11 +252,14 @@ const pdfRoot = ref<HTMLElement | null>(null)
     <PageHeader :title="t('Daily Transactions', 'Transacciones del día')" :meta="t('Every payment and refund recorded on a given day, for end-of-day cash reconciliation.', 'Todos los pagos y reembolsos registrados en un día, para el cuadre de caja.')">
       <div class="flex items-center gap-3">
         <ReportsBackLink />
-        <ReportsPdfButton :target="pdfRoot" :title="t('Daily Transactions', 'Transacciones del día')" :day="dateStr" :practitioner-id="practitionerFilter || null" :clinic-id="clinicFilter || null" />
+        <ReportsPdfButton v-if="!moneyLocked" :target="pdfRoot" :title="t('Daily Transactions', 'Transacciones del día')" :day="dateStr" :practitioner-id="practitionerFilter || null" :clinic-id="clinicFilter || null" />
       </div>
     </PageHeader>
 
-    <div ref="pdfRoot" class="flex-1 overflow-y-auto bg-surface-page px-4 pb-10 pt-[18px] sm:px-6">
+    <div v-if="moneyLocked" class="flex-1 overflow-y-auto bg-surface-page px-4 pb-10 pt-[18px] sm:px-6">
+      <ReportsNoPermission :reason="moneyLockReason" />
+    </div>
+    <div v-else ref="pdfRoot" class="flex-1 overflow-y-auto bg-surface-page px-4 pb-10 pt-[18px] sm:px-6">
       <div class="flex flex-wrap items-center gap-2">
         <div class="flex items-center gap-1 rounded-ctl border border-line-control bg-surface">
           <button type="button" class="flex h-8 w-8 items-center justify-center text-ink-muted2 hover:text-ink-700 touch:h-11 touch:w-11" :aria-label="t('Previous day', 'Día anterior')" @click="shiftDay(-1)"><UiChevron dir="left" /></button>

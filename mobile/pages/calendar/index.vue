@@ -100,6 +100,20 @@ watch(workWeek, (v) => {
     localStorage.setItem(WORKWEEK_KEY, v ? 'work' : 'all')
   } catch {}
 })
+// Visits the patient did not come to: shown by default, as on the web
+// calendar, whose "Hide no-shows" switch this is. This phone's.
+const HIDE_NOSHOWS_KEY = 'quiroflow_agenda_hide_noshows'
+const hideNoShows = ref(false)
+onMounted(() => {
+  try {
+    hideNoShows.value = localStorage.getItem(HIDE_NOSHOWS_KEY) === '1'
+  } catch {}
+})
+watch(hideNoShows, (v) => {
+  try {
+    localStorage.setItem(HIDE_NOSHOWS_KEY, v ? '1' : '0')
+  } catch {}
+})
 
 const today = () => clinicDateOf(new Date(), tz.value)
 const day = ref(typeof route.query.day === 'string' ? route.query.day : '')
@@ -734,7 +748,7 @@ const shownAppointments = computed<Appointment[]>(() => {
   const taken = new Map<string, number>()
   for (const a of appointments.value) if (a.class_session_id) taken.set(a.class_session_id, (taken.get(a.class_session_id) ?? 0) + 1)
   return [
-    ...appointments.value.filter((a) => !a.class_session_id),
+    ...appointments.value.filter((a) => !a.class_session_id && !(hideNoShows.value && a.status === 'no_show')),
     ...classSessions.value.map((c) => ({
       id: `class:${c.id}`,
       patient_id: '',
@@ -1497,6 +1511,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
       :rows-mode="rowsMode"
       :room-columns="rooms.length ? roomColumnsOn : null"
       :work-week="workWeek"
+      :hide-no-shows="hideNoShows"
       :start-view="activeView"
       :view-options="[...viewOptions]"
       :who="showWhoTabs ? who : null"
@@ -1506,6 +1521,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
       @update:rows-mode="(v) => (rowsMode = v)"
       @update:room-columns="(v) => (roomColumnsOn = v)"
       @update:work-week="(v) => (workWeek = v)"
+      @update:hide-no-shows="(v) => (hideNoShows = v)"
       @update:start-view="(v) => (view = v)"
       @update:who="setWho"
       @close="settingsOpen = false"

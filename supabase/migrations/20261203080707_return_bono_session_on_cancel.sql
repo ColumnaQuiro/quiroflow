@@ -1,4 +1,5 @@
--- A bono session drawn on a visit that is then cancelled goes back to the bono.
+-- A bono session drawn on a visit that is then cancelled -- or deleted --
+-- goes back to the bono.
 --
 -- The calendar's checkout now charges a visit the same way whenever the
 -- patient pays, so a session of a bono they hold -- or of one sold there and
@@ -18,9 +19,11 @@
 -- caller's own policies, and a write RLS filters away raises instead of
 -- quietly matching nothing, which rolls back everything before it.
 --
--- Refused: a visit that is not cancelled (a completed one is undone with
--- undo_visit), and a session whose charge has a payment against it -- money
--- that came in is a refund, from the patient's Money tab.
+-- Refused: a visit that is neither cancelled nor deleted, a completed one
+-- (undone with undo_visit, deleted or not), and a session whose charge has a
+-- payment against it -- money that came in is a refund, from the patient's
+-- Money tab. A deleted visit is the calendar's "Eliminar cita" (deleted_at):
+-- it will never take its session either.
 create or replace function public.return_visit_bono_session(p_appointment_id uuid)
 returns jsonb
 language plpgsql
@@ -38,8 +41,8 @@ begin
   if not found then
     raise exception 'Appointment not found' using errcode = 'P0002';
   end if;
-  if v_appt.status <> 'cancelled' then
-    raise exception 'Only a cancelled visit gives its bono session back' using errcode = 'P0001', hint = 'not_cancelled';
+  if v_appt.status = 'completed' or (v_appt.status <> 'cancelled' and v_appt.deleted_at is null) then
+    raise exception 'Only a cancelled or deleted visit gives its bono session back' using errcode = 'P0001', hint = 'not_cancelled';
   end if;
 
   select * into v_session from package_sessions where appointment_id = p_appointment_id;
@@ -97,4 +100,4 @@ revoke all on function public.return_visit_bono_session(uuid) from public, anon;
 grant execute on function public.return_visit_bono_session(uuid) to authenticated;
 
 comment on function public.return_visit_bono_session(uuid) is
-  'Gives a cancelled visit''s bono session back: the session row deleted, the bono''s counter decremented and the session''s charge voided, in one transaction under the caller''s RLS. Refuses a visit that is not cancelled, and a charge with a payment on it.';
+  'Gives a cancelled or deleted (never completed) visit''s bono session back: the session row deleted, the bono''s counter decremented and the session''s charge voided, in one transaction under the caller''s RLS. Refuses a completed visit, one neither cancelled nor deleted, and a charge with a payment on it.';

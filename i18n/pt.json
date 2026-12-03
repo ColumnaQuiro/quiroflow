@@ -1820,7 +1820,8 @@
   "This visit already used a session of {0}. It goes back to the bono.": "Esta marcação já usou uma sessão de {0}. Volta para o pacote.",
   "Covered by {0}. The visit closes when they come.": "Coberta por {0}. A consulta fecha-se quando vier.",
   "Covered by {0}. All that is left is to close the visit.": "Coberta por {0}. Só falta fechar a consulta.",
-  "Charge {0} ahead": "Cobrar {0} antecipadamente"
+  "Charge {0} ahead": "Cobrar {0} antecipadamente",
+  "Deleted, but its bono session did not go back: {0}": "Eliminada, mas a sua sessão do pacote não voltou: {0}"
  },
  "s": {
   "1 visit charged and not paid yet (does not stop the close):": "1 consulta cobrada e ainda por pagar (não impede o fecho):",

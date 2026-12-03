@@ -744,8 +744,17 @@ const deleteOpen = ref(false)
 async function remove(): Promise<boolean> {
   deleteOpen.value = false
   const ok = await update({ deleted_at: new Date().toISOString() })
-  if (ok) emit('close')
-  return ok
+  if (!ok) return false
+  // A bono session drawn on it before it happened goes back to the bono, with
+  // its charge voided, as a cancellation gives it back: deleted, the visit
+  // will never take it. No session, nothing happens; a completed visit is not
+  // touched (return_visit_bono_session).
+  if (props.appointment.status !== 'completed') {
+    const { error: returnError } = await supabase.rpc('return_visit_bono_session', { p_appointment_id: props.appointment.id })
+    if (returnError) useToast().showToast(t(`Deleted, but its bono session did not go back: ${returnError.message}`, `Eliminada, pero su sesión de bono no ha vuelto al bono: ${returnError.message}`), 'error', 10000)
+  }
+  emit('close')
+  return true
 }
 
 // A read-only calendar (calendar_read_only) sees the appointment and can

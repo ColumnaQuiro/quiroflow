@@ -100,6 +100,32 @@ describe('Bonos before the visit', () => {
     })
   })
 
+  it('gives a session drawn ahead back when the visit is deleted instead', () => {
+    cy.seedStaffAccount().then((account) => {
+      cy.task<{ id: string }>('db:createAppointmentType', { accountId: account.accountId, name: 'Ajuste', durationMinutes: 30, defaultPriceCents: 4500 }).then((type) => {
+        seedVisit(account, null, 'Borra', 'Bono', 10, 0, { appointmentTypeId: type.id, startsAt: tomorrowAt(10) }).then(({ patientId, appointmentId }) => {
+          cy.task<{ id: string }>('db:createPackagePurchase', { accountId: account.accountId, patientId, packageName: 'Bono 10', sessionsTotal: 10, sessionsUsed: 0, priceCents: 40000 }).then((bono) => {
+            cy.task('db:usePackageSession', { accountId: account.accountId, patientId, packagePurchaseId: bono.id, appointmentId, amountCents: 4000 })
+            cy.login(account.email, account.password)
+            openCalendar()
+            cy.get('[aria-label="Next"]').click()
+            cy.contains('[data-cy=appt-block]', 'Borra Bono', { timeout: 20000 }).click()
+            cy.get('[data-cy=checkout-dialog]').within(() => {
+              cy.get('[data-cy=visit-checkout-paid-ahead]', { timeout: 15000 }).should('contain', 'Covered by Bono 10')
+              cy.get('[data-cy=checkout-dialog-more]').click()
+              cy.get('[data-cy=checkout-dialog-delete]').click()
+              cy.get('[data-cy=confirm-dialog-confirm]').click()
+            })
+            cy.get('[data-cy=checkout-dialog]', { timeout: 20000 }).should('not.exist')
+            cy.task<Row[]>('db:selectRows', { table: 'appointments', columns: 'deleted_at', match: { id: appointmentId } }).its('0.deleted_at').should('not.eq', null)
+            cy.task<{ sessions_used: number }[]>('db:selectRows', { table: 'package_purchases', columns: 'sessions_used', match: { id: bono.id } }).its('0.sessions_used').should('eq', 0)
+            cy.task<Row[]>('db:selectRows', { table: 'package_sessions', columns: 'id', match: { patient_id: patientId } }).should('have.length', 0)
+          })
+        })
+      })
+    })
+  })
+
   it('sells a bono on tomorrow’s visit with it as the first session, and leaves the visit booked', () => {
     cy.seedStaffAccount().then((account) => {
       cy.task<{ id: string }>('db:createAppointmentType', { accountId: account.accountId, name: 'Consulta', durationMinutes: 30, defaultPriceCents: 5500 }).then((type) => {

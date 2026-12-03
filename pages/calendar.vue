@@ -3186,6 +3186,9 @@ function openCheckout(appt: AppointmentRow, tab: 'salida' | 'cita' | 'cobro' = '
   modalOpen.value = false
   checkoutTab.value = tab
   checkoutAppointment.value = appt
+  // A time picked on the calendar belongs to the window it was picked for,
+  // and is set again right after this by the pick that reopens it.
+  checkoutPick.value = null
 }
 // Looked up by id in the live list, as openAppointment is: a step taken in the
 // window reloads the grid, and the window is handed the fresh row.
@@ -3262,8 +3265,8 @@ async function pickNextVisitSlot(day: Date, time: string, roomId: string | null)
   if (pickingNextFor.value !== src) return
   const place = () => {
     pickingNextFor.value = null
-    checkoutPick.value = { at: startsAt.toISOString(), roomId }
     openCheckout(src)
+    checkoutPick.value = { at: startsAt.toISOString(), roomId }
   }
   // Going back leaves the pick on: the next click is another try.
   if (clashes.length) {
@@ -3282,6 +3285,7 @@ onMounted(() => window.addEventListener('keydown', onPickKey))
 onBeforeUnmount(() => window.removeEventListener('keydown', onPickKey))
 function checkoutReschedule(appointmentId: string) {
   checkoutAppointment.value = null
+  checkoutPick.value = null
   // Their future visit is usually outside the range on screen: read it, then
   // hand it to the same reschedule mode the panel's "Move" starts.
   void supabase

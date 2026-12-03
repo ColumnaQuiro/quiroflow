@@ -1820,7 +1820,8 @@
   "This visit already used a session of {0}. It goes back to the bono.": "Dieser Termin hat bereits eine Sitzung von {0} verbraucht. Sie geht an das Paket zurück.",
   "Covered by {0}. The visit closes when they come.": "Abgedeckt durch {0}. Der Besuch wird abgeschlossen, wenn die Person kommt.",
   "Covered by {0}. All that is left is to close the visit.": "Abgedeckt durch {0}. Es fehlt nur noch, den Besuch abzuschließen.",
-  "Charge {0} ahead": "{0} im Voraus kassieren"
+  "Charge {0} ahead": "{0} im Voraus kassieren",
+  "Deleted, but its bono session did not go back: {0}": "Gelöscht, aber die Paketsitzung ging nicht zurück: {0}"
  },
  "s": {
   "1 visit charged and not paid yet (does not stop the close):": "1 Termin abgerechnet und noch nicht bezahlt (verhindert den Abschluss nicht):",

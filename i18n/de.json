@@ -12247,6 +12247,12 @@
   "Unconfirmed visits are white with a dashed border in their type’s colour; wanting to move, amber.": "Unbestätigte Termine sind weiß mit gestricheltem Rand in der Farbe ihrer Art; die verschoben werden wollen, bernsteinfarben.",
   "Clock: not confirmed · Globe: booked online · Arrows: wants to move. Red is only ever money.": "Uhr: unbestätigt · Globus: online gebucht · Pfeile: möchte verschieben. Rot ist immer nur Geld.",
   "Visits not confirmed": "Unbestätigte Termine",
-  "Also a check on confirmed visits": "Auch ein ✓ bei bestätigten"
+  "Also a check on confirmed visits": "Auch ein ✓ bei bestätigten",
+  "The appointment was not deleted.": "Der Termin wurde nicht gelöscht.",
+  "Where the visit stands": "Wo der Termin steht",
+  "History of the appointment": "Verlauf des Termins",
+  "History of the appointment · who and when": "Verlauf des Termins · wer und wann",
+  "Back to the quick charge": "Zurück zur schnellen Abrechnung",
+  "No time ticked: tick one to book it.": "Keine Uhrzeit gewählt: wähle eine, um sie zu buchen."
  }
 }

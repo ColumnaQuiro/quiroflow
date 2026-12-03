@@ -48,7 +48,14 @@ describe('The one-screen checkout', () => {
 
           cy.get('[data-cy=checkout-dialog]').within(() => {
             cy.get('[data-cy=checkout-money]', { timeout: 15000 }).should('have.attr', 'aria-checked', 'true')
-            // No visit after today: the first free time is proposed and ticked.
+            // Nothing is ticked until the desk picks a time: the button only charges.
+            cy.get('[data-cy=checkout-slot]').should('have.length.greaterThan', 0)
+            cy.get('[data-cy=checkout-slot][data-state=picked]').should('not.exist')
+            cy.get('[data-cy=checkout-pick-hint]').should('be.visible')
+            cy.get('[data-cy=checkout-dialog-primary]').should('contain', 'Charge').and('not.contain', 'book')
+            // The next visit is of this one's type unless another is chosen.
+            cy.get('[data-cy=checkout-next-type]').should('have.value', type.id)
+            cy.get('[data-cy=checkout-slot][data-state=free], [data-cy=checkout-slot][data-state=plan]').first().click()
             cy.get('[data-cy=checkout-slot][data-state=picked]').should('have.length', 1).and('have.attr', 'aria-checked', 'true')
             cy.get('[data-cy=checkout-dialog-primary]').should('contain', 'Charge').and('contain', 'book').click()
           })
@@ -58,11 +65,12 @@ describe('The one-screen checkout', () => {
             expect(invoices.map((i) => i.status)).to.deep.equal(['paid'])
             expect(invoices[0]!.total_cents).to.eq(4500)
           })
-          cy.task<{ status: string; starts_at: string }[]>('db:selectRows', { table: 'appointments', columns: 'status, starts_at', match: { patient_id: patientId } }).then((visits) => {
+          cy.task<{ status: string; starts_at: string; appointment_type_id: string | null }[]>('db:selectRows', { table: 'appointments', columns: 'status, starts_at, appointment_type_id', match: { patient_id: patientId } }).then((visits) => {
             expect(visits).to.have.length(2)
             expect(visits.filter((v) => v.status === 'completed')).to.have.length(1)
             const next = visits.find((v) => v.status === 'booked')!
             expect(new Date(next.starts_at).getTime(), 'the next visit is ahead').to.be.greaterThan(Date.now())
+            expect(next.appointment_type_id, 'booked as the same type').to.eq(type.id)
           })
         })
       })
@@ -130,19 +138,26 @@ describe('The one-screen checkout', () => {
     })
   })
 
-  // "La cita" is what the side panel was: the visit's facts, history and the
-  // no-show, inside the window -- no side panel anywhere.
-  it('shows the visit in its own tab and marks a no-show from the footer', () => {
+  // One view, no tabs: the visit's facts in the first column, its history in
+  // one line under the header, the no-show in the footer -- no side panel.
+  it('shows the visit, its charge and the next one at once, and marks a no-show', () => {
     cy.seedStaffAccount().then((account) => {
       seedVisit(account, null, 'Falta', 'Hoy', 10, 0, { startsAt: justStarted(), durationMinutes: 45 }).then(({ appointmentId }) => {
         cy.login(account.email, account.password)
         openSalida('Falta Hoy')
         cy.get('[data-cy=checkout-dialog]').within(() => {
-          cy.get('[data-cy=checkout-dialog-tab-cita]', { timeout: 15000 }).click()
-          cy.get('[data-cy=appt-embedded]').should('be.visible').within(() => {
+          cy.get('[role=tablist]').should('not.exist')
+          cy.get('[data-cy=checkout-dialog-cita]', { timeout: 15000 }).find('[data-cy=appt-embedded]').should('be.visible').within(() => {
             cy.get('[data-cy=appt-sheet-when]').should('be.visible')
-            cy.get('[data-cy=appt-embedded-history]').should('exist')
           })
+          cy.get('[data-cy=checkout-dialog-cobro]').should('be.visible')
+          cy.get('[data-cy=checkout-dialog-next]').should('be.visible')
+          // Where it stands and what happened, in one line; "See all" says who.
+          cy.get('[data-cy=stage-track]').should('contain', 'Booked')
+          cy.get('[data-cy=checkout-dialog-history-all]').click()
+          cy.get('[data-cy=checkout-dialog-history]').should('be.visible').and('contain', 'Booked')
+          cy.get('[data-cy=checkout-dialog-history-all]').click()
+          cy.get('[data-cy=checkout-dialog-history]').should('not.exist')
           cy.get('[data-cy=checkout-dialog-no-show]').click()
         })
         cy.get('[data-cy=appt-sheet]').should('not.exist')
@@ -153,8 +168,8 @@ describe('The one-screen checkout', () => {
     })
   })
 
-  // "Split the payment or change a price" opens the Cobro tab of the same
-  // window, and the Salida tab is still there to go back to.
+  // "Split the payment or change a price" opens the detailed charge in the
+  // Cobro column itself, with a way back to the quick one.
   it('opens the detailed charge inside the window', () => {
     cy.seedStaffAccount().then((account) => {
       cy.task<{ id: string }>('db:createAppointmentType', { accountId: account.accountId, name: 'Ajuste', durationMinutes: 30, defaultPriceCents: 4500 }).then((type) => {
@@ -164,10 +179,10 @@ describe('The one-screen checkout', () => {
           openSalida('Divide Pago')
           cy.get('[data-cy=checkout-dialog]').within(() => {
             cy.get('[data-cy=checkout-details]', { timeout: 15000 }).click()
-            cy.get('[data-cy=checkout-dialog-billing]').should('be.visible')
-            cy.get('[data-cy=checkout-dialog-tab-cobro]').should('have.attr', 'aria-selected', 'true')
+            cy.get('[data-cy=checkout-dialog-cobro]').find('[data-cy=checkout-dialog-billing]').should('be.visible')
+            cy.get('[data-cy=checkout-dialog-next]').should('be.visible')
             cy.get('[data-cy=checkout-dialog-primary]').should('not.exist')
-            cy.get('[data-cy=checkout-dialog-tab-salida]').click()
+            cy.get('[data-cy=checkout-dialog-billing-back]').click()
             cy.get('[data-cy=checkout-dialog-billing]').should('not.exist')
             cy.get('[data-cy=checkout-money]', { timeout: 15000 }).should('exist')
           })
@@ -237,10 +252,9 @@ describe('The one-screen checkout', () => {
     })
   })
 
-  // "Eliminar cita" from the footer's menu, with the window on its first tab:
-  // the question used to open inside the hidden "La cita" tab, so nothing
-  // showed, nothing was deleted, and it took a second try from that tab.
-  it('deletes the visit from the footer on the first try, whatever tab is open', () => {
+  // "Eliminar cita" from the footer's menu: the question used to open inside a
+  // hidden tab, so nothing showed and nothing was deleted.
+  it('deletes the visit from the footer on the first try', () => {
     cy.seedStaffAccount().then((account) => {
       cy.task<{ id: string }>('db:createAppointmentType', { accountId: account.accountId, name: 'Ajuste', durationMinutes: 30, defaultPriceCents: 4500 }).then((type) => {
         const startsAt = tenMinutesAgo()
@@ -248,7 +262,6 @@ describe('The one-screen checkout', () => {
           cy.login(account.email, account.password)
           openSalida('Borra Primera')
           cy.get('[data-cy=checkout-dialog]').within(() => {
-            cy.get('[data-cy=checkout-dialog-tab-salida]').should('have.attr', 'aria-selected', 'true')
             cy.get('[data-cy=checkout-dialog-more]', { timeout: 15000 }).click()
             cy.get('[data-cy=checkout-dialog-delete]').click()
             cy.get('[data-cy=confirm-dialog]').should('be.visible').and('contain', 'Delete this appointment?')
@@ -257,6 +270,34 @@ describe('The one-screen checkout', () => {
           cy.get('[data-cy=checkout-dialog]', { timeout: 20000 }).should('not.exist')
           cy.task<{ deleted_at: string | null }[]>('db:selectRows', { table: 'appointments', columns: 'deleted_at', match: { id: appointmentId } }).its('0.deleted_at').should('not.eq', null)
           cy.contains('[data-cy=appt-block]', 'Borra Primera').should('not.exist')
+        })
+      })
+    })
+  })
+
+  // The next visit's type: this one's by default, any other on request, and
+  // the times offered and booked are that type's length.
+  it('books the next visit as another type when the desk changes it', () => {
+    cy.seedStaffAccount().then((account) => {
+      cy.task<{ id: string }>('db:createAppointmentType', { accountId: account.accountId, name: 'Ajuste', durationMinutes: 30, defaultPriceCents: 4500 }).then((ajuste) => {
+        cy.task<{ id: string }>('db:createAppointmentType', { accountId: account.accountId, name: 'Revision', durationMinutes: 15, defaultPriceCents: 3000 }).then((revision) => {
+          const startsAt = tenMinutesAgo()
+          seedVisit(account, null, 'Cambia', 'Tipo', 10, 0, { appointmentTypeId: ajuste.id, startsAt, checkedIn: true, checkedInAt: startsAt }).then(({ patientId, appointmentId }) => {
+            cy.login(account.email, account.password)
+            openSalida('Cambia Tipo')
+            cy.get('[data-cy=checkout-dialog]').within(() => {
+              cy.get('[data-cy=checkout-next-type]', { timeout: 15000 }).should('have.value', ajuste.id).select(revision.id)
+              cy.get('[data-cy=checkout-slot][data-state=free], [data-cy=checkout-slot][data-state=plan]').first().click()
+              cy.get('[data-cy=checkout-dialog-new]').should('contain', 'Revision')
+              cy.get('[data-cy=checkout-dialog-primary]').should('contain', 'book').click()
+            })
+            cy.get('[data-cy=checkout-dialog]', { timeout: 20000 }).should('not.exist')
+            cy.task<{ id: string; starts_at: string; ends_at: string; appointment_type_id: string | null }[]>('db:selectRows', { table: 'appointments', columns: 'id, starts_at, ends_at, appointment_type_id', match: { patient_id: patientId } }).then((rows) => {
+              const next = rows.find((r) => r.id !== appointmentId)!
+              expect(next.appointment_type_id).to.eq(revision.id)
+              expect((new Date(next.ends_at).getTime() - new Date(next.starts_at).getTime()) / 60000, "the new type's length").to.eq(15)
+            })
+          })
         })
       })
     })

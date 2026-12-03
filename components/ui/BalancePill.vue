@@ -49,16 +49,89 @@ const props = defineProps<{
    * paid for and the settlement had marked paid.
    */
   outstandingCents: number
+  /**
+   * Live bonos someone else bought and shared with this patient (a family
+   * bono, package_purchase_shares). availableCents leaves them out on
+   * purpose -- the money is the owner's, and counting it here would show the
+   * same euros on two people -- which left the person they were shared WITH
+   * looking like someone to charge, until the front desk opened Money. So
+   * they get a pill of their own, after the red and the green, in the violet
+   * the billing screens already give a shared bono. It counts SESSIONS, never
+   * euros: "can this visit go on the bono?" is the question, and the euros are
+   * not theirs. Never netted into the other two figures.
+   */
+  sharedBonos?: { id: string; package_name: string; sessions_total: number; sessions_used: number; ownerName?: string }[]
+  /** Where the detail links to (Money); without it, as in the patient portal, there is no link. */
+  patientId?: string
 }>()
 
 const t = useT()
 
-const show = computed(() => props.availableCents > 0 || props.outstandingCents > 0)
+const shared = computed(() =>
+  (props.sharedBonos ?? [])
+    .map((b) => ({ ...b, left: Math.max(0, b.sessions_total - b.sessions_used) }))
+    .filter((b) => b.left > 0),
+)
+// One: how many sessions are left on it. Several: only how many bonos -- their
+// sessions are not added up, because a bono of ajustes and one of massages do
+// not make one number. The detail separates them.
+const sharedLabel = computed(() => {
+  const list = shared.value
+  if (list.length > 1) return t(`${list.length} shared bonos`, `${list.length} bonos compartidos`)
+  const left = list[0]?.left ?? 0
+  return left === 1 ? t('Shared bono · 1 left', 'Bono compartido · queda 1') : t(`Shared bono · ${left} left`, `Bono compartido · quedan ${left}`)
+})
+
+const show = computed(() => props.availableCents > 0 || props.outstandingCents > 0 || shared.value.length > 0)
+
+const open = ref(false)
+const root = ref<HTMLElement | null>(null)
+useDismissOnOutside(root, open)
 </script>
 
 <template>
-  <span v-if="show" class="inline-flex flex-wrap items-center gap-1.5" data-cy="balance-pill">
+  <span v-if="show" ref="root" class="relative inline-flex flex-wrap items-center gap-1.5" data-cy="balance-pill">
     <UiPill v-if="outstandingCents > 0" tone="danger">{{ formatEur(outstandingCents) }} {{ t('due', 'pendiente') }}</UiPill>
     <UiPill v-if="availableCents > 0" tone="success">{{ formatEur(availableCents) }} {{ t('available', 'disponible') }}</UiPill>
+    <button
+      v-if="shared.length > 0"
+      type="button"
+      class="inline-flex items-center rounded-pill bg-info-bg px-2 py-0.5 text-[11px] font-normal tabular-nums text-info-text outline-none hover:underline focus-visible:shadow-focus"
+      :aria-expanded="open"
+      aria-haspopup="dialog"
+      data-cy="shared-bono-pill"
+      @click.stop="open = !open"
+    >
+      {{ sharedLabel }}
+    </button>
+    <div
+      v-if="open"
+      role="dialog"
+      :aria-label="t('Shared bonos', 'Bonos compartidos')"
+      class="absolute left-0 top-full z-30 mt-1.5 w-[300px] max-w-[calc(100vw-2rem)] rounded-card border border-line bg-surface p-3.5 text-left shadow-popover"
+      data-cy="shared-bono-popover"
+    >
+      <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('Shared with this patient', 'Compartido con este paciente') }}</p>
+      <ul class="mt-2 flex flex-col gap-3">
+        <li v-for="b in shared" :key="b.id" data-cy="shared-bono-row">
+          <div class="flex items-baseline justify-between gap-2">
+            <span class="min-w-0 truncate text-[13px] font-semibold text-ink-900">{{ b.package_name }}</span>
+            <span class="shrink-0 tabular-nums text-[12px] text-info-text">{{ t(`${b.left} of ${b.sessions_total} left`, `quedan ${b.left} de ${b.sessions_total}`) }}</span>
+          </div>
+          <p v-if="b.ownerName" class="mt-0.5 text-[12px] text-ink-muted">{{ t(`Shared by ${b.ownerName}`, `Compartido por ${b.ownerName}`) }}</p>
+          <div class="mt-2 h-[3px] overflow-hidden rounded-full bg-chip-bg2" aria-hidden="true">
+            <div class="h-full rounded-full bg-info-accent" :style="{ width: `${b.sessions_total ? Math.round((b.left / b.sessions_total) * 100) : 0}%` }" />
+          </div>
+        </li>
+      </ul>
+      <NuxtLink
+        v-if="patientId"
+        :to="`/patients/${patientId}?tab=money`"
+        class="mt-3 inline-block text-[12.5px] text-brand-text outline-none hover:underline focus-visible:shadow-focus"
+        @click="open = false"
+      >
+        {{ t('See in Money', 'Ver en Dinero') }}
+      </NuxtLink>
+    </div>
   </span>
 </template>

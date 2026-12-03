@@ -190,7 +190,7 @@ async function restoreNormalPrice(line: VisitLineItem) {
       <div v-else class="space-y-1.5" :aria-busy="summaryLoading || undefined">
         <p class="flex items-center gap-1.5">
           <span class="text-ink-muted2">{{ t('Balance:', 'Saldo:') }}</span>
-          <UiBalancePill :available-cents="availableCents" :outstanding-cents="outstandingCents" />
+          <UiBalancePill :available-cents="availableCents" :outstanding-cents="outstandingCents" :shared-bonos="activePackages.filter((p) => p.shared)" :patient-id="patientId" />
           <span v-if="balanceCents === 0" class="tabular-nums font-normal text-ink-700">{{ formatEur(0) }}</span>
         </p>
         <p v-if="activeMembership">

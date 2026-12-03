@@ -129,6 +129,18 @@ const exporting = ref(false)
 const showAddPatient = ref(false)
 const patients = ref<Patient[]>([])
 const balanceByPatient = ref<Record<string, number>>({})
+// Live bonos someone else shared with each patient on the page (a family
+// bono). The balance leaves them out -- the money is the owner's -- so the
+// Saldo cell says it on a second line, the way UiBalancePill does on the
+// patient's own file.
+interface SharedBonoSummary {
+  count: number
+  /** Sessions left, when there is only one; several are never added up. */
+  left: number
+  /** Each one, for the tooltip: name, owner, sessions left. */
+  detail: string
+}
+const sharedBonosByPatient = ref<Record<string, SharedBonoSummary>>({})
 const nextAppointmentByPatient = ref<Record<string, string>>({})
 const lastVisitByPatient = ref<Record<string, string>>({})
 const carePlanByPatient = ref<Record<string, CarePlanInfo>>({})
@@ -142,7 +154,7 @@ const loading = ref(true)
 // count and the pager with it; now the rows already there stay, dimmed,
 // until the new ones replace them.
 const loadedOnce = ref(false)
-// The five per-page lookups behind balance, visits, plan and contact. The rows
+// The six per-page lookups behind balance, shared bonos, visits, plan and contact. The rows
 // render as soon as the patients themselves are in and these cells fill in
 // after, rather than the whole page waiting on the slowest of the six.
 const enriching = ref(true)
@@ -215,7 +227,7 @@ async function loadPatients() {
   if (ids.length > 0) {
     enriching.value = true
     enrichFailed.value = false
-    const [visitSummary, plans, contactNumbers, balances] = await Promise.all([
+    const [visitSummary, plans, contactNumbers, balances, shares] = await Promise.all([
       // Last visit, completed count and next booking, already reduced to one
       // row per patient. These used to come back as every visit of every
       // patient on the page, which PostgREST cuts off at 1000 rows without
@@ -234,6 +246,11 @@ async function loadPatients() {
         .order('created_at')
         .then(dataOrThrow),
       supabase.from('patient_live_balances').select('patient_id, balance_cents, outstanding_cents').in('patient_id', ids).then(dataOrThrow),
+      supabase
+        .from('package_purchase_shares')
+        .select('patient_id, package_purchases(patient_id, package_name, sessions_total, sessions_used, is_closed, patients(first_name, last_name))')
+        .in('patient_id', ids)
+        .then(dataOrThrow),
     ]).catch((err: unknown) => {
       // Unknown, not empty: these cells would otherwise claim "No phone",
       // "Never" and 0,00 € for patients who have all three.
@@ -250,6 +267,23 @@ async function loadPatients() {
     // owingPillCents. The balance alone called family-bono beneficiaries debtors.
     for (const b of balances ?? []) balByPatient[b.patient_id!] = owingPillCents(b.balance_cents ?? 0, b.outstanding_cents ?? 0)
     balanceByPatient.value = balByPatient
+
+    const sharedByPatient: Record<string, SharedBonoSummary> = {}
+    for (const s of shares ?? []) {
+      const pp = s.package_purchases
+      // Live only (open, sessions left), and never a bono shared back with
+      // its own owner -- the calendar's rule (20261120093315).
+      if (!pp || pp.is_closed || pp.patient_id === s.patient_id) continue
+      const left = pp.sessions_total - pp.sessions_used
+      if (left <= 0) continue
+      const owner = pp.patients ? `${pp.patients.first_name} ${pp.patients.last_name ?? ''}`.trim() : ''
+      const line = owner
+        ? t(`${pp.package_name} shared by ${owner} · ${left} of ${pp.sessions_total} left`, `${pp.package_name} de ${owner} · quedan ${left} de ${pp.sessions_total}`)
+        : t(`${pp.package_name} · ${left} of ${pp.sessions_total} left`, `${pp.package_name} · quedan ${left} de ${pp.sessions_total}`)
+      const prev = sharedByPatient[s.patient_id]
+      sharedByPatient[s.patient_id] = prev ? { count: prev.count + 1, left: 0, detail: `${prev.detail}\n${line}` } : { count: 1, left, detail: line }
+    }
+    sharedBonosByPatient.value = sharedByPatient
 
     const nextByPatient: Record<string, string> = {}
     // Completed since the newest plan started -- a plan's progress, not the
@@ -286,6 +320,7 @@ async function loadPatients() {
     whatsappConsentByPatient.value = {}
     primaryPhoneByPatient.value = {}
     balanceByPatient.value = {}
+    sharedBonosByPatient.value = {}
   }
   enriching.value = false
 }
@@ -932,6 +967,13 @@ function balancePill(cents: number) {
   return { amount: formatEur(0), label: '', class: 'bg-chip-bg2 text-ink-muted' }
 }
 
+// The second, violet line under the balance (sharedBonosByPatient): sessions
+// left when there is one shared bono, how many when there are several.
+function sharedBonoLine(s: SharedBonoSummary) {
+  if (s.count > 1) return t(`${s.count} shared`, `${s.count} compartidos`)
+  return s.left === 1 ? t('Shared · 1 left', 'Compartido · queda 1') : t(`Shared · ${s.left} left`, `Compartido · quedan ${s.left}`)
+}
+
 function startOfDay(d: Date) {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate())
 }
@@ -1538,6 +1580,16 @@ function tagTone(tag: string) {
                   <UiSkeleton v-if="enriching" class="ml-auto h-4 w-16 rounded-[6px]" />
                   <span v-else-if="enrichFailed" class="text-[12.5px] text-ink-faint2" :title="t('Could not be loaded', 'No se ha podido cargar')"><span aria-hidden="true">—</span><span class="sr-only">{{ t('Could not be loaded', 'No se ha podido cargar') }}</span></span>
                   <span v-else class="inline-block whitespace-nowrap rounded-[6px] px-2 py-0.5 text-[12.5px]" :class="balancePill(balanceByPatient[patient.id] ?? 0).class"><span class="tabular-nums">{{ balancePill(balanceByPatient[patient.id] ?? 0).amount }}</span><span v-if="balancePill(balanceByPatient[patient.id] ?? 0).label" class="text-[12px] font-normal">&nbsp;{{ balancePill(balanceByPatient[patient.id] ?? 0).label }}</span>
+                  </span>
+                  <span
+                    v-if="!enriching && !enrichFailed && sharedBonosByPatient[patient.id]"
+                    class="mt-1 block"
+                  >
+                    <span
+                      class="inline-block whitespace-nowrap rounded-[6px] bg-info-bg px-2 py-px text-[12px] tabular-nums text-info-text"
+                      :title="sharedBonosByPatient[patient.id]!.detail"
+                      data-cy="patient-row-shared-bono"
+                    >{{ sharedBonoLine(sharedBonosByPatient[patient.id]!) }}</span>
                   </span>
                 </td>
 

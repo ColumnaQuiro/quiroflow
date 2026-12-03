@@ -14,7 +14,7 @@
 // database's guard refuses the write otherwise), as its own page.
 import { CALENDAR_FLOW_STEPS, type CalendarFlowStep } from '../../composables/useCalendarClinicSettings'
 import { STAGE_TONE, STAGE_TONE_CLASS } from '../../composables/useAppointmentStage'
-import { applyCalendarAvisos, type CalendarAviso, type CalendarMark, type CalendarSize, type CalendarViewPrefs } from '../../utils/calendarView'
+import { applyCalendarAvisos, type CalendarAviso, type CalendarMark, type CalendarSize, type CalendarStatusLook, type CalendarViewPrefs } from '../../utils/calendarView'
 import type { StageFilter } from '../../utils/appointmentStage'
 import type { BlockView } from '../../components/calendar/AppointmentBlock.vue'
 
@@ -52,6 +52,10 @@ const { privacy, togglePrivacy } = usePrivacyMode()
 
 const page = ref<'view' | 'counters' | 'clinic'>('view')
 const set = (patch: Partial<CalendarViewPrefs>) => emit('update:view', patch)
+const statusLooks = computed<{ key: CalendarStatusLook; label: string }[]>(() => [
+  { key: 'icon', label: t('Icon', 'Icono') },
+  { key: 'dashed', label: t('Dashed border', 'Borde discontinuo') },
+])
 
 // -- Size, with the grid's own block drawing two invented visits ----------------
 const sizes = computed<{ key: CalendarSize; label: string; note: string }[]>(() => [
@@ -221,6 +225,40 @@ const row = 'flex min-h-12 w-full items-center gap-2.5 border-b border-line-row 
               </div>
             </div>
             <p class="text-[12px] leading-snug text-ink-muted">{{ sizes.find((s) => s.key === view.size)?.note }}</p>
+          </div>
+
+          <!-- Visits not confirmed: a badge on their colour, or the old dashed border (utils/calendarView statusLook). -->
+          <p id="agenda-status-look-label" class="px-4 pb-2 pt-5 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Visits not confirmed', 'Citas por confirmar') }}</p>
+          <div class="px-4" data-cy="agenda-status-look">
+            <div role="radiogroup" aria-labelledby="agenda-status-look-label" class="grid grid-cols-2 gap-1 rounded-ctl bg-chip-bg p-[3px]">
+              <button
+                v-for="o in statusLooks"
+                :key="o.key"
+                type="button"
+                role="radio"
+                :aria-checked="view.statusLook === o.key"
+                class="flex h-10 items-center justify-center gap-1.5 rounded-ctlSm text-[14px] font-normal"
+                :class="view.statusLook === o.key ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted'"
+                :data-cy="`agenda-status-look-${o.key}`"
+                @click="set({ statusLook: o.key })"
+              >
+                <CalendarStatusBadge v-if="o.key === 'icon'" kind="pending" :size="15" :title="o.label" />
+                <span v-else class="h-3 w-[18px] rounded-[3px] border-[1.5px] border-dashed border-brand bg-surface" aria-hidden="true" />
+                {{ o.label }}
+              </button>
+            </div>
+            <button
+              v-if="view.statusLook === 'icon'"
+              type="button"
+              role="switch"
+              :aria-checked="view.confirmedCheck"
+              class="mt-1 flex min-h-12 w-full items-center gap-2.5 text-left text-[14.5px] text-ink-900"
+              data-cy="agenda-confirmed-check"
+              @click="set({ confirmedCheck: !view.confirmedCheck })"
+            >
+              <span class="flex-1">{{ t('Also a check on confirmed visits', 'También el ✓ en las confirmadas') }}</span>
+              <span class="relative inline-flex h-[26px] w-11 items-center rounded-full transition-colors" :class="view.confirmedCheck ? 'bg-brand' : 'bg-toggle-off'" aria-hidden="true"><span class="inline-block h-5 w-5 transform rounded-full bg-white transition-transform" :class="view.confirmedCheck ? 'translate-x-[21px]' : 'translate-x-[3px]'" /></span>
+            </button>
           </div>
 
           <!-- The main marks, each with its switch -->

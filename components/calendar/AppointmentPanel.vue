@@ -115,6 +115,10 @@ async function downloadCertificate() {
 
 const supabase = useSupabaseClient()
 const store = useAccountStore()
+// Whether this patient is getting our WhatsApps at all (useWhatsappReach): a
+// reminder that never arrived is the likeliest reason a visit is missed.
+const { unreachableSince } = useWhatsappReach(() => ({ accountId: store.accountId, patientId: props.appointment.patient_id }))
+const unreachableText = computed(() => (unreachableSince.value ? whatsappUnreachableText(unreachableSince.value, t) : null))
 const { fire } = useAutomations()
 const t = useT()
 const { formatShortDate, formatWeekdayDate } = useDates()
@@ -1000,6 +1004,12 @@ defineExpose({
             <NuxtLink :to="`/patients/${appointment.patient_id}?tab=attachments`" data-cy="appt-panel-forms-open" class="flex h-9 touch:h-11 shrink-0 items-center rounded-ctl border border-line-control bg-surface px-3 text-[13px] font-normal text-ink-700 hover:bg-surface-subtle">
               {{ t('See forms', 'Ver formularios') }}
             </NuxtLink>
+          </div>
+          <!-- Our WhatsApps are not reaching them, so the reminder for this
+               visit has not either: only a call tells them it is on. -->
+          <div v-if="unreachableText && appointment.status === 'booked'" class="mt-3 rounded-ctl border border-warning-border bg-warning-bg px-3.5 py-2.5 text-[12.5px]" data-cy="appt-panel-no-whatsapp">
+            <strong class="block text-[13.5px] text-warning-text">{{ unreachableText.title }}</strong>
+            <span class="text-ink-500">{{ unreachableText.detail }}</span>
           </div>
         </section>
 

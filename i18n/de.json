@@ -1821,7 +1821,8 @@
   "Covered by {0}. The visit closes when they come.": "Abgedeckt durch {0}. Der Besuch wird abgeschlossen, wenn die Person kommt.",
   "Covered by {0}. All that is left is to close the visit.": "Abgedeckt durch {0}. Es fehlt nur noch, den Besuch abzuschließen.",
   "Charge {0} ahead": "{0} im Voraus kassieren",
-  "Deleted, but its bono session did not go back: {0}": "Gelöscht, aber die Paketsitzung ging nicht zurück: {0}"
+  "Deleted, but its bono session did not go back: {0}": "Gelöscht, aber die Paketsitzung ging nicht zurück: {0}",
+  "WhatsApp messages haven't been reaching them since {0}": "WhatsApp-Nachrichten kommen seit {0} nicht mehr an"
  },
  "s": {
   "1 visit charged and not paid yet (does not stop the close):": "1 Termin abgerechnet und noch nicht bezahlt (verhindert den Abschluss nicht):",
@@ -12212,6 +12213,8 @@
   "Paid. The visit closes when they come.": "Bezahlt. Der Besuch wird abgeschlossen, wenn die Person kommt.",
   "That time has already passed. Pick a later one.": "Diese Uhrzeit ist bereits vorbei. Wählen Sie eine spätere.",
   "go to any day and click a free slot to pick its time.": "gehen Sie zu einem beliebigen Tag und klicken Sie auf einen freien Slot, um die Uhrzeit zu wählen.",
-  "Paid ahead. The visit closes when they come.": "Im Voraus bezahlt. Der Termin wird abgeschlossen, wenn der Patient kommt."
+  "Paid ahead. The visit closes when they come.": "Im Voraus bezahlt. Der Termin wird abgeschlossen, wenn der Patient kommt.",
+  "Usually they need to open WhatsApp and accept its updated terms, or update the app -- until then they get nothing, not even a notification. It can also be a number without WhatsApp. Give them a call.": "Meist muss die Person WhatsApp öffnen und den neuen Bedingungen zustimmen oder die App aktualisieren – bis dahin kommt nichts an, nicht einmal eine Benachrichtigung. Es kann auch eine Nummer ohne WhatsApp sein. Rufen Sie an.",
+  "WhatsApp isn't reaching them -- call": "WhatsApp kommt nicht an – anrufen"
  }
 }

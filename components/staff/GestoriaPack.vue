@@ -48,9 +48,9 @@ watch(month, load)
 
 const url = (format: 'csv' | 'pdf') => `/api/staff/gestoria-pack?month=${month.value}&format=${format}`
 const num = (n: number) => String(n).replace('.', t('.', ','))
-const th = 'whitespace-nowrap px-3 py-2 text-left text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted'
+const th = 'whitespace-nowrap px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted'
 const td = 'border-t border-line-row px-3 py-2.5 align-top text-[13px] text-ink-900'
-const linkBtn = 'inline-flex h-9 items-center whitespace-nowrap rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] font-medium text-ink-500 hover:border-line-controlHover touch:h-11'
+const linkBtn = 'inline-flex h-9 items-center whitespace-nowrap rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] font-normal text-ink-500 hover:border-line-controlHover touch:h-11'
 </script>
 
 <template>
@@ -61,12 +61,12 @@ const linkBtn = 'inline-flex h-9 items-center whitespace-nowrap rounded-ctl bord
       <template v-if="props.download">
         <button type="button" :class="linkBtn" data-cy="gestoria-pack-csv" @click="props.download(url('csv'), `gestoria-${month}.csv`)">{{ t('CSV to import', 'CSV para importar') }}</button>
         <button type="button" :class="linkBtn" data-cy="gestoria-pack-registro" @click="props.download(`/api/time-records/export?month=${month}&format=pdf`, `registro-jornada-${month}.pdf`)">{{ t('Working-time record PDF', 'Registro de jornada (PDF)') }}</button>
-        <button type="button" class="inline-flex h-9 items-center whitespace-nowrap rounded-ctl border border-brand bg-brand px-3.5 text-[13px] font-semibold text-brand-on hover:bg-brand-hover touch:h-11" data-cy="gestoria-pack-pdf" @click="props.download(url('pdf'), `gestoria-${month}.pdf`)">{{ t('Summary PDF', 'Resumen en PDF') }}</button>
+        <button type="button" class="inline-flex h-9 items-center whitespace-nowrap rounded-ctl border border-brand bg-brand px-3.5 text-[13px] font-normal text-brand-on hover:bg-brand-hover touch:h-11" data-cy="gestoria-pack-pdf" @click="props.download(url('pdf'), `gestoria-${month}.pdf`)">{{ t('Summary PDF', 'Resumen en PDF') }}</button>
       </template>
       <template v-else>
         <a :href="url('csv')" :class="linkBtn" data-cy="gestoria-pack-csv">{{ t('CSV to import', 'CSV para importar') }}</a>
         <a :href="`/api/time-records/export?month=${month}&format=pdf`" :class="linkBtn" data-cy="gestoria-pack-registro">{{ t('Working-time record PDF', 'Registro de jornada (PDF)') }}</a>
-        <a :href="url('pdf')" class="inline-flex h-9 items-center whitespace-nowrap rounded-ctl border border-brand bg-brand px-3.5 text-[13px] font-semibold text-brand-on hover:bg-brand-hover touch:h-11" data-cy="gestoria-pack-pdf">{{ t('Summary PDF', 'Resumen en PDF') }}</a>
+        <a :href="url('pdf')" class="inline-flex h-9 items-center whitespace-nowrap rounded-ctl border border-brand bg-brand px-3.5 text-[13px] font-normal text-brand-on hover:bg-brand-hover touch:h-11" data-cy="gestoria-pack-pdf">{{ t('Summary PDF', 'Resumen en PDF') }}</a>
       </template>
     </div>
     <p class="text-[12.5px] text-ink-muted">{{ t('Everything the gestoría needs to prepare the payslips: days and hours against the contract, absences with their dates, holidays, the variable pay and how it was reached, contract changes. It hands over figures; the gestoría still works out the payslip.', 'Todo lo que la gestoría necesita para hacer las nóminas: días y horas frente al contrato, ausencias con sus fechas, vacaciones, la retribución variable y cómo se llega a ella, cambios de contrato. Da las cifras; la nómina la sigue calculando la gestoría.') }}</p>
@@ -75,7 +75,7 @@ const linkBtn = 'inline-flex h-9 items-center whitespace-nowrap rounded-ctl bord
     <div v-if="loading" aria-busy="true"><UiSkeleton class="h-40 w-full rounded-card" /></div>
     <template v-else-if="pack">
       <section v-for="group in [{ key: 'employees', title: t('On the payroll', 'En nómina'), people: pack.employees }, { key: 'others', title: t('Self-employed and partners', 'Autónomos y socios'), people: pack.others }].filter((g) => g.key === 'employees' || g.people.length)" :key="group.key" class="overflow-x-auto rounded-card border border-line bg-surface" :data-cy="`gestoria-pack-${group.key}`">
-        <h2 class="px-3 pt-3 text-[14.5px] font-bold text-ink-900">{{ group.title }}</h2>
+        <h2 class="px-3 pt-3 text-[14.5px] font-semibold text-ink-900">{{ group.title }}</h2>
         <p v-if="group.key === 'others'" class="px-3 text-[12px] text-ink-muted">{{ t('What their pay plan comes to is what they invoice, not a payroll line.', 'Lo que sale de su retribución es lo que facturan, no una línea de nómina.') }}</p>
         <table class="mt-1 w-full min-w-[760px] border-collapse">
           <thead>
@@ -94,19 +94,19 @@ const linkBtn = 'inline-flex h-9 items-center whitespace-nowrap rounded-ctl bord
               <td :class="td">
                 <strong class="block font-semibold">{{ p.name }}</strong>
                 <span class="block text-[12px] text-ink-muted">{{ [p.employmentLabel, p.modality, p.weeklyHours ? `${num(p.weeklyHours)} h/${t('wk', 'sem')}` : ''].filter(Boolean).join(' · ') }}</span>
-                <span v-for="c in p.contractChanges" :key="c" class="block text-[12px] font-semibold text-warning-text" data-cy="gestoria-pack-change">{{ c }}</span>
+                <span v-for="c in p.contractChanges" :key="c" class="block text-[12px] font-normal text-warning-text" data-cy="gestoria-pack-change">{{ c }}</span>
               </td>
-              <td :class="td" class="font-mono" data-cy="gestoria-pack-days">{{ p.daysWorked }}</td>
-              <td :class="td" class="whitespace-nowrap font-mono" data-cy="gestoria-pack-hours">{{ formatWorked(p.minutesClocked) }}<span class="text-ink-muted"> / {{ p.contractedMinutes === null ? '—' : formatWorked(p.contractedMinutes) }}</span></td>
+              <td :class="td" class="tabular-nums" data-cy="gestoria-pack-days">{{ p.daysWorked }}</td>
+              <td :class="td" class="whitespace-nowrap tabular-nums" data-cy="gestoria-pack-hours">{{ formatWorked(p.minutesClocked) }}<span class="text-ink-muted"> / {{ p.contractedMinutes === null ? '—' : formatWorked(p.contractedMinutes) }}</span></td>
               <td v-if="group.key === 'employees'" :class="td" data-cy="gestoria-pack-holidays">
-                <span class="font-mono">{{ num(p.holidayDaysThisMonth) }}</span> <span class="text-ink-muted">{{ t('this month', 'este mes') }}</span>
+                <span class="tabular-nums">{{ num(p.holidayDaysThisMonth) }}</span> <span class="text-ink-muted">{{ t('this month', 'este mes') }}</span>
                 <span class="block text-[12px] text-ink-muted">{{ p.holidayDaysLeft === null ? '' : t(`${num(p.holidayDaysLeft)} left`, `quedan ${num(p.holidayDaysLeft)}`) }}</span>
               </td>
               <td :class="td" data-cy="gestoria-pack-absences">
                 <span v-if="!p.absences.length" class="text-ink-muted">—</span>
                 <span v-for="(a, i) in p.absences" :key="i" class="block text-[12.5px]">{{ packAbsenceText(a, t) }}</span>
               </td>
-              <td :class="td" class="whitespace-nowrap font-mono" data-cy="gestoria-pack-pay">{{ p.payCents === null ? '—' : formatEur(p.payCents) }}</td>
+              <td :class="td" class="whitespace-nowrap tabular-nums" data-cy="gestoria-pack-pay">{{ p.payCents === null ? '—' : formatEur(p.payCents) }}</td>
             </tr>
           </tbody>
         </table>

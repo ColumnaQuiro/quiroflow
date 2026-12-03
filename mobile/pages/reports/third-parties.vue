@@ -126,11 +126,11 @@ const methodLabel = (m: string) =>
   <ReportScreen :title="t('Third parties owed', 'Pendiente de terceros')" path="/billing/third-parties" :description="t('What insurers, mutuas and companies owe, aged by the date of the visit.', 'Lo que deben aseguradoras, mutuas y empresas, por antigüedad desde la visita.')">
     <p v-if="failed" class="rounded-card border border-danger-border bg-danger-bg px-3.5 py-3 text-[13.5px] text-danger-text" role="alert">
       {{ t('Could not load the report.', 'No se ha podido cargar el informe.') }}
-      <button type="button" class="ml-1 font-semibold underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
+      <button type="button" class="ml-1 font-normal underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
     </p>
 
     <ReportsStat :label="t('Owed by third parties, not by patients', 'Pendiente de terceros, no de pacientes')" :loading="loading">
-      <p class="font-mono text-[23px] font-semibold text-ink-900" data-cy="report-third-parties-total">{{ formatEur(totals.total) }}</p>
+      <p class="tabular-nums text-[23px] font-semibold text-ink-900" data-cy="report-third-parties-total">{{ formatEur(totals.total) }}</p>
     </ReportsStat>
 
     <ReportsModule :title="t('By third party', 'Por tercero')" :loading="loading" skeleton="list" :rows="4">
@@ -141,20 +141,20 @@ const methodLabel = (m: string) =>
         <li v-for="r in rows" :key="r.id" class="border-b border-line-divider py-2.5 last:border-b-0" data-cy="report-third-parties-row">
           <div class="flex items-center gap-3">
             <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span class="truncate text-[14.5px] font-medium text-ink-900">{{ r.name }}</span>
+              <span class="truncate text-[14.5px] font-normal text-ink-900">{{ r.name }}</span>
               <span class="text-[12.5px] text-ink-muted">{{ thirdPartyKindLabel(r.kind, t) }}</span>
             </span>
-            <span class="shrink-0 font-mono text-[14.5px] font-semibold tabular-nums text-ink-900" data-cy="report-third-parties-row-total">{{ formatEur(r.aged.total) }}</span>
+            <span class="shrink-0 tabular-nums text-[14.5px] font-normal text-ink-900" data-cy="report-third-parties-row-total">{{ formatEur(r.aged.total) }}</span>
           </div>
           <dl class="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 rounded-ctl bg-surface-subtle px-3 py-2 md:grid-cols-4">
             <div v-for="b in AGE_BUCKETS" :key="b" class="flex items-baseline justify-between gap-2">
               <dt class="text-[11.5px] text-ink-muted">{{ ageBucketLabel(b, t) }}</dt>
-              <dd class="font-mono text-[12.5px] tabular-nums" :class="r.aged[b] ? (b === 'over_90' ? 'text-danger-text' : 'text-ink-900') : 'text-ink-faint2'">{{ formatEur(r.aged[b]) }}</dd>
+              <dd class="tabular-nums text-[12.5px]" :class="r.aged[b] ? (b === 'over_90' ? 'text-danger-text' : 'text-ink-900') : 'text-ink-faint2'">{{ formatEur(r.aged[b]) }}</dd>
             </div>
           </dl>
           <button
             type="button"
-            class="mt-1 flex min-h-[44px] w-full items-center justify-between text-[13px] font-semibold text-brand-text"
+            class="mt-1 flex min-h-[44px] w-full items-center justify-between text-[13px] font-normal text-brand-text"
             :aria-expanded="open === r.id"
             data-cy="report-third-parties-payments-toggle"
             @click="toggle(r.id)"

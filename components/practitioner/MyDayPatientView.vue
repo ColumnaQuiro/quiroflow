@@ -280,7 +280,7 @@ function bring(section: 'Subjective' | 'Objective' | 'Action' | 'Plan' | 'Note',
             :aria-selected="tab === x.key"
             :tabindex="tab === x.key ? 0 : -1"
             :aria-controls="`myday-panel-${x.key}`"
-            class="-mb-px flex h-12 shrink-0 items-center border-b-2 px-3 text-[13.5px] font-semibold"
+            class="-mb-px flex h-12 shrink-0 items-center border-b-2 px-3 text-[13.5px] font-normal"
             :class="tab === x.key ? 'border-brand text-ink-900' : 'border-transparent text-ink-muted hover:text-ink-700'"
             :data-cy="`myday-tab-${x.key}`"
             @click="openTab(x.key)"
@@ -329,7 +329,7 @@ function bring(section: 'Subjective' | 'Objective' | 'Action' | 'Plan' | 'Note',
                   :editable="canEditNotes"
                 />
                 <div v-if="showNoteMode" class="flex flex-wrap items-center gap-x-2.5 gap-y-1 border-b border-line-row px-5 py-2.5">
-                  <label for="myday-note-template" class="text-[12.5px] font-semibold text-ink-700">{{ t('Template', 'Plantilla') }}</label>
+                  <label for="myday-note-template" class="text-[12.5px] font-normal text-ink-700">{{ t('Template', 'Plantilla') }}</label>
                   <select
                     id="myday-note-template"
                     :value="noteMode"

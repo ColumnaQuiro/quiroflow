@@ -22,7 +22,7 @@ const TONE = { brand: 'text-brand-text hover:text-brand-hover', danger: 'text-da
   <component
     :is="as"
     v-bind="as === 'a' ? { href, target: '_blank', rel: 'noopener noreferrer' } : { type: 'button' }"
-    class="inline-flex min-h-[44px] items-center gap-1 text-[13px] font-semibold outline-none focus-visible:underline lg:min-h-0"
+    class="inline-flex min-h-[44px] items-center gap-1 text-[13px] font-normal outline-none focus-visible:underline lg:min-h-0"
     :class="TONE[tone]"
   >
     <span><slot /></span>

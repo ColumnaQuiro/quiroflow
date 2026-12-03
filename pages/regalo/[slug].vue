@@ -117,9 +117,9 @@ const field = 'h-11 w-full rounded-ctl border border-line-control bg-surface px-
 <template>
   <div class="min-h-screen bg-surface-page" data-cy="gift-page">
     <header class="flex h-16 items-center gap-3 border-b border-line bg-surface px-4 sm:px-10">
-      <span class="text-[16px] font-bold text-ink-900">{{ options?.clinicName ?? '' }}</span>
+      <span class="text-[16px] font-semibold text-ink-900">{{ options?.clinicName ?? '' }}</span>
       <span class="flex-1" />
-      <NuxtLink :to="`/book/${slug}`" class="text-[13px] font-semibold text-brand-text">Reservar cita</NuxtLink>
+      <NuxtLink :to="`/book/${slug}`" class="text-[13px] font-normal text-brand-text">Reservar cita</NuxtLink>
     </header>
 
     <main class="mx-auto max-w-[1060px] px-4 py-8 sm:px-6">
@@ -142,14 +142,14 @@ const field = 'h-11 w-full rounded-ctl border border-line-control bg-surface px-
       <div v-else class="grid items-start gap-7 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div class="flex flex-col gap-4">
           <div>
-            <h1 class="text-[26px] font-bold text-ink-900">Regala un bono</h1>
+            <h1 class="text-[26px] font-semibold text-ink-900">Regala un bono</h1>
             <p class="mt-1 text-[14px] text-ink-muted">Para usar en {{ options.clinicName }} durante {{ options.validMonths }} meses. Lo enviamos por correo el día que elijas.</p>
           </div>
 
           <section class="rounded-card border border-line bg-surface p-4 shadow-card">
             <div v-if="hasAmounts && items.length" class="grid grid-cols-2 gap-1 rounded-ctl bg-surface-subtle p-1" role="tablist" aria-label="Tipo de bono">
-              <button type="button" role="tab" :aria-selected="kind === 'amount'" class="h-9 rounded-ctlSm text-[13.5px] font-semibold" :class="kind === 'amount' ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted'" data-cy="gift-kind-amount" @click="kind = 'amount'">Un importe</button>
-              <button type="button" role="tab" :aria-selected="kind === 'item'" class="h-9 rounded-ctlSm text-[13.5px] font-semibold" :class="kind === 'item' ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted'" data-cy="gift-kind-item" @click="kind = 'item'">Un servicio o bono</button>
+              <button type="button" role="tab" :aria-selected="kind === 'amount'" class="h-9 rounded-ctlSm text-[13.5px] font-normal" :class="kind === 'amount' ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted'" data-cy="gift-kind-amount" @click="kind = 'amount'">Un importe</button>
+              <button type="button" role="tab" :aria-selected="kind === 'item'" class="h-9 rounded-ctlSm text-[13.5px] font-normal" :class="kind === 'item' ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted'" data-cy="gift-kind-item" @click="kind = 'item'">Un servicio o bono</button>
             </div>
 
             <div v-if="kind === 'amount'" class="mt-3">
@@ -168,7 +168,7 @@ const field = 'h-11 w-full rounded-ctl border border-line-control bg-surface px-
                 </button>
               </div>
               <div v-if="options.allowCustomAmount" class="mt-3 max-w-[220px]">
-                <label for="custom" class="text-[12.5px] font-semibold text-ink-700">Otro importe (de 20 a 300 €)</label>
+                <label for="custom" class="text-[12.5px] font-normal text-ink-700">Otro importe (de 20 a 300 €)</label>
                 <input id="custom" v-model="custom" inputmode="decimal" :class="[field, 'mt-1']" placeholder="€" data-cy="gift-amount-custom" @input="amountCents = null" />
               </div>
               <p class="mt-2 text-[12.5px] text-ink-muted">Quien lo recibe lo gasta en lo que quiera de la clínica.</p>
@@ -179,35 +179,35 @@ const field = 'h-11 w-full rounded-ctl border border-line-control bg-surface px-
               <label v-for="it in items" :key="it.key" class="flex cursor-pointer items-center gap-3 rounded-ctl border px-3 py-2.5 text-[14px] text-ink-900" :class="itemKey === it.key ? 'border-brand bg-brand-tint' : 'border-line-control'">
                 <input v-model="itemKey" type="radio" name="item" :value="it.key" :data-cy="`gift-item-${it.key}`" />
                 <span class="flex-1">{{ it.name }}<span v-if="it.note" class="ml-1 text-[12.5px] text-ink-muted">· {{ it.note }}</span></span>
-                <span class="font-mono text-[13px] font-semibold">{{ euros(it.priceCents) }}</span>
+                <span class="tabular-nums text-[13px] font-normal">{{ euros(it.priceCents) }}</span>
               </label>
             </fieldset>
           </section>
 
           <section class="grid gap-3 rounded-card border border-line bg-surface p-4 shadow-card sm:grid-cols-2">
-            <div><label for="to" class="text-[12.5px] font-semibold text-ink-700">Para</label><input id="to" v-model="toName" maxlength="80" :class="[field, 'mt-1']" data-cy="gift-to" /></div>
-            <div><label for="from" class="text-[12.5px] font-semibold text-ink-700">De parte de</label><input id="from" v-model="fromName" maxlength="80" :class="[field, 'mt-1']" data-cy="gift-from" /></div>
-            <div class="sm:col-span-2"><label for="msg" class="text-[12.5px] font-semibold text-ink-700">Mensaje (opcional)</label><textarea id="msg" v-model="message" rows="2" maxlength="300" class="mt-1 w-full resize-none rounded-ctl border border-line-control bg-surface px-3 py-2 text-[14px] text-ink-900" /></div>
+            <div><label for="to" class="text-[12.5px] font-normal text-ink-700">Para</label><input id="to" v-model="toName" maxlength="80" :class="[field, 'mt-1']" data-cy="gift-to" /></div>
+            <div><label for="from" class="text-[12.5px] font-normal text-ink-700">De parte de</label><input id="from" v-model="fromName" maxlength="80" :class="[field, 'mt-1']" data-cy="gift-from" /></div>
+            <div class="sm:col-span-2"><label for="msg" class="text-[12.5px] font-normal text-ink-700">Mensaje (opcional)</label><textarea id="msg" v-model="message" rows="2" maxlength="300" class="mt-1 w-full resize-none rounded-ctl border border-line-control bg-surface px-3 py-2 text-[14px] text-ink-900" /></div>
             <fieldset class="flex flex-wrap gap-4 sm:col-span-2">
-              <legend class="mb-1.5 text-[12.5px] font-semibold text-ink-700">Cómo llega</legend>
+              <legend class="mb-1.5 text-[12.5px] font-normal text-ink-700">Cómo llega</legend>
               <label class="flex items-center gap-2 text-[14px] text-ink-900"><input v-model="deliverTo" type="radio" value="recipient" data-cy="gift-deliver-recipient" />Por correo a quien lo recibe</label>
               <label class="flex items-center gap-2 text-[14px] text-ink-900"><input v-model="deliverTo" type="radio" value="buyer" data-cy="gift-deliver-buyer" />A mí, para darlo yo</label>
             </fieldset>
             <template v-if="deliverTo === 'recipient'">
-              <div><label for="remail" class="text-[12.5px] font-semibold text-ink-700">Su correo</label><input id="remail" v-model="recipientEmail" type="email" :class="[field, 'mt-1']" data-cy="gift-recipient-email" /></div>
-              <div><label for="when" class="text-[12.5px] font-semibold text-ink-700">Fecha de envío (opcional)</label><input id="when" v-model="sendOn" type="date" :min="today" :class="[field, 'mt-1']" data-cy="gift-send-on" /></div>
+              <div><label for="remail" class="text-[12.5px] font-normal text-ink-700">Su correo</label><input id="remail" v-model="recipientEmail" type="email" :class="[field, 'mt-1']" data-cy="gift-recipient-email" /></div>
+              <div><label for="when" class="text-[12.5px] font-normal text-ink-700">Fecha de envío (opcional)</label><input id="when" v-model="sendOn" type="date" :min="today" :class="[field, 'mt-1']" data-cy="gift-send-on" /></div>
             </template>
           </section>
         </div>
 
         <aside class="flex flex-col gap-4 rounded-card border border-line bg-surface p-4 shadow-card lg:sticky lg:top-6">
           <div class="flex flex-col gap-4 rounded-card bg-brand p-5 text-brand-on">
-            <div class="flex justify-between text-[12.5px] font-semibold opacity-90"><span>{{ options.clinicName }}</span><span>Bono regalo</span></div>
-            <div class="text-[28px] font-bold leading-tight" data-cy="gift-preview">{{ chosen?.label ?? '—' }}</div>
+            <div class="flex justify-between text-[12.5px] font-normal opacity-90"><span>{{ options.clinicName }}</span><span>Bono regalo</span></div>
+            <div class="text-[28px] font-semibold leading-tight" data-cy="gift-preview">{{ chosen?.label ?? '—' }}</div>
             <div class="text-[13px] opacity-95">{{ toName ? `Para ${toName}` : 'Para …' }}{{ fromName ? `, de parte de ${fromName}` : '' }}</div>
           </div>
-          <div class="flex justify-between text-[14px]"><span>Total</span><strong class="font-mono">{{ chosen ? euros(chosen.cents) : '—' }}</strong></div>
-          <div><label for="bemail" class="text-[12.5px] font-semibold text-ink-700">Tu correo, para el recibo</label><input id="bemail" v-model="buyerEmail" type="email" :class="[field, 'mt-1']" data-cy="gift-buyer-email" /></div>
+          <div class="flex justify-between text-[14px]"><span>Total</span><strong class="tabular-nums">{{ chosen ? euros(chosen.cents) : '—' }}</strong></div>
+          <div><label for="bemail" class="text-[12.5px] font-normal text-ink-700">Tu correo, para el recibo</label><input id="bemail" v-model="buyerEmail" type="email" :class="[field, 'mt-1']" data-cy="gift-buyer-email" /></div>
           <p v-if="error" role="alert" class="text-[13px] text-danger-text" data-cy="gift-error">{{ error }}</p>
           <UiBtn variant="primary" class="h-12 w-full" :disabled="paying || !chosen" data-cy="gift-pay" @click="pay">{{ paying ? 'Preparando el pago…' : 'Pagar con tarjeta' }}</UiBtn>
           <p class="text-[12px] text-ink-muted">Pago seguro con Stripe. Válido {{ options.validMonths }} meses desde la compra. No se devuelve en efectivo.</p>

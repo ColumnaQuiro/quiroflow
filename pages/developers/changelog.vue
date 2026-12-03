@@ -102,7 +102,7 @@ const ENTRIES = [
     <div class="space-y-8">
       <section v-for="entry in ENTRIES" :key="entry.date">
         <div class="flex flex-wrap items-baseline gap-2.5">
-          <h2 class="!mt-0 text-[16px] font-[600] text-ink-900">{{ entry.title }}</h2>
+          <h2 class="!mt-0 text-[16px] font-semibold text-ink-900">{{ entry.title }}</h2>
           <UiPill v-if="entry.version !== '—'" tone="brand">{{ entry.version }}</UiPill>
           <time class="text-[12.5px] text-ink-faint">{{ entry.date }}</time>
         </div>

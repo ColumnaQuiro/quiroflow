@@ -99,7 +99,7 @@ const signupTo = computed(() => (clinic.code.value ? `/portal/signup?clinic=${en
           <template #aside>
             <!-- ?portal=1 is what sends them back to this screen afterwards
                  rather than to the staff sign-in. -->
-            <NuxtLink to="/forgot-password?portal=1" class="text-[13px] font-medium text-brand-text hover:text-brand-hover">
+            <NuxtLink to="/forgot-password?portal=1" class="text-[13px] font-normal text-brand-text hover:text-brand-hover">
               {{ t('Forgot your password?', '¿La has olvidado?') }}
             </NuxtLink>
           </template>
@@ -114,7 +114,7 @@ const signupTo = computed(() => (clinic.code.value ? `/portal/signup?clinic=${en
 
         <p class="text-center text-[13.5px] text-ink-muted">
           {{ t('First time here?', '¿Primera vez aquí?') }}
-          <NuxtLink :to="signupTo" class="font-semibold text-brand-text hover:text-brand-hover">{{ t('Create your account', 'Crea tu cuenta de paciente') }}</NuxtLink>
+          <NuxtLink :to="signupTo" class="font-normal text-brand-text hover:text-brand-hover">{{ t('Create your account', 'Crea tu cuenta de paciente') }}</NuxtLink>
         </p>
       </form>
     </template>

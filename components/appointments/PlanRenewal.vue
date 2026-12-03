@@ -287,29 +287,29 @@ const field = 'h-9 rounded-ctl border border-line-control bg-surface px-2.5 text
 <template>
   <section v-if="loaded && plan && (due || finished)" class="rounded-card border border-warning-border bg-warning-bg2 p-4" data-cy="plan-renewal">
     <div class="flex flex-wrap items-center gap-2">
-      <span class="inline-flex h-6 items-center rounded-pill bg-warning-bg px-2.5 text-[12px] font-semibold text-warning-text">{{ t('Review', 'Revisión') }}</span>
+      <span class="inline-flex h-6 items-center rounded-pill bg-warning-bg px-2.5 text-[12px] font-normal text-warning-text">{{ t('Review', 'Revisión') }}</span>
       <h2 class="text-[14.5px] font-semibold text-ink-900">
         {{ remaining === 0 ? t(`${plan.name} is complete: what comes next?`, `${plan.name} ha terminado: ¿qué sigue?`) : t(`${plan.name} ends in ${remaining} ${remaining === 1 ? 'visit' : 'visits'}: what comes next?`, `${plan.name} termina en ${remaining} ${remaining === 1 ? 'visita' : 'visitas'}: ¿qué sigue?`) }}
       </h2>
     </div>
 
-    <p v-if="finished" class="mt-3 text-[13.5px] font-medium text-success-text" role="status" data-cy="plan-renewal-done">{{ finished }}</p>
+    <p v-if="finished" class="mt-3 text-[13.5px] font-normal text-success-text" role="status" data-cy="plan-renewal-done">{{ finished }}</p>
     <template v-else>
       <div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <div class="rounded-ctl border border-line bg-surface p-2.5"><p class="text-[11px] font-[640] uppercase tracking-[.04em] text-ink-muted">{{ t('Pain', 'Dolor') }}</p><p class="mt-0.5 font-mono text-[18px] font-semibold text-ink-900" data-cy="plan-renewal-pain">{{ pain.first !== null && pain.latest !== null ? `${pain.first} → ${pain.latest}` : '—' }}</p></div>
-        <div class="rounded-ctl border border-line bg-surface p-2.5"><p class="text-[11px] font-[640] uppercase tracking-[.04em] text-ink-muted">{{ t('Visits', 'Visitas') }}</p><p class="mt-0.5 font-mono text-[18px] font-semibold text-ink-900" data-cy="plan-renewal-visits">{{ done }}/{{ plan.total_visits ?? '∞' }}</p></div>
-        <div class="rounded-ctl border border-line bg-surface p-2.5"><p class="text-[11px] font-[640] uppercase tracking-[.04em] text-ink-muted">{{ t('Missed', 'Perdidas') }}</p><p class="mt-0.5 font-mono text-[18px] font-semibold text-ink-900">{{ missed }}</p></div>
+        <div class="rounded-ctl border border-line bg-surface p-2.5"><p class="text-[11px] font-medium uppercase tracking-[.04em] text-ink-muted">{{ t('Pain', 'Dolor') }}</p><p class="mt-0.5 tabular-nums text-[18px] font-semibold text-ink-900" data-cy="plan-renewal-pain">{{ pain.first !== null && pain.latest !== null ? `${pain.first} → ${pain.latest}` : '—' }}</p></div>
+        <div class="rounded-ctl border border-line bg-surface p-2.5"><p class="text-[11px] font-medium uppercase tracking-[.04em] text-ink-muted">{{ t('Visits', 'Visitas') }}</p><p class="mt-0.5 tabular-nums text-[18px] font-semibold text-ink-900" data-cy="plan-renewal-visits">{{ done }}/{{ plan.total_visits ?? '∞' }}</p></div>
+        <div class="rounded-ctl border border-line bg-surface p-2.5"><p class="text-[11px] font-medium uppercase tracking-[.04em] text-ink-muted">{{ t('Missed', 'Perdidas') }}</p><p class="mt-0.5 tabular-nums text-[18px] font-semibold text-ink-900">{{ missed }}</p></div>
         <div class="flex items-center rounded-ctl border border-line bg-surface p-2.5">
-          <NuxtLink v-if="reportTo" :to="reportTo" class="text-[12.5px] font-semibold text-brand-text" data-cy="plan-renewal-report">{{ t('Progress report', 'Informe de revisión') }} →</NuxtLink>
+          <NuxtLink v-if="reportTo" :to="reportTo" class="text-[12.5px] font-normal text-brand-text" data-cy="plan-renewal-report">{{ t('Progress report', 'Informe de revisión') }} →</NuxtLink>
         </div>
       </div>
 
       <template v-if="editable">
-        <p class="mt-4 text-[11px] font-[640] uppercase tracking-[.04em] text-ink-muted">{{ t('Next', 'Propuesta') }}</p>
+        <p class="mt-4 text-[11px] font-medium uppercase tracking-[.04em] text-ink-muted">{{ t('Next', 'Propuesta') }}</p>
         <div class="mt-1.5 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_200px]" role="radiogroup" :aria-label="t('What comes next', 'Qué sigue')">
           <div class="flex flex-col gap-2.5 rounded-ctl border bg-surface p-3" :class="kind === 'continue' ? 'border-brand ring-2 ring-brand/20' : 'border-line-control'">
             <button type="button" role="radio" :aria-checked="kind === 'continue'" class="flex flex-col items-start gap-0.5 text-left" data-cy="plan-renewal-continue" @click="choose('continue')">
-              <span class="text-[13.5px] font-semibold text-ink-900">{{ t('Keep coming', 'Seguir viniendo') }}</span>
+              <span class="text-[13.5px] font-normal text-ink-900">{{ t('Keep coming', 'Seguir viniendo') }}</span>
               <span v-if="kind !== 'continue'" class="text-[12px] text-ink-muted">{{ carePlanCadenceLabel(maintenancePreset(config), t) }} · {{ config.total_visits === null ? t('no end', 'sin fin') : t(`${config.total_visits} visits`, `${config.total_visits} visitas`) }}</span>
             </button>
             <template v-if="kind === 'continue'">
@@ -317,10 +317,10 @@ const field = 'h-9 rounded-ctl border border-line-control bg-surface px-2.5 text
               <p class="text-[12px] text-ink-muted" data-cy="plan-renewal-previous">
                 <template v-if="onMaintenance && !onPrevious && previous">
                   {{ t("Filled in with the clinic's maintenance. Until now:", 'Rellenado con el mantenimiento de la clínica. Hasta ahora venía') }} {{ carePlanCadenceLabel(previous, t) }}:
-                  <button type="button" class="font-medium text-brand-text hover:underline" data-cy="plan-renewal-use-previous" @click="usePrevious">{{ t('go back to that', 'volver a eso') }}</button>
+                  <button type="button" class="font-normal text-brand-text hover:underline" data-cy="plan-renewal-use-previous" @click="usePrevious">{{ t('go back to that', 'volver a eso') }}</button>
                 </template>
                 <template v-else-if="!onMaintenance">
-                  <button type="button" class="font-medium text-brand-text hover:underline" data-cy="plan-renewal-use-maintenance" @click="useMaintenance">{{ t("Use the clinic's maintenance", 'Usar el mantenimiento de la clínica') }}</button>
+                  <button type="button" class="font-normal text-brand-text hover:underline" data-cy="plan-renewal-use-maintenance" @click="useMaintenance">{{ t("Use the clinic's maintenance", 'Usar el mantenimiento de la clínica') }}</button>
                   · {{ carePlanCadenceLabel(maintenancePreset(config), t) }}
                 </template>
               </p>
@@ -335,7 +335,7 @@ const field = 'h-9 rounded-ctl border border-line-control bg-surface px-2.5 text
             data-cy="plan-renewal-discharge"
             @click="choose('discharge')"
           >
-            <span class="text-[13.5px] font-semibold text-ink-900">{{ t('Discharge', 'Alta') }}</span>
+            <span class="text-[13.5px] font-normal text-ink-900">{{ t('Discharge', 'Alta') }}</span>
             <span class="text-[12px] text-ink-muted">{{ describeDischarge }}</span>
           </button>
         </div>

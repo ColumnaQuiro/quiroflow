@@ -38,7 +38,7 @@ const heading = computed(() => props.title ?? t("You don't have access to Growth
       <NuxtLink
         v-else
         to="/growth"
-        class="inline-flex h-9 items-center rounded-ctl border border-brand bg-brand px-3.5 text-[13px] font-semibold text-brand-on hover:bg-brand-hover touch:h-11"
+        class="inline-flex h-9 items-center rounded-ctl border border-brand bg-brand px-3.5 text-[13px] font-normal text-brand-on hover:bg-brand-hover touch:h-11"
       >{{ t('See what Growth adds', 'Ver qué añade Growth') }}</NuxtLink>
     </template>
   </UiEmptyState>

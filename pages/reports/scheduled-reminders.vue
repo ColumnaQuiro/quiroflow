@@ -171,25 +171,25 @@ const pdfRoot = ref<HTMLElement | null>(null)
         </template>
         <div class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div class="rounded-ctl bg-surface-subtle p-3 text-center">
-            <p class="font-mono text-[23px] font-semibold text-ink-900">{{ byStatus.sent }}</p>
+            <p class="tabular-nums text-[23px] font-semibold text-ink-900">{{ byStatus.sent }}</p>
             <p class="text-[12px] text-ink-muted2">{{ t('Sent', 'Enviados') }}</p>
           </div>
           <div class="rounded-ctl bg-surface-subtle p-3 text-center">
-            <p class="font-mono text-[23px] font-semibold text-ink-900">{{ byStatus.delivered }}</p>
+            <p class="tabular-nums text-[23px] font-semibold text-ink-900">{{ byStatus.delivered }}</p>
             <p class="text-[12px] text-ink-muted2">{{ t('Delivered', 'Entregados') }}</p>
           </div>
           <div class="rounded-ctl bg-surface-subtle p-3 text-center">
-            <p class="font-mono text-[23px] font-semibold text-ink-900">{{ byStatus.read }}</p>
+            <p class="tabular-nums text-[23px] font-semibold text-ink-900">{{ byStatus.read }}</p>
             <p class="text-[12px] text-ink-muted2">{{ t('Read', 'Leídos') }}</p>
           </div>
           <div class="rounded-ctl p-3 text-center" :class="byStatus.failed > 0 ? 'bg-danger-bg' : 'bg-surface-subtle'">
-            <p class="font-mono text-[23px] font-semibold" :class="byStatus.failed > 0 ? 'text-danger-text' : 'text-ink-900'">{{ byStatus.failed }}</p>
+            <p class="tabular-nums text-[23px] font-semibold" :class="byStatus.failed > 0 ? 'text-danger-text' : 'text-ink-900'">{{ byStatus.failed }}</p>
             <p class="text-[12px]" :class="byStatus.failed > 0 ? 'text-danger-text' : 'text-ink-muted2'">{{ t('Failed', 'Fallidos') }}</p>
           </div>
         </div>
 
         <div v-if="failedMessages.length > 0" class="mt-4">
-          <p class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted2">{{ t('Failed sends — bad number or no WhatsApp account', 'Envíos fallidos — número incorrecto o sin cuenta de WhatsApp') }}</p>
+          <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">{{ t('Failed sends — bad number or no WhatsApp account', 'Envíos fallidos — número incorrecto o sin cuenta de WhatsApp') }}</p>
           <ul class="mt-2 divide-y divide-line-row text-[13px]">
             <li v-for="m in failedMessages" :key="m.id" class="flex items-baseline justify-between gap-3 py-1.5">
               <NuxtLink v-if="m.patient_id" :to="`/patients/${m.patient_id}`" class="text-ink-600 hover:text-brand-text">
@@ -219,7 +219,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
         </template>
         <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div class="rounded-ctl bg-success-bg p-3">
-            <p class="text-[11px] font-[640] uppercase tracking-[.07em] text-success-text">{{ t(`Confirmed (${confirmed.length})`, `Confirmadas (${confirmed.length})`) }}</p>
+            <p class="text-[11px] font-medium uppercase tracking-[.07em] text-success-text">{{ t(`Confirmed (${confirmed.length})`, `Confirmadas (${confirmed.length})`) }}</p>
             <ul class="mt-1 max-h-40 space-y-1 overflow-y-auto text-[13px]">
               <li v-for="a in confirmed" :key="a.id">
                 <NuxtLink :to="`/patients/${a.patient_id}`" class="text-ink-600 hover:text-brand-text">{{ patientById.get(a.patient_id) }}</NuxtLink>
@@ -228,7 +228,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
             </ul>
           </div>
           <div class="rounded-ctl bg-warning-bg p-3">
-            <p class="text-[11px] font-[640] uppercase tracking-[.07em] text-warning-text">{{ t(`Pending (${pending.length})`, `Pendientes (${pending.length})`) }}</p>
+            <p class="text-[11px] font-medium uppercase tracking-[.07em] text-warning-text">{{ t(`Pending (${pending.length})`, `Pendientes (${pending.length})`) }}</p>
             <ul class="mt-1 max-h-40 space-y-1 overflow-y-auto text-[13px]">
               <li v-for="a in pending" :key="a.id">
                 <NuxtLink :to="`/patients/${a.patient_id}`" class="text-ink-600 hover:text-brand-text">{{ patientById.get(a.patient_id) }}</NuxtLink>
@@ -237,7 +237,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
             </ul>
           </div>
           <div class="rounded-ctl bg-info-bg p-3">
-            <p class="text-[11px] font-[640] uppercase tracking-[.07em] text-info-text">{{ t(`Wants to reschedule (${rescheduleRequested.length})`, `Quiere reprogramar (${rescheduleRequested.length})`) }}</p>
+            <p class="text-[11px] font-medium uppercase tracking-[.07em] text-info-text">{{ t(`Wants to reschedule (${rescheduleRequested.length})`, `Quiere reprogramar (${rescheduleRequested.length})`) }}</p>
             <ul class="mt-1 max-h-40 space-y-1 overflow-y-auto text-[13px]">
               <li v-for="a in rescheduleRequested" :key="a.id">
                 <NuxtLink :to="`/patients/${a.patient_id}`" class="text-ink-600 hover:text-brand-text">{{ patientById.get(a.patient_id) }}</NuxtLink>

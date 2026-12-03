@@ -454,10 +454,10 @@ onMounted(() => warmChunks(() => [
     patient 230px down on every screen. -->
     <header class="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-surface px-4 py-2.5 sm:px-5 lg:min-h-14">
       <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        <h1 class="text-[18px] font-[640] tracking-tightTitle text-ink-900">{{ t('My Day', 'Mi Día') }}</h1>
+        <h1 class="text-[18px] font-semibold tracking-tightTitle text-ink-900">{{ t('My Day', 'Mi Día') }}</h1>
         <div class="flex items-center gap-1">
           <button type="button" class="flex h-8 w-8 items-center justify-center rounded-ctl border border-line-control text-ink-500 hover:border-line-controlHover touch:h-11 touch:w-11" :aria-label="t('Previous', 'Anterior')" @click="anchorDate = addDays(anchorDate, viewMode === 'day' ? -1 : -7)"><UiChevron dir="left" /></button>
-          <button type="button" class="flex h-8 items-center rounded-ctl border border-line-control px-2.5 text-[12.5px] font-medium text-ink-500 hover:border-line-controlHover touch:h-11" @click="anchorDate = new Date()">{{ t('Today', 'Hoy') }}</button>
+          <button type="button" class="flex h-8 items-center rounded-ctl border border-line-control px-2.5 text-[12.5px] font-normal text-ink-500 hover:border-line-controlHover touch:h-11" @click="anchorDate = new Date()">{{ t('Today', 'Hoy') }}</button>
           <button type="button" class="flex h-8 w-8 items-center justify-center rounded-ctl border border-line-control text-ink-500 hover:border-line-controlHover touch:h-11 touch:w-11" :aria-label="t('Next', 'Siguiente')" @click="anchorDate = addDays(anchorDate, viewMode === 'day' ? 1 : 7)"><UiChevron dir="right" /></button>
         </div>
         <p class="text-[12.5px] text-ink-muted2">{{ headerMeta }}</p>
@@ -489,7 +489,7 @@ onMounted(() => warmChunks(() => [
         </div>
         <button
           type="button"
-          class="flex h-8 items-center gap-1.5 rounded-ctl border px-2.5 text-[13px] font-medium touch:h-11"
+          class="flex h-8 items-center gap-1.5 rounded-ctl border px-2.5 text-[13px] font-normal touch:h-11"
           :class="privacyMode ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-500 hover:border-line-controlHover'"
           :aria-pressed="privacyMode"
           @click="privacyMode = !privacyMode"
@@ -501,8 +501,8 @@ onMounted(() => warmChunks(() => [
           {{ t('Privacy', 'Privacidad') }}
         </button>
         <div class="flex h-8 overflow-hidden rounded-ctl border border-line-control text-[12.5px] touch:h-11">
-          <button type="button" class="px-3" :class="viewMode === 'day' ? 'bg-brand font-semibold text-brand-on' : 'text-ink-500 hover:bg-surface-subtle'" :aria-pressed="viewMode === 'day'" @click="viewMode = 'day'">{{ t('Day', 'Día') }}</button>
-          <button type="button" class="border-l border-line-control px-3" :class="viewMode === 'week' ? 'bg-brand font-semibold text-brand-on' : 'text-ink-500 hover:bg-surface-subtle'" :aria-pressed="viewMode === 'week'" @click="viewMode = 'week'">{{ t('Week', 'Semana') }}</button>
+          <button type="button" class="px-3" :class="viewMode === 'day' ? 'bg-brand font-normal text-brand-on' : 'text-ink-500 hover:bg-surface-subtle'" :aria-pressed="viewMode === 'day'" @click="viewMode = 'day'">{{ t('Day', 'Día') }}</button>
+          <button type="button" class="border-l border-line-control px-3" :class="viewMode === 'week' ? 'bg-brand font-normal text-brand-on' : 'text-ink-500 hover:bg-surface-subtle'" :aria-pressed="viewMode === 'week'" @click="viewMode = 'week'">{{ t('Week', 'Semana') }}</button>
         </div>
       </div>
     </header>
@@ -531,7 +531,7 @@ onMounted(() => warmChunks(() => [
             @click="listOpen = true"
           >
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h11" /></svg>
-            <span class="font-mono text-[11px] text-ink-muted2">{{ chartedAppointmentIds.size }}/{{ appointments.length }}</span>
+            <span class="tabular-nums text-[11px] text-ink-muted2">{{ chartedAppointmentIds.size }}/{{ appointments.length }}</span>
           </button>
           <ul class="flex items-center gap-1 lg:flex-col lg:gap-0.5">
             <li v-for="a in appointments" :key="a.id" class="relative shrink-0">
@@ -544,9 +544,9 @@ onMounted(() => warmChunks(() => [
                 data-cy="myday-strip-visit"
                 @click="selectAppointment(a)"
               >
-                <span class="font-mono text-[11px]" :class="selectedAppointment?.id === a.id ? 'font-semibold text-brand-text' : 'text-ink-faint'">{{ formatTime(a.starts_at) }}</span>
+                <span class="tabular-nums text-[11px]" :class="selectedAppointment?.id === a.id ? 'font-semibold text-brand-text' : 'text-ink-faint'">{{ formatTime(a.starts_at) }}</span>
                 <span
-                  class="flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-[650]"
+                  class="flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-normal"
                   :class="[
                     selectedAppointment?.id === a.id ? 'bg-brand text-brand-on' : a.status === 'completed' ? 'bg-success-bg text-success-text' : a.status === 'no_show' ? 'bg-danger-bg text-danger-text' : 'bg-brand-tint text-brand-text',
                     { 'blur-sm select-none': privacyMode },
@@ -555,7 +555,7 @@ onMounted(() => warmChunks(() => [
                   <svg v-if="a.status === 'completed' && selectedAppointment?.id !== a.id" width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2.5 6.2l2.4 2.4 4.6-5.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
                   <template v-else>{{ initialsOf(a) }}</template>
                 </span>
-                <span v-if="nextUp?.id === a.id && selectedAppointment?.id !== a.id" class="text-[11px] font-semibold leading-none text-brand-text">{{ t('Next', 'Sig.') }}</span>
+                <span v-if="nextUp?.id === a.id && selectedAppointment?.id !== a.id" class="text-[11px] font-normal leading-none text-brand-text">{{ t('Next', 'Sig.') }}</span>
               </button>
               <span
                 v-if="a.patients?.red_flags?.trim()"
@@ -572,7 +572,7 @@ onMounted(() => warmChunks(() => [
             <div v-for="stage in flowStages" :key="stage.key" class="flex min-w-0 flex-col gap-1">
               <div class="h-1 w-full rounded-full" :class="stage.barClass" />
               <span class="truncate text-[11px] text-ink-muted2">{{ stage.label }}</span>
-              <span class="font-mono text-[12.5px] font-medium leading-none text-ink-700">{{ stage.count }}</span>
+              <span class="tabular-nums text-[12.5px] font-normal leading-none text-ink-700">{{ stage.count }}</span>
             </div>
           </div>
           <UiEmptyState v-if="appointments.length === 0" class="!px-3 !py-4" :title="t('No appointments for this day.', 'No hay citas para este día.')">
@@ -597,7 +597,7 @@ onMounted(() => warmChunks(() => [
                 >
                   <svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2.5 6.2l2.4 2.4 4.6-5.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
                 </button>
-                <span class="mt-[3px] w-[40px] shrink-0 font-mono text-[12px]" :class="nextUp?.id === a.id && selectedAppointment?.id !== a.id ? 'font-semibold text-brand-text' : 'text-ink-muted2'">{{ formatTime(a.starts_at) }}</span>
+                <span class="mt-[3px] w-[40px] shrink-0 tabular-nums text-[12px]" :class="nextUp?.id === a.id && selectedAppointment?.id !== a.id ? 'font-semibold text-brand-text' : 'text-ink-muted2'">{{ formatTime(a.starts_at) }}</span>
                 <span class="min-w-0 flex-1 pr-7">
                   <!-- The name keeps the whole line: the status and the flags
                   go on the line below, where they used to cut it to "Jor…".
@@ -608,7 +608,7 @@ onMounted(() => warmChunks(() => [
                     <!-- Completed: crossed off the day, as on PracticeHub, so
                     what is left stands out from what is done. -->
                     <span
-                      class="min-w-0 flex-1 break-words text-[13.5px] font-[560] leading-snug"
+                      class="min-w-0 flex-1 break-words text-[13.5px] font-normal leading-snug"
                       :class="[a.status === 'completed' && selectedAppointment?.id !== a.id ? 'text-ink-muted2 line-through' : 'text-ink-900', { 'blur-sm select-none': privacyMode }]"
                       data-cy="worklist-name"
                       >{{ patientName(a) }}</span
@@ -643,7 +643,7 @@ onMounted(() => warmChunks(() => [
                     </span>
                     <PractitionerNoShowRiskPill v-if="a.status === 'booked' && !a.checked_in_at" :risk="riskByPatient.get(a.patient_id)" />
                   </span>
-                  <span v-if="a.listing" class="mt-0.5 block truncate text-[11.5px] font-medium text-ink-600" data-cy="worklist-listing">{{ a.listing }}</span>
+                  <span v-if="a.listing" class="mt-0.5 block truncate text-[11.5px] font-normal text-ink-600" data-cy="worklist-listing">{{ a.listing }}</span>
                 </span>
               </div>
               <button
@@ -692,7 +692,7 @@ onMounted(() => warmChunks(() => [
           <div v-else class="grid min-w-[840px] grid-cols-7 gap-3">
             <div v-for="day in weekDays" :key="toDateKey(day)" class="overflow-hidden rounded-card border border-line bg-surface shadow-card">
               <div class="border-b border-line-row bg-surface-subtle2 px-2 py-1.5">
-                <span class="text-[12px] font-medium text-ink-700">{{ day.toLocaleDateString(t('en-GB', 'es-ES'), { weekday: 'short', day: 'numeric' }) }}</span>
+                <span class="text-[12px] font-normal text-ink-700">{{ day.toLocaleDateString(t('en-GB', 'es-ES'), { weekday: 'short', day: 'numeric' }) }}</span>
               </div>
               <div class="min-h-[120px] space-y-1 p-1.5">
                 <button
@@ -703,7 +703,7 @@ onMounted(() => warmChunks(() => [
                   :class="a.status === 'completed' ? 'border-success-accent bg-success-bg2' : a.status === 'no_show' ? 'border-danger-text bg-danger-bg' : 'border-warning-accent bg-warning-bg2'"
                   @click="openFromWeek(a)"
                 >
-                  <p class="truncate font-medium text-ink-700" :class="{ 'blur-sm select-none': privacyMode }">
+                  <p class="truncate font-normal text-ink-700" :class="{ 'blur-sm select-none': privacyMode }">
                     {{ formatTime(a.starts_at) }} {{ a.patients?.first_name }}
                   </p>
                   <p v-if="a.status === 'no_show'" class="truncate text-danger-text">{{ t('No-show', 'No presentado') }}</p>
@@ -742,8 +742,8 @@ onMounted(() => warmChunks(() => [
         <div v-else class="flex flex-col gap-4 p-4 sm:p-5">
           <section v-if="nextUp && !loading" class="rounded-card border border-line bg-surface p-4 shadow-card sm:p-5" data-cy="myday-next-up">
             <p class="mb-3 text-[12px] text-ink-muted2">
-              {{ t('Next', 'Siguiente') }} · <span class="font-mono text-ink-700">{{ formatTime(nextUp.starts_at) }}</span>
-              <template v-if="nextUp.checked_in_at"> · {{ t('waiting since', 'en sala de espera desde las') }} <span class="font-mono text-ink-700">{{ formatTime(nextUp.checked_in_at) }}</span></template>
+              {{ t('Next', 'Siguiente') }} · <span class="tabular-nums text-ink-700">{{ formatTime(nextUp.starts_at) }}</span>
+              <template v-if="nextUp.checked_in_at"> · {{ t('waiting since', 'en sala de espera desde las') }} <span class="tabular-nums text-ink-700">{{ formatTime(nextUp.checked_in_at) }}</span></template>
             </p>
             <PractitionerPatientRail
               :key="nextUp.id"

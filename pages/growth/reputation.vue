@@ -151,7 +151,7 @@ function platformName(platform: string) {
                 v-for="l in googleLocations"
                 :key="l.location"
                 type="button"
-                class="flex min-h-8 w-full flex-wrap items-baseline gap-x-1 rounded-ctl border border-line-control bg-surface px-2.5 py-1.5 text-left text-[12.5px] font-medium text-ink-500 hover:border-line-controlHover focus-visible:shadow-focus disabled:cursor-not-allowed disabled:opacity-50 touch:min-h-10"
+                class="flex min-h-8 w-full flex-wrap items-baseline gap-x-1 rounded-ctl border border-line-control bg-surface px-2.5 py-1.5 text-left text-[12.5px] font-normal text-ink-500 hover:border-line-controlHover focus-visible:shadow-focus disabled:cursor-not-allowed disabled:opacity-50 touch:min-h-10"
                 :disabled="googleBusy"
                 @click="chooseGoogleLocation(l.location)"
               >
@@ -182,7 +182,7 @@ function platformName(platform: string) {
             <div class="flex flex-col gap-1">
               <span class="text-[11px] text-ink-muted">{{ t('Average rating', 'Valoración media') }}</span>
               <div class="flex items-baseline gap-1">
-                <span class="font-mono text-[30px] font-semibold leading-none text-ink-900" data-test="rating">{{ data.rating }}</span>
+                <span class="tabular-nums text-[30px] font-semibold leading-none text-ink-900" data-test="rating">{{ data.rating }}</span>
                 <span class="text-[13px] text-ink-muted">/ 5</span>
               </div>
               <GrowthStarRating v-if="data.rating" :rating="data.rating" :size="13" />
@@ -195,7 +195,7 @@ function platformName(platform: string) {
                 <span class="h-1.5 flex-1 overflow-hidden rounded-pill bg-line-divider">
                   <span class="block h-full rounded-pill bg-warning-accent" :style="{ width: `${(bucket.count / maxBucket) * 100}%` }" />
                 </span>
-                <span class="w-7 text-right font-mono text-[11px] text-ink-muted">{{ bucket.count }}</span>
+                <span class="w-7 text-right tabular-nums text-[11px] text-ink-muted">{{ bucket.count }}</span>
               </div>
             </div>
 
@@ -207,7 +207,7 @@ function platformName(platform: string) {
                     v-for="range in TREND_RANGES"
                     :key="range.key"
                     type="button"
-                    class="rounded-pill px-2 py-0.5 text-[11px] font-medium touch:py-2"
+                    class="rounded-pill px-2 py-0.5 text-[11px] font-normal touch:py-2"
                     :class="trendRange === range.key ? 'bg-brand-tint text-brand-text' : 'text-ink-muted hover:bg-surface-subtle'"
                     :aria-pressed="trendRange === range.key"
                     :data-test="`trend-range-${range.key}`"
@@ -216,7 +216,7 @@ function platformName(platform: string) {
                 </span>
               </div>
               <template v-if="visibleTrend.length >= 2">
-                <span class="text-[11px] font-semibold text-ink-700">{{ trendLabel }}</span>
+                <span class="text-[11px] font-normal text-ink-700">{{ trendLabel }}</span>
                 <svg viewBox="0 0 520 74" preserveAspectRatio="none" class="h-[74px] w-full" role="img" :aria-label="t('Rating over time', 'Valoración a lo largo del tiempo')">
                   <line x1="0" y1="66" x2="520" y2="66" class="stroke-line-divider" stroke-width="1" />
                   <polyline :points="trendPath" fill="none" class="stroke-brand" stroke-width="2" vector-effect="non-scaling-stroke" />
@@ -246,7 +246,7 @@ function platformName(platform: string) {
               <div class="flex flex-col gap-1.5 p-4">
                 <div class="flex flex-wrap items-center gap-2">
                   <GrowthStarRating :rating="review.rating" />
-                  <span class="text-[12.5px] font-semibold text-ink-900">{{ review.author }}</span>
+                  <span class="text-[12.5px] font-normal text-ink-900">{{ review.author }}</span>
                   <span class="text-[11px] text-ink-muted">
                     {{ platformName(review.platform) }}<template v-if="review.location"> · {{ review.location }}</template>
                   </span>
@@ -255,7 +255,7 @@ function platformName(platform: string) {
                 <p v-if="review.body" class="text-[12.5px] leading-[1.5] text-ink-700">{{ review.body }}</p>
 
                 <div v-if="review.repliedAt" class="mt-1 rounded-ctl border border-line bg-surface-subtle px-3 py-2">
-                  <span class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint">
+                  <span class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">
                     {{ review.replyWasAiDrafted ? t('Replied · AI drafted, approved', 'Respondido · redactado por IA, aprobado') : t('Replied', 'Respondido') }}
                   </span>
                   <p class="mt-1 text-[12px] leading-[1.5] text-ink-700">{{ review.replyBody }}</p>
@@ -297,7 +297,7 @@ function platformName(platform: string) {
             <div class="flex flex-col gap-1">
               <div class="flex items-baseline justify-between gap-2">
                 <span class="text-[11.5px] text-ink-muted">{{ t('Sent', 'Enviadas') }}</span>
-                <span class="font-mono text-[12px] font-semibold text-ink-900">{{ data.funnel.sent }}</span>
+                <span class="tabular-nums text-[12px] font-normal text-ink-900">{{ data.funnel.sent }}</span>
               </div>
               <span class="h-1.5 overflow-hidden rounded-pill bg-line-divider"><span class="block h-full rounded-pill bg-brand" style="width: 100%" /></span>
             </div>
@@ -305,7 +305,7 @@ function platformName(platform: string) {
             <div class="flex flex-col gap-1">
               <div class="flex items-baseline justify-between gap-2">
                 <span class="text-[11.5px] text-ink-muted">{{ t('Opened the link', 'Abrieron el enlace') }}</span>
-                <span class="font-mono text-[12px] font-semibold text-ink-900">
+                <span class="tabular-nums text-[12px] font-normal text-ink-900">
                   {{ data.funnel.opened }}<span v-if="data.funnel.openedShare !== null" class="ml-1 text-[11px] font-normal text-ink-muted">{{ data.funnel.openedShare }}%</span>
                 </span>
               </div>
@@ -317,7 +317,7 @@ function platformName(platform: string) {
             <div class="flex flex-col gap-1">
               <div class="flex items-baseline justify-between gap-2">
                 <span class="text-[11.5px] text-ink-muted">{{ t('Left a review', 'Dejaron reseña') }}</span>
-                <span class="font-mono text-[12px] font-semibold" :class="data.funnel.convertedShare === null ? 'text-ink-faint' : 'text-ink-900'">
+                <span class="tabular-nums text-[12px] font-normal" :class="data.funnel.convertedShare === null ? 'text-ink-faint' : 'text-ink-900'">
                   {{ data.funnel.convertedShare === null ? '—' : data.funnel.converted
                   }}<span v-if="data.funnel.convertedShare !== null" class="ml-1 text-[11px] font-normal text-ink-muted">{{ data.funnel.convertedShare }}%</span>
                 </span>

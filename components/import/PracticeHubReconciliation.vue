@@ -268,18 +268,18 @@ const introNotes = computed(() => [
 
     <div v-else-if="stage === 'error'" class="mt-4 space-y-4">
       <div class="rounded-lg border border-danger-border bg-danger-bg p-4 text-sm text-danger-text">
-        <p class="font-medium">{{ t('The check could not finish.', 'La comprobación no pudo terminar.') }}</p>
+        <p class="font-normal">{{ t('The check could not finish.', 'La comprobación no pudo terminar.') }}</p>
         <p class="mt-1">{{ t('It writes nothing, so it is safe to retry.', 'No escribe nada, así que se puede reintentar sin riesgo.') }}</p>
         <p class="mt-1 text-[12.5px] opacity-80">{{ runError }}</p>
       </div>
-      <button type="button" class="rounded-md bg-brand px-4 py-2 text-sm font-medium text-brand-on hover:bg-brand-hover" @click="retryRun">
+      <button type="button" class="rounded-md bg-brand px-4 py-2 text-sm font-normal text-brand-on hover:bg-brand-hover" @click="retryRun">
         {{ t('Retry', 'Reintentar') }}
       </button>
     </div>
 
     <div v-else-if="stage === 'report'" class="mt-4 space-y-4">
       <div v-if="misreferenced.length > 0" class="rounded-lg border border-danger-border bg-danger-bg p-3 text-sm text-danger-text">
-        <p class="font-medium">
+        <p class="font-normal">
           {{
             t(
               `${misreferenced.length} ${misreferenced.length === 1 ? 'patient is' : 'patients are'} stored under the wrong reference.`,
@@ -295,7 +295,7 @@ const introNotes = computed(() => [
             )
           }}
         </p>
-        <ul class="mt-2 space-y-0.5 font-mono text-[12px]">
+        <ul class="mt-2 space-y-0.5 tabular-nums text-[12px]">
           <li v-for="m in misreferenced" :key="m.stored">
             {{ m.name }}: {{ m.stored }} &rarr; {{ m.shouldBe }}
           </li>
@@ -323,14 +323,14 @@ const introNotes = computed(() => [
           <tbody>
             <template v-for="r in rows" :key="r.key">
               <tr class="border-t border-line">
-                <td class="px-3 py-2 font-medium text-ink-700">{{ r.label }}</td>
+                <td class="px-3 py-2 font-normal text-ink-700">{{ r.label }}</td>
                 <td class="px-3 py-2">{{ r.phCount }}</td>
                 <td class="px-3 py-2">{{ r.hereCount }}</td>
                 <td class="px-3 py-2">
                   <button
                     v-if="r.missing.length > 0"
                     type="button"
-                    class="font-medium text-danger-text hover:underline"
+                    class="font-normal text-danger-text hover:underline"
                     @click="expanded = expanded === `${r.key}-missing` ? null : `${r.key}-missing`"
                   >
                     {{ r.missing.length }}
@@ -344,7 +344,7 @@ const introNotes = computed(() => [
                   <button
                     v-if="r.extra.length > 0"
                     type="button"
-                    class="font-medium text-warning-text hover:underline"
+                    class="font-normal text-warning-text hover:underline"
                     @click="expanded = expanded === `${r.key}-extra` ? null : `${r.key}-extra`"
                   >
                     {{ r.extra.length }}
@@ -354,14 +354,14 @@ const introNotes = computed(() => [
                 <td class="px-3 py-2">
                   <span v-if="r.phTotalCents === null" class="text-ink-faint">—</span>
                   <span v-else-if="r.phTotalCents === r.hereTotalCents" class="text-ink-muted2">{{ eur(r.phTotalCents) }}</span>
-                  <span v-else class="font-medium text-danger-text">
+                  <span v-else class="font-normal text-danger-text">
                     {{ eur(r.phTotalCents) }} → {{ eur(r.hereTotalCents ?? 0) }} ({{ eur((r.hereTotalCents ?? 0) - r.phTotalCents) }})
                   </span>
                 </td>
               </tr>
               <tr v-if="expanded === `${r.key}-missing`" class="border-t border-line bg-surface-subtle">
                 <td colspan="6" class="px-3 py-2">
-                  <p class="mb-1 font-medium text-ink-700">{{ t('In PracticeHub, not here', 'En PracticeHub, no aquí') }}</p>
+                  <p class="mb-1 font-normal text-ink-700">{{ t('In PracticeHub, not here', 'En PracticeHub, no aquí') }}</p>
                   <p class="break-all font-mono text-[11px] leading-relaxed text-ink-muted2">{{ r.missing.slice(0, MAX_LISTED).join(', ') }}</p>
                   <p v-if="r.missing.length > MAX_LISTED" class="mt-1 text-ink-faint">
                     {{ t(`+${r.missing.length - MAX_LISTED} more`, `+${r.missing.length - MAX_LISTED} más`) }}
@@ -370,7 +370,7 @@ const introNotes = computed(() => [
               </tr>
               <tr v-if="expanded === `${r.key}-extra`" class="border-t border-line bg-surface-subtle">
                 <td colspan="6" class="px-3 py-2">
-                  <p class="mb-1 font-medium text-ink-700">{{ t('Here, but PracticeHub has no such record', 'Aquí, pero PracticeHub no tiene ese registro') }}</p>
+                  <p class="mb-1 font-normal text-ink-700">{{ t('Here, but PracticeHub has no such record', 'Aquí, pero PracticeHub no tiene ese registro') }}</p>
                   <p class="break-all font-mono text-[11px] leading-relaxed text-ink-muted2">{{ r.extra.slice(0, MAX_LISTED).join(', ') }}</p>
                   <p v-if="r.extra.length > MAX_LISTED" class="mt-1 text-ink-faint">
                     {{ t(`+${r.extra.length - MAX_LISTED} more`, `+${r.extra.length - MAX_LISTED} más`) }}
@@ -391,7 +391,7 @@ const introNotes = computed(() => [
         }}
       </p>
 
-      <button type="button" class="rounded-md px-4 py-2 text-sm font-medium text-ink-600 hover:bg-surface-subtle" @click="reset">
+      <button type="button" class="rounded-md px-4 py-2 text-sm font-normal text-ink-600 hover:bg-surface-subtle" @click="reset">
         {{ t('Run again', 'Ejecutar de nuevo') }}
       </button>
     </div>

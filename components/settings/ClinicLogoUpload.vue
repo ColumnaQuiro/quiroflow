@@ -62,7 +62,7 @@ function onFileChosen(event: Event) {
       <img v-if="logoUrl" :src="logoUrl" class="h-full w-full object-contain" :alt="t('Clinic logo', 'Logo de la clínica')" />
       <span v-else class="text-[11px] text-ink-faint">{{ t('None', 'Ninguno') }}</span>
     </div>
-    <button type="button" class="text-[12px] font-medium text-brand-text hover:text-brand-hover disabled:opacity-50" :disabled="uploading" @click="pick">
+    <button type="button" class="text-[12px] font-normal text-brand-text hover:text-brand-hover disabled:opacity-50" :disabled="uploading" @click="pick">
       {{ uploading ? '…' : logoUrl ? t('Replace', 'Sustituir') : t('Upload', 'Subir') }}
     </button>
     <input ref="fileInput" type="file" accept="image/*" class="hidden" @change="onFileChosen" />

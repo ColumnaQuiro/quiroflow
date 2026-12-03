@@ -90,7 +90,7 @@ const noLiveChannel = computed(() => props.config.enabled && !props.channels.som
       >
         <input type="radio" name="answering-mode" :value="m.key" :checked="mode === m.key" :disabled="saving" class="mt-0.5 accent-brand" @change="choose(m.key)">
         <span class="flex min-w-0 flex-col gap-0.5">
-          <span class="text-[12.5px] font-semibold" :class="mode === m.key ? 'text-brand-text' : 'text-ink-900'">{{ m.label }}</span>
+          <span class="text-[12.5px] font-normal" :class="mode === m.key ? 'text-brand-text' : 'text-ink-900'">{{ m.label }}</span>
           <span class="text-[11.5px] leading-[1.5] text-ink-muted">{{ m.detail }}</span>
         </span>
       </label>
@@ -100,7 +100,7 @@ const noLiveChannel = computed(() => props.config.enabled && !props.channels.som
     for the choice above so the hours are read as part of it; the switches
     themselves are the two columns the tick reads. -->
     <div v-if="mode === 'auto'" class="flex flex-col gap-2 border-t border-line-divider pt-3" data-test="auto-reply">
-      <span class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint">{{ t('When it sends on its own', 'Cuándo envía sola') }}</span>
+      <span class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('When it sends on its own', 'Cuándo envía sola') }}</span>
       <label class="flex items-start gap-2 text-[11.5px] text-ink-700 touch:min-h-11 touch:items-center">
         <input
           type="checkbox"
@@ -132,14 +132,14 @@ const noLiveChannel = computed(() => props.config.enabled && !props.channels.som
     </div>
 
     <div class="flex flex-col gap-1.5 border-t border-line-divider pt-3">
-      <span class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint">{{ t('Channels', 'Canales') }}</span>
+      <span class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('Channels', 'Canales') }}</span>
       <div v-for="channel in channels" :key="channel.key" :data-test="`channel-${channel.key}`" class="flex items-center justify-between gap-3">
         <span class="text-[11.5px] text-ink-700">{{ channel.key === 'web-chat' ? t('Web chat', 'Chat web') : channel.name }}</span>
         <span class="flex shrink-0 items-center gap-2">
           <NuxtLink
             v-if="channel.status === 'not_set_up' && CHANNEL_LINK[channel.key]"
             :to="CHANNEL_LINK[channel.key]!"
-            class="text-[11px] font-medium text-brand-text hover:underline"
+            class="text-[11px] font-normal text-brand-text hover:underline"
             :data-test="`channel-${channel.key}-setup`"
           >{{ t('Set up', 'Configurar') }} →</NuxtLink>
           <UiPill :tone="CHANNEL_TONE[channel.status]" :dot="channel.status === 'connected'">{{ statusLabel(channel) }}</UiPill>

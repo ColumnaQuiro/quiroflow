@@ -148,7 +148,7 @@ async function save() {
       <p class="text-[17px] font-semibold text-ink-900">{{ t('Block time', 'Bloquear tiempo') }}</p>
       <p class="-mt-1.5 text-[12.5px] leading-snug text-ink-muted">{{ t('Nothing can be booked in it, online or at the desk.', 'No se puede reservar en ese tiempo, ni online ni desde recepción.') }}</p>
 
-      <label class="flex flex-col gap-1 text-[12.5px] font-medium text-ink-muted">
+      <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
         {{ t('Day', 'Día') }}
         <input v-model="day" type="date" required class="h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] text-ink-900" />
       </label>
@@ -157,29 +157,29 @@ async function save() {
         <input v-model="wholeDay" type="checkbox" class="h-5 w-5 accent-brand" data-cy="block-whole-day" />
       </label>
       <div v-if="!wholeDay" class="grid grid-cols-2 gap-2">
-        <label class="flex flex-col gap-1 text-[12.5px] font-medium text-ink-muted">
+        <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
           {{ t('From', 'Desde') }}
           <input v-model="from" type="time" step="300" required class="h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] text-ink-900" data-cy="block-from" />
         </label>
-        <label class="flex flex-col gap-1 text-[12.5px] font-medium text-ink-muted">
+        <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
           {{ t('To', 'Hasta') }}
           <input v-model="to" type="time" step="300" required class="h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] text-ink-900" data-cy="block-to" />
         </label>
       </div>
-      <label class="flex flex-col gap-1 text-[12.5px] font-medium text-ink-muted">
+      <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
         {{ t('For', 'Para') }}
         <select v-model="who" class="h-11 rounded-ctl border border-line-control bg-surface px-2.5 text-[15px] text-ink-900" data-cy="block-who">
           <option v-for="p in options" :key="p.id" :value="p.id">{{ p.full_name }}</option>
           <option v-if="!ownDiaryOnly" value="">{{ t('The whole clinic', 'Toda la clínica') }}</option>
         </select>
       </label>
-      <label class="flex flex-col gap-1 text-[12.5px] font-medium text-ink-muted">
+      <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
         {{ t('Note', 'Nota') }}
         <input v-model="note" type="text" :placeholder="t('Training, lunch, holiday…', 'Formación, comida, vacaciones…')" class="h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] text-ink-900" data-cy="block-note" />
       </label>
 
       <div v-if="clashes.length" role="status" class="rounded-card border border-warning-border bg-warning-bg px-3.5 py-3 text-[13px]" data-cy="block-clashes">
-        <p class="font-semibold text-warning-text">
+        <p class="font-normal text-warning-text">
           {{ clashes.length === 1 ? t('There is already a visit booked in this time', 'Ya hay una cita reservada en este horario') : t(`There are already ${clashes.length} visits booked in this time`, `Ya hay ${clashes.length} citas reservadas en este horario`) }}
         </p>
         <ul class="mt-1.5 flex flex-col gap-0.5 text-ink-700">

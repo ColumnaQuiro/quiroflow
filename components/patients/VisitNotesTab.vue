@@ -206,7 +206,7 @@ async function deleteNote() {
           <h3 class="text-[14px] font-semibold leading-tight text-ink-900">{{ visitDay(note) }}</h3>
           <p class="mt-1 truncate text-[12.5px] text-ink-muted">{{ metaLine(note) }}</p>
           <p v-if="listingLine(note)" class="mt-1.5 text-[12.5px] text-ink-700" data-cy="note-history-listing">
-            <span class="font-semibold text-ink-900">{{ t('Listing', 'Listado') }}</span>
+            <span class="font-normal text-ink-900">{{ t('Listing', 'Listado') }}</span>
             <span class="text-ink-faint3" aria-hidden="true"> · </span>{{ listingLine(note) }}
           </p>
         </div>

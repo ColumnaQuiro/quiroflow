@@ -37,7 +37,7 @@ const field = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface 
         max="7"
         :disabled="disabled"
         :aria-label="t('Visits', 'Visitas')"
-        :class="[field, 'w-16 text-center font-mono']"
+        :class="[field, 'w-16 text-center tabular-nums']"
         :data-cy="`${cyPrefix}-per-period`"
         @change="set('visits_per_period', clampInt(($event.target as HTMLInputElement).value, 1, 7))"
       />
@@ -49,7 +49,7 @@ const field = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface 
         max="52"
         :disabled="disabled"
         :aria-label="t('Every how many', 'Cada cuántas')"
-        :class="[field, 'w-16 text-center font-mono']"
+        :class="[field, 'w-16 text-center tabular-nums']"
         :data-cy="`${cyPrefix}-every`"
         @change="set('frequency_value', clampInt(($event.target as HTMLInputElement).value, 1, 52))"
       />
@@ -74,7 +74,7 @@ const field = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface 
           max="200"
           :disabled="disabled || model.total_visits === null"
           :aria-label="t('Visits in the plan', 'Visitas del plan')"
-          :class="[field, 'w-20 text-center font-mono']"
+          :class="[field, 'w-20 text-center tabular-nums']"
           :data-cy="`${cyPrefix}-total`"
           @change="set('total_visits', clampInt(($event.target as HTMLInputElement).value, 1, 200))"
         />

@@ -139,18 +139,18 @@ onMounted(() => {
               <!-- The Inbox's avatar: indigo wash for the whole team, as it is
               for a linked patient, and grey initials for one person. The
               border keeps it visible on the selected row's own wash. -->
-              <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border text-[13px] font-bold" :class="r.key === 'team' ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-transparent bg-chip-bg text-ink-700'">
+              <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border text-[13px] font-semibold" :class="r.key === 'team' ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-transparent bg-chip-bg text-ink-700'">
                 <svg v-if="r.key === 'team'" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.25" /><path d="M3 19.5c.6-3.2 3-5 6-5s5.4 1.8 6 5" /><path d="M15.5 4.9a3.25 3.25 0 0 1 0 6.2M17.5 14.8c1.9.6 3.1 2.2 3.5 4.7" /></svg>
                 <template v-else>{{ initials(r.name) }}</template>
               </span>
               <span class="flex min-w-0 flex-1 flex-col">
                 <span class="flex items-center justify-between gap-2">
-                  <span class="truncate text-[14px]" :class="r.unread ? 'font-bold text-ink-900' : 'font-semibold text-ink-700'">{{ r.name }}</span>
-                  <span v-if="r.lastAt" class="shrink-0 font-mono text-[11px] text-ink-faint">{{ when(r.lastAt) }}</span>
+                  <span class="truncate text-[14px]" :class="r.unread ? 'font-semibold text-ink-900' : 'font-semibold text-ink-700'">{{ r.name }}</span>
+                  <span v-if="r.lastAt" class="shrink-0 tabular-nums text-[11px] text-ink-faint">{{ when(r.lastAt) }}</span>
                 </span>
                 <span class="flex items-center justify-between gap-2">
                   <span class="truncate text-[12.5px] text-ink-muted">{{ r.last ?? (r.key === 'team' ? t('Everyone who works here', 'Todas las personas de la clínica') : t('No messages yet', 'Sin mensajes todavía')) }}</span>
-                  <span v-if="r.unread" class="shrink-0 rounded-pill bg-brand px-1.5 py-px font-mono text-[11px] font-semibold text-brand-on" :aria-label="t(`${r.unread} unread`, `${r.unread} sin leer`)" data-cy="team-thread-unread">{{ r.unread }}</span>
+                  <span v-if="r.unread" class="shrink-0 rounded-pill bg-brand px-1.5 py-px tabular-nums text-[11px] font-normal text-brand-on" :aria-label="t(`${r.unread} unread`, `${r.unread} sin leer`)" data-cy="team-thread-unread">{{ r.unread }}</span>
                 </span>
               </span>
             </button>
@@ -168,7 +168,7 @@ onMounted(() => {
             <UiSkeleton class="h-4 w-32 rounded-ctlSm" />
           </template>
           <template v-else>
-          <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border text-[13px] font-bold" :class="selected === 'team' ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-transparent bg-chip-bg text-ink-700'" aria-hidden="true">
+          <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border text-[13px] font-semibold" :class="selected === 'team' ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-transparent bg-chip-bg text-ink-700'" aria-hidden="true">
             <svg v-if="selected === 'team'" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.25" /><path d="M3 19.5c.6-3.2 3-5 6-5s5.4 1.8 6 5" /><path d="M15.5 4.9a3.25 3.25 0 0 1 0 6.2M17.5 14.8c1.9.6 3.1 2.2 3.5 4.7" /></svg>
             <template v-else>{{ initials(currentName) }}</template>
           </span>
@@ -197,10 +197,10 @@ onMounted(() => {
               class="min-w-0 max-w-[75%] rounded-card px-3 py-2 shadow-card [overflow-wrap:anywhere]"
               :class="m.kind === 'alert' ? 'border border-danger-border bg-danger-bg text-danger-text' : m.sender_id === me ? 'bg-brand text-brand-on' : 'border border-line bg-surface text-ink-900'"
             >
-              <p v-if="m.sender_id !== me && selected === 'team'" class="mb-0.5 text-[11px] font-semibold" :class="m.kind === 'alert' ? '' : 'text-brand-text'">{{ chat.memberName(m.sender_id) }}</p>
-              <p v-if="m.kind === 'alert'" class="text-[11px] font-[640] uppercase tracking-[.07em]">{{ t('Help needed', 'Piden ayuda') }}</p>
+              <p v-if="m.sender_id !== me && selected === 'team'" class="mb-0.5 text-[11px] font-normal" :class="m.kind === 'alert' ? '' : 'text-brand-text'">{{ chat.memberName(m.sender_id) }}</p>
+              <p v-if="m.kind === 'alert'" class="text-[11px] font-medium uppercase tracking-[.07em]">{{ t('Help needed', 'Piden ayuda') }}</p>
               <p class="whitespace-pre-wrap text-[14px] leading-snug">{{ m.body }}</p>
-              <p class="mt-0.5 text-right font-mono text-[11px] opacity-75">
+              <p class="mt-0.5 text-right tabular-nums text-[11px] opacity-75">
                 {{ when(m.created_at) }}
                 <template v-if="m.kind === 'alert' && m.acknowledged_at"> · {{ t(`${chat.memberName(m.acknowledged_by)} answered`, `${chat.memberName(m.acknowledged_by)} respondió`) }}</template>
               </p>

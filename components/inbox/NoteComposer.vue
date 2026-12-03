@@ -46,7 +46,7 @@ const tall = computed(() => (props.size === 'lg' ? 'min-h-11' : 'min-h-9 touch:m
 
 <template>
   <div class="relative rounded-ctl border border-warning-border bg-warning-bg p-2" data-cy="note-composer">
-    <p class="mb-1.5 flex items-center gap-1.5 px-1 text-[12px] font-semibold text-warning-text">
+    <p class="mb-1.5 flex items-center gap-1.5 px-1 text-[12px] font-normal text-warning-text">
       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 018 0v4" /></svg>
       {{ t('Internal note. Only the team sees it. Type @ to mention someone.', 'Nota interna. Solo la ve el equipo. Escribe @ para mencionar a alguien.') }}
     </p>
@@ -70,7 +70,7 @@ const tall = computed(() => (props.size === 'lg' ? 'min-h-11' : 'min-h-9 touch:m
         @keydown.esc="query ? (query = null) : emit('cancel')"
       />
       <div class="flex shrink-0 flex-col gap-1.5">
-        <button type="button" class="h-9 rounded-ctl bg-warning-text px-3 text-[13.5px] font-bold text-surface disabled:opacity-50" :class="size === 'lg' ? 'h-11' : 'touch:h-11'" :disabled="saving || !text.trim()" data-cy="note-save" @click="save">
+        <button type="button" class="h-9 rounded-ctl bg-warning-text px-3 text-[13.5px] font-semibold text-surface disabled:opacity-50" :class="size === 'lg' ? 'h-11' : 'touch:h-11'" :disabled="saving || !text.trim()" data-cy="note-save" @click="save">
           {{ saving ? '…' : t('Save note', 'Guardar nota') }}
         </button>
         <button type="button" class="text-[12px] text-ink-muted" @click="emit('cancel')">{{ t('Cancel', 'Cancelar') }}</button>

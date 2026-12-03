@@ -48,7 +48,7 @@ const clinicsFree = computed(() => (props.clinicAllowance === null ? null : prop
     <div class="mt-4 flex flex-col gap-4 border-t border-line-divider pt-4 lg:flex-row lg:gap-[18px]">
       <!-- Practitioner seats -->
       <div class="flex-1 basis-0">
-        <p class="text-[12.5px] font-semibold text-ink-muted">{{ t('Practitioner seats', 'Plazas de profesional') }}</p>
+        <p class="text-[12.5px] font-normal text-ink-muted">{{ t('Practitioner seats', 'Plazas de profesional') }}</p>
         <p class="mt-2 text-[16px] font-semibold text-ink-900">
           <template v-if="seatAllowance === null">
             {{ t(`${practitionerCount} practitioners`, `${practitionerCount} profesionales`) }}
@@ -81,7 +81,7 @@ const clinicsFree = computed(() => (props.clinicAllowance === null ? null : prop
 
       <!-- Clinics -->
       <div class="flex-1 basis-0 border-t border-line-divider pt-4 lg:border-l lg:border-t-0 lg:pl-[18px] lg:pt-0">
-        <p class="text-[12.5px] font-semibold text-ink-muted">{{ t('Clinics', 'Clínicas') }}</p>
+        <p class="text-[12.5px] font-normal text-ink-muted">{{ t('Clinics', 'Clínicas') }}</p>
         <p class="mt-2 text-[16px] font-semibold text-ink-900">
           <template v-if="clinicAllowance === null">{{ clinicCount }}</template>
           <template v-else>{{ clinicCount }} {{ t('of', 'de') }} {{ clinicAllowance }}</template>

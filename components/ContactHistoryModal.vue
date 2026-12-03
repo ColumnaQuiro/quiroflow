@@ -65,7 +65,7 @@ function fullDate(iso: string) {
         <p v-else-if="rows.length === 0" class="p-6 text-center text-[13px] text-ink-faint">{{ t('No contact history yet.', 'Aún no hay historial de contacto.') }}</p>
         <ul v-else class="divide-y divide-line-row">
           <li v-for="row in rows" :key="row.id" class="px-4 py-2.5">
-            <p class="text-[13px] font-medium text-ink-700">{{ label(row) }}</p>
+            <p class="text-[13px] font-normal text-ink-700">{{ label(row) }}</p>
             <p v-if="row.note" class="mt-0.5 whitespace-pre-line break-words text-[12px] text-ink-muted2">{{ row.note }}</p>
             <p class="mt-0.5 text-[11.5px] text-ink-faint">{{ fullDate(row.created_at) }}</p>
           </li>

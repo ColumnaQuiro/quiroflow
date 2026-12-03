@@ -381,39 +381,39 @@ const row = 'flex justify-between gap-3 border-b border-line-row py-2 text-[13.5
           type="button"
           role="tab"
           :aria-selected="step === v"
-          class="h-9 rounded-pill border px-3.5 text-[13px] font-semibold touch:h-11"
+          class="h-9 rounded-ctl border px-3.5 text-[13px] font-normal touch:h-11"
           :class="step === v ? 'border-brand bg-brand-tint text-brand-text' : shots[v] ? 'border-success-border bg-success-bg text-success-text' : 'border-line-control bg-surface text-ink-700'"
           :data-cy="`posture-step-${v}`"
           @click="step = v"
         >
           {{ shots[v] ? '✓ ' : '' }}{{ label(v) }}{{ optional(v) ? t(' (optional)', ' (opcional)') : '' }}
         </button>
-        <button type="button" role="tab" :aria-selected="step === 'result'" :disabled="!canFinish" class="h-9 rounded-pill border border-line-control bg-surface px-3.5 text-[13px] font-semibold text-ink-700 disabled:opacity-50 touch:h-11" data-cy="posture-step-result" @click="step = 'result'">{{ t('Result', 'Resultado') }}</button>
+        <button type="button" role="tab" :aria-selected="step === 'result'" :disabled="!canFinish" class="h-9 rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] font-normal text-ink-700 disabled:opacity-50 touch:h-11" data-cy="posture-step-result" @click="step = 'result'">{{ t('Result', 'Resultado') }}</button>
         <span class="flex-1" />
-        <label v-if="isSquat" class="flex items-center gap-2 text-[13px] font-semibold text-ink-700">
+        <label v-if="isSquat" class="flex items-center gap-2 text-[13px] font-normal text-ink-700">
           {{ t('Photos', 'Fotos') }}
           <select v-model="angles" class="h-9 rounded-ctl border border-line-control bg-surface px-2 text-[13px] touch:h-11" data-cy="squat-angles">
             <option v-for="(l, k) in SQUAT_ANGLE_LABELS" :key="k" :value="k">{{ t(l.en, l.es) }}</option>
           </select>
         </label>
-        <label class="flex items-center gap-2 text-[13px] font-semibold text-ink-700">
+        <label class="flex items-center gap-2 text-[13px] font-normal text-ink-700">
           {{ t('Height', 'Altura') }}
-          <input v-model.number="height" type="number" min="50" max="250" class="h-9 w-[84px] rounded-ctl border border-line-control bg-surface px-2.5 font-mono text-[14px] touch:h-11" :class="heightOk ? '' : 'border-warning-border'" data-cy="posture-height" />
+          <input v-model.number="height" type="number" min="50" max="250" class="h-9 w-[84px] rounded-ctl border border-line-control bg-surface px-2.5 tabular-nums text-[14px] touch:h-11" :class="heightOk ? '' : 'border-warning-border'" data-cy="posture-height" />
           cm
         </label>
       </div>
       <p v-if="!isSquat" class="text-[12.5px] text-ink-muted" data-cy="posture-views-hint">{{ t('Any one photo is enough. The side gives the head and the vertical; the front or the back gives tilts, shifts and knees (the Q-angle only from the front). The alignment index needs both.', 'Basta con una foto. La de lado da la cabeza y la vertical; la de frente o espalda, inclinaciones, desplazamientos y rodillas (el ángulo Q, solo la de frente). El índice de alineación necesita las dos.') }}</p>
       <p v-if="!heightOk" class="text-[12.5px] text-warning-text">{{ t("The patient's height turns pixels into centimetres.", 'La altura del paciente es lo que pasa los píxeles a centímetros.') }}</p>
       <div v-if="!isSquat" class="flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px] text-ink-700" data-cy="posture-scale">
-        <span class="font-semibold">{{ t('Scales (optional)', 'Básculas (opcional)') }}</span>
+        <span class="font-normal">{{ t('Scales (optional)', 'Básculas (opcional)') }}</span>
         <label class="flex items-center gap-1.5">
           {{ t('Left foot', 'Pie izq.') }}
-          <input v-model.number="scaleLeft" type="number" inputmode="decimal" min="0" max="300" step="0.1" class="h-9 w-[84px] rounded-ctl border border-line-control bg-surface px-2.5 font-mono text-[14px] touch:h-11" :class="scaleOk ? '' : 'border-warning-border'" data-cy="posture-scale-left" />
+          <input v-model.number="scaleLeft" type="number" inputmode="decimal" min="0" max="300" step="0.1" class="h-9 w-[84px] rounded-ctl border border-line-control bg-surface px-2.5 tabular-nums text-[14px] touch:h-11" :class="scaleOk ? '' : 'border-warning-border'" data-cy="posture-scale-left" />
           kg
         </label>
         <label class="flex items-center gap-1.5">
           {{ t('Right foot', 'Pie der.') }}
-          <input v-model.number="scaleRight" type="number" inputmode="decimal" min="0" max="300" step="0.1" class="h-9 w-[84px] rounded-ctl border border-line-control bg-surface px-2.5 font-mono text-[14px] touch:h-11" :class="scaleOk ? '' : 'border-warning-border'" data-cy="posture-scale-right" />
+          <input v-model.number="scaleRight" type="number" inputmode="decimal" min="0" max="300" step="0.1" class="h-9 w-[84px] rounded-ctl border border-line-control bg-surface px-2.5 tabular-nums text-[14px] touch:h-11" :class="scaleOk ? '' : 'border-warning-border'" data-cy="posture-scale-right" />
           kg
         </label>
       </div>
@@ -437,8 +437,8 @@ const row = 'flex justify-between gap-3 border-b border-line-row py-2 text-[13.5
             <li>{{ t('The camera stays in the same place for the standing and the bottom photo, at hip height: the standing one is what scales the other.', 'La cámara no se mueve entre la foto de pie y la de abajo, a la altura de la cadera: la de pie es la que da la escala a la otra.') }}</li>
           </ul>
           <div v-if="touch" class="flex flex-col items-center gap-1.5" data-cy="posture-level">
-            <button v-if="!level.active.value" type="button" class="inline-flex h-11 items-center rounded-ctl border border-line-control px-3.5 text-[13px] font-semibold text-ink-700" data-cy="posture-level-start" @click="level.start()">{{ t('Check the camera is level', 'Comprobar el nivel de la cámara') }}</button>
-            <p v-else-if="levelState" class="rounded-pill px-3 py-1.5 text-[13px] font-semibold" :class="levelState.straight ? 'bg-success-bg text-success-text' : levelState.off ? 'bg-warning-bg text-warning-text' : 'bg-surface-subtle text-ink-700'" data-cy="posture-level-reading">
+            <button v-if="!level.active.value" type="button" class="inline-flex h-11 items-center rounded-ctl border border-line-control px-3.5 text-[13px] font-normal text-ink-700" data-cy="posture-level-start" @click="level.start()">{{ t('Check the camera is level', 'Comprobar el nivel de la cámara') }}</button>
+            <p v-else-if="levelState" class="rounded-ctl px-3 py-1.5 text-[13px] font-normal" :class="levelState.straight ? 'bg-success-bg text-success-text' : levelState.off ? 'bg-warning-bg text-warning-text' : 'bg-surface-subtle text-ink-700'" data-cy="posture-level-reading">
               {{ levelState.straight ? t('Camera straight', 'Cámara recta') : t(`Camera turned ${levelState.turned}°`, `Cámara girada ${levelState.turned}°`) }}<template v-if="levelState.leaning"> · {{ t(`leaning ${levelState.lean}°`, `inclinada ${levelState.lean}°`) }}</template>
             </p>
             <p v-else class="text-[12.5px] text-ink-muted">{{ level.denied.value ? t('The level needs motion access, which was not allowed.', 'El nivel necesita acceso al movimiento, y no se ha permitido.') : t('Waiting for the level… hold the device upright.', 'Esperando al nivel… pon el dispositivo en vertical.') }}</p>
@@ -449,8 +449,8 @@ const row = 'flex justify-between gap-3 border-b border-line-row py-2 text-[13.5
             <UiBtn v-if="touch" variant="primary" data-cy="posture-camera" @click="openCamera">{{ t('Take photo', 'Hacer foto') }}</UiBtn>
             <UiBtn :variant="touch ? undefined : 'primary'" data-cy="posture-take" @click="openGallery">{{ touch ? t('Choose from gallery', 'Elegir de la galería') : t('Choose photo', 'Elegir foto') }}</UiBtn>
           </div>
-          <button v-if="canSkipView" type="button" class="text-[13px] font-semibold text-ink-muted" data-cy="posture-skip-view" @click="step = next">{{ t('Skip this view', 'Saltar esta vista') }}</button>
-          <button v-if="!isSquat && canFinish" type="button" class="text-[13px] font-semibold text-ink-muted" data-cy="posture-skip" @click="step = 'result'">{{ t('Skip to the result', 'Saltar al resultado') }}</button>
+          <button v-if="canSkipView" type="button" class="text-[13px] font-normal text-ink-muted" data-cy="posture-skip-view" @click="step = next">{{ t('Skip this view', 'Saltar esta vista') }}</button>
+          <button v-if="!isSquat && canFinish" type="button" class="text-[13px] font-normal text-ink-muted" data-cy="posture-skip" @click="step = 'result'">{{ t('Skip to the result', 'Saltar al resultado') }}</button>
           <p v-else-if="!isSquat && step === 'left' && heightOk" class="text-[12.5px] text-warning-text" data-cy="posture-missing">{{ t('The result needs at least one photo.', 'Para ver el resultado hace falta al menos una foto.') }}</p>
         </div>
         <div v-else class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_330px]">
@@ -460,17 +460,17 @@ const row = 'flex justify-between gap-3 border-b border-line-row py-2 text-[13.5
               {{ current.found ? t('Drag a point to correct it. The blue line is the vertical from the ankle.', 'Arrastra un punto para corregirlo. La línea azul es la vertical desde el tobillo.') : t('No one found automatically: drag each point onto the body.', 'No se ha encontrado a nadie automáticamente: arrastra cada punto a su sitio.') }}
             </p>
             <div class="mx-auto mt-2 flex w-fit flex-wrap items-center justify-center gap-x-4 gap-y-1.5">
-              <label v-if="current.cutout" class="flex cursor-pointer items-center gap-2 text-[13px] font-semibold text-ink-700">
+              <label v-if="current.cutout" class="flex cursor-pointer items-center gap-2 text-[13px] font-normal text-ink-700">
                 <input v-model="current.white" type="checkbox" class="size-4 accent-brand" data-cy="posture-white" />
                 {{ t('White background', 'Fondo blanco') }}
               </label>
-              <label class="flex cursor-pointer items-center gap-2 text-[13px] font-semibold text-ink-700">
+              <label class="flex cursor-pointer items-center gap-2 text-[13px] font-normal text-ink-700">
                 <input v-model="showValues" type="checkbox" class="size-4 accent-brand" data-cy="posture-values" />
                 {{ t('Values on the photo', 'Valores en la foto') }}
               </label>
               <template v-if="step === 'front'">
-                <button v-if="!hasQAngle(current.points)" type="button" class="h-9 text-[13px] font-semibold text-brand-text touch:h-11" data-cy="posture-q-add" @click="addQAngle">{{ t('+ Q-angle', '+ Ángulo Q') }}</button>
-                <button v-else type="button" class="h-9 text-[13px] font-semibold text-ink-muted touch:h-11" data-cy="posture-q-remove" @click="removeQAngle">{{ t('Remove Q-angle', 'Quitar ángulo Q') }}</button>
+                <button v-if="!hasQAngle(current.points)" type="button" class="h-9 text-[13px] font-normal text-brand-text touch:h-11" data-cy="posture-q-add" @click="addQAngle">{{ t('+ Q-angle', '+ Ángulo Q') }}</button>
+                <button v-else type="button" class="h-9 text-[13px] font-normal text-ink-muted touch:h-11" data-cy="posture-q-remove" @click="removeQAngle">{{ t('Remove Q-angle', 'Quitar ángulo Q') }}</button>
               </template>
             </div>
             <p v-if="!current.cutout && current.noCutout && current.noCutout !== 'no-person'" class="mt-2 text-center text-[12.5px] text-ink-muted" data-cy="posture-no-cutout" :data-reason="current.noCutout">
@@ -478,9 +478,9 @@ const row = 'flex justify-between gap-3 border-b border-line-row py-2 text-[13.5
             </p>
             <p v-if="step === 'front' && hasQAngle(current.points)" class="mt-1 text-center text-[12.5px] text-ink-muted">{{ t('Drag the new points onto the iliac spine, the middle of the kneecap and the tibial tuberosity of each leg (green line).', 'Arrastra los puntos nuevos a la espina ilíaca, el centro de la rótula y la tuberosidad tibial de cada pierna (línea verde).') }}</p>
             <div class="mt-3 rounded-ctl border border-line bg-surface px-3 py-2.5" data-cy="posture-tilt">
-              <label class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] font-semibold text-ink-700">
+              <label class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] font-normal text-ink-700">
                 <span>{{ t('Camera tilt', 'Inclinación de la cámara') }}</span>
-                <span class="font-mono" data-cy="posture-tilt-value">{{ current.tilt.toLocaleString('es-ES') }}°</span>
+                <span class="tabular-nums" data-cy="posture-tilt-value">{{ current.tilt.toLocaleString('es-ES') }}°</span>
                 <span v-if="current.tiltFrom === 'sensor'" class="text-[12px] font-normal text-ink-muted">{{ t("from the device's level", 'del nivel del dispositivo') }}</span>
                 <input type="range" min="-10" max="10" step="0.5" :value="current.tilt" class="min-w-[160px] flex-1 accent-brand" :aria-label="t('Camera tilt in degrees', 'Inclinación de la cámara en grados')" data-cy="posture-tilt-range" @input="setTilt(Number(($event.target as HTMLInputElement).value))" />
               </label>
@@ -488,50 +488,50 @@ const row = 'flex justify-between gap-3 border-b border-line-row py-2 text-[13.5
             </div>
           </div>
           <aside class="flex flex-col gap-1.5 rounded-card border border-line bg-surface p-4" data-cy="posture-live">
-            <p class="text-[11px] font-[640] uppercase tracking-[.05em] text-ink-muted">{{ label(step) }} · {{ t('live', 'al momento') }}</p>
+            <p class="text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ label(step) }} · {{ t('live', 'al momento') }}</p>
             <template v-if="sideLive">
-              <div :class="row"><span>{{ t('Ear ahead of the vertical', 'Oreja por delante de la vertical') }}</span><span class="font-mono" data-cy="posture-live-ear">{{ fmt(sideLive.earForward, 'cm') }}</span></div>
-              <div :class="row"><span>{{ t('Shoulder', 'Hombro') }}</span><span class="font-mono">{{ fmt(sideLive.shoulderForward, 'cm') }}</span></div>
-              <div :class="row"><span>{{ t('Hip', 'Cadera') }}</span><span class="font-mono">{{ fmt(sideLive.hipForward, 'cm') }}</span></div>
-              <div :class="row"><span>{{ t('Knee', 'Rodilla') }}</span><span class="font-mono">{{ fmt(sideLive.kneeForward, 'cm') }}</span></div>
-              <div :class="row"><span>{{ t('Ear–shoulder angle', 'Ángulo oreja–hombro') }}</span><span class="font-mono" data-cy="posture-live-angle">{{ fmt(sideLive.headAngle, '°') }}</span></div>
-              <div :class="row"><span>{{ t('Height the posture takes', 'Altura que resta la postura') }}</span><span class="font-mono" data-cy="posture-live-height-loss">{{ fmt(sideLive.heightLoss, 'cm') }}</span></div>
+              <div :class="row"><span>{{ t('Ear ahead of the vertical', 'Oreja por delante de la vertical') }}</span><span class="tabular-nums" data-cy="posture-live-ear">{{ fmt(sideLive.earForward, 'cm') }}</span></div>
+              <div :class="row"><span>{{ t('Shoulder', 'Hombro') }}</span><span class="tabular-nums">{{ fmt(sideLive.shoulderForward, 'cm') }}</span></div>
+              <div :class="row"><span>{{ t('Hip', 'Cadera') }}</span><span class="tabular-nums">{{ fmt(sideLive.hipForward, 'cm') }}</span></div>
+              <div :class="row"><span>{{ t('Knee', 'Rodilla') }}</span><span class="tabular-nums">{{ fmt(sideLive.kneeForward, 'cm') }}</span></div>
+              <div :class="row"><span>{{ t('Ear–shoulder angle', 'Ángulo oreja–hombro') }}</span><span class="tabular-nums" data-cy="posture-live-angle">{{ fmt(sideLive.headAngle, '°') }}</span></div>
+              <div :class="row"><span>{{ t('Height the posture takes', 'Altura que resta la postura') }}</span><span class="tabular-nums" data-cy="posture-live-height-loss">{{ fmt(sideLive.heightLoss, 'cm') }}</span></div>
               <div class="mt-2 rounded-ctl bg-warning-bg p-3">
-                <p class="text-[11px] font-[640] uppercase tracking-[.05em] text-warning-text">{{ t('Effective head weight', 'Peso efectivo de la cabeza') }}</p>
-                <p class="mt-1 font-mono text-[24px] font-semibold text-ink-900" data-cy="posture-live-weight">{{ fmt(sideLive.headWeight, 'kg') }}</p>
+                <p class="text-[11px] font-medium uppercase tracking-[.05em] text-warning-text">{{ t('Effective head weight', 'Peso efectivo de la cabeza') }}</p>
+                <p class="mt-1 tabular-nums text-[24px] font-semibold text-ink-900" data-cy="posture-live-weight">{{ fmt(sideLive.headWeight, 'kg') }}</p>
                 <p class="text-[12px] text-ink-muted" data-cy="posture-live-neck-load">{{ t(`Estimated from the angle · upright ≈ 5 kg · ${fmt(sideLive.neckLoad, 'kg')} more on the neck`, `Estimado por el ángulo · erguida ≈ 5 kg · ${fmt(sideLive.neckLoad, 'kg')} más sobre el cuello`) }}</p>
               </div>
             </template>
             <template v-else-if="frontLive">
-              <div :class="row"><span>{{ t('Head tilt', 'Inclinación de la cabeza') }}</span><span class="font-mono">{{ fmt(frontLive.headTilt, '°') }}</span></div>
-              <div :class="row"><span>{{ t('Shoulders', 'Hombros') }}</span><span class="font-mono" data-cy="posture-live-shoulders">{{ fmt(frontLive.shoulderTilt, '°') }}</span></div>
-              <div :class="row"><span>{{ t('Pelvis', 'Pelvis') }}</span><span class="font-mono">{{ fmt(frontLive.hipTilt, '°') }}</span></div>
-              <div :class="row"><span>{{ t('Head off centre', 'Cabeza desplazada') }}</span><span class="font-mono">{{ fmt(frontLive.headShift, 'cm') }}</span></div>
-              <div :class="row"><span>{{ t('Shoulders off centre', 'Hombros desplazados') }}</span><span class="font-mono">{{ fmt(frontLive.shoulderShift, 'cm') }}</span></div>
-              <div :class="row"><span>{{ t('Pelvis off centre', 'Pelvis desplazada') }}</span><span class="font-mono">{{ fmt(frontLive.hipShift, 'cm') }}</span></div>
-              <div :class="row"><span>{{ t('Knees (R / L)', 'Rodillas (D / I)') }}</span><span class="font-mono" data-cy="posture-live-knees">{{ fmt(frontLive.kneeAngleR, '°') }} / {{ fmt(frontLive.kneeAngleL, '°') }}</span></div>
-              <div v-if="frontLive.qAngleR !== undefined" :class="row"><span>{{ t('Q-angle (R / L)', 'Ángulo Q (D / I)') }}</span><span class="font-mono" data-cy="posture-live-q">{{ fmt(frontLive.qAngleR, '°') }} / {{ fmt(frontLive.qAngleL, '°') }}</span></div>
+              <div :class="row"><span>{{ t('Head tilt', 'Inclinación de la cabeza') }}</span><span class="tabular-nums">{{ fmt(frontLive.headTilt, '°') }}</span></div>
+              <div :class="row"><span>{{ t('Shoulders', 'Hombros') }}</span><span class="tabular-nums" data-cy="posture-live-shoulders">{{ fmt(frontLive.shoulderTilt, '°') }}</span></div>
+              <div :class="row"><span>{{ t('Pelvis', 'Pelvis') }}</span><span class="tabular-nums">{{ fmt(frontLive.hipTilt, '°') }}</span></div>
+              <div :class="row"><span>{{ t('Head off centre', 'Cabeza desplazada') }}</span><span class="tabular-nums">{{ fmt(frontLive.headShift, 'cm') }}</span></div>
+              <div :class="row"><span>{{ t('Shoulders off centre', 'Hombros desplazados') }}</span><span class="tabular-nums">{{ fmt(frontLive.shoulderShift, 'cm') }}</span></div>
+              <div :class="row"><span>{{ t('Pelvis off centre', 'Pelvis desplazada') }}</span><span class="tabular-nums">{{ fmt(frontLive.hipShift, 'cm') }}</span></div>
+              <div :class="row"><span>{{ t('Knees (R / L)', 'Rodillas (D / I)') }}</span><span class="tabular-nums" data-cy="posture-live-knees">{{ fmt(frontLive.kneeAngleR, '°') }} / {{ fmt(frontLive.kneeAngleL, '°') }}</span></div>
+              <div v-if="frontLive.qAngleR !== undefined" :class="row"><span>{{ t('Q-angle (R / L)', 'Ángulo Q (D / I)') }}</span><span class="tabular-nums" data-cy="posture-live-q">{{ fmt(frontLive.qAngleR, '°') }} / {{ fmt(frontLive.qAngleL, '°') }}</span></div>
               <p class="text-[12px] text-ink-muted">{{ t("Tilt: + means the patient's right side is lower. Off centre: + is towards their right. Knees: + is inward.", 'Inclinación: + es el lado derecho del paciente más bajo. Desplazado: + hacia su derecha. Rodillas: + hacia dentro.') }}</p>
             </template>
             <template v-else-if="squatFrontLive">
-              <div :class="row"><span>{{ t('Right knee inward', 'Rodilla derecha hacia dentro') }}</span><span class="font-mono" data-cy="squat-live-knee-r">{{ fmt(squatFrontLive.kneeInR, '°') }}</span></div>
-              <div :class="row"><span>{{ t('Left knee inward', 'Rodilla izquierda hacia dentro') }}</span><span class="font-mono" data-cy="squat-live-knee-l">{{ fmt(squatFrontLive.kneeInL, '°') }}</span></div>
-              <div :class="row"><span>{{ t('Pelvis tilted', 'Pelvis inclinada') }}</span><span class="font-mono">{{ fmt(squatFrontLive.pelvisTilt, '°') }}</span></div>
-              <div :class="row"><span>{{ t('Pelvis off centre', 'Desplazamiento lateral') }}</span><span class="font-mono" data-cy="squat-live-shift">{{ fmt(squatFrontLive.shiftCm, 'cm') }}</span></div>
-              <div :class="row"><span>{{ t('Shoulders', 'Hombros') }}</span><span class="font-mono">{{ fmt(squatFrontLive.shoulderTilt, '°') }}</span></div>
-              <div :class="row"><span>{{ t('Knees ÷ ankles width', 'Rodillas ÷ tobillos (anchura)') }}</span><span class="font-mono">{{ fmt(squatFrontLive.kneeWidth, '') }}</span></div>
-              <div :class="row"><span>{{ t('Weight over the right foot', 'Peso sobre el pie derecho') }}</span><span class="font-mono">{{ fmt(squatFrontLive.rightShare, '%') }}</span></div>
+              <div :class="row"><span>{{ t('Right knee inward', 'Rodilla derecha hacia dentro') }}</span><span class="tabular-nums" data-cy="squat-live-knee-r">{{ fmt(squatFrontLive.kneeInR, '°') }}</span></div>
+              <div :class="row"><span>{{ t('Left knee inward', 'Rodilla izquierda hacia dentro') }}</span><span class="tabular-nums" data-cy="squat-live-knee-l">{{ fmt(squatFrontLive.kneeInL, '°') }}</span></div>
+              <div :class="row"><span>{{ t('Pelvis tilted', 'Pelvis inclinada') }}</span><span class="tabular-nums">{{ fmt(squatFrontLive.pelvisTilt, '°') }}</span></div>
+              <div :class="row"><span>{{ t('Pelvis off centre', 'Desplazamiento lateral') }}</span><span class="tabular-nums" data-cy="squat-live-shift">{{ fmt(squatFrontLive.shiftCm, 'cm') }}</span></div>
+              <div :class="row"><span>{{ t('Shoulders', 'Hombros') }}</span><span class="tabular-nums">{{ fmt(squatFrontLive.shoulderTilt, '°') }}</span></div>
+              <div :class="row"><span>{{ t('Knees ÷ ankles width', 'Rodillas ÷ tobillos (anchura)') }}</span><span class="tabular-nums">{{ fmt(squatFrontLive.kneeWidth, '') }}</span></div>
+              <div :class="row"><span>{{ t('Weight over the right foot', 'Peso sobre el pie derecho') }}</span><span class="tabular-nums">{{ fmt(squatFrontLive.rightShare, '%') }}</span></div>
               <p class="text-[12px] text-ink-muted">{{ t('Knees: + is inward, off the hip–ankle line. Pelvis: + is the right side lower, or shifted to the right. Centimetres need the standing photo.', 'Rodillas: + hacia dentro, respecto a la línea cadera–tobillo. Pelvis: + es el lado derecho más bajo, o desplazada a la derecha. Los centímetros necesitan la foto de pie.') }}</p>
             </template>
             <template v-else-if="squatSideLive">
-              <div :class="row"><span>{{ t('Knee angle', 'Ángulo de rodilla') }}</span><span class="font-mono" data-cy="squat-live-knee-angle">{{ fmt(squatSideLive.kneeAngle, '°') }}</span></div>
-              <div :class="row"><span>{{ t('Hip angle', 'Ángulo de cadera') }}</span><span class="font-mono">{{ fmt(squatSideLive.hipAngle, '°') }}</span></div>
-              <div :class="row"><span>{{ t('Trunk lean', 'Inclinación del tronco') }}</span><span class="font-mono" data-cy="squat-live-trunk">{{ fmt(squatSideLive.trunkLean, '°') }}</span></div>
-              <div :class="row"><span>{{ t('Shin lean', 'Inclinación de la tibia') }}</span><span class="font-mono">{{ fmt(squatSideLive.tibiaLean, '°') }}</span></div>
-              <div :class="row"><span>{{ t('Trunk against shin', 'Tronco frente a tibia') }}</span><span class="font-mono">{{ fmt(squatSideLive.trunkVsTibia, '°') }}</span></div>
-              <div :class="row"><span>{{ t('Hip below the knee', 'Cadera por debajo de la rodilla') }}</span><span class="font-mono">{{ squatSideLive.hipBelowKnee ? t('yes', 'sí') : t('no', 'no') }}</span></div>
-              <div :class="row"><span>{{ t('Heel lift', 'Talón levantado') }}</span><span class="font-mono">{{ fmt(squatSideLive.heelLift, 'cm') }}</span></div>
-              <div :class="row"><span>{{ t('Knee ahead of the toes', 'Rodilla por delante de la punta del pie') }}</span><span class="font-mono">{{ fmt(squatSideLive.kneePastToe, 'cm') }}</span></div>
+              <div :class="row"><span>{{ t('Knee angle', 'Ángulo de rodilla') }}</span><span class="tabular-nums" data-cy="squat-live-knee-angle">{{ fmt(squatSideLive.kneeAngle, '°') }}</span></div>
+              <div :class="row"><span>{{ t('Hip angle', 'Ángulo de cadera') }}</span><span class="tabular-nums">{{ fmt(squatSideLive.hipAngle, '°') }}</span></div>
+              <div :class="row"><span>{{ t('Trunk lean', 'Inclinación del tronco') }}</span><span class="tabular-nums" data-cy="squat-live-trunk">{{ fmt(squatSideLive.trunkLean, '°') }}</span></div>
+              <div :class="row"><span>{{ t('Shin lean', 'Inclinación de la tibia') }}</span><span class="tabular-nums">{{ fmt(squatSideLive.tibiaLean, '°') }}</span></div>
+              <div :class="row"><span>{{ t('Trunk against shin', 'Tronco frente a tibia') }}</span><span class="tabular-nums">{{ fmt(squatSideLive.trunkVsTibia, '°') }}</span></div>
+              <div :class="row"><span>{{ t('Hip below the knee', 'Cadera por debajo de la rodilla') }}</span><span class="tabular-nums">{{ squatSideLive.hipBelowKnee ? t('yes', 'sí') : t('no', 'no') }}</span></div>
+              <div :class="row"><span>{{ t('Heel lift', 'Talón levantado') }}</span><span class="tabular-nums">{{ fmt(squatSideLive.heelLift, 'cm') }}</span></div>
+              <div :class="row"><span>{{ t('Knee ahead of the toes', 'Rodilla por delante de la punta del pie') }}</span><span class="tabular-nums">{{ fmt(squatSideLive.kneePastToe, 'cm') }}</span></div>
               <p class="text-[12px] text-ink-muted">{{ t('Knee angle: 180° is straight; the smaller, the deeper. Leans are from vertical, forward.', 'Ángulo de rodilla: 180° es recta; cuanto más pequeño, más profunda. Las inclinaciones son desde la vertical, hacia delante.') }}</p>
             </template>
             <p v-else class="text-[13px] text-ink-muted">{{ t('Enter the height to see measurements.', 'Pon la altura para ver las medidas.') }}</p>
@@ -540,7 +540,7 @@ const row = 'flex justify-between gap-3 border-b border-line-row py-2 text-[13.5
               <UiBtn v-if="touch" class="flex-1" :disabled="busy" data-cy="posture-regallery" @click="openGallery">{{ t('Gallery', 'Galería') }}</UiBtn>
               <UiBtn class="flex-1" variant="primary" :disabled="next === 'result' && !canFinish" data-cy="posture-next" @click="step = next">{{ next === 'result' ? t('See result', 'Ver resultado') : t(`Next: ${label(next).toLowerCase()}`, `Siguiente: ${label(next).toLowerCase()}`) }}</UiBtn>
             </div>
-            <button v-if="!isSquat && canFinish && next !== 'result'" type="button" class="text-[12.5px] font-semibold text-ink-muted" data-cy="posture-skip" @click="step = 'result'">{{ t('Skip to the result', 'Saltar al resultado') }}</button>
+            <button v-if="!isSquat && canFinish && next !== 'result'" type="button" class="text-[12.5px] font-normal text-ink-muted" data-cy="posture-skip" @click="step = 'result'">{{ t('Skip to the result', 'Saltar al resultado') }}</button>
           </aside>
         </div>
       </template>
@@ -549,12 +549,12 @@ const row = 'flex justify-between gap-3 border-b border-line-row py-2 text-[13.5
         <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
           <div v-for="v in taken" :key="v" class="flex flex-col gap-1">
             <PostureOverlay :src="shown(shots[v]!).url" :width="shots[v]!.width" :height="shots[v]!.height" :view="v" :points="shots[v]!.points" :tilt="shots[v]!.tilt || null" :labels="false" />
-            <span class="text-center text-[12.5px] font-semibold text-ink-700">{{ label(v) }}</span>
+            <span class="text-center text-[12.5px] font-normal text-ink-700">{{ label(v) }}</span>
           </div>
           <!-- A plane left out: said, not just absent. -->
           <div v-for="p in missing" :key="p" class="flex flex-col gap-1" :data-cy="`posture-view-missing-${p}`">
             <div class="flex aspect-[3/5] items-center justify-center rounded-ctl border border-dashed border-line-control bg-surface-subtle px-3 text-center text-[12.5px] text-ink-muted">{{ t('Not taken', 'No tomada') }}</div>
-            <span class="text-center text-[12.5px] font-semibold text-ink-muted">{{ planeLabel(p) }}</span>
+            <span class="text-center text-[12.5px] font-normal text-ink-muted">{{ planeLabel(p) }}</span>
           </div>
         </div>
         <ul v-if="!isSquat && (missing.length || (!shots.front && shots.back))" class="flex list-disc flex-col gap-1 pl-5 text-[12.5px] text-ink-muted" data-cy="posture-unavailable">
@@ -563,7 +563,7 @@ const row = 'flex justify-between gap-3 border-b border-line-row py-2 text-[13.5
           <li v-if="missing.length" data-cy="posture-no-index-note">{{ t('The alignment index needs a side photo and a front or back one.', 'El índice de alineación necesita una foto de lado y una de frente o de espalda.') }}</li>
           <li v-if="!shots.front && shots.back" data-cy="posture-no-front-note">{{ t('No front photo: the frontal measurements come from the back, and there is no Q-angle.', 'Sin foto de frente: las medidas frontales salen de la espalda y no hay ángulo Q.') }}</li>
         </ul>
-        <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+        <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
           {{ t('Notes (optional)', 'Notas (opcional)') }}
           <textarea v-model="notes" rows="2" class="rounded-ctl border border-line-control bg-surface px-3 py-2 text-[14px] font-normal" data-cy="posture-notes" />
         </label>

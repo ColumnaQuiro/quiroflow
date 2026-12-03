@@ -4,7 +4,7 @@ defineProps<{ title: string; lead?: string }>()
 
 <template>
   <article class="max-w-[740px]">
-    <h1 class="text-[26px] font-[620] tracking-tightTitle text-ink-900">{{ title }}</h1>
+    <h1 class="text-[26px] font-semibold tracking-tightTitle text-ink-900">{{ title }}</h1>
     <p v-if="lead" class="mt-2 text-[14.5px] leading-relaxed text-ink-muted2">{{ lead }}</p>
     <div class="dp-prose mt-7">
       <slot />

@@ -97,7 +97,7 @@ async function updateNumber(n: Tables<'patient_contact_numbers'>, patch: Partial
 
 <template>
   <div>
-    <p class="text-[12px] font-medium text-ink-muted">{{ t('Phone numbers', 'Números de teléfono') }}</p>
+    <p class="text-[12px] font-normal text-ink-muted">{{ t('Phone numbers', 'Números de teléfono') }}</p>
 
     <ul v-if="!loading && numbers.length > 0" class="mt-1.5 space-y-1.5">
       <li v-for="n in numbers" :key="n.id" class="flex flex-wrap items-center gap-2">

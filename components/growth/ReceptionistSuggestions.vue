@@ -113,7 +113,7 @@ const ranLabel = computed(() => {
 })
 
 const conversationHref = (key: string) => ({ path: '/inbox', query: { open: key } })
-const sectionLabel = 'text-[10.5px] font-[640] uppercase tracking-[.07em] text-ink-faint'
+const sectionLabel = 'text-[10.5px] font-medium uppercase tracking-[.07em] text-ink-faint'
 const inputClass = 'h-8 rounded-ctl border border-line-control bg-surface px-2.5 text-[12px] text-ink-700 focus:border-brand focus:outline-none'
 const areaClass = 'resize-none rounded-ctl border border-line-control bg-surface px-2.5 py-2 text-[12px] leading-[1.5] text-ink-700 focus:border-brand focus:outline-none'
 </script>
@@ -132,7 +132,7 @@ const areaClass = 'resize-none rounded-ctl border border-line-control bg-surface
         <button
           v-if="s.canRefresh"
           type="button"
-          class="font-semibold text-brand-text hover:underline disabled:opacity-50"
+          class="font-normal text-brand-text hover:underline disabled:opacity-50"
           :disabled="s.busy !== null"
           data-test="suggestions-refresh"
           @click="s.refresh()"
@@ -148,7 +148,7 @@ const areaClass = 'resize-none rounded-ctl border border-line-control bg-surface
       :data-kind="item.kind"
     >
       <div class="flex flex-wrap items-center gap-2">
-        <span class="rounded-pill px-2 py-0.5 text-[10px] font-[640] uppercase tracking-[.07em]" :class="KIND_CHIP[item.kind]">{{ KIND_LABEL[item.kind] }}</span>
+        <span class="rounded-pill px-2 py-0.5 text-[10px] font-medium uppercase tracking-[.07em]" :class="KIND_CHIP[item.kind]">{{ KIND_LABEL[item.kind] }}</span>
         <h3 class="text-[12.5px] font-semibold text-ink-900" data-test="suggestion-title">{{ item.title }}</h3>
         <span class="text-[11px] text-ink-faint">
           {{ item.times === 1 ? t('1 conversation this week', '1 conversación esta semana') : t(`${item.times} conversations this week`, `${item.times} conversaciones esta semana`) }}
@@ -174,7 +174,7 @@ const areaClass = 'resize-none rounded-ctl border border-line-control bg-surface
           v-for="(key, i) in item.conversationKeys.slice(0, 5)"
           :key="key"
           :to="conversationHref(key)"
-          class="font-medium text-brand-text hover:underline"
+          class="font-normal text-brand-text hover:underline"
           data-test="suggestion-conversation"
         >{{ t(`Conversation ${i + 1}`, `Conversación ${i + 1}`) }}</NuxtLink>
       </div>
@@ -182,18 +182,18 @@ const areaClass = 'resize-none rounded-ctl border border-line-control bg-surface
       <!-- Editing: the lines, and for a new fact, which card they go on. -->
       <div v-if="editingId === item.id" class="flex flex-col gap-2 rounded-ctl border border-brand-tintBorder bg-surface p-3" data-test="suggestion-edit">
         <label v-if="item.kind !== 'correct_line'" class="flex flex-col gap-1">
-          <span class="text-[11.5px] font-semibold text-ink-700">{{ t('Where it goes', 'Dónde va') }}</span>
+          <span class="text-[11.5px] font-normal text-ink-700">{{ t('Where it goes', 'Dónde va') }}</span>
           <select v-model="editTarget" :class="inputClass" data-test="suggestion-edit-target">
             <option value="">{{ t('A new card', 'Tarjeta nueva') }}</option>
             <option v-for="card in cards" :key="card.id" :value="card.id">{{ t(`Add to “${card.title}”`, `Añadir a «${card.title}»`) }}</option>
           </select>
         </label>
         <label v-if="item.kind !== 'correct_line' && !editTarget" class="flex flex-col gap-1">
-          <span class="text-[11.5px] font-semibold text-ink-700">{{ t('Title', 'Título') }}</span>
+          <span class="text-[11.5px] font-normal text-ink-700">{{ t('Title', 'Título') }}</span>
           <input v-model="editTitle" type="text" :class="inputClass" data-test="suggestion-edit-title">
         </label>
         <label class="flex flex-col gap-1">
-          <span class="text-[11.5px] font-semibold text-ink-700">{{ t(`What ${personaName} will know, one fact per line`, `Lo que ${personaName} sabrá, un dato por línea`) }}</span>
+          <span class="text-[11.5px] font-normal text-ink-700">{{ t(`What ${personaName} will know, one fact per line`, `Lo que ${personaName} sabrá, un dato por línea`) }}</span>
           <textarea v-model="editLines" rows="4" :class="areaClass" data-test="suggestion-edit-lines" />
         </label>
         <p v-if="editHasBlank" class="text-[11px] text-warning-text">{{ t('Fill in every ___ before saving.', 'Rellena cada ___ antes de guardar.') }}</p>
@@ -210,7 +210,7 @@ const areaClass = 'resize-none rounded-ctl border border-line-control bg-surface
       <div v-else class="flex flex-col gap-1">
         <span :class="sectionLabel">{{ item.kind === 'new_card' ? t(`${personaName} will know`, `${personaName} sabrá`) : t('The card will read', 'Así queda la tarjeta') }}</span>
         <div class="flex flex-col gap-1 rounded-ctl border border-line bg-surface p-3" data-test="suggestion-preview">
-          <span class="text-[11.5px] font-semibold text-ink-900">{{ preview(item).title }}</span>
+          <span class="text-[11.5px] font-normal text-ink-900">{{ preview(item).title }}</span>
           <span
             v-for="(line, i) in preview(item).lines"
             :key="`${i}-${line.text}`"
@@ -230,7 +230,7 @@ const areaClass = 'resize-none rounded-ctl border border-line-control bg-surface
 
       <!-- Dismissing: why, so it is not suggested again. -->
       <fieldset v-if="dismissingId === item.id" class="flex flex-col gap-1.5 rounded-ctl border border-line bg-surface p-3" data-test="suggestion-dismiss">
-        <legend class="mb-1 text-[12px] font-semibold text-ink-900">{{ t('Why not?', '¿Por qué no la añades?') }}</legend>
+        <legend class="mb-1 text-[12px] font-normal text-ink-900">{{ t('Why not?', '¿Por qué no la añades?') }}</legend>
         <label
           v-for="r in REASONS"
           :key="r.key"
@@ -239,7 +239,7 @@ const areaClass = 'resize-none rounded-ctl border border-line-control bg-surface
         >
           <input v-model="dismissReason" type="radio" :value="r.key" class="mt-0.5 accent-brand" :data-test="`dismiss-reason-${r.key}`">
           <span class="flex flex-col">
-            <span class="text-[12px] font-semibold text-ink-900">{{ r.title }}</span>
+            <span class="text-[12px] font-normal text-ink-900">{{ r.title }}</span>
             <span class="text-[11px] text-ink-muted">{{ r.detail }}</span>
           </span>
         </label>
@@ -271,7 +271,7 @@ const areaClass = 'resize-none rounded-ctl border border-line-control bg-surface
       </template>
       <template v-else>
         <span>{{ t(`Dismissed “${d.suggestion.title}”. It will not be suggested again.`, `Descartada «${d.suggestion.title}». No volveremos a sugerirla.`) }}</span>
-        <button type="button" class="ml-auto font-semibold text-ink-700 underline disabled:opacity-50" :disabled="s.busy !== null" data-test="suggestion-restore" @click="s.restore(d.suggestion)">{{ t('Undo', 'Deshacer') }}</button>
+        <button type="button" class="ml-auto font-normal text-ink-700 underline disabled:opacity-50" :disabled="s.busy !== null" data-test="suggestion-restore" @click="s.restore(d.suggestion)">{{ t('Undo', 'Deshacer') }}</button>
       </template>
     </div>
 

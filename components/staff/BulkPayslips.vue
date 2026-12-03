@@ -55,15 +55,15 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
 <template>
   <form class="flex flex-col gap-4 rounded-card border border-line bg-surface px-4 py-4" data-cy="bulk-payslips" @submit.prevent="save">
     <div>
-      <h2 class="text-[14.5px] font-bold text-ink-900">{{ t('Upload payslips', 'Subir nóminas') }}</h2>
+      <h2 class="text-[14.5px] font-semibold text-ink-900">{{ t('Upload payslips', 'Subir nóminas') }}</h2>
       <p class="text-[12.5px] text-ink-muted">{{ t('One PDF per person. Each goes to whoever its file name names; choose for any it cannot tell. Each person gets a notification.', 'Un PDF por persona. Cada uno va a quien nombra su archivo; elige tú en los que no lo diga. Cada persona recibe un aviso.') }}</p>
     </div>
     <div class="flex flex-wrap items-end gap-3">
-      <label class="flex flex-col gap-1 text-[13px] font-semibold text-ink-700">
+      <label class="flex flex-col gap-1 text-[13px] font-normal text-ink-700">
         {{ t('Month', 'Mes') }}
         <input v-model="month" type="month" :class="inputClass" data-cy="bulk-payslips-month" />
       </label>
-      <label class="flex flex-col gap-1 text-[13px] font-semibold text-ink-700">
+      <label class="flex flex-col gap-1 text-[13px] font-normal text-ink-700">
         {{ t('Payslips (PDF)', 'Nóminas (PDF)') }}
         <input type="file" multiple accept="application/pdf" class="text-[13px] font-normal" data-cy="bulk-payslips-files" @change="picked" />
       </label>
@@ -75,7 +75,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
           <option value="" disabled>{{ t('Who is it for?', '¿De quién es?') }}</option>
           <option v-for="m in members" :key="m.id" :value="m.id">{{ m.full_name }}</option>
         </select>
-        <span v-if="r.state === 'done'" class="text-[12.5px] font-semibold text-success-text">{{ t('Uploaded', 'Subida') }}</span>
+        <span v-if="r.state === 'done'" class="text-[12.5px] font-normal text-success-text">{{ t('Uploaded', 'Subida') }}</span>
         <span v-else-if="r.error || r.failed" class="w-full text-[12.5px] text-danger-text">{{ r.error || r.failed }}</span>
       </li>
     </ul>

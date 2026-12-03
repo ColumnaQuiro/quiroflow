@@ -270,7 +270,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border bg-surface px-3 text-[15px
 
           <section aria-labelledby="h-types" class="overflow-hidden rounded-card border border-line bg-surface">
             <div class="flex flex-wrap items-center gap-2 px-[18px] pb-3 pt-4">
-              <h2 id="h-types" class="flex-1 text-[16px] font-bold text-ink-900">{{ t(`Appointment types · ${active.length}`, `Tipos de cita · ${active.length}`) }}</h2>
+              <h2 id="h-types" class="flex-1 text-[16px] font-semibold text-ink-900">{{ t(`Appointment types · ${active.length}`, `Tipos de cita · ${active.length}`) }}</h2>
               <label class="flex h-9 touch:h-11 w-full items-center gap-2 rounded-ctl border border-line-control px-3 text-ink-muted focus-within:border-brand focus-within:shadow-focus sm:w-[260px]">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
                 <input
@@ -393,7 +393,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border bg-surface px-3 text-[15px
       @confirm="addType"
       @cancel="addOpen = false"
     >
-      <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+      <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
         {{ t('Name', 'Nombre') }}
         <input
           v-model="newName"
@@ -403,19 +403,19 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border bg-surface px-3 text-[15px
           :class="[inputClass, addTried && addProblems.name ? 'border-danger-text' : 'border-line-control']"
           @keydown.enter.prevent="addType"
         />
-        <span v-if="addTried && addProblems.name === 'name_missing'" class="text-[12.5px] font-semibold text-danger-text">{{ t('A type needs a name.', 'El tipo necesita un nombre.') }}</span>
-        <span v-else-if="addTried && addProblems.name === 'name_taken'" class="text-[12.5px] font-semibold text-danger-text" data-cy="type-new-name-taken">{{ t('There is already a type with that name.', 'Ya hay un tipo con ese nombre.') }}</span>
+        <span v-if="addTried && addProblems.name === 'name_missing'" class="text-[12.5px] font-normal text-danger-text">{{ t('A type needs a name.', 'El tipo necesita un nombre.') }}</span>
+        <span v-else-if="addTried && addProblems.name === 'name_taken'" class="text-[12.5px] font-normal text-danger-text" data-cy="type-new-name-taken">{{ t('There is already a type with that name.', 'Ya hay un tipo con ese nombre.') }}</span>
       </label>
       <div class="grid grid-cols-2 gap-3">
-        <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+        <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
           {{ t('Duration (min)', 'Duración (min)') }}
           <input v-model="newDuration" data-cy="type-new-duration" type="number" :min="DURATION_MIN" :max="DURATION_MAX" step="5" inputmode="numeric" :class="[inputClass, addTried && addProblems.duration ? 'border-danger-text' : 'border-line-control']" />
-          <span v-if="addTried && addProblems.duration" class="text-[12.5px] font-semibold text-danger-text">{{ t(`Between ${DURATION_MIN} and ${DURATION_MAX}.`, `Entre ${DURATION_MIN} y ${DURATION_MAX}.`) }}</span>
+          <span v-if="addTried && addProblems.duration" class="text-[12.5px] font-normal text-danger-text">{{ t(`Between ${DURATION_MIN} and ${DURATION_MAX}.`, `Entre ${DURATION_MIN} y ${DURATION_MAX}.`) }}</span>
         </label>
-        <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+        <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
           {{ t('Price (€)', 'Precio (€)') }}
           <input v-model="newPrice" data-cy="type-new-price" type="text" inputmode="decimal" placeholder="40,00" :class="[inputClass, addTried && addProblems.price ? 'border-danger-text' : 'border-line-control']" />
-          <span v-if="addTried && addProblems.price" class="text-[12.5px] font-semibold text-danger-text">{{ t('Not an amount.', 'No es un importe.') }}</span>
+          <span v-if="addTried && addProblems.price" class="text-[12.5px] font-normal text-danger-text">{{ t('Not an amount.', 'No es un importe.') }}</span>
         </label>
       </div>
       <SettingsSwitchRow
@@ -424,7 +424,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border bg-surface px-3 text-[15px
         :title="t('Bookable online from now', 'Reservable online desde ya')"
         :description="t('If you leave it off, you turn it on when it is ready.', 'Si lo dejas apagado, lo activas cuando esté listo.')"
       />
-      <p v-if="addError" class="text-[13px] font-semibold text-danger-text" data-cy="type-new-error">{{ addError }}</p>
+      <p v-if="addError" class="text-[13px] font-normal text-danger-text" data-cy="type-new-error">{{ addError }}</p>
     </UiConfirmDialog>
   </div>
 </template>

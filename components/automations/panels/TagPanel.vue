@@ -47,7 +47,7 @@ const suggestions = computed(() => {
         v-for="tag in suggestions"
         :key="tag"
         type="button"
-        class="rounded-pill bg-chip-bg px-2.5 py-0.5 text-[12px] text-chip-text hover:bg-brand-tint hover:text-brand-text"
+        class="rounded-ctl bg-chip-bg px-2.5 py-0.5 text-[12px] text-chip-text hover:bg-brand-tint hover:text-brand-text"
         @click="set({ tag })"
       >
         {{ tag }}

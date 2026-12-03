@@ -379,7 +379,7 @@ const ariaLabel = computed(() =>
     <template v-if="compactSize">
       <div class="flex min-w-0 items-center gap-1">
         <span
-          class="min-w-0 shrink font-semibold leading-[1.2]"
+          class="min-w-0 shrink font-normal leading-[1.2]"
           :class="[week ? 'text-[11px]' : 'text-[12.5px]', view.stage === 'completed' ? 'text-ink-muted' : 'text-ink-900', struck ? strikeClass : '', privacy ? 'select-none blur-sm' : '']"
           :style="whoLineStyle"
           :title="whoTitle"
@@ -396,9 +396,9 @@ const ariaLabel = computed(() =>
     </template>
     <template v-else>
     <div class="flex min-w-0 items-center" :class="ladder.narrow ? 'gap-0' : 'gap-[5px]'">
-      <span v-if="leadTime && ladder.compact" class="shrink-0 font-mono text-[11.5px] text-ink-muted" data-cy="appt-block-lead-time">{{ view.timeLabel }}</span>
+      <span v-if="leadTime && ladder.compact" class="shrink-0 tabular-nums text-[11.5px] text-ink-muted" data-cy="appt-block-lead-time">{{ view.timeLabel }}</span>
       <span
-        class="min-w-0 shrink overflow-hidden whitespace-nowrap font-semibold"
+        class="min-w-0 shrink overflow-hidden whitespace-nowrap font-normal"
         :class="[
           ladder.tight ? 'leading-[1.15]' : 'leading-[1.2]',
           ladder.narrow ? (ladder.badge === 'edge-top' || width < 26 ? 'w-full text-center text-[9.5px] tracking-[-0.03em]' : 'text-[10.5px] tracking-[-0.01em]') : week ? 'text-[11px]' : 'text-[13px]',
@@ -425,7 +425,7 @@ const ariaLabel = computed(() =>
       <span class="grow" />
       <span
         v-if="ladder.pill !== 'none'"
-        class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full font-semibold leading-none"
+        class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full font-normal leading-none"
         :class="[STAGE_TONE_CLASS[STAGE_TONE[view.stage]], week ? 'text-[11px]' : 'text-[11px]', ladder.pill === 'label' ? 'px-[7px] py-[3px]' : 'p-[2px]']"
         :title="pillText"
         data-cy="appt-block-stage"
@@ -439,8 +439,8 @@ const ariaLabel = computed(() =>
     <!-- Week view's narrow columns: the surnames under the first name. -->
     <span
       v-if="ladder.nameLines"
-      class="min-w-0 self-start truncate text-[11px] font-semibold"
-      :class="[ladder.tight ? 'leading-[1.15]' : 'leading-[1.2]', view.stage === 'completed' ? 'text-ink-muted' : 'text-ink-900', struck ? strikeClass : '', privacy ? 'select-none blur-sm' : '', 'text-clip', ladder.narrow ? 'font-medium tracking-[-0.01em]' : '']"
+      class="min-w-0 self-start truncate text-[11px] font-normal"
+      :class="[ladder.tight ? 'leading-[1.15]' : 'leading-[1.2]', view.stage === 'completed' ? 'text-ink-muted' : 'text-ink-900', struck ? strikeClass : '', privacy ? 'select-none blur-sm' : '', 'text-clip', ladder.narrow ? 'font-normal tracking-[-0.01em]' : '']"
       :style="whoLineStyle"
       :title="whoTitle"
       :data-who="view.practitioner ? (view.practitioner.color ? 'colour' : 'none') : undefined"
@@ -460,7 +460,7 @@ const ariaLabel = computed(() =>
 
     <span
       v-if="ladder.owes === 'dot'"
-      class="absolute flex items-center justify-center rounded-full bg-danger-text font-bold text-danger-on"
+      class="absolute flex items-center justify-center rounded-full bg-danger-text font-semibold text-danger-on"
       :class="ladder.narrow ? 'bottom-px right-px h-[10px] w-[10px] text-[8px]' : 'bottom-[3px] right-[3px] h-[13px] w-[13px] text-[11px]'"
       :title="owesText"
       data-cy="appt-block-owes"

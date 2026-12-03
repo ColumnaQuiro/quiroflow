@@ -38,7 +38,7 @@ const graceEndsOn = computed(() => (store.graceEndsAt ? formatLongDate(store.gra
 </script>
 
 <template>
-  <div v-if="isPastDue" class="flex items-center justify-center gap-2 bg-danger-text px-4 py-2 text-sm font-medium text-danger-on">
+  <div v-if="isPastDue" class="flex items-center justify-center gap-2 bg-danger-text px-4 py-2 text-sm font-normal text-danger-on">
     <span>{{ t('Your last payment failed. Update your payment method to avoid losing access.', 'El último pago ha fallado. Actualiza el método de pago para no perder el acceso.') }}</span>
     <span class="opacity-60">|</span>
     <button type="button" class="underline underline-offset-2 hover:opacity-90 disabled:opacity-60" :disabled="loadingPortal" @click="openPortal()">
@@ -52,7 +52,7 @@ const graceEndsOn = computed(() => (store.graceEndsAt ? formatLongDate(store.gra
 
   <div
     v-else-if="store.isReadOnly"
-    class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 bg-danger-text px-4 py-2 text-center text-sm font-medium text-danger-on touch:min-h-11"
+    class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 bg-danger-text px-4 py-2 text-center text-sm font-normal text-danger-on touch:min-h-11"
     data-cy="read-only-banner"
   >
     <span>{{ t('Read-only account: you can see and export everything, but not create or change anything.', 'Cuenta en modo solo lectura: puedes consultar y exportar todo, pero no crear ni modificar nada.') }}</span>
@@ -63,7 +63,7 @@ const graceEndsOn = computed(() => (store.graceEndsAt ? formatLongDate(store.gra
 
   <div
     v-else-if="store.trialEnded"
-    class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 bg-danger-text px-4 py-2 text-center text-sm font-medium text-danger-on touch:min-h-11"
+    class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 bg-danger-text px-4 py-2 text-center text-sm font-normal text-danger-on touch:min-h-11"
     data-cy="grace-banner"
   >
     <span>
@@ -79,7 +79,7 @@ const graceEndsOn = computed(() => (store.graceEndsAt ? formatLongDate(store.gra
     <span v-else>{{ t('Let the account owner know.', 'Avisa a la persona titular de la cuenta.') }}</span>
   </div>
 
-  <div v-else-if="showTrial" class="relative flex items-center justify-center gap-2 bg-warning-accent px-10 py-2 text-sm touch:min-h-11 font-medium text-warning-on" data-cy="trial-banner">
+  <div v-else-if="showTrial" class="relative flex items-center justify-center gap-2 bg-warning-accent px-10 py-2 text-sm touch:min-h-11 font-normal text-warning-on" data-cy="trial-banner">
     <span>
       {{ daysLeft === 1 ? t('1 day left in your trial', 'Queda 1 día de prueba') : t(`${daysLeft} days left in your trial`, `Quedan ${daysLeft} días de prueba`) }}
       <span class="hidden sm:inline">{{ t(`· ends ${trialEndsOn}`, `· termina el ${trialEndsOn}`) }}</span>

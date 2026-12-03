@@ -43,14 +43,14 @@ function eur(cents: number) {
 
     <div class="grid grid-cols-2 gap-3">
       <div class="rounded-card border border-line bg-surface p-4 shadow-card">
-        <p class="text-[11.5px] font-[640] uppercase tracking-[.05em] text-ink-faint">{{ t('Credit', 'Saldo a favor') }}</p>
+        <p class="text-[11.5px] font-medium uppercase tracking-[.05em] text-ink-faint">{{ t('Credit', 'Saldo a favor') }}</p>
         <p v-if="moneyLoading" class="mt-2"><UiSkeleton class="h-7 w-20 rounded-ctlSm" /></p>
-        <p v-else class="mt-1 text-[24px] font-[640] tracking-tightTitle text-ink-900">{{ eur(creditLedgerCents) }}</p>
+        <p v-else class="mt-1 text-[24px] font-semibold tracking-tightTitle text-ink-900">{{ eur(creditLedgerCents) }}</p>
       </div>
       <div class="rounded-card border border-line bg-surface p-4 shadow-card">
-        <p class="text-[11.5px] font-[640] uppercase tracking-[.05em] text-ink-faint">{{ t('Still to pay', 'Pendiente de pago') }}</p>
+        <p class="text-[11.5px] font-medium uppercase tracking-[.05em] text-ink-faint">{{ t('Still to pay', 'Pendiente de pago') }}</p>
         <p v-if="moneyLoading" class="mt-2"><UiSkeleton class="h-7 w-20 rounded-ctlSm" /></p>
-        <p v-else class="mt-1 text-[24px] font-[640] tracking-tightTitle" :class="amountDueCents > 0 ? 'text-danger-text' : 'text-ink-900'">
+        <p v-else class="mt-1 text-[24px] font-semibold tracking-tightTitle" :class="amountDueCents > 0 ? 'text-danger-text' : 'text-ink-900'">
           {{ eur(amountDueCents) }}
         </p>
       </div>
@@ -87,7 +87,7 @@ function eur(cents: number) {
         <ul v-else-if="facturas.length > 0" class="divide-y divide-line-divider">
           <li v-for="f in facturas" :key="f.id" class="flex items-center gap-3 px-4 py-3">
             <div class="min-w-0 flex-1">
-              <p class="text-[13.5px] font-medium">
+              <p class="text-[13.5px] font-normal">
                 <span :class="f.annulled_at ? 'text-ink-faint line-through' : 'text-ink-900'">{{ eur(f.amount_cents) }}</span>
                 <span v-if="f.annulled_at" class="ml-1 rounded-ctlSm bg-chip-bg px-1.5 py-0.5 text-[11px] font-normal text-chip-text">{{ t('annulled', 'anulada') }}</span>
               </p>
@@ -96,7 +96,7 @@ function eur(cents: number) {
             </div>
             <button
               type="button"
-              class="shrink-0 rounded-ctlSm border border-line-control px-2 py-1 text-[12px] font-medium text-ink-600 hover:border-line-controlHover hover:text-ink-900 disabled:opacity-50"
+              class="shrink-0 rounded-ctlSm border border-line-control px-2 py-1 text-[12px] font-normal text-ink-600 hover:border-line-controlHover hover:text-ink-900 disabled:opacity-50"
               :disabled="facturaBusyId === f.id"
               :aria-label="t(`Download factura ${f.number} (PDF)`, `Descargar la factura ${f.number} (PDF)`)"
               @click="downloadFactura(f)"
@@ -119,14 +119,14 @@ function eur(cents: number) {
         <ul v-else-if="invoices.length > 0" class="divide-y divide-line-divider">
           <li v-for="inv in visibleInvoices" :key="inv.id" class="flex items-center gap-3 px-4 py-3">
             <div class="min-w-0 flex-1">
-              <p class="text-[13.5px] font-medium text-ink-900">{{ eur(inv.total_cents) }}</p>
+              <p class="text-[13.5px] font-normal text-ink-900">{{ eur(inv.total_cents) }}</p>
               <p class="text-[12px] text-ink-faint">
                 {{ new Date(inv.created_at).toLocaleDateString(t('en-GB', 'es-ES')) }}
                 <template v-if="inv.invoice_number"> &middot; {{ inv.invoice_number }}</template>
               </p>
             </div>
             <span
-              class="shrink-0 rounded-pill px-2 py-0.5 text-[11.5px] font-medium"
+              class="shrink-0 rounded-pill px-2 py-0.5 text-[11.5px] font-normal"
               :class="PATIENT_INVOICE_STATUS[inv.status]?.chip ?? 'bg-chip-bg text-chip-text'"
             >
               {{ t(PATIENT_INVOICE_STATUS[inv.status]?.label[0] ?? inv.status, PATIENT_INVOICE_STATUS[inv.status]?.label[1] ?? inv.status) }}
@@ -134,7 +134,7 @@ function eur(cents: number) {
             <button
               v-if="canPayOnline && inv.status === 'unpaid'"
               type="button"
-              class="shrink-0 rounded-ctlSm bg-brand px-2.5 py-1 text-[12px] font-semibold text-brand-on hover:bg-brand-hover disabled:opacity-60"
+              class="shrink-0 rounded-ctlSm bg-brand px-2.5 py-1 text-[12px] font-normal text-brand-on hover:bg-brand-hover disabled:opacity-60"
               :disabled="payingId === inv.id"
               :data-cy="`patient-pay-${inv.id}`"
               @click="pay(inv.id)"
@@ -143,7 +143,7 @@ function eur(cents: number) {
             </button>
             <button
               type="button"
-              class="shrink-0 rounded-ctlSm border border-line-control px-2 py-1 text-[12px] font-medium text-ink-600 hover:border-line-controlHover hover:text-ink-900 disabled:opacity-50"
+              class="shrink-0 rounded-ctlSm border border-line-control px-2 py-1 text-[12px] font-normal text-ink-600 hover:border-line-controlHover hover:text-ink-900 disabled:opacity-50"
               :disabled="busyId === inv.id"
               :aria-label="t('Download this charge (PDF)', 'Descargar este cargo (PDF)')"
               @click="download(inv)"
@@ -156,7 +156,7 @@ function eur(cents: number) {
         <PatientEmpty v-else :text="t('No charges yet.', 'Todavía no hay cargos.')" />
         <p v-if="payError" role="alert" class="border-t border-line-divider px-4 py-2.5 text-[12.5px] text-danger-text">{{ payError }}</p>
         <div v-if="!showAll && invoices.length > PREVIEW" class="border-t border-line-divider px-4 py-2.5">
-          <button type="button" class="text-[12.5px] font-medium text-ink-muted hover:text-ink-700" @click="showAll = true">
+          <button type="button" class="text-[12.5px] font-normal text-ink-muted hover:text-ink-700" @click="showAll = true">
             {{ t(`Show all ${invoices.length} charges`, `Ver los ${invoices.length} cargos`) }}
           </button>
         </div>

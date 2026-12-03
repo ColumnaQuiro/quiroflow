@@ -101,7 +101,7 @@ function statusOf(v: VisitRow) {
   <section class="rounded-card border border-line bg-surface shadow-card px-3.5 py-3" data-cy="patient-visits">
     <div class="flex items-center justify-between">
       <h2 class="text-[11px] font-semibold uppercase tracking-[.05em] text-ink-muted">{{ t('Recent visits', 'Visitas recientes') }}</h2>
-      <button v-if="visits.length > PREVIEW_COUNT" type="button" class="text-[12.5px] font-medium text-brand-text" @click="showAll = !showAll">
+      <button v-if="visits.length > PREVIEW_COUNT" type="button" class="text-[12.5px] font-normal text-brand-text" @click="showAll = !showAll">
         <template v-if="showAll">{{ t('Fewer', 'Menos') }}</template><template v-else>{{ t('All', 'Todas') }} <AppChevron :size="12" /></template>
       </button>
     </div>
@@ -118,9 +118,9 @@ function statusOf(v: VisitRow) {
       <li v-for="v in shown" :key="v.id">
         <NuxtLink :to="`/calendar/${v.id}`" class="block" data-cy="patient-visit-row">
           <div class="flex items-center justify-between gap-2">
-            <span class="truncate text-[13.5px] font-semibold text-ink-900">{{ dayLabel(v.starts_at) }}<template v-if="v.appointment_types?.name"> · {{ v.appointment_types.name }}</template></span>
+            <span class="truncate text-[13.5px] font-normal text-ink-900">{{ dayLabel(v.starts_at) }}<template v-if="v.appointment_types?.name"> · {{ v.appointment_types.name }}</template></span>
             <span class="flex shrink-0 items-center gap-1.5">
-              <span v-if="charge[v.id]" class="rounded-pill px-1.5 py-px text-[11px] font-semibold" :class="charge[v.id] === 'paid' ? 'bg-success-bg text-success-text' : 'bg-warning-bg text-warning-text'" data-cy="patient-visit-charge">{{ charge[v.id] === 'paid' ? t('Paid', 'Pagada') : t('Due', 'Pendiente') }}</span>
+              <span v-if="charge[v.id]" class="rounded-pill px-1.5 py-px text-[11px] font-normal" :class="charge[v.id] === 'paid' ? 'bg-success-bg text-success-text' : 'bg-warning-bg text-warning-text'" data-cy="patient-visit-charge">{{ charge[v.id] === 'paid' ? t('Paid', 'Pagada') : t('Due', 'Pendiente') }}</span>
               <span class="text-[12.5px]" :class="statusOf(v).cls">{{ statusOf(v).label }}</span>
             </span>
           </div>

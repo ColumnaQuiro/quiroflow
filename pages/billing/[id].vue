@@ -389,7 +389,7 @@ const fieldId = useId()
           <div v-if="invoiceClinic" class="flex items-start gap-3 border-b border-line-divider px-4 py-4 sm:px-6">
             <img v-if="invoiceClinicLogoUrl" :src="invoiceClinicLogoUrl" class="h-12 w-12 shrink-0 rounded-ctlSm object-contain" alt="" />
             <div>
-              <p class="text-[13.5px] font-[620] text-ink-900">{{ invoiceClinic.name }}</p>
+              <p class="text-[13.5px] font-normal text-ink-900">{{ invoiceClinic.name }}</p>
               <p v-if="invoiceClinic.legal_name" class="mt-0.5 text-[12px] text-ink-muted2">{{ invoiceClinic.legal_name }}</p>
               <p v-if="invoiceClinic.address" class="mt-0.5 text-[12px] text-ink-muted2">{{ invoiceClinic.address }}</p>
               <p v-if="invoiceClinic.tax_id" class="mt-0.5 text-[12px] text-ink-muted2">{{ t('Tax ID', 'NIF/CIF') }}: {{ invoiceClinic.tax_id }}</p>
@@ -398,8 +398,8 @@ const fieldId = useId()
 
           <div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 p-4 sm:p-6">
             <div class="min-w-0">
-              <p class="font-mono text-[13px] text-ink-muted2">{{ invoice.invoice_number }}</p>
-              <p class="mt-1 text-[17px] font-[620] text-ink-900">
+              <p class="tabular-nums text-[13px] text-ink-muted2">{{ invoice.invoice_number }}</p>
+              <p class="mt-1 text-[17px] font-semibold text-ink-900">
                 {{ invoice.patients?.first_name }} {{ invoice.patients?.last_name }}
               </p>
               <p v-for="(line, i) in patientAddressLines(invoice.patients)" :key="i" class="mt-0.5 text-[12.5px] text-ink-muted2">{{ line }}</p>
@@ -407,7 +407,7 @@ const fieldId = useId()
               <p class="mt-1 text-[12.5px] text-ink-muted2">{{ t('Issued', 'Emitida el') }} {{ formatDate(invoice.created_at) }}</p>
             </div>
             <div class="text-right">
-              <p class="font-mono text-[24px] font-semibold text-ink-900">{{ formatEur(invoice.total_cents) }}</p>
+              <p class="tabular-nums text-[24px] font-semibold text-ink-900">{{ formatEur(invoice.total_cents) }}</p>
               <div class="mt-1.5 flex justify-end">
                 <UiPill :tone="STATUS_TONE[invoice.status] ?? 'neutral'">{{ statusLabel(invoice.status) }}</UiPill>
               </div>
@@ -419,7 +419,7 @@ const fieldId = useId()
                  four-digit price ran straight into the total ("1274,00 €1274,00 €"). -->
             <table class="w-full text-[13px]">
               <thead>
-                <tr class="text-left text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint2">
+                <tr class="text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint2">
                   <th class="py-[11px]">{{ t('Item', 'Concepto') }}</th>
                   <th class="py-[11px] pl-2 text-right sm:pl-4">{{ t('Qty', 'Cant.') }}</th>
                   <th class="py-[11px] pl-2 text-right sm:pl-4">{{ t('Price', 'Precio') }}</th>
@@ -429,9 +429,9 @@ const fieldId = useId()
               <tbody class="divide-y divide-line-row2 border-t border-line-row2">
                 <tr v-for="line in lineItems" :key="line.id">
                   <td class="break-words py-[11px] text-ink-800">{{ line.description }}</td>
-                  <td class="whitespace-nowrap py-[11px] pl-2 text-right font-mono text-ink-muted sm:pl-4">{{ line.quantity }}</td>
-                  <td class="whitespace-nowrap py-[11px] pl-2 text-right font-mono text-ink-muted sm:pl-4">{{ formatEur(line.price_cents) }}</td>
-                  <td class="whitespace-nowrap py-[11px] pl-2 text-right font-mono text-ink-900 sm:pl-4">{{ formatEur((line.price_cents * line.quantity)) }}</td>
+                  <td class="whitespace-nowrap py-[11px] pl-2 text-right tabular-nums text-ink-muted sm:pl-4">{{ line.quantity }}</td>
+                  <td class="whitespace-nowrap py-[11px] pl-2 text-right tabular-nums text-ink-muted sm:pl-4">{{ formatEur(line.price_cents) }}</td>
+                  <td class="whitespace-nowrap py-[11px] pl-2 text-right tabular-nums text-ink-900 sm:pl-4">{{ formatEur((line.price_cents * line.quantity)) }}</td>
                 </tr>
               </tbody>
             </table>
@@ -441,15 +441,15 @@ const fieldId = useId()
             <div class="w-48 space-y-1.5 text-[12.5px]">
               <div class="flex justify-between text-ink-muted">
                 <span>{{ t('Subtotal', 'Subtotal') }}</span>
-                <span class="font-mono">{{ formatEur(invoice.total_cents) }}</span>
+                <span class="tabular-nums">{{ formatEur(invoice.total_cents) }}</span>
               </div>
               <div class="flex justify-between text-ink-muted">
                 <span>{{ t('VAT', 'IVA') }}</span>
-                <span class="font-mono">{{ formatEur(0) }}</span>
+                <span class="tabular-nums">{{ formatEur(0) }}</span>
               </div>
-              <div class="flex justify-between border-t border-line-row2 pt-1.5 text-[14px] font-semibold text-ink-900">
+              <div class="flex justify-between border-t border-line-row2 pt-1.5 text-[14px] font-normal text-ink-900">
                 <span>{{ t('Total due', 'Total a pagar') }}</span>
-                <span class="font-mono">{{ formatEur(balanceDueCents) }}</span>
+                <span class="tabular-nums">{{ formatEur(balanceDueCents) }}</span>
               </div>
             </div>
           </div>
@@ -490,7 +490,7 @@ const fieldId = useId()
         </p>
         <p v-if="whatsapp.reason.value && !whatsapp.canSend.value" class="text-[12px] text-ink-faint2 print:hidden" data-cy="invoice-whatsapp-reason">
           {{ t('By WhatsApp:', 'Por WhatsApp:') }} {{ whatsapp.reason.value }}
-          <NuxtLink v-if="whatsapp.needsSetup.value" to="/settings/whatsapp" class="font-medium text-brand-text hover:text-brand-hover">{{ t('Open WhatsApp settings', 'Abrir ajustes de WhatsApp') }}</NuxtLink>
+          <NuxtLink v-if="whatsapp.needsSetup.value" to="/settings/whatsapp" class="font-normal text-brand-text hover:text-brand-hover">{{ t('Open WhatsApp settings', 'Abrir ajustes de WhatsApp') }}</NuxtLink>
         </p>
 
         <div class="rounded-card border border-line bg-surface p-4 shadow-card sm:p-6 print:hidden">
@@ -498,24 +498,24 @@ const fieldId = useId()
           <ul v-if="payments.length > 0" class="mt-3 space-y-1.5 text-[13px]">
             <li v-for="p in payments" :key="p.id" class="flex justify-between gap-3">
               <span class="text-ink-muted">{{ formatDateTime(p.paid_at) }} &middot; {{ paymentMethodLabel(p.method) }}</span>
-              <span class="shrink-0 whitespace-nowrap font-mono text-ink-900">{{ formatEur(p.amount_cents) }}</span>
+              <span class="shrink-0 whitespace-nowrap tabular-nums text-ink-900">{{ formatEur(p.amount_cents) }}</span>
             </li>
           </ul>
           <p v-else class="mt-2 text-[13px] text-ink-muted2">{{ t('No payments recorded.', 'No hay pagos registrados.') }}</p>
 
           <form v-if="canTakePayments && invoice.status !== 'void' && balanceDueCents > 0" class="mt-4 flex flex-wrap items-end gap-2" @submit.prevent="recordPayment">
             <div>
-              <label :for="`${fieldId}-paymentAmount`" class="block text-[12.5px] font-medium text-ink-500">{{ t('Amount (€)', 'Importe (€)') }}</label>
+              <label :for="`${fieldId}-paymentAmount`" class="block text-[12.5px] font-normal text-ink-500">{{ t('Amount (€)', 'Importe (€)') }}</label>
               <input :id="`${fieldId}-paymentAmount`"
                 v-model="paymentAmount"
                 type="number"
                 step="0.01"
                 min="0"
-                class="mt-1 h-9 w-28 rounded-ctl border border-line-control bg-surface px-3 text-right font-mono text-[13px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand touch:h-11"
+                class="mt-1 h-9 w-28 rounded-ctl border border-line-control bg-surface px-3 text-right tabular-nums text-[13px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand touch:h-11"
               />
             </div>
             <div class="min-w-0 max-w-full">
-              <label :for="`${fieldId}-paymentMethod`" class="block text-[12.5px] font-medium text-ink-500">{{ t('Method', 'Método') }}</label>
+              <label :for="`${fieldId}-paymentMethod`" class="block text-[12.5px] font-normal text-ink-500">{{ t('Method', 'Método') }}</label>
               <select :id="`${fieldId}-paymentMethod`" v-model="paymentMethod" class="mt-1 h-9 max-w-full rounded-ctl border border-line-control bg-surface px-3 text-[13px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand touch:h-11">
                 <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
                 <option v-if="spendableCreditCents > 0" value="credit">{{ t('Credit on account', 'Crédito en cuenta') }} ({{ formatEur(spendableCreditCents) }} {{ t('available', 'disponible') }})</option>

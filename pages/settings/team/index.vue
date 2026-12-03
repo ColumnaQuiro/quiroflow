@@ -355,12 +355,12 @@ onMounted(() => {
                 <div class="h-full bg-brand" :style="{ width: `${Math.min(100, (practitionersInUse / Math.max(1, seatAllowance)) * 100)}%` }" />
               </div>
             </div>
-            <NuxtLink to="/subscription" class="text-[13.5px] font-semibold text-brand-text hover:underline">{{ t('Add seats', 'Añadir plazas') }}</NuxtLink>
+            <NuxtLink to="/subscription" class="text-[13.5px] font-normal text-brand-text hover:underline">{{ t('Add seats', 'Añadir plazas') }}</NuxtLink>
           </div>
 
           <!-- Members -->
           <section aria-labelledby="h-members" class="overflow-hidden rounded-card border border-line bg-surface">
-            <h2 id="h-members" class="px-[18px] pt-[18px] text-[16px] font-bold text-ink-900">{{ t('Team', 'Equipo') }}</h2>
+            <h2 id="h-members" class="px-[18px] pt-[18px] text-[16px] font-semibold text-ink-900">{{ t('Team', 'Equipo') }}</h2>
             <div class="flex flex-wrap items-center gap-2 px-[18px] pb-2.5 pt-3.5">
               <input v-model="search" type="search" data-cy="team-search" :aria-label="t('Search the team', 'Buscar en el equipo')" :placeholder="t('Search by name', 'Buscar por nombre')" class="h-9 touch:h-11 min-w-[200px] flex-1 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-brand focus:outline-none" />
               <button
@@ -372,7 +372,7 @@ onMounted(() => {
                 :key="f.key"
                 type="button"
                 :aria-pressed="filter === f.key"
-                class="h-9 touch:h-11 rounded-pill border px-3 text-[13.5px] font-semibold"
+                class="h-9 touch:h-11 rounded-ctl border px-3 text-[13.5px] font-normal"
                 :class="filter === f.key ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700 hover:bg-surface-subtle'"
                 @click="filter = f.key as 'all' | 'practitioners' | 'no2fa'"
               >
@@ -389,14 +389,14 @@ onMounted(() => {
               :data-member-id="m.id"
               class="flex min-h-[72px] items-center gap-3.5 border-t border-line-row px-[18px] py-3 hover:bg-surface-subtle"
             >
-              <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[13px] font-bold text-white" :style="{ backgroundColor: m.color }">{{ initials(m.full_name) }}</span>
+              <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold text-white" :style="{ backgroundColor: m.color }">{{ initials(m.full_name) }}</span>
               <div class="flex min-w-0 flex-1 flex-col gap-1.5">
                 <div class="flex flex-wrap items-center gap-2">
                   <strong class="text-[15.5px] text-ink-900">{{ m.full_name }}</strong>
                   <UiPill tone="neutral" v-if="m.id === store.teamMember?.id">{{ t('You', 'Tú') }}</UiPill>
                   <UiPill tone="brand" v-if="m.is_owner" data-cy="team-row-owner">{{ t('Owner', 'Propietario') }}</UiPill>
                 </div>
-                <div class="flex flex-wrap items-center gap-1.5 text-[12px] font-bold">
+                <div class="flex flex-wrap items-center gap-1.5 text-[12px] font-semibold">
                   <UiPill tone="neutral" data-cy="team-row-role">{{ roleName(m.role_id) }}</UiPill>
                   <UiPill tone="info" v-if="m.is_practitioner" data-cy="team-row-practitioner">{{ t('Practitioner', 'Profesional') }}</UiPill>
                   <UiPill tone="neutral" v-else>{{ t('Does not see patients', 'No atiende pacientes') }}</UiPill>
@@ -417,7 +417,7 @@ onMounted(() => {
             <details v-if="deactivated.length" class="border-t border-line" open data-cy="team-deactivated">
               <summary class="flex min-h-[52px] cursor-pointer items-center px-[18px] text-[14px] font-semibold text-ink-700">{{ t(`Deactivated · ${deactivated.length}`, `Desactivados · ${deactivated.length}`) }}</summary>
               <div v-for="m in deactivated" :key="m.id" class="flex items-center gap-3.5 border-t border-line-row px-[18px] py-3" data-cy="team-deactivated-row" :data-member-id="m.id">
-                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-chip-bg text-[13px] font-bold text-chip-text">{{ initials(m.full_name) }}</span>
+                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-chip-bg text-[13px] font-semibold text-chip-text">{{ initials(m.full_name) }}</span>
                 <div class="flex min-w-0 flex-1 flex-col gap-0.5">
                   <strong class="text-[15px] text-ink-700">{{ m.full_name }}</strong>
                   <span class="text-[13px] text-ink-muted">{{ t(`Deactivated ${formatShortDate(m.deleted_at!)} · their appointments, notes and payments are kept`, `Desactivado el ${formatShortDate(m.deleted_at!)} · sus citas, notas y cobros se conservan`) }}</span>
@@ -430,7 +430,7 @@ onMounted(() => {
           <!-- Pending invites -->
           <section v-if="invites.length" aria-labelledby="h-invites" class="flex flex-col gap-3 rounded-card border border-line bg-surface p-6" data-cy="team-invites">
             <div class="flex flex-col gap-1">
-              <h2 id="h-invites" class="text-[16px] font-bold text-ink-900">{{ t(`Pending invites · ${invites.length}`, `Invitaciones pendientes · ${invites.length}`) }}</h2>
+              <h2 id="h-invites" class="text-[16px] font-semibold text-ink-900">{{ t(`Pending invites · ${invites.length}`, `Invitaciones pendientes · ${invites.length}`) }}</h2>
               <p class="text-[13px] text-ink-muted">{{ t('Whoever opens the link joins with that role. Invites do not expire: revoke the ones you no longer want.', 'Quien abra el enlace entra con ese rol. Las invitaciones no caducan: revoca las que ya no quieras.') }}</p>
             </div>
             <div v-for="i in invites" :key="i.id" class="flex flex-wrap items-center gap-2.5 border-t border-line-row pt-3" data-cy="team-invite-row">
@@ -440,14 +440,14 @@ onMounted(() => {
               </div>
               <UiBtn data-cy="team-invite-copy" @click="copyInvite(i)">{{ t('Copy link', 'Copiar enlace') }}</UiBtn>
               <UiBtn v-if="i.email" data-cy="team-invite-resend" :disabled="resending === i.id" @click="resend(i)">{{ t('Resend email', 'Reenviar email') }}</UiBtn>
-              <button type="button" data-cy="team-invite-revoke" class="h-9 touch:h-11 rounded-ctl px-3.5 text-[14px] font-semibold text-ink-500 hover:bg-surface-subtle hover:text-ink-700" @click="revokeFor = i">{{ t('Revoke', 'Revocar') }}</button>
+              <button type="button" data-cy="team-invite-revoke" class="h-9 touch:h-11 rounded-ctl px-3.5 text-[14px] font-normal text-ink-500 hover:bg-surface-subtle hover:text-ink-700" @click="revokeFor = i">{{ t('Revoke', 'Revocar') }}</button>
             </div>
           </section>
 
           <!-- Imported names -->
           <section v-if="importedNames.length" id="importados" aria-labelledby="h-imported" class="flex scroll-mt-4 flex-col gap-3 rounded-card border border-line bg-surface p-6" data-cy="team-imported">
             <div class="flex flex-col gap-1">
-              <h2 id="h-imported" class="text-[16px] font-bold text-ink-900">{{ t(`Imported names not linked · ${importedNames.length}`, `Nombres importados sin vincular · ${importedNames.length}`) }}</h2>
+              <h2 id="h-imported" class="text-[16px] font-semibold text-ink-900">{{ t(`Imported names not linked · ${importedNames.length}`, `Nombres importados sin vincular · ${importedNames.length}`) }}</h2>
               <p class="text-[13px] leading-snug text-ink-muted">{{ t('Appointments imported from PracticeHub that only carry the practitioner\'s name. Link them to someone on the team, or invite that person so they become theirs when they join.', 'Citas importadas de PracticeHub que solo traen el nombre del profesional. Vincúlalas a alguien del equipo, o invítale para que sean suyas al entrar.') }}</p>
             </div>
             <div v-for="n in importedNames" :key="n.name" class="flex flex-wrap items-center gap-2.5 border-t border-line-row pt-3" data-cy="team-imported-row" :data-name="n.name">
@@ -464,7 +464,7 @@ onMounted(() => {
                 <option v-for="m in active" :key="m.id" :value="m.id">{{ m.full_name }}</option>
               </select>
               <UiBtn data-cy="team-imported-link" :disabled="!linkTarget[n.name]" @click="askLink(n)">{{ t('Link', 'Vincular') }}</UiBtn>
-              <button type="button" data-cy="team-imported-invite" class="h-9 touch:h-11 rounded-ctl px-3.5 text-[14px] font-semibold text-brand-text hover:bg-surface-subtle" @click="openInvite({ name: n.name, link: n.name })">{{ t('Invite as practitioner', 'Invitar como profesional') }}</button>
+              <button type="button" data-cy="team-imported-invite" class="h-9 touch:h-11 rounded-ctl px-3.5 text-[14px] font-normal text-brand-text hover:bg-surface-subtle" @click="openInvite({ name: n.name, link: n.name })">{{ t('Invite as practitioner', 'Invitar como profesional') }}</button>
               </template>
             </div>
           </section>
@@ -472,7 +472,7 @@ onMounted(() => {
           <!-- Require two-factor -->
           <section aria-labelledby="h-2fa" class="flex items-start gap-3.5 rounded-card border border-line bg-surface p-6" data-testid="require-two-factor">
             <div class="flex min-w-0 flex-1 flex-col gap-1">
-              <h2 id="h-2fa" class="text-[16px] font-bold text-ink-900">{{ t('Require two-factor authentication', 'Exigir verificación en dos pasos') }}</h2>
+              <h2 id="h-2fa" class="text-[16px] font-semibold text-ink-900">{{ t('Require two-factor authentication', 'Exigir verificación en dos pasos') }}</h2>
               <p class="text-[13px] leading-snug text-ink-muted">
                 {{ t('Everyone on the team signs in with their password and a 6-digit code from an authenticator app. Anyone who has not set it up is asked to the next time they open QuiroFlow.', 'Todo el equipo inicia sesión con su contraseña y un código de 6 dígitos de una app de autenticación. A quien no lo tenga configurado se le pedirá la próxima vez que abra QuiroFlow.') }}
               </p>
@@ -480,7 +480,7 @@ onMounted(() => {
                 {{ t('Set up two-factor on your own login first, in', 'Primero configura la verificación en dos pasos en tu propio acceso, en') }}
                 <NuxtLink to="/account" class="underline">{{ t('Account Settings', 'Ajustes de la Cuenta') }}</NuxtLink>.
               </p>
-              <p v-else-if="membersWithoutTwoFactor.length > 0" class="text-[13px] font-semibold text-warning-text">
+              <p v-else-if="membersWithoutTwoFactor.length > 0" class="text-[13px] font-normal text-warning-text">
                 {{ t('Not set up yet:', 'Aún sin configurar:') }} {{ membersWithoutTwoFactor.map((m) => m.full_name).join(', ') }}
               </p>
             </div>
@@ -524,7 +524,7 @@ onMounted(() => {
       @cancel="linkFor = null"
     >
       <p class="text-[14px] text-ink-500">{{ t(`The imported appointments under "${linkFor.name}" become theirs: in their calendar, reports and My Day. The imported name is kept on each appointment.`, `Las citas importadas a nombre de «${linkFor.name}» pasan a ser suyas: aparecerán en su calendario, sus informes y su Mi día. El nombre importado se conserva en cada cita.`) }}</p>
-      <p v-if="linking" class="mt-2 font-mono text-[13px] text-ink-700" data-cy="link-progress">{{ linkedSoFar }} / {{ linkFor.count }}</p>
+      <p v-if="linking" class="mt-2 tabular-nums text-[13px] text-ink-700" data-cy="link-progress">{{ linkedSoFar }} / {{ linkFor.count }}</p>
     </UiConfirmDialog>
     <UiConfirmDialog
       v-if="requireConfirmOpen"

@@ -66,7 +66,7 @@ function loaded(patch: AudienceSegmentDraft) {
   open.value = null
   emit('update', patch)
 }
-const BTN = 'text-[12.5px] font-semibold text-brand-text underline-offset-2 hover:underline touch:min-h-11'
+const BTN = 'text-[12.5px] font-normal text-brand-text underline-offset-2 hover:underline touch:min-h-11'
 </script>
 
 <template>

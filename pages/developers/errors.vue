@@ -67,7 +67,7 @@ const retry = `async function callWithRetry(url, options, attempt = 0) {
       <table class="w-full min-w-[520px] text-[12.5px]">
         <tbody class="divide-y divide-line-row">
           <tr v-for="row in CODES" :key="row.code" class="align-top">
-            <td class="w-[64px] px-3 py-2 font-mono text-[12px] text-ink-900">{{ row.status }}</td>
+            <td class="w-[64px] px-3 py-2 tabular-nums text-[12px] text-ink-900">{{ row.status }}</td>
             <td class="w-[150px] px-3 py-2"><code class="font-mono text-[12px] text-ink-900">{{ row.code }}</code></td>
             <!-- eslint-disable-next-line vue/no-v-html -- authored copy, not user input -->
             <td class="px-3 py-2 leading-relaxed text-ink-muted2" v-html="row.when" />

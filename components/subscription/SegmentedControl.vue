@@ -41,7 +41,7 @@ function onKeydown(event: KeyboardEvent) {
       :class="
         item.key === modelValue
           ? 'border border-line-control bg-surface font-semibold text-ink-900 shadow-card'
-          : 'font-medium text-ink-muted hover:text-ink-700 focus-visible:text-ink-700'
+          : 'font-normal text-ink-muted hover:text-ink-700 focus-visible:text-ink-700'
       "
       @click="emit('update:modelValue', item.key)"
     >

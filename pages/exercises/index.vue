@@ -51,7 +51,7 @@ function onTabKey(e: KeyboardEvent) {
           :aria-controls="`section-panel-${tb.key}`"
           :tabindex="section === tb.key ? 0 : -1"
           :data-cy="`section-tab-${tb.key}`"
-          class="-mb-px flex h-11 shrink-0 items-center border-b-2 px-3 text-[14px] font-semibold"
+          class="-mb-px flex h-11 shrink-0 items-center border-b-2 px-3 text-[14px] font-normal"
           :class="section === tb.key ? 'border-brand text-ink-900' : 'border-transparent text-ink-muted hover:text-ink-700'"
           @click="section = tb.key"
         >

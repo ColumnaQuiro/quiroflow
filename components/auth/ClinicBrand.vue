@@ -25,7 +25,7 @@ const initials = computed(() =>
     <span
       v-else
       aria-hidden="true"
-      class="flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-ctl bg-brand text-[11px] font-bold text-brand-on"
+      class="flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-ctl bg-brand text-[11px] font-semibold text-brand-on"
     >{{ initials }}</span>
     <span class="truncate text-[16px] font-semibold tracking-tightTitle text-ink-900">{{ shownName }}</span>
   </div>

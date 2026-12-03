@@ -339,7 +339,7 @@ const input = 'h-10 w-full rounded-ctl border border-line-control bg-surface px-
     <div v-if="loading" class="mt-3 grid gap-2.5 md:grid-cols-2"><UiSkeleton v-for="i in 2" :key="i" class="h-[76px] rounded-ctl" /></div>
     <p v-else-if="loadError" class="mt-2 text-[12.5px] text-danger-text">
       {{ t("Couldn't load them.", 'No se han podido cargar.') }}
-      <button type="button" class="ml-1 font-semibold text-brand-text" @click="load">{{ t('Try again', 'Reintentar') }}</button>
+      <button type="button" class="ml-1 font-normal text-brand-text" @click="load">{{ t('Try again', 'Reintentar') }}</button>
     </p>
     <!-- grid-cols-1 (minmax(0,1fr)), not the implicit auto column: on a phone
          the week's seven days plus "0 of 7 days" are wider than the card, and
@@ -355,17 +355,17 @@ const input = 'h-10 w-full rounded-ctl border border-line-control bg-surface px-
         </div>
         <div class="min-w-0 flex-1">
           <div class="flex items-start justify-between gap-2">
-            <p class="min-w-0 text-[13.5px] font-medium leading-snug text-ink-900">{{ pe.exercises?.name }}</p>
-            <button type="button" class="shrink-0 text-[12px] font-medium text-ink-muted hover:text-ink-700" :data-cy="`exercise-end-${pe.id}`" @click="end(pe.id)">{{ t('Remove', 'Quitar') }}</button>
+            <p class="min-w-0 text-[13.5px] font-normal leading-snug text-ink-900">{{ pe.exercises?.name }}</p>
+            <button type="button" class="shrink-0 text-[12px] font-normal text-ink-muted hover:text-ink-700" :data-cy="`exercise-end-${pe.id}`" @click="end(pe.id)">{{ t('Remove', 'Quitar') }}</button>
           </div>
           <p v-if="dose(pe) || pe.patient_schedule_id" class="text-[12.5px] text-ink-muted" data-cy="exercise-row-dose">
-            {{ dose(pe) }}<span v-if="pe.patient_schedule_id" class="ml-1 rounded-full bg-brand-tint px-1.5 py-px text-[11px] font-medium text-brand-text" data-cy="exercise-row-scheduled">{{ t('By visit', 'Por visitas') }}</span>
+            {{ dose(pe) }}<span v-if="pe.patient_schedule_id" class="ml-1 rounded-full bg-brand-tint px-1.5 py-px text-[11px] font-normal text-brand-text" data-cy="exercise-row-scheduled">{{ t('By visit', 'Por visitas') }}</span>
           </p>
           <!-- Where it came from: a patient type, or someone on the team. Removing
                one a type gave is remembered, so updating the type does not put it back. -->
           <p v-if="origin(pe)" class="text-[11.5px] text-ink-faint" data-cy="exercise-row-origin">{{ origin(pe) }}</p>
           <div class="mt-1.5 flex flex-wrap items-center gap-1" :aria-label="t('Last seven days', 'Últimos siete días')">
-            <span v-for="d in daysDone(pe)" :key="d.date" class="flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-semibold" :class="d.done ? 'bg-success-accent text-success-on' : 'bg-chip-bg text-ink-faint'" :title="d.date">{{ d.initial }}</span>
+            <span v-for="d in daysDone(pe)" :key="d.date" class="flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-normal" :class="d.done ? 'bg-success-accent text-success-on' : 'bg-chip-bg text-ink-faint'" :title="d.date">{{ d.initial }}</span>
             <span class="ml-1.5 text-[11.5px] text-ink-muted2" data-cy="exercise-adherence">{{ t(`${daysDone(pe).filter((d) => d.done).length} of 7 days`, `${daysDone(pe).filter((d) => d.done).length} de 7 días`) }}</span>
           </div>
         </div>
@@ -387,7 +387,7 @@ const input = 'h-10 w-full rounded-ctl border border-line-control bg-surface px-
 
     <p v-if="notice" class="mt-1.5 text-[12.5px] text-success-text" data-cy="exercises-notice">{{ notice }}</p>
     <div v-if="!loading && !open && assigned.length >= 2 && can('exercises_manage')" class="mt-1">
-      <button v-if="!savingAs" type="button" class="text-[12px] font-medium text-ink-muted hover:text-brand-text" data-cy="exercises-save-as-program" @click="savingAs = true; notice = ''">{{ t('Save these as a programme…', 'Guardar como programa…') }}</button>
+      <button v-if="!savingAs" type="button" class="text-[12px] font-normal text-ink-muted hover:text-brand-text" data-cy="exercises-save-as-program" @click="savingAs = true; notice = ''">{{ t('Save these as a programme…', 'Guardar como programa…') }}</button>
       <form v-else class="mt-1.5 flex flex-wrap gap-2" @submit.prevent="saveAsProgram">
         <input v-model="programName" :class="[input, 'min-w-0 flex-1']" :placeholder="t('Programme name, e.g. Low back basics', 'Nombre, p. ej. Lumbalgia básica')" data-cy="exercises-program-name" />
         <UiBtn type="submit" variant="primary" data-cy="exercises-program-save">{{ t('Save', 'Guardar') }}</UiBtn>
@@ -402,20 +402,20 @@ const input = 'h-10 w-full rounded-ctl border border-line-control bg-surface px-
         <div class="max-h-[340px] overflow-y-auto rounded-ctl border border-line-control" data-cy="exercise-pick">
           <template v-for="section in [{ key: 'clinic', label: t('Your programmes', 'Tus programas'), items: clinicPrograms }, { key: 'catalog', label: t('QuiroFlow programmes', 'Programas de QuiroFlow'), items: catalogPrograms }]" :key="section.key">
             <template v-if="section.items.length">
-              <p class="sticky top-0 z-[1] bg-surface-subtle px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[.05em] text-ink-muted">{{ section.label }}</p>
+              <p class="sticky top-0 z-[1] bg-surface-subtle px-3 py-1.5 text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ section.label }}</p>
               <label v-for="p in section.items" :key="p.key" class="flex cursor-pointer items-start gap-2.5 px-3 py-2 hover:bg-surface-subtle" data-cy="exercise-group">
                 <input type="checkbox" class="mt-0.5 rounded border-line-control text-brand-text focus:ring-brand" :checked="allChosen(p.entries)" :disabled="!p.entries.some((e) => !e.had)" @change="toggleGroup(p.entries)" />
                 <span class="min-w-0 flex-1">
-                  <span class="block text-[13.5px] font-medium text-ink-900">{{ p.name }} ({{ p.entries.length }})</span>
+                  <span class="block text-[13.5px] font-normal text-ink-900">{{ p.name }} ({{ p.entries.length }})</span>
                   <span class="block truncate text-[12px] text-ink-muted">{{ p.entries.map((e) => e.name).join(' · ') }}</span>
                 </span>
               </label>
             </template>
           </template>
           <template v-for="l in lists" :key="l.key">
-            <p class="sticky top-0 z-[1] flex items-center justify-between gap-2 bg-surface-subtle px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[.05em] text-ink-muted">
+            <p class="sticky top-0 z-[1] flex items-center justify-between gap-2 bg-surface-subtle px-3 py-1.5 text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">
               {{ l.label }}
-              <button v-if="l.all" type="button" class="text-[11.5px] font-medium normal-case tracking-normal text-brand-text" data-cy="exercise-group-all" @click="toggleGroup(l.entries)">
+              <button v-if="l.all" type="button" class="text-[11.5px] font-normal normal-case tracking-normal text-brand-text" data-cy="exercise-group-all" @click="toggleGroup(l.entries)">
                 {{ allChosen(l.entries) ? t('Untick all', 'Quitar todos') : t('Tick all', 'Marcar todos') }}
               </button>
             </p>
@@ -424,12 +424,12 @@ const input = 'h-10 w-full rounded-ctl border border-line-control bg-surface px-
               <img v-if="poster(e.slug)" :src="poster(e.slug)!" alt="" loading="lazy" class="h-[27px] w-12 shrink-0 rounded-ctlSm bg-surface-subtle object-cover" />
               <span class="min-w-0 flex-1 text-[13.5px] text-ink-900">{{ e.name }}</span>
               <span v-if="e.had" class="shrink-0 text-[11.5px] text-ink-muted">{{ t('Already has it', 'Ya lo tiene') }}</span>
-              <button v-else-if="e.slug" type="button" class="shrink-0 text-[11.5px] font-medium text-brand-text" :aria-label="t(`Watch ${e.name}`, `Ver ${e.name}`)" @click.prevent="preview = preview?.key === e.key ? null : e">▶</button>
+              <button v-else-if="e.slug" type="button" class="shrink-0 text-[11.5px] font-normal text-brand-text" :aria-label="t(`Watch ${e.name}`, `Ver ${e.name}`)" @click.prevent="preview = preview?.key === e.key ? null : e">▶</button>
             </label>
           </template>
           <p v-if="!clinicPrograms.length && !catalogPrograms.length && !lists.length" class="px-3 py-3 text-[13px] text-ink-faint">{{ t('Nothing matches.', 'No hay coincidencias.') }}</p>
         </div>
-        <button type="button" class="text-[12.5px] font-medium text-brand-text" data-cy="exercise-new" @click="creating = true; formError = ''">{{ t('+ New exercise', '+ Ejercicio nuevo') }}</button>
+        <button type="button" class="text-[12.5px] font-normal text-brand-text" data-cy="exercise-new" @click="creating = true; formError = ''">{{ t('+ New exercise', '+ Ejercicio nuevo') }}</button>
 
         <div v-if="preview?.slug" class="max-w-[360px]" data-cy="exercise-pick-preview">
           <ExercisesCatalogVideo :key="preview.slug" :slug="preview.slug" :label="preview.name" />
@@ -438,7 +438,7 @@ const input = 'h-10 w-full rounded-ctl border border-line-control bg-surface px-
 
         <div v-if="chosen.length" class="space-y-1.5" data-cy="exercise-chosen-list">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <p class="text-[11px] font-semibold uppercase tracking-[.05em] text-ink-muted">{{ t(`Chosen (${chosen.length})`, `Elegidos (${chosen.length})`) }}</p>
+            <p class="text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t(`Chosen (${chosen.length})`, `Elegidos (${chosen.length})`) }}</p>
             <label v-if="chosen.length > 1" class="flex items-center gap-1.5 text-[12px] text-ink-700">
               <input v-model="allProgressive" type="checkbox" class="rounded border-line-control text-brand-text focus:ring-brand" data-cy="exercise-all-progressive" />
               {{ t('All progressive', 'Todos progresivos') }}
@@ -448,9 +448,9 @@ const input = 'h-10 w-full rounded-ctl border border-line-control bg-surface px-
             <div class="flex items-center justify-between gap-2">
               <span class="flex min-w-0 items-center gap-2">
                 <img v-if="poster(c.slug)" :src="poster(c.slug)!" alt="" class="h-[27px] w-12 shrink-0 rounded-ctlSm bg-surface object-cover" />
-                <span class="min-w-0 text-[13.5px] font-medium text-ink-900">{{ c.name }}</span>
+                <span class="min-w-0 text-[13.5px] font-normal text-ink-900">{{ c.name }}</span>
               </span>
-              <button type="button" class="shrink-0 text-[12px] font-medium text-ink-muted" data-cy="exercise-chosen-remove" @click="drop(c.key)">{{ t('Remove', 'Quitar') }}</button>
+              <button type="button" class="shrink-0 text-[12px] font-normal text-ink-muted" data-cy="exercise-chosen-remove" @click="drop(c.key)">{{ t('Remove', 'Quitar') }}</button>
             </div>
             <div class="mt-1.5 grid grid-cols-[4.5rem_1fr_1fr] gap-2">
               <template v-if="!c.progressive">
@@ -470,7 +470,7 @@ const input = 'h-10 w-full rounded-ctl border border-line-control bg-surface px-
       </template>
 
       <template v-else>
-        <button type="button" class="text-[12.5px] font-medium text-ink-muted hover:text-brand-text" data-cy="exercise-back" @click="creating = false; formError = ''">{{ t('← Back to the list', '← Volver a la lista') }}</button>
+        <button type="button" class="text-[12.5px] font-normal text-ink-muted hover:text-brand-text" data-cy="exercise-back" @click="creating = false; formError = ''">{{ t('← Back to the list', '← Volver a la lista') }}</button>
         <input v-model="name" :class="input" :placeholder="t('Name, e.g. Cat-camel', 'Nombre, p. ej. Gato-camello')" data-cy="exercise-name" />
         <textarea v-model="instructions" rows="2" :class="[input, 'h-auto py-2']" :placeholder="t('How to do it (optional)', 'Cómo hacerlo (opcional)')" />
         <input v-model="mediaUrl" type="url" inputmode="url" :class="input" :placeholder="t('YouTube or other video link (optional)', 'Enlace de YouTube u otro vídeo (opcional)')" data-cy="exercise-link" />

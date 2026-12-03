@@ -98,7 +98,7 @@ const t = useT()
         <table class="w-full min-w-[640px] border-collapse text-[13px]">
           <caption class="sr-only">{{ kind === 'list' ? t('Lists', 'Listas') : t('Segments', 'Segmentos') }}</caption>
           <thead>
-            <tr class="border-b border-line-row bg-surface-subtle2 text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint">
+            <tr class="border-b border-line-row bg-surface-subtle2 text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">
               <th scope="col" class="px-5 py-2.5 text-left">{{ t('Name', 'Nombre') }}</th>
               <th scope="col" class="w-[110px] px-3 py-2.5 text-right">{{ t('Patients', 'Pacientes') }}</th>
               <th v-if="kind === 'list'" scope="col" class="w-[190px] px-3 py-2.5 text-left">{{ t('Accept marketing', 'Aceptan publicidad') }}</th>
@@ -124,7 +124,7 @@ const t = useT()
               @click="emit('open', row.id)"
             >
               <td class="px-5 py-2.5">
-                <p class="flex items-center gap-1.5 text-[13.5px] font-[560] text-ink-900">
+                <p class="flex items-center gap-1.5 text-[13.5px] font-normal text-ink-900">
                   <button type="button" :data-cy="`${kind}-open`" class="truncate text-left outline-none hover:underline focus-visible:shadow-focus" @click.stop="emit('open', row.id)">
                     {{ row.name }}
                   </button>
@@ -133,7 +133,7 @@ const t = useT()
                 <p v-if="row.detail" class="truncate text-[11.5px] text-ink-muted2">{{ row.detail }}</p>
               </td>
               <td class="px-3 py-2.5 text-right">
-                <span :data-cy="`${kind}-count`" class="font-mono text-[12.5px] text-ink-700 transition-opacity" :class="counting ? 'opacity-50' : ''">{{ row.count ?? '…' }}</span>
+                <span :data-cy="`${kind}-count`" class="tabular-nums text-[12.5px] text-ink-700 transition-opacity" :class="counting ? 'opacity-50' : ''">{{ row.count ?? '…' }}</span>
               </td>
               <td v-if="kind === 'list'" class="px-3 py-2.5 text-[12px] text-ink-muted">
                 <template v-if="row.count !== undefined">

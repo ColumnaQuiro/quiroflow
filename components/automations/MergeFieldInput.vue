@@ -78,7 +78,7 @@ function pick(key: string) {
     <button
       ref="button"
       type="button"
-      class="absolute right-1 top-1/2 flex h-7 w-8 -translate-y-1/2 items-center justify-center rounded-ctlSm font-mono text-[12px] font-semibold text-ink-muted hover:bg-surface-subtle hover:text-brand-text touch:h-9 touch:w-10"
+      class="absolute right-1 top-1/2 flex h-7 w-8 -translate-y-1/2 items-center justify-center rounded-ctlSm tabular-nums text-[12px] font-normal text-ink-muted hover:bg-surface-subtle hover:text-brand-text touch:h-9 touch:w-10"
       :aria-label="t('Insert a field', 'Insertar un campo')"
       :title="t('Insert a field ({{ also works)', 'Insertar un campo (también con {{)')"
       :data-test="testId ? `${testId}-fields` : undefined"

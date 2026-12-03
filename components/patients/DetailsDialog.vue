@@ -435,7 +435,7 @@ async function save() {
 }
 
 const inputClass = 'mt-1 w-full rounded-ctl border border-line-control bg-surface px-3 py-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none'
-const labelClass = 'block text-[12px] font-medium text-ink-muted'
+const labelClass = 'block text-[12px] font-normal text-ink-muted'
 
 // Ties each visible <label> to the field under it (for/id), so a screen
 // reader announces the field by its name.
@@ -554,7 +554,7 @@ const fieldId = useId()
           <dt class="text-[11.5px] text-ink-muted2">{{ t('Tags', 'Etiquetas') }}</dt>
           <dd class="mt-0.5 text-[13.5px] text-ink-700">
             <span v-if="patient.tags.length === 0">{{ t('None', 'Ninguna') }}</span>
-            <span v-for="tag in patient.tags" :key="tag" class="mr-1 inline-block rounded-pill bg-chip-bg px-2 py-0.5 text-[11px] font-medium text-chip-text">
+            <span v-for="tag in patient.tags" :key="tag" class="mr-1 inline-block rounded-pill bg-chip-bg px-2 py-0.5 text-[11px] font-normal text-chip-text">
               {{ tag }}
             </span>
           </dd>
@@ -710,11 +710,11 @@ const fieldId = useId()
           </label>
           <p v-if="typedAge !== null && typedAge < ADULT_AGE && !isMinor" class="mt-1.5 pl-5 text-[12px] text-warning-text" data-cy="patient-age-minor-hint">
             {{ t(`${typedAge} years old by the date of birth.`, `Tiene ${typedAge} años según la fecha de nacimiento.`) }}
-            <button type="button" class="font-semibold underline" @click="isMinor = true">{{ t('Mark as under age', 'Marcar como menor') }}</button>
+            <button type="button" class="font-normal underline" @click="isMinor = true">{{ t('Mark as under age', 'Marcar como menor') }}</button>
           </p>
           <p v-else-if="typedAge !== null && typedAge >= ADULT_AGE && isMinor" class="mt-1.5 pl-5 text-[12px] text-warning-text" data-cy="patient-age-adult-hint">
             {{ t(`${typedAge} years old by the date of birth: no longer under age.`, `Tiene ${typedAge} años según la fecha de nacimiento: ya no es menor.`) }}
-            <button type="button" class="font-semibold underline" @click="isMinor = false">{{ t('Unmark', 'Desmarcar') }}</button>
+            <button type="button" class="font-normal underline" @click="isMinor = false">{{ t('Unmark', 'Desmarcar') }}</button>
           </p>
           <div v-if="isMinor" class="mt-2.5 pl-5">
             <label :class="labelClass">{{ t('Tutor (parent / guardian, must be an existing patient)', 'Tutor (padre/madre o tutor legal, debe ser un paciente existente)') }}</label>

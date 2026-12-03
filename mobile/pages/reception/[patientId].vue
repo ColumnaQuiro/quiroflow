@@ -89,8 +89,8 @@ const initials = computed(() => (lock.value?.clinicName ?? '').split(/\s+/).filt
     <!-- No top inset here: app.vue's root box already pads for the status bar. -->
     <header class="flex shrink-0 items-center justify-between gap-3 border-b border-line px-5 py-3 md:px-10">
       <div class="flex min-w-0 items-center gap-2.5">
-        <span class="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[9px] bg-brand text-[12px] font-bold text-brand-on">{{ initials }}</span>
-        <span class="truncate text-[15px] font-semibold text-ink-900">{{ lock.clinicName }}</span>
+        <span class="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-ctl bg-brand text-[12px] font-semibold text-brand-on">{{ initials }}</span>
+        <span class="truncate text-[15px] font-normal text-ink-900">{{ lock.clinicName }}</span>
       </div>
       <button type="button" class="flex h-9 items-center gap-1.5 rounded-ctl px-2 text-[12.5px] text-ink-muted" data-cy="reception-exit" @click="exitOpen = true">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 018 0v3" /></svg>

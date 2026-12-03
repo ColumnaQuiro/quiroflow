@@ -100,17 +100,17 @@ const retentionRate = computed(() => {
   <ul v-else class="divide-y divide-line-row2 text-[13px]">
     <li class="flex items-center justify-between py-1.5">
       <span class="text-ink-700">{{ t('Visits', 'Visitas') }}</span>
-      <span class="font-mono text-[12.5px] text-ink-900">{{ stats.visits }}</span>
+      <span class="tabular-nums text-[12.5px] text-ink-900">{{ stats.visits }}</span>
     </li>
     <li class="flex items-center justify-between py-1.5">
       <span class="text-ink-700">{{ t('Average income per visit', 'Ingreso medio por visita') }}</span>
-      <span class="font-mono text-[12.5px] text-ink-900">{{ incomePerVisitCents !== null ? formatEurFromAmount(incomePerVisitCents / 100) : '—' }}</span>
+      <span class="tabular-nums text-[12.5px] text-ink-900">{{ incomePerVisitCents !== null ? formatEurFromAmount(incomePerVisitCents / 100) : '—' }}</span>
     </li>
     <li class="flex items-center justify-between py-1.5">
       <!-- What retentionRate measures: of the patients seen in the period,
            the share who had a completed visit before it. -->
       <span class="text-ink-700">{{ t('Returning patients', 'Pacientes que repiten') }}</span>
-      <span class="font-mono text-[12.5px] text-ink-900">{{ retentionRate !== null ? `${retentionRate}%` : '—' }}</span>
+      <span class="tabular-nums text-[12.5px] text-ink-900">{{ retentionRate !== null ? `${retentionRate}%` : '—' }}</span>
     </li>
   </ul>
 </template>

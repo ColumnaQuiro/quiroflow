@@ -110,7 +110,7 @@ async function download(part: number | null = null) {
   }
 }
 
-const chip = (on: boolean) => ['flex h-9 shrink-0 items-center rounded-full border px-3.5 text-[13px] font-semibold', on ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700']
+const chip = (on: boolean) => ['flex h-9 shrink-0 items-center rounded-ctl border px-3.5 text-[13px] font-normal', on ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700']
 </script>
 
 <template>
@@ -128,7 +128,7 @@ const chip = (on: boolean) => ['flex h-9 shrink-0 items-center rounded-full bord
 
     <p v-if="error" class="rounded-card border border-danger-border bg-danger-bg px-3.5 py-3 text-[13.5px] text-danger-text" role="alert">
       {{ error }}
-      <button v-if="!preview" type="button" class="ml-1 font-semibold underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
+      <button v-if="!preview" type="button" class="ml-1 font-normal underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
     </p>
     <div v-if="shareNote" class="flex items-center gap-3 rounded-card border border-line bg-surface px-3.5 py-2.5 text-[13.5px] text-ink-700" role="status" data-cy="report-gestoria-share-note">
       <span class="min-w-0 flex-1">{{ shareNote }}</span>
@@ -155,7 +155,7 @@ const chip = (on: boolean) => ['flex h-9 shrink-0 items-center rounded-full bord
           :subtitle="`${preview.iva.total.count} factura(s) · ${t('Base', 'Base imponible')} ${formatEur(preview.iva.total.baseCents)}`"
           :value="formatEur(preview.iva.total.totalCents)"
           :value-note="`${t('IVA', 'Cuota IVA')} ${formatEur(preview.iva.total.cuotaCents)}`"
-          class="font-semibold"
+          class="font-normal"
           data-cy="report-gestoria-iva-total"
         />
       </ul>
@@ -169,7 +169,7 @@ const chip = (on: boolean) => ['flex h-9 shrink-0 items-center rounded-full bord
     </ReportsModule>
 
     <section class="flex flex-col gap-2.5 rounded-card border border-line bg-surface px-4 py-3.5">
-      <h2 class="text-[14.5px] font-bold text-ink-900">{{ t('Download for the accountant', 'Descargar para la gestoría') }}</h2>
+      <h2 class="text-[14.5px] font-semibold text-ink-900">{{ t('Download for the accountant', 'Descargar para la gestoría') }}</h2>
       <p class="text-[13px] text-ink-muted">{{ t('A ZIP with the facturas book (libro registro de facturas expedidas), the IVA summary, the payments and the visits, as CSV files that open in Excel; and, if they want them, the facturas themselves as PDF.', 'Un ZIP con el libro registro de facturas expedidas, el resumen de IVA, los cobros y las visitas, en CSV que se abren en Excel; y, si las quieren, las facturas en PDF.') }}</p>
       <AppButton variant="primary" :disabled="downloading !== null || (!preview?.count && !preview?.visits?.attended)" data-cy="report-gestoria-download" @click="download()">{{ downloading === 'book' ? t('Preparing…', 'Preparando…') : t('Download ZIP', 'Descargar ZIP') }}</AppButton>
       <div v-if="preview?.pdfParts" class="flex flex-col gap-2 border-t border-line-divider pt-2.5">

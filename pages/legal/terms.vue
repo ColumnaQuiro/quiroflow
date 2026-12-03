@@ -5,7 +5,7 @@ definePageMeta({ layout: false })
 <template>
   <div class="min-h-screen bg-surface-page">
     <div class="mx-auto max-w-[720px] px-6 py-16">
-      <NuxtLink to="/" class="text-[13px] font-medium text-brand-text hover:text-brand-hover">&larr; QuiroFlow</NuxtLink>
+      <NuxtLink to="/" class="text-[13px] font-normal text-brand-text hover:text-brand-hover">&larr; QuiroFlow</NuxtLink>
 
       <div class="mt-6 rounded-card border border-warning-border bg-warning-bg px-4 py-3 text-[13px] text-warning-text">
         <strong>Draft — pending legal review.</strong> This page has not been reviewed by a lawyer and should not be published or relied on until

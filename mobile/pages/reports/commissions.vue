@@ -160,11 +160,11 @@ function figures(f: PayFacts) {
 
     <p v-if="failed" class="rounded-card border border-danger-border bg-danger-bg px-3.5 py-3 text-[13.5px] text-danger-text" role="alert">
       {{ t('Could not load the report.', 'No se ha podido cargar el informe.') }}
-      <button type="button" class="ml-1 font-semibold underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
+      <button type="button" class="ml-1 font-normal underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
     </p>
 
     <ReportsStat :label="t('Total', 'Total')" :loading="loading">
-      <p class="font-mono text-[23px] font-semibold text-ink-900" data-cy="report-commissions-total">{{ formatEur(totalCents) }}</p>
+      <p class="tabular-nums text-[23px] font-semibold text-ink-900" data-cy="report-commissions-total">{{ formatEur(totalCents) }}</p>
       <p class="text-[12px] text-ink-muted">{{ labelOf(month) }}</p>
     </ReportsStat>
 
@@ -180,11 +180,11 @@ function figures(f: PayFacts) {
             @click="open = open === r.member.id ? null : r.member.id"
           >
             <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span class="truncate text-[14.5px] font-medium text-ink-900">{{ r.member.full_name }}</span>
+              <span class="truncate text-[14.5px] font-normal text-ink-900">{{ r.member.full_name }}</span>
               <span class="text-[12.5px] leading-snug text-ink-muted">{{ figures(r.facts) }}</span>
             </span>
             <span class="shrink-0 text-right" data-cy="report-commissions-earned">
-              <span v-if="r.pay" class="font-mono text-[14.5px] font-semibold tabular-nums text-ink-900">{{ formatEur(r.pay.totalCents) }}</span>
+              <span v-if="r.pay" class="tabular-nums text-[14.5px] font-normal text-ink-900">{{ formatEur(r.pay.totalCents) }}</span>
               <span v-else class="text-[12.5px] text-ink-faint">{{ t('No pay plan', 'Sin retribución') }}</span>
             </span>
             <AppChevron v-if="r.pay" :dir="open === r.member.id ? 'down' : 'right'" :size="16" class="shrink-0 text-ink-faint" />
@@ -192,7 +192,7 @@ function figures(f: PayFacts) {
           <ul v-if="open === r.member.id && r.pay" class="mb-2.5 flex flex-col gap-1.5 rounded-ctl bg-surface-subtle px-3 py-2.5" data-cy="report-commissions-detail">
             <li v-for="l in r.pay.lines" :key="l.key" class="flex justify-between gap-4 text-[12.5px] text-ink-700">
               <span class="min-w-0">{{ t(LINE[l.key]![0], LINE[l.key]![1]) }}<span v-if="l.detail" class="ml-1.5 text-ink-faint">{{ l.detail }}</span></span>
-              <span class="shrink-0 font-mono tabular-nums">{{ formatEur(l.cents) }}</span>
+              <span class="shrink-0 tabular-nums">{{ formatEur(l.cents) }}</span>
             </li>
           </ul>
         </li>

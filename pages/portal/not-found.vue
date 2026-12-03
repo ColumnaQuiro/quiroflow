@@ -32,7 +32,7 @@ async function signOut() {
           'El correo de esta cuenta no coincide con ninguna ficha de tu clínica. Cierra sesión y entra con el correo que tiene tu clínica, añadiendo el código de la clínica. Si sigue sin funcionar, pide en la clínica que revisen el correo de tu ficha.',
         ) }}
       </p>
-      <button type="button" class="mt-4 text-sm font-medium text-brand hover:text-brand-hover" @click="signOut">
+      <button type="button" class="mt-4 text-sm font-normal text-brand hover:text-brand-hover" @click="signOut">
         {{ t('Sign out', 'Cerrar sesión') }}
       </button>
     </div>

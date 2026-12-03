@@ -26,9 +26,9 @@ const barTone = computed(() => (left.value === 0 ? 'bg-ink-faint' : left.value <
 <template>
   <div>
     <div class="flex items-baseline justify-between gap-3">
-      <p class="min-w-0 truncate text-[13.5px] font-medium text-ink-900">{{ name }}</p>
+      <p class="min-w-0 truncate text-[13.5px] font-normal text-ink-900">{{ name }}</p>
       <p class="shrink-0 text-[13px] text-ink-muted">
-        <span class="text-[15px] font-[640] text-ink-900">{{ left }}</span>
+        <span class="text-[15px] font-normal text-ink-900">{{ left }}</span>
         {{ t(`of ${sessionsTotal} left`, `de ${sessionsTotal} restantes`) }}
       </p>
     </div>

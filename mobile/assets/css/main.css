@@ -224,7 +224,7 @@ select {
 
 /* The figures the planes lead with: large, tight and tabular. */
 .qf-figure {
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: -0.03em;
   line-height: 1.08;
   font-variant-numeric: tabular-nums;

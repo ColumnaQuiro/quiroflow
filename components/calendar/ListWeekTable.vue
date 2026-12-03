@@ -78,9 +78,9 @@ const MONEY_CLASS: Record<ListTone, string> = {
   ink: 'text-ink-900',
 }
 const BUTTON_CLASS: Record<string, string> = {
-  primary: 'border-brand bg-brand font-semibold text-brand-on hover:bg-brand-hover',
-  success: 'border-success-accent bg-success-accent font-semibold text-success-on hover:opacity-90',
-  warning: 'border-warning-accent bg-warning-accent font-semibold text-warning-on hover:opacity-90',
+  primary: 'border-brand bg-brand font-normal text-brand-on hover:bg-brand-hover',
+  success: 'border-success-accent bg-success-accent font-normal text-success-on hover:opacity-90',
+  warning: 'border-warning-accent bg-warning-accent font-normal text-warning-on hover:opacity-90',
   secondary: 'border-line-control bg-surface text-ink-700 hover:border-line-controlHover',
   ghost: 'border-transparent text-ink-muted hover:bg-surface-subtle',
 }
@@ -173,11 +173,11 @@ const CHIPS = computed<{ key: ListWeekFilter; n: number; label: string }[]>(() =
         type="button"
         :data-cy="`list-week-filter-${c.key}`"
         :aria-pressed="filter === c.key"
-        class="flex h-7 shrink-0 items-center gap-1.5 rounded-pill border px-3 text-[12.5px] font-medium transition-colors touch:h-11"
+        class="flex h-7 shrink-0 items-center gap-1.5 rounded-ctl border px-3 text-[12.5px] font-normal transition-colors touch:h-11"
         :class="filter === c.key ? 'border-ink-900 bg-ink-900 text-surface' : 'border-line-control bg-surface text-ink-700 hover:border-line-controlHover'"
         @click="emit('update:filter', c.key)"
       >
-        {{ c.label }} <strong class="font-mono font-semibold">{{ c.n }}</strong>
+        {{ c.label }} <strong class="tabular-nums font-semibold">{{ c.n }}</strong>
       </button>
       <span class="mx-1 h-5 w-px shrink-0 bg-line" aria-hidden="true" />
       <button
@@ -186,7 +186,7 @@ const CHIPS = computed<{ key: ListWeekFilter; n: number; label: string }[]>(() =
         type="button"
         :data-cy="`list-week-filter-${c.key}`"
         :aria-pressed="filter === c.key"
-        class="flex h-7 shrink-0 items-center gap-1.5 rounded-pill border px-3 text-[12.5px] font-medium transition-colors touch:h-11"
+        class="flex h-7 shrink-0 items-center gap-1.5 rounded-ctl border px-3 text-[12.5px] font-normal transition-colors touch:h-11"
         :class="
           filter === c.key
             ? 'border-ink-900 bg-ink-900 text-surface'
@@ -198,15 +198,15 @@ const CHIPS = computed<{ key: ListWeekFilter; n: number; label: string }[]>(() =
         "
         @click="emit('update:filter', filter === c.key ? 'pending' : c.key)"
       >
-        {{ c.label }} <strong class="font-mono font-semibold">{{ c.n }}</strong>
+        {{ c.label }} <strong class="tabular-nums font-semibold">{{ c.n }}</strong>
       </button>
     </div>
 
     <div class="min-h-0 flex-1 overflow-auto border-t border-line">
       <div role="table" :aria-label="t('Pending visits of the week', 'Visitas pendientes de la semana')" class="min-w-[680px]">
         <div role="row" class="sticky top-0 z-[2] grid h-[30px] grid-cols-[62px_minmax(0,1.6fr)_130px_minmax(0,0.8fr)_150px] items-center gap-3 border-b border-line bg-surface-subtle px-4 md:px-5">
-          <span v-for="h in [t('Time', 'Hora'), t('Patient', 'Paciente'), t('What is missing', 'Qué falta'), t('Amount', 'Importe')]" :key="h" role="columnheader" class="text-[10.5px] font-[650] uppercase tracking-[.07em] text-ink-muted">{{ h }}</span>
-          <span role="columnheader" class="text-right text-[10.5px] font-[650] uppercase tracking-[.07em] text-ink-muted">{{ t('Action', 'Acción') }}</span>
+          <span v-for="h in [t('Time', 'Hora'), t('Patient', 'Paciente'), t('What is missing', 'Qué falta'), t('Amount', 'Importe')]" :key="h" role="columnheader" class="text-[10.5px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ h }}</span>
+          <span role="columnheader" class="text-right text-[10.5px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Action', 'Acción') }}</span>
         </div>
 
         <template v-if="loading">
@@ -226,11 +226,11 @@ const CHIPS = computed<{ key: ListWeekFilter; n: number; label: string }[]>(() =
               @click="toggleDay(g.key)"
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-ink-muted transition-transform" :class="{ '-rotate-90': collapsed.has(g.key) }" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-              <span role="rowheader" class="text-[13px] font-[650]" :class="g.today ? 'text-brand-text' : 'text-ink-900'">{{ g.label }}</span>
-              <span class="text-[12px] text-ink-muted"><span class="font-mono">{{ g.count }}</span> {{ g.count === 1 ? t('visit', 'cita') : t('visits', 'citas') }}</span>
-              <span v-if="g.pill" class="inline-flex h-[18px] items-center rounded-pill px-[7px] text-[10.5px] font-[620]" :class="g.pill.cls" data-cy="list-week-day-close">{{ g.pill.text }}</span>
+              <span role="rowheader" class="text-[13px] font-normal" :class="g.today ? 'text-brand-text' : 'text-ink-900'">{{ g.label }}</span>
+              <span class="text-[12px] text-ink-muted"><span class="tabular-nums">{{ g.count }}</span> {{ g.count === 1 ? t('visit', 'cita') : t('visits', 'citas') }}</span>
+              <span v-if="g.pill" class="inline-flex h-[18px] items-center rounded-pill px-[7px] text-[10.5px] font-normal" :class="g.pill.cls" data-cy="list-week-day-close">{{ g.pill.text }}</span>
               <span class="grow" />
-              <span v-if="g.cash" class="font-mono text-[12.5px] font-semibold text-ink-900">{{ g.cash }}</span>
+              <span v-if="g.cash" class="tabular-nums text-[12.5px] font-normal text-ink-900">{{ g.cash }}</span>
             </div>
             <template v-if="!collapsed.has(g.key)">
               <div
@@ -242,22 +242,22 @@ const CHIPS = computed<{ key: ListWeekFilter; n: number; label: string }[]>(() =
                 class="grid min-h-[38px] cursor-pointer grid-cols-[62px_minmax(0,1.6fr)_130px_minmax(0,0.8fr)_150px] items-center gap-3 border-b border-line-row px-4 hover:bg-surface-subtle md:px-5"
                 @click="emit('open', r.v.id)"
               >
-                <span role="cell" class="font-mono text-[12.5px] font-semibold tabular-nums text-ink-900">{{ formatTime(r.v.startsAt) }}</span>
+                <span role="cell" class="tabular-nums text-[12.5px] font-normal text-ink-900">{{ formatTime(r.v.startsAt) }}</span>
                 <span role="cell" class="flex min-w-0 items-center gap-2">
-                  <span class="truncate text-[13px] font-[630] text-ink-900" :class="{ 'select-none blur-sm': privacy }">{{ r.v.patientName }}</span>
+                  <span class="truncate text-[13px] font-normal text-ink-900" :class="{ 'select-none blur-sm': privacy }">{{ r.v.patientName }}</span>
                   <span v-if="r.meta" class="truncate text-[12px] text-ink-muted">{{ r.meta }}</span>
                 </span>
                 <span role="cell">
-                  <span v-if="r.need" class="inline-flex h-[18px] items-center whitespace-nowrap rounded-pill px-[7px] text-[10.5px] font-[620]" :class="NEED_PILL[r.need]">{{ NEED_LABEL[r.need] }}</span>
+                  <span v-if="r.need" class="inline-flex h-[18px] items-center whitespace-nowrap rounded-pill px-[7px] text-[10.5px] font-normal" :class="NEED_PILL[r.need]">{{ NEED_LABEL[r.need] }}</span>
                 </span>
-                <span role="cell" class="truncate font-mono text-[12px] tabular-nums" :class="MONEY_CLASS[r.amount.tone]">{{ r.amount.text }}</span>
+                <span role="cell" class="truncate tabular-nums text-[12px]" :class="MONEY_CLASS[r.amount.tone]">{{ r.amount.text }}</span>
                 <span role="cell" class="flex justify-end">
                   <button
                     v-if="r.action"
                     type="button"
                     data-cy="list-week-action"
                     :data-action="r.action"
-                    class="inline-flex h-[26px] items-center whitespace-nowrap rounded-ctlSm border px-2.5 text-[12px] font-medium touch:h-10"
+                    class="inline-flex h-[26px] items-center whitespace-nowrap rounded-ctlSm border px-2.5 text-[12px] font-normal touch:h-10"
                     :class="BUTTON_CLASS[r.actionTone!]"
                     @click.stop="emit('action', r.action!, r.v.id)"
                   >

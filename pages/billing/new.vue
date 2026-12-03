@@ -172,7 +172,7 @@ const fieldId = useId()
     <div class="flex-1 overflow-y-auto bg-surface-page p-4 sm:p-6">
       <div class="mx-auto max-w-2xl space-y-4">
         <div class="rounded-card border border-line bg-surface p-4 shadow-card sm:p-6">
-          <label :for="`${fieldId}-patientQuery`" class="block text-[12.5px] font-medium text-ink-500">{{ t('Patient', 'Paciente') }}</label>
+          <label :for="`${fieldId}-patientQuery`" class="block text-[12.5px] font-normal text-ink-500">{{ t('Patient', 'Paciente') }}</label>
           <input :id="`${fieldId}-patientQuery`"
             v-model="patientQuery"
             type="text"
@@ -194,12 +194,12 @@ const fieldId = useId()
             <li v-if="!searchingPatients && patientResults.length === 0" class="px-3 py-2 text-[13px] text-ink-muted2">{{ t('No matches', 'Sin coincidencias') }}</li>
           </ul>
           <p v-if="selectedPatientLabel && !patientQuery" class="mt-1 text-[13px] text-ink-muted">
-            {{ t('Selected:', 'Seleccionado:') }} <span class="font-medium text-ink-900">{{ selectedPatientLabel }}</span>
+            {{ t('Selected:', 'Seleccionado:') }} <span class="font-normal text-ink-900">{{ selectedPatientLabel }}</span>
           </p>
         </div>
 
         <div class="rounded-card border border-line bg-surface p-4 shadow-card sm:p-6">
-          <p class="text-[12.5px] font-medium text-ink-500">{{ t('Services & products', 'Servicios y productos') }}</p>
+          <p class="text-[12.5px] font-normal text-ink-500">{{ t('Services & products', 'Servicios y productos') }}</p>
           <div class="mt-2 space-y-2">
             <!-- One row on a desktop. On a phone the service and the
                  description take a line each and quantity and price share the
@@ -227,7 +227,7 @@ const fieldId = useId()
                 type="number"
                 min="1"
                 :aria-label="t('Quantity', 'Cantidad')"
-                class="h-9 w-16 rounded-ctl border border-line-control bg-surface px-2 text-right font-mono text-[13px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand touch:h-11"
+                class="h-9 w-16 rounded-ctl border border-line-control bg-surface px-2 text-right tabular-nums text-[13px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand touch:h-11"
               />
               <input
                 v-model="line.priceEuros"
@@ -236,7 +236,7 @@ const fieldId = useId()
                 min="0"
                 placeholder="0.00"
                 :aria-label="t('Price (€)', 'Precio (€)')"
-                class="h-9 min-w-0 flex-1 rounded-ctl border border-line-control bg-surface px-2 text-right font-mono text-[13px] text-ink-900 placeholder:text-ink-faint2 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand touch:h-11 sm:w-24 sm:flex-none"
+                class="h-9 min-w-0 flex-1 rounded-ctl border border-line-control bg-surface px-2 text-right tabular-nums text-[13px] text-ink-900 placeholder:text-ink-faint2 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand touch:h-11 sm:w-24 sm:flex-none"
               />
               <button
                 type="button"
@@ -249,13 +249,13 @@ const fieldId = useId()
               </button>
             </div>
           </div>
-          <button type="button" class="mt-2 inline-flex h-8 items-center text-[13px] font-medium text-brand-text hover:text-brand-hover touch:h-11" @click="addLine">
+          <button type="button" class="mt-2 inline-flex h-8 items-center text-[13px] font-normal text-brand-text hover:text-brand-hover touch:h-11" @click="addLine">
             + {{ t('Add line', 'Añadir línea') }}
           </button>
 
           <div class="mt-4 flex justify-end border-t border-line-row2 pt-4 text-[13px]">
-            <span class="font-semibold text-ink-900">
-              {{ t('Total:', 'Total:') }} <span class="font-mono">{{ formatEur(totalCents) }}</span>
+            <span class="font-normal text-ink-900">
+              {{ t('Total:', 'Total:') }} <span class="tabular-nums">{{ formatEur(totalCents) }}</span>
             </span>
           </div>
         </div>

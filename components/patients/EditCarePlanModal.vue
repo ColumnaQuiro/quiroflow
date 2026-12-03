@@ -244,19 +244,19 @@ const fieldId = useId()
 
       <form class="mt-4 space-y-4" @submit.prevent="save">
         <div v-if="!asTemplate && templates.length" data-cy="plan-from-template">
-          <label :for="`${fieldId}-template`" class="block text-sm font-medium text-ink-700">{{ t('Start from a template', 'Empezar desde una plantilla') }}</label>
+          <label :for="`${fieldId}-template`" class="block text-sm font-normal text-ink-700">{{ t('Start from a template', 'Empezar desde una plantilla') }}</label>
           <select :id="`${fieldId}-template`" v-model="templateId" class="mt-1 w-full rounded-ctl border border-line-control px-3 py-2 text-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand bg-surface text-ink-900" data-cy="plan-template-select" @change="applyTemplate">
             <option value="">{{ t('None · fill it in by hand', 'Ninguna · rellenarlo a mano') }}</option>
             <option v-for="tpl in templates" :key="tpl.id" :value="tpl.id">{{ tpl.name }} · {{ carePlanTemplateSummary(tpl, t) }}</option>
           </select>
         </div>
         <div>
-          <label :for="`${fieldId}-name`" class="block text-sm font-medium text-ink-700">{{ t('Name', 'Nombre') }}</label>
+          <label :for="`${fieldId}-name`" class="block text-sm font-normal text-ink-700">{{ t('Name', 'Nombre') }}</label>
           <input :id="`${fieldId}-name`" v-model="name" type="text" maxlength="80" data-cy="plan-name" class="mt-1 w-full rounded-ctl border border-line-control px-3 py-2 text-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand bg-surface text-ink-900" />
         </div>
         <div class="flex flex-wrap items-end gap-2">
           <div>
-            <label :for="`${fieldId}-visitsPerPeriod`" class="block text-sm font-medium text-ink-700">{{ t('Visits', 'Visitas') }}</label>
+            <label :for="`${fieldId}-visitsPerPeriod`" class="block text-sm font-normal text-ink-700">{{ t('Visits', 'Visitas') }}</label>
             <input :id="`${fieldId}-visitsPerPeriod`" v-model.number="visitsPerPeriod" type="number" min="1" max="7" class="mt-1 w-16 rounded-ctl border border-line-control px-3 py-2 text-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand bg-surface text-ink-900" data-cy="plan-visits-per-period" />
           </div>
           <span class="pb-2 text-sm text-ink-muted">{{ t('every', 'cada') }}</span>
@@ -270,7 +270,7 @@ const fieldId = useId()
           <p class="w-full text-[12px] text-ink-muted" data-cy="plan-cadence-preview">{{ carePlanCadenceLabel({ frequency_value: frequencyValue || 1, frequency_unit: frequencyUnit, visits_per_period: visitsPerPeriod || 1 }, t) }}</p>
         </div>
         <div>
-          <label :for="`${fieldId}-totalVisits`" class="block text-sm font-medium text-ink-700">{{ t('Total visits in plan', 'Visitas totales en el plan') }}</label>
+          <label :for="`${fieldId}-totalVisits`" class="block text-sm font-normal text-ink-700">{{ t('Total visits in plan', 'Visitas totales en el plan') }}</label>
           <input :id="`${fieldId}-totalVisits`" v-model.number="totalVisits" type="number" min="1" :disabled="noEnd" class="mt-1 w-full rounded-ctl border border-line-control px-3 py-2 text-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand bg-surface text-ink-900 disabled:opacity-50" data-cy="plan-total-visits" />
           <label class="mt-1.5 flex items-center gap-2 text-[13px] text-ink-700">
             <input v-model="noEnd" type="checkbox" class="h-4 w-4 accent-brand" data-cy="plan-no-end" />
@@ -278,12 +278,12 @@ const fieldId = useId()
           </label>
         </div>
         <div v-if="!asTemplate">
-          <label :for="`${fieldId}-startedAt`" class="block text-sm font-medium text-ink-700">{{ t('Start date', 'Fecha de inicio') }}</label>
+          <label :for="`${fieldId}-startedAt`" class="block text-sm font-normal text-ink-700">{{ t('Start date', 'Fecha de inicio') }}</label>
           <input :id="`${fieldId}-startedAt`" v-model="startedAt" type="date" class="mt-1 w-full rounded-ctl border border-line-control px-3 py-2 text-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand bg-surface text-ink-900" />
         </div>
 
         <fieldset v-if="!noEnd" data-cy="plan-next-phases">
-          <legend class="block text-sm font-medium text-ink-700">{{ t('Then', 'Después') }}</legend>
+          <legend class="block text-sm font-normal text-ink-700">{{ t('Then', 'Después') }}</legend>
           <p class="text-[12px] text-ink-muted">{{ t('Each phase starts by itself the day after the last visit of the one before is marked done.', 'Cada fase empieza sola el día después de marcar como hecha la última visita de la anterior.') }}</p>
           <div v-for="(p, i) in nextPhases" :key="i" class="mt-2 space-y-1.5 rounded-ctl border border-line p-2" data-cy="plan-next-phase">
             <div class="flex flex-wrap items-center gap-1.5 text-sm text-ink-700">
@@ -316,14 +316,14 @@ const fieldId = useId()
               </label>
             </div>
           </div>
-          <button v-if="nextPhases.length < MAX_NEXT_PHASES" type="button" class="mt-2 text-[12.5px] font-medium text-brand-text hover:underline" data-cy="plan-next-add" @click="addNextPhase">
+          <button v-if="nextPhases.length < MAX_NEXT_PHASES" type="button" class="mt-2 text-[12.5px] font-normal text-brand-text hover:underline" data-cy="plan-next-add" @click="addNextPhase">
             {{ t('+ Add a next phase', '+ Añadir fase siguiente') }}
           </button>
           <p v-if="nextPhases.length" class="mt-1.5 text-[12px] text-ink-muted" data-cy="plan-phases-summary">{{ phasesSummary }}</p>
         </fieldset>
 
         <fieldset data-cy="plan-markers">
-          <legend class="block text-sm font-medium text-ink-700">{{ t('Re-exams', 'Revisiones') }}</legend>
+          <legend class="block text-sm font-normal text-ink-700">{{ t('Re-exams', 'Revisiones') }}</legend>
           <p class="text-[12px] text-ink-muted">{{ t('Visits counted from the start of the plan, booked ones included.', 'Visitas contadas desde el inicio del plan, incluidas las reservadas.') }}</p>
           <div v-for="(m, i) in markers" :key="i" class="mt-2 space-y-1.5 rounded-ctl border border-line p-2" data-cy="plan-marker">
             <div class="flex flex-wrap items-center gap-1.5 text-sm text-ink-700">
@@ -346,19 +346,19 @@ const fieldId = useId()
             </div>
             <p class="text-[12px] text-ink-muted" data-cy="plan-marker-preview">{{ markerPreview(m) }}</p>
           </div>
-          <button v-if="markers.length < MAX_VISIT_MARKERS" type="button" class="mt-2 text-[12.5px] font-medium text-brand-text hover:underline" data-cy="plan-marker-add" @click="addMarker">
+          <button v-if="markers.length < MAX_VISIT_MARKERS" type="button" class="mt-2 text-[12.5px] font-normal text-brand-text hover:underline" data-cy="plan-marker-add" @click="addMarker">
             {{ t('+ Add re-exam visit', '+ Añadir visita de revisión') }}
           </button>
         </fieldset>
 
         <fieldset data-cy="plan-payment">
-          <legend class="block text-sm font-medium text-ink-700">{{ t('How it is paid', 'Cómo se paga') }}</legend>
+          <legend class="block text-sm font-normal text-ink-700">{{ t('How it is paid', 'Cómo se paga') }}</legend>
           <div class="mt-1 grid grid-cols-3 gap-1.5">
             <button
               v-for="k in (['per_visit', 'bono', 'membership'] as const)"
               :key="k"
               type="button"
-              class="rounded-ctl border px-2 py-2 text-[12.5px] font-medium"
+              class="rounded-ctl border px-2 py-2 text-[12.5px] font-normal"
               :class="paymentKind === k ? 'border-brand bg-brand-tint text-brand-text2' : 'border-line-control text-ink-700'"
               :aria-pressed="paymentKind === k"
               :data-cy="`plan-pay-${k}`"
@@ -385,7 +385,7 @@ const fieldId = useId()
 
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" class="rounded-ctl border border-line-control px-4 py-2 text-sm text-ink-700 hover:bg-surface-subtle" @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</button>
-          <button type="submit" :disabled="saving" class="rounded-ctl bg-brand px-4 py-2 text-sm font-medium text-brand-on hover:bg-brand-hover disabled:opacity-50">
+          <button type="submit" :disabled="saving" class="rounded-ctl bg-brand px-4 py-2 text-sm font-normal text-brand-on hover:bg-brand-hover disabled:opacity-50">
             {{ saving ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}
           </button>
         </div>

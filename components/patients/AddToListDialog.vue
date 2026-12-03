@@ -40,7 +40,7 @@ const fieldId = useId()
         ? t('1 patient will be added. Anyone already on the list stays as they were.', 'Se añadirá 1 paciente. Quien ya esté en la lista no cambia.')
         : t(`${count} patients will be added. Anyone already on the list stays as they were.`, `Se añadirán ${count} pacientes. Quien ya esté en la lista no cambia.`) }}
     </p>
-    <label :for="`${fieldId}-list`" class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+    <label :for="`${fieldId}-list`" class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
       {{ t('List', 'Lista') }}
       <select
         :id="`${fieldId}-list`"
@@ -53,7 +53,7 @@ const fieldId = useId()
       </select>
     </label>
     <template v-if="choice === NEW">
-      <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+      <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
         {{ t('Name of the new list', 'Nombre de la nueva lista') }}
         <input
           v-model="newName"

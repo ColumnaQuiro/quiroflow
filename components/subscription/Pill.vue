@@ -22,7 +22,7 @@ const TONES = {
 
 <template>
   <span
-    class="inline-flex items-center gap-[5px] rounded-pill border px-2.5 py-[3px] text-[11.5px] font-semibold"
+    class="inline-flex items-center gap-[5px] rounded-pill border px-2.5 py-[3px] text-[11.5px] font-normal"
     :class="TONES[tone]"
   >
     <slot />

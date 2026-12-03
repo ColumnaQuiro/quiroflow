@@ -40,13 +40,13 @@ const modes = computed(() => [
 <template>
   <div class="text-[12.5px]">
     <template v-if="stackMode">
-      <p class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint">{{ t('Visits at the same time', 'Citas a la misma hora') }}</p>
+      <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('Visits at the same time', 'Citas a la misma hora') }}</p>
       <div role="group" :aria-label="t('Visits at the same time', 'Citas a la misma hora')" class="mt-2 grid h-8 grid-cols-2 gap-0.5 rounded-ctl border border-line-control bg-surface p-0.5 touch:h-11" data-cy="stack-mode">
         <button
           v-for="m in modes"
           :key="m.key"
           type="button"
-          class="flex h-full min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[5px] px-2 font-medium"
+          class="flex h-full min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[5px] px-2 font-normal"
           :class="stackMode === m.key ? 'bg-chip-bg text-ink-900' : 'text-ink-muted hover:bg-surface-subtle'"
           :aria-pressed="stackMode === m.key"
           :data-cy="`stack-mode-${m.key}`"
@@ -60,7 +60,7 @@ const modes = computed(() => [
       <div class="-mx-3.5 my-3 h-px bg-line-divider" />
     </template>
 
-    <p class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint">{{ t('Show', 'Mostrar') }}</p>
+    <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('Show', 'Mostrar') }}</p>
     <div class="mt-1">
       <button
         v-for="toggle in toggles"
@@ -81,12 +81,12 @@ const modes = computed(() => [
 
     <div class="-mx-3.5 my-3 h-px bg-line-divider" />
 
-    <p class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint">{{ t('Key', 'Leyenda') }}</p>
+    <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('Key', 'Leyenda') }}</p>
     <p class="mt-1 text-[11.5px] leading-snug text-ink-muted">{{ t('Dashed border: not confirmed yet. Red: money owed.', 'Borde discontinuo: sin confirmar. Rojo: dinero pendiente.') }}</p>
     <div class="mt-2 space-y-1.5">
       <div v-for="stage in STAGE_KEY" :key="stage" class="flex items-center gap-2 text-ink-600">
         <span class="h-3 w-4 shrink-0 rounded-[3px]" :class="swatch(stage)" aria-hidden="true" />
-        <span class="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[11px] font-semibold" :class="STAGE_TONE_CLASS[STAGE_TONE[stage]]">
+        <span class="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[11px] font-normal" :class="STAGE_TONE_CLASS[STAGE_TONE[stage]]">
           <CalendarStageIcon :stage="stage" />{{ stageLabel(stage) }}
         </span>
       </div>

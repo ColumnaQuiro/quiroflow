@@ -53,12 +53,12 @@ const selectClass = 'h-8 touch:h-11 min-w-0 rounded-ctl border border-line-contr
 
 <template>
   <div v-if="slots > 0" class="flex flex-col gap-2 rounded-ctl bg-surface-subtle px-3 py-2.5" data-cy="whatsapp-template-fields" :data-template-fields="`${name}.${language}`">
-    <span class="text-[12.5px] font-semibold text-ink-700">
+    <span class="text-[12.5px] font-normal text-ink-700">
       {{ t(`What fills each blank · ${name} (${language})`, `Qué va en cada hueco · ${name} (${language})`) }}
     </span>
     <div class="flex flex-wrap gap-x-4 gap-y-2">
       <label v-for="i in slots" :key="i" class="flex items-center gap-1.5 text-[13px] text-ink-700">
-        <span class="font-mono text-ink-500">{{ slotLabel(i) }}</span>
+        <span class="tabular-nums text-ink-500">{{ slotLabel(i) }}</span>
         <select
           :value="appointmentBodyField(i - 1, modelValue)"
           :class="selectClass"
@@ -71,7 +71,7 @@ const selectClass = 'h-8 touch:h-11 min-w-0 rounded-ctl border border-line-contr
       </label>
     </div>
     <p class="text-[12.5px] leading-snug text-ink-600" data-cy="whatsapp-template-fields-preview">
-      <span class="font-semibold text-ink-700">{{ t('A patient reads:', 'El paciente lee:') }}</span> “{{ preview }}”
+      <span class="font-normal text-ink-700">{{ t('A patient reads:', 'El paciente lee:') }}</span> “{{ preview }}”
     </p>
   </div>
 </template>

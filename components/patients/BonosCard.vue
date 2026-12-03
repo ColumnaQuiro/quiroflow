@@ -67,7 +67,7 @@ watch(() => props.patientId, () => {
       <li v-for="b in bonos" :key="b.id" data-cy="overview-bono">
         <p class="text-[14px] text-ink-900">{{ b.package_name }}</p>
         <p class="text-[12.5px] text-ink-muted2">
-          <span class="font-semibold text-ink-700" data-cy="overview-bono-left">{{ t(`${b.sessions_total - b.sessions_used} of ${b.sessions_total} left`, `quedan ${b.sessions_total - b.sessions_used} de ${b.sessions_total}`) }}</span>
+          <span class="font-normal text-ink-700" data-cy="overview-bono-left">{{ t(`${b.sessions_total - b.sessions_used} of ${b.sessions_total} left`, `quedan ${b.sessions_total - b.sessions_used} de ${b.sessions_total}`) }}</span>
           · {{ t(`${b.sessions_used} used`, `${b.sessions_used} ${b.sessions_used === 1 ? 'usada' : 'usadas'}`) }}
           <template v-if="b.owner"> · {{ t(`shared by ${b.owner}`, `compartido por ${b.owner}`) }}</template>
         </p>

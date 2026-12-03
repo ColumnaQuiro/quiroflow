@@ -33,7 +33,7 @@ const title = computed(() => props.name ?? t('No practitioner', 'Sin profesional
 
 <template>
   <span
-    class="inline-flex shrink-0 items-center justify-center rounded-full text-[11px] font-bold leading-none"
+    class="inline-flex shrink-0 items-center justify-center rounded-full text-[11px] font-semibold leading-none"
     :class="[
       size === 'md' ? 'h-[18px] min-w-[18px] px-[4px]' : 'h-[14px] min-w-[14px] px-[3px]',
       color ? 'text-brand-on' : 'border border-dashed border-line-control text-ink-muted',

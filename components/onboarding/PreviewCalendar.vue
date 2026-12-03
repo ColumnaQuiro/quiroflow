@@ -31,11 +31,11 @@ function at(day: number, slot: number) {
   >
     <OnboardingPreviewFragment>
       <div class="flex items-center gap-3 border-b border-line-divider px-4 py-[13px]">
-        <span class="text-[14px] font-semibold text-ink-900">{{ t(PREVIEW_WEEK.label, PREVIEW_WEEK.labelEs) }}</span>
+        <span class="text-[14px] font-normal text-ink-900">{{ t(PREVIEW_WEEK.label, PREVIEW_WEEK.labelEs) }}</span>
         <span class="text-[12.5px] text-ink-muted">Valencia</span>
         <span class="flex-1" />
-        <span class="rounded-pill border border-brand-tintBorder bg-brand-tint px-2.5 py-[3px] text-[11.5px] font-semibold text-brand-text">Sala 1</span>
-        <span class="rounded-pill border border-line bg-surface-subtle px-2.5 py-[3px] text-[11.5px] font-semibold text-ink-500">Sala 2</span>
+        <span class="rounded-pill border border-brand-tintBorder bg-brand-tint px-2.5 py-[3px] text-[11.5px] font-normal text-brand-text">Sala 1</span>
+        <span class="rounded-pill border border-line bg-surface-subtle px-2.5 py-[3px] text-[11.5px] font-normal text-ink-500">Sala 2</span>
       </div>
 
       <div class="grid" style="grid-template-columns: 54px repeat(5, minmax(0, 1fr))">
@@ -45,7 +45,7 @@ function at(day: number, slot: number) {
           :key="day.date"
           class="flex h-[34px] items-center gap-[5px] border-b border-l border-line-divider pl-[9px]"
         >
-          <span class="text-[12px] font-semibold text-ink-900">{{ t(day.name, day.nameEs) }}</span>
+          <span class="text-[12px] font-normal text-ink-900">{{ t(day.name, day.nameEs) }}</span>
           <span class="text-[12px] text-ink-muted">{{ day.date }}</span>
         </div>
 
@@ -66,7 +66,7 @@ function at(day: number, slot: number) {
             >
               <div class="flex items-center gap-[5px]">
                 <span class="h-[5px] w-[5px] shrink-0 rounded-full" :class="TONE[at(col, row)!.tone].dot" />
-                <span class="truncate text-[11.5px] font-semibold text-ink-900">{{ t(at(col, row)!.patient, at(col, row)!.patientEs ?? at(col, row)!.patient) }}</span>
+                <span class="truncate text-[11.5px] font-normal text-ink-900">{{ t(at(col, row)!.patient, at(col, row)!.patientEs ?? at(col, row)!.patient) }}</span>
               </div>
               <span class="truncate text-[11px] text-ink-500">{{ t(at(col, row)!.detail, at(col, row)!.detailEs) }}</span>
             </div>

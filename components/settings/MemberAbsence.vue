@@ -129,7 +129,7 @@ function openReturn(a: Absence) {
   changingReturn.value = a
 }
 
-const button = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3.5 text-[13.5px] font-semibold text-ink-700 hover:bg-surface-subtle disabled:opacity-50'
+const button = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3.5 text-[13.5px] font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-50'
 const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand'
 </script>
 
@@ -145,13 +145,13 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
 
     <div v-for="a in absences" :key="a.id" class="flex flex-col gap-2 rounded-ctl border border-warning-border bg-warning-bg px-3.5 py-3" data-cy="member-absence-row">
       <div class="flex flex-wrap items-center gap-2">
-        <span class="text-[14px] font-bold text-warning-text">{{ absenceKindLabel(a.kind, t) }}</span>
+        <span class="text-[14px] font-semibold text-warning-text">{{ absenceKindLabel(a.kind, t) }}</span>
         <span class="text-[13.5px] text-ink-700" data-cy="member-absence-span">{{ span(a) }}</span>
       </div>
       <p v-if="a.note" class="text-[13px] text-ink-500">{{ a.note }}</p>
       <p v-if="isPractitioner && bookedInside[a.id]" class="text-[13px] text-ink-700" data-cy="member-absence-booked">
         {{ t(`${bookedInside[a.id]} visits are still booked with them in these days.`, `Aún tiene ${bookedInside[a.id]} citas en estos días.`) }}
-        <button type="button" class="font-semibold text-brand-text hover:underline" data-cy="member-absence-move" @click="moving = a">{{ t('Move or cancel them', 'Mover o cancelar sus citas') }}</button>
+        <button type="button" class="font-normal text-brand-text hover:underline" data-cy="member-absence-move" @click="moving = a">{{ t('Move or cancel them', 'Mover o cancelar sus citas') }}</button>
       </p>
       <div v-if="store.isOwner" class="flex flex-wrap gap-2">
         <button v-if="a.starts_on <= today" type="button" :class="button" :disabled="returnBusy" data-cy="member-absence-back" @click="setReturn(a, today)">{{ t('Back today', 'Ha vuelto hoy') }}</button>
@@ -168,7 +168,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
             v-for="k in KINDS"
             :key="k"
             type="button"
-            class="h-9 touch:h-11 rounded-pill border px-3 text-[13px] font-semibold"
+            class="h-9 touch:h-11 rounded-ctl border px-3 text-[13px] font-normal"
             :class="form.kind === k ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700'"
             :aria-pressed="form.kind === k"
             :data-cy="`member-absence-kind-${k}`"
@@ -178,17 +178,17 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
           </button>
         </div>
         <div class="flex flex-wrap gap-3">
-          <label class="flex flex-col gap-1 text-[13px] font-semibold text-ink-700">
+          <label class="flex flex-col gap-1 text-[13px] font-normal text-ink-700">
             {{ t('From', 'Desde') }}
             <input v-model="form.from" type="date" :class="inputClass" data-cy="member-absence-from" />
           </label>
-          <label class="flex flex-col gap-1 text-[13px] font-semibold text-ink-700">
+          <label class="flex flex-col gap-1 text-[13px] font-normal text-ink-700">
             {{ t('Back on (optional)', 'Vuelve el (opcional)') }}
             <input v-model="form.returns" type="date" :min="form.from || undefined" :class="inputClass" data-cy="member-absence-returns" />
           </label>
         </div>
         <span class="text-[12.5px] text-ink-muted">{{ form.returns ? t('The pause ends by itself that morning.', 'La ausencia termina sola esa mañana.') : t('Without a date it lasts until you mark them back.', 'Sin fecha dura hasta que marques que ha vuelto.') }}</span>
-        <label class="flex flex-col gap-1 text-[13px] font-semibold text-ink-700">
+        <label class="flex flex-col gap-1 text-[13px] font-normal text-ink-700">
           {{ t('Note for the team (optional)', 'Nota para el equipo (opcional)') }}
           <input v-model="form.note" type="text" maxlength="200" :class="inputClass" data-cy="member-absence-note" />
         </label>
@@ -210,7 +210,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
       @confirm="newReturn && setReturn(changingReturn, newReturn)"
       @cancel="changingReturn = null"
     >
-      <label class="flex flex-col gap-1 text-[13px] font-semibold text-ink-700">
+      <label class="flex flex-col gap-1 text-[13px] font-normal text-ink-700">
         {{ t('Back on', 'Vuelve el') }}
         <input v-model="newReturn" type="date" :class="inputClass" data-cy="member-absence-new-return" />
       </label>

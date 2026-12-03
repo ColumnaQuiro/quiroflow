@@ -101,7 +101,7 @@ const blockMetaStyle = computed(() => (block.value ? { color: 'rgb(var(--sample-
           :title="t('Choose any colour', 'Elige cualquier color')"
           :data-color="isCustom ? current : undefined"
           data-cy="color-custom"
-          class="flex h-9 touch:h-11 items-center gap-2 rounded-full border-2 pl-1 pr-3 text-[13px] font-semibold text-ink-700"
+          class="flex h-9 touch:h-11 items-center gap-2 rounded-ctl border-2 pl-1 pr-3 text-[13px] font-normal text-ink-700"
           :class="isCustom ? 'border-ink-900' : 'border-line-control hover:border-line-controlHover'"
           @click="openPicker"
         >
@@ -109,7 +109,7 @@ const blockMetaStyle = computed(() => (block.value ? { color: 'rgb(var(--sample-
             <span v-if="lastCustom" class="h-4 w-4 touch:h-5 touch:w-5 rounded-full border-2 border-surface" :style="{ background: lastCustom }" />
           </span>
           {{ t('Custom', 'Personalizado') }}
-          <span v-if="isCustom" class="font-mono text-[12px] font-normal uppercase text-ink-muted">{{ current }}</span>
+          <span v-if="isCustom" class="tabular-nums text-[12px] font-normal uppercase text-ink-muted">{{ current }}</span>
         </button>
         <input
           ref="input"
@@ -124,7 +124,7 @@ const blockMetaStyle = computed(() => (block.value ? { color: 'rgb(var(--sample-
       </span>
     </div>
 
-    <p v-for="w in warnings" :key="w" class="text-[12.5px] font-semibold text-warning-text" data-cy="color-warning">{{ w }}</p>
+    <p v-for="w in warnings" :key="w" class="text-[12.5px] font-normal text-warning-text" data-cy="color-warning">{{ w }}</p>
 
     <div v-if="preview" class="flex flex-col gap-1.5" aria-hidden="true">
       <span class="text-[12px] text-ink-muted">{{ t('How it looks on the calendar', 'Así se ve en el calendario') }}</span>

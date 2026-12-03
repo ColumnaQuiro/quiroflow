@@ -63,7 +63,7 @@ const hiddenCount = computed(() => Math.max(0, (props.rowCount ?? props.rows.len
       <dl class="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
         <div v-for="stat in stats" :key="stat.label">
           <dt class="text-ink-muted2">{{ stat.label }}</dt>
-          <dd class="font-medium" :class="stat.tone === 'good' ? 'text-success-text' : 'text-ink-900'">{{ stat.value }}</dd>
+          <dd class="font-normal" :class="stat.tone === 'good' ? 'text-success-text' : 'text-ink-900'">{{ stat.value }}</dd>
         </div>
       </dl>
       <slot name="summary-footer" />
@@ -105,12 +105,12 @@ const hiddenCount = computed(() => Math.max(0, (props.rowCount ?? props.rows.len
       <button
         type="button"
         :disabled="applyDisabled || (rows.length === 0 && !allowEmptyApply)"
-        class="rounded-md bg-brand px-4 py-2 text-sm font-medium text-brand-on hover:bg-brand-hover disabled:opacity-50"
+        class="rounded-md bg-brand px-4 py-2 text-sm font-normal text-brand-on hover:bg-brand-hover disabled:opacity-50"
         @click="emit('apply')"
       >
         {{ applyLabel }}
       </button>
-      <button type="button" class="rounded-md px-4 py-2 text-sm font-medium text-ink-600 hover:bg-surface-subtle" @click="emit('cancel')">
+      <button type="button" class="rounded-md px-4 py-2 text-sm font-normal text-ink-600 hover:bg-surface-subtle" @click="emit('cancel')">
         {{ t('Cancel', 'Cancelar') }}
       </button>
     </div>

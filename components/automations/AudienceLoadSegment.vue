@@ -64,7 +64,7 @@ const MODE = 'flex items-start gap-2.5 rounded-ctl border p-3 text-left text-[13
     <div ref="panel" role="dialog" aria-modal="true" :aria-labelledby="titleId" data-test="audience-load" class="flex max-h-full w-full max-w-[640px] flex-col overflow-hidden rounded-card border border-line bg-surface shadow-popover">
       <div class="flex items-start justify-between gap-3 px-5 pb-1.5 pt-5">
         <div class="flex flex-col gap-1">
-          <h2 :id="titleId" class="text-[18px] font-bold text-ink-900">{{ t('Load a segment', 'Cargar un segmento') }}</h2>
+          <h2 :id="titleId" class="text-[18px] font-semibold text-ink-900">{{ t('Load a segment', 'Cargar un segmento') }}</h2>
           <p class="text-[12.5px] text-ink-muted">{{ t('Start from a group you already have saved. The number is today\'s.', 'Parte de un grupo que ya tienes guardado. El número es el de hoy.') }}</p>
         </div>
         <button type="button" class="flex h-8 w-8 items-center justify-center rounded-ctl text-ink-muted hover:bg-surface-subtle touch:h-11 touch:w-11" :aria-label="t('Close', 'Cerrar')" @click="emit('cancel')"><UiCloseIcon /></button>
@@ -93,27 +93,27 @@ const MODE = 'flex items-start gap-2.5 rounded-ctl border p-3 text-left text-[13
         >
           <span class="h-[18px] w-[18px] shrink-0 rounded-full" :class="picked === s.id ? 'border-[5px] border-brand' : 'border-[1.5px] border-line-control'" aria-hidden="true" />
           <span class="min-w-0 flex-1">
-            <span class="block font-semibold text-ink-900">{{ s.name }}</span>
+            <span class="block font-normal text-ink-900">{{ s.name }}</span>
             <span class="block truncate text-[12.5px] text-ink-muted">{{ describe(s.filters) }} · {{ s.shared ? t('Team', 'Equipo') : t('Only you', 'Solo tú') }}</span>
           </span>
-          <span class="font-mono text-[14px] font-semibold text-ink-900">{{ counts[s.id] ?? '…' }}</span>
+          <span class="tabular-nums text-[14px] font-normal text-ink-900">{{ counts[s.id] ?? '…' }}</span>
         </button>
       </div>
 
       <div class="flex flex-col gap-2 px-5 py-3.5">
-        <span :id="`${titleId}-mode`" class="text-[13px] font-semibold text-ink-900">{{ t('How to use it', 'Cómo usarlo') }}</span>
+        <span :id="`${titleId}-mode`" class="text-[13px] font-normal text-ink-900">{{ t('How to use it', 'Cómo usarlo') }}</span>
         <div role="radiogroup" :aria-labelledby="`${titleId}-mode`" class="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <button type="button" role="radio" :aria-checked="mode === 'as_is'" data-test="audience-load-as-is" :class="[MODE, mode === 'as_is' ? 'border-brand bg-brand-tint' : 'border-line bg-surface']" @click="mode = 'as_is'">
             <span class="mt-0.5 h-[18px] w-[18px] shrink-0 rounded-full" :class="mode === 'as_is' ? 'border-[5px] border-brand' : 'border-[1.5px] border-line-control'" aria-hidden="true" />
             <span>
-              <span class="block font-semibold text-ink-900">{{ t('Use the segment as it is', 'Usar el segmento tal cual') }}</span>
+              <span class="block font-normal text-ink-900">{{ t('Use the segment as it is', 'Usar el segmento tal cual') }}</span>
               <span class="text-[12.5px] text-ink-muted">{{ t('Always up to date: if someone changes the segment, it changes here too.', 'Siempre al día: si alguien cambia el segmento, cambia también aquí.') }}</span>
             </span>
           </button>
           <button type="button" role="radio" :aria-checked="mode === 'copy'" :disabled="copyBlocked" data-test="audience-load-copy" :class="[MODE, mode === 'copy' ? 'border-brand bg-brand-tint' : 'border-line bg-surface']" @click="mode = 'copy'">
             <span class="mt-0.5 h-[18px] w-[18px] shrink-0 rounded-full" :class="mode === 'copy' ? 'border-[5px] border-brand' : 'border-[1.5px] border-line-control'" aria-hidden="true" />
             <span>
-              <span class="block font-semibold text-ink-900">{{ t('Copy its conditions', 'Copiar sus condiciones') }}</span>
+              <span class="block font-normal text-ink-900">{{ t('Copy its conditions', 'Copiar sus condiciones') }}</span>
               <span class="text-[12.5px] text-ink-muted">{{ t('You change them here without touching the segment.', 'Las cambias aquí sin tocar el segmento.') }}</span>
             </span>
           </button>

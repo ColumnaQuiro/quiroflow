@@ -68,7 +68,7 @@ async function onSubmit() {
             )
           }}
         </div>
-        <NuxtLink to="/login" class="mt-5 block text-center text-[13.5px] font-semibold text-brand-text">
+        <NuxtLink to="/login" class="mt-5 block text-center text-[13.5px] font-normal text-brand-text">
           <AppChevron dir="left" /> {{ t('Back to sign in', 'Volver a iniciar sesión') }}
         </NuxtLink>
       </div>

@@ -333,14 +333,14 @@ function hideBanner() {
   <div class="flex h-full flex-col">
     <header class="flex shrink-0 flex-col gap-3 border-b border-line bg-surface px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
       <div class="flex min-w-0 flex-col gap-0.5">
-        <h1 class="text-[20px] font-bold tracking-tightTitle text-ink-900">{{ t('Automations', 'Automatizaciones') }}</h1>
+        <h1 class="text-[20px] font-semibold tracking-tightTitle text-ink-900">{{ t('Automations', 'Automatizaciones') }}</h1>
         <span class="text-[13px] text-ink-muted">{{ t('Messages and tasks that go out on their own: after an appointment, on a birthday, or to a group of patients.', 'Mensajes y tareas que se lanzan solos: tras una cita, en un cumpleaños o a un grupo de pacientes.') }}</span>
       </div>
       <div class="flex shrink-0 items-center gap-2">
         <UiBtn v-if="view !== 'sends' && canDraft" :disabled="!hydrated" data-test="open-ai-draft" @click="aiOpen = true">{{ t('Create with AI', 'Crear con IA') }}</UiBtn>
         <UiBtn data-test="open-templates" @click="templatesOpen = true">{{ t('Templates', 'Plantillas') }}</UiBtn>
-        <NuxtLink v-if="view === 'sends'" to="/automations/new?kind=broadcast" class="inline-flex h-9 items-center rounded-ctl bg-brand px-3.5 text-[13px] font-semibold text-brand-on hover:bg-brand-hover touch:h-11" data-test="new-send">{{ t('New send', 'Nuevo envío') }}</NuxtLink>
-        <NuxtLink v-else to="/automations/new" class="inline-flex h-9 items-center rounded-ctl bg-brand px-3.5 text-[13px] font-semibold text-surface hover:bg-brand-hover touch:h-11" data-test="new-automation">{{ t('New automation', 'Nueva automatización') }}</NuxtLink>
+        <NuxtLink v-if="view === 'sends'" to="/automations/new?kind=broadcast" class="inline-flex h-9 items-center rounded-ctl bg-brand px-3.5 text-[13px] font-normal text-brand-on hover:bg-brand-hover touch:h-11" data-test="new-send">{{ t('New send', 'Nuevo envío') }}</NuxtLink>
+        <NuxtLink v-else to="/automations/new" class="inline-flex h-9 items-center rounded-ctl bg-brand px-3.5 text-[13px] font-normal text-surface hover:bg-brand-hover touch:h-11" data-test="new-automation">{{ t('New automation', 'Nueva automatización') }}</NuxtLink>
       </div>
     </header>
     <nav role="tablist" class="flex shrink-0 gap-1 border-b border-line bg-surface px-4 sm:px-6">
@@ -353,11 +353,11 @@ function hideBanner() {
         type="button"
         role="tab"
         :aria-selected="view === x.key"
-        class="-mb-px h-10 border-b-2 px-3 text-[13px] font-semibold touch:h-11"
+        class="-mb-px h-10 border-b-2 px-3 text-[13px] font-normal touch:h-11"
         :class="view === x.key ? 'border-brand text-ink-900' : 'border-transparent text-ink-muted hover:text-ink-700'"
         :data-test="`view-${x.key}`"
         @click="setView(x.key as View)"
-      >{{ x.label }} <span class="font-mono text-[11.5px] font-normal text-ink-muted">{{ x.n }}</span></button>
+      >{{ x.label }} <span class="tabular-nums text-[11.5px] font-normal text-ink-muted">{{ x.n }}</span></button>
     </nav>
 
     <div class="flex-1 overflow-y-auto bg-surface-page px-4 pb-10 pt-4 sm:px-6">
@@ -367,9 +367,9 @@ function hideBanner() {
             <span class="flex-1">
               <strong>{{ t(`${delayChanged.length} older automation${delayChanged.length === 1 ? ' had "Wait" steps that were' : 's had "Wait" steps that were'} not honoured:`, `${delayChanged.length} ${delayChanged.length === 1 ? 'automatización antigua tenía' : 'automatizaciones antiguas tenían'} pasos de «Esperar» que no se cumplían:`) }}</strong>
               {{ t('everything was sent at once. From now on they really wait.', 'todo se enviaba a la vez. Desde ahora esperan de verdad.') }}
-              <button type="button" class="font-semibold underline" @click="bannerOpen = !bannerOpen">{{ bannerOpen ? t('Hide', 'Ocultar') : t('See which', 'Ver cuáles') }}</button>
+              <button type="button" class="font-normal underline" @click="bannerOpen = !bannerOpen">{{ bannerOpen ? t('Hide', 'Ocultar') : t('See which', 'Ver cuáles') }}</button>
             </span>
-            <button type="button" class="shrink-0 text-[12px] font-semibold underline" @click="hideBanner">{{ t('Dismiss', 'Entendido') }}</button>
+            <button type="button" class="shrink-0 text-[12px] font-normal underline" @click="hideBanner">{{ t('Dismiss', 'Entendido') }}</button>
           </div>
           <ul v-if="bannerOpen" class="flex flex-col gap-1 pl-1">
             <li v-for="r in delayChanged" :key="r.id"><NuxtLink :to="`/automations/${r.id}`" class="underline">{{ r.name }}</NuxtLink></li>
@@ -382,12 +382,12 @@ function hideBanner() {
 
         <section aria-labelledby="h-list" class="overflow-hidden rounded-card border border-line bg-surface shadow-card">
           <div class="flex flex-wrap items-center gap-2 border-b border-line-divider px-4 py-3">
-            <h2 id="h-list" class="mr-2 text-[15px] font-bold text-ink-900">{{ view === 'sends' ? t(`${viewCounts.sends} send${viewCounts.sends === 1 ? '' : 's'}`, `${viewCounts.sends} envío${viewCounts.sends === 1 ? '' : 's'}`) : t(`${viewCounts.automations} automation${viewCounts.automations === 1 ? '' : 's'}`, `${viewCounts.automations} automatizaci${viewCounts.automations === 1 ? 'ón' : 'ones'}`) }}</h2>
+            <h2 id="h-list" class="mr-2 text-[15px] font-semibold text-ink-900">{{ view === 'sends' ? t(`${viewCounts.sends} send${viewCounts.sends === 1 ? '' : 's'}`, `${viewCounts.sends} envío${viewCounts.sends === 1 ? '' : 's'}`) : t(`${viewCounts.automations} automation${viewCounts.automations === 1 ? '' : 's'}`, `${viewCounts.automations} automatizaci${viewCounts.automations === 1 ? 'ón' : 'ones'}`) }}</h2>
             <button
               v-for="f in FILTERS"
               :key="f.key"
               type="button"
-              class="h-8 rounded-pill border px-3 text-[12.5px] font-semibold touch:h-11"
+              class="h-8 rounded-ctl border px-3 text-[12.5px] font-normal touch:h-11"
               :class="filter === f.key ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line bg-surface text-ink-700 hover:bg-surface-subtle'"
               :aria-pressed="filter === f.key"
               :data-test="`filter-${f.key}`"
@@ -411,7 +411,7 @@ function hideBanner() {
           <div v-else-if="view === 'sends' && viewCounts.sends === 0" class="flex flex-col items-center gap-3 px-4 py-12 text-center" data-test="empty-sends">
             <p class="text-[14px] font-semibold text-ink-900">{{ t('No one-off sends yet', 'Aún no hay envíos') }}</p>
             <p class="max-w-md text-[13px] text-ink-muted">{{ t('One message to a list or segment, at a time you choose: the new opening hours, a workshop, an offer.', 'Un mensaje a una lista o un segmento, cuando elijas: el horario nuevo, un taller, una oferta.') }}</p>
-            <NuxtLink to="/automations/new?kind=broadcast" class="inline-flex h-9 items-center rounded-ctl bg-brand px-3.5 text-[13px] font-semibold text-brand-on hover:bg-brand-hover touch:h-11" data-test="empty-new-send">{{ t('New send', 'Nuevo envío') }}</NuxtLink>
+            <NuxtLink to="/automations/new?kind=broadcast" class="inline-flex h-9 items-center rounded-ctl bg-brand px-3.5 text-[13px] font-normal text-brand-on hover:bg-brand-hover touch:h-11" data-test="empty-new-send">{{ t('New send', 'Nuevo envío') }}</NuxtLink>
           </div>
           <p v-else-if="visible.length === 0" class="px-4 py-8 text-center text-[13px] text-ink-muted">{{ t('No automation matches.', 'Ninguna automatización coincide.') }}</p>
 
@@ -441,15 +441,15 @@ function hideBanner() {
             </NuxtLink>
             <div class="grid shrink-0 grid-cols-3 gap-4 text-left sm:w-[330px]" data-test="rule-stats">
               <span class="flex flex-col">
-                <strong class="font-mono text-[14px] text-ink-900" data-test="stat-inside">{{ r.usesRuns ? (stats[r.id]?.inside ?? 0) : '—' }}</strong>
+                <strong class="tabular-nums text-[14px] text-ink-900" data-test="stat-inside">{{ r.usesRuns ? (stats[r.id]?.inside ?? 0) : '—' }}</strong>
                 <span class="text-[11px] text-ink-muted">{{ t('inside now', 'dentro ahora') }}</span>
               </span>
               <span class="flex flex-col">
-                <strong class="font-mono text-[14px] text-ink-900" data-test="stat-entered">{{ stats[r.id]?.entered ?? 0 }}</strong>
+                <strong class="tabular-nums text-[14px] text-ink-900" data-test="stat-entered">{{ stats[r.id]?.entered ?? 0 }}</strong>
                 <span class="text-[11px] text-ink-muted">{{ t('entered · 30 days', 'entraron · 30 días') }}</span>
               </span>
               <span class="flex flex-col">
-                <strong class="font-mono text-[14px]" :class="stats[r.id]?.failedRuns ? 'text-danger-text' : 'text-ink-900'" data-test="stat-third">{{ third(r).value }}</strong>
+                <strong class="tabular-nums text-[14px]" :class="stats[r.id]?.failedRuns ? 'text-danger-text' : 'text-ink-900'" data-test="stat-third">{{ third(r).value }}</strong>
                 <span class="text-[11px] text-ink-muted">{{ stats[r.id]?.failedRuns ? t(`${stats[r.id]!.failedRuns} failed`, `${stats[r.id]!.failedRuns} con fallo`) : third(r).label }}</span>
               </span>
             </div>

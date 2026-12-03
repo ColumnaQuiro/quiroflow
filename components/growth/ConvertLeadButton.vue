@@ -78,23 +78,23 @@ const onCreateAnyway = async () => done(await createAnyway(props.leadId))
             @click="onLink(candidate.id)"
           >
             <span class="flex min-w-0 flex-col">
-              <span class="truncate text-[12.5px] font-medium text-ink-900">{{ candidate.name }}</span>
+              <span class="truncate text-[12.5px] font-normal text-ink-900">{{ candidate.name }}</span>
               <span class="text-[11px] text-ink-muted">{{ candidate.reason }}</span>
             </span>
-            <span class="shrink-0 text-[11px] font-semibold text-brand-text">{{ t('Link', 'Vincular') }}</span>
+            <span class="shrink-0 text-[11px] font-normal text-brand-text">{{ t('Link', 'Vincular') }}</span>
           </button>
         </div>
 
         <div class="flex flex-wrap items-center justify-between gap-2 border-t border-line-divider pt-3">
           <button
             type="button"
-            class="text-[11.5px] font-medium text-ink-muted hover:text-ink-700"
+            class="text-[11.5px] font-normal text-ink-muted hover:text-ink-700"
             :disabled="converting"
             @click="dismissCandidates"
           >{{ t('Cancel', 'Cancelar') }}</button>
           <button
             type="button"
-            class="flex h-8 touch:h-11 items-center rounded-ctl border border-line-control bg-surface px-3 text-[11.5px] font-medium text-ink-700 hover:bg-surface-subtle disabled:opacity-60"
+            class="flex h-8 touch:h-11 items-center rounded-ctl border border-line-control bg-surface px-3 text-[11.5px] font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-60"
             :disabled="converting"
             data-test="create-anyway"
             @click="onCreateAnyway"

@@ -9,7 +9,7 @@ const options = UI_LANGUAGES
 
 <template>
   <div class="rounded-card border border-line bg-surface shadow-card px-4 py-3.5" data-cy="language-setting">
-    <p class="text-[13.5px] font-medium text-ink-900">{{ t('Language', 'Idioma') }}</p>
+    <p class="text-[13.5px] font-normal text-ink-900">{{ t('Language', 'Idioma') }}</p>
     <div role="radiogroup" :aria-label="t('Language', 'Idioma')" class="mt-2.5 grid grid-cols-2 gap-[3px] rounded-ctl bg-surface-subtle p-[3px]">
       <button
         v-for="option in options"
@@ -19,7 +19,7 @@ const options = UI_LANGUAGES
         :lang="option.value"
         :aria-checked="preference === option.value"
         class="h-9 rounded-ctlSm text-[13.5px]"
-        :class="preference === option.value ? 'bg-surface font-semibold text-ink-900 shadow-card' : 'font-medium text-ink-muted'"
+        :class="preference === option.value ? 'bg-surface font-semibold text-ink-900 shadow-card' : 'font-normal text-ink-muted'"
         @click="setPreference(option.value)"
       >
         {{ option.label }}

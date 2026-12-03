@@ -326,7 +326,7 @@ async function confirmRemove() {
            Secondary like Documents' and Letters' buttons above it: three
            indigo buttons on one tab left none of them the next step. The
            input is sr-only, not hidden, so the keyboard can reach it. -->
-      <label class="inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-medium text-ink-500 focus-within:shadow-focus hover:border-line-controlHover touch:h-10">
+      <label class="inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-normal text-ink-500 focus-within:shadow-focus hover:border-line-controlHover touch:h-10">
         {{ uploading ? t('Uploading…', 'Subiendo…') : t('Upload file', 'Subir archivo') }}
         <input ref="fileInput" type="file" multiple class="sr-only" :disabled="uploading" @change="(e) => uploadFiles((e.target as HTMLInputElement).files!)" />
       </label>
@@ -370,13 +370,13 @@ async function confirmRemove() {
         >
           <span
             v-if="!thumbUrls[file.id]"
-            class="rounded-ctlSm bg-surface/90 px-1.5 py-0.5 font-mono text-[11px] font-medium text-ink-muted2"
+            class="rounded-ctlSm bg-surface/90 px-1.5 py-0.5 tabular-nums text-[11px] font-normal text-ink-muted2"
           >
             {{ kindLabel(file) }}
           </span>
           <span
             v-if="!file.storage_path"
-            class="absolute right-1.5 top-1.5 rounded-pill bg-warning-bg px-1.5 py-0.5 text-[11px] font-medium text-warning-text"
+            class="absolute right-1.5 top-1.5 rounded-pill bg-warning-bg px-1.5 py-0.5 text-[11px] font-normal text-warning-text"
             :title="t('Only the name came across in the import. The file itself was never copied, so it cannot be opened.', 'En la importación solo llegó el nombre. El archivo en sí no se copió, así que no se puede abrir.')"
           >
             {{ t('Name only', 'Solo el nombre') }}
@@ -388,14 +388,14 @@ async function confirmRemove() {
             v-model="renameInput"
             type="text"
             maxlength="200"
-            class="w-full rounded border border-brand px-1 py-0.5 font-mono text-[12px] text-ink-700 focus:outline-none"
+            class="w-full rounded border border-brand px-1 py-0.5 tabular-nums text-[12px] text-ink-700 focus:outline-none"
             :aria-label="t('File name', 'Nombre del archivo')"
             data-cy="file-rename-input"
             @keydown.enter.prevent="saveRename(file)"
             @keydown.esc.prevent="renamingId = null"
             @blur="saveRename(file)"
           />
-          <p v-else class="truncate font-mono text-[12px] font-medium text-ink-700" :title="file.file_name" data-cy="file-name">{{ file.file_name }}</p>
+          <p v-else class="truncate tabular-nums text-[12px] font-normal text-ink-700" :title="file.file_name" data-cy="file-name">{{ file.file_name }}</p>
           <p class="mt-0.5 truncate text-[11px] text-ink-faint" :title="fileMeta(file)">{{ fileMeta(file) }}</p>
           <label v-if="isImage(file) && file.storage_path" class="mt-1 flex items-center gap-1.5 text-[11px] text-ink-muted" data-cy="file-xray">
             <input type="checkbox" :checked="file.is_xray" @change="updateXray(file, ($event.target as HTMLInputElement).checked)" />{{ t('X-ray', 'Radiografía') }}
@@ -415,8 +415,8 @@ async function confirmRemove() {
               <option value="custom">{{ t('Shared with the patient', 'Compartido con el paciente') }}</option>
             </select>
             <div class="flex shrink-0 items-center gap-2">
-              <button v-if="file.storage_path" type="button" class="text-[11px] font-medium text-brand-text outline-none hover:text-brand-hover focus-visible:shadow-focus touch:min-h-10 touch:px-1" @click="view(file)">{{ t('Preview', 'Vista previa') }}</button>
-              <button v-if="file.storage_path" type="button" class="text-[11px] font-medium text-brand-text outline-none hover:text-brand-hover focus-visible:shadow-focus touch:min-h-10 touch:px-1" @click="download(file)">{{ t('Download', 'Descargar') }}</button>
+              <button v-if="file.storage_path" type="button" class="text-[11px] font-normal text-brand-text outline-none hover:text-brand-hover focus-visible:shadow-focus touch:min-h-10 touch:px-1" @click="view(file)">{{ t('Preview', 'Vista previa') }}</button>
+              <button v-if="file.storage_path" type="button" class="text-[11px] font-normal text-brand-text outline-none hover:text-brand-hover focus-visible:shadow-focus touch:min-h-10 touch:px-1" @click="download(file)">{{ t('Download', 'Descargar') }}</button>
               <UiIconBtn icon="pencil" data-cy="file-rename" :label="t('Rename', 'Renombrar')" @click="startRename(file)" />
               <UiIconBtn v-if="canSendProtected(file)" icon="lock" data-cy="file-send-protected" :label="t('Send protected by WhatsApp', 'Enviar protegido por WhatsApp')" @click="openProtect(file)" />
               <UiIconBtn v-if="can('patient_files_delete')" icon="trash" tone="danger" data-cy="file-delete" :label="t('Delete', 'Eliminar')" @click="deleting = file" />
@@ -456,14 +456,14 @@ async function confirmRemove() {
           {{ t(`${protecting.file_name} goes to the patient's WhatsApp as a PDF that only opens with this password.`, `${protecting.file_name} se envía al WhatsApp del paciente como un PDF que solo se abre con esta contraseña.`) }}
         </p>
         <label class="block">
-          <span class="text-[12.5px] font-medium text-ink-700">{{ t('Password', 'Contraseña') }}</span>
+          <span class="text-[12.5px] font-normal text-ink-700">{{ t('Password', 'Contraseña') }}</span>
           <input
             v-model="protectPassword"
             type="text"
             autocomplete="off"
             spellcheck="false"
             data-cy="send-protected-password"
-            class="mt-1 w-full rounded-ctl border border-line-control bg-surface px-3 py-2 font-mono text-[13.5px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+            class="mt-1 w-full rounded-ctl border border-line-control bg-surface px-3 py-2 tabular-nums text-[13.5px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
           />
           <span class="mt-1 block text-[12px] text-ink-muted2">
             <template v-if="storedNationalId && protectNormalised === storedNationalId">{{ t('Their DNI/NIE on file.', 'Su DNI/NIE guardado.') }}</template>
@@ -476,7 +476,7 @@ async function confirmRemove() {
           {{ t("Save it as this patient's DNI/NIE", 'Guardarlo como DNI/NIE del paciente') }}
         </label>
         <label class="block">
-          <span class="text-[12.5px] font-medium text-ink-700">{{ t('Message', 'Mensaje') }}</span>
+          <span class="text-[12.5px] font-normal text-ink-700">{{ t('Message', 'Mensaje') }}</span>
           <textarea
             v-model="protectCaption"
             rows="3"

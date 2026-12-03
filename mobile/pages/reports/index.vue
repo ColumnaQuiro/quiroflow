@@ -156,7 +156,7 @@ const locale = computed(() => t('en-GB', 'es-ES'))
           <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2.5 13.5h11M4 11V8M7 11V4.5M10 11V6.5M13 11V3" /></svg>
         </span>
         <span class="flex min-w-0 flex-1 flex-col">
-          <span class="text-[15px] font-semibold text-ink-900">{{ t('Numbers', 'Números') }}</span>
+          <span class="text-[15px] font-normal text-ink-900">{{ t('Numbers', 'Números') }}</span>
           <span class="text-[12.5px] text-ink-muted">{{ t('Income, visits and retention at a glance', 'Ingresos, visitas y retención de un vistazo') }}</span>
         </span>
         <AppChevron dir="right" :size="16" class="text-ink-faint" />
@@ -170,7 +170,7 @@ const locale = computed(() => t('en-GB', 'es-ES'))
           <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2.5 3h11v10h-11zM6 6.6a1.4 1.4 0 102.8 0 1.4 1.4 0 00-2.8 0M4.6 11c.3-1.2 1.3-1.9 2.8-1.9s2.5.7 2.8 1.9M10.8 5.6h1.4M10.8 7.6h1.4" /></svg>
         </span>
         <span class="flex min-w-0 flex-1 flex-col">
-          <span class="text-[15px] font-semibold text-ink-900">{{ t('Staff', 'Personal') }}</span>
+          <span class="text-[15px] font-normal text-ink-900">{{ t('Staff', 'Personal') }}</span>
           <span class="text-[12.5px] text-ink-muted">{{ t('Who is in, holidays, contracts and the gestoría', 'Quién está, vacaciones, contratos y gestoría') }}</span>
         </span>
         <AppChevron dir="right" :size="16" class="text-ink-faint" />

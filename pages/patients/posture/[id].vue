@@ -23,7 +23,7 @@ onMounted(async () => {
     <PageHeader :title="patientName ? t(`${what.en} · ${patientName}`, `${what.es} · ${patientName}`) : t(what.en, what.es)" :meta="t('Estimates from photos, to document and explain — not a diagnosis.', 'Estimaciones a partir de fotos, para documentar y explicar — no para diagnosticar.')">
       <NuxtLink
         :to="`/patients/${patientId}?tab=progress`"
-        class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-ctl border border-transparent px-3.5 text-[13px] font-medium text-ink-muted2 outline-none hover:bg-surface-subtle focus-visible:shadow-focus touch:h-11"
+        class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-ctl border border-transparent px-3.5 text-[13px] font-normal text-ink-muted2 outline-none hover:bg-surface-subtle focus-visible:shadow-focus touch:h-11"
       >
         {{ t('Cancel', 'Cancelar') }}
       </NuxtLink>

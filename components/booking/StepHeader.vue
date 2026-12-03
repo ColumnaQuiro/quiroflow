@@ -23,7 +23,7 @@ const { say } = useBookingLang()
       <button
         v-if="back"
         type="button"
-        class="inline-flex items-center gap-1 rounded-ctlSm pb-1 text-sm font-medium text-brand-text hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand touch:min-h-[44px]"
+        class="inline-flex items-center gap-1 rounded-ctlSm pb-1 text-sm font-normal text-brand-text hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand touch:min-h-[44px]"
         data-cy="booking-back"
         @click="$emit('back')"
       >

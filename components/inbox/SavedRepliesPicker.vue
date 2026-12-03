@@ -60,7 +60,7 @@ function pick(r: SavedReply) {
         class="block w-full px-3 py-1.5 text-left hover:bg-surface-subtle"
         @click="pick(r)"
       >
-        <p class="text-[13px] font-[560] text-ink-700">{{ r.title }}</p>
+        <p class="text-[13px] font-normal text-ink-700">{{ r.title }}</p>
         <p class="truncate text-[12px] text-ink-muted2">{{ r.body }}</p>
       </button>
     </div>

@@ -79,23 +79,23 @@ const iconBtn = 'flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justif
   <section aria-labelledby="h-schedules" class="overflow-hidden rounded-card border border-line bg-surface" data-cy="schedules">
     <div class="flex items-baseline gap-3 px-[18px] pb-3 pt-4">
       <div class="flex-1">
-        <h2 id="h-schedules" class="text-[16px] font-bold text-ink-900">{{ t(`Schedules by visit · ${templates.length}`, `Pautas por visitas · ${templates.length}`) }}</h2>
+        <h2 id="h-schedules" class="text-[16px] font-semibold text-ink-900">{{ t(`Schedules by visit · ${templates.length}`, `Pautas por visitas · ${templates.length}`) }}</h2>
         <p class="mt-1 text-[13px] text-ink-muted">{{ t("Which exercises a patient gets at each visit of their care. Chosen on the patient's record, where you can adjust it for them; each step reaches them when they attend that visit.", 'Qué ejercicios recibe el paciente en cada visita de su tratamiento. Se elige en la ficha del paciente, donde puedes ajustarla; cada paso le llega cuando acude a esa visita.') }}</p>
       </div>
       <UiBtn v-if="!editing" data-cy="schedule-new" :disabled="!exercises.length" @click="openNew">{{ t('New schedule', 'Nueva pauta') }}</UiBtn>
     </div>
 
     <form v-if="editing" class="flex flex-col gap-3 border-t border-line-row bg-surface-subtle px-[18px] py-4" data-cy="schedule-form" @submit.prevent="submit">
-      <label class="block text-[12.5px] font-medium text-ink-700">
+      <label class="block text-[12.5px] font-normal text-ink-700">
         {{ t('Name', 'Nombre') }}
         <input v-model="editing.name" type="text" :class="[input, 'mt-1']" :placeholder="t('e.g. Low back pain by visit', 'p. ej. Lumbalgia por fases')" data-cy="schedule-name" />
       </label>
-      <label class="block text-[12.5px] font-medium text-ink-700">
+      <label class="block text-[12.5px] font-normal text-ink-700">
         {{ t('For (optional, only staff see it)', 'Para qué (opcional, solo lo ve el equipo)') }}
         <input v-model="editing.description" type="text" :class="[input, 'mt-1']" data-cy="schedule-description" />
       </label>
       <ExercisesScheduleSteps v-model="editing.steps" :exercises="exercises" :names="names" :programs="exercisePrograms.programs.value" />
-      <p v-if="formError" role="alert" class="text-[12.5px] font-semibold text-danger-text">{{ formError }}</p>
+      <p v-if="formError" role="alert" class="text-[12.5px] font-normal text-danger-text">{{ formError }}</p>
       <div class="flex gap-2">
         <UiBtn type="submit" variant="primary" :disabled="saving" data-cy="schedule-save">{{ saving ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}</UiBtn>
         <UiBtn type="button" @click="editing = null">{{ t('Cancel', 'Cancelar') }}</UiBtn>
@@ -112,14 +112,14 @@ const iconBtn = 'flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justif
     </p>
     <div v-for="s in templates" :key="s.id" class="flex items-start gap-3 border-t border-line-row py-3 pl-[18px] pr-3" data-cy="schedule-row">
       <div class="min-w-0 flex-1">
-        <p class="flex flex-wrap items-baseline gap-x-2 text-[15px] font-semibold text-ink-900">
+        <p class="flex flex-wrap items-baseline gap-x-2 text-[15px] font-normal text-ink-900">
           <span data-cy="schedule-row-name">{{ s.name }}</span>
           <span class="text-[12.5px] font-normal text-ink-muted">{{ s.steps.length === 1 ? t('1 step', '1 paso') : t(`${s.steps.length} steps`, `${s.steps.length} pasos`) }}</span>
         </p>
         <p v-if="s.description" class="text-[13px] text-ink-muted">{{ s.description }}</p>
         <ul class="mt-1 space-y-0.5 text-[13px] text-ink-700">
           <li v-for="step in s.steps" :key="step.id">
-            <span class="font-medium">{{ scheduleStepTitle(step, t) }}</span><span v-if="step.keep_previous" class="text-ink-muted"> ({{ t('adds', 'añade') }})</span><span class="text-ink-muted">: {{ step.items.map((i) => nameOf(i.exercise_id)).join(' · ') }}</span>
+            <span class="font-normal">{{ scheduleStepTitle(step, t) }}</span><span v-if="step.keep_previous" class="text-ink-muted"> ({{ t('adds', 'añade') }})</span><span class="text-ink-muted">: {{ step.items.map((i) => nameOf(i.exercise_id)).join(' · ') }}</span>
           </li>
         </ul>
       </div>

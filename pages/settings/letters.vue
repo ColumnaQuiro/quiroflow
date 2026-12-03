@@ -155,7 +155,7 @@ async function confirmDelete() {
             </p>
             <section aria-labelledby="h-letter-templates" class="overflow-hidden rounded-card border border-line bg-surface">
               <div class="flex items-baseline gap-3 px-[18px] pb-3 pt-4">
-                <h2 id="h-letter-templates" class="flex-1 text-[16px] font-bold text-ink-900">{{ t(`Templates · ${templates.length}`, `Plantillas · ${templates.length}`) }}</h2>
+                <h2 id="h-letter-templates" class="flex-1 text-[16px] font-semibold text-ink-900">{{ t(`Templates · ${templates.length}`, `Plantillas · ${templates.length}`) }}</h2>
               </div>
               <template v-if="loading">
                 <div v-for="i in 2" :key="i" class="flex items-center gap-3.5 border-t border-line-row px-[18px] py-4">
@@ -189,7 +189,7 @@ async function confirmDelete() {
 
           <section v-else class="overflow-hidden rounded-card border border-line bg-surface" data-cy="letter-template-editor">
             <div class="flex flex-wrap items-center gap-3 border-b border-line-row px-[18px] py-3">
-              <button type="button" class="inline-flex h-9 touch:h-11 items-center gap-1.5 rounded-ctl px-2 text-[13.5px] font-semibold text-ink-500 hover:bg-surface-subtle" @click="backToList">
+              <button type="button" class="inline-flex h-9 touch:h-11 items-center gap-1.5 rounded-ctl px-2 text-[13.5px] font-normal text-ink-500 hover:bg-surface-subtle" @click="backToList">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
                 {{ t('Templates', 'Plantillas') }}
               </button>
@@ -197,7 +197,7 @@ async function confirmDelete() {
               <UiBtn variant="primary" :disabled="saving" data-cy="letter-template-save" @click="save">{{ saving ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}</UiBtn>
             </div>
             <div class="flex flex-col gap-4 p-[18px]">
-              <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+              <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
                 {{ t('Name', 'Nombre') }}
                 <input
                   v-model="name"
@@ -209,7 +209,7 @@ async function confirmDelete() {
                 />
               </label>
               <div class="flex flex-col gap-1.5 rounded-ctl border border-line bg-surface-subtle px-3.5 py-3">
-                <span class="text-[13px] font-semibold text-ink-700">{{ t('Letterhead', 'Membrete') }}</span>
+                <span class="text-[13px] font-normal text-ink-700">{{ t('Letterhead', 'Membrete') }}</span>
                 <label class="flex items-center gap-2 text-[13.5px] text-ink-700">
                   <input v-model="showLogo" type="checkbox" class="h-4 w-4 rounded border-line-control text-brand focus:ring-brand" data-cy="letter-template-logo" />
                   {{ t('Print the clinic’s logo', 'Imprimir el logotipo de la clínica') }}
@@ -219,7 +219,7 @@ async function confirmDelete() {
                 </span>
               </div>
               <div class="flex flex-col gap-1.5">
-                <span class="text-[13px] font-semibold text-ink-700">{{ t('Letter', 'Carta') }}</span>
+                <span class="text-[13px] font-normal text-ink-700">{{ t('Letter', 'Carta') }}</span>
                 <LettersEditor v-model="body" fields :label="t('Template text', 'Texto de la plantilla')" />
                 <span class="text-[12.5px] leading-snug text-ink-muted">
                   {{

@@ -136,7 +136,7 @@ async function remove() {
 }
 
 const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] font-normal text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand'
-const label = 'flex flex-col gap-1 text-[13px] font-semibold text-ink-700'
+const label = 'flex flex-col gap-1 text-[13px] font-normal text-ink-700'
 </script>
 
 <template>
@@ -149,15 +149,15 @@ const label = 'flex flex-col gap-1 text-[13px] font-semibold text-ink-700'
     </div>
 
     <form v-if="editing" class="flex flex-col gap-4 rounded-card border border-line bg-surface px-4 py-4" data-cy="contract-form" @submit.prevent="save">
-      <h2 class="text-[14.5px] font-bold text-ink-900">{{ editing === 'new' ? t('New contract', 'Nuevo contrato') : t('Correct this contract', 'Corregir este contrato') }}</h2>
+      <h2 class="text-[14.5px] font-semibold text-ink-900">{{ editing === 'new' ? t('New contract', 'Nuevo contrato') : t('Correct this contract', 'Corregir este contrato') }}</h2>
       <div class="flex flex-col gap-1.5">
-        <span class="text-[13px] font-semibold text-ink-700">{{ t('Works as', 'Trabaja como') }}</span>
+        <span class="text-[13px] font-normal text-ink-700">{{ t('Works as', 'Trabaja como') }}</span>
         <div class="flex flex-wrap gap-1.5" role="group" :aria-label="t('Works as', 'Trabaja como')">
           <button
             v-for="k in EMPLOYMENT_TYPES"
             :key="k"
             type="button"
-            class="h-8 touch:h-11 rounded-full border px-3 text-[13px] font-semibold"
+            class="h-8 touch:h-11 rounded-ctl border px-3 text-[13px] font-normal"
             :class="form.employment_type === k ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700'"
             :aria-pressed="form.employment_type === k"
             :data-cy="`contract-type-${k}`"
@@ -228,7 +228,7 @@ const label = 'flex flex-col gap-1 text-[13px] font-semibold text-ink-700'
           <dd class="text-ink-900" data-cy="contract-dates">{{ spanOf(c) }}</dd>
           <template v-if="c.weekly_hours">
             <dt class="text-ink-muted">{{ t('Hours a week', 'Horas semanales') }}</dt>
-            <dd class="font-mono text-ink-900" data-cy="contract-weekly">{{ fmtHours(c.weekly_hours) }} h</dd>
+            <dd class="tabular-nums text-ink-900" data-cy="contract-weekly">{{ fmtHours(c.weekly_hours) }} h</dd>
           </template>
           <template v-if="c.job_title">
             <dt class="text-ink-muted">{{ t('Job title', 'Puesto') }}</dt>

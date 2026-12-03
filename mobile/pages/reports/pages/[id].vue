@@ -189,7 +189,7 @@ function narrow(b: ReportBlock): boolean {
 
     <p v-if="failed" class="rounded-card border border-danger-border bg-danger-bg px-3.5 py-3 text-[13.5px] text-danger-text" role="alert" data-cy="report-page-failed">
       {{ t('Could not load the report.', 'No se ha podido cargar el informe.') }}
-      <button type="button" class="ml-1 font-semibold underline" @click="retry">{{ t('Try again', 'Reintentar') }}</button>
+      <button type="button" class="ml-1 font-normal underline" @click="retry">{{ t('Try again', 'Reintentar') }}</button>
     </p>
     <p v-else-if="notFound" class="rounded-card border border-line bg-surface px-3.5 py-3 text-[13.5px] text-ink-muted" data-cy="report-page-not-found">
       {{ t('This report page does not exist, or it is not shared with you.', 'Esta página de informes no existe o no está compartida contigo.') }}

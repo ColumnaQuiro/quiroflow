@@ -109,7 +109,7 @@ async function onSubmit() {
     </template>
 
     <template #form>
-      <p v-if="done" class="mt-5 text-[14px] font-medium text-success-text" role="status">
+      <p v-if="done" class="mt-5 text-[14px] font-normal text-success-text" role="status">
         {{ t(`Password updated. Taking you to ${destinationLabel}…`, `Contraseña cambiada. Te llevamos a ${destinationLabel}…`) }}
       </p>
 
@@ -119,7 +119,7 @@ async function onSubmit() {
 
       <p v-else-if="!user" class="mt-4 text-[14.5px] leading-[1.55] text-ink-muted">
         {{ t('This link is invalid or has expired.', 'Este enlace no es válido o ha caducado.') }}
-        <NuxtLink :to="isPortal ? '/forgot-password?portal=1' : '/forgot-password'" class="font-semibold text-brand-text hover:text-brand-hover">{{
+        <NuxtLink :to="isPortal ? '/forgot-password?portal=1' : '/forgot-password'" class="font-normal text-brand-text hover:text-brand-hover">{{
           t('Request a new one', 'Pide uno nuevo')
         }}</NuxtLink>.
       </p>

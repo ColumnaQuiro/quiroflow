@@ -320,10 +320,10 @@ const meta = computed(() => {
               type="text"
               maxlength="120"
               data-cy="report-page-name"
-              class="-ml-1.5 h-8 min-w-[240px] rounded-ctl border border-line-control px-1.5 text-[18px] font-[640] text-ink-900 focus:border-brand focus:outline-none"
+              class="-ml-1.5 h-8 min-w-[240px] rounded-ctl border border-line-control px-1.5 text-[18px] font-semibold text-ink-900 focus:border-brand focus:outline-none"
               :aria-label="t('Page name', 'Nombre de la página')"
             />
-            <h1 v-else class="truncate text-[18px] font-[640] tracking-tightTitle text-ink-900" data-cy="report-page-title">
+            <h1 v-else class="truncate text-[18px] font-semibold tracking-tightTitle text-ink-900" data-cy="report-page-title">
               <UiSkeleton v-if="!page" class="inline-block h-5 w-48 rounded-ctlSm align-middle" />
               <template v-else>{{ page.name }}</template>
             </h1>
@@ -393,7 +393,7 @@ const meta = computed(() => {
                 data-pdf-skip
                 data-cy="report-resize-outline"
               >
-                <span class="absolute bottom-2 right-2 rounded-ctlSm bg-brand px-1.5 py-0.5 font-mono text-[11px] font-semibold text-white">
+                <span class="absolute bottom-2 right-2 rounded-ctlSm bg-brand px-1.5 py-0.5 tabular-nums text-[11px] font-normal text-white">
                   {{ resizing.span }}/12<template v-if="resizing.axis !== 'x'"> · {{ resizing.rows }} {{ t('rows', 'filas') }}</template>
                 </span>
               </div>

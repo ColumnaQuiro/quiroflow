@@ -168,7 +168,7 @@ const toneClass: Record<Tone, string> = {
   quiet: 'text-ink-muted',
 }
 const fmtDays = (n: number) => (Number.isInteger(n) ? String(n) : n.toLocaleString(uiLocaleTag(lang.value)))
-const th = 'whitespace-nowrap px-3 py-2 text-left text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted'
+const th = 'whitespace-nowrap px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted'
 const td = 'border-t border-line-row px-3 py-2.5 align-middle text-[13px] text-ink-900'
 </script>
 
@@ -182,18 +182,18 @@ const td = 'border-t border-line-row px-3 py-2.5 align-middle text-[13px] text-i
     <StaffBulkPayslips v-if="bulkOpen" :account-id="accountId" :members="members" @close="bulkOpen = false" @done="bulkOpen = false; load()" />
 
     <section v-if="loaded && (pendingLeave || pendingCorrections || unopenedList.length)" class="flex flex-col gap-2 rounded-card border border-warning-border bg-warning-bg2 px-4 py-3" data-cy="staff-waiting">
-      <h2 class="text-[14px] font-bold text-ink-900">{{ t('Waiting for you', 'Te esperan') }}</h2>
+      <h2 class="text-[14px] font-semibold text-ink-900">{{ t('Waiting for you', 'Te esperan') }}</h2>
       <div class="flex flex-wrap gap-2">
-        <button v-if="pendingLeave" type="button" class="rounded-ctl border border-line-control bg-surface px-3 py-1.5 text-[13px] font-semibold text-ink-700 hover:border-line-controlHover" data-cy="staff-waiting-leave" @click="emit('open-leave')">
+        <button v-if="pendingLeave" type="button" class="rounded-ctl border border-line-control bg-surface px-3 py-1.5 text-[13px] font-normal text-ink-700 hover:border-line-controlHover" data-cy="staff-waiting-leave" @click="emit('open-leave')">
           {{ pendingLeave === 1 ? t('1 leave request to decide', '1 solicitud de ausencia por decidir') : t(`${pendingLeave} leave requests to decide`, `${pendingLeave} solicitudes de ausencia por decidir`) }} →
         </button>
-        <NuxtLink v-if="pendingCorrections && props.correctionsTo !== null" :to="props.correctionsTo ?? '/jornada'" class="rounded-ctl border border-line-control bg-surface px-3 py-1.5 text-[13px] font-semibold text-ink-700 hover:border-line-controlHover" data-cy="staff-waiting-corrections">
+        <NuxtLink v-if="pendingCorrections && props.correctionsTo !== null" :to="props.correctionsTo ?? '/jornada'" class="rounded-ctl border border-line-control bg-surface px-3 py-1.5 text-[13px] font-normal text-ink-700 hover:border-line-controlHover" data-cy="staff-waiting-corrections">
           {{ pendingCorrections === 1 ? t('1 clocking correction to review', '1 corrección de fichaje por revisar') : t(`${pendingCorrections} clocking corrections to review`, `${pendingCorrections} correcciones de fichaje por revisar`) }} →
         </NuxtLink>
-        <span v-else-if="pendingCorrections" class="px-1 py-1.5 text-[13px] font-semibold text-ink-700" data-cy="staff-waiting-corrections">
+        <span v-else-if="pendingCorrections" class="px-1 py-1.5 text-[13px] font-normal text-ink-700" data-cy="staff-waiting-corrections">
           {{ pendingCorrections === 1 ? t('1 clocking correction to review, on the web', '1 corrección de fichaje por revisar, en la web') : t(`${pendingCorrections} clocking corrections to review, on the web`, `${pendingCorrections} correcciones de fichaje por revisar, en la web`) }}
         </span>
-        <NuxtLink v-for="u in unopenedList" :key="u.id" :to="`/personal/${u.id}?tab=documents`" class="rounded-ctl border border-line-control bg-surface px-3 py-1.5 text-[13px] font-semibold text-ink-700 hover:border-line-controlHover" data-cy="staff-waiting-documents">
+        <NuxtLink v-for="u in unopenedList" :key="u.id" :to="`/personal/${u.id}?tab=documents`" class="rounded-ctl border border-line-control bg-surface px-3 py-1.5 text-[13px] font-normal text-ink-700 hover:border-line-controlHover" data-cy="staff-waiting-documents">
           {{ u.count === 1 ? t(`${u.name}: 1 document unopened for a month`, `${u.name}: 1 documento sin abrir desde hace un mes`) : t(`${u.name}: ${u.count} documents unopened for a month`, `${u.name}: ${u.count} documentos sin abrir desde hace un mes`) }} →
         </NuxtLink>
       </div>
@@ -215,23 +215,23 @@ const td = 'border-t border-line-row px-3 py-2.5 align-middle text-[13px] text-i
               <strong class="block text-[15px] font-semibold text-ink-900">{{ m.full_name }}</strong>
               <span class="block text-[12.5px] text-ink-muted" data-cy="staff-card-role">{{ roleOf(m) + (contractOf(m) ? ` · ${employmentTypeLabel(contractOf(m)!.employment_type, t)}` : '') }}</span>
             </span>
-            <span class="shrink-0 rounded-ctlSm px-2 py-0.5 text-[12px] font-semibold" :class="toneClass[todayOf(m).tone]" data-cy="staff-card-today">{{ todayOf(m).text }}</span>
+            <span class="shrink-0 rounded-ctlSm px-2 py-0.5 text-[12px] font-normal" :class="toneClass[todayOf(m).tone]" data-cy="staff-card-today">{{ todayOf(m).text }}</span>
           </span>
           <span class="grid grid-cols-3 gap-2 border-t border-line-row pt-2.5 text-[13px] text-ink-900">
             <span class="flex min-w-0 flex-col" data-cy="staff-card-leave">
-              <span class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted">{{ t('Holidays left', 'Vacaciones') }}</span>
+              <span class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Holidays left', 'Vacaciones') }}</span>
               <span v-if="!hasAllowance(m)" class="text-ink-muted">—</span>
-              <span v-else><strong class="font-mono">{{ fmtDays(leaveOf(m).left) }}</strong><span class="text-ink-muted"> / {{ fmtDays(leaveOf(m).allowance) }}</span></span>
+              <span v-else><strong class="tabular-nums">{{ fmtDays(leaveOf(m).left) }}</strong><span class="text-ink-muted"> / {{ fmtDays(leaveOf(m).allowance) }}</span></span>
               <span v-if="hasAllowance(m) && leaveOf(m).pending" class="text-[12px] text-warning-text">{{ t(`${fmtDays(leaveOf(m).pending)} pending`, `${fmtDays(leaveOf(m).pending)} pendientes`) }}</span>
             </span>
             <span class="flex min-w-0 flex-col" data-cy="staff-card-month">
-              <span class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted">{{ t('This month', 'Este mes') }}</span>
+              <span class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('This month', 'Este mes') }}</span>
               <span v-if="exempt.has(m.id)" class="text-ink-muted">{{ t("Doesn't clock", 'No ficha') }}</span>
-              <span v-else class="font-mono"><span class="whitespace-nowrap">{{ formatWorked(monthOf(m).clocked) }}</span><span class="block whitespace-nowrap text-ink-muted">/ {{ formatWorked(monthOf(m).planned) }}</span></span>
+              <span v-else class="tabular-nums"><span class="whitespace-nowrap">{{ formatWorked(monthOf(m).clocked) }}</span><span class="block whitespace-nowrap text-ink-muted">/ {{ formatWorked(monthOf(m).planned) }}</span></span>
             </span>
             <span class="flex min-w-0 flex-col" data-cy="staff-card-contract">
-              <span class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted">{{ t('Contract', 'Contrato') }}</span>
-              <span v-if="contractEndOf(m)" class="w-fit rounded-ctlSm px-1.5 py-0.5 text-[12px] font-semibold" :class="toneClass[contractEndOf(m)!.tone]">{{ contractEndOf(m)!.text }}</span>
+              <span class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Contract', 'Contrato') }}</span>
+              <span v-if="contractEndOf(m)" class="w-fit rounded-ctlSm px-1.5 py-0.5 text-[12px] font-normal" :class="toneClass[contractEndOf(m)!.tone]">{{ contractEndOf(m)!.text }}</span>
               <span v-else-if="contractOf(m)" class="text-[12.5px] text-ink-muted">{{ t('No end date', 'Sin fecha de fin') }}</span>
               <span v-else class="text-ink-muted">—</span>
             </span>
@@ -268,17 +268,17 @@ const td = 'border-t border-line-row px-3 py-2.5 align-middle text-[13px] text-i
               </NuxtLink>
             </td>
             <td :class="td" data-cy="staff-person-today">
-              <span class="inline-block rounded-ctlSm px-2 py-0.5 text-[12.5px] font-semibold" :class="toneClass[todayOf(m).tone]">{{ todayOf(m).text }}</span>
+              <span class="inline-block rounded-ctlSm px-2 py-0.5 text-[12.5px] font-normal" :class="toneClass[todayOf(m).tone]">{{ todayOf(m).text }}</span>
             </td>
             <td :class="td" data-cy="staff-person-leave">
               <span v-if="!hasAllowance(m)" class="text-ink-muted">—</span>
               <template v-else>
-              <strong class="font-mono">{{ fmtDays(leaveOf(m).left) }}</strong>
+              <strong class="tabular-nums">{{ fmtDays(leaveOf(m).left) }}</strong>
               <span class="text-ink-muted"> / {{ fmtDays(leaveOf(m).allowance) }} {{ t('days', 'días') }}</span>
               <span v-if="leaveOf(m).pending" class="block text-[12px] text-warning-text">{{ t(`${fmtDays(leaveOf(m).pending)} pending`, `${fmtDays(leaveOf(m).pending)} pendientes`) }}</span>
               </template>
             </td>
-            <td :class="td" class="font-mono" data-cy="staff-person-month">
+            <td :class="td" class="tabular-nums" data-cy="staff-person-month">
               <template v-if="exempt.has(m.id)"><span class="font-sans text-ink-muted">{{ t("Doesn't clock", 'No ficha') }}</span></template>
               <template v-else>
                 <span class="whitespace-nowrap">{{ formatWorked(monthOf(m).clocked) }}</span>
@@ -286,7 +286,7 @@ const td = 'border-t border-line-row px-3 py-2.5 align-middle text-[13px] text-i
               </template>
             </td>
             <td :class="td" data-cy="staff-person-contract">
-              <span v-if="contractEndOf(m)" class="inline-block whitespace-nowrap rounded-ctlSm px-2 py-0.5 text-[12.5px] font-semibold" :class="toneClass[contractEndOf(m)!.tone]">{{ contractEndOf(m)!.text }}</span>
+              <span v-if="contractEndOf(m)" class="inline-block whitespace-nowrap rounded-ctlSm px-2 py-0.5 text-[12.5px] font-normal" :class="toneClass[contractEndOf(m)!.tone]">{{ contractEndOf(m)!.text }}</span>
               <span v-else-if="contractOf(m)" class="text-[12.5px] text-ink-muted">{{ t('No end date', 'Sin fecha de fin') }}</span>
               <span v-else class="text-ink-muted">—</span>
             </td>
@@ -296,10 +296,10 @@ const td = 'border-t border-line-row px-3 py-2.5 align-middle text-[13px] text-i
     </section>
     <p class="-mt-2 text-[12px] text-ink-muted">{{ t('This month: clocked so far / their shift up to today, leaving out days away and days the clinic is closed. Holidays: working days left of this year’s allowance.', 'Este mes: fichado hasta hoy / su turno hasta hoy, sin contar ausencias ni días de cierre. Vacaciones: días laborables que le quedan este año.') }}</p>
     <section v-if="loaded && gone.length" class="flex flex-col gap-1.5" data-cy="staff-gone">
-      <h2 class="text-[13px] font-bold text-ink-700">{{ t('No longer here', 'Ya no están') }}</h2>
+      <h2 class="text-[13px] font-semibold text-ink-700">{{ t('No longer here', 'Ya no están') }}</h2>
       <ul class="flex flex-wrap gap-x-4 gap-y-1">
         <li v-for="g in gone" :key="g.id" class="text-[13px]">
-          <NuxtLink :to="`/personal/${g.id}`" class="font-semibold text-brand-text hover:underline" data-cy="staff-gone-link">{{ g.full_name }}</NuxtLink>
+          <NuxtLink :to="`/personal/${g.id}`" class="font-normal text-brand-text hover:underline" data-cy="staff-gone-link">{{ g.full_name }}</NuxtLink>
           <span class="text-ink-muted"> · {{ t(`left ${fmtDay(clinicDateOf(new Date(g.deleted_at), timeZone))}`, `se fue el ${fmtDay(clinicDateOf(new Date(g.deleted_at), timeZone))}`) }}</span>
         </li>
       </ul>

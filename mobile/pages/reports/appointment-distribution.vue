@@ -154,12 +154,12 @@ const hourChartOptions = {
 
     <p v-if="failed" class="rounded-card border border-danger-border bg-danger-bg px-3.5 py-3 text-[13.5px] text-danger-text" role="alert" data-cy="report-appointment-distribution-error">
       {{ t('Could not load the report.', 'No se ha podido cargar el informe.') }}
-      <button type="button" class="ml-1 font-semibold underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
+      <button type="button" class="ml-1 font-normal underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
     </p>
 
     <div class="grid grid-cols-1 gap-3 md:grid-cols-3" data-cy="report-appointment-distribution-shifts">
       <ReportsStat v-for="s in shiftStats" :key="s.key" :label="s.label" :loading="loading">
-        <p class="font-mono text-[23px] font-semibold text-ink-900" :data-cy="`report-appointment-distribution-${s.key}`">{{ s.total }}</p>
+        <p class="tabular-nums text-[23px] font-semibold text-ink-900" :data-cy="`report-appointment-distribution-${s.key}`">{{ s.total }}</p>
         <p class="text-[12.5px] text-ink-faint2">
           {{ s.showRate === null ? t('No completed history yet', 'Sin historial de citas completadas') : t(`${s.showRate}% show-up rate`, `${s.showRate}% de tasa de asistencia`) }}
         </p>

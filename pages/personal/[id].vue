@@ -87,11 +87,11 @@ const dd = 'text-[14px] text-ink-900'
   <div class="flex h-full flex-col" data-cy="staff-file" :data-ready="loaded ? 'true' : undefined">
     <header class="flex shrink-0 flex-col gap-1.5 border-b border-line bg-surface px-4 pt-3 sm:px-6">
       <nav :aria-label="t('Breadcrumb', 'Ruta')" class="flex items-center gap-1.5 text-[13px] text-ink-muted">
-        <NuxtLink to="/personal" class="font-semibold text-brand-text hover:underline" data-cy="staff-file-back">{{ t('Staff', 'Personal') }}</NuxtLink>
+        <NuxtLink to="/personal" class="font-normal text-brand-text hover:underline" data-cy="staff-file-back">{{ t('Staff', 'Personal') }}</NuxtLink>
       </nav>
       <div v-if="person" class="flex flex-wrap items-center gap-3 pb-1">
-        <span class="flex h-10 w-10 items-center justify-center rounded-full text-[14px] font-bold text-white" :style="{ backgroundColor: person.color }" aria-hidden="true">{{ initials }}</span>
-        <h1 class="text-[18px] font-[640] tracking-tightTitle text-ink-900" data-cy="staff-file-title">{{ person.full_name }}</h1>
+        <span class="flex h-10 w-10 items-center justify-center rounded-full text-[14px] font-semibold text-white" :style="{ backgroundColor: person.color }" aria-hidden="true">{{ initials }}</span>
+        <h1 class="text-[18px] font-semibold tracking-tightTitle text-ink-900" data-cy="staff-file-title">{{ person.full_name }}</h1>
         <UiPill v-if="contract" tone="brand" data-cy="staff-file-type">{{ employmentTypeLabel(contract.employment_type, t) }}</UiPill>
         <UiPill v-if="person.deleted_at" tone="neutral" data-cy="staff-file-gone">{{ t(`Left ${fmtDate(person.deleted_at)}`, `Se fue el ${fmtDate(person.deleted_at)}`) }}</UiPill>
       </div>
@@ -105,7 +105,7 @@ const dd = 'text-[14px] text-ink-900'
           role="tab"
           :aria-selected="tab === tb.key"
           :data-cy="`staff-file-tab-${tb.key}`"
-          class="-mb-px flex h-11 shrink-0 items-center border-b-2 px-3 text-[14px] font-semibold"
+          class="-mb-px flex h-11 shrink-0 items-center border-b-2 px-3 text-[14px] font-normal"
           :class="tab === tb.key ? 'border-brand text-ink-900' : 'border-transparent text-ink-muted hover:text-ink-700'"
           @click="tab = tb.key"
         >
@@ -118,7 +118,7 @@ const dd = 'text-[14px] text-ink-900'
       <StaffPlanGate v-if="!store.hasStaffSection" class="mt-8" />
       <UiEmptyState v-else-if="loaded && !person" :title="t('This person is not on your team.', 'Esta persona no está en tu equipo.')" data-cy="staff-file-missing">
         <template #actions>
-          <NuxtLink to="/personal" class="inline-flex h-9 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] font-medium text-ink-500 hover:border-line-controlHover touch:h-11">{{ t('Back to Staff', 'Volver a Personal') }}</NuxtLink>
+          <NuxtLink to="/personal" class="inline-flex h-9 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] font-normal text-ink-500 hover:border-line-controlHover touch:h-11">{{ t('Back to Staff', 'Volver a Personal') }}</NuxtLink>
         </template>
       </UiEmptyState>
 
@@ -139,7 +139,7 @@ const dd = 'text-[14px] text-ink-900'
           </dl>
           <p class="border-t border-line-row pt-3 text-[13px] text-ink-700">
             {{ t('Their access — role, clinics, colour, hours, security — is changed in', 'Su acceso (rol, clínicas, color, horario, seguridad) se cambia en') }}
-            <NuxtLink :to="`/settings/team/${person.id}`" class="font-semibold text-brand-text hover:underline" data-cy="staff-file-settings">{{ t('Settings › Team', 'Ajustes › Equipo') }}</NuxtLink>.
+            <NuxtLink :to="`/settings/team/${person.id}`" class="font-normal text-brand-text hover:underline" data-cy="staff-file-settings">{{ t('Settings › Team', 'Ajustes › Equipo') }}</NuxtLink>.
           </p>
         </section>
 
@@ -147,7 +147,7 @@ const dd = 'text-[14px] text-ink-900'
 
         <template v-else-if="tab === 'leave'">
           <section v-if="!person.deleted_at" class="flex max-w-[720px] flex-col gap-3 rounded-card border border-line bg-surface p-5">
-            <h2 class="text-[15px] font-bold text-ink-900">{{ t('Away for a long time', 'Ausencia larga') }}</h2>
+            <h2 class="text-[15px] font-semibold text-ink-900">{{ t('Away for a long time', 'Ausencia larga') }}</h2>
             <SettingsMemberAbsence :member-id="person.id" :name="person.full_name" :is-practitioner="person.is_practitioner" />
           </section>
           <StaffLeaveYear :account-id="store.accountId" :time-zone="timeZone" :member-id="person.id" />
@@ -156,7 +156,7 @@ const dd = 'text-[14px] text-ink-900'
         <template v-else-if="tab === 'time'">
           <div class="flex flex-wrap items-center gap-3">
             <input v-model="month" type="month" :aria-label="t('Month', 'Mes')" class="h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[13px] text-ink-700 focus:border-brand focus:outline-none touch:h-11" data-cy="staff-file-month" />
-            <NuxtLink to="/jornada" class="text-[12.5px] font-semibold text-brand-text hover:underline">{{ t('The whole team’s month, and the export to sign →', 'El mes de todo el equipo, y el informe para firmar →') }}</NuxtLink>
+            <NuxtLink to="/jornada" class="text-[12.5px] font-normal text-brand-text hover:underline">{{ t('The whole team’s month, and the export to sign →', 'El mes de todo el equipo, y el informe para firmar →') }}</NuxtLink>
           </div>
           <TimeclockTeamMonth :account-id="store.accountId" :time-zone="timeZone" :month="month" :member-id="person.id" />
         </template>

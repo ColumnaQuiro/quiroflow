@@ -58,16 +58,16 @@ async function change() {
   >
     <span
       aria-hidden="true"
-      class="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-ctl bg-brand text-[12.5px] font-bold text-brand-on"
+      class="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-ctl bg-brand text-[12.5px] font-semibold text-brand-on"
     >{{ clinic.clinicName.value.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() }}</span>
     <div class="min-w-0 flex-1">
-      <p class="truncate text-[14px] font-semibold text-ink-900">{{ clinic.clinicName.value }}</p>
+      <p class="truncate text-[14px] font-normal text-ink-900">{{ clinic.clinicName.value }}</p>
       <p class="truncate text-[12px] text-ink-muted">{{ t('Clinic code', 'Código') }}: {{ clinic.code.value }}</p>
     </div>
     <button
       type="button"
       :disabled="readonly"
-      class="rounded-ctlSm px-2 py-1 text-[13px] font-medium text-brand-text outline-none hover:text-brand-hover focus-visible:shadow-focus"
+      class="rounded-ctlSm px-2 py-1 text-[13px] font-normal text-brand-text outline-none hover:text-brand-hover focus-visible:shadow-focus"
       @click="change"
     >
       {{ t('Change', 'Cambiar') }}
@@ -98,7 +98,7 @@ async function change() {
       />
       <span
         v-if="clinic.clinicName.value"
-        class="pointer-events-none absolute right-3 top-1/2 flex max-w-[42%] -translate-y-1/2 items-center gap-1 text-[12.5px] font-semibold text-success-text"
+        class="pointer-events-none absolute right-3 top-1/2 flex max-w-[42%] -translate-y-1/2 items-center gap-1 text-[12.5px] font-normal text-success-text"
       >
         <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="h-3.5 w-3.5 shrink-0">
           <path d="M3.5 8.4L6.6 11.4L12.5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />

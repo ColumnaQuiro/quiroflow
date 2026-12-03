@@ -37,7 +37,7 @@ const addressLine = computed(() => {
       </div>
       <button
         type="button"
-        class="flex h-9 touch:h-11 items-center justify-center gap-1.5 rounded-ctl border border-line-control bg-surface px-3.5 text-[13.5px] font-semibold text-ink-700 outline-none hover:border-line-controlHover focus-visible:shadow-focus lg:h-[34px]"
+        class="flex h-9 touch:h-11 items-center justify-center gap-1.5 rounded-ctl border border-line-control bg-surface px-3.5 text-[13.5px] font-normal text-ink-700 outline-none hover:border-line-controlHover focus-visible:shadow-focus lg:h-[34px]"
         @click="$emit('portal')"
       >
         {{ t('Manage in Stripe', 'Gestionar en Stripe') }}
@@ -51,36 +51,36 @@ const addressLine = computed(() => {
     <dl class="mt-3.5 border-t border-line-divider">
       <div class="flex flex-col gap-1 border-b border-line-divider py-3.5 lg:flex-row lg:items-start lg:gap-4">
         <dt class="w-[168px] shrink-0 text-[12.5px] text-ink-muted">{{ t('Billed to', 'Facturado a') }}</dt>
-        <dd class="flex-1 text-[13.5px] font-medium text-ink-900">
+        <dd class="flex-1 text-[13.5px] font-normal text-ink-900">
           {{ accountName }}
           <span v-if="ownerName" class="mt-[3px] block text-[12px] font-normal text-ink-muted">{{ ownerName }}, {{ t('account owner', 'propietario de la cuenta') }}</span>
         </dd>
       </div>
       <div class="flex flex-col gap-1 border-b border-line-divider py-3.5 lg:flex-row lg:items-start lg:gap-4">
         <dt class="w-[168px] shrink-0 text-[12.5px] text-ink-muted">{{ t('Billing email', 'Email de facturación') }}</dt>
-        <dd class="flex-1 text-[13.5px] font-medium text-ink-900">
+        <dd class="flex-1 text-[13.5px] font-normal text-ink-900">
           {{ billingEmail ?? t('Not set', 'Sin definir') }}
           <span class="mt-[3px] block text-[12px] font-normal text-ink-muted">{{ t('Invoices and payment receipts are sent here', 'Aquí se envían las facturas y los recibos') }}</span>
         </dd>
       </div>
       <div class="flex flex-col gap-1 border-b border-line-divider py-3.5 lg:flex-row lg:items-start lg:gap-4">
         <dt class="w-[168px] shrink-0 text-[12.5px] text-ink-muted">{{ t('Country', 'País') }}</dt>
-        <dd class="flex-1 text-[13.5px] font-medium text-ink-900">
+        <dd class="flex-1 text-[13.5px] font-normal text-ink-900">
           {{ country ?? t('Not set', 'Sin definir') }}
           <span class="mt-[3px] block text-[12px] font-normal text-ink-muted">{{ t('Sets the tax rate', 'Determina el tipo impositivo') }}</span>
         </dd>
       </div>
       <div class="flex flex-col gap-1 border-b border-line-divider py-3.5 lg:flex-row lg:items-start lg:gap-4">
         <dt class="w-[168px] shrink-0 text-[12.5px] text-ink-muted">{{ t('Tax ID (NIF)', 'NIF') }}</dt>
-        <dd class="flex-1 font-mono text-[13.5px] font-medium text-ink-900">{{ taxId ?? '—' }}</dd>
+        <dd class="flex-1 tabular-nums text-[13.5px] font-normal text-ink-900">{{ taxId ?? '—' }}</dd>
       </div>
       <div class="flex flex-col gap-1 border-b border-line-divider py-3.5 lg:flex-row lg:items-start lg:gap-4">
         <dt class="w-[168px] shrink-0 text-[12.5px] text-ink-muted">{{ t('Billing address', 'Dirección de facturación') }}</dt>
-        <dd class="flex-1 text-[13.5px] font-medium text-ink-900">{{ addressLine ?? '—' }}</dd>
+        <dd class="flex-1 text-[13.5px] font-normal text-ink-900">{{ addressLine ?? '—' }}</dd>
       </div>
       <div class="flex flex-col gap-1 py-3.5 lg:flex-row lg:items-start lg:gap-4">
         <dt class="w-[168px] shrink-0 text-[12.5px] text-ink-muted">{{ t('Payment method', 'Método de pago') }}</dt>
-        <dd class="flex-1 font-mono text-[13.5px] font-medium capitalize text-ink-900">
+        <dd class="flex-1 tabular-nums text-[13.5px] font-normal capitalize text-ink-900">
           <template v-if="card">
             {{ billingMethodLabel(card) }}
             <span v-if="card.expMonth && card.expYear" class="mt-[3px] block font-sans text-[12px] font-normal normal-case text-ink-muted">

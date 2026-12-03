@@ -108,9 +108,9 @@ function costTitle(r: Pick<ProfitRow, 'costSource' | 'employmentType'>) {
   if (r.costSource === 'entered' && r.employmentType !== 'employee') return t('What their pay plan came to: what they invoice.', 'Lo que sale de su retribución: lo que facturan.')
   return ''
 }
-const th = 'whitespace-nowrap px-3 py-2 text-left text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted2'
-const td = 'whitespace-nowrap px-3 py-2.5 font-mono text-[13px] text-ink-800'
-const inputClass = 'h-8 w-28 rounded-ctl border border-line-control bg-surface px-2 text-right font-mono text-[13px] text-ink-900 focus:border-brand focus:outline-none touch:h-11'
+const th = 'whitespace-nowrap px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2'
+const td = 'whitespace-nowrap px-3 py-2.5 tabular-nums text-[13px] text-ink-800'
+const inputClass = 'h-8 w-28 rounded-ctl border border-line-control bg-surface px-2 text-right tabular-nums text-[13px] text-ink-900 focus:border-brand focus:outline-none touch:h-11'
 </script>
 
 <template>
@@ -124,7 +124,7 @@ const inputClass = 'h-8 w-28 rounded-ctl border border-line-control bg-surface p
       <template v-else>
       <div class="flex flex-wrap items-center gap-3">
         <input v-model="month" type="month" class="h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-900 touch:h-11" :aria-label="t('Month', 'Mes')" data-cy="profitability-month" />
-        <span v-if="totals" class="ml-auto text-[13px] text-ink-700">{{ t('Margin', 'Margen') }}: <strong class="font-mono text-[15px]" :class="totals.margin < 0 ? 'text-danger-text' : 'text-ink-900'" data-cy="profitability-total-margin">{{ formatEur(totals.margin) }}</strong></span>
+        <span v-if="totals" class="ml-auto text-[13px] text-ink-700">{{ t('Margin', 'Margen') }}: <strong class="tabular-nums text-[15px]" :class="totals.margin < 0 ? 'text-danger-text' : 'text-ink-900'" data-cy="profitability-total-margin">{{ formatEur(totals.margin) }}</strong></span>
       </div>
       <p v-if="error" role="alert" class="mt-3 text-[13px] text-danger-text">{{ error }}</p>
       <p v-if="saveError" role="alert" class="mt-3 text-[13px] text-danger-text" data-cy="profitability-save-error">{{ saveError }}</p>
@@ -146,7 +146,7 @@ const inputClass = 'h-8 w-28 rounded-ctl border border-line-control bg-surface p
           <tbody class="divide-y divide-line-divider">
             <tr v-if="!result.practitioners.length"><td colspan="7" class="px-3 py-4 text-[13px] text-ink-muted">{{ t('No practitioners on the team.', 'No hay profesionales en el equipo.') }}</td></tr>
             <tr v-for="r in result.practitioners" :key="r.id" data-cy="profitability-row" :data-name="r.name">
-              <td class="px-3 py-2.5 text-[13.5px] font-medium text-ink-900">
+              <td class="px-3 py-2.5 text-[13.5px] font-normal text-ink-900">
                 {{ r.name }}
                 <span class="block text-[12px] font-normal text-ink-muted">{{ employmentTypeLabel(r.employmentType, t) }}</span>
               </td>
@@ -161,7 +161,7 @@ const inputClass = 'h-8 w-28 rounded-ctl border border-line-control bg-surface p
                 <template v-else>
                   <span :title="costTitle(r)">{{ money(r.costCents) }}</span>
                   <UiPill v-if="r.costSource === 'estimated'" tone="warning" class="ml-1.5 font-sans" data-cy="profitability-estimated">{{ t('estimated', 'estimado') }}</UiPill>
-                  <button v-if="r.employmentType === 'employee'" type="button" class="ml-2 font-sans text-[12px] font-semibold text-brand-text hover:underline" data-cy="profitability-cost-edit" @click="startEdit(r.id)">{{ costs.has(r.id) ? t('Change', 'Cambiar') : t('Enter cost', 'Poner coste') }}</button>
+                  <button v-if="r.employmentType === 'employee'" type="button" class="ml-2 font-sans text-[12px] font-normal text-brand-text hover:underline" data-cy="profitability-cost-edit" @click="startEdit(r.id)">{{ costs.has(r.id) ? t('Change', 'Cambiar') : t('Enter cost', 'Poner coste') }}</button>
                 </template>
               </td>
               <td :class="td" data-cy="profitability-margin">
@@ -172,7 +172,7 @@ const inputClass = 'h-8 w-28 rounded-ctl border border-line-control bg-surface p
               <td :class="td" :title="t(`${formatWorked(r.minutesClocked)} clocked`, `${formatWorked(r.minutesClocked)} fichadas`)">{{ money(r.incomePerHourCents) }}</td>
             </tr>
             <tr v-if="result.frontDesk.people.length" class="bg-surface-subtle/60" data-cy="profitability-front-desk">
-              <td class="px-3 py-2.5 text-[13.5px] font-medium text-ink-900">
+              <td class="px-3 py-2.5 text-[13.5px] font-normal text-ink-900">
                 {{ t('Front desk and others', 'Recepción y resto') }}
                 <span class="block text-[12px] font-normal text-ink-muted">{{ result.frontDesk.people.map((p) => p.name).join(', ') }}</span>
               </td>
@@ -182,7 +182,7 @@ const inputClass = 'h-8 w-28 rounded-ctl border border-line-control bg-surface p
                 {{ formatEur(result.frontDesk.costCents) }}
                 <UiPill v-if="result.frontDesk.estimated" tone="warning" class="ml-1.5 font-sans">{{ t('estimated', 'estimado') }}</UiPill>
                 <span class="block font-sans text-[12px]">
-                  <button v-for="p in result.frontDesk.people" :key="p.id" type="button" class="mr-2 font-semibold text-brand-text hover:underline" data-cy="profitability-front-desk-edit" @click="startEdit(p.id)">{{ p.name }}</button>
+                  <button v-for="p in result.frontDesk.people" :key="p.id" type="button" class="mr-2 font-normal text-brand-text hover:underline" data-cy="profitability-front-desk-edit" @click="startEdit(p.id)">{{ p.name }}</button>
                 </span>
                 <form v-if="editing && result.frontDesk.people.some((p) => p.id === editing)" class="mt-1 flex items-center gap-1.5" @submit.prevent="saveCost(editing!)">
                   <input v-model="draft" inputmode="decimal" :class="inputClass" :aria-label="t('Cost to the clinic', 'Coste empresa')" />

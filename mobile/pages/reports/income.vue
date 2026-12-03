@@ -451,19 +451,19 @@ function retry() {
 
     <p v-if="failed" class="rounded-card border border-danger-border bg-danger-bg px-3.5 py-3 text-[13.5px] text-danger-text" role="alert" data-cy="report-income-error">
       {{ t('Could not load the report.', 'No se ha podido cargar el informe.') }}
-      <button type="button" class="ml-1 min-h-[44px] font-semibold underline" @click="retry">{{ t('Try again', 'Reintentar') }}</button>
+      <button type="button" class="ml-1 min-h-[44px] font-normal underline" @click="retry">{{ t('Try again', 'Reintentar') }}</button>
     </p>
 
     <template v-else>
       <div class="grid grid-cols-2 gap-3 md:grid-cols-3">
         <ReportsStat :label="t('Total charged', 'Total facturado')" :loading="totalsLoading">
-          <p class="font-mono text-[23px] font-semibold text-ink-900" data-cy="report-income-total-charged">{{ eur(totalCharged) }}</p>
+          <p class="tabular-nums text-[23px] font-semibold text-ink-900" data-cy="report-income-total-charged">{{ eur(totalCharged) }}</p>
         </ReportsStat>
         <ReportsStat :label="t('Total paid', 'Total pagado')" :loading="totalsLoading">
-          <p class="font-mono text-[23px] font-semibold text-ink-900" data-cy="report-income-total-paid">{{ eur(totalPaid) }}</p>
+          <p class="tabular-nums text-[23px] font-semibold text-ink-900" data-cy="report-income-total-paid">{{ eur(totalPaid) }}</p>
         </ReportsStat>
         <ReportsStat class="col-span-2 md:col-span-1" :label="t('Outstanding', 'Pendiente')" :loading="totalsLoading">
-          <p class="font-mono text-[23px] font-semibold" :class="outstanding > 0 ? 'text-warning-text' : 'text-ink-900'" data-cy="report-income-outstanding">{{ eur(outstanding) }}</p>
+          <p class="tabular-nums text-[23px] font-semibold" :class="outstanding > 0 ? 'text-warning-text' : 'text-ink-900'" data-cy="report-income-outstanding">{{ eur(outstanding) }}</p>
         </ReportsStat>
       </div>
 
@@ -472,14 +472,14 @@ function retry() {
         does not reconcile with the clinic's takings is worse than one that
         names the gap. -->
         <p v-if="unattributedCents > 0" class="px-1 text-[12.5px] leading-snug text-ink-muted" data-cy="report-income-unattributed">
-          {{ t('Plus', 'Más') }} <span class="font-medium text-ink-700">{{ eur(unattributedCents) }}</span>
+          {{ t('Plus', 'Más') }} <span class="font-normal text-ink-700">{{ eur(unattributedCents) }}</span>
           {{ t('in this period that no filter can attribute — money with no visit and no practitioner on the patient.', 'en este periodo que ningún filtro puede atribuir: dinero sin visita y sin profesional en el paciente.') }}
         </p>
 
         <!-- Money handled, not money taken: credit spent was income on the
         day it was paid in, so it is named here and kept out of the totals. -->
         <p v-if="creditAppliedCents > 0" class="px-1 text-[12.5px] leading-snug text-ink-muted" data-cy="report-income-credit-applied">
-          {{ t('A further', 'Además') }} <span class="font-medium text-ink-700">{{ eur(creditAppliedCents) }}</span>
+          {{ t('A further', 'Además') }} <span class="font-normal text-ink-700">{{ eur(creditAppliedCents) }}</span>
           {{ t('was settled from credit on account — already counted as income on the day it was paid in, so it is not in the totals above.', 'se liquidó con crédito en cuenta: ya se contó como ingreso el día en que se pagó, por lo que no está en los totales de arriba.') }}
         </p>
       </template>
@@ -517,7 +517,7 @@ function retry() {
             <button
               v-if="byService.length > servicesShown"
               type="button"
-              class="mt-1 flex h-11 w-full items-center justify-center rounded-ctl text-[13.5px] font-semibold text-brand-text active:bg-surface-subtle"
+              class="mt-1 flex h-11 w-full items-center justify-center rounded-ctl text-[13.5px] font-normal text-brand-text active:bg-surface-subtle"
               data-cy="report-income-by-service-more"
               @click="servicesShown += SERVICE_PAGE"
             >

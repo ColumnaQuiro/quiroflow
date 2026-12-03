@@ -56,14 +56,14 @@ const RATE_TONE: Record<GrowthFunnelStep['tone'], string> = {
       <div class="flex min-w-[620px] items-stretch">
         <template v-for="(stage, i) in stages" :key="stage.key">
           <div v-if="i > 0" class="flex w-[52px] shrink-0 flex-col items-center justify-center gap-1 pt-[18px] lg:w-[92px]">
-            <span class="font-mono text-[12px] font-semibold" :class="RATE_TONE[steps[i - 1]!.tone]">{{ steps[i - 1]!.pct }}%</span>
+            <span class="tabular-nums text-[12px] font-normal" :class="RATE_TONE[steps[i - 1]!.tone]">{{ steps[i - 1]!.pct }}%</span>
             <UiPill v-if="steps[i - 1]!.emphasis" tone="danger" class="whitespace-nowrap">{{ steps[i - 1]!.delta }}</UiPill>
             <span v-else class="whitespace-nowrap text-[11px] text-ink-faint">{{ steps[i - 1]!.delta }}</span>
           </div>
 
           <div class="flex flex-1 flex-col gap-2" :data-test="`funnel-stage-${stage.key}`">
             <span class="text-[11px] text-ink-muted">{{ stage.label }}</span>
-            <span class="font-mono text-[22px] font-semibold leading-none text-ink-900">{{ stage.count }}</span>
+            <span class="tabular-nums text-[22px] font-semibold leading-none text-ink-900">{{ stage.count }}</span>
             <div class="rounded-ctl" :class="SHADE[i]" :style="{ height: `${bars[i]}px` }" />
             <span v-if="stage.caption" class="text-[11px] text-ink-faint">{{ stage.caption }}</span>
           </div>
@@ -73,7 +73,7 @@ const RATE_TONE: Record<GrowthFunnelStep['tone'], string> = {
 
     <div v-if="dropOff" class="mt-4 flex flex-col gap-2 rounded-ctl border border-danger-border bg-danger-bg px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
       <p class="text-[11.5px] text-danger-text">{{ dropOff.summary }}</p>
-      <NuxtLink to="/growth/leads" class="shrink-0 whitespace-nowrap text-[11.5px] font-semibold text-danger-text hover:underline">{{ dropOff.action }}</NuxtLink>
+      <NuxtLink to="/growth/leads" class="shrink-0 whitespace-nowrap text-[11.5px] font-normal text-danger-text hover:underline">{{ dropOff.action }}</NuxtLink>
     </div>
   </section>
 </template>

@@ -208,7 +208,7 @@ async function sharePdf(r: FacturaRow) {
     <template #actions>
       <button
         type="button"
-        class="-mr-1 flex h-11 shrink-0 items-center gap-1 px-2 text-[15px] font-semibold text-brand-text disabled:opacity-40"
+        class="-mr-1 flex h-11 shrink-0 items-center gap-1 px-2 text-[15px] font-normal text-brand-text disabled:opacity-40"
         :disabled="loading || !filtered.length"
         :aria-label="t('Share CSV', 'Compartir CSV')"
         data-cy="report-facturas-csv"
@@ -225,7 +225,7 @@ async function sharePdf(r: FacturaRow) {
 
     <p v-if="failed" class="rounded-card border border-danger-border bg-danger-bg px-3.5 py-3 text-[13.5px] text-danger-text" role="alert">
       {{ t('The report could not be loaded.', 'No se ha podido cargar el informe.') }}
-      <button type="button" class="ml-1 font-semibold underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
+      <button type="button" class="ml-1 font-normal underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
     </p>
     <div v-if="shareNote" class="flex items-center gap-3 rounded-card border border-line bg-surface px-3.5 py-2.5 text-[13.5px] text-ink-700" role="status" data-cy="report-facturas-share-note">
       <span class="min-w-0 flex-1">{{ shareNote }}</span>
@@ -234,17 +234,17 @@ async function sharePdf(r: FacturaRow) {
 
     <div class="grid grid-cols-2 gap-3" data-cy="report-facturas-stats">
       <ReportsStat :label="t('Facturas', 'Facturas')" :loading="loading">
-        <p class="font-mono text-[23px] font-semibold text-ink-900" data-cy="report-facturas-count">{{ summary.total.count }}</p>
+        <p class="tabular-nums text-[23px] font-semibold text-ink-900" data-cy="report-facturas-count">{{ summary.total.count }}</p>
         <p v-if="kindCount('rectificativa')" class="text-[12px] text-ink-muted">{{ t(`${kindCount('rectificativa')} corrective`, `${kindCount('rectificativa')} rectificativas`) }}</p>
       </ReportsStat>
       <ReportsStat :label="t('Tax base', 'Base imponible')" :loading="loading">
-        <p class="font-mono text-[23px] font-semibold text-ink-900" data-cy="report-facturas-base">{{ formatEur(summary.total.baseCents) }}</p>
+        <p class="tabular-nums text-[23px] font-semibold text-ink-900" data-cy="report-facturas-base">{{ formatEur(summary.total.baseCents) }}</p>
       </ReportsStat>
       <ReportsStat :label="t('IVA', 'IVA')" :loading="loading">
-        <p class="font-mono text-[23px] font-semibold text-ink-900" data-cy="report-facturas-iva">{{ formatEur(summary.total.cuotaCents) }}</p>
+        <p class="tabular-nums text-[23px] font-semibold text-ink-900" data-cy="report-facturas-iva">{{ formatEur(summary.total.cuotaCents) }}</p>
       </ReportsStat>
       <ReportsStat :label="t('Total', 'Total')" :loading="loading">
-        <p class="font-mono text-[23px] font-semibold text-ink-900" data-cy="report-facturas-total">{{ formatEur(summary.total.totalCents) }}</p>
+        <p class="tabular-nums text-[23px] font-semibold text-ink-900" data-cy="report-facturas-total">{{ formatEur(summary.total.totalCents) }}</p>
         <p class="text-[12px] text-ink-muted">{{ t('net of corrective facturas', 'descontadas las rectificativas') }}</p>
       </ReportsStat>
     </div>
@@ -288,7 +288,7 @@ async function sharePdf(r: FacturaRow) {
               <!-- Inside the row's link: prevent stops the link from following the tap. -->
               <button
                 type="button"
-                class="flex h-11 min-w-11 shrink-0 items-center justify-center rounded-ctl border border-line-control px-2 text-[12.5px] font-semibold text-brand-text disabled:opacity-50"
+                class="flex h-11 min-w-11 shrink-0 items-center justify-center rounded-ctl border border-line-control px-2 text-[12.5px] font-normal text-brand-text disabled:opacity-50"
                 :disabled="pdfLoading !== null"
                 :aria-label="t(`PDF of ${r.number}`, `PDF de ${r.number}`)"
                 data-cy="report-facturas-pdf"

@@ -597,7 +597,7 @@ const rowActions = computed(() => Object.fromEntries(visibleRows.value.map((r) =
 
 function actionButtonClass(a: LedgerAction) {
   const base =
-    'inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-ctl border px-2.5 text-[12.5px] font-medium outline-none transition-colors focus-visible:shadow-focus disabled:cursor-not-allowed disabled:opacity-50 touch:h-10'
+    'inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-ctl border px-2.5 text-[12.5px] font-normal outline-none transition-colors focus-visible:shadow-focus disabled:cursor-not-allowed disabled:opacity-50 touch:h-10'
   if (a.tone === 'primary') return `${base} border-brand bg-brand text-brand-on hover:bg-brand-hover`
   if (a.tone === 'danger') return `${base} border-transparent text-danger-text hover:border-danger-border hover:bg-danger-bg`
   return `${base} border-line-control bg-surface text-ink-500 hover:border-line-controlHover hover:bg-surface-subtle`
@@ -1024,7 +1024,7 @@ const fieldId = useId()
              paperwork" -- not a replacement for the ledger. -->
         <NuxtLink
           :to="`/billing?patient=${patientId}`"
-          class="inline-flex h-8 items-center gap-1 rounded-ctl px-2 text-[12.5px] font-medium text-brand-text outline-none hover:text-brand-hover focus-visible:shadow-focus touch:h-10"
+          class="inline-flex h-8 items-center gap-1 rounded-ctl px-2 text-[12.5px] font-normal text-brand-text outline-none hover:text-brand-hover focus-visible:shadow-focus touch:h-10"
         >
           {{ t('All receipts', 'Todos los recibos') }}
           <PatientsLedgerIcon name="chevron" class="h-3.5 w-3.5" />
@@ -1074,14 +1074,14 @@ const fieldId = useId()
           v-for="f in filters"
           :key="f.key"
           type="button"
-          class="inline-flex h-7 items-center gap-1.5 rounded-ctlSm px-2.5 text-[12.5px] font-medium outline-none focus-visible:shadow-focus touch:h-9"
+          class="inline-flex h-7 items-center gap-1.5 rounded-ctlSm px-2.5 text-[12.5px] font-normal outline-none focus-visible:shadow-focus touch:h-9"
           :class="filter === f.key ? 'bg-surface text-ink-700 shadow-card ring-1 ring-line' : 'text-ink-muted hover:text-ink-700'"
           :aria-pressed="filter === f.key"
           :data-cy="`ledger-filter-${f.key}`"
           @click="filter = f.key"
         >
           {{ f.label }}
-          <span class="font-mono text-[11.5px] text-ink-faint">{{ f.count }}</span>
+          <span class="tabular-nums text-[11.5px] text-ink-faint">{{ f.count }}</span>
         </button>
       </div>
     </div>
@@ -1093,13 +1093,13 @@ const fieldId = useId()
          "…" button is reachable without scrolling across. -->
     <div v-else class="max-h-[460px] overflow-auto border-t border-line">
       <table class="w-full min-w-[760px] text-[13px]">
-        <thead class="sticky top-0 z-[1] border-b border-line-divider bg-surface-subtle text-left text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint">
+        <thead class="sticky top-0 z-[1] border-b border-line-divider bg-surface-subtle text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">
           <tr>
-            <th class="py-2 pl-4 pr-2 font-[640]"><span class="pl-6">{{ t('Entry', 'Concepto') }}</span></th>
-            <th class="w-[112px] px-2 py-2 font-[640]">{{ t('Date', 'Fecha') }}</th>
-            <th class="w-[104px] px-2 py-2 text-right font-[640]">{{ t('Debit', 'Debe') }}</th>
-            <th class="w-[104px] px-2 py-2 text-right font-[640]">{{ t('Credit', 'Haber') }}</th>
-            <th class="w-[184px] px-3 py-2 font-[640]">{{ t('Status', 'Estado') }}</th>
+            <th class="py-2 pl-4 pr-2 font-normal"><span class="pl-6">{{ t('Entry', 'Concepto') }}</span></th>
+            <th class="w-[112px] px-2 py-2 font-normal">{{ t('Date', 'Fecha') }}</th>
+            <th class="w-[104px] px-2 py-2 text-right font-normal">{{ t('Debit', 'Debe') }}</th>
+            <th class="w-[104px] px-2 py-2 text-right font-normal">{{ t('Credit', 'Haber') }}</th>
+            <th class="w-[184px] px-3 py-2 font-normal">{{ t('Status', 'Estado') }}</th>
             <th class="sticky right-0 w-[56px] bg-surface-subtle py-2 pl-2 pr-4"><span class="sr-only">{{ t('Actions', 'Acciones') }}</span></th>
           </tr>
         </thead>
@@ -1123,14 +1123,14 @@ const fieldId = useId()
                     <PatientsLedgerIcon :name="KIND_TILE[row.kind].icon" class="h-4 w-4" />
                   </span>
                   <span class="flex min-w-0 flex-col" :class="row.voided ? 'opacity-60' : ''">
-                    <span class="font-medium text-ink-700">{{ row.description }}</span>
-                    <span class="truncate text-[11.5px] text-ink-faint" :title="[row.ref, row.sub, row.note].filter(Boolean).join(' · ')"><span class="font-mono">{{ row.ref }}</span><template v-if="row.sub"> · {{ row.sub }}</template><template v-if="row.note"> · {{ row.note }}</template></span>
+                    <span class="font-normal text-ink-700">{{ row.description }}</span>
+                    <span class="truncate text-[11.5px] text-ink-faint" :title="[row.ref, row.sub, row.note].filter(Boolean).join(' · ')"><span class="tabular-nums">{{ row.ref }}</span><template v-if="row.sub"> · {{ row.sub }}</template><template v-if="row.note"> · {{ row.note }}</template></span>
                   </span>
                 </button>
               </td>
               <td class="whitespace-nowrap px-2 text-[12.5px] text-ink-muted" :class="row.voided ? 'opacity-60' : ''">{{ formatDate(row.date) }}</td>
-              <td data-cy="ledger-debit" class="whitespace-nowrap px-2 text-right font-mono" :class="row.noMoneyMoved ? 'text-ink-faint' : row.voided ? 'text-ink-faint' : 'text-ink-700'">{{ row.noMoneyMoved ? '—' : row.debitCents > 0 ? money(row.debitCents) : '' }}</td>
-              <td data-cy="ledger-credit" class="whitespace-nowrap px-2 text-right font-mono" :class="row.noMoneyMoved ? 'text-ink-faint' : 'text-success-text'">{{ row.noMoneyMoved ? '—' : row.creditCents > 0 ? money(row.creditCents) : '' }}</td>
+              <td data-cy="ledger-debit" class="whitespace-nowrap px-2 text-right tabular-nums" :class="row.noMoneyMoved ? 'text-ink-faint' : row.voided ? 'text-ink-faint' : 'text-ink-700'">{{ row.noMoneyMoved ? '—' : row.debitCents > 0 ? money(row.debitCents) : '' }}</td>
+              <td data-cy="ledger-credit" class="whitespace-nowrap px-2 text-right tabular-nums" :class="row.noMoneyMoved ? 'text-ink-faint' : 'text-success-text'">{{ row.noMoneyMoved ? '—' : row.creditCents > 0 ? money(row.creditCents) : '' }}</td>
               <td class="px-3">
                 <UiPill :tone="row.statusTone" :dot="row.statusDot" :title="row.statusTitle">{{ row.statusText }}</UiPill>
               </td>
@@ -1168,9 +1168,9 @@ const fieldId = useId()
                     :style="rowMenuStyle"
                     @keydown="onRowMenuKeydown"
                   >
-                    <p class="flex items-center justify-between px-2.5 pb-1.5 pt-1 text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint">
+                    <p class="flex items-center justify-between px-2.5 pb-1.5 pt-1 text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">
                       <span class="truncate">{{ row.description }}</span>
-                      <span class="font-mono normal-case tracking-normal">{{ row.ref }}</span>
+                      <span class="tabular-nums normal-case tracking-normal">{{ row.ref }}</span>
                     </p>
                     <template v-for="(g, gi) in rowActions[row.key]" :key="g.key">
                       <div v-if="gi > 0" role="separator" class="mx-1 my-1 border-t border-line-divider"></div>
@@ -1188,7 +1188,7 @@ const fieldId = useId()
                         <button v-else type="button" role="menuitem" :disabled="a.disabled" :class="menuItemClass(a)" @click="runMenuAction(a)">
                           <PatientsLedgerIcon :name="a.icon" class="h-4 w-4 shrink-0" :class="a.tone ? '' : 'text-ink-muted'" />
                           <span>{{ a.label }}</span>
-                          <span v-if="a.amount" class="ml-auto font-mono text-[12px] opacity-80">{{ ` ${a.amount}` }}</span>
+                          <span v-if="a.amount" class="ml-auto tabular-nums text-[12px] opacity-80">{{ ` ${a.amount}` }}</span>
                         </button>
                       </template>
                     </template>
@@ -1200,7 +1200,7 @@ const fieldId = useId()
               <td colspan="6" class="bg-surface-subtle pb-4 pl-[74px] pr-4 pt-0.5" data-cy="ledger-row-detail">
                 <dl class="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-x-7 gap-y-2.5">
                   <div v-for="(d, i) in row.detail" :key="i" class="min-w-0">
-                    <dt class="text-[11px] font-medium text-ink-faint">{{ d.label }}</dt>
+                    <dt class="text-[11px] font-normal text-ink-faint">{{ d.label }}</dt>
                     <dd class="mt-0.5 break-words text-[13px] text-ink-700">{{ d.value }}</dd>
                   </div>
                 </dl>
@@ -1228,7 +1228,7 @@ const fieldId = useId()
                                  template compiler, and the button's text then
                                  reads "Refund…45,00 €" to a screen reader and
                                  to anything matching on it. -->
-                            <span v-if="a.amount" class="font-mono text-[12px]">{{ ` ${a.amount}` }}</span>
+                            <span v-if="a.amount" class="tabular-nums text-[12px]">{{ ` ${a.amount}` }}</span>
                           </button>
                         </template>
                       </div>
@@ -1252,8 +1252,8 @@ const fieldId = useId()
             · {{ t('A bono visit shows — in both columns: the money moved when the bono was bought.', 'Una visita de bono muestra — en ambas columnas: el dinero se movió al comprar el bono.') }}
           </template>
         </p>
-        <p class="inline-flex items-center gap-1.5 rounded-ctl px-2.5 py-1 text-[12.5px] font-semibold" :class="outstandingCents > 0 ? 'bg-danger-bg text-danger-text' : 'text-ink-muted'">
-          {{ t('Outstanding', 'Pendiente') }} <span class="font-mono">{{ money(outstandingCents) }}</span>
+        <p class="inline-flex items-center gap-1.5 rounded-ctl px-2.5 py-1 text-[12.5px] font-normal" :class="outstandingCents > 0 ? 'bg-danger-bg text-danger-text' : 'text-ink-muted'">
+          {{ t('Outstanding', 'Pendiente') }} <span class="tabular-nums">{{ money(outstandingCents) }}</span>
         </p>
       </div>
     </div>

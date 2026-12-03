@@ -107,7 +107,7 @@ const unclosedNames = computed(() => {
 <template>
   <aside :aria-label="t('Closes of the week', 'Cierres de la semana')" class="flex w-full shrink-0 flex-col overflow-y-auto border-l border-line bg-surface shadow-drawer lg:w-[448px]" data-cy="list-week-panel">
     <div class="border-b border-line-divider px-[22px] pb-3 pt-4">
-      <h2 class="text-base font-[650] text-ink-900">{{ t('Closes of the week', 'Cierres de la semana') }}</h2>
+      <h2 class="text-base font-semibold text-ink-900">{{ t('Closes of the week', 'Cierres de la semana') }}</h2>
       <p class="mt-0.5 text-[12px] text-ink-muted">{{ [t('One close per day', 'Un cierre por día'), clinicName].filter(Boolean).join(' · ') }}</p>
     </div>
 
@@ -119,28 +119,28 @@ const unclosedNames = computed(() => {
       <div class="px-[22px] pt-1.5">
         <table class="w-full border-collapse text-[12.5px]" data-cy="list-week-closes">
           <thead>
-            <tr class="text-[10.5px] font-[650] uppercase tracking-[.07em] text-ink-muted">
-              <th class="border-b border-line-divider py-[7px] text-left font-[650]">{{ t('Day', 'Día') }}</th>
-              <th class="border-b border-line-divider py-[7px] text-right font-[650]">{{ t('Collected', 'Cobrado') }}</th>
-              <th class="border-b border-line-divider py-[7px] text-right font-[650]">{{ t('Difference', 'Descuadre') }}</th>
-              <th class="border-b border-line-divider py-[7px] text-right font-[650]">{{ t('Status', 'Estado') }}</th>
+            <tr class="text-[10.5px] font-medium uppercase tracking-[.07em] text-ink-muted">
+              <th class="border-b border-line-divider py-[7px] text-left font-normal">{{ t('Day', 'Día') }}</th>
+              <th class="border-b border-line-divider py-[7px] text-right font-normal">{{ t('Collected', 'Cobrado') }}</th>
+              <th class="border-b border-line-divider py-[7px] text-right font-normal">{{ t('Difference', 'Descuadre') }}</th>
+              <th class="border-b border-line-divider py-[7px] text-right font-normal">{{ t('Status', 'Estado') }}</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="r in rows" :key="r.key" :class="{ 'bg-brand-tint': r.today }" :data-cy="`list-week-close-${r.key}`">
-              <td class="border-b border-line-divider py-[7px] pl-1" :class="r.today ? 'font-[650] text-brand-text' : r.future ? 'text-ink-muted' : 'font-semibold text-ink-900'">{{ r.label }}</td>
-              <td class="border-b border-line-divider py-[7px] text-right font-mono" :class="r.cash === null ? 'text-ink-muted' : 'text-ink-900'">{{ r.cash === null ? '—' : formatEur(r.cash) }}</td>
-              <td class="border-b border-line-divider py-[7px] text-right font-mono" :class="r.diff === null ? 'text-ink-muted' : r.diff === 0 ? 'text-success-text' : 'text-danger-text'">{{ r.diff === null ? '—' : signedEur(r.diff) }}</td>
+              <td class="border-b border-line-divider py-[7px] pl-1" :class="r.today ? 'font-semibold text-brand-text' : r.future ? 'text-ink-muted' : 'font-semibold text-ink-900'">{{ r.label }}</td>
+              <td class="border-b border-line-divider py-[7px] text-right tabular-nums" :class="r.cash === null ? 'text-ink-muted' : 'text-ink-900'">{{ r.cash === null ? '—' : formatEur(r.cash) }}</td>
+              <td class="border-b border-line-divider py-[7px] text-right tabular-nums" :class="r.diff === null ? 'text-ink-muted' : r.diff === 0 ? 'text-success-text' : 'text-danger-text'">{{ r.diff === null ? '—' : signedEur(r.diff) }}</td>
               <td class="border-b border-line-divider py-[7px] pr-1 text-right">
-                <span v-if="r.status" class="inline-flex h-[18px] items-center whitespace-nowrap rounded-pill px-[7px] text-[10.5px] font-[620]" :class="r.status.cls" :title="r.note ?? undefined">{{ r.status.text }}</span>
+                <span v-if="r.status" class="inline-flex h-[18px] items-center whitespace-nowrap rounded-pill px-[7px] text-[10.5px] font-normal" :class="r.status.cls" :title="r.note ?? undefined">{{ r.status.text }}</span>
                 <span v-else-if="r.tomorrow" class="text-[12px] text-ink-muted">{{ t('tomorrow', 'mañana') }}</span>
                 <span v-else class="text-ink-muted">—</span>
               </td>
             </tr>
             <tr>
-              <td class="py-[7px] pl-1 font-[650] text-ink-900">{{ t('Week', 'Semana') }}</td>
-              <td class="py-[7px] text-right font-mono font-[650] text-ink-900" data-cy="list-week-total">{{ formatEur(totalCents) }}</td>
-              <td class="py-[7px] text-right font-mono font-semibold" :class="weekDiff === null ? 'text-ink-muted' : weekDiff === 0 ? 'text-success-text' : 'text-danger-text'">{{ weekDiff === null ? '—' : signedEur(weekDiff) }}</td>
+              <td class="py-[7px] pl-1 font-normal text-ink-900">{{ t('Week', 'Semana') }}</td>
+              <td class="py-[7px] text-right tabular-nums font-normal text-ink-900" data-cy="list-week-total">{{ formatEur(totalCents) }}</td>
+              <td class="py-[7px] text-right tabular-nums font-normal" :class="weekDiff === null ? 'text-ink-muted' : weekDiff === 0 ? 'text-success-text' : 'text-danger-text'">{{ weekDiff === null ? '—' : signedEur(weekDiff) }}</td>
               <td />
             </tr>
           </tbody>
@@ -148,19 +148,19 @@ const unclosedNames = computed(() => {
       </div>
 
       <div class="mx-[22px] mt-4 flex flex-col gap-[7px] rounded-card border border-line p-3 text-[13px]" data-cy="list-week-by-method">
-        <span class="text-[10.5px] font-[650] uppercase tracking-[.07em] text-ink-muted">{{ t('By method · week', 'Por método · semana') }}</span>
+        <span class="text-[10.5px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('By method · week', 'Por método · semana') }}</span>
         <div v-for="m in byMethod" :key="m.method" class="flex items-center">
-          <span class="grow text-ink-900">{{ labelFor(m.method) }}</span><span class="font-mono text-ink-900">{{ formatEur(m.cents) }}</span>
+          <span class="grow text-ink-900">{{ labelFor(m.method) }}</span><span class="tabular-nums text-ink-900">{{ formatEur(m.cents) }}</span>
         </div>
         <p v-if="byMethod.length === 0" class="text-ink-muted">{{ t('Nothing collected this week yet.', 'Esta semana aún no se ha cobrado nada.') }}</p>
         <div class="h-px bg-line-divider" />
         <div class="flex items-center text-ink-muted">
-          <span class="grow">{{ t('Bono sessions used (no money)', 'Sesiones de bono usadas (sin dinero)') }}</span><span class="font-mono">{{ bonoSessions }}</span>
+          <span class="grow">{{ t('Bono sessions used (no money)', 'Sesiones de bono usadas (sin dinero)') }}</span><span class="tabular-nums">{{ bonoSessions }}</span>
         </div>
       </div>
 
       <div v-if="unclosed" class="mx-[22px] mt-3.5 flex flex-col gap-1.5 rounded-card border border-warning-border bg-warning-bg p-3" data-cy="list-week-unclosed">
-        <p class="text-[13px] font-[650] text-warning-text">
+        <p class="text-[13px] font-semibold text-warning-text">
           {{ t(`${unclosed.weekday} was not closed`, `El ${unclosed.weekday} quedó sin cerrar`) }}<template v-if="unclosed.more > 0"> {{ t(`(and ${unclosed.more} more days)`, `(y ${unclosed.more} días más)`) }}</template>
         </p>
         <p v-if="unclosed.visits.length" class="text-[12px] text-warning-text">
@@ -172,7 +172,7 @@ const unclosedNames = computed(() => {
           <button
             v-if="unclosed.visits.length"
             type="button"
-            class="inline-flex h-[26px] items-center rounded-ctlSm border border-warning-accent bg-warning-accent px-2.5 text-[12px] font-semibold text-warning-on hover:opacity-90 touch:h-10"
+            class="inline-flex h-[26px] items-center rounded-ctlSm border border-warning-accent bg-warning-accent px-2.5 text-[12px] font-normal text-warning-on hover:opacity-90 touch:h-10"
             data-cy="list-week-process-day"
             @click="emit('process', unclosed.visits[0]!.id)"
           >
@@ -180,7 +180,7 @@ const unclosedNames = computed(() => {
           </button>
           <button
             type="button"
-            class="inline-flex h-[26px] items-center rounded-ctlSm border border-line-control bg-surface px-2.5 text-[12px] font-medium text-ink-700 hover:border-line-controlHover touch:h-10"
+            class="inline-flex h-[26px] items-center rounded-ctlSm border border-line-control bg-surface px-2.5 text-[12px] font-normal text-ink-700 hover:border-line-controlHover touch:h-10"
             data-cy="list-week-open-day"
             @click="emit('openDay', unclosed.key)"
           >

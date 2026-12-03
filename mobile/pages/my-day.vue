@@ -558,7 +558,7 @@ function initialsOf(a: Appointment) {
 <template>
   <div class="flex h-full min-h-0 flex-col bg-surface-page">
     <!-- One back plane from the top of the screen to the lip: the header, the
-         refresh disc and the day's figures share one grid, and scroll away
+         refresh spinner and the day's figures share one grid, and scroll away
          with the day. The scroller's own background is the plane's colour at
          the top, so pulling past the top shows the plane, never a dark band.
          That background is pinned to the viewport, not to the content, so
@@ -575,7 +575,6 @@ function initialsOf(a: Appointment) {
     >
       <div class="qf-plane qf-lip shrink-0 px-3.5 lg:px-5">
         <AppPageHeader :title="t('My Day', 'Mi día')" :sub="dateLabel" lip="none" class="-mx-3.5 lg:-mx-5">
-          <StaffHelpButton v-if="context" />
           <button type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full" :class="privacy ? 'bg-brand text-brand-on' : 'bg-surface text-ink-900'" role="switch" :aria-checked="privacy" :aria-label="t('Privacy mode: names as initials', 'Modo privacidad: nombres como iniciales')" data-cy="myday-privacy" @click="togglePrivacy">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path v-if="!privacy" d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle v-if="!privacy" cx="12" cy="12" r="3" /><path v-if="privacy" d="M3 3l18 18M10.6 5.1A10.4 10.4 0 0112 5c6.5 0 10 7 10 7a17.6 17.6 0 01-3.1 4M6.6 6.6C3.9 8.3 2 12 2 12s3.5 7 10 7a9.7 9.7 0 005.4-1.6M9.9 9.9a3 3 0 004.2 4.2" /></svg>
           </button>
@@ -585,7 +584,7 @@ function initialsOf(a: Appointment) {
             <template v-else>{{ profileInitials }}</template>
           </NuxtLink>
         </AppPageHeader>
-        <!-- The refresh disc slides out of the plane itself. While the finger is
+        <!-- The refresh spinner slides out of the plane itself. While the finger is
              down its height follows it exactly; only the release animates. -->
         <div
           class="flex items-center justify-center overflow-hidden"
@@ -593,12 +592,7 @@ function initialsOf(a: Appointment) {
           :style="{ height: refreshing ? '56px' : `${pullDistance}px` }"
           :aria-hidden="!refreshing"
         >
-          <span class="flex h-10 w-10 items-center justify-center rounded-full bg-surface ring-1 ring-inset ring-line">
-            <svg viewBox="0 0 24 24" class="h-[22px] w-[22px] text-brand" :class="{ 'animate-spin': refreshing }" :style="refreshing ? undefined : { transform: `rotate(${pullDistance * 3}deg)` }" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
-              <path d="M4 12a8 8 0 0 1 14.5-4.6M20 12a8 8 0 0 1-14.5 4.6" />
-              <path d="M17.5 3v5h-5M6.5 21v-5h5" />
-            </svg>
-          </span>
+          <IosActivityIndicator :progress="pullDistance / 64" :spinning="refreshing" />
         </div>
         <div class="h-1" />
         <div class="grid gap-3" :class="seesMoney ? 'grid-cols-3' : 'grid-cols-2'" data-test="myday-figures">

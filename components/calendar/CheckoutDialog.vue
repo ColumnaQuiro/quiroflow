@@ -703,6 +703,11 @@ const MARKABLE = ['arrived', 'withp', 'checkout'] as const
 function markable(key: string): FlowStep | null {
   return (MARKABLE as readonly string[]).includes(key) && canMark.value && !markedAt(key as FlowStep) ? (key as FlowStep) : null
 }
+// The current step in its stage's colour, as the calendar's pill draws it:
+// in session violet, to checkout amber, the rest green.
+function trackTone(key: string): 'success' | 'info' | 'warning' {
+  return key === 'withp' ? 'info' : key === 'checkout' ? 'warning' : 'success'
+}
 function when(at: string) {
   const d = new Date(at)
   return sameDay(d, new Date()) ? formatTime(d) : formatShortDate(d)
@@ -837,9 +842,9 @@ watch(billingOpen, (open) => {
                   v-else
                   class="inline-flex items-center gap-1.5"
                   :class="{
-                    'rounded-pill border border-success-border bg-success-bg py-[3px] pl-[7px] pr-[9px] font-semibold text-success-text': s.state === 'current' && s.key === 'completed',
-                    'rounded-pill border border-info-border bg-info-bg py-[3px] pl-[7px] pr-[9px] font-semibold text-info-text': s.state === 'current' && s.key !== 'completed',
-                    'rounded-pill border border-warning-border bg-warning-bg py-[3px] pl-[7px] pr-[9px] font-semibold text-warning-text': s.state === 'waiting',
+                    'rounded-pill border border-success-border bg-success-bg py-[3px] pl-[7px] pr-[9px] font-semibold text-success-text': s.state === 'current' && trackTone(s.key) === 'success',
+                    'rounded-pill border border-info-border bg-info-bg py-[3px] pl-[7px] pr-[9px] font-semibold text-info-text': s.state === 'current' && trackTone(s.key) === 'info',
+                    'rounded-pill border border-warning-border bg-warning-bg py-[3px] pl-[7px] pr-[9px] font-semibold text-warning-text': s.state === 'waiting' || (s.state === 'current' && trackTone(s.key) === 'warning'),
                     'text-ink-700': s.state === 'done',
                     'text-ink-faint': s.state === 'next',
                   }"
@@ -847,9 +852,9 @@ watch(billingOpen, (open) => {
                   <span
                     class="h-[7px] w-[7px] shrink-0 rounded-full"
                     :class="{
-                      'bg-success-accent': s.state === 'done' || (s.state === 'current' && s.key === 'completed'),
-                      'bg-info-accent': s.state === 'current' && s.key !== 'completed',
-                      'bg-warning-accent': s.state === 'waiting',
+                      'bg-success-accent': s.state === 'done' || (s.state === 'current' && trackTone(s.key) === 'success'),
+                      'bg-info-accent': s.state === 'current' && trackTone(s.key) === 'info',
+                      'bg-warning-accent': s.state === 'waiting' || (s.state === 'current' && trackTone(s.key) === 'warning'),
                       'bg-surface ring-[1.5px] ring-inset ring-ink-faint3': s.state === 'next',
                     }"
                     aria-hidden="true"

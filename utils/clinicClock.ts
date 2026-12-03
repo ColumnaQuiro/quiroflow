@@ -7,14 +7,26 @@
 // a year.
 export const DEFAULT_CLINIC_TIMEZONE = 'Europe/Madrid'
 
+// One formatter per time zone and shape, kept. Building an Intl.DateTimeFormat
+// is by far the slow part of reading a clinic's clock (~90 µs each, against a
+// few µs to use one), and the importers ask for one or two per appointment:
+// for a clinic with 33,595 appointments, rebuilding it on every call was nine
+// of the eleven seconds the Appointments step spent planning, on every slice,
+// and on a function slower than a laptop that planning alone ran past its 60 s
+// (Horizon, 2 Dec 2026).
+const formatters = new Map<string, Intl.DateTimeFormat>()
+function cachedFormatter(shape: string, timeZone: string, options: Intl.DateTimeFormatOptions, locale = 'en-US') {
+  const key = `${shape}|${timeZone}`
+  let f = formatters.get(key)
+  if (!f) {
+    f = new Intl.DateTimeFormat(locale, { ...options, timeZone })
+    formatters.set(key, f)
+  }
+  return f
+}
+
 export function wallClock(now: Date, timeZone: string) {
-  const fmt = new Intl.DateTimeFormat('en-GB', {
-    timeZone: timeZone || DEFAULT_CLINIC_TIMEZONE,
-    hour12: false,
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  })
+  const fmt = cachedFormatter('clock', timeZone || DEFAULT_CLINIC_TIMEZONE, { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' }, 'en-GB')
   const parts = Object.fromEntries(fmt.formatToParts(now).map((p) => [p.type, p.value]))
   // Intl writes midnight as "24" in some runtimes.
   const hour = Number(parts.hour) % 24
@@ -30,23 +42,10 @@ export function localDay(now: Date, timeZone: string) {
   return { start, end, minutesSinceMidnight: hour * 60 + minute }
 }
 
-// One formatter per time zone, kept. Building one is by far the slow part of
-// reading an offset, and an importer asks for two per appointment: over a
-// hundred thousand of them to plan one step for a large clinic.
-const offsetFormatters = new Map<string, Intl.DateTimeFormat>()
-function offsetFormatter(timeZone: string) {
-  let f = offsetFormatters.get(timeZone)
-  if (!f) {
-    f = new Intl.DateTimeFormat('en-US', { timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
-    offsetFormatters.set(timeZone, f)
-  }
-  return f
-}
-
 /** How far `timeZone` is ahead of UTC at `at`, in minutes (Madrid in July: 120). */
 export function zoneOffsetMinutes(at: Date, timeZone: string): number {
   const parts = Object.fromEntries(
-    offsetFormatter(timeZone || DEFAULT_CLINIC_TIMEZONE)
+    cachedFormatter('offset', timeZone || DEFAULT_CLINIC_TIMEZONE, { hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
       .formatToParts(at)
       .map((p) => [p.type, p.value]),
   )
@@ -94,7 +93,7 @@ export function wallClockToUtc(date: string, hhmm: string, timeZone: string): nu
 /** The calendar date it is at the clinic at `at`, as YYYY-MM-DD. */
 export function clinicDateOf(at: Date, timeZone: string): string {
   const parts = Object.fromEntries(
-    new Intl.DateTimeFormat('en-US', { timeZone: timeZone || DEFAULT_CLINIC_TIMEZONE, year: 'numeric', month: '2-digit', day: '2-digit' })
+    cachedFormatter('date', timeZone || DEFAULT_CLINIC_TIMEZONE, { year: 'numeric', month: '2-digit', day: '2-digit' })
       .formatToParts(at)
       .map((p) => [p.type, p.value]),
   )

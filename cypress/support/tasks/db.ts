@@ -2290,6 +2290,8 @@ async function createWhatsappMessage(opts: {
   purpose?: string
   /** The visit it is about. */
   appointmentId?: string
+  /** 'business_app': typed on the clinic's phone (a Coexistence echo); 'history': imported. */
+  origin?: string
 }) {
   const { accountId, patientId, phoneNumber, direction, bodyPreview } = opts
   const row = unwrap(
@@ -2313,6 +2315,7 @@ async function createWhatsappMessage(opts: {
         ...(opts.sentByAi ? { sent_by_ai: true } : {}),
         ...(opts.purpose ? { purpose: opts.purpose } : {}),
         ...(opts.appointmentId ? { appointment_id: opts.appointmentId } : {}),
+        ...(opts.origin ? { origin: opts.origin } : {}),
       })
       .select('id, channel')
       .single(),

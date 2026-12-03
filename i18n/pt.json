@@ -1821,7 +1821,8 @@
   "Covered by {0}. The visit closes when they come.": "Coberta por {0}. A consulta fecha-se quando vier.",
   "Covered by {0}. All that is left is to close the visit.": "Coberta por {0}. Só falta fechar a consulta.",
   "Charge {0} ahead": "Cobrar {0} antecipadamente",
-  "Deleted, but its bono session did not go back: {0}": "Eliminada, mas a sua sessão do pacote não voltou: {0}"
+  "Deleted, but its bono session did not go back: {0}": "Eliminada, mas a sua sessão do pacote não voltou: {0}",
+  "WhatsApp messages haven't been reaching them since {0}": "Os WhatsApp não lhe estão a chegar desde {0}"
  },
  "s": {
   "1 visit charged and not paid yet (does not stop the close):": "1 consulta cobrada e ainda por pagar (não impede o fecho):",
@@ -12210,6 +12211,8 @@
   "Paid. The visit closes when they come.": "Cobrada. A consulta fecha-se quando vier.",
   "That time has already passed. Pick a later one.": "Essa hora já passou. Escolha uma posterior.",
   "go to any day and click a free slot to pick its time.": "vá a qualquer dia e clique num horário livre para escolher a hora.",
-  "Paid ahead. The visit closes when they come.": "Paga antecipadamente. A consulta fecha-se quando o paciente vier."
+  "Paid ahead. The visit closes when they come.": "Paga antecipadamente. A consulta fecha-se quando o paciente vier.",
+  "Usually they need to open WhatsApp and accept its updated terms, or update the app -- until then they get nothing, not even a notification. It can also be a number without WhatsApp. Give them a call.": "Normalmente tem de abrir o WhatsApp e aceitar os novos termos, ou atualizar a app: até lá não recebe nada, nem a notificação. Também pode ser um número sem WhatsApp. Ligue-lhe.",
+  "WhatsApp isn't reaching them -- call": "Os WhatsApp não lhe estão a chegar: ligue-lhe"
  }
 }

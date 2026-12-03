@@ -11987,6 +11987,7 @@ export type Database = {
         Returns: { all_count: number; mine: number; unassigned: number; unread: number }[]
       }
       inbox_growth_account_ids: { Args: never; Returns: string[] }
+      whatsapp_number_unreachable_since: { Args: { p_account_id: string; p_phone: string }; Returns: string | null }
       patients_matching: {
         Args: { p_filters?: Json; p_clinic_id?: string }
         Returns: Database["public"]["Tables"]["patients"]["Row"][]

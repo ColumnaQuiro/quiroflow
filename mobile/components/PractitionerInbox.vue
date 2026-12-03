@@ -850,6 +850,19 @@ watch(selectedKey, (key) => {
 
 // The patient's next visit, in the thread header (useNextVisit).
 const { next: nextVisit, loaded: nextVisitLoaded } = useNextVisit(() => selected.value?.patientId)
+// Whether our WhatsApps reach them at all, as on web (pages/inbox.vue):
+// asked again when a status or a message lands on this thread.
+const { unreachableSince, reload: reloadReach } = useWhatsappReach(() => ({
+  accountId: props.accountId,
+  patientId: selected.value?.patientId ?? null,
+  phone: selected.value?.patientId ? null : selected.value?.phoneNumber ?? null,
+}))
+watch(
+  () => (thread.value.length ? `${thread.value.length}|${thread.value.slice(-5).map((m) => m.status).join(',')}` : ''),
+  (now, before) => {
+    if (before) reloadReach().catch(() => {})
+  },
+)
 const nextVisitWhen = (iso: string) => new Date(iso).toLocaleString(t('en-GB', 'es-ES'), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: staffContext.value?.timeZone ?? undefined })
 
 // Internal notes (inbox_notes), as in the web Inbox: the team's, in the
@@ -2306,6 +2319,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
       </div>
 
       <div class="shrink-0 border-t border-line bg-surface p-3">
+        <InboxUnreachableBanner v-if="unreachableSince && !noteMode && replyChannel === 'whatsapp'" :since="unreachableSince" :phone="selected?.phoneNumber" />
         <!-- One row for the two things beside the composer, as on web
              (pages/inbox.vue): a note for the team, always possible whatever
              WhatsApp's window says (it is never sent), and the

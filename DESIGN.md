@@ -80,6 +80,7 @@ typography:
     fontSize: "23px"
     fontWeight: 600
 rounded:
+  tile: "6px"
   ctlSm: "7px"
   ctl: "8px"
   card: "11px"
@@ -250,6 +251,8 @@ The `touch:` variant (`@media (pointer: coarse)`, in `tailwind.tokens.ts`) grows
 
 ### Named Rules
 **The Two-Pointer Rule.** Every interactive control declares both sizes: `h-9 touch:h-11` (or `h-8 touch:h-11` for compact ones). A control sized only for a mouse is too small on the front-desk iPad.
+
+**The One Corner Rule.** Controls, chips and inputs are 8px (`rounded-ctl`), cards and dialogs 11px (`rounded-card`), and every calendar tile is 6px (`rounded-tile`): visits, classes, blocked time, drag and new-visit previews, in day and week, on web and in the app. Never a hand-written `rounded-[Npx]`: a tile at 6px beside one at 8px is the difference people notice. Only dots, avatars and count badges are round.
 
 ## Elevation & Depth
 

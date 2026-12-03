@@ -37,6 +37,7 @@ type Patient = Pick<
   | 'is_minor'
   | 'do_not_contact'
   | 'date_of_birth'
+  | 'photo_storage_path'
 >
 
 const supabase = useSupabaseClient()
@@ -341,7 +342,7 @@ watch(
 // rows, which PostgREST then orders, pages and counts like the table.
 // See 20261022173310_patient_segments.sql.
 const PATIENT_COLUMNS =
-  'id, first_name, last_name, tags, clinic_id, email, default_practitioner_id, invoice_email_enabled, status, is_minor, do_not_contact, date_of_birth'
+  'id, first_name, last_name, tags, clinic_id, email, default_practitioner_id, invoice_email_enabled, status, is_minor, do_not_contact, date_of_birth, photo_storage_path'
 //
 // A name typed into search finds the patient whatever their status. With
 // status left at its default, Active -- the one filter not shown as a chip --
@@ -771,12 +772,6 @@ async function exportCsv() {
   } finally {
     exporting.value = false
   }
-}
-
-function initials(p: Patient) {
-  const a = p.first_name?.[0] ?? ''
-  const b = p.last_name?.[0] ?? ''
-  return (a + b).toUpperCase() || '?'
 }
 
 /** "34 años · Clínica Centro · Dr. Ruiz" -- whichever of the three are known. */
@@ -1409,7 +1404,7 @@ function tagTone(tag: string) {
                 <td class="py-2.5 pl-1.5 pr-0" />
                 <td class="px-5 py-2.5">
                   <div class="flex items-center gap-2.5">
-                    <UiSkeleton class="h-[26px] w-[26px] shrink-0 rounded-full" />
+                    <UiSkeleton class="h-8 w-8 shrink-0 rounded-full" />
                     <UiSkeleton class="h-3 w-36 rounded-ctlSm" />
                   </div>
                 </td>
@@ -1444,9 +1439,7 @@ function tagTone(tag: string) {
                      widen the column past the screen. -->
                 <td class="px-5 py-2.5 max-md:sticky max-md:left-0 max-md:z-[1] max-md:w-[200px] max-md:min-w-[200px] max-md:max-w-[200px] max-md:bg-surface max-md:px-3 max-md:group-hover:bg-surface-subtle">
                   <div class="flex min-w-0 items-center gap-2.5">
-                    <span aria-hidden="true" class="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full bg-brand-tint text-[11px] font-normal text-brand-text">
-                      {{ initials(patient) }}
-                    </span>
+                    <PatientsAvatar :first-name="patient.first_name" :last-name="patient.last_name" :photo-path="patient.photo_storage_path" :size="32" />
                     <div class="min-w-0 flex-1">
                       <!-- On a phone the name wraps rather than truncating,
                       and the flags drop under it: the pinned column is only

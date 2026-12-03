@@ -2037,6 +2037,21 @@ async function issueReceiptNumber(opts: { accountId: string }) {
 }
 
 /**
+ * A profile photo on a patient, as PhotoUpload leaves it: an image in the
+ * public patient-photos bucket under the account's folder, and its path on
+ * the patient row. The posture fixture stands in for a face.
+ */
+async function setPatientPhoto(opts: { accountId: string; patientId: string }) {
+  const { readFileSync } = await import('node:fs')
+  const image = readFileSync('cypress/fixtures/posture-figure.png')
+  const path = `${opts.accountId}/${opts.patientId}/${Date.now()}-photo.png`
+  const { error } = await admin.storage.from('patient-photos').upload(path, image, { contentType: 'image/png', upsert: true })
+  if (error) throw error
+  assertOk(await admin.from('patients').update({ photo_storage_path: path }).eq('id', opts.patientId))
+  return path
+}
+
+/**
  * The posture fixture (a 300 x 600 standing figure) stored at each path, so a
  * seeded posture_assessments row has photos the screens can show and the
  * reports can draw on.
@@ -4857,6 +4872,7 @@ async function cardPaymentsFor(opts: { patientId: string }) {
 }
 
 export const dbTasks = {
+  'db:setPatientPhoto': setPatientPhoto,
   'db:updateAsStaff': updateAsStaff,
   'db:tryInsertRows': tryInsertRows,
   'db:seedReportDataset': seedReportDataset,

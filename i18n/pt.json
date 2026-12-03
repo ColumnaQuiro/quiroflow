@@ -12228,6 +12228,12 @@
   "Change date": "Alterar data",
   "The date was not changed": "A data não foi alterada",
   "More to create": "Mais para criar",
-  "New…": "Novo…"
+  "New…": "Novo…",
+  "The appointment was not deleted.": "A marcação não foi eliminada.",
+  "Where the visit stands": "Em que ponto está a marcação",
+  "History of the appointment": "Histórico da marcação",
+  "History of the appointment · who and when": "Histórico da marcação · quem e quando",
+  "Back to the quick charge": "Voltar à cobrança rápida",
+  "No time ticked: tick one to book it.": "Nenhuma hora marcada: escolha uma para a reservar."
  }
 }

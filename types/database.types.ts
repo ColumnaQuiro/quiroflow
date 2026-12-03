@@ -2537,6 +2537,7 @@ export type Database = {
           online_max_days_ahead: number | null
           online_slots_per_day: number | null
           online_translations: Json | null
+          places_per_slot: number
           practitioner_ids: string[]
           online_payment_required: boolean
           sort_order: number | null
@@ -2563,6 +2564,7 @@ export type Database = {
           online_max_days_ahead?: number | null
           online_slots_per_day?: number | null
           online_translations?: Json | null
+          places_per_slot?: number
           practitioner_ids?: string[]
           online_payment_required?: boolean
           sort_order?: number | null
@@ -2589,6 +2591,7 @@ export type Database = {
           online_max_days_ahead?: number | null
           online_slots_per_day?: number | null
           online_translations?: Json | null
+          places_per_slot?: number
           practitioner_ids?: string[]
           online_payment_required?: boolean
           sort_order?: number | null
@@ -11499,6 +11502,16 @@ export type Database = {
         Args: { p_since: string }
         Returns: Json
       }
+      appointment_slot_taken: {
+        Args: {
+          p_appointment_type_id: string
+          p_ends_at: string
+          p_except_id?: string
+          p_practitioner_id: string
+          p_starts_at: string
+        }
+        Returns: boolean
+      }
       claim_bulk_email: {
         Args: { p_account_id: string; p_resend_limit: number | null; p_brevo_limit: number | null; p_reserve: number }
         Returns: string
@@ -11941,6 +11954,20 @@ export type Database = {
         }
         Returns: {
           ends_at: string
+          starts_at: string
+        }[]
+      }
+      get_booking_busy_times_for_type: {
+        Args: {
+          p_appointment_type_id: string
+          p_clinic_id: string
+          p_from: string
+          p_team_member_id: string
+          p_to: string
+        }
+        Returns: {
+          ends_at: string
+          joinable: boolean
           starts_at: string
         }[]
       }

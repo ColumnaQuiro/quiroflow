@@ -68,6 +68,8 @@ interface Form {
   slotsPerDay: string | number
   /** Places, when the type is a class; '' for an individual visit. */
   places: string | number
+  /** appointment_types.places_per_slot: patients the same practitioner takes at one start; '' or 1 for one. */
+  perSlot: string | number
   payment: boolean
   deposit: string
   /** The team-only note (appointment_type_staff_notes); '' for none. */
@@ -129,6 +131,7 @@ function toForm(row: any, overrides: { team_member_id: string; duration_minutes:
     ),
     slotsPerDay: row.online_slots_per_day != null ? String(row.online_slots_per_day) : '',
     places: row.class_capacity != null ? String(row.class_capacity) : '',
+    perSlot: (row.places_per_slot ?? 1) > 1 ? String(row.places_per_slot) : '',
     payment: !!row.online_payment_required,
     deposit: centsToInput(row.online_deposit_cents),
     staffNote,
@@ -252,6 +255,7 @@ const changes = computed(() => {
   if (!same(windows, windowsValue(before))) out.online_booking_windows = windows as unknown as Json
   if (!same(f.slotsPerDay, before.slotsPerDay)) out.online_slots_per_day = String(f.slotsPerDay).trim() === '' ? null : Number(f.slotsPerDay)
   if (!same(f.places, before.places)) out.class_capacity = String(f.places).trim() === '' ? null : Number(f.places)
+  if (!same(f.perSlot, before.perSlot)) out.places_per_slot = String(f.perSlot).trim() === '' ? 1 : Number(f.perSlot)
   if (f.payment !== before.payment) out.online_payment_required = f.payment
   // A deposit only means something while payment is taken at booking, and
   // the field is hidden otherwise. So: written as typed while payment is on;
@@ -413,6 +417,14 @@ const placesProblem = computed(() => {
   const n = Number(v)
   return !Number.isInteger(n) || n < 2 || n > 200
 })
+// Between 1 and 50 at a time (the column's own check); empty is one. Not on a
+// class, whose places are its sessions' (appointment_types_places_or_class_check).
+const perSlotProblem = computed(() => {
+  const v = String(form.value?.perSlot ?? '').trim()
+  if (v === '') return false
+  const n = Number(v)
+  return !Number.isInteger(n) || n < 1 || n > 50
+})
 // Between 1 and 24 a day (the column's own check); empty shows every free time.
 const slotsPerDayProblem = computed(() => {
   const v = String(form.value?.slotsPerDay ?? '').trim()
@@ -427,7 +439,7 @@ const windowProblems = computed(() => {
   return { all: hoursProblems(f.windowsAll), own: Object.fromEntries(Object.entries(f.windowsOwn).map(([id, week]) => [id, hoursProblems(week)])) }
 })
 const windowsInvalid = computed(() => Object.keys(windowProblems.value.all).length > 0 || Object.values(windowProblems.value.own).some((p) => Object.keys(p).length > 0))
-const canSave = computed(() => Object.keys(problems.value).length === 0 && Object.keys(overrideProblems.value).length === 0 && !placesProblem.value && !slotsPerDayProblem.value && !windowsInvalid.value)
+const canSave = computed(() => Object.keys(problems.value).length === 0 && Object.keys(overrideProblems.value).length === 0 && !placesProblem.value && !perSlotProblem.value && !slotsPerDayProblem.value && !windowsInvalid.value)
 const priceCents = computed(() => {
   const p = parseEurosToCents(form.value?.price ?? '')
   return p === null || Number.isNaN(p) ? 0 : p
@@ -729,7 +741,16 @@ const errorText = 'text-[12.5px] font-normal text-danger-text'
                 :title="t('Only for patients referred by a patient', 'Solo para referidos de un paciente')"
                 :description="t('The AI receptionist offers it only when someone says which patient referred them, or books for someone new they bring, and records the referral on their record. The booking page does not ask, so leave online booking off for it.', 'La recepcionista IA la ofrece solo cuando alguien dice qué paciente le ha referido, o pide cita para alguien nuevo que trae, y anota el referido en su ficha. La página de reservas no lo pregunta, así que no la actives para reserva online.')"
               />
-              <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
+              <label v-if="String(form.places).trim() === ''" class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
+                {{ t('Patients at a time', 'Pacientes a la vez') }}
+                <span class="flex items-center gap-2">
+                  <input v-model="form.perSlot" data-cy="type-per-slot" type="number" min="1" max="50" inputmode="numeric" placeholder="1" :class="[inputClass, 'w-[120px]', perSlotProblem ? 'border-danger-text' : 'border-line-control']" />
+                  <span class="text-[13px] font-normal text-ink-muted">{{ t('with the same practitioner', 'con el mismo profesional') }}</span>
+                </span>
+                <span v-if="perSlotProblem" :class="errorText" data-cy="type-error-per-slot">{{ t('Between 1 and 50.', 'Entre 1 y 50.') }}</span>
+                <span v-else :class="hint">{{ t('How many patients of this type can be booked at the same time. With 8, online booking, the app and the AI receptionist keep offering that time until 8 have booked it. Anything else at that time still needs the practitioner free.', 'Cuántos pacientes de este tipo se pueden reservar a la misma hora. Con 8, la reserva online, la app y la recepcionista IA siguen ofreciendo esa hora hasta que la reserven 8. Otra cita a esa hora sigue necesitando al profesional libre.') }}</span>
+              </label>
+              <label v-if="Number(form.perSlot || 1) <= 1" class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
                 {{ t('Group class', 'Clase en grupo') }}
                 <span class="flex items-center gap-2">
                   <input v-model="form.places" data-cy="type-places" type="number" min="2" max="200" inputmode="numeric" :placeholder="t('Individual', 'Individual')" :class="[inputClass, 'w-[120px]', placesProblem ? 'border-danger-text' : 'border-line-control']" />

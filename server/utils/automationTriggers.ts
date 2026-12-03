@@ -1,5 +1,5 @@
 import { ruleFiltersMatch, type AutomationFilters } from '~/server/utils/evaluateAutomationFilters'
-import { dispatchPatientRule, startLeadSequence, startPatientRun } from '~/server/utils/automationEngine'
+import { automationEvent, dispatchPatientRule, startLeadSequence, startPatientRun } from '~/server/utils/automationEngine'
 import { audienceEntriesSince, audienceMembersNow } from '~/server/utils/audienceMembers'
 import { asAudienceRef } from '~/utils/automationAudience'
 import { dateTriggerSourceDate, shiftDate, triggerBonoMatches, triggerCarePlanMatches, triggerDocMatches, triggerStageMatches } from '~/utils/automationTriggerMatch'
@@ -478,6 +478,45 @@ export async function fireReferredVisitTrigger(service: any, accountId: string, 
     return fired
   } catch (err) {
     console.error(`[automations] ${event} failed to fire:`, (err as Error)?.message ?? err)
+    return 0
+  }
+}
+
+/**
+ * "Reserva una cita" (appointment.booked) for a booking nobody at the clinic
+ * made: the public booking page, the patient app, the public API, the AI
+ * receptionist.
+ *
+ * The calendar raises the event from the browser (/api/automations/fire) right
+ * after the desk saves a visit, and until this existed nothing else did -- so
+ * an automation on "Reserva una cita" only ever reached patients the desk had
+ * booked. A clinic's "Bienvenida a primera visita" (the health form, the
+ * address, what to bring) went to every first visit made by phone and to none
+ * made online, and nothing said so.
+ *
+ * Called right after the caller took the booking's automatic-confirmation
+ * claim (claimAutomaticConfirmation), which every one of those doors takes
+ * exactly once per booking -- that claim is what keeps a page's retry and the
+ * reminders cron's catch-up from firing it twice.
+ *
+ * Best-effort, like fire.post.ts: the booking already stands.
+ */
+export async function fireBookedWithoutStaff(service: any, accountId: string, appointmentId: string, origin: string): Promise<number> {
+  try {
+    const { data: appt } = await service
+      .from('appointments')
+      .select('patient_id, status')
+      .eq('id', appointmentId)
+      .eq('account_id', accountId)
+      .is('deleted_at', null)
+      .maybeSingle()
+    if (!appt?.patient_id || appt.status !== 'booked') return 0
+    // Runs already in flight hear it too, as from the calendar: a drip
+    // waiting until they book, or one that stops when they do.
+    await automationEvent(service, accountId, { patientId: appt.patient_id }, 'appointment.booked', origin)
+    return await firePatientTrigger(service, accountId, appt.patient_id, 'appointment.booked', origin, { appointmentId })
+  } catch (err) {
+    console.error('[automations] appointment.booked (no staff) failed to fire:', appointmentId, (err as Error)?.message ?? err)
     return 0
   }
 }

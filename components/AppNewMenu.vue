@@ -45,7 +45,10 @@ function newReceipt() {
     <div v-if="split && canBook" class="flex">
       <UiBtn variant="primary" size="sm" data-cy="new-appointment" class="shrink-0 rounded-r-none" :aria-label="t('New appointment', 'Nueva cita')" @click="newAppointment">
         <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M7 2.5v9M2.5 7h9" /></svg>
-        <span class="hidden xl:inline">{{ t('New appointment', 'Nueva cita') }}</span>
+        <!-- From 1400px rather than xl (1280px), where the calendar's toolbar
+        already ran ~60px past the screen and the chevron took it further:
+        without its label the button fits a 1280 and a 1366 screen. -->
+        <span class="hidden min-[1400px]:inline">{{ t('New appointment', 'Nueva cita') }}</span>
       </UiBtn>
       <UiBtn
         v-if="canReceipt"

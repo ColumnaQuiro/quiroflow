@@ -18,6 +18,9 @@ interface LineItem {
   priceEuros: string
 }
 
+// autofocus: the patient search takes the focus when the form opens in a
+// dialog. Marked with data-autofocus, which useFocusTrap gives the focus to
+// once the dialog is up (focusing it here first was undone by the trap).
 const props = withDefaults(defineProps<{ patientId?: string | null; autofocus?: boolean }>(), { patientId: null, autofocus: false })
 
 const supabase = useSupabaseClient()
@@ -35,10 +38,8 @@ const patientQuery = ref('')
 const lines = ref<LineItem[]>([{ serviceId: '', description: '', quantity: 1, priceEuros: '' }])
 const error = ref('')
 const saving = ref(false)
-const patientInput = ref<HTMLInputElement | null>(null)
 
 onMounted(async () => {
-  if (props.autofocus) patientInput.value?.focus()
   // Preselects the patient when arriving from their own Account Ledger
   // ("Nuevo recibo" there links to /billing/new with ?patient_id=), so the
   // form skips its own patient search step.
@@ -180,7 +181,7 @@ const fieldId = useId()
     <div class="rounded-card border border-line bg-surface p-4 shadow-card sm:p-6">
       <label :for="`${fieldId}-patientQuery`" class="block text-[12.5px] font-normal text-ink-500">{{ t('Patient', 'Paciente') }}</label>
       <input :id="`${fieldId}-patientQuery`"
-        ref="patientInput"
+        :data-autofocus="autofocus || undefined"
         v-model="patientQuery"
         type="search"
         autocomplete="off"

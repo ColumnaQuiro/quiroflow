@@ -3861,6 +3861,46 @@ function freedSlotUntil(o: WaitlistOffer) {
 // the two choices that make sense on a phone.
 const isPhone = useMediaQuery('(max-width: 767px)')
 const showAgenda = computed(() => isPhone.value && viewMode.value === 'day')
+
+// --- Whose agenda: in the toolbar while it fits, a row of its own when not ---
+// The practitioner tabs share the toolbar with the date, the view and the
+// actions, and on a laptop at 100 % zoom that leaves them almost nothing.
+// They used to scroll sideways inside what was left, with the scrollbar
+// hidden: a clinic with three chiropractors saw "Toda la clínica" and the one
+// chosen, and nothing said the other two were there. When they do not fit
+// they move to the row below the toolbar that a phone uses, every name
+// spelled out, and come back once the toolbar is wide enough to hold them.
+const toolbarRef = ref<HTMLElement | null>(null)
+const practitionerTabsRef = ref<HTMLElement | null>(null)
+const practitionerTabsOwnRow = ref(false)
+// The toolbar width the tabs needed the last time they did not fit.
+let practitionerTabsNeedPx = 0
+function fitPractitionerTabs() {
+  const bar = toolbarRef.value
+  if (!bar) return
+  if (practitionerTabsOwnRow.value) {
+    if (bar.clientWidth >= practitionerTabsNeedPx) practitionerTabsOwnRow.value = false
+    return
+  }
+  const tabs = practitionerTabsRef.value
+  if (!tabs) return
+  const missingPx = tabs.scrollWidth - tabs.clientWidth
+  if (missingPx > 1) {
+    practitionerTabsNeedPx = bar.clientWidth + missingPx
+    practitionerTabsOwnRow.value = true
+  }
+}
+let toolbarObserver: ResizeObserver | undefined
+watch(toolbarRef, (el) => {
+  toolbarObserver?.disconnect()
+  if (!el) return
+  toolbarObserver = new ResizeObserver(() => fitPractitionerTabs())
+  toolbarObserver.observe(el)
+})
+onBeforeUnmount(() => toolbarObserver?.disconnect())
+// What the tabs hold changes their width without resizing the toolbar: the
+// team loading, the chosen one spelling out its name, the tabs coming back.
+watch([practitionerTabsRef, clinicTeamMembers, practitionerFilter], () => nextTick(fitPractitionerTabs), { flush: 'post' })
 const myPractitionerId = computed(() => (clinicTeamMembers.value.some((m) => m.id === store.teamMember?.id) ? store.teamMember!.id : null))
 const agendaScope = computed<'mine' | 'all'>(() => (myPractitionerId.value && practitionerFilter.value === myPractitionerId.value ? 'mine' : 'all'))
 function setAgendaScope(scope: 'mine' | 'all') {
@@ -4103,7 +4143,7 @@ function showNowLineOn(day: Date) {
          flow tracker's h2s are in a drawer that starts closed. -->
     <h1 class="sr-only">{{ t('Calendar', 'Calendario') }}</h1>
     <h2 class="sr-only" data-cy="calendar-range-heading">{{ rangeLabel }}</h2>
-    <header class="hidden h-12 shrink-0 items-center gap-2 border-b border-line bg-surface px-4 md:flex lg:px-5 xl:gap-3 touch:h-[60px]" data-cy="calendar-toolbar">
+    <header ref="toolbarRef" class="hidden h-12 shrink-0 items-center gap-2 border-b border-line bg-surface px-4 md:flex lg:px-5 xl:gap-3 touch:h-[60px]" data-cy="calendar-toolbar">
       <!-- The arrows and "Today" come first, and never move. With the date
            in front of them, every change in its length ("23 nov – 27 nov",
            then "30 nov – 4 dic") slid them sideways under the pointer, so
@@ -4193,13 +4233,15 @@ function showNowLineOn(day: Date) {
 
       <!-- Whose agenda: the whole clinic, one practitioner, or the visits
            with nobody. Initials, with the name on the one chosen, and on all
-           of them from 2xl, where the row has the room. -->
-      <template v-if="!isPhone">
+           of them from 2xl, where the row has the room. When even that does
+           not fit, the row below the toolbar (fitPractitionerTabs). -->
+      <template v-if="!isPhone && !practitionerTabsOwnRow">
         <div v-if="!referenceLoaded" data-cy="practitioner-tabs-loading" class="flex min-w-0 items-center gap-1.5 overflow-hidden" aria-busy="true">
           <UiSkeleton v-for="(w, i) in [96, 22, 22, 22]" :key="i" class="h-[22px] shrink-0 rounded-pill" :style="{ width: `${w}px` }" />
         </div>
         <div
           v-else-if="clinicTeamMembers.length > 0"
+          ref="practitionerTabsRef"
           data-testid="practitioner-tabs"
           role="group"
           :aria-label="t('Whose agenda', 'Agenda de')"
@@ -4367,13 +4409,14 @@ function showNowLineOn(day: Date) {
     </div>
 
     <!-- On a phone showing a week, the practitioners keep a row of their
-         own; from md up they are in the toolbar above. Until the team has
+         own; from md up they are in the toolbar above, unless it has no room
+         left for them (practitionerTabsOwnRow). Until the team has
          loaded, placeholder tabs: the "no practitioners" line below used to
          flash on every visit. -->
     <div v-if="isPhone && !referenceLoaded && !showAgenda" data-cy="practitioner-tabs-loading" class="flex h-9 shrink-0 items-center gap-1 overflow-hidden border-b border-line bg-surface px-4 lg:px-6 [@media(pointer:coarse)]:h-12" aria-busy="true">
       <UiSkeleton v-for="w in [96, 64, 112, 88, 104]" :key="w" class="mx-1.5 h-3.5 shrink-0 rounded-ctlSm" :style="{ width: `${w}px` }" />
     </div>
-    <div v-else-if="isPhone && clinicTeamMembers.length > 0 && !showAgenda" data-testid="practitioner-tabs" class="flex h-9 shrink-0 items-center gap-1 overflow-x-auto border-b border-line bg-surface px-4 lg:px-6 [@media(pointer:coarse)]:h-12">
+    <div v-else-if="(isPhone || practitionerTabsOwnRow) && clinicTeamMembers.length > 0 && !showAgenda" data-testid="practitioner-tabs" role="group" :aria-label="t('Whose agenda', 'Agenda de')" class="flex h-9 shrink-0 items-center gap-1 overflow-x-auto border-b border-line bg-surface px-4 lg:px-6 [@media(pointer:coarse)]:h-12">
       <button
         type="button"
         data-testid="practitioner-tab-all"

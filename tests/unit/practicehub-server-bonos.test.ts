@@ -210,6 +210,33 @@ describe('planPracticeHubBonos', () => {
     expect(plan.candidates).toEqual([])
     expect(plan.unmatchedLocalBonos.map((u) => [u.patientName, u.bono.id])).toEqual([['Ana Demo', 'sold-here']])
   })
+
+  // A clinic running both systems sells the bono at both desks. QuiroFlow's
+  // sale stays: PracticeHub's copy is not imported, and the sale here is not
+  // stamped or rewritten from PracticeHub's figures.
+  it('does not import a bono already sold through QuiroFlow a few days apart, and leaves that sale alone', () => {
+    const plan = planPracticeHubBonos(input({
+      phPackages: [pkg({ id: 20, price: 840, visits: 24, visits_left: 22, created: '2026-11-30T09:30:48Z' })],
+      purchases: [purchase({ id: 'sold-here', purchased_at: '2026-12-01T08:16:21+00:00', price_cents: 84000, sessions_total: 24, owed_cents: 84000 })],
+    }))
+    expect(plan.candidates).toEqual([])
+    expect(plan.soldHereBonos.map((b) => [b.phPackageId, b.priceCents])).toEqual([[20, 84000]])
+    expect(plan.unmatchedLocalBonos).toEqual([])
+  })
+
+  it('still imports a bono when the sale here is another price, another patient or more than three days away', () => {
+    const at = '2026-11-30T09:30:48Z'
+    for (const other of [
+      purchase({ id: 'cheaper', purchased_at: '2026-12-01T08:00:00+00:00', price_cents: 42000 }),
+      purchase({ id: 'someone-else', patient_id: 'p2', purchased_at: '2026-12-01T08:00:00+00:00', price_cents: 84000 }),
+      purchase({ id: 'later', purchased_at: '2026-12-04T10:00:00+00:00', price_cents: 84000 }),
+      purchase({ id: 'imported', purchased_at: '2026-12-01T08:00:00+00:00', price_cents: 84000, external_reference: 'PH-package-99' }),
+    ]) {
+      const plan = planPracticeHubBonos(input({ phPackages: [pkg({ id: 20, price: 840, visits: 24, visits_left: 22, created: at })], purchases: [other] }))
+      expect(plan.soldHereBonos, other.id).toEqual([])
+      expect(plan.candidates.map((c) => [c.phPackageId, c.existingPurchaseId]), other.id).toEqual([[20, null]])
+    }
+  })
 })
 
 // --- the server planner, against a database in memory --------------------------------

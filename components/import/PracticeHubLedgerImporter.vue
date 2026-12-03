@@ -1,7 +1,18 @@
 <script setup lang="ts">
 import { formatEur } from '~/utils/billing'
 import { linkInvoicesToAppointments, type LinkableAppointment, type LinkableInvoice } from '~/utils/importInvoiceLink'
-import { adoptBookedStripeCharges, practiceHubCents as centsOf, practiceHubInvoiceNumber, practiceHubPaymentMethodKey, type StripeBookedCharge } from '~/utils/practicehubImport/ledger'
+import {
+  adoptBookedStripeCharges,
+  appointmentsChargedHere,
+  emptyLedgerSkipped,
+  invoicesChargedHere,
+  practiceHubCents as centsOf,
+  practiceHubInvoiceNumber,
+  practiceHubPaymentMethodKey,
+  skipPaymentsRecordedHere,
+  type PracticeHubLedgerOurBonoSession,
+  type StripeBookedCharge,
+} from '~/utils/practicehubImport/ledger'
 // Imports PracticeHub's ledger as PracticeHub actually keeps it: one invoice
 // per visit, one payment per payment, and no invented link between them.
 //
@@ -68,7 +79,7 @@ const paymentsToCreate = ref<PaymentCandidate[]>([])
 // booked: the booked payment takes the PracticeHub reference instead of a
 // second payment being created (utils/practicehubImport/ledger.ts).
 const paymentsToAdopt = ref<{ paymentId: string; ref: string }[]>([])
-const skipped = ref({ invoicesAlready: 0, paymentsAlready: 0, invoicesUnmatched: 0, paymentsUnmatched: 0 })
+const skipped = ref(emptyLedgerSkipped())
 const phTotals = ref({ invoicedCents: 0, paidCents: 0 })
 const importedInvoices = ref(0)
 const importedPayments = ref(0)
@@ -112,7 +123,7 @@ const introNotes = [
   },
 ]
 
-async function loadAllOurRows<T>(table: 'patients' | 'appointments' | 'invoices' | 'payments' | 'clinics', columns: string): Promise<T[]> {
+async function loadAllOurRows<T>(table: 'patients' | 'appointments' | 'invoices' | 'payments' | 'clinics' | 'package_sessions', columns: string): Promise<T[]> {
   const PAGE = 1000
   const rows: T[] = []
   for (let page = 0; ; page++) {
@@ -133,7 +144,7 @@ async function run(conn: { baseUrl: string; apiKey: string; appDetails: string }
   stage.value = 'scanning'
   runError.value = ''
   importErrors.value = []
-  skipped.value = { invoicesAlready: 0, paymentsAlready: 0, invoicesUnmatched: 0, paymentsUnmatched: 0 }
+  skipped.value = emptyLedgerSkipped()
   const api = usePracticeHubApi(conn)
 
   try {
@@ -159,10 +170,12 @@ async function run(conn: { baseUrl: string; apiKey: string; appDetails: string }
     const timezoneByClinic = new Map(clinics.map((c) => [c.id, c.timezone]))
 
     phase.value = t('Reading what is already imported…', 'Leyendo lo ya importado…')
-    const ourInvoices = await loadAllOurRows<{ id: string; external_reference: string | null; appointment_id: string | null; patient_id: string; created_at: string }>(
+    const ourInvoices = await loadAllOurRows<{ id: string; external_reference: string | null; appointment_id: string | null; patient_id: string; created_at: string; status: string | null }>(
       'invoices',
-      'id, external_reference, appointment_id, patient_id, created_at',
+      'id, external_reference, appointment_id, patient_id, created_at, status',
     )
+    // A visit drawn from a bono here was charged here too (see appointmentsChargedHere).
+    const ourBonoSessions = await loadAllOurRows<PracticeHubLedgerOurBonoSession>('package_sessions', 'appointment_id, external_reference')
     const haveInvoiceRefs = new Set(ourInvoices.map((i) => i.external_reference).filter(Boolean) as string[])
     const ourPayments = await loadAllOurRows<StripeBookedCharge & { external_reference: string | null; stripe_invoice_id: string | null; gocardless_payment_id: string | null }>(
       'payments',
@@ -231,6 +244,15 @@ async function run(conn: { baseUrl: string; apiKey: string; appDetails: string }
     const invoiced = new Set(ourInvoices.map((i) => i.appointment_id).filter((id): id is string => !!id))
     const links = linkInvoicesToAppointments(linkable, appointments, invoiced, (clinicId) => (clinicId ? timezoneByClinic.get(clinicId) : null))
     for (const c of invoices) c.appointmentId = links.get(c.ref) ?? null
+    // A visit QuiroFlow charged is not charged again from PracticeHub's copy.
+    const copies = invoicesChargedHere(
+      invoices,
+      phAppointmentByRef,
+      appointments,
+      appointmentsChargedHere(ourInvoices, ourBonoSessions),
+      (clinicId) => (clinicId ? timezoneByClinic.get(clinicId) : null),
+    )
+    skipped.value.invoicesChargedHere = copies.size
     invoicesToLink.value = unlinkedImported
       .filter((i) => links.has(i.external_reference!))
       .map((i) => ({ id: i.id, appointmentId: links.get(i.external_reference!)! }))
@@ -257,9 +279,13 @@ async function run(conn: { baseUrl: string; apiKey: string; appDetails: string }
       })
     }
 
-    invoicesToCreate.value = invoices
+    invoicesToCreate.value = invoices.filter((c) => !copies.has(c.ref))
+    // Webhook-booked charges first: those are adopted, then what the desk
+    // already took here is left out (skipPaymentsRecordedHere).
     const { adopt, rest } = adoptBookedStripeCharges(payments, stripeBooked)
-    paymentsToCreate.value = rest
+    const { recordedHere, rest: toCreate } = skipPaymentsRecordedHere(rest, ourPayments)
+    skipped.value.paymentsRecordedHere = recordedHere.length
+    paymentsToCreate.value = toCreate
     paymentsToAdopt.value = adopt
     stage.value = 'preview'
   } catch (err) {
@@ -432,6 +458,14 @@ const money = (cents: number) => `${formatEur(cents)}`
         </p>
         <p v-if="skipped.invoicesAlready || skipped.paymentsAlready" class="mt-1">
           {{ t(`Already imported, so skipped: ${skipped.invoicesAlready} invoices, ${skipped.paymentsAlready} payments.`, `Ya importados, se omiten: ${skipped.invoicesAlready} facturas, ${skipped.paymentsAlready} pagos.`) }}
+        </p>
+        <p v-if="skipped.invoicesChargedHere || skipped.paymentsRecordedHere" class="mt-1" data-cy="ph-ledger-recorded-here">
+          {{
+            t(
+              `Already recorded in QuiroFlow, so skipped: ${skipped.invoicesChargedHere} invoices for visits charged here, ${skipped.paymentsRecordedHere} payments taken here.`,
+              `Ya registrados en QuiroFlow, se omiten: ${skipped.invoicesChargedHere} facturas de visitas cobradas aquí, ${skipped.paymentsRecordedHere} pagos cobrados aquí.`,
+            )
+          }}
         </p>
         <p v-if="paymentsToAdopt.length" class="mt-1">
           {{ t(`${paymentsToAdopt.length} payments are charges already recorded here by the Stripe or GoCardless sync, so they are matched to those instead of created again.`, `${paymentsToAdopt.length} pagos son cobros ya registrados aquí por la sincronización de Stripe o GoCardless, así que se emparejan con ellos en vez de crearse otra vez.`) }}

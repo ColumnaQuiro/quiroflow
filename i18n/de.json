@@ -1838,7 +1838,9 @@
   "This settles {0} without collecting the {1} still owed on it.": "Damit wird {0} ausgeglichen, ohne die noch offenen {1} zu kassieren.",
   "Write off {0}": "{0} abschreiben",
   "Write off {0}…": "{0} abschreiben…",
-  "Whose agenda: {0}": "Kalender von: {0}"
+  "Whose agenda: {0}": "Kalender von: {0}",
+  "Already recorded in QuiroFlow, so skipped: {0} invoices for visits charged here, {1} payments taken here.": "Bereits in QuiroFlow erfasst, daher übersprungen: {0} Rechnungen für hier abgerechnete Besuche, {1} hier angenommene Zahlungen.",
+  "{0} {1} already sold through QuiroFlow not imported again: the QuiroFlow sale stays as it is.": "{0} {1|bono=Paket|bonos=Pakete}, bereits über QuiroFlow verkauft, {1|bono=wird|bonos=werden} nicht erneut importiert: der Verkauf in QuiroFlow bleibt unverändert."
  },
  "s": {
   "Your role shows no money.": "Ihre Rolle zeigt keine Geldbeträge.",

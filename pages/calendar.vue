@@ -172,7 +172,7 @@ interface AppointmentRow {
   same_day_info_sent_at: string | null
   created_at: string
   /** pending_forms: the computed field (20261020065435_patient_pending_forms.sql). */
-  patients: { first_name: string; last_name: string | null; sticky_note: string | null; pending_forms?: number; red_flags?: string | null; tags?: string[] } | null
+  patients: { first_name: string; last_name: string | null; sticky_note: string | null; photo_storage_path?: string | null; pending_forms?: number; red_flags?: string | null; tags?: string[] } | null
   appointment_types: { name: string; color: string; default_price_cents: number } | null
   team_members: { full_name: string; color: string } | null
   /**
@@ -569,10 +569,14 @@ const blockPrefill = ref<{ date: string; time: string; roomId: string } | null>(
 // through block sitting in it reads as "taken". showCancelled brings them
 // back for the times someone needs to see what was there. (It was
 // hideCancelled, default on; flipped so the switch reads the way it acts.)
+// No-shows stay by default: the visit happened on paper and the team wants to
+// see who did not come. hideNoShows takes them off for a clinic that would
+// rather read the slot as free, the way a cancellation is.
 const settings = reactive({
   privacyMode: false,
   showAvailability: true,
   showCancelled: false,
+  hideNoShows: false,
   hideRescheduled: false,
   hideDeleted: true,
   openHoursOnly: false,
@@ -581,6 +585,7 @@ const displayToggles = computed<{ key: keyof typeof settings; label: string }[]>
   { key: 'privacyMode', label: t('Privacy mode', 'Modo privacidad') },
   { key: 'showAvailability', label: t('Show availability', 'Mostrar disponibilidad') },
   { key: 'showCancelled', label: t('Show cancelled', 'Mostrar canceladas') },
+  { key: 'hideNoShows', label: t('Hide no-shows', 'Ocultar no presentadas') },
   { key: 'hideRescheduled', label: t('Hide rescheduled', 'Ocultar reprogramadas') },
   { key: 'hideDeleted', label: t('Hide deleted', 'Ocultar eliminadas') },
   { key: 'openHoursOnly', label: t('Opening hours only', 'Solo horario de apertura') },
@@ -879,7 +884,7 @@ async function loadRooms() {
 // row), so "has forms to complete" rides in this same read -- no request of
 // its own per range, none per block.
 const APPOINTMENT_SELECT =
-  'id, patient_id, room_id, practitioner_id, appointment_type_id, starts_at, ends_at, status, checked_in_at, flow_with_practitioner_at, flow_checkout_at, rescheduled, confirmation_status, confirmation_sent_at, reminder_sent_at, reminder_claimed_at, same_day_info_sent_at, created_at, deleted_at, note, source, patients(first_name, last_name, sticky_note, pending_forms, red_flags, tags), appointment_types(name, color, default_price_cents), team_members(full_name, color), class_session_id'
+  'id, patient_id, room_id, practitioner_id, appointment_type_id, starts_at, ends_at, status, checked_in_at, flow_with_practitioner_at, flow_checkout_at, rescheduled, confirmation_status, confirmation_sent_at, reminder_sent_at, reminder_claimed_at, same_day_info_sent_at, created_at, deleted_at, note, source, patients(first_name, last_name, sticky_note, photo_storage_path, pending_forms, red_flags, tags), appointment_types(name, color, default_price_cents), team_members(full_name, color), class_session_id'
 
 // `keepClasses` is for the reload after a write to an appointment: the class
 // sessions themselves only change through the class panels, which reload the
@@ -1572,6 +1577,7 @@ function refreshAfterAbsence() {
 
 function isApptVisible(appt: AppointmentRow) {
   if (appt.status === 'cancelled' && !settings.showCancelled) return false
+  if (appt.status === 'no_show' && settings.hideNoShows) return false
   // A moved visit is a real visit wherever it now sits, so it always shows.
   // What "Hide rescheduled" hides is the marker left at its old slot.
   if (appt._movedFrom) {

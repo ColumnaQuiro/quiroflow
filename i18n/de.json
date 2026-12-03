@@ -1,5 +1,11 @@
 {
  "p": {
+  "{0} shared bonos": "{0} geteilte Pakete",
+  "Shared bono · {0} left": "Geteiltes Paket · {0} übrig",
+  "{0} shared by {1} · {2} of {3} left": "{0} von {1} · {2} von {3} übrig",
+  "{0} · {1} of {2} left": "{0} · {1} von {2} übrig",
+  "{0} shared": "{0} geteilt",
+  "Shared · {0} left": "Geteilt · {0} übrig",
   "{0} visits charged and not paid yet (do not stop the close):": "{0} Termine abgerechnet und noch nicht bezahlt (verhindern den Abschluss nicht):",
   "{0} visits of today are still unprocessed:": "{0} Termine von heute sind noch nicht verbucht:",
   "Close Shift · {0} left": "Schicht schließen · noch {0}",
@@ -1830,6 +1836,11 @@
   "Receipt {0} created for {1}.": "Beleg {0} für {1} erstellt."
  },
  "s": {
+  "Shared bono · 1 left": "Geteiltes Paket · 1 übrig",
+  "Shared bonos": "Geteilte Pakete",
+  "Shared with this patient": "Mit diesem Patienten geteilt",
+  "See in Money": "In Geld ansehen",
+  "Shared · 1 left": "Geteilt · 1 übrig",
   "1 visit charged and not paid yet (does not stop the close):": "1 Termin abgerechnet und noch nicht bezahlt (verhindert den Abschluss nicht):",
   "Type the cash you counted first.": "Geben Sie zuerst das gezählte Bargeld ein.",
   "1 visit of today is still unprocessed:": "1 Termin von heute ist noch nicht verbucht:",

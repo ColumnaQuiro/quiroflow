@@ -1,5 +1,11 @@
 {
  "p": {
+  "{0} shared bonos": "{0} packs partilhados",
+  "Shared bono · {0} left": "Pack partilhado · restam {0}",
+  "{0} shared by {1} · {2} of {3} left": "{0} de {1} · restam {2} de {3}",
+  "{0} · {1} of {2} left": "{0} · restam {1} de {2}",
+  "{0} shared": "{0} partilhados",
+  "Shared · {0} left": "Partilhado · restam {0}",
   "{0} visits charged and not paid yet (do not stop the close):": "{0} consultas cobradas e ainda por pagar (não impedem o fecho):",
   "{0} visits of today are still unprocessed:": "{0} consultas de hoje continuam por processar:",
   "Close Shift · {0} left": "Fechar turno · faltam {0}",
@@ -1830,6 +1836,11 @@
   "Receipt {0} created for {1}.": "Recibo {0} criado para {1}."
  },
  "s": {
+  "Shared bono · 1 left": "Pack partilhado · resta 1",
+  "Shared bonos": "Packs partilhados",
+  "Shared with this patient": "Partilhado com este paciente",
+  "See in Money": "Ver em Dinheiro",
+  "Shared · 1 left": "Partilhado · resta 1",
   "1 visit charged and not paid yet (does not stop the close):": "1 consulta cobrada e ainda por pagar (não impede o fecho):",
   "Type the cash you counted first.": "Introduza primeiro o numerário que contou.",
   "1 visit of today is still unprocessed:": "1 consulta de hoje continua por processar:",

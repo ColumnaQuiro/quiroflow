@@ -86,7 +86,7 @@ function euros(cents: number) {
       <ul class="divide-y divide-line-row2">
         <li v-for="p in debtors.slice(0, 5)" :key="p.id" class="flex items-center gap-2 py-1.5 text-[13px] first:pt-0">
           <span class="min-w-0 flex-1 truncate text-ink-700">{{ patientName(p) }}</span>
-          <span class="shrink-0 font-mono text-[12.5px] text-danger-text">{{ euros(owedCentsFor(p)) }}</span>
+          <span class="shrink-0 tabular-nums text-[12.5px] text-danger-text">{{ euros(owedCentsFor(p)) }}</span>
         </li>
       </ul>
       <!-- "Unpaid bonos", not "outstanding": this counts bono purchases only,

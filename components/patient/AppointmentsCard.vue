@@ -38,7 +38,7 @@ const statusLabel = PATIENT_APPOINTMENT_STATUS
   <section>
     <div class="flex items-center justify-between">
       <h2 class="text-[13px] font-semibold text-ink-700">{{ t('Upcoming appointments', 'Próximas citas') }}</h2>
-      <NuxtLink v-if="settings.bookingEnabled && bookHref" :to="bookHref" class="text-[12.5px] font-medium text-brand-text">
+      <NuxtLink v-if="settings.bookingEnabled && bookHref" :to="bookHref" class="text-[12.5px] font-normal text-brand-text">
         {{ t('+ New', '+ Nueva') }}
       </NuxtLink>
     </div>
@@ -47,7 +47,7 @@ const statusLabel = PATIENT_APPOINTMENT_STATUS
       <div v-if="loading" class="p-4 text-[13px] text-ink-faint">{{ t('Loading…', 'Cargando…') }}</div>
       <ul v-else-if="appointments.length > 0" class="divide-y divide-line">
         <li v-for="appt in appointments" :key="appt.id" class="px-4 py-3">
-          <p class="text-[13.5px] font-medium text-ink-900">{{ formatWhen(appt.starts_at) }}</p>
+          <p class="text-[13.5px] font-normal text-ink-900">{{ formatWhen(appt.starts_at) }}</p>
           <p class="text-[12.5px] text-ink-muted">
             {{ appt.appointment_types?.name ?? t('Appointment', 'Cita') }}
             <template v-if="appt.team_members?.full_name"> &middot; {{ appt.team_members.full_name }}</template>
@@ -58,7 +58,7 @@ const statusLabel = PATIENT_APPOINTMENT_STATUS
               <button
                 v-if="settings.rescheduleEnabled"
                 type="button"
-                class="text-[12.5px] font-medium text-brand-text"
+                class="text-[12.5px] font-normal text-brand-text"
                 :disabled="busyId === appt.id"
                 @click="emit('reschedule', appt.id)"
               >
@@ -67,7 +67,7 @@ const statusLabel = PATIENT_APPOINTMENT_STATUS
               <button
                 v-if="settings.cancelEnabled"
                 type="button"
-                class="text-[12.5px] font-medium text-danger-text"
+                class="text-[12.5px] font-normal text-danger-text"
                 :disabled="busyId === appt.id"
                 @click="cancel(appt, formatWhen(appt.starts_at))"
               >
@@ -86,7 +86,7 @@ const statusLabel = PATIENT_APPOINTMENT_STATUS
     </div>
 
     <div v-if="past.length > 0" class="mt-2">
-      <button type="button" class="text-[12.5px] font-medium text-ink-muted hover:text-ink-700" @click="showPast = !showPast">
+      <button type="button" class="text-[12.5px] font-normal text-ink-muted hover:text-ink-700" @click="showPast = !showPast">
         {{ showPast ? t('Hide past appointments', 'Ocultar citas anteriores') : t('Show past appointments', 'Ver citas anteriores') }}
       </button>
       <ul v-if="showPast" class="mt-2 divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">

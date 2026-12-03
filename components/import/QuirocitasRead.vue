@@ -58,13 +58,13 @@ async function forget() {
     </p>
 
     <div v-else-if="!running" class="flex flex-wrap items-center gap-3">
-      <button type="button" class="rounded-md bg-brand px-4 py-2 text-sm font-medium text-brand-on hover:bg-brand-hover disabled:opacity-50" :disabled="starting" data-cy="qc-read-start" @click="read(false)">
+      <button type="button" class="rounded-md bg-brand px-4 py-2 text-sm font-normal text-brand-on hover:bg-brand-hover disabled:opacity-50" :disabled="starting" data-cy="qc-read-start" @click="read(false)">
         {{ copy ? (copy.state.finished ? t('Read again for changes', 'Volver a leer los cambios') : t('Carry on reading', 'Seguir leyendo')) : t('Read Quirocitas', 'Leer Quirocitas') }}
       </button>
-      <button v-if="copy" type="button" class="text-sm font-medium text-ink-600 hover:underline" :disabled="starting" @click="read(true)">
+      <button v-if="copy" type="button" class="text-sm font-normal text-ink-600 hover:underline" :disabled="starting" @click="read(true)">
         {{ t('Read everything from scratch', 'Leer todo desde cero') }}
       </button>
-      <button v-if="copy" type="button" class="text-sm font-medium text-danger-text hover:underline" @click="forgetting = true">
+      <button v-if="copy" type="button" class="text-sm font-normal text-danger-text hover:underline" @click="forgetting = true">
         {{ t('Delete the copy', 'Borrar la copia') }}
       </button>
     </div>
@@ -75,19 +75,19 @@ async function forget() {
 
     <div v-if="copy && !running" class="rounded-lg border border-line bg-surface p-4" data-cy="qc-read-summary">
       <p class="mb-3 text-[13px] text-ink-muted2">{{ t(`Read ${new Date(copy.readAt).toLocaleString('es-ES')}`, `Leído el ${new Date(copy.readAt).toLocaleString('es-ES')}`) }}</p>
-      <p v-if="!copy.state.finished" class="mb-3 rounded-ctl border border-warning-border bg-warning-bg p-3 text-[13px] font-medium text-warning-text" data-cy="qc-read-unfinished-summary">
+      <p v-if="!copy.state.finished" class="mb-3 rounded-ctl border border-warning-border bg-warning-bg p-3 text-[13px] font-normal text-warning-text" data-cy="qc-read-unfinished-summary">
         <template v-if="copy.state.total">{{ t(`This read has not finished: ${nf.format(copy.state.read)} of ${nf.format(copy.state.total)} patients, cash ledger not yet. Press "Carry on reading" before importing.`, `Esta lectura no ha terminado: ${nf.format(copy.state.read)} de ${nf.format(copy.state.total)} pacientes, y la caja sin leer. Pulsa «Seguir leyendo» antes de importar.`) }}</template>
         <template v-else>{{ t('This read has not finished: the cash ledger is not read yet and some patients may be missing. Press "Carry on reading" before importing.', 'Esta lectura no ha terminado: la caja está sin leer y puede que falten pacientes. Pulsa «Seguir leyendo» antes de importar.') }}</template>
       </p>
       <dl v-if="copy.counts" class="grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-4">
-        <div><dt class="text-ink-muted2">{{ t('Patients', 'Pacientes') }}</dt><dd class="font-medium text-ink-900">{{ nf.format(copy.counts.patients) }}</dd></div>
-        <div><dt class="text-ink-muted2">{{ t('Appointments', 'Citas') }}</dt><dd class="font-medium text-ink-900">{{ nf.format(copy.counts.appointments) }}</dd></div>
-        <div><dt class="text-ink-muted2">{{ t('Visit notes', 'Notas de visita') }}</dt><dd class="font-medium text-ink-900">{{ nf.format(copy.counts.notes) }}</dd></div>
-        <div><dt class="text-ink-muted2">{{ t('Visits with segments', 'Visitas con segmentos') }}</dt><dd class="font-medium text-ink-900">{{ nf.format(copy.counts.segments) }}</dd></div>
-        <div><dt class="text-ink-muted2">Bonos</dt><dd class="font-medium text-ink-900">{{ nf.format(copy.counts.bonos) }}</dd></div>
-        <div><dt class="text-ink-muted2">{{ t('Invoices', 'Facturas') }}</dt><dd class="font-medium text-ink-900">{{ nf.format(copy.counts.invoices) }}</dd></div>
-        <div><dt class="text-ink-muted2">{{ t('Files', 'Archivos') }}</dt><dd class="font-medium text-ink-900">{{ nf.format(copy.counts.files) }}</dd></div>
-        <div><dt class="text-ink-muted2">{{ t('Cash ledger', 'Caja') }}</dt><dd class="font-medium text-ink-900">{{ copy.state.finished ? t(`${copy.months} months, since ${copy.firstMonth}`, `${copy.months} meses, desde ${copy.firstMonth}`) : t('Not read yet', 'Sin leer') }}</dd></div>
+        <div><dt class="text-ink-muted2">{{ t('Patients', 'Pacientes') }}</dt><dd class="font-normal text-ink-900">{{ nf.format(copy.counts.patients) }}</dd></div>
+        <div><dt class="text-ink-muted2">{{ t('Appointments', 'Citas') }}</dt><dd class="font-normal text-ink-900">{{ nf.format(copy.counts.appointments) }}</dd></div>
+        <div><dt class="text-ink-muted2">{{ t('Visit notes', 'Notas de visita') }}</dt><dd class="font-normal text-ink-900">{{ nf.format(copy.counts.notes) }}</dd></div>
+        <div><dt class="text-ink-muted2">{{ t('Visits with segments', 'Visitas con segmentos') }}</dt><dd class="font-normal text-ink-900">{{ nf.format(copy.counts.segments) }}</dd></div>
+        <div><dt class="text-ink-muted2">Bonos</dt><dd class="font-normal text-ink-900">{{ nf.format(copy.counts.bonos) }}</dd></div>
+        <div><dt class="text-ink-muted2">{{ t('Invoices', 'Facturas') }}</dt><dd class="font-normal text-ink-900">{{ nf.format(copy.counts.invoices) }}</dd></div>
+        <div><dt class="text-ink-muted2">{{ t('Files', 'Archivos') }}</dt><dd class="font-normal text-ink-900">{{ nf.format(copy.counts.files) }}</dd></div>
+        <div><dt class="text-ink-muted2">{{ t('Cash ledger', 'Caja') }}</dt><dd class="font-normal text-ink-900">{{ copy.state.finished ? t(`${copy.months} months, since ${copy.firstMonth}`, `${copy.months} meses, desde ${copy.firstMonth}`) : t('Not read yet', 'Sin leer') }}</dd></div>
       </dl>
       <p v-if="copy.failed" class="mt-3 text-[13px] text-warning-text">{{ t(`${copy.failed} patients could not be read. Carry on reading to retry them.`, `${copy.failed} pacientes no se pudieron leer. Sigue leyendo para reintentarlo.`) }}</p>
       <p v-if="copy.state.finished && !copy.mismatched.length" class="mt-3 text-[13px] text-success-text" data-cy="qc-ledger-reconciled">

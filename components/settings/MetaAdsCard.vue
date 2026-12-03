@@ -185,14 +185,14 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
     <div class="flex flex-wrap items-start gap-4 px-[18px] pb-3.5 pt-4">
       <div class="min-w-[240px] flex-1">
         <div class="flex flex-wrap items-center gap-2">
-          <h2 id="h-meta-ads" class="text-[16px] font-bold text-ink-900">{{ t('Meta Ads spend', 'Gasto en Meta Ads') }}</h2>
+          <h2 id="h-meta-ads" class="text-[16px] font-semibold text-ink-900">{{ t('Meta Ads spend', 'Gasto en Meta Ads') }}</h2>
           <template v-if="!loading">
             <UiPill v-if="connected && !status?.error && !wrongCurrency" tone="success" dot data-cy="meta-ads-status">{{ t('Connected', 'Conectado') }}</UiPill>
             <UiPill v-else-if="connected" tone="warning" dot data-cy="meta-ads-status">{{ t('Needs attention', 'Requiere atención') }}</UiPill>
             <UiPill v-else tone="neutral" data-cy="meta-ads-status">{{ t('Not connected', 'Sin conectar') }}</UiPill>
           </template>
         </div>
-        <p v-if="connected" class="mt-1 text-[14px] font-semibold text-ink-900" data-cy="meta-ads-account">
+        <p v-if="connected" class="mt-1 text-[14px] font-normal text-ink-900" data-cy="meta-ads-account">
           {{ label }}<span v-if="status?.currency" class="ml-1 font-normal text-ink-muted2">· {{ status.currency }}</span>
         </p>
         <p v-if="connected && renewBy" class="mt-0.5 text-[12.5px]" :class="renewSoon ? 'font-semibold text-warning-text' : 'text-ink-muted2'" data-cy="meta-ads-renew">
@@ -224,25 +224,25 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
     <p v-if="wrongCurrency" class="border-t border-line-row px-[18px] py-2.5 text-[13px] leading-snug text-warning-text" data-cy="meta-ads-currency">
       {{ t(`This ad account bills in ${status?.currency}. QuiroFlow records spend in euros, so its spend has to be entered by hand on the Growth dashboard for now.`, `Esta cuenta publicitaria factura en ${status?.currency}. QuiroFlow registra el gasto en euros, así que de momento hay que introducirlo a mano en el panel de Crecimiento.`) }}
     </p>
-    <p v-if="connectError || status?.error" role="alert" class="border-t border-line-row px-[18px] py-2.5 text-[13px] font-semibold text-danger-text" data-cy="meta-ads-error">
+    <p v-if="connectError || status?.error" role="alert" class="border-t border-line-row px-[18px] py-2.5 text-[13px] font-normal text-danger-text" data-cy="meta-ads-error">
       {{ connectError || t(`Meta did not accept the stored token: ${status?.error}. Reconnect to fix it.`, `Meta no ha aceptado el token guardado: ${status?.error}. Vuelve a conectar para arreglarlo.`) }}
     </p>
 
     <details v-if="!loading && showManual" :open="!meta.available.value" class="group border-t border-line" data-cy="meta-ads-manual">
-      <summary class="flex min-h-[48px] cursor-pointer list-none items-center gap-2 px-[18px] text-[13.5px] font-semibold text-ink-500 hover:bg-surface-subtle">
+      <summary class="flex min-h-[48px] cursor-pointer list-none items-center gap-2 px-[18px] text-[13.5px] font-normal text-ink-500 hover:bg-surface-subtle">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="transition-transform group-open:rotate-90"><path d="M9 6l6 6-6 6" /></svg>
         {{ t('Use a token of your own instead', 'Usar un token propio') }}
       </summary>
       <div class="flex flex-wrap items-center gap-4 border-t border-line-row px-[18px] py-3">
         <div class="flex min-w-[220px] flex-1 flex-col gap-0.5">
-          <label for="ads-id" class="text-[14.5px] font-bold text-ink-900">{{ t('Ad account ID', 'ID de la cuenta publicitaria') }}</label>
+          <label for="ads-id" class="text-[14.5px] font-semibold text-ink-900">{{ t('Ad account ID', 'ID de la cuenta publicitaria') }}</label>
           <span class="text-[13px] text-ink-500">{{ t('With or without act_. Euro accounts only for now.', 'Con o sin act_. De momento solo cuentas en euros.') }}</span>
         </div>
-        <input id="ads-id" v-model="manualId" type="text" placeholder="act_1234567890" data-test="meta-ads-account-id" :class="[inputClass, 'w-full font-mono text-[13px] sm:w-[300px]']" />
+        <input id="ads-id" v-model="manualId" type="text" placeholder="act_1234567890" data-test="meta-ads-account-id" :class="[inputClass, 'w-full tabular-nums text-[13px] sm:w-[300px]']" />
       </div>
       <div class="flex flex-wrap items-center gap-4 border-t border-line-row px-[18px] py-3">
         <div class="flex min-w-[220px] flex-1 flex-col gap-0.5">
-          <label for="ads-token" class="text-[14.5px] font-bold text-ink-900">{{ t('Read token', 'Token de lectura') }}</label>
+          <label for="ads-token" class="text-[14.5px] font-semibold text-ink-900">{{ t('Read token', 'Token de lectura') }}</label>
           <span class="text-[13px] text-ink-500">{{ t('A long-lived token with ads_read for that account.', 'Un token de larga duración con ads_read para esa cuenta.') }}</span>
         </div>
         <input id="ads-token" v-model="manualToken" type="password" autocomplete="off" :placeholder="status?.hasToken ? '••••••••••••••••••••' : 'EAA…'" data-test="meta-ads-token" :class="[inputClass, 'w-full sm:w-[300px]']" />

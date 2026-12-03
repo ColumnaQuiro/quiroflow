@@ -22,7 +22,7 @@ const fromApp = computed(() => route.query.app === '1')
       :tone="afterBooking || success ? 'success' : 'neutral'"
       :title="afterBooking ? t('Your booking is confirmed', 'Su cita está reservada') : success ? t('Card saved', 'Tarjeta guardada') : t('Card not saved', 'Tarjeta no guardada')"
     >
-      <p v-if="afterBooking" class="font-medium text-ink-900">{{ success ? t('Card saved', 'Tarjeta guardada') : t('Card not saved', 'Tarjeta no guardada') }}</p>
+      <p v-if="afterBooking" class="font-normal text-ink-900">{{ success ? t('Card saved', 'Tarjeta guardada') : t('Card not saved', 'Tarjeta no guardada') }}</p>
       <p :class="{ 'mt-1': afterBooking }">
         <template v-if="success && fromApp">{{ t('Thanks -- your card has been saved. Go back to the app to use it.', 'Gracias, tu tarjeta ha quedado guardada. Vuelve a la app para usarla.') }}</template>
         <template v-else-if="success">{{ t('Thanks -- your card has been saved. You can close this window now.', 'Gracias, su tarjeta ha quedado guardada. Ya puede cerrar esta ventana.') }}</template>

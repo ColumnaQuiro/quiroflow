@@ -128,24 +128,24 @@ async function save() {
       <p class="text-[17px] font-semibold text-ink-900">{{ t('New patient', 'Paciente nuevo') }}</p>
 
       <div class="grid grid-cols-2 gap-2">
-        <label class="flex flex-col gap-1 text-[12.5px] font-medium text-ink-muted">
+        <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
           {{ t('First name', 'Nombre') }}
           <input v-model="firstName" required autocomplete="off" autocapitalize="words" class="h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] text-ink-900 focus:border-brand focus:outline-none" data-cy="new-patient-first" />
         </label>
-        <label class="flex flex-col gap-1 text-[12.5px] font-medium text-ink-muted">
+        <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
           {{ t('Last name', 'Apellidos') }}
           <input v-model="lastName" autocomplete="off" autocapitalize="words" class="h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] text-ink-900 focus:border-brand focus:outline-none" data-cy="new-patient-last" />
         </label>
       </div>
-      <label class="flex flex-col gap-1 text-[12.5px] font-medium text-ink-muted">
+      <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
         {{ t('Phone', 'Teléfono') }}
         <input v-model="phone" type="tel" inputmode="tel" autocomplete="off" :placeholder="phoneCountry === 'ES' ? '612 345 678' : ''" class="h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] text-ink-900 focus:border-brand focus:outline-none" data-cy="new-patient-phone" />
       </label>
-      <label v-if="visible('email')" class="flex flex-col gap-1 text-[12.5px] font-medium text-ink-muted">
+      <label v-if="visible('email')" class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
         {{ t('Email', 'Correo electrónico') }}
         <input v-model="email" type="email" inputmode="email" autocomplete="off" autocapitalize="off" :required="required('email')" class="h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] text-ink-900 focus:border-brand focus:outline-none" />
       </label>
-      <label v-if="visible('date_of_birth')" class="flex flex-col gap-1 text-[12.5px] font-medium text-ink-muted">
+      <label v-if="visible('date_of_birth')" class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
         {{ t('Date of birth', 'Fecha de nacimiento') }}
         <input v-model="dateOfBirth" type="date" :required="required('date_of_birth')" class="h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] text-ink-900 focus:border-brand focus:outline-none" />
       </label>

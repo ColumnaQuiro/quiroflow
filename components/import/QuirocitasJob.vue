@@ -108,7 +108,7 @@ watch(() => props.job.id, () => { stopping.value = false })
       <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-ink-muted2">
         <span data-cy="qc-job-now">{{ now }}</span>
         <span v-if="job.steps.length > 1" class="text-ink-faint">{{ t(`Step ${job.step_index + 1} of ${job.steps.length}`, `Paso ${job.step_index + 1} de ${job.steps.length}`) }}</span>
-        <button type="button" class="font-medium text-ink-700 hover:underline disabled:opacity-50" :disabled="stopping || job.cancel_requested" data-cy="qc-job-stop" @click="cancel">
+        <button type="button" class="font-normal text-ink-700 hover:underline disabled:opacity-50" :disabled="stopping || job.cancel_requested" data-cy="qc-job-stop" @click="cancel">
           {{ stopping || job.cancel_requested ? t('Stopping…', 'Parando…') : t('Stop', 'Parar') }}
         </button>
       </div>
@@ -117,7 +117,7 @@ watch(() => props.job.id, () => { stopping.value = false })
       <p v-if="progress.lastError" class="text-[12.5px] text-warning-text">{{ t(`Retrying after a problem: ${progress.lastError}`, `Reintentando tras un problema: ${progress.lastError}`) }}</p>
     </template>
 
-    <p v-else class="text-sm font-medium" :class="job.status === 'done' ? 'text-success-text' : 'text-warning-text'" data-cy="qc-job-ended">{{ ended }}</p>
+    <p v-else class="text-sm font-normal" :class="job.status === 'done' ? 'text-success-text' : 'text-warning-text'" data-cy="qc-job-ended">{{ ended }}</p>
     <p v-if="job.status === 'failed' && job.error" class="text-[13px] text-danger-text">{{ job.error }}</p>
 
     <ul v-if="job.steps.length > 1 || results.length" class="space-y-1.5 text-[13px]">

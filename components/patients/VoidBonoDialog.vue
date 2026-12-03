@@ -135,7 +135,7 @@ async function confirm() {
         </p>
 
         <fieldset v-else-if="plan.paymentCount > 0" data-cy="void-bono-payments" class="flex flex-col gap-1.5">
-          <legend class="mb-1 font-semibold text-ink-900">
+          <legend class="mb-1 font-normal text-ink-900">
             {{
               plan.paymentCount === 1
                 ? t(`1 payment of ${money(plan.paymentCents)} was made for this bono. Where does it go?`, `Se ha hecho 1 pago de ${money(plan.paymentCents)} por este bono. ¿Qué hacemos con él?`)
@@ -174,7 +174,7 @@ async function confirm() {
         </fieldset>
 
         <fieldset v-if="plan.sessionCount > 0" data-cy="void-bono-sessions" class="flex flex-col gap-1.5">
-          <legend class="mb-1 font-semibold text-ink-900">
+          <legend class="mb-1 font-normal text-ink-900">
             {{
               plan.sessionCount === 1
                 ? t('1 session was used from this bono. What happens to it?', 'Se ha usado 1 sesión de este bono. ¿Qué hacemos con ella?')

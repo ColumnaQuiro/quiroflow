@@ -493,13 +493,13 @@ async function submitBooking() {
 
     <div v-else-if="phase === 'select'" class="space-y-4">
       <fieldset v-if="family.hasFamily.value" data-cy="book-for-whom">
-        <legend class="block text-[12.5px] font-medium text-ink-700">{{ t('Who is it for?', '¿Para quién es la cita?') }}</legend>
+        <legend class="block text-[12.5px] font-normal text-ink-700">{{ t('Who is it for?', '¿Para quién es la cita?') }}</legend>
         <div class="mt-1.5 flex flex-wrap gap-2">
           <button
             v-for="p in family.people.value"
             :key="p.patientId"
             type="button"
-            class="h-10 rounded-pill px-4 text-[13.5px] font-medium"
+            class="h-10 rounded-ctl px-4 text-[13.5px] font-normal"
             :class="family.active.value?.patientId === p.patientId ? 'border-[1.5px] border-brand bg-brand-tint text-brand-text' : 'border border-line-control bg-surface text-ink-700'"
             :aria-pressed="family.active.value?.patientId === p.patientId"
             :data-cy="`book-for-${p.firstName}`"
@@ -510,14 +510,14 @@ async function submitBooking() {
         </div>
       </fieldset>
       <div v-if="info!.clinics.length > 1">
-        <label class="block text-[12.5px] font-medium text-ink-700">{{ t('Clinic', 'Clínica') }}</label>
+        <label class="block text-[12.5px] font-normal text-ink-700">{{ t('Clinic', 'Clínica') }}</label>
         <select v-model="clinicId" class="mt-1 w-full rounded-ctl border border-line-control px-3 py-2 text-[13.5px]" @change="onClinicChange">
           <option v-for="c in info!.clinics" :key="c.id" :value="c.id">{{ c.name }}</option>
         </select>
       </div>
 
       <div>
-        <label class="block text-[12.5px] font-medium text-ink-700">{{ t('Appointment type', 'Tipo de cita') }}</label>
+        <label class="block text-[12.5px] font-normal text-ink-700">{{ t('Appointment type', 'Tipo de cita') }}</label>
         <select v-if="info!.appointment_types.length > 0" v-model="appointmentTypeId" class="mt-1 w-full rounded-ctl border border-line-control px-3 py-2 text-[13.5px]">
           <option v-for="type in info!.appointment_types" :key="type.id" :value="type.id">{{ type.name }} ({{ type.duration_minutes }} min)</option>
         </select>
@@ -540,7 +540,7 @@ async function submitBooking() {
         <p class="mt-1">
           <template v-if="webBookingUrl">
             {{ t('Book them on the', 'Resérvalas en la') }}
-            <a :href="webBookingUrl" target="_blank" rel="noopener" class="font-medium text-brand-text">{{ t("clinic's booking page", 'página de reservas de la clínica') }}</a>
+            <a :href="webBookingUrl" target="_blank" rel="noopener" class="font-normal text-brand-text">{{ t("clinic's booking page", 'página de reservas de la clínica') }}</a>
             {{ t('or contact the clinic.', 'o contacta con la clínica.') }}
           </template>
           <template v-else>{{ t('Contact the clinic to book them.', 'Contacta con la clínica para reservarlas.') }}</template>
@@ -550,7 +550,7 @@ async function submitBooking() {
       <!-- As on the web page: a type the clinic assigns the practitioner for
            offers no choice. -->
       <div v-if="!bypassPractitioner">
-        <label class="block text-[12.5px] font-medium text-ink-700">{{ t('Practitioner', 'Profesional') }}</label>
+        <label class="block text-[12.5px] font-normal text-ink-700">{{ t('Practitioner', 'Profesional') }}</label>
         <select v-model="teamMemberId" class="mt-1 w-full rounded-ctl border border-line-control px-3 py-2 text-[13.5px]">
           <option v-for="m in availablePractitioners" :key="m.id" :value="m.id">{{ m.full_name }}</option>
         </select>
@@ -594,7 +594,7 @@ async function submitBooking() {
         <div v-if="slotsLoading" class="text-[13px] text-ink-faint">{{ t('Loading times…', 'Cargando horas…') }}</div>
         <p v-else-if="slotsError" class="text-[13px] text-danger-text" data-cy="book-slots-error">
           {{ t('Could not load the times.', 'No se han podido cargar las horas.') }}
-          <button type="button" class="ml-1 font-semibold underline" @click="selectDate({ date: selectedDate, bookable: true })">{{ t('Try again', 'Reintentar') }}</button>
+          <button type="button" class="ml-1 font-normal underline" @click="selectDate({ date: selectedDate, bookable: true })">{{ t('Try again', 'Reintentar') }}</button>
         </p>
         <div v-else-if="daySlots.length === 0" class="text-[13px] text-ink-faint">{{ t('No times available this day.', 'No hay horas disponibles este día.') }}</div>
         <div v-else class="grid grid-cols-3 gap-2">
@@ -613,7 +613,7 @@ async function submitBooking() {
 
     <div v-else-if="phase === 'confirm'" class="space-y-4">
       <div class="rounded-card border border-line bg-surface shadow-card p-4">
-        <p class="text-[13.5px] font-medium text-ink-900">{{ typeName }}</p>
+        <p class="text-[13.5px] font-normal text-ink-900">{{ typeName }}</p>
         <p v-if="practitionerName" class="mt-1 text-[12.5px] text-ink-muted">{{ t('with', 'con') }} {{ practitionerName }}</p>
         <p class="mt-1 text-[12.5px] text-ink-muted first-letter:uppercase">{{ selectedSlot?.toLocaleString(locale, { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: clinicTimeZone }) }}</p>
         <p v-if="appointmentType && !rescheduleTarget" class="mt-1 text-[12.5px] text-ink-muted">{{ formatPrice(effectivePrice) }}</p>
@@ -621,7 +621,7 @@ async function submitBooking() {
       <!-- The reschedule RPC moves the existing appointment and takes no
            note, so asking for one here would quietly discard it. -->
       <div v-if="!rescheduleId">
-        <label class="block text-[12.5px] font-medium text-ink-700">{{ t('Note (optional)', 'Nota (opcional)') }}</label>
+        <label class="block text-[12.5px] font-normal text-ink-700">{{ t('Note (optional)', 'Nota (opcional)') }}</label>
         <textarea v-model="note" rows="3" class="mt-1 w-full rounded-ctl border border-line-control px-3 py-2 text-[13.5px]" />
       </div>
       <p v-else class="text-[12.5px] text-ink-muted">{{ t('This will move your existing appointment to the time above.', 'Tu cita actual se moverá a la hora de arriba.') }}</p>
@@ -631,10 +631,10 @@ async function submitBooking() {
     </div>
 
     <div v-else-if="phase === 'success'" class="flex flex-1 flex-col items-center justify-center gap-3 text-center">
-      <p class="text-[15px] font-semibold text-ink-900">{{ rescheduleId ? t('Appointment changed', 'Cita cambiada') : t('Appointment booked', 'Cita reservada') }}</p>
+      <p class="text-[15px] font-normal text-ink-900">{{ rescheduleId ? t('Appointment changed', 'Cita cambiada') : t('Appointment booked', 'Cita reservada') }}</p>
       <p v-if="family.actingForOther.value" class="text-[13px] text-ink-700">{{ t(`For ${family.active.value?.firstName}`, `Para ${family.active.value?.firstName}`) }}</p>
       <p class="text-[13px] text-ink-muted first-letter:uppercase">{{ confirmation && new Date(confirmation.starts_at).toLocaleString(locale, { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: clinicTimeZone }) }}</p>
-      <NuxtLink to="/" class="mt-2 text-[13px] font-medium text-brand-text">{{ t('Back to home', 'Volver al inicio') }}</NuxtLink>
+      <NuxtLink to="/" class="mt-2 text-[13px] font-normal text-brand-text">{{ t('Back to home', 'Volver al inicio') }}</NuxtLink>
     </div>
     </div>
   </div>

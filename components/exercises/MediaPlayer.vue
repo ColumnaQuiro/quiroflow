@@ -81,7 +81,7 @@ function fullscreen() {
       />
       <div v-else class="flex aspect-video w-full flex-col items-center justify-center gap-2 rounded-ctl bg-surface-subtle p-4 text-center text-[13px] text-ink-muted" data-cy="exercise-media-unplayable">
         <p class="max-w-[340px]">{{ t("This browser can't play this video. Videos filmed on an iPhone play in Safari and in the app.", 'Este navegador no puede reproducir este vídeo. Los grabados con un iPhone se ven en Safari y en la app.') }}</p>
-        <a :href="src" target="_blank" rel="noopener" class="font-medium text-brand-text">{{ t('Download the video', 'Descargar el vídeo') }}</a>
+        <a :href="src" target="_blank" rel="noopener" class="font-normal text-brand-text">{{ t('Download the video', 'Descargar el vídeo') }}</a>
       </div>
     </template>
     <img v-else-if="source.kind === 'image'" :src="src" :alt="label" class="max-h-[60vh] w-full rounded-ctl bg-surface-subtle object-contain" data-cy="exercise-media-image" />
@@ -99,11 +99,11 @@ function fullscreen() {
     </div>
 
     <div v-if="src && !unplayable && (canFullscreen || source.kind === 'embed')" class="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12.5px]">
-      <button v-if="canFullscreen" type="button" class="inline-flex items-center gap-1.5 font-medium text-brand-text" data-cy="exercise-media-fullscreen" @click="fullscreen">
+      <button v-if="canFullscreen" type="button" class="inline-flex items-center gap-1.5 font-normal text-brand-text" data-cy="exercise-media-fullscreen" @click="fullscreen">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3" /></svg>
         {{ t('Full screen', 'Pantalla completa') }}
       </button>
-      <a v-if="source.kind === 'embed'" :href="source.link" target="_blank" rel="noopener" class="font-medium text-ink-muted hover:text-ink-700">{{ t('Open the link', 'Abrir el enlace') }}</a>
+      <a v-if="source.kind === 'embed'" :href="source.link" target="_blank" rel="noopener" class="font-normal text-ink-muted hover:text-ink-700">{{ t('Open the link', 'Abrir el enlace') }}</a>
     </div>
   </div>
 </template>

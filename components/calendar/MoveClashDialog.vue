@@ -29,8 +29,8 @@ function line(c: MoveClash) {
       <p>{{ t('The new time falls in:', 'La nueva hora cae en:') }}</p>
       <ul class="flex flex-col gap-1.5 rounded-ctl border border-warning-border bg-warning-bg px-3 py-2.5 text-[13px]">
         <li v-for="(c, i) in clashes" :key="i" class="flex items-baseline justify-between gap-3" data-cy="move-clash-item">
-          <span class="font-semibold text-warning-text">{{ line(c).what }}</span>
-          <span class="shrink-0 font-mono text-ink-700">{{ line(c).when }}</span>
+          <span class="font-normal text-warning-text">{{ line(c).what }}</span>
+          <span class="shrink-0 tabular-nums text-ink-700">{{ line(c).when }}</span>
         </li>
       </ul>
       <p>{{ t('Moving it anyway keeps the visit inside the blocked time. The block is not changed.', 'Si la mueves igualmente, la cita queda dentro del bloqueo. El bloqueo no se cambia.') }}</p>

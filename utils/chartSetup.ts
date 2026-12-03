@@ -54,7 +54,7 @@ function applyTheme() {
 }
 
 if (typeof document !== 'undefined') {
-  ChartJS.defaults.font.family = "'Instrument Sans', 'Instrument Sans Fallback', ui-sans-serif, system-ui, sans-serif"
+  ChartJS.defaults.font.family = "'Inter', 'Inter Fallback', ui-sans-serif, system-ui, sans-serif"
   ChartJS.defaults.font.size = 11
   applyTheme()
   new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })

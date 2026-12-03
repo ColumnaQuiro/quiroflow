@@ -346,7 +346,7 @@ const HEADER_CHOICES: { kind: TemplateHeaderKind; en: string; es: string }[] = [
     >
       <div class="flex items-start gap-3 border-b border-line-row px-6 pb-4 pt-5">
         <div class="flex-1">
-          <h2 :id="titleId" class="text-[18px] font-bold text-ink-900">{{ editing ? t('Edit WhatsApp template', 'Editar plantilla de WhatsApp') : t('New WhatsApp template', 'Nueva plantilla de WhatsApp') }}</h2>
+          <h2 :id="titleId" class="text-[18px] font-semibold text-ink-900">{{ editing ? t('Edit WhatsApp template', 'Editar plantilla de WhatsApp') : t('New WhatsApp template', 'Nueva plantilla de WhatsApp') }}</h2>
           <p class="mt-1 text-[13px] leading-snug text-ink-muted">
             <template v-if="categoryLocked">{{ t(APPROVED_EDIT_LIMIT.en, APPROVED_EDIT_LIMIT.es) }}</template>
             <template v-else-if="editing">{{ t('Meta reviews the change before it can be sent. It usually takes a few minutes, sometimes up to 24 hours.', 'Meta revisa el cambio antes de que se pueda enviar. Suele tardar unos minutos, a veces hasta 24 horas.') }}</template>
@@ -361,7 +361,7 @@ const HEADER_CHOICES: { kind: TemplateHeaderKind; en: string; es: string }[] = [
           <!-- An edit cannot rename it or change its language at Meta, so they are shown, not offered. -->
           <div v-if="editing" class="flex flex-col gap-1" data-cy="template-fixed">
             <span :class="SECTION">{{ t('Template', 'Plantilla') }}</span>
-            <span class="text-[14px] text-ink-900"><span class="font-mono" data-cy="template-name">{{ name }}</span> <span class="text-ink-muted">· {{ language }}</span></span>
+            <span class="text-[14px] text-ink-900"><span class="tabular-nums" data-cy="template-name">{{ name }}</span> <span class="text-ink-muted">· {{ language }}</span></span>
             <span :class="HINT">{{ t('Meta does not let a template change its name or language. For another language, create it again.', 'Meta no deja cambiar el nombre ni el idioma de una plantilla. Para otro idioma, créala de nuevo.') }}</span>
             <div v-if="usesDuringReview.length" class="mt-2 flex flex-col gap-1 rounded-ctl bg-warning-bg px-3 py-2.5 text-[13px] leading-snug text-warning-text" data-cy="template-edit-uses">
               <strong>{{ t('Until Meta approves the change, these messages may not be sent:', 'Hasta que Meta apruebe el cambio, puede que estos mensajes no se envíen:') }}</strong>
@@ -372,7 +372,7 @@ const HEADER_CHOICES: { kind: TemplateHeaderKind; en: string; es: string }[] = [
           <label v-else :class="LABEL">
             {{ t('Name', 'Nombre') }}
             <input v-model="title" :class="FIELD" :placeholder="t('Post-adjustment guide', 'Guía después del ajuste')" data-cy="template-title" />
-            <span v-if="name" :class="HINT">{{ t('Saved at Meta as', 'Se guarda en Meta como') }} <span class="font-mono text-ink-700" data-cy="template-name">{{ name }}</span></span>
+            <span v-if="name" :class="HINT">{{ t('Saved at Meta as', 'Se guarda en Meta como') }} <span class="tabular-nums text-ink-700" data-cy="template-name">{{ name }}</span></span>
           </label>
 
           <div class="grid grid-cols-1 gap-4" :class="editing ? '' : 'sm:grid-cols-2'">
@@ -484,7 +484,7 @@ const HEADER_CHOICES: { kind: TemplateHeaderKind; en: string; es: string }[] = [
           <div v-if="needed > 0" class="flex flex-col gap-2">
             <span :class="SECTION">{{ t('Examples for Meta', 'Ejemplos para Meta') }}</span>
             <div v-for="(_, i) in examples" :key="i" class="flex items-center gap-2" :data-cy="`template-example-${i + 1}`">
-              <span class="w-10 shrink-0 font-mono text-[12px] text-ink-muted" v-text="slot(i + 1)" />
+              <span class="w-10 shrink-0 tabular-nums text-[12px] text-ink-muted" v-text="slot(i + 1)" />
               <input v-model="examples[i]" :class="FIELD" :aria-label="t(`Example for variable ${i + 1}`, `Ejemplo para la variable ${i + 1}`)" />
             </div>
           </div>
@@ -515,7 +515,7 @@ const HEADER_CHOICES: { kind: TemplateHeaderKind; en: string; es: string }[] = [
               :data-kind="b.kind"
             >
               <div class="flex items-center gap-2">
-                <span class="text-[12.5px] font-semibold text-ink-700"><span aria-hidden="true">{{ kindOf(b.kind).icon }}</span> {{ kindLabel(b.kind) }}</span>
+                <span class="text-[12.5px] font-normal text-ink-700"><span aria-hidden="true">{{ kindOf(b.kind).icon }}</span> {{ kindLabel(b.kind) }}</span>
                 <div class="ml-auto flex items-center gap-0.5">
                   <button type="button" :class="ICON_BTN" :disabled="i === 0" :aria-label="t('Move up', 'Subir')" @click="moveButton(i, -1)">↑</button>
                   <button type="button" :class="ICON_BTN" :disabled="i === buttons.length - 1" :aria-label="t('Move down', 'Bajar')" @click="moveButton(i, 1)">↓</button>
@@ -604,7 +604,7 @@ const HEADER_CHOICES: { kind: TemplateHeaderKind; en: string; es: string }[] = [
                 v-for="k in BUTTON_KINDS"
                 :key="k.kind"
                 type="button"
-                class="rounded-ctl border border-line-control bg-surface px-2.5 py-1.5 text-[12.5px] font-semibold text-ink-700 hover:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-40 touch:min-h-11"
+                class="rounded-ctl border border-line-control bg-surface px-2.5 py-1.5 text-[12.5px] font-normal text-ink-700 hover:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-40 touch:min-h-11"
                 :disabled="!canAdd(k.kind)"
                 :data-cy="`template-add-button-${k.kind}`"
                 @click="addButton(k.kind)"
@@ -621,30 +621,30 @@ const HEADER_CHOICES: { kind: TemplateHeaderKind; en: string; es: string }[] = [
             <span :class="SECTION" class="mb-1">{{ t('Preview', 'Vista previa') }}</span>
             <div class="flex flex-col gap-1.5 rounded-card rounded-tl-[3px] border border-success-border bg-success-bg p-2 text-[13px] leading-relaxed text-ink-900" data-cy="template-preview">
               <div v-if="isMediaHeader(header)" class="flex items-center gap-2 rounded-ctl bg-surface px-2.5 py-2 text-[12.5px] text-ink-700" data-cy="template-preview-header">
-                <span class="rounded-ctlSm bg-chip-bg px-1.5 py-0.5 text-[11px] font-bold text-ink-500">{{ fileLabel }}</span>
+                <span class="rounded-ctlSm bg-chip-bg px-1.5 py-0.5 text-[11px] font-semibold text-ink-500">{{ fileLabel }}</span>
                 <span class="min-w-0 truncate">{{ file?.name ?? keptFile?.filename ?? t('Your file', 'Tu archivo') }}</span>
               </div>
               <div v-else-if="header === 'location'" class="flex flex-col overflow-hidden rounded-ctl bg-surface text-[12.5px]" data-cy="template-preview-header">
                 <div class="flex h-20 items-center justify-center bg-chip-bg text-[22px]" aria-hidden="true">📍</div>
                 <div class="px-2.5 py-1.5">
-                  <p class="font-semibold text-ink-900">{{ location.name.trim() || t('Place name', 'Nombre del sitio') }}</p>
+                  <p class="font-normal text-ink-900">{{ location.name.trim() || t('Place name', 'Nombre del sitio') }}</p>
                   <p class="text-ink-muted">{{ location.address.trim() }}</p>
                 </div>
               </div>
-              <p v-else-if="header === 'text'" class="px-1 font-bold" :class="headerText.trim() ? '' : 'text-ink-faint'" data-cy="template-preview-header">{{ previewHeading || t('Heading', 'Título') }}</p>
+              <p v-else-if="header === 'text'" class="px-1 font-semibold" :class="headerText.trim() ? '' : 'text-ink-faint'" data-cy="template-preview-header">{{ previewHeading || t('Heading', 'Título') }}</p>
               <SettingsWhatsAppFormattedText :text="previewBody" class="px-1" :class="body.trim() ? '' : 'text-ink-faint'" data-cy="template-preview-body" />
               <p v-if="footer.trim()" class="px-1 text-[12px] text-ink-muted">{{ footer.trim() }}</p>
             </div>
             <div
               v-for="b in previewButtons"
               :key="b.id"
-              class="flex items-center justify-center gap-1.5 rounded-card border border-success-border bg-success-bg px-2 py-2 text-[13px] font-semibold text-brand-text"
+              class="flex items-center justify-center gap-1.5 rounded-card border border-success-border bg-success-bg px-2 py-2 text-[13px] font-normal text-brand-text"
               data-cy="template-preview-button"
             >
               <span aria-hidden="true">{{ kindOf(b.kind).icon }}</span>{{ previewButtonText(b) }}
             </div>
             <template v-if="buttons.length > 3">
-              <div class="flex items-center justify-center gap-1.5 rounded-card border border-success-border bg-success-bg px-2 py-2 text-[13px] font-semibold text-brand-text" data-cy="template-preview-all-options">
+              <div class="flex items-center justify-center gap-1.5 rounded-card border border-success-border bg-success-bg px-2 py-2 text-[13px] font-normal text-brand-text" data-cy="template-preview-all-options">
                 <span aria-hidden="true">☰</span>{{ t('See all options', 'Ver todas las opciones') }}
               </div>
               <span :class="HINT">{{ t('With more than three buttons, WhatsApp shows two and puts the rest behind “See all options”.', 'Con más de tres botones, WhatsApp muestra dos y el resto en «Ver todas las opciones».') }}</span>
@@ -662,7 +662,7 @@ const HEADER_CHOICES: { kind: TemplateHeaderKind; en: string; es: string }[] = [
         <ul v-if="attempted && problems.length" class="flex flex-col gap-1 rounded-ctl border border-warning-border bg-warning-bg px-3 py-2 text-[12.5px] leading-snug text-warning-text" data-cy="template-problems">
           <li v-for="p in problems" :key="p.en">{{ t(p.en, p.es) }}</li>
         </ul>
-        <p v-if="error" class="text-[13px] font-semibold text-danger-text" data-cy="template-error">{{ error }}</p>
+        <p v-if="error" class="text-[13px] font-normal text-danger-text" data-cy="template-error">{{ error }}</p>
         <div class="flex flex-wrap justify-end gap-2">
           <UiBtn @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</UiBtn>
           <UiBtn variant="primary" :disabled="busy" data-cy="template-submit" @click="submit">{{ busy ? t('Sending to Meta…', 'Enviando a Meta…') : editing ? t('Send the change to Meta', 'Enviar el cambio a Meta') : t('Send to Meta for review', 'Enviar a Meta para revisión') }}</UiBtn>

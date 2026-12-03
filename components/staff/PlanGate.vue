@@ -13,7 +13,7 @@ const t = useT()
     data-cy="staff-plan-gate"
   >
     <template #actions>
-      <NuxtLink to="/subscription" class="inline-flex h-9 items-center rounded-ctl bg-brand px-3.5 text-[13px] font-semibold text-brand-on hover:bg-brand-hover touch:h-11" data-cy="staff-plan-gate-upgrade">{{ t('See plans', 'Ver planes') }}</NuxtLink>
+      <NuxtLink to="/subscription" class="inline-flex h-9 items-center rounded-ctl bg-brand px-3.5 text-[13px] font-normal text-brand-on hover:bg-brand-hover touch:h-11" data-cy="staff-plan-gate-upgrade">{{ t('See plans', 'Ver planes') }}</NuxtLink>
     </template>
   </UiEmptyState>
 </template>

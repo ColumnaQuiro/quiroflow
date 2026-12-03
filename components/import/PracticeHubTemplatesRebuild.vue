@@ -61,7 +61,7 @@ async function rebuildTemplates() {
 
 <template>
   <div class="rounded-card border border-line bg-surface p-4" data-cy="ph-templates">
-    <p class="text-[13px] font-medium text-ink-900">{{ t('Form and note templates', 'Plantillas de formulario y de nota') }}</p>
+    <p class="text-[13px] font-normal text-ink-900">{{ t('Form and note templates', 'Plantillas de formulario y de nota') }}</p>
     <p class="mt-1 text-[12.5px] text-ink-700">
       {{ t('Rebuilds the templates imported from PracticeHub exactly as its form editor has them: a signature where the form had one, the image to draw on, every option of every question and what was required. Practitioner forms become note templates. It replaces the questions of those templates, so changes made to them in QuiroFlow since are lost. Forms patients already filled in are not touched.', 'Rehace las plantillas importadas de PracticeHub tal como están en su editor de formularios: una firma donde el formulario la tenía, la imagen para dibujar, todas las opciones de cada pregunta y lo que era obligatorio. Los formularios de profesional pasan a ser plantillas de nota. Sustituye las preguntas de esas plantillas, así que se pierden los cambios hechos en QuiroFlow desde entonces. Los formularios que los pacientes ya rellenaron no se tocan.') }}
     </p>

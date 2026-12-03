@@ -181,27 +181,27 @@ const field = 'mt-1 w-full rounded-ctl border border-line-control bg-surface px-
   <div class="fixed inset-0 z-50 flex items-center justify-center bg-scrim/30 p-4" @click.self="emit('close')">
     <div class="max-h-full w-full max-w-lg overflow-y-auto rounded-card border border-line bg-surface p-6 shadow-popover" ref="dialogPanel" role="dialog" aria-modal="true" aria-labelledby="absence-title" data-cy="absence">
       <div class="flex items-center justify-between">
-        <h2 id="absence-title" class="text-[16px] font-[640] text-ink-900">{{ t('Unplanned absence', 'Ausencia imprevista') }}</h2>
+        <h2 id="absence-title" class="text-[16px] font-semibold text-ink-900">{{ t('Unplanned absence', 'Ausencia imprevista') }}</h2>
         <button type="button" :aria-label="t('Close', 'Cerrar')" class="flex items-center justify-center rounded-ctlSm -m-2 p-2 text-ink-faint hover:text-ink-600" @click="emit('close')"><UiCloseIcon /></button>
       </div>
 
       <template v-if="!result">
         <p class="mt-1 text-[12.5px] text-ink-muted">{{ t('Their calendar is blocked for those days, and their visits are moved to a colleague or cancelled, all at once.', 'Se bloquea su agenda esos días, y sus citas pasan a un compañero o se cancelan, todas a la vez.') }}</p>
         <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <label class="text-[12.5px] font-medium text-ink-600 sm:col-span-3">{{ t('Who is away', 'Quién falta') }}
+          <label class="text-[12.5px] font-normal text-ink-600 sm:col-span-3">{{ t('Who is away', 'Quién falta') }}
             <select v-model="who" :class="field" data-cy="absence-who">
               <option value="" disabled>{{ t('Choose…', 'Elige…') }}</option>
               <option v-for="p in practitioners" :key="p.id" :value="p.id">{{ p.full_name }}</option>
             </select>
           </label>
-          <label class="text-[12.5px] font-medium text-ink-600">{{ t('From', 'Desde') }}<input v-model="from" type="date" :class="field" data-cy="absence-from" /></label>
-          <label class="text-[12.5px] font-medium text-ink-600">{{ t('To', 'Hasta') }}<input v-model="to" type="date" :min="from" :class="field" data-cy="absence-to" /></label>
+          <label class="text-[12.5px] font-normal text-ink-600">{{ t('From', 'Desde') }}<input v-model="from" type="date" :class="field" data-cy="absence-from" /></label>
+          <label class="text-[12.5px] font-normal text-ink-600">{{ t('To', 'Hasta') }}<input v-model="to" type="date" :min="from" :class="field" data-cy="absence-to" /></label>
         </div>
 
         <template v-if="visits">
           <p v-if="!visits.length" class="mt-4 text-[13px] text-ink-muted" data-cy="absence-none">{{ t('No booked visits in those days. Their calendar can still be blocked from "Block time".', 'No tiene citas reservadas esos días. Su agenda se puede bloquear igualmente desde «Bloquear horario».') }}</p>
           <template v-else>
-            <p class="mt-4 text-[12.5px] font-semibold text-ink-700">{{ visits.length === 1 ? t('1 visit', '1 cita') : t(`${visits.length} visits`, `${visits.length} citas`) }}</p>
+            <p class="mt-4 text-[12.5px] font-normal text-ink-700">{{ visits.length === 1 ? t('1 visit', '1 cita') : t(`${visits.length} visits`, `${visits.length} citas`) }}</p>
             <ul class="mt-1.5 max-h-56 divide-y divide-line-divider overflow-y-auto rounded-ctl border border-line-row">
               <li v-for="v in visits" :key="v.id" class="flex items-center gap-2.5 px-3 py-2 text-[13px]" data-cy="absence-visit">
                 <input type="checkbox" class="h-4 w-4 accent-brand" :checked="picked.has(v.id)" :aria-label="name(v)" @change="toggle(v.id, ($event.target as HTMLInputElement).checked)" />
@@ -211,7 +211,7 @@ const field = 'mt-1 w-full rounded-ctl border border-line-control bg-surface px-
             </ul>
 
             <fieldset class="mt-4 flex flex-col gap-2">
-              <legend class="mb-1 text-[12.5px] font-semibold text-ink-700">{{ t('What to do with them', 'Qué hacer con ellas') }}</legend>
+              <legend class="mb-1 text-[12.5px] font-normal text-ink-700">{{ t('What to do with them', 'Qué hacer con ellas') }}</legend>
               <label class="flex items-center gap-2 text-[13px] text-ink-700"><input v-model="action" type="radio" value="move" data-cy="absence-action-move" />{{ t('Move to a colleague, where they are free', 'Pasarlas a un compañero, donde esté libre') }}</label>
               <select v-if="action === 'move'" v-model="substitute" :class="[field, 'ml-6 w-auto']" data-cy="absence-substitute">
                 <option value="" disabled>{{ t('Choose a colleague…', 'Elige compañero…') }}</option>
@@ -243,11 +243,11 @@ const field = 'mt-1 w-full rounded-ctl border border-line-control bg-surface px-
           <span v-if="result.cancelled.length" data-cy="absence-cancelled">{{ t(`${result.cancelled.length} cancelled.`, `${result.cancelled.length} canceladas.`) }}</span>
         </p>
         <div v-if="result.kept.length" class="rounded-ctl bg-warning-bg px-3 py-2 text-[12.5px] text-warning-text" data-cy="absence-kept">
-          <p class="font-semibold">{{ t('Left as they were — sort these by hand:', 'Se quedaron como estaban — resuélvelas a mano:') }}</p>
+          <p class="font-normal">{{ t('Left as they were — sort these by hand:', 'Se quedaron como estaban — resuélvelas a mano:') }}</p>
           <p v-for="k in result.kept" :key="k.visit.id">{{ when(k.visit.starts_at) }} · {{ name(k.visit) }} ({{ k.why }})</p>
         </div>
         <div v-if="result.cancelled.length" class="text-[12.5px] text-ink-700">
-          <p class="font-semibold">{{ t('Cancelled visits', 'Citas canceladas') }}</p>
+          <p class="font-normal">{{ t('Cancelled visits', 'Citas canceladas') }}</p>
           <p v-for="v in result.cancelled" :key="v.id">{{ when(v.starts_at) }} · {{ name(v) }}<span v-if="v.patient_id && result.phones.get(v.patient_id)" class="text-ink-muted"> · {{ result.phones.get(v.patient_id) }}</span></p>
         </div>
         <div class="flex justify-end"><UiBtn variant="primary" @click="emit('close')">{{ t('Done', 'Hecho') }}</UiBtn></div>

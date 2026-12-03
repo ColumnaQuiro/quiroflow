@@ -203,7 +203,7 @@ async function onSubmit() {
   <div class="fixed inset-0 z-50 flex justify-end bg-scrim/30" data-cy="add-patient-scrim" @click.self="onScrimClick">
     <div ref="dialogPanel" role="dialog" aria-modal="true" :aria-labelledby="dialogTitleId" class="flex h-full w-full max-w-lg flex-col overflow-y-auto border-l border-line bg-surface p-4 shadow-drawer sm:p-6">
       <div class="flex items-center justify-between">
-        <h2 :id="dialogTitleId" class="text-[16px] font-[640] text-ink-900">{{ t('Add patient', 'Añadir paciente') }}</h2>
+        <h2 :id="dialogTitleId" class="text-[16px] font-semibold text-ink-900">{{ t('Add patient', 'Añadir paciente') }}</h2>
         <button
           type="button"
           :aria-label="t('Close', 'Cerrar')"
@@ -219,7 +219,7 @@ async function onSubmit() {
       <form class="mt-4 space-y-4" @submit.prevent="onSubmit">
         <div class="grid grid-cols-2 gap-4">
           <div>
-            <label class="block text-sm font-medium text-ink-700" for="first-name">{{ t('First name', 'Nombre') }}</label>
+            <label class="block text-sm font-normal text-ink-700" for="first-name">{{ t('First name', 'Nombre') }}</label>
             <input
               id="first-name"
               v-model="firstName"
@@ -229,7 +229,7 @@ async function onSubmit() {
             />
           </div>
           <div>
-            <label class="block text-sm font-medium text-ink-700" for="last-name">{{ t('Last name', 'Apellidos') }}</label>
+            <label class="block text-sm font-normal text-ink-700" for="last-name">{{ t('Last name', 'Apellidos') }}</label>
             <input
               id="last-name"
               v-model="lastName"
@@ -240,7 +240,7 @@ async function onSubmit() {
         </div>
 
         <div v-if="isVisible('date_of_birth')">
-          <label class="block text-sm font-medium text-ink-700" for="dob">{{ t('Date of birth', 'Fecha de nacimiento') }}</label>
+          <label class="block text-sm font-normal text-ink-700" for="dob">{{ t('Date of birth', 'Fecha de nacimiento') }}</label>
           <input
             id="dob"
             v-model="dateOfBirth"
@@ -255,7 +255,7 @@ async function onSubmit() {
              itself about two digits wide beside the country picker. -->
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div v-if="isVisible('email')">
-            <label class="block text-sm font-medium text-ink-700" for="email">{{ t('Email', 'Correo electrónico') }}</label>
+            <label class="block text-sm font-normal text-ink-700" for="email">{{ t('Email', 'Correo electrónico') }}</label>
             <input
               id="email"
               v-model="email"
@@ -265,7 +265,7 @@ async function onSubmit() {
             />
           </div>
           <div v-if="isVisible('phone')" class="min-w-0">
-            <label class="block text-sm font-medium text-ink-700" for="phone">{{ t('Phone', 'Teléfono') }}</label>
+            <label class="block text-sm font-normal text-ink-700" for="phone">{{ t('Phone', 'Teléfono') }}</label>
             <div class="mt-1 flex gap-2">
               <!-- See NewAppointmentPanel: unpinned, this select is as wide as
               its longest country name and squeezes the number beside it. -->
@@ -294,7 +294,7 @@ async function onSubmit() {
 
         <div class="grid grid-cols-2 gap-4">
           <div v-if="isVisible('gender')">
-            <label class="block text-sm font-medium text-ink-700" for="gender">{{ t('Sex', 'Sexo') }}</label>
+            <label class="block text-sm font-normal text-ink-700" for="gender">{{ t('Sex', 'Sexo') }}</label>
             <select
               id="gender"
               v-model="gender"
@@ -308,7 +308,7 @@ async function onSubmit() {
             </select>
           </div>
           <div>
-            <label class="block text-sm font-medium text-ink-700" for="referral-source">{{ t('Referral source', 'Fuente de referencia') }}</label>
+            <label class="block text-sm font-normal text-ink-700" for="referral-source">{{ t('Referral source', 'Fuente de referencia') }}</label>
             <select
               id="referral-source"
               v-model="referralSource"
@@ -322,7 +322,7 @@ async function onSubmit() {
 
         <div class="grid grid-cols-2 gap-4">
           <div v-if="isVisible('occupation')">
-            <label class="block text-sm font-medium text-ink-700" for="occupation">{{ t('Occupation', 'Profesión') }}</label>
+            <label class="block text-sm font-normal text-ink-700" for="occupation">{{ t('Occupation', 'Profesión') }}</label>
             <input
               id="occupation"
               v-model="occupation"
@@ -332,7 +332,7 @@ async function onSubmit() {
             />
           </div>
           <div v-if="isVisible('preferred_language')">
-            <label class="block text-sm font-medium text-ink-700" for="preferred-language">{{ t('Preferred language', 'Idioma preferido') }}</label>
+            <label class="block text-sm font-normal text-ink-700" for="preferred-language">{{ t('Preferred language', 'Idioma preferido') }}</label>
             <select
               id="preferred-language"
               v-model="preferredLanguage"
@@ -347,7 +347,7 @@ async function onSubmit() {
         </div>
 
         <div v-if="isVisible('address')">
-          <label class="block text-sm font-medium text-ink-700" for="address">{{ t('Street address', 'Dirección') }}</label>
+          <label class="block text-sm font-normal text-ink-700" for="address">{{ t('Street address', 'Dirección') }}</label>
           <input
             id="address"
             v-model="address"
@@ -360,7 +360,7 @@ async function onSubmit() {
 
         <div v-if="isVisible('address')" class="grid grid-cols-3 gap-4">
           <div>
-            <label class="block text-sm font-medium text-ink-700" for="postal-code">{{ t('Postal code', 'Código postal') }}</label>
+            <label class="block text-sm font-normal text-ink-700" for="postal-code">{{ t('Postal code', 'Código postal') }}</label>
             <input
               id="postal-code"
               v-model="postalCode"
@@ -369,7 +369,7 @@ async function onSubmit() {
             />
           </div>
           <div>
-            <label class="block text-sm font-medium text-ink-700" for="city">{{ t('City', 'Ciudad') }}</label>
+            <label class="block text-sm font-normal text-ink-700" for="city">{{ t('City', 'Ciudad') }}</label>
             <input
               id="city"
               v-model="city"
@@ -378,7 +378,7 @@ async function onSubmit() {
             />
           </div>
           <div>
-            <label class="block text-sm font-medium text-ink-700" for="country">{{ t('Country', 'País') }}</label>
+            <label class="block text-sm font-normal text-ink-700" for="country">{{ t('Country', 'País') }}</label>
             <input
               id="country"
               v-model="country"
@@ -389,7 +389,7 @@ async function onSubmit() {
         </div>
 
         <div v-if="isVisible('notes')">
-          <label class="block text-sm font-medium text-ink-700" for="patient-note">{{ t('Patient note', 'Nota del paciente') }}</label>
+          <label class="block text-sm font-normal text-ink-700" for="patient-note">{{ t('Patient note', 'Nota del paciente') }}</label>
           <textarea
             id="patient-note"
             v-model="notes"
@@ -400,12 +400,12 @@ async function onSubmit() {
         </div>
 
         <div v-for="a in shownAttributes" :key="a.id" data-cy="new-patient-custom-field" :data-key="a.key">
-          <label class="block text-sm font-medium text-ink-700" :for="`new-attr-${a.id}`">{{ a.label }}</label>
+          <label class="block text-sm font-normal text-ink-700" :for="`new-attr-${a.id}`">{{ a.label }}</label>
           <PatientsAttributeInput v-model="attributeValues[a.id]" :attribute="a" :input-id="`new-attr-${a.id}`" :required="fieldConfig[patientAttributeNewPatientKey(a.id)]?.required" />
         </div>
 
         <div>
-          <label class="block text-sm font-medium text-ink-700" for="clinic">{{ t('Clinic', 'Clínica') }}</label>
+          <label class="block text-sm font-normal text-ink-700" for="clinic">{{ t('Clinic', 'Clínica') }}</label>
           <select
             id="clinic"
             v-model="clinicId"
@@ -419,7 +419,7 @@ async function onSubmit() {
         </div>
 
         <div>
-          <label class="block text-sm font-medium text-ink-700" for="tags">{{ t('Tags', 'Etiquetas') }}</label>
+          <label class="block text-sm font-normal text-ink-700" for="tags">{{ t('Tags', 'Etiquetas') }}</label>
           <input
             id="tags"
             v-model="tagsInput"

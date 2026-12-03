@@ -69,7 +69,7 @@ const loginPath = computed(() => (intent.value === 'portal' ? '/portal/login' : 
         ) }}
       </p>
       <template #actions>
-        <NuxtLink :to="loginPath" class="text-[13px] font-medium text-brand hover:text-brand-hover">{{ t('Or sign in here', 'O inicia sesión aquí') }}</NuxtLink>
+        <NuxtLink :to="loginPath" class="text-[13px] font-normal text-brand hover:text-brand-hover">{{ t('Or sign in here', 'O inicia sesión aquí') }}</NuxtLink>
       </template>
     </BookingResult>
 
@@ -81,7 +81,7 @@ const loginPath = computed(() => (intent.value === 'portal' ? '/portal/login' : 
         ) }}
       </p>
       <template #actions>
-        <NuxtLink :to="loginPath" class="text-[13px] font-medium text-brand hover:text-brand-hover">{{ t('Sign in', 'Iniciar sesión') }}</NuxtLink>
+        <NuxtLink :to="loginPath" class="text-[13px] font-normal text-brand hover:text-brand-hover">{{ t('Sign in', 'Iniciar sesión') }}</NuxtLink>
       </template>
     </BookingResult>
   </div>

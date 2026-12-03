@@ -51,7 +51,7 @@ async function onSubmit() {
             t(", we've sent a link to reset your password. Check your inbox.", ', te hemos enviado un enlace para cambiar la contraseña. Revisa tu bandeja de entrada.')
           }}
         </div>
-        <NuxtLink :to="signInPath" class="mt-5 block text-center text-[13.5px] font-semibold text-brand-text hover:text-brand-hover">
+        <NuxtLink :to="signInPath" class="mt-5 block text-center text-[13.5px] font-normal text-brand-text hover:text-brand-hover">
           &larr; {{ t('Back to sign in', 'Volver a iniciar sesión') }}
         </NuxtLink>
       </div>

@@ -69,7 +69,7 @@ and skeletons are cut out. The cursor and click ripples are drawn into the page
 by the script, since a headless browser has none. ffmpeg then puts each scene
 on the brand gradient with rounded corners and its caption underneath,
 crossfades the scenes and adds the title and end cards. The captions and cards
-are drawn in the app's own typeface, Instrument Sans, from `public/fonts`.
+are drawn in the app's own typeface, Inter, from `public/fonts`.
 
 Before uploading a new recording, watch it through, or pull a frame every two
 seconds and look at them:

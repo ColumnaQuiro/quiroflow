@@ -115,11 +115,11 @@ function askToBook() {
       <UiSkeleton class="h-[6px] w-full rounded-full" />
     </div>
     <template v-else-if="plan && progress">
-      <p class="text-[11px] font-[640] uppercase tracking-[.05em] text-ink-muted">{{ t('Your care plan', 'Tu plan de cuidados') }}</p>
+      <p class="text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t('Your care plan', 'Tu plan de cuidados') }}</p>
       <div class="mt-1.5 flex items-baseline justify-between gap-3">
-        <p class="min-w-0 truncate text-[15px] font-[640] text-ink-900">{{ plan.name }}</p>
+        <p class="min-w-0 truncate text-[15px] font-normal text-ink-900">{{ plan.name }}</p>
         <p class="shrink-0 text-[13px] text-ink-muted" data-cy="patient-plan-count">
-          <span class="text-[15px] font-[640] text-ink-900">{{ progress.done }}</span>
+          <span class="text-[15px] font-normal text-ink-900">{{ progress.done }}</span>
           <template v-if="plan.total_visits === null">{{ progress.done === 1 ? t('visit', 'visita') : t('visits', 'visitas') }}</template>
           <template v-else>{{ t(`of ${plan.total_visits}`, `de ${plan.total_visits}`) }}</template>
         </p>
@@ -145,7 +145,7 @@ function askToBook() {
             <p class="text-[13.5px] font-medium text-ink-900 first-letter:uppercase">{{ when(v) }}</p>
             <p v-if="v.appointment_types?.name" class="truncate text-[12px] text-ink-faint">{{ v.appointment_types.name }}</p>
           </div>
-          <button type="button" class="min-h-9 shrink-0 rounded-ctl border border-line-control bg-surface px-3 text-[12.5px] font-medium text-ink-700 hover:bg-surface-subtle active:bg-surface-subtle" data-cy="patient-plan-change" @click="changeTime(v)">
+          <button type="button" class="min-h-9 shrink-0 rounded-ctl border border-line-control bg-surface px-3 text-[12.5px] font-normal text-ink-700 hover:bg-surface-subtle active:bg-surface-subtle" data-cy="patient-plan-change" @click="changeTime(v)">
             {{ canMove(v) ? t('Change time', 'Cambiar hora') : t('Ask to change', 'Pedir cambio') }}
           </button>
         </li>
@@ -157,8 +157,8 @@ function askToBook() {
           <template v-if="progress.left === null">{{ t('Your next visit has no date yet', 'Tu próxima visita aún no tiene fecha') }}</template>
           <template v-else>{{ progress.toBook === 1 ? t('1 visit still has no date', '1 visita aún sin fecha') : t(`${progress.toBook} visits still have no date`, `${progress.toBook} visitas aún sin fecha`) }}</template>
         </p>
-        <NuxtLink v-if="bookTo" :to="bookTo" class="shrink-0 text-[12.5px] font-semibold text-brand-text">{{ t('Book', 'Reservar') }}</NuxtLink>
-        <button v-else type="button" class="shrink-0 text-[12.5px] font-semibold text-brand-text" data-cy="patient-plan-ask-book" @click="askToBook">{{ t('Ask the clinic', 'Pedir a la clínica') }}</button>
+        <NuxtLink v-if="bookTo" :to="bookTo" class="shrink-0 text-[12.5px] font-normal text-brand-text">{{ t('Book', 'Reservar') }}</NuxtLink>
+        <button v-else type="button" class="shrink-0 text-[12.5px] font-normal text-brand-text" data-cy="patient-plan-ask-book" @click="askToBook">{{ t('Ask the clinic', 'Pedir a la clínica') }}</button>
       </div>
     </template>
   </section>

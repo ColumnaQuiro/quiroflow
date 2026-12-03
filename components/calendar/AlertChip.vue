@@ -82,6 +82,6 @@ const textStyle = computed(() => ({ fontSize: `${Math.max(9.5, Math.round(props.
     :data-alert="kind"
   >
     <svg v-if="glyph" :width="glyphPx" :height="glyphPx" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true" class="block shrink-0"><path :d="glyph" /></svg>
-    <span v-if="shown" class="whitespace-nowrap font-mono font-bold tracking-[-0.02em]" :style="textStyle" aria-hidden="true">{{ shown }}</span>
+    <span v-if="shown" class="whitespace-nowrap tabular-nums font-semibold tracking-[-0.02em]" :style="textStyle" aria-hidden="true">{{ shown }}</span>
   </span>
 </template>

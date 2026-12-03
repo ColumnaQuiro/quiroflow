@@ -60,11 +60,11 @@ const yearlyCents = computed(() => props.annualPriceCents * MONTHS_PER_YEAR)
            is the same class of mistake this strip exists to prevent. -->
       <span class="text-[12.5px] text-ink-700">
         <template v-if="interval === 'annual'">
-          {{ t('We charge', 'Cobramos') }} <strong class="font-mono font-semibold">{{ formatEur(yearlyCents) }}</strong>
+          {{ t('We charge', 'Cobramos') }} <strong class="tabular-nums font-semibold">{{ formatEur(yearlyCents) }}</strong>
           {{ t('+ IVA once a year', '+ IVA una vez al año') }}
         </template>
         <template v-else>
-          {{ t('On annual,', 'En anual,') }} <strong class="font-mono font-semibold">{{ formatEur(yearlyCents) }}</strong>
+          {{ t('On annual,', 'En anual,') }} <strong class="tabular-nums font-semibold">{{ formatEur(yearlyCents) }}</strong>
           {{ t('+ IVA once a year', '+ IVA una vez al año') }}
         </template>
       </span>
@@ -80,9 +80,9 @@ const yearlyCents = computed(() => props.annualPriceCents * MONTHS_PER_YEAR)
     </div>
 
     <div v-if="prorationCents !== null && prorationCents !== undefined" class="mt-3 rounded-[9px] border border-brand-tintBorder bg-brand-tint px-3 py-2.5">
-      <p class="text-[12px] font-semibold text-brand-text">{{ t('Switching now', 'Si cambias ahora') }}</p>
+      <p class="text-[12px] font-normal text-brand-text">{{ t('Switching now', 'Si cambias ahora') }}</p>
       <p class="mt-1.5 text-[12.5px] leading-[1.5] text-ink-700">
-        {{ t(`You'd pay`, 'Pagarías') }} <strong class="font-mono font-semibold">{{ formatEur(prorationCents) }}</strong>
+        {{ t(`You'd pay`, 'Pagarías') }} <strong class="tabular-nums font-semibold">{{ formatEur(prorationCents) }}</strong>
         {{ t('today.', 'hoy.') }}<template v-if="prorationNote">&nbsp;{{ prorationNote }}</template>
       </p>
     </div>
@@ -91,7 +91,7 @@ const yearlyCents = computed(() => props.annualPriceCents * MONTHS_PER_YEAR)
       <button
         type="button"
         :disabled="current || busy"
-        class="flex h-9 touch:h-11 w-full items-center justify-center rounded-ctl text-[13.5px] font-semibold outline-none focus-visible:shadow-focus disabled:cursor-default lg:h-[34px]"
+        class="flex h-9 touch:h-11 w-full items-center justify-center rounded-ctl text-[13.5px] font-normal outline-none focus-visible:shadow-focus disabled:cursor-default lg:h-[34px]"
         :class="current ? 'border border-line-control bg-surface text-ink-700' : 'bg-brand text-brand-on hover:bg-brand-hover'"
         @click="$emit('choose')"
       >

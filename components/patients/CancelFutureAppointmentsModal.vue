@@ -136,7 +136,7 @@ async function confirm() {
             <label class="flex cursor-pointer items-center gap-3 px-3 py-2.5 text-[13px] hover:bg-surface-subtle" data-cy="cancel-future-row">
               <input type="checkbox" :checked="picked.has(a.id)" class="rounded border-line-control text-brand focus:ring-brand" @change="toggle(a.id)" />
               <span class="flex min-w-0 flex-col">
-                <span class="font-medium text-ink-900">{{ formatWeekdayDate(a.starts_at) }} · <span class="font-mono">{{ formatTime(a.starts_at) }}</span></span>
+                <span class="font-normal text-ink-900">{{ formatWeekdayDate(a.starts_at) }} · <span class="tabular-nums">{{ formatTime(a.starts_at) }}</span></span>
                 <span class="truncate text-[12px] text-ink-muted">
                   {{ [a.appointment_types?.name, a.team_members?.full_name].filter(Boolean).join(' · ') }}
                 </span>
@@ -159,7 +159,7 @@ async function confirm() {
       <div class="mt-4 flex flex-col gap-2 lg:flex-row lg:justify-end">
         <button
           type="button"
-          class="flex h-9 touch:h-11 items-center justify-center rounded-ctl border border-line-control px-3.5 text-[13.5px] font-semibold text-ink-700 outline-none hover:border-line-controlHover focus-visible:shadow-focus lg:h-[34px]"
+          class="flex h-9 touch:h-11 items-center justify-center rounded-ctl border border-line-control px-3.5 text-[13.5px] font-normal text-ink-700 outline-none hover:border-line-controlHover focus-visible:shadow-focus lg:h-[34px]"
           @click="emit('close')"
         >
           {{ appointments.length ? t('Keep them', 'No anular') : t('Close', 'Cerrar') }}
@@ -168,7 +168,7 @@ async function confirm() {
           v-if="appointments.length"
           type="button"
           :disabled="!n || busy"
-          class="flex h-9 touch:h-11 items-center justify-center rounded-ctl bg-danger-text px-3.5 text-[13.5px] font-semibold text-danger-on outline-none focus-visible:shadow-focusDanger disabled:cursor-not-allowed disabled:opacity-50 lg:h-[34px]"
+          class="flex h-9 touch:h-11 items-center justify-center rounded-ctl bg-danger-text px-3.5 text-[13.5px] font-normal text-danger-on outline-none focus-visible:shadow-focusDanger disabled:cursor-not-allowed disabled:opacity-50 lg:h-[34px]"
           data-cy="cancel-future-confirm"
           @click="confirm"
         >

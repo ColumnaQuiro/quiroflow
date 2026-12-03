@@ -18,7 +18,7 @@ const t = useT()
         <div class="mt-[9px] flex items-center gap-[9px]">
           <img src="/logo/quiroflow-mark.svg" alt="" class="h-[26px] w-[26px]" />
           <div class="min-w-0 flex-1">
-            <div class="text-[12.5px] text-ink-700"><span class="font-semibold">QuiroFlow</span> &lt;hola@quiroflow.com&gt;</div>
+            <div class="text-[12.5px] text-ink-700"><span class="font-normal">QuiroFlow</span> &lt;hola@quiroflow.com&gt;</div>
             <div class="mt-0.5 truncate text-[12px] text-ink-muted">{{ t('to', 'para') }} {{ email }}</div>
           </div>
           <span class="shrink-0 text-[12px] text-ink-muted">21 Sep · 10:04</span>
@@ -35,7 +35,7 @@ const t = useT()
             )
           }}
         </p>
-        <span class="mt-4 inline-flex h-9 touch:h-11 items-center rounded-ctl bg-brand px-[18px] text-[14px] font-semibold text-brand-on">
+        <span class="mt-4 inline-flex h-9 touch:h-11 items-center rounded-ctl bg-brand px-[18px] text-[14px] font-normal text-brand-on">
           {{ t('Confirm email address', 'Confirmar dirección') }}
         </span>
         <p class="mt-4 text-[12.5px] leading-[1.55] text-ink-muted">

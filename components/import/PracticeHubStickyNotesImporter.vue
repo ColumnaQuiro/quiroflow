@@ -177,7 +177,7 @@ const introNotes = computed(() => [
     <div v-else-if="stage === 'preview'" class="mt-4 space-y-4">
       <div v-if="!stickyField" class="space-y-3">
         <div class="rounded-lg border border-warning-border bg-warning-bg p-4 text-sm text-warning-text">
-          <p class="font-medium">{{ t('No sticky note field found', 'No se encontró el campo de nota adhesiva') }}</p>
+          <p class="font-normal">{{ t('No sticky note field found', 'No se encontró el campo de nota adhesiva') }}</p>
           <p class="mt-1">
             {{
               t(
@@ -192,7 +192,7 @@ const introNotes = computed(() => [
             {{ t('Fields PracticeHub returned', 'Campos devueltos por PracticeHub') }}
           </p>
           <div class="mt-2 flex flex-wrap gap-1.5">
-            <span v-for="f in availableFields" :key="f" class="rounded-pill bg-surface-subtle px-2 py-0.5 font-mono text-[11px] text-ink-700">{{ f }}</span>
+            <span v-for="f in availableFields" :key="f" class="rounded-pill bg-surface-subtle px-2 py-0.5 tabular-nums text-[11px] text-ink-700">{{ f }}</span>
           </div>
         </div>
       </div>
@@ -202,24 +202,24 @@ const introNotes = computed(() => [
           <dl class="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
             <div>
               <dt class="text-ink-muted2">{{ t('Will import', 'Se importarán') }}</dt>
-              <dd class="font-medium text-success-text">{{ candidates.length }}</dd>
+              <dd class="font-normal text-success-text">{{ candidates.length }}</dd>
             </div>
             <div>
               <dt class="text-ink-muted2">{{ t('Already up to date', 'Ya actualizadas') }}</dt>
-              <dd class="font-medium text-ink-900">{{ skippedUnchanged }}</dd>
+              <dd class="font-normal text-ink-900">{{ skippedUnchanged }}</dd>
             </div>
             <div>
               <dt class="text-ink-muted2">{{ t('No matching patient', 'Sin paciente coincidente') }}</dt>
-              <dd class="font-medium text-ink-900">{{ skippedUnmatched }}</dd>
+              <dd class="font-normal text-ink-900">{{ skippedUnmatched }}</dd>
             </div>
             <div>
               <dt class="text-ink-muted2">{{ t('No sticky note', 'Sin nota adhesiva') }}</dt>
-              <dd class="font-medium text-ink-900">{{ skippedEmpty }}</dd>
+              <dd class="font-normal text-ink-900">{{ skippedEmpty }}</dd>
             </div>
           </dl>
           <p class="mt-3 border-t border-line-divider pt-2 text-xs text-ink-faint">
             {{ t('Reading from PracticeHub field', 'Leyendo del campo de PracticeHub') }}
-            <span class="font-mono text-ink-700">{{ stickyField }}</span>
+            <span class="tabular-nums text-ink-700">{{ stickyField }}</span>
           </p>
         </div>
 
@@ -261,12 +261,12 @@ const introNotes = computed(() => [
           <button
             type="button"
             :disabled="candidates.length === 0"
-            class="rounded-md bg-brand px-4 py-2 text-sm font-medium text-brand-on hover:bg-brand-hover disabled:opacity-50"
+            class="rounded-md bg-brand px-4 py-2 text-sm font-normal text-brand-on hover:bg-brand-hover disabled:opacity-50"
             @click="apply"
           >
             {{ t(`Import ${candidates.length} sticky ${candidates.length === 1 ? 'note' : 'notes'}`, `Importar ${candidates.length} ${candidates.length === 1 ? 'nota adhesiva' : 'notas adhesivas'}`) }}
           </button>
-          <button type="button" class="rounded-md px-4 py-2 text-sm font-medium text-ink-600 hover:bg-surface-subtle" @click="reset">
+          <button type="button" class="rounded-md px-4 py-2 text-sm font-normal text-ink-600 hover:bg-surface-subtle" @click="reset">
             {{ t('Cancel', 'Cancelar') }}
           </button>
         </div>
@@ -275,27 +275,27 @@ const introNotes = computed(() => [
 
     <div v-else-if="stage === 'error'" class="mt-4 space-y-4">
       <div class="rounded-lg border border-danger-border bg-danger-bg p-4 text-sm text-danger-text">
-        <p class="font-medium">{{ t('The import stopped before it finished.', 'La importación se detuvo antes de terminar.') }}</p>
+        <p class="font-normal">{{ t('The import stopped before it finished.', 'La importación se detuvo antes de terminar.') }}</p>
         <p class="mt-1">{{ t('Anything already written is kept. Retry reads PracticeHub again and skips it.', 'Lo ya escrito se conserva. Reintentar vuelve a leer PracticeHub y lo omite.') }}</p>
         <p class="mt-1 text-[12.5px] opacity-80">{{ runError }}</p>
       </div>
-      <button type="button" class="rounded-md bg-brand px-4 py-2 text-sm font-medium text-brand-on hover:bg-brand-hover" @click="retryRun">
+      <button type="button" class="rounded-md bg-brand px-4 py-2 text-sm font-normal text-brand-on hover:bg-brand-hover" @click="retryRun">
         {{ t('Retry', 'Reintentar') }}
       </button>
     </div>
 
     <div v-else-if="stage === 'done'" class="mt-4 space-y-4">
       <div v-if="importErrors.length > 0" class="rounded-lg border border-danger-border bg-danger-bg p-4 text-sm text-danger-text">
-        <p class="font-medium">{{ t('Some notes were not saved:', 'Algunas notas no se guardaron:') }}</p>
+        <p class="font-normal">{{ t('Some notes were not saved:', 'Algunas notas no se guardaron:') }}</p>
         <ul class="mt-1 list-disc pl-5">
           <li v-for="(e, i) in importErrors" :key="i">{{ e }}</li>
         </ul>
       </div>
       <div class="flex gap-3">
-        <NuxtLink to="/patients" class="rounded-md bg-brand px-4 py-2 text-sm font-medium text-brand-on hover:bg-brand-hover">
+        <NuxtLink to="/patients" class="rounded-md bg-brand px-4 py-2 text-sm font-normal text-brand-on hover:bg-brand-hover">
           {{ t('View patients', 'Ver pacientes') }}
         </NuxtLink>
-        <button type="button" class="rounded-md px-4 py-2 text-sm font-medium text-ink-600 hover:bg-surface-subtle" @click="reset">
+        <button type="button" class="rounded-md px-4 py-2 text-sm font-normal text-ink-600 hover:bg-surface-subtle" @click="reset">
           {{ t('Run again', 'Ejecutar de nuevo') }}
         </button>
       </div>

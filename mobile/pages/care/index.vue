@@ -72,7 +72,7 @@ async function tickHabit(h: (typeof habits.value)[number]) {
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.2 1-3.7 2.2-4.8.2 1.6 1 2.8 2.3 3.3C11 8 11.3 4.8 12 2z" /></svg>
           </span>
           <span class="min-w-0 flex-1">
-            <span class="block text-[17px] font-bold text-ink-900" data-cy="care-streak-days">{{ streak.current === 1 ? t('1 day in a row', '1 día seguido') : t(`${streak.current} days in a row`, `${streak.current} días seguidos`) }}</span>
+            <span class="block text-[17px] font-semibold text-ink-900" data-cy="care-streak-days">{{ streak.current === 1 ? t('1 day in a row', '1 día seguido') : t(`${streak.current} days in a row`, `${streak.current} días seguidos`) }}</span>
             <span v-if="streak.best > streak.current" class="block text-[12.5px] text-ink-muted">{{ t(`Your best: ${streak.best} days`, `Tu mejor racha: ${streak.best} días`) }}</span>
             <span v-else-if="!streak.current" class="block text-[12.5px] text-ink-muted">{{ t('Tick anything below to start one.', 'Marca cualquier cosa de abajo para empezar.') }}</span>
           </span>
@@ -98,15 +98,15 @@ async function tickHabit(h: (typeof habits.value)[number]) {
         <p v-if="freeThisWeek" class="mt-2 text-[12.5px] text-ink-muted">{{ t(`${dayName(freeThisWeek.day)} was your day off: it does not break the streak.`, `El ${dayName(freeThisWeek.day)} fue tu día libre: no rompe la racha.`) }}</p>
       </NuxtLink>
 
-      <h2 class="mt-2 text-[16px] font-bold text-ink-900">{{ t('Today', 'Hoy') }}</h2>
+      <h2 class="mt-2 text-[16px] font-semibold text-ink-900">{{ t('Today', 'Hoy') }}</h2>
       <article v-for="e in exercises" :key="e.id" class="flex items-center gap-3 rounded-card border border-line bg-surface px-4 py-3 shadow-card" data-cy="care-exercise">
         <NuxtLink to="/exercises" class="min-w-0 flex-1">
-          <span class="block text-[14.5px] font-semibold text-ink-900">{{ e.exercises?.name }}</span>
+          <span class="block text-[14.5px] font-normal text-ink-900">{{ e.exercises?.name }}</span>
           <span class="block text-[12.5px] text-ink-muted">{{ [e.sets && e.reps ? `${e.sets} × ${e.reps}` : e.reps, e.frequency].filter(Boolean).join(' · ') }}</span>
         </NuxtLink>
         <button
           type="button"
-          class="min-h-9 shrink-0 rounded-ctl px-3 text-[12.5px] font-semibold"
+          class="min-h-9 shrink-0 rounded-ctl px-3 text-[12.5px] font-normal"
           :class="exerciseDone(e) ? 'bg-success-bg text-success-text' : 'bg-brand text-white'"
           :aria-pressed="exerciseDone(e)"
           :disabled="busyId === e.id"
@@ -123,11 +123,11 @@ async function tickHabit(h: (typeof habits.value)[number]) {
           <span class="h-1.5 w-16 overflow-hidden rounded-full bg-surface-subtle" aria-hidden="true">
             <span class="block h-1.5 bg-brand" :style="{ width: `${Math.min(100, (habitDone(h) / remindersOn(h, isoWeekday(today))) * 100)}%` }" />
           </span>
-          <span class="w-9 text-right font-mono text-[13px] text-ink-900" data-cy="care-habit-count">{{ habitDone(h) }}/{{ remindersOn(h, isoWeekday(today)) }}</span>
-          <button type="button" class="min-h-9 rounded-ctl bg-brand-tint px-3 text-[12.5px] font-semibold text-brand-text disabled:opacity-60" :disabled="tickingId === h.id" data-cy="care-habit-tick" @click="tickHabit(h)">{{ t('Done', 'Hecho') }}</button>
+          <span class="w-9 text-right tabular-nums text-[13px] text-ink-900" data-cy="care-habit-count">{{ habitDone(h) }}/{{ remindersOn(h, isoWeekday(today)) }}</span>
+          <button type="button" class="min-h-9 rounded-ctl bg-brand-tint px-3 text-[12.5px] font-normal text-brand-text disabled:opacity-60" :disabled="tickingId === h.id" data-cy="care-habit-tick" @click="tickHabit(h)">{{ t('Done', 'Hecho') }}</button>
         </div>
         <p v-if="!habits.length" class="py-3 text-[13.5px] text-ink-muted">{{ t('Reminders to drink water, stretch or breathe, when and where you choose.', 'Recordatorios para beber agua, estirar o respirar, cuando y donde tú elijas.') }}</p>
-        <NuxtLink to="/care/habits" class="flex min-h-11 items-center text-[14px] font-semibold text-brand-text" data-cy="care-habits-link">
+        <NuxtLink to="/care/habits" class="flex min-h-11 items-center text-[14px] font-normal text-brand-text" data-cy="care-habits-link">
           {{ habits.length ? t('My habits', 'Mis hábitos') : t('Create your first habit', 'Crea tu primer hábito') }}
           <AppChevron class="ml-auto" />
         </NuxtLink>

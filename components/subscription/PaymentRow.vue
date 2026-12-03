@@ -73,7 +73,7 @@ async function copyReference() {
           </span>
         </span>
         <span
-          class="w-[110px] shrink-0 text-right font-mono text-[13.5px] font-medium lg:w-[150px]"
+          class="w-[110px] shrink-0 text-right tabular-nums text-[13.5px] font-normal lg:w-[150px]"
           :class="status === 'failed' ? 'text-danger-text' : refunded ? 'text-ink-muted' : 'text-ink-900'"
         >{{ refunded ? '−' : '' }}{{ formatEur(Math.abs(totalCents)) }}</span>
         <span class="hidden w-[130px] shrink-0 pl-5 lg:flex">
@@ -100,36 +100,36 @@ async function copyReference() {
 
     <div v-if="open" :id="rowId" class="mb-3.5 flex flex-col gap-6 rounded-[9px] border border-line bg-surface-subtle px-4 py-3.5 lg:flex-row lg:gap-7">
       <div class="lg:w-[300px]">
-        <p class="text-[11px] font-semibold uppercase tracking-[0.06em] text-ink-muted">
+        <p class="text-[11px] font-medium uppercase tracking-[0.06em] text-ink-muted">
           {{ t('What made up this charge', 'De qué se compone este cargo') }}
         </p>
         <div class="mt-2.5 flex justify-between">
           <span class="text-[12.5px] text-ink-500">{{ product }}</span>
-          <span class="font-mono text-[12.5px] text-ink-900">{{ formatEur(baseCents) }}</span>
+          <span class="tabular-nums text-[12.5px] text-ink-900">{{ formatEur(baseCents) }}</span>
         </div>
         <div class="mt-1.5 flex justify-between">
           <span class="text-[12.5px] text-ink-500">{{ t('IVA', 'IVA') }}</span>
-          <span class="font-mono text-[12.5px] text-ink-900">{{ formatEur(taxCents) }}</span>
+          <span class="tabular-nums text-[12.5px] text-ink-900">{{ formatEur(taxCents) }}</span>
         </div>
         <div class="mt-2 flex justify-between border-t border-line pt-2">
-          <span class="text-[12.5px] font-semibold text-ink-900">{{ t('Total charged', 'Total cobrado') }}</span>
-          <span class="font-mono text-[13px] font-semibold text-ink-900">{{ formatEur(totalCents) }}</span>
+          <span class="text-[12.5px] font-normal text-ink-900">{{ t('Total charged', 'Total cobrado') }}</span>
+          <span class="tabular-nums text-[13px] font-normal text-ink-900">{{ formatEur(totalCents) }}</span>
         </div>
       </div>
 
       <div class="flex-1">
-        <p class="text-[11px] font-semibold uppercase tracking-[0.06em] text-ink-muted">{{ t('Paid with', 'Pagado con') }}</p>
-        <p class="mt-2.5 font-mono text-[12.5px] capitalize text-ink-700">
+        <p class="text-[11px] font-medium uppercase tracking-[0.06em] text-ink-muted">{{ t('Paid with', 'Pagado con') }}</p>
+        <p class="mt-2.5 tabular-nums text-[12.5px] capitalize text-ink-700">
           {{ method ? billingMethodLabel(method) : t('—', '—') }}
         </p>
-        <p class="mt-4 text-[11px] font-semibold uppercase tracking-[0.06em] text-ink-muted">
+        <p class="mt-4 text-[11px] font-medium uppercase tracking-[0.06em] text-ink-muted">
           {{ t('Reference, only needed if you write to support', 'Referencia, solo si escribes a soporte') }}
         </p>
         <div class="mt-2 flex flex-wrap items-center gap-2">
-          <span class="rounded-[6px] border border-chip-border bg-chip-bg px-2 py-1 font-mono text-[12px] text-ink-muted">{{ saleId }}</span>
+          <span class="rounded-[6px] border border-chip-border bg-chip-bg px-2 py-1 tabular-nums text-[12px] text-ink-muted">{{ saleId }}</span>
           <button
             type="button"
-            class="h-8 touch:h-11 rounded-[6px] border border-line-control px-2.5 text-[12px] font-semibold text-ink-700 outline-none hover:bg-surface focus-visible:shadow-focus"
+            class="h-8 touch:h-11 rounded-[6px] border border-line-control px-2.5 text-[12px] font-normal text-ink-700 outline-none hover:bg-surface focus-visible:shadow-focus"
             @click.stop="copyReference"
           >
             {{ copied ? t('Copied', 'Copiado') : t('Copy', 'Copiar') }}

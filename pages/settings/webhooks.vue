@@ -169,16 +169,16 @@ if (received.length !== expected.length || !crypto.timingSafeEqual(received, exp
 
           <!-- Adding, or changing an endpoint -->
           <form v-if="editing" class="overflow-hidden rounded-card border border-line bg-surface" data-cy="webhook-form" @submit.prevent="save">
-            <h2 class="px-[18px] pb-3 pt-4 text-[16px] font-bold text-ink-900">{{ editing === 'new' ? t('Add an endpoint', 'Añadir un endpoint') : t('Change endpoint', 'Cambiar endpoint') }}</h2>
+            <h2 class="px-[18px] pb-3 pt-4 text-[16px] font-semibold text-ink-900">{{ editing === 'new' ? t('Add an endpoint', 'Añadir un endpoint') : t('Change endpoint', 'Cambiar endpoint') }}</h2>
             <div class="flex flex-col gap-4 border-t border-line-row px-[18px] pb-[18px] pt-3.5">
-              <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+              <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
                 {{ t('Address', 'Dirección') }}
-                <input v-model="url" type="url" data-cy="webhook-url" placeholder="https://example.com/webhooks/quiroflow" :class="[inputClass, 'font-mono text-[13px]']" />
+                <input v-model="url" type="url" data-cy="webhook-url" placeholder="https://example.com/webhooks/quiroflow" :class="[inputClass, 'tabular-nums text-[13px]']" />
               </label>
               <fieldset class="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <legend class="mb-2 text-[13px] font-semibold text-ink-700">{{ t('Send when', 'Enviar cuando') }}</legend>
                 <div v-for="g in EVENT_GROUPS" :key="g.label" class="flex flex-col gap-2">
-                  <strong class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint">{{ g.label }}</strong>
+                  <strong class="text-[11px] font-semibold uppercase tracking-[.07em] text-ink-faint">{{ g.label }}</strong>
                   <label v-for="e in g.events" :key="e.value" class="flex items-center gap-2 text-[13.5px] text-ink-700">
                     <input v-model="selectedEvents" type="checkbox" :value="e.value" :data-event="e.value" class="h-4 w-4 rounded border-line-control text-brand focus:ring-brand/30" />
                     {{ e.label }}
@@ -224,7 +224,7 @@ if (received.length !== expected.length || !crypto.timingSafeEqual(received, exp
               </button>
             </div>
             <div class="flex flex-wrap items-center gap-3 border-t border-line-row px-[18px] py-3">
-              <span class="w-[110px] text-[13px] font-semibold text-ink-700">{{ t('Signing secret', 'Secreto de firma') }}</span>
+              <span class="w-[110px] text-[13px] font-normal text-ink-700">{{ t('Signing secret', 'Secreto de firma') }}</span>
               <code class="min-w-0 flex-1 break-all font-mono text-[13px] text-ink-muted" data-cy="webhook-secret">{{ revealed === w.id ? w.secret : '•'.repeat(32) }}</code>
               <UiBtn size="sm" @click="revealed = revealed === w.id ? null : w.id">{{ revealed === w.id ? t('Hide', 'Ocultar') : t('Reveal', 'Mostrar') }}</UiBtn>
               <UiBtn size="sm" @click="copySecret(w)">{{ copiedId === w.id ? t('Copied', 'Copiado') : t('Copy', 'Copiar') }}</UiBtn>
@@ -236,8 +236,8 @@ if (received.length !== expected.length || !crypto.timingSafeEqual(received, exp
                 <li v-for="d in deliveries[w.id]" :key="d.id" class="border-b border-line-row last:border-b-0">
                   <button type="button" class="flex w-full items-center gap-3 px-[18px] py-2 text-left hover:bg-surface-subtle" @click="openPayload = openPayload === d.id ? null : d.id">
                     <span class="w-[150px] shrink-0 text-[13px] text-ink-muted">{{ new Date(d.created_at).toLocaleString(t('en-GB', 'es-ES'), { dateStyle: 'short', timeStyle: 'short' }) }}</span>
-                    <span class="flex-1 font-mono text-[12.5px] text-ink-900">{{ d.event_type }}</span>
-                    <span v-if="d.request_id" class="font-mono text-[12px] text-ink-faint">#{{ d.request_id }}</span>
+                    <span class="flex-1 tabular-nums text-[12.5px] text-ink-900">{{ d.event_type }}</span>
+                    <span v-if="d.request_id" class="tabular-nums text-[12px] text-ink-faint">#{{ d.request_id }}</span>
                   </button>
                   <pre v-if="openPayload === d.id" class="mx-[18px] mb-3 max-h-[280px] overflow-auto rounded-ctl bg-[rgb(21,23,30)] p-3 text-[12px] text-[rgb(236,238,243)]">{{ JSON.stringify(d.payload, null, 2) }}</pre>
                 </li>

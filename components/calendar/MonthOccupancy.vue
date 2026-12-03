@@ -134,11 +134,11 @@ const dayLabel = (d: Date) => d.toLocaleDateString(t('en-GB', 'es-ES'), { weekda
 
     <p v-if="failed" class="mt-3 rounded-card border border-danger-border bg-danger-bg px-4 py-3 text-[13px] text-danger-text">
       {{ t('The month could not be loaded.', 'No se ha podido cargar el mes.') }}
-      <button type="button" class="ml-2 font-semibold underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
+      <button type="button" class="ml-2 font-normal underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
     </p>
 
     <div class="mt-3 grid grid-cols-7 gap-px overflow-hidden rounded-card border border-line bg-line">
-      <div v-for="w in weekdays" :key="w" class="bg-surface-subtle px-2 py-1.5 text-[11px] font-semibold uppercase tracking-[.04em] text-ink-muted">{{ w }}</div>
+      <div v-for="w in weekdays" :key="w" class="bg-surface-subtle px-2 py-1.5 text-[11px] font-medium uppercase tracking-[.04em] text-ink-muted">{{ w }}</div>
       <button
         v-for="d in days"
         :key="d.day.toDateString()"
@@ -152,7 +152,7 @@ const dayLabel = (d: Date) => d.toLocaleDateString(t('en-GB', 'es-ES'), { weekda
         @click="emit('openDay', d.day)"
       >
         <span class="flex items-center justify-between">
-          <span class="flex h-6 w-6 items-center justify-center rounded-full text-[12.5px] font-semibold" :class="isToday(d.day) ? 'bg-brand text-brand-on' : 'text-ink-900'">{{ d.day.getDate() }}</span>
+          <span class="flex h-6 w-6 items-center justify-center rounded-full text-[12.5px] font-normal" :class="isToday(d.day) ? 'bg-brand text-brand-on' : 'text-ink-900'">{{ d.day.getDate() }}</span>
           <span v-if="d.visits" class="text-[11.5px] text-ink-muted">{{ d.visits }}</span>
         </span>
         <template v-if="loading">
@@ -165,9 +165,9 @@ const dayLabel = (d: Date) => d.toLocaleDateString(t('en-GB', 'es-ES'), { weekda
           <span v-if="d.share !== null" class="h-1.5 w-full overflow-hidden rounded-full bg-chip-bg" aria-hidden="true">
             <span class="block h-full rounded-full" :class="tone(d)" :style="{ width: `${Math.max(d.share * 100, d.bookedMin ? 4 : 0)}%` }" />
           </span>
-          <span v-if="d.share !== null" class="text-[11.5px] font-medium text-ink-700" data-cy="month-day-share">{{ pct(d.share) }}</span>
+          <span v-if="d.share !== null" class="text-[11.5px] font-normal text-ink-700" data-cy="month-day-share">{{ pct(d.share) }}</span>
           <span v-if="d.freeMin !== null && d.freeMin > 0" class="text-[11.5px] text-ink-muted" data-cy="month-day-free">{{ hoursLabel(d.freeMin) }} {{ t('free', 'libres') }}</span>
-          <span v-else-if="d.freeMin === 0" class="text-[11.5px] font-medium text-danger-text">{{ t('Full', 'Lleno') }}</span>
+          <span v-else-if="d.freeMin === 0" class="text-[11.5px] font-normal text-danger-text">{{ t('Full', 'Lleno') }}</span>
           <span v-else-if="d.capacityMin === null && d.bookedMin" class="text-[11.5px] text-ink-muted">{{ hoursLabel(d.bookedMin) }} {{ t('booked', 'reservado') }}</span>
         </template>
       </button>

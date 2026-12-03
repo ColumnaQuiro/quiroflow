@@ -58,9 +58,9 @@ watch(() => turns.value.length + (thinking.value ? 1 : 0), () => {
   >
     <header class="flex shrink-0 items-start justify-between gap-3 border-b border-line-divider p-4">
       <div class="flex items-center gap-2.5">
-        <span class="flex h-[22px] w-[22px] items-center justify-center rounded-[7px] bg-brand text-[11px] font-bold text-brand-on">AI</span>
+        <span class="flex h-[22px] w-[22px] items-center justify-center rounded-[7px] bg-brand text-[11px] font-semibold text-brand-on">AI</span>
         <div class="flex flex-col">
-          <span class="text-[12.5px] font-semibold tracking-tightTitle text-ink-900">{{ t('Try', 'Prueba a') }} {{ personaName }}</span>
+          <span class="text-[12.5px] font-normal tracking-tightTitle text-ink-900">{{ t('Try', 'Prueba a') }} {{ personaName }}</span>
           <span class="text-[11px] text-ink-muted">{{ t('Nothing is sent and nothing is booked', 'No se envía ni se reserva nada') }}</span>
         </div>
       </div>
@@ -74,7 +74,7 @@ watch(() => turns.value.length + (thinking.value ? 1 : 0), () => {
         :key="s.key"
         type="button"
         class="rounded-pill border px-2 py-0.5 text-[11px] touch:py-2"
-        :class="scenario === s.key ? 'border-brand-tintBorder bg-brand-tint font-medium text-brand-text' : 'border-chip-border bg-chip-bg text-ink-muted hover:text-ink-700'"
+        :class="scenario === s.key ? 'border-brand-tintBorder bg-brand-tint font-normal text-brand-text' : 'border-chip-border bg-chip-bg text-ink-muted hover:text-ink-700'"
         :aria-pressed="scenario === s.key"
         :disabled="thinking"
         :data-test="`test-chat-scenario-${s.key}`"
@@ -83,7 +83,7 @@ watch(() => turns.value.length + (thinking.value ? 1 : 0), () => {
       <button
         v-if="turns.length"
         type="button"
-        class="ml-auto text-[11px] font-medium text-ink-muted hover:text-danger-text"
+        class="ml-auto text-[11px] font-normal text-ink-muted hover:text-danger-text"
         :disabled="thinking"
         data-test="test-chat-reset"
         @click="reset"

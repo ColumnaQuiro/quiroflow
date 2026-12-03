@@ -112,7 +112,7 @@ const title = computed(() => (props.section === 'clinical' ? t('Clinic fields', 
     <form v-else class="mt-3 space-y-3" data-cy="custom-fields-form" @submit.prevent="save">
       <div class="grid gap-x-4 gap-y-3 sm:grid-cols-2">
         <div v-for="a in attributes" :key="a.id" :class="a.kind === 'long_text' ? 'sm:col-span-2' : ''">
-          <label :for="`cf-${a.id}`" class="block text-[12px] font-medium text-ink-muted">{{ a.label }}</label>
+          <label :for="`cf-${a.id}`" class="block text-[12px] font-normal text-ink-muted">{{ a.label }}</label>
           <PatientsAttributeInput v-model="draft[a.id]" :attribute="a" :input-id="`cf-${a.id}`" />
         </div>
       </div>

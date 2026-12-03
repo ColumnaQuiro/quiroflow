@@ -165,7 +165,7 @@ const initials = computed(() => shownName.value.split(/\s+/).filter(Boolean).sli
             data-cy="branding-status"
           >
             <div class="min-w-0 flex-1">
-              <p class="text-[14px] font-semibold text-ink-900">
+              <p class="text-[14px] font-normal text-ink-900">
                 {{ active ? t('Your patients see this look', 'Tus pacientes ven esta marca') : t('Preview only: your patients still see QuiroFlow', 'Solo vista previa: tus pacientes siguen viendo QuiroFlow') }}
               </p>
               <p class="mt-0.5 text-[13px] leading-snug text-ink-muted">
@@ -179,7 +179,7 @@ const initials = computed(() => shownName.value.split(/\s+/).filter(Boolean).sli
               </p>
             </div>
             <template v-if="!active">
-              <NuxtLink v-if="store.isOwner" to="/subscription?addon=branding" class="inline-flex h-9 items-center rounded-ctl border border-brand bg-brand px-3.5 text-[13px] font-semibold text-brand-on hover:bg-brand-hover touch:h-11" data-cy="branding-activate">
+              <NuxtLink v-if="store.isOwner" to="/subscription?addon=branding" class="inline-flex h-9 items-center rounded-ctl border border-brand bg-brand px-3.5 text-[13px] font-normal text-brand-on hover:bg-brand-hover touch:h-11" data-cy="branding-activate">
                 {{ t('Switch it on', 'Activar') }}
               </NuxtLink>
               <span v-else class="text-[12.5px] text-ink-muted" data-cy="branding-ask-owner">{{ t('The account owner can switch it on from Subscription.', 'El propietario de la cuenta puede activarla desde Suscripción.') }}</span>
@@ -188,10 +188,10 @@ const initials = computed(() => shownName.value.split(/\s+/).filter(Boolean).sli
 
           <div class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
             <section aria-labelledby="h-brand" class="rounded-card border border-line bg-surface px-[18px] py-4">
-              <h2 id="h-brand" class="text-[16px] font-bold text-ink-900">{{ t('Your look', 'Tu marca') }}</h2>
+              <h2 id="h-brand" class="text-[16px] font-semibold text-ink-900">{{ t('Your look', 'Tu marca') }}</h2>
 
               <div class="mt-4 flex flex-col gap-2">
-                <span class="text-[12.5px] font-semibold text-ink-500">{{ t('Logo', 'Logo') }}</span>
+                <span class="text-[12.5px] font-normal text-ink-500">{{ t('Logo', 'Logo') }}</span>
                 <div class="flex items-center gap-3">
                   <div class="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-ctl border border-line bg-surface-subtle">
                     <img v-if="logoUrl" :src="logoUrl" class="h-full w-full object-contain" :alt="t('Clinic logo', 'Logo de la clínica')" data-cy="branding-logo" />
@@ -215,7 +215,7 @@ const initials = computed(() => shownName.value.split(/\s+/).filter(Boolean).sli
               </div>
 
               <label class="mt-5 flex flex-col gap-2">
-                <span class="text-[12.5px] font-semibold text-ink-500">{{ t('Name in the app', 'Nombre en la app') }}</span>
+                <span class="text-[12.5px] font-normal text-ink-500">{{ t('Name in the app', 'Nombre en la app') }}</span>
                 <input
                   v-model="name"
                   maxlength="40"
@@ -227,7 +227,7 @@ const initials = computed(() => shownName.value.split(/\s+/).filter(Boolean).sli
               </label>
 
               <div class="mt-5 flex flex-col gap-2">
-                <span id="l-colour" class="text-[12.5px] font-semibold text-ink-500">{{ t('Colour', 'Color') }}</span>
+                <span id="l-colour" class="text-[12.5px] font-normal text-ink-500">{{ t('Colour', 'Color') }}</span>
                 <div class="flex flex-wrap items-center gap-2" role="group" aria-labelledby="l-colour">
                   <button
                     v-for="preset in CLINIC_BRAND_PRESETS"
@@ -254,7 +254,7 @@ const initials = computed(() => shownName.value.split(/\s+/).filter(Boolean).sli
                     v-model="colorText"
                     maxlength="7"
                     :placeholder="QUIROFLOW_COLOR"
-                    class="h-9 w-28 rounded-ctl border bg-surface px-3 font-mono text-[14px] text-ink-900 focus:outline-none focus:ring-1 touch:h-11"
+                    class="h-9 w-28 rounded-ctl border bg-surface px-3 tabular-nums text-[14px] text-ink-900 focus:outline-none focus:ring-1 touch:h-11"
                     :class="colorInvalid ? 'border-danger-text focus:border-danger-text focus:ring-danger-text' : 'border-line-control focus:border-brand focus:ring-brand'"
                     :aria-label="t('Colour code', 'Código del color')"
                     :aria-invalid="colorInvalid"
@@ -276,7 +276,7 @@ const initials = computed(() => shownName.value.split(/\s+/).filter(Boolean).sli
             </section>
 
             <section aria-labelledby="h-preview" class="rounded-card border border-line bg-surface px-[18px] py-4">
-              <h2 id="h-preview" class="text-[16px] font-bold text-ink-900">{{ t('What patients see', 'Lo que ven los pacientes') }}</h2>
+              <h2 id="h-preview" class="text-[16px] font-semibold text-ink-900">{{ t('What patients see', 'Lo que ven los pacientes') }}</h2>
               <p class="mt-1 text-[13.5px] leading-snug text-ink-muted">{{ t('In the light and the dark theme, as each phone is set.', 'En el tema claro y en el oscuro, según tenga el teléfono cada paciente.') }}</p>
 
               <div class="mt-4 grid grid-cols-2 gap-3" aria-hidden="true">
@@ -289,19 +289,19 @@ const initials = computed(() => shownName.value.split(/\s+/).filter(Boolean).sli
                 >
                   <div class="flex items-center gap-2 px-3 pb-2 pt-3">
                     <img v-if="logoUrl" :src="logoUrl" alt="" class="h-6 w-6 shrink-0 rounded-[6px] object-contain" />
-                    <span v-else class="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] bg-brand text-[9.5px] font-bold text-brand-on">{{ initials }}</span>
-                    <span class="truncate text-[12.5px] font-semibold" data-cy="branding-preview-name">{{ shownName }}</span>
+                    <span v-else class="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] bg-brand text-[9.5px] font-semibold text-brand-on">{{ initials }}</span>
+                    <span class="truncate text-[12.5px] font-normal" data-cy="branding-preview-name">{{ shownName }}</span>
                   </div>
                   <div class="mx-3 rounded-[12px] border border-brand-tintBorder bg-brand-tint p-3">
-                    <p class="text-[10.5px] font-semibold uppercase tracking-[.06em] text-brand-text">{{ t('Next visit', 'Próxima cita') }}</p>
+                    <p class="text-[10.5px] font-medium uppercase tracking-[.06em] text-brand-text">{{ t('Next visit', 'Próxima cita') }}</p>
                     <p class="mt-1 text-[13px] font-semibold">{{ t('Thursday, 10:30', 'Jueves, 10:30') }}</p>
                     <p class="text-[11.5px]" style="color: rgb(var(--pv-muted))">{{ t('Adjustment', 'Ajuste') }}</p>
                   </div>
-                  <div class="mx-3 mt-2.5 flex h-9 items-center justify-center rounded-[10px] bg-brand text-[12.5px] font-semibold text-brand-on">
+                  <div class="mx-3 mt-2.5 flex h-9 items-center justify-center rounded-[10px] bg-brand text-[12.5px] font-normal text-brand-on">
                     {{ t('Book a visit', 'Reservar cita') }}
                   </div>
-                  <p class="mx-3 mt-2.5 text-[11.5px] font-medium text-brand-text2">{{ t('See all my visits', 'Ver todas mis citas') }}</p>
-                  <div class="mt-3 flex justify-around border-t px-2 py-2.5 text-[10px] font-medium" style="border-color: rgb(var(--pv-line)); background-color: rgb(var(--pv-surface))">
+                  <p class="mx-3 mt-2.5 text-[11.5px] font-normal text-brand-text2">{{ t('See all my visits', 'Ver todas mis citas') }}</p>
+                  <div class="mt-3 flex justify-around border-t px-2 py-2.5 text-[10px] font-normal" style="border-color: rgb(var(--pv-line)); background-color: rgb(var(--pv-surface))">
                     <span class="text-brand-text">{{ t('Home', 'Inicio') }}</span>
                     <span style="color: rgb(var(--pv-muted))">{{ t('Visits', 'Citas') }}</span>
                     <span style="color: rgb(var(--pv-muted))">{{ t('Messages', 'Mensajes') }}</span>

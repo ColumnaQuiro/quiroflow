@@ -151,9 +151,9 @@ const inputCls = 'block w-full rounded-ctl border border-line-control bg-surface
       <div class="shrink-0 px-4 pt-2.5">
         <div class="mx-auto mb-2 h-1 w-[38px] rounded-full bg-line-control md:hidden" />
         <div class="flex items-center justify-between gap-2 pb-2">
-          <button v-if="selected" type="button" class="py-1 text-[14px] font-medium text-brand-text" data-cy="wa-template-back" @click="selectedKey = ''"><AppChevron dir="left" /> {{ t('Templates', 'Plantillas') }}</button>
+          <button v-if="selected" type="button" class="py-1 text-[14px] font-normal text-brand-text" data-cy="wa-template-back" @click="selectedKey = ''"><AppChevron dir="left" /> {{ t('Templates', 'Plantillas') }}</button>
           <p v-else class="text-[16px] font-semibold text-ink-900">{{ t('Send a template', 'Enviar una plantilla') }}</p>
-          <button type="button" class="py-1 text-[14px] font-medium text-brand-text" @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</button>
+          <button type="button" class="py-1 text-[14px] font-normal text-brand-text" @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</button>
         </div>
       </div>
 
@@ -171,8 +171,8 @@ const inputCls = 'block w-full rounded-ctl border border-line-control bg-surface
           <li v-for="tpl in templates" :key="keyOf(tpl)">
             <button type="button" class="block w-full py-3 text-left" data-cy="wa-template-option" @click="choose(tpl)">
               <span class="flex items-center gap-2">
-                <span class="truncate text-[14.5px] font-medium text-ink-900">{{ tpl.name }}</span>
-                <span class="shrink-0 rounded-pill bg-chip-bg px-1.5 py-px text-[11px] font-medium text-chip-text">{{ tpl.language }}</span>
+                <span class="truncate text-[14.5px] font-normal text-ink-900">{{ tpl.name }}</span>
+                <span class="shrink-0 rounded-pill bg-chip-bg px-1.5 py-px text-[11px] font-normal text-chip-text">{{ tpl.language }}</span>
               </span>
               <span class="mt-0.5 line-clamp-2 text-[12.5px] leading-snug text-ink-muted2">{{ tpl.bodyText }}</span>
             </button>
@@ -182,17 +182,17 @@ const inputCls = 'block w-full rounded-ctl border border-line-control bg-surface
         <!-- The chosen one -->
         <div v-else class="space-y-3" data-cy="wa-template-form">
           <div>
-            <p class="text-[14.5px] font-semibold text-ink-900">{{ selected.name }} <span class="text-[12px] font-medium text-ink-muted2">({{ selected.language }})</span></p>
-            <p class="mt-1.5 whitespace-pre-wrap rounded-[10px] bg-surface-page px-3 py-2.5 text-[13.5px] leading-snug text-ink-700" data-cy="wa-template-body">{{ selected.bodyText }}</p>
+            <p class="text-[14.5px] font-normal text-ink-900">{{ selected.name }} <span class="text-[12px] font-normal text-ink-muted2">({{ selected.language }})</span></p>
+            <p class="mt-1.5 whitespace-pre-wrap rounded-card bg-surface-page px-3 py-2.5 text-[13.5px] leading-snug text-ink-700" data-cy="wa-template-body">{{ selected.bodyText }}</p>
           </div>
 
           <label v-for="(v, i) in variables" :key="i" class="block">
-            <span class="mb-1 block text-[12.5px] font-medium text-ink-muted">{{ slot(i + 1) }}</span>
+            <span class="mb-1 block text-[12.5px] font-normal text-ink-muted">{{ slot(i + 1) }}</span>
             <input v-model="variables[i]" type="text" :class="inputCls" data-cy="wa-template-variable" />
           </label>
 
           <template v-if="isLocation">
-            <p class="text-[12.5px] font-medium text-ink-muted">{{ t('Location (required by the template)', 'Ubicación (la pide la plantilla)') }}</p>
+            <p class="text-[12.5px] font-normal text-ink-muted">{{ t('Location (required by the template)', 'Ubicación (la pide la plantilla)') }}</p>
             <div class="grid grid-cols-2 gap-2">
               <input v-model="latitude" type="number" step="any" inputmode="decimal" :placeholder="t('Latitude', 'Latitud')" :class="inputCls" />
               <input v-model="longitude" type="number" step="any" inputmode="decimal" :placeholder="t('Longitude', 'Longitud')" :class="inputCls" />
@@ -201,7 +201,7 @@ const inputCls = 'block w-full rounded-ctl border border-line-control bg-surface
             <input v-model="locationAddress" type="text" :placeholder="t('Address', 'Dirección')" :class="inputCls" />
           </template>
           <label v-else-if="selected.mediaHeaderFormat" class="block">
-            <span class="mb-1 block text-[12.5px] font-medium text-ink-muted">{{ t('Attachment', 'Adjunto') }} ({{ selected.mediaHeaderFormat.toLowerCase() }})</span>
+            <span class="mb-1 block text-[12.5px] font-normal text-ink-muted">{{ t('Attachment', 'Adjunto') }} ({{ selected.mediaHeaderFormat.toLowerCase() }})</span>
             <select v-model="attachmentFileId" :class="inputCls">
               <option value="">{{ t('No attachment', 'Sin adjunto') }}</option>
               <option v-for="f in files" :key="f.id" :value="f.id">{{ f.file_name }}</option>

@@ -236,15 +236,15 @@ const dayLabel = computed(() => {
 <template>
   <ReportScreen :title="t('Daily Transactions', 'Transacciones del día')" path="/reports/daily-transactions" :description="t('Every payment and refund recorded on a given day, for end-of-day cash reconciliation.', 'Todos los pagos y reembolsos registrados en un día, para el cuadre de caja.')">
     <template #filters>
-      <div class="flex h-9 shrink-0 items-center rounded-full border border-line-control bg-surface" data-cy="report-daily-transactions-day">
+      <div class="flex h-9 shrink-0 items-center rounded-ctl border border-line-control bg-surface" data-cy="report-daily-transactions-day">
         <button type="button" class="flex h-9 w-11 items-center justify-center text-ink-muted" :aria-label="t('Previous day', 'Día anterior')" data-cy="report-daily-transactions-prev" @click="shiftDay(-1)"><AppChevron dir="left" :size="16" /></button>
-        <label class="relative flex h-full items-center whitespace-nowrap px-1 text-[13px] font-semibold text-ink-700">
+        <label class="relative flex h-full items-center whitespace-nowrap px-1 text-[13px] font-normal text-ink-700">
           {{ dayLabel }}
           <input v-model="dateStr" type="date" :aria-label="t('Day', 'Día')" class="absolute inset-0 h-full w-full cursor-pointer opacity-0" data-cy="report-daily-transactions-date" />
         </label>
         <button type="button" class="flex h-9 w-11 items-center justify-center text-ink-muted" :aria-label="t('Next day', 'Día siguiente')" data-cy="report-daily-transactions-next" @click="shiftDay(1)"><AppChevron dir="right" :size="16" /></button>
       </div>
-      <button v-if="!isToday" type="button" class="h-9 shrink-0 rounded-full border border-line-control bg-surface px-3 text-[13px] font-semibold text-ink-700" @click="dateStr = todayISO()">
+      <button v-if="!isToday" type="button" class="h-9 shrink-0 rounded-ctl border border-line-control bg-surface px-3 text-[13px] font-normal text-ink-700" @click="dateStr = todayISO()">
         {{ t('Today', 'Hoy') }}
       </button>
       <ReportPeopleFilters v-model:practitioner-id="practitionerFilter" v-model:clinic-id="clinicFilter" :locked-to="reportsPractitionerId" :practitioners="practitioners" :clinics="clinics" />
@@ -252,23 +252,23 @@ const dayLabel = computed(() => {
 
     <p v-if="failed" class="rounded-card border border-danger-border bg-danger-bg px-3.5 py-3 text-[13.5px] text-danger-text" role="alert">
       {{ t('Could not load the report.', 'No se ha podido cargar el informe.') }}
-      <button type="button" class="ml-1 font-semibold underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
+      <button type="button" class="ml-1 font-normal underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
     </p>
 
     <div class="grid grid-cols-2 gap-3 md:grid-cols-3">
       <ReportsStat :label="t('Net collected', 'Neto cobrado')" :loading="loading" class="col-span-2 md:col-span-1">
-        <p class="font-mono text-[23px] font-semibold text-ink-900" data-cy="report-daily-transactions-net">{{ formatEur(netCents) }}</p>
+        <p class="tabular-nums text-[23px] font-semibold text-ink-900" data-cy="report-daily-transactions-net">{{ formatEur(netCents) }}</p>
       </ReportsStat>
       <template v-if="!loading">
         <ReportsStat v-for="row in byMethod" :key="row.method" :label="labelForMethod(row.method)">
-          <p class="font-mono text-[23px] font-semibold text-ink-900" data-cy="report-daily-transactions-method">{{ formatEur(row.cents) }}</p>
+          <p class="tabular-nums text-[23px] font-semibold text-ink-900" data-cy="report-daily-transactions-method">{{ formatEur(row.cents) }}</p>
         </ReportsStat>
         <!-- Deliberately outside "Net collected": this money was collected on
         whatever day the patient paid it in, and counting it again here would
         make the day's takings disagree with the drawer. -->
         <div v-if="creditAppliedCents > 0" class="rounded-card border border-dashed border-line-control bg-surface p-4 shadow-card">
           <p class="text-[11px] font-medium uppercase tracking-wide text-ink-muted2">{{ t('Credit applied', 'Crédito aplicado') }}</p>
-          <p class="mt-1.5 font-mono text-[23px] font-semibold text-ink-muted2">{{ formatEur(creditAppliedCents) }}</p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-muted2">{{ formatEur(creditAppliedCents) }}</p>
           <p class="mt-1 text-[11px] text-ink-faint2">{{ t('Not money in today', 'No es dinero que entra hoy') }}</p>
         </div>
       </template>

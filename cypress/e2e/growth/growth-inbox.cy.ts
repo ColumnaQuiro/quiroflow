@@ -557,17 +557,17 @@ describe('Growth in the shared Inbox', () => {
     cy.showAllConversations()
 
     cy.contains('[data-test="lead-row"]', 'Back To Unread').click()
-    cy.contains('[data-test="lead-row"] span', 'Back To Unread').should('have.class', 'font-medium')
+    cy.contains('[data-test="lead-row"] span', 'Back To Unread').should('have.class', 'font-normal')
 
     cy.get('[data-cy="lead-mark-unread"]').click()
     cy.get('[data-test="lead-thread"]').should('not.exist')
-    cy.contains('[data-test="lead-row"] span', 'Back To Unread').should('have.class', 'font-bold')
+    cy.contains('[data-test="lead-row"] span', 'Back To Unread').should('have.class', 'font-semibold')
 
     // Mine, and stored: still unread after a reload -- and so back in Needs
     // reply, which the Inbox opens on, although the clinic wrote last.
     cy.reload()
     cy.get('[data-cy=inbox-filter-needs-reply]').should('have.attr', 'aria-pressed', 'true')
-    cy.contains('[data-test="lead-row"] span', 'Back To Unread').should('have.class', 'font-bold')
+    cy.contains('[data-test="lead-row"] span', 'Back To Unread').should('have.class', 'font-semibold')
   })
 
   it('opens that lead from the rail, not just the board', () => {

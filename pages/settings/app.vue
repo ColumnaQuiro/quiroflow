@@ -229,23 +229,23 @@ const activeLast30Days = computed(() => usage.value.active)
         <div class="flex min-w-0 max-w-[980px] flex-1 flex-col gap-4">
           <p class="text-[13.5px] text-ink-muted">
             {{ t('How patients get the QuiroFlow app, what they can do in it, and how many use it. Booking from your public website is set under', 'Cómo consiguen los pacientes la app de QuiroFlow, qué pueden hacer con ella y cuántos la usan. Las reservas desde tu web pública se configuran en') }}
-            <NuxtLink to="/settings/online-booking" class="font-medium text-brand-text hover:underline">{{ t('Online Booking', 'Reservas online') }}</NuxtLink>.
+            <NuxtLink to="/settings/online-booking" class="font-normal text-brand-text hover:underline">{{ t('Online Booking', 'Reservas online') }}</NuxtLink>.
           </p>
 
           <!-- Usage: a glance strip up top rather than the page's last section. -->
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-3" data-cy="app-usage">
             <div class="flex flex-col gap-1 rounded-card border border-line bg-surface px-[18px] py-4">
-              <span class="text-[12.5px] font-semibold text-ink-muted">{{ t('Devices installed', 'Dispositivos instalados') }}</span>
+              <span class="text-[12.5px] font-normal text-ink-muted">{{ t('Devices installed', 'Dispositivos instalados') }}</span>
               <UiSkeleton v-if="usageLoading" class="mt-1 h-7 w-12 rounded-ctlSm" />
-              <strong v-else class="font-mono text-[23px] font-semibold text-ink-900">{{ totalDevices }}</strong>
+              <strong v-else class="tabular-nums text-[23px] font-semibold text-ink-900">{{ totalDevices }}</strong>
             </div>
             <div class="flex flex-col gap-1 rounded-card border border-line bg-surface px-[18px] py-4">
-              <span class="text-[12.5px] font-semibold text-ink-muted">{{ t('Active in the last 30 days', 'Activos en los últimos 30 días') }}</span>
+              <span class="text-[12.5px] font-normal text-ink-muted">{{ t('Active in the last 30 days', 'Activos en los últimos 30 días') }}</span>
               <UiSkeleton v-if="usageLoading" class="mt-1 h-7 w-12 rounded-ctlSm" />
-              <strong v-else class="font-mono text-[23px] font-semibold text-ink-900">{{ activeLast30Days }}</strong>
+              <strong v-else class="tabular-nums text-[23px] font-semibold text-ink-900">{{ activeLast30Days }}</strong>
             </div>
             <div class="flex flex-col gap-2.5 rounded-card border border-line bg-surface px-[18px] py-4">
-              <span class="text-[12.5px] font-semibold text-ink-muted">{{ t('By platform', 'Por plataforma') }}</span>
+              <span class="text-[12.5px] font-normal text-ink-muted">{{ t('By platform', 'Por plataforma') }}</span>
               <div class="flex h-2.5 gap-0.5 overflow-hidden rounded-pill bg-chip-bg" aria-hidden="true">
                 <span class="bg-brand" :style="{ width: platformShare('ios') }" />
                 <span class="bg-brand/55" :style="{ width: platformShare('android') }" />
@@ -268,7 +268,7 @@ const activeLast30Days = computed(() => usage.value.active)
                trip first. -->
           <section aria-labelledby="h-share" class="overflow-hidden rounded-card border border-line bg-surface">
             <div class="px-[18px] pt-4">
-              <h2 id="h-share" class="text-[16px] font-bold text-ink-900">{{ t('Share the app', 'Compartir la app') }}</h2>
+              <h2 id="h-share" class="text-[16px] font-semibold text-ink-900">{{ t('Share the app', 'Compartir la app') }}</h2>
               <p class="mt-1 text-[13.5px] leading-snug text-ink-muted">
                 {{ t('Patients install QuiroFlow, tap "Join your clinic" and enter this code once. The web portal\'s sign-in asks for the same code.', 'Los pacientes instalan QuiroFlow, tocan "Unirse a tu clínica" e introducen este código una vez. El acceso al portal web pide el mismo código.') }}
               </p>
@@ -276,20 +276,20 @@ const activeLast30Days = computed(() => usage.value.active)
 
             <div class="flex flex-col gap-6 px-[18px] pb-[18px] pt-4 sm:flex-row sm:items-center">
               <div class="flex min-w-0 flex-1 flex-col gap-2.5">
-                <span class="text-[12.5px] font-semibold text-ink-500">{{ t('Clinic code', 'Código de la clínica') }}</span>
+                <span class="text-[12.5px] font-normal text-ink-500">{{ t('Clinic code', 'Código de la clínica') }}</span>
                 <div class="flex items-center gap-2.5">
-                  <code class="flex h-[52px] min-w-0 flex-1 items-center truncate rounded-ctl border border-line bg-surface-page px-4 font-mono text-[22px] font-medium tracking-[.04em] text-ink-900" data-cy="app-join-code">{{ store.accountSlug }}</code>
+                  <code class="flex h-[52px] min-w-0 flex-1 items-center truncate rounded-ctl border border-line bg-surface-page px-4 font-mono text-[22px] font-normal tracking-[.04em] text-ink-900" data-cy="app-join-code">{{ store.accountSlug }}</code>
                   <UiBtn class="!h-[52px]" data-cy="app-join-code-copy" @click="copyLink('code', store.accountSlug)">
                     {{ copiedKey === 'code' ? t('Copied', 'Copiado') : t('Copy code', 'Copiar código') }}
                   </UiBtn>
                 </div>
                 <div class="mt-1 flex flex-wrap gap-2">
-                  <NuxtLink to="/print/desk-sign" target="_blank" data-cy="app-desk-sign" class="inline-flex h-9 touch:h-11 items-center gap-1.5 rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] font-medium text-ink-500 hover:border-line-controlHover">
+                  <NuxtLink to="/print/desk-sign" target="_blank" data-cy="app-desk-sign" class="inline-flex h-9 touch:h-11 items-center gap-1.5 rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] font-normal text-ink-500 hover:border-line-controlHover">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 14h10v7H7z" /></svg>
                     {{ t('Print a desk sign', 'Imprimir un cartel') }}
                   </NuxtLink>
                   <!-- Scan on arrival: "Ya estoy aquí" (pages/portal/check-in.vue). -->
-                  <NuxtLink to="/print/check-in-sign" target="_blank" data-cy="app-check-in-sign" class="inline-flex h-9 touch:h-11 items-center gap-1.5 rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] font-medium text-ink-500 hover:border-line-controlHover">
+                  <NuxtLink to="/print/check-in-sign" target="_blank" data-cy="app-check-in-sign" class="inline-flex h-9 touch:h-11 items-center gap-1.5 rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] font-normal text-ink-500 hover:border-line-controlHover">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 14h10v7H7z" /></svg>
                     {{ t('Print a check-in sign', 'Imprimir cartel de llegada') }}
                   </NuxtLink>
@@ -307,10 +307,10 @@ const activeLast30Days = computed(() => usage.value.active)
             </div>
 
             <div class="flex flex-col gap-2.5 border-t border-line-row px-[18px] pb-4 pt-3.5">
-              <span class="text-[12.5px] font-semibold text-ink-500">{{ t('Store links, to send to a patient', 'Enlaces de las tiendas, para enviar a un paciente') }}</span>
+              <span class="text-[12.5px] font-normal text-ink-500">{{ t('Store links, to send to a patient', 'Enlaces de las tiendas, para enviar a un paciente') }}</span>
               <div v-for="link in [{ key: 'ios', label: 'App Store', url: iosUrl }, { key: 'android', label: 'Google Play', url: androidUrl }]" :key="link.key">
                 <div v-if="link.url" class="flex items-center gap-2.5">
-                  <span class="w-24 shrink-0 text-[13.5px] font-semibold text-ink-700">{{ link.label }}</span>
+                  <span class="w-24 shrink-0 text-[13.5px] font-normal text-ink-700">{{ link.label }}</span>
                   <code class="min-w-0 flex-1 truncate rounded-ctlSm bg-surface-page px-2.5 py-2 font-mono text-[12.5px] text-ink-500">{{ link.url }}</code>
                   <UiBtn class="w-24" :class="copiedKey === link.key ? '!border-success-border !bg-success-bg !text-success-text' : ''" @click="copyLink(link.key, link.url)">
                     {{ copiedKey === link.key ? t('Copied', 'Copiado') : t('Copy', 'Copiar') }}
@@ -335,7 +335,7 @@ const activeLast30Days = computed(() => usage.value.active)
           <template v-else>
             <section aria-labelledby="h-can" class="overflow-hidden rounded-card border border-line bg-surface">
               <div class="px-[18px] pb-2 pt-4">
-                <h2 id="h-can" class="text-[16px] font-bold text-ink-900">{{ t('What patients can do', 'Qué pueden hacer los pacientes') }}</h2>
+                <h2 id="h-can" class="text-[16px] font-semibold text-ink-900">{{ t('What patients can do', 'Qué pueden hacer los pacientes') }}</h2>
                 <p class="mt-1 text-[13.5px] text-ink-muted">{{ t('For patients who already have a record with you and have signed in.', 'Para pacientes que ya tienen ficha contigo y han iniciado sesión.') }}</p>
               </div>
               <div class="px-[18px]">
@@ -349,7 +349,7 @@ const activeLast30Days = computed(() => usage.value.active)
                 <SettingsSwitchRow v-model="rescheduleEnabled" data-cy="app-reschedule" :title="t('Move an appointment to another time', 'Cambiar la hora de una cita')" />
                 <div v-if="cancelEnabled || rescheduleEnabled" class="flex flex-wrap items-center gap-3.5 border-t border-line-row py-3">
                   <div class="flex min-w-[240px] flex-1 flex-col gap-0.5">
-                    <label for="notice-hours" class="text-[14.5px] font-bold text-ink-900">{{ t('Notice required to cancel or move', 'Antelación mínima para cancelar o cambiar') }}</label>
+                    <label for="notice-hours" class="text-[14.5px] font-semibold text-ink-900">{{ t('Notice required to cancel or move', 'Antelación mínima para cancelar o cambiar') }}</label>
                     <span class="text-[13px] leading-snug text-ink-500">
                       {{ t('Inside this window the app asks the patient to contact you instead, and will not move an appointment into it.', 'Dentro de este margen la app pide al paciente que contacte contigo, y no mueve una cita a una hora dentro de él.') }}
                     </span>
@@ -374,18 +374,18 @@ const activeLast30Days = computed(() => usage.value.active)
 
             <section v-if="can('communication_config')" aria-labelledby="h-announce" class="overflow-hidden rounded-card border border-line bg-surface">
               <div class="px-[18px] pt-4">
-                <h2 id="h-announce" class="text-[16px] font-bold text-ink-900">{{ t('Send an announcement', 'Enviar un aviso') }}</h2>
+                <h2 id="h-announce" class="text-[16px] font-semibold text-ink-900">{{ t('Send an announcement', 'Enviar un aviso') }}</h2>
                 <p class="mt-1 text-[13.5px] leading-snug text-ink-muted">
                   {{ t('A push notification to every patient with the app who has not opted out. It cannot be recalled.', 'Una notificación a cada paciente con la app que no se haya dado de baja. No se puede retirar.') }}
                 </p>
               </div>
               <div class="flex flex-col gap-6 px-[18px] pb-[18px] pt-3.5 md:flex-row">
                 <form class="flex min-w-0 flex-1 flex-col gap-3.5" @submit.prevent="askToSend">
-                  <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+                  <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
                     <span class="flex justify-between">{{ t('Title', 'Título') }} <span class="font-normal text-ink-muted">{{ pushTitle.length }}/64</span></span>
                     <input v-model="pushTitle" maxlength="64" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] font-normal text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand" />
                   </label>
-                  <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+                  <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
                     <span class="flex justify-between">{{ t('Message', 'Mensaje') }} <span class="font-normal text-ink-muted">{{ pushBody.length }}/300</span></span>
                     <textarea v-model="pushBody" rows="4" maxlength="300" class="resize-none rounded-ctl border border-line-control bg-surface px-3 py-2 text-[14px] font-normal leading-snug text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand" />
                   </label>
@@ -397,10 +397,10 @@ const activeLast30Days = computed(() => usage.value.active)
                   </div>
                 </form>
                 <div class="flex w-full shrink-0 flex-col gap-2 md:w-[320px]">
-                  <span class="text-[12.5px] font-semibold text-ink-500">{{ t('Preview', 'Vista previa') }}</span>
+                  <span class="text-[12.5px] font-normal text-ink-500">{{ t('Preview', 'Vista previa') }}</span>
                   <div class="flex flex-1 items-start rounded-[14px] bg-brand-tint px-4 py-5">
                     <div class="flex w-full gap-2.5 rounded-[14px] bg-surface/95 p-3 shadow-popover">
-                      <span class="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-ctl bg-brand text-[16px] font-bold text-brand-on" aria-hidden="true">Q</span>
+                      <span class="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-ctl bg-brand text-[16px] font-semibold text-brand-on" aria-hidden="true">Q</span>
                       <div class="flex min-w-0 flex-col gap-0.5">
                         <div class="flex justify-between gap-2 text-[12px] text-ink-muted"><span>QuiroFlow</span><span>{{ t('now', 'ahora') }}</span></div>
                         <strong class="break-words text-[13.5px] text-ink-900">{{ pushTitle.trim() || t('Your title', 'Tu título') }}</strong>
@@ -412,7 +412,7 @@ const activeLast30Days = computed(() => usage.value.active)
               </div>
 
               <div v-if="history.length > 0" class="border-t border-line">
-                <h3 class="px-[18px] pb-1.5 pt-3.5 text-[13.5px] font-bold text-ink-700">{{ t('Recently sent', 'Enviados recientemente') }}</h3>
+                <h3 class="px-[18px] pb-1.5 pt-3.5 text-[13.5px] font-semibold text-ink-700">{{ t('Recently sent', 'Enviados recientemente') }}</h3>
                 <ul>
                   <li v-for="b in history" :key="b.id" class="flex flex-col gap-1 border-t border-line-row px-[18px] py-2.5 sm:flex-row sm:items-baseline sm:gap-4">
                     <div class="flex min-w-0 flex-1 flex-col gap-0.5">

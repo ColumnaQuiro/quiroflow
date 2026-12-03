@@ -157,7 +157,7 @@ watch(
       onto a second row, as on a patient thread, instead of squeezing the
       name to its first letter. -->
       <div class="min-w-[11rem] flex-1 md:min-w-0">
-        <p class="truncate text-[15px] font-bold text-ink-900">{{ thread.name }}</p>
+        <p class="truncate text-[15px] font-semibold text-ink-900">{{ thread.name }}</p>
         <p class="truncate text-[12.5px] text-ink-muted2">
           {{ t('Lead', 'Contacto') }}<template v-if="thread.phone"> · {{ thread.phone }}</template>
           <template v-if="thread.source"> · {{ thread.source }}</template>
@@ -207,7 +207,7 @@ watch(
           <img v-if="message.mediaUrl && (message.mediaType === 'image' || message.mediaType === 'sticker')" :src="message.mediaUrl" alt="" class="mb-1 max-h-72 max-w-full rounded-ctl object-contain" data-test="lead-media" />
           <video v-else-if="message.mediaUrl && message.mediaType === 'video'" :src="message.mediaUrl" controls class="mb-1 max-w-full rounded-ctl" data-test="lead-media" />
           <audio v-else-if="message.mediaUrl && message.mediaType === 'audio'" :src="message.mediaUrl" controls class="mb-1 max-w-full" data-test="lead-media" />
-          <a v-else-if="message.mediaUrl" :href="message.mediaUrl" target="_blank" rel="noopener" class="mb-1 block font-semibold text-brand-text underline" data-test="lead-media">{{ message.mediaFilename || t('Open the file', 'Abrir el archivo') }}</a>
+          <a v-else-if="message.mediaUrl" :href="message.mediaUrl" target="_blank" rel="noopener" class="mb-1 block font-normal text-brand-text underline" data-test="lead-media">{{ message.mediaFilename || t('Open the file', 'Abrir el archivo') }}</a>
           <span v-else-if="message.mediaType" class="block italic text-ink-muted">{{ mediaLabel(message.mediaType) }}</span>
           <!-- A template's text is not stored, only its name: say what was
           sent instead of drawing an empty bubble. -->
@@ -220,7 +220,7 @@ watch(
         means delivered. A reply the AI receptionist sent on its own says so
         -- for the team; the lead got the message alone. -->
         <span class="flex items-center gap-1 text-[11px]" :class="isDryRun(message.status) ? 'text-warning-text' : message.status === 'failed' ? 'text-warning-text' : 'text-ink-faint'">
-          <span v-if="message.sentByAi" class="font-semibold uppercase tracking-[.04em] text-brand-text" data-test="lead-message-ai">{{ t('AI receptionist', 'Recepcionista IA') }} ·</span>
+          <span v-if="message.sentByAi" class="font-medium uppercase tracking-[.04em] text-brand-text" data-test="lead-message-ai">{{ t('AI receptionist', 'Recepcionista IA') }} ·</span>
           <template v-if="isDryRun(message.status)">
             {{ t('Test run · not sent', 'Prueba · no enviado') }} ·
           </template>
@@ -242,7 +242,7 @@ watch(
     <!-- A note can be left whatever state the reply box is in -- the AI
     answering, the window shut -- since it is never sent to anybody. -->
     <div v-if="thread.messages.length && !noteMode" class="flex shrink-0 px-4 pb-2">
-      <button type="button" class="flex h-8 items-center gap-1.5 rounded-pill border border-warning-border bg-warning-bg px-3 text-[12.5px] font-semibold text-warning-text" data-cy="lead-note-open" @click="noteMode = true">
+      <button type="button" class="flex h-8 items-center gap-1.5 rounded-ctl border border-warning-border bg-warning-bg px-3 text-[12.5px] font-normal text-warning-text" data-cy="lead-note-open" @click="noteMode = true">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z" /></svg>
         {{ t('Internal note', 'Nota interna') }}
       </button>
@@ -319,7 +319,7 @@ watch(
           <button
             v-if="canDraft && !thread.draft"
             type="button"
-            class="h-9 touch:h-11 shrink-0 rounded-ctl border border-line-control bg-surface px-3 text-[13.5px] font-semibold text-ink-700 hover:bg-surface-subtle disabled:opacity-50"
+            class="h-9 touch:h-11 shrink-0 rounded-ctl border border-line-control bg-surface px-3 text-[13.5px] font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-50"
             :disabled="drafting || sending"
             data-test="draft-lead-reply"
             @click="emit('draftReply')"

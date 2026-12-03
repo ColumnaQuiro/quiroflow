@@ -42,7 +42,7 @@ function answer(field: DocField): string | null {
     <template v-for="field in fields" :key="field.id">
       <h3 v-if="field.type === 'heading'" class="pt-2 text-[14px] font-semibold text-ink-900 first:pt-0">{{ field.label }}</h3>
       <div v-else-if="field.type !== 'text'">
-        <dt class="text-[12px] font-medium text-ink-muted2">{{ field.label }}</dt>
+        <dt class="text-[12px] font-normal text-ink-muted2">{{ field.label }}</dt>
         <dd class="mt-0.5">
           <template v-if="field.type === 'signature' || field.type === 'drawable_image'">
             <img v-if="field.value" :src="field.value as string" :alt="field.label" class="max-h-48 rounded-ctl border border-line bg-white" />

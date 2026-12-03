@@ -70,10 +70,10 @@ async function save() {
           </p>
 
           <section aria-labelledby="h-google" class="overflow-hidden rounded-card border border-line bg-surface">
-            <h2 id="h-google" class="px-[18px] pb-2 pt-4 text-[16px] font-bold text-ink-900">Google</h2>
+            <h2 id="h-google" class="px-[18px] pb-2 pt-4 text-[16px] font-semibold text-ink-900">Google</h2>
             <div class="flex flex-wrap items-center gap-4 border-t border-line-row px-[18px] py-3">
               <div class="flex min-w-[220px] flex-1 flex-col gap-0.5">
-                <label for="review-url" class="text-[14.5px] font-bold text-ink-900">{{ t('Google review link', 'Enlace de reseñas de Google') }}</label>
+                <label for="review-url" class="text-[14.5px] font-semibold text-ink-900">{{ t('Google review link', 'Enlace de reseñas de Google') }}</label>
                 <span class="text-[13px] leading-snug text-ink-500">
                   {{ t('Google Business Profile gives it to you under "Ask for reviews".', 'Te lo da tu Perfil de Empresa de Google, en "Pedir reseñas".') }}
                 </span>
@@ -94,8 +94,8 @@ async function save() {
             </div>
             <p class="border-t border-line-row px-[18px] py-3 text-[13px] leading-snug text-ink-500">
               {{ t('Used by the review request and the satisfaction check in', 'Lo usan la solicitud de reseña y la pregunta de satisfacción de') }}
-              <NuxtLink to="/automations" class="font-semibold text-brand-text hover:underline">{{ t('Automations', 'Automatizaciones') }}</NuxtLink>{{ t(', and by the "Google review link" field in any message. The reviews themselves are in', ', y el campo "Enlace de reseña de Google" de cualquier mensaje. Las reseñas en sí están en') }}
-              <NuxtLink to="/growth/reputation" class="font-semibold text-brand-text hover:underline">{{ t('Growth › Reputation', 'Growth › Reputación') }}</NuxtLink>.
+              <NuxtLink to="/automations" class="font-normal text-brand-text hover:underline">{{ t('Automations', 'Automatizaciones') }}</NuxtLink>{{ t(', and by the "Google review link" field in any message. The reviews themselves are in', ', y el campo "Enlace de reseña de Google" de cualquier mensaje. Las reseñas en sí están en') }}
+              <NuxtLink to="/growth/reputation" class="font-normal text-brand-text hover:underline">{{ t('Growth › Reputation', 'Growth › Reputación') }}</NuxtLink>.
             </p>
           </section>
         </div>

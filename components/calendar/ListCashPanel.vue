@@ -143,7 +143,7 @@ function printSummary() {
   >
     <div class="border-b border-line-divider px-[22px] pb-3 pt-4">
       <div class="flex items-center gap-2">
-        <h2 class="grow text-base font-[650] text-ink-900">
+        <h2 class="grow text-base font-semibold text-ink-900">
           {{ t('Cash close', 'Cierre de caja') }}<template v-if="pastDay"> · <span class="first-letter:uppercase">{{ pastDayLabel }}</span></template>
         </h2>
         <UiSkeleton v-if="loading" class="h-[18px] w-24 rounded-pill" />
@@ -157,11 +157,11 @@ function printSummary() {
         {{ shift ? t('Nobody closed it that day. Close it now with its count.', 'Nadie lo cerró ese día. Ciérralo ahora con su recuento.') : t('Nobody opened the cash that day. Close it now with its count.', 'Nadie abrió la caja ese día. Ciérralo ahora con su recuento.') }}
       </p>
       <p v-else-if="shift && !loading && !pastDay" class="mt-0.5 text-[12px] text-ink-muted">
-        {{ t('Open', 'Abierto') }} <span class="font-mono">{{ formatTime(shift.opened_at) }}</span
+        {{ t('Open', 'Abierto') }} <span class="tabular-nums">{{ formatTime(shift.opened_at) }}</span
         ><template v-if="openedByName"> {{ t('by', 'por') }} {{ openedByName }}</template
         ><template v-if="clinicName"> · {{ clinicName }}</template>
       </p>
-      <p v-if="lastClosedAt && !pastDay" class="mt-1 text-[12px] font-medium text-success-text" data-cy="list-cash-closed">
+      <p v-if="lastClosedAt && !pastDay" class="mt-1 text-[12px] font-normal text-success-text" data-cy="list-cash-closed">
         {{ t(`Shift closed at ${formatTime(lastClosedAt)}.`, `Turno cerrado a las ${formatTime(lastClosedAt)}.`) }}
       </p>
     </div>
@@ -189,10 +189,10 @@ function printSummary() {
       >
         <div class="flex items-center gap-2">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-warning-text" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
-          <span class="grow text-[13px] font-[650] text-warning-text">
+          <span class="grow text-[13px] font-normal text-warning-text">
             {{ unprocessed.length === 1 ? t('1 visit still to process', 'Falta 1 visita por procesar') : t(`${unprocessed.length} visits still to process`, `Faltan ${unprocessed.length} visitas por procesar`) }}
           </span>
-          <button type="button" class="text-[12px] font-semibold text-warning-text hover:underline touch:min-h-11" data-cy="list-cash-show-unprocessed" @click="emit('showUnprocessed')">
+          <button type="button" class="text-[12px] font-normal text-warning-text hover:underline touch:min-h-11" data-cy="list-cash-show-unprocessed" @click="emit('showUnprocessed')">
             {{ t('See in the list', 'Ver en la lista') }}
           </button>
         </div>
@@ -201,11 +201,11 @@ function printSummary() {
             v-for="a in unprocessed"
             :key="a.appointmentId"
             type="button"
-            class="inline-flex h-6 items-center gap-1.5 rounded-pill border border-line bg-surface px-2.5 text-[12px] font-medium text-ink-700 hover:border-line-controlHover touch:h-10"
+            class="inline-flex h-6 items-center gap-1.5 rounded-ctl border border-line bg-surface px-2.5 text-[12px] font-normal text-ink-700 hover:border-line-controlHover touch:h-10"
             @click="emit('open', a.appointmentId)"
           >
             <span :class="{ 'select-none blur-sm': privacy }">{{ a.patientName }}</span>
-            <span class="font-mono text-ink-muted">{{ formatTime(a.startsAt) }}</span>
+            <span class="tabular-nums text-ink-muted">{{ formatTime(a.startsAt) }}</span>
           </button>
         </div>
         <p v-if="requiresProcessed" class="text-[12px] text-warning-text">
@@ -217,25 +217,25 @@ function printSummary() {
         <table class="w-full border-collapse text-[12.5px]" data-cy="list-cash-by-method">
           <thead>
             <tr>
-              <th class="border-b border-line-divider py-[7px] text-left text-[10.5px] font-[650] uppercase tracking-[.07em] text-ink-muted">{{ pastDay ? t('Collected that day', 'Cobrado ese día') : t('Collected today', 'Cobrado hoy') }}</th>
-              <th class="border-b border-line-divider py-[7px] text-right font-mono text-[12.5px] font-semibold text-ink-900">{{ formatEur(totalPaidCents) }}</th>
+              <th class="border-b border-line-divider py-[7px] text-left text-[10.5px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ pastDay ? t('Collected that day', 'Cobrado ese día') : t('Collected today', 'Cobrado hoy') }}</th>
+              <th class="border-b border-line-divider py-[7px] text-right tabular-nums text-[12.5px] font-normal text-ink-900">{{ formatEur(totalPaidCents) }}</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="m in paidByMethod" :key="m.method">
-              <td class="border-b border-line-divider py-[7px] font-semibold text-ink-900">{{ methodLabel(m.method) }}</td>
-              <td class="border-b border-line-divider py-[7px] text-right font-mono text-ink-900">{{ formatEur(m.cents) }}</td>
+              <td class="border-b border-line-divider py-[7px] font-normal text-ink-900">{{ methodLabel(m.method) }}</td>
+              <td class="border-b border-line-divider py-[7px] text-right tabular-nums text-ink-900">{{ formatEur(m.cents) }}</td>
             </tr>
             <tr v-if="paidByMethod.length === 0">
               <td colspan="2" class="border-b border-line-divider py-[7px] text-ink-muted">{{ t('Nothing collected yet.', 'Aún no se ha cobrado nada.') }}</td>
             </tr>
             <tr v-for="m in settledWithoutMoney" :key="m.method" data-cy="list-cash-settled-without-money">
               <td class="border-b border-line-divider py-[7px] text-ink-muted">{{ methodLabel(m.method) }}</td>
-              <td class="border-b border-line-divider py-[7px] text-right font-mono text-ink-muted">{{ formatEur(m.cents) }} · {{ t('no money', 'sin dinero') }}</td>
+              <td class="border-b border-line-divider py-[7px] text-right tabular-nums text-ink-muted">{{ formatEur(m.cents) }} · {{ t('no money', 'sin dinero') }}</td>
             </tr>
             <tr v-if="bonoSessions">
               <td class="border-b border-line-divider py-[7px] text-ink-muted">{{ t('Bono sessions', 'Sesiones de bono') }}</td>
-              <td class="border-b border-line-divider py-[7px] text-right font-mono text-ink-muted">{{ bonoSessions }} · {{ t('no money', 'sin dinero') }}</td>
+              <td class="border-b border-line-divider py-[7px] text-right tabular-nums text-ink-muted">{{ bonoSessions }} · {{ t('no money', 'sin dinero') }}</td>
             </tr>
           </tbody>
         </table>
@@ -245,37 +245,37 @@ function printSummary() {
       </div>
 
       <div v-if="countCash && !pastClosed" class="mx-[22px] mt-3.5 flex flex-col gap-[7px] rounded-card border border-line p-3 text-[13px]" data-cy="list-cash-count">
-        <p class="text-[10.5px] font-[650] uppercase tracking-[.07em] text-ink-muted">{{ pastDay ? t("That day's cash", 'Efectivo de ese día') : t("Today's cash", 'Efectivo de hoy') }}</p>
-        <div class="flex items-center"><span class="grow text-ink-700">{{ t('Collected in cash', 'Cobrado en efectivo') }}</span><span class="font-mono">{{ formatEur(cashPaymentsCents) }}</span></div>
+        <p class="text-[10.5px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ pastDay ? t("That day's cash", 'Efectivo de ese día') : t("Today's cash", 'Efectivo de hoy') }}</p>
+        <div class="flex items-center"><span class="grow text-ink-700">{{ t('Collected in cash', 'Cobrado en efectivo') }}</span><span class="tabular-nums">{{ formatEur(cashPaymentsCents) }}</span></div>
         <template v-if="movedCash">
-          <div class="flex items-center text-ink-muted"><span class="grow">{{ t('Cash in', 'Entrada de efectivo') }}</span><span class="font-mono">{{ formatEur(movementsInCents) }}</span></div>
-          <div class="flex items-center text-ink-muted"><span class="grow">{{ t('Cash out', 'Salida de efectivo') }}</span><span class="font-mono">-{{ formatEur(movementsOutCents) }}</span></div>
-          <div class="flex items-center font-semibold"><span class="grow">{{ t('Should have come in', 'Debería haber entrado') }}</span><span class="font-mono" data-cy="list-cash-expected">{{ formatEur(expectedTodayCents) }}</span></div>
+          <div class="flex items-center text-ink-muted"><span class="grow">{{ t('Cash in', 'Entrada de efectivo') }}</span><span class="tabular-nums">{{ formatEur(movementsInCents) }}</span></div>
+          <div class="flex items-center text-ink-muted"><span class="grow">{{ t('Cash out', 'Salida de efectivo') }}</span><span class="tabular-nums">-{{ formatEur(movementsOutCents) }}</span></div>
+          <div class="flex items-center font-normal"><span class="grow">{{ t('Should have come in', 'Debería haber entrado') }}</span><span class="tabular-nums" data-cy="list-cash-expected">{{ formatEur(expectedTodayCents) }}</span></div>
         </template>
         <div class="flex items-center gap-2">
-          <label :for="`${fieldId}-counted`" class="grow font-[620] text-ink-900">{{ t('What you counted', 'Lo que has contado') }}</label>
+          <label :for="`${fieldId}-counted`" class="grow font-normal text-ink-900">{{ t('What you counted', 'Lo que has contado') }}</label>
           <input
             :id="`${fieldId}-counted`"
             v-model="countedInput"
             type="text"
             inputmode="decimal"
             placeholder="0,00"
-            class="h-[30px] w-24 rounded-ctlSm border border-line-control bg-surface px-2 text-right font-mono text-[12.5px] text-ink-900 touch:h-11"
+            class="h-[30px] w-24 rounded-ctlSm border border-line-control bg-surface px-2 text-right tabular-nums text-[12.5px] text-ink-900 touch:h-11"
             data-cy="list-cash-counted"
           />
         </div>
         <template v-if="differenceCents !== null">
           <div class="h-px bg-line-divider" />
-          <div class="flex items-center font-semibold" :class="differenceCents === 0 ? 'text-success-text' : 'text-danger-text'" data-cy="list-cash-difference">
+          <div class="flex items-center font-normal" :class="differenceCents === 0 ? 'text-success-text' : 'text-danger-text'" data-cy="list-cash-difference">
             <span class="grow">{{ differenceCents === 0 ? t('It adds up', 'Cuadra') : differenceCents < 0 ? t('Missing', 'Faltan') : t('Over', 'Sobran') }}</span>
-            <span class="font-mono">{{ formatEur(Math.abs(differenceCents)) }}</span>
+            <span class="tabular-nums">{{ formatEur(Math.abs(differenceCents)) }}</span>
           </div>
         </template>
         <p class="text-[12px] text-ink-muted">{{ pastDay ? t('Count only what came in that day, not the change that was already in the drawer.', 'Cuenta solo lo que entró ese día, sin el cambio que ya estaba en el cajón.') : t('Count only what came in today, not the change that was already in the drawer.', 'Cuenta solo lo que ha entrado hoy, sin el cambio que ya estaba en el cajón.') }}</p>
       </div>
 
       <div v-if="!pastClosed" class="flex flex-col gap-1.5 px-[22px] pt-3.5">
-        <label :for="`${fieldId}-note`" class="text-[10.5px] font-[650] uppercase tracking-[.07em] text-ink-muted">{{ t('End of shift note', 'Nota de fin de turno') }}</label>
+        <label :for="`${fieldId}-note`" class="text-[10.5px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('End of shift note', 'Nota de fin de turno') }}</label>
         <textarea
           :id="`${fieldId}-note`"
           v-model="closeNote"
@@ -284,7 +284,7 @@ function printSummary() {
           class="resize-none rounded-ctl border border-line-control bg-surface px-2.5 py-2 text-[12.5px] text-ink-900"
           data-cy="list-cash-note"
         />
-        <button v-if="!pastDay" type="button" class="self-start text-[12px] font-medium text-brand-text hover:underline touch:min-h-11" data-cy="list-cash-more" @click="emit('more')">
+        <button v-if="!pastDay" type="button" class="self-start text-[12px] font-normal text-brand-text hover:underline touch:min-h-11" data-cy="list-cash-more" @click="emit('more')">
           {{ t('Cash in and out…', 'Entradas y salidas…') }}
         </button>
       </div>
@@ -297,7 +297,7 @@ function printSummary() {
           v-if="!pastClosed"
           type="button"
           :disabled="closing || blockedByUnprocessed"
-          class="inline-flex h-9 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-ctl border text-[13px] font-semibold touch:h-11"
+          class="inline-flex h-9 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-ctl border text-[13px] font-normal touch:h-11"
           :class="blockedByUnprocessed ? 'cursor-not-allowed border-line bg-surface-subtle text-ink-muted' : 'border-ink-900 bg-ink-900 text-surface hover:bg-ink-700 disabled:opacity-50'"
           data-cy="list-cash-close"
           @click="close"

@@ -20,7 +20,7 @@ useHead({ title: () => t('Privacy policy — QuiroFlow', 'Política de privacida
   <div class="min-h-screen bg-surface-page">
     <div class="mx-auto max-w-[720px] px-4 py-12 sm:px-6 sm:py-16">
       <div class="flex items-center justify-between gap-4">
-        <NuxtLink to="/" class="text-[13px] font-medium text-brand-text hover:text-brand-hover">&larr; QuiroFlow</NuxtLink>
+        <NuxtLink to="/" class="text-[13px] font-normal text-brand-text hover:text-brand-hover">&larr; QuiroFlow</NuxtLink>
         <AuthLangToggle />
       </div>
 
@@ -33,7 +33,7 @@ useHead({ title: () => t('Privacy policy — QuiroFlow', 'Política de privacida
       <p class="mt-1 text-[13px] text-ink-faint">{{ t('Last updated: 6 November 2026', 'Última actualización: 6 de noviembre de 2026') }}</p>
 
       <div class="mt-8 rounded-card border border-line bg-surface p-5 text-[13.5px] leading-relaxed text-ink-700">
-        <p class="font-medium text-ink-900">{{ t('Who this policy covers, and who it doesn\'t', 'A quién se aplica esta política, y a quién no') }}</p>
+        <p class="font-normal text-ink-900">{{ t('Who this policy covers, and who it doesn\'t', 'A quién se aplica esta política, y a quién no') }}</p>
         <p class="mt-2">
           {{
             t(

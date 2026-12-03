@@ -532,7 +532,7 @@ const fieldId = useId()
     <div v-if="stage === 'pick'" class="mt-4 space-y-3">
       <div class="flex flex-wrap items-center gap-3 rounded-lg border border-line bg-surface p-4">
         <div class="min-w-0 flex-1">
-          <p class="text-sm font-medium text-ink-900">{{ t('From PracticeHub', 'Desde PracticeHub') }}</p>
+          <p class="text-sm font-normal text-ink-900">{{ t('From PracticeHub', 'Desde PracticeHub') }}</p>
           <p class="text-[12.5px] text-ink-muted2">
             {{ connection
               ? (loadingFromApi ? apiProgress : t('Reads every patient through the saved connection. Takes a minute or two.', 'Lee todos los pacientes con la conexión guardada. Tarda un minuto o dos.'))
@@ -541,7 +541,7 @@ const fieldId = useId()
         </div>
         <button
           type="button"
-          class="rounded-md bg-brand px-4 py-2 text-sm font-medium text-brand-on hover:bg-brand-hover disabled:opacity-50"
+          class="rounded-md bg-brand px-4 py-2 text-sm font-normal text-brand-on hover:bg-brand-hover disabled:opacity-50"
           :disabled="!connection || loadingFromApi"
           data-cy="ph-patients-from-api"
           @click="loadFromPracticeHub"
@@ -558,7 +558,7 @@ const fieldId = useId()
         @drop.prevent="onDrop"
       >
         <p class="text-sm text-ink-600">{{ t('Or drag and drop a PracticeHub CSV export here, or', 'O arrastra y suelta aquí una exportación CSV de PracticeHub, o') }}</p>
-        <label class="mt-2 cursor-pointer text-sm font-medium text-brand-text hover:text-brand-text">
+        <label class="mt-2 cursor-pointer text-sm font-normal text-brand-text hover:text-brand-text">
           {{ t('browse for a file', 'busca un archivo') }}
           <input type="file" accept=".csv" class="hidden" @change="onFileInput" />
         </label>
@@ -568,13 +568,13 @@ const fieldId = useId()
 
     <div v-else-if="stage === 'preview'" class="mt-4 space-y-4">
       <div class="rounded-lg border border-line bg-surface p-4">
-        <p class="text-sm font-medium text-ink-900">{{ fileName }}</p>
+        <p class="text-sm font-normal text-ink-900">{{ fileName }}</p>
         <dl class="mt-2 grid grid-cols-2 gap-2 text-sm sm:grid-cols-5">
-          <div><dt class="text-ink-muted2">{{ t('Total rows', 'Filas totales') }}</dt><dd class="font-medium text-ink-900">{{ totalRows }}</dd></div>
-          <div><dt class="text-ink-muted2">{{ t('Will import', 'Se importarán') }}</dt><dd class="font-medium text-success-text">{{ toImport.length }}</dd></div>
-          <div><dt class="text-ink-muted2">{{ t('Will update', 'Se actualizarán') }}</dt><dd class="font-medium text-brand-text">{{ toUpdate.length }}</dd></div>
-          <div><dt class="text-ink-muted2">{{ t('No changes', 'Sin cambios') }}</dt><dd class="font-medium text-ink-900">{{ skippedDuplicate }}</dd></div>
-          <div><dt class="text-ink-muted2">{{ t('Skipped (deleted or no name)', 'Omitidos (borrados o sin nombre)') }}</dt><dd class="font-medium text-ink-900">{{ skippedDeleted + skippedNoName }}</dd></div>
+          <div><dt class="text-ink-muted2">{{ t('Total rows', 'Filas totales') }}</dt><dd class="font-normal text-ink-900">{{ totalRows }}</dd></div>
+          <div><dt class="text-ink-muted2">{{ t('Will import', 'Se importarán') }}</dt><dd class="font-normal text-success-text">{{ toImport.length }}</dd></div>
+          <div><dt class="text-ink-muted2">{{ t('Will update', 'Se actualizarán') }}</dt><dd class="font-normal text-brand-text">{{ toUpdate.length }}</dd></div>
+          <div><dt class="text-ink-muted2">{{ t('No changes', 'Sin cambios') }}</dt><dd class="font-normal text-ink-900">{{ skippedDuplicate }}</dd></div>
+          <div><dt class="text-ink-muted2">{{ t('Skipped (deleted or no name)', 'Omitidos (borrados o sin nombre)') }}</dt><dd class="font-normal text-ink-900">{{ skippedDeleted + skippedNoName }}</dd></div>
         </dl>
         <!-- The CSV has no country for a phone number; PracticeHub's API
              does. Say which of the two answered, because the fallback makes
@@ -609,7 +609,7 @@ const fieldId = useId()
       </div>
 
       <div>
-        <label :for="`${fieldId}-targetClinicId`" class="block text-sm font-medium text-ink-700">{{ t('Import into clinic', 'Importar a la clínica') }}</label>
+        <label :for="`${fieldId}-targetClinicId`" class="block text-sm font-normal text-ink-700">{{ t('Import into clinic', 'Importar a la clínica') }}</label>
         <select :id="`${fieldId}-targetClinicId`"
           v-model="targetClinicId"
           class="mt-1 w-full rounded-md border border-line-control bg-surface px-3 py-2 text-sm text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
@@ -679,12 +679,12 @@ const fieldId = useId()
         <button
           type="button"
           :disabled="toImport.length === 0 && toUpdate.length === 0 && photosToBring === 0"
-          class="rounded-md bg-brand px-4 py-2 text-sm font-medium text-brand-on hover:bg-brand-hover disabled:opacity-50"
+          class="rounded-md bg-brand px-4 py-2 text-sm font-normal text-brand-on hover:bg-brand-hover disabled:opacity-50"
           @click="runImport"
         >
           {{ t(`Import ${toImport.length}, update ${toUpdate.length}`, `Importar ${toImport.length}, actualizar ${toUpdate.length}`) }}
         </button>
-        <button type="button" class="rounded-md px-4 py-2 text-sm font-medium text-ink-600 hover:bg-surface-subtle" @click="reset">
+        <button type="button" class="rounded-md px-4 py-2 text-sm font-normal text-ink-600 hover:bg-surface-subtle" @click="reset">
           {{ t('Cancel', 'Cancelar') }}
         </button>
       </div>
@@ -706,11 +706,11 @@ const fieldId = useId()
 
     <div v-else-if="stage === 'error'" class="mt-4 space-y-4">
       <div class="rounded-lg border border-danger-border bg-danger-bg p-4 text-sm text-danger-text">
-        <p class="font-medium">{{ t('The import stopped before it finished.', 'La importación se detuvo antes de terminar.') }}</p>
+        <p class="font-normal">{{ t('The import stopped before it finished.', 'La importación se detuvo antes de terminar.') }}</p>
         <p class="mt-1">{{ t('Patients written before it stopped are kept. Retry compares again and carries on without duplicating them.', 'Los pacientes escritos antes de detenerse se conservan. Reintentar vuelve a comparar y sigue sin duplicarlos.') }}</p>
         <p class="mt-1 text-[12.5px] opacity-80">{{ runError }}</p>
       </div>
-      <button type="button" class="rounded-md bg-brand px-4 py-2 text-sm font-medium text-brand-on hover:bg-brand-hover" @click="retryImport">
+      <button type="button" class="rounded-md bg-brand px-4 py-2 text-sm font-normal text-brand-on hover:bg-brand-hover" @click="retryImport">
         {{ t('Retry', 'Reintentar') }}
       </button>
     </div>
@@ -723,16 +723,16 @@ const fieldId = useId()
         </template>
       </p>
       <div v-if="importErrors.length > 0" class="rounded-lg border border-danger-border bg-danger-bg p-4 text-sm text-danger-text">
-        <p class="font-medium">{{ t('Some rows were not saved:', 'Algunas filas no se guardaron:') }}</p>
+        <p class="font-normal">{{ t('Some rows were not saved:', 'Algunas filas no se guardaron:') }}</p>
         <ul class="mt-1 list-disc pl-5">
           <li v-for="(e, i) in importErrors" :key="i">{{ e }}</li>
         </ul>
       </div>
       <div class="flex gap-3">
-        <NuxtLink to="/patients" class="rounded-md bg-brand px-4 py-2 text-sm font-medium text-brand-on hover:bg-brand-hover">
+        <NuxtLink to="/patients" class="rounded-md bg-brand px-4 py-2 text-sm font-normal text-brand-on hover:bg-brand-hover">
           {{ t('View patients', 'Ver pacientes') }}
         </NuxtLink>
-        <button type="button" class="rounded-md px-4 py-2 text-sm font-medium text-ink-600 hover:bg-surface-subtle" @click="reset">
+        <button type="button" class="rounded-md px-4 py-2 text-sm font-normal text-ink-600 hover:bg-surface-subtle" @click="reset">
           {{ t('Start again', 'Empezar de nuevo') }}
         </button>
       </div>

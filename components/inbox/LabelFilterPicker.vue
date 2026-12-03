@@ -30,7 +30,7 @@ onUnmounted(() => document.removeEventListener('click', onClickOutside))
     <button
       type="button"
       data-cy="inbox-label-filter"
-      class="flex h-8 touch:h-11 items-center gap-1.5 rounded-pill border px-3 text-[13px] font-semibold"
+      class="flex h-8 touch:h-11 items-center gap-1.5 rounded-ctl border px-3 text-[13px] font-normal"
       :class="activeLabel ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control text-ink-700 hover:bg-surface-subtle'"
       @click="open = !open"
     >

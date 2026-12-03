@@ -220,13 +220,13 @@ defineExpose({ start })
         <div class="flex flex-col gap-3 sm:flex-row sm:items-start">
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-2">
-              <span class="text-[13.5px] font-semibold text-ink-900">{{ row.name }}</span>
+              <span class="text-[13.5px] font-normal text-ink-900">{{ row.name }}</span>
               <SubscriptionPill :tone="pillOf(row).tone" :data-cy="`subscription-addon-${row.key}-state`">{{ pillOf(row).label }}</SubscriptionPill>
             </div>
             <p class="mt-1 text-[12.5px] leading-[1.5] text-ink-muted">{{ row.description }}</p>
           </div>
           <div class="flex shrink-0 items-center gap-3 sm:flex-col sm:items-end sm:gap-1.5">
-            <span v-if="row.price !== null && (row.state === 'on' || row.state === 'off')" class="font-mono text-[13px] font-semibold text-ink-900">
+            <span v-if="row.price !== null && (row.state === 'on' || row.state === 'off')" class="tabular-nums text-[13px] font-normal text-ink-900">
               {{ formatEur(row.price) }}{{ t('/mo + IVA', '/mes + IVA') }}
             </span>
             <template v-if="canManage && pending?.key !== row.key">

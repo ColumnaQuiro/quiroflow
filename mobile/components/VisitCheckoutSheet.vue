@@ -433,9 +433,9 @@ async function run() {
       <!-- Who, and the visit -->
       <div class="flex shrink-0 items-start gap-2 px-4 pt-1">
         <NuxtLink :to="`/calendar/${a.id}`" class="min-w-0 flex-1" data-cy="visit-checkout-open">
-          <p class="truncate text-[20px] font-[650] tracking-[-0.015em] text-ink-900">{{ name }}</p>
+          <p class="truncate text-[20px] font-semibold tracking-[-0.015em] text-ink-900">{{ name }}</p>
           <p class="truncate text-[12.5px] text-ink-muted">
-            <template v-for="(s, i) in subtitle" :key="i"><template v-if="i"> · </template><span :class="i === 1 ? 'font-mono' : ''">{{ s }}</span></template>
+            <template v-for="(s, i) in subtitle" :key="i"><template v-if="i"> · </template><span :class="i === 1 ? 'tabular-nums' : ''">{{ s }}</span></template>
           </p>
         </NuxtLink>
         <button type="button" class="-mr-1.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-900" :aria-label="t('Close', 'Cerrar')" data-cy="visit-checkout-close" @click="emit('close')">
@@ -443,18 +443,18 @@ async function run() {
         </button>
       </div>
       <div v-if="owesCents > 0 || bonoPill || pendingForms > 0 || a.patients?.red_flags?.trim()" class="flex shrink-0 flex-wrap gap-1.5 px-4 pt-2" data-cy="visit-checkout-flags">
-        <span v-if="a.patients?.red_flags?.trim()" class="inline-flex h-6 max-w-full items-center truncate rounded-pill bg-danger-text px-2.5 text-[11.5px] font-semibold text-surface">⚑ {{ a.patients.red_flags.trim() }}</span>
-        <span v-if="owesCents > 0" class="inline-flex h-6 items-center rounded-pill bg-danger-bg px-2.5 text-[11.5px] font-semibold text-danger-text">{{ t(`Owes ${formatEur(owesCents)}`, `Debe ${formatEur(owesCents)}`) }}</span>
-        <span v-if="bonoPill" class="inline-flex h-6 items-center rounded-pill bg-brand-tint px-2.5 text-[11.5px] font-semibold text-brand-text">{{ bonoPill }}</span>
-        <span v-if="pendingForms > 0" class="inline-flex h-6 items-center rounded-pill bg-warning-bg px-2.5 text-[11.5px] font-semibold text-warning-text">{{ t('Forms not filled in', 'Formularios sin hacer') }}</span>
+        <span v-if="a.patients?.red_flags?.trim()" class="inline-flex h-6 max-w-full items-center truncate rounded-pill bg-danger-text px-2.5 text-[11.5px] font-normal text-surface">⚑ {{ a.patients.red_flags.trim() }}</span>
+        <span v-if="owesCents > 0" class="inline-flex h-6 items-center rounded-pill bg-danger-bg px-2.5 text-[11.5px] font-normal text-danger-text">{{ t(`Owes ${formatEur(owesCents)}`, `Debe ${formatEur(owesCents)}`) }}</span>
+        <span v-if="bonoPill" class="inline-flex h-6 items-center rounded-pill bg-brand-tint px-2.5 text-[11.5px] font-normal text-brand-text">{{ bonoPill }}</span>
+        <span v-if="pendingForms > 0" class="inline-flex h-6 items-center rounded-pill bg-warning-bg px-2.5 text-[11.5px] font-normal text-warning-text">{{ t('Forms not filled in', 'Formularios sin hacer') }}</span>
       </div>
       <div v-if="optionalSteps.length" class="flex shrink-0 flex-wrap items-center gap-1.5 px-4 pt-2.5 text-[12.5px] text-ink-muted" data-cy="visit-checkout-steps">
         <template v-for="st in optionalSteps" :key="st.key">
-          <span v-if="st.at || !canMark" class="inline-flex h-8 items-center gap-1 rounded-pill bg-surface-subtle px-2.5 font-semibold text-ink-700" :data-cy="`visit-checkout-step-${st.key}`">{{ st.label }} <span class="font-mono font-normal">{{ st.at ? timeLabel(st.at) : '—' }}</span></span>
+          <span v-if="st.at || !canMark" class="inline-flex h-8 items-center gap-1 rounded-ctl bg-surface-subtle px-2.5 font-normal text-ink-700" :data-cy="`visit-checkout-step-${st.key}`">{{ st.label }} <span class="tabular-nums font-normal">{{ st.at ? timeLabel(st.at) : '—' }}</span></span>
           <button
             v-else
             type="button"
-            class="inline-flex h-8 items-center rounded-pill border border-dashed border-line-control px-2.5 font-semibold text-ink-700 disabled:opacity-60"
+            class="inline-flex h-8 items-center rounded-ctl border border-dashed border-line-control px-2.5 font-normal text-ink-700 disabled:opacity-60"
             :disabled="busy"
             :data-cy="`visit-checkout-step-${st.key}`"
             @click="mark(st.key)"
@@ -467,7 +467,7 @@ async function run() {
       <div class="min-h-0 flex-1 overflow-y-auto pb-3">
         <!-- Cobro de esta visita -->
         <template v-if="can('billing_access') && !readOnly">
-          <p class="px-4 pb-2 pt-3.5 text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted">{{ t('Charge this visit', 'Cobro de esta visita') }}</p>
+          <p class="px-4 pb-2 pt-3.5 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Charge this visit', 'Cobro de esta visita') }}</p>
           <div v-if="!chargingReady" class="mx-3 space-y-px overflow-hidden rounded-card border border-line">
             <UiSkeleton v-for="i in 3" :key="i" class="h-[52px] w-full rounded-none" />
           </div>
@@ -485,11 +485,11 @@ async function run() {
             >
               <span class="h-5 w-5 shrink-0 rounded-full" :class="radioClass(checkoutChoice === p.id)" aria-hidden="true" />
               <span class="min-w-0 flex-1">
-                <span class="block truncate text-[14px] font-semibold text-ink-900">{{ p.package_name }}</span>
-                <span v-if="p.shared" class="block text-[12px] font-semibold text-info-text">{{ p.ownerName ? t(`Shared by ${p.ownerName}`, `Compartido por ${p.ownerName}`) : t('Shared', 'Compartido') }}</span>
+                <span class="block truncate text-[14px] font-normal text-ink-900">{{ p.package_name }}</span>
+                <span v-if="p.shared" class="block text-[12px] font-normal text-info-text">{{ p.ownerName ? t(`Shared by ${p.ownerName}`, `Compartido por ${p.ownerName}`) : t('Shared', 'Compartido') }}</span>
                 <span class="block text-[12.5px] text-ink-muted">{{ t(`${p.sessions_total - p.sessions_used} left → ${p.sessions_total - p.sessions_used - 1} after today`, `Quedan ${p.sessions_total - p.sessions_used} → ${p.sessions_total - p.sessions_used - 1} tras hoy`) }}</span>
               </span>
-              <span class="shrink-0 font-mono text-[13px] text-ink-700">{{ p.charged_at_purchase ? t('no charge', 'sin cobro') : bonoRateLabel(p) }}</span>
+              <span class="shrink-0 tabular-nums text-[13px] text-ink-700">{{ p.charged_at_purchase ? t('no charge', 'sin cobro') : bonoRateLabel(p) }}</span>
             </button>
             <!-- Services and products charged with the visit; on a visit that
                  costs nothing, what is charged at all. -->
@@ -500,7 +500,7 @@ async function run() {
               <ul v-if="extras.length" class="flex flex-col">
                 <li v-for="(s, i) in extras" :key="`${s.id}-${i}`" class="flex min-h-11 items-center gap-2 text-[14px] text-ink-900" data-cy="checkout-extra">
                   <span class="min-w-0 flex-1 truncate">{{ s.name }}</span>
-                  <span class="shrink-0 font-mono text-[13px] text-ink-700">{{ formatEur(s.price_cents) }}</span>
+                  <span class="shrink-0 tabular-nums text-[13px] text-ink-700">{{ formatEur(s.price_cents) }}</span>
                   <button type="button" :disabled="busy" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-ctl text-ink-muted" :aria-label="t(`Take off ${s.name}`, `Quitar ${s.name}`)" data-cy="checkout-extra-off" @click="takeOffExtra(i)">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
                   </button>
@@ -524,8 +524,8 @@ async function run() {
                 @click="pickMethod(m.key)"
               >
                 <span class="h-5 w-5 shrink-0 rounded-full" :class="radioClass(checkoutChoice === 'money' && checkoutMethod === m.key)" aria-hidden="true" />
-                <span class="min-w-0 flex-1 truncate text-[14px] font-semibold text-ink-900">{{ m.name }}</span>
-                <span class="shrink-0 font-mono text-[13px] text-ink-700">{{ formatEur(moneyCents) }}</span>
+                <span class="min-w-0 flex-1 truncate text-[14px] font-normal text-ink-900">{{ m.name }}</span>
+                <span class="shrink-0 tabular-nums text-[13px] text-ink-700">{{ formatEur(moneyCents) }}</span>
               </button>
               <button
                 v-if="!ahead && spendableCreditCents >= moneyCents"
@@ -539,10 +539,10 @@ async function run() {
               >
                 <span class="h-5 w-5 shrink-0 rounded-full" :class="radioClass(checkoutChoice === 'money' && checkoutMethod === 'credit')" aria-hidden="true" />
                 <span class="min-w-0 flex-1">
-                  <span class="block truncate text-[14px] font-semibold text-ink-900">{{ t('Credit on account', 'Saldo a favor') }}</span>
+                  <span class="block truncate text-[14px] font-normal text-ink-900">{{ t('Credit on account', 'Saldo a favor') }}</span>
                   <span class="block text-[12.5px] text-ink-muted">{{ t(`${formatEur(spendableCreditCents)} available`, `${formatEur(spendableCreditCents)} disponibles`) }}</span>
                 </span>
-                <span class="shrink-0 font-mono text-[13px] text-ink-700">{{ formatEur(moneyCents) }}</span>
+                <span class="shrink-0 tabular-nums text-[13px] text-ink-700">{{ formatEur(moneyCents) }}</span>
               </button>
             </template>
             <!-- Selling a bono, this visit its first session: from "Vender bono" below. -->
@@ -553,12 +553,12 @@ async function run() {
                 <option v-for="b in bonoTemplates" :key="b.id" :value="b.id">{{ b.name }} ({{ b.session_count }}, {{ formatEur(b.price_cents) }})</option>
               </select>
               <template v-if="sellTemplate">
-                <label v-if="sellDiscounting" class="flex flex-col gap-1 text-[12.5px] font-medium text-ink-muted">
+                <label v-if="sellDiscounting" class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
                   {{ t('Discounted price (€)', 'Precio con descuento (€)') }}
                   <input v-model="sellPrice" type="text" inputmode="decimal" :disabled="busy" class="h-11 w-full rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-700" />
                 </label>
-                <button type="button" :disabled="busy" class="min-h-11 self-start text-[13px] font-medium text-brand-text" @click="sellDiscounting = !sellDiscounting">{{ sellDiscounting ? t('Remove discount', 'Quitar descuento') : t('Apply a discount', 'Aplicar descuento') }}</button>
-                <p v-if="sellSpecialInvalid" class="text-[12px] font-medium text-danger-text">{{ t(`The price can be lowered, not raised: at most ${formatEur(sellTemplate.price_cents)}.`, `El precio se puede bajar, no subir: como máximo ${formatEur(sellTemplate.price_cents)}.`) }}</p>
+                <button type="button" :disabled="busy" class="min-h-11 self-start text-[13px] font-normal text-brand-text" @click="sellDiscounting = !sellDiscounting">{{ sellDiscounting ? t('Remove discount', 'Quitar descuento') : t('Apply a discount', 'Aplicar descuento') }}</button>
+                <p v-if="sellSpecialInvalid" class="text-[12px] font-normal text-danger-text">{{ t(`The price can be lowered, not raised: at most ${formatEur(sellTemplate.price_cents)}.`, `El precio se puede bajar, no subir: como máximo ${formatEur(sellTemplate.price_cents)}.`) }}</p>
                 <div class="flex gap-2">
                   <input v-model="sellAmount" type="text" inputmode="decimal" :aria-label="t('Paid now (€)', 'Pagado ahora (€)')" :disabled="busy" class="h-11 w-28 rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-700" />
                   <select v-if="sellAmountCents > 0" v-model="sellMethod" :aria-label="t('Method', 'Método')" :disabled="busy" class="h-11 min-w-0 flex-1 rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-700">
@@ -571,7 +571,7 @@ async function run() {
           </div>
           <div v-else-if="aheadOffered && !charged" class="mx-3 flex items-center gap-3 rounded-card border border-line bg-surface-subtle px-3.5 py-3" data-cy="visit-checkout-ahead">
             <span class="min-w-0 flex-1 text-[13px] text-ink-700">{{ t('This visit has not happened yet.', 'Esta cita todavía no ha ocurrido.') }}</span>
-            <button type="button" :disabled="busy" class="flex h-11 shrink-0 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[13.5px] font-semibold text-ink-900 disabled:opacity-60" data-cy="checkout-charge-ahead" @click="startChargeAhead">
+            <button type="button" :disabled="busy" class="flex h-11 shrink-0 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[13.5px] font-normal text-ink-900 disabled:opacity-60" data-cy="checkout-charge-ahead" @click="startChargeAhead">
               {{ t(`Charge ${formatEur(dueCents)} ahead`, `Cobrar ${formatEur(dueCents)} por adelantado`) }}
             </button>
           </div>
@@ -583,13 +583,13 @@ async function run() {
           </p>
           <p v-else class="mx-3 rounded-card border border-line bg-surface-subtle px-3.5 py-3 text-[13px] text-ink-700" data-cy="visit-checkout-nothing">
             {{ charged ? t('Charged.', 'Cobrada.') : t('Nothing to charge on this visit.', 'No hay nada que cobrar en esta visita.') }}
-            <NuxtLink :to="`/calendar/${a.id}`" class="ml-1 font-semibold text-brand-text">{{ t('Open the visit', 'Abrir la cita') }}</NuxtLink>
+            <NuxtLink :to="`/calendar/${a.id}`" class="ml-1 font-normal text-brand-text">{{ t('Open the visit', 'Abrir la cita') }}</NuxtLink>
           </p>
           <!-- Their older unpaid charges, in the same press -->
           <div v-if="otherDebtCents > 0" class="px-4 pt-2.5" data-cy="visit-checkout-debt">
             <label class="flex min-h-11 items-center gap-2.5 text-[13.5px] text-ink-900">
               <input v-model="payDebt" type="checkbox" class="h-5 w-5 shrink-0 rounded-[6px] border-2 border-line-control accent-[rgb(var(--color-brand))]" :disabled="busy" data-cy="visit-checkout-debt-toggle" />
-              <span>{{ t('Also charge what they owe', 'Cobrar también lo que debe') }} · <span class="font-mono">{{ formatEur(otherDebtCents) }}</span></span>
+              <span>{{ t('Also charge what they owe', 'Cobrar también lo que debe') }} · <span class="tabular-nums">{{ formatEur(otherDebtCents) }}</span></span>
             </label>
             <select v-if="payDebt && debtNeedsMethod" v-model="debtMethod" :aria-label="t('Method for what they owe', 'Método para lo que debe')" :disabled="busy" class="mt-1 h-11 w-full rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-700" data-cy="visit-checkout-debt-method">
               <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
@@ -599,9 +599,9 @@ async function run() {
 
         <!-- Próxima cita -->
         <template v-if="canBook">
-          <p class="px-4 pb-2 pt-3.5 text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted" data-cy="visit-checkout-next-title">{{ nextTitle }}</p>
+          <p class="px-4 pb-2 pt-3.5 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted" data-cy="visit-checkout-next-title">{{ nextTitle }}</p>
           <div v-if="proposalsLoading" class="flex gap-2 overflow-hidden px-3">
-            <UiSkeleton v-for="i in 4" :key="i" class="h-[52px] w-[76px] shrink-0 rounded-[12px]" />
+            <UiSkeleton v-for="i in 4" :key="i" class="h-[52px] w-[76px] shrink-0 rounded-ctl" />
           </div>
           <p v-else-if="booked" class="mx-3 rounded-card border border-success-border bg-success-bg px-3 py-2.5 text-[13px] font-semibold text-success-text" data-cy="visit-checkout-booked">{{ t(`Booked ${dayLabel(booked)} · ${timeLabel(booked)}`, `Reservada ${dayLabel(booked)} · ${timeLabel(booked)}`) }}</p>
           <div v-else role="radiogroup" :aria-label="t('Next visit', 'Próxima cita')" class="flex gap-2 overflow-x-auto px-3 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-cy="visit-checkout-slots">
@@ -612,29 +612,29 @@ async function run() {
               role="radio"
               :aria-checked="picked === s.getTime()"
               :disabled="busy"
-              class="flex h-[52px] shrink-0 flex-col justify-center rounded-[12px] border px-3.5 text-left"
+              class="flex h-[52px] shrink-0 flex-col justify-center rounded-ctl border px-3.5 text-left"
               :class="picked === s.getTime() ? 'border-brand bg-brand-tint ring-1 ring-brand' : 'border-line-control bg-surface'"
               data-cy="visit-checkout-slot"
               @click="pick(s.getTime())"
             >
-              <span class="text-[12px] font-semibold" :class="picked === s.getTime() ? 'text-brand-text' : 'text-ink-muted'">{{ dayLabel(s) }}</span>
-              <span class="font-mono text-[15px] font-semibold text-ink-900">{{ timeLabel(s) }}</span>
+              <span class="text-[12px] font-normal" :class="picked === s.getTime() ? 'text-brand-text' : 'text-ink-muted'">{{ dayLabel(s) }}</span>
+              <span class="tabular-nums text-[15px] font-normal text-ink-900">{{ timeLabel(s) }}</span>
             </button>
-            <button type="button" class="flex h-[52px] shrink-0 items-center rounded-[12px] border border-dashed border-line-control px-3.5 text-[13px] font-semibold text-brand-text" data-cy="visit-checkout-other-time" @click="bookOther = true">{{ t('Other time…', 'Otra hora…') }}</button>
+            <button type="button" class="flex h-[52px] shrink-0 items-center rounded-ctl border border-dashed border-line-control px-3.5 text-[13px] font-normal text-brand-text" data-cy="visit-checkout-other-time" @click="bookOther = true">{{ t('Other time…', 'Otra hora…') }}</button>
           </div>
           <p v-if="!proposalsLoading && !booked && futures.length && picked === null" class="px-4 pt-1.5 text-[12px] text-ink-muted">{{ t('They already have a visit booked; pick a time to book another.', 'Ya tiene próxima cita; elige una hora para reservar otra.') }}</p>
         </template>
 
         <!-- Sus próximas citas -->
         <template v-if="futures.length">
-          <p class="px-4 pb-1 pt-3.5 text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted">{{ t('Their upcoming visits', 'Sus próximas citas') }}</p>
+          <p class="px-4 pb-1 pt-3.5 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Their upcoming visits', 'Sus próximas citas') }}</p>
           <ul data-cy="visit-checkout-futures">
             <li v-for="f in futures" :key="f.id" class="flex min-h-12 items-center gap-2.5 border-b border-line-row px-4">
-              <span class="w-[58px] shrink-0 text-[14px] font-semibold text-ink-900">{{ dayLabel(f.starts_at) }}</span>
-              <span class="w-12 shrink-0 font-mono text-[14px] text-ink-900">{{ timeLabel(f.starts_at) }}</span>
+              <span class="w-[58px] shrink-0 text-[14px] font-normal text-ink-900">{{ dayLabel(f.starts_at) }}</span>
+              <span class="w-12 shrink-0 tabular-nums text-[14px] text-ink-900">{{ timeLabel(f.starts_at) }}</span>
               <span class="min-w-0 flex-1 truncate text-[12.5px] text-ink-muted">{{ f.appointment_types?.name ?? t('Appointment', 'Cita') }}</span>
               <button v-if="canBook" type="button" class="flex h-11 shrink-0 items-center" :data-cy="`visit-checkout-move-${f.id}`" @click="moveFor = f">
-                <span class="flex h-9 items-center rounded-[10px] border border-line-control bg-surface px-3 text-[13px] font-semibold text-ink-900">{{ t('Move', 'Mover') }}</span>
+                <span class="flex h-9 items-center rounded-ctl border border-line-control bg-surface px-3 text-[13px] font-normal text-ink-900">{{ t('Move', 'Mover') }}</span>
               </button>
             </li>
           </ul>
@@ -642,19 +642,19 @@ async function run() {
 
         <!-- Quick actions -->
         <div class="grid grid-cols-4 gap-2 px-3 pt-3" data-cy="visit-checkout-actions">
-          <NuxtLink :to="`/patients/${a.patient_id}?tab=files`" class="flex h-16 flex-col items-center justify-center gap-1 rounded-[12px] bg-surface-subtle text-[11.5px] font-semibold text-ink-700">
+          <NuxtLink :to="`/patients/${a.patient_id}?tab=files`" class="flex h-16 flex-col items-center justify-center gap-1 rounded-ctl bg-surface-subtle text-[11.5px] font-normal text-ink-700">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5M9 13h6M9 17h4" /></svg>
             {{ t('Forms', 'Formularios') }}
           </NuxtLink>
-          <button type="button" class="flex h-16 flex-col items-center justify-center gap-1 rounded-[12px] bg-surface-subtle text-[11.5px] font-semibold text-ink-700 disabled:opacity-50" :disabled="!canSellBono || !checkoutOffered || ahead || charged || busy || (freeVisit && !bonoTemplates.length)" data-cy="visit-checkout-sell" @click="sellBono">
+          <button type="button" class="flex h-16 flex-col items-center justify-center gap-1 rounded-ctl bg-surface-subtle text-[11.5px] font-normal text-ink-700 disabled:opacity-50" :disabled="!canSellBono || !checkoutOffered || ahead || charged || busy || (freeVisit && !bonoTemplates.length)" data-cy="visit-checkout-sell" @click="sellBono">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2" /><path d="M15 6v12" stroke-dasharray="2 2" /></svg>
             {{ t('Sell bono', 'Vender bono') }}
           </button>
-          <button type="button" class="flex h-16 flex-col items-center justify-center gap-1 rounded-[12px] bg-surface-subtle text-[11.5px] font-semibold text-ink-700" data-cy="visit-checkout-plan" @click="openPlan">
+          <button type="button" class="flex h-16 flex-col items-center justify-center gap-1 rounded-ctl bg-surface-subtle text-[11.5px] font-normal text-ink-700" data-cy="visit-checkout-plan" @click="openPlan">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V5M4 19h16M8 15l3-4 3 2 5-6" /></svg>
             {{ t('Plan', 'Plan') }}
           </button>
-          <button type="button" class="flex h-16 flex-col items-center justify-center gap-1 rounded-[12px] bg-surface-subtle text-[11.5px] font-semibold text-ink-700 disabled:opacity-50" :disabled="!showCertificate || certificateBusy" data-cy="visit-checkout-certificate" @click="certificate">
+          <button type="button" class="flex h-16 flex-col items-center justify-center gap-1 rounded-ctl bg-surface-subtle text-[11.5px] font-normal text-ink-700 disabled:opacity-50" :disabled="!showCertificate || certificateBusy" data-cy="visit-checkout-certificate" @click="certificate">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" /><path d="M9 8h6M9 12h6" /></svg>
             {{ certificateBusy ? t('Preparing…', 'Preparando…') : t('Certificate', 'Justificante') }}
           </button>
@@ -668,7 +668,7 @@ async function run() {
         <template v-if="leadsWithCheckin">
           <button
             type="button"
-            class="flex h-[54px] w-full items-center justify-center rounded-[12px] bg-brand px-4 text-[15px] font-semibold text-brand-on disabled:opacity-60"
+            class="flex h-[54px] w-full items-center justify-center rounded-ctl bg-brand px-4 text-[15px] font-normal text-brand-on disabled:opacity-60"
             :disabled="busy"
             data-cy="visit-checkout-checkin"
             @click="checkIn"
@@ -677,7 +677,7 @@ async function run() {
           </button>
           <button
             type="button"
-            class="mt-2 flex h-12 w-full items-center justify-center rounded-[12px] border border-line-control bg-surface px-4 text-[14px] font-semibold text-ink-900 disabled:opacity-60"
+            class="mt-2 flex h-12 w-full items-center justify-center rounded-ctl border border-line-control bg-surface px-4 text-[14px] font-normal text-ink-900 disabled:opacity-60"
             :disabled="busy || !!blockedReason"
             data-cy="visit-checkout-charge"
             @click="run"
@@ -688,7 +688,7 @@ async function run() {
         <button
           v-else
           type="button"
-          class="flex h-[54px] w-full items-center justify-center rounded-[12px] bg-brand px-4 text-[15px] font-semibold text-brand-on disabled:opacity-60"
+          class="flex h-[54px] w-full items-center justify-center rounded-ctl bg-brand px-4 text-[15px] font-normal text-brand-on disabled:opacity-60"
           :disabled="busy || !!blockedReason"
           data-cy="visit-checkout-primary"
           @click="run"

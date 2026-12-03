@@ -76,13 +76,13 @@ const name = computed(() => `${props.patient.first_name} ${props.patient.last_na
   <section v-if="loading ? !booked : current || !booked" aria-labelledby="ov-care-stop" class="rounded-card border border-line bg-surface p-4 shadow-card" data-cy="patient-care-stop">
     <div class="flex items-center justify-between gap-2">
       <h2 id="ov-care-stop" class="text-[13.5px] font-semibold text-ink-700">{{ t('Stopped coming', 'Baja') }}</h2>
-      <button v-if="canRecord && !loading" type="button" class="text-[12.5px] font-medium text-brand-text outline-none hover:underline focus-visible:shadow-focus" data-cy="care-stop-edit" @click="editing = true">
+      <button v-if="canRecord && !loading" type="button" class="text-[12.5px] font-normal text-brand-text outline-none hover:underline focus-visible:shadow-focus" data-cy="care-stop-edit" @click="editing = true">
         {{ current ? t('Change', 'Cambiar') : t('Record reason', 'Registrar motivo') }}
       </button>
     </div>
     <UiSkeleton v-if="loading" class="mt-3 h-4 w-40 rounded-ctlSm" />
     <div v-else-if="current" class="mt-2.5" data-cy="care-stop-current">
-      <p class="text-[14px] font-semibold text-ink-900" data-cy="care-stop-reason-name">{{ nameOf(current.reason_id) }}</p>
+      <p class="text-[14px] font-normal text-ink-900" data-cy="care-stop-reason-name">{{ nameOf(current.reason_id) }}</p>
       <p v-if="current.note" class="mt-0.5 whitespace-pre-line text-[13px] text-ink-700">{{ current.note }}</p>
       <p class="mt-1 text-[12px] text-ink-muted">{{ [when(current.recorded_at), recordedBy].filter(Boolean).join(' · ') }}</p>
     </div>

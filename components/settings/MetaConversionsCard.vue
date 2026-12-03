@@ -81,7 +81,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
     <div class="flex flex-wrap items-start gap-4 px-[18px] pb-3.5 pt-4">
       <div class="min-w-[240px] flex-1">
         <div class="flex flex-wrap items-center gap-2">
-          <h2 id="h-meta-capi" class="text-[16px] font-bold text-ink-900">{{ t('Meta Conversions API', 'API de conversiones de Meta') }}</h2>
+          <h2 id="h-meta-capi" class="text-[16px] font-semibold text-ink-900">{{ t('Meta Conversions API', 'API de conversiones de Meta') }}</h2>
           <template v-if="!loading">
             <UiPill v-if="connected && !status?.lastError" tone="success" dot data-cy="meta-capi-status">{{ t('Connected', 'Conectado') }}</UiPill>
             <UiPill v-else-if="connected" tone="warning" dot data-cy="meta-capi-status">{{ t('Needs attention', 'Requiere atención') }}</UiPill>
@@ -98,21 +98,21 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
       <UiBtn v-if="!loading && status?.datasetId" variant="ghost" data-cy="meta-capi-disconnect" @click="confirmingDisconnect = true">{{ t('Disconnect', 'Desconectar') }}</UiBtn>
     </div>
 
-    <p v-if="loadError || status?.lastError" role="alert" class="border-t border-line-row px-[18px] py-2.5 text-[13px] font-semibold text-danger-text" data-cy="meta-capi-error">
+    <p v-if="loadError || status?.lastError" role="alert" class="border-t border-line-row px-[18px] py-2.5 text-[13px] font-normal text-danger-text" data-cy="meta-capi-error">
       {{ loadError || t(`Meta refused the last send: ${status?.lastError}. It is retried every 15 minutes; if it persists, generate a new token.`, `Meta rechazó el último envío: ${status?.lastError}. Se reintenta cada 15 minutos; si sigue, genera un token nuevo.`) }}
     </p>
 
     <template v-if="!loading">
       <div class="flex flex-wrap items-center gap-4 border-t border-line-row px-[18px] py-3">
         <div class="flex min-w-[220px] flex-1 flex-col gap-0.5">
-          <label for="capi-dataset" class="text-[14.5px] font-bold text-ink-900">{{ t('Dataset (pixel) ID', 'ID del conjunto de datos (píxel)') }}</label>
+          <label for="capi-dataset" class="text-[14.5px] font-semibold text-ink-900">{{ t('Dataset (pixel) ID', 'ID del conjunto de datos (píxel)') }}</label>
           <span class="text-[13px] text-ink-500">{{ t('Events Manager › Data sources: the number under its name.', 'Administrador de eventos › Orígenes de datos: el número bajo su nombre.') }}</span>
         </div>
-        <input id="capi-dataset" v-model="datasetId" type="text" inputmode="numeric" placeholder="1234567890123456" data-test="meta-capi-dataset" :class="[inputClass, 'w-full font-mono text-[13px] sm:w-[300px]']" />
+        <input id="capi-dataset" v-model="datasetId" type="text" inputmode="numeric" placeholder="1234567890123456" data-test="meta-capi-dataset" :class="[inputClass, 'w-full tabular-nums text-[13px] sm:w-[300px]']" />
       </div>
       <div class="flex flex-wrap items-center gap-4 border-t border-line-row px-[18px] py-3">
         <div class="flex min-w-[220px] flex-1 flex-col gap-0.5">
-          <label for="capi-token" class="text-[14.5px] font-bold text-ink-900">{{ t('Access token', 'Token de acceso') }}</label>
+          <label for="capi-token" class="text-[14.5px] font-semibold text-ink-900">{{ t('Access token', 'Token de acceso') }}</label>
           <span class="text-[13px] text-ink-500">{{ t('In the dataset: Settings › Conversions API › Generate access token.', 'En el conjunto de datos: Configuración › API de conversiones › Generar token de acceso.') }}</span>
         </div>
         <input id="capi-token" v-model="token" type="password" autocomplete="off" :placeholder="status?.hasToken ? '••••••••••••••••••••' : 'EAA…'" data-test="meta-capi-token" :class="[inputClass, 'w-full sm:w-[300px]']" />

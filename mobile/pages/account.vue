@@ -82,11 +82,11 @@ async function deleteAccount() {
   <PatientScreen :title="t('Account', 'Cuenta')">
     <PatientCard>
       <div class="flex items-center gap-3">
-        <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-subtle text-[14px] font-semibold text-ink-600">
+        <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-subtle text-[14px] font-normal text-ink-600">
           {{ initials || '·' }}
         </span>
         <div class="min-w-0">
-          <p class="truncate text-[14px] font-medium text-ink-900">{{ fullName || t('Patient', 'Paciente') }}</p>
+          <p class="truncate text-[14px] font-normal text-ink-900">{{ fullName || t('Patient', 'Paciente') }}</p>
           <p v-if="brand?.name ?? settings.clinicName" class="truncate text-[12.5px] text-ink-muted">{{ brand?.name ?? settings.clinicName }}</p>
         </div>
       </div>
@@ -99,7 +99,7 @@ async function deleteAccount() {
       to="/my-day"
       class="mt-3 flex items-center justify-between rounded-card border border-line bg-surface px-4 py-3.5 shadow-card"
     >
-      <span class="text-[13.5px] font-medium text-ink-900">{{ t('Switch to practitioner view', 'Cambiar a vista de profesional') }}</span>
+      <span class="text-[13.5px] font-normal text-ink-900">{{ t('Switch to practitioner view', 'Cambiar a vista de profesional') }}</span>
       <span class="text-ink-faint"><AppChevron /></span>
     </NuxtLink>
 
@@ -116,7 +116,7 @@ async function deleteAccount() {
       data-cy="patient-tour-replay"
       @click="tour.replay()"
     >
-      <span class="text-[13.5px] font-medium text-ink-900">{{ t('Show me around the app', 'Ver el recorrido por la app') }}</span>
+      <span class="text-[13.5px] font-normal text-ink-900">{{ t('Show me around the app', 'Ver el recorrido por la app') }}</span>
       <span class="text-ink-faint"><AppChevron /></span>
     </button>
 

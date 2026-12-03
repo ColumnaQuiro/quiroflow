@@ -148,22 +148,22 @@ defineExpose({ reload: load })
         </span>
       </div>
       <div v-if="canSeeAll && practitionerId" class="flex h-7 overflow-hidden rounded-ctlSm border border-line-control text-[12px] touch:h-10">
-        <button type="button" class="px-2.5 touch:px-3.5" :class="!everyone ? 'bg-brand font-semibold text-brand-on' : 'text-ink-500 hover:bg-surface-subtle'" :aria-pressed="!everyone" @click="everyone = false">{{ t('Mine', 'Mías') }}</button>
-        <button type="button" class="border-l border-line-control px-2.5 touch:px-3.5" :class="everyone ? 'bg-brand font-semibold text-brand-on' : 'text-ink-500 hover:bg-surface-subtle'" :aria-pressed="everyone" data-cy="needs-confirming-everyone" @click="everyone = true">{{ t('Everyone', 'Todos') }}</button>
+        <button type="button" class="px-2.5 touch:px-3.5" :class="!everyone ? 'bg-brand font-normal text-brand-on' : 'text-ink-500 hover:bg-surface-subtle'" :aria-pressed="!everyone" @click="everyone = false">{{ t('Mine', 'Mías') }}</button>
+        <button type="button" class="border-l border-line-control px-2.5 touch:px-3.5" :class="everyone ? 'bg-brand font-normal text-brand-on' : 'text-ink-500 hover:bg-surface-subtle'" :aria-pressed="everyone" data-cy="needs-confirming-everyone" @click="everyone = true">{{ t('Everyone', 'Todos') }}</button>
       </div>
     </header>
     <p v-if="error" role="alert" class="border-b border-line-row px-4 py-2 text-[12.5px] text-danger-text">{{ error }}</p>
     <p v-if="rows.length === 0" class="px-4 py-3 text-[12.5px] text-ink-faint">{{ t('Everything until tomorrow night is confirmed.', 'Todo hasta mañana por la noche está confirmado.') }}</p>
     <ul v-else class="divide-y divide-line-row">
       <li v-for="r in visible" :key="r.id" class="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5" data-cy="needs-confirming-row">
-        <span class="w-[100px] shrink-0 whitespace-nowrap text-[12px] font-medium text-ink-muted2">{{ when(r.starts_at) }}</span>
+        <span class="w-[100px] shrink-0 whitespace-nowrap text-[12px] font-normal text-ink-muted2">{{ when(r.starts_at) }}</span>
         <!-- At least 150px for the name: on a phone the buttons then wrap to
              their own line instead of squeezing it to a few letters under the
              risk pill. -->
         <span class="min-w-[150px] flex-1">
           <!-- The pill wraps under the name before the name is cut. -->
           <span class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-            <span class="min-w-0 break-words text-[13.5px] font-[560] text-ink-900" :class="{ 'blur-sm select-none': privacyMode }">{{ r.patients?.first_name }} {{ r.patients?.last_name }}</span>
+            <span class="min-w-0 break-words text-[13.5px] font-normal text-ink-900" :class="{ 'blur-sm select-none': privacyMode }">{{ r.patients?.first_name }} {{ r.patients?.last_name }}</span>
             <PractitionerNoShowRiskPill :risk="risk.get(r.patient_id)" />
           </span>
           <span class="block truncate text-[11.5px] text-ink-muted2">
@@ -173,13 +173,13 @@ defineExpose({ reload: load })
         <span class="ml-auto flex shrink-0 items-center gap-1.5">
           <!-- A link, so UiBtn's own classes (secondary, sm) rather than the
                component, which only renders a button. -->
-          <a v-if="phones.get(r.patient_id)" :href="telHref(phones.get(r.patient_id)!)" class="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-medium text-ink-500 hover:border-line-controlHover touch:h-10" data-cy="needs-confirming-call">{{ t('Call', 'Llamar') }}</a>
+          <a v-if="phones.get(r.patient_id)" :href="telHref(phones.get(r.patient_id)!)" class="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-normal text-ink-500 hover:border-line-controlHover touch:h-10" data-cy="needs-confirming-call">{{ t('Call', 'Llamar') }}</a>
           <UiBtn size="sm" data-cy="needs-confirming-message" @click="emit('message', r.patient_id)">{{ t('Message', 'Escribir') }}</UiBtn>
           <UiBtn variant="primary" size="sm" :disabled="confirmingId === r.id" data-cy="needs-confirming-confirm" @click="markConfirmed(r)">{{ t('Confirmed', 'Confirmada') }}</UiBtn>
         </span>
       </li>
     </ul>
-    <button v-if="ordered.length > SHOWN" type="button" class="w-full border-t border-line-row py-2 text-[12.5px] font-medium text-brand-text hover:bg-surface-subtle" @click="showAll = !showAll">
+    <button v-if="ordered.length > SHOWN" type="button" class="w-full border-t border-line-row py-2 text-[12.5px] font-normal text-brand-text hover:bg-surface-subtle" @click="showAll = !showAll">
       {{ showAll ? t('Show fewer', 'Ver menos') : t(`Show all ${ordered.length}`, `Ver las ${ordered.length}`) }}
     </button>
   </section>

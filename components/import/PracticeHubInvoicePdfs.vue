@@ -67,21 +67,21 @@ const introNotes = computed(() => [
           <dl class="grid grid-cols-3 gap-3 text-[12.5px]">
             <div>
               <dt class="text-ink-faint">{{ t('Invoices imported', 'Facturas importadas') }}</dt>
-              <dd class="mt-0.5 font-mono text-[15px] text-ink-900" data-cy="ph-invoices-total">{{ status.invoiceOriginals.invoices }}</dd>
+              <dd class="mt-0.5 tabular-nums text-[15px] text-ink-900" data-cy="ph-invoices-total">{{ status.invoiceOriginals.invoices }}</dd>
             </div>
             <div>
               <dt class="text-ink-faint">{{ t('With their original', 'Con su original') }}</dt>
-              <dd class="mt-0.5 font-mono text-[15px] text-ink-900" data-cy="ph-invoices-originals">{{ status.invoiceOriginals.originals }}</dd>
+              <dd class="mt-0.5 tabular-nums text-[15px] text-ink-900" data-cy="ph-invoices-originals">{{ status.invoiceOriginals.originals }}</dd>
             </div>
             <div>
               <dt class="text-ink-faint">{{ t('Still missing', 'Faltan') }}</dt>
-              <dd class="mt-0.5 font-mono text-[15px]" :class="missing > 0 ? 'text-warning-text' : 'text-ink-700'">{{ missing }}</dd>
+              <dd class="mt-0.5 tabular-nums text-[15px]" :class="missing > 0 ? 'text-warning-text' : 'text-ink-700'">{{ missing }}</dd>
             </div>
           </dl>
 
           <template v-if="running">
             <div class="mt-4 flex items-baseline justify-between">
-              <p class="text-[13px] font-medium text-ink-700">{{ t(`PracticeHub invoices checked: ${job.cursor} / ${job.total || '…'}`, `Facturas de PracticeHub revisadas: ${job.cursor} / ${job.total || '…'}`) }}</p>
+              <p class="text-[13px] font-normal text-ink-700">{{ t(`PracticeHub invoices checked: ${job.cursor} / ${job.total || '…'}`, `Facturas de PracticeHub revisadas: ${job.cursor} / ${job.total || '…'}`) }}</p>
               <p class="text-[12.5px] text-ink-muted2">{{ pct }}%</p>
             </div>
             <div class="mt-2 h-2 overflow-hidden rounded-full bg-line">

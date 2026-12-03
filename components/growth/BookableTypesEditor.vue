@@ -90,7 +90,7 @@ const modeClass = (value: Mode) =>
     <div data-test="bookable-types">
       <p v-if="!types.length" class="text-[11.5px] leading-[1.5] text-ink-muted" data-test="bookable-types-none-active">
         {{ t('The clinic has no active appointment types, so there is nothing to offer.', 'La clínica no tiene tipos de cita activos, así que no hay nada que ofrecer.') }}
-        <NuxtLink to="/settings/appointment-types" class="font-medium text-brand-text hover:underline">{{ t('Appointment types', 'Tipos de cita') }} →</NuxtLink>
+        <NuxtLink to="/settings/appointment-types" class="font-normal text-brand-text hover:underline">{{ t('Appointment types', 'Tipos de cita') }} →</NuxtLink>
       </p>
 
       <div v-else class="flex flex-col gap-2.5">
@@ -127,14 +127,14 @@ const modeClass = (value: Mode) =>
         <div v-if="dirty" class="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            class="h-9 touch:h-11 rounded-ctl bg-brand px-4 text-[12.5px] font-semibold text-brand-on hover:bg-brand-hover disabled:opacity-60"
+            class="h-9 touch:h-11 rounded-ctl bg-brand px-4 text-[12.5px] font-normal text-brand-on hover:bg-brand-hover disabled:opacity-60"
             :disabled="saving || needsOne"
             data-test="bookable-save"
             @click="onSave"
           >{{ saving ? t('Saving…', 'Guardando…') : t('Save types', 'Guardar tipos') }}</button>
           <button
             type="button"
-            class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-4 text-[12.5px] font-medium text-ink-700 hover:bg-surface-subtle"
+            class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-4 text-[12.5px] font-normal text-ink-700 hover:bg-surface-subtle"
             :disabled="saving"
             data-test="bookable-discard"
             @click="reset"

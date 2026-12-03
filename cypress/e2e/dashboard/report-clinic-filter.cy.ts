@@ -62,7 +62,7 @@ describe('Reports: clinic filter and large patient lists', () => {
 
   it('picking a clinic narrows the figures to it', () => {
     cy.visit('/reports/appointment-distribution')
-    const morningTotal = () => cy.contains('p', 'Morning (before 12pm)').parent().find('p.font-mono')
+    const morningTotal = () => cy.contains('p', 'Morning (before 12pm)').parent().find('p.tabular-nums')
     morningTotal().should('have.text', '3')
     cy.get('[data-cy="report-clinic-filter"]').select('Clínica Norte')
     morningTotal().should('have.text', '1')

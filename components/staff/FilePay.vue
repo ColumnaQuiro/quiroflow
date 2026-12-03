@@ -56,24 +56,24 @@ const monthLabel = computed(() => {
     <UiEmptyState v-else-if="!pay" :title="t('No pay plan yet.', 'Todavía no tiene retribución.')" :description="t('A fixed amount, a share of payments, an amount per visit with tiers, or any mix: each month works out from the clinic’s own figures.', 'Un fijo, una parte de los cobros, un importe por visita con tramos, o una mezcla: cada mes se calcula con las cifras de la clínica.')" data-cy="file-pay-empty" />
     <section v-else class="flex flex-col gap-3 rounded-card border border-line bg-surface px-4 py-4">
       <div class="flex flex-wrap items-baseline gap-x-3">
-        <h2 class="text-[14.5px] font-bold text-ink-900">{{ selfEmployed ? t('To invoice', 'A facturar') : t('Earned', 'Generado') }}</h2>
-        <strong class="font-mono text-[20px] text-ink-900" data-cy="file-pay-total">{{ formatEur(pay.totalCents) }}</strong>
+        <h2 class="text-[14.5px] font-semibold text-ink-900">{{ selfEmployed ? t('To invoice', 'A facturar') : t('Earned', 'Generado') }}</h2>
+        <strong class="tabular-nums text-[20px] text-ink-900" data-cy="file-pay-total">{{ formatEur(pay.totalCents) }}</strong>
       </div>
       <ul class="flex flex-col gap-1">
         <li v-for="l in pay.lines" :key="l.key" class="flex justify-between gap-4 text-[13px] text-ink-700" data-cy="file-pay-line">
           <span>{{ t(PAY_LINE_LABELS[l.key]![0], PAY_LINE_LABELS[l.key]![1]) }}<span v-if="l.detail" class="ml-2 text-ink-faint">{{ l.detail }}</span></span>
-          <span class="font-mono">{{ formatEur(l.cents) }}</span>
+          <span class="tabular-nums">{{ formatEur(l.cents) }}</span>
         </li>
       </ul>
       <dl class="grid grid-cols-2 gap-3 border-t border-line-row pt-3 sm:grid-cols-4">
-        <div><dt class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted">{{ t('Visits', 'Visitas') }}</dt><dd class="font-mono text-[14px] text-ink-900" data-cy="file-pay-visits">{{ facts.visits }}</dd></div>
-        <div><dt class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted">{{ t('New', 'Nuevos') }}</dt><dd class="font-mono text-[14px] text-ink-900">{{ facts.newPatients }}</dd></div>
-        <div><dt class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted">{{ t('Payments', 'Cobros') }}</dt><dd class="font-mono text-[14px] text-ink-900">{{ formatEur(facts.paymentsCents) }}</dd></div>
-        <div><dt class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted">{{ t('Sales', 'Ventas') }}</dt><dd class="font-mono text-[14px] text-ink-900">{{ formatEur(facts.salesCents) }}</dd></div>
+        <div><dt class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Visits', 'Visitas') }}</dt><dd class="tabular-nums text-[14px] text-ink-900" data-cy="file-pay-visits">{{ facts.visits }}</dd></div>
+        <div><dt class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('New', 'Nuevos') }}</dt><dd class="tabular-nums text-[14px] text-ink-900">{{ facts.newPatients }}</dd></div>
+        <div><dt class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Payments', 'Cobros') }}</dt><dd class="tabular-nums text-[14px] text-ink-900">{{ formatEur(facts.paymentsCents) }}</dd></div>
+        <div><dt class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Sales', 'Ventas') }}</dt><dd class="tabular-nums text-[14px] text-ink-900">{{ formatEur(facts.salesCents) }}</dd></div>
       </dl>
       <p v-if="!selfEmployed" class="text-[12px] text-ink-muted">{{ t('What the plan comes to, before tax and Social Security: the gestoría works out the payslip.', 'Lo que sale del plan, antes de impuestos y Seguridad Social: la nómina la calcula la gestoría.') }}</p>
     </section>
-    <NuxtLink to="/reports/commissions" class="self-start text-[12.5px] font-semibold text-brand-text hover:underline">{{ t('Everyone’s commissions →', 'Comisiones de todo el equipo →') }}</NuxtLink>
+    <NuxtLink to="/reports/commissions" class="self-start text-[12.5px] font-normal text-brand-text hover:underline">{{ t('Everyone’s commissions →', 'Comisiones de todo el equipo →') }}</NuxtLink>
 
     <ReportsPayPlanEditor v-if="editing" :team-member-id="memberId" :name="name" :plan="plan" @close="editing = false" @saved="editing = false; load()" />
   </div>

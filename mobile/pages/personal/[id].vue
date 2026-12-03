@@ -94,7 +94,7 @@ const dd = 'text-[14px] text-ink-900'
 
     <div v-if="person" class="shrink-0 border-b border-line bg-surface px-3.5 pt-3 md:px-5">
       <div class="flex flex-wrap items-center gap-2.5 pb-1">
-        <span class="flex h-9 w-9 items-center justify-center rounded-full text-[13px] font-bold text-white" :style="{ backgroundColor: person.color }" aria-hidden="true">{{ initials }}</span>
+        <span class="flex h-9 w-9 items-center justify-center rounded-full text-[13px] font-semibold text-white" :style="{ backgroundColor: person.color }" aria-hidden="true">{{ initials }}</span>
         <UiPill v-if="contract" tone="brand" data-cy="staff-file-type">{{ employmentTypeLabel(contract.employment_type, t) }}</UiPill>
         <UiPill v-if="person.deleted_at" tone="neutral" data-cy="staff-file-gone">{{ t(`Left ${fmtDate(person.deleted_at)}`, `Se fue el ${fmtDate(person.deleted_at)}`) }}</UiPill>
       </div>
@@ -106,7 +106,7 @@ const dd = 'text-[14px] text-ink-900'
           role="tab"
           :aria-selected="tab === tb.key"
           :data-cy="`staff-file-tab-${tb.key}`"
-          class="-mb-px flex h-11 shrink-0 items-center border-b-2 px-3 text-[14px] font-semibold"
+          class="-mb-px flex h-11 shrink-0 items-center border-b-2 px-3 text-[14px] font-normal"
           :class="tab === tb.key ? 'border-brand text-ink-900' : 'border-transparent text-ink-muted'"
           @click="tab = tb.key"
         >
@@ -148,7 +148,7 @@ const dd = 'text-[14px] text-ink-900'
 
         <template v-else-if="tab === 'leave'">
           <section v-if="!person.deleted_at" class="flex max-w-[720px] flex-col gap-3 rounded-card border border-line bg-surface p-4">
-            <h2 class="text-[15px] font-bold text-ink-900">{{ t('Away for a long time', 'Ausencia larga') }}</h2>
+            <h2 class="text-[15px] font-semibold text-ink-900">{{ t('Away for a long time', 'Ausencia larga') }}</h2>
             <SettingsMemberAbsence :member-id="person.id" :name="person.full_name" :is-practitioner="person.is_practitioner" />
           </section>
           <StaffLeaveYear :account-id="context.accountId" :time-zone="timeZone" :member-id="person.id" />

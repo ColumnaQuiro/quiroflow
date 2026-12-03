@@ -257,7 +257,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
       <div class="flex flex-wrap items-center gap-2">
         <div class="flex items-center gap-1 rounded-ctl border border-line-control bg-surface">
           <button type="button" class="flex h-8 w-8 items-center justify-center text-ink-muted2 hover:text-ink-700 touch:h-11 touch:w-11" :aria-label="t('Previous day', 'Día anterior')" @click="shiftDay(-1)"><UiChevron dir="left" /></button>
-          <input v-model="dateStr" type="date" :aria-label="t('Day', 'Día')" class="h-8 border-0 bg-transparent px-1 font-mono text-[12.5px] text-ink-700 focus:outline-none touch:h-11" />
+          <input v-model="dateStr" type="date" :aria-label="t('Day', 'Día')" class="h-8 border-0 bg-transparent px-1 tabular-nums text-[12.5px] text-ink-700 focus:outline-none touch:h-11" />
           <button type="button" class="flex h-8 w-8 items-center justify-center text-ink-muted2 hover:text-ink-700 touch:h-11 touch:w-11" :aria-label="t('Next day', 'Día siguiente')" @click="shiftDay(1)"><UiChevron dir="right" /></button>
         </div>
         <UiBtn size="sm" class="touch:h-11" @click="dateStr = todayISO()">{{ t('Today', 'Hoy') }}</UiBtn>
@@ -266,7 +266,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
 
       <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
         <ReportsStat :label="t('Net collected', 'Neto cobrado')" :loading="loading">
-          <p data-test="daily-net-collected" class="mt-1.5 font-mono text-[23px] font-semibold text-ink-900">{{ eur(netCents) }}</p>
+          <p data-test="daily-net-collected" class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900">{{ eur(netCents) }}</p>
         </ReportsStat>
         <template v-if="!loading">
           <button
@@ -280,22 +280,22 @@ const pdfRoot = ref<HTMLElement | null>(null)
             :title="t('Show only these payments', 'Ver solo estos pagos')"
             @click="toggleMethod(row.method)"
           >
-            <p class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted2">{{ labelForMethod(row.method) }}</p>
-            <p class="mt-1.5 font-mono text-[23px] font-semibold text-ink-900">{{ eur(row.cents) }}</p>
+            <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">{{ labelForMethod(row.method) }}</p>
+            <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900">{{ eur(row.cents) }}</p>
           </button>
           <!-- Deliberately outside "Net collected": this money was collected
           on whatever day the patient paid it in, and counting it again here
           would make the day's takings disagree with the drawer. -->
           <div v-if="creditAppliedCents > 0" class="rounded-card border border-dashed border-line-control bg-surface p-4 shadow-card">
-            <p class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted2">{{ t('Credit applied', 'Crédito aplicado') }}</p>
-            <p class="mt-1.5 font-mono text-[23px] font-semibold text-ink-muted2">{{ eur(creditAppliedCents) }}</p>
+            <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">{{ t('Credit applied', 'Crédito aplicado') }}</p>
+            <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-muted2">{{ eur(creditAppliedCents) }}</p>
             <p class="mt-1 text-[11px] text-ink-faint2">{{ t('Not money in today', 'No es dinero que entra hoy') }}</p>
           </div>
         </template>
       </div>
 
       <div v-if="(!loading && methodsToday.length > 1) || methodFilter" class="mt-4 flex flex-wrap items-center gap-2">
-        <span id="method-filter-label" class="text-[12.5px] font-semibold text-ink-muted2">{{ t('Method', 'Método') }}</span>
+        <span id="method-filter-label" class="text-[12.5px] font-normal text-ink-muted2">{{ t('Method', 'Método') }}</span>
         <div role="radiogroup" aria-labelledby="method-filter-label" class="inline-flex flex-wrap gap-0.5 rounded-[9px] bg-chip-bg p-[3px]">
           <button
             v-for="m in ['', ...methodsToday]"
@@ -304,7 +304,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
             role="radio"
             :aria-checked="methodFilter === m"
             :data-cy="`daily-method-${m || 'all'}`"
-            class="rounded-[7px] px-3 py-1 text-[13px] font-semibold transition-colors touch:py-2"
+            class="rounded-[7px] px-3 py-1 text-[13px] font-normal transition-colors touch:py-2"
             :class="methodFilter === m ? 'bg-surface text-ink-900 shadow-sm' : 'text-ink-muted2 hover:text-ink-700'"
             @click="methodFilter = m"
           >
@@ -312,13 +312,13 @@ const pdfRoot = ref<HTMLElement | null>(null)
           </button>
         </div>
         <span v-if="methodFilter" data-test="daily-method-total" class="text-[12.5px] text-ink-muted2">
-          {{ t(`${tableRows.length} payments`, `${tableRows.length} pagos`) }} · <span class="font-mono font-semibold text-ink-900">{{ eur(tableTotalCents) }}</span>
+          {{ t(`${tableRows.length} payments`, `${tableRows.length} pagos`) }} · <span class="tabular-nums font-normal text-ink-900">{{ eur(tableTotalCents) }}</span>
         </span>
       </div>
 
       <div class="mt-4 overflow-x-auto rounded-card border border-line bg-surface shadow-card" data-pdf-block="table" :data-pdf-title="t('Transactions', 'Transacciones')">
         <table class="w-full min-w-[720px] text-[13px]">
-          <thead class="border-b border-line bg-surface-subtle text-left text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted2">
+          <thead class="border-b border-line bg-surface-subtle text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">
             <tr>
               <th class="px-4 py-2">{{ t('Time', 'Hora') }}</th>
               <th class="px-4 py-2">{{ t('Patient', 'Paciente') }}</th>
@@ -337,14 +337,14 @@ const pdfRoot = ref<HTMLElement | null>(null)
               </td>
             </tr>
             <tr v-for="row in loading ? [] : tableRows" :key="row.id">
-              <td class="px-4 py-2.5 font-mono text-[12.5px] text-ink-muted2">{{ time(row.paid_at) }}</td>
+              <td class="px-4 py-2.5 tabular-nums text-[12.5px] text-ink-muted2">{{ time(row.paid_at) }}</td>
               <td class="px-4 py-2.5 text-ink-900">
                 <NuxtLink :to="`/patients/${row.patient_id}`" class="hover:text-brand-text">
                   {{ patientName(row.patient_id) }}
                 </NuxtLink>
               </td>
               <td class="px-4 py-2.5 text-ink-muted2">
-                <span class="font-mono text-[12.5px]">{{ invoiceFor(row)?.invoice_number ?? '—' }}</span>
+                <span class="tabular-nums text-[12.5px]">{{ invoiceFor(row)?.invoice_number ?? '—' }}</span>
                 <UiPill v-if="invoiceFor(row)?.is_refund" tone="danger" class="ml-1.5">{{ t('refund', 'reembolso') }}</UiPill>
               </td>
               <td class="px-4 py-2.5 text-ink-muted2">
@@ -353,7 +353,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
               </td>
               <td class="px-4 py-2.5 text-ink-muted2">{{ practitionerName(row) }}</td>
               <td class="px-4 py-2.5 text-ink-muted2">{{ labelForMethod(row.method) }}</td>
-              <td class="px-4 py-2.5 text-right font-mono" :class="row.amount_cents < 0 ? 'text-danger-text' : 'text-ink-900'">{{ eur(row.amount_cents) }}</td>
+              <td class="px-4 py-2.5 text-right tabular-nums" :class="row.amount_cents < 0 ? 'text-danger-text' : 'text-ink-900'">{{ eur(row.amount_cents) }}</td>
             </tr>
           </tbody>
         </table>

@@ -45,10 +45,10 @@ async function go(dryRun: boolean) {
 
     <template v-else-if="!running">
       <div class="flex flex-wrap gap-2">
-        <button type="button" class="rounded-md border border-line-control bg-surface px-4 py-2 text-sm font-medium text-ink-700 hover:bg-surface-subtle disabled:opacity-50" :disabled="starting" data-cy="ph-exercises-preview" @click="go(true)">
+        <button type="button" class="rounded-md border border-line-control bg-surface px-4 py-2 text-sm font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-50" :disabled="starting" data-cy="ph-exercises-preview" @click="go(true)">
           {{ t('Preview (writes nothing)', 'Vista previa (no escribe nada)') }}
         </button>
-        <button type="button" class="rounded-md bg-brand px-4 py-2 text-sm font-medium text-brand-on hover:bg-brand-hover disabled:opacity-50" :disabled="starting" data-cy="ph-exercises-start" @click="go(false)">
+        <button type="button" class="rounded-md bg-brand px-4 py-2 text-sm font-normal text-brand-on hover:bg-brand-hover disabled:opacity-50" :disabled="starting" data-cy="ph-exercises-start" @click="go(false)">
           {{ t('Import exercises', 'Importar ejercicios') }}
         </button>
       </div>

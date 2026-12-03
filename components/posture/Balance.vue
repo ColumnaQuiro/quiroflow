@@ -82,7 +82,7 @@ const foot = (x: number) => `M${x - 14} ${HEEL - 8} C${x - 22} ${HEEL - 60} ${x 
       <text :x="W / 2" y="14" text-anchor="middle" class="fill-ink-muted" font-size="11">{{ t('toes', 'puntas') }}</text>
     </svg>
     <div class="flex min-w-[180px] flex-1 flex-col gap-1 text-[13px] text-ink-700">
-      <p v-if="across" class="font-semibold text-ink-900">{{ across }}</p>
+      <p v-if="across" class="font-normal text-ink-900">{{ across }}</p>
       <p v-else class="text-ink-muted">{{ t('Left–right: needs the front or back photo.', 'Derecha–izquierda: hace falta la foto de frente o de espalda.') }}</p>
       <p v-if="kg" data-cy="posture-balance-kg">{{ kg }}</p>
       <p v-if="along">{{ along }}</p>

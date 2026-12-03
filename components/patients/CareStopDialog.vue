@@ -52,7 +52,7 @@ async function clear() {
   >
     <p class="text-[13.5px] leading-snug text-ink-500">{{ t('Only what they told you. It counts in Reports › Retention, and stops applying if they come back.', 'Solo lo que te haya dicho. Cuenta en Informes › Retención, y deja de aplicarse si vuelve.') }}</p>
     <PatientsCareStopFields v-model:reason-id="reasonId" v-model:note="note" :reasons="reasons" />
-    <button v-if="current" type="button" class="self-start text-[13px] font-semibold text-danger-text hover:underline disabled:opacity-50" :disabled="busy" data-cy="care-stop-clear" @click="clear">
+    <button v-if="current" type="button" class="self-start text-[13px] font-normal text-danger-text hover:underline disabled:opacity-50" :disabled="busy" data-cy="care-stop-clear" @click="clear">
       {{ t('Clear the reason', 'Quitar el motivo') }}
     </button>
   </UiConfirmDialog>

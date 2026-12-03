@@ -303,7 +303,7 @@ async function confirmDelete() {
             </p>
             <section aria-labelledby="h-templates" class="overflow-hidden rounded-card border border-line bg-surface">
               <div class="flex items-baseline gap-3 px-[18px] pb-3 pt-4">
-                <h2 id="h-templates" class="flex-1 text-[16px] font-bold text-ink-900">{{ t(`Templates · ${templates.length}`, `Plantillas · ${templates.length}`) }}</h2>
+                <h2 id="h-templates" class="flex-1 text-[16px] font-semibold text-ink-900">{{ t(`Templates · ${templates.length}`, `Plantillas · ${templates.length}`) }}</h2>
                 <span v-if="templates.length" class="text-[13px] text-ink-muted max-sm:hidden">{{ t('Sent · completed', 'Enviados · completados') }}</span>
               </div>
               <template v-if="loading">
@@ -350,7 +350,7 @@ async function confirmDelete() {
           <!-- The builder -->
           <section v-else class="overflow-hidden rounded-card border border-line bg-surface" data-cy="doc-editor">
             <div class="flex flex-wrap items-center gap-3 border-b border-line-row px-[18px] py-3">
-              <button type="button" class="inline-flex h-9 touch:h-11 items-center gap-1.5 rounded-ctl px-2 text-[13.5px] font-semibold text-ink-500 hover:bg-surface-subtle" @click="backToList">
+              <button type="button" class="inline-flex h-9 touch:h-11 items-center gap-1.5 rounded-ctl px-2 text-[13.5px] font-normal text-ink-500 hover:bg-surface-subtle" @click="backToList">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
                 {{ t('Templates', 'Plantillas') }}
               </button>
@@ -379,14 +379,14 @@ async function confirmDelete() {
                   <span v-if="code === 'es'" class="text-[12px] font-normal text-ink-muted">{{ t('original', 'original') }}</span>
                   <span
                     v-else-if="missingIn(code) > 0"
-                    class="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-pill bg-warning-bg px-1 text-[11px] font-semibold text-warning-text"
+                    class="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-pill bg-warning-bg px-1 text-[11px] font-normal text-warning-text"
                     :title="t(`${missingIn(code)} still to translate`, `${missingIn(code)} por traducir`)"
                   >{{ missingIn(code) }}</span>
                 </button>
                 <div v-if="addableLanguages.length" class="relative">
                   <button
                     type="button"
-                    class="inline-flex h-10 touch:h-11 items-center px-3 text-[13.5px] font-semibold text-brand-text hover:underline"
+                    class="inline-flex h-10 touch:h-11 items-center px-3 text-[13.5px] font-normal text-brand-text hover:underline"
                     :aria-expanded="languageMenuOpen"
                     data-cy="doc-add-language"
                     @click="languageMenuOpen = !languageMenuOpen"
@@ -419,12 +419,12 @@ async function confirmDelete() {
                 @remove="removingLanguage = activeLanguage as DocLanguage"
               />
               <template v-else>
-              <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+              <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
                 {{ t('Name', 'Nombre') }}
                 <input v-model="title" type="text" :placeholder="t('Untitled template', 'Plantilla sin título')" class="h-10 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[16px] font-semibold text-ink-900 placeholder:text-ink-faint2 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand" />
               </label>
               <div class="flex flex-wrap items-center gap-3">
-                <label for="doc-category" class="text-[13px] font-semibold text-ink-700">{{ t('Category', 'Categoría') }}</label>
+                <label for="doc-category" class="text-[13px] font-normal text-ink-700">{{ t('Category', 'Categoría') }}</label>
                 <select id="doc-category" v-model="category" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand">
                   <option value="">{{ t('None', 'Ninguna') }}</option>
                   <option value="data_protection">{{ t('Data protection', 'Protección de datos') }}</option>
@@ -433,7 +433,7 @@ async function confirmDelete() {
                 <span class="text-[12.5px] text-ink-muted">{{ t("Lets Reports track who's missing this form.", 'Permite que Informes registre a quién le falta este formulario.') }}</span>
               </div>
               <div class="flex flex-wrap items-center gap-3">
-                <label for="doc-valid-months" class="text-[13px] font-semibold text-ink-700">{{ t('Valid for (months)', 'Válido durante (meses)') }}</label>
+                <label for="doc-valid-months" class="text-[13px] font-normal text-ink-700">{{ t('Valid for (months)', 'Válido durante (meses)') }}</label>
                 <input id="doc-valid-months" v-model="validMonths" type="number" min="1" max="120" :placeholder="t('No expiry', 'Sin caducidad')" class="h-9 touch:h-11 w-[130px] rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand" data-cy="doc-valid-months" />
                 <span class="text-[12.5px] text-ink-muted">{{ t('Signed copies about to expire are listed in Settings › Privacy.', 'Las copias firmadas a punto de caducar salen en Ajustes › Privacidad.') }}</span>
               </div>

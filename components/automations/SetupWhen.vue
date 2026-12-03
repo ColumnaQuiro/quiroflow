@@ -47,7 +47,7 @@ const SECTION_CARD = 'flex flex-col gap-1 rounded-card border border-line bg-sur
     <div class="mx-auto flex max-w-[760px] flex-col gap-5">
       <section :class="SECTION_CARD" class="gap-4">
         <div class="flex flex-col gap-1">
-          <span class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted2">{{ send ? t('Step 2 of 4 · One-off send', 'Paso 2 de 4 · Envío puntual') : t('Step 2 of 4 · Automation', 'Paso 2 de 4 · Automatización') }}</span>
+          <span class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">{{ send ? t('Step 2 of 4 · One-off send', 'Paso 2 de 4 · Envío puntual') : t('Step 2 of 4 · Automation', 'Paso 2 de 4 · Automatización') }}</span>
           <h2 class="text-[20px] font-semibold tracking-tightTitle text-ink-900">{{ send ? t('When does it go out?', '¿Cuándo sale?') : t('What starts it?', '¿Qué la pone en marcha?') }}</h2>
           <p :class="HINT">
             {{ send
@@ -59,14 +59,14 @@ const SECTION_CARD = 'flex flex-col gap-1 rounded-card border border-line bg-sur
         <div v-if="!send" class="flex flex-col gap-2.5" role="radiogroup" :aria-label="t('What starts it', 'Qué la pone en marcha')">
           <button type="button" role="radio" :aria-checked="startsBy === 'conditions'" :class="[CARD, cardClass(startsBy === 'conditions')]" data-test="setup-start-conditions" @click="chooseStart('conditions')">
             <span class="flex flex-col gap-1">
-              <span class="text-[14.5px] font-semibold text-ink-900">{{ t('The patient meets some conditions', 'El paciente cumple unas condiciones') }}</span>
+              <span class="text-[14.5px] font-normal text-ink-900">{{ t('The patient meets some conditions', 'El paciente cumple unas condiciones') }}</span>
               <span class="text-[13px] leading-snug text-ink-700">{{ t('They get it when they enter the group you define in step 3, e.g. "has not come in for 90 days". The group is dynamic: it is looked at again on schedule, and whoever enters gets it.', 'Le llega cuando entra en el grupo que defines en el paso 3, por ejemplo «lleva 90 días sin venir». El grupo es dinámico: se revisa según el horario y quien entra, lo recibe.') }}</span>
               <span :class="HINT">{{ t('You can start from a saved segment.', 'Puedes partir de un segmento guardado.') }}</span>
             </span>
           </button>
           <button type="button" role="radio" :aria-checked="startsBy === 'event'" :class="[CARD, cardClass(startsBy === 'event')]" data-test="setup-start-event" @click="chooseStart('event')">
             <span class="flex flex-col gap-1">
-              <span class="text-[14.5px] font-semibold text-ink-900">{{ t('Something happens', 'Pasa algo concreto') }}</span>
+              <span class="text-[14.5px] font-normal text-ink-900">{{ t('Something happens', 'Pasa algo concreto') }}</span>
               <span class="text-[13px] leading-snug text-ink-700">{{ t('At the moment it happens: a completed visit, their birthday, an unpaid invoice, a form filled in, a new lead…', 'En el momento en que ocurre: una cita completada, su cumpleaños, una factura sin pagar, un formulario rellenado, un lead nuevo…') }}</span>
               <span :class="HINT">{{ t('In step 3 you can narrow it down (e.g. first visits only).', 'En el paso 3 puedes acotarlo (por ejemplo, solo primeras visitas).') }}</span>
             </span>

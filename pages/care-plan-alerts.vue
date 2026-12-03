@@ -248,7 +248,7 @@ const messagingRow = computed(() => [...rows.value, ...exerciseRows.value].find(
           </template>
         </UiEmptyState>
         <table v-else class="w-full min-w-[640px] text-[13px]">
-          <thead class="border-b border-line bg-surface-subtle text-left text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted2">
+          <thead class="border-b border-line bg-surface-subtle text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">
             <tr>
               <th class="px-3 py-2">{{ t('Patient', 'Paciente') }}</th>
               <th class="px-3 py-2">{{ t('Plan', 'Plan') }}</th>
@@ -273,7 +273,7 @@ const messagingRow = computed(() => [...rows.value, ...exerciseRows.value].find(
             </template>
             <tr v-for="row in loading ? [] : rows" :key="row.patient_id">
               <td class="px-3 py-2">
-                <NuxtLink :to="`/patients/${row.patient_id}`" class="whitespace-nowrap font-medium text-ink-900 hover:text-brand-text">{{ patientName(row) }}</NuxtLink>
+                <NuxtLink :to="`/patients/${row.patient_id}`" class="whitespace-nowrap font-normal text-ink-900 hover:text-brand-text">{{ patientName(row) }}</NuxtLink>
               </td>
               <td class="px-3 py-2 text-ink-muted2">{{ row.care_plan_name }} · {{ cadenceLabel(row) }}</td>
               <td class="px-3 py-2 text-ink-muted2">{{ row.total_visits === null ? t(`${row.completed_in_plan} · no end`, `${row.completed_in_plan} · sin fin`) : `${row.completed_in_plan} / ${row.total_visits}` }}</td>
@@ -309,7 +309,7 @@ const messagingRow = computed(() => [...rows.value, ...exerciseRows.value].find(
           </template>
         </UiEmptyState>
         <table v-else class="w-full min-w-[640px] text-[13px]">
-          <thead class="border-b border-line bg-surface-subtle text-left text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted2">
+          <thead class="border-b border-line bg-surface-subtle text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">
             <tr>
               <th class="px-3 py-2">{{ t('Patient', 'Paciente') }}</th>
               <th class="px-3 py-2">{{ t('When', 'Cuándo') }}</th>
@@ -325,7 +325,7 @@ const messagingRow = computed(() => [...rows.value, ...exerciseRows.value].find(
             </tr>
             <tr v-for="row in loading ? [] : markerRows" :key="row.appointment_id" data-cy="marker-mismatch-row">
               <td class="px-3 py-2">
-                <NuxtLink :to="`/patients/${row.patient_id}`" class="whitespace-nowrap font-medium text-ink-900 hover:text-brand-text">{{ row.patient_name }}</NuxtLink>
+                <NuxtLink :to="`/patients/${row.patient_id}`" class="whitespace-nowrap font-normal text-ink-900 hover:text-brand-text">{{ row.patient_name }}</NuxtLink>
               </td>
               <td class="px-3 py-2 text-ink-muted2">{{ formatDateTime(row.starts_at) }}</td>
               <td class="px-3 py-2 text-ink-muted2">
@@ -362,7 +362,7 @@ const messagingRow = computed(() => [...rows.value, ...exerciseRows.value].find(
           </template>
         </UiEmptyState>
         <table v-else class="w-full min-w-[640px] text-[13px]">
-          <thead class="border-b border-line bg-surface-subtle text-left text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted2">
+          <thead class="border-b border-line bg-surface-subtle text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">
             <tr>
               <th class="px-3 py-2">{{ t('Patient', 'Paciente') }}</th>
               <th class="px-3 py-2">{{ t('Frequency', 'Frecuencia') }}</th>
@@ -377,10 +377,10 @@ const messagingRow = computed(() => [...rows.value, ...exerciseRows.value].find(
             </tr>
             <tr v-for="row in loading ? [] : phaseRows" :key="row.patient_id" data-cy="phase-change-row">
               <td class="px-3 py-2">
-                <NuxtLink :to="`/patients/${row.patient_id}?tab=clinical`" class="whitespace-nowrap font-medium text-ink-900 hover:text-brand-text">{{ row.patient_name }}</NuxtLink>
+                <NuxtLink :to="`/patients/${row.patient_id}?tab=clinical`" class="whitespace-nowrap font-normal text-ink-900 hover:text-brand-text">{{ row.patient_name }}</NuxtLink>
               </td>
               <td class="px-3 py-2 text-ink-muted2">
-                <span class="whitespace-nowrap">{{ row.from_cadence }} → <span class="font-semibold text-ink-900">{{ row.to_cadence }}</span></span>
+                <span class="whitespace-nowrap">{{ row.from_cadence }} → <span class="font-normal text-ink-900">{{ row.to_cadence }}</span></span>
               </td>
               <td class="px-3 py-2 text-ink-muted2">{{ row.completed_in_plan }} / {{ row.total_visits }}</td>
               <td class="px-3 py-2 text-ink-muted2">
@@ -411,7 +411,7 @@ const messagingRow = computed(() => [...rows.value, ...exerciseRows.value].find(
           </template>
         </UiEmptyState>
         <table v-else class="w-full min-w-[560px] text-[13px]">
-          <thead class="border-b border-line bg-surface-subtle text-left text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted2">
+          <thead class="border-b border-line bg-surface-subtle text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">
             <tr>
               <th class="px-3 py-2">{{ t('Patient', 'Paciente') }}</th>
               <th class="px-3 py-2">{{ t('Exercises', 'Ejercicios') }}</th>
@@ -426,7 +426,7 @@ const messagingRow = computed(() => [...rows.value, ...exerciseRows.value].find(
             </tr>
             <tr v-for="row in loading ? [] : exerciseRows" :key="row.patient_id" data-cy="exercise-alert-row">
               <td class="px-3 py-2">
-                <NuxtLink :to="`/patients/${row.patient_id}?tab=clinical`" class="whitespace-nowrap font-medium text-ink-900 hover:text-brand-text">{{ patientName(row) }}</NuxtLink>
+                <NuxtLink :to="`/patients/${row.patient_id}?tab=clinical`" class="whitespace-nowrap font-normal text-ink-900 hover:text-brand-text">{{ patientName(row) }}</NuxtLink>
               </td>
               <td class="px-3 py-2 text-ink-muted2">{{ row.active_exercises }}</td>
               <td class="px-3 py-2 text-ink-muted2">{{ row.last_done_on ? formatDate(`${row.last_done_on}T12:00:00Z`) : t('Never', 'Nunca') }}</td>

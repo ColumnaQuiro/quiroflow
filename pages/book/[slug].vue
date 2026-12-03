@@ -1437,7 +1437,7 @@ const fieldId = useId()
 // waitlist's with no focus at all, none sized for a finger. 16px text below
 // sm keeps iOS from zooming into the field on focus.
 const FIELD_CLASS = 'mt-1 h-9 w-full rounded-ctl border border-line-control bg-surface px-3 text-base text-ink-900 placeholder:text-ink-faint2 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand touch:h-11 sm:text-sm'
-const LABEL_CLASS = 'block text-sm font-medium text-ink-700'
+const LABEL_CLASS = 'block text-sm font-normal text-ink-700'
 </script>
 
 <template>
@@ -1472,7 +1472,7 @@ const LABEL_CLASS = 'block text-sm font-medium text-ink-700'
               :key="l"
               type="button"
               :lang="l"
-              class="rounded-[6px] px-2.5 py-1 font-medium touch:min-h-[44px]"
+              class="rounded-[6px] px-2.5 py-1 font-normal touch:min-h-[44px]"
               :class="l === lang ? 'bg-brand text-brand-on' : 'text-ink-muted hover:text-ink-900'"
               :aria-pressed="l === lang"
               :disabled="!hydrated"
@@ -1513,7 +1513,7 @@ const LABEL_CLASS = 'block text-sm font-medium text-ink-700'
               <!-- Every service in view at once, with its length and price, in
                    place of a dropdown that showed one line and hid the price. -->
               <div v-if="offeredTypes.length > 1" role="radiogroup" :aria-labelledby="`${fieldId}-service-label`">
-                <p :id="`${fieldId}-service-label`" class="text-sm font-semibold text-ink-700">{{ say({ es: 'Servicio', en: 'Service', fr: 'Prestation' }) }}</p>
+                <p :id="`${fieldId}-service-label`" class="text-sm font-normal text-ink-700">{{ say({ es: 'Servicio', en: 'Service', fr: 'Prestation' }) }}</p>
                 <div class="mt-2 grid gap-2.5 sm:grid-cols-2">
                   <button
                     v-for="ty in offeredTypes"
@@ -1536,17 +1536,17 @@ const LABEL_CLASS = 'block text-sm font-medium text-ink-700'
                       aria-hidden="true"
                     ></span>
                     <span class="min-w-0 flex-1">
-                      <span class="block break-words font-semibold text-ink-900">{{ ty.name }}</span>
+                      <span class="block break-words font-normal text-ink-900">{{ ty.name }}</span>
                       <span class="block text-sm text-ink-muted">{{ ty.duration_minutes }} min</span>
                       <span v-if="ty.online_description" class="mt-1.5 block whitespace-pre-line break-words text-sm text-ink-700" data-cy="booking-service-description">{{ ty.online_description }}</span>
                     </span>
-                    <span v-if="ty.default_price_cents > 0" class="shrink-0 font-mono text-sm font-medium text-ink-900">{{ formatPrice(effectivePriceCents(ty.default_price_cents, ty.id, '', info.overrides)) }}</span>
+                    <span v-if="ty.default_price_cents > 0" class="shrink-0 tabular-nums text-sm font-normal text-ink-900">{{ formatPrice(effectivePriceCents(ty.default_price_cents, ty.id, '', info.overrides)) }}</span>
                   </button>
                 </div>
               </div>
 
               <div v-if="showPractitionerCards">
-                <p class="text-sm font-semibold text-ink-700">{{ say({ es: 'Profesional', en: 'Practitioner', fr: 'Praticien' }) }}</p>
+                <p class="text-sm font-normal text-ink-700">{{ say({ es: 'Profesional', en: 'Practitioner', fr: 'Praticien' }) }}</p>
                 <p v-if="!appointmentTypeId" class="mt-0.5 text-sm text-ink-muted">{{ say({ es: 'Elija primero el servicio.', en: 'Choose the service first.', fr: 'Choisissez d’abord la prestation.' }) }}</p>
                 <div class="mt-2 divide-y divide-line-divider overflow-hidden rounded-card border border-line bg-surface shadow-card" :class="{ 'opacity-50': !appointmentTypeId }">
                   <button
@@ -1561,7 +1561,7 @@ const LABEL_CLASS = 'block text-sm font-medium text-ink-700'
                       <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z" /></svg>
                     </span>
                     <span class="min-w-0 flex-1">
-                      <span class="block font-semibold text-ink-900">{{ t('any_practitioner_label', { es: 'Cualquier profesional', en: 'Any practitioner', fr: 'N’importe quel praticien' }) }}</span>
+                      <span class="block font-normal text-ink-900">{{ t('any_practitioner_label', { es: 'Cualquier profesional', en: 'Any practitioner', fr: 'N’importe quel praticien' }) }}</span>
                       <span class="mt-0.5 block text-sm text-ink-muted">
                         {{
                           t('any_practitioner_description', {
@@ -1584,18 +1584,18 @@ const LABEL_CLASS = 'block text-sm font-medium text-ink-700'
                     data-cy="booking-practitioner"
                     @click="chooseTeamMember(m.id)"
                   >
-                    <span class="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-tint text-sm font-semibold text-brand-text" aria-hidden="true">
+                    <span class="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-tint text-sm font-normal text-brand-text" aria-hidden="true">
                       <img v-if="practitionerPhotoUrl(m)" :src="practitionerPhotoUrl(m)!" class="h-full w-full object-cover" alt="" />
                       <template v-else>{{ practitionerInitials(m.full_name) }}</template>
                     </span>
                     <span class="min-w-0 flex-1">
-                      <span class="block break-words font-semibold text-ink-900">{{ m.full_name }}</span>
+                      <span class="block break-words font-normal text-ink-900">{{ m.full_name }}</span>
                       <span class="sr-only">{{ practitionerAvailabilityLabel(m) }}</span>
                       <span class="mt-1.5 flex gap-1" aria-hidden="true">
                         <span
                           v-for="(works, i) in practitionerWorkDays(m)"
                           :key="i"
-                          class="flex h-6 w-6 items-center justify-center rounded-[6px] text-[11px] font-semibold"
+                          class="flex h-6 w-6 items-center justify-center rounded-[6px] text-[11px] font-normal"
                           :class="works ? 'bg-brand-tint text-brand-text' : 'bg-surface-subtle text-ink-faint2'"
                         >{{ WEEKDAY_INITIALS[lang][i] }}</span>
                       </span>
@@ -1657,7 +1657,7 @@ const LABEL_CLASS = 'block text-sm font-medium text-ink-700'
               @click="pickClassSession(session)"
             >
               <span class="min-w-0 flex-1">
-                <span class="block text-[15px] font-semibold" :class="session.places_left > 0 ? 'text-ink-900' : 'text-ink-faint'">{{ classSessionLabel(session) }}</span>
+                <span class="block text-[15px] font-normal" :class="session.places_left > 0 ? 'text-ink-900' : 'text-ink-faint'">{{ classSessionLabel(session) }}</span>
                 <span class="block text-xs text-ink-muted">{{ session.practitioner_name }}<template v-if="session.room_name"> · {{ session.room_name }}</template></span>
               </span>
               <UiPill class="shrink-0" :tone="session.places_left > 0 ? 'brand' : 'warning'">{{
@@ -1690,7 +1690,7 @@ const LABEL_CLASS = 'block text-sm font-medium text-ink-700'
               </template>
               <template v-else>
                 <p class="text-sm text-ink-muted">{{ say({ es: 'Su puesto en la lista de espera', en: 'Your place on the waitlist', fr: 'Votre position sur la liste d’attente' }) }}</p>
-                <p class="mt-1 font-mono text-[23px] font-semibold text-ink-900" data-cy="waitlist-position">{{ waitlistPosition }}</p>
+                <p class="mt-1 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="waitlist-position">{{ waitlistPosition }}</p>
                 <p class="mt-1 text-sm text-ink-muted">{{ say({ es: 'Si se libera una plaza, la clínica podrá ofrecérsela por orden de lista.', en: 'If a place comes free, the clinic can offer it to you in waitlist order.', fr: 'Si une place se libère, le cabinet pourra vous la proposer dans l’ordre de la liste.' }) }}</p>
               </template>
             </div>
@@ -1700,10 +1700,10 @@ const LABEL_CLASS = 'block text-sm font-medium text-ink-700'
               <div class="border-b border-line-divider p-4 sm:border-b-0 sm:border-r sm:p-5" data-cy="booking-calendar">
                 <div class="flex items-center justify-between">
                   <button type="button" class="inline-flex h-8 w-8 items-center justify-center rounded-ctlSm text-ink-muted hover:bg-surface-subtle hover:text-ink-900 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand touch:h-11 touch:w-11" :disabled="!hydrated" :aria-label="say({ es: 'Mes anterior', en: 'Previous month', fr: 'Mois précédent' })" @click="prevMonth"><UiChevron dir="left" /></button>
-                  <span class="text-[15px] font-semibold text-ink-900 first-letter:uppercase">{{ monthLabel }}</span>
+                  <span class="text-[15px] font-medium text-ink-900 first-letter:uppercase">{{ monthLabel }}</span>
                   <button type="button" class="inline-flex h-8 w-8 items-center justify-center rounded-ctlSm text-ink-muted hover:bg-surface-subtle hover:text-ink-900 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand touch:h-11 touch:w-11" :disabled="!hydrated" :aria-label="say({ es: 'Mes siguiente', en: 'Next month', fr: 'Mois suivant' })" @click="nextMonth"><UiChevron dir="right" /></button>
                 </div>
-                <div class="mt-3 grid grid-cols-7 gap-1 text-center text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint" aria-hidden="true">
+                <div class="mt-3 grid grid-cols-7 gap-1 text-center text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint" aria-hidden="true">
                   <span v-for="(l, i) in WEEKDAY_LABELS[lang]" :key="i">{{ l }}</span>
                 </div>
                 <div class="mt-1 grid grid-cols-7 gap-1">
@@ -1712,11 +1712,11 @@ const LABEL_CLASS = 'block text-sm font-medium text-ink-700'
                     :key="i"
                     type="button"
                     :disabled="!day.bookable || !hydrated"
-                    class="aspect-square rounded-full text-sm font-medium tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-1"
+                    class="aspect-square rounded-full text-sm font-normal tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-1"
                     :class="[
                       !day.bookable ? (day.inMonth ? 'text-ink-faint' : 'text-ink-faint opacity-60') : '',
                       day.bookable && !(selectedDate && isSameDay(day.date, selectedDate)) ? 'bg-brand-tint font-semibold text-brand-text hover:ring-1 hover:ring-inset hover:ring-brand' : '',
-                      selectedDate && isSameDay(day.date, selectedDate) ? 'bg-brand font-semibold text-brand-on' : '',
+                      selectedDate && isSameDay(day.date, selectedDate) ? 'bg-brand font-normal text-brand-on' : '',
                     ]"
                     :aria-pressed="!!(selectedDate && isSameDay(day.date, selectedDate))"
                     :aria-label="day.date.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })"
@@ -1749,7 +1749,7 @@ const LABEL_CLASS = 'block text-sm font-medium text-ink-700'
                   <template v-else>
                     <div v-if="daySlots.length === 0" class="mt-3 text-sm text-ink-muted">{{ say({ es: 'Ya no quedan horas libres ese día. Elija otro, por favor.', en: 'There are no free times left that day. Please choose another.', fr: 'Il n’y a plus de créneaux libres ce jour-là. Veuillez en choisir un autre.' }) }}</div>
                     <div v-for="group in slotGroups" :key="group.key" class="mt-4">
-                      <p class="text-[13px] font-semibold text-ink-700">
+                      <p class="text-[13px] font-normal text-ink-700">
                         {{ group.label }} <span class="font-normal text-ink-faint">· {{ group.slots.length }}</span>
                       </p>
                       <div class="mt-2 grid grid-cols-[repeat(auto-fill,minmax(4.75rem,1fr))] gap-2">
@@ -1757,7 +1757,7 @@ const LABEL_CLASS = 'block text-sm font-medium text-ink-700'
                           v-for="s in group.slots"
                           :key="s.time.toISOString() + s.memberId"
                           type="button"
-                          class="h-10 rounded-ctl border px-2 font-mono text-[14px] font-semibold tabular-nums transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-1 touch:h-11"
+                          class="h-10 rounded-ctl border px-2 tabular-nums text-[14px] font-normal transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-1 touch:h-11"
                           :class="isPickedSlot(s) ? 'border-brand bg-brand text-brand-on' : 'border-line-control bg-surface text-brand-text hover:border-brand hover:bg-brand-tint'"
                           :aria-pressed="isPickedSlot(s)"
                           data-cy="booking-slot"
@@ -1837,7 +1837,7 @@ const LABEL_CLASS = 'block text-sm font-medium text-ink-700'
                 <textarea :id="`${fieldId}-note`" v-model="note" rows="3" :placeholder="say({ es: '¿Algo que quiera que sepamos?', en: 'Anything you would like us to know?', fr: 'Quelque chose que vous souhaitez nous dire ?' })" :class="FIELD_CLASS" class="!h-auto py-2"></textarea>
               </div>
               <div v-if="giftOffered" class="mt-4" data-cy="booking-gift">
-                <button v-if="!giftOpen" type="button" class="inline-flex items-center text-sm font-medium text-brand-text hover:underline touch:min-h-[44px]" data-cy="booking-gift-open" @click="giftOpen = true">{{ say({ es: 'Tengo un bono regalo', en: 'I have a gift voucher', fr: 'J’ai un bon cadeau' }) }}</button>
+                <button v-if="!giftOpen" type="button" class="inline-flex items-center text-sm font-normal text-brand-text hover:underline touch:min-h-[44px]" data-cy="booking-gift-open" @click="giftOpen = true">{{ say({ es: 'Tengo un bono regalo', en: 'I have a gift voucher', fr: 'J’ai un bon cadeau' }) }}</button>
                 <template v-else>
                   <label for="gift-code" :class="LABEL_CLASS">{{ say({ es: 'Código del bono regalo', en: 'Gift voucher code', fr: 'Code du bon cadeau' }) }}</label>
                   <div class="mt-1 flex max-w-[320px] items-start gap-2">
@@ -1898,7 +1898,7 @@ const LABEL_CLASS = 'block text-sm font-medium text-ink-700'
 
         <!-- Success -->
         <BookingResult v-else-if="phase === 'success'" class="mt-10" :title="t('success_heading', { es: '¡Cita reservada!', en: 'Appointment booked!', fr: 'Rendez-vous réservé !' })" data-cy="booking-success">
-          <p class="font-medium text-ink-900">
+          <p class="font-normal text-ink-900">
             {{ confirmation ? new Date(confirmation.starts_at).toLocaleString(locale, { dateStyle: 'full', timeStyle: 'short', hourCycle: 'h23', timeZone: clinicTimeZone }) : '' }}
           </p>
           <p class="mt-1">{{ teamMember?.full_name }} · {{ clinic?.name }}</p>
@@ -1907,9 +1907,9 @@ const LABEL_CLASS = 'block text-sm font-medium text-ink-700'
           <div v-if="clinic?.address || clinic?.phone || clinic?.email" class="mt-3 flex flex-col gap-0.5 border-t border-line-divider pt-3" data-cy="booking-clinic-contact">
             <span v-if="clinic?.address" class="whitespace-pre-line">{{ clinic?.address }}</span>
             <span v-if="clinic?.phone || clinic?.email" class="break-words">
-              <a v-if="clinic?.phone" :href="`tel:${(clinic?.phone ?? '').replace(/\s+/g, '')}`" class="font-medium text-brand-text hover:underline">{{ clinic?.phone }}</a>
+              <a v-if="clinic?.phone" :href="`tel:${(clinic?.phone ?? '').replace(/\s+/g, '')}`" class="font-normal text-brand-text hover:underline">{{ clinic?.phone }}</a>
               <template v-if="clinic?.phone && clinic?.email"> · </template>
-              <a v-if="clinic?.email" :href="`mailto:${clinic?.email ?? ''}`" class="font-medium text-brand-text hover:underline">{{ clinic?.email }}</a>
+              <a v-if="clinic?.email" :href="`mailto:${clinic?.email ?? ''}`" class="font-normal text-brand-text hover:underline">{{ clinic?.email }}</a>
             </span>
           </div>
           <p v-if="discountAppliedCents > 0" class="mt-3 text-success-text">{{ say({ es: 'Descuento aplicado', en: 'Discount applied', fr: 'Réduction appliquée' }) }}: {{ formatPrice(discountAppliedCents) }}</p>

@@ -72,8 +72,8 @@ const initials = computed(() => (context.value?.fullName ?? '').split(/\s+/).fil
     <AppSideNav class="hidden md:flex" :items="items" :is-active="isActive" title="QuiroFlow" :subtitle="clinicName ?? t('Clinic team', 'Equipo de la clínica')">
       <template #footer>
         <NuxtLink v-if="context" to="/profile" class="flex items-center gap-2.5 rounded-ctl px-2 py-2 active:bg-surface-subtle short:px-0 short:py-1">
-          <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-tint text-[11.5px] font-bold text-brand-text">{{ initials }}</span>
-          <span class="min-w-0 truncate text-[13px] font-medium text-ink-900 short:sr-only">{{ context.fullName }}</span>
+          <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-tint text-[11.5px] font-semibold text-brand-text">{{ initials }}</span>
+          <span class="min-w-0 truncate text-[13px] font-normal text-ink-900 short:sr-only">{{ context.fullName }}</span>
         </NuxtLink>
       </template>
     </AppSideNav>
@@ -82,7 +82,7 @@ const initials = computed(() => (context.value?.fullName ?? '').split(/\s+/).fil
            screens that look empty because nothing loaded. -->
       <div v-if="loadFailed" class="flex shrink-0 items-center gap-2 border-b border-warning-border bg-warning-bg px-4 py-2 text-[13px] text-warning-text" role="status" data-cy="context-load-failed">
         <span class="min-w-0 flex-1">{{ t('Could not reach the clinic. Trying again…', 'No se ha podido conectar con la clínica. Reintentando…') }}</span>
-        <button type="button" class="h-9 shrink-0 rounded-ctl px-2 font-semibold" @click="retry">{{ t('Retry', 'Reintentar') }}</button>
+        <button type="button" class="h-9 shrink-0 rounded-ctl px-2 font-normal" @click="retry">{{ t('Retry', 'Reintentar') }}</button>
       </div>
       <!-- The clinic has not paid: an ended trial in its grace week, or past it
            and read-only. Informational only, with no way to pay from here --

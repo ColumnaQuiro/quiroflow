@@ -73,10 +73,10 @@ async function cancel() {
         <div class="min-w-0 space-y-2">
           <p class="text-[12px] text-ink-muted2">{{ t("Can't scan it? Enter this key:", '¿No puedes escanearlo? Introduce esta clave:') }}</p>
           <p data-testid="two-factor-secret" :data-secret="enrollment.secret" class="break-all font-mono text-[13px] text-ink-900">{{ groupedSecret }}</p>
-          <button type="button" class="text-[12.5px] font-medium text-brand-text hover:text-brand-hover" @click="copySecret">
+          <button type="button" class="text-[12.5px] font-normal text-brand-text hover:text-brand-hover" @click="copySecret">
             {{ copied ? t('Copied ✓', 'Copiado ✓') : t('Copy key', 'Copiar clave') }}
           </button>
-          <a :href="enrollment.uri" class="block text-[12.5px] font-medium text-brand-text hover:text-brand-hover sm:hidden">
+          <a :href="enrollment.uri" class="block text-[12.5px] font-normal text-brand-text hover:text-brand-hover sm:hidden">
             {{ t('Add to authenticator app on this phone', 'Añadir a la app de autenticación de este móvil') }}
           </a>
         </div>
@@ -84,7 +84,7 @@ async function cancel() {
 
       <form class="space-y-3" @submit.prevent="submit">
         <div>
-          <label class="block text-sm font-medium text-ink-700" for="two-factor-enroll-code">{{ t('Code from the app', 'Código de la app') }}</label>
+          <label class="block text-sm font-normal text-ink-700" for="two-factor-enroll-code">{{ t('Code from the app', 'Código de la app') }}</label>
           <input
             id="two-factor-enroll-code"
             v-model="code"
@@ -94,7 +94,7 @@ async function cancel() {
             maxlength="7"
             placeholder="123456"
             required
-            class="mt-1 w-full max-w-[200px] rounded-ctl border border-line-control px-3 py-2 text-center font-mono text-lg tracking-[.3em] focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+            class="mt-1 w-full max-w-[200px] rounded-ctl border border-line-control px-3 py-2 text-center tabular-nums text-lg tracking-[.3em] focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
           />
         </div>
         <p v-if="error" class="text-sm text-danger-text">{{ error }}</p>

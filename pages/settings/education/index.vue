@@ -117,13 +117,13 @@ const chip = (on: boolean) => (on ? 'border-brand bg-brand-tint text-brand-text'
           </section>
 
           <div class="flex flex-wrap gap-1.5" role="group" :aria-label="t('Filter by tag', 'Filtrar por etiqueta')">
-            <button type="button" class="h-8 rounded-pill border px-3 text-[12.5px] font-semibold" :class="chip(!tag)" :aria-pressed="!tag" data-cy="learn-filter-all" @click="tag = ''">{{ t('All', 'Todas') }}</button>
-            <button type="button" class="h-8 rounded-pill border px-3 text-[12.5px] font-semibold" :class="chip(tag === 'visible')" :aria-pressed="tag === 'visible'" data-cy="learn-filter-visible" @click="tag = 'visible'">{{ t('Visible to all', 'Visibles para todos') }}</button>
-            <button v-for="key in tags" :key="key" type="button" class="h-8 rounded-pill border px-3 text-[12.5px] font-semibold" :class="chip(tag === key)" :aria-pressed="tag === key" :data-cy="`learn-filter-${key}`" @click="tag = key">{{ learnTagLabel(key) }}</button>
+            <button type="button" class="h-8 rounded-ctl border px-3 text-[12.5px] font-normal" :class="chip(!tag)" :aria-pressed="!tag" data-cy="learn-filter-all" @click="tag = ''">{{ t('All', 'Todas') }}</button>
+            <button type="button" class="h-8 rounded-ctl border px-3 text-[12.5px] font-normal" :class="chip(tag === 'visible')" :aria-pressed="tag === 'visible'" data-cy="learn-filter-visible" @click="tag = 'visible'">{{ t('Visible to all', 'Visibles para todos') }}</button>
+            <button v-for="key in tags" :key="key" type="button" class="h-8 rounded-ctl border px-3 text-[12.5px] font-normal" :class="chip(tag === key)" :aria-pressed="tag === key" :data-cy="`learn-filter-${key}`" @click="tag = key">{{ learnTagLabel(key) }}</button>
           </div>
 
           <section class="overflow-hidden rounded-card border border-line bg-surface">
-            <div class="px-[18px] pb-2 pt-4"><h2 class="text-[16px] font-bold text-ink-900">{{ t(`In the library · ${active.length}`, `En la biblioteca · ${active.length}`) }}</h2></div>
+            <div class="px-[18px] pb-2 pt-4"><h2 class="text-[16px] font-semibold text-ink-900">{{ t(`In the library · ${active.length}`, `En la biblioteca · ${active.length}`) }}</h2></div>
             <div v-if="loading" class="divide-y divide-line-row border-t border-line-row" aria-hidden="true">
               <div v-for="i in 3" :key="i" class="flex items-center gap-3 px-[18px] py-3.5"><UiSkeleton class="h-4 w-48 rounded-ctlSm" /><UiSkeleton class="ml-auto h-4 w-20 rounded-ctlSm" /></div>
             </div>
@@ -135,7 +135,7 @@ const chip = (on: boolean) => (on ? 'border-brand bg-brand-tint text-brand-text'
                   <svg v-else width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v16H4z" /><path d="M8 9h8M8 13h8M8 17h5" /></svg>
                 </NuxtLink>
                 <div class="min-w-0 flex-1">
-                  <NuxtLink :to="`/settings/education/${a.id}`" class="text-[14.5px] font-semibold text-ink-900 hover:underline">{{ a.title }}</NuxtLink>
+                  <NuxtLink :to="`/settings/education/${a.id}`" class="text-[14.5px] font-normal text-ink-900 hover:underline">{{ a.title }}</NuxtLink>
                   <p class="text-[12.5px] text-ink-muted">
                     {{ [kindOf(a), a.minutes ? `${a.minutes} min` : null, a.starter_key ? 'QuiroFlow' : null, programs.find((p) => p.id === a.exercise_program_id)?.name].filter(Boolean).join(' · ') }}
                   </p>
@@ -146,9 +146,9 @@ const chip = (on: boolean) => (on ? 'border-brand bg-brand-tint text-brand-text'
                 </div>
                 <UiPill v-if="a.visible_to_patients" tone="success" class="shrink-0" data-cy="learn-row-visible">{{ t('Visible to all', 'Visible para todos') }}</UiPill>
                 <span class="shrink-0 text-[12.5px] text-ink-muted">{{ t(`sent ${sentCounts[a.id] ?? 0} times`, `enviada ${sentCounts[a.id] ?? 0} veces`) }}</span>
-                <NuxtLink :to="`/settings/education/${a.id}`" class="shrink-0 text-[12.5px] font-semibold text-brand-text" :data-cy="`learn-edit-${a.id}`">{{ t('Edit', 'Editar') }}</NuxtLink>
-                <button v-if="sentCounts[a.id]" type="button" class="shrink-0 text-[12.5px] font-semibold text-ink-muted" data-cy="learn-archive" @click="setArchived(a, true)">{{ t('Archive', 'Archivar') }}</button>
-                <button v-else type="button" class="shrink-0 text-[12.5px] font-semibold text-ink-muted" data-cy="learn-delete" @click="remove(a)">{{ t('Delete', 'Eliminar') }}</button>
+                <NuxtLink :to="`/settings/education/${a.id}`" class="shrink-0 text-[12.5px] font-normal text-brand-text" :data-cy="`learn-edit-${a.id}`">{{ t('Edit', 'Editar') }}</NuxtLink>
+                <button v-if="sentCounts[a.id]" type="button" class="shrink-0 text-[12.5px] font-normal text-ink-muted" data-cy="learn-archive" @click="setArchived(a, true)">{{ t('Archive', 'Archivar') }}</button>
+                <button v-else type="button" class="shrink-0 text-[12.5px] font-normal text-ink-muted" data-cy="learn-delete" @click="remove(a)">{{ t('Delete', 'Eliminar') }}</button>
               </li>
             </ul>
           </section>
@@ -158,7 +158,7 @@ const chip = (on: boolean) => (on ? 'border-brand bg-brand-tint text-brand-text'
             <ul class="mt-2 divide-y divide-line-row">
               <li v-for="a in archived" :key="a.id" class="flex items-center gap-3 py-2">
                 <span class="flex-1 text-[13.5px] text-ink-700">{{ a.title }}</span>
-                <button type="button" class="text-[12.5px] font-semibold text-brand-text" @click="setArchived(a, false)">{{ t('Restore', 'Recuperar') }}</button>
+                <button type="button" class="text-[12.5px] font-normal text-brand-text" @click="setArchived(a, false)">{{ t('Restore', 'Recuperar') }}</button>
               </li>
             </ul>
           </details>

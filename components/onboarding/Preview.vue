@@ -17,7 +17,7 @@ defineProps<{ eyebrow: string; title: string; body: string }>()
   <div class="absolute inset-0 overflow-hidden px-10 pt-14 xl:px-[72px] xl:pt-[76px]">
     <div class="max-w-[680px]">
       <div class="max-w-[520px]">
-        <p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">{{ eyebrow }}</p>
+        <p class="text-[11px] font-medium uppercase tracking-[0.08em] text-ink-muted">{{ eyebrow }}</p>
         <h2 class="mt-3 text-[22px] font-semibold leading-[1.3] tracking-tightTitle text-ink-900">{{ title }}</h2>
         <p class="mt-[9px] text-[14px] leading-[1.55] text-ink-muted">{{ body }}</p>
       </div>

@@ -81,8 +81,8 @@ function exportCsv() {
   a.click()
   URL.revokeObjectURL(url)
 }
-const th = 'px-3 py-2 text-left text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted2'
-const td = 'px-3 py-2.5 font-mono text-[13px] text-ink-800'
+const th = 'px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2'
+const td = 'px-3 py-2.5 tabular-nums text-[13px] text-ink-800'
 </script>
 
 <template>
@@ -98,7 +98,7 @@ const td = 'px-3 py-2.5 font-mono text-[13px] text-ink-800'
       <div class="flex flex-wrap items-center gap-3">
         <input v-model="month" type="month" class="h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-900 touch:h-11" :aria-label="t('Month', 'Mes')" data-cy="commissions-month" />
         <span class="text-[13px] text-ink-muted">{{ monthLabel }}</span>
-        <span class="ml-auto text-[13px] text-ink-700">{{ t('Total', 'Total') }}: <strong class="font-mono text-[15px] text-ink-900" data-cy="commissions-total">{{ formatEur(totalCents) }}</strong></span>
+        <span class="ml-auto text-[13px] text-ink-700">{{ t('Total', 'Total') }}: <strong class="tabular-nums text-[15px] text-ink-900" data-cy="commissions-total">{{ formatEur(totalCents) }}</strong></span>
       </div>
 
       <div class="mt-4 overflow-x-auto rounded-card border border-line bg-surface shadow-card">
@@ -119,18 +119,18 @@ const td = 'px-3 py-2.5 font-mono text-[13px] text-ink-800'
           <tbody class="divide-y divide-line-divider">
             <template v-for="r in rows" :key="r.member.id">
               <tr class="cursor-pointer hover:bg-surface-subtle" data-cy="commissions-row" @click="open = open === r.member.id ? null : r.member.id">
-                <td class="px-3 py-2.5 text-[13.5px] font-medium text-ink-900">{{ r.member.full_name }}</td>
+                <td class="px-3 py-2.5 text-[13.5px] font-normal text-ink-900">{{ r.member.full_name }}</td>
                 <td :class="td">{{ r.facts.visits }}</td>
                 <td :class="td" data-cy="commissions-session-value">{{ formatEur(r.facts.sessionValueCents) }}</td>
                 <td :class="td">{{ r.facts.newPatients }}</td>
                 <td :class="td">{{ formatEur(r.facts.paymentsCents) }}</td>
                 <td :class="td">{{ formatEur(r.facts.salesCents) }}</td>
-                <td class="px-3 py-2.5 font-mono text-[14px] font-semibold text-ink-900" data-cy="commissions-earned">
+                <td class="px-3 py-2.5 tabular-nums text-[14px] font-normal text-ink-900" data-cy="commissions-earned">
                   <template v-if="r.pay">{{ formatEur(r.pay.totalCents) }}</template>
                   <span v-else class="font-sans text-[12.5px] font-normal text-ink-faint">{{ t('No pay plan', 'Sin retribución') }}</span>
                 </td>
                 <td class="px-3 py-2.5 text-right">
-                  <button type="button" class="inline-flex h-8 items-center whitespace-nowrap rounded-ctl px-2 text-[12.5px] font-medium text-brand-text hover:bg-brand-tint touch:h-11" data-cy="commissions-edit" @click.stop="editing = { id: r.member.id, name: r.member.full_name, plan: r.plan }">{{ r.plan ? t('Edit plan', 'Editar') : t('Set up', 'Configurar') }}</button>
+                  <button type="button" class="inline-flex h-8 items-center whitespace-nowrap rounded-ctl px-2 text-[12.5px] font-normal text-brand-text hover:bg-brand-tint touch:h-11" data-cy="commissions-edit" @click.stop="editing = { id: r.member.id, name: r.member.full_name, plan: r.plan }">{{ r.plan ? t('Edit plan', 'Editar') : t('Set up', 'Configurar') }}</button>
                 </td>
               </tr>
               <tr v-if="open === r.member.id && r.pay" class="bg-surface-subtle/60" data-cy="commissions-detail">
@@ -138,7 +138,7 @@ const td = 'px-3 py-2.5 font-mono text-[13px] text-ink-800'
                   <ul class="flex flex-col gap-1">
                     <li v-for="l in r.pay.lines" :key="l.key" class="flex justify-between gap-4 text-[13px] text-ink-700">
                       <span>{{ t(LINE[l.key]![0], LINE[l.key]![1]) }}<span v-if="l.detail" class="ml-2 text-ink-faint">{{ l.detail }}</span></span>
-                      <span class="font-mono">{{ formatEur(l.cents) }}</span>
+                      <span class="tabular-nums">{{ formatEur(l.cents) }}</span>
                     </li>
                   </ul>
                 </td>

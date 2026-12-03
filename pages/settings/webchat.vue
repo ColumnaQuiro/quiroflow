@@ -75,7 +75,7 @@ const inputClass = 'rounded-ctl border border-line-control bg-surface px-3 py-2 
             <div class="flex items-start gap-4 px-[18px] pb-3.5 pt-4">
               <div class="min-w-0 flex-1">
                 <div class="flex flex-wrap items-center gap-2">
-                  <h2 id="h-webchat" class="text-[16px] font-bold text-ink-900">{{ t('Show the chat on my website', 'Mostrar el chat en mi web') }}</h2>
+                  <h2 id="h-webchat" class="text-[16px] font-semibold text-ink-900">{{ t('Show the chat on my website', 'Mostrar el chat en mi web') }}</h2>
                   <UiPill v-if="enabled" tone="success" dot>{{ t('On', 'Activado') }}</UiPill>
                   <UiPill v-else tone="neutral">{{ t('Off', 'Desactivado') }}</UiPill>
                 </div>
@@ -85,13 +85,13 @@ const inputClass = 'rounded-ctl border border-line-control bg-surface px-3 py-2 
             </div>
             <div class="flex flex-wrap items-start gap-4 border-t border-line-row px-[18px] py-3">
               <div class="flex min-w-[220px] flex-1 flex-col gap-0.5">
-                <label for="webchat-greeting" class="text-[14.5px] font-bold text-ink-900">{{ t('Greeting', 'Saludo') }}</label>
+                <label for="webchat-greeting" class="text-[14.5px] font-semibold text-ink-900">{{ t('Greeting', 'Saludo') }}</label>
                 <span class="text-[13px] text-ink-500">{{ t('The first thing a visitor reads when they open the chat.', 'Lo primero que lee un visitante al abrir el chat.') }}</span>
               </div>
               <textarea id="webchat-greeting" v-model="greeting" rows="2" maxlength="300" data-cy="webchat-greeting" :placeholder="t('Hi! How can we help you?', '¡Hola! ¿En qué te podemos ayudar?')" :class="[inputClass, 'w-full sm:w-[340px]']" />
             </div>
             <div class="flex flex-col gap-2 border-t border-line-row px-[18px] py-3.5">
-              <span class="text-[14.5px] font-bold text-ink-900">{{ t('Code for your website', 'Código para tu web') }}</span>
+              <span class="text-[14.5px] font-semibold text-ink-900">{{ t('Code for your website', 'Código para tu web') }}</span>
               <template v-if="snippet">
                 <span class="text-[13px] text-ink-500">{{ t('Paste it once, before </body>, on every page. Whoever manages your website can do it in a minute.', 'Pégalo una vez, antes de </body>, en todas las páginas. Quien lleve tu web lo hace en un minuto.') }}</span>
                 <div class="flex flex-wrap items-center gap-2">
@@ -101,7 +101,7 @@ const inputClass = 'rounded-ctl border border-line-control bg-surface px-3 py-2 
               </template>
               <span v-else class="text-[13px] text-ink-500">
                 {{ t('Your clinic needs a booking page address first. Set it in', 'Primero tu clínica necesita una dirección de reservas. Ponla en') }}
-                <NuxtLink to="/settings/online-booking" class="font-semibold text-brand-text hover:underline">{{ t('Online booking', 'Reserva online') }}</NuxtLink>.
+                <NuxtLink to="/settings/online-booking" class="font-normal text-brand-text hover:underline">{{ t('Online booking', 'Reserva online') }}</NuxtLink>.
               </span>
             </div>
           </section>

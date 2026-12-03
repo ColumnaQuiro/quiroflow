@@ -25,7 +25,7 @@ const src = computed(() => (svg.value ? `data:image/svg+xml;charset=utf-8,${enco
 
 <template>
   <div v-if="src">
-    <button type="button" class="flex min-h-11 w-full items-center justify-center gap-2 rounded-ctl border border-line-control bg-surface px-4 text-[14px] font-medium text-ink-700" :aria-expanded="open" data-cy="patient-check-in-code-toggle" @click="open = !open">
+    <button type="button" class="flex min-h-11 w-full items-center justify-center gap-2 rounded-ctl border border-line-control bg-surface px-4 text-[14px] font-normal text-ink-700" :aria-expanded="open" data-cy="patient-check-in-code-toggle" @click="open = !open">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 14v.01M14 20h.01M17 17h4v4h-4" /></svg>
       {{ open ? t('Hide code', 'Ocultar código') : t('Show my code for the tablet', 'Mostrar mi código para la tablet') }}
     </button>

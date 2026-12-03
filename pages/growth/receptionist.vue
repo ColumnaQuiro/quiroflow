@@ -101,12 +101,12 @@ const includedLabel = computed(() => (includedBy.value ? t(INCLUDED[includedBy.v
     :title="t('AI receptionist', 'Recepcionista IA')"
     :meta="t('Answers enquiries, qualifies them, and offers appointment times', 'Responde consultas, las cualifica y ofrece horarios de cita')"
   >
-    <NuxtLink v-if="includedLabel" to="/subscription" class="flex h-8 touch:h-11 items-center rounded-ctl border border-line-control bg-surface px-2.5 text-[12px] font-medium text-ink-muted hover:border-line-controlHover" data-test="receptionist-included-by">
+    <NuxtLink v-if="includedLabel" to="/subscription" class="flex h-8 touch:h-11 items-center rounded-ctl border border-line-control bg-surface px-2.5 text-[12px] font-normal text-ink-muted hover:border-line-controlHover" data-test="receptionist-included-by">
       {{ includedLabel }}
     </NuxtLink>
     <span
       v-if="config"
-      class="flex h-8 touch:h-11 items-center gap-1.5 rounded-ctl border px-2.5 text-[12px] font-medium"
+      class="flex h-8 touch:h-11 items-center gap-1.5 rounded-ctl border px-2.5 text-[12px] font-normal"
       :class="config.enabled ? 'border-success-border bg-success-bg text-success-text' : 'border-chip-border bg-chip-bg text-ink-muted'"
       data-test="receptionist-status"
     >
@@ -138,7 +138,7 @@ const includedLabel = computed(() => (includedBy.value ? t(INCLUDED[includedBy.v
               role="tab"
               :aria-selected="tab === tb.key"
               :data-test="`receptionist-tab-${tb.key}`"
-              class="-mb-px flex h-10 shrink-0 items-center border-b-2 px-3 text-[12.5px] font-semibold"
+              class="-mb-px flex h-10 shrink-0 items-center border-b-2 px-3 text-[12.5px] font-normal"
               :class="[
                 tab === tb.key ? 'border-brand text-ink-900' : 'border-transparent text-ink-muted hover:text-ink-700',
                 tb.narrowOnly ? 'lg:hidden' : '',
@@ -148,7 +148,7 @@ const includedLabel = computed(() => (includedBy.value ? t(INCLUDED[includedBy.v
               {{ tb.label }}
               <span
                 v-if="tb.key === 'knowledge' && suggestions.pending.length"
-                class="ml-1.5 rounded-pill border border-brand-tintBorder bg-brand-tint px-1.5 text-[10.5px] font-bold leading-[16px] text-brand-text"
+                class="ml-1.5 rounded-pill border border-brand-tintBorder bg-brand-tint px-1.5 text-[10.5px] font-semibold leading-[16px] text-brand-text"
                 data-test="receptionist-suggestions-count"
               >{{ suggestions.pending.length }}</span>
             </button>
@@ -158,8 +158,8 @@ const includedLabel = computed(() => (includedBy.value ? t(INCLUDED[includedBy.v
           it has done, and what the month costs. -->
           <template v-if="tab === 'overview'">
             <p class="flex flex-wrap items-baseline gap-x-2 text-[13px] text-ink-700" data-test="receptionist-mode-sentence">
-              <span class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint">{{ t('Right now', 'Ahora mismo') }}</span>
-              <span class="font-semibold text-ink-900">{{ modeSentence }}</span>
+              <span class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('Right now', 'Ahora mismo') }}</span>
+              <span class="font-normal text-ink-900">{{ modeSentence }}</span>
             </p>
             <GrowthReceptionistSuggestionsNotice v-if="suggestions.pending.length" :count="suggestions.pending.length" :persona-name="config.personaName" @review="show('knowledge')" />
             <GrowthReceptionistChecklist :config="config" :offered-types="offeredTypes" :live-channel-count="liveChannelCount" :tried="tried" @go="show" />

@@ -65,7 +65,7 @@ function patientName(r: ApptRow) {
       <!-- Shrinks too, capped, so a long practitioner name cannot squeeze the
            patient's to nothing on a phone. -->
       <span class="min-w-0 max-w-[40%] truncate text-ink-muted2">{{ r.practitioner_name ?? '' }}</span>
-      <span class="shrink-0 font-mono text-[12.5px] text-ink-600">{{ timeLabel(r.starts_at) }}</span>
+      <span class="shrink-0 tabular-nums text-[12.5px] text-ink-600">{{ timeLabel(r.starts_at) }}</span>
     </li>
   </ul>
 </template>

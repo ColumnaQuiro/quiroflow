@@ -56,7 +56,7 @@ async function onSubmit() {
 
         <OnboardingFormField id="password" :label="t('Password', 'Contraseña')">
           <template #aside>
-            <NuxtLink to="/forgot-password" class="text-[13px] font-medium text-brand-text hover:text-brand-hover">
+            <NuxtLink to="/forgot-password" class="text-[13px] font-normal text-brand-text hover:text-brand-hover">
               {{ t('Forgot your password?', '¿La has olvidado?') }}
             </NuxtLink>
           </template>
@@ -71,7 +71,7 @@ async function onSubmit() {
 
         <p class="text-center text-[13.5px] text-ink-muted">
           {{ t('Clinic not on QuiroFlow yet?', '¿Tu clínica aún no usa QuiroFlow?') }}
-          <NuxtLink to="/signup" class="font-semibold text-brand-text hover:text-brand-hover">{{ t('Create an account', 'Crea una cuenta') }}</NuxtLink>
+          <NuxtLink to="/signup" class="font-normal text-brand-text hover:text-brand-hover">{{ t('Create an account', 'Crea una cuenta') }}</NuxtLink>
         </p>
       </form>
     </template>

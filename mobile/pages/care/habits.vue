@@ -42,7 +42,7 @@ const ICONS: Record<HabitKind, { path: string; tone: string }> = {
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path :d="ICONS[h.kind].path" /></svg>
         </span>
         <NuxtLink :to="`/care/habit/${h.id}`" class="min-w-0 flex-1">
-          <span class="block text-[14.5px] font-semibold text-ink-900">{{ habitLabel(h, lang) }}</span>
+          <span class="block text-[14.5px] font-normal text-ink-900">{{ habitLabel(h, lang) }}</span>
           <span class="block text-[12.5px] text-ink-muted">{{ h.enabled ? habitSummary(h, lang) : t('Paused', 'Pausado') }}</span>
           <span v-if="h.enabled && h.placeIds.length" class="flex items-center gap-1 text-[12.5px] text-brand-text">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></svg>
@@ -64,12 +64,12 @@ const ICONS: Record<HabitKind, { path: string; tone: string }> = {
       </article>
 
       <div v-if="habits.length" class="flex flex-col gap-1.5 px-0.5 pt-1">
-        <div class="flex justify-between text-[12.5px] text-ink-muted"><span>{{ t('Reminders a day', 'Avisos al día') }}</span><span class="font-mono text-ink-900" data-cy="habits-per-day">{{ perDay }} {{ t('of', 'de') }} {{ MAX_REMINDERS_PER_DAY }}</span></div>
+        <div class="flex justify-between text-[12.5px] text-ink-muted"><span>{{ t('Reminders a day', 'Avisos al día') }}</span><span class="tabular-nums text-ink-900" data-cy="habits-per-day">{{ perDay }} {{ t('of', 'de') }} {{ MAX_REMINDERS_PER_DAY }}</span></div>
         <div class="h-1.5 overflow-hidden rounded-full bg-surface-subtle"><div class="h-1.5 bg-brand" :style="{ width: `${(perDay / MAX_REMINDERS_PER_DAY) * 100}%` }" /></div>
         <p v-if="full" class="text-[12.5px] text-ink-muted">{{ t('That is the most. Pause one or lower the times to add another.', 'Has llegado al máximo. Pausa uno o baja las veces para añadir otro.') }}</p>
       </div>
-      <p v-if="error" role="alert" class="text-[13px] font-semibold text-danger-text">{{ error }}</p>
-      <NuxtLink v-if="!full" to="/care/habit/new" class="mt-1 flex h-12 items-center justify-center rounded-card border border-dashed border-brand/50 bg-surface text-[14.5px] font-semibold text-brand-text" data-cy="habit-add">
+      <p v-if="error" role="alert" class="text-[13px] font-normal text-danger-text">{{ error }}</p>
+      <NuxtLink v-if="!full" to="/care/habit/new" class="mt-1 flex h-12 items-center justify-center rounded-card border border-dashed border-brand/50 bg-surface text-[14.5px] font-normal text-brand-text" data-cy="habit-add">
         {{ t('+ Add a habit', '+ Añadir hábito') }}
       </NuxtLink>
     </div>

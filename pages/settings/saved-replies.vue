@@ -178,11 +178,11 @@ const inputClass = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control
                 <UiBtn class="!border-danger-border !text-danger-text" data-cy="reply-delete" @click="deleting = active">{{ t('Delete', 'Eliminar') }}</UiBtn>
                 <UiBtn variant="primary" data-cy="reply-save" :disabled="saving || !dirty" @click="save">{{ saving ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}</UiBtn>
               </div>
-              <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+              <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
                 {{ t('Name', 'Nombre') }}
                 <input v-model="title" type="text" data-cy="reply-title" :placeholder="t('Untitled reply', 'Respuesta sin título')" :class="[inputClass, 'font-normal']" />
               </label>
-              <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+              <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
                 {{ t('Message', 'Mensaje') }}
                 <textarea
                   v-model="body"
@@ -193,7 +193,7 @@ const inputClass = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control
                 />
               </label>
               <div v-if="body.trim()" class="flex flex-col gap-2">
-                <span class="text-[12.5px] font-semibold text-ink-500">{{ t('In the Inbox', 'En la Bandeja') }}</span>
+                <span class="text-[12.5px] font-normal text-ink-500">{{ t('In the Inbox', 'En la Bandeja') }}</span>
                 <div class="flex justify-end rounded-ctl bg-surface-page p-4">
                   <p class="max-w-[380px] whitespace-pre-line rounded-[12px_12px_4px_12px] bg-brand px-3 py-2.5 text-[13.5px] leading-snug text-brand-on">{{ body }}</p>
                 </div>

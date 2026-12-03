@@ -286,20 +286,20 @@ useDismissOnOutside(menuRoot, menuOpen)
       order Tailwind happened to emit them in. -->
       <h3
         class="min-w-0 flex-1 leading-snug"
-        :class="chart === 'number' ? 'text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted2' : 'text-[13.5px] font-semibold text-ink-800'"
+        :class="chart === 'number' ? 'text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2' : 'text-[13.5px] font-normal text-ink-800'"
         data-pdf-label
       >
         {{ block.title }}
       </h3>
-      <span v-if="periodTag" class="shrink-0 rounded-ctlSm bg-warning-bg px-1.5 py-0.5 text-[11px] font-semibold text-warning-text">{{ periodTag }}</span>
-      <span v-if="block.origin && !editing && chart !== 'number'" class="hidden shrink-0 rounded-ctlSm bg-chip-bg px-1.5 py-0.5 text-[11px] font-semibold text-chip-text sm:inline" data-pdf-skip>{{ block.origin }}</span>
+      <span v-if="periodTag" class="shrink-0 rounded-ctlSm bg-warning-bg px-1.5 py-0.5 text-[11px] font-normal text-warning-text">{{ periodTag }}</span>
+      <span v-if="block.origin && !editing && chart !== 'number'" class="hidden shrink-0 rounded-ctlSm bg-chip-bg px-1.5 py-0.5 text-[11px] font-normal text-chip-text sm:inline" data-pdf-skip>{{ block.origin }}</span>
       <div v-if="editing" ref="menuRoot" class="relative -mr-1.5 -mt-1 shrink-0" data-pdf-skip>
         <button type="button" class="flex h-7 w-7 items-center justify-center rounded-ctlSm text-ink-muted2 hover:bg-surface-subtle touch:h-10 touch:w-10" data-cy="report-block-menu" :aria-label="t('Block options', 'Opciones del bloque')" @click="menuOpen = !menuOpen">
           <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
         </button>
         <div v-if="menuOpen" class="absolute right-0 z-20 mt-1 w-52 rounded-ctl border border-line bg-surface p-1 text-[13px] shadow-popover">
           <button type="button" class="block w-full rounded-ctlSm px-2.5 py-1.5 text-left hover:bg-surface-subtle" data-cy="report-block-edit" @mousedown.prevent="emit('edit'); menuOpen = false">{{ t('Edit…', 'Editar…') }}</button>
-          <div class="px-2.5 pb-1 pt-2 text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint2">{{ t('Width', 'Ancho') }}</div>
+          <div class="px-2.5 pb-1 pt-2 text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint2">{{ t('Width', 'Ancho') }}</div>
           <div class="flex gap-1 px-2 pb-1.5">
             <button
               v-for="s in ([3, 4, 6, 8, 12] as const)"
@@ -338,7 +338,7 @@ useDismissOnOutside(menuRoot, menuOpen)
     </template>
 
     <template v-else-if="chart === 'number'">
-      <p class="font-mono text-[26px] font-semibold leading-none tracking-tight text-ink-900" data-cy="report-block-value" data-pdf-value>{{ fmt(result.value) }}</p>
+      <p class="tabular-nums text-[26px] font-semibold leading-none tracking-tight text-ink-900" data-cy="report-block-value" data-pdf-value>{{ fmt(result.value) }}</p>
       <p class="text-[12px] text-ink-muted2" data-pdf-note>
         <template v-if="delta">
           <b :class="delta.up ? 'text-success-text' : 'text-danger-text'" class="font-semibold"><span data-pdf-skip><ReportsTrendArrow :up="delta.up" /> </span>{{ delta.text }}</b>
@@ -354,7 +354,7 @@ useDismissOnOutside(menuRoot, menuOpen)
         <span class="relative h-11 overflow-hidden rounded-ctlSm bg-brand-tint">
           <span class="absolute inset-y-0 left-0 bg-brand" :style="{ width: `${(s.value / funnelMax) * 100}%`, opacity: 0.35 + 0.65 * (s.value / funnelMax) }" />
         </span>
-        <span class="font-mono text-[12px]">
+        <span class="tabular-nums text-[12px]">
           <b class="text-[15px] text-ink-900">{{ s.value }}</b>
           <span v-if="i > 0 && result.steps![0]!.value" class="ml-1.5 text-ink-faint2">{{ Math.round((s.value / result.steps![0]!.value) * 100) }}%</span>
         </span>
@@ -371,13 +371,13 @@ useDismissOnOutside(menuRoot, menuOpen)
         <li v-for="(r, i) in rows" :key="r.key" class="flex items-center gap-2">
           <span class="h-2.5 w-2.5 shrink-0 rounded-sm" :style="{ background: PALETTE[i % PALETTE.length] }" />
           <span class="min-w-0 flex-1 truncate text-ink-600">{{ r.label }}</span>
-          <span class="font-mono font-semibold text-ink-900">{{ fmt(r.value) }}</span>
+          <span class="tabular-nums font-normal text-ink-900">{{ fmt(r.value) }}</span>
         </li>
       </ul>
     </div>
     <div v-else-if="pivot" class="-mx-4 -mb-4 overflow-x-auto" :class="sized && 'lg:min-h-0 lg:flex-1 lg:overflow-y-auto'" data-cy="report-block-pivot">
       <table class="w-full text-[13px]">
-        <thead class="border-b border-line text-left text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted2">
+        <thead class="border-b border-line text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">
           <tr>
             <th class="whitespace-nowrap px-4 py-1.5">{{ t(...SPLIT_LABELS[block.config.split]) }}</th>
             <th v-for="c in pivot.columns" :key="c.key" class="whitespace-nowrap px-3 py-1.5 text-right">{{ c.label }}</th>
@@ -387,20 +387,20 @@ useDismissOnOutside(menuRoot, menuOpen)
         <tbody class="divide-y divide-line-row">
           <tr v-for="r in pivot.rows" :key="r.key">
             <td class="whitespace-nowrap px-4 py-1.5 text-ink-600">{{ r.label }}</td>
-            <td v-for="c in pivot.columns" :key="c.key" class="px-3 py-1.5 text-right font-mono" :class="r.cells[c.key] ? 'font-medium text-ink-900' : 'text-ink-faint2'">{{ fmt(r.cells[c.key] ?? null) }}</td>
-            <td class="px-4 py-1.5 text-right font-mono font-semibold text-ink-900">{{ fmt(r.value) }}</td>
+            <td v-for="c in pivot.columns" :key="c.key" class="px-3 py-1.5 text-right tabular-nums" :class="r.cells[c.key] ? 'font-normal text-ink-900' : 'text-ink-faint2'">{{ fmt(r.cells[c.key] ?? null) }}</td>
+            <td class="px-4 py-1.5 text-right tabular-nums font-normal text-ink-900">{{ fmt(r.value) }}</td>
           </tr>
           <tr v-if="pivot.rows.length > 1 && !isTime" class="bg-surface-subtle">
-            <td class="px-4 py-1.5 font-semibold text-ink-800">{{ t('Total', 'Total') }}</td>
-            <td v-for="c in pivot.columns" :key="c.key" class="px-3 py-1.5 text-right font-mono font-semibold text-ink-900">{{ fmt(pivot.columnTotals[c.key] ?? null) }}</td>
-            <td class="px-4 py-1.5 text-right font-mono font-semibold text-ink-900">{{ fmt(pivot.value) }}</td>
+            <td class="px-4 py-1.5 font-normal text-ink-800">{{ t('Total', 'Total') }}</td>
+            <td v-for="c in pivot.columns" :key="c.key" class="px-3 py-1.5 text-right tabular-nums font-normal text-ink-900">{{ fmt(pivot.columnTotals[c.key] ?? null) }}</td>
+            <td class="px-4 py-1.5 text-right tabular-nums font-normal text-ink-900">{{ fmt(pivot.value) }}</td>
           </tr>
         </tbody>
       </table>
     </div>
     <div v-else class="-mx-4 -mb-4 overflow-x-auto" :class="sized && 'lg:min-h-0 lg:flex-1 lg:overflow-y-auto'">
       <table class="w-full text-[13px]">
-        <thead class="border-b border-line text-left text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted2">
+        <thead class="border-b border-line text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">
           <tr>
             <th class="px-4 py-1.5">{{ t(...SPLIT_LABELS[block.config.split]) }}</th>
             <th class="px-4 py-1.5 text-right">{{ label }}</th>
@@ -409,11 +409,11 @@ useDismissOnOutside(menuRoot, menuOpen)
         <tbody class="divide-y divide-line-row">
           <tr v-for="r in rows" :key="r.key">
             <td class="px-4 py-1.5 text-ink-600">{{ r.label }}</td>
-            <td class="px-4 py-1.5 text-right font-mono font-medium text-ink-900">{{ fmt(r.value) }}</td>
+            <td class="px-4 py-1.5 text-right tabular-nums font-normal text-ink-900">{{ fmt(r.value) }}</td>
           </tr>
           <tr v-if="tableTotal !== null && tableTotal !== undefined && !isTime" class="bg-surface-subtle">
-            <td class="px-4 py-1.5 font-semibold text-ink-800">{{ t('Total', 'Total') }}</td>
-            <td class="px-4 py-1.5 text-right font-mono font-semibold text-ink-900">{{ fmt(tableTotal) }}</td>
+            <td class="px-4 py-1.5 font-normal text-ink-800">{{ t('Total', 'Total') }}</td>
+            <td class="px-4 py-1.5 text-right tabular-nums font-normal text-ink-900">{{ fmt(tableTotal) }}</td>
           </tr>
         </tbody>
       </table>

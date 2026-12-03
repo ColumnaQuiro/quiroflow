@@ -98,22 +98,22 @@ function bar(r: CompareRow) {
       class="rounded-ctl border p-3.5"
       :class="tone === 'better' ? 'border-success-border bg-success-bg' : tone === 'worse' ? 'border-warning-border bg-warning-bg' : 'border-line bg-surface-subtle'"
     >
-      <p class="text-[11px] font-[640] uppercase tracking-[.05em] text-ink-700">{{ t(`Compared: ${shortDay(beforeAt)} and ${shortDay(afterAt)}`, `Comparadas: ${shortDay(beforeAt)} y ${shortDay(afterAt)}`) }}</p>
+      <p class="text-[11px] font-medium uppercase tracking-[.05em] text-ink-700">{{ t(`Compared: ${shortDay(beforeAt)} and ${shortDay(afterAt)}`, `Comparadas: ${shortDay(beforeAt)} y ${shortDay(afterAt)}`) }}</p>
       <p class="mt-1 text-[17px] font-semibold text-ink-900" data-cy="posture-comparison-headline">{{ headline }}</p>
       <p v-if="sentence" class="mt-1 text-[13px] leading-relaxed text-ink-700" data-cy="posture-comparison-sentence">{{ sentence }}</p>
     </div>
 
     <div v-for="g in groups" :key="g.key" class="flex flex-col">
-      <p v-if="g.title" class="pb-1 text-[11px] font-[640] uppercase tracking-[.05em] text-ink-muted">{{ g.title }}</p>
+      <p v-if="g.title" class="pb-1 text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ g.title }}</p>
       <ul class="flex flex-col divide-y divide-line-divider">
         <li v-for="r in g.rows" :key="r.key" class="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-2.5" :data-cy="`posture-comparison-row-${r.key}`" :data-verdict="r.verdict">
-          <p class="w-full min-w-0 text-[13.5px] font-semibold text-ink-900 sm:w-auto sm:flex-1">{{ label(r) }}</p>
+          <p class="w-full min-w-0 text-[13.5px] font-normal text-ink-900 sm:w-auto sm:flex-1">{{ label(r) }}</p>
           <span
-            class="shrink-0 rounded-pill px-2.5 py-0.5 text-[12.5px] font-semibold"
+            class="shrink-0 rounded-pill px-2.5 py-0.5 text-[12.5px] font-normal"
             :class="r.verdict === 'better' ? 'bg-success-bg text-success-text' : r.verdict === 'worse' ? 'bg-warning-bg text-warning-text' : 'bg-surface-subtle text-ink-700'"
           >{{ r.verdict === 'same' ? verdictLabel(r) : `${delta(r)} · ${verdictLabel(r)}` }}</span>
           <div class="flex w-full items-center gap-3">
-            <span class="w-[68px] shrink-0 text-right font-mono text-[12.5px] text-ink-muted">{{ value(r.before, r.unit) }}</span>
+            <span class="w-[68px] shrink-0 text-right tabular-nums text-[12.5px] text-ink-muted">{{ value(r.before, r.unit) }}</span>
             <!-- Aligned is the green tick; the hollow dot is before, the full one now. -->
             <div class="relative h-4 min-w-0 flex-1" aria-hidden="true">
               <div class="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-pill bg-surface-subtle" />
@@ -122,7 +122,7 @@ function bar(r: CompareRow) {
               <div class="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-ink-muted bg-surface" :style="{ left: pct(bar(r).before) }" />
               <div class="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full" :class="r.verdict === 'better' ? 'bg-success-text' : r.verdict === 'worse' ? 'bg-warning-text' : 'bg-ink-700'" :style="{ left: pct(bar(r).after) }" />
             </div>
-            <span class="w-[68px] shrink-0 font-mono text-[13px] font-semibold text-ink-900">{{ value(r.after, r.unit) }}</span>
+            <span class="w-[68px] shrink-0 tabular-nums text-[13px] font-normal text-ink-900">{{ value(r.after, r.unit) }}</span>
           </div>
         </li>
       </ul>

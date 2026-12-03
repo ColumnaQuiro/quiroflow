@@ -361,12 +361,12 @@ const iconBtn = 'flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justif
               :aria-controls="`exercises-panel-${tb.key}`"
               :tabindex="tab === tb.key ? 0 : -1"
               :data-cy="`exercises-tab-${tb.key}`"
-              class="-mb-px flex h-11 shrink-0 items-center gap-1.5 border-b-2 px-3 text-[14px] font-semibold"
+              class="-mb-px flex h-11 shrink-0 items-center gap-1.5 border-b-2 px-3 text-[14px] font-normal"
               :class="tab === tb.key ? 'border-brand text-ink-900' : 'border-transparent text-ink-muted hover:text-ink-700'"
               @click="tab = tb.key"
             >
               {{ tb.label }}
-              <span v-if="tb.count !== null" class="rounded-pill bg-chip-bg px-1.5 py-px text-[11.5px] font-semibold text-chip-text">{{ tb.count }}</span>
+              <span v-if="tb.count !== null" class="rounded-pill bg-chip-bg px-1.5 py-px text-[11.5px] font-normal text-chip-text">{{ tb.count }}</span>
             </button>
           </div>
 
@@ -391,7 +391,7 @@ const iconBtn = 'flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justif
                   type="button"
                   :aria-pressed="filter === f.key"
                   :data-cy="`library-filter-${f.key}`"
-                  class="flex h-9 items-center gap-1.5 rounded-ctl border px-2.5 text-[13px] font-medium touch:h-11"
+                  class="flex h-9 items-center gap-1.5 rounded-ctl border px-2.5 text-[13px] font-normal touch:h-11"
                   :class="filter === f.key ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control text-ink-700 hover:bg-surface-subtle'"
                   @click="filter = f.key"
                 >
@@ -399,7 +399,7 @@ const iconBtn = 'flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justif
                 </button>
               </div>
             </div>
-            <div v-if="!loading && shown.length > 0" class="hidden items-center gap-3 border-t border-line-row py-1.5 pl-[18px] pr-3 text-[12px] font-medium text-ink-muted sm:flex" aria-hidden="true">
+            <div v-if="!loading && shown.length > 0" class="hidden items-center gap-3 border-t border-line-row py-1.5 pl-[18px] pr-3 text-[12px] font-normal text-ink-muted sm:flex" aria-hidden="true">
               <span class="w-20 shrink-0" />
               <span class="flex-1">{{ t('Name', 'Nombre') }}</span>
               <span class="w-[110px] text-right">{{ t('Doing it now', 'Haciéndolo ahora') }}</span>
@@ -545,21 +545,21 @@ const iconBtn = 'flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justif
       <div class="absolute inset-0 bg-scrim/20" data-cy="library-form-backdrop" @click="onBackdrop" />
       <form class="relative flex h-full w-full max-w-[460px] flex-col bg-surface shadow-drawer" role="dialog" aria-modal="true" aria-labelledby="h-library-form" data-cy="library-form" @submit.prevent="save">
         <header class="flex shrink-0 items-center gap-3 border-b border-line py-3 pl-5 pr-3">
-          <h2 id="h-library-form" class="min-w-0 flex-1 truncate text-[16px] font-bold text-ink-900">{{ editingId ? t('Edit exercise', 'Editar ejercicio') : t('New exercise', 'Nuevo ejercicio') }}</h2>
+          <h2 id="h-library-form" class="min-w-0 flex-1 truncate text-[16px] font-semibold text-ink-900">{{ editingId ? t('Edit exercise', 'Editar ejercicio') : t('New exercise', 'Nuevo ejercicio') }}</h2>
           <button type="button" :class="iconBtn" :aria-label="t('Close', 'Cerrar')" data-cy="library-close" @click="closeForm">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
           </button>
         </header>
         <div class="flex flex-1 flex-col gap-3 overflow-y-auto px-5 py-4">
-          <label class="block text-[12.5px] font-medium text-ink-700">
+          <label class="block text-[12.5px] font-normal text-ink-700">
             {{ t('Name', 'Nombre') }}
             <input ref="nameInput" v-model="form.name" type="text" :class="[inputClass, 'mt-1']" data-cy="library-name" />
           </label>
-          <label class="block text-[12.5px] font-medium text-ink-700">
+          <label class="block text-[12.5px] font-normal text-ink-700">
             {{ t('How to do it', 'Cómo hacerlo') }}
             <textarea v-model="form.instructions" rows="6" class="mt-1 w-full rounded-ctl border border-line-control bg-surface px-3 py-2 text-[14px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand" data-cy="library-instructions" />
           </label>
-          <label class="block text-[12.5px] font-medium text-ink-700">
+          <label class="block text-[12.5px] font-normal text-ink-700">
             {{ t('Video link, e.g. YouTube (optional)', 'Enlace a un vídeo, p. ej. de YouTube (opcional)') }}
             <input v-model="form.media_url" type="text" inputmode="url" autocapitalize="off" placeholder="https://youtu.be/…" :class="[inputClass, 'mt-1']" data-cy="library-link" />
             <span v-if="form.media_url.trim()" class="mt-1 block font-normal text-ink-muted" data-cy="library-link-note">{{
@@ -569,7 +569,7 @@ const iconBtn = 'flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justif
           <ExercisesMediaField v-if="store.accountId" v-model="form.media_path" :account-id="store.accountId" />
           <p v-if="editingCatalog && !form.media_path" class="text-[12.5px] text-ink-muted">{{ t('From the QuiroFlow catalogue: its demonstration video plays for patients unless you upload your own.', 'Del catálogo de QuiroFlow: los pacientes ven su vídeo de demostración salvo que subas uno propio.') }}</p>
           <p v-if="editingRow && reachLabel(editingRow)" class="rounded-ctl bg-surface-subtle px-3 py-2 text-[12.5px] text-ink-700" data-cy="library-form-reach">{{ reachLabel(editingRow) }}</p>
-          <p v-if="formError" role="alert" class="text-[12.5px] font-semibold text-danger-text">{{ formError }}</p>
+          <p v-if="formError" role="alert" class="text-[12.5px] font-normal text-danger-text">{{ formError }}</p>
         </div>
         <footer class="flex shrink-0 gap-2 border-t border-line px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
           <UiBtn type="submit" variant="primary" :disabled="saving" data-cy="library-save">{{ saving ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}</UiBtn>

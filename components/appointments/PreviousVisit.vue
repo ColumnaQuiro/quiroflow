@@ -105,7 +105,7 @@ const heading = computed(() => {
       <span class="min-w-0 flex-1 truncate text-[12.5px] text-ink-muted">
         <template v-if="loading">…</template>
         <template v-else-if="!found">{{ t('none with a note or a listing', 'ninguna con nota o listado') }}</template>
-        <template v-else>{{ heading }}<template v-if="summary"> · <span class="font-medium text-ink-700">{{ summary }}</span></template></template>
+        <template v-else>{{ heading }}<template v-if="summary"> · <span class="font-normal text-ink-700">{{ summary }}</span></template></template>
       </span>
       <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-ink-muted transition-transform" :class="open ? 'rotate-180' : ''" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
     </button>
@@ -117,15 +117,15 @@ const heading = computed(() => {
         <p v-if="!collapsible" class="mt-0.5 text-[12px] text-ink-muted">{{ heading }}</p>
         <div v-if="summary" class="mt-3 rounded-ctl border border-line bg-surface px-3 py-2" data-cy="previous-visit-listing">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-[11px] font-[640] uppercase tracking-[.04em] text-ink-muted">{{ t('Listing', 'Listado') }}</span>
-            <button v-if="editable" type="button" class="text-[12px] font-semibold text-brand-text" data-cy="previous-visit-use-listing" @click="emit('useListings', { ...found.listings! })">{{ t('Use today', 'Usar hoy') }}</button>
+            <span class="text-[11px] font-medium uppercase tracking-[.04em] text-ink-muted">{{ t('Listing', 'Listado') }}</span>
+            <button v-if="editable" type="button" class="text-[12px] font-normal text-brand-text" data-cy="previous-visit-use-listing" @click="emit('useListings', { ...found.listings! })">{{ t('Use today', 'Usar hoy') }}</button>
           </div>
-          <p class="mt-1 text-[13px] font-semibold text-ink-900">{{ summary }}</p>
+          <p class="mt-1 text-[13px] font-normal text-ink-900">{{ summary }}</p>
         </div>
         <div v-for="p in parts" :key="p.key" :class="collapsible ? 'mt-3 pb-1' : 'mt-3'" data-cy="previous-visit-section">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-[11px] font-[640] uppercase tracking-[.04em] text-ink-muted">{{ LABEL[p.key] }}</span>
-            <button v-if="editable" type="button" class="text-[12px] font-semibold text-brand-text" :data-cy="`previous-visit-bring-${p.key}`" @click="emit('bring', p.key, p.text)">{{ t('Bring over', 'Traer') }}</button>
+            <span class="text-[11px] font-medium uppercase tracking-[.04em] text-ink-muted">{{ LABEL[p.key] }}</span>
+            <button v-if="editable" type="button" class="text-[12px] font-normal text-brand-text" :data-cy="`previous-visit-bring-${p.key}`" @click="emit('bring', p.key, p.text)">{{ t('Bring over', 'Traer') }}</button>
           </div>
           <p class="mt-1 whitespace-pre-line text-[13px] leading-snug text-ink-700">{{ p.text }}</p>
         </div>

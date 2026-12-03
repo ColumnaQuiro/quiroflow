@@ -69,7 +69,7 @@ const runNoteTone = computed(() => (props.runState === 'failed' ? 'text-danger-t
   <button
     v-if="isEnd"
     type="button"
-    class="flex h-full w-full items-center justify-center gap-1.5 rounded-pill border border-line bg-surface text-[12.5px] font-semibold text-ink-muted shadow-card"
+    class="flex h-full w-full items-center justify-center gap-1.5 rounded-pill border border-line bg-surface text-[12.5px] font-normal text-ink-muted shadow-card"
     :data-test="testId"
     @click="$emit('select')"
   >
@@ -98,8 +98,8 @@ const runNoteTone = computed(() => (props.runState === 'failed' ? 'text-danger-t
           <path :d="ICON_PATH[kind]" />
         </svg>
       </span>
-      <span class="truncate text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted2">{{ eyebrow }}</span>
-      <span v-if="growth" class="ml-auto shrink-0 rounded-pill bg-brand-tint px-1.5 py-px text-[11px] font-bold tracking-[.04em] text-brand-text">GROWTH</span>
+      <span class="truncate text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">{{ eyebrow }}</span>
+      <span v-if="growth" class="ml-auto shrink-0 rounded-pill bg-brand-tint px-1.5 py-px text-[11px] font-semibold tracking-[.04em] text-brand-text">GROWTH</span>
       <span
         v-if="problem"
         class="shrink-0 rounded-full bg-warning-accent"
@@ -108,10 +108,10 @@ const runNoteTone = computed(() => (props.runState === 'failed' ? 'text-danger-t
         data-test="node-problem"
       />
     </span>
-    <span class="line-clamp-1 text-[13.5px] font-semibold leading-snug text-ink-900">{{ title }}</span>
+    <span class="line-clamp-1 text-[13.5px] font-normal leading-snug text-ink-900">{{ title }}</span>
     <span v-if="detail" class="line-clamp-2 text-[11.5px] leading-snug text-ink-muted">{{ detail }}</span>
-    <span v-if="runNote" class="mt-auto truncate text-[11px] font-semibold" :class="runNoteTone" data-test="node-run-note">{{ runNote }}</span>
-    <span v-else-if="stats && !runState" class="mt-auto truncate font-mono text-[11px] text-ink-muted2" data-test="node-stats">{{ stats }}</span>
+    <span v-if="runNote" class="mt-auto truncate text-[11px] font-normal" :class="runNoteTone" data-test="node-run-note">{{ runNote }}</span>
+    <span v-else-if="stats && !runState" class="mt-auto truncate tabular-nums text-[11px] text-ink-muted2" data-test="node-stats">{{ stats }}</span>
     <span
       v-if="runState && RUN_BADGE[runState]"
       class="absolute -right-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full shadow-card"

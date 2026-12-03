@@ -2745,23 +2745,23 @@ const fieldId = useId()
         class="rounded-card border p-4 shadow-card"
         :class="outstandingCents > 0 ? 'border-danger-border bg-danger-bg' : 'border-line bg-surface'"
       >
-        <h3 id="money-owed" class="text-[11px] font-[640] uppercase tracking-[.07em]" :class="outstandingCents > 0 ? 'text-danger-text' : 'text-ink-muted2'">
+        <h3 id="money-owed" class="text-[11px] font-semibold uppercase tracking-[.07em]" :class="outstandingCents > 0 ? 'text-danger-text' : 'text-ink-muted2'">
           {{ t('Owed now', 'Debe ahora') }}
         </h3>
-        <p class="mt-1 font-mono text-[24px] font-semibold" :class="outstandingCents > 0 ? 'text-danger-text' : 'text-ink-700'">
+        <p class="mt-1 tabular-nums text-[24px] font-semibold" :class="outstandingCents > 0 ? 'text-danger-text' : 'text-ink-700'">
           {{ money(outstandingCents) }}
         </p>
         <ul v-if="outstandingCents > 0 && owedReceipts.length" class="mt-2 space-y-1 text-[12.5px] text-danger-text" data-cy="owed-breakdown">
           <li v-for="r in owedReceipts.slice(0, OWED_SHOWN)" :key="r.id" class="flex items-baseline justify-between gap-3" data-cy="owed-receipt">
-            <span class="min-w-0 truncate"><span class="font-mono">{{ r.number }}</span> · {{ formatShortDate(r.at) }}</span>
-            <span class="shrink-0 font-mono">{{ money(r.leftCents) }}</span>
+            <span class="min-w-0 truncate"><span class="tabular-nums">{{ r.number }}</span> · {{ formatShortDate(r.at) }}</span>
+            <span class="shrink-0 tabular-nums">{{ money(r.leftCents) }}</span>
           </li>
           <li v-if="owedReceipts.length > OWED_SHOWN" class="text-danger-text/80">
             {{ t(`and ${owedReceipts.length - OWED_SHOWN} more`, `y ${owedReceipts.length - OWED_SHOWN} más`) }}
           </li>
           <li v-if="unallocatedCents > 0" class="flex items-baseline justify-between gap-3 border-t border-danger-border pt-1" data-cy="owed-unallocated">
             <span class="min-w-0">{{ t('Paid without a receipt to settle', 'Pagado sin recibo asignado') }}</span>
-            <span class="shrink-0 font-mono">−{{ money(unallocatedCents) }}</span>
+            <span class="shrink-0 tabular-nums">−{{ money(unallocatedCents) }}</span>
           </li>
         </ul>
         <p v-else-if="outstandingCents <= 0" class="mt-0.5 text-[12px] text-ink-muted2">{{ t('Nothing outstanding.', 'Nada pendiente.') }}</p>
@@ -2780,13 +2780,13 @@ const fieldId = useId()
 
       <!-- 2. What have they already got with us -->
       <section aria-labelledby="money-account" class="rounded-card border border-line bg-surface p-4 shadow-card">
-        <h3 id="money-account" class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted2">
+        <h3 id="money-account" class="text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted2">
           {{ t('On account', 'En cuenta') }}
         </h3>
         <!-- Named, not just shown. "Available" is what this figure is called
              everywhere else in the app, and an unlabelled number invites the
              reader to guess which of the account's several totals it is. -->
-        <p class="mt-1 font-mono text-[24px] font-semibold text-ink-900">{{ money(availableCents) }}</p>
+        <p class="mt-1 tabular-nums text-[24px] font-semibold text-ink-900">{{ money(availableCents) }}</p>
         <p class="text-[11px] text-ink-muted2">{{ t('Available', 'Disponible') }}</p>
         <!-- A real definition list, not prose. These four are the figures
              other screens and specs address by name, and a sentence that
@@ -2794,11 +2794,11 @@ const fieldId = useId()
         <dl class="mt-1.5 flex flex-wrap gap-x-5 gap-y-1">
           <div class="flex items-baseline gap-1.5">
             <dt class="text-[11px] text-ink-muted2">{{ t('Credit', 'Crédito') }}</dt>
-            <dd class="font-mono text-[12px] text-ink-700">{{ money(creditLedgerCents) }}</dd>
+            <dd class="tabular-nums text-[12px] text-ink-700">{{ money(creditLedgerCents) }}</dd>
           </div>
           <div class="flex items-baseline gap-1.5">
             <dt class="text-[11px] text-ink-muted2">{{ t('In bonos', 'En bonos') }}</dt>
-            <dd class="font-mono text-[12px] text-ink-700">{{ money(committedBonoCents) }}</dd>
+            <dd class="tabular-nums text-[12px] text-ink-700">{{ money(committedBonoCents) }}</dd>
           </div>
         </dl>
 
@@ -2829,11 +2829,11 @@ const fieldId = useId()
         <dl class="mt-2.5 flex flex-wrap gap-x-5 gap-y-1 border-t border-line-divider pt-2.5">
           <div v-if="paidAheadCents > 0" class="flex items-baseline gap-1.5" data-cy="money-paid-ahead">
             <dt class="text-[11px] text-ink-muted2">{{ t('Paid ahead', 'Pagado por adelantado') }}</dt>
-            <dd class="font-mono text-[12px] text-ink-700">{{ money(paidAheadCents) }}</dd>
+            <dd class="tabular-nums text-[12px] text-ink-700">{{ money(paidAheadCents) }}</dd>
           </div>
           <div class="flex items-baseline gap-1.5">
             <dt class="text-[11px] text-ink-muted2">{{ t('Lifetime', 'Total histórico') }}</dt>
-            <dd class="font-mono text-[12px] text-ink-700">{{ money(lifetimeCents) }}</dd>
+            <dd class="tabular-nums text-[12px] text-ink-700">{{ money(lifetimeCents) }}</dd>
           </div>
         </dl>
 
@@ -2849,15 +2849,15 @@ const fieldId = useId()
 
       <!-- 3. How do they pay -->
       <section aria-labelledby="money-how" class="rounded-card border border-line bg-surface p-4 shadow-card">
-        <h3 id="money-how" class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted2">
+        <h3 id="money-how" class="text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted2">
           {{ t('How they pay', 'Cómo paga') }}
         </h3>
         <!-- Mono for the card's digits only: "No card on file" is prose. -->
-        <p class="mt-1 text-[15px] font-medium text-ink-900" :class="cardLabel ? 'font-mono' : 'font-semibold'">
+        <p class="mt-1 text-[15px] font-normal text-ink-900" :class="cardLabel ? 'tabular-nums' : 'font-semibold'">
           {{ cardLabel ?? (hasCard ? t('Card on file', 'Tarjeta registrada') : t('No card on file', 'Sin tarjeta')) }}
         </p>
         <p class="mt-0.5 text-[12px] text-ink-muted2">
-          <template v-if="cardExpiry">{{ t('Expires', 'Caduca') }} <span class="font-mono">{{ cardExpiry }}</span> · </template>
+          <template v-if="cardExpiry">{{ t('Expires', 'Caduca') }} <span class="tabular-nums">{{ cardExpiry }}</span> · </template>
           {{ hasCard
             ? t('Charges and autopay can run against it.', 'Los cobros y el pago automático pueden usarla.')
             : t('Send the patient a link to add one.', 'Envía al paciente un enlace para añadirla.') }}
@@ -2874,11 +2874,11 @@ const fieldId = useId()
           </UiBtn>
         </div>
         <div v-if="mandates.length" class="mt-3 border-t border-line-divider pt-3" data-cy="patient-direct-debit">
-          <p class="text-[14px] font-medium text-ink-900">
-            {{ t('Direct debit', 'Domiciliación') }}: <span class="font-mono">{{ mandateLabel }}</span>
+          <p class="text-[14px] font-normal text-ink-900">
+            {{ t('Direct debit', 'Domiciliación') }}: <span class="tabular-nums">{{ mandateLabel }}</span>
           </p>
           <p v-if="(usableMandate ?? mandates[0])?.reference" class="mt-0.5 text-[12px] text-ink-muted2" data-cy="patient-direct-debit-reference">
-            {{ t('Mandate reference', 'Referencia de la orden') }}: <span class="font-mono">{{ (usableMandate ?? mandates[0])!.reference }}</span>
+            {{ t('Mandate reference', 'Referencia de la orden') }}: <span class="tabular-nums">{{ (usableMandate ?? mandates[0])!.reference }}</span>
           </p>
           <p class="mt-0.5 text-[12px] text-ink-muted2">
             {{ usableMandate
@@ -2902,7 +2902,7 @@ const fieldId = useId()
           </div>
           <div v-else class="mt-2 rounded-ctl border border-line-divider bg-surface-subtle p-2.5" data-cy="direct-debit-link-panel">
             <label :for="`${fieldId}-ddLink`" class="block text-[11px] text-ink-muted">{{ t('Sign-up link (GoCardless)', 'Enlace de alta (GoCardless)') }}</label>
-            <input :id="`${fieldId}-ddLink`" :value="directDebitLink.url" readonly class="mt-0.5 w-full rounded-ctlSm border border-line-control bg-surface px-2 py-1 font-mono text-[12px]" data-cy="direct-debit-link-url" @focus="($event.target as HTMLInputElement).select()" />
+            <input :id="`${fieldId}-ddLink`" :value="directDebitLink.url" readonly class="mt-0.5 w-full rounded-ctlSm border border-line-control bg-surface px-2 py-1 tabular-nums text-[12px]" data-cy="direct-debit-link-url" @focus="($event.target as HTMLInputElement).select()" />
             <div class="mt-2 flex flex-wrap gap-2">
               <UiBtn variant="secondary" size="sm" data-cy="direct-debit-link-copy" @click="copyDirectDebitLink">{{ t('Copy', 'Copiar') }}</UiBtn>
               <UiBtn variant="secondary" size="sm" :disabled="!!ddLinkBusy" data-cy="direct-debit-link-email" @click="sendDirectDebitLink('email')">
@@ -3017,7 +3017,7 @@ const fieldId = useId()
           </div>
 
           <div class="flex flex-wrap items-center gap-3 pt-1">
-            <button type="button" class="text-[11.5px] font-medium text-ink-muted hover:text-brand-text" @click="addPaymentRow">
+            <button type="button" class="text-[11.5px] font-normal text-ink-muted hover:text-brand-text" @click="addPaymentRow">
               + {{ t('Split into another method', 'Dividir en otro método') }}
             </button>
             <span v-if="paymentRows.length > 1" class="text-[11.5px] text-ink-faint">{{ t('Total:', 'Total:') }} {{ money(paymentTotalCents) }}</span>
@@ -3112,10 +3112,10 @@ const fieldId = useId()
           </div>
           <UiBtn size="sm" variant="secondary" :disabled="!sellPackageId || sellingPackage || sellSpecialPriceInvalid" @click="sellPackage">{{ sellingPackage ? t('Selling…', 'Vendiendo…') : t('Sell', 'Vender') }}</UiBtn>
         </form>
-        <button v-if="sellTemplate && sellInstallments === 1" type="button" class="mt-1.5 text-[11px] font-medium text-brand hover:underline" data-cy="sell-package-discount-toggle" @click="toggleSellDiscount">
+        <button v-if="sellTemplate && sellInstallments === 1" type="button" class="mt-1.5 text-[11px] font-normal text-brand hover:underline" data-cy="sell-package-discount-toggle" @click="toggleSellDiscount">
           {{ sellDiscounting ? t('Remove discount', 'Quitar descuento') : t('Apply a discount', 'Aplicar descuento') }}
         </button>
-        <p v-if="sellTemplate && sellSpecialPriceCents !== null" class="mt-1.5 text-[11.5px] font-medium" :class="sellSpecialPriceInvalid ? 'text-danger-text' : 'text-warning-text'" data-cy="sell-package-discount-note">
+        <p v-if="sellTemplate && sellSpecialPriceCents !== null" class="mt-1.5 text-[11.5px] font-normal" :class="sellSpecialPriceInvalid ? 'text-danger-text' : 'text-warning-text'" data-cy="sell-package-discount-note">
           {{
             sellSpecialPriceInvalid
               ? t(`The price can be lowered, not raised: at most ${money(sellTemplate.price_cents)}.`, `El precio se puede bajar, no subir: como máximo ${money(sellTemplate.price_cents)}.`)
@@ -3134,7 +3134,7 @@ const fieldId = useId()
           <div v-for="p in purchases" :key="p.id" data-cy="bono-card" class="rounded-ctl border border-line-divider p-3.5">
             <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
               <div class="flex min-w-0 items-center gap-2">
-                <p class="truncate text-[13.5px] font-semibold text-ink-800">{{ p.package_name }}</p>
+                <p class="truncate text-[13.5px] font-normal text-ink-800">{{ p.package_name }}</p>
                 <UiPill v-if="p.is_closed" tone="neutral">{{ t('Closed', 'Cerrado') }}</UiPill>
                 <UiPill v-else-if="p.shared" tone="info">{{ p.ownerName ? t(`Shared by ${p.ownerName}`, `Compartido por ${p.ownerName}`) : t('Shared', 'Compartido') }}</UiPill>
                 <UiPill v-else-if="packageDueCents(p) > 0" tone="danger" data-cy="bono-owed">{{ money(packageDueCents(p)) }} {{ t('owed', 'pendiente') }}</UiPill>
@@ -3147,7 +3147,7 @@ const fieldId = useId()
               used to read "11/12 left" followed by an unlabelled euro figure,
               so the two were indistinguishable without reading this file. -->
               <p class="shrink-0 text-[12px] text-ink-muted2">
-                <span class="font-semibold text-ink-700">{{ p.sessions_total - p.sessions_used }}</span>
+                <span class="font-normal text-ink-700">{{ p.sessions_total - p.sessions_used }}</span>
                 {{ t('of', 'de') }} {{ p.sessions_total }} {{ t('sessions left', 'sesiones restantes') }}
                 <!-- No "worth" figure on a closed bono: the sessions left on
                 it are a fact about its counter, the euros are a claim about
@@ -3157,7 +3157,7 @@ const fieldId = useId()
                 <template v-if="!p.shared && !p.is_closed">
                   <span class="px-1 text-ink-faint3">&middot;</span>
                   {{ t('worth', 'valor') }}
-                  <span class="font-semibold text-ink-700">{{ money(packageRemainingValueCents(p)) }}</span>
+                  <span class="font-normal text-ink-700">{{ money(packageRemainingValueCents(p)) }}</span>
                 </template>
               </p>
             </div>
@@ -3240,7 +3240,7 @@ const fieldId = useId()
                   ? t(`1 visit has no session or payment: ${formatShortDate(unpaidVisits[0].starts_at)}.`, `1 visita no tiene sesión ni pago: ${formatShortDate(unpaidVisits[0].starts_at)}.`)
                   : t(`${unpaidVisits.length} visits have no session or payment.`, `${unpaidVisits.length} visitas no tienen sesión ni pago.`)
               }}
-              <button v-if="canManagePackages" type="button" class="ml-1 font-semibold underline" @click="openLogSession(p)">{{ t('Log it', 'Registrarla') }}</button>
+              <button v-if="canManagePackages" type="button" class="ml-1 font-normal underline" @click="openLogSession(p)">{{ t('Log it', 'Registrarla') }}</button>
             </p>
 
             <div v-if="openSharesPackageId === p.id" class="mt-2.5 rounded-ctl border border-line-divider bg-surface-subtle p-2.5">
@@ -3394,11 +3394,11 @@ const fieldId = useId()
           <div v-for="m in patientMemberships" :key="m.id" class="rounded-ctl border border-line-divider p-3.5">
             <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
               <div class="flex min-w-0 items-center gap-2">
-                <p class="truncate text-[13.5px] font-semibold text-ink-800">{{ m.membership_name }}</p>
+                <p class="truncate text-[13.5px] font-normal text-ink-800">{{ m.membership_name }}</p>
                 <UiPill :tone="statusTone[m.status] ?? 'neutral'">{{ m.status }}</UiPill>
               </div>
               <p class="shrink-0 text-[11.5px] text-ink-muted2">
-                <span class="font-semibold text-ink-700">{{ money(m.price_cents) }}</span>/{{ t('period', 'periodo') }}
+                <span class="font-normal text-ink-700">{{ money(m.price_cents) }}</span>/{{ t('period', 'periodo') }}
                 <span class="px-1 text-ink-faint3">&middot;</span>
                 {{ t('started', 'iniciada el') }} {{ formatShortDateYear(m.started_at) }}
               </p>
@@ -3536,7 +3536,7 @@ const fieldId = useId()
       </nav>
       <NuxtLink
         :to="`/billing?patient=${patientId}`"
-        class="inline-flex shrink-0 items-center gap-0.5 pb-1 text-[12.5px] font-medium text-brand-text outline-none hover:underline focus-visible:shadow-focus"
+        class="inline-flex shrink-0 items-center gap-0.5 pb-1 text-[12.5px] font-normal text-brand-text outline-none hover:underline focus-visible:shadow-focus"
       >
         {{ t('All paperwork in Billing', 'Toda la documentación en Facturación') }}
         <UiChevron dir="right" class="!h-3 !w-3" />
@@ -3580,7 +3580,7 @@ const fieldId = useId()
       </div>
       <div class="p-8 text-center">
         <p class="text-[13px] text-danger-text">{{ t("This patient's account didn't load. Nothing has been lost.", 'La cuenta de este paciente no se ha cargado. No se ha perdido nada.') }}</p>
-        <p class="mt-1 font-mono text-[11.5px] text-ink-faint">{{ ledgerError }}</p>
+        <p class="mt-1 tabular-nums text-[11.5px] text-ink-faint">{{ ledgerError }}</p>
         <UiBtn variant="secondary" size="sm" class="mt-3" @click="loadAll({ silent: false })">{{ t('Try again', 'Reintentar') }}</UiBtn>
       </div>
     </div>
@@ -3653,7 +3653,7 @@ const fieldId = useId()
         <ul v-else class="mt-3 space-y-2">
           <li v-for="f in facturas" :key="f.id" class="flex flex-wrap items-baseline justify-between gap-2 rounded-ctl border border-line-divider p-3">
             <div class="min-w-0">
-              <p class="font-mono text-[12.5px] font-medium text-ink-900">
+              <p class="tabular-nums text-[12.5px] font-normal text-ink-900">
                 {{ f.number }}
                 <span v-if="f.kind === 'simplified'" class="ml-1 rounded-ctlSm bg-chip-bg px-1.5 py-0.5 font-sans text-[11px] text-chip-text">
                   {{ t('simplified', 'simplificada') }}
@@ -3686,12 +3686,12 @@ const fieldId = useId()
               <p class="text-[11.5px] text-ink-faint">{{ formatShortDateYear(f.issued_at) }}</p>
             </div>
             <div class="flex items-center gap-2">
-              <span class="font-mono text-[13px]" :class="f.annulled_at ? 'text-ink-faint line-through' : 'text-ink-900'">{{ money(f.amount_cents) }}</span>
+              <span class="tabular-nums text-[13px]" :class="f.annulled_at ? 'text-ink-faint line-through' : 'text-ink-900'">{{ money(f.amount_cents) }}</span>
               <a
                 :href="`/api/facturas/${f.id}/pdf`"
                 target="_blank"
                 rel="noopener"
-                class="text-[12px] font-medium text-brand-text hover:text-brand-hover"
+                class="text-[12px] font-normal text-brand-text hover:text-brand-hover"
               >
                 {{ t('PDF', 'PDF') }}
               </a>
@@ -3699,7 +3699,7 @@ const fieldId = useId()
                 v-if="canAnnulFactura(f) && can('financials_edit_all') && can('payments_allocate')"
                 type="button"
                 data-cy="factura-annul"
-                class="text-[12px] font-medium text-danger-text hover:opacity-80"
+                class="text-[12px] font-normal text-danger-text hover:opacity-80"
                 @click="annullingFactura = f"
               >
                 {{ t('Annul', 'Anular') }}
@@ -3708,7 +3708,7 @@ const fieldId = useId()
               <button
                 v-else
                 type="button"
-                class="text-[12px] font-medium text-brand-text hover:text-brand-hover disabled:opacity-50"
+                class="text-[12px] font-normal text-brand-text hover:text-brand-hover disabled:opacity-50"
                 :disabled="sendingFacturaId === f.id"
                 @click="sendFactura(f.id)"
               >
@@ -3719,7 +3719,7 @@ const fieldId = useId()
                 <button
                   type="button"
                   data-cy="factura-send-whatsapp"
-                  class="text-[12px] font-medium text-brand-text hover:text-brand-hover disabled:opacity-50"
+                  class="text-[12px] font-normal text-brand-text hover:text-brand-hover disabled:opacity-50"
                   :disabled="!whatsapp.canSend.value || whatsapp.sendingId.value === f.id"
                   @click="whatsapp.send('factura', f.id)"
                 >
@@ -3758,7 +3758,7 @@ const fieldId = useId()
         >
           <input v-model="annulMode" type="radio" value="anulacion" class="mt-0.5" data-cy="factura-annul-mode-anulacion" />
           <span class="text-[13px] leading-snug text-ink-700">
-            <span class="block font-semibold text-ink-900">{{ t('Annul it (recommended)', 'Anularla (recomendado)') }}</span>
+            <span class="block font-normal text-ink-900">{{ t('Annul it (recommended)', 'Anularla (recomendado)') }}</span>
             {{
               t(
                 'The factura should never have been issued. An annulment record goes to the AEAT and the number stays on the series, marked annulled.',
@@ -3773,7 +3773,7 @@ const fieldId = useId()
         >
           <input v-model="annulMode" type="radio" value="rectificativa" class="mt-0.5" data-cy="factura-annul-mode-rectificativa" />
           <span class="text-[13px] leading-snug text-ink-700">
-            <span class="block font-semibold text-ink-900">{{ t('Issue a rectifying factura', 'Emitir una rectificativa') }}</span>
+            <span class="block font-normal text-ink-900">{{ t('Issue a rectifying factura', 'Emitir una rectificativa') }}</span>
             {{
               t(
                 `A rectifying factura for ${money(facturaOutstandingCents(annullingFactura))} that cancels it, as its own document in the R series.`,
@@ -3783,7 +3783,7 @@ const fieldId = useId()
           </span>
         </label>
       </fieldset>
-      <label class="mt-3 block text-[12.5px] font-medium text-ink-700">
+      <label class="mt-3 block text-[12.5px] font-normal text-ink-700">
         {{ annulMode === 'anulacion' ? t('Reason (kept with the factura)', 'Motivo (se guarda con la factura)') : t('Reason (on the rectifying factura)', 'Motivo (aparece en la rectificativa)') }}
         <input
           v-model="annulReason"

@@ -141,7 +141,7 @@ async function setExempt(memberId: string, value: boolean) {
 }
 
 const selectedRow = computed(() => rows.value.find((r) => r.member.id === selected.value) ?? null)
-const th = 'whitespace-nowrap px-3 py-2 text-left text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted'
+const th = 'whitespace-nowrap px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted'
 const td = 'border-t border-line-divider px-3 py-2.5 text-[13px] text-ink-900'
 </script>
 
@@ -150,12 +150,12 @@ const td = 'border-t border-line-divider px-3 py-2.5 text-[13px] text-ink-900'
     <p v-if="error" role="alert" class="text-[12.5px] text-danger-text">{{ error }}</p>
 
     <section v-if="pending.length" class="rounded-card border border-warning-border bg-warning-bg2 px-4 py-3" data-cy="pending-corrections">
-      <h2 class="text-[14.5px] font-bold text-ink-900">{{ t('Corrections waiting', 'Correcciones pendientes') }} · {{ pending.length }}</h2>
+      <h2 class="text-[14.5px] font-semibold text-ink-900">{{ t('Corrections waiting', 'Correcciones pendientes') }} · {{ pending.length }}</h2>
       <div v-for="c in pending" :key="c.id" class="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2" data-cy="pending-correction">
-        <span class="text-[13.5px] font-semibold text-ink-900">{{ name(c.team_member_id) }}</span>
+        <span class="text-[13.5px] font-normal text-ink-900">{{ name(c.team_member_id) }}</span>
         <span class="min-w-[14rem] flex-1 text-[12.5px] text-ink-muted">
           {{ dayLabel(c.work_date) }} · {{ correctionFrom(c) }}
-          → <strong class="font-mono text-ink-900">{{ clock(c.at) }}</strong> · «{{ c.reason }}»
+          → <strong class="tabular-nums text-ink-900">{{ clock(c.at) }}</strong> · «{{ c.reason }}»
         </span>
         <!-- One group, so they wrap together: apart, Approve fell to a line
         of its own under Reject. -->
@@ -196,17 +196,17 @@ const td = 'border-t border-line-divider px-3 py-2.5 text-[13px] text-ink-900'
             <!-- The row is clickable for a mouse; the name is the button a
             keyboard reaches. -->
             <td :class="td">
-              <button type="button" class="whitespace-nowrap text-left font-semibold focus-visible:underline focus-visible:outline-none" :aria-pressed="selected === r.member.id" @click.stop="selected = r.member.id">{{ r.member.full_name }}</button>
+              <button type="button" class="whitespace-nowrap text-left font-normal focus-visible:underline focus-visible:outline-none" :aria-pressed="selected === r.member.id" @click.stop="selected = r.member.id">{{ r.member.full_name }}</button>
             </td>
             <template v-if="r.exempt">
               <td :class="td" colspan="4" class="text-ink-muted">{{ t("Doesn't clock (excluded)", 'No ficha (excluido)') }}</td>
               <td :class="td" />
             </template>
             <template v-else>
-              <td :class="td" class="whitespace-nowrap font-mono">{{ todaySpan(r.today) }}</td>
-              <td :class="td" class="whitespace-nowrap font-mono">{{ formatWorked(r.week) }}</td>
-              <td :class="td" class="whitespace-nowrap font-mono" data-cy="team-month-total">{{ formatWorked(r.month) }}</td>
-              <td :class="td" class="font-mono">{{ r.days }}</td>
+              <td :class="td" class="whitespace-nowrap tabular-nums">{{ todaySpan(r.today) }}</td>
+              <td :class="td" class="whitespace-nowrap tabular-nums">{{ formatWorked(r.week) }}</td>
+              <td :class="td" class="whitespace-nowrap tabular-nums" data-cy="team-month-total">{{ formatWorked(r.month) }}</td>
+              <td :class="td" class="tabular-nums">{{ r.days }}</td>
               <td :class="td"><UiPill v-if="statePill(r.today)" :tone="statePill(r.today)!.tone" :dot="statePill(r.today)!.tone === 'success'" class="whitespace-nowrap">{{ statePill(r.today)!.label }}</UiPill></td>
             </template>
           </tr>
@@ -216,7 +216,7 @@ const td = 'border-t border-line-divider px-3 py-2.5 text-[13px] text-ink-900'
 
     <section v-if="selectedRow" class="rounded-card border border-line bg-surface px-4 py-3" data-cy="team-month-detail">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="text-[14.5px] font-bold text-ink-900">{{ selectedRow.member.full_name }} · {{ t('the month in detail', 'detalle del mes') }}</h2>
+        <h2 class="text-[14.5px] font-semibold text-ink-900">{{ selectedRow.member.full_name }} · {{ t('the month in detail', 'detalle del mes') }}</h2>
         <label class="flex items-center gap-2 text-[12.5px] text-ink-muted">
           <input type="checkbox" :checked="selectedRow.exempt" data-cy="team-month-exempt" @change="setExempt(selectedRow.member.id, ($event.target as HTMLInputElement).checked)" />
           {{ t("Doesn't have to clock (self-employed)", 'No tiene que fichar (autónomo)') }}
@@ -236,10 +236,10 @@ const td = 'border-t border-line-divider px-3 py-2.5 text-[13px] text-ink-900'
         <tbody>
           <tr v-for="d in detailDays" :key="d.date" data-cy="team-month-day" :data-date="d.date">
             <td :class="td" class="whitespace-nowrap">{{ dayLabel(d.date) }}</td>
-            <td :class="td" class="font-mono">{{ d.firstIn ? clock(d.firstIn) : '—' }}</td>
-            <td :class="td" class="whitespace-nowrap font-mono">{{ breaksOf(d) || '—' }}</td>
-            <td :class="td" class="font-mono">{{ d.lastOut ? clock(d.lastOut) : '—' }}</td>
-            <td :class="td" class="whitespace-nowrap font-mono">{{ d.open ? '—' : formatWorked(d.workedMinutes) }}</td>
+            <td :class="td" class="tabular-nums">{{ d.firstIn ? clock(d.firstIn) : '—' }}</td>
+            <td :class="td" class="whitespace-nowrap tabular-nums">{{ breaksOf(d) || '—' }}</td>
+            <td :class="td" class="tabular-nums">{{ d.lastOut ? clock(d.lastOut) : '—' }}</td>
+            <td :class="td" class="whitespace-nowrap tabular-nums">{{ d.open ? '—' : formatWorked(d.workedMinutes) }}</td>
             <td :class="td" class="min-w-[12rem] text-[12.5px] text-ink-muted">
               <UiPill v-if="d.missingOut" tone="warning" class="mb-1 mr-1">{{ t('No clock-out', 'Sin salida') }}</UiPill>
               <span v-for="c in notesFor(d.date)" :key="c.id" class="block" data-cy="team-month-note">

@@ -37,7 +37,7 @@ const bodyText = computed(
     <div class="flex items-start gap-3.5">
       <img src="/logo/quiroflow-app-icon.svg" alt="" class="h-11 w-11 shrink-0 rounded-[10px]" />
       <div class="min-w-0">
-        <h3 class="text-[15px] font-[640] tracking-tightTitle text-ink-900">{{ headingText }}</h3>
+        <h3 class="text-[15px] font-semibold tracking-tightTitle text-ink-900">{{ headingText }}</h3>
         <p class="mt-1 text-[13px] leading-relaxed text-ink-muted">{{ bodyText }}</p>
       </div>
     </div>

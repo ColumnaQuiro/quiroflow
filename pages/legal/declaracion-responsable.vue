@@ -91,10 +91,10 @@ function printDeclaration() {
   <div class="min-h-screen bg-surface-page print:bg-white">
     <div class="mx-auto max-w-[760px] px-6 py-16 print:py-0">
       <div class="flex items-center justify-between gap-4 print:hidden">
-        <NuxtLink to="/" class="text-[13px] font-medium text-brand-text hover:text-brand-hover">&larr; QuiroFlow</NuxtLink>
+        <NuxtLink to="/" class="text-[13px] font-normal text-brand-text hover:text-brand-hover">&larr; QuiroFlow</NuxtLink>
         <button
           type="button"
-          class="text-[13px] font-medium text-brand-text hover:text-brand-hover"
+          class="text-[13px] font-normal text-brand-text hover:text-brand-hover"
           @click="printDeclaration"
         >
           Descargar o imprimir (PDF)
@@ -202,10 +202,10 @@ function printDeclaration() {
               :class="req.done ? 'border-success-border bg-success-bg' : 'border-warning-border bg-warning-bg'"
             >
               <div class="flex items-baseline justify-between gap-3">
-                <span class="text-[13.5px] font-semibold" :class="req.done ? 'text-success-deep' : 'text-warning-text'">
+                <span class="text-[13.5px] font-normal" :class="req.done ? 'text-success-deep' : 'text-warning-text'">
                   {{ req.name }}
                 </span>
-                <span class="shrink-0 text-[12px] font-medium" :class="req.done ? 'text-success-text' : 'text-warning-text'">
+                <span class="shrink-0 text-[12px] font-normal" :class="req.done ? 'text-success-text' : 'text-warning-text'">
                   {{ req.done ? 'Implementado' : 'Pendiente' }}
                 </span>
               </div>

@@ -54,7 +54,7 @@ function tryAgain() {
         <img src="/logo/quiroflow-mark.svg" alt="" class="h-[26px] w-[26px]" />
         <span class="text-[16px] font-semibold tracking-tightTitle text-ink-900">QuiroFlow</span>
       </div>
-      <p class="font-mono text-[12px] font-semibold uppercase tracking-[.08em] text-ink-muted">Error {{ error.statusCode }}</p>
+      <p class="tabular-nums text-[12px] font-medium uppercase tracking-[.08em] text-ink-muted">Error {{ error.statusCode }}</p>
       <h1 class="mt-2 text-[25px] font-semibold leading-[1.18] tracking-tightTitle text-ink-900">{{ title }}</h1>
       <p class="mt-2 text-[14.5px] leading-[1.55] text-ink-muted">{{ body }}</p>
       <div class="mt-6 flex flex-wrap items-center gap-2">
@@ -62,7 +62,7 @@ function tryAgain() {
           v-if="!notFound"
           type="button"
           data-cy="error-try-again"
-          class="flex h-10 touch:h-11 items-center rounded-ctl bg-brand px-4 text-[14px] font-semibold text-brand-on hover:bg-brand-hover focus-visible:shadow-focus"
+          class="flex h-10 touch:h-11 items-center rounded-ctl bg-brand px-4 text-[14px] font-normal text-brand-on hover:bg-brand-hover focus-visible:shadow-focus"
           @click="tryAgain"
         >
           {{ t('Try again', 'Reintentar') }}
@@ -72,7 +72,7 @@ function tryAgain() {
           type="button"
           data-cy="error-home"
           :class="notFound ? 'bg-brand text-brand-on hover:bg-brand-hover' : 'border border-line-control bg-surface text-ink-700 hover:bg-surface-subtle'"
-          class="flex h-10 touch:h-11 items-center rounded-ctl px-4 text-[14px] font-semibold focus-visible:shadow-focus"
+          class="flex h-10 touch:h-11 items-center rounded-ctl px-4 text-[14px] font-normal focus-visible:shadow-focus"
           @click="goHome"
         >
           {{ t('Go to QuiroFlow', 'Ir a QuiroFlow') }}

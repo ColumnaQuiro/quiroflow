@@ -60,7 +60,7 @@ const currentName = computed(() => props.nameOverride ?? stepNames.value[props.c
   <div class="flex flex-col gap-2 lg:gap-[9px]">
     <!-- Row 1: where you are, in words. Announced on change by the shell. -->
     <p class="flex items-baseline gap-1.5 lg:gap-[7px]">
-      <span class="text-[12.5px] font-semibold text-ink-500">{{ t(`Step ${current} of ${TOTAL}`, `Paso ${current} de ${TOTAL}`) }}</span>
+      <span class="text-[12.5px] font-normal text-ink-500">{{ t(`Step ${current} of ${TOTAL}`, `Paso ${current} de ${TOTAL}`) }}</span>
       <span aria-hidden="true" class="text-[12.5px] text-ink-faint">·</span>
       <span class="text-[12.5px] text-ink-muted">{{ currentName }}</span>
     </p>

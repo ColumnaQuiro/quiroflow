@@ -26,7 +26,7 @@ function step(delta: number) {
         <path d="M3.5 8H12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
       </svg>
     </button>
-    <span class="w-[34px] text-center font-mono text-[15px] font-semibold text-ink-900" aria-live="polite">{{ model }}</span>
+    <span class="w-[34px] text-center tabular-nums text-[15px] font-normal text-ink-900" aria-live="polite">{{ model }}</span>
     <button
       type="button"
       :aria-label="increaseLabel ?? t('Add a seat', 'Añadir una plaza')"

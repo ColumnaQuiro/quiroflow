@@ -108,19 +108,19 @@ const input = 'h-9 rounded-ctl border border-line-control bg-surface px-2.5 text
           <p v-if="!loading && !stripeReady" class="rounded-ctl bg-warning-bg px-3 py-2 text-[13px] text-warning-text">{{ t('Connect Stripe in Settings › Payments to sell them online.', 'Conecta Stripe en Ajustes › Pagos para venderlos online.') }}</p>
 
           <section class="rounded-card border border-line bg-surface p-4">
-            <label class="flex items-center gap-3 text-[14px] font-semibold text-ink-900">
+            <label class="flex items-center gap-3 text-[14px] font-normal text-ink-900">
               <input v-model="settings.enabled" type="checkbox" class="h-4 w-4 accent-brand" data-cy="gift-enabled" />
               {{ t('Sell gift vouchers online', 'Vender bonos regalo online') }}
             </label>
-            <p v-if="settings.enabled && pageUrl" class="mt-2 text-[13px] text-ink-muted">{{ t('Your page:', 'Tu página:') }} <a :href="pageUrl" target="_blank" class="font-medium text-brand-text" data-cy="gift-page-link">{{ pageUrl }}</a></p>
+            <p v-if="settings.enabled && pageUrl" class="mt-2 text-[13px] text-ink-muted">{{ t('Your page:', 'Tu página:') }} <a :href="pageUrl" target="_blank" class="font-normal text-brand-text" data-cy="gift-page-link">{{ pageUrl }}</a></p>
           </section>
 
           <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
             <section class="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
-              <h2 class="text-[14.5px] font-bold text-ink-900">{{ t('Amounts', 'Importes') }}</h2>
+              <h2 class="text-[14.5px] font-semibold text-ink-900">{{ t('Amounts', 'Importes') }}</h2>
               <p class="text-[12.5px] text-ink-muted">{{ t('Become credit on the patient’s account when redeemed.', 'Se convierten en saldo a favor del paciente al canjearlos.') }}</p>
               <div class="flex flex-wrap gap-1.5">
-                <span v-for="c in settings.amounts_cents" :key="c" class="inline-flex h-8 items-center gap-1.5 rounded-ctl border border-line-control px-2.5 text-[13px] font-semibold text-ink-900">
+                <span v-for="c in settings.amounts_cents" :key="c" class="inline-flex h-8 items-center gap-1.5 rounded-ctl border border-line-control px-2.5 text-[13px] font-normal text-ink-900">
                   {{ formatEur(c) }}
                   <button type="button" class="-mr-1.5 flex h-6 w-6 items-center justify-center rounded-ctlSm text-ink-faint hover:bg-danger-bg hover:text-danger-text touch:h-8 touch:w-8" :aria-label="t(`Remove ${formatEur(c)}`, `Quitar ${formatEur(c)}`)" @click="settings.amounts_cents = settings.amounts_cents.filter((x) => x !== c)"><UiCloseIcon class="!h-3 !w-3" /></button>
                 </span>
@@ -133,7 +133,7 @@ const input = 'h-9 rounded-ctl border border-line-control bg-surface px-2.5 text
             </section>
 
             <section class="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
-              <h2 class="text-[14.5px] font-bold text-ink-900">{{ t('Services and bonos', 'Servicios y bonos') }}</h2>
+              <h2 class="text-[14.5px] font-semibold text-ink-900">{{ t('Services and bonos', 'Servicios y bonos') }}</h2>
               <p class="text-[12.5px] text-ink-muted">{{ t('A service becomes credit for its price; a bono becomes that bono.', 'Un servicio se convierte en saldo por su precio; un bono, en ese bono.') }}</p>
               <label v-for="ty in types" :key="ty.id" class="flex items-center gap-2 text-[13px] text-ink-700">
                 <input type="checkbox" class="h-4 w-4 accent-brand" :checked="settings.appointment_type_ids.includes(ty.id)" :disabled="ty.default_price_cents < 100" @change="toggle('appointment_type_ids', ty.id, ($event.target as HTMLInputElement).checked)" />
@@ -148,7 +148,7 @@ const input = 'h-9 rounded-ctl border border-line-control bg-surface px-2.5 text
 
           <section class="flex flex-wrap items-end gap-6 rounded-card border border-line bg-surface p-4">
             <div>
-              <label for="valid" class="block text-[12.5px] font-semibold text-ink-700">{{ t('Valid for', 'Validez') }}</label>
+              <label for="valid" class="block text-[12.5px] font-normal text-ink-700">{{ t('Valid for', 'Validez') }}</label>
               <select id="valid" v-model.number="settings.valid_months" :class="[input, 'mt-1']">
                 <option v-for="m in [6, 12, 18, 24]" :key="m" :value="m">{{ t(`${m} months`, `${m} meses`) }}</option>
               </select>
@@ -158,7 +158,7 @@ const input = 'h-9 rounded-ctl border border-line-control bg-surface px-2.5 text
 
           <section v-if="can('billing_access')" class="overflow-hidden rounded-card border border-line bg-surface">
             <div class="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3">
-              <h2 class="text-[14.5px] font-bold text-ink-900">{{ t('Sold', 'Vendidos') }}</h2>
+              <h2 class="text-[14.5px] font-semibold text-ink-900">{{ t('Sold', 'Vendidos') }}</h2>
               <span class="text-[12.5px] text-ink-muted">{{ t(`${thisMonth.length} this month · ${formatEur(outstandingCents)} not yet redeemed`, `${thisMonth.length} este mes · ${formatEur(outstandingCents)} sin canjear`) }}</span>
             </div>
             <p v-if="!vouchers.length" class="px-4 py-6 text-center text-[13.5px] text-ink-muted" data-cy="gift-none-sold">{{ t('None sold yet.', 'Aún no se ha vendido ninguno.') }}</p>
@@ -166,16 +166,16 @@ const input = 'h-9 rounded-ctl border border-line-control bg-surface px-2.5 text
               <table class="w-full min-w-[720px]">
                 <thead class="bg-surface-subtle">
                   <tr>
-                    <th v-for="h in [t('Code', 'Código'), t('Voucher', 'Bono'), t('For', 'Para'), t('From', 'De parte de'), t('Status', 'Estado'), '']" :key="h" class="px-3 py-2 text-left text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted2">{{ h }}</th>
+                    <th v-for="h in [t('Code', 'Código'), t('Voucher', 'Bono'), t('For', 'Para'), t('From', 'De parte de'), t('Status', 'Estado'), '']" :key="h" class="px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">{{ h }}</th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-line-divider">
                   <tr v-for="v in vouchers" :key="v.id" data-cy="gift-row">
-                    <td class="px-3 py-2.5 font-mono text-[12.5px] text-ink-900">{{ v.code }}</td>
+                    <td class="px-3 py-2.5 tabular-nums text-[12.5px] text-ink-900">{{ v.code }}</td>
                     <td class="px-3 py-2.5 text-[13px] text-ink-700">{{ v.kind === 'amount' ? formatEur(v.value_cents) : v.item_name }}</td>
                     <td class="px-3 py-2.5 text-[13px] text-ink-700">{{ v.to_name }}</td>
                     <td class="px-3 py-2.5 text-[13px] text-ink-700">{{ v.from_name }}</td>
-                    <td class="px-3 py-2.5"><span class="inline-flex h-6 items-center rounded-pill px-2 text-[11.5px] font-semibold" :class="state(v).cls">{{ state(v).text }}</span></td>
+                    <td class="px-3 py-2.5"><span class="inline-flex h-6 items-center rounded-pill px-2 text-[11.5px] font-normal" :class="state(v).cls">{{ state(v).text }}</span></td>
                     <td class="px-3 py-2.5 text-right">
                       <UiBtn v-if="v.status === 'paid' && !expired(v)" size="sm" variant="secondary" :disabled="resendingId === v.id" data-cy="gift-resend" @click="resend(v)">{{ v.sent_at ? t('Resend', 'Reenviar') : t('Send now', 'Enviar ya') }}</UiBtn>
                     </td>

@@ -128,7 +128,7 @@ onUnmounted(() => document.removeEventListener('pointerdown', onOutside, true))
       <div ref="listRef" class="min-h-0 overflow-y-auto" role="listbox">
         <p v-if="!flat.length" class="px-2.5 py-2 text-[12.5px] text-ink-muted">{{ t('No field matches.', 'Ningún campo coincide.') }}</p>
         <template v-for="s in sections" :key="s.key">
-          <p v-if="s.label" class="px-2.5 pb-0.5 pt-2 text-[11px] font-bold uppercase tracking-[.06em] text-ink-faint">{{ s.label }}</p>
+          <p v-if="s.label" class="px-2.5 pb-0.5 pt-2 text-[11px] font-semibold uppercase tracking-[.06em] text-ink-faint">{{ s.label }}</p>
           <button
             v-for="v in s.items"
             :key="v.key"

@@ -362,8 +362,8 @@ const failed = computed(() => rows.value.filter((r) => r.failed))
                 ><strong class="font-semibold">{{ row.name }}:</strong> {{ row.status?.attention }}</span
               >
               <template v-if="row.status?.fix">
-                <a v-if="row.status.fix.external" :href="row.status.fix.to" class="font-semibold underline-offset-2 hover:underline">{{ row.status.fix.label }}</a>
-                <NuxtLink v-else :to="row.status.fix.to" class="font-semibold underline-offset-2 hover:underline">{{ row.status.fix.label }}</NuxtLink>
+                <a v-if="row.status.fix.external" :href="row.status.fix.to" class="font-normal underline-offset-2 hover:underline">{{ row.status.fix.label }}</a>
+                <NuxtLink v-else :to="row.status.fix.to" class="font-normal underline-offset-2 hover:underline">{{ row.status.fix.label }}</NuxtLink>
               </template>
             </div>
 
@@ -373,7 +373,7 @@ const failed = computed(() => rows.value.filter((r) => r.failed))
             </p>
 
             <section v-if="connected.length" aria-labelledby="h-connected" data-cy="integrations-connected">
-              <h2 id="h-connected" class="mb-2 text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint">{{ t('Your integrations', 'Tus integraciones') }}</h2>
+              <h2 id="h-connected" class="mb-2 text-[11px] font-semibold uppercase tracking-[.07em] text-ink-faint">{{ t('Your integrations', 'Tus integraciones') }}</h2>
               <!-- By the width there is, not the window's: the app's sidebar
                    and the Settings menu take most of a laptop screen. -->
               <div class="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-3">
@@ -407,7 +407,7 @@ const failed = computed(() => rows.value.filter((r) => r.failed))
             </section>
 
             <section v-if="available.length" aria-labelledby="h-available" data-cy="integrations-available">
-              <h2 id="h-available" class="mb-2 text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint">{{ t('Available', 'Disponibles') }}</h2>
+              <h2 id="h-available" class="mb-2 text-[11px] font-semibold uppercase tracking-[.07em] text-ink-faint">{{ t('Available', 'Disponibles') }}</h2>
               <ul class="overflow-hidden rounded-card border border-line bg-surface">
                 <li v-for="row in available" :key="row.key" class="flex items-center gap-3 border-t border-line-row px-4 py-3 first:border-t-0" :data-cy="`integration-${row.key}`">
                   <SettingsIntegrationLogo :brand="row.brand" />
@@ -419,14 +419,14 @@ const failed = computed(() => rows.value.filter((r) => r.failed))
                     v-if="row.connect.action"
                     type="button"
                     :disabled="connecting === row.key"
-                    class="inline-flex h-8 shrink-0 items-center rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-semibold text-ink-600 hover:border-line-controlHover disabled:opacity-60 touch:h-10"
+                    class="inline-flex h-8 shrink-0 items-center rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-normal text-ink-600 hover:border-line-controlHover disabled:opacity-60 touch:h-10"
                     :data-cy="`integration-connect-${row.key}`"
                     @click="row.connect.action?.()"
                   >
                     {{ row.connect.label }}
                   </button>
-                  <a v-else-if="row.connect.external" :href="row.connect.to" class="inline-flex h-8 shrink-0 items-center rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-semibold text-ink-600 hover:border-line-controlHover touch:h-10" :data-cy="`integration-connect-${row.key}`">{{ row.connect.label }}</a>
-                  <NuxtLink v-else :to="row.connect.to" class="inline-flex h-8 shrink-0 items-center rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-semibold text-ink-600 hover:border-line-controlHover touch:h-10" :data-cy="`integration-connect-${row.key}`">{{ row.connect.label }}</NuxtLink>
+                  <a v-else-if="row.connect.external" :href="row.connect.to" class="inline-flex h-8 shrink-0 items-center rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-normal text-ink-600 hover:border-line-controlHover touch:h-10" :data-cy="`integration-connect-${row.key}`">{{ row.connect.label }}</a>
+                  <NuxtLink v-else :to="row.connect.to" class="inline-flex h-8 shrink-0 items-center rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-normal text-ink-600 hover:border-line-controlHover touch:h-10" :data-cy="`integration-connect-${row.key}`">{{ row.connect.label }}</NuxtLink>
                 </li>
               </ul>
             </section>

@@ -199,12 +199,12 @@ const nothing = computed(() => !docs.value.length && !bono.value && !sold.value 
 
 <template>
   <div class="flex flex-col gap-2" data-cy="checkout-pending">
-    <h4 class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted">{{ t('Pending', 'Pendiente') }}</h4>
+    <h4 class="text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted">{{ t('Pending', 'Pendiente') }}</h4>
 
     <div v-for="doc in docs" :key="doc.id" class="flex flex-col gap-1.5 rounded-ctl border border-line bg-surface px-3 py-2.5" data-cy="checkout-pending-form">
       <div class="flex items-center gap-2">
         <div class="min-w-0 flex-1">
-          <p class="truncate text-[13px] font-semibold text-ink-900">{{ doc.title }}</p>
+          <p class="truncate text-[13px] font-normal text-ink-900">{{ doc.title }}</p>
           <p class="text-[12px] text-ink-muted">
             <template v-if="sentIds.includes(doc.id)">{{ t('Sent by WhatsApp just now', 'Enviado por WhatsApp ahora') }}</template>
             <template v-else>{{ t(`Not filled in · since ${formatShortDate(doc.created_at)}`, `Sin rellenar · desde el ${formatShortDate(doc.created_at)}`) }}</template>
@@ -213,24 +213,24 @@ const nothing = computed(() => !docs.value.length && !bono.value && !sold.value 
         <UiBtn v-if="canSendForms && !sentIds.includes(doc.id)" size="sm" :disabled="sendingId === doc.id" data-cy="checkout-pending-form-send" @click="sendDoc(doc)">
           {{ sendingId === doc.id ? t('Sending…', 'Enviando…') : t('Send by WhatsApp', 'Enviar por WhatsApp') }}
         </UiBtn>
-        <NuxtLink v-else-if="!sentIds.includes(doc.id)" :to="`/patients/${patientId}?tab=attachments`" class="inline-flex h-8 shrink-0 items-center rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-medium text-ink-500 hover:border-line-controlHover">
+        <NuxtLink v-else-if="!sentIds.includes(doc.id)" :to="`/patients/${patientId}?tab=attachments`" class="inline-flex h-8 shrink-0 items-center rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-normal text-ink-500 hover:border-line-controlHover">
           {{ t('See', 'Ver') }}
         </NuxtLink>
       </div>
       <p v-if="sendError?.id === doc.id" role="alert" class="text-[12px] text-danger-text">
         {{ sendError.message }}
-        <a :href="waMeLink(doc)" target="_blank" rel="noopener" class="ml-1 font-semibold underline">{{ t('Open WhatsApp on this computer', 'Abrir WhatsApp en este ordenador') }}</a>
+        <a :href="waMeLink(doc)" target="_blank" rel="noopener" class="ml-1 font-normal underline">{{ t('Open WhatsApp on this computer', 'Abrir WhatsApp en este ordenador') }}</a>
       </p>
     </div>
 
     <div v-if="bono && !sold" class="flex flex-col gap-2 rounded-ctl border border-line bg-surface px-3 py-2.5" data-cy="checkout-pending-bono">
       <div class="flex items-center gap-2">
         <div class="min-w-0 flex-1">
-          <p class="text-[13px] font-semibold text-ink-900">
+          <p class="text-[13px] font-normal text-ink-900">
             <template v-if="visitToCharge">{{ bono.after === 0 ? t('Their bono ends with this visit', 'Con esta visita se le acaba el bono') : t(`${bono.after} sessions left after this visit`, `Le quedarán ${bono.after} ${bono.after === 1 ? 'sesión' : 'sesiones'}`) }}</template>
             <template v-else>{{ t(`${bono.after} sessions left`, `Le ${bono.after === 1 ? 'queda' : 'quedan'} ${bono.after} ${bono.after === 1 ? 'sesión' : 'sesiones'}`) }}</template>
           </p>
-          <p class="truncate text-[12px] text-ink-muted">{{ bono.package_name }} · <span class="font-mono">{{ formatEur(bono.price_cents) }}</span></p>
+          <p class="truncate text-[12px] text-ink-muted">{{ bono.package_name }} · <span class="tabular-nums">{{ formatEur(bono.price_cents) }}</span></p>
         </div>
         <UiBtn v-if="canSellBono && !readOnly && !renewOpen" size="sm" data-cy="checkout-pending-renew" @click="openRenew">{{ t('Renew bono', 'Renovar bono') }}</UiBtn>
       </div>
@@ -255,12 +255,12 @@ const nothing = computed(() => !docs.value.length && !bono.value && !sold.value 
         />
         <p class="text-[11.5px] text-ink-muted">
           {{ t('Sold with the button below, after this visit is charged. Its first session is their next visit.', 'Se vende con el botón de abajo, después de cobrar esta visita. Su primera sesión será la próxima visita.') }}
-          <button type="button" class="ml-1 font-semibold text-brand-text hover:underline" :disabled="saving" @click="cancelRenew">{{ t('Don\'t renew', 'No renovar') }}</button>
+          <button type="button" class="ml-1 font-normal text-brand-text hover:underline" :disabled="saving" @click="cancelRenew">{{ t('Don\'t renew', 'No renovar') }}</button>
         </p>
       </template>
       <p v-if="saleError" role="alert" class="text-[12px] text-danger-text" data-cy="checkout-renew-error">{{ saleError }}</p>
     </div>
-    <p v-if="sold" class="rounded-ctl border border-success-border bg-success-bg px-3 py-2 text-[12.5px] font-semibold text-success-text" data-cy="checkout-renew-sold">
+    <p v-if="sold" class="rounded-ctl border border-success-border bg-success-bg px-3 py-2 text-[12.5px] font-normal text-success-text" data-cy="checkout-renew-sold">
       {{ t(`${sold} sold. Its first session is the next visit.`, `${sold} vendido. Su primera sesión será la próxima visita.`) }}
       <span v-if="saleError" class="block font-normal text-danger-text">{{ saleError }}</span>
     </p>

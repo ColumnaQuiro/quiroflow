@@ -37,10 +37,10 @@ function openDirections() {
 <template>
   <div>
     <div class="flex flex-wrap gap-2">
-      <button type="button" class="min-h-9 rounded-ctl border border-line-control bg-surface px-3 text-[12.5px] font-medium text-ink-700 hover:bg-surface-subtle active:bg-surface-subtle" :disabled="busy" data-cy="patient-add-to-calendar" @click="addToCalendar">
+      <button type="button" class="min-h-9 rounded-ctl border border-line-control bg-surface px-3 text-[12.5px] font-normal text-ink-700 hover:bg-surface-subtle active:bg-surface-subtle" :disabled="busy" data-cy="patient-add-to-calendar" @click="addToCalendar">
         {{ busy ? t('Preparing…', 'Preparando…') : t('Add to calendar', 'Añadir al calendario') }}
       </button>
-      <button v-if="directions" type="button" class="min-h-9 rounded-ctl border border-line-control bg-surface px-3 text-[12.5px] font-medium text-ink-700 hover:bg-surface-subtle active:bg-surface-subtle" data-cy="patient-next-directions" @click="openDirections">
+      <button v-if="directions" type="button" class="min-h-9 rounded-ctl border border-line-control bg-surface px-3 text-[12.5px] font-normal text-ink-700 hover:bg-surface-subtle active:bg-surface-subtle" data-cy="patient-next-directions" @click="openDirections">
         {{ t('Directions', 'Cómo llegar') }}
       </button>
     </div>

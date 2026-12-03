@@ -67,7 +67,7 @@ async function download(path: string, filename: string) {
         role="tab"
         :aria-selected="tab === tb.key"
         :data-cy="`staff-tab-${tb.key}`"
-        class="-mb-px flex h-11 shrink-0 items-center border-b-2 px-3 text-[14px] font-semibold"
+        class="-mb-px flex h-11 shrink-0 items-center border-b-2 px-3 text-[14px] font-normal"
         :class="tab === tb.key ? 'border-brand text-ink-900' : 'border-transparent text-ink-muted'"
         @click="tab = tb.key"
       >
@@ -82,7 +82,7 @@ async function download(path: string, filename: string) {
       </p>
       <!-- No link to plans: the app does not sell subscriptions. -->
       <div v-else-if="!context.hasStaffSection" class="mx-auto mt-10 flex max-w-[420px] flex-col gap-2 text-center" data-cy="staff-plan-gate">
-        <h2 class="text-[16px] font-bold text-ink-900">{{ t('Staff comes with Practice and Clinic', 'Personal viene con Practice y Clinic') }}</h2>
+        <h2 class="text-[16px] font-semibold text-ink-900">{{ t('Staff comes with Practice and Clinic', 'Personal viene con Practice y Clinic') }}</h2>
         <p class="text-[14px] text-ink-muted">{{ t('Everyone’s holidays for the year, a file per person with their contract and documents, payslips they see in the app, and the month’s pack for the gestoría.', 'Las vacaciones de todo el equipo en el año, una ficha por persona con su contrato y sus documentos, nóminas que ven en la app y el resumen del mes para la gestoría.') }}</p>
       </div>
       <div v-else class="mx-auto max-w-[1100px]">

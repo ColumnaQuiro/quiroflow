@@ -183,7 +183,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisible
         </OnboardingPrimaryButton>
         <p class="text-center text-[13.5px] text-ink-muted">
           {{ t('Already have an account?', '¿Ya tienes cuenta?') }}
-          <NuxtLink to="/login" class="font-semibold text-brand-text">{{ t('Sign in', 'Entra') }}</NuxtLink>
+          <NuxtLink to="/login" class="font-normal text-brand-text">{{ t('Sign in', 'Entra') }}</NuxtLink>
         </p>
       </form>
 
@@ -199,14 +199,14 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisible
           <span v-if="resendIn > 0" class="text-[13px] text-ink-muted" aria-live="off">
             {{ t(`You can resend in ${countdown}`, `Puedes reenviarlo en ${countdown}`) }}
           </span>
-          <span v-if="resent" class="text-[13px] font-semibold text-success-text" role="status">{{ t('Sent again.', 'Enviado de nuevo.') }}</span>
+          <span v-if="resent" class="text-[13px] font-normal text-success-text" role="status">{{ t('Sent again.', 'Enviado de nuevo.') }}</span>
         </div>
         <p v-if="resendError" role="alert" class="mt-2 text-[12.5px] text-danger-text">{{ resendError }}</p>
         <p class="mt-5 border-t border-line-divider pt-[18px] text-[13.5px] leading-[1.55] text-ink-muted">
           {{ t('Nothing arrived? Check spam, or', '¿No ha llegado? Mira en spam, o') }}
-          <button type="button" class="font-semibold text-brand-text" @click="useDifferentEmail">{{ t('use a different email', 'usa otro correo') }}</button>.
+          <button type="button" class="font-normal text-brand-text" @click="useDifferentEmail">{{ t('use a different email', 'usa otro correo') }}</button>.
         </p>
-        <NuxtLink to="/login" class="mt-5 block text-center text-[13.5px] font-semibold text-brand-text">
+        <NuxtLink to="/login" class="mt-5 block text-center text-[13.5px] font-normal text-brand-text">
           <AppChevron dir="left" /> {{ t('Back to sign in', 'Volver a iniciar sesión') }}
         </NuxtLink>
       </div>

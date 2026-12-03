@@ -47,17 +47,17 @@ async function answer(id: string) {
   <div v-if="alerts.length || answeredMine.length" class="shrink-0" role="alert" aria-live="assertive">
     <div v-for="a in alerts" :key="a.id" class="flex items-center gap-3 border-b border-danger-border bg-danger-text px-4 py-2.5 text-danger-on" data-cy="team-alert-banner">
       <div class="min-w-0 flex-1">
-        <p class="text-[14px] font-bold leading-snug">
+        <p class="text-[14px] font-semibold leading-snug">
           <template v-if="a.sender_id === me">{{ t('Your alert is out · waiting for an answer', 'Tu aviso se ha enviado · esperando respuesta') }}</template>
           <template v-else>{{ t(`${memberName(a.sender_id)} needs help`, `${memberName(a.sender_id)} pide ayuda`) }}<template v-if="a.room_id && roomNames[a.room_id]"> · {{ roomNames[a.room_id] }}</template></template>
         </p>
         <p class="truncate text-[13px] opacity-90">{{ a.body }}</p>
-        <p v-if="failed === a.id" class="text-[12.5px] font-semibold">{{ t('Could not answer. Go anyway.', 'No se pudo responder. Ve igualmente.') }}</p>
+        <p v-if="failed === a.id" class="text-[12.5px] font-normal">{{ t('Could not answer. Go anyway.', 'No se pudo responder. Ve igualmente.') }}</p>
       </div>
       <button
         v-if="a.sender_id !== me"
         type="button"
-        class="h-11 shrink-0 rounded-ctl bg-white px-4 text-[14px] font-bold text-danger-text active:opacity-80 disabled:opacity-60"
+        class="h-11 shrink-0 rounded-ctl bg-white px-4 text-[14px] font-semibold text-danger-text active:opacity-80 disabled:opacity-60"
         :disabled="busy === a.id"
         data-cy="team-alert-answer"
         @click="answer(a.id)"

@@ -140,7 +140,7 @@ function formatDue(iso: string) {
   <div v-if="!loaded && expectTasks" aria-busy="true">
     <div class="w-full overflow-hidden rounded-card border border-line bg-surface-sidebar shadow-card">
       <div class="flex items-baseline gap-2 border-b border-line-row px-4 py-2.5">
-        <h2 class="text-[13.5px] font-[620] text-ink-900">{{ t('Tasks', 'Tareas') }}</h2>
+        <h2 class="text-[13.5px] font-semibold text-ink-900">{{ t('Tasks', 'Tareas') }}</h2>
       </div>
       <div class="space-y-3 p-4">
         <div v-for="i in 2" :key="i" class="flex items-center gap-2.5">
@@ -153,7 +153,7 @@ function formatDue(iso: string) {
   <div v-else-if="loaded && tasks.length > 0">
   <div class="w-full overflow-hidden rounded-card border border-line bg-surface-sidebar shadow-card" data-cy="my-day-tasks">
     <div class="flex items-baseline gap-2 border-b border-line-row px-4 py-2.5">
-      <h2 class="text-[13.5px] font-[620] text-ink-900">{{ t('Tasks', 'Tareas') }}</h2>
+      <h2 class="text-[13.5px] font-semibold text-ink-900">{{ t('Tasks', 'Tareas') }}</h2>
       <span class="text-[12px] text-ink-muted2">{{ openCount }} {{ openCount === 1 ? t('to do', 'pendiente') : t('to do', 'pendientes') }}</span>
     </div>
     <ul class="flex flex-col gap-0.5 p-2">
@@ -170,12 +170,12 @@ function formatDue(iso: string) {
           <svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2.5 6.2l2.4 2.4 4.6-5.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
         </button>
         <div class="min-w-0 flex-1">
-          <p class="text-[13.5px] font-[560]" :class="task.done_at ? 'text-ink-faint line-through' : 'text-ink-900'" data-cy="my-day-task-title">{{ task.title }}</p>
+          <p class="text-[13.5px] font-normal" :class="task.done_at ? 'text-ink-faint line-through' : 'text-ink-900'" data-cy="my-day-task-title">{{ task.title }}</p>
           <p class="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[11.5px] text-ink-muted2">
             <NuxtLink
               v-if="link(task) && who(task)"
               :to="link(task)!"
-              class="font-medium text-brand-text hover:underline"
+              class="font-normal text-brand-text hover:underline"
               :class="{ 'blur-sm select-none': props.privacyMode }"
               data-cy="my-day-task-patient"
             >{{ who(task) }}</NuxtLink>
@@ -187,7 +187,7 @@ function formatDue(iso: string) {
       </li>
     </ul>
     <div v-if="ordered.length > COLLAPSED" class="flex flex-wrap items-baseline gap-x-2 border-t border-line-row px-4 py-2">
-      <button type="button" class="text-[12.5px] font-semibold text-brand-text hover:underline" data-cy="my-day-tasks-more" :aria-expanded="expanded" @click="expanded = !expanded">
+      <button type="button" class="text-[12.5px] font-normal text-brand-text hover:underline" data-cy="my-day-tasks-more" :aria-expanded="expanded" @click="expanded = !expanded">
         {{ expanded ? t('Show fewer', 'Ver menos') : t(`Show all ${ordered.length}`, `Ver las ${ordered.length}`) }}
       </button>
       <span v-if="!expanded && hiddenSummary" class="min-w-0 truncate text-[12px] text-ink-muted2">{{ t('Also', 'Además') }} {{ hiddenSummary }}</span>

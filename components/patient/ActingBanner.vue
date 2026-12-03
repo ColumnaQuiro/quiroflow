@@ -13,7 +13,7 @@ const { active, me, actingForOther, switchTo } = useFamily()
     role="status"
     data-cy="acting-banner"
   >
-    <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-surface text-[11px] font-semibold text-info-text">{{ personInitials(active) }}</span>
+    <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-surface text-[11px] font-normal text-info-text">{{ personInitials(active) }}</span>
     <p class="min-w-0 flex-1 text-[13px] leading-snug text-info-text">
       {{ t(`You are viewing ${active.firstName}'s account`, `Estás viendo la cuenta de ${active.firstName}`) }}
       <span v-if="active.access === 'admin'" class="block text-[12px] opacity-80">{{ t('Only visits, bookings and payments', 'Solo citas, reservas y pagos') }}</span>
@@ -21,7 +21,7 @@ const { active, me, actingForOther, switchTo } = useFamily()
     <button
       v-if="me"
       type="button"
-      class="shrink-0 rounded-ctlSm px-2 py-1.5 text-[12.5px] font-semibold text-info-text underline-offset-2 hover:underline"
+      class="shrink-0 rounded-ctlSm px-2 py-1.5 text-[12.5px] font-normal text-info-text underline-offset-2 hover:underline"
       data-cy="acting-banner-back"
       @click="switchTo(me.patientId)"
     >

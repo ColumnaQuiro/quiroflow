@@ -42,7 +42,7 @@ function save() {
     <p v-else-if="mode === 'create'" class="text-[13px] text-ink-muted">
       {{ t('Saves the filters on screen. Opening the segment later shows whoever matches them then.', 'Guarda los filtros actuales. Al abrir el segmento verás a quien cumpla esos filtros en ese momento.') }}
     </p>
-    <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+    <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
       {{ t('Name', 'Nombre') }}
       <input
         ref="input"

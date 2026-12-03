@@ -21,13 +21,13 @@ const sizeLabel = fileSizeLabel
       <ul v-else class="divide-y divide-line">
         <li v-for="file in files" :key="file.id" class="flex items-center justify-between gap-3 px-4 py-3">
           <div class="min-w-0">
-            <p class="truncate text-[13.5px] font-medium text-ink-900">{{ file.file_name }}</p>
+            <p class="truncate text-[13.5px] font-normal text-ink-900">{{ file.file_name }}</p>
             <p class="text-[12px] text-ink-faint">
               {{ new Date(file.created_at).toLocaleDateString() }}
               <template v-if="sizeLabel(file.size_bytes)"> &middot; {{ sizeLabel(file.size_bytes) }}</template>
             </p>
           </div>
-          <button type="button" class="shrink-0 text-[12.5px] font-medium text-brand-text" :disabled="busyId === file.id" @click="open(file)">
+          <button type="button" class="shrink-0 text-[12.5px] font-normal text-brand-text" :disabled="busyId === file.id" @click="open(file)">
             {{ busyId === file.id ? t('Opening…', 'Abriendo…') : t('Open', 'Abrir') }}
           </button>
         </li>

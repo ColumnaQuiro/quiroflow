@@ -82,30 +82,30 @@ const ROW = 'grid grid-cols-[110px_minmax(0,1fr)_auto] items-start gap-3 border-
   <div class="min-h-0 flex-1 overflow-y-auto p-4 pb-24 sm:p-6" data-test="setup-review">
     <div class="mx-auto flex max-w-[760px] flex-col gap-5">
       <section class="flex flex-col rounded-card border border-line bg-surface p-5 shadow-card sm:p-6">
-        <span class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted2">{{ t('Step 4 of 4', 'Paso 4 de 4') }}</span>
+        <span class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">{{ t('Step 4 of 4', 'Paso 4 de 4') }}</span>
         <h2 class="mb-2 text-[20px] font-semibold tracking-tightTitle text-ink-900">{{ b.draft.value.enabled ? t('It is on', 'Está activa') : t('Check it before switching it on', 'Revisa antes de activarla') }}</h2>
         <div :class="ROW" data-test="review-kind">
-          <span class="text-[13px] font-semibold text-ink-900">{{ t('Kind and channel', 'Tipo y canal') }}</span>
+          <span class="text-[13px] font-normal text-ink-900">{{ t('Kind and channel', 'Tipo y canal') }}</span>
           <span class="text-[13px] text-ink-700">{{ kindText }}</span>
-          <button type="button" class="text-[12.5px] font-semibold text-brand-text hover:underline" @click="go('type')">{{ t('Change', 'Cambiar') }}</button>
+          <button type="button" class="text-[12.5px] font-normal text-brand-text hover:underline" @click="go('type')">{{ t('Change', 'Cambiar') }}</button>
         </div>
         <div :class="ROW" data-test="review-when">
-          <span class="text-[13px] font-semibold text-ink-900">{{ t('When', 'Cuándo') }}</span>
+          <span class="text-[13px] font-normal text-ink-900">{{ t('When', 'Cuándo') }}</span>
           <span class="text-[13px] text-ink-700">{{ whenText }}</span>
-          <button type="button" class="text-[12.5px] font-semibold text-brand-text hover:underline" @click="go('when')">{{ t('Change', 'Cambiar') }}</button>
+          <button type="button" class="text-[12.5px] font-normal text-brand-text hover:underline" @click="go('when')">{{ t('Change', 'Cambiar') }}</button>
         </div>
         <div :class="ROW" data-test="review-who">
-          <span class="text-[13px] font-semibold text-ink-900">{{ t('Who', 'A quién') }}</span>
+          <span class="text-[13px] font-normal text-ink-900">{{ t('Who', 'A quién') }}</span>
           <span class="text-[13px] text-ink-700">
-            <template v-if="group && audience?.preview.value"><strong class="font-mono text-ink-900" data-test="review-count">{{ audience.preview.value.count }}</strong> {{ t('patients today', 'pacientes hoy') }}: </template>{{ whoText }}.
+            <template v-if="group && audience?.preview.value"><strong class="tabular-nums text-ink-900" data-test="review-count">{{ audience.preview.value.count }}</strong> {{ t('patients today', 'pacientes hoy') }}: </template>{{ whoText }}.
             <span class="mt-0.5 block text-ink-muted">{{ preferencesText }}.</span>
           </span>
-          <button type="button" class="text-[12.5px] font-semibold text-brand-text hover:underline" @click="go('flow')">{{ t('Change', 'Cambiar') }}</button>
+          <button type="button" class="text-[12.5px] font-normal text-brand-text hover:underline" @click="go('flow')">{{ t('Change', 'Cambiar') }}</button>
         </div>
         <div :class="ROW" data-test="review-flow">
-          <span class="text-[13px] font-semibold text-ink-900">{{ t('Flow', 'Flujo') }}</span>
+          <span class="text-[13px] font-normal text-ink-900">{{ t('Flow', 'Flujo') }}</span>
           <span class="text-[13px] text-ink-700">{{ flowText }}</span>
-          <button type="button" class="text-[12.5px] font-semibold text-brand-text hover:underline" @click="go('flow')">{{ t('Change', 'Cambiar') }}</button>
+          <button type="button" class="text-[12.5px] font-normal text-brand-text hover:underline" @click="go('flow')">{{ t('Change', 'Cambiar') }}</button>
         </div>
       </section>
 
@@ -115,7 +115,7 @@ const ROW = 'grid grid-cols-[110px_minmax(0,1fr)_auto] items-start gap-3 border-
         <ul v-else class="flex flex-col gap-1.5">
           <li v-for="(p, i) in problems" :key="i" class="flex items-start justify-between gap-3 rounded-ctl bg-warning-bg px-3 py-2 text-[13px] text-warning-text" data-test="review-problem">
             <span>{{ t(p.message[0], p.message[1]) }}</span>
-            <button type="button" class="shrink-0 font-semibold underline" @click="emit('goto', p.stepId ?? null)">{{ t('Fix it', 'Arreglarlo') }}</button>
+            <button type="button" class="shrink-0 font-normal underline" @click="emit('goto', p.stepId ?? null)">{{ t('Fix it', 'Arreglarlo') }}</button>
           </li>
         </ul>
         <p v-if="leftOut" class="rounded-ctl bg-surface-subtle px-3 py-2 text-[13px] text-ink-700">{{ t(`${leftOut} of the patients chosen cannot receive it: no consent for this kind of message, archived, a minor or not to be contacted.`, `${leftOut} de los pacientes elegidos no pueden recibirlo: sin consentimiento para este tipo de mensaje, archivados, menores o «no contactar».`) }}</p>

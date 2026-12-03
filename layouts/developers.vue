@@ -29,15 +29,15 @@ const tokenSettingsUrl = 'https://app.quiroflow.com/settings/developers'
       <div class="mx-auto flex h-14 max-w-[1180px] items-center justify-between gap-4 px-5">
         <NuxtLink :to="link('introduction')" class="flex items-center gap-2.5">
           <img src="/logo/quiroflow-mark.svg" alt="" class="h-5 w-5" />
-          <span class="text-[15px] font-semibold tracking-tightTitle text-ink-900">QuiroFlow</span>
-          <span class="hidden rounded-pill bg-brand-tint px-2 py-0.5 text-[11px] font-semibold text-brand-text sm:inline">API</span>
+          <span class="text-[15px] font-normal tracking-tightTitle text-ink-900">QuiroFlow</span>
+          <span class="hidden rounded-pill bg-brand-tint px-2 py-0.5 text-[11px] font-normal text-brand-text sm:inline">API</span>
         </NuxtLink>
 
         <div class="flex items-center gap-3">
-          <a :href="tokenSettingsUrl" class="hidden text-[13px] font-medium text-ink-muted2 hover:text-ink-700 sm:inline">Get a token</a>
+          <a :href="tokenSettingsUrl" class="hidden text-[13px] font-normal text-ink-muted2 hover:text-ink-700 sm:inline">Get a token</a>
           <a
             :href="tokenSettingsUrl"
-            class="inline-flex h-8 items-center rounded-ctl border border-brand bg-brand px-3.5 text-[13px] font-semibold text-brand-on hover:bg-brand-hover"
+            class="inline-flex h-8 items-center rounded-ctl border border-brand bg-brand px-3.5 text-[13px] font-normal text-brand-on hover:bg-brand-hover"
           >
             Sign in
           </a>
@@ -63,7 +63,7 @@ const tokenSettingsUrl = 'https://app.quiroflow.com/settings/developers'
       >
         <div class="space-y-6 lg:sticky lg:top-[72px]">
           <div v-for="section in sections" :key="section.en">
-            <p class="px-2 text-[11px] font-[640] uppercase tracking-[.06em] text-ink-faint">{{ section.en }}</p>
+            <p class="px-2 text-[11px] font-medium uppercase tracking-[.06em] text-ink-faint">{{ section.en }}</p>
             <div class="mt-1 space-y-0.5">
               <NuxtLink
                 v-for="page in section.pages"

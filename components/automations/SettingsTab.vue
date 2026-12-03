@@ -58,7 +58,7 @@ const CARD = 'flex scroll-mt-4 flex-col rounded-card border border-line bg-surfa
         <p class="mb-3 mt-0.5 text-[13px] text-ink-500">{{ t('Paused: nobody new enters, and people already inside wait at their current step until you resume it.', 'En pausa: no entra nadie nuevo y quienes ya están dentro esperan en su paso actual hasta que la reanudes.') }}</p>
         <div class="flex flex-wrap gap-2 pb-3">
           <UiBtn data-test="settings-toggle-enabled" @click="emit('toggleEnabled')">{{ b.draft.value.enabled ? t('Pause', 'Pausar') : t('Switch on', 'Activar') }}</UiBtn>
-          <button type="button" class="h-9 rounded-ctl border border-danger-border bg-surface px-3.5 text-[13px] font-semibold text-danger-text hover:bg-danger-bg touch:h-11" data-test="settings-delete" @click="emit('remove')">
+          <button type="button" class="h-9 rounded-ctl border border-danger-border bg-surface px-3.5 text-[13px] font-normal text-danger-text hover:bg-danger-bg touch:h-11" data-test="settings-delete" @click="emit('remove')">
             {{ t('Delete automation', 'Eliminar automatización') }}
           </button>
         </div>

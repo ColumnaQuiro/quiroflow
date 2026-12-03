@@ -69,7 +69,7 @@ function onFileChosen(event: Event) {
 <template>
   <button
     type="button"
-    class="relative flex shrink-0 items-center justify-center overflow-hidden rounded-full font-bold text-white disabled:opacity-50"
+    class="relative flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold text-white disabled:opacity-50"
     :style="{ width: `${size}px`, height: `${size}px`, fontSize: `${Math.max(9, size * 0.32)}px`, backgroundColor: photoUrl ? undefined : color }"
     :disabled="uploading"
     :title="t('Change photo', 'Cambiar foto')"

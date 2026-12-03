@@ -54,12 +54,12 @@ async function toggleUpload(pe: { id: string; exercises: { media_path?: string |
       <article v-for="pe in items" :key="pe.id" class="rounded-card border border-line bg-surface p-4 shadow-card" data-cy="patient-exercise">
         <div class="flex items-start justify-between gap-3">
           <div class="min-w-0">
-            <p class="text-[15px] font-semibold text-ink-900">{{ pe.exercises?.name }}</p>
+            <p class="text-[15px] font-normal text-ink-900">{{ pe.exercises?.name }}</p>
             <p v-if="dose(pe)" class="mt-0.5 text-[13px] text-ink-muted" data-cy="exercise-dose">{{ dose(pe) }}</p>
           </div>
           <button
             type="button"
-            class="min-h-9 shrink-0 rounded-ctl px-3 text-[12.5px] font-semibold"
+            class="min-h-9 shrink-0 rounded-ctl px-3 text-[12.5px] font-normal"
             :class="doneToday(pe) ? 'bg-success-bg text-success-text' : 'bg-brand text-brand-on'"
             :disabled="busyId === pe.id"
             :aria-pressed="doneToday(pe)"
@@ -72,19 +72,19 @@ async function toggleUpload(pe: { id: string; exercises: { media_path?: string |
         <p v-if="pe.progressive" class="mt-2 text-[12.5px] leading-relaxed text-ink-700" data-cy="exercise-progressive-hint">{{ exerciseProgressiveHint(t) }}</p>
         <p v-if="pe.notes" class="mt-2 rounded-ctl bg-surface-subtle px-3 py-2 text-[12.5px] text-ink-700">{{ pe.notes }}</p>
         <div class="mt-2.5 flex gap-1" :aria-label="t('Last seven days', 'Últimos siete días')">
-          <span v-for="d in exerciseWeek(pe.patient_exercise_logs.map((l) => l.done_on))" :key="d.date" class="flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-semibold" :class="[d.done ? 'bg-success-accent text-success-on' : 'bg-chip-bg text-ink-faint', d.isToday ? 'ring-2 ring-brand/40' : '']">{{ d.initial }}</span>
+          <span v-for="d in exerciseWeek(pe.patient_exercise_logs.map((l) => l.done_on))" :key="d.date" class="flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-normal" :class="[d.done ? 'bg-success-accent text-success-on' : 'bg-chip-bg text-ink-faint', d.isToday ? 'ring-2 ring-brand/40' : '']">{{ d.initial }}</span>
         </div>
         <div v-if="pe.exercises?.instructions || pe.exercises?.media_url || pe.exercises?.media_path" class="mt-2.5 flex flex-wrap items-center gap-3">
-          <button v-if="pe.exercises?.instructions" type="button" class="text-[12.5px] font-medium text-brand-text" @click="openId = openId === pe.id ? null : pe.id">
+          <button v-if="pe.exercises?.instructions" type="button" class="text-[12.5px] font-normal text-brand-text" @click="openId = openId === pe.id ? null : pe.id">
             {{ openId === pe.id ? t('Hide how to do it', 'Ocultar cómo hacerlo') : t('How to do it', 'Cómo hacerlo') }}
           </button>
-          <button v-if="pe.exercises?.media_path" type="button" class="text-[12.5px] font-medium text-brand-text" data-cy="exercise-upload-toggle" @click="toggleUpload(pe)">
+          <button v-if="pe.exercises?.media_path" type="button" class="text-[12.5px] font-normal text-brand-text" data-cy="exercise-upload-toggle" @click="toggleUpload(pe)">
             {{ playingId === pe.id ? t('Hide', 'Ocultar') : exerciseMediaKind(pe.exercises.media_path) === 'video' ? t('▶ Watch the video', '▶ Ver el vídeo') : t('See the photo', 'Ver la foto') }}
           </button>
-          <button v-if="videoEmbedUrl(pe.exercises?.media_url)" type="button" class="text-[12.5px] font-medium text-brand-text" :aria-expanded="embedId === pe.id" data-cy="exercise-embed-toggle" @click="embedId = embedId === pe.id ? null : pe.id">
+          <button v-if="videoEmbedUrl(pe.exercises?.media_url)" type="button" class="text-[12.5px] font-normal text-brand-text" :aria-expanded="embedId === pe.id" data-cy="exercise-embed-toggle" @click="embedId = embedId === pe.id ? null : pe.id">
             {{ embedId === pe.id ? t('Hide the video', 'Ocultar el vídeo') : pe.exercises?.media_path ? t('▶ Watch the linked video', '▶ Ver el vídeo del enlace') : t('▶ Watch the video', '▶ Ver el vídeo') }}
           </button>
-          <button v-else-if="pe.exercises?.media_url" type="button" class="text-[12.5px] font-medium text-brand-text" data-cy="exercise-media" @click="openMedia(pe.exercises!.media_url!)">{{ pe.exercises?.media_path ? t('Open the link', 'Abrir el enlace') : t('Watch the video', 'Ver el vídeo') }}</button>
+          <button v-else-if="pe.exercises?.media_url" type="button" class="text-[12.5px] font-normal text-brand-text" data-cy="exercise-media" @click="openMedia(pe.exercises!.media_url!)">{{ pe.exercises?.media_path ? t('Open the link', 'Abrir el enlace') : t('Watch the video', 'Ver el vídeo') }}</button>
         </div>
         <div v-if="embedId === pe.id && videoEmbedUrl(pe.exercises?.media_url)" class="relative mt-2.5 w-full overflow-hidden rounded-ctl bg-ink-900" style="padding-top: 56.25%" data-cy="exercise-embed-player">
           <iframe :src="videoEmbedUrl(pe.exercises?.media_url)!" :title="pe.exercises?.name ?? ''" class="absolute inset-0 h-full w-full" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" />

@@ -518,7 +518,7 @@ async function save() {
             <section aria-labelledby="h-templates" class="overflow-hidden rounded-card border border-line bg-surface">
               <div class="flex flex-wrap items-start gap-3 px-[18px] pb-3 pt-4">
                 <div class="min-w-[240px] flex-1">
-                  <h2 id="h-templates" class="text-[16px] font-bold text-ink-900">{{ t('Message templates', 'Plantillas de mensaje') }}</h2>
+                  <h2 id="h-templates" class="text-[16px] font-semibold text-ink-900">{{ t('Message templates', 'Plantillas de mensaje') }}</h2>
                   <p class="mt-1 text-[13px] leading-snug text-ink-muted">{{ t('WhatsApp only lets a business start a conversation with a template Meta has approved. Pick which one each message uses.', 'WhatsApp solo deja a una empresa iniciar una conversación con una plantilla aprobada por Meta. Elige cuál usa cada mensaje.') }}</p>
                 </div>
                 <div class="flex flex-wrap gap-2">
@@ -530,7 +530,7 @@ async function save() {
                   </UiBtn>
                 </div>
               </div>
-              <p v-if="templatesError" class="border-t border-line-row px-[18px] py-2.5 text-[13px] font-semibold text-danger-text">{{ templatesError }}</p>
+              <p v-if="templatesError" class="border-t border-line-row px-[18px] py-2.5 text-[13px] font-normal text-danger-text">{{ templatesError }}</p>
               <p v-if="justCreated" class="border-t border-line-row bg-success-bg px-[18px] py-2.5 text-[13px] text-success-text" data-cy="whatsapp-template-created">
                 {{ t(`"${justCreated}" was sent to Meta. Once it is approved you can choose it here and in your automations.`, `«${justCreated}» se ha enviado a Meta. Cuando la aprueben podrás elegirla aquí y en tus automatizaciones.`) }}
               </p>
@@ -538,19 +538,19 @@ async function save() {
               between creating it and Meta approving it, and a rejection says
               why. -->
               <div v-if="inReview.length" class="flex flex-col gap-1.5 border-t border-line-row px-[18px] py-3" data-cy="whatsapp-templates-in-review">
-                <span class="text-[12.5px] font-semibold text-ink-700">{{ t('Waiting on Meta', 'Pendientes de Meta') }}</span>
+                <span class="text-[12.5px] font-normal text-ink-700">{{ t('Waiting on Meta', 'Pendientes de Meta') }}</span>
                 <div v-for="tpl in inReview" :key="tpl.name + tpl.language" class="flex flex-wrap items-center gap-2 text-[13px]" :data-template-row="tpl.name">
-                  <span class="font-mono text-ink-900">{{ tpl.name }}</span>
+                  <span class="tabular-nums text-ink-900">{{ tpl.name }}</span>
                   <span class="text-ink-muted">· {{ tpl.language }}</span>
                   <UiPill :tone="tpl.status === 'REJECTED' || tpl.status === 'DISABLED' ? 'danger' : 'warning'" dot>{{ reviewLabel(tpl.status) }}</UiPill>
                   <span v-if="tpl.rejectedReason" class="text-[12px] text-ink-muted">{{ t(templateRejectionReason(tpl.rejectedReason).en, templateRejectionReason(tpl.rejectedReason).es) }}</span>
                   <!-- A rejection is fixed by changing it, not by starting again under a new name.
                   When it cannot be changed (Meta is still reviewing it), say why rather than only hide Edit. -->
                   <span v-if="editBlocker(tpl)" class="text-[12px] text-ink-muted" data-cy="whatsapp-template-edit-blocked">{{ t(editBlocker(tpl)!.en, editBlocker(tpl)!.es) }}</span>
-                  <button v-if="!editBlocker(tpl)" type="button" class="text-[12.5px] font-semibold text-brand hover:underline" :data-template-edit="tpl.name" data-cy="whatsapp-template-edit" @click="editingTemplate = tpl">
+                  <button v-if="!editBlocker(tpl)" type="button" class="text-[12.5px] font-normal text-brand hover:underline" :data-template-edit="tpl.name" data-cy="whatsapp-template-edit" @click="editingTemplate = tpl">
                     {{ t('Edit', 'Editar') }}
                   </button>
-                  <button v-if="tpl.id" type="button" class="text-[12.5px] font-semibold text-danger-text hover:underline" :data-template-delete="tpl.name" data-cy="whatsapp-template-delete" @click="askDelete(tpl)">
+                  <button v-if="tpl.id" type="button" class="text-[12.5px] font-normal text-danger-text hover:underline" :data-template-delete="tpl.name" data-cy="whatsapp-template-delete" @click="askDelete(tpl)">
                     {{ t('Delete', 'Eliminar') }}
                   </button>
                 </div>
@@ -565,14 +565,14 @@ async function save() {
               shows the five QuiroFlow sends itself, not the guides and offers
               the automations send. -->
               <details v-if="templates.length" class="group border-t border-line-row" data-cy="whatsapp-templates-all">
-                <summary class="flex min-h-[44px] cursor-pointer list-none items-center gap-2 px-[18px] text-[13px] font-semibold text-ink-700 hover:bg-surface-subtle">
+                <summary class="flex min-h-[44px] cursor-pointer list-none items-center gap-2 px-[18px] text-[13px] font-normal text-ink-700 hover:bg-surface-subtle">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="transition-transform group-open:rotate-90"><path d="M9 6l6 6-6 6" /></svg>
                   {{ t(`Approved templates (${templates.length}): edit or delete`, `Plantillas aprobadas (${templates.length}): editar o eliminar`) }}
                 </summary>
                 <ul class="flex flex-col pb-1">
                   <li v-for="tpl in templates" :key="tpl.name + tpl.language" class="flex flex-wrap items-start gap-x-3 gap-y-1 border-t border-line-row px-[18px] py-2.5 text-[13px]" :data-template-row="tpl.name">
                     <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span><span class="font-mono text-ink-900">{{ tpl.name }}</span> <span class="text-ink-muted">· {{ tpl.language }} · {{ tpl.category === 'MARKETING' ? t('Marketing', 'Marketing') : tpl.category === 'UTILITY' ? t('Service', 'Servicio') : tpl.category }}</span></span>
+                      <span><span class="tabular-nums text-ink-900">{{ tpl.name }}</span> <span class="text-ink-muted">· {{ tpl.language }} · {{ tpl.category === 'MARKETING' ? t('Marketing', 'Marketing') : tpl.category === 'UTILITY' ? t('Service', 'Servicio') : tpl.category }}</span></span>
                       <span class="line-clamp-2 text-[12.5px] leading-snug text-ink-500">“{{ tpl.bodyText }}”</span>
                       <span v-if="editBlocker(tpl)" class="text-[12px] text-ink-muted" data-cy="whatsapp-template-edit-blocked">{{ t(editBlocker(tpl)!.en, editBlocker(tpl)!.es) }}</span>
                     </div>
@@ -603,7 +603,7 @@ async function save() {
                   <strong>{{ t('It is still being sent from here. Choose another template there first:', 'Todavía se envía desde aquí. Elige otra plantilla ahí primero:') }}</strong>
                   <span v-for="u in deleteUses" :key="u.en">· {{ t(u.en, u.es) }}</span>
                 </div>
-                <p v-if="deleteError" class="text-[13px] font-semibold text-danger-text" data-cy="whatsapp-template-delete-error">{{ deleteError }}</p>
+                <p v-if="deleteError" class="text-[13px] font-normal text-danger-text" data-cy="whatsapp-template-delete-error">{{ deleteError }}</p>
               </UiConfirmDialog>
 
               <div v-for="u in USES" :key="u.key" :data-template-use="u.key" class="grid grid-cols-1 items-start gap-2 border-t border-line-row px-[18px] py-3 md:grid-cols-[1fr_1.15fr] md:gap-4">
@@ -628,10 +628,10 @@ async function save() {
                     <option v-for="tpl in templates" :key="tpl.name + tpl.language" :value="useKey(tpl.name, tpl.language)">{{ tpl.name }} · {{ tpl.language }} · {{ tpl.category }}</option>
                   </select>
                   <div v-else class="flex gap-2">
-                    <input :value="u.name.value" type="text" placeholder="template_name" autocapitalize="off" spellcheck="false" @input="typeTemplateName(u, $event)" :aria-label="t(`${u.title}: template name`, `${u.title}: nombre de la plantilla`)" data-cy="whatsapp-template-name" :class="[inputClass, 'min-w-0 flex-1 font-mono text-[13px]']" />
+                    <input :value="u.name.value" type="text" placeholder="template_name" autocapitalize="off" spellcheck="false" @input="typeTemplateName(u, $event)" :aria-label="t(`${u.title}: template name`, `${u.title}: nombre de la plantilla`)" data-cy="whatsapp-template-name" :class="[inputClass, 'min-w-0 flex-1 tabular-nums text-[13px]']" />
                     <input v-model="u.lang.value" type="text" placeholder="es" :aria-label="t(`${u.title}: language`, `${u.title}: idioma`)" :class="[inputClass, 'w-16 text-center']" />
                   </div>
-                  <p v-if="sentByWhatsApp[u.key] && !u.name.value.trim()" role="alert" class="text-[12.5px] font-semibold leading-snug text-warning-text" data-cy="whatsapp-use-needed">
+                  <p v-if="sentByWhatsApp[u.key] && !u.name.value.trim()" role="alert" class="text-[12.5px] font-normal leading-snug text-warning-text" data-cy="whatsapp-use-needed">
                     {{ t('Messages sends this by WhatsApp, so until a template is chosen here it is not sent by WhatsApp at all.', 'En Mensajes se envía por WhatsApp, así que hasta que elijas aquí una plantilla no se envía por WhatsApp.') }}
                   </p>
                   <p v-if="templateBody(u.name.value, u.lang.value)" class="line-clamp-2 text-[12.5px] leading-snug text-ink-500">“{{ templateBody(u.name.value, u.lang.value) }}”</p>
@@ -646,7 +646,7 @@ async function save() {
                     <!-- Made as separate templates per language: say which are the
                     same message, so each patient gets theirs. -->
                     <div v-if="otherLanguageTemplates(u).length" class="flex flex-col gap-1.5" data-cy="whatsapp-template-languages">
-                      <span class="text-[12.5px] font-semibold text-ink-700">{{ t('The same message in other languages', 'El mismo mensaje en otros idiomas') }}</span>
+                      <span class="text-[12.5px] font-normal text-ink-700">{{ t('The same message in other languages', 'El mismo mensaje en otros idiomas') }}</span>
                       <span class="text-[12px] leading-snug text-ink-muted">{{ t('A patient whose language this template is not in gets the one ticked for their language.', 'Un paciente cuyo idioma no tiene esta plantilla recibe la marcada para su idioma.') }}</span>
                       <label v-for="tpl in otherLanguageTemplates(u)" :key="tpl.name + tpl.language" class="flex items-center gap-2 text-[13px] text-ink-900">
                         <input
@@ -657,7 +657,7 @@ async function save() {
                           data-cy="whatsapp-template-language-link"
                           @change="toggleLink(u, tpl, ($event.target as HTMLInputElement).checked)"
                         />
-                        <span class="font-mono">{{ tpl.name }}</span>
+                        <span class="tabular-nums">{{ tpl.name }}</span>
                         <span class="text-ink-muted">· {{ tpl.language }}</span>
                       </label>
                       <SettingsWhatsAppTemplateFields
@@ -671,19 +671,19 @@ async function save() {
                       />
                     </div>
                   </template>
-                  <p v-if="chosenInReview(u)" class="text-[12.5px] font-semibold leading-snug text-warning-text" data-cy="whatsapp-use-in-review">
+                  <p v-if="chosenInReview(u)" class="text-[12.5px] font-normal leading-snug text-warning-text" data-cy="whatsapp-use-in-review">
                     {{ t(`This template is not approved at Meta right now (${reviewLabel(chosenInReview(u)!.status)}), so this message may not be sent until it is.`, `Esta plantilla no está aprobada en Meta ahora mismo (${reviewLabel(chosenInReview(u)!.status)}), así que puede que este mensaje no se envíe hasta que lo esté.`) }}
                   </p>
-                  <p v-if="invalidTemplateName(u)" class="text-[12.5px] font-semibold leading-snug text-danger-text" data-cy="whatsapp-use-invalid-name">
+                  <p v-if="invalidTemplateName(u)" class="text-[12.5px] font-normal leading-snug text-danger-text" data-cy="whatsapp-use-invalid-name">
                     {{ t('Meta only allows lowercase letters, numbers and _ in a template name (no accents or spaces), so this one can never be approved and this message will not be sent.', 'Meta solo admite minúsculas, números y _ en el nombre de una plantilla (sin tildes ni espacios), así que esta nunca se podrá aprobar y este mensaje no se enviará.') }}
                   </p>
-                  <p v-else-if="chosenMissingAtMeta(u)" class="text-[12.5px] font-semibold leading-snug text-danger-text" data-cy="whatsapp-use-missing-at-meta">
+                  <p v-else-if="chosenMissingAtMeta(u)" class="text-[12.5px] font-normal leading-snug text-danger-text" data-cy="whatsapp-use-missing-at-meta">
                     {{ t(`Meta has no template called “${u.name.value.trim()}” in “${u.lang.value}”, so this message is not being sent. Choose an approved one, or create it with this name and wait for Meta to approve it.`, `Meta no tiene ninguna plantilla «${u.name.value.trim()}» en «${u.lang.value}», así que este mensaje no se está enviando. Elige una aprobada, o créala con este nombre y espera a que Meta la apruebe.`) }}
                   </p>
-                  <button v-if="editableChoice(u)" type="button" class="self-start text-[12.5px] font-semibold text-brand hover:underline" data-cy="whatsapp-use-edit" @click="editingTemplate = editableChoice(u)">
+                  <button v-if="editableChoice(u)" type="button" class="self-start text-[12.5px] font-normal text-brand hover:underline" data-cy="whatsapp-use-edit" @click="editingTemplate = editableChoice(u)">
                     {{ t('Edit this template', 'Editar esta plantilla') }}
                   </button>
-                  <p v-if="lacksDocumentHeader(u)" class="text-[12.5px] font-semibold leading-snug text-warning-text" data-cy="whatsapp-invoice-template-no-document">
+                  <p v-if="lacksDocumentHeader(u)" class="text-[12.5px] font-normal leading-snug text-warning-text" data-cy="whatsapp-invoice-template-no-document">
                     {{ t('This template has no document header, so the PDF cannot be attached. Choose one whose header is a document.', 'Esta plantilla no tiene cabecera de documento, así que no se puede adjuntar el PDF. Elige una cuya cabecera sea un documento.') }}
                   </p>
                 </div>
@@ -694,7 +694,7 @@ async function save() {
                  already runs (it has an app secret stored), or there is no Connect button. -->
             <section v-if="showManual" class="overflow-hidden rounded-card border border-line bg-surface">
               <details :open="manualOpen" class="group" data-cy="whatsapp-manual">
-                <summary class="flex min-h-[52px] cursor-pointer list-none items-center gap-2 px-[18px] text-[14px] font-semibold text-ink-500 hover:bg-surface-subtle">
+                <summary class="flex min-h-[52px] cursor-pointer list-none items-center gap-2 px-[18px] text-[14px] font-normal text-ink-500 hover:bg-surface-subtle">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="transition-transform group-open:rotate-90"><path d="M9 6l6 6-6 6" /></svg>
                   {{ t('Your own Meta app, set up by hand', 'Tu propia app de Meta, configurada a mano') }}
                 </summary>
@@ -702,23 +702,23 @@ async function save() {
                   {{ t('A Phone Number ID, a WhatsApp Business Account ID and a permanent access token from your Meta app, plus at least one approved message template.', 'Un ID de número de teléfono, un ID de cuenta de WhatsApp Business y un token de acceso permanente de tu app de Meta, además de al menos una plantilla aprobada.') }}
                 </p>
                 <div class="flex flex-wrap items-center gap-4 border-t border-line-row px-[18px] py-3">
-                  <label for="wa-phone" class="min-w-[220px] flex-1 text-[14.5px] font-bold text-ink-900">{{ t('Phone Number ID', 'ID del número de teléfono') }}</label>
-                  <input id="wa-phone" v-model="phoneNumberId" type="text" :class="[inputClass, 'w-full font-mono text-[13px] sm:w-[300px]']" />
+                  <label for="wa-phone" class="min-w-[220px] flex-1 text-[14.5px] font-semibold text-ink-900">{{ t('Phone Number ID', 'ID del número de teléfono') }}</label>
+                  <input id="wa-phone" v-model="phoneNumberId" type="text" :class="[inputClass, 'w-full tabular-nums text-[13px] sm:w-[300px]']" />
                 </div>
                 <div class="flex flex-wrap items-center gap-4 border-t border-line-row px-[18px] py-3">
-                  <label for="wa-waba" class="min-w-[220px] flex-1 text-[14.5px] font-bold text-ink-900">{{ t('WhatsApp Business Account ID', 'ID de la cuenta de WhatsApp Business') }}</label>
-                  <input id="wa-waba" v-model="businessAccountId" type="text" :class="[inputClass, 'w-full font-mono text-[13px] sm:w-[300px]']" />
+                  <label for="wa-waba" class="min-w-[220px] flex-1 text-[14.5px] font-semibold text-ink-900">{{ t('WhatsApp Business Account ID', 'ID de la cuenta de WhatsApp Business') }}</label>
+                  <input id="wa-waba" v-model="businessAccountId" type="text" :class="[inputClass, 'w-full tabular-nums text-[13px] sm:w-[300px]']" />
                 </div>
                 <div class="flex flex-wrap items-center gap-4 border-t border-line-row px-[18px] py-3">
                   <div class="flex min-w-[220px] flex-1 flex-col gap-0.5">
-                    <label for="wa-token" class="text-[14.5px] font-bold text-ink-900">{{ t('Access token', 'Token de acceso') }}</label>
+                    <label for="wa-token" class="text-[14.5px] font-semibold text-ink-900">{{ t('Access token', 'Token de acceso') }}</label>
                     <span class="text-[13px] text-ink-500">{{ t('From your Meta Business account.', 'De tu cuenta de Meta Business.') }}</span>
                   </div>
                   <input id="wa-token" v-model="accessToken" type="password" autocomplete="off" :placeholder="hasStoredToken ? '••••••••••••••••••••' : ''" :class="[inputClass, 'w-full sm:w-[300px]']" />
                 </div>
                 <div class="flex flex-wrap items-center gap-4 border-t border-line-row px-[18px] py-3">
                   <div class="flex min-w-[220px] flex-1 flex-col gap-0.5">
-                    <label for="wa-secret" class="text-[14.5px] font-bold text-ink-900">{{ t('Meta App Secret', 'Secreto de la app de Meta') }}</label>
+                    <label for="wa-secret" class="text-[14.5px] font-semibold text-ink-900">{{ t('Meta App Secret', 'Secreto de la app de Meta') }}</label>
                     <span class="text-[13px] leading-snug text-ink-500">{{ t('Meta App dashboard → Settings → Basic → App Secret. Needed so incoming webhooks can be verified as genuinely from Meta; without it, replies and delivery status are ignored.', 'Panel de la app de Meta → Configuración → Básica → Secreto de la app. Necesario para verificar que los webhooks vienen de Meta; sin él, se ignoran las respuestas y el estado de entrega.') }}</span>
                   </div>
                   <div class="flex w-full items-center gap-2 sm:w-[300px]">
@@ -730,7 +730,7 @@ async function save() {
                 <!-- The webhook the clinic's own app posts to. The platform app's is
                      QuiroFlow's to set, so a clinic that connected with the button never sees this. -->
                 <div class="border-t border-line-row px-[18px] py-3" data-cy="whatsapp-webhook">
-                  <span class="text-[14.5px] font-bold text-ink-900">{{ t('Webhook', 'Webhook') }}</span>
+                  <span class="text-[14.5px] font-semibold text-ink-900">{{ t('Webhook', 'Webhook') }}</span>
                   <p class="mt-0.5 text-[13px] leading-snug text-ink-500">
                     {{ t('In your Meta app, under WhatsApp → Configuration, point the webhook here and subscribe it to messages. Replies and delivery status only arrive with the App Secret above stored.', 'En tu app de Meta, en WhatsApp → Configuración, apunta el webhook aquí y suscríbelo a messages. Las respuestas y el estado de entrega solo llegan con el secreto de la app de arriba guardado.') }}
                   </p>

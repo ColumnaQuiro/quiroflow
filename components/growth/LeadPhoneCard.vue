@@ -14,8 +14,8 @@ const t = useT()
   <div class="flex flex-col rounded-card border border-line bg-surface shadow-card" data-test="lead-phone-card">
     <button type="button" class="flex flex-col gap-2 rounded-t-card px-3.5 pb-2.5 pt-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand" @click="$emit('open')">
       <span class="flex items-start justify-between gap-2">
-        <span class="min-w-0 break-words text-[15px] font-semibold leading-tight tracking-tightTitle text-ink-900">{{ lead.name }}</span>
-        <span class="shrink-0 rounded-ctlSm border border-chip-border px-1 py-px font-mono text-[11px] font-medium text-ink-muted">{{ lead.channel }}</span>
+        <span class="min-w-0 break-words text-[15px] font-normal leading-tight tracking-tightTitle text-ink-900">{{ lead.name }}</span>
+        <span class="shrink-0 rounded-ctlSm border border-chip-border px-1 py-px tabular-nums text-[11px] font-normal text-ink-muted">{{ lead.channel }}</span>
       </span>
       <span class="flex flex-wrap gap-1.5">
         <UiPill>{{ lead.source }}</UiPill>
@@ -24,10 +24,10 @@ const t = useT()
       <span v-if="lead.appointment" class="rounded-ctlSm border border-success-border bg-success-bg px-2 py-1 text-[12px] leading-[1.3] text-success-text">{{ lead.appointment }}</span>
     </button>
     <div class="flex h-11 items-center justify-between gap-2 border-t border-line-divider pl-3.5 pr-1">
-      <span class="min-w-0 truncate text-[12px] text-ink-faint">{{ lead.timeInStage }} · <span class="font-mono">{{ lead.value }}</span></span>
+      <span class="min-w-0 truncate text-[12px] text-ink-faint">{{ lead.timeInStage }} · <span class="tabular-nums">{{ lead.value }}</span></span>
       <button
         type="button"
-        class="flex h-11 shrink-0 items-center gap-1.5 rounded-ctl px-2.5 text-[12.5px] font-semibold text-brand-text hover:bg-brand-tint"
+        class="flex h-11 shrink-0 items-center gap-1.5 rounded-ctl px-2.5 text-[12.5px] font-normal text-brand-text hover:bg-brand-tint"
         data-test="lead-move"
         :aria-label="t(`Move ${lead.name} to another stage`, `Mover a ${lead.name} de etapa`)"
         @click="$emit('move')"

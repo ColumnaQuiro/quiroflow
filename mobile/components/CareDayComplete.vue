@@ -15,15 +15,15 @@ const t = useT()
         <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M5 12l5 5L20 7" /></svg>
       </span>
       <div>
-        <p class="text-[22px] font-bold text-ink-900">{{ t('Day complete', 'Día completo') }}</p>
+        <p class="text-[22px] font-semibold text-ink-900">{{ t('Day complete', 'Día completo') }}</p>
         <p class="mt-1 text-[15px] text-ink-700">{{ t("Today's exercises and habits, done.", 'Ejercicios y hábitos de hoy, hechos.') }}</p>
       </div>
       <div class="grid w-full grid-cols-2 gap-2.5">
-        <div class="rounded-card border border-line p-3"><p class="font-mono text-[20px] text-ink-900">{{ streak }}</p><p class="text-[12.5px] text-ink-muted">{{ t('days in a row', 'días seguidos') }}</p></div>
-        <div class="rounded-card border border-line p-3"><p class="font-mono text-[20px] text-ink-900">{{ weekDone }}/7</p><p class="text-[12.5px] text-ink-muted">{{ t('this week', 'esta semana') }}</p></div>
+        <div class="rounded-card border border-line p-3"><p class="tabular-nums text-[20px] text-ink-900">{{ streak }}</p><p class="text-[12.5px] text-ink-muted">{{ t('days in a row', 'días seguidos') }}</p></div>
+        <div class="rounded-card border border-line p-3"><p class="tabular-nums text-[20px] text-ink-900">{{ weekDone }}/7</p><p class="text-[12.5px] text-ink-muted">{{ t('this week', 'esta semana') }}</p></div>
       </div>
       <p class="text-[12.5px] text-ink-muted">{{ t('Your practitioner will see it at your next visit.', 'Tu profesional lo verá en tu próxima visita.') }}</p>
-      <button type="button" class="h-12 w-full rounded-card bg-brand text-[15px] font-bold text-white" data-cy="care-day-complete-close" @click="emit('close')">{{ t('Carry on', 'Seguir') }}</button>
+      <button type="button" class="h-12 w-full rounded-card bg-brand text-[15px] font-semibold text-white" data-cy="care-day-complete-close" @click="emit('close')">{{ t('Carry on', 'Seguir') }}</button>
     </div>
   </div>
 </template>

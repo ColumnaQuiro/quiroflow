@@ -125,23 +125,23 @@ const pdfRoot = ref<HTMLElement | null>(null)
 
       <div class="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-5">
         <ReportsStat :label="t('Visits tracked', 'Visitas registradas')" :loading="loading">
-          <p class="mt-1.5 font-mono text-[23px] font-semibold text-ink-900" data-cy="flow-tracked">{{ report.tracked }}</p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="flow-tracked">{{ report.tracked }}</p>
           <p class="text-[12px] text-ink-faint2">{{ coverage === null ? '' : t(`${pct(coverage)} of completed visits`, `${pct(coverage)} de las visitas completadas`) }}</p>
         </ReportsStat>
         <ReportsStat :label="t('Average wait', 'Espera media')" :loading="loading">
-          <p class="mt-1.5 font-mono text-[23px] font-semibold text-ink-900" data-cy="flow-wait">{{ formatFlowMinutes(report.stages.wait.average) }}</p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="flow-wait">{{ formatFlowMinutes(report.stages.wait.average) }}</p>
           <p class="text-[12px] text-ink-faint2">{{ t(`median ${formatFlowMinutes(report.stages.wait.median)}`, `mediana ${formatFlowMinutes(report.stages.wait.median)}`) }}</p>
         </ReportsStat>
         <ReportsStat :label="t('Seen on time', 'Atendidos a su hora')" :loading="loading">
-          <p class="mt-1.5 font-mono text-[23px] font-semibold text-ink-900" data-cy="flow-on-time">{{ pct(report.onTime) }}</p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="flow-on-time">{{ pct(report.onTime) }}</p>
           <p class="text-[12px] text-ink-faint2">{{ t('within 5 min of the booked time', 'menos de 5 min tras la hora de la cita') }}</p>
         </ReportsStat>
         <ReportsStat :label="t('Average session', 'Consulta media')" :loading="loading">
-          <p class="mt-1.5 font-mono text-[23px] font-semibold text-ink-900" data-cy="flow-session">{{ formatFlowMinutes(report.stages.session.average) }}</p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="flow-session">{{ formatFlowMinutes(report.stages.session.average) }}</p>
           <p class="text-[12px] text-ink-faint2">{{ t(`median ${formatFlowMinutes(report.stages.session.median)}`, `mediana ${formatFlowMinutes(report.stages.session.median)}`) }}</p>
         </ReportsStat>
         <ReportsStat :label="t('Patients arrive', 'Los pacientes llegan')" :loading="loading">
-          <p class="mt-1.5 font-mono text-[23px] font-semibold text-ink-900" data-cy="flow-arrival">{{ arrivalLabel }}</p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="flow-arrival">{{ arrivalLabel }}</p>
           <p class="text-[12px] text-ink-faint2">{{ t('median, against the booked time', 'mediana, respecto a la hora de la cita') }}</p>
         </ReportsStat>
       </div>
@@ -159,8 +159,8 @@ const pdfRoot = ref<HTMLElement | null>(null)
               :data-cy="`flow-stage-${s.key}`"
               @click="stage = s.key"
             >
-              <p class="text-[12.5px] font-semibold text-ink-800">{{ s.title }}</p>
-              <p class="mt-1 font-mono text-[20px] font-semibold text-ink-900">{{ formatFlowMinutes(report.stages[s.key].average) }}</p>
+              <p class="text-[12.5px] font-normal text-ink-800">{{ s.title }}</p>
+              <p class="mt-1 tabular-nums text-[20px] font-semibold text-ink-900">{{ formatFlowMinutes(report.stages[s.key].average) }}</p>
               <p class="mt-0.5 text-[11.5px] text-ink-muted">{{ s.hint }}</p>
               <p class="mt-1 text-[11px] text-ink-faint2">{{ t(`${report.stages[s.key].count} visits`, `${report.stages[s.key].count} visitas`) }}</p>
             </button>
@@ -172,7 +172,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
             <div v-for="(b, i) in FLOW_BUCKETS" :key="b.key" class="flex items-center gap-3 text-[12.5px]">
               <span class="w-[4.5rem] shrink-0 whitespace-nowrap text-ink-muted">{{ b.key }} min</span>
               <div class="h-2 flex-1 overflow-hidden rounded-pill bg-chip-bg"><div class="h-full rounded-pill bg-brand" :style="{ width: `${Math.round(report.stages[stage].buckets[i] * 100)}%` }" /></div>
-              <span class="w-10 shrink-0 text-right font-mono text-ink-700">{{ pct(report.stages[stage].count ? report.stages[stage].buckets[i] : null) }}</span>
+              <span class="w-10 shrink-0 text-right tabular-nums text-ink-700">{{ pct(report.stages[stage].count ? report.stages[stage].buckets[i] : null) }}</span>
             </div>
           </div>
         </ReportsModule>
@@ -181,7 +181,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
       <ReportsModule v-if="!reportsPractitionerId" class="mt-4" :title="t('By practitioner', 'Por profesional')" :loading="loading" skeleton="list">
         <div class="mt-2 overflow-x-auto">
           <table class="w-full min-w-[520px] text-[13px]" data-cy="flow-by-practitioner">
-            <thead class="text-left text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted2">
+            <thead class="text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">
               <tr>
                 <th class="py-2 pr-3">{{ t('Practitioner', 'Profesional') }}</th>
                 <th class="py-2 pr-3 text-right">{{ t('Visits', 'Visitas') }}</th>
@@ -194,10 +194,10 @@ const pdfRoot = ref<HTMLElement | null>(null)
               <tr v-if="!report.byPractitioner.length"><td colspan="5" class="py-4 text-center text-ink-faint">{{ t('Nothing tracked yet.', 'Aún no hay nada registrado.') }}</td></tr>
               <tr v-for="p in report.byPractitioner" :key="p.practitionerId ?? 'none'">
                 <td class="py-2 pr-3 text-ink-900">{{ practitionerName(p.practitionerId) }}</td>
-                <td class="py-2 pr-3 text-right font-mono text-ink-700">{{ p.visits }}</td>
-                <td class="py-2 pr-3 text-right font-mono text-ink-700">{{ formatFlowMinutes(p.wait) }}</td>
-                <td class="py-2 pr-3 text-right font-mono text-ink-700">{{ formatFlowMinutes(p.delay) }}</td>
-                <td class="py-2 text-right font-mono text-ink-700">{{ formatFlowMinutes(p.session) }}</td>
+                <td class="py-2 pr-3 text-right tabular-nums text-ink-700">{{ p.visits }}</td>
+                <td class="py-2 pr-3 text-right tabular-nums text-ink-700">{{ formatFlowMinutes(p.wait) }}</td>
+                <td class="py-2 pr-3 text-right tabular-nums text-ink-700">{{ formatFlowMinutes(p.delay) }}</td>
+                <td class="py-2 text-right tabular-nums text-ink-700">{{ formatFlowMinutes(p.session) }}</td>
               </tr>
             </tbody>
           </table>

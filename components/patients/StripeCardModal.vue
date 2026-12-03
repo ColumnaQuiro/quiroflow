@@ -75,7 +75,7 @@ async function submit() {
         <p v-if="error" class="mt-3 text-sm text-danger-text">{{ error }}</p>
         <div class="mt-4 flex justify-end gap-2">
           <button type="button" class="rounded-ctl border border-line-control px-4 py-2 text-sm text-ink-700 hover:bg-surface-subtle" @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</button>
-          <button type="submit" :disabled="submitting" class="rounded-ctl bg-brand px-4 py-2 text-sm font-medium text-brand-on hover:bg-brand-hover disabled:opacity-50">
+          <button type="submit" :disabled="submitting" class="rounded-ctl bg-brand px-4 py-2 text-sm font-normal text-brand-on hover:bg-brand-hover disabled:opacity-50">
             {{ submitting ? t('Saving…', 'Guardando…') : t('Save card', 'Guardar tarjeta') }}
           </button>
         </div>

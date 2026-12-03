@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { normalizeSearchTerm, sanitizeSearchToken } from '~/utils/searchText'
+import { sanitizeSearchToken, searchNameFilter } from '~/utils/searchText'
 
 // One class on the Calendar (class_sessions): who has a place, and their
 // attendance in one tap. Design: ClassesCalendar on the QuiroFlow canvas.
@@ -113,7 +113,7 @@ watch(query, (q) => {
     return
   }
   debounce = setTimeout(async () => {
-    const { data } = await supabase.from('patients').select('id, first_name, last_name').ilike('search_name', `%${normalizeSearchTerm(term)}%`).order('first_name').limit(8)
+    const { data } = await supabase.from('patients').select('id, first_name, last_name').or(searchNameFilter(term)).order('first_name').limit(8)
     if (mine === token) results.value = data ?? []
   }, 250)
 })

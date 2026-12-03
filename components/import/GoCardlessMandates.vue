@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { searchNameFilter } from '~/utils/searchText'
 // Settings > Import > Direct debits (GoCardless): the mandates already in the
 // clinic's GoCardless account -- signed through PracticeHub, usually -- paired
 // with their patients here, so QuiroFlow can collect on them and nobody signs
@@ -179,7 +180,9 @@ async function findPatients(value: string): Promise<PatientResult[]> {
   const words = value.replace(/[,()%*.]/g, ' ').trim().split(/\s+/).filter(Boolean)
   if (words.join('').length < 2) return []
   let query = supabase.from('patients').select('id, first_name, last_name, email').eq('account_id', store.accountId!)
-  for (const w of words) query = query.or(`first_name.ilike.%${w}%,last_name.ilike.%${w}%,email.ilike.%${w}%`)
+  // search_name folds accents (the provider's "Jose" is our "José") and
+  // carries the preferred name; the email is matched as typed.
+  for (const w of words) query = query.or(`${searchNameFilter(w)},email.ilike.%${w}%`)
   const { data } = await query.order('first_name').limit(8)
   return data ?? []
 }

@@ -2851,6 +2851,7 @@
   "Back to mine": "Zurück zu meinem",
   "Back to my account": "Zurück zu meinem Konto",
   "Back to patients": "Zurück zu Patienten",
+  "Back to the calendar": "Zurück zum Kalender",
   "Back to roles": "Zurück zu den Rollen",
   "Back to sign in": "Zurück zur Anmeldung",
   "Back to stock (units)": "Zurück in den Bestand (Stück)",
@@ -12251,6 +12252,12 @@
   "Clock: not confirmed · Globe: booked online · Arrows: wants to move. Red is only ever money.": "Uhr: unbestätigt · Globus: online gebucht · Pfeile: möchte verschieben. Rot ist immer nur Geld.",
   "Visits not confirmed": "Unbestätigte Termine",
   "Also a check on confirmed visits": "Auch ein ✓ bei bestätigten",
+  "The appointment was not deleted.": "Der Termin wurde nicht gelöscht.",
+  "Where the visit stands": "Wo der Termin steht",
+  "History of the appointment": "Verlauf des Termins",
+  "History of the appointment · who and when": "Verlauf des Termins · wer und wann",
+  "Back to the quick charge": "Zurück zur schnellen Abrechnung",
+  "No time ticked: tick one to book it.": "Keine Uhrzeit gewählt: wähle eine, um sie zu buchen.",
   "Could not write it off": "Konnte nicht abgeschrieben werden",
   "The write-off was recorded, but the charge could not be marked as paid.": "Die Abschreibung wurde erfasst, aber die Forderung konnte nicht als bezahlt markiert werden."
  }

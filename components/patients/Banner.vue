@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { distinctPreferredName } from '~/utils/searchText'
 import { patientAge } from '~/utils/patientAge'
 import { formatPhoneDisplay } from '~/utils/phone'
 import { clinicDateOf, DEFAULT_CLINIC_TIMEZONE } from '~/utils/clinicClock'
@@ -38,6 +39,8 @@ const props = defineProps<{
   primaryNumber: Tables<'patient_contact_numbers'> | null
   /** For a minor: whoever messages actually go to. Null otherwise. */
   tutor: { id: string; first_name: string; last_name: string | null } | null
+  /** Where the back arrow goes: the calendar day or patient list the record was opened from. */
+  backTo?: string
 }>()
 
 defineEmits<{ message: []; sendApp: []; cancelFuture: []; book: []; charge: []; archive: []; merge: []; remove: []; exportData: []; photoUpdated: [] }>()
@@ -51,6 +54,7 @@ const messageable = computed(() => props.canMessage ?? props.canContact)
 const pregnancy = computed(() => (props.patient.pregnancy_due_date ? pregnancyProgress(props.patient.pregnancy_due_date, clinicDateOf(new Date(), DEFAULT_CLINIC_TIMEZONE)) : null))
 
 const fullName = computed(() => [props.patient.first_name, props.patient.last_name].filter(Boolean).join(' '))
+const preferredName = computed(() => distinctPreferredName(props.patient.first_name, props.patient.last_name, props.patient.preferred_name))
 const initials = computed(() =>
   [props.patient.first_name?.[0], props.patient.last_name?.[0]].filter(Boolean).join('').toUpperCase() || '?',
 )
@@ -118,8 +122,9 @@ const telHref = computed(() => (phone.value ? `tel:${phone.value.replace(/[^\d+]
   <div class="rounded-card border border-line bg-surface px-4 py-3.5 shadow-card lg:px-[18px]">
     <div class="flex items-start gap-3 lg:items-center lg:gap-3.5">
       <NuxtLink
-        to="/patients"
-        :aria-label="t('Back to patients', 'Volver a pacientes')"
+        :to="backTo ?? '/patients'"
+        :aria-label="backTo?.startsWith('/calendar') ? t('Back to the calendar', 'Volver a la agenda') : t('Back to patients', 'Volver a pacientes')"
+        data-cy="patient-back"
         class="hidden h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justify-center rounded-ctl border border-line-control text-ink-muted outline-none hover:text-ink-700 focus-visible:shadow-focus lg:flex"
       >
         <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="h-3.5 w-3.5">
@@ -145,6 +150,11 @@ const telHref = computed(() => (phone.value ? `tel:${phone.value.replace(/[^\d+]
                tells two patients apart. min-w-0 and max-w-full keep a long
                one inside the card instead of pushing the row off a phone. -->
           <h1 class="min-w-0 max-w-full text-[17px] font-semibold tracking-tightTitle text-ink-900 [overflow-wrap:anywhere] lg:text-[19px]">{{ fullName || t('Unnamed patient', 'Paciente sin nombre') }}</h1>
+          <!-- What the clinic calls them, imported from PracticeHub's
+               "Preferred name" or typed in Details. It was stored and then
+               shown nowhere but that dialog. Not when it is only the first
+               name again (distinctPreferredName). -->
+          <span v-if="preferredName" class="text-[14px] text-ink-muted" data-cy="banner-preferred-name">“{{ preferredName }}”</span>
           <!-- Pills are alerts, not readouts: each one is something a
                receptionist has to act differently because of. -->
           <UiPill v-if="isVip" tone="brand">{{ t('VIP', 'VIP') }}</UiPill>

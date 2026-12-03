@@ -20,10 +20,12 @@ function tomorrowAt(h: number) {
   d.setHours(h, 0, 0, 0)
   return d.toISOString()
 }
+// By ?open=, as a push notification does: the list opens on "Needs reply",
+// and a thread whose last message is ours -- every one here -- is folded out
+// of it.
 function openThread(key: string) {
-  cy.visit('/inbox')
-  cy.get('[data-cy=inbox-list]').should('have.attr', 'data-ready', 'true')
-  cy.get(`[data-cy=inbox-row][data-key="${key}"]`).click()
+  cy.visit(`/inbox?open=${encodeURIComponent(key)}`)
+  cy.get('[data-cy=thread-name]').should('be.visible')
 }
 
 describe('WhatsApp not reaching a patient', () => {
@@ -90,7 +92,6 @@ describe('WhatsApp not reaching a patient', () => {
         // speak of, so a missing tick proves nothing: no warning.
         cy.login(account.email, account.password)
         openThread(p.id)
-        cy.get('[data-cy=thread-composer], [data-cy=thread-name]').should('exist')
         cy.get('[data-cy=thread-whatsapp-unreachable]').should('not.exist')
 
         // Now the clinic's other phone messages are delivered as a rule:

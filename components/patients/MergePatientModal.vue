@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { sanitizeSearchToken, searchNameFilter } from '~/utils/searchText'
 import { formatEur } from '~/utils/billing'
 import type { Tables } from '~/types/database.types'
 
@@ -94,7 +95,9 @@ async function runSearch() {
     .select('id, first_name, last_name, email, date_of_birth, external_reference, created_at')
     .eq('account_id', store.accountId!)
     .neq('id', props.patient.id)
-    .or(`first_name.ilike.%${term}%,last_name.ilike.%${term}%,email.ilike.%${term}%,external_reference.ilike.%${term}%`)
+    // Name words accent-folded against search_name (which carries the
+    // preferred name too); email and patient number as typed.
+    .or(`${searchNameFilter(term)},email.ilike.%${sanitizeSearchToken(term)}%,external_reference.ilike.%${sanitizeSearchToken(term)}%`)
     .order('first_name')
     .limit(20)
   // A slow response for an earlier term must not overwrite a newer one.

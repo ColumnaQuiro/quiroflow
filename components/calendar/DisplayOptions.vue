@@ -10,19 +10,26 @@ import { STAGE_TONE, STAGE_TONE_CLASS } from '~/composables/useAppointmentStage'
 
 export type DisplayKey = 'privacyMode' | 'showAvailability' | 'showCancelled' | 'hideNoShows' | 'hideRescheduled' | 'hideDeleted' | 'openHoursOnly'
 
-defineProps<{
+const props = defineProps<{
   settings: Record<DisplayKey, boolean>
   toggles: { key: DisplayKey; label: string }[]
   /** Side by side or one under the other; null where it does not apply (month). */
   stackMode: 'columns' | 'rows' | null
+  /** How this person draws a visit not firm yet (utils/calendarView): the key says the same. */
+  statusLook?: 'icon' | 'dashed'
 }>()
 const emit = defineEmits<{ toggle: [key: DisplayKey]; 'update:stackMode': [mode: 'columns' | 'rows'] }>()
 const t = useT()
 const { stageLabel } = useStageLabels()
 
 const STAGE_KEY: AppointmentStage[] = ['pending', 'online', 'resched', 'confirmed', 'arrived', 'withp', 'checkout', 'completed', 'noshow']
+const UNFIRM: AppointmentStage[] = ['pending', 'online', 'resched']
+// In the icon look a visit not firm yet keeps its colour and the badge says it.
+const badgeFor = (stage: AppointmentStage) => (props.statusLook !== 'dashed' && (UNFIRM.includes(stage) || stage === 'confirmed') ? (stage as 'pending' | 'online' | 'resched' | 'confirmed') : null)
 const swatch = (stage: AppointmentStage) =>
-  ['pending', 'online'].includes(stage)
+  props.statusLook !== 'dashed' && UNFIRM.includes(stage)
+    ? 'border border-line-control bg-brand-tint'
+    : ['pending', 'online'].includes(stage)
     ? 'border-[1.5px] border-dashed border-ink-faint'
     : stage === 'resched'
       ? 'border-[1.5px] border-dashed border-warning-accent bg-warning-bg'
@@ -82,11 +89,12 @@ const modes = computed(() => [
     <div class="-mx-3.5 my-3 h-px bg-line-divider" />
 
     <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('Key', 'Leyenda') }}</p>
-    <p class="mt-1 text-[11.5px] leading-snug text-ink-muted">{{ t('Dashed border: not confirmed yet. Red: money owed.', 'Borde discontinuo: sin confirmar. Rojo: dinero pendiente.') }}</p>
+    <p class="mt-1 text-[11.5px] leading-snug text-ink-muted">{{ statusLook === 'dashed' ? t('Dashed border: not confirmed yet. Red: money owed.', 'Borde discontinuo: sin confirmar. Rojo: dinero pendiente.') : t('Amber icon: not firm yet. Red: money owed.', 'Icono ámbar: aún no está firme. Rojo: dinero pendiente.') }}</p>
     <div class="mt-2 space-y-1.5">
       <div v-for="stage in STAGE_KEY" :key="stage" class="flex items-center gap-2 text-ink-600">
         <span class="h-3 w-4 shrink-0 rounded-[3px]" :class="swatch(stage)" aria-hidden="true" />
-        <span class="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[11px] font-normal" :class="STAGE_TONE_CLASS[STAGE_TONE[stage]]">
+        <CalendarStatusBadge v-if="badgeFor(stage)" :kind="badgeFor(stage)!" :size="14" :label="stageLabel(stage)" :title="stageLabel(stage)" />
+        <span v-else class="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[11px] font-normal" :class="STAGE_TONE_CLASS[STAGE_TONE[stage]]">
           <CalendarStageIcon :stage="stage" />{{ stageLabel(stage) }}
         </span>
       </div>

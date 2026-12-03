@@ -1,5 +1,11 @@
 {
  "p": {
+  "{0} shared bonos": "{0} geteilte Pakete",
+  "Shared bono · {0} left": "Geteiltes Paket · {0} übrig",
+  "{0} shared by {1} · {2} of {3} left": "{0} von {1} · {2} von {3} übrig",
+  "{0} · {1} of {2} left": "{0} · {1} von {2} übrig",
+  "{0} shared": "{0} geteilt",
+  "Shared · {0} left": "Geteilt · {0} übrig",
   "{0} visits charged and not paid yet (do not stop the close):": "{0} Termine abgerechnet und noch nicht bezahlt (verhindern den Abschluss nicht):",
   "{0} visits of today are still unprocessed:": "{0} Termine von heute sind noch nicht verbucht:",
   "Close Shift · {0} left": "Schicht schließen · noch {0}",
@@ -1839,6 +1845,11 @@
   "It shows what each person earns or costs.": "Er zeigt, was jede Person verdient oder kostet.",
   "Your role only shows your own figures (“Only their own figures”), and this report is about the whole clinic.": "Ihre Rolle zeigt nur Ihre eigenen Zahlen („Nur eigene Zahlen“), und dieser Bericht betrifft die ganze Praxis.",
   "Your role only shows your own figures (“Only their own figures”), and you have no visits of your own as a practitioner.": "Ihre Rolle zeigt nur Ihre eigenen Zahlen („Nur eigene Zahlen“), und Sie haben keine eigenen Termine als Behandler.",
+  "Shared bono · 1 left": "Geteiltes Paket · 1 übrig",
+  "Shared bonos": "Geteilte Pakete",
+  "Shared with this patient": "Mit diesem Patienten geteilt",
+  "See in Money": "In Geld ansehen",
+  "Shared · 1 left": "Geteilt · 1 übrig",
   "1 visit charged and not paid yet (does not stop the close):": "1 Termin abgerechnet und noch nicht bezahlt (verhindert den Abschluss nicht):",
   "Type the cash you counted first.": "Geben Sie zuerst das gezählte Bargeld ein.",
   "1 visit of today is still unprocessed:": "1 Termin von heute ist noch nicht verbucht:",
@@ -2845,6 +2856,7 @@
   "Back to mine": "Zurück zu meinem",
   "Back to my account": "Zurück zu meinem Konto",
   "Back to patients": "Zurück zu Patienten",
+  "Back to the calendar": "Zurück zum Kalender",
   "Back to roles": "Zurück zu den Rollen",
   "Back to sign in": "Zurück zur Anmeldung",
   "Back to stock (units)": "Zurück in den Bestand (Stück)",
@@ -12237,6 +12249,19 @@
   "Change date": "Datum ändern",
   "The date was not changed": "Das Datum wurde nicht geändert",
   "More to create": "Weiteres erstellen",
-  "New…": "Neu…"
+  "New…": "Neu…",
+  "Amber icon: not firm yet. Red: money owed.": "Bernsteinfarbenes Symbol: noch nicht fest. Rot: offener Betrag.",
+  "Dashed border": "Gestrichelter Rand",
+  "Every visit keeps its type’s colour; an icon says whether it is unconfirmed, booked online or wants to move.": "Jeder Termin behält die Farbe seiner Art; ein Symbol zeigt, ob er unbestätigt ist, online gebucht wurde oder verschoben werden soll.",
+  "Unconfirmed visits are white with a dashed border in their type’s colour; wanting to move, amber.": "Unbestätigte Termine sind weiß mit gestricheltem Rand in der Farbe ihrer Art; die verschoben werden wollen, bernsteinfarben.",
+  "Clock: not confirmed · Globe: booked online · Arrows: wants to move. Red is only ever money.": "Uhr: unbestätigt · Globus: online gebucht · Pfeile: möchte verschieben. Rot ist immer nur Geld.",
+  "Visits not confirmed": "Unbestätigte Termine",
+  "Also a check on confirmed visits": "Auch ein ✓ bei bestätigten",
+  "The appointment was not deleted.": "Der Termin wurde nicht gelöscht.",
+  "Where the visit stands": "Wo der Termin steht",
+  "History of the appointment": "Verlauf des Termins",
+  "History of the appointment · who and when": "Verlauf des Termins · wer und wann",
+  "Back to the quick charge": "Zurück zur schnellen Abrechnung",
+  "No time ticked: tick one to book it.": "Keine Uhrzeit gewählt: wähle eine, um sie zu buchen."
  }
 }

@@ -523,6 +523,8 @@ async function createAppointmentType(opts: {
   archivedAt?: string | null
   /** Left to the insert trigger (after the last one) when omitted. */
   sortOrder?: number
+  /** Its calendar colour (Settings -> Appointment Types); the column's default when omitted. */
+  color?: string
 }) {
   const { accountId, name, durationMinutes, defaultPriceCents, onlineBookingEnabled } = opts
   const row = unwrap(
@@ -539,6 +541,7 @@ async function createAppointmentType(opts: {
         ...(opts.stage !== undefined ? { stage: opts.stage } : {}),
         ...(opts.archivedAt !== undefined ? { archived_at: opts.archivedAt } : {}),
         ...(opts.sortOrder !== undefined ? { sort_order: opts.sortOrder } : {}),
+        ...(opts.color !== undefined ? { color: opts.color } : {}),
       })
       .select('id, name, duration_minutes')
       .single(),

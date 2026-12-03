@@ -2,6 +2,7 @@
 import Papa from 'papaparse'
 import { computePresetRange, rangeBounds } from '~/composables/useDateRangePresets'
 import { fetchAllRows } from '~/composables/useFetchAllRows'
+import { normalizeSearchTerm } from '~/utils/searchText'
 import { formatEur } from '~/utils/billing'
 import { DEFAULT_CLINIC_TIMEZONE } from '~/utils/clinicClock'
 import { facturaBookRows, ivaSummary, KIND_ES, type GestoriaFactura } from '~/utils/gestoriaExport'
@@ -113,11 +114,13 @@ function asGestoria(r: FacturaRow): GestoriaFactura {
 }
 
 const filtered = computed(() => {
-  const q = search.value.trim().toLowerCase()
+  // Accents folded on both sides, as every patient search does: "Jose" finds
+  // a factura made out to José.
+  const q = normalizeSearchTerm(search.value.trim())
   return rows.value.filter((r) => {
     if (kind.value && r.kind !== kind.value) return false
     if (!q) return true
-    return [r.number, recipientOf(r), nifOf(r), r.description ?? ''].some((s) => s.toLowerCase().includes(q))
+    return [r.number, recipientOf(r), nifOf(r), r.description ?? ''].some((s) => normalizeSearchTerm(s).includes(q))
   })
 })
 const summary = computed(() => ivaSummary(filtered.value.map(asGestoria)))

@@ -10,6 +10,7 @@ import { listDayCloseState, listPaymentTotals, type ListAction, type ListDayClos
 import { visitPaymentsFromRows, type VisitPaymentRows } from '~/composables/useVisitPayments'
 import { visitMarkerLabel } from '~/utils/carePlanVisitMarkers'
 import { raiseInvoice } from '~/utils/raiseInvoice'
+import { CALENDAR_RETURN_DAY_KEY, calendarDayFromQuery } from '~/utils/patientBackLink'
 import { effectivePriceCents } from '~/utils/appointmentOverrides'
 import { orderTypes } from '~/utils/appointmentTypes'
 import { applyCalendarAvisos, CALENDAR_SIZE_SCALE, clickOpensPanel, defaultCalendarView, loadCalendarView, saveCalendarView } from '~/utils/calendarView'
@@ -448,7 +449,24 @@ const UNASSIGNED_PRACTITIONER = '__unassigned'
 // opens on the last tab used, or the first practitioner.
 const ALL_PRACTITIONERS = '__all'
 const practitionerFilter = ref('')
-const anchorDate = ref(new Date())
+// Opens on today, or on the day a patient record's back arrow names
+// (/calendar?date=YYYY-MM-DD): opened from an appointment here, the record
+// returns to the day it came from rather than to the patient list
+// (utils/patientBackLink.ts). The view is already remembered on its own.
+const anchorDate = ref(calendarDayFromQuery(useRoute().query.date) ?? new Date())
+onMounted(() => {
+  // Read once: left in the URL, a refresh days later would reopen that day.
+  // (`route` is declared further down; this runs after setup, so it is there.)
+  if (route.query.date !== undefined) navigateTo({ query: { ...route.query, date: undefined } }, { replace: true })
+})
+onBeforeRouteLeave((to) => {
+  if (!to.path.startsWith('/patients/')) return
+  try {
+    sessionStorage.setItem(CALENDAR_RETURN_DAY_KEY, toDateKey(anchorDate.value))
+  } catch {
+    // Storage refused: the record goes back to today's calendar instead.
+  }
+})
 const rooms = ref<Room[]>([])
 const appointmentTypes = ref<AppointmentType[]>([])
 // Archived types (Settings -> Appointment Types) are not offered for a new
@@ -5219,6 +5237,7 @@ function showNowLineOn(day: Date) {
             :settings="settings"
             :toggles="displayToggles"
             :stack-mode="viewMode === 'month' ? null : stackMode"
+            :status-look="calendarView.statusLook"
             @toggle="(k) => (settings[k] = !settings[k])"
             @update:stack-mode="(m) => (stackMode = m)"
           />

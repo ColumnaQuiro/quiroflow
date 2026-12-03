@@ -1997,14 +1997,9 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
           :style="{ height: pullRefreshing ? '56px' : `${pullDistance}px` }"
           :aria-hidden="!pullRefreshing"
         >
-          <!-- A thumb-sized disc, turning as it is pulled: the bare 16px icon was
-             hard to see under a finger. -->
-          <span class="flex h-10 w-10 items-center justify-center rounded-full border border-line bg-surface shadow-card">
-            <svg viewBox="0 0 24 24" class="h-[22px] w-[22px] text-brand" :class="{ 'animate-spin': pullRefreshing }" :style="pullRefreshing ? undefined : { transform: `rotate(${pullDistance * 3}deg)` }" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
-            <path d="M4 12a8 8 0 0 1 14.5-4.6M20 12a8 8 0 0 1-14.5 4.6" />
-            <path d="M17.5 3v5h-5M6.5 21v-5h5" />
-          </svg>
-          </span>
+          <!-- The iOS spinner, as under WhatsApp's list: its spokes appear as
+               it is pulled (64px is usePullToRefresh's threshold), then turn. -->
+          <IosActivityIndicator :progress="pullDistance / 64" :spinning="pullRefreshing" />
         </div>
         <!-- Only while there is nothing to show yet. The rows below render
              whatever `loading` says, so a skeleton drawn over a list that is

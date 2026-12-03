@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The help alert's button, for a screen's header bar (My Day, Team): opens
+// The help alert's button, for the Team screen's header bar: opens
 // HelpAlertSheet, which sends. Red and labelled, so it is found at once by
 // someone who has never needed it before.
 const t = useT()

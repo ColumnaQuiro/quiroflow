@@ -66,7 +66,7 @@ export interface CheckoutAppointment {
   room_id: string | null
   practitioner_id: string | null
   appointment_type_id: string | null
-  patients?: { first_name: string | null; last_name: string | null; sticky_note?: string | null } | null
+  patients?: { first_name: string | null; last_name: string | null; sticky_note?: string | null; photo_storage_path?: string | null } | null
   appointment_types?: { name: string | null; default_price_cents?: number | null } | null
   team_members?: { full_name: string | null } | null
 }
@@ -126,7 +126,6 @@ const { formatWeekdayDate, formatShortDate } = useDates()
 
 const a = computed(() => props.appointment)
 const patientName = computed(() => `${a.value.patients?.first_name ?? ''} ${a.value.patients?.last_name ?? ''}`.trim())
-const initials = computed(() => `${a.value.patients?.first_name?.[0] ?? ''}${a.value.patients?.last_name?.[0] ?? ''}`.toUpperCase() || '?')
 const durationMin = computed(() => Math.max(5, Math.round((new Date(a.value.ends_at).getTime() - new Date(a.value.starts_at).getTime()) / 60000)))
 
 function sameDay(x: Date, y: Date) {
@@ -788,7 +787,7 @@ watch(billingOpen, (open) => {
       <CalendarCancelStep v-if="cancelling" :appointment="cancelAppointment" :room-name="roomName ?? ''" @back="cancelling = false" @close="emit('close')" @done="onCancelled" />
       <template v-else>
       <header class="flex flex-wrap items-center gap-x-3.5 gap-y-2 border-b border-line px-5 py-3.5 md:px-6">
-        <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-tint text-[15px] font-semibold text-brand-text" aria-hidden="true">{{ initials }}</span>
+        <PatientsAvatar :first-name="a.patients?.first_name" :last-name="a.patients?.last_name" :photo-path="a.patients?.photo_storage_path" :size="44" />
         <div class="min-w-0 flex-1">
           <h2 class="flex flex-wrap items-center gap-2 text-[18px] font-semibold tracking-[-0.012em] text-ink-900">
             <span class="truncate" data-cy="checkout-dialog-name">{{ patientName }}</span>

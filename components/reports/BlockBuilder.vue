@@ -13,6 +13,8 @@ const props = defineProps<{
   practitionerId: string | null
   clinicId: string | null
   ownOnly: boolean
+  moneyLocked?: boolean
+  moneyLockReason?: string | null
 }>()
 const emit = defineEmits<{ save: [block: ReportBlock, alsoSaveToLibrary: boolean]; cancel: [] }>()
 
@@ -344,7 +346,7 @@ const optionClass = (on: boolean) =>
 
         <div class="min-h-[280px] flex-1 space-y-3 overflow-y-auto bg-surface-page p-5">
           <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">{{ t('Preview', 'Vista previa') }}</p>
-          <ReportsBlock :block="draft" :range="range" :compare="compare" :practitioner-id="practitionerId" :clinic-id="clinicId" :own-only="ownOnly" />
+          <ReportsBlock :block="draft" :range="range" :compare="compare" :practitioner-id="practitionerId" :clinic-id="clinicId" :own-only="ownOnly" :money-locked="moneyLocked" :money-lock-reason="moneyLockReason" />
           <p class="text-[12px] text-ink-faint2">{{ t("The preview uses this page's filters, so this is what the block will show.", 'La vista previa usa los filtros de esta página: es lo que mostrará el bloque.') }}</p>
         </div>
       </div>

@@ -12200,6 +12200,15 @@
   "Each attended visit, for whoever did it, at its price, or its share of the bono it used, in the month it happens.": "Jeder wahrgenommene Termin, für die Person, die ihn durchführt, zu seinem Preis oder zu seinem Anteil am genutzten Paket, im Monat, in dem er stattfindet.",
   "Sessions value": "Wert der Sitzungen",
   "What those visits were worth: the bono session's share of its bono, else the visit's invoice": "Was diese Termine wert waren: der Anteil am Paket, wenn eine Sitzung genutzt wurde, sonst die Rechnung des Termins",
-  "Value of sessions performed": "Wert der durchgeführten Sitzungen"
+  "Value of sessions performed": "Wert der durchgeführten Sitzungen",
+  "Your role shows no money.": "Ihre Rolle zeigt keine Geldbeträge.",
+  "You don't have permission to see this figure": "Sie haben keine Berechtigung, diese Kennzahl zu sehen",
+  "You don't have permission to see this report": "Sie haben keine Berechtigung, diesen Bericht zu sehen",
+  "Only the clinic owner can see it.": "Nur der Inhaber der Praxis kann ihn sehen.",
+  "The clinic owner can give it to you in Settings → Roles.": "Der Inhaber der Praxis kann sie Ihnen unter Einstellungen → Rollen und Berechtigungen erteilen.",
+  "This report needs the “Charge and issue receipts” permission.": "Dieser Bericht benötigt die Berechtigung „Abrechnen und Belege ausstellen“.",
+  "It shows what each person earns or costs.": "Er zeigt, was jede Person verdient oder kostet.",
+  "Your role only shows your own figures (“Only their own figures”), and this report is about the whole clinic.": "Ihre Rolle zeigt nur Ihre eigenen Zahlen („Nur eigene Zahlen“), und dieser Bericht betrifft die ganze Praxis.",
+  "Your role only shows your own figures (“Only their own figures”), and you have no visits of your own as a practitioner.": "Ihre Rolle zeigt nur Ihre eigenen Zahlen („Nur eigene Zahlen“), und Sie haben keine eigenen Termine als Behandler."
  }
 }

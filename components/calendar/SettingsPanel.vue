@@ -3,6 +3,7 @@ import type { BlockView } from './AppointmentBlock.vue'
 import type { DisplayKey } from './DisplayOptions.vue'
 import { STAGE_TONE, STAGE_TONE_CLASS } from '../../composables/useAppointmentStage'
 import { STAGE_FILTERS, type StageFilter } from '../../utils/appointmentStage'
+import { CALENDAR_PALETTE } from '../../utils/calendarPalette'
 import { applyCalendarAvisos, defaultCalendarView, type CalendarAviso, type CalendarMark, type CalendarSize, type CalendarStatusLook, type CalendarViewPrefs } from '../../utils/calendarView'
 
 // "Ajustes del calendario": the calendar's gear, as one panel over the grid.
@@ -115,7 +116,8 @@ const samples = computed<BlockView[]>(() => [
     arrivedAt: null,
     timeLabel: '12:10',
     typeName: t('Adjustment', 'Ajuste'),
-    typeColor: '#4f46e5',
+    // A type's colour, as a clinic picks it: the badge is shown on a filled block.
+    typeColor: CALENDAR_PALETTE[0]!.hex,
     practitionerName: 'Martín',
     owesCents: 0,
     bono: null,

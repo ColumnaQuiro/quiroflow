@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { searchNameFilter } from '~/utils/searchText'
 import { blindSpotAsymmetry, formatBlindSpotArea } from '~/utils/blindSpot'
 
 // The home of an account that bought only Blind Spot (accounts.product =
@@ -79,8 +80,7 @@ watch(search, async (q) => {
     found.value = []
     return
   }
-  const like = `%${term.replace(/[%_,()]/g, ' ')}%`
-  const { data } = await supabase.from('patients').select('id, first_name, last_name').or(`first_name.ilike.${like},last_name.ilike.${like}`).order('last_name').limit(8)
+  const { data } = await supabase.from('patients').select('id, first_name, last_name').or(searchNameFilter(term)).order('last_name').limit(8)
   if (token === searchToken) found.value = data ?? []
 })
 function startFor(id: string) {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { normalizeSearchTerm, sanitizeSearchToken } from '~/utils/searchText'
+import { sanitizeSearchToken, searchNameFilter } from '~/utils/searchText'
 import { orderTypes } from '~/utils/appointmentTypes'
 
 interface PatientOption { id: string; first_name: string; last_name: string | null }
@@ -102,7 +102,7 @@ watch(patientQuery, (q) => {
   }
   searchDebounce = setTimeout(async () => {
     const token = sanitizeSearchToken(q.trim())
-    const { data } = await supabase.from('patients').select('id, first_name, last_name').ilike('search_name', `%${normalizeSearchTerm(token)}%`).limit(10)
+    const { data } = await supabase.from('patients').select('id, first_name, last_name').or(searchNameFilter(token)).limit(10)
     patientResults.value = data ?? []
   }, 250)
 })

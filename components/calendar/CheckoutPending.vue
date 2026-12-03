@@ -28,7 +28,15 @@ const props = defineProps<{
   /** This visit is still to be charged, so a bono paying it is one session lower afterwards. */
   visitToCharge: boolean
   readOnly?: boolean
+  /**
+   * Only these parts, with no "Pendiente" heading. The visit's window draws the
+   * forms in its "La cita" column and the bono's renewal in its "Cobro" column
+   * (canvas "Popup de la cita en una sola vista"); its own note box already
+   * shows the sticky note. Absent, everything, under the heading.
+   */
+  parts?: readonly ('forms' | 'bono' | 'note')[]
 }>()
+const shows = (part: 'forms' | 'bono' | 'note') => !props.parts || props.parts.includes(part)
 
 const t = useT()
 const supabase = useSupabaseClient()
@@ -53,6 +61,7 @@ const sendingId = ref<string | null>(null)
 const sendError = ref<{ id: string; message: string } | null>(null)
 
 onMounted(async () => {
+  if (!shows('forms')) return
   const [docRows, patient, number] = await Promise.all([
     supabase.from('patient_docs').select('id, title, language, public_token, created_at, fields').eq('patient_id', props.patientId).is('completed_at', null).order('created_at', { ascending: false }).limit(10),
     supabase.from('patients').select('is_minor').eq('id', props.patientId).maybeSingle<{ is_minor: boolean | null }>(),
@@ -113,6 +122,7 @@ const {
 // which one runs out is the checkout's question (it asks which to draw from),
 // and a family bono shared to them is renewed by whoever holds it.
 const bono = computed(() => {
+  if (!shows('bono')) return null
   const live = activePackages.value
   if (live.length !== 1 || live[0]!.shared) return null
   const p = live[0]!
@@ -194,12 +204,13 @@ async function sellRenewal(): Promise<boolean> {
 }
 defineExpose({ renewal, sellRenewal, busy: saving })
 
-const nothing = computed(() => !docs.value.length && !bono.value && !sold.value && !props.stickyNote?.trim())
+const nothing = computed(() => !props.parts && !docs.value.length && !bono.value && !sold.value && !props.stickyNote?.trim())
+const showNote = computed(() => shows('note') && !!props.stickyNote?.trim())
 </script>
 
 <template>
   <div class="flex flex-col gap-2" data-cy="checkout-pending">
-    <h4 class="text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted">{{ t('Pending', 'Pendiente') }}</h4>
+    <h4 v-if="!parts" class="text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted">{{ t('Pending', 'Pendiente') }}</h4>
 
     <div v-for="doc in docs" :key="doc.id" class="flex flex-col gap-1.5 rounded-ctl border border-line bg-surface px-3 py-2.5" data-cy="checkout-pending-form">
       <div class="flex items-center gap-2">
@@ -265,7 +276,7 @@ const nothing = computed(() => !docs.value.length && !bono.value && !sold.value 
       <span v-if="saleError" class="block font-normal text-danger-text">{{ saleError }}</span>
     </p>
 
-    <p v-if="stickyNote?.trim()" class="whitespace-pre-line rounded-ctl border border-warning-border bg-warning-bg px-3 py-2 text-[12.5px] text-warning-text" :title="t('Patient note · shows on every appointment', 'Nota del paciente · se ve en todas sus citas')" data-cy="checkout-pending-note">{{ stickyNote }}</p>
+    <p v-if="showNote" class="whitespace-pre-line rounded-ctl border border-warning-border bg-warning-bg px-3 py-2 text-[12.5px] text-warning-text" :title="t('Patient note · shows on every appointment', 'Nota del paciente · se ve en todas sus citas')" data-cy="checkout-pending-note">{{ stickyNote }}</p>
 
     <p v-if="nothing" class="text-[12.5px] text-ink-muted">{{ t('Nothing pending.', 'Nada pendiente.') }}</p>
   </div>

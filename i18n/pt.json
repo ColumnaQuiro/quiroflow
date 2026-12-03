@@ -1,5 +1,11 @@
 {
  "p": {
+  "{0} shared bonos": "{0} packs partilhados",
+  "Shared bono · {0} left": "Pack partilhado · restam {0}",
+  "{0} shared by {1} · {2} of {3} left": "{0} de {1} · restam {2} de {3}",
+  "{0} · {1} of {2} left": "{0} · restam {1} de {2}",
+  "{0} shared": "{0} partilhados",
+  "Shared · {0} left": "Partilhado · restam {0}",
   "{0} visits charged and not paid yet (do not stop the close):": "{0} consultas cobradas e ainda por pagar (não impedem o fecho):",
   "{0} visits of today are still unprocessed:": "{0} consultas de hoje continuam por processar:",
   "Close Shift · {0} left": "Fechar turno · faltam {0}",
@@ -1830,6 +1836,11 @@
   "Receipt {0} created for {1}.": "Recibo {0} criado para {1}."
  },
  "s": {
+  "Shared bono · 1 left": "Pack partilhado · resta 1",
+  "Shared bonos": "Packs partilhados",
+  "Shared with this patient": "Partilhado com este paciente",
+  "See in Money": "Ver em Dinheiro",
+  "Shared · 1 left": "Partilhado · resta 1",
   "1 visit charged and not paid yet (does not stop the close):": "1 consulta cobrada e ainda por pagar (não impede o fecho):",
   "Type the cash you counted first.": "Introduza primeiro o numerário que contou.",
   "1 visit of today is still unprocessed:": "1 consulta de hoje continua por processar:",
@@ -2836,6 +2847,7 @@
   "Back to mine": "Voltar à minha",
   "Back to my account": "Voltar à minha conta",
   "Back to patients": "Voltar aos pacientes",
+  "Back to the calendar": "Voltar à agenda",
   "Back to roles": "Voltar às funções",
   "Back to sign in": "Voltar a iniciar sessão",
   "Back to stock (units)": "Volta ao stock (unidades)",
@@ -12228,6 +12240,19 @@
   "Change date": "Alterar data",
   "The date was not changed": "A data não foi alterada",
   "More to create": "Mais para criar",
-  "New…": "Novo…"
+  "New…": "Novo…",
+  "Amber icon: not firm yet. Red: money owed.": "Ícone âmbar: ainda não está firme. Vermelho: dinheiro em dívida.",
+  "Dashed border": "Borda tracejada",
+  "Every visit keeps its type’s colour; an icon says whether it is unconfirmed, booked online or wants to move.": "Cada marcação mantém a cor do seu tipo; um ícone indica se está por confirmar, se foi reservada online ou se quer mudar.",
+  "Unconfirmed visits are white with a dashed border in their type’s colour; wanting to move, amber.": "As marcações por confirmar aparecem a branco com borda tracejada da cor do tipo; as que querem mudar, a âmbar.",
+  "Clock: not confirmed · Globe: booked online · Arrows: wants to move. Red is only ever money.": "Relógio: por confirmar · Globo: reservada online · Setas: quer mudar. O vermelho é só dinheiro.",
+  "Visits not confirmed": "Marcações por confirmar",
+  "Also a check on confirmed visits": "Também o ✓ nas confirmadas",
+  "The appointment was not deleted.": "A marcação não foi eliminada.",
+  "Where the visit stands": "Em que ponto está a marcação",
+  "History of the appointment": "Histórico da marcação",
+  "History of the appointment · who and when": "Histórico da marcação · quem e quando",
+  "Back to the quick charge": "Voltar à cobrança rápida",
+  "No time ticked: tick one to book it.": "Nenhuma hora marcada: escolha uma para a reservar."
  }
 }

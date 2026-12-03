@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { searchNameFilter } from '~/utils/searchText'
 // Settings > Import > Stripe > Stripe subscriptions: the subscriptions in the
 // clinic's own Stripe account, made there or by another app, brought in as
 // patient memberships (server/api/stripe/subscriptions/*,
@@ -171,7 +172,9 @@ watch(search, async (value) => {
     return
   }
   let query = supabase.from('patients').select('id, first_name, last_name, email').eq('account_id', store.accountId!)
-  for (const w of words) query = query.or(`first_name.ilike.%${w}%,last_name.ilike.%${w}%,email.ilike.%${w}%`)
+  // search_name folds accents (the provider's "Jose" is our "José") and
+  // carries the preferred name; the email is matched as typed.
+  for (const w of words) query = query.or(`${searchNameFilter(w)},email.ilike.%${w}%`)
   const { data } = await query.order('first_name').limit(8)
   if (token === searchToken) results.value = data ?? []
 })

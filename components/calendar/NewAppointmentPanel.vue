@@ -891,8 +891,11 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
                 id="patient-q"
                 v-model="patientQuery"
                 data-cy="create-patient-search"
-                type="text"
+                name="patient-search"
+                type="search"
                 autocomplete="off"
+                data-1p-ignore
+                data-lpignore="true"
                 :placeholder="t('Search by name, phone, or email…', 'Buscar por nombre, teléfono o email…')"
                 class="h-full min-w-0 flex-1 bg-transparent text-[14px] text-ink-900 outline-none"
               />

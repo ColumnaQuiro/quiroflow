@@ -7,6 +7,7 @@ import { findChiropractor, loadReceptionistCalendar, type BookedAppointment, typ
 import { claimConvertedLead, createPatientFromLead, findLikelyExistingPatients } from '~/server/utils/leadConversion'
 import { resolveWindow, saveAppointmentIfFree } from '~/server/utils/publicApiAppointments'
 import { automationEvent } from '~/server/utils/automationEngine'
+import { fireBookedWithoutStaff } from '~/server/utils/automationTriggers'
 import { afterUnattendedCancellation } from '~/server/utils/unattendedCancellation'
 import { pushAppointmentEvent } from '~/server/utils/staffPush'
 import { claimAutomaticConfirmation, sendAppointmentConfirmation } from '~/server/utils/appointmentNotifications'
@@ -658,7 +659,10 @@ export function bookingTool(ctx: BookingContext): (input: unknown) => Promise<Bo
         await pushAppointmentEvent(ctx.service as any, appointmentId, 'rescheduled')
       } else {
         await pushAppointmentEvent(ctx.service as any, appointmentId, 'booked_by_receptionist')
-        if (await claimAutomaticConfirmation(ctx.service, appointmentId)) await sendAppointmentConfirmation(ctx.service, ctx.accountId, appointmentId)
+        if (await claimAutomaticConfirmation(ctx.service, appointmentId)) {
+          await sendAppointmentConfirmation(ctx.service, ctx.accountId, appointmentId)
+          await fireBookedWithoutStaff(ctx.service, ctx.accountId, appointmentId, getRequestURL(ctx.event).origin)
+        }
       }
     } catch (err) {
       console.error('[receptionist] after booking:', (err as Error)?.message ?? err)

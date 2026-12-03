@@ -86,7 +86,10 @@ export default defineApiHandler({ scope: 'appointments:write' }, async ({ event,
   const createdRow = created as { id?: string; status?: string } | null
   if (createdRow?.id && (createdRow.status ?? 'booked') === 'booked') {
     try {
-      if (await claimAutomaticConfirmation(supabase, createdRow.id)) await sendAppointmentConfirmation(supabase, accountId, createdRow.id)
+      if (await claimAutomaticConfirmation(supabase, createdRow.id)) {
+        await sendAppointmentConfirmation(supabase, accountId, createdRow.id)
+        await fireBookedWithoutStaff(supabase, accountId, createdRow.id, getRequestURL(event).origin)
+      }
     } catch {
       // Logged by the senders; the API answer is about the booking.
     }

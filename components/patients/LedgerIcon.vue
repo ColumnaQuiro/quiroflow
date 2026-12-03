@@ -17,6 +17,7 @@ export type LedgerIconName =
   | 'trash'
   | 'swap'
   | 'pencil'
+  | 'calendar'
   | 'refund'
   | 'transfer'
   | 'dots'
@@ -38,6 +39,7 @@ const PATHS: Record<LedgerIconName, string> = {
   trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
   swap: 'M7 4L4 7l3 3M4 7h12a4 4 0 014 4M17 20l3-3-3-3M20 17H8a4 4 0 01-4-4',
   pencil: 'M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4',
+  calendar: 'M5 5h14a1 1 0 011 1v13a1 1 0 01-1 1H5a1 1 0 01-1-1V6a1 1 0 011-1zM4 10h16M8 3v4M16 3v4',
   refund: 'M9 14L4 9l5-5M4 9h11a5 5 0 010 10h-3',
   transfer: 'M8 5a3 3 0 110 6 3 3 0 010-6zM3 19a5 5 0 0110 0M15 12h6M18 9l3 3-3 3',
   dots: '',

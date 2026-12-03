@@ -1822,7 +1822,11 @@
   "Covered by {0}. All that is left is to close the visit.": "Coberta por {0}. Só falta fechar a consulta.",
   "Charge {0} ahead": "Cobrar {0} antecipadamente",
   "Deleted, but its bono session did not go back: {0}": "Eliminada, mas a sua sessão do pacote não voltou: {0}",
-  "WhatsApp messages haven't been reaching them since {0}": "Os WhatsApp não lhe estão a chegar desde {0}"
+  "WhatsApp messages haven't been reaching them since {0}": "Os WhatsApp não lhe estão a chegar desde {0}",
+  "Paid on (recorded: {0})": "Pago em (registado: {0})",
+  "Factura {0} of {1} does not change: it keeps its issue date and its VeriFactu record.": "A fatura {0} de {1} não muda: mantém a data de emissão e o registo VeriFactu.",
+  "The cash for {0} was already counted and closed. That close keeps the figures it was closed with; the day's report will no longer match it.": "A caixa de {0} já foi contada e fechada. Esse fecho mantém os seus valores; o relatório do dia deixará de coincidir com ele.",
+  "Payment moved to {0}.": "Pagamento movido para {0}."
  },
  "s": {
   "1 visit charged and not paid yet (does not stop the close):": "1 consulta cobrada e ainda por pagar (não impede o fecho):",
@@ -12216,6 +12220,12 @@
   "Paid ahead. The visit closes when they come.": "Paga antecipadamente. A consulta fecha-se quando o paciente vier.",
   "Usually they need to open WhatsApp and accept its updated terms, or update the app -- until then they get nothing, not even a notification. It can also be a number without WhatsApp. Give them a call.": "Normalmente tem de abrir o WhatsApp e aceitar os novos termos, ou atualizar a app: até lá não recebe nada, nem a notificação. Também pode ser um número sem WhatsApp. Ligue-lhe.",
   "WhatsApp isn't reaching them -- call": "Os WhatsApp não lhe estão a chegar: ligue-lhe",
+  "Change date…": "Alterar data…",
+  "Change payment date": "Alterar data do pagamento",
+  "For a payment recorded on the wrong day. The amount, method and receipt stay as they are; reports move it to the new day, and the change is logged with your name.": "Para um pagamento registado no dia errado. O valor, o método e o recibo não mudam; os relatórios passam-no para o novo dia e a alteração fica registada com o seu nome.",
+  "This payment went through a payment processor, which dated it. Its date cannot be changed.": "Este pagamento passou por um processador de pagamentos, que lhe atribuiu a data. Não pode ser alterada.",
+  "Change date": "Alterar data",
+  "The date was not changed": "A data não foi alterada",
   "Your role shows no money.": "A sua função não mostra valores monetários.",
   "You don't have permission to see this figure": "Não tem permissão para ver este valor",
   "You don't have permission to see this report": "Não tem permissão para ver este relatório",

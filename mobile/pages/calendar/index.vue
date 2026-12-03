@@ -1305,7 +1305,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
                   v-for="x in blocksFor(c)"
                   :key="x.b.id"
                   data-block
-                  class="agenda-blocked absolute overflow-hidden rounded-[8px] border border-line py-1 text-[11.5px] text-ink-muted"
+                  class="agenda-blocked absolute overflow-hidden rounded-tile border border-line py-1 text-[11.5px] text-ink-muted"
                   :class="narrowWeek ? 'left-0.5 right-0.5 truncate px-1' : 'left-1 right-1 px-2'"
                   :style="{ top: `${x.top + 1}px`, height: `${x.height - 2}px` }"
                   data-cy="agenda-blocked"
@@ -1319,7 +1319,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
                   type="button"
                   data-appt
                   class="absolute text-left"
-                  :class="[p.a._class ? 'flex flex-col items-start overflow-hidden rounded-ctl border border-brand bg-brand px-2 py-1 text-[12px] leading-tight text-brand-on shadow-card' : '', p.a._class && selectedId === p.a.id ? 'ring-2 ring-brand ring-offset-2' : '', drag?.a.id === p.a.id ? 'opacity-30' : '']"
+                  :class="[p.a._class ? 'flex flex-col items-start overflow-hidden rounded-tile border border-brand bg-brand px-2 py-1 text-[12px] leading-tight text-brand-on shadow-card' : '', p.a._class && selectedId === p.a.id ? 'ring-2 ring-brand ring-offset-2' : '', drag?.a.id === p.a.id ? 'opacity-30' : '']"
                   :style="{ top: `${p.top + 1}px`, height: `${p.height - 2}px`, left: `calc(${(p.lane / p.lanes) * 100}% + ${tileInset}px)`, width: `calc(${100 / p.lanes}% - ${tileInset * 2}px)` }"
                   data-cy="agenda-item"
                   :data-appt-id="p.a.id"
@@ -1337,11 +1337,11 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
                 <!-- Now, in today's column of the week -->
                 <div v-if="multiDay && nowTop !== null && c.date === todayDate" class="pointer-events-none absolute left-0 right-0 z-10 border-t-2 border-danger-text" :style="{ top: `${nowTop}px` }" data-cy="agenda-now" />
                 <!-- Where a held slot will book -->
-                <div v-if="ghost && ghost.columnKey === c.key" class="pointer-events-none absolute flex items-center overflow-hidden rounded-[8px] border-[1.5px] border-dashed border-brand bg-brand-tint text-[12px] font-normal text-brand-text" :class="narrowWeek ? 'left-0.5 right-0.5 px-1' : 'left-1 right-1 px-2'" :style="{ top: `${ghost.top + 1}px`, height: `${ghost.height - 2}px` }">
+                <div v-if="ghost && ghost.columnKey === c.key" class="pointer-events-none absolute flex items-center overflow-hidden rounded-tile border-[1.5px] border-dashed border-brand bg-brand-tint text-[12px] font-normal text-brand-text" :class="narrowWeek ? 'left-0.5 right-0.5 px-1' : 'left-1 right-1 px-2'" :style="{ top: `${ghost.top + 1}px`, height: `${ghost.height - 2}px` }">
                   <span class="truncate">+ <template v-if="!narrowWeek">{{ t('New visit at', 'Nueva cita a las') }} </template>{{ ghost.label }}</span>
                 </div>
                 <!-- Where a dragged visit will land -->
-                <div v-if="drag && drag.columnKey === c.key" class="pointer-events-none absolute overflow-hidden rounded-[8px] border-[1.5px] border-brand bg-surface py-1 shadow-popover" :class="narrowWeek ? 'left-0.5 right-0.5 px-1' : 'left-1 right-1 px-2'" :style="{ top: `${yOf(drag.minute) + 1}px`, height: `${yOf(drag.minute + drag.duration) - yOf(drag.minute) - 2}px` }" data-cy="agenda-drag">
+                <div v-if="drag && drag.columnKey === c.key" class="pointer-events-none absolute overflow-hidden rounded-tile border-[1.5px] border-brand bg-surface py-1 shadow-popover" :class="narrowWeek ? 'left-0.5 right-0.5 px-1' : 'left-1 right-1 px-2'" :style="{ top: `${yOf(drag.minute) + 1}px`, height: `${yOf(drag.minute + drag.duration) - yOf(drag.minute) - 2}px` }" data-cy="agenda-drag">
                   <span class="block truncate text-[12.5px] font-normal text-ink-900">{{ shown(nameOf(drag.a)) }}</span>
                   <span class="block truncate tabular-nums text-[11.5px] text-brand-text">{{ hhmm(drag.minute) }}<template v-if="!narrowWeek">–{{ hhmm(drag.minute + drag.duration) }}</template></span>
                 </div>

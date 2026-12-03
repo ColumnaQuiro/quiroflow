@@ -1833,7 +1833,11 @@
   "Factura {0} of {1} does not change: it keeps its issue date and its VeriFactu record.": "Die Rechnung {0} vom {1} ändert sich nicht: Sie behält ihr Ausstellungsdatum und ihren VeriFactu-Datensatz.",
   "The cash for {0} was already counted and closed. That close keeps the figures it was closed with; the day's report will no longer match it.": "Die Kasse vom {0} wurde bereits gezählt und abgeschlossen. Dieser Abschluss behält seine Beträge; der Tagesbericht stimmt dann nicht mehr damit überein.",
   "Payment moved to {0}.": "Zahlung auf den {0} verschoben.",
-  "Receipt {0} created for {1}.": "Beleg {0} für {1} erstellt."
+  "Receipt {0} created for {1}.": "Beleg {0} für {1} erstellt.",
+  "{0} written off.": "{0} abgeschrieben.",
+  "This settles {0} without collecting the {1} still owed on it.": "Damit wird {0} ausgeglichen, ohne die noch offenen {1} zu kassieren.",
+  "Write off {0}": "{0} abschreiben",
+  "Write off {0}…": "{0} abschreiben…"
  },
  "s": {
   "Shared bono · 1 left": "Geteiltes Paket · 1 übrig",
@@ -12246,6 +12250,8 @@
   "Unconfirmed visits are white with a dashed border in their type’s colour; wanting to move, amber.": "Unbestätigte Termine sind weiß mit gestricheltem Rand in der Farbe ihrer Art; die verschoben werden wollen, bernsteinfarben.",
   "Clock: not confirmed · Globe: booked online · Arrows: wants to move. Red is only ever money.": "Uhr: unbestätigt · Globus: online gebucht · Pfeile: möchte verschieben. Rot ist immer nur Geld.",
   "Visits not confirmed": "Unbestätigte Termine",
-  "Also a check on confirmed visits": "Auch ein ✓ bei bestätigten"
+  "Also a check on confirmed visits": "Auch ein ✓ bei bestätigten",
+  "Could not write it off": "Konnte nicht abgeschrieben werden",
+  "The write-off was recorded, but the charge could not be marked as paid.": "Die Abschreibung wurde erfasst, aber die Forderung konnte nicht als bezahlt markiert werden."
  }
 }

@@ -217,6 +217,8 @@ const money = usePatientFinancialSummary(() => (showMoney.value ? patientId : ''
 // needs packages_edit or billing_config (and taking money for it, the same).
 const canTakePayments = computed(() => can('payments_allocate'))
 const canSellBonos = computed(() => (can('packages_edit') || can('billing_config')) && can('payments_allocate'))
+// Condonar: the web Billing tab's "Write off", same permission.
+const canWriteOff = computed(() => can('financials_edit_all'))
 const moneyMode = ref<'pay' | 'sell' | null>(null)
 const moneyNotice = ref('')
 async function onMoneyDone(message: string) {
@@ -729,7 +731,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
     </div>
 
     <BookVisitSheet v-if="bookOpen" :patient-id="patientId" :follow-plan="bookPlan" @booked="onBooked" @close="bookOpen = false; bookPlan = false" />
-    <RecordMoneySheet v-if="moneyMode" :patient-id="patientId" :mode="moneyMode" :can-pay="canTakePayments" :can-sell="canSellBonos" @done="onMoneyDone" @close="moneyMode = null" />
+    <RecordMoneySheet v-if="moneyMode" :patient-id="patientId" :mode="moneyMode" :can-pay="canTakePayments" :can-sell="canSellBonos" :can-write-off="canWriteOff" @done="onMoneyDone" @close="moneyMode = null" />
     <CarePlanSheet v-if="planSheetOpen" :patient-id="patientId" :plan="plan" :today="clinicToday" @saved="onPlanSaved" @close="planSheetOpen = false" />
     <DocViewSheet v-if="viewDocId" :doc-id="viewDocId" @close="viewDocId = null" />
     <EditPatientSheet v-if="editOpen && patient" :patient-id="patientId" :patient="patient" @saved="onEdited" @close="editOpen = false" />

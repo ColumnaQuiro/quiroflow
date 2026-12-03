@@ -23,7 +23,6 @@
 // sell at it. What does not fit -- a split payment, a changed price, the note
 // -- is the visit screen, one tap away on the name.
 import { formatEur } from '../../utils/billing'
-import { invoiceDueCents } from '../../utils/settleInvoice'
 import { appointmentStage, hasArrived, salidaLeadsWith } from '../../utils/appointmentStage'
 import { shareReportFile, shareReportMessage } from '../utils/shareReportFile'
 import type { VisitBono } from '../../utils/visitPayment'
@@ -211,24 +210,19 @@ const radioClass = (on: boolean) => (on ? 'border-[6px] border-brand' : 'border-
 // Their other unpaid charges, oldest first, with what is still due on each --
 // the record's "Cobrar" list (RecordMoneySheet) less this visit's own receipt.
 // Paid in full in the same press, each with its factura (useRecordMoney).
-interface Debt { id: string; dueCents: number }
+// What is really owed on each (useRecordMoney loadOwedReceipts): read off the
+// allocated payments alone, a visit imported PracticeHub money had paid all but
+// 5,00 of was charged again at 50,00.
+interface Debt { id: string; dueCents: number; coveredCents: number }
 const debts = ref<Debt[]>([])
 const payDebt = ref(false)
 const debtMethod = ref('')
-const { payInvoice } = useRecordMoney({ patientId: () => a.value.patient_id, accountId: () => context.value?.accountId, teamMemberId: () => context.value?.teamMemberId })
+const { loadOwedReceipts, payInvoice } = useRecordMoney({ patientId: () => a.value.patient_id, accountId: () => context.value?.accountId, teamMemberId: () => context.value?.teamMemberId })
 async function loadDebts() {
   if (!can('payments_allocate') || readOnly.value) return
-  const [inv, pays] = await Promise.all([
-    supabase.from('invoices').select('id, total_cents, status, is_refund, created_at').eq('patient_id', a.value.patient_id).eq('status', 'unpaid').order('created_at'),
-    supabase.from('payments').select('invoice_id, amount_cents').eq('patient_id', a.value.patient_id).not('invoice_id', 'is', null),
-  ])
-  if (inv.error || pays.error) return
-  const paid = new Map<string, number>()
-  for (const p of (pays.data as { invoice_id: string; amount_cents: number }[]) ?? []) paid.set(p.invoice_id, (paid.get(p.invoice_id) ?? 0) + p.amount_cents)
-  debts.value = ((inv.data as { id: string; total_cents: number; status: string; is_refund: boolean }[]) ?? [])
-    .filter((i) => !i.is_refund)
-    .map((i) => ({ id: i.id, dueCents: invoiceDueCents(i, paid.get(i.id) ?? 0) }))
-    .filter((i) => i.dueCents > 0)
+  const owed = await loadOwedReceipts()
+  if (!owed) return
+  debts.value = owed.map((r) => ({ id: r.id, dueCents: r.dueCents, coveredCents: r.coveredCents }))
 }
 onMounted(loadDebts)
 const otherDebts = computed(() => debts.value.filter((d) => d.id !== invoice.value?.id))
@@ -390,7 +384,7 @@ async function run() {
     if (willPayDebt.value) {
       const method = debtNeedsMethod.value ? debtMethod.value : checkoutMethod.value
       for (const d of [...otherDebts.value]) {
-        const why = await payInvoice(d.id, d.dueCents, method)
+        const why = await payInvoice(d.id, d.dueCents, method, d.coveredCents)
         if (why) {
           error.value = why
           await loadDebts()

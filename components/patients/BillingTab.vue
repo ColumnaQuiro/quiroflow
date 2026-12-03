@@ -5,6 +5,7 @@ import { bonoOwedCents } from '~/utils/bonoOwed'
 import { recordBonoPayment, recordBonoSale, specialBonoPriceCents } from '~/utils/bonoSale'
 import { bonoDueCents, installmentBeingPaid, installmentPlanOf, installmentsDue, readInstallmentOptions } from '~/utils/bonoInstallments'
 import { settleInvoiceIfCovered } from '~/utils/settleInvoice'
+import { owedByInvoice } from '~/utils/owing'
 import { validSpanishTaxId } from '~/utils/spanishTaxId'
 import { isReceipt } from '~/utils/paymentReceipts'
 import { onAccountShareCents, paymentRefundableCents } from '~/utils/paymentRefund'
@@ -491,7 +492,7 @@ function openTakePayment(target?: { invoiceId: string; amountCents: number }) {
   const chosen = (target && unpaidInvoices.value.find((i) => i.id === target.invoiceId)) || unpaidInvoices.value[0]
   paymentInvoiceId.value = chosen?.id ?? ''
   paymentDate.value = todayPaymentDate()
-  const cents = chosen && target && chosen.id === target.invoiceId ? target.amountCents : chosen?.total_cents
+  const cents = chosen && target && chosen.id === target.invoiceId ? target.amountCents : chosen ? (owedOnReceipt.value.get(chosen.id) ?? chosen.total_cents) : 0
   resetPaymentRows(cents ? (cents / 100).toFixed(2) : '')
   // The panel opens above the ledger, so a click far down the list would
   // otherwise appear to do nothing.
@@ -499,11 +500,27 @@ function openTakePayment(target?: { invoiceId: string; amountCents: number }) {
 }
 const actionPanel = ref<HTMLElement | null>(null)
 
+// What is really owed on each unpaid receipt (utils/owing owedByInvoice), and
+// how much of a receipt money naming no receipt -- every imported PracticeHub
+// payment -- has already paid. A receipt is settled once its own payments and
+// that money cover it, so a visit PracticeHub money left 5,00 short is
+// settled by collecting or writing off 5,00, not 50,00.
+const owedOnReceipt = computed(() => owedByInvoice(invoices.value, ledgerPayments.value))
+function coveredElsewhereCents(invoiceId: string): number {
+  const invoice = invoices.value.find((i) => i.id === invoiceId)
+  const owed = owedOnReceipt.value.get(invoiceId)
+  if (!invoice || owed === undefined) return 0
+  const allocated = ledgerPayments.value.filter((p) => p.invoice_id === invoiceId).reduce((sum, p) => sum + p.amount_cents, 0)
+  return Math.max(0, invoice.total_cents - allocated - owed)
+}
+
 async function takePayment() {
   const invoice = invoices.value.find((i) => i.id === paymentInvoiceId.value)
   if (!invoice) return
   const rows = paymentRows.value.filter((r) => paymentRowCents(r) > 0)
   if (rows.length === 0) return
+  // Read before the payment lands and the ledger reloads.
+  const coveredCents = coveredElsewhereCents(invoice.id)
   paymentError.value = ''
   // balanceCents is negative when the patient owes money, so this must only
   // run when a credit row actually exists -- otherwise 0 > a negative
@@ -593,7 +610,7 @@ async function takePayment() {
   // would represent the same prepaid money in two places -- which is what
   // 0161 retired for the bonos that were already sold.
 
-  if (await settleInvoiceIfCovered(supabase, invoice.id)) {
+  if (await settleInvoiceIfCovered(supabase, invoice.id, coveredCents)) {
     // Matches the appointment dialog's recordPayment() -- paying off an
     // invoice auto-sends it the same way regardless of which screen it
     // happened from, when the patient has opted in.
@@ -1371,20 +1388,21 @@ async function deletePaymentNow(paymentId: string, invoiceId: string | null, inv
 async function writeOffInvoice(invoiceId: string) {
   const invoice = invoices.value.find((i) => i.id === invoiceId)
   if (!invoice) return
-  const { data: paid } = await supabase.from('payments').select('amount_cents').eq('invoice_id', invoiceId)
-  const paidCents = (paid ?? []).reduce((sum, p) => sum + p.amount_cents, 0)
-  const openCents = invoice.total_cents - paidCents
+  // What is really owed on it, not its total less what is allocated to it:
+  // condoning a PracticeHub visit 5,00 short wrote off all 50,00 and left the
+  // 45,00 already paid as credit on the account.
+  const openCents = owedOnReceipt.value.get(invoiceId) ?? 0
   if (openCents <= 0) return
   pendingAsk.value = {
     title: t(`Write off ${money(openCents)} remaining on ${invoice.invoice_number}?`, `¿Condonar ${money(openCents)} restantes de ${invoice.invoice_number}?`),
     body: [t('This settles the receipt without collecting payment.', 'Esto salda el recibo sin cobrar el pago.')],
     confirmLabel: t('Write off', 'Condonar'),
     tone: 'neutral',
-    run: () => writeOffInvoiceNow(invoiceId, openCents),
+    run: () => writeOffInvoiceNow(invoiceId, openCents, coveredElsewhereCents(invoiceId)),
   }
 }
-async function writeOffInvoiceNow(invoiceId: string, openCents: number) {
-  const { error } = await supabase.from('payments').insert({ account_id: store.accountId!, patient_id: props.patientId, invoice_id: invoiceId, amount_cents: openCents, method: 'write_off' })
+async function writeOffInvoiceNow(invoiceId: string, openCents: number, coveredCents: number) {
+  const { error } = await supabase.from('payments').insert({ account_id: store.accountId!, patient_id: props.patientId, invoice_id: invoiceId, amount_cents: openCents, method: 'write_off', purpose: 'visit' })
   if (error) {
     showToast(t('This receipt was not written off. Try again.', 'No se ha condonado este recibo. Inténtalo de nuevo.') + ` (${error.message})`, 'error')
     return
@@ -1392,7 +1410,7 @@ async function writeOffInvoiceNow(invoiceId: string, openCents: number) {
   // settleInvoiceIfCovered throws when its write is refused; uncaught, the
   // ledger was never reloaded and nothing said why.
   try {
-    await settleInvoiceIfCovered(supabase, invoiceId)
+    await settleInvoiceIfCovered(supabase, invoiceId, coveredCents)
   } catch (err: any) {
     showToast(t('The write-off was recorded, but the receipt could not be marked as paid.', 'La condonación se ha registrado, pero no se ha podido marcar el recibo como pagado.') + (err?.message ? ` (${err.message})` : ''), 'error', 10000)
   }

@@ -12,6 +12,7 @@ import { formatEur } from '~/utils/billing'
 import { normalizeSearchTerm } from '~/utils/searchText'
 import { isReceipt } from '~/utils/paymentReceipts'
 import { paymentRefundableCents } from '~/utils/paymentRefund'
+import { owedByInvoice } from '~/utils/owing'
 import { dateKeyFor } from '~/utils/businessHours'
 import type { LedgerIconName } from './LedgerIcon.vue'
 
@@ -182,15 +183,21 @@ interface LedgerRow {
 /** Whether any row on screen is one the footer's bono note explains. */
 const hasNoMoneyRows = computed(() => rows.value.some((r) => r.noMoneyMoved))
 
+const owedOnReceipt = computed(() => owedByInvoice(props.invoices, props.payments))
+
 const rows = computed<LedgerRow[]>(() => {
   const invoiceRows: LedgerRow[] = props.invoices.map((inv) => {
-    const paidForInvoice = props.payments.filter((p) => p.invoice_id === inv.id).reduce((sum, p) => sum + p.amount_cents, 0)
     // A receipt marked paid is settled even with no payment rows behind it:
     // that is what a visit covered by a prepaid bono looks like, and what
     // settle_imported_invoices() left across the migrated history. Subtracting
     // payments alone showed the full amount outstanding, in red, on visits the
     // patient had already paid for.
-    const openCents = inv.status === 'paid' ? 0 : inv.total_cents - paidForInvoice
+    //
+    // An unpaid one owes what owedByInvoice says, not its total less what is
+    // allocated to it: imported PracticeHub money names no receipt, so a visit
+    // it had paid all but 5,00 of offered "Collect 50,00" and "Write off
+    // 50,00" -- and writing that off condoned 45,00 already paid.
+    const openCents = inv.status === 'paid' ? 0 : (owedOnReceipt.value.get(inv.id) ?? 0)
     const items = props.lineItemDescriptions[inv.id] ?? []
 
     // A refund invoice reads as a credit against the original, not a

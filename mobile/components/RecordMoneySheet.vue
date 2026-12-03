@@ -1,26 +1,28 @@
 <script setup lang="ts">
 import { formatEur } from '../../utils/billing'
-import { invoiceDueCents } from '../../utils/settleInvoice'
 import { specialBonoPriceCents } from '../../utils/bonoSale'
+import type { OwedReceipt } from '../composables/useRecordMoney'
 // "Cobrar" and "Vender bono" from a patient's record (useRecordMoney: the web
 // Billing tab's own steps). Cobrar lists their unpaid charges, oldest first,
 // with what is still due on each; Vender bono offers the clinic's bonos at
 // their price -- or a lower one for this patient, a discount -- paid in full
 // or in part (the rest stays owed on the bono).
-const props = defineProps<{ patientId: string; mode: 'pay' | 'sell'; canPay?: boolean; canSell?: boolean }>()
+// canWriteOff: "Condonar" what is still owed on a charge, as the web's Billing
+// tab offers to the same role (financials_edit_all).
+const props = defineProps<{ patientId: string; mode: 'pay' | 'sell'; canPay?: boolean; canSell?: boolean; canWriteOff?: boolean }>()
 const emit = defineEmits<{ done: [message: string]; close: [] }>()
 
 const supabase = useSupabaseClient()
 const t = useT()
 const { context } = usePractitionerContext()
 const { methods, ensureLoaded, defaultMethod } = usePaymentMethods()
-const { payInvoice, sellBono } = useRecordMoney({
+const { loadOwedReceipts, payInvoice, writeOffInvoice, sellBono } = useRecordMoney({
   patientId: () => props.patientId,
   accountId: () => context.value?.accountId,
   teamMemberId: () => context.value?.teamMemberId,
 })
 
-interface UnpaidInvoice { id: string; invoice_number: string; created_at: string; total_cents: number; status: string; dueCents: number }
+type UnpaidInvoice = OwedReceipt
 interface BonoTemplate { id: string; name: string; session_count: number; price_cents: number }
 
 const tab = ref<'pay' | 'sell'>(props.mode)
@@ -44,27 +46,25 @@ const discounting = ref(false)
 const method = ref('cash')
 const saving = ref(false)
 const error = ref('')
+// Asking "¿Condonar X?" before doing it, as the web does: it settles the
+// charge with no money, and only deleting the payment undoes it.
+const writingOff = ref(false)
 
 async function load() {
   loading.value = true
   loadError.value = ''
-  const [inv, pays, pk] = await Promise.all([
-    supabase.from('invoices').select('id, invoice_number, created_at, total_cents, status, is_refund').eq('patient_id', props.patientId).eq('status', 'unpaid').order('created_at'),
-    supabase.from('payments').select('invoice_id, amount_cents').eq('patient_id', props.patientId).not('invoice_id', 'is', null),
+  writingOff.value = false
+  const [owed, pk] = await Promise.all([
+    loadOwedReceipts(),
     supabase.from('packages').select('id, name, session_count, price_cents').order('name'),
     ensureLoaded(),
   ])
-  if (inv.error || pays.error || pk.error) {
+  if (!owed || pk.error) {
     loadError.value = t('Could not load the charges.', 'No se han podido cargar los cargos.')
     loading.value = false
     return
   }
-  const paid = new Map<string, number>()
-  for (const p of (pays.data as { invoice_id: string; amount_cents: number }[]) ?? []) paid.set(p.invoice_id, (paid.get(p.invoice_id) ?? 0) + p.amount_cents)
-  invoices.value = ((inv.data as (UnpaidInvoice & { is_refund: boolean })[]) ?? [])
-    .filter((i) => !i.is_refund)
-    .map((i) => ({ ...i, dueCents: invoiceDueCents(i, paid.get(i.id) ?? 0) }))
-    .filter((i) => i.dueCents > 0)
+  invoices.value = owed
   bonos.value = (pk.data as BonoTemplate[]) ?? []
   method.value = defaultMethod.value
   pickInvoice(invoices.value[0]?.id ?? '')
@@ -74,6 +74,7 @@ onMounted(load)
 
 function pickInvoice(id: string) {
   invoiceId.value = id
+  writingOff.value = false
   const i = invoices.value.find((x) => x.id === id)
   if (tab.value === 'pay') amount.value = i ? (i.dueCents / 100).toFixed(2) : ''
 }
@@ -119,7 +120,7 @@ async function save() {
       return
     }
     saving.value = true
-    const problem = await payInvoice(selectedInvoice.value.id, cents.value, method.value)
+    const problem = await payInvoice(selectedInvoice.value.id, cents.value, method.value, selectedInvoice.value.coveredCents)
     saving.value = false
     if (problem) {
       error.value = problem
@@ -147,6 +148,25 @@ async function save() {
     return
   }
   emit('done', t(`${selectedBono.value.name} sold.`, `${selectedBono.value.name} vendido.`))
+}
+
+async function writeOff() {
+  const receipt = selectedInvoice.value
+  if (saving.value || !receipt) return
+  if (!writingOff.value) {
+    writingOff.value = true
+    return
+  }
+  error.value = ''
+  saving.value = true
+  const problem = await writeOffInvoice(receipt)
+  saving.value = false
+  writingOff.value = false
+  if (problem) {
+    error.value = problem
+    return
+  }
+  emit('done', t(`${formatEur(receipt.dueCents)} written off.`, `${formatEur(receipt.dueCents)} condonados.`))
 }
 </script>
 
@@ -253,6 +273,14 @@ async function save() {
         <template v-else-if="tab === 'pay'">{{ t(`Record ${formatEur(cents)}`, `Registrar ${formatEur(cents)}`) }}</template>
         <template v-else>{{ cents > 0 ? t(`Sell and record ${formatEur(cents)}`, `Vender y registrar ${formatEur(cents)}`) : t('Sell without payment now', 'Vender sin cobrar ahora') }}</template>
       </AppButton>
+      <template v-if="tab === 'pay' && canWriteOff && selectedInvoice && !loading && !loadError">
+        <p v-if="writingOff" class="text-[12.5px] text-ink-muted" data-cy="money-write-off-note">
+          {{ t(`This settles ${selectedInvoice.invoice_number} without collecting the ${formatEur(selectedInvoice.dueCents)} still owed on it.`, `Esto salda ${selectedInvoice.invoice_number} sin cobrar los ${formatEur(selectedInvoice.dueCents)} que quedan pendientes.`) }}
+        </p>
+        <AppButton :variant="writingOff ? 'primary' : 'quiet'" :disabled="saving" data-cy="money-write-off" @click="writeOff">
+          {{ writingOff ? t(`Write off ${formatEur(selectedInvoice.dueCents)}`, `Condonar ${formatEur(selectedInvoice.dueCents)}`) : t(`Write off ${formatEur(selectedInvoice.dueCents)}…`, `Condonar ${formatEur(selectedInvoice.dueCents)}…`) }}
+        </AppButton>
+      </template>
       <AppButton variant="quiet" @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</AppButton>
     </div>
   </div>

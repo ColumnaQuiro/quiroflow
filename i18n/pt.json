@@ -1837,7 +1837,8 @@
   "{0} written off.": "{0} perdoados.",
   "This settles {0} without collecting the {1} still owed on it.": "Isto salda {0} sem cobrar os {1} que ainda faltam.",
   "Write off {0}": "Perdoar {0}",
-  "Write off {0}…": "Perdoar {0}…"
+  "Write off {0}…": "Perdoar {0}…",
+  "Whose agenda: {0}": "Agenda de: {0}"
  },
  "s": {
   "Your role shows no money.": "A sua função não mostra valores monetários.",

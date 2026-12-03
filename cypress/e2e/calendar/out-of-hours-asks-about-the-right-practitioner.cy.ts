@@ -15,6 +15,8 @@
 // Both tests move the same appointment with the same click. Only the
 // practitioner's own hours differ, which is the only thing that should decide
 // the answer.
+import { choosePractitioner } from '../../support/calendar'
+
 const DAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
 const WHOLE_GRID: [string, string][] = [['08:00', '20:00']]
 
@@ -83,8 +85,8 @@ function seedMove(ownerHours: Record<string, [string, string][]>) {
 // appointment the test then looks for. Day view keeps the visit and the
 // target slot in one always-visible column.
 function enterRescheduleMode() {
-  cy.get('[data-testid=practitioner-tab-all]').click()
-  cy.get('[data-testid=practitioner-tab-all]').should('have.attr', 'aria-pressed', 'true')
+  choosePractitioner('all')
+  cy.get('[data-cy=practitioner-picker]').should('contain.text', 'Whole clinic')
   cy.contains('select', 'Work week').select('day')
   cy.contains('Lauren Movida').click({ force: true })
   cy.get('[data-cy=appt-sheet]').should('be.visible')

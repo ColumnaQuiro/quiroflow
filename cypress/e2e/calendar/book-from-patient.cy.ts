@@ -2,6 +2,8 @@
 // patient the receptionist was looking at had to be searched for all over
 // again. The calendar now carries them: the slot is still picked on the grid,
 // but the new-appointment panel opens with that patient already chosen.
+import { waitForPractitioner } from '../../support/calendar'
+
 describe('Booking from a patient page', () => {
   it('opens the new appointment with that patient chosen, until told otherwise', () => {
     cy.seedStaffAccount().then((account) => {
@@ -16,7 +18,7 @@ describe('Booking from a patient page', () => {
         cy.location('search').should('include', `patient=${patient.id}`)
         cy.get('[data-cy=booking-for]').should('contain.text', 'Booking for Lucía Marín')
 
-        cy.get('[data-testid="practitioner-tabs"]').contains('button', 'Test Owner').should('be.visible')
+        waitForPractitioner('Test Owner')
         cy.clickUntil('[data-cy=new-appointment]', '[data-cy=create-sheet]')
         cy.get('[data-cy=create-sheet]').within(() => {
           // Chosen, and described the way a search result would be.

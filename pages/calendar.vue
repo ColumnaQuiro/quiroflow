@@ -3879,46 +3879,6 @@ function freedSlotUntil(o: WaitlistOffer) {
 // the two choices that make sense on a phone.
 const isPhone = useMediaQuery('(max-width: 767px)')
 const showAgenda = computed(() => isPhone.value && viewMode.value === 'day')
-
-// --- Whose agenda: in the toolbar while it fits, a row of its own when not ---
-// The practitioner tabs share the toolbar with the date, the view and the
-// actions, and on a laptop at 100 % zoom that leaves them almost nothing.
-// They used to scroll sideways inside what was left, with the scrollbar
-// hidden: a clinic with three chiropractors saw "Toda la clínica" and the one
-// chosen, and nothing said the other two were there. When they do not fit
-// they move to the row below the toolbar that a phone uses, every name
-// spelled out, and come back once the toolbar is wide enough to hold them.
-const toolbarRef = ref<HTMLElement | null>(null)
-const practitionerTabsRef = ref<HTMLElement | null>(null)
-const practitionerTabsOwnRow = ref(false)
-// The toolbar width the tabs needed the last time they did not fit.
-let practitionerTabsNeedPx = 0
-function fitPractitionerTabs() {
-  const bar = toolbarRef.value
-  if (!bar) return
-  if (practitionerTabsOwnRow.value) {
-    if (bar.clientWidth >= practitionerTabsNeedPx) practitionerTabsOwnRow.value = false
-    return
-  }
-  const tabs = practitionerTabsRef.value
-  if (!tabs) return
-  const missingPx = tabs.scrollWidth - tabs.clientWidth
-  if (missingPx > 1) {
-    practitionerTabsNeedPx = bar.clientWidth + missingPx
-    practitionerTabsOwnRow.value = true
-  }
-}
-let toolbarObserver: ResizeObserver | undefined
-watch(toolbarRef, (el) => {
-  toolbarObserver?.disconnect()
-  if (!el) return
-  toolbarObserver = new ResizeObserver(() => fitPractitionerTabs())
-  toolbarObserver.observe(el)
-})
-onBeforeUnmount(() => toolbarObserver?.disconnect())
-// What the tabs hold changes their width without resizing the toolbar: the
-// team loading, the chosen one spelling out its name, the tabs coming back.
-watch([practitionerTabsRef, clinicTeamMembers, practitionerFilter], () => nextTick(fitPractitionerTabs), { flush: 'post' })
 const myPractitionerId = computed(() => (clinicTeamMembers.value.some((m) => m.id === store.teamMember?.id) ? store.teamMember!.id : null))
 const agendaScope = computed<'mine' | 'all'>(() => (myPractitionerId.value && practitionerFilter.value === myPractitionerId.value ? 'mine' : 'all'))
 function setAgendaScope(scope: 'mine' | 'all') {
@@ -4161,7 +4121,7 @@ function showNowLineOn(day: Date) {
          flow tracker's h2s are in a drawer that starts closed. -->
     <h1 class="sr-only">{{ t('Calendar', 'Calendario') }}</h1>
     <h2 class="sr-only" data-cy="calendar-range-heading">{{ rangeLabel }}</h2>
-    <header ref="toolbarRef" class="hidden h-12 shrink-0 items-center gap-2 border-b border-line bg-surface px-4 md:flex lg:px-5 xl:gap-3 touch:h-[60px]" data-cy="calendar-toolbar">
+    <header class="hidden h-12 shrink-0 items-center gap-2 border-b border-line bg-surface px-4 md:flex lg:px-5 xl:gap-3 touch:h-[60px]" data-cy="calendar-toolbar">
       <!-- The arrows and "Today" come first, and never move. With the date
            in front of them, every change in its length ("23 nov – 27 nov",
            then "30 nov – 4 dic") slid them sideways under the pointer, so
@@ -4204,7 +4164,7 @@ function showNowLineOn(day: Date) {
           data-cy="calendar-date-picker"
           :aria-expanded="openPop === 'date'"
           :aria-label="t(`Pick a date: ${rangeLabel}`, `Elegir fecha: ${rangeLabel}`)"
-          class="ml-1.5 flex h-8 min-w-[10.5rem] items-center gap-1.5 rounded-ctl px-1.5 text-[16px] font-semibold tabular-nums tracking-tightTitle text-ink-900 hover:bg-surface-subtle xl:min-w-[15rem] touch:h-11"
+          class="ml-1.5 flex h-8 min-w-[10.5rem] items-center gap-1.5 rounded-ctl px-1.5 text-[16px] font-semibold tabular-nums tracking-tightTitle text-ink-900 hover:bg-surface-subtle 2xl:min-w-[15rem] touch:h-11"
           :class="openPop === 'date' ? 'bg-surface-subtle' : ''"
           @click="togglePop('date')"
         >
@@ -4250,60 +4210,20 @@ function showNowLineOn(day: Date) {
       </div>
 
       <!-- Whose agenda: the whole clinic, one practitioner, or the visits
-           with nobody. Initials, with the name on the one chosen, and on all
-           of them from 2xl, where the row has the room. When even that does
-           not fit, the row below the toolbar (fitPractitionerTabs). -->
-      <template v-if="!isPhone && !practitionerTabsOwnRow">
-        <div v-if="!referenceLoaded" data-cy="practitioner-tabs-loading" class="flex min-w-0 items-center gap-1.5 overflow-hidden" aria-busy="true">
-          <UiSkeleton v-for="(w, i) in [96, 22, 22, 22]" :key="i" class="h-[22px] shrink-0 rounded-pill" :style="{ width: `${w}px` }" />
+           with nobody. A drop-down, so any number of practitioners fits
+           (CalendarPractitionerPicker). -->
+      <template v-if="!isPhone">
+        <div v-if="!referenceLoaded" data-cy="practitioner-tabs-loading" class="flex min-w-0 items-center overflow-hidden" aria-busy="true">
+          <UiSkeleton class="h-8 w-40 shrink-0 rounded-ctl" />
         </div>
-        <div
+        <CalendarPractitionerPicker
           v-else-if="clinicTeamMembers.length > 0"
-          ref="practitionerTabsRef"
-          data-testid="practitioner-tabs"
-          role="group"
-          :aria-label="t('Whose agenda', 'Agenda de')"
-          class="flex min-w-0 items-center gap-0.5 overflow-x-auto p-0.5 [scrollbar-width:none]"
-        >
-          <button
-            type="button"
-            data-testid="practitioner-tab-all"
-            class="h-7 shrink-0 rounded-ctl px-3 text-[12.5px] font-normal transition-colors touch:h-11"
-            :class="practitionerFilter === ALL_PRACTITIONERS ? 'bg-brand text-brand-on' : 'text-ink-600 hover:bg-surface-subtle'"
-            :aria-pressed="practitionerFilter === ALL_PRACTITIONERS"
-            @click="practitionerFilter = ALL_PRACTITIONERS"
-          >
-            {{ t('Whole clinic', 'Toda la clínica') }}
-          </button>
-          <button
-            v-for="m in clinicTeamMembers"
-            :key="m.id"
-            type="button"
-            data-testid="practitioner-tab"
-            class="flex h-7 shrink-0 items-center gap-1.5 rounded-ctl pl-[5px] text-[12.5px] font-normal transition-colors touch:h-11"
-            :class="practitionerFilter === m.id ? 'bg-brand pr-3 text-brand-on' : 'pr-[5px] text-ink-600 hover:bg-surface-subtle 2xl:pr-3'"
-            :aria-pressed="practitionerFilter === m.id"
-            :aria-label="m.full_name"
-            :title="m.full_name"
-            @click="practitionerFilter = m.id"
-          >
-            <CalendarPractitionerBadge size="md" :initials="badgeLabels.get(m.id) ?? ''" :color="m.color || null" :name="m.full_name" :class="practitionerFilter === m.id ? 'ring-1 ring-brand-on' : ''" />
-            <span class="whitespace-nowrap" :class="practitionerFilter === m.id ? '' : 'hidden 2xl:inline'">{{ m.full_name }}</span>
-          </button>
-          <button
-            type="button"
-            data-testid="practitioner-tab-unassigned"
-            class="flex h-7 shrink-0 items-center gap-1.5 rounded-ctl pl-[5px] text-[12.5px] font-normal transition-colors touch:h-11"
-            :class="practitionerFilter === UNASSIGNED_PRACTITIONER ? 'bg-brand pr-3 text-brand-on' : 'pr-[5px] text-ink-faint hover:bg-surface-subtle 2xl:pr-3'"
-            :aria-pressed="practitionerFilter === UNASSIGNED_PRACTITIONER"
-            :aria-label="t('No practitioner', 'Sin profesional')"
-            :title="t('No practitioner', 'Sin profesional')"
-            @click="practitionerFilter = UNASSIGNED_PRACTITIONER"
-          >
-            <CalendarPractitionerBadge size="md" initials="" :color="null" :name="null" class="bg-surface" />
-            <span class="whitespace-nowrap" :class="practitionerFilter === UNASSIGNED_PRACTITIONER ? '' : 'hidden 2xl:inline'">{{ t('No practitioner', 'Sin profesional') }}</span>
-          </button>
-        </div>
+          v-model="practitionerFilter"
+          :members="clinicTeamMembers"
+          :labels="badgeLabels"
+          :all-value="ALL_PRACTITIONERS"
+          :unassigned-value="UNASSIGNED_PRACTITIONER"
+        />
       </template>
 
       <span class="grow" />
@@ -4322,7 +4242,7 @@ function showNowLineOn(day: Date) {
         @click="toggleToday"
       >
         <span class="h-[7px] w-[7px] rounded-full bg-info-accent" aria-hidden="true" />
-        <span class="hidden xl:inline">{{ t('In the clinic', 'En clínica') }}</span>
+        <span class="hidden 2xl:inline">{{ t('In the clinic', 'En clínica') }}</span>
         <span class="rounded-pill bg-info-bg px-1.5 py-[3px] tabular-nums text-[11px] font-normal leading-none text-info-text">{{ todayLoaded ? flowRows.length : '–' }}</span>
       </button>
 
@@ -4427,14 +4347,13 @@ function showNowLineOn(day: Date) {
     </div>
 
     <!-- On a phone showing a week, the practitioners keep a row of their
-         own; from md up they are in the toolbar above, unless it has no room
-         left for them (practitionerTabsOwnRow). Until the team has
+         own; from md up they are in the toolbar above. Until the team has
          loaded, placeholder tabs: the "no practitioners" line below used to
          flash on every visit. -->
     <div v-if="isPhone && !referenceLoaded && !showAgenda" data-cy="practitioner-tabs-loading" class="flex h-9 shrink-0 items-center gap-1 overflow-hidden border-b border-line bg-surface px-4 lg:px-6 [@media(pointer:coarse)]:h-12" aria-busy="true">
       <UiSkeleton v-for="w in [96, 64, 112, 88, 104]" :key="w" class="mx-1.5 h-3.5 shrink-0 rounded-ctlSm" :style="{ width: `${w}px` }" />
     </div>
-    <div v-else-if="(isPhone || practitionerTabsOwnRow) && clinicTeamMembers.length > 0 && !showAgenda" data-testid="practitioner-tabs" role="group" :aria-label="t('Whose agenda', 'Agenda de')" class="flex h-9 shrink-0 items-center gap-1 overflow-x-auto border-b border-line bg-surface px-4 lg:px-6 [@media(pointer:coarse)]:h-12">
+    <div v-else-if="isPhone && clinicTeamMembers.length > 0 && !showAgenda" data-testid="practitioner-tabs" role="group" :aria-label="t('Whose agenda', 'Agenda de')" class="flex h-9 shrink-0 items-center gap-1 overflow-x-auto border-b border-line bg-surface px-4 lg:px-6 [@media(pointer:coarse)]:h-12">
       <button
         type="button"
         data-testid="practitioner-tab-all"

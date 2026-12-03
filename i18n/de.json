@@ -1837,7 +1837,8 @@
   "{0} written off.": "{0} abgeschrieben.",
   "This settles {0} without collecting the {1} still owed on it.": "Damit wird {0} ausgeglichen, ohne die noch offenen {1} zu kassieren.",
   "Write off {0}": "{0} abschreiben",
-  "Write off {0}…": "{0} abschreiben…"
+  "Write off {0}…": "{0} abschreiben…",
+  "Whose agenda: {0}": "Kalender von: {0}"
  },
  "s": {
   "Your role shows no money.": "Ihre Rolle zeigt keine Geldbeträge.",

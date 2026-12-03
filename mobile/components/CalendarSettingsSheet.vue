@@ -28,6 +28,7 @@ const props = defineProps<{
   /** The day in a column per room; null when the clinic has no rooms to split by. */
   roomColumns?: boolean | null
   workWeek: boolean
+  hideNoShows: boolean
   startView: AgendaView
   viewOptions: AgendaView[]
   /** Whose diary is open; null when this person sees only their own. */
@@ -41,6 +42,7 @@ const emit = defineEmits<{
   'update:rowsMode': [on: boolean]
   'update:roomColumns': [on: boolean]
   'update:workWeek': [on: boolean]
+  'update:hideNoShows': [on: boolean]
   'update:startView': [view: AgendaView]
   'update:who': [who: string]
   close: []
@@ -287,6 +289,10 @@ const row = 'flex min-h-12 w-full items-center gap-2.5 border-b border-line-row 
           <button type="button" role="switch" :aria-checked="workWeek" :class="row" data-cy="agenda-settings-workweek" @click="emit('update:workWeek', !workWeek)">
             <span class="flex-1">{{ t('Working week only', 'Semana laboral (lun–vie)') }}</span>
             <AppToggleKnob :on="workWeek" />
+          </button>
+          <button type="button" role="switch" :aria-checked="hideNoShows" :class="row" data-cy="agenda-settings-hide-noshows" @click="emit('update:hideNoShows', !hideNoShows)">
+            <span class="flex-1">{{ t('Hide no-shows', 'Ocultar no presentadas') }}</span>
+            <AppToggleKnob :on="hideNoShows" />
           </button>
           <button type="button" role="switch" :aria-checked="view.nowLine" :class="row" data-cy="agenda-settings-nowline" @click="set({ nowLine: !view.nowLine })">
             <span class="flex-1">{{ t('Current time line', 'Línea de la hora actual') }}</span>

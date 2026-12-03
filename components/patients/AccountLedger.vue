@@ -12,6 +12,7 @@ import { formatEur } from '~/utils/billing'
 import { searchNameFilter } from '~/utils/searchText'
 import { isReceipt } from '~/utils/paymentReceipts'
 import { paymentRefundableCents } from '~/utils/paymentRefund'
+import { dateKeyFor } from '~/utils/businessHours'
 import type { LedgerIconName } from './LedgerIcon.vue'
 
 interface InvoiceRow {
@@ -82,6 +83,8 @@ const emit = defineEmits<{
   deletePayment: [payload: { paymentId: string; invoiceId: string | null; amountCents: number }]
   changePaymentMethod: [payload: { paymentId: string; method: string }]
   correctPaymentAmount: [payload: { paymentId: string; amountCents: number; reason: string }]
+  /** paidOn is the new day, 'YYYY-MM-DD'; change_payment_date() keeps the time of day. */
+  changePaymentDate: [payload: { paymentId: string; paidOn: string }]
   writeOffInvoice: [invoiceId: string]
   refundInvoice: [payload: { invoiceId: string | null; paymentId: string | null; amountCents: number; reason: string; method: string; restock: { productId: string; units: number }[] }]
   creditsChanged: []
@@ -166,6 +169,8 @@ interface LedgerRow {
   paymentMethodChangeable?: boolean
   /** Money taken against a receipt, not processor-charged, refunded, a bono or a top-up: what correct_payment_amount() accepts. */
   paymentAmountCorrectable?: boolean
+  /** Recorded by hand and not a top-up: what change_payment_date() accepts (it re-checks the processor columns this row does not carry). */
+  paymentDateChangeable?: boolean
   isRefund?: boolean
   /** Deliberately moves no money -- renders an em dash in Debit and Credit. */
   noMoneyMoved?: boolean
@@ -330,6 +335,10 @@ const rows = computed<LedgerRow[]>(() => {
       p.amount_cents > 0 &&
       !creditPaymentIds.has(p.id) &&
       !props.invoices.some((i) => i.refunds_payment_id === p.id),
+    // A processor dated a Stripe or GoCardless charge itself, and a top-up's
+    // account_credits row keeps its own date: change_payment_date() refuses
+    // those, so the action is not offered on them.
+    paymentDateChangeable: !p.stripe_payment_intent_id && !props.gocardlessPaymentRefs?.[p.id] && p.method !== 'credit' && !creditPaymentIds.has(p.id),
     date: p.paid_at,
     // Negative only for the payments row createRefund() inserts alongside a
     // refund invoice, so this money goes back out belongs in Debit like any
@@ -510,6 +519,11 @@ function actionGroups(row: LedgerRow): ActionGroup[] {
           : []),
         ...(props.canChangePaymentMethod && row.paymentAmountCorrectable
           ? [{ key: 'amount', label: t('Correct amount…', 'Corregir importe…'), icon: 'pencil' as const, dataCy: 'payment-correct-amount', run: () => openAmountModal(paymentId, row.paymentAmountCents ?? 0) }]
+          : []),
+        // Same gate as changing the method: both correct a payment already
+        // received, and change_payment_date() checks the same two permissions.
+        ...(props.canChangePaymentMethod && row.paymentDateChangeable
+          ? [{ key: 'date', label: t('Change date…', 'Cambiar fecha…'), icon: 'calendar' as const, dataCy: 'payment-change-date', run: () => openDateModal(paymentId, row.date, row.paymentMethod ?? '', row.paymentAmountCents ?? 0) }]
           : []),
       ],
     })
@@ -840,6 +854,121 @@ function submitAmountCorrection() {
   closeAmountModal()
 }
 
+// Moving a payment recorded on the wrong day to the day it was really made.
+// change_payment_date() moves paid_at and nothing else, keeping the time of
+// day. What the person needs to know before saving is what does NOT move with
+// it, and that is read here when the dialog opens: a factura keeps its own
+// issue date and VeriFactu record, and a cash count already closed on either
+// day keeps the figures it was closed with. The two date limits (not before
+// the payment a refund sends back, not after a refund of it) are the
+// function's own, mirrored on the input so the picker cannot offer them.
+const dateModalPaymentId = ref<string | null>(null)
+const dateModalCurrent = ref('')
+const dateModalValue = ref('')
+const dateModalMethod = ref('')
+const dateModalMin = ref<string | undefined>(undefined)
+const dateModalMax = ref('')
+const dateModalFactura = ref<{ number: string; issued_at: string } | null>(null)
+const dateModalProcessor = ref(false)
+const dateModalClosedDays = ref<string[]>([])
+
+function openDateModal(paymentId: string, paidAt: string, method: string, amountCents: number) {
+  const current = dateKeyFor(new Date(paidAt))
+  const today = dateKeyFor(new Date())
+  dateModalPaymentId.value = paymentId
+  dateModalCurrent.value = current
+  dateModalValue.value = current
+  dateModalMethod.value = method
+  dateModalFactura.value = null
+  dateModalProcessor.value = false
+  dateModalClosedDays.value = []
+  // A refund: not before the payment it sends back.
+  const refundInvoiceId = amountCents < 0 ? props.payments.find((p) => p.id === paymentId)?.invoice_id : null
+  const refundOf = refundInvoiceId ? props.invoices.find((i) => i.id === refundInvoiceId)?.refunds_payment_id : null
+  const refunded = refundOf ? props.payments.find((p) => p.id === refundOf) : undefined
+  dateModalMin.value = refunded ? dateKeyFor(new Date(refunded.paid_at)) : undefined
+  // A payment: not after the first refund of it.
+  const refundInvoiceIds = new Set(props.invoices.filter((i) => i.refunds_payment_id === paymentId).map((i) => i.id))
+  const firstRefund = props.payments
+    .filter((p) => p.amount_cents < 0 && p.invoice_id && refundInvoiceIds.has(p.invoice_id))
+    .map((p) => dateKeyFor(new Date(p.paid_at)))
+    .sort()[0]
+  dateModalMax.value = firstRefund && firstRefund < today ? firstRefund : today
+  void loadDateModalFacts(paymentId)
+}
+
+async function loadDateModalFacts(paymentId: string) {
+  const [{ data: factura }, { data: payment }] = await Promise.all([
+    supabase.from('facturas').select('number, issued_at').eq('payment_id', paymentId).neq('kind', 'rectificativa').is('annulled_at', null).maybeSingle(),
+    // Not on the ledger's own rows: what else ties a payment to a processor.
+    supabase.from('payments').select('stripe_invoice_id, gocardless_refund_id').eq('id', paymentId).maybeSingle(),
+  ])
+  if (dateModalPaymentId.value !== paymentId) return
+  dateModalFactura.value = (factura as { number: string; issued_at: string } | null) ?? null
+  const p = payment as { stripe_invoice_id: string | null; gocardless_refund_id: string | null } | null
+  dateModalProcessor.value = !!(p?.stripe_invoice_id || p?.gocardless_refund_id)
+}
+
+// Cash only: whether the drawer of the day it leaves or the day it moves to
+// was already counted and closed. A count is a fact about that moment and is
+// never rewritten, so the closed day will no longer match its payments.
+async function loadClosedCashDays(paymentId: string, days: string[]) {
+  if (dateModalMethod.value !== 'cash' || days.length === 0) {
+    dateModalClosedDays.value = []
+    return
+  }
+  const bounds = days.map((d) => {
+    const start = new Date(`${d}T00:00:00`)
+    const end = new Date(start)
+    end.setDate(end.getDate() + 1)
+    return { d, start, end }
+  })
+  const from = new Date(Math.min(...bounds.map((b) => b.start.getTime()))).toISOString()
+  const until = new Date(Math.max(...bounds.map((b) => b.end.getTime()))).toISOString()
+  const { data } = await supabase
+    .from('cash_shifts')
+    .select('opened_at, closed_at')
+    .eq('account_id', store.accountId!)
+    .not('counted_cash_cents', 'is', null)
+    .not('closed_at', 'is', null)
+    .lt('opened_at', until)
+    .gt('closed_at', from)
+  if (dateModalPaymentId.value !== paymentId) return
+  const shifts = (data as { opened_at: string; closed_at: string }[] | null) ?? []
+  dateModalClosedDays.value = bounds
+    .filter((b) => shifts.some((s) => new Date(s.opened_at) < b.end && new Date(s.closed_at) > b.start))
+    .map((b) => b.d)
+}
+
+watch([dateModalPaymentId, dateModalValue], ([paymentId, value]) => {
+  if (!paymentId) return
+  const days = [dateModalCurrent.value, ...(value && value !== dateModalCurrent.value ? [value] : [])]
+  void loadClosedCashDays(paymentId, days)
+})
+
+function closeDateModal() {
+  dateModalPaymentId.value = null
+}
+
+const dateModalValid = computed(
+  () =>
+    !dateModalProcessor.value &&
+    !!dateModalValue.value &&
+    dateModalValue.value !== dateModalCurrent.value &&
+    dateModalValue.value <= dateModalMax.value &&
+    (!dateModalMin.value || dateModalValue.value >= dateModalMin.value),
+)
+
+function submitDateChange() {
+  if (!dateModalPaymentId.value || !dateModalValid.value) return
+  emit('changePaymentDate', { paymentId: dateModalPaymentId.value, paidOn: dateModalValue.value })
+  closeDateModal()
+}
+
+function formatDayKey(day: string) {
+  return formatDate(`${day}T12:00:00`)
+}
+
 // A receipt that sold products (Settings > Products & stock): what can still
 // come back to the shelf -- sold on it, less returned against it already --
 // offered with the refund, all of it by default. Read from the receipt's own
@@ -1003,6 +1132,9 @@ useFocusTrap(methodPanel, closeMethodModal, () => !!methodModalPaymentId.value)
 const amountTitleId = useId()
 const amountPanel = ref<HTMLElement | null>(null)
 useFocusTrap(amountPanel, closeAmountModal, () => !!amountModalPaymentId.value)
+const dateTitleId = useId()
+const datePanel = ref<HTMLElement | null>(null)
+useFocusTrap(datePanel, closeDateModal, () => !!dateModalPaymentId.value)
 const refundTitleId = useId()
 const refundPanel = ref<HTMLElement | null>(null)
 useFocusTrap(refundPanel, closeRefundModal, () => refundModalOpen.value)
@@ -1386,6 +1518,61 @@ const fieldId = useId()
         <button type="button" class="text-[12.5px] text-ink-faint hover:text-ink-muted" @click="closeAmountModal">{{ t('Cancel', 'Cancelar') }}</button>
         <UiBtn variant="primary" size="sm" data-cy="payment-amount-save" :disabled="!amountModalValid" @click="submitAmountCorrection">
           {{ t('Correct amount', 'Corregir importe') }}
+        </UiBtn>
+      </div>
+    </div>
+  </div>
+
+  <div v-if="dateModalPaymentId" class="fixed inset-0 z-20 flex items-center justify-center bg-scrim/40 p-4" @click.self="closeDateModal">
+    <div ref="datePanel" role="dialog" aria-modal="true" :aria-labelledby="dateTitleId" class="max-h-full w-full max-w-sm overflow-y-auto rounded-card border border-line bg-surface p-4 shadow-popover" data-cy="payment-date-modal">
+      <p :id="dateTitleId" class="text-[13.5px] font-semibold text-ink-700">{{ t('Change payment date', 'Cambiar fecha del pago') }}</p>
+      <p class="mt-1 text-[12px] text-ink-faint">
+        {{
+          t(
+            'For a payment recorded on the wrong day. The amount, method and receipt stay as they are; reports move it to the new day, and the change is logged with your name.',
+            'Para un pago registrado en un día equivocado. El importe, el método y el recibo no cambian; los informes lo pasan al nuevo día y el cambio queda registrado con tu nombre.',
+          )
+        }}
+      </p>
+      <p v-if="dateModalProcessor" class="mt-3 rounded-ctl border border-danger-border bg-danger-bg px-2.5 py-1.5 text-[12px] text-danger-text" data-cy="payment-date-processor">
+        {{ t('This payment went through a payment processor, which dated it. Its date cannot be changed.', 'Este pago pasó por una pasarela de pago, que le puso la fecha. No se puede cambiar.') }}
+      </p>
+      <template v-else>
+        <div class="mt-3">
+          <label :for="`${fieldId}-dateModalValue`" class="block text-[11px] text-ink-muted">
+            {{ t(`Paid on (recorded: ${formatDayKey(dateModalCurrent)})`, `Pagado el (registrado: ${formatDayKey(dateModalCurrent)})`) }}
+          </label>
+          <input
+            :id="`${fieldId}-dateModalValue`"
+            v-model="dateModalValue"
+            type="date"
+            :min="dateModalMin"
+            :max="dateModalMax"
+            data-cy="payment-date-input"
+            class="mt-0.5 w-44 rounded-ctlSm border border-line-control px-2 py-1.5 text-[13px]"
+          />
+        </div>
+        <p v-if="dateModalFactura" class="mt-3 text-[12px] text-ink-muted" data-cy="payment-date-factura">
+          {{
+            t(
+              `Factura ${dateModalFactura.number} of ${formatDate(dateModalFactura.issued_at)} does not change: it keeps its issue date and its VeriFactu record.`,
+              `La factura ${dateModalFactura.number} del ${formatDate(dateModalFactura.issued_at)} no cambia: conserva su fecha de expedición y su registro VeriFactu.`,
+            )
+          }}
+        </p>
+        <p v-for="day in dateModalClosedDays" :key="day" class="mt-2 rounded-ctl border border-amber-border bg-amber-bg px-2.5 py-1.5 text-[12px] text-amber-text" data-cy="payment-date-closed-cash">
+          {{
+            t(
+              `The cash for ${formatDayKey(day)} was already counted and closed. That close keeps the figures it was closed with; the day's report will no longer match it.`,
+              `La caja del ${formatDayKey(day)} ya se contó y se cerró. Ese cierre conserva sus cifras; el informe del día dejará de cuadrar con él.`,
+            )
+          }}
+        </p>
+      </template>
+      <div class="mt-4 flex items-center justify-end gap-2">
+        <button type="button" class="text-[12.5px] text-ink-faint hover:text-ink-muted" @click="closeDateModal">{{ t('Cancel', 'Cancelar') }}</button>
+        <UiBtn variant="primary" size="sm" data-cy="payment-date-save" :disabled="!dateModalValid" @click="submitDateChange">
+          {{ t('Change date', 'Cambiar fecha') }}
         </UiBtn>
       </div>
     </div>

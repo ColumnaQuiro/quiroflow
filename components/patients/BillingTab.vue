@@ -1295,6 +1295,20 @@ async function correctPaymentAmount(paymentId: string, amountCents: number, reas
   )
 }
 
+// Moves a payment recorded on the wrong day to the right one, keeping its
+// time of day. change_payment_date() checks the permissions and refuses a
+// processor's charge, a top-up and a date past a refund; its message is shown
+// as it comes. A factura issued for the payment is not touched.
+async function changePaymentDate(paymentId: string, paidOn: string) {
+  const { error } = await supabase.rpc('change_payment_date' as never, { p_payment_id: paymentId, p_paid_on: paidOn } as never)
+  if (error) {
+    showToast(t('The date was not changed', 'No se ha cambiado la fecha') + `: ${error.message}`, 'error', 10000)
+    return
+  }
+  showToast(t(`Payment moved to ${formatShortDateYear(`${paidOn}T12:00:00`)}.`, `Pago movido al ${formatShortDateYear(`${paidOn}T12:00:00`)}.`))
+  await loadAll()
+}
+
 async function deletePayment(paymentId: string, invoiceId: string | null, amountCents: number) {
   const invoice = invoices.value.find((i) => i.id === invoiceId)
 
@@ -3619,6 +3633,7 @@ const fieldId = useId()
       @delete-payment="(p: { paymentId: string; invoiceId: string | null; amountCents: number }) => deletePayment(p.paymentId, p.invoiceId, p.amountCents)"
       @change-payment-method="(p: { paymentId: string; method: string }) => changePaymentMethod(p.paymentId, p.method)"
       @correct-payment-amount="(p: { paymentId: string; amountCents: number; reason: string }) => correctPaymentAmount(p.paymentId, p.amountCents, p.reason)"
+      @change-payment-date="(p: { paymentId: string; paidOn: string }) => changePaymentDate(p.paymentId, p.paidOn)"
       @refund-invoice="(payload: { invoiceId: string | null; paymentId: string | null; amountCents: number; reason: string; method: string; restock: { productId: string; units: number }[] }) => createRefund(payload.invoiceId, payload.paymentId, payload.amountCents, payload.reason, payload.method, payload.restock)"
       @credits-changed="onLedgerCreditsChanged"
     />

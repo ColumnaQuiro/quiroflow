@@ -12246,6 +12246,12 @@
   "Unconfirmed visits are white with a dashed border in their type’s colour; wanting to move, amber.": "As marcações por confirmar aparecem a branco com borda tracejada da cor do tipo; as que querem mudar, a âmbar.",
   "Clock: not confirmed · Globe: booked online · Arrows: wants to move. Red is only ever money.": "Relógio: por confirmar · Globo: reservada online · Setas: quer mudar. O vermelho é só dinheiro.",
   "Visits not confirmed": "Marcações por confirmar",
-  "Also a check on confirmed visits": "Também o ✓ nas confirmadas"
+  "Also a check on confirmed visits": "Também o ✓ nas confirmadas",
+  "The appointment was not deleted.": "A marcação não foi eliminada.",
+  "Where the visit stands": "Em que ponto está a marcação",
+  "History of the appointment": "Histórico da marcação",
+  "History of the appointment · who and when": "Histórico da marcação · quem e quando",
+  "Back to the quick charge": "Voltar à cobrança rápida",
+  "No time ticked: tick one to book it.": "Nenhuma hora marcada: escolha uma para a reservar."
  }
 }

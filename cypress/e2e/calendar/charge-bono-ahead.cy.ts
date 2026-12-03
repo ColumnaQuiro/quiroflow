@@ -35,10 +35,10 @@ function openCalendar() {
   })
 }
 
-// The proposed next visit is ticked when they have none: untick it, so the
+// Nothing is ticked for the next visit until the desk picks a time, so the
 // button only charges and these specs book nothing beside it.
 function untickNextVisit() {
-  cy.get('[data-cy=checkout-slot][data-state=picked]', { timeout: 15000 }).click()
+  cy.get('[data-cy=checkout-slot]', { timeout: 15000 }).should('have.length.greaterThan', 0)
   cy.get('[data-cy=checkout-slot][data-state=picked]').should('not.exist')
 }
 

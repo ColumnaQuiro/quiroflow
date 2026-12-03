@@ -15,7 +15,10 @@ import { pendingFormsLabel } from '~/utils/appointmentStage'
 // onHoverCardEnter): a long one scrolls, and a click on it opens the panel.
 //
 // Order, as on the canvas: who, when, where the patient is, money, this
-// visit's bono, the patient's sticky note, and how to open it. Keyboard focus
+// visit's bono, the notes, and how to open it. Two notes, labelled apart: the
+// one written on this appointment ("bring the MRI") and the patient's sticky
+// note, which follows them to every visit. The appointment's was only in the
+// panel, so a reminder left on a visit went unseen until someone opened it. Keyboard focus
 // on a block shows the same card; touch screens get none, and a tap opens
 // the panel, whose header repeats all of it.
 
@@ -24,7 +27,9 @@ interface HoverAppointment extends StageFacts {
   patient_id: string
   starts_at: string
   ends_at: string
-  patients: { first_name: string; last_name: string | null; sticky_note: string | null } | null
+  /** The appointment's own note (appointments.note). */
+  note?: string | null
+  patients: { first_name: string; last_name: string | null; sticky_note: string | null; photo_storage_path?: string | null } | null
   appointment_types: { name: string } | null
   appointment_type_id?: string | null
   team_members: { full_name: string } | null
@@ -49,10 +54,8 @@ const { stageLine } = useStageLabels()
 const { facts } = useAppointmentFacts(() => props.appointment)
 const { availableCents } = usePatientFinancialSummary(() => props.appointment.patient_id)
 
-const initials = computed(() => {
-  const p = props.appointment.patients
-  return `${p?.first_name?.[0] ?? ''}${p?.last_name?.[0] ?? ''}`.toUpperCase() || '?'
-})
+const appointmentNote = computed(() => props.appointment.note?.trim() || '')
+const patientNote = computed(() => props.appointment.patients?.sticky_note?.trim() || '')
 const inBuilding = computed(() => ['arrived', 'withp', 'checkout'].includes(props.view.stage))
 const visitsLine = computed(() => {
   const f = facts.value
@@ -105,7 +108,13 @@ const lineClass = computed(() => {
 <template>
   <div role="tooltip" data-cy="appt-hover" class="hovercard-pop flex max-h-[calc(100vh-16px)] w-[296px] flex-col overflow-y-auto overflow-x-hidden overscroll-contain rounded-[12px] border border-line-control bg-surface shadow-popover">
     <div class="flex items-center gap-2.5 px-3.5 pb-3 pt-3.5">
-      <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold" :class="inBuilding ? 'bg-brand-tint text-brand-text' : 'bg-chip-bg text-ink-500'">{{ initials }}</span>
+      <PatientsAvatar
+        :first-name="appointment.patients?.first_name"
+        :last-name="appointment.patients?.last_name"
+        :photo-path="appointment.patients?.photo_storage_path"
+        :size="44"
+        :tone="inBuilding ? 'brand' : 'muted'"
+      />
       <div class="flex min-w-0 flex-col gap-px">
         <span class="truncate text-[15px] font-semibold text-ink-900">{{ view.name }}</span>
         <span class="truncate text-[12px] text-ink-muted" data-cy="appt-hover-visits">{{ visitsLine || '\u00A0' }}</span>
@@ -189,9 +198,15 @@ const lineClass = computed(() => {
       </div>
     </div>
 
-    <div v-if="appointment.patients?.sticky_note" class="mx-2.5 mb-2.5 mt-1 rounded-[9px] border border-warning-border bg-warning-bg px-3 py-2.5 text-[12.5px] leading-[1.45] text-ink-700" data-cy="appt-hover-note">
-      <div class="mb-0.5 text-[11px] font-semibold uppercase text-warning-text">{{ t('Patient note', 'Nota del paciente') }}</div>
-      {{ appointment.patients.sticky_note }}
+    <div v-if="appointmentNote || patientNote" class="mx-2.5 mb-2.5 mt-1 flex flex-col gap-2 rounded-[9px] border border-warning-border bg-warning-bg px-3 py-2.5 text-[12.5px] leading-[1.45] text-ink-700" data-cy="appt-hover-notes">
+      <div v-if="appointmentNote" data-cy="appt-hover-appt-note">
+        <div class="mb-0.5 text-[11px] font-semibold uppercase text-warning-text">{{ t('Appointment note', 'Nota de la cita') }}</div>
+        <p class="whitespace-pre-line break-words">{{ appointmentNote }}</p>
+      </div>
+      <div v-if="patientNote" :class="appointmentNote ? 'border-t border-warning-border pt-2' : ''" data-cy="appt-hover-note">
+        <div class="mb-0.5 text-[11px] font-semibold uppercase text-warning-text">{{ t('Patient note', 'Nota del paciente') }}</div>
+        <p class="whitespace-pre-line break-words">{{ patientNote }}</p>
+      </div>
     </div>
 
     <div class="flex items-center gap-1.5 border-t border-line-divider px-3.5 py-2 text-[11.5px] text-ink-muted">

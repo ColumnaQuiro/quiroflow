@@ -9,6 +9,7 @@ interface Patient {
   first_name: string
   last_name: string | null
   status: string
+  photo_storage_path: string | null
 }
 
 const supabase = useSupabaseClient()
@@ -45,7 +46,7 @@ async function load(opts: { silent?: boolean } = {}) {
   const mine = ++run
   if (!opts.silent) loading.value = true
   loadError.value = false
-  let query = supabase.from('patients').select('id, first_name, last_name, status').eq('status', 'active').order('first_name').limit(100)
+  let query = supabase.from('patients').select('id, first_name, last_name, status, photo_storage_path').eq('status', 'active').order('first_name').limit(100)
   const words = search.value.trim().split(/\s+/).map(sanitizeSearchToken).filter(Boolean)
   for (const w of words) query = query.ilike('search_name', `%${normalizeSearchTerm(w)}%`)
   const { data, error } = await query
@@ -117,9 +118,7 @@ watch(search, () => {
         :class="p.id === selectedId ? 'bg-brand-tint' : ''"
         :aria-current="p.id === selectedId ? 'page' : undefined"
       >
-        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-tint text-[13px] font-normal text-brand-text">
-          {{ p.first_name.slice(0, 1).toUpperCase() }}{{ (p.last_name ?? '').slice(0, 1).toUpperCase() }}
-        </span>
+        <PatientsAvatar :first-name="p.first_name" :last-name="p.last_name" :photo-path="p.photo_storage_path" :size="44" />
         <p class="truncate text-[14px] font-normal text-ink-900">{{ p.first_name }} {{ p.last_name ?? '' }}</p>
       </NuxtLink>
       <p v-if="patients.length >= 100" class="px-4 py-3 text-center text-[12.5px] text-ink-muted" data-cy="patients-capped">

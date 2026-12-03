@@ -145,11 +145,6 @@ export function useStaffTeamChat() {
     await markRead(key)
   }
 
-  async function raiseAlert(body: string, roomId: string | null, clinicId: string | null) {
-    const res = await authedFetch<{ id: string; createdAt: string }>('/api/team-messages/send', { method: 'POST', body: { kind: 'alert', body, roomId, clinicId } })
-    upsert({ id: res.id, sender_id: me.value, recipient_id: null, kind: 'alert', body, created_at: res.createdAt, room_id: roomId, clinic_id: clinicId, acknowledged_by: null, acknowledged_at: null })
-  }
-
   async function acknowledge(id: string) {
     const { error } = await supabase.rpc('acknowledge_team_alert' as never, { p_message_id: id } as never)
     if (error) throw error
@@ -157,5 +152,5 @@ export function useStaffTeamChat() {
     if (m && !m.acknowledged_at) upsert({ ...m, acknowledged_by: me.value, acknowledged_at: new Date().toISOString() })
   }
 
-  return { messages, members, loaded, me, now, unread, unreadTotal, alerts, thread, memberName, load, start, stop, markRead, send, raiseAlert, acknowledge }
+  return { messages, members, loaded, me, now, unread, unreadTotal, alerts, thread, memberName, load, start, stop, markRead, send, acknowledge }
 }

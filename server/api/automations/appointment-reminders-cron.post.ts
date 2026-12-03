@@ -90,6 +90,9 @@ export default defineEventHandler(async (event) => {
       await notifyStaffOfOnlineBooking(supabase, appt.account_id, appt.id)
     }
     await sendAppointmentConfirmation(supabase, appt.account_id, appt.id)
+    // And the clinic's automations on "Reserva una cita", which the page's
+    // own call would have fired under the claim just taken here.
+    await fireBookedWithoutStaff(supabase, appt.account_id, appt.id, getRequestURL(event).origin)
   })
 
   // Asked per reminder setting, not per account. It was one select of the

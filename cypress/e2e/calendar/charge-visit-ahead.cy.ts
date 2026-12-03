@@ -1,11 +1,12 @@
-// Charging a visit ahead at the desk (VisitCheckout's "Cobrar por adelantado").
+// Charging a visit before it happens, at the desk.
 //
 // A visit that has not happened yet raises nothing when it is opened, and the
 // salida used to stop there: "No hay nada que cobrar", with no way to take the
-// money a patient was handing over for tomorrow. One press now charges it --
-// and the visit stays booked, because paying ahead is not having come: it can
-// still be cancelled, the money then goes back, and it is closed when it
-// happens.
+// money a patient was handing over for tomorrow. It is charged now exactly as
+// it is once they have come -- the same checkout, nothing ticked until the desk
+// picks how -- and the visit stays booked, because paying ahead is not having
+// come: it can still be cancelled, the money then goes back, and it is closed
+// when it happens. Bonos ahead: charge-bono-ahead.cy.ts.
 //
 // The suite pins clicks to the full panel (cypress/support/e2e.ts); these
 // take the app's own behaviour, where every click opens the salida.
@@ -46,11 +47,13 @@ describe('Charging a visit ahead', () => {
           cy.contains('[data-cy=appt-block]', 'Paga Antes', { timeout: 20000 }).click()
 
           cy.get('[data-cy=checkout-dialog]').within(() => {
-            // Still to come: offered, not charged on open, and not "nothing to charge".
+            // Still to come: the same checkout as on the day, not "nothing to
+            // charge" -- and nothing ticked, so opening it charges nothing.
             cy.get('[data-cy=checkout-dialog-nothing-to-charge]').should('not.exist')
-            cy.get('[data-cy=visit-checkout]').should('not.exist')
-            cy.contains('[data-cy=checkout-charge-ahead]', '45,00 €', { timeout: 15000 }).click()
-            cy.get('[data-cy=checkout-money]').should('have.attr', 'aria-checked', 'true')
+            cy.get('[data-cy=visit-checkout]', { timeout: 15000 }).should('contain', 'Charge this visit').and('not.contain', 'ahead')
+            cy.get('[data-cy=checkout-money]').should('have.attr', 'aria-checked', 'false')
+            cy.get('[data-cy=checkout-dialog-primary]').should('not.contain', 'Charge')
+            cy.get('[data-cy=checkout-money]').should('contain', '45,00').click().should('have.attr', 'aria-checked', 'true')
             cy.get('[data-cy=checkout-dialog-primary]').should('contain', 'Charge').click()
           })
           cy.get('[data-cy=checkout-dialog]', { timeout: 20000 }).should('not.exist')

@@ -740,10 +740,21 @@ async function markNoShow() {
   await maybeApplyMissedFee()
 }
 const deleteOpen = ref(false)
-async function remove() {
+/** Soft delete, so "Hide deleted" has a row to hide. True when it was deleted. */
+async function remove(): Promise<boolean> {
   deleteOpen.value = false
-  // Soft delete, so "Hide deleted" has a row to hide.
-  if (await update({ deleted_at: new Date().toISOString() })) emit('close')
+  const ok = await update({ deleted_at: new Date().toISOString() })
+  if (!ok) return false
+  // A bono session drawn on it before it happened goes back to the bono, with
+  // its charge voided, as a cancellation gives it back: deleted, the visit
+  // will never take it. No session, nothing happens; a completed visit is not
+  // touched (return_visit_bono_session).
+  if (props.appointment.status !== 'completed') {
+    const { error: returnError } = await supabase.rpc('return_visit_bono_session', { p_appointment_id: props.appointment.id })
+    if (returnError) useToast().showToast(t(`Deleted, but its bono session did not go back: ${returnError.message}`, `Eliminada, pero su sesión de bono no ha vuelto al bono: ${returnError.message}`), 'error', 10000)
+  }
+  emit('close')
+  return true
 }
 
 // A read-only calendar (calendar_read_only) sees the appointment and can
@@ -779,10 +790,14 @@ async function useExpectedType() {
 }
 
 // What the visit's window (CheckoutDialog) calls from its own footer when this
-// is its "La cita" tab: the same writes the side panel's footer makes.
+// is its "La cita" tab: the same writes the side panel's footer makes. The
+// window asks "Delete this appointment?" itself and calls `remove` on a yes:
+// this panel's own question is drawn inside the "La cita" tab, which is hidden
+// (v-show) while the footer's menu is used from Salida or Cobro -- so it opened
+// where nobody could see it, the click did nothing, and the visit stayed.
 defineExpose({
   markNoShow,
-  askDelete: () => (deleteOpen.value = true),
+  remove,
   downloadCertificate,
   canAct,
   canDelete,
@@ -1079,6 +1094,7 @@ defineExpose({
           :patient-id="appointment.patient_id"
           :appointment-type-name="appointment.appointment_types?.name"
           :appointment-type-price-cents="priceCents"
+          :status="appointment.status"
           @completed="onBillingCompleted"
         />
       </div>

@@ -138,9 +138,7 @@ const locale = computed(() => t('en-GB', 'es-ES'))
 
 <template>
   <div class="flex h-full min-h-0 flex-col bg-surface-page">
-    <AppPageHeader :title="t('Reports', 'Informes')">
-      <StaffHelpButton v-if="context" />
-    </AppPageHeader>
+    <AppPageHeader :title="t('Reports', 'Informes')" />
 
     <AppSkeletonList v-if="loading" :rows="6" class="min-h-0 flex-1" />
     <p v-else-if="!context || !hasReports" class="m-4 rounded-card border border-line bg-surface px-3.5 py-3 text-[13.5px] text-ink-muted" data-cy="reports-none">

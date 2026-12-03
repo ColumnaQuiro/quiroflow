@@ -178,37 +178,85 @@ describe('The one-screen checkout', () => {
   })
 
   // The week of free times covers the quick case; "Elegir en el calendario"
-  // is the desk's old way: the window closes and the new-appointment panel
-  // opens on this patient, with the whole diary behind it to browse and click.
-  it('hands the next visit to the calendar to pick on the grid', () => {
+  // is for the whole diary. The window closes, the time is picked on the
+  // calendar itself -- no side panel -- and the window comes back with it
+  // ticked, so its one button charges and books it.
+  it('picks the next visit on the calendar and books it from the window', () => {
     cy.seedStaffAccount().then((account) => {
       cy.task<{ id: string }>('db:createAppointmentType', { accountId: account.accountId, name: 'Ajuste', durationMinutes: 30, defaultPriceCents: 4500 }).then((type) => {
         const startsAt = tenMinutesAgo()
-        seedVisit(account, null, 'Elige', 'Calendario', 10, 0, { appointmentTypeId: type.id, startsAt, checkedIn: true, checkedInAt: startsAt }).then(() => {
+        seedVisit(account, null, 'Elige', 'Calendario', 10, 0, { appointmentTypeId: type.id, startsAt, checkedIn: true, checkedInAt: startsAt }).then(({ patientId, appointmentId }) => {
           cy.login(account.email, account.password)
           openSalida('Elige Calendario')
           cy.get('[data-cy=checkout-dialog]').find('[data-cy=checkout-book-on-calendar]', { timeout: 15000 }).should('contain.text', 'Pick on the calendar').click()
 
+          // Picking: the window is gone and nothing opens in its place.
           cy.get('[data-cy=checkout-dialog]').should('not.exist')
-          cy.get('[data-cy=create-sheet]').should('be.visible').within(() => {
-            cy.get('[data-cy=create-patient-selected]').should('contain.text', 'Elige Calendario')
-            cy.get('[data-cy=create-patient-search]').should('not.exist')
-            cy.get('[data-cy=create-type][aria-checked=true]').should('contain.text', 'Ajuste')
-            cy.get('[data-cy=create-submit]').click()
-          })
-          cy.get('[data-cy=create-sheet]', { timeout: 20000 }).should('not.exist')
+          cy.get('[data-cy=create-sheet]').should('not.exist')
+          cy.get('[data-cy=appt-sheet]').should('not.exist')
+          cy.get('[data-cy=pick-next-banner]').should('contain', 'Elige Calendario').and('contain', 'Ajuste')
 
-          // "Reservar otra": several visits at times that follow no rule, the
-          // patient pinned again without searching for them.
-          cy.get('[data-cy=book-again]').should('contain.text', 'Booked for Elige Calendario')
-          cy.get('[data-cy=book-again-start]').click()
-          cy.get('[data-cy=book-again]').should('not.exist')
-          cy.get('[data-cy=booking-for]', { timeout: 15000 }).should('contain.text', 'Elige Calendario')
-          cy.get('[data-cy=new-appointment]').click()
-          cy.get('[data-cy=create-sheet]').should('be.visible').within(() => {
-            cy.get('[data-cy=create-patient-selected]').should('contain.text', 'Elige Calendario')
-            cy.get('[data-cy=create-type][aria-checked=true]').should('contain.text', 'Ajuste')
+          // Cancelling the pick goes back to the window, as it was.
+          cy.get('[data-cy=pick-next-cancel]').click()
+          cy.get('[data-cy=pick-next-banner]').should('not.exist')
+          cy.get('[data-cy=checkout-dialog]').find('[data-cy=checkout-book-on-calendar]', { timeout: 15000 }).click()
+          cy.get('[data-cy=pick-next-banner]').should('be.visible')
+
+          // Tomorrow at 09:30: the day grid is twelve hours (08:00-20:00) tall.
+          const expected = new Date()
+          expected.setDate(expected.getDate() + 1)
+          expected.setHours(9, 30, 0, 0)
+          cy.get('[aria-label="Next"]').click()
+          cy.get('[data-cal-col]').first().then(($c) => {
+            const px = $c[0]!.getBoundingClientRect().height / 12
+            cy.wrap($c).click(30, px * 1.5 + 5)
           })
+          // A day nobody works asks first, as a move there would.
+          cy.get('[data-cy=checkout-dialog], [data-cy=confirm-dialog]', { timeout: 15000 }).then(($el) => {
+            if ($el.is('[data-cy=confirm-dialog]')) cy.get('[data-cy=confirm-dialog-confirm]').click()
+          })
+          cy.get('[data-cy=pick-next-banner]').should('not.exist')
+
+          cy.get('[data-cy=checkout-dialog]', { timeout: 15000 }).within(() => {
+            cy.get('[data-cy=checkout-dialog-new]', { timeout: 15000 }).should('contain', '09:30')
+            cy.get('[data-cy=checkout-dialog-primary]').should('contain', 'Charge').and('contain', 'book').and('contain', '09:30').click()
+          })
+          cy.get('[data-cy=checkout-dialog]', { timeout: 20000 }).should('not.exist')
+
+          cy.task<{ id: string; starts_at: string; status: string }[]>('db:selectRows', { table: 'appointments', columns: 'id, starts_at, status', match: { patient_id: patientId } }).then((rows) => {
+            const next = rows.find((r) => r.id !== appointmentId)
+            expect(next, 'the next visit').to.exist
+            expect(new Date(next!.starts_at).getTime()).to.eq(expected.getTime())
+            expect(next!.status).to.eq('booked')
+          })
+          cy.task<{ status: string }[]>('db:selectRows', { table: 'invoices', columns: 'status', match: { appointment_id: appointmentId } }).then((invoices) => {
+            expect(invoices.map((i) => i.status)).to.deep.equal(['paid'])
+          })
+        })
+      })
+    })
+  })
+
+  // "Eliminar cita" from the footer's menu, with the window on its first tab:
+  // the question used to open inside the hidden "La cita" tab, so nothing
+  // showed, nothing was deleted, and it took a second try from that tab.
+  it('deletes the visit from the footer on the first try, whatever tab is open', () => {
+    cy.seedStaffAccount().then((account) => {
+      cy.task<{ id: string }>('db:createAppointmentType', { accountId: account.accountId, name: 'Ajuste', durationMinutes: 30, defaultPriceCents: 4500 }).then((type) => {
+        const startsAt = tenMinutesAgo()
+        seedVisit(account, null, 'Borra', 'Primera', 10, 0, { appointmentTypeId: type.id, startsAt, checkedIn: true, checkedInAt: startsAt }).then(({ appointmentId }) => {
+          cy.login(account.email, account.password)
+          openSalida('Borra Primera')
+          cy.get('[data-cy=checkout-dialog]').within(() => {
+            cy.get('[data-cy=checkout-dialog-tab-salida]').should('have.attr', 'aria-selected', 'true')
+            cy.get('[data-cy=checkout-dialog-more]', { timeout: 15000 }).click()
+            cy.get('[data-cy=checkout-dialog-delete]').click()
+            cy.get('[data-cy=confirm-dialog]').should('be.visible').and('contain', 'Delete this appointment?')
+            cy.get('[data-cy=confirm-dialog-confirm]').click()
+          })
+          cy.get('[data-cy=checkout-dialog]', { timeout: 20000 }).should('not.exist')
+          cy.task<{ deleted_at: string | null }[]>('db:selectRows', { table: 'appointments', columns: 'deleted_at', match: { id: appointmentId } }).its('0.deleted_at').should('not.eq', null)
+          cy.contains('[data-cy=appt-block]', 'Borra Primera').should('not.exist')
         })
       })
     })

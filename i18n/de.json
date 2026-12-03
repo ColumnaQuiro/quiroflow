@@ -757,7 +757,6 @@
   "The Quirocitas read has not finished: {0} of {1} patients read, cash ledger not yet.": "Das Einlesen aus Quirocitas ist nicht abgeschlossen: {0} von {1} Patienten gelesen, die Kasse noch nicht.",
   "The Quirocitas read has not finished: {0} patients read, cash ledger not yet.": "Das Einlesen aus Quirocitas ist nicht abgeschlossen: {0} Patienten gelesen, die Kasse noch nicht.",
   "The appointment is booked, but the payment was NOT recorded ({0}). Take it from the patient's Money tab.": "Der Termin ist gebucht, aber die Zahlung wurde NICHT erfasst ({0}). Erfassen Sie sie im Tab „Geld“ des Patienten.",
-  "The appointment is kept as cancelled in their history{0}{1}{2}": "Der Termin bleibt als abgesagt in der Historie{0}{1}{2}",
   "The appointment was moved, but the fee was NOT added ({0}). Add it from the patient's Money tab.": "Der Termin wurde verschoben, aber die Gebühr wurde NICHT hinzugefügt ({0}). Fügen Sie sie im Tab „Finanzen“ des Patienten hinzu.",
   "The appointment wasn't moved: {0}": "Der Termin wurde nicht verschoben: {0}",
   "The card was not charged; {0} was added to their balance instead.": "Die Karte wurde nicht belastet; stattdessen wurden {0} zum Saldo hinzugefügt.",
@@ -1792,7 +1791,6 @@
   ", {0} is given back to them": ", {0} werden zurückgegeben",
   "They paid {0} ahead. What happens to it?": "Es wurden {0} im Voraus bezahlt. Was passiert damit?",
   "Give {0} back": "{0} zurückgeben",
-  "Charge {0} ahead": "{0} im Voraus kassieren",
   "Cancelled. Refund of {0} recorded: hand back what was paid at the desk.": "Storniert. Erstattung von {0} erfasst: Geben Sie zurück, was an der Rezeption bezahlt wurde.",
   "They paid {0} ahead": "Es wurden {0} im Voraus bezahlt",
   "What {0} could not answer, and how your team answered it. Add it and next time {1} answers it instead of passing it to you.": "Was {0} nicht beantworten konnte und wie dein Team es gelöst hat. Füg es hinzu, dann antwortet {1} beim nächsten Mal selbst, statt es an euch weiterzugeben.",
@@ -1815,7 +1813,15 @@
   "{0} new suggestions.": "{0} neue Vorschläge.",
   "When is {0} open?": "Wann hat {0} geöffnet?",
   "What fills each blank · {0} ({1})": "Was jede Lücke füllt · {0} ({1})",
-  "Could not save what fills “{0}”.": "Es konnte nicht gespeichert werden, was „{0}“ füllt."
+  "Could not save what fills “{0}”.": "Es konnte nicht gespeichert werden, was „{0}“ füllt.",
+  ", the session goes back to {0}": ", die Sitzung geht an {0} zurück",
+  "The appointment is kept as cancelled in their history{0}{1}{2}{3}": "Der Termin bleibt als abgesagt in der Historie{0}{1}{2}{3}",
+  "Cancelled, but the session did not go back to {0}: {1}": "Abgesagt, aber die Sitzung ging nicht an {0} zurück: {1}",
+  "This visit already used a session of {0}. It goes back to the bono.": "Dieser Termin hat bereits eine Sitzung von {0} verbraucht. Sie geht an das Paket zurück.",
+  "Covered by {0}. The visit closes when they come.": "Abgedeckt durch {0}. Der Besuch wird abgeschlossen, wenn die Person kommt.",
+  "Covered by {0}. All that is left is to close the visit.": "Abgedeckt durch {0}. Es fehlt nur noch, den Besuch abzuschließen.",
+  "Charge {0} ahead": "{0} im Voraus kassieren",
+  "Deleted, but its bono session did not go back: {0}": "Gelöscht, aber die Paketsitzung ging nicht zurück: {0}"
  },
  "s": {
   "1 visit charged and not paid yet (does not stop the close):": "1 Termin abgerechnet und noch nicht bezahlt (verhindert den Abschluss nicht):",
@@ -12137,12 +12143,9 @@
   "No WhatsApp template is chosen for this message, so it is not going out by WhatsApp. Choose one in": "Für diese Nachricht ist keine WhatsApp-Vorlage ausgewählt, daher wird sie nicht per WhatsApp gesendet. Wählen Sie eine unter",
   "Settings › WhatsApp": "Einstellungen › WhatsApp",
   "Messages sends this by WhatsApp, so until a template is chosen here it is not sent by WhatsApp at all.": "Unter Nachrichten wird dies per WhatsApp gesendet; solange hier keine Vorlage ausgewählt ist, geht es nicht per WhatsApp hinaus.",
-  "This appointment hasn't happened yet. To charge it ahead, use “Charge ahead” on the Checkout tab.": "Dieser Termin hat noch nicht stattgefunden. Um ihn im Voraus zu kassieren, nutzen Sie „Im Voraus kassieren“ im Tab Abschluss.",
   "What was paid by card goes back through Stripe; hand the rest back yourself. Recorded with its rectifying factura.": "Was per Karte bezahlt wurde, geht über Stripe zurück; den Rest geben Sie selbst zurück. Mit Korrekturrechnung erfasst.",
   "Hand it back the way they paid. Recorded as a refund, with its rectifying factura.": "Geben Sie es so zurück, wie bezahlt wurde. Als Erstattung erfasst, mit Korrekturrechnung.",
-  "Charge ahead": "Vorauszahlung",
   "This visit has not happened yet.": "Dieser Termin hat noch nicht stattgefunden.",
-  "Paid ahead. The visit closes when they come.": "Im Voraus bezahlt. Der Termin wird abgeschlossen, wenn der Patient kommt.",
   "Already paid. All that is left is to close the visit.": "Bereits bezahlt. Es bleibt nur, den Termin abzuschließen.",
   "Close the visit": "Termin abschließen",
   "Could not close the visit.": "Der Termin konnte nicht abgeschlossen werden.",
@@ -12202,6 +12205,13 @@
   "Each attended visit, for whoever did it, at its price, or its share of the bono it used, in the month it happens.": "Jeder wahrgenommene Termin, für die Person, die ihn durchführt, zu seinem Preis oder zu seinem Anteil am genutzten Paket, im Monat, in dem er stattfindet.",
   "Sessions value": "Wert der Sitzungen",
   "What those visits were worth: the bono session's share of its bono, else the visit's invoice": "Was diese Termine wert waren: der Anteil am Paket, wenn eine Sitzung genutzt wurde, sonst die Rechnung des Termins",
-  "Value of sessions performed": "Wert der durchgeführten Sitzungen"
+  "Value of sessions performed": "Wert der durchgeführten Sitzungen",
+  "This appointment hasn't happened yet.": "Dieser Termin hat noch nicht stattgefunden.",
+  "the bono": "das Paket",
+  "Process · choose how it is paid": "Abwickeln · Zahlungsart wählen",
+  "Paid. The visit closes when they come.": "Bezahlt. Der Besuch wird abgeschlossen, wenn die Person kommt.",
+  "That time has already passed. Pick a later one.": "Diese Uhrzeit ist bereits vorbei. Wählen Sie eine spätere.",
+  "go to any day and click a free slot to pick its time.": "gehen Sie zu einem beliebigen Tag und klicken Sie auf einen freien Slot, um die Uhrzeit zu wählen.",
+  "Paid ahead. The visit closes when they come.": "Im Voraus bezahlt. Der Termin wird abgeschlossen, wenn der Patient kommt."
  }
 }

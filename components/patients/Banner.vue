@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { distinctPreferredName } from '~/utils/searchText'
 import { patientAge } from '~/utils/patientAge'
 import { formatPhoneDisplay } from '~/utils/phone'
 import { clinicDateOf, DEFAULT_CLINIC_TIMEZONE } from '~/utils/clinicClock'
@@ -51,6 +52,7 @@ const messageable = computed(() => props.canMessage ?? props.canContact)
 const pregnancy = computed(() => (props.patient.pregnancy_due_date ? pregnancyProgress(props.patient.pregnancy_due_date, clinicDateOf(new Date(), DEFAULT_CLINIC_TIMEZONE)) : null))
 
 const fullName = computed(() => [props.patient.first_name, props.patient.last_name].filter(Boolean).join(' '))
+const preferredName = computed(() => distinctPreferredName(props.patient.first_name, props.patient.last_name, props.patient.preferred_name))
 const initials = computed(() =>
   [props.patient.first_name?.[0], props.patient.last_name?.[0]].filter(Boolean).join('').toUpperCase() || '?',
 )
@@ -148,8 +150,9 @@ const telHref = computed(() => (phone.value ? `tel:${phone.value.replace(/[^\d+]
           <h1 class="min-w-0 max-w-full text-[17px] font-semibold tracking-tightTitle text-ink-900 [overflow-wrap:anywhere] lg:text-[19px]">{{ fullName || t('Unnamed patient', 'Paciente sin nombre') }}</h1>
           <!-- What the clinic calls them, imported from PracticeHub's
                "Preferred name" or typed in Details. It was stored and then
-               shown nowhere but that dialog. -->
-          <span v-if="patient.preferred_name?.trim()" class="text-[14px] text-ink-muted" data-cy="banner-preferred-name">“{{ patient.preferred_name.trim() }}”</span>
+               shown nowhere but that dialog. Not when it is only the first
+               name again (distinctPreferredName). -->
+          <span v-if="preferredName" class="text-[14px] text-ink-muted" data-cy="banner-preferred-name">“{{ preferredName }}”</span>
           <!-- Pills are alerts, not readouts: each one is something a
                receptionist has to act differently because of. -->
           <UiPill v-if="isVip" tone="brand">{{ t('VIP', 'VIP') }}</UiPill>

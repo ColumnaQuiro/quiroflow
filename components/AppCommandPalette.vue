@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Json } from '~/types/database.types'
-import { normalizeSearchTerm, sanitizeSearchToken } from '~/utils/searchText'
+import { normalizeSearchTerm, sanitizeSearchToken, distinctPreferredName } from '~/utils/searchText'
 import { formatPhoneDisplay } from '~/utils/phone'
 
 interface PatientResult { id: string; first_name: string; last_name: string | null; preferred_name: string | null; date_of_birth: string | null; status: string; phone: string | null; matched: string | null }
@@ -108,7 +108,7 @@ watch(query, (q) => {
         id: p.id,
         first_name: p.first_name,
         last_name: p.last_name,
-        preferred_name: p.preferred_name?.trim() || null,
+        preferred_name: distinctPreferredName(p.first_name, p.last_name, p.preferred_name),
         date_of_birth: p.date_of_birth,
         status: p.status,
         phone: number ? formatPhoneDisplay(number.number, number.country_code) : null,

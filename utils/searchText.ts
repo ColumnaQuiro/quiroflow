@@ -34,3 +34,15 @@ export function searchNameFilter(term: string): string {
   if (words.length === 1) return `search_name.ilike.%${words[0]}%`
   return `and(${words.map((w) => `search_name.ilike.%${w}%`).join(',')})`
 }
+
+// The preferred name worth showing beside a patient's name, or null. Half of
+// those PracticeHub imports are the first name again ("Adriana" for Adriana
+// Pérez); shown beside the name that is only noise. So it is shown when it
+// says something the name does not -- "Toni" for José Antonio -- and searched
+// either way.
+export function distinctPreferredName(firstName: string | null | undefined, lastName: string | null | undefined, preferredName: string | null | undefined): string | null {
+  const preferred = preferredName?.trim()
+  if (!preferred) return null
+  const nameWords = new Set(searchNameWords(`${firstName ?? ''} ${lastName ?? ''}`))
+  return searchNameWords(preferred).every((w) => nameWords.has(w)) ? null : preferred
+}

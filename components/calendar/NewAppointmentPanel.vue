@@ -2,7 +2,7 @@
 import type { BusinessHours } from '~/utils/businessHours'
 import { hoursKnownOn, practitionerWindowsOn, withinWindows } from '~/utils/businessHours'
 import { effectivePriceCents, effectiveDuration, type AppointmentTypeOverride } from '~/utils/appointmentOverrides'
-import { sanitizeSearchToken, searchNameFilter } from '~/utils/searchText'
+import { sanitizeSearchToken, searchNameFilter, distinctPreferredName } from '~/utils/searchText'
 import { COUNTRIES_BY_NAME } from '~/utils/countries'
 import { splitDialPrefix } from '~/utils/phone'
 import { formatEur, formatTime } from '~/utils/billing'
@@ -910,7 +910,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
             >
               <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-chip-bg text-[12px] font-semibold text-ink-500">{{ initials(p) }}</span>
               <span class="flex min-w-0 flex-1 flex-col">
-                <span class="truncate text-[14px] font-normal text-ink-900">{{ p.first_name }} {{ p.last_name }}<span v-if="p.preferred_name?.trim()" class="text-ink-muted" data-cy="create-patient-preferred-name"> “{{ p.preferred_name.trim() }}”</span></span>
+                <span class="truncate text-[14px] font-normal text-ink-900">{{ p.first_name }} {{ p.last_name }}<span v-if="distinctPreferredName(p.first_name, p.last_name, p.preferred_name)" class="text-ink-muted" data-cy="create-patient-preferred-name"> “{{ distinctPreferredName(p.first_name, p.last_name, p.preferred_name) }}”</span></span>
                 <span class="truncate text-[12px] text-ink-muted">{{ p.sub }}</span>
               </span>
               <UiPill v-for="f in p.flags" :key="f" tone="brand" class="shrink-0" data-cy="create-patient-flag">{{ f }}</UiPill>

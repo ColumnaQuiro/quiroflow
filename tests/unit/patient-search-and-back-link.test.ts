@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { searchNameFilter, searchNameWords } from '../../utils/searchText'
+import { distinctPreferredName, searchNameFilter, searchNameWords } from '../../utils/searchText'
 import { calendarDayFromQuery, isPatientBackTarget, patientBackTarget } from '../../utils/patientBackLink'
 
 // patients.search_name is unaccent_lower(first + last + preferred name). Every
@@ -20,6 +20,20 @@ describe('searchNameFilter', () => {
   it('strips what would break or widen a PostgREST filter', () => {
     expect(searchNameFilter('an%a, (x)')).toBe('and(search_name.ilike.%ana%,search_name.ilike.%x%)')
     expect(searchNameFilter('%,()')).toBe('search_name.ilike.%%')
+  })
+})
+
+describe('distinctPreferredName', () => {
+  it('is shown when it says something the name does not', () => {
+    expect(distinctPreferredName('José Antonio', 'Ibáñez', ' Toni ')).toBe('Toni')
+  })
+
+  it('is not shown when it is only the name again', () => {
+    expect(distinctPreferredName('Adriana', 'Pérez', 'adriana')).toBeNull()
+    expect(distinctPreferredName('María José', 'Ruiz', 'Maria')).toBeNull()
+    expect(distinctPreferredName('Ana', null, 'Ana Ruiz')).toBe('Ana Ruiz')
+    expect(distinctPreferredName('Ana', 'Ruiz', '  ')).toBeNull()
+    expect(distinctPreferredName('Ana', 'Ruiz', null)).toBeNull()
   })
 })
 

@@ -28,22 +28,26 @@ const who = computed(() =>
   props.ownerOnly
     ? t('Only the clinic owner can see it.', 'Solo puede verlo el propietario de la clínica.')
     : t('The clinic owner can give it to you in Settings → Roles.', 'Puede dártelo el propietario de la clínica en Ajustes → Roles.'))
+// One string, so the space between the two sentences survives the template
+// compiler (it trims whitespace between a <template> and an interpolation).
+const text = computed(() => (props.reason ? `${props.reason} ${who.value}` : who.value))
 </script>
 
 <template>
-  <div v-if="compact" class="flex items-start gap-2.5 rounded-ctl border border-line-divider bg-surface-subtle px-3 py-2.5" data-cy="report-no-permission" role="note">
-    <span class="mt-px flex h-6 w-6 shrink-0 items-center justify-center rounded-ctlSm border border-line-divider bg-surface text-ink-muted" aria-hidden="true">
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+  <!-- The icon sits on the title's line rather than in a column of its own:
+  a block can be a quarter of the page wide, and a second column left the
+  sentence a word or two per line. -->
+  <div v-if="compact" class="min-w-0 rounded-ctl border border-line-divider bg-surface-subtle px-3 py-2.5 text-[12.5px] leading-snug" data-cy="report-no-permission" role="note">
+    <p class="flex items-start gap-1.5 font-medium text-ink-900">
+      <svg class="mt-[2px] shrink-0 text-ink-muted" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
       </svg>
-    </span>
-    <div class="min-w-0 text-[12.5px] leading-snug">
-      <p class="font-medium text-ink-900">{{ title }}</p>
-      <p class="text-ink-muted2"><template v-if="reason">{{ reason }} </template>{{ who }}</p>
-    </div>
+      <span>{{ title }}</span>
+    </p>
+    <p class="mt-1 text-ink-muted2 [overflow-wrap:anywhere]">{{ text }}</p>
   </div>
 
-  <UiEmptyState v-else :title="title" :description="reason ? `${reason} ${who}` : who" data-cy="report-no-permission">
+  <UiEmptyState v-else :title="title" :description="text" data-cy="report-no-permission">
     <template #icon>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />

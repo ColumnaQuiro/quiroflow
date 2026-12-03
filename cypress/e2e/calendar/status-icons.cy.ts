@@ -14,7 +14,9 @@ function openCalendar() {
   })
 }
 const block = (name: string) => cy.contains('[data-cy=appt-block]', name, { timeout: 20000 })
-const borderStyle = (name: string) => block(name).then(($el) => getComputedStyle($el[0]!).borderTopStyle)
+// The grid's wrapper carries data-cy; the painted block inside it is the one with data-size.
+const painted = (name: string) => block(name).find('[data-size]')
+const expectBorder = (name: string, style: string) => painted(name).should(($el) => expect(getComputedStyle($el[0]!).borderTopStyle).to.eq(style))
 
 describe('Calendar status icons', () => {
   it('draws unconfirmed visits in their colour with a badge, and the dashed border when asked', () => {
@@ -31,8 +33,8 @@ describe('Calendar status icons', () => {
           block('Sin Confirmar').should('have.attr', 'data-stage', 'pending').find('[data-cy=appt-status-badge][data-kind=pending]').should('exist')
           block('Quiere Cambiar').find('[data-cy=appt-status-badge][data-kind=resched]').should('exist')
           block('Ya Confirmada').find('[data-cy=appt-status-badge][data-kind=confirmed]').should('exist')
-          borderStyle('Sin Confirmar').should('eq', 'solid')
-          block('Sin Confirmar').should(($el) => expect(getComputedStyle($el[0]!).backgroundColor).to.eq('rgb(79, 70, 229)'))
+          expectBorder('Sin Confirmar', 'solid')
+          painted('Sin Confirmar').should(($el) => expect(getComputedStyle($el[0]!).backgroundColor).to.eq('rgb(79, 70, 229)'))
 
           // The gear: the old dashed border, for whoever prefers it.
           cy.get('[data-cy=calendar-display]').click()
@@ -41,9 +43,9 @@ describe('Calendar status icons', () => {
           cy.get('[data-cy=calendar-confirmed-check]').should('not.exist')
           cy.get('[data-cy=calendar-settings-close]').click()
 
-          borderStyle('Sin Confirmar').should('eq', 'dashed')
+          expectBorder('Sin Confirmar', 'dashed')
           block('Sin Confirmar').find('[data-cy=appt-status-badge]').should('not.exist')
-          borderStyle('Quiere Cambiar').should('eq', 'dashed')
+          expectBorder('Quiere Cambiar', 'dashed')
           cy.window().then((win) => expect(JSON.parse(win.localStorage.getItem('quiroflow-calendar-view') ?? '{}').statusLook).to.eq('dashed'))
 
           // Back to the badges, without the check on confirmed visits.
@@ -58,7 +60,7 @@ describe('Calendar status icons', () => {
           // Kept for the next visit to the calendar.
           cy.reload()
           block('Ya Confirmada').should('exist').find('[data-cy=appt-status-badge]').should('not.exist')
-          borderStyle('Sin Confirmar').should('eq', 'solid')
+          expectBorder('Sin Confirmar', 'solid')
         })
       })
     })

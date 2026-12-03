@@ -672,8 +672,12 @@ watch(tab, (now, before) => {
       aria-modal="true"
       :aria-label="patientName"
       class="flex max-h-[calc(100vh-24px)] w-full flex-col overflow-hidden rounded-t-[18px] bg-surface shadow-popover md:max-h-[calc(100vh-48px)] md:rounded-card"
-      :class="cancelling ? 'md:max-w-[600px]' : 'md:max-w-[1150px]'"
+      :class="cancelling ? 'md:max-w-[600px]' : 'h-[calc(100dvh-24px)] md:h-[min(760px,calc(100dvh-48px))] md:max-w-[1150px]'"
     >
+      <!-- One height for every tab: sized to its content, the window jumped
+      taller or shorter at each tab switch (and again as a tab finished
+      loading). The tabs scroll inside it instead. The cancel step keeps its
+      own, smaller size. -->
       <!-- Cancelling: its own header, back to the window or close. -->
       <CalendarCancelStep v-if="cancelling" :appointment="cancelAppointment" :room-name="roomName ?? ''" @back="cancelling = false" @close="emit('close')" @done="onCancelled" />
       <template v-else>

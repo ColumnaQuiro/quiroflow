@@ -1836,6 +1836,15 @@
   "Receipt {0} created for {1}.": "Beleg {0} für {1} erstellt."
  },
  "s": {
+  "Your role shows no money.": "Ihre Rolle zeigt keine Geldbeträge.",
+  "You don't have permission to see this figure": "Sie haben keine Berechtigung, diese Kennzahl zu sehen",
+  "You don't have permission to see this report": "Sie haben keine Berechtigung, diesen Bericht zu sehen",
+  "Only the clinic owner can see it.": "Nur der Inhaber der Praxis kann ihn sehen.",
+  "The clinic owner can give it to you in Settings → Roles.": "Der Inhaber der Praxis kann sie Ihnen unter Einstellungen → Rollen und Berechtigungen erteilen.",
+  "This report needs the “Charge and issue receipts” permission.": "Dieser Bericht benötigt die Berechtigung „Abrechnen und Belege ausstellen“.",
+  "It shows what each person earns or costs.": "Er zeigt, was jede Person verdient oder kostet.",
+  "Your role only shows your own figures (“Only their own figures”), and this report is about the whole clinic.": "Ihre Rolle zeigt nur Ihre eigenen Zahlen („Nur eigene Zahlen“), und dieser Bericht betrifft die ganze Praxis.",
+  "Your role only shows your own figures (“Only their own figures”), and you have no visits of your own as a practitioner.": "Ihre Rolle zeigt nur Ihre eigenen Zahlen („Nur eigene Zahlen“), und Sie haben keine eigenen Termine als Behandler.",
   "Shared bono · 1 left": "Geteiltes Paket · 1 übrig",
   "Shared bonos": "Geteilte Pakete",
   "Shared with this patient": "Mit diesem Patienten geteilt",

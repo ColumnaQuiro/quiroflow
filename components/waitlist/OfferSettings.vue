@@ -50,31 +50,31 @@ const option = (on: boolean) => `flex cursor-pointer items-start gap-3 rounded-[
 
 <template>
   <section aria-labelledby="h-waitlist-offers" class="mb-4 rounded-card border border-line bg-surface p-4 shadow-card" data-cy="waitlist-offer-settings" :data-ready="saved ? 'true' : undefined">
-    <h2 id="h-waitlist-offers" class="text-[15px] font-bold text-ink-900">{{ t('When a slot frees up', 'Cuando se libera un hueco') }}</h2>
+    <h2 id="h-waitlist-offers" class="text-[15px] font-semibold text-ink-900">{{ t('When a slot frees up', 'Cuando se libera un hueco') }}</h2>
 
     <label class="mt-3 flex items-start gap-3" :class="canEdit ? 'cursor-pointer' : 'cursor-default'">
       <input v-model="auto" type="checkbox" :disabled="!canEdit" class="mt-0.5 h-5 w-5 shrink-0 accent-brand" data-cy="waitlist-auto-offer" />
       <span>
-        <span class="block text-[14px] font-semibold text-ink-900">{{ t('Offer it to the waitlist automatically', 'Ofrecerlo a la lista de espera automáticamente') }}</span>
+        <span class="block text-[14px] font-normal text-ink-900">{{ t('Offer it to the waitlist automatically', 'Ofrecerlo a la lista de espera automáticamente') }}</span>
         <span class="block text-[12.5px] leading-snug text-ink-muted">
           {{ t('Whenever a visit is cancelled or moved — by the desk, by the patient on WhatsApp or from an integration — without anyone having to remember. When a patient cancels from their app or portal it is always offered.', 'Siempre que se cancele o mueva una cita — desde recepción, por el paciente en WhatsApp o desde una integración — sin que nadie tenga que acordarse. Cuando un paciente cancela desde su app o portal se ofrece siempre.') }}
         </span>
       </span>
     </label>
 
-    <p class="mt-4 text-[12.5px] font-semibold text-ink-muted">{{ t('Who gets the offer', 'A quién se ofrece') }}</p>
+    <p class="mt-4 text-[12.5px] font-normal text-ink-muted">{{ t('Who gets the offer', 'A quién se ofrece') }}</p>
     <div class="mt-1.5 grid gap-2 sm:grid-cols-2" role="radiogroup" :aria-label="t('Who gets the offer', 'A quién se ofrece')">
       <label :class="option(mode === 'one_by_one')" data-cy="waitlist-mode-one">
         <input v-model="mode" type="radio" value="one_by_one" :disabled="!canEdit" class="mt-1 accent-brand" />
         <span>
-          <span class="block text-[14px] font-semibold text-ink-900">{{ t('One by one, in order', 'Uno a uno, por orden') }}</span>
+          <span class="block text-[14px] font-normal text-ink-900">{{ t('One by one, in order', 'Uno a uno, por orden') }}</span>
           <span class="block text-[12.5px] leading-snug text-ink-muted">{{ t('The first in line gets it, with a deadline; if they do not accept, the next.', 'El primero de la lista, con un plazo; si no acepta, el siguiente.') }}</span>
         </span>
       </label>
       <label :class="option(mode === 'all_at_once')" data-cy="waitlist-mode-all">
         <input v-model="mode" type="radio" value="all_at_once" :disabled="!canEdit" class="mt-1 accent-brand" />
         <span>
-          <span class="block text-[14px] font-semibold text-ink-900">{{ t('Everyone at once', 'A todos a la vez') }}</span>
+          <span class="block text-[14px] font-normal text-ink-900">{{ t('Everyone at once', 'A todos a la vez') }}</span>
           <span class="block text-[12.5px] leading-snug text-ink-muted">{{ t('Everyone who fits is told together and the first to accept books it; the rest stay on the list.', 'Se avisa a todos los que encajan y el primero que acepta se lo queda; los demás siguen en la lista.') }}</span>
         </span>
       </label>
@@ -82,7 +82,7 @@ const option = (on: boolean) => `flex cursor-pointer items-start gap-3 rounded-[
 
     <p v-if="messageRules === 0" class="mt-3 rounded-ctl border border-warning-border bg-warning-bg px-3 py-2 text-[12.5px] text-warning-text" data-cy="waitlist-no-message">
       {{ t('Nobody will be told: no automation sends the offer. Switch one on for "Waitlist slot offered" in', 'Nadie recibirá el aviso: ninguna automatización envía la oferta. Activa una para «Hueco ofrecido de la lista de espera» en') }}
-      <NuxtLink to="/automations" class="font-semibold underline">{{ t('Automations', 'Automatizaciones') }}</NuxtLink>.
+      <NuxtLink to="/automations" class="font-normal underline">{{ t('Automations', 'Automatizaciones') }}</NuxtLink>.
     </p>
 
     <div v-if="canEdit" class="mt-3 flex justify-end">

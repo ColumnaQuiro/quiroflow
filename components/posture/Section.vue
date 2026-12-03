@@ -352,14 +352,14 @@ const num = (n: number | null | undefined) => (n === null || n === undefined ? '
 <template>
   <section class="flex flex-col gap-3" data-cy="posture-section" :data-ready="loading ? undefined : 'true'">
     <div class="flex flex-wrap items-center gap-3" data-pdf-skip>
-      <h3 class="text-[15px] font-bold text-ink-900">{{ mode === 'squat' ? t('Squat', 'Sentadilla') : t('Posture', 'Postura') }}</h3>
+      <h3 class="text-[15px] font-semibold text-ink-900">{{ mode === 'squat' ? t('Squat', 'Sentadilla') : t('Posture', 'Postura') }}</h3>
       <div class="inline-flex overflow-hidden rounded-ctl border border-line-control" role="group" :aria-label="t('Assessment', 'Valoración')">
-        <button type="button" class="h-8 px-3 text-[12.5px] font-semibold touch:h-11" :class="mode === 'posture' ? 'bg-brand-tint text-brand-text' : 'bg-surface text-ink-700'" :aria-pressed="mode === 'posture'" data-cy="posture-mode-posture" @click="mode = 'posture'">{{ t('Posture', 'Postura') }}</button>
-        <button type="button" class="h-8 px-3 text-[12.5px] font-semibold touch:h-11" :class="mode === 'squat' ? 'bg-brand-tint text-brand-text' : 'bg-surface text-ink-700'" :aria-pressed="mode === 'squat'" data-cy="posture-mode-squat" @click="mode = 'squat'">{{ t('Squat', 'Sentadilla') }}</button>
+        <button type="button" class="h-8 px-3 text-[12.5px] font-normal touch:h-11" :class="mode === 'posture' ? 'bg-brand-tint text-brand-text' : 'bg-surface text-ink-700'" :aria-pressed="mode === 'posture'" data-cy="posture-mode-posture" @click="mode = 'posture'">{{ t('Posture', 'Postura') }}</button>
+        <button type="button" class="h-8 px-3 text-[12.5px] font-normal touch:h-11" :class="mode === 'squat' ? 'bg-brand-tint text-brand-text' : 'bg-surface text-ink-700'" :aria-pressed="mode === 'squat'" data-cy="posture-mode-squat" @click="mode = 'squat'">{{ t('Squat', 'Sentadilla') }}</button>
       </div>
       <span class="text-[12.5px] text-ink-muted">{{ t('Estimates from photos, to document and explain', 'Estimaciones a partir de fotos, para documentar y explicar') }}</span>
       <span class="flex-1" />
-      <NuxtLink v-if="can('visit_notes_access')" :to="mode === 'squat' ? `/patients/posture/${patientId}?kind=squat` : `/patients/posture/${patientId}`" class="inline-flex h-9 items-center rounded-ctl bg-brand px-3.5 text-[13px] font-semibold text-brand-on touch:h-11" :data-cy="mode === 'squat' ? 'squat-new' : 'posture-new'">{{ mode === 'squat' ? t('New squat', 'Nueva sentadilla') : t('New assessment', 'Nueva valoración') }}</NuxtLink>
+      <NuxtLink v-if="can('visit_notes_access')" :to="mode === 'squat' ? `/patients/posture/${patientId}?kind=squat` : `/patients/posture/${patientId}`" class="inline-flex h-9 items-center rounded-ctl bg-brand px-3.5 text-[13px] font-normal text-brand-on touch:h-11" :data-cy="mode === 'squat' ? 'squat-new' : 'posture-new'">{{ mode === 'squat' ? t('New squat', 'Nueva sentadilla') : t('New assessment', 'Nueva valoración') }}</NuxtLink>
     </div>
 
     <PostureSquat v-if="mode === 'squat'" :patient-id="patientId" :can="can" />
@@ -372,8 +372,8 @@ const num = (n: number | null | undefined) => (n === null || n === undefined ? '
     <template v-else-if="list.length">
       <div class="grid grid-cols-2 gap-3 md:grid-cols-5" data-pdf-block="kpis">
         <div v-for="k in kpis" :key="k.key" class="rounded-card border border-line bg-surface p-3.5 shadow-card" data-pdf-kpi :data-cy="`posture-kpi-${k.key}`">
-          <p class="text-[11px] font-[640] uppercase tracking-[.04em] text-ink-muted" data-pdf-label>{{ k.label }}</p>
-          <p class="mt-1 font-mono text-[22px] font-semibold text-ink-900" data-pdf-value>{{ num(k.now) }}<span class="ml-1 text-[12.5px] font-normal text-ink-muted">{{ k.unit }}</span></p>
+          <p class="text-[11px] font-medium uppercase tracking-[.04em] text-ink-muted" data-pdf-label>{{ k.label }}</p>
+          <p class="mt-1 tabular-nums text-[22px] font-semibold text-ink-900" data-pdf-value>{{ num(k.now) }}<span class="ml-1 text-[12.5px] font-normal text-ink-muted">{{ k.unit }}</span></p>
           <p class="text-[12px] text-ink-muted" data-pdf-note>
             <template v-if="delta(k.then, k.now) !== null">{{ t(`${day(pair[0]!.taken_at)}: ${num(k.then)} ${k.unit}`, `${day(pair[0]!.taken_at)}: ${num(k.then)} ${k.unit}`) }} · <span :class="kpiClass(k)">{{ delta(k.then, k.now)! > 0 ? '+' : '' }}{{ num(delta(k.then, k.now)) }}</span></template>
             <template v-else>{{ day(pair[pair.length - 1]?.taken_at ?? list[list.length - 1]!.taken_at) }}</template>
@@ -391,10 +391,10 @@ const num = (n: number | null | undefined) => (n === null || n === undefined ? '
           <li v-for="a in [...list].reverse()" :key="a.id" class="flex items-start gap-2.5 px-3 py-2.5" data-cy="posture-row">
             <input type="checkbox" class="mt-1" :checked="picked.includes(a.id)" :aria-label="t(`Compare ${day(a.taken_at)}`, `Comparar ${day(a.taken_at)}`)" @change="toggle(a.id)" />
             <div class="min-w-0 flex-1">
-              <p class="text-[13.5px] font-semibold text-ink-900">{{ day(a.taken_at) }}</p>
+              <p class="text-[13.5px] font-normal text-ink-900">{{ day(a.taken_at) }}</p>
               <p class="text-[12px] text-ink-muted">{{ [a.team_members?.full_name, (Object.keys(a.views).length === 1 ? t('1 photo', '1 foto') : t(`${Object.keys(a.views).length} photos`, `${Object.keys(a.views).length} fotos`)), viewsNote(a)].filter(Boolean).join(' · ') }}</p>
               <label class="mt-1 flex items-center gap-1.5 text-[12px] text-ink-700"><input type="checkbox" :checked="a.shared_with_patient" :disabled="!can('visit_notes_edit')" data-cy="posture-share" @change="setShared(a, ($event.target as HTMLInputElement).checked)" />{{ t('Patient can see it', 'Lo ve el paciente') }}</label>
-              <button type="button" class="mt-1.5 inline-flex h-8 items-center rounded-ctl border border-line-control px-2.5 text-[12px] font-semibold text-ink-700 hover:bg-surface-subtle disabled:opacity-60" :disabled="reporting === a.id" data-cy="posture-report" @click="openReport(a)">{{ reporting === a.id ? t('Preparing…', 'Preparando…') : t('Report (PDF)', 'Informe (PDF)') }}</button>
+              <button type="button" class="mt-1.5 inline-flex h-8 items-center rounded-ctl border border-line-control px-2.5 text-[12px] font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-60" :disabled="reporting === a.id" data-cy="posture-report" @click="openReport(a)">{{ reporting === a.id ? t('Preparing…', 'Preparando…') : t('Report (PDF)', 'Informe (PDF)') }}</button>
             </div>
             <button v-if="can('visit_notes_delete')" type="button" class="text-[12px] text-ink-muted hover:text-danger-text" :aria-label="t('Delete', 'Eliminar')" @click="removing = a">✕</button>
           </li>
@@ -402,11 +402,11 @@ const num = (n: number | null | undefined) => (n === null || n === undefined ? '
 
         <div class="flex flex-col gap-2 rounded-card border border-line bg-surface p-3.5">
           <div class="flex flex-wrap items-center gap-2">
-            <p class="text-[13.5px] font-semibold text-ink-900">{{ pair.map((a) => day(a.taken_at)).join(t(' vs ', ' frente a ')) }}</p>
+            <p class="text-[13.5px] font-normal text-ink-900">{{ pair.map((a) => day(a.taken_at)).join(t(' vs ', ' frente a ')) }}</p>
             <span class="flex-1" />
             <label class="flex items-center gap-1.5 text-[12.5px] text-ink-700"><input v-model="showValues" type="checkbox" data-cy="posture-values" />{{ t('Values on the photo', 'Valores en la foto') }}</label>
             <div class="inline-flex overflow-hidden rounded-ctl border border-line-control" role="group" :aria-label="t('View', 'Vista')">
-              <button v-for="v in views" :key="v" type="button" class="h-8 px-3 text-[12.5px] font-semibold" :class="view === v ? 'bg-brand-tint text-brand-text' : 'bg-surface text-ink-700'" :aria-pressed="view === v" :data-cy="`posture-compare-${v}`" @click="view = v">{{ VIEW_LABELS[v] }}</button>
+              <button v-for="v in views" :key="v" type="button" class="h-8 px-3 text-[12.5px] font-normal" :class="view === v ? 'bg-brand-tint text-brand-text' : 'bg-surface text-ink-700'" :aria-pressed="view === v" :data-cy="`posture-compare-${v}`" @click="view = v">{{ VIEW_LABELS[v] }}</button>
             </div>
           </div>
           <div class="grid gap-3" :class="pair.length > 1 ? 'grid-cols-2' : 'grid-cols-1 max-w-[360px]'">
@@ -422,11 +422,11 @@ const num = (n: number | null | undefined) => (n === null || n === undefined ? '
             </label>
             <div class="mt-1 flex flex-wrap items-center gap-2 border-t border-line-divider pt-3">
               <h4 class="flex-1 text-[14px] font-semibold text-ink-900">{{ t('Comparison', 'Comparativa') }}</h4>
-              <button type="button" class="inline-flex h-9 items-center rounded-ctl border border-line-control px-3 text-[13px] font-semibold text-ink-700 hover:bg-surface-subtle disabled:opacity-60 touch:h-11" :disabled="comparing" data-cy="posture-comparison-report" @click="openComparison">{{ comparing ? t('Preparing…', 'Preparando…') : t('Comparison report (PDF)', 'Informe comparativo (PDF)') }}</button>
-              <button v-if="can('visit_notes_access')" type="button" class="inline-flex h-9 items-center rounded-ctl bg-brand px-3.5 text-[13px] font-semibold text-brand-on touch:h-11" data-cy="posture-comparison-send" @click="startSend">{{ currentSent ? t('Edit what was sent', 'Editar lo enviado') : t('Send to the patient', 'Enviar al paciente') }}</button>
+              <button type="button" class="inline-flex h-9 items-center rounded-ctl border border-line-control px-3 text-[13px] font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-60 touch:h-11" :disabled="comparing" data-cy="posture-comparison-report" @click="openComparison">{{ comparing ? t('Preparing…', 'Preparando…') : t('Comparison report (PDF)', 'Informe comparativo (PDF)') }}</button>
+              <button v-if="can('visit_notes_access')" type="button" class="inline-flex h-9 items-center rounded-ctl bg-brand px-3.5 text-[13px] font-normal text-brand-on touch:h-11" data-cy="posture-comparison-send" @click="startSend">{{ currentSent ? t('Edit what was sent', 'Editar lo enviado') : t('Send to the patient', 'Enviar al paciente') }}</button>
             </div>
             <p v-if="currentSent" class="rounded-ctl border border-line bg-surface-subtle px-3 py-2 text-[12.5px] text-ink-700" data-cy="posture-comparison-sent-note">
-              <span class="font-semibold text-ink-900">{{ currentSent.shared_with_patient ? t(`Sent to the patient on ${day(currentSent.updated_at)}`, `Enviada al paciente el ${day(currentSent.updated_at)}`) : t('Saved, but the patient cannot see it now', 'Guardada, pero el paciente no la ve ahora') }}</span><template v-if="currentSent.note"> · {{ currentSent.note }}</template>
+              <span class="font-normal text-ink-900">{{ currentSent.shared_with_patient ? t(`Sent to the patient on ${day(currentSent.updated_at)}`, `Enviada al paciente el ${day(currentSent.updated_at)}`) : t('Saved, but the patient cannot see it now', 'Guardada, pero el paciente no la ve ahora') }}</span><template v-if="currentSent.note"> · {{ currentSent.note }}</template>
             </p>
             <PostureCompare :before="compared[0]!" :after="compared[1]!" :before-at="pair[0]!.taken_at" :after-at="pair[1]!.taken_at" />
           </template>
@@ -439,19 +439,19 @@ const num = (n: number | null | undefined) => (n === null || n === undefined ? '
         <PostureBalance :right-share="balance.rightShare" :forward-cm="balance.forwardCm" from="ankle" :scale="balance.scale" :estimate="balance.estimate">
           <template v-if="can('visit_notes_edit')">
             <form v-if="scaleEditing" class="mt-2 flex flex-wrap items-end gap-2" data-cy="posture-scale-form" @submit.prevent="saveScale()">
-              <label class="flex flex-col gap-1 text-[12px] font-semibold text-ink-700">
+              <label class="flex flex-col gap-1 text-[12px] font-normal text-ink-700">
                 {{ t('Left foot', 'Pie izquierdo') }}
-                <span class="flex items-center gap-1.5"><input v-model.number="scaleLeft" type="number" inputmode="decimal" min="0" max="300" step="0.1" class="h-9 w-[84px] rounded-ctl border border-line-control bg-surface px-2.5 font-mono text-[14px] touch:h-11" data-cy="posture-scale-left" /><span class="font-normal text-ink-muted">kg</span></span>
+                <span class="flex items-center gap-1.5"><input v-model.number="scaleLeft" type="number" inputmode="decimal" min="0" max="300" step="0.1" class="h-9 w-[84px] rounded-ctl border border-line-control bg-surface px-2.5 tabular-nums text-[14px] touch:h-11" data-cy="posture-scale-left" /><span class="font-normal text-ink-muted">kg</span></span>
               </label>
-              <label class="flex flex-col gap-1 text-[12px] font-semibold text-ink-700">
+              <label class="flex flex-col gap-1 text-[12px] font-normal text-ink-700">
                 {{ t('Right foot', 'Pie derecho') }}
-                <span class="flex items-center gap-1.5"><input v-model.number="scaleRight" type="number" inputmode="decimal" min="0" max="300" step="0.1" class="h-9 w-[84px] rounded-ctl border border-line-control bg-surface px-2.5 font-mono text-[14px] touch:h-11" data-cy="posture-scale-right" /><span class="font-normal text-ink-muted">kg</span></span>
+                <span class="flex items-center gap-1.5"><input v-model.number="scaleRight" type="number" inputmode="decimal" min="0" max="300" step="0.1" class="h-9 w-[84px] rounded-ctl border border-line-control bg-surface px-2.5 tabular-nums text-[14px] touch:h-11" data-cy="posture-scale-right" /><span class="font-normal text-ink-muted">kg</span></span>
               </label>
-              <button type="submit" class="inline-flex h-9 items-center rounded-ctl bg-brand px-3.5 text-[13px] font-semibold text-brand-on disabled:opacity-60 touch:h-11" :disabled="!scaleValid || scaleSaving" data-cy="posture-scale-save">{{ t('Save', 'Guardar') }}</button>
-              <button v-if="balance.scale" type="button" class="inline-flex h-9 items-center rounded-ctl border border-line-control px-3 text-[13px] font-semibold text-ink-700 hover:bg-surface-subtle disabled:opacity-60 touch:h-11" :disabled="scaleSaving" data-cy="posture-scale-clear" @click="saveScale(true)">{{ t('Remove', 'Quitar') }}</button>
+              <button type="submit" class="inline-flex h-9 items-center rounded-ctl bg-brand px-3.5 text-[13px] font-normal text-brand-on disabled:opacity-60 touch:h-11" :disabled="!scaleValid || scaleSaving" data-cy="posture-scale-save">{{ t('Save', 'Guardar') }}</button>
+              <button v-if="balance.scale" type="button" class="inline-flex h-9 items-center rounded-ctl border border-line-control px-3 text-[13px] font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-60 touch:h-11" :disabled="scaleSaving" data-cy="posture-scale-clear" @click="saveScale(true)">{{ t('Remove', 'Quitar') }}</button>
               <button type="button" class="inline-flex h-9 items-center px-2 text-[13px] text-ink-muted hover:text-ink-900 touch:h-11" @click="scaleEditing = false">{{ t('Cancel', 'Cancelar') }}</button>
             </form>
-            <button v-else type="button" class="mt-1 self-start text-[12.5px] font-semibold text-brand-text hover:underline" data-cy="posture-scale-edit" @click="editScale">{{ balance.scale ? t('Edit scale readings', 'Editar pesos de báscula') : t('Add scale readings (one under each foot)', 'Añadir pesos de báscula (una bajo cada pie)') }}</button>
+            <button v-else type="button" class="mt-1 self-start text-[12.5px] font-normal text-brand-text hover:underline" data-cy="posture-scale-edit" @click="editScale">{{ balance.scale ? t('Edit scale readings', 'Editar pesos de báscula') : t('Add scale readings (one under each foot)', 'Añadir pesos de báscula (una bajo cada pie)') }}</button>
           </template>
         </PostureBalance>
       </section>
@@ -466,13 +466,13 @@ const num = (n: number | null | undefined) => (n === null || n === undefined ? '
         <ul class="mt-1 flex flex-col divide-y divide-line-divider">
           <li v-for="c in sent" :key="c.id" class="flex flex-wrap items-start gap-x-3 gap-y-1 py-2.5" data-cy="posture-sent-row">
             <div class="min-w-0 flex-[1_1_260px]">
-              <p class="text-[13.5px] font-semibold text-ink-900">{{ [takenAt(c.before_assessment_id), takenAt(c.after_assessment_id)].map((d) => (d ? day(d) : '—')).join(t(' vs ', ' frente a ')) }}</p>
+              <p class="text-[13.5px] font-normal text-ink-900">{{ [takenAt(c.before_assessment_id), takenAt(c.after_assessment_id)].map((d) => (d ? day(d) : '—')).join(t(' vs ', ' frente a ')) }}</p>
               <p class="text-[12px] text-ink-muted">{{ [c.team_members?.full_name, t(`sent ${day(c.updated_at)}`, `enviada el ${day(c.updated_at)}`)].filter(Boolean).join(' · ') }}</p>
               <p v-if="c.note" class="mt-0.5 whitespace-pre-line text-[13px] text-ink-700">{{ c.note }}</p>
             </div>
             <label class="flex h-9 items-center gap-1.5 text-[12.5px] text-ink-700 touch:h-11"><input type="checkbox" :checked="c.shared_with_patient" :disabled="!can('visit_notes_access')" data-cy="posture-sent-share" @change="setSentShared(c, ($event.target as HTMLInputElement).checked)" />{{ t('Patient can see it', 'Lo ve el paciente') }}</label>
-            <button type="button" class="inline-flex h-9 items-center rounded-ctl border border-line-control px-3 text-[12.5px] font-semibold text-ink-700 hover:bg-surface-subtle touch:h-11" data-cy="posture-sent-show" @click="showSent(c)">{{ t('Show', 'Ver') }}</button>
-            <button type="button" class="inline-flex h-9 items-center px-1 text-[12.5px] font-semibold text-ink-muted hover:text-danger-text touch:h-11" data-cy="posture-sent-delete" @click="unsending = c">{{ t('Delete', 'Eliminar') }}</button>
+            <button type="button" class="inline-flex h-9 items-center rounded-ctl border border-line-control px-3 text-[12.5px] font-normal text-ink-700 hover:bg-surface-subtle touch:h-11" data-cy="posture-sent-show" @click="showSent(c)">{{ t('Show', 'Ver') }}</button>
+            <button type="button" class="inline-flex h-9 items-center px-1 text-[12.5px] font-normal text-ink-muted hover:text-danger-text touch:h-11" data-cy="posture-sent-delete" @click="unsending = c">{{ t('Delete', 'Eliminar') }}</button>
           </li>
         </ul>
       </section>
@@ -485,7 +485,7 @@ const num = (n: number | null | undefined) => (n === null || n === undefined ? '
               v-for="m in trendMetrics"
               :key="m.key"
               type="button"
-              class="h-9 rounded-pill border px-3 text-[13px] font-semibold"
+              class="h-9 rounded-ctl border px-3 text-[13px] font-normal"
               :class="trendKey === m.key ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700'"
               :aria-pressed="trendKey === m.key"
               :data-cy="`posture-trend-${m.key}`"
@@ -506,7 +506,7 @@ const num = (n: number | null | undefined) => (n === null || n === undefined ? '
             >
               <g v-for="g in chart.ticks" :key="g.value">
                 <line x1="44" :x2="W - 24" :y1="g.y" :y2="g.y" class="stroke-line" stroke-width="1" />
-                <text x="36" :y="g.y + 4" text-anchor="end" class="fill-ink-faint font-mono" font-size="11">{{ num(g.value) }}</text>
+                <text x="36" :y="g.y + 4" text-anchor="end" class="fill-ink-faint tabular-nums" font-size="11">{{ num(g.value) }}</text>
               </g>
               <path :d="chart.area" class="fill-brand" fill-opacity="0.07" />
               <line x1="44" :x2="W - 24" :y1="chart.idealY" :y2="chart.idealY" class="stroke-success-text" stroke-width="1.5" stroke-dasharray="6 5" />
@@ -514,7 +514,7 @@ const num = (n: number | null | undefined) => (n === null || n === undefined ? '
               <polyline :points="chart.line" fill="none" class="stroke-brand" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
               <g v-for="(p, i) in chart.points" :key="p.takenAt">
                 <circle :cx="p.x" :cy="p.y" r="5.5" class="fill-surface stroke-brand" stroke-width="2.5" />
-                <text :x="p.x" :y="p.y - 12" text-anchor="middle" class="font-mono" :class="i === chart.points.length - 1 ? 'fill-ink-900' : 'fill-ink-700'" font-size="12" font-weight="600">{{ num(p.value) }}</text>
+                <text :x="p.x" :y="p.y - 12" text-anchor="middle" class="tabular-nums" :class="i === chart.points.length - 1 ? 'fill-ink-900' : 'fill-ink-700'" font-size="12" font-weight="600">{{ num(p.value) }}</text>
                 <text :x="p.x" :y="TH - 10" text-anchor="middle" class="fill-ink-muted" font-size="11.5">{{ shortDay(p.takenAt) }}</text>
               </g>
             </svg>
@@ -527,8 +527,8 @@ const num = (n: number | null | undefined) => (n === null || n === undefined ? '
               data-cy="posture-trend-summary"
               :data-better="chart.summary.better === null ? 'same' : String(chart.summary.better)"
             >
-              <p class="text-[11px] font-[640] uppercase tracking-[.05em] text-ink-700">{{ t(`Since ${shortDay(chart.first.takenAt)}`, `Desde el ${shortDay(chart.first.takenAt)}`) }}</p>
-              <p class="mt-1 font-mono text-[24px] font-semibold text-ink-900">{{ chart.summary.delta > 0 ? '+' : chart.summary.delta < 0 ? '−' : '' }}{{ num(Math.abs(chart.summary.delta)) }}{{ unitOf(trendMetric.unit) }}</p>
+              <p class="text-[11px] font-medium uppercase tracking-[.05em] text-ink-700">{{ t(`Since ${shortDay(chart.first.takenAt)}`, `Desde el ${shortDay(chart.first.takenAt)}`) }}</p>
+              <p class="mt-1 tabular-nums text-[24px] font-semibold text-ink-900">{{ chart.summary.delta > 0 ? '+' : chart.summary.delta < 0 ? '−' : '' }}{{ num(Math.abs(chart.summary.delta)) }}{{ unitOf(trendMetric.unit) }}</p>
               <p class="text-[13px] text-ink-700">
                 <template v-if="chart.summary.better === true">{{ chart.summary.share !== null ? t(`Closer to aligned: ${chart.summary.share}% of the way.`, `Más cerca de lo alineado: ${chart.summary.share} % del camino.`) : t('Closer to aligned.', 'Más cerca de lo alineado.') }}</template>
                 <template v-else-if="chart.summary.better === false">{{ t('Further from aligned than at the start.', 'Más lejos de lo alineado que al empezar.') }}</template>
@@ -550,7 +550,7 @@ const num = (n: number | null | undefined) => (n === null || n === undefined ? '
         <span class="text-[12px] text-ink-muted">{{ t('Marked in Attachments · pick two', 'Marcadas en Adjuntos · elige dos') }}</span>
       </div>
       <div class="mt-2 flex flex-wrap gap-1.5">
-        <button v-for="x in xrays" :key="x.id" type="button" class="h-8 rounded-pill border px-3 text-[12.5px] font-semibold" :class="xrayPick.includes(x.id) ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700'" :aria-pressed="xrayPick.includes(x.id)" @click="toggleXray(x.id)">{{ day(x.created_at) }} · {{ x.file_name }}</button>
+        <button v-for="x in xrays" :key="x.id" type="button" class="h-8 rounded-ctl border px-3 text-[12.5px] font-normal" :class="xrayPick.includes(x.id) ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700'" :aria-pressed="xrayPick.includes(x.id)" @click="toggleXray(x.id)">{{ day(x.created_at) }} · {{ x.file_name }}</button>
       </div>
       <div class="mt-2 grid gap-3" :class="xrayPair.length > 1 ? 'grid-cols-2' : 'grid-cols-1 max-w-[420px]'">
         <figure v-for="x in xrayPair" :key="x.id" class="m-0 flex flex-col gap-1">
@@ -573,7 +573,7 @@ const num = (n: number | null | undefined) => (n === null || n === undefined ? '
         <p class="text-[14px] text-ink-700">
           {{ t(`${day(pair[0]!.taken_at)} vs ${day(pair[1]!.taken_at)}. They will see both sets of photos, what changed and its PDF under Progress in their app, and get a notification.`, `${day(pair[0]!.taken_at)} frente a ${day(pair[1]!.taken_at)}. Verá las fotos de las dos, qué ha cambiado y su PDF en Progreso, en su app, y recibirá un aviso.`) }}
         </p>
-        <label class="flex flex-col gap-1 text-[12.5px] font-semibold text-ink-700">
+        <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-700">
           {{ t('Your comment (optional)', 'Tu comentario (opcional)') }}
           <textarea v-model="sendNote" rows="4" maxlength="2000" class="rounded-ctl border border-line-control bg-surface px-3 py-2 text-[14px] font-normal text-ink-900 outline-none focus-visible:shadow-focus" :placeholder="t('What you want them to take from it', 'Lo que quieres que se lleve de ella')" data-cy="posture-comparison-note" />
         </label>

@@ -57,8 +57,8 @@ watch(() => [props.practitionerId, props.clinicId], load)
     <UiSkeleton class="h-3 w-40 rounded-ctlSm" />
   </div>
   <div v-else>
-    <p class="font-mono text-[23px] font-semibold leading-none text-ink-900">{{ rate === null ? '—' : `${rate}%` }}</p>
-    <p v-if="deltaPts !== null" class="mt-1.5 text-[12px] font-medium" :class="deltaPts > 0 ? 'text-danger-text' : 'text-success-text'">
+    <p class="tabular-nums text-[23px] font-semibold leading-none text-ink-900">{{ rate === null ? '—' : `${rate}%` }}</p>
+    <p v-if="deltaPts !== null" class="mt-1.5 text-[12px] font-normal" :class="deltaPts > 0 ? 'text-danger-text' : 'text-success-text'">
       {{
         Math.abs(deltaPts) === 1
           ? t(`${deltaPts > 0 ? '+' : ''}${deltaPts} point vs last week`, `${deltaPts > 0 ? '+' : ''}${deltaPts} punto frente a la semana pasada`)

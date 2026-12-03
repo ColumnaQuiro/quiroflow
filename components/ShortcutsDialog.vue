@@ -53,7 +53,7 @@ const sections = computed(() => [
 
 const panel = ref<HTMLElement | null>(null)
 useFocusTrap(panel, () => emit('close'))
-const kbd = 'inline-flex h-6 min-w-6 items-center justify-center rounded border border-line-control bg-surface-subtle px-1.5 font-mono text-[12px] text-ink-700'
+const kbd = 'inline-flex h-6 min-w-6 items-center justify-center rounded border border-line-control bg-surface-subtle px-1.5 tabular-nums text-[12px] text-ink-700'
 </script>
 
 <template>
@@ -67,7 +67,7 @@ const kbd = 'inline-flex h-6 min-w-6 items-center justify-center rounded border 
       </div>
       <div class="grid gap-x-8 gap-y-5 px-5 py-4 sm:grid-cols-2">
         <section v-for="s in sections" :key="s.title">
-          <h3 class="mb-1.5 text-[11px] font-[640] uppercase tracking-[.06em] text-ink-muted">{{ s.title }}</h3>
+          <h3 class="mb-1.5 text-[11px] font-semibold uppercase tracking-[.06em] text-ink-muted">{{ s.title }}</h3>
           <dl>
             <div v-for="r in s.rows" :key="r.label" class="flex items-center justify-between gap-3 py-1">
               <dt class="text-[13.5px] text-ink-700">{{ r.label }}</dt>

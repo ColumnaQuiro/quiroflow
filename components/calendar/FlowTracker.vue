@@ -36,15 +36,15 @@ const columns = computed(() => {
     <section v-for="col in columns" :key="col.key" :data-cy="`flow-${col.key}`" class="rounded-card border border-line bg-surface p-2.5">
       <div class="flex items-center gap-1.5 px-0.5">
         <span class="h-2 w-2 shrink-0 rounded-full" :class="FILTER_DOT_CLASS[col.key]" aria-hidden="true" />
-        <h2 class="grow text-[12.5px] font-[640] text-ink-700">{{ col.title }}</h2>
+        <h2 class="grow text-[12.5px] font-semibold text-ink-700">{{ col.title }}</h2>
         <UiSkeleton v-if="loading" class="h-[18px] w-5 rounded-pill" />
-        <UiPill v-else data-cy="flow-count" class="font-mono">{{ col.rows.length }}</UiPill>
+        <UiPill v-else data-cy="flow-count" class="tabular-nums">{{ col.rows.length }}</UiPill>
       </div>
       <UiSkeleton v-if="loading" class="mt-2 h-3.5 w-2/3 rounded-ctlSm" />
       <ul v-else class="mt-2 space-y-1.5">
         <li v-for="r in col.rows" :key="r.id" data-cy="flow-row" :data-appointment-id="r.id" class="flex items-stretch overflow-hidden rounded-ctlSm border border-line-row">
           <button type="button" data-cy="flow-open" class="min-w-0 grow px-2 py-1.5 text-left hover:bg-surface-subtle" @click="emit('open', r.id)">
-            <span class="block truncate text-[13px] font-medium text-ink-700" :class="{ 'select-none blur-sm': privacy }">{{ r.name }}</span>
+            <span class="block truncate text-[13px] font-normal text-ink-700" :class="{ 'select-none blur-sm': privacy }">{{ r.name }}</span>
             <span class="block text-[11.5px] leading-snug text-ink-muted">{{ r.sub }}</span>
           </button>
           <button
@@ -52,7 +52,7 @@ const columns = computed(() => {
             data-cy="flow-advance"
             :aria-label="`${col.action}: ${privacy ? '' : r.name}`"
             :title="col.action"
-            class="flex min-h-9 touch:min-h-11 min-w-9 touch:min-w-11 shrink-0 items-center justify-center border-l border-line-row px-2 text-[12.5px] font-semibold hover:bg-surface-subtle"
+            class="flex min-h-9 touch:min-h-11 min-w-9 touch:min-w-11 shrink-0 items-center justify-center border-l border-line-row px-2 text-[12.5px] font-normal hover:bg-surface-subtle"
             :class="col.arrow ? 'text-brand-text' : 'text-success-text'"
             @click="emit('advance', r.id)"
           >

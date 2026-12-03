@@ -496,7 +496,7 @@ const unclassifiedTypeNames = computed(() =>
 
     <p v-if="failed" class="rounded-card border border-danger-border bg-danger-bg px-3.5 py-3 text-[13.5px] text-danger-text" role="alert" data-cy="report-statistics-error">
       {{ t('Could not load the report.', 'No se ha podido cargar el informe.') }}
-      <button type="button" class="ml-1 font-semibold underline" @click="loadAppointments">{{ t('Try again', 'Reintentar') }}</button>
+      <button type="button" class="ml-1 font-normal underline" @click="loadAppointments">{{ t('Try again', 'Reintentar') }}</button>
     </p>
 
     <p v-if="!appointmentsLoading && !failed && unclassifiedTypeNames.length > 0" class="rounded-card border border-warning-border bg-warning-bg px-3.5 py-3 text-[13px] leading-snug text-warning-text" data-cy="report-statistics-untagged">
@@ -513,7 +513,7 @@ const unclassifiedTypeNames = computed(() =>
 
     <div class="grid grid-cols-2 gap-3 md:grid-cols-3" data-cy="report-statistics-tiles">
       <ReportsStat v-for="tile in tiles" :key="tile.key" :label="tile.label" :loading="appointmentsLoading">
-        <p class="font-mono text-[23px] font-semibold text-ink-900" :data-cy="`report-statistics-${tile.key}`">{{ tile.value }}</p>
+        <p class="tabular-nums text-[23px] font-semibold text-ink-900" :data-cy="`report-statistics-${tile.key}`">{{ tile.value }}</p>
         <p v-if="delta(tile.value, tile.previous)" class="mt-1 text-[11.5px]" :class="delta(tile.value, tile.previous)!.up ? 'text-success-text' : 'text-danger-text'">
           {{ delta(tile.value, tile.previous)!.up ? '▲' : '▼' }} {{ delta(tile.value, tile.previous)!.pct }}%
           <span class="text-ink-faint2">{{ t(`vs ${tile.previous}`, `vs ${tile.previous}`) }}</span>
@@ -526,14 +526,14 @@ const unclassifiedTypeNames = computed(() =>
         </p>
       </ReportsStat>
       <ReportsStat :label="t('PVA (visits / new patient)', 'PVA (visitas / paciente nuevo)')" :loading="appointmentsLoading">
-        <p class="font-mono text-[23px] font-semibold text-ink-900" data-cy="report-statistics-pva">{{ pva !== null ? pva.toFixed(1) : '—' }}</p>
+        <p class="tabular-nums text-[23px] font-semibold text-ink-900" data-cy="report-statistics-pva">{{ pva !== null ? pva.toFixed(1) : '—' }}</p>
         <p class="mt-1 text-[11.5px] text-ink-faint2" data-cy="report-statistics-pva-parts">{{ pvaPartsLabel }}</p>
       </ReportsStat>
     </div>
 
     <div class="grid grid-cols-1 gap-3 md:grid-cols-3" data-cy="report-statistics-rates">
       <ReportsStat :label="t('Conversion to 3rd visit', 'Conversión a 3ª visita')" :loading="appointmentsLoading">
-        <p class="font-mono text-[23px] font-semibold text-ink-900" data-cy="report-statistics-conversion">{{ conversionToAdjustment ? `${conversionToAdjustment.pct}%` : '—' }}</p>
+        <p class="tabular-nums text-[23px] font-semibold text-ink-900" data-cy="report-statistics-conversion">{{ conversionToAdjustment ? `${conversionToAdjustment.pct}%` : '—' }}</p>
         <p v-if="conversionToAdjustment" class="text-[12.5px] leading-snug text-ink-faint2">
           {{ t(
             `${conversionToAdjustment.converted} of ${conversionToAdjustment.reached} patients given their report came to a chiropractic adjustment`,
@@ -546,7 +546,7 @@ const unclassifiedTypeNames = computed(() =>
         </p>
       </ReportsStat>
       <ReportsStat :label="t('Retention post-revision', 'Retención tras revisión')" :loading="appointmentsLoading">
-        <p class="font-mono text-[23px] font-semibold text-ink-900" data-cy="report-statistics-retention-revision">{{ retentionToMaintenance ? `${retentionToMaintenance.pct}%` : '—' }}</p>
+        <p class="tabular-nums text-[23px] font-semibold text-ink-900" data-cy="report-statistics-retention-revision">{{ retentionToMaintenance ? `${retentionToMaintenance.pct}%` : '—' }}</p>
         <p v-if="retentionToMaintenance" class="text-[12.5px] leading-snug text-ink-faint2">
           {{ t(
             `${retentionToMaintenance.converted} of ${retentionToMaintenance.reached} patients at revision 1 went on to a maintenance visit`,
@@ -559,7 +559,7 @@ const unclassifiedTypeNames = computed(() =>
         </p>
       </ReportsStat>
       <ReportsStat :label="t('Overall retention', 'Retención global')" :loading="appointmentsLoading">
-        <p class="font-mono text-[23px] font-semibold text-ink-900" data-cy="report-statistics-retention-overall">{{ retentionRate !== null ? `${retentionRate}%` : '—' }}</p>
+        <p class="tabular-nums text-[23px] font-semibold text-ink-900" data-cy="report-statistics-retention-overall">{{ retentionRate !== null ? `${retentionRate}%` : '—' }}</p>
         <p class="text-[12.5px] leading-snug text-ink-faint2">{{ t('Of patients seen this period, % also seen before it', 'Del total de pacientes atendidos en este periodo, % también atendidos antes') }}</p>
       </ReportsStat>
     </div>

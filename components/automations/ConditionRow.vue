@@ -110,7 +110,7 @@ const fieldLabel = computed(() => (def.value ? say(t, def.value.label) : props.m
             <option v-for="f in g.fields" :key="f.field" :value="f.field" :title="say(t, f.hint)">{{ say(t, f.label) }}</option>
           </optgroup>
         </select>
-        <span v-if="count !== null && count !== undefined" class="shrink-0 rounded-full bg-brand-tint px-2 py-0.5 font-mono text-[11.5px] font-semibold text-brand-text" data-test="cond-left" :title="t('Patients left after this condition', 'Pacientes que quedan tras esta condición')">
+        <span v-if="count !== null && count !== undefined" class="shrink-0 rounded-full bg-brand-tint px-2 py-0.5 tabular-nums text-[11.5px] font-normal text-brand-text" data-test="cond-left" :title="t('Patients left after this condition', 'Pacientes que quedan tras esta condición')">
           {{ t(`${count} left`, `quedan ${count}`) }}
         </span>
       </div>

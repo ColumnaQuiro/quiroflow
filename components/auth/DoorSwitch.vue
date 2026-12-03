@@ -32,7 +32,7 @@ const sides = computed(() => {
       :key="side.key"
       v-bind="props.buttons ? { type: 'button', 'aria-pressed': side.key === current } : { to: side.to }"
       class="flex h-9 items-center justify-center rounded-ctl text-[13.5px] outline-none focus-visible:shadow-focus lg:h-8 lg:text-[13px]"
-      :class="side.key === current ? 'bg-surface font-semibold text-ink-900 shadow-card' : 'font-medium text-ink-muted hover:text-ink-700'"
+      :class="side.key === current ? 'bg-surface font-semibold text-ink-900 shadow-card' : 'font-normal text-ink-muted hover:text-ink-700'"
       @click="props.buttons && side.key !== current && emit('select', side.key)"
     >
       {{ side.label }}

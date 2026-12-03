@@ -153,7 +153,7 @@ const fieldId = useId()
 
             <div v-if="sharedVariables.length > 0" class="mt-3 space-y-2">
               <div v-for="(v, i) in sharedVariables" :key="i">
-                <label :for="`${fieldId}-variable-${i}`" class="block text-xs font-medium text-ink-muted">{{ slot(i + 2) }} {{ t('(same for everyone)', '(igual para todos)') }}</label>
+                <label :for="`${fieldId}-variable-${i}`" class="block text-xs font-normal text-ink-muted">{{ slot(i + 2) }} {{ t('(same for everyone)', '(igual para todos)') }}</label>
                 <input :id="`${fieldId}-variable-${i}`"
                   v-model="sharedVariables[i]"
                   type="text"
@@ -170,7 +170,7 @@ const fieldId = useId()
             </p>
 
             <div v-if="isLocationTemplate" class="mt-3 space-y-2">
-              <label class="block text-xs font-medium text-ink-muted">{{ t('Location', 'Ubicación') }} {{ t('(required by template)', '(requerido por la plantilla)') }}</label>
+              <label class="block text-xs font-normal text-ink-muted">{{ t('Location', 'Ubicación') }} {{ t('(required by template)', '(requerido por la plantilla)') }}</label>
               <div class="grid grid-cols-2 gap-2">
                 <input
                   v-model="locationLatitude"

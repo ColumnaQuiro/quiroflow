@@ -205,11 +205,11 @@ const field = 'mt-1 w-full rounded-ctl border border-line-control bg-surface px-
   <div v-if="charge" class="rounded-card border border-line bg-surface p-3" data-cy="tp-visit-charge">
     <div class="flex items-center justify-between gap-2">
       <p class="text-[13px] text-ink-700">
-        <span class="font-medium text-ink-900">{{ tpName(charge.third_party_id) }}</span>
-        {{ t('pays', 'paga') }} <span class="font-mono font-medium text-ink-900" data-cy="tp-visit-charge-amount">{{ formatEur(charge.amount_cents) }}</span>
+        <span class="font-normal text-ink-900">{{ tpName(charge.third_party_id) }}</span>
+        {{ t('pays', 'paga') }} <span class="tabular-nums font-normal text-ink-900" data-cy="tp-visit-charge-amount">{{ formatEur(charge.amount_cents) }}</span>
       </p>
       <span
-        class="rounded-ctlSm px-1.5 py-0.5 text-xs font-medium"
+        class="rounded-ctlSm px-1.5 py-0.5 text-xs font-normal"
         :class="allocatedCents >= charge.amount_cents ? 'bg-success-bg text-success-text' : 'bg-chip-bg text-chip-text'"
       >
         {{ allocatedCents >= charge.amount_cents ? t('paid by the third party', 'pagado por el tercero') : t('pending from the third party', 'pendiente del tercero') }}
@@ -222,7 +222,7 @@ const field = 'mt-1 w-full rounded-ctl border border-line-control bg-surface px-
       v-if="allocatedCents === 0 && can('billing_access')"
       type="button"
       data-cy="tp-visit-remove"
-      class="mt-1.5 text-xs font-medium text-ink-muted hover:text-danger-text disabled:opacity-50"
+      class="mt-1.5 text-xs font-normal text-ink-muted hover:text-danger-text disabled:opacity-50"
       :disabled="saving"
       @click="remove"
     >
@@ -232,13 +232,13 @@ const field = 'mt-1 w-full rounded-ctl border border-line-control bg-surface px-
   </div>
 
   <div v-else-if="canOffer" class="rounded-card border border-line bg-surface p-3">
-    <button v-if="!open" type="button" data-cy="tp-visit-start" class="text-[13px] font-medium text-brand-text hover:text-brand-hover" @click="start">
+    <button v-if="!open" type="button" data-cy="tp-visit-start" class="text-[13px] font-normal text-brand-text hover:text-brand-hover" @click="start">
       {{ t('Bill a third party (insurer, mutua, company)…', 'Facturar a un tercero (aseguradora, mutua, empresa)…') }}
     </button>
     <form v-else class="space-y-2" @submit.prevent="save">
-      <p class="text-[13px] font-medium text-ink-700">{{ t('Bill a third party', 'Facturar a un tercero') }}</p>
+      <p class="text-[13px] font-normal text-ink-700">{{ t('Bill a third party', 'Facturar a un tercero') }}</p>
       <div>
-        <label class="block text-xs font-medium text-ink-700" for="tp-visit-payer">{{ t('Who pays', 'Quién paga') }}</label>
+        <label class="block text-xs font-normal text-ink-700" for="tp-visit-payer">{{ t('Who pays', 'Quién paga') }}</label>
         <select id="tp-visit-payer" v-model="payer" data-cy="tp-visit-payer" :class="field">
           <optgroup v-if="covers.length" :label="t(`This patient's cover`, 'Coberturas del paciente')">
             <option v-for="c in covers" :key="c.id" :value="`cover:${c.id}`">{{ coverLabel(c) }}</option>
@@ -248,14 +248,14 @@ const field = 'mt-1 w-full rounded-ctl border border-line-control bg-surface px-
           </optgroup>
         </select>
       </div>
-      <p v-for="w in warnings" :key="w" data-cy="tp-visit-warning" class="rounded-ctl bg-warning-bg px-2 py-1 text-[12.5px] font-medium text-warning-text">{{ w }}</p>
+      <p v-for="w in warnings" :key="w" data-cy="tp-visit-warning" class="rounded-ctl bg-warning-bg px-2 py-1 text-[12.5px] font-normal text-warning-text">{{ w }}</p>
       <div class="flex flex-wrap gap-3">
         <div>
-          <label class="block text-xs font-medium text-ink-700" for="tp-visit-tp-amount">{{ t('Third party pays (€)', 'Paga el tercero (€)') }}</label>
+          <label class="block text-xs font-normal text-ink-700" for="tp-visit-tp-amount">{{ t('Third party pays (€)', 'Paga el tercero (€)') }}</label>
           <input id="tp-visit-tp-amount" v-model="tpAmount" data-cy="tp-visit-tp-amount" type="text" inputmode="decimal" :class="field" class="!w-28" />
         </div>
         <div>
-          <label class="block text-xs font-medium text-ink-700" for="tp-visit-patient-amount">{{ t('Patient pays (€)', 'Paga el paciente (€)') }}</label>
+          <label class="block text-xs font-normal text-ink-700" for="tp-visit-patient-amount">{{ t('Patient pays (€)', 'Paga el paciente (€)') }}</label>
           <input id="tp-visit-patient-amount" v-model="patientAmount" data-cy="tp-visit-patient-amount" type="text" inputmode="decimal" :class="field" class="!w-28" />
         </div>
       </div>
@@ -263,10 +263,10 @@ const field = 'mt-1 w-full rounded-ctl border border-line-control bg-surface px-
         {{ t("The patient's receipt keeps only their share; the rest is owed by the third party.", 'El recibo del paciente queda solo con su parte; el resto lo debe el tercero.') }}
       </p>
       <div class="flex items-center gap-3">
-        <button type="submit" data-cy="tp-visit-save" :disabled="saving || !selectedThirdPartyId" class="rounded-ctl bg-brand px-3 py-1.5 text-sm font-medium text-brand-on hover:bg-brand-hover disabled:opacity-50">
+        <button type="submit" data-cy="tp-visit-save" :disabled="saving || !selectedThirdPartyId" class="rounded-ctl bg-brand px-3 py-1.5 text-sm font-normal text-brand-on hover:bg-brand-hover disabled:opacity-50">
           {{ saving ? t('Working…', 'Procesando…') : t('Bill', 'Facturar') }}
         </button>
-        <button type="button" class="text-xs font-medium text-ink-muted hover:text-ink-900" @click="open = false">{{ t('Cancel', 'Cancelar') }}</button>
+        <button type="button" class="text-xs font-normal text-ink-muted hover:text-ink-900" @click="open = false">{{ t('Cancel', 'Cancelar') }}</button>
       </div>
       <p v-if="error" class="text-[12.5px] text-danger-text">{{ error }}</p>
     </form>

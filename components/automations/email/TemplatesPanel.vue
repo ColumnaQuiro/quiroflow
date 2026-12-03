@@ -53,14 +53,14 @@ const ROW = 'flex w-full items-start gap-2.5 rounded-ctlSm px-2 py-2 text-left h
 
     <AutomationsEmailAiWrite v-if="canManage" @drafted="(design, subject) => choose(`ai-${Date.now()}`, t('the AI draft', 'el borrador de IA'), design, subject)" />
 
-    <p class="text-[11px] font-bold uppercase tracking-[.06em] text-ink-faint">{{ t("The clinic's", 'De la clínica') }}</p>
+    <p class="text-[11px] font-semibold uppercase tracking-[.06em] text-ink-faint">{{ t("The clinic's", 'De la clínica') }}</p>
     <p v-if="loadError" class="text-[12px] text-danger-text">{{ loadError }}</p>
     <p v-else-if="loaded && !templates.length" :class="HINT">{{ t('None yet. "Save as template" keeps this email to start others from.', 'Aún ninguna. «Guardar como plantilla» guarda este email para empezar otros.') }}</p>
     <ul class="flex flex-col">
       <li v-for="tpl in templates" :key="tpl.id" class="group flex items-center gap-1">
         <button type="button" :class="ROW" :data-test="`email-template-${tpl.id}`" @click="choose(tpl.id, tpl.name, tpl.design, tpl.subject)">
           <span class="min-w-0 flex-1">
-            <span class="block truncate text-[13px] font-semibold text-ink-900">{{ tpl.name }}</span>
+            <span class="block truncate text-[13px] font-normal text-ink-900">{{ tpl.name }}</span>
             <span class="block truncate text-[12px] text-ink-muted">{{ tpl.subject || t('No subject', 'Sin asunto') }}</span>
           </span>
         </button>
@@ -71,12 +71,12 @@ const ROW = 'flex w-full items-start gap-2.5 rounded-ctlSm px-2 py-2 text-left h
       </li>
     </ul>
 
-    <p class="mt-3 text-[11px] font-bold uppercase tracking-[.06em] text-ink-faint">QuiroFlow</p>
+    <p class="mt-3 text-[11px] font-semibold uppercase tracking-[.06em] text-ink-faint">QuiroFlow</p>
     <ul class="flex flex-col">
       <li v-for="s in EMAIL_STARTERS" :key="s.key">
         <button type="button" :class="ROW" :data-test="`email-starter-${s.key}`" @click="choose(s.key, t(s.name[0], s.name[1]), s.design(), s.subject)">
           <span class="min-w-0 flex-1">
-            <span class="block text-[13px] font-semibold text-ink-900">{{ t(s.name[0], s.name[1]) }}</span>
+            <span class="block text-[13px] font-normal text-ink-900">{{ t(s.name[0], s.name[1]) }}</span>
             <span class="block text-[12px] leading-snug text-ink-muted">{{ t(s.description[0], s.description[1]) }}</span>
           </span>
         </button>

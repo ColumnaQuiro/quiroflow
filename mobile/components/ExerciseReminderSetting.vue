@@ -37,7 +37,7 @@ async function choose(next: number | null) {
 
 <template>
   <div v-if="loaded" class="rounded-card border border-line bg-surface p-4 shadow-card" data-cy="exercise-reminder">
-    <p class="text-[14px] font-medium text-ink-900">{{ t('Daily reminder', 'Recordatorio diario') }}</p>
+    <p class="text-[14px] font-normal text-ink-900">{{ t('Daily reminder', 'Recordatorio diario') }}</p>
     <p class="mt-0.5 text-[12.5px] text-ink-muted">{{ t("A notification if you haven't ticked them off yet.", 'Un aviso si aún no los has marcado.') }}</p>
     <div class="mt-2.5 flex flex-wrap gap-1.5" role="radiogroup" :aria-label="t('Daily reminder', 'Recordatorio diario')">
       <button
@@ -46,7 +46,7 @@ async function choose(next: number | null) {
         type="button"
         role="radio"
         :aria-checked="hour === h"
-        class="min-h-9 rounded-ctl border px-3 text-[13px] font-medium"
+        class="min-h-9 rounded-ctl border px-3 text-[13px] font-normal"
         :class="hour === h ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control text-ink-700'"
         :disabled="saving"
         :data-cy="`exercise-reminder-${h ?? 'off'}`"

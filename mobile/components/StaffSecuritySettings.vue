@@ -102,12 +102,12 @@ async function signOutOthers() {
 }
 
 const inputClass = 'h-11 w-full rounded-ctl border border-line-control bg-surface px-3 text-[16px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand'
-const smallBtn = 'min-h-10 shrink-0 rounded-ctl border border-line-control px-3.5 text-[13.5px] font-medium text-ink-700 active:bg-surface-subtle'
+const smallBtn = 'min-h-10 shrink-0 rounded-ctl border border-line-control px-3.5 text-[13.5px] font-normal text-ink-700 active:bg-surface-subtle'
 </script>
 
 <template>
   <div class="rounded-card border border-line bg-surface shadow-card px-4 py-3.5" data-cy="staff-security">
-    <p class="text-[13.5px] font-medium text-ink-900">{{ t('Security', 'Seguridad') }}</p>
+    <p class="text-[13.5px] font-normal text-ink-900">{{ t('Security', 'Seguridad') }}</p>
 
     <!-- Password -->
     <div class="mt-2 border-t border-line-row pt-3">
@@ -123,11 +123,11 @@ const smallBtn = 'min-h-10 shrink-0 rounded-ctl border border-line-control px-3.
         </button>
       </div>
       <form v-if="passwordOpen" class="mt-3 space-y-2.5" data-cy="security-password-form" @submit.prevent="changePassword">
-        <label class="block text-[12.5px] font-medium text-ink-700">
+        <label class="block text-[12.5px] font-normal text-ink-700">
           {{ t('New password', 'Nueva contraseña') }}
           <input v-model="newPassword" type="password" autocomplete="new-password" required minlength="8" :class="[inputClass, 'mt-1']" data-cy="security-new-password" />
         </label>
-        <label class="block text-[12.5px] font-medium text-ink-700">
+        <label class="block text-[12.5px] font-normal text-ink-700">
           {{ t('Repeat it', 'Repítela') }}
           <input v-model="confirmPassword" type="password" autocomplete="new-password" required minlength="8" :class="[inputClass, 'mt-1']" data-cy="security-confirm-password" />
         </label>
@@ -182,7 +182,7 @@ const smallBtn = 'min-h-10 shrink-0 rounded-ctl border border-line-control px-3.
       </div>
       <button
         type="button"
-        class="min-h-10 shrink-0 rounded-ctl border px-3.5 text-[13.5px] font-medium"
+        class="min-h-10 shrink-0 rounded-ctl border px-3.5 text-[13.5px] font-normal"
         :class="signedOutOthers ? 'border-success-border bg-success-bg text-success-text' : 'border-line-control text-ink-700 active:bg-surface-subtle'"
         :disabled="signingOutOthers || signedOutOthers"
         data-cy="security-sign-out-others"

@@ -78,7 +78,7 @@ async function download(part: number | null = null) {
 }
 // Nothing to hand over: no facturas and no visits in the period.
 const nothingToDownload = computed(() => !preview.value?.count && !preview.value?.visits.attended)
-const th = 'px-3 py-2 text-left text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted'
+const th = 'px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted'
 const td = 'border-t border-line-row px-3 py-2.5 text-[13.5px] text-ink-900'
 </script>
 
@@ -103,7 +103,7 @@ const td = 'border-t border-line-row px-3 py-2.5 text-[13.5px] text-ink-900'
         <section class="overflow-hidden rounded-card border border-line bg-surface shadow-card">
           <div class="flex items-baseline justify-between px-4 pt-3.5">
             <h2 class="text-[15px] font-semibold capitalize tracking-tightTitle text-ink-900">{{ periodLabel }}</h2>
-            <span class="whitespace-nowrap text-[13px] text-ink-muted" data-cy="gestoria-count"><span class="font-mono">{{ preview?.count ?? 0 }}</span> {{ t('facturas', 'facturas') }}</span>
+            <span class="whitespace-nowrap text-[13px] text-ink-muted" data-cy="gestoria-count"><span class="tabular-nums">{{ preview?.count ?? 0 }}</span> {{ t('facturas', 'facturas') }}</span>
           </div>
           <!-- Scrolls inside the card on a phone: five money columns do not fit
           in 343px, and the card clips what overflows it. -->
@@ -113,17 +113,17 @@ const td = 'border-t border-line-row px-3 py-2.5 text-[13.5px] text-ink-900'
             <tbody>
               <tr v-for="l in preview?.iva.lines ?? []" :key="l.key" data-cy="gestoria-iva-line" :data-key="l.key">
                 <td :class="td">{{ l.label }}</td>
-                <td :class="td" class="text-right font-mono">{{ l.count }}</td>
-                <td :class="td" class="text-right font-mono">{{ formatEur(l.baseCents) }}</td>
-                <td :class="td" class="text-right font-mono">{{ formatEur(l.cuotaCents) }}</td>
-                <td :class="td" class="text-right font-mono">{{ formatEur(l.totalCents) }}</td>
+                <td :class="td" class="text-right tabular-nums">{{ l.count }}</td>
+                <td :class="td" class="text-right tabular-nums">{{ formatEur(l.baseCents) }}</td>
+                <td :class="td" class="text-right tabular-nums">{{ formatEur(l.cuotaCents) }}</td>
+                <td :class="td" class="text-right tabular-nums">{{ formatEur(l.totalCents) }}</td>
               </tr>
-              <tr v-if="preview && preview.iva.lines.length" class="bg-surface-subtle font-semibold">
+              <tr v-if="preview && preview.iva.lines.length" class="bg-surface-subtle font-normal">
                 <td :class="td">{{ t('Total', 'Total') }}</td>
-                <td :class="td" class="text-right font-mono">{{ preview.iva.total.count }}</td>
-                <td :class="td" class="text-right font-mono">{{ formatEur(preview.iva.total.baseCents) }}</td>
-                <td :class="td" class="text-right font-mono" data-cy="gestoria-iva-total">{{ formatEur(preview.iva.total.cuotaCents) }}</td>
-                <td :class="td" class="text-right font-mono">{{ formatEur(preview.iva.total.totalCents) }}</td>
+                <td :class="td" class="text-right tabular-nums">{{ preview.iva.total.count }}</td>
+                <td :class="td" class="text-right tabular-nums">{{ formatEur(preview.iva.total.baseCents) }}</td>
+                <td :class="td" class="text-right tabular-nums" data-cy="gestoria-iva-total">{{ formatEur(preview.iva.total.cuotaCents) }}</td>
+                <td :class="td" class="text-right tabular-nums">{{ formatEur(preview.iva.total.totalCents) }}</td>
               </tr>
               <tr v-if="preview && !preview.iva.lines.length"><td :class="td" colspan="5" class="text-ink-muted">{{ t('No facturas in this period.', 'No hay facturas en este periodo.') }}</td></tr>
             </tbody>
@@ -135,7 +135,7 @@ const td = 'border-t border-line-row px-3 py-2.5 text-[13.5px] text-ink-900'
         <section v-if="preview?.byMethod.length" class="rounded-card border border-line bg-surface px-4 py-3 shadow-card" data-cy="gestoria-methods">
           <h2 class="text-[14.5px] font-semibold tracking-tightTitle text-ink-900">{{ t('Money in by method', 'Cobros por forma de pago') }}</h2>
           <div v-for="m in preview.byMethod" :key="m.method" class="flex justify-between border-b border-line-divider py-2 text-[13.5px] last:border-b-0">
-            <span>{{ labelFor(m.method) }} <span class="text-ink-muted">· <span class="font-mono">{{ m.count }}</span></span></span><span class="font-mono">{{ formatEur(m.cents) }}</span>
+            <span>{{ labelFor(m.method) }} <span class="text-ink-muted">· <span class="tabular-nums">{{ m.count }}</span></span></span><span class="tabular-nums">{{ formatEur(m.cents) }}</span>
           </div>
         </section>
 
@@ -144,7 +144,7 @@ const td = 'border-t border-line-row px-3 py-2.5 text-[13.5px] text-ink-900'
         <section v-if="preview" class="flex flex-col gap-2.5 rounded-card border border-line bg-surface px-4 py-3.5 shadow-card" data-cy="gestoria-visits">
           <div class="flex items-baseline justify-between gap-3">
             <h2 class="text-[14.5px] font-semibold tracking-tightTitle text-ink-900">{{ t('Visits', 'Visitas') }}</h2>
-            <span class="whitespace-nowrap text-[13px] text-ink-muted" data-cy="gestoria-visits-count"><span class="font-mono">{{ preview.visits.attended }}</span> {{ t('attended', 'atendidas') }}</span>
+            <span class="whitespace-nowrap text-[13px] text-ink-muted" data-cy="gestoria-visits-count"><span class="tabular-nums">{{ preview.visits.attended }}</span> {{ t('attended', 'atendidas') }}</span>
           </div>
           <p class="text-[13px] text-ink-muted">{{ t('Every visit that took place, with the patient\'s name and DNI/NIE, who saw them and what was charged (or the bono it used), in visitas.csv inside the ZIP.', 'Cada visita atendida, con el nombre y el DNI/NIE del paciente, quién le atendió y qué se cobró (o el bono que gastó), en visitas.csv dentro del ZIP.') }}</p>
           <p v-if="preview.visits.unmarked" class="rounded-ctl border border-warning-border bg-warning-bg px-3 py-2 text-[13px] text-warning-text" data-cy="gestoria-visits-unmarked">
@@ -154,8 +154,8 @@ const td = 'border-t border-line-row px-3 py-2.5 text-[13.5px] text-ink-900'
             <p>{{ t(`${preview.visits.missingDniCount} patients seen in this period have no DNI/NIE on their record; their rows will have it blank.`, `${preview.visits.missingDniCount} pacientes atendidos en este periodo no tienen DNI/NIE en su ficha; sus filas saldrán sin él.`) }}</p>
             <ul class="mt-1.5 flex flex-wrap gap-x-3 gap-y-1">
               <li v-for="p in preview.visits.missingDni" :key="p.patientId">
-                <NuxtLink :to="`/patients/${p.patientId}`" class="font-medium underline-offset-2 hover:underline" data-cy="gestoria-missing-dni-patient">{{ p.name || t('No name', 'Sin nombre') }}</NuxtLink>
-                <span class="text-ink-muted"> · <span class="font-mono">{{ p.visits }}</span></span>
+                <NuxtLink :to="`/patients/${p.patientId}`" class="font-normal underline-offset-2 hover:underline" data-cy="gestoria-missing-dni-patient">{{ p.name || t('No name', 'Sin nombre') }}</NuxtLink>
+                <span class="text-ink-muted"> · <span class="tabular-nums">{{ p.visits }}</span></span>
               </li>
               <li v-if="preview.visits.missingDniCount > preview.visits.missingDni.length" class="text-ink-muted">{{ t(`and ${preview.visits.missingDniCount - preview.visits.missingDni.length} more`, `y ${preview.visits.missingDniCount - preview.visits.missingDni.length} más`) }}</li>
             </ul>
@@ -174,7 +174,7 @@ const td = 'border-t border-line-row px-3 py-2.5 text-[13.5px] text-ink-900'
 
         <!-- The team's month for the payslips: owners only, as Personal is. -->
         <section v-if="store.isOwner && store.hasStaffSection" class="flex flex-col gap-3" data-cy="gestoria-staff">
-          <h2 class="text-[15px] font-bold text-ink-900">{{ t('For the payslips', 'Para las nóminas') }}</h2>
+          <h2 class="text-[15px] font-semibold text-ink-900">{{ t('For the payslips', 'Para las nóminas') }}</h2>
           <StaffGestoriaPack />
         </section>
       </div>

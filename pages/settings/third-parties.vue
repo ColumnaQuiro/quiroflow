@@ -159,7 +159,7 @@ async function removeRate(r: Rate) {
 }
 
 const input = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand'
-const label = 'block text-[12.5px] font-medium text-ink-700'
+const label = 'block text-[12.5px] font-normal text-ink-700'
 </script>
 
 <template>
@@ -181,7 +181,7 @@ const label = 'block text-[12.5px] font-medium text-ink-700'
           </p>
 
           <form v-if="draft" class="space-y-3 rounded-card border border-line bg-surface p-4 shadow-card" data-cy="tp-form" @submit.prevent="save">
-            <h2 class="text-[16px] font-bold text-ink-900">{{ draft.id ? t('Edit third party', 'Editar tercero') : t('New third party', 'Nuevo tercero') }}</h2>
+            <h2 class="text-[16px] font-semibold text-ink-900">{{ draft.id ? t('Edit third party', 'Editar tercero') : t('New third party', 'Nuevo tercero') }}</h2>
             <div class="grid gap-3 sm:grid-cols-2">
               <div>
                 <label :class="label" for="tp-name">{{ t('Name', 'Nombre') }}</label>
@@ -221,7 +221,7 @@ const label = 'block text-[12.5px] font-medium text-ink-700'
             <div class="flex items-center gap-2">
               <UiBtn type="submit" variant="primary" data-cy="tp-save" :disabled="saving">{{ saving ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}</UiBtn>
               <UiBtn type="button" @click="draft = null">{{ t('Cancel', 'Cancelar') }}</UiBtn>
-              <p v-if="formError" class="text-[12.5px] font-semibold text-danger-text">{{ formError }}</p>
+              <p v-if="formError" class="text-[12.5px] font-normal text-danger-text">{{ formError }}</p>
             </div>
           </form>
 
@@ -253,12 +253,12 @@ const label = 'block text-[12.5px] font-medium text-ink-700'
               <UiBtn @click="setActive(tp, false)">{{ t('Retire', 'Retirar') }}</UiBtn>
             </div>
             <div class="border-t border-line-row bg-surface-subtle px-[18px] py-3">
-              <p class="text-[12.5px] font-medium text-ink-700">{{ t('Rates by type of visit', 'Tarifas por tipo de visita') }}</p>
+              <p class="text-[12.5px] font-normal text-ink-700">{{ t('Rates by type of visit', 'Tarifas por tipo de visita') }}</p>
               <ul v-if="ratesFor(tp.id).length" class="mt-1.5 space-y-1 text-[13px]">
                 <li v-for="r in ratesFor(tp.id)" :key="r.id" class="flex items-center gap-2" data-cy="tp-rate">
                   <span class="flex-1 text-ink-700">{{ typeName(r.appointment_type_id) }}</span>
-                  <span class="text-ink-muted">{{ t('pays', 'paga') }} <span class="font-mono text-ink-900">{{ formatEur(r.pays_cents) }}</span></span>
-                  <span class="text-ink-muted">· {{ t('copago', 'copago') }} <span class="font-mono text-ink-900">{{ formatEur(r.copay_cents) }}</span></span>
+                  <span class="text-ink-muted">{{ t('pays', 'paga') }} <span class="tabular-nums text-ink-900">{{ formatEur(r.pays_cents) }}</span></span>
+                  <span class="text-ink-muted">· {{ t('copago', 'copago') }} <span class="tabular-nums text-ink-900">{{ formatEur(r.copay_cents) }}</span></span>
                   <button type="button" class="flex h-7 w-7 items-center justify-center rounded-ctlSm text-ink-faint hover:bg-danger-bg hover:text-danger-text touch:h-10 touch:w-10" :aria-label="t('Remove rate', 'Quitar tarifa')" @click="removeRate(r)"><UiCloseIcon class="!h-3 !w-3" /></button>
                 </li>
               </ul>
@@ -275,7 +275,7 @@ const label = 'block text-[12.5px] font-medium text-ink-700'
           </section>
 
           <section v-if="retired.length" class="overflow-hidden rounded-card border border-line bg-surface">
-            <h2 class="px-[18px] pb-2 pt-4 text-[16px] font-bold text-ink-900">{{ t(`Retired · ${retired.length}`, `Retirados · ${retired.length}`) }}</h2>
+            <h2 class="px-[18px] pb-2 pt-4 text-[16px] font-semibold text-ink-900">{{ t(`Retired · ${retired.length}`, `Retirados · ${retired.length}`) }}</h2>
             <div v-for="tp in retired" :key="tp.id" class="flex items-center gap-3 border-t border-line-row px-[18px] py-2.5">
               <span class="flex-1 text-[14px] text-ink-500">{{ tp.name }}</span>
               <UiBtn @click="setActive(tp, true)">{{ t('Use again', 'Volver a usar') }}</UiBtn>

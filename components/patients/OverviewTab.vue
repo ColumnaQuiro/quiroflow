@@ -401,7 +401,7 @@ function onDetailsUpdated() {
             <p class="min-w-0 flex-1 break-words text-[13.5px] text-ink-700">{{ row.sentence }}</p>
             <button
               type="button"
-              class="flex h-9 shrink-0 items-center justify-center rounded-ctl border border-line-control px-3 text-[13px] font-semibold text-ink-700 outline-none hover:border-line-controlHover focus-visible:shadow-focus touch:h-11"
+              class="flex h-9 shrink-0 items-center justify-center rounded-ctl border border-line-control px-3 text-[13px] font-normal text-ink-700 outline-none hover:border-line-controlHover focus-visible:shadow-focus touch:h-11"
               @click="row.go()"
             >
               {{ row.action }}
@@ -427,12 +427,12 @@ function onDetailsUpdated() {
         <template v-else-if="nextAppt">
           <div class="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center">
             <div class="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-ctl border border-line bg-surface-subtle2">
-              <span class="font-mono text-[16px] font-semibold leading-none text-ink-900">{{ dateBlock(nextAppt.starts_at).day }}</span>
+              <span class="tabular-nums text-[16px] font-semibold leading-none text-ink-900">{{ dateBlock(nextAppt.starts_at).day }}</span>
               <span class="mt-0.5 text-[11px] uppercase leading-none text-ink-muted2">{{ dateBlock(nextAppt.starts_at).month }}</span>
             </div>
             <div class="min-w-0 flex-1">
               <p class="break-words text-[15px] text-ink-900">
-                <span class="font-mono">{{ formatTime(nextAppt.starts_at) }}</span>
+                <span class="tabular-nums">{{ formatTime(nextAppt.starts_at) }}</span>
                 <span v-if="nextAppt.appointment_types?.name"> · {{ nextAppt.appointment_types.name }}</span>
               </p>
               <p v-if="whereLine(nextAppt)" class="break-words text-[12.5px] text-ink-muted2">{{ whereLine(nextAppt) }}</p>
@@ -445,14 +445,14 @@ function onDetailsUpdated() {
           <div class="mt-3 flex flex-wrap gap-2">
             <button
               type="button"
-              class="flex h-9 items-center rounded-ctl border border-line-control px-3 text-[13px] font-semibold text-ink-700 outline-none hover:border-line-controlHover focus-visible:shadow-focus touch:h-11"
+              class="flex h-9 items-center rounded-ctl border border-line-control px-3 text-[13px] font-normal text-ink-700 outline-none hover:border-line-controlHover focus-visible:shadow-focus touch:h-11"
               @click="navigateTo('/calendar')"
             >
               {{ t('Reschedule', 'Reprogramar') }}
             </button>
             <button
               type="button"
-              class="flex h-9 items-center rounded-ctl border border-line-control px-3 text-[13px] font-semibold text-ink-700 outline-none hover:border-line-controlHover focus-visible:shadow-focus touch:h-11"
+              class="flex h-9 items-center rounded-ctl border border-line-control px-3 text-[13px] font-normal text-ink-700 outline-none hover:border-line-controlHover focus-visible:shadow-focus touch:h-11"
               @click="navigateTo(`/patients/${patient.id}?tab=appointments`)"
             >
               {{ t('Send confirmation', 'Enviar confirmación') }}
@@ -474,7 +474,7 @@ function onDetailsUpdated() {
           <h2 id="ov-plan" class="text-[13.5px] font-semibold text-ink-700">{{ t('Care plan', 'Plan de cuidados') }}</h2>
           <NuxtLink
             :to="`/patients/${patient.id}?tab=clinical`"
-            class="text-[12.5px] font-medium text-brand-text outline-none hover:underline focus-visible:shadow-focus"
+            class="text-[12.5px] font-normal text-brand-text outline-none hover:underline focus-visible:shadow-focus"
           >
             {{ t('Open', 'Abrir') }}
           </NuxtLink>
@@ -501,7 +501,7 @@ function onDetailsUpdated() {
               <div class="h-full rounded-full bg-brand" :style="{ width: `${planPercent}%` }" />
             </div>
           </template>
-          <p v-if="plan.total_visits === null && planUpcoming === 0" class="mt-2 rounded-ctl bg-warning-bg px-2.5 py-1.5 text-[12.5px] font-medium text-warning-text" data-cy="overview-plan-no-next">
+          <p v-if="plan.total_visits === null && planUpcoming === 0" class="mt-2 rounded-ctl bg-warning-bg px-2.5 py-1.5 text-[12.5px] font-normal text-warning-text" data-cy="overview-plan-no-next">
             {{ t('No next visit booked.', 'No tiene la próxima visita reservada.') }}
           </p>
           <PatientsPlanPayment
@@ -515,7 +515,7 @@ function onDetailsUpdated() {
           <NuxtLink
             v-if="planToBook > 0"
             :to="{ path: '/calendar', query: { patient: patient.id, repeat: 'plan' } }"
-            class="mt-2.5 inline-flex h-8 items-center rounded-ctl border border-line-control px-3 text-[12.5px] font-semibold text-brand-text outline-none hover:bg-surface-subtle focus-visible:shadow-focus touch:h-10"
+            class="mt-2.5 inline-flex h-8 items-center rounded-ctl border border-line-control px-3 text-[12.5px] font-normal text-brand-text outline-none hover:bg-surface-subtle focus-visible:shadow-focus touch:h-10"
             data-cy="overview-plan-book"
           >
             {{ planBookLabel }}
@@ -546,7 +546,7 @@ function onDetailsUpdated() {
           <h2 id="ov-clinical" class="text-[13.5px] font-semibold text-ink-700">{{ t('Clinical snapshot', 'Resumen clínico') }}</h2>
           <NuxtLink
             :to="`/patients/${patient.id}?tab=clinical`"
-            class="text-[12.5px] font-medium text-brand-text outline-none hover:underline focus-visible:shadow-focus"
+            class="text-[12.5px] font-normal text-brand-text outline-none hover:underline focus-visible:shadow-focus"
           >
             {{ t('Open', 'Abrir') }}
           </NuxtLink>
@@ -589,7 +589,7 @@ function onDetailsUpdated() {
             <dd v-if="field.pending" class="mt-1"><UiSkeleton class="h-3.5 w-32 rounded-ctlSm" /></dd>
             <!-- The placeholder reads as an absence: muted, and never in the
                  mono face meant for the ID number it stands in for. -->
-            <dd v-else-if="field.value" class="mt-0.5 truncate text-[13.5px] text-ink-700" :class="field.mono ? 'font-mono text-[12.5px]' : ''" :title="field.value">
+            <dd v-else-if="field.value" class="mt-0.5 truncate text-[13.5px] text-ink-700" :class="field.mono ? 'tabular-nums text-[12.5px]' : ''" :title="field.value">
               {{ field.value }}
             </dd>
             <dd v-else class="mt-0.5 text-[13.5px] text-ink-faint">{{ t('Not recorded', 'Sin registrar') }}</dd>
@@ -598,7 +598,7 @@ function onDetailsUpdated() {
         <button
           v-if="can('patients_edit')"
           type="button"
-          class="mt-3 flex h-9 w-full items-center justify-center rounded-ctl border border-line-control text-[13px] font-semibold text-ink-700 outline-none hover:border-line-controlHover focus-visible:shadow-focus touch:h-11"
+          class="mt-3 flex h-9 w-full items-center justify-center rounded-ctl border border-line-control text-[13px] font-normal text-ink-700 outline-none hover:border-line-controlHover focus-visible:shadow-focus touch:h-11"
           @click="detailsOpen = true"
         >
           {{ t('Edit all details', 'Editar todos los datos') }}
@@ -606,7 +606,7 @@ function onDetailsUpdated() {
         <button
           v-else
           type="button"
-          class="mt-3 flex h-9 w-full items-center justify-center rounded-ctl border border-line-control text-[13px] font-semibold text-ink-700 outline-none hover:border-line-controlHover focus-visible:shadow-focus touch:h-11"
+          class="mt-3 flex h-9 w-full items-center justify-center rounded-ctl border border-line-control text-[13px] font-normal text-ink-700 outline-none hover:border-line-controlHover focus-visible:shadow-focus touch:h-11"
           @click="detailsOpen = true"
         >
           {{ t('View all details', 'Ver todos los datos') }}

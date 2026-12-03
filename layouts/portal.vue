@@ -99,11 +99,11 @@ const clinicInitials = computed(() =>
   <div class="min-h-screen bg-surface-page lg:flex">
     <aside class="hidden w-[240px] shrink-0 flex-col border-r border-line bg-surface-sidebar lg:flex">
       <div class="flex items-center gap-2.5 px-4 pb-4 pt-5">
-        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl bg-brand-tint text-[11px] font-bold text-brand">
+        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl bg-brand-tint text-[11px] font-semibold text-brand">
           <template v-if="clinicInitials">{{ clinicInitials }}</template>
           <img v-else src="/logo/quiroflow-mark.svg" alt="" class="h-4 w-4" />
         </span>
-        <span class="min-w-0 flex-1 truncate text-[14.5px] font-[640] tracking-tightTitle text-ink-900">{{ clinicLabel }}</span>
+        <span class="min-w-0 flex-1 truncate text-[14.5px] font-normal tracking-tightTitle text-ink-900">{{ clinicLabel }}</span>
       </div>
 
       <nav class="flex flex-1 flex-col gap-0.5 px-3">
@@ -121,7 +121,7 @@ const clinicInitials = computed(() =>
 
       <div ref="switcherRoot" class="relative border-t border-line p-3">
         <div v-if="switcherOpen" class="absolute inset-x-3 bottom-full mb-1 rounded-card border border-line bg-surface p-1.5 shadow-card" data-cy="family-switcher">
-          <p class="px-2.5 pb-1 pt-1.5 text-[11px] font-[640] uppercase tracking-[.05em] text-ink-faint">{{ t('Whose account', 'Ver la cuenta de') }}</p>
+          <p class="px-2.5 pb-1 pt-1.5 text-[11px] font-medium uppercase tracking-[.05em] text-ink-faint">{{ t('Whose account', 'Ver la cuenta de') }}</p>
           <PatientFamilyList @select="choose" />
         </div>
         <component
@@ -134,7 +134,7 @@ const clinicInitials = computed(() =>
           @click="family.hasFamily.value && (switcherOpen = !switcherOpen)"
         >
           <span
-            class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold"
+            class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-normal"
             :class="family.actingForOther.value ? 'bg-info-bg text-info-text' : 'bg-surface-subtle text-ink-600'"
           >
             {{ initials || '·' }}
@@ -158,23 +158,23 @@ const clinicInitials = computed(() =>
          thumb-reachable bar at the bottom. -->
     <header class="flex h-14 items-center justify-between border-b border-line bg-surface px-4 lg:hidden">
       <span class="flex items-center gap-2">
-        <span class="flex h-7 w-7 items-center justify-center rounded-ctlSm bg-brand-tint text-[11px] font-bold text-brand">
+        <span class="flex h-7 w-7 items-center justify-center rounded-ctlSm bg-brand-tint text-[11px] font-semibold text-brand">
           <template v-if="clinicInitials">{{ clinicInitials }}</template>
           <img v-else src="/logo/quiroflow-mark.svg" alt="" class="h-3.5 w-3.5" />
         </span>
-        <span class="text-[15px] font-[640] text-ink-900">{{ clinicLabel }}</span>
+        <span class="text-[15px] font-normal text-ink-900">{{ clinicLabel }}</span>
       </span>
       <span class="flex items-center gap-3">
         <span v-if="family.hasFamily.value" ref="phoneSwitcherRoot" class="relative">
           <button
             type="button"
-            class="flex h-8 items-center gap-1.5 rounded-full border border-line pl-1 pr-2.5 text-[12.5px] font-medium text-ink-700"
+            class="flex h-8 items-center gap-1.5 rounded-ctl border border-line pl-1 pr-2.5 text-[12.5px] font-normal text-ink-700"
             :aria-expanded="switcherOpen"
             data-cy="family-switcher-toggle-phone"
             @click="switcherOpen = !switcherOpen"
           >
             <span
-              class="flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-semibold"
+              class="flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-normal"
               :class="family.actingForOther.value ? 'bg-info-bg text-info-text' : 'bg-surface-subtle text-ink-600'"
             >{{ initials || '·' }}</span>
             {{ family.active.value?.firstName }}

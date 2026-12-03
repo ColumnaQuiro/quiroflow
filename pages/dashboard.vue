@@ -200,7 +200,7 @@ function widgetMeta(type: string): string | undefined {
   <div class="flex h-full flex-col max-sm:overflow-y-auto">
     <header class="flex shrink-0 flex-col gap-2.5 border-b border-line bg-surface px-4 py-3 sm:h-14 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-0">
       <div>
-        <h1 class="text-[18px] font-[640] tracking-tightTitle text-ink-900">{{ firstName ? `${greeting}, ${firstName}` : greeting }}</h1>
+        <h1 class="text-[18px] font-semibold tracking-tightTitle text-ink-900">{{ firstName ? `${greeting}, ${firstName}` : greeting }}</h1>
         <p class="text-[12.5px] text-ink-muted2">{{ store.accountName }} · {{ todayLabel }}</p>
       </div>
       <div v-if="dashboardMode !== 'none'" class="flex flex-wrap items-center gap-2">

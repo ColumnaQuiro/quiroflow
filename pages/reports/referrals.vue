@@ -83,7 +83,7 @@ async function setRewarded(r: Referred, rewarded: boolean) {
   }
   r.referral_rewarded_at = at
 }
-const th = 'px-3 py-2 text-left text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted2'
+const th = 'px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2'
 </script>
 
 <template>
@@ -91,26 +91,26 @@ const th = 'px-3 py-2 text-left text-[11px] font-[640] uppercase tracking-[.07em
     <PageHeader :title="t('Referrals', 'Recomendaciones')" :meta="t('Who brought whom, and who is owed a thank-you', 'Quién trajo a quién, y a quién le debemos un detalle')">
       <div class="flex items-center gap-3">
         <ReportsBackLink />
-        <NuxtLink to="/settings/online-booking#referrals" class="text-[13px] font-medium text-brand-text">{{ t('Programme settings', 'Ajustes del programa') }}</NuxtLink>
+        <NuxtLink to="/settings/online-booking#referrals" class="text-[13px] font-normal text-brand-text">{{ t('Programme settings', 'Ajustes del programa') }}</NuxtLink>
       </div>
     </PageHeader>
 
     <div class="flex-1 overflow-y-auto bg-surface-page px-4 pb-10 pt-[18px] sm:px-6" data-cy="referrals" :data-ready="loading ? undefined : 'true'">
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <ReportsStat :label="t('Referred', 'Recomendados')" :loading="loading">
-          <p class="mt-1.5 font-mono text-[23px] font-semibold text-ink-900" data-cy="referrals-count">{{ rows.length }}</p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="referrals-count">{{ rows.length }}</p>
         </ReportsStat>
         <ReportsStat :label="t('Came to a visit', 'Vinieron a consulta')" :loading="loading">
-          <p class="mt-1.5 font-mono text-[23px] font-semibold text-ink-900" data-cy="referrals-came">{{ came }}</p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="referrals-came">{{ came }}</p>
         </ReportsStat>
         <ReportsStat :label="t('Reward to give', 'Detalle pendiente')" :loading="loading">
-          <p class="mt-1.5 font-mono text-[23px] font-semibold" :class="owed ? 'text-warning-text' : 'text-ink-900'" data-cy="referrals-owed">{{ owed }}</p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold" :class="owed ? 'text-warning-text' : 'text-ink-900'" data-cy="referrals-owed">{{ owed }}</p>
         </ReportsStat>
       </div>
 
       <p v-if="!loading && top.length" class="mt-4 text-[13px] text-ink-700" data-cy="referrals-top">
-        <span class="font-semibold">{{ t('Top referrers:', 'Quién más recomienda:') }}</span>
-        <template v-for="(x, i) in top" :key="i"> {{ x.name }} (<span class="font-mono">{{ x.count }}</span>)<template v-if="i < top.length - 1">,</template></template>
+        <span class="font-normal">{{ t('Top referrers:', 'Quién más recomienda:') }}</span>
+        <template v-for="(x, i) in top" :key="i"> {{ x.name }} (<span class="tabular-nums">{{ x.count }}</span>)<template v-if="i < top.length - 1">,</template></template>
       </p>
       <p v-if="error" role="alert" class="mt-3 text-[12.5px] text-danger-text">{{ error }}</p>
 
@@ -122,7 +122,7 @@ const th = 'px-3 py-2 text-left text-[11px] font-[640] uppercase tracking-[.07em
         data-cy="referrals-empty"
       >
         <template #actions>
-          <NuxtLink to="/settings/online-booking#referrals" class="inline-flex h-9 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] font-medium text-ink-500 hover:border-line-controlHover touch:h-11">{{ t('Programme settings', 'Ajustes del programa') }}</NuxtLink>
+          <NuxtLink to="/settings/online-booking#referrals" class="inline-flex h-9 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] font-normal text-ink-500 hover:border-line-controlHover touch:h-11">{{ t('Programme settings', 'Ajustes del programa') }}</NuxtLink>
         </template>
       </UiEmptyState>
       <div v-else class="mt-4 overflow-x-auto rounded-card border border-line bg-surface shadow-card">
@@ -139,7 +139,7 @@ const th = 'px-3 py-2 text-left text-[11px] font-[640] uppercase tracking-[.07em
           </thead>
           <tbody class="divide-y divide-line-divider">
             <tr v-for="r in rows" :key="r.id" data-cy="referrals-row">
-              <td class="px-3 py-2.5 text-[13.5px]"><NuxtLink :to="`/patients/${r.referred_by_patient_id}`" class="font-medium text-ink-900 hover:text-brand-text">{{ name(r.referrer) }}</NuxtLink></td>
+              <td class="px-3 py-2.5 text-[13.5px]"><NuxtLink :to="`/patients/${r.referred_by_patient_id}`" class="font-normal text-ink-900 hover:text-brand-text">{{ name(r.referrer) }}</NuxtLink></td>
               <td class="px-3 py-2.5 text-[13.5px]"><NuxtLink :to="`/patients/${r.id}`" class="text-ink-700 hover:text-brand-text">{{ name(r) }}</NuxtLink></td>
               <td class="px-3 py-2.5 text-[13px] text-ink-muted">{{ when(r.created_at) }}</td>
               <td class="px-3 py-2.5 text-[13px]" :class="firstVisit.get(r.id) ? 'text-success-text' : 'text-ink-faint'">{{ firstVisit.get(r.id) ? when(firstVisit.get(r.id)!) : t('Not yet', 'Aún no') }}</td>

@@ -60,7 +60,7 @@ async function confirm() {
         :key="m"
         type="button"
         :aria-pressed="mode === m"
-        class="h-9 rounded-ctl border px-3 text-[13px] font-medium touch:h-11"
+        class="h-9 rounded-ctl border px-3 text-[13px] font-normal touch:h-11"
         :class="mode === m ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control text-ink-700 hover:bg-surface-subtle'"
         :data-cy="`type-assign-mode-${m}`"
         @click="mode = m"
@@ -97,6 +97,6 @@ async function confirm() {
         <span class="block text-[12px] text-ink-faint">{{ t('Exercises added by hand stay.', 'Los añadidos a mano se quedan.') }}</span>
       </span>
     </label>
-    <p v-if="error" role="alert" class="text-[12.5px] font-semibold text-danger-text">{{ error }}</p>
+    <p v-if="error" role="alert" class="text-[12.5px] font-normal text-danger-text">{{ error }}</p>
   </UiConfirmDialog>
 </template>

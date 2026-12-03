@@ -118,11 +118,11 @@ const PACE: Record<string, { label: [string, string]; bar: string; text: string 
     <div v-else class="flex flex-col gap-3">
       <div v-for="g in goals" :key="g.metric" :data-cy="`monthly-goal-row-${g.metric}`">
         <div class="flex items-baseline justify-between gap-2 text-[12.5px]">
-          <span class="font-medium text-ink-700">{{ t(...GOAL_LABELS[g.metric]) }}</span>
+          <span class="font-normal text-ink-700">{{ t(...GOAL_LABELS[g.metric]) }}</span>
           <span>
-            <span class="font-mono font-semibold text-ink-900">{{ goalValue(g.metric, g.actual) }}</span>
+            <span class="tabular-nums font-normal text-ink-900">{{ goalValue(g.metric, g.actual) }}</span>
             <span class="text-ink-muted"> / {{ goalValue(g.metric, g.target) }}</span>
-            <span class="ml-1.5 text-[11.5px] font-semibold" :class="PACE[goalPace(g, elapsed)]!.text" data-cy="monthly-goal-pace">{{ t(...PACE[goalPace(g, elapsed)]!.label) }}</span>
+            <span class="ml-1.5 text-[11.5px] font-normal" :class="PACE[goalPace(g, elapsed)]!.text" data-cy="monthly-goal-pace">{{ t(...PACE[goalPace(g, elapsed)]!.label) }}</span>
           </span>
         </div>
         <div class="relative mt-1 h-2 overflow-hidden rounded-pill bg-line-divider">
@@ -131,7 +131,7 @@ const PACE: Record<string, { label: [string, string]; bar: string; text: string 
           <span class="absolute top-0 h-full w-px bg-ink-faint" :style="{ left: `${Math.round(elapsed * 100)}%` }" aria-hidden="true" />
         </div>
       </div>
-      <button type="button" class="self-start text-[12px] font-semibold text-brand-text" data-cy="monthly-goals-edit" @click="startEditing">{{ t('Change goals', 'Cambiar objetivos') }}</button>
+      <button type="button" class="self-start text-[12px] font-normal text-brand-text" data-cy="monthly-goals-edit" @click="startEditing">{{ t('Change goals', 'Cambiar objetivos') }}</button>
     </div>
   </div>
 </template>

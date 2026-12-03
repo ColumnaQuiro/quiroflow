@@ -207,12 +207,12 @@ onMounted(loadTemplates)
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line-divider px-4 py-3">
           <div class="min-w-0">
             <h2 id="comms-thread" class="flex items-center gap-2 text-[13.5px] font-semibold text-ink-700">
-              <span aria-hidden="true" class="flex h-5 w-5 items-center justify-center rounded-ctlSm bg-success-bg text-[11px] font-bold text-success-text">WA</span>
+              <span aria-hidden="true" class="flex h-5 w-5 items-center justify-center rounded-ctlSm bg-success-bg text-[11px] font-semibold text-success-text">WA</span>
               WhatsApp
             </h2>
             <p class="mt-0.5 text-[12px] text-ink-muted2">
               <template v-if="phone">
-                <span class="font-mono">{{ phone }}</span> ·
+                <span class="tabular-nums">{{ phone }}</span> ·
                 {{ t("the patient's own number", 'el número del propio paciente') }}
               </template>
               <template v-else>{{ t('No number on file for this patient.', 'Este paciente no tiene número registrado.') }}</template>
@@ -243,7 +243,7 @@ onMounted(loadTemplates)
 
         <div v-else class="max-h-[560px] overflow-y-auto px-4 py-3">
           <template v-for="day in days" :key="day.key">
-            <p class="my-2 text-center text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint">{{ day.label }}</p>
+            <p class="my-2 text-center text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ day.label }}</p>
 
             <div
               v-for="m in day.items"
@@ -264,7 +264,7 @@ onMounted(loadTemplates)
                 <p class="flex items-center gap-1.5 text-[11px]" :class="m.status === 'failed' ? 'text-danger-text' : 'text-ink-muted2'">
                   <span
                     v-if="m.channel === 'email'"
-                    class="rounded-ctlSm bg-chip-bg px-1 py-px text-[11px] font-bold uppercase text-chip-text"
+                    class="rounded-ctlSm bg-chip-bg px-1 py-px text-[11px] font-semibold uppercase text-chip-text"
                   >{{ t('Email', 'Correo') }}</span>
                   <span v-if="titleFor(m)">{{ titleFor(m) }}</span>
                 </p>
@@ -275,13 +275,13 @@ onMounted(loadTemplates)
                 <template v-if="m.status === 'failed'">
                   <p class="mt-1 text-[12px] text-danger-text">
                     {{ m.error_message ?? t('The message could not be delivered.', 'No se pudo entregar el mensaje.') }}
-                    <span v-if="m.error_code" class="font-mono text-[11px]"> ({{ m.error_code }})</span>
+                    <span v-if="m.error_code" class="tabular-nums text-[11px]"> ({{ m.error_code }})</span>
                   </p>
                   <div v-if="canContact" class="mt-1.5 flex flex-wrap gap-3">
                     <button
                       v-if="m.template_name"
                       type="button"
-                      class="text-[12px] font-semibold text-danger-text underline outline-none focus-visible:shadow-focusDanger"
+                      class="text-[12px] font-normal text-danger-text underline outline-none focus-visible:shadow-focusDanger"
                       @click="sendAgain(m)"
                     >
                       {{ t('Send again', 'Enviar de nuevo') }}
@@ -290,7 +290,7 @@ onMounted(loadTemplates)
                       v-if="m.channel === 'whatsapp' && m.body_preview"
                       type="button"
                       :disabled="emailingId === m.id"
-                      class="text-[12px] font-semibold text-danger-text underline outline-none focus-visible:shadow-focusDanger disabled:no-underline disabled:opacity-60"
+                      class="text-[12px] font-normal text-danger-text underline outline-none focus-visible:shadow-focusDanger disabled:no-underline disabled:opacity-60"
                       @click="sendByEmailInstead(m)"
                     >
                       {{ emailingId === m.id ? t('Sending…', 'Enviando…') : t('Send by email instead', 'Enviar por correo') }}
@@ -325,7 +325,7 @@ onMounted(loadTemplates)
              the expensive way. -->
         <p class="border-t border-line-divider px-4 py-2.5 text-[11.5px] text-ink-muted2">
           {{ t('Replies arrive in the clinic inbox, not here.', 'Las respuestas llegan a la bandeja de la clínica, no aquí.') }}
-          <NuxtLink to="/inbox" class="font-medium text-brand-text outline-none hover:underline focus-visible:shadow-focus">
+          <NuxtLink to="/inbox" class="font-normal text-brand-text outline-none hover:underline focus-visible:shadow-focus">
             {{ t('Open inbox', 'Abrir bandeja') }}
           </NuxtLink>
         </p>
@@ -342,7 +342,7 @@ onMounted(loadTemplates)
           </div>
           <div>
             <dt class="text-[11.5px] text-ink-muted2">{{ t('Number', 'Número') }}</dt>
-            <dd class="mt-0.5 font-mono text-[12.5px] text-ink-700">{{ phone ?? t('None on file', 'Sin registrar') }}</dd>
+            <dd class="mt-0.5 tabular-nums text-[12.5px] text-ink-700">{{ phone ?? t('None on file', 'Sin registrar') }}</dd>
           </div>
           <div>
             <dt class="text-[11.5px] text-ink-muted2">{{ t('Sent from', 'Enviado desde') }}</dt>
@@ -361,7 +361,7 @@ onMounted(loadTemplates)
         </p>
         <ul v-else class="mt-2.5 space-y-1.5">
           <li v-for="tpl in templates" :key="`${tpl.name}-${tpl.language}`" class="flex items-baseline justify-between gap-2">
-            <span class="min-w-0 truncate font-mono text-[12px] text-ink-700">{{ tpl.name }}</span>
+            <span class="min-w-0 truncate tabular-nums text-[12px] text-ink-700">{{ tpl.name }}</span>
             <span class="shrink-0 text-[11px] uppercase text-ink-faint">{{ tpl.language }}</span>
           </li>
         </ul>

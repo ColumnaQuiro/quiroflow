@@ -189,7 +189,7 @@ watch(supabaseFailure, (f) => {
     <a
       href="#main-content"
       data-cy="skip-to-content"
-      class="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-ctl focus:bg-surface focus:px-3 focus:py-2 focus:text-[13.5px] focus:font-semibold focus:border focus:border-brand focus:text-ink-900 focus:shadow-focus"
+      class="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-ctl focus:bg-surface focus:px-3 focus:py-2 focus:text-[13.5px] focus:font-normal focus:border focus:border-brand focus:text-ink-900 focus:shadow-focus"
     >
       {{ t('Skip to content', 'Saltar al contenido') }}
     </a>
@@ -216,7 +216,7 @@ watch(supabaseFailure, (f) => {
             >
               <svg width="13" height="13" viewBox="0 0 14 14" class="shrink-0"><circle cx="6" cy="6" r="4.2" stroke="currentColor" stroke-width="1.4" fill="none" /><line x1="9.2" y1="9.2" x2="12" y2="12" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /></svg>
               <span class="hidden flex-1 lg:inline">{{ t('Search or jump to', 'Buscar o ir a') }}</span>
-              <span class="hidden rounded border border-line-control bg-surface px-1 py-px font-mono text-[11px] text-ink-faint2 lg:inline">⌘K</span>
+              <span class="hidden rounded border border-line-control bg-surface px-1 py-px tabular-nums text-[11px] text-ink-faint2 lg:inline">⌘K</span>
             </button>
           </div>
           <div class="flex shrink-0 items-center gap-2">
@@ -242,11 +242,11 @@ watch(supabaseFailure, (f) => {
           class="flex items-center justify-between gap-3 border-b border-info-border bg-info-bg px-6 py-2 text-sm text-info-text"
         >
           <span>{{ t('A new version of QuiroFlow is available. It loads when you change screen.', 'Hay una versión nueva de QuiroFlow. Se cargará al cambiar de pantalla.') }}</span>
-          <button type="button" class="shrink-0 font-medium underline" @click="reloadForNewVersion">{{ t('Reload now', 'Recargar ahora') }}</button>
+          <button type="button" class="shrink-0 font-normal underline" @click="reloadForNewVersion">{{ t('Reload now', 'Recargar ahora') }}</button>
         </div>
         <div v-if="showDenied" class="flex items-center justify-between bg-warning-bg px-6 py-2 text-sm text-warning-text">
           <span>{{ t("You don't have access to that section.", 'No tienes acceso a esa sección.') }}</span>
-          <button type="button" class="font-medium underline" @click="dismissDenied">{{ t('Dismiss', 'Cerrar') }}</button>
+          <button type="button" class="font-normal underline" @click="dismissDenied">{{ t('Dismiss', 'Cerrar') }}</button>
         </div>
         <main id="main-content" tabindex="-1" class="flex flex-1 flex-col overflow-hidden outline-none">
           <slot />

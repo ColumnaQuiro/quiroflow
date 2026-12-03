@@ -45,13 +45,13 @@ async function usePassword() {
   <div v-if="lock.locked.value" class="qf-plane fixed inset-0 z-[100] flex flex-col items-center justify-center px-8 text-center" style="padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom)" role="dialog" aria-modal="true" data-cy="app-lock">
     <img v-if="brand?.logoUrl" :src="brand.logoUrl" alt="" class="h-16 w-16 rounded-[18px] object-contain" data-cy="app-lock-clinic-logo" />
     <img v-else src="/logo/quiroflow-app-icon.svg" alt="" class="h-16 w-16 rounded-[18px]" />
-    <p class="mt-5 text-[19px] font-[640] tracking-tightTitle text-ink-900">{{ brand?.name ?? 'QuiroFlow' }}</p>
+    <p class="mt-5 text-[19px] font-semibold tracking-tightTitle text-ink-900">{{ brand?.name ?? 'QuiroFlow' }}</p>
     <p class="mt-1.5 text-[13.5px] text-ink-muted">{{ t(`Unlock with ${lock.label.value} to continue.`, `Desbloquea con ${lock.label.value} para continuar.`) }}</p>
     <AppButton variant="primary" class="mt-7 w-full max-w-xs" data-cy="app-lock-unlock" @click="tryUnlock">
       {{ t(`Use ${lock.label.value}`, `Usar ${lock.label.value}`) }}
     </AppButton>
     <p v-if="failed" role="alert" class="mt-3 text-[12.5px] text-ink-muted">{{ t("It didn't work. Try again, or use your password.", 'No ha funcionado. Inténtalo de nuevo o usa tu contraseña.') }}</p>
-    <button type="button" class="mt-4 min-h-11 px-4 text-[14px] font-medium text-brand-text" data-cy="app-lock-password" @click="usePassword">
+    <button type="button" class="mt-4 min-h-11 px-4 text-[14px] font-normal text-brand-text" data-cy="app-lock-password" @click="usePassword">
       {{ t('Use password', 'Usar contraseña') }}
     </button>
   </div>

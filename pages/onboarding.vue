@@ -623,7 +623,7 @@ const LAUNCH_CARDS = computed(() => [
         </p>
 
         <div>
-          <p class="mb-1.5 text-[14px] font-medium text-ink-700">
+          <p class="mb-1.5 text-[14px] font-normal text-ink-700">
             {{ t('Do you see patients yourself?', '¿Atiendes pacientes tú?') }}
           </p>
           <OnboardingTileGroup :label="t('Do you see patients yourself?', '¿Atiendes pacientes tú?')" :columns="2">
@@ -636,7 +636,7 @@ const LAUNCH_CARDS = computed(() => [
               @click="ownerIsPractitioner = opt"
             >
               <span class="min-w-0 flex-1">
-                <span class="block text-[13.5px] font-semibold text-ink-700">
+                <span class="block text-[13.5px] font-normal text-ink-700">
                   {{ opt ? t('Yes, I treat patients', 'Sí, atiendo pacientes') : t('No, I run the practice', 'No, gestiono la consulta') }}
                 </span>
                 <span class="mt-0.5 block text-[12px] text-ink-muted">
@@ -687,7 +687,7 @@ const LAUNCH_CARDS = computed(() => [
         <!-- The booking URL the right panel shows, folded inline where there is
              no right panel to show it in. -->
         <div class="rounded-ctl border border-brand-tintBorder bg-brand-tint px-3 py-2.5 lg:hidden">
-          <p class="text-[11.5px] font-semibold text-brand-text">{{ t('Your booking page', 'Tu página de reservas') }}</p>
+          <p class="text-[11.5px] font-normal text-brand-text">{{ t('Your booking page', 'Tu página de reservas') }}</p>
           <p class="mt-1 truncate text-[13px] leading-[1.4] text-ink-700">
             <strong class="font-semibold">{{ previewSlug(accountName) || t('your-practice', 'tu-consulta') }}</strong>.app.quiroflow.com
           </p>
@@ -705,7 +705,7 @@ const LAUNCH_CARDS = computed(() => [
           <p>
             {{ error }}
             {{ t('If it keeps happening, write to', 'Si vuelve a pasar, escríbenos a') }}
-            <a href="mailto:hola@quiroflow.com" class="font-semibold underline">hola@quiroflow.com</a>.
+            <a href="mailto:hola@quiroflow.com" class="font-normal underline">hola@quiroflow.com</a>.
           </p>
           <p v-if="errorDetail" class="mt-1 text-ink-muted">{{ t('Details:', 'Detalle:') }} {{ errorDetail }}</p>
         </div>
@@ -729,7 +729,7 @@ const LAUNCH_CARDS = computed(() => [
           </span>
           <button
             type="button"
-            class="font-semibold text-brand-text hover:text-brand-hover"
+            class="font-normal text-brand-text hover:text-brand-hover"
             data-cy="onboarding-timezone-change"
             :aria-expanded="zonePickerOpen"
             @click="zonePickerOpen = !zonePickerOpen"
@@ -741,7 +741,7 @@ const LAUNCH_CARDS = computed(() => [
 
         <SettingsClinicHoursEditor v-model="hours" :problems="hoursProblemsByDay" />
 
-        <p v-if="hoursError" role="alert" class="text-[12.5px] font-semibold leading-[1.45] text-danger-text" data-cy="onboarding-hours-error">
+        <p v-if="hoursError" role="alert" class="text-[12.5px] font-normal leading-[1.45] text-danger-text" data-cy="onboarding-hours-error">
           {{ hoursError }}
         </p>
 
@@ -785,7 +785,7 @@ const LAUNCH_CARDS = computed(() => [
             >
               <OnboardingThemeThumbnail :variant="opt" />
               <div class="flex w-full items-center gap-1.5">
-                <span class="text-[13.5px] font-semibold text-ink-700">
+                <span class="text-[13.5px] font-normal text-ink-700">
                   {{ opt === 'light' ? t('Light', 'Clara') : opt === 'dark' ? t('Dark', 'Oscura') : t('System', 'Sistema') }}
                 </span>
                 <span class="flex-1" />
@@ -807,7 +807,7 @@ const LAUNCH_CARDS = computed(() => [
             >
               <OnboardingCountryFlag :code="opt.flag" :width="22" />
               <span class="min-w-0 flex-1" :lang="opt.value">
-                <span class="block text-[13.5px] font-semibold text-ink-700">{{ opt.label }}</span>
+                <span class="block text-[13.5px] font-normal text-ink-700">{{ opt.label }}</span>
                 <span class="mt-0.5 block text-[12px] text-ink-muted">
                   {{ MENUS_AND_SCREENS[opt.value] }}
                 </span>
@@ -848,7 +848,7 @@ const LAUNCH_CARDS = computed(() => [
             @click="importSource = opt.key"
           >
             <span class="min-w-0 flex-1">
-              <span class="block text-[13.5px] font-semibold text-ink-700">{{ opt.title }}</span>
+              <span class="block text-[13.5px] font-normal text-ink-700">{{ opt.title }}</span>
               <span class="mt-0.5 block text-[12px] text-ink-muted">{{ opt.body }}</span>
             </span>
             <OnboardingTileCheck :selected="importSource === opt.key" />
@@ -904,7 +904,7 @@ const LAUNCH_CARDS = computed(() => [
               </svg>
             </div>
             <div class="min-w-0 flex-1">
-              <p class="text-[14px] font-semibold text-ink-900">{{ card.title }}</p>
+              <p class="text-[14px] font-normal text-ink-900">{{ card.title }}</p>
               <p class="mt-0.5 text-[13px] leading-[1.45] text-ink-muted">{{ card.body }}</p>
             </div>
           </li>
@@ -916,7 +916,7 @@ const LAUNCH_CARDS = computed(() => [
           </OnboardingPrimaryButton>
           <p class="mt-2.5 text-center text-[12.5px] text-ink-muted">
             {{ t('Or', 'O') }}
-            <NuxtLink to="/dashboard" class="font-semibold text-brand-text hover:text-brand-hover">{{ t('go to the dashboard first', 've antes al panel') }}</NuxtLink>{{
+            <NuxtLink to="/dashboard" class="font-normal text-brand-text hover:text-brand-hover">{{ t('go to the dashboard first', 've antes al panel') }}</NuxtLink>{{
               t(': importing stays on your list of first steps there.', ': la importación seguirá en tu lista de primeros pasos.')
             }}
           </p>
@@ -932,7 +932,7 @@ const LAUNCH_CARDS = computed(() => [
         <!-- Was a fourth card; a line costs a fifth of the height. -->
         <p class="mt-1.5 text-center text-[12.5px] text-ink-muted">
           {{ t('Need a hand? Write to', '¿Necesitas ayuda? Escríbenos a') }}
-          <a href="mailto:hola@quiroflow.com" class="font-semibold text-brand-text hover:text-brand-hover">hola@quiroflow.com</a>
+          <a href="mailto:hola@quiroflow.com" class="font-normal text-brand-text hover:text-brand-hover">hola@quiroflow.com</a>
           {{ t('— a real person answers.', '— te responde una persona.') }}
         </p>
       </div>

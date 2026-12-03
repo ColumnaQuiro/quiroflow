@@ -113,18 +113,18 @@ function invoiceStatusLabel(status: string | undefined) {
 
       <div class="mt-4 rounded-card border border-line bg-surface p-4 shadow-card" :aria-busy="loading || undefined" data-pdf-kpi>
         <template v-if="loading">
-          <div class="flex items-center font-mono text-[23px]" aria-hidden="true">&#8203;<UiSkeleton class="h-[23px] w-24 rounded-ctlSm" /></div>
+          <div class="flex items-center tabular-nums text-[23px]" aria-hidden="true">&#8203;<UiSkeleton class="h-[23px] w-24 rounded-ctlSm" /></div>
           <p class="text-[12px] text-ink-muted2">{{ t('Total outstanding', 'Total pendiente') }}</p>
         </template>
         <template v-else>
-          <p class="font-mono text-[23px] font-semibold text-ink-900" data-pdf-value>{{ formatEur(totalOwed) }}</p>
+          <p class="tabular-nums text-[23px] font-semibold text-ink-900" data-pdf-value>{{ formatEur(totalOwed) }}</p>
           <p class="text-[12px] text-ink-muted2" data-pdf-label>{{ t(`Total outstanding across ${debtors.length} purchase(s)`, `Total pendiente en ${debtors.length} compra(s)`) }}</p>
         </template>
       </div>
 
       <div class="mt-4 overflow-x-auto rounded-card border border-line bg-surface shadow-card" data-pdf-block="table" :data-pdf-title="t('Package/bono purchases with no paid receipt', 'Compras de bonos/paquetes sin recibo pagado')">
         <table class="w-full min-w-[520px] text-[13px]">
-          <thead class="border-b border-line bg-surface-subtle text-left text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted2">
+          <thead class="border-b border-line bg-surface-subtle text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">
             <tr>
               <th class="px-4 py-2">{{ t('Patient', 'Paciente') }}</th>
               <th class="px-4 py-2">{{ t('Package', 'Paquete') }}</th>
@@ -143,8 +143,8 @@ function invoiceStatusLabel(status: string | undefined) {
                 <NuxtLink :to="`/patients/${p.patient_id}`" class="hover:text-brand-text">{{ patientName(p.patient_id) }}</NuxtLink>
               </td>
               <td class="px-4 py-2.5 text-ink-muted2">{{ p.package_name }}</td>
-              <td class="whitespace-nowrap px-4 py-2.5 font-mono text-[12.5px] text-ink-muted2">{{ new Date(p.purchased_at).toLocaleDateString() }}</td>
-              <td class="whitespace-nowrap px-4 py-2.5 font-mono text-ink-900">{{ formatEur(owedCentsFor(p)) }}</td>
+              <td class="whitespace-nowrap px-4 py-2.5 tabular-nums text-[12.5px] text-ink-muted2">{{ new Date(p.purchased_at).toLocaleDateString() }}</td>
+              <td class="whitespace-nowrap px-4 py-2.5 tabular-nums text-ink-900">{{ formatEur(owedCentsFor(p)) }}</td>
               <td class="px-4 py-2.5">
                 <UiPill v-if="schedulesByPurchase.get(p.id)" tone="danger" class="whitespace-nowrap">{{ t('stripe charge failed', 'cobro de stripe fallido') }}</UiPill>
                 <UiPill v-else :tone="p.invoice_id ? 'danger' : 'neutral'" class="whitespace-nowrap">

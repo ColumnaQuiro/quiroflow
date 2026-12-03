@@ -100,20 +100,20 @@ const title = computed(() => t(`Switch on "${props.name}"?`, `¿Activar «${prop
           ? t('From now on, every new lead that meets this enters and receives its steps:', 'A partir de ahora, cada lead nuevo que cumpla esto entra y recibe sus pasos:')
           : t('From now on, every patient who meets this enters and receives its steps:', 'A partir de ahora, cada paciente que cumpla esto entra y recibe sus pasos:') }}
       </p>
-      <p class="rounded-ctl border border-line bg-surface-subtle px-3 py-2.5 font-semibold text-ink-900" data-test="activate-when">{{ when }}</p>
+      <p class="rounded-ctl border border-line bg-surface-subtle px-3 py-2.5 font-normal text-ink-900" data-test="activate-when">{{ when }}</p>
       <fieldset v-if="offersBackfill" class="flex flex-col gap-2" data-test="activate-backfill">
         <legend class="mb-1 text-[13px] font-semibold text-ink-700">{{ t('Who it includes', '¿A quién incluye?') }}</legend>
         <label class="flex items-start gap-2 text-[14px] text-ink-700 touch:min-h-11">
           <input v-model="scope" type="radio" value="now" name="activate-scope" class="mt-1 h-4 w-4 accent-brand" data-test="activate-scope-now" />
           <span>
-            <span class="font-semibold text-ink-900">{{ t('Only from now on', 'Solo a partir de ahora') }}</span>
+            <span class="font-normal text-ink-900">{{ t('Only from now on', 'Solo a partir de ahora') }}</span>
             <span class="block text-[13px] text-ink-muted">{{ t('Whoever meets it after you switch it on.', 'Quien la cumpla desde que la actives.') }}</span>
           </span>
         </label>
         <label class="flex items-start gap-2 text-[14px] text-ink-700 touch:min-h-11">
           <input v-model="scope" type="radio" value="also" name="activate-scope" class="mt-1 h-4 w-4 accent-brand" data-test="activate-scope-also" />
           <span>
-            <span class="font-semibold text-ink-900">{{ t('Also everyone who already meets it', 'También a todos los que ya cumplen la condición') }}</span>
+            <span class="font-normal text-ink-900">{{ t('Also everyone who already meets it', 'También a todos los que ya cumplen la condición') }}</span>
             <span class="block text-[13px] text-ink-muted">{{ t('Once, now, plus everyone from now on.', 'Una sola vez, ahora, y además todos los nuevos.') }}</span>
           </span>
         </label>
@@ -124,7 +124,7 @@ const title = computed(() => t(`Switch on "${props.name}"?`, `¿Activar «${prop
               <option v-for="d in BACKFILL_DAY_OPTIONS" :key="d" :value="d">{{ t(`${d} days`, `${d} días`) }}</option>
             </select>
           </label>
-          <p class="font-semibold text-ink-900" aria-live="polite" data-test="activate-backfill-count">
+          <p class="font-normal text-ink-900" aria-live="polite" data-test="activate-backfill-count">
             {{ counting ? t('Counting…', 'Contando…') : countFailed ? t('Could not count them. Try again.', 'No se han podido contar. Vuelve a intentarlo.') : countText }}
           </p>
           <p class="text-ink-muted">{{ t('Nobody it has already reached, and no minors, archived patients or anyone marked "do not contact".', 'No entra nadie a quien ya haya llegado, ni menores, archivados o marcados «no contactar».') }}</p>

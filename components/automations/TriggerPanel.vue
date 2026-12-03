@@ -224,7 +224,7 @@ const subjects = computed(() => TRIGGER_SUBJECTS)
     <div v-if="lockedLead && props.section === 'who'" class="flex flex-col gap-2 rounded-card border border-line bg-surface-subtle p-3.5" data-test="no-growth">
       <strong class="text-[13.5px] text-ink-900">{{ t('Lead automations are part of Growth.', 'Las automatizaciones de leads son de Growth.') }}</strong>
       <span class="text-[12.5px] leading-snug text-ink-500">{{ t('With Growth, every lead from your ads or your website enters here within minutes and is followed up until they book.', 'Con Growth, cada lead de tus anuncios o de la web entra aquí en minutos y recibe un seguimiento hasta que reserva.') }}</span>
-      <NuxtLink to="/growth" class="inline-flex h-9 items-center self-start rounded-ctl bg-brand px-3.5 text-[13px] font-semibold text-brand-on hover:bg-brand-hover touch:h-11">{{ t('See Growth', 'Ver Growth') }}</NuxtLink>
+      <NuxtLink to="/growth" class="inline-flex h-9 items-center self-start rounded-ctl bg-brand px-3.5 text-[13px] font-normal text-brand-on hover:bg-brand-hover touch:h-11">{{ t('See Growth', 'Ver Growth') }}</NuxtLink>
       <p :class="HINT">{{ t('This automation is paused and kept exactly as it is. It works again as soon as Growth is on.', 'Esta automatización está pausada y guardada tal cual. Vuelve a funcionar al activar Growth.') }}</p>
     </div>
 
@@ -449,16 +449,16 @@ const subjects = computed(() => TRIGGER_SUBJECTS)
     <!-- ================================================ WHO (entry node) -->
     <template v-else>
       <div class="flex items-center justify-between gap-2 rounded-ctl border border-line bg-surface-subtle px-3 py-2" data-test="entry-when">
-        <span class="min-w-0 text-[12.5px] text-ink-700"><span class="font-semibold text-ink-900">{{ t('When', 'Cuándo') }}:</span> {{ whenText }}</span>
-        <button v-if="stage" type="button" class="shrink-0 rounded-ctl px-2 py-1 text-[12.5px] font-semibold text-brand-text hover:bg-brand-tint touch:min-h-11" data-test="entry-change-when" @click="editWhen">{{ t('Change', 'Cambiar') }}</button>
+        <span class="min-w-0 text-[12.5px] text-ink-700"><span class="font-normal text-ink-900">{{ t('When', 'Cuándo') }}:</span> {{ whenText }}</span>
+        <button v-if="stage" type="button" class="shrink-0 rounded-ctl px-2 py-1 text-[12.5px] font-normal text-brand-text hover:bg-brand-tint touch:min-h-11" data-test="entry-change-when" @click="editWhen">{{ t('Change', 'Cambiar') }}</button>
       </div>
 
       <template v-if="isSegment">
         <!-- The total first: it is what every choice below changes. -->
         <div class="flex flex-col gap-1.5 rounded-card border border-brand-tintBorder bg-brand-tint px-3.5 py-3" data-test="segment-count">
-          <span class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted2">{{ t('Patients it reaches', 'Pacientes afectados') }}</span>
+          <span class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">{{ t('Patients it reaches', 'Pacientes afectados') }}</span>
           <div class="flex items-baseline gap-2">
-            <strong class="font-mono text-[26px] text-brand-text">{{ previewing && !preview ? '…' : (preview?.count ?? '—') }}</strong>
+            <strong class="tabular-nums text-[26px] text-brand-text">{{ previewing && !preview ? '…' : (preview?.count ?? '—') }}</strong>
             <span class="text-[12.5px] text-ink-700">{{ t('today. It updates with every change.', 'hoy. Se recalcula con cada cambio.') }}</span>
           </div>
           <p v-if="preview?.chosen && preview.chosen > preview.count" :class="HINT" data-test="segment-count-left-out">
@@ -472,11 +472,11 @@ const subjects = computed(() => TRIGGER_SUBJECTS)
         </div>
 
         <div class="grid grid-cols-2 gap-1.5" role="toolbar" :aria-label="t('Audience', 'Audiencia')">
-          <button type="button" class="h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-semibold text-ink-700 hover:bg-surface-subtle touch:h-11" data-test="segment-load" @click="loadSaved">{{ t('Load a segment', 'Cargar segmento') }}</button>
-          <button type="button" class="h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-semibold text-ink-700 hover:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-50 touch:h-11" :disabled="!preview?.count" data-test="segment-see-list" @click="showSample = !showSample">{{ showSample ? t('Hide patients', 'Ocultar pacientes') : t('See patients', 'Ver pacientes') }}</button>
-          <button type="button" class="h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-semibold text-ink-700 hover:bg-surface-subtle touch:h-11" data-test="audience-view" @click="audienceTools?.open('table')">{{ t('See all', 'Ver todos') }}</button>
-          <button type="button" class="h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-semibold text-ink-700 hover:bg-surface-subtle touch:h-11" data-test="audience-export-open" @click="audienceTools?.open('export')">{{ t('Export', 'Exportar') }}</button>
-          <button v-if="who === 'filters'" type="button" class="col-span-2 h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-semibold text-ink-700 hover:bg-surface-subtle touch:h-11" data-test="audience-save" @click="audienceTools?.open('save')">{{ t('Save as segment', 'Guardar como segmento') }}</button>
+          <button type="button" class="h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-normal text-ink-700 hover:bg-surface-subtle touch:h-11" data-test="segment-load" @click="loadSaved">{{ t('Load a segment', 'Cargar segmento') }}</button>
+          <button type="button" class="h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-normal text-ink-700 hover:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-50 touch:h-11" :disabled="!preview?.count" data-test="segment-see-list" @click="showSample = !showSample">{{ showSample ? t('Hide patients', 'Ocultar pacientes') : t('See patients', 'Ver pacientes') }}</button>
+          <button type="button" class="h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-normal text-ink-700 hover:bg-surface-subtle touch:h-11" data-test="audience-view" @click="audienceTools?.open('table')">{{ t('See all', 'Ver todos') }}</button>
+          <button type="button" class="h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-normal text-ink-700 hover:bg-surface-subtle touch:h-11" data-test="audience-export-open" @click="audienceTools?.open('export')">{{ t('Export', 'Exportar') }}</button>
+          <button v-if="who === 'filters'" type="button" class="col-span-2 h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-normal text-ink-700 hover:bg-surface-subtle touch:h-11" data-test="audience-save" @click="audienceTools?.open('save')">{{ t('Save as segment', 'Guardar como segmento') }}</button>
         </div>
         <AutomationsAudienceTools ref="audienceTools" bare :segment="segment" :is-marketing="rule.is_marketing" :count="preview?.count ?? null" :channels="flowChannels(b.draft.value.steps)" @update="applyAudience" />
 
@@ -558,11 +558,11 @@ const subjects = computed(() => TRIGGER_SUBJECTS)
         <div class="grid grid-cols-2 gap-2" data-test="rule-totals">
           <div class="flex flex-col rounded-ctl border border-line bg-surface-subtle p-3">
             <span class="text-[11px] text-ink-muted">{{ t('Entered', 'Entraron') }}</span>
-            <span class="font-mono text-[16px] font-semibold text-ink-900" data-test="rule-entered">{{ totals.entered }}</span>
+            <span class="tabular-nums text-[16px] font-semibold text-ink-900" data-test="rule-entered">{{ totals.entered }}</span>
           </div>
           <div class="flex flex-col rounded-ctl border border-line bg-surface-subtle p-3">
             <span class="text-[11px] text-ink-muted">{{ t('Inside now', 'Dentro ahora') }}</span>
-            <span class="font-mono text-[16px] font-semibold text-ink-900">{{ totals.inside }}</span>
+            <span class="tabular-nums text-[16px] font-semibold text-ink-900">{{ totals.inside }}</span>
           </div>
         </div>
         <AutomationsMessageStats

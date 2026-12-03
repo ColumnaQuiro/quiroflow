@@ -52,7 +52,7 @@ const cashSwitches = computed<{ key: 'requiresProcessed' | 'countCash'; label: s
 <template>
   <div class="flex flex-col gap-5 text-[13px]" :aria-busy="!loaded">
     <section>
-      <h3 class="text-[13.5px] font-[650] text-ink-900">{{ t('Steps of a visit', 'Pasos de la visita') }}</h3>
+      <h3 class="text-[13.5px] font-semibold text-ink-900">{{ t('Steps of a visit', 'Pasos de la visita') }}</h3>
       <p class="mt-1 text-[12px] leading-snug text-ink-muted">{{ t('Switch on the ones your clinic marks. Charging is always there, and charging a visit counts as the patient having come even if nobody pressed "Arrived".', 'Enciende los que usa tu clínica. Cobrar está siempre disponible, y al cobrar la visita cuenta como que vino aunque nadie pulsara «Llegó».') }}</p>
       <div class="mt-2.5 flex flex-wrap gap-2">
         <button
@@ -61,7 +61,7 @@ const cashSwitches = computed<{ key: 'requiresProcessed' | 'countCash'; label: s
           type="button"
           :aria-pressed="settings.flowSteps.includes(s.key)"
           :disabled="!canSteps || saving"
-          class="flex h-8 items-center gap-1.5 rounded-pill border px-3 text-[12.5px] font-semibold disabled:opacity-60 touch:h-11"
+          class="flex h-8 items-center gap-1.5 rounded-ctl border px-3 text-[12.5px] font-normal disabled:opacity-60 touch:h-11"
           :class="settings.flowSteps.includes(s.key) ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-600 hover:bg-surface-subtle'"
           :data-cy="`clinic-step-${s.key}`"
           @click="toggleStep(s.key)"
@@ -74,7 +74,7 @@ const cashSwitches = computed<{ key: 'requiresProcessed' | 'countCash'; label: s
     </section>
 
     <section class="border-t border-line-divider pt-4">
-      <h3 class="text-[13.5px] font-[650] text-ink-900">{{ t('Closing the cash', 'Cierre de caja') }}</h3>
+      <h3 class="text-[13.5px] font-semibold text-ink-900">{{ t('Closing the cash', 'Cierre de caja') }}</h3>
       <button
         v-for="sw in cashSwitches"
         :key="sw.key"

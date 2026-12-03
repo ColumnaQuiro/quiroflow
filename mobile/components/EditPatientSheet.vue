@@ -168,7 +168,7 @@ const field = 'rounded-ctl border border-line-control bg-surface px-3 text-[15px
       <p class="text-[17px] font-semibold text-ink-900">{{ t('Edit patient', 'Editar paciente') }}</p>
 
       <div>
-        <p class="text-[12.5px] font-medium text-ink-muted">{{ t('Phone numbers', 'Teléfonos') }}</p>
+        <p class="text-[12.5px] font-normal text-ink-muted">{{ t('Phone numbers', 'Teléfonos') }}</p>
         <UiSkeleton v-if="loading" class="mt-1.5 h-11 rounded-ctl" />
         <p v-else-if="loadError" class="mt-1.5 text-[13px] text-danger-text">{{ loadError }}</p>
         <template v-else>
@@ -186,50 +186,50 @@ const field = 'rounded-ctl border border-line-control bg-surface px-3 text-[15px
                 :aria-label="t('Phone number', 'Teléfono')"
                 data-cy="edit-phone"
               />
-              <button type="button" role="switch" :aria-checked="r.is_whatsapp" :disabled="r.removed" class="flex h-11 shrink-0 items-center gap-1.5 rounded-ctl border px-2.5 text-[12.5px] font-medium disabled:opacity-40" :class="r.is_whatsapp ? 'border-success-border bg-success-bg text-success-text' : 'border-line-control text-ink-muted'" data-cy="edit-phone-whatsapp" @click="r.is_whatsapp = !r.is_whatsapp">
+              <button type="button" role="switch" :aria-checked="r.is_whatsapp" :disabled="r.removed" class="flex h-11 shrink-0 items-center gap-1.5 rounded-ctl border px-2.5 text-[12.5px] font-normal disabled:opacity-40" :class="r.is_whatsapp ? 'border-success-border bg-success-bg text-success-text' : 'border-line-control text-ink-muted'" data-cy="edit-phone-whatsapp" @click="r.is_whatsapp = !r.is_whatsapp">
                 WhatsApp
               </button>
               <button type="button" class="flex h-11 w-10 shrink-0 items-center justify-center rounded-ctl text-ink-muted" :aria-label="r.removed ? t('Keep this number', 'Mantener este número') : t('Remove this number', 'Quitar este número')" data-cy="edit-phone-remove" @click="removeRow(i)">
                 <svg v-if="!r.removed" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
-                <span v-else class="text-[12px] font-semibold text-brand-text">{{ t('Undo', 'Deshacer') }}</span>
+                <span v-else class="text-[12px] font-normal text-brand-text">{{ t('Undo', 'Deshacer') }}</span>
               </button>
             </div>
             <p v-if="rowErrors[i]" class="mt-1 text-[12.5px] text-danger-text">{{ rowErrors[i] }}</p>
           </div>
-          <button type="button" class="mt-1.5 flex h-10 items-center gap-1.5 text-[13.5px] font-semibold text-brand-text" data-cy="edit-phone-add" @click="addRow">
+          <button type="button" class="mt-1.5 flex h-10 items-center gap-1.5 text-[13.5px] font-normal text-brand-text" data-cy="edit-phone-add" @click="addRow">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
             {{ t('Add a number', 'Añadir un número') }}
           </button>
         </template>
       </div>
 
-      <label class="flex flex-col gap-1 text-[12.5px] font-medium text-ink-muted">
+      <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
         {{ t('Email', 'Correo electrónico') }}
         <input v-model="email" type="email" inputmode="email" autocomplete="off" autocapitalize="off" class="h-11" :class="field" data-cy="edit-email" />
       </label>
 
-      <label class="flex flex-col gap-1 text-[12.5px] font-medium text-ink-muted">
+      <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
         {{ t('Chief complaint', 'Motivo de consulta') }}
         <textarea v-model="chiefComplaint" rows="2" class="py-2 leading-snug" :class="field" data-cy="edit-chief-complaint" />
       </label>
-      <label class="flex flex-col gap-1 text-[12.5px] font-medium text-ink-muted">
+      <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
         {{ t('Working diagnosis', 'Diagnóstico de trabajo') }}
         <textarea v-model="diagnosis" rows="2" class="py-2 leading-snug" :class="field" data-cy="edit-diagnosis" />
       </label>
-      <label class="flex flex-col gap-1 text-[12.5px] font-medium text-ink-muted">
+      <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
         {{ t('Goals', 'Objetivos') }}
         <input v-model="goals" type="text" class="h-11" :class="field" :placeholder="t('Separated by commas', 'Separados por comas')" data-cy="edit-goals" />
       </label>
 
-      <label class="flex flex-col gap-1 text-[12.5px] font-medium text-danger-text">
+      <label class="flex flex-col gap-1 text-[12.5px] font-normal text-danger-text">
         {{ t('Red flags', 'Señales rojas') }}
         <textarea v-model="redFlags" rows="2" class="py-2 leading-snug" :class="field" data-cy="edit-red-flags" />
       </label>
-      <label class="flex flex-col gap-1 text-[12.5px] font-medium text-warning-text">
+      <label class="flex flex-col gap-1 text-[12.5px] font-normal text-warning-text">
         {{ t('Yellow flags', 'Señales amarillas') }}
         <textarea v-model="yellowFlags" rows="2" class="py-2 leading-snug" :class="field" data-cy="edit-yellow-flags" />
       </label>
-      <label class="flex flex-col gap-1 text-[12.5px] font-medium text-ink-muted">
+      <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
         {{ t('Sticky note', 'Nota fija') }}
         <textarea v-model="stickyNote" rows="2" class="py-2 leading-snug" :class="field" :placeholder="t('Shown on the record and the visit', 'Se ve en la ficha y en la cita')" data-cy="edit-sticky-note" />
       </label>

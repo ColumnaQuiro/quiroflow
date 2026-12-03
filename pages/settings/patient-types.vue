@@ -117,7 +117,7 @@ const membersLabel = (n: number) => (n === 1 ? t('1 patient', '1 paciente') : t(
 
           <section aria-labelledby="h-types" class="overflow-hidden rounded-card border border-line bg-surface">
             <div class="flex items-baseline gap-3 px-[18px] pb-3 pt-4">
-              <h2 id="h-types" class="flex-1 text-[16px] font-bold text-ink-900">{{ t(`Types · ${active.length}`, `Tipos · ${active.length}`) }}</h2>
+              <h2 id="h-types" class="flex-1 text-[16px] font-semibold text-ink-900">{{ t(`Types · ${active.length}`, `Tipos · ${active.length}`) }}</h2>
               <span class="text-[13px] text-ink-muted">{{ t('Patients', 'Pacientes') }}</span>
             </div>
             <template v-if="loading">
@@ -148,7 +148,7 @@ const membersLabel = (n: number) => (n === 1 ? t('1 patient', '1 paciente') : t(
               </form>
               <strong v-else class="min-w-0 flex-1 truncate text-[15px] text-ink-900" data-cy="type-name">{{ ty.name }}</strong>
               <NuxtLink :to="{ path: '/patients', query: { types: ty.id } }" class="w-[92px] shrink-0 text-right text-[13.5px] text-ink-500 hover:text-brand-text" data-cy="type-count">{{ membersLabel(ty.members) }}</NuxtLink>
-              <span v-if="ty.exercise_program_id || ty.exercise_schedule_id" class="rounded-pill bg-brand-tint px-2 py-px text-[11.5px] font-medium text-brand-text">{{ t('brings exercises', 'trae ejercicios') }}</span>
+              <span v-if="ty.exercise_program_id || ty.exercise_schedule_id" class="rounded-pill bg-brand-tint px-2 py-px text-[11.5px] font-normal text-brand-text">{{ t('brings exercises', 'trae ejercicios') }}</span>
               <button type="button" :class="iconBtn" :aria-label="t(`Rename ${ty.name}`, `Renombrar ${ty.name}`)" data-cy="type-rename" @click="startEdit(ty)">
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>
               </button>
@@ -182,12 +182,12 @@ const membersLabel = (n: number) => (n === 1 ? t('1 patient', '1 paciente') : t(
                 :class="[input, 'flex-1']"
               />
               <UiBtn type="submit" data-cy="type-new-save" :disabled="saving || !name.trim()">{{ saving ? t('Adding…', 'Añadiendo…') : t('Add', 'Añadir') }}</UiBtn>
-              <p v-if="addError" class="w-full text-[12.5px] font-semibold text-danger-text">{{ addError }}</p>
+              <p v-if="addError" class="w-full text-[12.5px] font-normal text-danger-text">{{ addError }}</p>
             </form>
           </section>
 
           <section v-if="tags.length" aria-labelledby="h-tags" class="rounded-card border border-line bg-surface px-[18px] py-4">
-            <h2 id="h-tags" class="text-[15px] font-bold text-ink-900">{{ t('Turn a tag into a type', 'Convertir una etiqueta en tipo') }}</h2>
+            <h2 id="h-tags" class="text-[15px] font-semibold text-ink-900">{{ t('Turn a tag into a type', 'Convertir una etiqueta en tipo') }}</h2>
             <p class="mt-1 text-[13px] text-ink-muted">
               {{ t('Makes a type with the tag\'s name and gives it to everyone who has the tag. The tag itself stays.', 'Crea un tipo con el nombre de la etiqueta y se lo pone a todos los que la tienen. La etiqueta se queda.') }}
             </p>
@@ -201,7 +201,7 @@ const membersLabel = (n: number) => (n === 1 ? t('1 patient', '1 paciente') : t(
           </section>
 
           <section v-if="archived.length" aria-labelledby="h-archived" class="overflow-hidden rounded-card border border-line bg-surface" data-cy="types-archived">
-            <h2 id="h-archived" class="px-[18px] pb-2 pt-4 text-[15px] font-bold text-ink-900">{{ t('Archived', 'Archivados') }}</h2>
+            <h2 id="h-archived" class="px-[18px] pb-2 pt-4 text-[15px] font-semibold text-ink-900">{{ t('Archived', 'Archivados') }}</h2>
             <p class="px-[18px] pb-3 text-[13px] text-ink-muted">{{ t('Not offered on records any more. Patients who had one keep it until it is taken away.', 'Ya no se ofrecen en las fichas. Quien lo tenía lo conserva hasta que se le quite.') }}</p>
             <div v-for="ty in archived" :key="ty.id" class="flex min-h-[56px] items-center gap-3 border-t border-line-row py-2 pl-[18px] pr-3">
               <span class="h-2.5 w-2.5 rounded-full" :style="{ background: PATIENT_TYPE_DOT[ty.color] }" aria-hidden="true" />
@@ -214,7 +214,7 @@ const membersLabel = (n: number) => (n === 1 ? t('1 patient', '1 paciente') : t(
             </div>
           </section>
           <p v-if="can('exercises_manage')" class="text-[13px] text-ink-muted">
-            <NuxtLink to="/exercises?section=types" class="font-semibold text-brand-text hover:underline">{{ t('Choose what each type brings in Exercises › By type', 'Elige qué trae cada tipo en Ejercicios › Por tipo') }}</NuxtLink>
+            <NuxtLink to="/exercises?section=types" class="font-normal text-brand-text hover:underline">{{ t('Choose what each type brings in Exercises › By type', 'Elige qué trae cada tipo en Ejercicios › Por tipo') }}</NuxtLink>
           </p>
         </div>
       </div>

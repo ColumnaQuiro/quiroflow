@@ -68,14 +68,14 @@ watch(search, () => {
     <!-- The back plane (assets/css/main.css): title, scan, new and search. -->
     <div class="qf-plane qf-lip qf-lip-surface qf-fade shrink-0 px-4 pt-3">
       <div class="mb-3 flex min-h-11 items-center gap-2">
-        <h1 class="text-[22px] font-[650] tracking-[-0.02em] text-ink-900">{{ t('Patients', 'Pacientes') }}</h1>
+        <h1 class="text-[22px] font-semibold tracking-[-0.02em] text-ink-900">{{ t('Patients', 'Pacientes') }}</h1>
         <span class="flex-1" />
         <!-- A bono pass's QR: straight to today's visit, or the record
         (usePassScan). Only in the app, where there is a camera to ask for. -->
         <button
           v-if="passScan.available"
           type="button"
-          class="flex h-8 items-center gap-1.5 rounded-ctl border border-line-control px-3 text-[13px] font-semibold text-ink-700 disabled:opacity-60"
+          class="flex h-8 items-center gap-1.5 rounded-ctl border border-line-control px-3 text-[13px] font-normal text-ink-700 disabled:opacity-60"
           :disabled="passScan.scanning.value"
           data-cy="patients-scan"
           @click="passScan.scan()"
@@ -83,7 +83,7 @@ watch(search, () => {
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3M7 12h10" /></svg>
           {{ t('Scan', 'Escanear') }}
         </button>
-        <button type="button" class="flex h-8 items-center gap-1 rounded-ctl bg-brand px-3 text-[13px] font-semibold text-brand-on" data-cy="patients-new" @click="adding = true">
+        <button type="button" class="flex h-8 items-center gap-1 rounded-ctl bg-brand px-3 text-[13px] font-normal text-brand-on" data-cy="patients-new" @click="adding = true">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
           {{ t('New', 'Nuevo') }}
         </button>
@@ -113,10 +113,10 @@ watch(search, () => {
         :class="p.id === selectedId ? 'bg-brand-tint' : ''"
         :aria-current="p.id === selectedId ? 'page' : undefined"
       >
-        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-tint text-[13px] font-semibold text-brand-text">
+        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-tint text-[13px] font-normal text-brand-text">
           {{ p.first_name.slice(0, 1).toUpperCase() }}{{ (p.last_name ?? '').slice(0, 1).toUpperCase() }}
         </span>
-        <p class="truncate text-[14px] font-[560] text-ink-900">{{ p.first_name }} {{ p.last_name ?? '' }}</p>
+        <p class="truncate text-[14px] font-normal text-ink-900">{{ p.first_name }} {{ p.last_name ?? '' }}</p>
       </NuxtLink>
       <p v-if="patients.length >= 100" class="px-4 py-3 text-center text-[12.5px] text-ink-muted" data-cy="patients-capped">
         {{ t('Showing the first 100. Search to find anyone else.', 'Se muestran los 100 primeros. Busca para encontrar a cualquier otro.') }}

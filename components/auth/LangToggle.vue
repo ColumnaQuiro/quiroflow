@@ -15,7 +15,7 @@ const isOn = (value: string) => mounted.value && preference.value === value
 </script>
 
 <template>
-  <div class="flex items-center gap-0.5 text-[12.5px] font-semibold" role="group" aria-label="Idioma / Language / Língua / Sprache">
+  <div class="flex items-center gap-0.5 text-[12.5px] font-normal" role="group" aria-label="Idioma / Language / Língua / Sprache">
     <template v-for="(option, i) in options" :key="option.value">
       <span v-if="i" aria-hidden="true" class="text-ink-faint">·</span>
       <button

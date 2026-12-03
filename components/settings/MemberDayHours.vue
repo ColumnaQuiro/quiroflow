@@ -86,37 +86,37 @@ async function remove(day: string) {
   await load()
 }
 
-const button = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3.5 text-[13.5px] font-semibold text-ink-700 hover:bg-surface-subtle disabled:opacity-50'
+const button = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3.5 text-[13.5px] font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-50'
 const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand'
 </script>
 
 <template>
   <div class="flex flex-col gap-3" data-cy="member-day-hours">
     <div class="flex flex-col gap-1">
-      <span class="text-[14.5px] font-semibold text-ink-900">{{ t('Days with different hours', 'Días con horario especial') }}</span>
+      <span class="text-[14.5px] font-normal text-ink-900">{{ t('Days with different hours', 'Días con horario especial') }}</span>
       <span class="text-[12.5px] leading-snug text-ink-muted">{{ t('A day they work outside their usual hours, or one they do not work. Only that date changes: the calendar, online booking and the receptionist offer it as set here.', 'Un día que trabaja fuera de su horario, o uno que no trabaja. Solo cambia esa fecha: la agenda, la reserva online y la recepcionista lo ofrecen tal como lo pongas aquí.') }}</span>
     </div>
 
     <ul v-if="days.length" class="flex flex-col rounded-ctl border border-line">
       <li v-for="d in days" :key="d.day" class="flex flex-wrap items-center gap-2 border-t border-line-row px-3.5 py-2.5 text-[14px] first:border-t-0" data-cy="member-day-hours-row">
-        <span class="min-w-0 flex-1 font-semibold first-letter:uppercase text-ink-900">{{ fmt(d.day) }}</span>
+        <span class="min-w-0 flex-1 font-medium first-letter:uppercase text-ink-900">{{ fmt(d.day) }}</span>
         <span v-if="d.ranges.length" class="text-ink-700">{{ formatShift(d.ranges) }}</span>
         <span v-else class="text-ink-500">{{ t('Not working', 'No trabaja') }}</span>
-        <button type="button" class="h-9 touch:h-11 rounded-ctl px-3 text-[13.5px] font-semibold text-brand-text hover:bg-surface-subtle disabled:opacity-50" :disabled="removing === d.day" data-cy="member-day-hours-remove" @click="remove(d.day)">{{ t('Remove', 'Quitar') }}</button>
+        <button type="button" class="h-9 touch:h-11 rounded-ctl px-3 text-[13.5px] font-normal text-brand-text hover:bg-surface-subtle disabled:opacity-50" :disabled="removing === d.day" data-cy="member-day-hours-remove" @click="remove(d.day)">{{ t('Remove', 'Quitar') }}</button>
       </li>
     </ul>
 
     <button v-if="!adding" type="button" :class="[button, 'self-start']" :disabled="!loaded" data-cy="member-day-hours-add" @click="startAdding">{{ t('Add a day', 'Añadir un día') }}</button>
     <form v-else class="flex flex-col gap-3 rounded-ctl border border-line p-4" data-cy="member-day-hours-form" @submit.prevent="save">
       <div class="flex flex-wrap items-end gap-3">
-        <label class="flex flex-col gap-1 text-[13px] font-semibold text-ink-700">
+        <label class="flex flex-col gap-1 text-[13px] font-normal text-ink-700">
           {{ t('Day', 'Día') }}
           <input v-model="form.day" type="date" :min="today" :class="inputClass" data-cy="member-day-hours-day" />
         </label>
         <div class="flex gap-1.5" role="group" :aria-label="t('That day', 'Ese día')">
           <button
             type="button"
-            class="h-9 touch:h-11 rounded-pill border px-3 text-[13px] font-semibold"
+            class="h-9 touch:h-11 rounded-ctl border px-3 text-[13px] font-normal"
             :class="form.working ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700'"
             :aria-pressed="form.working"
             data-cy="member-day-hours-working"
@@ -126,7 +126,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
           </button>
           <button
             type="button"
-            class="h-9 touch:h-11 rounded-pill border px-3 text-[13px] font-semibold"
+            class="h-9 touch:h-11 rounded-ctl border px-3 text-[13px] font-normal"
             :class="!form.working ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700'"
             :aria-pressed="!form.working"
             data-cy="member-day-hours-off"
@@ -136,7 +136,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
           </button>
         </div>
       </div>
-      <label v-if="form.working" class="flex flex-col gap-1 text-[13px] font-semibold text-ink-700">
+      <label v-if="form.working" class="flex flex-col gap-1 text-[13px] font-normal text-ink-700">
         {{ t('Hours', 'Horario') }}
         <input v-model="form.hours" type="text" inputmode="numeric" placeholder="09:30-14:00" :class="[inputClass, 'w-full max-w-[320px]']" data-cy="member-day-hours-hours" />
         <span class="text-[12.5px] font-normal text-ink-muted">{{ t('Two stretches: 09:30-14:00, 16:00-20:00', 'Dos tramos: 09:30-14:00, 16:00-20:00') }}</span>

@@ -43,14 +43,14 @@ watch(
 <template>
   <div class="text-[12.5px]" data-cy="exercise-media-field">
     <div v-if="modelValue" class="flex flex-wrap items-center gap-3 rounded-ctl border border-line-control bg-surface px-3 py-2">
-      <span class="font-medium text-ink-900" data-cy="exercise-media-attached">{{ exerciseMediaKind(modelValue) === 'video' ? t('Video attached', 'Vídeo adjunto') : t('Photo attached', 'Foto adjunta') }}</span>
-      <button type="button" class="font-medium text-brand-text" :aria-expanded="previewing" data-cy="exercise-media-view" @click="previewing = !previewing">{{ previewing ? t('Hide', 'Ocultar') : t('View', 'Ver') }}</button>
-      <button type="button" class="font-medium text-ink-muted hover:text-danger-text" data-cy="exercise-media-remove" @click="emit('update:modelValue', null)">{{ t('Remove', 'Quitar') }}</button>
+      <span class="font-normal text-ink-900" data-cy="exercise-media-attached">{{ exerciseMediaKind(modelValue) === 'video' ? t('Video attached', 'Vídeo adjunto') : t('Photo attached', 'Foto adjunta') }}</span>
+      <button type="button" class="font-normal text-brand-text" :aria-expanded="previewing" data-cy="exercise-media-view" @click="previewing = !previewing">{{ previewing ? t('Hide', 'Ocultar') : t('View', 'Ver') }}</button>
+      <button type="button" class="font-normal text-ink-muted hover:text-danger-text" data-cy="exercise-media-remove" @click="emit('update:modelValue', null)">{{ t('Remove', 'Quitar') }}</button>
     </div>
     <ExercisesMediaPlayer v-if="modelValue && previewing" class="mt-2" :source="{ kind: exerciseMediaKind(modelValue), path: modelValue }" :label="exerciseMediaKind(modelValue) === 'video' ? t('Video attached', 'Vídeo adjunto') : t('Photo attached', 'Foto adjunta')" autoplay />
     <template v-else>
       <input ref="fileInput" type="file" accept="video/*,image/*" class="hidden" data-cy="exercise-media-input" @change="onFile" />
-      <button type="button" class="font-medium text-brand-text disabled:text-ink-muted" :disabled="uploading" data-cy="exercise-media-upload" @click="fileInput?.click()">
+      <button type="button" class="font-normal text-brand-text disabled:text-ink-muted" :disabled="uploading" data-cy="exercise-media-upload" @click="fileInput?.click()">
         {{ uploading ? t('Uploading…', 'Subiendo…') : t('+ Upload a video or photo', '+ Subir un vídeo o una foto') }}
       </button>
       <span class="ml-2 text-ink-faint">{{ t('up to 50 MB', 'hasta 50 MB') }}</span>

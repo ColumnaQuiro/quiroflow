@@ -31,13 +31,13 @@ function go(to: 'inbox' | 'team') {
       type="button"
       role="tab"
       :aria-selected="current === s[0]"
-      class="relative flex h-11 min-w-0 items-center gap-1.5 text-[16px] font-[650] after:absolute after:inset-x-0 after:bottom-0.5 after:h-[3px] after:rounded-full"
+      class="relative flex h-11 min-w-0 items-center gap-1.5 text-[16px] font-semibold after:absolute after:inset-x-0 after:bottom-0.5 after:h-[3px] after:rounded-full"
       :class="current === s[0] ? 'text-ink-900 after:bg-[rgb(var(--plane-live))]' : 'text-ink-muted after:bg-transparent'"
       :data-cy="`inbox-switch-${s[0]}`"
       @click="go(s[0])"
     >
       <span class="truncate">{{ s[1] }}</span>
-      <span v-if="s[2]" class="flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-danger-text px-1 text-[10.5px] font-bold leading-none text-danger-on">
+      <span v-if="s[2]" class="flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-danger-text px-1 text-[10.5px] font-semibold leading-none text-danger-on">
         {{ s[2] > 99 ? '99+' : s[2] }}<span class="sr-only">&nbsp;{{ t('unread', 'sin leer') }}</span>
       </span>
     </button>

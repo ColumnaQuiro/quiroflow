@@ -61,14 +61,14 @@ function eur(cents: number) {
   <PatientScreen :title="t('Payments and invoices', 'Pagos y facturas')" back="/visits">
     <div class="grid grid-cols-2 gap-3">
       <div class="rounded-card border border-line bg-surface p-3.5 shadow-card">
-        <p class="text-[11px] font-[640] uppercase tracking-[.05em] text-ink-muted">{{ t('Credit', 'Saldo') }}</p>
+        <p class="text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t('Credit', 'Saldo') }}</p>
         <p v-if="moneyLoading" class="mt-2"><UiSkeleton class="h-6 w-16 rounded-ctlSm" /></p>
-        <p v-else class="mt-1 text-[22px] font-[640] tracking-tightTitle text-ink-900">{{ eur(creditLedgerCents) }}</p>
+        <p v-else class="mt-1 text-[22px] font-semibold tracking-tightTitle text-ink-900">{{ eur(creditLedgerCents) }}</p>
       </div>
       <div class="rounded-card border border-line bg-surface p-3.5 shadow-card">
-        <p class="text-[11px] font-[640] uppercase tracking-[.05em] text-ink-muted">{{ t('Outstanding', 'Pendiente') }}</p>
+        <p class="text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t('Outstanding', 'Pendiente') }}</p>
         <p v-if="moneyLoading" class="mt-2"><UiSkeleton class="h-6 w-16 rounded-ctlSm" /></p>
-        <p v-else class="mt-1 text-[22px] font-[640] tracking-tightTitle" :class="amountDueCents > 0 ? 'text-danger-text' : 'text-ink-900'">
+        <p v-else class="mt-1 text-[22px] font-semibold tracking-tightTitle" :class="amountDueCents > 0 ? 'text-danger-text' : 'text-ink-900'">
           {{ eur(amountDueCents) }}
         </p>
       </div>
@@ -110,14 +110,14 @@ function eur(cents: number) {
         <ul v-else-if="invoices.length > 0" class="divide-y divide-line-divider">
           <li v-for="inv in visibleInvoices" :key="inv.id" class="flex items-center gap-2.5 px-4 py-3">
             <div class="min-w-0 flex-1">
-              <p class="text-[13.5px] font-medium text-ink-900">{{ eur(inv.total_cents) }}</p>
+              <p class="text-[13.5px] font-normal text-ink-900">{{ eur(inv.total_cents) }}</p>
               <p class="text-[12px] text-ink-faint">
                 {{ new Date(inv.created_at).toLocaleDateString(locale) }}
                 <template v-if="inv.invoice_number"> &middot; {{ inv.invoice_number }}</template>
               </p>
             </div>
             <span
-              class="shrink-0 rounded-pill px-2 py-0.5 text-[11.5px] font-medium"
+              class="shrink-0 rounded-pill px-2 py-0.5 text-[11.5px] font-normal"
               :class="PATIENT_INVOICE_STATUS[inv.status]?.chip ?? 'bg-chip-bg text-chip-text'"
             >
               {{ t(PATIENT_INVOICE_STATUS[inv.status]?.label[0] ?? inv.status, PATIENT_INVOICE_STATUS[inv.status]?.label[1] ?? inv.status) }}
@@ -125,7 +125,7 @@ function eur(cents: number) {
             <button
               v-if="canPayOnline && inv.status === 'unpaid'"
               type="button"
-              class="h-9 shrink-0 rounded-ctlSm bg-brand px-3 text-[12.5px] font-semibold text-brand-on disabled:opacity-60"
+              class="h-9 shrink-0 rounded-ctlSm bg-brand px-3 text-[12.5px] font-normal text-brand-on disabled:opacity-60"
               :disabled="payingId === inv.id"
               :data-cy="`patient-pay-${inv.id}`"
               @click="pay(inv.id)"
@@ -149,7 +149,7 @@ function eur(cents: number) {
         <PatientEmpty v-else :text="t('No invoices yet.', 'Todavía no hay facturas.')" />
         <p v-if="payError" role="alert" class="border-t border-line-divider px-4 py-2.5 text-[12.5px] text-danger-text">{{ payError }}</p>
         <div v-if="!showAll && invoices.length > PREVIEW" class="border-t border-line-divider px-4 py-2.5">
-          <button type="button" class="text-[12.5px] font-medium text-ink-muted" @click="showAll = true">
+          <button type="button" class="text-[12.5px] font-normal text-ink-muted" @click="showAll = true">
             {{ t(`Show all ${invoices.length}`, `Ver las ${invoices.length}`) }}
           </button>
         </div>

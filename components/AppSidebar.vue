@@ -274,9 +274,9 @@ onUnmounted(() => navObserver?.disconnect())
       <div class="flex h-6 w-6 items-center justify-center rounded-ctlSm bg-brand">
         <img src="/logo/quiroflow-mark-white.svg" alt="" class="h-3.5 w-3.5" />
       </div>
-      <NuxtLink v-if="!collapsed" :to="store.isBlindSpotOnly ? '/blind-spot' : '/dashboard'" class="flex flex-1 items-center gap-1.5 text-[14.5px] font-[640] tracking-tightTitle text-ink-900">
+      <NuxtLink v-if="!collapsed" :to="store.isBlindSpotOnly ? '/blind-spot' : '/dashboard'" class="flex flex-1 items-center gap-1.5 text-[14.5px] font-normal tracking-tightTitle text-ink-900">
         QuiroFlow
-        <span v-if="store.isBlindSpotOnly" class="rounded-pill bg-brand-tint px-1.5 text-[11px] font-[640] tracking-normal text-brand-text">Blind Spot</span>
+        <span v-if="store.isBlindSpotOnly" class="rounded-pill bg-brand-tint px-1.5 text-[11px] font-normal tracking-normal text-brand-text">Blind Spot</span>
       </NuxtLink>
     </div>
 
@@ -299,7 +299,7 @@ onUnmounted(() => navObserver?.disconnect())
           :aria-expanded="store.clinics.length > 1 ? clinicMenuOpen : undefined"
           @click="store.clinics.length > 1 && (clinicMenuOpen = !clinicMenuOpen)"
         >
-          <span class="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-[6px] bg-brand-tint text-[11px] font-bold text-brand">{{ clinicInitials }}</span>
+          <span class="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-[6px] bg-brand-tint text-[11px] font-semibold text-brand">{{ clinicInitials }}</span>
           <template v-if="!collapsed">
             <span class="min-w-0 flex-1 truncate">{{ store.currentClinic?.name ?? t('Clinic', 'Clínica') }}</span>
             <svg v-if="store.clinics.length > 1" width="10" height="10" viewBox="0 0 10 10" class="shrink-0 text-ink-faint" aria-hidden="true"><path d="M2 4l3 3 3-3" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round" /></svg>
@@ -319,7 +319,7 @@ onUnmounted(() => navObserver?.disconnect())
             role="menuitemradio"
             :aria-checked="c.id === store.currentClinicId"
             class="flex min-h-8 w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] hover:bg-surface-subtle touch:min-h-11"
-            :class="c.id === store.currentClinicId ? 'text-brand-text font-medium' : 'text-ink-600'"
+            :class="c.id === store.currentClinicId ? 'text-brand-text font-normal' : 'text-ink-600'"
             @click="selectClinic(c.id)"
           >
             <span class="min-w-0 flex-1 truncate">{{ c.name }}</span>
@@ -340,10 +340,10 @@ onUnmounted(() => navObserver?.disconnect())
             :data-cy="`nav-group-toggle-${group.id}`"
             @click="toggleGroup(group.id)"
           >
-            <span class="text-[11px] font-[640] uppercase tracking-[.07em]" :class="group.tier ? 'text-brand-text' : 'text-ink-faint'">{{ group.label }}</span>
+            <span class="text-[11px] font-medium uppercase tracking-[.07em]" :class="group.tier ? 'text-brand-text' : 'text-ink-faint'">{{ group.label }}</span>
             <span
               v-if="group.tier"
-              class="rounded-pill bg-brand px-1.5 py-px text-[11px] font-bold uppercase leading-none tracking-[.06em] text-surface"
+              class="rounded-pill bg-brand px-1.5 py-px text-[11px] font-semibold uppercase leading-none tracking-[.06em] text-surface"
             >{{ group.tier }}</span>
             <svg
               width="10"
@@ -374,13 +374,13 @@ onUnmounted(() => navObserver?.disconnect())
               <SidebarIcon :path="item.icon" :active="isActive(item.to, item.exact)" />
               <template v-if="!collapsed">
                 <span class="flex-1">{{ item.label }}</span>
-                <span v-if="item.badge === 'myday' && myDayCount > 0" class="font-mono text-[11px] text-ink-muted2" data-cy="nav-badge-myday">{{ myDayCount }}</span>
+                <span v-if="item.badge === 'myday' && myDayCount > 0" class="tabular-nums text-[11px] text-ink-muted2" data-cy="nav-badge-myday">{{ myDayCount }}</span>
                 <!-- Neutral, not red: red is money owed everywhere else in the
                 app, and a list of people to call is work, not an alarm. -->
-                <span v-if="item.badge === 'recalls' && recallsCount > 0" class="rounded-pill bg-chip-bg px-1.5 py-px text-[11px] font-semibold text-ink-700" data-cy="nav-badge-recalls">{{ recallsCount }}</span>
+                <span v-if="item.badge === 'recalls' && recallsCount > 0" class="rounded-pill bg-chip-bg px-1.5 py-px text-[11px] font-normal text-ink-700" data-cy="nav-badge-recalls">{{ recallsCount }}</span>
                 <span v-if="item.badge === 'automations' && automationsActive" class="h-[5px] w-[5px] rounded-full bg-success-accent" data-cy="nav-badge-automations" />
-                <span v-if="item.badge === 'inbox' && inboxUnreadCount > 0" class="rounded-pill bg-brand px-1.5 py-px text-[11px] font-semibold text-surface" data-cy="nav-badge-inbox">{{ inboxUnreadCount }}</span>
-                <span v-if="item.badge === 'team' && teamUnread > 0" class="rounded-pill bg-brand px-1.5 py-px text-[11px] font-semibold text-surface" data-cy="nav-badge-team">{{ teamUnread }}</span>
+                <span v-if="item.badge === 'inbox' && inboxUnreadCount > 0" class="rounded-pill bg-brand px-1.5 py-px text-[11px] font-normal text-surface" data-cy="nav-badge-inbox">{{ inboxUnreadCount }}</span>
+                <span v-if="item.badge === 'team' && teamUnread > 0" class="rounded-pill bg-brand px-1.5 py-px text-[11px] font-normal text-surface" data-cy="nav-badge-team">{{ teamUnread }}</span>
               </template>
               <span v-else-if="badgeText(item)" class="absolute right-1 top-1 h-[6px] w-[6px] rounded-full bg-brand" aria-hidden="true" />
             </NuxtLink>
@@ -457,7 +457,7 @@ onUnmounted(() => navObserver?.disconnect())
       <div
         v-if="tip && collapsed"
         role="tooltip"
-        class="pointer-events-none fixed z-[60] -translate-y-1/2 whitespace-nowrap rounded-ctlSm bg-ink-900 px-2 py-1 text-[12px] font-medium text-surface shadow-popover"
+        class="pointer-events-none fixed z-[60] -translate-y-1/2 whitespace-nowrap rounded-ctlSm bg-ink-900 px-2 py-1 text-[12px] font-normal text-surface shadow-popover"
         :style="{ top: `${tip.top}px`, left: `${tip.left}px` }"
         data-cy="sidebar-tip"
       >{{ tip.text }}</div>

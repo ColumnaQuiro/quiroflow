@@ -96,9 +96,9 @@ const MONEY_CLASS: Record<ListTone, string> = {
   ink: 'text-ink-900',
 }
 const BUTTON_CLASS: Record<string, string> = {
-  primary: 'border-brand bg-brand font-semibold text-brand-on hover:bg-brand-hover',
-  success: 'border-success-accent bg-success-accent font-semibold text-success-on hover:opacity-90',
-  warning: 'border-warning-accent bg-warning-accent font-semibold text-warning-on hover:opacity-90',
+  primary: 'border-brand bg-brand font-normal text-brand-on hover:bg-brand-hover',
+  success: 'border-success-accent bg-success-accent font-normal text-success-on hover:opacity-90',
+  warning: 'border-warning-accent bg-warning-accent font-normal text-warning-on hover:opacity-90',
   secondary: 'border-line-control bg-surface text-ink-700 hover:border-line-controlHover',
   ghost: 'border-transparent text-ink-muted hover:bg-surface-subtle',
 }
@@ -118,7 +118,7 @@ function progressLabel(filled: number) {
         type="button"
         :data-cy="`list-day-filter-${c.key}`"
         :aria-pressed="filter === c.key"
-        class="flex h-7 shrink-0 items-center gap-1.5 rounded-pill border px-3 text-[12.5px] font-medium transition-colors touch:h-11"
+        class="flex h-7 shrink-0 items-center gap-1.5 rounded-ctl border px-3 text-[12.5px] font-normal transition-colors touch:h-11"
         :class="
           filter === c.key
             ? 'border-ink-900 bg-ink-900 text-surface'
@@ -128,7 +128,7 @@ function progressLabel(filled: number) {
         "
         @click="emit('update:filter', c.key)"
       >
-        {{ c.label }} <strong class="font-mono font-semibold">{{ c.n }}</strong>
+        {{ c.label }} <strong class="tabular-nums font-semibold">{{ c.n }}</strong>
       </button>
       <span class="grow" />
       <span v-if="caption" class="hidden shrink-0 text-[12px] text-ink-muted lg:inline">{{ caption }}</span>
@@ -137,8 +137,8 @@ function progressLabel(filled: number) {
     <div class="min-h-0 flex-1 overflow-auto">
       <div role="table" :aria-label="t('Visits of the day', 'Visitas del día')" class="min-w-[680px]">
         <div role="row" class="sticky top-0 z-[1] grid h-8 grid-cols-[62px_minmax(0,1.6fr)_120px_minmax(0,1fr)_150px] items-center gap-3 border-b border-line bg-surface-subtle px-4 md:px-5">
-          <span v-for="h in [t('Time', 'Hora'), t('Patient', 'Paciente'), t('Progress', 'Progreso'), t('Money', 'Dinero')]" :key="h" role="columnheader" class="text-[10.5px] font-[650] uppercase tracking-[.07em] text-ink-muted">{{ h }}</span>
-          <span role="columnheader" class="text-right text-[10.5px] font-[650] uppercase tracking-[.07em] text-ink-muted">{{ t('Next step', 'Siguiente paso') }}</span>
+          <span v-for="h in [t('Time', 'Hora'), t('Patient', 'Paciente'), t('Progress', 'Progreso'), t('Money', 'Dinero')]" :key="h" role="columnheader" class="text-[10.5px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ h }}</span>
+          <span role="columnheader" class="text-right text-[10.5px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Next step', 'Siguiente paso') }}</span>
         </div>
 
         <template v-if="loading">
@@ -162,22 +162,22 @@ function progressLabel(filled: number) {
             :class="r.unprocessedRow ? 'bg-warning-bg2' : r.chargeRow ? 'bg-brand-tint/50' : ''"
             @click="emit('open', r.v.id)"
           >
-            <span role="cell" class="font-mono text-[12.5px] font-semibold tabular-nums" :class="r.faded ? 'text-ink-muted' : 'text-ink-900'">{{ formatTime(r.v.startsAt) }}</span>
+            <span role="cell" class="tabular-nums text-[12.5px] font-normal" :class="r.faded ? 'text-ink-muted' : 'text-ink-900'">{{ formatTime(r.v.startsAt) }}</span>
             <span role="cell" class="flex min-w-0 items-center gap-2">
-              <span class="truncate text-[13px] font-[630]" :class="[r.faded ? 'text-ink-muted' : 'text-ink-900', { 'select-none blur-sm': privacy }]">{{ r.v.patientName }}</span>
+              <span class="truncate text-[13px] font-normal" :class="[r.faded ? 'text-ink-muted' : 'text-ink-900', { 'select-none blur-sm': privacy }]">{{ r.v.patientName }}</span>
               <span v-if="r.meta" class="truncate text-[12px] text-ink-muted">{{ r.meta }}</span>
             </span>
             <span role="cell" class="flex gap-1" :title="progressLabel(r.progress.filled)" :aria-label="progressLabel(r.progress.filled)">
               <i v-for="k in 5" :key="k" class="block h-1 w-4 rounded-sm" :class="k <= r.progress.filled ? DOT_CLASS[r.progress.tone] : 'bg-line'" aria-hidden="true" />
             </span>
-            <span role="cell" class="truncate font-mono text-[12px] tabular-nums" :class="MONEY_CLASS[r.money.tone]">{{ r.money.text }}</span>
+            <span role="cell" class="truncate tabular-nums text-[12px]" :class="MONEY_CLASS[r.money.tone]">{{ r.money.text }}</span>
             <span role="cell" class="flex justify-end">
               <button
                 v-if="r.action"
                 type="button"
                 data-cy="list-day-action"
                 :data-action="r.action"
-                class="inline-flex h-[26px] items-center whitespace-nowrap rounded-ctlSm border px-2.5 text-[12px] font-medium touch:h-10"
+                class="inline-flex h-[26px] items-center whitespace-nowrap rounded-ctlSm border px-2.5 text-[12px] font-normal touch:h-10"
                 :class="BUTTON_CLASS[r.actionTone!]"
                 @click.stop="emit('action', r.action!, r.v.id)"
               >

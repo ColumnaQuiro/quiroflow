@@ -26,7 +26,7 @@ watch(
 </script>
 
 <template>
-  <span v-if="lockedTo" data-cy="report-own-only" class="inline-flex h-8 items-center rounded-pill touch:h-11 bg-chip-bg px-3 text-[12.5px] font-semibold text-chip-text">
+  <span v-if="lockedTo" data-cy="report-own-only" class="inline-flex h-8 items-center rounded-ctl touch:h-11 bg-chip-bg px-3 text-[12.5px] font-normal text-chip-text">
     {{ t('Only your own figures', 'Solo tus datos') }}
   </span>
   <select v-else v-model="practitionerId" data-cy="report-practitioner-filter" :aria-label="t('Practitioner', 'Profesional')" class="h-8 rounded-ctl border border-line-control bg-surface px-3 text-[13px] text-ink-500 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand touch:h-11">

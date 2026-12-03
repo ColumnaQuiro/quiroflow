@@ -29,12 +29,12 @@ const t = useT()
       role="tab"
       :data-cy="`audience-tab-${tab.key}`"
       :aria-selected="view === tab.key"
-      class="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-3 touch:h-11 text-[13px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand/40"
+      class="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-3 touch:h-11 text-[13px] font-normal outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand/40"
       :class="view === tab.key ? 'border-brand text-brand-text' : 'border-transparent text-ink-muted hover:text-ink-700'"
       @click="emit('update:view', tab.key)"
     >
       {{ tab.label }}
-      <span v-if="tab.count !== null" class="rounded-pill bg-chip-bg2 px-1.5 font-mono text-[11px] text-ink-muted">{{ tab.count }}</span>
+      <span v-if="tab.count !== null" class="rounded-pill bg-chip-bg2 px-1.5 tabular-nums text-[11px] text-ink-muted">{{ tab.count }}</span>
     </button>
   </div>
 </template>

@@ -145,7 +145,7 @@ const lines = computed(() =>
         <div class="mt-4 flex flex-col gap-2 lg:flex-row lg:justify-end">
           <button
             type="button"
-            class="flex h-9 touch:h-11 items-center justify-center rounded-ctl border border-line-control px-3.5 text-[13.5px] font-semibold text-ink-700 outline-none hover:border-line-controlHover focus-visible:shadow-focus lg:h-[34px]"
+            class="flex h-9 touch:h-11 items-center justify-center rounded-ctl border border-line-control px-3.5 text-[13.5px] font-normal text-ink-700 outline-none hover:border-line-controlHover focus-visible:shadow-focus lg:h-[34px]"
             @click="emit('close')"
           >
             {{ t('Close', 'Cerrar') }}
@@ -153,7 +153,7 @@ const lines = computed(() =>
           <button
             v-if="!archived"
             type="button"
-            class="flex h-9 touch:h-11 items-center justify-center rounded-ctl bg-brand px-3.5 text-[13.5px] font-semibold text-brand-on outline-none hover:bg-brand-hover focus-visible:shadow-focus lg:h-[34px]"
+            class="flex h-9 touch:h-11 items-center justify-center rounded-ctl bg-brand px-3.5 text-[13.5px] font-normal text-brand-on outline-none hover:bg-brand-hover focus-visible:shadow-focus lg:h-[34px]"
             @click="emit('archive')"
           >
             {{ t('Archive instead', 'Archivar en su lugar') }}
@@ -171,7 +171,7 @@ const lines = computed(() =>
         <ul v-if="lines.length" class="mt-2.5 flex flex-col gap-1.5">
           <li v-for="line in lines" :key="line.key" class="flex items-center gap-2 text-[13px] text-ink-700">
             <span class="h-1 w-1 shrink-0 rounded-full bg-ink-faint" />
-            <span><span class="font-mono font-semibold">{{ line.n }}</span> {{ line.n === 1 ? line.label : line.plural }}</span>
+            <span><span class="tabular-nums font-normal">{{ line.n }}</span> {{ line.n === 1 ? line.label : line.plural }}</span>
           </li>
         </ul>
         <p v-else class="mt-2.5 text-[13px] text-ink-muted">
@@ -187,7 +187,7 @@ const lines = computed(() =>
         </p>
 
         <label class="mt-4 block">
-          <span class="block text-[13px] font-medium text-ink-700">
+          <span class="block text-[13px] font-normal text-ink-700">
             {{ t(`Type ${patientName} to confirm`, `Escribe ${patientName} para confirmar`) }}
           </span>
           <input
@@ -203,7 +203,7 @@ const lines = computed(() =>
         <div class="mt-4 flex flex-col gap-2 lg:flex-row lg:justify-end">
           <button
             type="button"
-            class="flex h-9 touch:h-11 items-center justify-center rounded-ctl border border-line-control px-3.5 text-[13.5px] font-semibold text-ink-700 outline-none hover:border-line-controlHover focus-visible:shadow-focus lg:h-[34px]"
+            class="flex h-9 touch:h-11 items-center justify-center rounded-ctl border border-line-control px-3.5 text-[13.5px] font-normal text-ink-700 outline-none hover:border-line-controlHover focus-visible:shadow-focus lg:h-[34px]"
             @click="emit('close')"
           >
             {{ t('Cancel', 'Cancelar') }}
@@ -211,7 +211,7 @@ const lines = computed(() =>
           <button
             type="button"
             :disabled="!canDelete || deleting"
-            class="flex h-9 touch:h-11 items-center justify-center rounded-ctl bg-danger-text px-3.5 text-[13.5px] font-semibold text-danger-on outline-none focus-visible:shadow-focusDanger disabled:cursor-not-allowed disabled:opacity-50 lg:h-[34px]"
+            class="flex h-9 touch:h-11 items-center justify-center rounded-ctl bg-danger-text px-3.5 text-[13.5px] font-normal text-danger-on outline-none focus-visible:shadow-focusDanger disabled:cursor-not-allowed disabled:opacity-50 lg:h-[34px]"
             @click="remove"
           >
             {{ deleting ? t('Deleting…', 'Eliminando…') : t('Delete permanently', 'Eliminar permanentemente') }}

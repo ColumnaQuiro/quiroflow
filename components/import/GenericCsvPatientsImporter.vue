@@ -673,7 +673,7 @@ const fieldId = useId()
         <p class="text-sm text-ink-600">{{ t('Drag and drop a CSV or Excel (.xlsx) file here, or', 'Arrastra y suelta un archivo CSV o Excel (.xlsx) aquí, o') }}</p>
         <!-- sr-only, not hidden: display:none took the input out of the tab
         order, so a keyboard could not choose a file at all. -->
-        <label class="mt-3 inline-flex h-9 cursor-pointer items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] font-medium text-ink-500 focus-within:shadow-focus hover:border-line-controlHover touch:h-11">
+        <label class="mt-3 inline-flex h-9 cursor-pointer items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] font-normal text-ink-500 focus-within:shadow-focus hover:border-line-controlHover touch:h-11">
           {{ t('browse for a file', 'busca un archivo') }}
           <input type="file" accept=".csv,.xlsx,.xls" data-cy="import-file" class="sr-only" @change="onFileInput" />
         </label>
@@ -683,13 +683,13 @@ const fieldId = useId()
 
     <div v-else-if="stage === 'mapping'" class="mt-4 space-y-4">
       <div class="rounded-card border border-line bg-surface p-4">
-        <p class="text-sm font-medium text-ink-900">{{ fileName }}</p>
+        <p class="text-sm font-normal text-ink-900">{{ fileName }}</p>
         <p class="mt-1 text-sm text-ink-muted2">{{ t(`${rawRows.length} rows detected.`, `${rawRows.length} filas detectadas.`) }}</p>
       </div>
 
       <div class="overflow-hidden rounded-card border border-line bg-surface">
         <table class="w-full text-sm">
-          <thead class="border-b border-line bg-surface-subtle text-left text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint">
+          <thead class="border-b border-line bg-surface-subtle text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">
             <tr>
               <th class="px-3 py-2">{{ t('QuiroFlow field', 'Campo de QuiroFlow') }}</th>
               <th class="px-3 py-2">{{ t('Column in your file', 'Columna en tu archivo') }}</th>
@@ -718,7 +718,7 @@ const fieldId = useId()
       <p v-if="!mappingComplete" role="alert" class="text-sm text-danger-text">{{ t('Choose the column that holds the first name to continue.', 'Elige la columna que tiene el nombre para continuar.') }}</p>
 
       <div>
-        <label :for="`${fieldId}-targetClinicId`" class="block text-sm font-medium text-ink-700">{{ t('Import into clinic', 'Importar a la clínica') }}</label>
+        <label :for="`${fieldId}-targetClinicId`" class="block text-sm font-normal text-ink-700">{{ t('Import into clinic', 'Importar a la clínica') }}</label>
         <select :id="`${fieldId}-targetClinicId`"
           v-model="targetClinicId"
           class="mt-1 w-full max-w-xs h-9 rounded-ctl border border-line-control bg-surface px-3 text-sm text-ink-900 touch:h-11 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
@@ -730,7 +730,7 @@ const fieldId = useId()
       </div>
 
       <div>
-        <label :for="`${fieldId}-list`" class="block text-sm font-medium text-ink-700">{{ t('Add everyone in the file to a list', 'Añadir a todos los del archivo a una lista') }}</label>
+        <label :for="`${fieldId}-list`" class="block text-sm font-normal text-ink-700">{{ t('Add everyone in the file to a list', 'Añadir a todos los del archivo a una lista') }}</label>
         <select :id="`${fieldId}-list`"
           v-model="listChoice"
           data-cy="import-list"
@@ -753,7 +753,7 @@ const fieldId = useId()
       </div>
 
       <fieldset class="rounded-card border border-line bg-surface p-4">
-        <legend class="px-1 text-sm font-medium text-ink-700">{{ t('Marketing consent', 'Consentimiento de publicidad') }}</legend>
+        <legend class="px-1 text-sm font-normal text-ink-700">{{ t('Marketing consent', 'Consentimiento de publicidad') }}</legend>
         <p class="text-sm text-ink-muted2">
           {{ t('Tick only if the people in this file agreed to receive marketing from the clinic. It applies to the patients this import creates; anyone already here keeps their own choice.', 'Márcalo solo si las personas de este archivo aceptaron recibir publicidad de la clínica. Se aplica a los pacientes que cree esta importación; quien ya exista conserva su propia elección.') }}
           <template v-if="mapping.marketing">{{ t('Only rows whose consent column says yes get it.', 'Solo lo reciben las filas cuya columna de consentimiento diga sí.') }}</template>
@@ -774,12 +774,12 @@ const fieldId = useId()
 
     <div v-else-if="stage === 'preview'" class="mt-4 space-y-4">
       <div class="rounded-card border border-line bg-surface p-4">
-        <p class="text-sm font-medium text-ink-900">{{ fileName }}</p>
+        <p class="text-sm font-normal text-ink-900">{{ fileName }}</p>
         <dl class="mt-2 grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
-          <div><dt class="text-ink-muted2">{{ t('Total rows', 'Filas totales') }}</dt><dd class="font-medium text-ink-900">{{ totalRows }}</dd></div>
-          <div><dt class="text-ink-muted2">{{ t('Will import', 'Se importarán') }}</dt><dd class="font-medium text-success-text">{{ toImport.length }}</dd></div>
-          <div><dt class="text-ink-muted2">{{ t('Will update', 'Se actualizarán') }}</dt><dd class="font-medium text-brand-text">{{ toUpdate.length }}</dd></div>
-          <div><dt class="text-ink-muted2">{{ t('Skipped (unchanged or no name)', 'Omitidos (sin cambios o sin nombre)') }}</dt><dd class="font-medium text-ink-900">{{ skippedDuplicate + skippedNoName }}</dd></div>
+          <div><dt class="text-ink-muted2">{{ t('Total rows', 'Filas totales') }}</dt><dd class="font-normal text-ink-900">{{ totalRows }}</dd></div>
+          <div><dt class="text-ink-muted2">{{ t('Will import', 'Se importarán') }}</dt><dd class="font-normal text-success-text">{{ toImport.length }}</dd></div>
+          <div><dt class="text-ink-muted2">{{ t('Will update', 'Se actualizarán') }}</dt><dd class="font-normal text-brand-text">{{ toUpdate.length }}</dd></div>
+          <div><dt class="text-ink-muted2">{{ t('Skipped (unchanged or no name)', 'Omitidos (sin cambios o sin nombre)') }}</dt><dd class="font-normal text-ink-900">{{ skippedDuplicate + skippedNoName }}</dd></div>
         </dl>
         <p v-if="listChoice" data-cy="import-list-summary" class="mt-3 text-sm text-ink-700">
           {{ t(`${toImport.length + matchedExistingIds.length} will be on the list “${targetListName}”: ${toImport.length} new and ${matchedExistingIds.length} already here.`, `${toImport.length + matchedExistingIds.length} estarán en la lista «${targetListName}»: ${toImport.length} nuevos y ${matchedExistingIds.length} que ya existían.`) }}
@@ -797,7 +797,7 @@ const fieldId = useId()
 
       <div class="overflow-hidden rounded-card border border-line bg-surface">
         <table class="w-full text-sm">
-          <thead class="border-b border-line bg-surface-subtle text-left text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint">
+          <thead class="border-b border-line bg-surface-subtle text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">
             <tr>
               <th class="px-3 py-2">{{ t('Name', 'Nombre') }}</th>
               <th class="px-3 py-2">{{ t('Email', 'Correo electrónico') }}</th>
@@ -820,11 +820,11 @@ const fieldId = useId()
       </div>
 
       <div v-if="toUpdate.length > 0" class="overflow-hidden rounded-card border border-line bg-surface">
-        <div class="border-b border-line-divider px-3 py-2 text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint">
+        <div class="border-b border-line-divider px-3 py-2 text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">
           {{ t('Sample of changes to existing patients', 'Muestra de cambios en pacientes existentes') }}
         </div>
         <table class="w-full text-sm">
-          <thead class="border-b border-line bg-surface-subtle text-left text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint">
+          <thead class="border-b border-line bg-surface-subtle text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">
             <tr>
               <th class="px-3 py-2">{{ t('Patient', 'Paciente') }}</th>
               <th class="px-3 py-2">{{ t('Field', 'Campo') }}</th>
@@ -874,7 +874,7 @@ const fieldId = useId()
 
     <div v-else-if="stage === 'error'" class="mt-4 space-y-4">
       <div role="alert" class="rounded-card border border-danger-border bg-danger-bg p-4 text-sm text-danger-text">
-        <p class="font-medium">{{ t('The import stopped before it finished.', 'La importación se detuvo antes de terminar.') }}</p>
+        <p class="font-normal">{{ t('The import stopped before it finished.', 'La importación se detuvo antes de terminar.') }}</p>
         <p class="mt-1">{{ t('Patients written before it stopped are kept. Retry compares the file again and carries on without duplicating them.', 'Los pacientes escritos antes de detenerse se conservan. Reintentar vuelve a comparar el archivo y sigue sin duplicarlos.') }}</p>
         <p class="mt-1 text-[12.5px] opacity-80">{{ runError }}</p>
       </div>
@@ -883,7 +883,7 @@ const fieldId = useId()
 
     <div v-else-if="stage === 'done'" class="mt-4 space-y-4">
       <div v-if="importErrors.length > 0" data-cy="import-errors" class="rounded-card border border-danger-border bg-danger-bg p-4 text-sm text-danger-text">
-        <p class="font-medium">{{ t('Some rows were not saved:', 'Algunas filas no se guardaron:') }}</p>
+        <p class="font-normal">{{ t('Some rows were not saved:', 'Algunas filas no se guardaron:') }}</p>
         <ul class="mt-1 list-disc pl-5">
           <li v-for="(e, i) in importErrors" :key="i">{{ e }}</li>
         </ul>

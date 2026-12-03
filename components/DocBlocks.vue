@@ -257,7 +257,7 @@ const fieldId = useId()
               @dragend="onDragEnd"
               >⠿</span
             >
-            <span class="rounded bg-chip-bg px-1.5 py-0.5 text-xs font-medium text-ink-muted">
+            <span class="rounded bg-chip-bg px-1.5 py-0.5 text-xs font-normal text-ink-muted">
               {{ FIELD_TYPE_LABELS[field.type] }}
             </span>
           </div>
@@ -284,7 +284,7 @@ const fieldId = useId()
             </button>
             <button
               type="button"
-              class="flex h-7 items-center justify-center rounded-ctlSm px-1.5 text-[11px] font-medium hover:bg-surface-subtle hover:text-ink-700"
+              class="flex h-7 items-center justify-center rounded-ctlSm px-1.5 text-[11px] font-normal hover:bg-surface-subtle hover:text-ink-700"
               :title="t('Duplicate block', 'Duplicar bloque')"
               @click="duplicate(i)"
             >
@@ -321,7 +321,7 @@ const fieldId = useId()
             />
             <button type="button" class="text-xs text-ink-faint hover:text-danger-text" @click="removeOption(i, oi)">✕</button>
           </div>
-          <button type="button" class="text-xs font-medium text-brand-text hover:text-brand-hover" @click="addOption(i)">+ {{ t('Add option', 'Añadir opción') }}</button>
+          <button type="button" class="text-xs font-normal text-brand-text hover:text-brand-hover" @click="addOption(i)">+ {{ t('Add option', 'Añadir opción') }}</button>
           <label class="flex items-center gap-1.5 text-xs text-ink-muted">
             <input
               type="checkbox"
@@ -411,7 +411,7 @@ const fieldId = useId()
       <div v-else>
         <p
           v-if="field.origin"
-          class="mb-1 inline-flex items-center rounded-pill px-2 py-0.5 text-[11.5px] font-semibold"
+          class="mb-1 inline-flex items-center rounded-pill px-2 py-0.5 text-[11.5px] font-normal"
           :class="field.origin === 'patient' ? 'bg-warning-bg text-warning-text' : 'bg-chip-bg text-ink-muted'"
           data-cy="note-field-origin"
           :data-origin="field.origin"
@@ -434,7 +434,7 @@ const fieldId = useId()
         </div>
 
         <div v-else-if="field.type === 'choice'">
-          <label class="block text-sm font-medium text-ink-700">
+          <label class="block text-sm font-normal text-ink-700">
             {{ field.label }}<span v-if="field.required" class="text-danger-text">*</span>
           </label>
           <div class="mt-1.5 space-y-1.5">
@@ -488,7 +488,7 @@ const fieldId = useId()
         </div>
 
         <div v-else-if="field.type === 'scale'">
-          <label class="block text-sm font-medium text-ink-700">
+          <label class="block text-sm font-normal text-ink-700">
             {{ field.label }}<span v-if="field.required" class="text-danger-text">*</span>
           </label>
           <div class="mt-1.5 flex flex-wrap gap-1.5">
@@ -496,7 +496,7 @@ const fieldId = useId()
               v-for="n in 11"
               :key="n"
               type="button"
-              class="h-8 w-8 rounded-md border text-sm font-medium touch:h-10 touch:w-10"
+              class="h-8 w-8 rounded-md border text-sm font-normal touch:h-10 touch:w-10"
               :class="field.value === n - 1 ? 'border-brand bg-brand text-brand-on' : 'border-line-control text-ink-700 hover:border-brand'"
               @click="update(i, { value: n - 1 })"
             >
@@ -506,7 +506,7 @@ const fieldId = useId()
         </div>
 
         <div v-else-if="field.type === 'rating'">
-          <label class="block text-sm font-medium text-ink-700">
+          <label class="block text-sm font-normal text-ink-700">
             {{ field.label }}<span v-if="field.required" class="text-danger-text">*</span>
           </label>
           <div class="mt-1.5 flex gap-1">
@@ -524,7 +524,7 @@ const fieldId = useId()
         </div>
 
         <div v-else>
-          <label :for="`${fieldId}-field-${field.id}`" class="block text-sm font-medium text-ink-700">
+          <label :for="`${fieldId}-field-${field.id}`" class="block text-sm font-normal text-ink-700">
             {{ field.label }}<span v-if="field.required" class="text-danger-text">*</span>
           </label>
           <textarea :id="`${fieldId}-field-${field.id}`"

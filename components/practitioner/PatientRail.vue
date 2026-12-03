@@ -229,22 +229,22 @@ const CHIP_TONE = { danger: 'bg-danger-bg text-danger-text', warning: 'bg-warnin
       <!-- Wraps in the wide layout, so on a phone the next patient's actions
       take a line of their own instead of cutting the name to its first word. -->
       <div class="flex items-center gap-3" :class="variant === 'bar' ? 'px-3 pt-3' : variant === 'wide' ? 'flex-wrap gap-y-3' : 'px-4 pt-4'">
-        <span class="flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-tint font-[650] text-brand-text" :class="variant === 'bar' ? 'h-9 w-9 text-[12.5px]' : 'h-12 w-12 text-[15px]'">
+        <span class="flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-tint font-normal text-brand-text" :class="variant === 'bar' ? 'h-9 w-9 text-[12.5px]' : 'h-12 w-12 text-[15px]'">
           <img v-if="photoUrl" :src="photoUrl" alt="" class="h-full w-full object-cover" />
           <template v-else>{{ initials }}</template>
         </span>
         <div class="min-w-0 flex-1" :class="variant === 'wide' ? 'basis-[14rem]' : ''">
-          <p class="truncate font-[640] leading-tight tracking-tightTitle text-ink-900" :class="variant === 'bar' ? 'text-[15px]' : 'text-[15.5px]'" data-cy="rail-name">{{ fullName }}</p>
+          <p class="truncate font-normal leading-tight tracking-tightTitle text-ink-900" :class="variant === 'bar' ? 'text-[15px]' : 'text-[15.5px]'" data-cy="rail-name">{{ fullName }}</p>
           <p class="mt-0.5 text-[12.5px] text-ink-muted2" :class="variant === 'wide' ? '' : 'truncate'">
             <template v-if="ageSex">{{ ageSex }}</template>
-            <template v-if="variant !== 'rail' && visitLine">{{ ageSex ? ' · ' : '' }}{{ t('Visit', 'Visita') }} <span class="font-mono">{{ visitNumber }}</span> · {{ visitLine }}</template>
+            <template v-if="variant !== 'rail' && visitLine">{{ ageSex ? ' · ' : '' }}{{ t('Visit', 'Visita') }} <span class="tabular-nums">{{ visitNumber }}</span> · {{ visitLine }}</template>
           </p>
         </div>
         <slot name="actions" />
       </div>
       <div v-if="variant === 'rail'" class="flex items-center justify-between gap-2 px-4 pt-1.5">
-        <p class="min-w-0 truncate text-[12px] text-ink-muted2">{{ t('Visit', 'Visita') }} <span class="font-mono text-ink-700">{{ visitNumber }}</span><template v-if="visitLine"> · {{ visitLine }}</template></p>
-        <NuxtLink :to="`/patients/${patientId}`" target="_blank" class="shrink-0 text-[12px] font-semibold text-brand-text hover:text-brand-hover" data-cy="rail-profile">{{ t('Record', 'Ver ficha') }}</NuxtLink>
+        <p class="min-w-0 truncate text-[12px] text-ink-muted2">{{ t('Visit', 'Visita') }} <span class="tabular-nums text-ink-700">{{ visitNumber }}</span><template v-if="visitLine"> · {{ visitLine }}</template></p>
+        <NuxtLink :to="`/patients/${patientId}`" target="_blank" class="shrink-0 text-[12px] font-normal text-brand-text hover:text-brand-hover" data-cy="rail-profile">{{ t('Record', 'Ver ficha') }}</NuxtLink>
       </div>
 
       <!-- Below lg: the red flags themselves, then a chip for each other thing. -->
@@ -258,11 +258,11 @@ const CHIP_TONE = { danger: 'bg-danger-bg text-danger-text', warning: 'bg-warnin
           @click="expanded = !expanded"
         >
           <svg v-if="redFlags" aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" class="mt-px shrink-0 text-danger-text"><path d="M8 2.2L14.3 13H1.7z" /><path d="M8 6.5v3M8 11.3v.2" stroke-linecap="round" /></svg>
-          <span class="min-w-0 flex-1 text-[13.5px] leading-snug" :class="redFlags ? 'line-clamp-2 font-medium text-ink-900' : 'text-ink-muted2'" data-cy="rail-red-flags">{{ redFlags || t('No red flags recorded.', 'Sin alertas rojas registradas.') }}</span>
-          <span class="mt-px shrink-0 text-[12px] font-semibold text-brand-text">{{ expanded ? t('Hide', 'Ocultar') : t('All', 'Ver todo') }}</span>
+          <span class="min-w-0 flex-1 text-[13.5px] leading-snug" :class="redFlags ? 'line-clamp-2 font-normal text-ink-900' : 'text-ink-muted2'" data-cy="rail-red-flags">{{ redFlags || t('No red flags recorded.', 'Sin alertas rojas registradas.') }}</span>
+          <span class="mt-px shrink-0 text-[12px] font-normal text-brand-text">{{ expanded ? t('Hide', 'Ocultar') : t('All', 'Ver todo') }}</span>
         </button>
         <div v-if="barChips.length" class="flex gap-1.5 overflow-x-auto px-3 pb-2.5 pt-2" data-cy="rail-chips">
-          <span v-for="c in barChips" :key="c.key" class="inline-flex h-7 shrink-0 items-center rounded-pill px-2.5 text-[12px] font-semibold" :class="[CHIP_TONE[c.tone], c.key === 'owed' ? 'font-mono' : '']" :data-cy="`rail-chip-${c.key}`">{{ c.text }}</span>
+          <span v-for="c in barChips" :key="c.key" class="inline-flex h-7 shrink-0 items-center rounded-ctl px-2.5 text-[12px] font-normal" :class="[CHIP_TONE[c.tone], c.key === 'owed' ? 'tabular-nums' : '']" :data-cy="`rail-chip-${c.key}`">{{ c.text }}</span>
         </div>
         <div v-else class="h-2.5" />
       </template>
@@ -284,10 +284,10 @@ const CHIP_TONE = { danger: 'bg-danger-bg text-danger-text', warning: 'bg-warnin
           >
             <div class="flex items-center gap-1.5">
               <svg v-if="alertTone !== 'neutral'" aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" :class="alertTone === 'danger' ? 'text-danger-text' : 'text-warning-accent'"><path d="M8 2.2L14.3 13H1.7z" /><path d="M8 6.5v3M8 11.3v.2" stroke-linecap="round" /></svg>
-              <h2 class="text-[13.5px] font-[640]" :class="alertTone === 'danger' ? 'text-danger-text' : alertTone === 'warning' ? 'text-warning-text' : 'text-ink-700'">{{ t('Alerts', 'Alertas') }}</h2>
-              <button v-if="can('patients_edit')" type="button" class="ml-auto text-[12px] font-semibold text-brand-text hover:text-brand-hover touch:-my-2 touch:py-2" data-cy="rail-alerts-edit" @click="editingFlags = true">{{ t('Edit', 'Editar') }}</button>
+              <h2 class="text-[13.5px] font-semibold" :class="alertTone === 'danger' ? 'text-danger-text' : alertTone === 'warning' ? 'text-warning-text' : 'text-ink-700'">{{ t('Alerts', 'Alertas') }}</h2>
+              <button v-if="can('patients_edit')" type="button" class="ml-auto text-[12px] font-normal text-brand-text hover:text-brand-hover touch:-my-2 touch:py-2" data-cy="rail-alerts-edit" @click="editingFlags = true">{{ t('Edit', 'Editar') }}</button>
             </div>
-            <p v-if="redFlags && variant !== 'bar'" class="flex gap-2 text-[13px] font-medium leading-snug text-ink-900" data-cy="rail-red-flags">
+            <p v-if="redFlags && variant !== 'bar'" class="flex gap-2 text-[13px] font-normal leading-snug text-ink-900" data-cy="rail-red-flags">
               <span class="mt-[6px] h-[7px] w-[7px] shrink-0 rounded-full bg-danger-text" aria-hidden="true" /><span class="sr-only">{{ t('Red flag:', 'Alerta roja:') }}</span><span class="whitespace-pre-wrap">{{ redFlags }}</span>
             </p>
             <p v-if="yellowFlags" class="flex gap-2 text-[13px] leading-snug text-ink-600" data-cy="rail-yellow-flags">
@@ -307,21 +307,21 @@ const CHIP_TONE = { danger: 'bg-danger-bg text-danger-text', warning: 'bg-warnin
           <section v-else-if="stickyNote" :aria-label="t('Patient note', 'Nota del paciente')" class="flex gap-2 rounded-card border border-warning-border bg-warning-bg2 px-3 py-2.5" data-cy="rail-sticky-note">
             <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" class="mt-0.5 shrink-0 text-warning-text"><path d="M3 2.5h10v7l-4 4H3z" stroke-linejoin="round" /><path d="M9 13.5v-4h4" /></svg>
             <p class="min-w-0 flex-1 whitespace-pre-wrap text-[12.5px] leading-snug text-ink-600">{{ stickyNote }}</p>
-            <button v-if="can('patients_edit')" type="button" class="shrink-0 self-start text-[12px] font-semibold text-brand-text hover:text-brand-hover" :aria-label="t('Edit the patient note', 'Editar la nota del paciente')" @click="editingNote = true">{{ t('Edit', 'Editar') }}</button>
+            <button v-if="can('patients_edit')" type="button" class="shrink-0 self-start text-[12px] font-normal text-brand-text hover:text-brand-hover" :aria-label="t('Edit the patient note', 'Editar la nota del paciente')" @click="editingNote = true">{{ t('Edit', 'Editar') }}</button>
           </section>
-          <button v-else-if="can('patients_edit')" type="button" class="self-start text-[12px] font-semibold text-brand-text hover:text-brand-hover touch:py-2" data-cy="rail-sticky-note-add" @click="editingNote = true">{{ t('+ Patient note', '+ Nota del paciente') }}</button>
+          <button v-else-if="can('patients_edit')" type="button" class="self-start text-[12px] font-normal text-brand-text hover:text-brand-hover touch:py-2" data-cy="rail-sticky-note-add" @click="editingNote = true">{{ t('+ Patient note', '+ Nota del paciente') }}</button>
         </div>
 
         <!-- Where they are in the plan, and what is (not) booked. -->
         <section :aria-label="t('Care plan', 'Plan de cuidado')" class="flex flex-col gap-2" :class="variant === 'wide' ? 'rounded-card border border-line-divider bg-surface-subtle p-3' : ''" data-cy="rail-plan">
           <div class="flex items-baseline justify-between gap-2">
-            <h2 class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint">{{ t('Care plan', 'Plan de cuidado') }}</h2>
+            <h2 class="text-[11px] font-semibold uppercase tracking-[.07em] text-ink-faint">{{ t('Care plan', 'Plan de cuidado') }}</h2>
             <span v-if="plan" class="truncate text-[12px] text-ink-muted2">{{ carePlanCadenceLabel(plan, t) }}</span>
           </div>
           <template v-if="plan">
             <div class="flex items-baseline justify-between gap-2">
-              <span class="truncate text-[13px] font-semibold text-ink-900">{{ plan.name }}</span>
-              <span v-if="!openEnded" class="shrink-0 text-[12.5px] text-ink-muted2" data-cy="rail-plan-position"><span class="font-mono font-semibold text-ink-900">{{ planVisit }}</span> {{ t('of', 'de') }} <span class="font-mono">{{ plan.total_visits }}</span></span>
+              <span class="truncate text-[13px] font-normal text-ink-900">{{ plan.name }}</span>
+              <span v-if="!openEnded" class="shrink-0 text-[12.5px] text-ink-muted2" data-cy="rail-plan-position"><span class="tabular-nums font-normal text-ink-900">{{ planVisit }}</span> {{ t('of', 'de') }} <span class="tabular-nums">{{ plan.total_visits }}</span></span>
             </div>
             <p v-if="openEnded" class="text-[12.5px] text-ink-muted2 first-letter:uppercase" data-cy="rail-plan-position">{{ openEndedPlanLabel(planVisit, plan.started_at, t) }}</p>
             <div v-else class="relative h-[6px] rounded-full bg-line-faint">
@@ -336,7 +336,7 @@ const CHIP_TONE = { danger: 'bg-danger-bg text-danger-text', warning: 'bg-warnin
               <dt class="text-ink-muted2">{{ markerName((todayMarker ?? nextMarker!.marker)) }}</dt>
               <dd class="flex justify-end" data-cy="rail-reexam">
                 <UiPill v-if="todayMarker" tone="warning" dot>{{ t(`Today · visit ${planVisit}`, `Hoy · visita ${planVisit}`) }}</UiPill>
-                <span v-else-if="nextMarker!.booked" class="text-ink-700">{{ t('Visit', 'Visita') }} <span class="font-mono">{{ nextMarker!.n }}</span> · {{ formatWeekdayDate(nextMarker!.booked.starts_at) }}</span>
+                <span v-else-if="nextMarker!.booked" class="text-ink-700">{{ t('Visit', 'Visita') }} <span class="tabular-nums">{{ nextMarker!.n }}</span> · {{ formatWeekdayDate(nextMarker!.booked.starts_at) }}</span>
                 <UiPill v-else tone="danger" dot>{{ t(`Visit ${nextMarker!.n} · not booked`, `Visita ${nextMarker!.n} · sin reservar`) }}</UiPill>
               </dd>
             </template>
@@ -349,23 +349,23 @@ const CHIP_TONE = { danger: 'bg-danger-bg text-danger-text', warning: 'bg-warnin
               <span v-else class="text-ink-faint">—</span>
             </dd>
             <dt class="text-ink-muted2">{{ t('Booked ahead', 'Reservadas') }}</dt>
-            <dd class="text-right text-ink-700" data-cy="rail-booked"><span class="font-mono">{{ ahead.length }}</span><template v-if="plan && !openEnded && planLeft > 0"> <span class="text-ink-muted2">{{ t(`of ${planLeft} left`, `de ${planLeft} que faltan`) }}</span></template></dd>
+            <dd class="text-right text-ink-700" data-cy="rail-booked"><span class="tabular-nums">{{ ahead.length }}</span><template v-if="plan && !openEnded && planLeft > 0"> <span class="text-ink-muted2">{{ t(`of ${planLeft} left`, `de ${planLeft} que faltan`) }}</span></template></dd>
             <dt class="text-ink-muted2">{{ t('Attendance', 'Asistencia') }}</dt>
-            <dd class="text-right text-ink-700" data-cy="rail-attendance"><span class="font-mono">{{ completed }}</span> {{ t('done', 'hechas') }}<template v-if="missed"> · <span class="font-mono text-danger-text">{{ missed }}</span> {{ missed === 1 ? t('missed', 'falta') : t('missed', 'faltas') }}</template></dd>
+            <dd class="text-right text-ink-700" data-cy="rail-attendance"><span class="tabular-nums">{{ completed }}</span> {{ t('done', 'hechas') }}<template v-if="missed"> · <span class="tabular-nums text-danger-text">{{ missed }}</span> {{ missed === 1 ? t('missed', 'falta') : t('missed', 'faltas') }}</template></dd>
           </dl>
         </section>
 
         <!-- Money and paperwork. -->
         <section v-if="owed > 0 || bonos.length || pendingForms > 0 || patient.tags.length" :aria-label="t('Account', 'Cuenta')" class="flex flex-col gap-2" :class="variant === 'wide' ? 'rounded-card border border-line-divider bg-surface-subtle p-3' : 'border-t border-line-divider pt-3'">
-          <h2 class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint">{{ owed > 0 || bonos.length || pendingForms > 0 ? t('Account', 'Cuenta') : t('Tags', 'Etiquetas') }}</h2>
+          <h2 class="text-[11px] font-semibold uppercase tracking-[.07em] text-ink-faint">{{ owed > 0 || bonos.length || pendingForms > 0 ? t('Account', 'Cuenta') : t('Tags', 'Etiquetas') }}</h2>
           <dl v-if="owed > 0 || bonos.length || pendingForms > 0" class="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2.5 gap-y-1.5 text-[12.5px]">
             <template v-if="owed > 0">
               <dt class="text-ink-muted2">{{ t('Owed', 'Pendiente') }}</dt>
-              <dd class="flex justify-end"><span class="rounded-[6px] bg-danger-bg px-2 py-0.5 font-mono text-[12px] font-semibold text-danger-text" data-cy="rail-owed">{{ formatEur(owed) }}</span></dd>
+              <dd class="flex justify-end"><span class="rounded-[6px] bg-danger-bg px-2 py-0.5 tabular-nums text-[12px] font-normal text-danger-text" data-cy="rail-owed">{{ formatEur(owed) }}</span></dd>
             </template>
             <template v-for="b in bonos" :key="b.id">
               <dt class="truncate text-ink-muted2">{{ b.name }}</dt>
-              <dd class="text-right" data-cy="rail-bono"><span v-if="b.left <= 1" class="font-semibold text-warning-text"><span class="font-mono">{{ b.left }}</span> {{ b.left === 1 ? t('left', 'restante') : t('left', 'restantes') }}</span><span v-else class="text-ink-700"><span class="font-mono">{{ b.left }}</span> {{ t('left', 'restantes') }}</span></dd>
+              <dd class="text-right" data-cy="rail-bono"><span v-if="b.left <= 1" class="font-normal text-warning-text"><span class="tabular-nums">{{ b.left }}</span> {{ b.left === 1 ? t('left', 'restante') : t('left', 'restantes') }}</span><span v-else class="text-ink-700"><span class="tabular-nums">{{ b.left }}</span> {{ t('left', 'restantes') }}</span></dd>
             </template>
             <template v-if="pendingForms > 0">
               <dt class="text-ink-muted2">{{ t('Forms', 'Formularios') }}</dt>
@@ -373,7 +373,7 @@ const CHIP_TONE = { danger: 'bg-danger-bg text-danger-text', warning: 'bg-warnin
             </template>
           </dl>
           <div v-if="patient.tags.length" class="flex flex-wrap gap-1.5" :class="owed > 0 || bonos.length || pendingForms > 0 ? 'pt-1' : ''">
-            <span v-for="tag in patient.tags" :key="tag" class="rounded-pill border border-chip-border bg-chip-bg px-2 py-0.5 text-[11px] font-semibold text-chip-text">{{ tag }}</span>
+            <span v-for="tag in patient.tags" :key="tag" class="rounded-pill border border-chip-border bg-chip-bg px-2 py-0.5 text-[11px] font-normal text-chip-text">{{ tag }}</span>
           </div>
         </section>
       </div>

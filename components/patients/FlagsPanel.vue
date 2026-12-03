@@ -115,7 +115,7 @@ const fieldId = useId()
   <div v-else class="rounded-card border border-danger-border bg-danger-bg3 p-4 shadow-card">
     <div class="flex items-center justify-between gap-2">
       <p class="text-[13.5px] font-semibold text-ink-700">{{ t('Flags', 'Alertas') }}</p>
-      <button type="button" class="-mr-1.5 inline-flex h-8 items-center rounded-ctlSm px-1.5 text-[12.5px] font-medium text-brand-text outline-none hover:text-brand-hover focus-visible:shadow-focus touch:h-11" data-cy="flags-done" @click="toggleEditing">
+      <button type="button" class="-mr-1.5 inline-flex h-8 items-center rounded-ctlSm px-1.5 text-[12.5px] font-normal text-brand-text outline-none hover:text-brand-hover focus-visible:shadow-focus touch:h-11" data-cy="flags-done" @click="toggleEditing">
         {{ editing ? t('Done', 'Listo') : t('Edit', 'Editar') }}
       </button>
     </div>
@@ -130,14 +130,14 @@ const fieldId = useId()
       <p v-else class="mt-2 text-[12.5px] text-ink-faint">{{ t('No flags recorded.', 'No hay alertas registradas.') }}</p>
 
       <div v-if="tags.length > 0" class="mt-3 flex flex-wrap gap-1.5 border-t border-danger-border pt-2.5">
-        <span v-for="tag in tags" :key="tag" class="rounded-pill bg-chip-bg px-2 py-0.5 text-[11px] font-medium text-chip-text">{{ tag }}</span>
+        <span v-for="tag in tags" :key="tag" class="rounded-pill bg-chip-bg px-2 py-0.5 text-[11px] font-normal text-chip-text">{{ tag }}</span>
       </div>
     </template>
 
     <template v-else>
       <div class="mt-3 space-y-2.5">
         <div>
-          <label :for="`${fieldId}-chiefComplaint`" class="block text-[11px] font-medium text-ink-muted2">{{ t('Chief complaint', 'Motivo de consulta') }}</label>
+          <label :for="`${fieldId}-chiefComplaint`" class="block text-[11px] font-normal text-ink-muted2">{{ t('Chief complaint', 'Motivo de consulta') }}</label>
           <textarea :id="`${fieldId}-chiefComplaint`"
             v-model="chiefComplaint"
             rows="2"
@@ -148,7 +148,7 @@ const fieldId = useId()
         </div>
 
         <div>
-          <label :for="`${fieldId}-diagnosis`" class="block text-[11px] font-medium text-ink-muted2">{{ t('Diagnosis', 'Diagnóstico') }}</label>
+          <label :for="`${fieldId}-diagnosis`" class="block text-[11px] font-normal text-ink-muted2">{{ t('Diagnosis', 'Diagnóstico') }}</label>
           <textarea :id="`${fieldId}-diagnosis`"
             v-model="diagnosis"
             rows="2"
@@ -159,7 +159,7 @@ const fieldId = useId()
         </div>
 
         <div>
-          <label :for="`${fieldId}-goals`" class="block text-[11px] font-medium text-ink-muted2">{{ t('Goals', 'Objetivos') }}</label>
+          <label :for="`${fieldId}-goals`" class="block text-[11px] font-normal text-ink-muted2">{{ t('Goals', 'Objetivos') }}</label>
           <textarea :id="`${fieldId}-goals`"
             v-model="goals"
             rows="2"
@@ -170,7 +170,7 @@ const fieldId = useId()
         </div>
 
         <div>
-          <label :for="`${fieldId}-redFlags`" class="block text-[11px] font-medium text-danger-text">{{ t('Red flags', 'Señales rojas') }}</label>
+          <label :for="`${fieldId}-redFlags`" class="block text-[11px] font-normal text-danger-text">{{ t('Red flags', 'Señales rojas') }}</label>
           <textarea :id="`${fieldId}-redFlags`"
             v-model="redFlags"
             rows="2"
@@ -181,7 +181,7 @@ const fieldId = useId()
         </div>
 
         <div>
-          <label :for="`${fieldId}-yellowFlags`" class="block text-[11px] font-medium text-warning-accent">{{ t('Yellow flags', 'Señales amarillas') }}</label>
+          <label :for="`${fieldId}-yellowFlags`" class="block text-[11px] font-normal text-warning-accent">{{ t('Yellow flags', 'Señales amarillas') }}</label>
           <textarea :id="`${fieldId}-yellowFlags`"
             v-model="yellowFlags"
             rows="2"
@@ -192,9 +192,9 @@ const fieldId = useId()
         </div>
 
         <div>
-          <label class="block text-[11px] font-medium text-ink-muted2">{{ t('Tags', 'Etiquetas') }}</label>
+          <label class="block text-[11px] font-normal text-ink-muted2">{{ t('Tags', 'Etiquetas') }}</label>
           <div class="mt-1 flex flex-wrap items-center gap-1.5">
-            <span v-for="tag in tags" :key="tag" data-cy="patient-tag" :data-tag="tag" class="inline-flex items-center gap-1 rounded-pill bg-chip-bg px-2 py-0.5 text-[11px] font-medium text-chip-text">
+            <span v-for="tag in tags" :key="tag" data-cy="patient-tag" :data-tag="tag" class="inline-flex items-center gap-1 rounded-pill bg-chip-bg px-2 py-0.5 text-[11px] font-normal text-chip-text">
               {{ tag }}
               <button
                 v-if="canRemoveTag(tag)"

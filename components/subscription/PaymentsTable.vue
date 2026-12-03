@@ -41,7 +41,7 @@ watch(year, () => (shown.value = PAGE))
         <span class="sr-only">{{ t('Filter by year', 'Filtrar por año') }}</span>
         <select
           v-model="year"
-          class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[13px] font-semibold text-ink-700 outline-none focus:border-brand focus:shadow-focus lg:h-8"
+          class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[13px] font-normal text-ink-700 outline-none focus:border-brand focus:shadow-focus lg:h-8"
         >
           <option :value="null">{{ t('All years', 'Todos los años') }}</option>
           <option v-for="y in years" :key="y" :value="y">{{ y }}</option>
@@ -62,11 +62,11 @@ watch(year, () => (shown.value = PAGE))
       <!-- Header row, desktop only: on a phone each row is a stacked card and
            column headings would have nothing to head. -->
       <div class="mt-4 hidden gap-4 border-b border-line pb-2.5 lg:flex">
-        <span class="w-[200px] text-[11px] font-semibold uppercase tracking-[0.06em] text-ink-muted">{{ t('Date', 'Fecha') }}</span>
-        <span class="flex-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-ink-muted">{{ t('What it was for', 'Concepto') }}</span>
-        <span class="w-[150px] text-right text-[11px] font-semibold uppercase tracking-[0.06em] text-ink-muted">{{ t('Charged', 'Cobrado') }}</span>
-        <span class="w-[130px] pl-5 text-[11px] font-semibold uppercase tracking-[0.06em] text-ink-muted">{{ t('Status', 'Estado') }}</span>
-        <span class="w-[130px] text-right text-[11px] font-semibold uppercase tracking-[0.06em] text-ink-muted">{{ t('Invoice', 'Factura') }}</span>
+        <span class="w-[200px] text-[11px] font-medium uppercase tracking-[0.06em] text-ink-muted">{{ t('Date', 'Fecha') }}</span>
+        <span class="flex-1 text-[11px] font-medium uppercase tracking-[0.06em] text-ink-muted">{{ t('What it was for', 'Concepto') }}</span>
+        <span class="w-[150px] text-right text-[11px] font-medium uppercase tracking-[0.06em] text-ink-muted">{{ t('Charged', 'Cobrado') }}</span>
+        <span class="w-[130px] pl-5 text-[11px] font-medium uppercase tracking-[0.06em] text-ink-muted">{{ t('Status', 'Estado') }}</span>
+        <span class="w-[130px] text-right text-[11px] font-medium uppercase tracking-[0.06em] text-ink-muted">{{ t('Invoice', 'Factura') }}</span>
       </div>
 
       <div class="mt-1">
@@ -88,7 +88,7 @@ watch(year, () => (shown.value = PAGE))
       <div v-if="filtered.length > shown" class="mt-3.5 flex items-center gap-3">
         <button
           type="button"
-          class="h-9 touch:h-11 rounded-ctl border border-line-control px-3.5 text-[13px] font-semibold text-ink-700 outline-none hover:border-line-controlHover focus-visible:shadow-focus lg:h-8"
+          class="h-9 touch:h-11 rounded-ctl border border-line-control px-3.5 text-[13px] font-normal text-ink-700 outline-none hover:border-line-controlHover focus-visible:shadow-focus lg:h-8"
           @click="shown += PAGE"
         >
           {{ t('Load more', 'Cargar más') }}

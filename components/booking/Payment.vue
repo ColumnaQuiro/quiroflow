@@ -78,7 +78,7 @@ async function submit() {
   <div class="rounded-card border border-line bg-surface p-6 shadow-card">
     <div class="flex items-center justify-between">
       <span class="text-sm text-ink-700">{{ say({ es: 'Importe a pagar ahora', en: 'Amount to pay now', fr: 'Montant à payer maintenant' }) }}</span>
-      <span class="font-mono text-lg font-semibold text-ink-900">{{ formatPrice(amountCents) }}</span>
+      <span class="tabular-nums text-lg font-semibold text-ink-900">{{ formatPrice(amountCents) }}</span>
     </div>
 
     <!-- Roughly the card form Stripe is about to draw, so the panel does not

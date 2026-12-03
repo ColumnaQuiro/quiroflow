@@ -48,6 +48,6 @@ const line = computed(() =>
 
 <template>
   <p v-if="active.size" class="mt-0.5 text-[12.5px] text-ink-muted" data-cy="care-consistency">
-    <span class="font-medium text-ink-700">{{ t('At home', 'En casa') }}:</span> {{ line }}
+    <span class="font-normal text-ink-700">{{ t('At home', 'En casa') }}:</span> {{ line }}
   </p>
 </template>

@@ -172,7 +172,7 @@ function close() {
   emit('close')
 }
 
-const th = 'px-3 py-2 text-left text-[12px] font-medium text-ink-muted'
+const th = 'px-3 py-2 text-left text-[12px] font-normal text-ink-muted'
 </script>
 
 <template>
@@ -186,7 +186,7 @@ const th = 'px-3 py-2 text-left text-[12px] font-medium text-ink-muted'
       class="flex max-h-full w-full max-w-[860px] flex-col overflow-hidden rounded-card border border-line bg-surface shadow-popover"
     >
       <header class="flex shrink-0 items-center gap-3 border-b border-line py-3 pl-6 pr-3">
-        <h2 id="h-exercise-import" class="min-w-0 flex-1 truncate text-[17px] font-bold text-ink-900">{{ t('Import exercises from a CSV', 'Importar ejercicios desde un CSV') }}</h2>
+        <h2 id="h-exercise-import" class="min-w-0 flex-1 truncate text-[17px] font-semibold text-ink-900">{{ t('Import exercises from a CSV', 'Importar ejercicios desde un CSV') }}</h2>
         <button type="button" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctl text-ink-muted hover:bg-surface-subtle hover:text-ink-700 touch:h-11 touch:w-11" :aria-label="t('Close', 'Cerrar')" data-cy="exercise-import-close" @click="close">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
         </button>
@@ -222,19 +222,19 @@ const th = 'px-3 py-2 text-left text-[12px] font-medium text-ink-muted'
           @drop.prevent="onDrop"
         >
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="text-ink-faint" aria-hidden="true"><path d="M12 15V3m0 0-4 4m4-4 4 4M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" /></svg>
-          <span class="text-[14px] font-semibold text-ink-900">{{ t('Choose a CSV or Excel file', 'Elige un archivo CSV o Excel') }}</span>
+          <span class="text-[14px] font-normal text-ink-900">{{ t('Choose a CSV or Excel file', 'Elige un archivo CSV o Excel') }}</span>
           <span class="text-[12.5px] text-ink-muted">{{ t('or drop it here', 'o suéltalo aquí') }}</span>
           <input type="file" accept=".csv,.txt,.xlsx,text/csv" class="sr-only" data-cy="exercise-import-file" @change="onFileInput" />
         </label>
-        <p v-if="fileError" role="alert" class="text-[13px] font-semibold text-danger-text" data-cy="exercise-import-file-error">{{ fileError }}</p>
+        <p v-if="fileError" role="alert" class="text-[13px] font-normal text-danger-text" data-cy="exercise-import-file-error">{{ fileError }}</p>
       </div>
 
       <!-- 2. What will be created -->
       <template v-else-if="stage === 'preview'">
         <div class="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 px-6 pb-2 pt-4 text-[13.5px]" data-cy="exercise-import-counts">
           <span class="truncate text-ink-muted">{{ fileName }}</span>
-          <span class="font-semibold text-ink-900" data-cy="exercise-import-valid">{{ t(`${valid.length} ready to import`, `${valid.length} listos para importar`) }}</span>
-          <span v-if="flagged.length" class="font-semibold text-warning-text" data-cy="exercise-import-flagged">{{ t(`${flagged.length} will be skipped`, `${flagged.length} se omitirán`) }}</span>
+          <span class="font-normal text-ink-900" data-cy="exercise-import-valid">{{ t(`${valid.length} ready to import`, `${valid.length} listos para importar`) }}</span>
+          <span v-if="flagged.length" class="font-normal text-warning-text" data-cy="exercise-import-flagged">{{ t(`${flagged.length} will be skipped`, `${flagged.length} se omitirán`) }}</span>
         </div>
         <div class="min-h-0 flex-1 overflow-auto border-y border-line">
           <table class="w-full border-collapse text-[13px]">
@@ -260,10 +260,10 @@ const th = 'px-3 py-2 text-left text-[12px] font-medium text-ink-muted'
                     @change="toggle(r)"
                   />
                 </td>
-                <td class="px-3 py-2 font-mono text-[12px] text-ink-muted">{{ r.line }}</td>
+                <td class="px-3 py-2 tabular-nums text-[12px] text-ink-muted">{{ r.line }}</td>
                 <td class="px-3 py-2">
-                  <span class="block font-semibold text-ink-900" :class="r.name ? '' : 'italic text-ink-faint'">{{ r.name || t('(empty)', '(vacío)') }}</span>
-                  <span v-if="r.problem" class="mt-0.5 block text-[12px] font-semibold text-warning-text" data-cy="exercise-import-row-problem">{{ problemLabel(r.problem) }}</span>
+                  <span class="block font-normal text-ink-900" :class="r.name ? '' : 'italic text-ink-faint'">{{ r.name || t('(empty)', '(vacío)') }}</span>
+                  <span v-if="r.problem" class="mt-0.5 block text-[12px] font-normal text-warning-text" data-cy="exercise-import-row-problem">{{ problemLabel(r.problem) }}</span>
                 </td>
                 <td class="max-w-[220px] px-3 py-2">
                   <a v-if="r.mediaUrl" :href="r.mediaUrl" target="_blank" rel="noopener" class="block truncate text-brand-text hover:underline" :title="r.mediaUrl" data-cy="exercise-import-row-video">{{ r.mediaUrl.replace(/^https:\/\/(www\.)?/, '') }}</a>
@@ -275,7 +275,7 @@ const th = 'px-3 py-2 text-left text-[12px] font-medium text-ink-muted'
             </tbody>
           </table>
         </div>
-        <p v-if="saveError" role="alert" class="px-6 pt-3 text-[13px] font-semibold text-danger-text" data-cy="exercise-import-error">{{ saveError }}</p>
+        <p v-if="saveError" role="alert" class="px-6 pt-3 text-[13px] font-normal text-danger-text" data-cy="exercise-import-error">{{ saveError }}</p>
         <footer class="flex shrink-0 flex-wrap items-center gap-2 px-6 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
           <UiBtn variant="primary" :disabled="saving || chosen.length === 0" data-cy="exercise-import-confirm" @click="importRows">
             {{ saving ? t('Importing…', 'Importando…') : chosen.length === 1 ? t('Import 1 exercise', 'Importar 1 ejercicio') : t(`Import ${chosen.length} exercises`, `Importar ${chosen.length} ejercicios`) }}
@@ -287,7 +287,7 @@ const th = 'px-3 py-2 text-left text-[12px] font-medium text-ink-muted'
 
       <!-- 3. What happened -->
       <div v-else-if="result" class="flex flex-col gap-3 px-6 py-6" data-cy="exercise-import-result">
-        <p class="text-[16px] font-bold text-ink-900" data-cy="exercise-import-created">
+        <p class="text-[16px] font-semibold text-ink-900" data-cy="exercise-import-created">
           {{ result.created === 1 ? t('1 exercise created', '1 ejercicio creado') : t(`${result.created} exercises created`, `${result.created} ejercicios creados`) }}
         </p>
         <p v-if="result.skipped > 0" class="text-[13.5px] text-ink-700" data-cy="exercise-import-skipped">
@@ -296,7 +296,7 @@ const th = 'px-3 py-2 text-left text-[12px] font-medium text-ink-muted'
         <p v-if="saveError" role="alert" class="text-[13px] font-semibold text-danger-text">{{ t(`The import stopped: ${saveError}`, `La importación se detuvo: ${saveError}`) }}</p>
         <ul v-if="flagged.length" class="max-h-[200px] divide-y divide-line-divider overflow-y-auto rounded-ctl border border-line text-[13px]">
           <li v-for="r in flagged" :key="r.line" class="flex gap-3 px-3 py-1.5">
-            <span class="w-12 shrink-0 font-mono text-[12px] text-ink-muted">{{ t(`Row ${r.line}`, `Fila ${r.line}`) }}</span>
+            <span class="w-12 shrink-0 tabular-nums text-[12px] text-ink-muted">{{ t(`Row ${r.line}`, `Fila ${r.line}`) }}</span>
             <span class="min-w-0 flex-1 truncate text-ink-700">{{ r.name || t('(empty)', '(vacío)') }}</span>
             <span class="shrink-0 text-warning-text">{{ r.problem ? problemLabel(r.problem) : '' }}</span>
           </li>

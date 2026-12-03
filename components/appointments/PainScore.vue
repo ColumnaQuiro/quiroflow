@@ -52,7 +52,7 @@ function tap(n: number) {
 <template>
   <div data-cy="pain-score">
     <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <span class="text-[11px] font-[640] uppercase tracking-[.04em] text-ink-faint">{{ t('Pain today', 'Dolor hoy') }}</span>
+      <span class="text-[11px] font-medium uppercase tracking-[.04em] text-ink-faint">{{ t('Pain today', 'Dolor hoy') }}</span>
       <span class="text-[11.5px] text-ink-faint">{{ t('0 none · 10 worst', '0 nada · 10 el peor') }}</span>
       <span v-if="patientScore !== null" class="text-[12px] text-ink-muted" data-cy="pain-score-patient">
         {{ score === null ? t(`The patient gave ${patientScore} at check-in.`, `El paciente marcó ${patientScore} al llegar.`) : t(`Patient: ${patientScore}`, `Paciente: ${patientScore}`) }}
@@ -66,7 +66,7 @@ function tap(n: number) {
         role="radio"
         :aria-checked="score === n - 1"
         :disabled="loading || !editable"
-        class="h-8 min-w-8 rounded-ctlSm px-1 text-[12.5px] font-semibold disabled:cursor-default"
+        class="h-8 min-w-8 rounded-ctlSm px-1 text-[12.5px] font-normal disabled:cursor-default"
         :class="score === n - 1 ? 'bg-brand text-brand-on' : 'border border-line-control bg-surface text-ink-700 hover:border-line-controlHover'"
         :data-cy="`pain-score-${n - 1}`"
         @click="tap(n - 1)"

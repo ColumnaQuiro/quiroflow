@@ -47,13 +47,13 @@ function kindLabel(kind: NewsKind) {
       :disabled="!hydrated"
       :aria-expanded="open"
       :aria-label="count ? t(`What’s new, ${count} unread`, `Novedades, ${count} sin leer`) : t('What’s new', 'Novedades')"
-      class="flex h-7 items-center gap-1.5 rounded-ctl border px-2 text-[12.5px] font-semibold touch:h-11"
+      class="flex h-7 items-center gap-1.5 rounded-ctl border px-2 text-[12.5px] font-normal touch:h-11"
       :class="open || route.path === '/novedades' ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-500 hover:bg-surface-subtle'"
       @click="open = !open"
     >
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4h3l8 4V6l-8 4H4zM18.5 9.5a4 4 0 010 5" /></svg>
       <span class="hidden sm:inline">{{ t('What’s new', 'Novedades') }}</span>
-      <span v-if="count" data-cy="news-unread-count" class="flex h-[18px] min-w-[18px] items-center justify-center rounded-pill bg-brand px-1 font-mono text-[11px] font-semibold text-brand-on">{{ count }}</span>
+      <span v-if="count" data-cy="news-unread-count" class="flex h-[18px] min-w-[18px] items-center justify-center rounded-pill bg-brand px-1 tabular-nums text-[11px] font-normal text-brand-on">{{ count }}</span>
     </button>
 
     <section
@@ -78,12 +78,12 @@ function kindLabel(kind: NewsKind) {
           <span class="flex items-center gap-2">
             <UiPill :tone="KIND_TONE[e.kind]">{{ kindLabel(e.kind) }}</UiPill>
             <span class="text-[12px] text-ink-muted">{{ t(...NEWS_AREAS[e.area]) }}</span>
-            <span class="ml-auto font-mono text-[11px] text-ink-muted">{{ dayLabel(e.date) }}</span>
+            <span class="ml-auto tabular-nums text-[11px] text-ink-muted">{{ dayLabel(e.date) }}</span>
           </span>
-          <span class="text-[13px] text-ink-900" :class="unreadIds.has(e.id) && 'font-medium'">{{ t(...e.title) }}</span>
+          <span class="text-[13px] text-ink-900" :class="unreadIds.has(e.id) && 'font-normal'">{{ t(...e.title) }}</span>
         </span>
       </NuxtLink>
-      <NuxtLink to="/novedades" data-cy="news-see-all" class="flex h-11 items-center justify-center gap-1.5 text-[13px] font-semibold text-brand-text hover:bg-surface-subtle" @click="open = false">
+      <NuxtLink to="/novedades" data-cy="news-see-all" class="flex h-11 items-center justify-center gap-1.5 text-[13px] font-normal text-brand-text hover:bg-surface-subtle" @click="open = false">
         {{ t('See everything new', 'Ver todas las novedades') }}
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
       </NuxtLink>

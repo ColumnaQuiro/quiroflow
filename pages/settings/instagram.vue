@@ -146,12 +146,12 @@ async function disconnect() {
             <div class="flex flex-wrap items-start gap-4 px-[18px] pb-3.5 pt-4">
               <div class="min-w-[240px] flex-1">
                 <div class="flex flex-wrap items-center gap-2">
-                  <h2 id="h-ig" class="text-[16px] font-bold text-ink-900">{{ t('Instagram', 'Instagram') }}</h2>
+                  <h2 id="h-ig" class="text-[16px] font-semibold text-ink-900">{{ t('Instagram', 'Instagram') }}</h2>
                   <UiPill v-if="replying" tone="success" dot data-cy="instagram-status">{{ t('Receiving and replying', 'Recibe y responde') }}</UiPill>
                   <UiPill v-else-if="connected" tone="warning" dot data-cy="instagram-status">{{ t('Receiving only', 'Solo recibe') }}</UiPill>
                   <UiPill v-else tone="neutral" data-cy="instagram-status">{{ t('Not connected', 'Sin conectar') }}</UiPill>
                 </div>
-                <p v-if="connected" class="mt-1 text-[14px] font-semibold text-ink-900" data-cy="instagram-account">{{ handle }}</p>
+                <p v-if="connected" class="mt-1 text-[14px] font-normal text-ink-900" data-cy="instagram-account">{{ handle }}</p>
                 <p v-else class="mt-1 text-[13px] leading-snug text-ink-muted">
                   {{ t('Sign in with Meta and tick your Instagram professional account and the Facebook Page it is linked to.', 'Inicia sesión con Meta y marca tu cuenta profesional de Instagram y la página de Facebook a la que está vinculada.') }}
                 </p>
@@ -181,7 +181,7 @@ async function disconnect() {
               </div>
             </div>
 
-            <p v-if="connectError || status?.error" role="alert" class="border-t border-line-row px-[18px] py-2.5 text-[13px] font-semibold text-danger-text" data-cy="instagram-connect-error">
+            <p v-if="connectError || status?.error" role="alert" class="border-t border-line-row px-[18px] py-2.5 text-[13px] font-normal text-danger-text" data-cy="instagram-connect-error">
               {{ connectError || t(`Meta did not accept the stored token: ${status?.error}. Reconnect to fix it.`, `Meta no ha aceptado el token guardado: ${status?.error}. Vuelve a conectar para arreglarlo.`) }}
             </p>
 

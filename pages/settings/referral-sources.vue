@@ -114,7 +114,7 @@ const iconBtn = 'flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justif
 
           <section aria-labelledby="h-offered" class="overflow-hidden rounded-card border border-line bg-surface">
             <div class="flex items-baseline gap-3 px-[18px] pb-3 pt-4">
-              <h2 id="h-offered" class="flex-1 text-[16px] font-bold text-ink-900">{{ t(`Offered · ${active.length}`, `Disponibles · ${active.length}`) }}</h2>
+              <h2 id="h-offered" class="flex-1 text-[16px] font-semibold text-ink-900">{{ t(`Offered · ${active.length}`, `Disponibles · ${active.length}`) }}</h2>
               <span class="text-[13px] text-ink-muted">{{ t('Patients', 'Pacientes') }}</span>
             </div>
 
@@ -154,13 +154,13 @@ const iconBtn = 'flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justif
                 class="h-9 touch:h-11 min-w-0 flex-1 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
               />
               <UiBtn type="submit" data-cy="source-new-save" :disabled="saving || !name.trim()">{{ saving ? t('Adding…', 'Añadiendo…') : t('Add', 'Añadir') }}</UiBtn>
-              <p v-if="addError" class="w-full text-[12.5px] font-semibold text-danger-text">{{ addError }}</p>
+              <p v-if="addError" class="w-full text-[12.5px] font-normal text-danger-text">{{ addError }}</p>
             </form>
           </section>
 
           <section v-if="inactive.length > 0" aria-labelledby="h-retired" class="overflow-hidden rounded-card border border-line bg-surface" data-cy="sources-retired">
             <div class="px-[18px] pb-3 pt-4">
-              <h2 id="h-retired" class="text-[16px] font-bold text-ink-900">{{ t(`No longer offered · ${inactive.length}`, `Ya no disponibles · ${inactive.length}`) }}</h2>
+              <h2 id="h-retired" class="text-[16px] font-semibold text-ink-900">{{ t(`No longer offered · ${inactive.length}`, `Ya no disponibles · ${inactive.length}`) }}</h2>
               <p class="mt-1 text-[13px] text-ink-muted">{{ t('Hidden from the field, still on the patients who have it and still in reports.', 'Ocultas en el campo, pero siguen en los pacientes que las tienen y en los informes.') }}</p>
             </div>
             <div v-for="s in inactive" :key="s.id" data-cy="source-retired-row" class="flex min-h-[60px] items-center gap-4 border-t border-line-row py-2 pl-[18px] pr-3">

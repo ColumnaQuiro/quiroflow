@@ -189,30 +189,30 @@ function fmt(iso: string) {
       <ReportsModule :title="t('WhatsApp delivery status', 'Estado de entrega de WhatsApp')" :loading="messagesLoading" skeleton="list" :rows="3">
         <p v-if="messagesFailed" class="mt-2 rounded-ctl bg-danger-bg px-3 py-2.5 text-[13.5px] text-danger-text" role="alert">
           {{ t('Could not load the report.', 'No se ha podido cargar el informe.') }}
-          <button type="button" class="ml-1 font-semibold underline" @click="loadMessages">{{ t('Try again', 'Reintentar') }}</button>
+          <button type="button" class="ml-1 font-normal underline" @click="loadMessages">{{ t('Try again', 'Reintentar') }}</button>
         </p>
         <template v-else>
           <div class="mt-3 grid grid-cols-2 gap-2.5 md:grid-cols-4" data-cy="report-scheduled-reminders-status">
             <div class="rounded-ctl bg-surface-subtle p-3 text-center">
-              <p class="font-mono text-[23px] font-semibold text-ink-900">{{ byStatus.sent }}</p>
+              <p class="tabular-nums text-[23px] font-semibold text-ink-900">{{ byStatus.sent }}</p>
               <p class="text-[12px] text-ink-muted2">{{ t('Sent', 'Enviados') }}</p>
             </div>
             <div class="rounded-ctl bg-surface-subtle p-3 text-center">
-              <p class="font-mono text-[23px] font-semibold text-ink-900">{{ byStatus.delivered }}</p>
+              <p class="tabular-nums text-[23px] font-semibold text-ink-900">{{ byStatus.delivered }}</p>
               <p class="text-[12px] text-ink-muted2">{{ t('Delivered', 'Entregados') }}</p>
             </div>
             <div class="rounded-ctl bg-surface-subtle p-3 text-center">
-              <p class="font-mono text-[23px] font-semibold text-ink-900">{{ byStatus.read }}</p>
+              <p class="tabular-nums text-[23px] font-semibold text-ink-900">{{ byStatus.read }}</p>
               <p class="text-[12px] text-ink-muted2">{{ t('Read', 'Leídos') }}</p>
             </div>
             <div class="rounded-ctl p-3 text-center" :class="byStatus.failed > 0 ? 'bg-danger-bg' : 'bg-surface-subtle'">
-              <p class="font-mono text-[23px] font-semibold" :class="byStatus.failed > 0 ? 'text-danger-text' : 'text-ink-900'" data-cy="report-scheduled-reminders-failed-count">{{ byStatus.failed }}</p>
+              <p class="tabular-nums text-[23px] font-semibold" :class="byStatus.failed > 0 ? 'text-danger-text' : 'text-ink-900'" data-cy="report-scheduled-reminders-failed-count">{{ byStatus.failed }}</p>
               <p class="text-[12px]" :class="byStatus.failed > 0 ? 'text-danger-text' : 'text-ink-muted2'">{{ t('Failed', 'Fallidos') }}</p>
             </div>
           </div>
 
           <div v-if="failedMessages.length > 0" class="mt-4">
-            <p class="text-[11.5px] font-semibold uppercase tracking-[.05em] text-ink-muted">{{ t('Failed sends — bad number or no WhatsApp account', 'Envíos fallidos — número incorrecto o sin cuenta de WhatsApp') }}</p>
+            <p class="text-[11.5px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t('Failed sends — bad number or no WhatsApp account', 'Envíos fallidos — número incorrecto o sin cuenta de WhatsApp') }}</p>
             <ul class="mt-1" data-cy="report-scheduled-reminders-failed">
               <ReportRow
                 v-for="m in failedMessages.slice(0, shownFailed)"
@@ -239,11 +239,11 @@ function fmt(iso: string) {
       >
         <p v-if="confirmationsFailed" class="mt-2 rounded-ctl bg-danger-bg px-3 py-2.5 text-[13.5px] text-danger-text" role="alert">
           {{ t('Could not load the report.', 'No se ha podido cargar el informe.') }}
-          <button type="button" class="ml-1 font-semibold underline" @click="loadConfirmations">{{ t('Try again', 'Reintentar') }}</button>
+          <button type="button" class="ml-1 font-normal underline" @click="loadConfirmations">{{ t('Try again', 'Reintentar') }}</button>
         </p>
         <div v-else class="mt-2 flex flex-col gap-3">
           <section v-for="g in groups" :key="g.key" :data-cy="`report-scheduled-reminders-${g.key}`">
-            <p class="flex items-center gap-1.5 text-[11.5px] font-semibold uppercase tracking-[.05em]" :class="g.tone">
+            <p class="flex items-center gap-1.5 text-[11.5px] font-medium uppercase tracking-[.05em]" :class="g.tone">
               <span class="h-[7px] w-[7px] rounded-full" :class="g.dot" aria-hidden="true" />
               {{ g.label }}
             </p>

@@ -22,7 +22,7 @@ const DOT_CLASSES: Record<string, string> = {
 </script>
 
 <template>
-  <span class="inline-flex items-center gap-1.5 rounded-pill px-2 py-0.5 text-[11px] font-semibold" :class="TONE_CLASSES[tone]">
+  <span class="inline-flex items-center gap-1.5 rounded-pill px-2 py-0.5 text-[11px] font-normal" :class="TONE_CLASSES[tone]">
     <span v-if="dot" class="h-[6px] w-[6px] shrink-0 rounded-full" :class="DOT_CLASSES[tone]" />
     <slot />
   </span>

@@ -63,7 +63,7 @@ async function choose(value: 'light' | 'dark' | 'system') {
         type="button"
         :data-cy="`theme-option-${opt.value}`"
         class="flex w-full items-center justify-between px-3 py-1.5 text-left text-[13px]"
-        :class="preference === opt.value ? 'font-medium text-brand-text' : 'text-ink-500 hover:bg-surface-subtle'"
+        :class="preference === opt.value ? 'font-normal text-brand-text' : 'text-ink-500 hover:bg-surface-subtle'"
         @click="choose(opt.value)"
       >
         {{ opt.label }}

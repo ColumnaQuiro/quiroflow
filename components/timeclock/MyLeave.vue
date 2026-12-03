@@ -79,7 +79,7 @@ const dates = (a: Absence) => {
   return a.starts_on === a.ends_on ? `${f(a.starts_on)}${a.half_day ? t(' (half day)', ' (medio día)') : ''}` : `${f(a.starts_on)} – ${f(a.ends_on)}`
 }
 const statusPill = (s: string): { label: string; tone: 'success' | 'danger' | 'warning' } => (s === 'approved' ? { label: t('Approved', 'Aprobada'), tone: 'success' } : s === 'rejected' ? { label: t('Rejected', 'Rechazada'), tone: 'danger' } : { label: t('Pending', 'Pendiente'), tone: 'warning' })
-const label = 'text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted'
+const label = 'text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted'
 
 async function withdraw(a: Absence) {
   const { error: e } = await supabase.rpc('cancel_staff_absence', { p_absence_id: a.id })
@@ -131,7 +131,7 @@ const field = 'h-11 w-full rounded-ctl border border-line-control bg-surface px-
           <UiSkeleton class="mt-1.5 h-3 w-32 rounded-ctlSm" />
         </template>
         <template v-else>
-          <p class="mt-1 text-[20px] font-semibold text-ink-900" data-cy="my-leave-left"><span class="font-mono">{{ left }}</span> {{ t('days', 'días') }}</p>
+          <p class="mt-1 text-[20px] font-semibold text-ink-900" data-cy="my-leave-left"><span class="tabular-nums">{{ left }}</span> {{ t('days', 'días') }}</p>
           <p class="text-[12px] text-ink-muted">{{ t(`left of ${allowance} this year`, `quedan de ${allowance} este año`) }}<template v-if="carried">{{ t(` (${carried} from last year)`, ` (${carried} del año pasado)`) }}</template></p>
         </template>
       </div>
@@ -145,7 +145,7 @@ const field = 'h-11 w-full rounded-ctl border border-line-control bg-surface px-
         <UiSkeleton v-else-if="!loaded" class="h-3.5 w-28 rounded-ctlSm" />
         <span v-else-if="shiftOn(d) === null" class="text-[12.5px] text-ink-faint">{{ t('No shift set', 'Sin turno') }}</span>
         <span v-else-if="!shiftOn(d)!.length" class="text-[12.5px] text-ink-faint">{{ t('Off', 'Libre') }}</span>
-        <span v-else class="text-right font-mono text-[12.5px] text-ink-muted">{{ formatShift(shiftOn(d)!) }}</span>
+        <span v-else class="text-right tabular-nums text-[12.5px] text-ink-muted">{{ formatShift(shiftOn(d)!) }}</span>
       </div>
     </div>
 
@@ -166,7 +166,7 @@ const field = 'h-11 w-full rounded-ctl border border-line-control bg-surface px-
     <form v-else class="flex flex-col gap-2.5 rounded-card border border-line bg-surface p-4" data-cy="my-leave-form" @submit.prevent="ask">
       <p :class="label">{{ t('Type', 'Tipo') }}</p>
       <div class="grid grid-cols-2 gap-1.5">
-        <button v-for="k in ABSENCE_KINDS" :key="k" type="button" class="h-10 rounded-ctl border text-[13.5px] font-semibold" :class="form.kind === k ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-500'" :aria-pressed="form.kind === k" :data-cy="`my-leave-kind-${k}`" @click="form.kind = k">{{ absenceKindLabel(k, t) }}</button>
+        <button v-for="k in ABSENCE_KINDS" :key="k" type="button" class="h-10 rounded-ctl border text-[13.5px] font-normal" :class="form.kind === k ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-500'" :aria-pressed="form.kind === k" :data-cy="`my-leave-kind-${k}`" @click="form.kind = k">{{ absenceKindLabel(k, t) }}</button>
       </div>
       <label class="flex flex-col gap-1 text-[12.5px] text-ink-muted">{{ t('From', 'Desde') }}<input v-model="form.from" type="date" :class="field" data-cy="my-leave-from" /></label>
       <label class="flex flex-col gap-1 text-[12.5px] text-ink-muted">{{ t('To', 'Hasta') }}<input v-model="form.to" type="date" :min="form.from" :class="field" data-cy="my-leave-to" /></label>

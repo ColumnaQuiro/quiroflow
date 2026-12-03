@@ -89,7 +89,7 @@ const full = (iso: string) => new Date(iso).toLocaleString(t('en-GB', 'es-ES'), 
         type="button"
         role="tab"
         :aria-selected="filter === f.key"
-        class="h-7 rounded-pill border px-2.5 text-[12px] font-medium outline-none focus-visible:shadow-focus touch:h-10 touch:px-3.5"
+        class="h-7 rounded-ctl border px-2.5 text-[12px] font-normal outline-none focus-visible:shadow-focus touch:h-10 touch:px-3.5"
         :class="filter === f.key ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control text-ink-muted hover:bg-surface-subtle'"
         :data-cy="`timeline-filter-${f.key}`"
         @click="filter = f.key"
@@ -113,7 +113,7 @@ const full = (iso: string) => new Date(iso).toLocaleString(t('en-GB', 'es-ES'), 
         </span>
         <div class="min-w-0 flex-1">
           <p class="flex flex-wrap items-center gap-1.5 text-[11px]">
-            <span class="rounded-pill px-1.5 py-px font-semibold" :class="CATEGORY[e.category].tone">{{ CATEGORY[e.category].label() }}</span>
+            <span class="rounded-pill px-1.5 py-px font-normal" :class="CATEGORY[e.category].tone">{{ CATEGORY[e.category].label() }}</span>
             <span v-if="e.channel" class="rounded-pill border border-line px-1.5 py-px text-ink-muted">{{ e.channel }}</span>
             <time class="ml-auto shrink-0 text-ink-faint" :datetime="e.at" :title="full(e.at)">{{ when(e.at) }}</time>
           </p>
@@ -125,7 +125,7 @@ const full = (iso: string) => new Date(iso).toLocaleString(t('en-GB', 'es-ES'), 
           <button
             v-if="isLong(e)"
             type="button"
-            class="mt-0.5 text-[12px] font-medium text-brand-text hover:underline"
+            class="mt-0.5 text-[12px] font-normal text-brand-text hover:underline"
             :aria-expanded="opened.has(e.key)"
             data-cy="timeline-note-toggle"
             @click="toggle(e.key)"
@@ -136,7 +136,7 @@ const full = (iso: string) => new Date(iso).toLocaleString(t('en-GB', 'es-ES'), 
         </div>
       </li>
     </ol>
-    <button v-if="!loading && filtered.length > shown" type="button" class="mt-3 text-[12.5px] font-medium text-brand-text hover:underline" data-cy="timeline-more" @click="shown += 15">
+    <button v-if="!loading && filtered.length > shown" type="button" class="mt-3 text-[12.5px] font-normal text-brand-text hover:underline" data-cy="timeline-more" @click="shown += 15">
       {{ t(`Show more (${filtered.length - shown})`, `Ver más (${filtered.length - shown})`) }}
     </button>
   </section>

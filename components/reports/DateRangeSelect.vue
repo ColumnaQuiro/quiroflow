@@ -77,17 +77,17 @@ onUnmounted(() => document.removeEventListener('click', onClickOutside))
         :key="p.label"
         type="button"
         class="block w-full rounded-ctlSm px-2 py-1.5 text-left text-[13px] hover:bg-surface-subtle touch:py-2.5"
-        :class="matchedPresetLabel === presetLabel(p) ? 'font-medium text-brand-text' : 'text-ink-600'"
+        :class="matchedPresetLabel === presetLabel(p) ? 'font-normal text-brand-text' : 'text-ink-600'"
         @click="selectPreset(p)"
       >
         {{ presetLabel(p) }}
       </button>
       <div class="mt-1 border-t border-line-divider pt-2">
-        <p class="px-2 text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint2">{{ t('Custom range', 'Rango personalizado') }}</p>
+        <p class="px-2 text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint2">{{ t('Custom range', 'Rango personalizado') }}</p>
         <div class="mt-1 flex items-center gap-1.5 px-2">
-          <input v-model="customFrom" type="date" :max="customTo" class="h-8 min-w-0 flex-1 rounded-ctlSm border border-line-control bg-surface px-1.5 font-mono text-[12px] text-ink-600 touch:h-11" />
+          <input v-model="customFrom" type="date" :max="customTo" class="h-8 min-w-0 flex-1 rounded-ctlSm border border-line-control bg-surface px-1.5 tabular-nums text-[12px] text-ink-600 touch:h-11" />
           <span class="shrink-0 text-ink-faint2">–</span>
-          <input v-model="customTo" type="date" :min="customFrom" class="h-8 min-w-0 flex-1 rounded-ctlSm border border-line-control bg-surface px-1.5 font-mono text-[12px] text-ink-600 touch:h-11" />
+          <input v-model="customTo" type="date" :min="customFrom" class="h-8 min-w-0 flex-1 rounded-ctlSm border border-line-control bg-surface px-1.5 tabular-nums text-[12px] text-ink-600 touch:h-11" />
         </div>
         <UiBtn variant="primary" size="sm" class="mt-2 w-full" :disabled="!customFrom || !customTo || customFrom > customTo" @click="applyCustom">
           {{ t('Apply', 'Aplicar') }}

@@ -158,14 +158,14 @@ async function start() {
       </template>
       <template v-else>
         <div v-if="pending.length" class="flex flex-col gap-1.5">
-          <p class="text-[11px] font-semibold uppercase tracking-[.05em] text-ink-muted">{{ t('Waiting for them', 'Pendientes') }}</p>
+          <p class="text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t('Waiting for them', 'Pendientes') }}</p>
           <label v-for="d in pending" :key="d.id" class="flex min-h-11 cursor-pointer items-center gap-3 rounded-card border border-line-control px-3.5" data-cy="reception-pending">
             <input type="checkbox" class="h-5 w-5 accent-brand" :checked="chosenDocs.has(d.id)" @change="toggle(chosenDocs, d.id)" />
             <span class="text-[14px] text-ink-900">{{ d.title }}</span>
           </label>
         </div>
         <div v-if="templates.length" class="flex flex-col gap-1.5">
-          <p class="text-[11px] font-semibold uppercase tracking-[.05em] text-ink-muted">{{ t('Add a form', 'Añadir un formulario') }}</p>
+          <p class="text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t('Add a form', 'Añadir un formulario') }}</p>
           <label v-for="tp in templates" :key="tp.id" class="flex min-h-11 cursor-pointer items-center gap-3 rounded-card border border-line-control px-3.5" data-cy="reception-template">
             <input type="checkbox" class="h-5 w-5 accent-brand" :checked="chosenTemplates.has(tp.id)" @change="toggle(chosenTemplates, tp.id)" />
             <span class="text-[14px] text-ink-900">{{ tp.title }}</span>

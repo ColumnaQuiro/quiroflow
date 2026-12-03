@@ -411,11 +411,11 @@ const facts = computed(() => {
                 <svg v-else width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z" /><path v-if="status.tone !== 'neutral'" d="M9 12l2 2 4-4" /></svg>
               </span>
               <div class="flex min-w-[240px] flex-1 flex-col gap-1">
-                <h2 id="h-status" class="text-[18px] font-[640] tracking-tightTitle text-ink-900">{{ status.title }}</h2>
+                <h2 id="h-status" class="text-[18px] font-semibold tracking-tightTitle text-ink-900">{{ status.title }}</h2>
                 <p v-if="notSendingBecause" data-cy="verifactu-not-sending" class="text-[14px] text-warning-text">{{ t('Nothing is being sent yet:', 'Todavía no se envía nada:') }} {{ notSendingBecause }}.</p>
                 <p v-else class="text-[14px] text-ink-500">{{ status.detail }}</p>
               </div>
-              <a href="#activity" class="inline-flex h-9 touch:h-11 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] font-medium text-ink-500 hover:border-line-controlHover">{{ t('See activity', 'Ver actividad') }}</a>
+              <a href="#activity" class="inline-flex h-9 touch:h-11 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] font-normal text-ink-500 hover:border-line-controlHover">{{ t('See activity', 'Ver actividad') }}</a>
             </section>
 
             <!-- The set-up, as four facts. -->
@@ -433,7 +433,7 @@ const facts = computed(() => {
                     <svg v-if="f.ok" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7" /></svg>
                     <svg v-else width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 7v6M12 17h.01" /></svg>
                   </span>
-                  <span class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted">{{ f.label }}</span>
+                  <span class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ f.label }}</span>
                 </span>
                 <strong class="break-words text-[14px] text-ink-900">{{ f.value }}</strong>
                 <span v-if="f.sub" class="break-words text-[12.5px] text-ink-muted">{{ f.sub }}</span>
@@ -443,7 +443,7 @@ const facts = computed(() => {
             <!-- Sending ------------------------------------------------------------>
             <section id="sending" aria-labelledby="h-send" class="scroll-mt-4 overflow-hidden rounded-card border border-line bg-surface">
               <div class="px-[18px] pb-3 pt-4">
-                <h2 id="h-send" class="text-[16px] font-bold text-ink-900">{{ t('Sending to the AEAT', 'Envío a la AEAT') }}</h2>
+                <h2 id="h-send" class="text-[16px] font-semibold text-ink-900">{{ t('Sending to the AEAT', 'Envío a la AEAT') }}</h2>
               </div>
               <fieldset class="grid grid-cols-1 gap-2.5 px-[18px] pb-4 md:grid-cols-3" :disabled="settings.locked">
                 <legend class="sr-only">{{ t('Sending mode', 'Modo de envío') }}</legend>
@@ -489,7 +489,7 @@ const facts = computed(() => {
             <section v-if="settings.platform" id="sender" aria-labelledby="h-who" class="scroll-mt-4 overflow-hidden rounded-card border border-line bg-surface" data-cy="verifactu-sender">
               <div class="flex items-start gap-3 px-[18px] pb-3 pt-4">
                 <div class="flex-1">
-                  <h2 id="h-who" class="text-[16px] font-bold text-ink-900">{{ t('Who sends', 'Quién envía') }}</h2>
+                  <h2 id="h-who" class="text-[16px] font-semibold text-ink-900">{{ t('Who sends', 'Quién envía') }}</h2>
                   <p class="mt-1 text-[13px] text-ink-muted">{{ t('Records always name your company as the issuer. This only decides whose certificate sends them to the AEAT.', 'Los registros siempre identifican a tu empresa como emisora. Esto solo decide con qué certificado se envían a la AEAT.') }}</p>
                 </div>
                 <template v-if="settings.sender !== 'own_certificate'">
@@ -521,12 +521,12 @@ const facts = computed(() => {
 
                 <!-- Route A: the steps at the AEAT, with QuiroFlow's details filled in. -->
                 <div v-if="settings.sender === 'apoderamiento' && sender === 'apoderamiento'" class="rounded-ctl bg-surface-subtle px-3.5 py-3 text-[13px] text-ink-700" data-cy="verifactu-apoderamiento-steps">
-                  <p class="font-semibold text-ink-900">{{ t('What to do at the AEAT', 'Qué hacer en la AEAT') }}</p>
+                  <p class="font-normal text-ink-900">{{ t('What to do at the AEAT', 'Qué hacer en la AEAT') }}</p>
                   <ol class="mt-1.5 list-decimal space-y-1 pl-5">
                     <li>{{ t('Your company’s legal representative, with their certificate, opens the AEAT online office → Registro de Apoderamientos → “Apoderamiento para un trámite concreto”.', 'El representante legal de tu empresa, con su certificado, entra en la sede electrónica de la AEAT → Registro de Apoderamientos → «Apoderamiento para un trámite concreto».') }}</li>
                     <li>
                       {{ t('Authorised party (apoderado):', 'Apoderado:') }}
-                      <span class="font-semibold" data-cy="verifactu-platform-identity">{{ [settings.platform.legalName, settings.platform.nif].filter(Boolean).join(' · ') }}</span>
+                      <span class="font-normal" data-cy="verifactu-platform-identity">{{ [settings.platform.legalName, settings.platform.nif].filter(Boolean).join(' · ') }}</span>
                     </li>
                     <li>{{ t('Procedure: IZ860 — “Remisión y consulta de registros de facturación por servicio web” (listed under IVA). Not IZ862 or IZ863: they look alike and the AEAT refuses the records.', 'Trámite: IZ860 — «Remisión y consulta de registros de facturación por servicio web» (en IVA). No IZ862 ni IZ863: se parecen y la AEAT rechaza los registros.') }}</li>
                     <li>{{ t('QuiroFlow then accepts it at the AEAT and confirms it here. Records start going as soon as it does.', 'Después QuiroFlow lo acepta en la AEAT y lo confirma aquí. Los registros empiezan a enviarse en ese momento.') }}</li>
@@ -535,18 +535,18 @@ const facts = computed(() => {
 
                 <!-- Route B: the signed document. -->
                 <div v-if="settings.sender === 'colaboracion_social' && sender === 'colaboracion_social'" class="rounded-ctl bg-surface-subtle px-3.5 py-3 text-[13px] text-ink-700" data-cy="verifactu-colaboracion-steps">
-                  <p class="font-semibold text-ink-900">{{ t('The representation document', 'El documento de representación') }}</p>
+                  <p class="font-normal text-ink-900">{{ t('The representation document', 'El documento de representación') }}</p>
                   <p class="mt-1">
                     {{ t('Fill in the model representation document of the', 'Rellena el modelo de documento de representación de la') }}
-                    <a href="https://www.boe.es/buscar/doc.php?id=BOE-A-2024-27600" target="_blank" rel="noopener" class="font-medium text-brand-text hover:text-brand-hover">Resolución de 18 de diciembre de 2024 (BOE-A-2024-27600)</a>
-                    {{ t('naming', 'a favor de') }} <span class="font-semibold">{{ [settings.platform.legalName, settings.platform.nif].filter(Boolean).join(' · ') }}</span>{{ t(', have your legal representative sign it — by hand with a copy of their ID, or with a qualified electronic signature — and upload the PDF.', ', haz que lo firme tu representante legal —a mano con copia de su DNI, o con firma electrónica cualificada— y sube el PDF.') }}
+                    <a href="https://www.boe.es/buscar/doc.php?id=BOE-A-2024-27600" target="_blank" rel="noopener" class="font-normal text-brand-text hover:text-brand-hover">Resolución de 18 de diciembre de 2024 (BOE-A-2024-27600)</a>
+                    {{ t('naming', 'a favor de') }} <span class="font-normal">{{ [settings.platform.legalName, settings.platform.nif].filter(Boolean).join(' · ') }}</span>{{ t(', have your legal representative sign it — by hand with a copy of their ID, or with a qualified electronic signature — and upload the PDF.', ', haz que lo firme tu representante legal —a mano con copia de su DNI, o con firma electrónica cualificada— y sube el PDF.') }}
                   </p>
                   <p v-if="settings.delegation?.signedDocumentUploadedAt" class="mt-2 flex items-center gap-1.5 text-ink-500" data-cy="verifactu-signed-document">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" class="text-success-text" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg>
                     {{ settings.delegation.signedDocumentName }} · {{ formatDateTime(settings.delegation.signedDocumentUploadedAt) }}
                   </p>
                   <form class="mt-2 flex flex-wrap items-center gap-2" @submit.prevent="uploadSignedDocument">
-                    <input ref="docInput" type="file" accept="application/pdf,.pdf" data-cy="verifactu-signed-document-file" class="max-w-full text-[12.5px] text-ink-muted file:mr-3 file:h-9 file:cursor-pointer file:rounded-ctl file:border file:border-solid file:border-line-control file:bg-surface file:px-3.5 file:text-[13px] file:font-medium file:text-ink-500 hover:file:border-line-controlHover touch:file:h-11" @change="docFile = ($event.target as HTMLInputElement).files?.[0] ?? null" />
+                    <input ref="docInput" type="file" accept="application/pdf,.pdf" data-cy="verifactu-signed-document-file" class="max-w-full text-[12.5px] text-ink-muted file:mr-3 file:h-9 file:cursor-pointer file:rounded-ctl file:border file:border-solid file:border-line-control file:bg-surface file:px-3.5 file:text-[13px] file:font-normal file:text-ink-500 hover:file:border-line-controlHover touch:file:h-11" @change="docFile = ($event.target as HTMLInputElement).files?.[0] ?? null" />
                     <UiBtn type="submit" data-cy="verifactu-signed-document-upload" :disabled="!docFile || uploadingDoc">
                       {{ uploadingDoc ? t('Uploading…', 'Subiendo…') : settings.delegation?.signedDocumentUploadedAt ? t('Replace document', 'Sustituir documento') : t('Upload signed document', 'Subir documento firmado') }}
                     </UiBtn>
@@ -568,7 +568,7 @@ const facts = computed(() => {
             </p>
             <section v-else id="certificate" aria-labelledby="h-cert" class="scroll-mt-4 overflow-hidden rounded-card border border-line bg-surface" data-cy="verifactu-certificate">
               <div class="flex items-center gap-2.5 px-[18px] pb-3 pt-4">
-                <h2 id="h-cert" class="flex-1 text-[16px] font-bold text-ink-900">{{ t('Certificate', 'Certificado') }}</h2>
+                <h2 id="h-cert" class="flex-1 text-[16px] font-semibold text-ink-900">{{ t('Certificate', 'Certificado') }}</h2>
                 <UiPill v-if="settings.certificate?.checks?.valid" tone="success" dot data-cy="verifactu-cert-status">{{ t('Valid', 'Válido') }}</UiPill>
                 <UiPill v-else-if="settings.certificate" tone="warning" dot data-cy="verifactu-cert-status">{{ t('Needs attention', 'Requiere atención') }}</UiPill>
               </div>
@@ -633,7 +633,7 @@ const facts = computed(() => {
                 </li>
               </ul>
 
-              <div v-if="settings.certificate && (daysLeft !== null && daysLeft <= 30 || !settings.certificate.hasPassphrase)" class="mx-[18px] mt-3 flex flex-col gap-1 rounded-ctl bg-warning-bg px-3.5 py-2.5 text-[13px] font-medium text-warning-text">
+              <div v-if="settings.certificate && (daysLeft !== null && daysLeft <= 30 || !settings.certificate.hasPassphrase)" class="mx-[18px] mt-3 flex flex-col gap-1 rounded-ctl bg-warning-bg px-3.5 py-2.5 text-[13px] font-normal text-warning-text">
                 <span v-if="daysLeft !== null && daysLeft <= 30">{{ daysLeft <= 0 ? t('Expired. Upload the renewed one.', 'Caducado. Sube el renovado.') : t(`Expires in ${daysLeft} days. Upload the renewed one before then.`, `Caduca en ${daysLeft} días. Sube el renovado antes.`) }}</span>
                 <span v-if="!settings.certificate.hasPassphrase">{{ t('Its password is not stored here yet. Upload the certificate again with its password.', 'Su contraseña aún no está guardada aquí. Vuelve a subir el certificado con su contraseña.') }}</span>
               </div>
@@ -643,23 +643,23 @@ const facts = computed(() => {
               </p>
 
               <details class="mt-4 border-t border-line" :open="!settings.certificate">
-                <summary class="flex min-h-[48px] cursor-pointer list-none items-center gap-2 px-[18px] text-[13.5px] font-semibold text-ink-500 hover:bg-surface-subtle">
+                <summary class="flex min-h-[48px] cursor-pointer list-none items-center gap-2 px-[18px] text-[13.5px] font-normal text-ink-500 hover:bg-surface-subtle">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
                   {{ settings.certificate ? t('Replace the certificate', 'Sustituir el certificado') : t('Upload a certificate', 'Subir un certificado') }}
                 </summary>
                 <form class="grid grid-cols-[minmax(0,1fr)] gap-3 px-[18px] pb-4 sm:grid-cols-2" @submit.prevent="uploadCertificate">
-                  <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+                  <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
                     {{ t('Type', 'Tipo') }}
                     <select v-model="certType" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-2 text-[14px] font-normal text-ink-900">
                       <option value="representative">{{ t('Representative (FNMT “AC Representación”)', 'Representante (FNMT “AC Representación”)') }}</option>
                       <option value="seal">{{ t('Company seal', 'Sello de empresa') }}</option>
                     </select>
                   </label>
-                  <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+                  <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
                     {{ t('File (.p12 or .pfx)', 'Archivo (.p12 o .pfx)') }}
-                    <input ref="fileInput" type="file" accept=".p12,.pfx,application/x-pkcs12" data-cy="verifactu-cert-file" class="max-w-full text-[12.5px] font-normal text-ink-muted file:mr-3 file:h-9 file:cursor-pointer file:rounded-ctl file:border file:border-solid file:border-line-control file:bg-surface file:px-3.5 file:text-[13px] file:font-medium file:text-ink-500 hover:file:border-line-controlHover touch:file:h-11" @change="onFile" />
+                    <input ref="fileInput" type="file" accept=".p12,.pfx,application/x-pkcs12" data-cy="verifactu-cert-file" class="max-w-full text-[12.5px] font-normal text-ink-muted file:mr-3 file:h-9 file:cursor-pointer file:rounded-ctl file:border file:border-solid file:border-line-control file:bg-surface file:px-3.5 file:text-[13px] file:font-normal file:text-ink-500 hover:file:border-line-controlHover touch:file:h-11" @change="onFile" />
                   </label>
-                  <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700 sm:col-span-2">
+                  <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700 sm:col-span-2">
                     {{ t('Certificate password', 'Contraseña del certificado') }}
                     <input v-model="certPassword" type="password" autocomplete="off" data-cy="verifactu-cert-password" class="h-9 touch:h-11 max-w-[320px] rounded-ctl border border-line-control bg-surface px-3 text-[14px] font-normal" />
                     <span class="text-[12px] font-normal text-ink-muted">{{ t('Checked against the file before it is stored, then kept encrypted. It is never shown again.', 'Se comprueba con el archivo antes de guardarlo y se conserva cifrada. No se vuelve a mostrar.') }}</span>
@@ -676,7 +676,7 @@ const facts = computed(() => {
             <!-- Activity --------------------------------------------------------------->
             <section id="activity" aria-labelledby="h-act" class="scroll-mt-4 overflow-hidden rounded-card border border-line bg-surface" data-cy="verifactu-activity">
               <div class="px-[18px] pb-3 pt-4">
-                <h2 id="h-act" class="text-[16px] font-bold text-ink-900">{{ t('Activity', 'Actividad') }}</h2>
+                <h2 id="h-act" class="text-[16px] font-semibold text-ink-900">{{ t('Activity', 'Actividad') }}</h2>
               </div>
               <dl class="grid grid-cols-2 gap-2.5 px-[18px] pb-3.5 sm:grid-cols-4">
                 <div v-for="stat in [
@@ -686,12 +686,12 @@ const facts = computed(() => {
                   { label: t('Real records', 'Registros reales'), value: settings.activity.productionRecords, bad: false },
                 ]" :key="stat.label" class="flex flex-col gap-1 rounded-ctl border border-line-row bg-surface-subtle px-3.5 py-3">
                   <dt class="text-[12.5px] text-ink-muted">{{ stat.label }}</dt>
-                  <dd class="font-mono text-[23px] font-semibold" :class="stat.bad ? 'text-danger-text' : 'text-ink-900'">{{ stat.value }}</dd>
+                  <dd class="tabular-nums text-[23px] font-semibold" :class="stat.bad ? 'text-danger-text' : 'text-ink-900'">{{ stat.value }}</dd>
                 </div>
               </dl>
               <p v-if="settings.activity.last" class="border-t border-line-row px-[18px] py-3 text-[13px] text-ink-500">
                 {{ t('Last answer from the AEAT:', 'Última respuesta de la AEAT:') }}
-                <span data-cy="verifactu-last-answer" class="font-semibold" :class="settings.activity.last.kind.startsWith('accepted') ? 'text-success-text' : 'text-ink-700'">{{ lastAnswerLabel }}</span>
+                <span data-cy="verifactu-last-answer" class="font-normal" :class="settings.activity.last.kind.startsWith('accepted') ? 'text-success-text' : 'text-ink-700'">{{ lastAnswerLabel }}</span>
                 · {{ formatDateTime(settings.activity.last.sentAt) }}
                 <span v-if="settings.activity.last.kind !== 'accepted' && (settings.activity.last.errorCode || settings.activity.last.errorMessage)">
                   · {{ [settings.activity.last.errorCode, settings.activity.last.errorMessage].filter(Boolean).join(' ') }}
@@ -710,8 +710,8 @@ const facts = computed(() => {
             <!-- QuiroFlow's own account: the clinics it sends for ------------------------->
             <section v-if="settings.isPlatform" aria-labelledby="h-plat" class="overflow-hidden rounded-card border-[1.5px] border-dashed border-line-controlHover" data-cy="verifactu-delegations">
               <div class="px-[18px] pb-3 pt-4">
-                <span class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted">{{ t('Only QuiroFlow sees this', 'Solo lo ve QuiroFlow') }}</span>
-                <h2 id="h-plat" class="mt-1 text-[16px] font-bold text-ink-900">{{ t(`Clinics QuiroFlow sends for · ${delegations.length}`, `Clínicas por las que envía QuiroFlow · ${delegations.length}`) }}</h2>
+                <span class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Only QuiroFlow sees this', 'Solo lo ve QuiroFlow') }}</span>
+                <h2 id="h-plat" class="mt-1 text-[16px] font-semibold text-ink-900">{{ t(`Clinics QuiroFlow sends for · ${delegations.length}`, `Clínicas por las que envía QuiroFlow · ${delegations.length}`) }}</h2>
                 <p class="mt-1 text-[13px] text-ink-muted">
                   {{ t('Confirm a clinic once its IZ860 has been accepted in the AEAT’s office, or its signed document has been checked. Its records then go with this account’s certificate.', 'Confirma una clínica cuando su IZ860 se haya aceptado en la sede de la AEAT, o se haya revisado su documento firmado. Sus registros se envían entonces con el certificado de esta cuenta.') }}
                 </p>
@@ -748,7 +748,7 @@ const facts = computed(() => {
     >
       <div class="space-y-2 text-[14px] leading-snug text-ink-700" data-cy="verifactu-go-live-dialog">
         <p>{{ t('From midnight that day (Madrid), every factura is sent to the AEAT’s real service.', 'Desde la medianoche de ese día (Madrid), cada factura se envía al servicio real de la AEAT.') }}</p>
-        <p class="font-semibold text-ink-900">{{ t('Once the first one has gone, the date cannot change and VeriFactu cannot be switched off.', 'Una vez enviada la primera, la fecha no se puede cambiar y VeriFactu no se puede desactivar.') }}</p>
+        <p class="font-normal text-ink-900">{{ t('Once the first one has gone, the date cannot change and VeriFactu cannot be switched off.', 'Una vez enviada la primera, la fecha no se puede cambiar y VeriFactu no se puede desactivar.') }}</p>
         <p>{{ freeText }}</p>
       </div>
     </UiConfirmDialog>

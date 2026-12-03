@@ -32,7 +32,7 @@ function printSign() {
     <main class="mx-auto flex max-w-[190mm] flex-col items-center gap-8 px-4 pb-10 text-center print:px-0 print:pb-0" data-cy="check-in-sign">
       <header class="flex flex-col gap-2">
         <p class="text-[18px] font-semibold text-[#4F46E5]">{{ store.accountName }}</p>
-        <h1 class="text-[44px] font-bold leading-tight tracking-tightTitle">{{ t("Just arrived?", '¿Acabas de llegar?') }}</h1>
+        <h1 class="text-[44px] font-semibold leading-tight tracking-tightTitle">{{ t("Just arrived?", '¿Acabas de llegar?') }}</h1>
         <p class="text-[20px] text-[#3A3F52]">{{ t('Scan the code and tap "I\'m here". Take a seat, we\'ll call you.', 'Escanea el código y toca «Ya estoy aquí». Toma asiento, te llamamos.') }}</p>
       </header>
       <img v-if="qr" :src="qr" :alt="t('QR code to check in', 'Código QR para registrar tu llegada')" class="h-[95mm] w-[95mm]" data-cy="check-in-sign-qr" :data-url="url" />

@@ -137,7 +137,7 @@ async function anonymize() {
 
 const day = (iso: string) => new Date(iso).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short', year: 'numeric' })
 const yearsAgo = (iso: string) => Math.floor((Date.now() - Date.parse(iso)) / (365.25 * 86400_000))
-const th = 'px-3 py-2 text-left text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted'
+const th = 'px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted'
 const td = 'border-t border-line-row px-3 py-2.5 text-[13.5px] text-ink-900'
 
 // Modal dialogs on this screen: focus stays inside while open, Escape closes,
@@ -155,23 +155,23 @@ useFocusTrap(keepPanel, () => (keeping.value = null), () => !!keeping.value)
         <SettingsNav />
         <div class="flex min-w-0 max-w-[920px] flex-1 flex-col gap-4" data-cy="privacy" :data-ready="loading ? undefined : 'true'">
           <section class="flex flex-col gap-2.5 rounded-card border border-line bg-surface p-[18px]">
-            <h2 class="text-[16px] font-bold text-ink-900">{{ t('How long records are kept', 'Plazo de conservación') }}</h2>
+            <h2 class="text-[16px] font-semibold text-ink-900">{{ t('How long records are kept', 'Plazo de conservación') }}</h2>
             <div class="flex flex-wrap items-center gap-2">
               <label for="retention-years" class="text-[13.5px] text-ink-700">{{ t('Years since the last visit, note, file or payment', 'Años desde la última visita, nota, archivo o pago') }}</label>
-              <input id="retention-years" v-model="years" type="number" min="5" max="50" class="h-9 w-[80px] rounded-ctl border border-line-control bg-surface px-2.5 font-mono text-[14px] text-ink-900" data-cy="retention-years" />
+              <input id="retention-years" v-model="years" type="number" min="5" max="50" class="h-9 w-[80px] rounded-ctl border border-line-control bg-surface px-2.5 tabular-nums text-[14px] text-ink-900" data-cy="retention-years" />
               <UiBtn size="sm" :disabled="savingYears || Number(years) === savedYears" data-cy="retention-years-save" @click="saveYears">{{ t('Save', 'Guardar') }}</UiBtn>
             </div>
             <p class="text-[12.5px] text-ink-muted">{{ t('Spanish law (Ley 41/2002) asks for at least 5 years from discharge; some regions ask for more. Check yours.', 'La ley estatal (41/2002) pide al menos 5 años desde el alta; algunas comunidades piden más. Consulta la tuya.') }}</p>
             <p class="text-[12.5px] text-ink-muted">
               {{ t('Where the data is kept, how it is protected and which providers process it:', 'Dónde se guardan los datos, cómo se protegen y qué proveedores los tratan:') }}
-              <NuxtLink to="/legal/security" target="_blank" class="font-medium text-brand-text hover:text-brand-hover" data-cy="privacy-security-link">{{ t('Security & data protection', 'Seguridad y protección de datos') }}</NuxtLink>
+              <NuxtLink to="/legal/security" target="_blank" class="font-normal text-brand-text hover:text-brand-hover" data-cy="privacy-security-link">{{ t('Security & data protection', 'Seguridad y protección de datos') }}</NuxtLink>
             </p>
           </section>
 
           <section class="overflow-hidden rounded-card border border-line bg-surface" data-cy="retention-due">
             <div class="flex flex-wrap items-baseline gap-3 px-[18px] pb-2 pt-4">
-              <h2 class="flex-1 text-[16px] font-bold text-ink-900">{{ t(`Records past their period · ${due.length}`, `Historias fuera de plazo · ${due.length}`) }}</h2>
-              <button v-if="due.length" type="button" class="text-[12.5px] font-semibold text-brand-text" @click="toggleAll">{{ allSelected ? t('Select none', 'Ninguna') : t('Select all', 'Seleccionar todas') }}</button>
+              <h2 class="flex-1 text-[16px] font-semibold text-ink-900">{{ t(`Records past their period · ${due.length}`, `Historias fuera de plazo · ${due.length}`) }}</h2>
+              <button v-if="due.length" type="button" class="text-[12.5px] font-normal text-brand-text" @click="toggleAll">{{ allSelected ? t('Select none', 'Ninguna') : t('Select all', 'Seleccionar todas') }}</button>
             </div>
             <div v-if="loading" class="divide-y divide-line-row border-t border-line-row" aria-hidden="true">
               <div v-for="i in 2" :key="i" class="flex items-center gap-3 px-[18px] py-3.5"><UiSkeleton class="h-4 w-48 rounded-ctlSm" /><UiSkeleton class="ml-auto h-4 w-20 rounded-ctlSm" /></div>
@@ -183,7 +183,7 @@ useFocusTrap(keepPanel, () => (keeping.value = null), () => !!keeping.value)
                 <tbody>
                   <tr v-for="r in due" :key="r.patient_id" data-cy="retention-row" :data-id="r.patient_id">
                     <td :class="td"><input v-model="selected" type="checkbox" :value="r.patient_id" :aria-label="`${r.first_name} ${r.last_name}`" data-cy="retention-select" /></td>
-                    <td :class="td"><NuxtLink :to="`/patients/${r.patient_id}`" class="font-semibold hover:underline">{{ r.first_name }} {{ r.last_name }}</NuxtLink></td>
+                    <td :class="td"><NuxtLink :to="`/patients/${r.patient_id}`" class="font-normal hover:underline">{{ r.first_name }} {{ r.last_name }}</NuxtLink></td>
                     <td :class="td">{{ day(r.last_activity) }} <span class="text-ink-muted">· {{ t(`${yearsAgo(r.last_activity)} years`, `${yearsAgo(r.last_activity)} años`) }}</span></td>
                     <td :class="td" class="text-ink-muted">{{ t(`${r.notes} notes · ${r.files} files`, `${r.notes} notas · ${r.files} archivos`) }}</td>
                     <td :class="td" class="text-ink-muted">{{ t(`${r.facturas}, kept`, `${r.facturas}, se conservan`) }}</td>
@@ -195,23 +195,23 @@ useFocusTrap(keepPanel, () => (keeping.value = null), () => !!keeping.value)
             <div v-if="selected.length" class="flex flex-wrap items-center gap-2 border-t border-line-row bg-surface-subtle px-[18px] py-3">
               <span class="flex-1 text-[13px] text-ink-muted">{{ t(`${selected.length} selected`, `${selected.length} elegidas`) }}</span>
               <UiBtn size="sm" data-cy="retention-keep" @click="keeping = [...selected]">{{ t(`Keep ${selected.length}`, `Conservar ${selected.length}`) }}</UiBtn>
-              <button type="button" class="h-8 rounded-ctl bg-danger-text px-3 text-[12.5px] font-semibold text-danger-on hover:opacity-90 touch:h-10" data-cy="retention-anonymize" @click="anonymizing = true">{{ t(`Anonymise ${selected.length}`, `Anonimizar ${selected.length}`) }}</button>
+              <button type="button" class="h-8 rounded-ctl bg-danger-text px-3 text-[12.5px] font-normal text-danger-on hover:opacity-90 touch:h-10" data-cy="retention-anonymize" @click="anonymizing = true">{{ t(`Anonymise ${selected.length}`, `Anonimizar ${selected.length}`) }}</button>
             </div>
           </section>
 
           <section v-if="kept.length" class="rounded-card border border-line bg-surface px-[18px] py-3" data-cy="retention-kept">
-            <h2 class="text-[14.5px] font-bold text-ink-900">{{ t('Being kept', 'Se conservan') }}</h2>
+            <h2 class="text-[14.5px] font-semibold text-ink-900">{{ t('Being kept', 'Se conservan') }}</h2>
             <div v-for="r in kept" :key="r.patient_id" class="flex flex-wrap items-center gap-2 border-b border-line-divider py-2 text-[13.5px] last:border-b-0" data-cy="retention-kept-row">
-              <span class="font-semibold">{{ r.first_name }} {{ r.last_name }}</span>
+              <span class="font-normal">{{ r.first_name }} {{ r.last_name }}</span>
               <UiPill>{{ t(`until ${day(r.kept_until!)}`, `hasta ${day(r.kept_until!)}`) }}</UiPill>
               <span class="flex-1 text-ink-muted">{{ r.kept_reason }}</span>
-              <button type="button" class="text-[12.5px] font-semibold text-ink-muted" @click="unkeep(r.patient_id)">{{ t('Stop keeping', 'Dejar de conservar') }}</button>
+              <button type="button" class="text-[12.5px] font-normal text-ink-muted" @click="unkeep(r.patient_id)">{{ t('Stop keeping', 'Dejar de conservar') }}</button>
             </div>
           </section>
 
           <section class="overflow-hidden rounded-card border border-line bg-surface" data-cy="consents-expiring">
             <div class="px-[18px] pb-2 pt-4">
-              <h2 class="text-[16px] font-bold text-ink-900">{{ t('Consents about to expire', 'Consentimientos que caducan') }}</h2>
+              <h2 class="text-[16px] font-semibold text-ink-900">{{ t('Consents about to expire', 'Consentimientos que caducan') }}</h2>
               <p class="text-[12.5px] text-ink-muted">{{ t('Within 30 days, by the validity set on each template in Settings › Docs.', 'En los próximos 30 días, según la validez de cada plantilla en Ajustes › Documentos.') }}</p>
             </div>
             <div v-if="loading" class="divide-y divide-line-row border-t border-line-row" aria-hidden="true">
@@ -219,10 +219,10 @@ useFocusTrap(keepPanel, () => (keeping.value = null), () => !!keeping.value)
             </div>
             <p v-else-if="!expiring.length" class="px-[18px] pb-4 text-[13.5px] text-ink-muted">{{ t('None.', 'Ninguno.') }}</p>
             <div v-for="e in expiring" :key="e.docId" class="flex flex-wrap items-center gap-3 border-t border-line-row px-[18px] py-2.5 text-[13.5px]" data-cy="consent-expiring">
-              <span class="font-semibold">{{ e.name }}</span>
+              <span class="font-normal">{{ e.name }}</span>
               <span class="flex-1 text-ink-700">{{ e.title }} · {{ t(`signed ${day(e.signedAt)}`, `firmado ${day(e.signedAt)}`) }}</span>
               <UiPill :tone="e.expiresAt < new Date().toISOString() ? 'danger' : 'warning'">{{ e.expiresAt < new Date().toISOString() ? t(`expired ${day(e.expiresAt)}`, `caducó ${day(e.expiresAt)}`) : t(`expires ${day(e.expiresAt)}`, `caduca ${day(e.expiresAt)}`) }}</UiPill>
-              <NuxtLink :to="`/patients/${e.patientId}?tab=docs`" class="text-[12.5px] font-semibold text-brand-text">{{ t('Renew', 'Renovar') }}</NuxtLink>
+              <NuxtLink :to="`/patients/${e.patientId}?tab=docs`" class="text-[12.5px] font-normal text-brand-text">{{ t('Renew', 'Renovar') }}</NuxtLink>
             </div>
           </section>
         </div>
@@ -231,14 +231,14 @@ useFocusTrap(keepPanel, () => (keeping.value = null), () => !!keeping.value)
 
     <div v-if="keeping" class="fixed inset-0 z-30 flex items-center justify-center bg-scrim/40 p-4">
       <form ref="keepPanel" role="dialog" aria-modal="true" :aria-labelledby="keepTitleId" class="flex w-full max-w-[440px] flex-col gap-3 rounded-card bg-surface p-5 shadow-popover" data-cy="retention-keep-form" @submit.prevent="keep">
-        <h2 :id="keepTitleId" class="text-[17px] font-bold text-ink-900">{{ t(`Keep ${keeping.length} more`, `Conservar ${keeping.length} más tiempo`) }}</h2>
-        <label class="flex flex-col gap-1 text-[13px] font-semibold text-ink-700">
+        <h2 :id="keepTitleId" class="text-[17px] font-semibold text-ink-900">{{ t(`Keep ${keeping.length} more`, `Conservar ${keeping.length} más tiempo`) }}</h2>
+        <label class="flex flex-col gap-1 text-[13px] font-normal text-ink-700">
           {{ t('For', 'Durante') }}
           <select v-model.number="keepYears" class="h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] font-normal">
             <option v-for="n in [1, 2, 3, 5, 10]" :key="n" :value="n">{{ t(`${n} years`, `${n} años`) }}</option>
           </select>
         </label>
-        <label class="flex flex-col gap-1 text-[13px] font-semibold text-ink-700">
+        <label class="flex flex-col gap-1 text-[13px] font-normal text-ink-700">
           {{ t('Why', 'Motivo') }}
           <input v-model="keepReason" type="text" :placeholder="t('e.g. treatment likely to resume', 'p. ej. tratamiento previsible')" class="h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] font-normal" data-cy="retention-keep-reason" />
         </label>

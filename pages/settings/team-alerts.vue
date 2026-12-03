@@ -128,11 +128,11 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
               class="overflow-hidden rounded-card border border-line bg-surface"
             >
               <div class="px-[18px] pb-2 pt-4">
-                <h2 :id="`h-${s.kind}`" class="text-[16px] font-bold text-ink-900">{{ s.title }}</h2>
+                <h2 :id="`h-${s.kind}`" class="text-[16px] font-semibold text-ink-900">{{ s.title }}</h2>
                 <p class="mt-1 text-[13px] leading-snug text-ink-muted">{{ s.sub }}</p>
               </div>
               <div class="flex flex-wrap items-center gap-4 border-t border-line-row px-[18px] py-3">
-                <label :for="`${s.kind}-notify-email`" class="min-w-[220px] flex-1 text-[14.5px] font-bold text-ink-900">{{ t('By email', 'Por correo') }}</label>
+                <label :for="`${s.kind}-notify-email`" class="min-w-[220px] flex-1 text-[14.5px] font-semibold text-ink-900">{{ t('By email', 'Por correo') }}</label>
                 <input
                   :id="`${s.kind}-notify-email`"
                   v-model="form[s.kind].email"
@@ -144,10 +144,10 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
               </div>
               <div class="flex flex-wrap items-center gap-4 border-t border-line-row px-[18px] py-3">
                 <div class="flex min-w-[220px] flex-1 flex-col gap-0.5">
-                  <label :for="`${s.kind}-notify-whatsapp`" class="text-[14.5px] font-bold text-ink-900">{{ t('By WhatsApp', 'Por WhatsApp') }}</label>
+                  <label :for="`${s.kind}-notify-whatsapp`" class="text-[14.5px] font-semibold text-ink-900">{{ t('By WhatsApp', 'Por WhatsApp') }}</label>
                   <span class="text-[13px] leading-snug text-ink-500">
                     {{ t(`In +34… format. When that number has not written to the clinic in 24 h, WhatsApp only delivers ${s.template}, set in`, `En formato +34… Si ese número no ha escrito a la clínica en 24 h, WhatsApp solo entrega ${s.template}, configurada en`) }}
-                    <NuxtLink to="/settings/whatsapp" class="font-semibold text-brand-text hover:underline">WhatsApp</NuxtLink>.
+                    <NuxtLink to="/settings/whatsapp" class="font-normal text-brand-text hover:underline">WhatsApp</NuxtLink>.
                   </span>
                 </div>
                 <input

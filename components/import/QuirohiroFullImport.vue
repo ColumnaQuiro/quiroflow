@@ -60,18 +60,18 @@ async function go(dryRun: boolean) {
 
     <template v-else-if="!running">
       <fieldset class="space-y-2" data-cy="qh-who">
-        <legend class="text-sm font-medium text-ink-700">{{ t('Who comes in', 'A quién se importa') }}</legend>
+        <legend class="text-sm font-normal text-ink-700">{{ t('Who comes in', 'A quién se importa') }}</legend>
         <label class="flex items-start gap-2 text-[13px] text-ink-700">
           <input v-model="who" type="radio" value="patients" class="mt-0.5" data-cy="qh-who-patients" />
           <span>
-            <strong class="font-medium text-ink-900">{{ t('Only patients', 'Solo pacientes') }}</strong>
+            <strong class="font-normal text-ink-900">{{ t('Only patients', 'Solo pacientes') }}</strong>
             · {{ t('contacts marked as patients in QuiroHiro, with an appointment, or with something in their clinical record. Leads from ads and WhatsApp stay out.', 'los contactos marcados como pacientes en QuiroHiro, con alguna cita o con algo en su ficha clínica. Los leads de anuncios y WhatsApp se quedan fuera.') }}
           </span>
         </label>
         <label class="flex items-start gap-2 text-[13px] text-ink-700">
           <input v-model="who" type="radio" value="everyone" class="mt-0.5" data-cy="qh-who-everyone" />
           <span>
-            <strong class="font-medium text-ink-900">{{ t('Everyone', 'Todos') }}</strong>
+            <strong class="font-normal text-ink-900">{{ t('Everyone', 'Todos') }}</strong>
             · {{ t('every contact, leads included, as patients here.', 'todos los contactos, leads incluidos, como pacientes aquí.') }}
           </span>
         </label>
@@ -81,10 +81,10 @@ async function go(dryRun: boolean) {
         <span>{{ t('QuiroHiro is still sending reminders: do not send them from QuiroFlow for the upcoming visits imported now.', 'QuiroHiro aún envía los recordatorios: no enviarlos desde QuiroFlow para las próximas visitas que se importan ahora.') }}</span>
       </label>
       <div class="flex flex-wrap gap-2">
-        <button type="button" class="rounded-md border border-line-control bg-surface px-4 py-2 text-sm font-medium text-ink-700 hover:bg-surface-subtle disabled:opacity-50" :disabled="starting" data-cy="qh-full-preview" @click="confirming = 'preview'">
+        <button type="button" class="rounded-md border border-line-control bg-surface px-4 py-2 text-sm font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-50" :disabled="starting" data-cy="qh-full-preview" @click="confirming = 'preview'">
           {{ t('Preview (writes nothing)', 'Vista previa (no escribe nada)') }}
         </button>
-        <button type="button" class="rounded-md bg-brand px-4 py-2 text-sm font-medium text-brand-on hover:bg-brand-hover disabled:opacity-50" :disabled="starting" data-cy="qh-full-start" @click="confirming = 'import'">
+        <button type="button" class="rounded-md bg-brand px-4 py-2 text-sm font-normal text-brand-on hover:bg-brand-hover disabled:opacity-50" :disabled="starting" data-cy="qh-full-start" @click="confirming = 'import'">
           {{ imported ? t('Import everything again (sync)', 'Volver a importar todo (sincronizar)') : t('Import everything', 'Importar todo') }}
         </button>
       </div>

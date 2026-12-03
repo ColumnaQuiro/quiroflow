@@ -56,9 +56,9 @@ function confirm() {
       class="max-h-full w-full max-w-[520px] overflow-y-auto rounded-card border border-line bg-surface shadow-popover"
     >
       <div class="flex flex-col gap-3 px-6 pb-2 pt-6">
-        <h2 :id="titleId" class="break-words text-[18px] font-bold" :class="tone === 'danger' ? 'text-danger-text' : 'text-ink-900'">{{ title }}</h2>
+        <h2 :id="titleId" class="break-words text-[18px] font-semibold" :class="tone === 'danger' ? 'text-danger-text' : 'text-ink-900'">{{ title }}</h2>
         <slot />
-        <label v-if="confirmWord" class="mt-1 flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+        <label v-if="confirmWord" class="mt-1 flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
           {{ t(`Type ${confirmWord} to confirm`, `Escribe ${confirmWord} para confirmar`) }}
           <input
             v-model="typed"
@@ -75,7 +75,7 @@ function confirm() {
           ref="cancelBtn"
           type="button"
           data-cy="confirm-dialog-cancel"
-          class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-4 text-[14px] font-semibold text-ink-700 hover:bg-surface-subtle"
+          class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-4 text-[14px] font-normal text-ink-700 hover:bg-surface-subtle"
           @click="emit('cancel')"
         >
           {{ cancelLabel }}
@@ -84,7 +84,7 @@ function confirm() {
           type="button"
           data-cy="confirm-dialog-confirm"
           :disabled="locked || busy"
-          class="h-9 touch:h-11 rounded-ctl px-4 text-[14px] font-bold disabled:cursor-not-allowed disabled:bg-chip-bg disabled:text-ink-faint"
+          class="h-9 touch:h-11 rounded-ctl px-4 text-[14px] font-semibold disabled:cursor-not-allowed disabled:bg-chip-bg disabled:text-ink-faint"
           :class="tone === 'danger' ? 'bg-danger-text text-surface' : 'bg-ink-900 text-surface'"
           @click="confirm"
         >

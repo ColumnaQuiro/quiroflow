@@ -102,7 +102,7 @@ const field = 'mt-1 w-full rounded-ctl border border-line-control bg-surface px-
   <div class="fixed inset-0 z-50 flex items-center justify-center bg-scrim/30 p-4" @click.self="emit('close')">
     <div class="max-h-full w-full max-w-lg overflow-y-auto rounded-card border border-line bg-surface p-6 shadow-popover" ref="dialogPanel" role="dialog" aria-modal="true" aria-labelledby="new-class-title" data-cy="new-class">
       <div class="flex items-center justify-between">
-        <h2 id="new-class-title" class="text-[16px] font-[640] text-ink-900">{{ t('New class', 'Nueva clase') }}</h2>
+        <h2 id="new-class-title" class="text-[16px] font-semibold text-ink-900">{{ t('New class', 'Nueva clase') }}</h2>
         <button type="button" :aria-label="t('Close', 'Cerrar')" class="flex items-center justify-center rounded-ctlSm -m-2 p-2 text-ink-faint hover:text-ink-600" @click="emit('close')"><UiCloseIcon /></button>
       </div>
       <p v-if="loaded && !types.length" class="mt-3 text-[13px] text-ink-muted" data-cy="new-class-no-types">
@@ -110,26 +110,26 @@ const field = 'mt-1 w-full rounded-ctl border border-line-control bg-surface px-
       </p>
       <template v-else>
         <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <label class="text-[12.5px] font-medium text-ink-600 sm:col-span-2">{{ t('Class', 'Clase') }}
+          <label class="text-[12.5px] font-normal text-ink-600 sm:col-span-2">{{ t('Class', 'Clase') }}
             <select v-model="typeId" :class="field" data-cy="new-class-type">
               <option v-for="x in types" :key="x.id" :value="x.id">{{ x.name }} · {{ x.duration_minutes }} min</option>
             </select>
           </label>
-          <label class="text-[12.5px] font-medium text-ink-600">{{ t('Given by', 'La da') }}
+          <label class="text-[12.5px] font-normal text-ink-600">{{ t('Given by', 'La da') }}
             <select v-model="practitionerId" :class="field" data-cy="new-class-practitioner">
               <option v-for="p in practitioners" :key="p.id" :value="p.id">{{ p.full_name }}</option>
             </select>
           </label>
-          <label class="text-[12.5px] font-medium text-ink-600">{{ t('Room', 'Sala') }}
+          <label class="text-[12.5px] font-normal text-ink-600">{{ t('Room', 'Sala') }}
             <select v-model="roomId" :class="field" data-cy="new-class-room">
               <option value="">{{ t('None', 'Ninguna') }}</option>
               <option v-for="r in rooms" :key="r.id" :value="r.id">{{ r.name }}</option>
             </select>
           </label>
-          <label class="text-[12.5px] font-medium text-ink-600">{{ t('First day', 'Primer día') }}<input v-model="date" type="date" :class="field" data-cy="new-class-date" /></label>
-          <label class="text-[12.5px] font-medium text-ink-600">{{ t('Time', 'Hora') }}<input v-model="time" type="time" :class="field" data-cy="new-class-time" /></label>
-          <label class="text-[12.5px] font-medium text-ink-600">{{ t('Weeks (same day and time)', 'Semanas (mismo día y hora)') }}<input v-model.number="weeks" type="number" min="1" max="52" :class="field" data-cy="new-class-weeks" /></label>
-          <label class="text-[12.5px] font-medium text-ink-600">{{ t('Places', 'Plazas') }}<input v-model.number="capacity" type="number" min="1" max="200" :class="field" data-cy="new-class-capacity" /></label>
+          <label class="text-[12.5px] font-normal text-ink-600">{{ t('First day', 'Primer día') }}<input v-model="date" type="date" :class="field" data-cy="new-class-date" /></label>
+          <label class="text-[12.5px] font-normal text-ink-600">{{ t('Time', 'Hora') }}<input v-model="time" type="time" :class="field" data-cy="new-class-time" /></label>
+          <label class="text-[12.5px] font-normal text-ink-600">{{ t('Weeks (same day and time)', 'Semanas (mismo día y hora)') }}<input v-model.number="weeks" type="number" min="1" max="52" :class="field" data-cy="new-class-weeks" /></label>
+          <label class="text-[12.5px] font-normal text-ink-600">{{ t('Places', 'Plazas') }}<input v-model.number="capacity" type="number" min="1" max="200" :class="field" data-cy="new-class-capacity" /></label>
         </div>
         <p v-if="starts.length > 1" class="mt-3 text-[12.5px] text-ink-muted">
           {{ t(`${starts.length} classes, every week until`, `${starts.length} clases, cada semana hasta el`) }}

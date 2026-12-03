@@ -28,5 +28,5 @@ watch(() => props.practitionerId, load)
 
 <template>
   <UiSkeleton v-if="loading" class="h-[23px] w-16 rounded-ctlSm" />
-  <p v-else class="font-mono text-[23px] font-semibold leading-none text-ink-900">{{ total }}</p>
+  <p v-else class="tabular-nums text-[23px] font-semibold leading-none text-ink-900">{{ total }}</p>
 </template>

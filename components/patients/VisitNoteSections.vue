@@ -73,14 +73,14 @@ watch(() => props.body, () => nextTick(measure))
 <template>
   <div v-if="templated.length" ref="root" data-cy="note-templated">
     <section v-for="(section, si) in templatedShown" :key="si" class="border-b border-line-divider py-3 last:border-b-0" data-cy="note-template-section">
-      <h4 v-if="section.title" class="mb-2 text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint">{{ section.title }}</h4>
+      <h4 v-if="section.title" class="mb-2 text-[11px] font-semibold uppercase tracking-[.07em] text-ink-faint">{{ section.title }}</h4>
       <dl class="grid grid-cols-1 gap-x-4 gap-y-1.5 sm:grid-cols-[minmax(7.5rem,13rem)_minmax(0,1fr)]">
         <template v-for="row in section.rows" :key="row.id">
           <dt class="text-[12.5px] text-ink-muted">{{ row.label }}</dt>
           <dd class="whitespace-pre-wrap break-words text-[13.5px] leading-relaxed text-ink-700 max-sm:mb-1.5" data-cy="note-template-answer">
             <img v-if="row.image" :src="row.image" :alt="row.label" class="max-h-56 max-w-full rounded-ctl border border-line bg-surface" />
             <template v-else>{{ row.text }}</template>
-            <span v-if="row.origin === 'patient'" class="ml-1.5 whitespace-nowrap text-[11.5px] font-semibold text-warning-text" data-cy="note-template-from-patient">· {{ t('said by the patient', 'dicho por el paciente') }}</span>
+            <span v-if="row.origin === 'patient'" class="ml-1.5 whitespace-nowrap text-[11.5px] font-normal text-warning-text" data-cy="note-template-from-patient">· {{ t('said by the patient', 'dicho por el paciente') }}</span>
           </dd>
         </template>
       </dl>
@@ -88,7 +88,7 @@ watch(() => props.body, () => nextTick(measure))
     <button
       v-if="collapsible && templatedAnswers > FOLDED_ANSWERS"
       type="button"
-      class="-mx-1 mt-0.5 inline-flex h-8 items-center gap-1 rounded-ctlSm px-1 text-[12.5px] font-semibold text-brand-text hover:underline touch:h-10"
+      class="-mx-1 mt-0.5 inline-flex h-8 items-center gap-1 rounded-ctlSm px-1 text-[12.5px] font-normal text-brand-text hover:underline touch:h-10"
       :aria-expanded="expanded"
       data-cy="note-expand"
       @click="expanded = !expanded"
@@ -119,7 +119,7 @@ watch(() => props.body, () => nextTick(measure))
     <button
       v-if="collapsible && (overflowing || expanded)"
       type="button"
-      class="-mx-1 mt-0.5 inline-flex h-8 items-center gap-1 rounded-ctlSm px-1 text-[12.5px] font-semibold text-brand-text hover:underline touch:h-10"
+      class="-mx-1 mt-0.5 inline-flex h-8 items-center gap-1 rounded-ctlSm px-1 text-[12.5px] font-normal text-brand-text hover:underline touch:h-10"
       :aria-expanded="expanded"
       data-cy="note-expand"
       @click="expanded = !expanded"

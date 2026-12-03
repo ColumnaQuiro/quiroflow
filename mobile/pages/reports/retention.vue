@@ -178,7 +178,7 @@ const practitionerName = (id: string | null) => practitioners.value.find((p) => 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short', year: 'numeric' }) : '–')
 const planDone = (p: PlanAlert) => (p.total_visits === null ? t(`${p.completed_in_plan} · no end`, `${p.completed_in_plan} · sin fin`) : `${p.completed_in_plan} / ${p.total_visits}`)
 const figureLabel = 'text-[11px] font-medium uppercase tracking-wide text-ink-muted'
-const figureValue = 'font-mono text-[14px] font-semibold tabular-nums text-ink-900'
+const figureValue = 'tabular-nums text-[14px] font-normal text-ink-900'
 </script>
 
 <template>
@@ -191,24 +191,24 @@ const figureValue = 'font-mono text-[14px] font-semibold tabular-nums text-ink-9
     <div class="flex flex-col gap-3" data-cy="retention" :data-ready="loading ? undefined : 'true'">
       <p v-if="failed" class="rounded-card border border-danger-border bg-danger-bg px-3.5 py-3 text-[13.5px] text-danger-text" role="alert" data-cy="retention-failed">
         {{ t('Could not load the report.', 'No se ha podido cargar el informe.') }}
-        <button type="button" class="ml-1 min-h-[44px] font-semibold underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
+        <button type="button" class="ml-1 min-h-[44px] font-normal underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
       </p>
 
       <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
         <ReportsStat :label="t('New patients', 'Pacientes nuevos')" :loading="loading">
-          <p class="mt-1.5 font-mono text-[23px] font-semibold text-ink-900" data-cy="retention-new">{{ totals.newPatients }}</p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="retention-new">{{ totals.newPatients }}</p>
           <p class="text-[12px] text-ink-muted">{{ t('first visit in the period', 'primera visita en el periodo') }}</p>
         </ReportsStat>
         <ReportsStat :label="t('Came back', 'Volvieron')" :loading="loading">
-          <p class="mt-1.5 font-mono text-[23px] font-semibold text-ink-900" data-cy="retention-came-back">{{ show(totals.cameBack) }}</p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="retention-came-back">{{ show(totals.cameBack) }}</p>
           <p class="text-[12px] text-ink-muted">{{ t('had a second visit', 'tuvieron una segunda visita') }}</p>
         </ReportsStat>
         <ReportsStat :label="t('Still coming at 3 months', 'Siguen a los 3 meses')" :loading="loading">
-          <p class="mt-1.5 font-mono text-[23px] font-semibold text-ink-900" data-cy="retention-90">{{ show(totals.at90) }}</p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="retention-90">{{ show(totals.at90) }}</p>
           <p class="text-[12px] text-ink-muted">{{ t('a visit 90 days or more after the first', 'una visita 90 días o más tras la primera') }}</p>
         </ReportsStat>
         <ReportsStat :label="t('Left with the next one booked', 'Salieron con la siguiente reservada')" :loading="loading">
-          <p class="mt-1.5 font-mono text-[23px] font-semibold text-ink-900" data-cy="retention-rebooked">{{ show(totals.rebooked) }}</p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="retention-rebooked">{{ show(totals.rebooked) }}</p>
           <p class="text-[12px] text-ink-muted">{{ t('of visits in the period', 'de las visitas del periodo') }}</p>
         </ReportsStat>
       </div>
@@ -222,7 +222,7 @@ const figureValue = 'font-mono text-[14px] font-semibold tabular-nums text-ink-9
         :rows="1"
       >
         <p class="mt-2 text-[13.5px] text-ink-700" data-cy="retention-win-back">
-          <span class="font-mono text-[18px] font-semibold text-ink-900">{{ winBack.booked }}</span>
+          <span class="tabular-nums text-[18px] font-semibold text-ink-900">{{ winBack.booked }}</span>
           {{ t(`of ${winBack.contacted} contacted booked`, `de ${winBack.contacted} contactados reservaron`) }}
           <template v-if="winBack.contacted"> ({{ show(retentionPct(winBack.booked, winBack.contacted)) }})</template>
           <span v-if="winBack.waiting" class="block text-[12.5px] text-ink-muted">{{ t(`${winBack.waiting} contacted under 30 days ago, still to tell`, `${winBack.waiting} contactados hace menos de 30 días, aún por ver`) }}</span>
@@ -249,7 +249,7 @@ const figureValue = 'font-mono text-[14px] font-semibold tabular-nums text-ink-9
             />
           </ul>
           <template v-if="!practitionerFilter && stopCounts.byPractitioner.length > 1">
-            <p class="mt-3 text-[11.5px] font-semibold uppercase tracking-[.05em] text-ink-muted">{{ t('By practitioner', 'Por profesional') }}</p>
+            <p class="mt-3 text-[11.5px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t('By practitioner', 'Por profesional') }}</p>
             <ul data-cy="retention-stops-by-practitioner">
               <ReportRow
                 v-for="p in stopCounts.byPractitioner"
@@ -273,7 +273,7 @@ const figureValue = 'font-mono text-[14px] font-semibold tabular-nums text-ink-9
       >
         <p v-if="visiblePlans.length" class="mt-2 text-[12.5px] text-ink-muted" data-cy="retention-plans-summary">
           {{ t(`${visiblePlans.length} plans overdue, ${longGone} of them by more than 30 days.`, `${visiblePlans.length} planes atrasados, ${longGone} de ellos más de 30 días.`) }}
-          <NuxtLink v-if="can('recalls_access')" to="/plan-alerts" class="inline-flex min-h-[44px] items-center font-semibold text-brand-text" data-cy="retention-plans-alerts">{{ t('Message them in Plans behind schedule', 'Escríbeles desde Planes con retraso') }}</NuxtLink>
+          <NuxtLink v-if="can('recalls_access')" to="/plan-alerts" class="inline-flex min-h-[44px] items-center font-normal text-brand-text" data-cy="retention-plans-alerts">{{ t('Message them in Plans behind schedule', 'Escríbeles desde Planes con retraso') }}</NuxtLink>
         </p>
         <p v-else class="py-3 text-[13.5px] text-ink-faint" data-cy="retention-plans-empty">{{ t('No plan is behind schedule.', 'Ningún plan va atrasado.') }}</p>
         <ul v-if="visiblePlans.length" class="mt-1" data-cy="retention-plans">
@@ -289,7 +289,7 @@ const figureValue = 'font-mono text-[14px] font-semibold tabular-nums text-ink-9
             data-cy="retention-plan-row"
           />
         </ul>
-        <button v-if="visiblePlans.length > planLimit" type="button" class="mt-1 h-11 w-full rounded-ctl border border-line-control text-[13.5px] font-semibold text-ink-700" data-cy="retention-plans-more" @click="planLimit += 50">
+        <button v-if="visiblePlans.length > planLimit" type="button" class="mt-1 h-11 w-full rounded-ctl border border-line-control text-[13.5px] font-normal text-ink-700" data-cy="retention-plans-more" @click="planLimit += 50">
           {{ t(`Show more (${visiblePlans.length - planLimit})`, `Ver más (${visiblePlans.length - planLimit})`) }}
         </button>
       </ReportsModule>
@@ -303,8 +303,8 @@ const figureValue = 'font-mono text-[14px] font-semibold tabular-nums text-ink-9
           <ul v-else class="mt-1" data-cy="retention-cohorts">
             <li v-for="c in cohorts" :key="c.month" class="border-b border-line-divider py-2.5 last:border-b-0" data-cy="retention-cohort-row" :data-month="c.month">
               <div class="flex items-baseline justify-between gap-3">
-                <span class="text-[14.5px] font-medium text-ink-900">{{ monthLabel(c.month) }}</span>
-                <span class="text-[12.5px] text-ink-muted"><span class="font-mono font-semibold text-ink-900">{{ c.patients }}</span> {{ t('new', 'nuevos') }}</span>
+                <span class="text-[14.5px] font-normal text-ink-900">{{ monthLabel(c.month) }}</span>
+                <span class="text-[12.5px] text-ink-muted"><span class="tabular-nums font-normal text-ink-900">{{ c.patients }}</span> {{ t('new', 'nuevos') }}</span>
               </div>
               <dl class="mt-1.5 grid grid-cols-3 gap-2">
                 <div>

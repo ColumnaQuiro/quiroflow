@@ -3938,11 +3938,11 @@ function showNowLineOn(day: Date) {
          right one and nothing jumps on load. -->
     <header class="relative flex shrink-0 flex-col border-b border-line bg-surface px-3 py-2 md:hidden" data-cy="calendar-phone-header">
       <div class="flex items-center gap-1.5">
-        <p class="min-w-0 flex-1 truncate pl-1 text-[16px] font-[640] tracking-tightTitle text-ink-900">{{ rangeLabel }}</p>
+        <p class="min-w-0 flex-1 truncate pl-1 text-[16px] font-semibold tracking-tightTitle text-ink-900">{{ rangeLabel }}</p>
         <button
           v-if="!isTodayShown"
           type="button"
-          class="h-9 shrink-0 rounded-ctlSm border border-line-control px-3 text-[13px] font-medium text-ink-600"
+          class="h-9 shrink-0 rounded-ctlSm border border-line-control px-3 text-[13px] font-normal text-ink-600"
           @click="goToday"
         >
           {{ t('Today', 'Hoy') }}
@@ -3965,22 +3965,22 @@ function showNowLineOn(day: Date) {
         </button>
       </div>
       <div v-if="bookingFor || bookAgain || readOnly" class="mt-2 flex">
-        <span v-if="bookingFor && !readOnly" class="inline-flex h-8 max-w-full items-center gap-1.5 rounded-pill bg-brand-tint pl-3 pr-1.5 text-[12.5px] font-semibold text-brand-text">
+        <span v-if="bookingFor && !readOnly" class="inline-flex h-8 max-w-full items-center gap-1.5 rounded-ctl bg-brand-tint pl-3 pr-1.5 text-[12.5px] font-normal text-brand-text">
           <span class="truncate">{{ t(`Booking for ${bookingFor.name} · pick a time`, `Reservando para ${bookingFor.name} · elige una hora`) }}</span>
           <button type="button" class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-pill hover:bg-surface relative touch:after:absolute touch:after:-inset-3 touch:after:content-['']" :aria-label="t('Stop booking for this patient', 'Dejar de reservar para este paciente')" @click="stopBookingFor"><UiCloseIcon /></button>
         </span>
-        <span v-else-if="bookAgain && !readOnly" class="inline-flex h-8 max-w-full items-center gap-1.5 rounded-pill bg-success-bg pl-3 pr-1.5 text-[12.5px] font-semibold text-success-text">
+        <span v-else-if="bookAgain && !readOnly" class="inline-flex h-8 max-w-full items-center gap-1.5 rounded-ctl bg-success-bg pl-3 pr-1.5 text-[12.5px] font-normal text-success-text">
           <span class="truncate">{{ t(`Booked for ${bookAgain.name}`, `Reservada para ${bookAgain.name}`) }}</span>
           <button type="button" class="shrink-0 rounded-pill px-2 py-0.5 text-brand-text underline-offset-2 hover:underline" @click="startBookAgain">{{ t('Book another', 'Reservar otra') }}</button>
           <button type="button" class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-pill hover:bg-surface relative touch:after:absolute touch:after:-inset-3 touch:after:content-['']" :aria-label="t('Dismiss', 'Descartar')" @click="bookAgain = null"><UiCloseIcon /></button>
         </span>
-        <span v-else-if="readOnly" class="inline-flex h-7 items-center rounded-pill bg-chip-bg px-3 text-[12.5px] font-semibold text-chip-text">{{ t('Read-only', 'Solo lectura') }}</span>
+        <span v-else-if="readOnly" class="inline-flex h-7 items-center rounded-ctl bg-chip-bg px-3 text-[12.5px] font-normal text-chip-text">{{ t('Read-only', 'Solo lectura') }}</span>
       </div>
 
       <template v-if="phoneMenuOpen">
         <div class="fixed inset-0 z-30" @click="phoneMenuOpen = false" />
         <div class="absolute right-3 top-[calc(100%-4px)] z-40 w-60 overflow-hidden rounded-card border border-line bg-surface py-1 shadow-popover" role="menu" data-cy="calendar-phone-menu">
-          <p class="px-3.5 pb-1 pt-2 text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint">{{ t('View', 'Vista') }}</p>
+          <p class="px-3.5 pb-1 pt-2 text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('View', 'Vista') }}</p>
           <button
             v-for="v in ([['day', t('Day', 'Día')], ['workweek', t('Work week', 'Semana laboral')], ['week', t('Week', 'Semana')], ['month', t('Month', 'Mes')]] as const)"
             :key="v[0]"
@@ -3994,7 +3994,7 @@ function showNowLineOn(day: Date) {
             <svg v-if="viewMode === v[0]" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 8.4L6.6 11.4L12.5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="text-brand" /></svg>
           </button>
           <div class="my-1 h-px bg-line-divider" />
-          <button v-if="!readOnly && !showAgenda" type="button" role="menuitem" class="flex h-10 w-full items-center px-3.5 text-left text-[14px] font-medium text-brand-text active:bg-surface-subtle" @click="phoneMenu(() => openCreateModal())">
+          <button v-if="!readOnly && !showAgenda" type="button" role="menuitem" class="flex h-10 w-full items-center px-3.5 text-left text-[14px] font-normal text-brand-text active:bg-surface-subtle" @click="phoneMenu(() => openCreateModal())">
             {{ t('New appointment', 'Nueva cita') }}
           </button>
           <button v-if="!readOnly" type="button" role="menuitem" class="flex h-10 w-full items-center px-3.5 text-left text-[14px] text-ink-900 active:bg-surface-subtle" @click="phoneMenu(() => openBlockCreateModal())">
@@ -4036,7 +4036,7 @@ function showNowLineOn(day: Date) {
         :aria-pressed="calendarWide"
         :aria-label="t('Expand calendar', 'Ampliar calendario')"
         :title="calendarWide ? t('Back to the full menu', 'Volver al menú completo') : t('Expand the calendar: fold the menu', 'Ampliar el calendario: plegar el menú')"
-        class="hidden h-8 shrink-0 items-center gap-1.5 rounded-ctl border px-2 text-[12.5px] font-medium lg:flex touch:h-11"
+        class="hidden h-8 shrink-0 items-center gap-1.5 rounded-ctl border px-2 text-[12.5px] font-normal lg:flex touch:h-11"
         :class="calendarWide ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-500 hover:border-line-controlHover hover:bg-surface-subtle'"
         @click="toggleCalendarWide"
       >
@@ -4055,7 +4055,7 @@ function showNowLineOn(day: Date) {
           type="button"
           data-cy="calendar-today"
           :disabled="rangeIncludesToday"
-          class="ml-1 h-8 rounded-ctlSm border border-line-control px-2.5 text-[12.5px] font-medium text-ink-600 enabled:hover:border-line-controlHover enabled:hover:bg-surface-subtle disabled:cursor-default disabled:border-line disabled:text-ink-faint touch:h-11"
+          class="ml-1 h-8 rounded-ctlSm border border-line-control px-2.5 text-[12.5px] font-normal text-ink-600 enabled:hover:border-line-controlHover enabled:hover:bg-surface-subtle disabled:cursor-default disabled:border-line disabled:text-ink-faint touch:h-11"
           @click="goToday"
         >
           {{ t('Today', 'Hoy') }}
@@ -4065,13 +4065,13 @@ function showNowLineOn(day: Date) {
           data-cy="calendar-date-picker"
           :aria-expanded="openPop === 'date'"
           :aria-label="t(`Pick a date: ${rangeLabel}`, `Elegir fecha: ${rangeLabel}`)"
-          class="ml-1.5 flex h-8 min-w-[10.5rem] items-center gap-1.5 rounded-ctl px-1.5 text-[16px] font-[640] tabular-nums tracking-tightTitle text-ink-900 hover:bg-surface-subtle xl:min-w-[15rem] touch:h-11"
+          class="ml-1.5 flex h-8 min-w-[10.5rem] items-center gap-1.5 rounded-ctl px-1.5 text-[16px] font-semibold tabular-nums tracking-tightTitle text-ink-900 hover:bg-surface-subtle xl:min-w-[15rem] touch:h-11"
           :class="openPop === 'date' ? 'bg-surface-subtle' : ''"
           @click="togglePop('date')"
         >
           <span class="hidden whitespace-nowrap first-letter:uppercase xl:inline">{{ rangeLabel }}</span>
           <span class="whitespace-nowrap first-letter:uppercase xl:hidden">{{ rangeLabelShort }}</span>
-          <span v-if="viewMode === 'day' && isTodayShown" class="rounded-pill bg-brand-tint px-[7px] py-[3px] text-[11px] font-semibold leading-none tracking-normal text-brand-text">{{ t('Today', 'Hoy') }}</span>
+          <span v-if="viewMode === 'day' && isTodayShown" class="rounded-pill bg-brand-tint px-[7px] py-[3px] text-[11px] font-normal leading-none tracking-normal text-brand-text">{{ t('Today', 'Hoy') }}</span>
           <svg width="10" height="7" viewBox="0 0 11 7" fill="none" class="text-ink-faint" aria-hidden="true"><path d="M1 1L5.5 6L10 1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
         </button>
         <div v-if="openPop === 'date'" class="absolute left-0 top-[calc(100%+6px)] z-40 w-[252px] rounded-card border border-line bg-surface p-3 shadow-popover">
@@ -4088,13 +4088,13 @@ function showNowLineOn(day: Date) {
           v-for="v in viewOptions"
           :key="v.key"
           type="button"
-          class="h-full whitespace-nowrap rounded-[6px] px-2.5 text-[12.5px] font-medium"
+          class="h-full whitespace-nowrap rounded-[6px] px-2.5 text-[12.5px] font-normal"
           :class="viewMode === v.key ? 'bg-surface text-ink-900 shadow-[0_1px_2px_rgba(0,0,0,.08)]' : 'text-ink-muted hover:text-ink-900'"
           :aria-pressed="viewMode === v.key"
           @click="viewMode = v.key"
         >{{ v.label }}</button>
       </div>
-      <select v-model="viewMode" :aria-label="t('View', 'Vista')" class="h-8 shrink-0 rounded-ctlSm border border-line-control bg-surface px-2 text-[12.5px] font-medium text-ink-600 hover:border-line-controlHover focus:border-brand focus:outline-none touch:h-11 2xl:hidden">
+      <select v-model="viewMode" :aria-label="t('View', 'Vista')" class="h-8 shrink-0 rounded-ctlSm border border-line-control bg-surface px-2 text-[12.5px] font-normal text-ink-600 hover:border-line-controlHover focus:border-brand focus:outline-none touch:h-11 2xl:hidden">
         <option v-for="v in viewOptions" :key="v.key" :value="v.key">{{ v.label }}</option>
       </select>
       <div v-if="viewMode !== 'month'" role="group" :aria-label="t('Show as', 'Ver como')" class="flex h-8 shrink-0 items-center rounded-ctl bg-chip-bg p-0.5 touch:h-11" data-cy="calendar-list-toggle">
@@ -4102,7 +4102,7 @@ function showNowLineOn(day: Date) {
           v-for="v in ([[false, t('Calendar', 'Calendario')], [true, t('List', 'Lista')]] as const)"
           :key="String(v[0])"
           type="button"
-          class="h-full whitespace-nowrap rounded-[6px] px-2.5 text-[12.5px] font-medium"
+          class="h-full whitespace-nowrap rounded-[6px] px-2.5 text-[12.5px] font-normal"
           :class="listMode === v[0] ? 'bg-surface text-ink-900 shadow-[0_1px_2px_rgba(0,0,0,.08)]' : 'text-ink-muted hover:text-ink-900'"
           :aria-pressed="listMode === v[0]"
           :data-cy="v[0] ? 'calendar-show-list' : 'calendar-show-grid'"
@@ -4127,7 +4127,7 @@ function showNowLineOn(day: Date) {
           <button
             type="button"
             data-testid="practitioner-tab-all"
-            class="h-7 shrink-0 rounded-pill px-3 text-[12.5px] font-medium transition-colors touch:h-11"
+            class="h-7 shrink-0 rounded-ctl px-3 text-[12.5px] font-normal transition-colors touch:h-11"
             :class="practitionerFilter === ALL_PRACTITIONERS ? 'bg-brand text-brand-on' : 'text-ink-600 hover:bg-surface-subtle'"
             :aria-pressed="practitionerFilter === ALL_PRACTITIONERS"
             @click="practitionerFilter = ALL_PRACTITIONERS"
@@ -4139,7 +4139,7 @@ function showNowLineOn(day: Date) {
             :key="m.id"
             type="button"
             data-testid="practitioner-tab"
-            class="flex h-7 shrink-0 items-center gap-1.5 rounded-pill pl-[5px] text-[12.5px] font-medium transition-colors touch:h-11"
+            class="flex h-7 shrink-0 items-center gap-1.5 rounded-ctl pl-[5px] text-[12.5px] font-normal transition-colors touch:h-11"
             :class="practitionerFilter === m.id ? 'bg-brand pr-3 text-brand-on' : 'pr-[5px] text-ink-600 hover:bg-surface-subtle 2xl:pr-3'"
             :aria-pressed="practitionerFilter === m.id"
             :aria-label="m.full_name"
@@ -4152,7 +4152,7 @@ function showNowLineOn(day: Date) {
           <button
             type="button"
             data-testid="practitioner-tab-unassigned"
-            class="flex h-7 shrink-0 items-center gap-1.5 rounded-pill pl-[5px] text-[12.5px] font-medium transition-colors touch:h-11"
+            class="flex h-7 shrink-0 items-center gap-1.5 rounded-ctl pl-[5px] text-[12.5px] font-normal transition-colors touch:h-11"
             :class="practitionerFilter === UNASSIGNED_PRACTITIONER ? 'bg-brand pr-3 text-brand-on' : 'pr-[5px] text-ink-faint hover:bg-surface-subtle 2xl:pr-3'"
             :aria-pressed="practitionerFilter === UNASSIGNED_PRACTITIONER"
             :aria-label="t('No practitioner', 'Sin profesional')"
@@ -4167,7 +4167,7 @@ function showNowLineOn(day: Date) {
 
       <span class="grow" />
 
-      <span v-if="readOnly" class="inline-flex h-7 shrink-0 items-center rounded-pill bg-chip-bg px-3 text-[12.5px] font-semibold text-chip-text" data-cy="calendar-read-only">{{ t('Read-only', 'Solo lectura') }}</span>
+      <span v-if="readOnly" class="inline-flex h-7 shrink-0 items-center rounded-ctl bg-chip-bg px-3 text-[12.5px] font-normal text-chip-text" data-cy="calendar-read-only">{{ t('Read-only', 'Solo lectura') }}</span>
 
       <!-- Who is in the building now; opens the "Today" drawer. -->
       <button
@@ -4176,13 +4176,13 @@ function showNowLineOn(day: Date) {
         aria-controls="calendar-today"
         :aria-expanded="todayOpen"
         :title="t('Who is in the clinic, and today in numbers', 'Quién está en la clínica, y el día en números')"
-        class="flex h-8 shrink-0 items-center gap-1.5 rounded-ctl border px-2.5 text-[12.5px] font-medium touch:h-11"
+        class="flex h-8 shrink-0 items-center gap-1.5 rounded-ctl border px-2.5 text-[12.5px] font-normal touch:h-11"
         :class="todayOpen ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-500 hover:border-line-controlHover hover:bg-surface-subtle'"
         @click="toggleToday"
       >
         <span class="h-[7px] w-[7px] rounded-full bg-info-accent" aria-hidden="true" />
         <span class="hidden xl:inline">{{ t('In the clinic', 'En clínica') }}</span>
-        <span class="rounded-pill bg-info-bg px-1.5 py-[3px] font-mono text-[11px] font-semibold leading-none text-info-text">{{ todayLoaded ? flowRows.length : '–' }}</span>
+        <span class="rounded-pill bg-info-bg px-1.5 py-[3px] tabular-nums text-[11px] font-normal leading-none text-info-text">{{ todayLoaded ? flowRows.length : '–' }}</span>
       </button>
 
       <button
@@ -4261,7 +4261,7 @@ function showNowLineOn(day: Date) {
          passing state, so a strip of its own like rescheduling below,
          rather than a permanent place in the toolbar. -->
     <div v-if="bookingFor && !readOnly" class="hidden h-10 shrink-0 items-center gap-3 border-b border-line bg-brand-tint px-4 md:flex lg:px-5">
-      <span class="flex min-w-0 items-center gap-1.5 text-[13px] font-semibold text-brand-text" data-cy="booking-for">
+      <span class="flex min-w-0 items-center gap-1.5 text-[13px] font-normal text-brand-text" data-cy="booking-for">
         <span class="truncate">{{ t(`Booking for ${bookingFor.name} · pick a time`, `Reservando para ${bookingFor.name} · elige una hora`) }}</span>
         <button
           type="button"
@@ -4275,8 +4275,8 @@ function showNowLineOn(day: Date) {
     <!-- Just booked for a pinned patient: another, at a time that follows no
          rule, without searching for them again. -->
     <div v-else-if="bookAgain && !readOnly" class="hidden h-10 shrink-0 items-center gap-3 border-b border-line bg-success-bg px-4 md:flex lg:px-5" data-cy="book-again">
-      <span class="min-w-0 truncate text-[13px] font-semibold text-success-text">{{ t(`Booked for ${bookAgain.name}`, `Reservada para ${bookAgain.name}`) }}</span>
-      <button type="button" class="h-7 shrink-0 rounded-ctlSm px-2 text-[13px] font-semibold text-brand-text hover:bg-surface" data-cy="book-again-start" @click="startBookAgain">{{ t('Book another', 'Reservar otra') }}</button>
+      <span class="min-w-0 truncate text-[13px] font-normal text-success-text">{{ t(`Booked for ${bookAgain.name}`, `Reservada para ${bookAgain.name}`) }}</span>
+      <button type="button" class="h-7 shrink-0 rounded-ctlSm px-2 text-[13px] font-normal text-brand-text hover:bg-surface" data-cy="book-again-start" @click="startBookAgain">{{ t('Book another', 'Reservar otra') }}</button>
       <button
         type="button"
         class="relative ml-auto inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-pill text-success-text hover:bg-surface touch:after:absolute touch:after:-inset-3 touch:after:content-['']"
@@ -4297,7 +4297,7 @@ function showNowLineOn(day: Date) {
       <button
         type="button"
         data-testid="practitioner-tab-all"
-        class="h-8 shrink-0 rounded-ctlSm px-3 text-[12.5px] font-medium transition-colors touch:h-11"
+        class="h-8 shrink-0 rounded-ctlSm px-3 text-[12.5px] font-normal transition-colors touch:h-11"
         :class="practitionerFilter === ALL_PRACTITIONERS ? 'bg-brand text-brand-on' : 'text-ink-600 hover:bg-surface-subtle'"
         :aria-pressed="practitionerFilter === ALL_PRACTITIONERS"
         @click="practitionerFilter = ALL_PRACTITIONERS"
@@ -4310,7 +4310,7 @@ function showNowLineOn(day: Date) {
         :key="m.id"
         type="button"
         data-testid="practitioner-tab"
-        class="flex h-8 shrink-0 items-center gap-1.5 rounded-ctlSm px-3 text-[12.5px] font-medium transition-colors touch:h-11"
+        class="flex h-8 shrink-0 items-center gap-1.5 rounded-ctlSm px-3 text-[12.5px] font-normal transition-colors touch:h-11"
         :class="practitionerFilter === m.id ? 'bg-brand text-brand-on' : 'text-ink-600 hover:bg-surface-subtle'"
         :aria-pressed="practitionerFilter === m.id"
         @click="practitionerFilter = m.id"
@@ -4321,7 +4321,7 @@ function showNowLineOn(day: Date) {
       <button
         type="button"
         data-testid="practitioner-tab-unassigned"
-        class="h-8 shrink-0 rounded-ctlSm px-3 text-[12.5px] font-medium transition-colors touch:h-11"
+        class="h-8 shrink-0 rounded-ctlSm px-3 text-[12.5px] font-normal transition-colors touch:h-11"
         :class="practitionerFilter === UNASSIGNED_PRACTITIONER ? 'bg-brand text-brand-on' : 'text-ink-faint hover:bg-surface-subtle'"
         :aria-pressed="practitionerFilter === UNASSIGNED_PRACTITIONER"
         @click="practitionerFilter = UNASSIGNED_PRACTITIONER"
@@ -4335,11 +4335,11 @@ function showNowLineOn(day: Date) {
 
     <div v-if="reschedulingAppointment" class="flex h-10 shrink-0 items-center justify-between gap-3 border-b border-line bg-brand-tint px-6">
       <p class="truncate text-[13px] text-brand-text">
-        <span class="font-semibold">{{ t('Rescheduling', 'Reprogramando') }}</span>
+        <span class="font-normal">{{ t('Rescheduling', 'Reprogramando') }}</span>
         {{ reschedulingAppointment.patientName }}<template v-if="reschedulingAppointment.appointmentTypeName"> · {{ reschedulingAppointment.appointmentTypeName }}</template> —
         {{ t('navigate to any day and click an open slot to move it there.', 'navega a cualquier día y haz clic en un hueco libre para moverla ahí.') }}
       </p>
-      <button type="button" class="shrink-0 rounded-ctlSm border border-brand/30 px-2.5 py-1 text-[12.5px] font-medium text-brand-text hover:bg-surface" @click="cancelRescheduleMode">
+      <button type="button" class="shrink-0 rounded-ctlSm border border-brand/30 px-2.5 py-1 text-[12.5px] font-normal text-brand-text hover:bg-surface" @click="cancelRescheduleMode">
         {{ t('Cancel', 'Cancelar') }}
       </button>
     </div>
@@ -4353,7 +4353,7 @@ function showNowLineOn(day: Date) {
       data-cy="calendar-range-failed"
     >
       <p class="min-w-0 flex-1 text-[13px] text-danger-text">
-        <span class="font-semibold">{{ viewMode === 'day' ? t(`Couldn't load this day's appointments.`, 'No se han podido cargar las citas de este día.') : t(`Couldn't load this week's appointments.`, 'No se han podido cargar las citas de esta semana.') }}</span>
+        <span class="font-normal">{{ viewMode === 'day' ? t(`Couldn't load this day's appointments.`, 'No se han podido cargar las citas de este día.') : t(`Couldn't load this week's appointments.`, 'No se han podido cargar las citas de esta semana.') }}</span>
         {{ t('Booking here is paused until they load, so nothing gets booked on top of a visit.', 'Reservar aquí queda en pausa hasta que carguen, para no reservar encima de otra visita.') }}
       </p>
       <UiBtn size="sm" :disabled="retryingRange" data-cy="calendar-range-retry" @click="retryRange">
@@ -4385,7 +4385,7 @@ function showNowLineOn(day: Date) {
             type="button"
             :data-cy="`day-filter-${c.key}`"
             :aria-pressed="stageFilter === c.key && !stageFilterDay"
-            class="flex h-[26px] shrink-0 items-center gap-1.5 rounded-pill border px-2.5 text-[12.5px] transition-colors touch:h-11"
+            class="flex h-[26px] shrink-0 items-center gap-1.5 rounded-ctl border px-2.5 text-[12.5px] transition-colors touch:h-11"
             :class="c.key === 'unprocessed' && c.n > 0
               ? (stageFilter === c.key && !stageFilterDay ? 'border-warning-accent bg-warning-accent text-warning-on' : 'border-warning-border bg-warning-bg text-warning-text hover:border-warning-accent')
               : stageFilter === c.key && !stageFilterDay ? 'border-brand bg-brand-tint text-brand-text shadow-[inset_0_0_0_0.5px_rgb(var(--color-brand))]' : 'border-line-control bg-surface text-ink-700 hover:border-line-controlHover'"
@@ -4401,7 +4401,7 @@ function showNowLineOn(day: Date) {
             v-if="stageFilter"
             type="button"
             data-cy="day-filter-clear"
-            class="h-[26px] shrink-0 rounded-pill px-2.5 text-[12.5px] font-medium text-brand-text hover:bg-brand-tint touch:h-11"
+            class="h-[26px] shrink-0 rounded-ctl px-2.5 text-[12.5px] font-normal text-brand-text hover:bg-brand-tint touch:h-11"
             @click="clearStageFilter"
           >
             {{ t('Show all', 'Ver todas') }}
@@ -4423,22 +4423,22 @@ function showNowLineOn(day: Date) {
           @keydown.esc="unprocessedListOpen = false"
         >
           <div class="flex items-baseline gap-2 px-3 pb-2 pt-2.5">
-            <span class="flex-1 text-[13px] font-semibold text-ink-900">{{ unprocessedListTitle }}</span>
+            <span class="flex-1 text-[13px] font-normal text-ink-900">{{ unprocessedListTitle }}</span>
             <span class="text-[12px] text-ink-muted">{{ t('They hold up their day\'s cash close', 'Bloquean el cierre de su día') }}</span>
           </div>
           <ul class="max-h-[50vh] overflow-y-auto">
             <li v-for="u in rangeUnprocessed" :key="u.appt.id" class="flex items-center gap-3 border-t border-line-divider px-3 py-2">
-              <span class="w-[88px] shrink-0 font-mono text-[12px] font-semibold text-ink-900">{{ u.when }}</span>
+              <span class="w-[88px] shrink-0 tabular-nums text-[12px] font-normal text-ink-900">{{ u.when }}</span>
               <button type="button" class="min-w-0 flex-1 text-left" @click="processFromList(u.appt)">
-                <span class="block truncate text-[13px] font-semibold text-ink-900" :class="settings.privacyMode ? 'select-none blur-sm' : ''">{{ u.name }}</span>
+                <span class="block truncate text-[13px] font-normal text-ink-900" :class="settings.privacyMode ? 'select-none blur-sm' : ''">{{ u.name }}</span>
                 <span class="block truncate text-[12px] text-ink-muted">{{ u.what }}</span>
               </button>
-              <button type="button" class="h-7 shrink-0 rounded-ctlSm bg-warning-accent px-2.5 text-[12px] font-semibold text-warning-on hover:opacity-90 touch:h-11" data-cy="unprocessed-process" @click="processFromList(u.appt)">{{ t('Process', 'Procesar') }}</button>
+              <button type="button" class="h-7 shrink-0 rounded-ctlSm bg-warning-accent px-2.5 text-[12px] font-normal text-warning-on hover:opacity-90 touch:h-11" data-cy="unprocessed-process" @click="processFromList(u.appt)">{{ t('Process', 'Procesar') }}</button>
             </li>
           </ul>
           <div class="flex items-center gap-2 border-t border-line-divider px-3 pb-1.5 pt-2">
             <span class="flex-1 text-[12px] text-ink-muted">{{ t('Press a name to open its checkout.', 'Pulsa un nombre para abrir su salida.') }}</span>
-            <button v-if="!isPhone" type="button" class="text-[12px] font-semibold text-brand-text hover:underline" data-cy="unprocessed-see-list" @click="unprocessedListOpen = false; listMode = true">{{ t('See in the list', 'Ver en lista') }}</button>
+            <button v-if="!isPhone" type="button" class="text-[12px] font-normal text-brand-text hover:underline" data-cy="unprocessed-see-list" @click="unprocessedListOpen = false; listMode = true">{{ t('See in the list', 'Ver en lista') }}</button>
           </div>
         </div>
       </template>
@@ -4447,19 +4447,19 @@ function showNowLineOn(day: Date) {
       <div v-if="viewMode !== 'day' && viewMode !== 'month' && weekCloses.length" class="hidden shrink-0 items-center gap-1 xl:flex" data-cy="week-closes">
         <span class="mr-1 text-[12px] text-ink-muted">{{ t('Closes', 'Cierres') }}</span>
         <template v-for="c in weekCloses" :key="c.key">
-          <button v-if="c.opens" type="button" class="inline-flex h-[22px] items-center whitespace-nowrap rounded-[6px] px-1.5 text-[11.5px] font-semibold hover:underline" :class="c.cls" :title="c.title" data-cy="week-close-open" @click="listMode = true; onListOpenDay(c.key)">{{ c.label }}</button>
-          <span v-else class="inline-flex h-[22px] items-center whitespace-nowrap rounded-[6px] px-1.5 text-[11.5px] font-semibold" :class="c.cls" :title="c.title">{{ c.label }}</span>
+          <button v-if="c.opens" type="button" class="inline-flex h-[22px] items-center whitespace-nowrap rounded-[6px] px-1.5 text-[11.5px] font-normal hover:underline" :class="c.cls" :title="c.title" data-cy="week-close-open" @click="listMode = true; onListOpenDay(c.key)">{{ c.label }}</button>
+          <span v-else class="inline-flex h-[22px] items-center whitespace-nowrap rounded-[6px] px-1.5 text-[11.5px] font-normal" :class="c.cls" :title="c.title">{{ c.label }}</span>
         </template>
       </div>
       <div v-if="weekTakingsCents !== null && viewMode !== 'day'" class="hidden shrink-0 flex-col items-end leading-tight 2xl:flex" data-cy="week-takings">
         <span class="text-[11px] text-ink-muted">{{ t('Taken this week', 'Cobrado semana') }}</span>
-        <span class="font-mono text-[12.5px] font-semibold text-ink-900">{{ formatEur(weekTakingsCents) }}</span>
+        <span class="tabular-nums text-[12.5px] font-normal text-ink-900">{{ formatEur(weekTakingsCents) }}</span>
       </div>
       <button
         v-if="can('payments_allocate')"
         type="button"
         data-cy="footer-cash"
-        class="flex h-[26px] shrink-0 items-center gap-1.5 rounded-pill border border-line-control bg-surface px-2.5 text-[12.5px] font-semibold text-ink-700 hover:border-line-controlHover touch:h-11"
+        class="flex h-[26px] shrink-0 items-center gap-1.5 rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-normal text-ink-700 hover:border-line-controlHover touch:h-11"
         @click="cashShiftOpen = true"
       >
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /></svg>
@@ -4477,7 +4477,7 @@ function showNowLineOn(day: Date) {
         <span v-for="row in takingsRows" :key="row.key" :data-cy="`glance-${row.key}`" class="flex items-baseline gap-1.5">
           {{ row.label }}
           <UiSkeleton v-if="!takings.loaded.value" class="h-3.5 w-12 self-center rounded-ctlSm" />
-          <span v-else class="font-mono font-semibold text-ink-900">{{ row.value }}</span>
+          <span v-else class="tabular-nums font-normal text-ink-900">{{ row.value }}</span>
         </span>
       </NuxtLink>
     </div>
@@ -4516,12 +4516,12 @@ function showNowLineOn(day: Date) {
           <div class="w-[58px] shrink-0 border-r border-line">
             <div class="border-b border-line" :style="{ height: `${viewMode === 'day' ? DAY_HEADER_PX : WEEK_HEADER_PX}px` }" />
             <div class="relative" :style="{ height: `${viewMode === 'day' ? dayGridHeight : weekGridHeight}px` }">
-              <span v-for="h in hourMarks" :key="h" class="absolute left-0 right-0 px-2 font-mono text-[11px] text-ink-faint" :style="{ top: `${Math.max(0, gridYAt(topsForView(), (h - startHour) * 60) - 7)}px` }">{{ hourLabel(h) }}</span>
+              <span v-for="h in hourMarks" :key="h" class="absolute left-0 right-0 px-2 tabular-nums text-[11px] text-ink-faint" :style="{ top: `${Math.max(0, gridYAt(topsForView(), (h - startHour) * 60) - 7)}px` }">{{ hourLabel(h) }}</span>
             </div>
           </div>
           <div v-for="(day, i) in skeletonColumns" :key="i" class="flex min-w-0 flex-1 flex-col border-r border-line last:border-r-0">
             <div class="flex shrink-0 flex-col items-center justify-center gap-1.5 border-b border-line" :style="{ height: `${viewMode === 'day' ? DAY_HEADER_PX : WEEK_HEADER_PX}px` }">
-              <span v-if="day" class="text-[12.5px] font-medium text-ink-900">{{ formatWeekdayDate(day) }}</span>
+              <span v-if="day" class="text-[12.5px] font-normal text-ink-900">{{ formatWeekdayDate(day) }}</span>
               <UiSkeleton class="h-3 w-20 rounded-ctlSm" />
             </div>
             <div class="relative" :style="{ height: `${viewMode === 'day' ? dayGridHeight : weekGridHeight}px` }">
@@ -4591,7 +4591,7 @@ function showNowLineOn(day: Date) {
               <div v-if="hasRooms" class="sticky top-0 z-30 flex bg-surface">
                 <div class="sticky left-0 z-10 h-10 w-[58px] shrink-0 border-b border-r border-line bg-surface"></div>
                 <div v-for="col in dayColumns" :key="col.id" class="flex h-10 flex-1 flex-col items-center justify-center border-b border-r border-line last:border-r-0" data-cy="day-column-head" :data-room="col.name">
-                  <span class="text-[13px] font-semibold text-ink-900">{{ col.name }}</span>
+                  <span class="text-[13px] font-normal text-ink-900">{{ col.name }}</span>
                   <span v-if="!loading && roomPractitionerLabel(col.id)" class="text-[11.5px] leading-none text-ink-muted2" data-cy="day-column-staff">{{ roomPractitionerLabel(col.id) }}</span>
                 </div>
               </div>
@@ -4599,12 +4599,12 @@ function showNowLineOn(day: Date) {
               <div class="relative flex" :style="{ height: `${dayGridHeight}px` }">
                 <div class="sticky left-0 z-[25] w-[58px] shrink-0 border-r border-line bg-surface">
                   <!-- In the gutter, which stays put when the rooms scroll sideways. -->
-                  <span v-if="showNowLine" class="pointer-events-none absolute left-1 z-10 -translate-y-1/2 rounded-full bg-danger-text px-1.5 py-px font-mono text-[11px] font-semibold leading-4 text-danger-on" data-cy="now-label" :style="{ top: `${nowLinePx}px` }">{{ formatTime(now) }}</span>
-                  <span v-if="gutterHoverMin !== null" class="pointer-events-none absolute left-1 z-[11] -translate-y-1/2 rounded-full bg-ink-900 px-1.5 py-px font-mono text-[11px] font-semibold leading-4 text-surface shadow-card" data-cy="hover-time-label" :style="{ top: `${gridYAt(dayTops, gutterHoverMin)}px` }">{{ slotLabel(gutterHoverMin) }}</span>
+                  <span v-if="showNowLine" class="pointer-events-none absolute left-1 z-10 -translate-y-1/2 rounded-full bg-danger-text px-1.5 py-px tabular-nums text-[11px] font-normal leading-4 text-danger-on" data-cy="now-label" :style="{ top: `${nowLinePx}px` }">{{ formatTime(now) }}</span>
+                  <span v-if="gutterHoverMin !== null" class="pointer-events-none absolute left-1 z-[11] -translate-y-1/2 rounded-full bg-ink-900 px-1.5 py-px tabular-nums text-[11px] font-normal leading-4 text-surface shadow-card" data-cy="hover-time-label" :style="{ top: `${gridYAt(dayTops, gutterHoverMin)}px` }">{{ slotLabel(gutterHoverMin) }}</span>
                   <span
                     v-for="h in hourMarks"
                     :key="h"
-                    class="pointer-events-none absolute left-0 right-0 px-2 font-mono text-[11px] text-ink-faint"
+                    class="pointer-events-none absolute left-0 right-0 px-2 tabular-nums text-[11px] text-ink-faint"
                     :style="{ top: `${Math.max(0, gridYAt(dayTops, (h - startHour) * 60) - 7)}px` }"
                   >
                     {{ hourLabel(h) }}
@@ -4612,7 +4612,7 @@ function showNowLineOn(day: Date) {
                   <span
                     v-for="m in slotMarks"
                     :key="`slot-label-${m}`"
-                    class="pointer-events-none absolute left-0 right-0 px-2 font-mono text-[11px] text-ink-faint2"
+                    class="pointer-events-none absolute left-0 right-0 px-2 tabular-nums text-[11px] text-ink-faint2"
                     :style="{ top: `${Math.max(0, gridYAt(dayTops, m) - 6)}px` }"
                   >
                     {{ slotLabel(m) }}
@@ -4632,10 +4632,10 @@ function showNowLineOn(day: Date) {
                   @pointerleave="clearColumnHover"
                   @click="onColumnClick($event, anchorDate, col.id, dayTops)"
                 >
-                  <div v-for="rect in closedRectsFor(anchorDate)" :key="rect.top" data-cy="closed-hours" class="cal-closed pointer-events-none absolute left-0 right-0 flex items-start px-2 pt-1.5 text-[12px] font-medium text-ink-450" :style="{ top: `${rect.top}px`, height: `${rect.height}px` }">
+                  <div v-for="rect in closedRectsFor(anchorDate)" :key="rect.top" data-cy="closed-hours" class="cal-closed pointer-events-none absolute left-0 right-0 flex items-start px-2 pt-1.5 text-[12px] font-normal text-ink-450" :style="{ top: `${rect.top}px`, height: `${rect.height}px` }">
                     <span v-if="rect.height >= 28">{{ t('Nobody working', 'Fuera de horario') }}</span>
                   </div>
-                  <div v-for="band in bookingBandsFor(anchorDate)" :key="band.key" data-cy="online-booking-window" class="pointer-events-none absolute left-0 right-0 flex items-start pl-2.5 pr-2 pt-1 text-[11.5px] font-semibold text-ink-500" :style="bookingBandStyle(band, ci === 0)">
+                  <div v-for="band in bookingBandsFor(anchorDate)" :key="band.key" data-cy="online-booking-window" class="pointer-events-none absolute left-0 right-0 flex items-start pl-2.5 pr-2 pt-1 text-[11.5px] font-normal text-ink-500" :style="bookingBandStyle(band, ci === 0)">
                     <span v-if="ci === 0 && band.height >= 22" class="truncate">{{ band.label }} · {{ t('online', 'online') }}</span>
                   </div>
                   <div v-for="m in slotMarks" :key="`slot-${m}`" class="pointer-events-none absolute left-0 right-0 border-t border-dashed border-line-divider" :style="{ top: `${gridYAt(dayTops, m)}px` }" />
@@ -4682,7 +4682,7 @@ function showNowLineOn(day: Date) {
                       <button
                         type="button"
                         data-cy="day-overflow-chip"
-                        class="flex h-full w-full items-center justify-center overflow-hidden rounded-[7px] border border-line bg-surface text-[11px] font-medium text-ink-muted2 shadow-card hover:border-line-controlHover"
+                        class="flex h-full w-full items-center justify-center overflow-hidden rounded-[7px] border border-line bg-surface text-[11px] font-normal text-ink-muted2 shadow-card hover:border-line-controlHover"
                         :aria-expanded="openOverflowKey === `${col.id}-${i}`"
                         :title="appt.count === 1 ? t('1 more appointment at this time. Click to see it.', '1 cita más a esta hora. Haz clic para verla.') : t(`${appt.count} more appointments at this time. Click to see them.`, `${appt.count} citas más a esta hora. Haz clic para verlas.`)"
                         @click.stop="toggleOverflowList(`${col.id}-${i}`)"
@@ -4703,7 +4703,7 @@ function showNowLineOn(day: Date) {
                             class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12.5px] text-ink-900 hover:bg-surface-subtle"
                             @click="openOverflowEntry(h, $event)"
                           >
-                            <span class="shrink-0 font-mono text-[11.5px] text-ink-muted">{{ formatTime(h.starts_at) }}</span>
+                            <span class="shrink-0 tabular-nums text-[11.5px] text-ink-muted">{{ formatTime(h.starts_at) }}</span>
                             <span class="truncate" :class="settings.privacyMode && !h._class ? 'select-none blur-sm' : ''">{{ overflowEntryName(h) }}</span>
                           </button>
                         </li>
@@ -4719,7 +4719,7 @@ function showNowLineOn(day: Date) {
                       @click.stop="classPanelId = appt._class.sessionId"
                     >
                       <strong class="truncate font-semibold">{{ appt.appointment_types?.name }}</strong>
-                      <span class="font-mono" data-cy="class-block-places">{{ appt._class.taken }}/{{ appt._class.capacity }}</span>
+                      <span class="tabular-nums" data-cy="class-block-places">{{ appt._class.taken }}/{{ appt._class.capacity }}</span>
                       <span class="truncate opacity-85">{{ appt._class.capacity - appt._class.taken > 1 ? t(`${appt._class.capacity - appt._class.taken} places left`, `${appt._class.capacity - appt._class.taken} plazas libres`) : appt._class.capacity - appt._class.taken === 1 ? t('1 place left', '1 plaza libre') : t('Full', 'Completa') }}</span>
                     </button>
                     <div
@@ -4732,7 +4732,7 @@ function showNowLineOn(day: Date) {
                       @click.stop="openEditModal(appt._movedFrom)"
                     >
                       <div class="flex h-full flex-col overflow-hidden rounded-ctl border border-dashed border-line-control bg-surface-page px-2.5 py-1 text-[12px] leading-tight text-ink-muted opacity-60 hover:opacity-90">
-                        <span class="truncate font-semibold">{{ movedMarkerName(appt) }}</span>
+                        <span class="truncate font-normal">{{ movedMarkerName(appt) }}</span>
                         <span class="truncate">{{ movedMarkerLabel(appt) }}</span>
                       </div>
                     </div>
@@ -4777,7 +4777,7 @@ function showNowLineOn(day: Date) {
                     <div
                       v-if="g && g.free"
                       data-cy="slot-ghost"
-                      class="pointer-events-none absolute left-1 right-1 z-[15] flex items-center gap-1.5 rounded-ctl border-2 border-brand bg-surface px-2.5 text-[13px] font-semibold text-brand-text"
+                      class="pointer-events-none absolute left-1 right-1 z-[15] flex items-center gap-1.5 rounded-ctl border-2 border-brand bg-surface px-2.5 text-[13px] font-normal text-brand-text"
                       :style="{ top: `${slotTop(dayTops, g.min) + 1}px`, height: `${slotHeight(dayTops, g.min) - 3}px` }"
                     >
                       + {{ t(`Book ${g.label}`, `Reservar ${g.label}`) }}<span class="font-normal text-ink-muted"> · {{ t('Enter', 'Intro') }}</span>
@@ -4798,7 +4798,7 @@ function showNowLineOn(day: Date) {
                       v-if="g"
                       data-cy="gutter-ghost"
                       :data-solid="g.solid || undefined"
-                      class="pointer-events-none absolute right-0.5 z-[15] flex items-center justify-center rounded-[5px] border-2 border-brand text-[13px] font-semibold leading-none"
+                      class="pointer-events-none absolute right-0.5 z-[15] flex items-center justify-center rounded-[5px] border-2 border-brand text-[13px] font-normal leading-none"
                       :class="g.solid ? 'bg-brand text-brand-on' : 'bg-surface text-brand-text'"
                       :style="{ top: `${slotTop(dayTops, g.min) + 1}px`, height: `${slotHeight(dayTops, g.min) - 3}px`, width: `${DAY_GUTTER_PX - 3}px` }"
                     >
@@ -4825,12 +4825,12 @@ function showNowLineOn(day: Date) {
               <div class="sticky left-0 z-[25] w-[58px] shrink-0 bg-surface">
                 <div class="sticky top-0 z-30 border-b border-r border-line bg-surface" :style="{ height: `${weekHeaderPx}px` }"></div>
                 <div class="relative border-r border-line" :style="{ height: `${weekGridHeight}px` }">
-                  <span v-if="showWeekNowLabel" class="pointer-events-none absolute left-1 z-20 -translate-y-1/2 rounded-full bg-danger-text px-1.5 py-px font-mono text-[11px] font-semibold leading-4 text-danger-on" data-cy="now-label" :style="{ top: `${nowLineWeekPx}px` }">{{ formatTime(now) }}</span>
-                  <span v-if="gutterHoverMin !== null" class="pointer-events-none absolute left-1 z-[21] -translate-y-1/2 rounded-full bg-ink-900 px-1.5 py-px font-mono text-[11px] font-semibold leading-4 text-surface shadow-card" data-cy="hover-time-label" :style="{ top: `${gridYAt(weekTops, gutterHoverMin)}px` }">{{ slotLabel(gutterHoverMin) }}</span>
+                  <span v-if="showWeekNowLabel" class="pointer-events-none absolute left-1 z-20 -translate-y-1/2 rounded-full bg-danger-text px-1.5 py-px tabular-nums text-[11px] font-normal leading-4 text-danger-on" data-cy="now-label" :style="{ top: `${nowLineWeekPx}px` }">{{ formatTime(now) }}</span>
+                  <span v-if="gutterHoverMin !== null" class="pointer-events-none absolute left-1 z-[21] -translate-y-1/2 rounded-full bg-ink-900 px-1.5 py-px tabular-nums text-[11px] font-normal leading-4 text-surface shadow-card" data-cy="hover-time-label" :style="{ top: `${gridYAt(weekTops, gutterHoverMin)}px` }">{{ slotLabel(gutterHoverMin) }}</span>
                   <span
                     v-for="h in hourMarks"
                     :key="h"
-                    class="pointer-events-none absolute left-0 right-0 px-2 font-mono text-[11px] text-ink-faint"
+                    class="pointer-events-none absolute left-0 right-0 px-2 tabular-nums text-[11px] text-ink-faint"
                     :style="{ top: `${Math.max(0, gridYAt(weekTops, (h - startHour) * 60) - 7)}px` }"
                   >
                     {{ hourLabel(h) }}
@@ -4838,7 +4838,7 @@ function showNowLineOn(day: Date) {
                   <span
                     v-for="m in slotMarks"
                     :key="`slot-label-${m}`"
-                    class="pointer-events-none absolute left-0 right-0 px-2 font-mono text-[11px] text-ink-faint2"
+                    class="pointer-events-none absolute left-0 right-0 px-2 tabular-nums text-[11px] text-ink-faint2"
                     :style="{ top: `${Math.max(0, gridYAt(weekTops, m) - 5)}px` }"
                   >
                     {{ slotLabel(m) }}
@@ -4852,9 +4852,9 @@ function showNowLineOn(day: Date) {
                     class="relative flex h-6 items-center justify-center gap-1"
                     :class="isSameDate(day, new Date()) ? 'bg-brand-tintDeep' : ''"
                   >
-                    <span class="text-[11px] font-semibold uppercase tracking-[.04em] text-ink-muted2">{{ formatWeekdayDate(day).split(' ')[0] }}</span>
-                    <span class="text-[12.5px] font-medium" :class="isSameDate(day, new Date()) ? 'text-brand-text' : 'text-ink-900'">{{ day.getDate() }}</span>
-                    <span v-if="!weekNarrow && !loading && dayTotal(day) > 0" class="ml-1 font-mono text-[11px] text-ink-faint" data-cy="day-header-total">{{ t(`${dayTotal(day)} appts`, `${dayTotal(day)} citas`) }}</span>
+                    <span class="text-[11px] font-medium uppercase tracking-[.04em] text-ink-muted2">{{ formatWeekdayDate(day).split(' ')[0] }}</span>
+                    <span class="text-[12.5px] font-normal" :class="isSameDate(day, new Date()) ? 'text-brand-text' : 'text-ink-900'">{{ day.getDate() }}</span>
+                    <span v-if="!weekNarrow && !loading && dayTotal(day) > 0" class="ml-1 tabular-nums text-[11px] text-ink-faint" data-cy="day-header-total">{{ t(`${dayTotal(day)} appts`, `${dayTotal(day)} citas`) }}</span>
                     <button v-if="!readOnly" type="button" :aria-label="t('New appointment on this day', 'Nueva cita este día')" :title="t('New appointment on this day', 'Nueva cita este día')" class="absolute right-0.5 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-ctlSm text-ink-faint hover:bg-surface-subtle hover:text-brand-text touch:after:absolute touch:after:-inset-2.5 touch:after:content-['']" @click.stop="openCreateModalForDay(day)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" class="h-3 w-3"><path stroke-linecap="round" d="M12 5v14M5 12h14" /></svg></button>
                   </div>
                   <!-- Per-day counts: the ones that need someone to act. Each is a
@@ -4883,7 +4883,7 @@ function showNowLineOn(day: Date) {
                     <div
                       v-for="col in dayColumns"
                       :key="col.id"
-                      class="flex flex-1 items-center justify-center truncate border-r border-line-divider text-[11px] font-medium text-ink-muted2 last:border-r-0"
+                      class="flex flex-1 items-center justify-center truncate border-r border-line-divider text-[11px] font-normal text-ink-muted2 last:border-r-0"
                       :class="weekNarrow ? 'px-px' : 'px-1'"
                       :style="{ minWidth: `${weekColPx}px` }"
                       :title="col.name"
@@ -4913,7 +4913,7 @@ function showNowLineOn(day: Date) {
                     @click="onColumnClick($event, day, col.id, weekTops)"
                   >
                     <div v-for="rect in closedRectsFor(day)" :key="rect.top" data-cy="closed-hours" class="cal-closed pointer-events-none absolute left-0 right-0" :style="{ top: `${rect.top}px`, height: `${rect.height}px` }" />
-                    <div v-for="band in bookingBandsFor(day)" :key="band.key" data-cy="online-booking-window" class="pointer-events-none absolute left-0 right-0 flex items-start pl-2 pr-1 pt-1 text-[11px] font-semibold text-ink-500" :style="bookingBandStyle(band, ci === 0)">
+                    <div v-for="band in bookingBandsFor(day)" :key="band.key" data-cy="online-booking-window" class="pointer-events-none absolute left-0 right-0 flex items-start pl-2 pr-1 pt-1 text-[11px] font-normal text-ink-500" :style="bookingBandStyle(band, ci === 0)">
                       <span v-if="ci === 0 && band.height >= 22" class="truncate">{{ band.label }}</span>
                     </div>
                     <div v-for="m in slotMarks" :key="`slot-${m}`" class="pointer-events-none absolute left-0 right-0 border-t border-dashed border-line-divider" :style="{ top: `${gridYAt(weekTops, m)}px` }" />
@@ -4943,10 +4943,10 @@ function showNowLineOn(day: Date) {
                       @click.stop="openBlockEditModal(block)"
                     >
                       <span v-if="block.note" class="flex max-w-full flex-col items-center rounded-[4px] bg-surface px-1 py-px text-center leading-tight">
-                        <span class="max-w-full truncate font-semibold text-ink-700">{{ blockLabelLines(block)[0] }}</span>
+                        <span class="max-w-full truncate font-normal text-ink-700">{{ blockLabelLines(block)[0] }}</span>
                         <span v-if="blockLabelLines(block)[1]" class="max-w-full truncate">{{ blockLabelLines(block)[1] }}</span>
                       </span>
-                      <span v-else class="max-w-full truncate rounded-[4px] bg-surface px-1 py-px font-mono text-ink-700">{{ t('Blocked', 'Bloqueado') }}</span>
+                      <span v-else class="max-w-full truncate rounded-[4px] bg-surface px-1 py-px tabular-nums text-ink-700">{{ t('Blocked', 'Bloqueado') }}</span>
                     </div>
 
                     <div
@@ -4954,7 +4954,7 @@ function showNowLineOn(day: Date) {
                       :key="o.id"
                       data-cy="freed-slot"
                       role="note"
-                      class="absolute left-0.5 right-0.5 z-[5] flex cursor-default items-center overflow-hidden rounded-[6px] border-[1.5px] border-dashed border-success-accent bg-success-bg px-1 text-[11px] font-semibold text-success-text"
+                      class="absolute left-0.5 right-0.5 z-[5] flex cursor-default items-center overflow-hidden rounded-[6px] border-[1.5px] border-dashed border-success-accent bg-success-bg px-1 text-[11px] font-normal text-success-text"
                       :title="`${freedSlotLabel(o)} · ${freedSlotUntil(o)}`"
                       :style="{ top: `${timeToPx(o.offered_starts_at, weekTops)}px`, height: `${durationToPx(o.offered_starts_at, o.offered_ends_at ?? o.offered_starts_at, weekTops, WEEK_MIN_BLOCK_PX) - 2}px` }"
                       @click.stop
@@ -4966,7 +4966,7 @@ function showNowLineOn(day: Date) {
                       <button
                         v-if="isOverflowBlock(appt)"
                         type="button"
-                        class="absolute flex items-center justify-center overflow-hidden rounded-[7px] border border-line bg-surface text-[11px] font-medium text-ink-muted2 shadow-card hover:border-line-controlHover"
+                        class="absolute flex items-center justify-center overflow-hidden rounded-[7px] border border-line bg-surface text-[11px] font-normal text-ink-muted2 shadow-card hover:border-line-controlHover"
                         :title="appt.count === 1 ? t('1 more appointment at this time. Click to see it in Day view.', '1 cita más a esta hora. Haz clic para verla en la vista Día.') : t(`${appt.count} more appointments at this time. Click to see them all in Day view.`, `${appt.count} citas más a esta hora. Haz clic para verlas todas en la vista Día.`)"
                         :style="columnStyle(appt, timeToPx(appt.starts_at, weekTops), OVERFLOW_CHIP_PX)"
                         @click.stop="showOverflowDay(day)"
@@ -4983,7 +4983,7 @@ function showNowLineOn(day: Date) {
                         @click.stop="classPanelId = appt._class.sessionId"
                       >
                         <strong class="truncate font-semibold">{{ appt.appointment_types?.name }}</strong>
-                        <span class="font-mono">{{ appt._class.taken }}/{{ appt._class.capacity }}</span>
+                        <span class="tabular-nums">{{ appt._class.taken }}/{{ appt._class.capacity }}</span>
                       </button>
                       <div
                         v-else-if="appt._movedFrom"
@@ -4995,7 +4995,7 @@ function showNowLineOn(day: Date) {
                         @click.stop="openEditModal(appt._movedFrom)"
                       >
                         <div class="flex h-full flex-col overflow-hidden rounded-[6px] border border-dashed border-line-control bg-surface-page px-1 py-0.5 text-[11px] leading-tight text-ink-muted opacity-60 hover:opacity-90">
-                          <span class="truncate font-semibold">{{ movedMarkerName(appt) }}</span>
+                          <span class="truncate font-normal">{{ movedMarkerName(appt) }}</span>
                           <span class="truncate">{{ movedMarkerLabel(appt) }}</span>
                         </div>
                       </div>
@@ -5037,7 +5037,7 @@ function showNowLineOn(day: Date) {
                       <div
                         v-if="g && g.free"
                         data-cy="slot-ghost"
-                        class="pointer-events-none absolute left-0.5 right-0.5 z-[15] flex items-center overflow-hidden whitespace-nowrap rounded-[6px] border-2 border-brand bg-surface px-1 text-[11px] font-semibold text-brand-text"
+                        class="pointer-events-none absolute left-0.5 right-0.5 z-[15] flex items-center overflow-hidden whitespace-nowrap rounded-[6px] border-2 border-brand bg-surface px-1 text-[11px] font-normal text-brand-text"
                         :style="{ top: `${slotTop(weekTops, g.min)}px`, height: `${slotHeight(weekTops, g.min) - 2}px` }"
                       >
                         + {{ g.label }}
@@ -5047,7 +5047,7 @@ function showNowLineOn(day: Date) {
                       <div
                         v-if="g && !g.taken"
                         data-cy="create-ghost"
-                        class="pointer-events-none absolute left-0.5 right-0.5 z-[15] flex items-center overflow-hidden whitespace-nowrap rounded-[6px] bg-brand px-1 text-[11px] font-semibold text-brand-on"
+                        class="pointer-events-none absolute left-0.5 right-0.5 z-[15] flex items-center overflow-hidden whitespace-nowrap rounded-[6px] bg-brand px-1 text-[11px] font-normal text-brand-on"
                         :style="{ top: `${slotTop(weekTops, g.min)}px`, height: `${slotHeight(weekTops, g.min) - 2}px` }"
                       >
                         {{ g.label }}
@@ -5058,7 +5058,7 @@ function showNowLineOn(day: Date) {
                         v-if="g"
                         data-cy="gutter-ghost"
                         :data-solid="g.solid || undefined"
-                        class="pointer-events-none absolute right-px z-[15] flex items-center justify-center rounded-[4px] border-2 border-brand text-[11px] font-semibold leading-none"
+                        class="pointer-events-none absolute right-px z-[15] flex items-center justify-center rounded-[4px] border-2 border-brand text-[11px] font-normal leading-none"
                         :class="g.solid ? 'bg-brand text-brand-on' : 'bg-surface text-brand-text'"
                         :style="{ top: `${slotTop(weekTops, g.min)}px`, height: `${slotHeight(weekTops, g.min) - 2}px`, width: `${WEEK_GUTTER_PX - 2}px` }"
                       >
@@ -5088,7 +5088,7 @@ function showNowLineOn(day: Date) {
         class="fixed inset-y-0 right-0 z-40 w-[300px] max-w-[88vw] shrink-0 overflow-y-auto border-l border-line bg-surface-sidebar pb-3 shadow-drawer lg:static lg:z-auto lg:w-[264px] lg:shadow-none"
       >
         <div class="sticky top-0 z-10 flex h-11 items-center justify-between bg-surface-sidebar pl-4 pr-2">
-          <span class="text-[13px] font-[640] text-ink-900">{{ t('Today in the clinic', 'Hoy en la clínica') }}</span>
+          <span class="text-[13px] font-normal text-ink-900">{{ t('Today in the clinic', 'Hoy en la clínica') }}</span>
           <button type="button" data-cy="calendar-today-close" :aria-label="t('Close', 'Cerrar')" class="flex h-8 w-8 items-center justify-center rounded-ctlSm text-ink-muted2 hover:bg-surface-subtle touch:h-11 touch:w-11" @click="toggleToday">
             <svg width="13" height="13" viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" /></svg>
           </button>
@@ -5104,20 +5104,20 @@ function showNowLineOn(day: Date) {
         </div>
 
         <div data-cy="today-glance" class="mx-3 mb-3 rounded-card border border-line bg-surface p-3">
-          <p class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint">{{ t('Today at a glance', 'Hoy de un vistazo') }}</p>
+          <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('Today at a glance', 'Hoy de un vistazo') }}</p>
           <!-- Takings sit in the strip under the grid, except on a phone. -->
           <NuxtLink v-if="isPhone && takingsRows.length" to="/reports/daily-transactions" class="mt-2 grid grid-cols-2 gap-2" data-cy="glance-takings" :title="t('Open Daily transactions', 'Abrir Transacciones del día')">
             <span v-for="row in takingsRows" :key="row.key" class="rounded-ctl bg-surface-subtle px-2.5 py-2" :data-cy="`glance-${row.key}`">
               <span class="block text-[11px] text-ink-muted">{{ row.label }}</span>
               <UiSkeleton v-if="!takings.loaded.value" class="mt-1 h-4 w-14 rounded-ctlSm" />
-              <span v-else class="block font-mono text-[14px] font-semibold text-ink-900">{{ row.value }}</span>
+              <span v-else class="block tabular-nums text-[14px] font-normal text-ink-900">{{ row.value }}</span>
             </span>
           </NuxtLink>
           <div class="mt-2 space-y-1.5">
             <div v-for="row in glanceRows" :key="row.key" :data-cy="`glance-${row.key}`" class="flex items-center justify-between text-[12.5px]">
               <span :class="row.key === 'booked' ? 'text-ink-600' : row.tone">{{ row.label }}</span>
               <UiSkeleton v-if="!todayLoaded" class="h-3.5 rounded-ctlSm" :class="row.key === 'booked' ? 'w-6' : 'w-14'" />
-              <span v-else class="font-mono text-[12.5px] font-medium" :class="row.tone">{{ row.value }}</span>
+              <span v-else class="tabular-nums text-[12.5px] font-normal" :class="row.tone">{{ row.value }}</span>
             </div>
           </div>
         </div>
@@ -5274,7 +5274,7 @@ function showNowLineOn(day: Date) {
         :key="side"
         data-cy="drag-period-strip"
         :data-side="side"
-        class="pointer-events-none fixed z-[35] flex flex-col items-center justify-center gap-1.5 border-line-control text-[11px] font-semibold transition-colors"
+        class="pointer-events-none fixed z-[35] flex flex-col items-center justify-center gap-1.5 border-line-control text-[11px] font-normal transition-colors"
         :class="[
           side === -1 ? 'border-r' : 'border-l',
           dragPeriodEdge === side ? 'bg-brand text-brand-on' : 'bg-surface/80 text-ink-muted',

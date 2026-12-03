@@ -43,7 +43,7 @@ const comped = computed(() => props.state === 'comped')
       <button
         v-if="canManage && !comped"
         type="button"
-        class="flex h-9 touch:h-11 items-center justify-center rounded-ctl bg-brand px-3.5 text-[13.5px] font-semibold text-brand-on outline-none hover:bg-brand-hover focus-visible:shadow-focus lg:h-[34px]"
+        class="flex h-9 touch:h-11 items-center justify-center rounded-ctl bg-brand px-3.5 text-[13.5px] font-normal text-brand-on outline-none hover:bg-brand-hover focus-visible:shadow-focus lg:h-[34px]"
         @click="$emit('changePlan')"
       >
         {{ t('Change plan', 'Cambiar de plan') }}
@@ -74,12 +74,12 @@ const comped = computed(() => props.state === 'comped')
       <div class="mt-4 border-t border-line-divider pt-1">
         <div v-for="item in lineItems" :key="item.key" class="flex items-baseline gap-3 py-2.5">
           <span class="flex-1 text-[13.5px] text-ink-500">{{ item.label }}</span>
-          <span class="font-mono text-[13.5px] font-medium text-ink-900">{{ formatEur(item.amountCents) }}</span>
+          <span class="tabular-nums text-[13.5px] font-normal text-ink-900">{{ formatEur(item.amountCents) }}</span>
           <span class="w-[92px] text-right text-[12px] text-ink-muted lg:w-[138px]">{{ t('/mo + IVA', '/mes + IVA') }}</span>
         </div>
         <div class="mt-1 flex items-baseline gap-3 border-t border-line pt-3">
-          <span class="flex-1 text-[14px] font-semibold text-ink-900">{{ t('Total per month', 'Total al mes') }}</span>
-          <span class="font-mono text-[17px] font-semibold text-ink-900">{{ formatEur(totalPerMonthCents) }}</span>
+          <span class="flex-1 text-[14px] font-normal text-ink-900">{{ t('Total per month', 'Total al mes') }}</span>
+          <span class="tabular-nums text-[17px] font-semibold text-ink-900">{{ formatEur(totalPerMonthCents) }}</span>
           <span class="w-[92px] text-right text-[12px] text-ink-muted lg:w-[138px]">{{ t('/mo + IVA', '/mes + IVA') }}</span>
         </div>
       </div>

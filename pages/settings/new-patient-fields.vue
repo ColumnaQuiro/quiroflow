@@ -145,7 +145,7 @@ const STATES: { value: State; label: () => string }[] = [
 
           <div class="flex flex-col gap-5 lg:flex-row lg:items-start">
             <section aria-labelledby="h-fields" class="min-w-0 flex-1 overflow-hidden rounded-card border border-line bg-surface">
-              <h2 id="h-fields" class="px-[18px] pb-3 pt-4 text-[16px] font-bold text-ink-900">{{ t('Fields', 'Campos') }}</h2>
+              <h2 id="h-fields" class="px-[18px] pb-3 pt-4 text-[16px] font-semibold text-ink-900">{{ t('Fields', 'Campos') }}</h2>
               <div v-for="name in [t('First name', 'Nombre'), t('Last name', 'Apellidos')]" :key="name" class="flex min-h-[56px] items-center gap-3 border-t border-line-row px-[18px] py-2">
                 <strong class="flex-1 text-[14.5px] text-ink-900">{{ name }}</strong>
                 <span class="inline-flex items-center gap-1.5 text-[13px] text-ink-muted">
@@ -190,11 +190,11 @@ const STATES: { value: State; label: () => string }[] = [
             </section>
 
             <figure class="flex w-full shrink-0 flex-col gap-2 lg:w-[320px]" aria-hidden="true">
-              <figcaption class="text-[12.5px] font-semibold text-ink-500">{{ t('How Add patient looks', 'Cómo se ve Añadir paciente') }}</figcaption>
+              <figcaption class="text-[12.5px] font-normal text-ink-500">{{ t('How Add patient looks', 'Cómo se ve Añadir paciente') }}</figcaption>
               <div class="flex flex-col gap-3 rounded-card border border-line bg-surface p-[18px] shadow-popover" data-cy="fields-preview">
                 <strong class="text-[16px] text-ink-900">{{ t('Add patient', 'Añadir paciente') }}</strong>
                 <div v-for="row in preview" :key="row" class="flex flex-col gap-1">
-                  <span class="text-[12.5px] font-semibold text-ink-700">{{ row }}</span>
+                  <span class="text-[12.5px] font-normal text-ink-700">{{ row }}</span>
                   <span class="h-8 rounded-ctlSm border border-line-control bg-surface-subtle" />
                 </div>
               </div>
@@ -202,10 +202,10 @@ const STATES: { value: State; label: () => string }[] = [
           </div>
 
           <section aria-labelledby="h-phones" class="overflow-hidden rounded-card border border-line bg-surface lg:max-w-[calc(100%-340px)]" data-cy="phone-country-settings">
-            <h2 id="h-phones" class="px-[18px] pb-3 pt-4 text-[16px] font-bold text-ink-900">{{ t('Phone numbers', 'Teléfonos') }}</h2>
+            <h2 id="h-phones" class="px-[18px] pb-3 pt-4 text-[16px] font-semibold text-ink-900">{{ t('Phone numbers', 'Teléfonos') }}</h2>
             <div class="flex flex-wrap items-center gap-4 border-t border-line-row px-[18px] py-3">
               <div class="flex min-w-[220px] flex-1 flex-col gap-0.5">
-                <label for="phone-country" class="text-[14.5px] font-bold text-ink-900">{{ t('Default phone country', 'País de teléfono por defecto') }}</label>
+                <label for="phone-country" class="text-[14.5px] font-semibold text-ink-900">{{ t('Default phone country', 'País de teléfono por defecto') }}</label>
                 <span class="text-[12.5px] leading-snug text-ink-muted">
                   {{ t('For a number typed without a prefix: at the desk, for a new patient, on the booking page, or in an import.', 'Para un número escrito sin prefijo: en recepción, para un paciente nuevo, en la página de reservas o en una importación.') }}
                 </span>

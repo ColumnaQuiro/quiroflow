@@ -64,7 +64,7 @@ const btn = computed(() => (props.size === 'lg' ? 'h-11 w-11' : props.size === '
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2.5M5 3L2 6M19 3l3 3" /></svg>
     </button>
     <div v-if="open" role="menu" :aria-label="t('Snooze until', 'Posponer hasta')" class="absolute right-0 top-[calc(100%+4px)] z-30 w-72 rounded-card border border-line bg-surface p-1.5 shadow-popover" data-cy="thread-snooze-menu">
-      <p class="px-2.5 pb-1 pt-1.5 text-[12.5px] font-semibold text-ink-muted">{{ t('Hide it until…', 'Ocultar hasta…') }}</p>
+      <p class="px-2.5 pb-1 pt-1.5 text-[12.5px] font-normal text-ink-muted">{{ t('Hide it until…', 'Ocultar hasta…') }}</p>
       <button
         v-for="p in presets"
         :key="p.key"
@@ -83,7 +83,7 @@ const btn = computed(() => (props.size === 'lg' ? 'h-11 w-11' : props.size === '
           <input v-model="customDate" type="date" :min="minDate" class="h-10 min-w-0 flex-1 rounded-ctl border border-line-control bg-surface px-2 text-[14px] text-ink-900" data-cy="thread-snooze-date" />
           <input v-model="customTime" type="time" class="h-10 w-[96px] rounded-ctl border border-line-control bg-surface px-2 text-[14px] text-ink-900" data-cy="thread-snooze-time" />
         </div>
-        <button type="button" class="mt-1.5 h-10 w-full rounded-ctl bg-brand text-[13.5px] font-semibold text-brand-on disabled:opacity-50" :disabled="!customValid" data-cy="thread-snooze-custom" @click="customAt && pick(customAt)">
+        <button type="button" class="mt-1.5 h-10 w-full rounded-ctl bg-brand text-[13.5px] font-normal text-brand-on disabled:opacity-50" :disabled="!customValid" data-cy="thread-snooze-custom" @click="customAt && pick(customAt)">
           {{ t('Snooze', 'Posponer') }}
         </button>
       </div>

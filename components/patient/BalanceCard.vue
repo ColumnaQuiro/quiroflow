@@ -26,7 +26,7 @@ const amountDueCents = computed(() => outstandingCents.value)
       <template v-else>
         <div v-if="creditLedgerCents + bonoValueCents > 0 || amountDueCents > 0" class="flex flex-wrap items-center gap-2">
           <UiBalancePill :available-cents="availableCents" :outstanding-cents="outstandingCents" />
-          <span v-if="amountDueCents > 0" class="rounded-pill bg-danger-bg px-2 py-0.5 text-[12.5px] font-medium text-danger-text">
+          <span v-if="amountDueCents > 0" class="rounded-pill bg-danger-bg px-2 py-0.5 text-[12.5px] font-normal text-danger-text">
             {{ t(`${formatEur(amountDueCents)} due`, `${formatEur(amountDueCents)} pendiente`) }}
           </span>
         </div>

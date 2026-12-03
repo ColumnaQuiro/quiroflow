@@ -376,7 +376,7 @@ function metaFor(doc: Doc) {
               {{ t('Blank document', 'Documento en blanco') }}
             </button>
             <template v-if="templates.length > 0">
-              <p class="mt-1 border-t border-line-divider px-3 pt-1.5 text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint">{{ t('From template', 'Desde plantilla') }}</p>
+              <p class="mt-1 border-t border-line-divider px-3 pt-1.5 text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('From template', 'Desde plantilla') }}</p>
               <div v-if="offeredLanguages.length" class="flex flex-wrap gap-1 px-3 pb-1 pt-1.5" role="group" :aria-label="t('Language of the form', 'Idioma del formulario')" data-cy="doc-send-language">
                 <button
                   v-for="code in ['es', ...offeredLanguages]"
@@ -384,7 +384,7 @@ function metaFor(doc: Doc) {
                   type="button"
                   :aria-pressed="sendLanguage === code"
                   :data-cy="`doc-send-language-${code}`"
-                  class="rounded-pill border px-2 py-0.5 text-[12px] touch:py-1.5"
+                  class="rounded-ctl border px-2 py-0.5 text-[12px] touch:py-1.5"
                   :class="sendLanguage === code ? 'border-brand bg-brand-tint font-semibold text-brand-text' : 'border-line text-ink-600 hover:bg-surface-subtle'"
                   @click="sendLanguage = code"
                 >
@@ -430,17 +430,17 @@ function metaFor(doc: Doc) {
           </svg>
           <div class="min-w-0 flex-1 basis-[calc(100%-38px)] sm:basis-0">
             <a :href="answersPath(doc)" class="block w-full text-left outline-none focus-visible:shadow-focus" @click="onTitleClick($event, doc)">
-              <p class="truncate text-[13px] font-medium text-ink-700 hover:text-brand-text">{{ doc.title }}</p>
+              <p class="truncate text-[13px] font-normal text-ink-700 hover:text-brand-text">{{ doc.title }}</p>
               <p class="text-[11.5px] text-ink-faint">{{ metaFor(doc) }}</p>
             </a>
             <!-- The patient's own link, on screen. It is the thing staff read
                  out on the phone, and a Copy button for a link you cannot see
                  gives you no way to check you are sending the right one. -->
             <p class="mt-1 flex items-center gap-1.5">
-              <span class="min-w-0 truncate rounded-ctlSm bg-surface-subtle2 px-1.5 py-0.5 font-mono text-[11px] text-ink-muted2">{{ docLink(doc) }}</span>
+              <span class="min-w-0 truncate rounded-ctlSm bg-surface-subtle2 px-1.5 py-0.5 tabular-nums text-[11px] text-ink-muted2">{{ docLink(doc) }}</span>
               <button
                 type="button"
-                class="shrink-0 text-[11px] font-medium text-brand-text outline-none hover:text-brand-hover focus-visible:shadow-focus"
+                class="shrink-0 text-[11px] font-normal text-brand-text outline-none hover:text-brand-hover focus-visible:shadow-focus"
                 @click="copyLink(doc)"
               >
                 {{ copiedId === doc.id ? t('Copied!', '¡Copiado!') : t('Copy', 'Copiar') }}
@@ -455,23 +455,23 @@ function metaFor(doc: Doc) {
               v-if="doc.completed_at"
               :href="answersPath(doc)"
               target="_blank"
-              class="inline-flex items-center gap-1 text-[11.5px] font-medium text-brand-text hover:text-brand-hover touch:min-h-11"
+              class="inline-flex items-center gap-1 text-[11.5px] font-normal text-brand-text hover:text-brand-hover touch:min-h-11"
               :title="t('Open the answers in a new tab', 'Abrir las respuestas en una pestaña nueva')"
               data-cy="doc-view-answers"
             >
               {{ t('View answers', 'Ver respuestas') }}
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" class="h-3 w-3 shrink-0"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 19.5l15-15m0 0H8.25m11.25 0v11.25" /></svg>
             </a>
-            <button v-else type="button" class="text-[11.5px] font-medium text-brand-text hover:text-brand-hover touch:min-h-11" :title="t('Open patient link in a new tab', 'Abrir el enlace del paciente en una pestaña nueva')" @click="openLink(doc)">
+            <button v-else type="button" class="text-[11.5px] font-normal text-brand-text hover:text-brand-hover touch:min-h-11" :title="t('Open patient link in a new tab', 'Abrir el enlace del paciente en una pestaña nueva')" @click="openLink(doc)">
               {{ t('Open', 'Abrir') }}
             </button>
-            <button type="button" class="text-[11.5px] font-medium text-brand-text hover:text-brand-hover touch:min-h-11" :title="t('Copy patient link', 'Copiar el enlace del paciente')" @click="copyLink(doc)">
+            <button type="button" class="text-[11.5px] font-normal text-brand-text hover:text-brand-hover touch:min-h-11" :title="t('Copy patient link', 'Copiar el enlace del paciente')" @click="copyLink(doc)">
               {{ copiedId === doc.id ? t('Copied!', '¡Copiado!') : t('Copy link', 'Copiar enlace') }}
             </button>
             <button
               v-if="!doc.completed_at"
               type="button"
-              class="text-[11.5px] font-medium text-success-text hover:text-success-deep touch:min-h-11"
+              class="text-[11.5px] font-normal text-success-text hover:text-success-deep touch:min-h-11"
               :title="t('Send the patient their link by email or WhatsApp', 'Enviar al paciente su enlace por email o WhatsApp')"
               data-cy="doc-send"
               @click="askToSend(doc)"
@@ -523,7 +523,7 @@ function metaFor(doc: Doc) {
         <legend class="mb-1 text-[13px] text-ink-muted">{{ t('It reaches them as a link to fill in from their phone.', 'Le llega como un enlace para rellenarlo desde el móvil.') }}</legend>
         <label v-for="channel in sendChannels" :key="channel" class="flex cursor-pointer items-center gap-2.5 rounded-ctl border px-3 py-2 text-[14px] touch:py-3" :class="sendChannel === channel ? 'border-brand bg-brand-tint' : 'border-line hover:bg-surface-subtle'">
           <input v-model="sendChannel" type="radio" name="doc-send-channel" :value="channel" class="accent-brand" :data-cy="`doc-send-channel-${channel}`" />
-          <span class="font-semibold text-ink-900">{{ channel === 'email' ? t('By email', 'Por email') : t('By WhatsApp', 'Por WhatsApp') }}</span>
+          <span class="font-normal text-ink-900">{{ channel === 'email' ? t('By email', 'Por email') : t('By WhatsApp', 'Por WhatsApp') }}</span>
           <span class="min-w-0 truncate text-ink-muted">{{ channel === 'email' ? recipient?.email : `+${patientPhoneDigits}` }}</span>
         </label>
       </fieldset>
@@ -539,14 +539,14 @@ function metaFor(doc: Doc) {
           :href="waMeLink(sendAsk)"
           target="_blank"
           rel="noopener"
-          class="mt-1 block font-semibold underline"
+          class="mt-1 block font-normal underline"
         >{{ t('Open it in WhatsApp on this computer instead', 'Abrirlo en WhatsApp en este ordenador') }}</a>
       </div>
       <div class="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line-divider pt-3 text-[13px]">
-        <button v-if="sendChannels.length" type="button" class="font-medium text-brand-text hover:text-brand-hover touch:min-h-11" @click="copyLink(sendAsk)">
+        <button v-if="sendChannels.length" type="button" class="font-normal text-brand-text hover:text-brand-hover touch:min-h-11" @click="copyLink(sendAsk)">
           {{ copiedId === sendAsk.id ? t('Copied!', '¡Copiado!') : t('Copy link', 'Copiar enlace') }}
         </button>
-        <button type="button" class="font-medium text-brand-text hover:text-brand-hover touch:min-h-11" :title="t('Opens the patient’s form in a new tab, to fill in at the clinic', 'Abre el formulario del paciente en una pestaña nueva, para rellenarlo en la clínica')" data-cy="doc-fill-here" @click="fillHere(sendAsk)">
+        <button type="button" class="font-normal text-brand-text hover:text-brand-hover touch:min-h-11" :title="t('Opens the patient’s form in a new tab, to fill in at the clinic', 'Abre el formulario del paciente en una pestaña nueva, para rellenarlo en la clínica')" data-cy="doc-fill-here" @click="fillHere(sendAsk)">
           {{ t('They are here: fill it in on this screen', 'Está aquí: rellenarlo en esta pantalla') }}
         </button>
       </div>

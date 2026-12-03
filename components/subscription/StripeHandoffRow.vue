@@ -20,7 +20,7 @@ const t = useT()
       <slot name="icon" />
     </span>
     <span class="min-w-0 flex-1">
-      <span class="block text-[13.5px] font-semibold" :class="tone === 'danger' ? 'text-danger-text' : 'text-ink-900'">{{ label }}</span>
+      <span class="block text-[13.5px] font-normal" :class="tone === 'danger' ? 'text-danger-text' : 'text-ink-900'">{{ label }}</span>
       <span class="mt-0.5 block text-[12.5px] text-ink-muted">{{ description }}</span>
     </span>
     <span class="sr-only">{{ t('(opens Stripe in a new tab)', '(abre Stripe en una pestaña nueva)') }}</span>

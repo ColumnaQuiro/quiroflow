@@ -29,8 +29,8 @@ function when(a: { starts_at: string; clinic_id?: string | null }) {
     <PatientPageHead :title="t('Check in', 'Registrar llegada')" />
     <div v-if="patientLoading || loading"><UiSkeleton class="h-32 w-full rounded-card" /></div>
     <section v-else-if="visit" class="rounded-card border border-line bg-surface p-5 shadow-card" data-cy="portal-check-in">
-      <p class="text-[11.5px] font-[640] uppercase tracking-[.05em] text-ink-faint">{{ t('Your visit today', 'Tu cita de hoy') }}</p>
-      <p class="mt-1.5 text-[19px] font-[640] tracking-tightTitle text-ink-900">
+      <p class="text-[11.5px] font-medium uppercase tracking-[.05em] text-ink-faint">{{ t('Your visit today', 'Tu cita de hoy') }}</p>
+      <p class="mt-1.5 text-[19px] font-semibold tracking-tightTitle text-ink-900">
         {{ when(visit) }}<template v-if="visit.appointment_types?.name"> &middot; {{ visit.appointment_types.name }}</template>
       </p>
       <p v-if="visit.team_members?.full_name" class="mt-1 text-[13.5px] text-ink-muted">{{ visit.team_members.full_name }}</p>
@@ -39,7 +39,7 @@ function when(a: { starts_at: string; clinic_id?: string | null }) {
     <section v-else class="rounded-card border border-line bg-surface p-5 shadow-card" data-cy="portal-check-in-none">
       <p class="text-[15px] text-ink-700">{{ t("There's no visit to check in to right now.", 'Ahora mismo no tienes ninguna cita en la que registrar tu llegada.') }}</p>
       <p class="mt-1 text-[13px] text-ink-muted">{{ t('You can check in from 90 minutes before your visit. If something is wrong, tell the front desk.', 'Puedes registrar tu llegada desde 90 minutos antes de la cita. Si algo no cuadra, avisa en recepción.') }}</p>
-      <NuxtLink to="/portal/appointments" class="mt-3 inline-block text-[12.5px] font-medium text-brand-text">{{ t('See your appointments', 'Ver tus citas') }} &rarr;</NuxtLink>
+      <NuxtLink to="/portal/appointments" class="mt-3 inline-block text-[12.5px] font-normal text-brand-text">{{ t('See your appointments', 'Ver tus citas') }} &rarr;</NuxtLink>
     </section>
   </div>
 </template>

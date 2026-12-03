@@ -336,7 +336,7 @@ const fieldId = useId()
           <p class="mt-0.5 text-[12.5px] text-ink-muted2">{{ t('Select the data type, date range, and any filters for your export.', 'Selecciona el tipo de datos, el periodo y los filtros para tu exportación.') }}</p>
 
           <div class="mt-4">
-            <label :for="`${fieldId}-dataType`" class="block text-[12.5px] font-medium text-ink-600">{{ t('Data Type', 'Tipo de datos') }}</label>
+            <label :for="`${fieldId}-dataType`" class="block text-[12.5px] font-normal text-ink-600">{{ t('Data Type', 'Tipo de datos') }}</label>
             <select :id="`${fieldId}-dataType`" v-model="dataType" data-cy="data-export-type" class="mt-1 h-9 w-full max-w-xs rounded-ctl border border-line-control bg-surface px-3 text-[13px] text-ink-900 focus:border-brand focus:outline-none touch:h-11">
               <option v-for="dt in DATA_TYPES" :key="dt.value" :value="dt.value">{{ dt.label }}</option>
             </select>
@@ -345,11 +345,11 @@ const fieldId = useId()
 
           <div ref="dateRangeRoot" class="relative mt-4 max-w-xs">
             <template v-if="dataType === 'appointments'">
-              <label class="block text-[12.5px] font-medium text-ink-600">{{ t('Appointment Date Range', 'Periodo de las citas') }}</label>
+              <label class="block text-[12.5px] font-normal text-ink-600">{{ t('Appointment Date Range', 'Periodo de las citas') }}</label>
               <p class="mt-0.5 text-[11.5px] text-ink-faint2">{{ t('Required: the appointments on these days, up to a year', 'Obligatorio: las citas de esos días, hasta un año') }}</p>
             </template>
             <template v-else>
-              <label class="block text-[12.5px] font-medium text-ink-600">{{ t('Created Date Range', 'Periodo de creación') }}</label>
+              <label class="block text-[12.5px] font-normal text-ink-600">{{ t('Created Date Range', 'Periodo de creación') }}</label>
               <p class="mt-0.5 text-[11.5px] text-ink-faint2">{{ t('Filters by the created date of each patient', 'Filtra por la fecha de creación de cada paciente') }}</p>
             </template>
             <button
@@ -379,11 +379,11 @@ const fieldId = useId()
                 {{ t(p.label ?? '', p.labelEs ?? p.label ?? '') }}
               </button>
               <div class="mt-1 border-t border-line-divider pt-2">
-                <p class="px-2 text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint2">{{ t('Custom range', 'Periodo personalizado') }}</p>
+                <p class="px-2 text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint2">{{ t('Custom range', 'Periodo personalizado') }}</p>
                 <div class="mt-1 flex items-center gap-1.5 px-2">
-                  <input v-model="customFrom" type="date" :max="customTo || undefined" class="h-8 min-w-0 flex-1 rounded-ctlSm border border-line-control bg-surface px-1.5 font-mono text-[12px] text-ink-600 touch:h-11" />
+                  <input v-model="customFrom" type="date" :max="customTo || undefined" class="h-8 min-w-0 flex-1 rounded-ctlSm border border-line-control bg-surface px-1.5 tabular-nums text-[12px] text-ink-600 touch:h-11" />
                   <span class="shrink-0 text-ink-faint2">–</span>
-                  <input v-model="customTo" type="date" :min="customFrom || undefined" class="h-8 min-w-0 flex-1 rounded-ctlSm border border-line-control bg-surface px-1.5 font-mono text-[12px] text-ink-600 touch:h-11" />
+                  <input v-model="customTo" type="date" :min="customFrom || undefined" class="h-8 min-w-0 flex-1 rounded-ctlSm border border-line-control bg-surface px-1.5 tabular-nums text-[12px] text-ink-600 touch:h-11" />
                 </div>
                 <UiBtn variant="primary" size="sm" class="mt-2 w-full" :disabled="!customFrom || !customTo" @click="applyCustomRange">
                   {{ t('Apply', 'Aplicar') }}
@@ -396,7 +396,7 @@ const fieldId = useId()
           </div>
 
           <div v-if="dataType === 'appointments'" class="mt-5 border-t border-line-divider pt-4">
-            <p class="text-[12.5px] font-medium text-ink-600">{{ t('Filters', 'Filtros') }}</p>
+            <p class="text-[12.5px] font-normal text-ink-600">{{ t('Filters', 'Filtros') }}</p>
             <label class="mt-2 flex items-center gap-2 text-[13px] text-ink-700">
               <input v-model="includeAllStatuses" type="checkbox" class="h-4 w-4 rounded border-line-control text-brand focus:ring-brand" data-cy="data-export-all-statuses" />
               {{ t('Include cancelled, missed and unmarked appointments', 'Incluir citas canceladas, no asistidas y sin marcar') }}
@@ -405,7 +405,7 @@ const fieldId = useId()
           </div>
 
           <div v-else class="mt-5 border-t border-line-divider pt-4">
-            <p class="text-[12.5px] font-medium text-ink-600">{{ t('Filters', 'Filtros') }}</p>
+            <p class="text-[12.5px] font-normal text-ink-600">{{ t('Filters', 'Filtros') }}</p>
             <div class="mt-2 grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
               <label class="flex items-center gap-2 text-[13px] text-ink-700">
                 <input v-model="filterMissingEmail" type="checkbox" class="h-4 w-4 rounded border-line-control text-brand focus:ring-brand" />
@@ -435,9 +435,9 @@ const fieldId = useId()
             </div>
             <div class="mt-3 flex items-center gap-2">
               <label :for="`${fieldId}-filterAgeMin`" class="text-[13px] text-ink-700">{{ t('Age', 'Edad') }}</label>
-              <input :id="`${fieldId}-filterAgeMin`" v-model="filterAgeMin" type="number" min="0" :placeholder="t('Min', 'Mín.')" class="h-8 w-20 rounded-ctlSm border border-line-control bg-surface px-2 font-mono text-[13px] text-ink-700 touch:h-11" />
+              <input :id="`${fieldId}-filterAgeMin`" v-model="filterAgeMin" type="number" min="0" :placeholder="t('Min', 'Mín.')" class="h-8 w-20 rounded-ctlSm border border-line-control bg-surface px-2 tabular-nums text-[13px] text-ink-700 touch:h-11" />
               <span class="text-ink-faint2">–</span>
-              <input v-model="filterAgeMax" type="number" min="0" :placeholder="t('Max', 'Máx.')" class="h-8 w-20 rounded-ctlSm border border-line-control bg-surface px-2 font-mono text-[13px] text-ink-700 touch:h-11" />
+              <input v-model="filterAgeMax" type="number" min="0" :placeholder="t('Max', 'Máx.')" class="h-8 w-20 rounded-ctlSm border border-line-control bg-surface px-2 tabular-nums text-[13px] text-ink-700 touch:h-11" />
             </div>
           </div>
 
@@ -465,11 +465,11 @@ const fieldId = useId()
         </UiEmptyState>
 
         <div v-else class="rounded-card border border-line bg-surface shadow-card" data-pdf-block="image">
-          <p class="border-b border-line-divider px-4 py-2.5 text-[12.5px] font-medium text-ink-600">{{ t('Generated this session', 'Generado en esta sesión') }}</p>
+          <p class="border-b border-line-divider px-4 py-2.5 text-[12.5px] font-normal text-ink-600">{{ t('Generated this session', 'Generado en esta sesión') }}</p>
           <ul class="divide-y divide-line-row">
             <li v-for="exp in generatedExports" :key="exp.id" class="flex items-center justify-between gap-3 px-4 py-3">
               <div class="min-w-0">
-                <p class="truncate text-[13px] font-medium text-ink-900">{{ exp.dataTypeLabel }} — {{ t(`${exp.rowCount} row${exp.rowCount === 1 ? '' : 's'}`, `${exp.rowCount} fila${exp.rowCount === 1 ? '' : 's'}`) }}</p>
+                <p class="truncate text-[13px] font-normal text-ink-900">{{ exp.dataTypeLabel }} — {{ t(`${exp.rowCount} row${exp.rowCount === 1 ? '' : 's'}`, `${exp.rowCount} fila${exp.rowCount === 1 ? '' : 's'}`) }}</p>
                 <p class="truncate text-[12px] text-ink-muted2">{{ exp.filterSummary }} · {{ new Date(exp.generatedAt).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }}</p>
               </div>
               <UiBtn variant="ghost" size="sm" class="shrink-0" data-pdf-skip @click="redownload(exp)">{{ t('Download CSV', 'Descargar CSV') }}</UiBtn>
@@ -489,7 +489,7 @@ const fieldId = useId()
               class="flex items-center justify-between text-[13px]"
             >
               <span class="text-ink-600">{{ row.label }}</span>
-              <span class="font-mono font-medium text-ink-900">{{ row.count }}</span>
+              <span class="tabular-nums font-normal text-ink-900">{{ row.count }}</span>
             </li>
           </ul>
         </div>

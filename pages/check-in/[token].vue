@@ -265,7 +265,7 @@ const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9']
     </div>
 
     <div v-else class="w-full max-w-[460px]">
-      <p class="text-center text-[15px] font-medium text-ink-muted">{{ clinicName }}</p>
+      <p class="text-center text-[15px] font-normal text-ink-muted">{{ clinicName }}</p>
 
       <!-- Hecho -->
       <div v-if="result && (result.status === 'checked_in' || result.status === 'already')" class="mt-6 rounded-card border border-line bg-surface p-8 text-center shadow-card" data-cy="check-in-portal-done" :data-status="result.status">
@@ -334,10 +334,10 @@ const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9']
             maxlength="100"
             :placeholder="tx.nationalIdHint"
             :disabled="busy"
-            class="h-[72px] rounded-card border-[1.5px] border-line-control bg-surface px-5 text-center font-mono text-[30px] font-medium uppercase tracking-[.08em] text-ink-900 placeholder:font-sans placeholder:text-[16px] placeholder:normal-case placeholder:tracking-normal placeholder:text-ink-faint focus:border-brand focus:outline-none"
+            class="h-[72px] rounded-card border-[1.5px] border-line-control bg-surface px-5 text-center tabular-nums text-[30px] font-medium uppercase tracking-[.08em] text-ink-900 placeholder:font-sans placeholder:text-[16px] placeholder:normal-case placeholder:tracking-normal placeholder:text-ink-faint focus:border-brand focus:outline-none"
             data-cy="check-in-portal-national-id"
           />
-          <p v-if="error" role="alert" class="text-center text-[15px] font-medium text-danger-text" data-cy="check-in-portal-error">{{ error }}</p>
+          <p v-if="error" role="alert" class="text-center text-[15px] font-normal text-danger-text" data-cy="check-in-portal-error">{{ error }}</p>
           <p v-else-if="busy" class="text-center text-[15px] text-ink-muted">{{ tx.searching }}</p>
           <button type="submit" class="h-14 rounded-ctl bg-brand text-[18px] font-semibold text-brand-on disabled:opacity-60" :disabled="busy || !nationalId.trim()" data-cy="check-in-portal-continue">{{ tx.continue }}</button>
         </form>
@@ -351,16 +351,16 @@ const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9']
         <div class="mt-6 flex items-end justify-center gap-3" aria-live="polite" data-cy="check-in-portal-date">
           <template v-for="(part, i) in shown" :key="i">
             <div class="flex flex-col items-center gap-1">
-              <div class="flex h-16 w-[84px] items-center justify-center rounded-ctl border-[1.5px] bg-surface font-mono text-[30px] font-medium tracking-[.12em]" :class="part.trim().length === 2 ? 'border-brand' : 'border-line-control'">
+              <div class="flex h-16 w-[84px] items-center justify-center rounded-ctl border-[1.5px] bg-surface tabular-nums text-[30px] font-normal tracking-[.12em]" :class="part.trim().length === 2 ? 'border-brand' : 'border-line-control'">
                 {{ part.replace(/ /g, '·') }}
               </div>
-              <span class="text-[12.5px] font-semibold uppercase tracking-[.06em] text-ink-faint">{{ [tx.day, tx.month, tx.year][i] }}</span>
+              <span class="text-[12.5px] font-medium uppercase tracking-[.06em] text-ink-faint">{{ [tx.day, tx.month, tx.year][i] }}</span>
             </div>
             <span v-if="i < 2" class="pb-8 text-[28px] text-ink-faint">/</span>
           </template>
         </div>
 
-        <p v-if="error" role="alert" class="mt-4 text-center text-[15px] font-medium text-danger-text" data-cy="check-in-portal-error">{{ error }}</p>
+        <p v-if="error" role="alert" class="mt-4 text-center text-[15px] font-normal text-danger-text" data-cy="check-in-portal-error">{{ error }}</p>
         <p v-else-if="busy" class="mt-4 text-center text-[15px] text-ink-muted">{{ tx.searching }}</p>
 
         <div class="mx-auto mt-6 grid max-w-[360px] grid-cols-3 gap-3">
@@ -391,7 +391,7 @@ const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9']
           :lang="l"
           :aria-pressed="lang === l"
           :aria-label="PORTAL_LANGUAGE_NAMES[l]"
-          class="h-10 min-w-[48px] rounded-pill px-3 text-[13px] font-semibold uppercase tracking-[.04em]"
+          class="h-10 min-w-[48px] rounded-ctl px-3 text-[13px] font-medium uppercase tracking-[.04em]"
           :class="lang === l ? 'bg-brand text-brand-on' : 'border border-line-control bg-surface text-ink-500'"
           :data-cy="`check-in-portal-lang-${l}`"
           @click="pickLanguage(l)"

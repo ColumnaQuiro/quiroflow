@@ -179,14 +179,14 @@ function closeNotes() {
         <div class="flex flex-col-reverse gap-3 sm:flex-row sm:items-start">
           <dl class="grid min-w-0 flex-1 gap-4 sm:grid-cols-2">
             <div>
-              <dt class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted2">{{ t('Chief complaint', 'Motivo de consulta') }}</dt>
+              <dt class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">{{ t('Chief complaint', 'Motivo de consulta') }}</dt>
               <!-- No onset date: the schema keeps the complaint as one text
                    column and has nowhere to put "since when". Recording it
                    needs a migration, not a guess from the first visit date. -->
               <dd class="mt-1 text-[15px] text-ink-900">{{ patient?.chief_complaint || t('Not recorded', 'Sin registrar') }}</dd>
             </div>
             <div>
-              <dt class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted2">{{ t('Working diagnosis', 'Diagnóstico de trabajo') }}</dt>
+              <dt class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">{{ t('Working diagnosis', 'Diagnóstico de trabajo') }}</dt>
               <!-- Likewise no since-date and no author: diagnosis is a single
                    column with no history behind it. -->
               <dd class="mt-1 text-[15px] text-ink-900">{{ patient?.diagnosis || t('Not recorded', 'Sin registrar') }}</dd>
@@ -267,11 +267,11 @@ function closeNotes() {
               @click="toggle(note.id)"
             >
               <span class="min-w-0">
-                <span class="text-[13px] font-medium text-ink-900">{{ visitDate(note) }}</span>
+                <span class="text-[13px] font-normal text-ink-900">{{ visitDate(note) }}</span>
                 <span v-if="visitType(note)" class="text-[12.5px] text-ink-muted2"> · {{ visitType(note) }}</span>
-                <span v-if="note.template_name && note.template_name.trim().toLowerCase() !== (visitType(note) ?? '').trim().toLowerCase()" class="ml-1.5 rounded-pill bg-chip-bg px-1.5 py-0.5 text-[11.5px] font-medium text-ink-muted" data-cy="clinical-note-template">{{ note.template_name }}</span>
+                <span v-if="note.template_name && note.template_name.trim().toLowerCase() !== (visitType(note) ?? '').trim().toLowerCase()" class="ml-1.5 rounded-pill bg-chip-bg px-1.5 py-0.5 text-[11.5px] font-normal text-ink-muted" data-cy="clinical-note-template">{{ note.template_name }}</span>
               </span>
-              <span class="shrink-0 text-[12px] font-medium text-brand-text">
+              <span class="shrink-0 text-[12px] font-normal text-brand-text">
                 {{ expanded.has(note.id) ? t('Close', 'Cerrar') : t('Open', 'Abrir') }}
               </span>
             </button>

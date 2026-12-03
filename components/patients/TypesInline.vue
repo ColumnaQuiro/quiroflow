@@ -79,7 +79,7 @@ onUnmounted(() => document.removeEventListener('click', closeOutside))
     <span v-if="canEdit && offered.length" ref="menu" class="relative">
       <button
         type="button"
-        class="flex h-6 items-center rounded-pill border border-dashed border-line-control px-2 text-[12px] font-medium text-ink-muted hover:border-line-controlHover hover:text-ink-700 touch:h-8"
+        class="flex h-6 items-center rounded-ctl border border-dashed border-line-control px-2 text-[12px] font-normal text-ink-muted hover:border-line-controlHover hover:text-ink-700 touch:h-8"
         :aria-expanded="open"
         :disabled="busy"
         data-cy="patient-types-add"

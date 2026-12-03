@@ -125,18 +125,18 @@ const date = (iso: string) => new Date(iso).toLocaleDateString(locale.value, { d
   <ReportScreen :title="t('Memberships', 'Membresías')" path="/reports/memberships" :description="t('Active count, monthly revenue, and failed payments. Manual and Stripe autopay combined.', 'Recuento activo, ingresos mensuales y pagos fallidos. Combina pagos manuales y cobro automático de Stripe.')">
     <p v-if="failed" class="rounded-card border border-danger-border bg-danger-bg px-3.5 py-3 text-[13.5px] text-danger-text" role="alert">
       {{ t('Could not load the report.', 'No se ha podido cargar el informe.') }}
-      <button type="button" class="ml-1 font-semibold underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
+      <button type="button" class="ml-1 font-normal underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
     </p>
 
     <div class="grid grid-cols-2 gap-3 md:grid-cols-3">
       <ReportsStat :label="t('Active memberships', 'Membresías activas')" :loading="loading">
-        <p class="font-mono text-[23px] font-semibold text-ink-900" data-cy="report-memberships-active">{{ active.length }}</p>
+        <p class="tabular-nums text-[23px] font-semibold text-ink-900" data-cy="report-memberships-active">{{ active.length }}</p>
       </ReportsStat>
       <ReportsStat :label="t('Failed payments (all time)', 'Pagos fallidos (histórico)')" :loading="loading">
-        <p class="font-mono text-[23px] font-semibold" :class="failedPayments.length > 0 ? 'text-danger-text' : 'text-ink-900'" data-cy="report-memberships-failed">{{ failedPayments.length }}</p>
+        <p class="tabular-nums text-[23px] font-semibold" :class="failedPayments.length > 0 ? 'text-danger-text' : 'text-ink-900'" data-cy="report-memberships-failed">{{ failedPayments.length }}</p>
       </ReportsStat>
       <ReportsStat :label="t('Revenue this month (paid)', 'Ingresos este mes (pagado)')" :loading="loading" class="col-span-2 md:col-span-1">
-        <p class="font-mono text-[23px] font-semibold text-ink-900" data-cy="report-memberships-revenue">{{ formatEur(monthlyRevenue) }}</p>
+        <p class="tabular-nums text-[23px] font-semibold text-ink-900" data-cy="report-memberships-revenue">{{ formatEur(monthlyRevenue) }}</p>
       </ReportsStat>
     </div>
 

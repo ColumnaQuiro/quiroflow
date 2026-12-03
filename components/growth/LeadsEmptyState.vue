@@ -42,16 +42,16 @@ const steps = [
       <div class="flex flex-wrap justify-center gap-2">
         <NuxtLink
           to="/settings/whatsapp"
-          class="flex h-9 touch:h-11 items-center rounded-ctl bg-brand px-4 text-[12.5px] font-semibold text-brand-on hover:bg-brand-hover"
+          class="flex h-9 touch:h-11 items-center rounded-ctl bg-brand px-4 text-[12.5px] font-normal text-brand-on hover:bg-brand-hover"
         >{{ t('Connect WhatsApp', 'Conectar WhatsApp') }}</NuxtLink>
         <button
           type="button"
-          class="flex h-9 touch:h-11 items-center rounded-ctl border border-line-control bg-surface px-4 text-[12.5px] font-semibold text-ink-700 hover:bg-surface-subtle"
+          class="flex h-9 touch:h-11 items-center rounded-ctl border border-line-control bg-surface px-4 text-[12.5px] font-normal text-ink-700 hover:bg-surface-subtle"
         >{{ t('Add lead manually', 'Añadir lead a mano') }}</button>
       </div>
 
       <div class="flex w-full flex-col gap-2.5 rounded-card border border-line bg-surface p-4 text-left shadow-card">
-        <span class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint">
+        <span class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">
           {{ t('Where leads come from', 'De dónde llegan los leads') }}
         </span>
         <ul class="flex flex-col gap-1.5">

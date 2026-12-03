@@ -26,11 +26,11 @@ const isMac = import.meta.client && /Mac|iPhone|iPad/.test(navigator.platform)
 const mod = isMac ? '⌘' : 'Ctrl+'
 
 const STYLES: { style: WhatsAppStyle; en: string; es: string; sample: string; key?: string; glyph: string; glyphClass: string }[] = [
-  { style: 'bold', en: 'Bold', es: 'Negrita', sample: '*', key: 'b', glyph: 'B', glyphClass: 'font-bold' },
+  { style: 'bold', en: 'Bold', es: 'Negrita', sample: '*', key: 'b', glyph: 'B', glyphClass: 'font-semibold' },
   { style: 'italic', en: 'Italic', es: 'Cursiva', sample: '_', key: 'i', glyph: 'I', glyphClass: 'italic font-serif' },
   { style: 'strike', en: 'Strikethrough', es: 'Tachado', sample: '~', glyph: 'S', glyphClass: 'line-through' },
-  { style: 'mono', en: 'Monospace', es: 'Monoespaciado', sample: '```', glyph: 'M', glyphClass: 'font-mono' },
-  { style: 'code', en: 'Inline code', es: 'Código en línea', sample: '`', glyph: '</>', glyphClass: 'font-mono text-[11px]' },
+  { style: 'mono', en: 'Monospace', es: 'Monoespaciado', sample: '```', glyph: 'M', glyphClass: 'tabular-nums' },
+  { style: 'code', en: 'Inline code', es: 'Código en línea', sample: '`', glyph: '</>', glyphClass: 'tabular-nums text-[11px]' },
 ]
 const LINES: { kind: WhatsAppLineKind; en: string; es: string; sample: string; glyph: string }[] = [
   { kind: 'bullet', en: 'Bulleted list', es: 'Lista con viñetas', sample: '- ', glyph: '•' },
@@ -267,7 +267,7 @@ const BTN = 'flex h-7 min-w-7 items-center justify-center rounded-ctlSm px-1 tex
       <p v-if="loading" class="px-3 py-6 text-center text-[12.5px] text-ink-muted">{{ t('Loading…', 'Cargando…') }}</p>
       <p v-else-if="failed" class="px-3 py-6 text-center text-[12.5px] text-danger-text">
         {{ t('The emoji could not be loaded.', 'No se han podido cargar los emojis.') }}
-        <button type="button" class="font-semibold underline" @click="mountPicker">{{ t('Try again', 'Reintentar') }}</button>
+        <button type="button" class="font-normal underline" @click="mountPicker">{{ t('Try again', 'Reintentar') }}</button>
       </p>
       <div ref="pickerHost" />
     </div>

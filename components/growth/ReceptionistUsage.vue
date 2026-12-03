@@ -58,7 +58,7 @@ function saveLimit() {
   <GrowthSettingCard :title="trial ? t('Replies in your trial', 'Respuestas de la prueba') : t('Replies this month', 'Respuestas este mes')">
     <div v-if="trial" data-test="receptionist-trial-usage">
       <div class="flex items-baseline justify-between gap-3">
-        <p class="text-[13.5px] font-semibold text-ink-900">
+        <p class="text-[13.5px] font-normal text-ink-900">
           <span data-test="trial-usage-count">{{ trial.used.toLocaleString('es-ES') }}</span>
           <span class="text-[11.5px] font-normal text-ink-muted"> {{ t(`of ${trial.limit} in the free trial`, `de ${trial.limit} en la prueba gratuita`) }}</span>
         </p>
@@ -79,11 +79,11 @@ function saveLimit() {
           `La prueba gratuita incluye ${trial.limit} respuestas, enviadas o como borrador. Cuando la añadas en Suscripción, tendrá ${included} al mes, y las de este mes cuentan para ellas.`,
         ) }}
       </p>
-      <NuxtLink to="/subscription" class="mt-2 inline-flex text-[11.5px] font-semibold text-brand-text hover:text-brand-hover">{{ t('Add it under Subscription →', 'Añadirla en Suscripción →') }}</NuxtLink>
+      <NuxtLink to="/subscription" class="mt-2 inline-flex text-[11.5px] font-normal text-brand-text hover:text-brand-hover">{{ t('Add it under Subscription →', 'Añadirla en Suscripción →') }}</NuxtLink>
     </div>
     <div v-else data-test="receptionist-usage">
       <div class="flex items-baseline justify-between gap-3">
-        <p class="text-[13.5px] font-semibold text-ink-900">
+        <p class="text-[13.5px] font-normal text-ink-900">
           <span data-test="usage-count">{{ replies.toLocaleString('es-ES') }}</span>
           <span class="text-[11.5px] font-normal text-ink-muted"> {{ t(`of ${included} included`, `de ${included} incluidas`) }}</span>
         </p>
@@ -116,7 +116,7 @@ function saveLimit() {
     </div>
 
     <div class="flex flex-col gap-1.5 border-t border-line-divider pt-3">
-      <span class="text-[11px] font-[640] uppercase tracking-[.07em] text-ink-faint">{{ t('Monthly limit', 'Límite mensual') }}</span>
+      <span class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('Monthly limit', 'Límite mensual') }}</span>
       <div class="flex flex-wrap items-center gap-2">
         <input
           v-model="draft"
@@ -138,7 +138,7 @@ function saveLimit() {
           'Opcional. Cuando el mes lo alcanza, la recepcionista no escribe más respuestas hasta el día 1: los contactos pasan a una persona y los pacientes esperan a una en la Bandeja. Vacío es sin límite.',
         ) }}
       </p>
-      <p v-if="stopped" class="text-[11.5px] font-semibold text-danger-text" data-test="usage-stopped">
+      <p v-if="stopped" class="text-[11.5px] font-normal text-danger-text" data-test="usage-stopped">
         {{ t('The limit is reached: it is not writing replies this month.', 'Se ha alcanzado el límite: este mes no escribe respuestas.') }}
       </p>
     </div>

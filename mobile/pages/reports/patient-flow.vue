@@ -127,7 +127,7 @@ const arrivalLabel = computed(() => {
   return r === 0 ? t('on time', 'puntuales') : r < 0 ? t(`${-r} min early`, `${-r} min antes`) : t(`${r} min late`, `${r} min tarde`)
 })
 const figureLabel = 'text-[11px] font-medium uppercase tracking-wide text-ink-muted'
-const figureValue = 'font-mono text-[13.5px] font-semibold tabular-nums text-ink-900'
+const figureValue = 'tabular-nums text-[13.5px] font-normal text-ink-900'
 </script>
 
 <template>
@@ -140,7 +140,7 @@ const figureValue = 'font-mono text-[13.5px] font-semibold tabular-nums text-ink
     <div class="flex flex-col gap-3" data-cy="patient-flow" :data-ready="loading ? undefined : 'true'">
       <p v-if="failed" class="rounded-card border border-danger-border bg-danger-bg px-3.5 py-3 text-[13.5px] text-danger-text" role="alert" data-cy="patient-flow-failed">
         {{ t('Could not load the report.', 'No se ha podido cargar el informe.') }}
-        <button type="button" class="ml-1 min-h-[44px] font-semibold underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
+        <button type="button" class="ml-1 min-h-[44px] font-normal underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
       </p>
 
       <p v-else-if="!loading && report.tracked === 0" class="rounded-card border border-line bg-surface px-3.5 py-3 text-[13.5px] text-ink-muted" data-cy="patient-flow-empty">
@@ -154,23 +154,23 @@ const figureValue = 'font-mono text-[13.5px] font-semibold tabular-nums text-ink
 
       <div class="grid grid-cols-2 gap-3 md:grid-cols-3">
         <ReportsStat :label="t('Visits tracked', 'Visitas registradas')" :loading="loading">
-          <p class="mt-1.5 font-mono text-[23px] font-semibold text-ink-900" data-cy="flow-tracked">{{ report.tracked }}</p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="flow-tracked">{{ report.tracked }}</p>
           <p class="text-[12px] text-ink-muted">{{ coverage === null ? '' : t(`${pct(coverage)} of completed visits`, `${pct(coverage)} de las visitas completadas`) }}</p>
         </ReportsStat>
         <ReportsStat :label="t('Average wait', 'Espera media')" :loading="loading">
-          <p class="mt-1.5 font-mono text-[23px] font-semibold text-ink-900" data-cy="flow-wait">{{ formatFlowMinutes(report.stages.wait.average) }}</p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="flow-wait">{{ formatFlowMinutes(report.stages.wait.average) }}</p>
           <p class="text-[12px] text-ink-muted">{{ t(`median ${formatFlowMinutes(report.stages.wait.median)}`, `mediana ${formatFlowMinutes(report.stages.wait.median)}`) }}</p>
         </ReportsStat>
         <ReportsStat :label="t('Seen on time', 'Atendidos a su hora')" :loading="loading">
-          <p class="mt-1.5 font-mono text-[23px] font-semibold text-ink-900" data-cy="flow-on-time">{{ pct(report.onTime) }}</p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="flow-on-time">{{ pct(report.onTime) }}</p>
           <p class="text-[12px] text-ink-muted">{{ t('within 5 min of the booked time', 'menos de 5 min tras la hora de la cita') }}</p>
         </ReportsStat>
         <ReportsStat :label="t('Average session', 'Consulta media')" :loading="loading">
-          <p class="mt-1.5 font-mono text-[23px] font-semibold text-ink-900" data-cy="flow-session">{{ formatFlowMinutes(report.stages.session.average) }}</p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="flow-session">{{ formatFlowMinutes(report.stages.session.average) }}</p>
           <p class="text-[12px] text-ink-muted">{{ t(`median ${formatFlowMinutes(report.stages.session.median)}`, `mediana ${formatFlowMinutes(report.stages.session.median)}`) }}</p>
         </ReportsStat>
         <ReportsStat class="col-span-2" :label="t('Patients arrive', 'Los pacientes llegan')" :loading="loading">
-          <p class="mt-1.5 font-mono text-[23px] font-semibold text-ink-900" data-cy="flow-arrival">{{ arrivalLabel }}</p>
+          <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="flow-arrival">{{ arrivalLabel }}</p>
           <p class="text-[12px] text-ink-muted">{{ t('median, against the booked time', 'mediana, respecto a la hora de la cita') }}</p>
         </ReportsStat>
       </div>
@@ -189,11 +189,11 @@ const figureValue = 'font-mono text-[13.5px] font-semibold tabular-nums text-ink
               @click="stage = s.key"
             >
               <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span class="text-[14px] font-semibold text-ink-800">{{ s.title }}</span>
+                <span class="text-[14px] font-normal text-ink-800">{{ s.title }}</span>
                 <span class="text-[12px] leading-snug text-ink-muted">{{ s.hint }}</span>
               </span>
               <span class="flex shrink-0 flex-col items-end">
-                <span class="font-mono text-[18px] font-semibold text-ink-900">{{ formatFlowMinutes(report.stages[s.key].average) }}</span>
+                <span class="tabular-nums text-[18px] font-semibold text-ink-900">{{ formatFlowMinutes(report.stages[s.key].average) }}</span>
                 <span class="text-[11.5px] text-ink-muted">{{ t(`${report.stages[s.key].count} visits`, `${report.stages[s.key].count} visitas`) }}</span>
               </span>
             </button>
@@ -205,7 +205,7 @@ const figureValue = 'font-mono text-[13.5px] font-semibold tabular-nums text-ink
             <div v-for="(b, i) in FLOW_BUCKETS" :key="b.key" class="flex items-center gap-3 text-[12.5px]">
               <span class="w-[4.5rem] shrink-0 whitespace-nowrap text-ink-muted">{{ b.key }} min</span>
               <div class="h-2 flex-1 overflow-hidden rounded-pill bg-chip-bg"><div class="h-full rounded-pill bg-brand" :style="{ width: `${Math.round(report.stages[stage].buckets[i] * 100)}%` }" /></div>
-              <span class="w-10 shrink-0 text-right font-mono text-ink-700">{{ pct(report.stages[stage].count ? report.stages[stage].buckets[i] : null) }}</span>
+              <span class="w-10 shrink-0 text-right tabular-nums text-ink-700">{{ pct(report.stages[stage].count ? report.stages[stage].buckets[i] : null) }}</span>
             </div>
           </div>
         </ReportsModule>
@@ -216,8 +216,8 @@ const figureValue = 'font-mono text-[13.5px] font-semibold tabular-nums text-ink
         <ul v-else class="mt-1" data-cy="flow-by-practitioner">
           <li v-for="p in report.byPractitioner" :key="p.practitionerId ?? 'none'" class="border-b border-line-divider py-2.5 last:border-b-0" data-cy="flow-practitioner-row">
             <div class="flex items-baseline justify-between gap-3">
-              <span class="min-w-0 truncate text-[14.5px] font-medium text-ink-900">{{ practitionerName(p.practitionerId) }}</span>
-              <span class="shrink-0 text-[12.5px] text-ink-muted"><span class="font-mono font-semibold text-ink-900">{{ p.visits }}</span> {{ t('visits', 'visitas') }}</span>
+              <span class="min-w-0 truncate text-[14.5px] font-normal text-ink-900">{{ practitionerName(p.practitionerId) }}</span>
+              <span class="shrink-0 text-[12.5px] text-ink-muted"><span class="tabular-nums font-normal text-ink-900">{{ p.visits }}</span> {{ t('visits', 'visitas') }}</span>
             </div>
             <dl class="mt-1.5 grid grid-cols-3 gap-2">
               <div>

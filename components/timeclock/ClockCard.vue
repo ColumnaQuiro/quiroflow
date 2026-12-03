@@ -93,19 +93,19 @@ async function clock(kind: 'in' | 'break_start' | 'break_end' | 'out') {
   >
     <span
       v-if="leftOpen"
-      class="inline-flex h-8 items-center rounded-ctl border border-warning-border bg-warning-bg px-2.5 text-[12.5px] font-medium text-warning-text touch:h-11"
+      class="inline-flex h-8 items-center rounded-ctl border border-warning-border bg-warning-bg px-2.5 text-[12.5px] font-normal text-warning-text touch:h-11"
       data-cy="clock-left-open"
     >{{ t('A day was left open', 'Un día quedó sin salida') }}</span>
     <template v-else>
       <span
         v-if="day"
-        class="inline-flex h-8 items-center gap-1.5 rounded-ctl border px-2.5 text-[12.5px] font-medium touch:h-11"
+        class="inline-flex h-8 items-center gap-1.5 rounded-ctl border px-2.5 text-[12.5px] font-normal touch:h-11"
         :class="state === 'working' ? 'border-success-border bg-success-bg text-success-text' : state === 'on_break' ? 'border-warning-border bg-warning-bg text-warning-text' : 'border-line-control bg-surface text-ink-500'"
         :title="detail"
       >
         <span v-if="state !== 'off'" class="h-1.5 w-1.5 rounded-full" :class="state === 'working' ? 'bg-success-accent' : 'bg-warning-accent'" aria-hidden="true" />
         {{ state === 'working' ? t('Working', 'En jornada') : state === 'on_break' ? t('On a break', 'En pausa') : t('Clocked out', 'Salida') }}
-        <span class="font-mono" data-cy="clock-worked">{{ formatWorked(day.workedMinutes) }}</span>
+        <span class="tabular-nums" data-cy="clock-worked">{{ formatWorked(day.workedMinutes) }}</span>
       </span>
       <span class="sr-only" data-cy="clock-detail">{{ detail }}</span>
       <UiBtn v-if="state === 'off'" variant="secondary" size="sm" :disabled="busy" data-cy="clock-in" @click="clock('in')">
@@ -117,7 +117,7 @@ async function clock(kind: 'in' | 'break_start' | 'break_end' | 'out') {
         <UiBtn variant="secondary" size="sm" class="!text-danger-text" :disabled="busy" data-cy="clock-out" @click="clock('out')">{{ t('Clock out', 'Salida') }}</UiBtn>
       </template>
     </template>
-    <NuxtLink :to="monthTo" class="px-1 text-[12.5px] font-semibold text-brand-text hover:text-brand-hover" data-cy="clock-month">{{ t('My month', 'Mi mes') }}</NuxtLink>
+    <NuxtLink :to="monthTo" class="px-1 text-[12.5px] font-normal text-brand-text hover:text-brand-hover" data-cy="clock-month">{{ t('My month', 'Mi mes') }}</NuxtLink>
     <p v-if="error" role="alert" class="w-full text-[12px] text-danger-text">{{ error }}</p>
   </section>
   <section
@@ -126,7 +126,7 @@ async function clock(kind: 'in' | 'break_start' | 'break_end' | 'out') {
     data-cy="clock-card"
     :data-state="state"
   >
-    <span class="font-mono text-[15px] font-semibold text-ink-900" data-cy="clock-worked">{{ formatWorked(day?.workedMinutes ?? 0) }}</span>
+    <span class="tabular-nums text-[15px] font-normal text-ink-900" data-cy="clock-worked">{{ formatWorked(day?.workedMinutes ?? 0) }}</span>
     <span class="min-w-0 flex-1 truncate text-[12.5px] text-ink-muted" data-cy="clock-detail">
       {{ detail }}<template v-if="state === 'working'"> · {{ t('working', 'trabajando') }}</template><template v-else-if="state === 'on_break'"> · {{ t('on a break', 'en pausa') }}</template>
     </span>
@@ -137,14 +137,14 @@ async function clock(kind: 'in' | 'break_start' | 'break_end' | 'out') {
         <UiBtn v-else variant="secondary" size="sm" :disabled="busy" data-cy="clock-back" @click="clock('break_end')">{{ t('Back from break', 'Vuelta') }}</UiBtn>
         <UiBtn variant="secondary" size="sm" class="!text-danger-text" :disabled="busy" data-cy="clock-out" @click="clock('out')">{{ t('Clock out', 'Salida') }}</UiBtn>
       </template>
-      <NuxtLink :to="monthTo" class="text-[12.5px] font-semibold text-brand-text" data-cy="clock-month">{{ t('My month', 'Mi mes') }}</NuxtLink>
+      <NuxtLink :to="monthTo" class="text-[12.5px] font-normal text-brand-text" data-cy="clock-month">{{ t('My month', 'Mi mes') }}</NuxtLink>
     </div>
     <p v-if="error" role="alert" class="w-full text-[12.5px] text-danger-text">{{ error }}</p>
   </section>
   <section v-else-if="exempt === false" class="rounded-card border border-line bg-surface p-4" data-cy="clock-card" :data-state="state">
     <div class="flex items-baseline justify-between gap-3">
-      <p class="text-[11px] font-[640] uppercase tracking-[.05em] text-ink-muted">{{ t("Today's working time", 'Jornada de hoy') }}</p>
-      <span class="font-mono text-[20px] font-semibold text-ink-900" data-cy="clock-worked">{{ formatWorked(day?.workedMinutes ?? 0) }}</span>
+      <p class="text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t("Today's working time", 'Jornada de hoy') }}</p>
+      <span class="tabular-nums text-[20px] font-semibold text-ink-900" data-cy="clock-worked">{{ formatWorked(day?.workedMinutes ?? 0) }}</span>
     </div>
     <p v-if="detail" class="mt-1 text-[12.5px] text-ink-muted" data-cy="clock-detail">
       {{ detail }}<template v-if="state === 'working'"> · {{ t('working', 'trabajando') }}</template><template v-else-if="state === 'on_break'"> · {{ t('on a break', 'en pausa') }}</template>
@@ -166,7 +166,7 @@ async function clock(kind: 'in' | 'break_start' | 'break_end' | 'out') {
     <p v-if="error" role="alert" class="mt-2 text-[12.5px] text-danger-text">{{ error }}</p>
     <p class="mt-3 text-[12px] text-ink-muted">
       {{ t('The time is the server\'s. Forgot to clock? Ask for a correction in', 'La hora la pone el servidor. ¿Olvidaste fichar? Pide una corrección en') }}
-      <NuxtLink :to="monthTo" class="font-semibold text-brand-text" data-cy="clock-month">{{ t('My month', 'Mi mes') }}</NuxtLink>.
+      <NuxtLink :to="monthTo" class="font-normal text-brand-text" data-cy="clock-month">{{ t('My month', 'Mi mes') }}</NuxtLink>.
     </p>
   </section>
 </template>

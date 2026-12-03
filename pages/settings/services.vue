@@ -173,14 +173,14 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_110px] items-center gap-3 sm:grid-co
 
           <section aria-labelledby="h-services" class="overflow-hidden rounded-card border border-line bg-surface">
             <div class="flex flex-wrap items-center gap-2 px-[18px] pb-3 pt-4">
-              <h2 id="h-services" class="flex-1 text-[16px] font-bold text-ink-900">{{ t(`Services · ${services.length}`, `Servicios · ${services.length}`) }}</h2>
+              <h2 id="h-services" class="flex-1 text-[16px] font-semibold text-ink-900">{{ t(`Services · ${services.length}`, `Servicios · ${services.length}`) }}</h2>
               <label class="flex h-9 touch:h-11 w-full items-center gap-2 rounded-ctl border border-line-control px-3 text-ink-muted focus-within:border-brand focus-within:shadow-focus sm:w-[260px]">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
                 <input v-model="query" type="search" :placeholder="t('Search service', 'Buscar servicio')" :aria-label="t('Search service', 'Buscar servicio')" class="min-w-0 flex-1 border-0 bg-transparent text-[14px] text-ink-900 outline-none" />
               </label>
             </div>
 
-            <div :class="grid" class="border-t border-line-row bg-surface-subtle px-[18px] py-2 text-[11px] font-[640] uppercase tracking-[.07em] text-ink-muted max-sm:hidden">
+            <div :class="grid" class="border-t border-line-row bg-surface-subtle px-[18px] py-2 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted max-sm:hidden">
               <span>{{ t('Name', 'Nombre') }}</span>
               <span class="text-right">{{ t('Price', 'Precio') }}</span>
               <span class="text-right">{{ t('Charged', 'Cobrado') }}</span>
@@ -206,14 +206,14 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_110px] items-center gap-3 sm:grid-co
                 <span class="col-span-2 flex justify-end gap-1.5 sm:col-span-1">
                   <UiBtn variant="primary" type="submit" data-cy="service-edit-save">{{ t('Save', 'Guardar') }}</UiBtn>
                 </span>
-                <p v-if="editError" class="col-span-full text-[12.5px] font-semibold text-danger-text">{{ editError }}</p>
+                <p v-if="editError" class="col-span-full text-[12.5px] font-normal text-danger-text">{{ editError }}</p>
               </form>
               <div v-else data-cy="service-row" :class="grid" class="min-h-[58px] border-t border-line-row py-1.5 pl-[18px] pr-3">
                 <div class="flex min-w-0 flex-col">
                   <strong class="truncate text-[15px] text-ink-900" data-cy="service-name">{{ s.name }}</strong>
                   <span class="text-[12.5px] text-ink-muted sm:hidden">{{ usesLabel(s.id) }}</span>
                 </div>
-                <span class="text-right text-[15px] font-semibold text-ink-900" data-cy="service-price">{{ formatEur(s.price_cents) }}</span>
+                <span class="text-right text-[15px] font-normal text-ink-900" data-cy="service-price">{{ formatEur(s.price_cents) }}</span>
                 <span class="text-right text-[13px] text-ink-muted max-sm:hidden" data-cy="service-uses">{{ usesLabel(s.id) }}</span>
                 <span class="col-span-2 flex justify-end sm:col-span-1">
                   <button type="button" data-cy="service-edit" :class="iconBtn" :aria-label="t(`Edit ${s.name}`, `Editar ${s.name}`)" @click="startEdit(s)">
@@ -239,7 +239,7 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_110px] items-center gap-3 sm:grid-co
               />
               <input v-model="newPrice" data-cy="service-new-price" type="text" inputmode="decimal" placeholder="40,00" :aria-label="t('Price (€)', 'Precio (€)')" :class="[inputClass, '!w-[110px] text-right']" />
               <UiBtn type="submit" data-cy="service-new-save" :disabled="adding || !newName.trim()">{{ adding ? t('Adding…', 'Añadiendo…') : t('Add', 'Añadir') }}</UiBtn>
-              <p v-if="addError" class="w-full text-[12.5px] font-semibold text-danger-text">{{ addError }}</p>
+              <p v-if="addError" class="w-full text-[12.5px] font-normal text-danger-text">{{ addError }}</p>
             </form>
 
             <p class="border-t border-line-row px-[18px] py-3 text-[13px] text-ink-muted">

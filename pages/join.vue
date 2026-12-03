@@ -115,7 +115,7 @@ watch(user, async (value) => {
 
       <template v-else-if="state === 'linking'">
         <p class="text-sm text-ink-500">{{ t('Bringing over your imported appointments…', 'Trayendo tus citas importadas…') }}</p>
-        <p v-if="linkRemaining > 0" class="mt-2 font-mono text-[13px] text-ink-700" data-cy="join-link-progress">
+        <p v-if="linkRemaining > 0" class="mt-2 tabular-nums text-[13px] text-ink-700" data-cy="join-link-progress">
           {{ linkedSoFar }} / {{ linkedSoFar + linkRemaining }}
         </p>
       </template>
@@ -124,10 +124,10 @@ watch(user, async (value) => {
         <h1 class="text-lg font-semibold text-ink-900">{{ t("You've been invited to QuiroFlow", 'Te han invitado a QuiroFlow') }}</h1>
         <p class="mt-2 text-sm text-ink-500">{{ t('Sign in or create an account to join. Already have one with this email? Sign in.', 'Inicia sesión o crea una cuenta para unirte. ¿Ya tienes una con este email? Inicia sesión.') }}</p>
         <div class="mt-4 flex flex-col gap-2">
-          <NuxtLink to="/login" class="rounded-ctl bg-brand px-4 py-2 text-sm font-medium text-brand-on hover:bg-brand-hover">
+          <NuxtLink to="/login" class="rounded-ctl bg-brand px-4 py-2 text-sm font-normal text-brand-on hover:bg-brand-hover">
             {{ t('Sign in', 'Iniciar sesión') }}
           </NuxtLink>
-          <NuxtLink to="/signup" class="rounded-ctl border border-line-control px-4 py-2 text-sm font-medium text-ink-700 hover:bg-surface-subtle">
+          <NuxtLink to="/signup" class="rounded-ctl border border-line-control px-4 py-2 text-sm font-normal text-ink-700 hover:bg-surface-subtle">
             {{ t('Create an account', 'Crear una cuenta') }}
           </NuxtLink>
         </div>
@@ -135,7 +135,7 @@ watch(user, async (value) => {
 
       <template v-else-if="state === 'already-member'">
         <p class="text-sm text-ink-500">{{ t("You're already part of a practice.", 'Ya formas parte de una consulta.') }}</p>
-        <NuxtLink to="/dashboard" class="mt-4 inline-block text-sm font-medium text-brand hover:text-brand-hover">
+        <NuxtLink to="/dashboard" class="mt-4 inline-block text-sm font-normal text-brand hover:text-brand-hover">
           {{ t('Go to dashboard', 'Ir al panel') }}
         </NuxtLink>
       </template>
@@ -148,7 +148,7 @@ watch(user, async (value) => {
         <button
           v-if="user"
           type="button"
-          class="mt-4 text-sm font-medium text-brand hover:text-brand-hover"
+          class="mt-4 text-sm font-normal text-brand hover:text-brand-hover"
           data-test="join-start-own-practice"
           @click="startOwnPractice"
         >

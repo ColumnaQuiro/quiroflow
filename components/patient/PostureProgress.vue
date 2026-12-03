@@ -203,7 +203,7 @@ const showAll = ref(false)
     </p>
     <template v-else>
       <section v-if="sent.length" class="flex flex-col gap-2 rounded-card border border-line bg-surface p-4 shadow-card" data-cy="patient-posture-sent">
-        <p class="text-[11px] font-[640] uppercase tracking-[.05em] text-ink-muted">{{ t('From your clinic', 'De tu clínica') }}</p>
+        <p class="text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t('From your clinic', 'De tu clínica') }}</p>
         <button
           v-for="c in sent"
           :key="c.id"
@@ -214,11 +214,11 @@ const showAll = ref(false)
           data-cy="patient-posture-sent-item"
           @click="sentId = c.id"
         >
-          <span class="text-[14px] font-semibold" :class="sentId === c.id ? 'text-brand-text' : 'text-ink-900'">{{ t(`Comparison: ${longDay(c.before.takenAt)} and ${longDay(c.after.takenAt)}`, `Comparativa: ${longDay(c.before.takenAt)} y ${longDay(c.after.takenAt)}`) }}</span>
+          <span class="text-[14px] font-normal" :class="sentId === c.id ? 'text-brand-text' : 'text-ink-900'">{{ t(`Comparison: ${longDay(c.before.takenAt)} and ${longDay(c.after.takenAt)}`, `Comparativa: ${longDay(c.before.takenAt)} y ${longDay(c.after.takenAt)}`) }}</span>
           <span v-if="c.by" class="text-[12px] text-ink-muted">{{ t(`Sent by ${c.by}`, `Te la envía ${c.by}`) }}</span>
         </button>
         <p v-if="opened?.note" class="whitespace-pre-line rounded-ctl bg-surface-subtle px-3 py-2.5 text-[14px] leading-relaxed text-ink-900" data-cy="patient-posture-sent-note">{{ opened.note }}</p>
-        <button v-if="opened && list.length > 1" type="button" class="h-11 self-start text-[13px] font-semibold text-brand-text" data-cy="patient-posture-own" @click="sentId = null">{{ t('Compare other dates myself', 'Comparar yo otras fechas') }}</button>
+        <button v-if="opened && list.length > 1" type="button" class="h-11 self-start text-[13px] font-normal text-brand-text" data-cy="patient-posture-own" @click="sentId = null">{{ t('Compare other dates myself', 'Comparar yo otras fechas') }}</button>
       </section>
 
       <p v-if="list.length" class="text-[13px] text-ink-muted">
@@ -233,7 +233,7 @@ const showAll = ref(false)
             v-for="m in metrics"
             :key="m.key"
             type="button"
-            class="h-9 shrink-0 rounded-pill border px-3 text-[13px] font-semibold"
+            class="h-9 shrink-0 rounded-ctl border px-3 text-[13px] font-normal"
             :class="key === m.key ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700'"
             :aria-pressed="key === m.key"
             :data-cy="`patient-posture-metric-${m.key}`"
@@ -241,10 +241,10 @@ const showAll = ref(false)
           >{{ word(m.words.short) }}</button>
         </div>
         <div class="flex flex-wrap items-baseline gap-2">
-          <span class="font-mono text-[28px] font-semibold text-ink-900" :data-cy="metric.key === 'headWeight' ? 'patient-posture-weight' : undefined">{{ withUnit(latestValue.value, metric.unit) }}</span>
+          <span class="tabular-nums text-[28px] font-semibold text-ink-900" :data-cy="metric.key === 'headWeight' ? 'patient-posture-weight' : undefined">{{ withUnit(latestValue.value, metric.unit) }}</span>
           <span
             v-if="summary"
-            class="rounded-pill px-2.5 py-0.5 text-[13px] font-semibold"
+            class="rounded-pill px-2.5 py-0.5 text-[13px] font-normal"
             :class="summary.better === true ? 'bg-success-bg text-success-text' : summary.better === false ? 'bg-warning-bg text-warning-text' : 'bg-surface-subtle text-ink-700'"
             data-cy="patient-posture-delta"
             :data-better="summary.better === null ? 'same' : String(summary.better)"
@@ -272,11 +272,11 @@ const showAll = ref(false)
         </template>
         <p v-else class="text-[12.5px] text-ink-muted">{{ t('With your next assessment you will see here how it changes.', 'Con tu próxima valoración verás aquí cómo cambia.') }}</p>
         <p class="text-[12.5px] leading-relaxed text-ink-700">{{ word(metric.words.help) }}</p>
-        <p class="text-[12px] font-semibold text-success-text">{{ t(`Green line: ${word(metric.words.ideal)}. The closer, the better.`, `Línea verde: ${word(metric.words.ideal)}. Cuanto más cerca, mejor.`) }}</p>
+        <p class="text-[12px] font-normal text-success-text">{{ t(`Green line: ${word(metric.words.ideal)}. The closer, the better.`, `Línea verde: ${word(metric.words.ideal)}. Cuanto más cerca, mejor.`) }}</p>
       </section>
 
       <section v-if="views.length" class="flex flex-col gap-2.5 rounded-card border border-line bg-surface p-4 shadow-card" data-cy="patient-posture-photos">
-        <p class="text-[11px] font-[640] uppercase tracking-[.05em] text-ink-muted">{{ pair.length > 1 ? t('Before and now', 'Antes y ahora') : t('Your photos', 'Tus fotos') }}</p>
+        <p class="text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ pair.length > 1 ? t('Before and now', 'Antes y ahora') : t('Your photos', 'Tus fotos') }}</p>
         <!-- With only two there is nothing to choose. -->
         <div v-if="!opened && list.length > 2" class="grid grid-cols-2 gap-2.5">
           <label class="flex min-w-0 flex-col gap-1 text-[12px] text-ink-muted">
@@ -299,15 +299,15 @@ const showAll = ref(false)
           </figure>
         </div>
         <div v-if="views.length > 1" class="flex flex-wrap gap-1.5" role="group" :aria-label="t('View', 'Vista')">
-          <button v-for="v in views" :key="v" type="button" class="h-9 rounded-pill border px-3 text-[13px] font-semibold" :class="view === v ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700'" :aria-pressed="view === v" @click="view = v">{{ VIEW_LABELS[v] }}</button>
+          <button v-for="v in views" :key="v" type="button" class="h-9 rounded-ctl border px-3 text-[13px] font-normal" :class="view === v ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700'" :aria-pressed="view === v" @click="view = v">{{ VIEW_LABELS[v] }}</button>
         </div>
         <p v-if="ghost" class="text-[12px] text-ink-muted">{{ t(`Dashed white line: your posture on ${longDay(before!.takenAt)}, over the later photo.`, `Línea blanca discontinua: tu postura del ${longDay(before!.takenAt)}, sobre la foto posterior.`) }}</p>
       </section>
 
       <section v-if="compared" class="flex flex-col gap-3 rounded-card border border-line bg-surface p-4 shadow-card" data-cy="patient-posture-comparison">
-        <p class="text-[11px] font-[640] uppercase tracking-[.05em] text-ink-muted">{{ t('What has changed', 'Qué ha cambiado') }}</p>
+        <p class="text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t('What has changed', 'Qué ha cambiado') }}</p>
         <PostureCompare :before="compared[0]!" :after="compared[1]!" :before-at="before!.takenAt" :after-at="after!.takenAt" audience="patient" />
-        <button type="button" class="h-11 rounded-ctl border border-line-control bg-surface px-4 text-[13.5px] font-semibold text-ink-900 disabled:opacity-60" :disabled="comparing" data-cy="patient-posture-comparison-report" @click="openComparison">
+        <button type="button" class="h-11 rounded-ctl border border-line-control bg-surface px-4 text-[13.5px] font-normal text-ink-900 disabled:opacity-60" :disabled="comparing" data-cy="patient-posture-comparison-report" @click="openComparison">
           {{ comparing ? t('Preparing…', 'Preparando…') : t('Download the comparison (PDF)', 'Descargar la comparativa (PDF)') }}
         </button>
         <p v-if="compareError" role="alert" class="text-[12.5px] text-danger-text" data-cy="patient-posture-comparison-error">{{ compareError }}</p>
@@ -318,23 +318,23 @@ const showAll = ref(false)
           <p class="text-[14.5px] font-semibold text-ink-900">{{ t('Your posture report', 'Tu informe postural') }}</p>
           <p class="text-[12.5px] text-ink-muted">{{ t(`Assessment of ${longDay(latest!.takenAt)} · PDF`, `Valoración del ${longDay(latest!.takenAt)} · PDF`) }}</p>
         </div>
-        <button type="button" class="h-11 shrink-0 rounded-ctl bg-brand px-4 text-[13.5px] font-semibold text-brand-on disabled:opacity-60" :disabled="reporting !== null" data-cy="patient-posture-report" @click="openReport(latest!.id)">
+        <button type="button" class="h-11 shrink-0 rounded-ctl bg-brand px-4 text-[13.5px] font-normal text-brand-on disabled:opacity-60" :disabled="reporting !== null" data-cy="patient-posture-report" @click="openReport(latest!.id)">
           {{ reporting === latest!.id ? t('Preparing…', 'Preparando…') : t('Download', 'Descargar') }}
         </button>
       </section>
       <p v-if="reportError" role="alert" class="-mt-1 text-[12.5px] text-danger-text" data-cy="patient-posture-report-error">{{ reportError }}</p>
 
       <section v-if="list.length > 1" class="overflow-hidden rounded-card border border-line bg-surface shadow-card">
-        <p class="px-4 pb-1.5 pt-3.5 text-[11px] font-[640] uppercase tracking-[.05em] text-ink-muted">{{ t('All your assessments', 'Todas tus valoraciones') }}</p>
+        <p class="px-4 pb-1.5 pt-3.5 text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t('All your assessments', 'Todas tus valoraciones') }}</p>
         <ul class="divide-y divide-line-divider">
           <li v-for="a in showAll ? history : history.slice(0, 4)" :key="a.id" class="flex items-center gap-3 px-4 py-2">
             <span class="flex-1 text-[13.5px] text-ink-900">{{ longDay(a.takenAt) }}</span>
-            <button type="button" class="h-11 text-[13px] font-semibold text-brand-text disabled:opacity-60" :disabled="reporting !== null" @click="openReport(a.id)">
+            <button type="button" class="h-11 text-[13px] font-normal text-brand-text disabled:opacity-60" :disabled="reporting !== null" @click="openReport(a.id)">
               {{ reporting === a.id ? t('Preparing…', 'Preparando…') : t('Report', 'Informe') }}
             </button>
           </li>
         </ul>
-        <button v-if="!showAll && history.length > 4" type="button" class="h-11 w-full border-t border-line-divider text-[13px] font-semibold text-ink-muted" @click="showAll = true">
+        <button v-if="!showAll && history.length > 4" type="button" class="h-11 w-full border-t border-line-divider text-[13px] font-normal text-ink-muted" @click="showAll = true">
           {{ t(`Show all ${history.length}`, `Ver las ${history.length}`) }}
         </button>
       </section>

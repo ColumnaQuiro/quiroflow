@@ -201,7 +201,7 @@ useFocusTrap(draftPanel, () => (draft.value = null), () => !!draft.value)
         <div class="flex min-w-0 max-w-[820px] flex-1 flex-col gap-4" data-cy="attr-settings" :data-ready="loading ? undefined : 'true'">
           <p class="text-[13.5px] text-ink-muted">
             {{ t('Your own fields on the patient’s record, beyond the standard ones. To ask for one when adding a patient, turn it on in', 'Campos propios en la ficha del paciente, además de los estándar. Para pedirlo al añadir un paciente, actívalo en') }}
-            <NuxtLink to="/settings/new-patient-fields" class="font-medium text-brand-text hover:underline">{{ t('New Patient Fields', 'Campos de nuevo paciente') }}</NuxtLink>.
+            <NuxtLink to="/settings/new-patient-fields" class="font-normal text-brand-text hover:underline">{{ t('New Patient Fields', 'Campos de nuevo paciente') }}</NuxtLink>.
           </p>
 
           <div role="tablist" class="inline-flex self-start gap-0.5 rounded-[9px] bg-chip-bg p-[3px]">
@@ -230,7 +230,7 @@ useFocusTrap(draftPanel, () => (draft.value = null), () => !!draft.value)
             </template>
             <p v-else-if="active.length === 0" class="border-t border-line-row px-[18px] py-6 text-center text-[14px] text-ink-muted">
               {{ t('No fields here yet.', 'Aún no hay campos aquí.') }}
-              <button type="button" class="font-medium text-brand-text hover:underline" @click="startAdd">{{ t('Add the first one', 'Añade el primero') }}</button>
+              <button type="button" class="font-normal text-brand-text hover:underline" @click="startAdd">{{ t('Add the first one', 'Añade el primero') }}</button>
             </p>
             <div
               v-for="(a, i) in active"
@@ -288,25 +288,25 @@ useFocusTrap(draftPanel, () => (draft.value = null), () => !!draft.value)
         @submit.prevent="saveDraft"
       >
         <h2 class="text-[15px] font-semibold text-ink-900">{{ draft.id ? t('Edit field', 'Editar campo') : t('Add field', 'Añadir campo') }}</h2>
-        <label class="block text-[12.5px] font-semibold text-ink-700">
+        <label class="block text-[12.5px] font-normal text-ink-700">
           {{ t('Name', 'Nombre') }}
           <input v-model="draft.label" type="text" maxlength="80" required :placeholder="t('e.g. Sport they play', 'ej. Deporte que practica')" :class="[inputClass, 'mt-1']" data-cy="attr-form-label" />
         </label>
-        <label class="block text-[12.5px] font-semibold text-ink-700">
+        <label class="block text-[12.5px] font-normal text-ink-700">
           {{ t('Section', 'Sección') }}
           <select v-model="draft.section" :class="[inputClass, 'mt-1']" data-cy="attr-form-section">
             <option v-for="s in SECTIONS" :key="s.value" :value="s.value">{{ s.label }}</option>
           </select>
           <span class="mt-1 block text-[12px] font-normal text-ink-muted">{{ SECTIONS.find((s) => s.value === draft!.section)?.hint }}</span>
         </label>
-        <label class="block text-[12.5px] font-semibold text-ink-700">
+        <label class="block text-[12.5px] font-normal text-ink-700">
           {{ t('Type', 'Tipo') }}
           <select v-model="draft.kind" :disabled="kindLocked" :class="[inputClass, 'mt-1 disabled:bg-surface-subtle disabled:text-ink-muted']" data-cy="attr-form-kind">
             <option v-for="k in PATIENT_ATTRIBUTE_KINDS" :key="k" :value="k">{{ patientAttributeKindLabel(k, t) }}</option>
           </select>
           <span v-if="kindLocked" class="mt-1 block text-[12px] font-normal text-ink-muted">{{ t('Patients have answers in it, so its type stays.', 'Hay pacientes con respuestas, así que el tipo no cambia.') }}</span>
         </label>
-        <label v-if="draft.kind === 'choice'" class="block text-[12.5px] font-semibold text-ink-700">
+        <label v-if="draft.kind === 'choice'" class="block text-[12.5px] font-normal text-ink-700">
           {{ t('Options, one per line', 'Opciones, una por línea') }}
           <textarea
             v-model="draft.options"
@@ -317,7 +317,7 @@ useFocusTrap(draftPanel, () => (draft.value = null), () => !!draft.value)
           />
           <span v-if="draft.id" class="mt-1 block text-[12px] font-normal text-ink-muted">{{ t('Rewording an option leaves answers already given as they were.', 'Cambiar una opción no modifica las respuestas ya dadas.') }}</span>
         </label>
-        <p v-if="formError" class="text-[12.5px] font-semibold text-danger-text" data-cy="attr-form-error">{{ formError }}</p>
+        <p v-if="formError" class="text-[12.5px] font-normal text-danger-text" data-cy="attr-form-error">{{ formError }}</p>
         <div class="flex justify-end gap-2">
           <UiBtn variant="ghost" @click="draft = null">{{ t('Cancel', 'Cancelar') }}</UiBtn>
           <UiBtn type="submit" variant="primary" :disabled="saving" data-cy="attr-form-save">{{ saving ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}</UiBtn>

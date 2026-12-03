@@ -111,7 +111,7 @@ function describe(r: RoleRow) {
       <NuxtLink
         to="/settings/roles/compare"
         data-cy="roles-compare"
-        class="inline-flex h-9 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] font-medium text-ink-500 hover:border-line-controlHover touch:h-11"
+        class="inline-flex h-9 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] font-normal text-ink-500 hover:border-line-controlHover touch:h-11"
       >
         {{ t('Compare roles', 'Comparar roles') }}
       </NuxtLink>
@@ -127,7 +127,7 @@ function describe(r: RoleRow) {
           <p class="text-[13.5px] text-ink-muted">{{ t('What each person on the team can see and do.', 'Qué puede ver y hacer cada persona del equipo.') }}</p>
           <p class="rounded-ctl border border-line bg-surface-subtle px-3.5 py-3 text-[13.5px] leading-snug text-ink-700">
             {{ t('A role is a set of permissions. Each person is given one from their page in', 'Un rol es un conjunto de permisos. Se asigna a cada persona desde su ficha en') }}
-            <NuxtLink to="/settings/team" class="font-semibold text-brand-text hover:underline">{{ t('Team', 'Equipo') }}</NuxtLink>.
+            <NuxtLink to="/settings/team" class="font-normal text-brand-text hover:underline">{{ t('Team', 'Equipo') }}</NuxtLink>.
             {{ t('Owners can do everything, whatever role they have.', 'Los propietarios lo pueden todo, tengan el rol que tengan.') }}
           </p>
 
@@ -161,7 +161,7 @@ function describe(r: RoleRow) {
                     v-for="(m, i) in (membersByRole.get(r.id) ?? []).slice(0, 4)"
                     :key="m.id"
                     :title="m.full_name"
-                    class="inline-flex h-[30px] w-[30px] items-center justify-center rounded-full text-[12px] font-bold"
+                    class="inline-flex h-[30px] w-[30px] items-center justify-center rounded-full text-[12px] font-semibold"
                     :class="tone(i)"
                     data-cy="role-card-avatar"
                   >
@@ -189,7 +189,7 @@ function describe(r: RoleRow) {
       @cancel="newOpen = false"
     >
       <form class="flex flex-col gap-4" data-cy="role-new-form" @submit.prevent="createRole">
-        <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+        <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
           {{ t('Name', 'Nombre') }}
           <input
             v-model="newName"
@@ -202,12 +202,12 @@ function describe(r: RoleRow) {
             :aria-invalid="newTried && (nameEmpty || nameTaken) ? 'true' : undefined"
             aria-describedby="role-new-name-error"
           />
-          <span v-if="newTried && nameEmpty" id="role-new-name-error" class="text-[12.5px] font-semibold text-danger-text" data-cy="role-new-error">{{ t('A role needs a name.', 'El rol necesita un nombre.') }}</span>
-          <span v-else-if="nameTaken" id="role-new-name-error" class="text-[12.5px] font-semibold text-danger-text" data-cy="role-new-error">
+          <span v-if="newTried && nameEmpty" id="role-new-name-error" class="text-[12.5px] font-normal text-danger-text" data-cy="role-new-error">{{ t('A role needs a name.', 'El rol necesita un nombre.') }}</span>
+          <span v-else-if="nameTaken" id="role-new-name-error" class="text-[12.5px] font-normal text-danger-text" data-cy="role-new-error">
             {{ t(`"${displayRoleName(nameTaken.name, t)}" already exists. Choose another name, for example "${newName.trim()} (afternoons)".`, `«${displayRoleName(nameTaken.name, t)}» ya existe. Elige otro nombre, por ejemplo «${newName.trim()} de tarde».`) }}
           </span>
         </label>
-        <label class="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-700">
+        <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
           {{ t('Start with the permissions of', 'Empezar con los permisos de') }}
           <select
             v-model="copyFrom"

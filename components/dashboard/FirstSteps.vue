@@ -277,7 +277,7 @@ function dismiss() {
         <div class="flex shrink-0 items-center gap-2">
           <NuxtLink
             to="/settings/online-booking"
-            class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] font-medium text-ink-500 hover:border-line-controlHover touch:h-11"
+            class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] font-normal text-ink-500 hover:border-line-controlHover touch:h-11"
           >
             {{ t('Online booking', 'Reserva online') }}
           </NuxtLink>
@@ -297,7 +297,7 @@ function dismiss() {
           </div>
           <button
             type="button"
-            class="-mr-1.5 -mt-1 inline-flex h-7 shrink-0 items-center rounded-ctlSm px-1.5 text-[12px] font-medium text-ink-muted2 hover:bg-surface-subtle hover:text-ink-600 touch:h-10"
+            class="-mr-1.5 -mt-1 inline-flex h-7 shrink-0 items-center rounded-ctlSm px-1.5 text-[12px] font-normal text-ink-muted2 hover:bg-surface-subtle hover:text-ink-600 touch:h-10"
             data-cy="first-steps-dismiss"
             @click="dismiss"
           >
@@ -321,7 +321,7 @@ function dismiss() {
             :aria-current="step.key === currentKey ? 'step' : undefined"
           >
             <span
-              class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11.5px] font-semibold tabular-nums"
+              class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11.5px] font-normal tabular-nums"
               :class="
                 step.done
                   ? 'border border-success-border bg-success-bg text-success-text'
@@ -340,7 +340,7 @@ function dismiss() {
             <div class="min-w-0 flex-1">
               <h3 class="text-[13.5px] font-semibold" :class="step.done ? 'text-ink-muted' : 'text-ink-900'">
                 {{ step.title }}
-                <span v-if="step.optional && !step.done" class="ml-1 text-[11.5px] font-medium text-ink-muted">{{ t('Optional', 'Opcional') }}</span>
+                <span v-if="step.optional && !step.done" class="ml-1 text-[11.5px] font-normal text-ink-muted">{{ t('Optional', 'Opcional') }}</span>
               </h3>
               <p v-if="!step.done" class="mt-1 max-w-[42ch] text-[12.5px] leading-[1.5] text-ink-muted">{{ step.body }}</p>
 
@@ -350,8 +350,8 @@ function dismiss() {
                   class="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-ctl px-3 text-[12.5px] touch:h-10"
                   :class="
                     step.key === currentKey
-                      ? 'border border-brand bg-brand font-semibold text-brand-on hover:bg-brand-hover'
-                      : 'border border-line-control bg-surface font-medium text-ink-500 hover:border-line-controlHover'
+                      ? 'border border-brand bg-brand font-normal text-brand-on hover:bg-brand-hover'
+                      : 'border border-line-control bg-surface font-normal text-ink-500 hover:border-line-controlHover'
                   "
                 >
                   {{ step.action.label }}

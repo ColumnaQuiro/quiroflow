@@ -67,7 +67,7 @@ const rows = computed(() =>
 
 <template>
   <div class="rounded-card border border-line bg-surface shadow-card px-4 py-3.5" data-cy="staff-push-settings">
-    <p class="text-[13.5px] font-medium text-ink-900">{{ t('Notifications', 'Avisos') }}</p>
+    <p class="text-[13.5px] font-normal text-ink-900">{{ t('Notifications', 'Avisos') }}</p>
     <p class="mt-0.5 text-[12px] leading-snug text-ink-muted">{{ t('Only about your patients and your diary.', 'Solo de tus pacientes y tu agenda.') }}</p>
     <div class="mt-1.5 divide-y divide-line-row" :class="loaded ? '' : 'opacity-60'">
       <button
@@ -87,7 +87,7 @@ const rows = computed(() =>
         </span>
       </button>
     </div>
-    <p class="mt-3 text-[13.5px] font-medium text-ink-900">{{ t('Do not disturb', 'No molestar') }}</p>
+    <p class="mt-3 text-[13.5px] font-normal text-ink-900">{{ t('Do not disturb', 'No molestar') }}</p>
     <button type="button" role="switch" :aria-checked="prefs.quiet_hours" class="flex min-h-11 w-full items-center justify-between gap-3 text-left" :disabled="!loaded" data-cy="push-quiet_hours" @click="flip('quiet_hours')">
       <span>
         <span class="block text-[14px] text-ink-900">{{ t('Outside my working hours', 'Fuera de mi horario') }}</span>
@@ -100,7 +100,7 @@ const rows = computed(() =>
     <p v-if="error" role="alert" class="mt-1 text-[12.5px] text-danger-text">{{ error }}</p>
     <p v-if="loadFailed" role="alert" class="mt-1 text-[12.5px] text-danger-text">
       {{ t('Could not load your settings.', 'No se han podido cargar tus avisos.') }}
-      <button type="button" class="ml-1 font-semibold text-brand-text" @click="load">{{ t('Try again', 'Reintentar') }}</button>
+      <button type="button" class="ml-1 font-normal text-brand-text" @click="load">{{ t('Try again', 'Reintentar') }}</button>
     </p>
   </div>
 </template>

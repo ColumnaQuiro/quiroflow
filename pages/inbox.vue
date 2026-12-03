@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { fetchPatientAiDetails, latestHandoverReason, type InboxAiState } from '~/utils/inboxAiState'
-import { normalizeSearchTerm } from '~/utils/searchText'
+import { normalizeSearchTerm, searchNameFilter } from '~/utils/searchText'
 import { notesBetween } from '~/utils/inboxNotes'
 import { matchPendingToServer, mergePendingIntoThread, newestInConversation } from '~/utils/inboxPendingMessages'
 import { CHANNEL_LABEL } from '~/composables/useGrowthConversations'
@@ -1121,7 +1121,7 @@ watch(composeQuery, (q) => {
     const { data, error } = await supabase
       .from('patients')
       .select('id, first_name, last_name')
-      .ilike('search_name', `%${normalizeSearchTerm(q.trim())}%`)
+      .or(searchNameFilter(q.trim()))
       .order('first_name')
       .limit(20)
     if (error) throw error

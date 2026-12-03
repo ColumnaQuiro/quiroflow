@@ -27,6 +27,7 @@ const { can } = usePermission()
 const { showToast } = useToast()
 const logAccess = useAccessLog()
 const patientId = route.params.id as string
+const backTo = usePatientBackLink(patientId)
 
 const patient = ref<Tables<'patients'> | null>(null)
 const notFound = ref(false)
@@ -426,6 +427,7 @@ function onTabKeydown(event: KeyboardEvent) {
         :archiving="archiving"
         :primary-number="primaryNumber"
         :tutor="tutor"
+        :back-to="backTo"
         @photo-updated="loadPatient"
         @message="whatsAppOpen = true"
         @send-app="appInviteOpen = true"

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { formatEur, formatEurFromAmount } from '~/utils/billing'
+import { normalizeSearchTerm } from '~/utils/searchText'
 // Side-by-side view of one patient in PracticeHub and in QuiroFlow.
 //
 // Every real bug in this migration was found by someone opening a patient in
@@ -14,7 +15,7 @@ import { formatEur, formatEurFromAmount } from '~/utils/billing'
 const supabase = useSupabaseClient()
 const t = useT()
 
-interface PHPatient { id: number; patient_number: string; first_name?: string | null; last_name?: string | null; email?: string | null }
+interface PHPatient { id: number; patient_number: string; first_name?: string | null; last_name?: string | null; email?: string | null; preferred_name?: string | null }
 interface PHPackage {
   id: number
   patient_id: number | null
@@ -97,10 +98,10 @@ async function run(conn: { baseUrl: string; apiKey: string; appDetails: string }
 }
 
 const matches = computed(() => {
-  const q = search.value.trim().toLowerCase()
+  const q = normalizeSearchTerm(search.value.trim())
   if (q.length < 2) return []
   return phPatients.value
-    .filter((p) => nameOf(p).toLowerCase().includes(q) || p.patient_number?.toLowerCase().includes(q))
+    .filter((p) => normalizeSearchTerm(`${nameOf(p)} ${p.preferred_name ?? ''}`).includes(q) || p.patient_number?.toLowerCase().includes(q))
     .slice(0, 12)
 })
 

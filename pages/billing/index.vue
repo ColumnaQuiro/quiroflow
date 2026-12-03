@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { formatEur } from '~/utils/billing'
-import { normalizeSearchTerm, sanitizeSearchToken } from '~/utils/searchText'
+import { sanitizeSearchToken, searchNameFilter } from '~/utils/searchText'
 
 interface InvoiceRow {
   id: string
@@ -63,7 +63,7 @@ async function resolveSearch() {
     searchPatientIds.value = []
     return
   }
-  const { data } = await supabase.from('patients').select('id').ilike('search_name', `%${normalizeSearchTerm(sanitizeSearchToken(q))}%`).limit(500)
+  const { data } = await supabase.from('patients').select('id').or(searchNameFilter(sanitizeSearchToken(q))).limit(500)
   searchPatientIds.value = (data ?? []).map((p) => p.id)
 }
 type SortKey = 'newest' | 'oldest' | 'largest' | 'smallest'

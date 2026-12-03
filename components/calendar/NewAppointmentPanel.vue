@@ -2,7 +2,7 @@
 import type { BusinessHours } from '~/utils/businessHours'
 import { hoursKnownOn, practitionerWindowsOn, withinWindows } from '~/utils/businessHours'
 import { effectivePriceCents, effectiveDuration, type AppointmentTypeOverride } from '~/utils/appointmentOverrides'
-import { normalizeSearchTerm, sanitizeSearchToken } from '~/utils/searchText'
+import { sanitizeSearchToken, searchNameFilter } from '~/utils/searchText'
 import { COUNTRIES_BY_NAME } from '~/utils/countries'
 import { splitDialPrefix } from '~/utils/phone'
 import { formatEur, formatTime } from '~/utils/billing'
@@ -37,7 +37,7 @@ import { planVisitsToBook } from '~/utils/planRenewal'
 interface RoomOption { id: string; name: string }
 interface AppointmentTypeOption { id: string; name: string; duration_minutes: number; color: string; default_price_cents: number }
 interface TeamMemberOption { id: string; full_name: string; color: string; business_hours?: unknown }
-interface PatientOption { id: string; first_name: string; last_name: string | null }
+interface PatientOption { id: string; first_name: string; last_name: string | null; preferred_name?: string | null }
 
 const props = defineProps<{
   rooms: RoomOption[]
@@ -335,8 +335,8 @@ watch(patientQuery, (q) => {
     const idClause = phoneIds.length > 0 ? `,id.in.(${phoneIds.join(',')})` : ''
     const { data } = await supabase
       .from('patients')
-      .select('id, first_name, last_name')
-      .or(`search_name.ilike.%${normalizeSearchTerm(token)}%,email.ilike.%${token}%${idClause}`)
+      .select('id, first_name, last_name, preferred_name')
+      .or(`${searchNameFilter(token)},email.ilike.%${token}%${idClause}`)
       .order('first_name')
       .limit(20)
     const described = await describePatients(data ?? [])
@@ -910,7 +910,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
             >
               <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-chip-bg text-[12px] font-semibold text-ink-500">{{ initials(p) }}</span>
               <span class="flex min-w-0 flex-1 flex-col">
-                <span class="truncate text-[14px] font-normal text-ink-900">{{ p.first_name }} {{ p.last_name }}</span>
+                <span class="truncate text-[14px] font-normal text-ink-900">{{ p.first_name }} {{ p.last_name }}<span v-if="p.preferred_name?.trim()" class="text-ink-muted" data-cy="create-patient-preferred-name"> “{{ p.preferred_name.trim() }}”</span></span>
                 <span class="truncate text-[12px] text-ink-muted">{{ p.sub }}</span>
               </span>
               <UiPill v-for="f in p.flags" :key="f" tone="brand" class="shrink-0" data-cy="create-patient-flag">{{ f }}</UiPill>

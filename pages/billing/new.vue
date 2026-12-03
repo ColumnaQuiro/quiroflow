@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { formatEur } from '~/utils/billing'
-import { normalizeSearchTerm, sanitizeSearchToken } from '~/utils/searchText'
+import { sanitizeSearchToken, searchNameFilter } from '~/utils/searchText'
 import type { Tables } from '~/types/database.types'
 
 interface PatientOption { id: string; first_name: string; last_name: string | null }
@@ -64,7 +64,7 @@ watch(patientQuery, (q) => {
     const { data } = await supabase
       .from('patients')
       .select('id, first_name, last_name')
-      .ilike('search_name', `%${normalizeSearchTerm(term)}%`)
+      .or(searchNameFilter(term))
       .order('first_name')
       .limit(20)
     if (token !== searchToken) return

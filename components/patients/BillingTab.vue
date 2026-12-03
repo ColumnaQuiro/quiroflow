@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { formatEur } from '~/utils/billing'
-import { normalizeSearchTerm } from '~/utils/searchText'
+import { searchNameFilter } from '~/utils/searchText'
 import { bonoOwedCents } from '~/utils/bonoOwed'
 import { recordBonoPayment, recordBonoSale, specialBonoPriceCents } from '~/utils/bonoSale'
 import { bonoDueCents, installmentBeingPaid, installmentPlanOf, installmentsDue, readInstallmentOptions } from '~/utils/bonoInstallments'
@@ -2530,7 +2530,7 @@ watch(shareSearch, (value) => {
       .from('patients')
       .select('id, first_name, last_name')
       .neq('id', props.patientId)
-      .ilike('search_name', `%${normalizeSearchTerm(value.trim())}%`)
+      .or(searchNameFilter(value.trim()))
       .limit(8)
     shareResults.value = data ?? []
   }, 250)

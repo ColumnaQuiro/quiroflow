@@ -11461,6 +11461,7 @@ export type Database = {
           patient_id: string | null
           preferred_language: string | null
           recall_priority: boolean | null
+          search_name: string | null
           tags: string[] | null
         }
         Relationships: [
@@ -11493,6 +11494,7 @@ export type Database = {
           patient_id: string | null
           recall_dismissed_at: string | null
           recall_snoozed_until: string | null
+          search_name: string | null
         }
         Relationships: []
       }

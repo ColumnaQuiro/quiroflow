@@ -3,7 +3,7 @@ import type { Json } from '~/types/database.types'
 import { normalizeSearchTerm, sanitizeSearchToken } from '~/utils/searchText'
 import { formatPhoneDisplay } from '~/utils/phone'
 
-interface PatientResult { id: string; first_name: string; last_name: string | null; date_of_birth: string | null; status: string; phone: string | null; matched: string | null }
+interface PatientResult { id: string; first_name: string; last_name: string | null; preferred_name: string | null; date_of_birth: string | null; status: string; phone: string | null; matched: string | null }
 interface NavEntry { label: string; to: string; haystack: string }
 interface PatientRow { id: string; kind: 'patient'; patient: PatientResult }
 interface NavRow { id: string; kind: 'nav'; nav: NavEntry }
@@ -71,7 +71,7 @@ watch(query, (q) => {
     // person can see: this is "find this person", not a view of one clinic.
     const { data } = await supabase
       .rpc('patients_matching', { p_filters: { q: q.trim(), status: 'any', clinic: 'all' } as Json, p_clinic_id: store.currentClinicId ?? undefined })
-      .select('id, first_name, last_name, date_of_birth, status, email, national_id')
+      .select('id, first_name, last_name, preferred_name, date_of_birth, status, email, national_id')
       // Ordered by surname first: a search for a common first name returned
       // rows ordered by that same first name, so which ones you got was
       // effectively arbitrary and the only way to find anyone was to type
@@ -97,7 +97,8 @@ watch(query, (q) => {
     // email, DNI or number it was found by.
     const words = q.trim().split(/\s+/).map(sanitizeSearchToken).filter(Boolean)
     patients.value = rows.map((p) => {
-      const name = normalizeSearchTerm(`${p.first_name} ${p.last_name ?? ''}`)
+      // The preferred name counts as name: found by it, the row shows it.
+      const name = normalizeSearchTerm(`${p.first_name} ${p.last_name ?? ''} ${p.preferred_name ?? ''}`)
       const other = words.filter((w) => !name.includes(normalizeSearchTerm(w))).map((w) => w.toLowerCase())
       const own = numbersOf.get(p.id) ?? []
       // The number that matched if one did, otherwise the first on record.
@@ -107,6 +108,7 @@ watch(query, (q) => {
         id: p.id,
         first_name: p.first_name,
         last_name: p.last_name,
+        preferred_name: p.preferred_name?.trim() || null,
         date_of_birth: p.date_of_birth,
         status: p.status,
         phone: number ? formatPhoneDisplay(number.number, number.country_code) : null,
@@ -241,7 +243,7 @@ useFocusTrap(panel, () => emit('close'))
               {{ (row.patient.first_name[0] ?? '').toUpperCase() }}
             </span>
             <span class="flex min-w-0 flex-1 flex-col">
-              <span class="truncate">{{ row.patient.first_name }} {{ row.patient.last_name }}</span>
+              <span class="truncate">{{ row.patient.first_name }} {{ row.patient.last_name }}<span v-if="row.patient.preferred_name" class="text-ink-muted" data-cy="palette-patient-preferred-name"> “{{ row.patient.preferred_name }}”</span></span>
               <span v-if="detailOf(row.patient)" class="truncate text-[12px] text-ink-muted" data-cy="palette-patient-detail">{{ detailOf(row.patient) }}</span>
             </span>
           </button>

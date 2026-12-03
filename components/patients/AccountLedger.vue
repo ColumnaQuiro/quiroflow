@@ -9,7 +9,7 @@ import { formatEur } from '~/utils/billing'
 // Since 0170 invoice_id can be null -- money on account, which is how
 // PracticeHub records most of a bono patient's payments -- and such a row
 // simply matches no invoice here.
-import { normalizeSearchTerm } from '~/utils/searchText'
+import { searchNameFilter } from '~/utils/searchText'
 import { isReceipt } from '~/utils/paymentReceipts'
 import { paymentRefundableCents } from '~/utils/paymentRefund'
 import type { LedgerIconName } from './LedgerIcon.vue'
@@ -922,7 +922,7 @@ watch(transferSearch, (value) => {
       .from('patients')
       .select('id, first_name, last_name')
       .neq('id', props.patientId)
-      .ilike('search_name', `%${normalizeSearchTerm(value.trim())}%`)
+      .or(searchNameFilter(value.trim()))
       .limit(8)
     transferResults.value = data ?? []
   }, 250)

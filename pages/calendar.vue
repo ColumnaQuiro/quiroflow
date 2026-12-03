@@ -5219,6 +5219,7 @@ function showNowLineOn(day: Date) {
             :settings="settings"
             :toggles="displayToggles"
             :stack-mode="viewMode === 'month' ? null : stackMode"
+            :status-look="calendarView.statusLook"
             @toggle="(k) => (settings[k] = !settings[k])"
             @update:stack-mode="(m) => (stackMode = m)"
           />

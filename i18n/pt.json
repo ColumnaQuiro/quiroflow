@@ -12228,6 +12228,13 @@
   "Change date": "Alterar data",
   "The date was not changed": "A data não foi alterada",
   "More to create": "Mais para criar",
-  "New…": "Novo…"
+  "New…": "Novo…",
+  "Amber icon: not firm yet. Red: money owed.": "Ícone âmbar: ainda não está firme. Vermelho: dinheiro em dívida.",
+  "Dashed border": "Borda tracejada",
+  "Every visit keeps its type’s colour; an icon says whether it is unconfirmed, booked online or wants to move.": "Cada marcação mantém a cor do seu tipo; um ícone indica se está por confirmar, se foi reservada online ou se quer mudar.",
+  "Unconfirmed visits are white with a dashed border in their type’s colour; wanting to move, amber.": "As marcações por confirmar aparecem a branco com borda tracejada da cor do tipo; as que querem mudar, a âmbar.",
+  "Clock: not confirmed · Globe: booked online · Arrows: wants to move. Red is only ever money.": "Relógio: por confirmar · Globo: reservada online · Setas: quer mudar. O vermelho é só dinheiro.",
+  "Visits not confirmed": "Marcações por confirmar",
+  "Also a check on confirmed visits": "Também o ✓ nas confirmadas"
  }
 }

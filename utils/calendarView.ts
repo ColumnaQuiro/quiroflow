@@ -48,8 +48,24 @@ export type CalendarAviso = 'forms' | 'noNext' | 'bonoEnding'
 const AVISO_DEFAULTS: Record<CalendarAviso, boolean> = { forms: true, noNext: true, bonoEnding: true }
 export const CALENDAR_AVISOS = Object.keys(AVISO_DEFAULTS) as readonly CalendarAviso[]
 
+/** How a visit that is not firm yet (unconfirmed, booked online, wants to
+ *  move) is told apart on the grid. 'icon' (the default since 3 Dec 2026):
+ *  every visit keeps its type's full colour and a small badge says it
+ *  (StatusBadge). 'dashed': the old look, white with a dashed border in the
+ *  type's colour, amber for "wants to move". Clinics found the dashed look hid
+ *  the type's colour; some may still prefer it. (A record, not an array
+ *  literal: scripts/i18n-extract reads any two-string array as a pair.) */
+export type CalendarStatusLook = 'icon' | 'dashed'
+const STATUS_LOOK_KEYS: Record<CalendarStatusLook, true> = { icon: true, dashed: true }
+export const CALENDAR_STATUS_LOOKS = Object.keys(STATUS_LOOK_KEYS) as readonly CalendarStatusLook[]
+
 export interface CalendarViewPrefs {
   size: CalendarSize
+  /** Unconfirmed visits as a badge on their colour, or with a dashed border. */
+  statusLook: CalendarStatusLook
+  /** In the icon look, a check on the confirmed visits too. Off for a clinic
+   *  that confirms nearly everything and only wants to see the exceptions. */
+  confirmedCheck: boolean
   /** Which of the main marks are on (CalendarMark). */
   marks: Record<CalendarMark, boolean>
   /** Which of the optional flags are on. */
@@ -90,7 +106,7 @@ export function clickOpensPanel(): boolean {
 }
 
 export function defaultCalendarView(): CalendarViewPrefs {
-  return { size: 'normal', marks: { ...MARK_DEFAULTS }, avisos: { ...AVISO_DEFAULTS }, avisoOrder: [...CALENDAR_AVISOS], nowLine: true, markPatientDays: true, hiddenCounts: [] }
+  return { size: 'normal', statusLook: 'icon', confirmedCheck: true, marks: { ...MARK_DEFAULTS }, avisos: { ...AVISO_DEFAULTS }, avisoOrder: [...CALENDAR_AVISOS], nowLine: true, markPatientDays: true, hiddenCounts: [] }
 }
 
 /** A stored order made whole: known flags once each, in the order stored,
@@ -112,6 +128,8 @@ export function parseCalendarView(raw: unknown): CalendarViewPrefs {
   if (!raw || typeof raw !== 'object') return out
   const r = raw as Record<string, unknown>
   if (typeof r.size === 'string' && (CALENDAR_SIZES as readonly string[]).includes(r.size)) out.size = r.size as CalendarSize
+  if (typeof r.statusLook === 'string' && (CALENDAR_STATUS_LOOKS as readonly string[]).includes(r.statusLook)) out.statusLook = r.statusLook as CalendarStatusLook
+  if (typeof r.confirmedCheck === 'boolean') out.confirmedCheck = r.confirmedCheck
   if (r.marks && typeof r.marks === 'object') {
     for (const k of CALENDAR_MARKS) {
       const v = (r.marks as Record<string, unknown>)[k]
@@ -161,15 +179,22 @@ export function saveCalendarView(v: Partial<CalendarViewPrefs>): void {
  *  (BlockView.hide): the same view feeds the hover card and the visit's
  *  panel, and a red flag or a debt switched off on the grid must still be
  *  there when someone opens the visit. */
-export function applyCalendarAvisos(view: BlockView, prefs: Record<CalendarAviso, boolean> | (Pick<CalendarViewPrefs, 'avisos' | 'avisoOrder'> & Partial<Pick<CalendarViewPrefs, 'marks'>>)): BlockView {
+export function applyCalendarAvisos(
+  view: BlockView,
+  prefs: Record<CalendarAviso, boolean> | (Pick<CalendarViewPrefs, 'avisos' | 'avisoOrder'> & Partial<Pick<CalendarViewPrefs, 'marks' | 'statusLook' | 'confirmedCheck'>>),
+): BlockView {
   const avisos = 'avisos' in prefs ? prefs.avisos : prefs
   const order = 'avisoOrder' in prefs ? prefs.avisoOrder : CALENDAR_AVISOS
   const marks = ('avisos' in prefs && prefs.marks) || MARK_DEFAULTS
+  const statusLook: CalendarStatusLook = ('avisos' in prefs && prefs.statusLook) || 'icon'
+  const confirmedCheck = !('avisos' in prefs) || prefs.confirmedCheck !== false
   const defaultOrder = order.every((k, i) => k === CALENDAR_AVISOS[i])
   const allMarks = CALENDAR_MARKS.every((k) => marks[k])
-  if (avisos.forms && avisos.noNext && avisos.bonoEnding && defaultOrder && allMarks) return view
+  if (avisos.forms && avisos.noNext && avisos.bonoEnding && defaultOrder && allMarks && statusLook === 'icon' && confirmedCheck) return view
   return {
     ...view,
+    statusLook: statusLook === 'icon' ? undefined : statusLook,
+    hideConfirmed: confirmedCheck ? undefined : true,
     pendingForms: avisos.forms ? view.pendingForms : 0,
     noNext: avisos.noNext ? view.noNext : false,
     quietLowBono: !avisos.bonoEnding || undefined,

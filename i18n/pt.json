@@ -1826,9 +1826,19 @@
   "Paid on (recorded: {0})": "Pago em (registado: {0})",
   "Factura {0} of {1} does not change: it keeps its issue date and its VeriFactu record.": "A fatura {0} de {1} não muda: mantém a data de emissão e o registo VeriFactu.",
   "The cash for {0} was already counted and closed. That close keeps the figures it was closed with; the day's report will no longer match it.": "A caixa de {0} já foi contada e fechada. Esse fecho mantém os seus valores; o relatório do dia deixará de coincidir com ele.",
-  "Payment moved to {0}.": "Pagamento movido para {0}."
+  "Payment moved to {0}.": "Pagamento movido para {0}.",
+  "Receipt {0} created for {1}.": "Recibo {0} criado para {1}."
  },
  "s": {
+  "Your role shows no money.": "A sua função não mostra valores monetários.",
+  "You don't have permission to see this figure": "Não tem permissão para ver este valor",
+  "You don't have permission to see this report": "Não tem permissão para ver este relatório",
+  "Only the clinic owner can see it.": "Só o proprietário da clínica o pode ver.",
+  "The clinic owner can give it to you in Settings → Roles.": "O proprietário da clínica pode dar-lha em Definições → Funções e permissões.",
+  "This report needs the “Charge and issue receipts” permission.": "Este relatório precisa da permissão «Cobrar e emitir recibos».",
+  "It shows what each person earns or costs.": "Mostra o que cada pessoa ganha ou custa.",
+  "Your role only shows your own figures (“Only their own figures”), and this report is about the whole clinic.": "A sua função só mostra os seus próprios números («Só os seus próprios números») e este relatório refere-se a toda a clínica.",
+  "Your role only shows your own figures (“Only their own figures”), and you have no visits of your own as a practitioner.": "A sua função só mostra os seus próprios números («Só os seus próprios números») e não tem consultas próprias como profissional.",
   "1 visit charged and not paid yet (does not stop the close):": "1 consulta cobrada e ainda por pagar (não impede o fecho):",
   "Type the cash you counted first.": "Introduza primeiro o numerário que contou.",
   "1 visit of today is still unprocessed:": "1 consulta de hoje continua por processar:",
@@ -12226,14 +12236,7 @@
   "This payment went through a payment processor, which dated it. Its date cannot be changed.": "Este pagamento passou por um processador de pagamentos, que lhe atribuiu a data. Não pode ser alterada.",
   "Change date": "Alterar data",
   "The date was not changed": "A data não foi alterada",
-  "Your role shows no money.": "A sua função não mostra valores monetários.",
-  "You don't have permission to see this figure": "Não tem permissão para ver este valor",
-  "You don't have permission to see this report": "Não tem permissão para ver este relatório",
-  "Only the clinic owner can see it.": "Só o proprietário da clínica o pode ver.",
-  "The clinic owner can give it to you in Settings → Roles.": "O proprietário da clínica pode dar-lha em Definições → Funções e permissões.",
-  "This report needs the “Charge and issue receipts” permission.": "Este relatório precisa da permissão «Cobrar e emitir recibos».",
-  "It shows what each person earns or costs.": "Mostra o que cada pessoa ganha ou custa.",
-  "Your role only shows your own figures (“Only their own figures”), and this report is about the whole clinic.": "A sua função só mostra os seus próprios números («Só os seus próprios números») e este relatório refere-se a toda a clínica.",
-  "Your role only shows your own figures (“Only their own figures”), and you have no visits of your own as a practitioner.": "A sua função só mostra os seus próprios números («Só os seus próprios números») e não tem consultas próprias como profissional."
+  "More to create": "Mais para criar",
+  "New…": "Novo…"
  }
 }

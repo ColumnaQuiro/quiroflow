@@ -220,6 +220,9 @@ watch(supabaseFailure, (f) => {
             </button>
           </div>
           <div class="flex shrink-0 items-center gap-2">
+            <!-- "+ Nuevo" (a new appointment or receipt from anywhere). Not on
+            the calendar, whose own "+ Nueva cita" carries the same menu. -->
+            <AppNewMenu v-if="currentPath !== '/calendar'" />
             <!-- The red "Ayuda" alarm (TeamAlertButton) was taken out of the
             top bar on 28 Nov 2026: it read as a help button. An alert is
             raised from the phone app (mobile/components/StaffHelpButton.vue)

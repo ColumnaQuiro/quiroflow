@@ -12229,6 +12229,13 @@
   "Change date": "Datum ändern",
   "The date was not changed": "Das Datum wurde nicht geändert",
   "More to create": "Weiteres erstellen",
-  "New…": "Neu…"
+  "New…": "Neu…",
+  "Amber icon: not firm yet. Red: money owed.": "Bernsteinfarbenes Symbol: noch nicht fest. Rot: offener Betrag.",
+  "Dashed border": "Gestrichelter Rand",
+  "Every visit keeps its type’s colour; an icon says whether it is unconfirmed, booked online or wants to move.": "Jeder Termin behält die Farbe seiner Art; ein Symbol zeigt, ob er unbestätigt ist, online gebucht wurde oder verschoben werden soll.",
+  "Unconfirmed visits are white with a dashed border in their type’s colour; wanting to move, amber.": "Unbestätigte Termine sind weiß mit gestricheltem Rand in der Farbe ihrer Art; die verschoben werden wollen, bernsteinfarben.",
+  "Clock: not confirmed · Globe: booked online · Arrows: wants to move. Red is only ever money.": "Uhr: unbestätigt · Globus: online gebucht · Pfeile: möchte verschieben. Rot ist immer nur Geld.",
+  "Visits not confirmed": "Unbestätigte Termine",
+  "Also a check on confirmed visits": "Auch ein ✓ bei bestätigten"
  }
 }

@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '~/types/database.types'
 import { formatEur, formatEurFromAmount } from '~/utils/billing'
 import { practiceHubChargedAtPurchase } from '~/utils/visitCharging'
+import { SAME_CHARGE_WINDOW_DAYS } from '~/utils/stripeMembershipSync'
 import { practiceHubList, type PracticeHubPlan, type PracticeHubStepPlanner } from '~/utils/practicehubImport/types'
 
 // The Bonos step of a PracticeHub import: PracticeHub's patient packages
@@ -394,6 +395,13 @@ export interface PracticeHubBonosPlan {
   // Decided by counting: when this patient has more rows of a given bono on a
   // given day than PracticeHub has bonos, the surplus is ours, not theirs.
   duplicateMerges: DuplicateBonoMerge[]
+  // Bonos PracticeHub lists that the clinic also sold here, through
+  // QuiroFlow, while running both systems: same patient and price, a few days
+  // apart (soldHereFor). QuiroFlow's sale is the record that stays, so the
+  // PracticeHub copy is not imported -- and the local row is neither stamped
+  // with its reference nor "repaired" from PracticeHub's figures, which use a
+  // different meaning of what is owed.
+  soldHereBonos: { patientName: string; packageName: string; priceCents: number; phPackageId: number }[]
 }
 
 /**
@@ -556,6 +564,30 @@ export function planPracticeHubBonos(input: PracticeHubBonosInput): PracticeHubB
   // Which local rows a PracticeHub bono has taken, so what is left over at
   // the end can be reported rather than quietly duplicated.
   const claimedPurchaseIds = new Set<string>()
+  const soldHereBonos: PracticeHubBonosPlan['soldHereBonos'] = []
+
+  // A bono sold through QuiroFlow standing for this PracticeHub one: no
+  // reference, nobody claimed it, the same patient and price, bought within
+  // SAME_CHARGE_WINDOW_DAYS. Only asked once the exact-day claim found
+  // nothing. The closest in time wins, so two of the same price pair with
+  // their own.
+  function soldHereFor(patientId: string, priceCents: number, createdAt: string): LocalBono | null {
+    const at = new Date(createdAt).getTime()
+    let best: LocalBono | null = null
+    let bestGap = Infinity
+    for (const local of localBonoById.values()) {
+      if (local.reference !== null || claimedPurchaseIds.has(local.id)) continue
+      if (local.patientId !== patientId || local.priceCents !== priceCents || priceCents <= 0) continue
+      const gap = Math.abs(new Date(local.purchasedAt).getTime() - at)
+      if (!Number.isFinite(gap) || gap > SAME_CHARGE_WINDOW_DAYS * 24 * 60 * 60 * 1000) continue
+      if (gap < bestGap) {
+        best = local
+        bestGap = gap
+      }
+    }
+    if (best) claimedPurchaseIds.add(best.id)
+    return best
+  }
 
   // Pick the local row that actually stands for this PracticeHub bono,
   // rather than whichever one came first. The old code took the head of
@@ -776,6 +808,10 @@ export function planPracticeHubBonos(input: PracticeHubBonosInput): PracticeHubB
 
     let existingPurchaseId = purchaseByRef.get(externalRef) ?? null
     if (existingPurchaseId === null) existingPurchaseId = claimPurchaseForDay(dayKey, priceCents, sessionsUsed)
+    if (existingPurchaseId === null && soldHereFor(ourPatient.id, priceCents, pkg.created)) {
+      soldHereBonos.push({ patientName: ourPatient.name, packageName, priceCents, phPackageId: pkg.id })
+      continue
+    }
     const owedCents = isActive ? owedCentsFor(pkg) : 0
 
     // Only the members not already attached. A bono whose whole household
@@ -934,6 +970,7 @@ export function planPracticeHubBonos(input: PracticeHubBonosInput): PracticeHubB
     voidBonos,
     mispricedBonos,
     duplicateMerges: merges,
+    soldHereBonos,
   }
 }
 
@@ -1114,6 +1151,12 @@ export function practiceHubBonosWarnings(plan: PracticeHubBonosPlan, t: (en: str
     out.push(t(
       `${n(ahead)} ${ahead === 1 ? 'bono has' : 'bonos have'} more sessions used here than in PracticeHub: left as they are.`,
       `${n(ahead)} ${ahead === 1 ? 'bono tiene' : 'bonos tienen'} más sesiones usadas aquí que en PracticeHub: se dejan como están.`,
+    ))
+  }
+  if (plan.soldHereBonos.length) {
+    out.push(t(
+      `${n(plan.soldHereBonos.length)} ${plan.soldHereBonos.length === 1 ? 'bono' : 'bonos'} already sold through QuiroFlow not imported again: the QuiroFlow sale stays as it is.`,
+      `${n(plan.soldHereBonos.length)} ${plan.soldHereBonos.length === 1 ? 'bono' : 'bonos'} ya vendidos en QuiroFlow no se importan otra vez: la venta de QuiroFlow se queda tal cual.`,
     ))
   }
   if (plan.unmatchedLocalBonos.length) {

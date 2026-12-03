@@ -86,7 +86,93 @@ export interface PracticeHubPaymentCandidate {
   method: string
   paidAt: string
 }
-export interface PracticeHubLedgerOurInvoice { id: string; external_reference: string | null; appointment_id: string | null; patient_id: string; created_at: string }
+export interface PracticeHubLedgerOurInvoice { id: string; external_reference: string | null; appointment_id: string | null; patient_id: string; created_at: string; status?: string | null }
+/** A bono session drawn here or imported: only its visit and whether it was imported matter. */
+export interface PracticeHubLedgerOurBonoSession { appointment_id: string | null; external_reference: string | null }
+/** A payment as read for pairing with PracticeHub's: the webhook-booked ones and the ones taken at the desk. */
+export interface PracticeHubLedgerOurPayment extends StripeBookedCharge {
+  external_reference: string | null
+  stripe_invoice_id?: string | null
+  gocardless_payment_id?: string | null
+}
+
+// --- a clinic running both systems at once ---------------------------------------------
+//
+// While a clinic moves over, its front desk records each visit twice: once in
+// PracticeHub, once in QuiroFlow. QuiroFlow's record is the one that stays --
+// it carries the method, who took it, the bono it drew on and any factura --
+// so a PracticeHub row that stands for something QuiroFlow already has is not
+// imported. Without this every sync added the PracticeHub copy beside it: the
+// visit showed as a receipt AND as a bono visit (or two receipts), and the
+// money it brought in was counted twice.
+//
+// Nothing is stamped on QuiroFlow's rows to remember the pairing. It is worked
+// out again on every run from what is here, which keeps QuiroFlow's payments
+// out of the PracticeHub pool settle_imported_invoices() divides between
+// imported receipts -- a stamped desk payment would join that pool while the
+// PracticeHub receipt it paid for stayed out, and settle older receipts with
+// money that was never meant for them.
+
+/**
+ * Visits QuiroFlow charged itself: a receipt raised here (not imported and not
+ * void) or a bono session drawn here. A PracticeHub receipt for one of them is
+ * the same charge recorded a second time.
+ */
+export function appointmentsChargedHere(ourInvoices: PracticeHubLedgerOurInvoice[], ourBonoSessions: PracticeHubLedgerOurBonoSession[]): Set<string> {
+  const charged = new Set<string>()
+  for (const i of ourInvoices) if (i.appointment_id && !i.external_reference && i.status !== 'void') charged.add(i.appointment_id)
+  for (const s of ourBonoSessions) if (s.appointment_id && !s.external_reference) charged.add(s.appointment_id)
+  return charged
+}
+
+/**
+ * Money taken in QuiroFlow itself: no import reference, not booked by the
+ * Stripe or GoCardless webhook (those are adopted, see adoptBookedStripeCharges),
+ * money in, and money at all -- 'credit' spends a balance and 'write_off'
+ * forgives one.
+ */
+export function isDeskPayment(p: PracticeHubLedgerOurPayment): boolean {
+  return !p.external_reference && !p.stripe_invoice_id && !p.gocardless_payment_id && p.amount_cents > 0 && p.method !== 'credit' && p.method !== 'write_off'
+}
+
+/**
+ * Splits PracticeHub payment candidates into those QuiroFlow already recorded
+ * at the desk -- the same patient and amount within SAME_CHARGE_WINDOW_DAYS,
+ * each desk payment standing for one PracticeHub payment at most, the closest
+ * in time -- and the rest. Cash included: both desks take cash.
+ */
+export function skipPaymentsRecordedHere<T extends PracticeHubPaymentCandidate>(candidates: T[], ourPayments: PracticeHubLedgerOurPayment[]): { recordedHere: T[]; rest: T[] } {
+  const desk = ourPayments.filter(isDeskPayment).map((p) => ({ id: p.id, patientId: p.patient_id, amountCents: p.amount_cents, paidAt: p.paid_at }))
+  const { adopt, rest } = pairWithBookedCharges(candidates, desk)
+  return { recordedHere: adopt.map((a) => a.incoming), rest }
+}
+
+/**
+ * The PracticeHub invoice candidates that stand for a visit QuiroFlow charged.
+ * By their link first; an invoice still unlinked is tried against the charged
+ * visits alone, because the normal link refuses a visit that already has a
+ * receipt here -- exactly the visit it would be a copy of.
+ */
+export function invoicesChargedHere(
+  candidates: PracticeHubInvoiceCandidate[],
+  phAppointmentByRef: Map<string, string | null>,
+  appointments: LinkableAppointment[],
+  chargedHere: Set<string>,
+  timezoneOfClinic: (clinicId: string | null) => string | null | undefined,
+): Set<string> {
+  const refs = new Set(candidates.filter((c) => c.appointmentId && chargedHere.has(c.appointmentId)).map((c) => c.ref))
+  const unlinked = candidates.filter((c) => !c.appointmentId)
+  if (unlinked.length > 0 && chargedHere.size > 0) {
+    const byDate = linkInvoicesToAppointments(
+      unlinked.map((c) => ({ ref: c.ref, patientId: c.patientId, phAppointmentId: phAppointmentByRef.get(c.ref) ?? null, createdAt: c.createdAt })),
+      appointments.filter((a) => chargedHere.has(a.id)),
+      new Set(),
+      timezoneOfClinic,
+    )
+    for (const ref of byDate.keys()) refs.add(ref)
+  }
+  return refs
+}
 export interface PracticeHubLedgerOurAppointment { id: string; external_reference: string | null; patient_id: string; starts_at: string; status: string; clinic_id: string | null }
 
 export interface PracticeHubLedgerInput {
@@ -108,6 +194,10 @@ export interface PracticeHubLedgerInput {
    * (utils/stripeMembershipSync.ts, server/utils/gocardlessSubscriptionImport.ts).
    */
   stripeBooked?: StripeBookedCharge[]
+  /** Bono sessions here, drawn in QuiroFlow or imported: a visit drawn here was charged here. */
+  ourBonoSessions?: PracticeHubLedgerOurBonoSession[]
+  /** Payments taken in QuiroFlow itself (or every payment; isDeskPayment picks): a PracticeHub payment that is one of them is not created again. */
+  ourPayments?: PracticeHubLedgerOurPayment[]
   timezoneOfClinic: (clinicId: string | null) => string | null | undefined
 }
 
@@ -124,12 +214,32 @@ export interface PracticeHubLedgerRows {
    * imported) and nothing new is written.
    */
   paymentsToAdopt: { paymentId: string; ref: string }[]
-  skipped: { invoicesAlready: number; paymentsAlready: number; invoicesUnmatched: number; paymentsUnmatched: number }
+  skipped: PracticeHubLedgerSkipped
   phTotals: { invoicedCents: number; paidCents: number }
 }
 
+export interface PracticeHubLedgerSkipped {
+  invoicesAlready: number
+  paymentsAlready: number
+  invoicesUnmatched: number
+  paymentsUnmatched: number
+  /** PracticeHub receipts for a visit QuiroFlow already charged (a receipt or a bono session here). */
+  invoicesChargedHere: number
+  /** PracticeHub payments QuiroFlow already recorded at the desk. */
+  paymentsRecordedHere: number
+}
+
+export const emptyLedgerSkipped = (): PracticeHubLedgerSkipped => ({
+  invoicesAlready: 0,
+  paymentsAlready: 0,
+  invoicesUnmatched: 0,
+  paymentsUnmatched: 0,
+  invoicesChargedHere: 0,
+  paymentsRecordedHere: 0,
+})
+
 export function practiceHubLedgerRows(input: PracticeHubLedgerInput): PracticeHubLedgerRows {
-  const skipped = { invoicesAlready: 0, paymentsAlready: 0, invoicesUnmatched: 0, paymentsUnmatched: 0 }
+  const skipped = emptyLedgerSkipped()
   const methodById = new Map(input.methods.map((m) => [String(m.id), practiceHubPaymentMethodKey(m.name)] as const))
 
   // PracticeHub's own id is not what we store: every importer keys on
@@ -191,6 +301,12 @@ export function practiceHubLedgerRows(input: PracticeHubLedgerInput): PracticeHu
     .filter((i) => links.has(i.external_reference!))
     .map((i) => ({ id: i.id, ref: i.external_reference!, appointmentId: links.get(i.external_reference!)! }))
 
+  // A visit QuiroFlow charged is not charged again from PracticeHub's copy.
+  const chargedHere = appointmentsChargedHere(input.ourInvoices, input.ourBonoSessions ?? [])
+  const copies = invoicesChargedHere(invoices, phAppointmentByRef, appointments, chargedHere, input.timezoneOfClinic)
+  skipped.invoicesChargedHere = copies.size
+  const invoicesToCreate = invoices.filter((c) => !copies.has(c.ref))
+
   const payments: PracticeHubPaymentCandidate[] = []
   for (const pay of input.payments) {
     const ref = `phpay-${pay.id}`
@@ -208,8 +324,12 @@ export function practiceHubLedgerRows(input: PracticeHubLedgerInput): PracticeHu
     payments.push({ ref, patientId, amountCents: practiceHubCents(pay.amount), method: methodById.get(pay.payment_type_id) ?? 'other', paidAt: pay.created })
   }
 
+  // Webhook-booked charges first: those are adopted (they take the
+  // PracticeHub reference), and must not be spent on a desk pairing.
   const { adopt, rest } = adoptBookedStripeCharges(payments, input.stripeBooked ?? [])
-  return { invoices, invoicesToLink, payments: rest, paymentsToAdopt: adopt, skipped, phTotals }
+  const { recordedHere, rest: toCreate } = skipPaymentsRecordedHere(rest, input.ourPayments ?? [])
+  skipped.paymentsRecordedHere = recordedHere.length
+  return { invoices: invoicesToCreate, invoicesToLink, payments: toCreate, paymentsToAdopt: adopt, skipped, phTotals }
 }
 
 /**
@@ -267,6 +387,27 @@ async function readStripeBooked(ctx: PracticeHubImportContext): Promise<StripeBo
   }
 }
 
+/** Money taken at the desk in QuiroFlow (isDeskPayment, read narrowly so a clinic with years of imported payments does not page through them). */
+async function readDeskPayments(ctx: PracticeHubImportContext): Promise<PracticeHubLedgerOurPayment[]> {
+  const PAGE = 1000
+  const out: PracticeHubLedgerOurPayment[] = []
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await (ctx.supabase.from('payments' as never) as any)
+      .select('id, patient_id, amount_cents, paid_at, method, external_reference, stripe_invoice_id, gocardless_payment_id')
+      .eq('account_id', ctx.accountId)
+      .is('external_reference', null)
+      .is('stripe_invoice_id', null)
+      .is('gocardless_payment_id', null)
+      .gt('amount_cents', 0)
+      .not('method', 'in', '(credit,write_off)')
+      .order('id')
+      .range(from, from + PAGE - 1)
+    if (error) throw new Error(`payments: ${error.message}`)
+    out.push(...((data ?? []) as PracticeHubLedgerOurPayment[]))
+    if ((data ?? []).length < PAGE) return out
+  }
+}
+
 export const planLedger: PracticeHubStepPlanner = async (ctx, snapshot): Promise<PracticeHubPlan> => {
   const { supabase, accountId, t } = ctx
   const nf = new Intl.NumberFormat('es-ES')
@@ -285,10 +426,14 @@ export const planLedger: PracticeHubStepPlanner = async (ctx, snapshot): Promise
     readAll<{ id: string; timezone: string | null }>(ctx, 'clinics', 'id, timezone'),
     // Every invoice, not only imported ones: a visit invoiced in QuiroFlow is
     // not free to take a PracticeHub invoice by date.
-    readAll<PracticeHubLedgerOurInvoice>(ctx, 'invoices', 'id, external_reference, appointment_id, patient_id, created_at'),
+    readAll<PracticeHubLedgerOurInvoice>(ctx, 'invoices', 'id, external_reference, appointment_id, patient_id, created_at, status'),
     readAll<{ external_reference: string | null }>(ctx, 'payments', 'external_reference', 'phpay-'),
   ])
-  const stripeBooked = await readStripeBooked(ctx)
+  const [stripeBooked, ourBonoSessions, deskPayments] = await Promise.all([
+    readStripeBooked(ctx),
+    readAll<PracticeHubLedgerOurBonoSession>(ctx, 'package_sessions', 'appointment_id, external_reference'),
+    readDeskPayments(ctx),
+  ])
   const timezoneByClinic = new Map(clinics.map((c) => [c.id, c.timezone]))
 
   const { invoices, invoicesToLink, payments, paymentsToAdopt, skipped, phTotals } = practiceHubLedgerRows({
@@ -301,6 +446,8 @@ export const planLedger: PracticeHubStepPlanner = async (ctx, snapshot): Promise
     ourInvoices,
     havePaymentRefs: new Set(ourPayments.map((p) => p.external_reference).filter(Boolean) as string[]),
     stripeBooked,
+    ourBonoSessions,
+    ourPayments: deskPayments,
     timezoneOfClinic: (clinicId) => (clinicId ? timezoneByClinic.get(clinicId) : null),
   })
 
@@ -371,6 +518,12 @@ export const planLedger: PracticeHubStepPlanner = async (ctx, snapshot): Promise
         ? [t(
           `Already imported, so skipped: ${nf.format(skipped.invoicesAlready)} invoices, ${nf.format(skipped.paymentsAlready)} payments.`,
           `Ya importados, se omiten: ${nf.format(skipped.invoicesAlready)} facturas, ${nf.format(skipped.paymentsAlready)} pagos.`,
+        )]
+        : []),
+      ...(skipped.invoicesChargedHere || skipped.paymentsRecordedHere
+        ? [t(
+          `Already recorded in QuiroFlow, so skipped: ${nf.format(skipped.invoicesChargedHere)} invoices for visits charged here, ${nf.format(skipped.paymentsRecordedHere)} payments taken here.`,
+          `Ya registrados en QuiroFlow, se omiten: ${nf.format(skipped.invoicesChargedHere)} facturas de visitas cobradas aquí, ${nf.format(skipped.paymentsRecordedHere)} pagos cobrados aquí.`,
         )]
         : []),
       ...(paymentsToAdopt.length

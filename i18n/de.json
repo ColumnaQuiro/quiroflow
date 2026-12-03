@@ -1833,7 +1833,8 @@
   "Factura {0} of {1} does not change: it keeps its issue date and its VeriFactu record.": "Die Rechnung {0} vom {1} ändert sich nicht: Sie behält ihr Ausstellungsdatum und ihren VeriFactu-Datensatz.",
   "The cash for {0} was already counted and closed. That close keeps the figures it was closed with; the day's report will no longer match it.": "Die Kasse vom {0} wurde bereits gezählt und abgeschlossen. Dieser Abschluss behält seine Beträge; der Tagesbericht stimmt dann nicht mehr damit überein.",
   "Payment moved to {0}.": "Zahlung auf den {0} verschoben.",
-  "Receipt {0} created for {1}.": "Beleg {0} für {1} erstellt."
+  "Receipt {0} created for {1}.": "Beleg {0} für {1} erstellt.",
+  "Whose agenda: {0}": "Kalender von: {0}"
  },
  "s": {
   "Shared bono · 1 left": "Geteiltes Paket · 1 übrig",
@@ -11204,7 +11205,6 @@
   "No patient": "Kein Patient",
   "Key": "Legende",
   "Whose agenda": "Kalender von",
-  "Whose agenda: {0}": "Kalender von: {0}",
   "Who is in the clinic, and today in numbers": "Wer in der Praxis ist, und der Tag in Zahlen",
   "In the clinic": "In der Praxis",
   "Display and key": "Anzeige und Legende",

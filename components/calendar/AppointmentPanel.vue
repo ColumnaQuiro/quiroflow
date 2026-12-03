@@ -115,6 +115,10 @@ async function downloadCertificate() {
 
 const supabase = useSupabaseClient()
 const store = useAccountStore()
+// Whether this patient is getting our WhatsApps at all (useWhatsappReach): a
+// reminder that never arrived is the likeliest reason a visit is missed.
+const { unreachableSince } = useWhatsappReach(() => ({ accountId: store.accountId, patientId: props.appointment.patient_id }))
+const unreachableText = computed(() => (unreachableSince.value ? whatsappUnreachableText(unreachableSince.value, t) : null))
 const { fire } = useAutomations()
 const t = useT()
 const { formatShortDate, formatWeekdayDate } = useDates()
@@ -740,10 +744,21 @@ async function markNoShow() {
   await maybeApplyMissedFee()
 }
 const deleteOpen = ref(false)
-async function remove() {
+/** Soft delete, so "Hide deleted" has a row to hide. True when it was deleted. */
+async function remove(): Promise<boolean> {
   deleteOpen.value = false
-  // Soft delete, so "Hide deleted" has a row to hide.
-  if (await update({ deleted_at: new Date().toISOString() })) emit('close')
+  const ok = await update({ deleted_at: new Date().toISOString() })
+  if (!ok) return false
+  // A bono session drawn on it before it happened goes back to the bono, with
+  // its charge voided, as a cancellation gives it back: deleted, the visit
+  // will never take it. No session, nothing happens; a completed visit is not
+  // touched (return_visit_bono_session).
+  if (props.appointment.status !== 'completed') {
+    const { error: returnError } = await supabase.rpc('return_visit_bono_session', { p_appointment_id: props.appointment.id })
+    if (returnError) useToast().showToast(t(`Deleted, but its bono session did not go back: ${returnError.message}`, `Eliminada, pero su sesión de bono no ha vuelto al bono: ${returnError.message}`), 'error', 10000)
+  }
+  emit('close')
+  return true
 }
 
 // A read-only calendar (calendar_read_only) sees the appointment and can
@@ -779,10 +794,14 @@ async function useExpectedType() {
 }
 
 // What the visit's window (CheckoutDialog) calls from its own footer when this
-// is its "La cita" tab: the same writes the side panel's footer makes.
+// is its "La cita" tab: the same writes the side panel's footer makes. The
+// window asks "Delete this appointment?" itself and calls `remove` on a yes:
+// this panel's own question is drawn inside the "La cita" tab, which is hidden
+// (v-show) while the footer's menu is used from Salida or Cobro -- so it opened
+// where nobody could see it, the click did nothing, and the visit stayed.
 defineExpose({
   markNoShow,
-  askDelete: () => (deleteOpen.value = true),
+  remove,
   downloadCertificate,
   canAct,
   canDelete,
@@ -986,6 +1005,12 @@ defineExpose({
               {{ t('See forms', 'Ver formularios') }}
             </NuxtLink>
           </div>
+          <!-- Our WhatsApps are not reaching them, so the reminder for this
+               visit has not either: only a call tells them it is on. -->
+          <div v-if="unreachableText && appointment.status === 'booked'" class="mt-3 rounded-ctl border border-warning-border bg-warning-bg px-3.5 py-2.5 text-[12.5px]" data-cy="appt-panel-no-whatsapp">
+            <strong class="block text-[13.5px] text-warning-text">{{ unreachableText.title }}</strong>
+            <span class="text-ink-500">{{ unreachableText.detail }}</span>
+          </div>
         </section>
 
         <!-- Money: this visit, and the patient's balance beside it. Embedded,
@@ -1079,6 +1104,7 @@ defineExpose({
           :patient-id="appointment.patient_id"
           :appointment-type-name="appointment.appointment_types?.name"
           :appointment-type-price-cents="priceCents"
+          :status="appointment.status"
           @completed="onBillingCompleted"
         />
       </div>

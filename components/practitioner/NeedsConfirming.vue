@@ -3,6 +3,7 @@ import { DEFAULT_CLINIC_TIMEZONE, clinicDateOf } from '../../utils/clinicClock'
 import { formatPhoneDisplay } from '../../utils/phone'
 import { NO_SHOW_RISK_RANK, confirmWindowEnd, noShowRiskReason, type NoShowRisk } from '../../utils/noShowRisk'
 import { pendingFormsLabel } from '../../utils/appointmentStage'
+import { whatsappUnreachableText } from '../../composables/useWhatsappReach'
 
 // "Por confirmar": the visits between now and the end of tomorrow that nobody
 // has confirmed -- no "yes" to the WhatsApp reminder, no tap in the app, no
@@ -35,8 +36,12 @@ interface Row {
   patient_id: string
   starts_at: string
   confirmation_status: string | null
-  /** pending_forms: forms sent and not completed (a computed field on patients). */
-  patients: { first_name: string; last_name: string | null; pending_forms?: number } | null
+  /**
+   * pending_forms: forms sent and not completed; whatsapp_unreachable_since:
+   * when our WhatsApps stopped reaching them, if they have (both computed
+   * fields on patients).
+   */
+  patients: { first_name: string; last_name: string | null; pending_forms?: number; whatsapp_unreachable_since?: string | null } | null
   team_members: { full_name: string } | null
 }
 interface Phone { patient_id: string; number: string; country_code: string; is_whatsapp: boolean }
@@ -61,7 +66,7 @@ async function load() {
   const now = new Date()
   let q = supabase
     .from('appointments')
-    .select('id, patient_id, starts_at, confirmation_status, patients(first_name, last_name, pending_forms), team_members(full_name)')
+    .select('id, patient_id, starts_at, confirmation_status, patients(first_name, last_name, pending_forms, whatsapp_unreachable_since), team_members(full_name)')
     .eq('status', 'booked')
     .is('deleted_at', null)
     .is('checked_in_at', null)
@@ -92,14 +97,16 @@ async function load() {
 watch(() => [props.clinicId, props.practitionerId, everyone.value], load, { immediate: true })
 
 // Riskiest first, then soonest. A request to move the visit outranks them
-// all: it is a conversation already waiting for an answer.
-const ordered = computed(() =>
-  rows.value.slice().sort((a, b) => {
-    const ma = a.confirmation_status === 'reschedule_requested' ? -1 : NO_SHOW_RISK_RANK[risk.value.get(a.patient_id)?.level ?? 'none']
-    const mb = b.confirmation_status === 'reschedule_requested' ? -1 : NO_SHOW_RISK_RANK[risk.value.get(b.patient_id)?.level ?? 'none']
-    return ma - mb || a.starts_at.localeCompare(b.starts_at)
-  }),
-)
+// all: it is a conversation already waiting for an answer. Then a patient our
+// WhatsApps are not reaching: they have not had the reminder, so only a call
+// tells them -- one of these missed a visit before this was shown.
+const unreachable = (r: Row) => !!r.patients?.whatsapp_unreachable_since
+function rank(r: Row) {
+  if (r.confirmation_status === 'reschedule_requested') return -2
+  if (unreachable(r)) return -1
+  return NO_SHOW_RISK_RANK[risk.value.get(r.patient_id)?.level ?? 'none']
+}
+const ordered = computed(() => rows.value.slice().sort((a, b) => rank(a) - rank(b) || a.starts_at.localeCompare(b.starts_at)))
 const SHOWN = 6
 const visible = computed(() => (showAll.value ? ordered.value : ordered.value.slice(0, SHOWN)))
 const atRisk = computed(() => rows.value.filter((r) => ['high', 'some'].includes(risk.value.get(r.patient_id)?.level ?? '')).length)
@@ -117,8 +124,9 @@ function reason(r: Row) {
   // not pick up is the one clinics find does not come.
   const forms = r.patients?.pending_forms ? pendingFormsLabel(r.patients.pending_forms, t) : ''
   if (r.confirmation_status === 'reschedule_requested') return [t('Asked to move it', 'Pidió cambiarla'), forms].filter(Boolean).join(' · ')
+  const noWhatsApp = r.patients?.whatsapp_unreachable_since ? whatsappUnreachableText(r.patients.whatsapp_unreachable_since, t, zone.value).short : ''
   const k = risk.value.get(r.patient_id)
-  return [k ? noShowRiskReason(k, t) : '', forms].filter(Boolean).join(' · ')
+  return [noWhatsApp, k ? noShowRiskReason(k, t) : '', forms].filter(Boolean).join(' · ')
 }
 
 async function markConfirmed(r: Row) {
@@ -166,7 +174,7 @@ defineExpose({ reload: load })
             <span class="min-w-0 break-words text-[13.5px] font-normal text-ink-900" :class="{ 'blur-sm select-none': privacyMode }">{{ r.patients?.first_name }} {{ r.patients?.last_name }}</span>
             <PractitionerNoShowRiskPill :risk="risk.get(r.patient_id)" />
           </span>
-          <span class="block truncate text-[11.5px] text-ink-muted2">
+          <span class="block truncate text-[11.5px]" :class="unreachable(r) ? 'font-semibold text-warning-text' : 'text-ink-muted2'" :data-cy="unreachable(r) ? 'needs-confirming-no-whatsapp' : undefined">
             {{ reason(r) }}<template v-if="reason(r) && everyone && r.team_members?.full_name"> &middot; </template><template v-if="everyone && r.team_members?.full_name">{{ r.team_members.full_name }}</template>
           </span>
         </span>

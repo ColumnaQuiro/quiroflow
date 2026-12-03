@@ -248,7 +248,7 @@ const field = 'h-11 rounded-ctl border border-line-control bg-surface px-3 text-
             <button type="button" class="text-[13px] font-normal text-brand-text" @click="picked = null">{{ t('Change', 'Cambiar') }}</button>
           </div>
           <template v-else>
-            <input v-model="query" type="search" autocomplete="off" :placeholder="t('Search by name…', 'Busca por nombre…')" :class="field" data-cy="waitlist-search" />
+            <input v-model="query" type="search" name="search" data-1p-ignore data-lpignore="true" autocomplete="off" :placeholder="t('Search by name…', 'Busca por nombre…')" :class="field" data-cy="waitlist-search" />
             <div v-if="query.trim()" class="max-h-56 divide-y divide-line-row overflow-y-auto rounded-ctl border border-line">
               <button v-for="p in results" :key="p.id" type="button" class="flex min-h-11 w-full items-center px-3 text-left text-[14.5px] font-normal text-ink-900" data-cy="waitlist-result" @click="pick(p)">{{ p.first_name }} {{ p.last_name }}</button>
               <p v-if="!results.length && !searching" class="px-3 py-2.5 text-[13px] font-normal text-ink-faint">{{ t('No matches', 'Sin resultados') }}</p>

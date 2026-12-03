@@ -174,7 +174,10 @@ const money = (cents: number) => formatEur(cents)
         <input
           id="merge-search"
           v-model="search"
-          type="text"
+          type="search"
+          name="search"
+          data-1p-ignore
+          data-lpignore="true"
           autocomplete="off"
           class="mt-1 w-full rounded-ctl border border-line-control px-3 py-2 text-sm text-ink-700 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
           @input="runSearch"

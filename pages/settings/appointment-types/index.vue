@@ -274,6 +274,11 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border bg-surface px-3 text-[15px
               <label class="flex h-9 touch:h-11 w-full items-center gap-2 rounded-ctl border border-line-control px-3 text-ink-muted focus-within:border-brand focus-within:shadow-focus sm:w-[260px]">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
                 <input
+                  type="search"
+                  autocomplete="off"
+                  name="search"
+                  data-1p-ignore
+                  data-lpignore="true"
                   v-model="query"
                   data-cy="types-search"
                   :placeholder="t('Search type', 'Buscar tipo')"

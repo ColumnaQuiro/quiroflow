@@ -1928,7 +1928,11 @@ function avatarInitials(name: string) {
         <div v-if="composeOpen" class="absolute right-0 top-[calc(100%+4px)] z-30 w-72 rounded-card border border-line bg-surface p-2 shadow-popover">
           <input
             v-model="composeQuery"
-            type="text"
+            type="search"
+            autocomplete="off"
+            name="search"
+            data-1p-ignore
+            data-lpignore="true"
             autofocus
             :aria-label="t('Search patients', 'Buscar pacientes')"
             :placeholder="t('Search patients…', 'Buscar pacientes…')"
@@ -1974,6 +1978,10 @@ function avatarInitials(name: string) {
                 <input
                   v-model="search"
                   type="search"
+                  autocomplete="off"
+                  name="search"
+                  data-1p-ignore
+                  data-lpignore="true"
                   data-cy="inbox-search"
                   :aria-label="t('Search conversations', 'Buscar conversaciones')"
                   :placeholder="t('Name, number or message', 'Nombre, número o mensaje')"

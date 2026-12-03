@@ -82,7 +82,7 @@ async function sell() {
     <section class="flex flex-col gap-2.5">
       <div class="flex flex-wrap items-center gap-2">
         <h3 class="flex-1 text-[14.5px] font-semibold text-ink-900">{{ t('Sell a product', 'Vender producto') }}</h3>
-        <input v-model="query" type="search" :placeholder="t('Search product', 'Buscar producto')" :aria-label="t('Search product', 'Buscar producto')" class="h-9 w-56 rounded-ctl border border-line-control bg-surface px-2.5 text-[13px] text-ink-900" />
+        <input v-model="query" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" :placeholder="t('Search product', 'Buscar producto')" :aria-label="t('Search product', 'Buscar producto')" class="h-9 w-56 rounded-ctl border border-line-control bg-surface px-2.5 text-[13px] text-ink-900" />
       </div>
       <p v-if="!products.length" class="text-[13px] text-ink-muted">
         {{ t('No products yet: add them in Settings › Products & stock.', 'Todavía no hay productos: añádelos en Ajustes › Productos y stock.') }}

@@ -125,6 +125,9 @@ const dayLabel = computed(() => shortDayLabel(new Date(`${props.date}T12:00:00Z`
         ref="input"
         v-model="term"
         type="search"
+        name="search"
+        data-1p-ignore
+        data-lpignore="true"
         autocomplete="off"
         autocapitalize="words"
         :placeholder="t('Search the patient…', 'Busca el paciente…')"

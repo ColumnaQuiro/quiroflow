@@ -739,7 +739,7 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[44px_minmax(0,2fr)_140px_144px_104px_minmax
       <div class="flex flex-wrap items-center gap-2">
         <label class="flex h-9 touch:h-11 w-full items-center gap-2 rounded-ctl border border-line-control bg-surface px-3 focus-within:border-brand focus-within:shadow-focus sm:w-72">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="shrink-0 text-ink-muted" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
-          <input v-model="search" type="search" data-cy="recalls-search" :aria-label="t('Search patient', 'Buscar paciente')" :placeholder="t('Search patient', 'Buscar paciente')" class="min-w-0 flex-1 bg-transparent text-[14px] text-ink-900 outline-none placeholder:text-ink-faint" />
+          <input v-model="search" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" data-cy="recalls-search" :aria-label="t('Search patient', 'Buscar paciente')" :placeholder="t('Search patient', 'Buscar paciente')" class="min-w-0 flex-1 bg-transparent text-[14px] text-ink-900 outline-none placeholder:text-ink-faint" />
         </label>
         <template v-if="tab === 'queue'">
           <select
@@ -807,7 +807,7 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[44px_minmax(0,2fr)_140px_144px_104px_minmax
         </label>
         <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-700">
           {{ t('Tag', 'Etiqueta') }}
-          <input v-model="tagFilter" type="search" class="h-9 touch:h-11 w-40 rounded-ctl border border-line-control bg-surface px-2 text-[13.5px] font-normal text-ink-900" />
+          <input v-model="tagFilter" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" class="h-9 touch:h-11 w-40 rounded-ctl border border-line-control bg-surface px-2 text-[13.5px] font-normal text-ink-900" />
         </label>
         <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-700">
           {{ t('Last visit since (instead of weeks)', 'Última visita desde (en vez de semanas)') }}

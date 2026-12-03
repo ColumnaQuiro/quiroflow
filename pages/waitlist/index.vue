@@ -312,7 +312,10 @@ const INSET_EMPTY = '!py-0 [&>div]:max-w-none [&>div]:gap-3 [&>div]:border-0 [&>
             <template v-else>
               <input :id="`${fieldId}-patientQuery`"
                 v-model="patientQuery"
-                type="text"
+                type="search"
+                name="search"
+                data-1p-ignore
+                data-lpignore="true"
                 autocomplete="off"
                 :placeholder="t('Search by name…', 'Buscar por nombre…')"
                 class="mt-1 h-9 w-full rounded-ctl border border-line-control bg-surface px-3 text-[13px] text-ink-900 placeholder:text-ink-faint2 focus:border-brand focus:outline-none touch:h-11"

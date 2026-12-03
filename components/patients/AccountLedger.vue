@@ -1273,7 +1273,11 @@ const fieldId = useId()
         <div v-else class="relative mt-0.5">
           <input
             v-model="transferSearch"
-            type="text"
+            type="search"
+            autocomplete="off"
+            name="search"
+            data-1p-ignore
+            data-lpignore="true"
             :placeholder="t('Search a patient…', 'Buscar un paciente…')"
             class="w-full rounded-ctlSm border border-line-control px-2 py-1.5 text-[13px]"
           />

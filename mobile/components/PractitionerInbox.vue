@@ -1920,6 +1920,10 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
           ref="searchInput"
           v-model="search"
           type="search"
+          autocomplete="off"
+          name="search"
+          data-1p-ignore
+          data-lpignore="true"
           :placeholder="t('Search name, number, messages…', 'Nombre, nº o mensaje')"
           class="mt-2 h-11 w-full rounded-ctl border border-transparent bg-surface px-4 text-[15px] text-ink-900 placeholder:text-ink-faint focus:border-brand focus:outline-none"
           data-cy="inbox-search"

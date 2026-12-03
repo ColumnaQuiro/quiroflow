@@ -253,7 +253,11 @@ const fieldId = useId()
         <label :for="`${fieldId}-search`" class="block text-sm font-normal text-ink-700">{{ t('Find a patient', 'Buscar un paciente') }}</label>
         <input :id="`${fieldId}-search`"
           v-model="search"
-          type="text"
+          type="search"
+          autocomplete="off"
+          name="search"
+          data-1p-ignore
+          data-lpignore="true"
           class="mt-1 w-full max-w-md rounded-md border border-line px-3 py-2 text-sm"
           :placeholder="t('Name or PracticeHub number…', 'Nombre o número de PracticeHub…')"
         />

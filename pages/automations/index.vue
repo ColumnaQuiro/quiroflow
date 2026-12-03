@@ -395,7 +395,7 @@ function hideBanner() {
             >{{ f.label }}</button>
             <label class="ml-auto w-full sm:w-64">
               <span class="sr-only">{{ t('Search automations', 'Buscar automatización') }}</span>
-              <input v-model="search" type="search" :placeholder="t('Search automations', 'Buscar automatización')" class="h-9 w-full rounded-ctl border border-line-control bg-surface px-3 text-[13px] text-ink-900 focus:border-brand focus:outline-none touch:h-11" data-test="search" />
+              <input v-model="search" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" :placeholder="t('Search automations', 'Buscar automatización')" class="h-9 w-full rounded-ctl border border-line-control bg-surface px-3 text-[13px] text-ink-900 focus:border-brand focus:outline-none touch:h-11" data-test="search" />
             </label>
           </div>
 

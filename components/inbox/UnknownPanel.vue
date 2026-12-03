@@ -144,6 +144,10 @@ async function createAndLink() {
       <input
         v-model="query"
         type="search"
+        autocomplete="off"
+        name="search"
+        data-1p-ignore
+        data-lpignore="true"
         data-cy="unknown-search"
         :placeholder="t('Name or surname', 'Nombre o apellidos')"
         class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] font-normal text-ink-900 focus:border-brand focus:outline-none"

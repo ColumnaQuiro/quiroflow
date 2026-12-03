@@ -3253,7 +3253,11 @@ const fieldId = useId()
               <div class="relative mt-1.5 max-w-sm">
                 <input
                   v-model="shareSearch"
-                  type="text"
+                  type="search"
+                  autocomplete="off"
+                  name="search"
+                  data-1p-ignore
+                  data-lpignore="true"
                   :placeholder="t('Search a patient to share with…', 'Buscar un paciente con quien compartir…')"
                   class="w-full rounded-ctlSm border border-line-control bg-surface px-2.5 py-1.5 text-[12px] focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
                 />

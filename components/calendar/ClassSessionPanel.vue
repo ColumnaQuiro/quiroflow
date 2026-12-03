@@ -363,7 +363,7 @@ const toggle = 'h-[30px] rounded-ctl border px-2.5 text-[12px] font-normal disab
 
         <div class="flex flex-col gap-1.5 border-t border-line-divider pt-3">
           <label class="text-[12.5px] font-normal text-ink-600" for="class-add">{{ placesLeft > 0 ? t('Add to the class', 'Añadir a la clase') : t('Add to the waitlist', 'Añadir a la lista de espera') }}</label>
-          <input id="class-add" v-model="query" type="search" :placeholder="t('Search patient', 'Buscar paciente')" class="h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[13px] text-ink-900" data-cy="class-add-search" />
+          <input id="class-add" v-model="query" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" :placeholder="t('Search patient', 'Buscar paciente')" class="h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[13px] text-ink-900" data-cy="class-add-search" />
           <button v-for="r in results" :key="r.id" type="button" class="rounded-ctl px-2.5 py-1.5 text-left text-[13px] text-ink-900 hover:bg-surface-subtle" :disabled="busy" data-cy="class-add-result" @click="add(r.id)">
             {{ r.first_name }} {{ r.last_name ?? '' }}
           </button>

@@ -308,7 +308,7 @@ const statusPill = (s: SubscriptionRow): { tone: 'success' | 'warning' | 'neutra
                 </span>
               </template>
               <div v-else class="flex flex-col gap-1">
-                <input v-model="search" type="search" class="h-9 rounded-ctl border border-line-control bg-surface px-3 text-[13.5px]" :placeholder="t('Search a patient', 'Buscar un paciente')" data-cy="stripe-patient-search">
+                <input v-model="search" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" class="h-9 rounded-ctl border border-line-control bg-surface px-3 text-[13.5px]" :placeholder="t('Search a patient', 'Buscar un paciente')" data-cy="stripe-patient-search">
                 <button
                   v-for="p in results"
                   :key="p.id"

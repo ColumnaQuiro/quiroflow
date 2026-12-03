@@ -234,6 +234,10 @@ const KINDS = ['full', 'simplified', 'rectificativa'] as const
           <input
             v-model="search"
             type="search"
+            autocomplete="off"
+            name="search"
+            data-1p-ignore
+            data-lpignore="true"
             :placeholder="t('Number, name, NIF…', 'Número, nombre, NIF…')"
             class="h-8 w-full rounded-ctl border border-line-control bg-surface px-2.5 text-[13px] text-ink-700 focus:border-brand focus:outline-none touch:h-11 sm:ml-auto sm:w-56"
             data-cy="facturas-search"

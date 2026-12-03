@@ -262,6 +262,10 @@ async function onMovePicked(key: string) {
               ref="phoneSearchInput"
               v-model="search"
               type="search"
+              autocomplete="off"
+              name="search"
+              data-1p-ignore
+              data-lpignore="true"
               :disabled="showLoading"
               data-test="leads-phone-search"
               class="h-11 w-full rounded-ctl border border-line-control bg-surface px-3 text-[16px] text-ink-900 placeholder:text-[14px] placeholder:text-ink-faint focus:border-brand focus:outline-none disabled:opacity-60"
@@ -386,6 +390,10 @@ async function onMovePicked(key: string) {
           <input
             v-model="search"
             type="search"
+            autocomplete="off"
+            name="search"
+            data-1p-ignore
+            data-lpignore="true"
             :disabled="showLoading"
             class="h-8 touch:h-11 w-full rounded-ctl border border-line-control bg-surface px-2.5 text-[12px] text-ink-700 placeholder:text-ink-faint focus:border-brand focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
             :placeholder="t('Search name, phone or email', 'Buscar nombre, teléfono o email')"

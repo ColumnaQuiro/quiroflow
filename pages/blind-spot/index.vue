@@ -119,7 +119,7 @@ async function useWholeProduct() {
             <UiBtn variant="ghost" @click="picking = false">{{ t('Cancel', 'Cancelar') }}</UiBtn>
           </div>
           <label for="bs-search" class="sr-only">{{ t('Search patient', 'Buscar paciente') }}</label>
-          <input id="bs-search" v-model="search" type="search" :placeholder="t('Search by name', 'Buscar por nombre')" class="h-9 rounded-ctl border border-line-control bg-surface px-3 text-[13px] touch:h-11" data-cy="blind-spot-search" />
+          <input id="bs-search" v-model="search" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" :placeholder="t('Search by name', 'Buscar por nombre')" class="h-9 rounded-ctl border border-line-control bg-surface px-3 text-[13px] touch:h-11" data-cy="blind-spot-search" />
           <ul v-if="found.length" class="flex flex-col divide-y divide-line-row overflow-hidden rounded-card border border-line">
             <li v-for="p in found" :key="p.id">
               <button type="button" class="flex h-11 w-full items-center px-3.5 text-left text-[13.5px] text-ink-900 hover:bg-surface-subtle" @click="startFor(p.id)">

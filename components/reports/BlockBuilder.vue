@@ -191,7 +191,7 @@ const optionClass = (on: boolean) =>
         <div class="space-y-5 overflow-y-auto border-line p-5 lg:w-[460px] lg:shrink-0 lg:border-r">
           <div class="space-y-2">
             <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">1 · {{ t('What to measure', 'Qué medir') }}</p>
-            <input v-model="search" type="search" data-cy="report-builder-search" :placeholder="t(`Search ${METRICS.length} metrics…`, `Buscar entre ${METRICS.length} métricas…`)" class="h-9 w-full rounded-ctl border border-line-control bg-surface px-3 text-[13px] focus:border-brand focus:outline-none touch:h-11" />
+            <input v-model="search" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" data-cy="report-builder-search" :placeholder="t(`Search ${METRICS.length} metrics…`, `Buscar entre ${METRICS.length} métricas…`)" class="h-9 w-full rounded-ctl border border-line-control bg-surface px-3 text-[13px] focus:border-brand focus:outline-none touch:h-11" />
             <div v-if="!search" class="flex flex-wrap gap-1.5">
               <button v-for="a in AREAS" :key="a.key" type="button" class="h-8 rounded-ctl border px-2.5 text-[12.5px] touch:h-11" :class="optionClass(area === a.key)" @click="area = a.key">{{ t(...a.label) }}</button>
             </div>

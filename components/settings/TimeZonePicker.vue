@@ -50,6 +50,10 @@ function pick(id: string) {
         ref="search"
         v-model="query"
         type="search"
+        autocomplete="off"
+        name="search"
+        data-1p-ignore
+        data-lpignore="true"
         data-cy="tz-picker-search"
         :aria-label="t('Search time zones', 'Buscar zona horaria')"
         :placeholder="t('Search a city, country or zone', 'Busca una ciudad, país o zona')"

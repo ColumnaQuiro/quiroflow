@@ -172,6 +172,10 @@ const titleId = `audience-${Math.random().toString(36).slice(2, 9)}`
             ref="searchInput"
             v-model="q"
             type="search"
+            autocomplete="off"
+            name="search"
+            data-1p-ignore
+            data-lpignore="true"
             data-test="audience-table-search"
             :aria-label="t('Search patient', 'Buscar paciente')"
             :placeholder="t('Search by name, phone or email', 'Buscar por nombre, teléfono o email')"

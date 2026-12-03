@@ -147,7 +147,7 @@ const select = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-
     </template>
 
     <template v-else-if="mode === 'exercises'">
-      <input v-model="query" type="search" :class="select" :placeholder="t('Search the library', 'Buscar en la biblioteca')" data-cy="bulk-assign-search" />
+      <input v-model="query" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" :class="select" :placeholder="t('Search the library', 'Buscar en la biblioteca')" data-cy="bulk-assign-search" />
       <ul class="max-h-[240px] divide-y divide-line-divider overflow-y-auto rounded-ctl border border-line">
         <li v-for="e in shownLibrary" :key="e.id">
           <label class="flex cursor-pointer items-center gap-3 px-3 py-2 text-[13px] text-ink-700 hover:bg-surface-subtle">

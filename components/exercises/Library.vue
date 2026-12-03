@@ -378,6 +378,10 @@ const iconBtn = 'flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justif
                 <input
                   v-model="query"
                   type="search"
+                  autocomplete="off"
+                  name="search"
+                  data-1p-ignore
+                  data-lpignore="true"
                   :placeholder="t(`Search ${active.length} exercises`, `Buscar en ${active.length} ejercicios`)"
                   :aria-label="t('Search exercises', 'Buscar ejercicios')"
                   class="min-w-0 flex-1 border-0 bg-transparent p-0 text-[14px] text-ink-900 outline-none placeholder:text-ink-faint focus:ring-0"

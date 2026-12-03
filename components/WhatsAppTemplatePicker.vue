@@ -171,6 +171,10 @@ function categoryLabel(category: string) {
       <input
         v-model="query"
         type="search"
+        autocomplete="off"
+        name="search"
+        data-1p-ignore
+        data-lpignore="true"
         :placeholder="t('Search by name or text', 'Buscar por nombre o texto')"
         :aria-label="t('Search templates', 'Buscar plantillas')"
         class="mt-1 h-9 w-full rounded-ctl border border-line-control bg-surface px-3 text-[13px] text-ink-900 placeholder:text-ink-faint focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand/20"

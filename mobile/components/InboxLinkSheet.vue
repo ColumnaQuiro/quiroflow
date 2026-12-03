@@ -126,7 +126,7 @@ const field = 'h-11 rounded-ctl border border-line-control bg-surface px-3 text-
       </div>
 
       <template v-if="!creating">
-        <input v-model="query" type="search" autocomplete="off" :placeholder="t('Search a patient…', 'Busca un paciente…')" :class="field" data-cy="inbox-link-search" />
+        <input v-model="query" type="search" name="search" data-1p-ignore data-lpignore="true" autocomplete="off" :placeholder="t('Search a patient…', 'Busca un paciente…')" :class="field" data-cy="inbox-link-search" />
         <div v-if="query.trim()" class="max-h-56 divide-y divide-line-row overflow-y-auto rounded-ctl border border-line">
           <button v-for="c in results" :key="c.id" type="button" class="flex min-h-11 w-full items-center px-3 text-left text-[14.5px] text-ink-900 disabled:opacity-50" :disabled="busy" data-cy="inbox-link-result" @click="link(c.id)">{{ nameOf(c) }}</button>
           <p v-if="!results.length" class="px-3 py-2.5 text-[13px] text-ink-faint">{{ t('No matches', 'Sin resultados') }}</p>

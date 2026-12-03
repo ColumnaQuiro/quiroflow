@@ -304,6 +304,10 @@ const everyLabel = (unit: string, n: number) => {
                 <input
                   v-model="search"
                   type="search"
+                  autocomplete="off"
+                  name="search"
+                  data-1p-ignore
+                  data-lpignore="true"
                   class="h-9 rounded-ctl border border-line-control bg-surface px-3 text-[13.5px]"
                   :placeholder="m.customer?.name ? t(`Search a patient (GoCardless: ${m.customer.name})`, `Buscar un paciente (GoCardless: ${m.customer.name})`) : t('Search a patient', 'Buscar un paciente')"
                   data-cy="gocardless-patient-search"

@@ -1822,7 +1822,11 @@
   "Covered by {0}. All that is left is to close the visit.": "Abgedeckt durch {0}. Es fehlt nur noch, den Besuch abzuschließen.",
   "Charge {0} ahead": "{0} im Voraus kassieren",
   "Deleted, but its bono session did not go back: {0}": "Gelöscht, aber die Paketsitzung ging nicht zurück: {0}",
-  "WhatsApp messages haven't been reaching them since {0}": "WhatsApp-Nachrichten kommen seit {0} nicht mehr an"
+  "WhatsApp messages haven't been reaching them since {0}": "WhatsApp-Nachrichten kommen seit {0} nicht mehr an",
+  "Paid on (recorded: {0})": "Bezahlt am (erfasst: {0})",
+  "Factura {0} of {1} does not change: it keeps its issue date and its VeriFactu record.": "Die Rechnung {0} vom {1} ändert sich nicht: Sie behält ihr Ausstellungsdatum und ihren VeriFactu-Datensatz.",
+  "The cash for {0} was already counted and closed. That close keeps the figures it was closed with; the day's report will no longer match it.": "Die Kasse vom {0} wurde bereits gezählt und abgeschlossen. Dieser Abschluss behält seine Beträge; der Tagesbericht stimmt dann nicht mehr damit überein.",
+  "Payment moved to {0}.": "Zahlung auf den {0} verschoben."
  },
  "s": {
   "1 visit charged and not paid yet (does not stop the close):": "1 Termin abgerechnet und noch nicht bezahlt (verhindert den Abschluss nicht):",
@@ -12216,6 +12220,12 @@
   "go to any day and click a free slot to pick its time.": "gehen Sie zu einem beliebigen Tag und klicken Sie auf einen freien Slot, um die Uhrzeit zu wählen.",
   "Paid ahead. The visit closes when they come.": "Im Voraus bezahlt. Der Termin wird abgeschlossen, wenn der Patient kommt.",
   "Usually they need to open WhatsApp and accept its updated terms, or update the app -- until then they get nothing, not even a notification. It can also be a number without WhatsApp. Give them a call.": "Meist muss die Person WhatsApp öffnen und den neuen Bedingungen zustimmen oder die App aktualisieren – bis dahin kommt nichts an, nicht einmal eine Benachrichtigung. Es kann auch eine Nummer ohne WhatsApp sein. Rufen Sie an.",
-  "WhatsApp isn't reaching them -- call": "WhatsApp kommt nicht an – anrufen"
+  "WhatsApp isn't reaching them -- call": "WhatsApp kommt nicht an – anrufen",
+  "Change date…": "Datum ändern…",
+  "Change payment date": "Zahlungsdatum ändern",
+  "For a payment recorded on the wrong day. The amount, method and receipt stay as they are; reports move it to the new day, and the change is logged with your name.": "Für eine Zahlung, die am falschen Tag erfasst wurde. Betrag, Zahlungsart und Beleg bleiben unverändert; die Berichte verschieben sie auf den neuen Tag, und die Änderung wird mit Ihrem Namen protokolliert.",
+  "This payment went through a payment processor, which dated it. Its date cannot be changed.": "Diese Zahlung lief über einen Zahlungsdienstleister, der sie datiert hat. Ihr Datum kann nicht geändert werden.",
+  "Change date": "Datum ändern",
+  "The date was not changed": "Das Datum wurde nicht geändert"
  }
 }

@@ -13,6 +13,8 @@ const store = useAccountStore()
 const t = useT()
 const toast = useToast()
 const { reportsPractitionerId } = useOwnScope()
+// Money blocks lock themselves for someone pinned to figures they have none of.
+const { locked: moneyLocked, reason: moneyLockReason } = useReportMoneyLock()
 const { practitioners, clinics, load: loadFilterOptions } = useReportFilterOptions()
 
 const hub = useReportDataHub()
@@ -410,6 +412,8 @@ const meta = computed(() => {
               :practitioner-id="practitionerFilter || null"
               :clinic-id="clinicFilter || null"
               :own-only="!!reportsPractitionerId"
+              :money-locked="moneyLocked"
+              :money-lock-reason="moneyLockReason"
               :editing="editing"
               :draggable="editing && !resizing"
               @dragstart="dragging = i"
@@ -461,6 +465,8 @@ const meta = computed(() => {
       :practitioner-id="practitionerFilter || null"
       :clinic-id="clinicFilter || null"
       :own-only="!!reportsPractitionerId"
+      :money-locked="moneyLocked"
+      :money-lock-reason="moneyLockReason"
       @save="onBuilt"
       @cancel="builderFor = null"
     />

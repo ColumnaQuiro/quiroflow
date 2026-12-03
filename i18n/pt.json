@@ -1834,9 +1834,22 @@
   "The cash for {0} was already counted and closed. That close keeps the figures it was closed with; the day's report will no longer match it.": "A caixa de {0} já foi contada e fechada. Esse fecho mantém os seus valores; o relatório do dia deixará de coincidir com ele.",
   "Payment moved to {0}.": "Pagamento movido para {0}.",
   "Receipt {0} created for {1}.": "Recibo {0} criado para {1}.",
+  "{0} written off.": "{0} perdoados.",
+  "This settles {0} without collecting the {1} still owed on it.": "Isto salda {0} sem cobrar os {1} que ainda faltam.",
+  "Write off {0}": "Perdoar {0}",
+  "Write off {0}…": "Perdoar {0}…",
   "Whose agenda: {0}": "Agenda de: {0}"
  },
  "s": {
+  "Your role shows no money.": "A sua função não mostra valores monetários.",
+  "You don't have permission to see this figure": "Não tem permissão para ver este valor",
+  "You don't have permission to see this report": "Não tem permissão para ver este relatório",
+  "Only the clinic owner can see it.": "Só o proprietário da clínica o pode ver.",
+  "The clinic owner can give it to you in Settings → Roles.": "O proprietário da clínica pode dar-lha em Definições → Funções e permissões.",
+  "This report needs the “Charge and issue receipts” permission.": "Este relatório precisa da permissão «Cobrar e emitir recibos».",
+  "It shows what each person earns or costs.": "Mostra o que cada pessoa ganha ou custa.",
+  "Your role only shows your own figures (“Only their own figures”), and this report is about the whole clinic.": "A sua função só mostra os seus próprios números («Só os seus próprios números») e este relatório refere-se a toda a clínica.",
+  "Your role only shows your own figures (“Only their own figures”), and you have no visits of your own as a practitioner.": "A sua função só mostra os seus próprios números («Só os seus próprios números») e não tem consultas próprias como profissional.",
   "Shared bono · 1 left": "Pack partilhado · resta 1",
   "Shared bonos": "Packs partilhados",
   "Shared with this patient": "Partilhado com este paciente",
@@ -12254,6 +12267,8 @@
   "History of the appointment": "Histórico da marcação",
   "History of the appointment · who and when": "Histórico da marcação · quem e quando",
   "Back to the quick charge": "Voltar à cobrança rápida",
-  "No time ticked: tick one to book it.": "Nenhuma hora marcada: escolha uma para a reservar."
+  "No time ticked: tick one to book it.": "Nenhuma hora marcada: escolha uma para a reservar.",
+  "Could not write it off": "Não foi possível perdoar",
+  "The write-off was recorded, but the charge could not be marked as paid.": "O perdão foi registado, mas não foi possível marcar a cobrança como paga."
  }
 }

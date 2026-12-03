@@ -964,7 +964,7 @@ watch(billingOpen, (open) => {
               @completed="emit('changed')"
               @details="billingOpen = true"
             />
-            <p v-if="!checkoutOffered && !checkout?.aheadOffered && !checkout?.paidAhead && !checkout?.finishable" class="rounded-ctl border border-line bg-surface-subtle px-3.5 py-3 text-[13px] text-ink-700" data-cy="checkout-dialog-nothing-to-charge">
+            <p v-if="!checkoutOffered && !checkout?.paidAhead && !checkout?.finishable" class="rounded-ctl border border-line bg-surface-subtle px-3.5 py-3 text-[13px] text-ink-700" data-cy="checkout-dialog-nothing-to-charge">
               {{ charged ? t('Charged.', 'Cobrada.') : t('Nothing to charge on this visit.', 'No hay nada que cobrar en esta visita.') }}
               <button type="button" class="ml-1 font-normal text-brand-text hover:underline" data-cy="checkout-dialog-open-billing" @click="billingOpen = true">{{ t('Open billing', 'Abrir el cobro') }}</button>
             </p>

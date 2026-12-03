@@ -91,6 +91,13 @@ const props = defineProps<{
   /** Without billing_access only "La cita" is offered. A negative on purpose:
    *  an absent boolean prop reads as false, so callers that pass nothing bill. */
   noBilling?: boolean
+  /**
+   * The next visit's time, picked on the calendar itself ("Elegir en el
+   * calendario"): the window reopens with it ticked, so its one button books
+   * it -- after charging, as with a time picked from the week below -- in the
+   * room it was picked in.
+   */
+  initialPick?: { at: string; roomId: string | null } | null
 }>()
 const emit = defineEmits<{
   close: []
@@ -101,8 +108,10 @@ const emit = defineEmits<{
   /**
    * "Elegir en el calendario": the week of free times is the quick case, but
    * the desk often wants the whole diary -- other practitioners, the day as it
-   * really is -- to pick from. The host closes this window and opens its
-   * new-appointment panel on this patient, the slot chosen on the grid.
+   * really is -- to pick from. The host closes this window, lets the desk click
+   * a slot on the calendar itself, and reopens it with that time as
+   * `initialPick`. Never a side panel: this window is where the visit is
+   * charged and the next one booked.
    */
   'book-on-calendar': []
 }>()
@@ -209,7 +218,6 @@ const checkout = ref<{
   offered: boolean
   canProcess: boolean
   summary: string
-  aheadOffered: boolean
   paidAhead: boolean
   finishable: boolean
   finish: () => Promise<boolean>
@@ -383,10 +391,12 @@ async function proposeSlots() {
       dayStartHour: props.dayStartHour,
       dayEndHour: props.dayEndHour,
     })[0]
+    // Picked on the calendar: that one, whatever the plan proposes.
+    const fromCalendar = props.initialPick && !props.readOnly ? new Date(props.initialPick.at) : null
     // Already booked after today: nothing is ticked, so the button only
     // charges. The times stay offered for a visit on top.
-    picked.value = first && !hasNext.value && !props.readOnly ? first : null
-    await showWeek(mondayOf(first ?? proposed))
+    picked.value = fromCalendar ?? (first && !hasNext.value && !props.readOnly ? first : null)
+    await showWeek(mondayOf(fromCalendar ?? first ?? proposed))
   } finally {
     slotsLoading.value = false
   }
@@ -515,13 +525,16 @@ const busy = computed(() => working.value || marking.value || !!checkout.value?.
 
 async function bookNext(start: Date): Promise<boolean> {
   const end = new Date(start.getTime() + durationMin.value * 60000)
+  // The room of the column it was clicked in, when it is the time picked on
+  // the calendar; any other time keeps this visit's room.
+  const fromCalendar = props.initialPick && new Date(props.initialPick.at).getTime() === start.getTime()
   const { data: created, error: err } = await supabase
     .from('appointments')
     .insert({
       account_id: store.accountId!,
       clinic_id: store.currentClinicId!,
       patient_id: a.value.patient_id,
-      room_id: a.value.room_id,
+      room_id: fromCalendar ? props.initialPick!.roomId : a.value.room_id,
       practitioner_id: a.value.practitioner_id,
       appointment_type_id: carryType.value ? a.value.appointment_type_id : null,
       starts_at: start.toISOString(),
@@ -586,8 +599,9 @@ onMounted(() => window.addEventListener('keydown', onKeydown))
 onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 function onKeydown(e: KeyboardEvent) {
   if (e.key !== 'Escape' || e.defaultPrevented) return
-  // A menu or the cancel step first; then the window.
-  if (moreOpen.value) moreOpen.value = false
+  // A question, a menu or the cancel step first; then the window.
+  if (deleteOpen.value) deleteOpen.value = false
+  else if (moreOpen.value) moreOpen.value = false
   else if (cancelling.value) cancelling.value = false
   else emit('close')
 }
@@ -611,7 +625,7 @@ const canMove = canCancel
 // Certificate act through it from any tab (its defineExpose).
 const citaPanel = ref<{
   markNoShow: () => Promise<void>
-  askDelete: () => void
+  remove: () => Promise<boolean>
   downloadCertificate: () => Promise<void>
   canAct: boolean
   canDelete: boolean
@@ -631,9 +645,31 @@ function certificate() {
   moreOpen.value = false
   void citaPanel.value?.downloadCertificate()
 }
+// Asked here, on top of whichever tab is open. It used to be the panel's own
+// question, drawn inside "La cita" -- hidden by v-show while the menu was used
+// from Salida -- so "Eliminar cita" opened nothing visible and the visit stayed.
+const deleteOpen = ref(false)
+const deleting = ref(false)
 function askDelete() {
   moreOpen.value = false
-  citaPanel.value?.askDelete()
+  deleteOpen.value = true
+}
+async function confirmDelete() {
+  if (deleting.value || !citaPanel.value) return
+  deleting.value = true
+  error.value = ''
+  try {
+    // The panel's soft delete: it emits changed and close on success.
+    const ok = await citaPanel.value.remove()
+    deleteOpen.value = false
+    if (!ok) {
+      tab.value = 'cita'
+      return
+    }
+    emit('close')
+  } finally {
+    deleting.value = false
+  }
 }
 // CancelStep reads the names as strings.
 const cancelAppointment = computed(() => ({
@@ -745,6 +781,7 @@ watch(tab, (now, before) => {
             :patient-id="a.patient_id"
             :appointment-type-name="a.appointment_types?.name ?? undefined"
             :appointment-type-price-cents="a.appointment_types?.default_price_cents ?? undefined"
+            :status="a.status"
             @completed="onBillingCompleted"
           />
         </div>
@@ -773,7 +810,7 @@ watch(tab, (now, before) => {
             @completed="emit('changed')"
             @details="tab = 'cobro'"
           />
-          <p v-if="!checkoutOffered && !checkout?.aheadOffered && !checkout?.paidAhead && !checkout?.finishable" class="rounded-ctl border border-line bg-surface-subtle px-3.5 py-3 text-[13px] text-ink-700" data-cy="checkout-dialog-nothing-to-charge">
+          <p v-if="!checkoutOffered && !checkout?.paidAhead && !checkout?.finishable" class="rounded-ctl border border-line bg-surface-subtle px-3.5 py-3 text-[13px] text-ink-700" data-cy="checkout-dialog-nothing-to-charge">
             {{ charged ? t('Charged.', 'Cobrada.') : t('Nothing to charge on this visit.', 'No hay nada que cobrar en esta visita.') }}
             <button type="button" class="ml-1 font-normal text-brand-text hover:underline" data-cy="checkout-dialog-open-billing" @click="tab = 'cobro'">{{ t('Open billing', 'Abrir el cobro') }}</button>
           </p>
@@ -968,5 +1005,18 @@ watch(tab, (now, before) => {
       </footer>
       </template>
     </section>
+
+    <UiConfirmDialog
+      v-if="deleteOpen"
+      tone="danger"
+      :title="t('Delete this appointment?', '¿Eliminar esta cita?')"
+      :confirm-label="t('Delete appointment', 'Eliminar cita')"
+      :cancel-label="t('Keep it', 'Mantenerla')"
+      :busy="deleting"
+      @confirm="confirmDelete"
+      @cancel="deleteOpen = false"
+    >
+      <p class="text-[14px] leading-relaxed text-ink-500">{{ t('It disappears from the calendar. To keep a record of it, cancel it or mark it as a no-show instead.', 'Desaparece del calendario. Para que quede constancia, cancélala o márcala como «No vino».') }}</p>
+    </UiConfirmDialog>
   </div>
 </template>

@@ -8,6 +8,8 @@ const props = defineProps<{
   patientId: string
   appointmentTypeName?: string
   appointmentTypePriceCents?: number
+  /** The visit's status: one still to come is charged here like any other while it is booked. */
+  status?: string
 }>()
 
 const emit = defineEmits<{ completed: [] }>()
@@ -39,6 +41,7 @@ const {
   addServiceId,
   loadingInvoice,
   appointmentIsUpcoming,
+  chargeAhead,
   packageCoverage,
   otherReceipts,
   saving: savingPayment,
@@ -100,6 +103,13 @@ function perSessionLabel(p: { price_cents: number; sessions_total: number; charg
   if (!p.sessions_total) return '—'
   if (p.charged_at_purchase) return t('already paid', 'ya pagado')
   return `${formatEur(bonoVisitChargeCents(p))}`
+}
+
+// A visit still to come is charged the same way as one that has happened:
+// the press is what lets its receipt be raised (useVisitCharging ensureInvoice).
+function chargeThisVisit() {
+  if (appointmentIsUpcoming.value) chargeAhead.value = true
+  return chargeVisit()
 }
 
 const chargeLabel = computed(() =>
@@ -240,9 +250,6 @@ async function restoreNormalPrice(line: VisitLineItem) {
         <div class="flex h-5 items-center justify-end"><UiSkeleton class="h-3.5 w-32 rounded-ctlSm" /></div>
       </div>
     </div>
-    <p v-else-if="!invoice && appointmentIsUpcoming" class="text-ink-faint">
-      {{ t("This appointment hasn't happened yet. To charge it ahead, use “Charge ahead” on the Checkout tab.", 'Esta cita todavía no ha ocurrido. Para cobrarla por adelantado, usa «Cobrar por adelantado» en la pestaña Salida.') }}
-    </p>
     <p v-else-if="!invoice && !can('billing_access')" class="text-ink-faint">{{ t('No receipt for this appointment yet.', 'Todavía no hay recibo para esta cita.') }}</p>
     <!-- Covered by a bono and nothing extra was added, so there is no invoice
     to show. Say so explicitly: an empty panel reads as something failing. -->
@@ -255,6 +262,10 @@ async function restoreNormalPrice(line: VisitLineItem) {
         {{ t('paid when the bono was bought.', 'pagada al comprar el bono.') }}
       </p>
     </div>
+    <!-- Still to come and no longer booked (cancelled, missed): nothing to charge. -->
+    <p v-else-if="!invoice && appointmentIsUpcoming && status !== 'booked'" class="text-ink-faint">
+      {{ t("This appointment hasn't happened yet.", 'Esta cita todavía no ha ocurrido.') }}
+    </p>
     <!-- Past visit, nothing billed against it yet. This is the choice that
     used to be made for reception by ensureInvoice() running on open: charge
     the visit, or spend a bono session. Until one is pressed, no invoice
@@ -291,7 +302,7 @@ async function restoreNormalPrice(line: VisitLineItem) {
         <UiBtn
           :variant="activePackages.length > 0 ? 'secondary' : 'primary'"
           :disabled="savingPayment"
-          @click="chargeVisit"
+          @click="chargeThisVisit"
         >
           {{ savingPayment ? t('Working…', 'Procesando…') : activePackages.length > 0 ? `${chargeLabel} ${t('instead', 'en su lugar')}` : chargeLabel }}
         </UiBtn>

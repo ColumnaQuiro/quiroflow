@@ -2148,8 +2148,8 @@ function openCreateModal() {
   openCreateAt(anchorDate.value, '09:00', null)
 }
 function openCreateModalForDay(day: Date) {
-  if (reschedulingAppointment.value) {
-    pickRescheduleSlot(day, '09:00', null)
+  if (picking.value) {
+    pickSlot(day, '09:00', null)
     return
   }
   openCreateAt(day, '09:00', null)
@@ -2573,7 +2573,7 @@ function startAppointmentDrag(appt: AppointmentRow, mode: 'move' | 'resize', e: 
   // A slot click while reschedule-mode is active (see startReschedule below)
   // is what moves the appointment now -- starting an unrelated drag on some
   // other block mid-pick would just be confusing.
-  if (reschedulingAppointment.value) return
+  if (picking.value) return
   e.stopPropagation()
   // Read before the drag starts: once it has, the scale is the held one.
   heldTops = rowsMode.value ? topsForView() : null
@@ -2920,6 +2920,7 @@ function startReschedule(appt: {
 }) {
   modalOpen.value = false
   hoveredAppt.value = null
+  pickingNextFor.value = null
   reschedulingAppointment.value = {
     id: appt.id,
     patientId: appt.patient_id,
@@ -3155,8 +3156,8 @@ function handleAppointmentClick(appt: AppointmentRow, e?: MouseEvent) {
   // lost either: it picks the slot under the card, which then asks about the
   // clash like any other move onto a taken time. It used to do nothing, so a
   // visit could not be moved beside another one this way at all.
-  if (reschedulingAppointment.value) {
-    if (e && appt.id !== reschedulingAppointment.value.id) pickSlotUnder(e)
+  if (picking.value) {
+    if (e && appt.id !== reschedulingAppointment.value?.id) pickSlotUnder(e)
     return
   }
   if (opensCheckout(appt)) {
@@ -3208,14 +3209,77 @@ const checkoutPanel = computed(() => {
     overrides: overrides.value,
   }
 })
-// "Elegir en el calendario" in the window: what "Reservar próxima cita" did
-// before the window existed -- the new-appointment panel on this patient, at
-// the plan's proposal, with the diary behind it to browse and click.
+// "Elegir en el calendario" in the window: the window closes, the calendar
+// itself is where the next visit's time is picked -- any day, any column, as
+// "Mover…" picks a new time -- and the window opens again with that time
+// ticked, so its one button charges and books it. It used to open the
+// new-appointment side panel instead, which took the visit out of the window
+// it was being charged in.
+const pickingNextFor = ref<AppointmentRow | null>(null)
+/** The time picked on the calendar, handed to the window as it reopens. */
+const checkoutPick = ref<{ at: string; roomId: string | null } | null>(null)
+// Either pick mode: a slot click picks rather than books.
+const picking = computed(() => !!reschedulingAppointment.value || !!pickingNextFor.value)
 function checkoutBookOnCalendar() {
   const row = checkoutRow.value
   checkoutAppointment.value = null
-  if (row) void bookNextFor(row)
+  checkoutPick.value = null
+  if (!row || readOnly.value) return
+  reschedulingAppointment.value = null
+  pickingNextFor.value = row
 }
+/** Out of the pick, back to the window it came from, as it was. */
+function cancelPickNext() {
+  const row = pickingNextFor.value
+  pickingNextFor.value = null
+  if (row) openCheckout(row)
+}
+function closeCheckout() {
+  checkoutAppointment.value = null
+  checkoutPick.value = null
+}
+function pickSlot(day: Date, time: string, roomId: string | null) {
+  if (reschedulingAppointment.value) void pickRescheduleSlot(day, time, roomId)
+  else if (pickingNextFor.value) void pickNextVisitSlot(day, time, roomId)
+}
+// The same questions a move asks before it lands -- outside working hours,
+// blocked time -- then the window, with the time ticked.
+async function pickNextVisitSlot(day: Date, time: string, roomId: string | null) {
+  const src = pickingNextFor.value
+  if (!src || moveClash.value || outOfHoursAsk.value) return
+  const [h, m] = time.split(':').map(Number)
+  const startsAt = new Date(day.getFullYear(), day.getMonth(), day.getDate(), h, m, 0, 0)
+  if (startsAt.getTime() < Date.now()) {
+    useToast().showToast(t('That time has already passed. Pick a later one.', 'Esa hora ya ha pasado. Elige una posterior.'), 'error')
+    return
+  }
+  const endsAt = new Date(startsAt.getTime() + (new Date(src.ends_at).getTime() - new Date(src.starts_at).getTime()))
+  if (apptOutsideWorkingHours(startsAt, src.practitioner_id) || apptOutsideWorkingHours(new Date(endsAt.getTime() - 1), src.practitioner_id)) {
+    if (!(await askOutOfHours('save'))) return
+    if (pickingNextFor.value !== src) return
+  }
+  const clashes = await findMoveClashes({ appointmentId: src.id, practitionerId: src.practitioner_id, roomId, startsAt, endsAt })
+  if (pickingNextFor.value !== src) return
+  const place = () => {
+    pickingNextFor.value = null
+    checkoutPick.value = { at: startsAt.toISOString(), roomId }
+    openCheckout(src)
+  }
+  // Going back leaves the pick on: the next click is another try.
+  if (clashes.length) {
+    moveClash.value = { clashes, proceed: place, back: () => {} }
+    return
+  }
+  place()
+}
+// Escape leaves either pick, when nothing is open on top of the calendar.
+function onPickKey(e: KeyboardEvent) {
+  if (e.key !== 'Escape' || e.defaultPrevented || moveClash.value || outOfHoursAsk.value || pendingReschedule.value) return
+  if (pickingNextFor.value) cancelPickNext()
+  else if (reschedulingAppointment.value) cancelRescheduleMode()
+}
+onMounted(() => window.addEventListener('keydown', onPickKey))
+onBeforeUnmount(() => window.removeEventListener('keydown', onPickKey))
 function checkoutReschedule(appointmentId: string) {
   checkoutAppointment.value = null
   // Their future visit is usually outside the range on screen: read it, then
@@ -3241,7 +3305,7 @@ function pickSlotUnder(e: MouseEvent) {
   const c = gridColumns.value.find((g) => g.dayKey === colEl?.dataset.dayKey && g.roomId === colEl?.dataset.roomId)
   if (!colEl || !c) return
   const min = snapMin(e.clientY - colEl.getBoundingClientRect().top, topsForView())
-  pickRescheduleSlot(c.day, slotLabel(min), c.roomId === '__none' ? null : c.roomId)
+  pickSlot(c.day, slotLabel(min), c.roomId === '__none' ? null : c.roomId)
 }
 
 const { fire } = useAutomations()
@@ -3495,7 +3559,7 @@ function createGhostFor(dayKey: string, roomId: string) {
 function gutterMarkFor(dayKey: string, roomId: string): { min: number; solid: boolean } | null {
   const creating = createGhostFor(dayKey, roomId)
   if (creating) return creating.taken ? { min: creating.min, solid: true } : null
-  if (readOnly.value || reschedulingAppointment.value || modalOpen.value) return null
+  if (readOnly.value || picking.value || modalOpen.value) return null
   const cell = gridHasFocus.value && focusCell.value ? (focusByTouch.value ? focusCell.value : null) : hoverCell.value
   if (!cell) return null
   const c = gridColumns.value[cell.col]
@@ -3504,7 +3568,7 @@ function gutterMarkFor(dayKey: string, roomId: string): { min: number; solid: bo
 }
 function ghostFor(dayKey: string, roomId: string) {
   const cell = ghostCell.value
-  if (!cell || readOnly.value || reschedulingAppointment.value || (modalOpen.value && modalMode.value === 'create')) return null
+  if (!cell || readOnly.value || picking.value || (modalOpen.value && modalMode.value === 'create')) return null
   const c = gridColumns.value[cell.col]
   if (!c || c.dayKey !== dayKey || c.roomId !== roomId) return null
   if (appointmentAtCell(cell)) return null
@@ -3577,8 +3641,8 @@ function onColumnClick(e: MouseEvent, day: Date, roomId: string, tops: HourTops)
   const cell = { col: colIndex(toDateKey(day), roomId), min: snapMin(yInColumn(e), tops) }
   const time = slotLabel(cell.min)
   const room = roomId === '__none' ? null : roomId
-  if (reschedulingAppointment.value) {
-    pickRescheduleSlot(day, time, room)
+  if (picking.value) {
+    pickSlot(day, time, room)
     return
   }
   if (lastPointerType === 'touch' || lastPointerType === 'pen') {
@@ -3701,10 +3765,10 @@ function onGridKeydown(e: KeyboardEvent) {
       if (loading.value) return
       const appt = appointmentAtCell(cell)
       // Picking a new time for a visit: Enter picks the cell, taken or not.
-      if (appt && !reschedulingAppointment.value) handleAppointmentClick(appt)
+      if (appt && !picking.value) handleAppointmentClick(appt)
       else {
         const c = gridColumns.value[cell.col]
-        if (reschedulingAppointment.value) pickRescheduleSlot(c.day, slotLabel(cell.min), c.roomId === '__none' ? null : c.roomId)
+        if (picking.value) pickSlot(c.day, slotLabel(cell.min), c.roomId === '__none' ? null : c.roomId)
         else openCreateAt(c.day, slotLabel(cell.min), c.roomId === '__none' ? null : c.roomId)
       }
       return
@@ -4340,6 +4404,18 @@ function showNowLineOn(day: Date) {
         {{ t('navigate to any day and click an open slot to move it there.', 'navega a cualquier día y haz clic en un hueco libre para moverla ahí.') }}
       </p>
       <button type="button" class="shrink-0 rounded-ctlSm border border-brand/30 px-2.5 py-1 text-[12.5px] font-normal text-brand-text hover:bg-surface" @click="cancelRescheduleMode">
+        {{ t('Cancel', 'Cancelar') }}
+      </button>
+    </div>
+    <!-- Picking the next visit's time for a visit's window ("Elegir en el
+         calendario"): a click on any slot takes the time back to the window. -->
+    <div v-else-if="pickingNextFor" class="flex h-10 shrink-0 items-center justify-between gap-3 border-b border-line bg-brand-tint px-6" data-cy="pick-next-banner">
+      <p class="truncate text-[13px] text-brand-text">
+        <span class="font-normal">{{ t('Next visit', 'Próxima cita') }}</span>
+        {{ pickingNextFor.patients ? `${pickingNextFor.patients.first_name} ${pickingNextFor.patients.last_name ?? ''}`.trim() : '' }}<template v-if="pickingNextFor.appointment_types?.name"> · {{ pickingNextFor.appointment_types.name }}</template> —
+        {{ t('go to any day and click a free slot to pick its time.', 've a cualquier día y haz clic en un hueco libre para elegir la hora.') }}
+      </p>
+      <button type="button" class="shrink-0 rounded-ctlSm border border-brand/30 px-2.5 py-1 text-[12.5px] font-normal text-brand-text hover:bg-surface" data-cy="pick-next-cancel" @click="cancelPickNext">
         {{ t('Cancel', 'Cancelar') }}
       </button>
     </div>
@@ -5184,7 +5260,8 @@ function showNowLineOn(day: Date) {
       :step-min="SLOT_MIN"
       :is-open-day="isOpenDayForCheckout"
       :read-only="readOnly"
-      @close="checkoutAppointment = null"
+      :initial-pick="checkoutPick"
+      @close="closeCheckout"
       @changed="reloadAfterChange()"
       @reschedule="checkoutReschedule"
       @book-on-calendar="checkoutBookOnCalendar"

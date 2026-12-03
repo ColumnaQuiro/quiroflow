@@ -12059,6 +12059,10 @@ export type Database = {
         Args: { p_appointment_id: string }
         Returns: Json
       }
+      return_visit_bono_session: {
+        Args: { p_appointment_id: string }
+        Returns: Json
+      }
       void_bono: {
         Args: {
           p_package_purchase_id: string

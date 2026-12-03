@@ -86,6 +86,10 @@ const prepaidStripeCents = ref(0)
 const prepaidAllCard = computed(() => prepaidStripeCents.value >= prepaidCents.value)
 const prepaid = ref<'refund' | 'credit'>('refund')
 const prepaidText = computed(() => formatEur(prepaidCents.value))
+// A bono session already drawn on the visit -- charged before it happened,
+// as the checkout allows. It goes back to the bono with the cancellation
+// (return_visit_bono_session), as money paid ahead goes back.
+const bonoSession = ref<{ packageName: string } | null>(null)
 const offer = ref(false)
 // Settings > Waitlist: everyone who fits at once, the first to accept wins.
 const toAll = ref(false)
@@ -94,7 +98,7 @@ const busy = ref(false)
 const error = ref('')
 
 onMounted(async () => {
-  const [{ data: account }, cardRes, { data: waiting }, prepaidRes] = await Promise.all([
+  const [{ data: account }, cardRes, { data: waiting }, prepaidRes, sessionRes] = await Promise.all([
     supabase.from('accounts').select('cancellation_fee_cents, waitlist_offer_mode').eq('id', store.accountId!).maybeSingle(),
     // Which card, if any. Only shown to staff who may see it (billing_config);
     // anyone else simply gets no card option.
@@ -105,7 +109,10 @@ onMounted(async () => {
     // all the same, so the match has to be made against everyone.
     supabase.rpc('waitlist_waiting_in_clinic', { p_clinic_id: store.currentClinicId! }),
     can('billing_access') ? prepaidVisitMoney(supabase, props.appointment.id) : Promise.resolve({ cents: 0, stripeCents: 0 }),
+    supabase.from('package_sessions').select('package_purchases(package_name)').eq('appointment_id', props.appointment.id).maybeSingle(),
   ])
+  const session = sessionRes.data as unknown as { package_purchases: { package_name: string } | null } | null
+  bonoSession.value = session ? { packageName: session.package_purchases?.package_name ?? t('the bono', 'el bono') } : null
   prepaidCents.value = prepaidRes.cents
   prepaidStripeCents.value = prepaidRes.stripeCents
   feeCents.value = account?.cancellation_fee_cents ?? 0
@@ -191,7 +198,10 @@ const summary = computed(() => {
           : t(`, ${prepaidText.value} is given back to them`, `, se le devuelven ${prepaidText.value}`)
         : t(`, ${prepaidText.value} stays on their account`, `, ${prepaidText.value} quedan como saldo a su favor`)
       : ''
-  return t(`The appointment is kept as cancelled in their history${feePart}${prepaidPart}${slotPart}`, `La cita queda como cancelada en su historial${feePart}${prepaidPart}${slotPart}`)
+  const bonoPart = bonoSession.value
+    ? t(`, the session goes back to ${bonoSession.value.packageName}`, `, la sesión vuelve a ${bonoSession.value.packageName}`)
+    : ''
+  return t(`The appointment is kept as cancelled in their history${feePart}${prepaidPart}${bonoPart}${slotPart}`, `La cita queda como cancelada en su historial${feePart}${prepaidPart}${bonoPart}${slotPart}`)
 })
 
 async function confirmCancel() {
@@ -242,6 +252,20 @@ async function confirmCancel() {
           : t('Cancelled, but the payment could not be kept as credit.', 'Cancelada, pero el pago no ha podido quedar como saldo.'),
         'error',
         8000,
+      )
+    }
+  }
+
+  if (bonoSession.value) {
+    const { error: returnError } = await supabase.rpc('return_visit_bono_session', { p_appointment_id: props.appointment.id })
+    if (returnError) {
+      showToast(
+        t(
+          `Cancelled, but the session did not go back to ${bonoSession.value.packageName}: ${returnError.message}`,
+          `Cancelada, pero la sesión no ha vuelto a ${bonoSession.value.packageName}: ${returnError.message}`,
+        ),
+        'error',
+        10000,
       )
     }
   }
@@ -341,6 +365,10 @@ async function confirmCancel() {
             </span>
           </label>
         </fieldset>
+
+        <p v-if="bonoSession" class="mt-5 rounded-ctl border border-line bg-surface-subtle px-3.5 py-2.5 text-[13px] text-ink-700" data-cy="cancel-bono-session">
+          {{ t(`This visit already used a session of ${bonoSession.packageName}. It goes back to the bono.`, `Esta cita ya usó una sesión de ${bonoSession.packageName}. Vuelve al bono.`) }}
+        </p>
 
         <!-- 3. The slot. -->
         <fieldset class="mt-5 flex flex-col gap-2" data-cy="cancel-slot">

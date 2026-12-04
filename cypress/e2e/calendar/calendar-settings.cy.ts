@@ -30,7 +30,7 @@ describe('The calendar settings', () => {
       cy.get('[data-cy=calendar-aviso-bonoEnding]').should('have.attr', 'aria-checked', 'true').click().should('have.attr', 'aria-checked', 'false')
       cy.window().then((win) => {
         const view = JSON.parse(win.localStorage.getItem('quiroflow-calendar-view')!)
-        expect(view.avisoOrder).to.deep.equal(['noNext', 'forms', 'bonoEnding'])
+        expect(view.avisoOrder).to.deep.equal(['noNext', 'forms', 'bonoEnding', 'birthday'])
         expect(view.avisos.bonoEnding).to.eq(false)
       })
 

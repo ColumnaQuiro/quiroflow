@@ -121,6 +121,7 @@ const avisoLabel = computed<Record<CalendarAviso, string>>(() => ({
   forms: t('Forms not completed', 'Formularios pendientes'),
   noNext: t('No next visit booked', 'Sin próxima cita'),
   bonoEnding: t('Bono ending', 'Bono por terminar'),
+  birthday: t('Birthday', 'Cumpleaños'),
 }))
 const optionalTitle = computed(() => (compact.value ? t('Also as a stripe', 'También como raya') : props.view.size === 'wide' ? t('Also as an icon', 'También como icono') : t('Behind +N', 'Detrás de +N')))
 function toggleMark(k: CalendarMark) {
@@ -297,9 +298,10 @@ const row = 'flex min-h-12 w-full items-center gap-2.5 border-b border-line-row 
               </span>
               <span class="min-w-0 flex-1 truncate text-[14.5px]" :class="view.avisos[k] ? 'text-ink-900' : 'text-ink-muted'">{{ avisoLabel[k] }}</span>
               <span class="flex w-14 justify-center transition-opacity" :class="view.avisos[k] ? '' : 'opacity-40'" aria-hidden="true">
-                <span v-if="compact" class="h-1 w-5 rounded-sm" :class="k === 'forms' ? 'bg-warning-text' : k === 'noNext' ? 'bg-ink-500' : 'bg-warning-accent'" />
+                <span v-if="compact" class="h-1 w-5 rounded-sm" :class="k === 'forms' ? 'bg-warning-text' : k === 'noNext' ? 'bg-ink-500' : k === 'birthday' ? 'bg-info-accent' : 'bg-warning-accent'" />
                 <CalendarAlertChip v-else-if="k === 'forms'" kind="forms" text="2" :size="17" :label="avisoLabel[k]" />
                 <CalendarAlertChip v-else-if="k === 'noNext'" kind="noNext" :size="17" :label="avisoLabel[k]" />
+                <CalendarAlertChip v-else-if="k === 'birthday'" kind="birthday" :size="17" :label="avisoLabel[k]" />
                 <CalendarAlertChip v-else kind="bonoEnding" text="1/10" :size="17" :label="avisoLabel[k]" />
               </span>
               <button type="button" role="switch" :aria-checked="view.avisos[k]" :aria-label="avisoLabel[k]" class="flex h-11 w-[52px] shrink-0 items-center justify-end" :data-cy="`agenda-aviso-${k}`" @click="toggleAviso(k)">

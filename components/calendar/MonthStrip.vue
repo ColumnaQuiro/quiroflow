@@ -1,11 +1,16 @@
 <script setup lang="ts">
+// Relative, not ~/: mobile/ imports this directory too.
+import { calendarBlockColors } from '../../utils/calendarPalette'
+
 // The month as one row over the grid, shown while the calendar is expanded
 // (useCalendarWide). A row and not the little month square beside the grid:
 // that took a column's width, which is exactly what the week's room columns
 // are short of. It is 44px of height instead.
 //
 // The days of the week on screen are banded. Hovering a visit marks the days
-// that patient comes this month (filled ahead of today, pale before it), and
+// that patient comes this month, each in its visit's appointment-type colour
+// (filled ahead of today, pale before it; a day with two visits takes the
+// first one's colour, the visit they walk in for), and
 // the patient stays marked when the pointer leaves the visit, so it can move
 // up here to read them, until another visit is hovered or the × clears it.
 
@@ -15,8 +20,9 @@ const props = withDefaults(defineProps<{
   /** The first and last day the grid shows. */
   rangeStart: Date
   rangeEnd: Date
-  /** Date keys (YYYY-MM-DD) of the marked patient's visits. */
-  marked: Set<string>
+  /** The marked patient's visit days: date key (YYYY-MM-DD) to the colour of
+   *  that day's first visit's type, null where it has none (brand purple). */
+  marked: Map<string, string | null>
   patientName: string | null
   /** Whether the marked patient's visits have arrived. */
   markedState: 'ready' | 'loading' | 'failed'
@@ -60,10 +66,23 @@ const days = computed(() => {
       past: n < today,
       onScreen: n >= from && n <= to,
       marked: props.marked.has(key(d)),
+      markStyle: markStyle(props.marked.get(key(d)) ?? null, n < today),
       label: d.toLocaleDateString(t('en-GB', 'es-ES'), { weekday: 'long', day: 'numeric', month: 'long' }),
     }
   })
 })
+
+// A marked day in its type's colour, as the grid paints the visit: solid
+// ahead of today with the text the block would use on it, a pale tint of it
+// before today. No usable colour: the brand classes in the template.
+function markStyle(color: string | null, past: boolean): Record<string, string> | null {
+  const c = calendarBlockColors(color)
+  if (!c) return null
+  if (past) return { background: `color-mix(in srgb, ${c.fill} 32%, rgb(var(--color-surface)))`, color: 'rgb(var(--color-ink-900))' }
+  // The text colour goes through a variable (as AppointmentBlock's --appt-on),
+  // read by the class in the template.
+  return { background: c.fill, '--mark-on': c.text }
+}
 
 const markedCount = computed(() => days.value.filter((d) => d.marked).length)
 const summary = computed(() => {
@@ -96,13 +115,15 @@ const summary = computed(() => {
           type="button"
           class="flex h-[22px] w-[22px] items-center justify-center rounded-pill tabular-nums text-[11px] leading-none"
           :class="[
-            d.marked ? (d.past ? 'bg-brand-tintBorder font-semibold text-brand-text' : 'bg-brand font-normal text-brand-on') : d.today ? 'font-semibold text-brand-text' : d.weekend ? 'text-ink-faint hover:bg-surface-subtle' : 'text-ink-600 hover:bg-surface-subtle',
+            d.marked ? (d.markStyle ? (d.past ? 'font-semibold' : 'font-normal text-[rgb(var(--mark-on))]') : d.past ? 'bg-brand-tintBorder font-semibold text-brand-text' : 'bg-brand font-normal text-brand-on') : d.today ? 'font-semibold text-brand-text' : d.weekend ? 'text-ink-faint hover:bg-surface-subtle' : 'text-ink-600 hover:bg-surface-subtle',
             d.today ? 'ring-[1.5px] ring-brand' : '',
             d.today && d.marked ? 'ring-offset-1 ring-offset-surface' : '',
           ]"
           :aria-label="d.marked ? t(`${d.label}, has a visit`, `${d.label}, tiene cita`) : d.label"
+          :style="d.marked ? d.markStyle ?? undefined : undefined"
           :aria-current="d.today ? 'date' : undefined"
           :data-marked="d.marked || undefined"
+          :data-mark-color="d.marked ? marked.get(d.key) ?? undefined : undefined"
           data-cy="month-strip-day"
           @click="emit('pick', d.date)"
         >

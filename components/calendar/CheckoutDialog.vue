@@ -772,7 +772,7 @@ watch(billingOpen, (open) => {
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 md:items-center md:p-6" data-cy="checkout-dialog" @click.self="emit('close')">
+  <div class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 md:items-center md:p-6" data-cy="checkout-dialog" v-backdrop-close="() => emit('close')">
     <section
       role="dialog"
       aria-modal="true"

@@ -278,7 +278,7 @@ useFocusTrap(draftPanel, () => (draft.value = null), () => !!draft.value)
     </div>
 
     <!-- Add / edit -->
-    <div v-if="draft" class="fixed inset-0 z-50 flex items-end justify-center bg-scrim/30 sm:items-center sm:p-4" @click.self="draft = null">
+    <div v-if="draft" class="fixed inset-0 z-50 flex items-end justify-center bg-scrim/30 sm:items-center sm:p-4" v-backdrop-close="() => { draft = null }">
       <form
         ref="draftPanel" role="dialog"
         aria-modal="true"

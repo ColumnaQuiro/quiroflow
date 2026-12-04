@@ -234,7 +234,7 @@ function resetView() {
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex justify-end bg-scrim/40" @click.self="emit('close')">
+  <div class="fixed inset-0 z-50 flex justify-end bg-scrim/40" v-backdrop-close="() => emit('close')">
     <aside
       ref="dialog"
       role="dialog"

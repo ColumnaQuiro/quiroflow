@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
   balanceDisagreesWithPrice,
+  bonosToLink,
   owedCentsFor,
   paidNotConsumedCentsFor,
   planBonos,
   planPracticeHubBonos,
+  planPracticeHubBonoTypes,
   syncFor,
   type LocalBono,
   type PHPatient,
@@ -254,6 +256,7 @@ function fakeSupabase(tables: Record<string, Row[]>, settleSteps: number[] = [])
     const match = (r: Row) => q.filters.every(([kind, col, v]) =>
       kind === 'eq' ? r[col] === v
         : kind === 'is' ? (r[col] ?? null) === v
+          : kind === 'in' ? (v as unknown[]).includes(r[col])
           : kind === 'notnull' ? r[col] != null
             : String(r[col] ?? '').startsWith(String(v).replace(/%$/, '')))
     const run = () => {
@@ -288,6 +291,7 @@ function fakeSupabase(tables: Record<string, Row[]>, settleSteps: number[] = [])
       is: filter('is'),
       not: (col: string) => filter('notnull')(col, null),
       like: filter('like'),
+      in: filter('in'),
       range: (a: number, z: number) => { q.range = [a, z]; return b },
       single: () => { q.single = true; return b },
       then: (ok: (v: unknown) => unknown, no: (e: unknown) => unknown) => Promise.resolve().then(run).then(ok, no),
@@ -406,5 +410,89 @@ describe('planBonos on the server', () => {
     const result = await plan.apply(() => {}, () => false)
     expect(result.errors).toEqual([])
     expect(tables.package_purchases).toEqual([expect.objectContaining({ id: 'used', external_reference: 'PH-package-10', owed_cents: 5000 })])
+  })
+})
+
+describe('bono types from PracticeHub packages', () => {
+  const READ_AT = '2026-12-04T10:00:00Z'
+  // Package 7: sold at 540 for 12 most of the time, once at a discount, and
+  // renamed since. Package 3: a monthly plan. Package 2: last sold two years ago.
+  const sold = () => [
+    pkg({ id: 101, package_id: 7, package_type: 'prepay', name: 'Bono 12', visits: 12, price: 540, created: '2026-03-01T10:00:00Z' }),
+    pkg({ id: 102, package_id: 7, package_type: 'prepay', name: 'Bono 12', visits: 12, price: 540, created: '2026-05-01T10:00:00Z' }),
+    pkg({ id: 103, package_id: 7, package_type: 'prepay', name: '  Bono  12 sesiones ', visits: 12, price: 495, created: '2026-11-01T10:00:00Z' }),
+    pkg({ id: 104, package_id: 3, package_type: 'recurring', name: 'Plan mensual', visits: 2, price: 90, created: '2026-11-20T10:00:00Z' }),
+    pkg({ id: 105, package_id: 2, package_type: 'prepay', name: 'Bono antiguo', visits: 10, price: 300, created: '2024-11-01T10:00:00Z' }),
+    pkg({ id: 106, package_id: null, name: 'Sin paquete', created: '2026-11-01T10:00:00Z' }),
+  ]
+
+  it('makes one type per package still sold, named as the latest sale and priced as most sales', () => {
+    const plan = planPracticeHubBonoTypes(sold(), [], READ_AT)
+    expect(plan.types).toEqual([expect.objectContaining({
+      phPackageDefIds: [7], reference: 'PH-bono-type-7', name: 'Bono 12 sesiones', sessions: 12, priceCents: 54000,
+      existingId: null, stampReference: false, bonoReferences: expect.arrayContaining(['PH-package-101', 'PH-package-102', 'PH-package-103']),
+    })])
+    expect(plan.skipped).toEqual([
+      expect.objectContaining({ phPackageDefId: 2, reason: 'not_sold_recently' }),
+      expect.objectContaining({ phPackageDefId: 3, reason: 'recurring' }),
+    ])
+  })
+
+  it('finds a type again by its reference even renamed here, else by name, and never makes a second', () => {
+    const byRef = planPracticeHubBonoTypes(sold(), [{ id: 't1', name: 'Renamed here', external_reference: 'PH-bono-type-7' }], READ_AT)
+    expect(byRef.types[0]).toMatchObject({ existingId: 't1', stampReference: false })
+    const byName = planPracticeHubBonoTypes(sold(), [{ id: 't2', name: 'bono 12 SESIONES', external_reference: null }], READ_AT)
+    expect(byName.types[0]).toMatchObject({ existingId: 't2', stampReference: true })
+  })
+
+  it('makes two packages under one name a single type', () => {
+    const plan = planPracticeHubBonoTypes([
+      pkg({ id: 201, package_id: 8, package_type: 'prepay', name: 'Bono 5', visits: 5, price: 200, created: '2026-10-01T10:00:00Z' }),
+      pkg({ id: 202, package_id: 9, package_type: 'prepay', name: 'Bono 5', visits: 5, price: 200, created: '2026-10-02T10:00:00Z' }),
+    ], [], READ_AT)
+    expect(plan.types).toHaveLength(1)
+    expect(plan.types[0]).toMatchObject({ phPackageDefIds: [8, 9], bonoReferences: ['PH-package-201', 'PH-package-202'] })
+  })
+
+  it('links only imported bonos of its packages that have no type yet', () => {
+    const [type] = planPracticeHubBonoTypes(sold(), [], READ_AT).types
+    expect(bonosToLink(type!, [
+      { external_reference: 'PH-package-101', package_id: null },
+      { external_reference: 'PH-package-102', package_id: 'moved-here' },
+      { external_reference: 'PH-package-104', package_id: null },
+      { external_reference: null, package_id: null },
+    ])).toBe(1)
+  })
+
+  it('on the server: creates the type, links new and existing bonos, and writes nothing the second time', async () => {
+    const ctx = (client: unknown) => ({ supabase: client as never, accountId: ACCOUNT, clinicId: null, defaultPhoneCountry: 'ES', t, files: null })
+    const tables = database()
+    tables.packages = [{ id: 'other-type', account_id: OTHER, name: 'Bono 12 sesiones', external_reference: null }]
+    // Already here from an earlier sync, with no type.
+    tables.package_purchases!.push({ account_id: ACCOUNT, ...purchase({ id: 'b-101', external_reference: 'PH-package-101', package_name: 'Bono 12', sessions_total: 12, price_cents: 54000, sessions_used: 2 }), package_id: null })
+    const snapshot = { readAt: READ_AT, baseUrl: 'https://demo.example', lists: { '/patients': phPatients, '/patient_packages': [
+      pkg({ id: 101, package_id: 7, package_type: 'prepay', name: 'Bono 12', visits: 12, visits_left: 10, price: 540, balance: 450, created: '2026-03-01T10:00:00Z' }),
+      pkg({ id: 103, package_id: 7, package_type: 'prepay', name: 'Bono 12 sesiones', visits: 12, visits_left: 12, price: 540, balance: 540, created: '2026-11-01T10:00:00Z' }),
+    ] } }
+
+    const first = fakeSupabase(tables)
+    const plan = await planBonos(ctx(first.client), snapshot)
+    expect(plan.stats.find((s) => s.label === 'New bono types')?.value).toBe('1')
+    expect(plan.stats.find((s) => s.label === 'Bonos linked to their type')?.value).toBe('2')
+    const result = await plan.apply(() => {}, () => false)
+    expect(result.errors).toEqual([])
+
+    // Another clinic's type of the same name is not this clinic's.
+    const mine = tables.packages!.filter((p) => p.account_id === ACCOUNT)
+    expect(mine).toEqual([expect.objectContaining({ name: 'Bono 12 sesiones', session_count: 12, price_cents: 54000, external_reference: 'PH-bono-type-7' })])
+    const typeId = mine[0]!.id
+    const linked = tables.package_purchases!.filter((p) => p.account_id === ACCOUNT && String(p.external_reference).startsWith('PH-package-10'))
+    expect(linked.map((p) => [p.external_reference, p.package_id]).sort()).toEqual([['PH-package-101', typeId], ['PH-package-103', typeId]])
+    for (const c of first.calls.filter((x) => x.op === 'update' || x.op === 'delete')) expect(c.filters).toContainEqual(['eq', 'account_id', ACCOUNT])
+
+    const again = fakeSupabase(tables)
+    const second = await planBonos(ctx(again.client), snapshot)
+    await second.apply(() => {}, () => false)
+    expect(again.calls.filter((c) => (c.table === 'packages' || c.table === 'package_purchases') && (c.op === 'insert' || c.op === 'update'))).toEqual([])
   })
 })

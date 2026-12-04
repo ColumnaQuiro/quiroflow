@@ -1840,7 +1840,14 @@
   "Write off {0}…": "Perdoar {0}…",
   "Whose agenda: {0}": "Agenda de: {0}",
   "Already recorded in QuiroFlow, so skipped: {0} invoices for visits charged here, {1} payments taken here.": "Já registados no QuiroFlow, por isso omitidos: {0} faturas de consultas cobradas aqui, {1} pagamentos recebidos aqui.",
-  "{0} {1} already sold through QuiroFlow not imported again: the QuiroFlow sale stays as it is.": "{0} {1|bono=pack|bonos=packs} já {1|bono=vendido|bonos=vendidos} no QuiroFlow não {1|bono=é importado|bonos=são importados} outra vez: a venda do QuiroFlow fica como está."
+  "{0} {1} already sold through QuiroFlow not imported again: the QuiroFlow sale stays as it is.": "{0} {1|bono=pack|bonos=packs} já {1|bono=vendido|bonos=vendidos} no QuiroFlow não {1|bono=é importado|bonos=são importados} outra vez: a venda do QuiroFlow fica como está.",
+  "{0} bonos linked to it": "{0} packs ligados a ele",
+  "Last sold {0}": "Última venda {0}",
+  "PracticeHub monthly plans not made a bono type: {0}. PracticeHub's price for one is a month's fee, not what its sessions cost. Their bonos come in without a type; add the ones you still sell under Settings › Bonos or Memberships.": "Planos mensais do PracticeHub que não passam a tipo de pack: {0}. O preço de um no PracticeHub é a mensalidade, não o que custam as suas sessões. Os seus packs chegam sem tipo; adicione os que ainda vende em Definições › Packs ou Subscrições.",
+  "PracticeHub packages not sold in the last year, so not made a bono type and not offered by the receptionist: {0}. Their bonos come in without a type.": "Pacotes do PracticeHub sem vendas no último ano, que por isso não passam a tipo de pack nem são oferecidos pela rececionista: {0}. Os seus packs chegam sem tipo.",
+  "Bono type {0}: {1}": "Tipo de pack {0}: {1}",
+  "Bono type {0} was not created: {1}": "O tipo de pack {0} não foi criado: {1}",
+  "Bonos of {0} were not linked to it: {1}": "Os packs de {0} não foram ligados a ele: {1}"
  },
  "s": {
   "Your role shows no money.": "A sua função não mostra valores monetários.",
@@ -12271,6 +12278,13 @@
   "Back to the quick charge": "Voltar à cobrança rápida",
   "No time ticked: tick one to book it.": "Nenhuma hora marcada: escolha uma para a reservar.",
   "Could not write it off": "Não foi possível perdoar",
-  "The write-off was recorded, but the charge could not be marked as paid.": "O perdão foi registado, mas não foi possível marcar a cobrança como paga."
+  "The write-off was recorded, but the charge could not be marked as paid.": "O perdão foi registado, mas não foi possível marcar a cobrança como paga.",
+  "Bono type already in Settings": "Tipo de pack já nas Definições",
+  "New bono type in Settings": "Novo tipo de pack nas Definições",
+  "1 bono linked to it": "1 pack ligado a ele",
+  "Monthly plan: no bono type": "Plano mensal: sem tipo de pack",
+  "Not sold in the last year: no bono type": "Sem vendas no último ano: sem tipo de pack",
+  "New bono types": "Tipos de pack novos",
+  "Bonos linked to their type": "Packs ligados ao seu tipo"
  }
 }

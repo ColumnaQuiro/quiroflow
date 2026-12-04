@@ -1840,7 +1840,14 @@
   "Write off {0}…": "{0} abschreiben…",
   "Whose agenda: {0}": "Kalender von: {0}",
   "Already recorded in QuiroFlow, so skipped: {0} invoices for visits charged here, {1} payments taken here.": "Bereits in QuiroFlow erfasst, daher übersprungen: {0} Rechnungen für hier abgerechnete Besuche, {1} hier angenommene Zahlungen.",
-  "{0} {1} already sold through QuiroFlow not imported again: the QuiroFlow sale stays as it is.": "{0} {1|bono=Paket|bonos=Pakete}, bereits über QuiroFlow verkauft, {1|bono=wird|bonos=werden} nicht erneut importiert: der Verkauf in QuiroFlow bleibt unverändert."
+  "{0} {1} already sold through QuiroFlow not imported again: the QuiroFlow sale stays as it is.": "{0} {1|bono=Paket|bonos=Pakete}, bereits über QuiroFlow verkauft, {1|bono=wird|bonos=werden} nicht erneut importiert: der Verkauf in QuiroFlow bleibt unverändert.",
+  "{0} bonos linked to it": "{0} Pakete damit verknüpft",
+  "Last sold {0}": "Zuletzt verkauft {0}",
+  "PracticeHub monthly plans not made a bono type: {0}. PracticeHub's price for one is a month's fee, not what its sessions cost. Their bonos come in without a type; add the ones you still sell under Settings › Bonos or Memberships.": "Monatspläne aus PracticeHub, aus denen kein Pakettyp wird: {0}. Ihr Preis in PracticeHub ist eine Monatsgebühr, nicht der Preis ihrer Sitzungen. Ihre Pakete kommen ohne Typ; legen Sie die, die Sie noch verkaufen, unter Einstellungen › Pakete oder Mitgliedschaften an.",
+  "PracticeHub packages not sold in the last year, so not made a bono type and not offered by the receptionist: {0}. Their bonos come in without a type.": "Pakete aus PracticeHub, die im letzten Jahr nicht verkauft wurden und daher weder Pakettyp werden noch von der Rezeption angeboten werden: {0}. Ihre Pakete kommen ohne Typ.",
+  "Bono type {0}: {1}": "Pakettyp {0}: {1}",
+  "Bono type {0} was not created: {1}": "Der Pakettyp {0} wurde nicht angelegt: {1}",
+  "Bonos of {0} were not linked to it: {1}": "Die Pakete von {0} wurden nicht damit verknüpft: {1}"
  },
  "s": {
   "Your role shows no money.": "Ihre Rolle zeigt keine Geldbeträge.",
@@ -12271,6 +12278,13 @@
   "Back to the quick charge": "Zurück zur schnellen Abrechnung",
   "No time ticked: tick one to book it.": "Keine Uhrzeit gewählt: wähle eine, um sie zu buchen.",
   "Could not write it off": "Konnte nicht abgeschrieben werden",
-  "The write-off was recorded, but the charge could not be marked as paid.": "Die Abschreibung wurde erfasst, aber die Forderung konnte nicht als bezahlt markiert werden."
+  "The write-off was recorded, but the charge could not be marked as paid.": "Die Abschreibung wurde erfasst, aber die Forderung konnte nicht als bezahlt markiert werden.",
+  "Bono type already in Settings": "Pakettyp bereits in den Einstellungen",
+  "New bono type in Settings": "Neuer Pakettyp in den Einstellungen",
+  "1 bono linked to it": "1 Paket damit verknüpft",
+  "Monthly plan: no bono type": "Monatsplan: kein Pakettyp",
+  "Not sold in the last year: no bono type": "Im letzten Jahr nicht verkauft: kein Pakettyp",
+  "New bono types": "Neue Pakettypen",
+  "Bonos linked to their type": "Pakete mit ihrem Typ verknüpft"
  }
 }

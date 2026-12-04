@@ -11161,6 +11161,7 @@
   "Student": "Estudante",
   "The soonest a patient can book, counted from now. 0 offers the next free time. Your team can still book any time from the calendar.": "O mais cedo que um paciente pode marcar, a contar de agora. Com 0 oferece-se o próximo horário livre. A sua equipa pode continuar a marcar a qualquer hora a partir da agenda.",
   "This price can no longer be changed: the receipt has payments or is closed.": "Este preço já não pode ser alterado: o recibo tem pagamentos ou está fechado.",
+  "Pick a reason to save it: it shows on the receipt.": "Escolha um motivo para o guardar: aparece no recibo.",
   "Why this price? It shows on the receipt": "Porquê este preço? Aparece no recibo",
   "Your role cannot change prices on receipts.": "A sua função não permite alterar preços nos recibos.",
   "calendars": "calendários",

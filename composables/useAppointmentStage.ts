@@ -130,15 +130,28 @@ export function useStageLabels() {
         return { title: t('Wants to move it', 'Quiere cambiar la cita'), sub: t('Asked in reply to our message', 'Lo pidió al responder a nuestro mensaje') }
       case 'confirmed':
         return { title: t('Confirmed', 'Confirmada'), sub: null }
+      // The stage and the row can disagree: the calendar's hover card takes
+      // its stage from the latest copy of the visit and its row from the one
+      // that was hovered, so a visit checked in meanwhile reached here as
+      // 'arrived' with no checked_in_at, and formatTime(null) took the
+      // calendar down (JAVASCRIPT-NUXT-36). Without the time, just the stage.
       case 'arrived':
         return {
-          title: t(`Arrived at ${formatTime(a.checked_in_at!)}`, `Llegó a las ${formatTime(a.checked_in_at!)}`),
+          title: a.checked_in_at ? t(`Arrived at ${formatTime(a.checked_in_at)}`, `Llegó a las ${formatTime(a.checked_in_at)}`) : stageLabel(stage),
           sub: a.confirmation_status === 'confirmed' ? t('had confirmed', 'había confirmado') : null,
         }
       case 'withp':
-        return { title: t(`In session since ${formatTime(a.flow_with_practitioner_at!)}`, `En consulta desde las ${formatTime(a.flow_with_practitioner_at!)}`), sub: null }
+        return {
+          title: a.flow_with_practitioner_at
+            ? t(`In session since ${formatTime(a.flow_with_practitioner_at)}`, `En consulta desde las ${formatTime(a.flow_with_practitioner_at)}`)
+            : stageLabel(stage),
+          sub: null,
+        }
       case 'checkout':
-        return { title: t(`To pay since ${formatTime(a.flow_checkout_at!)}`, `Por cobrar desde las ${formatTime(a.flow_checkout_at!)}`), sub: null }
+        return {
+          title: a.flow_checkout_at ? t(`To pay since ${formatTime(a.flow_checkout_at)}`, `Por cobrar desde las ${formatTime(a.flow_checkout_at)}`) : stageLabel(stage),
+          sub: null,
+        }
       default:
         return { title: stageLabel(stage), sub: null }
     }

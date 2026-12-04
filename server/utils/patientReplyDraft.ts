@@ -10,7 +10,7 @@ import { recentImages, withImages, type StoredImage } from '~/server/utils/recep
 import { transcribeVoiceNotes } from '~/server/utils/voiceNoteTranscripts'
 import { historyLine, standingClockTimes, withDayMarks } from '~/utils/receptionistHistory'
 import { clinicDateOf } from '~/utils/clinicClock'
-import { autoReplyHeldBack, campaignNeedsNoAnswer, handoverStillOpen, isNoReply, isNoReplyMessage, personActiveUntil, personRepliedSince, PERSON_ACTIVE_MINUTES, replyActed } from '~/utils/receptionistAutoReply'
+import { autoReplyHeldBack, campaignNeedsNoAnswer, writesFromTheTeam, handoverStillOpen, isNoReply, isNoReplyMessage, personActiveUntil, personRepliedSince, PERSON_ACTIVE_MINUTES, replyActed } from '~/utils/receptionistAutoReply'
 import { recordReply, type ReplyOutcome } from '~/server/utils/receptionistTrace'
 import { unmarkedPastVisits, loadBookedVisits, loadRepeatChanges, loadClinicDetails, loadFamilyAdults, loadPhoneSharers, loadOfferedTypes, loadTeamNames, loadPackagePrices, loadPatientCalendar, loadPatientPractitioners, loadTutorChildren, toConfig, toneWording, uniqueTypes, clinicTodayStart } from '~/server/utils/receptionist'
 import { freeTimesLookup, promptFreeTimes, receptionistFallbackModel, receptionistModelName, runReceptionistModel, type FreeTimesForWhom, type ReceptionistRun } from '~/server/utils/receptionistModel'
@@ -82,7 +82,7 @@ export async function draftPatientReply(
   // in the conversation or the diary, holds a sent reply back (heldBackBeforeSending).
   const readAt = new Date().toISOString()
   const startedAt = Date.now()
-  const { data: patient } = await supabase.from('patients').select('id, first_name, user_id, is_minor, preferred_language').eq('id', patientId).eq('account_id', accountId).maybeSingle()
+  const { data: patient } = await supabase.from('patients').select('id, first_name, last_name, user_id, is_minor, preferred_language').eq('id', patientId).eq('account_id', accountId).maybeSingle()
   if (!patient) return { status: 'not_found' }
 
   // Both channels the Inbox shows as one conversation: WhatsApp and the app.
@@ -356,6 +356,17 @@ export async function draftPatientReply(
     await service.from('inbox_reply_drafts').update({ dismissed_at: new Date().toISOString() }).eq('account_id', accountId).eq('conversation_key', patientId)
     await announceHandover(service, accountId, target, name, VOICE_NOTE_REASON)
     return { status: 'sent', text: VOICE_NOTE_REPLY, handedOver: true }
+  }
+
+  // Somebody of the team writing from their own record ("220€ bono" from the
+  // owner, 3 Dec 2026) is not a patient: nothing to answer (writesFromTheTeam).
+  if (newestInboundAt && (opts.store || opts.send)) {
+    const { data: staff } = await service.from('team_members').select('full_name, user_id').eq('account_id', accountId).is('deleted_at', null)
+    const members = ((staff ?? []) as { full_name: string; user_id: string | null }[]).map((m) => ({ fullName: m.full_name, userId: m.user_id }))
+    if (writesFromTheTeam({ firstName: patient.first_name ?? null, lastName: (patient as { last_name?: string | null }).last_name ?? null, userId: patient.user_id ?? null }, members)) {
+      await record('no_reply', null)
+      return leaveAlone()
+    }
   }
 
   // A reply to a campaign: a person's, decided here rather than by the model,

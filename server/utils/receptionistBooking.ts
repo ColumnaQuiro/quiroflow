@@ -473,6 +473,14 @@ export function bookingTool(ctx: BookingContext): (input: unknown) => Promise<Bo
       }
       type = ctx.booked.types.find((t) => t.id === moving!.typeId)
       if (!type) return { content: 'That visit cannot be moved by you. Call hand_over_to_colleague.', isError: true }
+      // Moved onto a day they already have another visit: two visits that
+      // day. "El lunes tengo cita ya" was taken as choosing Monday and booked
+      // there, beside the visit they meant (3 Dec 2026).
+      const other = ctx.booked.appointments.find((a) => a !== moving && clinicDateOf(new Date(a.startsAt), ctx.timeZone) === date)
+      if (other) {
+        const at = localStamp(other.startsAt, ctx.timeZone)
+        return { content: `They already have another visit at ${at}, that same day. Never put two of their visits on one day: offer another day, and do not say anything is moved.`, isError: true }
+      }
     } else {
       // The referral visit is theirs only with the patient who referred them,
       // and only by its own name: "Primera visita" must not turn into the

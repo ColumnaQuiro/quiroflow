@@ -74,6 +74,15 @@ export default defineEventHandler(async (event) => {
     return [] as { id: string; outcome: string }[]
   })
 
+  // Every open handover a person (or the receptionist, taken back) has since
+  // answered is ticked off now, not only the overdue ones not yet reminded:
+  // 46 open at one clinic and 36 at another, most answered on WhatsApp
+  // within the hour (3 Dec 2026).
+  const tickedOff = await tickOffAnswered(supabase, now).catch((err) => {
+    console.error('[handover-reminder-cron] could not tick off answered handovers:', (err as Error)?.message ?? err)
+    return [] as string[]
+  })
+
   const { data: tasks, error } = await supabase
     .from('staff_tasks')
     .select('id, account_id, patient_id, lead_id, title, created_at, due_at')
@@ -89,7 +98,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 500, statusMessage: 'Could not read handover tasks' })
   }
   const rows = tasks ?? []
-  if (rows.length === 0) return { reminded: [] as string[], answered: [] as string[], cancelQuestions, heldReplies, followUps, acceptedUnbooked }
+  if (rows.length === 0) return { reminded: [] as string[], answered: [] as string[], tickedOff, cancelQuestions, heldReplies, followUps, acceptedUnbooked }
 
   const accountIds = [...new Set(rows.map((t) => t.account_id))]
   const since = rows.reduce((min, t) => (t.created_at < min ? t.created_at : min), rows[0]!.created_at)
@@ -139,8 +148,43 @@ export default defineEventHandler(async (event) => {
   }
 
   // The ids, not just counts: a background job nobody watches.
-  return { reminded, answered, cancelQuestions, heldReplies, followUps, acceptedUnbooked }
+  return { reminded, answered, tickedOff, cancelQuestions, heldReplies, followUps, acceptedUnbooked }
 })
+
+/** How far back an open handover is still looked at to tick it off. */
+const TICK_OFF_MAX_AGE_DAYS = 30
+
+/**
+ * Ticks off every open handover task whose conversation somebody answered
+ * after the task was made: a person by hand, or the receptionist once the
+ * patient wrote again to a handover that only waited on them. Reminded or
+ * not, due or not.
+ */
+async function tickOffAnswered(supabase: any, now: Date): Promise<string[]> {
+  const { data: open } = await supabase
+    .from('staff_tasks')
+    .select('id, patient_id, lead_id, created_at')
+    .eq('receptionist_handover', true)
+    .is('done_at', null)
+    .gt('created_at', new Date(now.getTime() - TICK_OFF_MAX_AGE_DAYS * 86_400_000).toISOString())
+    .order('created_at')
+    .limit(500)
+  const rows = (open ?? []) as { id: string; patient_id: string | null; lead_id: string | null; created_at: string }[]
+  if (!rows.length) return []
+  const since = rows[0]!.created_at
+  const [lastReply, takenBack] = await Promise.all([lastPersonReplies(supabase, rows, since), receptionistTookBack(supabase, rows, since)])
+  const done = rows.filter((task) => {
+    const key = task.lead_id ? `lead:${task.lead_id}` : task.patient_id
+    if (!key) return false
+    const person = lastReply.get(key)
+    const back = takenBack.get(key)
+    return Boolean((person && person > task.created_at) || (back && back.aiAt > task.created_at && (!back.handedOverAt || back.handedOverAt < task.created_at)))
+  }).map((task) => task.id)
+  if (!done.length) return []
+  const { error } = await supabase.from('staff_tasks').update({ done_at: now.toISOString() }).in('id', done).is('done_at', null)
+  if (error) throw new Error(error.message)
+  return done
+}
 
 /**
  * The newest message a person sent in each task's conversation since `since`:

@@ -1840,7 +1840,8 @@
   "Write off {0}…": "Perdoar {0}…",
   "Whose agenda: {0}": "Agenda de: {0}",
   "Already recorded in QuiroFlow, so skipped: {0} invoices for visits charged here, {1} payments taken here.": "Já registados no QuiroFlow, por isso omitidos: {0} faturas de consultas cobradas aqui, {1} pagamentos recebidos aqui.",
-  "{0} {1} already sold through QuiroFlow not imported again: the QuiroFlow sale stays as it is.": "{0} {1|bono=pack|bonos=packs} já {1|bono=vendido|bonos=vendidos} no QuiroFlow não {1|bono=é importado|bonos=são importados} outra vez: a venda do QuiroFlow fica como está."
+  "{0} {1} already sold through QuiroFlow not imported again: the QuiroFlow sale stays as it is.": "{0} {1|bono=pack|bonos=packs} já {1|bono=vendido|bonos=vendidos} no QuiroFlow não {1|bono=é importado|bonos=são importados} outra vez: a venda do QuiroFlow fica como está.",
+  "session {0} of {1}": "sessão {0} de {1}"
  },
  "s": {
   "Your role shows no money.": "A sua função não mostra valores monetários.",
@@ -12271,6 +12272,10 @@
   "Back to the quick charge": "Voltar à cobrança rápida",
   "No time ticked: tick one to book it.": "Nenhuma hora marcada: escolha uma para a reservar.",
   "Could not write it off": "Não foi possível perdoar",
-  "The write-off was recorded, but the charge could not be marked as paid.": "O perdão foi registado, mas não foi possível marcar a cobrança como paga."
+  "The write-off was recorded, but the charge could not be marked as paid.": "O perdão foi registado, mas não foi possível marcar a cobrança como paga.",
+  "Bono session": "Sessão do pack",
+  "Paid from the bono.": "Pago com o pack.",
+  "Left after this visit": "Restavam após esta consulta",
+  "Session record": "Registo da sessão"
  }
 }

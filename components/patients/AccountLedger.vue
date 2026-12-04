@@ -14,6 +14,7 @@ import { isReceipt } from '~/utils/paymentReceipts'
 import { paymentRefundableCents } from '~/utils/paymentRefund'
 import { owedByInvoice } from '~/utils/owing'
 import { dateKeyFor } from '~/utils/businessHours'
+import { bonoSessionOrdinal, pairBonoVisits, type LedgerPackageSession } from '~/utils/ledgerBonoVisits'
 import type { LedgerIconName } from './LedgerIcon.vue'
 
 interface InvoiceRow {
@@ -25,12 +26,15 @@ interface InvoiceRow {
   is_refund: boolean
   refunds_invoice_id: string | null
   refunds_payment_id: string | null
+  appointment_id?: string | null
 }
 interface PaymentRow { id: string; invoice_id: string | null; amount_cents: number; method: string; paid_at: string; purpose?: string | null; package_purchase_id?: string | null; created_by?: string | null; stripe_payment_intent_id?: string | null; team_members?: { full_name: string | null } | null }
 // A visit drawn from a package. Carries no debit or credit -- the money was
 // already accounted for when the package was bought -- so it appears in the
 // ledger purely so a visit is not silently absent from a patient's history.
-interface PackageSessionRow { id: string; amount_cents: number; used_at: string; package_name: string | null }
+// When the visit also has its own receipt, the two are one row: see
+// utils/ledgerBonoVisits.
+type PackageSessionRow = LedgerPackageSession
 interface CreditRow { id: string; amount_cents: number; reason: string | null; method: string | null; invoice_id: string | null; payment_id?: string | null; created_at: string }
 
 const props = defineProps<{
@@ -39,6 +43,8 @@ const props = defineProps<{
   contactBlocked?: boolean
   invoices: InvoiceRow[]
   lineItemDescriptions: Record<string, string[]>
+  /** Per receipt, the bono each line draws on, in the same order: pairs a bono visit's receipt with its session. */
+  lineItemBonoIds?: Record<string, (string | null)[]>
   payments: PaymentRow[]
   /** Payments collected through GoCardless: refunding one by direct debit sends the money back through it. */
   gocardlessPaymentIds?: string[]
@@ -137,7 +143,8 @@ function recordedBy(p: PaymentRow): string {
  * payment both move money out, but one is a fiscal document and the other is
  * cash leaving the till.
  */
-type LedgerKind = 'receipt' | 'refundReceipt' | 'paymentIn' | 'paymentOut' | 'bono' | 'credit'
+// bonoVisit: a visit's receipt and the bono session it drew, as one row.
+type LedgerKind = 'receipt' | 'refundReceipt' | 'paymentIn' | 'paymentOut' | 'bono' | 'bonoVisit' | 'credit'
 type StatusTone = 'success' | 'danger' | 'neutral' | 'info'
 
 interface LedgerRow {
@@ -177,6 +184,8 @@ interface LedgerRow {
   noMoneyMoved?: boolean
   /** One short line under the movement, explaining a row that needs it. */
   note?: string
+  /** The visit behind a bono row: Open visit, where its session is returned or undone. */
+  appointmentId?: string
   detail: { label: string; value: string }[]
 }
 
@@ -185,7 +194,36 @@ const hasNoMoneyRows = computed(() => rows.value.some((r) => r.noMoneyMoved))
 
 const owedOnReceipt = computed(() => owedByInvoice(props.invoices, props.payments))
 
+/** "Bono 10 · session 4 of 10": which bono, and which of its sessions. */
+function bonoSessionLabel(ps: PackageSessionRow): string {
+  const name = ps.package_name ?? t('Bono', 'Bono')
+  const ordinal = bonoSessionOrdinal(ps)
+  return ordinal ? `${name} · ${t(`session ${ordinal.number} of ${ordinal.total}`, `sesión ${ordinal.number} de ${ordinal.total}`)}` : name
+}
+function bonoSessionDetail(ps: PackageSessionRow, ref: string): { label: string; value: string }[] {
+  const ordinal = bonoSessionOrdinal(ps)
+  return [
+    { label: t('Bono', 'Bono'), value: ps.package_name ?? '—' },
+    ...(ordinal ? [{ label: t('Session', 'Sesión'), value: t(`${ordinal.number} of ${ordinal.total}`, `${ordinal.number} de ${ordinal.total}`) }] : []),
+    ...(ordinal ? [{ label: t('Left after this visit', 'Quedaban tras esta visita'), value: String(ordinal.left) }] : []),
+    { label: t('Value used', 'Valor consumido'), value: money(ps.amount_cents) },
+    { label: t('Session record', 'Registro de sesión'), value: ref },
+  ]
+}
+
 const rows = computed<LedgerRow[]>(() => {
+  // A bono visit's receipt and its session, paired by the visit. The session
+  // is folded into the receipt's row and not listed again; neither changes.
+  const pairedSession = pairBonoVisits(props.invoices, props.packageSessions, props.lineItemBonoIds ?? {})
+  // PKG refs are numbered over EVERY session, paired or not, so a session
+  // keeps the same number whether or not it has a receipt beside it.
+  const sessionRefs = new Map(
+    [...props.packageSessions]
+      .sort((a, b) => new Date(a.used_at).getTime() - new Date(b.used_at).getTime())
+      .map((ps, i) => [ps.id, `PKG-${i + 1}`] as const),
+  )
+  const pairedSessionIds = new Set([...pairedSession.values()].map((ps) => ps.id))
+
   const invoiceRows: LedgerRow[] = props.invoices.map((inv) => {
     // A receipt marked paid is settled even with no payment rows behind it:
     // that is what a visit covered by a prepaid bono looks like, and what
@@ -267,6 +305,36 @@ const rows = computed<LedgerRow[]>(() => {
         : openCents > 0
           ? { statusText: `${t('Unpaid', 'Pendiente')} ${money(openCents)}`, statusTone: 'danger', statusDot: true }
           : { statusText: t('Paid', 'Pagado'), statusTone: 'success', statusDot: true }
+
+    const itemDetail = items.length > 0 ? items.map((d) => ({ label: t('Item', 'Artículo'), value: d })) : [{ label: t('Items', 'Artículos'), value: '—' }]
+
+    // One row for the visit: the receipt's number, money, status and every
+    // action it had, under the bono's name, with the session's facts in its
+    // detail. Pairing only ever takes a receipt that is not void and not a
+    // refund, so none of those branches above reaches here.
+    const session = pairedSession.get(inv.id)
+    if (session) {
+      const drawnFromBono = inv.status === 'paid' && !props.payments.some((p) => p.invoice_id === inv.id)
+      return {
+        key: `invoice-${inv.id}`,
+        kind: 'bonoVisit' as const,
+        ref: inv.invoice_number,
+        date: inv.created_at,
+        description: t('Bono session', 'Sesión de bono'),
+        sub: bonoSessionLabel(session),
+        debitCents: Math.max(inv.total_cents, 0),
+        creditCents: 0,
+        ...status,
+        // Paid with no payment against it: the bono's prepayment covered it.
+        note: drawnFromBono ? t('Paid from the bono.', 'Pagado con el bono.') : undefined,
+        voided: false,
+        invoiceId: inv.id,
+        invoiceOpenCents: openCents,
+        refundableCents,
+        appointmentId: session.appointment_id ?? undefined,
+        detail: [...itemDetail, ...bonoSessionDetail(session, sessionRefs.get(session.id) ?? '')],
+      }
+    }
 
     return {
       key: `invoice-${inv.id}`,
@@ -381,10 +449,11 @@ const rows = computed<LedgerRow[]>(() => {
     ],
   }))
 
-  const sessionRows: LedgerRow[] = props.packageSessions.map((ps) => ({
+  const sessionRows: LedgerRow[] = props.packageSessions.filter((ps) => !pairedSessionIds.has(ps.id)).map((ps) => ({
     key: `pkgsession-${ps.id}`,
     kind: 'bono' as const,
-    ref: '',
+    ref: sessionRefs.get(ps.id) ?? '',
+    appointmentId: ps.appointment_id ?? undefined,
     date: ps.used_at,
     description: ps.package_name
       ? `${t('Visit from', 'Visita del bono')} ${ps.package_name}`
@@ -443,7 +512,7 @@ const rows = computed<LedgerRow[]>(() => {
       .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
       .map((row, i) => ({ ...row, ref: `${prefix}-${i + 1}` }))
 
-  const allRows = [...invoiceRows, ...withSyntheticRefs(paymentRows, 'PAY'), ...withSyntheticRefs(creditRows, 'CR'), ...withSyntheticRefs(sessionRows, 'PKG')]
+  const allRows = [...invoiceRows, ...withSyntheticRefs(paymentRows, 'PAY'), ...withSyntheticRefs(creditRows, 'CR'), ...sessionRows]
   return allRows.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
 })
 
@@ -454,14 +523,17 @@ function toggleExpanded(key: string) {
 // --- Filter ---------------------------------------------------------------
 type LedgerFilter = 'all' | 'receipts' | 'payments' | 'bonos'
 const filter = ref<LedgerFilter>('all')
-function filterOf(kind: LedgerKind): Exclude<LedgerFilter, 'all'> {
-  if (kind === 'receipt' || kind === 'refundReceipt') return 'receipts'
-  if (kind === 'paymentIn' || kind === 'paymentOut') return 'payments'
-  return 'bonos'
+// A bono visit is a receipt AND a bono session, so it is under both.
+function inFilter(kind: LedgerKind, f: LedgerFilter): boolean {
+  if (f === 'all') return true
+  if (kind === 'bonoVisit') return f === 'receipts' || f === 'bonos'
+  if (kind === 'receipt' || kind === 'refundReceipt') return f === 'receipts'
+  if (kind === 'paymentIn' || kind === 'paymentOut') return f === 'payments'
+  return f === 'bonos'
 }
-const visibleRows = computed(() => (filter.value === 'all' ? rows.value : rows.value.filter((r) => filterOf(r.kind) === filter.value)))
+const visibleRows = computed(() => rows.value.filter((r) => inFilter(r.kind, filter.value)))
 const filters = computed(() => {
-  const count = (f: LedgerFilter) => (f === 'all' ? rows.value.length : rows.value.filter((r) => filterOf(r.kind) === f).length)
+  const count = (f: LedgerFilter) => rows.value.filter((r) => inFilter(r.kind, f)).length
   return ([
     { key: 'all', label: t('All', 'Todo') },
     { key: 'receipts', label: t('Receipts', 'Recibos') },
@@ -476,6 +548,7 @@ const KIND_TILE: Record<LedgerKind, { icon: LedgerIconName; tone: string }> = {
   paymentIn: { icon: 'money-in', tone: 'bg-success-bg text-success-accent' },
   paymentOut: { icon: 'money-out', tone: 'bg-danger-bg text-danger-text' },
   bono: { icon: 'bono', tone: 'bg-info-bg text-info-accent' },
+  bonoVisit: { icon: 'bono', tone: 'bg-info-bg text-info-accent' },
   credit: { icon: 'credit', tone: 'bg-info-bg text-info-accent' },
 }
 
@@ -606,6 +679,14 @@ function actionGroups(row: LedgerRow): ActionGroup[] {
       danger: true,
       actions: props.canDeleteInvoices ? [{ key: 'delete', label: t('Delete receipt', 'Eliminar recibo'), icon: 'trash', tone: 'danger', run: () => emit('deleteInvoice', invoiceId) }] : [],
     })
+  }
+
+  // The visit a bono row is for. Its session is given back from there --
+  // cancelling or deleting the visit, or undoing a completed one -- which is
+  // where return_visit_bono_session and undo_visit already run; the ledger
+  // offered no way to do it before and does not grow a second one now.
+  if (row.appointmentId) {
+    push({ key: 'visit', actions: [{ key: 'visit', label: t('Open visit', 'Abrir cita'), icon: 'calendar', to: `/calendar?appointment=${row.appointmentId}`, dataCy: 'ledger-open-visit' }] })
   }
 
   if (row.kind === 'credit' && props.spendableCreditCents > 0) {
@@ -1314,7 +1395,7 @@ const fieldId = useId()
                     <template v-for="(g, gi) in rowActions[row.key]" :key="g.key">
                       <div v-if="gi > 0" role="separator" class="mx-1 my-1 border-t border-line-divider"></div>
                       <template v-for="a in g.actions" :key="a.key">
-                        <NuxtLink v-if="a.to" role="menuitem" :to="a.to" :class="menuItemClass(a)" @click="rowMenuKey = null">
+                        <NuxtLink v-if="a.to" role="menuitem" :to="a.to" :data-cy="a.dataCy" :class="menuItemClass(a)" @click="rowMenuKey = null">
                           <PatientsLedgerIcon :name="a.icon" class="h-4 w-4 shrink-0 text-ink-muted" />{{ a.label }}
                         </NuxtLink>
                         <p v-else-if="a.textOnly" class="px-2.5 py-2 text-[12.5px] text-ink-faint">{{ a.label }}</p>
@@ -1349,7 +1430,7 @@ const fieldId = useId()
                     <div class="flex flex-col gap-1.5" :class="g.danger ? 'ml-auto items-end' : ''">
                       <div class="flex flex-wrap items-center gap-2">
                         <template v-for="a in g.actions" :key="a.key">
-                          <NuxtLink v-if="a.to" :to="a.to" :class="actionButtonClass(a)">
+                          <NuxtLink v-if="a.to" :to="a.to" :data-cy="a.dataCy" :class="actionButtonClass(a)">
                             <PatientsLedgerIcon :name="a.icon" class="h-4 w-4 shrink-0 text-ink-muted" />{{ a.label }}
                           </NuxtLink>
                           <span v-else-if="a.textOnly" class="inline-flex h-8 items-center text-[12px] text-ink-faint touch:h-10" :data-cy="a.dataCy">{{ a.label }}</span>

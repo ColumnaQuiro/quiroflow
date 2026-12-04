@@ -40,7 +40,7 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
   <!-- Teleported: the sidebar that opens it is its own containing block, so a
   fixed overlay left inside it is clipped to the sidebar's width. -->
   <Teleport to="body">
-    <div class="fixed inset-0 z-50 flex items-center justify-center bg-scrim/40 p-4" @click.self="emit('close')">
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-scrim/40 p-4" v-backdrop-close="() => emit('close')">
       <div
         ref="dialogPanel"
         role="dialog"

@@ -58,7 +58,7 @@ const field = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-s
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex items-end justify-center bg-scrim/40 sm:items-center sm:p-4" @click.self="emit('close')">
+  <div class="fixed inset-0 z-50 flex items-end justify-center bg-scrim/40 sm:items-center sm:p-4" v-backdrop-close="() => emit('close')">
     <form
       role="dialog"
       aria-modal="true"

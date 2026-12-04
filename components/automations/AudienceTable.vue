@@ -139,7 +139,7 @@ const titleId = `audience-${Math.random().toString(36).slice(2, 9)}`
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex items-end justify-center bg-scrim/40 p-2 sm:items-center sm:p-6" @click.self="emit('close')">
+  <div class="fixed inset-0 z-50 flex items-end justify-center bg-scrim/40 p-2 sm:items-center sm:p-6" v-backdrop-close="() => emit('close')">
     <div
       ref="panel"
       role="dialog"

@@ -154,7 +154,7 @@ const field = 'rounded-ctl border border-line-control bg-surface px-3 text-[15px
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex flex-col justify-end bg-black/40 md:items-center md:justify-center" data-cy="edit-patient-sheet" @click.self="emit('close')">
+  <div class="fixed inset-0 z-50 flex flex-col justify-end bg-black/40 md:items-center md:justify-center" data-cy="edit-patient-sheet" v-backdrop-close="() => emit('close')">
     <form
       v-sheet-drag="() => emit('close')"
       class="flex max-h-[92%] w-full flex-col gap-3 overflow-y-auto rounded-t-[22px] bg-surface px-4 pt-2.5 shadow-popover md:max-w-[500px] md:rounded-[18px] md:pt-5"

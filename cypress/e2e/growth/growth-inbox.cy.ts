@@ -866,8 +866,10 @@ describe('Handovers and the receptionist in the Inbox', () => {
   // writes nothing there until somebody hands it back (inbox_ai_pauses).
   it("takes a patient's conversation off the AI, says who has it, and hands it back", () => {
     cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Paciente', lastName: 'A Mano' }).then((patient) => {
+      // The receptionist wrote last for the clinic (handling); they wrote
+      // after it, so the conversation is in the list waiting on a reply.
+      cy.task('db:createPatientAppMessage', { accountId: account.accountId, patientId: patient.id, direction: 'outbound', body: 'Hola, ¿en qué te ayudo?', sentByAi: true })
       cy.task('db:createPatientAppMessage', { accountId: account.accountId, patientId: patient.id, direction: 'inbound', body: 'Tengo una duda delicada' })
-      cy.task('db:createPatientAppMessage', { accountId: account.accountId, patientId: patient.id, direction: 'outbound', body: 'Hola, cuéntame', sentByAi: true })
       cy.visit('/inbox?growth=1')
       cy.contains('[data-cy=inbox-row]', 'Paciente A Mano').find('[data-cy=inbox-row-ai-handling]').should('be.visible')
       cy.contains('[data-cy=inbox-row]', 'Paciente A Mano').click()

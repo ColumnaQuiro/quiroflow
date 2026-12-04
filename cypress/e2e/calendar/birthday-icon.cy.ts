@@ -41,7 +41,8 @@ describe('Calendar birthday icon', () => {
         openCalendar()
 
         block('Cumple').find('[data-cy=appt-block-birthday]').should('exist').and('have.attr', 'data-alert', 'birthday')
-        block('Cumple').should('have.attr', 'aria-label').and('contain', 'Birthday today')
+        // The painted block inside the grid's wrapper carries the label.
+        block('Cumple').find('[data-size]').should('have.attr', 'aria-label').and('contain', 'Birthday today')
         block('Otrodia').should('exist').find('[data-cy=appt-block-birthday]').should('not.exist')
 
         // The gear: one more aviso, on by default, and off on a click.

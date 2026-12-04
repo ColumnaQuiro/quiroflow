@@ -34,7 +34,7 @@ export interface PeriodVisit {
   practitioner: string
   type: string
   clinic: string
-  /** What the visit was charged: its receipts' total, or the bono session's value. Null when nothing was charged. */
+  /** What the visit was charged (visitChargedCents): its receipts' total, or the bono session's value when it has no receipt. Null when nothing was charged. */
   charged_cents: number | null
   /** Every receipt paid; false while one is still open; null with no receipt. */
   paid: boolean | null
@@ -43,6 +43,25 @@ export interface PeriodVisit {
   methods: string[]
   bono: string | null
   factura_numbers: string[]
+}
+
+/**
+ * What a visit was charged: its receipts' total when it has any, the bono
+ * session's value only when it has none.
+ *
+ * Never both. A bono visit charged here is TWO rows for the same euros: a
+ * "Bono 60 — sesión" receipt at the per-session rate, marked paid because
+ * the bono's prepayment covers it (utils/bonoVisitInvoice), and the
+ * package_sessions row carrying that same rate. Adding the two exported
+ * every such visit at double -- 49,00 for a 24,50 session -- in the file a
+ * clinic downloads and in the gestoría's visitas.csv (4 Dec 2026, 59 visits
+ * in one clinic's November). Imported receipts already settled from a bono
+ * are the same shape without the line. Only a session with no receipt at
+ * all, from before bono visits raised one, is valued by the session.
+ */
+export function visitChargedCents(receiptTotals: readonly number[], sessionCents: number | null): number | null {
+  if (receiptTotals.length) return receiptTotals.reduce((sum, cents) => sum + cents, 0)
+  return sessionCents
 }
 
 export const STATUS_ES: Record<string, string> = { booked: 'Reservada', completed: 'Completada', cancelled: 'Cancelada', no_show: 'No asistió' }

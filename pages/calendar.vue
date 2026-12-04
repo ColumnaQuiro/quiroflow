@@ -3393,8 +3393,10 @@ watch(hoveredAppt, async (appt) => {
   hoverResizeObserver = null
   if (!appt) return
   await nextTick()
-  const el = hoverCardEl.value?.$el as HTMLElement | undefined
-  if (!el) return
+  // $el is a comment node, not an element, when the card rendered nothing
+  // (or failed to render), and observe() throws on that (JAVASCRIPT-NUXT-35).
+  const el = hoverCardEl.value?.$el as Node | undefined
+  if (!(el instanceof Element)) return
   hoverResizeObserver = new ResizeObserver(updateHoverY)
   hoverResizeObserver.observe(el)
   updateHoverY()
@@ -3499,6 +3501,15 @@ function closeHoverCardNow() {
   }
   hoveredAppt.value = null
 }
+// The hovered row as it is now. hoveredAppt is the object that was under the
+// pointer, and a refresh (realtime, a check-in from the flow tracker) replaces
+// rows rather than mutating them, so the card would show the old row beside a
+// view built from the new one.
+const hoveredRow = computed(() => {
+  const appt = hoveredAppt.value
+  if (!appt) return null
+  return appointments.value.find((a) => a.id === appt.id) ?? appt
+})
 const hoveredRoomName = computed(() => rooms.value.find((r) => r.id === hoveredAppt.value?.room_id)?.name ?? null)
 
 // --- Empty slots: hover, keyboard focus, touch ---
@@ -5327,11 +5338,11 @@ function showNowLineOn(day: Date) {
     <CalendarAppointmentHoverCard
       v-if="hoveredAppt && !modalOpen"
       ref="hoverCardEl"
-      :appointment="hoveredAppt"
-      :view="blockView(hoveredAppt)"
+      :appointment="hoveredRow!"
+      :view="blockView(hoveredRow!)"
       :room-name="hoveredRoomName"
-      :price-cents="priceFor(hoveredAppt)"
-      :paid="paymentFor(hoveredAppt).kind !== 'none'"
+      :price-cents="priceFor(hoveredRow!)"
+      :paid="paymentFor(hoveredRow!).kind !== 'none'"
       class="fixed z-30 cursor-pointer"
       :style="{ left: `${hoverPos.x}px`, top: `${hoverPos.y}px` }"
       @pointerenter="onHoverCardEnter"

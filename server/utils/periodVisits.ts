@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '~/types/database.types'
-import { methodLabelEs, type PeriodVisit } from '~/utils/visitsExport'
+import { methodLabelEs, visitChargedCents, type PeriodVisit } from '~/utils/visitsExport'
 import { mapWithConcurrency } from './concurrency'
 
 // Every appointment of a period with what the visits list needs beside it
@@ -110,7 +110,7 @@ export async function loadPeriodVisits(supabase: SupabaseClient<Database>, accou
     const receipts = invoicesByAppt.get(a.id) ?? []
     const session = sessionByAppt.get(a.id)
     const paid = receipts.flatMap((r) => paymentsByInvoice.get(r.id) ?? [])
-    const charged = receipts.length || session ? receipts.reduce((sum, r) => sum + r.total_cents, 0) + (session?.amount_cents ?? 0) : null
+    const charged = visitChargedCents(receipts.map((r) => r.total_cents), session ? session.amount_cents : null)
     return {
       id: a.id,
       starts_at: a.starts_at,

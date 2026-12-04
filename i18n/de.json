@@ -1847,7 +1847,6 @@
   "{0} tags deleted from {1}": "{0} Tags von {1} gelöscht",
   "Tags · {0}": "Tags · {0}",
   "Merge {0} into another tag": "{0} mit einem anderen Tag zusammenführen",
-  "{0} tags given in all. Each change is recorded in the Activity log, patient by patient. Saved segments follow a renamed or merged tag; automations that add or check a tag keep the name they were written with.": "Insgesamt {0} vergebene Tags. Jede Änderung wird im Aktivitätsprotokoll festgehalten, Patient für Patient. Gespeicherte Segmente folgen einem umbenannten oder zusammengeführten Tag; Automatisierungen, die einen Tag hinzufügen oder prüfen, behalten den Namen, mit dem sie erstellt wurden.",
   "Rename “{0}”": "„{0}“ umbenennen",
   "Changes it on {0}.": "Ändert ihn bei {0}.",
   "“{0}” already exists ({1}), so the two become one.": "„{0}“ existiert bereits ({1}), daher werden beide zu einem.",
@@ -1855,7 +1854,8 @@
   "Merge {0} tags": "{0} Tags zusammenführen",
   "Delete {0} tags?": "{0} Tags löschen?",
   "Removes it from {0}. Nothing else on their record changes.": "Entfernt ihn bei {0}. Sonst ändert sich nichts in der Akte.",
-  "Removes at least one of them from {0}. Nothing else on their record changes.": "Entfernt mindestens einen davon bei {0}. Sonst ändert sich nichts in der Akte."
+  "Removes at least one of them from {0}. Nothing else on their record changes.": "Entfernt mindestens einen davon bei {0}. Sonst ändert sich nichts in der Akte.",
+  "Tags given in all: {0}. Each change is recorded in the Activity log, patient by patient. Saved segments follow a renamed or merged tag; automations that add or check a tag keep the name they were written with.": "Vergebene Tags insgesamt: {0}. Jede Änderung wird im Aktivitätsprotokoll festgehalten, Patient für Patient. Gespeicherte Segmente folgen einem umbenannten oder zusammengeführten Tag; Automatisierungen, die einen Tag hinzufügen oder prüfen, behalten den Namen, mit dem sie erstellt wurden."
  },
  "s": {
   "Your role shows no money.": "Ihre Rolle zeigt keine Geldbeträge.",

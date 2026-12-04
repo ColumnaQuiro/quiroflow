@@ -1847,7 +1847,6 @@
   "{0} tags deleted from {1}": "{0} etiquetas eliminadas de {1}",
   "Tags · {0}": "Etiquetas · {0}",
   "Merge {0} into another tag": "Juntar {0} com outra etiqueta",
-  "{0} tags given in all. Each change is recorded in the Activity log, patient by patient. Saved segments follow a renamed or merged tag; automations that add or check a tag keep the name they were written with.": "{0} etiquetas atribuídas no total. Cada alteração fica no Registo de atividade, paciente a paciente. Os segmentos guardados acompanham uma etiqueta com nome mudado ou juntada; as automatizações que adicionam ou verificam uma etiqueta mantêm o nome com que foram criadas.",
   "Rename “{0}”": "Mudar o nome de «{0}»",
   "Changes it on {0}.": "Altera-a em {0}.",
   "“{0}” already exists ({1}), so the two become one.": "«{0}» já existe ({1}), por isso as duas passam a ser uma.",
@@ -1855,7 +1854,8 @@
   "Merge {0} tags": "Juntar {0} etiquetas",
   "Delete {0} tags?": "Eliminar {0} etiquetas?",
   "Removes it from {0}. Nothing else on their record changes.": "Retira-a a {0}. Nada mais muda na ficha.",
-  "Removes at least one of them from {0}. Nothing else on their record changes.": "Retira pelo menos uma a {0}. Nada mais muda na ficha."
+  "Removes at least one of them from {0}. Nothing else on their record changes.": "Retira pelo menos uma a {0}. Nada mais muda na ficha.",
+  "Tags given in all: {0}. Each change is recorded in the Activity log, patient by patient. Saved segments follow a renamed or merged tag; automations that add or check a tag keep the name they were written with.": "Etiquetas atribuídas no total: {0}. Cada alteração fica no Registo de atividade, paciente a paciente. Os segmentos guardados acompanham uma etiqueta com nome mudado ou juntada; as automatizações que adicionam ou verificam uma etiqueta mantêm o nome com que foram criadas."
  },
  "s": {
   "Your role shows no money.": "A sua função não mostra valores monetários.",

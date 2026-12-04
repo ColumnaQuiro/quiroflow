@@ -152,12 +152,22 @@ const deleting = ref<string[] | null>(null)
 // Patients who lose at least one of them: one head count, because a patient
 // with two of the selected tags is one patient, not two.
 const deleteAffected = ref<number | null>(null)
+let deleteAsk = 0
+// A Postgres array literal with every element quoted: supabase-js's
+// overlaps() joins the values bare, so a tag holding a comma, a brace or a
+// quote would split or break the filter.
+const pgArray = (values: string[]) => `{${values.map((v) => `"${v.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`).join(',')}}`
 async function openDelete(tags: string[]) {
+  const ask = ++deleteAsk
   deleting.value = tags
   deleteAffected.value = tags.length === 1 ? countOf(tags[0]) : null
   if (tags.length > 1 && store.accountId) {
-    const { count } = await supabase.from('patients').select('id', { count: 'exact', head: true }).eq('account_id', store.accountId).overlaps('tags', tags)
-    if (deleting.value === tags) deleteAffected.value = count ?? 0
+    const { count, error } = await supabase.from('patients').select('id', { count: 'exact', head: true }).eq('account_id', store.accountId).filter('tags', 'ov', pgArray(tags))
+    // Compared by request, not by array: deleting.value holds Vue's proxy of
+    // `tags`, which is never === the array itself.
+    if (ask !== deleteAsk) return
+    // Unreadable: the sum is an upper bound, and still says what is at stake.
+    deleteAffected.value = error || count === null ? tags.reduce((n, x) => n + countOf(x), 0) : count
   }
 }
 async function confirmDelete() {
@@ -269,7 +279,7 @@ const input = 'h-9 touch:h-11 min-w-0 rounded-ctl border border-line-control bg-
           </section>
 
           <p v-if="rows.length > 0" class="rounded-ctl border border-line bg-surface-subtle px-3.5 py-3 text-[13.5px] leading-snug text-ink-700">
-            {{ t(`${totalPatientsTagged} tags given in all. Each change is recorded in the Activity log, patient by patient. Saved segments follow a renamed or merged tag; automations that add or check a tag keep the name they were written with.`, `${totalPatientsTagged} etiquetas puestas en total. Cada cambio queda en el Registro de actividad, paciente por paciente. Los segmentos guardados siguen a una etiqueta renombrada o unida; las automatizaciones que añaden o comprueban una etiqueta mantienen el nombre con el que se crearon.`) }}
+            {{ t(`Tags given in all: ${totalPatientsTagged}. Each change is recorded in the Activity log, patient by patient. Saved segments follow a renamed or merged tag; automations that add or check a tag keep the name they were written with.`, `Etiquetas puestas en total: ${totalPatientsTagged}. Cada cambio queda en el Registro de actividad, paciente por paciente. Los segmentos guardados siguen a una etiqueta renombrada o unida; las automatizaciones que añaden o comprueban una etiqueta mantienen el nombre con el que se crearon.`) }}
           </p>
         </div>
       </div>

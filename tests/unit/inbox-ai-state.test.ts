@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { aiStatesFromMessages, leadAiState } from '../../utils/inboxAiState'
+import { aiStatesFromMessages, leadAiState, withPauses } from '../../utils/inboxAiState'
 
 // Only leads carried an ai_state, so the receptionist answering a patient
 // left no sign on the row.
@@ -32,5 +32,12 @@ describe('Whether the receptionist has a conversation', () => {
     expect(leadAiState('handling')).toBe('handling')
     expect(leadAiState('blocked')).toBe('needs_human')
     expect(leadAiState('paused')).toBeNull()
+  })
+
+  // "Tomar el control" (inbox_ai_pauses) outranks what the messages say: a
+  // person took it, whether the AI wrote last, handed it over or never wrote.
+  it('reads a patient a person took over as paused, whatever the messages say', () => {
+    const states = withPauses({ a: 'handling', b: 'needs_human', c: 'handling' }, ['a', 'b', 'd'])
+    expect(states).toEqual({ a: 'paused', b: 'paused', c: 'handling', d: 'paused' })
   })
 })

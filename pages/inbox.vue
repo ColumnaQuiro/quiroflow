@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { fetchPatientAiDetails, latestHandoverReason, type InboxAiState } from '~/utils/inboxAiState'
+import { fetchPatientAiDetails, latestHandoverReason, setPatientAiPaused, type InboxAiState } from '~/utils/inboxAiState'
 import { normalizeSearchTerm, searchNameFilter } from '~/utils/searchText'
 import { notesBetween } from '~/utils/inboxNotes'
 import { matchPendingToServer, mergePendingIntoThread, newestInConversation } from '~/utils/inboxPendingMessages'
@@ -625,13 +625,16 @@ const patientAiStates = ref<Record<string, InboxAiState>>({})
 // Patients with a receptionist draft waiting (inbox_reply_drafts), so the
 // "Draft ready" chip and badge count them as they count leads.
 const patientDrafts = ref<Set<string>>(new Set())
+// Who took each paused conversation off the receptionist, for the banner.
+const patientPausedBy = ref<Record<string, string | null>>({})
 let patientAiToken = 0
 async function loadPatientAiStates(ids: string[]) {
   const token = ++patientAiToken
-  const details = hasReceptionist.value ? await fetchPatientAiDetails(supabase, ids) : { states: {}, drafts: new Set<string>() }
+  const details = hasReceptionist.value ? await fetchPatientAiDetails(supabase, ids) : { states: {}, drafts: new Set<string>(), pausedBy: {} }
   if (token !== patientAiToken) return
   patientAiStates.value = details.states
   patientDrafts.value = details.drafts
+  patientPausedBy.value = details.pausedBy
 }
 const reloadPatientAiStates = () => loadPatientAiStates(rows.value.map((r) => r.patient_id).filter((id): id is string => Boolean(id)))
 watch(() => rows.value.map((r) => r.patient_id).filter(Boolean).join(','), (ids) => loadPatientAiStates(ids ? ids.split(',') : []), { immediate: true })
@@ -746,6 +749,19 @@ async function onPatientMarkHandled() {
   }
   await reloadPatientAiStates()
 }
+// "Tomar el control" on a patient's conversation (inbox_ai_pauses): the
+// receptionist writes nothing there until somebody hands it back, as for a
+// lead. The reload after it is what the banner and the row then show, so a
+// refused change reads as unchanged.
+async function setSelectedPatientPaused(paused: boolean) {
+  const patientId = selected.value?.patientId
+  if (!patientId || !store.accountId) return
+  const error = await setPatientAiPaused(supabase, store.accountId, patientId, paused, myId.value)
+  if (error) useToast().showToast(t('Could not change who is answering.', 'No se ha podido cambiar quién responde.'), 'error')
+  await reloadPatientAiStates()
+}
+const onPatientTakeOver = () => setSelectedPatientPaused(true)
+const onPatientHandBack = () => setSelectedPatientPaused(false)
 // The receptionist is off or at its monthly limit: said in the open thread
 // (InboxAiBanner), because the only other sign is drafts not arriving.
 const { quiet: receptionistQuiet } = useReceptionistQuiet(hasReceptionist, () => store.accountId)
@@ -2449,6 +2465,7 @@ function avatarInitials(name: string) {
                   <UiPill v-if="row.c.patientId && patientDrafts.has(row.c.patientId)" tone="brand" data-test="draft-ready-badge">{{ t('Draft ready', 'Borrador listo') }}</UiPill>
                   <UiPill v-if="row.c.patientId && patientAiStates[row.c.patientId] === 'handling'" tone="brand" dot data-cy="inbox-row-ai-handling">{{ t('AI handling', 'IA gestionando') }}</UiPill>
                   <UiPill v-else-if="row.c.patientId && patientAiStates[row.c.patientId] === 'needs_human'" tone="warning" data-cy="inbox-row-needs-human">{{ t('Needs a person', 'Necesita una persona') }}</UiPill>
+                  <UiPill v-else-if="row.c.patientId && patientAiStates[row.c.patientId] === 'paused'" data-cy="inbox-row-ai-paused">{{ t('AI paused', 'IA en pausa') }}</UiPill>
                   <span
                     v-for="lid in row.c.labelIds"
                     :key="lid"
@@ -2722,8 +2739,11 @@ function avatarInitials(name: string) {
           v-if="selected.patientId && hasReceptionist && !isNewConversation"
           :state="patientAiStates[selected.patientId] ?? 'none'"
           kind="patient"
+          :taken-over-by="patientPausedBy[selected.patientId]"
           :reason="patientHandoverReason"
           :quiet="receptionistQuiet"
+          @take-over="onPatientTakeOver"
+          @hand-back="onPatientHandBack"
           @mark-handled="onPatientMarkHandled"
         />
 

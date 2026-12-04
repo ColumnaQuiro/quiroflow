@@ -851,13 +851,49 @@ describe('Handovers and the receptionist in the Inbox', () => {
       cy.contains('[data-cy=inbox-row]', 'Paciente Traspasada').click()
       cy.get('[data-test="ai-banner"][data-state="needs_human"]').should('be.visible')
       cy.get('[data-test="ai-banner-reason"]').should('contain', 'Quiere cancelar una cita')
-      // A patient's thread has no AI to hand back to by name: a person's
-      // reply is what pauses it, so only "handled" is offered.
+      // Nothing to hand back to: a person's reply lifts a patient's
+      // handover. Taking it over, to keep the AI out after that, is offered.
       cy.get('[data-test="ai-banner"] [data-test="hand-back"]').should('not.exist')
+      cy.get('[data-test="ai-banner"] [data-test="take-over"]').should('be.visible')
       cy.get('[data-test="ai-banner"] [data-test="mark-handled"]').click()
       cy.get('[data-test="ai-banner"][data-state="needs_human"]').should('not.exist')
       cy.task('db:patientHandedOverAt', { patientId: patient.id }).should('be.null')
       cy.get('[data-test="filter-needs-human-chip"]').should('not.exist')
+    })
+  })
+
+  // "Tomar el control" for a patient, as a lead has: the receptionist
+  // writes nothing there until somebody hands it back (inbox_ai_pauses).
+  it("takes a patient's conversation off the AI, says who has it, and hands it back", () => {
+    cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Paciente', lastName: 'A Mano' }).then((patient) => {
+      cy.task('db:createPatientAppMessage', { accountId: account.accountId, patientId: patient.id, direction: 'inbound', body: 'Tengo una duda delicada' })
+      cy.task('db:createPatientAppMessage', { accountId: account.accountId, patientId: patient.id, direction: 'outbound', body: 'Hola, cuéntame', sentByAi: true })
+      cy.visit('/inbox?growth=1')
+      cy.contains('[data-cy=inbox-row]', 'Paciente A Mano').find('[data-cy=inbox-row-ai-handling]').should('be.visible')
+      cy.contains('[data-cy=inbox-row]', 'Paciente A Mano').click()
+
+      cy.get('[data-test="ai-banner"][data-state="handling"] [data-test="take-over"]').click()
+      cy.get('[data-test="ai-banner"][data-state="paused"]').should('be.visible').and('contain', 'took over')
+      cy.contains('[data-cy=inbox-row]', 'Paciente A Mano').find('[data-cy=inbox-row-ai-paused]').should('be.visible')
+      cy.task('db:patientAiPausedBy', { patientId: patient.id }).should('not.be.null')
+
+      // Still paused after a reload: it is the database's, not the page's.
+      cy.reload()
+      cy.contains('[data-cy=inbox-row]', 'Paciente A Mano').click()
+      cy.get('[data-test="ai-banner"][data-state="paused"] [data-test="hand-back"]').click()
+      cy.get('[data-test="ai-banner"][data-state="handling"]').should('be.visible')
+      cy.task('db:patientAiPausedBy', { patientId: patient.id }).should('be.null')
+    })
+  })
+
+  it("lets a person take a patient's conversation before the AI has written in it", () => {
+    cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Paciente', lastName: 'Sin IA' }).then((patient) => {
+      cy.task('db:createPatientAppMessage', { accountId: account.accountId, patientId: patient.id, direction: 'inbound', body: 'Hola' })
+      cy.visit('/inbox?growth=1')
+      cy.contains('[data-cy=inbox-row]', 'Paciente Sin IA').click()
+      cy.get('[data-test="ai-banner"][data-state="none"] [data-test="take-over"]').click()
+      cy.get('[data-test="ai-banner"][data-state="paused"]').should('be.visible')
+      cy.task('db:patientAiPausedBy', { patientId: patient.id }).should('not.be.null')
     })
   })
 

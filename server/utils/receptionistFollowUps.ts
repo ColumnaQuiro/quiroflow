@@ -7,6 +7,7 @@ import { choiceLanguage } from '~/utils/cancellationReason'
 import { DEFAULT_CLINIC_TIMEZONE } from '~/utils/clinicClock'
 import { offersTimes } from '~/utils/receptionistFollowThrough'
 import { NUDGE_EVERY_DAYS, agreedText, followUpDecision, followUpTaskReason, nudgeDueAt, nudgeText, type FollowUpKind } from '~/utils/receptionistConversion'
+import { isAiPaused } from '~/server/utils/receptionistPause'
 
 // The receptionist writing first.
 //
@@ -148,7 +149,7 @@ async function runOne(event: H3Event, supabase: any, row: FollowUpRow, now: Date
     name = patient.first_name ?? null
     language = patient.preferred_language ?? null
     doNotContact = Boolean(patient.do_not_contact) || Boolean(patient.is_minor)
-    withPerson = Boolean(state?.handed_over_at) && state.handed_over_at > row.created_at
+    withPerson = (Boolean(state?.handed_over_at) && state.handed_over_at > row.created_at) || (await isAiPaused(supabase, row.account_id, row.conversation_key))
   }
 
   // The conversation since it was scheduled, newest first.

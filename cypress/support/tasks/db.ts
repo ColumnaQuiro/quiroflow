@@ -2235,6 +2235,20 @@ async function patientHandedOverAt(opts: { patientId: string }) {
   return data?.handed_over_at ?? null
 }
 
+// A patient's conversation a person took off the receptionist ("Tomar el
+// control", inbox_ai_pauses), in the name of the account's first member.
+async function setPatientAiPaused(opts: { accountId: string; patientId: string }) {
+  const { data: member } = await admin.from('team_members').select('id').eq('account_id', opts.accountId).is('deleted_at', null).order('created_at').limit(1).maybeSingle()
+  unwrap(await (admin as any).from('inbox_ai_pauses').upsert({ account_id: opts.accountId, conversation_key: opts.patientId, paused_by: member?.id ?? null }).select('conversation_key').single())
+  return null
+}
+
+/** Who paused the conversation (their team member id), or null when it is not paused. */
+async function patientAiPausedBy(opts: { patientId: string }) {
+  const { data } = await (admin as any).from('inbox_ai_pauses').select('paused_by').eq('conversation_key', opts.patientId).maybeSingle()
+  return data ? (data.paused_by ?? 'nobody') : null
+}
+
 // The task the receptionist leaves in Mi día when it hands a conversation
 // to a person (receptionistSend.ts, handoverTask), assigned to the account's
 // first team member so the row satisfies staff_tasks_assigned.
@@ -5095,6 +5109,8 @@ export const dbTasks = {
   'db:createStoredReplyDraft': createStoredReplyDraft,
   'db:setPatientHandedOver': setPatientHandedOver,
   'db:patientHandedOverAt': patientHandedOverAt,
+  'db:setPatientAiPaused': setPatientAiPaused,
+  'db:patientAiPausedBy': patientAiPausedBy,
   'db:storedReplyDraft': storedReplyDraft,
   'db:seedWhatsappReplyScenario': seedWhatsappReplyScenario,
   'db:createAppointment': createAppointment,

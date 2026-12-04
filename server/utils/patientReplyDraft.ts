@@ -21,6 +21,7 @@ import { internalNotes } from '~/utils/receptionistGuard'
 import { carePlanCadenceLabel } from '~/utils/carePlanCadence'
 import { answeringCampaign, campaignReason, chosenOfferedTime, chosenTimeNote, isUnheardVoiceNote, HANDED_OVER_REPLY, REFUSED_REASON, sendFailedReason, VOICE_NOTE_REASON, VOICE_NOTE_REPLY } from '~/utils/receptionistFollowThrough'
 import { buildPatientReplyPrompt, type PatientAppFacts, openBono, summariseVisitHistory, type PastVisit, type PatientReplyFacts } from '~/utils/patientReplyPrompt'
+import { isAiPaused } from '~/server/utils/receptionistPause'
 
 // A reply to a PATIENT's message in the Inbox, drafted by the receptionist
 // (Growth's AI receptionist, the one that drafts for leads -- same persona,
@@ -159,6 +160,11 @@ export async function draftPatientReply(
     }
     return { status: 'nothing_to_answer' }
   }
+
+  // A person took this conversation off the receptionist ("Tomar el
+  // control") after the tick picked it: nothing from the tick. One a person
+  // asks for in the Inbox is still theirs to have.
+  if ((opts.store || opts.send) && (await isAiPaused(service, accountId, patientId))) return { status: 'nothing_to_answer' }
 
   // "Confirmar" tapped on the reminder, "Gracias", "👍" since the clinic last
   // wrote: the clinic's own list of messages that want no answer, checked

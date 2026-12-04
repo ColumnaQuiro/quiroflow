@@ -2,7 +2,7 @@
 import { snoozeStateOf, type SnoozeRow } from '../../utils/inboxSnooze'
 import { replyWindowPill } from '../../utils/inboxReplyWindow'
 import { reactionEmoji } from '../../utils/whatsappInbound'
-import { fetchPatientAiDetails, latestHandoverReason, leadAiState, type InboxAiState } from '../../utils/inboxAiState'
+import { fetchPatientAiDetails, latestHandoverReason, leadAiState, setPatientAiPaused, type InboxAiState } from '../../utils/inboxAiState'
 
 const props = defineProps<{ accountId: string; teamMemberId: string; openConversationKey?: string | null }>()
 
@@ -283,14 +283,17 @@ const patientAiStates = ref<Record<string, InboxAiState>>({})
 // Patients with a receptionist draft waiting (inbox_reply_drafts), so the
 // "Draft ready" chip and badge count them as they count leads.
 const patientDrafts = ref<Set<string>>(new Set())
+// Who took each paused patient conversation off the receptionist, for the banner.
+const patientPausedBy = ref<Record<string, string | null>>({})
 let patientAiToken = 0
 async function loadPatientAi() {
   const ids = [...new Set(summaries.value.map((c) => c.patientId).filter((id): id is string => Boolean(id)))]
   const token = ++patientAiToken
-  const details = hasReceptionist.value && ids.length ? await fetchPatientAiDetails(supabase, ids) : { states: {}, drafts: new Set<string>() }
+  const details = hasReceptionist.value && ids.length ? await fetchPatientAiDetails(supabase, ids) : { states: {}, drafts: new Set<string>(), pausedBy: {} }
   if (token !== patientAiToken) return
   patientAiStates.value = details.states
   patientDrafts.value = details.drafts
+  patientPausedBy.value = details.pausedBy
 }
 watch(
   // The entitlement is read after the first list may have arrived.
@@ -960,6 +963,18 @@ async function onPatientMarkHandled() {
   }
   await loadPatientAi()
 }
+// "Tomar el control" on a patient's conversation (inbox_ai_pauses), as the
+// web Inbox does it: the receptionist writes nothing there until somebody
+// hands it back.
+async function setSelectedPatientPaused(paused: boolean) {
+  const patientId = selected.value?.patientId
+  if (!patientId) return
+  const error = await setPatientAiPaused(supabase, props.accountId, patientId, paused, props.teamMemberId)
+  if (error) showNotice(t('Could not change who is answering.', 'No se ha podido cambiar quién responde.'))
+  await loadPatientAi()
+}
+const onPatientTakeOver = () => setSelectedPatientPaused(true)
+const onPatientHandBack = () => setSelectedPatientPaused(false)
 
 // A lead's draft, in the same card a patient's waits in (InboxAiDraftCard).
 // Approving sends it the way a typed reply goes and then clears it -- after
@@ -2218,9 +2233,12 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
         v-else-if="selected.patientId && hasReceptionist && thread.length > 0"
         :state="patientAiStates[selected.patientId] ?? 'none'"
         kind="patient"
+        :taken-over-by="patientPausedBy[selected.patientId]"
         :reason="handoverReason"
         :quiet="receptionistQuiet"
         :links="false"
+        @take-over="onPatientTakeOver"
+        @hand-back="onPatientHandBack"
         @mark-handled="onPatientMarkHandled"
       />
 

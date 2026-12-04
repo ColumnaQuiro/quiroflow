@@ -241,7 +241,7 @@ const plan = ref<Plan | null>(null)
 const visitNumber = ref(0)
 const nextMarker = ref<{ visit: number; label: string } | null>(null)
 const carryType = ref(false)
-const futures = ref<{ id: string; starts_at: string; ends_at: string; appointment_types: { name: string | null } | null; team_members: { full_name: string | null } | null }[]>([])
+const futures = ref<{ id: string; starts_at: string; ends_at: string; appointment_types: { name: string | null; color: string | null } | null; team_members: { full_name: string | null } | null }[]>([])
 const slotsLoading = ref(true)
 /** The plan's proposed day and time, drawn dashed when another is picked. */
 const target = ref<Date | null>(null)
@@ -284,7 +284,7 @@ onMounted(async () => {
       .limit(1),
     supabase
       .from('appointments')
-      .select('id, starts_at, ends_at, appointment_types(name), team_members(full_name)')
+      .select('id, starts_at, ends_at, appointment_types(name, color), team_members(full_name)')
       .eq('patient_id', a.value.patient_id)
       .eq('status', 'booked')
       .is('deleted_at', null)
@@ -1074,7 +1074,9 @@ watch(billingOpen, (open) => {
 
           <h4 class="mt-1 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Their upcoming visits', 'Sus próximas citas') }}</h4>
           <ul v-if="futures.length || (picked && !booked)" class="flex flex-col gap-1.5" data-cy="checkout-dialog-futures">
-            <li v-for="f in futures" :key="f.id" class="flex items-center gap-2 rounded-ctl border border-line bg-surface px-2.5 py-1.5">
+            <!-- Each in its type's colour, as the patient record's Citas tab marks them. -->
+            <li v-for="f in futures" :key="f.id" class="relative flex items-center gap-2 rounded-ctl border border-line bg-surface py-1.5 pl-4 pr-2.5" data-cy="checkout-dialog-future">
+              <UiAppointmentTypeBar :color="f.appointment_types?.color" />
               <div class="min-w-0 flex-1">
                 <p class="text-[13px] font-normal text-ink-900"><span class="capitalize">{{ slotDay(new Date(f.starts_at)) }}</span> · <span class="tabular-nums">{{ formatTime(f.starts_at) }}</span></p>
                 <p class="truncate text-[12px] text-ink-muted">{{ f.appointment_types?.name ?? t('Appointment', 'Cita') }}<template v-if="f.team_members?.full_name"> · {{ f.team_members.full_name }}</template></p>
@@ -1082,7 +1084,8 @@ watch(billingOpen, (open) => {
               <UiBtn v-if="!readOnly" size="sm" :data-cy="`checkout-dialog-move-${f.id}`" @click="emit('reschedule', f.id)">{{ t('Move', 'Mover') }}</UiBtn>
             </li>
             <!-- What the button is about to book, where it will sit. -->
-            <li v-if="picked && !booked" class="flex items-center gap-2 rounded-ctl border border-dashed border-brand-tintDeepBorder bg-brand-tint px-2.5 py-1.5" data-cy="checkout-dialog-new">
+            <li v-if="picked && !booked" class="relative flex items-center gap-2 rounded-ctl border border-dashed border-brand-tintDeepBorder bg-brand-tint py-1.5 pl-4 pr-2.5" data-cy="checkout-dialog-new">
+              <UiAppointmentTypeBar :color="nextType?.color" />
               <p class="min-w-0 flex-1 text-[13px] font-normal text-brand-text"><span class="capitalize">{{ slotDay(picked) }}</span> · <span class="tabular-nums">{{ formatTime(picked) }}</span></p>
               <span class="truncate text-[12px] text-ink-muted">{{ nextTypeName }}</span>
               <UiPill tone="brand">{{ t('new', 'nueva') }}</UiPill>

@@ -57,8 +57,8 @@ const STEPS = computed<Step[]>(() => {
       key: 'money',
       title: t('Payments and invoices', 'Pagos y facturas'),
       body: t(
-        'Here are the sessions left on your package and any credit in your favour. Your invoices, and anything waiting to be paid, are in Plan.',
-        'Aquí ves las sesiones que te quedan del bono y tu saldo a favor. Tus facturas, y lo que tengas pendiente de pago, están en Plan.',
+        'Here are the sessions left on your package. Your invoices, your credit and anything waiting to be paid are in Plan.',
+        'Aquí ves las sesiones que te quedan del bono. Tus facturas, tu saldo a favor y lo que tengas pendiente de pago están en Plan.',
       ),
     },
     {

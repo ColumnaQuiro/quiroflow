@@ -4930,7 +4930,7 @@
   "Help Centre": "Hilfe-Center",
   "Help needed": "Hilfe benötigt",
   "Here": "Hier",
-  "Here are the sessions left on your package and any credit in your favour. Your invoices, and anything waiting to be paid, are in Plan.": "Hier sehen Sie, wie viele Sitzungen Ihnen im Paket bleiben, und Ihr Guthaben. Ihre Rechnungen und offene Beträge finden Sie unter Plan.",
+  "Here are the sessions left on your package. Your invoices, your credit and anything waiting to be paid are in Plan.": "Hier sehen Sie, wie viele Sitzungen Ihnen im Paket bleiben. Ihre Rechnungen, Ihr Guthaben und offene Beträge finden Sie unter Plan.",
   "Here, but PracticeHub has no such record": "Hier, aber PracticeHub hat keinen solchen Datensatz",
   "Here, not in PracticeHub: left alone": "Hier, nicht in PracticeHub: bleibt unverändert",
   "Hi there,": "Hallo,",
@@ -12271,6 +12271,8 @@
   "Back to the quick charge": "Zurück zur schnellen Abrechnung",
   "No time ticked: tick one to book it.": "Keine Uhrzeit gewählt: wähle eine, um sie zu buchen.",
   "Could not write it off": "Konnte nicht abgeschrieben werden",
-  "The write-off was recorded, but the charge could not be marked as paid.": "Die Abschreibung wurde erfasst, aber die Forderung konnte nicht als bezahlt markiert werden."
+  "The write-off was recorded, but the charge could not be marked as paid.": "Die Abschreibung wurde erfasst, aber die Forderung konnte nicht als bezahlt markiert werden.",
+  "session": "Sitzung",
+  "sessions": "Sitzungen"
  }
 }

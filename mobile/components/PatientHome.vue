@@ -64,7 +64,18 @@ const next = computed(() => upcoming.value[0] ?? null)
 // (components/patient/BalanceCard.vue, utils/owing.ts): a family bono's
 // beneficiary was shown a debt for visits already paid for from the bono.
 const amountDueCents = computed(() => outstandingCents.value)
+// The bono tile reads "6 de 10 sesiones", own and shared bonos together, by
+// the rule every other bono screen uses (sessions_total - sessions_used, see
+// components/patient/BonoProgress.vue). It used to sit beside a "Saldo X € a
+// tu favor" tile, and patients read that euro figure as what was left on
+// their bono. Credit stays on Plan and Billing; here it only shows when there
+// is no live bono to show instead.
 const sessionsLeft = computed(() => activePackages.value.reduce((sum, p) => sum + Math.max(0, p.sessions_total - p.sessions_used), 0))
+const sessionsTotal = computed(() => activePackages.value.reduce((sum, p) => sum + p.sessions_total, 0))
+const sessionsPct = computed(() => (sessionsTotal.value > 0 ? Math.round((sessionsLeft.value / sessionsTotal.value) * 100) : 0))
+const onlyBono = computed(() => (activePackages.value.length === 1 ? activePackages.value[0]! : null))
+const bonoTitle = computed(() => onlyBono.value?.package_name ?? t('Your packages', 'Tus bonos'))
+const bonoSharedBy = computed(() => (onlyBono.value?.shared ? onlyBono.value.ownerName : undefined))
 
 // At the clinic's hour, not the phone's: a patient whose phone is set to
 // another zone saw a visit booked for 10:00 as 09:00.
@@ -243,18 +254,28 @@ function eur(cents: number) {
           </div>
         </NuxtLink>
 
-        <div class="grid grid-cols-2 gap-3" data-tour="money">
-          <NuxtLink to="/visits" class="rounded-card bg-surface p-4 shadow-card">
-            <p class="text-[13.5px] font-semibold text-ink-muted">{{ t('Sessions', 'Sesiones') }}</p>
-            <p v-if="moneyLoading" class="mt-2"><UiSkeleton class="h-8 w-10 rounded-ctlSm" /></p>
-            <p v-else class="qf-figure mt-1 text-[30px] text-ink-900">{{ sessionsLeft }}</p>
-            <p class="text-[13px] text-ink-muted">{{ t('left', 'te quedan') }}</p>
+        <div data-tour="money">
+          <div v-if="moneyLoading" class="rounded-card bg-surface p-4 shadow-card">
+            <UiSkeleton class="h-4 w-24 rounded-ctlSm" />
+            <UiSkeleton class="mt-2 h-8 w-32 rounded-ctlSm" />
+          </div>
+          <NuxtLink v-else-if="activePackages.length > 0" to="/visits" class="block rounded-card bg-surface p-4 shadow-card" data-cy="patient-home-bono">
+            <p class="truncate text-[13.5px] font-semibold text-ink-muted">{{ bonoTitle }}</p>
+            <p class="qf-figure mt-1 text-[30px] text-ink-900" data-cy="patient-home-bono-left">{{ sessionsLeft }}<span class="text-[16px] font-normal tracking-normal text-ink-muted"> {{ t('of', 'de') }} {{ sessionsTotal }} {{ sessionsTotal === 1 ? t('session', 'sesión') : t('sessions', 'sesiones') }}</span></p>
+            <p class="mt-1 text-[14px] text-ink-muted">
+              {{ sessionsLeft === 1 ? t('1 session left', 'Te queda 1 sesión') : t(`${sessionsLeft} sessions left`, `Te quedan ${sessionsLeft} sesiones`) }}
+            </p>
+            <div class="mt-3 h-2 overflow-hidden rounded-full bg-chip-bg"><div class="h-2 rounded-full" :class="sessionsLeft <= 2 ? 'bg-warning-accent' : 'bg-brand'" :style="{ width: `${sessionsPct}%` }" /></div>
+            <p v-if="bonoSharedBy" class="mt-2 text-[12.5px] text-ink-faint">{{ t(`Shared by ${bonoSharedBy}`, `Compartido por ${bonoSharedBy}`) }}</p>
           </NuxtLink>
-          <NuxtLink to="/visits" class="rounded-card bg-surface p-4 shadow-card">
+          <NuxtLink v-else-if="creditLedgerCents > 0" to="/billing" class="block rounded-card bg-surface p-4 shadow-card" data-cy="patient-home-credit">
             <p class="text-[13.5px] font-semibold text-ink-muted">{{ t('Credit', 'Saldo') }}</p>
-            <p v-if="moneyLoading" class="mt-2"><UiSkeleton class="h-8 w-16 rounded-ctlSm" /></p>
-            <p v-else class="qf-figure mt-1 text-[30px] text-ink-900">{{ eur(creditLedgerCents) }}</p>
+            <p class="qf-figure mt-1 text-[30px] text-ink-900">{{ eur(creditLedgerCents) }}</p>
             <p class="text-[13px] text-ink-muted">{{ t('in your favour', 'a tu favor') }}</p>
+          </NuxtLink>
+          <NuxtLink v-else to="/visits" class="block rounded-card bg-surface p-4 shadow-card" data-cy="patient-home-no-bono">
+            <p class="text-[13.5px] font-semibold text-ink-muted">{{ t('Your packages', 'Tus bonos') }}</p>
+            <p class="mt-1 text-[14px] text-ink-muted">{{ t('You have no active package.', 'No tienes ningún bono activo.') }}</p>
           </NuxtLink>
         </div>
       </div>

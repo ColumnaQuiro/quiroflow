@@ -589,6 +589,16 @@ function actionGroups(row: LedgerRow): ActionGroup[] {
     if (g.actions.length > 0) groups.push(g)
   }
 
+  // The visit a bono row is for. Its session is given back from there --
+  // cancelling or deleting the visit, or undoing a completed one -- which is
+  // where return_visit_bono_session and undo_visit already run; the ledger
+  // offered no way to do it before and does not grow a second one now. On a
+  // receipt it sits with the receipt's documents, before the delete.
+  const openVisit = (): ActionGroup => ({
+    key: 'visit',
+    actions: row.appointmentId ? [{ key: 'visit', label: t('Open visit', 'Abrir cita'), icon: 'calendar', to: `/calendar?appointment=${row.appointmentId}`, dataCy: 'ledger-open-visit' }] : [],
+  })
+
   if (row.paymentId) {
     const paymentId = row.paymentId
     push({
@@ -663,6 +673,7 @@ function actionGroups(row: LedgerRow): ActionGroup[] {
             },
       ],
     })
+    push(openVisit())
     push({
       key: 'money',
       actions: [
@@ -681,13 +692,7 @@ function actionGroups(row: LedgerRow): ActionGroup[] {
     })
   }
 
-  // The visit a bono row is for. Its session is given back from there --
-  // cancelling or deleting the visit, or undoing a completed one -- which is
-  // where return_visit_bono_session and undo_visit already run; the ledger
-  // offered no way to do it before and does not grow a second one now.
-  if (row.appointmentId) {
-    push({ key: 'visit', actions: [{ key: 'visit', label: t('Open visit', 'Abrir cita'), icon: 'calendar', to: `/calendar?appointment=${row.appointmentId}`, dataCy: 'ledger-open-visit' }] })
-  }
+  if (!row.invoiceId) push(openVisit())
 
   if (row.kind === 'credit' && props.spendableCreditCents > 0) {
     push({ key: 'credit', actions: [{ key: 'transfer', label: t('Transfer credit', 'Transferir crédito'), icon: 'transfer', run: openTransferCredit }] })

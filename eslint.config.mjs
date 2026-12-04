@@ -53,3 +53,19 @@ export default createConfigForNuxt({
       '@typescript-eslint/no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrors: 'none' }],
     },
   })
+  .append({
+    files: ['**/*.vue'],
+    rules: {
+      // A backdrop closed with @click.self also closes when a press inside
+      // the dialog is released over it (selecting an input's text past the
+      // panel's edge): the browser sends that click to the backdrop.
+      // v-backdrop-close (plugins/backdrop-close.ts) checks both ends.
+      'vue/no-restricted-syntax': [
+        'error',
+        {
+          selector: "VDirectiveKey[name.name='on'][argument.name='click'] > VIdentifier[name='self']",
+          message: 'Use v-backdrop-close="() => …" to close on a backdrop click: @click.self also fires when a press inside the dialog is released over the backdrop.',
+        },
+      ],
+    },
+  })

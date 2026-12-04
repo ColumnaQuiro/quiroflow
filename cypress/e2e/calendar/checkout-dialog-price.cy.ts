@@ -47,6 +47,12 @@ function seed(first: string, last: string): Cypress.Chainable<Seeded> {
   )
 }
 
+// formatEur puts a non-breaking space before the euro sign; cy.contains
+// normalises it, a plain 'contain' does not.
+function textOf($el: JQuery<HTMLElement>): string {
+  return $el.text().replace(/\s+/g, ' ')
+}
+
 function setPrice(price: string) {
   cy.get('[data-cy=checkout-details]', { timeout: 15000 }).click()
   cy.get('[data-cy=checkout-dialog-billing]').within(() => {
@@ -75,11 +81,11 @@ describe('Changing the price in the appointment popup', () => {
         // The receipt now carries it, the normal price struck through beside it.
         cy.get('[data-cy=checkout-dialog-billing]').within(() => {
           cy.get('[data-cy=appt-receipt-status]', { timeout: 15000 }).should('contain', 'Unpaid')
-          cy.contains('li', 'precio especial: Mayores').should('contain', '30,00 €').and('contain', '45,00 €')
+          cy.contains('li', 'precio especial: Mayores').should(($li) => expect(textOf($li)).to.contain('30,00 €').and.contain('45,00 €'))
         })
         cy.get('[data-cy=checkout-dialog-billing-back]').click()
         cy.contains('[data-cy=checkout-money]', 'Charge 30,00 €', { timeout: 15000 }).should('have.attr', 'aria-checked', 'true')
-        cy.get('[data-cy=checkout-dialog-primary]').should('contain', '30,00 €').click()
+        cy.contains('[data-cy=checkout-dialog-primary]', '30,00 €').click()
       })
       cy.get('[data-cy=checkout-dialog]', { timeout: 20000 }).should('not.exist')
 
@@ -103,7 +109,7 @@ describe('Changing the price in the appointment popup', () => {
         setPrice('0')
         cy.get('[data-cy=checkout-dialog-billing]').within(() => {
           cy.get('[data-cy=appt-receipt-status]', { timeout: 15000 }).should('contain', 'Paid')
-          cy.contains('li', 'precio especial: Mayores').should('contain', '0,00 €').and('contain', '45,00 €')
+          cy.contains('li', 'precio especial: Mayores').should(($li) => expect(textOf($li)).to.contain('0,00 €').and.contain('45,00 €'))
         })
         cy.get('[data-cy=checkout-dialog-billing-back]').click()
         cy.get('[data-cy=checkout-dialog-nothing-to-charge]', { timeout: 15000 }).should('contain', 'Charged.')

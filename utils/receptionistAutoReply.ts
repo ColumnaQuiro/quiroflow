@@ -76,6 +76,7 @@ export function autoReplyHeldBack(messages: ConversationMessage[], now: Date): '
   // A reminder the clinic's automation sent at 14:45 is not somebody at the
   // desk answering: it held back the reply to "Cambiar cita" at 14:50.
   if (messages.some((m) => byAPerson(m) && ms - new Date(m.createdAt).getTime() < PERSON_ACTIVE_MINUTES * 60_000)) return 'person'
+  if (answeringAPersonUntil(messages, now)) return 'person'
   if (outbound.filter((m) => m.sentByAi && ms - new Date(m.createdAt).getTime() < 24 * 3600_000).length >= MAX_AUTO_REPLIES_PER_DAY) return 'limit'
   return null
 }
@@ -86,12 +87,47 @@ export function autoReplyHeldBack(messages: ConversationMessage[], now: Date): '
  * no person has written. A reply held back for it is picked up again from
  * then (resumeHeldReplies), not left as a draft nobody looks at.
  */
-export function personActiveUntil(messages: ConversationMessage[]): Date | null {
+export function personActiveUntil(messages: ConversationMessage[], now: Date = new Date()): Date | null {
   const last = messages.filter(byAPerson).reduce<number | null>((max, m) => {
     const at = new Date(m.createdAt).getTime()
     return max === null || at > max ? at : max
   }, null)
-  return last === null ? null : new Date(last + PERSON_ACTIVE_MINUTES * 60_000)
+  if (last === null) return null
+  const active = last + PERSON_ACTIVE_MINUTES * 60_000
+  const answering = answeringAPersonUntil(messages, now)?.getTime() ?? 0
+  return new Date(Math.max(active, answering))
+}
+
+/** How old the clinic's message can be for their answer to still be an answer to it. */
+export const ANSWERING_A_PERSON_HOURS = 24
+/** How long a reply to a person's message is left to that person. */
+export const ANSWER_TO_A_PERSON_MINUTES = 120
+
+/**
+ * When their latest message answers one a person from the clinic wrote --
+ * the last thing the clinic sent before it, by a person, within a day --
+ * the time until which that answer is that person's to take; else null.
+ *
+ * The hour in autoReplyHeldBack is counted from the person's message: a
+ * patient who answered at 19:01 a colleague's question of 16:21 ("¿podemos
+ * cambiar tu cita a las 14:30?") got the receptionist instead, which asked
+ * her to confirm the hour all over again, until the colleague wrote "la
+ * asistente está formándose todavía" (3 Dec 2026). Counted from their
+ * answer, and only while it is fresh: once it has waited
+ * ANSWER_TO_A_PERSON_MINUTES the hold is over, so a reply picked up again
+ * is not held a second time.
+ */
+export function answeringAPersonUntil(messages: ConversationMessage[], now: Date): Date | null {
+  const inbound = messages.filter((m) => m.direction === 'inbound').map((m) => new Date(m.createdAt).getTime())
+  if (!inbound.length) return null
+  const latest = Math.max(...inbound)
+  const until = latest + ANSWER_TO_A_PERSON_MINUTES * 60_000
+  if (now.getTime() >= until) return null
+  const before = messages
+    .filter((m) => m.direction === 'outbound' && new Date(m.createdAt).getTime() < latest)
+    .sort((x, y) => new Date(y.createdAt).getTime() - new Date(x.createdAt).getTime())[0]
+  if (!before || !byAPerson(before)) return null
+  return latest - new Date(before.createdAt).getTime() < ANSWERING_A_PERSON_HOURS * 3600_000 ? new Date(until) : null
 }
 
 /**
@@ -318,4 +354,25 @@ export const UNSENT_DRAFT_MAX_AGE_HOURS = 20
 export function unsentDraftDue(createdAt: string, now: Date): boolean {
   const age = now.getTime() - Date.parse(createdAt)
   return age >= UNSENT_DRAFT_MINUTES * 60_000 && age < UNSENT_DRAFT_MAX_AGE_HOURS * 3600_000
+}
+
+const foldName = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z\s]/g, ' ').replace(/\s+/g, ' ').trim()
+
+/**
+ * Whether the patient record writing is somebody of the clinic's own team:
+ * the same login, or the same first name and surname as a team member.
+ *
+ * The owner of one clinic wrote "220€ bono" from her own patient record and
+ * the receptionist answered her with the clinic's price list, as a patient
+ * (3 Dec 2026). The rule in the prompt ("a message from someone at the
+ * clinic is not for you") cannot know who she is; this can.
+ */
+export function writesFromTheTeam(patient: { firstName: string | null; lastName: string | null; userId: string | null }, team: { fullName: string; userId: string | null }[]): boolean {
+  if (patient.userId && team.some((m) => m.userId === patient.userId)) return true
+  const name = foldName(`${patient.firstName ?? ''} ${patient.lastName ?? ''}`)
+  if (!name.includes(' ')) return false
+  return team.some((m) => {
+    const theirs = foldName(m.fullName)
+    return theirs === name || theirs.startsWith(`${name} `)
+  })
 }

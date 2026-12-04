@@ -10,7 +10,7 @@ import { FIXED_IN_CODE, fixStyle, styleNote, styleProblems, type StyleContext } 
 import { receptionistSystemBlocks, withTailBreakpoint, type ReceptionistPrompt } from '~/utils/receptionistPrompt'
 import { ADD_TO_WAITLIST, ASK_WHY_CANCELLED, BOOK_APPOINTMENT, CANCEL_APPOINTMENT, GIVE_VISIT_TO, OFFER_TIMES, RECORD_CANCELLATION_REASON, STOP_EARLIER_TIME_OFFERS, STOP_FOLLOW_UPS, WRITE_BACK_ON, type OfferDraft, type OfferHints } from '~/server/utils/receptionistBooking'
 import type { OfferedSlot, SlotLanguage } from '~/utils/receptionistConversion'
-import { confirmationInWords, confirmationIsPlain, offerInWords, slotClock, withOfferLead, wordsMatchOffer, type BookedDetails } from '~/utils/receptionistOffers'
+import { confirmationInWords, confirmationIsPlain, offerInWords, slotClock, withOfferLead, withoutRestartedParagraphs, wordsMatchOffer, type BookedDetails } from '~/utils/receptionistOffers'
 import { findTypeByName, typeForMove } from '~/utils/receptionistTypes'
 import { cleanReply, clockTimes, misstatedVisitNote, misstatedVisitTime, offeredTimeCount, tooManyTimesNote, unbookedClaim, unbookedClaimNote } from '~/utils/receptionistHistory'
 import { colleaguePromise, colleaguePromiseReason, handoverReasonSaysNothing, UNEXPLAINED_HANDOVER_REASON } from '~/utils/receptionistFollowThrough'
@@ -607,6 +607,11 @@ async function runOnce(
     const uses = message.content.filter((block): block is Anthropic.ToolUseBlock => block.type === 'tool_use')
     if (message.stop_reason !== 'tool_use' || uses.length === 0 || tools.length === 0) {
       let text = cleanReply(textOf(message.content))
+      const tidied = withoutRestartedParagraphs(text)
+      if (tidied !== text) {
+        text = tidied
+        checks.push('restarted_paragraph_dropped')
+      }
       // No words: what it did says what to send. The times it offered are
       // data, and so is the visit it booked -- the words are written from
       // them, at once, rather than asked for again or the person passed on

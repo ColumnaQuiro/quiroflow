@@ -320,6 +320,10 @@ export const INFORMAL_ADDRESS_LINE = 'In Spanish, always address them as tú: "t
 export const WAITLIST_SECTION = [
   '# The waiting list',
   'If none of the free times suit them because the days or hours they can come are already taken, offer to put them on the waiting list. If they agree, call add_to_waitlist with when they can come, then tell them the clinic will let them know if a time that suits them frees up. Never promise one.',
+  // Asked for the 14th or the 21st "sobre las 16h", it said neither had
+  // anything at 16:00 and offered only the list -- not 15:30 or 17:00 those
+  // same days, nor the nearest day that had 16:00 (3 Dec 2026).
+  'When the day or hour they asked for is taken, first look for the free times nearest to it -- the same days at another hour close to the one they asked, and the nearest other days at that hour -- with find_free_times if they are not in your list, and offer two of them. Offer the waiting list together with them, in the same reply, never instead of them. Only when nothing is free anywhere near say so and offer the list alone.',
   'Never offer it for a day or an hour the clinic does not see patients (see "When patients are seen" under "The clinic"): that time never frees up. Say the clinic does not see patients then, and ask whether another day, or early morning or late afternoon, could work.',
 ].join('\n')
 

@@ -1,6 +1,6 @@
 import { announceHandover, type ReceptionistTarget } from '~/server/utils/receptionistSend'
 import { receptionistHandlesNewLeads } from '~/server/utils/receptionist'
-import { autoReplyNow, clinicOpenAt, UNSENT_DRAFT_MINUTES, UNSENT_DRAFT_OUTCOMES } from '~/utils/receptionistAutoReply'
+import { autoReplyNow, campaignNeedsNoAnswer, clinicOpenAt, UNSENT_DRAFT_MINUTES, UNSENT_DRAFT_OUTCOMES } from '~/utils/receptionistAutoReply'
 import type { BusinessHours } from '~/utils/businessHours'
 
 // A reply the receptionist held back because somebody from the clinic was in
@@ -102,6 +102,29 @@ export async function resumeHeldReplies(supabase: any, opts: { url: string; secr
   return done
 }
 
+/**
+ * Whether everything they wrote since the clinic last wrote is courtesy that
+ * wants no answer ("Vale, gracias", a thanks, an emoji): campaignNeedsNoAnswer.
+ */
+async function onlyCourtesySinceClinic(supabase: any, accountId: string, leadId: string | null, patientId: string | null): Promise<boolean> {
+  const recent = (query: any) => query.eq('account_id', accountId).order('created_at', { ascending: false }).limit(10)
+  const reads: Promise<{ data: unknown[] | null }>[] = []
+  if (leadId) reads.push(recent(supabase.from('whatsapp_messages').select('direction, body_preview, created_at').eq('lead_id', leadId)))
+  if (patientId) {
+    reads.push(recent(supabase.from('whatsapp_messages').select('direction, body_preview, created_at').eq('patient_id', patientId)))
+    reads.push(recent(supabase.from('patient_app_messages').select('direction, body, created_at').eq('patient_id', patientId)))
+  }
+  const messages = (await Promise.all(reads))
+    .flatMap(({ data }) => (data ?? []) as { direction: string; body_preview?: string | null; body?: string | null; created_at: string }[])
+    .sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
+  const since: string[] = []
+  for (const m of messages) {
+    if (m.direction !== 'inbound') break
+    since.push(m.body_preview ?? m.body ?? '')
+  }
+  return campaignNeedsNoAnswer(since)
+}
+
 type HeldRow = { id: string; account_id: string; conversation_key: string; kind: 'lead' | 'patient'; outcome?: string; answers_through: string | null; created_at: string }
 
 async function resumeOne(
@@ -168,6 +191,13 @@ async function resumeOne(
   }
 
   const unsentDraft = (UNSENT_DRAFT_OUTCOMES as readonly string[]).includes(row.outcome ?? '')
+
+  // A draft nobody sent for "Vale, gracias" after a colleague's message is
+  // not a question waiting: it was answered by not answering. It made a
+  // "mensaje sin contestar" task all the same (3 Dec 2026).
+  if (unsentDraft && (await onlyCourtesySinceClinic(supabase, row.account_id, leadId, patientId))) {
+    return (await settle('dismissed')) ? 'dismissed' : null
+  }
 
   // Answering on its own now, and still switched on and paid for: answered
   // again from scratch, as if they had just written. Not a draft it chose

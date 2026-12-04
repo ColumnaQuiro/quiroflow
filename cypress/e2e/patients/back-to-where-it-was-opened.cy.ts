@@ -46,6 +46,12 @@ describe("The patient record's back arrow", () => {
       cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Vuelta', lastName: 'Lista' }).then((patient) => {
         cy.login(account.email, account.password)
         cy.visit('/patients')
+        // The search box is in the server-rendered HTML, so typing can start
+        // before Vue has hydrated it, and those first keystrokes are lost:
+        // CI saw '?q=uelta+lista' and '?q=elta+lista'. Type once it is live.
+        cy.get('#__nuxt').should(($root) => {
+          expect(($root[0] as any).__vue_app__?.$nuxt?.isHydrating, 'Nuxt hydrating').to.equal(false)
+        })
         cy.get('input[name=search][type=search]').type('vuelta lista')
         // The search reaches the address after its debounce; the only patient
         // here is listed before that, so wait for it rather than click first.

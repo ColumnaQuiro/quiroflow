@@ -261,7 +261,7 @@ function eur(cents: number) {
           </div>
           <NuxtLink v-else-if="activePackages.length > 0" to="/visits" class="block rounded-card bg-surface p-4 shadow-card" data-cy="patient-home-bono">
             <p class="truncate text-[13.5px] font-semibold text-ink-muted">{{ bonoTitle }}</p>
-            <p class="qf-figure mt-1 text-[30px] text-ink-900" data-cy="patient-home-bono-left">{{ sessionsLeft }}<span class="text-[16px] font-normal tracking-normal text-ink-muted"> {{ t('of', 'de') }} {{ sessionsTotal }} {{ sessionsTotal === 1 ? t('session', 'sesión') : t('sessions', 'sesiones') }}</span></p>
+            <p class="qf-figure mt-1 text-[30px] text-ink-900" data-cy="patient-home-bono-left">{{ sessionsLeft }}<span class="ml-1.5 text-[16px] font-normal tracking-normal text-ink-muted">{{ t('of', 'de') }} {{ sessionsTotal }} {{ sessionsTotal === 1 ? t('session', 'sesión') : t('sessions', 'sesiones') }}</span></p>
             <p class="mt-1 text-[14px] text-ink-muted">
               {{ sessionsLeft === 1 ? t('1 session left', 'Te queda 1 sesión') : t(`${sessionsLeft} sessions left`, `Te quedan ${sessionsLeft} sesiones`) }}
             </p>

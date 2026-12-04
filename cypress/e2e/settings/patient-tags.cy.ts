@@ -52,7 +52,7 @@ describe('Settings › Tags', () => {
         cy.task('db:patientTags', { patientId: two.id }).should('deep.equal', ['lumbar', 'cervical'])
         // In the audit trail, under the person who did it.
         cy.task<{ action: string; team_member_id: string | null; changes: Record<string, { from: unknown; to: unknown }> | null }[]>('db:auditLogFor', { entityId: two.id }).then((log) => {
-          const change = log.filter((r) => r.action === 'update' && r.changes?.tags).pop()
+          const change = log.filter((r) => r.action === 'updated' && r.changes?.tags).pop()
           expect(change, 'tag change audited').to.exist
           expect(change!.changes!.tags.to).to.deep.equal(['lumbar', 'cervical'])
           expect(change!.team_member_id, 'attributed to the person').to.be.a('string')

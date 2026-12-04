@@ -3,6 +3,7 @@ import { formatEur, formatTime } from '~/utils/billing'
 import type { BusinessHours, DayHoursRow } from '~/utils/businessHours'
 import { dateKeyFor, dayHoursOn, dayKeyFor, hasBusinessHoursConfigured, hoursKnownOn, outsideWorkingHours, practitionerHoursAt, practitionerWindowsForDay, practitionerWindowsOn, unionWorkingWindows, windowsForDay, withDayHours, withinWindows } from '~/utils/businessHours'
 import type { AppointmentTypeOverride } from '~/utils/appointmentOverrides'
+import { isBirthdayOn } from '~/utils/birthday'
 import { appointmentStage, isProcessedVisit, isUnprocessedVisit, matchesFilter, needsNextBookingFlag, pendingFormsFlag, STAGE_FILTERS, stageCounts, type AppointmentStage, type StageFilter } from '~/utils/appointmentStage'
 import { practitionerBadgeLabels, shortPatientName } from '~/utils/appointmentBlock'
 import { bonoForVisit, type VisitPayment } from '~/utils/visitPayment'
@@ -14,7 +15,7 @@ import { CALENDAR_RETURN_DAY_KEY, calendarDayFromQuery } from '~/utils/patientBa
 import { effectivePriceCents } from '~/utils/appointmentOverrides'
 import { orderTypes } from '~/utils/appointmentTypes'
 import { applyCalendarAvisos, CALENDAR_SIZE_SCALE, clickOpensPanel, defaultCalendarView, loadCalendarView, saveCalendarView } from '~/utils/calendarView'
-import { gridEndHour, gridLinearTops, gridOpenHourRange, gridMinuteAt, gridRowsPerHour, gridStackRows, gridStretchedTops, gridYAt, type HourTops } from '~/utils/calendarRows'
+import { gridBandMinutes, gridEndHour, gridLinearTops, gridOpenHourRange, gridMinuteAt, gridRowsPerHour, gridStackRows, gridStretchedTops, gridYAt, type HourTops } from '~/utils/calendarRows'
 import { onlineBookingBands, type PractitionerDay } from '~/utils/calendarBookingWindows'
 import type { OnlineBookingWindows } from '~/utils/bookingSlots'
 import type { MoveClash } from '~/utils/moveClash'
@@ -173,7 +174,7 @@ interface AppointmentRow {
   same_day_info_sent_at: string | null
   created_at: string
   /** pending_forms: the computed field (20261020065435_patient_pending_forms.sql). */
-  patients: { first_name: string; last_name: string | null; sticky_note: string | null; photo_storage_path?: string | null; pending_forms?: number; red_flags?: string | null; tags?: string[] } | null
+  patients: { first_name: string; last_name: string | null; sticky_note: string | null; photo_storage_path?: string | null; pending_forms?: number; red_flags?: string | null; tags?: string[]; date_of_birth?: string | null } | null
   appointment_types: { name: string; color: string; default_price_cents: number } | null
   team_members: { full_name: string; color: string } | null
   /**
@@ -902,7 +903,7 @@ async function loadRooms() {
 // row), so "has forms to complete" rides in this same read -- no request of
 // its own per range, none per block.
 const APPOINTMENT_SELECT =
-  'id, patient_id, room_id, practitioner_id, appointment_type_id, starts_at, ends_at, status, checked_in_at, flow_with_practitioner_at, flow_checkout_at, rescheduled, confirmation_status, confirmation_sent_at, reminder_sent_at, reminder_claimed_at, same_day_info_sent_at, created_at, deleted_at, note, source, patients(first_name, last_name, sticky_note, photo_storage_path, pending_forms, red_flags, tags), appointment_types(name, color, default_price_cents), team_members(full_name, color), class_session_id'
+  'id, patient_id, room_id, practitioner_id, appointment_type_id, starts_at, ends_at, status, checked_in_at, flow_with_practitioner_at, flow_checkout_at, rescheduled, confirmation_status, confirmation_sent_at, reminder_sent_at, reminder_claimed_at, same_day_info_sent_at, created_at, deleted_at, note, source, patients(first_name, last_name, sticky_note, photo_storage_path, pending_forms, red_flags, tags, date_of_birth), appointment_types(name, color, default_price_cents), team_members(full_name, color), class_session_id'
 
 // `keepClasses` is for the reload after a write to an appointment: the class
 // sessions themselves only change through the class panels, which reload the
@@ -1650,14 +1651,18 @@ function roomPractitionerLabel(roomId: string) {
 // otherwise grow and shrink under the pointer as the visit changes hour,
 // and the time under the pointer with them.
 let heldTops: HourTops | null = null
+// Stretched band by band at the clinic's slot lines (gridBandMinutes), not
+// hour by hour: every row then sits between its own slot's line and the next.
 function rowsTops(hourPx: number, rowPx: number, days: Date[]) {
   const keys = new Set(days.map(toDateKey))
-  const rows = new Array<number>(gridHours.value).fill(0)
+  const band = gridBandMinutes(SLOT_MIN.value)
+  const bands = (gridHours.value * 60) / band
+  const rows = new Array<number>(bands).fill(0)
   for (const [key, list] of columnRows.value) {
     if (!keys.has(key.split('|')[0])) continue
-    gridRowsPerHour(list.map((a) => minuteOfGrid(a.starts_at)), gridHours.value).forEach((n, h) => (rows[h] = Math.max(rows[h], n)))
+    gridRowsPerHour(list.map((a) => minuteOfGrid(a.starts_at)), bands, band).forEach((n, h) => (rows[h] = Math.max(rows[h], n)))
   }
-  return gridStretchedTops(hourPx, rows, rowPx)
+  return gridStretchedTops(hourPx, rows, rowPx, band)
 }
 const dayTops = computed<HourTops>(() => {
   if (dragState.value && heldTops && viewMode.value === 'day') return heldTops
@@ -1691,8 +1696,9 @@ function slotHeight(tops: HourTops, min: number) {
   return gridYAt(tops, min + SLOT_MIN.value) - gridYAt(tops, min)
 }
 
-const dayGridHeight = computed(() => dayTops.value[gridHours.value])
-const weekGridHeight = computed(() => weekTops.value[gridHours.value])
+// The last top is where the grid ends, whatever its bands.
+const dayGridHeight = computed(() => dayTops.value[dayTops.value.length - 1])
+const weekGridHeight = computed(() => weekTops.value[weekTops.value.length - 1])
 const hourMarks = computed(() => Array.from({ length: gridHours.value }, (_, i) => startHour.value + i))
 function hourLabel(h: number) {
   return `${pad(h)}:00`
@@ -1947,6 +1953,8 @@ function buildBlockView(appt: AppointmentRow): BlockView {
     tags: appt.patients?.tags ?? [],
     movedCount: 0,
     noNext: needsNextBookingFlag(stage, appt.starts_at, hasFutureAppointment(appt), now.value),
+    // Not on a visit that did not happen: nobody is there to wish it to.
+    birthday: !appt.deleted_at && stage !== 'cancelled' && stage !== 'noshow' && isBirthdayOn(appt.patients?.date_of_birth, toDateKey(new Date(appt.starts_at))),
     marker: visitMarkerById.value[appt.id] ?? null,
     practitioner: practitionerFilter.value === ALL_PRACTITIONERS ? practitionerBadgeFor(appt.practitioner_id, appt.team_members) : null,
   }, calendarView)
@@ -3972,7 +3980,8 @@ watch(showMonthStrip, (on) => {
 watch(() => calendarView.markPatientDays, (on) => {
   if (!on) stripPatient.value = null
 })
-const stripMarked = ref(new Set<string>())
+// Day key to the colour of the patient's first visit that day (its type's).
+const stripMarked = ref(new Map<string, string | null>())
 const stripMarkedState = ref<'ready' | 'loading' | 'failed'>('ready')
 let stripToken = 0
 // Asked fresh whenever the patient or the month changes: one small query per
@@ -3980,7 +3989,7 @@ let stripToken = 0
 watch([() => stripPatient.value?.id ?? null, stripMonth], async ([patientId, month]) => {
   const token = ++stripToken
   if (!patientId) {
-    stripMarked.value = new Set()
+    stripMarked.value = new Map()
     stripMarkedState.value = 'ready'
     return
   }
@@ -3989,21 +3998,29 @@ watch([() => stripPatient.value?.id ?? null, stripMonth], async ([patientId, mon
   const to = new Date(month.getFullYear(), month.getMonth() + 1, 1)
   const { data, error } = await supabase
     .from('appointments')
-    .select('starts_at')
+    .select('starts_at, appointment_types(color)')
     .eq('patient_id', patientId)
     .is('deleted_at', null)
     .not('status', 'in', '(cancelled,no_show)')
     .gte('starts_at', from.toISOString())
     .lt('starts_at', to.toISOString())
+    .order('starts_at')
   if (token !== stripToken) return
   // supabase-js answers a failure with { data: null, error }: saying "0
   // visits" then would be a wrong answer, not an empty one.
   if (error) {
-    stripMarked.value = new Set()
+    stripMarked.value = new Map()
     stripMarkedState.value = 'failed'
     return
   }
-  stripMarked.value = new Set((data ?? []).map((r) => toDateKey(new Date(r.starts_at))))
+  // In start order, so the first visit of a day sets its colour.
+  const marked = new Map<string, string | null>()
+  for (const r of (data ?? []) as { starts_at: string; appointment_types: { color: string | null } | { color: string | null }[] | null }[]) {
+    const day = toDateKey(new Date(r.starts_at))
+    const type = Array.isArray(r.appointment_types) ? r.appointment_types[0] : r.appointment_types
+    if (!marked.has(day)) marked.set(day, type?.color ?? null)
+  }
+  stripMarked.value = marked
   stripMarkedState.value = 'ready'
 })
 function isMarkedPatient(appt: AppointmentRow) {
@@ -4721,8 +4738,8 @@ function showNowLineOn(day: Date) {
                   <div v-for="band in bookingBandsFor(anchorDate)" :key="band.key" data-cy="online-booking-window" class="pointer-events-none absolute left-0 right-0 flex items-start pl-2.5 pr-2 pt-1 text-[11.5px] font-normal text-ink-500" :style="bookingBandStyle(band, ci === 0)">
                     <span v-if="ci === 0 && band.height >= 22" class="truncate">{{ band.label }} · {{ t('online', 'online') }}</span>
                   </div>
-                  <div v-for="m in slotMarks" :key="`slot-${m}`" class="pointer-events-none absolute left-0 right-0 border-t border-dashed border-line-divider" :style="{ top: `${gridYAt(dayTops, m)}px` }" />
-                  <div v-for="h in hourMarks" :key="h" class="pointer-events-none absolute left-0 right-0 border-t border-line" :style="{ top: `${gridYAt(dayTops, (h - startHour) * 60)}px` }" />
+                  <div v-for="m in slotMarks" :key="`slot-${m}`" class="pointer-events-none absolute left-0 right-0 border-t border-dashed border-line-divider" :style="{ top: `${gridYAt(dayTops, m)}px` }" :data-slot="slotLabel(m)" />
+                  <div v-for="h in hourMarks" :key="h" class="pointer-events-none absolute left-0 right-0 border-t border-line" :style="{ top: `${gridYAt(dayTops, (h - startHour) * 60)}px` }" :data-slot="hourLabel(h)" />
 
                   <!-- A range loading: placeholders where the visits go, and
                        nothing to click until it is known what is free. -->
@@ -4999,8 +5016,8 @@ function showNowLineOn(day: Date) {
                     <div v-for="band in bookingBandsFor(day)" :key="band.key" data-cy="online-booking-window" class="pointer-events-none absolute left-0 right-0 flex items-start pl-2 pr-1 pt-1 text-[11px] font-normal text-ink-500" :style="bookingBandStyle(band, ci === 0)">
                       <span v-if="ci === 0 && band.height >= 22" class="truncate">{{ band.label }}</span>
                     </div>
-                    <div v-for="m in slotMarks" :key="`slot-${m}`" class="pointer-events-none absolute left-0 right-0 border-t border-dashed border-line-divider" :style="{ top: `${gridYAt(weekTops, m)}px` }" />
-                    <div v-for="h in hourMarks" :key="h" class="pointer-events-none absolute left-0 right-0 border-t border-line" :style="{ top: `${gridYAt(weekTops, (h - startHour) * 60)}px` }" />
+                    <div v-for="m in slotMarks" :key="`slot-${m}`" class="pointer-events-none absolute left-0 right-0 border-t border-dashed border-line-divider" :style="{ top: `${gridYAt(weekTops, m)}px` }" :data-slot="slotLabel(m)" />
+                    <div v-for="h in hourMarks" :key="h" class="pointer-events-none absolute left-0 right-0 border-t border-line" :style="{ top: `${gridYAt(weekTops, (h - startHour) * 60)}px` }" :data-slot="hourLabel(h)" />
 
                     <template v-if="loading">
                       <UiSkeleton v-for="(b, j) in skeletonInColumn(col.id) ? skeletonBlocks(di + ci, weekTops, day) : []" :key="`sk-${j}`" class="absolute left-0.5 right-0.5 rounded-tile" :style="{ top: `${b.top}px`, height: `${b.height}px` }" />

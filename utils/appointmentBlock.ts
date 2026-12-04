@@ -32,6 +32,8 @@ import type { AppointmentStage } from './appointmentStage'
 //                       the moment to book the next visit went unflagged
 //                       in week view and on every 30-minute block. Week:
 //                       the bottom strip
+//   6¾ birthday         a cake beside the name, when the visit falls on
+//                       the patient's birthday; week: the bottom strip
 //   7 clinical note     day; an icon beside the name
 //   8 moved count       day, two-line blocks
 //
@@ -61,6 +63,8 @@ export interface LadderInput {
   noNext: boolean
   /** The patient has forms sent and not completed (pendingFormsFlag). */
   forms?: boolean
+  /** The visit falls on the patient's birthday. */
+  birthday?: boolean
   /** A care plan's re-exam visit. */
   marker?: boolean
   /** The practitioner badge's initials, when the block draws one (the
@@ -87,7 +91,7 @@ export interface LadderInput {
   bonoText?: string
   /** The person's order for the optional flags beside the name (the gear's
    *  "Avisos en la cita", utils/calendarView): where only one fits, the one
-   *  they put first gets the room. Unlisted flags keep ranks 6 then 6½. */
+   *  they put first gets the room. Unlisted flags keep ranks 6, 6½, 6¾. */
   flagOrder?: readonly string[]
 }
 
@@ -112,6 +116,7 @@ export interface Ladder {
   bono: boolean
   moved: boolean
   noNext: boolean
+  birthday: boolean
   marker: boolean
   /** Where the practitioner badge goes: before the name, or leading the
    *  detail line (two-line week blocks). Never dropped for room once asked
@@ -129,7 +134,7 @@ export interface Ladder {
   narrowName: string | null
   /** Tall enough that the detail row may wrap instead of dropping anything. */
   wrap: boolean
-  /** Week view: forms, "no next visit" and the money drawn as a strip of
+  /** Week view: forms, "no next visit", the birthday and the money drawn as a strip of
    *  colour along the bottom edge rather than icons beside the name. */
   strip: boolean
 }
@@ -183,6 +188,8 @@ const MARKER_PX = 14
 const MOVED_PX = 26
 // The "no next visit" chip: a 14px square.
 const NO_NEXT_PX = 16
+// The birthday chip: the same 14px square, a cake.
+const BIRTHDAY_PX = 16
 const GAP_PX = 6
 // A circle for one letter (14px in week view, 18px in day), a pill a letter
 // wider for two. 16 splits the difference; the template cuts the rest.
@@ -255,12 +262,13 @@ export function blockLadder(input: LadderInput): Ladder {
       bono: false,
       moved: false,
       noNext: input.noNext,
+      birthday: !!input.birthday,
       marker: false,
       badge,
       wrap: false,
       narrow,
       narrowName: null,
-      strip: !!input.forms || input.noNext || input.owes,
+      strip: !!input.forms || input.noNext || !!input.birthday || input.owes,
     }
   }
 
@@ -283,13 +291,15 @@ export function blockLadder(input: LadderInput): Ladder {
   if (compact && input.owes) line1 -= owesPx + GAP_PX
   const marker = !!input.marker
   if (marker) line1 -= MARKER_PX + GAP_PX
-  // Forms and "no next visit" in the person's order (6 and 6½ by default):
-  // the one they put first takes the room when only one fits.
+  // Forms, "no next visit" and the birthday in the person's order (6, 6½
+  // and 6¾ by default): the one they put first takes the room when only one fits.
   let forms = false
   let noNext = false
-  const optional: { key: 'forms' | 'noNext'; want: boolean; px: number }[] = [
+  let birthday = false
+  const optional: { key: 'forms' | 'noNext' | 'birthday'; want: boolean; px: number }[] = [
     { key: 'forms', want: !!input.forms, px: FORMS_PX },
     { key: 'noNext', want: input.noNext, px: NO_NEXT_PX },
+    { key: 'birthday', want: !!input.birthday, px: BIRTHDAY_PX },
   ]
   const rank = (k: string) => {
     const i = input.flagOrder?.indexOf(k) ?? -1
@@ -300,12 +310,13 @@ export function blockLadder(input: LadderInput): Ladder {
     if (!f.want || line1 < f.px + GAP_PX) continue
     line1 -= f.px + GAP_PX
     if (f.key === 'forms') forms = true
-    else noNext = true
+    else if (f.key === 'noNext') noNext = true
+    else birthday = true
   }
   const note = input.note && line1 >= NOTE_PX + GAP_PX
 
   if (compact) {
-    return { compact, shortName: false, fullerName: null, nameLines: null, tight: false, pill, owes: input.owes ? 'inline' : 'none', meta: 'none', forms, note, bono: false, moved: false, noNext, marker, badge: input.badgeText ? 'name' : 'none', wrap: false, narrow: false, narrowName: null, strip: false }
+    return { compact, shortName: false, fullerName: null, nameLines: null, tight: false, pill, owes: input.owes ? 'inline' : 'none', meta: 'none', forms, note, bono: false, moved: false, noNext, birthday, marker, badge: input.badgeText ? 'name' : 'none', wrap: false, narrow: false, narrowName: null, strip: false }
   }
 
   const wrap = input.height >= WRAP_FROM_PX
@@ -334,7 +345,7 @@ export function blockLadder(input: LadderInput): Ladder {
   const bono = take(input.bono, textPx(input.bonoText ?? '00/00', 26))
   const moved = take(input.moved > 0, MOVED_PX)
 
-  return { compact, shortName: false, fullerName: null, nameLines: null, tight: false, pill, owes: input.owes ? 'meta' : 'none', meta, forms, note, bono, moved, noNext, marker, badge: input.badgeText ? 'name' : 'none', wrap, narrow: false, narrowName: null, strip: false }
+  return { compact, shortName: false, fullerName: null, nameLines: null, tight: false, pill, owes: input.owes ? 'meta' : 'none', meta, forms, note, bono, moved, noNext, birthday, marker, badge: input.badgeText ? 'name' : 'none', wrap, narrow: false, narrowName: null, strip: false }
 }
 
 // "de la Fuente Ruiz" starts with a surname of three words, not one.

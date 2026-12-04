@@ -17,7 +17,7 @@
 // The block, the gear's preview and the legend all draw these, on web and in
 // the app (mobile/ imports this directory), so a key never describes a
 // slightly different shape from the one on the grid.
-export type AlertChipKind = 'owes' | 'bono' | 'bonoEnding' | 'redFlag' | 'forms' | 'noNext'
+export type AlertChipKind = 'owes' | 'bono' | 'bonoEnding' | 'redFlag' | 'forms' | 'noNext' | 'birthday'
 
 const props = withDefaults(
   defineProps<{
@@ -44,6 +44,9 @@ const GLYPH: Record<AlertChipKind, string | null> = {
     'M6 4.5h2.5v2h7v-2H18a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 20V6A1.5 1.5 0 0 1 6 4.5zM9 2.5h6V6H9zM8 11h8v2.2H8zM8 15.5h5.5v2.2H8z',
   noNext:
     'M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM7 1.5h2.2V4H7zM14.8 1.5H17V4h-2.2zM10.9 9h2.2v3.4h3.4v2.2h-3.4V18h-2.2v-3.4H7.5v-2.2h3.4z',
+  // A cake with one candle: the flame, the candle, the iced top tier and the base.
+  birthday:
+    'M12 1.5c1.3 1.5 1.9 2.5 1.9 3.3a1.9 1.9 0 0 1-3.8 0c0-.8.6-1.8 1.9-3.3zM10.9 7.6h2.2v3.4h-2.2zM5 11.5h14a1.5 1.5 0 0 1 1.5 1.5v2.6h-17V13A1.5 1.5 0 0 1 5 11.5zM3.5 17.2h17v4.3h-17z',
 }
 
 const TONE: Record<AlertChipKind, string> = {
@@ -53,6 +56,7 @@ const TONE: Record<AlertChipKind, string> = {
   bono: 'bg-brand-tint text-brand-text ring-1 ring-inset ring-brand-tintBorder',
   forms: 'bg-warning-bg text-warning-text ring-1 ring-inset ring-warning-accent/40',
   noNext: 'bg-surface text-ink-700 ring-1 ring-inset ring-line-control',
+  birthday: 'bg-info-bg text-info-text ring-1 ring-inset ring-info-accent/40',
 }
 
 const glyph = computed(() => GLYPH[props.kind])

@@ -2944,6 +2944,8 @@
   "Biometrics": "Biometria",
   "Bird dog": "Bird dog",
   "Birthday": "Aniversário",
+  "Birthday today": "Aniversário hoje",
+  "The patient’s birthday falls on the visit": "A consulta calha no aniversário do paciente",
   "Birthday (active patient)": "Aniversário (paciente ativo)",
   "Birthday (lapsed patient)": "Aniversário (paciente inativo)",
   "Birthday messages are usually marketing.": "As mensagens de aniversário costumam ser comerciais.",

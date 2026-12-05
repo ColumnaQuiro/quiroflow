@@ -302,7 +302,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
 
       <div v-if="(!loading && methodsToday.length > 1) || methodFilter" class="mt-4 flex flex-wrap items-center gap-2">
         <span id="method-filter-label" class="text-[12.5px] font-normal text-ink-muted2">{{ t('Method', 'Método') }}</span>
-        <div role="radiogroup" aria-labelledby="method-filter-label" class="inline-flex flex-wrap gap-0.5 rounded-[9px] bg-chip-bg p-[3px]">
+        <div role="radiogroup" aria-labelledby="method-filter-label" class="inline-flex flex-wrap gap-0.5 rounded-ctl bg-chip-bg p-[3px]">
           <button
             v-for="m in ['', ...methodsToday]"
             :key="m || 'all'"

@@ -129,7 +129,7 @@ const STAGES = computed(() => [
                 </p>
               </div>
               <ol class="grid grid-cols-2 gap-1.5 px-[18px] pb-[18px] sm:grid-cols-3 lg:grid-cols-6" data-cy="lead-stages">
-                <li v-for="s in STAGES" :key="s.key" :data-stage="s.key" class="flex min-h-[120px] flex-col gap-1.5 rounded-[10px] border p-3" :class="s.auto ? 'border-brand-tintBorder bg-brand-tint' : 'border-line-row bg-surface-subtle'">
+                <li v-for="s in STAGES" :key="s.key" :data-stage="s.key" class="flex min-h-[120px] flex-col gap-1.5 rounded-ctl border p-3" :class="s.auto ? 'border-brand-tintBorder bg-brand-tint' : 'border-line-row bg-surface-subtle'">
                   <strong class="text-[13.5px] text-ink-900">{{ s.name }}</strong>
                   <span class="inline-flex h-5 items-center self-start rounded-pill px-2 text-[11px] font-semibold" :class="s.auto ? 'bg-surface text-brand-text' : 'bg-chip-bg text-ink-500'">{{ s.auto ? t('Automatic', 'Automático') : t('By hand', 'A mano') }}</span>
                   <span class="text-[12px] leading-snug text-ink-500">{{ s.when }}</span>

@@ -910,7 +910,7 @@ async function addPaymentMethod() {
                become a strip above it rather than disappearing. -->
           <SubscriptionCard>
             <div class="flex flex-wrap items-center gap-3">
-              <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] border border-brand-tintBorder bg-brand-tint">
+              <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl border border-brand-tintBorder bg-brand-tint">
                 <svg viewBox="0 0 18 18" fill="none" aria-hidden="true" class="h-4 w-4 text-brand-text">
                   <rect x="2.6" y="3.8" width="12.8" height="11" rx="2.2" stroke="currentColor" stroke-width="1.4" />
                   <path d="M2.6 7.2H15.4" stroke="currentColor" stroke-width="1.4" />

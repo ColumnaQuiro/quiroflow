@@ -82,7 +82,7 @@ const t = useT()
           <div class="max-w-[85%] self-start rounded-[11px] rounded-bl-[3px] border border-line-control bg-surface px-3 py-2 text-[12.5px] leading-[1.5] text-ink-700">
             {{ t('Yes please!', '¡Sí, porfa!') }}
           </div>
-          <div class="flex items-center gap-2 rounded-[9px] border border-success-border bg-success-bg px-[11px] py-2">
+          <div class="flex items-center gap-2 rounded-ctl border border-success-border bg-success-bg px-[11px] py-2">
             <svg viewBox="0 0 12 12" fill="none" class="h-3.5 w-3.5 shrink-0 text-success-text">
               <path d="M2.4 6.3L4.8 8.7L9.6 3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
             </svg>

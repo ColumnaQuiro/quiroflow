@@ -444,7 +444,7 @@ onBeforeUnmount(() => panelObserver?.disconnect())
               :class="sourceKey === s.key ? 'border-brand ring-1 ring-brand' : 'border-line hover:border-line-controlHover'"
               @click="selectSource(s.key)"
             >
-              <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-[9px] text-[14px] font-semibold" :class="s.key !== 'other' ? 'bg-brand-tint text-brand-text' : 'bg-surface-subtle text-ink-muted'" aria-hidden="true">
+              <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-ctl text-[14px] font-semibold" :class="s.key !== 'other' ? 'bg-brand-tint text-brand-text' : 'bg-surface-subtle text-ink-muted'" aria-hidden="true">
                 <template v-if="s.key === 'practicehub'">PH</template>
                 <template v-else-if="s.key === 'quirocitas'">QC</template>
                 <template v-else-if="s.key === 'quirohiro'">QH</template>

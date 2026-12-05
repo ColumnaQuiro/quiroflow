@@ -454,7 +454,7 @@ const facts = computed(() => {
                     { value: 'live', cy: 'verifactu-mode-live', title: t('Live from a date', 'En producción desde una fecha'), text: t('Test until that day, then the real service. From midnight (Madrid) that day, the first factura starts the real chain.', 'Pruebas hasta ese día y después el servicio real. Desde la medianoche (Madrid) de ese día, la primera factura inicia la cadena real.') },
                   ]"
                   :key="opt.value"
-                  class="flex cursor-pointer flex-col gap-1.5 rounded-[10px] border p-3.5"
+                  class="flex cursor-pointer flex-col gap-1.5 rounded-ctl border p-3.5"
                   :class="[mode === opt.value ? 'border-[1.5px] border-brand bg-brand-tint' : 'border-line hover:bg-surface-subtle', settings.locked && opt.value !== 'live' ? 'pointer-events-none opacity-50' : '']"
                 >
                   <span class="flex items-center gap-2">
@@ -506,7 +506,7 @@ const facts = computed(() => {
                     { value: 'colaboracion_social', cy: 'verifactu-sender-colaboracion', title: t('QuiroFlow sends for you, with a signed document', 'QuiroFlow envía por ti, con un documento firmado'), text: t('You sign a representation document for QuiroFlow as a colaborador social of the AEAT, and upload it here. No certificate to upload or renew.', 'Firmas un documento de representación a favor de QuiroFlow como colaborador social de la AEAT y lo subes aquí. Sin certificado que subir ni renovar.') },
                   ]"
                   :key="opt.value"
-                  class="flex cursor-pointer gap-3 rounded-[10px] border p-3.5"
+                  class="flex cursor-pointer gap-3 rounded-ctl border p-3.5"
                   :class="sender === opt.value ? 'border-[1.5px] border-brand bg-brand-tint' : 'border-line hover:bg-surface-subtle'"
                 >
                   <input v-model="sender" type="radio" :value="opt.value" :data-cy="opt.cy" class="mt-0.5 h-4 w-4 shrink-0 accent-brand" />

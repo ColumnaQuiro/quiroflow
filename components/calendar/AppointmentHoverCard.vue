@@ -118,7 +118,7 @@ const lineClass = computed(() => {
 </script>
 
 <template>
-  <div role="tooltip" data-cy="appt-hover" class="hovercard-pop flex max-h-[calc(100vh-16px)] w-[296px] flex-col overflow-y-auto overflow-x-hidden overscroll-contain rounded-[12px] border border-line-control bg-surface shadow-popover">
+  <div role="tooltip" data-cy="appt-hover" class="hovercard-pop flex max-h-[calc(100vh-16px)] w-[296px] flex-col overflow-y-auto overflow-x-hidden overscroll-contain rounded-card border border-line-control bg-surface shadow-popover">
     <div class="flex items-center gap-2.5 px-3.5 pb-3 pt-3.5">
       <PatientsAvatar
         :first-name="appointment.patients?.first_name"
@@ -211,7 +211,7 @@ const lineClass = computed(() => {
       </div>
     </div>
 
-    <div v-if="appointmentNote || patientNote" class="mx-2.5 mb-2.5 mt-1 flex flex-col gap-2 rounded-[9px] border border-warning-border bg-warning-bg px-3 py-2.5 text-[12.5px] leading-[1.45] text-ink-700" data-cy="appt-hover-notes">
+    <div v-if="appointmentNote || patientNote" class="mx-2.5 mb-2.5 mt-1 flex flex-col gap-2 rounded-ctl border border-warning-border bg-warning-bg px-3 py-2.5 text-[12.5px] leading-[1.45] text-ink-700" data-cy="appt-hover-notes">
       <div v-if="appointmentNote" data-cy="appt-hover-appt-note">
         <div class="mb-0.5 text-[11px] font-semibold uppercase text-warning-text">{{ t('Appointment note', 'Nota de la cita') }}</div>
         <p class="whitespace-pre-line break-words">{{ appointmentNote }}</p>

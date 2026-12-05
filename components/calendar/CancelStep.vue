@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { formatEur, formatTime } from '~/utils/billing'
-import { offerExpiresAt, waitlistEntryMatches } from '~/utils/waitlistOffer'
+import { offerExpiresAt, waitlistEntryMatches, waitlistTimeLabel } from '~/utils/waitlistOffer'
 import { prepaidVisitMoney } from '~/utils/prepaidVisit'
 
 // Cancelling a visit, as a step inside the appointment panel rather than a
@@ -63,6 +63,8 @@ interface WaitingEntry {
   created_at: string
   appointment_type_id: string | null
   practitioner_id: string | null
+  /** When they can come, if they said: "a las 11:00", "11:00–13:00". */
+  time: string | null
   patients: { first_name: string; last_name: string | null } | null
   appointment_types: { name: string } | null
   team_members: { full_name: string } | null
@@ -74,6 +76,8 @@ interface WaitingRow {
   practitioner_id: string | null
   appointment_type_name: string | null
   practitioner_name: string | null
+  preferred_time_from: string | null
+  preferred_time_to: string | null
 }
 const matches = ref<WaitingEntry[]>([])
 
@@ -98,7 +102,7 @@ const busy = ref(false)
 const error = ref('')
 
 onMounted(async () => {
-  const [{ data: account }, cardRes, { data: waiting }, prepaidRes, sessionRes] = await Promise.all([
+  const [{ data: account }, cardRes, { data: waiting }, prepaidRes, sessionRes, { data: clinic }] = await Promise.all([
     supabase.from('accounts').select('cancellation_fee_cents, waitlist_offer_mode').eq('id', store.accountId!).maybeSingle(),
     // Which card, if any. Only shown to staff who may see it (billing_config);
     // anyone else simply gets no card option.
@@ -110,6 +114,8 @@ onMounted(async () => {
     supabase.rpc('waitlist_waiting_in_clinic', { p_clinic_id: store.currentClinicId! }),
     can('billing_access') ? prepaidVisitMoney(supabase, props.appointment.id) : Promise.resolve({ cents: 0, stripeCents: 0 }),
     supabase.from('package_sessions').select('package_purchases(package_name)').eq('appointment_id', props.appointment.id).maybeSingle(),
+    // The hours an entry names are read on the clinic's clock, as the server reads them.
+    supabase.from('clinics').select('timezone').eq('id', store.currentClinicId!).maybeSingle(),
   ])
   const session = sessionRes.data as unknown as { package_purchases: { package_name: string } | null } | null
   bonoSession.value = session ? { packageName: session.package_purchases?.package_name ?? t('the bono', 'el bono') } : null
@@ -120,7 +126,13 @@ onMounted(async () => {
   card.value = cardRes?.card ?? null
   // The same rule, in the same order, as offerNextWaitlistEntry -- so the
   // person named here is the person the server will offer it to.
-  const slot = { appointmentTypeId: props.appointment.appointment_type_id, practitionerId: props.appointment.practitioner_id }
+  const slot = {
+    appointmentTypeId: props.appointment.appointment_type_id,
+    practitionerId: props.appointment.practitioner_id,
+    startsAt: props.appointment.starts_at,
+    endsAt: props.appointment.ends_at,
+    timeZone: (clinic as { timezone: string | null } | null)?.timezone ?? null,
+  }
   const fitting = ((waiting as WaitingRow[] | null) ?? []).filter((w) => waitlistEntryMatches(w, slot))
   // Names only for the patients this person may see; anyone else is shown
   // as "someone on the waitlist".
@@ -134,6 +146,7 @@ onMounted(async () => {
     created_at: w.created_at,
     appointment_type_id: w.appointment_type_id,
     practitioner_id: w.practitioner_id,
+    time: waitlistTimeLabel(w, t),
     patients: nameById.get(w.id) ?? null,
     appointment_types: w.appointment_type_name ? { name: w.appointment_type_name } : null,
     team_members: w.practitioner_name ? { full_name: w.practitioner_name } : null,
@@ -383,7 +396,7 @@ async function confirmCancel() {
               <div class="flex min-w-0 flex-1 flex-col">
                 <span class="truncate text-[13.5px] font-normal text-ink-900">{{ waitingName(w.patients) }}</span>
                 <span class="truncate text-[12px] text-ink-muted">
-                  {{ w.appointment_types?.name ?? t('Any type', 'Cualquier tipo') }} · {{ w.team_members?.full_name ?? t('any practitioner', 'cualquier profesional') }} · {{ t(`waiting since ${formatWeekdayDate(w.created_at)}`, `espera desde ${formatWeekdayDate(w.created_at)}`) }}
+                  {{ w.appointment_types?.name ?? t('Any type', 'Cualquier tipo') }} · {{ w.team_members?.full_name ?? t('any practitioner', 'cualquier profesional') }}<template v-if="w.time"> · {{ w.time }}</template> · {{ t(`waiting since ${formatWeekdayDate(w.created_at)}`, `espera desde ${formatWeekdayDate(w.created_at)}`) }}
                 </span>
               </div>
               <span v-if="i === 0" class="shrink-0 rounded-full bg-brand-tint px-2 py-0.5 text-[11.5px] font-normal text-brand-text">{{ t('first', 'la primera') }}</span>

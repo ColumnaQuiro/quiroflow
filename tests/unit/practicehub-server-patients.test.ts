@@ -311,6 +311,18 @@ describe('the Flags panel', () => {
     expect(patient).toMatchObject({ chief_complaint: 'Cervicalgia', diagnosis: null, goals: null, red_flags: 'Osteoporosis', yellow_flags: 'Miedo al movimiento', notes: 'Prefiere por la tarde' })
   })
 
+  // PracticeHub 2.0 sends each flag as plain text, its line breaks as "\n":
+  // a complaint is typically a "- " list with blank lines between sections
+  // (no HTML and no "\r" at any clinic synced by 5 Dec 2026). The lines are
+  // the practitioner's formatting, so they arrive here untouched and the
+  // screens show them with whitespace-pre-line.
+  it('keep the lines and bullets they were written with', () => {
+    const complaint = '- Dolor lumbar desde hace 2 años\n- Peor al estar sentado\n\nAntecedentes:\n- Hernia L5-S1'
+    const patient = practiceHubPatientsDiff(rowsFor({ complaint, red_flags: 'Anticoagulado\nMarcapasos' }), [], diffOptions()).toImport[0].patient
+    expect(patient.chief_complaint).toBe(complaint)
+    expect(patient.red_flags).toBe('Anticoagulado\nMarcapasos')
+  })
+
   it('only fill a blank field on a patient here', () => {
     const [u] = practiceHubPatientsDiff(rowsFor({ complaint: 'Cervicalgia', red_flags: 'Osteoporosis' }), [existingPatient({ red_flags: 'Marcapasos' })], diffOptions()).toUpdate
     expect(u.updates).toEqual({ chief_complaint: 'Cervicalgia' })

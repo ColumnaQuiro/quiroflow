@@ -12336,6 +12336,17 @@
   "Monthly plan: no bono type": "Plano mensal: sem tipo de pack",
   "Not sold in the last year: no bono type": "Sem vendas no último ano: sem tipo de pack",
   "New bono types": "Tipos de pack novos",
-  "Bonos linked to their type": "Packs ligados ao seu tipo"
+  "Bonos linked to their type": "Packs ligados ao seu tipo",
+  "Any time": "Qualquer hora",
+  "At a time": "A uma hora",
+  "Between…": "Entre…",
+  "When they can come": "Quando pode vir",
+  "Only a slot starting exactly at this time is offered to them.": "Só lhe é oferecida uma vaga que comece exatamente a essa hora.",
+  "The whole visit has to fit: it starts at or after the first time and is over by the second.": "A consulta inteira tem de caber: começa a partir da primeira hora e termina, o mais tardar, à segunda.",
+  "The first time has to be before the second.": "A primeira hora tem de ser anterior à segunda.",
+  "Choose the time.": "Escolha a hora.",
+  "Not changed: they have just been offered a slot.": "Não alterado: acabou de lhe ser oferecida uma vaga.",
+  "Change what they want and when they can come": "Alterar o que pretende e quando pode vir",
+  "Change waitlist entry": "Alterar na lista de espera"
  }
 }

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { sanitizeSearchToken, searchNameFilter } from '~/utils/searchText'
 import { orderTypes } from '~/utils/appointmentTypes'
+import { waitlistTimeFromForm, waitlistTimeHHMM, waitlistTimeLabel, waitlistTimeMode, type WaitlistTimeMode } from '~/utils/waitlistOffer'
 
 interface PatientOption { id: string; first_name: string; last_name: string | null }
 interface AppointmentTypeOption { id: string; name: string; sort_order: number | null }
@@ -13,6 +14,11 @@ interface WaitlistRow {
   source?: string | null
   /** When they can come, in words. */
   notes?: string | null
+  appointment_type_id: string | null
+  practitioner_id: string | null
+  /** The hours they can come, on the clinic's clock (null = any time): a freed slot outside them is not offered to them. */
+  preferred_time_from: string | null
+  preferred_time_to: string | null
   offer_expires_at: string | null
   offered_starts_at: string | null
   patients: { id: string; first_name: string; last_name: string | null } | null
@@ -57,7 +63,7 @@ async function load() {
     // (appointment_type_id, offered_appointment_type_id), and the bare embed
     // is refused as ambiguous (PGRST201) -- the WHOLE select, so this page
     // read nothing and said "No one on the waitlist" whatever was on it.
-    .select('id, status, source, notes, created_at, offer_expires_at, offered_starts_at, patients(id, first_name, last_name), appointment_types:appointment_type_id(name), team_members:practitioner_id(full_name)')
+    .select('id, status, source, notes, created_at, offer_expires_at, offered_starts_at, appointment_type_id, practitioner_id, preferred_time_from, preferred_time_to, patients(id, first_name, last_name), appointment_types:appointment_type_id(name), team_members:practitioner_id(full_name)')
     .order('created_at', { ascending: true })
   if (showOnlyActive.value) query = query.in('status', ['waiting', 'offered'])
   const { data, error } = await query
@@ -71,8 +77,10 @@ async function load() {
 onMounted(load)
 watch(showOnlyActive, load)
 
-// -- Add to waitlist --------------------------------------------------
+// -- Add to waitlist, or change a waiting entry ---------------------------
 const addOpen = ref(false)
+// The entry being changed; null when adding someone.
+const editing = ref<WaitlistRow | null>(null)
 const patientQuery = ref('')
 const patientResults = ref<PatientOption[]>([])
 const selectedPatient = ref<PatientOption | null>(null)
@@ -80,6 +88,9 @@ const appointmentTypes = ref<AppointmentTypeOption[]>([])
 const teamMembers = ref<TeamMemberOption[]>([])
 const appointmentTypeId = ref('')
 const practitionerId = ref('')
+const timeMode = ref<WaitlistTimeMode>('any')
+const timeFrom = ref('')
+const timeTo = ref('')
 const saving = ref(false)
 const error = ref('')
 
@@ -119,10 +130,28 @@ async function changePatient() {
 }
 function openAdd() {
   addOpen.value = true
+  editing.value = null
   selectedPatient.value = null
   patientQuery.value = ''
   appointmentTypeId.value = ''
   practitionerId.value = ''
+  timeMode.value = 'any'
+  timeFrom.value = ''
+  timeTo.value = ''
+  error.value = ''
+}
+// The same panel, filled in: what they want and when they can come -- e.g. an
+// entry the AI receptionist added with "de 11 a 1" only in its notes.
+function openEdit(row: WaitlistRow) {
+  addOpen.value = true
+  editing.value = row
+  selectedPatient.value = row.patients ? { id: row.patients.id, first_name: row.patients.first_name, last_name: row.patients.last_name } : null
+  patientQuery.value = ''
+  appointmentTypeId.value = row.appointment_type_id ?? ''
+  practitionerId.value = row.practitioner_id ?? ''
+  timeMode.value = waitlistTimeMode(row)
+  timeFrom.value = waitlistTimeHHMM(row.preferred_time_from)
+  timeTo.value = waitlistTimeHHMM(row.preferred_time_to)
   error.value = ''
 }
 async function addToWaitlist() {
@@ -134,21 +163,48 @@ async function addToWaitlist() {
     error.value = t('No clinic selected.', 'No hay ninguna clínica seleccionada.')
     return
   }
-  saving.value = true
-  const { error: insertError } = await supabase.from('waitlist_entries').insert({
-    account_id: store.accountId!,
-    clinic_id: store.currentClinicId,
-    patient_id: selectedPatient.value.id,
-    appointment_type_id: appointmentTypeId.value || null,
-    practitioner_id: practitionerId.value || null,
-    created_by: store.teamMember?.id ?? null,
-  })
-  saving.value = false
-  if (insertError) {
-    error.value = insertError.message
+  const hours = waitlistTimeFromForm(timeMode.value, timeFrom.value, timeTo.value)
+  if ('error' in hours) {
+    error.value = hours.error === 'order'
+      ? t('The first time has to be before the second.', 'La primera hora tiene que ser anterior a la segunda.')
+      : t('Choose the time.', 'Elige la hora.')
     return
   }
+  saving.value = true
+  const wants = {
+    appointment_type_id: appointmentTypeId.value || null,
+    practitioner_id: practitionerId.value || null,
+    ...hours,
+  }
+  if (editing.value) {
+    // Only while still waiting, as removing: an entry offered a slot since the
+    // list loaded keeps the offer it was made.
+    const { data, error: updateError } = await supabase.from('waitlist_entries').update(wants).eq('id', editing.value.id).eq('status', 'waiting').select('id')
+    saving.value = false
+    if (updateError) {
+      error.value = updateError.message
+      return
+    }
+    if (!data?.length) {
+      error.value = t('Not changed: they have just been offered a slot.', 'No se ha cambiado: se le acaba de ofrecer un hueco.')
+      return
+    }
+  } else {
+    const { error: insertError } = await supabase.from('waitlist_entries').insert({
+      account_id: store.accountId!,
+      clinic_id: store.currentClinicId,
+      patient_id: selectedPatient.value.id,
+      ...wants,
+      created_by: store.teamMember?.id ?? null,
+    })
+    saving.value = false
+    if (insertError) {
+      error.value = insertError.message
+      return
+    }
+  }
   addOpen.value = false
+  editing.value = null
   await load()
 }
 
@@ -269,7 +325,8 @@ const INSET_EMPTY = '!py-0 [&>div]:max-w-none [&>div]:gap-3 [&>div]:border-0 [&>
               </td>
               <td class="px-3 py-2 text-ink-muted2">
                 {{ row.appointment_types?.name ?? t('Any type', 'Cualquier tipo') }} ·
-                {{ row.team_members?.full_name ?? t('Any practitioner', 'Cualquier profesional') }}
+                {{ row.team_members?.full_name ?? t('Any practitioner', 'Cualquier profesional') }} ·
+                <span :class="waitlistTimeLabel(row, t) ? 'whitespace-nowrap text-ink-700' : ''" data-cy="waitlist-row-time">{{ waitlistTimeLabel(row, t) ?? t('Any time', 'Cualquier hora') }}</span>
               </td>
               <td class="px-3 py-2">
                 <UiPill :tone="STATUS_TONE[row.status]" class="whitespace-nowrap">{{ t(...STATUS_LABEL[row.status]) }}</UiPill>
@@ -282,8 +339,11 @@ const INSET_EMPTY = '!py-0 [&>div]:max-w-none [&>div]:gap-3 [&>div]:border-0 [&>
                 <template v-else>—</template>
               </td>
               <td class="px-3 py-2 text-ink-muted2">{{ formatDate(row.created_at) }}</td>
-              <td class="px-3 py-2 text-right">
-                <UiIconBtn v-if="row.status === 'waiting'" icon="trash" tone="danger" :label="t('Remove from waitlist', 'Quitar de la lista de espera')" @click="removing = row" />
+              <td class="whitespace-nowrap px-3 py-2 text-right">
+                <template v-if="row.status === 'waiting'">
+                  <UiIconBtn icon="pencil" :label="t('Change what they want and when they can come', 'Cambiar qué quiere y cuándo puede venir')" data-cy="waitlist-edit" @click="openEdit(row)" />
+                  <UiIconBtn icon="trash" tone="danger" :label="t('Remove from waitlist', 'Quitar de la lista de espera')" @click="removing = row" />
+                </template>
               </td>
             </tr>
           </tbody>
@@ -296,7 +356,7 @@ const INSET_EMPTY = '!py-0 [&>div]:max-w-none [&>div]:gap-3 [&>div]:border-0 [&>
     <div v-if="addOpen" class="fixed inset-0 z-50 flex justify-end bg-scrim/40" v-backdrop-close="() => { addOpen = false }">
       <div ref="addPanel" role="dialog" aria-modal="true" :aria-labelledby="addTitleId" class="flex h-full w-full max-w-md flex-col overflow-y-auto border-l border-line bg-surface p-4 shadow-popover sm:p-6">
         <div class="flex items-center justify-between">
-          <h2 :id="addTitleId" class="text-[15px] font-semibold text-ink-900">{{ t('Add to waitlist', 'Añadir a la lista de espera') }}</h2>
+          <h2 :id="addTitleId" class="text-[15px] font-semibold text-ink-900">{{ editing ? t('Change waitlist entry', 'Cambiar en la lista de espera') : t('Add to waitlist', 'Añadir a la lista de espera') }}</h2>
           <button type="button" :aria-label="t('Close', 'Cerrar')" class="-mr-2 flex h-9 w-9 items-center justify-center rounded-ctlSm text-ink-faint hover:bg-surface-subtle hover:text-ink-600 touch:h-11 touch:w-11" @click="addOpen = false"><UiCloseIcon /></button>
         </div>
 
@@ -307,7 +367,7 @@ const INSET_EMPTY = '!py-0 [&>div]:max-w-none [&>div]:gap-3 [&>div]:border-0 [&>
                  search box's grey placeholder, which reads as nothing picked. -->
             <div v-if="selectedPatient" class="mt-1 flex h-9 items-center gap-2 rounded-ctl border border-brand-tintBorder bg-brand-tint pl-3 pr-1 touch:h-11" data-cy="waitlist-add-patient">
               <span class="min-w-0 flex-1 truncate text-[13px] font-normal text-brand-text">{{ patientOptionName(selectedPatient) }}</span>
-              <UiBtn variant="ghost" size="sm" @click="changePatient">{{ t('Change', 'Cambiar') }}</UiBtn>
+              <UiBtn v-if="!editing" variant="ghost" size="sm" @click="changePatient">{{ t('Change', 'Cambiar') }}</UiBtn>
             </div>
             <template v-else>
               <input :id="`${fieldId}-patientQuery`"
@@ -348,6 +408,8 @@ const INSET_EMPTY = '!py-0 [&>div]:max-w-none [&>div]:gap-3 [&>div]:border-0 [&>
             </select>
           </div>
 
+          <WaitlistTimeWindowField v-model:mode="timeMode" v-model:from="timeFrom" v-model:to="timeTo" />
+
           <p class="text-[12px] text-ink-muted2">
             {{
               t(
@@ -361,7 +423,7 @@ const INSET_EMPTY = '!py-0 [&>div]:max-w-none [&>div]:gap-3 [&>div]:border-0 [&>
 
           <div class="flex justify-end gap-2 pt-2">
             <UiBtn variant="secondary" type="button" :disabled="saving" @click="addOpen = false">{{ t('Cancel', 'Cancelar') }}</UiBtn>
-            <UiBtn variant="primary" type="submit" :disabled="saving">{{ saving ? t('Adding…', 'Añadiendo…') : t('Add', 'Añadir') }}</UiBtn>
+            <UiBtn variant="primary" type="submit" :disabled="saving" data-cy="waitlist-save">{{ editing ? (saving ? t('Saving…', 'Guardando…') : t('Save', 'Guardar')) : saving ? t('Adding…', 'Añadiendo…') : t('Add', 'Añadir') }}</UiBtn>
           </div>
         </form>
       </div>

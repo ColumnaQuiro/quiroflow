@@ -19,11 +19,18 @@ describe('Waitlist offer rules', () => {
     expect(offerExpiresAt(now, new Date('2026-09-23T17:55:00Z'))).to.equal(null)
   })
   it('matches "any" preferences and exact ones, and nothing else', () => {
-    const slot = { appointmentTypeId: 'aj', practitionerId: 'marta' }
+    const slot = { appointmentTypeId: 'aj', practitionerId: 'marta', startsAt: '2026-09-24T09:00:00Z', endsAt: '2026-09-24T09:30:00Z', timeZone: 'Europe/Madrid' }
     expect(waitlistEntryMatches({ appointment_type_id: null, practitioner_id: null }, slot)).to.equal(true)
     expect(waitlistEntryMatches({ appointment_type_id: 'aj', practitioner_id: 'marta' }, slot)).to.equal(true)
     expect(waitlistEntryMatches({ appointment_type_id: 'pv', practitioner_id: null }, slot)).to.equal(false)
     expect(waitlistEntryMatches({ appointment_type_id: null, practitioner_id: 'javier' }, slot)).to.equal(false)
+  })
+  it('matches only a slot inside the hours an entry names, on the clinic clock', () => {
+    // 09:00Z on 24 Sep is 11:00 in Madrid.
+    const slot = { appointmentTypeId: 'aj', practitionerId: 'marta', startsAt: '2026-09-24T09:00:00Z', endsAt: '2026-09-24T09:30:00Z', timeZone: 'Europe/Madrid' }
+    expect(waitlistEntryMatches({ appointment_type_id: null, practitioner_id: null, preferred_time_from: '11:00:00', preferred_time_to: '11:00:00' }, slot)).to.equal(true)
+    expect(waitlistEntryMatches({ appointment_type_id: null, practitioner_id: null, preferred_time_from: '11:00:00', preferred_time_to: '13:00:00' }, slot)).to.equal(true)
+    expect(waitlistEntryMatches({ appointment_type_id: null, practitioner_id: null, preferred_time_from: '12:00:00', preferred_time_to: '13:00:00' }, slot)).to.equal(false)
   })
 })
 

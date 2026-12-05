@@ -11513,6 +11513,19 @@ export type Database = {
         }
         Relationships: []
       }
+      shared_bono_draws: {
+        Row: {
+          account_id: string | null
+          amount_cents: number | null
+          created_at: string | null
+          invoice_id: string | null
+          invoice_number: string | null
+          owner_patient_id: string | null
+          package_name: string | null
+          patient_id: string | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       ai_usage_summary: {

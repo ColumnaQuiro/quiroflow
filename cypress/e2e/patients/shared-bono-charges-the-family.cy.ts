@@ -62,6 +62,19 @@ describe('Logging a session from a shared bono', () => {
               expect(invoices[0].total_cents, "the bono's per-session rate").to.eq(4400)
               expect(invoices[0].status, 'the family had already paid for this session').to.eq('paid')
             })
+
+            // And each record keeps its own balance right: the session was
+            // paid with the parent's money, so its 44 EUR moves from the
+            // parent to the child (20261205192418). Without it the child read
+            // -44 for a visit her family prepaid and the parent +44 of credit
+            // that was really her session.
+            cy.task('db:liveBalance', { patientId: child.id }).should('eq', 0)
+            cy.task('db:liveBalance', { patientId: parent.id }).should('eq', 0)
+
+            // The Money tab says whose bono paid, on both records.
+            cy.contains("Paid from Padre Comparte's bono.", { timeout: 15000 }).should('be.visible')
+            cy.visit(`/patients/${parent.id}?tab=billing`)
+            cy.contains('Bono session used by Hija Recibe', { timeout: 15000 }).should('be.visible')
           })
         })
       })

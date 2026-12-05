@@ -4,7 +4,8 @@
 // the mobile app, so the only signal was a red cloud build four days later.
 import { bonoOwedCents } from '../utils/bonoOwed'
 import { bonoDueCents, installmentPlanOf } from '../utils/bonoInstallments'
-import { balanceCreditCentsOf, outstandingCentsOf, spendableCreditOf } from '../utils/owing'
+import { balanceCreditCentsOf, outstandingCentsOf, sharedBonoBalanceCentsOf, spendableCreditOf } from '../utils/owing'
+import type { SharedBonoDrawRow } from '../utils/owing'
 
 // What patient_ledger (20261111192200) answers: the rows the six selects
 // below used to fetch one request each, and -- with p_detail -- the rows the
@@ -49,6 +50,12 @@ export interface PatientLedger {
   package_shares: { package_purchases: (LedgerPackageRow & { patients: { first_name: string; last_name: string | null } | null }) | null }[]
   /** get_my_shared_packages, when the shares table showed the caller nothing. */
   my_shared_packages: { id: string; package_name: string; sessions_total: number; sessions_used: number; price_cents: number; is_closed: boolean; owner_first_name: string; owner_last_name: string | null }[] | null
+  /**
+   * Paid visits on a shared bono where this patient is either side: they had
+   * the visit, or the bono is theirs (20261205192418). Optional: a database
+   * not yet migrated leaves it out, and the balance reads as it did before.
+   */
+  shared_bono_draws?: SharedBonoDrawLedgerRow[]
   // The Billing tab's own cards. Null unless the ledger was asked for in detail.
   line_items: { invoice_id: string; description: string; package_purchase_id?: string | null }[] | null
   // appointment_id, package_purchase_id and sessions_after from
@@ -67,6 +74,14 @@ export interface PatientLedger {
   memberships: { id: string; membership_name: string; price_cents: number; status: string; started_at: string; billing_interval: string | null; billing_interval_count: number | null; memberships: { billing_interval: string; billing_interval_count: number } | null }[] | null
   membership_payments: { id: string; patient_membership_id: string; period_start: string; amount_cents: number; status: string }[] | null
   stripe_customers: { stripe_customer_id: string; default_payment_method_id: string | null }[] | null
+}
+export interface SharedBonoDrawLedgerRow extends SharedBonoDrawRow {
+  invoice_id: string
+  invoice_number: string
+  created_at: string
+  package_name: string | null
+  /** The other side: the bono's owner on the visit's record, the visit's patient on the owner's. */
+  other_patient: { first_name: string; last_name: string | null } | null
 }
 /** A load's outcome, for the one caller that shows the rows as well as the figures. */
 export interface PatientLedgerLoad {
@@ -368,7 +383,13 @@ export function usePatientFinancialSummary(patientId: MaybeRefOrGetter<string>, 
     // matches the sign convention already used for patients.balance_cents elsewhere,
     // but computed live from invoices/payments rather than trusting that column, which
     // is only ever written at import time and never kept in sync afterward.
-    state.balanceCents.value = paidCents - invoicedCents + balanceCreditCents + cutoverAdjustmentCents
+    //
+    // A visit on a SHARED bono is charged to whoever had it but paid out of the
+    // owner's money, so its value is moved from the owner to them -- the same
+    // term patient_live_balances adds (utils/owing sharedBonoBalanceCentsOf).
+    // Without it the owner read the relative's sessions as credit to spend.
+    const sharedBonoCents = sharedBonoBalanceCentsOf(ledger.shared_bono_draws ?? [], currentId)
+    state.balanceCents.value = paidCents - invoicedCents + balanceCreditCents + cutoverAdjustmentCents + sharedBonoCents
     // Every payment, credit included -- deliberately NOT countablePayments.
     // outstandingCentsOf needs both readings of a 'credit' payment and makes
     // the distinction itself: it settles the invoice it was applied to, so it

@@ -211,6 +211,37 @@ export function creditRowCountsInBalance(c: BalanceCreditRow): boolean {
   return !c.payment_id && !c.is_spend
 }
 
+/** One row of the shared_bono_draws view, as patient_ledger returns it. */
+export interface SharedBonoDrawRow {
+  /** Who had the visit. */
+  patient_id: string
+  /** Whose bono paid for it. */
+  owner_patient_id: string
+  /** What the visit drew from the owner's prepayment: the receipt's part no payment covered. */
+  amount_cents: number
+}
+
+/**
+ * What visits on a SHARED bono move in this patient's balance, the term
+ * patient_live_balances adds (20261205192418_shared_bono_visit_moves_the_balance).
+ *
+ * A family bono is paid on the owner's record; a relative's visit drawn from
+ * it is charged on the relative's record and marked paid out of the family's
+ * money. Without this, the charge counted against the relative and the money
+ * for the owner -- phantom debt on one, phantom credit on the other, and the
+ * owner's phantom credit offered as spendable (spendableCreditOf). So each
+ * draw is added back to whoever had the visit and taken off the bono's owner:
+ * paid 400 on a bono, a relative's three visits at 40 -> owner +280,
+ * relative 0. The family's sum does not move.
+ */
+export function sharedBonoBalanceCentsOf(rows: SharedBonoDrawRow[], patientId: string): number {
+  return rows.reduce((sum, d) => {
+    if (d.patient_id === patientId && d.owner_patient_id !== patientId) return sum + d.amount_cents
+    if (d.owner_patient_id === patientId && d.patient_id !== patientId) return sum - d.amount_cents
+    return sum
+  }, 0)
+}
+
 /**
  * How much of a credit spend comes off the credit LEDGER -- the size of the
  * negative account_credits row (is_spend) to write beside the 'credit'

@@ -11,6 +11,7 @@ import { isReceipt } from '~/utils/paymentReceipts'
 import { onAccountShareCents, paymentRefundableCents } from '~/utils/paymentRefund'
 import { chargeBonoVisit } from '~/utils/bonoVisitInvoice'
 import type { LedgerPackageSession } from '~/utils/ledgerBonoVisits'
+import type { SharedBonoDrawLedgerRow } from '~/composables/usePatientFinancialSummary'
 import { backdatedPaidAt, isFuturePaymentDate, todayPaymentDate } from '~/utils/paymentDate'
 import { bonoVisitChargeCents } from '~/utils/visitCharging'
 import { loadUnloggedVisits, localDateStr, type BookedVisit, type CoveredVisit, type LogSessionChoice, type UnloggedVisit } from '~/utils/unloggedVisits'
@@ -719,6 +720,9 @@ const ledgerPackageSessions = ref<LedgerPackageSession[]>([])
 // draws on none): a receipt is a session's own charge only when every line is
 // that session's bono -- see AccountLedger's pairing.
 const lineItemBonoIds = ref<Record<string, (string | null)[]>>({})
+// Visits on a shared bono where this patient had the visit or owns the bono:
+// the ledger says whose bono paid, or whose visit used theirs up.
+const ledgerSharedBonoDraws = ref<SharedBonoDrawLedgerRow[]>([])
 // One flag per card (Account Ledger, Packages/bonos, Memberships). They were
 // kept apart so each card could swap in as its own queries resolved; all
 // three now arrive in one response (fetchLedger) and flip together.
@@ -966,6 +970,7 @@ async function fetchLedger(): Promise<() => void> {
     // payment can name someone who has since been removed from the team.
     ledgerPayments.value = ledger.payments ?? []
     ledgerCredits.value = ledger.account_credits ?? []
+    ledgerSharedBonoDraws.value = ledger.shared_bono_draws ?? []
     ledgerPackageSessions.value = (ledger.package_sessions ?? []).map((r) => ({
       id: r.id,
       amount_cents: r.amount_cents,
@@ -3646,6 +3651,7 @@ const fieldId = useId()
       :gocardless-payment-refs="gocardlessPaymentRefs"
       :credits="ledgerCredits"
       :package-sessions="ledgerPackageSessions"
+      :shared-bono-draws="ledgerSharedBonoDraws"
       :spendable-credit-cents="spendableCreditCents"
       :outstanding-cents="outstandingCents"
       :sending-invoice-id="sendingInvoiceId"

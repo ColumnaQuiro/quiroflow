@@ -10,6 +10,7 @@ import { validSpanishTaxId } from '~/utils/spanishTaxId'
 import { isReceipt } from '~/utils/paymentReceipts'
 import { onAccountShareCents, paymentRefundableCents } from '~/utils/paymentRefund'
 import { chargeBonoVisit } from '~/utils/bonoVisitInvoice'
+import type { LedgerPackageSession } from '~/utils/ledgerBonoVisits'
 import { backdatedPaidAt, isFuturePaymentDate, todayPaymentDate } from '~/utils/paymentDate'
 import { bonoVisitChargeCents } from '~/utils/visitCharging'
 import { loadUnloggedVisits, localDateStr, type BookedVisit, type CoveredVisit, type LogSessionChoice, type UnloggedVisit } from '~/utils/unloggedVisits'
@@ -26,6 +27,8 @@ interface InvoiceRow {
   is_refund: boolean
   refunds_invoice_id: string | null
   refunds_payment_id: string | null
+  /** The visit it is for: how the ledger pairs a bono visit's receipt with its session. */
+  appointment_id?: string | null
 }
 interface PackagePurchaseRow {
   id: string
@@ -711,7 +714,11 @@ const ledgerCredits = ref<LedgerCreditRow[]>([])
 // Visits drawn from a package. Read alongside the ledger rather than with the
 // packages panel: the panel answers "how many left", this answers "which
 // visits went through it", which is what the ledger is for.
-const ledgerPackageSessions = ref<{ id: string; amount_cents: number; used_at: string; package_name: string | null }[]>([])
+const ledgerPackageSessions = ref<LedgerPackageSession[]>([])
+// For each receipt, the bono each of its lines draws on (null for a line that
+// draws on none): a receipt is a session's own charge only when every line is
+// that session's bono -- see AccountLedger's pairing.
+const lineItemBonoIds = ref<Record<string, (string | null)[]>>({})
 // One flag per card (Account Ledger, Packages/bonos, Memberships). They were
 // kept apart so each card could swap in as its own queries resolved; all
 // three now arrive in one response (fetchLedger) and flip together.
@@ -943,10 +950,13 @@ async function fetchLedger(): Promise<() => void> {
     ledgerError.value = ''
     invoices.value = ledger.invoices ?? []
     const byInvoice: Record<string, string[]> = {}
+    const bonoIdsByInvoice: Record<string, (string | null)[]> = {}
     for (const l of ledger.line_items ?? []) {
       ;(byInvoice[l.invoice_id] ??= []).push(l.description)
+      ;(bonoIdsByInvoice[l.invoice_id] ??= []).push(l.package_purchase_id ?? null)
     }
     lineItemDescriptions.value = byInvoice
+    lineItemBonoIds.value = bonoIdsByInvoice
     // By patient, not through their invoices -- an inner join to invoices
     // would hide every payment with no invoice_id, and money on account has
     // none. invoice_id is still there: it is how the ledger below matches a
@@ -961,6 +971,11 @@ async function fetchLedger(): Promise<() => void> {
       amount_cents: r.amount_cents,
       used_at: r.used_at,
       package_name: r.package_purchases?.package_name ?? null,
+      appointment_id: r.appointment_id ?? null,
+      package_purchase_id: r.package_purchase_id ?? null,
+      sessions_total: r.package_purchases?.sessions_total ?? null,
+      sessions_used: r.package_purchases?.sessions_used ?? null,
+      sessions_after: r.sessions_after ?? null,
     }))
     ledgerLoading.value = false
 
@@ -3625,6 +3640,7 @@ const fieldId = useId()
       :patient-id="patientId"
       :invoices="invoices"
       :line-item-descriptions="lineItemDescriptions"
+      :line-item-bono-ids="lineItemBonoIds"
       :payments="ledgerPayments"
       :gocardless-payment-ids="gocardlessPaymentIds"
       :gocardless-payment-refs="gocardlessPaymentRefs"

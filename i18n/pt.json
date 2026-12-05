@@ -1867,7 +1867,12 @@
   "Bonos of {0} were not linked to it: {1}": "Os packs de {0} não foram ligados a ele: {1}",
   "{0} blocks, from {1} to {2}.": "{0} bloqueios, de {1} a {2}.",
   "Remove all {0} blocks in this series?": "Eliminar os {0} bloqueios desta série?",
-  "This block repeats: it is one of {0}.": "Este bloqueio repete-se: é um de {0}."
+  "This block repeats: it is one of {0}.": "Este bloqueio repete-se: é um de {0}.",
+  "+{0} over": "+{0} a mais",
+  "{0} of {1} places taken": "{0} de {1} vagas ocupadas",
+  "Continues: {0}, until {1}": "Continua {0} · até {1}",
+  "Book {0} at {1}": "Marcar {0} às {1}",
+  "Book at {0}": "Marcar às {0}"
  },
  "s": {
   "Your role shows no money.": "A sua função não mostra valores monetários.",
@@ -12363,6 +12368,11 @@
   "Days of the week": "Dias da semana",
   "Remove series": "Eliminar série",
   "A cleaner menu, and \"+\" to create from anywhere": "Um menu mais limpo, e «+» para criar a partir de qualquer ecrã",
-  "The top bar now has a \"+\" to start a new appointment, patient or receipt from any screen, the calendar included, and a magnifier for the search. The side menu is quieter: plain icons, with the page you are on in purple. Team chat lives in the Inbox; Working time, Staff and What’s new are in your account menu, and the cash shift stays in the calendar.": "A barra superior tem agora um «+» para criar uma consulta, um paciente ou um recibo a partir de qualquer ecrã, incluindo o calendário, e uma lupa para pesquisar. O menu lateral está mais limpo: ícones sem moldura e a página em que está a roxo. O Chat da equipa está na Caixa de entrada; Registo de horário, Pessoal e Novidades estão no menu da sua conta, e o Turno de caixa continua no calendário."
+  "The top bar now has a \"+\" to start a new appointment, patient or receipt from any screen, the calendar included, and a magnifier for the search. The side menu is quieter: plain icons, with the page you are on in purple. Team chat lives in the Inbox; Working time, Staff and What’s new are in your account menu, and the cash shift stays in the calendar.": "A barra superior tem agora um «+» para criar uma consulta, um paciente ou um recibo a partir de qualquer ecrã, incluindo o calendário, e uma lupa para pesquisar. O menu lateral está mais limpo: ícones sem moldura e a página em que está a roxo. O Chat da equipa está na Caixa de entrada; Registo de horário, Pessoal e Novidades estão no menu da sua conta, e o Turno de caixa continua no calendário.",
+  "mixed": "mistura",
+  "full": "cheio",
+  "Two types at one time": "Dois tipos ao mesmo tempo",
+  "More than this time takes": "Acima da capacidade",
+  "Two types": "Dois tipos"
  }
 }

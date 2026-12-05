@@ -1867,7 +1867,12 @@
   "Bonos of {0} were not linked to it: {1}": "Die Pakete von {0} wurden nicht damit verknüpft: {1}",
   "{0} blocks, from {1} to {2}.": "{0} Blockierungen, vom {1} bis {2}.",
   "Remove all {0} blocks in this series?": "Alle {0} Blockierungen dieser Serie entfernen?",
-  "This block repeats: it is one of {0}.": "Diese Blockierung wiederholt sich: Sie ist eine von {0}."
+  "This block repeats: it is one of {0}.": "Diese Blockierung wiederholt sich: Sie ist eine von {0}.",
+  "+{0} over": "+{0} zu viel",
+  "{0} of {1} places taken": "{0} von {1} Plätzen belegt",
+  "Continues: {0}, until {1}": "Läuft weiter: {0}, bis {1}",
+  "Book {0} at {1}": "{0} um {1} buchen",
+  "Book at {0}": "Um {0} buchen"
  },
  "s": {
   "Your role shows no money.": "Ihre Rolle zeigt keine Geldbeträge.",
@@ -12363,6 +12368,11 @@
   "Days of the week": "Wochentage",
   "Remove series": "Serie entfernen",
   "A cleaner menu, and \"+\" to create from anywhere": "Ein aufgeräumteres Menü und „+“, um überall etwas anzulegen",
-  "The top bar now has a \"+\" to start a new appointment, patient or receipt from any screen, the calendar included, and a magnifier for the search. The side menu is quieter: plain icons, with the page you are on in purple. Team chat lives in the Inbox; Working time, Staff and What’s new are in your account menu, and the cash shift stays in the calendar.": "Die obere Leiste hat jetzt ein „+“, mit dem Sie auf jedem Bildschirm einen Termin, einen Patienten oder einen Beleg anlegen, auch im Kalender, und eine Lupe für die Suche. Das Seitenmenü ist ruhiger: schlichte Symbole, die Seite, auf der Sie sind, in Lila. Der Team-Chat ist im Posteingang; Zeiterfassung, Personal und Neuigkeiten finden Sie im Kontomenü, und die Kassenschicht bleibt im Kalender."
+  "The top bar now has a \"+\" to start a new appointment, patient or receipt from any screen, the calendar included, and a magnifier for the search. The side menu is quieter: plain icons, with the page you are on in purple. Team chat lives in the Inbox; Working time, Staff and What’s new are in your account menu, and the cash shift stays in the calendar.": "Die obere Leiste hat jetzt ein „+“, mit dem Sie auf jedem Bildschirm einen Termin, einen Patienten oder einen Beleg anlegen, auch im Kalender, und eine Lupe für die Suche. Das Seitenmenü ist ruhiger: schlichte Symbole, die Seite, auf der Sie sind, in Lila. Der Team-Chat ist im Posteingang; Zeiterfassung, Personal und Neuigkeiten finden Sie im Kontomenü, und die Kassenschicht bleibt im Kalender.",
+  "mixed": "gemischt",
+  "full": "voll",
+  "Two types at one time": "Zwei Terminarten gleichzeitig",
+  "More than this time takes": "Über der Kapazität",
+  "Two types": "Zwei Terminarten"
  }
 }

@@ -122,6 +122,14 @@ function choosePractitioner(id: string) {
 const practitionerAnswered = computed(() => !!practitionerId.value || practitionerChosen.value)
 
 const appointmentTypeId = ref((props.appointmentTypes.find((x) => x.id === props.prefillAppointmentTypeId) ?? props.appointmentTypes[0])?.id ?? '')
+// A free place clicked on the grid while this is open (rows mode, one row per
+// place) is a place of one type, so the booking moves to that type as well.
+watch(
+  () => props.prefillAppointmentTypeId,
+  (id) => {
+    if (id && props.appointmentTypes.some((x) => x.id === id)) appointmentTypeId.value = id
+  },
+)
 const note = ref('')
 const repeat = ref<'none' | 'daily' | 'weekly' | 'monthly' | 'care_plan'>('none')
 const sendConfirmation = ref(true)

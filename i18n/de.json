@@ -12331,6 +12331,17 @@
   "Monthly plan: no bono type": "Monatsplan: kein Pakettyp",
   "Not sold in the last year: no bono type": "Im letzten Jahr nicht verkauft: kein Pakettyp",
   "New bono types": "Neue Pakettypen",
-  "Bonos linked to their type": "Pakete mit ihrem Typ verknüpft"
+  "Bonos linked to their type": "Pakete mit ihrem Typ verknüpft",
+  "Any time": "Jederzeit",
+  "At a time": "Zu einer Uhrzeit",
+  "Between…": "Zwischen…",
+  "When they can come": "Wann sie kommen können",
+  "Only a slot starting exactly at this time is offered to them.": "Angeboten wird nur ein Termin, der genau zu dieser Uhrzeit beginnt.",
+  "The whole visit has to fit: it starts at or after the first time and is over by the second.": "Der ganze Termin muss passen: Er beginnt frühestens zur ersten Uhrzeit und endet spätestens zur zweiten.",
+  "The first time has to be before the second.": "Die erste Uhrzeit muss vor der zweiten liegen.",
+  "Choose the time.": "Wählen Sie die Uhrzeit.",
+  "Not changed: they have just been offered a slot.": "Nicht geändert: Gerade wurde ein Termin angeboten.",
+  "Change what they want and when they can come": "Ändern, was gewünscht ist und wann sie kommen können",
+  "Change waitlist entry": "Eintrag auf der Warteliste ändern"
  }
 }

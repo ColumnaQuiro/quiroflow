@@ -320,6 +320,9 @@ export const INFORMAL_ADDRESS_LINE = 'In Spanish, always address them as tú: "t
 export const WAITLIST_SECTION = [
   '# The waiting list',
   'If none of the free times suit them because the days or hours they can come are already taken, offer to put them on the waiting list. If they agree, call add_to_waitlist with when they can come, then tell them the clinic will let them know if a time that suits them frees up. Never promise one.',
+  // The hours become the entry's window (waitlist_entries.preferred_time_*):
+  // a time freed outside them is not offered to them.
+  'When they gave hours ("a partir de las 11", "de 11 a 1", "solo a las 11"), pass them as time_from and time_to too, so only a time within those hours is offered to them. Do not guess hours from "por las mañanas" or "por la tarde": leave them out then.',
   // Asked for the 14th or the 21st "sobre las 16h", it said neither had
   // anything at 16:00 and offered only the list -- not 15:30 or 17:00 those
   // same days, nor the nearest day that had 16:00 (3 Dec 2026).

@@ -57,6 +57,9 @@ interface WaitingRow {
   id: string
   appointment_type_id: string | null
   practitioner_id: string | null
+  /** The hours they can come (null = any), on the clinic's clock. */
+  preferred_time_from?: string | null
+  preferred_time_to?: string | null
 }
 const loading = ref(true)
 const feeCents = ref(0)
@@ -80,20 +83,28 @@ const error = ref('')
 async function load() {
   if (!context.value) return
   const clinicId = props.appointment.clinic_id ?? context.value.clinicId
-  const [{ data: account }, cardRes, { data: waiting }, prepaidRes] = await Promise.all([
+  const [{ data: account }, cardRes, { data: waiting }, prepaidRes, { data: clinic }] = await Promise.all([
     supabase.from('accounts').select('cancellation_fee_cents, waitlist_offer_mode').eq('id', context.value.accountId).maybeSingle(),
     authedFetch<{ card: { brand: string; last4: string } | null }>('/api/stripe/card-details', { method: 'POST', body: { patientId: props.appointment.patient_id } }).catch(() => ({ card: null })),
     // The whole clinic's queue without who is on it: the slot goes to whoever
     // is first, whether or not this person may see that patient.
     supabase.rpc('waitlist_waiting_in_clinic' as never, { p_clinic_id: clinicId } as never),
     can('billing_access') ? prepaidVisitMoney(supabase, props.appointment.id) : Promise.resolve({ cents: 0, stripeCents: 0 }),
+    // The hours an entry names are read on the visit's clinic's clock, as the server reads them.
+    supabase.from('clinics').select('timezone').eq('id', clinicId).maybeSingle(),
   ])
   prepaidCents.value = prepaidRes.cents
   prepaidStripeCents.value = prepaidRes.stripeCents
   feeCents.value = (account as { cancellation_fee_cents: number | null } | null)?.cancellation_fee_cents ?? 0
   toAll.value = (account as { waitlist_offer_mode?: string | null } | null)?.waitlist_offer_mode === 'all_at_once'
   card.value = cardRes?.card ?? null
-  const slot = { appointmentTypeId: props.appointment.appointment_type_id, practitionerId: props.appointment.practitioner_id }
+  const slot = {
+    appointmentTypeId: props.appointment.appointment_type_id,
+    practitionerId: props.appointment.practitioner_id,
+    startsAt: props.appointment.starts_at,
+    endsAt: props.appointment.ends_at,
+    timeZone: (clinic as { timezone: string | null } | null)?.timezone ?? tz.value,
+  }
   const fitting = ((waiting as WaitingRow[] | null) ?? []).filter((w) => waitlistEntryMatches(w, slot))
   const ids = fitting.slice(0, 2).map((w) => w.id)
   const { data: named } = ids.length ? await supabase.from('waitlist_entries').select('id, patients(first_name, last_name)').in('id', ids) : { data: [] }

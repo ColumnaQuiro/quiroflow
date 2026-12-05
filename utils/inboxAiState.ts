@@ -4,7 +4,9 @@
 // A plain module (no Nuxt auto-imports): the app imports it by path, and the
 // unit tests pin it.
 
-export type InboxAiState = 'handling' | 'needs_human'
+// 'paused': a person took the conversation off the receptionist ("Tomar el
+// control"): a lead's ai_state, a patient's row in inbox_ai_pauses.
+export type InboxAiState = 'handling' | 'needs_human' | 'paused'
 
 /** A lead's ai_state as a chip: handling, or a person needed. */
 export function leadAiState(state: string | null | undefined): InboxAiState | null {
@@ -50,6 +52,19 @@ export interface PatientAiDetails {
   states: Record<string, InboxAiState>
   /** Patients with a receptionist draft waiting on a person (inbox_reply_drafts). */
   drafts: Set<string>
+  /** Who took each paused conversation, by name (null once they have left the team). */
+  pausedBy: Record<string, string | null>
+}
+
+/**
+ * The states with the paused conversations laid over them: a person taking a
+ * conversation over outranks whatever the messages say, as a lead's
+ * ai_state = 'paused' does.
+ */
+export function withPauses(states: Record<string, InboxAiState>, paused: Iterable<string>): Record<string, InboxAiState> {
+  const out = { ...states }
+  for (const key of paused) out[key] = 'paused'
+  return out
 }
 
 /**
@@ -62,19 +77,41 @@ export interface PatientAiDetails {
  * message and had nothing to say) that nobody has dealt with yet.
  */
 export async function fetchPatientAiDetails(supabase: any, patientIds: string[]): Promise<PatientAiDetails> {
-  if (patientIds.length === 0) return { states: {}, drafts: new Set() }
+  if (patientIds.length === 0) return { states: {}, drafts: new Set(), pausedBy: {} }
   const since = new Date(Date.now() - SINCE_DAYS * 86_400_000).toISOString()
-  const [{ data: config }, { data: rows }, { data: wa }, { data: app }] = await Promise.all([
+  const [{ data: config }, { data: rows }, { data: wa }, { data: app }, { data: pauses }] = await Promise.all([
     supabase.from('receptionist_config').select('enabled').maybeSingle(),
     supabase.from('inbox_reply_drafts').select('conversation_key, handed_over_at, body, dismissed_at').in('conversation_key', patientIds),
     supabase.from('whatsapp_messages').select('patient_id, created_at, sent_by_ai').in('patient_id', patientIds).eq('direction', 'outbound').is('template_name', null).is('rule_id', null).is('automation_action_id', null).gt('created_at', since).order('created_at', { ascending: false }).limit(1000),
     supabase.from('patient_app_messages').select('patient_id, created_at, sent_by_ai').in('patient_id', patientIds).eq('direction', 'outbound').gt('created_at', since).order('created_at', { ascending: false }).limit(1000),
+    // Who took which conversation. An error (a database without the table
+    // yet) reads as nothing paused, which is what it was before.
+    supabase.from('inbox_ai_pauses').select('conversation_key, team_members:paused_by(full_name)').in('conversation_key', patientIds),
   ])
-  if (!(config as { enabled?: boolean } | null)?.enabled) return { states: {}, drafts: new Set() }
+  if (!(config as { enabled?: boolean } | null)?.enabled) return { states: {}, drafts: new Set(), pausedBy: {} }
   const all = (rows ?? []) as { conversation_key: string; handed_over_at: string | null; body: string; dismissed_at: string | null }[]
   const handovers = all.filter((r): r is typeof r & { handed_over_at: string } => Boolean(r.handed_over_at))
   const drafts = new Set(all.filter((r) => !r.dismissed_at && r.body && r.body !== '-').map((r) => r.conversation_key))
-  return { states: aiStatesFromMessages(handovers, [...(wa ?? []), ...(app ?? [])] as AiOutbound[]), drafts }
+  const pausedBy: Record<string, string | null> = {}
+  for (const p of (pauses ?? []) as { conversation_key: string; team_members: { full_name: string | null } | null }[]) pausedBy[p.conversation_key] = p.team_members?.full_name ?? null
+  const states = withPauses(aiStatesFromMessages(handovers, [...(wa ?? []), ...(app ?? [])] as AiOutbound[]), Object.keys(pausedBy))
+  return { states, drafts, pausedBy }
+}
+
+/**
+ * Takes a patient's conversation off the receptionist, in the name of
+ * `teamMemberId` (the policy refuses anyone else's), or hands it back.
+ * Both idempotent: pausing a paused one, or handing back one that is not,
+ * succeeds. Returns the error message, or null.
+ */
+export async function setPatientAiPaused(supabase: any, accountId: string, patientId: string, paused: boolean, teamMemberId: string | null): Promise<string | null> {
+  if (paused) {
+    if (!teamMemberId) return 'No team member'
+    const { error } = await supabase.from('inbox_ai_pauses').upsert({ account_id: accountId, conversation_key: patientId, paused_by: teamMemberId }, { onConflict: 'account_id,conversation_key', ignoreDuplicates: true })
+    return error?.message ?? null
+  }
+  const { error } = await supabase.from('inbox_ai_pauses').delete().eq('account_id', accountId).eq('conversation_key', patientId)
+  return error?.message ?? null
 }
 
 /** The states alone -- what the app's Inbox reads. */

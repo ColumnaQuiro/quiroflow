@@ -8,8 +8,9 @@ import { RECEPTIONIST_TRIAL_REPLIES } from '../../utils/receptionistAllowance'
 // needs_human, blocked). A patient's is read from what happened in the
 // thread (utils/inboxAiState.ts): the receptionist wrote last (handling), or
 // it handed the conversation over and no person has written since
-// (needs_human). A patient's thread therefore has no "paused": a person
-// replying is what pauses it, for an hour, and the banner says so.
+// (needs_human) -- unless a person took it over (inbox_ai_pauses), which is
+// "paused" for a patient as for a lead. Without that, a person replying
+// keeps it quiet for an hour, and the banner says so.
 //
 // Shared shape with the staff app in mind (components/ is resolved there
 // too), so no `~` imports.
@@ -64,7 +65,7 @@ const quietText = computed(() => {
         </span>
       </div>
     </div>
-    <UiBtn v-if="kind === 'lead'" variant="primary" size="sm" data-test="take-over" @click="$emit('takeOver')">
+    <UiBtn variant="primary" size="sm" data-test="take-over" @click="$emit('takeOver')">
       {{ t('Take over', 'Tomar el control') }}
     </UiBtn>
   </div>
@@ -113,6 +114,11 @@ const quietText = computed(() => {
       <button v-if="kind === 'lead'" type="button" class="text-[11.5px] font-normal text-warning-text hover:underline" data-test="hand-back" @click="$emit('handBack')">
         {{ t('Hand back to AI', 'Devolver a la IA') }}
       </button>
+      <!-- A patient's handover lifts once somebody writes; taking it over
+      keeps the receptionist out after that too. -->
+      <button v-else type="button" class="text-[11.5px] font-normal text-warning-text hover:underline" data-test="take-over" @click="$emit('takeOver')">
+        {{ t('Take over', 'Tomar el control') }}
+      </button>
       <UiBtn variant="secondary" size="sm" data-test="mark-handled" @click="$emit('markHandled')">
         {{ t("I've handled it", 'Ya lo he atendido') }}
       </UiBtn>
@@ -144,5 +150,20 @@ const quietText = computed(() => {
   >
     <span class="text-[11.5px] text-ink-muted">{{ quietText }}</span>
     <NuxtLink v-if="links" to="/growth/receptionist" class="shrink-0 text-[11.5px] font-normal text-brand-text hover:underline">{{ t('Receptionist settings', 'Ajustes de la recepcionista') }} →</NuxtLink>
+  </div>
+
+  <!-- A patient's conversation the receptionist has not written in lately:
+  it will answer here when they write. The way to keep it out before it
+  does, for a conversation a person is dealing with by hand. -->
+  <div
+    v-else-if="kind === 'patient' && (state === 'none' || state === null)"
+    class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-1.5"
+    data-test="ai-banner"
+    data-state="none"
+  >
+    <span class="text-[11.5px] text-ink-muted">{{ t('The receptionist answers here when they write.', 'La recepcionista responde aquí cuando escriban.') }}</span>
+    <button type="button" class="shrink-0 text-[11.5px] font-normal text-brand-text hover:underline" data-test="take-over" @click="$emit('takeOver')">
+      {{ t('Take over', 'Tomar el control') }}
+    </button>
   </div>
 </template>

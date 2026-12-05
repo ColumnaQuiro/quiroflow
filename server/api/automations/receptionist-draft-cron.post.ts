@@ -4,6 +4,7 @@ import { hasGrowth, hasReceptionist } from '~/server/utils/requireGrowth'
 import { TRIAL_ALLOWANCE_COLUMNS, overMonthlyLimit, trialAllowanceUsedUp } from '~/server/utils/receptionistUsage'
 import { TYPING_PAUSE_SECONDS, stillTyping } from '~/utils/receptionistAutoReply'
 import { accountsAnsweringNow } from '~/server/utils/receptionistHeld'
+import { aiPausedConversations } from '~/server/utils/receptionistPause'
 
 // Drafts a reply for every lead waiting on one, so the draft is there before
 // anybody goes looking.
@@ -267,9 +268,13 @@ async function patientsDue(supabase: any, accountIds: string[], since: string, p
     return []
   }
   const draftedThrough = new Map<string, string>((drafts ?? []).map((d: { conversation_key: string; drafted_through_at: string }) => [d.conversation_key, d.drafted_through_at]))
+  // A person took the conversation ("Tomar el control"): nothing is drafted
+  // or sent there until it is handed back, as for a lead that is 'paused'.
+  const paused = await aiPausedConversations(supabase, Array.from(newest.keys()))
 
   return Array.from(newest.entries())
     .filter(([id, m]) => {
+      if (paused.has(id)) return false
       const through = draftedThrough.get(id)
       return (!through || new Date(m.at).getTime() > new Date(through).getTime()) && !stillTyping(m.at, new Date(), pause)
     })

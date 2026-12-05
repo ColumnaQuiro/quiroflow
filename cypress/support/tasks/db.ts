@@ -4460,9 +4460,9 @@ async function teamMemberById(opts: { teamMemberId: string }) {
 
 /** A patient's invoices with their lines -- what a fee left behind. */
 async function invoicesFor(opts: { patientId: string }) {
-  const { data, error } = await admin.from('invoices').select('id, status, total_cents, invoice_line_items(description)').eq('patient_id', opts.patientId).order('created_at')
+  const { data, error } = await admin.from('invoices').select('id, invoice_number, status, total_cents, invoice_line_items(description)').eq('patient_id', opts.patientId).order('created_at')
   if (error) throw error
-  return data as { id: string; status: string; total_cents: number; invoice_line_items: { description: string }[] }[]
+  return data as { id: string; invoice_number: string; status: string; total_cents: number; invoice_line_items: { description: string }[] }[]
 }
 
 /** The account's cancellation fee (Settings -> Scheduling policies). */

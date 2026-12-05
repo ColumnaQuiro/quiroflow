@@ -61,20 +61,23 @@ describe('Logging a session from a shared bono', () => {
               expect(invoices, 'one charge for the visit just logged').to.have.length(1)
               expect(invoices[0].total_cents, "the bono's per-session rate").to.eq(4400)
               expect(invoices[0].status, 'the family had already paid for this session').to.eq('paid')
+              const number = invoices[0].invoice_number as string
+
+              // And each record keeps its own balance right: the session was
+              // paid with the parent's money, so its 44 EUR moves from the
+              // parent to the child (20261205192418). Without it the child read
+              // -44 for a visit her family prepaid and the parent +44 of credit
+              // that was really her session.
+              cy.task('db:liveBalance', { patientId: child.id }).should('eq', 0)
+              cy.task('db:liveBalance', { patientId: parent.id }).should('eq', 0)
+
+              // The Money tab says whose bono paid, on both records.
+              cy.contains('button', 'Account ledger').click()
+              cy.contains('tr', number).should('contain.text', "Paid from Padre Comparte's bono.")
+              cy.visit(`/patients/${parent.id}?tab=billing`)
+              cy.contains('button', 'Account ledger', { timeout: 15000 }).click()
+              cy.contains('tr', number).should('contain.text', 'Bono session used by Hija Recibe').find('[data-cy=ledger-debit]').should('contain.text', '44,00')
             })
-
-            // And each record keeps its own balance right: the session was
-            // paid with the parent's money, so its 44 EUR moves from the
-            // parent to the child (20261205192418). Without it the child read
-            // -44 for a visit her family prepaid and the parent +44 of credit
-            // that was really her session.
-            cy.task('db:liveBalance', { patientId: child.id }).should('eq', 0)
-            cy.task('db:liveBalance', { patientId: parent.id }).should('eq', 0)
-
-            // The Money tab says whose bono paid, on both records.
-            cy.contains("Paid from Padre Comparte's bono.", { timeout: 15000 }).should('be.visible')
-            cy.visit(`/patients/${parent.id}?tab=billing`)
-            cy.contains('Bono session used by Hija Recibe', { timeout: 15000 }).should('be.visible')
           })
         })
       })

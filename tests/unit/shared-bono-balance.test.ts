@@ -92,6 +92,14 @@ describe('shared_bono_draws, as the migration defines it', () => {
     expect(view).toContain('join package_purchases pp on pp.id = li.package_purchase_id')
   })
 
+  it('leaves out a receipt the hand correction of 5 Dec 2026 already moved', () => {
+    // A 'bono-cutover-familia' row on the patient who had the visit covers
+    // every receipt raised before it: counting those again double counts.
+    expect(view).toContain("c.external_reference like 'bono-cutover-familia%'")
+    expect(view).toContain('c.patient_id = i.patient_id')
+    expect(view).toContain('c.created_at >= i.created_at')
+  })
+
   it('moves only the part of a receipt no payment covered', () => {
     expect(view).toContain('greatest(0, i.total_cents - coalesce(paid.amount_cents, 0))')
   })

@@ -34,10 +34,16 @@
 -- settle_covered_bono_session_charges), is exactly what it was.
 --
 -- Only receipts that carry a bono line (invoice_line_items.package_purchase_id)
--- are looked at. Imported Quirocitas receipts have no lines at all, and their
--- split was corrected by hand on 5 Dec 2026 with balance-only account_credits
--- rows (external_reference 'bono-cutover-familia-...'); this cannot reach
--- them. An UNPAID receipt is left where it is -- the person who had the visit
+-- are looked at, so imported Quirocitas receipts, which have no lines, are
+-- never reached. One clinic's split was also corrected by hand on 5 Dec 2026
+-- with balance-only account_credits rows (external_reference
+-- 'bono-cutover-familia-...') on both sides of each family, and that
+-- correction counted the visits taken in QuiroFlow up to then as well: its
+-- beneficiaries read 0 the moment it was written. So a receipt older than a
+-- familia row on the patient who had the visit is left out -- it has been
+-- moved once already. Measured before writing this: without that rule
+-- eleven beneficiaries there would have gone into credit by their own
+-- sessions and two owners into debt. An UNPAID receipt is left where it is -- the person who had the visit
 -- does owe it until the family's money covers it, and once it does
 -- (settle_covered_bono_session_charges) the receipt turns paid and moves.
 -- A void or refund receipt moves nothing.
@@ -74,6 +80,15 @@ create or replace view public.shared_bono_draws
   where i.status = 'paid'
     and not coalesce(i.is_refund, false)
     and pp.patient_id <> i.patient_id
+    -- Already moved by hand: a 'bono-cutover-familia' correction on this
+    -- patient covers every receipt raised before it was written.
+    and not exists (
+      select 1
+      from account_credits c
+      where c.patient_id = i.patient_id
+        and c.external_reference like 'bono-cutover-familia%'
+        and c.created_at >= i.created_at
+    )
   group by i.id, pp.patient_id, paid.amount_cents
   having least(
       sum(li.price_cents * li.quantity),

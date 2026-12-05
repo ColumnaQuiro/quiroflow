@@ -890,6 +890,8 @@ function practitionerBadge(a: Appointment, c: Column): PractitionerBadgeView | n
   // A practitioner's own column or tab, and the no-practitioner tab, already
   // say whose the visits are.
   if (c.practitionerId || who.value !== ALL_PRACTITIONERS) return null
+  // Switched off in the gear ("Profesional en la cita").
+  if (!calendarView.practitionerBadge) return null
   if (!a.practitioner_id) return { initials: '', color: null, name: null }
   const p = practitioners.value.find((x) => x.id === a.practitioner_id)
   // Someone no longer on the team: no badge, rather than a "?" that would

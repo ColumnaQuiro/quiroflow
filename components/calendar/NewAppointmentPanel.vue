@@ -230,7 +230,11 @@ const practitionerCards = computed(() =>
     return {
       id: m.id,
       name: m.full_name,
-      disabled: !!clash || off,
+      // Out of hours is a question, not a wall: the card can be chosen, says so
+      // in amber, and booking asks "¿Reservarla de todos modos?" (outOfHoursAsk),
+      // the way moving a visit there does.
+      disabled: !!clash,
+      off,
       note: off ? t('Not working then', 'Fuera de horario') : clash ? t(`With ${clash.label}`, `Con ${clash.label}`) : t('Free', 'Libre'),
     }
   }),
@@ -1019,7 +1023,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
               @click="choosePractitioner(p.id)"
             >
               <span class="text-[14px] font-normal">{{ p.name }}</span>
-              <span class="text-[12px]" :class="p.disabled ? 'text-ink-muted' : 'font-semibold text-success-text'">{{ p.note }}</span>
+              <span class="text-[12px]" :class="p.disabled ? 'text-ink-muted' : p.off ? 'font-semibold text-warning-text' : 'font-semibold text-success-text'" :data-cy="p.off ? 'create-practitioner-off-hours' : undefined">{{ p.note }}</span>
             </button>
             <button
               type="button"
@@ -1049,7 +1053,13 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
             </label>
           </div>
 
-          <div v-if="validTime && !clash" class="mt-3 flex items-center gap-2 rounded-ctl border border-success-border bg-success-bg px-3 py-2.5 text-[13px]" data-cy="create-free">
+          <!-- Free of bookings but outside the practitioner's hours (a closed day, an
+               early start): not "free", and booking will ask before it goes ahead. -->
+          <div v-if="validTime && !clash && outOfHours" class="mt-3 flex items-start gap-2 rounded-ctl border border-warning-border bg-warning-bg px-3 py-2.5 text-[13px]" data-cy="create-off-hours">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" class="mt-0.5 shrink-0 text-warning-accent" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v6M12 16.5v.5" /></svg>
+            <span><strong class="text-warning-text">{{ t(`${practitionerFirst} is not working ${formatTime(startsAt)}–${formatTime(endsAt)}`, `${practitionerFirst} no trabaja de ${formatTime(startsAt)} a ${formatTime(endsAt)}`) }}</strong><span class="text-ink-700">{{ t('. You can still book it: you will be asked first.', '. Puedes reservarla igualmente: te lo preguntaremos antes.') }}</span></span>
+          </div>
+          <div v-else-if="validTime && !clash" class="mt-3 flex items-center gap-2 rounded-ctl border border-success-border bg-success-bg px-3 py-2.5 text-[13px]" data-cy="create-free">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-success-accent" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>
             <span><strong class="text-success-text">{{ t(`${formatTime(startsAt)}–${formatTime(endsAt)} is free`, `${formatTime(startsAt)}–${formatTime(endsAt)} está libre`) }}</strong><span class="text-ink-500"><template v-if="roomLabel">{{ t(` in ${roomLabel}`, ` en ${roomLabel}`) }}</template><template v-if="practitionerFirst">{{ t(` with ${practitionerFirst}`, ` con ${practitionerFirst}`) }}</template></span></span>
           </div>

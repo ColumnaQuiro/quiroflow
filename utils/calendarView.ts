@@ -78,6 +78,9 @@ export interface CalendarViewPrefs {
   avisoOrder: CalendarAviso[]
   /** The red line at the current time. */
   nowLine: boolean
+  /** On the whole-clinic tab, the practitioner's initial in their colour on
+   *  each visit. Off: the visit says nothing about whose it is. */
+  practitionerBadge: boolean
   /** Hovering a visit marks that patient's days in the month strip, and
    *  rings their visits on the grid. */
   markPatientDays: boolean
@@ -108,7 +111,7 @@ export function clickOpensPanel(): boolean {
 }
 
 export function defaultCalendarView(): CalendarViewPrefs {
-  return { size: 'normal', statusLook: 'icon', confirmedCheck: true, marks: { ...MARK_DEFAULTS }, avisos: { ...AVISO_DEFAULTS }, avisoOrder: [...CALENDAR_AVISOS], nowLine: true, markPatientDays: true, hiddenCounts: [] }
+  return { size: 'normal', statusLook: 'icon', confirmedCheck: true, marks: { ...MARK_DEFAULTS }, avisos: { ...AVISO_DEFAULTS }, avisoOrder: [...CALENDAR_AVISOS], nowLine: true, practitionerBadge: true, markPatientDays: true, hiddenCounts: [] }
 }
 
 /** A stored order made whole: known flags once each, in the order stored,
@@ -146,6 +149,7 @@ export function parseCalendarView(raw: unknown): CalendarViewPrefs {
   }
   out.avisoOrder = normaliseAvisoOrder(r.avisoOrder)
   if (typeof r.nowLine === 'boolean') out.nowLine = r.nowLine
+  if (typeof r.practitionerBadge === 'boolean') out.practitionerBadge = r.practitionerBadge
   if (typeof r.markPatientDays === 'boolean') out.markPatientDays = r.markPatientDays
   if (Array.isArray(r.hiddenCounts)) {
     out.hiddenCounts = STAGE_FILTERS.filter((f) => (r.hiddenCounts as unknown[]).includes(f))

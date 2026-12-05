@@ -1956,7 +1956,9 @@ function buildBlockView(appt: AppointmentRow): BlockView {
     // Not on a visit that did not happen: nobody is there to wish it to.
     birthday: !appt.deleted_at && stage !== 'cancelled' && stage !== 'noshow' && isBirthdayOn(appt.patients?.date_of_birth, toDateKey(new Date(appt.starts_at))),
     marker: visitMarkerById.value[appt.id] ?? null,
-    practitioner: practitionerFilter.value === ALL_PRACTITIONERS ? practitionerBadgeFor(appt.practitioner_id, appt.team_members) : null,
+    // The gear's "Profesional en la cita" off: no initial, and the meta line
+    // names the practitioner in words where it has room.
+    practitioner: practitionerFilter.value === ALL_PRACTITIONERS && calendarView.practitionerBadge ? practitionerBadgeFor(appt.practitioner_id, appt.team_members) : null,
   }, calendarView)
 }
 

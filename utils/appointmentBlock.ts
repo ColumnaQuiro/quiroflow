@@ -179,8 +179,8 @@ const META_MIN_PX = 64
 const NOTE_PX = 17
 // The forms chip (AlertChip, 14px): the clipboard and how many, "2".
 const FORMS_PX = 28
-// Week blocks: 11px semibold, 5px padding a side plus the border.
-const WEEK_NAME_CHAR_PX = 6.6
+// Week blocks: 12px names (11px until Dec 2026), 5px padding a side plus the border.
+const WEEK_NAME_CHAR_PX = 7.2
 const WEEK_INNER_PAD_PX = 12
 // The red-flags icon at week size.
 const WEEK_ICON_PX = 11

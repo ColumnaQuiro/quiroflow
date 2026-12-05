@@ -2538,7 +2538,8 @@ function foldPlaces(list: AppointmentRow[]): AppointmentRow[] {
         tone: s.tone,
         mixed: s.mixed,
         typeName: type?.name ?? t('Two types', 'Dos tipos'),
-        color: type?.color ?? first.appointment_types?.color ?? '#94a3b8',
+        // Two types share no colour: the bar is then the theme's neutral line.
+        color: type?.color ?? '',
       },
     }
   })
@@ -5409,7 +5410,7 @@ function showNowLineOn(day: Date) {
                       >
                         <!-- The count first: in a room's sliver of a day it is
                              all that fits, and the time is on the grid beside it. -->
-                        <span aria-hidden="true" class="absolute inset-y-0 left-0 w-[3px]" :style="{ background: appt._places.color }" />
+                        <span aria-hidden="true" class="absolute inset-y-0 left-0 w-[3px] bg-line-control" :style="appt._places.color ? { background: appt._places.color } : undefined" />
                         <span
                           class="shrink-0 rounded px-0.5 font-semibold tabular-nums"
                           :class="appt._places.tone === 'over' ? 'bg-warning-bg text-warning-text' : ''"

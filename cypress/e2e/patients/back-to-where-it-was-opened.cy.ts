@@ -12,6 +12,9 @@ describe("The patient record's back arrow", () => {
         // Three weeks out: never the week the calendar opens on by itself.
         const later = new Date(todayAt(11, 0))
         later.setDate(later.getDate() + 21)
+        // On a weekday: the calendar opens on the work week, which has no
+        // Saturday or Sunday, so from a weekend run three weeks out is one.
+        while (later.getDay() === 0 || later.getDay() === 6) later.setDate(later.getDate() + 1)
         cy.task<{ id: string }>('db:createAppointment', {
           accountId: account.accountId,
           clinicId: account.clinicId,

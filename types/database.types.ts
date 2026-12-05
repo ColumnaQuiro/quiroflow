@@ -3335,6 +3335,7 @@ export type Database = {
         Row: {
           account_id: string
           clinic_id: string
+          color: string | null
           created_at: string
           created_by: string | null
           ends_at: string
@@ -3343,11 +3344,13 @@ export type Database = {
           practitioner_id: string | null
           public_holiday: string | null
           room_id: string | null
+          series_id: string | null
           starts_at: string
         }
         Insert: {
           account_id: string
           clinic_id: string
+          color?: string | null
           created_at?: string
           created_by?: string | null
           ends_at: string
@@ -3356,11 +3359,13 @@ export type Database = {
           practitioner_id?: string | null
           public_holiday?: string | null
           room_id?: string | null
+          series_id?: string | null
           starts_at: string
         }
         Update: {
           account_id?: string
           clinic_id?: string
+          color?: string | null
           created_at?: string
           created_by?: string | null
           ends_at?: string
@@ -3369,6 +3374,7 @@ export type Database = {
           practitioner_id?: string | null
           public_holiday?: string | null
           room_id?: string | null
+          series_id?: string | null
           starts_at?: string
         }
         Relationships: [

@@ -36,6 +36,7 @@ describe('Practitioners under the room columns', () => {
       cy.login(account.email, account.password)
       cy.visit('/calendar')
       cy.contains('select', 'Work week').select('day')
+      cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
       // With two practitioners the calendar opens on one of them.
       choosePractitioner('all')
       cy.get('[data-cy=day-column-head][data-room="Sala Compartida"] [data-cy=day-column-staff]').should('have.text', 'Test Owner · Colega Sala')

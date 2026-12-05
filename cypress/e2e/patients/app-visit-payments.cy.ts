@@ -175,6 +175,7 @@ describe('Paying a visit from the patient app', () => {
         cy.login(c.account.email, c.account.password)
         cy.visit('/calendar')
         cy.contains('select', 'Work week').select('day')
+        cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
         cy.get('[aria-label="Next"]').click()
         cy.contains('[data-cy=appt-block]', 'Lucía Prepago').click()
         cy.get('[data-cy=cancel-appointment]').click()

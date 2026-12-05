@@ -12,6 +12,7 @@ describe('The now line', () => {
       cy.login(account.email, account.password)
       cy.visit('/calendar')
       cy.contains('select', 'Work week').select('day')
+      cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
 
       if (!withinGrid()) {
         cy.get('[data-cy=now-line]').should('not.exist')

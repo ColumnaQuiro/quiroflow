@@ -36,6 +36,7 @@ describe('Calendar: hours kept for online booking', () => {
       cy.login(account.email, account.password)
       cy.visit('/calendar')
       cy.contains('select', 'Work week').select('day')
+      cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
 
       // cy.contains, not get().first(): the grid redraws once its reference
       // data arrives, and a subject taken before that is detached. contains

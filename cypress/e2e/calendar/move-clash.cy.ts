@@ -35,6 +35,7 @@ function openDay(account: StaffAccount, firstBlock: string) {
   cy.login(account.email, account.password)
   cy.visit('/calendar')
   cy.contains('select', 'Work week').select('day')
+  cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
   // Week view prints the whole name too where it fits, so the name alone no
   // longer says the day grid is up -- and a drag begun on a week block lands
   // on an element the switch is about to replace.

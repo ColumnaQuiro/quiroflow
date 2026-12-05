@@ -362,6 +362,7 @@ describe('Appointment types', () => {
         // Not offered for a new appointment...
         cy.visit('/calendar')
         cy.contains('select', 'Work week').select('day')
+        cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
         openNewAppointmentPanel()
         cy.get('[data-cy=create-sheet]').within(() => {
           cy.contains('[data-cy=create-type]', 'Revisión').should('exist')
@@ -371,6 +372,7 @@ describe('Appointment types', () => {
         // ...but still on the appointment that has it, and still its type when that is changed.
         cy.visit('/calendar')
         cy.contains('select', 'Work week').select('day')
+        cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
         cy.get('[aria-label="Next"]').click()
         cy.contains('[data-cy=appt-block]', 'Clara Vidal').click()
         cy.get('[data-cy=appt-sheet]').should('contain.text', 'Ajuste')

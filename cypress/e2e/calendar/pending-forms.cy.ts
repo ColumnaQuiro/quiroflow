@@ -55,6 +55,7 @@ describe('Calendar: forms the patient has not completed', () => {
       cy.login(account.email, account.password)
       cy.visit('/calendar')
       cy.contains('select', 'Work week').select('day')
+      cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
 
       block('Ana Ruiz').find('[data-cy=appt-block-forms]').should('have.attr', 'title', '2 forms not completed')
       // Said to a screen reader too, in the block's own label.

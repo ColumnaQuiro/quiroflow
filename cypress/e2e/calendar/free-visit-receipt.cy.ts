@@ -39,6 +39,7 @@ describe('Charging a free visit', () => {
       cy.login(account.email, account.password)
       cy.visit('/calendar')
       cy.contains('select', 'Work week').select('day')
+      cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
       cy.contains('[data-cy=appt-block]', 'Gratis Charla').click()
       cy.get('[data-cy=appt-sheet]').within(() => {
         cy.get('[data-cy=appt-tab-billing]').click()

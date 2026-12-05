@@ -49,6 +49,7 @@ describe('The appointment panel and a bono with money owed on it', () => {
         cy.login(account.email, account.password)
         cy.visit('/calendar')
         cy.contains('select', 'Work week').select('day')
+        cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
         cy.get('[aria-label="Previous"]').click()
         assertDayGridShows(bookedDay)
 

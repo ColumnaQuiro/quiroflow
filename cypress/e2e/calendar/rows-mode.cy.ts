@@ -27,6 +27,7 @@ describe('Visits at the same time, in rows', () => {
       cy.login(account.email, account.password)
       cy.visit('/calendar')
       cy.contains('select', 'Work week').select('day')
+      cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
 
       // Columns: six lanes, the last of them the "+3 more" chip. The switch
       // is in the toolbar's display popover.

@@ -11,6 +11,7 @@ describe('Calendar headers', () => {
       cy.login(account.email, account.password)
       cy.visit('/calendar')
       cy.contains('select', 'Work week').select('day')
+      cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
 
       cy.get('[data-cy=grid-scroller]').scrollTo(200, 500, { ensureScrollable: false })
       cy.get('[data-cy=grid-scroller]').then(($sc) => {

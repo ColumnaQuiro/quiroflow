@@ -21,6 +21,7 @@ describe('Checking a patient in before their slot', () => {
         cy.login(account.email, account.password)
         cy.visit('/calendar')
         cy.contains('select', 'Work week').select('day')
+        cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
         cy.get('[aria-label="Next"]').click()
         cy.contains('[data-cy=appt-block]', 'Pronto Llegado').click()
 

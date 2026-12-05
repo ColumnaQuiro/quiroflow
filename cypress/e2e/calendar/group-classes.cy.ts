@@ -204,6 +204,7 @@ describe('Group classes', () => {
               cy.login(account.email, account.password)
               cy.visit('/calendar')
               cy.contains('select', 'Work week', { timeout: 20000 }).select('day')
+              cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
               cy.get('[aria-label="Next"]').click()
               cy.get(`[data-cy=class-block][data-session-id=${s.id}]`, { timeout: 20000 }).scrollIntoView().click({ force: true })
               cy.get('[data-cy=class-edit]').click()

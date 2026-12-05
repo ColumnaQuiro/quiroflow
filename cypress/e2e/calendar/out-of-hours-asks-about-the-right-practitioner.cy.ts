@@ -88,6 +88,7 @@ function enterRescheduleMode() {
   choosePractitioner('all')
   cy.get('[data-cy=practitioner-picker]').should('contain.text', 'Whole clinic')
   cy.contains('select', 'Work week').select('day')
+  cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
   cy.contains('Lauren Movida').click({ force: true })
   cy.get('[data-cy=appt-sheet]').should('be.visible')
   cy.get('[data-cy=move-appointment]').click()

@@ -83,6 +83,7 @@ describe('Calendar: the day at a glance', () => {
       cy.login(account.email, account.password)
       cy.visit('/calendar')
       cy.contains('select', 'Work week').select('day')
+      cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
 
       block('Sergio Navarro').should('have.attr', 'data-stage', 'pending')
       block('Elena Castro').should('have.attr', 'data-stage', 'online')
@@ -131,6 +132,7 @@ describe('Calendar: the day at a glance', () => {
       cy.login(account.email, account.password)
       cy.visit('/calendar')
       cy.contains('select', 'Work week').select('day')
+      cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
 
       cy.get('[data-cy=day-counts-total]').should('contain.text', '9')
       cy.get('[data-cy=day-filter-pending]').invoke('text').should('match', /2\s*unconfirmed/)
@@ -164,6 +166,7 @@ describe('Calendar: the day at a glance', () => {
       cy.login(account.email, account.password)
       cy.visit('/calendar')
       cy.contains('select', 'Work week').select('day')
+      cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
       block('Laura Gómez').should('exist')
 
       // Room 1 is the first column and empty. To the top of the day (08:00,

@@ -1,7 +1,10 @@
 <script setup lang="ts">
+import { BLOCK_COLORS } from '~/utils/calendarPalette'
+import { BLOCK_REPEAT_MAX, blockAddDays, blockDayDiff, blockRepeatDays, type BlockRepeatUnit } from '~/utils/blockRepeat'
+
 interface RoomOption { id: string; name: string }
 interface TeamMemberOption { id: string; full_name: string }
-interface EditingBlock { id: string; room_id: string | null; practitioner_id: string | null; starts_at: string; ends_at: string; note: string | null }
+interface EditingBlock { id: string; room_id: string | null; practitioner_id: string | null; starts_at: string; ends_at: string; note: string | null; color?: string | null; series_id?: string | null }
 
 const props = defineProps<{
   rooms: RoomOption[]
@@ -9,6 +12,8 @@ const props = defineProps<{
   block?: EditingBlock
   prefillDate?: string
   prefillTime?: string
+  /** A stretch selected on the grid ends here. */
+  prefillEndTime?: string
   prefillRoomId?: string
   prefillPractitionerId?: string
 }>()
@@ -76,8 +81,59 @@ const endDate = ref(
     : (props.prefillDate ?? toDateInput(new Date().toISOString())),
 )
 const startTime = ref(props.block ? toTimeInput(props.block.starts_at) : (props.prefillTime ?? '09:00'))
-const endTime = ref(props.block ? toTimeInput(props.block.ends_at) : '10:00')
+const endTime = ref(props.block ? toTimeInput(props.block.ends_at) : (props.prefillEndTime ?? '10:00'))
 const note = ref(props.block?.note ?? '')
+// '' is no colour: the grey stripes every block had before colours.
+const color = ref(props.block?.color ?? '')
+
+// -- Repeat (PracticeHub's "Repeat Rules") ----------------------------------
+// Only when creating: a repeated block is saved as one row per day it falls
+// on, sharing a series_id (utils/blockRepeat.ts says why), so what an
+// existing series can be asked is "this one or all of them", below.
+const repeat = ref<'none' | BlockRepeatUnit>('none')
+const repeatEvery = ref(1)
+const repeatWeekdays = ref<number[]>([])
+const repeatUntil = ref('')
+watch(repeat, (unit) => {
+  if (unit === 'none') return
+  if (!repeatWeekdays.value.length) repeatWeekdays.value = [new Date(`${startDate.value}T12:00`).getDay()]
+  if (!repeatUntil.value || repeatUntil.value < startDate.value) repeatUntil.value = blockAddDays(startDate.value, unit === 'month' ? 182 : 28)
+})
+// Monday first, as the calendar draws the week. 5 Jan 2026 was a Monday.
+const weekdayOptions = computed(() =>
+  [1, 2, 3, 4, 5, 6, 0].map((w) => {
+    const d = new Date(2026, 0, 4 + (w === 0 ? 7 : w), 12)
+    return { value: w, short: d.toLocaleDateString(t('en-GB', 'es-ES'), { weekday: 'narrow' }), long: d.toLocaleDateString(t('en-GB', 'es-ES'), { weekday: 'long' }) }
+  }),
+)
+function toggleWeekday(w: number) {
+  repeatWeekdays.value = repeatWeekdays.value.includes(w) ? repeatWeekdays.value.filter((x) => x !== w) : [...repeatWeekdays.value, w]
+}
+const repeatDays = computed(() =>
+  repeat.value === 'none' ? [startDate.value] : blockRepeatDays(startDate.value, { unit: repeat.value, every: repeatEvery.value, weekdays: repeatWeekdays.value, until: repeatUntil.value }),
+)
+const repeatSummary = computed(() => {
+  const days = repeatDays.value
+  if (repeat.value === 'none' || !days.length) return ''
+  const fmt = (key: string) => new Date(`${key}T12:00`).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short', year: 'numeric' })
+  const n = days.length
+  if (n === 1) return t('1 block, on the first day only.', '1 bloqueo, solo el primer día.')
+  const capped = n >= BLOCK_REPEAT_MAX ? ` ${t('That is the most one series can hold.', 'Es el máximo de una serie.')}` : ''
+  return t(`${n} blocks, from ${fmt(days[0]!)} to ${fmt(days[n - 1]!)}.`, `${n} bloqueos, del ${fmt(days[0]!)} al ${fmt(days[n - 1]!)}.`) + capped
+})
+
+// -- An existing series: this block or all of them --------------------------
+const seriesId = props.block?.series_id ?? null
+const seriesScope = ref<'one' | 'all'>('one')
+const seriesCount = ref(0)
+if (seriesId) {
+  supabase
+    .from('availability_blocks')
+    .select('id', { count: 'exact', head: true })
+    .eq('series_id', seriesId)
+    .then(({ count }) => (seriesCount.value = count ?? 0))
+}
+const inSeries = computed(() => !!seriesId && seriesCount.value > 1)
 const error = ref('')
 const saving = ref(false)
 
@@ -99,22 +155,58 @@ async function save() {
     error.value = t('End must be after start.', 'La hora de fin debe ser posterior a la de inicio.')
     return
   }
+  if (!props.block && repeat.value === 'week' && !repeatWeekdays.value.length) {
+    error.value = t('Choose at least one day of the week.', 'Elige al menos un día de la semana.')
+    return
+  }
+  if (!props.block && repeat.value !== 'none' && (!repeatUntil.value || repeatUntil.value < startDate.value)) {
+    error.value = t('The repeat must end on or after the first day.', 'La repetición debe terminar el primer día o después.')
+    return
+  }
   saving.value = true
 
-  const payload = {
+  const fields = {
     account_id: store.accountId!,
     clinic_id: store.currentClinicId!,
     room_id: roomId.value || null,
     practitioner_id: practitionerId.value || null,
-    starts_at: startsAt.toISOString(),
-    ends_at: endsAt.toISOString(),
     note: note.value.trim() || null,
+    color: color.value || null,
     created_by: store.teamMember?.id,
   }
+  // Start and end of the block falling on `day`, typed times on that day's
+  // own clock, so a clock change in the series moves nothing.
+  const spanDays = blockDayDiff(startDate.value, endDate.value)
+  const rangeOn = (day: string) => {
+    const end = blockAddDays(day, spanDays)
+    return {
+      starts_at: (wholeDay.value ? new Date(`${day}T00:00`) : new Date(`${day}T${startTime.value}`)).toISOString(),
+      ends_at: (wholeDay.value ? new Date(`${blockAddDays(end, 1)}T00:00`) : new Date(`${end}T${endTime.value}`)).toISOString(),
+    }
+  }
 
-  const result = props.block
-    ? await supabase.from('availability_blocks').update(payload).eq('id', props.block.id)
-    : await supabase.from('availability_blocks').insert(payload)
+  let result: { error: { message: string } | null }
+  if (props.block && seriesId && inSeries.value && seriesScope.value === 'all') {
+    // Every block in the series takes the new details and times, each on its
+    // own day -- moved by as many days as this one's date was moved.
+    const { data: rows, error: readError } = await supabase.from('availability_blocks').select('id, starts_at').eq('series_id', seriesId)
+    if (readError || !rows) {
+      result = { error: readError ?? { message: t('Could not read the series.', 'No se pudo leer la serie.') } }
+    } else {
+      const shift = blockDayDiff(toDateInput(props.block.starts_at), startDate.value)
+      result = await supabase.from('availability_blocks').upsert(
+        rows.map((r) => ({ id: r.id, ...fields, series_id: seriesId, ...rangeOn(blockAddDays(toDateInput(r.starts_at), shift)) })),
+        { onConflict: 'id' },
+      )
+    }
+  } else if (props.block) {
+    result = await supabase.from('availability_blocks').update({ ...fields, starts_at: startsAt.toISOString(), ends_at: endsAt.toISOString() }).eq('id', props.block.id)
+  } else if (repeat.value !== 'none' && repeatDays.value.length > 1) {
+    const newSeries = crypto.randomUUID()
+    result = await supabase.from('availability_blocks').insert(repeatDays.value.map((day) => ({ ...fields, series_id: newSeries, ...rangeOn(day) })))
+  } else {
+    result = await supabase.from('availability_blocks').insert({ ...fields, starts_at: startsAt.toISOString(), ends_at: endsAt.toISOString() })
+  }
 
   saving.value = false
   if (result.error) {
@@ -126,9 +218,15 @@ async function save() {
 
 async function remove() {
   if (!props.block) return
-  if (!confirm(t('Remove this block?', '¿Eliminar este bloqueo?'))) return
+  const all = inSeries.value && seriesScope.value === 'all'
+  const question = all
+    ? t(`Remove all ${seriesCount.value} blocks in this series?`, `¿Eliminar los ${seriesCount.value} bloqueos de esta serie?`)
+    : t('Remove this block?', '¿Eliminar este bloqueo?')
+  if (!confirm(question)) return
   saving.value = true
-  const { error: deleteError } = await supabase.from('availability_blocks').delete().eq('id', props.block.id)
+  const { error: deleteError } = all
+    ? await supabase.from('availability_blocks').delete().eq('series_id', seriesId!)
+    : await supabase.from('availability_blocks').delete().eq('id', props.block.id)
   saving.value = false
   if (deleteError) {
     error.value = deleteError.message
@@ -151,6 +249,20 @@ const fieldId = useId()
       </div>
 
       <form class="mt-4 space-y-4" @submit.prevent="save">
+        <fieldset v-if="inSeries" class="rounded-ctl border border-line bg-surface-subtle px-3 py-2.5" data-cy="block-series-scope">
+          <legend class="sr-only">{{ t('Apply to', 'Aplicar a') }}</legend>
+          <p class="text-[12.5px] text-ink-600">{{ t(`This block repeats: it is one of ${seriesCount}.`, `Este bloqueo se repite: es uno de ${seriesCount}.`) }}</p>
+          <div class="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
+            <label class="flex items-center gap-2 text-[13px] text-ink-700">
+              <input v-model="seriesScope" type="radio" value="one" class="h-4 w-4 border-line-control text-brand focus:ring-brand" data-cy="block-scope-one" />
+              {{ t('Only this one', 'Solo este') }}
+            </label>
+            <label class="flex items-center gap-2 text-[13px] text-ink-700">
+              <input v-model="seriesScope" type="radio" value="all" class="h-4 w-4 border-line-control text-brand focus:ring-brand" data-cy="block-scope-all" />
+              {{ t('The whole series', 'Toda la serie') }}
+            </label>
+          </div>
+        </fieldset>
         <div>
           <label :for="`${fieldId}-practitionerId`" class="block text-[12.5px] font-normal text-ink-600">{{ t('Practitioner', 'Profesional') }}</label>
           <select :id="`${fieldId}-practitionerId`" v-model="practitionerId" class="mt-1 w-full rounded-ctl border border-line-control bg-surface px-3 py-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none" @change="practitionerChosen = true">
@@ -194,12 +306,83 @@ const fieldId = useId()
           <input :id="`${fieldId}-note`" v-model="note" type="text" :placeholder="t('e.g. maintenance, holiday', 'p. ej. mantenimiento, festivo')" class="mt-1 w-full rounded-ctl border border-line-control bg-surface px-3 py-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none" />
         </div>
 
+        <div role="radiogroup" :aria-label="t('Colour', 'Color')">
+          <span class="block text-[12.5px] font-normal text-ink-600">{{ t('Colour', 'Color') }}</span>
+          <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              role="radio"
+              :aria-checked="color === ''"
+              :title="t('No colour', 'Sin color')"
+              :aria-label="t('No colour', 'Sin color')"
+              data-cy="block-color-none"
+              class="cal-block-swatch-none h-7 w-7 rounded-full border border-line-control"
+              :class="color === '' ? 'ring-2 ring-brand ring-offset-2 ring-offset-surface' : ''"
+              @click="color = ''"
+            />
+            <button
+              v-for="c in BLOCK_COLORS"
+              :key="c.hex"
+              type="button"
+              role="radio"
+              :aria-checked="color === c.hex"
+              :title="t(c.en, c.es)"
+              :aria-label="t(c.en, c.es)"
+              data-cy="block-color"
+              :data-color="c.hex"
+              class="h-7 w-7 rounded-full border border-line"
+              :class="color === c.hex ? 'ring-2 ring-brand ring-offset-2 ring-offset-surface' : ''"
+              :style="{ background: c.hex }"
+              @click="color = c.hex"
+            />
+          </div>
+        </div>
+
+        <div v-if="!block" class="space-y-2">
+          <div>
+            <label :for="`${fieldId}-repeat`" class="block text-[12.5px] font-normal text-ink-600">{{ t('Repeat', 'Repetir') }}</label>
+            <select :id="`${fieldId}-repeat`" v-model="repeat" data-cy="block-repeat" class="mt-1 w-full rounded-ctl border border-line-control bg-surface px-3 py-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none">
+              <option value="none">{{ t('Does not repeat', 'No se repite') }}</option>
+              <option value="day">{{ t('Daily', 'Cada día') }}</option>
+              <option value="week">{{ t('Weekly', 'Cada semana') }}</option>
+              <option value="month">{{ t('Monthly', 'Cada mes') }}</option>
+            </select>
+          </div>
+          <template v-if="repeat !== 'none'">
+            <div class="flex items-center gap-2 text-[13px] text-ink-600">
+              <label :for="`${fieldId}-every`">{{ t('Every', 'Cada') }}</label>
+              <input :id="`${fieldId}-every`" v-model.number="repeatEvery" type="number" min="1" max="52" data-cy="block-repeat-every" class="w-16 rounded-ctl border border-line-control bg-surface px-2 py-1.5 text-[13px] text-ink-700 focus:border-brand focus:outline-none" />
+              <span>{{ repeat === 'day' ? (repeatEvery === 1 ? t('day', 'día') : t('days', 'días')) : repeat === 'week' ? (repeatEvery === 1 ? t('week', 'semana') : t('weeks', 'semanas')) : repeatEvery === 1 ? t('month', 'mes') : t('months', 'meses') }}</span>
+            </div>
+            <div v-if="repeat === 'week'" class="flex gap-1" role="group" :aria-label="t('Days of the week', 'Días de la semana')">
+              <button
+                v-for="w in weekdayOptions"
+                :key="w.value"
+                type="button"
+                :aria-pressed="repeatWeekdays.includes(w.value)"
+                :aria-label="w.long"
+                :title="w.long"
+                data-cy="block-repeat-weekday"
+                :data-weekday="w.value"
+                class="h-8 w-8 rounded-full border text-[12px] font-semibold uppercase"
+                :class="repeatWeekdays.includes(w.value) ? 'border-brand bg-brand text-brand-on' : 'border-line-control bg-surface text-ink-600 hover:border-line-controlHover'"
+                @click="toggleWeekday(w.value)"
+              >{{ w.short }}</button>
+            </div>
+            <div>
+              <label :for="`${fieldId}-until`" class="block text-[12.5px] font-normal text-ink-600">{{ t('Until', 'Hasta') }}</label>
+              <input :id="`${fieldId}-until`" v-model="repeatUntil" type="date" required :min="startDate" data-cy="block-repeat-until" class="mt-1 w-full rounded-ctl border border-line-control bg-surface px-3 py-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none" />
+            </div>
+            <p class="text-[12px] text-ink-muted2" data-cy="block-repeat-summary">{{ repeatSummary }}</p>
+          </template>
+        </div>
+
         <CalendarBlockClashes v-model:count="clashCount" :starts-at="clashStartsAt" :ends-at="clashEndsAt" :practitioner-id="practitionerId || null" :room-id="roomId || null" />
 
         <p v-if="error" class="text-[13px] text-danger-text">{{ error }}</p>
 
         <div class="flex items-center justify-between pt-2">
-          <button v-if="block" type="button" class="text-[13px] text-danger-text hover:opacity-80" @click="remove">{{ t('Remove block', 'Eliminar bloqueo') }}</button>
+          <button v-if="block" type="button" class="text-[13px] text-danger-text hover:opacity-80" data-cy="block-remove" @click="remove">{{ inSeries && seriesScope === 'all' ? t('Remove series', 'Eliminar serie') : t('Remove block', 'Eliminar bloqueo') }}</button>
           <div class="ml-auto flex gap-2">
             <UiBtn variant="secondary" @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</UiBtn>
             <UiBtn variant="primary" :disabled="saving" @click="save">{{ saving ? t('Saving…', 'Guardando…') : clashCount ? t('Block anyway', 'Bloquear igualmente') : t('Save', 'Guardar') }}</UiBtn>
@@ -209,3 +392,10 @@ const fieldId = useId()
     </div>
   </div>
 </template>
+
+<style scoped>
+/* "No colour" is the block as it has always looked: grey stripes. */
+.cal-block-swatch-none {
+  background: repeating-linear-gradient(135deg, rgb(var(--color-cal-block-stripe)) 0 3px, rgb(var(--color-surface)) 3px 7px);
+}
+</style>

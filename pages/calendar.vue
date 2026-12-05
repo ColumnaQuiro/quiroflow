@@ -148,7 +148,7 @@ interface AppointmentType {
 interface TeamMember { id: string; full_name: string; color: string; business_hours: BusinessHours | null }
 interface TeamMemberClinic { team_member_id: string; clinic_id: string; business_hours?: BusinessHours | null }
 
-interface AvailabilityBlock { id: string; room_id: string | null; practitioner_id: string | null; starts_at: string; ends_at: string; note: string | null }
+interface AvailabilityBlock { id: string; room_id: string | null; practitioner_id: string | null; starts_at: string; ends_at: string; note: string | null; color: string | null; series_id: string | null }
 
 interface AppointmentRow {
   id: string
@@ -1399,7 +1399,7 @@ async function loadAvailabilityBlocks() {
 
   const { data, error } = await supabase
     .from('availability_blocks')
-    .select('id, room_id, practitioner_id, starts_at, ends_at, note')
+    .select('id, room_id, practitioner_id, starts_at, ends_at, note, color, series_id')
     .eq('clinic_id', store.currentClinicId)
     .lt('starts_at', rangeEnd.toISOString())
     .gt('ends_at', rangeStart.toISOString())
@@ -1579,6 +1579,12 @@ function blockLabel(block: AvailabilityBlock) {
   return block.room_id === null ? t('Blocked (whole clinic)', 'Bloqueado (toda la clínica)') : t('Blocked', 'Bloqueado')
 }
 
+// A block's own colour (availability_blocks.color) reaches its CSS as a
+// variable; .cal-blocked-tinted mixes it into the stripes against the surface
+// token, so it reads in both themes. No colour: the grey stripes as before.
+function blockTint(block: AvailabilityBlock): Record<string, string> {
+  return block.color ? { '--block-color': block.color } : {}
+}
 function blocksForRoom(roomId: string) {
   if (!settings.showAvailability) return []
   return availabilityBlocks.value.filter((b) => (b.room_id === roomId || b.room_id === null) && blockAppliesToFilter(b))
@@ -4759,7 +4765,9 @@ function showNowLineOn(day: Date) {
                     v-for="block in blocksForRoom(col.id)"
                     :key="block.id"
                     class="cal-blocked absolute left-1 right-1 z-0 flex cursor-pointer items-center justify-center gap-1.5 overflow-hidden rounded-tile border border-line text-[12px] text-ink-muted"
-                    :style="{ top: `${blockBoxOnDay(block, anchorDate, dayTops, DAY_MIN_AVAILABILITY_PX).top + 1}px`, height: `${blockBoxOnDay(block, anchorDate, dayTops, DAY_MIN_AVAILABILITY_PX).height - 3}px` }"
+                    :class="{ 'cal-blocked-tinted': !!block.color }"
+                    :style="{ top: `${blockBoxOnDay(block, anchorDate, dayTops, DAY_MIN_AVAILABILITY_PX).top + 1}px`, height: `${blockBoxOnDay(block, anchorDate, dayTops, DAY_MIN_AVAILABILITY_PX).height - 3}px`, ...blockTint(block) }"
+                    :data-color="block.color ?? undefined"
                     data-cy="cal-blocked"
                     @click.stop="openBlockEditModal(block)"
                   >
@@ -5044,7 +5052,9 @@ function showNowLineOn(day: Date) {
                       v-for="block in blocksForRoomOnDay(day, col.id)"
                       :key="block.id"
                       class="cal-blocked absolute left-0.5 right-0.5 z-0 flex cursor-pointer items-center justify-center overflow-hidden rounded-tile border border-line px-0.5 text-[11px] text-ink-muted2"
-                      :style="{ top: `${blockBoxOnDay(block, day, weekTops, WEEK_MIN_AVAILABILITY_PX).top}px`, height: `${blockBoxOnDay(block, day, weekTops, WEEK_MIN_AVAILABILITY_PX).height}px` }"
+                      :class="{ 'cal-blocked-tinted': !!block.color }"
+                      :style="{ top: `${blockBoxOnDay(block, day, weekTops, WEEK_MIN_AVAILABILITY_PX).top}px`, height: `${blockBoxOnDay(block, day, weekTops, WEEK_MIN_AVAILABILITY_PX).height}px`, ...blockTint(block) }"
+                      :data-color="block.color ?? undefined"
                       :title="blockLabel(block)"
                       data-cy="cal-blocked"
                       @click.stop="openBlockEditModal(block)"
@@ -5412,5 +5422,15 @@ function showNowLineOn(day: Date) {
 .cal-blocked {
   border-color: rgb(var(--color-cal-block-border));
   background: repeating-linear-gradient(135deg, rgb(var(--color-cal-block-stripe)) 0 4px, rgb(var(--color-surface)) 4px 10px);
+}
+/* A block given a colour in "Bloquear horario": the same stripes and outline,
+   in its colour, mixed against the surface so dark mode stays dark. */
+.cal-blocked.cal-blocked-tinted {
+  border-color: color-mix(in srgb, var(--block-color) 55%, rgb(var(--color-surface)));
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--block-color) 34%, rgb(var(--color-surface))) 0 4px,
+    color-mix(in srgb, var(--block-color) 12%, rgb(var(--color-surface))) 4px 10px
+  );
 }
 </style>

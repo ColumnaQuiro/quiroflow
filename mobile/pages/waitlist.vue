@@ -9,6 +9,7 @@
 // CancelStep), through /api/waitlist/offer-next.
 import { normalizeSearchTerm, sanitizeSearchToken } from '../../utils/searchText'
 import { orderTypes } from '../../utils/appointmentTypes'
+import { waitlistTimeFromForm, waitlistTimeLabel, type WaitlistTimeMode } from '../../utils/waitlistOffer'
 
 definePageMeta({ layout: 'practitioner' })
 
@@ -24,6 +25,9 @@ interface Row {
   source?: string | null
   offer_expires_at: string | null
   offered_starts_at: string | null
+  /** The hours they can come, on the clinic's clock (null = any time). */
+  preferred_time_from: string | null
+  preferred_time_to: string | null
   patients: { id: string; first_name: string; last_name: string | null } | null
   appointment_types: { name: string } | null
   team_members: { full_name: string } | null
@@ -61,7 +65,7 @@ async function load() {
     // Named by column: waitlist_entries points at appointment_types twice
     // (wanted, and offered), and a bare appointment_types(name) is refused
     // as ambiguous (PGRST201) -- the whole select, not just that column.
-    .select('id, status, source, created_at, offer_expires_at, offered_starts_at, patients(id, first_name, last_name), appointment_types:appointment_type_id(name), team_members:practitioner_id(full_name)')
+    .select('id, status, source, created_at, offer_expires_at, offered_starts_at, preferred_time_from, preferred_time_to, patients(id, first_name, last_name), appointment_types:appointment_type_id(name), team_members:practitioner_id(full_name)')
     .order('created_at', { ascending: true })
   if (onlyActive.value) q = q.in('status', ['waiting', 'offered'])
   const { data, error } = await q
@@ -106,6 +110,15 @@ const types = ref<{ id: string; name: string; sort_order: number | null }[]>([])
 const team = ref<{ id: string; full_name: string }[]>([])
 const typeId = ref('')
 const practitionerId = ref('')
+// When they can come: any time, at one time, or between two (utils/waitlistOffer).
+const timeMode = ref<WaitlistTimeMode>('any')
+const timeFrom = ref('')
+const timeTo = ref('')
+const timeOptions = computed<{ key: WaitlistTimeMode; label: string }[]>(() => [
+  { key: 'any', label: t('Any time', 'Cualquier hora') },
+  { key: 'at', label: t('At a time', 'A una hora') },
+  { key: 'between', label: t('Between…', 'Entre…') },
+])
 const saving = ref(false)
 const addError = ref('')
 
@@ -116,6 +129,9 @@ async function openAdd() {
   picked.value = null
   typeId.value = ''
   practitionerId.value = ''
+  timeMode.value = 'any'
+  timeFrom.value = ''
+  timeTo.value = ''
   addError.value = ''
   if (!types.value.length) {
     const [{ data: ty }, { data: tm }] = await Promise.all([
@@ -161,6 +177,13 @@ async function add() {
     addError.value = t('No clinic selected.', 'No hay ninguna clínica seleccionada.')
     return
   }
+  const hours = waitlistTimeFromForm(timeMode.value, timeFrom.value, timeTo.value)
+  if ('error' in hours) {
+    addError.value = hours.error === 'order'
+      ? t('The first time has to be before the second.', 'La primera hora tiene que ser anterior a la segunda.')
+      : t('Choose the time.', 'Elige la hora.')
+    return
+  }
   saving.value = true
   addError.value = ''
   // Twice on the list would be offered two slots for one visit.
@@ -176,6 +199,7 @@ async function add() {
     patient_id: picked.value.id,
     appointment_type_id: typeId.value || null,
     practitioner_id: practitionerId.value || null,
+    ...hours,
     created_by: context.value.teamMemberId,
   } as never)
   saving.value = false
@@ -219,7 +243,7 @@ const field = 'h-11 rounded-ctl border border-line-control bg-surface px-3 text-
           <NuxtLink v-if="r.patients" :to="`/patients/${r.patients.id}`" class="min-w-0 flex-1">
             <span class="block truncate text-[15px] font-normal text-ink-900">{{ nameOf(r) }}</span>
             <span v-if="r.source === 'patient'" class="block truncate text-[12px] text-brand-text" data-cy="waitlist-self-added">{{ t('Joined from the app or portal', 'Se apuntó el paciente desde la app o el portal') }}</span>
-            <span class="block truncate text-[12.5px] text-ink-muted">{{ r.appointment_types?.name ?? t('Any type', 'Cualquier tipo') }} · {{ r.team_members?.full_name ?? t('Any practitioner', 'Cualquier profesional') }}</span>
+            <span class="block truncate text-[12.5px] text-ink-muted">{{ r.appointment_types?.name ?? t('Any type', 'Cualquier tipo') }} · {{ r.team_members?.full_name ?? t('Any practitioner', 'Cualquier profesional') }}<template v-if="waitlistTimeLabel(r, t)"> · <span class="text-ink-700" data-cy="waitlist-row-time">{{ waitlistTimeLabel(r, t) }}</span></template></span>
             <span v-if="r.status === 'offered'" class="block truncate text-[12.5px] text-brand-text">{{ t('Offered', 'Ofrecida') }} {{ when(r.offered_starts_at) }} · {{ t('expires', 'caduca') }} {{ when(r.offer_expires_at) }}</span>
             <span v-else class="block truncate text-[12px] text-ink-faint">{{ t('Waiting since', 'Esperando desde el') }} {{ since(r.created_at) }}</span>
           </NuxtLink>
@@ -270,6 +294,29 @@ const field = 'h-11 rounded-ctl border border-line-control bg-surface px-3 text-
             <option v-for="m in team" :key="m.id" :value="m.id">{{ m.full_name }}</option>
           </select>
         </label>
+        <div class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted" data-cy="waitlist-time">
+          <span id="waitlist-time-label">{{ t('When they can come', 'Cuándo puede venir') }}</span>
+          <div class="grid grid-cols-3 gap-2" role="radiogroup" aria-labelledby="waitlist-time-label">
+            <label
+              v-for="o in timeOptions"
+              :key="o.key"
+              class="flex h-11 cursor-pointer items-center justify-center rounded-ctl px-1.5 text-center text-[14px] has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand"
+              :class="timeMode === o.key ? 'border-[1.5px] border-brand bg-brand-tint text-brand-text' : 'border border-line-control bg-surface text-ink-900'"
+              :data-cy="`waitlist-time-${o.key}`"
+            >
+              <input v-model="timeMode" type="radio" :value="o.key" class="sr-only" />
+              {{ o.label }}
+            </label>
+          </div>
+          <input v-if="timeMode === 'at'" v-model="timeFrom" type="time" step="300" :aria-label="t('Time', 'Hora')" :class="field" class="mt-1" data-cy="waitlist-time-at-input" />
+          <div v-else-if="timeMode === 'between'" class="mt-1 flex items-center gap-2">
+            <input v-model="timeFrom" type="time" step="300" :aria-label="t('From', 'Desde')" :class="field" class="min-w-0 flex-1" data-cy="waitlist-time-from" />
+            <span class="shrink-0 text-[14px] text-ink-muted">{{ t('and', 'y') }}</span>
+            <input v-model="timeTo" type="time" step="300" :aria-label="t('To', 'Hasta')" :class="field" class="min-w-0 flex-1" data-cy="waitlist-time-to" />
+          </div>
+          <span v-if="timeMode === 'at'" class="text-[12px] leading-snug">{{ t('Only a slot starting exactly at this time is offered to them.', 'Solo se le ofrece un hueco que empiece justo a esa hora.') }}</span>
+          <span v-else-if="timeMode === 'between'" class="text-[12px] leading-snug">{{ t('The whole visit has to fit: it starts at or after the first time and is over by the second.', 'La cita entera tiene que caber: empieza a partir de la primera hora y termina como tarde a la segunda.') }}</span>
+        </div>
         <p class="text-[12px] leading-snug text-ink-muted">{{ t('When a matching visit is cancelled, they are offered the slot automatically (oldest entry first), with a link to claim it.', 'Cuando se cancela una cita que encaja, se le ofrece el hueco automáticamente (por orden de antigüedad), con un enlace para reservarlo.') }}</p>
 
         <p v-if="addError" role="alert" class="text-[13px] text-danger-text">{{ addError }}</p>

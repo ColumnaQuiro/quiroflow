@@ -22,6 +22,7 @@ import { inverseRelation, type FamilyRelation } from '~/utils/familyRelations'
 import { MAX_SLOTS_TO_TAP, SLOT_HOLD_MINUTES, agreedDueAt, cleanSlots, isLateNotice, lateChangeNote, lateChangeStaffNote, priorLateChanges, LATE_NOTICE_WINDOW_DAYS, type LateChangeRow, type OfferedSlot } from '~/utils/receptionistConversion'
 import { BROUGHT_RELATIONS, MINOR_AGE, REPEAT_CHANGE_LIMIT, repeatChangeRefusal, countWithChangeToday, repeatChangeAfterCancelNote, repeatChangeOfferRefusal, accentBlindPrefix, findTypeByExactName, findTypeByName, matchChild, matchReferrer, newPatientDetails, typePrice } from '~/utils/receptionistTypes'
 import { offeredTypeAt } from '~/utils/receptionistFollowThrough'
+import { waitlistTimeFromReceptionist } from '~/utils/waitlistOffer'
 import type { BookedDetails, StoredOffer, StoredOfferSlot } from '~/utils/receptionistOffers'
 
 // The AI receptionist booking a visit, or moving one, on its own -- only when
@@ -120,6 +121,16 @@ export const ADD_TO_WAITLIST: Anthropic.Tool = {
     properties: {
       appointment_type: { type: 'string', description: 'The type they want, by its exact name from "What you can offer". Leave out if there is only one.' },
       preference: { type: 'string', description: 'When they can come, in a few words in the clinic\'s language, for your colleagues: "solo viernes por la tarde", "lunes o martes a partir de las 18:00".' },
+      time_from: {
+        type: 'string',
+        description:
+          'Only when they gave hours: the earliest time a visit may start, "HH:MM" on a 24-hour clock. "A partir de las 11" -> "11:00" (leave time_to out). "De 11 a 1" -> "11:00" with time_to "13:00". "Solo a las 11" -> "11:00" with time_to "11:00" too. Leave out for a day or a part of the day without hours ("por las mañanas").',
+      },
+      time_to: {
+        type: 'string',
+        description:
+          'Only when they gave hours: the time the visit must be over by, "HH:MM" on a 24-hour clock. "Antes de la 1" or "hasta las 13" -> "13:00" (leave time_from out). The same as time_from when they can come only at that exact time.',
+      },
       full_name: { type: 'string', description: 'For someone not yet a patient: their first name and surname(s) exactly as they wrote them. Leave out if they have not given it.' },
       email: { type: 'string', description: 'For someone not yet a patient: the email address they wrote. Leave out if they have not given one.' },
       phone: { type: 'string', description: 'For someone not yet a patient who wrote from the website chat or Messenger: the mobile number they gave you. Leave out otherwise.' },
@@ -1091,9 +1102,16 @@ export function waitlistTool(ctx: BookingContext): (input: unknown) => Promise<T
   let used = false
   return async (input) => {
     if (used) return { content: 'They are already on the waiting list from this reply.', isError: true }
-    const value = (input ?? {}) as { appointment_type?: unknown; preference?: unknown; full_name?: unknown; email?: unknown; phone?: unknown }
+    const value = (input ?? {}) as { appointment_type?: unknown; preference?: unknown; time_from?: unknown; time_to?: unknown; full_name?: unknown; email?: unknown; phone?: unknown }
     const preference = typeof value.preference === 'string' ? value.preference.replace(/\s+/g, ' ').trim().slice(0, 300) : ''
     if (!preference) return { content: 'Say when they can come (preference).', isError: true }
+    // The hours, as the entry's window: a freed slot outside them is not
+    // offered to them (utils/waitlistOffer.ts). The words stay in the notes.
+    const hours = waitlistTimeFromReceptionist(value.time_from, value.time_to)
+    if ('error' in hours) return { content: hours.error, isError: true }
+    const { preferred_time_from: from, preferred_time_to: to } = hours
+    const hoursNote = from && to ? (from === to ? `a las ${from}` : `de ${from} a ${to}`) : ''
+    const hoursText = from && to ? (from === to ? `starting at ${from}` : `between ${from} and ${to}`) : ''
     const named = typeof value.appointment_type === 'string' && value.appointment_type.trim() !== ''
     const type = findTypeByName(ctx.types, value.appointment_type) ?? (!named ? ctx.booked.types[0] : undefined)
     if (!type) return { content: typeRefusal(ctx.types, ''), isError: true }
@@ -1115,7 +1133,7 @@ export function waitlistTool(ctx: BookingContext): (input: unknown) => Promise<T
     const { data: existing } = await ctx.service.from('waitlist_entries').select('id').eq('account_id', ctx.accountId).eq('patient_id', patient.patientId).eq('status', 'waiting').limit(1)
     const entryId = ((existing ?? []) as { id: string }[])[0]?.id
     const { error } = entryId
-      ? await writer.from('waitlist_entries').update({ notes: preference, appointment_type_id: type.id } as never).eq('id', entryId)
+      ? await writer.from('waitlist_entries').update({ notes: preference, appointment_type_id: type.id, ...hours } as never).eq('id', entryId)
       : await writer.from('waitlist_entries').insert({
           account_id: ctx.accountId,
           clinic_id: clinicId,
@@ -1125,6 +1143,7 @@ export function waitlistTool(ctx: BookingContext): (input: unknown) => Promise<T
           status: 'waiting',
           source: 'receptionist',
           notes: preference,
+          ...hours,
         } as never)
     if (error) {
       used = false
@@ -1132,11 +1151,11 @@ export function waitlistTool(ctx: BookingContext): (input: unknown) => Promise<T
       return { content: 'They could not be added to the waiting list. Call hand_over_to_colleague saying when they can come.', isError: true }
     }
     try {
-      await ctx.onBooked(`He apuntado a la lista de espera para ${type.name}: ${preference}.`)
+      await ctx.onBooked(`He apuntado a la lista de espera para ${type.name}: ${preference}${hoursNote ? ` (solo se le ofrecen huecos ${hoursNote})` : ''}.`)
     } catch (err) {
       console.error('[receptionist] after waitlist:', (err as Error)?.message ?? err)
     }
-    return { content: `On the waiting list for ${type.name} (${preference}). Tell them the clinic will let them know if a time that suits them frees up; do not promise one.`, isError: false }
+    return { content: `On the waiting list for ${type.name} (${preference})${hoursText ? `; only a time ${hoursText} will be offered to them` : ''}. Tell them the clinic will let them know if a time that suits them frees up; do not promise one.`, isError: false }
   }
 }
 

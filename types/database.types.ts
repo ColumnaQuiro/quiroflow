@@ -10692,6 +10692,8 @@ export type Database = {
           offered_starts_at: string | null
           patient_id: string
           practitioner_id: string | null
+          preferred_time_from: string | null
+          preferred_time_to: string | null
           status: string
           offered_to_all: boolean
         }
@@ -10716,6 +10718,8 @@ export type Database = {
           offered_starts_at?: string | null
           patient_id: string
           practitioner_id?: string | null
+          preferred_time_from?: string | null
+          preferred_time_to?: string | null
           status?: string
           offered_to_all?: boolean
         }
@@ -10740,6 +10744,8 @@ export type Database = {
           offered_starts_at?: string | null
           patient_id?: string
           practitioner_id?: string | null
+          preferred_time_from?: string | null
+          preferred_time_to?: string | null
           status?: string
           offered_to_all?: boolean
         }
@@ -12415,6 +12421,8 @@ export type Database = {
           practitioner_id: string | null
           appointment_type_name: string | null
           practitioner_name: string | null
+          preferred_time_from: string | null
+          preferred_time_to: string | null
         }[]
       }
       permission_scope: {

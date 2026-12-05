@@ -1864,7 +1864,10 @@
   "PracticeHub packages not sold in the last year, so not made a bono type and not offered by the receptionist: {0}. Their bonos come in without a type.": "Pakete aus PracticeHub, die im letzten Jahr nicht verkauft wurden und daher weder Pakettyp werden noch von der Rezeption angeboten werden: {0}. Ihre Pakete kommen ohne Typ.",
   "Bono type {0}: {1}": "Pakettyp {0}: {1}",
   "Bono type {0} was not created: {1}": "Der Pakettyp {0} wurde nicht angelegt: {1}",
-  "Bonos of {0} were not linked to it: {1}": "Die Pakete von {0} wurden nicht damit verknüpft: {1}"
+  "Bonos of {0} were not linked to it: {1}": "Die Pakete von {0} wurden nicht damit verknüpft: {1}",
+  "{0} blocks, from {1} to {2}.": "{0} Blockierungen, vom {1} bis {2}.",
+  "Remove all {0} blocks in this series?": "Alle {0} Blockierungen dieser Serie entfernen?",
+  "This block repeats: it is one of {0}.": "Diese Blockierung wiederholt sich: Sie ist eine von {0}."
  },
  "s": {
   "Your role shows no money.": "Ihre Rolle zeigt keine Geldbeträge.",
@@ -12347,6 +12350,17 @@
   "Choose the time.": "Wählen Sie die Uhrzeit.",
   "Not changed: they have just been offered a slot.": "Nicht geändert: Gerade wurde ein Termin angeboten.",
   "Change what they want and when they can come": "Ändern, was gewünscht ist und wann sie kommen können",
-  "Change waitlist entry": "Eintrag auf der Warteliste ändern"
+  "Change waitlist entry": "Eintrag auf der Warteliste ändern",
+  "1 block, on the first day only.": "1 Blockierung, nur am ersten Tag.",
+  "That is the most one series can hold.": "Mehr kann eine Serie nicht enthalten.",
+  "Choose at least one day of the week.": "Wählen Sie mindestens einen Wochentag.",
+  "The repeat must end on or after the first day.": "Die Wiederholung muss am ersten Tag oder danach enden.",
+  "Could not read the series.": "Die Serie konnte nicht gelesen werden.",
+  "Apply to": "Anwenden auf",
+  "Only this one": "Nur diese",
+  "The whole series": "Die ganze Serie",
+  "No colour": "Keine Farbe",
+  "Days of the week": "Wochentage",
+  "Remove series": "Serie entfernen"
  }
 }

@@ -66,6 +66,16 @@ export const CALENDAR_PALETTE: PaletteColor[] = [
   { hex: '#ddd6fe', en: 'Soft violet', es: 'Violeta suave' },
 ]
 
+/**
+ * The colours a "Bloquear horario" block can take (availability_blocks.color),
+ * nine like PracticeHub's "Create Availability". The calendar draws a block
+ * as stripes tinted with it against the surface, so mid-tone hues read in
+ * both themes; no colour (null) is the plain grey stripes.
+ */
+export const BLOCK_COLORS: PaletteColor[] = ['Slate', 'Blue', 'Sky', 'Teal', 'Green', 'Amber', 'Orange', 'Fuchsia', 'Violet'].map(
+  (en) => CALENDAR_PALETTE.find((c) => c.en === en)!,
+)
+
 /** The palette as the picker lays it out: soft, the original ten, then the deeper and extra hues. */
 export const CALENDAR_PALETTE_ROWS: PaletteColor[][] = [CALENDAR_PALETTE.slice(20, 30), CALENDAR_PALETTE.slice(0, 10), CALENDAR_PALETTE.slice(10, 20)]
 

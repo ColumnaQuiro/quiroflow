@@ -35,7 +35,11 @@ interface PaymentRow { id: string; invoice_id: string | null; amount_cents: numb
 // When the visit also has its own receipt, the two are one row: see
 // utils/ledgerBonoVisits.
 type PackageSessionRow = LedgerPackageSession
-interface CreditRow { id: string; amount_cents: number; reason: string | null; method: string | null; invoice_id: string | null; payment_id?: string | null; created_at: string }
+interface CreditRow { id: string; amount_cents: number; reason: string | null; method: string | null; invoice_id: string | null; payment_id?: string | null; created_at: string; external_reference?: string | null }
+// A visit drawn on someone else's bono (shared_bono_draws, 20261205192418):
+// on the visit's record it was paid by the owner's money; on the owner's it
+// used their money up. other_patient is the other side.
+interface SharedBonoDraw { invoice_id: string; invoice_number: string; created_at: string; patient_id: string; owner_patient_id: string; package_name: string | null; amount_cents: number; other_patient: { first_name: string; last_name: string | null } | null }
 
 const props = defineProps<{
   patientId: string
@@ -52,6 +56,8 @@ const props = defineProps<{
   gocardlessPaymentRefs?: Record<string, string>
   credits: CreditRow[]
   packageSessions: PackageSessionRow[]
+  /** Visits on a shared bono where this patient had the visit or owns the bono. */
+  sharedBonoDraws?: SharedBonoDraw[]
   spendableCreditCents: number
   /** Passed in rather than re-derived, so the footer and the Owed now card
    *  cannot drift apart about what the patient owes. */
@@ -211,7 +217,19 @@ function bonoSessionDetail(ps: PackageSessionRow, ref: string): { label: string;
   ]
 }
 
+function personName(p: { first_name: string; last_name: string | null } | null): string | null {
+  return p ? `${p.first_name} ${p.last_name ?? ''}`.trim() : null
+}
+
 const rows = computed<LedgerRow[]>(() => {
+  // Receipts of this patient's that another patient's bono paid for, by receipt.
+  const paidByOwnersBono = new Map((props.sharedBonoDraws ?? []).filter((d) => d.patient_id === props.patientId).map((d) => [d.invoice_id, d] as const))
+  const paidFromNote = (invoiceId: string): string | undefined => {
+    const draw = paidByOwnersBono.get(invoiceId)
+    if (!draw) return undefined
+    const owner = personName(draw.other_patient)
+    return owner ? t(`Paid from ${owner}'s bono.`, `Pagado con el bono de ${owner}.`) : t('Paid from a shared bono.', 'Pagado con un bono compartido.')
+  }
   // A bono visit's receipt and its session, paired by the visit. The session
   // is folded into the receipt's row and not listed again; neither changes.
   const pairedSession = pairBonoVisits(props.invoices, props.packageSessions, props.lineItemBonoIds ?? {})
@@ -326,7 +344,7 @@ const rows = computed<LedgerRow[]>(() => {
         creditCents: 0,
         ...status,
         // Paid with no payment against it: the bono's prepayment covered it.
-        note: drawnFromBono ? t('Paid from the bono.', 'Pagado con el bono.') : undefined,
+        note: paidFromNote(inv.id) ?? (drawnFromBono ? t('Paid from the bono.', 'Pagado con el bono.') : undefined),
         voided: false,
         invoiceId: inv.id,
         invoiceOpenCents: openCents,
@@ -343,6 +361,7 @@ const rows = computed<LedgerRow[]>(() => {
       date: inv.created_at,
       description: voided ? t('Receipt (void)', 'Recibo (anulado)') : isUnflaggedRefund ? t('Receipt (refund)', 'Recibo (reembolso)') : t('Receipt', 'Recibo'),
       sub: items[0],
+      note: paidFromNote(inv.id),
       debitCents: voided ? 0 : Math.max(inv.total_cents, 0),
       creditCents: voided ? 0 : Math.max(-inv.total_cents, 0),
       ...status,
@@ -479,13 +498,49 @@ const rows = computed<LedgerRow[]>(() => {
     ],
   }))
 
+  // A relative's visit paid out of this patient's bono: their money, used up
+  // on somebody else's receipt. A debit here, which is what keeps the money
+  // they paid for the bono from reading as credit of their own.
+  const sharedOutRows: LedgerRow[] = (props.sharedBonoDraws ?? [])
+    .filter((d) => d.owner_patient_id === props.patientId && d.patient_id !== props.patientId)
+    .map((d) => {
+      const who = personName(d.other_patient)
+      return {
+        key: `shared-bono-${d.invoice_id}`,
+        kind: 'bono' as const,
+        ref: d.invoice_number,
+        date: d.created_at,
+        description: who ? t(`Bono session used by ${who}`, `Sesión del bono usada por ${who}`) : t('Bono session used by a family member', 'Sesión del bono usada por un familiar'),
+        sub: d.package_name ?? undefined,
+        debitCents: d.amount_cents,
+        creditCents: 0,
+        statusText: t('Shared bono', 'Bono compartido'),
+        statusTone: 'info' as const,
+        voided: false,
+        detail: [
+          { label: t('Bono', 'Bono'), value: d.package_name ?? '—' },
+          { label: t('Receipt', 'Recibo'), value: d.invoice_number },
+          ...(who ? [{ label: t('Visit of', 'Visita de'), value: who }] : []),
+          { label: t('Value used', 'Valor consumido'), value: money(d.amount_cents) },
+        ],
+      }
+    })
+
   // Credit-ledger rows show a running balance of that sub-ledger only --
   // labeled precisely so it isn't mistaken for PH's per-event remaining
   // amount (we have no allocation table tracking which top-up funded which
   // later spend).
+  //
+  // A 'bono-cutover-' row is not credit at all: it adjusts the BALANCE for
+  // value the sessions counter already carries (usePatientFinancialSummary's
+  // cutoverAdjustmentCents), and creditLedgerCents leaves it out. Run into
+  // the credit figure, a negative one showed an owner "-416,00 € de crédito"
+  // in red, so it reads as the adjustment it is and stays out of the running
+  // figure, as it does out of what can be spent.
   let creditRunning = 0
   const creditRows: LedgerRow[] = props.credits.map((c) => {
-    creditRunning += c.amount_cents
+    const isBalanceAdjustment = !!c.external_reference?.startsWith('bono-cutover-')
+    if (!isBalanceAdjustment) creditRunning += c.amount_cents
     return {
       key: `credit-${c.id}`,
       kind: 'credit' as const,
@@ -494,8 +549,12 @@ const rows = computed<LedgerRow[]>(() => {
       description: c.reason ?? t('Account credit', 'Crédito en cuenta'),
       debitCents: c.amount_cents < 0 ? -c.amount_cents : 0,
       creditCents: c.amount_cents > 0 ? c.amount_cents : 0,
-      statusText: `${money(creditRunning)} ${t('in credit', 'de crédito')}`,
-      statusTone: creditRunning < 0 ? ('danger' as const) : ('info' as const),
+      ...(isBalanceAdjustment
+        ? { statusText: t('Balance adjustment', 'Ajuste de saldo'), statusTone: 'neutral' as const }
+        : {
+            statusText: `${money(creditRunning)} ${t('in credit', 'de crédito')}`,
+            statusTone: creditRunning < 0 ? ('danger' as const) : ('info' as const),
+          }),
       voided: false,
       detail: [
         ...(c.method ? [{ label: t('Method', 'Método'), value: methodLabel(c.method) }] : []),
@@ -512,7 +571,7 @@ const rows = computed<LedgerRow[]>(() => {
       .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
       .map((row, i) => ({ ...row, ref: `${prefix}-${i + 1}` }))
 
-  const allRows = [...invoiceRows, ...withSyntheticRefs(paymentRows, 'PAY'), ...withSyntheticRefs(creditRows, 'CR'), ...sessionRows]
+  const allRows = [...invoiceRows, ...withSyntheticRefs(paymentRows, 'PAY'), ...withSyntheticRefs(creditRows, 'CR'), ...sessionRows, ...sharedOutRows]
   return allRows.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
 })
 

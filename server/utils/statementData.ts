@@ -36,12 +36,15 @@ export async function loadStatementDocumentData(supabase: SupabaseClient<Databas
   // patient has had, possibly at several clinics, so there is no single
   // establishment it belongs to and no issue date to freeze it at. It is not a
   // fiscal document; the facturas it summarises carry their own frozen issuer.
-  const [{ data: payments }, { data: credits }, { data: clinicRow }] = await Promise.all([
+  const [{ data: payments }, { data: credits }, { data: clinicRow }, { data: drawsIn }, { data: drawsOut }] = await Promise.all([
     // By patient, not by their invoices: a statement that listed only payments
     // attached to an invoice would omit money on account and stop adding up.
     supabase.from('payments').select('id, amount_cents, method, paid_at').eq('patient_id', patientId),
     supabase.from('account_credits').select('id, amount_cents, reason, created_at, payment_id, is_spend, external_reference').eq('patient_id', patientId).order('created_at'),
     supabase.from('clinics').select('name, legal_name, address, tax_id, invoice_footer_text').eq('account_id', patient.account_id).order('created_at').limit(1).maybeSingle(),
+    // Visits on a shared bono, from both sides (utils/owing sharedBonoBalanceCentsOf).
+    supabase.from('shared_bono_draws').select('invoice_number, created_at, amount_cents').eq('patient_id', patientId),
+    supabase.from('shared_bono_draws').select('invoice_number, created_at, amount_cents').eq('owner_patient_id', patientId),
   ])
 
   const rows: StatementRow[] = []
@@ -73,6 +76,17 @@ export async function loadStatementDocumentData(supabase: SupabaseClient<Databas
       creditCents: c.amount_cents > 0 ? c.amount_cents : 0,
     })
   })
+  // A visit on someone else's bono was paid with the owner's money: credited
+  // here to whoever had it, against the receipt above, and charged to the
+  // owner, whose payment for the bono is on their statement. Without these
+  // rows the statement closed on the phantom debt and phantom credit the
+  // balance no longer shows (20261205192418).
+  for (const d of drawsIn ?? []) {
+    rows.push({ ref: d.invoice_number ?? '', date: d.created_at ?? '', description: 'Paid from a shared bono', debitCents: 0, creditCents: d.amount_cents ?? 0 })
+  }
+  for (const d of drawsOut ?? []) {
+    rows.push({ ref: d.invoice_number ?? '', date: d.created_at ?? '', description: 'Your bono, used by a family member', debitCents: d.amount_cents ?? 0, creditCents: 0 })
+  }
   rows.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
 
   const closingBalanceCents = rows.reduce((sum, r) => sum + r.creditCents - r.debitCents, 0)

@@ -1872,7 +1872,9 @@
   "{0} of {1} places taken": "{0} de {1} vagas ocupadas",
   "Continues: {0}, until {1}": "Continua {0} · até {1}",
   "Book {0} at {1}": "Marcar {0} às {1}",
-  "Book at {0}": "Marcar às {0}"
+  "Book at {0}": "Marcar às {0}",
+  "Paid from {0}'s bono.": "Pago com o pack de {0}.",
+  "Bono session used by {0}": "Sessão do pack usada por {0}"
  },
  "s": {
   "Your role shows no money.": "A sua função não mostra valores monetários.",
@@ -12373,6 +12375,11 @@
   "full": "cheio",
   "Two types at one time": "Dois tipos ao mesmo tempo",
   "More than this time takes": "Acima da capacidade",
-  "Two types": "Dois tipos"
+  "Two types": "Dois tipos",
+  "Paid from a shared bono.": "Pago com um pack partilhado.",
+  "Bono session used by a family member": "Sessão do pack usada por um familiar",
+  "Shared bono": "Pack partilhado",
+  "Visit of": "Visita de",
+  "Balance adjustment": "Ajuste de saldo"
  }
 }

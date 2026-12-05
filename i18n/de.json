@@ -1872,7 +1872,9 @@
   "{0} of {1} places taken": "{0} von {1} Plätzen belegt",
   "Continues: {0}, until {1}": "Läuft weiter: {0}, bis {1}",
   "Book {0} at {1}": "{0} um {1} buchen",
-  "Book at {0}": "Um {0} buchen"
+  "Book at {0}": "Um {0} buchen",
+  "Paid from {0}'s bono.": "Mit dem Paket von {0} bezahlt.",
+  "Bono session used by {0}": "Paketsitzung genutzt von {0}"
  },
  "s": {
   "Your role shows no money.": "Ihre Rolle zeigt keine Geldbeträge.",
@@ -12373,6 +12375,11 @@
   "full": "voll",
   "Two types at one time": "Zwei Terminarten gleichzeitig",
   "More than this time takes": "Über der Kapazität",
-  "Two types": "Zwei Terminarten"
+  "Two types": "Zwei Terminarten",
+  "Paid from a shared bono.": "Mit einem geteilten Paket bezahlt.",
+  "Bono session used by a family member": "Paketsitzung von einem Familienmitglied genutzt",
+  "Shared bono": "Geteiltes Paket",
+  "Visit of": "Besuch von",
+  "Balance adjustment": "Saldoausgleich"
  }
 }

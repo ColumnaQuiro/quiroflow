@@ -56,8 +56,10 @@ describe('Block colour and repeat rules', () => {
         expect(new Set(rows.map((r) => r.series_id)).size).to.eq(1)
       })
 
-      // This week's two, painted in their colour.
-      cy.get(`[data-cy=cal-blocked][data-color="${TEAL}"]`).should('have.length', 2).first().should('have.class', 'cal-blocked-tinted')
+      // This week's Monday and Wednesday, painted in their colour -- once in
+      // every column of the day (a whole-clinic block covers each room), so
+      // at least two.
+      cy.get(`[data-cy=cal-blocked][data-color="${TEAL}"]`).should('have.length.at.least', 2).each(($b) => expect($b).to.have.class('cal-blocked-tinted'))
 
       // The whole series moves to 09:00-11:00.
       cy.get('[data-cy=cal-blocked]').first().click()

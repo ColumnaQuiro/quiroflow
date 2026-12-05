@@ -298,8 +298,8 @@ const CHIP_TONE = { danger: 'bg-danger-bg text-danger-text', warning: 'bg-warnin
             </p>
             <p v-if="alertTone === 'neutral'" class="text-[12.5px] text-ink-muted2">{{ t('No red or yellow flags recorded.', 'Sin alertas rojas ni amarillas.') }}</p>
             <dl v-if="complaint || diagnosis" class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 gap-y-1 text-[12.5px] leading-snug" :class="alertTone === 'danger' ? 'border-t border-danger-border pt-2' : alertTone === 'warning' ? 'border-t border-warning-border pt-2' : 'border-t border-line-divider pt-2'">
-              <template v-if="complaint"><dt class="text-ink-muted2">{{ t('Complaint', 'Motivo') }}</dt><dd class="text-ink-700" data-cy="rail-complaint">{{ complaint }}</dd></template>
-              <template v-if="diagnosis"><dt class="text-ink-muted2">{{ t('Diagnosis', 'Diagnóstico') }}</dt><dd class="text-ink-700">{{ diagnosis }}</dd></template>
+              <template v-if="complaint"><dt class="text-ink-muted2">{{ t('Complaint', 'Motivo') }}</dt><dd class="whitespace-pre-line break-words text-ink-700" data-cy="rail-complaint">{{ complaint }}</dd></template>
+              <template v-if="diagnosis"><dt class="text-ink-muted2">{{ t('Diagnosis', 'Diagnóstico') }}</dt><dd class="whitespace-pre-line break-words text-ink-700">{{ diagnosis }}</dd></template>
             </dl>
           </section>
 

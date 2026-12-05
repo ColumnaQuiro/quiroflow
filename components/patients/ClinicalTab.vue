@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { patientGoalItems } from '~/utils/patientGoals'
 import { visitNotePreview } from '~/utils/visitNote'
 import type { Tables } from '~/types/database.types'
 
@@ -143,12 +144,7 @@ function visitType(note: NoteRow) {
 const redFlags = computed(() => patient.value?.red_flags?.trim() || null)
 const yellowFlags = computed(() => patient.value?.yellow_flags?.trim() || null)
 
-const goalChips = computed(() =>
-  (patient.value?.goals ?? '')
-    .split(/[\n;,]+/)
-    .map((g) => g.trim())
-    .filter(Boolean),
-)
+const goalChips = computed(() => patientGoalItems(patient.value?.goals))
 
 // Modal dialogs on this screen: focus stays inside while open, Escape closes,
 // focus returns to what opened it (useFocusTrap, following each v-if).
@@ -183,13 +179,13 @@ function closeNotes() {
               <!-- No onset date: the schema keeps the complaint as one text
                    column and has nowhere to put "since when". Recording it
                    needs a migration, not a guess from the first visit date. -->
-              <dd class="mt-1 text-[15px] text-ink-900">{{ patient?.chief_complaint || t('Not recorded', 'Sin registrar') }}</dd>
+              <dd class="mt-1 whitespace-pre-line break-words text-[15px] text-ink-900" data-cy="clinical-chief-complaint">{{ patient?.chief_complaint?.trim() || t('Not recorded', 'Sin registrar') }}</dd>
             </div>
             <div>
               <dt class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">{{ t('Working diagnosis', 'Diagnóstico de trabajo') }}</dt>
               <!-- Likewise no since-date and no author: diagnosis is a single
                    column with no history behind it. -->
-              <dd class="mt-1 text-[15px] text-ink-900">{{ patient?.diagnosis || t('Not recorded', 'Sin registrar') }}</dd>
+              <dd class="mt-1 whitespace-pre-line break-words text-[15px] text-ink-900">{{ patient?.diagnosis?.trim() || t('Not recorded', 'Sin registrar') }}</dd>
             </div>
           </dl>
           <UiBtn v-if="can('patients_edit')" variant="secondary" size="sm" class="self-end sm:self-start" @click="editingClinical = true">
@@ -200,11 +196,11 @@ function closeNotes() {
         <div v-if="redFlags || yellowFlags" class="mt-3 flex flex-col gap-1.5 border-t border-line-divider pt-3">
           <p v-if="redFlags" class="flex items-start gap-2">
             <UiPill tone="danger" dot class="mt-px shrink-0">{{ t('Red flag', 'Señal roja') }}</UiPill>
-            <span class="text-[13.5px] text-ink-700">{{ redFlags }}</span>
+            <span class="min-w-0 whitespace-pre-line break-words text-[13.5px] text-ink-700">{{ redFlags }}</span>
           </p>
           <p v-if="yellowFlags" class="flex items-start gap-2">
             <UiPill tone="warning" dot class="mt-px shrink-0">{{ t('Yellow flag', 'Señal amarilla') }}</UiPill>
-            <span class="text-[13.5px] text-ink-700">{{ yellowFlags }}</span>
+            <span class="min-w-0 whitespace-pre-line break-words text-[13.5px] text-ink-700">{{ yellowFlags }}</span>
           </p>
         </div>
       </template>

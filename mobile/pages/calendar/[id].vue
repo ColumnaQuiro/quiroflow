@@ -873,7 +873,7 @@ watch(
         @click="backToHeader"
       >
         <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" class="mt-0.5 shrink-0" :class="pinnedAlert.key === 'red' ? 'text-danger-text' : 'text-warning-text'" aria-hidden="true"><path d="M8 2l6.2 11H1.8z" stroke-linejoin="round" /><path d="M8 6.5v3M8 11.5v.1" stroke-linecap="round" /></svg>
-        <span class="line-clamp-2 min-w-0 flex-1 text-[13px] font-normal leading-snug text-ink-900">{{ pinnedAlert.text }}</span>
+        <span class="line-clamp-2 min-w-0 flex-1 whitespace-pre-line break-words text-[13px] font-normal leading-snug text-ink-900">{{ pinnedAlert.text }}</span>
         <span v-if="pinnedMore > 0" class="mt-px shrink-0 text-[12px] font-normal" :class="pinnedAlert.key === 'red' ? 'text-danger-text' : 'text-warning-text'">+{{ pinnedMore }}</span>
       </button>
       <div ref="scroller" class="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-3.5 py-3 md:px-[max(1.5rem,calc((100%_-_44rem)/2))] lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:content-start lg:items-start lg:gap-4 lg:px-6" :style="keyboardHeight ? { paddingBottom: `${keyboardHeight + 16}px` } : undefined">
@@ -901,13 +901,13 @@ watch(
           </div>
           <!-- Why they came and the working diagnosis, read before treating -->
           <dl v-if="appointment.patients?.chief_complaint?.trim() || appointment.patients?.diagnosis?.trim()" class="mt-2 space-y-0.5 text-[12.5px] leading-snug" data-cy="visit-clinical">
-            <div v-if="appointment.patients?.chief_complaint?.trim()" class="flex gap-1.5"><dt class="shrink-0 text-ink-muted2">{{ t('Complaint', 'Motivo') }}:</dt><dd class="line-clamp-2 text-ink-900">{{ appointment.patients.chief_complaint }}</dd></div>
-            <div v-if="appointment.patients?.diagnosis?.trim()" class="flex gap-1.5"><dt class="shrink-0 text-ink-muted2">{{ t('Diagnosis', 'Diagnóstico') }}:</dt><dd class="line-clamp-2 text-ink-900">{{ appointment.patients.diagnosis }}</dd></div>
+            <div v-if="appointment.patients?.chief_complaint?.trim()" class="flex gap-1.5"><dt class="shrink-0 text-ink-muted2">{{ t('Complaint', 'Motivo') }}:</dt><dd class="line-clamp-2 whitespace-pre-line break-words text-ink-900">{{ appointment.patients.chief_complaint.trim() }}</dd></div>
+            <div v-if="appointment.patients?.diagnosis?.trim()" class="flex gap-1.5"><dt class="shrink-0 text-ink-muted2">{{ t('Diagnosis', 'Diagnóstico') }}:</dt><dd class="line-clamp-2 whitespace-pre-line break-words text-ink-900">{{ appointment.patients.diagnosis.trim() }}</dd></div>
           </dl>
           <div v-if="alerts.length > 0 || bonoChip" class="mt-2 flex flex-wrap gap-1.5" data-cy="visit-alerts">
             <span v-for="al in alerts" :key="al.key" class="inline-flex min-h-6 max-w-full items-center gap-1 rounded-card px-2.5 py-[3px] text-[11.5px] font-normal leading-snug" :class="al.cls">
               <svg v-if="al.key !== 'note'" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" class="shrink-0" aria-hidden="true"><path d="M8 2l6.2 11H1.8z" stroke-linejoin="round" /><path d="M8 6.5v3M8 11.5v.1" stroke-linecap="round" /></svg>
-              <span class="line-clamp-2">{{ al.text }}</span>
+              <span class="line-clamp-2 whitespace-pre-line break-words">{{ al.text }}</span>
             </span>
             <span v-if="bonoChip" class="inline-flex h-6 items-center rounded-pill bg-warning-bg px-2.5 text-[11.5px] font-normal text-warning-text" data-cy="visit-bono">{{ bonoChip }}</span>
           </div>

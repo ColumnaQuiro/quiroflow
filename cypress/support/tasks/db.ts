@@ -4255,6 +4255,9 @@ async function createWaitlistEntry(opts: {
   practitionerId?: string | null
   status?: 'waiting' | 'offered'
   createdAt?: string
+  /** The hours they can come, "HH:MM" on the clinic clock; both or neither. */
+  preferredTimeFrom?: string | null
+  preferredTimeTo?: string | null
   offered?: { startsAt: string; endsAt: string; roomId: string | null; practitionerId: string | null; expiresAt: string }
 }) {
   const row = unwrap(
@@ -4267,6 +4270,8 @@ async function createWaitlistEntry(opts: {
         appointment_type_id: opts.appointmentTypeId ?? null,
         practitioner_id: opts.practitionerId ?? null,
         status: opts.status ?? 'waiting',
+        preferred_time_from: opts.preferredTimeFrom ?? null,
+        preferred_time_to: opts.preferredTimeTo ?? null,
         ...(opts.createdAt ? { created_at: opts.createdAt } : {}),
         ...(opts.offered
           ? {

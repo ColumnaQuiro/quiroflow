@@ -1,7 +1,8 @@
 import type { AutomationFilters } from '~/server/utils/evaluateAutomationFilters'
 import { ruleFiltersMatch } from '~/server/utils/evaluateAutomationFilters'
 import { dispatchPatientRule } from '~/server/utils/automationEngine'
-import { offerExpiresAt as offerDeadline, waitlistEntryMatches } from '~/utils/waitlistOffer'
+import { offerExpiresAt as offerDeadline, waitlistEntryMatches, type WaitlistTimeWindow } from '~/utils/waitlistOffer'
+import { DEFAULT_CLINIC_TIMEZONE } from '~/utils/clinicClock'
 import { rulesForRaisedEvent } from '~/server/utils/automationAtomRules'
 
 export { WAITLIST_OFFER_TTL_HOURS } from '~/utils/waitlistOffer'
@@ -121,22 +122,29 @@ export async function offerNextWaitlistEntry(supabase: any, origin: string, slot
   // entries that name no class.
   let entries = supabase
     .from('waitlist_entries')
-    .select('id, patient_id, appointment_type_id, practitioner_id')
+    .select('id, patient_id, appointment_type_id, practitioner_id, preferred_time_from, preferred_time_to')
     .eq('account_id', slot.accountId)
     .eq('clinic_id', slot.clinicId)
     .eq('status', 'waiting')
     .order('created_at', { ascending: true })
   entries = slot.classSessionId ? entries.eq('class_session_id', slot.classSessionId) : entries.is('class_session_id', null)
-  const [{ data: account }, { data: candidates }] = await Promise.all([
+  const [{ data: account }, { data: candidates }, { data: clinic }] = await Promise.all([
     supabase.from('accounts').select('waitlist_offer_mode').eq('id', slot.accountId).maybeSingle(),
     entries,
+    // The hours an entry names (preferred_time_*) are the clinic's clock.
+    supabase.from('clinics').select('timezone').eq('id', slot.clinicId).maybeSingle(),
   ])
   const toAll = account?.waitlist_offer_mode === 'all_at_once'
+  const timeZone: string = clinic?.timezone || DEFAULT_CLINIC_TIMEZONE
 
   // First-come-first-served: entries whose preference is either "any" (null)
-  // or matches this exact slot's type/practitioner, oldest first. A class's
-  // own queue already names its class.
-  const matching = slot.classSessionId ? (candidates ?? []) : (candidates ?? []).filter((c: { appointment_type_id: string | null; practitioner_id: string | null }) => waitlistEntryMatches(c, slot))
+  // or matches this exact slot's type/practitioner and falls in the hours
+  // they can come, oldest first. Someone who can only come at 11 is skipped
+  // for a 9:00 slot, not offered it; the next in line gets it instead. A
+  // class's own queue already names its class (and its time).
+  const matching = slot.classSessionId
+    ? (candidates ?? [])
+    : (candidates ?? []).filter((c: { appointment_type_id: string | null; practitioner_id: string | null } & WaitlistTimeWindow) => waitlistEntryMatches(c, { ...slot, timeZone }))
   const chosen = toAll ? matching.slice(0, MAX_OFFERED_TOGETHER) : matching.slice(0, 1)
   if (chosen.length === 0) return 0
 
@@ -147,7 +155,7 @@ export async function offerNextWaitlistEntry(supabase: any, origin: string, slot
     month: 'long',
     hour: '2-digit',
     minute: '2-digit',
-    timeZone: 'Europe/Madrid',
+    timeZone,
   })
 
   let offered = 0

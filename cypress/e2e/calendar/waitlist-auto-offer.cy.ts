@@ -84,6 +84,48 @@ describe('Waitlist, everyone at once', () => {
   })
 })
 
+// The hours an entry names (preferred_time_from/to, on the clinic clock): a
+// freed slot outside them is not offered to that person, and the next in
+// line who can come then gets it instead.
+describe('Waitlist, the hours they can come', () => {
+  /** HH:MM on the clinic's clock, `shift` minutes from `at`. */
+  const clinicTime = (at: Date, timeZone: string, shift = 0) =>
+    new Date(at.getTime() + shift * 60000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone })
+
+  it('skips the first in line when the slot is outside their hours and offers it to the next who fits', () => {
+    cy.seedStaffAccount().then((account) => {
+      const startsAt = tomorrowAt(12)
+      const patient = (first: string) => cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: first, lastName: 'Prueba' })
+      cy.task<{ timezone: string }[]>('db:selectRows', { table: 'clinics', columns: 'timezone', match: { id: account.clinicId } }).then(([clinic]) => {
+        const tz = clinic!.timezone
+        patient('Visita').then((visit) =>
+          cy.task<{ id: string }>('db:createAppointment', { accountId: account.accountId, clinicId: account.clinicId, patientId: visit.id, practitionerId: account.teamMemberId, startsAt: startsAt.toISOString() }).then((appt) => {
+            // Oldest: only an hour later than the slot. Next: a range around it.
+            // Newest: a range the 30-minute visit would run past the end of.
+            patient('Ana').then((a) =>
+              cy.task('db:createWaitlistEntry', { accountId: account.accountId, clinicId: account.clinicId, patientId: a.id, createdAt: new Date(Date.now() - 9 * 86_400_000).toISOString(), preferredTimeFrom: clinicTime(startsAt, tz, 60), preferredTimeTo: clinicTime(startsAt, tz, 60) }),
+            )
+            patient('Bea').then((b) =>
+              cy.task('db:createWaitlistEntry', { accountId: account.accountId, clinicId: account.clinicId, patientId: b.id, createdAt: new Date(Date.now() - 6 * 86_400_000).toISOString(), preferredTimeFrom: clinicTime(startsAt, tz, -15), preferredTimeTo: clinicTime(startsAt, tz, 20) }),
+            )
+            patient('Carla').then((c) =>
+              cy.task('db:createWaitlistEntry', { accountId: account.accountId, clinicId: account.clinicId, patientId: c.id, createdAt: new Date(Date.now() - 3 * 86_400_000).toISOString(), preferredTimeFrom: clinicTime(startsAt, tz, -60), preferredTimeTo: clinicTime(startsAt, tz, 60) }),
+            )
+            cy.task('db:updateRows', { table: 'appointments', values: { status: 'cancelled' }, match: { id: appt.id } })
+            offerNext(account, { appointmentId: appt.id }).its('body').should('deep.eq', { offered: true, count: 1 })
+            cy.task<{ status: string; patients: { first_name: string } }[]>('db:selectRows', { table: 'waitlist_entries', columns: 'status, patients(first_name)', match: { account_id: account.accountId } }).then((rows) => {
+              const statusOf = (first: string) => rows.find((r) => r.patients.first_name === first)!.status
+              expect(statusOf('Ana')).to.equal('waiting')
+              expect(statusOf('Bea')).to.equal('waiting')
+              expect(statusOf('Carla')).to.equal('offered')
+            })
+          }),
+        )
+      })
+    })
+  })
+})
+
 describe('Waitlist, a moved visit', () => {
   function move(account: StaffAccount, appointmentId: string) {
     const from = tomorrowAt(12).toISOString()

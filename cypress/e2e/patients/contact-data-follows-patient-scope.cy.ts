@@ -101,7 +101,7 @@ describe("A patient's contact data follows who may see the patient", () => {
               }).then((r) => {
                 expect(r.error).to.eq(null)
                 expect(r.data, 'both waiting entries').to.have.length(2)
-                expect(Object.keys(r.data![0]).sort()).to.deep.equal(['appointment_type_id', 'appointment_type_name', 'created_at', 'id', 'practitioner_id', 'practitioner_name'])
+                expect(Object.keys(r.data![0]).sort()).to.deep.equal(['appointment_type_id', 'appointment_type_name', 'created_at', 'id', 'practitioner_id', 'practitioner_name', 'preferred_time_from', 'preferred_time_to'])
               })
             })
           })

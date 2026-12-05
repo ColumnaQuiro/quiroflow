@@ -62,7 +62,7 @@ async function submit() {
 </script>
 
 <template>
-  <div class="fixed inset-0 z-20 flex items-center justify-center bg-scrim/40 p-4" @click.self="emit('close')">
+  <div class="fixed inset-0 z-20 flex items-center justify-center bg-scrim/40 p-4" v-backdrop-close="() => emit('close')">
     <div ref="dialogPanel" role="dialog" aria-modal="true" :aria-labelledby="dialogTitleId" class="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-card bg-surface p-6 shadow-popover">
       <div class="flex items-center justify-between">
         <h2 :id="dialogTitleId" class="text-lg font-semibold text-ink-900">{{ t('Add card', 'Añadir tarjeta') }}</h2>

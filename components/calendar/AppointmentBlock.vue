@@ -493,17 +493,17 @@ const ariaLabel = computed(() =>
       <CalendarAlertChip v-if="ladder.owes === 'inline'" kind="owes" :text="owesChipText" :size="16" :label="owesText" data-cy="appt-block-owes" />
     </div>
 
-    <!-- Week view's narrow columns: the surnames under the first name. The
-         space between the two lines is a whitespace-only flex item, so it draws
-         nothing, but the block's text still reads "Lucía Ferrer", not
-         "LucíaFerrer", to search, copy and screen readers. -->
-    <template v-if="ladder.nameLines">{{ ' ' }}</template>
+    <!-- Week view's narrow columns: the surnames under the first name. They
+         start with a space, which a line never draws at its start, so the
+         block's text still reads "Lucía Ferrer", not "LucíaFerrer", to search,
+         copy and screen readers. In the text, not as a node of its own: a
+         separate whitespace node here broke two calendar specs on CI. -->
     <span
       v-if="ladder.nameLines"
       class="min-w-0 self-start truncate text-[12px] font-normal"
       :class="[ladder.tight ? 'leading-[1.15]' : 'leading-[1.2]', view.stage === 'completed' ? 'text-ink-muted' : 'text-ink-900', struck ? strikeClass : '', privacy ? 'select-none blur-sm' : '', 'text-clip', ladder.narrow ? 'font-normal tracking-[-0.01em]' : '']"
       data-cy="appt-block-surname"
-    >{{ ladder.nameLines[1] }}</span>
+    >{{ ' ' + ladder.nameLines[1] }}</span>
 
     <div v-if="ladder.meta !== 'none' || ladder.owes === 'meta' || (ladder.badge === 'meta' && view.practitioner)" class="flex min-w-0 items-center gap-1.5 text-[11.5px] text-ink-muted" :class="[ladder.wrap ? 'flex-wrap' : '', ladder.tight ? 'leading-none' : '']">
       <CalendarPractitionerBadge

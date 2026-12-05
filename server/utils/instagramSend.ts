@@ -1,3 +1,5 @@
+import { withMessagingTokens } from '~/server/utils/accountSecrets'
+
 // Sending an Instagram DM as the clinic.
 //
 // Its own file rather than a branch inside whatsappSend.ts: the two look
@@ -53,4 +55,73 @@ export async function sendInstagramText(account: InstagramAccount, recipientId: 
     },
   })
   return response.message_id ?? null
+}
+
+/**
+ * Replies to a lead who wrote on Instagram, as the receptionist: the same
+ * send the Inbox composer makes (server/api/instagram/send.post.ts), from a
+ * service client and with no team member, recorded as sent by the AI.
+ *
+ * Until 5 Dec 2026 a lead's Instagram reply only ever became a draft. Two
+ * leads who asked for a visit on a Friday -- one at 1:09, one at 19:30 --
+ * had a correct draft each (the price, two times) and nobody sent either,
+ * so both went the whole day without an answer.
+ *
+ * Throws when it cannot go: not connected, outside the 24-hour window, or
+ * refused by Meta. The caller leaves the draft for a person then.
+ */
+export async function sendInstagramToLead(supabase: any, accountId: string, leadId: string, text: string, opts: { sentByAi?: boolean } = {}): Promise<string | null> {
+  const { data: lead } = await supabase
+    .from('leads')
+    .select('external_id, patient_id')
+    .eq('id', leadId)
+    .eq('account_id', accountId)
+    .eq('external_source', 'instagram')
+    .is('deleted_at', null)
+    .maybeSingle()
+  const igsid = lead?.external_id as string | undefined
+  if (!igsid) throw createError({ statusCode: 400, statusMessage: 'That lead did not come from Instagram, so there is no account to reply to.' })
+
+  const { data: account } = await supabase.from('accounts').select('id, instagram_user_id, instagram_access_token').eq('id', accountId).maybeSingle()
+  await withMessagingTokens(accountId, account)
+  if (!account?.instagram_user_id || !account?.instagram_access_token) {
+    throw createError({ statusCode: 400, statusMessage: 'Instagram is not connected. Connect it in Settings > Instagram & Messenger.' })
+  }
+
+  const { data: lastInbound } = await supabase
+    .from('whatsapp_messages')
+    .select('created_at')
+    .eq('account_id', accountId)
+    .eq('external_contact_id', igsid)
+    .eq('direction', 'inbound')
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+  if (!instagramWindowOpen(lastInbound?.created_at ?? null)) {
+    throw createError({ statusCode: 400, statusMessage: 'More than 24 hours since they last wrote, so Instagram will not deliver a reply.' })
+  }
+
+  let messageId: string | null = null
+  try {
+    messageId = await sendInstagramText({ instagram_user_id: account.instagram_user_id, instagram_access_token: account.instagram_access_token }, igsid, text)
+  } catch (err: any) {
+    const detail = err?.data?.error?.message ?? err?.message ?? 'Unknown error'
+    console.error('[instagram/send] the receptionist reply failed:', detail)
+    throw createError({ statusCode: 502, statusMessage: `Instagram refused the message: ${detail}` })
+  }
+
+  // Recorded only after Meta accepted it, as the Inbox's own send does.
+  await supabase.from('whatsapp_messages').insert({
+    account_id: accountId,
+    lead_id: leadId,
+    patient_id: lead?.patient_id ?? null,
+    channel: 'instagram',
+    direction: 'outbound',
+    status: 'sent',
+    wamid: messageId,
+    external_contact_id: igsid,
+    body_preview: text.slice(0, 2000),
+    ...(opts.sentByAi ? { sent_by_ai: true } : {}),
+  })
+  return messageId
 }

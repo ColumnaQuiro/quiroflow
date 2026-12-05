@@ -125,13 +125,19 @@ export const tokens = {
         scrim: themeColor('--color-scrim'),
       },
       borderRadius: {
-        card: '11px',
+        // Two corners and a pill (5 Dec 2026): 8px for everything that is not
+        // the calendar grid -- controls, cards, dialogs, popovers -- and 2px
+        // for the calendar's tiles. 11 vs 8 read as a mistake rather than a
+        // hierarchy, so cards and dialogs came down to the controls' 8.
+        card: '8px',
         ctl: '8px',
-        ctlSm: '7px',
+        ctlSm: '8px',
         // Every calendar tile (visits, classes, blocked time, drag and
-        // new-visit previews), day and week, web and app. Smaller than ctl so
-        // a 15-minute visit keeps its text; one token so they all match.
-        tile: '6px',
+        // new-visit previews, the "+N more" chips), day and week, web and app.
+        // Nearly square: a tile starts and ends on its grid line, back-to-back
+        // visits read as one column, and a 15-minute visit loses no width to
+        // its corners. 2px rather than 0 so it reads as drawn, not unstyled.
+        tile: '2px',
         pill: '20px',
       },
       boxShadow: {

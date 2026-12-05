@@ -33,11 +33,11 @@ import { isAiPaused } from '~/server/utils/receptionistPause'
 /** Looked at per tick. */
 const MAX_PER_TICK = 50
 
-export type FollowUpChannel = 'whatsapp' | 'app' | 'webchat' | 'messenger'
+export type FollowUpChannel = 'whatsapp' | 'app' | 'webchat' | 'messenger' | 'instagram'
 
 /** The channel as a follow-up is filed, from the one they last wrote on. */
 export function followUpChannel(channel: string | null | undefined): FollowUpChannel {
-  return channel === 'app' || channel === 'webchat' || channel === 'messenger' ? channel : 'whatsapp'
+  return channel === 'app' || channel === 'webchat' || channel === 'messenger' || channel === 'instagram' ? channel : 'whatsapp'
 }
 
 /**
@@ -179,7 +179,7 @@ async function runOne(event: H3Event, supabase: any, row: FollowUpRow, now: Date
     visitChangedSince = ((changes ?? []) as { action: string; changes: Record<string, unknown> | null }[]).some((c) => c.action === 'created' || Boolean(c.changes && 'starts_at' in c.changes))
   }
 
-  // WhatsApp and Messenger let a business write freely for 24 hours after
+  // WhatsApp, Messenger and Instagram let a business write freely for 24 hours after
   // their last message; the clinic's own app does not mind.
   let windowOpen = row.channel === 'app'
   if (!windowOpen) {

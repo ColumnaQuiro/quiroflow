@@ -305,7 +305,7 @@ export interface BookingContext {
   /** Told what was booked or moved, in words, to note it in the conversation. */
   onBooked: (summary: string) => Promise<void>
   /** The Inbox's key for this conversation and the channel they write on: what a follow-up or a held time is filed under. */
-  conversation?: { key: string; channel: 'whatsapp' | 'app' | 'webchat' | 'messenger' }
+  conversation?: { key: string; channel: 'whatsapp' | 'app' | 'webchat' | 'messenger' | 'instagram' }
   /** The clinic offers earlier times for first visits (accounts.earlier_first_visit_offers): stop_earlier_time_offers is on. */
   earlierTimeOffers?: boolean
   /**

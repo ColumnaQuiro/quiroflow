@@ -847,7 +847,7 @@ const errorText = 'text-[12.5px] font-normal text-danger-text'
                       data-cy="type-bookable-by"
                       :data-value="w.value"
                       :aria-checked="form.bookableBy === w.value"
-                      class="h-9 touch:h-11 flex-1 rounded-[9px] px-2 text-[13.5px] font-normal"
+                      class="h-9 touch:h-11 flex-1 rounded-ctl px-2 text-[13.5px] font-normal"
                       :class="form.bookableBy === w.value ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-500'"
                       @click="form.bookableBy = w.value"
                     >

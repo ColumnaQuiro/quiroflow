@@ -119,6 +119,10 @@ const modes = computed(() => [
         {{ t('No next visit booked', 'Sin próxima cita reservada') }}
       </li>
       <li class="flex items-center gap-2">
+        <span class="flex w-12 shrink-0 justify-center"><CalendarAlertChip kind="birthday" :size="16" :label="t('Birthday today', 'Cumpleaños hoy')" /></span>
+        {{ t('The patient’s birthday falls on the visit', 'La cita cae en el cumpleaños del paciente') }}
+      </li>
+      <li class="flex items-center gap-2">
         <span class="flex w-12 shrink-0 justify-center"><CalendarAlertChip kind="redFlag" :size="16" :label="t('Red flags', 'Señales rojas')" /></span>
         {{ t('Red flags on the record', 'Señales rojas en la ficha') }}
       </li>

@@ -38,14 +38,16 @@ export const CALENDAR_MARKS = Object.keys(MARK_DEFAULTS) as readonly CalendarMar
 /** The flags a person can switch off and put in order, after the main marks
  *  above. Only flags the calendar has the data for are here -- forms
  *  sent and not completed (patients.pending_forms), nothing booked after the
- *  visit (needsNextBookingFlag) and a bono on its last session (the bono the
- *  visit draws from). */
-export type CalendarAviso = 'forms' | 'noNext' | 'bonoEnding'
+ *  visit (needsNextBookingFlag), a bono on its last session (the bono the
+ *  visit draws from) and the patient's birthday falling on the visit's day
+ *  (patients.date_of_birth, a cake, as PracticeHub draws it). A flag added
+ *  here reaches a stored order at its end (normaliseAvisoOrder). */
+export type CalendarAviso = 'forms' | 'noNext' | 'bonoEnding' | 'birthday'
 // Every flag is on until the person turns it off, in this order until they
 // drag it into another. (Listed from this object rather than as an array
 // literal: scripts/i18n-extract reads any two-string array as an
 // English/Spanish pair.)
-const AVISO_DEFAULTS: Record<CalendarAviso, boolean> = { forms: true, noNext: true, bonoEnding: true }
+const AVISO_DEFAULTS: Record<CalendarAviso, boolean> = { forms: true, noNext: true, bonoEnding: true, birthday: true }
 export const CALENDAR_AVISOS = Object.keys(AVISO_DEFAULTS) as readonly CalendarAviso[]
 
 /** How a visit that is not firm yet (unconfirmed, booked online, wants to
@@ -181,16 +183,18 @@ export function saveCalendarView(v: Partial<CalendarViewPrefs>): void {
  *  there when someone opens the visit. */
 export function applyCalendarAvisos(
   view: BlockView,
-  prefs: Record<CalendarAviso, boolean> | (Pick<CalendarViewPrefs, 'avisos' | 'avisoOrder'> & Partial<Pick<CalendarViewPrefs, 'marks' | 'statusLook' | 'confirmedCheck'>>),
+  prefs: (Omit<Record<CalendarAviso, boolean>, 'birthday'> & { birthday?: boolean }) | (Pick<CalendarViewPrefs, 'avisos' | 'avisoOrder'> & Partial<Pick<CalendarViewPrefs, 'marks' | 'statusLook' | 'confirmedCheck'>>),
 ): BlockView {
   const avisos = 'avisos' in prefs ? prefs.avisos : prefs
+  // Absent in the bare on/off form callers wrote before it existed: on.
+  const birthday = avisos.birthday !== false
   const order = 'avisoOrder' in prefs ? prefs.avisoOrder : CALENDAR_AVISOS
   const marks = ('avisos' in prefs && prefs.marks) || MARK_DEFAULTS
   const statusLook: CalendarStatusLook = ('avisos' in prefs && prefs.statusLook) || 'icon'
   const confirmedCheck = !('avisos' in prefs) || prefs.confirmedCheck !== false
   const defaultOrder = order.every((k, i) => k === CALENDAR_AVISOS[i])
   const allMarks = CALENDAR_MARKS.every((k) => marks[k])
-  if (avisos.forms && avisos.noNext && avisos.bonoEnding && defaultOrder && allMarks && statusLook === 'icon' && confirmedCheck) return view
+  if (avisos.forms && avisos.noNext && avisos.bonoEnding && birthday && defaultOrder && allMarks && statusLook === 'icon' && confirmedCheck) return view
   return {
     ...view,
     statusLook: statusLook === 'icon' ? undefined : statusLook,
@@ -198,6 +202,7 @@ export function applyCalendarAvisos(
     pendingForms: avisos.forms ? view.pendingForms : 0,
     noNext: avisos.noNext ? view.noNext : false,
     quietLowBono: !avisos.bonoEnding || undefined,
+    birthday: birthday ? view.birthday : undefined,
     flagOrder: defaultOrder ? undefined : [...order],
     hide: allMarks ? undefined : { owes: !marks.owes, stage: !marks.stage, bono: !marks.bono, redFlag: !marks.redFlag },
   }

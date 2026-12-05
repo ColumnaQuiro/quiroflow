@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { gridEndHour, gridHourOf, gridOpenHourRange, gridLinearTops, gridMinuteAt, gridRowsPerHour, gridStackRows, gridStretchedTops, gridYAt } from '../../utils/calendarRows'
+import { gridBandMinutes, gridEndHour, gridHourOf, gridOpenHourRange, gridLinearTops, gridMinuteAt, gridRowsPerHour, gridStackRows, gridStretchedTops, gridYAt } from '../../utils/calendarRows'
 
 // The calendar's vertical scale (utils/calendarRows): the linear grid it has
 // always drawn, and rows mode, where an hour grows to fit the visits stacked
@@ -96,6 +96,49 @@ describe('rows mode', () => {
     const tops = gridLinearTops(HOURS, 60)
     const rows = gridStackRows([0, 0, 0], tops, 30)
     expect(rows).toEqual([0, 30, 60])
+  })
+})
+
+// Stretching by the clinic's slot, not the hour: a row is never drawn under a
+// slot line later than its own time.
+describe('rows mode, by slot band', () => {
+  it('bands at the largest length dividing both the slot and the hour', () => {
+    expect(gridBandMinutes(15)).toBe(15)
+    expect(gridBandMinutes(30)).toBe(30)
+    expect(gridBandMinutes(60)).toBe(60)
+    expect(gridBandMinutes(45)).toBe(15)
+    expect(gridBandMinutes(20)).toBe(20)
+    expect(gridBandMinutes(0)).toBe(60)
+  })
+
+  it('keeps seven 17:00 visits above the 17:15 line, and six 17:30 ones below 17:30 (Jerez, 15-minute slots)', () => {
+    const band = 15
+    const bands = (HOURS * 60) / band
+    const at = (h: number, m = 0) => (h - 8) * 60 + m
+    const starts = [...Array(7).fill(at(17)), ...Array(6).fill(at(17, 30)), ...Array(6).fill(at(18))]
+    const tops = gridStretchedTops(96, gridRowsPerHour(starts, bands, band), 30, band)
+    const rows = gridStackRows(starts, tops, 30)
+    const line = (m: number) => gridYAt(tops, m)
+    for (let i = 0; i < 7; i++) {
+      expect(rows[i]).toBeGreaterThanOrEqual(line(at(17)))
+      expect(rows[i] + 30).toBeLessThanOrEqual(line(at(17, 15)))
+    }
+    for (let i = 7; i < 13; i++) {
+      expect(rows[i]).toBeGreaterThanOrEqual(line(at(17, 30)))
+      expect(rows[i] + 30).toBeLessThanOrEqual(line(at(17, 45)))
+    }
+    for (let i = 13; i < 19; i++) expect(rows[i]).toBeGreaterThanOrEqual(line(at(18)))
+    // An empty band keeps its share of the hour; the mapping still inverts.
+    expect(line(at(17, 30)) - line(at(17, 15))).toBe(24)
+    for (const m of [0, 7, 15, at(17, 10), at(17, 40), at(19)]) expect(gridMinuteAt(tops, gridYAt(tops, m))).toBeCloseTo(m)
+    expect(tops[tops.length - 1]).toBe(7 * 30 + 6 * 30 + 6 * 30 + (bands - 3) * 24)
+  })
+
+  it('draws the linear grid unchanged when no band needs to grow', () => {
+    const band = 15
+    const tops = gridStretchedTops(160, new Array((HOURS * 60) / band).fill(0), 30, band)
+    const linear = gridLinearTops(HOURS, 160)
+    for (const m of [0, 10, 45, 90, 600]) expect(gridYAt(tops, m)).toBeCloseTo(gridYAt(linear, m))
   })
 })
 

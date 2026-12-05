@@ -1,4 +1,4 @@
-import { dateInputValue, waitForPractitioner } from '../../support/calendar'
+import { dateInputValue, newAppointmentFromTopBar, waitForPractitioner } from '../../support/calendar'
 
 // "Reservar las visitas que faltan" on a patient's care plan opens the
 // calendar's new appointment already following the plan, and a series booked
@@ -35,7 +35,7 @@ describe("Booking a care plan's visits", () => {
         cy.get('[data-cy=booking-for]').should('contain.text', 'Nerea Font')
 
         waitForPractitioner('Test Owner')
-        cy.clickUntil('[data-cy=new-appointment]', '[data-cy=create-sheet]')
+        newAppointmentFromTopBar('[data-cy=create-sheet]')
         const first = nextWeekday(1, 10)
         cy.get('[data-cy=create-sheet]').within(() => {
           cy.contains('[data-cy=create-type]', 'Ajuste').click()

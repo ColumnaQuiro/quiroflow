@@ -1,5 +1,5 @@
 import type { StaffAccount } from '../../support/commands'
-import { SEEDED_PRACTITIONER, dateInputValue, seedVisit, todayAt } from '../../support/calendar'
+import { SEEDED_PRACTITIONER, dateInputValue, newAppointmentFromTopBar, seedVisit, todayAt } from '../../support/calendar'
 
 // "Book next appointment" on an open visit. The end of a visit at the desk
 // is booking the one after it, so the visit's own panel opens the
@@ -130,7 +130,7 @@ describe('Book next appointment, from a visit', () => {
       cy.get('body').type('{esc}')
       cy.get('[data-cy=create-sheet]').should('not.exist')
 
-      cy.get('[data-cy=new-appointment]').click()
+      newAppointmentFromTopBar('[data-cy=create-sheet]')
       cy.get('[data-cy=create-sheet]').within(() => {
         cy.get('[data-cy=create-patient-search]').should('be.visible')
         cy.get('[data-cy=create-patient-selected]').should('not.exist')

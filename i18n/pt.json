@@ -1855,7 +1855,8 @@
   "Delete {0} tags?": "Eliminar {0} etiquetas?",
   "Removes it from {0}. Nothing else on their record changes.": "Retira-a a {0}. Nada mais muda na ficha.",
   "Removes at least one of them from {0}. Nothing else on their record changes.": "Retira pelo menos uma a {0}. Nada mais muda na ficha.",
-  "Tags given in all: {0}. Each change is recorded in the Activity log, patient by patient. Saved segments follow a renamed or merged tag; automations that add or check a tag keep the name they were written with.": "Etiquetas atribuídas no total: {0}. Cada alteração fica no Registo de atividade, paciente a paciente. Os segmentos guardados acompanham uma etiqueta com nome mudado ou juntada; as automatizações que adicionam ou verificam uma etiqueta mantêm o nome com que foram criadas."
+  "Tags given in all: {0}. Each change is recorded in the Activity log, patient by patient. Saved segments follow a renamed or merged tag; automations that add or check a tag keep the name they were written with.": "Etiquetas atribuídas no total: {0}. Cada alteração fica no Registo de atividade, paciente a paciente. Os segmentos guardados acompanham uma etiqueta com nome mudado ou juntada; as automatizações que adicionam ou verificam uma etiqueta mantêm o nome com que foram criadas.",
+  "session {0} of {1}": "sessão {0} de {1}"
  },
  "s": {
   "Your role shows no money.": "A sua função não mostra valores monetários.",
@@ -12305,6 +12306,10 @@
   "Keep this tag": "Ficar com esta etiqueta",
   "Pick a tag or type a new name": "Escolha uma etiqueta ou escreva um nome novo",
   "Every patient with any of them ends up with this one, once.": "Cada paciente com qualquer uma delas fica com esta, uma única vez.",
-  "Counting patients…": "A contar pacientes…"
+  "Counting patients…": "A contar pacientes…",
+  "Bono session": "Sessão do pack",
+  "Paid from the bono.": "Pago com o pack.",
+  "Left after this visit": "Restavam após esta consulta",
+  "Session record": "Registo da sessão"
  }
 }

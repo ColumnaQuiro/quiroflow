@@ -344,7 +344,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
           <!-- The page itself first: the link and the embed are what people come here to copy. -->
           <section v-if="store.accountSlug && mounted" aria-labelledby="h-page" class="overflow-hidden rounded-card border border-line bg-surface">
             <div class="flex flex-wrap items-start gap-3.5 px-[18px] py-4">
-              <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px]" :class="bookableClinics > 0 && onlineTypes > 0 ? 'bg-success-bg text-success-text' : 'bg-warning-bg text-warning-text'" aria-hidden="true">
+              <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-ctl" :class="bookableClinics > 0 && onlineTypes > 0 ? 'bg-success-bg text-success-text' : 'bg-warning-bg text-warning-text'" aria-hidden="true">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" /></svg>
               </span>
               <div class="flex min-w-[220px] flex-1 flex-col gap-1">
@@ -487,7 +487,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
                   <strong id="order-label" class="text-[14.5px] text-ink-900">{{ t('Practitioner order', 'Orden de los profesionales') }}</strong>
                   <span class="text-[13px] text-ink-500">{{ t('How practitioners are listed when a patient picks one.', 'Cómo se listan los profesionales cuando el paciente elige uno.') }}</span>
                 </div>
-                <div role="radiogroup" aria-labelledby="order-label" class="inline-flex gap-0.5 rounded-[9px] bg-chip-bg p-[3px]">
+                <div role="radiogroup" aria-labelledby="order-label" class="inline-flex gap-0.5 rounded-ctl bg-chip-bg p-[3px]">
                   <button
                     v-for="o in [{ value: 'default', label: t('As added', 'Por alta') }, { value: 'alphabetical', label: t('A to Z', 'De la A a la Z') }]"
                     :key="o.value"

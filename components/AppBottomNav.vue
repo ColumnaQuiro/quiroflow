@@ -174,7 +174,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
                 :to="item.to"
                 data-cy="more-item"
                 :data-to="item.to"
-                class="flex h-11 min-w-0 items-center gap-2 rounded-[9px] border px-2.5 text-[13px] font-normal"
+                class="flex h-11 min-w-0 items-center gap-2 rounded-ctl border px-2.5 text-[13px] font-normal"
                 :class="isActive(item.to, item.exact) ? 'border-brand-tintBorder bg-brand-tint text-brand-text font-semibold' : 'border-line bg-surface text-ink-700'"
                 :aria-current="isActive(item.to, item.exact) ? 'page' : undefined"
               >
@@ -198,7 +198,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
               v-if="can('settings_access')"
               :to="settingsTo"
               data-cy="more-settings"
-              class="flex h-11 min-w-0 items-center gap-2 rounded-[9px] border px-2.5 text-[13px] font-normal"
+              class="flex h-11 min-w-0 items-center gap-2 rounded-ctl border px-2.5 text-[13px] font-normal"
               :class="isActive('/settings') ? 'border-brand-tintBorder bg-brand-tint text-brand-text font-semibold' : 'border-line bg-surface text-ink-700'"
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" class="shrink-0 text-ink-muted" aria-hidden="true"><path d="M4 7.5h9M17 7.5h3M4 16.5h3M11 16.5h9M13 7.5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0zM7 16.5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z" /></svg>
@@ -206,7 +206,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
             </NuxtLink>
             <button
               type="button"
-              class="flex h-11 min-w-0 items-center gap-2 rounded-[9px] border border-line bg-surface px-2.5 text-left text-[13px] font-normal text-ink-700"
+              class="flex h-11 min-w-0 items-center gap-2 rounded-ctl border border-line bg-surface px-2.5 text-left text-[13px] font-normal text-ink-700"
               @click="(open = false), (referFriendsOpen = true)"
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-ink-muted" aria-hidden="true"><path d="M4.5 9h15v3.5h-15zM5.5 12.5V20h13v-7.5M12 9v11M12 9c-1.6-3.6-5.3-3.9-4.9-1.5.3 1.3 2.6 1.5 4.9 1.5zM12 9c1.6-3.6 5.3-3.9 4.9-1.5-.3 1.3-2.6 1.5-4.9 1.5z" /></svg>

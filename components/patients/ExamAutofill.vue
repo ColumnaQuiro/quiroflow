@@ -314,7 +314,7 @@ const fieldId = useId()
         <textarea :id="`${fieldId}-subjective`"
           v-model="subjective"
           data-cy="soap-subjective"
-          class="w-full min-h-[96px] rounded-[9px] border border-line-control bg-surface px-3 py-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+          class="w-full min-h-[96px] rounded-ctl border border-line-control bg-surface px-3 py-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
           @input="touch"
         ></textarea>
       </div>
@@ -323,7 +323,7 @@ const fieldId = useId()
         <textarea :id="`${fieldId}-objective`"
           v-model="objective"
           data-cy="soap-objective"
-          class="w-full min-h-[96px] rounded-[9px] border border-line-control bg-surface px-3 py-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+          class="w-full min-h-[96px] rounded-ctl border border-line-control bg-surface px-3 py-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
           @input="touch"
         ></textarea>
       </div>
@@ -332,7 +332,7 @@ const fieldId = useId()
         <textarea :id="`${fieldId}-action`"
           v-model="action"
           data-cy="soap-action"
-          class="w-full min-h-[76px] rounded-[9px] border border-line-control bg-surface px-3 py-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+          class="w-full min-h-[76px] rounded-ctl border border-line-control bg-surface px-3 py-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
           @input="touch"
         ></textarea>
       </div>
@@ -341,7 +341,7 @@ const fieldId = useId()
         <textarea :id="`${fieldId}-plan`"
           v-model="plan"
           data-cy="soap-plan"
-          class="w-full min-h-[76px] rounded-[9px] border border-line-control bg-surface px-3 py-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+          class="w-full min-h-[76px] rounded-ctl border border-line-control bg-surface px-3 py-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
           @input="touch"
         ></textarea>
       </div>

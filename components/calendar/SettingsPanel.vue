@@ -247,7 +247,7 @@ function resetView() {
       data-cy="calendar-display-panel"
     >
       <header class="flex shrink-0 items-center gap-3 border-b border-line px-4 py-3.5 md:px-7 md:py-4">
-        <span class="hidden h-9 w-9 shrink-0 items-center justify-center rounded-[9px] bg-ink-900 text-surface sm:flex" aria-hidden="true">
+        <span class="hidden h-9 w-9 shrink-0 items-center justify-center rounded-ctl bg-ink-900 text-surface sm:flex" aria-hidden="true">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
         </span>
         <div class="min-w-0 flex-1">
@@ -427,7 +427,7 @@ function resetView() {
 
             <div class="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1.5">
               <span class="flex-1 text-[13px] text-ink-700">{{ t('Visit size', 'Tamaño de las citas') }}</span>
-              <div role="group" :aria-label="t('Visit size', 'Tamaño de las citas')" class="inline-flex rounded-[9px] bg-chip-bg p-0.5" data-cy="calendar-size">
+              <div role="group" :aria-label="t('Visit size', 'Tamaño de las citas')" class="inline-flex rounded-ctl bg-chip-bg p-0.5" data-cy="calendar-size">
                 <button
                   v-for="s in sizes"
                   :key="s.key"
@@ -446,7 +446,7 @@ function resetView() {
 
             <div v-if="stackMode" class="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1.5">
               <span class="flex-1 text-[13px] text-ink-700">{{ t('Visits at the same time', 'Citas a la misma hora') }}</span>
-              <div role="group" :aria-label="t('Visits at the same time', 'Citas a la misma hora')" class="inline-flex rounded-[9px] bg-chip-bg p-0.5" data-cy="stack-mode">
+              <div role="group" :aria-label="t('Visits at the same time', 'Citas a la misma hora')" class="inline-flex rounded-ctl bg-chip-bg p-0.5" data-cy="stack-mode">
                 <button
                   v-for="m in stackModes"
                   :key="m.key"

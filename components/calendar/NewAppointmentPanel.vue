@@ -960,7 +960,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
               role="radio"
               data-cy="create-type"
               :aria-checked="appointmentTypeId === ty.id"
-              class="flex min-h-14 items-center gap-2.5 rounded-[11px] px-3 py-2 text-left text-ink-900"
+              class="flex min-h-14 items-center gap-2.5 rounded-ctl px-3 py-2 text-left text-ink-900"
               :class="appointmentTypeId === ty.id ? 'border-[1.5px] border-brand bg-brand-tint' : 'border border-line-control bg-surface hover:border-line-controlHover'"
               @click="appointmentTypeId = ty.id"
             >
@@ -1012,7 +1012,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
               data-cy="create-practitioner"
               :aria-checked="practitionerId === p.id"
               :disabled="p.disabled && practitionerId !== p.id"
-              class="flex min-h-14 flex-col items-start justify-center gap-0.5 rounded-[11px] px-3 py-1.5 text-left"
+              class="flex min-h-14 flex-col items-start justify-center gap-0.5 rounded-ctl px-3 py-1.5 text-left"
               :class="
                 practitionerId === p.id
                   ? 'border-[1.5px] border-brand bg-brand-tint text-ink-900'
@@ -1030,7 +1030,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
               role="radio"
               data-cy="create-practitioner"
               :aria-checked="practitionerId === '' && practitionerChosen"
-              class="flex min-h-14 flex-col items-start justify-center rounded-[11px] px-3 py-1.5 text-left text-[14px] font-normal"
+              class="flex min-h-14 flex-col items-start justify-center rounded-ctl px-3 py-1.5 text-left text-[14px] font-normal"
               :class="practitionerId === '' && practitionerChosen ? 'border-[1.5px] border-brand bg-brand-tint text-ink-900' : 'border border-line-control bg-surface text-ink-muted hover:border-line-controlHover'"
               @click="choosePractitioner('')"
             >
@@ -1174,7 +1174,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
           type="submit"
           data-cy="create-submit"
           :disabled="!canBook"
-          class="h-[52px] rounded-[11px] text-[15px] font-semibold"
+          class="h-[52px] rounded-ctl text-[15px] font-semibold"
           :class="canBook ? 'bg-brand text-brand-on hover:bg-brand-hover' : 'cursor-not-allowed bg-chip-bg text-ink-muted'"
         >
           {{ cta }}

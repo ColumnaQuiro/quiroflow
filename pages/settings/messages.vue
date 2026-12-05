@@ -243,7 +243,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
                       type="button"
                       :data-cy="`channel-${c.key}`"
                       :aria-pressed="(m.key === 'confirmation' ? confirmationChannels : reminderChannels).includes(c.key)"
-                      class="inline-flex h-10 touch:h-11 items-center gap-2 rounded-[9px] border px-3.5 text-[13.5px]"
+                      class="inline-flex h-10 touch:h-11 items-center gap-2 rounded-ctl border px-3.5 text-[13.5px]"
                       :class="(m.key === 'confirmation' ? confirmationChannels : reminderChannels).includes(c.key) ? 'border-[1.5px] border-brand bg-brand-tint font-semibold text-ink-900' : 'border-line-control bg-surface text-ink-500 hover:border-line-controlHover'"
                       @click="m.key === 'confirmation' ? (confirmationChannels = toggled(confirmationChannels, c.key)) : (reminderChannels = toggled(reminderChannels, c.key))"
                     >

@@ -388,7 +388,7 @@ const GENERIC_ICON = 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6'
           <!-- Stripe -->
           <section aria-labelledby="h-stripe" class="overflow-hidden rounded-card border border-line bg-surface" data-cy="stripe-section">
             <div class="flex items-start gap-3.5 px-[18px] py-4">
-              <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-brand-tint text-brand-text" aria-hidden="true">
+              <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-ctl bg-brand-tint text-brand-text" aria-hidden="true">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 10h18M7 15h4" /></svg>
               </span>
               <div class="flex min-w-0 flex-1 flex-col gap-1">

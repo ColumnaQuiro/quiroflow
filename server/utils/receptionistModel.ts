@@ -1,7 +1,8 @@
 import type Anthropic from '@anthropic-ai/sdk'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '~/types/database.types'
-import { findChiropractor, loadReceptionistCalendar, type OfferedType, type ReceptionistConfig } from '~/server/utils/receptionist'
+import { findChiropractor, loadOneOffDays, loadReceptionistCalendar, type OfferedType, type ReceptionistConfig } from '~/server/utils/receptionist'
+import { oneOffDaysNote } from '~/utils/receptionistClinic'
 import { availabilityLists, FREE_TIMES_MAX_DAYS, FREE_TIMES_MAX_TIMES, parseFreeTimesInput, type ReceptionistAvailability } from '~/utils/receptionistSlots'
 import { clinicDateOf, startOfLocalDate } from '~/utils/clinicClock'
 import { briefingLeak } from '~/utils/receptionistGuard'
@@ -309,6 +310,18 @@ const EMPTY_REPLY_NOTE = 'Your reply had no text, so nothing would reach them. W
  * not repeated (an assistant turn needs words or a tool call): the note joins
  * the last message of theirs instead, which may hold tool results.
  */
+/**
+ * Every note that sends a reply back to be written again says it was never
+ * sent. Told its reply claimed a booking it had not made, the receptionist
+ * wrote "corrijo mi mensaje anterior: todavía no está reservada" -- a
+ * correction of a message the person never saw (4 Dec 2026).
+ */
+export const NOT_SENT_NOTE = ' That reply has NOT been sent: they never saw it. Write the new one as if it were the first -- never say you are correcting or rectifying anything, or that an earlier message was a mistake ("corrijo", "rectifico", "mi mensaje anterior").'
+
+function unsent(note: string): string {
+  return `${note}${NOT_SENT_NOTE}`
+}
+
 function pushNote(messages: Anthropic.MessageParam[], content: Anthropic.ContentBlock[], note: string): void {
   if (content.some((block) => block.type === 'text' || block.type === 'tool_use')) {
     messages.push({ role: 'assistant', content })
@@ -653,7 +666,7 @@ async function runOnce(
         rewritten = true
         checks.push('times_rewritten')
         messages.push({ role: 'assistant', content: message.content })
-        messages.push({ role: 'user', content: tooManyTimesNote(offered, opts.maxTimesPerReply) })
+        messages.push({ role: 'user', content: unsent(tooManyTimesNote(offered, opts.maxTimesPerReply)) })
         continue
       }
       const claim = opts.book && text ? unbookedClaim(text, done, opts.standingTimes ?? new Set()) : null
@@ -668,7 +681,7 @@ async function runOnce(
         claimRewritten = true
         checks.push('claim_rewritten')
         messages.push({ role: 'assistant', content: message.content })
-        messages.push({ role: 'user', content: unbookedClaimNote(claim, { noVisits: (opts.standingTimes?.size ?? 0) === 0 }) })
+        messages.push({ role: 'user', content: unsent(unbookedClaimNote(claim, { noVisits: (opts.standingTimes?.size ?? 0) === 0 })) })
         continue
       }
       // Their visit's time is the diary's: a reply giving it another, because
@@ -694,7 +707,7 @@ async function runOnce(
         timeRewritten = true
         checks.push('visit_time_rewritten')
         messages.push({ role: 'assistant', content: message.content })
-        messages.push({ role: 'user', content: misstatedVisitNote(misstated, opts.standingTimes!) })
+        messages.push({ role: 'user', content: unsent(misstatedVisitNote(misstated, opts.standingTimes!)) })
         continue
       }
       // "No tenemos huecos por la mañana hasta el 14" while the list has a
@@ -715,7 +728,7 @@ async function runOnce(
         fullClaimRewritten = true
         checks.push('full_claim_rewritten')
         messages.push({ role: 'assistant', content: message.content })
-        messages.push({ role: 'user', content: fullClaimNote(fullClaim, contradicted) })
+        messages.push({ role: 'user', content: unsent(fullClaimNote(fullClaim, contradicted)) })
         continue
       }
       // "El único hueco de la semana que viene por la tarde" while the list
@@ -729,7 +742,7 @@ async function runOnce(
         fullClaimRewritten = true
         checks.push('only_claim_rewritten')
         messages.push({ role: 'assistant', content: message.content })
-        messages.push({ role: 'user', content: onlyClaimNote(onlyClaim, others) })
+        messages.push({ role: 'user', content: unsent(onlyClaimNote(onlyClaim, others)) })
         continue
       }
       const skipped = fullClaim && offering && !fullClaimRewritten ? skippedFreeTime(fullClaim, offeredSlots, sources) : null
@@ -737,7 +750,7 @@ async function runOnce(
         fullClaimRewritten = true
         checks.push('skipped_week_rewritten')
         messages.push({ role: 'assistant', content: message.content })
-        messages.push({ role: 'user', content: skippedNote(fullClaim, skipped) })
+        messages.push({ role: 'user', content: unsent(skippedNote(fullClaim, skipped)) })
         continue
       }
       // The same two times they have just answered with something else
@@ -747,7 +760,7 @@ async function runOnce(
         repeatRewritten = true
         checks.push('repeated_offer_rewritten')
         messages.push({ role: 'assistant', content: message.content })
-        messages.push({ role: 'user', content: REPEATED_OFFER_NOTE })
+        messages.push({ role: 'user', content: unsent(REPEATED_OFFER_NOTE) })
         continue
       }
       // A first visit cancelled "por motivos míos", recorded as "other" --
@@ -757,7 +770,7 @@ async function runOnce(
         reasonRewritten = true
         checks.push('reason_times_rewritten')
         messages.push({ role: 'assistant', content: message.content })
-        messages.push({ role: 'user', content: REASON_TIMES_NOTE })
+        messages.push({ role: 'user', content: unsent(REASON_TIMES_NOTE) })
         continue
       }
       // Their language, checked in code: "¿Also cancelo…?" in a Spanish
@@ -775,7 +788,7 @@ async function runOnce(
         languageRewritten = true
         checks.push(wrongLanguage.kind === 'wrong_language' ? 'language_rewritten' : 'english_words_rewritten')
         messages.push({ role: 'assistant', content: message.content })
-        messages.push({ role: 'user', content: languageNote(wrongLanguage) })
+        messages.push({ role: 'user', content: unsent(languageNote(wrongLanguage)) })
         continue
       }
       // The house style, checked in code (utils/receptionistStyle.ts): what
@@ -786,7 +799,7 @@ async function runOnce(
         styleRewritten = true
         checks.push('style_rewritten')
         messages.push({ role: 'assistant', content: message.content })
-        messages.push({ role: 'user', content: styleNote(needsWords) })
+        messages.push({ role: 'user', content: unsent(styleNote(needsWords)) })
         continue
       }
       const reply = text && !isNoReply(text) ? fixStyle(text, opts.teamNames, styleContext) : text
@@ -969,16 +982,20 @@ const WEEKDAYS: [string, string][] = [['mon', 'Monday'], ['tue', 'Tuesday'], ['w
  * read that failed): then the calendar really is the unknown.
  */
 async function workingDaysOf(client: SupabaseClient<Database>, accountId: string, ids: string[]): Promise<string | null> {
-  const { data, error } = await client.from('team_members').select('full_name, business_hours, online_booking_enabled').eq('account_id', accountId).in('id', ids)
+  const { data, error } = await client.from('team_members').select('id, full_name, business_hours, online_booking_enabled').eq('account_id', accountId).in('id', ids)
   if (error || !data?.length) return null
-  const lines = (data as { full_name: string | null; business_hours: Record<string, unknown> | null; online_booking_enabled: boolean | null }[]).map((m) => {
+  // One-off days too: a Friday opened for somebody who never works Fridays
+  // is a day they work (oneOffDaysNote, 4 Dec 2026).
+  const oneOff = await loadOneOffDays(client, accountId, ids)
+  const lines = (data as { id: string; full_name: string | null; business_hours: Record<string, unknown> | null; online_booking_enabled: boolean | null }[]).map((m) => {
     const name = m.full_name || 'Their chiropractor'
     if (m.online_booking_enabled === false) return `${name} cannot be booked by you at the moment.`
     const hours = m.business_hours ?? null
     if (!hours) return null
-    const days = WEEKDAYS.filter(([key]) => Array.isArray(hours[key]) && (hours[key] as unknown[]).length > 0).map(([, day]) => day)
+    const worksOn = (key: string) => Array.isArray(hours[key]) && (hours[key] as unknown[]).length > 0
+    const days = WEEKDAYS.filter(([key]) => worksOn(key)).map(([, day]) => day)
     if (!days.length) return null
-    return `${name} works on ${days.length > 1 ? `${days.slice(0, -1).join(', ')} and ${days[days.length - 1]}` : days[0]}.`
+    return `${name} works on ${days.length > 1 ? `${days.slice(0, -1).join(', ')} and ${days[days.length - 1]}` : days[0]}${oneOffDaysNote(oneOff.get(m.id), worksOn)}.`
   })
   if (lines.some((line) => line === null)) return null
   return lines.join(' ')

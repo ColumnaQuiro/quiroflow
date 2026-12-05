@@ -46,7 +46,7 @@ function answer(f: DocField): string {
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex flex-col justify-end bg-black/40 md:items-center md:justify-center" data-cy="doc-view-sheet" @click.self="emit('close')">
+  <div class="fixed inset-0 z-50 flex flex-col justify-end bg-black/40 md:items-center md:justify-center" data-cy="doc-view-sheet" v-backdrop-close="() => emit('close')">
     <div v-sheet-drag="() => emit('close')" class="flex max-h-[92%] w-full flex-col overflow-hidden rounded-t-[22px] bg-surface shadow-popover md:max-w-[640px] md:rounded-[18px]" role="dialog" aria-modal="true" :aria-label="title || t('Form', 'Formulario')">
       <div class="flex shrink-0 items-start justify-between gap-3 border-b border-line px-4 pb-3 pt-3.5">
         <div class="min-w-0">

@@ -31,6 +31,11 @@ export interface PHPatientPackage {
   patient_id: number | null
   subscribed_patients: { patient_id: number }[] | null
   name: string | null
+  // Which of the clinic's packages (its bono types) this one was sold from.
+  // Classic sends no list of the packages themselves: this id, and the name,
+  // sessions and price each sale carries, are all there is to go on.
+  package_id?: number | null
+  // 'prepay' (a bono paid once) or 'recurring' (a monthly plan).
   package_type: string | null
   active: number | null
   visits: number | null
@@ -974,6 +979,152 @@ export function planPracticeHubBonos(input: PracticeHubBonosInput): PracticeHubB
   }
 }
 
+// --- bono types (Settings › Bonos) --------------------------------------------------------
+//
+// Each PracticeHub bono is sold from one of the clinic's packages, and a
+// package is what Settings › Bonos calls a bono type. The import brought the
+// bonos and never the types, so a clinic arrived with its patients' bonos and
+// nothing to sell the next one from (one clinic: 238 bonos, 0 types,
+// 4 Dec 2026).
+//
+// Classic has no list of packages, only each sale's package_id with the name,
+// sessions and price the sale was made at. So a type is read off its sales:
+// the name of the latest one (PracticeHub renames a package in place), and
+// the sessions and price most of them were sold at (a sale at a one-off
+// discount does not make that the price).
+//
+// Not every package becomes one. Settings › Bonos is also what the AI
+// receptionist quotes prices from, so a package nobody has bought in a year
+// is left out -- it would be offered to patients at an old price -- and so is
+// a monthly plan ('recurring'), whose PracticeHub price is one month's fee,
+// not what its sessions cost. Their bonos still come in, with no type, as
+// before; the plan names them so the clinic can add the ones it still sells.
+//
+// A type is found again by its reference, even renamed here, then by name,
+// so a re-sync or a type the clinic made by hand is reused, never doubled.
+// One deleted here comes back on the next sync while PracticeHub still sells
+// it.
+
+/** How recent a package's last sale must be for it to become a bono type. */
+export const BONO_TYPE_RECENT_DAYS = 365
+
+export const bonoTypeReference = (phPackageDefId: number) => `PH-bono-type-${phPackageDefId}`
+const normalName = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase()
+
+export interface LocalBonoType { id: string; name: string; external_reference: string | null }
+
+/** A package left out of Settings › Bonos, and why. */
+export interface SkippedBonoType { phPackageDefId: number; name: string; reason: 'recurring' | 'not_sold_recently'; lastSold: string }
+
+export interface PlannedBonoType {
+  /** The PracticeHub packages whose bonos link to it (two can share a name). */
+  phPackageDefIds: number[]
+  reference: string
+  name: string
+  sessions: number
+  priceCents: number
+  /** The type already here, or null when it is created. */
+  existingId: string | null
+  /** An existing type found by name, given the reference so the next sync finds it by that. */
+  stampReference: boolean
+  /** The imported bonos (by "PH-package-<id>") it is the type of. */
+  bonoReferences: string[]
+  lastSold: string
+}
+
+export interface PracticeHubBonoTypesPlan {
+  types: PlannedBonoType[]
+  skipped: SkippedBonoType[]
+}
+
+/**
+ * The bono types PracticeHub's packages make, against the types already here.
+ * `asOf` is when PracticeHub was read: "sold recently" is measured from there.
+ */
+export function planPracticeHubBonoTypes(phPackages: PHPatientPackage[], existing: LocalBonoType[], asOf: string): PracticeHubBonoTypesPlan {
+  const byDef = new Map<number, PHPatientPackage[]>()
+  for (const p of phPackages) {
+    if (p.package_id == null) continue
+    const list = byDef.get(p.package_id)
+    if (list) list.push(p)
+    else byDef.set(p.package_id, [p])
+  }
+
+  const byReference = new Map(existing.filter((e) => e.external_reference).map((e) => [e.external_reference!, e]))
+  const byName = new Map<string, LocalBonoType>()
+  for (const e of existing) if (!byName.has(normalName(e.name))) byName.set(normalName(e.name), e)
+  const cutoff = Date.parse(asOf) - BONO_TYPE_RECENT_DAYS * 86_400_000
+
+  const types: PlannedBonoType[] = []
+  const plannedByName = new Map<string, PlannedBonoType>()
+  const skipped: SkippedBonoType[] = []
+
+  for (const [defId, sales] of [...byDef].sort((a, b) => a[0] - b[0])) {
+    const newestFirst = [...sales].sort((a, b) => b.created.localeCompare(a.created))
+    const latest = newestFirst[0]!
+    const name = (latest.name ?? '').trim().replace(/\s+/g, ' ')
+    if (!name) continue
+    if ((latest.package_type ?? '').toLowerCase() === 'recurring') {
+      skipped.push({ phPackageDefId: defId, name, reason: 'recurring', lastSold: latest.created })
+      continue
+    }
+    if (!(Date.parse(latest.created) >= cutoff)) {
+      skipped.push({ phPackageDefId: defId, name, reason: 'not_sold_recently', lastSold: latest.created })
+      continue
+    }
+
+    // The sessions and price most sales were made at; a tie goes to the latest.
+    const tally = new Map<string, { sessions: number; priceCents: number; count: number }>()
+    for (const s of newestFirst) {
+      const sessions = s.visits ?? 0
+      if (sessions <= 0) continue
+      const priceCents = Math.round((s.price ?? 0) * 100)
+      const key = `${sessions}|${priceCents}`
+      const seen = tally.get(key)
+      if (seen) seen.count++
+      else tally.set(key, { sessions, priceCents, count: 1 })
+    }
+    let usual: { sessions: number; priceCents: number; count: number } | null = null
+    for (const v of tally.values()) if (!usual || v.count > usual.count) usual = v
+    if (!usual) continue
+
+    const bonoReferences = sales.map((s) => `PH-package-${s.id}`)
+    const lastSold = latest.created
+
+    // Two packages under one name are one type here: a second would only
+    // be a duplicate line in Settings.
+    const sameName = plannedByName.get(normalName(name))
+    if (sameName) {
+      sameName.phPackageDefIds.push(defId)
+      sameName.bonoReferences.push(...bonoReferences)
+      continue
+    }
+
+    const reference = bonoTypeReference(defId)
+    const found = byReference.get(reference) ?? byName.get(normalName(name)) ?? null
+    const planned: PlannedBonoType = {
+      phPackageDefIds: [defId],
+      reference,
+      name,
+      sessions: usual.sessions,
+      priceCents: usual.priceCents,
+      existingId: found?.id ?? null,
+      stampReference: !!found && !found.external_reference,
+      bonoReferences,
+      lastSold,
+    }
+    types.push(planned)
+    plannedByName.set(normalName(name), planned)
+  }
+  return { types, skipped }
+}
+
+/** The bonos here a type should be linked to: imported from its package, with no type yet. */
+export function bonosToLink(type: PlannedBonoType, purchases: { external_reference: string | null; package_id?: string | null }[]): number {
+  const refs = new Set(type.bonoReferences)
+  return purchases.filter((p) => p.external_reference && refs.has(p.external_reference) && !p.package_id).length
+}
+
 // --- the server step --------------------------------------------------------------------
 
 type Admin = SupabaseClient<Database>
@@ -984,6 +1135,8 @@ const INSERT_CHUNK = 200
 /** Bonos already here brought up to date between two shouldStop checks. */
 const REPAIR_CHUNK = 40
 const REPAIR_CONCURRENCY = 8
+/** Bono references per request when linking bonos to their type: each is a ~20-character value in the URL. */
+const LINK_CHUNK = 200
 // The same batch the Ledger step settles in (PracticeHubLedgerImporter's
 // SETTLE_BATCH): every changed invoice writes an audit row, and a clinic's
 // whole history in one call outran a request's statement timeout.
@@ -1173,11 +1326,11 @@ export const planBonos: PracticeHubStepPlanner = async (ctx, snapshot): Promise<
   const phPatients = practiceHubList<PHPatient>(snapshot, '/patients')
   const phPackages = practiceHubList<PHPatientPackage>(snapshot, '/patient_packages')
 
-  const [ourPatients, purchases, sessions, shares, schedules, credits] = await Promise.all([
+  const [ourPatients, purchases, sessions, shares, schedules, credits, bonoTypes] = await Promise.all([
     readAll<PracticeHubBonosInput['ourPatients'][number]>(supabase, accountId, 'patients', 'id, external_reference, email, first_name, last_name'),
-    readAll<PracticeHubBonosInput['purchases'][number]>(
+    readAll<PracticeHubBonosInput['purchases'][number] & { package_id: string | null }>(
       supabase, accountId, 'package_purchases',
-      'id, patient_id, purchased_at, external_reference, invoice_id, package_name, price_cents, sessions_used, sessions_total, owed_cents, is_closed, charged_at_purchase',
+      'id, patient_id, purchased_at, external_reference, invoice_id, package_name, price_cents, sessions_used, sessions_total, owed_cents, is_closed, charged_at_purchase, package_id',
     ),
     readAll<{ package_purchase_id: string | null }>(supabase, accountId, 'package_sessions', 'package_purchase_id', (q) => q.not('package_purchase_id', 'is', null)),
     readAll<{ package_purchase_id: string; patient_id: string }>(supabase, accountId, 'package_purchase_shares', 'package_purchase_id, patient_id'),
@@ -1185,6 +1338,7 @@ export const planBonos: PracticeHubStepPlanner = async (ctx, snapshot): Promise<
     // Only the references PACKAGE_CREDIT_REF can match: it is anchored on
     // "PH-package-", so nothing else in the ledger counts towards a bono.
     readAll<{ amount_cents: number; external_reference: string | null }>(supabase, accountId, 'account_credits', 'amount_cents, external_reference', (q) => q.like('external_reference', 'PH-package-%')),
+    readAll<LocalBonoType>(supabase, accountId, 'packages', 'id, name, external_reference'),
   ])
 
   const plan = planPracticeHubBonos({
@@ -1203,9 +1357,53 @@ export const planBonos: PracticeHubStepPlanner = async (ctx, snapshot): Promise<
   const nf = (x: number) => x.toLocaleString('es-ES')
   const { columns, rows } = practiceHubBonosPreview(plan, t)
 
+  // The bono types: made or found first, so every bono can be linked to one.
+  const typesPlan = planPracticeHubBonoTypes(phPackages, bonoTypes, snapshot.readAt)
+  const insertedRefs = new Set(inserts.map((c) => `PH-package-${c.phPackageId}`))
+  const typeWork = typesPlan.types.map((type) => ({
+    type,
+    toLink: bonosToLink(type, purchases) + type.bonoReferences.filter((ref) => insertedRefs.has(ref)).length,
+  }))
+  const typesToWrite = typeWork.filter((w) => !w.type.existingId || w.type.stampReference)
+  const typesToLink = typeWork.filter((w) => w.toLink > 0)
+  for (const { type, toLink } of [...typesToWrite, ...typesToLink.filter((w) => !typesToWrite.includes(w))]) {
+    rows.push({
+      what: type.existingId ? t('Bono type already in Settings', 'Tipo de bono ya en Ajustes') : t('New bono type in Settings', 'Tipo de bono nuevo en Ajustes'),
+      patient: '',
+      bono: `${type.name} · ${type.sessions} · ${formatEur(type.priceCents)}`,
+      detail: toLink === 1 ? t('1 bono linked to it', '1 bono enlazado a él') : t(`${toLink} bonos linked to it`, `${toLink} bonos enlazados a él`),
+      ph: type.phPackageDefIds.join(', '),
+    })
+  }
+  for (const s of typesPlan.skipped) {
+    rows.push({
+      what: s.reason === 'recurring' ? t('Monthly plan: no bono type', 'Plan mensual: sin tipo de bono') : t('Not sold in the last year: no bono type', 'Sin ventas en el último año: sin tipo de bono'),
+      patient: '',
+      bono: s.name,
+      detail: t(`Last sold ${s.lastSold.slice(0, 10)}`, `Última venta ${s.lastSold.slice(0, 10)}`),
+      ph: String(s.phPackageDefId),
+    })
+  }
+  const typeWarnings: string[] = []
+  const recurring = typesPlan.skipped.filter((s) => s.reason === 'recurring').length
+  const retired = typesPlan.skipped.length - recurring
+  if (recurring) {
+    typeWarnings.push(t(
+      `PracticeHub monthly plans not made a bono type: ${nf(recurring)}. PracticeHub's price for one is a month's fee, not what its sessions cost. Their bonos come in without a type; add the ones you still sell under Settings › Bonos or Memberships.`,
+      `Planes mensuales de PracticeHub que no se convierten en tipo de bono: ${nf(recurring)}. Su precio en PracticeHub es la cuota de un mes, no lo que cuestan sus sesiones. Sus bonos llegan sin tipo; añade los que sigas vendiendo en Ajustes › Bonos o Membresías.`,
+    ))
+  }
+  if (retired) {
+    typeWarnings.push(t(
+      `PracticeHub packages not sold in the last year, so not made a bono type and not offered by the receptionist: ${nf(retired)}. Their bonos come in without a type.`,
+      `Paquetes de PracticeHub sin ventas en el último año, que por eso no se convierten en tipo de bono ni los ofrece la recepcionista: ${nf(retired)}. Sus bonos llegan sin tipo.`,
+    ))
+  }
+
   // Merges, then every bono to insert or repair, then one unit for settling
-  // the invoices again (see apply).
-  const total = duplicateMerges.length + candidates.length + 1
+  // the invoices again (see apply); the bono types before them, and one unit
+  // per type whose bonos are linked after them.
+  const total = typesToWrite.length + duplicateMerges.length + candidates.length + typesToLink.length + 1
 
   return {
     stats: [
@@ -1217,10 +1415,12 @@ export const planBonos: PracticeHubStepPlanner = async (ctx, snapshot): Promise<
       { label: t('Shared with family', 'Compartidos'), value: nf(candidates.filter((c) => c.sharedWith.length).length) },
       { label: t('No patient here', 'Sin paciente aquí'), value: nf(plan.unmatchedPatients.size) },
       { label: t('Active with nothing left', 'Activos sin nada restante'), value: nf(plan.skippedNoValue) },
+      { label: t('New bono types', 'Tipos de bono nuevos'), value: nf(typesPlan.types.filter((type) => !type.existingId).length), tone: 'good' },
+      { label: t('Bonos linked to their type', 'Bonos enlazados a su tipo'), value: nf(typesToLink.reduce((sum, w) => sum + w.toLink, 0)) },
     ],
     columns,
     rows,
-    warnings: practiceHubBonosWarnings(plan, t),
+    warnings: [...practiceHubBonosWarnings(plan, t), ...typeWarnings],
     total,
     async apply(progress, shouldStop) {
       const errors: string[] = []
@@ -1230,6 +1430,30 @@ export const planBonos: PracticeHubStepPlanner = async (ctx, snapshot): Promise<
       // Where a merge removes a row a candidate points at, the candidate is
       // repointed at the survivor rather than resurrecting it.
       const repoint = new Map<string, string>()
+
+      // The bono types first. A type already here keeps its name, sessions
+      // and price -- the clinic's, not PracticeHub's -- and is only given the
+      // reference that finds it next time. `is(external_reference, null)` so
+      // a reference is never overwritten.
+      const typeIdOf = new Map<PlannedBonoType, string>()
+      for (const w of typeWork) if (w.type.existingId) typeIdOf.set(w.type, w.type.existingId)
+      for (const { type } of typesToWrite) {
+        if (shouldStop()) return { written, errors }
+        if (type.existingId) {
+          const { error } = await supabase.from('packages').update({ external_reference: type.reference }).eq('id', type.existingId).eq('account_id', accountId).is('external_reference', null)
+          if (error) errors.push(t(`Bono type ${type.name}: ${error.message}`, `Tipo de bono ${type.name}: ${error.message}`))
+          else written++
+        } else {
+          const { data, error } = await supabase
+            .from('packages')
+            .insert({ account_id: accountId, name: type.name, session_count: type.sessions, price_cents: type.priceCents, external_reference: type.reference })
+            .select('id')
+            .single()
+          if (error || !data) errors.push(t(`Bono type ${type.name} was not created: ${error?.message ?? ''}`, `El tipo de bono ${type.name} no se creó: ${error?.message ?? ''}`))
+          else { typeIdOf.set(type, data.id); written++ }
+        }
+        tick()
+      }
 
       // Duplicates first, so the rest of the pass writes against the row that
       // survives. One after another, and the first failure stops the rest, as
@@ -1256,7 +1480,7 @@ export const planBonos: PracticeHubStepPlanner = async (ctx, snapshot): Promise<
         written++
         tick()
       }
-      done = duplicateMerges.length
+      done = typesToWrite.length + duplicateMerges.length
       progress(done)
 
       const failed = (c: BonoCandidate, message: string | undefined) => errors.push(`${c.patientName} · ${c.packageName} (PH ${c.phPackageId}): ${message ?? t('not saved', 'no se guardó')}`)
@@ -1403,6 +1627,28 @@ export const planBonos: PracticeHubStepPlanner = async (ctx, snapshot): Promise<
           if (await repair(c)) written++
           tick()
         })
+      }
+
+      // Every bono of a type's packages, now that the new ones exist, linked
+      // to it -- only where it has no type yet, so a bono the clinic moved to
+      // another type here stays there.
+      for (const { type } of typesToLink) {
+        if (shouldStop()) return { written, errors }
+        const typeId = typeIdOf.get(type)
+        if (typeId) {
+          for (let i = 0; i < type.bonoReferences.length; i += LINK_CHUNK) {
+            const { data, error } = await supabase
+              .from('package_purchases')
+              .update({ package_id: typeId })
+              .eq('account_id', accountId)
+              .is('package_id', null)
+              .in('external_reference', type.bonoReferences.slice(i, i + LINK_CHUNK))
+              .select('id')
+            if (error) { errors.push(t(`Bonos of ${type.name} were not linked to it: ${error.message}`, `Los bonos de ${type.name} no se enlazaron a él: ${error.message}`)); break }
+            written += data?.length ?? 0
+          }
+        }
+        tick()
       }
 
       // Settle the imported invoices again, as the last unit of work.

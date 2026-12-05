@@ -6398,6 +6398,7 @@ export type Database = {
         Row: {
           account_id: string
           created_at: string
+          external_reference: string | null
           id: string
           installment_options: Json
           name: string
@@ -6407,6 +6408,7 @@ export type Database = {
         Insert: {
           account_id: string
           created_at?: string
+          external_reference?: string | null
           id?: string
           installment_options?: Json
           name: string
@@ -6416,6 +6418,7 @@ export type Database = {
         Update: {
           account_id?: string
           created_at?: string
+          external_reference?: string | null
           id?: string
           installment_options?: Json
           name?: string

@@ -493,7 +493,11 @@ const ariaLabel = computed(() =>
       <CalendarAlertChip v-if="ladder.owes === 'inline'" kind="owes" :text="owesChipText" :size="16" :label="owesText" data-cy="appt-block-owes" />
     </div>
 
-    <!-- Week view's narrow columns: the surnames under the first name. -->
+    <!-- Week view's narrow columns: the surnames under the first name. The
+         space between the two lines is a whitespace-only flex item, so it draws
+         nothing, but the block's text still reads "Lucía Ferrer", not
+         "LucíaFerrer", to search, copy and screen readers. -->
+    <template v-if="ladder.nameLines">{{ ' ' }}</template>
     <span
       v-if="ladder.nameLines"
       class="min-w-0 self-start truncate text-[12px] font-normal"

@@ -13,7 +13,7 @@ import { autoReplyHeldBack, isNoReply, isNoReplyMessage, personActiveUntil, PERS
 import { recordReply, type ReplyOutcome } from '~/server/utils/receptionistTrace'
 import { buildSystemPrompt, unmarkedPastVisits, loadBookedVisits, loadRepeatChanges, loadClinicDetails, loadOfferedTypes, loadTeamNames, loadPackagePrices, loadPatientCalendar, loadPatientPractitioners, loadTutorChildren, toConfig, uniqueTypes, type LeadOrigin } from '~/server/utils/receptionist'
 import { freeTimesLookup, promptFreeTimes, receptionistFallbackModel, receptionistModelName, runReceptionistModel, type ReceptionistRun } from '~/server/utils/receptionistModel'
-import { acceptOfferedTime, alreadyBookedNote, keepOffer } from '~/server/utils/receptionistOffers'
+import { acceptOfferedTime, alreadyBookedNote, heldChoiceNote, keepOffer } from '~/server/utils/receptionistOffers'
 import { cameFromAd, formAnswerToHandOverNow, formHandOverNote, formHandOverReason, leadFormAnswers } from '~/utils/receptionistLeadOrigin'
 import { leadNameIsTheirs, typesForAudience, typesAfterFirstVisit, typesForMinor, typesForReferral, typesForSomeoneTheyBring, type ReceptionistAudience } from '~/utils/receptionistTypes'
 import { internalNotes } from '~/utils/receptionistGuard'
@@ -66,13 +66,18 @@ const HISTORY_TURNS = 24
 /**
  * Where the receptionist may answer a lead on its own. WhatsApp through the
  * Inbox's own send; the website chat and Messenger through theirs
- * (sendAsReceptionist). Instagram stays a draft for a person until its replies
- * have been watched going out from the Inbox for a while.
+ * (sendAsReceptionist), and Instagram through its own since 5 Dec 2026: it
+ * used to stay a draft for a person, and two leads who asked for a visit had
+ * a correct draft each that nobody sent all day.
  */
-const AUTO_SEND_CHANNELS = ['whatsapp', 'webchat', 'messenger']
+const AUTO_SEND_CHANNELS = ['whatsapp', 'webchat', 'messenger', 'instagram']
 
-/** Channels a lead writes on without the clinic learning their number. */
-const NUMBERLESS_CHANNELS = ['webchat', 'messenger']
+/**
+ * Channels a lead writes on without the clinic learning their number. An
+ * Instagram DM carries none either: answered by itself, the receptionist has
+ * to ask for it before booking, as on Messenger.
+ */
+const NUMBERLESS_CHANNELS = ['webchat', 'messenger', 'instagram']
 
 export type DraftOutcome =
   /** Written to ai_draft_body. */
@@ -408,7 +413,10 @@ export async function draftLeadReply(
     : null
   // Booked in code, with a confirmation that is the model's to word: told so
   // instead of which time they chose.
-  const withAccepted = <P extends { conversation: string }>(prompt: P): P => (accepted?.kind === 'booked' ? { ...prompt, conversation: `${prompt.conversation}\n\n${alreadyBookedNote(accepted.note)}` } : accepted?.kind === 'held' ? { ...prompt, conversation: `${prompt.conversation}\n\n${accepted.note}` } : withChosenTime(prompt))
+  // A time they chose earlier and is still held, on every later turn (heldChoiceNote).
+  const stillHeld = accepted ? '' : await heldChoiceNote(calendarClient, accountId, `lead:${leadId}`, calendar.timeZone)
+  const withHeld = <P extends { conversation: string }>(prompt: P): P => (stillHeld ? { ...prompt, conversation: `${prompt.conversation}\n\n${stillHeld}` } : prompt)
+  const withAccepted = <P extends { conversation: string }>(prompt: P): P => (accepted?.kind === 'booked' ? { ...prompt, conversation: `${prompt.conversation}\n\n${alreadyBookedNote(accepted.note)}` } : accepted?.kind === 'held' ? { ...prompt, conversation: `${prompt.conversation}\n\n${accepted.note}` } : withHeld(withChosenTime(prompt)))
 
   const run = accepted?.kind === 'reply' ? accepted.run : await runReceptionistModel(await createAnthropicClient(apiKey, { feature: 'receptionist_lead', accountId }), {
     model: receptionistModelName(),

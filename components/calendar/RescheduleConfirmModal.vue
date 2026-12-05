@@ -121,7 +121,7 @@ const fieldId = useId()
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex items-center justify-center bg-scrim/30 p-4" @click.self="emit('close')">
+  <div class="fixed inset-0 z-50 flex items-center justify-center bg-scrim/30 p-4" v-backdrop-close="() => emit('close')">
     <div ref="dialogPanel" role="dialog" aria-modal="true" :aria-labelledby="dialogTitleId" class="max-h-full w-full overflow-y-auto max-w-md rounded-card border border-line bg-surface p-6 shadow-popover">
       <div class="flex items-center justify-between">
         <h2 :id="dialogTitleId" class="text-[16px] font-semibold text-ink-900">{{ t('Reschedule appointment', 'Reprogramar la cita') }}</h2>

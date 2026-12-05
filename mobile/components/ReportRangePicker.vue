@@ -57,7 +57,7 @@ function applyCustom() {
   </button>
 
   <Teleport to="body">
-    <div v-if="open" class="fixed inset-0 z-50 flex flex-col justify-end bg-black/30 md:items-center md:justify-center" data-cy="report-range-sheet" @click.self="open = false">
+    <div v-if="open" class="fixed inset-0 z-50 flex flex-col justify-end bg-black/30 md:items-center md:justify-center" data-cy="report-range-sheet" v-backdrop-close="() => { open = false }">
       <div v-sheet-drag="() => (open = false)" role="dialog" aria-modal="true" :aria-label="t('Period', 'Periodo')" class="flex max-h-[88%] w-full flex-col gap-3 overflow-y-auto rounded-t-[22px] bg-surface px-4 pt-2.5 shadow-popover md:max-w-[420px] md:rounded-[18px] md:pt-5" style="padding-bottom: max(env(safe-area-inset-bottom), 1.25rem)">
         <div class="mx-auto h-1 w-[38px] shrink-0 rounded-full bg-line-control md:hidden" />
         <p class="text-[17px] font-semibold text-ink-900">{{ t('Period', 'Periodo') }}</p>

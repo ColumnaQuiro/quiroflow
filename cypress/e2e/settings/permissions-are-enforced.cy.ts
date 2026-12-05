@@ -204,7 +204,11 @@ describe('Permissions that are enforced', () => {
             cy.get('[data-cy=calendar-read-only]', { timeout: 20000 }).should('exist')
             cy.contains('select', 'Work week').select('day')
             cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
-            cy.get('[data-cy=new-appointment]').should('not.exist')
+            // The top bar's "+" offers no appointment to a read-only calendar.
+            cy.get('body').then(($body) => {
+              if ($body.find('[data-cy=new-menu]').length) cy.clickUntil('[data-cy=new-menu]', '[data-cy=new-menu-list]')
+            })
+            cy.get('[data-cy=new-menu-appointment]').should('not.exist')
             cy.contains('[data-cy=appt-block]', 'Rita Lectura', { timeout: 20000 }).click()
             cy.get('[data-cy=appt-sheet]').within(() => {
               cy.get('[data-cy=appt-read-only]').should('exist')

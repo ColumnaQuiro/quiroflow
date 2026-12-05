@@ -7,7 +7,23 @@ const t = useT()
 
 const menuOpen = ref(false)
 const menuRef = ref<HTMLElement | null>(null)
-const cashShiftOpen = ref(false)
+
+// What used to be elsewhere and lives here since 5 Dec 2026 (canvas
+// WpY2444XemkX7Rz3JaokXj), to keep the sidebar to the clinic's work and the
+// top bar to icons: Novedades (it was a top-bar button), Personal and
+// Registro de jornada (sidebar rows). "Turno de caja" went the other way, to
+// the calendar's own menu, where the cash is counted.
+const { unread: newsUnread } = useProductNews()
+const { unreadTotal: teamUnread } = useTeamChat()
+// The news count comes from a login's metadata and today's date, which the
+// server render cannot be trusted to agree on with the browser.
+const hydrated = ref(false)
+onMounted(() => (hydrated.value = true))
+const newsCount = computed(() => (hydrated.value && store.isOwner ? newsUnread.value.length : 0))
+// Team chat is the Inbox's "Equipo" switch. Someone without the Inbox (a
+// practitioner, by default) has no switch to reach it from, so it is here.
+const teamChatHere = computed(() => !can('inbox_access'))
+const teamCount = computed(() => (teamChatHere.value ? teamUnread.value : 0))
 
 const initials = computed(() => {
   const name = store.teamMember?.full_name ?? ''
@@ -65,12 +81,16 @@ async function signOut() {
       data-testid="account-menu-trigger"
       :aria-label="t('Account', 'Cuenta')"
       :aria-expanded="menuOpen"
-      class="flex h-8 items-center gap-2 rounded-ctl pl-1 pr-2 text-left hover:bg-surface-subtle touch:h-11"
+      class="flex h-9 items-center gap-2 rounded-ctl pl-1 pr-2 text-left touch:h-11"
+      :class="menuOpen ? 'bg-surface-sidebarHover' : 'hover:bg-surface-sidebarHover'"
       @click="menuOpen = !menuOpen"
     >
-      <span class="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand text-[11px] font-semibold text-brand-on">
-        <img v-if="photoUrl" :src="photoUrl" class="h-full w-full object-cover" alt="" />
+      <span class="relative flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full bg-brand text-[11px] font-semibold text-brand-on">
+        <img v-if="photoUrl" :src="photoUrl" class="h-full w-full rounded-full object-cover" alt="" />
         <template v-else>{{ initials }}</template>
+        <!-- Something unread behind this menu: news, or team messages for
+        someone without the Inbox. -->
+        <span v-if="newsCount || teamCount" data-cy="account-menu-dot" class="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full border-2 border-surface bg-brand" />
       </span>
       <span class="hidden min-w-0 flex-col items-start sm:flex">
         <span class="max-w-[140px] truncate text-[12.5px] font-normal leading-tight text-ink-700">{{ store.teamMember?.full_name }}</span>
@@ -88,14 +108,23 @@ async function signOut() {
       <NuxtLink v-if="store.isOwner" to="/setup" class="block px-3 py-2 text-left text-[13px] text-ink-500 hover:bg-surface-subtle" data-cy="account-menu-setup" @click="menuOpen = false">
         {{ t('Getting set up', 'Puesta en marcha') }}
       </NuxtLink>
-      <button
-        v-if="can('payments_allocate')"
-        type="button"
-        class="block w-full px-3 py-2 text-left text-[13px] text-ink-500 hover:bg-surface-subtle"
-        @click="cashShiftOpen = true; menuOpen = false"
-      >
-        {{ t('Cash shift', 'Turno de caja') }}
-      </button>
+      <div class="my-1 h-px bg-line-divider" />
+      <NuxtLink v-if="store.isOwner" to="/novedades" class="flex items-center justify-between gap-3 px-3 py-2 text-left text-[13px] text-ink-500 hover:bg-surface-subtle" data-cy="account-menu-news" @click="menuOpen = false">
+        {{ t('What’s new', 'Novedades') }}
+        <span v-if="newsCount" data-cy="news-unread-count" class="flex h-[18px] min-w-[18px] items-center justify-center rounded-pill bg-brand px-1 tabular-nums text-[11px] font-normal text-brand-on">{{ newsCount }}</span>
+      </NuxtLink>
+      <NuxtLink v-if="teamChatHere" to="/team-chat" class="flex items-center justify-between gap-3 px-3 py-2 text-left text-[13px] text-ink-500 hover:bg-surface-subtle" data-cy="account-menu-team-chat" @click="menuOpen = false">
+        {{ t('Team chat', 'Chat de equipo') }}
+        <span v-if="teamCount" class="flex h-[18px] min-w-[18px] items-center justify-center rounded-pill bg-brand px-1 tabular-nums text-[11px] font-normal text-brand-on">{{ teamCount }}</span>
+      </NuxtLink>
+      <!-- Owners only, as the route is (utils/routePermissions.ts). -->
+      <NuxtLink v-if="store.isOwner" to="/personal" class="block px-3 py-2 text-left text-[13px] text-ink-500 hover:bg-surface-subtle" data-cy="account-menu-staff" @click="menuOpen = false">
+        {{ t('Staff', 'Personal') }}
+      </NuxtLink>
+      <!-- Everyone clocks, so everyone has it. -->
+      <NuxtLink to="/jornada" class="block px-3 py-2 text-left text-[13px] text-ink-500 hover:bg-surface-subtle" data-cy="account-menu-working-time" @click="menuOpen = false">
+        {{ t('Working time', 'Registro de jornada') }}
+      </NuxtLink>
       <div class="border-t border-line-divider px-3 pb-1 pt-2 lg:hidden" data-cy="account-menu-theme">
         <span class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('Appearance', 'Apariencia') }}</span>
         <div class="mt-1.5 flex gap-0.5 rounded-ctl bg-chip-bg p-0.5" role="radiogroup" :aria-label="t('Appearance', 'Apariencia')">
@@ -112,11 +141,10 @@ async function signOut() {
           >{{ opt.label }}</button>
         </div>
       </div>
-      <button type="button" class="block w-full border-t border-line-divider px-3 py-2 text-left text-[13px] text-ink-500 hover:bg-surface-subtle lg:border-t-0" @click="signOut">
+      <button type="button" class="block w-full border-t border-line-divider px-3 py-2 text-left text-[13px] text-ink-500 hover:bg-surface-subtle" @click="signOut">
         {{ t('Sign out', 'Cerrar sesión') }}
       </button>
     </div>
 
-    <CashShiftModal v-if="cashShiftOpen" @close="cashShiftOpen = false" />
   </div>
 </template>

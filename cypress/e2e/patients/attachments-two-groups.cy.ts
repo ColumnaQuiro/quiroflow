@@ -87,8 +87,8 @@ describe('The Attachments tab', () => {
         // Preview opens a viewer, which is what you want for a scan.
         // Download is what you want when it has to reach an insurer, and a
         // viewer tab is a poor way to get there.
-        cy.contains('button', 'Preview').should('be.visible')
-        cy.contains('button', 'Download').should('be.visible')
+        cy.contains('button', 'Preview').scrollIntoView().should('be.visible')
+        cy.contains('button', 'Download').scrollIntoView().should('be.visible')
 
         cy.contains('Drop files here').scrollIntoView().should('be.visible')
       })

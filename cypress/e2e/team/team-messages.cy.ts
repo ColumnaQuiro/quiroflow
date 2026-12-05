@@ -24,7 +24,9 @@ describe('Team messages', () => {
         colleague(account, 'Quique').then((quique) => {
           cy.login(pablo.email, pablo.password)
           cy.visit('/dashboard')
-          cy.get('a[href="/team-chat"]').first().click()
+          // No Inbox, so no "Equipo" switch: Team chat is in the account menu.
+          cy.clickUntil('[data-testid=account-menu-trigger]', '[data-cy=account-menu-team-chat]')
+          cy.get('[data-cy=account-menu-team-chat]').click()
           cy.location('pathname').should('eq', '/team-chat')
           cy.get('[data-cy=inbox-team-switch]').should('not.exist')
 

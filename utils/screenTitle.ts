@@ -56,7 +56,13 @@ const SCREENS: [prefix: string, title: (t: T) => string][] = [
 const PUBLIC = ['/waitlist/']
 
 export function screenTitle(path: string, t: T): string | null {
+  const name = screenName(path, t)
+  return name ? `${name} · QuiroFlow` : null
+}
+
+/** The screen's own name, as the top bar shows it (layouts/default.vue). */
+export function screenName(path: string, t: T): string | null {
   if (PUBLIC.some((p) => path.startsWith(p))) return null
   const hit = SCREENS.find(([prefix]) => (prefix.endsWith('/') ? path.startsWith(prefix) && path.length > prefix.length : path === prefix || path.startsWith(`${prefix}/`)))
-  return hit ? `${hit[1](t)} · QuiroFlow` : null
+  return hit ? hit[1](t) : null
 }

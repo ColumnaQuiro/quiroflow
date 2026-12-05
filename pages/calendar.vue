@@ -218,6 +218,11 @@ const SLOT_MIN = computed(() => store.currentClinic?.slot_duration_minutes ?? 30
 // surfacing it directly on the calendar too, where staff actually work
 // through the day, matches PracticeHub's placement.
 const cashShiftOpen = ref(false)
+// The top bar's "+ › Nueva cita" (AppNewMenu), while this page is on screen:
+// the same panel the toolbar's own button used to open.
+useNewAppointmentHandler().provide(() => {
+  if (!readOnly.value) openCreateModal()
+})
 // The calendar's settings (canvas D1): a wide panel over the calendar,
 // with the person's own view and, for owners, the clinic's rules.
 const settingsPanelOpen = ref(false)
@@ -4333,9 +4338,9 @@ function showNowLineOn(day: Date) {
         </div>
       </div>
 
-      <!-- "+ Nueva cita", with "+ Nuevo"'s menu on a chevron (Nuevo recibo).
-      The top bar leaves its own out on this screen. -->
-      <AppNewMenu split :on-new-appointment="openCreateModal" />
+      <!-- No "+ Nueva cita" here since 5 Dec 2026: the top bar's "+" is on
+      every screen, this one included, and its "Nueva cita" opens this
+      calendar's panel in place (useNewAppointmentHandler below). -->
     </header>
 
     <CalendarMonthStrip

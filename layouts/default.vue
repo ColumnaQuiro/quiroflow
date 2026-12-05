@@ -21,10 +21,10 @@ const showDenied = ref(route.query.denied === '1')
 // The router's own route, not useRoute(). In a layout, useRoute() is the route
 // of the page on screen, and it only moves once the next page has rendered.
 const currentPath = computed(() => router.currentRoute.value.path)
+// The screen's name at the left of the top bar, as the sidebar names it.
+const topBarTitle = computed(() => screenName(currentPath.value, t) ?? '')
 
-// Used to live in the sidebar, costing it a full row of width every screen
-// for a control that's really about the whole app, not sidebar navigation --
-// moved to this persistent top bar instead, alongside the account menu.
+// The search: the magnifier in the top bar, ⌘K or "/".
 const paletteOpen = ref(false)
 function onKeydown(e: KeyboardEvent) {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -201,39 +201,37 @@ watch(supabaseFailure, (f) => {
         which not every page even has) so the account menu has one home
         instead of living in the sidebar, where it permanently cost a row of
         vertical space on every screen. -->
-        <div class="relative flex h-10 shrink-0 items-center justify-between gap-2 border-b border-line bg-surface px-4 touch:h-12">
-          <div class="flex min-w-0 flex-1 items-center gap-2 lg:flex-none">
-            <!-- Below lg the pages are in the bottom bar (AppBottomNav), and
-            the clinic takes the hamburger's place: the switcher used to be
-            reachable only inside the drawer. -->
-            <AppClinicMenu class="lg:hidden" />
+        <!-- As PracticeHub's (5 Dec 2026, canvas WpY2444XemkX7Rz3JaokXj): the
+        screen's name on the left, and on the right plain icons -- "+" to
+        create, the magnifier for the search (⌘K) -- then appearance and the
+        account. The search used to be a 256px field here, and "+ Nuevo" a
+        filled button; Novedades moved into the account menu. -->
+        <div class="relative flex h-12 shrink-0 items-center gap-1 border-b border-line bg-surface pl-4 pr-3 lg:pl-5">
+          <!-- Below lg the pages are in the bottom bar (AppBottomNav), and
+          the clinic takes the name's place: the switcher used to be
+          reachable only inside the drawer. -->
+          <AppClinicMenu class="lg:hidden" />
+          <span class="hidden min-w-0 flex-1 truncate text-[13.5px] text-ink-900 lg:block" data-cy="top-bar-title">{{ topBarTitle }}</span>
+          <div class="ml-auto flex shrink-0 items-center gap-1">
+            <AppNewMenu />
             <button
               type="button"
-              class="flex h-7 w-7 shrink-0 items-center justify-center rounded-ctl border border-line-control bg-chip-bg text-left text-[13px] text-ink-muted hover:bg-surface-subtle touch:h-11 touch:min-w-11 max-lg:ml-auto lg:w-64 lg:justify-start lg:gap-2 lg:px-2.5"
+              data-cy="top-bar-search"
+              class="flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl touch:h-11 touch:w-11"
+              :class="paletteOpen ? 'bg-brand-tint text-brand' : 'text-ink-500 hover:bg-surface-sidebarHover'"
               :title="t('Search or jump to (⌘K)', 'Buscar o ir a (⌘K)')"
               :aria-label="t('Search or jump to', 'Buscar o ir a')"
               @click="paletteOpen = true"
             >
-              <svg width="13" height="13" viewBox="0 0 14 14" class="shrink-0"><circle cx="6" cy="6" r="4.2" stroke="currentColor" stroke-width="1.4" fill="none" /><line x1="9.2" y1="9.2" x2="12" y2="12" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /></svg>
-              <span class="hidden flex-1 lg:inline">{{ t('Search or jump to', 'Buscar o ir a') }}</span>
-              <span class="hidden rounded border border-line-control bg-surface px-1 py-px tabular-nums text-[11px] text-ink-faint2 lg:inline">⌘K</span>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M4.5 10.5a6 6 0 1 0 12 0a6 6 0 1 0 -12 0M15 15l4.5 4.5" /></svg>
             </button>
-          </div>
-          <div class="flex shrink-0 items-center gap-2">
-            <!-- "+ Nuevo" (a new appointment or receipt from anywhere). Not on
-            the calendar, whose own "+ Nueva cita" carries the same menu. -->
-            <AppNewMenu v-if="currentPath !== '/calendar'" />
             <!-- The red "Ayuda" alarm (TeamAlertButton) was taken out of the
             top bar on 28 Nov 2026: it read as a help button. An alert is
             raised from the phone app (mobile/components/StaffHelpButton.vue)
             and still shows here on every screen (TeamAlertBanner). -->
-            <!-- Where the help assistant (SupportHelpWidget) was until
-            27 Nov 2026: in production it had been asked three questions in
-            all, and no clinic had ever escalated one to a person. -->
-            <!-- Owners only, as /novedades is (utils/routePermissions.ts). -->
-            <NewsTopBarButton v-if="store.isOwner" />
+            <span class="mx-1.5 hidden h-5 w-px bg-line lg:block" aria-hidden="true" />
             <!-- In the account menu below lg, to leave the phone's top bar to
-            the clinic, search and the account. -->
+            the clinic, create, search and the account. -->
             <AppThemeToggle class="hidden lg:block" />
             <AppAccountMenu />
           </div>

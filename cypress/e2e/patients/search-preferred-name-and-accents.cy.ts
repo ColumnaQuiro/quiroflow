@@ -1,3 +1,4 @@
+import { newAppointmentFromTopBar } from '../../support/calendar'
 // Every patient search folds accents on both sides and finds the preferred
 // name (apodo) as well as the first name and surnames.
 //
@@ -63,7 +64,7 @@ describe('Patient search: accents and preferred name', () => {
       seed(account)
       cy.login(account.email, account.password)
       cy.visit('/calendar')
-      cy.clickUntil('[data-cy=new-appointment]', '[data-cy=create-sheet]')
+      newAppointmentFromTopBar('[data-cy=create-sheet]')
 
       cy.get('[data-cy=create-sheet]').within(() => {
         cy.get('[data-cy=create-patient-search]').type('Pepín')

@@ -18,7 +18,7 @@ import { applyCalendarAvisos, CALENDAR_SIZE_SCALE, clickOpensPanel, defaultCalen
 import { gridBandMinutes, gridEndHour, gridLinearTops, gridOpenHourRange, gridMinuteAt, gridRowsPerHour, gridStackRows, gridStretchedTops, gridYAt, type HourTops } from '~/utils/calendarRows'
 import { onlineBookingBands, type PractitionerDay } from '~/utils/calendarBookingWindows'
 import { intersectWindows, typeWindowsOn, type OnlineBookingWindows } from '~/utils/bookingSlots'
-import { hasPlaceTypes, placeBandMinutes, placeOfferStarts, planPlaces, type PlaceOffer, type PlacePlan, type PlaceTone, type PlaceTypeInfo } from '~/utils/calendarPlaces'
+import { hasPlaceTypes, placeBandMinutes, placeOfferStarts, planPlaces, summarisePlaces, type PlaceOffer, type PlacePlan, type PlaceTone, type PlaceTypeInfo } from '~/utils/calendarPlaces'
 import type { MoveClash } from '~/utils/moveClash'
 import { FILTER_DOT_CLASS } from '~/composables/useAppointmentStage'
 import type { BlockView, VisitMarkerView } from '~/components/calendar/AppointmentBlock.vue'
@@ -192,6 +192,9 @@ interface AppointmentRow {
   class_session_id?: string | null
   /** Set only on a class's block: the session, and how full it is. */
   _class?: { sessionId: string; taken: number; capacity: number }
+  /** The week in rows mode: one start with places, folded into one row with
+   *  its count (summarisePlaces). Drawn in place of its visits. */
+  _places?: { booked: number; places: number; tone: PlaceTone; mixed: boolean; typeName: string; color: string }
 }
 
 interface ClassSessionRow {
@@ -1673,7 +1676,7 @@ function rowsTops(hourPx: number, rowPx: number, days: Date[]) {
   const band = gridBandMinutes(SLOT_MIN.value)
   const bands = (gridHours.value * 60) / band
   const rows = new Array<number>(bands).fill(0)
-  for (const [key, list] of columnRows.value) {
+  for (const [key, list] of rowsByColumn.value) {
     if (!keys.has(key.split('|')[0])) continue
     gridRowsPerHour(list.map((a) => minuteOfGrid(a.starts_at)), bands, band).forEach((n, h) => (rows[h] = Math.max(rows[h], n)))
   }
@@ -2511,6 +2514,44 @@ function bookPlace(f: PlaceDrawing['free'][number], roomId: string) {
   }
   openCreateAt(anchorDate.value, f.time, room, { practitionerId: f.practitionerId ?? undefined, appointmentTypeId: f.typeId ?? undefined })
 }
+// The week in rows mode: each start with places is one row with its count
+// ("17:00 · 3/4 Ajuste") instead of a row per visit, and a click on it opens
+// that day. Four rows per quarter hour do not fit a week; what it is read for
+// is how full each afternoon is.
+const weekPlacesOn = computed(() => rowsMode.value && viewMode.value !== 'day' && viewMode.value !== 'month' && hasPlaceTypes(placeTypes.value))
+function foldPlaces(list: AppointmentRow[]): AppointmentRow[] {
+  const visits = list.map((a) => {
+    const start = minuteOfGrid(a.starts_at)
+    return { key: a, start, end: start + (Date.parse(a.ends_at) - Date.parse(a.starts_at)) / 60000, typeId: a.appointment_type_id, practitionerId: a.practitioner_id, counts: takesPlace(a), label: '' }
+  })
+  return summarisePlaces(visits, placeTypes.value).map((row) => {
+    if ('visit' in row) return row.visit
+    const s = row.summary
+    const first = s.keys[0]
+    const type = s.typeId ? appointmentTypes.value.find((x) => x.id === s.typeId) : null
+    return {
+      ...first,
+      id: `places:${first.id}`,
+      _places: {
+        booked: s.booked,
+        places: s.places,
+        tone: s.tone,
+        mixed: s.mixed,
+        typeName: type?.name ?? t('Two types', 'Dos tipos'),
+        color: type?.color ?? first.appointment_types?.color ?? '#94a3b8',
+      },
+    }
+  })
+}
+// What each column draws, row by row: the week folds its places; everything
+// else is columnRows as it is.
+const rowsByColumn = computed(() => {
+  if (!weekPlacesOn.value) return columnRows.value
+  const out = new Map<string, AppointmentRow[]>()
+  for (const [key, list] of columnRows.value) out.set(key, foldPlaces(list))
+  return out
+})
+
 // The new visit being booked, on the free place it will take: the first one
 // at its time (of its type, when it has one), a row tall. A time with no free
 // place left shows nothing here; the panel itself says whether it is free.
@@ -2552,7 +2593,7 @@ const layoutByColumn = computed(() => {
   const blocks = new Map<string, LayoutBlock[]>()
   const boxes = new Map<AppointmentRow, RowBox>()
   const plans = dayPlacePlans.value
-  for (const [key, list] of columnRows.value) {
+  for (const [key, list] of rowsByColumn.value) {
     const plan = day && rows ? plans.get(key) : undefined
     if (plan) blocks.set(key, assignPlaceLayout(list, plan, dayTops.value, boxes))
     else if (rows) blocks.set(key, day ? assignRowLayout(list, dayTops.value, DAY_ROW_PX, boxes) : assignRowLayout(list, weekTops.value, WEEK_ROW_PX, boxes))
@@ -5352,6 +5393,28 @@ function showNowLineOn(day: Date) {
                       >
                         <strong class="truncate font-semibold">{{ appt.appointment_types?.name }}</strong>
                         <span class="tabular-nums">{{ appt._class.taken }}/{{ appt._class.capacity }}</span>
+                      </button>
+                      <!-- A start with places, folded into one row (weekPlacesOn):
+                           its time, its count and its type; a click opens the day. -->
+                      <button
+                        v-else-if="appt._places"
+                        type="button"
+                        data-cy="place-summary"
+                        :data-tone="appt._places.tone"
+                        class="absolute flex items-center gap-1 overflow-hidden rounded-tile border bg-surface pl-[7px] pr-1 text-left text-[11px] leading-none text-ink-900 hover:border-line-controlHover"
+                        :class="appt._places.tone === 'over' ? 'border-warning-accent' : 'border-line'"
+                        :style="apptStyle(appt, weekTops, WEEK_MIN_BLOCK_PX, 0, 2)"
+                        :title="[formatTime(appt.starts_at), t(`${appt._places.booked} of ${appt._places.places} places taken`, `${appt._places.booked} de ${appt._places.places} plazas ocupadas`), appt._places.typeName].join(' · ')"
+                        @click.stop="showOverflowDay(day)"
+                      >
+                        <!-- The count first: in a room's sliver of a day it is
+                             all that fits, and the time is on the grid beside it. -->
+                        <span aria-hidden="true" class="absolute inset-y-0 left-0 w-[3px]" :style="{ background: appt._places.color }" />
+                        <span
+                          class="shrink-0 rounded px-0.5 font-semibold tabular-nums"
+                          :class="appt._places.tone === 'over' ? 'bg-warning-bg text-warning-text' : ''"
+                        >{{ appt._places.booked }}/{{ appt._places.places }}</span>
+                        <span class="truncate text-ink-500">{{ appt._places.typeName }}</span>
                       </button>
                       <div
                         v-else-if="appt._movedFrom"

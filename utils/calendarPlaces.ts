@@ -139,6 +139,67 @@ export function placeOfferStarts(windows: [number, number][], duration: number):
   return out
 }
 
+/** One start with places, as the week shows it: a row with its count. */
+export interface PlaceSummary<K> {
+  /** Its visits, in the order given; the first is drawn for the row. */
+  keys: K[]
+  start: number
+  practitionerId: string | null
+  /** null when two types share the start. */
+  typeId: string | null
+  places: number
+  booked: number
+  tone: PlaceTone
+  mixed: boolean
+}
+
+/**
+ * The week's rows, places folded: every start with places becomes one row
+ * carrying its count ("17:00 · 3/4 Ajuste"), placed where its first visit was;
+ * every other visit stays a row of its own. A week of 15-minute starts four
+ * rows deep would not fit a screen, and what a week is read for is how full
+ * each afternoon is -- the names are a click away, in the day.
+ */
+export function summarisePlaces<K>(visits: PlaceVisit<K>[], types: Map<string, PlaceTypeInfo>): ({ visit: K } | { summary: PlaceSummary<K> })[] {
+  const groups = new Map<string, PlaceVisit<K>[]>()
+  for (const v of visits) {
+    if (!v.counts) continue
+    const k = `${v.start}|${v.practitionerId ?? ''}`
+    const list = groups.get(k)
+    if (list) list.push(v)
+    else groups.set(k, [v])
+  }
+  const out: ({ visit: K } | { summary: PlaceSummary<K> })[] = []
+  const done = new Set<string>()
+  for (const v of visits) {
+    const k = `${v.start}|${v.practitionerId ?? ''}`
+    const list = v.counts ? groups.get(k) : undefined
+    const typeIds = list ? [...new Set(list.map((x) => x.typeId))] : []
+    if (!list || Math.max(...typeIds.map((t) => placesOf(types, t))) <= 1) {
+      out.push({ visit: v.key })
+      continue
+    }
+    if (done.has(k)) continue
+    done.add(k)
+    const mixed = typeIds.length > 1
+    const places = Math.min(...typeIds.map((t) => placesOf(types, t)))
+    const booked = list.length
+    out.push({
+      summary: {
+        keys: list.map((x) => x.key),
+        start: v.start,
+        practitionerId: v.practitionerId,
+        typeId: mixed ? null : typeIds[0],
+        places,
+        booked,
+        tone: booked > places ? 'over' : booked === places ? 'full' : 'part',
+        mixed,
+      },
+    })
+  }
+  return out
+}
+
 interface Entry<K> {
   start: number
   pid: string

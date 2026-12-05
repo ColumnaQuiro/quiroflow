@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { hasPlaceTypes, placeBandMinutes, placeOfferStarts, planPlaces, type PlaceTypeInfo, type PlaceVisit } from '../../utils/calendarPlaces'
+import { hasPlaceTypes, placeBandMinutes, placeOfferStarts, planPlaces, summarisePlaces, type PlaceTypeInfo, type PlaceVisit } from '../../utils/calendarPlaces'
 
 // Rows mode, one row per place (utils/calendarPlaces): a start of a type that
 // takes several people gets a row per place, booked or free, with its count.
@@ -129,6 +129,40 @@ describe('planPlaces', () => {
     const plan = planPlaces([], offers, TYPES, BANDS, BAND)
     expect(plan.rails[0]).toMatchObject({ places: 15, typeId: 'sesion' })
     expect(plan.free).toHaveLength(15)
+  })
+})
+
+describe('summarisePlaces (the week)', () => {
+  it('folds each start with places into one row with its count, where its first visit was', () => {
+    const before = visit(0, 'primera', 30)
+    const a = visit(15, 'ajuste')
+    const b = visit(15, 'ajuste')
+    const c = visit(15, 'ajuste')
+    const after = visit(30, null)
+    const rows = summarisePlaces([before, a, b, c, after], TYPES)
+    expect(rows).toEqual([
+      { visit: before.key },
+      { summary: { keys: [a.key, b.key, c.key], start: 15, practitionerId: PID, typeId: 'ajuste', places: 4, booked: 3, tone: 'part', mixed: false } },
+      { visit: after.key },
+    ])
+  })
+
+  it('says full and over the same way the day does', () => {
+    const four = [0, 0, 0, 0].map((s) => visit(s, 'ajuste'))
+    expect(summarisePlaces(four, TYPES)).toEqual([{ summary: expect.objectContaining({ booked: 4, tone: 'full' }) }])
+    const mix = [visit(0, 'primera'), visit(0, 'ajuste')]
+    expect(summarisePlaces(mix, TYPES)).toEqual([{ summary: expect.objectContaining({ booked: 2, places: 1, tone: 'over', mixed: true, typeId: null }) }])
+  })
+
+  it('keeps a lone visit of a 1-place type, and a cancelled one, as rows of their own', () => {
+    const one = visit(0, 'primera', 30)
+    const gone = visit(15, 'ajuste', 15, { counts: false })
+    const kept = visit(15, 'ajuste')
+    expect(summarisePlaces([one, gone, kept], TYPES)).toEqual([
+      { visit: one.key },
+      { visit: gone.key },
+      { summary: expect.objectContaining({ keys: [kept.key], booked: 1, places: 4 }) },
+    ])
   })
 })
 

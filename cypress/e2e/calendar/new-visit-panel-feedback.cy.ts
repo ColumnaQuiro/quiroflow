@@ -65,3 +65,43 @@ describe('Booking with a practitioner outside their hours', () => {
     })
   })
 })
+
+// The search orders matches by their last attended visit, most recent first:
+// the regular is booked far more often than a namesake who came once, or never.
+describe('Patient search in the new-visit panel', () => {
+  it('puts the patient seen most recently first, ahead of the alphabet', () => {
+    cy.seedStaffAccount().then((account) => {
+      const daysAgo = (n: number) => {
+        const d = new Date()
+        d.setDate(d.getDate() - n)
+        d.setHours(10, 0, 0, 0)
+        return d.toISOString()
+      }
+      const patient = (firstName: string, lastName: string) =>
+        cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName, lastName })
+      // Alphabetically: Aguado, Benet, Zurita. By activity: Zurita (last
+      // week), Benet (a year ago), Aguado (never). A cancelled visit
+      // yesterday does not count for Aguado.
+      patient('Nerea', 'Aguado').then((p) => {
+        cy.task('db:createAppointment', { accountId: account.accountId, clinicId: account.clinicId, patientId: p.id, practitionerId: account.teamMemberId, startsAt: daysAgo(1), status: 'cancelled' })
+      })
+      patient('Nerea', 'Benet').then((p) => {
+        cy.task('db:createAppointment', { accountId: account.accountId, clinicId: account.clinicId, patientId: p.id, practitionerId: account.teamMemberId, startsAt: daysAgo(365), status: 'completed' })
+      })
+      patient('Nerea', 'Zurita').then((p) => {
+        cy.task('db:createAppointment', { accountId: account.accountId, clinicId: account.clinicId, patientId: p.id, practitionerId: account.teamMemberId, startsAt: daysAgo(7), status: 'completed' })
+      })
+
+      cy.login(account.email, account.password)
+      cy.visit('/calendar')
+      openNewAppointmentPanel()
+      cy.get('[data-cy=create-sheet]').within(() => {
+        cy.get('[data-cy=create-patient-search]').type('Nerea')
+        cy.get('[data-cy=create-patient-result]').should('have.length', 3)
+        cy.get('[data-cy=create-patient-result]').eq(0).should('contain.text', 'Zurita')
+        cy.get('[data-cy=create-patient-result]').eq(1).should('contain.text', 'Benet')
+        cy.get('[data-cy=create-patient-result]').eq(2).should('contain.text', 'Aguado')
+      })
+    })
+  })
+})

@@ -319,6 +319,20 @@ async function describePatients(rows: PatientOption[]): Promise<PatientResult[]>
   })
 }
 
+// The patients who come most are the ones being booked: the matches are
+// ordered by their last attended visit, most recent first, and those never
+// seen go last, by name. Ordering by name alone put the Marina who comes every
+// week below every Maria who came once. A wider pool than is shown, so a
+// regular is not cut off by the alphabet before the ordering sees them.
+const SEARCH_POOL = 60
+const SEARCH_SHOWN = 20
+async function mostActiveFirst<T extends { id: string }>(rows: T[]): Promise<T[]> {
+  if (rows.length <= 1) return rows
+  const { data } = await supabase.rpc('patients_last_attended_at', { p_patient_ids: rows.map((r) => r.id) })
+  const last = new Map((data ?? []).map((r) => [r.patient_id, r.last_attended ? Date.parse(r.last_attended) : 0]))
+  // Stable sort: equal (never seen) keep the query's name order.
+  return [...rows].sort((a, b) => (last.get(b.id) ?? 0) - (last.get(a.id) ?? 0)).slice(0, SEARCH_SHOWN)
+}
 const searchResults = ref<PatientResult[]>([])
 const searching = ref(false)
 let searchTimer: ReturnType<typeof setTimeout>
@@ -342,8 +356,8 @@ watch(patientQuery, (q) => {
       .select('id, first_name, last_name, preferred_name')
       .or(`${searchNameFilter(token)},email.ilike.%${token}%${idClause}`)
       .order('first_name')
-      .limit(20)
-    const described = await describePatients(data ?? [])
+      .limit(SEARCH_POOL)
+    const described = await describePatients(await mostActiveFirst(data ?? []))
     if (patientQuery.value !== q) return
     searchResults.value = described
     searching.value = false

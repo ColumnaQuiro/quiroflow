@@ -46,7 +46,8 @@ describe('Appointments with no practitioner', () => {
 
         cy.visit('/calendar')
         cy.contains('select', 'Work week').select('day')
-        cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
+        // No wait for the day grid here: it is the reference data being held
+        // back that keeps it from drawing, and the panel has to open first.
 
         cy.clickUntil('[data-cy=new-appointment]', '[data-cy=create-patient-search]')
 

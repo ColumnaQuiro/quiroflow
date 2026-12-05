@@ -45,7 +45,7 @@ async function save() {
   showToast(t('Saved', 'Guardado'))
 }
 
-const option = (on: boolean) => `flex cursor-pointer items-start gap-3 rounded-[12px] px-3.5 py-3 ${on ? 'border-[1.5px] border-brand bg-brand-tint' : 'border border-line-control bg-surface'} ${canEdit.value ? '' : 'cursor-default opacity-80'}`
+const option = (on: boolean) => `flex cursor-pointer items-start gap-3 rounded-ctl px-3.5 py-3 ${on ? 'border-[1.5px] border-brand bg-brand-tint' : 'border border-line-control bg-surface'} ${canEdit.value ? '' : 'cursor-default opacity-80'}`
 </script>
 
 <template>

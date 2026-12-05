@@ -80,10 +80,10 @@ typography:
     fontSize: "23px"
     fontWeight: 600
 rounded:
-  tile: "6px"
-  ctlSm: "7px"
+  tile: "2px"
+  ctlSm: "8px"
   ctl: "8px"
-  card: "11px"
+  card: "8px"
   pill: "20px"
 spacing:
   xs: "4px"
@@ -252,7 +252,7 @@ The `touch:` variant (`@media (pointer: coarse)`, in `tailwind.tokens.ts`) grows
 ### Named Rules
 **The Two-Pointer Rule.** Every interactive control declares both sizes: `h-9 touch:h-11` (or `h-8 touch:h-11` for compact ones). A control sized only for a mouse is too small on the front-desk iPad.
 
-**The One Corner Rule.** Controls, chips and inputs are 8px (`rounded-ctl`), cards and dialogs 11px (`rounded-card`), and every calendar tile is 6px (`rounded-tile`): visits, classes, blocked time, drag and new-visit previews, in day and week, on web and in the app. Never a hand-written `rounded-[Npx]`: a tile at 6px beside one at 8px is the difference people notice. Only dots, avatars and count badges are round.
+**The One Corner Rule.** Two corners and a pill. Everything is 8px -- controls, chips and inputs (`rounded-ctl`), cards, dialogs and popovers (`rounded-card`) -- except the calendar grid, where every tile is 2px (`rounded-tile`): visits, classes, blocked time, drag and new-visit previews, in day and week, on web and in the app. Never a hand-written `rounded-[Npx]`: a tile at 2px beside one at 6px is the difference people notice. Only dots, avatars and count badges are round.
 
 ## Elevation & Depth
 
@@ -270,7 +270,7 @@ Flat by default, ruled rather than lifted. Cards are separated from the page by 
 
 ## Shapes
 
-Gently rounded, never bubbly. Controls (buttons, inputs, selects) have 8px corners (`ctl`), small controls such as icon buttons and nav items 7px (`ctlSm`), and cards, dialogs and empty-state tiles 11px (`card`). Pills and badges are fully rounded (`pill`, 20px), and status dots are circles of 5 to 6px. Borders are always 1px.
+Gently rounded, never bubbly. Controls (buttons, inputs, selects), small controls such as icon buttons and nav items (`ctlSm`), and cards, dialogs, popovers and empty-state tiles (`card`) all have 8px corners. Calendar tiles are 2px (`tile`): they are cells of a time grid, not cards, so they sit square on its lines. Pills and badges are fully rounded (`pill`, 20px), and status dots are circles of 5 to 6px. Borders are always 1px.
 
 Icons are stroked line icons (Heroicons outline style), 15 to 16px, stroke 1.3 to 1.6, inheriting the text colour.
 
@@ -292,7 +292,7 @@ Restrained and exact: a solid indigo for the one main action, outlined paper for
 - **Counts:** nav counts are neutral pills; unread inbox counts are indigo pills with white text.
 
 ### Cards / Containers
-- **Corner Style:** 11px.
+- **Corner Style:** 8px.
 - **Background:** Paper White on the Cool Page.
 - **Shadow Strategy:** hairline border, optionally the Card shadow (see Elevation & Depth).
 - **Border:** 1px `line`.

@@ -79,7 +79,7 @@ const yearlyCents = computed(() => props.annualPriceCents * MONTHS_PER_YEAR)
       </div>
     </div>
 
-    <div v-if="prorationCents !== null && prorationCents !== undefined" class="mt-3 rounded-[9px] border border-brand-tintBorder bg-brand-tint px-3 py-2.5">
+    <div v-if="prorationCents !== null && prorationCents !== undefined" class="mt-3 rounded-ctl border border-brand-tintBorder bg-brand-tint px-3 py-2.5">
       <p class="text-[12px] font-normal text-brand-text">{{ t('Switching now', 'Si cambias ahora') }}</p>
       <p class="mt-1.5 text-[12.5px] leading-[1.5] text-ink-700">
         {{ t(`You'd pay`, 'Pagarías') }} <strong class="tabular-nums font-semibold">{{ formatEur(prorationCents) }}</strong>

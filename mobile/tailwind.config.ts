@@ -14,7 +14,7 @@ import { tokens, touchVariant } from '../tailwind.tokens'
 // flat on a hairline. Only the app compiles this config, so the shared
 // components change shape here and nowhere else.
 //
-// The corners are the web's (tailwind.tokens: card 11, ctl 8, ctlSm 7, pill
+// The corners are the web's (tailwind.tokens: card/ctl/ctlSm 8, tile 2, pill
 // 20). The app had its own, about twice as round (20/14/11/999), until
 // 2 Dec 2026: a calendar visit is a 22-36px tile drawn with rounded-ctl, and
 // 14px corners on that made every visit a pill -- names cut at both ends and

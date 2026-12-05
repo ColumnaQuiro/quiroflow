@@ -9,7 +9,7 @@ const t = useT()
 <template>
   <SubscriptionCard>
     <div class="flex flex-col items-center px-4 py-6 text-center lg:py-8">
-      <span class="flex h-[38px] w-[38px] items-center justify-center rounded-[10px] border border-line bg-surface-subtle">
+      <span class="flex h-[38px] w-[38px] items-center justify-center rounded-ctl border border-line bg-surface-subtle">
         <svg viewBox="0 0 18 18" fill="none" aria-hidden="true" class="h-[18px] w-[18px] text-ink-muted">
           <rect x="3.6" y="7.4" width="10.8" height="7.2" rx="2" stroke="currentColor" stroke-width="1.4" />
           <path d="M6.2 7.4V5.4a2.8 2.8 0 0 1 5.6 0v2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />

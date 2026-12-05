@@ -4782,7 +4782,7 @@ function showNowLineOn(day: Date) {
                       <button
                         type="button"
                         data-cy="day-overflow-chip"
-                        class="flex h-full w-full items-center justify-center overflow-hidden rounded-[7px] border border-line bg-surface text-[11px] font-normal text-ink-muted2 shadow-card hover:border-line-controlHover"
+                        class="flex h-full w-full items-center justify-center overflow-hidden rounded-tile border border-line bg-surface text-[11px] font-normal text-ink-muted2 shadow-card hover:border-line-controlHover"
                         :aria-expanded="openOverflowKey === `${col.id}-${i}`"
                         :title="appt.count === 1 ? t('1 more appointment at this time. Click to see it.', '1 cita más a esta hora. Haz clic para verla.') : t(`${appt.count} more appointments at this time. Click to see them.`, `${appt.count} citas más a esta hora. Haz clic para verlas.`)"
                         @click.stop="toggleOverflowList(`${col.id}-${i}`)"
@@ -5066,7 +5066,7 @@ function showNowLineOn(day: Date) {
                       <button
                         v-if="isOverflowBlock(appt)"
                         type="button"
-                        class="absolute flex items-center justify-center overflow-hidden rounded-[7px] border border-line bg-surface text-[11px] font-normal text-ink-muted2 shadow-card hover:border-line-controlHover"
+                        class="absolute flex items-center justify-center overflow-hidden rounded-tile border border-line bg-surface text-[11px] font-normal text-ink-muted2 shadow-card hover:border-line-controlHover"
                         :title="appt.count === 1 ? t('1 more appointment at this time. Click to see it in Day view.', '1 cita más a esta hora. Haz clic para verla en la vista Día.') : t(`${appt.count} more appointments at this time. Click to see them all in Day view.`, `${appt.count} citas más a esta hora. Haz clic para verlas todas en la vista Día.`)"
                         :style="columnStyle(appt, timeToPx(appt.starts_at, weekTops), OVERFLOW_CHIP_PX)"
                         @click.stop="showOverflowDay(day)"
@@ -5078,7 +5078,7 @@ function showNowLineOn(day: Date) {
                         type="button"
                         data-cy="class-block"
                         :data-session-id="appt._class.sessionId"
-                        class="absolute flex flex-col items-start overflow-hidden rounded-[7px] border border-brand bg-brand px-1.5 py-0.5 text-left text-[11px] leading-tight text-brand-on"
+                        class="absolute flex flex-col items-start overflow-hidden rounded-tile border border-brand bg-brand px-1.5 py-0.5 text-left text-[11px] leading-tight text-brand-on"
                         :style="apptStyle(appt, weekTops, WEEK_MIN_BLOCK_PX, 0, 2)"
                         @click.stop="classPanelId = appt._class.sessionId"
                       >

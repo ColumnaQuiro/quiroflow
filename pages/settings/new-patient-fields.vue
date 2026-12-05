@@ -169,7 +169,7 @@ const STATES: { value: State; label: () => string }[] = [
                   <strong :id="`field-${f.key}`" class="text-[14.5px] text-ink-900">{{ f.label }}</strong>
                   <span v-if="f.hint" class="text-[12.5px] text-ink-muted">{{ f.hint }}</span>
                 </div>
-                <div role="radiogroup" :aria-labelledby="`field-${f.key}`" class="inline-flex shrink-0 gap-0.5 rounded-[9px] bg-chip-bg p-[3px]">
+                <div role="radiogroup" :aria-labelledby="`field-${f.key}`" class="inline-flex shrink-0 gap-0.5 rounded-ctl bg-chip-bg p-[3px]">
                   <button
                     v-for="s in STATES"
                     :key="s.value"

@@ -1840,7 +1840,22 @@
   "Write off {0}…": "{0} abschreiben…",
   "Whose agenda: {0}": "Kalender von: {0}",
   "Already recorded in QuiroFlow, so skipped: {0} invoices for visits charged here, {1} payments taken here.": "Bereits in QuiroFlow erfasst, daher übersprungen: {0} Rechnungen für hier abgerechnete Besuche, {1} hier angenommene Zahlungen.",
-  "{0} {1} already sold through QuiroFlow not imported again: the QuiroFlow sale stays as it is.": "{0} {1|bono=Paket|bonos=Pakete}, bereits über QuiroFlow verkauft, {1|bono=wird|bonos=werden} nicht erneut importiert: der Verkauf in QuiroFlow bleibt unverändert."
+  "{0} {1} already sold through QuiroFlow not imported again: the QuiroFlow sale stays as it is.": "{0} {1|bono=Paket|bonos=Pakete}, bereits über QuiroFlow verkauft, {1|bono=wird|bonos=werden} nicht erneut importiert: der Verkauf in QuiroFlow bleibt unverändert.",
+  "“{0}” is now “{1}” on {2}": "„{0}“ heißt jetzt „{1}“ bei {2}",
+  "Merged into “{0}” · {1}": "Zusammengeführt zu „{0}“ · {1}",
+  "“{0}” deleted from {1}": "„{0}“ von {1} gelöscht",
+  "{0} tags deleted from {1}": "{0} Tags von {1} gelöscht",
+  "Tags · {0}": "Tags · {0}",
+  "Merge {0} into another tag": "{0} mit einem anderen Tag zusammenführen",
+  "Rename “{0}”": "„{0}“ umbenennen",
+  "Changes it on {0}.": "Ändert ihn bei {0}.",
+  "“{0}” already exists ({1}), so the two become one.": "„{0}“ existiert bereits ({1}), daher werden beide zu einem.",
+  "Merge “{0}” into…": "„{0}“ zusammenführen mit…",
+  "Merge {0} tags": "{0} Tags zusammenführen",
+  "Delete {0} tags?": "{0} Tags löschen?",
+  "Removes it from {0}. Nothing else on their record changes.": "Entfernt ihn bei {0}. Sonst ändert sich nichts in der Akte.",
+  "Removes at least one of them from {0}. Nothing else on their record changes.": "Entfernt mindestens einen davon bei {0}. Sonst ändert sich nichts in der Akte.",
+  "Tags given in all: {0}. Each change is recorded in the Activity log, patient by patient. Saved segments follow a renamed or merged tag; automations that add or check a tag keep the name they were written with.": "Vergebene Tags insgesamt: {0}. Jede Änderung wird im Aktivitätsprotokoll festgehalten, Patient für Patient. Gespeicherte Segmente folgen einem umbenannten oder zusammengeführten Tag; Automatisierungen, die einen Tag hinzufügen oder prüfen, behalten den Namen, mit dem sie erstellt wurden."
  },
  "s": {
   "Your role shows no money.": "Ihre Rolle zeigt keine Geldbeträge.",
@@ -12272,6 +12287,22 @@
   "Back to the quick charge": "Zurück zur schnellen Abrechnung",
   "No time ticked: tick one to book it.": "Keine Uhrzeit gewählt: wähle eine, um sie zu buchen.",
   "Could not write it off": "Konnte nicht abgeschrieben werden",
-  "The write-off was recorded, but the charge could not be marked as paid.": "Die Abschreibung wurde erfasst, aber die Forderung konnte nicht als bezahlt markiert werden."
+  "The write-off was recorded, but the charge could not be marked as paid.": "Die Abschreibung wurde erfasst, aber die Forderung konnte nicht als bezahlt markiert werden.",
+  "Every tag your patients carry and how many have each: rename, merge and delete them.": "Alle Tags Ihrer Patienten und wie viele jeden haben: umbenennen, zusammenführen und löschen.",
+  "Your role cannot change patient tags.": "Ihre Rolle kann die Tags von Patienten nicht ändern.",
+  "Every tag your patients carry, and how many carry it. Rename one, merge spellings of the same thing into one, or delete the ones you no longer use. Tags are added on the patient record or from the Patients list.": "Alle Tags Ihrer Patienten und wie viele sie tragen. Benennen Sie einen um, führen Sie verschiedene Schreibweisen derselben Sache zu einem zusammen oder löschen Sie die, die Sie nicht mehr verwenden. Tags werden in der Patientenakte oder in der Patientenliste vergeben.",
+  "Search tags": "Tags suchen",
+  "Sort by": "Sortieren nach",
+  "Most used": "Am häufigsten verwendet",
+  "Your role cannot remove tags from patients, so renaming, merging and deleting are off.": "Ihre Rolle kann Patienten keine Tags entfernen, daher sind Umbenennen, Zusammenführen und Löschen deaktiviert.",
+  "Select every tag shown": "Alle angezeigten Tags auswählen",
+  "No tag matches that search.": "Kein Tag passt zu dieser Suche.",
+  "Merge into…": "Zusammenführen mit…",
+  "Rename and merge": "Umbenennen und zusammenführen",
+  "New name": "Neuer Name",
+  "Keep this tag": "Diesen Tag behalten",
+  "Pick a tag or type a new name": "Wählen Sie einen Tag oder geben Sie einen neuen Namen ein",
+  "Every patient with any of them ends up with this one, once.": "Jeder Patient mit einem davon erhält diesen, genau einmal.",
+  "Counting patients…": "Patienten werden gezählt…"
  }
 }

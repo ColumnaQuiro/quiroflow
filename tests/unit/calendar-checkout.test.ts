@@ -16,7 +16,7 @@ describe("one person's calendar view (utils/calendarView)", () => {
       parseCalendarView({ size: 'huge', openOn: 'nowhere', avisos: { forms: 'no', noNext: false, owes: false }, avisoOrder: 'forms', nowLine: 'yes', markPatientDays: 0, hiddenCounts: ['owes', 'nope', 3] }),
     ).toEqual({
       ...defaultCalendarView(),
-      avisos: { forms: true, noNext: false, bonoEnding: true },
+      avisos: { forms: true, noNext: false, bonoEnding: true, birthday: true },
       hiddenCounts: ['owes'],
     })
     expect(parseCalendarView({ size: 'compact', openOn: 'panel' }).size).toBe('compact')
@@ -27,13 +27,14 @@ describe("one person's calendar view (utils/calendarView)", () => {
     // Its "Al pulsar una cita se abre" (openOn) is gone: a stored "panel" is
     // ignored, so every click opens the salida.
     const old = parseCalendarView({ size: 'wide', avisos: { forms: false, noNext: true }, openOn: 'panel' })
-    expect(old).toEqual({ ...defaultCalendarView(), size: 'wide', avisos: { forms: false, noNext: true, bonoEnding: true } })
+    expect(old).toEqual({ ...defaultCalendarView(), size: 'wide', avisos: { forms: false, noNext: true, bonoEnding: true, birthday: true } })
     expect(old).not.toHaveProperty('openOn')
   })
 
   it('keeps a stored order, drops what it does not know, and adds what it is missing', () => {
-    expect(parseCalendarView({ avisoOrder: ['noNext', 'forms', 'bonoEnding'] }).avisoOrder).toEqual(['noNext', 'forms', 'bonoEnding'])
-    expect(normaliseAvisoOrder(['bonoEnding', 'note', 'bonoEnding', 7])).toEqual(['bonoEnding', 'forms', 'noNext'])
+    // Saved before the birthday existed: it joins at the end.
+    expect(parseCalendarView({ avisoOrder: ['noNext', 'forms', 'bonoEnding'] }).avisoOrder).toEqual(['noNext', 'forms', 'bonoEnding', 'birthday'])
+    expect(normaliseAvisoOrder(['bonoEnding', 'note', 'bonoEnding', 7])).toEqual(['bonoEnding', 'forms', 'noNext', 'birthday'])
     expect(normaliseAvisoOrder(undefined)).toEqual([...CALENDAR_AVISOS])
     expect(parseCalendarView({ nowLine: false, markPatientDays: false, hiddenCounts: ['unprocessed', 'pending'] })).toMatchObject({
       nowLine: false,
@@ -54,6 +55,19 @@ describe("one person's calendar view (utils/calendarView)", () => {
     // Money owed and the bono itself are never optional.
     expect(off.owesCents).toBe(4500)
     expect(off.bono).toEqual(view.bono)
+  })
+
+  it('draws the birthday cake unless it is switched off, and finds it room beside the name', () => {
+    const view = { pendingForms: 0, noNext: false, owesCents: 0, bono: null, birthday: true } as unknown as BlockView
+    expect(applyCalendarAvisos(view, defaultCalendarView())).toBe(view)
+    expect(applyCalendarAvisos(view, { ...defaultCalendarView(), avisos: { ...defaultCalendarView().avisos, birthday: false } }).birthday).toBeUndefined()
+    const day = { density: 'day' as const, width: 260, height: 48, stage: 'confirmed' as const, owes: false, bono: false, note: false, moved: 0, noNext: false, pillText: 'Confirmada', nameText: 'Ana Gil' }
+    expect(blockLadder({ ...day, birthday: true }).birthday).toBe(true)
+    expect(blockLadder(day).birthday).toBe(false)
+    // Week view: a segment of the bottom strip.
+    const week = blockLadder({ ...day, density: 'week', width: 90, birthday: true })
+    expect(week.birthday).toBe(true)
+    expect(week.strip).toBe(true)
   })
 
   it('reads the main marks, keeping every one on unless stored off', () => {

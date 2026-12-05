@@ -133,7 +133,7 @@ const RADIO = 'flex w-full items-center gap-2.5 rounded-ctl border px-3 py-2.5 t
 </script>
 
 <template>
-  <div class="fixed inset-0 z-[60] flex items-end justify-center bg-scrim/40 p-4 sm:items-center" @click.self="emit('close')">
+  <div class="fixed inset-0 z-[60] flex items-end justify-center bg-scrim/40 p-4 sm:items-center" v-backdrop-close="() => emit('close')">
     <div ref="panel" role="dialog" aria-modal="true" :aria-labelledby="titleId" data-test="audience-export" class="max-h-full w-full max-w-[580px] overflow-y-auto rounded-card border border-line bg-surface shadow-popover">
       <div class="flex items-start justify-between gap-3 px-5 pb-1.5 pt-5">
         <div class="flex flex-col gap-1">

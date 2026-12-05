@@ -13,6 +13,8 @@ const props = defineProps<{
   practitionerId: string | null
   clinicId: string | null
   ownOnly: boolean
+  moneyLocked?: boolean
+  moneyLockReason?: string | null
 }>()
 const emit = defineEmits<{ save: [block: ReportBlock, alsoSaveToLibrary: boolean]; cancel: [] }>()
 
@@ -180,7 +182,7 @@ const optionClass = (on: boolean) =>
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex items-end justify-center bg-scrim/40 sm:items-center sm:p-4" @click.self="emit('cancel')">
+  <div class="fixed inset-0 z-50 flex items-end justify-center bg-scrim/40 sm:items-center sm:p-4" v-backdrop-close="() => emit('cancel')">
     <div ref="dialog" role="dialog" aria-modal="true" :aria-label="initial ? t('Edit block', 'Editar bloque') : t('New report', 'Nuevo informe')" class="flex max-h-[92vh] w-full max-w-[1100px] flex-col overflow-hidden rounded-t-card bg-surface shadow-popover sm:rounded-card" data-cy="report-builder">
       <div class="flex h-14 shrink-0 items-center justify-between border-b border-line px-5">
         <h2 class="text-[16px] font-semibold text-ink-900">{{ initial ? t('Edit block', 'Editar bloque') : t('New report', 'Nuevo informe') }}</h2>
@@ -344,7 +346,7 @@ const optionClass = (on: boolean) =>
 
         <div class="min-h-[280px] flex-1 space-y-3 overflow-y-auto bg-surface-page p-5">
           <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">{{ t('Preview', 'Vista previa') }}</p>
-          <ReportsBlock :block="draft" :range="range" :compare="compare" :practitioner-id="practitionerId" :clinic-id="clinicId" :own-only="ownOnly" />
+          <ReportsBlock :block="draft" :range="range" :compare="compare" :practitioner-id="practitionerId" :clinic-id="clinicId" :own-only="ownOnly" :money-locked="moneyLocked" :money-lock-reason="moneyLockReason" />
           <p class="text-[12px] text-ink-faint2">{{ t("The preview uses this page's filters, so this is what the block will show.", 'La vista previa usa los filtros de esta página: es lo que mostrará el bloque.') }}</p>
         </div>
       </div>

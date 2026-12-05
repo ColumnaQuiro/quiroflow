@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { normalizeSearchTerm, sanitizeSearchToken } from '~/utils/searchText'
+import { sanitizeSearchToken, searchNameFilter } from '~/utils/searchText'
 
 // One class on the Calendar (class_sessions): who has a place, and their
 // attendance in one tap. Design: ClassesCalendar on the QuiroFlow canvas.
@@ -113,7 +113,7 @@ watch(query, (q) => {
     return
   }
   debounce = setTimeout(async () => {
-    const { data } = await supabase.from('patients').select('id, first_name, last_name').ilike('search_name', `%${normalizeSearchTerm(term)}%`).order('first_name').limit(8)
+    const { data } = await supabase.from('patients').select('id, first_name, last_name').or(searchNameFilter(term)).order('first_name').limit(8)
     if (mine === token) results.value = data ?? []
   }, 250)
 })
@@ -281,7 +281,7 @@ const toggle = 'h-[30px] rounded-ctl border px-2.5 text-[12px] font-normal disab
 <template>
   <!-- A window in the middle, as a visit opens (CheckoutDialog), not a side
        panel: the calendar has no side panels any more. -->
-  <div class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 md:items-center md:p-6" @click.self="emit('close')">
+  <div class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 md:items-center md:p-6" v-backdrop-close="() => emit('close')">
     <section class="flex max-h-[calc(100vh-24px)] w-full flex-col gap-3 overflow-y-auto rounded-t-[18px] bg-surface p-5 shadow-popover md:max-h-[calc(100vh-48px)] md:max-w-[560px] md:rounded-card md:p-6" ref="dialogPanel" role="dialog" aria-modal="true" aria-labelledby="class-title" data-cy="class-panel">
       <div class="flex items-start justify-between gap-2">
         <div>

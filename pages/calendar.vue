@@ -3,6 +3,7 @@ import { formatEur, formatTime } from '~/utils/billing'
 import type { BusinessHours, DayHoursRow } from '~/utils/businessHours'
 import { dateKeyFor, dayHoursOn, dayKeyFor, hasBusinessHoursConfigured, hoursKnownOn, outsideWorkingHours, practitionerHoursAt, practitionerWindowsForDay, practitionerWindowsOn, unionWorkingWindows, windowsForDay, withDayHours, withinWindows } from '~/utils/businessHours'
 import type { AppointmentTypeOverride } from '~/utils/appointmentOverrides'
+import { isBirthdayOn } from '~/utils/birthday'
 import { appointmentStage, isProcessedVisit, isUnprocessedVisit, matchesFilter, needsNextBookingFlag, pendingFormsFlag, STAGE_FILTERS, stageCounts, type AppointmentStage, type StageFilter } from '~/utils/appointmentStage'
 import { practitionerBadgeLabels, shortPatientName } from '~/utils/appointmentBlock'
 import { bonoForVisit, type VisitPayment } from '~/utils/visitPayment'
@@ -10,10 +11,11 @@ import { listDayCloseState, listPaymentTotals, type ListAction, type ListDayClos
 import { visitPaymentsFromRows, type VisitPaymentRows } from '~/composables/useVisitPayments'
 import { visitMarkerLabel } from '~/utils/carePlanVisitMarkers'
 import { raiseInvoice } from '~/utils/raiseInvoice'
+import { CALENDAR_RETURN_DAY_KEY, calendarDayFromQuery } from '~/utils/patientBackLink'
 import { effectivePriceCents } from '~/utils/appointmentOverrides'
 import { orderTypes } from '~/utils/appointmentTypes'
 import { applyCalendarAvisos, CALENDAR_SIZE_SCALE, clickOpensPanel, defaultCalendarView, loadCalendarView, saveCalendarView } from '~/utils/calendarView'
-import { gridEndHour, gridLinearTops, gridOpenHourRange, gridMinuteAt, gridRowsPerHour, gridStackRows, gridStretchedTops, gridYAt, type HourTops } from '~/utils/calendarRows'
+import { gridBandMinutes, gridEndHour, gridLinearTops, gridOpenHourRange, gridMinuteAt, gridRowsPerHour, gridStackRows, gridStretchedTops, gridYAt, type HourTops } from '~/utils/calendarRows'
 import { onlineBookingBands, type PractitionerDay } from '~/utils/calendarBookingWindows'
 import type { OnlineBookingWindows } from '~/utils/bookingSlots'
 import type { MoveClash } from '~/utils/moveClash'
@@ -172,7 +174,7 @@ interface AppointmentRow {
   same_day_info_sent_at: string | null
   created_at: string
   /** pending_forms: the computed field (20261020065435_patient_pending_forms.sql). */
-  patients: { first_name: string; last_name: string | null; sticky_note: string | null; photo_storage_path?: string | null; pending_forms?: number; red_flags?: string | null; tags?: string[] } | null
+  patients: { first_name: string; last_name: string | null; sticky_note: string | null; photo_storage_path?: string | null; pending_forms?: number; red_flags?: string | null; tags?: string[]; date_of_birth?: string | null } | null
   appointment_types: { name: string; color: string; default_price_cents: number } | null
   team_members: { full_name: string; color: string } | null
   /**
@@ -448,7 +450,24 @@ const UNASSIGNED_PRACTITIONER = '__unassigned'
 // opens on the last tab used, or the first practitioner.
 const ALL_PRACTITIONERS = '__all'
 const practitionerFilter = ref('')
-const anchorDate = ref(new Date())
+// Opens on today, or on the day a patient record's back arrow names
+// (/calendar?date=YYYY-MM-DD): opened from an appointment here, the record
+// returns to the day it came from rather than to the patient list
+// (utils/patientBackLink.ts). The view is already remembered on its own.
+const anchorDate = ref(calendarDayFromQuery(useRoute().query.date) ?? new Date())
+onMounted(() => {
+  // Read once: left in the URL, a refresh days later would reopen that day.
+  // (`route` is declared further down; this runs after setup, so it is there.)
+  if (route.query.date !== undefined) navigateTo({ query: { ...route.query, date: undefined } }, { replace: true })
+})
+onBeforeRouteLeave((to) => {
+  if (!to.path.startsWith('/patients/')) return
+  try {
+    sessionStorage.setItem(CALENDAR_RETURN_DAY_KEY, toDateKey(anchorDate.value))
+  } catch {
+    // Storage refused: the record goes back to today's calendar instead.
+  }
+})
 const rooms = ref<Room[]>([])
 const appointmentTypes = ref<AppointmentType[]>([])
 // Archived types (Settings -> Appointment Types) are not offered for a new
@@ -884,7 +903,7 @@ async function loadRooms() {
 // row), so "has forms to complete" rides in this same read -- no request of
 // its own per range, none per block.
 const APPOINTMENT_SELECT =
-  'id, patient_id, room_id, practitioner_id, appointment_type_id, starts_at, ends_at, status, checked_in_at, flow_with_practitioner_at, flow_checkout_at, rescheduled, confirmation_status, confirmation_sent_at, reminder_sent_at, reminder_claimed_at, same_day_info_sent_at, created_at, deleted_at, note, source, patients(first_name, last_name, sticky_note, photo_storage_path, pending_forms, red_flags, tags), appointment_types(name, color, default_price_cents), team_members(full_name, color), class_session_id'
+  'id, patient_id, room_id, practitioner_id, appointment_type_id, starts_at, ends_at, status, checked_in_at, flow_with_practitioner_at, flow_checkout_at, rescheduled, confirmation_status, confirmation_sent_at, reminder_sent_at, reminder_claimed_at, same_day_info_sent_at, created_at, deleted_at, note, source, patients(first_name, last_name, sticky_note, photo_storage_path, pending_forms, red_flags, tags, date_of_birth), appointment_types(name, color, default_price_cents), team_members(full_name, color), class_session_id'
 
 // `keepClasses` is for the reload after a write to an appointment: the class
 // sessions themselves only change through the class panels, which reload the
@@ -1437,6 +1456,13 @@ onMounted(async () => {
   if (store.currentClinicId !== clinicAtStart) await onClinicChanged()
   else if (rangeKey() !== early) await loadRange()
   if (typeof route.query.appointment === 'string' && route.query.appointment) await openFromLink(route.query.appointment)
+  // ?new=1: "+ Nuevo › Nueva cita" from another screen (AppNewMenu). Opens the
+  // same panel as the toolbar's button, then drops the query so a reload or
+  // Back does not open it again.
+  if (route.query.new === '1') {
+    await navigateTo({ query: { ...route.query, new: undefined } }, { replace: true })
+    if (!readOnly.value) openCreateModal()
+  }
 })
 function rangeKey() {
   return `${viewMode.value}|${toDateKey(anchorDate.value)}|${practitionerFilter.value}`
@@ -1625,14 +1651,18 @@ function roomPractitionerLabel(roomId: string) {
 // otherwise grow and shrink under the pointer as the visit changes hour,
 // and the time under the pointer with them.
 let heldTops: HourTops | null = null
+// Stretched band by band at the clinic's slot lines (gridBandMinutes), not
+// hour by hour: every row then sits between its own slot's line and the next.
 function rowsTops(hourPx: number, rowPx: number, days: Date[]) {
   const keys = new Set(days.map(toDateKey))
-  const rows = new Array<number>(gridHours.value).fill(0)
+  const band = gridBandMinutes(SLOT_MIN.value)
+  const bands = (gridHours.value * 60) / band
+  const rows = new Array<number>(bands).fill(0)
   for (const [key, list] of columnRows.value) {
     if (!keys.has(key.split('|')[0])) continue
-    gridRowsPerHour(list.map((a) => minuteOfGrid(a.starts_at)), gridHours.value).forEach((n, h) => (rows[h] = Math.max(rows[h], n)))
+    gridRowsPerHour(list.map((a) => minuteOfGrid(a.starts_at)), bands, band).forEach((n, h) => (rows[h] = Math.max(rows[h], n)))
   }
-  return gridStretchedTops(hourPx, rows, rowPx)
+  return gridStretchedTops(hourPx, rows, rowPx, band)
 }
 const dayTops = computed<HourTops>(() => {
   if (dragState.value && heldTops && viewMode.value === 'day') return heldTops
@@ -1666,8 +1696,9 @@ function slotHeight(tops: HourTops, min: number) {
   return gridYAt(tops, min + SLOT_MIN.value) - gridYAt(tops, min)
 }
 
-const dayGridHeight = computed(() => dayTops.value[gridHours.value])
-const weekGridHeight = computed(() => weekTops.value[gridHours.value])
+// The last top is where the grid ends, whatever its bands.
+const dayGridHeight = computed(() => dayTops.value[dayTops.value.length - 1])
+const weekGridHeight = computed(() => weekTops.value[weekTops.value.length - 1])
 const hourMarks = computed(() => Array.from({ length: gridHours.value }, (_, i) => startHour.value + i))
 function hourLabel(h: number) {
   return `${pad(h)}:00`
@@ -1922,6 +1953,8 @@ function buildBlockView(appt: AppointmentRow): BlockView {
     tags: appt.patients?.tags ?? [],
     movedCount: 0,
     noNext: needsNextBookingFlag(stage, appt.starts_at, hasFutureAppointment(appt), now.value),
+    // Not on a visit that did not happen: nobody is there to wish it to.
+    birthday: !appt.deleted_at && stage !== 'cancelled' && stage !== 'noshow' && isBirthdayOn(appt.patients?.date_of_birth, toDateKey(new Date(appt.starts_at))),
     marker: visitMarkerById.value[appt.id] ?? null,
     practitioner: practitionerFilter.value === ALL_PRACTITIONERS ? practitionerBadgeFor(appt.practitioner_id, appt.team_members) : null,
   }, calendarView)
@@ -3368,8 +3401,10 @@ watch(hoveredAppt, async (appt) => {
   hoverResizeObserver = null
   if (!appt) return
   await nextTick()
-  const el = hoverCardEl.value?.$el as HTMLElement | undefined
-  if (!el) return
+  // $el is a comment node, not an element, when the card rendered nothing
+  // (or failed to render), and observe() throws on that (JAVASCRIPT-NUXT-35).
+  const el = hoverCardEl.value?.$el as Node | undefined
+  if (!(el instanceof Element)) return
   hoverResizeObserver = new ResizeObserver(updateHoverY)
   hoverResizeObserver.observe(el)
   updateHoverY()
@@ -3474,6 +3509,15 @@ function closeHoverCardNow() {
   }
   hoveredAppt.value = null
 }
+// The hovered row as it is now. hoveredAppt is the object that was under the
+// pointer, and a refresh (realtime, a check-in from the flow tracker) replaces
+// rows rather than mutating them, so the card would show the old row beside a
+// view built from the new one.
+const hoveredRow = computed(() => {
+  const appt = hoveredAppt.value
+  if (!appt) return null
+  return appointments.value.find((a) => a.id === appt.id) ?? appt
+})
 const hoveredRoomName = computed(() => rooms.value.find((r) => r.id === hoveredAppt.value?.room_id)?.name ?? null)
 
 // --- Empty slots: hover, keyboard focus, touch ---
@@ -3936,7 +3980,8 @@ watch(showMonthStrip, (on) => {
 watch(() => calendarView.markPatientDays, (on) => {
   if (!on) stripPatient.value = null
 })
-const stripMarked = ref(new Set<string>())
+// Day key to the colour of the patient's first visit that day (its type's).
+const stripMarked = ref(new Map<string, string | null>())
 const stripMarkedState = ref<'ready' | 'loading' | 'failed'>('ready')
 let stripToken = 0
 // Asked fresh whenever the patient or the month changes: one small query per
@@ -3944,7 +3989,7 @@ let stripToken = 0
 watch([() => stripPatient.value?.id ?? null, stripMonth], async ([patientId, month]) => {
   const token = ++stripToken
   if (!patientId) {
-    stripMarked.value = new Set()
+    stripMarked.value = new Map()
     stripMarkedState.value = 'ready'
     return
   }
@@ -3953,21 +3998,29 @@ watch([() => stripPatient.value?.id ?? null, stripMonth], async ([patientId, mon
   const to = new Date(month.getFullYear(), month.getMonth() + 1, 1)
   const { data, error } = await supabase
     .from('appointments')
-    .select('starts_at')
+    .select('starts_at, appointment_types(color)')
     .eq('patient_id', patientId)
     .is('deleted_at', null)
     .not('status', 'in', '(cancelled,no_show)')
     .gte('starts_at', from.toISOString())
     .lt('starts_at', to.toISOString())
+    .order('starts_at')
   if (token !== stripToken) return
   // supabase-js answers a failure with { data: null, error }: saying "0
   // visits" then would be a wrong answer, not an empty one.
   if (error) {
-    stripMarked.value = new Set()
+    stripMarked.value = new Map()
     stripMarkedState.value = 'failed'
     return
   }
-  stripMarked.value = new Set((data ?? []).map((r) => toDateKey(new Date(r.starts_at))))
+  // In start order, so the first visit of a day sets its colour.
+  const marked = new Map<string, string | null>()
+  for (const r of (data ?? []) as { starts_at: string; appointment_types: { color: string | null } | { color: string | null }[] | null }[]) {
+    const day = toDateKey(new Date(r.starts_at))
+    const type = Array.isArray(r.appointment_types) ? r.appointment_types[0] : r.appointment_types
+    if (!marked.has(day)) marked.set(day, type?.color ?? null)
+  }
+  stripMarked.value = marked
   stripMarkedState.value = 'ready'
 })
 function isMarkedPatient(appt: AppointmentRow) {
@@ -4139,7 +4192,7 @@ function showNowLineOn(day: Date) {
           data-cy="calendar-date-picker"
           :aria-expanded="openPop === 'date'"
           :aria-label="t(`Pick a date: ${rangeLabel}`, `Elegir fecha: ${rangeLabel}`)"
-          class="ml-1.5 flex h-8 min-w-[10.5rem] items-center gap-1.5 rounded-ctl px-1.5 text-[16px] font-semibold tabular-nums tracking-tightTitle text-ink-900 hover:bg-surface-subtle xl:min-w-[15rem] touch:h-11"
+          class="ml-1.5 flex h-8 min-w-[10.5rem] items-center gap-1.5 rounded-ctl px-1.5 text-[16px] font-semibold tabular-nums tracking-tightTitle text-ink-900 hover:bg-surface-subtle 2xl:min-w-[15rem] touch:h-11"
           :class="openPop === 'date' ? 'bg-surface-subtle' : ''"
           @click="togglePop('date')"
         >
@@ -4185,58 +4238,20 @@ function showNowLineOn(day: Date) {
       </div>
 
       <!-- Whose agenda: the whole clinic, one practitioner, or the visits
-           with nobody. Initials, with the name on the one chosen, and on all
-           of them from 2xl, where the row has the room. -->
+           with nobody. A drop-down, so any number of practitioners fits
+           (CalendarPractitionerPicker). -->
       <template v-if="!isPhone">
-        <div v-if="!referenceLoaded" data-cy="practitioner-tabs-loading" class="flex min-w-0 items-center gap-1.5 overflow-hidden" aria-busy="true">
-          <UiSkeleton v-for="(w, i) in [96, 22, 22, 22]" :key="i" class="h-[22px] shrink-0 rounded-pill" :style="{ width: `${w}px` }" />
+        <div v-if="!referenceLoaded" data-cy="practitioner-tabs-loading" class="flex min-w-0 items-center overflow-hidden" aria-busy="true">
+          <UiSkeleton class="h-8 w-40 shrink-0 rounded-ctl" />
         </div>
-        <div
+        <CalendarPractitionerPicker
           v-else-if="clinicTeamMembers.length > 0"
-          data-testid="practitioner-tabs"
-          role="group"
-          :aria-label="t('Whose agenda', 'Agenda de')"
-          class="flex min-w-0 items-center gap-0.5 overflow-x-auto p-0.5 [scrollbar-width:none]"
-        >
-          <button
-            type="button"
-            data-testid="practitioner-tab-all"
-            class="h-7 shrink-0 rounded-ctl px-3 text-[12.5px] font-normal transition-colors touch:h-11"
-            :class="practitionerFilter === ALL_PRACTITIONERS ? 'bg-brand text-brand-on' : 'text-ink-600 hover:bg-surface-subtle'"
-            :aria-pressed="practitionerFilter === ALL_PRACTITIONERS"
-            @click="practitionerFilter = ALL_PRACTITIONERS"
-          >
-            {{ t('Whole clinic', 'Toda la clínica') }}
-          </button>
-          <button
-            v-for="m in clinicTeamMembers"
-            :key="m.id"
-            type="button"
-            data-testid="practitioner-tab"
-            class="flex h-7 shrink-0 items-center gap-1.5 rounded-ctl pl-[5px] text-[12.5px] font-normal transition-colors touch:h-11"
-            :class="practitionerFilter === m.id ? 'bg-brand pr-3 text-brand-on' : 'pr-[5px] text-ink-600 hover:bg-surface-subtle 2xl:pr-3'"
-            :aria-pressed="practitionerFilter === m.id"
-            :aria-label="m.full_name"
-            :title="m.full_name"
-            @click="practitionerFilter = m.id"
-          >
-            <CalendarPractitionerBadge size="md" :initials="badgeLabels.get(m.id) ?? ''" :color="m.color || null" :name="m.full_name" :class="practitionerFilter === m.id ? 'ring-1 ring-brand-on' : ''" />
-            <span class="whitespace-nowrap" :class="practitionerFilter === m.id ? '' : 'hidden 2xl:inline'">{{ m.full_name }}</span>
-          </button>
-          <button
-            type="button"
-            data-testid="practitioner-tab-unassigned"
-            class="flex h-7 shrink-0 items-center gap-1.5 rounded-ctl pl-[5px] text-[12.5px] font-normal transition-colors touch:h-11"
-            :class="practitionerFilter === UNASSIGNED_PRACTITIONER ? 'bg-brand pr-3 text-brand-on' : 'pr-[5px] text-ink-faint hover:bg-surface-subtle 2xl:pr-3'"
-            :aria-pressed="practitionerFilter === UNASSIGNED_PRACTITIONER"
-            :aria-label="t('No practitioner', 'Sin profesional')"
-            :title="t('No practitioner', 'Sin profesional')"
-            @click="practitionerFilter = UNASSIGNED_PRACTITIONER"
-          >
-            <CalendarPractitionerBadge size="md" initials="" :color="null" :name="null" class="bg-surface" />
-            <span class="whitespace-nowrap" :class="practitionerFilter === UNASSIGNED_PRACTITIONER ? '' : 'hidden 2xl:inline'">{{ t('No practitioner', 'Sin profesional') }}</span>
-          </button>
-        </div>
+          v-model="practitionerFilter"
+          :members="clinicTeamMembers"
+          :labels="badgeLabels"
+          :all-value="ALL_PRACTITIONERS"
+          :unassigned-value="UNASSIGNED_PRACTITIONER"
+        />
       </template>
 
       <span class="grow" />
@@ -4255,7 +4270,7 @@ function showNowLineOn(day: Date) {
         @click="toggleToday"
       >
         <span class="h-[7px] w-[7px] rounded-full bg-info-accent" aria-hidden="true" />
-        <span class="hidden xl:inline">{{ t('In the clinic', 'En clínica') }}</span>
+        <span class="hidden 2xl:inline">{{ t('In the clinic', 'En clínica') }}</span>
         <span class="rounded-pill bg-info-bg px-1.5 py-[3px] tabular-nums text-[11px] font-normal leading-none text-info-text">{{ todayLoaded ? flowRows.length : '–' }}</span>
       </button>
 
@@ -4310,10 +4325,9 @@ function showNowLineOn(day: Date) {
         </div>
       </div>
 
-      <UiBtn v-if="!readOnly" variant="primary" size="sm" data-cy="new-appointment" class="shrink-0" :aria-label="t('New appointment', 'Nueva cita')" @click="openCreateModal()">
-        <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M7 2.5v9M2.5 7h9" /></svg>
-        <span class="hidden xl:inline">{{ t('New appointment', 'Nueva cita') }}</span>
-      </UiBtn>
+      <!-- "+ Nueva cita", with "+ Nuevo"'s menu on a chevron (Nuevo recibo).
+      The top bar leaves its own out on this screen. -->
+      <AppNewMenu split :on-new-appointment="openCreateModal" />
     </header>
 
     <CalendarMonthStrip
@@ -4367,7 +4381,7 @@ function showNowLineOn(day: Date) {
     <div v-if="isPhone && !referenceLoaded && !showAgenda" data-cy="practitioner-tabs-loading" class="flex h-9 shrink-0 items-center gap-1 overflow-hidden border-b border-line bg-surface px-4 lg:px-6 [@media(pointer:coarse)]:h-12" aria-busy="true">
       <UiSkeleton v-for="w in [96, 64, 112, 88, 104]" :key="w" class="mx-1.5 h-3.5 shrink-0 rounded-ctlSm" :style="{ width: `${w}px` }" />
     </div>
-    <div v-else-if="isPhone && clinicTeamMembers.length > 0 && !showAgenda" data-testid="practitioner-tabs" class="flex h-9 shrink-0 items-center gap-1 overflow-x-auto border-b border-line bg-surface px-4 lg:px-6 [@media(pointer:coarse)]:h-12">
+    <div v-else-if="isPhone && clinicTeamMembers.length > 0 && !showAgenda" data-testid="practitioner-tabs" role="group" :aria-label="t('Whose agenda', 'Agenda de')" class="flex h-9 shrink-0 items-center gap-1 overflow-x-auto border-b border-line bg-surface px-4 lg:px-6 [@media(pointer:coarse)]:h-12">
       <button
         type="button"
         data-testid="practitioner-tab-all"
@@ -4724,8 +4738,8 @@ function showNowLineOn(day: Date) {
                   <div v-for="band in bookingBandsFor(anchorDate)" :key="band.key" data-cy="online-booking-window" class="pointer-events-none absolute left-0 right-0 flex items-start pl-2.5 pr-2 pt-1 text-[11.5px] font-normal text-ink-500" :style="bookingBandStyle(band, ci === 0)">
                     <span v-if="ci === 0 && band.height >= 22" class="truncate">{{ band.label }} · {{ t('online', 'online') }}</span>
                   </div>
-                  <div v-for="m in slotMarks" :key="`slot-${m}`" class="pointer-events-none absolute left-0 right-0 border-t border-dashed border-line-divider" :style="{ top: `${gridYAt(dayTops, m)}px` }" />
-                  <div v-for="h in hourMarks" :key="h" class="pointer-events-none absolute left-0 right-0 border-t border-line" :style="{ top: `${gridYAt(dayTops, (h - startHour) * 60)}px` }" />
+                  <div v-for="m in slotMarks" :key="`slot-${m}`" class="pointer-events-none absolute left-0 right-0 border-t border-dashed border-line-divider" :style="{ top: `${gridYAt(dayTops, m)}px` }" :data-slot="slotLabel(m)" />
+                  <div v-for="h in hourMarks" :key="h" class="pointer-events-none absolute left-0 right-0 border-t border-line" :style="{ top: `${gridYAt(dayTops, (h - startHour) * 60)}px` }" :data-slot="hourLabel(h)" />
 
                   <!-- A range loading: placeholders where the visits go, and
                        nothing to click until it is known what is free. -->
@@ -5002,8 +5016,8 @@ function showNowLineOn(day: Date) {
                     <div v-for="band in bookingBandsFor(day)" :key="band.key" data-cy="online-booking-window" class="pointer-events-none absolute left-0 right-0 flex items-start pl-2 pr-1 pt-1 text-[11px] font-normal text-ink-500" :style="bookingBandStyle(band, ci === 0)">
                       <span v-if="ci === 0 && band.height >= 22" class="truncate">{{ band.label }}</span>
                     </div>
-                    <div v-for="m in slotMarks" :key="`slot-${m}`" class="pointer-events-none absolute left-0 right-0 border-t border-dashed border-line-divider" :style="{ top: `${gridYAt(weekTops, m)}px` }" />
-                    <div v-for="h in hourMarks" :key="h" class="pointer-events-none absolute left-0 right-0 border-t border-line" :style="{ top: `${gridYAt(weekTops, (h - startHour) * 60)}px` }" />
+                    <div v-for="m in slotMarks" :key="`slot-${m}`" class="pointer-events-none absolute left-0 right-0 border-t border-dashed border-line-divider" :style="{ top: `${gridYAt(weekTops, m)}px` }" :data-slot="slotLabel(m)" />
+                    <div v-for="h in hourMarks" :key="h" class="pointer-events-none absolute left-0 right-0 border-t border-line" :style="{ top: `${gridYAt(weekTops, (h - startHour) * 60)}px` }" :data-slot="hourLabel(h)" />
 
                     <template v-if="loading">
                       <UiSkeleton v-for="(b, j) in skeletonInColumn(col.id) ? skeletonBlocks(di + ci, weekTops, day) : []" :key="`sk-${j}`" class="absolute left-0.5 right-0.5 rounded-tile" :style="{ top: `${b.top}px`, height: `${b.height}px` }" />
@@ -5213,6 +5227,7 @@ function showNowLineOn(day: Date) {
             :settings="settings"
             :toggles="displayToggles"
             :stack-mode="viewMode === 'month' ? null : stackMode"
+            :status-look="calendarView.statusLook"
             @toggle="(k) => (settings[k] = !settings[k])"
             @update:stack-mode="(m) => (stackMode = m)"
           />
@@ -5340,11 +5355,11 @@ function showNowLineOn(day: Date) {
     <CalendarAppointmentHoverCard
       v-if="hoveredAppt && !modalOpen"
       ref="hoverCardEl"
-      :appointment="hoveredAppt"
-      :view="blockView(hoveredAppt)"
+      :appointment="hoveredRow!"
+      :view="blockView(hoveredRow!)"
       :room-name="hoveredRoomName"
-      :price-cents="priceFor(hoveredAppt)"
-      :paid="paymentFor(hoveredAppt).kind !== 'none'"
+      :price-cents="priceFor(hoveredRow!)"
+      :paid="paymentFor(hoveredRow!).kind !== 'none'"
       class="fixed z-30 cursor-pointer"
       :style="{ left: `${hoverPos.x}px`, top: `${hoverPos.y}px` }"
       @pointerenter="onHoverCardEnter"

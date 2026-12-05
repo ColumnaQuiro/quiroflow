@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { normalizeSearchTerm } from '~/utils/searchText'
+import { searchNameFilter } from '~/utils/searchText'
 import { FIELD } from '~/utils/automationUi'
 import { serverMessage } from '~/utils/serverMessage'
 
@@ -25,7 +25,7 @@ watch(query, () => {
   timer = setTimeout(async () => {
     const q = query.value.trim()
     if (!q) return (results.value = [])
-    const { data } = await supabase.from('patients').select('id, first_name, last_name').ilike('search_name', `%${normalizeSearchTerm(q)}%`).limit(8)
+    const { data } = await supabase.from('patients').select('id, first_name, last_name').or(searchNameFilter(q)).limit(8)
     results.value = data ?? []
   }, 250)
 })

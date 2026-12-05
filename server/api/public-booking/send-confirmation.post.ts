@@ -47,6 +47,8 @@ export default defineEventHandler(async (event) => {
     return { success: true }
   }
   await sendAppointmentConfirmation(supabase, account.id, body.appointmentId)
+  // The clinic's own automations on "Reserva una cita", under the same claim.
+  await fireBookedWithoutStaff(supabase, account.id, body.appointmentId, getRequestURL(event).origin)
 
   return { success: true }
 })

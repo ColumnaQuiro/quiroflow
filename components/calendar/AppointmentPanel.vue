@@ -85,6 +85,15 @@ const props = defineProps<{
    * them through defineExpose). The history is drawn below the summary.
    */
   embedded?: boolean
+  /**
+   * Embedded as the first column of the visit's window, beside its Cobro and
+   * Próxima cita (canvas "Popup de la cita en una sola vista", option A): the
+   * facts and their edit, flags and notes only. Where the visit stands, the
+   * messages sent and its history are the window's one-line history (it
+   * reads them through defineExpose), and the certificate and the undo
+   * actions are in its "⋯" menu.
+   */
+  column?: boolean
   /** The audit trail, when whoever opened the panel has already loaded it; absent, the panel reads it. */
   activity?: PanelActivityRow[]
 }>()
@@ -115,6 +124,10 @@ async function downloadCertificate() {
 
 const supabase = useSupabaseClient()
 const store = useAccountStore()
+// Whether this patient is getting our WhatsApps at all (useWhatsappReach): a
+// reminder that never arrived is the likeliest reason a visit is missed.
+const { unreachableSince } = useWhatsappReach(() => ({ accountId: store.accountId, patientId: props.appointment.patient_id }))
+const unreachableText = computed(() => (unreachableSince.value ? whatsappUnreachableText(unreachableSince.value, t) : null))
 const { fire } = useAutomations()
 const t = useT()
 const { formatShortDate, formatWeekdayDate } = useDates()
@@ -648,6 +661,8 @@ interface HistoryEvent {
   text: string
   /** Who did it, when the audit trail knows. */
   who?: string
+  /** One of the clinic's steps (arrived, in session, to checkout): the window's history line draws those from the track instead. */
+  flow?: boolean
 }
 const history = computed(() => {
   const a = props.appointment
@@ -688,9 +703,9 @@ const history = computed(() => {
       events.push({ at: row.created_at, text: activityText(change), who: whoOf(row) })
     }
   }
-  if (a.checked_in_at) events.push({ at: a.checked_in_at, text: t('Arrived', 'Llegó') })
-  if (a.flow_with_practitioner_at) events.push({ at: a.flow_with_practitioner_at, text: t('Into session', 'Pasó a consulta') })
-  if (a.flow_checkout_at) events.push({ at: a.flow_checkout_at, text: t('To checkout', 'Pasó a cobro') })
+  if (a.checked_in_at) events.push({ at: a.checked_in_at, text: t('Arrived', 'Llegó'), flow: true })
+  if (a.flow_with_practitioner_at) events.push({ at: a.flow_with_practitioner_at, text: t('Into session', 'Pasó a consulta'), flow: true })
+  if (a.flow_checkout_at) events.push({ at: a.flow_checkout_at, text: t('To checkout', 'Pasó a cobro'), flow: true })
   return events.sort((x, y) => y.at.localeCompare(x.at))
 })
 
@@ -804,6 +819,24 @@ defineExpose({
   arrived: computed(() => hasArrived(stage.value)),
   busy,
   certificateBusy,
+  // The window's one-line history (column mode): where the visit stands and
+  // what happened to it, and the actions that sat under the track.
+  history,
+  trackSteps,
+  onTrack,
+  stageTitle: computed(() => stageLine(props.appointment, stage.value).title),
+  unconfirmed: computed(() => !readOnly.value && isUnconfirmedStage(stage.value)),
+  markConfirmed,
+  canMarkDone: computed(() => !readOnly.value && stage.value === 'checkout' && !paidAtCheckout.value),
+  markDone,
+  undoable: computed(() => (readOnly.value ? null : undoable.value)),
+  undo,
+  canUndoVisit,
+  undoVisitLabel: computed(() => (props.view.bono?.drawn ? t('Remove bono · undo visit', 'Quitar bono · deshacer visita') : t('Undo visit', 'Deshacer visita'))),
+  askUndoVisit: () => {
+    undoVisitOpen.value = true
+  },
+  error,
 })
 </script>
 
@@ -822,7 +855,7 @@ defineExpose({
 
     <template v-else>
     <!-- Header: the hover card's facts, in the same order. -->
-    <div class="shrink-0 border-b border-line px-5 sm:px-6" :class="embedded ? 'pb-3 pt-1' : 'pt-3'">
+    <div class="shrink-0" :class="column ? '' : ['border-b border-line px-5 sm:px-6', embedded ? 'pb-3 pt-1' : 'pt-3']">
       <div v-if="!embedded" class="flex items-center justify-between">
         <span class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Appointment', 'Cita') }}</span>
         <button type="button" :aria-label="t('Close', 'Cerrar')" class="-mr-2.5 flex h-9 touch:h-11 w-9 touch:w-11 items-center justify-center rounded-ctl text-ink-muted hover:bg-surface-subtle" @click="emit('close')">
@@ -923,11 +956,11 @@ defineExpose({
       </div>
     </div>
 
-    <div class="min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-6">
+    <div :class="column ? 'pt-3' : 'min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-6'">
       <p v-if="error" class="mb-3 rounded-ctl bg-danger-bg px-3 py-2 text-[13px] text-danger-text">{{ error }}</p>
 
       <!-- Embedded: two columns on a wide window, each section kept whole. -->
-      <div v-if="tab === 'summary'" :class="embedded ? 'md:columns-2 md:gap-8 [&>*]:mb-6 [&>*]:break-inside-avoid' : 'flex flex-col gap-6'">
+      <div v-if="tab === 'summary'" :class="column ? 'flex flex-col gap-4' : embedded ? 'md:columns-2 md:gap-8 [&>*]:mb-6 [&>*]:break-inside-avoid' : 'flex flex-col gap-6'">
         <CalendarVisitCheckout
           v-if="showsCheckout && !embedded"
           :key="appointment.id"
@@ -945,6 +978,7 @@ defineExpose({
 
         <!-- Where it stands: status + confirmation + flow, one track. -->
         <section>
+          <template v-if="!column">
           <h3 class="mb-2.5 text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted">{{ t('Where it stands', 'En qué punto está') }}</h3>
           <ol v-if="onTrack" class="grid grid-cols-5 gap-1.5" :aria-label="t('Appointment stage', 'Estado de la cita')" data-cy="stage-track">
             <li v-for="s in trackSteps" :key="s.key" class="flex min-w-0 flex-col gap-1" :data-state="s.state" :aria-current="s.state === 'current' ? 'step' : undefined">
@@ -967,10 +1001,11 @@ defineExpose({
             <button v-if="undoable" type="button" data-cy="undo-stage" :disabled="busy" class="h-9 touch:h-11 rounded-ctl px-3 text-[13px] font-normal text-ink-muted hover:bg-surface-subtle" @click="undo">{{ undoable.label }}</button>
             <button v-if="canUndoVisit" type="button" data-cy="undo-visit" :disabled="busy" class="h-9 touch:h-11 rounded-ctl border border-line-control px-3.5 text-[13px] font-normal text-ink-700 hover:bg-surface-subtle" @click="undoVisitOpen = true">{{ view.bono?.drawn ? t('Remove bono · undo visit', 'Quitar bono · deshacer visita') : t('Undo visit', 'Deshacer visita') }}</button>
           </div>
+          </template>
 
           <!-- Red flags first: the one thing about the patient that changes
                what may be done to them today. Text for clinical roles only. -->
-          <div v-if="view.redFlags" class="mt-3 flex items-start gap-3 rounded-ctl border border-danger-border bg-danger-bg px-3.5 py-2.5" data-cy="appt-panel-red-flags">
+          <div v-if="view.redFlags" class="flex items-start gap-3 rounded-ctl border border-danger-border bg-danger-bg px-3.5 py-2.5" :class="column ? '' : 'mt-3'" data-cy="appt-panel-red-flags">
             <CalendarRedFlagIcon :size="14" class="mt-[2px] shrink-0 text-danger-text" :label="t('Red flags', 'Señales rojas')" />
             <div class="flex min-w-0 flex-1 flex-col text-[12.5px]">
               <strong class="text-[13.5px] text-danger-text">{{ t('Red flags', 'Señales rojas') }}</strong>
@@ -992,7 +1027,7 @@ defineExpose({
 
           <!-- Forms sent and not filled in: a patient like that often does not
                come, so it sits with the visit's standing, not in a tab. -->
-          <div v-if="view.pendingForms > 0" class="mt-3 flex items-center gap-3 rounded-ctl border border-warning-border bg-warning-bg px-3.5 py-2.5" data-cy="appt-panel-forms">
+          <div v-if="view.pendingForms > 0 && !column" class="mt-3 flex items-center gap-3 rounded-ctl border border-warning-border bg-warning-bg px-3.5 py-2.5" data-cy="appt-panel-forms">
             <div class="flex min-w-0 flex-1 flex-col text-[12.5px]">
               <strong class="text-[13.5px] text-warning-text">{{ pendingFormsLabel(view.pendingForms, t) }}</strong>
               <span class="text-ink-500">{{ stage === 'arrived' ? t('They can fill it in at reception before going in.', 'Puede rellenarlo en recepción antes de pasar.') : t('Sent and still awaiting the patient. Worth a call to check they are coming.', 'Enviado y aún pendiente del paciente. Conviene llamar para confirmar que viene.') }}</span>
@@ -1000,6 +1035,12 @@ defineExpose({
             <NuxtLink :to="`/patients/${appointment.patient_id}?tab=attachments`" data-cy="appt-panel-forms-open" class="flex h-9 touch:h-11 shrink-0 items-center rounded-ctl border border-line-control bg-surface px-3 text-[13px] font-normal text-ink-700 hover:bg-surface-subtle">
               {{ t('See forms', 'Ver formularios') }}
             </NuxtLink>
+          </div>
+          <!-- Our WhatsApps are not reaching them, so the reminder for this
+               visit has not either: only a call tells them it is on. -->
+          <div v-if="unreachableText && appointment.status === 'booked'" class="mt-3 rounded-ctl border border-warning-border bg-warning-bg px-3.5 py-2.5 text-[12.5px]" data-cy="appt-panel-no-whatsapp">
+            <strong class="block text-[13.5px] text-warning-text">{{ unreachableText.title }}</strong>
+            <span class="text-ink-500">{{ unreachableText.detail }}</span>
           </div>
         </section>
 
@@ -1051,7 +1092,7 @@ defineExpose({
         </section>
 
         <!-- Messages: facts the row already has. -->
-        <section>
+        <section v-if="!column">
           <h3 class="mb-2.5 text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted">{{ t('Messages sent', 'Avisos enviados') }}</h3>
           <div v-if="messages.length" class="flex flex-wrap gap-2" data-cy="messages-sent">
             <span v-for="m in messages" :key="m.label" class="inline-flex items-center gap-1.5 rounded-ctl border border-line bg-surface-subtle px-3 py-1.5 text-[12.5px] text-ink-700">
@@ -1065,7 +1106,7 @@ defineExpose({
         <!-- The paper a patient asks for at the desk to show work or school
              they were here. Only once they have arrived: the server refuses
              a visit that did not take place. -->
-        <section v-if="hasArrived(stage)">
+        <section v-if="hasArrived(stage) && !column">
           <h3 class="mb-2.5 text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted">{{ t('Documents', 'Documentos') }}</h3>
           <button type="button" data-cy="attendance-certificate" :disabled="certificateBusy" class="flex h-9 touch:h-11 items-center gap-2 rounded-ctl border border-line-control px-3.5 text-[13px] font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-60" @click="downloadCertificate">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6M9 14l2 2 4-4" /></svg>
@@ -1074,7 +1115,7 @@ defineExpose({
         </section>
 
         <!-- Embedded there are no tabs: the visit's history is the last section. -->
-        <section v-if="embedded" data-cy="appt-embedded-history">
+        <section v-if="embedded && !column" data-cy="appt-embedded-history">
           <h3 class="mb-2.5 text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted">{{ t('History', 'Historial') }}</h3>
           <ol v-if="history.length" class="flex flex-col">
             <li v-for="(e, i) in history" :key="i" class="flex gap-3 border-b border-line-divider py-2 text-[12.5px] last:border-b-0">

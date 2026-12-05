@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { sanitizeSearchToken, searchNameFilter } from '~/utils/searchText'
 import { formatEur } from '~/utils/billing'
 import type { Tables } from '~/types/database.types'
 
@@ -94,7 +95,9 @@ async function runSearch() {
     .select('id, first_name, last_name, email, date_of_birth, external_reference, created_at')
     .eq('account_id', store.accountId!)
     .neq('id', props.patient.id)
-    .or(`first_name.ilike.%${term}%,last_name.ilike.%${term}%,email.ilike.%${term}%,external_reference.ilike.%${term}%`)
+    // Name words accent-folded against search_name (which carries the
+    // preferred name too); email and patient number as typed.
+    .or(`${searchNameFilter(term)},email.ilike.%${sanitizeSearchToken(term)}%,external_reference.ilike.%${sanitizeSearchToken(term)}%`)
     .order('first_name')
     .limit(20)
   // A slow response for an earlier term must not overwrite a newer one.
@@ -158,7 +161,7 @@ const money = (cents: number) => formatEur(cents)
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex justify-end bg-scrim/30" @click.self="emit('close')">
+  <div class="fixed inset-0 z-50 flex justify-end bg-scrim/30" v-backdrop-close="() => emit('close')">
     <div ref="dialogPanel" role="dialog" aria-modal="true" :aria-labelledby="dialogTitleId" class="flex h-full w-full max-w-lg flex-col overflow-y-auto border-l border-line bg-surface p-4 shadow-popover sm:p-6">
       <div class="flex items-center justify-between">
         <h2 :id="dialogTitleId" class="text-[16px] font-semibold text-ink-900">{{ t('Merge patient', 'Fusionar paciente') }}</h2>

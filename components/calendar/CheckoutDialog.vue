@@ -5,7 +5,7 @@ import { carePlanCadenceLabel, carePlanGapDays, type PlanCadence } from '../../u
 import { markerForVisit, visitMarkerLabel, type CarePlanVisitMarker } from '../../utils/carePlanVisitMarkers'
 import { findFreeSlots, firstClash, type Busy } from '../../utils/freeSlots'
 import type { VisitPayment } from '../../utils/visitPayment'
-import type { AppointmentTypeOverride } from '../../utils/appointmentOverrides'
+import { effectiveDuration, type AppointmentTypeOverride } from '../../utils/appointmentOverrides'
 import type { BlockView } from './AppointmentBlock.vue'
 import type { PanelActivityRow, PanelAppointment } from './AppointmentPanel.vue'
 
@@ -23,16 +23,20 @@ export interface CheckoutPanelProps {
   activity?: PanelActivityRow[]
 }
 
-// The visit's "salida": everything that happens between the patient standing
-// up and walking out, on one screen and behind one button.
+// The visit's window: everything about one visit in ONE view, no tabs (canvas
+// "Popup de la cita en una sola vista", option A, approved 3 Dec 2026). Under
+// the header, one line of history: what happened to the visit, where it stands
+// and the steps still to come, with "Ver todo" for who did what. Then:
 //
-//   1 Cobro          how this visit is paid (the same VisitCheckout the panel
-//                    draws, so the two cannot charge differently)
-//   2 Próxima cita   the next visit, already proposed from the care plan, on
-//                    a week of the practitioner's free times
-//   3 Sus citas      what they have booked after today, to move, and what is
-//                    still open with them (CheckoutPending): forms not filled
-//                    in, a bono running out, their note
+//   La cita        its facts and their edit, flags, notes and the forms still
+//                  to fill in (AppointmentPanel in column mode, CheckoutPending)
+//   Cobro          how this visit is paid, the same before, during and after it
+//                  (VisitCheckout); the detailed charge -- a split payment, a
+//                  changed price (AppointmentBillingTab) -- opens in this
+//                  column; a bono running out is renewed here too
+//   Próxima cita   the care plan, the next visit's type (this one's by
+//                  default) and a week of the practitioner's free times.
+//                  Nothing is ticked until the desk picks a time.
 //
 // The footer button does what is ticked in one press -- "Cobrar con bono y
 // reservar lun 7 · 11:20" -- where the panel took five: open, check in,
@@ -45,10 +49,8 @@ export interface CheckoutPanelProps {
 // the charge sits beside it (salidaLeadsWith).
 //
 // Every visit opens here, and the desk works in this window: cancelling the
-// visit (CancelStep: the fee and the waitlist questions) and the detailed
-// charge -- a split payment, a changed price (AppointmentBillingTab) -- open
-// INSIDE it as views of their own, with a way back. The full panel is left
-// for the rest of the visit's record ("Ver la cita completa").
+// visit (CancelStep: the fee and the waitlist questions) replaces it, with a
+// way back. Never a side panel.
 
 export interface CheckoutAppointment {
   id: string
@@ -64,7 +66,7 @@ export interface CheckoutAppointment {
   room_id: string | null
   practitioner_id: string | null
   appointment_type_id: string | null
-  patients?: { first_name: string | null; last_name: string | null; sticky_note?: string | null } | null
+  patients?: { first_name: string | null; last_name: string | null; sticky_note?: string | null; photo_storage_path?: string | null } | null
   appointment_types?: { name: string | null; default_price_cents?: number | null } | null
   team_members?: { full_name: string | null } | null
 }
@@ -84,11 +86,11 @@ const props = defineProps<{
   /** Whether the clinic is open that day (its business hours). */
   isOpenDay: (day: Date) => boolean
   readOnly?: boolean
-  /** The rest of the visit, as the "La cita" tab. Absent, the tab is not offered. */
+  /** The rest of the visit, as the "La cita" column. Absent, that column has the forms only. */
   panel?: CheckoutPanelProps | null
-  /** The tab the window opens on; the flow tracker's "Cobrar" asks for Cobro. */
+  /** 'cobro' (the flow tracker's "Cobrar") opens the detailed charge in the Cobro column; the others are what every visit opens on. */
   initialTab?: 'salida' | 'cita' | 'cobro'
-  /** Without billing_access only "La cita" is offered. A negative on purpose:
+  /** Without billing_access there is no Cobro column. A negative on purpose:
    *  an absent boolean prop reads as false, so callers that pass nothing bill. */
   noBilling?: boolean
   /**
@@ -124,7 +126,6 @@ const { formatWeekdayDate, formatShortDate } = useDates()
 
 const a = computed(() => props.appointment)
 const patientName = computed(() => `${a.value.patients?.first_name ?? ''} ${a.value.patients?.last_name ?? ''}`.trim())
-const initials = computed(() => `${a.value.patients?.first_name?.[0] ?? ''}${a.value.patients?.last_name?.[0] ?? ''}`.toUpperCase() || '?')
 const durationMin = computed(() => Math.max(5, Math.round((new Date(a.value.ends_at).getTime() - new Date(a.value.starts_at).getTime()) / 60000)))
 
 function sameDay(x: Date, y: Date) {
@@ -240,7 +241,7 @@ const plan = ref<Plan | null>(null)
 const visitNumber = ref(0)
 const nextMarker = ref<{ visit: number; label: string } | null>(null)
 const carryType = ref(false)
-const futures = ref<{ id: string; starts_at: string; ends_at: string; appointment_types: { name: string | null } | null; team_members: { full_name: string | null } | null }[]>([])
+const futures = ref<{ id: string; starts_at: string; ends_at: string; appointment_types: { name: string | null; color: string | null } | null; team_members: { full_name: string | null } | null }[]>([])
 const slotsLoading = ref(true)
 /** The plan's proposed day and time, drawn dashed when another is picked. */
 const target = ref<Date | null>(null)
@@ -249,6 +250,24 @@ const booked = ref<Date | null>(null)
 // Confirmed to the patient, as a booking from the new-appointment panel is
 // (NewAppointmentPanel's "Send WhatsApp confirmation", on by default).
 const sendConfirmation = ref(true)
+
+// The next visit's type, offered from the clinic's types (the panel's list,
+// archived ones out). Its length is that type's for this practitioner; the
+// same type as this visit keeps this visit's length, as booking it always has.
+const nextTypeId = ref('')
+const nextTypeTouched = ref(false)
+const nextTypes = computed(() => props.panel?.appointmentTypes ?? [])
+const nextType = computed(() => nextTypes.value.find((x) => x.id === nextTypeId.value) ?? null)
+const nextTypeName = computed(() => nextType.value?.name ?? (nextTypeId.value && nextTypeId.value === a.value.appointment_type_id ? (a.value.appointment_types?.name ?? '') : ''))
+const nextDurationMin = computed(() => {
+  const type = nextType.value
+  if (!type || type.id === a.value.appointment_type_id) return durationMin.value
+  return Math.max(5, effectiveDuration(type.duration_minutes, type.id, a.value.practitioner_id, props.panel?.overrides ?? []))
+})
+function chooseNextType(id: string) {
+  nextTypeTouched.value = true
+  nextTypeId.value = id
+}
 
 const planLabel = computed(() => (plan.value ? carePlanCadenceLabel(plan.value, t) : ''))
 const hasNext = computed(() => futures.value.length > 0)
@@ -265,7 +284,7 @@ onMounted(async () => {
       .limit(1),
     supabase
       .from('appointments')
-      .select('id, starts_at, ends_at, appointment_types(name), team_members(full_name)')
+      .select('id, starts_at, ends_at, appointment_types(name, color), team_members(full_name)')
       .eq('patient_id', a.value.patient_id)
       .eq('status', 'booked')
       .is('deleted_at', null)
@@ -275,6 +294,9 @@ onMounted(async () => {
     a.value.room_id ? supabase.from('calendar_resources').select('name').eq('id', a.value.room_id).maybeSingle() : Promise.resolve({ data: null, error: null }),
   ])
   carryType.value = !!typeId && !type.error && !ONE_OFF_STAGES.includes((type.data as { stage?: string } | null)?.stage ?? '')
+  // The next visit is of this one's type unless the desk picks another; a
+  // one-off (a first visit, a report) is not repeated, so it starts empty.
+  if (!nextTypeTouched.value) nextTypeId.value = carryType.value ? (typeId ?? '') : ''
   plan.value = ((plans.data ?? [])[0] as unknown as Plan | undefined) ?? null
   futures.value = (future.data ?? []) as typeof futures.value
   roomName.value = (room.data as { name?: string | null } | null)?.name ?? null
@@ -381,7 +403,7 @@ async function proposeSlots() {
     const busy = await readBusy(from, to)
     const first = findFreeSlots({
       from: proposed,
-      durationMin: durationMin.value,
+      durationMin: nextDurationMin.value,
       stepMin: props.stepMin,
       // Closed days give no window; open ones use the calendar's hours.
       windowsFor: (day: Date) => (props.isOpenDay(day) ? null : []),
@@ -391,11 +413,12 @@ async function proposeSlots() {
       dayStartHour: props.dayStartHour,
       dayEndHour: props.dayEndHour,
     })[0]
-    // Picked on the calendar: that one, whatever the plan proposes.
+    // Picked on the calendar: that one, whatever the plan proposes. Otherwise
+    // nothing is ticked -- the desk chooses the time (approved 3 Dec 2026: a
+    // ticked time was booked by a press meant only to charge). The plan's time
+    // is drawn dashed as the suggestion.
     const fromCalendar = props.initialPick && !props.readOnly ? new Date(props.initialPick.at) : null
-    // Already booked after today: nothing is ticked, so the button only
-    // charges. The times stay offered for a visit on top.
-    picked.value = fromCalendar ?? (first && !hasNext.value && !props.readOnly ? first : null)
+    picked.value = fromCalendar
     await showWeek(mondayOf(fromCalendar ?? first ?? proposed))
   } finally {
     slotsLoading.value = false
@@ -415,7 +438,7 @@ const week = computed<DaySlots[]>(() => {
   const monday = weekStart.value
   if (!monday) return []
   const now = Date.now()
-  const dur = durationMin.value
+  const dur = nextDurationMin.value
   const gap = Math.max(props.stepMin, dur)
   const startOfDay = props.dayStartHour * 60
   const endOfDay = props.dayEndHour * 60
@@ -524,7 +547,7 @@ const chargeOnlyOffered = computed(() => (willCharge.value || willRenew.value) &
 const busy = computed(() => working.value || marking.value || !!checkout.value?.busy || !!pending.value?.busy)
 
 async function bookNext(start: Date): Promise<boolean> {
-  const end = new Date(start.getTime() + durationMin.value * 60000)
+  const end = new Date(start.getTime() + nextDurationMin.value * 60000)
   // The room of the column it was clicked in, when it is the time picked on
   // the calendar; any other time keeps this visit's room.
   const fromCalendar = props.initialPick && new Date(props.initialPick.at).getTime() === start.getTime()
@@ -536,7 +559,7 @@ async function bookNext(start: Date): Promise<boolean> {
       patient_id: a.value.patient_id,
       room_id: fromCalendar ? props.initialPick!.roomId : a.value.room_id,
       practitioner_id: a.value.practitioner_id,
-      appointment_type_id: carryType.value ? a.value.appointment_type_id : null,
+      appointment_type_id: nextTypeId.value || null,
       starts_at: start.toISOString(),
       ends_at: end.toISOString(),
       status: 'booked',
@@ -602,18 +625,15 @@ function onKeydown(e: KeyboardEvent) {
   // A question, a menu or the cancel step first; then the window.
   if (deleteOpen.value) deleteOpen.value = false
   else if (moreOpen.value) moreOpen.value = false
+  else if (histOpen.value) histOpen.value = false
   else if (cancelling.value) cancelling.value = false
   else emit('close')
 }
 
-// -- The window's tabs: Salida, La cita (what the side panel was), Cobro --
-// Canvas G1-G3. The side panel is not opened from the calendar any more:
-// everything about a visit happens in this one window.
-type Tab = 'salida' | 'cita' | 'cobro'
-const ALL_TABS: Tab[] = ['salida', 'cita', 'cobro']
-const tabs = computed<Tab[]>(() => ALL_TABS.filter((k) => (k === 'cita' ? !!props.panel : !props.noBilling)))
-const tab = ref<Tab>(props.noBilling ? 'cita' : (props.initialTab ?? 'salida'))
-const tabLabel = (k: Tab) => (k === 'salida' ? t('Checkout', 'Salida') : k === 'cita' ? t('The visit', 'La cita') : t('Billing', 'Cobro'))
+// -- One view, no tabs ---------------------------------------------------
+// The detailed charge (split payment, changed price) opens inside the Cobro
+// column, in place of the quick one, with a way back.
+const billingOpen = ref(!props.noBilling && props.initialTab === 'cobro')
 // Cancelling replaces the whole window (CancelStep has its own header).
 const cancelling = ref(false)
 // As the panel: a booked visit, by someone who may change the calendar. Not
@@ -621,8 +641,11 @@ const cancelling = ref(false)
 const canCancel = computed(() => a.value.status === 'booked' && !props.readOnly && !charged.value)
 const canMove = canCancel
 
-// The "La cita" tab's panel, kept mounted so the footer's No-show, Delete and
-// Certificate act through it from any tab (its defineExpose).
+// The "La cita" column's panel: the footer's No-show, Delete and Certificate,
+// the history line and the "⋯" menu's undo actions act through it (its
+// defineExpose).
+interface TrackStepView { key: string; label: string; when: string; state: 'done' | 'current' | 'next' | 'waiting' }
+interface HistoryEventView { at: string; text: string; who?: string; flow?: boolean }
 const citaPanel = ref<{
   markNoShow: () => Promise<void>
   remove: () => Promise<boolean>
@@ -632,14 +655,61 @@ const citaPanel = ref<{
   arrived: boolean
   busy: boolean
   certificateBusy: boolean
+  history: HistoryEventView[]
+  trackSteps: TrackStepView[]
+  onTrack: boolean
+  stageTitle: string
+  unconfirmed: boolean
+  markConfirmed: () => void
+  canMarkDone: boolean
+  markDone: () => Promise<void>
+  undoable: { label: string } | null
+  undo: () => void
+  canUndoVisit: boolean
+  undoVisitLabel: string
+  askUndoVisit: () => void
+  error: string
 } | null>(null)
 const canNoShow = computed(() => !!citaPanel.value?.canAct && !citaPanel.value.arrived && !charged.value)
 const moreOpen = ref(false)
-const moreItems = computed(() => !!citaPanel.value && (citaPanel.value.arrived || citaPanel.value.canDelete))
-// No-show asks about the missed-appointment fee, which the panel draws: show it.
+const moreItems = computed(
+  () => !!citaPanel.value && (citaPanel.value.arrived || citaPanel.value.canDelete || citaPanel.value.canMarkDone || !!citaPanel.value.undoable || citaPanel.value.canUndoVisit),
+)
+// No-show asks about the missed-appointment fee, which the panel draws in
+// its column.
 async function noShow() {
-  tab.value = 'cita'
   await citaPanel.value?.markNoShow()
+}
+function menu(action: () => unknown) {
+  moreOpen.value = false
+  void action()
+}
+
+// -- The history line ----------------------------------------------------
+// What happened to the visit (booked, reminded, confirmed, moved), the last
+// few in order, then the track: where it stands and what is still to come.
+// The clinic's steps still to mark are dashed buttons in it.
+const histOpen = ref(false)
+const historyAll = computed(() => citaPanel.value?.history ?? [])
+const historyPast = computed(() =>
+  historyAll.value
+    .filter((e) => !e.flow)
+    .slice(0, 3)
+    .reverse(),
+)
+const track = computed(() => (citaPanel.value?.onTrack ? (citaPanel.value.trackSteps ?? []) : []))
+const MARKABLE = ['arrived', 'withp', 'checkout'] as const
+function markable(key: string): FlowStep | null {
+  return (MARKABLE as readonly string[]).includes(key) && canMark.value && !markedAt(key as FlowStep) ? (key as FlowStep) : null
+}
+// The current step in its stage's colour, as the calendar's pill draws it:
+// in session violet, to checkout amber, the rest green.
+function trackTone(key: string): 'success' | 'info' | 'warning' {
+  return key === 'withp' ? 'info' : key === 'checkout' ? 'warning' : 'success'
+}
+function when(at: string) {
+  const d = new Date(at)
+  return sameDay(d, new Date()) ? formatTime(d) : formatShortDate(d)
 }
 function certificate() {
   moreOpen.value = false
@@ -663,7 +733,7 @@ async function confirmDelete() {
     const ok = await citaPanel.value.remove()
     deleteOpen.value = false
     if (!ok) {
-      tab.value = 'cita'
+      error.value = citaPanel.value?.error || t('The appointment was not deleted.', 'No se ha eliminado la cita.')
       return
     }
     emit('close')
@@ -690,19 +760,19 @@ function onCancelled() {
 // The quick checkout read the receipt when it mounted: after the detailed
 // charge has changed it, it is drawn again from scratch.
 const checkoutKey = ref(0)
-// Paid in the detailed charge: back on the salida it reads "Cobrada", not
+// Paid in the detailed charge: back on the quick one it reads "Cobrada", not
 // "nothing to charge", and the buttons stop offering to charge it.
 function onBillingCompleted() {
   charged.value = true
   emit('changed')
 }
-watch(tab, (now, before) => {
-  if (before === 'cobro' && now === 'salida') checkoutKey.value++
+watch(billingOpen, (open) => {
+  if (!open) checkoutKey.value++
 })
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 md:items-center md:p-6" data-cy="checkout-dialog" @click.self="emit('close')">
+  <div class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 md:items-center md:p-6" data-cy="checkout-dialog" v-backdrop-close="() => emit('close')">
     <section
       role="dialog"
       aria-modal="true"
@@ -710,17 +780,16 @@ watch(tab, (now, before) => {
       class="flex max-h-[calc(100vh-24px)] w-full flex-col overflow-hidden rounded-t-[18px] bg-surface shadow-popover md:max-h-[calc(100vh-48px)] md:rounded-card"
       :class="cancelling ? 'md:max-w-[600px]' : 'h-[calc(100dvh-24px)] md:h-[min(760px,calc(100dvh-48px))] md:max-w-[1150px]'"
     >
-      <!-- One height for every tab: sized to its content, the window jumped
-      taller or shorter at each tab switch (and again as a tab finished
-      loading). The tabs scroll inside it instead. The cancel step keeps its
-      own, smaller size. -->
+      <!-- One fixed height: sized to its content, the window jumped taller or
+      shorter as each column finished loading. The columns scroll inside it
+      instead, if they must. The cancel step keeps its own, smaller size. -->
       <!-- Cancelling: its own header, back to the window or close. -->
       <CalendarCancelStep v-if="cancelling" :appointment="cancelAppointment" :room-name="roomName ?? ''" @back="cancelling = false" @close="emit('close')" @done="onCancelled" />
       <template v-else>
-      <header class="flex flex-wrap items-center gap-x-3.5 gap-y-2 border-b border-line px-5 py-4 md:px-6">
-        <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-tint text-[15px] font-semibold text-brand-text" aria-hidden="true">{{ initials }}</span>
+      <header class="flex flex-wrap items-center gap-x-3.5 gap-y-2 border-b border-line px-5 py-3.5 md:px-6">
+        <PatientsAvatar :first-name="a.patients?.first_name" :last-name="a.patients?.last_name" :photo-path="a.patients?.photo_storage_path" :size="44" />
         <div class="min-w-0 flex-1">
-          <h2 class="flex flex-wrap items-center gap-2 text-[19px] font-semibold tracking-[-0.014em] text-ink-900">
+          <h2 class="flex flex-wrap items-center gap-2 text-[18px] font-semibold tracking-[-0.012em] text-ink-900">
             <span class="truncate" data-cy="checkout-dialog-name">{{ patientName }}</span>
             <span v-if="owesCents > 0" class="rounded-pill border border-danger-border bg-danger-bg px-2 py-0.5 text-[12px] font-normal tracking-normal text-danger-text">{{ t(`Owes ${formatEur(owesCents)}`, `Debe ${formatEur(owesCents)}`) }}</span>
           </h2>
@@ -733,95 +802,193 @@ watch(tab, (now, before) => {
             </template>
           </p>
         </div>
-        <!-- The clinic's steps, each a press to mark: none is needed to charge. -->
-        <div v-if="steps.length" class="flex flex-wrap items-center gap-1.5 text-[12px] text-ink-muted" data-cy="checkout-dialog-steps">
-          <template v-for="st in steps" :key="st.key">
-            <UiPill v-if="st.at || !canMark" :data-cy="`checkout-step-${st.key}`">{{ st.label }} <span class="tabular-nums">{{ st.at ? formatTime(st.at) : '—' }}</span></UiPill>
-            <button
-              v-else
-              type="button"
-              class="inline-flex h-7 items-center gap-1 rounded-ctl border border-dashed border-line-control px-2.5 text-[12px] font-normal text-ink-700 hover:border-brand hover:bg-brand-tint hover:text-brand-text disabled:opacity-60 touch:h-11"
-              :disabled="busy"
-              :data-cy="`checkout-step-${st.key}`"
-              @click="markStep(st.key)"
-            >
-              + {{ st.label }}
-            </button>
-          </template>
-        </div>
-        <NuxtLink :to="`/patients/${a.patient_id}`" class="inline-flex h-8 shrink-0 items-center rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-normal text-ink-700 hover:border-line-controlHover" data-cy="checkout-dialog-chart">
+        <NuxtLink :to="`/patients/${a.patient_id}`" class="inline-flex h-8 shrink-0 items-center rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-normal text-ink-700 hover:border-line-controlHover touch:h-11" data-cy="checkout-dialog-chart">
           {{ t('Chart', 'Ficha') }}
         </NuxtLink>
-        <button type="button" class="flex h-9 w-9 items-center justify-center rounded-ctl text-ink-500 hover:bg-surface-subtle" :aria-label="t('Close', 'Cerrar')" data-cy="checkout-dialog-close" @click="emit('close')">
+        <button type="button" class="flex h-9 w-9 items-center justify-center rounded-ctl text-ink-500 hover:bg-surface-subtle touch:h-11 touch:w-11" :aria-label="t('Close', 'Cerrar')" data-cy="checkout-dialog-close" @click="emit('close')">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
         </button>
       </header>
 
-      <div v-if="tabs.length > 1" role="tablist" :aria-label="t('The visit', 'La cita')" class="flex shrink-0 gap-5 border-b border-line px-5 md:px-6">
-        <button
-          v-for="k in tabs"
-          :key="k"
-          type="button"
-          role="tab"
-          :aria-selected="tab === k"
-          class="-mb-px flex h-11 items-center gap-1.5 border-b-2 px-1 text-[13.5px] font-normal"
-          :class="tab === k ? 'border-brand text-ink-900' : 'border-transparent text-ink-muted hover:text-ink-700'"
-          :data-cy="`checkout-dialog-tab-${k}`"
-          @click="tab = k"
-        >
-          {{ tabLabel(k) }}
+      <!-- The history line: what happened, where it stands, what is to come. -->
+      <div class="relative flex min-h-[46px] shrink-0 items-center gap-2 border-b border-line bg-surface-subtle px-5 py-1.5 md:px-6" data-cy="checkout-dialog-history-line">
+        <span class="hidden shrink-0 text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint sm:inline">{{ t('History', 'Historial') }}</span>
+        <ol class="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto whitespace-nowrap py-0.5" :aria-label="t('Where the visit stands', 'En qué punto está la cita')" data-cy="stage-track">
+          <template v-for="e in historyPast" :key="`h-${e.at}-${e.text}`">
+            <li class="flex items-center gap-1.5 text-[12px] text-ink-muted">
+              <span class="h-[7px] w-[7px] shrink-0 rounded-full bg-ink-faint3" aria-hidden="true" />{{ e.text }} <span class="tabular-nums text-[11.5px]">{{ when(e.at) }}</span>
+            </li>
+            <li class="h-px w-3 shrink-0 bg-line-controlHover" aria-hidden="true" />
+          </template>
+          <template v-if="panel">
+            <template v-for="(s, i) in track" :key="s.key">
+              <li
+                class="flex items-center gap-1.5 text-[12px]"
+                :data-state="s.state"
+                :aria-current="s.state === 'current' ? 'step' : undefined"
+                :data-cy="(MARKABLE as readonly string[]).includes(s.key) ? `checkout-step-${s.key}` : undefined"
+              >
+                <button
+                  v-if="s.state === 'next' && markable(s.key)"
+                  type="button"
+                  class="inline-flex h-7 items-center gap-1 rounded-ctl border border-dashed border-line-control bg-surface px-2.5 text-[12px] text-ink-700 hover:border-brand hover:bg-brand-tint hover:text-brand-text disabled:opacity-60 touch:h-11"
+                  :disabled="busy"
+                  @click="markStep(markable(s.key)!)"
+                >
+                  + {{ s.label }}
+                </button>
+                <span
+                  v-else
+                  class="inline-flex items-center gap-1.5"
+                  :class="{
+                    'rounded-pill border border-success-border bg-success-bg py-[3px] pl-[7px] pr-[9px] font-semibold text-success-text': s.state === 'current' && trackTone(s.key) === 'success',
+                    'rounded-pill border border-info-border bg-info-bg py-[3px] pl-[7px] pr-[9px] font-semibold text-info-text': s.state === 'current' && trackTone(s.key) === 'info',
+                    'rounded-pill border border-warning-border bg-warning-bg py-[3px] pl-[7px] pr-[9px] font-semibold text-warning-text': s.state === 'waiting' || (s.state === 'current' && trackTone(s.key) === 'warning'),
+                    'text-ink-700': s.state === 'done',
+                    'text-ink-faint': s.state === 'next',
+                  }"
+                >
+                  <span
+                    class="h-[7px] w-[7px] shrink-0 rounded-full"
+                    :class="{
+                      'bg-success-accent': s.state === 'done' || (s.state === 'current' && trackTone(s.key) === 'success'),
+                      'bg-info-accent': s.state === 'current' && trackTone(s.key) === 'info',
+                      'bg-warning-accent': s.state === 'waiting' || (s.state === 'current' && trackTone(s.key) === 'warning'),
+                      'bg-surface ring-[1.5px] ring-inset ring-ink-faint3': s.state === 'next',
+                    }"
+                    aria-hidden="true"
+                  />
+                  {{ s.label }}
+                  <span v-if="s.when" class="tabular-nums text-[11.5px] font-normal text-ink-muted">{{ s.when }}</span>
+                </span>
+              </li>
+              <li v-if="i < track.length - 1" class="h-px w-3 shrink-0 bg-line-controlHover" aria-hidden="true" />
+            </template>
+            <li v-if="citaPanel && !citaPanel.onTrack" class="text-[12px] font-semibold text-ink-700">{{ citaPanel.stageTitle }}</li>
+          </template>
+          <!-- Without the panel: the clinic's steps alone, as before. -->
+          <template v-else>
+            <li v-for="st in steps" :key="st.key" :data-cy="`checkout-step-${st.key}`">
+              <UiPill v-if="st.at || !canMark">{{ st.label }} <span class="tabular-nums">{{ st.at ? formatTime(st.at) : '—' }}</span></UiPill>
+              <button v-else type="button" class="inline-flex h-7 items-center gap-1 rounded-ctl border border-dashed border-line-control bg-surface px-2.5 text-[12px] text-ink-700 hover:border-brand hover:bg-brand-tint hover:text-brand-text disabled:opacity-60 touch:h-11" :disabled="busy" @click="markStep(st.key)">+ {{ st.label }}</button>
+            </li>
+          </template>
+        </ol>
+        <button v-if="citaPanel?.unconfirmed" type="button" :disabled="citaPanel.busy" class="h-7 shrink-0 rounded-ctl border border-line-control bg-surface px-2.5 text-[12px] text-ink-700 hover:bg-surface-subtle disabled:opacity-60 touch:h-11" data-cy="mark-confirmed" @click="citaPanel.markConfirmed()">
+          {{ t('Mark as confirmed', 'Marcar como confirmada') }}
         </button>
-      </div>
-
-      <!-- Cobro: the receipt line by line, split payments, prices. -->
-      <div v-if="tab === 'cobro'" class="min-h-0 flex-1 overflow-y-auto px-5 py-4 md:px-6" data-cy="checkout-dialog-billing">
-        <div class="mx-auto max-w-[640px]">
-          <CalendarAppointmentBillingTab
-            :appointment-id="a.id"
-            :patient-id="a.patient_id"
-            :appointment-type-name="a.appointment_types?.name ?? undefined"
-            :appointment-type-price-cents="a.appointment_types?.default_price_cents ?? undefined"
-            :status="a.status"
-            @completed="onBillingCompleted"
-          />
+        <button
+          v-if="historyAll.length"
+          type="button"
+          class="h-7 shrink-0 rounded-ctl px-2 text-[12.5px] text-brand-text hover:bg-brand-tint touch:h-11"
+          :class="histOpen ? 'bg-brand-tint' : ''"
+          :aria-expanded="histOpen"
+          data-cy="checkout-dialog-history-all"
+          @click="histOpen = !histOpen"
+        >
+          {{ t('See all', 'Ver todo') }} · <span class="tabular-nums">{{ historyAll.length }}</span>
+        </button>
+        <div v-if="histOpen" class="absolute right-4 top-full z-20 mt-1.5 flex max-h-[360px] w-[min(400px,calc(100vw-40px))] flex-col gap-1 overflow-y-auto rounded-card border border-line bg-surface p-3 shadow-popover md:right-6" role="dialog" :aria-label="t('History of the appointment', 'Historial de la cita')" data-cy="checkout-dialog-history">
+          <span class="mb-1 text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('History of the appointment · who and when', 'Historial de la cita · quién y cuándo') }}</span>
+          <ol class="flex flex-col">
+            <li v-for="(e, i) in historyAll" :key="i" class="grid grid-cols-[96px_minmax(0,1fr)] gap-2.5 border-b border-line-divider py-1.5 text-[12.5px] last:border-b-0">
+              <span class="tabular-nums text-[11.5px] text-ink-muted">{{ formatShortDate(e.at) }} {{ formatTime(e.at) }}</span>
+              <span class="min-w-0 text-ink-700">{{ e.text }}<span v-if="e.who" class="text-ink-muted"> · {{ e.who }}</span></span>
+            </li>
+          </ol>
         </div>
       </div>
 
-      <!-- Kept mounted while another tab is open: the slot picked and the way
-           of paying chosen are still there on the way back. -->
-      <div v-show="tab === 'salida'" class="grid min-h-0 flex-1 overflow-y-auto md:grid-cols-3 md:divide-x md:divide-line">
-        <!-- 1 · Cobro -->
-        <div class="flex min-w-0 flex-col gap-3 p-5">
-          <h3 class="flex items-center gap-2.5 text-[14px] font-semibold text-ink-900">
-            <span class="flex h-5 w-5 items-center justify-center rounded-full bg-ink-900 text-[11px] font-semibold text-surface" aria-hidden="true">1</span>{{ t('Payment', 'Cobro') }}
-          </h3>
-          <CalendarVisitCheckout
-            ref="checkout"
-            :key="checkoutKey"
-            external
+      <!-- The three columns: the visit, its charge, the next one. Each scrolls on its own if it must. -->
+      <div class="grid min-h-0 flex-1 overflow-y-auto md:overflow-hidden md:divide-x md:divide-line" :class="noBilling ? 'md:grid-cols-2' : 'md:grid-cols-3'">
+        <!-- La cita -->
+        <section class="flex min-w-0 flex-col gap-3 p-5 md:overflow-y-auto" :aria-label="t('The visit', 'La cita')" data-cy="checkout-dialog-cita">
+          <h3 class="text-[14px] font-semibold tracking-[-0.012em] text-ink-900">{{ t('The visit', 'La cita') }}</h3>
+          <CalendarAppointmentPanel
+            v-if="panel"
+            ref="citaPanel"
+            embedded
+            column
+            :appointment="panel.appointment"
+            :view="panel.view"
+            :payment="panel.payment"
+            :price-cents="panel.priceCents"
+            :rooms="panel.rooms"
+            :appointment-types="panel.appointmentTypes"
+            :team-members="panel.teamMembers"
+            :overrides="panel.overrides"
+            :activity="panel.activity"
+            @close="emit('close')"
+            @changed="emit('changed')"
+            @reschedule="emit('reschedule', a.id)"
+          />
+          <CalendarCheckoutPending
+            :parts="['forms']"
             :appointment-id="a.id"
             :patient-id="a.patient_id"
-            :appointment-type-name="a.appointment_types?.name ?? undefined"
-            :appointment-type-price-cents="a.appointment_types?.default_price_cents ?? undefined"
-            :status="a.status"
-            :checked-in-at="a.checked_in_at"
-            :starts-at="a.starts_at"
-            @offered="(v: boolean) => (checkoutOffered = v)"
-            @completed="emit('changed')"
-            @details="tab = 'cobro'"
+            :first-name="a.patients?.first_name ?? null"
+            :sticky-note="null"
+            :visit-to-charge="false"
+            :read-only="readOnly"
           />
-          <p v-if="!checkoutOffered && !checkout?.paidAhead && !checkout?.finishable" class="rounded-ctl border border-line bg-surface-subtle px-3.5 py-3 text-[13px] text-ink-700" data-cy="checkout-dialog-nothing-to-charge">
-            {{ charged ? t('Charged.', 'Cobrada.') : t('Nothing to charge on this visit.', 'No hay nada que cobrar en esta visita.') }}
-            <button type="button" class="ml-1 font-normal text-brand-text hover:underline" data-cy="checkout-dialog-open-billing" @click="tab = 'cobro'">{{ t('Open billing', 'Abrir el cobro') }}</button>
-          </p>
-        </div>
+        </section>
 
-        <!-- 2 · Próxima cita -->
-        <div class="flex min-w-0 flex-col gap-3 border-t border-line p-5 md:border-t-0">
-          <h3 class="flex items-center gap-2.5 text-[14px] font-semibold text-ink-900">
-            <span class="flex h-5 w-5 items-center justify-center rounded-full bg-ink-900 text-[11px] font-semibold text-surface" aria-hidden="true">2</span>{{ t('Next visit', 'Próxima cita') }}
-          </h3>
-          <div v-if="plan" class="flex flex-col gap-2 rounded-ctl bg-surface-subtle px-3.5 py-3" data-cy="checkout-dialog-plan">
+        <!-- Cobro: the same whenever it happens -->
+        <section v-if="!noBilling" class="flex min-w-0 flex-col gap-3 border-t border-line p-5 md:overflow-y-auto md:border-t-0" :aria-label="t('Payment', 'Cobro')" data-cy="checkout-dialog-cobro">
+          <div class="flex items-center gap-2">
+            <h3 class="flex-1 text-[14px] font-semibold tracking-[-0.012em] text-ink-900">{{ t('Payment', 'Cobro') }}</h3>
+            <button v-if="billingOpen" type="button" class="h-8 rounded-ctl px-2 text-[12.5px] text-brand-text hover:bg-brand-tint touch:h-11" data-cy="checkout-dialog-billing-back" @click="billingOpen = false">
+              {{ t('Back to the quick charge', 'Volver al cobro rápido') }}
+            </button>
+          </div>
+          <div v-if="billingOpen" data-cy="checkout-dialog-billing">
+            <CalendarAppointmentBillingTab
+              :appointment-id="a.id"
+              :patient-id="a.patient_id"
+              :appointment-type-name="a.appointment_types?.name ?? undefined"
+              :appointment-type-price-cents="a.appointment_types?.default_price_cents ?? undefined"
+              :status="a.status"
+              @completed="onBillingCompleted"
+            />
+          </div>
+          <!-- Kept mounted while the detailed charge is open: the way of paying chosen is still there on the way back. -->
+          <div v-show="!billingOpen" class="flex flex-col gap-3">
+            <CalendarVisitCheckout
+              ref="checkout"
+              :key="checkoutKey"
+              external
+              :appointment-id="a.id"
+              :patient-id="a.patient_id"
+              :appointment-type-name="a.appointment_types?.name ?? undefined"
+              :appointment-type-price-cents="a.appointment_types?.default_price_cents ?? undefined"
+              :status="a.status"
+              :checked-in-at="a.checked_in_at"
+              :starts-at="a.starts_at"
+              @offered="(v: boolean) => (checkoutOffered = v)"
+              @completed="emit('changed')"
+              @details="billingOpen = true"
+            />
+            <p v-if="!checkoutOffered && !checkout?.paidAhead && !checkout?.finishable" class="rounded-ctl border border-line bg-surface-subtle px-3.5 py-3 text-[13px] text-ink-700" data-cy="checkout-dialog-nothing-to-charge">
+              {{ charged ? t('Charged.', 'Cobrada.') : t('Nothing to charge on this visit.', 'No hay nada que cobrar en esta visita.') }}
+              <button type="button" class="ml-1 font-normal text-brand-text hover:underline" data-cy="checkout-dialog-open-billing" @click="billingOpen = true">{{ t('Open billing', 'Abrir el cobro') }}</button>
+            </p>
+            <CalendarCheckoutPending
+              ref="pending"
+              :parts="['bono']"
+              :appointment-id="a.id"
+              :patient-id="a.patient_id"
+              :first-name="a.patients?.first_name ?? null"
+              :sticky-note="null"
+              :visit-to-charge="checkoutOffered && !charged"
+              :read-only="readOnly"
+            />
+          </div>
+        </section>
+
+        <!-- Próxima cita -->
+        <section class="flex min-w-0 flex-col gap-2.5 border-t border-line bg-surface-subtle/40 p-5 md:overflow-y-auto md:border-t-0" :aria-label="t('Next visit', 'Próxima cita')" data-cy="checkout-dialog-next">
+          <h3 class="text-[14px] font-semibold tracking-[-0.012em] text-ink-900">{{ t('Next visit', 'Próxima cita') }}</h3>
+          <div v-if="plan" class="flex flex-col gap-1.5 rounded-ctl bg-surface-subtle px-3 py-2.5" data-cy="checkout-dialog-plan">
             <div class="flex items-center gap-2">
               <span class="min-w-0 flex-1 truncate text-[13px] font-normal text-ink-900">{{ plan.name }} · {{ planLabel }}</span>
               <span v-if="visitNumber && plan.total_visits" class="shrink-0 tabular-nums text-[12px] text-ink-muted">{{ visitNumber }}/{{ plan.total_visits }}</span>
@@ -837,16 +1004,24 @@ watch(tab, (now, before) => {
           </div>
           <p v-else class="text-[12.5px] text-ink-muted">{{ t('No care plan: a week on.', 'Sin plan: una semana después.') }}</p>
 
+          <label v-if="!readOnly && !booked && nextTypes.length" class="grid grid-cols-[44px_minmax(0,1fr)] items-center gap-2 text-[12px] text-ink-muted">
+            {{ t('Type', 'Tipo') }}
+            <select :value="nextTypeId" class="h-8 w-full rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] text-ink-900 touch:h-11" data-cy="checkout-next-type" @change="chooseNextType(($event.target as HTMLSelectElement).value)">
+              <option value="">{{ t('No type', 'Sin tipo') }}</option>
+              <option v-for="ty in nextTypes" :key="ty.id" :value="ty.id">{{ ty.name }}</option>
+            </select>
+          </label>
+
           <div v-if="slotsLoading" class="grid grid-cols-5 gap-1.5" aria-busy="true">
             <UiSkeleton v-for="i in 15" :key="i" class="h-[30px] rounded-ctlSm" />
           </div>
           <template v-else-if="weekStart">
             <div class="flex items-center gap-1">
               <span class="min-w-0 flex-1 truncate text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted" data-cy="checkout-week-label">{{ weekLabel }}</span>
-              <button type="button" class="flex h-8 w-8 items-center justify-center rounded-ctlSm text-ink-500 hover:bg-surface-subtle disabled:opacity-40" :disabled="!canGoBack" :aria-label="t('Previous week', 'Semana anterior')" data-cy="checkout-week-prev" @click="moveWeek(-1)">
+              <button type="button" class="flex h-8 w-8 items-center justify-center rounded-ctlSm text-ink-500 hover:bg-surface-subtle disabled:opacity-40 touch:h-11 touch:w-11" :disabled="!canGoBack" :aria-label="t('Previous week', 'Semana anterior')" data-cy="checkout-week-prev" @click="moveWeek(-1)">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
               </button>
-              <button type="button" class="flex h-8 w-8 items-center justify-center rounded-ctlSm text-ink-500 hover:bg-surface-subtle" :aria-label="t('Next week', 'Semana siguiente')" data-cy="checkout-week-next" @click="moveWeek(1)">
+              <button type="button" class="flex h-8 w-8 items-center justify-center rounded-ctlSm text-ink-500 hover:bg-surface-subtle touch:h-11 touch:w-11" :aria-label="t('Next week', 'Semana siguiente')" data-cy="checkout-week-next" @click="moveWeek(1)">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
               </button>
             </div>
@@ -878,6 +1053,9 @@ watch(tab, (now, before) => {
             </div>
             <p v-else class="text-[13px] text-ink-muted" data-cy="checkout-week-empty">{{ t('No free time this week for this practitioner.', 'No hay huecos libres esta semana para este profesional.') }}</p>
           </template>
+          <p v-if="!readOnly && !booked && !picked" class="text-[12px] text-ink-muted" data-cy="checkout-pick-hint">
+            {{ hasNext ? t('They already have a visit booked; tick a time to book another.', 'Ya tiene próxima cita; marca una hora para reservar otra.') : t('No time ticked: tick one to book it.', 'Ninguna hora marcada: marca una para reservarla.') }}
+          </p>
           <button
             v-if="!readOnly && !booked"
             type="button"
@@ -888,22 +1066,17 @@ watch(tab, (now, before) => {
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>
             {{ t('Pick on the calendar', 'Elegir en el calendario') }}
           </button>
-          <p v-if="hasNext && !booked && !picked" class="text-[12.5px] text-ink-muted">{{ t('They already have a visit booked; tick a time to book another.', 'Ya tiene próxima cita; marca una hora para reservar otra.') }}</p>
-          <label v-if="!readOnly && !booked" class="mt-auto flex items-center gap-3 pt-1 text-[12.5px] text-ink-muted">
+          <label v-if="!readOnly && !booked" class="flex items-center gap-3 text-[12.5px] text-ink-muted">
             <span class="flex-1">{{ t('Send WhatsApp confirmation', 'Enviar confirmación por WhatsApp') }}</span>
             <SettingsToggle v-model="sendConfirmation" :aria-label="t('Send WhatsApp confirmation', 'Enviar confirmación por WhatsApp')" data-cy="checkout-send-confirmation" />
           </label>
           <p v-if="booked" class="rounded-ctl border border-success-border bg-success-bg px-3 py-2 text-[13px] font-semibold text-success-text" data-cy="checkout-dialog-booked">{{ t(`Booked ${slotDay(booked)} · ${formatTime(booked)}`, `Reservada ${slotDay(booked)} · ${formatTime(booked)}`) }}</p>
-        </div>
 
-        <!-- 3 · Sus citas y lo pendiente -->
-        <div class="flex min-w-0 flex-col gap-3 border-t border-line bg-surface-subtle/40 p-5 md:border-t-0">
-          <h3 class="flex items-center gap-2.5 text-[14px] font-semibold text-ink-900">
-            <span class="flex h-5 w-5 items-center justify-center rounded-full bg-ink-900 text-[11px] font-semibold text-surface" aria-hidden="true">3</span>{{ t('Their visits and what is pending', 'Sus citas y lo pendiente') }}
-          </h3>
-          <h4 class="text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted">{{ t('Upcoming', 'Próximas') }}</h4>
+          <h4 class="mt-1 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Their upcoming visits', 'Sus próximas citas') }}</h4>
           <ul v-if="futures.length || (picked && !booked)" class="flex flex-col gap-1.5" data-cy="checkout-dialog-futures">
-            <li v-for="f in futures" :key="f.id" class="flex items-center gap-2 rounded-ctl border border-line bg-surface px-2.5 py-1.5">
+            <!-- Each in its type's colour, as the patient record's Citas tab marks them. -->
+            <li v-for="f in futures" :key="f.id" class="relative flex items-center gap-2 rounded-ctl border border-line bg-surface py-1.5 pl-4 pr-2.5" data-cy="checkout-dialog-future">
+              <UiAppointmentTypeBar :color="f.appointment_types?.color" />
               <div class="min-w-0 flex-1">
                 <p class="text-[13px] font-normal text-ink-900"><span class="capitalize">{{ slotDay(new Date(f.starts_at)) }}</span> · <span class="tabular-nums">{{ formatTime(f.starts_at) }}</span></p>
                 <p class="truncate text-[12px] text-ink-muted">{{ f.appointment_types?.name ?? t('Appointment', 'Cita') }}<template v-if="f.team_members?.full_name"> · {{ f.team_members.full_name }}</template></p>
@@ -911,59 +1084,36 @@ watch(tab, (now, before) => {
               <UiBtn v-if="!readOnly" size="sm" :data-cy="`checkout-dialog-move-${f.id}`" @click="emit('reschedule', f.id)">{{ t('Move', 'Mover') }}</UiBtn>
             </li>
             <!-- What the button is about to book, where it will sit. -->
-            <li v-if="picked && !booked" class="flex items-center gap-2 rounded-ctl border border-dashed border-brand-tintDeepBorder bg-brand-tint px-2.5 py-1.5" data-cy="checkout-dialog-new">
+            <li v-if="picked && !booked" class="relative flex items-center gap-2 rounded-ctl border border-dashed border-brand-tintDeepBorder bg-brand-tint py-1.5 pl-4 pr-2.5" data-cy="checkout-dialog-new">
+              <UiAppointmentTypeBar :color="nextType?.color" />
               <p class="min-w-0 flex-1 text-[13px] font-normal text-brand-text"><span class="capitalize">{{ slotDay(picked) }}</span> · <span class="tabular-nums">{{ formatTime(picked) }}</span></p>
-              <span class="truncate text-[12px] text-ink-muted">{{ carryType ? a.appointment_types?.name : '' }}</span>
+              <span class="truncate text-[12px] text-ink-muted">{{ nextTypeName }}</span>
               <UiPill tone="brand">{{ t('new', 'nueva') }}</UiPill>
             </li>
           </ul>
-          <p v-else class="text-[13px] text-ink-muted">{{ t('Nothing booked after today.', 'No tiene nada reservado después de hoy.') }}</p>
-
-          <CalendarCheckoutPending
-            ref="pending"
-            class="mt-1"
-            :appointment-id="a.id"
-            :patient-id="a.patient_id"
-            :first-name="a.patients?.first_name ?? null"
-            :sticky-note="a.patients?.sticky_note ?? null"
-            :visit-to-charge="checkoutOffered && !charged"
-            :read-only="readOnly"
-          />
-        </div>
+          <p v-else class="text-[12.5px] text-ink-muted">{{ t('Nothing booked after today.', 'No tiene nada reservado después de hoy.') }}</p>
+        </section>
       </div>
 
-      <!-- La cita: what the side panel was -- the visit's facts and their
-           edit, where it stands, flags, notes, messages, history. -->
-      <div v-if="panel" v-show="tab === 'cita'" class="flex min-h-0 flex-1 flex-col" data-cy="checkout-dialog-cita">
-        <CalendarAppointmentPanel
-          ref="citaPanel"
-          embedded
-          :appointment="panel.appointment"
-          :view="panel.view"
-          :payment="panel.payment"
-          :price-cents="panel.priceCents"
-          :rooms="panel.rooms"
-          :appointment-types="panel.appointmentTypes"
-          :team-members="panel.teamMembers"
-          :overrides="panel.overrides"
-          :activity="panel.activity"
-          @close="emit('close')"
-          @changed="emit('changed')"
-          @reschedule="emit('reschedule', a.id)"
-          @book-next="tab = 'salida'"
-        />
-      </div>
-
-      <!-- The visit's actions, the same on every tab. -->
+      <!-- The visit's actions, and the one button. -->
       <footer class="flex flex-wrap items-center gap-2 border-t border-line bg-surface-subtle/40 px-5 py-3 md:px-6">
-        <button v-if="canCancel" type="button" class="h-10 rounded-ctl border border-line-control px-3 text-[13px] font-normal text-ink-700 hover:bg-surface-subtle" data-cy="checkout-dialog-cancel" @click="cancelling = true">{{ t('Cancel appointment…', 'Cancelar cita…') }}</button>
-        <button v-if="canNoShow" type="button" :disabled="citaPanel?.busy" class="h-10 rounded-ctl border border-line-control px-3 text-[13px] font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-50" data-cy="checkout-dialog-no-show" @click="noShow">{{ t('No-show', 'No vino') }}</button>
-        <button v-if="canMove" type="button" class="h-10 rounded-ctl border border-line-control px-3 text-[13px] font-normal text-ink-700 hover:bg-surface-subtle" data-cy="checkout-dialog-move" @click="emit('reschedule', a.id)">{{ t('Move…', 'Mover…') }}</button>
+        <button v-if="canCancel" type="button" class="h-10 rounded-ctl border border-line-control px-3 text-[13px] font-normal text-ink-700 hover:bg-surface-subtle touch:h-11" data-cy="checkout-dialog-cancel" @click="cancelling = true">{{ t('Cancel appointment…', 'Cancelar cita…') }}</button>
+        <button v-if="canNoShow" type="button" :disabled="citaPanel?.busy" class="h-10 rounded-ctl border border-line-control px-3 text-[13px] font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-50 touch:h-11" data-cy="checkout-dialog-no-show" @click="noShow">{{ t('No-show', 'No vino') }}</button>
+        <button v-if="canMove" type="button" class="h-10 rounded-ctl border border-line-control px-3 text-[13px] font-normal text-ink-700 hover:bg-surface-subtle touch:h-11" data-cy="checkout-dialog-move" @click="emit('reschedule', a.id)">{{ t('Move…', 'Mover…') }}</button>
         <div v-if="moreItems" class="relative">
-          <button type="button" class="flex h-10 w-10 items-center justify-center rounded-ctl text-ink-600 hover:bg-surface-subtle" :aria-label="t('More actions', 'Más acciones')" :aria-expanded="moreOpen" data-cy="checkout-dialog-more" @click="moreOpen = !moreOpen">
+          <button type="button" class="flex h-10 w-10 items-center justify-center rounded-ctl text-ink-600 hover:bg-surface-subtle touch:h-11 touch:w-11" :aria-label="t('More actions', 'Más acciones')" :aria-expanded="moreOpen" data-cy="checkout-dialog-more" @click="moreOpen = !moreOpen">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
           </button>
-          <div v-if="moreOpen" class="absolute bottom-full left-0 z-10 mb-1.5 flex min-w-[220px] flex-col rounded-ctl border border-line bg-surface p-1 shadow-popover" role="menu">
+          <div v-if="moreOpen" class="absolute bottom-full left-0 z-10 mb-1.5 flex min-w-[240px] flex-col rounded-ctl border border-line bg-surface p-1 shadow-popover" role="menu">
+            <button v-if="citaPanel?.canMarkDone" type="button" role="menuitem" :disabled="citaPanel.busy" class="flex h-10 items-center rounded-ctlSm px-3 text-left text-[13px] font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-50" data-cy="mark-done" @click="menu(citaPanel.markDone)">
+              {{ t('Done, nothing to charge', 'Hecha, sin cobro') }}
+            </button>
+            <button v-if="citaPanel?.undoable" type="button" role="menuitem" :disabled="citaPanel.busy" class="flex h-10 items-center rounded-ctlSm px-3 text-left text-[13px] font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-50" data-cy="undo-stage" @click="menu(citaPanel.undo)">
+              {{ citaPanel.undoable.label }}
+            </button>
+            <button v-if="citaPanel?.canUndoVisit" type="button" role="menuitem" :disabled="citaPanel.busy" class="flex h-10 items-center rounded-ctlSm px-3 text-left text-[13px] font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-50" data-cy="undo-visit" @click="menu(citaPanel.askUndoVisit)">
+              {{ citaPanel.undoVisitLabel }}
+            </button>
             <button v-if="citaPanel?.arrived" type="button" role="menuitem" :disabled="citaPanel?.certificateBusy" class="flex h-10 items-center rounded-ctlSm px-3 text-left text-[13px] font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-50" data-cy="checkout-dialog-certificate" @click="certificate">
               {{ citaPanel?.certificateBusy ? t('Preparing…', 'Preparando…') : t('Certificate of attendance', 'Justificante de asistencia') }}
             </button>
@@ -974,7 +1124,8 @@ watch(tab, (now, before) => {
         </div>
         <p v-if="error" role="alert" class="min-w-0 flex-1 text-[13px] text-danger-text" data-cy="checkout-dialog-error">{{ error }}</p>
         <span v-else class="flex-1" />
-        <template v-if="tab !== 'salida'" />
+        <!-- While the detailed charge is open, its own button charges. -->
+        <template v-if="billingOpen" />
         <template v-else-if="leadsWithCheckin">
           <!-- The clinic checks patients in and this one has not been: that
                leads, and the charge waits beside it for when they come out

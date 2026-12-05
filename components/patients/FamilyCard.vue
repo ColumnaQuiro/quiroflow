@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { FAMILY_RELATIONS, inverseRelation, relationLabel, type FamilyRelation } from '~/utils/familyRelations'
 import { patientAge } from '~/utils/patientAge'
-import { normalizeSearchTerm } from '~/utils/searchText'
+import { searchNameFilter } from '~/utils/searchText'
 
 // "Familia" on a patient's record: the people in their family who are
 // patients too, each a link to their own record -- the mother who brings the
@@ -108,7 +108,7 @@ watch(search, (value) => {
     const { data } = await supabase
       .from('patients')
       .select('id, first_name, last_name, gender, date_of_birth, is_minor')
-      .ilike('search_name', `%${normalizeSearchTerm(value.trim())}%`)
+      .or(searchNameFilter(value.trim()))
       .limit(10)
     results.value = ((data as Person[] | null) ?? []).filter((p) => !taken.has(p.id)).slice(0, 8)
   }, 250)

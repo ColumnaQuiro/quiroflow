@@ -1,4 +1,4 @@
-import { dateInputValue } from '../../support/calendar'
+import { dateInputValue, waitForPractitioner } from '../../support/calendar'
 
 // "Reservar las visitas que faltan" on a patient's care plan opens the
 // calendar's new appointment already following the plan, and a series booked
@@ -34,7 +34,7 @@ describe("Booking a care plan's visits", () => {
         cy.location('search').should('include', `patient=${patient.id}`).and('include', 'repeat=plan')
         cy.get('[data-cy=booking-for]').should('contain.text', 'Nerea Font')
 
-        cy.get('[data-testid="practitioner-tabs"]').contains('button', 'Test Owner').should('be.visible')
+        waitForPractitioner('Test Owner')
         cy.clickUntil('[data-cy=new-appointment]', '[data-cy=create-sheet]')
         const first = nextWeekday(1, 10)
         cy.get('[data-cy=create-sheet]').within(() => {

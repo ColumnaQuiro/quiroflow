@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Tables } from '~/types/database.types'
-import { sanitizeSearchToken } from '~/utils/searchText'
+import { searchNameWords } from '~/utils/searchText'
 import { fetchAllRows, fetchByIds } from '~/composables/useFetchAllRows'
 import { formatEur } from '~/utils/billing'
 import type { CareStop } from '~/composables/useCareStopReasons'
@@ -111,8 +111,10 @@ const RECALL_COLUMNS =
 function scopeToClinic<Q extends { or: (f: string) => Q }>(query: Q): Q {
   return store.currentClinicId && store.clinics.length > 1 ? query.or(`clinic_id.eq.${store.currentClinicId},clinic_id.is.null`) : query
 }
+// Accent-folded words, matched against the views' search_name: first name,
+// surnames and preferred name, as every patient search matches them.
 function searchTokens() {
-  return search.value.trim().split(/\s+/).map(sanitizeSearchToken).filter(Boolean)
+  return searchNameWords(search.value)
 }
 
 function buildQueueQuery() {
@@ -121,7 +123,7 @@ function buildQueueQuery() {
       ? supabase.from('recall_candidates').select(`${RECALL_COLUMNS}, balance_cents`)
       : supabase.from('recall_candidates').select(RECALL_COLUMNS)
   ) as any
-  for (const token of searchTokens()) query = query.or(`first_name.ilike.%${token}%,last_name.ilike.%${token}%`)
+  for (const token of searchTokens()) query = query.ilike('search_name', `%${token}%`)
   query = scopeToClinic(query)
   if (practitionerFilter.value) query = query.eq('default_practitioner_id', practitionerFilter.value)
   const assignee = assigneeFilter.value === 'mine' ? (store.teamMember?.id ?? null) : assigneeFilter.value
@@ -139,7 +141,7 @@ function buildParkedQuery(kind: 'snoozed' | 'dismissed') {
     .from('recall_parked')
     .select('patient_id, account_id, clinic_id, first_name, last_name, default_practitioner_id, last_appointment_at, days_since_last_appointment, recall_snoozed_until, recall_dismissed_at, parked_as')
     .eq('parked_as', kind) as any
-  for (const token of searchTokens()) query = query.or(`first_name.ilike.%${token}%,last_name.ilike.%${token}%`)
+  for (const token of searchTokens()) query = query.ilike('search_name', `%${token}%`)
   query = scopeToClinic(query)
   if (practitionerFilter.value) query = query.eq('default_practitioner_id', practitionerFilter.value)
   return kind === 'snoozed' ? query.order('recall_snoozed_until', { ascending: true }) : query.order('recall_dismissed_at', { ascending: false, nullsFirst: false })

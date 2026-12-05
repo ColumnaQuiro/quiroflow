@@ -142,6 +142,13 @@ const WEEKDAY = WEEKDAYS.join('|')
 /** "a las 9:00 a 13:00", "entre las 9:00 y las 13:00": opening hours, not times offered. */
 const RANGE = /\bentre\s+las\s+\d{1,2}[:.h]\d{2}\s+y\s+las\s+\d{1,2}[:.h]\d{2}\b|\b\d{1,2}[:.h]\d{2}\s*(?:-|–|a|hasta)\s*(?:las\s+)?\d{1,2}[:.h]\d{2}\b/g
 
+/**
+ * A day named to say why it does NOT suit: "El lunes tengo cita ya" was
+ * booked on the Monday offered, a second visit beside the one they meant
+ * (3 Dec 2026). It has no "no" in it, so that guard let it through.
+ */
+export const NOT_A_CHOICE = /\b(?:ya\s+)?(?:tengo|tenia|tenemos|hay)\s+(?:ya\s+)?(?:cita|otra|consulta|hora|medico|clase|clases|trabajo|que)\b|\bya\s+(?:tengo|tenia)\b|\bimposible\b|\bme\s+(?:viene|va)\s+mal\b|\bocupad[oa]s?\b|\btrabajo\b|\bestoy\s+(?:fuera|de\s+viaje)\b/
+
 /** One time offered in a message: the day it was said for, and the clock time. */
 export interface OfferedTime {
   weekday: string | null
@@ -200,6 +207,7 @@ export function chosenOfferedTime(offer: string, answer: string): OfferedTime | 
   if (offers.length < 2) return null
   const reply = fold(answer).trim()
   if (!reply || reply.length > 80 || reply.includes('?') || /\bno\b/.test(reply)) return null
+  if (NOT_A_CHOICE.test(reply)) return null
 
   const time = [...reply.matchAll(/\b([01]?\d|2[0-3])[:.h]([0-5]\d)\b/g)].map((m) => `${Number(m[1])}:${m[2]}`)
   const bare = reply.replace(/\b\d{1,2}[:.h]\d{2}\b/g, ' ')

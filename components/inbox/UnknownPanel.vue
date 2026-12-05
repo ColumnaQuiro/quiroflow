@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { leadPhoneAsContactNumber, phoneMatches, whatsappDigits } from '~/utils/phone'
-import { normalizeSearchTerm } from '~/utils/searchText'
+import { searchNameFilter } from '~/utils/searchText'
 
 // Beside a thread from a number no patient has: attach it to one. Linking
 // (link_inbox_conversation) moves every message from this number onto the
@@ -40,7 +40,7 @@ watch(query, (q) => {
     return
   }
   timer = setTimeout(async () => {
-    const { data } = await supabase.from('patients').select('id, first_name, last_name').ilike('search_name', `%${normalizeSearchTerm(q.trim())}%`).order('first_name').limit(8)
+    const { data } = await supabase.from('patients').select('id, first_name, last_name').or(searchNameFilter(q.trim())).order('first_name').limit(8)
     results.value = data ?? []
   }, 250)
 })

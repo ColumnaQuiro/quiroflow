@@ -14,7 +14,7 @@
 import { formatEur } from '~/utils/billing'
 import { ADULT_AGE, patientAge } from '~/utils/patientAge'
 import type { Tables } from '~/types/database.types'
-import { normalizeSearchTerm } from '~/utils/searchText'
+import { searchNameFilter } from '~/utils/searchText'
 import { checkSpanishTaxId } from '~/utils/spanishTaxId'
 import { clampReminderDays, DEFAULT_REMINDER_DAYS, PATIENT_REMINDER_HOUR_OPTIONS, REMINDER_SEND_HOUR } from '~/utils/appointmentReminderDue'
 
@@ -102,7 +102,7 @@ watch(tutorSearch, (value) => {
       .from('patients')
       .select('id, first_name, last_name')
       .neq('id', props.patient.id)
-      .ilike('search_name', `%${normalizeSearchTerm(value.trim())}%`)
+      .or(searchNameFilter(value.trim()))
       .limit(8)
     tutorResults.value = data ?? []
   }, 250)
@@ -137,7 +137,7 @@ watch(referredBySearch, (value) => {
       .from('patients')
       .select('id, first_name, last_name')
       .neq('id', props.patient.id)
-      .ilike('search_name', `%${normalizeSearchTerm(value.trim())}%`)
+      .or(searchNameFilter(value.trim()))
       .limit(8)
     referredByResults.value = data ?? []
   }, 250)
@@ -446,7 +446,7 @@ const fieldId = useId()
   <div
     class="fixed inset-0 z-50 flex items-end justify-center bg-scrim/30 p-0 lg:items-start lg:overflow-y-auto lg:p-8"
     data-cy="patient-details-scrim"
-    @click.self="onScrimClick"
+    v-backdrop-close="onScrimClick"
   >
     <div
       ref="dialogPanel" role="dialog"

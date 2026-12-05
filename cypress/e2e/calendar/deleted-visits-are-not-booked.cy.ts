@@ -1,4 +1,4 @@
-import { dateInputValue, openNewAppointmentPanel } from '../../support/calendar'
+import { dateInputValue, openNewAppointmentPanel, waitForPractitioner } from '../../support/calendar'
 
 // Deleting a visit leaves its row, with deleted_at set and the status still
 // 'booked'. Two readers took that row for a real booking: the calendar's
@@ -82,7 +82,7 @@ describe('Deleted visits are not bookings', () => {
         cy.login(account.email, account.password)
         cy.visit(`/calendar?patient=${patient.id}`)
         cy.get('[data-cy=booking-for]').should('contain.text', 'Lucía Marín')
-        cy.get('[data-testid="practitioner-tabs"]').contains('button', 'Test Owner').should('be.visible')
+        waitForPractitioner('Test Owner')
         cy.clickUntil('[data-cy=new-appointment]', '[data-cy=create-sheet]')
         cy.get('[data-cy=create-patient-selected]').should('contain.text', 'Lucía Marín')
         // 6 in the plan, 1 done, 1 booked: 4 to book. The deleted one is not

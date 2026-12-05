@@ -31,7 +31,7 @@ interface AppointmentRow {
   confirmation_status: string | null
   clinic_id: string | null
   practitioner_name: string | null
-  appointment_types: { name: string } | null
+  appointment_types: { name: string; color: string | null } | null
   team_members: { full_name: string } | null
   calendar_resources: { name: string } | null
 }
@@ -66,7 +66,7 @@ async function load() {
   const { data } = await supabase
     .from('appointments')
     .select(
-      'id, starts_at, ends_at, status, source, confirmation_status, clinic_id, practitioner_name, appointment_types(name), team_members(full_name), calendar_resources(name)',
+      'id, starts_at, ends_at, status, source, confirmation_status, clinic_id, practitioner_name, appointment_types(name, color), team_members(full_name), calendar_resources(name)',
     )
     .eq('patient_id', props.patientId)
     .is('deleted_at', null)
@@ -132,6 +132,10 @@ function statusOf(appt: AppointmentRow): { label: string; tone: Tone } {
   return { label: t('Booked', 'Reservada'), tone: 'neutral' }
 }
 const isCancelled = (appt: AppointmentRow) => appt.status === 'cancelled'
+
+// The type's colour as a bar down the row (UiAppointmentTypeBar): dashed for
+// a visit that did not happen.
+const missed = (appt: AppointmentRow) => appt.status === 'no_show' || appt.status === 'cancelled'
 
 // A row opens its visit in the calendar: that day, with its panel open
 // (pages/calendar.vue, ?appointment=). The time and type are the link, for
@@ -310,11 +314,12 @@ const stats = computed(() => [
           <li
             v-for="appt in group.rows"
             :key="appt.id"
-            class="group flex flex-col gap-2.5 px-4 py-3 lg:flex-row lg:items-center lg:gap-4"
+            class="group relative flex flex-col gap-2.5 px-4 py-3 lg:flex-row lg:items-center lg:gap-4"
             :class="[isCancelled(appt) ? 'opacity-60' : '', canOpenCalendar ? 'cursor-pointer hover:bg-surface-subtle' : '']"
             data-cy="patient-appointment-row"
             @click="onRowClick(appt, $event)"
           >
+            <UiAppointmentTypeBar :color="appt.appointment_types?.color" :missed="missed(appt)" />
             <!-- Date block -->
             <div class="flex h-9 touch:h-11 w-9 touch:w-11 shrink-0 flex-col items-center justify-center rounded-ctl border border-line bg-surface-subtle2">
               <span class="tabular-nums text-[14px] font-normal leading-none text-ink-900">{{ dateBlock(appt.starts_at).day }}</span>
@@ -402,3 +407,4 @@ const stats = computed(() => [
     />
   </div>
 </template>
+

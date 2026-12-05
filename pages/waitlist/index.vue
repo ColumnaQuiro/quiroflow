@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { normalizeSearchTerm, sanitizeSearchToken } from '~/utils/searchText'
+import { sanitizeSearchToken, searchNameFilter } from '~/utils/searchText'
 import { orderTypes } from '~/utils/appointmentTypes'
 
 interface PatientOption { id: string; first_name: string; last_name: string | null }
@@ -102,7 +102,7 @@ watch(patientQuery, (q) => {
   }
   searchDebounce = setTimeout(async () => {
     const token = sanitizeSearchToken(q.trim())
-    const { data } = await supabase.from('patients').select('id, first_name, last_name').ilike('search_name', `%${normalizeSearchTerm(token)}%`).limit(10)
+    const { data } = await supabase.from('patients').select('id, first_name, last_name').or(searchNameFilter(token)).limit(10)
     patientResults.value = data ?? []
   }, 250)
 })
@@ -293,7 +293,7 @@ const INSET_EMPTY = '!py-0 [&>div]:max-w-none [&>div]:gap-3 [&>div]:border-0 [&>
       <WaitlistEarlierFirstVisits />
     </div>
 
-    <div v-if="addOpen" class="fixed inset-0 z-50 flex justify-end bg-scrim/40" @click.self="addOpen = false">
+    <div v-if="addOpen" class="fixed inset-0 z-50 flex justify-end bg-scrim/40" v-backdrop-close="() => { addOpen = false }">
       <div ref="addPanel" role="dialog" aria-modal="true" :aria-labelledby="addTitleId" class="flex h-full w-full max-w-md flex-col overflow-y-auto border-l border-line bg-surface p-4 shadow-popover sm:p-6">
         <div class="flex items-center justify-between">
           <h2 :id="addTitleId" class="text-[15px] font-semibold text-ink-900">{{ t('Add to waitlist', 'Añadir a la lista de espera') }}</h2>

@@ -60,7 +60,7 @@ const MODE = 'flex items-start gap-2.5 rounded-ctl border p-3 text-left text-[13
 </script>
 
 <template>
-  <div class="fixed inset-0 z-[60] flex items-end justify-center bg-scrim/40 p-4 sm:items-center" @click.self="emit('cancel')">
+  <div class="fixed inset-0 z-[60] flex items-end justify-center bg-scrim/40 p-4 sm:items-center" v-backdrop-close="() => emit('cancel')">
     <div ref="panel" role="dialog" aria-modal="true" :aria-labelledby="titleId" data-test="audience-load" class="flex max-h-full w-full max-w-[640px] flex-col overflow-hidden rounded-card border border-line bg-surface shadow-popover">
       <div class="flex items-start justify-between gap-3 px-5 pb-1.5 pt-5">
         <div class="flex flex-col gap-1">

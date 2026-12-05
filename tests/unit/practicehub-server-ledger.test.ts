@@ -7,6 +7,7 @@ import {
   practiceHubPaymentMethodKey,
   SETTLE_BATCH,
   type PracticeHubLedgerInput,
+  type PracticeHubLedgerOurPayment,
 } from '../../utils/practicehubImport/ledger'
 import type { PracticeHubSnapshot } from '../../utils/practicehubImport/types'
 
@@ -25,6 +26,8 @@ function fakeSupabase(tables: Record<string, Row[]>, settle: { pending: number; 
       kind === 'eq' ? r[col] === v
         : kind === 'is' ? (r[col] ?? null) === v
           : kind === 'not' ? (r[col] ?? null) !== v
+          : kind === 'notIn' ? !String(v).replace(/[()]/g, '').split(',').includes(String(r[col]))
+          : kind === 'gt' ? Number(r[col]) > Number(v)
           : kind === 'or' ? col.split(',').some((part) => (r[part.split('.')[0]!] ?? null) !== null)
           : String(r[col] ?? '').startsWith(String(v).replace(/%$/, '')))
     const run = () => {
@@ -51,7 +54,8 @@ function fakeSupabase(tables: Record<string, Row[]>, settle: { pending: number; 
       eq: filter('eq'),
       is: filter('is'),
       like: filter('like'),
-      not: (col: string, _op: string, v: unknown) => { q.filters.push(['not', col, v]); return b },
+      not: (col: string, op: string, v: unknown) => { q.filters.push([op === 'in' ? 'notIn' : 'not', col, v]); return b },
+      gt: filter('gt'),
       // Only the "a.not.is.null,b.not.is.null" form the ledger uses.
       or: (expr: string) => { q.filters.push(['or', expr, null]); return b },
       range: (a: number, z: number) => { q.range = [a, z]; return b },
@@ -168,7 +172,7 @@ describe('what the ledger plans, without the database', () => {
       ['phinv-502', 'p2', 'a2', 3050],
     ])
     expect(r.payments.map((p) => [p.ref, p.method, p.amountCents])).toEqual([['phpay-701', 'cash', 4500], ['phpay-702', 'card', 10000]])
-    expect(r.skipped).toEqual({ invoicesAlready: 0, paymentsAlready: 0, invoicesUnmatched: 1, paymentsUnmatched: 1 })
+    expect(r.skipped).toEqual({ invoicesAlready: 0, paymentsAlready: 0, invoicesUnmatched: 1, paymentsUnmatched: 1, invoicesChargedHere: 0, paymentsRecordedHere: 0 })
     expect(r.phTotals).toEqual({ invoicedCents: 9550, paidCents: 15500 })
   })
 
@@ -185,7 +189,9 @@ describe('what the ledger plans, without the database', () => {
 
   it('does not link by date to a visit another invoice here already has', () => {
     const input = base()
-    input.ourInvoices = [{ id: 'native', external_reference: null, appointment_id: 'a2', patient_id: 'p2', created_at: '2026-09-09T12:00:00Z' }]
+    // An earlier PracticeHub invoice already linked to it. (A receipt raised
+    // in QuiroFlow there would make phinv-502 a copy, left out -- see below.)
+    input.ourInvoices = [{ id: 'earlier', external_reference: 'phinv-400', appointment_id: 'a2', patient_id: 'p2', created_at: '2026-09-09T12:00:00Z' }]
     const r = practiceHubLedgerRows(input)
     expect(r.invoices.find((i) => i.ref === 'phinv-502')!.appointmentId).toBeNull()
   })
@@ -197,6 +203,106 @@ describe('what the ledger plans, without the database', () => {
     expect(practiceHubLedgerRows(input).invoices[0]!.appointmentId).toBe('late')
     input.ourAppointments = [{ id: 'eve', external_reference: null, patient_id: 'p2', starts_at: '2026-09-09T18:00:00Z', status: 'completed', clinic_id: 'c1' }]
     expect(practiceHubLedgerRows(input).invoices[0]!.appointmentId).toBeNull()
+  })
+})
+
+// A clinic running both systems records each visit at both desks. What
+// QuiroFlow recorded stays; PracticeHub's copy of it is not imported.
+describe('what the ledger leaves out because QuiroFlow already has it', () => {
+  const base = (): PracticeHubLedgerInput => {
+    const s = snapshot().lists
+    return {
+      methods: s['/payment_methods'] as never,
+      patients: s['/patients'] as never,
+      invoices: s['/invoices'] as never,
+      payments: s['/payments'] as never,
+      ourPatients: [{ id: 'p1', external_reference: '1001' }, { id: 'p2', external_reference: '1002' }],
+      ourAppointments: clinic().appointments!.map((a) => a as never),
+      ourInvoices: [],
+      havePaymentRefs: new Set(),
+      timezoneOfClinic: () => 'Europe/Madrid',
+    }
+  }
+  const desk = (over: Partial<PracticeHubLedgerOurPayment> & { id: string }): PracticeHubLedgerOurPayment => ({
+    patient_id: 'p1',
+    amount_cents: 4500,
+    paid_at: '2026-09-01T11:00:00Z',
+    method: 'cash',
+    external_reference: null,
+    ...over,
+  })
+
+  it('does not import the receipt of a visit QuiroFlow charged, by PracticeHub\'s link or by its day', () => {
+    const input = base()
+    // a1 has its PracticeHub id; a2 is found by date, and already has a receipt here.
+    input.ourInvoices = [
+      { id: 'n1', external_reference: null, appointment_id: 'a1', patient_id: 'p1', created_at: '2026-09-01T10:00:00Z', status: 'paid' },
+      { id: 'n2', external_reference: null, appointment_id: 'a2', patient_id: 'p2', created_at: '2026-09-09T13:00:00Z', status: 'paid' },
+    ]
+    const r = practiceHubLedgerRows(input)
+    expect(r.invoices).toEqual([])
+    expect(r.skipped.invoicesChargedHere).toBe(2)
+  })
+
+  it('does not import the receipt of a visit drawn from a bono here', () => {
+    const input = base()
+    input.ourBonoSessions = [{ appointment_id: 'a2', external_reference: null }]
+    const r = practiceHubLedgerRows(input)
+    expect(r.invoices.map((i) => i.ref)).toEqual(['phinv-501'])
+    expect(r.skipped.invoicesChargedHere).toBe(1)
+  })
+
+  it('still imports it when the receipt here is void, or was itself imported', () => {
+    const input = base()
+    input.ourInvoices = [{ id: 'n1', external_reference: null, appointment_id: 'a1', patient_id: 'p1', created_at: '2026-09-01T10:00:00Z', status: 'void' }]
+    input.ourBonoSessions = [{ appointment_id: 'a2', external_reference: 'PH-session-1' }]
+    const r = practiceHubLedgerRows(input)
+    expect(r.invoices.map((i) => i.ref)).toEqual(['phinv-501', 'phinv-502'])
+    expect(r.skipped.invoicesChargedHere).toBe(0)
+  })
+
+  it('does not import a payment the desk already took here: same patient and amount within three days', () => {
+    const input = base()
+    input.ourPayments = [desk({ id: 'cash-here' }), desk({ id: 'card-here', patient_id: 'p2', amount_cents: 10000, method: 'card', paid_at: '2026-09-11T09:00:00Z' })]
+    const r = practiceHubLedgerRows(input)
+    expect(r.payments).toEqual([])
+    expect(r.skipped.paymentsRecordedHere).toBe(2)
+  })
+
+  it('still imports a payment whose twin here is a week away, another amount, credit, a write-off or itself imported', () => {
+    for (const other of [
+      desk({ id: 'week', paid_at: '2026-09-08T11:00:00Z' }),
+      desk({ id: 'amount', amount_cents: 4000 }),
+      desk({ id: 'credit', method: 'credit' }),
+      desk({ id: 'write-off', method: 'write_off' }),
+      desk({ id: 'imported', external_reference: 'phpay-1' }),
+      desk({ id: 'refund', amount_cents: -4500 }),
+    ]) {
+      const input = base()
+      input.ourPayments = [other]
+      expect(practiceHubLedgerRows(input).payments.map((p) => p.ref), other.id).toEqual(['phpay-701', 'phpay-702'])
+    }
+  })
+
+  it('pairs each desk payment with one PracticeHub payment at most', () => {
+    const input = base()
+    input.payments = [
+      { id: 801, amount: '45.00', payment_type_id: '1', patient_id: '11', note: null, created: '2026-09-01T10:05:00Z' },
+      { id: 802, amount: '45.00', payment_type_id: '1', patient_id: '11', note: null, created: '2026-09-01T10:06:00Z' },
+    ]
+    input.ourPayments = [desk({ id: 'one' })]
+    const r = practiceHubLedgerRows(input)
+    expect(r.payments.map((p) => p.ref)).toEqual(['phpay-802'])
+    expect(r.skipped.paymentsRecordedHere).toBe(1)
+  })
+
+  it('lets a webhook-booked charge adopt its PracticeHub payment before any desk pairing', () => {
+    const input = base()
+    input.stripeBooked = [{ id: 'gc', patient_id: 'p2', amount_cents: 10000, paid_at: '2026-09-09T14:00:00Z', method: 'card' }]
+    input.ourPayments = [desk({ id: 'also', patient_id: 'p2', amount_cents: 10000, method: 'card', paid_at: '2026-09-09T15:00:00Z' })]
+    const r = practiceHubLedgerRows(input)
+    expect(r.paymentsToAdopt).toEqual([{ paymentId: 'gc', ref: 'phpay-702' }])
+    expect(r.skipped.paymentsRecordedHere).toBe(0)
   })
 })
 
@@ -289,6 +395,26 @@ describe('the Ledger step on the server', () => {
     expect(p.total).toBe(0)
     await p.apply(() => {}, () => false)
     expect(settle.calls).toHaveLength(0)
+  })
+
+  it('reads what the desk recorded here and writes no copy of it', async () => {
+    const tables = clinic()
+    // The visit a2 drawn from a bono here; 45,00 cash taken here for p1; a
+    // credit spend, which pairs with nothing.
+    tables.package_sessions = [{ id: 's1', account_id: ACCOUNT, appointment_id: 'a2', external_reference: null }]
+    tables.payments!.push(
+      { id: 'desk', account_id: ACCOUNT, patient_id: 'p1', amount_cents: 4500, paid_at: '2026-09-01T12:00:00Z', method: 'cash', external_reference: null },
+      { id: 'spend', account_id: ACCOUNT, patient_id: 'p2', amount_cents: 10000, paid_at: '2026-09-09T15:00:00Z', method: 'credit', external_reference: null },
+    )
+    const p = await plan(tables)
+    const result = await p.apply(() => {}, () => false)
+    expect(result.errors).toEqual([])
+    const mine = tables.invoices!.filter((i) => i.account_id === ACCOUNT)
+    expect(mine.map((i) => i.external_reference)).toEqual(['phinv-501'])
+    const created = tables.payments!.filter((x) => x.account_id === ACCOUNT && x.external_reference)
+    expect(created.map((x) => x.external_reference)).toEqual(['phpay-702'])
+    // QuiroFlow's own payment is not stamped with PracticeHub's reference.
+    expect(tables.payments!.find((x) => x.id === 'desk')!.external_reference).toBeNull()
   })
 
   it('adopts a Stripe charge the webhook already booked instead of creating the PracticeHub payment again', async () => {

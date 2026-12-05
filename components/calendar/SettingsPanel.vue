@@ -3,7 +3,8 @@ import type { BlockView } from './AppointmentBlock.vue'
 import type { DisplayKey } from './DisplayOptions.vue'
 import { STAGE_TONE, STAGE_TONE_CLASS } from '../../composables/useAppointmentStage'
 import { STAGE_FILTERS, type StageFilter } from '../../utils/appointmentStage'
-import { applyCalendarAvisos, defaultCalendarView, type CalendarAviso, type CalendarMark, type CalendarSize, type CalendarViewPrefs } from '../../utils/calendarView'
+import { CALENDAR_PALETTE } from '../../utils/calendarPalette'
+import { applyCalendarAvisos, defaultCalendarView, type CalendarAviso, type CalendarMark, type CalendarSize, type CalendarStatusLook, type CalendarViewPrefs } from '../../utils/calendarView'
 
 // "Ajustes del calendario": the calendar's gear, as one panel over the grid.
 //
@@ -105,8 +106,44 @@ const samples = computed<BlockView[]>(() => [
     movedCount: 0,
     noNext: false,
   },
+  {
+    id: 'preview-3',
+    name: 'Marcos Gil',
+    shortName: 'M. Gil',
+    firstName: 'Marcos',
+    lastName: 'Gil',
+    stage: 'pending',
+    arrivedAt: null,
+    timeLabel: '12:10',
+    typeName: t('Adjustment', 'Ajuste'),
+    // A type's colour, as a clinic picks it: the badge is shown on a filled block.
+    typeColor: CALENDAR_PALETTE[0]!.hex,
+    practitionerName: 'Martín',
+    owesCents: 0,
+    bono: null,
+    hasNote: false,
+    pendingForms: 0,
+    redFlags: null,
+    movedCount: 0,
+    noNext: false,
+  },
 ])
 const previews = computed(() => samples.value.map((v) => applyCalendarAvisos(v, props.modelValue)))
+
+const statusLooks = computed<{ key: CalendarStatusLook; label: string }[]>(() => [
+  { key: 'icon', label: t('Icon', 'Icono') },
+  { key: 'dashed', label: t('Dashed border', 'Borde discontinuo') },
+])
+const statusLookNote = computed(() =>
+  props.modelValue.statusLook === 'icon'
+    ? t('Every visit keeps its type’s colour; an icon says whether it is unconfirmed, booked online or wants to move.', 'Cada cita conserva el color de su tipo; un icono dice si está sin confirmar, si se reservó online o si quiere cambiar.')
+    : t('Unconfirmed visits are white with a dashed border in their type’s colour; wanting to move, amber.', 'Las citas sin confirmar salen en blanco con borde discontinuo del color del tipo; las que quieren cambiar, en ámbar.'),
+)
+const legendNote = computed(() =>
+  props.modelValue.statusLook === 'icon'
+    ? t('Clock: not confirmed · Globe: booked online · Arrows: wants to move. Red is only ever money.', 'Reloj: sin confirmar · Globo: reservada online · Flechas: quiere cambiar. El rojo es solo dinero.')
+    : t('Dashed border: not confirmed yet. Red is only ever money.', 'Borde discontinuo: sin confirmar. El rojo es solo dinero.'),
+)
 
 // --- The flags ---
 const markHeader = computed(() => (compact.value ? t('Stripe', 'Raya') : t('Icon', 'Icono')))
@@ -120,6 +157,7 @@ const avisoLabel = computed<Record<CalendarAviso, string>>(() => ({
   forms: t('Forms not completed', 'Formularios pendientes'),
   noNext: t('No next visit booked', 'Sin próxima cita'),
   bonoEnding: t('Bono ending', 'Bono por terminar'),
+  birthday: t('Birthday', 'Cumpleaños'),
 }))
 const optionalTitle = computed(() => (compact.value ? t('Also as a stripe', 'También como raya') : t('Also, where they fit', 'También, si caben')))
 const optionalNote = computed(() =>
@@ -197,7 +235,7 @@ function resetView() {
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex justify-end bg-scrim/40" @click.self="emit('close')">
+  <div class="fixed inset-0 z-50 flex justify-end bg-scrim/40" v-backdrop-close="() => emit('close')">
     <aside
       ref="dialog"
       role="dialog"
@@ -234,6 +272,43 @@ function resetView() {
             <p class="mt-0.5 text-[12px] leading-snug text-ink-muted">{{ t('Switch off what you do not want on the calendar; the visit itself still shows it. Drag the ones below to put them in order.', 'Apaga lo que no quieras ver en el calendario; al abrir la cita sigue saliendo. Arrastra los de abajo para ordenarlos.') }}</p>
           </div>
 
+          <!-- How a visit not firm yet is told apart: a badge on its colour, or the old dashed border. -->
+          <div class="flex flex-col gap-2 rounded-card border border-brand-tintBorder px-3 py-2.5" data-cy="calendar-status-look">
+            <span id="calendar-status-look-label" class="text-[13px] text-ink-900">{{ t('Visits not confirmed', 'Citas por confirmar') }}</span>
+            <div role="radiogroup" aria-labelledby="calendar-status-look-label" class="grid grid-cols-2 gap-1 rounded-ctl bg-chip-bg p-[3px]">
+              <button
+                v-for="o in statusLooks"
+                :key="o.key"
+                type="button"
+                role="radio"
+                :aria-checked="modelValue.statusLook === o.key"
+                class="flex h-8 items-center justify-center gap-1.5 rounded-ctlSm text-[12.5px] touch:h-11"
+                :class="modelValue.statusLook === o.key ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted hover:text-ink-700'"
+                :data-cy="`calendar-status-look-${o.key}`"
+                @click="set({ statusLook: o.key })"
+              >
+                <CalendarStatusBadge v-if="o.key === 'icon'" kind="pending" :size="14" :title="o.label" />
+                <span v-else class="h-3 w-[18px] rounded-[3px] border-[1.5px] border-dashed border-brand bg-surface" aria-hidden="true" />
+                {{ o.label }}
+              </button>
+            </div>
+            <span class="text-[12px] leading-snug text-ink-muted">{{ statusLookNote }}</span>
+            <button
+              v-if="modelValue.statusLook === 'icon'"
+              type="button"
+              role="switch"
+              :aria-checked="modelValue.confirmedCheck"
+              class="flex min-h-8 items-center gap-2 text-left text-[12.5px] text-ink-700 touch:min-h-11"
+              data-cy="calendar-confirmed-check"
+              @click="set({ confirmedCheck: !modelValue.confirmedCheck })"
+            >
+              <span class="flex-1">{{ t('Also a check on confirmed visits', 'También el ✓ en las confirmadas') }}</span>
+              <span class="relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors" :class="modelValue.confirmedCheck ? 'bg-brand' : 'bg-toggle-off'" aria-hidden="true">
+                <span class="inline-block h-3 w-3 transform rounded-full bg-white transition-transform" :class="modelValue.confirmedCheck ? 'translate-x-[14px]' : 'translate-x-0.5'" />
+              </span>
+            </button>
+          </div>
+
           <div class="flex flex-col gap-2 rounded-card bg-surface-subtle px-3 pb-3 pt-2.5" data-cy="calendar-settings-preview">
             <div class="flex items-baseline gap-2">
               <span class="flex-1 text-[10.5px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t(`How it looks · ${currentSize.label}`, `Así se ve · ${currentSize.label}`) }}</span>
@@ -246,7 +321,7 @@ function resetView() {
                 <CalendarAppointmentBlock :view="v" density="day" :height="PREVIEW_HEIGHT[modelValue.size]" :size="modelValue.size" />
               </div>
             </div>
-            <p class="text-[11px] leading-snug text-ink-muted">{{ t('Dashed border: not confirmed yet. Red is only ever money.', 'Borde discontinuo: sin confirmar. El rojo es solo dinero.') }}</p>
+            <p class="text-[11px] leading-snug text-ink-muted">{{ legendNote }}</p>
           </div>
 
           <div class="mt-1 flex items-center px-2">
@@ -317,10 +392,11 @@ function resetView() {
               <span class="min-w-0 flex-1 truncate font-normal" :class="modelValue.avisos[k] ? 'text-ink-700' : 'text-ink-muted'">{{ avisoLabel[k] }}</span>
               <span class="flex w-16 justify-center transition-opacity" :class="modelValue.avisos[k] ? '' : 'opacity-40'" aria-hidden="true">
                 <template v-if="compact">
-                  <span class="h-1 w-5 rounded-sm" :class="k === 'forms' ? 'bg-warning-text' : k === 'noNext' ? 'bg-ink-500' : 'bg-warning-accent'" />
+                  <span class="h-1 w-5 rounded-sm" :class="k === 'forms' ? 'bg-warning-text' : k === 'noNext' ? 'bg-ink-500' : k === 'birthday' ? 'bg-info-accent' : 'bg-warning-accent'" />
                 </template>
                 <CalendarAlertChip v-else-if="k === 'forms'" kind="forms" text="2" :size="16" :label="avisoLabel[k]" />
                 <CalendarAlertChip v-else-if="k === 'noNext'" kind="noNext" :size="16" :label="avisoLabel[k]" />
+                <CalendarAlertChip v-else-if="k === 'birthday'" kind="birthday" :size="16" :label="avisoLabel[k]" />
                 <CalendarAlertChip v-else kind="bonoEnding" text="1/10" :size="16" :label="avisoLabel[k]" />
               </span>
               <button

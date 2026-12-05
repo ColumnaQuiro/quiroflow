@@ -9,9 +9,12 @@ import { formatEur } from '~/utils/billing'
 // Since 0170 invoice_id can be null -- money on account, which is how
 // PracticeHub records most of a bono patient's payments -- and such a row
 // simply matches no invoice here.
-import { normalizeSearchTerm } from '~/utils/searchText'
+import { searchNameFilter } from '~/utils/searchText'
 import { isReceipt } from '~/utils/paymentReceipts'
 import { paymentRefundableCents } from '~/utils/paymentRefund'
+import { owedByInvoice } from '~/utils/owing'
+import { dateKeyFor } from '~/utils/businessHours'
+import { bonoSessionOrdinal, pairBonoVisits, type LedgerPackageSession } from '~/utils/ledgerBonoVisits'
 import type { LedgerIconName } from './LedgerIcon.vue'
 
 interface InvoiceRow {
@@ -23,12 +26,15 @@ interface InvoiceRow {
   is_refund: boolean
   refunds_invoice_id: string | null
   refunds_payment_id: string | null
+  appointment_id?: string | null
 }
 interface PaymentRow { id: string; invoice_id: string | null; amount_cents: number; method: string; paid_at: string; purpose?: string | null; package_purchase_id?: string | null; created_by?: string | null; stripe_payment_intent_id?: string | null; team_members?: { full_name: string | null } | null }
 // A visit drawn from a package. Carries no debit or credit -- the money was
 // already accounted for when the package was bought -- so it appears in the
 // ledger purely so a visit is not silently absent from a patient's history.
-interface PackageSessionRow { id: string; amount_cents: number; used_at: string; package_name: string | null }
+// When the visit also has its own receipt, the two are one row: see
+// utils/ledgerBonoVisits.
+type PackageSessionRow = LedgerPackageSession
 interface CreditRow { id: string; amount_cents: number; reason: string | null; method: string | null; invoice_id: string | null; payment_id?: string | null; created_at: string }
 
 const props = defineProps<{
@@ -37,6 +43,8 @@ const props = defineProps<{
   contactBlocked?: boolean
   invoices: InvoiceRow[]
   lineItemDescriptions: Record<string, string[]>
+  /** Per receipt, the bono each line draws on, in the same order: pairs a bono visit's receipt with its session. */
+  lineItemBonoIds?: Record<string, (string | null)[]>
   payments: PaymentRow[]
   /** Payments collected through GoCardless: refunding one by direct debit sends the money back through it. */
   gocardlessPaymentIds?: string[]
@@ -82,6 +90,8 @@ const emit = defineEmits<{
   deletePayment: [payload: { paymentId: string; invoiceId: string | null; amountCents: number }]
   changePaymentMethod: [payload: { paymentId: string; method: string }]
   correctPaymentAmount: [payload: { paymentId: string; amountCents: number; reason: string }]
+  /** paidOn is the new day, 'YYYY-MM-DD'; change_payment_date() keeps the time of day. */
+  changePaymentDate: [payload: { paymentId: string; paidOn: string }]
   writeOffInvoice: [invoiceId: string]
   refundInvoice: [payload: { invoiceId: string | null; paymentId: string | null; amountCents: number; reason: string; method: string; restock: { productId: string; units: number }[] }]
   creditsChanged: []
@@ -133,7 +143,8 @@ function recordedBy(p: PaymentRow): string {
  * payment both move money out, but one is a fiscal document and the other is
  * cash leaving the till.
  */
-type LedgerKind = 'receipt' | 'refundReceipt' | 'paymentIn' | 'paymentOut' | 'bono' | 'credit'
+// bonoVisit: a visit's receipt and the bono session it drew, as one row.
+type LedgerKind = 'receipt' | 'refundReceipt' | 'paymentIn' | 'paymentOut' | 'bono' | 'bonoVisit' | 'credit'
 type StatusTone = 'success' | 'danger' | 'neutral' | 'info'
 
 interface LedgerRow {
@@ -166,26 +177,65 @@ interface LedgerRow {
   paymentMethodChangeable?: boolean
   /** Money taken against a receipt, not processor-charged, refunded, a bono or a top-up: what correct_payment_amount() accepts. */
   paymentAmountCorrectable?: boolean
+  /** Recorded by hand and not a top-up: what change_payment_date() accepts (it re-checks the processor columns this row does not carry). */
+  paymentDateChangeable?: boolean
   isRefund?: boolean
   /** Deliberately moves no money -- renders an em dash in Debit and Credit. */
   noMoneyMoved?: boolean
   /** One short line under the movement, explaining a row that needs it. */
   note?: string
+  /** The visit behind a bono row: Open visit, where its session is returned or undone. */
+  appointmentId?: string
   detail: { label: string; value: string }[]
 }
 
 /** Whether any row on screen is one the footer's bono note explains. */
 const hasNoMoneyRows = computed(() => rows.value.some((r) => r.noMoneyMoved))
 
+const owedOnReceipt = computed(() => owedByInvoice(props.invoices, props.payments))
+
+/** "Bono 10 · session 4 of 10": which bono, and which of its sessions. */
+function bonoSessionLabel(ps: PackageSessionRow): string {
+  const name = ps.package_name ?? t('Bono', 'Bono')
+  const ordinal = bonoSessionOrdinal(ps)
+  return ordinal ? `${name} · ${t(`session ${ordinal.number} of ${ordinal.total}`, `sesión ${ordinal.number} de ${ordinal.total}`)}` : name
+}
+function bonoSessionDetail(ps: PackageSessionRow, ref: string): { label: string; value: string }[] {
+  const ordinal = bonoSessionOrdinal(ps)
+  return [
+    { label: t('Bono', 'Bono'), value: ps.package_name ?? '—' },
+    ...(ordinal ? [{ label: t('Session', 'Sesión'), value: t(`${ordinal.number} of ${ordinal.total}`, `${ordinal.number} de ${ordinal.total}`) }] : []),
+    ...(ordinal ? [{ label: t('Left after this visit', 'Quedaban tras esta visita'), value: String(ordinal.left) }] : []),
+    { label: t('Value used', 'Valor consumido'), value: money(ps.amount_cents) },
+    { label: t('Session record', 'Registro de sesión'), value: ref },
+  ]
+}
+
 const rows = computed<LedgerRow[]>(() => {
+  // A bono visit's receipt and its session, paired by the visit. The session
+  // is folded into the receipt's row and not listed again; neither changes.
+  const pairedSession = pairBonoVisits(props.invoices, props.packageSessions, props.lineItemBonoIds ?? {})
+  // PKG refs are numbered over EVERY session, paired or not, so a session
+  // keeps the same number whether or not it has a receipt beside it.
+  const sessionRefs = new Map(
+    [...props.packageSessions]
+      .sort((a, b) => new Date(a.used_at).getTime() - new Date(b.used_at).getTime())
+      .map((ps, i) => [ps.id, `PKG-${i + 1}`] as const),
+  )
+  const pairedSessionIds = new Set([...pairedSession.values()].map((ps) => ps.id))
+
   const invoiceRows: LedgerRow[] = props.invoices.map((inv) => {
-    const paidForInvoice = props.payments.filter((p) => p.invoice_id === inv.id).reduce((sum, p) => sum + p.amount_cents, 0)
     // A receipt marked paid is settled even with no payment rows behind it:
     // that is what a visit covered by a prepaid bono looks like, and what
     // settle_imported_invoices() left across the migrated history. Subtracting
     // payments alone showed the full amount outstanding, in red, on visits the
     // patient had already paid for.
-    const openCents = inv.status === 'paid' ? 0 : inv.total_cents - paidForInvoice
+    //
+    // An unpaid one owes what owedByInvoice says, not its total less what is
+    // allocated to it: imported PracticeHub money names no receipt, so a visit
+    // it had paid all but 5,00 of offered "Collect 50,00" and "Write off
+    // 50,00" -- and writing that off condoned 45,00 already paid.
+    const openCents = inv.status === 'paid' ? 0 : (owedOnReceipt.value.get(inv.id) ?? 0)
     const items = props.lineItemDescriptions[inv.id] ?? []
 
     // A refund invoice reads as a credit against the original, not a
@@ -255,6 +305,36 @@ const rows = computed<LedgerRow[]>(() => {
         : openCents > 0
           ? { statusText: `${t('Unpaid', 'Pendiente')} ${money(openCents)}`, statusTone: 'danger', statusDot: true }
           : { statusText: t('Paid', 'Pagado'), statusTone: 'success', statusDot: true }
+
+    const itemDetail = items.length > 0 ? items.map((d) => ({ label: t('Item', 'Artículo'), value: d })) : [{ label: t('Items', 'Artículos'), value: '—' }]
+
+    // One row for the visit: the receipt's number, money, status and every
+    // action it had, under the bono's name, with the session's facts in its
+    // detail. Pairing only ever takes a receipt that is not void and not a
+    // refund, so none of those branches above reaches here.
+    const session = pairedSession.get(inv.id)
+    if (session) {
+      const drawnFromBono = inv.status === 'paid' && !props.payments.some((p) => p.invoice_id === inv.id)
+      return {
+        key: `invoice-${inv.id}`,
+        kind: 'bonoVisit' as const,
+        ref: inv.invoice_number,
+        date: inv.created_at,
+        description: t('Bono session', 'Sesión de bono'),
+        sub: bonoSessionLabel(session),
+        debitCents: Math.max(inv.total_cents, 0),
+        creditCents: 0,
+        ...status,
+        // Paid with no payment against it: the bono's prepayment covered it.
+        note: drawnFromBono ? t('Paid from the bono.', 'Pagado con el bono.') : undefined,
+        voided: false,
+        invoiceId: inv.id,
+        invoiceOpenCents: openCents,
+        refundableCents,
+        appointmentId: session.appointment_id ?? undefined,
+        detail: [...itemDetail, ...bonoSessionDetail(session, sessionRefs.get(session.id) ?? '')],
+      }
+    }
 
     return {
       key: `invoice-${inv.id}`,
@@ -330,6 +410,10 @@ const rows = computed<LedgerRow[]>(() => {
       p.amount_cents > 0 &&
       !creditPaymentIds.has(p.id) &&
       !props.invoices.some((i) => i.refunds_payment_id === p.id),
+    // A processor dated a Stripe or GoCardless charge itself, and a top-up's
+    // account_credits row keeps its own date: change_payment_date() refuses
+    // those, so the action is not offered on them.
+    paymentDateChangeable: !p.stripe_payment_intent_id && !props.gocardlessPaymentRefs?.[p.id] && p.method !== 'credit' && !creditPaymentIds.has(p.id),
     date: p.paid_at,
     // Negative only for the payments row createRefund() inserts alongside a
     // refund invoice, so this money goes back out belongs in Debit like any
@@ -365,10 +449,11 @@ const rows = computed<LedgerRow[]>(() => {
     ],
   }))
 
-  const sessionRows: LedgerRow[] = props.packageSessions.map((ps) => ({
+  const sessionRows: LedgerRow[] = props.packageSessions.filter((ps) => !pairedSessionIds.has(ps.id)).map((ps) => ({
     key: `pkgsession-${ps.id}`,
     kind: 'bono' as const,
-    ref: '',
+    ref: sessionRefs.get(ps.id) ?? '',
+    appointmentId: ps.appointment_id ?? undefined,
     date: ps.used_at,
     description: ps.package_name
       ? `${t('Visit from', 'Visita del bono')} ${ps.package_name}`
@@ -427,7 +512,7 @@ const rows = computed<LedgerRow[]>(() => {
       .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
       .map((row, i) => ({ ...row, ref: `${prefix}-${i + 1}` }))
 
-  const allRows = [...invoiceRows, ...withSyntheticRefs(paymentRows, 'PAY'), ...withSyntheticRefs(creditRows, 'CR'), ...withSyntheticRefs(sessionRows, 'PKG')]
+  const allRows = [...invoiceRows, ...withSyntheticRefs(paymentRows, 'PAY'), ...withSyntheticRefs(creditRows, 'CR'), ...sessionRows]
   return allRows.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
 })
 
@@ -438,14 +523,17 @@ function toggleExpanded(key: string) {
 // --- Filter ---------------------------------------------------------------
 type LedgerFilter = 'all' | 'receipts' | 'payments' | 'bonos'
 const filter = ref<LedgerFilter>('all')
-function filterOf(kind: LedgerKind): Exclude<LedgerFilter, 'all'> {
-  if (kind === 'receipt' || kind === 'refundReceipt') return 'receipts'
-  if (kind === 'paymentIn' || kind === 'paymentOut') return 'payments'
-  return 'bonos'
+// A bono visit is a receipt AND a bono session, so it is under both.
+function inFilter(kind: LedgerKind, f: LedgerFilter): boolean {
+  if (f === 'all') return true
+  if (kind === 'bonoVisit') return f === 'receipts' || f === 'bonos'
+  if (kind === 'receipt' || kind === 'refundReceipt') return f === 'receipts'
+  if (kind === 'paymentIn' || kind === 'paymentOut') return f === 'payments'
+  return f === 'bonos'
 }
-const visibleRows = computed(() => (filter.value === 'all' ? rows.value : rows.value.filter((r) => filterOf(r.kind) === filter.value)))
+const visibleRows = computed(() => rows.value.filter((r) => inFilter(r.kind, filter.value)))
 const filters = computed(() => {
-  const count = (f: LedgerFilter) => (f === 'all' ? rows.value.length : rows.value.filter((r) => filterOf(r.kind) === f).length)
+  const count = (f: LedgerFilter) => rows.value.filter((r) => inFilter(r.kind, f)).length
   return ([
     { key: 'all', label: t('All', 'Todo') },
     { key: 'receipts', label: t('Receipts', 'Recibos') },
@@ -460,6 +548,7 @@ const KIND_TILE: Record<LedgerKind, { icon: LedgerIconName; tone: string }> = {
   paymentIn: { icon: 'money-in', tone: 'bg-success-bg text-success-accent' },
   paymentOut: { icon: 'money-out', tone: 'bg-danger-bg text-danger-text' },
   bono: { icon: 'bono', tone: 'bg-info-bg text-info-accent' },
+  bonoVisit: { icon: 'bono', tone: 'bg-info-bg text-info-accent' },
   credit: { icon: 'credit', tone: 'bg-info-bg text-info-accent' },
 }
 
@@ -500,6 +589,16 @@ function actionGroups(row: LedgerRow): ActionGroup[] {
     if (g.actions.length > 0) groups.push(g)
   }
 
+  // The visit a bono row is for. Its session is given back from there --
+  // cancelling or deleting the visit, or undoing a completed one -- which is
+  // where return_visit_bono_session and undo_visit already run; the ledger
+  // offered no way to do it before and does not grow a second one now. On a
+  // receipt it sits with the receipt's documents, before the delete.
+  const openVisit = (): ActionGroup => ({
+    key: 'visit',
+    actions: row.appointmentId ? [{ key: 'visit', label: t('Open visit', 'Abrir cita'), icon: 'calendar', to: `/calendar?appointment=${row.appointmentId}`, dataCy: 'ledger-open-visit' }] : [],
+  })
+
   if (row.paymentId) {
     const paymentId = row.paymentId
     push({
@@ -510,6 +609,11 @@ function actionGroups(row: LedgerRow): ActionGroup[] {
           : []),
         ...(props.canChangePaymentMethod && row.paymentAmountCorrectable
           ? [{ key: 'amount', label: t('Correct amount…', 'Corregir importe…'), icon: 'pencil' as const, dataCy: 'payment-correct-amount', run: () => openAmountModal(paymentId, row.paymentAmountCents ?? 0) }]
+          : []),
+        // Same gate as changing the method: both correct a payment already
+        // received, and change_payment_date() checks the same two permissions.
+        ...(props.canChangePaymentMethod && row.paymentDateChangeable
+          ? [{ key: 'date', label: t('Change date…', 'Cambiar fecha…'), icon: 'calendar' as const, dataCy: 'payment-change-date', run: () => openDateModal(paymentId, row.date, row.paymentMethod ?? '', row.paymentAmountCents ?? 0) }]
           : []),
       ],
     })
@@ -569,6 +673,7 @@ function actionGroups(row: LedgerRow): ActionGroup[] {
             },
       ],
     })
+    push(openVisit())
     push({
       key: 'money',
       actions: [
@@ -586,6 +691,8 @@ function actionGroups(row: LedgerRow): ActionGroup[] {
       actions: props.canDeleteInvoices ? [{ key: 'delete', label: t('Delete receipt', 'Eliminar recibo'), icon: 'trash', tone: 'danger', run: () => emit('deleteInvoice', invoiceId) }] : [],
     })
   }
+
+  if (!row.invoiceId) push(openVisit())
 
   if (row.kind === 'credit' && props.spendableCreditCents > 0) {
     push({ key: 'credit', actions: [{ key: 'transfer', label: t('Transfer credit', 'Transferir crédito'), icon: 'transfer', run: openTransferCredit }] })
@@ -840,6 +947,121 @@ function submitAmountCorrection() {
   closeAmountModal()
 }
 
+// Moving a payment recorded on the wrong day to the day it was really made.
+// change_payment_date() moves paid_at and nothing else, keeping the time of
+// day. What the person needs to know before saving is what does NOT move with
+// it, and that is read here when the dialog opens: a factura keeps its own
+// issue date and VeriFactu record, and a cash count already closed on either
+// day keeps the figures it was closed with. The two date limits (not before
+// the payment a refund sends back, not after a refund of it) are the
+// function's own, mirrored on the input so the picker cannot offer them.
+const dateModalPaymentId = ref<string | null>(null)
+const dateModalCurrent = ref('')
+const dateModalValue = ref('')
+const dateModalMethod = ref('')
+const dateModalMin = ref<string | undefined>(undefined)
+const dateModalMax = ref('')
+const dateModalFactura = ref<{ number: string; issued_at: string } | null>(null)
+const dateModalProcessor = ref(false)
+const dateModalClosedDays = ref<string[]>([])
+
+function openDateModal(paymentId: string, paidAt: string, method: string, amountCents: number) {
+  const current = dateKeyFor(new Date(paidAt))
+  const today = dateKeyFor(new Date())
+  dateModalPaymentId.value = paymentId
+  dateModalCurrent.value = current
+  dateModalValue.value = current
+  dateModalMethod.value = method
+  dateModalFactura.value = null
+  dateModalProcessor.value = false
+  dateModalClosedDays.value = []
+  // A refund: not before the payment it sends back.
+  const refundInvoiceId = amountCents < 0 ? props.payments.find((p) => p.id === paymentId)?.invoice_id : null
+  const refundOf = refundInvoiceId ? props.invoices.find((i) => i.id === refundInvoiceId)?.refunds_payment_id : null
+  const refunded = refundOf ? props.payments.find((p) => p.id === refundOf) : undefined
+  dateModalMin.value = refunded ? dateKeyFor(new Date(refunded.paid_at)) : undefined
+  // A payment: not after the first refund of it.
+  const refundInvoiceIds = new Set(props.invoices.filter((i) => i.refunds_payment_id === paymentId).map((i) => i.id))
+  const firstRefund = props.payments
+    .filter((p) => p.amount_cents < 0 && p.invoice_id && refundInvoiceIds.has(p.invoice_id))
+    .map((p) => dateKeyFor(new Date(p.paid_at)))
+    .sort()[0]
+  dateModalMax.value = firstRefund && firstRefund < today ? firstRefund : today
+  void loadDateModalFacts(paymentId)
+}
+
+async function loadDateModalFacts(paymentId: string) {
+  const [{ data: factura }, { data: payment }] = await Promise.all([
+    supabase.from('facturas').select('number, issued_at').eq('payment_id', paymentId).neq('kind', 'rectificativa').is('annulled_at', null).maybeSingle(),
+    // Not on the ledger's own rows: what else ties a payment to a processor.
+    supabase.from('payments').select('stripe_invoice_id, gocardless_refund_id').eq('id', paymentId).maybeSingle(),
+  ])
+  if (dateModalPaymentId.value !== paymentId) return
+  dateModalFactura.value = (factura as { number: string; issued_at: string } | null) ?? null
+  const p = payment as { stripe_invoice_id: string | null; gocardless_refund_id: string | null } | null
+  dateModalProcessor.value = !!(p?.stripe_invoice_id || p?.gocardless_refund_id)
+}
+
+// Cash only: whether the drawer of the day it leaves or the day it moves to
+// was already counted and closed. A count is a fact about that moment and is
+// never rewritten, so the closed day will no longer match its payments.
+async function loadClosedCashDays(paymentId: string, days: string[]) {
+  if (dateModalMethod.value !== 'cash' || days.length === 0) {
+    dateModalClosedDays.value = []
+    return
+  }
+  const bounds = days.map((d) => {
+    const start = new Date(`${d}T00:00:00`)
+    const end = new Date(start)
+    end.setDate(end.getDate() + 1)
+    return { d, start, end }
+  })
+  const from = new Date(Math.min(...bounds.map((b) => b.start.getTime()))).toISOString()
+  const until = new Date(Math.max(...bounds.map((b) => b.end.getTime()))).toISOString()
+  const { data } = await supabase
+    .from('cash_shifts')
+    .select('opened_at, closed_at')
+    .eq('account_id', store.accountId!)
+    .not('counted_cash_cents', 'is', null)
+    .not('closed_at', 'is', null)
+    .lt('opened_at', until)
+    .gt('closed_at', from)
+  if (dateModalPaymentId.value !== paymentId) return
+  const shifts = (data as { opened_at: string; closed_at: string }[] | null) ?? []
+  dateModalClosedDays.value = bounds
+    .filter((b) => shifts.some((s) => new Date(s.opened_at) < b.end && new Date(s.closed_at) > b.start))
+    .map((b) => b.d)
+}
+
+watch([dateModalPaymentId, dateModalValue], ([paymentId, value]) => {
+  if (!paymentId) return
+  const days = [dateModalCurrent.value, ...(value && value !== dateModalCurrent.value ? [value] : [])]
+  void loadClosedCashDays(paymentId, days)
+})
+
+function closeDateModal() {
+  dateModalPaymentId.value = null
+}
+
+const dateModalValid = computed(
+  () =>
+    !dateModalProcessor.value &&
+    !!dateModalValue.value &&
+    dateModalValue.value !== dateModalCurrent.value &&
+    dateModalValue.value <= dateModalMax.value &&
+    (!dateModalMin.value || dateModalValue.value >= dateModalMin.value),
+)
+
+function submitDateChange() {
+  if (!dateModalPaymentId.value || !dateModalValid.value) return
+  emit('changePaymentDate', { paymentId: dateModalPaymentId.value, paidOn: dateModalValue.value })
+  closeDateModal()
+}
+
+function formatDayKey(day: string) {
+  return formatDate(`${day}T12:00:00`)
+}
+
 // A receipt that sold products (Settings > Products & stock): what can still
 // come back to the shelf -- sold on it, less returned against it already --
 // offered with the refund, all of it by default. Read from the receipt's own
@@ -922,7 +1144,7 @@ watch(transferSearch, (value) => {
       .from('patients')
       .select('id, first_name, last_name')
       .neq('id', props.patientId)
-      .ilike('search_name', `%${normalizeSearchTerm(value.trim())}%`)
+      .or(searchNameFilter(value.trim()))
       .limit(8)
     transferResults.value = data ?? []
   }, 250)
@@ -1003,6 +1225,9 @@ useFocusTrap(methodPanel, closeMethodModal, () => !!methodModalPaymentId.value)
 const amountTitleId = useId()
 const amountPanel = ref<HTMLElement | null>(null)
 useFocusTrap(amountPanel, closeAmountModal, () => !!amountModalPaymentId.value)
+const dateTitleId = useId()
+const datePanel = ref<HTMLElement | null>(null)
+useFocusTrap(datePanel, closeDateModal, () => !!dateModalPaymentId.value)
 const refundTitleId = useId()
 const refundPanel = ref<HTMLElement | null>(null)
 useFocusTrap(refundPanel, closeRefundModal, () => refundModalOpen.value)
@@ -1175,7 +1400,7 @@ const fieldId = useId()
                     <template v-for="(g, gi) in rowActions[row.key]" :key="g.key">
                       <div v-if="gi > 0" role="separator" class="mx-1 my-1 border-t border-line-divider"></div>
                       <template v-for="a in g.actions" :key="a.key">
-                        <NuxtLink v-if="a.to" role="menuitem" :to="a.to" :class="menuItemClass(a)" @click="rowMenuKey = null">
+                        <NuxtLink v-if="a.to" role="menuitem" :to="a.to" :data-cy="a.dataCy" :class="menuItemClass(a)" @click="rowMenuKey = null">
                           <PatientsLedgerIcon :name="a.icon" class="h-4 w-4 shrink-0 text-ink-muted" />{{ a.label }}
                         </NuxtLink>
                         <p v-else-if="a.textOnly" class="px-2.5 py-2 text-[12.5px] text-ink-faint">{{ a.label }}</p>
@@ -1210,7 +1435,7 @@ const fieldId = useId()
                     <div class="flex flex-col gap-1.5" :class="g.danger ? 'ml-auto items-end' : ''">
                       <div class="flex flex-wrap items-center gap-2">
                         <template v-for="a in g.actions" :key="a.key">
-                          <NuxtLink v-if="a.to" :to="a.to" :class="actionButtonClass(a)">
+                          <NuxtLink v-if="a.to" :to="a.to" :data-cy="a.dataCy" :class="actionButtonClass(a)">
                             <PatientsLedgerIcon :name="a.icon" class="h-4 w-4 shrink-0 text-ink-muted" />{{ a.label }}
                           </NuxtLink>
                           <span v-else-if="a.textOnly" class="inline-flex h-8 items-center text-[12px] text-ink-faint touch:h-10" :data-cy="a.dataCy">{{ a.label }}</span>
@@ -1259,7 +1484,7 @@ const fieldId = useId()
     </div>
   </section>
 
-  <div v-if="transferModalOpen" class="fixed inset-0 z-20 flex items-center justify-center bg-scrim/40 p-4" @click.self="transferModalOpen = false">
+  <div v-if="transferModalOpen" class="fixed inset-0 z-20 flex items-center justify-center bg-scrim/40 p-4" v-backdrop-close="() => { transferModalOpen = false }">
     <div ref="transferPanel" role="dialog" aria-modal="true" :aria-labelledby="transferTitleId" class="max-h-full w-full max-w-sm overflow-y-auto rounded-card border border-line bg-surface p-4 shadow-popover">
       <p :id="transferTitleId" class="text-[13.5px] font-semibold text-ink-700">{{ t('Transfer credit', 'Transferir crédito') }}</p>
       <p class="mt-1 text-[12px] text-ink-faint">{{ t('Moves an amount from this patient\'s credit', 'Mueve un importe del crédito de este paciente') }} ({{ formatEur(spendableCreditCents) }} {{ t('available', 'disponible') }}) {{ t('to another patient\'s account.', 'a la cuenta de otro paciente.') }}</p>
@@ -1310,7 +1535,7 @@ const fieldId = useId()
     </div>
   </div>
 
-  <div v-if="methodModalPaymentId" class="fixed inset-0 z-20 flex items-center justify-center bg-scrim/40 p-4" @click.self="closeMethodModal">
+  <div v-if="methodModalPaymentId" class="fixed inset-0 z-20 flex items-center justify-center bg-scrim/40 p-4" v-backdrop-close="closeMethodModal">
     <div ref="methodPanel" role="dialog" aria-modal="true" :aria-labelledby="methodTitleId" class="max-h-full w-full max-w-sm overflow-y-auto rounded-card border border-line bg-surface p-4 shadow-popover" data-cy="payment-method-modal">
       <p :id="methodTitleId" class="text-[13.5px] font-semibold text-ink-700">{{ t('Change payment method', 'Cambiar método de pago') }}</p>
       <p class="mt-1 text-[12px] text-ink-faint">
@@ -1337,7 +1562,7 @@ const fieldId = useId()
     </div>
   </div>
 
-  <div v-if="amountModalPaymentId" class="fixed inset-0 z-20 flex items-center justify-center bg-scrim/40 p-4" @click.self="closeAmountModal">
+  <div v-if="amountModalPaymentId" class="fixed inset-0 z-20 flex items-center justify-center bg-scrim/40 p-4" data-cy="payment-amount-backdrop" v-backdrop-close="closeAmountModal">
     <div ref="amountPanel" role="dialog" aria-modal="true" :aria-labelledby="amountTitleId" class="max-h-full w-full max-w-sm overflow-y-auto rounded-card border border-line bg-surface p-4 shadow-popover" data-cy="payment-amount-modal">
       <p :id="amountTitleId" class="text-[13.5px] font-semibold text-ink-700">{{ t('Correct payment amount', 'Corregir importe del pago') }}</p>
       <p class="mt-1 text-[12px] text-ink-faint">
@@ -1391,7 +1616,62 @@ const fieldId = useId()
     </div>
   </div>
 
-  <div v-if="refundModalOpen" class="fixed inset-0 z-20 flex items-center justify-center bg-scrim/40 p-4" @click.self="closeRefundModal">
+  <div v-if="dateModalPaymentId" class="fixed inset-0 z-20 flex items-center justify-center bg-scrim/40 p-4" v-backdrop-close="closeDateModal">
+    <div ref="datePanel" role="dialog" aria-modal="true" :aria-labelledby="dateTitleId" class="max-h-full w-full max-w-sm overflow-y-auto rounded-card border border-line bg-surface p-4 shadow-popover" data-cy="payment-date-modal">
+      <p :id="dateTitleId" class="text-[13.5px] font-semibold text-ink-700">{{ t('Change payment date', 'Cambiar fecha del pago') }}</p>
+      <p class="mt-1 text-[12px] text-ink-faint">
+        {{
+          t(
+            'For a payment recorded on the wrong day. The amount, method and receipt stay as they are; reports move it to the new day, and the change is logged with your name.',
+            'Para un pago registrado en un día equivocado. El importe, el método y el recibo no cambian; los informes lo pasan al nuevo día y el cambio queda registrado con tu nombre.',
+          )
+        }}
+      </p>
+      <p v-if="dateModalProcessor" class="mt-3 rounded-ctl border border-danger-border bg-danger-bg px-2.5 py-1.5 text-[12px] text-danger-text" data-cy="payment-date-processor">
+        {{ t('This payment went through a payment processor, which dated it. Its date cannot be changed.', 'Este pago pasó por una pasarela de pago, que le puso la fecha. No se puede cambiar.') }}
+      </p>
+      <template v-else>
+        <div class="mt-3">
+          <label :for="`${fieldId}-dateModalValue`" class="block text-[11px] text-ink-muted">
+            {{ t(`Paid on (recorded: ${formatDayKey(dateModalCurrent)})`, `Pagado el (registrado: ${formatDayKey(dateModalCurrent)})`) }}
+          </label>
+          <input
+            :id="`${fieldId}-dateModalValue`"
+            v-model="dateModalValue"
+            type="date"
+            :min="dateModalMin"
+            :max="dateModalMax"
+            data-cy="payment-date-input"
+            class="mt-0.5 w-44 rounded-ctlSm border border-line-control px-2 py-1.5 text-[13px]"
+          />
+        </div>
+        <p v-if="dateModalFactura" class="mt-3 text-[12px] text-ink-muted" data-cy="payment-date-factura">
+          {{
+            t(
+              `Factura ${dateModalFactura.number} of ${formatDate(dateModalFactura.issued_at)} does not change: it keeps its issue date and its VeriFactu record.`,
+              `La factura ${dateModalFactura.number} del ${formatDate(dateModalFactura.issued_at)} no cambia: conserva su fecha de expedición y su registro VeriFactu.`,
+            )
+          }}
+        </p>
+        <p v-for="day in dateModalClosedDays" :key="day" class="mt-2 rounded-ctl border border-amber-border bg-amber-bg px-2.5 py-1.5 text-[12px] text-amber-text" data-cy="payment-date-closed-cash">
+          {{
+            t(
+              `The cash for ${formatDayKey(day)} was already counted and closed. That close keeps the figures it was closed with; the day's report will no longer match it.`,
+              `La caja del ${formatDayKey(day)} ya se contó y se cerró. Ese cierre conserva sus cifras; el informe del día dejará de cuadrar con él.`,
+            )
+          }}
+        </p>
+      </template>
+      <div class="mt-4 flex items-center justify-end gap-2">
+        <button type="button" class="text-[12.5px] text-ink-faint hover:text-ink-muted" @click="closeDateModal">{{ t('Cancel', 'Cancelar') }}</button>
+        <UiBtn variant="primary" size="sm" data-cy="payment-date-save" :disabled="!dateModalValid" @click="submitDateChange">
+          {{ t('Change date', 'Cambiar fecha') }}
+        </UiBtn>
+      </div>
+    </div>
+  </div>
+
+  <div v-if="refundModalOpen" class="fixed inset-0 z-20 flex items-center justify-center bg-scrim/40 p-4" v-backdrop-close="closeRefundModal">
     <div ref="refundPanel" role="dialog" aria-modal="true" :aria-labelledby="refundTitleId" class="max-h-full w-full max-w-sm overflow-y-auto rounded-card border border-line bg-surface p-4 shadow-popover">
       <p :id="refundTitleId" class="text-[13.5px] font-semibold text-ink-700">{{ t('Refund', 'Reembolso') }}</p>
       <p v-if="refundThroughGoCardless" class="mt-1 text-[12px] text-ink-muted2" data-cy="refund-through-gocardless">

@@ -27,6 +27,7 @@ const { can } = usePermission()
 const { showToast } = useToast()
 const logAccess = useAccessLog()
 const patientId = route.params.id as string
+const backTo = usePatientBackLink(patientId)
 
 const patient = ref<Tables<'patients'> | null>(null)
 const notFound = ref(false)
@@ -152,7 +153,10 @@ const clinicName = computed(() => store.clinics.find((c) => c.id === patient.val
 
 // Only the two figures the banner's pill reads; the rest of the account's
 // money is Billing's own business and is loaded there.
-const { outstandingCents, availableCents } = usePatientFinancialSummary(patientId)
+const { outstandingCents, availableCents, activePackages } = usePatientFinancialSummary(patientId)
+// Someone else's bonos shared with this patient: a pill of their own beside
+// the balance, since availableCents leaves them out (UiBalancePill).
+const sharedBonos = computed(() => activePackages.value.filter((p) => p.shared))
 
 const isVip = computed(() => !!patient.value?.tags.some((tag) => tag.toUpperCase() === 'VIP'))
 
@@ -414,6 +418,7 @@ function onTabKeydown(event: KeyboardEvent) {
         :is-vip="isVip"
         :available-cents="availableCents"
         :outstanding-cents="outstandingCents"
+        :shared-bonos="sharedBonos"
         :clinic-name="clinicName"
         :practitioner-name="practitionerName"
         :can-contact="canContact"
@@ -426,6 +431,7 @@ function onTabKeydown(event: KeyboardEvent) {
         :archiving="archiving"
         :primary-number="primaryNumber"
         :tutor="tutor"
+        :back-to="backTo"
         @photo-updated="loadPatient"
         @message="whatsAppOpen = true"
         @send-app="appInviteOpen = true"

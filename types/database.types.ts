@@ -11461,6 +11461,7 @@ export type Database = {
           patient_id: string | null
           preferred_language: string | null
           recall_priority: boolean | null
+          search_name: string | null
           tags: string[] | null
         }
         Relationships: [
@@ -11493,6 +11494,7 @@ export type Database = {
           patient_id: string | null
           recall_dismissed_at: string | null
           recall_snoozed_until: string | null
+          search_name: string | null
         }
         Relationships: []
       }
@@ -11584,6 +11586,14 @@ export type Database = {
       account_has_blind_spot: {
         Args: { p_account_id: string }
         Returns: boolean
+      }
+      account_patient_tags: {
+        Args: { p_account_id: string }
+        Returns: { tag: string; patient_count: number }[]
+      }
+      rewrite_patient_tags: {
+        Args: { p_account_id: string; p_tags: string[]; p_into?: string | null }
+        Returns: number
       }
       anonymize_patient: {
         Args: { p_patient_id: string }
@@ -11987,6 +11997,7 @@ export type Database = {
         Returns: { all_count: number; mine: number; unassigned: number; unread: number }[]
       }
       inbox_growth_account_ids: { Args: never; Returns: string[] }
+      whatsapp_number_unreachable_since: { Args: { p_account_id: string; p_phone: string }; Returns: string | null }
       patients_matching: {
         Args: { p_filters?: Json; p_clinic_id?: string }
         Returns: Database["public"]["Tables"]["patients"]["Row"][]

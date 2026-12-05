@@ -40,7 +40,7 @@ export interface LedgerBonoPaymentRow {
   patients: { first_name: string; last_name: string | null } | null
 }
 export interface PatientLedger {
-  invoices: { id: string; invoice_number: string; status: string; total_cents: number; created_at: string; is_refund: boolean; refunds_invoice_id: string | null; refunds_payment_id: string | null }[]
+  invoices: { id: string; invoice_number: string; status: string; total_cents: number; created_at: string; is_refund: boolean; refunds_invoice_id: string | null; refunds_payment_id: string | null; appointment_id?: string | null }[]
   payments: { id: string; invoice_id: string | null; amount_cents: number; method: string; paid_at: string; package_purchase_id: string | null; external_reference: string | null; purpose: string | null; created_by: string | null; stripe_payment_intent_id: string | null; team_members: { full_name: string | null } | null }[]
   account_credits: { id: string; amount_cents: number; reason: string | null; method: string | null; invoice_id: string | null; payment_id: string | null; created_at: string; external_reference: string | null; is_spend?: boolean }[]
   active_memberships: ActiveMembership[]
@@ -50,8 +50,18 @@ export interface PatientLedger {
   /** get_my_shared_packages, when the shares table showed the caller nothing. */
   my_shared_packages: { id: string; package_name: string; sessions_total: number; sessions_used: number; price_cents: number; is_closed: boolean; owner_first_name: string; owner_last_name: string | null }[] | null
   // The Billing tab's own cards. Null unless the ledger was asked for in detail.
-  line_items: { invoice_id: string; description: string }[] | null
-  package_sessions: { id: string; amount_cents: number; used_at: string; package_purchases: { package_name: string } | null }[] | null
+  line_items: { invoice_id: string; description: string; package_purchase_id?: string | null }[] | null
+  // appointment_id, package_purchase_id and sessions_after from
+  // 20261204191500: optional, as a database not yet migrated leaves them out.
+  package_sessions: {
+    id: string
+    amount_cents: number
+    used_at: string
+    appointment_id?: string | null
+    package_purchase_id?: string | null
+    sessions_after?: number
+    package_purchases: { package_name: string; sessions_total?: number; sessions_used?: number } | null
+  }[] | null
   payment_schedules: { id: string; package_purchase_id: string | null; patient_membership_id: string | null; interval: string; interval_count: number; installments_total: number | null; installments_paid: number; status: string }[] | null
   stripe_payment_events: { id: string; payment_schedule_id: string; period_start: string; amount_cents: number; status: string }[] | null
   memberships: { id: string; membership_name: string; price_cents: number; status: string; started_at: string; billing_interval: string | null; billing_interval_count: number | null; memberships: { billing_interval: string; billing_interval_count: number } | null }[] | null

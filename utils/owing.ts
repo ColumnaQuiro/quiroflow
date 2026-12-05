@@ -98,6 +98,51 @@ export function outstandingCentsOf(invoices: OwingInvoice[], payments: OwingPaym
   return Math.min(unpaidCents, Math.max(0, invoicedCents - paidCents))
 }
 
+export interface OwedInvoice extends OwingInvoice {
+  created_at: string
+}
+
+/**
+ * What is really owed on each unpaid invoice -- outstandingCentsOf split by
+ * receipt, so the receipts add up to what the patient owes. Anything not in
+ * the map (paid, void, a refund) owes nothing.
+ *
+ * An invoice's own remainder (its total less the payments allocated to it)
+ * overstates it wherever money arrived without naming a charge, which is every
+ * imported PracticeHub payment. One patient paid 90,00 for a 45,00 visit and
+ * then had a 50,00 visit: 5,00 owed, reported as 5,00 -- while that visit's
+ * receipt, nothing allocated to it, offered "Collect 50,00" and "Write off
+ * 50,00". Writing that off would have condoned 45,00 the patient had already
+ * paid and left it on their account as credit.
+ *
+ * The money covering unpaid receipts without being allocated to them is the
+ * gap between what they say is unpaid and what is really owed. It is spread
+ * over them oldest first, which is how settle_imported_invoices() decides
+ * PracticeHub's statuses and how a patient pays: last April's visit before
+ * today's.
+ */
+export function owedByInvoice(invoices: OwedInvoice[], payments: OwingPayment[]): Map<string, number> {
+  const allocated = new Map<string, number>()
+  for (const p of payments) {
+    if (!p.invoice_id) continue
+    allocated.set(p.invoice_id, (allocated.get(p.invoice_id) ?? 0) + p.amount_cents)
+  }
+  const unpaid = invoices
+    .filter((i) => i.status !== 'void' && i.status !== 'paid' && !i.is_refund)
+    .map((i) => ({ id: i.id, created_at: i.created_at, remainder: Math.max(0, i.total_cents - (allocated.get(i.id) ?? 0)) }))
+    .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))
+
+  const unpaidCents = unpaid.reduce((sum, i) => sum + i.remainder, 0)
+  let coverCents = Math.max(0, unpaidCents - outstandingCentsOf(invoices, payments))
+  const owed = new Map<string, number>()
+  for (const i of unpaid) {
+    const covered = Math.min(i.remainder, coverCents)
+    coverCents -= covered
+    owed.set(i.id, i.remainder - covered)
+  }
+  return owed
+}
+
 /**
  * What a patient can put towards a charge as "credit on account": the credit
  * ledger in full, plus money paid ahead -- paid beyond what has been charged

@@ -850,6 +850,19 @@ watch(selectedKey, (key) => {
 
 // The patient's next visit, in the thread header (useNextVisit).
 const { next: nextVisit, loaded: nextVisitLoaded } = useNextVisit(() => selected.value?.patientId)
+// Whether our WhatsApps reach them at all, as on web (pages/inbox.vue):
+// asked again when a status or a message lands on this thread.
+const { unreachableSince, reload: reloadReach } = useWhatsappReach(() => ({
+  accountId: props.accountId,
+  patientId: selected.value?.patientId ?? null,
+  phone: selected.value?.patientId ? null : selected.value?.phoneNumber ?? null,
+}))
+watch(
+  () => (thread.value.length ? `${thread.value.length}|${thread.value.slice(-5).map((m) => m.status).join(',')}` : ''),
+  (now, before) => {
+    if (before) reloadReach().catch(() => {})
+  },
+)
 const nextVisitWhen = (iso: string) => new Date(iso).toLocaleString(t('en-GB', 'es-ES'), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: staffContext.value?.timeZone ?? undefined })
 
 // Internal notes (inbox_notes), as in the web Inbox: the team's, in the
@@ -2306,6 +2319,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
       </div>
 
       <div class="shrink-0 border-t border-line bg-surface p-3">
+        <InboxUnreachableBanner v-if="unreachableSince && !noteMode && replyChannel === 'whatsapp'" :since="unreachableSince" :phone="selected?.phoneNumber" />
         <!-- One row for the two things beside the composer, as on web
              (pages/inbox.vue): a note for the team, always possible whatever
              WhatsApp's window says (it is never sent), and the
@@ -2479,7 +2493,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
 
     <!-- The filters behind the Filters button: who it is assigned to, who is
          writing, the narrower ones, labels, and the snoozed and archived. -->
-    <div v-if="filtersOpen" class="absolute inset-0 z-40 flex flex-col justify-end bg-black/30 md:items-center md:justify-center" data-cy="inbox-filters-sheet" @click.self="filtersOpen = false">
+    <div v-if="filtersOpen" class="absolute inset-0 z-40 flex flex-col justify-end bg-black/30 md:items-center md:justify-center" data-cy="inbox-filters-sheet" v-backdrop-close="() => { filtersOpen = false }">
       <div v-sheet-drag="() => (filtersOpen = false)" role="dialog" aria-modal="true" :aria-label="t('Filters', 'Filtros')" class="flex max-h-[88%] w-full flex-col gap-4 overflow-y-auto rounded-t-[22px] bg-surface px-4 pt-2.5 shadow-popover md:max-w-[440px] md:rounded-[18px] md:pt-5" style="padding-bottom: max(env(safe-area-inset-bottom), 1.25rem)">
         <div class="mx-auto h-1 w-[38px] shrink-0 rounded-full bg-line-control md:hidden" />
         <div class="flex items-center justify-between">
@@ -2551,7 +2565,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
     </div>
 
     <!-- Assign the open conversation -->
-    <div v-if="assignOpen && selected" class="absolute inset-0 z-40 flex flex-col justify-end bg-black/30 md:items-center md:justify-center" data-cy="inbox-assign-sheet" @click.self="assignOpen = false">
+    <div v-if="assignOpen && selected" class="absolute inset-0 z-40 flex flex-col justify-end bg-black/30 md:items-center md:justify-center" data-cy="inbox-assign-sheet" v-backdrop-close="() => { assignOpen = false }">
       <div v-sheet-drag="() => (assignOpen = false)" class="flex max-h-[80%] w-full flex-col gap-1 overflow-y-auto rounded-t-[22px] bg-surface px-4 pt-3 shadow-popover md:max-w-[380px] md:rounded-[18px] md:pt-4" style="padding-bottom: max(env(safe-area-inset-bottom), 1rem)" role="dialog" aria-modal="true" :aria-label="t('Assign', 'Asignar')">
         <p class="px-1 pb-1 text-[16px] font-semibold text-ink-900">{{ t('Assign to', 'Asignar a') }}</p>
         <button

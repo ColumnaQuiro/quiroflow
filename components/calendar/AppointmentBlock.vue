@@ -8,12 +8,16 @@ import { STAGE_TONE, STAGE_TONE_CLASS } from '../../composables/useAppointmentSt
 import type { VisitBono } from '../../utils/visitPayment'
 import { calendarBlockColors } from '../../utils/calendarPalette'
 import type { CalendarAviso, CalendarMark, CalendarSize } from '../../utils/calendarView'
+import type { StatusBadgeKind } from './StatusBadge.vue'
 
 // One appointment on the grid, drawn the way the canvas's BlockAnatomy board
 // lays it out:
 //
-// - The BORDER is the stage's shape: dashed while the visit is not firm
-//   (unconfirmed, booked online, wants to move), solid once it is.
+// - Not firm yet (unconfirmed, booked online, wants to move): by default the
+//   visit keeps its type's full colour and a badge says it (StatusBadge, in
+//   the pill's place, or in the top corner where there is no room). The
+//   person can ask for the old look in the gear (view.statusLook 'dashed'):
+//   white with a dashed border, amber for "wants to move".
 // - The PILL says where the patient is in the visit.
 // - RED means money, and nothing else.
 // - The appointment type's colour fills a live visit as chosen, never a bar;
@@ -76,6 +80,9 @@ export interface BlockView {
   tags?: string[]
   movedCount: number
   noNext: boolean
+  /** The visit falls on the patient's birthday (patients.date_of_birth, by
+   *  month and day: utils/birthday isBirthdayOn). A cake beside the name. */
+  birthday?: boolean
   marker?: VisitMarkerView | null
   /** Deleted ("Eliminar cita"), shown because "Hide deleted" is off. Drawn
    *  with the cancelled look; this only changes the pill's word. */
@@ -96,6 +103,10 @@ export interface BlockView {
    *  applyCalendarAvisos). Only the block obeys it: the data stays, so the
    *  hover card and the visit's panel still say what is owed or flagged. */
   hide?: Partial<Record<CalendarMark, boolean>>
+  /** How a visit not firm yet is drawn (utils/calendarView statusLook). Absent: the badge. */
+  statusLook?: 'icon' | 'dashed'
+  /** With the badge, no check on confirmed visits (the gear's "show the check" off). */
+  hideConfirmed?: boolean
 }
 
 const props = withDefaults(
@@ -142,6 +153,7 @@ const pillText = computed(() => (props.view.deleted ? t('Deleted', 'Eliminada') 
 const owesText = computed(() => t(`Owes ${formatEur(props.view.owesCents)}`, `Debe ${formatEur(props.view.owesCents)}`))
 const formsText = computed(() => pendingFormsLabel(props.view.pendingForms, t))
 const noNextText = computed(() => t('No next visit booked', 'Sin próxima cita reservada'))
+const birthdayText = computed(() => t('Birthday today', 'Cumpleaños hoy'))
 // Two or more live bonos (their own and a family one shared with them): the
 // checkout asks which pays, so the block names none of them either.
 const severalBonos = computed(() => (props.view.bono?.choices ?? 0) > 1)
@@ -166,6 +178,21 @@ const bonoChipText = computed(() => {
 const showOwes = computed(() => props.view.owesCents > 0 && !props.view.hide?.owes)
 const showRedFlag = computed(() => !!props.view.redFlags && !props.view.hide?.redFlag)
 const showStage = computed(() => !props.view.hide?.stage)
+// The badge in place of the dashed border. It stays with "Estado" switched
+// off for a visit not firm yet, as the border it replaces did; the check on a
+// confirmed one goes with the rest of the stage.
+const dashedLook = computed(() => props.view.statusLook === 'dashed')
+// Where the badge goes when the line has no pill for it: the top corner, at a
+// size the block can carry (9px on a 15-minute visit in a compact week).
+const cornerBadge = computed(() => !!statusKind.value && (props.size === 'compact' || ladder.value.pill === 'none'))
+const cornerSize = computed(() => (props.height < 18 ? 9 : width.value < 40 ? 10 : 12))
+const statusKind = computed<StatusBadgeKind | null>(() => {
+  const v = props.view
+  if (dashedLook.value || v.deleted) return null
+  if (v.stage === 'pending' || v.stage === 'online' || v.stage === 'resched') return v.stage
+  if (v.stage === 'confirmed' && showStage.value && !v.hideConfirmed) return 'confirmed'
+  return null
+})
 const lowBono = computed(() => !!props.view.bono && !severalBonos.value && props.view.bono.remaining <= 1 && !props.view.quietLowBono)
 const showBono = computed(() => !!props.view.bono && (!props.view.hide?.bono || lowBono.value))
 
@@ -183,6 +210,7 @@ const ladder = computed(() =>
     forms: props.view.pendingForms > 0,
     moved: props.view.movedCount,
     noNext: props.view.noNext,
+    birthday: !!props.view.birthday,
     // The care plan's re-exam mark is no longer drawn on the block (calendar
     // redesign, 30 Nov): the visit's panel and the new-visit panel still show
     // it, with the "booked as the wrong type" warning and its fix.
@@ -190,7 +218,7 @@ const ladder = computed(() =>
     // No badgeText: the practitioner is the name's underline (whoLineStyle),
     // which takes no room from anything, so the ladder has nothing to budget.
     pillText: pillText.value,
-    hidePill: !showStage.value,
+    hidePill: statusKind.value ? false : !showStage.value || (!dashedLook.value && props.view.stage === 'confirmed' && !!props.view.hideConfirmed),
     nameText: props.density === 'week' ? props.view.shortName : props.view.name,
     firstName: props.view.firstName,
     lastName: props.view.lastName,
@@ -220,27 +248,34 @@ const boxStyle = computed(() => {
   switch (props.view.stage) {
     case 'pending':
     case 'online':
-      return { background: 'rgb(var(--color-surface))', border: `1.5px dashed ${solid.value?.fill ?? mix(80)}` }
+      if (dashedLook.value) return { background: 'rgb(var(--color-surface))', border: `1.5px dashed ${solid.value?.fill ?? mix(80)}` }
+      return liveStyle()
     case 'completed':
       return { '--appt-type': typeColor.value }
     case 'resched':
+      return dashedLook.value ? {} : liveStyle()
     case 'noshow':
     case 'cancelled':
       return {}
     default:
-      if (solid.value) {
-        return { background: solid.value.fill, border: `1px solid ${solid.value.border}`, '--appt-on': solid.value.text, '--appt-on-muted': solid.value.textMuted }
-      }
-      return { background: mix(16), border: `1px solid ${mix(50)}` }
+      return liveStyle()
   }
 })
-const isSolid = computed(() => !!solid.value && !['pending', 'online', 'completed', 'resched', 'noshow', 'cancelled'].includes(props.view.stage))
+// A live visit in its type's colour: confirmed and on, and -- in the badge
+// look -- the ones not firm yet too.
+function liveStyle(): Record<string, string> {
+  if (solid.value) {
+    return { background: solid.value.fill, border: `1px solid ${solid.value.border}`, '--appt-on': solid.value.text, '--appt-on-muted': solid.value.textMuted }
+  }
+  return { background: mix(16), border: `1px solid ${mix(50)}` }
+}
+const isSolid = computed(() => !!solid.value && !['completed', 'noshow', 'cancelled', ...(dashedLook.value ? ['pending', 'online', 'resched'] : [])].includes(props.view.stage))
 const boxClass = computed(() => {
   switch (props.view.stage) {
     case 'completed':
       return 'appt-block-done'
     case 'resched':
-      return 'bg-warning-bg border-[1.5px] border-dashed border-warning-accent'
+      return dashedLook.value ? 'bg-warning-bg border-[1.5px] border-dashed border-warning-accent' : ''
     case 'noshow':
       return 'appt-block-struck border border-line-control'
     case 'cancelled':
@@ -251,17 +286,15 @@ const boxClass = computed(() => {
 })
 
 // The optional flags in the person's order (utils/calendarView).
-const DEFAULT_FLAG_ORDER: readonly CalendarAviso[] = ['forms', 'noNext', 'bonoEnding']
+const DEFAULT_FLAG_ORDER: readonly CalendarAviso[] = ['forms', 'noNext', 'bonoEnding', 'birthday']
+type NameFlag = 'forms' | 'noNext' | 'birthday'
+const flagFits = (k: CalendarAviso): k is NameFlag => (k === 'forms' && ladder.value.forms) || (k === 'noNext' && ladder.value.noNext) || (k === 'birthday' && ladder.value.birthday)
 const flagOrder = computed<readonly CalendarAviso[]>(() => props.view.flagOrder ?? DEFAULT_FLAG_ORDER)
-// Beside the name (day view): forms and "no next visit", where the ladder
-// found them room. The bono's own pill says it is ending, by its colour.
-const nameFlags = computed(() =>
-  week.value
-    ? []
-    : flagOrder.value.filter((k): k is 'forms' | 'noNext' => (k === 'forms' && ladder.value.forms) || (k === 'noNext' && ladder.value.noNext)),
-)
+// Beside the name (day view): forms, "no next visit" and the birthday, where
+// the ladder found them room. The bono's own pill says it is ending, by its colour.
+const nameFlags = computed(() => (week.value ? [] : flagOrder.value.filter(flagFits)))
 // Week view's bottom strip, after the money.
-const weekStripFlags = computed(() => flagOrder.value.filter((k): k is 'forms' | 'noNext' => (k === 'forms' && ladder.value.forms) || (k === 'noNext' && ladder.value.noNext)))
+const weekStripFlags = computed(() => flagOrder.value.filter(flagFits))
 // Struck through: did not happen (no-show, cancelled), or processed -- closed
 // with its charge recorded -- the way PracticeHub strikes a processed visit.
 // What is left unstruck on a past day is what still needs someone.
@@ -327,6 +360,7 @@ const compactStripes = computed(() => {
     if (k === 'forms' && v.pendingForms > 0) out.push({ key: 'forms', cls: 'bg-warning-text', title: formsText.value })
     if (k === 'noNext' && v.noNext) out.push({ key: 'noNext', cls: 'bg-ink-500', title: noNextText.value })
     if (k === 'bonoEnding' && lowBono.value) out.push({ key: 'bonoEnding', cls: 'bg-warning-accent', title: bonoText.value })
+    if (k === 'birthday' && v.birthday) out.push({ key: 'birthday', cls: 'bg-info-accent', title: birthdayText.value })
   }
   return out
 })
@@ -341,6 +375,7 @@ const ariaLabel = computed(() =>
     props.view.owesCents > 0 ? owesText.value : null,
     props.view.pendingForms > 0 ? formsText.value : null,
     props.view.noNext ? noNextText.value : null,
+    props.view.birthday ? birthdayText.value : null,
     props.view.redFlags ? t('Red flags on the record', 'Señales rojas en la ficha') : null,
   ]
     .filter(Boolean)
@@ -369,7 +404,7 @@ const ariaLabel = computed(() =>
       dim ? 'opacity-[.28]' : '',
       ring ? 'ring-2 ring-warning-accent ring-offset-1 ring-offset-surface' : '',
     ]"
-    :style="boxStyle"
+    :style="[boxStyle, cornerBadge ? { paddingRight: `${cornerSize + 4}px` } : {}]"
     :data-stage="view.stage"
     :data-size="size"
     :aria-label="ariaLabel"
@@ -417,14 +452,17 @@ const ariaLabel = computed(() =>
       <!-- Forms (a clipboard, with how many) and "no next visit", in the person's order. -->
       <template v-for="k in nameFlags" :key="k">
         <CalendarAlertChip v-if="k === 'forms'" kind="forms" :text="String(view.pendingForms)" :size="14" :label="formsText" data-cy="appt-block-forms" />
+        <CalendarAlertChip v-else-if="k === 'birthday'" kind="birthday" :size="14" :label="birthdayText" data-cy="appt-block-birthday" />
         <CalendarAlertChip v-else kind="noNext" :size="14" :label="noNextText" data-cy="appt-block-no-next" />
       </template>
       <span v-if="ladder.note" class="inline-flex shrink-0 text-warning-accent" :title="t('Clinical note', 'Nota clínica')" data-cy="appt-block-note">
         <CalendarBlockIcon kind="note" />
       </span>
       <span class="grow" />
+      <!-- Not firm yet, or confirmed: the badge, with its words where they fit. -->
+      <CalendarStatusBadge v-if="statusKind && ladder.pill !== 'none'" :kind="statusKind" :size="week ? 14 : 16" :label="ladder.pill === 'label' ? pillText : null" :title="pillText" />
       <span
-        v-if="ladder.pill !== 'none'"
+        v-else-if="ladder.pill !== 'none'"
         class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full font-normal leading-none"
         :class="[STAGE_TONE_CLASS[STAGE_TONE[view.stage]], week ? 'text-[11px]' : 'text-[11px]', ladder.pill === 'label' ? 'px-[7px] py-[3px]' : 'p-[2px]']"
         :title="pillText"
@@ -472,11 +510,17 @@ const ariaLabel = computed(() =>
       <span v-if="ladder.owes === 'strip'" class="flex-1 bg-danger-text" :title="owesText" data-cy="appt-block-owes" />
       <template v-for="k in weekStripFlags" :key="k">
         <span v-if="k === 'forms'" class="flex-1 bg-warning-accent" :title="formsText" data-cy="appt-block-forms" />
+        <span v-else-if="k === 'birthday'" class="flex-1 bg-info-accent" :title="birthdayText" data-cy="appt-block-birthday" />
         <span v-else class="flex-1 bg-ink-500" :title="noNextText" data-cy="appt-block-no-next" />
       </template>
     </div>
 
     </template>
+
+    <!-- No room for the badge on the line (Compacta, narrow columns): a small one in the corner. -->
+    <span v-if="cornerBadge && statusKind" class="pointer-events-none absolute right-[2px] top-[2px] flex" data-cy="appt-block-status-corner">
+      <CalendarStatusBadge :kind="statusKind" :size="cornerSize" :title="pillText" />
+    </span>
 
     <div v-if="selected && !week" class="absolute bottom-0.5 left-1/2 h-1 w-7 -translate-x-1/2 rounded-sm bg-brand" aria-hidden="true" />
   </div>

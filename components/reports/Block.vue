@@ -21,6 +21,10 @@ const props = defineProps<{
   clinicId: string | null
   /** The viewer sees only their own figures (reports_own_only). */
   ownOnly: boolean
+  /** The viewer's reports can show no money at all (useReportMoneyLock); unset in the app. */
+  moneyLocked?: boolean
+  /** Why, for the lock every money block then shows. */
+  moneyLockReason?: string | null
   editing?: boolean
   /** A height someone dragged it to, in px; the charts then fill it. Unset, it is as tall as its content. */
   height?: number | null
@@ -55,14 +59,25 @@ function ownPeriod(preset: OwnPeriod): { from: Date; to: Date } {
 
 const period = computed(() => (props.block.config.period?.mode === 'own' ? ownPeriod(props.block.config.period.preset) : rangeBounds(props.range)))
 
-// Why this block cannot show its figure to this person, if it cannot.
-const unavailable = computed<string | null>(() => {
+// Why this person's role keeps this block's figure from them, if it does:
+// drawn as the shared "no permission" lock, block by block, so a page mixing
+// figures they can and cannot see shows both.
+const lockReason = computed<string | null>(() => {
   const d = def.value
-  if (!d) return t('This figure is no longer available.', 'Esta cifra ya no está disponible.')
+  if (!d) return null
+  if (props.moneyLocked && (d.area === 'money' || d.unit === 'eur')) return props.moneyLockReason || t('Your role shows no money.', 'Tu rol no muestra dinero.')
   if (d.clinicWide && props.ownOnly) return t('Not available with your role: this figure is about the whole clinic.', 'No disponible con tu rol: esta cifra es de toda la clínica.')
   if (d.permission === 'billing' && !(store.permissions.billing_config || store.permissions.packages_edit || store.isOwner))
     return t('Needs access to billing settings or bonos.', 'Necesita acceso a la configuración de facturación o a bonos.')
   if (d.permission === 'inbox' && !(store.permissions.inbox_access || store.isOwner)) return t('Needs Inbox access.', 'Necesita acceso a la Bandeja de entrada.')
+  return null
+})
+
+// Why this block cannot show its figure to this person, if it cannot.
+const unavailable = computed<string | null>(() => {
+  const d = def.value
+  if (!d) return t('This figure is no longer available.', 'Esta cifra ya no está disponible.')
+  if (lockReason.value) return lockReason.value
   if (d.permission === 'growth' && !store.hasGrowthAddon) return t('Part of Growth, which this clinic does not have.', 'Forma parte de Crecimiento, que esta clínica no tiene.')
   return null
 })
@@ -330,7 +345,8 @@ useDismissOnOutside(menuRoot, menuOpen)
       </div>
     </div>
 
-    <p v-if="unavailable" class="text-[12.5px] leading-snug text-ink-muted2" data-cy="report-block-unavailable">{{ unavailable }}</p>
+    <div v-if="lockReason" data-cy="report-block-unavailable"><ReportsNoPermission compact :reason="lockReason" /></div>
+    <p v-else-if="unavailable" class="text-[12.5px] leading-snug text-ink-muted2" data-cy="report-block-unavailable">{{ unavailable }}</p>
     <p v-else-if="error" class="text-[12.5px] leading-snug text-danger-text">{{ t('Could not load: ', 'No se ha podido cargar: ') }}{{ error }}</p>
     <template v-else-if="loading || !result">
       <UiSkeleton v-if="chart === 'number'" class="h-[28px] w-24 rounded-ctlSm" />

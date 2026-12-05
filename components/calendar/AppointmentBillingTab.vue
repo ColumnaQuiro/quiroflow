@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { formatEur } from '~/utils/billing'
-import { bonoVisitChargeCents, SPECIAL_PRICE_REASONS } from '../../utils/visitCharging'
-import { parseEurosToCents } from '../../utils/appointmentTypes'
+import { bonoVisitChargeCents } from '../../utils/visitCharging'
 import type { VisitLineItem } from '../../composables/useVisitCharging'
 const props = defineProps<{
   appointmentId: string
@@ -122,53 +121,52 @@ const chargeLabel = computed(() =>
 // reader announces the field by its name.
 const fieldId = useId()
 
-// A special price on the visit -- seniors, students, disability -- set on the
-// open receipt before it is charged (useVisitCharging changeLinePrice). One
-// line at a time, inline under it.
+// A special price on the visit -- seniors, students, disability, or 0 € --
+// set before it is charged (useVisitCharging changeLinePrice), in
+// CalendarSpecialPriceEditor. One at a time, inline: under the visit's line
+// on its receipt, or under the visit itself while nothing has been raised.
+//
+// That second place is the one the appointment popup lands on. Its quick
+// charge pays a visit in one press, so the receipt is never left open to be
+// repriced, and "Dividir el pago o cambiar un precio" opened on "Not charged
+// yet" with only "Charge 50,00 €" -- the price could be changed only after
+// pressing a button that reads like taking the money. Saving there raises the
+// receipt at the type's price and reprices its line in one go, so the price
+// lands exactly as it would have from the receipt, 0 € included (settled and
+// the visit done, as a free visit is: afterThirdPartyChange).
+const UNBILLED = 'unbilled'
 const priceEditLineId = ref<string | null>(null)
-const priceInput = ref('')
-const priceReason = ref<string>('')
-const priceReasonOther = ref('')
 
 /** What the line cost before any special price. */
 function normalPriceCents(line: VisitLineItem): number {
   return line.list_price_cents ?? line.price_cents * line.quantity
 }
 
-function openPriceEditor(line: VisitLineItem) {
-  priceEditLineId.value = line.id
-  const known = SPECIAL_PRICE_REASONS.some((r) => r.value === line.price_change_reason)
-  priceReason.value = line.price_change_reason ? (known ? line.price_change_reason : 'other') : ''
-  priceReasonOther.value = line.price_change_reason && !known ? line.price_change_reason : ''
-  priceInput.value = line.list_price_cents != null ? (line.price_cents / 100).toFixed(2).replace('.', ',') : ''
-  nextTick(() => (document.getElementById(`${fieldId}-special-price`) as HTMLInputElement | null)?.focus())
-}
-
 function closePriceEditor() {
   priceEditLineId.value = null
 }
 
-const newPriceCents = computed(() => {
-  const cents = parseEurosToCents(priceInput.value)
-  return cents != null && Number.isFinite(cents) && cents >= 0 ? cents : null
-})
-const priceReasonText = computed(() => (priceReason.value === 'other' ? priceReasonOther.value.trim() : priceReason.value))
-
-function priceEditReady(line: VisitLineItem): boolean {
-  if (newPriceCents.value == null) return false
-  // Back to the normal price undoes the special one, and needs no reason.
-  if (line.list_price_cents != null && newPriceCents.value === line.list_price_cents) return true
-  return priceReasonText.value.length > 0
-}
-
-async function savePrice(line: VisitLineItem) {
-  if (!priceEditReady(line) || newPriceCents.value == null) return
-  if (await changeLinePrice(line, newPriceCents.value, priceReasonText.value || null)) closePriceEditor()
+async function savePrice(line: VisitLineItem, cents: number, reason: string | null) {
+  if (await changeLinePrice(line, cents, reason)) closePriceEditor()
 }
 
 async function restoreNormalPrice(line: VisitLineItem) {
   if (line.list_price_cents == null) return
   if (await changeLinePrice(line, line.list_price_cents, null)) closePriceEditor()
+}
+
+// A visit whose type has a price, still to be charged, by someone who may
+// change prices on receipts. Not a free visit: there is nothing to lower.
+const canPriceUnbilled = computed(() => can('billing_access') && visitPriceCents.value > 0)
+
+async function saveUnbilledPrice(cents: number, reason: string | null) {
+  // A visit still to come is raised only on a press (ensureInvoice); this is one.
+  if (appointmentIsUpcoming.value) chargeAhead.value = true
+  await chargeVisit()
+  if (!invoice.value) return
+  const line = lineItems.value.find((l) => canChangeLinePrice(l))
+  if (!line) return
+  await savePrice(line, cents, reason)
 }
 </script>
 
@@ -190,7 +188,7 @@ async function restoreNormalPrice(line: VisitLineItem) {
       <div v-else class="space-y-1.5" :aria-busy="summaryLoading || undefined">
         <p class="flex items-center gap-1.5">
           <span class="text-ink-muted2">{{ t('Balance:', 'Saldo:') }}</span>
-          <UiBalancePill :available-cents="availableCents" :outstanding-cents="outstandingCents" />
+          <UiBalancePill :available-cents="availableCents" :outstanding-cents="outstandingCents" :shared-bonos="activePackages.filter((p) => p.shared)" :patient-id="patientId" />
           <span v-if="balanceCents === 0" class="tabular-nums font-normal text-ink-700">{{ formatEur(0) }}</span>
         </p>
         <p v-if="activeMembership">
@@ -274,7 +272,24 @@ async function restoreNormalPrice(line: VisitLineItem) {
       <p class="text-[13px] font-normal text-ink-700">{{ t('Not charged yet', 'Sin cobrar') }}</p>
       <p class="mt-0.5 text-[12.5px] text-ink-muted2">
         {{ appointmentTypeName || t('Appointment', 'Cita') }}<span v-if="visitPriceCents > 0"> — {{ formatEur(visitPriceCents) }}</span>
+        <button
+          v-if="canPriceUnbilled && priceEditLineId !== UNBILLED"
+          type="button"
+          data-cy="appt-visit-change-price"
+          class="-my-1 ml-1 inline-flex h-7 items-center rounded-ctlSm px-1.5 text-[12px] font-normal text-brand-text hover:bg-brand-tint touch:h-11"
+          @click="priceEditLineId = UNBILLED"
+        >
+          {{ t('Change price', 'Cambiar precio') }}
+        </button>
       </p>
+      <CalendarSpecialPriceEditor
+        v-if="canPriceUnbilled && priceEditLineId === UNBILLED"
+        class="mt-2"
+        :normal-cents="visitPriceCents"
+        :saving="savingPayment"
+        @save="saveUnbilledPrice"
+        @cancel="closePriceEditor"
+      />
       <!-- A patient holding a bono has already paid for this visit, so that
       is the action rather than the footnote it used to be: the filled button
       was "Charge EUR 55.00" and the bono a small "Or use a package session:"
@@ -356,7 +371,7 @@ async function restoreNormalPrice(line: VisitLineItem) {
                 type="button"
                 data-cy="appt-line-change-price"
                 class="-my-1 flex h-7 items-center rounded-ctlSm px-1.5 text-[12px] font-normal text-brand-text hover:bg-brand-tint touch:h-11"
-                @click="openPriceEditor(line)"
+                @click="priceEditLineId = line.id"
               >
                 {{ t('Change price', 'Cambiar precio') }}
               </button>
@@ -380,78 +395,17 @@ async function restoreNormalPrice(line: VisitLineItem) {
               </button>
             </span>
           </div>
-          <form
+          <CalendarSpecialPriceEditor
             v-if="priceEditLineId === line.id"
-            class="mt-1.5 space-y-2 rounded-ctl border border-line bg-surface-subtle p-2.5"
-            data-cy="appt-line-price-editor"
-            @submit.prevent="savePrice(line)"
-            @keydown.esc="closePriceEditor"
-          >
-            <div class="flex flex-wrap items-end gap-x-3 gap-y-1">
-              <div>
-                <label :for="`${fieldId}-special-price`" class="block text-[12px] font-normal text-ink-600">{{ t('Special price (€)', 'Precio especial (€)') }}</label>
-                <input
-                  :id="`${fieldId}-special-price`"
-                  v-model="priceInput"
-                  type="text"
-                  inputmode="decimal"
-                  autocomplete="off"
-                  :placeholder="(normalPriceCents(line) / 100).toFixed(2).replace('.', ',')"
-                  class="mt-1 h-9 w-24 rounded-ctl border border-line-control bg-surface px-2 tabular-nums text-[13px] text-ink-700 focus:border-brand focus:outline-none touch:h-11"
-                />
-              </div>
-              <p class="pb-2 text-[12px] text-ink-muted2">{{ t('Normal price:', 'Precio normal:') }} <span class="tabular-nums">{{ formatEur(normalPriceCents(line)) }}</span></p>
-            </div>
-            <fieldset>
-              <legend class="text-[12px] font-normal text-ink-600">{{ t('Reason', 'Motivo') }}</legend>
-              <div class="mt-1 flex flex-wrap gap-1.5">
-                <button
-                  v-for="r in SPECIAL_PRICE_REASONS"
-                  :key="r.value"
-                  type="button"
-                  :aria-pressed="priceReason === r.value"
-                  class="h-7 rounded-ctl border px-2.5 text-[12px] font-normal outline-none focus-visible:shadow-focus touch:h-11"
-                  :class="priceReason === r.value ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-500 hover:border-line-controlHover'"
-                  @click="priceReason = r.value"
-                >
-                  {{ t(r.en, r.es) }}
-                </button>
-                <button
-                  type="button"
-                  :aria-pressed="priceReason === 'other'"
-                  class="h-7 rounded-ctl border px-2.5 text-[12px] font-normal outline-none focus-visible:shadow-focus touch:h-11"
-                  :class="priceReason === 'other' ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-500 hover:border-line-controlHover'"
-                  @click="priceReason = 'other'"
-                >
-                  {{ t('Other', 'Otro') }}
-                </button>
-              </div>
-              <input
-                v-if="priceReason === 'other'"
-                v-model="priceReasonOther"
-                type="text"
-                maxlength="80"
-                :aria-label="t('Reason for the special price', 'Motivo del precio especial')"
-                :placeholder="t('Why this price? It shows on the receipt', '¿Por qué este precio? Sale en el recibo')"
-                class="mt-1.5 h-9 w-full rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none touch:h-11"
-              />
-            </fieldset>
-            <div class="flex flex-wrap items-center gap-2">
-              <UiBtn type="submit" variant="primary" size="sm" :disabled="savingPayment || !priceEditReady(line)">
-                {{ savingPayment ? t('Saving…', 'Guardando…') : t('Save price', 'Guardar precio') }}
-              </UiBtn>
-              <UiBtn variant="ghost" size="sm" @click="closePriceEditor">{{ t('Cancel', 'Cancelar') }}</UiBtn>
-              <button
-                v-if="line.list_price_cents != null"
-                type="button"
-                class="ml-auto flex h-8 items-center rounded-ctlSm px-2 text-[12px] font-normal text-ink-muted hover:bg-brand-tint hover:text-brand-text disabled:opacity-50 touch:h-11"
-                :disabled="savingPayment"
-                @click="restoreNormalPrice(line)"
-              >
-                {{ t('Back to the normal price', 'Volver al precio normal') }}
-              </button>
-            </div>
-          </form>
+            class="mt-1.5"
+            :normal-cents="normalPriceCents(line)"
+            :current-cents="line.list_price_cents != null ? line.price_cents : null"
+            :current-reason="line.price_change_reason"
+            :saving="savingPayment"
+            @save="(cents: number, reason: string | null) => savePrice(line, cents, reason)"
+            @cancel="closePriceEditor"
+            @restore="restoreNormalPrice(line)"
+          />
         </li>
       </ul>
 

@@ -7,6 +7,7 @@ import { findChiropractor, loadReceptionistCalendar, type BookedAppointment, typ
 import { claimConvertedLead, createPatientFromLead, findLikelyExistingPatients } from '~/server/utils/leadConversion'
 import { resolveWindow, saveAppointmentIfFree } from '~/server/utils/publicApiAppointments'
 import { automationEvent } from '~/server/utils/automationEngine'
+import { fireBookedWithoutStaff } from '~/server/utils/automationTriggers'
 import { afterUnattendedCancellation } from '~/server/utils/unattendedCancellation'
 import { pushAppointmentEvent } from '~/server/utils/staffPush'
 import { claimAutomaticConfirmation, sendAppointmentConfirmation } from '~/server/utils/appointmentNotifications'
@@ -472,6 +473,14 @@ export function bookingTool(ctx: BookingContext): (input: unknown) => Promise<Bo
       }
       type = ctx.booked.types.find((t) => t.id === moving!.typeId)
       if (!type) return { content: 'That visit cannot be moved by you. Call hand_over_to_colleague.', isError: true }
+      // Moved onto a day they already have another visit: two visits that
+      // day. "El lunes tengo cita ya" was taken as choosing Monday and booked
+      // there, beside the visit they meant (3 Dec 2026).
+      const other = ctx.booked.appointments.find((a) => a !== moving && clinicDateOf(new Date(a.startsAt), ctx.timeZone) === date)
+      if (other) {
+        const at = localStamp(other.startsAt, ctx.timeZone)
+        return { content: `They already have another visit at ${at}, that same day. Never put two of their visits on one day: offer another day, and do not say anything is moved.`, isError: true }
+      }
     } else {
       // The referral visit is theirs only with the patient who referred them,
       // and only by its own name: "Primera visita" must not turn into the
@@ -658,7 +667,10 @@ export function bookingTool(ctx: BookingContext): (input: unknown) => Promise<Bo
         await pushAppointmentEvent(ctx.service as any, appointmentId, 'rescheduled')
       } else {
         await pushAppointmentEvent(ctx.service as any, appointmentId, 'booked_by_receptionist')
-        if (await claimAutomaticConfirmation(ctx.service, appointmentId)) await sendAppointmentConfirmation(ctx.service, ctx.accountId, appointmentId)
+        if (await claimAutomaticConfirmation(ctx.service, appointmentId)) {
+          await sendAppointmentConfirmation(ctx.service, ctx.accountId, appointmentId)
+          await fireBookedWithoutStaff(ctx.service, ctx.accountId, appointmentId, getRequestURL(ctx.event).origin)
+        }
       }
     } catch (err) {
       console.error('[receptionist] after booking:', (err as Error)?.message ?? err)

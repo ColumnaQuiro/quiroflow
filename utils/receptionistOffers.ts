@@ -185,8 +185,41 @@ export function withOfferLead(lead: string, reply: string): string {
   const after = reply.trim()
   if (!before || !after) return after || before
   if (fold(after).includes(fold(before)) || firstLine(after) === firstLine(before)) return after
-  if (clockTimes(before).size && clockTimes(after).size) return after
+  if (clockTimes(before).size && clockTimes(after).size) {
+    // Both offer the times: the reply's list stays, and the lead's own
+    // sentences -- the greeting, the answer to what they asked, the offer --
+    // still go in front. Dropped whole, a lead's first message went out as
+    // "Ambas citas son con Matteo…", no greeting and no word of the offer
+    // (3 Dec 2026).
+    const own = sentencesOf(before).filter((s) => !clockTimes(s).size && !/:\s*$/.test(s) && !WEEKDAY_WORD.test(fold(s)))
+    const kept = own.filter((s) => !fold(after).includes(fold(s))).join(' ')
+    return kept ? `${kept}\n\n${after}` : after
+  }
   return `${before}\n\n${after}`
+}
+
+const WEEKDAY_WORD = /\b(?:lunes|martes|miercoles|jueves|viernes|sabado|domingo|monday|tuesday|wednesday|thursday|friday|saturday|sunday|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\b/
+
+function sentencesOf(text: string): string[] {
+  return text.split(/\n+/).flatMap((line) => line.split(/(?<=[.!?])\s+/)).map((s) => s.trim()).filter(Boolean)
+}
+
+/**
+ * A reply with a paragraph that a later paragraph starts over: "Lo siento,
+ * esta vez no podrás venir. Elige una de estas dos horas con Matteo:" and
+ * then "Lo siento, esta vez no podrás venir. Tu cita … queda cancelada.
+ * Puedes elegir…", both sent (3 Dec 2026). The earlier, shorter one goes.
+ */
+export function withoutRestartedParagraphs(text: string): string {
+  const paragraphs = text.split(/\n{2,}/)
+  if (paragraphs.length < 2) return text
+  const opening = (p: string) => fold(sentencesOf(p)[0] ?? '')
+  const kept = paragraphs.filter((p, i) => {
+    const first = opening(p)
+    if (!first || first.length < 12) return true
+    return !paragraphs.some((q, j) => j > i && opening(q) === first && q.trim().length >= p.trim().length)
+  })
+  return kept.join('\n\n')
 }
 
 /**

@@ -1,4 +1,4 @@
-import { todayAt } from '../../support/calendar'
+import { choosePractitioner, todayAt } from '../../support/calendar'
 
 // The line under each room in the day view says who is working there today.
 // It used to name the first visit it found: a room two people shared read as
@@ -37,7 +37,7 @@ describe('Practitioners under the room columns', () => {
       cy.visit('/calendar')
       cy.contains('select', 'Work week').select('day')
       // With two practitioners the calendar opens on one of them.
-      cy.contains('button', 'Whole clinic').click()
+      choosePractitioner('all')
       cy.get('[data-cy=day-column-head][data-room="Sala Compartida"] [data-cy=day-column-staff]').should('have.text', 'Test Owner · Colega Sala')
       cy.get('[data-cy=day-column-head][data-room="Unassigned"]').should('exist').find('[data-cy=day-column-staff]').should('not.exist')
     })

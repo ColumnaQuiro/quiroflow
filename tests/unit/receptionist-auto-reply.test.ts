@@ -50,7 +50,11 @@ describe('Receptionist auto-reply', () => {
 
   it('stays quiet while a person from the clinic is in the conversation', () => {
     expect(autoReplyHeldBack([msg('inbound', false, 5), msg('outbound', false, 30)], now)).toBe('person')
-    expect(autoReplyHeldBack([msg('outbound', false, 90), msg('inbound', false, 5)], now)).toBeNull()
+    // Their answer to what the person wrote 90 minutes ago is that person's
+    // too (answeringAPersonUntil, 3 Dec 2026); once the receptionist has
+    // spoken since, it is not.
+    expect(autoReplyHeldBack([msg('outbound', false, 90), msg('inbound', false, 5)], now)).toBe('person')
+    expect(autoReplyHeldBack([msg('outbound', false, 90), msg('outbound', true, 30), msg('inbound', false, 5)], now)).toBeNull()
     // Its own replies are not a person.
     expect(autoReplyHeldBack([msg('outbound', true, 2), msg('inbound', false, 1)], now)).toBeNull()
   })

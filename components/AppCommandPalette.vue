@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import type { Json } from '~/types/database.types'
-import { normalizeSearchTerm, sanitizeSearchToken } from '~/utils/searchText'
+import { normalizeSearchTerm, sanitizeSearchToken, distinctPreferredName } from '~/utils/searchText'
 import { formatPhoneDisplay } from '~/utils/phone'
 
-interface PatientResult { id: string; first_name: string; last_name: string | null; date_of_birth: string | null; status: string; phone: string | null; matched: string | null }
+interface PatientResult { id: string; first_name: string; last_name: string | null; preferred_name: string | null; date_of_birth: string | null; status: string; phone: string | null; matched: string | null }
 interface NavEntry { label: string; to: string; haystack: string }
 interface PatientRow { id: string; kind: 'patient'; patient: PatientResult }
 interface NavRow { id: string; kind: 'nav'; nav: NavEntry }
@@ -71,7 +71,7 @@ watch(query, (q) => {
     // person can see: this is "find this person", not a view of one clinic.
     const { data } = await supabase
       .rpc('patients_matching', { p_filters: { q: q.trim(), status: 'any', clinic: 'all' } as Json, p_clinic_id: store.currentClinicId ?? undefined })
-      .select('id, first_name, last_name, date_of_birth, status, email, national_id')
+      .select('id, first_name, last_name, preferred_name, date_of_birth, status, email, national_id')
       // Ordered by surname first: a search for a common first name returned
       // rows ordered by that same first name, so which ones you got was
       // effectively arbitrary and the only way to find anyone was to type
@@ -97,7 +97,8 @@ watch(query, (q) => {
     // email, DNI or number it was found by.
     const words = q.trim().split(/\s+/).map(sanitizeSearchToken).filter(Boolean)
     patients.value = rows.map((p) => {
-      const name = normalizeSearchTerm(`${p.first_name} ${p.last_name ?? ''}`)
+      // The preferred name counts as name: found by it, the row shows it.
+      const name = normalizeSearchTerm(`${p.first_name} ${p.last_name ?? ''} ${p.preferred_name ?? ''}`)
       const other = words.filter((w) => !name.includes(normalizeSearchTerm(w))).map((w) => w.toLowerCase())
       const own = numbersOf.get(p.id) ?? []
       // The number that matched if one did, otherwise the first on record.
@@ -107,6 +108,7 @@ watch(query, (q) => {
         id: p.id,
         first_name: p.first_name,
         last_name: p.last_name,
+        preferred_name: distinctPreferredName(p.first_name, p.last_name, p.preferred_name),
         date_of_birth: p.date_of_birth,
         status: p.status,
         phone: number ? formatPhoneDisplay(number.number, number.country_code) : null,
@@ -190,7 +192,7 @@ useFocusTrap(panel, () => emit('close'))
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex items-start justify-center bg-scrim/40 px-4 pt-[15vh]" @click.self="emit('close')">
+  <div class="fixed inset-0 z-50 flex items-start justify-center bg-scrim/40 px-4 pt-[15vh]" v-backdrop-close="() => emit('close')">
     <div ref="panel" role="dialog" aria-modal="true" :aria-label="t('Search', 'Buscar')" class="w-full max-w-lg overflow-hidden rounded-card border border-line bg-surface shadow-popover">
       <div class="flex items-center gap-2.5 border-b border-line px-4 py-3">
         <svg width="15" height="15" viewBox="0 0 14 14" class="shrink-0 text-ink-faint" aria-hidden="true"><circle cx="6" cy="6" r="4.2" stroke="currentColor" stroke-width="1.4" fill="none" /><line x1="9.2" y1="9.2" x2="12" y2="12" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /></svg>
@@ -241,7 +243,7 @@ useFocusTrap(panel, () => emit('close'))
               {{ (row.patient.first_name[0] ?? '').toUpperCase() }}
             </span>
             <span class="flex min-w-0 flex-1 flex-col">
-              <span class="truncate">{{ row.patient.first_name }} {{ row.patient.last_name }}</span>
+              <span class="truncate">{{ row.patient.first_name }} {{ row.patient.last_name }}<span v-if="row.patient.preferred_name" class="text-ink-muted" data-cy="palette-patient-preferred-name"> “{{ row.patient.preferred_name }}”</span></span>
               <span v-if="detailOf(row.patient)" class="truncate text-[12px] text-ink-muted" data-cy="palette-patient-detail">{{ detailOf(row.patient) }}</span>
             </span>
           </button>

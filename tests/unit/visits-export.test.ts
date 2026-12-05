@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { methodLabelEs, visitRows, visitsSummary, visitUnmarked, type PeriodVisit } from '../../utils/visitsExport'
+import { methodLabelEs, visitChargedCents, visitRows, visitsSummary, visitUnmarked, type PeriodVisit } from '../../utils/visitsExport'
 
 // The period's visits for the gestoría and Exportaciones de datos (utils/visitsExport.ts).
 const v = (over: Partial<PeriodVisit>): PeriodVisit => ({
@@ -66,5 +66,16 @@ describe('visits export', () => {
     expect(methodLabelEs('card', 'TPV Redsys')).toBe('TPV Redsys')
     expect(methodLabelEs('write_off', undefined)).toBe('Baja contable')
     expect(methodLabelEs('datafono2', 'Datáfono 2')).toBe('Datáfono 2')
+  })
+
+  it('values a bono visit once, not as its receipt plus its session', () => {
+    // A bono visit charged today: a 24,50 "Bono 60 — sesión" receipt AND a 24,50 session.
+    expect(visitChargedCents([2450], 2450)).toBe(2450)
+    // A prepaid bono's session receipt is 0 €; its extras still count.
+    expect(visitChargedCents([0, 1500], 2450)).toBe(1500)
+    // A session from before bono visits raised a receipt is valued by the session.
+    expect(visitChargedCents([], 2450)).toBe(2450)
+    expect(visitChargedCents([4500], null)).toBe(4500)
+    expect(visitChargedCents([], null)).toBeNull()
   })
 })

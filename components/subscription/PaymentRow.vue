@@ -98,7 +98,7 @@ async function copyReference() {
       <SubscriptionOutboundLink v-if="pdfUrl" :href="pdfUrl">{{ t('Download PDF', 'Descargar PDF') }}</SubscriptionOutboundLink>
     </div>
 
-    <div v-if="open" :id="rowId" class="mb-3.5 flex flex-col gap-6 rounded-[9px] border border-line bg-surface-subtle px-4 py-3.5 lg:flex-row lg:gap-7">
+    <div v-if="open" :id="rowId" class="mb-3.5 flex flex-col gap-6 rounded-ctl border border-line bg-surface-subtle px-4 py-3.5 lg:flex-row lg:gap-7">
       <div class="lg:w-[300px]">
         <p class="text-[11px] font-medium uppercase tracking-[0.06em] text-ink-muted">
           {{ t('What made up this charge', 'De qué se compone este cargo') }}

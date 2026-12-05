@@ -26,7 +26,7 @@ const { formatLongDate } = useDates()
 <template>
   <SubscriptionCard>
     <div class="flex items-start gap-3.5">
-      <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-success-border bg-success-bg">
+      <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctl border border-success-border bg-success-bg">
         <svg viewBox="0 0 18 18" fill="none" aria-hidden="true" class="h-[17px] w-[17px] text-success-text">
           <path d="M3.6 9.4L7.2 13L14.4 5.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
         </svg>

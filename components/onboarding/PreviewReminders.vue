@@ -77,7 +77,7 @@ const outboundParts = computed(() => {
           </div>
         </div>
 
-        <div class="flex items-center gap-2 rounded-[9px] border border-success-border bg-success-bg px-[11px] py-2.5">
+        <div class="flex items-center gap-2 rounded-ctl border border-success-border bg-success-bg px-[11px] py-2.5">
           <svg viewBox="0 0 12 12" fill="none" aria-hidden="true" class="h-3.5 w-3.5 shrink-0 text-success-text">
             <path d="M2.4 6.3L4.8 8.7L9.6 3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
           </svg>

@@ -318,7 +318,7 @@ async function confirmCancel() {
           <label
             v-for="o in feeOptions"
             :key="o.key"
-            class="flex min-h-9 touch:min-h-11 cursor-pointer items-start gap-3 rounded-[12px] px-3.5 py-3"
+            class="flex min-h-9 touch:min-h-11 cursor-pointer items-start gap-3 rounded-ctl px-3.5 py-3"
             :class="fee === o.key ? 'border-[1.5px] border-brand bg-brand-tint' : 'border border-line-control bg-surface'"
             :data-cy="`cancel-fee-${o.key}`"
           >
@@ -354,7 +354,7 @@ async function confirmCancel() {
               { key: 'credit', title: t(`Keep ${prepaidText} as credit`, `Dejar ${prepaidText} como saldo`), sub: t('Stays on their account for the next visit.', 'Queda a su favor para la próxima visita.') },
             ]"
             :key="o.key"
-            class="flex min-h-9 touch:min-h-11 cursor-pointer items-start gap-3 rounded-[12px] px-3.5 py-3"
+            class="flex min-h-9 touch:min-h-11 cursor-pointer items-start gap-3 rounded-ctl px-3.5 py-3"
             :class="prepaid === o.key ? 'border-[1.5px] border-brand bg-brand-tint' : 'border border-line-control bg-surface'"
             :data-cy="`cancel-prepaid-${o.key}`"
           >
@@ -393,7 +393,7 @@ async function confirmCancel() {
 
           <template v-if="firstMatch">
             <label
-              class="flex min-h-9 touch:min-h-11 items-start gap-3 rounded-[12px] px-3.5 py-3"
+              class="flex min-h-9 touch:min-h-11 items-start gap-3 rounded-ctl px-3.5 py-3"
               :class="[offer ? 'border-[1.5px] border-brand bg-brand-tint' : 'border border-line-control bg-surface', deadline ? 'cursor-pointer' : 'cursor-not-allowed opacity-60']"
               data-cy="cancel-offer"
             >
@@ -409,7 +409,7 @@ async function confirmCancel() {
                 <span v-else class="text-[12.5px] text-ink-muted">{{ t('It starts too soon for anyone to take it.', 'Empieza demasiado pronto para que alguien lo aproveche.') }}</span>
               </span>
             </label>
-            <label class="flex min-h-9 touch:min-h-11 cursor-pointer items-start gap-3 rounded-[12px] px-3.5 py-3" :class="!offer ? 'border-[1.5px] border-brand bg-brand-tint' : 'border border-line-control bg-surface'" data-cy="cancel-leave-free">
+            <label class="flex min-h-9 touch:min-h-11 cursor-pointer items-start gap-3 rounded-ctl px-3.5 py-3" :class="!offer ? 'border-[1.5px] border-brand bg-brand-tint' : 'border border-line-control bg-surface'" data-cy="cancel-leave-free">
               <input v-model="offer" type="radio" name="slot" :value="false" class="mt-1 accent-brand" />
               <span class="flex flex-col gap-0.5">
                 <span class="text-[14px] font-normal text-ink-900">{{ t('Leave the slot free', 'Dejar el hueco libre') }}</span>

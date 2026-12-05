@@ -204,7 +204,7 @@ useFocusTrap(draftPanel, () => (draft.value = null), () => !!draft.value)
             <NuxtLink to="/settings/new-patient-fields" class="font-normal text-brand-text hover:underline">{{ t('New Patient Fields', 'Campos de nuevo paciente') }}</NuxtLink>.
           </p>
 
-          <div role="tablist" class="inline-flex self-start gap-0.5 rounded-[9px] bg-chip-bg p-[3px]">
+          <div role="tablist" class="inline-flex self-start gap-0.5 rounded-ctl bg-chip-bg p-[3px]">
             <button
               v-for="s in SECTIONS"
               :key="s.value"

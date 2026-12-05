@@ -38,18 +38,26 @@
 -- never reached. One clinic's split was also corrected by hand on 5 Dec 2026
 -- with balance-only account_credits rows (external_reference
 -- 'bono-cutover-familia-...') on both sides of each family, and that
--- correction counted the visits taken in QuiroFlow up to then as well: its
--- beneficiaries read 0 the moment it was written. So a receipt older than a
--- familia row on the patient who had the visit is left out -- it has been
--- moved once already. Measured before writing this: without that rule
--- eleven beneficiaries there would have gone into credit by their own
--- sessions and two owners into debt. An UNPAID receipt is left where it is -- the person who had the visit
+-- correction counted the visits taken in QuiroFlow up to then as well: it
+-- netted every family in that clinic as of that instant, from their
+-- balances, including members whose share came to 0 and so got no row. So a
+-- receipt older than the latest familia row IN ITS ACCOUNT is left out -- it
+-- has been moved once already. Measured before writing this: without that
+-- rule eleven beneficiaries there would have gone into credit by their own
+-- sessions and two owners into debt. Every other account has no such rows
+-- and is moved over its whole history. An UNPAID receipt is left where it is -- the person who had the visit
 -- does owe it until the family's money covers it, and once it does
 -- (settle_covered_bono_session_charges) the receipt turns paid and moves.
 -- A void or refund receipt moves nothing.
 --
 -- "Covered by a payment" is any payment on the receipt, money or credit:
 -- that part was paid by the person who had the visit, not by the bono.
+
+-- What the exclusion below looks up, once per candidate receipt. A handful of
+-- rows, in one account.
+create index if not exists account_credits_familia_correction_idx
+  on public.account_credits (account_id, created_at)
+  where external_reference like 'bono-cutover-familia%';
 
 -- One row per receipt and bono owner: what that receipt drew from the owner's
 -- prepayment. The single definition the balance below, patient_ledger and
@@ -80,12 +88,12 @@ create or replace view public.shared_bono_draws
   where i.status = 'paid'
     and not coalesce(i.is_refund, false)
     and pp.patient_id <> i.patient_id
-    -- Already moved by hand: a 'bono-cutover-familia' correction on this
-    -- patient covers every receipt raised before it was written.
+    -- Already moved by hand: a 'bono-cutover-familia' correction in this
+    -- account netted every family in it as of the moment it was written.
     and not exists (
       select 1
       from account_credits c
-      where c.patient_id = i.patient_id
+      where c.account_id = i.account_id
         and c.external_reference like 'bono-cutover-familia%'
         and c.created_at >= i.created_at
     )

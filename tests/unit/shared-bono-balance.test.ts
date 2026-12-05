@@ -93,10 +93,10 @@ describe('shared_bono_draws, as the migration defines it', () => {
   })
 
   it('leaves out a receipt the hand correction of 5 Dec 2026 already moved', () => {
-    // A 'bono-cutover-familia' row on the patient who had the visit covers
-    // every receipt raised before it: counting those again double counts.
+    // A 'bono-cutover-familia' row netted every family in its account as of
+    // when it was written: counting an older receipt again double counts.
     expect(view).toContain("c.external_reference like 'bono-cutover-familia%'")
-    expect(view).toContain('c.patient_id = i.patient_id')
+    expect(view).toContain('c.account_id = i.account_id')
     expect(view).toContain('c.created_at >= i.created_at')
   })
 

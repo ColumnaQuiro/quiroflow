@@ -24,6 +24,9 @@ function seed(): Cypress.Chainable<{ account: StaffAccount }> {
 function openDay() {
   cy.visit('/calendar')
   cy.contains('select', 'Work week').select('day')
+  // Wait for the day grid itself: the week grid's block for the same visit
+  // already reads the full name, and is replaced while the view switches.
+  cy.get('[data-cy=day-column-head]').should('exist')
   cy.contains('[data-cy=appt-block]', 'Rojo Alerta').should('exist')
 }
 

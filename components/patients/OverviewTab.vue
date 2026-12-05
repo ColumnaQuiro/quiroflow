@@ -2,6 +2,7 @@
 import { formatEur, formatTime } from '~/utils/billing'
 import { openEndedPlanLabel, planVisitsToBook } from '~/utils/planRenewal'
 import { patientAge } from '~/utils/patientAge'
+import { patientGoalItems } from '~/utils/patientGoals'
 import { resolveVisitPayment, type VisitPayment } from '~/utils/visitPayment'
 import type { Tables } from '~/types/database.types'
 import type { CareStop } from '~/composables/useCareStopReasons'
@@ -286,14 +287,9 @@ const planPercent = computed(() => {
 })
 const seesAllVisits = computed(() => store.isOwner || store.permissions.calendar_scope === 'all')
 const planCadence = computed(() => (plan.value ? carePlanCadenceLabel(plan.value, t) : null))
-// Goals are one free-text field, not a list, so they are split on the
-// separators people actually type rather than pretending the schema has
-// structure it does not.
+// Goals are one free-text field, split as utils/patientGoals.ts says.
 const goalChips = computed(() =>
-  (props.patient.goals ?? '')
-    .split(/[\n;,]+/)
-    .map((g) => g.trim())
-    .filter(Boolean)
+  patientGoalItems(props.patient.goals)
     .filter((goal, i, all) => all.findIndex((g) => g.toLowerCase() === goal.toLowerCase()) === i)
     .slice(0, 6),
 )

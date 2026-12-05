@@ -20,6 +20,7 @@
 import { formatEur } from '../../../utils/billing'
 import { openEndedPlanLabel, planVisitsToBook } from '../../../utils/planRenewal'
 import { formatPhoneDisplay, toE164 } from '../../../utils/phone'
+import { patientGoalItems } from '../../../utils/patientGoals'
 
 definePageMeta({ layout: 'practitioner' })
 
@@ -246,7 +247,7 @@ const receptionOpen = ref(false)
 // The clinical summary the web's Clinical tab opens with: why they came,
 // the working diagnosis, and the goals (one free-text column, shown as chips
 // split the way the web splits them).
-const goalChips = computed(() => (patient.value?.goals ?? '').split(/[\n;,]+/).map((g) => g.trim()).filter(Boolean))
+const goalChips = computed(() => patientGoalItems(patient.value?.goals))
 const hasClinical = computed(() => !!(patient.value?.chief_complaint?.trim() || patient.value?.diagnosis?.trim() || goalChips.value.length))
 
 // "Editar": numbers, email, flags and the sticky note (EditPatientSheet).

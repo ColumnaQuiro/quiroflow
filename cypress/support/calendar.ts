@@ -143,13 +143,24 @@ export function openNewAppointmentPanel(practitionerName: string = SEEDED_PRACTI
   // the same 09:00 prefill -- so the retry is forced and waits a little first.
   clickNewAppointmentUntilOpen()
 }
-function clickNewAppointmentUntilOpen(attempt = 0) {
-  cy.get('[data-cy=new-appointment]').click({ force: true })
-  cy.wait(400)
+function clickNewAppointmentUntilOpen() {
+  newAppointmentFromTopBar(PATIENT_SEARCH)
+}
+
+/**
+ * "+ › Nueva cita" in the top bar (components/AppNewMenu.vue), retried until
+ * `until` shows: the first click after a visit can race hydration, and the
+ * panel is lazy-loaded. Each round opens the menu if it is closed, else picks
+ * the item. Forced: the menu can still be closing over the panel.
+ */
+export function newAppointmentFromTopBar(until: string, attempt = 0) {
   cy.get('body').then(($body) => {
-    if ($body.find(PATIENT_SEARCH).length) return
-    if (attempt >= 10) throw new Error('The New Appointment panel never opened')
-    clickNewAppointmentUntilOpen(attempt + 1)
+    if ($body.find(until).length) return
+    if (attempt >= 12) throw new Error(`"+ › New appointment" never opened ${until}`)
+    if ($body.find('[data-cy=new-menu-appointment]').length) cy.get('[data-cy=new-menu-appointment]').click({ force: true })
+    else cy.get('[data-cy=new-menu]').click({ force: true })
+    cy.wait(400)
+    newAppointmentFromTopBar(until, attempt + 1)
   })
 }
 

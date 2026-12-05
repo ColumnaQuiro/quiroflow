@@ -9,7 +9,7 @@
 // from toISOString() like a date input would be: the grid ranges from *local*
 // midnight, so a UTC-derived "today" lands on the wrong day either side of
 // the dateline.
-import { choosePractitioner } from '../../support/calendar'
+import { choosePractitioner, newAppointmentFromTopBar } from '../../support/calendar'
 
 function todayAtNoonLocal() {
   const d = new Date()
@@ -49,7 +49,7 @@ describe('Appointments with no practitioner', () => {
         // No wait for the day grid here: it is the reference data being held
         // back that keeps it from drawing, and the panel has to open first.
 
-        cy.clickUntil('[data-cy=new-appointment]', '[data-cy=create-patient-search]')
+        newAppointmentFromTopBar('[data-cy=create-patient-search]')
 
         // The panel is open *and* the reference data is still in flight --
         // the precondition the bug needed, so assert it rather than hope for
@@ -102,7 +102,7 @@ describe('Appointments with no practitioner', () => {
         choosePractitioner('all')
         cy.get('[data-cy=practitioner-picker]').should('contain.text', 'Whole clinic')
 
-        cy.clickUntil('[data-cy=new-appointment]', '[data-cy=create-patient-search]')
+        newAppointmentFromTopBar('[data-cy=create-patient-search]')
         cy.get('[data-cy=create-sheet]').within(() => {
           cy.get('[data-cy=create-patient-search]').type('Alice')
           cy.contains('[data-cy=create-patient-result]', 'Alice Anderson').click()
@@ -142,7 +142,7 @@ describe('Appointments with no practitioner', () => {
         cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
         choosePractitioner('all')
 
-        cy.clickUntil('[data-cy=new-appointment]', '[data-cy=create-patient-search]')
+        newAppointmentFromTopBar('[data-cy=create-patient-search]')
         cy.get('[data-cy=create-sheet]').within(() => {
           cy.get('[data-cy=create-patient-search]').type('Nadia')
           cy.contains('[data-cy=create-patient-result]', 'Nadia Nobody').click()

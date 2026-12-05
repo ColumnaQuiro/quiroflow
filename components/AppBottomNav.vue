@@ -61,7 +61,8 @@ function shortLabel(item: SidebarNavItem) {
 
 /** A count worth a red-free badge on a tab: unread messages only. */
 function tabCount(item: SidebarNavItem): number {
-  if (item.badge === 'inbox') return inboxUnread.value
+  // Team chat is the Inbox's "Equipo" switch, so the Inbox carries its unread.
+  if (item.badge === 'inbox') return inboxUnread.value + teamUnread.value
   if (item.badge === 'team') return teamUnread.value
   return 0
 }
@@ -69,7 +70,7 @@ function tabCount(item: SidebarNavItem): number {
 function moreBadge(item: SidebarNavItem): { text: string; tone: 'brand' | 'neutral' | 'dot' } | null {
   if (item.badge === 'myday' && myDay.value > 0) return { text: String(myDay.value), tone: 'neutral' }
   if (item.badge === 'recalls' && recalls.value > 0) return { text: String(recalls.value), tone: 'neutral' }
-  if (item.badge === 'inbox' && inboxUnread.value > 0) return { text: String(inboxUnread.value), tone: 'brand' }
+  if (item.badge === 'inbox' && tabCount(item) > 0) return { text: String(tabCount(item)), tone: 'brand' }
   if (item.badge === 'team' && teamUnread.value > 0) return { text: String(teamUnread.value), tone: 'brand' }
   if (item.badge === 'automations' && automationsActive.value) return { text: t('running', 'activas'), tone: 'dot' }
   return null

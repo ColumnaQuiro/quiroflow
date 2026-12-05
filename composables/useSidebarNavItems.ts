@@ -30,6 +30,12 @@ export interface SidebarNavItem {
   exact?: boolean
   /** Other words the palette finds this page by. The sidebar ignores them. */
   keywords?: string
+  /**
+   * Found by the search (⌘K) but not drawn in the sidebar or the bottom bar:
+   * a page that lives somewhere else on screen (the account menu, a switch in
+   * the Inbox) and still deserves to be one search away.
+   */
+  searchOnly?: boolean
 }
 
 export interface SidebarNavGroup {
@@ -87,18 +93,20 @@ export function useSidebarNavItems() {
     {
       id: 'team',
       label: t('Team', 'Equipo'),
-      // The clinic's own people, apart from the day's work: these three sat in
-      // Today, where they pushed the Inbox out of it.
+      // Out of the sidebar since 5 Dec 2026, as PracticeHub keeps its column to
+      // the clinic's work: Team chat is the Inbox's "Equipo" switch (and the
+      // account menu, for someone without the Inbox); Working time and Staff
+      // are in the account menu. Still here so the search finds them.
       items: [
         // Messages between colleagues. Everyone, like Working time: the people
         // who most need it have no Inbox (pages/team-chat.vue). "Team chat",
         // because Settings has a Team of its own.
-        { label: t('Team chat', 'Chat de equipo'), to: '/team-chat', perm: () => true, icon: 'M4 4.5h10A1.5 1.5 0 0 1 15.5 6v6.5A1.5 1.5 0 0 1 14 14H8.5L5 17v-3H4a1.5 1.5 0 0 1-1.5-1.5V6A1.5 1.5 0 0 1 4 4.5zM18.5 9H20a1.5 1.5 0 0 1 1.5 1.5V17a1.5 1.5 0 0 1-1.5 1.5h-1v3l-3.5-3H12a1.5 1.5 0 0 1-1.5-1.5v-.5', badge: 'team' },
+        { label: t('Team chat', 'Chat de equipo'), to: '/team-chat', perm: () => true, icon: 'M4 4.5h10A1.5 1.5 0 0 1 15.5 6v6.5A1.5 1.5 0 0 1 14 14H8.5L5 17v-3H4a1.5 1.5 0 0 1-1.5-1.5V6A1.5 1.5 0 0 1 4 4.5zM18.5 9H20a1.5 1.5 0 0 1 1.5 1.5V17a1.5 1.5 0 0 1-1.5 1.5h-1v3l-3.5-3H12a1.5 1.5 0 0 1-1.5-1.5v-.5', searchOnly: true, badge: 'team' },
         // Registro de jornada: everyone clocks, so everyone has it.
-        { label: t('Working time', 'Registro de jornada'), to: '/jornada', perm: () => true, icon: 'M4.5 13.5a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0 -15 0zM12 13.5V10M10 2.5h4M12 2.5V6M18.2 7.3l1.3-1.3' },
+        { label: t('Working time', 'Registro de jornada'), to: '/jornada', perm: () => true, icon: 'M4.5 13.5a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0 -15 0zM12 13.5V10M10 2.5h4M12 2.5V6M18.2 7.3l1.3-1.3', searchOnly: true },
         // Personal: the team's people, holidays and what waits for the owner
         // (pages/personal.vue). Owners only, as Turnos and Comisiones are.
-        { label: t('Staff', 'Personal'), to: '/personal', perm: () => store.isOwner, icon: 'M6.5 4h11a2.5 2.5 0 0 1 2.5 2.5v11.5a2.5 2.5 0 0 1 -2.5 2.5h-11a2.5 2.5 0 0 1 -2.5 -2.5v-11.5a2.5 2.5 0 0 1 2.5 -2.5zM9.4 10.5a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0zM8 17c.6-1.9 2.1-3 4-3s3.4 1.1 4 3M10 4V2.5h4V4' },
+        { label: t('Staff', 'Personal'), to: '/personal', perm: () => store.isOwner, icon: 'M6.5 4h11a2.5 2.5 0 0 1 2.5 2.5v11.5a2.5 2.5 0 0 1 -2.5 2.5h-11a2.5 2.5 0 0 1 -2.5 -2.5v-11.5a2.5 2.5 0 0 1 2.5 -2.5zM9.4 10.5a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0zM8 17c.6-1.9 2.1-3 4-3s3.4 1.1 4 3M10 4V2.5h4V4', searchOnly: true },
       ],
     },
     {
@@ -150,7 +158,7 @@ export function useSidebarNavItems() {
 
   /** What this person's sidebar shows: each item's own permission, empty groups dropped. */
   const visibleGroups = computed(() =>
-    groups.value.map((g) => ({ ...g, items: g.items.filter((i) => i.perm()) })).filter((g) => g.items.length > 0),
+    groups.value.map((g) => ({ ...g, items: g.items.filter((i) => !i.searchOnly && i.perm()) })).filter((g) => g.items.length > 0),
   )
 
   /**
@@ -159,7 +167,7 @@ export function useSidebarNavItems() {
    * offered that the middleware would turn away.
    */
   const reachableGroups = computed(() =>
-    visibleGroups.value.map((g) => ({ ...g, items: g.items.filter((i) => isRouteAllowed(store, i.to)) })).filter((g) => g.items.length > 0),
+    groups.value.map((g) => ({ ...g, items: g.items.filter((i) => i.perm() && isRouteAllowed(store, i.to)) })).filter((g) => g.items.length > 0),
   )
 
   return { groups, visibleGroups, reachableGroups }

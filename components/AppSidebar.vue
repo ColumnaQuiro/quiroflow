@@ -70,6 +70,9 @@ const { myDay: myDayCount, recalls: recallsCount, inboxUnread: inboxUnreadCount,
 // Team messages keep their own count, live from useTeamChat's subscription
 // (started by the layout), not from get_nav_badges.
 const { unreadTotal: teamUnread } = useTeamChat()
+// Team chat has no row of its own any more: it is the Inbox's "Equipo" switch,
+// so the Inbox's count carries its unread messages too.
+const inboxBadgeCount = computed(() => inboxUnreadCount.value + teamUnread.value)
 
 // The recalls badge counts 3+ weeks since the last visit, in the clinic
 // picked above -- the same default the Recalls page opens with, so the badge
@@ -151,12 +154,12 @@ function isActive(to: string, exact = false) {
   return route.path === to || route.path.startsWith(`${to}/`)
 }
 
-// The page you are on is marked by SidebarIcon's brand tile, so its row only
-// steps up to the hover grey. Collapsed, the tile is the whole mark: a grey box
-// around it would just be a second outline.
+// Plain icon at rest, the grey on hover, and the page you are on in the brand
+// tint with brand text (option A of the 5 Dec 2026 canvas). Collapsed, the
+// row is the 36px square around the icon, so the same tint marks it there.
 function activeRowClass(active: boolean) {
   if (!active) return 'text-ink-600 hover:bg-surface-sidebarHover'
-  return collapsed.value ? 'text-ink-900 font-semibold' : 'bg-surface-sidebarHover text-ink-900 font-semibold'
+  return 'bg-brand-tint text-brand-text font-semibold'
 }
 
 // The same 24-unit line drawings as the nav items (useSidebarNavItems.ts).
@@ -178,7 +181,7 @@ function groupOpen(group: { id: string; items: SidebarNavItem[] }) {
 function badgeText(item: SidebarNavItem): string | null {
   if (item.badge === 'myday' && myDayCount.value > 0) return t(`${myDayCount.value} today`, `${myDayCount.value} hoy`)
   if (item.badge === 'recalls' && recallsCount.value > 0) return t(`${recallsCount.value} to contact`, `${recallsCount.value} por contactar`)
-  if (item.badge === 'inbox' && inboxUnreadCount.value > 0) return t(`${inboxUnreadCount.value} unread`, `${inboxUnreadCount.value} sin leer`)
+  if (item.badge === 'inbox' && inboxBadgeCount.value > 0) return t(`${inboxBadgeCount.value} unread`, `${inboxBadgeCount.value} sin leer`)
   if (item.badge === 'team' && teamUnread.value > 0) return t(`${teamUnread.value} unread`, `${teamUnread.value} sin leer`)
   if (item.badge === 'automations' && automationsActive.value) return t('running', 'activas')
   return null
@@ -288,10 +291,10 @@ onUnmounted(() => navObserver?.disconnect())
         <button
           type="button"
           data-cy="clinic-switcher"
-          class="flex items-center gap-2 rounded-ctl border border-chip-border bg-surface text-left text-[13px] text-ink-700"
+          class="flex items-center gap-2 rounded-ctlSm text-left text-[13px] text-ink-700"
           :class="[
             collapsed ? 'h-9 w-9 justify-center touch:h-11 touch:w-11' : 'h-[34px] w-full px-2.5 touch:h-11',
-            store.clinics.length > 1 ? 'hover:border-line-controlHover' : 'cursor-default',
+            store.clinics.length > 1 ? 'hover:bg-surface-sidebarHover' : 'cursor-default',
           ]"
           :aria-label="collapsed || store.clinics.length > 1 ? t(`Clinic: ${store.currentClinic?.name ?? ''}`, `Clínica: ${store.currentClinic?.name ?? ''}`) : undefined"
           :data-tip="collapsed && !clinicMenuOpen ? store.currentClinic?.name : undefined"
@@ -379,7 +382,7 @@ onUnmounted(() => navObserver?.disconnect())
                 app, and a list of people to call is work, not an alarm. -->
                 <span v-if="item.badge === 'recalls' && recallsCount > 0" class="rounded-pill bg-chip-bg px-1.5 py-px text-[11px] font-normal text-ink-700" data-cy="nav-badge-recalls">{{ recallsCount }}</span>
                 <span v-if="item.badge === 'automations' && automationsActive" class="h-[5px] w-[5px] rounded-full bg-success-accent" data-cy="nav-badge-automations" />
-                <span v-if="item.badge === 'inbox' && inboxUnreadCount > 0" class="rounded-pill bg-brand px-1.5 py-px text-[11px] font-normal text-surface" data-cy="nav-badge-inbox">{{ inboxUnreadCount }}</span>
+                <span v-if="item.badge === 'inbox' && inboxBadgeCount > 0" class="rounded-pill bg-brand px-1.5 py-px text-[11px] font-normal text-surface" data-cy="nav-badge-inbox">{{ inboxBadgeCount }}</span>
                 <span v-if="item.badge === 'team' && teamUnread > 0" class="rounded-pill bg-brand px-1.5 py-px text-[11px] font-normal text-surface" data-cy="nav-badge-team">{{ teamUnread }}</span>
               </template>
               <span v-else-if="badgeText(item)" class="absolute right-1 top-1 h-[6px] w-[6px] rounded-full bg-brand" aria-hidden="true" />

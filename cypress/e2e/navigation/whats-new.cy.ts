@@ -1,6 +1,6 @@
-// Novedades (pages/novedades.vue, components/news/TopBarButton.vue): the top
-// bar's button where the help assistant used to be, its panel, and the page,
-// all from utils/productNews.ts. What is unread on a given day depends on the
+// Novedades (pages/novedades.vue): an entry in the account menu
+// (components/AppAccountMenu.vue, since 5 Dec 2026 -- it was a top-bar button)
+// and the page, both from utils/productNews.ts. What is unread on a given day depends on the
 // entries' dates, so this checks that seeing them clears the count and that
 // it stays cleared after a reload, not how many there are. Owners only: the
 // rest of the team sees neither the button nor the page.
@@ -11,9 +11,8 @@ describe('What’s new', () => {
       cy.visit('/dashboard')
 
       cy.get('[data-cy=support-open]').should('not.exist')
-      cy.get('[data-cy=news-open]').click()
-      cy.get('[data-cy=news-panel]').should('be.visible')
-      cy.get('[data-cy=news-see-all]').click()
+      cy.clickUntil('[data-testid=account-menu-trigger]', '[data-cy=account-menu-news]')
+      cy.get('[data-cy=account-menu-news]').click()
       cy.location('pathname').should('eq', '/novedades')
 
       // A change says where it lives and, opened, how to use it.
@@ -34,9 +33,11 @@ describe('What’s new', () => {
       cy.get('[data-cy=news-entry-fix-same-time-not-a-clash]').should('be.visible')
 
       // Having been here, nothing is unread -- on this visit and the next.
-      cy.get('[data-cy=news-unread-count]').should('not.exist')
+      cy.get('[data-cy=account-menu-dot]').should('not.exist')
       cy.reload()
       cy.get('[data-cy=news-page]').should('be.visible')
+      cy.get('[data-cy=account-menu-dot]').should('not.exist')
+      cy.clickUntil('[data-testid=account-menu-trigger]', '[data-cy=account-menu-news]')
       cy.get('[data-cy=news-unread-count]').should('not.exist')
     })
   })
@@ -47,9 +48,9 @@ describe('What’s new', () => {
       cy.task('db:createTeamMemberWithRole', { accountId: account.accountId, clinicId: account.clinicId, roleName: 'Practitioner', email, password: 'valencia2026', fullName: 'Marta Quiro', isPractitioner: true })
       cy.login(email, 'valencia2026')
       cy.visit('/jornada')
-      // The top bar has rendered: its neighbour is there, the button is not.
-      cy.get('[data-cy=theme-toggle]').should('be.visible')
-      cy.get('[data-cy=news-open]').should('not.exist')
+      // The account menu is open, with no Novedades in it.
+      cy.clickUntil('[data-testid=account-menu-trigger]', '[data-cy=account-menu-working-time]')
+      cy.get('[data-cy=account-menu-news]').should('not.exist')
       cy.visit('/novedades')
       cy.location('pathname', { timeout: 15000 }).should('not.eq', '/novedades')
     })

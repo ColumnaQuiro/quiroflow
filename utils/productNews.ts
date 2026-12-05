@@ -1,5 +1,5 @@
 // Novedades: what changed in QuiroFlow, newest first, shown at /novedades and
-// in the top bar's panel (components/news/TopBarButton.vue).
+// in the account menu (components/AppAccountMenu.vue).
 //
 // An entry goes in with the pull request that makes the change, so it ships
 // in the same release and never announces something production does not run
@@ -68,6 +68,17 @@ export const NEWS_AREAS: Record<NewsArea, NewsText> = {
 
 // Any order: sorted newest first below.
 const ENTRIES: NewsEntry[] = [
+  {
+    id: 'cleaner-navigation',
+    date: '2026-12-05',
+    kind: 'improvement',
+    area: 'app',
+    title: ['A cleaner menu, and "+" to create from anywhere', 'Un menú más limpio, y «+» para crear desde cualquier pantalla'],
+    body: [
+      'The top bar now has a "+" to start a new appointment, patient or receipt from any screen, the calendar included, and a magnifier for the search. The side menu is quieter: plain icons, with the page you are on in purple. Team chat lives in the Inbox; Working time, Staff and What’s new are in your account menu, and the cash shift stays in the calendar.',
+      'La barra de arriba tiene ahora un «+» para crear una cita, un paciente o un recibo desde cualquier pantalla, también el calendario, y una lupa para buscar. El menú lateral es más limpio: iconos sin recuadro y la página en la que estás en morado. El chat de equipo está en la Bandeja de entrada; Registro de jornada, Personal y Novedades, en el menú de tu cuenta, y el turno de caja sigue en el calendario.',
+    ],
+  },
   {
     id: 'calendar-unprocessed',
     date: '2026-11-28',

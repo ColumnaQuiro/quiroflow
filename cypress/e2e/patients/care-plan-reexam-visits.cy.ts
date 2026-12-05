@@ -1,4 +1,4 @@
-import { dateInputValue, todayAt, waitForPractitioner } from '../../support/calendar'
+import { dateInputValue, newAppointmentFromTopBar, todayAt, waitForPractitioner } from '../../support/calendar'
 
 // A care plan can mark its re-exam visits -- "every 3rd visit", optionally
 // "booked as Revisión" (care_plans.visit_markers). The marked visit says so in
@@ -141,7 +141,7 @@ describe('Care plan re-exam visits', () => {
           cy.visit(`/calendar?patient=${patient.id}&repeat=plan`)
           cy.get('[data-cy=booking-for]').should('contain.text', 'Nora Plan')
           waitForPractitioner('Test Owner')
-          cy.clickUntil('[data-cy=new-appointment]', '[data-cy=create-sheet]')
+          newAppointmentFromTopBar('[data-cy=create-sheet]')
           const first = nextWeekday(1, 10)
           cy.get('[data-cy=create-sheet]').within(() => {
             cy.contains('[data-cy=create-type]', 'Ajuste').click()

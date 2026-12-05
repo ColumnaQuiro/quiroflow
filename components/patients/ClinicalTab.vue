@@ -349,7 +349,7 @@ function closeNotes() {
     <div
       v-if="editingClinical"
       class="fixed inset-0 z-20 flex items-center justify-center bg-scrim/40 p-4"
-      @click.self="editingClinical = false; load({ silent: true })"
+      v-backdrop-close="() => { editingClinical = false; load({ silent: true }) }"
     >
       <div ref="clinicalPanel" role="dialog" aria-modal="true" :aria-labelledby="clinicalTitleId" class="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-card bg-surface p-5 shadow-drawer">
         <div class="flex items-center justify-between">

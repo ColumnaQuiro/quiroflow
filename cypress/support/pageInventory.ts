@@ -46,6 +46,7 @@ export const SETTINGS_PAGES = [
   '/settings/rooms',
   '/settings/saved-replies',
   '/settings/services',
+  '/settings/tags',
   '/settings/third-parties',
   '/settings/products',
   '/settings/privacy',

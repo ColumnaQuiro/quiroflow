@@ -161,7 +161,7 @@ const money = (cents: number) => formatEur(cents)
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex justify-end bg-scrim/30" @click.self="emit('close')">
+  <div class="fixed inset-0 z-50 flex justify-end bg-scrim/30" v-backdrop-close="() => emit('close')">
     <div ref="dialogPanel" role="dialog" aria-modal="true" :aria-labelledby="dialogTitleId" class="flex h-full w-full max-w-lg flex-col overflow-y-auto border-l border-line bg-surface p-4 shadow-popover sm:p-6">
       <div class="flex items-center justify-between">
         <h2 :id="dialogTitleId" class="text-[16px] font-semibold text-ink-900">{{ t('Merge patient', 'Fusionar paciente') }}</h2>

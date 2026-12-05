@@ -29,7 +29,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
 </script>
 
 <template>
-  <div class="fixed inset-0 z-[60] flex items-end justify-center bg-scrim/40 sm:items-center sm:p-4" @click.self="emit('close')">
+  <div class="fixed inset-0 z-[60] flex items-end justify-center bg-scrim/40 sm:items-center sm:p-4" v-backdrop-close="() => emit('close')">
     <section
       ref="panel"
       role="dialog"

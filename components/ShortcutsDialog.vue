@@ -57,7 +57,7 @@ const kbd = 'inline-flex h-6 min-w-6 items-center justify-center rounded border 
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-scrim/40 px-4 py-[8vh]" @click.self="emit('close')">
+  <div class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-scrim/40 px-4 py-[8vh]" v-backdrop-close="() => emit('close')">
     <div ref="panel" role="dialog" aria-modal="true" aria-labelledby="shortcuts-title" tabindex="-1" class="w-full max-w-2xl rounded-card border border-line bg-surface shadow-popover outline-none" data-cy="shortcuts-dialog">
       <div class="flex items-center justify-between gap-3 border-b border-line px-5 py-3.5">
         <h2 id="shortcuts-title" class="text-[15px] font-semibold text-ink-900">{{ t('Keyboard shortcuts', 'Atajos de teclado') }}</h2>

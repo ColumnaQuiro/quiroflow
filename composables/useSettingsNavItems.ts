@@ -67,6 +67,7 @@ export function useSettingsNavItems() {
       items: [
         { label: t('Patient types', 'Tipos de paciente'), to: '/settings/patient-types', perm: 'clinic_config' },
         { label: t('Referral Sources', 'Fuentes de referencia'), to: '/settings/referral-sources', perm: 'clinic_config' },
+        { label: t('Tags', 'Etiquetas'), to: '/settings/tags', perm: 'clinic_config' },
         { label: t('New Patient Fields', 'Campos de nuevo paciente'), to: '/settings/new-patient-fields', perm: 'clinic_config' },
         { label: t('Custom Fields', 'Campos personalizados'), to: '/settings/custom-fields', perm: 'clinic_config' },
       ],

@@ -11587,6 +11587,14 @@ export type Database = {
         Args: { p_account_id: string }
         Returns: boolean
       }
+      account_patient_tags: {
+        Args: { p_account_id: string }
+        Returns: { tag: string; patient_count: number }[]
+      }
+      rewrite_patient_tags: {
+        Args: { p_account_id: string; p_tags: string[]; p_into?: string | null }
+        Returns: number
+      }
       anonymize_patient: {
         Args: { p_patient_id: string }
         Returns: Json

@@ -17,7 +17,8 @@ import { orderTypes } from '~/utils/appointmentTypes'
 import { applyCalendarAvisos, CALENDAR_SIZE_SCALE, clickOpensPanel, defaultCalendarView, loadCalendarView, saveCalendarView } from '~/utils/calendarView'
 import { gridBandMinutes, gridEndHour, gridLinearTops, gridOpenHourRange, gridMinuteAt, gridRowsPerHour, gridStackRows, gridStretchedTops, gridYAt, type HourTops } from '~/utils/calendarRows'
 import { onlineBookingBands, type PractitionerDay } from '~/utils/calendarBookingWindows'
-import type { OnlineBookingWindows } from '~/utils/bookingSlots'
+import { intersectWindows, typeWindowsOn, type OnlineBookingWindows } from '~/utils/bookingSlots'
+import { hasPlaceTypes, placeBandMinutes, placeOfferStarts, planPlaces, type PlaceOffer, type PlacePlan, type PlaceTone, type PlaceTypeInfo } from '~/utils/calendarPlaces'
 import type { MoveClash } from '~/utils/moveClash'
 import { FILTER_DOT_CLASS } from '~/composables/useAppointmentStage'
 import type { BlockView, VisitMarkerView } from '~/components/calendar/AppointmentBlock.vue'
@@ -144,6 +145,9 @@ interface AppointmentType {
   online_booking_enabled?: boolean | null
   online_booking_windows?: OnlineBookingWindows | null
   practitioner_ids?: string[] | null
+  // How many people it takes at the same start (20261202164523); missing
+  // until 20261205184207 adds it to calendar_reference.
+  places_per_slot?: number | null
 }
 interface TeamMember { id: string; full_name: string; color: string; business_hours: BusinessHours | null }
 interface TeamMemberClinic { team_member_id: string; clinic_id: string; business_hours?: BusinessHours | null }
@@ -536,7 +540,7 @@ const openAppointment = computed(() => {
 })
 /** The tab the appointment panel opens on; the flow tracker's "Cobrar" asks for Cobro. */
 const panelInitialTab = ref<'summary' | 'billing'>('summary')
-const prefill = ref<{ date: string; time: string; roomId: string } | null>(null)
+const prefill = ref<{ date: string; time: string; roomId: string; practitionerId?: string; appointmentTypeId?: string } | null>(null)
 
 // Booking from a patient's page (/calendar?patient=<id>): the slot is still
 // chosen here, as always, but whichever way the new-appointment panel opens
@@ -1678,6 +1682,12 @@ function rowsTops(hourPx: number, rowPx: number, days: Date[]) {
 const dayTops = computed<HourTops>(() => {
   if (dragState.value && heldTops && viewMode.value === 'day') return heldTops
   if (!rowsMode.value || viewMode.value !== 'day') return gridLinearTops(gridHours.value, DAY_HOUR_PX.value)
+  if (placesOn.value) {
+    // A band as tall as the most rows any column plans for it, places included.
+    const rows = new Array<number>(dayPlaceBands.value).fill(0)
+    for (const plan of dayPlacePlans.value.values()) plan.rowsPerBand.forEach((n, h) => (rows[h] = Math.max(rows[h], n)))
+    return gridStretchedTops(DAY_HOUR_PX.value, rows, DAY_ROW_PX, dayPlaceBand.value)
+  }
   return rowsTops(DAY_HOUR_PX.value, DAY_ROW_PX, [anchorDate.value])
 })
 const weekTops = computed<HourTops>(() => {
@@ -2183,13 +2193,13 @@ const gutterPx = computed(() => (viewMode.value === 'day' ? DAY_GUTTER_PX : week
 // full week's 20px one, where the column's own divider separates the blocks
 // and those 2px are what two initials needed.
 const blockInsetPx = computed(() => (!weekNarrow.value ? 2 : weekColPx.value < 26 ? 0 : 1))
-function columnStyle(block: LayoutBlock, top: number, height: number) {
+function columnStyle(block: LayoutBlock, top: number, height: number, indent = 0) {
   const totalCols = Math.max(block._totalCols, 1)
   const lanes = `(100% - ${gutterPx.value}px)`
   const inset = blockInsetPx.value
   return {
-    left: `calc(${lanes} * ${block._col / totalCols} + ${inset}px)`,
-    width: `calc(${lanes} / ${totalCols} - ${inset * 2}px)`,
+    left: `calc(${lanes} * ${block._col / totalCols} + ${inset + indent}px)`,
+    width: `calc(${lanes} / ${totalCols} - ${inset * 2 + indent}px)`,
     top: `${top}px`,
     height: `${height}px`,
     zIndex: '10',
@@ -2348,7 +2358,7 @@ const columnRows = computed(() => {
 // starts in (gridStackRows). Its box is kept here, by row, rather than
 // written onto the row like the lanes: a row switched back to columns would
 // otherwise carry its old box with it.
-function assignRowLayout(sorted: AppointmentRow[], tops: HourTops, rowPx: number, boxes: Map<AppointmentRow, { top: number; height: number }>): LayoutBlock[] {
+function assignRowLayout(sorted: AppointmentRow[], tops: HourTops, rowPx: number, boxes: Map<AppointmentRow, RowBox>): LayoutBlock[] {
   const rowTops = gridStackRows(sorted.map((a) => minuteOfGrid(a.starts_at)), tops, rowPx)
   return sorted.map((a, i) => {
     const raw = toRaw(a) as LaidOutAppointment
@@ -2362,13 +2372,190 @@ function assignRowLayout(sorted: AppointmentRow[], tops: HourTops, rowPx: number
 // two initials; in a sliver of one, a second lane would hold nothing, so the
 // second visit is the "+1" chip that opens the day.
 const weekMaxLanes = computed(() => (weekColPx.value >= WEEK_NARROW_COL_PX ? WEEK_MAX_LANES : weekColPx.value >= WEEK_SLIVER_COL_PX ? WEEK_NARROW_MAX_LANES : 1))
+
+// Rows mode in the day view, one row per place (utils/calendarPlaces): a type
+// that takes several people at the same start gets a row per place there,
+// booked or free, and a count beside them ("2/4"). Only once some type takes
+// more than one; a diary without such a type is drawn as rows mode always
+// drew it. The week view keeps its rows as they were: a week of 15-minute
+// slots four rows deep does not fit on a screen.
+const PLACE_RAIL_PX = 66
+const placeTypes = computed(() => new Map<string, PlaceTypeInfo>(appointmentTypes.value.map((x) => [x.id, { name: x.name, places: Math.max(1, Math.floor(x.places_per_slot ?? 1)) }])))
+const placesOn = computed(() => rowsMode.value && viewMode.value === 'day' && hasPlaceTypes(placeTypes.value))
+function placeDuration(type: AppointmentType, practitionerId: string | null) {
+  return overrides.value.find((o) => o.appointment_type_id === type.id && o.team_member_id === practitionerId)?.duration_minutes ?? type.duration_minutes
+}
+const multiPlaceTypes = computed(() => appointmentTypes.value.filter((x) => !x.archived_at && Math.floor(x.places_per_slot ?? 1) > 1))
+// Bands of the slot, cut finer where a type with places starts more often
+// (Ajuste every 15 minutes in a diary of 30-minute slots), so every start
+// with places has its own band and its own line.
+const dayPlaceBand = computed(() =>
+  placeBandMinutes(SLOT_MIN.value, [
+    ...multiPlaceTypes.value.map((x) => x.duration_minutes),
+    ...overrides.value.filter((o) => o.duration_minutes && multiPlaceTypes.value.some((x) => x.id === o.appointment_type_id)).map((o) => o.duration_minutes as number),
+  ]),
+)
+const dayPlaceBands = computed(() => Math.round((gridHours.value * 60) / dayPlaceBand.value))
+// Empty places are drawn where one practitioner's diary is on screen -- their
+// own tab, or a clinic with one practitioner -- at each start a type with
+// places is booked at in their hours (and inside the type's own windows,
+// where it has them: an information session on Thursdays at 19:00). In the
+// clinic's one column only: with rooms, nothing says which room an empty
+// place is in, so only booked starts show their places there.
+const placeOfferPractitionerId = computed(() => singlePractitionerId.value ?? (clinicTeamMembers.value.length === 1 ? clinicTeamMembers.value[0].id : null))
+const dayPlaceOffers = computed<PlaceOffer[]>(() => {
+  const pid = placeOfferPractitionerId.value
+  if (!placesOn.value || !pid || rooms.value.length > 0) return []
+  const date = anchorDate.value
+  const clinicHours = store.currentClinic?.business_hours as BusinessHours | null | undefined
+  const member = clinicTeamMembers.value.find((m) => m.id === pid)
+  if (!member || !hoursKnownOn(date, clinicHours, member.business_hours)) return []
+  const working = practitionerWindowsOn(date, clinicHours, member.business_hours)
+  const weekday = dayKeyFor(date)
+  const offset = startHour.value * 60
+  const out: PlaceOffer[] = []
+  for (const type of multiPlaceTypes.value) {
+    if (type.practitioner_ids?.length && !type.practitioner_ids.includes(pid)) continue
+    const own = typeWindowsOn(type.online_booking_windows, weekday, pid)
+    const windows = (own ? intersectWindows(own, working) : working).map(([a, b]) => [hhmmMinutes(a) - offset, hhmmMinutes(b) - offset] as [number, number])
+    for (const start of placeOfferStarts(windows, placeDuration(type, pid))) {
+      if (start >= 0 && start < totalMin.value) out.push({ start, places: Math.floor(type.places_per_slot ?? 1), typeId: type.id, practitionerId: pid })
+    }
+  }
+  return out
+})
+// Whether a row on the grid takes a place: a cancelled visit, a class's block
+// or the marker left where a visit was moved from does not.
+function takesPlace(a: AppointmentRow) {
+  return !a._class && !a._movedFrom && !a.deleted_at && a.status !== 'cancelled'
+}
+const dayPlacePlans = computed(() => {
+  const plans = new Map<string, PlacePlan<AppointmentRow>>()
+  if (!placesOn.value) return plans
+  const dayKey = toDateKey(anchorDate.value)
+  const offersKey = columnKey(dayKey, '__none')
+  const keys = [...columnRows.value.keys()].filter((k) => k.startsWith(`${dayKey}|`))
+  if (dayPlaceOffers.value.length && !keys.includes(offersKey)) keys.push(offersKey)
+  for (const key of keys) {
+    const visits = (columnRows.value.get(key) ?? []).map((a) => {
+      const start = minuteOfGrid(a.starts_at)
+      return {
+        key: a,
+        start,
+        end: start + (Date.parse(a.ends_at) - Date.parse(a.starts_at)) / 60000,
+        typeId: a.appointment_type_id,
+        practitionerId: a.practitioner_id,
+        counts: takesPlace(a),
+        label: overflowEntryName(a),
+      }
+    })
+    plans.set(key, planPlaces(visits, key === offersKey ? dayPlaceOffers.value : [], placeTypes.value, dayPlaceBands.value, dayPlaceBand.value))
+  }
+  return plans
+})
+interface PlaceDrawing {
+  rails: { key: string; top: number; height: number; count: string; tone: PlaceTone; note: string; title: string; pips: string[] }[]
+  free: { key: string; top: number; time: string; label: string; practitionerId: string | null; typeId: string | null }[]
+  conts: { key: string; top: number; label: string }[]
+}
+const PLACE_PIP: Record<'on' | 'off' | 'over', string> = { on: 'bg-ink-700', off: 'border border-line-control', over: 'bg-warning-accent' }
+// The rails, free places and "goes on" rows of each column, in px.
+const dayPlaceDrawing = computed(() => {
+  const out = new Map<string, PlaceDrawing>()
+  const tops = dayTops.value
+  const rowTop = (band: number, offset: number) => tops[band] + offset * DAY_ROW_PX
+  for (const [key, plan] of dayPlacePlans.value) {
+    const typeName = (id: string | null) => (id ? appointmentTypes.value.find((x) => x.id === id)?.name ?? '' : '')
+    out.set(key.split('|')[1], {
+      rails: plan.rails.map((r) => {
+        const over = r.booked - r.places
+        return {
+          key: `${r.start}-${r.practitionerId ?? ''}`,
+          top: rowTop(r.band, r.offset),
+          height: r.rows * DAY_ROW_PX,
+          count: `${r.booked}/${r.places}`,
+          tone: r.tone,
+          note: r.mixed ? t('mixed', 'mezcla') : over > 0 ? t(`+${over} over`, `+${over} de más`) : r.tone === 'full' ? t('full', 'lleno') : '',
+          title: [t(`${r.booked} of ${r.places} places taken`, `${r.booked} de ${r.places} plazas ocupadas`), r.mixed ? t('Two types at one time', 'Dos tipos a la vez') : typeName(r.typeId)].filter(Boolean).join(' · '),
+          pips: Array.from({ length: Math.max(r.booked, r.places) }, (_, i) => PLACE_PIP[i >= r.places ? 'over' : i < r.booked ? 'on' : 'off']),
+        }
+      }),
+      free: plan.free.map((f, i) => ({
+        key: `${f.start}-${f.practitionerId ?? ''}-${i}`,
+        top: rowTop(f.band, f.offset),
+        time: slotLabel(f.start),
+        label: typeName(f.typeId),
+        practitionerId: f.practitionerId,
+        typeId: f.typeId,
+      })),
+      conts: plan.conts.map((c) => ({
+        key: `${c.start}`,
+        top: rowTop(c.band, c.offset),
+        label: t(`Continues: ${c.label}, until ${slotLabel(c.until)}`, `Sigue ${c.label} · hasta ${slotLabel(c.until)}`),
+      })),
+    })
+  }
+  return out
+})
+const NO_PLACES: PlaceDrawing = { rails: [], free: [], conts: [] }
+function placesInColumn(roomId: string): PlaceDrawing {
+  return dayPlaceDrawing.value.get(roomId) ?? NO_PLACES
+}
+// A free place clicked: a new visit of that type, with that practitioner, at
+// that time -- or, while picking a time for something else, that time.
+function bookPlace(f: PlaceDrawing['free'][number], roomId: string) {
+  const room = roomId === '__none' ? null : roomId
+  if (picking.value) {
+    pickSlot(anchorDate.value, f.time, room)
+    return
+  }
+  openCreateAt(anchorDate.value, f.time, room, { practitionerId: f.practitionerId ?? undefined, appointmentTypeId: f.typeId ?? undefined })
+}
+// The new visit being booked, on the free place it will take: the first one
+// at its time (of its type, when it has one), a row tall. A time with no free
+// place left shows nothing here; the panel itself says whether it is free.
+type CreateGhost = { min: number; label: string; taken: boolean; box?: Record<string, string> } | null
+function dayCreateGhost(roomId: string): CreateGhost {
+  return placesOn.value ? placeCreateGhost(roomId) : createGhostFor(toDateKey(anchorDate.value), roomId)
+}
+function placeCreateGhost(roomId: string): CreateGhost {
+  const g = createGhostFor(toDateKey(anchorDate.value), roomId)
+  if (!g) return null
+  const typeId = prefill.value?.appointmentTypeId
+  const free = placesInColumn(roomId).free.find((f) => f.time === g.label && (!typeId || f.typeId === typeId))
+  if (!free) return null
+  return {
+    min: g.min,
+    label: g.label,
+    taken: false,
+    box: { top: `${free.top + 1}px`, height: `${DAY_ROW_PX - 3}px`, left: `${blockInsetPx.value + PLACE_RAIL_PX}px`, right: `${DAY_GUTTER_PX + blockInsetPx.value}px` },
+  }
+}
+// Each visit's row in a column planned by places: on its start's rows, inset
+// past the count when it has one.
+function assignPlaceLayout(list: AppointmentRow[], plan: PlacePlan<AppointmentRow>, tops: HourTops, boxes: Map<AppointmentRow, RowBox>): LayoutBlock[] {
+  const rows = new Map(plan.visits.map((v) => [v.key, v]))
+  return list.map((a) => {
+    const raw = toRaw(a) as LaidOutAppointment
+    raw._col = 0
+    raw._totalCols = 1
+    const row = rows.get(a)
+    if (row) boxes.set(raw, { top: tops[row.band] + row.offset * DAY_ROW_PX, height: DAY_ROW_PX, indent: row.railed ? PLACE_RAIL_PX : 0, over: row.over })
+    return a as LaidOutAppointment
+  })
+}
+interface RowBox { top: number; height: number; indent?: number; over?: boolean }
+
 const layoutByColumn = computed(() => {
   const day = viewMode.value === 'day'
   const rows = rowsMode.value
   const blocks = new Map<string, LayoutBlock[]>()
-  const boxes = new Map<AppointmentRow, { top: number; height: number }>()
+  const boxes = new Map<AppointmentRow, RowBox>()
+  const plans = dayPlacePlans.value
   for (const [key, list] of columnRows.value) {
-    if (rows) blocks.set(key, day ? assignRowLayout(list, dayTops.value, DAY_ROW_PX, boxes) : assignRowLayout(list, weekTops.value, WEEK_ROW_PX, boxes))
+    const plan = day && rows ? plans.get(key) : undefined
+    if (plan) blocks.set(key, assignPlaceLayout(list, plan, dayTops.value, boxes))
+    else if (rows) blocks.set(key, day ? assignRowLayout(list, dayTops.value, DAY_ROW_PX, boxes) : assignRowLayout(list, weekTops.value, WEEK_ROW_PX, boxes))
     else
       blocks.set(
         key,
@@ -2380,7 +2567,7 @@ const layoutByColumn = computed(() => {
   return { blocks, boxes }
 })
 // Where a visit's block goes: its row in rows mode, else its time and length.
-function apptBox(appt: AppointmentRow, tops: HourTops, minFloor: number) {
+function apptBox(appt: AppointmentRow, tops: HourTops, minFloor: number): RowBox {
   const box = layoutByColumn.value.boxes.get(toRaw(appt))
   if (box) return box
   return { top: timeToPx(appt.starts_at, tops), height: durationToPx(appt.starts_at, appt.ends_at, tops, minFloor) }
@@ -2388,7 +2575,11 @@ function apptBox(appt: AppointmentRow, tops: HourTops, minFloor: number) {
 /** columnStyle for a visit, inset from its box by `above` and `below` px. */
 function apptStyle(appt: LayoutBlock, tops: HourTops, minFloor: number, above: number, below: number) {
   const box = apptBox(appt as AppointmentRow, tops, minFloor)
-  return columnStyle(appt, box.top + above, Math.max(0, box.height - above - below))
+  return columnStyle(appt, box.top + above, Math.max(0, box.height - above - below), box.indent ?? 0)
+}
+/** Past the places of its start (rows mode, one row per place). */
+function overPlaces(appt: AppointmentRow) {
+  return !!layoutByColumn.value.boxes.get(toRaw(appt))?.over
 }
 // Each group class as one block: its time, room and type, and how many of
 // its places are taken -- counted from the places loaded with the range.
@@ -3724,7 +3915,7 @@ function onColumnClick(e: MouseEvent, day: Date, roomId: string, tops: HourTops)
   openCreateAt(day, time, room)
 }
 
-function openCreateAt(day: Date, time: string, roomId: string | null) {
+function openCreateAt(day: Date, time: string, roomId: string | null, place?: { practitionerId?: string; appointmentTypeId?: string }) {
   // Every way of booking -- the button, a slot click, Enter on a cell, the
   // phone agenda -- ends here, so a read-only calendar is refused once.
   if (readOnly.value) return
@@ -3736,7 +3927,9 @@ function openCreateAt(day: Date, time: string, roomId: string | null) {
     const carry = bookAgainCarry.value
     bookNext.value = carry && bookingFor.value?.id === carry.patientId ? { ...carry } : null
   }
-  prefill.value = { date: toDateKey(day), time, roomId: roomId ?? '' }
+  // A free place clicked (rows mode, one row per place) says whose and of
+  // what type, as well as when.
+  prefill.value = { date: toDateKey(day), time, roomId: roomId ?? '', practitionerId: place?.practitionerId, appointmentTypeId: place?.appointmentTypeId }
   modalMode.value = 'create'
   editingAppointment.value = null
   modalOpen.value = true
@@ -4858,8 +5051,10 @@ function showNowLineOn(day: Date) {
                       :data-stage="stageOf(appt)"
                       :data-dimmed="isDimmed(appt) || undefined"
                       class="absolute scroll-mt-10 select-none"
-                      :class="[appt.status === 'booked' ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer', isMarkedPatient(appt) ? 'rounded-tile ring-2 ring-brand ring-offset-1 ring-offset-surface' : '']"
+                      :class="[appt.status === 'booked' ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer', isMarkedPatient(appt) ? 'rounded-tile ring-2 ring-brand ring-offset-1 ring-offset-surface' : overPlaces(appt) ? 'rounded-tile ring-2 ring-warning-accent' : '']"
                       :data-marked-patient="isMarkedPatient(appt) || undefined"
+                      :data-over-places="overPlaces(appt) || undefined"
+                      :title="overPlaces(appt) ? t('More than this time takes', 'Sobre cupo') : undefined"
                       :style="apptStyle(appt, dayTops, DAY_MIN_BLOCK_PX, 1, 2)"
                       @pointerdown="startAppointmentDrag(appt, 'move', $event)"
                       @click.stop="handleAppointmentClick(appt, $event)"
@@ -4888,7 +5083,62 @@ function showNowLineOn(day: Date) {
                     </div>
                   </template>
 
-                  <template v-for="g in [ghostFor(toDateKey(anchorDate), col.id)]" :key="`ghost-${col.id}`">
+                  <!-- One row per place (utils/calendarPlaces): the count beside
+                       each start with places, a row per free place, and a row
+                       where a longer visit goes on through a start. -->
+                  <template v-if="placesOn">
+                    <template v-for="p in [placesInColumn(col.id)]" :key="`places-${col.id}`">
+                      <div
+                        v-for="r in p.rails"
+                        :key="`rail-${r.key}`"
+                        data-cy="place-count"
+                        :data-tone="r.tone"
+                        class="pointer-events-none absolute z-[11] flex flex-col items-start gap-1 overflow-hidden pl-1.5 pt-1"
+                        :style="{ top: `${r.top + 1}px`, height: `${r.height - 3}px`, left: `${blockInsetPx}px`, width: `${PLACE_RAIL_PX - 4}px` }"
+                        :title="r.title"
+                      >
+                        <span
+                          class="rounded px-1 -ml-1 text-[12px] font-semibold leading-[18px] tabular-nums"
+                          :class="r.tone === 'over' ? 'bg-warning-bg text-warning-text' : r.tone === 'empty' ? 'font-normal text-ink-500' : 'text-ink-900'"
+                        >{{ r.count }}</span>
+                        <span aria-hidden="true" class="flex flex-wrap gap-0.5">
+                          <span v-for="(pip, i) in r.pips" :key="i" class="h-[6px] w-[6px] rounded-[1.5px]" :class="pip" />
+                        </span>
+                        <span v-if="r.note" class="whitespace-nowrap text-[11px] leading-none" :class="r.tone === 'over' ? 'text-warning-text' : 'text-ink-500'">{{ r.note }}</span>
+                      </div>
+                      <button
+                        v-for="f in p.free"
+                        :key="`free-${f.key}`"
+                        type="button"
+                        data-cy="place-free"
+                        :data-time="f.time"
+                        class="absolute z-[12] flex items-center truncate rounded-tile border border-dashed border-line-control bg-surface px-2.5 text-left text-[12px] text-ink-500 hover:border-brand hover:text-brand-text"
+                        :style="{ top: `${f.top + 1}px`, height: `${DAY_ROW_PX - 3}px`, left: `${blockInsetPx + PLACE_RAIL_PX}px`, right: `${DAY_GUTTER_PX + blockInsetPx}px` }"
+                        :aria-label="f.label ? t(`Book ${f.label} at ${f.time}`, `Reservar ${f.label} a las ${f.time}`) : t(`Book at ${f.time}`, `Reservar a las ${f.time}`)"
+                        :disabled="readOnly"
+                        @pointerdown.stop
+                        @click.stop="bookPlace(f, col.id)"
+                      >
+                        + {{ t('Free', 'Libre') }}
+                      </button>
+                      <div
+                        v-for="c in p.conts"
+                        :key="`cont-${c.key}`"
+                        data-cy="place-continues"
+                        class="cal-closed pointer-events-none absolute z-[11] flex items-center truncate rounded-tile px-2.5 text-[12px] text-ink-500"
+                        :class="settings.privacyMode ? 'select-none blur-sm' : ''"
+                        :style="{ top: `${c.top + 1}px`, height: `${DAY_ROW_PX - 3}px`, left: `${blockInsetPx + PLACE_RAIL_PX}px`, right: `${DAY_GUTTER_PX + blockInsetPx}px` }"
+                      >
+                        {{ c.label }}
+                      </div>
+                    </template>
+                  </template>
+
+                  <!-- With one row per place the free places are rows of their
+                       own, so the hover, new-visit and gutter markers -- a
+                       whole slot tall -- would only cover the visits beside
+                       them; the new visit lights up its free place instead. -->
+                  <template v-for="g in [placesOn ? null : ghostFor(toDateKey(anchorDate), col.id)]" :key="`ghost-${col.id}`">
                     <div
                       v-if="g && g.free"
                       data-cy="slot-ghost"
@@ -4898,17 +5148,18 @@ function showNowLineOn(day: Date) {
                       + {{ t(`Book ${g.label}`, `Reservar ${g.label}`) }}<span class="font-normal text-ink-muted"> · {{ t('Enter', 'Intro') }}</span>
                     </div>
                   </template>
-                  <template v-for="g in [createGhostFor(toDateKey(anchorDate), col.id)]" :key="`new-${col.id}`">
+                  <template v-for="g in [dayCreateGhost(col.id)]" :key="`new-${col.id}`">
                     <div
                       v-if="g && !g.taken"
                       data-cy="create-ghost"
-                      class="pointer-events-none absolute left-1 right-1 z-[15] flex items-center rounded-tile bg-brand px-2.5 text-[13px] font-semibold text-brand-on shadow-[0_0_0_3px_rgb(var(--color-brand-tint))]"
-                      :style="{ top: `${slotTop(dayTops, g.min) + 1}px`, height: `${slotHeight(dayTops, g.min) - 3}px` }"
+                      class="pointer-events-none absolute z-[15] flex items-center rounded-tile bg-brand px-2.5 text-[13px] font-semibold text-brand-on shadow-[0_0_0_3px_rgb(var(--color-brand-tint))]"
+                      :class="g.box ? '' : 'left-1 right-1'"
+                      :style="g.box ?? { top: `${slotTop(dayTops, g.min) + 1}px`, height: `${slotHeight(dayTops, g.min) - 3}px` }"
                     >
                       {{ t(`New appointment · ${g.label}`, `Nueva cita · ${g.label}`) }}
                     </div>
                   </template>
-                  <template v-for="g in [gutterMarkFor(toDateKey(anchorDate), col.id)]" :key="`gutter-${col.id}`">
+                  <template v-for="g in [placesOn ? null : gutterMarkFor(toDateKey(anchorDate), col.id)]" :key="`gutter-${col.id}`">
                     <div
                       v-if="g"
                       data-cy="gutter-ghost"
@@ -5261,9 +5512,9 @@ function showNowLineOn(day: Date) {
       :prefill-date="prefill?.date"
       :prefill-time="prefill?.time"
       :prefill-room-id="prefill?.roomId"
-      :prefill-practitioner-id="bookNext?.practitionerId || prefillPractitionerId"
+      :prefill-practitioner-id="bookNext?.practitionerId || prefill?.practitionerId || prefillPractitionerId"
       :prefill-patient-id="bookNext?.patientId ?? bookingFor?.id"
-      :prefill-appointment-type-id="bookNext?.appointmentTypeId"
+      :prefill-appointment-type-id="bookNext?.appointmentTypeId ?? prefill?.appointmentTypeId"
       :prefill-follow-plan="bookingFor?.followPlan"
       :slot-minutes="SLOT_MIN"
       @close="modalOpen = false"

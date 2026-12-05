@@ -1856,7 +1856,14 @@
   "Removes it from {0}. Nothing else on their record changes.": "Entfernt ihn bei {0}. Sonst ändert sich nichts in der Akte.",
   "Removes at least one of them from {0}. Nothing else on their record changes.": "Entfernt mindestens einen davon bei {0}. Sonst ändert sich nichts in der Akte.",
   "Tags given in all: {0}. Each change is recorded in the Activity log, patient by patient. Saved segments follow a renamed or merged tag; automations that add or check a tag keep the name they were written with.": "Vergebene Tags insgesamt: {0}. Jede Änderung wird im Aktivitätsprotokoll festgehalten, Patient für Patient. Gespeicherte Segmente folgen einem umbenannten oder zusammengeführten Tag; Automatisierungen, die einen Tag hinzufügen oder prüfen, behalten den Namen, mit dem sie erstellt wurden.",
-  "session {0} of {1}": "Sitzung {0} von {1}"
+  "session {0} of {1}": "Sitzung {0} von {1}",
+  "{0} bonos linked to it": "{0} Pakete damit verknüpft",
+  "Last sold {0}": "Zuletzt verkauft {0}",
+  "PracticeHub monthly plans not made a bono type: {0}. PracticeHub's price for one is a month's fee, not what its sessions cost. Their bonos come in without a type; add the ones you still sell under Settings › Bonos or Memberships.": "Monatspläne aus PracticeHub, aus denen kein Pakettyp wird: {0}. Ihr Preis in PracticeHub ist eine Monatsgebühr, nicht der Preis ihrer Sitzungen. Ihre Pakete kommen ohne Typ; legen Sie die, die Sie noch verkaufen, unter Einstellungen › Pakete oder Mitgliedschaften an.",
+  "PracticeHub packages not sold in the last year, so not made a bono type and not offered by the receptionist: {0}. Their bonos come in without a type.": "Pakete aus PracticeHub, die im letzten Jahr nicht verkauft wurden und daher weder Pakettyp werden noch von der Rezeption angeboten werden: {0}. Ihre Pakete kommen ohne Typ.",
+  "Bono type {0}: {1}": "Pakettyp {0}: {1}",
+  "Bono type {0} was not created: {1}": "Der Pakettyp {0} wurde nicht angelegt: {1}",
+  "Bonos of {0} were not linked to it: {1}": "Die Pakete von {0} wurden nicht damit verknüpft: {1}"
  },
  "s": {
   "Your role shows no money.": "Ihre Rolle zeigt keine Geldbeträge.",
@@ -12314,6 +12321,13 @@
   "Bono session": "Paketsitzung",
   "Paid from the bono.": "Mit dem Paket bezahlt.",
   "Left after this visit": "Danach noch übrig",
-  "Session record": "Sitzungseintrag"
+  "Session record": "Sitzungseintrag",
+  "Bono type already in Settings": "Pakettyp bereits in den Einstellungen",
+  "New bono type in Settings": "Neuer Pakettyp in den Einstellungen",
+  "1 bono linked to it": "1 Paket damit verknüpft",
+  "Monthly plan: no bono type": "Monatsplan: kein Pakettyp",
+  "Not sold in the last year: no bono type": "Im letzten Jahr nicht verkauft: kein Pakettyp",
+  "New bono types": "Neue Pakettypen",
+  "Bonos linked to their type": "Pakete mit ihrem Typ verknüpft"
  }
 }

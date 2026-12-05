@@ -22,6 +22,7 @@ interface CronResult {
   drafted: number
   considered: number
   consideredLeadIds: string[]
+  consideredPatientIds: string[]
 }
 
 describe('Who the receptionist drafts for without being asked', () => {
@@ -179,6 +180,23 @@ describe('Who the receptionist drafts for without being asked', () => {
       cy.request({ method: 'POST', url: `/api/growth/leads/${leadId}/ai-state`, body: { state: 'blocked' } })
       runCron().then((body) => {
         expect(body.consideredLeadIds).to.not.include(leadId)
+      })
+    })
+  })
+
+  // "Tomar el control" on a patient's conversation (inbox_ai_pauses): nothing
+  // is drafted or sent there until somebody hands it back.
+  it('leaves a patient alone once a person has taken the conversation over, and picks them up when handed back', () => {
+    cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Paciente', lastName: 'En Pausa' }).then((patient) => {
+      cy.task('db:createPatientAppMessage', { accountId: account.accountId, patientId: patient.id, direction: 'inbound', body: '¿Puedo cambiar mi cita?' })
+      // Due, to begin with: the pause is what keeps them out, not anything else.
+      runCron().then((body) => {
+        expect(body.consideredPatientIds).to.include(patient.id)
+      })
+      cy.task('db:setPatientAiPaused', { accountId: account.accountId, patientId: patient.id })
+      cy.task('db:createPatientAppMessage', { accountId: account.accountId, patientId: patient.id, direction: 'inbound', body: '¿Hola?' })
+      runCron().then((body) => {
+        expect(body.consideredPatientIds).to.not.include(patient.id)
       })
     })
   })

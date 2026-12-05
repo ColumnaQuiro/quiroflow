@@ -2,6 +2,7 @@ import { announceHandover, type ReceptionistTarget } from '~/server/utils/recept
 import { receptionistHandlesNewLeads } from '~/server/utils/receptionist'
 import { autoReplyNow, campaignNeedsNoAnswer, clinicOpenAt, UNSENT_DRAFT_MINUTES, UNSENT_DRAFT_OUTCOMES } from '~/utils/receptionistAutoReply'
 import type { BusinessHours } from '~/utils/businessHours'
+import { isAiPaused } from '~/server/utils/receptionistPause'
 
 // A reply the receptionist held back because somebody from the clinic was in
 // the conversation ('person'), or changed the patient's visits while it was
@@ -181,6 +182,8 @@ async function resumeOne(
     const { data: draft } = await supabase.from('inbox_reply_drafts').select('dismissed_at, handed_over_at').eq('account_id', row.account_id).eq('conversation_key', patientId).maybeSingle()
     if (draft?.dismissed_at) return (await settle('dismissed')) ? 'dismissed' : null
     if (draft?.handed_over_at && draft.handed_over_at > since) return (await settle('person')) ? 'person' : null
+    // Taken off the receptionist ("Tomar el control"): a person has it.
+    if (await isAiPaused(supabase, row.account_id, patientId)) return (await settle('person')) ? 'person' : null
     const { data: patient } = await supabase.from('patients').select('first_name').eq('id', patientId).eq('account_id', row.account_id).maybeSingle()
     name = patient?.first_name ?? name
     const [{ data: wa }, { data: app }] = await Promise.all([

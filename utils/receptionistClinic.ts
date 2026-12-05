@@ -1,4 +1,4 @@
-import { hasBusinessHoursConfigured, mergeWindows, practitionerWindowsForDay, type BusinessHours } from './businessHours'
+import { hasBusinessHoursConfigured, mergeWindows, practitionerWindowsForDay, type BusinessHours, type DayHoursRow } from './businessHours'
 
 // What the AI receptionist says about the clinic itself -- where it is, how
 // to reach it, when patients are seen -- read from the clinic's settings
@@ -17,8 +17,12 @@ export interface PromptClinic {
   clinicHours: BusinessHours | null
   /** The hours of each practitioner who takes bookings there (team_members.business_hours). */
   practitionerHours: (BusinessHours | null)[]
-  /** The same people with their names, for the days each one sees patients (practitionerDays). */
-  practitioners?: { fullName: string; hours: BusinessHours | null }[]
+  /**
+   * The same people with their names, for the days each one sees patients
+   * (practitionerDays), and their one-off days coming up (shift_days): a
+   * Friday opened for somebody who never works Fridays, or a day off.
+   */
+  practitioners?: { fullName: string; hours: BusinessHours | null; oneOffDays?: DayHoursRow[] }[]
 }
 
 /**
@@ -35,9 +39,45 @@ export function practitionerDays(clinic: Pick<PromptClinic, 'clinicHours' | 'pra
   const lines = people.map((person) => {
     const days = DAYS.filter(([key]) => practitionerWindowsForDay(clinic.clinicHours?.[key] ?? [], person.hours, key).length > 0).map(([, day]) => day)
     const name = called.get(person.fullName.replace(/\s+/g, ' ').trim()) ?? person.fullName
-    return days.length ? `${name}: ${days.length === 1 ? days[0] : `${days.slice(0, -1).join(', ')} and ${days[days.length - 1]}`}` : null
+    const extra = oneOffDaysNote(person.oneOffDays, (key) => practitionerWindowsForDay(clinic.clinicHours?.[key] ?? [], person.hours, key).length > 0)
+    if (!days.length) return extra ? `${name}: no usual day;${extra.slice(1)}` : null
+    return `${name}: ${days.length === 1 ? days[0] : `${days.slice(0, -1).join(', ')} and ${days[days.length - 1]}`}${extra}`
   })
   return lines.every(Boolean) ? (lines as string[]) : null
+}
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+const WEEKDAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
+
+/**
+ * A practitioner's one-off days that change their usual week, as the end of
+ * their line: "; also Friday 11 December (15:00-20:00); not on Tuesday 15
+ * December". QuiroBalance opened Friday 11 Dec 2026 for a practitioner who
+ * never works Fridays; the prompt listed only his week, so the receptionist
+ * booked a patient with him that Friday and then told her twice that he does
+ * not work Fridays. Empty when nothing changes the week. `worksOn` says
+ * whether a weekday key is one of their usual days.
+ */
+export function oneOffDaysNote(days: DayHoursRow[] | null | undefined, worksOn: (dayKey: string) => boolean): string {
+  const extra: string[] = []
+  const off: string[] = []
+  for (const d of [...(days ?? [])].sort((a, b) => a.day.localeCompare(b.day))) {
+    const date = new Date(`${d.day}T12:00:00Z`)
+    if (Number.isNaN(date.getTime())) continue
+    const key = WEEKDAY_KEYS[date.getUTCDay()]!
+    const label = `${DAYS.find(([k]) => k === key)![1]} ${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}`
+    const ranges = (d.ranges ?? []).filter((r) => Array.isArray(r) && r.length === 2)
+    if (ranges.length) {
+      if (!worksOn(key)) extra.push(`${label} (${ranges.map(([from, to]) => `${from}-${to}`).join(' and ')})`)
+    } else if (worksOn(key)) {
+      off.push(label)
+    }
+  }
+  return `${extra.length ? `; also ${joinWords(extra)}` : ''}${off.length ? `; not on ${joinWords(off)}` : ''}`
+}
+
+function joinWords(items: string[]): string {
+  return items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}` : items[0]!
 }
 
 const DAYS: [string, string][] = [
@@ -83,7 +123,7 @@ export function clinicDetailsSection(clinics: PromptClinic[]): string {
       clinic.phone?.trim() ? `Phone: ${clinic.phone.trim()}` : '',
       clinic.email?.trim() ? `Email: ${clinic.email.trim()}` : '',
       hours ? `When patients are seen:\n${hours.map((line) => `- ${line}`).join('\n')}` : '',
-      days ? `Days each chiropractor sees patients:\n${days.map((line) => `- ${line}`).join('\n')}\nWhen they ask for one of them on a day she or he does not work, say so and offer that person's own days.` : '',
+      days ? `Days each chiropractor sees patients:\n${days.map((line) => `- ${line}`).join('\n')}\nA date listed with "also" is a day that person works although it is not one of their usual days; "not on" is a usual day they do not work. When they ask for one of them on a day she or he does not work, say so and offer that person's own days. A time the Booking list or find_free_times gives with someone is a time they work: never tell the person that chiropractor does not work that day.` : '',
     ].filter(Boolean).join('\n')
   })
   return [

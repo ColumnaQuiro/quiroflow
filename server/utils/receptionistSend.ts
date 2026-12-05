@@ -11,6 +11,7 @@ import { teamAnswersOn, withTeamBackOn } from '~/utils/receptionistHandover'
 import type { BusinessHours } from '~/utils/businessHours'
 import { sendWebchatText } from '~/server/utils/webchat'
 import { sendMessengerToLead } from '~/server/utils/messengerSend'
+import { sendInstagramToLead } from '~/server/utils/instagramSend'
 import { HANDOVER_NOTE_PREFIX } from '~/utils/receptionistSuggestions'
 
 // The AI receptionist sending a reply on its own, and passing a conversation
@@ -73,7 +74,7 @@ export async function sendAsReceptionist(event: H3Event, service: any, accountId
     await sendPushToPatients(service, accountId, [target.patientId], { title: account?.name ?? 'Your clinic', body: text, data: { type: 'patient_app_message' } })
     return
   }
-  // The website chat and Messenger have no phone number for sendInboxMessage
+  // The website chat, Messenger and Instagram have no phone number for sendInboxMessage
   // to address: each has its own send, the one the Inbox composer uses too.
   if (target.kind === 'lead' && target.channel === 'webchat') {
     await sendWebchatText(service, accountId, target.leadId, text, { sentByAi: true })
@@ -81,6 +82,10 @@ export async function sendAsReceptionist(event: H3Event, service: any, accountId
   }
   if (target.kind === 'lead' && target.channel === 'messenger') {
     await sendMessengerToLead(service, accountId, target.leadId, text, { sentByAi: true })
+    return
+  }
+  if (target.kind === 'lead' && target.channel === 'instagram') {
+    await sendInstagramToLead(service, accountId, target.leadId, text, { sentByAi: true })
     return
   }
   // sendInboxMessage reads only the sender's account; the receptionist has no

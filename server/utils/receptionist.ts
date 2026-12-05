@@ -18,7 +18,7 @@ import {
   type SlotType,
 } from '~/utils/receptionistSlots'
 import { DEFAULT_CLINIC_TIMEZONE, clinicDateOf, startOfLocalDate } from '~/utils/clinicClock'
-import { practitionerHoursAt, type BusinessHours } from '~/utils/businessHours'
+import { practitionerHoursAt, type BusinessHours, type DayHoursRow } from '~/utils/businessHours'
 import type { OnlineBookingWindows } from '~/utils/bookingSlots'
 import { patientAge } from '~/utils/patientAge'
 import { hasReceptionist } from '~/server/utils/requireGrowth'
@@ -174,7 +174,7 @@ export async function loadClinicDetails(supabase: SupabaseClient<Database>, acco
     supabase.from('clinics').select('id, name, address, phone, email, business_hours').eq('account_id', accountId).is('archived_at', null).order('created_at'),
     supabase
       .from('team_members')
-      .select('full_name, business_hours, team_member_clinics(clinic_id, business_hours)')
+      .select('id, full_name, business_hours, team_member_clinics(clinic_id, business_hours)')
       .eq('account_id', accountId)
       .eq('is_practitioner', true)
       .eq('online_booking_enabled', true)
@@ -184,7 +184,8 @@ export async function loadClinicDetails(supabase: SupabaseClient<Database>, acco
     console.error('[receptionist] could not read clinics:', error.message)
     return []
   }
-  const staff = (practitioners ?? []) as unknown as { full_name: string | null; business_hours: BusinessHours | null; team_member_clinics: { clinic_id: string; business_hours: BusinessHours | null }[] | null }[]
+  const staff = (practitioners ?? []) as unknown as { id: string; full_name: string | null; business_hours: BusinessHours | null; team_member_clinics: { clinic_id: string; business_hours: BusinessHours | null }[] | null }[]
+  const oneOff = await loadOneOffDays(supabase, accountId, staff.map((p) => p.id))
   return ((clinics ?? []) as { id: string; name: string; address: string | null; phone: string | null; email: string | null; business_hours: BusinessHours | null }[]).map((c) => ({
     name: c.name,
     address: c.address,
@@ -193,8 +194,33 @@ export async function loadClinicDetails(supabase: SupabaseClient<Database>, acco
     clinicHours: c.business_hours,
     // Each one's hours AT this clinic, where they have a week per location.
     practitionerHours: staff.filter((p) => (p.team_member_clinics ?? []).some((tmc) => tmc.clinic_id === c.id)).map((p) => practitionerHoursAt(c.id, c.business_hours, p.business_hours, p.team_member_clinics)),
-    practitioners: staff.filter((p) => (p.team_member_clinics ?? []).some((tmc) => tmc.clinic_id === c.id)).map((p) => ({ fullName: p.full_name ?? '', hours: practitionerHoursAt(c.id, c.business_hours, p.business_hours, p.team_member_clinics) })),
+    practitioners: staff.filter((p) => (p.team_member_clinics ?? []).some((tmc) => tmc.clinic_id === c.id)).map((p) => ({ fullName: p.full_name ?? '', hours: practitionerHoursAt(c.id, c.business_hours, p.business_hours, p.team_member_clinics), oneOffDays: oneOff.get(p.id) ?? [] })),
   }))
+}
+
+/** How far ahead one-off days are told: the longest booking window a clinic can set, and then some. */
+const ONE_OFF_DAYS_AHEAD = 45
+
+/**
+ * Each practitioner's one-off days (shift_days) from today on: a day opened
+ * outside their week, or a day off inside it (oneOffDaysNote). Empty when
+ * they cannot be read -- the week alone is then what the prompt says, as
+ * before.
+ */
+export async function loadOneOffDays(supabase: SupabaseClient<Database>, accountId: string, ids: string[], now = new Date()): Promise<Map<string, DayHoursRow[]>> {
+  const out = new Map<string, DayHoursRow[]>()
+  if (!ids.length) return out
+  const from = now.toISOString().slice(0, 10)
+  const to = new Date(now.getTime() + ONE_OFF_DAYS_AHEAD * 86_400_000).toISOString().slice(0, 10)
+  const { data, error } = await (supabase as any).from('shift_days').select('team_member_id, day, ranges').eq('account_id', accountId).in('team_member_id', ids).gte('day', from).lte('day', to)
+  if (error) {
+    console.error('[receptionist] could not read one-off days:', error.message)
+    return out
+  }
+  for (const row of (data ?? []) as { team_member_id: string; day: string; ranges: [string, string][] | null }[]) {
+    out.set(row.team_member_id, [...(out.get(row.team_member_id) ?? []), { day: row.day, ranges: row.ranges ?? [] }])
+  }
+  return out
 }
 
 /**

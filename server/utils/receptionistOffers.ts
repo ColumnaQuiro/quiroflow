@@ -1,7 +1,7 @@
 import { bookingTool, type BookingContext, type OfferDraft } from '~/server/utils/receptionistBooking'
 import type { ReceptionistRun } from '~/server/utils/receptionistModel'
 import { announceHandover, type ReceptionistTarget } from '~/server/utils/receptionistSend'
-import type { SlotLanguage } from '~/utils/receptionistConversion'
+import { SLOT_HOLD_MINUTES, type SlotLanguage } from '~/utils/receptionistConversion'
 import { wallClockToUtc } from '~/utils/clinicClock'
 import { ACCEPTED_DETAILS_WAIT_MINUTES, ACCEPTED_HOLD_HOURS, ACCEPTED_UNBOOKED_MINUTES, OFFER_OPEN_DAYS, acceptedHeldReason, acceptedUnbookedReason, confirmationInWords, confirmationIsPlain, heldTimeNote, matchAcceptedSlot, type BookedDetails, type StoredOffer, type StoredOfferSlot } from '~/utils/receptionistOffers'
 import { findTypeByName } from '~/utils/receptionistTypes'
@@ -182,6 +182,37 @@ async function holdChosenTime(service: any, accountId: string, conversationKey: 
   }
   const heldUntil = new Date(until).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: actions.timeZone })
   return { kind: 'held', slot, note: heldTimeNote(slot, heldUntil) }
+}
+
+/**
+ * A time chosen earlier and still held for them (holdChosenTime), told on
+ * every later turn and not only the one right after they chose it. Asked "¿por
+ * qué hasta las 10:44?" four minutes after being told the time was held until
+ * then, the receptionist answered that nothing was held and its message had
+ * been a mistake -- the hold was real (4 Dec 2026). Only a chosen time:
+ * those outlive the twenty minutes the times of an offer are held for. Empty
+ * when nothing is held or the holds cannot be read.
+ */
+export async function heldChoiceNote(service: any, accountId: string, conversationKey: string, timeZone: string, now = new Date()): Promise<string> {
+  try {
+    const { data, error } = await service
+      .from('receptionist_slot_holds')
+      .select('starts_at, expires_at')
+      .eq('account_id', accountId)
+      .eq('conversation_key', conversationKey)
+      .gt('expires_at', new Date(now.getTime() + SLOT_HOLD_MINUTES * 60_000).toISOString())
+      .limit(2)
+    const rows = (data ?? []) as { starts_at: string; expires_at: string }[]
+    if (error || rows.length !== 1) return ''
+    const when = (iso: string, withDay: boolean) => new Date(iso).toLocaleString('en-GB', { ...(withDay ? { weekday: 'long', day: 'numeric', month: 'long' } : {}), hour: '2-digit', minute: '2-digit', timeZone })
+    return [
+      '# A time is being held for them',
+      `They chose ${when(rows[0]!.starts_at, true)} earlier, and the clinic's system is still holding it for them until ${when(rows[0]!.expires_at, true)}, so nobody else can take it while you get what the booking needs.`,
+      'This is true: if they ask about it, explain it in one sentence. Never say that nothing is held or that saying so was a mistake. Book it as soon as you have what the booking needs.',
+    ].join('\n')
+  } catch {
+    return ''
+  }
 }
 
 /** What the model is told when the code booked the visit and the words are its own (AcceptedOffer 'booked'). */

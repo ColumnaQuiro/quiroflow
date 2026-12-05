@@ -41,11 +41,14 @@
 -- correction counted the visits taken in QuiroFlow up to then as well: it
 -- netted every family in that clinic as of that instant, from their
 -- balances, including members whose share came to 0 and so got no row. So a
--- receipt older than the latest familia row IN ITS ACCOUNT is left out -- it
+-- receipt older than the FIRST familia row IN ITS ACCOUNT is left out -- it
 -- has been moved once already. Measured before writing this: without that
 -- rule eleven beneficiaries there would have gone into credit by their own
 -- sessions and two owners into debt. Every other account has no such rows
--- and is moved over its whole history. An UNPAID receipt is left where it is -- the person who had the visit
+-- and is moved over its whole history. The cutoff is the first row, not the
+-- latest, so a corrective row added later does not silently stop receipts
+-- after 5 Dec from moving -- and such a row must only correct what came
+-- before that cutoff, or it double counts against this term. An UNPAID receipt is left where it is -- the person who had the visit
 -- does owe it until the family's money covers it, and once it does
 -- (settle_covered_bono_session_charges) the receipt turns paid and moves.
 -- A void or refund receipt moves nothing.
@@ -88,15 +91,17 @@ create or replace view public.shared_bono_draws
   where i.status = 'paid'
     and not coalesce(i.is_refund, false)
     and pp.patient_id <> i.patient_id
-    -- Already moved by hand: a 'bono-cutover-familia' correction in this
-    -- account netted every family in it as of the moment it was written.
-    and not exists (
-      select 1
+    -- Already moved by hand: the FIRST 'bono-cutover-familia' correction in
+    -- this account netted every family in it as of the moment it was
+    -- written, so nothing before it is moved again. Do not "simplify" this
+    -- away (see the header). The first, not the latest, so the cutoff stays
+    -- put when a later corrective row is added.
+    and i.created_at >= coalesce((
+      select min(c.created_at)
       from account_credits c
       where c.account_id = i.account_id
         and c.external_reference like 'bono-cutover-familia%'
-        and c.created_at >= i.created_at
-    )
+    ), '-infinity'::timestamptz)
   group by i.id, pp.patient_id, paid.amount_cents
   having least(
       sum(li.price_cents * li.quantity),

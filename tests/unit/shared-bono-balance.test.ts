@@ -97,7 +97,9 @@ describe('shared_bono_draws, as the migration defines it', () => {
     // when it was written: counting an older receipt again double counts.
     expect(view).toContain("c.external_reference like 'bono-cutover-familia%'")
     expect(view).toContain('c.account_id = i.account_id')
-    expect(view).toContain('c.created_at >= i.created_at')
+    // Pinned to the FIRST such row, so a corrective row added later does not move the cutoff.
+    expect(view).toContain('i.created_at >= coalesce((')
+    expect(view).toContain('select min(c.created_at)')
   })
 
   it('moves only the part of a receipt no payment covered', () => {

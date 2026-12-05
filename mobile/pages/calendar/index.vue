@@ -31,6 +31,7 @@ definePageMeta({ layout: 'practitioner', keepalive: true })
 // of calendar/[id].vue, and with no <NuxtPage /> in it the child never
 // rendered.
 import type { BusinessHours } from '../../../utils/businessHours'
+import { isBirthdayOn } from '../../../utils/birthday'
 import { appointmentStage, isProcessedVisit, isUnconfirmedStage, isUnprocessedVisit, needsNextBookingFlag, pendingFormsFlag, type StageFilter } from '../../../utils/appointmentStage'
 import { applyCalendarAvisos, CALENDAR_SIZE_SCALE, defaultCalendarView, loadCalendarView, saveCalendarView } from '../../../utils/calendarView'
 import { formatEur } from '../../../utils/billing'
@@ -59,7 +60,7 @@ interface Appointment {
   room_id: string | null
   appointment_type_id: string | null
   /** pending_forms is a computed field (the web calendar reads it the same way). */
-  patients: { first_name: string; last_name: string | null; pending_forms?: number; red_flags?: string | null } | null
+  patients: { first_name: string; last_name: string | null; pending_forms?: number; red_flags?: string | null; date_of_birth?: string | null } | null
   appointment_types: { name: string; color: string | null; default_price_cents?: number | null } | null
   /** A place in a group class: drawn as part of its class's one tile. */
   class_session_id?: string | null
@@ -320,7 +321,7 @@ async function load(quiet = false) {
   const [ap, bl, pr, links, cl, cs, dh, ov, rm] = await Promise.all([
     supabase
       .from('appointments')
-      .select('id, patient_id, clinic_id, starts_at, ends_at, status, checked_in_at, confirmation_status, source, flow_with_practitioner_at, flow_checkout_at, practitioner_id, room_id, appointment_type_id, class_session_id, patients(first_name, last_name, pending_forms, red_flags), appointment_types(name, color, default_price_cents)')
+      .select('id, patient_id, clinic_id, starts_at, ends_at, status, checked_in_at, confirmation_status, source, flow_with_practitioner_at, flow_checkout_at, practitioner_id, room_id, appointment_type_id, class_session_id, patients(first_name, last_name, pending_forms, red_flags, date_of_birth), appointment_types(name, color, default_price_cents)')
       .eq('clinic_id', clinicId)
       .neq('status', 'cancelled')
       // Deleted on the web calendar: status stays 'booked', only deleted_at is set.
@@ -957,7 +958,13 @@ function blockView(a: Appointment, c: Column): BlockView {
     processed: isProcessedVisit(stageOf(a), chargedOf(a)),
     movedCount: 0,
     noNext: needsNextBookingFlag(stageOf(a), a.starts_at, details.hasFuture(a.id, a.patient_id), now.value),
+    // Not on a visit that did not happen (the web calendar's rule).
+    birthday: !['cancelled', 'noshow'].includes(stageOf(a)) && isBirthdayOn(a.patients?.date_of_birth, localDateKey(new Date(a.starts_at))),
   }, calendarView)
+}
+/** A date's YYYY-MM-DD on this phone's calendar, as the web calendar keys its days. */
+function localDateKey(d: Date) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 // A class is changed as a whole, on the web; its tile does not drag.
 const canChange = (a: Appointment) => !readOnly.value && a.status === 'booked' && !a._class

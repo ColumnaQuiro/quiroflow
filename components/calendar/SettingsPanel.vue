@@ -157,6 +157,7 @@ const avisoLabel = computed<Record<CalendarAviso, string>>(() => ({
   forms: t('Forms not completed', 'Formularios pendientes'),
   noNext: t('No next visit booked', 'Sin próxima cita'),
   bonoEnding: t('Bono ending', 'Bono por terminar'),
+  birthday: t('Birthday', 'Cumpleaños'),
 }))
 const optionalTitle = computed(() => (compact.value ? t('Also as a stripe', 'También como raya') : t('Also, where they fit', 'También, si caben')))
 const optionalNote = computed(() =>
@@ -234,7 +235,7 @@ function resetView() {
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex justify-end bg-scrim/40" @click.self="emit('close')">
+  <div class="fixed inset-0 z-50 flex justify-end bg-scrim/40" v-backdrop-close="() => emit('close')">
     <aside
       ref="dialog"
       role="dialog"
@@ -391,10 +392,11 @@ function resetView() {
               <span class="min-w-0 flex-1 truncate font-normal" :class="modelValue.avisos[k] ? 'text-ink-700' : 'text-ink-muted'">{{ avisoLabel[k] }}</span>
               <span class="flex w-16 justify-center transition-opacity" :class="modelValue.avisos[k] ? '' : 'opacity-40'" aria-hidden="true">
                 <template v-if="compact">
-                  <span class="h-1 w-5 rounded-sm" :class="k === 'forms' ? 'bg-warning-text' : k === 'noNext' ? 'bg-ink-500' : 'bg-warning-accent'" />
+                  <span class="h-1 w-5 rounded-sm" :class="k === 'forms' ? 'bg-warning-text' : k === 'noNext' ? 'bg-ink-500' : k === 'birthday' ? 'bg-info-accent' : 'bg-warning-accent'" />
                 </template>
                 <CalendarAlertChip v-else-if="k === 'forms'" kind="forms" text="2" :size="16" :label="avisoLabel[k]" />
                 <CalendarAlertChip v-else-if="k === 'noNext'" kind="noNext" :size="16" :label="avisoLabel[k]" />
+                <CalendarAlertChip v-else-if="k === 'birthday'" kind="birthday" :size="16" :label="avisoLabel[k]" />
                 <CalendarAlertChip v-else kind="bonoEnding" text="1/10" :size="16" :label="avisoLabel[k]" />
               </span>
               <button

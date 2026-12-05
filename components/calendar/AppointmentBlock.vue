@@ -80,6 +80,9 @@ export interface BlockView {
   tags?: string[]
   movedCount: number
   noNext: boolean
+  /** The visit falls on the patient's birthday (patients.date_of_birth, by
+   *  month and day: utils/birthday isBirthdayOn). A cake beside the name. */
+  birthday?: boolean
   marker?: VisitMarkerView | null
   /** Deleted ("Eliminar cita"), shown because "Hide deleted" is off. Drawn
    *  with the cancelled look; this only changes the pill's word. */
@@ -150,6 +153,7 @@ const pillText = computed(() => (props.view.deleted ? t('Deleted', 'Eliminada') 
 const owesText = computed(() => t(`Owes ${formatEur(props.view.owesCents)}`, `Debe ${formatEur(props.view.owesCents)}`))
 const formsText = computed(() => pendingFormsLabel(props.view.pendingForms, t))
 const noNextText = computed(() => t('No next visit booked', 'Sin próxima cita reservada'))
+const birthdayText = computed(() => t('Birthday today', 'Cumpleaños hoy'))
 // Two or more live bonos (their own and a family one shared with them): the
 // checkout asks which pays, so the block names none of them either.
 const severalBonos = computed(() => (props.view.bono?.choices ?? 0) > 1)
@@ -206,6 +210,7 @@ const ladder = computed(() =>
     forms: props.view.pendingForms > 0,
     moved: props.view.movedCount,
     noNext: props.view.noNext,
+    birthday: !!props.view.birthday,
     // The care plan's re-exam mark is no longer drawn on the block (calendar
     // redesign, 30 Nov): the visit's panel and the new-visit panel still show
     // it, with the "booked as the wrong type" warning and its fix.
@@ -281,17 +286,15 @@ const boxClass = computed(() => {
 })
 
 // The optional flags in the person's order (utils/calendarView).
-const DEFAULT_FLAG_ORDER: readonly CalendarAviso[] = ['forms', 'noNext', 'bonoEnding']
+const DEFAULT_FLAG_ORDER: readonly CalendarAviso[] = ['forms', 'noNext', 'bonoEnding', 'birthday']
+type NameFlag = 'forms' | 'noNext' | 'birthday'
+const flagFits = (k: CalendarAviso): k is NameFlag => (k === 'forms' && ladder.value.forms) || (k === 'noNext' && ladder.value.noNext) || (k === 'birthday' && ladder.value.birthday)
 const flagOrder = computed<readonly CalendarAviso[]>(() => props.view.flagOrder ?? DEFAULT_FLAG_ORDER)
-// Beside the name (day view): forms and "no next visit", where the ladder
-// found them room. The bono's own pill says it is ending, by its colour.
-const nameFlags = computed(() =>
-  week.value
-    ? []
-    : flagOrder.value.filter((k): k is 'forms' | 'noNext' => (k === 'forms' && ladder.value.forms) || (k === 'noNext' && ladder.value.noNext)),
-)
+// Beside the name (day view): forms, "no next visit" and the birthday, where
+// the ladder found them room. The bono's own pill says it is ending, by its colour.
+const nameFlags = computed(() => (week.value ? [] : flagOrder.value.filter(flagFits)))
 // Week view's bottom strip, after the money.
-const weekStripFlags = computed(() => flagOrder.value.filter((k): k is 'forms' | 'noNext' => (k === 'forms' && ladder.value.forms) || (k === 'noNext' && ladder.value.noNext)))
+const weekStripFlags = computed(() => flagOrder.value.filter(flagFits))
 // Struck through: did not happen (no-show, cancelled), or processed -- closed
 // with its charge recorded -- the way PracticeHub strikes a processed visit.
 // What is left unstruck on a past day is what still needs someone.
@@ -357,6 +360,7 @@ const compactStripes = computed(() => {
     if (k === 'forms' && v.pendingForms > 0) out.push({ key: 'forms', cls: 'bg-warning-text', title: formsText.value })
     if (k === 'noNext' && v.noNext) out.push({ key: 'noNext', cls: 'bg-ink-500', title: noNextText.value })
     if (k === 'bonoEnding' && lowBono.value) out.push({ key: 'bonoEnding', cls: 'bg-warning-accent', title: bonoText.value })
+    if (k === 'birthday' && v.birthday) out.push({ key: 'birthday', cls: 'bg-info-accent', title: birthdayText.value })
   }
   return out
 })
@@ -371,6 +375,7 @@ const ariaLabel = computed(() =>
     props.view.owesCents > 0 ? owesText.value : null,
     props.view.pendingForms > 0 ? formsText.value : null,
     props.view.noNext ? noNextText.value : null,
+    props.view.birthday ? birthdayText.value : null,
     props.view.redFlags ? t('Red flags on the record', 'Señales rojas en la ficha') : null,
   ]
     .filter(Boolean)
@@ -447,6 +452,7 @@ const ariaLabel = computed(() =>
       <!-- Forms (a clipboard, with how many) and "no next visit", in the person's order. -->
       <template v-for="k in nameFlags" :key="k">
         <CalendarAlertChip v-if="k === 'forms'" kind="forms" :text="String(view.pendingForms)" :size="14" :label="formsText" data-cy="appt-block-forms" />
+        <CalendarAlertChip v-else-if="k === 'birthday'" kind="birthday" :size="14" :label="birthdayText" data-cy="appt-block-birthday" />
         <CalendarAlertChip v-else kind="noNext" :size="14" :label="noNextText" data-cy="appt-block-no-next" />
       </template>
       <span v-if="ladder.note" class="inline-flex shrink-0 text-warning-accent" :title="t('Clinical note', 'Nota clínica')" data-cy="appt-block-note">
@@ -504,6 +510,7 @@ const ariaLabel = computed(() =>
       <span v-if="ladder.owes === 'strip'" class="flex-1 bg-danger-text" :title="owesText" data-cy="appt-block-owes" />
       <template v-for="k in weekStripFlags" :key="k">
         <span v-if="k === 'forms'" class="flex-1 bg-warning-accent" :title="formsText" data-cy="appt-block-forms" />
+        <span v-else-if="k === 'birthday'" class="flex-1 bg-info-accent" :title="birthdayText" data-cy="appt-block-birthday" />
         <span v-else class="flex-1 bg-ink-500" :title="noNextText" data-cy="appt-block-no-next" />
       </template>
     </div>

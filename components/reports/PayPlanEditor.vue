@@ -89,7 +89,7 @@ const label = 'flex flex-wrap items-center justify-between gap-2 text-[13.5px] t
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex items-end justify-center bg-scrim/40 sm:items-center sm:p-4" @click.self="emit('close')">
+  <div class="fixed inset-0 z-50 flex items-end justify-center bg-scrim/40 sm:items-center sm:p-4" v-backdrop-close="() => emit('close')">
     <div class="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-card border border-line bg-surface p-5 shadow-popover sm:rounded-card" data-cy="pay-plan-editor" ref="dialogPanel" role="dialog" aria-modal="true" :aria-label="t(`Pay for ${name}`, `Retribución de ${name}`)">
       <h2 class="text-[18px] font-semibold tracking-tightTitle text-ink-900">{{ t(`Pay for ${name}`, `Retribución de ${name}`) }}</h2>
       <p class="mt-1 text-[12.5px] text-ink-muted">{{ t('Fill in the parts you use; anything left empty does not count.', 'Rellena las partes que uses; lo que dejes vacío no cuenta.') }}</p>

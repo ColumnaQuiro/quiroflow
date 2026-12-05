@@ -446,7 +446,7 @@ const fieldId = useId()
   <div
     class="fixed inset-0 z-50 flex items-end justify-center bg-scrim/30 p-0 lg:items-start lg:overflow-y-auto lg:p-8"
     data-cy="patient-details-scrim"
-    @click.self="onScrimClick"
+    v-backdrop-close="onScrimClick"
   >
     <div
       ref="dialogPanel" role="dialog"

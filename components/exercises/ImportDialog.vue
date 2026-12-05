@@ -176,7 +176,7 @@ const th = 'px-3 py-2 text-left text-[12px] font-normal text-ink-muted'
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex items-end justify-center bg-scrim/40 p-4 sm:items-center" @click.self="close">
+  <div class="fixed inset-0 z-50 flex items-end justify-center bg-scrim/40 p-4 sm:items-center" v-backdrop-close="close">
     <div
       ref="panel"
       role="dialog"

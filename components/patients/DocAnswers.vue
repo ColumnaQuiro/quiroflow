@@ -12,6 +12,16 @@ defineProps<{ fields: DocField[] }>()
 
 const t = useT()
 const { formatLongDate } = useDates()
+const supabase = useSupabaseClient()
+
+// A drawable_image's value is only the marks -- a transparent PNG the size of
+// the box it was drawn in (DocImageDraw). The body chart under them lives in
+// the template, at imagePath. Shown alone, the marks were red scribbles on
+// white with nothing to say where on the body they were; laid back over the
+// diagram, they read the way the patient drew them.
+function diagramUrl(imagePath: string | null | undefined): string | null {
+  return imagePath ? supabase.storage.from('doc-images').getPublicUrl(imagePath).data.publicUrl : null
+}
 
 function answer(field: DocField): string | null {
   const v = field.value
@@ -44,7 +54,13 @@ function answer(field: DocField): string | null {
       <div v-else-if="field.type !== 'text'">
         <dt class="text-[12px] font-normal text-ink-muted2">{{ field.label }}</dt>
         <dd class="mt-0.5">
-          <template v-if="field.type === 'signature' || field.type === 'drawable_image'">
+          <template v-if="field.type === 'drawable_image' && field.value && diagramUrl(field.imagePath)">
+            <div class="relative max-w-sm overflow-hidden rounded-ctl border border-line bg-white" data-cy="doc-answer-drawing">
+              <img :src="diagramUrl(field.imagePath)!" alt="" class="block w-full" />
+              <img :src="field.value as string" :alt="field.label" class="absolute inset-0 h-full w-full" />
+            </div>
+          </template>
+          <template v-else-if="field.type === 'signature' || field.type === 'drawable_image'">
             <img v-if="field.value" :src="field.value as string" :alt="field.label" class="max-h-48 rounded-ctl border border-line bg-white" />
             <span v-else class="text-[13px] text-ink-faint">—</span>
           </template>

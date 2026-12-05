@@ -200,7 +200,7 @@ async function onSubmit() {
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex justify-end bg-scrim/30" data-cy="add-patient-scrim" @click.self="onScrimClick">
+  <div class="fixed inset-0 z-50 flex justify-end bg-scrim/30" data-cy="add-patient-scrim" v-backdrop-close="onScrimClick">
     <div ref="dialogPanel" role="dialog" aria-modal="true" :aria-labelledby="dialogTitleId" class="flex h-full w-full max-w-lg flex-col overflow-y-auto border-l border-line bg-surface p-4 shadow-drawer sm:p-6">
       <div class="flex items-center justify-between">
         <h2 :id="dialogTitleId" class="text-[16px] font-semibold text-ink-900">{{ t('Add patient', 'Añadir paciente') }}</h2>

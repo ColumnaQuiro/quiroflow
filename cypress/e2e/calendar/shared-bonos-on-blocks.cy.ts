@@ -57,6 +57,7 @@ describe('Bonos shared with a patient, on the calendar', () => {
         cy.login(account.email, account.password)
         cy.visit('/calendar')
         cy.contains('select', 'Work week').select('day')
+        cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
 
         block('Lucía Familia').find('[data-cy=appt-block-bono]').should('have.text', '6/10').and('have.attr', 'title', 'Bono 6/10')
         hover('Lucía Familia').find('[data-cy=appt-hover-bono]').should('contain.text', 'Bono Familia 10').and('contain.text', '6 left')

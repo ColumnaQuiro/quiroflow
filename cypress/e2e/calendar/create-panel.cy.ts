@@ -70,6 +70,7 @@ describe('Booking from the create panel', () => {
       cy.login(account.email, account.password)
       cy.visit('/calendar')
       cy.contains('select', 'Work week').select('day')
+      cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
       openNewAppointmentPanel()
 
       // The grid stays in view, with the slot being booked marked on it.
@@ -126,6 +127,7 @@ describe('Booking from the create panel', () => {
       cy.login(account.email, account.password)
       cy.visit('/calendar')
       cy.contains('select', 'Work week').select('day')
+      cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
       openNewAppointmentPanel()
 
       // No backdrop: the grid is still there to click, and the booking follows.
@@ -156,6 +158,7 @@ describe('Booking from the create panel', () => {
       cy.login(account.email, account.password)
       cy.visit('/calendar')
       cy.contains('select', 'Work week').select('day')
+      cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
       openNewAppointmentPanel()
 
       cy.get('[data-cy=create-sheet]').within(() => {

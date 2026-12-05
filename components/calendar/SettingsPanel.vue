@@ -477,6 +477,22 @@ function resetView() {
                 <span class="inline-block h-3 w-3 transform rounded-full bg-white transition-transform" :class="modelValue.nowLine ? 'translate-x-[14px]' : 'translate-x-0.5'" />
               </span>
             </button>
+            <button
+              type="button"
+              role="switch"
+              :aria-checked="modelValue.practitionerBadge"
+              class="flex min-h-9 w-full items-center justify-between gap-3 text-left text-[13px] text-ink-700 touch:min-h-11"
+              data-cy="calendar-practitioner-badge"
+              @click="set({ practitionerBadge: !modelValue.practitionerBadge })"
+            >
+              <span class="flex flex-col">
+                {{ t('Practitioner on the visit', 'Profesional en la cita') }}
+                <span class="text-[12px] text-ink-muted">{{ t('Their initial in their colour, on the whole-clinic tab', 'Su inicial en su color, en la pestaña de toda la clínica') }}</span>
+              </span>
+              <span class="relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors" :class="modelValue.practitionerBadge ? 'bg-brand' : 'bg-toggle-off'" aria-hidden="true">
+                <span class="inline-block h-3 w-3 transform rounded-full bg-white transition-transform" :class="modelValue.practitionerBadge ? 'translate-x-[14px]' : 'translate-x-0.5'" />
+              </span>
+            </button>
           </div>
 
           <div class="flex flex-col gap-0.5 border-b border-line-divider py-4">

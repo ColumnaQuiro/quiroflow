@@ -29,6 +29,7 @@ function openDay(account: StaffAccount) {
   cy.login(account.email, account.password)
   cy.visit('/calendar')
   cy.contains('select', 'Work week').select('day')
+  cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
 }
 
 describe('Calendar hover card: notes and photo', () => {

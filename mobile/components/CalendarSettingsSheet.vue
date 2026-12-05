@@ -338,6 +338,10 @@ const row = 'flex min-h-12 w-full items-center gap-2.5 border-b border-line-row 
             <span class="flex-1">{{ t('Current time line', 'Línea de la hora actual') }}</span>
             <AppToggleKnob :on="view.nowLine" />
           </button>
+          <button type="button" role="switch" :aria-checked="view.practitionerBadge" :class="row" data-cy="agenda-settings-practitioner-badge" @click="set({ practitionerBadge: !view.practitionerBadge })">
+            <span class="flex-1">{{ t('Practitioner initial on the visit', 'Inicial del profesional en la cita') }}</span>
+            <AppToggleKnob :on="view.practitionerBadge" />
+          </button>
           <button type="button" role="switch" :aria-checked="rowsMode" :class="row" data-cy="agenda-stack-rows" @click="emit('update:rowsMode', !rowsMode)">
             <span class="flex-1">{{ t('Visits at the same time one under the other', 'Citas a la misma hora, en filas') }}</span>
             <AppToggleKnob :on="rowsMode" />

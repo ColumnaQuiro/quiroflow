@@ -20,6 +20,7 @@ describe('Booking by touch', () => {
       cy.login(account.email, account.password)
       cy.visit('/calendar')
       cy.contains('select', 'Work week').select('day')
+      cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
       cy.contains('[data-cy=appt-block]', 'Tocada Cita').should('exist')
 
       cy.get('[data-cal-col]').first().then(($col) => {
@@ -51,6 +52,7 @@ describe('Booking by touch', () => {
       cy.login(account.email, account.password)
       cy.visit('/calendar')
       cy.contains('select', 'Work week').select('day')
+      cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
 
       cy.contains('[data-cy=appt-block]', 'Tocada Cita').trigger('pointerenter', { pointerType: 'touch' }).trigger('pointerdown', { pointerType: 'touch', pointerId: 4 }).trigger('click')
       cy.get('[data-cy=appt-sheet]').should('be.visible')

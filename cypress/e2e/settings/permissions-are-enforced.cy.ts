@@ -203,6 +203,7 @@ describe('Permissions that are enforced', () => {
             cy.visit('/calendar')
             cy.get('[data-cy=calendar-read-only]', { timeout: 20000 }).should('exist')
             cy.contains('select', 'Work week').select('day')
+            cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
             cy.get('[data-cy=new-appointment]').should('not.exist')
             cy.contains('[data-cy=appt-block]', 'Rita Lectura', { timeout: 20000 }).click()
             cy.get('[data-cy=appt-sheet]').within(() => {
@@ -260,6 +261,7 @@ describe('Permissions that are enforced', () => {
             cy.login(me.email, PASSWORD)
             cy.visit('/calendar')
             cy.contains('select', 'Work week', { timeout: 20000 }).select('day')
+            cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
             cy.contains('[data-cy=appt-block]', 'Dani Borrado', { timeout: 20000 }).click()
             cy.get('[data-cy=appt-sheet]').within(() => {
               cy.get('[data-cy=appt-edit]').should('exist')

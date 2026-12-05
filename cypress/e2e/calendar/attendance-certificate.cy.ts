@@ -45,6 +45,7 @@ describe('Certificate of attendance', () => {
       cy.login(account.email, account.password)
       cy.visit('/calendar')
       cy.contains('select', 'Work week').select('day')
+      cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
 
       cy.contains('[data-cy=appt-block]', 'Aun Noviene').click()
       cy.get('[data-cy=appt-sheet]').should('be.visible').find('[data-cy=attendance-certificate]').should('not.exist')

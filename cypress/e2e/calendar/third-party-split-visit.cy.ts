@@ -56,6 +56,7 @@ describe('A visit billed to a third party', () => {
             cy.login(account.email, account.password)
             cy.visit('/calendar')
             cy.contains('select', 'Work week').select('day')
+            cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
             cy.contains('[data-cy=appt-block]', 'Lucía Mutualista').click()
 
             cy.get('[data-cy=appt-sheet]').within(() => {
@@ -166,6 +167,7 @@ describe('A visit billed to a third party', () => {
               cy.login(account.email, account.password)
               cy.visit('/calendar')
               cy.contains('select', 'Work week').select('day')
+              cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
               cy.contains('[data-cy=appt-block]', 'Mario Laboral').click()
 
               cy.get('[data-cy=appt-sheet]').within(() => {

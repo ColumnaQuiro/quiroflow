@@ -12,6 +12,7 @@ const bookedDay = yesterday()
 function bookAndOpen(patientName: string, typeName: string) {
   cy.visit('/calendar')
   cy.contains('select', 'Work week').select('day')
+  cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
   openNewAppointmentPanel()
   cy.get('[data-cy=create-sheet]').within(() => {
     cy.get('[data-cy=create-patient-search]').type(patientName.split(' ')[0])

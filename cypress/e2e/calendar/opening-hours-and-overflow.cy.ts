@@ -30,6 +30,7 @@ describe('Calendar: opening hours, remembered switches, Day view overflow', () =
       cy.login(account.email, account.password)
       cy.visit('/calendar')
       cy.contains('select', 'Work week').select('day')
+      cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
       cy.contains('[data-cy=appt-block]', 'Paula Tarde').should('exist')
 
       // Off by default: the grid starts at 08:00, grey until 16:00.
@@ -73,6 +74,7 @@ describe('Calendar: opening hours, remembered switches, Day view overflow', () =
       cy.login(account.email, account.password)
       cy.visit('/calendar')
       cy.contains('select', 'Work week').select('day')
+      cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
 
       cy.get('[data-cy=appt-block]').should('have.length', 5)
       cy.get('[data-cy=day-overflow-chip]').should('contain.text', '+2').and('have.attr', 'aria-expanded', 'false').click()

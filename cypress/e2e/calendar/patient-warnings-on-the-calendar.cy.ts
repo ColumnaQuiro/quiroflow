@@ -24,6 +24,7 @@ function seed(): Cypress.Chainable<{ account: StaffAccount }> {
 function openDay() {
   cy.visit('/calendar')
   cy.contains('select', 'Work week').select('day')
+  cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
   cy.contains('[data-cy=appt-block]', 'Rojo Alerta').should('exist')
 }
 

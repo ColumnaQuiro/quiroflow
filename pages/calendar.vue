@@ -1956,7 +1956,9 @@ function buildBlockView(appt: AppointmentRow): BlockView {
     // Not on a visit that did not happen: nobody is there to wish it to.
     birthday: !appt.deleted_at && stage !== 'cancelled' && stage !== 'noshow' && isBirthdayOn(appt.patients?.date_of_birth, toDateKey(new Date(appt.starts_at))),
     marker: visitMarkerById.value[appt.id] ?? null,
-    practitioner: practitionerFilter.value === ALL_PRACTITIONERS ? practitionerBadgeFor(appt.practitioner_id, appt.team_members) : null,
+    // The gear's "Profesional en la cita" off: no initial, and the meta line
+    // names the practitioner in words where it has room.
+    practitioner: practitionerFilter.value === ALL_PRACTITIONERS && calendarView.practitionerBadge ? practitionerBadgeFor(appt.practitioner_id, appt.team_members) : null,
   }, calendarView)
 }
 
@@ -4686,7 +4688,7 @@ function showNowLineOn(day: Date) {
           <span class="sr-only" aria-live="polite">{{ focusAnnouncement }}</span>
 
           <!-- Day view: room columns -->
-          <div v-if="viewMode === 'day'" class="min-h-0 min-w-0 flex-1 overflow-auto" data-cy="grid-scroller">
+          <div v-if="viewMode === 'day'" class="min-h-0 min-w-0 flex-1 overflow-auto" data-cy="grid-scroller" data-view="day">
             <div :style="{ minWidth: `${58 + dayColumns.length * 220}px` }">
               <div v-if="hasRooms" class="sticky top-0 z-30 flex bg-surface">
                 <div class="sticky left-0 z-10 h-10 w-[58px] shrink-0 border-b border-r border-line bg-surface"></div>
@@ -4920,7 +4922,7 @@ function showNowLineOn(day: Date) {
           </div>
 
           <!-- Week view: day columns, each split into room sub-columns like Day view. -->
-          <div v-else ref="weekScrollerRef" class="min-h-0 min-w-0 flex-1 overflow-auto" data-cy="grid-scroller">
+          <div v-else ref="weekScrollerRef" class="min-h-0 min-w-0 flex-1 overflow-auto" data-cy="grid-scroller" data-view="week">
             <div class="flex" :style="{ minWidth: `${58 + visibleWeekDays.length * dayColumns.length * weekColPx}px` }">
               <div class="sticky left-0 z-[25] w-[58px] shrink-0 bg-surface">
                 <div class="sticky top-0 z-30 border-b border-r border-line bg-surface" :style="{ height: `${weekHeaderPx}px` }"></div>

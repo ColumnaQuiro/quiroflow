@@ -12,6 +12,7 @@ describe('Reschedule mode (cross-week move)', () => {
         // out) in a single always-visible column -- same reasoning as the
         // booking/billing spec.
         cy.contains('select', 'Work week').select('day')
+        cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
 
         openNewAppointmentPanel()
 

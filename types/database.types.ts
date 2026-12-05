@@ -12321,6 +12321,10 @@ export type Database = {
         Returns: boolean
       }
       patient_last_attended_at: { Args: { p_patient_id: string }; Returns: string }
+      patients_last_attended_at: {
+        Args: { p_patient_ids: string[] }
+        Returns: { patient_id: string; last_attended: string }[]
+      }
       record_care_stop: {
         Args: { p_note?: string; p_patient_ids: string[]; p_reason_id: string }
         Returns: number

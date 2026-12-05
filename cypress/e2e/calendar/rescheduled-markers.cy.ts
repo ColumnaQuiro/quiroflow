@@ -47,6 +47,7 @@ describe('Calendar: rescheduled visits', () => {
       cy.login(account.email, account.password)
       cy.visit('/calendar')
       cy.contains('select', 'Work week').select('day')
+      cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
 
       const block = (name: string) => cy.contains('[data-cy=appt-block]', name)
       const marker = (name: string) => cy.contains('[data-cy=moved-away-marker]', name)

@@ -47,8 +47,33 @@ describe('Online booking slots', () => {
   })
 
   it('leaves out what is busy or blocked', () => {
+    // Busy 09:30-10:15: 09:00 and 10:00 clash; 10:15, the moment it ends, and
+    // 11:00 are free.
     const busy = [{ starts_at: '2026-10-05T07:30:00.000Z', ends_at: '2026-10-05T08:15:00.000Z' }]
-    expect(iso(bookingSlotsForDay({ ...base, date: '2026-10-05', busy }))).toEqual(['2026-10-05T09:00:00.000Z'])
+    expect(iso(bookingSlotsForDay({ ...base, date: '2026-10-05', busy }))).toEqual(['2026-10-05T08:15:00.000Z', '2026-10-05T09:00:00.000Z'])
+  })
+
+  // Stepped by the visit's length alone, a 45-minute visit on 15:00-20:00 is
+  // 15:00, 15:45 … 18:45, 19:30: with somebody booked 18:00-19:00, 19:00-19:45
+  // was free and never offered, and a patient asking for 19:00 was sent to the
+  // following week (4 Dec 2026).
+  it('offers the moment another visit ends, which the step by length misses', () => {
+    const afternoons = { mon: [], tue: [], wed: [], thu: [], fri: [['15:00', '20:00']], sat: [], sun: [] } as Record<string, [string, string][]>
+    const busy = [
+      { starts_at: '2026-12-11T14:00:00.000Z', ends_at: '2026-12-11T15:00:00.000Z' }, // 15:00-16:00
+      { starts_at: '2026-12-11T16:30:00.000Z', ends_at: '2026-12-11T17:00:00.000Z' }, // 17:30-18:00
+      { starts_at: '2026-12-11T17:00:00.000Z', ends_at: '2026-12-11T18:00:00.000Z' }, // 18:00-19:00
+    ]
+    const labels = bookingSlotsForDay({ ...base, clinicHours: afternoons, date: '2026-12-11', durationMinutes: 45, busy }).map((d) => clinicTimeLabel(d, 'Europe/Madrid'))
+    // 16:00 (the first visit's end) and 16:30 (the step) both fit before 17:30;
+    // 19:00 is the 18:00 visit's end. In order, each once.
+    expect(labels).toEqual(['16:00', '16:30', '19:00'])
+  })
+
+  it('does not offer the end of something busy when the visit would not fit before closing', () => {
+    // Busy until 11:30; a 60-minute visit from there ends 12:30, past 12:00.
+    const busy = [{ starts_at: '2026-10-05T08:00:00.000Z', ends_at: '2026-10-05T09:30:00.000Z' }]
+    expect(iso(bookingSlotsForDay({ ...base, date: '2026-10-05', busy }))).toEqual(['2026-10-05T07:00:00.000Z'])
   })
 
   it('offers nothing before notBefore or after notAfter -- the notice window and the horizon', () => {

@@ -146,8 +146,15 @@ export interface BookingSlotQuery {
 
 /**
  * The starts offered on one day: stepped by the visit's own length from the
- * start of each working window, the whole visit inside the window, clear of
- * everything busy.
+ * start of each working window, and the moment each busy stretch inside it
+ * ends -- the whole visit inside the window, clear of everything busy.
+ *
+ * The ends because the step alone misses them: a 45-minute visit steps 15:00,
+ * 15:45 … 18:45, 19:30, so with somebody booked 18:00-19:00 and the day ending
+ * at 20:00, 19:00-19:45 was free and nobody was ever offered it -- not the
+ * receptionist, not the booking page (4 Dec 2026: a patient asked for 19:00
+ * and was sent to the following week). Right after another visit is also the
+ * time that leaves the diary without a gap.
  */
 export function bookingSlotsForDay(q: BookingSlotQuery): Date[] {
   const timeZone = q.timeZone || DEFAULT_CLINIC_TIMEZONE
@@ -156,20 +163,24 @@ export function bookingSlotsForDay(q: BookingSlotQuery): Date[] {
   const notBefore = (q.notBefore ?? new Date()).getTime()
   const notAfter = q.notAfter?.getTime()
   const busy = q.busy.map((b) => ({ start: Date.parse(b.starts_at), end: Date.parse(b.ends_at), joinable: b.joinable === true }))
-  const out: Date[] = []
+  const out = new Set<number>()
   for (const [open, close] of bookingWindowsFor(q.date, q.clinicHours, q.practitionerHours, q.type)) {
+    const windowStart = wallClockToUtc(q.date, open, timeZone)
     const windowEnd = wallClockToUtc(q.date, close, timeZone)
-    for (let cursor = wallClockToUtc(q.date, open, timeZone); cursor + duration <= windowEnd; cursor += duration) {
+    const candidates: number[] = []
+    for (let cursor = windowStart; cursor + duration <= windowEnd; cursor += duration) candidates.push(cursor)
+    for (const b of busy) if (b.end > windowStart && b.end + duration <= windowEnd) candidates.push(b.end)
+    for (const cursor of candidates) {
       if (cursor <= notBefore) continue
       if (notAfter !== undefined && cursor > notAfter) continue
       const end = cursor + duration
       // Overlapping anything busy clashes, except joining a visit of this
       // type at its own start while it has a place left.
       if (busy.some((b) => b.start < end && b.end > cursor && !(b.joinable && b.start === cursor))) continue
-      out.push(new Date(cursor))
+      out.add(cursor)
     }
   }
-  return out
+  return [...out].sort((a, b) => a - b).map((at) => new Date(at))
 }
 
 /**

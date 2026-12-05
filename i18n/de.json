@@ -1855,7 +1855,8 @@
   "Delete {0} tags?": "{0} Tags löschen?",
   "Removes it from {0}. Nothing else on their record changes.": "Entfernt ihn bei {0}. Sonst ändert sich nichts in der Akte.",
   "Removes at least one of them from {0}. Nothing else on their record changes.": "Entfernt mindestens einen davon bei {0}. Sonst ändert sich nichts in der Akte.",
-  "Tags given in all: {0}. Each change is recorded in the Activity log, patient by patient. Saved segments follow a renamed or merged tag; automations that add or check a tag keep the name they were written with.": "Vergebene Tags insgesamt: {0}. Jede Änderung wird im Aktivitätsprotokoll festgehalten, Patient für Patient. Gespeicherte Segmente folgen einem umbenannten oder zusammengeführten Tag; Automatisierungen, die einen Tag hinzufügen oder prüfen, behalten den Namen, mit dem sie erstellt wurden."
+  "Tags given in all: {0}. Each change is recorded in the Activity log, patient by patient. Saved segments follow a renamed or merged tag; automations that add or check a tag keep the name they were written with.": "Vergebene Tags insgesamt: {0}. Jede Änderung wird im Aktivitätsprotokoll festgehalten, Patient für Patient. Gespeicherte Segmente folgen einem umbenannten oder zusammengeführten Tag; Automatisierungen, die einen Tag hinzufügen oder prüfen, behalten den Namen, mit dem sie erstellt wurden.",
+  "session {0} of {1}": "Sitzung {0} von {1}"
  },
  "s": {
   "Your role shows no money.": "Ihre Rolle zeigt keine Geldbeträge.",
@@ -12306,6 +12307,10 @@
   "Pick a tag or type a new name": "Wählen Sie einen Tag oder geben Sie einen neuen Namen ein",
   "Every patient with any of them ends up with this one, once.": "Jeder Patient mit einem davon erhält diesen, genau einmal.",
   "Counting patients…": "Patienten werden gezählt…",
-  "The receptionist answers here when they write.": "Die Rezeptionistin antwortet hier, wenn sie schreiben."
+  "The receptionist answers here when they write.": "Die Rezeptionistin antwortet hier, wenn sie schreiben.",
+  "Bono session": "Paketsitzung",
+  "Paid from the bono.": "Mit dem Paket bezahlt.",
+  "Left after this visit": "Danach noch übrig",
+  "Session record": "Sitzungseintrag"
  }
 }

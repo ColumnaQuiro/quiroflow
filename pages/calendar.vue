@@ -20,7 +20,6 @@ import { onlineBookingBands, type PractitionerDay } from '~/utils/calendarBookin
 import { intersectWindows, typeWindowsOn, type OnlineBookingWindows } from '~/utils/bookingSlots'
 import { hasPlaceTypes, placeBandMinutes, placeOfferStarts, planPlaces, summarisePlaces, type PlaceOffer, type PlacePlan, type PlaceTone, type PlaceTypeInfo } from '~/utils/calendarPlaces'
 import type { MoveClash } from '~/utils/moveClash'
-import { FILTER_DOT_CLASS } from '~/composables/useAppointmentStage'
 import type { BlockView, VisitMarkerView } from '~/components/calendar/AppointmentBlock.vue'
 import type { FlowRow } from '~/components/calendar/FlowTracker.vue'
 import { isRouteAllowed } from '~/utils/routePermissions'
@@ -41,8 +40,8 @@ const DEFAULT_START_HOUR = 8
 const DAY_HOUR_PX_MIN = 150
 const WEEK_HOUR_PX_MIN = 96
 const DAY_HEADER_PX = 40 // h-10 room-header row, excluded from available grid height
-const WEEK_HEADER_PX = 70 // day label + per-day counts + room-label rows (week view has room sub-columns per day, like Day view)
-const WEEK_ROOM_ROW_PX = 26 // the room-label row of WEEK_HEADER_PX, absent when the clinic has no rooms
+const WEEK_HEADER_PX = 56 // day label + room-label rows (week view has room sub-columns per day, like Day view)
+const WEEK_ROOM_ROW_PX = 24 // the room-label row of WEEK_HEADER_PX, absent when the clinic has no rooms
 const WEEK_ROOM_COL_PX = 128 // min width per room sub-column, when there is room for it
 // ...and the narrowest it gives way to before the week scrolls sideways. At
 // 128 a working week with one room and Unassigned needed 1,338px, so on a
@@ -1530,7 +1529,25 @@ watch(
 // the practitioner to follow, which it does not. So with no rooms the
 // column has no name and the room-label rows are not drawn at all.
 const hasRooms = computed(() => rooms.value.length > 0)
-const dayColumns = computed(() => [...rooms.value, { id: '__none', name: hasRooms.value ? t('Unassigned', 'Sin asignar') : '' }])
+// With rooms, "Unassigned" only takes a column while a visit on screen has no
+// room: empty, it was a whole column of nothing on most days (canvas
+// "Calendario — lujo y simplicidad", 6 Dec 2026). With no rooms it is the
+// only column there is.
+// Anything the grid draws there counts: a visit, a class or a moved-away
+// marker with no room (columnRows), a slot freed by a cancellation and
+// offered to the waitlist, and a new visit being booked with no room.
+const unassignedInUse = computed(() => {
+  for (const [key, rows] of columnRows.value) {
+    if (key.endsWith('|__none') && rows.length) return true
+  }
+  if (waitlistOffers.value.some((o) => !o.offered_room_id)) return true
+  return !!(modalOpen.value && modalMode.value === 'create' && prefill.value && !prefill.value.roomId)
+})
+const dayColumns = computed(() =>
+  hasRooms.value && !unassignedInUse.value
+    ? [...rooms.value]
+    : [...rooms.value, { id: '__none', name: hasRooms.value ? t('Unassigned', 'Sin asignar') : '' }],
+)
 const dayHeaderPx = computed(() => (hasRooms.value ? DAY_HEADER_PX : 0))
 const weekHeaderPx = computed(() => (hasRooms.value ? WEEK_HEADER_PX : WEEK_HEADER_PX - WEEK_ROOM_ROW_PX))
 // Each room sub-column of the week: as wide as the screen allows up to
@@ -2004,9 +2021,6 @@ function clearStageFilter() {
   stageFilter.value = null
   stageFilterDay.value = null
 }
-function isDayFilter(f: StageFilter, day: Date) {
-  return stageFilter.value === f && stageFilterDay.value === toDateKey(day)
-}
 
 function countsFor(rows: AppointmentRow[]) {
   return stageCounts(rows.filter((a) => !a.deleted_at).map((a) => ({ stage: stageOf(a), patientId: a.patient_id, owesCents: owesCents(a.patient_id), unprocessed: unprocessedOf(a) })))
@@ -2177,33 +2191,11 @@ const stripCloses = computed(() => {
 })
 const stripUnclosedDays = computed(() => [...stripCloses.value.values()].filter((c) => c === 'unclosed').length)
 const weekTakingsCents = computed(() => (gridCloseStable.value ? listPaymentTotals(gridWeek.payments.value).totalCents : null))
-const dayHeaderCountsByDay = computed(() => {
-  const byDay = new Map<string, { unconfirmed: number; owe: number; unprocessed: number }>()
-  for (const [key, rows] of appointmentsByDay.value) {
-    const c = countsFor(rows).counts
-    byDay.set(key, { unconfirmed: c.pending, owe: c.owes, unprocessed: c.unprocessed })
-  }
-  return byDay
-})
 /** A week day header's "22 citas" (canvas C1): the visits that are on, not
  *  the cancelled or deleted ones a display switch may be showing. */
 function dayTotal(day: Date) {
   return (appointmentsByDay.value.get(toDateKey(day)) ?? []).filter((a) => !a.deleted_at && !a._class && stageOf(a) !== 'cancelled').length
 }
-function dayHeaderCounts(day: Date) {
-  return dayHeaderCountsByDay.value.get(toDateKey(day)) ?? { unconfirmed: 0, owe: 0, unprocessed: 0 }
-}
-/** A week day header's counts, as buttons: "3 sin confirmar · 2 sin procesar · 1 deben". */
-function dayHeaderItems(day: Date) {
-  const c = dayHeaderCounts(day)
-  const items: { key: StageFilter; n: number; cls: string; label: string }[] = [
-    { key: 'pending', n: c.unconfirmed, cls: 'text-warning-text', label: t(`${c.unconfirmed} unconfirmed`, `${c.unconfirmed} sin confirmar`) },
-    { key: 'unprocessed', n: c.unprocessed, cls: 'text-ink-700', label: t(`${c.unprocessed} unprocessed`, `${c.unprocessed} sin procesar`) },
-    { key: 'owes', n: c.owe, cls: 'text-danger-text', label: t(`${c.owe} owe`, `${c.owe} deben`) },
-  ]
-  return items.filter((i) => i.n > 0 || isDayFilter(i.key, day))
-}
-
 // Equal-width column positioning for an overlapping block: each lane gets
 // an even fraction of the column's width (_totalCols-wide), at its natural
 // time-based top/height -- unlike a cascade, lanes never overlap each
@@ -4302,18 +4294,18 @@ const agendaItems = computed(() => {
     .map((a) => ({ id: a.id, startsAt: a.starts_at, endsAt: a.ends_at, view: blockView(a), stickyNote: a.patients?.sticky_note?.trim() || null }))
 })
 const agendaCounts = computed(() => {
-  const c = dayHeaderCounts(anchorDate.value)
-  return { unconfirmed: c.unconfirmed, owe: c.owe, waiting: rangeCounts.value.counts.arrived }
+  const c = countsFor(appointmentsByDay.value.get(toDateKey(anchorDate.value)) ?? []).counts
+  return { unconfirmed: c.pending, owe: c.owes, waiting: rangeCounts.value.counts.arrived }
 })
 function openAgendaItem(id: string) {
   const appt = appointments.value.find((a) => a.id === id)
   if (appt) openEditModal(appt)
 }
 
-// "Now": a red line across today, in every view, that moves with the clock.
-// Red is otherwise kept for money on this calendar; the now-line is the one
-// deliberate exception, because it has to be found at a glance across a
-// screen full of tinted blocks.
+// "Now": a thin line in the brand colour across today, in every view, that
+// moves with the clock. It was red until 6 Dec 2026 (canvas "Calendario —
+// lujo y simplicidad"): red is money on this calendar, and with the blocks
+// now soft tints the purple line is found at a glance without shouting.
 const now = ref(new Date())
 // The phone header shows "Today" only when another day is on screen.
 const isTodayShown = computed(() => isSameDate(anchorDate.value, now.value))
@@ -4585,7 +4577,7 @@ function showNowLineOn(day: Date) {
           data-cy="calendar-date-picker"
           :aria-expanded="openPop === 'date'"
           :aria-label="t(`Pick a date: ${rangeLabel}`, `Elegir fecha: ${rangeLabel}`)"
-          class="ml-1.5 flex h-8 min-w-[10.5rem] items-center gap-1.5 rounded-ctl px-1.5 text-[16px] font-semibold tabular-nums tracking-tightTitle text-ink-900 hover:bg-surface-subtle 2xl:min-w-[15rem] touch:h-11"
+          class="ml-1.5 flex h-8 min-w-[10.5rem] items-center gap-1.5 rounded-ctl px-1.5 text-[18px] font-semibold tabular-nums tracking-tightTitle text-ink-900 hover:bg-surface-subtle 2xl:min-w-[15rem] touch:h-11"
           :class="openPop === 'date' ? 'bg-surface-subtle' : ''"
           @click="togglePop('date')"
         >
@@ -4611,7 +4603,7 @@ function showNowLineOn(day: Date) {
           :aria-expanded="openPop === 'view'"
           :aria-label="t(`View: ${viewButtonLabel}`, `Vista: ${viewButtonLabel}`)"
           class="flex h-8 items-center gap-2 whitespace-nowrap rounded-ctl pl-3 pr-2.5 text-[12.5px] font-normal touch:h-11"
-          :class="openPop === 'view' ? 'bg-brand-tint text-brand-text' : 'bg-chip-bg text-ink-700 hover:text-ink-900'"
+          :class="openPop === 'view' ? 'bg-brand-tint text-brand-text' : 'text-ink-700 hover:bg-surface-subtle hover:text-ink-900'"
           @click="togglePop('view')"
         >
           {{ viewButtonLabel }}
@@ -4684,9 +4676,8 @@ function showNowLineOn(day: Date) {
         :class="todayOpen ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900'"
         @click="toggleToday"
       >
-        <span class="h-[7px] w-[7px] rounded-full bg-info-accent" aria-hidden="true" />
-        <span class="hidden 2xl:inline">{{ t('In the clinic', 'En clínica') }}</span>
-        <span class="rounded-pill bg-info-bg px-1.5 py-[3px] tabular-nums text-[11px] font-normal leading-none text-info-text">{{ todayLoaded ? flowRows.length : '–' }}</span>
+        <span class="hidden xl:inline">{{ t('In the clinic', 'En clínica') }}</span>
+        <span class="tabular-nums font-medium text-ink-900">{{ todayLoaded ? flowRows.length : '–' }}</span>
       </button>
 
       <button
@@ -4979,7 +4970,7 @@ function showNowLineOn(day: Date) {
         type="button"
         data-cy="footer-cash"
         :title="stripUnclosedDays ? t(`${stripUnclosedDays} ${stripUnclosedDays === 1 ? 'day' : 'days'} this week not closed`, `${stripUnclosedDays} ${stripUnclosedDays === 1 ? 'día' : 'días'} de esta semana sin cerrar`) : undefined"
-        class="flex h-[26px] shrink-0 items-center gap-1.5 rounded-ctl px-2 text-[12.5px] font-normal text-brand-text hover:bg-brand-tint touch:h-11"
+        class="flex h-[26px] shrink-0 items-center gap-1.5 rounded-ctl px-2 text-[12.5px] font-normal text-ink-900 hover:bg-surface-subtle touch:h-11"
         @click="cashShiftOpen = true"
       >
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /></svg>
@@ -5119,23 +5110,15 @@ function showNowLineOn(day: Date) {
               <div class="relative flex" :style="{ height: `${dayGridHeight}px` }">
                 <div class="sticky left-0 z-[25] w-[58px] shrink-0 border-r border-line bg-surface">
                   <!-- In the gutter, which stays put when the rooms scroll sideways. -->
-                  <span v-if="showNowLine" class="pointer-events-none absolute left-1 z-10 -translate-y-1/2 rounded-ctlSm bg-danger-text px-1.5 py-px tabular-nums text-[11px] font-normal leading-4 text-danger-on" data-cy="now-label" :style="{ top: `${nowLinePx}px` }">{{ formatTime(now) }}</span>
+                  <span v-if="showNowLine" class="pointer-events-none absolute left-1 z-10 -translate-y-1/2 rounded-ctlSm bg-brand px-1.5 py-px tabular-nums text-[11px] font-normal leading-4 text-brand-on" data-cy="now-label" :style="{ top: `${nowLinePx}px` }">{{ formatTime(now) }}</span>
                   <span v-if="gutterHoverMin !== null" class="pointer-events-none absolute left-1 z-[11] -translate-y-1/2 rounded-ctlSm bg-ink-900 px-1.5 py-px tabular-nums text-[11px] font-normal leading-4 text-surface shadow-card" data-cy="hover-time-label" :style="{ top: `${gridYAt(dayTops, gutterHoverMin)}px` }">{{ slotLabel(gutterHoverMin) }}</span>
                   <span
                     v-for="h in hourMarks"
                     :key="h"
-                    class="pointer-events-none absolute left-0 right-0 px-2 tabular-nums text-[11px] font-semibold text-ink-500"
+                    class="pointer-events-none absolute left-0 right-0 px-2 tabular-nums text-[11px] font-normal text-ink-muted"
                     :style="{ top: `${Math.max(0, gridYAt(dayTops, (h - startHour) * 60) - 7)}px` }"
                   >
                     {{ hourLabel(h) }}
-                  </span>
-                  <span
-                    v-for="m in slotMarks"
-                    :key="`slot-label-${m}`"
-                    class="pointer-events-none absolute left-0 right-0 px-2 tabular-nums text-[11px] text-ink-faint2"
-                    :style="{ top: `${Math.max(0, gridYAt(dayTops, m) - 6)}px` }"
-                  >
-                    {{ slotLabel(m) }}
                   </span>
                 </div>
 
@@ -5152,8 +5135,7 @@ function showNowLineOn(day: Date) {
                   @pointerleave="clearColumnHover"
                   @click="onColumnClick($event, anchorDate, col.id, dayTops)"
                 >
-                  <div v-for="rect in closedRectsFor(anchorDate)" :key="rect.top" data-cy="closed-hours" class="cal-closed pointer-events-none absolute left-0 right-0 flex items-start px-2 pt-1.5 text-[12px] font-normal text-ink-450" :style="{ top: `${rect.top}px`, height: `${rect.height}px` }">
-                    <span v-if="rect.height >= 28">{{ t('Nobody working', 'Fuera de horario') }}</span>
+                  <div v-for="rect in closedRectsFor(anchorDate)" :key="rect.top" data-cy="closed-hours" class="cal-closed pointer-events-none absolute left-0 right-0" :style="{ top: `${rect.top}px`, height: `${rect.height}px` }">
                   </div>
                   <div v-for="band in bookingBandsFor(anchorDate)" :key="band.key" data-cy="online-booking-window" class="pointer-events-none absolute left-0 right-0 flex items-start pl-2.5 pr-2 pt-1 text-[11.5px] font-normal text-ink-500" :style="bookingBandStyle(band, ci === 0)">
                     <span v-if="ci === 0 && band.height >= 22" class="truncate">{{ band.label }} · {{ t('online', 'online') }}</span>
@@ -5410,8 +5392,8 @@ function showNowLineOn(day: Date) {
                 </div>
 
                 <div v-if="showNowLine" data-cy="now-line" class="pointer-events-none absolute left-0 right-0 z-20" :style="{ top: `${nowLinePx}px` }">
-                  <div class="absolute left-[58px] top-0 h-[9px] w-[9px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-danger-text"></div>
-                  <div class="ml-[58px] h-0.5 -translate-y-1/2 bg-danger-text"></div>
+                  <div class="absolute left-[58px] top-0 h-[7px] w-[7px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-brand"></div>
+                  <div class="ml-[58px] h-px -translate-y-1/2 bg-brand"></div>
                 </div>
               </div>
             </div>
@@ -5423,73 +5405,49 @@ function showNowLineOn(day: Date) {
               <div class="sticky left-0 z-[25] w-[58px] shrink-0 bg-surface">
                 <div class="sticky top-0 z-30 border-b border-r border-line bg-surface" :style="{ height: `${weekHeaderPx}px` }"></div>
                 <div class="relative border-r border-line" :style="{ height: `${weekGridHeight}px` }">
-                  <span v-if="showWeekNowLabel" class="pointer-events-none absolute left-1 z-20 -translate-y-1/2 rounded-ctlSm bg-danger-text px-1.5 py-px tabular-nums text-[11px] font-normal leading-4 text-danger-on" data-cy="now-label" :style="{ top: `${nowLineWeekPx}px` }">{{ formatTime(now) }}</span>
+                  <span v-if="showWeekNowLabel" class="pointer-events-none absolute left-1 z-20 -translate-y-1/2 rounded-ctlSm bg-brand px-1.5 py-px tabular-nums text-[11px] font-normal leading-4 text-brand-on" data-cy="now-label" :style="{ top: `${nowLineWeekPx}px` }">{{ formatTime(now) }}</span>
                   <span v-if="gutterHoverMin !== null" class="pointer-events-none absolute left-1 z-[21] -translate-y-1/2 rounded-ctlSm bg-ink-900 px-1.5 py-px tabular-nums text-[11px] font-normal leading-4 text-surface shadow-card" data-cy="hover-time-label" :style="{ top: `${gridYAt(weekTops, gutterHoverMin)}px` }">{{ slotLabel(gutterHoverMin) }}</span>
                   <span
                     v-for="h in hourMarks"
                     :key="h"
-                    class="pointer-events-none absolute left-0 right-0 px-2 tabular-nums text-[11px] font-semibold text-ink-500"
+                    class="pointer-events-none absolute left-0 right-0 px-2 tabular-nums text-[11px] font-normal text-ink-muted"
                     :style="{ top: `${Math.max(0, gridYAt(weekTops, (h - startHour) * 60) - 7)}px` }"
                   >
                     {{ hourLabel(h) }}
                   </span>
-                  <span
-                    v-for="m in slotMarks"
-                    :key="`slot-label-${m}`"
-                    class="pointer-events-none absolute left-0 right-0 px-2 tabular-nums text-[11px] text-ink-faint2"
-                    :style="{ top: `${Math.max(0, gridYAt(weekTops, m) - 5)}px` }"
-                  >
-                    {{ slotLabel(m) }}
-                  </span>
                 </div>
               </div>
 
-              <div v-for="(day, di) in visibleWeekDays" :key="toDateKey(day)" data-cy="week-day-col" :data-day="dayKeyFor(day)" class="flex min-w-0 flex-1 flex-col border-r border-line last:border-r-0">
+              <div v-for="(day, di) in visibleWeekDays" :key="toDateKey(day)" data-cy="week-day-col" :data-day="dayKeyFor(day)" class="flex min-w-0 flex-1 flex-col border-r border-line-control last:border-r-0">
                 <div class="sticky top-0 z-30 bg-surface">
                   <!-- The day's name opens that day in Day view; the "+" beside
                        it (a sibling: a button cannot hold a button) books on it. -->
-                  <div class="relative" :class="isSameDate(day, new Date()) ? 'bg-brand-tintDeep' : ''">
+                  <div class="relative">
                   <button
                     type="button"
-                    class="flex h-6 w-full items-center justify-center gap-1 hover:bg-surface-subtle"
+                    class="flex h-8 w-full items-center gap-1.5 pl-3 pr-7 hover:bg-surface-subtle"
                     :title="t('Open this day', 'Ver este día')"
                     data-cy="week-day-open"
                     @click="showOverflowDay(day)"
                   >
-                    <span class="text-[11px] font-medium uppercase tracking-[.04em] text-ink-muted2">{{ formatWeekdayDate(day).split(' ')[0] }}</span>
-                    <span class="text-[12.5px] font-normal" :class="isSameDate(day, new Date()) ? 'text-brand-text' : 'text-ink-900'">{{ day.getDate() }}</span>
-                    <span v-if="!weekNarrow && !loading && dayTotal(day) > 0" class="ml-1 tabular-nums text-[11px] text-ink-faint" data-cy="day-header-total">{{ t(`${dayTotal(day)} appts`, `${dayTotal(day)} citas`) }}</span>
+                    <span class="text-[11px] font-medium uppercase tracking-[.06em] text-ink-muted2">{{ formatWeekdayDate(day).split(' ')[0] }}</span>
+                    <span
+                      class="tabular-nums text-[13.5px] font-semibold"
+                      :class="isSameDate(day, new Date()) ? 'flex h-6 w-6 items-center justify-center rounded-full bg-brand-tint text-brand-text' : 'text-ink-900'"
+                    >{{ day.getDate() }}</span>
+                    <span v-if="!weekNarrow && !loading && dayTotal(day) > 0" class="ml-auto tabular-nums text-[11.5px] text-ink-faint" data-cy="day-header-total">{{ t(`${dayTotal(day)} appts`, `${dayTotal(day)} citas`) }}</span>
                   </button>
                   <button v-if="!readOnly" type="button" :aria-label="t('New appointment on this day', 'Nueva cita este día')" :title="t('New appointment on this day', 'Nueva cita este día')" class="absolute right-0.5 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-ctlSm text-ink-faint hover:bg-surface-subtle hover:text-brand-text touch:after:absolute touch:after:-inset-2.5 touch:after:content-['']" @click.stop="openCreateModalForDay(day)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" class="h-3 w-3"><path stroke-linecap="round" d="M12 5v14M5 12h14" /></svg></button>
                   </div>
-                  <!-- Per-day counts: the ones that need someone to act. Each is a
-                       filter for that day: pressing it dims everything else on
-                       screen, so its visits are the ones left standing. -->
-                  <div class="flex h-[18px] items-center justify-center gap-0.5 overflow-hidden border-b border-line text-[11px] text-ink-muted" data-cy="day-header-counts" :class="isSameDate(day, new Date()) ? 'bg-brand-tintDeep' : ''">
-                    <UiSkeleton v-if="loading" class="h-2.5 w-16 rounded-ctlSm" />
-                    <template v-else>
-                      <button
-                        v-for="item in dayHeaderItems(day)"
-                        :key="item.key"
-                        type="button"
-                        class="inline-flex min-w-0 items-center gap-1 whitespace-nowrap rounded-[4px] px-1 leading-[16px] hover:bg-surface-subtle"
-                        :class="[item.cls, isDayFilter(item.key, day) ? 'bg-brand-tint font-semibold shadow-[inset_0_0_0_1px_rgb(var(--color-brand))]' : '']"
-                        :aria-pressed="isDayFilter(item.key, day)"
-                        :title="item.label"
-                        :data-cy="`day-header-filter-${item.key}`"
-                        @click.stop="toggleStageFilter(item.key, day)"
-                      >
-                        <span class="h-1.5 w-1.5 shrink-0 rounded-full" :class="FILTER_DOT_CLASS[item.key]" aria-hidden="true" /><span class="truncate">{{ item.label }}</span>
-                      </button>
-                      <span v-if="!weekNarrow && dayCloseNote(day)" class="truncate whitespace-nowrap px-1 leading-[16px]" :class="dayCloseNote(day)!.cls" data-cy="day-header-close">{{ dayCloseNote(day)!.label }}</span>
-                    </template>
-                  </div>
-                  <div v-if="hasRooms" class="flex h-[26px] border-b border-line">
+                  <!-- No per-day counts row any more: what still needs someone is
+                       in the toolbar's filter (6 Dec 2026), and a visit not yet
+                       processed keeps its colour on the grid. -->
+                  <div v-if="hasRooms" class="flex h-6 border-b border-line">
                     <div
-                      v-for="col in dayColumns"
+                      v-for="(col, ci) in dayColumns"
                       :key="col.id"
-                      class="flex flex-1 items-center justify-center truncate border-r border-line-divider text-[11px] font-normal text-ink-muted2 last:border-r-0"
-                      :class="weekNarrow ? 'px-px' : 'px-1'"
+                      class="flex flex-1 items-center truncate border-r border-line-divider text-[11px] font-normal text-ink-muted last:border-r-0"
+                      :class="[weekNarrow ? 'justify-center px-px' : 'px-2', ci % 2 === 1 ? 'cal-room-alt' : '']"
                       :style="{ minWidth: `${weekColPx}px` }"
                       :title="col.name"
                     >
@@ -5500,8 +5458,8 @@ function showNowLineOn(day: Date) {
 
                 <div class="relative flex" :style="{ height: `${weekGridHeight}px` }">
                   <div v-if="showNowLineOn(day)" data-cy="now-line" class="pointer-events-none absolute inset-x-0 z-20" :style="{ top: `${nowLineWeekPx}px` }">
-                    <div class="absolute left-0 top-0 h-[7px] w-[7px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-danger-text"></div>
-                    <div class="h-0.5 -translate-y-1/2 bg-danger-text"></div>
+                    <div class="absolute left-0 top-0 h-[7px] w-[7px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-brand"></div>
+                    <div class="h-px -translate-y-1/2 bg-brand"></div>
                   </div>
                   <div
                     v-for="(col, ci) in dayColumns"
@@ -5510,7 +5468,7 @@ function showNowLineOn(day: Date) {
                     :data-room-id="col.id"
                     :data-day-key="toDateKey(day)"
                     class="relative flex-1 cursor-pointer border-r border-line-divider last:border-r-0"
-                    :class="{ 'pointer-events-none': loading }"
+                    :class="{ 'pointer-events-none': loading, 'cal-room-alt': hasRooms && ci % 2 === 1 }"
                     :style="{ minWidth: `${weekColPx}px` }"
                     @pointerdown="onColumnPointerDown($event, day, col.id, weekTops)"
                     @pointermove="onColumnPointerMove($event, toDateKey(day), col.id, weekTops)"
@@ -5953,6 +5911,12 @@ function showNowLineOn(day: Date) {
    until canvas D, 5 Dec 2026: it read as bands across the week.) */
 .cal-closed {
   background: rgb(var(--color-cal-closed));
+}
+/* Every other room of a week day, a breath off the surface, so each room's
+   column can be followed down the day (owner, 6 Dec 2026: "las columnas
+   tienen que salir claro en la semana también"). */
+.cal-room-alt {
+  background: color-mix(in srgb, rgb(var(--color-surface-subtle)) 55%, rgb(var(--color-surface)));
 }
 /* A deliberate block (leave, training, lunch): fine 1px hatching over the
    surface and an outline, so it reads as placed -- unlike the flat tint of

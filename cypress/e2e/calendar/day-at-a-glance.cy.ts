@@ -177,9 +177,12 @@ describe('Calendar: the day at a glance', () => {
       cy.get('[data-cy=day-filter-active]').should('not.exist')
       cy.get('[data-cy=day-filter-menu]').should('exist')
 
-      // Week view puts the two counts that need someone to act in each day's header.
+      // Week view no longer repeats those counts in every day's header (6 Dec
+      // 2026): the header says the day and how many visits it has, and the
+      // counts stay in the filter above.
       cy.calendarView('week')
-      cy.get('[data-cy=day-header-counts]').should('contain.text', '2 unconfirmed').and('contain.text', '1 owe')
+      cy.get('[data-cy=day-header-counts]').should('not.exist')
+      cy.get('[data-cy=day-filter-menu]').should('exist')
     })
   })
 

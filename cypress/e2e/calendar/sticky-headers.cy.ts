@@ -23,7 +23,7 @@ describe('Calendar headers', () => {
       cy.get('[data-cy=grid-scroller]').scrollTo(1500, 400, { ensureScrollable: false })
       cy.get('[data-cy=grid-scroller]').then(($sc) => {
         const box = $sc[0].getBoundingClientRect()
-        cy.get('[data-cy=day-header-counts]').first().should(($h) => expect($h[0].getBoundingClientRect().top - box.top).to.be.lessThan(40))
+        cy.get('[data-cy=week-day-open]').first().should(($h) => expect($h[0].getBoundingClientRect().top - box.top).to.be.lessThan(40))
         // The hour labels, pinned to the left edge.
         cy.contains('[data-cy=grid-scroller] span', /^12:00$/).should(($l) => expect($l[0].getBoundingClientRect().left - box.left).to.be.lessThan(10))
       })

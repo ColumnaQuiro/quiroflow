@@ -59,17 +59,17 @@ describe('Calendar: rescheduled visits', () => {
       // Only a marker for Marta today -- the visit itself is tomorrow.
       cy.contains('[data-cy=appt-block]', 'Marta Movida').should('not.exist')
 
-      // The switch (in the calendar's settings panel) takes the markers
-      // away and leaves every visit.
-      cy.clickUntil('[data-cy=calendar-display]', '[data-cy=calendar-display-panel]')
-      cy.get('[data-cy=display-hideRescheduled]').click()
+      // The switch (the toolbar filter's "Also show › Rescheduled") takes the
+      // markers away and leaves every visit.
+      cy.get('[data-cy=day-filter-menu]').click()
+      cy.get('[data-cy=day-show-rescheduled]').should('have.attr', 'aria-checked', 'true').click().should('have.attr', 'aria-checked', 'false')
       cy.get('[data-cy=moved-away-marker]').should('not.exist')
       block('Rosa Real').should('have.attr', 'data-stage', 'confirmed')
       block('Carlos Mismo').should('exist')
 
-      cy.get('[data-cy=display-hideRescheduled]').click()
-      cy.get('[data-cy=calendar-settings-done]').click()
-      cy.get('[data-cy=calendar-display-panel]').should('not.exist')
+      cy.get('[data-cy=day-show-rescheduled]').click().should('have.attr', 'aria-checked', 'true')
+      cy.get('[data-cy=day-filter-menu]').click()
+      cy.get('[data-cy=day-filter-popover]').should('not.exist')
       // A marker opens the visit it stands for.
       marker('Marta Movida').scrollIntoView().click()
       cy.get('[data-cy=appt-sheet]').should('contain.text', 'Marta Movida')

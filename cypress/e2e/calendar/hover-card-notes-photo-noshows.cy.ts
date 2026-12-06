@@ -107,11 +107,12 @@ describe('Calendar display: hide no-shows', () => {
       block('Nora Novino').should('be.visible')
       block('Vera Vino').should('be.visible')
 
-      // The switch is in the calendar's settings panel, beside "Show cancelled".
-      cy.clickUntil('[data-cy=calendar-display]', '[data-cy=calendar-display-panel]')
-      cy.get('[data-cy=display-hideNoShows]').should('have.attr', 'aria-checked', 'false').click().should('have.attr', 'aria-checked', 'true')
-      cy.get('[data-cy=calendar-settings-done]').click()
-      cy.get('[data-cy=calendar-display-panel]').should('not.exist')
+      // The switch is the toolbar filter's "Also show", beside "Cancelled":
+      // checked means shown.
+      cy.get('[data-cy=day-filter-menu]').click()
+      cy.get('[data-cy=day-show-noShows]').should('have.attr', 'aria-checked', 'true').click().should('have.attr', 'aria-checked', 'false')
+      cy.get('[data-cy=day-filter-menu]').click()
+      cy.get('[data-cy=day-filter-popover]').should('not.exist')
       cy.contains('[data-cy=appt-block]', 'Nora Novino').should('not.exist')
       block('Vera Vino').should('be.visible')
 
@@ -120,9 +121,9 @@ describe('Calendar display: hide no-shows', () => {
       block('Vera Vino').should('be.visible')
       cy.contains('[data-cy=appt-block]', 'Nora Novino').should('not.exist')
 
-      cy.clickUntil('[data-cy=calendar-display]', '[data-cy=calendar-display-panel]')
-      cy.get('[data-cy=display-hideNoShows]').should('have.attr', 'aria-checked', 'true').click().should('have.attr', 'aria-checked', 'false')
-      cy.get('[data-cy=calendar-settings-done]').click()
+      cy.get('[data-cy=day-filter-menu]').click()
+      cy.get('[data-cy=day-show-noShows]').should('have.attr', 'aria-checked', 'false').click().should('have.attr', 'aria-checked', 'true')
+      cy.get('[data-cy=day-filter-menu]').click()
       block('Nora Novino').should('be.visible')
     })
   })

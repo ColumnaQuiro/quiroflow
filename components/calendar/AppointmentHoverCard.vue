@@ -204,6 +204,8 @@ const lineClass = computed(() => {
         <!-- Two or more live bonos: which one pays is chosen at checkout, so none is named here. -->
         <span v-if="view.bono.choices > 1" class="text-ink-700">{{ t('This visit:', 'Esta visita:') }} <strong>{{ t(`${view.bono.choices} bonos`, `${view.bono.choices} bonos`) }}</strong><span class="text-ink-muted"> · {{ t('choose which one at checkout', 'elige cuál al cobrar') }}</span></span>
         <span v-else class="text-ink-700">{{ t('This visit:', 'Esta visita:') }} <strong>{{ view.bono.packageName }}</strong><span class="text-ink-muted"> · {{ t(`${view.bono.remaining} left`, `quedan ${view.bono.remaining}`) }}</span></span>
+        <!-- The block no longer turns the bono amber on its last session (6 Dec 2026): it says so here. -->
+        <UiPill v-if="view.bono.choices <= 1 && view.bono.remaining <= 1" tone="warning" data-cy="appt-hover-bono-last">{{ view.bono.remaining <= 0 ? t('No sessions left', 'Sin sesiones') : t('Last session', 'Última sesión') }}</UiPill>
         <UiPill v-if="sharedBonoOwner" tone="info" data-cy="appt-hover-bono-shared">{{ t(`Shared by ${sharedBonoOwner}`, `Compartido por ${sharedBonoOwner}`) }}</UiPill>
       </div>
     </div>

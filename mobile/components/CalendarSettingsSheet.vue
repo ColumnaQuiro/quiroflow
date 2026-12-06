@@ -3,18 +3,20 @@
 //
 // "Tu vista" is this phone's own (utils/calendarView, the same key and shape
 // the web keeps in a browser): how big a visit is drawn, with a live preview
-// through the grid's own block; which flags a visit carries and in what
-// order; and how the agenda behaves -- the view it opens on, whose diary, the
-// working week, the now line, visits at the same time in rows, privacy mode,
-// the day's counters, and what a tap on a visit opens.
+// through the grid's own block; which flags a visit carries (one fixed list,
+// since the simpler gear of 6 Dec 2026); and how the agenda behaves -- the
+// view it opens on, whose diary, the working week and visits at the same time
+// in rows. Privacy mode and the filter (counters, no-shows) are the agenda
+// bar's own buttons, as on the web. The now line is always on, and every counter of the
+// day is shown, as on the web.
 //
 // "De la clínica" is shared with the web and with everyone in the clinic:
 // whether the desk marks the arrival and how the cash is closed. Offered to
 // whoever may change it (the Settings page permission it belongs to; the
 // database's guard refuses the write otherwise), as its own page.
 import { CALENDAR_FLOW_STEPS, type CalendarFlowStep } from '../../composables/useCalendarClinicSettings'
-import { STAGE_TONE, STAGE_TONE_CLASS } from '../../composables/useAppointmentStage'
-import { applyCalendarAvisos, type CalendarAviso, type CalendarMark, type CalendarSize, type CalendarStatusLook, type CalendarViewPrefs } from '../../utils/calendarView'
+import { applyCalendarAvisos, CALENDAR_AVISOS, type CalendarAviso, type CalendarSize, type CalendarViewPrefs } from '../../utils/calendarView'
+import type { FlagIconKind } from '../../components/calendar/FlagIcon.vue'
 import type { StageFilter } from '../../utils/appointmentStage'
 import type { BlockView } from '../../components/calendar/AppointmentBlock.vue'
 
@@ -48,23 +50,16 @@ const emit = defineEmits<{
   close: []
 }>()
 const t = useT()
-const { privacy, togglePrivacy } = usePrivacyMode()
 
 const page = ref<'view' | 'counters' | 'clinic'>('view')
 const set = (patch: Partial<CalendarViewPrefs>) => emit('update:view', patch)
-const statusLooks = computed<{ key: CalendarStatusLook; label: string }[]>(() => [
-  { key: 'icon', label: t('Icon', 'Icono') },
-  { key: 'dashed', label: t('Dashed border', 'Borde discontinuo') },
-])
 
 // -- Size, with the grid's own block drawing two invented visits ----------------
 const sizes = computed<{ key: CalendarSize; label: string; note: string }[]>(() => [
-  { key: 'compact', label: t('Compact', 'Compacta'), note: t('Just the name, with the stage and the flags as coloured stripes. Most of the day fits.', 'Solo el nombre y rayas de color con el estado y los avisos. Cabe casi todo el día.') },
-  { key: 'normal', label: t('Normal', 'Normal'), note: t('Name and the important flags; stage and time. The rest in +N.', 'Nombre y avisos importantes; estado y hora. Lo demás en +N.') },
-  { key: 'wide', label: t('Large', 'Amplia'), note: t('Every flag as an icon, and the type and practitioner too.', 'Todos los avisos como iconos, y además tipo y profesional.') },
+  { key: 'compact', label: t('Compact', 'Compacta'), note: t('Just the name, with the flags as coloured stripes. Most of the day fits.', 'Solo el nombre y los avisos como rayas de color. Cabe casi todo el día.') },
+  { key: 'normal', label: t('Normal', 'Normal'), note: t('Name and flags on top, time and type underneath. The rest in +N.', 'Nombre y avisos arriba, hora y tipo abajo. Lo demás en +N.') },
 ])
-const compact = computed(() => props.view.size === 'compact')
-const PREVIEW_HEIGHT: Record<CalendarSize, number> = { compact: 30, normal: 46, wide: 66 }
+const PREVIEW_HEIGHT: Record<CalendarSize, number> = { compact: 30, normal: 46 }
 const samples = computed<BlockView[]>(() => [
   {
     id: 'preview-1',
@@ -72,14 +67,14 @@ const samples = computed<BlockView[]>(() => [
     shortName: 'L. Ferrer',
     firstName: 'Lucía',
     lastName: 'Ferrer',
-    stage: 'arrived',
-    arrivedAt: '11:22',
+    stage: 'confirmed',
+    arrivedAt: null,
     timeLabel: '11:20',
     typeName: t('Adjustment', 'Ajuste'),
     typeColor: null,
     practitionerName: 'Martín',
     owesCents: 3000,
-    bono: { packageName: 'Bono 10', remaining: 5, total: 10, drawn: false, choices: 1 },
+    bono: null,
     hasNote: false,
     pendingForms: 1,
     redFlags: null,
@@ -99,7 +94,7 @@ const samples = computed<BlockView[]>(() => [
     typeColor: null,
     practitionerName: 'Martín',
     owesCents: 0,
-    bono: { packageName: 'Bono 10', remaining: 1, total: 10, drawn: false, choices: 1 },
+    bono: null,
     hasNote: false,
     pendingForms: 0,
     redFlags: t('Sample', 'Ejemplo'),
@@ -109,46 +104,24 @@ const samples = computed<BlockView[]>(() => [
 ])
 const previews = computed(() => samples.value.map((v) => applyCalendarAvisos(v, props.view)))
 
-// -- The flags --------------------------------------------------------------------
-const markHeader = computed(() => (compact.value ? t('Stripe', 'Raya') : t('Icon', 'Icono')))
-const marks = computed<{ key: CalendarMark; label: string }[]>(() => [
-  { key: 'owes', label: t('Owes money', 'Debe dinero') },
-  { key: 'stage', label: t('Stage of the visit', 'Estado de la visita') },
-  { key: 'bono', label: t('Bono and sessions', 'Bono y sesiones') },
-  { key: 'redFlag', label: t('Red flag', 'Bandera roja') },
-])
+// -- The flags: one fixed list, each with its icon and switch --------------------
 const avisoLabel = computed<Record<CalendarAviso, string>>(() => ({
+  pending: t('Not confirmed', 'Sin confirmar'),
+  resched: t('Wants to move', 'Quiere cambiar'),
+  owes: t('Owes money', 'Debe dinero'),
+  redFlag: t('Red flag', 'Bandera roja'),
   forms: t('Forms not completed', 'Formularios pendientes'),
   noNext: t('No next visit booked', 'Sin próxima cita'),
-  bonoEnding: t('Bono ending', 'Bono por terminar'),
   birthday: t('Birthday', 'Cumpleaños'),
 }))
-const optionalTitle = computed(() => (compact.value ? t('Also as a stripe', 'También como raya') : props.view.size === 'wide' ? t('Also as an icon', 'También como icono') : t('Behind +N', 'Detrás de +N')))
-function toggleMark(k: CalendarMark) {
-  set({ marks: { ...props.view.marks, [k]: !props.view.marks[k] } })
-}
+const avisos = computed(() => CALENDAR_AVISOS.map((k) => ({ key: k, icon: k as FlagIconKind, label: avisoLabel.value[k], on: props.view.avisos[k] })))
 function toggleAviso(k: CalendarAviso) {
   set({ avisos: { ...props.view.avisos, [k]: !props.view.avisos[k] } })
-}
-// Up and down rather than a drag: on a phone a 44pt button is the reliable
-// way to put one above another, and it reads the same to VoiceOver.
-function moveAviso(k: CalendarAviso, by: -1 | 1) {
-  const order = [...props.view.avisoOrder]
-  const i = order.indexOf(k)
-  const j = i + by
-  if (i < 0 || j < 0 || j >= order.length) return
-  ;[order[i], order[j]] = [order[j]!, order[i]!]
-  set({ avisoOrder: order })
 }
 
 // -- Calendario · tu vista ---------------------------------------------------------
 const viewLabel = (v: AgendaView) => (v === 'day' ? t('Day', 'Día') : v === 'three' ? t('3 days', '3 días') : t('Week', 'Semana'))
 const whoLabel = computed(() => props.whoOptions.find((o) => o.value === props.who)?.label ?? '')
-const countersOn = computed(() => props.counters.filter((c) => !props.view.hiddenCounts.includes(c.key)).length)
-function toggleCounter(k: StageFilter) {
-  const hidden = props.view.hiddenCounts.includes(k) ? props.view.hiddenCounts.filter((x) => x !== k) : [...props.view.hiddenCounts, k]
-  set({ hiddenCounts: hidden })
-}
 
 // -- De la clínica ---------------------------------------------------------------------
 const { settings, ensure, save } = useCalendarClinicSettings(computed(() => props.accountId))
@@ -224,84 +197,14 @@ const row = 'flex min-h-12 w-full items-center gap-2.5 border-b border-line-row 
             <p class="text-[12px] leading-snug text-ink-muted">{{ sizes.find((s) => s.key === view.size)?.note }}</p>
           </div>
 
-          <!-- Visits not confirmed: a badge on their colour, or the old dashed border (utils/calendarView statusLook). -->
-          <p id="agenda-status-look-label" class="px-4 pb-2 pt-5 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Visits not confirmed', 'Citas por confirmar') }}</p>
-          <div class="px-4" data-cy="agenda-status-look">
-            <div role="radiogroup" aria-labelledby="agenda-status-look-label" class="grid grid-cols-2 gap-1 rounded-ctl bg-chip-bg p-[3px]">
-              <button
-                v-for="o in statusLooks"
-                :key="o.key"
-                type="button"
-                role="radio"
-                :aria-checked="view.statusLook === o.key"
-                class="flex h-10 items-center justify-center gap-1.5 rounded-ctlSm text-[14px] font-normal"
-                :class="view.statusLook === o.key ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted'"
-                :data-cy="`agenda-status-look-${o.key}`"
-                @click="set({ statusLook: o.key })"
-              >
-                <CalendarStatusBadge v-if="o.key === 'icon'" kind="pending" :size="15" :title="o.label" />
-                <span v-else class="h-3 w-[18px] rounded-[3px] border-[1.5px] border-dashed border-brand bg-surface" aria-hidden="true" />
-                {{ o.label }}
-              </button>
-            </div>
-            <button
-              v-if="view.statusLook === 'icon'"
-              type="button"
-              role="switch"
-              :aria-checked="view.confirmedCheck"
-              class="mt-1 flex min-h-12 w-full items-center gap-2.5 text-left text-[14.5px] text-ink-900"
-              data-cy="agenda-confirmed-check"
-              @click="set({ confirmedCheck: !view.confirmedCheck })"
-            >
-              <span class="flex-1">{{ t('Also a check on confirmed visits', 'También el ✓ en las confirmadas') }}</span>
-              <span class="relative inline-flex h-[26px] w-11 items-center rounded-full transition-colors" :class="view.confirmedCheck ? 'bg-brand' : 'bg-toggle-off'" aria-hidden="true"><span class="inline-block h-5 w-5 transform rounded-full bg-white transition-transform" :class="view.confirmedCheck ? 'translate-x-[21px]' : 'translate-x-[3px]'" /></span>
-            </button>
-          </div>
-
-          <!-- The main marks, each with its switch -->
-          <div class="flex items-center px-4 pb-1.5 pt-5">
-            <span class="flex-1 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Main flags', 'Principales') }}</span>
-            <span class="w-14 text-center text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ markHeader }}</span>
-            <span class="w-[52px]" aria-hidden="true" />
-          </div>
-          <ul data-cy="agenda-avisos-always">
-            <li v-for="a in marks" :key="a.key" class="flex min-h-12 items-center gap-2.5 border-b border-line-row px-4" :data-cy="`agenda-mark-row-${a.key}`">
-              <span class="min-w-0 flex-1 truncate text-[14.5px]" :class="view.marks[a.key] ? 'text-ink-900' : 'text-ink-muted'">{{ a.label }}</span>
-              <span class="flex w-14 justify-center transition-opacity" :class="view.marks[a.key] ? '' : 'opacity-40'" aria-hidden="true">
-                <span v-if="compact && a.key !== 'redFlag'" class="h-1 w-5 rounded-sm" :class="a.key === 'owes' ? 'bg-danger-text' : a.key === 'bono' ? 'bg-brand' : STAGE_TONE_CLASS[STAGE_TONE.checkout]" />
-                <CalendarAlertChip v-else-if="a.key === 'owes'" kind="owes" text="30,00 €" :size="17" :label="a.label" />
-                <span v-else-if="a.key === 'stage'" class="inline-flex items-center rounded-full p-[3px]" :class="STAGE_TONE_CLASS[STAGE_TONE.checkout]"><CalendarStageIcon stage="checkout" /></span>
-                <CalendarAlertChip v-else-if="a.key === 'bono'" kind="bono" text="5/10" :size="17" :label="a.label" />
-                <CalendarAlertChip v-else kind="redFlag" :size="17" :label="a.label" />
-              </span>
-              <button type="button" role="switch" :aria-checked="view.marks[a.key]" :aria-label="a.label" class="flex h-11 w-[52px] shrink-0 items-center justify-end" :data-cy="`agenda-mark-${a.key}`" @click="toggleMark(a.key)">
-                <span class="relative inline-flex h-[26px] w-11 items-center rounded-full transition-colors" :class="view.marks[a.key] ? 'bg-brand' : 'bg-toggle-off'" aria-hidden="true"><span class="inline-block h-5 w-5 transform rounded-full bg-white transition-transform" :class="view.marks[a.key] ? 'translate-x-[21px]' : 'translate-x-[3px]'" /></span>
-              </button>
-            </li>
-          </ul>
-
-          <!-- The optional ones: in order, each on or off -->
-          <div class="flex items-center px-4 pb-1.5 pt-5">
-            <span class="flex-1 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ optionalTitle }}</span>
-            <span class="w-14 text-center text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ markHeader }}</span>
-            <span class="w-[52px]" aria-hidden="true" />
-          </div>
-          <ul data-cy="agenda-avisos-optional">
-            <li v-for="(k, i) in view.avisoOrder" :key="k" class="flex min-h-12 items-center gap-1 border-b border-line-row pl-1.5 pr-4" :data-cy="`agenda-aviso-row-${k}`">
-              <span class="flex shrink-0 flex-col">
-                <button type="button" class="flex h-6 w-11 items-end justify-center text-ink-muted disabled:opacity-25" :disabled="i === 0" :aria-label="t(`Move “${avisoLabel[k]}” up`, `Subir «${avisoLabel[k]}»`)" :data-cy="`agenda-aviso-up-${k}`" @click="moveAviso(k, -1)"><AppChevron dir="up" :size="14" /></button>
-                <button type="button" class="flex h-6 w-11 items-start justify-center text-ink-muted disabled:opacity-25" :disabled="i === view.avisoOrder.length - 1" :aria-label="t(`Move “${avisoLabel[k]}” down`, `Bajar «${avisoLabel[k]}»`)" :data-cy="`agenda-aviso-down-${k}`" @click="moveAviso(k, 1)"><AppChevron dir="down" :size="14" /></button>
-              </span>
-              <span class="min-w-0 flex-1 truncate text-[14.5px]" :class="view.avisos[k] ? 'text-ink-900' : 'text-ink-muted'">{{ avisoLabel[k] }}</span>
-              <span class="flex w-14 justify-center transition-opacity" :class="view.avisos[k] ? '' : 'opacity-40'" aria-hidden="true">
-                <span v-if="compact" class="h-1 w-5 rounded-sm" :class="k === 'forms' ? 'bg-warning-text' : k === 'noNext' ? 'bg-ink-500' : k === 'birthday' ? 'bg-info-accent' : 'bg-warning-accent'" />
-                <CalendarAlertChip v-else-if="k === 'forms'" kind="forms" text="2" :size="17" :label="avisoLabel[k]" />
-                <CalendarAlertChip v-else-if="k === 'noNext'" kind="noNext" :size="17" :label="avisoLabel[k]" />
-                <CalendarAlertChip v-else-if="k === 'birthday'" kind="birthday" :size="17" :label="avisoLabel[k]" />
-                <CalendarAlertChip v-else kind="bonoEnding" text="1/10" :size="17" :label="avisoLabel[k]" />
-              </span>
-              <button type="button" role="switch" :aria-checked="view.avisos[k]" :aria-label="avisoLabel[k]" class="flex h-11 w-[52px] shrink-0 items-center justify-end" :data-cy="`agenda-aviso-${k}`" @click="toggleAviso(k)">
-                <span class="relative inline-flex h-[26px] w-11 items-center rounded-full transition-colors" :class="view.avisos[k] ? 'bg-brand' : 'bg-toggle-off'" aria-hidden="true"><span class="inline-block h-5 w-5 transform rounded-full bg-white transition-transform" :class="view.avisos[k] ? 'translate-x-[21px]' : 'translate-x-[3px]'" /></span>
+          <!-- What a visit shows: one list, each flag with its icon and switch. -->
+          <p class="px-4 pb-1.5 pt-5 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('What a visit shows', 'Qué se ve en la cita') }}</p>
+          <ul data-cy="agenda-avisos">
+            <li v-for="a in avisos" :key="a.key">
+              <button type="button" role="switch" :aria-checked="a.on" :class="row" :data-cy="`agenda-aviso-${a.key}`" @click="toggleAviso(a.key)">
+                <span class="flex w-6 shrink-0 justify-center text-ink-700"><CalendarFlagIcon :kind="a.icon" :size="18" /></span>
+                <span class="flex-1">{{ a.label }}</span>
+                <AppToggleKnob :on="a.on" />
               </button>
             </li>
           </ul>
@@ -326,14 +229,6 @@ const row = 'flex min-h-12 w-full items-center gap-2.5 border-b border-line-row 
             <span class="flex-1">{{ t('Working week only', 'Semana laboral (lun–vie)') }}</span>
             <AppToggleKnob :on="workWeek" />
           </button>
-          <button type="button" role="switch" :aria-checked="hideNoShows" :class="row" data-cy="agenda-settings-hide-noshows" @click="emit('update:hideNoShows', !hideNoShows)">
-            <span class="flex-1">{{ t('Hide no-shows', 'Ocultar no presentadas') }}</span>
-            <AppToggleKnob :on="hideNoShows" />
-          </button>
-          <button type="button" role="switch" :aria-checked="view.nowLine" :class="row" data-cy="agenda-settings-nowline" @click="set({ nowLine: !view.nowLine })">
-            <span class="flex-1">{{ t('Current time line', 'Línea de la hora actual') }}</span>
-            <AppToggleKnob :on="view.nowLine" />
-          </button>
           <button type="button" role="switch" :aria-checked="view.practitionerBadge" :class="row" data-cy="agenda-settings-practitioner-badge" @click="set({ practitionerBadge: !view.practitionerBadge })">
             <span class="flex-1">{{ t('Practitioner initial on the visit', 'Inicial del profesional en la cita') }}</span>
             <AppToggleKnob :on="view.practitionerBadge" />
@@ -349,14 +244,6 @@ const row = 'flex min-h-12 w-full items-center gap-2.5 border-b border-line-row 
             </span>
             <AppToggleKnob :on="roomColumns" />
           </button>
-          <button type="button" role="switch" :aria-checked="privacy" :class="row" data-cy="agenda-privacy" @click="togglePrivacy">
-            <span class="flex-1">{{ t('Privacy mode: names as initials', 'Modo privacidad: nombres como iniciales') }}</span>
-            <AppToggleKnob :on="privacy" />
-          </button>
-          <button type="button" :class="row" class="border-b-0" data-cy="agenda-settings-counters" @click="page = 'counters'">
-            <span class="flex-1">{{ t("The day's counters", 'Contadores del día') }}</span>
-            <span class="text-[13px] text-ink-muted">{{ countersOn }} ›</span>
-          </button>
 
           <button v-if="canSteps || canCash" type="button" class="mx-3 mt-3.5 flex min-h-14 w-[calc(100%-1.5rem)] items-center gap-3 rounded-card bg-surface-subtle px-3.5 py-2.5 text-left" data-cy="agenda-settings-clinic" @click="page = 'clinic'">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-ink-muted" aria-hidden="true"><path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6" /></svg>
@@ -365,15 +252,6 @@ const row = 'flex min-h-12 w-full items-center gap-2.5 border-b border-line-row 
               <span class="block text-[12.5px] text-ink-muted">{{ t('Marking arrivals, closing the cash · for everyone', 'Marcar la llegada, cierre de caja · para todos') }}</span>
             </span>
             <AppChevron :size="14" class="shrink-0 text-ink-muted" />
-          </button>
-        </template>
-
-        <!-- ===== Contadores del día ===== -->
-        <template v-else-if="page === 'counters'">
-          <p class="px-4 pb-2 pt-4 text-[12.5px] leading-snug text-ink-muted">{{ t('Each one filters the day: the rest dims.', 'Cada uno filtra el día: lo demás se atenúa.') }}</p>
-          <button v-for="c in counters" :key="c.key" type="button" role="switch" :aria-checked="!view.hiddenCounts.includes(c.key)" :class="row" :data-cy="`agenda-settings-counter-${c.key}`" @click="toggleCounter(c.key)">
-            <span class="flex-1">{{ c.label }}</span>
-            <AppToggleKnob :on="!view.hiddenCounts.includes(c.key)" />
           </button>
         </template>
 

@@ -256,6 +256,7 @@ const boxStyle = computed(() => {
     case 'resched':
       return dashedLook.value ? {} : liveStyle()
     case 'noshow':
+      return { '--appt-type': typeColor.value }
     case 'cancelled':
       return {}
     default:
@@ -278,7 +279,7 @@ const boxClass = computed(() => {
     case 'resched':
       return dashedLook.value ? 'bg-warning-bg border-[1.5px] border-dashed border-warning-accent' : ''
     case 'noshow':
-      return 'appt-block-struck border border-line-control'
+      return 'appt-block-noshow'
     case 'cancelled':
       return 'bg-surface-subtle border border-dashed border-line-control opacity-60'
     default:
@@ -296,10 +297,13 @@ const flagOrder = computed<readonly CalendarAviso[]>(() => props.view.flagOrder 
 const nameFlags = computed(() => (week.value ? [] : flagOrder.value.filter(flagFits)))
 // Week view's bottom strip, after the money.
 const weekStripFlags = computed(() => flagOrder.value.filter(flagFits))
-// Struck through: did not happen (no-show, cancelled), or processed -- closed
-// with its charge recorded -- the way PracticeHub strikes a processed visit.
-// What is left unstruck on a past day is what still needs someone.
-const struck = computed(() => props.view.stage === 'noshow' || props.view.stage === 'cancelled' || !!props.view.processed)
+// Struck through: cancelled, or processed -- closed with its charge recorded --
+// the way PracticeHub strikes a processed visit. What is left unstruck on a
+// past day is what still needs someone. A no-show is not struck: it keeps its
+// type's colour, faded, and a warning sign (.appt-block-noshow, the pill), so
+// it reads as a visit of that type that did not happen rather than as one
+// more grey block (canvas "Cita no presentada", option B, 6 Dec 2026).
+const struck = computed(() => props.view.stage === 'cancelled' || !!props.view.processed)
 // A 1px line, a step lighter than the name: it says "done" without crossing
 // the name out so hard that a struck day stops being readable (clinic
 // feedback, Dec 2026: the 1.5px ink line read as heavy).
@@ -311,7 +315,13 @@ const strikeClass = 'line-through decoration-ink-500 decoration-1'
 // An underline under the name was tried (28 Nov) and dropped: it read as a
 // text underline rather than as the practitioner. The gear can switch the
 // initial off (calendarView.practitionerBadge).
-const struckOrDone = computed(() => props.view.stage === 'completed' || struck.value)
+const struckOrDone = computed(() => props.view.stage === 'completed' || props.view.stage === 'noshow' || struck.value)
+// The name's colour: muted for a finished visit, a step lighter than ink for a
+// no-show (its faded fill would make full ink shout), ink otherwise.
+const nameTone = computed(() => (props.view.stage === 'completed' ? 'text-ink-muted' : props.view.stage === 'noshow' ? 'text-ink-500' : 'text-ink-900'))
+// The stage pill's colour. A no-show's is the warning amber, not the grey the
+// stage carries elsewhere: on the block the sign is what says it did not happen.
+const pillToneClass = computed(() => (props.view.stage === 'noshow' ? 'text-warning-accent' : STAGE_TONE_CLASS[STAGE_TONE[props.view.stage]]))
 
 // What follows the time on the meta line. The time is its own span and never
 // shrinks: in a narrow week column the whole line used to truncate as one,
@@ -420,7 +430,7 @@ const ariaLabel = computed(() =>
         />
         <span
           class="min-w-0 shrink font-normal leading-[1.2]"
-          :class="[week ? 'text-[12px]' : 'text-[12.5px]', view.stage === 'completed' ? 'text-ink-muted' : 'text-ink-900', struck ? strikeClass : '', privacy ? 'select-none blur-sm' : '']"
+          :class="[week ? 'text-[12px]' : 'text-[12.5px]', nameTone, struck ? strikeClass : '', privacy ? 'select-none blur-sm' : '']"
           data-cy="appt-block-name"
         >
           <span v-if="fitFirst" class="fit-name"><span class="fit-first">{{ fitFirst }}</span> <span v-if="fitLast" class="fit-last">{{ fitLast }}</span></span>
@@ -462,7 +472,7 @@ const ariaLabel = computed(() =>
         :class="[
           ladder.tight ? 'leading-[1.15]' : 'leading-[1.2]',
           ladder.narrow ? (ladder.badge === 'edge-top' || width < 26 ? 'w-full text-center text-[9.5px] tracking-[-0.03em]' : 'text-[10.5px] tracking-[-0.01em]') : week ? 'text-[12px]' : 'text-[13px]',
-          view.stage === 'completed' ? 'text-ink-muted' : 'text-ink-900',
+          nameTone,
           struck ? strikeClass : '',
           privacy ? 'select-none blur-sm' : '',
         ]"
@@ -486,7 +496,7 @@ const ariaLabel = computed(() =>
       <span
         v-else-if="ladder.pill !== 'none'"
         class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full font-normal leading-none"
-        :class="[STAGE_TONE_CLASS[STAGE_TONE[view.stage]], week ? 'text-[11px]' : 'text-[11px]', ladder.pill === 'label' ? 'px-[7px] py-[3px]' : 'p-[2px]']"
+        :class="[pillToneClass, week ? 'text-[11px]' : 'text-[11px]', ladder.pill === 'label' ? 'px-[7px] py-[3px]' : 'p-[2px]']"
         :title="pillText"
         data-cy="appt-block-stage"
       >
@@ -504,7 +514,7 @@ const ariaLabel = computed(() =>
     <span
       v-if="ladder.nameLines"
       class="min-w-0 self-start truncate text-[12px] font-normal"
-      :class="[ladder.tight ? 'leading-[1.15]' : 'leading-[1.2]', view.stage === 'completed' ? 'text-ink-muted' : 'text-ink-900', struck ? strikeClass : '', privacy ? 'select-none blur-sm' : '', 'text-clip', ladder.narrow ? 'font-normal tracking-[-0.01em]' : '']"
+      :class="[ladder.tight ? 'leading-[1.15]' : 'leading-[1.2]', nameTone, struck ? strikeClass : '', privacy ? 'select-none blur-sm' : '', 'text-clip', ladder.narrow ? 'font-normal tracking-[-0.01em]' : '']"
       data-cy="appt-block-surname"
     >{{ ' ' + ladder.nameLines[1] }}</span>
 
@@ -623,10 +633,13 @@ const ariaLabel = computed(() =>
   color: rgb(var(--color-ink-700));
 }
 
-/* A no-show keeps its slot visible but reads as "did not happen": stripes in
-   two surface tokens, so it stays neutral in both themes -- red is reserved
-   for money. */
-.appt-block-struck {
-  background: repeating-linear-gradient(135deg, rgb(var(--color-chip-bg)) 0 6px, rgb(var(--color-surface)) 6px 12px);
+/* A no-show keeps its slot and its type's colour, faded into the surface, so
+   the day still says what kind of visit it was; the amber warning sign in its
+   pill says it did not happen. PracticeHub fades the block too, but in red,
+   and red here is money only. Mixed into the surface rather than the chip
+   grey that .appt-block-done uses, so it sits lighter than a finished visit. */
+.appt-block-noshow {
+  background: color-mix(in srgb, var(--appt-type) 13%, rgb(var(--color-surface)));
+  border: 1px solid color-mix(in srgb, var(--appt-type) 38%, rgb(var(--color-surface)));
 }
 </style>

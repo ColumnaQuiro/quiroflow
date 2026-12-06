@@ -8,7 +8,7 @@ import type { FlagIconKind } from './FlagIcon.vue'
 // beside the grid; nobody reads a legend all day, so it no longer costs the
 // grid that width.
 
-export type DisplayKey = 'privacyMode' | 'showCancelled' | 'hideNoShows' | 'hideRescheduled' | 'hideDeleted' | 'openHoursOnly'
+export type DisplayKey = 'privacyMode' | 'showCancelled' | 'hideNoShows' | 'hideRescheduled' | 'hideDeleted'
 
 defineProps<{
   settings: Record<DisplayKey, boolean>

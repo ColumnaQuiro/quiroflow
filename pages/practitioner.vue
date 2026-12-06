@@ -320,6 +320,7 @@ const canAct = computed(() => !restricted('calendar_read_only'))
 
 function selectAppointment(appointment: AppointmentRow) {
   selectedAppointment.value = appointment
+  openedCompleted.value = appointment.status === 'completed'
   listOpen.value = false
   // The chart beside the list is the patient's record, as much as their own
   // page is.
@@ -338,6 +339,12 @@ function openUnsigned(v: { id: string; starts_at: string }) {
   anchorDate.value = new Date(v.starts_at)
 }
 const unsignedRef = ref<{ reload: () => Promise<void> } | null>(null)
+// A note written on a visit that was already completed is its signing (there
+// is no button to press on it): the count in the header follows.
+function onCharted() {
+  void refreshDay()
+  if (openedCompleted.value) void unsignedRef.value?.reload()
+}
 
 // "Terminar visita" (or "Firmar y completar" without billing): the note is
 // signed and the visit completed (PractitionerMyDayPatientView.finish), and
@@ -357,6 +364,14 @@ const finishLabel = computed(() => {
   return can('billing_access') ? t('Finish visit', 'Terminar visita') : t('Sign & complete', 'Firmar y completar')
 })
 const finishing = ref<{ appointment: AppointmentRow; signedAt: string } | null>(null)
+// A visit already completed when it was opened (signed earlier, or charged at
+// the desk) is not finished again: pressing "Terminar visita" on it completed
+// it a second time and brought the checkout back as if it were new. It says
+// it is done, and "Ver la cita" opens its window with nothing signed. The note
+// stays editable exactly as before (it saves itself). Read when it is opened,
+// not live: one completed by its own "Terminar visita" whose note then failed
+// to save keeps the button, to sign again.
+const openedCompleted = ref(false)
 async function closeFinishedVisit(completed: boolean) {
   const a = selectedAppointment.value
   if (!a) return
@@ -507,7 +522,21 @@ onMounted(() => warmChunks(() => [
         >
           <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="8" cy="5.5" r="2.75" /><path d="M2.75 14c.6-2.6 2.7-4.25 5.25-4.25s4.65 1.65 5.25 4.25" stroke-linecap="round" /></svg>
         </NuxtLink>
+        <template v-if="selectedAppointment && openedCompleted && selectedAppointment.status === 'completed'">
+          <span class="inline-flex items-center gap-1.5 px-1 text-[13px] text-ink-muted" data-cy="myday-visit-completed">
+            <svg class="h-4 w-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            {{ t('Visit completed', 'Visita completada') }}
+          </span>
+          <button
+            type="button"
+            class="inline-flex h-10 items-center rounded-[10px] border border-line-control bg-surface px-4 text-[14px] text-ink-700 hover:bg-surface-subtle disabled:opacity-60 touch:h-11"
+            :disabled="openingPanelId === selectedAppointment.id"
+            data-cy="myday-view-appointment"
+            @click="openEditModal(selectedAppointment)"
+          >{{ openingPanelId === selectedAppointment.id ? t('Opening…', 'Abriendo…') : t('View the appointment', 'Ver la cita') }}</button>
+        </template>
         <button
+          v-else
           type="button"
           class="inline-flex h-10 items-center rounded-[10px] bg-brand px-[18px] text-[14px] text-brand-on hover:bg-brand-hover disabled:opacity-60 touch:h-11"
           :disabled="patientViewRef?.signing"
@@ -612,7 +641,7 @@ onMounted(() => warmChunks(() => [
           :appointment-note="selectedAppointment.note"
           :patient-name="privacyMode ? '' : patientName(selectedAppointment)"
           :pinned-patient="!isLg"
-          @charted="refreshDay"
+          @charted="onCharted"
           @done="closeFinishedVisit"
         />
       </main>

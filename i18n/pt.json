@@ -12655,6 +12655,8 @@
   "Open the patient's record": "Ver a ficha do paciente",
   "not completed": "por preencher",
   "Exercises assigned": "Exercícios atribuídos",
-  "Posture assessment": "Avaliação postural"
+  "Posture assessment": "Avaliação postural",
+  "Nothing chosen: the plan is left as it is.": "Nada escolhido: o plano fica como está.",
+  "View the appointment": "Ver a marcação"
  }
 }

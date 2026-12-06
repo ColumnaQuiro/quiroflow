@@ -3,6 +3,7 @@ import { salidaLeadsWith, type AppointmentStage } from '../../utils/appointmentS
 import { formatEur, formatTime } from '../../utils/billing'
 import { carePlanCadenceLabel, carePlanGapDays, type PlanCadence } from '../../utils/carePlanCadence'
 import { nextVisitInLabel } from '../../utils/planRenewal'
+import { carePlanTemplateSummary } from '../../utils/carePlanTemplates'
 import type { PlanNextChoice } from '../../composables/usePlanRenewal'
 import { markerForVisit, visitMarkerLabel, type CarePlanVisitMarker } from '../../utils/carePlanVisitMarkers'
 import { findFreeSlots, firstClash, type Busy } from '../../utils/freeSlots'
@@ -58,8 +59,11 @@ export interface CheckoutPanelProps {
 // certificate of attendance, more actions, close) and the footer's left the
 // ones that end it another way (no-show, move, cancel, delete). When the care
 // plan ends with this visit, "Próxima cita" asks what comes next --
-// maintenance, the plan again, or discharge (usePlanRenewal, as the staff
-// app's review card) -- and the times it offers follow that cadence.
+// maintenance, a new plan from the clinic's templates, or discharge
+// (usePlanRenewal, as the staff app's review card) -- and the times it offers
+// follow that cadence. Maintenance is chosen to start with only after Mi Día's
+// "Terminar visita" (`signedNoteAt`); anywhere else nothing is, so the button
+// leaves the plan alone unless someone picks.
 //
 // Every visit opens here, and the desk works in this window: cancelling the
 // visit (CancelStep: the fee and the waitlist questions) replaces it, with a
@@ -353,11 +357,16 @@ async function readPlanPosition() {
 
 // ---- What comes after the plan --------------------------------------------
 // The plan ends with this visit (its last numbered one, no phase queued
-// after it): "Qué sigue" -- the clinic's maintenance, the same plan again, or
+// after it): "Qué sigue" -- the clinic's maintenance, a new plan (one of the
+// clinic's templates; the same plan again for a clinic with none), or
 // discharge -- done by the one button, as the staff app's review card does it
-// (usePlanRenewal). Maintenance is chosen to start with, as the approved
-// design draws it; the times below follow the chosen cadence, and discharge
-// books none.
+// (usePlanRenewal). Maintenance is chosen to start with only when the window
+// opens from Mi Día's "Terminar visita" (owner, 6 Dec 2026): the practitioner
+// has just finished the visit and maintenance is the usual answer. Opened
+// from the calendar nothing is chosen, so "Procesar" never starts a plan the
+// desk did not pick. Picking the chosen one again unpicks it. The times below
+// follow the chosen cadence (the plan's own while nothing is chosen), and
+// discharge books none.
 const planEditable = computed(() => !props.readOnly && can('patients_edit'))
 const renewal = usePlanRenewal({
   patientId: () => a.value.patient_id,
@@ -379,6 +388,7 @@ async function readPlanEnding(p: Plan) {
   // The review card reads the latest plan by its start; this window by when
   // it was made. Only when both mean the same plan.
   planEndsHere.value = renewal.plan.value?.id === p.id
+  if (planEndsHere.value && props.signedNoteAt && !props.readOnly) renewal.chooseNext('maintenance')
 }
 const planChoiceShown = computed(() => planEndsHere.value && renewal.loaded.value && !!renewal.plan.value && planEditable.value)
 const planChoice = computed<PlanNextChoice | null>(() => (planChoiceShown.value ? renewal.nextChoice.value : null))
@@ -390,6 +400,11 @@ const PLAN_CHOICES = computed<{ key: PlanNextChoice; label: string }[]>(() => [
 ])
 function choosePlan(c: PlanNextChoice) {
   if (props.readOnly || planApplied.value) return
+  if (renewal.nextChoice.value === c) {
+    renewal.chooseNext(null)
+    planEditing.value = false
+    return
+  }
   renewal.chooseNext(c)
   if (c === 'discharge') {
     picked.value = null
@@ -398,8 +413,12 @@ function choosePlan(c: PlanNextChoice) {
 }
 /** "Mantenimiento · en 4 semanas": the plan chosen and how far off its first visit is. */
 const planNextLabel = computed(() => `${renewal.name.value.trim() || renewal.maintenanceName.value} · ${nextVisitInLabel(renewal.shape.value, t)}`)
+/** A plan is chosen to follow this one (not discharge): its summary, editor and cadence take over. */
+const planFollows = computed(() => !!planChoice.value && !discharging.value)
+/** "Nuevo plan" with templates to choose from: the picker under the choices. */
+const templatePicker = computed(() => planChoice.value === 'new_plan' && renewal.templates.value.length > 0)
 /** Days from this visit to the proposed next one: the chosen plan's, else this plan's, else a week. */
-const gapDays = computed(() => (planChoiceShown.value && !discharging.value ? carePlanGapDays(renewal.shape.value) : plan.value ? carePlanGapDays(plan.value) : 7))
+const gapDays = computed(() => (planFollows.value ? carePlanGapDays(renewal.shape.value) : plan.value ? carePlanGapDays(plan.value) : 7))
 // Proposed again when the cadence changes -- not for the first read, which
 // proposes its own.
 let proposedGap: number | null = null
@@ -1173,28 +1192,41 @@ watch(billingOpen, (open) => {
                 <span class="min-w-0 truncate">{{ c.label }}</span>
               </button>
             </div>
+            <p v-if="!planChoice" class="text-[12px] text-ink-muted" data-cy="checkout-plan-none">{{ t('Nothing chosen: the plan is left as it is.', 'Sin elegir: el plan se queda como está.') }}</p>
+            <label v-if="templatePicker" class="grid grid-cols-[44px_minmax(0,1fr)] items-center gap-2 text-[12px] text-ink-muted">
+              {{ t('Plan', 'Plan') }}
+              <select
+                :value="renewal.templateId.value"
+                :disabled="readOnly || planApplied || busy"
+                class="h-8 w-full rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] text-ink-900 touch:h-11"
+                data-cy="checkout-plan-template"
+                @change="renewal.chooseTemplate(($event.target as HTMLSelectElement).value)"
+              >
+                <option v-for="tpl in renewal.templates.value" :key="tpl.id" :value="tpl.id">{{ tpl.name }} · {{ carePlanTemplateSummary(tpl, t) }}</option>
+              </select>
+            </label>
             <p v-if="discharging" class="text-[12.5px] text-ink-muted" data-cy="checkout-plan-discharge">{{ renewal.describeDischarge.value }}</p>
-            <label v-if="renewal.offerMembership.value && renewal.membership.value" class="flex items-start gap-2 text-[12.5px] text-ink-700">
+            <label v-if="planChoice && renewal.offerMembership.value && renewal.membership.value" class="flex items-start gap-2 text-[12.5px] text-ink-700">
               <input v-model="renewal.withMembership.value" type="checkbox" class="mt-0.5 h-4 w-4 accent-brand" :disabled="planApplied" data-cy="checkout-plan-membership" />
               <span>
                 {{ t(`Paid by ${renewal.membership.value.name}`, `Con ${renewal.membership.value.name}`) }} · {{ formatEur(renewal.membership.value.price_cents) }}{{ renewal.membershipPeriod.value }}
                 <span class="block text-[12px] text-ink-muted">{{ renewal.activeMembershipId.value ? t('They already have it: the plan is paid by it.', 'Ya la tiene: el plan se paga con ella.') : t("The clinic's membership. Collected as usual, in Money.", 'La membresía de la clínica. Se cobra como siempre, en Dinero.') }}</span>
               </span>
             </label>
-            <label v-if="renewal.offerHabits.value && renewal.newHabits.value.length" class="flex items-center gap-2 text-[12.5px] text-ink-700">
+            <label v-if="planChoice && renewal.offerHabits.value && renewal.newHabits.value.length" class="flex items-center gap-2 text-[12.5px] text-ink-700">
               <input v-model="renewal.withHabits.value" type="checkbox" class="h-4 w-4 accent-brand" :disabled="planApplied" data-cy="checkout-plan-habits" />
               {{ t('Send the habits pack', 'Enviar el paquete de hábitos') }} · {{ t(`${renewal.newHabits.value.length} ${renewal.newHabits.value.length === 1 ? 'reading' : 'readings'}`, `${renewal.newHabits.value.length} ${renewal.newHabits.value.length === 1 ? 'lectura' : 'lecturas'}`) }}
             </label>
           </div>
 
           <!-- The plan chosen and when its first visit falls; "cambiar" opens its type, name and cadence. -->
-          <div v-if="planChoiceShown && !discharging && !booked" class="flex items-center gap-2 text-[12.5px]" data-cy="checkout-plan-summary">
+          <div v-if="planFollows && !booked" class="flex items-center gap-2 text-[12.5px]" data-cy="checkout-plan-summary">
             <span class="min-w-0 truncate text-ink-700">{{ planNextLabel }}</span>
             <button v-if="!readOnly && !planApplied" type="button" class="shrink-0 rounded-ctlSm px-1 text-[12px] text-brand-text hover:bg-brand-tint" :aria-expanded="planEditing" data-cy="checkout-plan-change" @click="planEditing = !planEditing">
               {{ planEditing ? t('Done', 'Listo') : t('change', 'cambiar') }}
             </button>
           </div>
-          <div v-if="planChoiceShown && !discharging && planEditing && !booked" class="flex flex-col gap-2.5 rounded-ctl border border-line p-2.5" data-cy="checkout-plan-editor">
+          <div v-if="planFollows && planEditing && !booked" class="flex flex-col gap-2.5 rounded-ctl border border-line p-2.5" data-cy="checkout-plan-editor">
             <label class="grid grid-cols-[44px_minmax(0,1fr)] items-center gap-2 text-[12px] text-ink-muted">
               {{ t('Name', 'Nombre') }}
               <input v-model="renewal.name.value" class="h-8 w-full rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] text-ink-900 touch:h-11" data-cy="checkout-plan-name" />
@@ -1202,7 +1234,7 @@ watch(billingOpen, (open) => {
             <AppointmentsPlanShapeFields v-model="renewal.shape.value" cy-prefix="checkout-plan" />
           </div>
 
-          <label v-if="!readOnly && !booked && nextTypes.length && !discharging && (!planChoiceShown || planEditing)" class="grid grid-cols-[44px_minmax(0,1fr)] items-center gap-2 text-[12px] text-ink-muted">
+          <label v-if="!readOnly && !booked && nextTypes.length && !discharging && (!planFollows || planEditing)" class="grid grid-cols-[44px_minmax(0,1fr)] items-center gap-2 text-[12px] text-ink-muted">
             {{ t('Type', 'Tipo') }}
             <select :value="nextTypeId" class="h-8 w-full rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] text-ink-900 touch:h-11" data-cy="checkout-next-type" @change="chooseNextType(($event.target as HTMLSelectElement).value)">
               <option value="">{{ t('No type', 'Sin tipo') }}</option>

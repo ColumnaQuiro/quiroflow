@@ -12655,6 +12655,8 @@
   "Open the patient's record": "Patientenakte öffnen",
   "not completed": "nicht ausgefüllt",
   "Exercises assigned": "Übungen zugewiesen",
-  "Posture assessment": "Haltungsanalyse"
+  "Posture assessment": "Haltungsanalyse",
+  "Nothing chosen: the plan is left as it is.": "Nichts gewählt: Der Plan bleibt, wie er ist.",
+  "View the appointment": "Termin ansehen"
  }
 }

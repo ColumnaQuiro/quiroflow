@@ -8,6 +8,7 @@ import { openMyDayVisit } from '../../support/myday'
 // while nothing is listed. Reopening the visit loads the note already
 // written for it rather than starting a second one. "Finish visit" signs,
 // completes and opens the appointment window; closing it goes back to the day.
+// A visit already completed offers "View the appointment" instead.
 
 const PREVIOUS_NOTE = 'Subjective: Pain 6/10, worse sitting.\n\nObjective: Restricted L5.\n\nAction: Adjusted L5.\n\nPlan: Weekly plan, reassess at visit 6.'
 
@@ -82,6 +83,18 @@ describe('My Day visit notes', () => {
             .find('[data-cy=worklist-listing]')
             .should('have.text', 'C5 R · L5 L/R · Sacrum R')
           cy.task('db:appointmentById', { appointmentId: today.id }).its('status').should('eq', 'completed')
+
+          // Reopened once completed, it is not finished a second time: it says
+          // it is done, the note is still there to edit, and "View the
+          // appointment" opens it with nothing signed (the suite pins the side
+          // panel, so it is the panel here).
+          cy.contains('[data-cy=myday-before-list] [data-cy=myday-row]', 'Iris Molina').find('[data-cy=myday-row-open]').click()
+          cy.get('[data-cy=myday-visit-completed]').should('contain', 'Visit completed')
+          cy.get('[data-cy=myday-sign]').should('not.exist')
+          cy.get('[data-cy=soap-plan]').should('have.value', 'Weekly plan, reassess at visit 6.').and('not.be.disabled')
+          cy.get('[data-cy=myday-view-appointment]').should('contain', 'View the appointment').click()
+          cy.get('[data-cy=appt-sheet]', { timeout: 20000 }).should('contain', 'Iris Molina')
+          cy.get('[data-cy=checkout-dialog]').should('not.exist')
         })
       })
     })

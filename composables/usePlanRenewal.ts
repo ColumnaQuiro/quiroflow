@@ -1,6 +1,6 @@
 import { dischargeRecallDate, MAINTENANCE_COLUMNS, maintenanceConfig, maintenancePreset, previousCadence, renewalDue, type MaintenanceConfig, type MaintenanceRow, type PlanShape, type RenewalKind } from '../utils/planRenewal'
 import { readInstallmentOptions } from '../utils/bonoInstallments'
-import { CARE_PLAN_TEMPLATE_COLUMNS, readCarePlanTemplate } from '../utils/carePlanTemplates'
+import { CARE_PLAN_TEMPLATE_COLUMNS, readCarePlanTemplate, sortCarePlanTemplates, type CarePlanTemplate } from '../utils/carePlanTemplates'
 
 // What comes after a care plan, read and done in one place: the review card
 // on the staff app's visit (AppointmentsPlanRenewal) and "Qué sigue" in the
@@ -9,8 +9,10 @@ import { CARE_PLAN_TEMPLATE_COLUMNS, readCarePlanTemplate } from '../utils/careP
 //
 //   - "Keep coming" is prefilled with the clinic's maintenance (Settings >
 //     Care plans): its cadence and its length, no end by default. "volver a
-//     eso" puts back the cadence the patient had -- what the window offers as
-//     "Nuevo plan".
+//     eso" puts back the cadence the patient had.
+//   - The window's "Nuevo plan" is one of the clinic's other templates
+//     (`templates`, `templateId`): its name, cadence, length, phases and
+//     re-exams. A clinic with none gets the plan just ending again.
 //   - A new plan starts the day after the current plan's last booked visit
 //     (or today).
 //   - The clinic's membership, when it has one, can pay the plan: the patient
@@ -27,7 +29,7 @@ import { CARE_PLAN_TEMPLATE_COLUMNS, readCarePlanTemplate } from '../utils/careP
 export interface PlanRenewalPlan { id: string; name: string; frequency_value: number; frequency_unit: string; visits_per_period: number | null; total_visits: number | null; started_at: string; next_phases?: unknown }
 export interface PlanRenewalMembership { id: string; name: string; price_cents: number; billing_interval: string | null; billing_interval_count: number | null }
 
-/** What the visit's window offers when the plan ends: the clinic's maintenance, the same plan again, or discharge. */
+/** What the visit's window offers when the plan ends: the clinic's maintenance, a new plan (one of its templates, else the same plan again), or discharge. */
 export type PlanNextChoice = 'maintenance' | 'new_plan' | 'discharge'
 
 export function usePlanRenewal(o: {
@@ -52,6 +54,9 @@ export function usePlanRenewal(o: {
   const membership = ref<PlanRenewalMembership | null>(null)
   const activeMembershipId = ref<string | null>(null)
   const habitArticles = ref<{ id: string; title: string; video_url: string | null; had: boolean }[]>([])
+  /** The clinic's templates other than the maintenance, in its order: what "Nuevo plan" chooses from. */
+  const templates = ref<CarePlanTemplate[]>([])
+  const templateId = ref('')
   const kind = ref<RenewalKind>('continue')
   const shape = ref<PlanShape>(maintenancePreset(config.value))
   const name = ref('')
@@ -96,16 +101,24 @@ export function usePlanRenewal(o: {
         return
       }
       const ids = list.map((a) => a.id)
-      const [{ data: scores }, { data: account }, { data: tpl }] = await Promise.all([
+      const [{ data: scores }, { data: account }, { data: tpls }] = await Promise.all([
         ids.length ? supabase.from('visit_pain_scores').select('appointment_id, practitioner_score, patient_score').in('appointment_id', ids) : Promise.resolve({ data: [] }),
         supabase.from('accounts').select(MAINTENANCE_COLUMNS).eq('id', o.accountId()).maybeSingle(),
-        // The clinic's maintenance template (Settings > Care plans), if it has one.
-        supabase.from('care_plan_templates').select(CARE_PLAN_TEMPLATE_COLUMNS).eq('account_id', o.accountId()).eq('is_maintenance', true).maybeSingle(),
+        // The clinic's templates (Settings > Care plans): its maintenance, if
+        // it has one, and the rest for "Nuevo plan".
+        supabase.from('care_plan_templates').select(CARE_PLAN_TEMPLATE_COLUMNS).eq('account_id', o.accountId()),
       ])
+      const allTemplates = ((tpls as Record<string, unknown>[] | null) ?? []).map(readCarePlanTemplate)
+      const tpl = allTemplates.find((x) => x.is_maintenance) ?? null
       const byAppt = new Map(((scores as { appointment_id: string; practitioner_score: number | null; patient_score: number | null }[] | null) ?? []).map((s) => [s.appointment_id, s.practitioner_score ?? s.patient_score]))
       const scored = list.map((a) => byAppt.get(a.id)).filter((v): v is number => v !== null && v !== undefined)
       pain.value = { first: scored[0] ?? null, latest: scored[scored.length - 1] ?? null }
-      config.value = maintenanceConfig(account as MaintenanceRow | null, tpl ? readCarePlanTemplate(tpl as Record<string, unknown>) : null)
+      config.value = maintenanceConfig(account as MaintenanceRow | null, tpl)
+      templates.value = sortCarePlanTemplates(allTemplates.filter((x) => !x.is_maintenance))
+      // The template the ending plan was started from, when its name says so;
+      // else the clinic's first.
+      const ending = plan.value.name.trim().toLowerCase()
+      templateId.value = (templates.value.find((x) => x.name.trim().toLowerCase() === ending) ?? templates.value[0])?.id ?? ''
       const habitIds = config.value.habitsArticleIds
       const canSell = o.canSellBono()
       const [pk, mem, active, arts, sentBefore] = await Promise.all([
@@ -126,7 +139,9 @@ export function usePlanRenewal(o: {
       after.setDate(after.getDate() + 1)
       startOn.value = iso(after < new Date() ? new Date() : after)
       reset('continue')
-      nextChoice.value = 'maintenance'
+      // Nothing is chosen until someone chooses (the visit's window preselects
+      // maintenance itself where it should).
+      nextChoice.value = null
     }
     loaded.value = true
   }
@@ -164,19 +179,37 @@ export function usePlanRenewal(o: {
 
   /**
    * The window's three choices on top of the two kinds: maintenance is "keep
-   * coming" as the clinic set it; a new plan is the plan just ending again --
-   * its cadence, its length and its name.
+   * coming" as the clinic set it; a new plan is the template chosen
+   * (`templateId`) -- its name, cadence and length -- or, for a clinic with no
+   * templates but its maintenance, the plan just ending again. Null: nothing
+   * chosen, and the plan is left as it is.
    */
-  const nextChoice = ref<PlanNextChoice>('maintenance')
-  function chooseNext(c: PlanNextChoice) {
-    if (c === nextChoice.value) return
-    nextChoice.value = c
-    if (c === 'discharge') return choose('discharge')
+  const nextChoice = ref<PlanNextChoice | null>(null)
+  const chosenTemplate = computed(() => templates.value.find((x) => x.id === templateId.value) ?? null)
+  const templateShape = (x: CarePlanTemplate): PlanShape => ({ frequency_value: x.frequency_value, frequency_unit: x.frequency_unit, visits_per_period: x.visits_per_period, total_visits: x.total_visits })
+  function applyNewPlan() {
     reset('continue')
-    if (c === 'new_plan' && plan.value) {
+    const x = chosenTemplate.value
+    if (x) {
+      shape.value = templateShape(x)
+      name.value = x.name
+    } else if (plan.value) {
       shape.value = previousCadence(plan.value, plan.value.total_visits)
       name.value = plan.value.name
     }
+  }
+  function chooseNext(c: PlanNextChoice | null) {
+    if (c === nextChoice.value) return
+    nextChoice.value = c
+    if (c === null) return
+    if (c === 'discharge') return choose('discharge')
+    if (c === 'new_plan') return applyNewPlan()
+    reset('continue')
+  }
+  /** Another template for "Nuevo plan": it replaces what was filled in. */
+  function chooseTemplate(id: string) {
+    templateId.value = id
+    if (nextChoice.value === 'new_plan') applyNewPlan()
   }
 
   const recallOn = computed(() => dischargeRecallDate(config.value.dischargeRecallMonths, new Date()))
@@ -273,10 +306,13 @@ export function usePlanRenewal(o: {
         }
         purchaseId = (purchase as { id: string }).id
       }
-      // The maintenance template's phases and re-exams go with it only while the
-      // plan is still the template's: once the cadence or length is changed here,
-      // they would describe a different plan.
-      const asTemplate = sameShape(shape.value, maintenancePreset(config.value))
+      // The template's phases and re-exams -- the maintenance's, or the one
+      // chosen for "Nuevo plan" -- go with it only while the plan is still the
+      // template's: once the cadence or length is changed here, they would
+      // describe a different plan. The same plan again carries none.
+      const fromTemplate = nextChoice.value === 'new_plan' ? chosenTemplate.value : null
+      const source = fromTemplate ? { shape: templateShape(fromTemplate), next_phases: fromTemplate.next_phases, visit_markers: fromTemplate.visit_markers } : nextChoice.value === 'new_plan' ? null : { shape: maintenancePreset(config.value), next_phases: config.value.next_phases, visit_markers: config.value.visit_markers }
+      const asTemplate = !!source && sameShape(shape.value, source.shape)
       const { error: e } = await supabase.from('care_plans').insert({
         account_id: o.accountId(),
         patient_id: o.patientId(),
@@ -289,8 +325,8 @@ export function usePlanRenewal(o: {
         payment_kind: patientMembershipId ? 'membership' : purchaseId ? 'bono' : 'per_visit',
         package_purchase_id: purchaseId,
         patient_membership_id: patientMembershipId,
-        next_phases: asTemplate && shape.value.total_visits !== null ? config.value.next_phases : [],
-        visit_markers: asTemplate ? config.value.visit_markers : [],
+        next_phases: asTemplate && source && shape.value.total_visits !== null ? source.next_phases : [],
+        visit_markers: asTemplate && source ? source.visit_markers : [],
         created_by: o.teamMemberId(),
       } as never)
       if (e) {
@@ -346,6 +382,10 @@ export function usePlanRenewal(o: {
     useMaintenance,
     nextChoice,
     chooseNext,
+    templates,
+    templateId,
+    chosenTemplate,
+    chooseTemplate,
     recallOn,
     months,
     describeDischarge,

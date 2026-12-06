@@ -312,7 +312,9 @@ describe('The one-screen checkout', () => {
   // The care plan ends with this visit: "Qué sigue" in Próxima cita, done by
   // the one button -- maintenance (the clinic's template: one a month, no
   // end) proposes times a month on and books one; discharge books nothing
-  // and brings the patient back into Recalls.
+  // and brings the patient back into Recalls. From the calendar nothing is
+  // chosen to start with, so the button leaves the plan alone unless the desk
+  // picks (from My Day's "Finish visit" maintenance is: plan-renewal.cy.ts).
   function endingPlanVisit(first: string, last: string) {
     return cy.seedStaffAccount().then((account) =>
       cy.task<{ id: string }>('db:createAppointmentType', { accountId: account.accountId, name: 'Ajuste', durationMinutes: 30, defaultPriceCents: 4500 }).then((type) => {
@@ -338,7 +340,17 @@ describe('The one-screen checkout', () => {
       openSalida('Sigue Viniendo')
       cy.get('[data-cy=checkout-dialog]').within(() => {
         cy.get('[data-cy=checkout-plan-next]', { timeout: 15000 }).should('contain', 'The plan ends with this visit')
-        cy.get('[data-cy=checkout-plan-next-maintenance]').should('have.attr', 'aria-checked', 'true')
+        // Nothing chosen: the plan is left as it is, and the type selector stays.
+        for (const c of ['maintenance', 'new_plan', 'discharge']) cy.get(`[data-cy=checkout-plan-next-${c}]`).should('have.attr', 'aria-checked', 'false')
+        cy.get('[data-cy=checkout-plan-none]').should('contain', 'Nothing chosen')
+        cy.get('[data-cy=checkout-plan-summary]').should('not.exist')
+        cy.get('[data-cy=checkout-next-type]').should('exist')
+        cy.get('[data-cy=checkout-dialog-primary]').should('have.attr', 'title').and('not.contain', 'start')
+        // Picked and picked again: unpicked.
+        cy.get('[data-cy=checkout-plan-next-maintenance]').click().should('have.attr', 'aria-checked', 'true')
+        cy.get('[data-cy=checkout-plan-next-maintenance]').click().should('have.attr', 'aria-checked', 'false')
+        cy.get('[data-cy=checkout-plan-next-maintenance]').click().should('have.attr', 'aria-checked', 'true')
+        cy.get('[data-cy=checkout-plan-none]').should('not.exist')
         // The type selector gives way to the plan chosen and its cadence.
         cy.get('[data-cy=checkout-plan-summary]').should('contain', 'Mantenimiento').and('contain', 'in 1 month')
         cy.get('[data-cy=checkout-next-type]').should('not.exist')
@@ -369,7 +381,7 @@ describe('The one-screen checkout', () => {
       cy.login(account.email, account.password)
       openSalida('Alta Hoy')
       cy.get('[data-cy=checkout-dialog]').within(() => {
-        cy.get('[data-cy=checkout-plan-next-discharge]', { timeout: 15000 }).click().should('have.attr', 'aria-checked', 'true')
+        cy.get('[data-cy=checkout-plan-next-discharge]', { timeout: 15000 }).should('have.attr', 'aria-checked', 'false').click().should('have.attr', 'aria-checked', 'true')
         cy.get('[data-cy=checkout-plan-discharge]').should('contain', 'Back in Recalls')
         cy.get('[data-cy=checkout-slot]').should('not.exist')
         cy.get('[data-cy=checkout-plan-summary]').should('not.exist')

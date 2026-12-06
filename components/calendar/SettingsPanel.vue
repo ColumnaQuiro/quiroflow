@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { BlockView } from './AppointmentBlock.vue'
-import type { DisplayKey } from './DisplayOptions.vue'
 import type { FlagIconKind } from './FlagIcon.vue'
 import { CALENDAR_PALETTE } from '../../utils/calendarPalette'
 import { SETTINGS_ICON_PATH } from '../../utils/navIcons'
@@ -13,28 +12,25 @@ import { applyCalendarAvisos, CALENDAR_AVISOS, type CalendarAviso, type Calendar
 // nobody understood):
 //   1. Qué se ve en la cita (tu vista): a visit drawn at the chosen size and
 //      one fixed list of what a visit may say, each with its icon and switch.
-//   2. Calendario (tu vista): the size, side by side or in rows, the
-//      practitioner's initial and the opening-hours switch; under it, for
+//   2. Calendario (tu vista): the size, side by side or in rows and the
+//      practitioner's initial; under it, for
 //      owners and whoever has the permission, De la clínica
 //      (CalendarClinicSettingsFields), shared by everyone.
 //
 // What used to be here and is not: the privacy mode (an eye in the toolbar),
 // the day's counts and "show cancelled / no-shows / …" (the toolbar's
 // filter), the now-line, the blocked times and marking the patient's days
-// (always on), and the reset link. Everything saves as it changes.
+// (always on), "opening hours only" (the grid starts at 08:00), and the
+// reset link. Everything saves as it changes.
 
 const props = defineProps<{
   /** The person's view (utils/calendarView). */
   modelValue: CalendarViewPrefs
-  /** The calendar's display switches still offered here, and their labels in its words. */
-  settings: Record<DisplayKey, boolean>
-  toggles: { key: DisplayKey; label: string }[]
   /** Side by side or one under the other; null where it does not apply (month). */
   stackMode: 'columns' | 'rows' | null
 }>()
 const emit = defineEmits<{
   'update:modelValue': [value: CalendarViewPrefs]
-  toggle: [key: DisplayKey]
   'update:stackMode': [mode: 'columns' | 'rows']
   close: []
 }>()
@@ -250,19 +246,6 @@ const previews = computed(() => samples.value.map((v) => applyCalendarAvisos(v, 
           >
             {{ t("Practitioner's initial on the visit", 'Inicial del profesional en la cita') }}
             <span class="relative inline-flex h-[18px] w-[30px] shrink-0 items-center rounded-full transition-colors" :class="modelValue.practitionerBadge ? 'bg-brand' : 'bg-toggle-off'" aria-hidden="true"><span class="inline-block h-3 w-3 transform rounded-full bg-white transition-transform" :class="modelValue.practitionerBadge ? 'translate-x-[15px]' : 'translate-x-[3px]'" /></span>
-          </button>
-          <button
-            v-for="toggle in toggles"
-            :key="toggle.key"
-            type="button"
-            role="switch"
-            :aria-checked="settings[toggle.key]"
-            :data-cy="`display-${toggle.key}`"
-            class="flex min-h-10 w-full items-center justify-between gap-3 text-left text-[13.5px] text-ink-800 touch:min-h-12"
-            @click="emit('toggle', toggle.key)"
-          >
-            {{ toggle.label }}
-            <span class="relative inline-flex h-[18px] w-[30px] shrink-0 items-center rounded-full transition-colors" :class="settings[toggle.key] ? 'bg-brand' : 'bg-toggle-off'" aria-hidden="true"><span class="inline-block h-3 w-3 transform rounded-full bg-white transition-transform" :class="settings[toggle.key] ? 'translate-x-[15px]' : 'translate-x-[3px]'" /></span>
           </button>
 
           <!-- De la clínica: shared by everyone, for those who may change it. -->

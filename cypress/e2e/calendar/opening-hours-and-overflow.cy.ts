@@ -1,7 +1,7 @@
 // Three things a clinic asked of the calendar on moving from Quirocitas:
 //
-// - "Opening hours only": the grid always ran from 08:00, so a clinic that
-//   opens at 16:00 scrolled past eight grey hours to reach its first patient.
+// - "Opening hours only" (taken out again on 6 Dec 2026: the grid starts at
+//   08:00 for everyone).
 // - The display switches are remembered. "Hide rescheduled" reset on every
 //   reload, so the moved-visit markers came back each morning and read as
 //   the visits still being there.
@@ -20,7 +20,7 @@ const everyDay = (from: string, to: string) => Object.fromEntries(['mon', 'tue',
 const hourMark = (label: string) => cy.get('[data-cy=grid-scroller]').contains('span', new RegExp(`^${label}$`))
 
 describe('Calendar: opening hours, remembered switches, Day view overflow', () => {
-  it('fits the grid to the opening hours when asked, and remembers the switches', () => {
+  it('starts the grid at 08:00 whatever the hours, and remembers the switches', () => {
     cy.seedStaffAccount().then((account) => {
       cy.task('db:setTeamMemberHours', { teamMemberId: account.teamMemberId, hours: everyDay('16:00', '20:30') })
       cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Paula', lastName: 'Tarde' }).then((patient) =>
@@ -33,18 +33,12 @@ describe('Calendar: opening hours, remembered switches, Day view overflow', () =
       cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
       cy.contains('[data-cy=appt-block]', 'Paula Tarde').should('exist')
 
-      // Off by default: the grid starts at 08:00, grey until 16:00.
+      // "Opening hours only" is gone from the settings (6 Dec 2026): the grid
+      // starts at 08:00, grey until 16:00, and runs to closing.
       hourMark('08:00').should('exist')
-
-      // Opening hours is in the calendar's settings panel.
-      cy.clickUntil('[data-cy=calendar-display]', '[data-cy=calendar-display-panel]')
-      cy.get('[data-cy=display-openHoursOnly]').should('have.attr', 'aria-checked', 'false').click()
-      hourMark('08:00').should('not.exist')
-      hourMark('15:00').should('not.exist')
-      hourMark('16:00').should('exist')
       hourMark('20:00').should('exist')
-      cy.contains('[data-cy=appt-block]', 'Paula Tarde').should('exist')
-
+      cy.clickUntil('[data-cy=calendar-display]', '[data-cy=calendar-display-panel]')
+      cy.get('[data-cy=display-openHoursOnly]').should('not.exist')
       cy.get('[data-cy=calendar-settings-done]').click()
       cy.get('[data-cy=calendar-display-panel]').should('not.exist')
 
@@ -53,18 +47,13 @@ describe('Calendar: opening hours, remembered switches, Day view overflow', () =
       cy.get('[data-cy=day-show-rescheduled]').should('have.attr', 'aria-checked', 'true').click().should('have.attr', 'aria-checked', 'false')
       cy.get('[data-cy=day-filter-menu]').click()
 
-      // Both stay as they were left after a reload.
+      // It stays as it was left after a reload.
       cy.reload()
       cy.contains('[data-cy=appt-block]', 'Paula Tarde').should('exist')
-      cy.clickUntil('[data-cy=calendar-display]', '[data-cy=calendar-display-panel]')
-      cy.get('[data-cy=display-openHoursOnly]').should('have.attr', 'aria-checked', 'true')
-      cy.get('[data-cy=calendar-settings-done]').click()
-      cy.get('[data-cy=calendar-display-panel]').should('not.exist')
       cy.get('[data-cy=day-filter-menu]').click()
       cy.get('[data-cy=day-show-rescheduled]').should('have.attr', 'aria-checked', 'false')
       cy.get('[data-cy=day-filter-menu]').click()
-      hourMark('08:00').should('not.exist')
-      hourMark('16:00').should('exist')
+      hourMark('08:00').should('exist')
     })
   })
 

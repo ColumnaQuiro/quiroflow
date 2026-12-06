@@ -1876,7 +1876,10 @@
   "Book {0} at {1}": "{0} um {1} buchen",
   "Book at {0}": "Um {0} buchen",
   "Paid from {0}'s bono.": "Mit dem Paket von {0} bezahlt.",
-  "Bono session used by {0}": "Paketsitzung genutzt von {0}"
+  "Bono session used by {0}": "Paketsitzung genutzt von {0}",
+  "Every week, on {0}": "Jede Woche am {0}",
+  "Every 2 weeks, on {0}": "Alle 2 Wochen am {0}",
+  "Every month, on day {0}": "Jeden Monat am {0}."
  },
  "s": {
   "Your role shows no money.": "Ihre Rolle zeigt keine Geldbeträge.",
@@ -12383,6 +12386,16 @@
   "Shared bono": "Geteiltes Paket",
   "Visit of": "Besuch von",
   "Balance adjustment": "Saldoausgleich",
-  "Open this day": "Diesen Tag öffnen"
+  "Open this day": "Diesen Tag öffnen",
+  "Custom…": "Benutzerdefiniert…",
+  "With no end date, a year of them is created.": "Ohne Enddatum wird ein Jahr angelegt.",
+  "e.g. Lunch break": "z. B. Mittagspause",
+  "Apply to all columns": "Auf alle Spalten anwenden",
+  "Every practitioner and room in the clinic": "Alle Behandler und Räume der Praxis",
+  "Repeat unit": "Wiederholungseinheit",
+  "no end date": "kein Enddatum",
+  "Set an end date": "Enddatum festlegen",
+  "Meeting": "Besprechung",
+  "Blockout": "Sperrzeit"
  }
 }

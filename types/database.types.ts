@@ -3340,6 +3340,7 @@ export type Database = {
           created_by: string | null
           ends_at: string
           id: string
+          kind: string | null
           note: string | null
           practitioner_id: string | null
           public_holiday: string | null
@@ -3355,6 +3356,7 @@ export type Database = {
           created_by?: string | null
           ends_at: string
           id?: string
+          kind?: string | null
           note?: string | null
           practitioner_id?: string | null
           public_holiday?: string | null
@@ -3370,6 +3372,7 @@ export type Database = {
           created_by?: string | null
           ends_at?: string
           id?: string
+          kind?: string | null
           note?: string | null
           practitioner_id?: string | null
           public_holiday?: string | null

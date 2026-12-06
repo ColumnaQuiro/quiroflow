@@ -35,6 +35,7 @@ import { isBirthdayOn } from '../../../utils/birthday'
 import { appointmentStage, isProcessedVisit, isUnconfirmedStage, isUnprocessedVisit, needsNextBookingFlag, pendingFormsFlag, type StageFilter } from '../../../utils/appointmentStage'
 import { applyCalendarAvisos, CALENDAR_SIZE_SCALE, defaultCalendarView, loadCalendarView, saveCalendarView } from '../../../utils/calendarView'
 import { formatEur } from '../../../utils/billing'
+import { blockKindName } from '../../../utils/blockKinds'
 import { practitionerBadgeLabels, shortPatientName } from '../../../utils/appointmentBlock'
 import { gridLinearTops, gridMinuteAt, gridRowsPerHour, gridStackRows, gridStretchedTops, gridYAt, type HourTops } from '../../../utils/calendarRows'
 import type { BlockView, PractitionerBadgeView } from '../../../components/calendar/AppointmentBlock.vue'
@@ -68,7 +69,8 @@ interface Appointment {
   _class?: { sessionId: string; taken: number; capacity: number }
 }
 interface ClassSession { id: string; starts_at: string; ends_at: string; practitioner_id: string; room_id: string | null; appointment_type_id: string; capacity: number; appointment_types: { name: string; color: string | null } | null }
-interface Block { id: string; starts_at: string; ends_at: string; practitioner_id: string | null; room_id: string | null; note: string | null }
+// kind: what the web's "Bloquear horario" says the block is for (utils/blockKinds.ts).
+interface Block { id: string; starts_at: string; ends_at: string; practitioner_id: string | null; room_id: string | null; note: string | null; kind: string | null }
 interface Practitioner { id: string; full_name: string; color: string | null; business_hours: BusinessHours | null }
 
 const supabase = useSupabaseClient()
@@ -329,7 +331,7 @@ async function load(quiet = false) {
       .lt('starts_at', to)
       .gt('ends_at', from)
       .order('starts_at'),
-    supabase.from('availability_blocks').select('id, starts_at, ends_at, practitioner_id, room_id, note').eq('clinic_id', clinicId).lt('starts_at', to).gt('ends_at', from),
+    supabase.from('availability_blocks').select('id, starts_at, ends_at, practitioner_id, room_id, note, kind').eq('clinic_id', clinicId).lt('starts_at', to).gt('ends_at', from),
     needStatic ? supabase.from('team_members').select('id, full_name, color, business_hours').is('deleted_at', null).eq('is_practitioner', true).order('full_name') : none,
     // Every location's links, not only this clinic's: the week somebody works
     // at their OTHER location is what takes that time out of this one.
@@ -1333,7 +1335,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
                   :style="{ top: `${x.top + 1}px`, height: `${x.height - 2}px` }"
                   data-cy="agenda-blocked"
                 >
-                  {{ t('Blocked', 'Bloqueado') }}<template v-if="x.b.note"> · {{ x.b.note }}</template>
+                  {{ blockKindName(x.b.kind) ? t(blockKindName(x.b.kind)!.en, blockKindName(x.b.kind)!.es) : t('Blocked', 'Bloqueado') }}<template v-if="x.b.note"> · {{ x.b.note }}</template>
                 </div>
 
                 <button

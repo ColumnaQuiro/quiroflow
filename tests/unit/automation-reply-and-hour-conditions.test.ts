@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { evaluateBranch } from '../../utils/automationConditions'
+import { evaluateBranch, whatsappUndeliverable } from '../../utils/automationConditions'
 import { conditionText, emptyLookup } from '../../utils/automationDescribe'
 import { conditionFieldDef } from '../../utils/automationCatalog'
 
@@ -57,5 +57,31 @@ describe('clinic_hour: the hour on the clinic clock', () => {
   it('both are offered to patients and leads alike', () => {
     expect(conditionFieldDef('clinic_hour')?.subject).toBeUndefined()
     expect(conditionFieldDef('reply_text')?.subject).toBeUndefined()
+  })
+})
+
+describe('whatsapp_undeliverable: a number the WhatsApp never reached', () => {
+  const branch = { match: 'all' as const, conditions: [{ field: 'whatsapp_undeliverable', op: 'is_true' as const, value: '' }] }
+
+  it('holds only when something was sent and every message failed', () => {
+    expect(whatsappUndeliverable(['failed', 'failed', 'failed'])).toBe(true)
+    // One got through: they can be reached on WhatsApp.
+    expect(whatsappUndeliverable(['failed', 'delivered'])).toBe(false)
+    // Not yet reported either way: treated as reaching them, so nobody is emailed twice.
+    expect(whatsappUndeliverable(['sent'])).toBe(false)
+    // Nothing sent: nothing failed.
+    expect(whatsappUndeliverable([])).toBe(false)
+  })
+
+  it('sends a lead with no WhatsApp down "yes", and anyone else down "no"', () => {
+    expect(evaluateBranch(branch, { whatsapp_undeliverable: whatsappUndeliverable(['failed', 'failed']) })).toBe(true)
+    expect(evaluateBranch(branch, { whatsapp_undeliverable: whatsappUndeliverable(['read']) })).toBe(false)
+    // A fact the engine could not read fails the test, as every condition does.
+    expect(evaluateBranch(branch, {})).toBe(false)
+  })
+
+  it('is offered to patients and leads alike', () => {
+    expect(conditionFieldDef('whatsapp_undeliverable')?.label).toEqual(['WhatsApp did not reach them', 'El WhatsApp no le llegó'])
+    expect(conditionFieldDef('whatsapp_undeliverable')?.subject).toBeUndefined()
   })
 })

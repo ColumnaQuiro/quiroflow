@@ -18,7 +18,7 @@ function hourPx(): Cypress.Chainable<number> {
 function openDay(account: { email: string; password: string }) {
   cy.login(account.email, account.password)
   cy.visit('/calendar')
-  cy.contains('select', 'Work week').select('day')
+  cy.calendarView('day')
   cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
 }
 

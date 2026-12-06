@@ -58,7 +58,7 @@ describe('The expanded calendar', () => {
 
       // A day in the row opens that day in Day view.
       cy.get('[data-cy=month-strip-day][aria-current=date]').click()
-      cy.get('[data-cy=calendar-toolbar] select').should('have.value', 'day')
+      cy.get('[data-cy=calendar-view][data-view=day]').should('exist')
 
       // The sidebar's own button opens it again, and that ends the expanded view.
       cy.get('[data-collapsed] button[aria-label="Expand sidebar"]').click()
@@ -76,15 +76,15 @@ describe('The expanded calendar', () => {
 
       const xOf = (sel: string) => cy.get(sel).then(($el) => Math.round($el[0]!.getBoundingClientRect().x))
       xOf('[data-cy=calendar-prev]').then((prevX) => {
-        xOf('[data-cy=calendar-toolbar] select').then((viewX) => {
+        xOf('[data-cy=calendar-view]').then((viewX) => {
           for (let i = 0; i < 6; i++) {
             cy.get('[data-cy=calendar-next]').click()
             xOf('[data-cy=calendar-prev]').should('equal', prevX)
-            xOf('[data-cy=calendar-toolbar] select').should('equal', viewX)
+            xOf('[data-cy=calendar-view]').should('equal', viewX)
           }
           cy.get('[data-cy=calendar-today]').should('be.enabled').click()
           cy.get('[data-cy=calendar-today]').should('be.disabled')
-          xOf('[data-cy=calendar-toolbar] select').should('equal', viewX)
+          xOf('[data-cy=calendar-view]').should('equal', viewX)
         })
       })
     })

@@ -33,7 +33,7 @@ describe('Deleted visits are not bookings', () => {
 
       cy.login(account.email, account.password)
       cy.visit('/calendar')
-      cy.contains('select', 'Work week').select('day')
+      cy.calendarView('day')
       cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
       cy.contains('[data-cy=appt-block]', 'Borrada Prueba').find('[data-cy=appt-block-no-next]').should('have.attr', 'title', 'No next visit booked')
       cy.contains('[data-cy=appt-block]', 'Reservada Prueba').should('exist').find('[data-cy=appt-block-no-next]').should('not.exist')
@@ -113,7 +113,7 @@ describe('Deleted visits are not bookings', () => {
 
       cy.login(account.email, account.password)
       cy.visit('/calendar')
-      cy.contains('select', 'Work week').select('day')
+      cy.calendarView('day')
       cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
       openNewAppointmentPanel()
       cy.get('[data-cy=create-sheet]').within(() => {

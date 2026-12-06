@@ -44,7 +44,7 @@ describe('Certificate of attendance', () => {
     seed().then(({ account }) => {
       cy.login(account.email, account.password)
       cy.visit('/calendar')
-      cy.contains('select', 'Work week').select('day')
+      cy.calendarView('day')
       cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
 
       cy.contains('[data-cy=appt-block]', 'Aun Noviene').click()

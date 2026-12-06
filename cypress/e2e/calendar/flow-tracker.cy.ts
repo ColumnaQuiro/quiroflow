@@ -73,7 +73,7 @@ describe('Calendar: today at a glance and the flow tracker', () => {
     seedDay().then((account) => {
       cy.login(account.email, account.password)
       cy.visit('/calendar')
-      cy.contains('select', 'Work week').select('day')
+      cy.calendarView('day')
       cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
       // The tracker and the day's numbers are in the toolbar's "Today" drawer.
       cy.clickUntil('[data-cy=calendar-today-toggle]', '[data-cy=flow-tracker]')
@@ -96,7 +96,7 @@ describe('Calendar: today at a glance and the flow tracker', () => {
     seedDay().then((account) => {
       cy.login(account.email, account.password)
       cy.visit('/calendar')
-      cy.contains('select', 'Work week').select('day')
+      cy.calendarView('day')
       cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
       // The tracker and the day's numbers are in the toolbar's "Today" drawer.
       cy.clickUntil('[data-cy=calendar-today-toggle]', '[data-cy=flow-tracker]')
@@ -139,7 +139,7 @@ describe('Calendar: today at a glance and the flow tracker', () => {
     seedDay().then((account) => {
       cy.login(account.email, account.password)
       cy.visit('/calendar')
-      cy.contains('select', 'Work week').select('day')
+      cy.calendarView('day')
       cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
       cy.get('button[aria-label="Next"]').first().click()
       // The tracker and the day's numbers are in the toolbar's "Today" drawer.

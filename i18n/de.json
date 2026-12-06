@@ -1898,7 +1898,9 @@
   "Stage: {0}": "Phase: {0}",
   "Wait until {0} before the visit": "Bis {0} vor dem Termin warten",
   "Has not completed {0}": "Hat {0} nicht ausgefüllt",
-  "Completed {0}": "Hat {0} ausgefüllt"
+  "Completed {0}": "Hat {0} ausgefüllt",
+  "View: {0}": "Ansicht: {0}",
+  "{0} {1} this week not closed": "{0} {1|day=Tag|days=Tage} dieser Woche nicht abgeschlossen"
  },
  "s": {
   "Your role shows no money.": "Ihre Rolle zeigt keine Geldbeträge.",
@@ -12503,6 +12505,9 @@
   "Wait until the visit": "Bis zum Termin warten",
   "the form": "das Formular",
   "If already past, carries on": "Wenn schon vorbei, geht es weiter",
-  "If already past, skips to the next wait": "Wenn schon vorbei, weiter zur nächsten Wartezeit"
+  "If already past, skips to the next wait": "Wenn schon vorbei, weiter zur nächsten Wartezeit",
+  "cash closed": "Kasse abgeschlossen",
+  "cash closed with a difference": "Kasse mit Differenz abgeschlossen",
+  "cash not closed": "Kasse nicht abgeschlossen"
  }
 }

@@ -23,7 +23,7 @@ const rectOf = ($el: JQuery<HTMLElement>) => $el[0].getBoundingClientRect()
 function openDay(account: StaffAccount, firstBlock: string) {
   cy.login(account.email, account.password)
   cy.visit('/calendar')
-  cy.contains('select', 'Work week').select('day')
+  cy.calendarView('day')
   cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
   // The week stays drawn until the day replaces it; a block found
   // before then is the week's, and is gone a moment later.

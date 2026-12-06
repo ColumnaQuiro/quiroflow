@@ -12,7 +12,7 @@ const rectOf = ($el: JQuery<HTMLElement>) => $el[0].getBoundingClientRect()
 
 /** Day view, then a drag from 10:00 to 11:00 down the first column, released. */
 function dragTenToEleven() {
-  cy.contains('select', 'Work week').select('day')
+  cy.calendarView('day')
   cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
   cy.get('[data-cy=day-column-head]').should('exist')
 

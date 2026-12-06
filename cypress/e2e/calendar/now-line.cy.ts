@@ -11,7 +11,7 @@ describe('The now line', () => {
     cy.seedStaffAccount().then((account) => {
       cy.login(account.email, account.password)
       cy.visit('/calendar')
-      cy.contains('select', 'Work week').select('day')
+      cy.calendarView('day')
       cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
 
       if (!withinGrid()) {
@@ -30,7 +30,7 @@ describe('The now line', () => {
       cy.get('[aria-label="Previous"]').click()
 
       // The week: one line, on today's column only.
-      cy.contains('select', 'Day').select('week')
+      cy.calendarView('week')
       cy.get('[data-cy=now-line]').should('have.length', 1)
       cy.get('[data-cy=now-label]').should('have.length', 1)
     })

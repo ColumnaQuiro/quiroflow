@@ -14,7 +14,7 @@ describe('Calendar: the time under the pointer', () => {
       seedVisit(account, null, 'Hora', 'Marcada', 11, 0)
       cy.login(account.email, account.password)
       cy.visit('/calendar')
-      cy.contains('select', 'Work week').select('day')
+      cy.calendarView('day')
       cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
       cy.get('[data-cy=day-column-head]').should('exist')
       cy.contains('[data-cy=appt-block]', 'Hora Marcada').should('exist')

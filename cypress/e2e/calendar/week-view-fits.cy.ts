@@ -26,7 +26,7 @@ describe('The week view on a laptop screen', () => {
     cy.seedStaffAccount().then((account) => {
       cy.login(account.email, account.password)
       cy.visit('/calendar')
-      cy.contains('select', 'Work week').should('have.value', 'workweek')
+      cy.get('[data-cy=calendar-view][data-view=workweek]').should('exist')
       fitsSideways()
     })
   })

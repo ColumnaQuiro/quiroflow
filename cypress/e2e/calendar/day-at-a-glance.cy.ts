@@ -82,7 +82,7 @@ describe('Calendar: the day at a glance', () => {
     seedDay().then(({ account }) => {
       cy.login(account.email, account.password)
       cy.visit('/calendar')
-      cy.contains('select', 'Work week').select('day')
+      cy.calendarView('day')
       cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
 
       block('Sergio Navarro').should('have.attr', 'data-stage', 'pending')
@@ -131,7 +131,7 @@ describe('Calendar: the day at a glance', () => {
     seedDay().then(({ account }) => {
       cy.login(account.email, account.password)
       cy.visit('/calendar')
-      cy.contains('select', 'Work week').select('day')
+      cy.calendarView('day')
       cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
 
       cy.get('[data-cy=day-counts-total]').should('contain.text', '9')
@@ -156,7 +156,7 @@ describe('Calendar: the day at a glance', () => {
       cy.get('[data-cy=appt-block][data-dimmed]').should('not.exist')
 
       // Week view puts the two counts that need someone to act in each day's header.
-      cy.contains('select', 'Day').select('week')
+      cy.calendarView('week')
       cy.get('[data-cy=day-header-counts]').should('contain.text', '2 unconfirmed').and('contain.text', '1 owe')
     })
   })
@@ -165,7 +165,7 @@ describe('Calendar: the day at a glance', () => {
     seedDay().then(({ account }) => {
       cy.login(account.email, account.password)
       cy.visit('/calendar')
-      cy.contains('select', 'Work week').select('day')
+      cy.calendarView('day')
       cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
       block('Laura Gómez').should('exist')
 

@@ -46,7 +46,7 @@ describe('A visit drawing on a bono', () => {
 
           cy.login(account.email, account.password)
           cy.visit('/calendar')
-          cy.contains('select', 'Work week').select('day')
+          cy.calendarView('day')
           cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
           cy.get('[aria-label="Previous"]').click()
           assertDayGridShows(bookedDay)

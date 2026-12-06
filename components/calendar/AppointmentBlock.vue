@@ -397,7 +397,7 @@ const ariaLabel = computed(() =>
         : ladder.compact
         ? (week ? 'justify-center px-1 py-0.5' : ['justify-center pl-2', nameRunsToEdge ? 'pr-1' : 'pr-2'])
         : week ? (ladder.tight ? 'justify-center gap-px px-[5px] py-px' : 'gap-px px-[5px] py-1') : ['gap-[3px] py-1.5 pl-[9px]', nameRunsToEdge ? 'pr-1' : 'pr-[9px]'],
-      selected ? 'ring-2 ring-brand ring-offset-2 ring-offset-brand-tint' : '',
+      selected ? 'ring-1 ring-brand ring-offset-2 ring-offset-brand-tint' : '',
       dim ? 'opacity-[.28]' : '',
       ring ? 'ring-2 ring-warning-accent ring-offset-1 ring-offset-surface' : '',
     ]"

@@ -58,7 +58,7 @@ describe('Opening a visit', () => {
         // Read-only: nothing to press or type in.
         cy.get('button, input, textarea, select').should('not.exist')
       })
-      block('Laura Gómez').children().first().should('have.class', 'ring-2')
+      block('Laura Gómez').children().first().should('have.class', 'ring-1')
 
       // Enter opens it; Escape closes it and hands focus back to the grid.
       cy.get('[data-cy=calendar-grid]').type('{enter}')

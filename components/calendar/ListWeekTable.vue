@@ -55,7 +55,6 @@ const counts = computed(() => listWeekCounts(props.visits, needs.value))
 
 const NEED_LABEL = computed<Record<ListWeekNeed, string>>(() => ({
   unprocessed: t('Unprocessed', 'Sin procesar'),
-  checkout: t('To pay', 'Por cobrar'),
   owes: t('Owes', 'Debe'),
   next: t('No next visit', 'Sin próxima cita'),
   unconfirmed: t('Unconfirmed', 'Sin confirmar'),
@@ -63,7 +62,6 @@ const NEED_LABEL = computed<Record<ListWeekNeed, string>>(() => ({
 const NEED_FILTER_LABEL = computed<Record<ListWeekNeed, string>>(() => ({ ...NEED_LABEL.value, owes: t('Owe', 'Deben') }))
 const NEED_PILL: Record<ListWeekNeed, string> = {
   unprocessed: 'bg-warning-bg text-warning-text',
-  checkout: 'bg-warning-accent text-warning-on',
   owes: 'bg-danger-bg text-danger-text',
   next: 'bg-chip-bg text-chip-text',
   unconfirmed: 'bg-warning-bg text-warning-text',

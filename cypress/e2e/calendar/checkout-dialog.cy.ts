@@ -100,7 +100,7 @@ describe('The one-screen checkout', () => {
   // not offered as a step at all.
   it('leads with the charge where the clinic does not check in', () => {
     cy.seedStaffAccount().then((account) => {
-      cy.task('db:updateRows', { table: 'accounts', values: { calendar_flow_steps: ['checkout'] }, match: { id: account.accountId } })
+      cy.task('db:updateRows', { table: 'accounts', values: { calendar_flow_steps: [] }, match: { id: account.accountId } })
       seedVisit(account, null, 'Paga', 'Directo', 10, 0, { startsAt: justStarted(), durationMinutes: 45 }).then(() => {
         cy.login(account.email, account.password)
         openSalida('Paga Directo')
@@ -108,7 +108,9 @@ describe('The one-screen checkout', () => {
           cy.get('[data-cy=checkout-dialog-primary]', { timeout: 15000 }).should('be.visible')
           cy.get('[data-cy=checkout-dialog-checkin]').should('not.exist')
           cy.get('[data-cy=checkout-step-arrived]').should('not.exist')
-          cy.get('[data-cy=checkout-step-checkout]').should('exist')
+          // The retired steps are never offered.
+          cy.get('[data-cy=checkout-step-withp]').should('not.exist')
+          cy.get('[data-cy=checkout-step-checkout]').should('not.exist')
         })
       })
     })

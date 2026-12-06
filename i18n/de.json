@@ -1903,7 +1903,9 @@
   "{0} {1} this week not closed": "{0} {1|day=Tag|days=Tage} dieser Woche nicht abgeschlossen",
   "{0} bands, from {1} to {2}.": "{0} Zeitfenster, vom {1} bis {2}.",
   "Remove all {0} bands in this series?": "Alle {0} Zeitfenster dieser Serie entfernen?",
-  "This band repeats: it is one of {0}.": "Dieses Zeitfenster wiederholt sich: Es ist eines von {0}."
+  "This band repeats: it is one of {0}.": "Dieses Zeitfenster wiederholt sich: Es ist eines von {0}.",
+  "booked {0}": "gebucht {0}",
+  "median {0} · arrival → processed": "Median {0} · Ankunft → abgerechnet"
  },
  "s": {
   "Your role shows no money.": "Ihre Rolle zeigt keine Geldbeträge.",
@@ -12538,6 +12540,19 @@
   "Privacy mode: hide names": "Datenschutzmodus: Namen ausblenden",
   "Just the name, with the flags as coloured stripes. Most of the day fits.": "Nur der Name, die Hinweise als farbige Streifen. Fast der ganze Tag passt.",
   "Name and flags on top, time and type underneath. The rest in +N.": "Name und Hinweise oben, Uhrzeit und Art darunter. Der Rest in +N.",
-  "All visits": "Alle Termine"
+  "All visits": "Alle Termine",
+  "Arrival → processed": "Ankunft → abgerechnet",
+  "Arrive on time": "Kommen pünktlich",
+  "Average time in the clinic": "Durchschnittliche Zeit in der Praxis",
+  "For the whole clinic. Counting covers only the cash taken today, not the change already in the drawer.": "Für die ganze Praxis. Gezählt wird nur das heute eingenommene Bargeld, nicht das Wechselgeld, das schon in der Kasse lag.",
+  "How long patients are in the clinic, from arrival to processed, and how punctually they arrive.": "Wie lange Patienten in der Praxis sind, von der Ankunft bis zur Abrechnung, und wie pünktlich sie kommen.",
+  "Mark arrival": "Ankunft erfassen",
+  "Marking arrivals, closing the cash · for everyone": "Ankunft erfassen, Kassenabschluss · für alle",
+  "No visits with their arrival marked in this period. The report fills in as the front desk marks arrivals on the calendar (Mark arrival, in the calendar settings).": "Keine Termine mit erfasster Ankunft in diesem Zeitraum. Der Bericht füllt sich, sobald der Empfang Ankünfte im Kalender erfasst (Ankunft erfassen, in den Kalendereinstellungen).",
+  "Time in the clinic and punctuality": "Zeit in der Praxis und Pünktlichkeit",
+  "Waiting, running late and in session come from visits marked with the former steps \"In session\" and \"To checkout\".": "Wartezeit, Verspätung und Behandlung stammen aus Terminen, die mit den früheren Schritten „In Behandlung“ und „Zur Kasse“ erfasst wurden.",
+  "arrived": "angekommen",
+  "in the clinic": "in der Praxis",
+  "no more than 5 min after the booked time": "höchstens 5 Min. nach der gebuchten Zeit"
  }
 }

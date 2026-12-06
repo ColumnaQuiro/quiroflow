@@ -319,9 +319,10 @@ async function commitEdit() {
 }
 
 // --- Stage track and the one next step --------------------------------------
-// Only the steps this clinic marks (calendar gear > De la clínica): a clinic
-// that marks arrival and nothing else sees Confirmada → Llegó → Hecha, and
-// its next-step button goes from "Registrar llegada" straight to charging.
+// The arrival is the one optional step (calendar gear > De la clínica,
+// «Marcar la llegada»): a clinic that marks it sees Confirmada → Llegó →
+// Hecha and its next-step button goes from "Registrar llegada" to charging;
+// one that does not is offered the charge from the start.
 const clinicSteps = useCalendarClinicSettings(computed(() => store.accountId))
 onMounted(() => void clinicSteps.ensure())
 const flowSteps = computed(() => clinicSteps.settings.value.flowSteps as readonly string[])
@@ -329,8 +330,10 @@ const trackSteps = computed(() => {
   const a = props.appointment
   const idx = Math.max(0, trackIndex(stage.value))
   const unconfirmed = isUnconfirmedStage(stage.value)
-  const labels = [unconfirmed ? stageLabel(stage.value) : t('Confirmed', 'Confirmada'), t('Arrived', 'Llegó'), t('In session', 'En consulta'), t('To pay', 'Por cobrar'), t('Done', 'Hecha')]
-  const times = [null, a.checked_in_at, a.flow_with_practitioner_at, a.flow_checkout_at, null]
+  const labels = [unconfirmed ? stageLabel(stage.value) : t('Confirmed', 'Confirmada'), t('Arrived', 'Llegó'), t('Done', 'Hecha')]
+  // A visit marked under the retired steps without its arrival: in at the
+  // first of them.
+  const times = [null, a.checked_in_at ?? a.flow_with_practitioner_at ?? a.flow_checkout_at ?? null, null]
   return STAGE_TRACK.map((key, i) => ({
     key,
     label: labels[i],
@@ -340,20 +343,17 @@ const trackSteps = computed(() => {
 })
 const onTrack = computed(() => stage.value !== 'noshow' && stage.value !== 'cancelled')
 const next = computed(() => nextStepWithin(stage.value, flowSteps.value))
-// At checkout with the receipt already paid there is nothing to charge, only
-// the visit to close. It happens at a clinic charging in PracticeHub: the sync
-// brings the paid receipt in and, before it learned to close the visit too
-// (practiceHubClosesVisit), left it here at "to checkout" with "Paid" on one
-// line and a Charge button under it.
-const paidAtCheckout = computed(() => stage.value === 'checkout' && props.payment.kind === 'settled')
+// In the building with the receipt already paid there is nothing to charge,
+// only the visit to close. It happens at a clinic charging in PracticeHub: the
+// sync brings the paid receipt in and, before it learned to close the visit
+// too (practiceHubClosesVisit), left it open with "Paid" on one line and a
+// Charge button under it.
+const inBuilding = computed(() => stage.value === 'arrived' || stage.value === 'withp' || stage.value === 'checkout')
+const paidAtCheckout = computed(() => inBuilding.value && props.payment.kind === 'settled')
 const nextLabel = computed(() => {
   switch (next.value) {
     case 'checkin':
       return t('Check in', 'Registrar llegada')
-    case 'withp':
-      return t('Into session', 'Pasa a consulta')
-    case 'checkout':
-      return t('To checkout', 'Pasar a cobro')
     case 'charge':
       if (paidAtCheckout.value) return t('Mark as done', 'Marcar como hecha')
       // With the checkout on this screen, the tab is where the receipt is.
@@ -362,12 +362,13 @@ const nextLabel = computed(() => {
       return ''
   }
 })
-// Undo the last flow step, for the tap that landed on the wrong patient.
+// Undo the arrival, for the tap that landed on the wrong patient. Only a
+// check-in this screen could have made: a visit still carrying the retired
+// steps' timestamps would stay "arrived" with checked_in_at cleared.
 const undoable = computed(() => {
   if (props.appointment.status !== 'booked') return null
-  if (stage.value === 'checkout') return { field: 'flow_checkout_at' as const, label: t('Undo checkout', 'Deshacer paso a cobro') }
-  if (stage.value === 'withp') return { field: 'flow_with_practitioner_at' as const, label: t('Undo session', 'Deshacer consulta') }
-  if (stage.value === 'arrived') return { field: 'checked_in_at' as const, label: t('Undo arrival', 'Deshacer llegada') }
+  const a = props.appointment
+  if (a.checked_in_at && !a.flow_with_practitioner_at && !a.flow_checkout_at) return { field: 'checked_in_at' as const, label: t('Undo arrival', 'Deshacer llegada') }
   return null
 })
 
@@ -392,12 +393,6 @@ async function advance() {
   switch (next.value) {
     case 'checkin':
       if (await update({ checked_in_at: now })) fire('appointment.checked_in', { patientId: props.appointment.patient_id, appointmentId: props.appointment.id })
-      return
-    case 'withp':
-      await update({ flow_with_practitioner_at: now })
-      return
-    case 'checkout':
-      await update({ flow_checkout_at: now })
       return
     case 'charge':
       if (paidAtCheckout.value) await markDone()
@@ -424,7 +419,7 @@ useShortcuts(
 function markConfirmed() {
   update({ confirmation_status: 'confirmed' })
 }
-// Out of the room with nothing to charge (a bono visit, a courtesy): done.
+// In the building with nothing to charge (a bono visit, a courtesy): done.
 async function markDone() {
   if (await update({ status: 'completed' })) fire('appointment.completed', { patientId: props.appointment.patient_id, appointmentId: props.appointment.id })
 }
@@ -704,6 +699,7 @@ const history = computed(() => {
     }
   }
   if (a.checked_in_at) events.push({ at: a.checked_in_at, text: t('Arrived', 'Llegó'), flow: true })
+  // Marked under the steps retired on 6 Dec 2026: still part of what happened.
   if (a.flow_with_practitioner_at) events.push({ at: a.flow_with_practitioner_at, text: t('Into session', 'Pasó a consulta'), flow: true })
   if (a.flow_checkout_at) events.push({ at: a.flow_checkout_at, text: t('To checkout', 'Pasó a cobro'), flow: true })
   return events.sort((x, y) => y.at.localeCompare(x.at))
@@ -827,7 +823,7 @@ defineExpose({
   stageTitle: computed(() => stageLine(props.appointment, stage.value).title),
   unconfirmed: computed(() => !readOnly.value && isUnconfirmedStage(stage.value)),
   markConfirmed,
-  canMarkDone: computed(() => !readOnly.value && stage.value === 'checkout' && !paidAtCheckout.value),
+  canMarkDone: computed(() => !readOnly.value && inBuilding.value && !paidAtCheckout.value),
   markDone,
   undoable: computed(() => (readOnly.value ? null : undoable.value)),
   undo,
@@ -980,7 +976,7 @@ defineExpose({
         <section>
           <template v-if="!column">
           <h3 class="mb-2.5 text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted">{{ t('Where it stands', 'En qué punto está') }}</h3>
-          <ol v-if="onTrack" class="grid grid-cols-5 gap-1.5" :aria-label="t('Appointment stage', 'Estado de la cita')" data-cy="stage-track">
+          <ol v-if="onTrack" class="grid grid-cols-3 gap-1.5" :aria-label="t('Appointment stage', 'Estado de la cita')" data-cy="stage-track">
             <li v-for="s in trackSteps" :key="s.key" class="flex min-w-0 flex-col gap-1" :data-state="s.state" :aria-current="s.state === 'current' ? 'step' : undefined">
               <span class="h-1.5 rounded-[3px]" :class="s.state === 'done' || s.state === 'current' ? 'bg-success-accent' : s.state === 'waiting' ? 'bg-warning-accent' : 'bg-line'" />
               <span class="text-[11.5px] font-normal leading-tight [overflow-wrap:anywhere] sm:text-[12.5px]" :class="s.state === 'next' ? 'text-ink-faint' : s.state === 'current' ? 'font-semibold text-success-text' : s.state === 'waiting' ? 'font-semibold text-warning-text' : 'text-ink-700'">{{ s.label }}</span>
@@ -997,7 +993,7 @@ defineExpose({
               <kbd class="ml-0.5 rounded border border-current px-1 font-mono text-[11px] font-normal leading-4 opacity-70 [@media(pointer:coarse)]:hidden" aria-hidden="true">A</kbd>
             </button>
             <button v-if="isUnconfirmedStage(stage)" type="button" data-cy="mark-confirmed" :disabled="busy" class="h-9 touch:h-11 rounded-ctl border border-line-control px-3.5 text-[13px] font-normal text-ink-700 hover:bg-surface-subtle" @click="markConfirmed">{{ t('Mark as confirmed', 'Marcar como confirmada') }}</button>
-            <button v-if="stage === 'checkout' && !paidAtCheckout" type="button" data-cy="mark-done" :disabled="busy" class="h-9 touch:h-11 rounded-ctl border border-line-control px-3.5 text-[13px] font-normal text-ink-700 hover:bg-surface-subtle" @click="markDone">{{ t('Done, nothing to charge', 'Hecha, sin cobro') }}</button>
+            <button v-if="inBuilding && !paidAtCheckout" type="button" data-cy="mark-done" :disabled="busy" class="h-9 touch:h-11 rounded-ctl border border-line-control px-3.5 text-[13px] font-normal text-ink-700 hover:bg-surface-subtle" @click="markDone">{{ t('Done, nothing to charge', 'Hecha, sin cobro') }}</button>
             <button v-if="undoable" type="button" data-cy="undo-stage" :disabled="busy" class="h-9 touch:h-11 rounded-ctl px-3 text-[13px] font-normal text-ink-muted hover:bg-surface-subtle" @click="undo">{{ undoable.label }}</button>
             <button v-if="canUndoVisit" type="button" data-cy="undo-visit" :disabled="busy" class="h-9 touch:h-11 rounded-ctl border border-line-control px-3.5 text-[13px] font-normal text-ink-700 hover:bg-surface-subtle" @click="undoVisitOpen = true">{{ view.bono?.drawn ? t('Remove bono · undo visit', 'Quitar bono · deshacer visita') : t('Undo visit', 'Deshacer visita') }}</button>
           </div>

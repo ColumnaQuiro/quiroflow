@@ -25,8 +25,9 @@ describe('Appointment stage', () => {
     expect(appointmentStage({ ...booked, confirmation_status: 'reschedule_requested' })).to.equal('resched')
     expect(appointmentStage({ ...booked, confirmation_status: 'confirmed' })).to.equal('confirmed')
     expect(appointmentStage({ ...booked, checked_in_at: at })).to.equal('arrived')
-    expect(appointmentStage({ ...booked, checked_in_at: at, flow_with_practitioner_at: at })).to.equal('withp')
-    expect(appointmentStage({ ...booked, checked_in_at: at, flow_with_practitioner_at: at, flow_checkout_at: at })).to.equal('checkout')
+    // The retired steps ("En consulta", "Pasa a cobro") read as arrived.
+    expect(appointmentStage({ ...booked, checked_in_at: at, flow_with_practitioner_at: at })).to.equal('arrived')
+    expect(appointmentStage({ ...booked, checked_in_at: at, flow_with_practitioner_at: at, flow_checkout_at: at })).to.equal('arrived')
     expect(appointmentStage({ ...booked, status: 'completed' })).to.equal('completed')
     expect(appointmentStage({ ...booked, status: 'no_show' })).to.equal('noshow')
     expect(appointmentStage({ ...booked, status: 'cancelled' })).to.equal('cancelled')
@@ -92,8 +93,9 @@ describe('Appointment stage', () => {
     expect(appointmentStage({ ...booked, status: 'cancelled', checked_in_at: at })).to.equal('cancelled')
   })
 
-  it('lands on the latest step when one was skipped', () => {
-    expect(appointmentStage({ ...booked, flow_checkout_at: at })).to.equal('checkout')
+  it('reads a retired step stamped without the arrival as arrived', () => {
+    expect(appointmentStage({ ...booked, flow_checkout_at: at })).to.equal('arrived')
+    expect(appointmentStage({ ...booked, flow_with_practitioner_at: at })).to.equal('arrived')
   })
 
   it('dashes only the not-firm stages', () => {
@@ -104,27 +106,30 @@ describe('Appointment stage', () => {
   it('offers one step forward, and none once the visit is over', () => {
     expect(nextStep('pending')).to.equal('checkin')
     expect(nextStep('confirmed')).to.equal('checkin')
-    expect(nextStep('arrived')).to.equal('withp')
-    expect(nextStep('withp')).to.equal('checkout')
+    // The arrival is the only step: once in, the next thing is charging.
+    expect(nextStep('arrived')).to.equal('charge')
+    expect(nextStep('withp')).to.equal('charge')
     expect(nextStep('checkout')).to.equal('charge')
     expect(nextStep('completed')).to.equal(null)
     expect(nextStep('noshow')).to.equal(null)
     expect(nextStep('cancelled')).to.equal(null)
     expect(trackIndex('confirmed')).to.equal(0)
-    expect(trackIndex('completed')).to.equal(4)
+    expect(trackIndex('arrived')).to.equal(1)
+    expect(trackIndex('withp')).to.equal(1)
+    expect(trackIndex('completed')).to.equal(2)
     expect(trackIndex('pending')).to.equal(-1)
   })
 })
 
 describe('"Sin próxima"', () => {
   const now = new Date('2026-09-23T15:00:00')
-  it('flags only in the room, at the desk, or done today', () => {
+  it('flags only in the building, or done today', () => {
+    expect(needsNextBookingFlag('arrived', now, false, now)).to.equal(true)
     expect(needsNextBookingFlag('withp', now, false, now)).to.equal(true)
     expect(needsNextBookingFlag('checkout', now, false, now)).to.equal(true)
     expect(needsNextBookingFlag('completed', new Date('2026-09-23T09:00:00'), false, now)).to.equal(true)
     expect(needsNextBookingFlag('completed', new Date('2026-09-22T09:00:00'), false, now), 'done yesterday').to.equal(false)
     expect(needsNextBookingFlag('confirmed', now, false, now), 'still to come').to.equal(false)
-    expect(needsNextBookingFlag('arrived', now, false, now)).to.equal(false)
   })
   it('never flags a patient who has another booking', () => {
     expect(needsNextBookingFlag('withp', now, true, now)).to.equal(false)
@@ -150,7 +155,8 @@ describe('Counts row', () => {
     expect(matchesFilter('pending', 'online', 0)).to.equal(true)
     expect(matchesFilter('owes', 'confirmed', 1)).to.equal(true)
     expect(matchesFilter('owes', 'confirmed', 0)).to.equal(false)
-    expect(matchesFilter('withp', 'arrived', 0)).to.equal(false)
+    expect(matchesFilter('arrived', 'withp', 0), 'marked under a retired step: in the building').to.equal(true)
+    expect(matchesFilter('arrived', 'confirmed', 0)).to.equal(false)
     expect(matchesFilter('unprocessed', 'confirmed', 0, true)).to.equal(true)
     expect(matchesFilter('unprocessed', 'completed', 0, false)).to.equal(false)
   })

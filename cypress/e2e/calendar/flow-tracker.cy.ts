@@ -1,8 +1,10 @@
 import type { StaffAccount } from '../../support/commands'
 
 // The calendar's info panel about TODAY: "Today at a glance", and the flow
-// tracker above it -- who has arrived, who is in session, who is waiting to
-// pay, and the one step each needs next.
+// tracker above it -- who is in the building, and the one step each needs
+// next: charging. The arrival is a visit's only step since 6 Dec 2026, so a
+// visit marked "En consulta" or "Pasa a cobro" before that is in the same
+// column.
 // Both describe the real calendar day whatever the grid is navigated to.
 
 /** Today at hh:mm, local -- the calendar's day starts at local midnight. */
@@ -61,10 +63,10 @@ function seedDay(): Cypress.Chainable<StaffAccount> {
   )
 }
 
-function column(stage: 'arrived' | 'withp' | 'checkout') {
+function column(stage: 'arrived') {
   return cy.get(`[data-cy=flow-${stage}]`)
 }
-function rowIn(stage: 'arrived' | 'withp' | 'checkout', name: string) {
+function rowIn(stage: 'arrived', name: string) {
   return column(stage).contains('[data-cy=flow-row]', name)
 }
 
@@ -92,7 +94,7 @@ describe('Calendar: today at a glance and the flow tracker', () => {
     })
   })
 
-  it('shows who is in the building and moves each one step on', () => {
+  it('shows who is in the building and takes each one to the charge', () => {
     seedDay().then((account) => {
       cy.login(account.email, account.password)
       cy.visit('/calendar')
@@ -102,36 +104,28 @@ describe('Calendar: today at a glance and the flow tracker', () => {
       cy.clickUntil('[data-cy=calendar-today-toggle]', '[data-cy=flow-tracker]')
       cy.get('[data-cy=flow-tracker]').should('be.visible')
       rowIn('arrived', 'Laura Gómez').should('contain.text', 'arrived 10:16 · booked 10:30')
-      rowIn('withp', 'Jordi Mas').should('contain.text', 'since 10:02')
-      rowIn('checkout', 'Íñigo Romero').should('contain.text', 'owes 40,00')
-      column('arrived').find('[data-cy=flow-count]').should('have.text', '1')
+      // Marked under the retired steps: in at their check-in, all the same.
+      rowIn('arrived', 'Jordi Mas').should('contain.text', 'arrived 09:55 · booked 10:00')
+      rowIn('arrived', 'Íñigo Romero').should('contain.text', 'owes 40,00')
+      column('arrived').find('[data-cy=flow-count]').should('have.text', '3')
+      cy.get('[data-cy=flow-withp]').should('not.exist')
+      cy.get('[data-cy=flow-checkout]').should('not.exist')
       // Not in the building: waiting to come, done, gone, or deleted.
       cy.get('[data-cy=flow-tracker]').should('not.contain.text', 'Sergio Navarro').and('not.contain.text', 'Pablo Ferrer').and('not.contain.text', 'Borja Borrado')
 
-      // Laura: into session, then to checkout -- the grid block follows.
-      rowIn('arrived', 'Laura Gómez').find('[data-cy=flow-advance]').click()
-      rowIn('withp', 'Laura Gómez').should('exist')
-      column('arrived').find('[data-cy=flow-count]').should('have.text', '0')
-      cy.contains('[data-cy=appt-block]', 'Laura Gómez').should('have.attr', 'data-stage', 'withp')
-      rowIn('withp', 'Laura Gómez').find('[data-cy=flow-advance]').click()
-      rowIn('checkout', 'Laura Gómez').should('exist')
-      cy.contains('[data-cy=appt-block]', 'Laura Gómez').should('have.attr', 'data-stage', 'checkout')
-
-      // "Cobrar" writes nothing: it opens the visit on its Cobro tab.
-      rowIn('checkout', 'Íñigo Romero').find('[data-cy=flow-advance]').should('contain.text', 'Charge').click()
-      cy.get('[data-cy=appt-sheet]').within(() => {
-        cy.contains('Íñigo Romero').should('exist')
-        cy.get('[data-cy=appt-tab-billing]').should('have.attr', 'aria-selected', 'true')
-      })
-      cy.get('body').type('{esc}')
-      cy.get('[data-cy=appt-sheet]').should('not.exist')
-
       // The name opens the visit on its summary.
-      rowIn('withp', 'Jordi Mas').find('[data-cy=flow-open]').click()
+      rowIn('arrived', 'Jordi Mas').find('[data-cy=flow-open]').click()
       cy.get('[data-cy=appt-sheet]').within(() => {
         cy.contains('Jordi Mas').should('exist')
         cy.get('[data-cy=appt-tab-summary]').should('have.attr', 'aria-selected', 'true')
       })
+      cy.get('body').type('{esc}')
+      cy.get('[data-cy=appt-sheet]').should('not.exist')
+
+      // "Cobrar" writes nothing: it opens the visit's checkout, as the list's does.
+      rowIn('arrived', 'Íñigo Romero').find('[data-cy=flow-advance]').should('contain.text', 'Charge').click()
+      cy.get('[data-cy=checkout-dialog]').should('contain.text', 'Íñigo Romero')
+      cy.contains('[data-cy=appt-block]', 'Íñigo Romero').should('have.attr', 'data-stage', 'arrived')
     })
   })
 
@@ -144,7 +138,7 @@ describe('Calendar: today at a glance and the flow tracker', () => {
       cy.get('button[aria-label="Next"]').first().click()
       // The tracker and the day's numbers are in the toolbar's "Today" drawer.
       cy.clickUntil('[data-cy=calendar-today-toggle]', '[data-cy=flow-tracker]')
-      rowIn('withp', 'Jordi Mas').find('[data-cy=flow-open]').click()
+      rowIn('arrived', 'Jordi Mas').find('[data-cy=flow-open]').click()
       cy.get('[data-cy=appt-sheet]').should('contain.text', 'Jordi Mas')
     })
   })
@@ -154,7 +148,7 @@ describe('Calendar: today at a glance and the flow tracker', () => {
       cy.login(account.email, account.password)
       cy.visit('/calendar')
       cy.get('[data-cy=flow-tracker]').should('not.exist')
-      // Laura waiting, Jordi in session, Íñigo to pay: three in the building.
+      // Laura, Jordi and Íñigo: three in the building.
       cy.get('[data-cy=calendar-today-toggle]').should('contain.text', '3')
       cy.clickUntil('[data-cy=calendar-today-toggle]', '[data-cy=flow-tracker]')
       cy.get('[data-cy=flow-tracker]').should('be.visible')

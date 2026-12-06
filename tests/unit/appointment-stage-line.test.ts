@@ -40,4 +40,9 @@ describe('stageLine without the stamp its stage is named after', () => {
     const line = (await stageLine())({ ...facts, checked_in_at: '2026-12-03T16:24:00Z' }, 'arrived')
     expect(line.title).toMatch(/^Arrived at \d\d:\d\d$/)
   })
+
+  it('takes the arrival from a retired step when nobody marked the check-in', async () => {
+    const line = (await stageLine())({ ...facts, flow_with_practitioner_at: '2026-12-03T16:24:00Z' }, 'arrived')
+    expect(line.title).toMatch(/^Arrived at \d\d:\d\d$/)
+  })
 })

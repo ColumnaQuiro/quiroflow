@@ -28,7 +28,7 @@ describe("The practitioner's day opens the calendar's appointment panel", () => 
             // No Status dropdown: one next step instead.
             cy.get('select').should('not.exist')
             cy.get('[data-cy=advance-stage]').should('have.attr', 'data-next', 'checkin').click()
-            cy.get('[data-cy=advance-stage]').should('have.attr', 'data-next', 'withp')
+            cy.get('[data-cy=advance-stage]').should('have.attr', 'data-next', 'charge')
           })
           cy.task<{ checked_in_at: string | null }>('db:appointmentById', { appointmentId }).its('checked_in_at').should('not.be.null')
 

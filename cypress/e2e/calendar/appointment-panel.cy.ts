@@ -119,17 +119,16 @@ describe('Opening a visit', () => {
         // In the building: "No-show" is not an option any more.
         cy.get('[data-cy=mark-no-show]').should('be.disabled')
 
-        cy.get('[data-cy=advance-stage]').should('have.attr', 'data-next', 'withp').click()
-        cy.get('[data-cy=advance-stage]').should('have.attr', 'data-next', 'checkout').click()
+        // The arrival is the only step: once in, the next thing is charging.
         cy.get('[data-cy=advance-stage]').should('have.attr', 'data-next', 'charge')
       })
-      block('Laura Gómez').should('have.attr', 'data-stage', 'checkout')
+      block('Laura Gómez').should('have.attr', 'data-stage', 'arrived')
 
       cy.get('[data-cy=appt-sheet]').within(() => {
         cy.get('[data-cy=undo-stage]').click()
-        cy.get('[data-cy=advance-stage]').should('have.attr', 'data-next', 'checkout')
-        // "Cobrar" goes to the Cobro tab -- the existing billing tab.
+        cy.get('[data-cy=advance-stage]').should('have.attr', 'data-next', 'checkin')
         cy.get('[data-cy=advance-stage]').click()
+        // "Cobrar" goes to the Cobro tab -- the existing billing tab.
         cy.get('[data-cy=advance-stage]').should('have.attr', 'data-next', 'charge').click()
         cy.get('[data-cy=appt-tab-billing]').should('have.attr', 'aria-selected', 'true')
         // Chargeable because she has checked in -- not because 10:30 has
@@ -140,10 +139,10 @@ describe('Opening a visit', () => {
     })
   })
 
-  it('closes a visit at checkout whose receipt is already paid, instead of charging it', () => {
-    // A clinic charging in PracticeHub: walked through to checkout here, the
-    // paid receipt brought in by the sync. "Charge" would open a tab with
-    // nothing left to charge.
+  it('closes a visit in the building whose receipt is already paid, instead of charging it', () => {
+    // A clinic charging in PracticeHub: walked through to checkout here under
+    // the retired steps (which now read as arrived), the paid receipt brought
+    // in by the sync. "Charge" would open a tab with nothing left to charge.
     cy.seedStaffAccount().then((account) =>
       cy.task<{ id: string }>('db:createRoom', { accountId: account.accountId, clinicId: account.clinicId, name: 'Sala 1' }).then((room) => {
         cy.task('db:setTeamMemberHours', { teamMemberId: account.teamMemberId, hours: EVERY_DAY_9_TO_7 })
@@ -156,7 +155,7 @@ describe('Opening a visit', () => {
           cy.task('db:createInvoice', { accountId: account.accountId, patientId, appointmentId, invoiceNumber: 'PHI-900', totalCents: 5500, status: 'paid' })
         })
         openCalendar(account, 'Elena Prieto')
-        block('Elena Prieto').should('have.attr', 'data-stage', 'checkout').click()
+        block('Elena Prieto').should('have.attr', 'data-stage', 'arrived').click()
         cy.get('[data-cy=appt-sheet]').within(() => {
           cy.get('[data-cy=visit-money]').should('contain.text', 'Paid').and('contain.text', 'PHI-900')
           cy.get('[data-cy=mark-done]').should('not.exist')

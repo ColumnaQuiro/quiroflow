@@ -28,7 +28,7 @@ const props = withDefaults(
     /** The chip on, as v-model:filter, so the close panel's "Ver en la lista" can set it. */
     filter?: ListDayFilter
     now?: Date
-    /** accounts.calendar_flow_steps: the steps this clinic marks. */
+    /** accounts.calendar_flow_steps: whether this clinic marks the arrival. */
     flowSteps?: readonly string[] | null
     /** Blur names, as the grid does with privacy on. */
     privacy?: boolean
@@ -52,7 +52,7 @@ const counts = computed(() => listDayCounts(props.visits, props.now))
 const rows = computed(() =>
   listSortVisits(props.visits.filter((v) => listDayMatches(props.filter, v, props.now))).map((v) => {
     const action = props.readOnly ? null : listDayAction(v, props.now, props.flowSteps)
-    const stateWord = v.stage === 'arrived' ? t('waiting', 'en espera') : v.stage === 'withp' ? t('in session', 'en consulta') : v.stage === 'noshow' ? t('no-show', 'no vino') : null
+    const stateWord = v.stage === 'arrived' || v.stage === 'withp' || v.stage === 'checkout' ? t('in the clinic', 'en clínica') : v.stage === 'noshow' ? t('no-show', 'no vino') : null
     return {
       v,
       action,
@@ -103,7 +103,7 @@ const BUTTON_CLASS: Record<string, string> = {
   ghost: 'border-transparent text-ink-muted hover:bg-surface-subtle',
 }
 
-const STEP_NAMES = computed(() => [t('Confirmed', 'Confirmada'), t('Arrived', 'Llegó'), t('In session', 'En consulta'), t('To pay', 'Por cobrar'), t('Done', 'Hecha')])
+const STEP_NAMES = computed(() => [t('Confirmed', 'Confirmada'), t('Arrived', 'Llegó'), t('Done', 'Hecha')])
 function progressLabel(filled: number) {
   return filled === 0 ? t('Not confirmed yet', 'Sin confirmar todavía') : STEP_NAMES.value[filled - 1]
 }
@@ -168,7 +168,7 @@ function progressLabel(filled: number) {
               <span v-if="r.meta" class="truncate text-[12px] text-ink-muted">{{ r.meta }}</span>
             </span>
             <span role="cell" class="flex gap-1" :title="progressLabel(r.progress.filled)" :aria-label="progressLabel(r.progress.filled)">
-              <i v-for="k in 5" :key="k" class="block h-1 w-4 rounded-sm" :class="k <= r.progress.filled ? DOT_CLASS[r.progress.tone] : 'bg-line'" aria-hidden="true" />
+              <i v-for="k in STEP_NAMES.length" :key="k" class="block h-1 w-4 rounded-sm" :class="k <= r.progress.filled ? DOT_CLASS[r.progress.tone] : 'bg-line'" aria-hidden="true" />
             </span>
             <span role="cell" class="truncate tabular-nums text-[12px]" :class="MONEY_CLASS[r.money.tone]">{{ r.money.text }}</span>
             <span role="cell" class="flex justify-end">

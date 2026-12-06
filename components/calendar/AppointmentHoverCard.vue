@@ -91,11 +91,9 @@ const swatchClass = computed(() => {
     case 'resched':
       return 'h-2 w-2.5 rounded-[2px] border-[1.5px] border-dashed border-warning-accent'
     case 'arrived':
-      return 'h-2 w-2 rounded-full bg-success-accent'
     case 'withp':
-      return 'h-2 w-2 rounded-full bg-info-accent'
     case 'checkout':
-      return 'h-2 w-2 rounded-full bg-warning-accent'
+      return 'h-2 w-2 rounded-full bg-success-accent'
     default:
       return 'h-2 w-2 rounded-full bg-ink-faint3'
   }
@@ -105,12 +103,11 @@ const lineClass = computed(() => {
     case 'pending':
     case 'online':
     case 'resched':
-    case 'checkout':
       return 'text-warning-text'
     case 'arrived':
-      return 'text-success-text'
     case 'withp':
-      return 'text-info-text'
+    case 'checkout':
+      return 'text-success-text'
     default:
       return 'text-ink-900'
   }

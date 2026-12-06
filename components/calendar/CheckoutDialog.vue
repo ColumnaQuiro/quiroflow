@@ -41,9 +41,9 @@ export interface CheckoutPanelProps {
 // The footer button does what is ticked in one press -- "Cobrar con bono y
 // reservar lun 7 · 11:20" -- where the panel took five: open, check in,
 // process, book next, book. "Solo cobrar" beside it charges and books
-// nothing. The steps before it (arrived, in session, to checkout) are the
-// clinic's choice (accounts.calendar_flow_steps): only the ones it marks are
-// drawn, each a press to mark, and none is needed -- charging is what says
+// nothing. The one step before it, the arrival, is the clinic's choice
+// (accounts.calendar_flow_steps, «Marcar la llegada»): drawn only where the
+// clinic marks it, a press to mark, and never needed -- charging is what says
 // the patient came (utils/completeVisit). Where the clinic checks patients in
 // and this one has not been, the main button is "Marcar llegada" instead and
 // the charge sits beside it (salidaLeadsWith).
@@ -59,9 +59,9 @@ export interface CheckoutAppointment {
   ends_at: string
   status: string
   checked_in_at: string | null
-  /** When they went in with the practitioner (the flow's "Consulta"), if that step was marked. */
+  /** The retired "En consulta" step's time, on visits marked before 6 Dec 2026. */
   flow_with_practitioner_at?: string | null
-  /** When they were sent to pay (the flow's "Pasa a cobro"), if that step was marked. */
+  /** The retired "Pasa a cobro" step's time, on visits marked before 6 Dec 2026. */
   flow_checkout_at?: string | null
   room_id: string | null
   practitioner_id: string | null
@@ -77,7 +77,7 @@ const props = defineProps<{
   owesCents: number
   /** Where the visit is (utils/appointmentStage), as the grid draws it. */
   stage: AppointmentStage
-  /** The in-clinic steps this clinic marks (accounts.calendar_flow_steps). */
+  /** Whether this clinic marks the arrival (accounts.calendar_flow_steps has 'arrived'). */
   flowSteps: readonly string[]
   /** The calendar's visible hours and slot size, for proposing the next visit. */
   dayStartHour: number
@@ -144,28 +144,20 @@ const subtitleWhen = computed(() => {
 })
 const subtitleWhere = computed(() => [roomName.value, a.value.team_members?.full_name].filter(Boolean) as string[])
 
-// ---- The clinic's steps -------------------------------------------------
-// Marked here, they hold until the calendar reloads, so the pill shows its
-// time at once.
-type FlowStep = 'arrived' | 'withp' | 'checkout'
-const FLOW_FIELD = { arrived: 'checked_in_at', withp: 'flow_with_practitioner_at', checkout: 'flow_checkout_at' } as const
+// ---- The clinic's step: the arrival ---------------------------------------
+// Marked here, it holds until the calendar reloads, so the pill shows its
+// time at once. A visit marked under the retired steps ("En consulta",
+// "Pasa a cobro") without its arrival counts as in at the first of them.
+type FlowStep = 'arrived'
 const markedNow = ref<Partial<Record<FlowStep, string>>>({})
 function markedAt(step: FlowStep): string | null {
-  return markedNow.value[step] ?? a.value[FLOW_FIELD[step]] ?? null
+  return markedNow.value[step] ?? a.value.checked_in_at ?? a.value.flow_with_practitioner_at ?? a.value.flow_checkout_at ?? null
 }
-const steps = computed(() =>
-  (['arrived', 'withp', 'checkout'] as const)
-    .filter((k) => props.flowSteps.includes(k))
-    .map((k) => ({
-      key: k,
-      label: k === 'arrived' ? t('Arrived', 'Llegó') : k === 'withp' ? t('In session', 'Consulta') : t('To checkout', 'Pasa a cobro'),
-      at: markedAt(k),
-    })),
-)
+const steps = computed(() => (props.flowSteps.includes('arrived') ? [{ key: 'arrived' as const, label: t('Arrived', 'Llegó'), at: markedAt('arrived') }] : []))
 const isToday = computed(() => sameDay(new Date(a.value.starts_at), new Date()))
 // Marking is for a visit today that is still open: done or missed, there is
 // nothing left to mark, and another day's would be a time that never happened.
-const canMark = computed(() => !props.readOnly && isToday.value && !charged.value && ['pending', 'online', 'resched', 'confirmed', 'arrived', 'withp', 'checkout'].includes(props.stage))
+const canMark = computed(() => !props.readOnly && isToday.value && !charged.value && ['pending', 'online', 'resched', 'confirmed', 'arrived'].includes(props.stage))
 const leadsWithCheckin = computed(() => !markedAt('arrived') && !charged.value && salidaLeadsWith(props.stage, props.flowSteps, a.value.starts_at, a.value.ends_at) === 'checkin')
 
 async function mark(step: FlowStep): Promise<boolean> {
@@ -173,9 +165,9 @@ async function mark(step: FlowStep): Promise<boolean> {
   const at = new Date().toISOString()
   const { data, error: err } = await supabase
     .from('appointments')
-    .update(step === 'arrived' ? { checked_in_at: at } : step === 'withp' ? { flow_with_practitioner_at: at } : { flow_checkout_at: at })
+    .update({ checked_in_at: at })
     .eq('id', a.value.id)
-    .is(FLOW_FIELD[step], null)
+    .is('checked_in_at', null)
     .select('id')
   if (err) {
     error.value = err.message
@@ -698,14 +690,9 @@ const historyPast = computed(() =>
     .reverse(),
 )
 const track = computed(() => (citaPanel.value?.onTrack ? (citaPanel.value.trackSteps ?? []) : []))
-const MARKABLE = ['arrived', 'withp', 'checkout'] as const
+const MARKABLE = ['arrived'] as const
 function markable(key: string): FlowStep | null {
   return (MARKABLE as readonly string[]).includes(key) && canMark.value && !markedAt(key as FlowStep) ? (key as FlowStep) : null
-}
-// The current step in its stage's colour, as the calendar's pill draws it:
-// in session violet, to checkout amber, the rest green.
-function trackTone(key: string): 'success' | 'info' | 'warning' {
-  return key === 'withp' ? 'info' : key === 'checkout' ? 'warning' : 'success'
 }
 function when(at: string) {
   const d = new Date(at)
@@ -841,9 +828,8 @@ watch(billingOpen, (open) => {
                   v-else
                   class="inline-flex items-center gap-1.5"
                   :class="{
-                    'rounded-pill border border-success-border bg-success-bg py-[3px] pl-[7px] pr-[9px] font-semibold text-success-text': s.state === 'current' && trackTone(s.key) === 'success',
-                    'rounded-pill border border-info-border bg-info-bg py-[3px] pl-[7px] pr-[9px] font-semibold text-info-text': s.state === 'current' && trackTone(s.key) === 'info',
-                    'rounded-pill border border-warning-border bg-warning-bg py-[3px] pl-[7px] pr-[9px] font-semibold text-warning-text': s.state === 'waiting' || (s.state === 'current' && trackTone(s.key) === 'warning'),
+                    'rounded-pill border border-success-border bg-success-bg py-[3px] pl-[7px] pr-[9px] font-semibold text-success-text': s.state === 'current',
+                    'rounded-pill border border-warning-border bg-warning-bg py-[3px] pl-[7px] pr-[9px] font-semibold text-warning-text': s.state === 'waiting',
                     'text-ink-700': s.state === 'done',
                     'text-ink-faint': s.state === 'next',
                   }"
@@ -851,9 +837,8 @@ watch(billingOpen, (open) => {
                   <span
                     class="h-[7px] w-[7px] shrink-0 rounded-full"
                     :class="{
-                      'bg-success-accent': s.state === 'done' || (s.state === 'current' && trackTone(s.key) === 'success'),
-                      'bg-info-accent': s.state === 'current' && trackTone(s.key) === 'info',
-                      'bg-warning-accent': s.state === 'waiting' || (s.state === 'current' && trackTone(s.key) === 'warning'),
+                      'bg-success-accent': s.state === 'done' || s.state === 'current',
+                      'bg-warning-accent': s.state === 'waiting',
                       'bg-surface ring-[1.5px] ring-inset ring-ink-faint3': s.state === 'next',
                     }"
                     aria-hidden="true"

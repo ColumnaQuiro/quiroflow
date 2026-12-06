@@ -1533,11 +1533,15 @@ const hasRooms = computed(() => rooms.value.length > 0)
 // room: empty, it was a whole column of nothing on most days (canvas
 // "Calendario — lujo y simplicidad", 6 Dec 2026). With no rooms it is the
 // only column there is.
+// Anything the grid draws there counts: a visit, a class or a moved-away
+// marker with no room (columnRows), a slot freed by a cancellation and
+// offered to the waitlist, and a new visit being booked with no room.
 const unassignedInUse = computed(() => {
-  for (const rows of appointmentsByDay.value.values()) {
-    if (rows.some((a) => !a.room_id && isApptVisible(a))) return true
+  for (const [key, rows] of columnRows.value) {
+    if (key.endsWith('|__none') && rows.length) return true
   }
-  return false
+  if (waitlistOffers.value.some((o) => !o.offered_room_id)) return true
+  return !!(modalOpen.value && modalMode.value === 'create' && prefill.value && !prefill.value.roomId)
 })
 const dayColumns = computed(() =>
   hasRooms.value && !unassignedInUse.value

@@ -3,6 +3,7 @@
 // the names the page has loaded (appointment types, team, roles…).
 
 import { asEmailDesign, emailDesignExcerpt } from './emailDesign'
+import { isVisitWait } from './automationTiming'
 import {
   BALANCE_OPTIONS,
   KIND_LABEL,
@@ -78,6 +79,12 @@ export function stepTitle(t: Translate, step: DraftStep, lookup: NameLookup): st
     case 'webhook':
       return 'Webhook'
     case 'delay':
+      if (isVisitWait(c)) {
+        const before = Number(c.before_visit_minutes) || 0
+        return before > 0
+          ? t(`Wait until ${durationText(t, before)} before the visit`, `Esperar hasta ${durationText(t, before)} antes de la cita`)
+          : t('Wait until the visit', 'Esperar hasta la hora de la cita')
+      }
       return t(`Wait ${durationText(t, Number(c.delay_minutes) || 0)}`, `Esperar ${durationText(t, Number(c.delay_minutes) || 0)}`)
     case 'wait_until': {
       const ev = waitEventDef(String(c.event ?? ''))
@@ -140,6 +147,11 @@ export function conditionText(t: Translate, cond: { field?: string; op?: string;
     const subject = question ? `«${question.length > 60 ? `${question.slice(0, 57)}…` : question}»` : say(t, def.label)
     return [subject, op ? say(t, op.label) : '', String(cond.value ?? '')].filter(Boolean).join(' ')
   }
+  if (def.value === 'doc_completed') {
+    const title = lookup.docTemplates?.find((d) => d.id === cond.doc_template_id)?.title
+    const form = title ? `«${title}»` : t('the form', 'el formulario')
+    return cond.op === 'is_false' ? t(`Has not completed ${form}`, `No ha rellenado ${form}`) : t(`Completed ${form}`, `Ha rellenado ${form}`)
+  }
   if (def.value === 'patient_rules') {
     const text = audienceConditionsText(t, cond.value as AudienceRules, lookup) || t('anyone', 'cualquiera')
     return cond.op === 'is_false' ? t(`Does not meet: ${text}`, `No cumple: ${text}`) : t(`Meets: ${text}`, `Cumple: ${text}`)
@@ -197,6 +209,7 @@ export function stepDetail(t: Translate, step: DraftStep, lookup: NameLookup, ru
       }
     }
     case 'delay':
+      if (isVisitWait(c)) return c.if_passed === 'continue' ? t('If already past, carries on', 'Si ya ha pasado, sigue igualmente') : t('If already past, skips to the next wait', 'Si ya ha pasado, salta a la siguiente espera')
       return rule.quiet_hours ? t(`Sends ${quietHoursText(t, rule.quiet_hours).toLowerCase()}`, `Envía ${quietHoursText(t, rule.quiet_hours).toLowerCase()}`) : ''
     case 'wait_until':
       return Number(c.timeout_minutes) > 0 ? t(`At most ${durationText(t, Number(c.timeout_minutes))}`, `Como mucho ${durationText(t, Number(c.timeout_minutes))}`) : t('No time limit yet', 'Sin límite')

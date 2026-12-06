@@ -34,7 +34,19 @@ import { answerInOriginal } from '~/utils/docTranslations'
 import type { DocField } from '~/utils/docFields'
 import { respectsRecallQueue, type RecallQueueState } from '~/utils/automationAudience'
 import { namedRecipients } from '~/server/utils/audienceMembers'
-import { isValidQuietHours, localParts, nextAllowedSendTime, segmentCarryOverDue, segmentDailyLimit, segmentIsDue, type QuietHours, type SegmentSchedule } from '~/utils/automationTiming'
+import {
+  isValidQuietHours,
+  isVisitWait,
+  localParts,
+  nextAllowedSendTime,
+  segmentCarryOverDue,
+  segmentDailyLimit,
+  segmentIsDue,
+  visitWaitPlan,
+  type QuietHours,
+  type SegmentSchedule,
+  type VisitWaitPlan,
+} from '~/utils/automationTiming'
 import { automationFieldValue, findLeadAnswer, leadAnswersFromEvents, type MergeContext } from '~/utils/automationFields'
 import { DEFAULT_CLINIC_TIMEZONE } from '~/utils/clinicClock'
 import { fetchAllRows } from '~/composables/useFetchAllRows'
@@ -520,8 +532,15 @@ async function walkRun(supabase: any, run: SequenceRun, origin: string, opts: { 
   const appointment = run.appointment_id
     ? ((await supabase.from('appointments').select('id, status, deleted_at, starts_at, confirmation_status, confirmation_answered_at, reminder_sent_at').eq('id', run.appointment_id).maybeSingle()).data as AppointmentState | null)
     : null
-  if (await appointmentGone(supabase, run, rule, appointment)) return
+  // A rule that counts down to the visit inside its steps ("wait until 1 day
+  // before the appointment") is about that visit as much as a "1 day before"
+  // trigger is: a cancelled visit ends it.
+  const waitsForVisit = actions.some((a) => a.action_type === 'delay' && isVisitWait(a.config))
+  if (await appointmentGone(supabase, run, rule, appointment, waitsForVisit)) return
   const late = lateForVisit(run, rule, appointment)
+  // Set when a wait counted back from the visit is already behind us: the
+  // messages after it are left out until the next wait (visitWaitPlan).
+  let skipping: string | null = null
 
   // An event the trigger held back ("3 hours after check-in"): what the rule
   // asked of the person then is asked again now, before its first step --
@@ -532,6 +551,20 @@ async function walkRun(supabase: any, run: SequenceRun, origin: string, opts: { 
       return
     }
     await supabase.from('automation_sequence_runs').update({ context: { ...(run.context as object), recheckFilters: false } }).eq('id', run.id)
+  }
+
+  // ---- a wait counted back from the visit, woken: the visit may have moved
+  // since the run parked, so where the wait ends is worked out again.
+  if (current && run.waiting_for === 'delay' && current.action_type === 'delay' && isVisitWait(current.config)) {
+    const plan = visitWaitPlan(current.config, appointment?.starts_at, new Date())
+    if (plan.kind === 'wait') {
+      await supabase.from('automation_sequence_runs').update({ resume_at: plan.parkUntil.toISOString() }).eq('id', run.id)
+      return
+    }
+    // Reached on time ('passed': the moment came while it slept), what follows
+    // goes out. The visit already started, or no visit left to count from:
+    // what follows is left out (the latter only if the step says so).
+    if (plan.reason === 'started' || (plan.reason === 'no_visit' && plan.skip)) skipping = visitWaitSkipDetail(plan)
   }
 
   // ---- where to start
@@ -577,7 +610,31 @@ async function walkRun(supabase: any, run: SequenceRun, origin: string, opts: { 
     const position = isRoot ? { next_position: action.position + 1 } : {}
     const eventPosition = isRoot ? action.position : null
 
+    if (action.action_type === 'delay' && isVisitWait(action.config)) {
+      const plan = visitWaitPlan(action.config, appointment?.starts_at, new Date())
+      if (plan.kind === 'passed') {
+        // Already behind us: no wait. Whether what follows is sent is the
+        // step's own choice, until the visit itself has started.
+        skipping = plan.skip ? visitWaitSkipDetail(plan) : null
+        await supabase.from('automation_sequence_runs').update({ ...position, current_action_id: next?.id ?? null, waiting_for: null }).eq('id', run.id)
+        await logRunEvent(supabase, run, { outcome: 'skipped', position: eventPosition, action, detail: visitWaitPassedDetail(plan) })
+        last = action
+        action = next
+        continue
+      }
+      let until = plan.until
+      if (next && isMessage(next) && rule.quiet_hours) until = nextAllowedSendTime(until, rule.quiet_hours, tz)
+      const parkUntil = until.getTime() < plan.parkUntil.getTime() ? until : plan.parkUntil
+      await supabase
+        .from('automation_sequence_runs')
+        .update({ ...position, resume_at: parkUntil.toISOString(), attempts: 0, last_error: null, current_action_id: action.id, waiting_for: 'delay', wait_deadline: null })
+        .eq('id', run.id)
+      await logRunEvent(supabase, run, { outcome: 'waiting', position: eventPosition, action, detail: `Until ${until.toISOString()} (before the visit at ${appointment?.starts_at})` })
+      return
+    }
+
     if (action.action_type === 'delay') {
+      skipping = null
       let resumeAt = new Date(Date.now() + delayMinutes(action.config) * 60_000)
       // A wait that ends at 3 a.m. should not send at 3 a.m.
       if (next && isMessage(next) && rule.quiet_hours) resumeAt = nextAllowedSendTime(resumeAt, rule.quiet_hours, tz)
@@ -591,6 +648,7 @@ async function walkRun(supabase: any, run: SequenceRun, origin: string, opts: { 
     }
 
     if (action.action_type === 'wait_until') {
+      skipping = null
       const event = String(action.config?.event ?? '')
       if (!(WAIT_EVENTS as readonly string[]).includes(event)) {
         await logRunEvent(supabase, run, { outcome: 'skipped', position: eventPosition, action, detail: `Unknown event "${event}"; taking the timeout path.` })
@@ -632,12 +690,12 @@ async function walkRun(supabase: any, run: SequenceRun, origin: string, opts: { 
       continue
     }
 
-    if (late && (isMessage(action) || action.action_type === 'notify')) {
+    if ((late || skipping) && (isMessage(action) || action.action_type === 'notify')) {
       await supabase
         .from('automation_sequence_runs')
         .update({ ...position, attempts: 0, last_error: null, current_action_id: next?.id ?? null, waiting_for: null })
         .eq('id', run.id)
-      await logRunEvent(supabase, run, { outcome: 'skipped', position: eventPosition, action, detail: late })
+      await logRunEvent(supabase, run, { outcome: 'skipped', position: eventPosition, action, detail: (late ?? skipping)! })
       last = action
       action = next
       continue
@@ -910,13 +968,13 @@ const countsDownToVisit = (rule: EngineRule) => isUpcomingVisitAtom(ruleAtom(rul
  * Checked before every advance, which is also the only time a run can act, so
  * nothing has to find these runs at the moment of the delete.
  */
-async function appointmentGone(supabase: any, run: SequenceRun, rule: EngineRule, appt: AppointmentState | null): Promise<boolean> {
+async function appointmentGone(supabase: any, run: SequenceRun, rule: EngineRule, appt: AppointmentState | null, waitsForVisit = false): Promise<boolean> {
   if (!appt) return false
   if (appt.deleted_at) {
     await stopRun(supabase, run, 'appointment_deleted')
     return true
   }
-  if (appt.status === 'cancelled' && countsDownToVisit(rule)) {
+  if (appt.status === 'cancelled' && (countsDownToVisit(rule) || waitsForVisit)) {
     await stopRun(supabase, run, 'appointment_cancelled')
     return true
   }
@@ -965,6 +1023,23 @@ interface AppointmentState {
  * tag or a lead move is no less true for being late. Every step of one walk
  * shares the walk's due time, since a walk only ever stops at a park.
  */
+/** Why a wait counted back from the visit did not wait, for the Executions tab. */
+function visitWaitPassedDetail(plan: Extract<VisitWaitPlan, { kind: 'passed' }>): string {
+  const what =
+    plan.reason === 'no_visit'
+      ? 'There is no visit to count back from'
+      : plan.reason === 'started'
+        ? 'The visit has already started'
+        : 'That moment before the visit had already passed'
+  return plan.skip ? `${what}; the messages up to the next wait are left out.` : `${what}; carrying on.`
+}
+
+function visitWaitSkipDetail(plan: Extract<VisitWaitPlan, { kind: 'passed' }>): string {
+  return plan.reason === 'started'
+    ? 'Due before the visit, which has already started; not sent late.'
+    : 'Left out: the wait before it counted back from the visit, and that moment had already passed.'
+}
+
 function lateForVisit(run: SequenceRun, rule: EngineRule, appt: AppointmentState | null): string | null {
   if (!appt || !countsDownToVisit(rule)) return null
   const visit = new Date(appt.starts_at).getTime()
@@ -1386,6 +1461,12 @@ async function branchFacts(supabase: any, run: SequenceRun, subject: Subject, co
         // on a copy sent in another language reads as the original's, which
         // is what the condition was written against ("Yes" is "Sí").
         facts[factKey(c)] = answerInOriginal(block, block?.value) ?? undefined
+      }
+    }
+    if (used.has('doc_completed')) {
+      for (const c of config.conditions ?? []) {
+        if (c.field !== 'doc_completed' || !c.doc_template_id) continue
+        facts[factKey(c)] = !!(await completedDocSince(supabase, run, c.doc_template_id))
       }
     }
     // "Cumple estas condiciones": the group-send conditions, asked of this

@@ -9,7 +9,8 @@ import { asEmailDesign, emailDesignHasContent, emailDesignTokens, emailStepSends
 import { asAudienceRef, asAudienceRefs, asPatientIds, type AudienceRef } from './automationAudience'
 import { MESSAGE_STEPS, OUTLETS, VALUELESS_OPS, conditionFieldDef, stepDef, waitEventDef, type Pair } from './automationCatalog'
 import { audienceFieldDef, conditionIncomplete, rulesAreEmpty, sanitizeAudienceRules, segmentConditions, type AudienceRules } from './audienceRules'
-import { asTriggerAtom, atomFromLegacy, atomProblem, isGroupAtom, isLeadAtom, onlyIfFilters, ruleAtom, type TriggerAtom } from './automationTrigger'
+import { asTriggerAtom, atomFromLegacy, atomProblem, isGroupAtom, isLeadAtom, momentDef, onlyIfFilters, ruleAtom, type TriggerAtom } from './automationTrigger'
+import { isVisitWait } from './automationTiming'
 
 export interface DraftStep {
   id: string
@@ -354,7 +355,15 @@ export function findProblems(rule: DraftRule, steps: DraftStep[], templates: Tem
         if (!/^https?:\/\/\S+$/i.test(String(c.url ?? '').trim())) add(step.id, 'A webhook step has no valid URL.', 'Un webhook no tiene una URL válida.')
         break
       case 'delay':
-        if (!(Number(c.delay_minutes) > 0)) add(step.id, 'A wait step has no duration.', 'Un paso de «Esperar» no tiene duración.')
+        if (isVisitWait(c)) {
+          // Counted back from the visit the run is about: a trigger with no
+          // visit in it (a lead, a birthday, a group send) has none to count from.
+          const atom = ruleAtom(rule)
+          if (!momentDef(atom.subject, atom.moment)?.appointmentContext || atom.send_to === 'referrer') {
+            add(step.id, 'A wait counted back from the visit needs a trigger about an appointment.', 'Una espera hasta antes de la cita necesita un disparador de cita.')
+          }
+          if (!(Number(c.before_visit_minutes) >= 0)) add(step.id, 'A wait before the visit does not say how long before.', 'Una espera hasta antes de la cita no dice cuánto antes.')
+        } else if (!(Number(c.delay_minutes) > 0)) add(step.id, 'A wait step has no duration.', 'Un paso de «Esperar» no tiene duración.')
         break
       case 'wait_until': {
         const ev = waitEventDef(String(c.event ?? ''))
@@ -379,6 +388,9 @@ export function findProblems(rule: DraftRule, steps: DraftStep[], templates: Tem
           if (def.value === 'doc_answer' && !(isUuid(cond.doc_template_id) && cond.doc_field_id)) {
             add(step.id, 'A form-answer condition does not say which form and question.', 'Una condición de respuesta no dice qué formulario y qué pregunta.')
           }
+          if (def.value === 'doc_completed' && !isUuid(cond.doc_template_id)) {
+            add(step.id, 'A "completed the form" condition does not say which form.', 'Una condición «Ha rellenado el formulario» no dice qué formulario.')
+          }
           if (def.value === 'lead_answer' && !cond.answer_key) {
             add(step.id, 'A lead form condition does not say which question.', 'Una condición del formulario del lead no dice qué pregunta.')
           }
@@ -391,7 +403,7 @@ export function findProblems(rule: DraftRule, steps: DraftStep[], templates: Tem
             }
           }
           if (!cond.op) add(step.id, `The condition "${def.label[0]}" has no comparison.`, `La condición «${def.label[1]}» no tiene comparación.`)
-          const valueless = VALUELESS_OPS.includes(String(cond.op))
+          const valueless = VALUELESS_OPS.includes(String(cond.op)) || def.value === 'doc_completed'
           const empty = cond.value === undefined || cond.value === null || cond.value === '' || (Array.isArray(cond.value) && cond.value.length === 0)
           if (!valueless && empty) add(step.id, `The condition "${def.label[0]}" has no value.`, `La condición «${def.label[1]}» no tiene valor.`)
         }
@@ -446,6 +458,8 @@ export function stepsBefore(steps: DraftStep[], id: string): DraftStep[] {
 export function formsSentBefore(steps: DraftStep[], id: string): string[] {
   const ids = new Set<string>()
   for (const s of stepsBefore(steps, id)) {
+    // An email carries a form too (its button opens it).
+    if (s.action_type === 'email' && emailStepSendsForm(s.config ?? {}) && isUuid(s.config?.doc_template_id)) ids.add(s.config.doc_template_id)
     if (s.action_type !== 'whatsapp_template') continue
     for (const d of Array.isArray(s.config?.doc_template_ids) ? s.config.doc_template_ids : []) if (isUuid(d)) ids.add(d)
   }

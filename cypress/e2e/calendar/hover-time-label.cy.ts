@@ -2,8 +2,8 @@ import { seedVisit } from '../../support/calendar'
 
 // With the pointer anywhere on the grid, the hour gutter marks the time it is
 // at, so a row can be read off without following a gridline across the
-// screen. It follows the pointer over a visit's card as well as over a free
-// slot, and goes when the pointer leaves the grid.
+// screen. Over a free slot it is the slot under the pointer; over a visit's
+// card it is that visit's start. It goes when the pointer leaves the grid.
 
 const label = () => cy.get('[data-cy=hover-time-label]')
 const rectOf = ($el: JQuery<HTMLElement>) => $el[0].getBoundingClientRect()
@@ -44,6 +44,12 @@ describe('Calendar: the time under the pointer', () => {
       // element covered that way as not visible.
       cy.contains('[data-cy=appt-block]', 'Hora Marcada').then(($b) => {
         cy.wrap($b).trigger('pointermove', rectOf($b).width / 2, 2, { pointerType: 'mouse', scrollBehavior: 'center' })
+      })
+      label().should('be.visible').and('have.text', '11:00')
+
+      // Low on the card too: the visit's start, not the slot under the pointer.
+      cy.contains('[data-cy=appt-block]', 'Hora Marcada').then(($b) => {
+        cy.wrap($b).trigger('pointermove', rectOf($b).width / 2, rectOf($b).height - 4, { pointerType: 'mouse', scrollBehavior: 'center' })
       })
       label().should('be.visible').and('have.text', '11:00')
     })

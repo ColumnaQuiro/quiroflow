@@ -3,7 +3,7 @@ import { todayAt } from '../../support/calendar'
 // "Expand the calendar": the toolbar button folds the sidebar to its icons
 // and shows the month as one row over the grid, giving the week's room
 // columns the width for the patients' names. Hovering a visit marks, in that
-// row, the days the patient comes this month.
+// row, the days the patient comes this month, for as long as it is hovered.
 //
 // And the date controls: ‹ › and "Today" come first and never move. With the
 // date in front of them, each change in its length slid the arrows under the
@@ -44,15 +44,21 @@ describe('The expanded calendar', () => {
       cy.get('[data-cy=month-strip-day][aria-current=date]').should('exist')
 
       cy.contains('[data-cy=appt-block]', 'Marcada', { timeout: 20000 }).trigger('pointerenter', { pointerType: 'mouse' })
-      cy.get('[data-cy=month-strip-patient]').should('contain.text', 'Marcada Varias Veces').and('contain.text', '2 visits')
+      // The pill counts the visits still ahead, not the month's: whether
+      // today's 10:00 is still ahead depends on when this runs.
+      cy.get('[data-cy=month-strip-patient]').should('contain.text', 'Marcada Varias Veces').invoke('text').should('match', /\d+ visits? left|No visits left/)
       cy.get('[data-cy=month-strip-day][data-marked]').should('have.length', 2)
       cy.contains('[data-cy=appt-block]', 'Marcada').should('have.attr', 'data-marked-patient', 'true')
 
-      // It stays marked once the pointer has moved on, until cleared.
+      // Everything the hover marked goes when the pointer leaves the visit.
       cy.contains('[data-cy=appt-block]', 'Marcada').trigger('pointerleave', { pointerType: 'mouse' })
-      cy.get('[data-cy=month-strip-patient]').should('contain.text', 'Marcada Varias Veces')
-      cy.get('[data-cy=month-strip-patient] button').click()
+      cy.get('[data-cy=month-strip-patient]').should('not.exist')
       cy.get('[data-cy=month-strip-day][data-marked]').should('not.exist')
+      cy.contains('[data-cy=appt-block]', 'Marcada').should('not.have.attr', 'data-marked-patient', 'true')
+
+      // A day in the row opens that day in Day view.
+      cy.get('[data-cy=month-strip-day][aria-current=date]').click()
+      cy.get('[data-cy=calendar-toolbar] select').should('have.value', 'day')
 
       // The sidebar's own button opens it again, and that ends the expanded view.
       cy.get('[data-collapsed] button[aria-label="Expand sidebar"]').click()

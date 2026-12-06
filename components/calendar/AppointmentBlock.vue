@@ -313,10 +313,13 @@ const strikeClass = 'line-through decoration-ink-500 decoration-1'
 // initial off (calendarView.practitionerBadge).
 const struckOrDone = computed(() => props.view.stage === 'completed' || struck.value)
 
-const metaText = computed(() => {
-  if (ladder.value.meta === 'time') return props.view.timeLabel
+// What follows the time on the meta line. The time is its own span and never
+// shrinks: in a narrow week column the whole line used to truncate as one,
+// and the time itself came out as "10:…", the one thing the line is for.
+const metaRest = computed(() => {
+  if (ladder.value.meta === 'time') return ''
   // The initial already says whose visit it is; without it, the name does.
-  return [props.view.timeLabel, props.view.typeName, props.view.practitioner ? null : props.view.practitionerName].filter(Boolean).join(' · ')
+  return [props.view.typeName, props.view.practitioner ? null : props.view.practitionerName].filter(Boolean).join(' · ')
 })
 
 // The name, first name first: the surname is added only when the whole of it
@@ -513,8 +516,8 @@ const ariaLabel = computed(() =>
         :name="view.practitioner.name"
         :class="struckOrDone ? 'opacity-70' : ''"
       />
-      <span v-if="!isSolid" class="h-2 w-2 shrink-0 rounded-[2px]" :class="view.stage === 'completed' ? 'opacity-70' : ''" :style="{ background: typeColor }" />
-      <span v-if="ladder.meta !== 'none'" class="min-w-0 shrink truncate">{{ metaText }}</span>
+      <span v-if="ladder.meta !== 'none'" class="shrink-0 whitespace-nowrap tabular-nums" data-cy="appt-block-time">{{ view.timeLabel }}</span>
+      <span v-if="ladder.meta !== 'none' && metaRest" class="-ml-1 min-w-0 shrink truncate">{{ `· ${metaRest}` }}</span>
       <span class="grow" />
       <span v-if="ladder.moved" class="inline-flex shrink-0 items-center gap-0.5" :title="t('Moved before', 'Movida antes')" data-cy="appt-block-moved">
         <CalendarBlockIcon kind="moved" />{{ view.movedCount }}

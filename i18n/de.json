@@ -1709,6 +1709,8 @@
   "Sent {0} times.": "{0}-mal gesendet.",
   "{0}: visit completed": "{0}: Besuch abgeschlossen",
   "{0} {1} in {2}": "{0} {1|visit=Termin|visits=Termine} im {2}",
+  "No visits left in {0}": "Keine Termine mehr im {0}",
+  "{0} {1} left in {2}": "Noch {0} {1|visit=Termin|visits=Termine} im {2}",
   "{0}, has a visit": "{0}, hat einen Termin",
   "Download {0} patients": "{0} Patienten herunterladen",
   "Load «{0}»": "„{0}“ laden",
@@ -12380,6 +12382,7 @@
   "Bono session used by a family member": "Paketsitzung von einem Familienmitglied genutzt",
   "Shared bono": "Geteiltes Paket",
   "Visit of": "Besuch von",
-  "Balance adjustment": "Saldoausgleich"
+  "Balance adjustment": "Saldoausgleich",
+  "Open this day": "Diesen Tag öffnen"
  }
 }

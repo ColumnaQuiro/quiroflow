@@ -10,9 +10,9 @@ import { calendarBlockColors } from '../../utils/calendarPalette'
 // The days of the week on screen are banded. Hovering a visit marks the days
 // that patient comes this month, each in its visit's appointment-type colour
 // (filled ahead of today, pale before it; a day with two visits takes the
-// first one's colour, the visit they walk in for), and
-// the patient stays marked when the pointer leaves the visit, so it can move
-// up here to read them, until another visit is hovered or the × clears it.
+// first one's colour, the visit they walk in for), for as long as the visit
+// stays hovered: the marks go when the pointer leaves it. The pill counts the
+// month's visits still ahead ("Faltan 2 citas en dic").
 
 const props = withDefaults(defineProps<{
   /** Any day of the month to draw. */
@@ -26,13 +26,14 @@ const props = withDefaults(defineProps<{
   patientName: string | null
   /** Whether the marked patient's visits have arrived. */
   markedState: 'ready' | 'loading' | 'failed'
+  /** Of the month's visits for the marked patient, those still ahead of now. */
+  remaining?: number
+  /** All of the month's visits for the marked patient. */
+  total?: number
   /** The calendar's privacy mode: the name is blurred as on the blocks. */
   privacy?: boolean
-  /** Hovering a visit marks its patient here (the person's "Marcar los días
-   *  del paciente", utils/calendarView). Off, the hint that says so goes too. */
-  markOnHover?: boolean
-}>(), { privacy: false, markOnHover: true })
-const emit = defineEmits<{ pick: [day: Date]; shift: [months: -1 | 1]; clear: [] }>()
+}>(), { privacy: false, remaining: 0, total: 0 })
+const emit = defineEmits<{ pick: [day: Date]; shift: [months: -1 | 1] }>()
 
 const t = useT()
 const LETTERS_ES = ['L', 'M', 'X', 'J', 'V', 'S', 'D']
@@ -84,12 +85,20 @@ function markStyle(color: string | null, past: boolean): Record<string, string> 
   return { background: c.fill, '--mark-on': c.text }
 }
 
-const markedCount = computed(() => days.value.filter((d) => d.marked).length)
+// "Faltan 2 citas en dic": the visits still ahead this month. A month that is
+// already over has none left, so it says how many it had instead.
+const monthOver = computed(() => days.value.every((d) => d.past))
 const summary = computed(() => {
   if (props.markedState === 'loading') return t('Looking up their visits…', 'Buscando sus citas…')
   if (props.markedState === 'failed') return t('Could not load their visits', 'No se han podido cargar sus citas')
-  const n = markedCount.value
-  return t(`${n} ${n === 1 ? 'visit' : 'visits'} in ${monthLabel.value}`, `${n} ${n === 1 ? 'cita' : 'citas'} en ${monthLabel.value}`)
+  const m = monthLabel.value
+  if (monthOver.value) {
+    const n = props.total
+    return t(`${n} ${n === 1 ? 'visit' : 'visits'} in ${m}`, `${n} ${n === 1 ? 'cita' : 'citas'} en ${m}`)
+  }
+  const n = props.remaining
+  if (n === 0) return t(`No visits left in ${m}`, `No le quedan citas en ${m}`)
+  return t(`${n} ${n === 1 ? 'visit' : 'visits'} left in ${m}`, `${n === 1 ? 'Falta' : 'Faltan'} ${n} ${n === 1 ? 'cita' : 'citas'} en ${m}`)
 })
 </script>
 
@@ -134,13 +143,9 @@ const summary = computed(() => {
 
     <span class="grow" />
 
-    <div v-if="patientName" class="flex min-w-0 shrink items-center gap-2 rounded-ctl border border-brand-tintBorder bg-brand-tint py-1 pl-3 pr-1 text-[12.5px]" data-cy="month-strip-patient">
+    <div v-if="patientName" class="flex min-w-0 shrink items-center gap-2 rounded-ctl border border-brand-tintBorder bg-brand-tint px-3 py-1 text-[12.5px]" data-cy="month-strip-patient">
       <span class="truncate font-normal text-brand-text" :class="privacy ? 'select-none blur-sm' : ''">{{ patientName }}</span>
       <span class="shrink-0 whitespace-nowrap text-ink-600">{{ summary }}</span>
-      <button type="button" class="flex h-6 w-6 shrink-0 items-center justify-center rounded-pill text-ink-500 hover:bg-surface" :aria-label="t('Stop marking this patient', 'Dejar de marcar a este paciente')" @click="emit('clear')">
-        <UiCloseIcon />
-      </button>
     </div>
-    <span v-else-if="markOnHover" class="hidden shrink-0 text-[12px] text-ink-muted xl:inline">{{ t('Hover a visit to see the days that patient comes', 'Pasa el ratón por una cita para ver qué días viene ese paciente') }}</span>
   </div>
 </template>

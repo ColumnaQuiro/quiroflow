@@ -31,6 +31,7 @@ const allGroups = computed(() => [
   {
     label: t('Growth & Performance', 'Crecimiento y rendimiento'),
     items: [
+      { to: '/reports/leads', label: t('Leads', 'Leads'), description: t('How many leads came in, from which channel and campaign, what each cost and how many became patients.', 'Cuántos leads entraron, de qué canal y campaña, cuánto costó cada uno y cuántos acabaron siendo pacientes.'), icon: ICONS.trendingUp },
       { to: '/reports/retention', label: t('Retention', 'Retención'), description: t('Who comes back by month of first visit, rebooking by practitioner, and care plans left unfinished.', 'Quién vuelve según el mes de su primera visita, reservas por profesional y planes sin terminar.'), icon: ICONS.trendingUp },
       { to: '/reports/recalls', label: t('Recalls', 'Recuperaciones'), description: t('What the recall automations brought back: who each one reached, who replied, booked and came.', 'Lo que han recuperado las automatizaciones: a quién llegó cada una, quién respondió, reservó y vino.'), icon: ICONS.trendingUp },
       { to: '/reports/referrals', label: t('Referrals', 'Recomendaciones'), description: t('Who brought whom through their referral link, who came, and whose reward is still to give.', 'Quién trajo a quién con su enlace, quién vino y a quién falta darle su detalle.'), icon: ICONS.trendingUp },

@@ -53,6 +53,12 @@ export const tokens = {
           subtle: themeColor('--color-surface-subtle'),
           subtle2: themeColor('--color-surface-subtle2'),
         },
+        // The calendar grid's lines (assets/css/theme.css).
+        cal: {
+          hour: themeColor('--color-cal-hour'),
+          half: themeColor('--color-cal-half'),
+          quarter: themeColor('--color-cal-quarter'),
+        },
         line: {
           DEFAULT: themeColor('--color-line'),
           control: themeColor('--color-line-control'),

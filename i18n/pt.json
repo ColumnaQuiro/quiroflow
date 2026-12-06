@@ -1709,6 +1709,8 @@
   "Sent {0} times.": "Enviada {0} vezes.",
   "{0}: visit completed": "{0}: visita concluída",
   "{0} {1} in {2}": "{0} {1|visit=consulta|visits=consultas} em {2}",
+  "No visits left in {0}": "Não tem mais consultas em {0}",
+  "{0} {1} left in {2}": "{1|visit=Falta|visits=Faltam} {0} {1|visit=consulta|visits=consultas} em {2}",
   "{0}, has a visit": "{0}, tem consulta",
   "Download {0} patients": "Transferir {0} pacientes",
   "Load «{0}»": "Carregar «{0}»",
@@ -12380,6 +12382,7 @@
   "Bono session used by a family member": "Sessão do pack usada por um familiar",
   "Shared bono": "Pack partilhado",
   "Visit of": "Visita de",
-  "Balance adjustment": "Ajuste de saldo"
+  "Balance adjustment": "Ajuste de saldo",
+  "Open this day": "Ver este dia"
  }
 }

@@ -41,7 +41,7 @@ const base = {
   internalNotes: [],
   logLabel: 'test',
 }
-const BOOKED = { moved: false, typeName: 'Primera visita', slot: { date: '2026-12-02', time: '16:30' }, practitionerName: 'Marta Ríos', quiet: false, address: null, near: [], earlierOffer: false, repeatLateChange: false, forSomeoneElse: false }
+const BOOKED = { moved: false, typeName: 'Primera visita', slot: { date: '2026-12-02', time: '16:30' }, practitionerName: 'Marta Ríos', quiet: false, address: null, near: [], earlierOffer: false, noticeRuleMayApply: false, forSomeoneElse: false }
 
 describe('a reply with nothing to send', () => {
   it('is tried once more on the fallback model', async () => {
@@ -116,7 +116,7 @@ describe('words around what it did', () => {
 
   it('count a visit the code already booked as this reply\'s own', async () => {
     const { client } = fakeClient([says('Tu cita queda cambiada al miércoles 2 de diciembre a las 16:30. Es la segunda vez con poco aviso; intenta avisarnos antes cuando puedas.')])
-    const run = await runReceptionistModel(client, { ...base, book: async () => ({ content: 'no', isError: true }), standingTimes: new Set(['9:30']), alreadyBooked: { input: { date: '2026-12-02', time: '16:30', move_visit_on: '2026-11-26 09:30' }, details: { ...BOOKED, moved: true, repeatLateChange: true } } })
+    const run = await runReceptionistModel(client, { ...base, book: async () => ({ content: 'no', isError: true }), standingTimes: new Set(['9:30']), alreadyBooked: { input: { date: '2026-12-02', time: '16:30', move_visit_on: '2026-11-26 09:30' }, details: { ...BOOKED, moved: true, noticeRuleMayApply: true } } })
     expect(run.refused).toBe(false)
     expect(run.checks).toEqual([])
     expect(run.toolUses).toEqual([{ name: 'book_appointment', input: { date: '2026-12-02', time: '16:30', move_visit_on: '2026-11-26 09:30' }, ok: true }])

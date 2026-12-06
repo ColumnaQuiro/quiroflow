@@ -19,7 +19,7 @@ import { CANCELLATION_REASONS, isCancellationReason, type CancellationReason } f
 import { deferFirstVisit, findLastCancelledVisit, isFirstVisitStage, recordCancellationReason } from '~/server/utils/cancellationReasons'
 import { leadPhoneAsContactNumber, phoneMatches, toE164Loose, whatsappDigits } from '~/utils/phone'
 import { inverseRelation, type FamilyRelation } from '~/utils/familyRelations'
-import { MAX_SLOTS_TO_TAP, SLOT_HOLD_MINUTES, agreedDueAt, cleanSlots, isLateNotice, lateChangeNote, lateChangeStaffNote, priorLateChanges, LATE_NOTICE_WINDOW_DAYS, type LateChangeRow, type OfferedSlot } from '~/utils/receptionistConversion'
+import { MAX_SLOTS_TO_TAP, SLOT_HOLD_MINUTES, agreedDueAt, cleanSlots, changeNoticeNote, changeNoticeStaffNote, isNoticeWorthStating, noticeHours, priorChangeNotices, LATE_NOTICE_WINDOW_DAYS, type LateChangeRow, type OfferedSlot } from '~/utils/receptionistConversion'
 import { BROUGHT_RELATIONS, MINOR_AGE, REPEAT_CHANGE_LIMIT, repeatChangeRefusal, countWithChangeToday, repeatChangeAfterCancelNote, repeatChangeOfferRefusal, accentBlindPrefix, findTypeByExactName, findTypeByName, matchChild, matchReferrer, newPatientDetails, typePrice } from '~/utils/receptionistTypes'
 import { offeredTypeAt } from '~/utils/receptionistFollowThrough'
 import { waitlistTimeFromReceptionist } from '~/utils/waitlistOffer'
@@ -614,10 +614,13 @@ export function bookingTool(ctx: BookingContext): (input: unknown) => Promise<Bo
     const practitionerName = (practitioner as { full_name: string | null } | null)?.full_name ?? null
     const window = await resolveWindow(ctx.service, ctx.accountId, { startsAt: start.toISOString(), appointmentTypeId: type.id, practitionerId: chosen.practitionerId })
 
-    // A visit moved to another day with under a day's notice: once is nothing,
-    // a second time is said (lateChangeNote). Read before the change.
-    const lateMove = Boolean(moving) && isLateNotice(new Date(), moving!.startsAt) && clinicDateOf(new Date(moving!.startsAt), ctx.timeZone) !== date
-    const priorLateMoves = lateMove && ctx.person.patientId ? await loadPriorLateChanges(ctx, ctx.person.patientId) : 0
+    // A visit moved to another day less than a week before it: the model is
+    // given the notice and their earlier changes, and the clinic's own rule
+    // (a knowledge card) decides whether anything is said (changeNoticeNote).
+    // A new time the same day is a nudge, not a lost visit. Read before the change.
+    const moveNotice = moving && clinicDateOf(new Date(moving.startsAt), ctx.timeZone) !== date ? noticeHours(new Date(), moving.startsAt) : null
+    const lateMove = isNoticeWorthStating(moveNotice)
+    const priorMoves = lateMove && ctx.person.patientId ? await loadPriorChangeNotices(ctx, ctx.person.patientId) : []
 
     const chiropractorNote = !moving && typeof value.note_for_chiropractor === 'string' ? value.note_for_chiropractor.replace(/\s+/g, ' ').trim().slice(0, 300) : ''
     used.add(whom)
@@ -664,7 +667,7 @@ export function bookingTool(ctx: BookingContext): (input: unknown) => Promise<Bo
       ? ` para ${child.existing ? [child.existing.firstName, child.existing.lastName].filter(Boolean).join(' ') : child.name}${child.existing ? (confirmed ? ' (marcado como menor, con quien escribe como tutor)' : '') : ' (ficha nueva, menor, con quien escribe como tutor)'}`
       : relative ? ` para ${[relative.firstName, relative.lastName].filter(Boolean).join(' ')} (familiar en su ficha)` : brought ? ` para ${brought.name} (ficha nueva, referida por quien escribe)` : referrer ? ' (referido por un paciente, anotado en su ficha)' : ''
     const summary = moving
-      ? `He movido su ${type.name} del ${was} al ${when}${practitionerName ? ` con ${practitionerName}` : ''}.${lateMove ? lateChangeStaffNote(priorLateMoves) : ''}`
+      ? `He movido su ${type.name} del ${was} al ${when}${practitionerName ? ` con ${practitionerName}` : ''}.${lateMove ? changeNoticeStaffNote(moveNotice, priorMoves) : ''}`
       : `He reservado ${type.name}${forChild} el ${when}${practitionerName ? ` con ${practitionerName}` : ''}.${chiropractorNote ? ` Lo que cuenta (anotado en la cita): «${chiropractorNote}».` : ''}`
     console.info(`[receptionist] ${moving ? 'moved' : 'booked'} appointment ${appointmentId} (account ${ctx.accountId})`)
 
@@ -707,7 +710,7 @@ export function bookingTool(ctx: BookingContext): (input: unknown) => Promise<Bo
     return {
       content: [
         `${moving ? 'Moved' : 'Booked'}: ${type.name}${child ? ` for ${child.name}, in the child's name with them as tutor` : relative ? ` for ${relative.firstName}, in their own name` : brought ? ` for ${brought.firstName}, in their own name, referred by the person writing` : ''}, ${whenEn}${practitionerName ? `, with ${practitionerName}` : ''}. ${moving ? 'Their old time is free again.' : relative || brought ? `${(relative ?? brought)!.firstName} will get the clinic's usual confirmation themselves${brought ? ', on their own phone' : ''}.` : quiet ? 'They asked not to get automatic messages, so no confirmation or reminder will be sent: do not promise one.' : `They will also get the clinic's usual confirmation${child ? ', as the tutor' : ''}.`} Tell them, with the day and time in words.`,
-        lateMove ? lateChangeNote(priorLateMoves, 'moved') : '',
+        lateMove ? changeNoticeNote(moveNotice, priorMoves, 'moved') : '',
         near.length ? `They also have ${near.length === 1 ? 'a visit' : 'visits'} on ${near.join(' and ')}: mention ${near.length === 1 ? 'it' : 'them'}, and ask whether they want to keep ${near.length === 1 ? 'it' : 'them'}.` : '',
         address ? `It is their first visit: give them the clinic's address, ${address}.` : '',
         earlierLine,
@@ -725,7 +728,7 @@ export function bookingTool(ctx: BookingContext): (input: unknown) => Promise<Bo
           return { date: nearDate!, time: nearTime! }
         }),
         earlierOffer: Boolean(earlier),
-        repeatLateChange: lateMove && priorLateMoves >= 1,
+        noticeRuleMayApply: lateMove,
         forSomeoneElse: Boolean(child || relative || brought),
       },
     }
@@ -1190,8 +1193,9 @@ export function cancelTool(ctx: BookingContext): (input: unknown) => Promise<Too
 
     const writer = receptionistServiceClient(ctx.event) as unknown as Supa
     // Read before the change, so this one is not among the earlier ones.
-    const late = isLateNotice(new Date(), visit.startsAt)
-    const priorLate = late ? await loadPriorLateChanges(ctx, patientId) : 0
+    const notice = noticeHours(new Date(), visit.startsAt)
+    const late = isNoticeWorthStating(notice)
+    const priorLate = late ? await loadPriorChangeNotices(ctx, patientId) : []
     used = true
     const { data: changed, error } = await writer
       .from('appointments')
@@ -1230,7 +1234,7 @@ export function cancelTool(ctx: BookingContext): (input: unknown) => Promise<Too
 
     // Best-effort, as after a booking: the visit is cancelled either way.
     try {
-      await ctx.onBooked(`He cancelado su ${typeName ?? 'cita'} del ${format('es-ES')}.${late ? lateChangeStaffNote(priorLate) : ''}`)
+      await ctx.onBooked(`He cancelado su ${typeName ?? 'cita'} del ${format('es-ES')}.${late ? changeNoticeStaffNote(notice, priorLate) : ''}`)
     } catch (err) {
       console.error('[receptionist] after cancelling:', (err as Error)?.message ?? err)
     }
@@ -1244,12 +1248,13 @@ export function cancelTool(ctx: BookingContext): (input: unknown) => Promise<Too
     return {
       content: [
         `Cancelled: ${typeName ?? 'their visit'}, ${format('en-GB')}. The time is free again. Tell them it is cancelled, with the day and time in words.`,
+        // Before what to offer next, which the model otherwise lets crowd it out.
+        late ? changeNoticeNote(notice, priorLate, 'cancelled') : '',
         keeps && !firstVisit
           ? keptVisitNote(keeps)
           : atLimit
             ? repeatChangeAfterCancelNote(ctx.changesWithoutComing)
             : afterCancellingNote(firstVisit, reason, Boolean(ctx.asksWhyCancelled), { today: clinicDateOf(new Date(visit.startsAt), ctx.timeZone) === clinicDateOf(new Date(), ctx.timeZone), canWriteBack: Boolean(ctx.conversation) }),
-        late ? lateChangeNote(priorLate, 'cancelled') : '',
         remaining.length ? `They still have ${remaining.length === 1 ? 'a visit' : 'visits'} on ${remaining.join(' and ')}, which ${remaining.length === 1 ? 'stands' : 'stand'}.` : '',
       ].filter(Boolean).join(' '),
       isError: false,
@@ -1338,12 +1343,12 @@ export function cancellationReasonTool(ctx: BookingContext): (input: unknown) =>
 }
 
 /**
- * How many times they have already cancelled or moved a visit at short
- * notice (priorLateChanges), from the audit trail -- theirs, whoever made the
- * change. 0 when it cannot be read: a rule said to someone it does not apply
- * to is worse than one not said.
+ * The notice of each earlier change of theirs under a week before the visit
+ * (priorChangeNotices), from the audit trail -- theirs, whoever made the
+ * change. Empty when it cannot be read: a rule said to someone it does not
+ * apply to is worse than one not said.
  */
-async function loadPriorLateChanges(ctx: BookingContext, patientId: string): Promise<number> {
+async function loadPriorChangeNotices(ctx: BookingContext, patientId: string): Promise<number[]> {
   try {
     const since = new Date(Date.now() - LATE_NOTICE_WINDOW_DAYS * DAY_MS).toISOString()
     const { data: logs, error } = await ctx.service
@@ -1358,13 +1363,13 @@ async function loadPriorLateChanges(ctx: BookingContext, patientId: string): Pro
       .limit(200)
     if (error) throw new Error(error.message)
     const rows = ((logs ?? []) as { entity_id: string; created_at: string; changes: LateChangeRow['changes'] }[]).filter((l) => l.changes?.starts_at || l.changes?.status?.to === 'cancelled')
-    if (!rows.length) return 0
+    if (!rows.length) return []
     const { data: visits } = await ctx.service.from('appointments').select('id, starts_at').eq('account_id', ctx.accountId).in('id', [...new Set(rows.map((r) => r.entity_id))])
     const startOf = new Map(((visits ?? []) as { id: string; starts_at: string }[]).map((v) => [v.id, v.starts_at]))
-    return priorLateChanges(rows.map((r) => ({ at: r.created_at, changes: r.changes, startsAt: startOf.get(r.entity_id) ?? null })), ctx.timeZone)
+    return priorChangeNotices(rows.map((r) => ({ at: r.created_at, changes: r.changes, startsAt: startOf.get(r.entity_id) ?? null })), ctx.timeZone)
   } catch (err) {
-    console.error('[receptionist] could not count earlier short-notice changes:', (err as Error)?.message ?? err)
-    return 0
+    console.error('[receptionist] could not read earlier short-notice changes:', (err as Error)?.message ?? err)
+    return []
   }
 }
 

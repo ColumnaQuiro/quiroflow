@@ -6,12 +6,14 @@ import {
   cleanSlots,
   followUpDecision,
   isFollowUpMessage,
-  isLateNotice,
-  lateChangeNote,
-  lateChangeStaffNote,
+  changeNoticeNote,
+  changeNoticeStaffNote,
+  isNoticeWorthStating,
+  noticeHours,
+  noticeLabel,
   nudgeDueAt,
   nudgeText,
-  priorLateChanges,
+  priorChangeNotices,
   slotChoices,
   slotFromRowId,
   slotTitle,
@@ -65,40 +67,52 @@ describe('times to tap', () => {
 })
 
 describe('short notice', () => {
-  it('is under a day before the visit, and never after it', () => {
-    expect(isLateNotice('2026-11-19T07:25:00Z', '2026-11-19T09:45:00Z')).toBe(true)
-    expect(isLateNotice('2026-11-18T09:44:00Z', '2026-11-19T09:45:00Z')).toBe(false)
-    expect(isLateNotice('2026-11-19T10:00:00Z', '2026-11-19T09:45:00Z')).toBe(false)
+  it('measures the notice in hours, and has none once the visit has started', () => {
+    expect(noticeHours('2026-11-19T07:45:00Z', '2026-11-19T09:45:00Z')).toBe(2)
+    expect(noticeHours('2026-11-19T10:00:00Z', '2026-11-19T09:45:00Z')).toBeNull()
+    expect(noticeLabel(0.5, 'es')).toBe('menos de 1 h')
+    expect(noticeLabel(2.9, 'es')).toBe('2 h')
+    expect(noticeLabel(30, 'en')).toBe('30 h')
+    expect(noticeLabel(80, 'es')).toBe('3 días')
   })
 
-  it('counts earlier ones by day, whether cancelled or moved to another day', () => {
+  it('states only changes under a week before the visit: the rule is the clinic\'s, not a number here', () => {
+    // An evening-before cancellation is stated: whether it is "late" is the clinic's card's to say.
+    expect(isNoticeWorthStating(noticeHours('2026-11-18T20:00:00Z', '2026-11-19T09:45:00Z'))).toBe(true)
+    expect(isNoticeWorthStating(noticeHours('2026-11-01T09:00:00Z', '2026-11-19T09:45:00Z'))).toBe(false)
+    expect(isNoticeWorthStating(null)).toBe(false)
+  })
+
+  it('lists earlier changes by day, shortest notice, most recent first', () => {
     const rows = [
       // Cancelled two hours before.
-      { at: '2026-10-27T13:55:00Z', changes: { status: { from: 'booked', to: 'cancelled' } }, startsAt: '2026-10-27T15:00:00Z' },
+      { at: '2026-10-27T13:00:00Z', changes: { status: { from: 'booked', to: 'cancelled' } }, startsAt: '2026-10-27T15:00:00Z' },
       // Moved the evening before to the week after -- and then again, the same evening.
       { at: '2026-11-03T19:00:00Z', changes: { starts_at: { from: '2026-11-04T09:00:00Z', to: '2026-11-11T09:00:00Z' } }, startsAt: '2026-11-12T09:00:00Z' },
       { at: '2026-11-03T19:05:00Z', changes: { starts_at: { from: '2026-11-11T09:00:00Z', to: '2026-11-12T09:00:00Z' } }, startsAt: '2026-11-12T09:00:00Z' },
-      // A week ahead: plenty of notice.
-      { at: '2026-11-05T10:00:00Z', changes: { status: { from: 'booked', to: 'cancelled' } }, startsAt: '2026-11-12T10:00:00Z' },
+      // Two weeks ahead: not stated.
+      { at: '2026-10-29T10:00:00Z', changes: { status: { from: 'booked', to: 'cancelled' } }, startsAt: '2026-11-12T10:00:00Z' },
       // The same day, an hour later: a new time, not a lost visit.
       { at: '2026-11-10T08:00:00Z', changes: { starts_at: { from: '2026-11-10T15:00:00Z', to: '2026-11-10T16:00:00Z' } }, startsAt: '2026-11-10T16:00:00Z' },
       // Marked as attended: not a change of plan at all.
       { at: '2026-11-10T16:30:00Z', changes: { status: { from: 'booked', to: 'completed' } }, startsAt: '2026-11-10T16:00:00Z' },
     ]
-    expect(priorLateChanges(rows, 'Europe/Madrid')).toBe(2)
-    expect(priorLateChanges([], 'Europe/Madrid')).toBe(0)
+    expect(priorChangeNotices(rows, 'Europe/Madrid')).toEqual([14, 2])
+    expect(priorChangeNotices([], 'Europe/Madrid')).toEqual([])
   })
 
-  it('says nothing the first time, and the clinic\'s rule from the second', () => {
-    expect(lateChangeNote(0, 'cancelled')).toContain('for the first time: say nothing about fees, sessions or notice')
-    expect(lateChangeStaffNote(0)).toBe('')
-    const second = lateChangeNote(1, 'cancelled')
-    expect(second).toContain('they have done that once before')
-    expect(second).toContain('Tell them so in one kind sentence, without reproach')
-    expect(second).toContain('Never say anything has been charged or deducted')
-    expect(lateChangeNote(2, 'moved')).toContain('moved with less than 24 hours\' notice, and they have done that 2 times before')
-    // The team is told too, so the session is theirs to deduct or not.
-    expect(lateChangeStaffNote(1)).toContain('ya van 2')
+  it('gives the model the facts and leaves the rule to the clinic\'s knowledge', () => {
+    const first = changeNoticeNote(2, [], 'cancelled')
+    expect(first).toContain('This visit was cancelled 2 h before it was due to start.')
+    expect(first).toContain('have not cancelled or moved another visit')
+    expect(first).toContain('If "What you know about this clinic" has a rule about the notice needed')
+    expect(first).toContain('say nothing about notice, fees or sessions')
+    expect(first).toContain('Never say anything has been charged or deducted')
+    expect(first).not.toMatch(/24 hours/)
+    expect(changeNoticeNote(30, [5, 50], 'moved')).toContain('also cancelled or moved 2 other visits less than a week before it: 5 h, 2 days before.')
+    // The team gets the same facts, so charging or not is theirs.
+    expect(changeNoticeStaffNote(2, [])).toBe(' Aviso con 2 h de antelación: revisa si se aplica vuestra norma de cancelación.')
+    expect(changeNoticeStaffNote(0.5, [20])).toContain('menos de 1 h de antelación; otro cambio con menos de una semana en el último año (20 h)')
   })
 })
 

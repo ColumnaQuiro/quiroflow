@@ -108,15 +108,40 @@ export const SLOT_HOLD_MINUTES = 20
 // Short notice
 // ---------------------------------------------------------------------------
 
-/** A visit cancelled or moved with less notice than this is at short notice. */
-export const LATE_NOTICE_HOURS = 24
-/** How far back an earlier one still counts. */
+// What counts as short notice is the clinic's, not ours. It used to be a
+// constant here, 24 hours for every clinic, and a clinic whose rule is "free
+// up to 3 hours before" had the receptionist treating a cancellation made the
+// evening before as late (Dec 2026). So the code only states the facts -- how
+// long before the visit this change came, and how long before their earlier
+// ones -- and the rule is a knowledge card the clinic writes ("Cancelar con
+// poco aviso"), which the model applies to those facts.
+
+/**
+ * Changes with at least this much notice are not mentioned at all: no
+ * clinic's rule asks for more than a week, and saying "cancelled 20 days
+ * before" invites the model to make something of it.
+ */
+export const NOTICE_FACTS_HOURS = 7 * 24
+/** How far back an earlier change still counts. */
 export const LATE_NOTICE_WINDOW_DAYS = 365
 
-/** Whether a change made at `changedAt` to a visit starting at `startsAt` was at short notice. */
-export function isLateNotice(changedAt: string | Date, startsAt: string | Date): boolean {
+/** Hours between a change made at `changedAt` and the visit at `startsAt`; null once the visit has started. */
+export function noticeHours(changedAt: string | Date, startsAt: string | Date): number | null {
   const gap = new Date(startsAt).getTime() - new Date(changedAt).getTime()
-  return gap > 0 && gap < LATE_NOTICE_HOURS * 3600_000
+  return gap > 0 ? gap / 3600_000 : null
+}
+
+/** Whether a change with this notice is close enough to the visit to be stated to the model. */
+export function isNoticeWorthStating(hours: number | null): hours is number {
+  return hours !== null && hours < NOTICE_FACTS_HOURS
+}
+
+/** "under an hour", "2 h", "30 h", "3 days" / "menos de 1 h", "2 h", "30 h", "3 días". */
+export function noticeLabel(hours: number, lang: 'en' | 'es'): string {
+  if (hours < 1) return lang === 'es' ? 'menos de 1 h' : 'under an hour'
+  if (hours < 48) return `${Math.floor(hours)} h`
+  const days = Math.floor(hours / 24)
+  return lang === 'es' ? `${days} días` : `${days} days`
 }
 
 /** One change to a visit, as audit_logs holds it, with when the visit is now. */
@@ -128,41 +153,46 @@ export interface LateChangeRow {
 }
 
 /**
- * How many times they have already cancelled or moved a visit at short
- * notice, counted by day so "mejor el jueves... no, el viernes" is one.
+ * The notice, in hours, of each earlier change of theirs made under a week
+ * before the visit, most recent first. One per day, the shortest, so
+ * "mejor el jueves... no, el viernes" is one change and not two.
  */
-export function priorLateChanges(rows: LateChangeRow[], timeZone: string): number {
-  const days = new Set<string>()
+export function priorChangeNotices(rows: LateChangeRow[], timeZone: string): number[] {
+  const byDay = new Map<string, { at: number; hours: number }>()
   for (const row of rows) {
     const moved = row.changes?.starts_at
     const was = moved?.from ?? (row.changes?.status?.to === 'cancelled' ? row.startsAt : null)
     if (!was) continue
-    // A new time the same day at short notice is a nudge, not a lost visit.
+    // A new time the same day is a nudge, not a lost visit.
     if (moved?.from && moved?.to && clinicDateOf(new Date(moved.from), timeZone) === clinicDateOf(new Date(moved.to), timeZone)) continue
-    if (isLateNotice(row.at, was)) days.add(clinicDateOf(new Date(row.at), timeZone))
+    const hours = noticeHours(row.at, was)
+    if (!isNoticeWorthStating(hours)) continue
+    const day = clinicDateOf(new Date(row.at), timeZone)
+    const at = new Date(row.at).getTime()
+    const seen = byDay.get(day)
+    if (!seen || hours < seen.hours) byDay.set(day, { at: Math.max(at, seen?.at ?? 0), hours })
   }
-  return days.size
+  return [...byDay.values()].sort((a, b) => b.at - a.at).map((c) => c.hours)
 }
 
 /**
- * What the model is told after cancelling or moving a visit at short notice.
- *
- * The first time nothing is said: it happens to everyone. From the second,
- * the clinic's own rule for it is said, once and kindly -- what that rule is
- * (a session off the bono, a fee, nothing) is the clinic's, in its knowledge,
- * and whether it is applied is a person's.
+ * What the model is told after cancelling or moving a visit less than a week
+ * before it: the facts, and that the clinic's own rule decides whether
+ * anything is said. Whether a first time is let off, how much notice is free
+ * and what happens with less (a fee, a session off the bono, nothing) is all
+ * in the clinic's knowledge, and whether it is applied is a person's.
  */
-export function lateChangeNote(prior: number, what: 'cancelled' | 'moved'): string {
-  if (prior < 1) {
-    return `This was ${what} with less than ${LATE_NOTICE_HOURS} hours' notice, for the first time: say nothing about fees, sessions or notice.`
-  }
-  const times = prior === 1 ? 'once before' : `${prior} times before`
-  return `This was ${what} with less than ${LATE_NOTICE_HOURS} hours' notice, and they have done that ${times}. Tell them so in one kind sentence, without reproach, and say what the clinic's rule is for a repeat as "What you know about this clinic" gives it (for example that the session may be taken off their bono) -- only if the clinic's knowledge has such a rule; if it has none, say only that it is not the first time at short notice and ask them to give more notice when they can. Never say anything has been charged or deducted: your colleague reviews it. Say it once.`
+export function changeNoticeNote(hours: number, prior: number[], what: 'cancelled' | 'moved'): string {
+  const earlier = prior.length
+    ? `In the last year they also cancelled or moved ${prior.length === 1 ? 'one other visit' : `${prior.length} other visits`} less than a week before it: ${prior.map((h) => noticeLabel(h, 'en')).join(', ')} before.`
+    : 'In the last year they have not cancelled or moved another visit less than a week before it.'
+  return `This visit was ${what} ${noticeLabel(hours, 'en')} before it was due to start. ${earlier} If "What you know about this clinic" has a rule about the notice needed to cancel or change a visit (how much notice is free, what happens with less, whether a first time is let off), apply it to these facts. If the rule applies here, this reply must say what it means for this visit, in one kind sentence without reproach, even if you also offer new times. If it does not apply, or the clinic has no such rule, say nothing about notice, fees or sessions. Never say anything has been charged or deducted: your colleague reviews it. Say it once.`
 }
 
-/** The same, for the team's note in the conversation. */
-export function lateChangeStaffNote(prior: number): string {
-  return prior < 1 ? '' : ` Aviso con menos de ${LATE_NOTICE_HOURS} h, y ya van ${prior + 1}: revisa si corresponde descontar la sesión. Se lo he dicho.`
+/** The same facts, for the team's note in the conversation: whether to charge is theirs. */
+export function changeNoticeStaffNote(hours: number, prior: number[]): string {
+  const earlier = prior.length ? `; ${prior.length === 1 ? 'otro cambio' : `${prior.length} cambios más`} con menos de una semana en el último año (${prior.map((h) => noticeLabel(h, 'es')).join(', ')})` : ''
+  return ` Aviso con ${noticeLabel(hours, 'es')} de antelación${earlier}: revisa si se aplica vuestra norma de cancelación.`
 }
 
 // ---------------------------------------------------------------------------

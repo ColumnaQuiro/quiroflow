@@ -250,15 +250,15 @@ export interface BookedDetails {
   near: OfferedSlot[]
   /** The clinic will write if an earlier time frees up (earlierVisitOffers.ts). */
   earlierOffer: boolean
-  /** Moved at short notice, and not for the first time: the clinic's rule for it is the model's to say. */
-  repeatLateChange: boolean
+  /** Moved less than a week before the visit: whether the clinic's notice rule applies is the model's to say (changeNoticeNote). */
+  noticeRuleMayApply: boolean
   /** For somebody other than the person writing: the model's to word. */
   forSomeoneElse: boolean
 }
 
 /** Whether a confirmation can be written from the details alone. */
 export function confirmationIsPlain(details: BookedDetails): boolean {
-  return !details.repeatLateChange && !details.forSomeoneElse
+  return !details.noticeRuleMayApply && !details.forSomeoneElse
 }
 
 /** The confirmation of a visit booked or moved, in words. */

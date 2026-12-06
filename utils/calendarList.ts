@@ -328,6 +328,9 @@ export type ListDayClose =
   /** A past day with nothing on it: no visit, no payment, no shift. */
   | { kind: 'idle' }
 
+/** A day's close as the month strip draws it: a dot under the day. */
+export type MonthStripClose = 'closed' | 'difference' | 'unclosed'
+
 /**
  * How a day's cash was closed. A shift opens itself at the start of each
  * day and, if nobody closes it, is closed for them at the next day's first

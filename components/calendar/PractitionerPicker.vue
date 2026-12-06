@@ -83,7 +83,7 @@ const itemClass = 'flex h-9 w-full items-center gap-2.5 px-3.5 text-left text-[1
       :aria-expanded="open"
       :aria-label="t(`Whose agenda: ${label}`, `Agenda de: ${label}`)"
       class="flex h-8 w-full items-center gap-1.5 rounded-ctl border px-2 text-[12.5px] font-normal touch:h-11"
-      :class="open ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700 hover:border-line-controlHover hover:bg-surface-subtle'"
+      :class="open ? 'border-transparent bg-brand-tint text-brand-text' : 'border-transparent bg-transparent text-ink-700 hover:bg-surface-subtle'"
       @click="open = !open"
     >
       <CalendarPractitionerBadge v-if="chosen" size="md" :initials="labels.get(chosen.id) ?? ''" :color="chosen.color || null" :name="chosen.full_name" />

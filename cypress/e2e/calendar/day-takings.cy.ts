@@ -28,6 +28,9 @@ describe("Today's takings on the calendar", () => {
 
       cy.login(account.email, account.password)
       cy.visit('/calendar')
+      // With the month strip over the grid, today's takings are in the
+      // "Hoy en la clínica" drawer rather than in the row.
+      cy.get('[data-cy=calendar-today-toggle]', { timeout: 20000 }).click()
       cy.get('[data-cy="glance-collected"]', { timeout: 20000 }).should('contain', '45,00')
       cy.get('[data-cy="glance-invoiced"]').should('contain', '95,00')
       cy.get('[data-cy="glance-takings"]').should('have.attr', 'href', '/reports/daily-transactions')

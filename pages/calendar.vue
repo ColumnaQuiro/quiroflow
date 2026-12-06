@@ -262,7 +262,7 @@ function toggleToday() {
 // actions). One open at a time; a press anywhere outside the one that is
 // open, or Escape, closes it. A press rather than an overlay, so the grid
 // underneath stays usable with a popover open.
-type CalendarPop = 'date' | 'more'
+type CalendarPop = 'date' | 'view' | 'more'
 const openPop = ref<CalendarPop | null>(null)
 function togglePop(pop: CalendarPop) {
   openPop.value = openPop.value === pop ? null : pop
@@ -318,6 +318,21 @@ const viewOptions = computed(() => [
 // browser like the view; a month has no list.
 const CALENDAR_LIST_KEY = 'quiroflow-calendar-list'
 const listMode = ref(false)
+// The view and "Calendario | Lista" are one menu in the toolbar (canvas C,
+// 6 Dec 2026): two segmented controls side by side read as four buttons.
+// The button names both when the list is on: "Semana · Lista".
+const viewButtonLabel = computed(() => {
+  const view = viewOptions.value.find((v) => v.key === viewMode.value)?.label ?? ''
+  return listMode.value && viewMode.value !== 'month' ? `${view} · ${t('List', 'Lista')}` : view
+})
+function pickView(key: (typeof viewOptions.value)[number]['key']) {
+  viewMode.value = key
+  openPop.value = null
+}
+function pickListMode(on: boolean) {
+  listMode.value = on
+  openPop.value = null
+}
 onMounted(() => {
   try {
     listMode.value = localStorage.getItem(CALENDAR_LIST_KEY) === '1'
@@ -2155,6 +2170,21 @@ const weekCloses = computed(() =>
       })
     : [],
 )
+// The same closes as a dot under each day of the month strip (canvas C):
+// where the strip is shown it replaces the row of "L sin cerrar" chips.
+// Today's open cash and tomorrow say nothing; only a day that needs looking
+// at, or one that is done, gets a dot.
+const stripCloses = computed(() => {
+  const byDay = new Map<string, MonthStripClose>()
+  if (!gridCloseStable.value) return byDay
+  for (const day of visibleWeekDays.value) {
+    const c = dayCloseOf(day)
+    if (c?.kind === 'closed') byDay.set(toDateKey(day), c.diffCents ? 'difference' : 'closed')
+    else if (c?.kind === 'unclosed') byDay.set(toDateKey(day), 'unclosed')
+  }
+  return byDay
+})
+const stripUnclosedDays = computed(() => [...stripCloses.value.values()].filter((c) => c === 'unclosed').length)
 const weekTakingsCents = computed(() => (gridCloseStable.value ? listPaymentTotals(gridWeek.payments.value).totalCents : null))
 const dayHeaderCountsByDay = computed(() => {
   const byDay = new Map<string, { unconfirmed: number; owe: number; unprocessed: number }>()
@@ -4539,7 +4569,7 @@ function showNowLineOn(day: Date) {
         :aria-label="t('Expand calendar', 'Ampliar calendario')"
         :title="calendarWide ? t('Back to the full menu', 'Volver al menú completo') : t('Expand the calendar: fold the menu', 'Ampliar el calendario: plegar el menú')"
         class="hidden h-8 shrink-0 items-center gap-1.5 rounded-ctl border px-2 text-[12.5px] font-normal lg:flex touch:h-11"
-        :class="calendarWide ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-500 hover:border-line-controlHover hover:bg-surface-subtle'"
+        :class="calendarWide ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900'"
         @click="toggleCalendarWide"
       >
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="2" /><path d="M6 2.5v11" /><path :d="calendarWide ? 'M10.5 6.5L9 8l1.5 1.5' : 'M9 6.5L10.5 8L9 9.5'" /></svg>
@@ -4547,17 +4577,17 @@ function showNowLineOn(day: Date) {
       </button>
 
       <div class="relative flex shrink-0 items-center gap-0.5" data-pop="date">
-        <button type="button" data-cy="calendar-prev" :aria-label="t('Previous', 'Anterior')" class="flex h-8 w-8 items-center justify-center rounded-ctlSm border border-line-control text-ink-500 hover:border-line-controlHover hover:bg-surface-subtle touch:h-11 touch:w-11" @click="stepDate(-1)">
+        <button type="button" data-cy="calendar-prev" :aria-label="t('Previous', 'Anterior')" class="flex h-8 w-8 items-center justify-center rounded-ctlSm text-ink-500 hover:bg-surface-subtle hover:text-ink-900 touch:h-11 touch:w-11" @click="stepDate(-1)">
           <svg width="7" height="11" viewBox="0 0 7 11" fill="none" aria-hidden="true"><path d="M6 1L1 5.5L6 10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
         </button>
-        <button type="button" data-cy="calendar-next" :aria-label="t('Next', 'Siguiente')" class="flex h-8 w-8 items-center justify-center rounded-ctlSm border border-line-control text-ink-500 hover:border-line-controlHover hover:bg-surface-subtle touch:h-11 touch:w-11" @click="stepDate(1)">
+        <button type="button" data-cy="calendar-next" :aria-label="t('Next', 'Siguiente')" class="flex h-8 w-8 items-center justify-center rounded-ctlSm text-ink-500 hover:bg-surface-subtle hover:text-ink-900 touch:h-11 touch:w-11" @click="stepDate(1)">
           <svg width="7" height="11" viewBox="0 0 7 11" fill="none" aria-hidden="true"><path d="M1 1L6 5.5L1 10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
         </button>
         <button
           type="button"
           data-cy="calendar-today"
           :disabled="rangeIncludesToday"
-          class="ml-1 h-8 rounded-ctlSm border border-line-control px-2.5 text-[12.5px] font-normal text-ink-600 enabled:hover:border-line-controlHover enabled:hover:bg-surface-subtle disabled:cursor-default disabled:border-line disabled:text-ink-faint touch:h-11"
+          class="h-8 rounded-ctlSm px-2.5 text-[12.5px] font-normal text-ink-600 enabled:hover:bg-surface-subtle enabled:hover:text-ink-900 disabled:cursor-default disabled:text-ink-faint touch:h-11"
           @click="goToday"
         >
           {{ t('Today', 'Hoy') }}
@@ -4581,35 +4611,54 @@ function showNowLineOn(day: Date) {
         </div>
       </div>
 
-      <!-- The view as a segmented control where the row has room (canvas C1,
-           B3); a select below that. Then "Calendario | Lista": the same
-           range as a list of what is left to do, with the cash close beside
-           it. -->
-      <div role="group" :aria-label="t('View', 'Vista')" class="hidden h-8 shrink-0 items-center rounded-ctl bg-chip-bg p-0.5 2xl:flex touch:h-11" data-cy="calendar-view-seg">
+      <!-- The view and "Calendario | Lista" in one menu (canvas C, 6 Dec
+           2026): the button says what is on screen ("Semana", "Semana ·
+           Lista"), the menu holds both choices. A month has no list. -->
+      <div class="relative shrink-0" data-pop="view">
         <button
-          v-for="v in viewOptions"
-          :key="v.key"
           type="button"
-          class="h-full whitespace-nowrap rounded-[6px] px-2.5 text-[12.5px] font-normal"
-          :class="viewMode === v.key ? 'bg-surface text-ink-900 shadow-[0_1px_2px_rgba(0,0,0,.08)]' : 'text-ink-muted hover:text-ink-900'"
-          :aria-pressed="viewMode === v.key"
-          @click="viewMode = v.key"
-        >{{ v.label }}</button>
-      </div>
-      <select v-model="viewMode" :aria-label="t('View', 'Vista')" class="h-8 shrink-0 rounded-ctlSm border border-line-control bg-surface px-2 text-[12.5px] font-normal text-ink-600 hover:border-line-controlHover focus:border-brand focus:outline-none touch:h-11 2xl:hidden">
-        <option v-for="v in viewOptions" :key="v.key" :value="v.key">{{ v.label }}</option>
-      </select>
-      <div v-if="viewMode !== 'month'" role="group" :aria-label="t('Show as', 'Ver como')" class="flex h-8 shrink-0 items-center rounded-ctl bg-chip-bg p-0.5 touch:h-11" data-cy="calendar-list-toggle">
-        <button
-          v-for="v in ([[false, t('Calendar', 'Calendario')], [true, t('List', 'Lista')]] as const)"
-          :key="String(v[0])"
-          type="button"
-          class="h-full whitespace-nowrap rounded-[6px] px-2.5 text-[12.5px] font-normal"
-          :class="listMode === v[0] ? 'bg-surface text-ink-900 shadow-[0_1px_2px_rgba(0,0,0,.08)]' : 'text-ink-muted hover:text-ink-900'"
-          :aria-pressed="listMode === v[0]"
-          :data-cy="v[0] ? 'calendar-show-list' : 'calendar-show-grid'"
-          @click="listMode = v[0]"
-        >{{ v[1] }}</button>
+          data-cy="calendar-view"
+          aria-haspopup="menu"
+          :aria-expanded="openPop === 'view'"
+          :aria-label="t(`View: ${viewButtonLabel}`, `Vista: ${viewButtonLabel}`)"
+          class="flex h-8 items-center gap-2 whitespace-nowrap rounded-ctl pl-3 pr-2.5 text-[12.5px] font-normal touch:h-11"
+          :class="openPop === 'view' ? 'bg-brand-tint text-brand-text' : 'bg-chip-bg text-ink-700 hover:text-ink-900'"
+          @click="togglePop('view')"
+        >
+          {{ viewButtonLabel }}
+          <svg width="9" height="6" viewBox="0 0 11 7" fill="none" class="text-ink-muted" aria-hidden="true"><path d="M1 1L5.5 6L10 1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+        </button>
+        <div v-if="openPop === 'view'" role="menu" class="absolute left-0 top-[calc(100%+6px)] z-40 w-52 rounded-card border border-line bg-surface py-1 shadow-popover" data-cy="calendar-view-menu">
+          <button
+            v-for="v in viewOptions"
+            :key="v.key"
+            type="button"
+            role="menuitemradio"
+            :aria-checked="viewMode === v.key"
+            :data-cy="`calendar-view-${v.key}`"
+            class="flex h-9 w-full items-center gap-2.5 px-3.5 text-left text-[13px] hover:bg-surface-subtle touch:h-11"
+            :class="viewMode === v.key ? 'font-semibold text-brand-text' : 'text-ink-900'"
+            @click="pickView(v.key)"
+          >
+            <span class="w-3.5 shrink-0" aria-hidden="true">{{ viewMode === v.key ? '✓' : '' }}</span>{{ v.label }}
+          </button>
+          <template v-if="viewMode !== 'month'">
+            <div class="my-1 h-px bg-line-divider" />
+            <button
+              v-for="v in ([[false, t('Calendar', 'Calendario')], [true, t('List', 'Lista')]] as const)"
+              :key="String(v[0])"
+              type="button"
+              role="menuitemradio"
+              :aria-checked="listMode === v[0]"
+              :data-cy="v[0] ? 'calendar-show-list' : 'calendar-show-grid'"
+              class="flex h-9 w-full items-center gap-2.5 px-3.5 text-left text-[13px] hover:bg-surface-subtle touch:h-11"
+              :class="listMode === v[0] ? 'font-semibold text-brand-text' : 'text-ink-900'"
+              @click="pickListMode(v[0])"
+            >
+              <span class="w-3.5 shrink-0" aria-hidden="true">{{ listMode === v[0] ? '✓' : '' }}</span>{{ v[1] }}
+            </button>
+          </template>
+        </div>
       </div>
 
       <!-- Whose agenda: the whole clinic, one practitioner, or the visits
@@ -4633,6 +4682,8 @@ function showNowLineOn(day: Date) {
 
       <span v-if="readOnly" class="inline-flex h-7 shrink-0 items-center rounded-ctl bg-chip-bg px-3 text-[12.5px] font-normal text-chip-text" data-cy="calendar-read-only">{{ t('Read-only', 'Solo lectura') }}</span>
 
+      <span class="mx-1 h-5 w-px shrink-0 bg-line" aria-hidden="true" />
+
       <!-- Who is in the building now; opens the "Today" drawer. -->
       <button
         type="button"
@@ -4641,7 +4692,7 @@ function showNowLineOn(day: Date) {
         :aria-expanded="todayOpen"
         :title="t('Who is in the clinic, and today in numbers', 'Quién está en la clínica, y el día en números')"
         class="flex h-8 shrink-0 items-center gap-1.5 rounded-ctl border px-2.5 text-[12.5px] font-normal touch:h-11"
-        :class="todayOpen ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-500 hover:border-line-controlHover hover:bg-surface-subtle'"
+        :class="todayOpen ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900'"
         @click="toggleToday"
       >
         <span class="h-[7px] w-[7px] rounded-full bg-info-accent" aria-hidden="true" />
@@ -4657,10 +4708,11 @@ function showNowLineOn(day: Date) {
           :aria-label="t('Calendar settings', 'Ajustes del calendario')"
           :title="t('Calendar settings', 'Ajustes del calendario')"
           class="flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl border touch:h-11 touch:w-11"
-          :class="settingsPanelOpen ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-500 hover:border-line-controlHover hover:bg-surface-subtle'"
+          :class="settingsPanelOpen ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900'"
           @click="openPop = null; settingsPanelOpen = true"
         >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
+          <!-- The same drawing as the sidebar's "Ajustes" (utils/navIcons.ts). -->
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="SETTINGS_ICON_PATH" /></svg>
         </button>
 
       <div v-if="!readOnly || can('payments_allocate')" class="relative shrink-0" data-pop="more">
@@ -4672,7 +4724,7 @@ function showNowLineOn(day: Date) {
           :aria-label="t('More actions', 'Más acciones')"
           :title="t('More actions', 'Más acciones')"
           class="flex h-8 w-8 items-center justify-center rounded-ctl border touch:h-11 touch:w-11"
-          :class="openPop === 'more' ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-500 hover:border-line-controlHover hover:bg-surface-subtle'"
+          :class="openPop === 'more' ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900'"
           @click="togglePop('more')"
         >
           <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="8" r="1.3" /><circle cx="8" cy="8" r="1.3" /><circle cx="13" cy="8" r="1.3" /></svg>
@@ -4704,21 +4756,6 @@ function showNowLineOn(day: Date) {
       every screen, this one included, and its "Nueva cita" opens this
       calendar's panel in place (useNewAppointmentHandler below). -->
     </header>
-
-    <CalendarMonthStrip
-      v-if="showMonthStrip"
-      :month="stripMonth"
-      :range-start="stripRange[0]"
-      :range-end="stripRange[1]"
-      :marked="stripMarked"
-      :marked-state="stripMarkedState"
-      :patient-name="stripPatient?.name ?? null"
-      :remaining="stripRemaining"
-      :total="stripTotal"
-      :privacy="settings.privacyMode"
-      @pick="showOverflowDay"
-      @shift="shiftStripMonth"
-    />
 
     <!-- Booking for a patient (from their record, a plan or a lead): a
          passing state, so a strip of its own like rescheduling below,
@@ -4841,12 +4878,36 @@ function showNowLineOn(day: Date) {
          match, so the day keeps its shape while one kind stands out.
          "Sin procesar" also lists those visits, to process each one from
          there. Today's takings and the cash close at the far end. -->
+    <!-- Since 6 Dec 2026 (canvas C) the month strip leads this row and the
+         counts follow it, so the toolbar is two rows instead of three; the
+         week's closes are dots under the strip's days, and today's takings
+         moved to the "Hoy en la clínica" drawer. While a visit is hovered the
+         strip's patient line takes the counts' place. Without the strip (a
+         month, a phone) the row is as it was. -->
     <div
-      v-if="store.currentClinicId && !showAgenda && !showList"
-      class="relative flex h-11 shrink-0 items-center gap-2 border-b border-line bg-surface-subtle px-4 lg:px-5 touch:h-14"
+      v-if="store.currentClinicId && !showAgenda && (!showList || showMonthStrip)"
+      class="relative flex h-11 shrink-0 items-center gap-3 border-b border-line bg-surface pr-4 lg:pr-5 touch:h-14"
+      :class="showMonthStrip ? 'pl-2.5' : 'pl-4 lg:pl-5'"
       data-cy="calendar-foot"
     >
-      <div class="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto [scrollbar-width:none]">
+      <CalendarMonthStrip
+        v-if="showMonthStrip"
+        class="flex-1"
+        :month="stripMonth"
+        :range-start="stripRange[0]"
+        :range-end="stripRange[1]"
+        :marked="stripMarked"
+        :marked-state="stripMarkedState"
+        :patient-name="stripPatient?.name ?? null"
+        :remaining="stripRemaining"
+        :total="stripTotal"
+        :privacy="settings.privacyMode"
+        :closes="stripCloses"
+        @pick="showOverflowDay"
+        @shift="shiftStripMonth"
+      />
+      <template v-if="!showList && !stripPatient">
+      <div class="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none]" :class="showMonthStrip ? '' : 'flex-1'">
       <template v-if="viewMode !== 'month'">
         <div v-if="loading" class="flex shrink-0 items-center gap-2" aria-busy="true">
           <UiSkeleton class="mr-1 h-3.5 w-20 shrink-0 rounded-ctlSm" />
@@ -4860,17 +4921,17 @@ function showNowLineOn(day: Date) {
             type="button"
             :data-cy="`day-filter-${c.key}`"
             :aria-pressed="stageFilter === c.key && !stageFilterDay"
-            class="flex h-[26px] shrink-0 items-center gap-1.5 rounded-ctl border px-2.5 text-[12.5px] transition-colors touch:h-11"
+            class="flex h-[26px] shrink-0 items-center gap-1.5 rounded-ctl px-2 text-[12.5px] transition-colors touch:h-11"
             :class="c.key === 'unprocessed' && c.n > 0
-              ? (stageFilter === c.key && !stageFilterDay ? 'border-warning-accent bg-warning-accent text-warning-on' : 'border-warning-border bg-warning-bg text-warning-text hover:border-warning-accent')
-              : stageFilter === c.key && !stageFilterDay ? 'border-brand bg-brand-tint text-brand-text shadow-[inset_0_0_0_0.5px_rgb(var(--color-brand))]' : 'border-line-control bg-surface text-ink-700 hover:border-line-controlHover'"
+              ? (stageFilter === c.key && !stageFilterDay ? 'bg-warning-accent text-warning-on' : 'text-warning-text hover:bg-warning-bg')
+              : stageFilter === c.key && !stageFilterDay ? 'bg-brand-tint text-brand-text' : 'text-ink-700 hover:bg-surface-subtle'"
             :aria-haspopup="c.key === 'unprocessed' ? 'dialog' : undefined"
             :aria-expanded="c.key === 'unprocessed' ? unprocessedListOpen : undefined"
             @click="onCountChip(c.key)"
           >
-            <span v-if="c.key !== 'unprocessed' || c.n === 0" class="h-[7px] w-[7px] shrink-0 rounded-full" :class="FILTER_DOT_CLASS[c.key]" aria-hidden="true" />
+            <span v-if="!(c.key === 'unprocessed' && c.n > 0 && stageFilter === c.key && !stageFilterDay)" class="h-1.5 w-1.5 shrink-0 rounded-full" :class="FILTER_DOT_CLASS[c.key]" aria-hidden="true" />
             <strong class="font-semibold">{{ c.n }}</strong>{{ c.label }}
-            <svg v-if="c.key === 'unprocessed' && c.n > 0" width="9" height="6" viewBox="0 0 11 7" fill="none" aria-hidden="true"><path d="M1 1L5.5 6L10 1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            <svg v-if="c.key === 'unprocessed' && c.n > 0" width="6" height="9" viewBox="0 0 7 11" fill="none" aria-hidden="true"><path d="M1 1L6 5.5L1 10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
           </button>
           <button
             v-if="stageFilter"
@@ -4884,6 +4945,7 @@ function showNowLineOn(day: Date) {
         </div>
       </template>
       </div>
+      </template>
 
       <!-- The visits still to process on screen, each with its way out.
            Pressing a name (or "Procesar") opens its checkout; they are what
@@ -4893,7 +4955,8 @@ function showNowLineOn(day: Date) {
         <div
           role="dialog"
           :aria-label="t('Unprocessed visits', 'Visitas sin procesar')"
-          class="absolute left-4 top-[calc(100%+4px)] z-40 w-[420px] max-w-[calc(100vw-32px)] overflow-hidden rounded-card border border-line bg-surface p-1.5 shadow-popover lg:left-5"
+          class="absolute top-[calc(100%+4px)] z-40 w-[420px] max-w-[calc(100vw-32px)] overflow-hidden rounded-card border border-line bg-surface p-1.5 shadow-popover"
+          :class="showMonthStrip ? 'right-4 lg:right-5' : 'left-4 lg:left-5'"
           data-cy="unprocessed-list"
           @keydown.esc="unprocessedListOpen = false"
         >
@@ -4918,23 +4981,26 @@ function showNowLineOn(day: Date) {
         </div>
       </template>
 
-      <!-- A week shows how each day's cash ended (canvas C1). -->
-      <div v-if="viewMode !== 'day' && viewMode !== 'month' && weekCloses.length" class="hidden shrink-0 items-center gap-1 xl:flex" data-cy="week-closes">
+      <!-- A week shows how each day's cash ended (canvas C1): as chips here
+           where the month strip is not shown, as dots under its days where
+           it is (stripCloses). -->
+      <div v-if="!showMonthStrip && viewMode !== 'day' && viewMode !== 'month' && weekCloses.length" class="hidden shrink-0 items-center gap-1 xl:flex" data-cy="week-closes">
         <span class="mr-1 text-[12px] text-ink-muted">{{ t('Closes', 'Cierres') }}</span>
         <template v-for="c in weekCloses" :key="c.key">
           <button v-if="c.opens" type="button" class="inline-flex h-[22px] items-center whitespace-nowrap rounded-[6px] px-1.5 text-[11.5px] font-normal hover:underline" :class="c.cls" :title="c.title" data-cy="week-close-open" @click="listMode = true; onListOpenDay(c.key)">{{ c.label }}</button>
           <span v-else class="inline-flex h-[22px] items-center whitespace-nowrap rounded-[6px] px-1.5 text-[11.5px] font-normal" :class="c.cls" :title="c.title">{{ c.label }}</span>
         </template>
       </div>
-      <div v-if="weekTakingsCents !== null && viewMode !== 'day'" class="hidden shrink-0 flex-col items-end leading-tight 2xl:flex" data-cy="week-takings">
+      <div v-if="!showMonthStrip && weekTakingsCents !== null && viewMode !== 'day'" class="hidden shrink-0 flex-col items-end leading-tight 2xl:flex" data-cy="week-takings">
         <span class="text-[11px] text-ink-muted">{{ t('Taken this week', 'Cobrado semana') }}</span>
         <span class="tabular-nums text-[12.5px] font-normal text-ink-900">{{ formatEur(weekTakingsCents) }}</span>
       </div>
       <button
-        v-if="can('payments_allocate')"
+        v-if="can('payments_allocate') && !showList && !stripPatient"
         type="button"
         data-cy="footer-cash"
-        class="flex h-[26px] shrink-0 items-center gap-1.5 rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-normal text-ink-700 hover:border-line-controlHover touch:h-11"
+        :title="stripUnclosedDays ? t(`${stripUnclosedDays} ${stripUnclosedDays === 1 ? 'day' : 'days'} this week not closed`, `${stripUnclosedDays} ${stripUnclosedDays === 1 ? 'día' : 'días'} de esta semana sin cerrar`) : undefined"
+        class="flex h-[26px] shrink-0 items-center gap-1.5 rounded-ctl px-2 text-[12.5px] font-normal text-brand-text hover:bg-brand-tint touch:h-11"
         @click="cashShiftOpen = true"
       >
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /></svg>
@@ -4942,7 +5008,7 @@ function showNowLineOn(day: Date) {
         <span v-if="todayUnprocessed > 0" class="font-normal text-warning-text" data-cy="footer-cash-left">· {{ t(`${todayUnprocessed} left`, `faltan ${todayUnprocessed}`) }}</span>
       </button>
       <NuxtLink
-        v-if="!isPhone && takingsRows.length"
+        v-if="!isPhone && !showMonthStrip && takingsRows.length"
         to="/reports/daily-transactions"
         data-cy="glance-takings"
         :title="t('Open Daily transactions', 'Abrir Transacciones del día')"
@@ -5699,8 +5765,10 @@ function showNowLineOn(day: Date) {
 
         <div data-cy="today-glance" class="mx-3 mb-3 rounded-card border border-line bg-surface p-3">
           <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('Today at a glance', 'Hoy de un vistazo') }}</p>
-          <!-- Takings sit in the strip under the grid, except on a phone. -->
-          <NuxtLink v-if="isPhone && takingsRows.length" to="/reports/daily-transactions" class="mt-2 grid grid-cols-2 gap-2" data-cy="glance-takings" :title="t('Open Daily transactions', 'Abrir Transacciones del día')">
+          <!-- Takings sit in the status row over the grid when it has room
+               for them (a month); with the month strip there, and on a
+               phone, they are here. -->
+          <NuxtLink v-if="(isPhone || showMonthStrip) && takingsRows.length" to="/reports/daily-transactions" class="mt-2 grid grid-cols-2 gap-2" data-cy="glance-takings" :title="t('Open Daily transactions', 'Abrir Transacciones del día')">
             <span v-for="row in takingsRows" :key="row.key" class="rounded-ctl bg-surface-subtle px-2.5 py-2" :data-cy="`glance-${row.key}`">
               <span class="block text-[11px] text-ink-muted">{{ row.label }}</span>
               <UiSkeleton v-if="!takings.loaded.value" class="mt-1 h-4 w-14 rounded-ctlSm" />

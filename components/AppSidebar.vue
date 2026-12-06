@@ -165,7 +165,8 @@ function activeRowClass(active: boolean) {
 // The same 24-unit line drawings as the nav items (useSidebarNavItems.ts).
 const FOOTER_ICONS = {
   refer: 'M4.5 9h15v3.5h-15zM5.5 12.5V20h13v-7.5M12 9v11M12 9c-1.6-3.6-5.3-3.9-4.9-1.5.3 1.3 2.6 1.5 4.9 1.5zM12 9c1.6-3.6 5.3-3.9 4.9-1.5-.3 1.3-2.6 1.5-4.9 1.5z',
-  settings: 'M4 7.5h9M17 7.5h3M4 16.5h3M11 16.5h9M13 7.5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0zM7 16.5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z',
+  // Shared with the calendar's own settings button (utils/navIcons.ts).
+  settings: SETTINGS_ICON_PATH,
   // The chevron is added in the template: it points the way the click goes.
   collapse: 'M6 4h12a2.5 2.5 0 0 1 2.5 2.5v11a2.5 2.5 0 0 1 -2.5 2.5h-12a2.5 2.5 0 0 1 -2.5 -2.5v-11a2.5 2.5 0 0 1 2.5 -2.5zM9.5 4v16',
 }

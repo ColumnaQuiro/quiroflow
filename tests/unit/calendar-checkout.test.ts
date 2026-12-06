@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { applyCalendarAvisos, CALENDAR_AVISOS, defaultCalendarView, normaliseAvisoOrder, parseCalendarView } from '../../utils/calendarView'
+import { applyCalendarAvisos, CALENDAR_AVISOS, defaultCalendarView, parseCalendarView } from '../../utils/calendarView'
 import { blockLadder } from '../../utils/appointmentBlock'
 import { cashDifferenceCents, expectedCashCents, parseCountedCents, unpaidForClose, unprocessedForClose } from '../../utils/cashClose'
 import { nextStepWithin, salidaLeadsWith } from '../../utils/appointmentStage'
@@ -12,118 +12,78 @@ import type { BlockView } from '../../components/calendar/AppointmentBlock.vue'
 describe("one person's calendar view (utils/calendarView)", () => {
   it('keeps the defaults for anything unknown, stale or of the wrong type', () => {
     expect(parseCalendarView(null)).toEqual(defaultCalendarView())
-    expect(
-      parseCalendarView({ size: 'huge', openOn: 'nowhere', avisos: { forms: 'no', noNext: false, owes: false }, avisoOrder: 'forms', nowLine: 'yes', markPatientDays: 0, hiddenCounts: ['owes', 'nope', 3] }),
-    ).toEqual({
+    expect(parseCalendarView({ size: 'huge', avisos: { forms: 'no', noNext: false, owes: false, bonoEnding: false }, practitionerBadge: 'yes' })).toEqual({
       ...defaultCalendarView(),
-      avisos: { forms: true, noNext: false, bonoEnding: true, birthday: true },
-      hiddenCounts: ['owes'],
+      avisos: { ...defaultCalendarView().avisos, noNext: false, owes: false },
     })
-    expect(parseCalendarView({ size: 'compact', openOn: 'panel' }).size).toBe('compact')
+    expect(parseCalendarView({ size: 'compact' }).size).toBe('compact')
   })
 
-  it('reads a view saved before the order, the now-line and the counts existed', () => {
-    // What the first version of the gear stored.
-    // Its "Al pulsar una cita se abre" (openOn) is gone: a stored "panel" is
-    // ignored, so every click opens the salida.
-    const old = parseCalendarView({ size: 'wide', avisos: { forms: false, noNext: true }, openOn: 'panel' })
-    expect(old).toEqual({ ...defaultCalendarView(), size: 'wide', avisos: { forms: false, noNext: true, bonoEnding: true, birthday: true } })
-    expect(old).not.toHaveProperty('openOn')
-  })
-
-  it('keeps a stored order, drops what it does not know, and adds what it is missing', () => {
-    // Saved before the birthday existed: it joins at the end.
-    expect(parseCalendarView({ avisoOrder: ['noNext', 'forms', 'bonoEnding'] }).avisoOrder).toEqual(['noNext', 'forms', 'bonoEnding', 'birthday'])
-    expect(normaliseAvisoOrder(['bonoEnding', 'note', 'bonoEnding', 7])).toEqual(['bonoEnding', 'forms', 'noNext', 'birthday'])
-    expect(normaliseAvisoOrder(undefined)).toEqual([...CALENDAR_AVISOS])
-    expect(parseCalendarView({ nowLine: false, markPatientDays: false, hiddenCounts: ['unprocessed', 'pending'] })).toMatchObject({
+  it('reads a view saved before the simpler gear (6 Dec 2026) into the new shape', () => {
+    const old = parseCalendarView({
+      size: 'wide',
+      statusLook: 'dashed',
+      confirmedCheck: false,
+      marks: { owes: false, stage: false, bono: false, redFlag: true },
+      avisos: { forms: false, noNext: true, bonoEnding: false, birthday: true },
+      avisoOrder: ['noNext', 'forms'],
       nowLine: false,
       markPatientDays: false,
-      // In the counts' own order, whatever order they were stored in.
-      hiddenCounts: ['pending', 'unprocessed'],
+      hiddenCounts: ['owes'],
+      openOn: 'panel',
     })
+    // Amplia is gone: Normal. Money and the red flag keep their switch; the rest is no longer a choice.
+    expect(old).toEqual({ size: 'normal', avisos: { ...defaultCalendarView().avisos, owes: false, forms: false }, practitionerBadge: true })
   })
 
-  it('drops the flags switched off before the block decides what fits', () => {
-    const view = { pendingForms: 2, noNext: true, owesCents: 4500, bono: { remaining: 1, total: 10 } } as unknown as BlockView
-    expect(applyCalendarAvisos(view, { forms: true, noNext: true, bonoEnding: true })).toBe(view)
+  it('lists every flag once, all on by default', () => {
+    expect([...CALENDAR_AVISOS]).toEqual(['pending', 'resched', 'owes', 'redFlag', 'forms', 'noNext', 'birthday'])
+    expect(Object.values(defaultCalendarView().avisos).every(Boolean)).toBe(true)
+  })
+
+  it('drops the flags switched off before the block decides what fits, and hides the rest without dropping the data', () => {
+    const view = { pendingForms: 2, noNext: true, owesCents: 4500, redFlags: 'x', birthday: true, bono: { remaining: 1, total: 10 } } as unknown as BlockView
     expect(applyCalendarAvisos(view, defaultCalendarView())).toBe(view)
-    const off = applyCalendarAvisos(view, { forms: false, noNext: false, bonoEnding: false })
+    const off = applyCalendarAvisos(view, { avisos: { pending: false, resched: true, owes: false, redFlag: false, forms: false, noNext: false, birthday: false } })
     expect(off.pendingForms).toBe(0)
     expect(off.noNext).toBe(false)
-    expect(off.quietLowBono).toBe(true)
-    // Money owed and the bono itself are never optional.
-    expect(off.owesCents).toBe(4500)
-    expect(off.bono).toEqual(view.bono)
-  })
-
-  it('draws the birthday cake unless it is switched off, and finds it room beside the name', () => {
-    const view = { pendingForms: 0, noNext: false, owesCents: 0, bono: null, birthday: true } as unknown as BlockView
-    expect(applyCalendarAvisos(view, defaultCalendarView())).toBe(view)
-    expect(applyCalendarAvisos(view, { ...defaultCalendarView(), avisos: { ...defaultCalendarView().avisos, birthday: false } }).birthday).toBeUndefined()
-    const day = { density: 'day' as const, width: 260, height: 48, stage: 'confirmed' as const, owes: false, bono: false, note: false, moved: 0, noNext: false, pillText: 'Confirmada', nameText: 'Ana Gil' }
-    expect(blockLadder({ ...day, birthday: true }).birthday).toBe(true)
-    expect(blockLadder(day).birthday).toBe(false)
-    // Week view: a segment of the bottom strip.
-    const week = blockLadder({ ...day, density: 'week', width: 90, birthday: true })
-    expect(week.birthday).toBe(true)
-    expect(week.strip).toBe(true)
-  })
-
-  it('reads the main marks, keeping every one on unless stored off', () => {
-    expect(defaultCalendarView().marks).toEqual({ owes: true, stage: true, bono: true, redFlag: true })
-    // Saved before the switches existed: all on, as the block always drew them.
-    expect(parseCalendarView({ size: 'wide' }).marks).toEqual(defaultCalendarView().marks)
-    expect(parseCalendarView({ marks: { owes: false, stage: 'no', redFlag: false, forms: false } }).marks).toEqual({ owes: false, stage: true, bono: true, redFlag: false })
-  })
-
-  it('hides switched-off main marks on the block without dropping the data', () => {
-    const view = { pendingForms: 0, noNext: false, owesCents: 4500, bono: { remaining: 5, total: 10 }, redFlags: 'x' } as unknown as BlockView
-    // All on: the very same view, as before.
-    expect(applyCalendarAvisos(view, defaultCalendarView())).toBe(view)
-    const off = applyCalendarAvisos(view, { ...defaultCalendarView(), marks: { owes: false, stage: true, bono: false, redFlag: false } })
-    expect(off.hide).toEqual({ owes: true, stage: false, bono: true, redFlag: true })
+    expect(off.birthday).toBeUndefined()
+    expect(off.hide).toEqual({ owes: true, redFlag: true, pending: true, resched: false })
     // The hover card and the visit's panel read the same view: still there.
     expect(off.owesCents).toBe(4500)
     expect(off.redFlags).toBe('x')
     expect(off.bono).toEqual(view.bono)
   })
 
-  it('gives the stage pill no room once it is switched off (blockLadder)', () => {
-    const day = { density: 'day' as const, width: 260, height: 48, stage: 'arrived' as const, owes: false, bono: false, note: false, moved: 0, noNext: false, pillText: 'Llegó 10:41', nameText: 'Ana Gil' }
-    expect(blockLadder(day).pill).not.toBe('none')
-    expect(blockLadder({ ...day, hidePill: true }).pill).toBe('none')
-    expect(blockLadder({ ...day, density: 'week', width: 120 }).pill).toBe('icon')
-    expect(blockLadder({ ...day, density: 'week', width: 120, hidePill: true }).pill).toBe('none')
-  })
-
-  it("carries the person's order to the block", () => {
-    const view = { pendingForms: 1, noNext: true } as unknown as BlockView
-    const ordered = applyCalendarAvisos(view, { ...defaultCalendarView(), avisoOrder: ['noNext', 'bonoEnding', 'forms'] })
-    expect(ordered.flagOrder).toEqual(['noNext', 'bonoEnding', 'forms'])
-    expect(ordered.quietLowBono).toBeUndefined()
+  it('finds the birthday cake room beside the name (blockLadder)', () => {
+    const day = { density: 'day' as const, width: 260, height: 48, stage: 'confirmed' as const, owes: false, bono: false, note: false, moved: 0, noNext: false, pillText: '', nameText: 'Ana Gil', iconsOnly: true }
+    expect(blockLadder({ ...day, birthday: true }).birthday).toBe(true)
+    expect(blockLadder(day).birthday).toBe(false)
+    const week = blockLadder({ ...day, density: 'week', width: 90, birthday: true })
+    expect(week.birthday).toBe(true)
+    expect(week.strip).toBe(true)
   })
 })
 
-describe('the block gives the first flag in the order the room (blockLadder)', () => {
-  // A day block with room beside the name for the 28px forms chip, but not
-  // for it and the 16px "no next visit" chip together.
-  const base = { density: 'day' as const, height: 48, stage: 'confirmed' as const, owes: false, bono: false, note: false, moved: 0, noNext: true, forms: true, pillText: 'Confirmada', nameText: 'Ana Gil' }
-  const width = 20 + 56 + 24 + 40
+describe('the block with line icons (blockLadder iconsOnly)', () => {
+  const day = { density: 'day' as const, width: 240, height: 48, stage: 'pending' as const, owes: true, bono: false, note: false, moved: 0, noNext: false, pillText: 'Sin confirmar', nameText: 'Ana Gil', iconsOnly: true }
 
-  it('forms first by default', () => {
-    const l = blockLadder({ ...base, width })
-    expect([l.forms, l.noNext]).toEqual([true, false])
+  it('draws the status as an icon only, never in words', () => {
+    expect(blockLadder({ ...day, width: 400 }).pill).toBe('icon')
+    expect(blockLadder({ ...day, hidePill: true }).pill).toBe('none')
   })
 
-  it('"no next visit" first when the person put it first', () => {
-    const l = blockLadder({ ...base, width, flagOrder: ['noNext', 'forms'] })
-    expect([l.forms, l.noNext]).toEqual([false, true])
+  it('puts the money on the name line, as an icon', () => {
+    expect(blockLadder(day).owes).toBe('inline')
+    expect(blockLadder({ ...day, height: 26 }).owes).toBe('inline')
   })
 
-  it('both where both fit, whatever the order', () => {
-    const l = blockLadder({ ...base, width: 400, flagOrder: ['noNext', 'forms'] })
-    expect([l.forms, l.noNext]).toEqual([true, true])
+  it('counts the flags it had no room for', () => {
+    const narrow = blockLadder({ ...day, width: 120, forms: true, noNext: true, birthday: true })
+    expect(narrow.overflow).toBeGreaterThan(0)
+    const wide = blockLadder({ ...day, width: 400, forms: true, noNext: true, birthday: true })
+    expect(wide.overflow).toBe(0)
+    expect([wide.forms, wide.noNext, wide.birthday]).toEqual([true, true, true])
   })
 })
 

@@ -21,23 +21,31 @@ const props = withDefaults(
     /** The full name, for the tooltip. Null: the visit has no practitioner. */
     name: string | null
     size?: 'sm' | 'md'
+    /** On an appointment block (canvas "Profesional A", 6 Dec 2026): the
+     *  initial in a fine ring of the block's own text colour, no fill -- as
+     *  quiet as the block's line icons. The colour stays on the tab bar, the
+     *  hover card and a narrow column's edge stripe. */
+    ring?: boolean
   }>(),
-  { size: 'sm' },
+  { size: 'sm', ring: false },
 )
 
 const t = useT()
 
-const fill = computed(() => (props.color ? { background: `color-mix(in srgb, ${props.color} 66%, rgb(var(--color-ink-900)))` } : {}))
+const fill = computed(() => (props.color && !props.ring ? { background: `color-mix(in srgb, ${props.color} 66%, rgb(var(--color-ink-900)))` } : {}))
 const title = computed(() => props.name ?? t('No practitioner', 'Sin profesional'))
 </script>
 
 <template>
   <span
-    class="inline-flex shrink-0 items-center justify-center rounded-full text-[11px] font-semibold leading-none"
-    :class="[
-      size === 'md' ? 'h-[18px] min-w-[18px] px-[4px]' : 'h-[14px] min-w-[14px] px-[3px]',
-      color ? 'text-brand-on' : 'border border-dashed border-line-control text-ink-muted',
-    ]"
+    class="inline-flex shrink-0 items-center justify-center rounded-full leading-none"
+    :class="ring
+      ? [size === 'md' ? 'h-4 min-w-4 px-[3px] text-[9.5px]' : 'h-[14px] min-w-[14px] px-[2px] text-[8.5px]', 'border font-medium', color ? 'border-current' : 'border-dashed border-current opacity-70']
+      : [
+        'text-[11px] font-semibold',
+        size === 'md' ? 'h-[18px] min-w-[18px] px-[4px]' : 'h-[14px] min-w-[14px] px-[3px]',
+        color ? 'text-brand-on' : 'border border-dashed border-line-control text-ink-muted',
+      ]"
     :style="fill"
     :title="title"
     data-cy="practitioner-badge"

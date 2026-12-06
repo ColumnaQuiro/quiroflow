@@ -626,7 +626,6 @@ const blockPrefill = ref<{ date: string; time: string; endTime?: string; roomId:
 // rather read the slot as free, the way a cancellation is.
 const settings = reactive({
   privacyMode: false,
-  showAvailability: true,
   showCancelled: false,
   hideNoShows: false,
   hideRescheduled: false,
@@ -635,7 +634,6 @@ const settings = reactive({
 })
 const displayToggles = computed<{ key: keyof typeof settings; label: string }[]>(() => [
   { key: 'privacyMode', label: t('Privacy mode', 'Modo privacidad') },
-  { key: 'showAvailability', label: t('Show availability', 'Mostrar disponibilidad') },
   { key: 'showCancelled', label: t('Show cancelled', 'Mostrar canceladas') },
   { key: 'hideNoShows', label: t('Hide no-shows', 'Ocultar no presentadas') },
   { key: 'hideRescheduled', label: t('Hide rescheduled', 'Ocultar reprogramadas') },
@@ -1629,7 +1627,6 @@ function blockTint(block: AvailabilityBlock): Record<string, string> {
   return block.color ? { '--block-color': block.color } : {}
 }
 function blocksForRoom(roomId: string) {
-  if (!settings.showAvailability) return []
   return availabilityBlocks.value.filter((b) => (b.room_id === roomId || b.room_id === null) && blockAppliesToFilter(b))
 }
 // A practitioner's own block shows on their tab and on the whole-clinic one,
@@ -1896,7 +1893,6 @@ const bookingBandsByDay = computed(() => {
   )
 })
 function paintedBandsOnDay(day: Date) {
-  if (!settings.showAvailability) return []
   const dayStart = startOfDay(day).getTime()
   const dayEnd = addDays(startOfDay(day), 1).getTime()
   return calendarBands.value.filter((b) => blockAppliesToFilter(b) && new Date(b.starts_at).getTime() < dayEnd && new Date(b.ends_at).getTime() > dayStart)
@@ -2090,14 +2086,30 @@ const rangeCounts = computed(() => {
   return countsFor(days.flatMap((d) => appointmentsByDay.value.get(toDateKey(d)) ?? []))
 })
 const { stageLabel, filterLabel } = useStageLabels()
-// "Sin procesar" leads (canvas A3/C1): it is the one that holds up the close.
-const countChips = computed(() =>
-  [...STAGE_FILTERS].sort((a, b) => Number(b === 'unprocessed') - Number(a === 'unprocessed')).map((f) => ({
+// The toolbar's filter (CalendarFilterMenu): every count, zero or not, in the
+// order the desk reads them -- before the visit, then the day itself.
+const filterItems = computed(() =>
+  STAGE_FILTERS.map((f) => ({
     key: f,
     n: rangeCounts.value.counts[f],
-    label: f === 'owes' ? `${filterLabel(f)} · ${formatEur(rangeCounts.value.owedCents)}` : filterLabel(f),
-  })).filter((c) => (c.n > 0 && !calendarView.hiddenCounts.includes(c.key)) || (stageFilter.value === c.key && !stageFilterDay.value)),
+    label: f === 'owes' && rangeCounts.value.owedCents > 0 ? `${filterLabel(f)} · ${formatEur(rangeCounts.value.owedCents)}` : filterLabel(f),
+  })),
 )
+// "Ver también", the same way round for all four (on = on screen).
+const filterShow = computed(() => ({ cancelled: settings.showCancelled, noShows: !settings.hideNoShows, rescheduled: !settings.hideRescheduled, deleted: !settings.hideDeleted }))
+function toggleFilterShow(k: 'cancelled' | 'noShows' | 'rescheduled' | 'deleted') {
+  if (k === 'cancelled') settings.showCancelled = !settings.showCancelled
+  else if (k === 'noShows') settings.hideNoShows = !settings.hideNoShows
+  else if (k === 'rescheduled') settings.hideRescheduled = !settings.hideRescheduled
+  else settings.hideDeleted = !settings.hideDeleted
+}
+function pickFilter(f: StageFilter | null) {
+  if (!f) clearStageFilter()
+  else if (!(stageFilter.value === f && !stageFilterDay.value)) onCountChip(f)
+}
+// The settings panel keeps only the switch that is about how the grid is
+// drawn; privacy is the toolbar's eye, the rest the filter's (6 Dec 2026).
+const panelToggles = computed(() => displayToggles.value.filter((x) => x.key === 'openHoursOnly'))
 /** The words after the bold total: "citas hoy", "citas esta semana". */
 const countsNoun = computed(() => {
   const one = rangeCounts.value.total === 1
@@ -2742,7 +2754,6 @@ function layoutForRoomOnDay(day: Date, roomId: string): LayoutBlock[] {
   return layoutByColumn.value.blocks.get(columnKey(toDateKey(day), roomId)) ?? []
 }
 function blocksForRoomOnDay(day: Date, roomId: string) {
-  if (!settings.showAvailability) return []
   const dayStart = startOfDay(day).getTime()
   const dayEnd = addDays(startOfDay(day), 1).getTime()
   return availabilityBlocks.value.filter(
@@ -4414,13 +4425,10 @@ const stripPatient = ref<{ id: string; name: string } | null>(null)
 // The patient is marked only while their visit is hovered: when the card goes,
 // the strip, the pill and the grid's outlines go with it.
 watch(hoveredAppt, (appt) => {
-  const next = calendarView.markPatientDays && showMonthStrip.value && appt?.patient_id ? { id: appt.patient_id, name: blockView(appt).name } : null
+  const next = showMonthStrip.value && appt?.patient_id ? { id: appt.patient_id, name: blockView(appt).name } : null
   if (next?.id !== stripPatient.value?.id) stripPatient.value = next
 })
 watch(showMonthStrip, (on) => {
-  if (!on) stripPatient.value = null
-})
-watch(() => calendarView.markPatientDays, (on) => {
   if (!on) stripPatient.value = null
 })
 // Day key to the colour of the patient's first visit that day (its type's).
@@ -4495,14 +4503,14 @@ onUnmounted(() => {
   document.removeEventListener('visibilitychange', onVisible)
 })
 const nowWithinHours = computed(() => now.value.getHours() >= startHour.value && now.value.getHours() < endHour.value)
-const showNowLine = computed(() => calendarView.nowLine && viewMode.value === 'day' && isSameDate(now.value, anchorDate.value) && nowWithinHours.value)
+const showNowLine = computed(() => viewMode.value === 'day' && isSameDate(now.value, anchorDate.value) && nowWithinHours.value)
 const nowLinePx = computed(() => timeToPx(now.value.toISOString(), dayTops.value))
 // Week views: the line runs across today's room columns only, and the time
 // sits in the gutter when today is one of the days shown.
-const showWeekNowLabel = computed(() => calendarView.nowLine && viewMode.value !== 'day' && nowWithinHours.value && visibleWeekDays.value.some((d) => isSameDate(d, now.value)))
+const showWeekNowLabel = computed(() => viewMode.value !== 'day' && nowWithinHours.value && visibleWeekDays.value.some((d) => isSameDate(d, now.value)))
 const nowLineWeekPx = computed(() => timeToPx(now.value.toISOString(), weekTops.value))
 function showNowLineOn(day: Date) {
-  return calendarView.nowLine && nowWithinHours.value && isSameDate(day, now.value)
+  return nowWithinHours.value && isSameDate(day, now.value)
 }
 </script>
 
@@ -4954,44 +4962,19 @@ function showNowLineOn(day: Date) {
         @shift="shiftStripMonth"
       />
       <template v-if="!showList && !stripPatient">
-      <div class="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none]" :class="showMonthStrip ? '' : 'flex-1'">
-      <template v-if="viewMode !== 'month'">
-        <div v-if="loading" class="flex shrink-0 items-center gap-2" aria-busy="true">
-          <UiSkeleton class="mr-1 h-3.5 w-20 shrink-0 rounded-ctlSm" />
-          <UiSkeleton v-for="w in [104, 88, 118]" :key="w" class="h-[26px] shrink-0 rounded-pill touch:h-11" :style="{ width: `${w}px` }" />
-        </div>
-        <div v-else data-cy="day-counts" class="flex shrink-0 items-center gap-2">
-          <span class="shrink-0 pr-1 text-[12.5px] text-ink-muted" data-cy="day-counts-total"><strong class="font-semibold text-ink-900">{{ rangeCounts.total }}</strong> {{ countsNoun }}</span>
-          <button
-            v-for="c in countChips"
-            :key="c.key"
-            type="button"
-            :data-cy="`day-filter-${c.key}`"
-            :aria-pressed="stageFilter === c.key && !stageFilterDay"
-            class="flex h-[26px] shrink-0 items-center gap-1.5 rounded-ctl px-2 text-[12.5px] transition-colors touch:h-11"
-            :class="c.key === 'unprocessed' && c.n > 0
-              ? (stageFilter === c.key && !stageFilterDay ? 'bg-warning-accent text-warning-on' : 'text-warning-text hover:bg-warning-bg')
-              : stageFilter === c.key && !stageFilterDay ? 'bg-brand-tint text-brand-text' : 'text-ink-700 hover:bg-surface-subtle'"
-            :aria-haspopup="c.key === 'unprocessed' ? 'dialog' : undefined"
-            :aria-expanded="c.key === 'unprocessed' ? unprocessedListOpen : undefined"
-            @click="onCountChip(c.key)"
-          >
-            <span v-if="!(c.key === 'unprocessed' && c.n > 0 && stageFilter === c.key && !stageFilterDay)" class="h-1.5 w-1.5 shrink-0 rounded-full" :class="FILTER_DOT_CLASS[c.key]" aria-hidden="true" />
-            <strong class="font-semibold">{{ c.n }}</strong>{{ c.label }}
-            <svg v-if="c.key === 'unprocessed' && c.n > 0" width="6" height="9" viewBox="0 0 7 11" fill="none" aria-hidden="true"><path d="M1 1L6 5.5L1 10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
-          </button>
-          <button
-            v-if="stageFilter"
-            type="button"
-            data-cy="day-filter-clear"
-            class="h-[26px] shrink-0 rounded-ctl px-2.5 text-[12.5px] font-normal text-brand-text hover:bg-brand-tint touch:h-11"
-            @click="clearStageFilter"
-          >
-            {{ t('Show all', 'Ver todas') }}
-          </button>
-        </div>
-      </template>
-      </div>
+        <span v-if="!showMonthStrip" class="flex-1" />
+        <UiSkeleton v-if="loading && viewMode !== 'month'" class="h-8 w-8 shrink-0 rounded-ctl" />
+        <CalendarFilterMenu
+          v-else-if="viewMode !== 'month'"
+          :items="filterItems"
+          :total="rangeCounts.total"
+          :total-label="countsNoun"
+          :active="stageFilterDay ? null : stageFilter"
+          :show="filterShow"
+          data-cy="day-counts"
+          @pick="pickFilter"
+          @toggle-show="toggleFilterShow"
+        />
       </template>
 
       <!-- The visits still to process on screen, each with its way out.
@@ -5042,6 +5025,21 @@ function showNowLineOn(day: Date) {
         <span class="text-[11px] text-ink-muted">{{ t('Taken this week', 'Cobrado semana') }}</span>
         <span class="tabular-nums text-[12.5px] font-normal text-ink-900">{{ formatEur(weekTakingsCents) }}</span>
       </div>
+      <!-- Privacy mode: an eye beside the cash close, one press when a patient
+           walks up to the desk (it used to be a switch in the settings). -->
+      <button
+        type="button"
+        class="flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl touch:h-11 touch:w-11"
+        :class="settings.privacyMode ? 'bg-brand-tint text-brand' : 'text-ink-700 hover:bg-surface-subtle'"
+        :aria-pressed="settings.privacyMode"
+        :title="settings.privacyMode ? t('Show names', 'Mostrar nombres') : t('Privacy mode: hide names', 'Modo privacidad: ocultar nombres')"
+        :aria-label="t('Privacy mode', 'Modo privacidad')"
+        data-cy="toolbar-privacy"
+        @click="settings.privacyMode = !settings.privacyMode"
+      >
+        <svg v-if="settings.privacyMode" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.4 5.2A10 10 0 0 1 12 5c5 0 9 4.5 10 7a13 13 0 0 1-3 4.1M6.1 6.1A13 13 0 0 0 2 12c1 2.5 5 7 10 7a10 10 0 0 0 4-.8" /></svg>
+        <svg v-else width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12c1-2.5 5-7 10-7s9 4.5 10 7c-1 2.5-5 7-10 7S3 14.5 2 12zM12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z" /></svg>
+      </button>
       <button
         v-if="can('payments_allocate') && !showList && !stripPatient"
         type="button"
@@ -5852,7 +5850,6 @@ function showNowLineOn(day: Date) {
             :settings="settings"
             :toggles="displayToggles"
             :stack-mode="viewMode === 'month' ? null : stackMode"
-            :status-look="calendarView.statusLook"
             @toggle="(k) => (settings[k] = !settings[k])"
             @update:stack-mode="(m) => (stackMode = m)"
           />
@@ -5920,7 +5917,7 @@ function showNowLineOn(day: Date) {
       v-if="settingsPanelOpen"
       :model-value="calendarView"
       :settings="settings"
-      :toggles="displayToggles"
+      :toggles="panelToggles"
       :stack-mode="viewMode === 'month' ? null : stackMode"
       @update:model-value="(v) => Object.assign(calendarView, v)"
       @toggle="(k) => (settings[k] = !settings[k])"

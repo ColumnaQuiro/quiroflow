@@ -8,6 +8,9 @@ import { seedVisit } from '../../support/calendar'
 // whose only bono is the family one showed none at all; and a patient with
 // two live bonos had one named although the checkout asks which.
 //
+// Since 6 Dec 2026 the block carries no bono chip: the bono is the hover
+// card's, which also says when one single bono is on its last session.
+//
 // Today, at times well inside the seeded hours, so the day view shows them all.
 
 const EVERY_DAY_9_TO_7 = Object.fromEntries(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map((d) => [d, [['09:00', '19:00']]]))
@@ -27,7 +30,7 @@ function leave(name: string) {
 }
 
 describe('Bonos shared with a patient, on the calendar', () => {
-  it('counts a family bono on the block and the hover card, and names none when there are two', () => {
+  it('counts a family bono on the hover card, and names none when there are two', () => {
     cy.seedStaffAccount().then((account: StaffAccount) => {
       cy.task<{ id: string }>('db:createRoom', { accountId: account.accountId, clinicId: account.clinicId, name: 'Sala 1' }).then((room) => {
         cy.task('db:setTeamMemberHours', { teamMemberId: account.teamMemberId, hours: EVERY_DAY_9_TO_7 })
@@ -59,23 +62,26 @@ describe('Bonos shared with a patient, on the calendar', () => {
         cy.calendarView('day')
         cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
 
-        block('Lucía Familia').find('[data-cy=appt-block-bono]').should('have.text', '6/10').and('have.attr', 'title', 'Bono 6/10')
+        block('Lucía Familia').find('[data-cy=appt-block-bono]').should('not.exist')
         hover('Lucía Familia').find('[data-cy=appt-hover-bono]').should('contain.text', 'Bono Familia 10').and('contain.text', '6 left')
+        cy.get('[data-cy=appt-hover-bono-last]').should('not.exist')
         // Whose it is: the bono is someone else's, so the hover says so.
         cy.get('[data-cy=appt-hover-bono-shared]').should('have.text', 'Shared by Pablo Familia')
         leave('Lucía Familia')
 
-        block('Marta Doble').find('[data-cy=appt-block-bono]').should('have.text', '2 bonos')
         hover('Marta Doble')
           .find('[data-cy=appt-hover-bono]')
           .should('contain.text', '2 bonos')
           .and('contain.text', 'choose which one at checkout')
           .and('not.contain.text', 'Bono Marta 5')
           .and('not.contain.text', 'Bono Familia 10')
+        // Two bonos: neither is "on its last session".
+        cy.get('[data-cy=appt-hover-bono-last]').should('not.exist')
         leave('Marta Doble')
 
-        block('Sergio Propio').find('[data-cy=appt-block-bono]').should('have.text', '1/10').and('have.attr', 'data-alert', 'bonoEnding')
         hover('Sergio Propio').find('[data-cy=appt-hover-bono]').should('contain.text', 'Bono Sergio 10').and('contain.text', '1 left')
+        // One session left: the hover card warns, where the block's chip used to turn amber.
+        cy.get('[data-cy=appt-hover-bono-last]').should('have.text', 'Last session')
         // Their own bono: nothing about sharing.
         cy.get('[data-cy=appt-hover-bono-shared]').should('not.exist')
         leave('Sergio Propio')

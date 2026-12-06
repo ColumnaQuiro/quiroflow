@@ -1,8 +1,9 @@
-// Visits not firm yet keep their type's colour and carry a small badge --
-// a clock, a globe, two arrows -- instead of the dashed border that hid the
-// colour; the gear can still ask for the dashed border, and can drop the
-// check on confirmed visits (canvas "Estado de la cita sin borde discontinuo",
-// approved 3 Dec 2026).
+// Visits not firm yet keep their type's colour and carry a small line icon --
+// a clock (unconfirmed, booked online or not), two arrows (wants to move) --
+// instead of the dashed border that hid the colour (canvas "Estado de la cita
+// sin borde discontinuo", 3 Dec 2026). A confirmed visit carries nothing
+// (canvas "Ajustes del calendario: versión simple", 6 Dec 2026), and each icon
+// is one of the gear's switches.
 import { seedVisit } from '../../support/calendar'
 
 function openCalendar() {
@@ -19,7 +20,7 @@ const painted = (name: string) => block(name).find('[data-size]')
 const expectBorder = (name: string, style: string) => painted(name).should(($el) => expect(getComputedStyle($el[0]!).borderTopStyle).to.eq(style))
 
 describe('Calendar status icons', () => {
-  it('draws unconfirmed visits in their colour with a badge, and the dashed border when asked', () => {
+  it('draws unconfirmed visits in their colour with an icon, and the gear switches it off', () => {
     cy.seedStaffAccount().then((account) => {
       cy.task<{ id: string }>('db:createAppointmentType', { accountId: account.accountId, name: 'Ajuste', durationMinutes: 30, defaultPriceCents: 4500 }).then((type) => {
         cy.task('db:updateRows', { table: 'appointment_types', values: { color: '#4f46e5' }, match: { id: type.id } })
@@ -29,38 +30,33 @@ describe('Calendar status icons', () => {
           cy.login(account.email, account.password)
           openCalendar()
 
-          // The default: every visit filled in its type's colour, a badge saying the rest.
-          block('Sin Confirmar').should('have.attr', 'data-stage', 'pending').find('[data-cy=appt-status-badge][data-kind=pending]').should('exist')
-          block('Quiere Cambiar').find('[data-cy=appt-status-badge][data-kind=resched]').should('exist')
-          block('Ya Confirmada').find('[data-cy=appt-status-badge][data-kind=confirmed]').should('exist')
+          // Every visit filled in its type's colour, an icon saying it is not firm yet.
+          block('Sin Confirmar').should('have.attr', 'data-stage', 'pending').find('[data-cy=appt-status-badge][data-kind=pending]').should('have.attr', 'data-flag', 'pending')
+          block('Quiere Cambiar').find('[data-cy=appt-status-badge][data-kind=resched]').should('have.attr', 'data-flag', 'resched')
+          // Confirmed: no mark at all.
+          block('Ya Confirmada').should('have.attr', 'data-stage', 'confirmed').find('[data-cy=appt-status-badge]').should('not.exist')
           expectBorder('Sin Confirmar', 'solid')
+          expectBorder('Quiere Cambiar', 'solid')
           painted('Sin Confirmar').should(($el) => expect(getComputedStyle($el[0]!).backgroundColor).to.eq('rgb(79, 70, 229)'))
 
-          // The gear: the old dashed border, for whoever prefers it.
+          // The gear: "Not confirmed" off takes the clock away, and only it.
           cy.get('[data-cy=calendar-display]').click()
-          cy.get('[data-cy=calendar-status-look-icon]').should('have.attr', 'aria-checked', 'true')
-          cy.get('[data-cy=calendar-status-look-dashed]').click().should('have.attr', 'aria-checked', 'true')
-          cy.get('[data-cy=calendar-confirmed-check]').should('not.exist')
+          cy.get('[data-cy=calendar-aviso-pending]').should('have.attr', 'aria-checked', 'true').click().should('have.attr', 'aria-checked', 'false')
           cy.get('[data-cy=calendar-settings-close]').click()
 
-          expectBorder('Sin Confirmar', 'dashed')
           block('Sin Confirmar').find('[data-cy=appt-status-badge]').should('not.exist')
-          expectBorder('Quiere Cambiar', 'dashed')
-          cy.window().then((win) => expect(JSON.parse(win.localStorage.getItem('quiroflow-calendar-view') ?? '{}').statusLook).to.eq('dashed'))
-
-          // Back to the badges, without the check on confirmed visits.
-          cy.get('[data-cy=calendar-display]').click()
-          cy.get('[data-cy=calendar-status-look-icon]').click()
-          cy.get('[data-cy=calendar-confirmed-check]').should('have.attr', 'aria-checked', 'true').click().should('have.attr', 'aria-checked', 'false')
-          cy.get('[data-cy=calendar-settings-close]').click()
-
-          block('Ya Confirmada').find('[data-cy=appt-status-badge]').should('not.exist')
-          block('Sin Confirmar').find('[data-cy=appt-status-badge][data-kind=pending]').should('exist')
-
-          // Kept for the next visit to the calendar.
-          cy.reload()
-          block('Ya Confirmada').should('exist').find('[data-cy=appt-status-badge]').should('not.exist')
           expectBorder('Sin Confirmar', 'solid')
+          block('Quiere Cambiar').find('[data-cy=appt-status-badge][data-kind=resched]').should('exist')
+          cy.window().then((win) => expect(JSON.parse(win.localStorage.getItem('quiroflow-calendar-view') ?? '{}').avisos.pending).to.eq(false))
+
+          // Kept for the next visit to the calendar, and back on.
+          cy.reload()
+          block('Sin Confirmar').should('exist').find('[data-cy=appt-status-badge]').should('not.exist')
+          block('Quiere Cambiar').find('[data-cy=appt-status-badge][data-kind=resched]').should('exist')
+          cy.get('[data-cy=calendar-display]').click()
+          cy.get('[data-cy=calendar-aviso-pending]').click().should('have.attr', 'aria-checked', 'true')
+          cy.get('[data-cy=calendar-settings-close]').click()
+          block('Sin Confirmar').find('[data-cy=appt-status-badge][data-kind=pending]').should('exist')
         })
       })
     })

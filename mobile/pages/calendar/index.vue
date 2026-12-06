@@ -87,7 +87,7 @@ const readOnly = computed(() => restricted('calendar_read_only'))
 // storage key as the web calendar (utils/calendarView), kept on the phone.
 const calendarView = reactive(defaultCalendarView())
 onMounted(() => Object.assign(calendarView, loadCalendarView()))
-watch(calendarView, (v) => saveCalendarView({ ...v, avisos: { ...v.avisos }, avisoOrder: [...v.avisoOrder], hiddenCounts: [...v.hiddenCounts] }), { deep: true })
+watch(calendarView, (v) => saveCalendarView({ ...v, avisos: { ...v.avisos } }), { deep: true })
 const settingsOpen = ref(false)
 // The working week: the week view's columns are the days anyone works or
 // anything is booked (Mon-Fri for most clinics); off, all seven. This phone's.
@@ -453,8 +453,7 @@ function matchesCounter(k: CounterKey, a: Appointment): boolean {
   if (k === 'unprocessed') return unprocessedOf(a)
   return isUnconfirmedStage(s)
 }
-// Which of the web's day counts each one is, so "Contadores del día" in the
-// gear hides the same one on both (calendarView.hiddenCounts).
+// Which of the web's day counts each one is (StageFilter).
 const COUNTER_FILTER: Record<CounterKey, StageFilter> = { inClinic: 'arrived', checkout: 'checkout', unprocessed: 'unprocessed', unconfirmed: 'pending' }
 const counterLabels = computed<{ key: CounterKey; label: string }[]>(() => [
   { key: 'inClinic', label: t('In the clinic', 'En clínica') },
@@ -464,7 +463,6 @@ const counterLabels = computed<{ key: CounterKey; label: string }[]>(() => [
 ])
 const counters = computed(() =>
   counterLabels.value
-    .filter((c) => !calendarView.hiddenCounts.includes(COUNTER_FILTER[c.key]))
     .map((c) => ({ ...c, n: dayVisits.value.filter((a) => matchesCounter(c.key, a)).length })),
 )
 const unprocessedList = computed(() => dayVisits.value.filter(unprocessedOf).sort((a, b) => a.starts_at.localeCompare(b.starts_at)))
@@ -507,6 +505,15 @@ const dimOf = (a: Appointment) => !!counterFilter.value && !a._class && !matches
 const ringOf = (a: Appointment) => counterFilter.value === 'unprocessed' && !a._class && unprocessedOf(a)
 function toggleCounter(k: CounterKey) {
   counterFilter.value = counterFilter.value === k ? null : k
+}
+// The filter, as the web's toolbar funnel (6 Dec 2026): the day's counters
+// and "show no-shows" in one sheet, behind one button; with a filter on, the
+// button becomes a pill with its name, count and an ×.
+const filterOpen = ref(false)
+const activeCounter = computed(() => counters.value.find((c) => c.key === counterFilter.value) ?? null)
+function pickCounter(k: CounterKey | null) {
+  counterFilter.value = k
+  filterOpen.value = false
 }
 watch([day, view, who], () => (counterFilter.value = null))
 // "Procesarlas ahora" on the cash close opens today's unprocessed visits here
@@ -862,7 +869,7 @@ let tick: ReturnType<typeof setInterval> | undefined
 onMounted(() => { tick = setInterval(() => (now.value = new Date()), 30000) })
 onBeforeUnmount(() => clearInterval(tick))
 const nowTop = computed(() => {
-  if (!shownToday.value || !calendarView.nowLine) return null
+  if (!shownToday.value) return null
   const m = minuteOfDay(now.value.toISOString(), todayDate.value)
   return m >= range.value.start && m <= range.value.end ? yOf(m) : null
 })
@@ -880,7 +887,7 @@ watch([loading, day, view], async ([l]) => {
 })
 
 const timeLabel = (iso: string) => clinicTimeLabel(new Date(iso), tz.value)
-const { privacy, shown } = usePrivacyMode()
+const { privacy, shown, togglePrivacy } = usePrivacyMode()
 const nameOf = (a: Appointment) => `${a.patients?.first_name ?? ''} ${a.patients?.last_name ?? ''}`.trim()
 const practitionerName = (id: string | null) => practitioners.value.find((p) => p.id === id)?.full_name ?? null
 // On the whole clinic each tile carries its practitioner's initials in their
@@ -1220,20 +1227,36 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
            Each chip sits in a 44pt tap. -->
       <div class="flex items-center gap-1.5 overflow-x-auto px-3 [scrollbar-width:none] md:px-5 [&::-webkit-scrollbar]:hidden short:order-2 short:min-w-0 short:flex-1 short:px-0 md:short:px-0" data-cy="agenda-counters">
         <button
-          v-for="c in counters"
-          :key="c.key"
+          v-if="activeCounter"
           type="button"
           class="flex h-11 shrink-0 items-center"
-          :aria-pressed="counterFilter === c.key"
-          :data-cy="`agenda-counter-${c.key}`"
-          @click="toggleCounter(c.key)"
+          :aria-expanded="filterOpen"
+          data-cy="agenda-filter-active"
+          @click="filterOpen = true"
         >
-          <span
-            class="flex h-[34px] items-center gap-1.5 rounded-ctl border px-3 text-[13px] font-normal"
-            :class="counterFilter === c.key ? (c.key === 'unprocessed' ? 'border-warning-accent bg-warning-accent text-surface' : 'border-ink-900 bg-ink-900 text-surface') : c.key === 'unprocessed' && c.n > 0 ? 'border-warning-border bg-warning-bg text-warning-text' : 'border-line bg-surface text-ink-700'"
-          >
-            {{ c.label }} <span class="tabular-nums text-[12px]">{{ c.n }}</span>
+          <span class="flex h-[34px] items-center gap-1.5 rounded-pill bg-brand-tint pl-3 pr-1 text-[13px] font-normal text-brand-text">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16l-6 7.5V19l-4 2v-8.5z" /></svg>
+            {{ activeCounter.label }} · <span class="tabular-nums">{{ activeCounter.n }}</span>
+            <span role="button" tabindex="0" class="flex h-7 w-7 items-center justify-center rounded-full" :aria-label="t('Remove the filter', 'Quitar el filtro')" data-cy="agenda-filter-clear" @click.stop="pickCounter(null)">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+            </span>
           </span>
+        </button>
+        <button v-else type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-ctl text-ink-700" :aria-label="t('Filter visits', 'Filtrar citas')" data-cy="agenda-filter" @click="filterOpen = true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16l-6 7.5V19l-4 2v-8.5z" /></svg>
+        </button>
+        <!-- Privacy mode: one tap when someone can see the screen. -->
+        <button
+          type="button"
+          class="flex h-11 w-11 shrink-0 items-center justify-center rounded-ctl"
+          :class="privacy ? 'bg-brand-tint text-brand' : 'text-ink-700'"
+          :aria-pressed="privacy"
+          :aria-label="t('Privacy mode', 'Modo privacidad')"
+          data-cy="agenda-privacy"
+          @click="togglePrivacy"
+        >
+          <svg v-if="privacy" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.4 5.2A10 10 0 0 1 12 5c5 0 9 4.5 10 7a13 13 0 0 1-3 4.1M6.1 6.1A13 13 0 0 0 2 12c1 2.5 5 7 10 7a10 10 0 0 0 4-.8" /></svg>
+          <svg v-else width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12c1-2.5 5-7 10-7s9 4.5 10 7c-1 2.5-5 7-10 7S3 14.5 2 12zM12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z" /></svg>
         </button>
         <!-- On a past day, that day's close (closed late if nobody closed it) -->
         <NuxtLink v-if="can('payments_allocate')" :to="view === 'day' && day < todayDate ? { path: '/cash', query: { day } } : '/cash'" class="flex h-11 shrink-0 items-center" data-cy="agenda-cash">
@@ -1470,6 +1493,36 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
       @done="afterCancelled"
       @close="cancelFor = null"
     />
+    <!-- The filter's sheet: the day's counters (one at a time) and "show no-shows". -->
+    <div v-if="filterOpen" class="fixed inset-0 z-50 flex flex-col justify-end bg-black/40 md:items-center md:justify-center" data-cy="agenda-filter-sheet" v-backdrop-close="() => (filterOpen = false)">
+      <div class="rounded-t-[22px] bg-surface pb-[max(env(safe-area-inset-bottom),1rem)] pt-2 md:w-[400px] md:rounded-[18px]" role="dialog" :aria-label="t('Filter visits', 'Filtrar citas')">
+        <div class="mx-auto mb-1 h-1 w-[38px] rounded-full bg-line-control md:hidden" />
+        <p class="px-4 pb-2 pt-1 text-[17px] font-semibold text-ink-900">{{ t('Filter visits', 'Filtrar citas') }}</p>
+        <button type="button" role="menuitemradio" :aria-checked="!counterFilter" class="flex min-h-12 w-full items-center gap-3 border-b border-line-row px-4 text-left text-[14.5px]" :class="!counterFilter ? 'text-brand-text' : 'text-ink-900'" data-cy="agenda-filter-all" @click="pickCounter(null)">
+          <span class="flex-1">{{ t('All visits', 'Todas las citas') }}</span>
+          <span class="tabular-nums text-[13px] text-ink-muted">{{ dayVisits.length }}</span>
+        </button>
+        <button
+          v-for="c in counters"
+          :key="c.key"
+          type="button"
+          role="menuitemradio"
+          :aria-checked="counterFilter === c.key"
+          class="flex min-h-12 w-full items-center gap-3 border-b border-line-row px-4 text-left text-[14.5px]"
+          :class="counterFilter === c.key ? 'bg-brand-tint text-brand-text' : 'text-ink-900'"
+          :data-cy="`agenda-counter-${c.key}`"
+          @click="pickCounter(c.key)"
+        >
+          <span class="flex-1">{{ c.label }}</span>
+          <span class="tabular-nums text-[13px]" :class="counterFilter === c.key ? '' : 'text-ink-muted'">{{ c.n }}</span>
+        </button>
+        <p class="px-4 pb-1.5 pt-4 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Also show', 'Ver también') }}</p>
+        <button type="button" role="switch" :aria-checked="!hideNoShows" class="flex min-h-12 w-full items-center gap-3 px-4 text-left text-[14.5px] text-ink-900" data-cy="agenda-show-noshows" @click="hideNoShows = !hideNoShows">
+          <span class="flex-1">{{ t('No-shows', 'No vino') }}</span>
+          <AppToggleKnob :on="!hideNoShows" />
+        </button>
+      </div>
+    </div>
     <!-- "Sin procesar" (design E2): the day's unprocessed visits, highlighted
          on the timeline and processed from here -- each button charges it as
          its checkout would ("Con bono", "Cobrar 45 €"), which marks that the

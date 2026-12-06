@@ -1,7 +1,7 @@
 import type { StaffAccount } from '../../support/commands'
 
 // The calendar grid as the front desk reads it: every visit drawn in its
-// stage, the day counted above the grid, each count a filter, the hours
+// stage, the day counted in the toolbar's filter, each count a filter, the hours
 // nobody works hatched, and a slot freed for the waitlist marked as taken.
 // Every state here is asserted through data-cy / data-stage hooks, never by
 // hovering, so none of it depends on pointer timing.
@@ -95,10 +95,15 @@ describe('Calendar: the day at a glance', () => {
       block('Nuria Sala').should('have.attr', 'data-stage', 'noshow')
       block('Pablo Ferrer').should('have.attr', 'data-stage', 'completed')
 
-      // The stage label says where the patient is; "Arrived" carries the time.
-      block('Laura Gómez').find('[data-cy=appt-block-stage]').should('contain.text', 'Arrived 10:16')
-      // Red is money: the patient's balance, on the block.
-      block('Laura Gómez').find('[data-cy=appt-block-owes]').should('contain.text', '45,00').and('have.attr', 'aria-label').and('contain', 'Owes')
+      // Where the patient is in the visit is no longer a pill on the block (the
+      // hover card says it); the block's label still carries it, with the time.
+      block('Laura Gómez').find('[data-cy=appt-block-stage]').should('not.exist')
+      block('Laura Gómez').find('[data-size]').should('have.attr', 'aria-label').and('contain', 'Arrived 10:16')
+      // A no-show keeps its warning sign.
+      block('Nuria Sala').find('[data-cy=appt-block-stage]').should('have.attr', 'title', 'No-show')
+      // Money: a euro icon on the block, the amount in its label.
+      block('Laura Gómez').find('[data-cy=appt-block-owes]').should('have.attr', 'data-flag', 'owes')
+      block('Laura Gómez').find('[data-cy=appt-block-owes]').should('have.attr', 'aria-label').and('contain', 'Owes').and('contain', '45,00')
       // The clinical note is the hover card's and the panel's, no longer a mark on the block.
       block('Laura Gómez').find('[data-cy=appt-block-note]').should('not.exist')
       // How many times a visit was moved is the history's, not a mark on the block.
@@ -110,14 +115,14 @@ describe('Calendar: the day at a glance', () => {
 
       // Cancelled visits leave the grid until asked for.
       cy.contains('[data-cy=appt-block]', 'Carla Cancel').should('not.exist')
-      // The switch is in the calendar's settings panel.
-      cy.clickUntil('[data-cy=calendar-display]', '[data-cy=calendar-display-panel]')
-      cy.get('[data-cy=display-showCancelled]').click()
+      // The switch is the toolbar filter's "Also show".
+      cy.get('[data-cy=day-filter-menu]').click()
+      cy.get('[data-cy=day-show-cancelled]').should('have.attr', 'aria-checked', 'false').click().should('have.attr', 'aria-checked', 'true')
       block('Carla Cancel').should('have.attr', 'data-stage', 'cancelled')
-      cy.get('[data-cy=display-showCancelled]').click()
+      cy.get('[data-cy=day-show-cancelled]').click().should('have.attr', 'aria-checked', 'false')
       cy.contains('[data-cy=appt-block]', 'Carla Cancel').should('not.exist')
-      cy.get('[data-cy=calendar-settings-done]').click()
-      cy.get('[data-cy=calendar-display-panel]').should('not.exist')
+      cy.get('[data-cy=day-filter-menu]').click()
+      cy.get('[data-cy=day-filter-popover]').should('not.exist')
 
       // Hours nobody works are hatched (08:00-09:00 here).
       cy.get('[data-cy=closed-hours]').should('exist')
@@ -134,26 +139,40 @@ describe('Calendar: the day at a glance', () => {
       cy.calendarView('day')
       cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
 
-      cy.get('[data-cy=day-counts-total]').should('contain.text', '9')
-      cy.get('[data-cy=day-filter-pending]').invoke('text').should('match', /2\s*unconfirmed/)
-      cy.get('[data-cy=day-filter-resched]').invoke('text').should('match', /1\s*want to move/)
-      cy.get('[data-cy=day-filter-arrived]').invoke('text').should('match', /1\s*waiting/)
-      cy.get('[data-cy=day-filter-withp]').invoke('text').should('match', /1\s*in session/)
-      cy.get('[data-cy=day-filter-checkout]').invoke('text').should('match', /1\s*to pay/)
-      cy.get('[data-cy=day-filter-owes]').should('contain.text', 'owe').and('contain.text', '45,00')
+      // The counts are the rows of the toolbar's filter: the label, then how many.
+      const countRow = (key: string, label: string, n: number) =>
+        cy.get(`[data-cy=day-filter-popover] [data-cy=day-filter-${key}]`).should('contain.text', label).children().last().should('have.text', String(n))
+      cy.get('[data-cy=day-filter-menu]').click()
+      cy.get('[data-cy=day-filter-all]').should('have.attr', 'aria-checked', 'true')
+      cy.get('[data-cy=day-counts-total]').should('have.text', '9')
+      countRow('pending', 'Unconfirmed', 2)
+      countRow('resched', 'Want to move', 1)
+      countRow('arrived', 'Waiting', 1)
+      countRow('withp', 'In session', 1)
+      countRow('checkout', 'To pay', 1)
+      countRow('owes', 'Owe', 1)
+      cy.get('[data-cy=day-filter-owes]').should('contain.text', '45,00')
 
-      cy.get('[data-cy=day-filter-owes]').click().should('have.attr', 'aria-pressed', 'true')
+      // Picking one closes the menu, and the funnel becomes a pill naming it.
+      cy.get('[data-cy=day-filter-owes]').click()
+      cy.get('[data-cy=day-filter-popover]').should('not.exist')
+      cy.get('[data-cy=day-filter-active]').should('contain.text', 'Owe').and('contain.text', '45,00').and('contain.text', '· 1')
       block('Laura Gómez').should('not.have.attr', 'data-dimmed')
       block('Sergio Navarro').should('have.attr', 'data-dimmed')
       cy.get('[data-cy=appt-block]:not([data-dimmed])').should('have.length', 1)
 
       // Switching filter: online bookings count as unconfirmed too.
+      cy.get('[data-cy=day-filter-active]').click()
+      cy.get('[data-cy=day-filter-owes]').should('have.attr', 'aria-checked', 'true')
       cy.get('[data-cy=day-filter-pending]').click()
+      cy.get('[data-cy=day-filter-active]').should('contain.text', 'Unconfirmed · 2')
       cy.get('[data-cy=appt-block]:not([data-dimmed])').should('have.length', 2)
       block('Elena Castro').should('not.have.attr', 'data-dimmed')
 
       cy.get('[data-cy=day-filter-clear]').click()
       cy.get('[data-cy=appt-block][data-dimmed]').should('not.exist')
+      cy.get('[data-cy=day-filter-active]').should('not.exist')
+      cy.get('[data-cy=day-filter-menu]').should('exist')
 
       // Week view puts the two counts that need someone to act in each day's header.
       cy.calendarView('week')

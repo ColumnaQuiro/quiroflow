@@ -437,6 +437,7 @@ export async function draftPatientReply(
           onBooked: (summary) => noteInConversation(service, accountId, { kind: 'patient', patientId, channel }, summary),
           conversation: { key: patientId, channel },
           earlierTimeOffers: earlierOn,
+          theirWords: turns.slice(lastOutbound + 1).filter((m) => m.direction === 'inbound').map((m) => m.body ?? ''),
         }
       : null
   const book = actions ? bookingTool(actions) : null

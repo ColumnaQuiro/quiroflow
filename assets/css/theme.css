@@ -432,3 +432,40 @@ select:not([multiple]):not([size]):not(.appearance-none) {
     max-width: 100%;
   }
 }
+
+/* The app's tooltip (plugins/tooltip.client.ts): a dark label beside the
+   thing it names, shown at once instead of the browser's own after a second
+   and a half. Inverted in the dark theme, where ink-900 is the light one. */
+.qf-tip {
+  position: fixed;
+  z-index: 1000;
+  max-width: 280px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgb(var(--color-ink-900));
+  color: rgb(var(--color-surface));
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 400;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  box-shadow: 0 4px 14px rgba(20, 22, 30, 0.18);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 80ms ease-out;
+}
+.qf-tip[data-open='true'] {
+  opacity: 1;
+  visibility: visible;
+}
+@media (prefers-reduced-motion: reduce) {
+  .qf-tip {
+    transition: none;
+  }
+}
+@media print {
+  .qf-tip {
+    display: none;
+  }
+}

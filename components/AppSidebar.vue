@@ -209,31 +209,9 @@ onUnmounted(() => {
 })
 
 // Collapsed to icons, each one's name shows beside it the moment the pointer
-// is on it. It was the browser's own title tooltip, which waits about a second
-// and a half, so finding a page meant parking on every icon in turn. One
-// floating label for the whole column, placed from the hovered element and
-// teleported out: the nav scrolls, and anything absolute inside it was
-// clipped at its edge.
-const tip = ref<{ text: string; top: number; left: number } | null>(null)
-function showTip(e: Event) {
-  if (!collapsed.value) return
-  const el = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-tip]')
-  const text = el?.dataset.tip
-  if (!el || !text) {
-    tip.value = null
-    return
-  }
-  const r = el.getBoundingClientRect()
-  tip.value = { text, top: r.top + r.height / 2, left: r.right + 8 }
-}
-function hideTip(e: Event) {
-  // Moving between an item and its own icon is not leaving it.
-  const to = (e as MouseEvent).relatedTarget as HTMLElement | null
-  const from = (e.target as HTMLElement | null)?.closest('[data-tip]')
-  if (from && to && from.contains(to)) return
-  tip.value = null
-}
-watch([collapsed, () => route.fullPath], () => (tip.value = null))
+// is on it: the items carry `data-tip` and the app's tooltip
+// (plugins/tooltip.client.ts) draws it on the right, which the aside asks for
+// with `data-tip-side`.
 
 // Eighteen items do not fit a 900px-tall window, and the list scrolled with
 // nothing to say so: the last three were simply not there. While anything
@@ -267,11 +245,7 @@ onUnmounted(() => navObserver?.disconnect())
     :data-ready="hydrated ? 'true' : undefined"
     class="hidden shrink-0 flex-col bg-surface-sidebar border-r border-line print:hidden lg:flex"
     :class="collapsed ? 'w-[60px] touch:w-[68px]' : 'w-[236px]'"
-    @mouseover="showTip"
-    @mouseout="hideTip"
-    @focusin="showTip"
-    @focusout="tip = null"
-    @click="tip = null"
+    data-tip-side="right"
   >
     <div class="flex items-center gap-[9px] px-4 pb-3 pt-4" :class="{ 'justify-center px-0': collapsed }">
       <div class="flex h-6 w-6 items-center justify-center rounded-ctlSm bg-brand">
@@ -333,7 +307,7 @@ onUnmounted(() => navObserver?.disconnect())
     </div>
 
     <div class="relative flex min-h-0 flex-1 flex-col">
-      <nav ref="navRef" :aria-label="t('Main', 'Principal')" class="flex flex-1 flex-col gap-3.5 overflow-y-auto px-3 pb-3 pt-0.5" :class="{ 'items-center gap-2 px-1.5': collapsed }" @scroll.passive="measureNav(); tip = null">
+      <nav ref="navRef" :aria-label="t('Main', 'Principal')" class="flex flex-1 flex-col gap-3.5 overflow-y-auto px-3 pb-3 pt-0.5" :class="{ 'items-center gap-2 px-1.5': collapsed }" @scroll.passive="measureNav">
         <div v-for="(group, gi) in visibleGroups" :key="group.id" class="flex flex-col gap-0.5" :class="{ 'items-center': collapsed }" :data-cy="`nav-group-${group.id}`">
           <button
             v-if="!collapsed"
@@ -456,14 +430,5 @@ onUnmounted(() => navObserver?.disconnect())
     </div>
 
     <ReferFriendsModal v-if="referFriendsOpen" @close="referFriendsOpen = false" />
-    <Teleport to="body">
-      <div
-        v-if="tip && collapsed"
-        role="tooltip"
-        class="pointer-events-none fixed z-[60] -translate-y-1/2 whitespace-nowrap rounded-ctlSm bg-ink-900 px-2 py-1 text-[12px] font-normal text-surface shadow-popover"
-        :style="{ top: `${tip.top}px`, left: `${tip.left}px` }"
-        data-cy="sidebar-tip"
-      >{{ tip.text }}</div>
-    </Teleport>
   </aside>
 </template>

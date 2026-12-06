@@ -36,7 +36,7 @@ const swatch = (stage: AppointmentStage) =>
       : stage === 'completed'
         ? 'border border-line bg-surface-subtle'
         : stage === 'noshow'
-          ? 'border border-line-control bg-chip-bg'
+          ? 'border border-line-control bg-brand-tint opacity-60'
           : 'border border-line-control bg-brand-tint'
 const modes = computed(() => [
   { key: 'columns' as const, label: t('Columns', 'En columnas') },
@@ -94,7 +94,7 @@ const modes = computed(() => [
       <div v-for="stage in STAGE_KEY" :key="stage" class="flex items-center gap-2 text-ink-600">
         <span class="h-3 w-4 shrink-0 rounded-[3px]" :class="swatch(stage)" aria-hidden="true" />
         <CalendarStatusBadge v-if="badgeFor(stage)" :kind="badgeFor(stage)!" :size="14" :label="stageLabel(stage)" :title="stageLabel(stage)" />
-        <span v-else class="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[11px] font-normal" :class="STAGE_TONE_CLASS[STAGE_TONE[stage]]">
+        <span v-else class="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[11px] font-normal" :class="stage === 'noshow' ? 'text-warning-accent' : STAGE_TONE_CLASS[STAGE_TONE[stage]]">
           <CalendarStageIcon :stage="stage" />{{ stageLabel(stage) }}
         </span>
       </div>

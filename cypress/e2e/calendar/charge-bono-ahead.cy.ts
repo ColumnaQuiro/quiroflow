@@ -60,9 +60,10 @@ describe('Bonos before the visit', () => {
               // future visit must not be one press from spending a session.
               cy.contains('[data-cy=checkout-bono]', 'Bono 10', { timeout: 15000 }).should('have.attr', 'aria-checked', 'false')
               untickNextVisit()
-              cy.get('[data-cy=checkout-dialog-primary]').should('not.contain', 'Charge')
+              cy.get('[data-cy=checkout-dialog-primary]').should('have.attr', 'title').and('not.contain', 'Charge')
               cy.get('[data-cy=checkout-bono]').click().should('have.attr', 'aria-checked', 'true')
-              cy.get('[data-cy=checkout-dialog-primary]').should('contain', 'Charge with the bono').click()
+              cy.get('[data-cy=checkout-dialog-primary]').should('have.attr', 'title').and('contain', 'Charge with the bono')
+              cy.get('[data-cy=checkout-dialog-primary]').should('contain', 'Process').click()
             })
             cy.get('[data-cy=checkout-dialog]', { timeout: 20000 }).should('not.exist')
 
@@ -112,7 +113,6 @@ describe('Bonos before the visit', () => {
             cy.contains('[data-cy=appt-block]', 'Borra Bono', { timeout: 20000 }).click()
             cy.get('[data-cy=checkout-dialog]').within(() => {
               cy.get('[data-cy=visit-checkout-paid-ahead]', { timeout: 15000 }).should('contain', 'Covered by Bono 10')
-              cy.get('[data-cy=checkout-dialog-more]').click()
               cy.get('[data-cy=checkout-dialog-delete]').click()
               cy.get('[data-cy=confirm-dialog-confirm]').click()
             })
@@ -143,7 +143,8 @@ describe('Bonos before the visit', () => {
               cy.get('[data-cy=checkout-sell-select]').select(String($o.val()))
             })
             untickNextVisit()
-            cy.get('[data-cy=checkout-dialog-primary]').should('contain', 'selling Bono 12').click()
+            cy.get('[data-cy=checkout-dialog-primary]').should('have.attr', 'title').and('contain', 'selling Bono 12')
+            cy.get('[data-cy=checkout-dialog-primary]').should('contain', 'Process').click()
           })
           cy.get('[data-cy=checkout-dialog]', { timeout: 20000 }).should('not.exist')
 
@@ -181,7 +182,8 @@ describe('Bonos before the visit', () => {
               cy.get('[data-cy=checkout-bono]').should('not.exist')
               cy.get('[data-cy=checkout-money]').should('not.exist')
               untickNextVisit()
-              cy.get('[data-cy=checkout-dialog-primary]').should('contain', 'Close the visit').and('not.contain', 'Charge').click()
+              cy.get('[data-cy=checkout-dialog-primary]').should('have.attr', 'title').and('contain', 'Close the visit').and('not.contain', 'Charge')
+              cy.get('[data-cy=checkout-dialog-primary]').should('contain', 'Process').click()
             })
             cy.get('[data-cy=checkout-dialog]', { timeout: 20000 }).should('not.exist')
 

@@ -23,6 +23,12 @@ const props = defineProps<{
   privacyMode?: boolean
   /** Offers the Mine / Everyone switch: for roles that see the whole diary. */
   canSeeAll?: boolean
+  /**
+   * The web's Mi Día: a plain list in its right-hand column -- hairlines, no
+   * card, no coloured buttons; "Llamar" as a link and the rest as icons.
+   * Three rows, then "Ver las N". The staff app keeps the card.
+   */
+  plain?: boolean
 }>()
 const emit = defineEmits<{ message: [patientId: string] }>()
 
@@ -107,7 +113,7 @@ function rank(r: Row) {
   return NO_SHOW_RISK_RANK[risk.value.get(r.patient_id)?.level ?? 'none']
 }
 const ordered = computed(() => rows.value.slice().sort((a, b) => rank(a) - rank(b) || a.starts_at.localeCompare(b.starts_at)))
-const SHOWN = 6
+const SHOWN = props.plain ? 3 : 6
 const visible = computed(() => (showAll.value ? ordered.value : ordered.value.slice(0, SHOWN)))
 const atRisk = computed(() => rows.value.filter((r) => ['high', 'some'].includes(risk.value.get(r.patient_id)?.level ?? '')).length)
 
@@ -147,7 +153,65 @@ defineExpose({ reload: load })
 </script>
 
 <template>
-  <section v-if="loaded && (rows.length > 0 || everyone)" class="overflow-hidden rounded-card border border-line bg-surface shadow-card" data-cy="needs-confirming">
+  <section v-if="plain && loaded && (rows.length > 0 || everyone)" class="flex flex-col" data-cy="needs-confirming">
+    <header class="flex flex-wrap items-baseline gap-x-2 gap-y-1 border-b border-line pb-2.5">
+      <h3 class="text-[14px] font-semibold text-ink-900">{{ t('Needs confirming', 'Por confirmar') }}</h3>
+      <span class="text-[13px] tabular-nums text-ink-muted2" data-cy="needs-confirming-count">
+        {{ rows.length }}<template v-if="atRisk > 0"> &middot; {{ t(`${atRisk} at risk`, `${atRisk} con riesgo`) }}</template>
+      </span>
+      <span v-if="!(canSeeAll && practitionerId)" class="ml-auto text-[12px] text-ink-muted2">{{ t('until tomorrow', 'hasta mañana') }}</span>
+      <span v-else class="ml-auto flex items-center gap-0.5 text-[12px]">
+        <button type="button" class="rounded-ctlSm px-1.5 py-0.5 touch:px-2.5 touch:py-1.5" :class="!everyone ? 'bg-brand-tint text-brand-text' : 'text-ink-muted2 hover:bg-surface-subtle'" :aria-pressed="!everyone" @click="everyone = false">{{ t('Mine', 'Mías') }}</button>
+        <button type="button" class="rounded-ctlSm px-1.5 py-0.5 touch:px-2.5 touch:py-1.5" :class="everyone ? 'bg-brand-tint text-brand-text' : 'text-ink-muted2 hover:bg-surface-subtle'" :aria-pressed="everyone" data-cy="needs-confirming-everyone" @click="everyone = true">{{ t('Everyone', 'Todos') }}</button>
+      </span>
+    </header>
+    <p v-if="error" role="alert" class="border-b border-line-row py-2 text-[12.5px] text-ink-900">{{ error }}</p>
+    <p v-if="rows.length === 0" class="py-3 text-[12.5px] text-ink-muted2">{{ t('Everything until tomorrow night is confirmed.', 'Todo hasta mañana por la noche está confirmado.') }}</p>
+    <ul v-else>
+      <li v-for="r in visible" :key="r.id" class="flex items-center gap-2 border-b border-line-row py-2.5 last:border-b-0" data-cy="needs-confirming-row">
+        <span class="min-w-0 flex-1">
+          <span class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <span class="min-w-0 break-words text-[13.5px] text-ink-900" :class="{ 'blur-sm select-none': privacyMode }">{{ r.patients?.first_name }} {{ r.patients?.last_name }}</span>
+            <PractitionerNoShowRiskPill :risk="risk.get(r.patient_id)" plain />
+          </span>
+          <span class="mt-0.5 block text-[12px] text-ink-muted2" :class="{ 'font-medium text-ink-700': unreachable(r) }" :data-cy="unreachable(r) ? 'needs-confirming-no-whatsapp' : undefined">
+            <span class="tabular-nums">{{ when(r.starts_at) }}</span><template v-if="reason(r)"> &middot; {{ reason(r) }}</template><template v-if="everyone && r.team_members?.full_name"> &middot; {{ r.team_members.full_name }}</template>
+          </span>
+        </span>
+        <a
+          v-if="phones.get(r.patient_id)"
+          :href="telHref(phones.get(r.patient_id)!)"
+          class="shrink-0 px-1 text-[12.5px] text-ink-900 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-900"
+          data-cy="needs-confirming-call"
+        >{{ t('Call', 'Llamar') }}</a>
+        <button
+          type="button"
+          class="flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl text-ink-600 hover:bg-surface-subtle touch:h-10 touch:w-10"
+          :title="t('Message', 'Escribir')"
+          :aria-label="t('Message', 'Escribir')"
+          data-cy="needs-confirming-message"
+          @click="emit('message', r.patient_id)"
+        >
+          <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M2.5 3.5h11v7.5H6.5L3.5 13.5V11h-1z" stroke-linejoin="round" /></svg>
+        </button>
+        <button
+          type="button"
+          class="flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl text-ink-600 hover:bg-surface-subtle disabled:opacity-40 touch:h-10 touch:w-10"
+          :disabled="confirmingId === r.id"
+          :title="t('Mark as confirmed', 'Marcar como confirmada')"
+          :aria-label="t('Mark as confirmed', 'Marcar como confirmada')"
+          data-cy="needs-confirming-confirm"
+          @click="markConfirmed(r)"
+        >
+          <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+        </button>
+      </li>
+    </ul>
+    <button v-if="ordered.length > SHOWN" type="button" class="self-start pt-2 text-[12.5px] text-ink-700 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-700" @click="showAll = !showAll">
+      {{ showAll ? t('Show fewer', 'Ver menos') : t(`Show all ${ordered.length}`, `Ver las ${ordered.length}`) }}
+    </button>
+  </section>
+  <section v-else-if="!plain && loaded && (rows.length > 0 || everyone)" class="overflow-hidden rounded-card border border-line bg-surface shadow-card" data-cy="needs-confirming">
     <header class="flex flex-wrap items-center justify-between gap-2 border-b border-line-row px-4 py-2.5">
       <div class="flex items-baseline gap-2">
         <h2 class="text-[13.5px] font-semibold text-ink-900">{{ t('Needs confirming', 'Por confirmar') }}</h2>

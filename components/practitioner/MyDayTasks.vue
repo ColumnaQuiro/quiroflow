@@ -137,45 +137,45 @@ function formatDue(iso: string) {
 </script>
 
 <template>
-  <div v-if="!loaded && expectTasks" aria-busy="true">
-    <div class="w-full overflow-hidden rounded-card border border-line bg-surface-sidebar shadow-card">
-      <div class="flex items-baseline gap-2 border-b border-line-row px-4 py-2.5">
-        <h2 class="text-[13.5px] font-semibold text-ink-900">{{ t('Tasks', 'Tareas') }}</h2>
-      </div>
-      <div class="space-y-3 p-4">
-        <div v-for="i in 2" :key="i" class="flex items-center gap-2.5">
-          <UiSkeleton class="h-5 w-5 shrink-0 rounded-full" />
-          <UiSkeleton class="h-3.5 w-1/2 rounded-ctlSm" />
-        </div>
+  <!-- A plain list in Mi Día's right-hand column: a hairline under the
+  title, outline circles to tick, a light grey circle with a dark tick once
+  done. No card around it. -->
+  <section v-if="!loaded && expectTasks" class="flex flex-col" aria-busy="true">
+    <div class="flex items-baseline gap-2 border-b border-line pb-2.5">
+      <h3 class="text-[14px] font-semibold text-ink-900">{{ t('Tasks', 'Tareas') }}</h3>
+    </div>
+    <div class="space-y-3 py-3">
+      <div v-for="i in 2" :key="i" class="flex items-center gap-2.5">
+        <UiSkeleton class="h-4 w-4 shrink-0 rounded-full" />
+        <UiSkeleton class="h-3.5 w-1/2 rounded-ctlSm" />
       </div>
     </div>
-  </div>
-  <div v-else-if="loaded && tasks.length > 0">
-  <div class="w-full overflow-hidden rounded-card border border-line bg-surface-sidebar shadow-card" data-cy="my-day-tasks">
-    <div class="flex items-baseline gap-2 border-b border-line-row px-4 py-2.5">
-      <h2 class="text-[13.5px] font-semibold text-ink-900">{{ t('Tasks', 'Tareas') }}</h2>
-      <span class="text-[12px] text-ink-muted2">{{ openCount }} {{ openCount === 1 ? t('to do', 'pendiente') : t('to do', 'pendientes') }}</span>
+  </section>
+  <section v-else-if="loaded && tasks.length > 0" class="flex flex-col" data-cy="my-day-tasks">
+    <div class="flex items-baseline gap-2 border-b border-line pb-2.5">
+      <h3 class="text-[14px] font-semibold text-ink-900">{{ t('Tasks', 'Tareas') }}</h3>
+      <span class="text-[13px] tabular-nums text-ink-muted2">{{ openCount }}</span>
     </div>
-    <ul class="flex flex-col gap-0.5 p-2">
-      <li v-for="task in visible" :key="task.id" class="flex items-start gap-2.5 rounded-ctl px-2 py-2" data-cy="my-day-task">
+    <ul>
+      <li v-for="task in visible" :key="task.id" class="flex items-start gap-2.5 border-b border-line-row py-2.5 last:border-b-0" data-cy="my-day-task">
         <button
           type="button"
           data-cy="my-day-task-toggle"
-          class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full relative touch:after:absolute touch:after:-inset-3 touch:after:content-['']"
-          :class="task.done_at ? 'bg-success-accent text-success-on' : 'border border-line-control text-ink-faint3 hover:border-line-controlHover hover:text-ink-muted2'"
+          class="relative mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full touch:after:absolute touch:after:-inset-3 touch:after:content-['']"
+          :class="task.done_at ? 'bg-surface-subtle2 text-ink-900' : 'border-[1.5px] border-line-control hover:border-ink-muted2'"
           :title="task.done_at ? t('Mark as not done', 'Marcar como pendiente') : t('Mark as done', 'Marcar como hecha')"
           :aria-label="task.done_at ? t('Mark as not done', 'Marcar como pendiente') : t('Mark as done', 'Marcar como hecha')"
           @click="toggle(task)"
         >
-          <svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2.5 6.2l2.4 2.4 4.6-5.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+          <svg v-if="task.done_at" width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2.5 6.2l2.4 2.4 4.6-5.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
         </button>
         <div class="min-w-0 flex-1">
-          <p class="text-[13.5px] font-normal" :class="task.done_at ? 'text-ink-faint line-through' : 'text-ink-900'" data-cy="my-day-task-title">{{ task.title }}</p>
-          <p class="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[11.5px] text-ink-muted2">
+          <p class="text-[13.5px]" :class="task.done_at ? 'text-ink-faint line-through' : 'text-ink-900'" data-cy="my-day-task-title">{{ task.title }}</p>
+          <p class="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[12px] text-ink-muted2">
             <NuxtLink
               v-if="link(task) && who(task)"
               :to="link(task)!"
-              class="font-normal text-brand-text hover:underline"
+              class="text-ink-700 hover:underline"
               :class="{ 'blur-sm select-none': props.privacyMode }"
               data-cy="my-day-task-patient"
             >{{ who(task) }}</NuxtLink>
@@ -186,12 +186,11 @@ function formatDue(iso: string) {
         </div>
       </li>
     </ul>
-    <div v-if="ordered.length > COLLAPSED" class="flex flex-wrap items-baseline gap-x-2 border-t border-line-row px-4 py-2">
-      <button type="button" class="text-[12.5px] font-normal text-brand-text hover:underline" data-cy="my-day-tasks-more" :aria-expanded="expanded" @click="expanded = !expanded">
+    <div v-if="ordered.length > COLLAPSED" class="flex flex-wrap items-baseline gap-x-2 pt-2">
+      <button type="button" class="text-[12.5px] text-ink-700 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-700" data-cy="my-day-tasks-more" :aria-expanded="expanded" @click="expanded = !expanded">
         {{ expanded ? t('Show fewer', 'Ver menos') : t(`Show all ${ordered.length}`, `Ver las ${ordered.length}`) }}
       </button>
       <span v-if="!expanded && hiddenSummary" class="min-w-0 truncate text-[12px] text-ink-muted2">{{ t('Also', 'Además') }} {{ hiddenSummary }}</span>
     </div>
-  </div>
-  </div>
+  </section>
 </template>

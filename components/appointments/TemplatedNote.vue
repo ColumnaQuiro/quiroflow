@@ -41,7 +41,7 @@ const autosave = useVisitNoteAutosave({
     if (created) emit('saved')
   },
 })
-const { state: saveState, errorKind: saveErrorKind } = autosave
+const { state: saveState, errorKind: saveErrorKind, savedAt } = autosave
 
 /** The patient's last note written on this template, at another visit. */
 async function lastNoteFields(): Promise<DocField[] | null> {
@@ -126,21 +126,26 @@ function bringSection(_section: string, text: string) {
 // repeat it in.
 function setListingLine(_line: string) {}
 
-defineExpose({ save, copyLastNote, setListingLine, bringSection })
+/** "Reintentar" on a failed save. */
+function retry() {
+  void autosave.save()
+}
+
+// Where the note stands is drawn by the page (Mi Día's line at the bottom
+// right), as it is for the SOAP note.
+defineExpose({ save, copyLastNote, setListingLine, bringSection, saveState, saveErrorKind, savedAt, retry })
 </script>
 
 <template>
-  <div class="px-5 py-4" data-cy="templated-note" :data-ready="loading ? undefined : 'true'">
-    <div class="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-      <p v-if="fromPatient" class="text-[12.5px] text-warning-text" data-cy="templated-note-prefilled">
+  <div class="py-4" data-cy="templated-note" :data-ready="loading ? undefined : 'true'">
+    <div v-if="fromPatient" class="mb-3">
+      <p class="text-[12.5px] text-ink-600" data-cy="templated-note-prefilled">
         {{
           fromPatient === 1
             ? t('1 field arrives filled in with what the patient answered. Check it before signing.', '1 campo llega relleno con lo que contestó el paciente. Revísalo antes de firmar.')
             : t(`${fromPatient} fields arrive filled in with what the patient answered. Check them before signing.`, `${fromPatient} campos llegan rellenos con lo que contestó el paciente. Revísalos antes de firmar.`)
         }}
       </p>
-      <span v-else />
-      <AppointmentsNoteSaveStatus :state="saveState" :error-kind="saveErrorKind" />
     </div>
     <div v-if="loading" class="space-y-3">
       <UiSkeleton v-for="i in 4" :key="i" class="h-9 w-full rounded-ctl" />

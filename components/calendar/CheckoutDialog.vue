@@ -2,6 +2,9 @@
 import { salidaLeadsWith, type AppointmentStage } from '../../utils/appointmentStage'
 import { formatEur, formatTime } from '../../utils/billing'
 import { carePlanCadenceLabel, carePlanGapDays, type PlanCadence } from '../../utils/carePlanCadence'
+import { nextVisitInLabel } from '../../utils/planRenewal'
+import { carePlanTemplateSummary } from '../../utils/carePlanTemplates'
+import type { PlanNextChoice } from '../../composables/usePlanRenewal'
 import { markerForVisit, visitMarkerLabel, type CarePlanVisitMarker } from '../../utils/carePlanVisitMarkers'
 import { findFreeSlots, firstClash, type Busy } from '../../utils/freeSlots'
 import type { VisitPayment } from '../../utils/visitPayment'
@@ -38,15 +41,29 @@ export interface CheckoutPanelProps {
 //                  default) and a week of the practitioner's free times.
 //                  Nothing is ticked until the desk picks a time.
 //
-// The footer button does what is ticked in one press -- "Cobrar con bono y
-// reservar lun 7 · 11:20" -- where the panel took five: open, check in,
-// process, book next, book. "Solo cobrar" beside it charges and books
-// nothing. The one step before it, the arrival, is the clinic's choice
+// The footer's one button, "Procesar", does what is ticked in one press --
+// charge as chosen in Cobro, start what comes after a plan that ends here,
+// book the time ticked -- where the panel took five: open, check in,
+// process, book next, book. Nothing ticked, it only charges. What it is about
+// to do is its tooltip ("Cobrar con bono y reservar lun 7 · 11:20"); with
+// nothing at all to do it reads "Listo" and closes. (Mi Día revamp, 6 Dec
+// 2026: one button, "Solo cobrar" gone -- an unticked time already meant
+// "only charge".) The one step before it, the arrival, is the clinic's choice
 // (accounts.calendar_flow_steps, «Marcar la llegada»): drawn only where the
 // clinic marks it, a press to mark, and never needed -- charging is what says
 // the patient came (utils/completeVisit). Where the clinic checks patients in
 // and this one has not been, the main button is "Marcar llegada" instead and
-// the charge sits beside it (salidaLeadsWith).
+// "Procesar" sits beside it (salidaLeadsWith).
+//
+// The header carries the visit's tools as icons (Ficha, its history, the
+// certificate of attendance, more actions, close) and the footer's left the
+// ones that end it another way (no-show, move, cancel, delete). When the care
+// plan ends with this visit, "Próxima cita" asks what comes next --
+// maintenance, a new plan from the clinic's templates, or discharge
+// (usePlanRenewal, as the staff app's review card) -- and the times it offers
+// follow that cadence. Maintenance is chosen to start with only after Mi Día's
+// "Terminar visita" (`signedNoteAt`); anywhere else nothing is, so the button
+// leaves the plan alone unless someone picks.
 //
 // Every visit opens here, and the desk works in this window: cancelling the
 // visit (CancelStep: the fee and the waitlist questions) replaces it, with a
@@ -100,6 +117,12 @@ const props = defineProps<{
    * room it was picked in.
    */
   initialPick?: { at: string; roomId: string | null } | null
+  /**
+   * When the practitioner's note for this visit was signed: Mi Día's
+   * "Terminar visita" signs it and opens this window, which says so in its
+   * status line ("Nota firmada · 10:21"). Absent everywhere else.
+   */
+  signedNoteAt?: string | null
 }>()
 const emit = defineEmits<{
   close: []
@@ -123,6 +146,7 @@ const supabase = useSupabaseClient()
 const store = useAccountStore()
 const { fire } = useAutomations()
 const { formatWeekdayDate, formatShortDate } = useDates()
+const { can } = usePermission()
 
 const a = computed(() => props.appointment)
 const patientName = computed(() => `${a.value.patients?.first_name ?? ''} ${a.value.patients?.last_name ?? ''}`.trim())
@@ -223,10 +247,12 @@ const pending = ref<{ renewal: { name: string } | null; sellRenewal: () => Promi
 // ---- Próxima cita ------------------------------------------------------
 const ONE_OFF_STAGES = ['first_visit', 'first_visit_offer', 'report']
 interface Plan extends PlanCadence {
+  id: string
   name: string
   total_visits: number | null
   started_at: string
   visit_markers: CarePlanVisitMarker[] | null
+  next_phases: unknown
 }
 const plan = ref<Plan | null>(null)
 /** This visit's number on the plan (as care_plan_marked_visits counts), 0 when it is not on it. */
@@ -270,7 +296,7 @@ onMounted(async () => {
     typeId ? supabase.from('appointment_types').select('stage').eq('id', typeId).maybeSingle() : Promise.resolve({ data: null, error: null }),
     supabase
       .from('care_plans')
-      .select('name, frequency_value, frequency_unit, visits_per_period, total_visits, started_at, visit_markers')
+      .select('id, name, frequency_value, frequency_unit, visits_per_period, total_visits, started_at, visit_markers, next_phases')
       .eq('patient_id', a.value.patient_id)
       .order('created_at', { ascending: false })
       .limit(1),
@@ -313,6 +339,7 @@ async function readPlanPosition() {
     .lte('starts_at', a.value.starts_at)
   visitNumber.value = count ?? 0
   if (!visitNumber.value) return
+  void readPlanEnding(p)
   const markers = Array.isArray(p.visit_markers) ? p.visit_markers : []
   const last = p.total_visits ?? visitNumber.value + 60
   for (let n = visitNumber.value + 1; n <= last; n++) {
@@ -327,6 +354,77 @@ async function readPlanPosition() {
     return
   }
 }
+
+// ---- What comes after the plan --------------------------------------------
+// The plan ends with this visit (its last numbered one, no phase queued
+// after it): "Qué sigue" -- the clinic's maintenance, a new plan (one of the
+// clinic's templates; the same plan again for a clinic with none), or
+// discharge -- done by the one button, as the staff app's review card does it
+// (usePlanRenewal). Maintenance is chosen to start with only when the window
+// opens from Mi Día's "Terminar visita" (owner, 6 Dec 2026): the practitioner
+// has just finished the visit and maintenance is the usual answer. Opened
+// from the calendar nothing is chosen, so "Procesar" never starts a plan the
+// desk did not pick. Picking the chosen one again unpicks it. The times below
+// follow the chosen cadence (the plan's own while nothing is chosen), and
+// discharge books none.
+const planEditable = computed(() => !props.readOnly && can('patients_edit'))
+const renewal = usePlanRenewal({
+  patientId: () => a.value.patient_id,
+  accountId: () => store.accountId ?? '',
+  teamMemberId: () => store.teamMember?.id ?? null,
+  editable: () => planEditable.value,
+  canSellBono: () => can('billing_access'),
+})
+const planEndsHere = ref(false)
+const planApplied = ref(false)
+const planEditing = ref(false)
+async function readPlanEnding(p: Plan) {
+  if (!planEditable.value || !p.total_visits || visitNumber.value < p.total_visits) return
+  if (Array.isArray(p.next_phases) && p.next_phases.length > 0) return
+  await renewal.load({ always: true })
+  // Enrolling in a paid membership is asked for, never assumed, in a window
+  // whose one button also charges: unticked here (the review card ticks it).
+  renewal.withMembership.value = false
+  // The review card reads the latest plan by its start; this window by when
+  // it was made. Only when both mean the same plan.
+  planEndsHere.value = renewal.plan.value?.id === p.id
+  if (planEndsHere.value && props.signedNoteAt && !props.readOnly) renewal.chooseNext('maintenance')
+}
+const planChoiceShown = computed(() => planEndsHere.value && renewal.loaded.value && !!renewal.plan.value && planEditable.value)
+const planChoice = computed<PlanNextChoice | null>(() => (planChoiceShown.value ? renewal.nextChoice.value : null))
+const discharging = computed(() => planChoice.value === 'discharge')
+const PLAN_CHOICES = computed<{ key: PlanNextChoice; label: string }[]>(() => [
+  { key: 'maintenance', label: renewal.maintenanceName.value },
+  { key: 'new_plan', label: t('New care plan', 'Nuevo plan') },
+  { key: 'discharge', label: t('Discharge', 'Alta') },
+])
+function choosePlan(c: PlanNextChoice) {
+  if (props.readOnly || planApplied.value) return
+  if (renewal.nextChoice.value === c) {
+    renewal.chooseNext(null)
+    planEditing.value = false
+    return
+  }
+  renewal.chooseNext(c)
+  if (c === 'discharge') {
+    picked.value = null
+    planEditing.value = false
+  }
+}
+/** "Mantenimiento · en 4 semanas": the plan chosen and how far off its first visit is. */
+const planNextLabel = computed(() => `${renewal.name.value.trim() || renewal.maintenanceName.value} · ${nextVisitInLabel(renewal.shape.value, t)}`)
+/** A plan is chosen to follow this one (not discharge): its summary, editor and cadence take over. */
+const planFollows = computed(() => !!planChoice.value && !discharging.value)
+/** "Nuevo plan" with templates to choose from: the picker under the choices. */
+const templatePicker = computed(() => planChoice.value === 'new_plan' && renewal.templates.value.length > 0)
+/** Days from this visit to the proposed next one: the chosen plan's, else this plan's, else a week. */
+const gapDays = computed(() => (planFollows.value ? carePlanGapDays(renewal.shape.value) : plan.value ? carePlanGapDays(plan.value) : 7))
+// Proposed again when the cadence changes -- not for the first read, which
+// proposes its own.
+let proposedGap: number | null = null
+watch(gapDays, (gap) => {
+  if (proposedGap !== null && gap !== proposedGap) void proposeSlots()
+})
 
 // ---- The week of free times ---------------------------------------------
 // Monday of the week on screen, and what is booked in it for the same
@@ -377,12 +475,15 @@ const canGoBack = computed(() => !!weekStart.value && weekStart.value.getTime() 
  * the same practitioner or room, the next free one after it -- and the week
  * it falls in is the one shown.
  */
+let proposeRun = 0
 async function proposeSlots() {
+  const run = ++proposeRun
+  proposedGap = gapDays.value
   slotsLoading.value = true
   try {
     const start = new Date(a.value.starts_at)
     const proposed = new Date(start)
-    proposed.setDate(proposed.getDate() + (plan.value ? carePlanGapDays(plan.value) : 7))
+    proposed.setDate(proposed.getDate() + gapDays.value)
     if (proposed.getTime() < Date.now()) {
       proposed.setTime(Date.now())
       proposed.setMinutes(Math.ceil(proposed.getMinutes() / props.stepMin) * props.stepMin, 0, 0)
@@ -393,6 +494,8 @@ async function proposeSlots() {
     const to = new Date(from)
     to.setDate(to.getDate() + 14)
     const busy = await readBusy(from, to)
+    // A later proposal (the plan chosen after this changed) wins.
+    if (run !== proposeRun) return
     const first = findFreeSlots({
       from: proposed,
       durationMin: nextDurationMin.value,
@@ -408,12 +511,13 @@ async function proposeSlots() {
     // Picked on the calendar: that one, whatever the plan proposes. Otherwise
     // nothing is ticked -- the desk chooses the time (approved 3 Dec 2026: a
     // ticked time was booked by a press meant only to charge). The plan's time
-    // is drawn dashed as the suggestion.
+    // is drawn dashed as the suggestion. Proposed again (another plan chosen
+    // below), a time already ticked stays ticked.
     const fromCalendar = props.initialPick && !props.readOnly ? new Date(props.initialPick.at) : null
-    picked.value = fromCalendar
-    await showWeek(mondayOf(fromCalendar ?? first ?? proposed))
+    if (!picked.value) picked.value = fromCalendar
+    await showWeek(mondayOf(picked.value ?? first ?? proposed))
   } finally {
-    slotsLoading.value = false
+    if (run === proposeRun) slotsLoading.value = false
   }
 }
 
@@ -487,7 +591,7 @@ const weekLabel = computed(() => {
 })
 const weekHasTimes = computed(() => week.value.some((d) => d.slots.some((s) => s.state !== 'busy')))
 function pick(at: Date) {
-  if (props.readOnly || booked.value) return
+  if (props.readOnly || booked.value || discharging.value) return
   picked.value = picked.value?.getTime() === at.getTime() ? null : at
 }
 
@@ -500,7 +604,8 @@ const willRenew = computed(() => !!pending.value?.renewal && !props.readOnly)
 // Paid ahead and now happened: nothing to charge, but the visit is still open
 // (VisitCheckout's finishable), so the button closes it.
 const willFinish = computed(() => !!checkout.value?.finishable && !charged.value && !props.readOnly)
-const willBook = computed(() => !!picked.value && !booked.value && !props.readOnly)
+const willBook = computed(() => !!picked.value && !booked.value && !props.readOnly && !discharging.value)
+const willPlan = computed(() => planChoiceShown.value && !!planChoice.value && !planApplied.value)
 const pickedLabel = computed(() => (picked.value ? `${slotDay(picked.value)} · ${formatTime(picked.value)}` : ''))
 
 /** "Cobrar con bono, vender Bono 10 y reservar lun 7 · 11:25", from what is ticked. */
@@ -508,7 +613,7 @@ function joined(parts: string[], and: string) {
   const sentence = parts.length <= 1 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} ${and} ${parts[parts.length - 1]}`
   return sentence.charAt(0).toUpperCase() + sentence.slice(1)
 }
-function label(book: boolean) {
+function label() {
   const how = checkout.value?.summary ?? ''
   const renew = pending.value?.renewal?.name ?? ''
   const en: string[] = []
@@ -525,18 +630,29 @@ function label(book: boolean) {
     en.push(`sell ${renew}`)
     es.push(`vender ${renew}`)
   }
-  if (book && willBook.value) {
+  if (willPlan.value) {
+    if (discharging.value) {
+      en.push('discharge')
+      es.push('dar el alta')
+    } else {
+      const planName = renewal.name.value.trim() || renewal.maintenanceName.value
+      en.push(`start ${planName}`)
+      es.push(`empezar ${planName}`)
+    }
+  }
+  if (willBook.value) {
     en.push(`book ${pickedLabel.value}`)
     es.push(`reservar ${pickedLabel.value}`)
   }
   if (!en.length) return t('Done', 'Listo')
   return t(joined(en, 'and'), joined(es, 'y'))
 }
-const primaryLabel = computed(() => (working.value ? t('Working…', 'Un momento…') : label(true)))
-// The second button only when it does something the first does not: charge
-// (or sell) while a next visit is ticked, and book nothing.
-const chargeOnlyOffered = computed(() => (willCharge.value || willRenew.value) && willBook.value)
-const busy = computed(() => working.value || marking.value || !!checkout.value?.busy || !!pending.value?.busy)
+const nothingToDo = computed(() => !willCharge.value && !willFinish.value && !willRenew.value && !willPlan.value && !willBook.value)
+/** "Procesar"; "Listo" when nothing is left to do, and the press only closes. */
+const primaryLabel = computed(() => (working.value ? t('Working…', 'Un momento…') : nothingToDo.value ? t('Done', 'Listo') : t('Process', 'Procesar')))
+/** What "Procesar" is about to do, as a sentence: its tooltip. */
+const primaryDescription = computed(() => label())
+const busy = computed(() => working.value || marking.value || !!checkout.value?.busy || !!pending.value?.busy || renewal.busy.value)
 
 async function bookNext(start: Date): Promise<boolean> {
   const end = new Date(start.getTime() + nextDurationMin.value * 60000)
@@ -568,11 +684,11 @@ async function bookNext(start: Date): Promise<boolean> {
   return true
 }
 
-/** Does what is ticked, in order: charge, sell the renewal, book. `book` false is "Solo cobrar". */
-async function run(book: boolean) {
+/** Does what is ticked, in order: charge, sell the renewal, what comes after the plan, book. */
+async function run() {
   if (busy.value) return
-  const booking = book && willBook.value
-  if (!willCharge.value && !willFinish.value && !willRenew.value && !booking) {
+  const booking = willBook.value
+  if (nothingToDo.value) {
     emit('close')
     return
   }
@@ -596,6 +712,16 @@ async function run(book: boolean) {
       const ok = await pending.value!.sellRenewal()
       emit('changed')
       if (!ok) return
+    }
+    // Before the booking, so the visit booked falls in the plan just started.
+    if (willPlan.value) {
+      const ok = await renewal.renew(false)
+      if (!ok) {
+        error.value = renewal.error.value || t("Couldn't create the plan. Try again.", 'No se ha podido crear el plan. Inténtalo de nuevo.')
+        return
+      }
+      planApplied.value = true
+      emit('changed')
     }
     if (booking && picked.value) {
       const ok = await bookNext(picked.value)
@@ -633,9 +759,9 @@ const cancelling = ref(false)
 const canCancel = computed(() => a.value.status === 'booked' && !props.readOnly && !charged.value)
 const canMove = canCancel
 
-// The "La cita" column's panel: the footer's No-show, Delete and Certificate,
-// the history line and the "⋯" menu's undo actions act through it (its
-// defineExpose).
+// The "La cita" column's panel: the footer's No-show and Delete, the header's
+// Certificate, the history line and the "⋯" menu's undo actions act through
+// it (its defineExpose).
 interface TrackStepView { key: string; label: string; when: string; state: 'done' | 'current' | 'next' | 'waiting' }
 interface HistoryEventView { at: string; text: string; who?: string; flow?: boolean }
 const citaPanel = ref<{
@@ -664,9 +790,11 @@ const citaPanel = ref<{
 } | null>(null)
 const canNoShow = computed(() => !!citaPanel.value?.canAct && !citaPanel.value.arrived && !charged.value)
 const moreOpen = ref(false)
-const moreItems = computed(
-  () => !!citaPanel.value && (citaPanel.value.arrived || citaPanel.value.canDelete || citaPanel.value.canMarkDone || !!citaPanel.value.undoable || citaPanel.value.canUndoVisit),
-)
+// The header's "⋯": the visit closed another way, or a step undone. The
+// certificate and Delete have their own icons now.
+const moreItems = computed(() => !!citaPanel.value && (citaPanel.value.canMarkDone || !!citaPanel.value.undoable || citaPanel.value.canUndoVisit))
+const canDelete = computed(() => !!citaPanel.value?.canDelete)
+const canCertificate = computed(() => !!citaPanel.value?.arrived)
 // No-show asks about the missed-appointment fee, which the panel draws in
 // its column.
 async function noShow() {
@@ -709,7 +837,16 @@ const deleteOpen = ref(false)
 const deleting = ref(false)
 function askDelete() {
   moreOpen.value = false
+  histOpen.value = false
   deleteOpen.value = true
+}
+function toggleHistory() {
+  moreOpen.value = false
+  histOpen.value = !histOpen.value
+}
+function toggleMore() {
+  histOpen.value = false
+  moreOpen.value = !moreOpen.value
 }
 async function confirmDelete() {
   if (deleting.value || !citaPanel.value) return
@@ -789,12 +926,64 @@ watch(billingOpen, (open) => {
             </template>
           </p>
         </div>
-        <NuxtLink :to="`/patients/${a.patient_id}`" class="inline-flex h-8 shrink-0 items-center rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-normal text-ink-700 hover:border-line-controlHover touch:h-11" data-cy="checkout-dialog-chart">
-          {{ t('Chart', 'Ficha') }}
-        </NuxtLink>
-        <button type="button" class="flex h-9 w-9 items-center justify-center rounded-ctl text-ink-500 hover:bg-surface-subtle touch:h-11 touch:w-11" :aria-label="t('Close', 'Cerrar')" data-cy="checkout-dialog-close" @click="emit('close')">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
-        </button>
+        <!-- The visit's tools: icons, no border, a grey ground on hover, each named by its tooltip. -->
+        <div class="relative flex shrink-0 items-center gap-0.5">
+          <NuxtLink :to="`/patients/${a.patient_id}`" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctl text-ink-600 hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-50 touch:h-11 touch:w-11" :title="t('Chart', 'Ficha')" :aria-label="t('Chart', 'Ficha')" data-cy="checkout-dialog-chart">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="5.5" r="2.75" /><path d="M2.75 13.5c.7-2.6 2.8-4 5.25-4s4.55 1.4 5.25 4" /></svg>
+          </NuxtLink>
+          <button
+            v-if="historyAll.length"
+            type="button"
+            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctl text-ink-600 hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-50 touch:h-11 touch:w-11"
+            :class="histOpen ? 'bg-surface-subtle text-ink-900' : ''"
+            :title="t('History of the appointment', 'Historial de la cita')"
+            :aria-label="t('History of the appointment', 'Historial de la cita')"
+            :aria-expanded="histOpen"
+            data-cy="checkout-dialog-history-all"
+            @click="toggleHistory"
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6" /><path d="M8 4.5V8l2.5 1.5" /></svg>
+          </button>
+          <button
+            v-if="canCertificate"
+            type="button"
+            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctl text-ink-600 hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-50 touch:h-11 touch:w-11"
+            :disabled="citaPanel?.certificateBusy"
+            :title="citaPanel?.certificateBusy ? t('Preparing…', 'Preparando…') : t('Certificate of attendance', 'Justificante de asistencia')"
+            :aria-label="t('Certificate of attendance', 'Justificante de asistencia')"
+            data-cy="checkout-dialog-certificate"
+            @click="certificate"
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 1.5h5.5L12 4v10.5H4z" /><path d="M6 9.5l1.5 1.5 3-3.2" /></svg>
+          </button>
+          <button
+            v-if="moreItems"
+            type="button"
+            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctl text-ink-600 hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-50 touch:h-11 touch:w-11"
+            :class="moreOpen ? 'bg-surface-subtle text-ink-900' : ''"
+            :title="t('More actions', 'Más acciones')"
+            :aria-label="t('More actions', 'Más acciones')"
+            :aria-expanded="moreOpen"
+            data-cy="checkout-dialog-more"
+            @click="toggleMore"
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r=".9" /><circle cx="8" cy="8" r=".9" /><circle cx="12.5" cy="8" r=".9" /></svg>
+          </button>
+          <div v-if="moreOpen && moreItems" class="absolute right-10 top-full z-30 mt-1.5 flex min-w-[240px] flex-col rounded-ctl border border-line bg-surface p-1 shadow-popover" role="menu">
+            <button v-if="citaPanel?.canMarkDone" type="button" role="menuitem" :disabled="citaPanel.busy" class="flex h-10 items-center rounded-ctlSm px-3 text-left text-[13px] font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-50" data-cy="mark-done" @click="menu(citaPanel.markDone)">
+              {{ t('Done, nothing to charge', 'Hecha, sin cobro') }}
+            </button>
+            <button v-if="citaPanel?.undoable" type="button" role="menuitem" :disabled="citaPanel.busy" class="flex h-10 items-center rounded-ctlSm px-3 text-left text-[13px] font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-50" data-cy="undo-stage" @click="menu(citaPanel.undo)">
+              {{ citaPanel.undoable.label }}
+            </button>
+            <button v-if="citaPanel?.canUndoVisit" type="button" role="menuitem" :disabled="citaPanel.busy" class="flex h-10 items-center rounded-ctlSm px-3 text-left text-[13px] font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-50" data-cy="undo-visit" @click="menu(citaPanel.askUndoVisit)">
+              {{ citaPanel.undoVisitLabel }}
+            </button>
+          </div>
+          <button type="button" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctl text-ink-600 hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-50 touch:h-11 touch:w-11" :title="t('Close', 'Cerrar')" :aria-label="t('Close', 'Cerrar')" data-cy="checkout-dialog-close" @click="emit('close')">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+          </button>
+        </div>
       </header>
 
       <!-- The history line: what happened, where it stands, what is to come. -->
@@ -859,19 +1048,13 @@ watch(billingOpen, (open) => {
             </li>
           </template>
         </ol>
+        <!-- From Mi Día's "Terminar visita": the note it signed on the way here. -->
+        <span v-if="signedNoteAt" class="inline-flex shrink-0 items-center gap-1 rounded-pill bg-brand-tint py-[3px] pl-2 pr-2.5 text-[12px] font-normal text-brand-text" data-cy="checkout-dialog-note-signed">
+          <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg>
+          {{ t('Note signed', 'Nota firmada') }} · <span class="tabular-nums">{{ formatTime(signedNoteAt) }}</span>
+        </span>
         <button v-if="citaPanel?.unconfirmed" type="button" :disabled="citaPanel.busy" class="h-7 shrink-0 rounded-ctl border border-line-control bg-surface px-2.5 text-[12px] text-ink-700 hover:bg-surface-subtle disabled:opacity-60 touch:h-11" data-cy="mark-confirmed" @click="citaPanel.markConfirmed()">
           {{ t('Mark as confirmed', 'Marcar como confirmada') }}
-        </button>
-        <button
-          v-if="historyAll.length"
-          type="button"
-          class="h-7 shrink-0 rounded-ctl px-2 text-[12.5px] text-brand-text hover:bg-brand-tint touch:h-11"
-          :class="histOpen ? 'bg-brand-tint' : ''"
-          :aria-expanded="histOpen"
-          data-cy="checkout-dialog-history-all"
-          @click="histOpen = !histOpen"
-        >
-          {{ t('See all', 'Ver todo') }} · <span class="tabular-nums">{{ historyAll.length }}</span>
         </button>
         <div v-if="histOpen" class="absolute right-4 top-full z-20 mt-1.5 flex max-h-[360px] w-[min(400px,calc(100vw-40px))] flex-col gap-1 overflow-y-auto rounded-card border border-line bg-surface p-3 shadow-popover md:right-6" role="dialog" :aria-label="t('History of the appointment', 'Historial de la cita')" data-cy="checkout-dialog-history">
           <span class="mb-1 text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('History of the appointment · who and when', 'Historial de la cita · quién y cuándo') }}</span>
@@ -989,7 +1172,69 @@ watch(billingOpen, (open) => {
           </div>
           <p v-else class="text-[12.5px] text-ink-muted">{{ t('No care plan: a week on.', 'Sin plan: una semana después.') }}</p>
 
-          <label v-if="!readOnly && !booked && nextTypes.length" class="grid grid-cols-[44px_minmax(0,1fr)] items-center gap-2 text-[12px] text-ink-muted">
+          <!-- The plan ends with this visit: what comes next, done by the one button. -->
+          <div v-if="planChoiceShown" class="flex flex-col gap-2" data-cy="checkout-plan-next">
+            <p class="text-[12.5px] text-ink-700">{{ t('The plan ends with this visit · what comes next', 'El plan acaba en esta · qué sigue') }}</p>
+            <div role="radiogroup" :aria-label="t('What comes next', 'Qué sigue')" class="grid grid-cols-3 gap-1.5">
+              <button
+                v-for="c in PLAN_CHOICES"
+                :key="c.key"
+                type="button"
+                role="radio"
+                :aria-checked="planChoice === c.key"
+                :disabled="readOnly || planApplied || busy"
+                class="flex min-w-0 items-center gap-2 rounded-ctl border px-2.5 py-2 text-left text-[12.5px] disabled:cursor-default touch:min-h-11"
+                :class="planChoice === c.key ? 'border-brand-tintDeepBorder bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700 hover:bg-surface-subtle'"
+                :data-cy="`checkout-plan-next-${c.key}`"
+                @click="choosePlan(c.key)"
+              >
+                <span class="h-3.5 w-3.5 shrink-0 rounded-full border" :class="planChoice === c.key ? 'border-[4px] border-brand' : 'border-line-controlHover bg-surface'" aria-hidden="true" />
+                <span class="min-w-0 truncate">{{ c.label }}</span>
+              </button>
+            </div>
+            <p v-if="!planChoice" class="text-[12px] text-ink-muted" data-cy="checkout-plan-none">{{ t('Nothing chosen: the plan is left as it is.', 'Sin elegir: el plan se queda como está.') }}</p>
+            <label v-if="templatePicker" class="grid grid-cols-[44px_minmax(0,1fr)] items-center gap-2 text-[12px] text-ink-muted">
+              {{ t('Plan', 'Plan') }}
+              <select
+                :value="renewal.templateId.value"
+                :disabled="readOnly || planApplied || busy"
+                class="h-8 w-full rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] text-ink-900 touch:h-11"
+                data-cy="checkout-plan-template"
+                @change="renewal.chooseTemplate(($event.target as HTMLSelectElement).value)"
+              >
+                <option v-for="tpl in renewal.templates.value" :key="tpl.id" :value="tpl.id">{{ tpl.name }} · {{ carePlanTemplateSummary(tpl, t) }}</option>
+              </select>
+            </label>
+            <p v-if="discharging" class="text-[12.5px] text-ink-muted" data-cy="checkout-plan-discharge">{{ renewal.describeDischarge.value }}</p>
+            <label v-if="planChoice && renewal.offerMembership.value && renewal.membership.value" class="flex items-start gap-2 text-[12.5px] text-ink-700">
+              <input v-model="renewal.withMembership.value" type="checkbox" class="mt-0.5 h-4 w-4 accent-brand" :disabled="planApplied" data-cy="checkout-plan-membership" />
+              <span>
+                {{ t(`Paid by ${renewal.membership.value.name}`, `Con ${renewal.membership.value.name}`) }} · {{ formatEur(renewal.membership.value.price_cents) }}{{ renewal.membershipPeriod.value }}
+                <span class="block text-[12px] text-ink-muted">{{ renewal.activeMembershipId.value ? t('They already have it: the plan is paid by it.', 'Ya la tiene: el plan se paga con ella.') : t("The clinic's membership. Collected as usual, in Money.", 'La membresía de la clínica. Se cobra como siempre, en Dinero.') }}</span>
+              </span>
+            </label>
+            <label v-if="planChoice && renewal.offerHabits.value && renewal.newHabits.value.length" class="flex items-center gap-2 text-[12.5px] text-ink-700">
+              <input v-model="renewal.withHabits.value" type="checkbox" class="h-4 w-4 accent-brand" :disabled="planApplied" data-cy="checkout-plan-habits" />
+              {{ t('Send the habits pack', 'Enviar el paquete de hábitos') }} · {{ t(`${renewal.newHabits.value.length} ${renewal.newHabits.value.length === 1 ? 'reading' : 'readings'}`, `${renewal.newHabits.value.length} ${renewal.newHabits.value.length === 1 ? 'lectura' : 'lecturas'}`) }}
+            </label>
+          </div>
+
+          <!-- The plan chosen and when its first visit falls; "cambiar" opens its type, name and cadence. -->
+          <div v-if="planFollows && !booked" class="flex items-center gap-2 text-[12.5px]" data-cy="checkout-plan-summary">
+            <span class="min-w-0 truncate text-ink-700">{{ planNextLabel }}</span>
+            <button v-if="!readOnly && !planApplied" type="button" class="shrink-0 rounded-ctlSm px-1 text-[12px] text-brand-text hover:bg-brand-tint" :aria-expanded="planEditing" data-cy="checkout-plan-change" @click="planEditing = !planEditing">
+              {{ planEditing ? t('Done', 'Listo') : t('change', 'cambiar') }}
+            </button>
+          </div>
+          <div v-if="planFollows && planEditing && !booked" class="flex flex-col gap-2.5 rounded-ctl border border-line p-2.5" data-cy="checkout-plan-editor">
+            <label class="grid grid-cols-[44px_minmax(0,1fr)] items-center gap-2 text-[12px] text-ink-muted">
+              {{ t('Name', 'Nombre') }}
+              <input v-model="renewal.name.value" class="h-8 w-full rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] text-ink-900 touch:h-11" data-cy="checkout-plan-name" />
+            </label>
+            <AppointmentsPlanShapeFields v-model="renewal.shape.value" cy-prefix="checkout-plan" />
+          </div>
+
+          <label v-if="!readOnly && !booked && nextTypes.length && !discharging && (!planFollows || planEditing)" class="grid grid-cols-[44px_minmax(0,1fr)] items-center gap-2 text-[12px] text-ink-muted">
             {{ t('Type', 'Tipo') }}
             <select :value="nextTypeId" class="h-8 w-full rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] text-ink-900 touch:h-11" data-cy="checkout-next-type" @change="chooseNextType(($event.target as HTMLSelectElement).value)">
               <option value="">{{ t('No type', 'Sin tipo') }}</option>
@@ -997,6 +1242,7 @@ watch(billingOpen, (open) => {
             </select>
           </label>
 
+          <template v-if="!discharging">
           <div v-if="slotsLoading" class="grid grid-cols-5 gap-1.5" aria-busy="true">
             <UiSkeleton v-for="i in 15" :key="i" class="h-[30px] rounded-ctlSm" />
           </div>
@@ -1055,6 +1301,7 @@ watch(billingOpen, (open) => {
             <span class="flex-1">{{ t('Send WhatsApp confirmation', 'Enviar confirmación por WhatsApp') }}</span>
             <SettingsToggle v-model="sendConfirmation" :aria-label="t('Send WhatsApp confirmation', 'Enviar confirmación por WhatsApp')" data-cy="checkout-send-confirmation" />
           </label>
+          </template>
           <p v-if="booked" class="rounded-ctl border border-success-border bg-success-bg px-3 py-2 text-[13px] font-semibold text-success-text" data-cy="checkout-dialog-booked">{{ t(`Booked ${slotDay(booked)} · ${formatTime(booked)}`, `Reservada ${slotDay(booked)} · ${formatTime(booked)}`) }}</p>
 
           <h4 class="mt-1 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Their upcoming visits', 'Sus próximas citas') }}</h4>
@@ -1080,32 +1327,21 @@ watch(billingOpen, (open) => {
         </section>
       </div>
 
-      <!-- The visit's actions, and the one button. -->
+      <!-- The visit ended another way, as icons; and the one button. -->
       <footer class="flex flex-wrap items-center gap-2 border-t border-line bg-surface-subtle/40 px-5 py-3 md:px-6">
-        <button v-if="canCancel" type="button" class="h-10 rounded-ctl border border-line-control px-3 text-[13px] font-normal text-ink-700 hover:bg-surface-subtle touch:h-11" data-cy="checkout-dialog-cancel" @click="cancelling = true">{{ t('Cancel appointment…', 'Cancelar cita…') }}</button>
-        <button v-if="canNoShow" type="button" :disabled="citaPanel?.busy" class="h-10 rounded-ctl border border-line-control px-3 text-[13px] font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-50 touch:h-11" data-cy="checkout-dialog-no-show" @click="noShow">{{ t('No-show', 'No vino') }}</button>
-        <button v-if="canMove" type="button" class="h-10 rounded-ctl border border-line-control px-3 text-[13px] font-normal text-ink-700 hover:bg-surface-subtle touch:h-11" data-cy="checkout-dialog-move" @click="emit('reschedule', a.id)">{{ t('Move…', 'Mover…') }}</button>
-        <div v-if="moreItems" class="relative">
-          <button type="button" class="flex h-10 w-10 items-center justify-center rounded-ctl text-ink-600 hover:bg-surface-subtle touch:h-11 touch:w-11" :aria-label="t('More actions', 'Más acciones')" :aria-expanded="moreOpen" data-cy="checkout-dialog-more" @click="moreOpen = !moreOpen">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
+        <div v-if="canNoShow || canMove || canCancel || canDelete" class="flex items-center gap-0.5">
+          <button v-if="canNoShow" type="button" :disabled="citaPanel?.busy" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctl text-ink-600 hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-50 touch:h-11 touch:w-11" :title="t('No-show', 'No vino')" :aria-label="t('Mark as a no-show', 'Marcar que no vino')" data-cy="checkout-dialog-no-show" @click="noShow">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6.5" cy="5.5" r="2.75" /><path d="M1.5 13.5c.6-2.5 2.6-4 5-4 1.3 0 2.4.4 3.3 1.1M11 9.5l3.5 3.5M14.5 9.5L11 13" /></svg>
           </button>
-          <div v-if="moreOpen" class="absolute bottom-full left-0 z-10 mb-1.5 flex min-w-[240px] flex-col rounded-ctl border border-line bg-surface p-1 shadow-popover" role="menu">
-            <button v-if="citaPanel?.canMarkDone" type="button" role="menuitem" :disabled="citaPanel.busy" class="flex h-10 items-center rounded-ctlSm px-3 text-left text-[13px] font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-50" data-cy="mark-done" @click="menu(citaPanel.markDone)">
-              {{ t('Done, nothing to charge', 'Hecha, sin cobro') }}
-            </button>
-            <button v-if="citaPanel?.undoable" type="button" role="menuitem" :disabled="citaPanel.busy" class="flex h-10 items-center rounded-ctlSm px-3 text-left text-[13px] font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-50" data-cy="undo-stage" @click="menu(citaPanel.undo)">
-              {{ citaPanel.undoable.label }}
-            </button>
-            <button v-if="citaPanel?.canUndoVisit" type="button" role="menuitem" :disabled="citaPanel.busy" class="flex h-10 items-center rounded-ctlSm px-3 text-left text-[13px] font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-50" data-cy="undo-visit" @click="menu(citaPanel.askUndoVisit)">
-              {{ citaPanel.undoVisitLabel }}
-            </button>
-            <button v-if="citaPanel?.arrived" type="button" role="menuitem" :disabled="citaPanel?.certificateBusy" class="flex h-10 items-center rounded-ctlSm px-3 text-left text-[13px] font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-50" data-cy="checkout-dialog-certificate" @click="certificate">
-              {{ citaPanel?.certificateBusy ? t('Preparing…', 'Preparando…') : t('Certificate of attendance', 'Justificante de asistencia') }}
-            </button>
-            <button v-if="citaPanel?.canDelete" type="button" role="menuitem" class="flex h-10 items-center rounded-ctlSm px-3 text-left text-[13px] font-normal text-danger-text hover:bg-danger-bg" data-cy="checkout-dialog-delete" @click="askDelete">
-              {{ t('Delete appointment', 'Eliminar cita') }}
-            </button>
-          </div>
+          <button v-if="canMove" type="button" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctl text-ink-600 hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-50 touch:h-11 touch:w-11" :title="t('Move the appointment', 'Mover la cita')" :aria-label="t('Move the appointment', 'Mover la cita')" data-cy="checkout-dialog-move" @click="emit('reschedule', a.id)">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="1.5" /><path d="M2 6.5h12M5 1.5v3M11 1.5v3M6 10.5h4M8.5 9l1.5 1.5L8.5 12" /></svg>
+          </button>
+          <button v-if="canCancel" type="button" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctl text-ink-600 hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-50 touch:h-11 touch:w-11" :title="t('Cancel the appointment…', 'Cancelar la cita…')" :aria-label="t('Cancel the appointment…', 'Cancelar la cita…')" data-cy="checkout-dialog-cancel" @click="cancelling = true">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="1.5" /><path d="M2 6.5h12M5 1.5v3M11 1.5v3M6.5 8.75l3 3M9.5 8.75l-3 3" /></svg>
+          </button>
+          <button v-if="canDelete" type="button" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctl text-ink-600 hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-50 touch:h-11 touch:w-11" :title="t('Delete the appointment', 'Eliminar la cita')" :aria-label="t('Delete the appointment', 'Eliminar la cita')" data-cy="checkout-dialog-delete" @click="askDelete">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.75 6.5v4.5M9.25 6.5v4.5" /></svg>
+          </button>
         </div>
         <p v-if="error" role="alert" class="min-w-0 flex-1 text-[13px] text-danger-text" data-cy="checkout-dialog-error">{{ error }}</p>
         <span v-else class="flex-1" />
@@ -1115,7 +1351,7 @@ watch(billingOpen, (open) => {
           <!-- The clinic checks patients in and this one has not been: that
                leads, and the charge waits beside it for when they come out
                (or for now, if they pay first). -->
-          <UiBtn class="!h-10" :disabled="busy" data-cy="checkout-dialog-charge" @click="run(true)">{{ primaryLabel }}</UiBtn>
+          <UiBtn class="!h-10" :disabled="busy" :title="primaryDescription" data-cy="checkout-dialog-charge" @click="run">{{ primaryLabel }}</UiBtn>
           <button
             type="button"
             class="flex h-11 items-center rounded-ctl bg-brand px-5 text-[14px] font-semibold text-brand-on hover:bg-brand-hover disabled:opacity-60"
@@ -1127,13 +1363,13 @@ watch(billingOpen, (open) => {
           </button>
         </template>
         <template v-else>
-          <UiBtn v-if="chargeOnlyOffered" class="!h-10" :disabled="busy" data-cy="checkout-dialog-charge-only" @click="run(false)">{{ t('Charge only', 'Solo cobrar') }}</UiBtn>
           <button
             type="button"
             class="flex h-11 items-center rounded-ctl bg-brand px-5 text-[14px] font-semibold text-brand-on hover:bg-brand-hover disabled:opacity-60"
             :disabled="busy"
+            :title="primaryDescription"
             data-cy="checkout-dialog-primary"
-            @click="run(true)"
+            @click="run"
           >
             {{ primaryLabel }}
           </button>

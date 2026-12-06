@@ -1,4 +1,5 @@
 import { todayAt } from '../../support/calendar'
+import { openMyDayVisit } from '../../support/myday'
 
 // A visit note on a clinic's own template (Settings > Note templates) instead
 // of the four SOAP boxes: the visit opens on the template set for its
@@ -47,12 +48,12 @@ describe('Note templates', () => {
           cy.intercept({ url: '**/rest/v1/visit_notes*', method: /^(POST|PATCH)$/ }).as('noteSave')
           cy.login(account.email, account.password)
           cy.visit('/practitioner')
-          cy.contains('li:not([data-cy=needs-confirming-row])', 'Nora Plantilla', { timeout: 20000 }).click()
+          openMyDayVisit('Nora Plantilla')
 
           // The template, not the SOAP boxes; chosen by the appointment type.
           cy.get('[data-cy=templated-note][data-ready=true]', { timeout: 20000 }).should('be.visible')
           cy.get('[data-cy=soap-subjective]').should('not.exist')
-          cy.get('[data-cy=myday-note-template] option:checked').should('have.text', 'First visit note')
+          cy.get('[data-cy=myday-note-template]').should('have.text', 'First visit note')
 
           // What the patient answered is already there, and marked as theirs.
           cy.contains('[data-cy=templated-note] label', 'Reason for visit').parent().find('textarea').should('have.value', 'Low back pain')
@@ -62,7 +63,7 @@ describe('Note templates', () => {
           cy.contains('[data-cy=templated-note] label', 'Pain').parent().contains('button', /^\s*7\s*$/).click()
           cy.contains('[data-cy=templated-note] label', 'Shoulders').parent().find('input').type('Right low')
           cy.wait('@noteSave')
-          cy.get('[data-cy=templated-note] [data-cy=note-save-status]').should('contain.text', 'Saved')
+          cy.get('[data-cy=myday-today] [data-cy=myday-save-status]').should('contain.text', 'Saved')
           // Written on a template now: the visit's note stays on it.
           cy.get('[data-cy=myday-note-template]').should('be.disabled')
 
@@ -78,7 +79,8 @@ describe('Note templates', () => {
           })
 
           // The history reads it section by section, the patient's own words marked.
-          cy.get('[data-cy=myday-tab-history]').click()
+          cy.get('[data-cy=myday-history-expand]').click()
+          cy.get('[data-cy=myday-history-panel-filter-note]').click()
           cy.get('[data-cy=note-templated]').should('have.length', 1)
           cy.get('[data-cy=note-template-section]').should('have.length', 2).first().should('contain.text', 'Condition').and('contain.text', 'Low back pain')
           cy.get('[data-cy=note-template-from-patient]').should('have.length', 1)
@@ -88,10 +90,10 @@ describe('Note templates', () => {
           // loaded afresh: with a visit open its list folds down to initials,
           // and the other patient's name is no longer in it to click.
           cy.visit('/practitioner')
-          cy.contains('li:not([data-cy=needs-confirming-row])', 'Sara Soap', { timeout: 20000 }).click()
+          openMyDayVisit('Sara Soap')
           cy.get('[data-cy=soap-subjective]', { timeout: 20000 }).should('be.visible')
           cy.get('[data-cy=templated-note]').should('not.exist')
-          cy.get('[data-cy=myday-note-template] option:checked').should('have.text', 'SOAP')
+          cy.get('[data-cy=myday-note-template]').should('have.text', 'SOAP')
         })
       })
     })

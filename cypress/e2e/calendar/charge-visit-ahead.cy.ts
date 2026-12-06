@@ -52,9 +52,10 @@ describe('Charging a visit ahead', () => {
             cy.get('[data-cy=checkout-dialog-nothing-to-charge]').should('not.exist')
             cy.get('[data-cy=visit-checkout]', { timeout: 15000 }).should('contain', 'Charge this visit').and('not.contain', 'ahead')
             cy.get('[data-cy=checkout-money]').should('have.attr', 'aria-checked', 'false')
-            cy.get('[data-cy=checkout-dialog-primary]').should('not.contain', 'Charge')
+            cy.get('[data-cy=checkout-dialog-primary]').should('have.attr', 'title').and('not.contain', 'Charge')
             cy.get('[data-cy=checkout-money]').should('contain', '45,00').click().should('have.attr', 'aria-checked', 'true')
-            cy.get('[data-cy=checkout-dialog-primary]').should('contain', 'Charge').click()
+            cy.get('[data-cy=checkout-dialog-primary]').should('have.attr', 'title').and('contain', 'Charge')
+            cy.get('[data-cy=checkout-dialog-primary]').should('contain', 'Process').click()
           })
           cy.get('[data-cy=checkout-dialog]', { timeout: 20000 }).should('not.exist')
 
@@ -108,7 +109,8 @@ describe('Charging a visit ahead', () => {
           cy.get('[data-cy=checkout-dialog]').within(() => {
             cy.get('[data-cy=visit-checkout-finish]', { timeout: 15000 }).should('be.visible')
             cy.get('[data-cy=checkout-dialog-nothing-to-charge]').should('not.exist')
-            cy.get('[data-cy=checkout-dialog-primary]').should('contain', 'Close the visit').click()
+            cy.get('[data-cy=checkout-dialog-primary]').should('have.attr', 'title').and('contain', 'Close the visit')
+            cy.get('[data-cy=checkout-dialog-primary]').should('contain', 'Process').click()
           })
           cy.get('[data-cy=checkout-dialog]', { timeout: 20000 }).should('not.exist')
           cy.task<{ status: string }[]>('db:selectRows', { table: 'appointments', columns: 'status', match: { id: appointmentId } }).its('0.status').should('eq', 'completed')

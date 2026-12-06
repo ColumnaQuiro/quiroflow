@@ -1,10 +1,14 @@
 import { todayAt } from '../../support/calendar'
+import { openMyDayVisit } from '../../support/myday'
 
-// My Day charts a visit in one place: today's note with its listing beside it
-// (what is tapped there is written into Action as "Adjusted: …"), and the
-// previous visit alongside, with "Bring over" per section and "Use today" for
-// its listing. Reopening the visit loads the note already written for it
-// rather than starting a second one.
+// My Day charts a visit as one document: under each field, in grey, what it
+// said on the previous visit (reference only, nothing to copy); the listing
+// inside Action, each segment a chip that cycles left / right / both / off
+// and writes itself into Action as "Adjusted: …", with "Same as last time"
+// while nothing is listed. Reopening the visit loads the note already
+// written for it rather than starting a second one. "Finish visit" signs,
+// completes and opens the appointment window; closing it goes back to the day.
+// A visit already completed offers "View the appointment" instead.
 
 const PREVIOUS_NOTE = 'Subjective: Pain 6/10, worse sitting.\n\nObjective: Restricted L5.\n\nAction: Adjusted L5.\n\nPlan: Weekly plan, reassess at visit 6.'
 
@@ -22,36 +26,36 @@ describe('My Day visit notes', () => {
           cy.intercept({ url: '**/rest/v1/visit_notes*', method: /^(POST|PATCH)$/ }).as('noteSave')
           cy.login(account.email, account.password)
           cy.visit('/practitioner')
-          cy.contains('li:not([data-cy=needs-confirming-row])', 'Iris Molina', { timeout: 20000 }).click()
+          openMyDayVisit('Iris Molina')
 
-          // One line above today's note, opening in place.
-          cy.get('[data-cy=previous-visit-toggle]').should('contain', 'L5 L/R · Sacrum R').click()
-          cy.get('[data-cy=previous-visit-listing]').should('contain', 'L5 L/R · Sacrum R')
-          cy.get('[data-cy=previous-visit-section]').should('have.length', 4)
+          // Last time, under each field: reference only.
+          cy.get('[data-cy=soap-last-Subjective]').should('contain', 'Pain 6/10, worse sitting.')
+          cy.get('[data-cy=soap-last-Plan]').should('contain', 'Weekly plan, reassess at visit 6.')
+          cy.get('[data-cy=myday-today]').should('not.contain', 'Bring over')
 
-          // Tapping a segment writes it into Action, and the note saves itself.
-          cy.get('[data-cy=myday-today] [data-cy="listing-C5"] [data-cy="listing-R"]').click()
-          cy.get('[data-cy=soap-action]').should('have.value', 'Adjusted: C5 R')
-          cy.wait('@noteSave')
-
-          // A section of the last visit, brought into today's.
-          cy.get('[data-cy=previous-visit-bring-Plan]').click()
-          cy.get('[data-cy=soap-plan]').should('have.value', 'Weekly plan, reassess at visit 6.')
-          cy.wait('@noteSave')
-
-          // Its listing, used today: the Action line follows it.
-          cy.get('[data-cy=previous-visit-use-listing]').click()
+          // The last visit's listing, used today: the Action line follows it.
+          cy.get('[data-cy=listings-copy-previous]').click()
           cy.get('[data-cy=soap-action]').should('have.value', 'Adjusted: L5 L/R · Sacrum R')
+          cy.wait('@noteSave')
+          // Nothing to copy over any more once something is listed.
+          cy.get('[data-cy=listings-copy-previous]').should('not.exist')
+
+          // A chip cycles: left, then right. Action follows, head to foot.
+          cy.get('[data-cy=myday-today] [data-cy="listing-C5"]').click()
+          cy.get('[data-cy=myday-today] [data-cy="listing-C5"]').should('have.attr', 'data-side', 'L').click()
+          cy.get('[data-cy=myday-today] [data-cy="listing-C5"]').should('have.attr', 'data-side', 'R').and('have.attr', 'aria-pressed', 'true')
+          cy.get('[data-cy=soap-action]').should('have.value', 'Adjusted: C5 R · L5 L/R · Sacrum R')
           cy.wait('@noteSave')
           cy.task<{ listings: Record<string, string> }[]>('db:selectRows', { table: 'visit_listings', columns: 'listings', match: { appointment_id: today.id } })
-            .its('0.listings').should('deep.equal', { Sacrum: 'R', L5: 'B' })
+            .its('0.listings').should('deep.equal', { Sacrum: 'R', L5: 'B', C5: 'R' })
 
-          // Reopened, it is the same note -- not a second one -- and the
-          // worklist shows what was adjusted.
+          cy.get('[data-cy=soap-plan]').type('Weekly plan, reassess at visit 6.', { delay: 0 })
+          cy.wait('@noteSave')
+
+          // Reopened, it is the same note -- not a second one.
           cy.reload()
-          cy.get('[data-cy=worklist-listing]', { timeout: 20000 }).should('have.text', 'L5 L/R · Sacrum R')
-          cy.contains('li:not([data-cy=needs-confirming-row])', 'Iris Molina').click()
-          cy.get('[data-cy=soap-action]').should('have.value', 'Adjusted: L5 L/R · Sacrum R')
+          openMyDayVisit('Iris Molina')
+          cy.get('[data-cy=soap-action]').should('have.value', 'Adjusted: C5 R · L5 L/R · Sacrum R')
           cy.get('[data-cy=soap-plan]').should('have.value', 'Weekly plan, reassess at visit 6.')
           cy.get('[data-cy=soap-subjective]').type('Pain 3/10.')
           cy.get('[data-cy=myday-sign]').click()
@@ -59,17 +63,38 @@ describe('My Day visit notes', () => {
           cy.task<{ body: string }[]>('db:selectRows', { table: 'visit_notes', columns: 'body', match: { appointment_id: today.id } }).then((rows) => {
             expect(rows).to.have.length(1)
             expect(rows[0]!.body).to.include('Pain 3/10.')
-            expect(rows[0]!.body).to.include('Adjusted: L5 L/R · Sacrum R')
+            expect(rows[0]!.body).to.include('Adjusted: C5 R · L5 L/R · Sacrum R')
             expect(rows[0]!.body).to.include('Weekly plan, reassess at visit 6.')
           })
 
-          // Signed and completed, the visit closes and the day's list comes
-          // back with it crossed off, rather than staying on the note.
+          // Signed and completed, the visit closes and the appointment window
+          // opens over the day's list. Closed without charging or booking, the
+          // toast says only that the visit is done; the list has it folded
+          // into "Before", and opened, its row says what was adjusted.
           cy.get('[data-cy=soap-subjective]').should('not.exist')
+          cy.get('[data-cy=checkout-dialog]', { timeout: 20000 }).should('be.visible')
+          cy.get('body').type('{esc}')
+          cy.get('[data-cy=checkout-dialog]').should('not.exist')
           cy.contains('Iris Molina: visit completed').should('be.visible')
           cy.get('[data-cy=myday-worklist]').should('have.attr', 'data-folded', 'false')
-          cy.contains('[data-cy=worklist-name]', 'Iris Molina').should('have.class', 'line-through')
+          cy.get('[data-cy=myday-before]').should('contain.text', 'Iris Molina, done').click()
+          cy.contains('[data-cy=myday-before-list] [data-cy=myday-row]', 'Iris Molina')
+            .should('have.attr', 'data-state', 'done')
+            .find('[data-cy=worklist-listing]')
+            .should('have.text', 'C5 R · L5 L/R · Sacrum R')
           cy.task('db:appointmentById', { appointmentId: today.id }).its('status').should('eq', 'completed')
+
+          // Reopened once completed, it is not finished a second time: it says
+          // it is done, the note is still there to edit, and "View the
+          // appointment" opens it with nothing signed (the suite pins the side
+          // panel, so it is the panel here).
+          cy.contains('[data-cy=myday-before-list] [data-cy=myday-row]', 'Iris Molina').find('[data-cy=myday-row-open]').click()
+          cy.get('[data-cy=myday-visit-completed]').should('contain', 'Visit completed')
+          cy.get('[data-cy=myday-sign]').should('not.exist')
+          cy.get('[data-cy=soap-plan]').should('have.value', 'Weekly plan, reassess at visit 6.').and('not.be.disabled')
+          cy.get('[data-cy=myday-view-appointment]').should('contain', 'View the appointment').click()
+          cy.get('[data-cy=appt-sheet]', { timeout: 20000 }).should('contain', 'Iris Molina')
+          cy.get('[data-cy=checkout-dialog]').should('not.exist')
         })
       })
     })
@@ -82,7 +107,7 @@ describe('My Day visit notes', () => {
         cy.intercept({ url: '**/rest/v1/visit_notes*', method: /^(POST|PATCH)$/ }, { statusCode: 500, body: { message: 'down' } }).as('noteSave')
         cy.login(account.email, account.password)
         cy.visit('/practitioner')
-        cy.contains('li:not([data-cy=needs-confirming-row])', 'Nora Sinred', { timeout: 20000 }).click()
+        openMyDayVisit('Nora Sinred')
         cy.get('[data-cy=soap-subjective]').type('Pain 4/10.')
         cy.get('[data-cy=myday-sign]').click()
         cy.wait('@noteSave')

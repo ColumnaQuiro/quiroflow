@@ -1,10 +1,18 @@
 <script setup lang="ts">
+// "Bloquear horario", short, as PracticeHub's "Create Availability": what it
+// is (Tipo), a note, the times, a colour, whether it covers every column,
+// and one repeat choice. The day and the column it is for are not fields
+// when the grid already said them -- a stretch dragged on a column -- or
+// when editing a block: they are one grey line under the title, with
+// "Cambiar" to change them. Opened from the toolbar, with nothing to go on,
+// they are asked for up front.
 import { BLOCK_COLORS } from '~/utils/calendarPalette'
-import { BLOCK_REPEAT_MAX, blockAddDays, blockDayDiff, blockRepeatDays, type BlockRepeatUnit } from '~/utils/blockRepeat'
+import { BLOCK_KINDS, blockKindOf, type BlockKind } from '~/utils/blockKinds'
+import { BLOCK_REPEAT_MAX, blockAddDays, blockDayDiff, blockRepeatDays, type BlockRepeatRule, type BlockRepeatUnit } from '~/utils/blockRepeat'
 
 interface RoomOption { id: string; name: string }
 interface TeamMemberOption { id: string; full_name: string }
-interface EditingBlock { id: string; room_id: string | null; practitioner_id: string | null; starts_at: string; ends_at: string; note: string | null; color?: string | null; series_id?: string | null }
+interface EditingBlock { id: string; room_id: string | null; practitioner_id: string | null; starts_at: string; ends_at: string; note: string | null; color?: string | null; series_id?: string | null; kind?: string | null }
 
 const props = defineProps<{
   rooms: RoomOption[]
@@ -16,6 +24,8 @@ const props = defineProps<{
   prefillEndTime?: string
   prefillRoomId?: string
   prefillPractitionerId?: string
+  /** The day, column and times came from the grid: show them, don't ask. */
+  fromGrid?: boolean
 }>()
 
 const emit = defineEmits<{ close: []; saved: [] }>()
@@ -58,14 +68,18 @@ const inferredWholeDay = !!(
   endsAtDate.getMinutes() === 0
 )
 
+// -- Where and when: the column and day ------------------------------------
+// The column is a practitioner and/or a room; "Aplicar a todas las columnas"
+// widens it to the whole clinic (both null), what "Todos los profesionales"
+// and "Toda la clínica" did before.
 const roomId = ref(props.block?.room_id ?? props.prefillRoomId ?? '')
 const practitionerId = ref(props.block?.practitioner_id ?? props.prefillPractitionerId ?? '')
 // Same late-prefill race as NewAppointmentPanel: the calendar only knows its
-// practitioners after mount, so a modal opened before that is handed '' --
-// which here reads as "All practitioners", quietly widening a block the user
-// meant for the practitioner whose tab they were looking at. Adopt the
-// prefill when it arrives, unless they've already picked (choosing "All
-// practitioners" is also '') or we're editing a block that has its own.
+// practitioners after mount, so a dialog opened before that is handed '' --
+// which reads as "everyone", quietly widening a block the user meant for the
+// practitioner whose tab they were looking at. Adopt the prefill when it
+// arrives, unless they've already picked or we're editing a block that has
+// its own.
 const practitionerChosen = ref(false)
 watch(
   () => props.prefillPractitionerId,
@@ -73,6 +87,19 @@ watch(
     if (id && !practitionerChosen.value && !props.block) practitionerId.value = id
   },
 )
+// Off by default, as in PracticeHub; an existing block that already covers
+// the whole clinic opens with it on.
+const applyAll = ref(!!props.block && props.block.room_id === null && props.block.practitioner_id === null)
+// No practitioner and no room is no column to narrow to: it is the whole
+// clinic whatever the switch says, so the switch says so and is locked.
+const noColumn = computed(() => !roomId.value && !practitionerId.value)
+const allColumns = computed(() => applyAll.value || noColumn.value)
+function pickColumn() {
+  practitionerChosen.value = true
+  // Choosing a column is choosing that column, not the whole clinic.
+  if (!noColumn.value) applyAll.value = false
+}
+
 const wholeDay = ref(inferredWholeDay)
 const startDate = ref(props.block ? toDateInput(props.block.starts_at) : (props.prefillDate ?? toDateInput(new Date().toISOString())))
 const endDate = ref(
@@ -80,46 +107,121 @@ const endDate = ref(
     ? toDateInput(inferredWholeDay ? addDays(endsAtDate!, -1).toISOString() : props.block.ends_at)
     : (props.prefillDate ?? toDateInput(new Date().toISOString())),
 )
+// A day picked later than the end date drags the end along: a one-day block
+// stays one day rather than turning into "ends before it starts".
+watch(startDate, (d) => {
+  if (d && endDate.value < d) endDate.value = d
+})
 const startTime = ref(props.block ? toTimeInput(props.block.starts_at) : (props.prefillTime ?? '09:00'))
 const endTime = ref(props.block ? toTimeInput(props.block.ends_at) : (props.prefillEndTime ?? '10:00'))
+
+// The day and column are asked for only when nothing gave them, or on
+// "Cambiar"; a whole-day block keeps them open, since its dates are what it is.
+const contextOpen = ref(!props.block && !props.fromGrid)
+const showContextFields = computed(() => contextOpen.value || wholeDay.value)
+
+const locale = computed(() => t('en-GB', 'es-ES'))
+function longDate(key: string) {
+  const d = new Date(`${key}T12:00`)
+  if (Number.isNaN(d.getTime())) return ''
+  // "jueves 10 dic 2026": no comma after the weekday, no dot after the month.
+  const weekday = d.toLocaleDateString(locale.value, { weekday: 'long' })
+  const month = d.toLocaleDateString(locale.value, { month: 'short' }).replace(/\.$/, '')
+  return `${weekday} ${d.getDate()} ${month} ${d.getFullYear()}`
+}
+const contextLine = computed(() => {
+  const who = [
+    practitionerId.value ? props.teamMembers.find((m) => m.id === practitionerId.value)?.full_name : null,
+    roomId.value ? props.rooms.find((r) => r.id === roomId.value)?.name : null,
+  ].filter(Boolean) as string[]
+  const where = who.length ? who.join(' · ') : t('Whole clinic', 'Toda la clínica')
+  const when = endDate.value && endDate.value !== startDate.value ? `${longDate(startDate.value)} – ${longDate(endDate.value)}` : longDate(startDate.value)
+  return `${where} · ${when}`
+})
+
+// -- What it is -------------------------------------------------------------
+const kind = ref<BlockKind>(blockKindOf(props.block?.kind))
 const note = ref(props.block?.note ?? '')
 // '' is no colour: the grey stripes every block had before colours.
 const color = ref(props.block?.color ?? '')
+const chosenColor = computed(() => BLOCK_COLORS.find((c) => c.hex === color.value) ?? null)
 
 // -- Repeat (PracticeHub's "Repeat Rules") ----------------------------------
-// Only when creating: a repeated block is saved as one row per day it falls
-// on, sharing a series_id (utils/blockRepeat.ts says why), so what an
-// existing series can be asked is "this one or all of them", below.
-const repeat = ref<'none' | BlockRepeatUnit>('none')
+// One select whose labels are read off the chosen day ("Cada semana, el
+// jueves"), plus "Personalizado…" for anything else. Only when creating: a
+// repeated block is saved as one row per day it falls on, sharing a
+// series_id (utils/blockRepeat.ts says why), so what an existing series can
+// be asked is "this one or all of them", below.
+type RepeatChoice = 'none' | 'day' | 'week' | 'week2' | 'month' | 'custom'
+const repeat = ref<RepeatChoice>('none')
+const customUnit = ref<BlockRepeatUnit>('week')
 const repeatEvery = ref(1)
 const repeatWeekdays = ref<number[]>([])
 const repeatUntil = ref('')
-watch(repeat, (unit) => {
-  if (unit === 'none') return
-  if (!repeatWeekdays.value.length) repeatWeekdays.value = [new Date(`${startDate.value}T12:00`).getDay()]
-  if (!repeatUntil.value || repeatUntil.value < startDate.value) repeatUntil.value = blockAddDays(startDate.value, unit === 'month' ? 182 : 28)
+// "Sin fecha de fin" still has to stop somewhere, since every day is a row:
+// a year ahead, and never more than BLOCK_REPEAT_MAX rows.
+const repeatNoEnd = ref(false)
+const startWeekday = computed(() => new Date(`${startDate.value}T12:00`).getDay())
+const startWeekdayName = computed(() => new Date(`${startDate.value}T12:00`).toLocaleDateString(locale.value, { weekday: 'long' }))
+const startDayOfMonth = computed(() => new Date(`${startDate.value}T12:00`).getDate())
+const repeatOptions = computed<{ value: RepeatChoice; label: string }[]>(() => [
+  { value: 'none', label: t('Does not repeat', 'No se repite') },
+  { value: 'day', label: t('Every day', 'Cada día') },
+  { value: 'week', label: t(`Every week, on ${startWeekdayName.value}`, `Cada semana, el ${startWeekdayName.value}`) },
+  { value: 'week2', label: t(`Every 2 weeks, on ${startWeekdayName.value}`, `Cada 2 semanas, el ${startWeekdayName.value}`) },
+  { value: 'month', label: t(`Every month, on day ${startDayOfMonth.value}`, `Cada mes, el día ${startDayOfMonth.value}`) },
+  { value: 'custom', label: t('Custom…', 'Personalizado…') },
+])
+watch(repeat, (choice, previous) => {
+  if (choice === 'none') return
+  if (choice === 'custom') {
+    // Start from what was chosen, so "Personalizado" is a tweak of it.
+    customUnit.value = previous === 'day' ? 'day' : previous === 'month' ? 'month' : 'week'
+    repeatEvery.value = previous === 'week2' ? 2 : 1
+  }
+  if (!repeatWeekdays.value.length) repeatWeekdays.value = [startWeekday.value]
+  const monthly = choice === 'month' || (choice === 'custom' && customUnit.value === 'month')
+  if (!repeatUntil.value || repeatUntil.value < startDate.value) repeatUntil.value = blockAddDays(startDate.value, monthly ? 182 : 28)
 })
 // Monday first, as the calendar draws the week. 5 Jan 2026 was a Monday.
 const weekdayOptions = computed(() =>
   [1, 2, 3, 4, 5, 6, 0].map((w) => {
     const d = new Date(2026, 0, 4 + (w === 0 ? 7 : w), 12)
-    return { value: w, short: d.toLocaleDateString(t('en-GB', 'es-ES'), { weekday: 'narrow' }), long: d.toLocaleDateString(t('en-GB', 'es-ES'), { weekday: 'long' }) }
+    return { value: w, short: d.toLocaleDateString(locale.value, { weekday: 'narrow' }), long: d.toLocaleDateString(locale.value, { weekday: 'long' }) }
   }),
 )
 function toggleWeekday(w: number) {
   repeatWeekdays.value = repeatWeekdays.value.includes(w) ? repeatWeekdays.value.filter((x) => x !== w) : [...repeatWeekdays.value, w]
 }
-const repeatDays = computed(() =>
-  repeat.value === 'none' ? [startDate.value] : blockRepeatDays(startDate.value, { unit: repeat.value, every: repeatEvery.value, weekdays: repeatWeekdays.value, until: repeatUntil.value }),
-)
+const untilKey = computed(() => (repeatNoEnd.value ? blockAddDays(startDate.value, 365) : repeatUntil.value))
+const repeatRule = computed<BlockRepeatRule | null>(() => {
+  const until = untilKey.value
+  switch (repeat.value) {
+    case 'none':
+      return null
+    case 'day':
+      return { unit: 'day', every: 1, until }
+    case 'week':
+      return { unit: 'week', every: 1, weekdays: [startWeekday.value], until }
+    case 'week2':
+      return { unit: 'week', every: 2, weekdays: [startWeekday.value], until }
+    case 'month':
+      return { unit: 'month', every: 1, until }
+    case 'custom':
+      return { unit: customUnit.value, every: repeatEvery.value, weekdays: customUnit.value === 'week' ? repeatWeekdays.value : undefined, until }
+  }
+  return null
+})
+const repeatDays = computed(() => (repeatRule.value ? blockRepeatDays(startDate.value, repeatRule.value) : [startDate.value]))
 const repeatSummary = computed(() => {
   const days = repeatDays.value
-  if (repeat.value === 'none' || !days.length) return ''
-  const fmt = (key: string) => new Date(`${key}T12:00`).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short', year: 'numeric' })
+  if (!repeatRule.value || !days.length) return ''
+  const fmt = (key: string) => new Date(`${key}T12:00`).toLocaleDateString(locale.value, { day: 'numeric', month: 'short', year: 'numeric' })
   const n = days.length
   if (n === 1) return t('1 block, on the first day only.', '1 bloqueo, solo el primer día.')
   const capped = n >= BLOCK_REPEAT_MAX ? ` ${t('That is the most one series can hold.', 'Es el máximo de una serie.')}` : ''
-  return t(`${n} blocks, from ${fmt(days[0]!)} to ${fmt(days[n - 1]!)}.`, `${n} bloqueos, del ${fmt(days[0]!)} al ${fmt(days[n - 1]!)}.`) + capped
+  const noEnd = repeatNoEnd.value && n < BLOCK_REPEAT_MAX ? ` ${t('With no end date, a year of them is created.', 'Sin fecha de fin se crea un año.')}` : ''
+  return t(`${n} blocks, from ${fmt(days[0]!)} to ${fmt(days[n - 1]!)}.`, `${n} bloqueos, del ${fmt(days[0]!)} al ${fmt(days[n - 1]!)}.`) + capped + noEnd
 })
 
 // -- An existing series: this block or all of them --------------------------
@@ -144,6 +246,8 @@ const isoOrNull = (d: Date) => (Number.isNaN(d.getTime()) ? null : d.toISOString
 const clashStartsAt = computed(() => isoOrNull(startsAtOf()))
 const clashEndsAt = computed(() => isoOrNull(endsAtOf()))
 const clashCount = ref(0)
+const savedRoomId = computed(() => (allColumns.value ? null : roomId.value || null))
+const savedPractitionerId = computed(() => (allColumns.value ? null : practitionerId.value || null))
 
 async function save() {
   error.value = ''
@@ -155,11 +259,11 @@ async function save() {
     error.value = t('End must be after start.', 'La hora de fin debe ser posterior a la de inicio.')
     return
   }
-  if (!props.block && repeat.value === 'week' && !repeatWeekdays.value.length) {
+  if (!props.block && repeat.value === 'custom' && customUnit.value === 'week' && !repeatWeekdays.value.length) {
     error.value = t('Choose at least one day of the week.', 'Elige al menos un día de la semana.')
     return
   }
-  if (!props.block && repeat.value !== 'none' && (!repeatUntil.value || repeatUntil.value < startDate.value)) {
+  if (!props.block && repeat.value !== 'none' && !repeatNoEnd.value && (!repeatUntil.value || repeatUntil.value < startDate.value)) {
     error.value = t('The repeat must end on or after the first day.', 'La repetición debe terminar el primer día o después.')
     return
   }
@@ -168,8 +272,9 @@ async function save() {
   const fields = {
     account_id: store.accountId!,
     clinic_id: store.currentClinicId!,
-    room_id: roomId.value || null,
-    practitioner_id: practitionerId.value || null,
+    room_id: savedRoomId.value,
+    practitioner_id: savedPractitionerId.value,
+    kind: kind.value,
     note: note.value.trim() || null,
     color: color.value || null,
     created_by: store.teamMember?.id,
@@ -201,7 +306,7 @@ async function save() {
     }
   } else if (props.block) {
     result = await supabase.from('availability_blocks').update({ ...fields, starts_at: startsAt.toISOString(), ends_at: endsAt.toISOString() }).eq('id', props.block.id)
-  } else if (repeat.value !== 'none' && repeatDays.value.length > 1) {
+  } else if (repeatRule.value && repeatDays.value.length > 1) {
     const newSeries = crypto.randomUUID()
     result = await supabase.from('availability_blocks').insert(repeatDays.value.map((day) => ({ ...fields, series_id: newSeries, ...rangeOn(day) })))
   } else {
@@ -238,13 +343,21 @@ async function remove() {
 // Ties each visible <label> to the field under it (for/id), so a screen
 // reader announces the field by its name.
 const fieldId = useId()
+const inputClass = 'mt-1 w-full rounded-ctl border border-line-control bg-surface px-3 py-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none'
+const labelClass = 'block text-[12.5px] font-normal text-ink-600'
 </script>
 
 <template>
   <div class="fixed inset-0 z-50 flex items-center justify-center bg-scrim/30 p-4" v-backdrop-close="() => emit('close')">
     <div ref="dialogPanel" role="dialog" aria-modal="true" :aria-labelledby="dialogTitleId" class="max-h-full w-full overflow-y-auto max-w-sm rounded-card border border-line bg-surface p-6 shadow-popover">
-      <div class="flex items-center justify-between">
-        <h2 :id="dialogTitleId" class="text-[16px] font-semibold text-ink-900">{{ block ? t('Edit block', 'Editar bloqueo') : t('Block time', 'Bloquear horario') }}</h2>
+      <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <h2 :id="dialogTitleId" class="text-[16px] font-semibold text-ink-900">{{ block ? t('Edit block', 'Editar bloqueo') : t('Block time', 'Bloquear horario') }}</h2>
+          <p v-if="!showContextFields" class="mt-0.5 text-[12.5px] text-ink-muted2" data-cy="block-context">
+            <span>{{ contextLine }}</span>
+            <button type="button" class="ml-1.5 text-brand-text hover:underline" data-cy="block-context-change" @click="contextOpen = true">{{ t('Change', 'Cambiar') }}</button>
+          </p>
+        </div>
         <button type="button" :aria-label="t('Close', 'Cerrar')" class="flex items-center justify-center rounded-ctlSm text-ink-faint hover:text-ink-600 -m-2 p-2 touch:-m-3 touch:p-3" @click="emit('close')"><UiCloseIcon /></button>
       </div>
 
@@ -263,125 +376,176 @@ const fieldId = useId()
             </label>
           </div>
         </fieldset>
-        <div>
-          <label :for="`${fieldId}-practitionerId`" class="block text-[12.5px] font-normal text-ink-600">{{ t('Practitioner', 'Profesional') }}</label>
-          <select :id="`${fieldId}-practitionerId`" v-model="practitionerId" class="mt-1 w-full rounded-ctl border border-line-control bg-surface px-3 py-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none" @change="practitionerChosen = true">
-            <option value="">{{ t('All practitioners', 'Todos los profesionales') }}</option>
-            <option v-for="m in teamMembers" :key="m.id" :value="m.id">{{ m.full_name }}</option>
-          </select>
-        </div>
-        <div>
-          <label :for="`${fieldId}-roomId`" class="block text-[12.5px] font-normal text-ink-600">{{ t('Room', 'Sala') }}</label>
-          <select :id="`${fieldId}-roomId`" v-model="roomId" class="mt-1 w-full rounded-ctl border border-line-control bg-surface px-3 py-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none">
-            <option value="">{{ t('Whole clinic', 'Toda la clínica') }}</option>
-            <option v-for="room in rooms" :key="room.id" :value="room.id">{{ room.name }}</option>
-          </select>
-        </div>
-        <div class="flex gap-3">
-          <div class="flex-1">
-            <label :for="`${fieldId}-startDate`" class="block text-[12.5px] font-normal text-ink-600">{{ t('Start date', 'Fecha de inicio') }}</label>
-            <input :id="`${fieldId}-startDate`" v-model="startDate" type="date" required class="mt-1 w-full rounded-ctl border border-line-control bg-surface px-3 py-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none" />
+
+        <!-- The day and column, when nothing on the grid gave them. -->
+        <div v-if="showContextFields" class="space-y-3 rounded-ctl border border-line bg-surface-subtle p-3" data-cy="block-context-fields">
+          <div class="flex gap-3">
+            <div class="flex-1">
+              <label :for="`${fieldId}-startDate`" :class="labelClass">{{ t('Start date', 'Fecha de inicio') }}</label>
+              <input :id="`${fieldId}-startDate`" v-model="startDate" type="date" required :class="inputClass" />
+            </div>
+            <div class="flex-1">
+              <label :for="`${fieldId}-endDate`" :class="labelClass">{{ t('End date', 'Fecha de fin') }}</label>
+              <input :id="`${fieldId}-endDate`" v-model="endDate" type="date" required :min="startDate" :class="inputClass" />
+            </div>
           </div>
-          <div class="flex-1">
-            <label :for="`${fieldId}-endDate`" class="block text-[12.5px] font-normal text-ink-600">{{ t('End date', 'Fecha de fin') }}</label>
-            <input :id="`${fieldId}-endDate`" v-model="endDate" type="date" required :min="startDate" class="mt-1 w-full rounded-ctl border border-line-control bg-surface px-3 py-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none" />
+          <label class="flex items-center gap-2 text-[13px] text-ink-600">
+            <input v-model="wholeDay" type="checkbox" class="h-4 w-4 rounded border-line-control text-brand focus:ring-brand" data-cy="block-whole-day" />
+            {{ t('Whole day', 'Todo el día') }}
+          </label>
+          <div class="flex gap-3">
+            <div class="min-w-0 flex-1">
+              <label :for="`${fieldId}-practitionerId`" :class="labelClass">{{ t('Practitioner', 'Profesional') }}</label>
+              <select :id="`${fieldId}-practitionerId`" v-model="practitionerId" :class="inputClass" @change="pickColumn">
+                <option value="">{{ t('All practitioners', 'Todos los profesionales') }}</option>
+                <option v-for="m in teamMembers" :key="m.id" :value="m.id">{{ m.full_name }}</option>
+              </select>
+            </div>
+            <div v-if="rooms.length" class="min-w-0 flex-1">
+              <label :for="`${fieldId}-roomId`" :class="labelClass">{{ t('Room', 'Sala') }}</label>
+              <select :id="`${fieldId}-roomId`" v-model="roomId" :class="inputClass" @change="pickColumn">
+                <option value="">{{ t('Whole clinic', 'Toda la clínica') }}</option>
+                <option v-for="room in rooms" :key="room.id" :value="room.id">{{ room.name }}</option>
+              </select>
+            </div>
           </div>
-        </div>
-        <label class="flex items-center gap-2 text-[13px] text-ink-600">
-          <input v-model="wholeDay" type="checkbox" class="h-4 w-4 rounded border-line-control text-brand focus:ring-brand" />
-          {{ t('Whole day', 'Todo el día') }}
-        </label>
-        <div v-if="!wholeDay" class="flex gap-3">
-          <div class="flex-1">
-            <label :for="`${fieldId}-startTime`" class="block text-[12.5px] font-normal text-ink-600">{{ t('Start time', 'Hora de inicio') }}</label>
-            <input :id="`${fieldId}-startTime`" v-model="startTime" type="time" required class="mt-1 w-full rounded-ctl border border-line-control bg-surface px-3 py-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none" />
-          </div>
-          <div class="flex-1">
-            <label :for="`${fieldId}-endTime`" class="block text-[12.5px] font-normal text-ink-600">{{ t('End time', 'Hora de fin') }}</label>
-            <input :id="`${fieldId}-endTime`" v-model="endTime" type="time" required class="mt-1 w-full rounded-ctl border border-line-control bg-surface px-3 py-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none" />
-          </div>
-        </div>
-        <div>
-          <label :for="`${fieldId}-note`" class="block text-[12.5px] font-normal text-ink-600">{{ t('Note', 'Nota') }}</label>
-          <input :id="`${fieldId}-note`" v-model="note" type="text" :placeholder="t('e.g. maintenance, holiday', 'p. ej. mantenimiento, festivo')" class="mt-1 w-full rounded-ctl border border-line-control bg-surface px-3 py-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none" />
         </div>
 
-        <div role="radiogroup" :aria-label="t('Colour', 'Color')">
-          <span class="block text-[12.5px] font-normal text-ink-600">{{ t('Colour', 'Color') }}</span>
-          <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              role="radio"
-              :aria-checked="color === ''"
-              :title="t('No colour', 'Sin color')"
-              :aria-label="t('No colour', 'Sin color')"
-              data-cy="block-color-none"
-              class="cal-block-swatch-none h-7 w-7 rounded-full border border-line-control"
-              :class="color === '' ? 'ring-2 ring-brand ring-offset-2 ring-offset-surface' : ''"
-              @click="color = ''"
-            />
-            <button
-              v-for="c in BLOCK_COLORS"
-              :key="c.hex"
-              type="button"
-              role="radio"
-              :aria-checked="color === c.hex"
-              :title="t(c.en, c.es)"
-              :aria-label="t(c.en, c.es)"
-              data-cy="block-color"
-              :data-color="c.hex"
-              class="h-7 w-7 rounded-full border border-line"
-              :class="color === c.hex ? 'ring-2 ring-brand ring-offset-2 ring-offset-surface' : ''"
-              :style="{ background: c.hex }"
-              @click="color = c.hex"
-            />
+        <div>
+          <label :for="`${fieldId}-kind`" :class="labelClass">{{ t('Type', 'Tipo') }}</label>
+          <select :id="`${fieldId}-kind`" v-model="kind" data-cy="block-kind" :class="inputClass">
+            <option v-for="k in BLOCK_KINDS" :key="k.value" :value="k.value">{{ t(k.en, k.es) }}</option>
+          </select>
+        </div>
+
+        <div>
+          <label :for="`${fieldId}-note`" :class="labelClass">{{ t('Note', 'Nota') }}</label>
+          <input :id="`${fieldId}-note`" v-model="note" type="text" :placeholder="t('e.g. Lunch break', 'p. ej. Comida')" data-cy="block-note" :class="inputClass" />
+        </div>
+
+        <div v-if="!wholeDay" class="flex gap-3">
+          <div class="flex-1">
+            <label :for="`${fieldId}-startTime`" :class="labelClass">{{ t('Start time', 'Inicio') }}</label>
+            <input :id="`${fieldId}-startTime`" v-model="startTime" type="time" required :class="inputClass" />
           </div>
+          <div class="flex-1">
+            <label :for="`${fieldId}-endTime`" :class="labelClass">{{ t('End time', 'Fin') }}</label>
+            <input :id="`${fieldId}-endTime`" v-model="endTime" type="time" required :class="inputClass" />
+          </div>
+        </div>
+
+        <!-- No red among them: on the agenda red means money owed. -->
+        <div>
+          <span :id="`${fieldId}-color`" :class="labelClass">{{ t('Colour', 'Color') }}</span>
+          <div class="mt-1.5 flex items-center gap-3">
+            <span
+              class="h-9 w-9 shrink-0 rounded-[8px] border border-line"
+              :class="chosenColor ? '' : 'cal-block-swatch-none'"
+              :style="chosenColor ? { background: chosenColor.hex } : undefined"
+              :title="chosenColor ? t(chosenColor.en, chosenColor.es) : t('No colour', 'Sin color')"
+              data-cy="block-color-preview"
+              aria-hidden="true"
+            />
+            <div role="radiogroup" :aria-labelledby="`${fieldId}-color`" class="flex flex-wrap items-center gap-1">
+              <button
+                type="button"
+                role="radio"
+                :aria-checked="color === ''"
+                :title="t('No colour', 'Sin color')"
+                :aria-label="t('No colour', 'Sin color')"
+                data-cy="block-color-none"
+                class="cal-block-swatch-none h-6 w-6 rounded-full border border-line-control"
+                :class="color === '' ? 'ring-2 ring-brand ring-offset-1 ring-offset-surface' : ''"
+                @click="color = ''"
+              />
+              <button
+                v-for="c in BLOCK_COLORS"
+                :key="c.hex"
+                type="button"
+                role="radio"
+                :aria-checked="color === c.hex"
+                :title="t(c.en, c.es)"
+                :aria-label="t(c.en, c.es)"
+                data-cy="block-color"
+                :data-color="c.hex"
+                class="h-6 w-6 rounded-full border border-line"
+                :class="color === c.hex ? 'ring-2 ring-brand ring-offset-1 ring-offset-surface' : ''"
+                :style="{ background: c.hex }"
+                @click="color = c.hex"
+              />
+            </div>
+          </div>
+        </div>
+
+        <!-- -my-2: the row's own padding is sized for a settings page, not a dialog. -->
+        <div class="-my-2">
+          <SettingsSwitchRow
+            :model-value="allColumns"
+            :title="t('Apply to all columns', 'Aplicar a todas las columnas')"
+            :description="t('Every practitioner and room in the clinic', 'Todos los profesionales y salas de la clínica')"
+            :disabled="noColumn"
+            :divided="false"
+            data-cy="block-apply-all"
+            @update:model-value="applyAll = $event"
+          />
         </div>
 
         <div v-if="!block" class="space-y-2">
           <div>
-            <label :for="`${fieldId}-repeat`" class="block text-[12.5px] font-normal text-ink-600">{{ t('Repeat', 'Repetir') }}</label>
-            <select :id="`${fieldId}-repeat`" v-model="repeat" data-cy="block-repeat" class="mt-1 w-full rounded-ctl border border-line-control bg-surface px-3 py-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none">
-              <option value="none">{{ t('Does not repeat', 'No se repite') }}</option>
-              <option value="day">{{ t('Daily', 'Cada día') }}</option>
-              <option value="week">{{ t('Weekly', 'Cada semana') }}</option>
-              <option value="month">{{ t('Monthly', 'Cada mes') }}</option>
+            <label :for="`${fieldId}-repeat`" :class="labelClass">{{ t('Repeat', 'Repetir') }}</label>
+            <select :id="`${fieldId}-repeat`" v-model="repeat" data-cy="block-repeat" :class="inputClass">
+              <option v-for="o in repeatOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
             </select>
           </div>
           <template v-if="repeat !== 'none'">
-            <div class="flex items-center gap-2 text-[13px] text-ink-600">
-              <label :for="`${fieldId}-every`">{{ t('Every', 'Cada') }}</label>
-              <input :id="`${fieldId}-every`" v-model.number="repeatEvery" type="number" min="1" max="52" data-cy="block-repeat-every" class="w-16 rounded-ctl border border-line-control bg-surface px-2 py-1.5 text-[13px] text-ink-700 focus:border-brand focus:outline-none" />
-              <span>{{ repeat === 'day' ? (repeatEvery === 1 ? t('day', 'día') : t('days', 'días')) : repeat === 'week' ? (repeatEvery === 1 ? t('week', 'semana') : t('weeks', 'semanas')) : repeatEvery === 1 ? t('month', 'mes') : t('months', 'meses') }}</span>
+            <div v-if="repeat === 'custom'" class="space-y-2 rounded-ctl border border-line bg-surface-subtle p-3" data-cy="block-repeat-custom">
+              <div class="flex items-center gap-2 text-[13px] text-ink-600">
+                <label :for="`${fieldId}-every`">{{ t('Every', 'Cada') }}</label>
+                <input :id="`${fieldId}-every`" v-model.number="repeatEvery" type="number" min="1" max="52" data-cy="block-repeat-every" class="w-16 rounded-ctl border border-line-control bg-surface px-2 py-1.5 text-[13px] text-ink-700 focus:border-brand focus:outline-none" />
+                <select v-model="customUnit" :aria-label="t('Repeat unit', 'Unidad de repetición')" data-cy="block-repeat-unit" class="rounded-ctl border border-line-control bg-surface px-2 py-1.5 text-[13px] text-ink-700 focus:border-brand focus:outline-none">
+                  <option value="day">{{ repeatEvery === 1 ? t('day', 'día') : t('days', 'días') }}</option>
+                  <option value="week">{{ repeatEvery === 1 ? t('week', 'semana') : t('weeks', 'semanas') }}</option>
+                  <option value="month">{{ repeatEvery === 1 ? t('month', 'mes') : t('months', 'meses') }}</option>
+                </select>
+              </div>
+              <div v-if="customUnit === 'week'" class="flex gap-1" role="group" :aria-label="t('Days of the week', 'Días de la semana')">
+                <button
+                  v-for="w in weekdayOptions"
+                  :key="w.value"
+                  type="button"
+                  :aria-pressed="repeatWeekdays.includes(w.value)"
+                  :aria-label="w.long"
+                  :title="w.long"
+                  data-cy="block-repeat-weekday"
+                  :data-weekday="w.value"
+                  class="h-8 w-8 rounded-full border text-[12px] font-semibold uppercase"
+                  :class="repeatWeekdays.includes(w.value) ? 'border-brand bg-brand text-brand-on' : 'border-line-control bg-surface text-ink-600 hover:border-line-controlHover'"
+                  @click="toggleWeekday(w.value)"
+                >{{ w.short }}</button>
+              </div>
             </div>
-            <div v-if="repeat === 'week'" class="flex gap-1" role="group" :aria-label="t('Days of the week', 'Días de la semana')">
-              <button
-                v-for="w in weekdayOptions"
-                :key="w.value"
-                type="button"
-                :aria-pressed="repeatWeekdays.includes(w.value)"
-                :aria-label="w.long"
-                :title="w.long"
-                data-cy="block-repeat-weekday"
-                :data-weekday="w.value"
-                class="h-8 w-8 rounded-full border text-[12px] font-semibold uppercase"
-                :class="repeatWeekdays.includes(w.value) ? 'border-brand bg-brand text-brand-on' : 'border-line-control bg-surface text-ink-600 hover:border-line-controlHover'"
-                @click="toggleWeekday(w.value)"
-              >{{ w.short }}</button>
-            </div>
-            <div>
-              <label :for="`${fieldId}-until`" class="block text-[12.5px] font-normal text-ink-600">{{ t('Until', 'Hasta') }}</label>
-              <input :id="`${fieldId}-until`" v-model="repeatUntil" type="date" required :min="startDate" data-cy="block-repeat-until" class="mt-1 w-full rounded-ctl border border-line-control bg-surface px-3 py-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none" />
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-600">
+              <label :for="`${fieldId}-until`">{{ t('Until', 'Hasta') }}:</label>
+              <input v-if="!repeatNoEnd" :id="`${fieldId}-until`" v-model="repeatUntil" type="date" required :min="startDate" data-cy="block-repeat-until" class="rounded-ctl border border-line-control bg-surface px-2 py-1.5 text-[13px] text-ink-700 focus:border-brand focus:outline-none" />
+              <span v-else :id="`${fieldId}-until`" class="text-ink-700" data-cy="block-repeat-no-end-label">{{ t('no end date', 'sin fecha de fin') }}</span>
+              <button type="button" class="text-[12.5px] text-brand-text hover:underline" data-cy="block-repeat-no-end" @click="repeatNoEnd = !repeatNoEnd">
+                {{ repeatNoEnd ? t('Set an end date', 'Poner fecha de fin') : t('No end date', 'Sin fecha de fin') }}
+              </button>
             </div>
             <p class="text-[12px] text-ink-muted2" data-cy="block-repeat-summary">{{ repeatSummary }}</p>
           </template>
         </div>
 
-        <CalendarBlockClashes v-model:count="clashCount" :starts-at="clashStartsAt" :ends-at="clashEndsAt" :practitioner-id="practitionerId || null" :room-id="roomId || null" />
+        <CalendarBlockClashes v-model:count="clashCount" :starts-at="clashStartsAt" :ends-at="clashEndsAt" :practitioner-id="savedPractitionerId" :room-id="savedRoomId" />
 
         <p v-if="error" class="text-[13px] text-danger-text">{{ error }}</p>
 
-        <div class="flex items-center justify-between pt-2">
+        <!-- Pinned to the foot of the panel: with the visits a block would
+             sit on listed above, the form outgrows a 900 px laptop screen and
+             Save would otherwise scroll out of reach. -->
+        <!-- -bottom-6: sticky stops at the panel's padding, so without it the
+             fields would scroll past in the 24 px under the buttons. -->
+        <div class="sticky -bottom-6 -mx-6 -mb-6 flex items-center justify-between bg-surface px-6 pb-6 pt-2">
           <button v-if="block" type="button" class="text-[13px] text-danger-text hover:opacity-80" data-cy="block-remove" @click="remove">{{ inSeries && seriesScope === 'all' ? t('Remove series', 'Eliminar serie') : t('Remove block', 'Eliminar bloqueo') }}</button>
           <div class="ml-auto flex gap-2">
             <UiBtn variant="secondary" @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</UiBtn>

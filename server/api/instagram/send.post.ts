@@ -113,7 +113,7 @@ export default defineEventHandler(async (event) => {
 
   // Recorded only after Meta accepted it. A row written first and a send that
   // failed afterwards is a thread showing a reply the person never received.
-  await supabase.from('whatsapp_messages').insert({
+  const { error: insertError } = await supabase.from('whatsapp_messages').insert({
     account_id: teamMember.account_id,
     // Carried so the reply appears in the lead's own thread, which reads
     // messages by lead_id -- without it the answer vanishes from the
@@ -126,6 +126,21 @@ export default defineEventHandler(async (event) => {
     external_contact_id: recipientId,
     body_preview: text.slice(0, 2000),
   })
+  if (insertError?.code === '23505' && messageId) {
+    // Meta's echo of this very message got here first and was stored as
+    // written in the Instagram app (instagramWebhook.ts, storeInstagramEcho).
+    // It was written here: take the row back, so the thread does not label
+    // an Inbox reply "From Instagram".
+    await supabase
+      .from('whatsapp_messages')
+      .update({ origin: null, lead_id: leadId ?? null })
+      .eq('account_id', teamMember.account_id)
+      .eq('wamid', messageId)
+  } else if (insertError) {
+    // Sent all the same, so not an error to the person who sent it -- but a
+    // reply missing from the thread is worth a line somebody can find.
+    console.error(`[instagram/send] sent ${messageId ?? '(no id)'} but could not record it: ${insertError.message}`)
+  }
   // A person answered: a handover on this lead is resolved (inboxSend.ts).
   if (leadId) await clearLeadHandover(supabase, teamMember.account_id, leadId)
 

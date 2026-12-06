@@ -3,6 +3,7 @@ import type { Database } from '~/types/database.types'
 import { webhookMayActOnAccount, type WebhookAuth } from '~/server/utils/whatsappWebhookAuth'
 import { notifyInboxTeamMembers } from '~/server/utils/pushNotifications'
 import { leadForInstagramSender } from '~/server/utils/instagramLeads'
+import { personAnsweredLead } from '~/server/utils/whatsappCoexistence'
 
 // Instagram DMs arriving on the shared webhook.
 //
@@ -53,16 +54,22 @@ export async function handleInstagramEntries(
 
   for (const entry of entries) {
     for (const event of entry.messaging ?? []) {
-      // The clinic's own outgoing messages come back as echoes. Storing them
-      // would duplicate every reply the Inbox already recorded when it sent
-      // it, and would file the clinic as the person who wrote in.
-      if (event.message?.is_echo) continue
-
-      const senderId = event.sender?.id
-      // recipient is the clinic's Instagram account -- which clinic this is
-      // for. Taken from the payload and then verified, never trusted: the
-      // same order the WhatsApp path uses for phone_number_id.
-      const igUserId = event.recipient?.id
+      // The clinic's own outgoing messages come back as echoes, with sender
+      // and recipient the other way round: the clinic sent it, the person
+      // received it. They used to be skipped, which was right for a reply
+      // written in the Inbox (already stored when it was sent) and wrong for
+      // one written in the Instagram app: that reply was never stored at all,
+      // the thread read as if nobody had answered, and the conversation sat
+      // in "needs reply" and then "expiring" for someone who had been
+      // answered (6 Dec 2026). Now both are stored once -- see
+      // storeInstagramEcho.
+      const isEcho = !!event.message?.is_echo
+      // The person on the other side of the conversation.
+      const senderId = isEcho ? event.recipient?.id : event.sender?.id
+      // The clinic's Instagram account -- which clinic this is for. Taken
+      // from the payload and then verified, never trusted: the same order the
+      // WhatsApp path uses for phone_number_id.
+      const igUserId = isEcho ? event.sender?.id : event.recipient?.id
       if (!senderId || !igUserId) continue
 
       // Deliberately not .maybeSingle(), for the reason the WhatsApp path
@@ -105,12 +112,15 @@ export async function handleInstagramEntries(
         continue
       }
 
-      const text = (event.message?.text ?? '').trim()
-      const attachment = event.message?.attachments?.[0]?.type
       // An attachment with no text is still a message somebody sent, and a
       // thread that silently skips it reads as if they said nothing.
-      const preview = text || (attachment ? `(${attachment})` : '')
+      const preview = instagramPreview(event)
       if (!preview) continue
+
+      if (isEcho) {
+        if (await storeInstagramEcho(supabase, account.id, senderId, event, preview)) stored++
+        continue
+      }
 
       // Somebody asking a question on Instagram is a lead by every
       // definition this product uses, so they become one -- which is what
@@ -155,4 +165,95 @@ export async function handleInstagramEntries(
   }
 
   return { stored, unverified }
+}
+
+/** What a message says, or what it carried when it says nothing. */
+function instagramPreview(event: InstagramMessagingEvent): string {
+  const text = (event.message?.text ?? '').trim()
+  const attachment = event.message?.attachments?.[0]?.type
+  return text || (attachment ? `(${attachment})` : '')
+}
+
+/**
+ * Stores something the clinic sent to `contactId` on Instagram, as reported
+ * by its echo. Returns whether a row was written.
+ *
+ * Every message the clinic sends is echoed, wherever it was written:
+ *
+ * - In the Inbox (instagram/send.post.ts): already stored under the same
+ *   message id, so the lookup below, or the unique index on `wamid` if the
+ *   echo and the send race, stores nothing. If the echo wins the race, the
+ *   send route's own insert takes the row back as an Inbox message.
+ * - In the Instagram app, on the phone or the web: stored here, marked
+ *   origin 'business_app' (written outside QuiroFlow, in the channel's own
+ *   app -- the thread labels it "From Instagram").
+ *
+ * Only for somebody who is already a lead, which everyone who has written to
+ * the clinic is (leadForInstagramSender). A DM the clinic starts with anyone
+ * else -- a supplier, a friend, another business -- is the clinic's own
+ * Instagram, not a conversation the Inbox has, and stored without a lead it
+ * would show as a chat with "Instagram user". No lead is created for it,
+ * no push is sent and the receptionist is not woken: the clinic wrote it.
+ *
+ * Writing to a lead from the app IS a person taking over, exactly as writing
+ * from the WhatsApp Business app is: the receptionist stops handling the
+ * lead, or a handover waiting for a person is resolved (personAnsweredLead).
+ */
+export async function storeInstagramEcho(
+  supabase: SupabaseClient<Database>,
+  accountId: string,
+  contactId: string,
+  event: InstagramMessagingEvent,
+  preview: string,
+): Promise<boolean> {
+  const mid = event.message?.mid
+  if (!mid) return false
+
+  const { data: existing } = await supabase.from('whatsapp_messages').select('id').eq('wamid', mid).limit(1).maybeSingle()
+  if (existing) return false
+
+  const { data: lead } = await supabase
+    .from('leads')
+    .select('id')
+    .eq('account_id', accountId)
+    .eq('external_source', 'instagram')
+    .eq('external_id', contactId)
+    .is('deleted_at', null)
+    .limit(1)
+    .maybeSingle()
+  if (!lead) return false
+
+  const { error } = await supabase.from('whatsapp_messages').insert({
+    account_id: accountId,
+    lead_id: lead.id,
+    channel: 'instagram',
+    direction: 'outbound',
+    status: 'sent',
+    sent_by_ai: false,
+    origin: 'business_app',
+    wamid: mid,
+    external_contact_id: contactId,
+    body_preview: preview.slice(0, 2000),
+    // When it was sent, not when Meta told us: a redelivery can come hours
+    // later, and the thread is ordered by this.
+    ...(sentAt(event.timestamp) ? { created_at: sentAt(event.timestamp)! } : {}),
+  })
+  if (error) {
+    // 23505: the Inbox stored it first, between the lookup and here.
+    if (error.code !== '23505') console.error(`[instagram] could not store a message the clinic sent (${mid}) for account ${accountId}: ${error.message}`)
+    return false
+  }
+
+  await personAnsweredLead(supabase, accountId, lead.id, 'Replied from the Instagram app')
+  return true
+}
+
+/**
+ * Meta's event time as ISO. Messenger-platform timestamps are milliseconds;
+ * a value small enough to be seconds is read as seconds rather than as a
+ * date in January 1970.
+ */
+function sentAt(timestamp: number | undefined): string | null {
+  if (!timestamp || !Number.isFinite(timestamp)) return null
+  return new Date(timestamp < 1e12 ? timestamp * 1000 : timestamp).toISOString()
 }

@@ -26,7 +26,7 @@ describe('The day on a phone', () => {
       cy.document().its('documentElement.scrollWidth').should('be.at.most', 375)
 
       cy.get('[data-cy=agenda-scope-mine]').should('have.attr', 'aria-selected', 'true').and('contain.text', '· 4')
-      cy.get('[data-cy=agenda-counts]').should('contain.text', '1 unconfirmed').and('contain.text', '1 waiting')
+      cy.get('[data-cy=agenda-counts]').should('contain.text', '1 unconfirmed').and('contain.text', '1 arrived')
 
       // Done visits collapse into one row, and open on a tap.
       cy.get('[data-cy=agenda-done]').should('contain.text', '2 done · 09:00–10:00')
@@ -55,11 +55,11 @@ describe('The day on a phone', () => {
       cy.get('[data-cy=appt-sheet]').should('be.visible').invoke('outerWidth').should('eq', 375)
       // One next-step button, and it is the footer's.
       cy.get('[data-cy=advance-stage]').should('have.length', 1).closest('.appt-panel-footer').should('exist')
-      cy.get('[data-cy=advance-stage]').should('have.attr', 'data-next', 'withp').click()
-      cy.get('[data-cy=advance-stage]').should('have.attr', 'data-next', 'checkout')
+      // In the building, the next and only thing left is charging.
+      cy.get('[data-cy=advance-stage]').should('have.attr', 'data-next', 'charge')
       cy.get('[data-cy=mark-no-show]').should('be.disabled')
       cy.get('[data-cy=appt-sheet] button[aria-label="Close"]').click()
-      cy.contains('[data-cy=agenda-item]', 'Laura Gómez').should('have.attr', 'data-stage', 'withp')
+      cy.contains('[data-cy=agenda-item]', 'Laura Gómez').should('have.attr', 'data-stage', 'arrived')
 
       // "+" books from the agenda, also full screen.
       cy.get('[data-cy=agenda-new]').click()

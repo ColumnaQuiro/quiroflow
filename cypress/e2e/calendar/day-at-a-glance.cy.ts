@@ -90,8 +90,10 @@ describe('Calendar: the day at a glance', () => {
       block('David Ramos').should('have.attr', 'data-stage', 'resched')
       block('Raúl Iglesias').should('have.attr', 'data-stage', 'confirmed')
       block('Laura Gómez').should('have.attr', 'data-stage', 'arrived')
-      block('Jordi Mas').should('have.attr', 'data-stage', 'withp')
-      block('Íñigo Romero').should('have.attr', 'data-stage', 'checkout')
+      // Marked "En consulta" / "Pasa a cobro" before those steps were
+      // retired: in the building, so arrived.
+      block('Jordi Mas').should('have.attr', 'data-stage', 'arrived')
+      block('Íñigo Romero').should('have.attr', 'data-stage', 'arrived')
       block('Nuria Sala').should('have.attr', 'data-stage', 'noshow')
       block('Pablo Ferrer').should('have.attr', 'data-stage', 'completed')
 
@@ -108,7 +110,7 @@ describe('Calendar: the day at a glance', () => {
       block('Laura Gómez').find('[data-cy=appt-block-note]').should('not.exist')
       // How many times a visit was moved is the history's, not a mark on the block.
       block('Sergio Navarro').find('[data-cy=appt-block-moved]').should('not.exist')
-      // In the room with nothing booked after: the moment to book the next one.
+      // In the building with nothing booked after: the moment to book the next one.
       block('Jordi Mas').find('[data-cy=appt-block-no-next]').should('have.attr', 'title', 'No next visit booked')
       // ...and not on a visit still to come.
       block('Raúl Iglesias').find('[data-cy=appt-block-no-next]').should('not.exist')
@@ -147,9 +149,10 @@ describe('Calendar: the day at a glance', () => {
       cy.get('[data-cy=day-counts-total]').should('have.text', '9')
       countRow('pending', 'Unconfirmed', 2)
       countRow('resched', 'Want to move', 1)
-      countRow('arrived', 'Waiting', 1)
-      countRow('withp', 'In session', 1)
-      countRow('checkout', 'To pay', 1)
+      // Everyone in the building, whichever step they were marked at.
+      countRow('arrived', 'Arrived', 3)
+      cy.get('[data-cy=day-filter-withp]').should('not.exist')
+      cy.get('[data-cy=day-filter-checkout]').should('not.exist')
       countRow('owes', 'Owe', 1)
       cy.get('[data-cy=day-filter-owes]').should('contain.text', '45,00')
 

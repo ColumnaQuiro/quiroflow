@@ -19,8 +19,9 @@ export const STAGE_TONE: Record<AppointmentStage, StageTone> = {
   resched: 'warningStrong',
   confirmed: 'muted',
   arrived: 'success',
-  withp: 'info',
-  checkout: 'warningStrong',
+  // Never derived any more (utils/appointmentStage): read as 'arrived'.
+  withp: 'success',
+  checkout: 'success',
   completed: 'muted',
   noshow: 'muted',
   cancelled: 'muted',
@@ -40,8 +41,6 @@ export const FILTER_DOT_CLASS: Record<StageFilter, string> = {
   pending: 'bg-warning-accent',
   resched: 'bg-warning-accent',
   arrived: 'bg-success-accent',
-  withp: 'bg-info-accent',
-  checkout: 'bg-warning-accent',
   unprocessed: 'bg-ink-500',
   owes: 'bg-danger-text',
 }
@@ -60,12 +59,12 @@ export function useStageLabels() {
         return t('Wants to move', 'Quiere cambiar')
       case 'confirmed':
         return t('Confirmed', 'Confirmada')
+      // 'withp' / 'checkout' are no longer derived (utils/appointmentStage);
+      // listed so a stale value still reads as what it now means.
       case 'arrived':
-        return arrivedAt ? t(`Arrived ${arrivedAt}`, `Llegó ${arrivedAt}`) : t('Arrived', 'Llegó')
       case 'withp':
-        return t('In session', 'En consulta')
       case 'checkout':
-        return t('To pay', 'Por cobrar')
+        return arrivedAt ? t(`Arrived ${arrivedAt}`, `Llegó ${arrivedAt}`) : t('Arrived', 'Llegó')
       case 'completed':
         return t('Done', 'Hecha')
       case 'noshow':
@@ -83,11 +82,7 @@ export function useStageLabels() {
       case 'resched':
         return t('want to move', 'quieren cambiar')
       case 'arrived':
-        return t('waiting', 'esperando')
-      case 'withp':
-        return t('in session', 'en consulta')
-      case 'checkout':
-        return t('to pay', 'por cobrar')
+        return t('arrived', 'han llegado')
       case 'unprocessed':
         return t('unprocessed', 'sin procesar')
       case 'owes':
@@ -135,23 +130,17 @@ export function useStageLabels() {
       // that was hovered, so a visit checked in meanwhile reached here as
       // 'arrived' with no checked_in_at, and formatTime(null) took the
       // calendar down (JAVASCRIPT-NUXT-36). Without the time, just the stage.
+      // A visit marked under the old steps ("En consulta", "Pasa a cobro")
+      // without its arrival reads as arrived at the first step it has.
       case 'arrived':
+      case 'withp':
+      case 'checkout': {
+        const inAt = a.checked_in_at ?? a.flow_with_practitioner_at ?? a.flow_checkout_at
         return {
-          title: a.checked_in_at ? t(`Arrived at ${formatTime(a.checked_in_at)}`, `Llegó a las ${formatTime(a.checked_in_at)}`) : stageLabel(stage),
+          title: inAt ? t(`Arrived at ${formatTime(inAt)}`, `Llegó a las ${formatTime(inAt)}`) : stageLabel('arrived'),
           sub: a.confirmation_status === 'confirmed' ? t('had confirmed', 'había confirmado') : null,
         }
-      case 'withp':
-        return {
-          title: a.flow_with_practitioner_at
-            ? t(`In session since ${formatTime(a.flow_with_practitioner_at)}`, `En consulta desde las ${formatTime(a.flow_with_practitioner_at)}`)
-            : stageLabel(stage),
-          sub: null,
-        }
-      case 'checkout':
-        return {
-          title: a.flow_checkout_at ? t(`To pay since ${formatTime(a.flow_checkout_at)}`, `Por cobrar desde las ${formatTime(a.flow_checkout_at)}`) : stageLabel(stage),
-          sub: null,
-        }
+      }
       default:
         return { title: stageLabel(stage), sub: null }
     }

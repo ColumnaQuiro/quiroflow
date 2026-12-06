@@ -427,17 +427,23 @@ function hasFutureAppointment(a: Appointment) {
   if (!ids) return false
   return ids.size > 1 || !ids.has(a.id)
 }
-// The web calendar's "Sin próxima" rule: with the practitioner, at checkout,
-// or done today, and nothing booked after now.
+// The web calendar's "Sin próxima" rule: in the building or done today, and
+// nothing booked after now.
 function needsNext(a: Appointment) {
   return needsNextBookingFlag(stageOf(a), a.starts_at, hasFutureAppointment(a))
+}
+// In at the check-in, or -- marked under the retired "En consulta" / "Pasa a
+// cobro" steps -- at the first of those it has.
+function arrivedAtOf(a: Appointment) {
+  const at = a.checked_in_at ?? a.flow_with_practitioner_at ?? a.flow_checkout_at
+  return at ? clinicTime(at) : null
 }
 function owes(a: Appointment) {
   return seesMoney.value ? (owedByPatient.value.get(a.patient_id) ?? 0) : 0
 }
 function canCheckIn(a: Appointment) {
   const stage = stageOf(a)
-  return !a.checked_in_at && stage !== 'completed' && stage !== 'noshow' && !restricted('calendar_read_only')
+  return !hasArrived(stage) && stage !== 'completed' && stage !== 'noshow' && !restricted('calendar_read_only')
 }
 
 type RowState = 'done' | 'in' | 'noshow' | 'upcoming'
@@ -711,7 +717,7 @@ function initialsOf(a: Appointment) {
               </p>
             </div>
             <div class="flex shrink-0 flex-col items-end gap-1">
-              <AppStagePill :stage="stageOf(a)" :arrived-at="a.checked_in_at ? clinicTime(a.checked_in_at) : null" />
+              <AppStagePill :stage="stageOf(a)" :arrived-at="arrivedAtOf(a)" />
               <PractitionerNoShowRiskPill v-if="riskShown(a) && rowState(a) !== 'done' && rowState(a) !== 'noshow'" :risk="riskShown(a)" />
               <button
                 v-if="canCheckIn(a)"

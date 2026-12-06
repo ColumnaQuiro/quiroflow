@@ -67,6 +67,34 @@ async function addMovement() {
 // Ties each visible <label> to the field under it (for/id), so a screen
 // reader announces the field by its name.
 const fieldId = useId()
+
+// How the clinic closes its cash (accounts.cash_close_*), changed here where
+// it matters rather than in the calendar's settings: whether unprocessed
+// visits block the close, and whether the cash is counted. Shown to whoever
+// could change it before (Settings › Payments: settings_access +
+// billing_config); the database's guard (accounts_guard_settings) refuses the
+// write otherwise. useCashClose reads the same cache, so the dialog follows a
+// switch at once.
+const store = useAccountStore()
+const { can } = usePermission()
+const canCashOptions = computed(() => can('settings_access') && can('billing_config'))
+const clinicSettings = useCalendarClinicSettings(computed(() => store.accountId))
+const optionsOpen = ref(false)
+const optionsSaving = ref(false)
+const optionsError = ref('')
+const cashOptions = computed<{ key: 'requiresProcessed' | 'countCash'; label: string; cy: string }[]>(() => [
+  { key: 'requiresProcessed', label: t('Do not close with visits left unprocessed', 'No dejar cerrar con visitas sin procesar'), cy: 'shift-option-requires-processed' },
+  { key: 'countCash', label: t('Count the cash when closing', 'Cuadrar el efectivo al cerrar'), cy: 'shift-option-count-cash' },
+])
+async function toggleCashOption(key: 'requiresProcessed' | 'countCash') {
+  if (optionsSaving.value) return
+  optionsSaving.value = true
+  optionsError.value = ''
+  const current = clinicSettings.settings.value
+  const err = await clinicSettings.save(key === 'countCash' ? { countCash: !current.countCash } : { requiresProcessed: !current.requiresProcessed })
+  optionsSaving.value = false
+  if (err) optionsError.value = t(`Not saved: ${err}`, `No se ha guardado: ${err}`)
+}
 </script>
 
 <template>
@@ -198,6 +226,38 @@ const fieldId = useId()
         <div class="mt-4 border-t border-line-divider pt-3">
           <label :for="`${fieldId}-closeNote`" class="block text-xs font-normal text-ink-muted">{{ t('End of shift note', 'Nota de fin de turno') }}</label>
           <input :id="`${fieldId}-closeNote`" v-model="closeNote" type="text" :placeholder="t('Optional', 'Opcional')" class="mt-1 w-full rounded-ctl border border-line-control px-2 py-1.5 text-sm bg-surface text-ink-900" />
+          <div v-if="canCashOptions" class="mt-2">
+            <button
+              type="button"
+              class="text-xs text-ink-muted underline decoration-dotted underline-offset-2 hover:text-ink-900"
+              :aria-expanded="optionsOpen"
+              :aria-controls="`${fieldId}-options`"
+              data-cy="shift-options"
+              @click="optionsOpen = !optionsOpen"
+            >
+              {{ t('Options', 'Opciones') }}
+            </button>
+            <div v-if="optionsOpen" :id="`${fieldId}-options`" class="mt-1.5 rounded-ctl bg-surface-subtle px-3 py-1.5 text-xs">
+              <button
+                v-for="o in cashOptions"
+                :key="o.key"
+                type="button"
+                role="switch"
+                :aria-checked="clinicSettings.settings.value[o.key]"
+                :disabled="optionsSaving"
+                class="flex min-h-8 w-full items-center justify-between gap-3 text-left text-ink-700 disabled:opacity-60 touch:min-h-11"
+                :data-cy="o.cy"
+                @click="toggleCashOption(o.key)"
+              >
+                {{ o.label }}
+                <span class="relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors" :class="clinicSettings.settings.value[o.key] ? 'bg-brand' : 'bg-toggle-off'" aria-hidden="true">
+                  <span class="inline-block h-3 w-3 transform rounded-full bg-white transition-transform" :class="clinicSettings.settings.value[o.key] ? 'translate-x-[14px]' : 'translate-x-0.5'" />
+                </span>
+              </button>
+              <p class="pb-1 pt-0.5 text-ink-faint">{{ t('For the whole clinic. Counting covers only the cash taken today, not the change already in the drawer.', 'Para toda la clínica. Cuadrar cuenta solo el efectivo de hoy, no el cambio que ya estaba en el cajón.') }}</p>
+              <p v-if="optionsError" role="alert" class="pb-1 text-danger-text">{{ optionsError }}</p>
+            </div>
+          </div>
           <button
             type="button"
             :disabled="closing || blockedByUnprocessed"

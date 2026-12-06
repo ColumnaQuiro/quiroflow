@@ -1903,7 +1903,9 @@
   "{0} {1} this week not closed": "{0} {1|day=dia|days=dias} desta semana por fechar",
   "{0} bands, from {1} to {2}.": "{0} faixas, de {1} a {2}.",
   "Remove all {0} bands in this series?": "Eliminar as {0} faixas desta série?",
-  "This band repeats: it is one of {0}.": "Esta faixa repete-se: é uma de {0}."
+  "This band repeats: it is one of {0}.": "Esta faixa repete-se: é uma de {0}.",
+  "booked {0}": "marcado {0}",
+  "median {0} · arrival → processed": "mediana {0} · chegada → processada"
  },
  "s": {
   "Your role shows no money.": "A sua função não mostra valores monetários.",
@@ -12538,6 +12540,19 @@
   "Privacy mode: hide names": "Modo privacidade: ocultar nomes",
   "Just the name, with the flags as coloured stripes. Most of the day fits.": "Só o nome, com os avisos como riscas de cor. Cabe quase todo o dia.",
   "Name and flags on top, time and type underneath. The rest in +N.": "Nome e avisos em cima, hora e tipo em baixo. O resto em +N.",
-  "All visits": "Todas as consultas"
+  "All visits": "Todas as consultas",
+  "Arrival → processed": "Chegada → processada",
+  "Arrive on time": "Chegam a horas",
+  "Average time in the clinic": "Tempo médio na clínica",
+  "For the whole clinic. Counting covers only the cash taken today, not the change already in the drawer.": "Para toda a clínica. A contagem cobre só o dinheiro recebido hoje, não o troco que já estava na gaveta.",
+  "How long patients are in the clinic, from arrival to processed, and how punctually they arrive.": "Quanto tempo os pacientes passam na clínica, da chegada até processada, e com que pontualidade chegam.",
+  "Mark arrival": "Marcar a chegada",
+  "Marking arrivals, closing the cash · for everyone": "Marcar a chegada, fecho de caixa · para todos",
+  "No visits with their arrival marked in this period. The report fills in as the front desk marks arrivals on the calendar (Mark arrival, in the calendar settings).": "Não há consultas com a chegada marcada neste período. O relatório preenche-se à medida que a receção marca as chegadas no calendário (Marcar a chegada, nas definições do calendário).",
+  "Time in the clinic and punctuality": "Tempo na clínica e pontualidade",
+  "Waiting, running late and in session come from visits marked with the former steps \"In session\" and \"To checkout\".": "Espera, atraso e em consulta vêm das consultas marcadas com os antigos passos «Em consulta» e «Para pagamento».",
+  "arrived": "chegaram",
+  "in the clinic": "na clínica",
+  "no more than 5 min after the booked time": "no máximo 5 min depois da hora marcada"
  }
 }

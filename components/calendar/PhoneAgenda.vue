@@ -90,7 +90,7 @@ const heightFor = (i: AgendaItem) => {
       </div>
       <div class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[12.5px] text-ink-700" data-cy="agenda-counts">
         <span v-if="counts.unconfirmed" class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-warning-accent" /><strong>{{ counts.unconfirmed }}</strong> {{ t('unconfirmed', 'sin confirmar') }}</span>
-        <span v-if="counts.waiting" class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-success-accent" /><strong>{{ counts.waiting }}</strong> {{ t('waiting', 'esperando') }}</span>
+        <span v-if="counts.waiting" class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-success-accent" /><strong>{{ counts.waiting }}</strong> {{ t('arrived', 'han llegado') }}</span>
         <span v-if="counts.owe" class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-danger-text" /><strong>{{ counts.owe }}</strong> {{ t('owe', 'deben') }}</span>
       </div>
     </div>

@@ -435,10 +435,10 @@ function pickStripDay(date: string) {
   else day.value = date
 }
 
-// The day's counters, as the web calendar's footer: who is in the clinic, who
-// is to pay, what is still unprocessed, who has not confirmed. Each is a
-// filter: the rest of the day dims, and "Sin procesar" also lists them.
-type CounterKey = 'inClinic' | 'checkout' | 'unprocessed' | 'unconfirmed'
+// The day's counters, as the web calendar's footer: who is in the clinic,
+// what is still unprocessed, who has not confirmed. Each is a filter: the
+// rest of the day dims, and "Sin procesar" also lists them.
+type CounterKey = 'inClinic' | 'unprocessed' | 'unconfirmed'
 const counterFilter = ref<CounterKey | null>(null)
 const dayVisits = computed(() => appointments.value.filter((a) => !a.class_session_id && inWho(a) && spanDates.value.includes(dateOfIso(a.starts_at))))
 const unprocessedOf = (a: Appointment) => {
@@ -449,15 +449,13 @@ const unprocessedOf = (a: Appointment) => {
 function matchesCounter(k: CounterKey, a: Appointment): boolean {
   const s = stageOf(a)
   if (k === 'inClinic') return s === 'arrived' || s === 'withp' || s === 'checkout'
-  if (k === 'checkout') return s === 'checkout'
   if (k === 'unprocessed') return unprocessedOf(a)
   return isUnconfirmedStage(s)
 }
 // Which of the web's day counts each one is (StageFilter).
-const COUNTER_FILTER: Record<CounterKey, StageFilter> = { inClinic: 'arrived', checkout: 'checkout', unprocessed: 'unprocessed', unconfirmed: 'pending' }
+const COUNTER_FILTER: Record<CounterKey, StageFilter> = { inClinic: 'arrived', unprocessed: 'unprocessed', unconfirmed: 'pending' }
 const counterLabels = computed<{ key: CounterKey; label: string }[]>(() => [
   { key: 'inClinic', label: t('In the clinic', 'En clínica') },
-  { key: 'checkout', label: t('To pay', 'Por cobrar') },
   { key: 'unprocessed', label: t('Unprocessed', 'Sin procesar') },
   { key: 'unconfirmed', label: t('Not confirmed', 'Sin confirmar') },
 ])

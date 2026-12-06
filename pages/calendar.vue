@@ -386,7 +386,7 @@ const listVisits = computed(() =>
 // A row's button, routed to what the panel would do: the same writes, the
 // same automations. An update RLS refuses matches no rows and answers
 // success, hence the read-back.
-type ListWrite = { confirmation_status: 'confirmed' } | { checked_in_at: string } | { flow_with_practitioner_at: string } | { flow_checkout_at: string }
+type ListWrite = { confirmation_status: 'confirmed' } | { checked_in_at: string }
 async function listWrite(id: string, values: ListWrite) {
   const { data, error } = await supabase.from('appointments').update(values).eq('id', id).select('id')
   if (error || !data?.length) {
@@ -406,14 +406,6 @@ async function onListAction(action: ListAction, id: string) {
       return
     case 'checkin':
       if (await listWrite(id, { checked_in_at: at })) fire('appointment.checked_in', { patientId: appt.patient_id, appointmentId: id })
-      return
-    case 'withp':
-      await listWrite(id, { flow_with_practitioner_at: at })
-      return
-    case 'checkout':
-      // Not advanceFromFlow: with the clinic's steps skipped, "a cobro" can
-      // come straight from "llegó".
-      await listWrite(id, { flow_checkout_at: at })
       return
     case 'charge':
     case 'process':
@@ -1259,8 +1251,8 @@ async function loadToday(withTakings = true) {
   todayRows.value = live
   todayLoaded.value = true
 
-  // What each patient waiting to pay owes, for the tracker's "debe X €".
-  const paying = new Set(live.filter((a) => stageOf(a) === 'checkout').map((a) => a.patient_id))
+  // What each patient in the building owes, for the tracker's "debe X €".
+  const paying = new Set(live.filter((a) => stageOf(a) === 'arrived').map((a) => a.patient_id))
   const owed: Record<string, number> = {}
   for (const b of balances) if (b.patient_id && paying.has(b.patient_id)) owed[b.patient_id] = Math.max(0, b.outstanding_cents ?? 0)
   todayOwedByPatient.value = owed
@@ -1289,24 +1281,17 @@ const glanceRows = computed(() => [
 const flowRows = computed<FlowRow[]>(() =>
   todayRows.value
     .map((a) => ({ a, stage: stageOf(a) }))
-    .filter(({ stage }) => stage === 'arrived' || stage === 'withp' || stage === 'checkout')
+    .filter(({ stage }) => stage === 'arrived')
     .map(({ a, stage }) => {
       const name = `${a.patients?.first_name ?? ''} ${a.patients?.last_name ?? ''}`.trim()
-      let sub = ''
-      if (stage === 'arrived') {
-        const arrived = formatTime(a.checked_in_at!)
-        const booked = formatTime(a.starts_at)
-        sub = t(`arrived ${arrived} · booked ${booked}`, `llegó ${arrived} · cita ${booked}`)
-      } else if (stage === 'withp') {
-        const since = formatTime(a.flow_with_practitioner_at!)
-        const who = firstName(a.team_members?.full_name)
-        sub = `${t(`since ${since}`, `desde ${since}`)}${who ? ` · ${who}` : ''}`
-      } else {
-        const owed = todayOwedByPatient.value[a.patient_id] ?? 0
-        const since = formatTime(a.flow_checkout_at!)
-        sub = owed > 0 ? t(`owes ${formatEur(owed)}`, `debe ${formatEur(owed)}`) : t(`since ${since}`, `desde ${since}`)
-      }
-      return { id: a.id, name, stage, sub }
+      // In at the check-in, or -- marked under the retired steps -- at the
+      // first of those it has.
+      const inAt = a.checked_in_at ?? a.flow_with_practitioner_at ?? a.flow_checkout_at
+      const booked = formatTime(a.starts_at)
+      const owed = todayOwedByPatient.value[a.patient_id] ?? 0
+      const parts = [inAt ? t(`arrived ${formatTime(inAt)} · booked ${booked}`, `llegó ${formatTime(inAt)} · cita ${booked}`) : t(`booked ${booked}`, `cita ${booked}`)]
+      if (owed > 0) parts.push(t(`owes ${formatEur(owed)}`, `debe ${formatEur(owed)}`))
+      return { id: a.id, name, stage, sub: parts.join(' · ') }
     }),
 )
 
@@ -1317,42 +1302,14 @@ function openFromFlow(id: string, tab: 'summary' | 'billing' = 'summary') {
   const appt = findVisit(id)
   if (appt) openEditModal(appt, tab)
 }
-// The tracker's one step forward, the same writes the appointment panel's
-// primary button makes. From "Por cobrar" the next thing is taking the
-// money, so that opens the panel on Cobro instead of writing anything.
-const flowBusy = ref(false)
-async function advanceFromFlow(id: string) {
+// The tracker's one step forward. Once the patient is in, the arrival is
+// the only step there is, so the next thing is taking the money: the same
+// checkout the list's "Cobrar" opens, never a write of its own.
+function advanceFromFlow(id: string) {
   const appt = findVisit(id)
-  if (!appt || flowBusy.value) return
-  const stage = stageOf(appt)
-  if (stage === 'checkout') {
-    openEditModal(appt, 'billing')
-    return
-  }
-  const at = new Date().toISOString()
-  const values = stage === 'arrived' ? { flow_with_practitioner_at: at } : stage === 'withp' ? { flow_checkout_at: at } : null
-  if (!values) return
-  // Moved on screen at once, the way a drag is, rather than after the write
-  // and a reload: the row changes column under the finger that tapped it.
-  // The grid and today's panels each hold their own copy of the row, so both
-  // are stepped, and both put back if the write is refused -- an update RLS
-  // refuses matches no rows and answers success, hence the read-back.
-  const copies = [appointments.value.find((a) => a.id === id), todayRows.value.find((a) => a.id === id)].filter((a): a is AppointmentRow => !!a)
-  const before = copies.map((a) => ({ a, withPractitioner: a.flow_with_practitioner_at, checkout: a.flow_checkout_at }))
-  for (const a of copies) Object.assign(a, values)
-  flowBusy.value = true
-  const { data, error } = await supabase.from('appointments').update(values).eq('id', id).select('id')
-  flowBusy.value = false
-  if (error || !data?.length) {
-    for (const b of before) {
-      b.a.flow_with_practitioner_at = b.withPractitioner
-      b.a.flow_checkout_at = b.checkout
-    }
-    console.error('calendar: flow step failed', error ?? 'no row updated')
-    return
-  }
-  // A step in the flow takes no money: today's takings stay as they are.
-  await reloadAfterChange({ money: false })
+  if (!appt || readOnly.value) return
+  if (can('billing_access')) openCheckout(appt)
+  else openEditModal(appt, 'billing')
 }
 function applyLiveBalances(rows: RangeDetails['balances']) {
   const map: Record<string, number> = {}

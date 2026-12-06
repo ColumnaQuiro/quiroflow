@@ -2615,6 +2615,7 @@ export type Database = {
           appointment_type_id: string | null
           checked_in_at: string | null
           clinic_id: string
+          completed_at: string | null
           confirmation_sent_at: string | null
           confirmation_answered_at: string | null
           confirmation_status: string | null
@@ -2647,6 +2648,7 @@ export type Database = {
           appointment_type_id?: string | null
           checked_in_at?: string | null
           clinic_id: string
+          completed_at?: string | null
           confirmation_sent_at?: string | null
           confirmation_answered_at?: string | null
           confirmation_status?: string | null
@@ -2679,6 +2681,7 @@ export type Database = {
           appointment_type_id?: string | null
           checked_in_at?: string | null
           clinic_id?: string
+          completed_at?: string | null
           confirmation_sent_at?: string | null
           confirmation_answered_at?: string | null
           confirmation_status?: string | null

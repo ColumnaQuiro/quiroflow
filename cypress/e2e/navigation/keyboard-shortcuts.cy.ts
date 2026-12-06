@@ -68,7 +68,7 @@ describe('Keyboard shortcuts', () => {
       press('c')
       cy.get('[data-cy=create-sheet]').should('not.exist')
       press('a')
-      cy.get('[data-cy=advance-stage]').should('have.attr', 'data-next', 'withp')
+      cy.get('[data-cy=advance-stage]').should('have.attr', 'data-next', 'charge')
       press('p')
       cy.get('[data-cy=appt-tab-billing]').should('have.attr', 'aria-selected', 'true')
     })

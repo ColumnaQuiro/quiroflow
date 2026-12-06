@@ -15,7 +15,7 @@
 // Pure, with no imports beyond other pure utils, so the rules are pinned in
 // tests/unit/calendar-list.test.ts without a browser.
 
-import { nextStepWithin, trackIndex, type AppointmentStage } from './appointmentStage'
+import { nextStepWithin, STAGE_TRACK, trackIndex, type AppointmentStage } from './appointmentStage'
 import type { VisitBono, VisitPayment } from './visitPayment'
 import { isReceipt } from './paymentReceipts'
 import { formatEur } from './billing'
@@ -49,12 +49,12 @@ export interface ListVisit {
 
 /**
  * The buttons the list offers. The page routes each to what it already does:
- * confirm/checkin/withp/checkout are flow writes, charge/process open the
+ * confirm/checkin are flow writes, charge/process open the
  * checkout, receipt/collect open the panel on Cobro, reschedule starts
  * reschedule mode, book opens a new booking, remind re-sends the
  * confirmation.
  */
-export type ListAction = 'confirm' | 'checkin' | 'withp' | 'checkout' | 'charge' | 'process' | 'receipt' | 'reschedule' | 'collect' | 'book' | 'remind'
+export type ListAction = 'confirm' | 'checkin' | 'charge' | 'process' | 'receipt' | 'reschedule' | 'collect' | 'book' | 'remind'
 
 /** The button's words. Charging offers the next booking too when there is none. */
 export function listActionLabel(action: ListAction, t: T, hasNext = true): string {
@@ -63,10 +63,6 @@ export function listActionLabel(action: ListAction, t: T, hasNext = true): strin
       return t('Confirm', 'Confirmar')
     case 'checkin':
       return t('Arrived', 'Llegó')
-    case 'withp':
-      return t('Into session', 'Pasa a consulta')
-    case 'checkout':
-      return t('To checkout', 'A cobro')
     case 'charge':
       return hasNext ? t('Charge', 'Cobrar') : t('Charge and book', 'Cobrar y reservar')
     case 'process':
@@ -112,8 +108,8 @@ export function listSortVisits<V extends Pick<ListVisit, 'startsAt' | 'roomName'
  * The one next step for a visit on the day list. A visit that has ended and
  * is not processed is "Procesar" whatever stage it stopped at -- except a
  * patient still in the building today, who is moving through the flow and is
- * offered the flow's own next step. Steps the clinic does not mark
- * (accounts.calendar_flow_steps) are skipped, as the panel skips them.
+ * offered the flow's own next step. The arrival is skipped where the clinic
+ * does not mark it (accounts.calendar_flow_steps), as the panel skips it.
  */
 export function listDayAction(v: ListVisit, now: Date = new Date(), flowSteps?: readonly string[] | null): ListAction | null {
   if (v.stage === 'cancelled') return null
@@ -125,10 +121,6 @@ export function listDayAction(v: ListVisit, now: Date = new Date(), flowSteps?: 
   switch (nextStepWithin(v.stage, flowSteps)) {
     case 'checkin':
       return 'checkin'
-    case 'withp':
-      return 'withp'
-    case 'checkout':
-      return 'checkout'
     case 'charge':
       return 'charge'
     default:
@@ -173,19 +165,19 @@ export function listDayMatches(filter: ListDayFilter, v: ListVisit, now: Date = 
 export type ListTone = 'brand' | 'success' | 'info' | 'warning' | 'danger' | 'muted' | 'ink'
 
 /**
- * The five dots of the "Progreso" column: Confirmada, Llegó, En consulta, Por
- * cobrar, Hecha (STAGE_TRACK). A visit closed with nothing charged has not
- * taken the last step -- processing is what takes it -- so it stops one short.
+ * The three dots of the "Progreso" column: Confirmada, Llegó, Hecha
+ * (STAGE_TRACK). A visit closed with nothing charged has not taken the last
+ * step -- processing is what takes it -- so it stops one short.
  */
 export function listProgress(v: ListVisit): { filled: number; tone: ListTone } {
   if (v.stage === 'noshow' || v.stage === 'cancelled') return { filled: 0, tone: 'muted' }
   let filled = Math.max(0, trackIndex(v.stage) + 1)
   if (v.unprocessed) {
-    if (v.stage === 'completed') filled = 4
+    if (v.stage === 'completed') filled = STAGE_TRACK.length - 1
     return { filled, tone: 'warning' }
   }
   const tone: ListTone =
-    v.stage === 'completed' ? 'muted' : v.stage === 'confirmed' ? 'brand' : v.stage === 'arrived' ? 'success' : v.stage === 'withp' ? 'info' : v.stage === 'checkout' ? 'warning' : 'muted'
+    v.stage === 'completed' ? 'muted' : v.stage === 'confirmed' ? 'brand' : IN_CLINIC.includes(v.stage) ? 'success' : 'muted'
   return { filled, tone }
 }
 
@@ -222,8 +214,8 @@ export function listMoney(v: ListVisit, t: T, methodLabel: (key: string) => stri
 // --- The week: what is still pending ---
 
 /** What a visit of the week still needs, most pressing first. */
-export type ListWeekNeed = 'unprocessed' | 'checkout' | 'owes' | 'next' | 'unconfirmed'
-export const LIST_WEEK_NEEDS: readonly ListWeekNeed[] = ['unprocessed', 'checkout', 'owes', 'next', 'unconfirmed']
+export type ListWeekNeed = 'unprocessed' | 'owes' | 'next' | 'unconfirmed'
+export const LIST_WEEK_NEEDS: readonly ListWeekNeed[] = ['unprocessed', 'owes', 'next', 'unconfirmed']
 export type ListWeekFilter = 'all' | 'pending' | ListWeekNeed
 
 /**
@@ -246,7 +238,6 @@ export function listWeekNeeds(visits: readonly ListVisit[], now: Date = new Date
   for (const v of live) {
     const needs: ListWeekNeed[] = []
     if (v.unprocessed) needs.push('unprocessed')
-    else if (v.stage === 'checkout') needs.push('checkout')
     if (owesHolder.get(v.patientId)?.id === v.id) needs.push('owes')
     if (!v.hasNext && (v.stage === 'completed' || IN_CLINIC.includes(v.stage))) needs.push('next')
     if ((v.stage === 'pending' || v.stage === 'online') && new Date(v.startsAt) > now) needs.push('unconfirmed')
@@ -256,7 +247,7 @@ export function listWeekNeeds(visits: readonly ListVisit[], now: Date = new Date
 }
 
 export function listWeekCounts(visits: readonly ListVisit[], needs: Map<string, ListWeekNeed[]>): Record<ListWeekFilter, number> {
-  const counts: Record<ListWeekFilter, number> = { all: 0, pending: 0, unprocessed: 0, checkout: 0, owes: 0, next: 0, unconfirmed: 0 }
+  const counts: Record<ListWeekFilter, number> = { all: 0, pending: 0, unprocessed: 0, owes: 0, next: 0, unconfirmed: 0 }
   for (const v of visits) {
     if (v.stage === 'cancelled') continue
     counts.all++
@@ -280,8 +271,6 @@ export function listWeekAction(need: ListWeekNeed): ListAction {
   switch (need) {
     case 'unprocessed':
       return 'process'
-    case 'checkout':
-      return 'charge'
     case 'owes':
       return 'collect'
     case 'next':

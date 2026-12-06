@@ -2823,6 +2823,8 @@ async function createAppointment(opts: {
   checkedInAt?: string | null
   flowWithPractitionerAt?: string | null
   flowCheckoutAt?: string | null
+  /** When it was processed (appointments.completed_at), as the database stamps it on closing. */
+  completedAt?: string | null
   appointmentTypeId?: string | null
   roomId?: string | null
   confirmationSentAt?: string | null
@@ -2847,7 +2849,7 @@ async function createAppointment(opts: {
         starts_at: startsAt.toISOString(),
         ends_at: endsAt.toISOString(),
         status: opts.status ?? 'booked',
-        ...(opts.checkedIn ? { checked_in_at: startsAt.toISOString(), flow_with_practitioner_at: startsAt.toISOString() } : {}),
+        ...(opts.checkedIn ? { checked_in_at: startsAt.toISOString() } : {}),
         ...(opts.confirmationStatus !== undefined ? { confirmation_status: opts.confirmationStatus } : {}),
         ...(opts.source ? { source: opts.source } : {}),
         ...(opts.rescheduled ? { rescheduled: true } : {}),
@@ -2855,6 +2857,7 @@ async function createAppointment(opts: {
         ...(opts.checkedInAt !== undefined ? { checked_in_at: opts.checkedInAt } : {}),
         ...(opts.flowWithPractitionerAt !== undefined ? { flow_with_practitioner_at: opts.flowWithPractitionerAt } : {}),
         ...(opts.flowCheckoutAt !== undefined ? { flow_checkout_at: opts.flowCheckoutAt } : {}),
+        ...(opts.completedAt !== undefined ? { completed_at: opts.completedAt } : {}),
         ...(opts.appointmentTypeId !== undefined ? { appointment_type_id: opts.appointmentTypeId } : {}),
         ...(opts.roomId !== undefined ? { room_id: opts.roomId } : {}),
         ...(opts.confirmationSentAt !== undefined ? { confirmation_sent_at: opts.confirmationSentAt } : {}),

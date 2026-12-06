@@ -14,16 +14,14 @@ import { appointmentStage, pendingFormsFlag, pendingFormsLabel } from '~/utils/a
 //
 // Redesign note: the old standalone "Flow Tracker" toggle + 3-column kanban
 // (CalendarFlowTracker, since removed from pages/calendar.vue too) is superseded here
-// by the always-on 5-stage summary strip at the top of the worklist panel,
-// per the design handoff. It's driven by the same real fields the kanban
-// used (checked_in_at, flow_with_practitioner_at, visit_notes existence,
-// status) plus one new mapping: "In room" is set the moment a checked-in
-// patient is opened for charting (there's no separate "in room" timestamp
-// in the schema), and "Invoiced" is approximated by status === 'completed'
-// (that's the same transition AppointmentBillingTab performs on payment).
-// flow_checkout_at ("awaiting checkout") has no slot in the 5-stage model
-// and isn't driven from this screen anymore -- it's still fully live via
-// the calendar page's kanban.
+// by the always-on stage summary strip at the top of the worklist panel,
+// per the design handoff: Booked, Arrived, Charted, Invoiced. It's driven by
+// real fields (checked_in_at, visit_notes existence, status); "Invoiced" is
+// approximated by status === 'completed' (that's the same transition
+// AppointmentBillingTab performs on payment). An "In room" stage used to be
+// stamped (flow_with_practitioner_at) the moment a checked-in patient was
+// opened for charting; since 6 Dec 2026 the arrival is a visit's only step,
+// as in PracticeHub, and nothing here writes the retired steps any more.
 interface Room { id: string; name: string }
 interface AppointmentType { id: string; name: string; duration_minutes: number; color: string; default_price_cents: number; sort_order: number | null; archived_at: string | null }
 interface TeamMember { id: string; full_name: string; color: string }
@@ -77,7 +75,8 @@ const loading = ref(true)
 const { load: loadPanel } = useAppointmentPanelLoader()
 const panelInputs = ref<AppointmentPanelInputs | null>(null)
 // The window's Salida proposes the next visit on the practitioner's own open
-// days and steps (accounts.calendar_flow_steps), as the calendar does.
+// days and the clinic's arrival step (accounts.calendar_flow_steps), as the
+// calendar does.
 const clinicCal = useCalendarClinicSettings(computed(() => store.accountId))
 // Read on the client (localStorage): the e2e suite's pin for the side panel.
 const sidePanelPinned = ref(false)
@@ -271,7 +270,9 @@ function visitLineOf(a: AppointmentRow) {
 const nextUp = computed(() => {
   if (viewMode.value !== 'day') return null
   const open = appointments.value.filter((a) => a.status === 'booked' && !chartedAppointmentIds.value.has(a.id))
-  const waiting = open.find((a) => a.checked_in_at && !a.flow_with_practitioner_at)
+  // Opened for charting is with the practitioner, not waiting; so is one
+  // marked "En consulta" before that step was retired.
+  const waiting = open.find((a) => a.checked_in_at && !a.flow_with_practitioner_at && a.id !== selectedAppointment.value?.id)
   if (waiting) return waiting
   const soon = Date.now() - 30 * 60_000
   return open.find((a) => Date.parse(a.starts_at) >= soon) ?? open[0] ?? null
@@ -285,20 +286,12 @@ function openFromWeek(a: AppointmentRow) {
   selectAppointment(a)
 }
 
-async function selectAppointment(appointment: AppointmentRow) {
+function selectAppointment(appointment: AppointmentRow) {
   selectedAppointment.value = appointment
   listOpen.value = false
   // The chart beside the list is the patient's record, as much as their own
   // page is.
   if (appointment.patient_id) logAccess('record_opened', appointment.patient_id)
-  // Opening the chart is, in practice, the moment the practitioner is now
-  // "in room" with the patient -- there's no separate UI for that transition
-  // on this screen, so it's inferred here rather than left permanently unset.
-  if (appointment.checked_in_at && !appointment.flow_with_practitioner_at && appointment.status === 'booked') {
-    const now = new Date().toISOString()
-    appointment.flow_with_practitioner_at = now
-    await supabase.from('appointments').update({ flow_with_practitioner_at: now }).eq('id', appointment.id)
-  }
 }
 // Signed and completed: the visit closes and the day's list comes back,
 // with this one now ticked off and who is next beside it -- the way
@@ -380,15 +373,13 @@ function statusLabel(status: string) {
 const STAGE_NAME_DEFS: [string, string][] = [
   ['Booked', 'Reservada'],
   ['Arrived', 'Llegada'],
-  ['In room', 'En consulta'],
   ['Charted', 'Registrada'],
   ['Invoiced', 'Facturada'],
 ]
 function stageIndex(a: AppointmentRow) {
-  if (a.status === 'completed') return 4
-  if (chartedAppointmentIds.value.has(a.id)) return 3
-  if (a.flow_with_practitioner_at) return 2
-  if (a.checked_in_at) return 1
+  if (a.status === 'completed') return 3
+  if (chartedAppointmentIds.value.has(a.id)) return 2
+  if (a.checked_in_at || a.flow_with_practitioner_at || a.flow_checkout_at) return 1
   return 0
 }
 function stageName(a: AppointmentRow) {
@@ -404,7 +395,6 @@ function formsPending(a: AppointmentRow) {
 const FLOW_STAGE_DEFS = [
   { key: 'booked', en: 'Booked', es: 'Reservada' },
   { key: 'arrived', en: 'Arrived', es: 'Llegada' },
-  { key: 'in_room', en: 'In room', es: 'En consulta' },
   { key: 'charted', en: 'Charted', es: 'Registrada' },
   { key: 'invoiced', en: 'Invoiced', es: 'Facturada' },
 ] as const
@@ -413,8 +403,7 @@ const flowStages = computed(() => {
   const total = appointments.value.length
   const counts: Record<string, number> = {
     booked: total,
-    arrived: appointments.value.filter((a) => !!a.checked_in_at).length,
-    in_room: appointments.value.filter((a) => !!a.flow_with_practitioner_at).length,
+    arrived: appointments.value.filter((a) => !!(a.checked_in_at || a.flow_with_practitioner_at || a.flow_checkout_at)).length,
     charted: appointments.value.filter((a) => chartedAppointmentIds.value.has(a.id)).length,
     invoiced: appointments.value.filter((a) => a.status === 'completed').length,
   }
@@ -568,7 +557,7 @@ onMounted(() => warmChunks(() => [
 
         <template v-else>
           <!-- Where the day stands: the five stages, counted. -->
-          <div class="grid grid-cols-5 gap-1 border-b border-line px-3 py-2.5">
+          <div class="grid grid-cols-4 gap-1 border-b border-line px-3 py-2.5">
             <div v-for="stage in flowStages" :key="stage.key" class="flex min-w-0 flex-col gap-1">
               <div class="h-1 w-full rounded-full" :class="stage.barClass" />
               <span class="truncate text-[11px] text-ink-muted2">{{ stage.label }}</span>
@@ -614,7 +603,7 @@ onMounted(() => warmChunks(() => [
                       >{{ patientName(a) }}</span
                     >
                     <UiPill v-if="nextUp?.id === a.id && selectedAppointment?.id !== a.id" tone="brand" class="shrink-0 whitespace-nowrap">{{ t('Next', 'Siguiente') }}</UiPill>
-                    <UiPill v-else :tone="statusTone(a.status)" dot class="shrink-0 whitespace-nowrap">{{ stageIndex(a) >= 3 && a.status === 'booked' ? stageName(a) : statusLabel(a.status) }}</UiPill>
+                    <UiPill v-else :tone="statusTone(a.status)" dot class="shrink-0 whitespace-nowrap">{{ stageIndex(a) >= 2 && a.status === 'booked' ? stageName(a) : statusLabel(a.status) }}</UiPill>
                   </span>
                   <span class="mt-1 flex flex-wrap items-center gap-1.5 text-[11.5px] text-ink-muted2">
                     <span class="inline-flex min-w-0 items-center gap-1.5">

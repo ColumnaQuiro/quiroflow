@@ -20,9 +20,14 @@ export type AppointmentStage =
   | 'online' // booked by the patient online, not yet confirmed
   | 'resched' // the patient asked to move it
   | 'confirmed'
-  | 'arrived' // checked in, waiting
-  | 'withp' // with the practitioner
-  | 'checkout' // out of the room, still to pay
+  | 'arrived' // in the building: checked in, in session or at the desk
+  // 'withp' (with the practitioner) and 'checkout' (out of the room, still to
+  // pay) were steps until 6 Dec 2026, when the visit went down to one optional
+  // step, the arrival, as in PracticeHub. appointmentStage() never returns
+  // them any more -- a visit carrying their timestamps reads as 'arrived' --
+  // and they stay in the type only so code that still names them compiles.
+  | 'withp'
+  | 'checkout'
   | 'completed'
   | 'noshow'
   | 'cancelled' // not one of the grid's stages: a cancelled visit leaves the grid
@@ -80,11 +85,11 @@ export function appointmentStage(a: StageInput, reminders?: ReminderSettings | n
 
   // Once the patient is in the building, what they said about coming no
   // longer matters: someone who asked to reschedule and then turned up anyway
-  // is waiting, not "wants to change". Latest step first, so a skipped step
-  // (checkout stamped without a with-practitioner) still lands on the latest.
-  if (a.flow_checkout_at) return 'checkout'
-  if (a.flow_with_practitioner_at) return 'withp'
-  if (a.checked_in_at) return 'arrived'
+  // has arrived, not "wants to change". The arrival is the one step a visit
+  // has; a visit stamped under the retired "En consulta" / "Pasa a cobro"
+  // steps (flow_with_practitioner_at, flow_checkout_at) was in the building
+  // too, so it reads as arrived, with or without its check-in.
+  if (a.checked_in_at || a.flow_with_practitioner_at || a.flow_checkout_at) return 'arrived'
 
   if (a.confirmation_status === 'reschedule_requested') return 'resched'
   if (a.confirmation_status === 'confirmed') return 'confirmed'
@@ -123,13 +128,13 @@ export function hasArrived(stage: AppointmentStage): boolean {
 
 /**
  * Whether to flag "Sin próxima" on a block. Only at the moment someone can do
- * something about it -- while the patient is in the room or at the desk, or
- * later the same day -- because a visit next week with nothing after it is
- * not yet anyone's problem, and a flag on every such block is noise.
+ * something about it -- while the patient is in the building, or later the
+ * same day -- because a visit next week with nothing after it is not yet
+ * anyone's problem, and a flag on every such block is noise.
  */
 export function needsNextBookingFlag(stage: AppointmentStage, startsAt: string | Date, hasFutureAppointment: boolean, now: Date = new Date()): boolean {
   if (hasFutureAppointment) return false
-  if (stage === 'withp' || stage === 'checkout') return true
+  if (stage === 'arrived' || stage === 'withp' || stage === 'checkout') return true
   if (stage !== 'completed') return false
   const d = typeof startsAt === 'string' ? new Date(startsAt) : startsAt
   return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate()
@@ -159,21 +164,23 @@ export function pendingFormsLabel(n: number, t: (en: string, es: string) => stri
 }
 
 /** The flow, in order, as the panel's stage track draws it. */
-export const STAGE_TRACK = ['confirmed', 'arrived', 'withp', 'checkout', 'completed'] as const
+export const STAGE_TRACK = ['confirmed', 'arrived', 'completed'] as const
 export type TrackStep = (typeof STAGE_TRACK)[number]
 
 /** How far along the track a stage is; -1 before the patient has confirmed. */
 export function trackIndex(stage: AppointmentStage): number {
+  // The retired steps sit where they always did: in the building.
+  if (stage === 'withp' || stage === 'checkout') stage = 'arrived'
   return (STAGE_TRACK as readonly string[]).indexOf(stage)
 }
 
 /**
  * The one step forward from here, as the panel's primary button offers it.
  * null when there is nothing left to advance (done, cancelled, no-show).
- * `cobrar` is not a flow step of its own: from checkout, the next thing to
- * do is take the money, and taking it is what completes the visit.
+ * `cobrar` is not a flow step of its own: once the patient is in, the next
+ * thing to do is take the money, and taking it is what completes the visit.
  */
-export type NextStep = 'checkin' | 'withp' | 'checkout' | 'charge'
+export type NextStep = 'checkin' | 'charge'
 export function nextStep(stage: AppointmentStage): NextStep | null {
   switch (stage) {
     case 'pending':
@@ -182,9 +189,7 @@ export function nextStep(stage: AppointmentStage): NextStep | null {
     case 'confirmed':
       return 'checkin'
     case 'arrived':
-      return 'withp'
     case 'withp':
-      return 'checkout'
     case 'checkout':
       return 'charge'
     default:
@@ -193,17 +198,14 @@ export function nextStep(stage: AppointmentStage): NextStep | null {
 }
 
 /**
- * nextStep, skipping the steps this clinic does not mark
- * (accounts.calendar_flow_steps: 'arrived', 'withp', 'checkout'). A clinic
- * that only marks arrival goes from "Llegó" straight to charging; one that
- * marks nothing is offered the charge from the start -- charging is what says
- * the patient came (utils/completeVisit). Omitting `steps` keeps every one.
+ * nextStep, skipping the arrival when this clinic does not mark it
+ * (accounts.calendar_flow_steps without 'arrived'): such a clinic is offered
+ * the charge from the start -- charging is what says the patient came
+ * (utils/completeVisit). Omitting `steps` keeps the arrival.
  */
 export function nextStepWithin(stage: AppointmentStage, steps?: readonly string[] | null): NextStep | null {
-  let n = nextStep(stage)
-  if (!steps) return n
-  const stepOf: Record<'checkin' | 'withp' | 'checkout', string> = { checkin: 'arrived', withp: 'withp', checkout: 'checkout' }
-  while (n && n !== 'charge' && !steps.includes(stepOf[n])) n = n === 'checkin' ? 'withp' : n === 'withp' ? 'checkout' : 'charge'
+  const n = nextStep(stage)
+  if (n === 'checkin' && steps && !steps.includes('arrived')) return 'charge'
   return n
 }
 
@@ -214,9 +216,7 @@ export function nextStepWithin(stage: AppointmentStage, steps?: readonly string[
  * over yet, and nobody has marked it: the desk opens the visit as the patient
  * walks in. Everything else -- a clinic that does not check in, a patient
  * already in, a visit that has ended or is on another day -- leads with the
- * charge, which needs no step before it (utils/completeVisit). The middle
- * steps ("En consulta", "Pasa a cobro") never lead: they are the
- * practitioner's, and a patient standing at the desk is there to pay.
+ * charge, which needs no step before it (utils/completeVisit).
  */
 export function salidaLeadsWith(
   stage: AppointmentStage,
@@ -233,8 +233,8 @@ export function salidaLeadsWith(
 }
 
 /** The counts row's toggles. `owes` is money, not a stage, but filters the same way. */
-export type StageFilter = 'pending' | 'resched' | 'arrived' | 'withp' | 'checkout' | 'unprocessed' | 'owes'
-export const STAGE_FILTERS: StageFilter[] = ['pending', 'resched', 'arrived', 'withp', 'checkout', 'unprocessed', 'owes']
+export type StageFilter = 'pending' | 'resched' | 'arrived' | 'unprocessed' | 'owes'
+export const STAGE_FILTERS: StageFilter[] = ['pending', 'resched', 'arrived', 'unprocessed', 'owes']
 
 /**
  * Processed, the way PracticeHub says it: the visit is closed AND its charge
@@ -251,8 +251,8 @@ export function isProcessedVisit(stage: AppointmentStage, charged: boolean | nul
 }
 
 /**
- * Its time is over and it is not processed: never closed (booked, arrived,
- * in session, waiting to pay), or closed with nothing charged for it. The
+ * Its time is over and it is not processed: never closed (booked or
+ * arrived), or closed with nothing charged for it. The
  * second is what the cash shift used to be the only place to find
  * ("completed with no charge recorded"). No-shows and cancellations need no
  * processing; a visit still running is not late yet.
@@ -274,6 +274,8 @@ export function matchesFilter(filter: StageFilter, stage: AppointmentStage, owes
       return owesCents > 0
     case 'unprocessed':
       return unprocessed
+    case 'arrived':
+      return stage === 'arrived' || stage === 'withp' || stage === 'checkout'
     default:
       return stage === filter
   }

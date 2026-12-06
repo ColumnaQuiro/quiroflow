@@ -3,9 +3,13 @@ import type { Ref } from 'vue'
 // The clinic-wide half of the calendar's settings (the gear's "De la clínica"),
 // shared by the web calendar, its cash close and the staff app:
 //
-// - flowSteps: which in-clinic steps this clinic marks. Taking the money is
-//   always there and is not a step; charging a visit is what says the patient
-//   came (utils/completeVisit stamps the arrival nobody marked).
+// - flowSteps: whether this clinic marks the arrival («Marcar la llegada»),
+//   the one optional step a visit has, as in PracticeHub (pending -> arrived ->
+//   processed). Taking the money is always there and is not a step; charging
+//   a visit is what says the patient came (utils/completeVisit stamps the
+//   arrival nobody marked). "En consulta" and "Pasa a cobro" were steps too
+//   until 6 Dec 2026 (20261206170512_calendar_flow_arrival_only.sql); a row
+//   that still lists them is read without them.
 // - requiresProcessed: closing the cash waits until no visit of the day is
 //   left unprocessed.
 // - countCash: closing asks for the cash taken today and says what is missing.
@@ -15,8 +19,8 @@ import type { Ref } from 'vue'
 // keeps its own (usePractitionerContext). Read once per account per session,
 // like useReminderSettings: it changes from the gear, not mid-visit.
 
-export type CalendarFlowStep = 'arrived' | 'withp' | 'checkout'
-export const CALENDAR_FLOW_STEPS: readonly CalendarFlowStep[] = ['arrived', 'withp', 'checkout']
+export type CalendarFlowStep = 'arrived'
+export const CALENDAR_FLOW_STEPS: readonly CalendarFlowStep[] = ['arrived']
 
 export interface CalendarClinicSettings {
   flowSteps: CalendarFlowStep[]

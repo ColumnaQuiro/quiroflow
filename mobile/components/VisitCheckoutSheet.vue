@@ -15,7 +15,7 @@
 //   Próxima cita           proposed from the care plan (useNextVisitProposals)
 //   Sus próximas citas     what is booked after today, each with Mover
 //
-// The steps before charging (arrived, in session) are the clinic's choice and
+// The one step before charging (the arrival) is the clinic's choice and
 // none is needed: charging is what says the patient came. A service or
 // product sold with the visit is added here too ("+ Añadir un servicio o
 // producto…"), and a visit that costs nothing -- a report, a free first
@@ -82,25 +82,23 @@ const dayLabel = (d: Date | string) => {
 const subtitle = computed(() => [a.value.appointment_types?.name ?? t('Appointment', 'Cita'), `${timeLabel(a.value.starts_at)}–${timeLabel(a.value.ends_at)}`, props.practitionerName].filter(Boolean))
 const stage = computed(() => appointmentStage(a.value))
 
-// The clinic's steps (accounts.calendar_flow_steps): only the ones it marks,
-// each a tap to mark, none needed to charge. Where it checks patients in and
-// this one has not been, "Marcar llegada" is the main button and the charge
-// sits under it (salidaLeadsWith, as the web's salida).
+// The clinic's one optional step, the arrival (accounts.calendar_flow_steps):
+// a tap to mark where the clinic marks it, never needed to charge. Where it
+// checks patients in and this one has not been, "Marcar llegada" is the main
+// button and the charge sits under it (salidaLeadsWith, as the web's salida).
+// A visit marked under the retired "En consulta" / "Pasa a cobro" steps
+// without its arrival counts as in at the first of them.
 const clinicSettings = useCalendarClinicSettings(computed(() => context.value?.accountId ?? null))
 onMounted(() => void clinicSettings.ensure())
 const { fire } = useAutomations()
-type FlowStep = 'arrived' | 'withp' | 'checkout'
-const FLOW_FIELD = { arrived: 'checked_in_at', withp: 'flow_with_practitioner_at', checkout: 'flow_checkout_at' } as const
+type FlowStep = 'arrived'
 const markedNow = ref<Partial<Record<FlowStep, string>>>({})
-const markedAt = (k: FlowStep) => markedNow.value[k] ?? a.value[FLOW_FIELD[k]] ?? null
-const optionalSteps = computed(() => {
-  const steps = clinicSettings.settings.value.flowSteps as readonly string[]
-  return (['arrived', 'withp', 'checkout'] as const)
-    .filter((k) => steps.includes(k))
-    .map((k) => ({ key: k, label: k === 'arrived' ? t('Arrived', 'Llegó') : k === 'withp' ? t('In session', 'En consulta') : t('To checkout', 'Pasa a cobro'), at: markedAt(k) }))
-})
+const markedAt = (k: FlowStep) => markedNow.value[k] ?? a.value.checked_in_at ?? a.value.flow_with_practitioner_at ?? a.value.flow_checkout_at ?? null
+const optionalSteps = computed(() =>
+  (clinicSettings.settings.value.flowSteps as readonly string[]).includes('arrived') ? [{ key: 'arrived' as const, label: t('Arrived', 'Llegó'), at: markedAt('arrived') }] : [],
+)
 const isToday = computed(() => new Date(a.value.starts_at).toDateString() === new Date().toDateString())
-const canMark = computed(() => !readOnly.value && isToday.value && !charged.value && ['pending', 'online', 'resched', 'confirmed', 'arrived', 'withp', 'checkout'].includes(stage.value))
+const canMark = computed(() => !readOnly.value && isToday.value && !charged.value && ['pending', 'online', 'resched', 'confirmed', 'arrived'].includes(stage.value))
 const leadsWithCheckin = computed(
   () => !markedAt('arrived') && !charged.value && salidaLeadsWith(stage.value, clinicSettings.settings.value.flowSteps, a.value.starts_at, a.value.ends_at) === 'checkin',
 )
@@ -113,9 +111,9 @@ async function mark(k: FlowStep): Promise<boolean> {
   try {
     const { data, error: err } = await supabase
       .from('appointments')
-      .update({ [FLOW_FIELD[k]]: at } as never)
+      .update({ checked_in_at: at } as never)
       .eq('id', a.value.id)
-      .is(FLOW_FIELD[k], null)
+      .is('checked_in_at', null)
       .select('id')
     if (err) {
       error.value = err.message

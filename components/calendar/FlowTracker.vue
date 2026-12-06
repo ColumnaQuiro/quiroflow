@@ -3,15 +3,17 @@ import type { AppointmentStage } from '~/utils/appointmentStage'
 import { FILTER_DOT_CLASS } from '~/composables/useAppointmentStage'
 
 // Who is in the building right now, and the one step each of them needs
-// next. The columns are stages from utils/appointmentStage -- not the raw
-// flow timestamps -- so a person here is always in the same place as their
-// block on the grid and their track in the appointment panel.
+// next: charging. The column is a stage from utils/appointmentStage -- not
+// the raw flow timestamps -- so a person here is always where their block on
+// the grid and their track in the appointment panel say. Since 6 Dec 2026 the
+// arrival is a visit's one step ("En consulta" and "Pasa a cobro" were
+// retired), so there is one column.
 
 export interface FlowRow {
   id: string
   name: string
   stage: AppointmentStage
-  /** "llegó 17:36 · cita 18:00", "desde 17:22 · Marta", "debe 40,00 €". */
+  /** "llegó 17:36 · cita 18:00 · debe 40,00 €". */
   sub: string
 }
 
@@ -23,11 +25,7 @@ const t = useT()
 
 const columns = computed(() => {
   const of = (stage: AppointmentStage) => props.rows.filter((r) => r.stage === stage)
-  return [
-    { key: 'arrived' as const, title: t('Arrived', 'Llegados'), rows: of('arrived'), action: t('Into session', 'Pasa a consulta'), arrow: true },
-    { key: 'withp' as const, title: t('In session', 'En consulta'), rows: of('withp'), action: t('To checkout', 'Pasar a cobro'), arrow: true },
-    { key: 'checkout' as const, title: t('To pay', 'Por cobrar'), rows: of('checkout'), action: t('Charge', 'Cobrar'), arrow: false },
-  ]
+  return [{ key: 'arrived' as const, title: t('Arrived', 'Han llegado'), rows: of('arrived'), action: t('Charge', 'Cobrar'), arrow: false }]
 })
 </script>
 

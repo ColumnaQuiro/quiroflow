@@ -83,7 +83,7 @@ const allGroups = computed<{ label: string; items: Item[] }[]>(() => [
       { to: '/reports/scheduled-reminders', label: t('Scheduled Reminders', 'Recordatorios programados'), description: t('WhatsApp delivery and who has confirmed, is pending, or wants to reschedule.', 'Entrega de WhatsApp y quién ha confirmado, está pendiente o quiere reprogramar.') },
       { to: '/reports/communications', label: t('Communications', 'Comunicaciones'), description: t('Every message sent to patients and leads, with its status.', 'Todos los mensajes enviados a pacientes y leads, con su estado.') },
       { to: '/reports/upcoming-visits', label: t('Upcoming Visits', 'Próximas visitas'), description: t('How appointments are spread across the month.', 'Cómo se reparten las citas a lo largo del mes.') },
-      { to: '/reports/patient-flow', label: t('Patient Flow', 'Flujo de pacientes'), description: t('Waiting, running late, and how long sessions last.', 'Esperas, retrasos y cuánto dura cada consulta.') },
+      { to: '/reports/patient-flow', label: t('Patient Flow', 'Flujo de pacientes'), description: t('Time in the clinic and punctuality', 'Tiempo en la clínica y puntualidad') },
       { to: '/reports/appointment-distribution', label: t('Appointment Distribution', 'Distribución de citas'), description: t('Which shift and time of day performs best.', 'Qué turno y hora del día rinde mejor.') },
     ],
   },

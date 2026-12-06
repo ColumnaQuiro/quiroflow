@@ -7,6 +7,8 @@
 //   opening float is gone. When the clinic counts (cash_close_count_cash),
 //   whoever closes types what they counted, is told what is missing or over,
 //   and both figures are kept on the shift.
+// - Both are the clinic's, changed in the dialog itself under "Options" (they
+//   left the calendar's settings on 6 Dec 2026).
 //
 // Amounts carry a non-breaking space before €, as formatEur prints them.
 import { chooseFromCalendarMore } from '../../support/calendar'
@@ -36,18 +38,23 @@ describe('Closing the cash', () => {
       cy.get('[data-cy=shift-unprocessed]').should('contain', 'Olvido Sincobrar')
       cy.get('[data-cy=shift-close]').should('be.disabled').and('contain', '1 left')
 
-      // The clinic lets the cash close over them: still listed, no longer in the way.
-      cy.task('db:updateRows', { table: 'accounts', values: { cash_close_requires_processed: false }, match: { id: account.accountId } })
-      cy.reload()
-      chooseFromCalendarMore('cash-shift-open', '[role=dialog]:contains("Cash shift")')
+      // The clinic lets the cash close over them, from the dialog's own
+      // Options: still listed, no longer in the way.
+      cy.get('[data-cy=shift-option-requires-processed]').should('not.exist')
+      cy.get('[data-cy=shift-options]').click()
+      cy.get('[data-cy=shift-option-requires-processed]').should('have.attr', 'aria-checked', 'true').click()
+      cy.get('[data-cy=shift-option-requires-processed]').should('have.attr', 'aria-checked', 'false')
       cy.get('[data-cy=shift-unprocessed]').should('contain', 'Olvido Sincobrar')
       cy.get('[data-cy=shift-close]').should('not.be.disabled')
+      cy.task<{ cash_close_requires_processed: boolean }[]>('db:selectRows', { table: 'accounts', columns: 'cash_close_requires_processed', match: { id: account.accountId } }).then((rows) => {
+        expect(rows[0]!.cash_close_requires_processed).to.eq(false)
+      })
     })
   })
 
   it("counts today's cash and keeps what was counted with the shift", () => {
     cy.seedStaffAccount().then((account) => {
-      cy.task('db:updateRows', { table: 'accounts', values: { cash_close_count_cash: true, cash_close_requires_processed: false }, match: { id: account.accountId } })
+      cy.task('db:updateRows', { table: 'accounts', values: { cash_close_requires_processed: false }, match: { id: account.accountId } })
       cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Caja', lastName: 'Contada' }).then((patient) => {
         cy.task<{ id: string }>('db:createInvoice', { accountId: account.accountId, patientId: patient.id, totalCents: 3000, status: 'paid' }).then((inv) => {
           cy.task('db:createPayment', { accountId: account.accountId, invoiceId: inv.id, amountCents: 3000, method: 'cash' })
@@ -56,6 +63,11 @@ describe('Closing the cash', () => {
 
       cy.login(account.email, account.password)
       openCash()
+      // Counting is switched on in the dialog itself.
+      cy.get('[data-cy=shift-counted]').should('not.exist')
+      cy.get('[data-cy=shift-options]').click()
+      cy.get('[data-cy=shift-option-count-cash]').should('have.attr', 'aria-checked', 'false').click()
+      cy.get('[data-cy=shift-option-count-cash]').should('have.attr', 'aria-checked', 'true')
       // No opening change: what should have come in is the day's cash alone.
       cy.get('[data-cy=shift-expected]').should('contain', '30,00 €')
       cy.get('[data-cy=shift-counted]').type('25')

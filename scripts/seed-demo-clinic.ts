@@ -521,8 +521,10 @@ async function main() {
         confirmation_status: a.confirmation_status ?? null,
         source: chance(0.2) ? 'online' : 'staff',
         created_at: plusMinutes(a.start, -60 * 24 * (3 + Math.floor(rand() * 10))).toISOString(),
-        ...(a.status === 'completed' ? { checked_in_at: plusMinutes(a.start, -5).toISOString(), flow_with_practitioner_at: a.start.toISOString(), flow_checkout_at: plusMinutes(a.start, minutes).toISOString() } : {}),
-        ...(a.checked ? { checked_in_at: plusMinutes(a.start, -4).toISOString(), flow_with_practitioner_at: plusMinutes(a.start, 1).toISOString() } : {}),
+        // The arrival is a visit's only step (since 6 Dec 2026); processed is
+        // when it was closed, which the database stamps on a real closing.
+        ...(a.status === 'completed' ? { checked_in_at: plusMinutes(a.start, -5).toISOString(), completed_at: plusMinutes(a.start, minutes + 2).toISOString() } : {}),
+        ...(a.checked ? { checked_in_at: plusMinutes(a.start, -4).toISOString() } : {}),
       }
     }),
   )

@@ -110,16 +110,18 @@ const showMoney = computed(() => can('billing_history_view'))
 // The web's appointment panel ("Dónde está", AppointmentPanel.vue): one stage
 // read from status, the confirmation and the three flow times
 // (utils/appointmentStage), the same words and pill as the web calendar
-// (useStageLabels), the track Confirmada -> Llegó -> En consulta -> Por
-// cobrar -> Hecha, and the one step forward from here. This screen used to
-// know only "in clinic" or not, so a patient the desk had moved on to
-// checkout still read "En clínica" here.
+// (useStageLabels), the track Confirmada -> Llegó -> Hecha, and the one step
+// forward from here.
 const { stageLabel, stageLine } = useStageLabels()
 const stage = computed(() => (appointment.value ? appointmentStage(appointment.value) : null))
-const arrivedAt = computed(() => (appointment.value?.checked_in_at ? clinicTimeLabel(new Date(appointment.value.checked_in_at), timeZone.value) : null))
+// In at the check-in, or -- marked under the retired "En consulta" / "Pasa a
+// cobro" steps -- at the first of those it has.
+const inAt = computed(() => appointment.value?.checked_in_at ?? appointment.value?.flow_with_practitioner_at ?? appointment.value?.flow_checkout_at ?? null)
+const arrivedAt = computed(() => (inAt.value ? clinicTimeLabel(new Date(inAt.value), timeZone.value) : null))
 const onTrack = computed(() => !!stage.value && stage.value !== 'noshow' && stage.value !== 'cancelled')
-// Only the steps this clinic marks (calendar settings > De la clínica), as
-// on the web's panel: charging is always there and says the patient came.
+// The arrival is the one optional step (calendar settings > De la clínica,
+// «Marcar la llegada»), as on the web's panel: charging is always there and
+// says the patient came.
 const clinicSteps = useCalendarClinicSettings(computed(() => context.value?.accountId ?? null))
 watch(() => context.value?.accountId, (id) => { if (id) void clinicSteps.ensure() }, { immediate: true })
 const flowSteps = computed(() => clinicSteps.settings.value.flowSteps as readonly string[])
@@ -129,8 +131,8 @@ const trackSteps = computed(() => {
   if (!a || !s) return []
   const idx = Math.max(0, trackIndex(s))
   const waiting = isUnconfirmedStage(s)
-  const labels = [waiting ? stageLabel(s) : t('Confirmed', 'Confirmada'), t('Arrived', 'Llegó'), t('In session', 'En consulta'), t('To pay', 'Por cobrar'), t('Done', 'Hecha')]
-  const times = [null, a.checked_in_at, a.flow_with_practitioner_at, a.flow_checkout_at, null]
+  const labels = [waiting ? stageLabel(s) : t('Confirmed', 'Confirmada'), t('Arrived', 'Llegó'), t('Done', 'Hecha')]
+  const times = [null, inAt.value, null]
   return STAGE_TRACK.map((key, i) => ({
     key,
     label: labels[i],
@@ -159,22 +161,19 @@ const nextLabel = computed(() => {
   switch (next.value) {
     case 'checkin':
       return t('Check in', 'Registrar llegada')
-    case 'withp':
-      return t('Into session', 'Pasa a consulta')
-    case 'checkout':
-      return t('To checkout', 'Pasar a cobro')
     case 'charge':
       return t('Charge', 'Cobrar')
     default:
       return ''
   }
 })
-// Undo the last flow step, for the tap that landed on the wrong patient.
+// Undo the arrival, for the tap that landed on the wrong patient. Only a
+// check-in this screen could have made: one carrying the retired steps'
+// times would stay "arrived" with its check-in cleared.
 const undoable = computed(() => {
   if (!canAct.value) return null
-  if (stage.value === 'checkout') return { field: 'flow_checkout_at' as const, label: t('Undo checkout', 'Deshacer paso a cobro') }
-  if (stage.value === 'withp') return { field: 'flow_with_practitioner_at' as const, label: t('Undo session', 'Deshacer consulta') }
-  if (stage.value === 'arrived') return { field: 'checked_in_at' as const, label: t('Undo arrival', 'Deshacer llegada') }
+  const a = appointment.value
+  if (stage.value === 'arrived' && a?.checked_in_at && !a.flow_with_practitioner_at && !a.flow_checkout_at) return { field: 'checked_in_at' as const, label: t('Undo arrival', 'Deshacer llegada') }
   return null
 })
 
@@ -203,32 +202,11 @@ async function checkIn() {
   homeWidget.refresh({ force: true })
 }
 
-// Into session and to checkout: the web panel's advance, the same columns.
-// Only while the step is still open, so a double tap does not move the time.
-async function stepTo(field: 'flow_with_practitioner_at' | 'flow_checkout_at') {
-  if (busy.value) return
-  busy.value = true
-  actionError.value = ''
-  const { error } = await supabase
-    .from('appointments')
-    .update({ [field]: new Date().toISOString() } as never)
-    .eq('id', appointmentId)
-    .eq('status', 'booked')
-    .is(field, null)
-  if (error) actionError.value = error.message
-  await loadAppointment()
-  busy.value = false
-  homeWidget.refresh({ force: true })
-}
 const billingCard = ref<HTMLElement | null>(null)
 async function advance() {
   switch (next.value) {
     case 'checkin':
       return checkIn()
-    case 'withp':
-      return stepTo('flow_with_practitioner_at')
-    case 'checkout':
-      return stepTo('flow_checkout_at')
     case 'charge':
       // The web opens its Cobro tab; here billing is a card further down.
       await openBilling()
@@ -916,7 +894,7 @@ watch(
         <!-- Where it stands, and the one step forward: the web panel's track -->
         <section class="rounded-card border border-line bg-surface shadow-card px-3.5 py-3" data-cy="visit-stage">
           <h2 class="mb-2 text-[10.5px] font-semibold uppercase tracking-[.05em] text-ink-muted">{{ t('Where it stands', 'Dónde está') }}</h2>
-          <ol v-if="onTrack" class="grid grid-cols-5 gap-1.5" :aria-label="t('Appointment stage', 'Estado de la cita')" data-cy="visit-stage-track">
+          <ol v-if="onTrack" class="grid grid-cols-3 gap-1.5" :aria-label="t('Appointment stage', 'Estado de la cita')" data-cy="visit-stage-track">
             <li v-for="s in trackSteps" :key="s.key" class="flex min-w-0 flex-col gap-1" :data-state="s.state" :aria-current="s.state === 'current' ? 'step' : undefined">
               <span class="h-1.5 rounded-[3px]" :class="s.state === 'done' || s.state === 'current' ? 'bg-success-accent' : s.state === 'waiting' ? 'bg-warning-accent' : 'bg-line'" />
               <span class="text-[11.5px] font-normal leading-tight [overflow-wrap:anywhere]" :class="s.state === 'next' ? 'text-ink-faint' : s.state === 'current' ? 'font-semibold text-success-text' : s.state === 'waiting' ? 'font-semibold text-warning-text' : 'text-ink-700'">{{ s.label }}</span>

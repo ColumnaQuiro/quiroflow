@@ -52,8 +52,10 @@ describe('the day list: the next step per visit', () => {
     expect(listDayAction(visit({ stage: 'pending' }), now)).toBe('confirm')
     expect(listDayAction(visit({ stage: 'online' }), now)).toBe('confirm')
     expect(listDayAction(visit({ stage: 'confirmed' }), now)).toBe('checkin')
-    expect(listDayAction(visit({ stage: 'arrived' }), now)).toBe('withp')
-    expect(listDayAction(visit({ stage: 'withp' }), now)).toBe('checkout')
+    // The arrival is the only step; a visit marked under the retired ones
+    // ("En consulta", "Pasa a cobro") is charged next as well.
+    expect(listDayAction(visit({ stage: 'arrived' }), now)).toBe('charge')
+    expect(listDayAction(visit({ stage: 'withp' }), now)).toBe('charge')
     expect(listDayAction(visit({ stage: 'checkout' }), now)).toBe('charge')
   })
 
@@ -72,12 +74,12 @@ describe('the day list: the next step per visit', () => {
 
   it('keeps a patient still in the building today on the flow, but not one left over from another day', () => {
     const ended = { startsAt: at(30, 9), endsAt: at(30, 9, 30), unprocessed: true }
-    expect(listDayAction(visit({ ...ended, stage: 'withp' }), now)).toBe('checkout')
+    expect(listDayAction(visit({ ...ended, stage: 'arrived' }), now)).toBe('charge')
     expect(listDayAction(visit({ ...ended, stage: 'checkout' }), now)).toBe('charge')
-    expect(listDayAction(visit({ startsAt: at(27, 9), endsAt: at(27, 9, 30), unprocessed: true, stage: 'withp' }), now)).toBe('process')
+    expect(listDayAction(visit({ startsAt: at(27, 9), endsAt: at(27, 9, 30), unprocessed: true, stage: 'arrived' }), now)).toBe('process')
   })
 
-  it('skips the steps the clinic does not mark', () => {
+  it('skips the arrival where the clinic does not mark it', () => {
     expect(listDayAction(visit({ stage: 'arrived' }), now, ['arrived'])).toBe('charge')
     expect(listDayAction(visit({ stage: 'confirmed' }), now, [])).toBe('charge')
   })
@@ -105,9 +107,10 @@ describe('the day list: chips and progress', () => {
   it('fills one dot per step, and stops one short of done while the charge is missing', () => {
     expect(listProgress(visit({ stage: 'pending' }))).toEqual({ filled: 0, tone: 'muted' })
     expect(listProgress(visit({ stage: 'confirmed' })).filled).toBe(1)
-    expect(listProgress(visit({ stage: 'checkout' })).filled).toBe(4)
-    expect(listProgress(visit({ stage: 'completed' }))).toEqual({ filled: 5, tone: 'muted' })
-    expect(listProgress(visit({ stage: 'completed', unprocessed: true }))).toEqual({ filled: 4, tone: 'warning' })
+    expect(listProgress(visit({ stage: 'arrived' }))).toEqual({ filled: 2, tone: 'success' })
+    expect(listProgress(visit({ stage: 'checkout' })).filled, 'a retired step: in the building').toBe(2)
+    expect(listProgress(visit({ stage: 'completed' }))).toEqual({ filled: 3, tone: 'muted' })
+    expect(listProgress(visit({ stage: 'completed', unprocessed: true }))).toEqual({ filled: 2, tone: 'warning' })
     expect(listProgress(visit({ stage: 'noshow' })).filled).toBe(0)
   })
 
@@ -173,9 +176,9 @@ describe('the week list: what is still pending', () => {
   })
 
   it('counts the pending rows and each need', () => {
-    const visits = [visit({ id: 'a', stage: 'checkout', hasNext: false }), visit({ id: 'b' }), visit({ id: 'c', stage: 'cancelled' })]
+    const visits = [visit({ id: 'a', stage: 'arrived', hasNext: false }), visit({ id: 'b' }), visit({ id: 'c', stage: 'cancelled' })]
     const counts = listWeekCounts(visits, listWeekNeeds(visits, now))
-    expect(counts).toMatchObject({ all: 2, pending: 1, checkout: 1, next: 1, unprocessed: 0 })
+    expect(counts).toMatchObject({ all: 2, pending: 1, next: 1, unprocessed: 0 })
   })
 
   it('offers the button and the amount for the need', () => {

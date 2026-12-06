@@ -9,7 +9,7 @@
 // the day's counters, and what a tap on a visit opens.
 //
 // "De la clínica" is shared with the web and with everyone in the clinic:
-// which steps a visit goes through and how the cash is closed. Offered to
+// whether the desk marks the arrival and how the cash is closed. Offered to
 // whoever may change it (the Settings page permission it belongs to; the
 // database's guard refuses the write otherwise), as its own page.
 import { CALENDAR_FLOW_STEPS, type CalendarFlowStep } from '../../composables/useCalendarClinicSettings'
@@ -72,7 +72,7 @@ const samples = computed<BlockView[]>(() => [
     shortName: 'L. Ferrer',
     firstName: 'Lucía',
     lastName: 'Ferrer',
-    stage: 'checkout',
+    stage: 'arrived',
     arrivedAt: '11:22',
     timeLabel: '11:20',
     typeName: t('Adjustment', 'Ajuste'),
@@ -153,11 +153,7 @@ function toggleCounter(k: StageFilter) {
 // -- De la clínica ---------------------------------------------------------------------
 const { settings, ensure, save } = useCalendarClinicSettings(computed(() => props.accountId))
 onMounted(() => void ensure(true))
-const steps = computed<{ key: CalendarFlowStep; label: string }[]>(() => [
-  { key: 'arrived', label: t('Arrival', 'Llegada') },
-  { key: 'withp', label: t('In session', 'En consulta') },
-  { key: 'checkout', label: t('To checkout', 'Pasa a cobro') },
-])
+const steps = computed<{ key: CalendarFlowStep; label: string }[]>(() => [{ key: 'arrived', label: t('Mark arrival', 'Marcar la llegada') }])
 const saving = ref(false)
 const error = ref('')
 async function apply(patch: Parameters<typeof save>[0]) {
@@ -366,7 +362,7 @@ const row = 'flex min-h-12 w-full items-center gap-2.5 border-b border-line-row 
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-ink-muted" aria-hidden="true"><path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6" /></svg>
             <span class="min-w-0 flex-1">
               <span class="block text-[14.5px] font-normal text-ink-900">{{ t('Clinic settings', 'De la clínica') }}</span>
-              <span class="block text-[12.5px] text-ink-muted">{{ t('Steps of a visit, closing the cash · for everyone', 'Pasos de la visita, cierre de caja · para todos') }}</span>
+              <span class="block text-[12.5px] text-ink-muted">{{ t('Marking arrivals, closing the cash · for everyone', 'Marcar la llegada, cierre de caja · para todos') }}</span>
             </span>
             <AppChevron :size="14" class="shrink-0 text-ink-muted" />
           </button>
@@ -383,7 +379,7 @@ const row = 'flex min-h-12 w-full items-center gap-2.5 border-b border-line-row 
 
         <!-- ===== De la clínica ===== -->
         <template v-else>
-          <p class="px-4 pb-1.5 pt-4 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Steps of a visit', 'Pasos de la visita') }}</p>
+          <p class="px-4 pb-1.5 pt-4 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('The visit', 'La visita') }}</p>
           <button
             v-for="s in steps"
             :key="s.key"

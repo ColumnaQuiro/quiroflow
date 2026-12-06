@@ -128,9 +128,15 @@ describe('the block gives the first flag in the order the room (blockLadder)', (
 })
 
 describe('the steps a clinic marks (nextStepWithin)', () => {
-  it('keeps every step when the clinic marks them all, or nothing is known', () => {
+  it('keeps the arrival when the clinic marks it, or nothing is known', () => {
     expect(nextStepWithin('confirmed', null)).toBe('checkin')
-    expect(nextStepWithin('arrived', ['arrived', 'withp', 'checkout'])).toBe('withp')
+    // A row still listing the retired steps: they are never a next step.
+    expect(nextStepWithin('arrived', ['arrived', 'withp', 'checkout'])).toBe('charge')
+  })
+
+  it('offers the charge from the start where the clinic does not mark the arrival', () => {
+    expect(nextStepWithin('confirmed', [])).toBe('charge')
+    expect(nextStepWithin('pending', ['withp', 'checkout'])).toBe('charge')
   })
 
   it('goes from arrival straight to charging when only arrival is marked', () => {

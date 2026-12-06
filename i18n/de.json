@@ -12508,6 +12508,8 @@
   "If already past, skips to the next wait": "Wenn schon vorbei, weiter zur nächsten Wartezeit",
   "cash closed": "Kasse abgeschlossen",
   "cash closed with a difference": "Kasse mit Differenz abgeschlossen",
-  "cash not closed": "Kasse nicht abgeschlossen"
+  "cash not closed": "Kasse nicht abgeschlossen",
+  "The clinic is closed then": "Die Praxis ist dann geschlossen",
+  ". You can still book it, then change the calendar.": ". Sie können den Termin trotzdem buchen und den Kalender danach anpassen."
  }
 }

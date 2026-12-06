@@ -137,6 +137,36 @@ describe('Blocks at the other clinic, room blocks, and "Cambiar"', () => {
     })
   })
 
+  // A clinic closed for the day (a holiday not yet worked around) used to
+  // grey out every practitioner's card, so the desk could not put the odd
+  // patient in it -- PracticeHub let them, and they fixed the calendar after.
+  // Now the card stays choosable and "Book it anyway" is the one question.
+  it('lets the desk book over a whole-day clinic closure once it says so', () => {
+    cy.seedStaffAccount().then((account) => {
+      cy.task('db:createAvailabilityBlock', { accountId: account.accountId, clinicId: account.clinicId, startsAt: tomorrowAt(0).toISOString(), endsAt: tomorrowAt(24).toISOString(), note: 'Festivo local' })
+
+      cy.login(account.email, account.password)
+      cy.visit('/calendar')
+      cy.calendarView('day')
+      cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
+      openNewAppointmentPanel()
+
+      cy.get('[data-cy=create-sheet]').within(() => {
+        cy.get('[data-cy=create-new-patient]').click()
+        cy.get('input[placeholder="First name"]').type('Festiva')
+        cy.get('input[type="date"]').clear().type(dateInputValue(tomorrowAt(0)))
+        cy.get('input[type="time"]').clear().type('11:00')
+
+        cy.contains('[data-cy=create-practitioner]', 'Test Owner').should('contain.text', 'Clinic closed').and('not.be.disabled').click().should('have.attr', 'aria-checked', 'true')
+        cy.get('[data-cy=create-closed]').should('contain.text', 'The clinic is closed then').and('contain.text', 'Festivo local')
+        cy.get('[data-cy=create-submit]').should('be.disabled').and('contain.text', 'Choose another time')
+
+        cy.get('[data-cy=create-double-book]').check()
+        cy.get('[data-cy=create-submit]').should('not.be.disabled').and('contain.text', 'Book')
+      })
+    })
+  })
+
   it('records a "Cambiar" to a new time in the visit’s moves, and not a change of length', () => {
     cy.seedStaffAccount().then((account) => {
       seedVisit(account, null, 'Cambia', 'Registro', 13, 0).then(({ appointmentId }) => {

@@ -152,7 +152,7 @@ interface AppointmentType {
 interface TeamMember { id: string; full_name: string; color: string; business_hours: BusinessHours | null }
 interface TeamMemberClinic { team_member_id: string; clinic_id: string; business_hours?: BusinessHours | null }
 
-interface AvailabilityBlock { id: string; room_id: string | null; practitioner_id: string | null; starts_at: string; ends_at: string; note: string | null; color: string | null; series_id: string | null; kind: string | null }
+interface AvailabilityBlock { id: string; room_id: string | null; practitioner_id: string | null; starts_at: string; ends_at: string; note: string | null; color: string | null; series_id: string | null; kind: string | null; band?: boolean }
 
 interface AppointmentRow {
   id: string
@@ -520,6 +520,10 @@ const classSessions = ref<ClassSessionRow[]>([])
 const classPanelId = ref<string | null>(null)
 const newClassOpen = ref(false)
 const availabilityBlocks = ref<AvailabilityBlock[]>([])
+// "Franjas" (calendar_bands): named, coloured stretches painted behind the
+// visits, PracticeHub's availability. They block nothing -- clicks on them
+// book as on any empty slot -- and only their name opens them to edit.
+const calendarBands = ref<AvailabilityBlock[]>([])
 const loading = ref(true)
 // The range in view could not be read. `loading` stays true with it, so the
 // grid keeps its placeholders and its columns stay unclickable: an empty week
@@ -1416,21 +1420,33 @@ async function loadAvailabilityBlocks() {
   const token = ++blocksToken
   if (!store.currentClinicId) {
     availabilityBlocks.value = []
+    calendarBands.value = []
     return
   }
   const rangeStart = viewMode.value === 'day' ? startOfDay(anchorDate.value) : weekStart.value
   const rangeEnd = viewMode.value === 'day' ? addDays(rangeStart, 1) : addDays(rangeStart, 7)
 
-  const { data, error } = await supabase
-    .from('availability_blocks')
-    .select('id, room_id, practitioner_id, starts_at, ends_at, note, color, series_id, kind')
-    .eq('clinic_id', store.currentClinicId)
-    .lt('starts_at', rangeEnd.toISOString())
-    .gt('ends_at', rangeStart.toISOString())
-    .order('starts_at')
+  const [{ data, error }, bands] = await Promise.all([
+    supabase
+      .from('availability_blocks')
+      .select('id, room_id, practitioner_id, starts_at, ends_at, note, color, series_id, kind')
+      .eq('clinic_id', store.currentClinicId)
+      .lt('starts_at', rangeEnd.toISOString())
+      .gt('ends_at', rangeStart.toISOString())
+      .order('starts_at'),
+    supabase
+      .from('calendar_bands')
+      .select('id, room_id, practitioner_id, starts_at, ends_at, note, color, series_id')
+      .eq('clinic_id', store.currentClinicId)
+      .lt('starts_at', rangeEnd.toISOString())
+      .gt('ends_at', rangeStart.toISOString())
+      .order('starts_at'),
+  ])
   if (error) throw error
   if (token !== blocksToken) return
   availabilityBlocks.value = data ?? []
+  // A band that cannot be read is a background missing, not a broken diary.
+  calendarBands.value = (bands.data ?? []).map((b) => ({ ...b, kind: null, band: true }))
 }
 
 // The range in view: appointments and blocks side by side, not one after the
@@ -1866,11 +1882,40 @@ function bookingBandRects(forDate: Date, tops: HourTops) {
     return [{ key: `${band.from}-${band.to}`, top, height: gridYAt(tops, to) - top, color: band.types[0].color, label: band.types.map((x) => x.name).join(' · ') }]
   })
 }
+// Where the clinic painted a band of its own, it says what that time is for:
+// the automatic one from the online hours is not drawn under it as well.
 const bookingBandsByDay = computed(() => {
   const tops = topsForView()
   const days = viewMode.value === 'day' ? [anchorDate.value] : visibleWeekDays.value
-  return new Map(days.map((d) => [toDateKey(d), bookingBandRects(d, tops)]))
+  return new Map(
+    days.map((d) => {
+      const painted = paintedBandsOnDay(d).map((b) => blockBoxOnDay(b, d, tops, 0))
+      const auto = bookingBandRects(d, tops).filter((r) => !painted.some((p) => p.top < r.top + r.height && p.top + p.height > r.top))
+      return [toDateKey(d), auto]
+    }),
+  )
 })
+function paintedBandsOnDay(day: Date) {
+  if (!settings.showAvailability) return []
+  const dayStart = startOfDay(day).getTime()
+  const dayEnd = addDays(startOfDay(day), 1).getTime()
+  return calendarBands.value.filter((b) => blockAppliesToFilter(b) && new Date(b.starts_at).getTime() < dayEnd && new Date(b.ends_at).getTime() > dayStart)
+}
+// The bands in one day's column: its own room's, and the whole clinic's.
+function paintedBandsFor(day: Date, roomId: string) {
+  return paintedBandsOnDay(day).filter((b) => b.room_id === roomId || b.room_id === null)
+}
+// A soft wash of its colour with a solid edge, like the online hours, so the
+// visits on it stay the loudest thing. No colour: a grey wash.
+function paintedBandStyle(band: AvailabilityBlock, day: Date, tops: HourTops) {
+  const box = blockBoxOnDay(band, day, tops, 0)
+  const c = band.color ?? 'rgb(var(--color-ink-500))'
+  return { top: `${box.top}px`, height: `${box.height}px`, background: `color-mix(in srgb, ${c} 16%, transparent)`, boxShadow: `inset 3px 0 0 ${c}` }
+}
+// A whole-clinic band names itself once, in the day's first column.
+function paintedBandLabelled(band: AvailabilityBlock, columnIndex: number) {
+  return band.room_id !== null || columnIndex === 0
+}
 function bookingBandsFor(day: Date) {
   return bookingBandsByDay.value.get(toDateKey(day)) ?? []
 }
@@ -5181,6 +5226,9 @@ function showNowLineOn(day: Date) {
                   <div v-for="band in bookingBandsFor(anchorDate)" :key="band.key" data-cy="online-booking-window" class="pointer-events-none absolute left-0 right-0 flex items-start pl-2.5 pr-2 pt-1 text-[11.5px] font-normal text-ink-500" :style="bookingBandStyle(band, ci === 0)">
                     <span v-if="ci === 0 && band.height >= 22" class="truncate">{{ band.label }} · {{ t('online', 'online') }}</span>
                   </div>
+                  <div v-for="band in paintedBandsFor(anchorDate, col.id)" :key="`band-${band.id}`" data-cy="cal-band" class="pointer-events-none absolute left-0 right-0 flex items-start pl-2.5 pr-2 pt-1" :style="paintedBandStyle(band, anchorDate, dayTops)">
+                    <button v-if="paintedBandLabelled(band, ci)" type="button" class="pointer-events-auto relative z-[1] max-w-full truncate rounded-[4px] px-1 text-[11.5px] font-semibold uppercase tracking-[.04em] text-ink-600 hover:bg-surface/70" data-cy="cal-band-label" @click.stop="openBlockEditModal(band)">{{ band.note || t('Band', 'Franja') }}</button>
+                  </div>
                   <div v-for="m in slotMarks" :key="`slot-${m}`" class="pointer-events-none absolute left-0 right-0 border-t" :class="m % 30 === 0 ? 'border-cal-half' : 'border-cal-quarter'" :style="{ top: `${gridYAt(dayTops, m)}px` }" :data-slot="slotLabel(m)" />
                   <div v-for="h in hourMarks" :key="h" class="pointer-events-none absolute left-0 right-0 border-t border-cal-hour" :style="{ top: `${gridYAt(dayTops, (h - startHour) * 60)}px` }" :data-slot="hourLabel(h)" />
 
@@ -5540,6 +5588,9 @@ function showNowLineOn(day: Date) {
                     <div v-for="rect in closedRectsFor(day)" :key="rect.top" data-cy="closed-hours" class="cal-closed pointer-events-none absolute left-0 right-0" :style="{ top: `${rect.top}px`, height: `${rect.height}px` }" />
                     <div v-for="band in bookingBandsFor(day)" :key="band.key" data-cy="online-booking-window" class="pointer-events-none absolute left-0 right-0 flex items-start pl-2 pr-1 pt-1 text-[11px] font-normal text-ink-500" :style="bookingBandStyle(band, ci === 0)">
                       <span v-if="ci === 0 && band.height >= 22" class="truncate">{{ band.label }}</span>
+                    </div>
+                    <div v-for="band in paintedBandsFor(day, col.id)" :key="`band-${band.id}`" data-cy="cal-band" class="pointer-events-none absolute left-0 right-0 flex items-start pl-1.5 pr-1 pt-0.5" :style="paintedBandStyle(band, day, weekTops)">
+                      <button v-if="paintedBandLabelled(band, ci)" type="button" class="pointer-events-auto relative z-[1] max-w-full truncate rounded-[4px] px-0.5 text-[10.5px] font-semibold uppercase tracking-[.04em] text-ink-600 hover:bg-surface/70" data-cy="cal-band-label" @click.stop="openBlockEditModal(band)">{{ band.note || t('Band', 'Franja') }}</button>
                     </div>
                     <div v-for="m in slotMarks" :key="`slot-${m}`" class="pointer-events-none absolute left-0 right-0 border-t" :class="m % 30 === 0 ? 'border-cal-half' : 'border-cal-quarter'" :style="{ top: `${gridYAt(weekTops, m)}px` }" :data-slot="slotLabel(m)" />
                     <div v-for="h in hourMarks" :key="h" class="pointer-events-none absolute left-0 right-0 border-t border-cal-hour" :style="{ top: `${gridYAt(weekTops, (h - startHour) * 60)}px` }" :data-slot="hourLabel(h)" />

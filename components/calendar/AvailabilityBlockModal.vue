@@ -6,13 +6,19 @@
 // when editing a block: they are one grey line under the title, with
 // "Cambiar" to change them. Opened from the toolbar, with nothing to go on,
 // they are asked for up front.
+//
+// Tipo › "Franja" is not a block: a named, coloured stretch painted behind
+// the visits ("Especial", "Ajustes"), PracticeHub's availability, that
+// blocks nothing. It is saved in calendar_bands, never availability_blocks,
+// so nothing that decides whether a time is free ever sees it
+// (20261206154927_calendar_bands.sql says why).
 import { BLOCK_COLORS } from '~/utils/calendarPalette'
 import { BLOCK_KINDS, blockKindOf, type BlockKind } from '~/utils/blockKinds'
 import { BLOCK_REPEAT_MAX, blockAddDays, blockDayDiff, blockRepeatDays, type BlockRepeatRule, type BlockRepeatUnit } from '~/utils/blockRepeat'
 
 interface RoomOption { id: string; name: string }
 interface TeamMemberOption { id: string; full_name: string }
-interface EditingBlock { id: string; room_id: string | null; practitioner_id: string | null; starts_at: string; ends_at: string; note: string | null; color?: string | null; series_id?: string | null; kind?: string | null }
+interface EditingBlock { id: string; room_id: string | null; practitioner_id: string | null; starts_at: string; ends_at: string; note: string | null; color?: string | null; series_id?: string | null; kind?: string | null; band?: boolean }
 
 const props = defineProps<{
   rooms: RoomOption[]
@@ -140,7 +146,18 @@ const contextLine = computed(() => {
 })
 
 // -- What it is -------------------------------------------------------------
-const kind = ref<BlockKind>(blockKindOf(props.block?.kind))
+type Kind = BlockKind | 'band'
+const KINDS: { value: Kind; en: string; es: string }[] = [...BLOCK_KINDS, { value: 'band', en: 'Band (does not block)', es: 'Franja (no bloquea)' }]
+const kind = ref<Kind>(props.block?.band ? 'band' : blockKindOf(props.block?.kind))
+const isBand = computed(() => kind.value === 'band')
+// Where it is kept, and where the one being edited was kept: changing Tipo
+// between a block and a band moves it from one table to the other.
+type BlockTable = 'availability_blocks' | 'calendar_bands'
+const table = computed<BlockTable>(() => (isBand.value ? 'calendar_bands' : 'availability_blocks'))
+const originalTable: BlockTable = props.block?.band ? 'calendar_bands' : 'availability_blocks'
+// The two tables share every column this dialog writes but `kind`, so one
+// set of calls serves both; typed as the wider one.
+const from = (name: BlockTable) => supabase.from(name as 'availability_blocks')
 const note = ref(props.block?.note ?? '')
 // '' is no colour: the grey stripes every block had before colours.
 const color = ref(props.block?.color ?? '')
@@ -218,10 +235,13 @@ const repeatSummary = computed(() => {
   if (!repeatRule.value || !days.length) return ''
   const fmt = (key: string) => new Date(`${key}T12:00`).toLocaleDateString(locale.value, { day: 'numeric', month: 'short', year: 'numeric' })
   const n = days.length
-  if (n === 1) return t('1 block, on the first day only.', '1 bloqueo, solo el primer día.')
+  if (n === 1) return isBand.value ? t('1 band, on the first day only.', '1 franja, solo el primer día.') : t('1 block, on the first day only.', '1 bloqueo, solo el primer día.')
   const capped = n >= BLOCK_REPEAT_MAX ? ` ${t('That is the most one series can hold.', 'Es el máximo de una serie.')}` : ''
   const noEnd = repeatNoEnd.value && n < BLOCK_REPEAT_MAX ? ` ${t('With no end date, a year of them is created.', 'Sin fecha de fin se crea un año.')}` : ''
-  return t(`${n} blocks, from ${fmt(days[0]!)} to ${fmt(days[n - 1]!)}.`, `${n} bloqueos, del ${fmt(days[0]!)} al ${fmt(days[n - 1]!)}.`) + capped + noEnd
+  const span = isBand.value
+    ? t(`${n} bands, from ${fmt(days[0]!)} to ${fmt(days[n - 1]!)}.`, `${n} franjas, del ${fmt(days[0]!)} al ${fmt(days[n - 1]!)}.`)
+    : t(`${n} blocks, from ${fmt(days[0]!)} to ${fmt(days[n - 1]!)}.`, `${n} bloqueos, del ${fmt(days[0]!)} al ${fmt(days[n - 1]!)}.`)
+  return span + capped + noEnd
 })
 
 // -- An existing series: this block or all of them --------------------------
@@ -229,8 +249,7 @@ const seriesId = props.block?.series_id ?? null
 const seriesScope = ref<'one' | 'all'>('one')
 const seriesCount = ref(0)
 if (seriesId) {
-  supabase
-    .from('availability_blocks')
+  from(originalTable)
     .select('id', { count: 'exact', head: true })
     .eq('series_id', seriesId)
     .then(({ count }) => (seriesCount.value = count ?? 0))
@@ -274,7 +293,7 @@ async function save() {
     clinic_id: store.currentClinicId!,
     room_id: savedRoomId.value,
     practitioner_id: savedPractitionerId.value,
-    kind: kind.value,
+    ...(isBand.value ? {} : { kind: kind.value as BlockKind }),
     note: note.value.trim() || null,
     color: color.value || null,
     created_by: store.teamMember?.id,
@@ -291,26 +310,27 @@ async function save() {
   }
 
   let result: { error: { message: string } | null }
+  const moved = !!props.block && table.value !== originalTable
   if (props.block && seriesId && inSeries.value && seriesScope.value === 'all') {
-    // Every block in the series takes the new details and times, each on its
+    // Every one in the series takes the new details and times, each on its
     // own day -- moved by as many days as this one's date was moved.
-    const { data: rows, error: readError } = await supabase.from('availability_blocks').select('id, starts_at').eq('series_id', seriesId)
+    const { data: rows, error: readError } = await from(originalTable).select('id, starts_at').eq('series_id', seriesId)
     if (readError || !rows) {
       result = { error: readError ?? { message: t('Could not read the series.', 'No se pudo leer la serie.') } }
     } else {
       const shift = blockDayDiff(toDateInput(props.block.starts_at), startDate.value)
-      result = await supabase.from('availability_blocks').upsert(
-        rows.map((r) => ({ id: r.id, ...fields, series_id: seriesId, ...rangeOn(blockAddDays(toDateInput(r.starts_at), shift)) })),
-        { onConflict: 'id' },
-      )
+      const next = rows.map((r) => ({ id: r.id, ...fields, series_id: seriesId, ...rangeOn(blockAddDays(toDateInput(r.starts_at), shift)) }))
+      result = moved ? await moveRows(next, () => from(originalTable).delete().eq('series_id', seriesId)) : await from(table.value).upsert(next, { onConflict: 'id' })
     }
   } else if (props.block) {
-    result = await supabase.from('availability_blocks').update({ ...fields, starts_at: startsAt.toISOString(), ends_at: endsAt.toISOString() }).eq('id', props.block.id)
+    const next = { ...fields, starts_at: startsAt.toISOString(), ends_at: endsAt.toISOString() }
+    const id = props.block.id
+    result = moved ? await moveRows([{ id, ...next }], () => from(originalTable).delete().eq('id', id)) : await from(table.value).update(next).eq('id', id)
   } else if (repeatRule.value && repeatDays.value.length > 1) {
     const newSeries = crypto.randomUUID()
-    result = await supabase.from('availability_blocks').insert(repeatDays.value.map((day) => ({ ...fields, series_id: newSeries, ...rangeOn(day) })))
+    result = await from(table.value).insert(repeatDays.value.map((day) => ({ ...fields, series_id: newSeries, ...rangeOn(day) })))
   } else {
-    result = await supabase.from('availability_blocks').insert({ ...fields, starts_at: startsAt.toISOString(), ends_at: endsAt.toISOString() })
+    result = await from(table.value).insert({ ...fields, starts_at: startsAt.toISOString(), ends_at: endsAt.toISOString() })
   }
 
   saving.value = false
@@ -321,17 +341,29 @@ async function save() {
   emit('saved')
 }
 
+// A block turned into a band (or back): written to its new table first, then
+// taken from the old one, so a refused write loses nothing. Same ids.
+async function moveRows(rows: Record<string, unknown>[], removeOld: () => PromiseLike<{ error: { message: string } | null }>) {
+  const { error: insertError } = await from(table.value).insert(rows as never)
+  if (insertError) return { error: insertError }
+  return await removeOld()
+}
+
 async function remove() {
   if (!props.block) return
   const all = inSeries.value && seriesScope.value === 'all'
   const question = all
-    ? t(`Remove all ${seriesCount.value} blocks in this series?`, `¿Eliminar los ${seriesCount.value} bloqueos de esta serie?`)
-    : t('Remove this block?', '¿Eliminar este bloqueo?')
+    ? isBand.value
+      ? t(`Remove all ${seriesCount.value} bands in this series?`, `¿Eliminar las ${seriesCount.value} franjas de esta serie?`)
+      : t(`Remove all ${seriesCount.value} blocks in this series?`, `¿Eliminar los ${seriesCount.value} bloqueos de esta serie?`)
+    : isBand.value
+      ? t('Remove this band?', '¿Eliminar esta franja?')
+      : t('Remove this block?', '¿Eliminar este bloqueo?')
   if (!confirm(question)) return
   saving.value = true
   const { error: deleteError } = all
-    ? await supabase.from('availability_blocks').delete().eq('series_id', seriesId!)
-    : await supabase.from('availability_blocks').delete().eq('id', props.block.id)
+    ? await from(originalTable).delete().eq('series_id', seriesId!)
+    : await from(originalTable).delete().eq('id', props.block.id)
   saving.value = false
   if (deleteError) {
     error.value = deleteError.message
@@ -352,7 +384,7 @@ const labelClass = 'block text-[12.5px] font-normal text-ink-600'
     <div ref="dialogPanel" role="dialog" aria-modal="true" :aria-labelledby="dialogTitleId" class="max-h-full w-full overflow-y-auto max-w-sm rounded-card border border-line bg-surface p-6 shadow-popover">
       <div class="flex items-start justify-between gap-3">
         <div class="min-w-0">
-          <h2 :id="dialogTitleId" class="text-[16px] font-semibold text-ink-900">{{ block ? t('Edit block', 'Editar bloqueo') : t('Block time', 'Bloquear horario') }}</h2>
+          <h2 :id="dialogTitleId" class="text-[16px] font-semibold text-ink-900">{{ block ? (isBand ? t('Edit band', 'Editar franja') : t('Edit block', 'Editar bloqueo')) : isBand ? t('New band', 'Nueva franja') : t('Block time', 'Bloquear horario') }}</h2>
           <p v-if="!showContextFields" class="mt-0.5 text-[12.5px] text-ink-muted2" data-cy="block-context">
             <span>{{ contextLine }}</span>
             <button type="button" class="ml-1.5 text-brand-text hover:underline" data-cy="block-context-change" @click="contextOpen = true">{{ t('Change', 'Cambiar') }}</button>
@@ -364,7 +396,7 @@ const labelClass = 'block text-[12.5px] font-normal text-ink-600'
       <form class="mt-4 space-y-4" @submit.prevent="save">
         <fieldset v-if="inSeries" class="rounded-ctl border border-line bg-surface-subtle px-3 py-2.5" data-cy="block-series-scope">
           <legend class="sr-only">{{ t('Apply to', 'Aplicar a') }}</legend>
-          <p class="text-[12.5px] text-ink-600">{{ t(`This block repeats: it is one of ${seriesCount}.`, `Este bloqueo se repite: es uno de ${seriesCount}.`) }}</p>
+          <p class="text-[12.5px] text-ink-600">{{ isBand ? t(`This band repeats: it is one of ${seriesCount}.`, `Esta franja se repite: es una de ${seriesCount}.`) : t(`This block repeats: it is one of ${seriesCount}.`, `Este bloqueo se repite: es uno de ${seriesCount}.`) }}</p>
           <div class="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
             <label class="flex items-center gap-2 text-[13px] text-ink-700">
               <input v-model="seriesScope" type="radio" value="one" class="h-4 w-4 border-line-control text-brand focus:ring-brand" data-cy="block-scope-one" />
@@ -414,13 +446,14 @@ const labelClass = 'block text-[12.5px] font-normal text-ink-600'
         <div>
           <label :for="`${fieldId}-kind`" :class="labelClass">{{ t('Type', 'Tipo') }}</label>
           <select :id="`${fieldId}-kind`" v-model="kind" data-cy="block-kind" :class="inputClass">
-            <option v-for="k in BLOCK_KINDS" :key="k.value" :value="k.value">{{ t(k.en, k.es) }}</option>
+            <option v-for="k in KINDS" :key="k.value" :value="k.value">{{ t(k.en, k.es) }}</option>
           </select>
+          <p v-if="isBand" class="mt-1 text-[12px] text-ink-muted2" data-cy="block-band-hint">{{ t('Painted behind the visits with its name. Visits can still be booked on it.', 'Se pinta detrás de las citas con su nombre. Se puede seguir reservando encima.') }}</p>
         </div>
 
         <div>
-          <label :for="`${fieldId}-note`" :class="labelClass">{{ t('Note', 'Nota') }}</label>
-          <input :id="`${fieldId}-note`" v-model="note" type="text" :placeholder="t('e.g. Lunch break', 'p. ej. Comida')" data-cy="block-note" :class="inputClass" />
+          <label :for="`${fieldId}-note`" :class="labelClass">{{ isBand ? t('Name', 'Nombre') : t('Note', 'Nota') }}</label>
+          <input :id="`${fieldId}-note`" v-model="note" type="text" :placeholder="isBand ? t('e.g. Special', 'p. ej. Especial') : t('e.g. Lunch break', 'p. ej. Comida')" data-cy="block-note" :class="inputClass" />
         </div>
 
         <div v-if="!wholeDay" class="flex gap-3">
@@ -536,7 +569,7 @@ const labelClass = 'block text-[12.5px] font-normal text-ink-600'
           </template>
         </div>
 
-        <CalendarBlockClashes v-model:count="clashCount" :starts-at="clashStartsAt" :ends-at="clashEndsAt" :practitioner-id="savedPractitionerId" :room-id="savedRoomId" />
+        <CalendarBlockClashes v-if="!isBand" v-model:count="clashCount" :starts-at="clashStartsAt" :ends-at="clashEndsAt" :practitioner-id="savedPractitionerId" :room-id="savedRoomId" />
 
         <p v-if="error" class="text-[13px] text-danger-text">{{ error }}</p>
 
@@ -546,10 +579,10 @@ const labelClass = 'block text-[12.5px] font-normal text-ink-600'
         <!-- -bottom-6: sticky stops at the panel's padding, so without it the
              fields would scroll past in the 24 px under the buttons. -->
         <div class="sticky -bottom-6 -mx-6 -mb-6 flex items-center justify-between bg-surface px-6 pb-6 pt-2">
-          <button v-if="block" type="button" class="text-[13px] text-danger-text hover:opacity-80" data-cy="block-remove" @click="remove">{{ inSeries && seriesScope === 'all' ? t('Remove series', 'Eliminar serie') : t('Remove block', 'Eliminar bloqueo') }}</button>
+          <button v-if="block" type="button" class="text-[13px] text-danger-text hover:opacity-80" data-cy="block-remove" @click="remove">{{ inSeries && seriesScope === 'all' ? t('Remove series', 'Eliminar serie') : isBand ? t('Remove band', 'Eliminar franja') : t('Remove block', 'Eliminar bloqueo') }}</button>
           <div class="ml-auto flex gap-2">
             <UiBtn variant="secondary" @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</UiBtn>
-            <UiBtn variant="primary" :disabled="saving" @click="save">{{ saving ? t('Saving…', 'Guardando…') : clashCount ? t('Block anyway', 'Bloquear igualmente') : t('Save', 'Guardar') }}</UiBtn>
+            <UiBtn variant="primary" :disabled="saving" @click="save">{{ saving ? t('Saving…', 'Guardando…') : clashCount && !isBand ? t('Block anyway', 'Bloquear igualmente') : t('Save', 'Guardar') }}</UiBtn>
           </div>
         </div>
       </form>

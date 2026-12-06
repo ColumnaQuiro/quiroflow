@@ -1900,7 +1900,10 @@
   "Has not completed {0}": "Hat {0} nicht ausgefüllt",
   "Completed {0}": "Hat {0} ausgefüllt",
   "View: {0}": "Ansicht: {0}",
-  "{0} {1} this week not closed": "{0} {1|day=Tag|days=Tage} dieser Woche nicht abgeschlossen"
+  "{0} {1} this week not closed": "{0} {1|day=Tag|days=Tage} dieser Woche nicht abgeschlossen",
+  "{0} bands, from {1} to {2}.": "{0} Zeitfenster, vom {1} bis {2}.",
+  "Remove all {0} bands in this series?": "Alle {0} Zeitfenster dieser Serie entfernen?",
+  "This band repeats: it is one of {0}.": "Dieses Zeitfenster wiederholt sich: Es ist eines von {0}."
  },
  "s": {
   "Your role shows no money.": "Ihre Rolle zeigt keine Geldbeträge.",
@@ -12510,6 +12513,15 @@
   "cash closed with a difference": "Kasse mit Differenz abgeschlossen",
   "cash not closed": "Kasse nicht abgeschlossen",
   "The clinic is closed then": "Die Praxis ist dann geschlossen",
-  ". You can still book it, then change the calendar.": ". Sie können den Termin trotzdem buchen und den Kalender danach anpassen."
+  ". You can still book it, then change the calendar.": ". Sie können den Termin trotzdem buchen und den Kalender danach anpassen.",
+  "Band (does not block)": "Zeitfenster (blockiert nicht)",
+  "1 band, on the first day only.": "1 Zeitfenster, nur am ersten Tag.",
+  "Remove this band?": "Dieses Zeitfenster entfernen?",
+  "Edit band": "Zeitfenster bearbeiten",
+  "New band": "Neues Zeitfenster",
+  "Painted behind the visits with its name. Visits can still be booked on it.": "Wird mit seinem Namen hinter den Terminen angezeigt. Termine können weiterhin darin gebucht werden.",
+  "e.g. Special": "z. B. Spezial",
+  "Remove band": "Zeitfenster entfernen",
+  "Band": "Zeitfenster"
  }
 }

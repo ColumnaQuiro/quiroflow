@@ -3478,6 +3478,87 @@ export type Database = {
           },
         ]
       }
+      calendar_bands: {
+        Row: {
+          account_id: string
+          clinic_id: string
+          color: string | null
+          created_at: string
+          created_by: string | null
+          ends_at: string
+          id: string
+          note: string | null
+          practitioner_id: string | null
+          room_id: string | null
+          series_id: string | null
+          starts_at: string
+        }
+        Insert: {
+          account_id: string
+          clinic_id: string
+          color?: string | null
+          created_at?: string
+          created_by?: string | null
+          ends_at: string
+          id?: string
+          note?: string | null
+          practitioner_id?: string | null
+          room_id?: string | null
+          series_id?: string | null
+          starts_at: string
+        }
+        Update: {
+          account_id?: string
+          clinic_id?: string
+          color?: string | null
+          created_at?: string
+          created_by?: string | null
+          ends_at?: string
+          id?: string
+          note?: string | null
+          practitioner_id?: string | null
+          room_id?: string | null
+          series_id?: string | null
+          starts_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "calendar_bands_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "calendar_bands_clinic_id_fkey"
+            columns: ["clinic_id"]
+            isOneToOne: false
+            referencedRelation: "clinics"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "calendar_bands_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "calendar_bands_practitioner_id_fkey"
+            columns: ["practitioner_id"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "calendar_bands_room_id_fkey"
+            columns: ["room_id"]
+            isOneToOne: false
+            referencedRelation: "calendar_resources"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       calendar_resources: {
         Row: {
           account_id: string

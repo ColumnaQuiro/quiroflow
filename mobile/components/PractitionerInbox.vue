@@ -2276,8 +2276,8 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
             <!-- The receptionist answered on its own: said, for the team
             only -- the patient got the message alone. -->
             <p v-if="m.sent_by_ai" class="mb-0.5 text-[10.5px] font-medium uppercase tracking-[.04em] opacity-75" data-testid="message-ai">{{ t('AI receptionist', 'Recepcionista IA') }}</p>
-            <!-- Same as the web Inbox: sent from the WhatsApp Business app the number is shared with. -->
-            <p v-else-if="m.origin === 'business_app'" class="mb-0.5 text-[10.5px] font-normal opacity-75" data-testid="message-business-app">{{ t('From the phone', 'Desde el móvil') }}</p>
+            <!-- Same as the web Inbox: sent from the WhatsApp Business app the number is shared with, or from Instagram. -->
+            <p v-else-if="m.origin === 'business_app'" class="mb-0.5 text-[10.5px] font-normal opacity-75" data-testid="message-business-app">{{ m.channel === 'instagram' ? t('From Instagram', 'Desde Instagram') : t('From the phone', 'Desde el móvil') }}</p>
             <p v-else-if="m.sent_by_name" class="mb-0.5 text-[10.5px] font-normal opacity-75">{{ t(`Sent by ${m.sent_by_name}`, `Enviado por ${m.sent_by_name}`) }}</p>
             <img
               v-if="m.media_type === 'image' && m.media_storage_path && mediaUrls[m.media_storage_path]"

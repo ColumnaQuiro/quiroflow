@@ -154,12 +154,13 @@ export async function storeBusinessAppEcho(service: Service, account: Coexistenc
     return false
   }
 
-  if (leadId) await personAnsweredLead(service, account.id, leadId)
+  if (leadId) await personAnsweredLead(service, account.id, leadId, 'Replied from the WhatsApp Business app')
   return true
 }
 
 /**
- * A person wrote to a lead from the phone. In the Inbox the composer is locked
+ * A person wrote to a lead from the phone -- the WhatsApp Business app, or the
+ * Instagram app (instagramWebhook.ts). In the Inbox the composer is locked
  * while the receptionist handles a lead, so taking over is an explicit click
  * there; on the phone there is no lock, and writing IS taking over. Left as
  * 'handling', the receptionist would answer the lead's next message in the
@@ -169,7 +170,7 @@ export async function storeBusinessAppEcho(service: Service, account: Coexistenc
  * resolves it (clearLeadHandover). Any other state was a person's choice and
  * stays.
  */
-async function personAnsweredLead(service: Service, accountId: string, leadId: string) {
+export async function personAnsweredLead(service: Service, accountId: string, leadId: string, detail: string) {
   const { data: taken, error } = await service
     .from('leads')
     .update({ ai_state: 'paused', ai_taken_over_by: null, ai_taken_over_at: new Date().toISOString() })
@@ -187,7 +188,7 @@ async function personAnsweredLead(service: Service, accountId: string, leadId: s
       lead_id: leadId,
       kind: 'conversation',
       title: 'A person took over from the AI',
-      detail: 'Replied from the WhatsApp Business app',
+      detail,
     })
     return
   }

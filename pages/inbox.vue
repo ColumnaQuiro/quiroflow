@@ -29,7 +29,7 @@ interface Message {
   body_preview: string | null
   /** Sent by the AI receptionist on its own, not a person (receptionistSend.ts). */
   sent_by_ai?: boolean
-  /** 'business_app': written from the WhatsApp Business app on the phone (Coexistence); 'history': imported from it. */
+  /** 'business_app': written outside QuiroFlow, in the channel's own app -- the WhatsApp Business app on the phone (Coexistence) or the Instagram app; 'history': imported from the WhatsApp Business app. */
   origin?: string | null
   /** In-app message a family member wrote for this patient (family accounts): their name. */
   sent_by_name?: string | null
@@ -2794,10 +2794,10 @@ function avatarInitials(name: string) {
                 <p v-if="m.sent_by_ai" class="mb-0.5 text-[11px] font-medium uppercase tracking-[.04em] opacity-75" data-cy="thread-message-ai">{{ t('AI receptionist', 'Recepcionista IA') }}</p>
                 <!-- A parent writing for their child from the app. -->
                 <p v-else-if="m.sent_by_name" class="mb-0.5 text-[11px] font-normal opacity-75" data-cy="thread-message-family">{{ t(`Sent by ${m.sent_by_name}`, `Enviado por ${m.sent_by_name}`) }}</p>
-                <!-- Written on the clinic's phone, in the WhatsApp Business
-                app the number is shared with: not from here, so nobody
-                looks for who on the team sent it. -->
-                <p v-else-if="m.origin === 'business_app'" class="mb-0.5 text-[11px] font-normal opacity-75" data-cy="thread-message-business-app">{{ t('From the phone', 'Desde el móvil') }}</p>
+                <!-- Written in the channel's own app -- the WhatsApp Business
+                app the number is shared with, or Instagram: not from here,
+                so nobody looks for who on the team sent it. -->
+                <p v-else-if="m.origin === 'business_app'" class="mb-0.5 text-[11px] font-normal opacity-75" data-cy="thread-message-business-app">{{ m.channel === 'instagram' ? t('From Instagram', 'Desde Instagram') : t('From the phone', 'Desde el móvil') }}</p>
                 <img
                   v-if="m.media_type === 'image' && m.media_storage_path && mediaUrls[m.media_storage_path]"
                   :src="mediaUrls[m.media_storage_path]"

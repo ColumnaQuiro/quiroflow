@@ -9,6 +9,7 @@ import { renewalDue } from '~/utils/planRenewal'
 import { appointmentStage, pendingFormsFlag } from '~/utils/appointmentStage'
 import { myDayBoard, myDayIsDense } from '~/utils/myDayBoard'
 import { uiLocaleTag } from '~/utils/uiLanguage'
+import { formatTime as clockTime } from '~/utils/billing'
 // PracticeHub's "Practitioner Dashboard" is a chronological worklist of a
 // practitioner's own day, click a patient to jump straight into charting.
 //
@@ -269,14 +270,15 @@ watch([anchorDate, practitionerId], () => loadDay())
 // After an edit on this page: same day, so keep it on screen.
 const refreshDay = () => loadDay(true)
 
-// Layout, and why: once a visit is open the day's list folds to a strip of
-// times, and the patient -- flags, note, plan, money -- takes a fixed column
-// beside the note (PractitionerPatientRail). Before this the flags sat under
-// the note, the clock and the flow strip, 1600px down at 1440x900 and 2200
-// at 1024, so the one thing that must not be missed mid-treatment was the
-// one thing never on screen.
-// Below lg there is no room for a column: the same content becomes a bar
-// pinned over the note, and the list a row of times.
+// Layout, and why: once a visit is open (canvas V3-C1) the day's list folds
+// to a 64px strip of times, the patient -- flags, notes, type, plan -- takes
+// a fixed 280px column beside the note (PractitionerPatientRail), and the
+// patient's history a hideable one on the right (inside
+// PractitionerMyDayPatientView). Before this the flags sat under the note,
+// 1600px down at 1440x900, so the one thing that must not be missed
+// mid-treatment was the one thing never on screen.
+// Below lg there is no room for columns: the patient becomes a bar pinned
+// over the note, the history goes under it, and the list a row of times.
 const isLg = useMediaQuery('(min-width: 1024px)')
 const listOpen = ref(false)
 const listFolded = computed(() => !!selectedAppointment.value && !listOpen.value)
@@ -284,17 +286,12 @@ const listFolded = computed(() => !!selectedAppointment.value && !listOpen.value
 function patientName(a: AppointmentRow) {
   return `${a.patients?.first_name ?? ''} ${a.patients?.last_name ?? ''}`.trim()
 }
-function initialsOf(a: AppointmentRow) {
-  return ((a.patients?.first_name?.[0] ?? '') + (a.patients?.last_name?.[0] ?? '')).toUpperCase() || '?'
-}
 function roomOf(a: AppointmentRow) {
   return rooms.value.find((r) => r.id === a.room_id)?.name ?? null
 }
-function visitLineOf(a: AppointmentRow) {
-  const parts = [formatTime(a.starts_at), a.appointment_types?.name ?? t('No type', 'Sin tipo')]
-  const room = roomOf(a)
-  if (room) parts.push(room)
-  return parts.join(' · ')
+/** "Ajuste · Sala 2", under the patient's name. */
+function visitMetaOf(a: AppointmentRow) {
+  return [a.appointment_types?.name ?? t('No type', 'Sin tipo'), roomOf(a)].filter(Boolean).join(' · ')
 }
 
 // --- The day, sorted into its places (utils/myDayBoard) ----------------------
@@ -342,27 +339,81 @@ function openUnsigned(v: { id: string; starts_at: string }) {
 }
 const unsignedRef = ref<{ reload: () => Promise<void> } | null>(null)
 
-// Signed and completed: the visit closes and the day's list comes back,
-// with this one now ticked off and who is next beside it -- the way
-// PracticeHub returns to its day view. Staying on the note after signing
-// left nothing to say the patient had been dealt with but the autosave's
-// "Saved".
+// "Terminar visita" (or "Firmar y completar" without billing): the note is
+// signed and the visit completed (PractitionerMyDayPatientView.finish), and
+// then the same appointment window the calendar opens comes up over the
+// day's list, told when the note was signed (`signedNoteAt`), to charge,
+// renew the plan and book the next visit. When it closes, a line says what
+// was done -- read back from the visit, not assumed from the clicks. No
+// Undo: a factura, once issued, is append-only.
 // A read-only calendar signs without completing, and the view has already
-// said so; only a completed visit gets its own toast.
+// said so; there is nothing to charge or book from here then.
 const { showToast } = useToast()
-function closeFinishedVisit(completed: boolean) {
+const patientViewRef = ref<{ finish: () => Promise<void>; signing: boolean; readOnlyCalendar: boolean } | null>(null)
+const finishLabel = computed(() => {
+  const v = patientViewRef.value
+  if (v?.signing) return t('Signing…', 'Firmando…')
+  if (v?.readOnlyCalendar) return t('Sign note', 'Firmar nota')
+  return can('billing_access') ? t('Finish visit', 'Terminar visita') : t('Sign & complete', 'Firmar y completar')
+})
+const finishing = ref<{ appointment: AppointmentRow; signedAt: string } | null>(null)
+async function closeFinishedVisit(completed: boolean) {
   const a = selectedAppointment.value
   if (!a) return
   selectedAppointment.value = null
   listOpen.value = false
   void unsignedRef.value?.reload()
-  if (completed) {
-    const name = privacyMode.value ? '' : patientName(a)
-    showToast(name ? t(`${name}: visit completed`, `${name}: visita completada`) : t('Visit completed', 'Visita completada'), 'success')
-  }
   // Below lg the page itself scrolls, and the note was long: start the list
   // from its top rather than wherever the sign button was.
   if (!isLg.value) window.scrollTo({ top: 0 })
+  if (!completed) return
+  finishing.value = { appointment: a, signedAt: new Date().toISOString() }
+  await openEditModal(a)
+  // The window could not load: the visit is done all the same, and says so.
+  if (!panelInputs.value || panelInputs.value.appointment.id !== a.id) {
+    finishing.value = null
+    toastFinished(a, null, null)
+  }
+}
+
+/** "<Nombre>: firmada, cobrada con bono y reservada lun 4 ene · 10:00", or "visita completada". */
+function toastFinished(a: AppointmentRow, payment: AppointmentPanelInputs['payment'] | null, next: string | null) {
+  const name = privacyMode.value ? '' : patientName(a)
+  const charged = payment?.kind === 'bono' ? t('charged with a bono', 'cobrada con bono') : payment?.kind === 'settled' ? t('charged', 'cobrada') : ''
+  const booked = next ? t(`booked ${next}`, `reservada ${next}`) : ''
+  if (!charged && !booked) {
+    showToast(name ? t(`${name}: visit completed`, `${name}: visita completada`) : t('Visit completed', 'Visita completada'), 'success')
+    return
+  }
+  const parts = [t('signed', 'firmada'), charged, booked].filter(Boolean)
+  const line = new Intl.ListFormat(uiLocaleTag(preference.value), { type: 'conjunction' }).format(parts)
+  showToast(name ? `${name}: ${line}` : line.charAt(0).toUpperCase() + line.slice(1), 'success', 6000)
+}
+
+// The window closed. After finishing a visit: what it charged (the visit's
+// payment, read again) and the next visit booked since it was signed.
+async function onDialogClose() {
+  panelInputs.value = null
+  const f = finishing.value
+  finishing.value = null
+  if (!f) return
+  const [inputs, { data: nextRows }] = await Promise.all([
+    loadPanel(f.appointment.id).catch(() => null),
+    supabase
+      .from('appointments')
+      .select('starts_at')
+      .eq('patient_id', f.appointment.patient_id)
+      .eq('status', 'booked')
+      .is('deleted_at', null)
+      .gt('starts_at', f.appointment.starts_at)
+      .gte('created_at', f.signedAt)
+      .order('starts_at')
+      .limit(1),
+  ])
+  const next = (nextRows as { starts_at: string }[] | null)?.[0]?.starts_at ?? null
+  const nextLabel = next ? `${new Date(next).toLocaleDateString(uiLocaleTag(preference.value), { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, '')} · ${clockTime(next)}` : null
+  toastFinished(f.appointment, inputs?.payment ?? null, nextLabel)
+  await refreshDay()
 }
 
 // The panel needs a round trip or two before it can open, so the button says
@@ -413,20 +464,6 @@ function arrivedById(id: string) {
   if (a) void toggleCheckedIn(a)
 }
 
-// "No ha venido" on the Ahora card, confirmed there. Selected back: an update
-// RLS refuses changes no row and reports no error.
-async function markNoShow(appt: AppointmentRow) {
-  const { data: changed, error } = await supabase.from('appointments').update({ status: 'no_show' }).eq('id', appt.id).select('id')
-  if (error || !changed?.length) {
-    showToast(t("Couldn't mark it as a no-show. Try again, or ask the front desk.", 'No se ha podido marcar como «No vino». Inténtalo de nuevo o pídeselo a recepción.'), 'error', 6000)
-    return
-  }
-  fire('appointment.no_show', { patientId: appt.patient_id, appointmentId: appt.id })
-  const name = privacyMode.value ? '' : patientName(appt)
-  showToast(name ? t(`${name}: marked as a no-show`, `${name}: no ha venido`) : t('Marked as a no-show', 'Marcada como «No vino»'), 'success')
-  await refreshDay()
-  void unsignedRef.value?.reload()
-}
 
 // In the staff member's language, not the browser's: the server renders it
 // too, and with `undefined` the two disagreed ("Thursday, Nov 5" against
@@ -452,65 +489,72 @@ onMounted(() => warmChunks(() => [
       :reference-loaded="referenceLoaded"
       :team-members="teamMembers"
       :clock="clockFor"
+      :visit-open="!!selectedAppointment"
       @prev="anchorDate = addDays(anchorDate, -1)"
       @today="anchorDate = new Date()"
       @next="anchorDate = addDays(anchorDate, 1)"
     >
       <PractitionerUnsignedNotes ref="unsignedRef" :clinic-id="store.currentClinicId" :practitioner-id="practitionerId || null" :privacy-mode="privacyMode" @open="openUnsigned" />
+      <template #visit>
+        <NuxtLink
+          v-if="selectedAppointment"
+          :to="`/patients/${selectedAppointment.patient_id}`"
+          target="_blank"
+          class="flex h-9 w-9 items-center justify-center rounded-ctl text-ink-600 hover:bg-surface-subtle touch:h-11 touch:w-11"
+          :title="t('Open the record', 'Ver ficha')"
+          :aria-label="t(`Open the patient's record`, 'Ver ficha del paciente')"
+          data-cy="rail-profile"
+        >
+          <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="8" cy="5.5" r="2.75" /><path d="M2.75 14c.6-2.6 2.7-4.25 5.25-4.25s4.65 1.65 5.25 4.25" stroke-linecap="round" /></svg>
+        </NuxtLink>
+        <button
+          type="button"
+          class="inline-flex h-10 items-center rounded-[10px] bg-brand px-[18px] text-[14px] text-brand-on hover:bg-brand-hover disabled:opacity-60 touch:h-11"
+          :disabled="patientViewRef?.signing"
+          data-cy="myday-sign"
+          @click="patientViewRef?.finish()"
+        >{{ finishLabel }}</button>
+      </template>
     </PractitionerMyDayHeader>
 
-    <!-- A visit open: the day folded to a strip of times, the patient, the note.
-    (Its redesign is the next part of this work; it is kept as it was.) -->
-    <div v-if="selectedAppointment" class="flex-1 bg-surface-page lg:flex lg:min-h-0 lg:overflow-hidden">
-      <aside
-        class="shrink-0 border-b border-line bg-surface-sidebar lg:overflow-y-auto lg:border-b-0 lg:border-r"
-        :class="listFolded ? 'lg:w-[76px]' : 'lg:w-[372px]'"
+    <!-- A visit open: the day folded to a strip of times, the patient, the
+    note and the history. -->
+    <div v-if="selectedAppointment" class="flex-1 bg-surface lg:flex lg:min-h-0 lg:overflow-hidden">
+      <nav
+        class="shrink-0 border-b border-line bg-surface lg:overflow-y-auto lg:border-b-0 lg:border-r"
+        :class="listFolded ? 'lg:w-16' : 'lg:w-[372px]'"
         :aria-label="t(`The day's visits`, 'Visitas del día')"
         data-cy="myday-worklist"
         :data-folded="listFolded"
       >
-        <!-- Folded: a strip of times, the open visit marked, red flags dotted. -->
-        <div v-if="listFolded" class="flex items-center gap-1 overflow-x-auto px-2 py-2 lg:flex-col lg:overflow-x-visible lg:px-2">
+        <!-- Folded: the times only -- done grey, missed struck through, this one marked. -->
+        <div v-if="listFolded" class="flex items-center gap-0.5 overflow-x-auto px-2 py-2 lg:flex-col lg:overflow-x-visible lg:px-0 lg:py-3">
           <button
             type="button"
-            class="flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-ctl border border-line-control bg-surface px-2.5 text-ink-500 hover:border-line-controlHover lg:h-auto lg:w-[60px] lg:flex-col lg:gap-0.5 lg:px-0 lg:py-1.5"
+            class="flex h-9 w-11 shrink-0 items-center justify-center rounded-ctl text-ink-600 hover:bg-surface-subtle lg:mb-1.5 touch:h-11"
+            :title="t('Show the whole day', 'Ver el día entero')"
             :aria-label="t('Show the whole day', 'Ver el día entero')"
             data-cy="myday-list-open"
             @click="listOpen = true"
           >
-            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h11" /></svg>
-            <span class="tabular-nums text-[11px] text-ink-muted2">{{ chartedAppointmentIds.size }}/{{ appointments.length }}</span>
+            <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h11" stroke-linecap="round" /></svg>
           </button>
-          <ul class="flex items-center gap-1 lg:flex-col lg:gap-0.5">
-            <li v-for="a in appointments" :key="a.id" class="relative shrink-0">
-              <button
-                type="button"
-                class="flex w-[60px] flex-col items-center gap-[3px] rounded-ctl border py-1.5"
-                :class="selectedAppointment?.id === a.id ? 'border-brand bg-brand-tint' : 'border-transparent hover:bg-surface-subtle'"
-                :aria-current="selectedAppointment?.id === a.id || undefined"
-                :aria-label="`${formatTime(a.starts_at)} ${privacyMode ? '' : patientName(a)}`"
-                data-cy="myday-strip-visit"
-                @click="selectAppointment(a)"
-              >
-                <span class="tabular-nums text-[11px]" :class="selectedAppointment?.id === a.id ? 'font-semibold text-brand-text' : 'text-ink-faint'">{{ formatTime(a.starts_at) }}</span>
-                <span
-                  class="flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-normal"
-                  :class="[
-                    selectedAppointment?.id === a.id ? 'bg-brand text-brand-on' : a.status === 'completed' ? 'bg-success-bg text-success-text' : a.status === 'no_show' ? 'bg-danger-bg text-danger-text' : 'bg-brand-tint text-brand-text',
-                    { 'blur-sm select-none': privacyMode },
-                  ]"
-                >
-                  <svg v-if="a.status === 'completed' && selectedAppointment?.id !== a.id" width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2.5 6.2l2.4 2.4 4.6-5.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
-                  <template v-else>{{ initialsOf(a) }}</template>
-                </span>
-              </button>
-              <span
-                v-if="a.patients?.red_flags?.trim()"
-                class="pointer-events-none absolute right-[11px] top-[22px] h-2 w-2 rounded-full border-2 border-surface-sidebar bg-danger-text"
-                :title="t('Red flags on the record', 'Señales rojas en la ficha')"
-              />
-            </li>
-          </ul>
+          <button
+            v-for="a in appointments"
+            :key="a.id"
+            type="button"
+            class="flex w-12 shrink-0 justify-center rounded-ctl py-2 text-[11.5px] tabular-nums touch:py-3"
+            :class="[
+              selectedAppointment?.id === a.id ? 'bg-surface-subtle font-semibold text-ink-900' : a.status === 'completed' || a.status === 'no_show' ? 'text-ink-faint hover:bg-surface-subtle' : 'text-ink-muted2 hover:bg-surface-subtle',
+              { 'line-through': a.status === 'no_show' },
+            ]"
+            :aria-current="selectedAppointment?.id === a.id || undefined"
+            :aria-label="`${formatTime(a.starts_at)} ${privacyMode ? '' : patientName(a)}`"
+            :title="privacyMode ? formatTime(a.starts_at) : `${formatTime(a.starts_at)} · ${patientName(a)}`"
+            :data-state="a.status"
+            data-cy="myday-strip-visit"
+            @click="selectAppointment(a)"
+          >{{ formatTime(a.starts_at) }}</button>
         </div>
 
         <!-- The whole day, beside the open visit: one line each. -->
@@ -534,35 +578,39 @@ onMounted(() => warmChunks(() => [
             @arrived="toggleCheckedIn(a)"
           />
         </ul>
-      </aside>
+      </nav>
 
       <!-- The patient, in a column of its own beside the note (from lg). -->
-      <div v-if="isLg" class="w-[288px] shrink-0 overflow-y-auto border-r border-line bg-surface xl:w-[304px]" data-cy="myday-rail">
+      <aside v-if="isLg" class="w-[280px] shrink-0 overflow-y-auto border-r border-line bg-surface" :aria-label="t('Patient', 'Paciente')" data-cy="myday-rail">
         <PractitionerPatientRail
           :key="selectedAppointment.id"
           :patient-id="selectedAppointment.patient_id"
           :appointment-id="selectedAppointment.id"
           :starts-at="selectedAppointment.starts_at"
           :status="selectedAppointment.status"
-          :visit-line="visitLineOf(selectedAppointment)"
+          :visit-meta="visitMetaOf(selectedAppointment)"
+          :appointment-note="selectedAppointment.note"
         />
-      </div>
+      </aside>
 
-      <main class="min-w-0 flex-1 lg:overflow-y-auto">
+      <main class="min-w-0 flex-1 lg:overflow-hidden">
         <!-- :key forces a full teardown/recreate on every patient switch --
         without it, Vue patches the same instance (and everything it
-        mounts: ExamAutofill, FilesTab, VisitNotesTab, NotesPanel) with new
-        props instead of remounting, leaving stale component-local state
-        (a previous patient's noteId, an in-flight upload's captured
-        patientId) to silently attach the next patient's write to the
-        last one's record. See ExamAutofill.vue and FilesTab.vue for the
-        matching defense-in-depth fixes; this key is what makes those the
-        belt to this component's suspenders, not the only guard. -->
+        mounts: ExamAutofill, the history, the listings) with new props
+        instead of remounting, leaving stale component-local state (a
+        previous patient's noteId, an in-flight upload's captured patientId)
+        to silently attach the next patient's write to the last one's
+        record. See ExamAutofill.vue and FilesTab.vue for the matching
+        defense-in-depth fixes; this key is what makes those the belt to
+        this component's suspenders, not the only guard. -->
         <PractitionerMyDayPatientView
           :key="selectedAppointment.id"
+          ref="patientViewRef"
           :appointment="selectedAppointment"
           :rooms="rooms"
-          :visit-line="visitLineOf(selectedAppointment)"
+          :visit-meta="visitMetaOf(selectedAppointment)"
+          :appointment-note="selectedAppointment.note"
+          :patient-name="privacyMode ? '' : patientName(selectedAppointment)"
           :pinned-patient="!isLg"
           @charted="refreshDay"
           @done="closeFinishedVisit"
@@ -607,7 +655,7 @@ onMounted(() => warmChunks(() => [
               :opening="openingPanelId === nowVisit.id"
               @start="selectAppointment(nowVisit!)"
               @details="openEditModal(nowVisit!)"
-              @no-show="markNoShow(nowVisit!)"
+              @no-show="openEditModal(nowVisit!)"
               @open="(w) => openById(w.id)"
             />
 
@@ -674,7 +722,7 @@ onMounted(() => warmChunks(() => [
 
     <!-- The e2e suite pins the side panel (clickOpensPanel), as on the calendar. -->
     <LazyCalendarAppointmentPanel
-      v-if="panelInputs && sidePanelPinned"
+      v-if="panelInputs && sidePanelPinned && !finishing"
       :key="panelInputs.appointment.id"
       :appointment="panelInputs.appointment"
       :view="panelInputs.view"
@@ -686,13 +734,14 @@ onMounted(() => warmChunks(() => [
       :overrides="panelInputs.overrides"
       :activity="panelInputs.activity"
       no-move
-      @close="panelInputs = null"
+      @close="onDialogClose"
       @changed="onPanelChanged"
       @book-next="navigateTo({ path: '/calendar', query: { patient: panelInputs!.appointment.patient_id } })"
     />
     <!-- The same window the calendar opens (canvas G1-G3), on La cita: what
          the side panel showed here. Moving a visit is the calendar's, so its
-         Mover opens that visit there. -->
+         Mover opens that visit there. After "Terminar visita" it is always
+         this window, told when the note was signed. -->
     <LazyCalendarCheckoutDialog
       v-else-if="panelInputs"
       :key="panelInputs.appointment.id"
@@ -708,7 +757,8 @@ onMounted(() => warmChunks(() => [
         overrides: panelInputs.overrides,
         activity: panelInputs.activity,
       }"
-      initial-tab="cita"
+      :initial-tab="finishing ? 'salida' : 'cita'"
+      :signed-note-at="finishing && finishing.appointment.id === panelInputs.appointment.id ? finishing.signedAt : null"
       :no-billing="!can('billing_access')"
       :owes-cents="panelInputs.view.owesCents"
       :stage="panelInputs.view.stage"
@@ -718,7 +768,7 @@ onMounted(() => warmChunks(() => [
       :step-min="15"
       :is-open-day="isOpenDayFor"
       :read-only="restricted('calendar_read_only')"
-      @close="panelInputs = null"
+      @close="onDialogClose"
       @changed="onPanelChanged"
       @reschedule="(id: string) => navigateTo({ path: '/calendar', query: { appointment: id } })"
       @book-on-calendar="navigateTo({ path: '/calendar', query: { patient: panelInputs!.appointment.patient_id } })"

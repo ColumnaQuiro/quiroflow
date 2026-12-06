@@ -31,9 +31,10 @@ describe('Form answers on My Day', () => {
         cy.visit('/practitioner')
         openMyDayVisit('Forma Rellena')
 
-        // On a tab of their own; what is brought over lands in the note,
-        // which stays mounted behind it.
-        cy.get('[data-cy=myday-tab-forms]').click()
+        // In the expanded history, on Formularios; what is brought over lands
+        // in the note, which stays mounted under the panel.
+        cy.get('[data-cy=myday-history-expand]').click()
+        cy.get('[data-cy=myday-history-panel-filter-form]').click()
         cy.get('[data-cy=form-answers-doc]').should('have.length', 1).and('contain.text', 'First visit form')
         cy.get('[data-cy=form-answer]').should('have.length', 2)
         cy.get('[data-cy=form-answers]').should('not.contain.text', 'First name').and('not.contain.text', 'I agree')

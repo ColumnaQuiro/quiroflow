@@ -13,7 +13,15 @@ import { syncListingLine } from '~/utils/spinalListings'
 // modifier + 60-code grid is real, valuable functionality that predates
 // this redesign, so it's kept intact but tucked behind an "Advanced
 // findings picker" disclosure instead of always taking up the whole card.
-const props = defineProps<{ appointmentId: string; patientId: string }>()
+// Mi Día (6 Dec 2026 redesign, canvas V3-C1) draws it as a document: each
+// section a label, borderless text and a hairline, and under it in grey what
+// that section said last time (`previous`, reference only -- nothing is
+// copied from it). The listing sits inside Action and the exercises under
+// Plan, through the `after-Action` / `after-Plan` slots; the findings picker
+// is folded behind "Hallazgos" under Objective. Where the note stands
+// (saving, saved, failed) is exposed for the page to show, not drawn here.
+type Section = 'Subjective' | 'Objective' | 'Action' | 'Plan'
+const props = defineProps<{ appointmentId: string; patientId: string; previous?: { day: string; sections: Partial<Record<Section, string>> } | null }>()
 const emit = defineEmits<{ saved: [] }>()
 
 const supabase = useSupabaseClient()
@@ -27,9 +35,9 @@ const SEGMENTS: Segment[] = [
   ...['L1', 'L2', 'L3', 'L4', 'L5'].map((level) => ({ level, band: 'lumbar' as const })),
 ]
 const BAND_CLASS: Record<Segment['band'], string> = {
-  cervical: 'bg-[#EAF6F6]',
-  thoracic: 'bg-success-bg2',
-  lumbar: 'bg-[#F5F0FB]',
+  cervical: 'bg-surface-subtle',
+  thoracic: 'bg-surface-subtle2',
+  lumbar: 'bg-surface-subtle',
 }
 
 const MODIFIERS = ['Left', 'Right', 'Pos', 'Ant', 'Sup', 'Inf'] as const
@@ -149,7 +157,7 @@ const autosave = useVisitNoteAutosave({
     if (created) emit('saved')
   },
 })
-const { state: saveState, errorKind: saveErrorKind } = autosave
+const { state: saveState, errorKind: saveErrorKind, savedAt } = autosave
 
 // Typed before the note on this visit had loaded: saving then would insert a
 // second note beside it, so the change waits for the load.
@@ -269,7 +277,39 @@ function bringSection(section: 'Subjective' | 'Objective' | 'Action' | 'Plan' | 
   saveSoon()
 }
 
-defineExpose({ save, copyLastNote, setListingLine, bringSection })
+/** "Reintentar" on a failed save. */
+function retry() {
+  void autosave.save()
+}
+
+defineExpose({ save, copyLastNote, setListingLine, bringSection, saveState, saveErrorKind, savedAt, retry })
+
+const values = { Subjective: subjective, Objective: objective, Action: action, Plan: plan } as const
+const FIELDS = computed<{ key: Section; label: string; placeholder: string }[]>(() => [
+  { key: 'Subjective', label: t('Subjective', 'Subjetivo'), placeholder: t('How they come in today, what has changed since last time…', 'Cómo viene hoy, qué ha cambiado desde la última vez…') },
+  { key: 'Objective', label: t('Objective', 'Objetivo'), placeholder: t('What you find on examination: tests, palpation, mobility…', 'Lo que encuentras al explorar: pruebas, palpación, movilidad…') },
+  { key: 'Action', label: t('Action', 'Acción'), placeholder: t('What you do today…', 'Lo que haces hoy…') },
+  { key: 'Plan', label: t('Plan', 'Plan'), placeholder: t('Recommendations until next time: posture, activity, when they come back…', 'Recomendaciones hasta la próxima: postura, actividad, cuándo vuelve…') },
+])
+const CY: Record<Section, string> = { Subjective: 'soap-subjective', Objective: 'soap-objective', Action: 'soap-action', Plan: 'soap-plan' }
+
+// Each box grows with what is written in it, as a page would, rather than
+// scrolling inside a fixed height.
+const boxes = ref<Record<string, HTMLTextAreaElement | null>>({})
+function fit(el: HTMLTextAreaElement | null | undefined) {
+  if (!el) return
+  el.style.height = 'auto'
+  el.style.height = `${el.scrollHeight}px`
+}
+function fitAll() {
+  nextTick(() => Object.values(boxes.value).forEach(fit))
+}
+watch([subjective, objective, action, plan], fitAll)
+onMounted(fitAll)
+function onBoxInput(e: Event) {
+  fit(e.target as HTMLTextAreaElement)
+  touch()
+}
 
 // Ties each visible <label> to the field under it (for/id), so a screen
 // reader announces the field by its name.
@@ -277,153 +317,109 @@ const fieldId = useId()
 </script>
 
 <template>
-  <div>
-    <!-- Quick add -->
-    <div class="border-b border-line-row px-5 py-3">
-      <div class="flex items-center justify-between">
-        <p class="text-[11px] font-medium uppercase tracking-[.04em] text-ink-faint">{{ t('Quick add', 'Añadir rápido') }}</p>
-        <div class="flex items-center gap-2.5">
-          <AppointmentsNoteSaveStatus :state="saveState" :error-kind="saveErrorKind" />
+  <div data-cy="soap-note">
+    <div v-for="f in FIELDS" :key="f.key" class="flex flex-col gap-2 border-b border-line py-4" :data-cy="`soap-field-${f.key}`">
+      <div class="flex items-baseline gap-3">
+        <label :for="`${fieldId}-${f.key}`" class="text-[12.5px] font-medium text-ink-700">{{ f.label }}</label>
+        <slot :name="`head-${f.key}`" />
+        <button
+          v-if="f.key === 'Objective'"
+          type="button"
+          class="ml-auto text-[12.5px] text-ink-muted2 underline decoration-line-control underline-offset-[3px] hover:text-ink-900 hover:decoration-ink-900"
+          :aria-expanded="advancedOpen"
+          data-cy="soap-findings-toggle"
+          @click="advancedOpen = !advancedOpen"
+        >{{ advancedOpen ? t('Hide findings', 'Ocultar hallazgos') : t('+ Findings', '+ Hallazgos') }}</button>
+      </div>
+      <textarea
+        :id="`${fieldId}-${f.key}`"
+        :ref="(el) => (boxes[f.key] = el as HTMLTextAreaElement | null)"
+        v-model="values[f.key].value"
+        rows="1"
+        :placeholder="f.placeholder"
+        :data-cy="CY[f.key]"
+        class="block w-full resize-none overflow-hidden border-0 bg-transparent p-0 text-[14.5px] leading-[1.6] text-ink-900 placeholder:text-ink-faint focus:outline-none focus:ring-0"
+        @input="onBoxInput"
+      ></textarea>
+
+      <!-- The findings picker, folded under Objective: what it adds lands there. -->
+      <div v-if="f.key === 'Objective' && advancedOpen" class="mt-1 flex flex-col gap-3" data-cy="soap-findings">
+        <div class="flex flex-wrap gap-1.5">
           <button
+            v-for="chip in QUICK_ADD_FINDINGS"
+            :key="chip"
             type="button"
-            class="rounded-ctlSm border border-line-control bg-surface px-2.5 py-1 text-[12px] font-normal text-ink-700 hover:border-line-controlHover disabled:cursor-not-allowed disabled:opacity-40"
-            :disabled="saveState === 'saving' || (saveState !== 'dirty' && saveState !== 'error')"
-            @click="autosave.save()"
+            class="rounded-pill bg-surface-subtle px-2.5 py-1 text-[12px] text-ink-700 hover:bg-surface-subtle2"
+            @click="pickCode(chip)"
           >
-            {{ t('Save note', 'Guardar nota') }}
+            {{ chip }}
           </button>
         </div>
-      </div>
-      <div class="mt-2 flex flex-wrap gap-1.5">
-        <button
-          v-for="chip in QUICK_ADD_FINDINGS"
-          :key="chip"
-          type="button"
-          class="rounded-ctl border border-chip-border bg-chip-bg px-2.5 py-1 text-[12px] font-normal text-chip-text hover:border-line-controlHover hover:bg-chip-bg2"
-          @click="pickCode(chip)"
-        >
-          {{ chip }}
-        </button>
-      </div>
-    </div>
-
-    <!-- S/O/A/P grid -->
-    <div class="grid grid-cols-1 gap-3 p-5">
-      <div>
-        <label :for="`${fieldId}-subjective`" class="mb-1 block text-[11px] font-medium uppercase tracking-[.04em] text-ink-faint">{{ t('Subjective', 'Subjetivo') }}</label>
-        <textarea :id="`${fieldId}-subjective`"
-          v-model="subjective"
-          data-cy="soap-subjective"
-          class="w-full min-h-[96px] rounded-ctl border border-line-control bg-surface px-3 py-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
-          @input="touch"
-        ></textarea>
-      </div>
-      <div>
-        <label :for="`${fieldId}-objective`" class="mb-1 block text-[11px] font-medium uppercase tracking-[.04em] text-ink-faint">{{ t('Objective', 'Objetivo') }}</label>
-        <textarea :id="`${fieldId}-objective`"
-          v-model="objective"
-          data-cy="soap-objective"
-          class="w-full min-h-[96px] rounded-ctl border border-line-control bg-surface px-3 py-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
-          @input="touch"
-        ></textarea>
-      </div>
-      <div>
-        <label :for="`${fieldId}-action`" class="mb-1 block text-[11px] font-medium uppercase tracking-[.04em] text-ink-faint">{{ t('Action', 'Acción') }}</label>
-        <textarea :id="`${fieldId}-action`"
-          v-model="action"
-          data-cy="soap-action"
-          class="w-full min-h-[76px] rounded-ctl border border-line-control bg-surface px-3 py-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
-          @input="touch"
-        ></textarea>
-      </div>
-      <div>
-        <label :for="`${fieldId}-plan`" class="mb-1 block text-[11px] font-medium uppercase tracking-[.04em] text-ink-faint">{{ t('Plan', 'Plan') }}</label>
-        <textarea :id="`${fieldId}-plan`"
-          v-model="plan"
-          data-cy="soap-plan"
-          class="w-full min-h-[76px] rounded-ctl border border-line-control bg-surface px-3 py-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
-          @input="touch"
-        ></textarea>
-      </div>
-    </div>
-
-    <!-- Advanced findings picker (spine segments, modifiers, code grid) -->
-    <div class="border-t border-line-row">
-      <button
-        type="button"
-        class="flex w-full items-center justify-between px-5 py-2.5 text-[12.5px] font-normal text-ink-muted2 hover:text-ink-600"
-        @click="advancedOpen = !advancedOpen"
-      >
-        <span>{{ t('Advanced findings picker (spine segments & codes)', 'Selector avanzado de hallazgos (segmentos vertebrales y códigos)') }}</span>
-        <svg width="9" height="9" viewBox="0 0 10 10" class="shrink-0 transition-transform" :class="{ 'rotate-180': advancedOpen }">
-          <path d="M2 4l3 3 3-3" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round" />
-        </svg>
-      </button>
-
-      <div v-if="advancedOpen" class="flex flex-col gap-4 border-t border-line-row p-3 lg:flex-row">
-        <!-- Spine segment selector -->
-        <div class="w-full shrink-0 overflow-y-auto lg:w-40" style="max-height: 420px">
-          <div v-for="seg in SEGMENTS" :key="seg.level" class="mb-0.5 flex items-center gap-1 rounded-ctlSm px-1 py-0.5 text-[11px]" :class="BAND_CLASS[seg.band]">
-            <button
-              type="button"
-              class="w-5 rounded-[5px] text-center font-normal"
-              :class="selectedSegment?.level === seg.level && selectedSegment?.side === 'L' ? 'bg-brand text-brand-on' : 'text-ink-muted2 hover:bg-surface'"
-              @click="pickSegment(seg.level, 'L')"
-            >
-              L
-            </button>
-            <span class="flex-1 text-center font-normal text-ink-600">{{ seg.level }}</span>
-            <button
-              type="button"
-              class="w-5 rounded-[5px] text-center font-normal"
-              :class="selectedSegment?.level === seg.level && selectedSegment?.side === 'R' ? 'bg-brand text-brand-on' : 'text-ink-muted2 hover:bg-surface'"
-              @click="pickSegment(seg.level, 'R')"
-            >
-              R
-            </button>
+        <div class="flex flex-col gap-4 lg:flex-row">
+          <div class="w-full shrink-0 overflow-y-auto lg:w-40" style="max-height: 420px">
+            <div v-for="seg in SEGMENTS" :key="seg.level" class="mb-0.5 flex items-center gap-1 rounded-ctlSm px-1 py-0.5 text-[11px]" :class="BAND_CLASS[seg.band]">
+              <button
+                type="button"
+                class="w-5 rounded-[5px] text-center font-normal"
+                :class="selectedSegment?.level === seg.level && selectedSegment?.side === 'L' ? 'bg-brand-tint text-brand-text' : 'text-ink-muted2 hover:bg-surface'"
+                @click="pickSegment(seg.level, 'L')"
+              >
+                L
+              </button>
+              <span class="flex-1 text-center font-normal text-ink-600">{{ seg.level }}</span>
+              <button
+                type="button"
+                class="w-5 rounded-[5px] text-center font-normal"
+                :class="selectedSegment?.level === seg.level && selectedSegment?.side === 'R' ? 'bg-brand-tint text-brand-text' : 'text-ink-muted2 hover:bg-surface'"
+                @click="pickSegment(seg.level, 'R')"
+              >
+                R
+              </button>
+            </div>
           </div>
-        </div>
-
-        <!-- Utility + modifier + code grid -->
-        <div class="min-w-0 flex-1">
-          <p class="text-[11.5px] text-ink-muted2">
-            {{ t('Selected:', 'Seleccionado:') }} <span class="font-normal text-ink-700">{{ selectedSegment ? `${selectedSegment.level}${selectedSegment.side}` : t('None', 'Ninguno') }}</span>
-            <span v-if="selectedModifier"> &middot; {{ selectedModifier }}</span>
-          </p>
-
-          <div class="mt-2 grid grid-cols-4 gap-1 text-[11px]">
-            <button type="button" class="rounded-ctlSm border border-line-control py-1.5 font-normal text-ink-500 hover:border-line-controlHover" @click="insertDatestamp">{{ t('Datestamp', 'Marca de fecha') }}</button>
-            <button type="button" class="rounded-ctlSm border border-line-control py-1.5 font-normal text-ink-500 hover:border-line-controlHover" @click="clearAll">{{ t('Clear all', 'Borrar todo') }}</button>
-            <button type="button" class="rounded-ctlSm border border-line-control py-1.5 font-normal text-ink-500 hover:border-line-controlHover" @click="newLine">{{ t('New line', 'Nueva línea') }}</button>
-            <button type="button" class="rounded-ctlSm border border-line-control py-1.5 font-normal text-ink-500 hover:border-line-controlHover" @click="undoLast">{{ t('Undo last', 'Deshacer último') }}</button>
-          </div>
-
-          <div class="mt-1 grid grid-cols-6 gap-1 text-[11px]">
-            <button
-              v-for="m in MODIFIERS"
-              :key="m"
-              type="button"
-              class="rounded-ctlSm py-1.5 font-normal"
-              :class="selectedModifier === m ? 'bg-brand text-brand-on' : 'bg-ink-700 text-surface hover:bg-ink-600'"
-              @click="toggleModifier(m)"
-            >
-              {{ m }}
-            </button>
-          </div>
-
-          <div class="mt-2 grid grid-cols-6 gap-1 text-[11px] leading-tight">
-            <button
-              v-for="code in CODE_GRID.flat()"
-              :key="code"
-              type="button"
-              class="rounded-ctlSm bg-brand-tint px-1 py-2 text-center font-normal text-brand-text2 hover:bg-brand-tintDeep"
-              @click="pickCode(code)"
-            >
-              {{ code }}
-            </button>
+          <div class="min-w-0 flex-1">
+            <p class="text-[11.5px] text-ink-muted2">
+              {{ t('Selected:', 'Seleccionado:') }} <span class="font-normal text-ink-700">{{ selectedSegment ? `${selectedSegment.level}${selectedSegment.side}` : t('None', 'Ninguno') }}</span>
+              <span v-if="selectedModifier"> &middot; {{ selectedModifier }}</span>
+            </p>
+            <div class="mt-2 grid grid-cols-4 gap-1 text-[11px]">
+              <button type="button" class="rounded-ctlSm py-1.5 font-normal text-ink-600 hover:bg-surface-subtle" @click="insertDatestamp">{{ t('Datestamp', 'Marca de fecha') }}</button>
+              <button type="button" class="rounded-ctlSm py-1.5 font-normal text-ink-600 hover:bg-surface-subtle" @click="clearAll">{{ t('Clear all', 'Borrar todo') }}</button>
+              <button type="button" class="rounded-ctlSm py-1.5 font-normal text-ink-600 hover:bg-surface-subtle" @click="newLine">{{ t('New line', 'Nueva línea') }}</button>
+              <button type="button" class="rounded-ctlSm py-1.5 font-normal text-ink-600 hover:bg-surface-subtle" @click="undoLast">{{ t('Undo last', 'Deshacer último') }}</button>
+            </div>
+            <div class="mt-1 grid grid-cols-6 gap-1 text-[11px]">
+              <button
+                v-for="m in MODIFIERS"
+                :key="m"
+                type="button"
+                class="rounded-ctlSm py-1.5 font-normal"
+                :class="selectedModifier === m ? 'bg-brand-tint text-brand-text' : 'bg-surface-subtle text-ink-700 hover:bg-surface-subtle2'"
+                @click="toggleModifier(m)"
+              >
+                {{ m }}
+              </button>
+            </div>
+            <div class="mt-2 grid grid-cols-6 gap-1 text-[11px] leading-tight">
+              <button
+                v-for="code in CODE_GRID.flat()"
+                :key="code"
+                type="button"
+                class="rounded-ctlSm bg-surface-subtle px-1 py-2 text-center font-normal text-ink-700 hover:bg-surface-subtle2"
+                @click="pickCode(code)"
+              >
+                {{ code }}
+              </button>
+            </div>
           </div>
         </div>
       </div>
+
+      <slot :name="`after-${f.key}`" />
+      <p v-if="previous?.sections[f.key]" class="flex items-baseline gap-2.5 text-[12.5px] leading-[1.5] text-ink-muted2" :data-cy="`soap-last-${f.key}`">
+        <span class="shrink-0 tabular-nums">{{ previous.day }}</span>
+        <span class="min-w-0 whitespace-pre-line break-words">{{ previous.sections[f.key] }}</span>
+      </p>
     </div>
   </div>
 </template>

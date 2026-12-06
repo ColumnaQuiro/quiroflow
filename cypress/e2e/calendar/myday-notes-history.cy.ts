@@ -1,7 +1,7 @@
 import { todayAt } from '../../support/calendar'
 import { openMyDayVisit } from '../../support/myday'
 
-// My Day's History tab: every earlier note under its S / O / A / P headings
+// My Day's history, expanded on Notas: every earlier note under its S / O / A / P headings
 // rather than as text with "Subjective:" inside it, and the note's Edit and
 // Delete in its header -- always shown, never over the note, and on a touch
 // screen too, where the hover that used to reveal them never happens.
@@ -30,7 +30,10 @@ describe('My Day notes history', () => {
               cy.login(account.email, account.password)
               cy.visit('/practitioner')
               openMyDayVisit('Olga Historial')
-              cy.get('[data-cy=myday-tab-history]').click()
+              // In the column, the newest note's first lines; in full once expanded.
+              cy.get('[data-cy=myday-history-item][data-kind=note]', { timeout: 20000 }).should('have.length', 2).first().should('contain.text', 'Pain 3/10')
+              cy.get('[data-cy=myday-history-expand]').click()
+              cy.get('[data-cy=myday-history-panel-filter-note]').click()
 
               cy.get('[data-cy=note-history-item]', { timeout: 20000 }).should('have.length', 2)
               cy.get('[data-cy=note-history-item]').first().within(() => {

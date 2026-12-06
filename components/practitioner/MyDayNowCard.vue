@@ -104,12 +104,6 @@ const planLine = computed(() => {
 })
 
 const roomQueue = computed(() => (props.marksArrival && props.waiting.length >= 2 ? props.waiting : []))
-const confirmNoShow = ref(false)
-const noShowTitle = computed(() => {
-  if (props.privacyMode) return t('Mark this visit as a no-show?', '¿Marcar que esta persona no ha venido?')
-  const name = nameOf(props.visit)
-  return t(`Mark ${name} as a no-show?`, `¿Marcar que ${name} no ha venido?`)
-})
 </script>
 
 <template>
@@ -156,8 +150,9 @@ const noShowTitle = computed(() => {
           v-if="canAct && !visit.checked_in_at"
           type="button"
           class="ml-auto inline-flex h-11 items-center rounded-[10px] px-3 text-[14px] text-ink-700 hover:bg-surface-subtle2"
+          :title="t('Opens the appointment, where it is marked as a no-show (and any fee for it)', 'Abre la cita, donde se marca «No vino» (y la penalización, si la hay)')"
           data-cy="myday-now-no-show"
-          @click="confirmNoShow = true"
+          @click="emit('noShow')"
         >{{ t("Didn't come", 'No ha venido') }}</button>
       </div>
     </div>
@@ -180,15 +175,5 @@ const noShowTitle = computed(() => {
       <p class="text-[12px] leading-snug text-ink-muted2">{{ t('In order of arrival. When you finish with one, the next comes in.', 'Por orden de llegada. Al terminar con uno, pasa el siguiente.') }}</p>
     </div>
 
-    <UiConfirmDialog
-      v-if="confirmNoShow"
-      :title="noShowTitle"
-      :confirm-label="t(`Didn't come`, 'No ha venido')"
-      :cancel-label="t('Cancel', 'Cancelar')"
-      @cancel="confirmNoShow = false"
-      @confirm="confirmNoShow = false; emit('noShow')"
-    >
-      <p class="text-[14px] leading-relaxed text-ink-500">{{ t('The visit is recorded as missed («No-show»).', 'La cita queda como «No vino».') }}</p>
-    </UiConfirmDialog>
   </section>
 </template>

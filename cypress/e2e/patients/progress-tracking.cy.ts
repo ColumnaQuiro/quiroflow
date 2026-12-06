@@ -1,8 +1,8 @@
 import { todayAt } from '../../support/calendar'
-import { openMyDayVisit } from '../../support/myday'
 
-// Pain 0-10 visit by visit (visit_pain_scores): tapped by the practitioner
-// beside the note on My Day, given by the patient right after "Ya estoy aquí",
+// Pain 0-10 visit by visit (visit_pain_scores): given by the patient right
+// after "Ya estoy aquí" (My Day no longer asks the practitioner for it since
+// the 6 Dec 2026 redesign; scores already written still count),
 // and read back on the record's Progress tab as a curve, a table and the
 // re-exam PDF. The practitioner's score counts over the patient's.
 const daysAgo = (d: number) => {
@@ -13,7 +13,7 @@ const daysAgo = (d: number) => {
 const minutesFromNow = (m: number) => new Date(Date.now() + m * 60_000).toISOString()
 
 describe('Progress tracking', () => {
-  it('scores pain on My Day and shows the curve and the report on the record', () => {
+  it('shows the curve and the report on the record', () => {
     cy.seedStaffAccount().then((account) => {
       cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Irene', lastName: 'Campos' }).then((patient) => {
         const past = (d: number, score: Record<string, number>) =>
@@ -24,19 +24,9 @@ describe('Progress tracking', () => {
         past(14, { patient_score: 7 })
         past(7, { patient_score: 6, practitioner_score: 5 })
         cy.task<{ id: string }>('db:createAppointment', { accountId: account.accountId, clinicId: account.clinicId, patientId: patient.id, practitionerId: account.teamMemberId, startsAt: todayAt(10, 0) }).then((today) => {
-          cy.task('db:insertRows', { table: 'visit_pain_scores', rows: [{ account_id: account.accountId, appointment_id: today.id, patient_score: 4 }] })
-          cy.intercept({ url: '**/rest/v1/visit_pain_scores*', method: 'POST' }).as('painSave')
+          cy.task('db:insertRows', { table: 'visit_pain_scores', rows: [{ account_id: account.accountId, appointment_id: today.id, patient_score: 4, practitioner_score: 3 }] })
 
           cy.login(account.email, account.password)
-          cy.visit('/practitioner')
-          openMyDayVisit('Irene Campos')
-          cy.get('[data-cy=pain-score-patient]').should('contain', '4')
-          cy.get('[data-cy=pain-score-3]').click()
-          cy.get('[data-cy=pain-score-3]').should('have.attr', 'aria-checked', 'true')
-          cy.wait('@painSave')
-          cy.task<{ practitioner_score: number; patient_score: number }[]>('db:selectRows', { table: 'visit_pain_scores', columns: 'practitioner_score, patient_score', match: { appointment_id: today.id } })
-            .its('0').should('deep.include', { practitioner_score: 3, patient_score: 4 })
-
           cy.visit(`/patients/${patient.id}?tab=progress`)
           cy.get('[data-cy=progress-tab][data-ready=true]', { timeout: 20000 })
           cy.get('[data-cy=progress-latest]').should('contain', '3')

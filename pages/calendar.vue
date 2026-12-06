@@ -152,7 +152,7 @@ interface AppointmentType {
 interface TeamMember { id: string; full_name: string; color: string; business_hours: BusinessHours | null }
 interface TeamMemberClinic { team_member_id: string; clinic_id: string; business_hours?: BusinessHours | null }
 
-interface AvailabilityBlock { id: string; room_id: string | null; practitioner_id: string | null; starts_at: string; ends_at: string; note: string | null; color: string | null; series_id: string | null }
+interface AvailabilityBlock { id: string; room_id: string | null; practitioner_id: string | null; starts_at: string; ends_at: string; note: string | null; color: string | null; series_id: string | null; kind: string | null }
 
 interface AppointmentRow {
   id: string
@@ -592,7 +592,9 @@ const blockModalOpen = ref(false)
 // "Ausencia imprevista": block a practitioner's days and move or cancel their visits in one go.
 const absenceOpen = ref(false)
 const editingBlock = ref<AvailabilityBlock | null>(null)
-const blockPrefill = ref<{ date: string; time: string; endTime?: string; roomId: string } | null>(null)
+// fromGrid: the day, column and times came from a stretch dragged on the grid,
+// so the dialog shows them as context instead of asking for them again.
+const blockPrefill = ref<{ date: string; time: string; endTime?: string; roomId: string; fromGrid?: boolean } | null>(null)
 
 // "Display" toggles, in the toolbar's display popover (CalendarDisplayOptions).
 //
@@ -1406,7 +1408,7 @@ async function loadAvailabilityBlocks() {
 
   const { data, error } = await supabase
     .from('availability_blocks')
-    .select('id, room_id, practitioner_id, starts_at, ends_at, note, color, series_id')
+    .select('id, room_id, practitioner_id, starts_at, ends_at, note, color, series_id, kind')
     .eq('clinic_id', store.currentClinicId)
     .lt('starts_at', rangeEnd.toISOString())
     .gt('ends_at', rangeStart.toISOString())
@@ -1582,6 +1584,9 @@ const weekColPx = computed(() => {
 function blockLabel(block: AvailabilityBlock) {
   if (block.note) return block.note
   const who = block.practitioner_id ? teamMembers.value.find((m) => m.id === block.practitioner_id)?.full_name : null
+  // A break, training or meeting says so ("Descanso"); a plain block says whose.
+  const kind = blockKindName(block.kind)
+  if (kind) return who ? `${t(kind.en, kind.es)} · ${who}` : t(kind.en, kind.es)
   if (who) return t(`Blocked for ${who}`, `Bloqueado para ${who}`)
   return block.room_id === null ? t('Blocked (whole clinic)', 'Bloqueado (toda la clínica)') : t('Blocked', 'Bloqueado')
 }
@@ -2695,6 +2700,11 @@ function blockBoxOnDay(block: AvailabilityBlock, day: Date, tops: HourTops, minF
 // The week column is too narrow for "Vacaciones · Lucía Fisio" on one line,
 // so the note is split where decide_staff_absence joined it: what it is, then
 // whose. A block with no note still says "Blocked".
+// The narrow week column's label for a block with no note: its kind, or "Blocked".
+function blockShortLabel(block: AvailabilityBlock): string {
+  const kind = blockKindName(block.kind)
+  return kind ? t(kind.en, kind.es) : t('Blocked', 'Bloqueado')
+}
 function blockLabelLines(block: AvailabilityBlock): [string, string] {
   if (!block.note) return [blockLabel(block), '']
   const [what, ...rest] = block.note.split(' · ')
@@ -4010,7 +4020,7 @@ function onRangeSelectUp() {
   const from = Math.min(sel.anchor, sel.cur)
   const to = Math.max(sel.anchor, sel.cur) + SLOT_MIN.value
   rangeSelect.value = { ...sel, done: true }
-  blockPrefill.value = { date: sel.dayKey, time: slotLabel(from), endTime: slotLabel(to), roomId: sel.roomId === '__none' ? '' : sel.roomId }
+  blockPrefill.value = { date: sel.dayKey, time: slotLabel(from), endTime: slotLabel(to), roomId: sel.roomId === '__none' ? '' : sel.roomId, fromGrid: true }
   editingBlock.value = null
   blockModalOpen.value = true
 }
@@ -5490,7 +5500,7 @@ function showNowLineOn(day: Date) {
                         <span class="max-w-full truncate font-normal text-ink-700">{{ blockLabelLines(block)[0] }}</span>
                         <span v-if="blockLabelLines(block)[1]" class="max-w-full truncate">{{ blockLabelLines(block)[1] }}</span>
                       </span>
-                      <span v-else class="max-w-full truncate rounded-[4px] bg-surface px-1 py-px tabular-nums text-ink-700">{{ t('Blocked', 'Bloqueado') }}</span>
+                      <span v-else class="max-w-full truncate rounded-[4px] bg-surface px-1 py-px tabular-nums text-ink-700">{{ blockShortLabel(block) }}</span>
                     </div>
 
                     <div
@@ -5831,6 +5841,7 @@ function showNowLineOn(day: Date) {
       :prefill-end-time="blockPrefill?.endTime"
       :prefill-room-id="blockPrefill?.roomId"
       :prefill-practitioner-id="prefillPractitionerId"
+      :from-grid="!editingBlock && !!blockPrefill?.fromGrid"
       @close="blockModalOpen = false"
       @saved="onBlockSaved"
     />

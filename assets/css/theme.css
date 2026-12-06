@@ -251,9 +251,9 @@ body strong {
   --color-cal-block-border: 205 209 218;
   /* Gridlines, all solid: the hour firmest, then the half hour, then the
      quarter, so an 11:15 visit can be placed without reading the gutter. */
-  --color-cal-hour: 217 220 227;
-  --color-cal-half: 230 232 236;
-  --color-cal-quarter: 240 241 244;
+  --color-cal-hour: 226 228 234;
+  --color-cal-half: 237 238 242;
+  --color-cal-quarter: 244 245 247;
 
   /* What a modal, drawer or command palette lays over the page behind it,
      always with an opacity (bg-scrim/40). Its own token because the

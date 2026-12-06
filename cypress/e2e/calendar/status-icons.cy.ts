@@ -30,14 +30,18 @@ describe('Calendar status icons', () => {
           cy.login(account.email, account.password)
           openCalendar()
 
-          // Every visit filled in its type's colour, an icon saying it is not firm yet.
+          // Every visit in its type's colour, an icon saying it is not firm yet.
           block('Sin Confirmar').should('have.attr', 'data-stage', 'pending').find('[data-cy=appt-status-badge][data-kind=pending]').should('have.attr', 'data-flag', 'pending')
           block('Quiere Cambiar').find('[data-cy=appt-status-badge][data-kind=resched]').should('have.attr', 'data-flag', 'resched')
           // Confirmed: no mark at all.
           block('Ya Confirmada').should('have.attr', 'data-stage', 'confirmed').find('[data-cy=appt-status-badge]').should('not.exist')
           expectBorder('Sin Confirmar', 'solid')
           expectBorder('Quiere Cambiar', 'solid')
-          painted('Sin Confirmar').should(($el) => expect(getComputedStyle($el[0]!).backgroundColor).to.eq('rgb(79, 70, 229)'))
+          // Tint + bar (canvas "Calendario — lujo y simplicidad", 6 Dec 2026):
+          // a soft wash of the type behind the name, the colour itself as a
+          // bar down the left edge.
+          painted('Sin Confirmar').should(($el) => expect(getComputedStyle($el[0]!).backgroundColor).not.to.eq('rgb(79, 70, 229)'))
+          painted('Sin Confirmar').find('[data-cy=appt-block-bar]').should('exist')
 
           // The gear: "Not confirmed" off takes the clock away, and only it.
           cy.get('[data-cy=calendar-display]').click()

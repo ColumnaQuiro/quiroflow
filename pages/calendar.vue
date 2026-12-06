@@ -5465,11 +5465,18 @@ function showNowLineOn(day: Date) {
                       </div>
                     </template>
 
+                    <!-- A week column with several rooms is narrower than
+                         "+ 17:00", and cut to the column the time lost its
+                         last digit. So both markers are at least the column
+                         wide and grow past it to fit the time, over the
+                         neighbour's blocks (z-10); the last column grows
+                         leftwards to stay inside the grid. -->
                     <template v-for="g in [ghostFor(toDateKey(day), col.id)]" :key="`ghost-${toDateKey(day)}-${col.id}`">
                       <div
                         v-if="g && g.free"
                         data-cy="slot-ghost"
-                        class="pointer-events-none absolute left-0.5 right-0.5 z-[15] flex items-center overflow-hidden whitespace-nowrap rounded-tile border-2 border-brand bg-surface px-1 text-[11px] font-normal text-brand-text"
+                        class="pointer-events-none absolute z-[15] flex w-max min-w-[calc(100%-4px)] items-center whitespace-nowrap rounded-tile border-2 border-brand bg-surface px-1 tabular-nums text-[11px] font-normal text-brand-text"
+                        :class="di === visibleWeekDays.length - 1 && ci === dayColumns.length - 1 ? 'right-0.5' : 'left-0.5'"
                         :style="{ top: `${slotTop(weekTops, g.min)}px`, height: `${slotHeight(weekTops, g.min) - 2}px` }"
                       >
                         + {{ g.label }}
@@ -5479,7 +5486,8 @@ function showNowLineOn(day: Date) {
                       <div
                         v-if="g && !g.taken"
                         data-cy="create-ghost"
-                        class="pointer-events-none absolute left-0.5 right-0.5 z-[15] flex items-center overflow-hidden whitespace-nowrap rounded-tile bg-brand px-1 text-[11px] font-normal text-brand-on"
+                        class="pointer-events-none absolute z-[15] flex w-max min-w-[calc(100%-4px)] items-center whitespace-nowrap rounded-tile bg-brand px-1 tabular-nums text-[11px] font-normal text-brand-on"
+                        :class="di === visibleWeekDays.length - 1 && ci === dayColumns.length - 1 ? 'right-0.5' : 'left-0.5'"
                         :style="{ top: `${slotTop(weekTops, g.min)}px`, height: `${slotHeight(weekTops, g.min) - 2}px` }"
                       >
                         {{ g.label }}

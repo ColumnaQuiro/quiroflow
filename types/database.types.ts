@@ -12326,6 +12326,19 @@ export type Database = {
         Args: { p_account_id: string; p_since: string; p_until?: string | null }
         Returns: { lead_id: string; contacted: boolean; booked: boolean; attended: boolean; appointment_due: boolean }[]
       }
+      growth_lead_report: {
+        Args: { p_account_id: string; p_since: string; p_until?: string | null }
+        Returns: {
+          lead_id: string
+          contacted: boolean
+          booked: boolean
+          attended: boolean
+          appointment_due: boolean
+          first_contact_at: string | null
+          first_appointment_at: string | null
+          first_appointment_attended: boolean | null
+        }[]
+      }
       has_permission: {
         Args: { perm_key: string; target_account_id: string }
         Returns: boolean

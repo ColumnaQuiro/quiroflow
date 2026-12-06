@@ -131,6 +131,20 @@ export interface GrowthDashboardPayload {
 
 export const GROWTH_DIRECT_CHANNEL = 'Direct'
 
+/**
+ * The channel a lead came from: "Meta Ads · Sciatica" -> "Meta Ads", nothing
+ * -> Direct. Channel spend is recorded per channel, not per campaign, so
+ * everything groups this way -- a clinic running four ad variants sees one
+ * Meta Ads row, which is also how they think about the budget. The Growth
+ * dashboard, the Reports metrics (leadChannel) and Reports › Leads all read
+ * this one, so a lead can never sit under two different channels.
+ */
+export function growthChannelOf(source: string | null): string {
+  if (!source) return GROWTH_DIRECT_CHANNEL
+  const [head] = source.split('·')
+  return head!.trim() || GROWTH_DIRECT_CHANNEL
+}
+
 type T = (en: string, es: string) => string
 
 const STAGE_TITLES: Record<string, [string, string]> = {

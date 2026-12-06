@@ -11,7 +11,7 @@ import { uiLocaleTag } from '../../utils/uiLanguage'
 //   - a visit still booked after it ended (with or without a note: written
 //     and not signed, or never written), or
 //   - a visit completed (charged at the desk, say) with no note at all.
-// Over the last 60 days, in this clinic, cancelled and no-show visits aside
+// Over the last 14 days (owner, 6 Dec 2026: older visits are ones nobody will close), in this clinic, cancelled and no-show visits aside
 // (nothing to write). Opening one goes to its day with the visit open.
 const props = defineProps<{ clinicId: string | null; practitionerId: string | null; privacyMode?: boolean }>()
 const emit = defineEmits<{ open: [visit: { id: string; starts_at: string }] }>()
@@ -28,7 +28,7 @@ interface Row {
   appointment_types: { name: string } | null
   visit_notes: { id: string }[] | null
 }
-const DAYS = 60
+const DAYS = 14
 const rows = ref<Row[]>([])
 const open = ref(false)
 let token = 0

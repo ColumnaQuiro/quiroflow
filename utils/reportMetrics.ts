@@ -2,6 +2,7 @@ import { bonoDueNowCents, type BonoOwedPayment } from './bonoOwed'
 import { installmentPlanOf } from './bonoInstallments'
 import { classifyPaymentForFilter, practitionerForPayment } from './incomeAttribution'
 import { isReceipt } from './paymentReceipts'
+import { growthChannelOf } from './growthDashboard'
 import { LEAD_FUNNEL_STAGES, leadReach, type LeadFunnelStage } from './leadReach'
 import { averageVisitValueCents } from './visitValue'
 import type { SplitKey } from './reportBlocks'
@@ -451,8 +452,7 @@ function monthKeyOf(d: Date) {
 const leadReached = (l: LeadRow) => l.reached ?? leadReach(l.furthest_stage)
 /** Growth's channelOf: the text before '·', or Direct. */
 export function leadChannel(source: string | null) {
-  if (!source) return 'Direct'
-  return source.split('·')[0]!.trim() || 'Direct'
+  return growthChannelOf(source)
 }
 
 function spendIn(rows: SpendRow[], ctx: Ctx) {

@@ -37,6 +37,27 @@ export async function requireLeads(event: H3Event): Promise<GrowthAccess> {
   return entitled(await requireAnyPermission(event, ['leads_access', 'communication_config']))
 }
 
+/**
+ * Reports › Leads, which reads what the clinic spends on ads. The same people
+ * as the lead side of Growth (requireLeads), who also see reports and are not
+ * limited to their own figures -- ad spend is the whole clinic's and cannot
+ * be narrowed to one practitioner. utils/routePermissions.ts gates the page
+ * the same way. Then the Growth entitlement, like every other Growth figure.
+ */
+export async function requireGrowthReport(event: H3Event): Promise<GrowthAccess> {
+  const access = await requireAnyPermission(event, ['leads_access', 'communication_config'])
+  if (!access.teamMember.is_owner) {
+    const target = access.teamMember.account_id
+    const [reports, ownOnly] = await Promise.all([
+      access.supabase.rpc('has_permission', { target_account_id: target, perm_key: 'reports_access' }),
+      access.supabase.rpc('has_restriction', { target_account_id: target, perm_key: 'reports_own_only' }),
+    ])
+    if (!reports.data) throw createError({ statusCode: 403, statusMessage: 'Missing permission: reports_access' })
+    if (ownOnly.data) throw createError({ statusCode: 403, statusMessage: 'This report is about the whole clinic, and your role shows only your own figures.' })
+  }
+  return entitled(access)
+}
+
 async function entitled(access: GrowthAccess): Promise<GrowthAccess> {
   // Read alongside the team member in requireActiveAccount, one round trip
   // rather than two; none or several rows arrive as null, as .maybeSingle()

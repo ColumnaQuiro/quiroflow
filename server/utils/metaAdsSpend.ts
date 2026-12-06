@@ -15,6 +15,57 @@ export interface MetaAdSpend {
   currency: string
 }
 
+/** One ad set's spend over a period, with the campaign it belongs to. */
+export interface MetaAdSetSpend {
+  campaign: string
+  adSet: string
+  amountCents: number
+}
+
+/**
+ * Spend per ad set over exactly the days given (yyyy-mm-dd, both included),
+ * for Reports › Leads: a lead from a Meta form carries its campaign and ad
+ * set names (lead_attribution.campaign / audience, server/utils/metaLeadAds.ts),
+ * so spend at this level gives each one its own cost per lead.
+ *
+ * The same ads_read token as the monthly figure; nothing is stored. Ad sets
+ * that delivered nothing are absent, as Meta leaves them out.
+ */
+export async function fetchMetaAdSetSpend(adAccountId: string, accessToken: string, since: string, until: string): Promise<{ currency: string; rows: MetaAdSetSpend[] }> {
+  const actId = adAccountId.startsWith('act_') ? adAccountId : `act_${adAccountId}`
+
+  const account = await $fetch<{ currency?: string }>(`${graphBase()}/${actId}`, {
+    query: { fields: 'currency', access_token: accessToken },
+    timeout: 10_000,
+  })
+
+  type Page = { data?: { campaign_name?: string; adset_name?: string; spend?: string }[]; paging?: { next?: string } }
+  const rows: MetaAdSetSpend[] = []
+  let page = await $fetch<Page>(`${graphBase()}/${actId}/insights`, {
+    query: {
+      fields: 'campaign_name,adset_name,spend',
+      level: 'adset',
+      time_range: JSON.stringify({ since, until }),
+      limit: 500,
+      access_token: accessToken,
+    },
+    timeout: 15_000,
+  })
+  // A clinic runs a handful of ad sets; the cap is only there so a paging
+  // loop Meta never ends cannot hold the request open.
+  for (let pages = 0; pages < 10; pages++) {
+    for (const r of page.data ?? []) {
+      const amount = Number(r.spend)
+      if (!Number.isFinite(amount) || amount < 0) continue
+      rows.push({ campaign: r.campaign_name ?? '', adSet: r.adset_name ?? '', amountCents: Math.round(amount * 100) })
+    }
+    if (!page.paging?.next) break
+    page = await $fetch<Page>(page.paging.next, { timeout: 15_000 })
+  }
+
+  return { currency: account.currency ?? '', rows }
+}
+
 /** First and last day of the month containing `date`, as Meta wants them. */
 export function monthRange(date: Date): { since: string; until: string } {
   const since = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1))

@@ -7,7 +7,7 @@ import { fetchAllRows } from '~/composables/useFetchAllRows'
 import { formatEur } from '~/utils/billing'
 import { leadReach, type LeadFunnelStage } from '~/utils/leadReach'
 import { leadChannel, type SpendRow } from '~/utils/reportMetrics'
-import { changePct, leadInList, leadsReport, localDayOf, NO_FILTERS, previousPeriod, type AdSetSpend, type LeadListFilter, type LeadsFigures, type LeadsReportFilters, type LeadsReportLead } from '~/utils/leadsReport'
+import { changePct, leadInList, leadsReport, localDayOf, NO_FILTERS, previousPeriod, type AdSetSpend, type LeadListFilter, type LeadsReportFilters, type LeadsReportLead } from '~/utils/leadsReport'
 
 // Reports › Leads: how many leads came in, from where, what they cost and
 // how many became patients (design approved 6 Dec 2026). The arithmetic is

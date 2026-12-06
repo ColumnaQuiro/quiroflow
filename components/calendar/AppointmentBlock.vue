@@ -6,7 +6,6 @@ import { blockLadder, type BlockDensity } from '../../utils/appointmentBlock'
 import { pendingFormsLabel, type AppointmentStage } from '../../utils/appointmentStage'
 import { STAGE_TONE, STAGE_TONE_CLASS } from '../../composables/useAppointmentStage'
 import type { VisitBono } from '../../utils/visitPayment'
-import { calendarBlockColors } from '../../utils/calendarPalette'
 import type { CalendarSize } from '../../utils/calendarView'
 
 // One appointment on the grid, drawn the way the canvas's BlockAnatomy board
@@ -21,10 +20,15 @@ import type { CalendarSize } from '../../utils/calendarView'
 //   6 Dec 2026). A no-show keeps its warning sign.
 // - Every flag is a line icon in the block's own text colour; nothing on the
 //   block is red. The icon's tooltip says what it is.
-// - The appointment type's colour fills a live visit as chosen, never a bar;
-//   the text on it turns white or near-black (calendarBlockColors). Unfirm,
-//   done and struck visits keep their own looks, with the colour as an edge
-//   or a faint tint.
+// - The appointment type's colour is a soft tint behind the visit and a thin
+//   bar of the full colour down its left edge, with the text in ink (canvas
+//   "Calendario — lujo y simplicidad", variant A "Tinte + barra", chosen 6 Dec
+//   2026). It used to fill the block solid with white text: the loudest thing
+//   on the screen, and everything on it -- done, pending, to come -- shouted
+//   at the same volume.
+// - Colour means something is left to do. A processed visit (closed with its
+//   charge) settles into grey, keeping a faded bar so an Ajuste still tells
+//   from a Primera visita; a past visit NOT processed keeps its full tint.
 //
 // What fits is decided by utils/appointmentBlock (blockLadder) from the size
 // this block actually renders at, which it measures itself.
@@ -200,56 +204,22 @@ const ladder = computed(() =>
 
 const week = computed(() => props.density === 'week')
 const typeColor = computed(() => props.view.typeColor || 'rgb(var(--color-brand))')
-const mix = (pct: number) => `color-mix(in srgb, ${typeColor.value} ${pct}%, rgb(var(--color-surface)))`
-// A live visit is painted in its type's colour exactly as the clinic chose it
-// (Settings > Appointment types): a deeper pick is a deeper block, a softer
-// pick a softer one, and the text turns white or near-black to stay readable.
-// The calendar does not tone it down; how loud it is is the clinic's call.
-const solid = computed(() => calendarBlockColors(props.view.typeColor))
-// A finished visit keeps its type's colour, greyed and a shade deeper than
-// a live one (the .appt-block-done rule below). Dropping the colour entirely
-// made a morning of done visits one grey slab, with no telling an Ajuste
-// from a Primera visita.
-
-// Fill and border per stage. Only the type-tinted ones need inline style; the
-// rest are tokens.
-const boxStyle = computed(() => {
-  switch (props.view.stage) {
-    case 'pending':
-    case 'online':
-      return liveStyle()
-    case 'completed':
-      return { '--appt-type': typeColor.value }
-    case 'resched':
-      return liveStyle()
-    case 'noshow':
-      return { '--appt-type': typeColor.value }
-    case 'cancelled':
-      return {}
-    default:
-      return liveStyle()
-  }
-})
-// A live visit in its type's colour: confirmed and on, and the ones not firm yet too.
-function liveStyle(): Record<string, string> {
-  if (solid.value) {
-    return { background: solid.value.fill, border: `1px solid ${solid.value.border}`, '--appt-on': solid.value.text, '--appt-on-muted': solid.value.textMuted }
-  }
-  return { background: mix(16), border: `1px solid ${mix(50)}` }
-}
-const isSolid = computed(() => !!solid.value && !['completed', 'noshow', 'cancelled'].includes(props.view.stage))
+// Every look below reads the type's colour from one variable: the tint, the
+// bar, and the faded versions of both on a finished visit and a no-show.
+const boxStyle = computed(() => (props.view.stage === 'cancelled' ? {} : { '--appt-type': typeColor.value }))
+// Done = processed (closed with its charge recorded, isProcessedVisit). A
+// visit completed with nothing charged is still the desk's to finish, so it
+// keeps the live tint, the same as a past visit never closed.
+const done = computed(() => props.view.stage === 'completed' && !!props.view.processed)
 const boxClass = computed(() => {
-  switch (props.view.stage) {
-    case 'completed':
-      return 'appt-block-done'
-    case 'noshow':
-      return 'appt-block-noshow'
-    case 'cancelled':
-      return 'bg-surface-subtle border border-dashed border-line-control opacity-60'
-    default:
-      return ''
-  }
+  if (props.view.stage === 'cancelled') return 'bg-surface-subtle border border-dashed border-line-control opacity-60'
+  if (props.view.stage === 'noshow') return 'appt-block-noshow'
+  if (done.value) return 'appt-block-done'
+  return 'appt-block-live'
 })
+// The bar down the left edge, unless that edge already carries the
+// practitioner's colour (a block too narrow for their initial).
+const showBar = computed(() => props.view.stage !== 'cancelled' && (compactSize.value || (ladder.value.badge !== 'edge' && ladder.value.badge !== 'edge-top')))
 
 // The optional flags, in their fixed order (utils/calendarView CALENDAR_AVISOS).
 type NameFlag = 'forms' | 'noNext' | 'birthday'
@@ -282,7 +252,7 @@ const strikeClass = 'line-through decoration-ink-500 decoration-1'
 const struckOrDone = computed(() => props.view.stage === 'completed' || props.view.stage === 'noshow' || struck.value)
 // The name's colour: muted for a finished visit, a step lighter than ink for a
 // no-show (its faded fill would make full ink shout), ink otherwise.
-const nameTone = computed(() => (props.view.stage === 'completed' ? 'text-ink-muted' : props.view.stage === 'noshow' ? 'text-ink-500' : 'text-ink-900'))
+const nameTone = computed(() => (done.value ? 'text-ink-muted' : props.view.stage === 'noshow' ? 'text-ink-500' : 'text-ink-900'))
 // The stage pill's colour. A no-show's is the warning amber, not the grey the
 // stage carries elsewhere: on the block the sign is what says it did not happen.
 const pillToneClass = computed(() => (props.view.stage === 'noshow' ? 'text-warning-accent' : STAGE_TONE_CLASS[STAGE_TONE[props.view.stage]]))
@@ -356,17 +326,16 @@ const ariaLabel = computed(() =>
     class="relative flex h-full w-full flex-col overflow-hidden text-ink-900 transition-opacity"
     :class="[
       boxClass,
-      isSolid ? 'appt-solid' : '',
       'rounded-tile',
       compactSize
-        ? (week || width < 70 ? 'justify-center px-1' : ['justify-center pl-2', nameRunsToEdge ? 'pr-1' : 'pr-2'])
+        ? (week || width < 70 ? 'justify-center pl-[6px] pr-1' : ['justify-center pl-[11px]', nameRunsToEdge ? 'pr-1' : 'pr-2'])
         : ladder.narrow
         ? ladder.badge === 'edge-top' || width < 26
           ? ['justify-center px-0', ladder.badge === 'edge-top' ? 'pt-[2px]' : '']
           : ['justify-center pr-px', ladder.badge === 'edge' ? 'pl-[4px]' : 'pl-px']
         : ladder.compact
-        ? (week ? 'justify-center px-1 py-0.5' : ['justify-center pl-2', nameRunsToEdge ? 'pr-1' : 'pr-2'])
-        : week ? (ladder.tight ? 'justify-center gap-px px-[5px] py-px' : 'gap-px px-[5px] py-1') : ['gap-[3px] py-1.5 pl-[9px]', nameRunsToEdge ? 'pr-1' : 'pr-[9px]'],
+        ? (week ? 'justify-center py-0.5 pl-[7px] pr-1' : ['justify-center pl-[11px]', nameRunsToEdge ? 'pr-1' : 'pr-2'])
+        : week ? (ladder.tight ? 'justify-center gap-px py-px pl-[7px] pr-[5px]' : 'gap-px py-1 pl-[7px] pr-[5px]') : ['gap-[3px] py-1.5 pl-[12px]', nameRunsToEdge ? 'pr-1' : 'pr-[9px]'],
       selected ? 'ring-1 ring-brand ring-offset-2 ring-offset-brand-tint' : '',
       dim ? 'opacity-[.28]' : '',
       ring ? 'ring-2 ring-warning-accent ring-offset-1 ring-offset-surface' : '',
@@ -378,6 +347,7 @@ const ariaLabel = computed(() =>
     :data-size="size"
     :aria-label="ariaLabel"
   >
+    <span v-if="showBar" class="appt-bar pointer-events-none absolute inset-y-0 left-0 w-[3px]" aria-hidden="true" data-cy="appt-block-bar" />
     <!-- Compacta: the name (first name first, the surname only if it all
          fits) and the red flag; everything else is the stripe underneath. -->
     <template v-if="compactSize">
@@ -558,52 +528,38 @@ const ariaLabel = computed(() =>
   white-space: nowrap;
 }
 
-/* Done: the type's hue at less strength than a live visit (16% into the
-   surface), mixed into a base a step DEEPER than the surface -- the chip grey
-   in light, the page background in dark, where the chip grey is lighter than
-   the surface and would lift the block instead of settling it. */
+/* Live: a soft tint of the type's colour, no border of its own (a transparent
+   one keeps the box the size the ladder budgets for). Stronger in dark, where
+   the same share of colour into a near-black surface barely shows. */
+.appt-block-live {
+  background: color-mix(in srgb, var(--appt-type) 14%, rgb(var(--color-surface)));
+  border: 1px solid transparent;
+}
+[data-theme='dark'] .appt-block-live {
+  background: color-mix(in srgb, var(--appt-type) 24%, rgb(var(--color-surface)));
+}
+/* The bar: the type's colour, a touch deeper so a very pale pick still shows. */
+.appt-bar {
+  background: color-mix(in srgb, var(--appt-type) 88%, rgb(var(--color-ink-900)));
+}
+
+/* Done (processed): grey, with only a breath of the type in it, and the bar
+   faded -- so a morning of finished visits settles back without becoming one
+   grey slab where an Ajuste no longer tells from a Primera visita. */
 .appt-block-done {
-  --appt-done-base: var(--color-chip-bg);
-  background: color-mix(in srgb, var(--appt-type) 10%, rgb(var(--appt-done-base)));
-  border: 1px solid color-mix(in srgb, var(--appt-type) 22%, rgb(var(--color-line-control)));
+  background: color-mix(in srgb, var(--appt-type) 4%, rgb(var(--color-surface-subtle)));
+  border: 1px solid transparent;
 }
-[data-theme='dark'] .appt-block-done {
-  --appt-done-base: var(--color-surface-page);
-}
-
-/* Live and filled with the type's colour: the block's own text follows the
-   fill (--appt-on, set from calendarBlockColors). The alerts are chips with
-   the block's text colour too (FlagIcon), so they read on any type colour; the
-   one marker still drawn bare, the note, sits on a surface chip. */
-.appt-solid {
-  color: rgb(var(--appt-on));
-}
-.appt-solid [data-cy='appt-block-name'],
-.appt-solid [data-cy='appt-block-surname'] {
-  color: rgb(var(--appt-on));
-}
-.appt-solid [data-cy='appt-block-lead-time'],
-.appt-solid .text-ink-muted {
-  color: rgb(var(--appt-on-muted));
-}
-.appt-solid [data-cy='appt-block-note'] {
-  background: rgb(var(--color-surface));
-  border-radius: 9999px;
-  padding: 1px;
-}
-/* "Confirmada" is muted text with no chip of its own. */
-.appt-solid [data-cy='appt-block-stage']:not([class*='bg-']) {
-  background: rgb(var(--color-surface));
-  color: rgb(var(--color-ink-700));
+.appt-block-done .appt-bar,
+.appt-block-noshow .appt-bar {
+  background: color-mix(in srgb, var(--appt-type) 40%, rgb(var(--color-line-control)));
 }
 
-/* A no-show keeps its slot and its type's colour, faded into the surface, so
-   the day still says what kind of visit it was; the amber warning sign in its
-   pill says it did not happen. PracticeHub fades the block too, but in red,
-   and red here is money only. Mixed into the surface rather than the chip
-   grey that .appt-block-done uses, so it sits lighter than a finished visit. */
+/* A no-show keeps its slot and a faint tint of its type, so the day still says
+   what kind of visit it was; the amber warning sign says it did not happen
+   (canvas "Cita no presentada", option B, 6 Dec 2026). Red is money only. */
 .appt-block-noshow {
-  background: color-mix(in srgb, var(--appt-type) 13%, rgb(var(--color-surface)));
-  border: 1px solid color-mix(in srgb, var(--appt-type) 38%, rgb(var(--color-surface)));
+  background: color-mix(in srgb, var(--appt-type) 7%, rgb(var(--color-surface)));
+  border: 1px solid transparent;
 }
 </style>

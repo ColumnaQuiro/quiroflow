@@ -13,13 +13,13 @@ const savedTime = computed(() => (props.savedAt ? props.savedAt.toLocaleTimeStri
 
 <template>
   <p
-    v-if="state === 'saving' || state === 'error' || savedAt"
+    v-if="state === 'saving' || state === 'dirty' || state === 'error' || savedAt"
     :role="state === 'error' ? 'alert' : 'status'"
     class="flex items-center gap-1.5 rounded-ctlSm bg-surface/90 px-1.5 py-0.5 text-[12px] text-ink-muted2"
     :data-state="state"
     data-cy="myday-save-status"
   >
-    <template v-if="state === 'saving'">{{ t('Saving…', 'Guardando…') }}</template>
+    <template v-if="state === 'saving' || state === 'dirty'">{{ t('Saving…', 'Guardando…') }}</template>
     <template v-else-if="state === 'error' && errorKind === 'offline'">{{ t('No connection · it will save when you are back online', 'Sin conexión · se guardará al volver') }}</template>
     <template v-else-if="state === 'error' && errorKind === 'refused'">{{ t('Not saved: your role cannot change this note.', 'No se ha guardado: tu rol no puede modificar esta nota.') }}</template>
     <template v-else-if="state === 'error'">

@@ -3916,16 +3916,17 @@ const gutterHoverMin = computed(() => {
   if (gridHasFocus.value && focusCell.value && !focusByTouch.value) return focusCell.value.min
   return pointerGutterMin.value
 })
-// The start of the visit under the pointer, in grid minutes; null off a visit.
+// The start of whatever is under the pointer -- a visit, a class, a "+N"
+// chip or one of its entries, a moved visit's marker, a start with places --
+// in grid minutes; null over the bare column. Each carries its own start in
+// data-starts-at: going by data-appt-id alone covered plain visits only, and a
+// moved visit's marker read the time it went TO rather than the one it is at.
 function blockStartMinUnder(e: PointerEvent): number | null {
   if (e.target === e.currentTarget) return null
-  const el = (e.target as Element | null)?.closest?.('[data-appt-id]')
+  const el = (e.target as Element | null)?.closest?.('[data-starts-at]')
   if (!el || !(e.currentTarget as Element).contains(el)) return null
-  const appt = appointments.value.find((a) => a.id === el.getAttribute('data-appt-id'))
-  if (!appt) return null
-  const start = new Date(appt.starts_at)
-  const min = start.getHours() * 60 + start.getMinutes() - startHour.value * 60
-  return min >= 0 && min < totalMin.value ? min : null
+  const min = minuteOfGrid(el.getAttribute('data-starts-at') ?? '')
+  return Number.isFinite(min) && min >= 0 && min < totalMin.value ? min : null
 }
 function clearColumnHover() {
   hoverCell.value = null
@@ -5154,6 +5155,7 @@ function showNowLineOn(day: Date) {
                     <div
                       v-if="isOverflowBlock(appt)"
                       class="absolute"
+                      :data-starts-at="appt.starts_at"
                       :style="{ ...columnStyle(appt, timeToPx(appt.starts_at, dayTops), OVERFLOW_CHIP_PX), zIndex: openOverflowKey === `${col.id}-${i}` ? '40' : '10' }"
                     >
                       <button
@@ -5177,6 +5179,7 @@ function showNowLineOn(day: Date) {
                             type="button"
                             data-cy="day-overflow-entry"
                             :data-appt-id="h._movedFrom?.id ?? h.id"
+                            :data-starts-at="h.starts_at"
                             class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12.5px] text-ink-900 hover:bg-surface-subtle"
                             @click="openOverflowEntry(h, $event)"
                           >
@@ -5191,6 +5194,7 @@ function showNowLineOn(day: Date) {
                       type="button"
                       data-cy="class-block"
                       :data-session-id="appt._class.sessionId"
+                      :data-starts-at="appt.starts_at"
                       class="absolute flex flex-col items-start overflow-hidden rounded-tile border border-brand bg-brand px-2.5 py-1 text-left text-[12px] leading-tight text-brand-on shadow-card"
                       :style="apptStyle(appt, dayTops, DAY_MIN_BLOCK_PX, 1, 2)"
                       @click.stop="classPanelId = appt._class.sessionId"
@@ -5203,6 +5207,7 @@ function showNowLineOn(day: Date) {
                       v-else-if="appt._movedFrom"
                       data-cy="moved-away-marker"
                       :data-appt-id="appt._movedFrom.id"
+                      :data-starts-at="appt.starts_at"
                       class="absolute cursor-pointer"
                       :style="apptStyle(appt, dayTops, DAY_MIN_BLOCK_PX, 1, 2)"
                       :title="`${movedMarkerName(appt)} · ${movedMarkerLabel(appt)}`"
@@ -5217,6 +5222,7 @@ function showNowLineOn(day: Date) {
                       v-else
                       data-cy="appt-block"
                       :data-appt-id="appt.id"
+                      :data-starts-at="appt.starts_at"
                       :data-stage="stageOf(appt)"
                       :data-dimmed="isDimmed(appt) || undefined"
                       class="absolute scroll-mt-10 select-none"
@@ -5520,6 +5526,7 @@ function showNowLineOn(day: Date) {
                       <button
                         v-if="isOverflowBlock(appt)"
                         type="button"
+                        :data-starts-at="appt.starts_at"
                         class="absolute flex items-center justify-center overflow-hidden rounded-tile border border-line bg-surface text-[11px] font-normal text-ink-muted2 shadow-card hover:border-line-controlHover"
                         :title="appt.count === 1 ? t('1 more appointment at this time. Click to see it in Day view.', '1 cita más a esta hora. Haz clic para verla en la vista Día.') : t(`${appt.count} more appointments at this time. Click to see them all in Day view.`, `${appt.count} citas más a esta hora. Haz clic para verlas todas en la vista Día.`)"
                         :style="columnStyle(appt, timeToPx(appt.starts_at, weekTops), OVERFLOW_CHIP_PX)"
@@ -5532,6 +5539,7 @@ function showNowLineOn(day: Date) {
                         type="button"
                         data-cy="class-block"
                         :data-session-id="appt._class.sessionId"
+                        :data-starts-at="appt.starts_at"
                         class="absolute flex flex-col items-start overflow-hidden rounded-tile border border-brand bg-brand px-1.5 py-0.5 text-left text-[11px] leading-tight text-brand-on"
                         :style="apptStyle(appt, weekTops, WEEK_MIN_BLOCK_PX, 0, 2)"
                         @click.stop="classPanelId = appt._class.sessionId"
@@ -5545,6 +5553,7 @@ function showNowLineOn(day: Date) {
                         v-else-if="appt._places"
                         type="button"
                         data-cy="place-summary"
+                        :data-starts-at="appt.starts_at"
                         :data-tone="appt._places.tone"
                         class="absolute flex items-center gap-1 overflow-hidden rounded-tile border bg-surface pl-[7px] pr-1 text-left text-[11px] leading-none text-ink-900 hover:border-line-controlHover"
                         :class="appt._places.tone === 'over' ? 'border-warning-accent' : 'border-line'"
@@ -5565,6 +5574,7 @@ function showNowLineOn(day: Date) {
                         v-else-if="appt._movedFrom"
                         data-cy="moved-away-marker"
                         :data-appt-id="appt._movedFrom.id"
+                        :data-starts-at="appt.starts_at"
                         class="absolute cursor-pointer"
                         :style="apptStyle(appt, weekTops, WEEK_MIN_BLOCK_PX, 0, 2)"
                         :title="`${movedMarkerName(appt)} · ${movedMarkerLabel(appt)}`"
@@ -5579,6 +5589,7 @@ function showNowLineOn(day: Date) {
                         v-else
                         data-cy="appt-block"
                         :data-appt-id="appt.id"
+                        :data-starts-at="appt.starts_at"
                         :data-stage="stageOf(appt)"
                       :data-dimmed="isDimmed(appt) || undefined"
                         class="absolute select-none"

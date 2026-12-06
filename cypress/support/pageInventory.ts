@@ -95,6 +95,7 @@ export const APP_PAGES = [
   '/reports/debtors',
   '/reports/income-performance',
   '/reports/income',
+  '/reports/leads',
   '/reports/memberships',
   '/reports/patient-flow',
   '/reports/retention',

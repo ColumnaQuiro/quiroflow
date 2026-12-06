@@ -128,6 +128,14 @@ const rules: Rule[] = [
   // Owners only: the team's leave, hours, contracts and pay are between the
   // clinic and each person (pages/personal/, the list and each person's file).
   { test: (p) => p === '/personal' || p.startsWith('/personal/'), check: (s) => s.isOwner },
+  // Leads and what the clinic spends on ads: whoever may work leads (the
+  // Growth › Leads board: "See leads" or "Communication and Growth"), who
+  // also sees reports. Not for a role limited to its own figures: ad spend
+  // is the whole clinic's. requireGrowthReport says the same on the server.
+  {
+    test: (p) => p === '/reports/leads',
+    check: (s) => can(s, 'reports_access') && !restrictedTo(s, 'reports_own_only') && (can(s, 'leads_access') || can(s, 'communication_config')),
+  },
   { test: (p) => CLINIC_WIDE_REPORTS.includes(p), check: (s) => can(s, 'reports_access') && !restrictedTo(s, 'reports_own_only') },
   { test: (p) => p.startsWith('/reports'), check: (s) => can(s, 'reports_access') },
 ]

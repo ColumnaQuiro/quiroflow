@@ -5,7 +5,7 @@ import { leadDefaultValueCents } from '~/server/utils/leads'
 import { DEFAULT_CLINIC_TIMEZONE, clinicDateOf, startOfLocalDate } from '~/utils/clinicClock'
 import { LEAD_FUNNEL_STAGES, leadReach } from '~/utils/leadReach'
 import { fetchAllRows } from '~/composables/useFetchAllRows'
-import { GROWTH_DIRECT_CHANNEL, type GrowthAlertPayload, type GrowthChannelPayload, type GrowthDashboardPayload } from '~/utils/growthDashboard'
+import { growthChannelOf, type GrowthAlertPayload, type GrowthChannelPayload, type GrowthDashboardPayload } from '~/utils/growthDashboard'
 
 // The Growth dashboard, computed from the leads a clinic actually has.
 //
@@ -28,17 +28,9 @@ import { GROWTH_DIRECT_CHANNEL, type GrowthAlertPayload, type GrowthChannelPaylo
 // (utils/growthDashboard.ts), which knows the staff member's language; this
 // used to answer in English to a Spanish front desk.
 
-/**
- * "Meta Ads · Sciatica" -> "Meta Ads". Channel spend is recorded per channel,
- * not per campaign, so the dashboard groups the same way -- a clinic running
- * four ad variants sees one Meta Ads row, which is also how they think about
- * the budget.
- */
-function channelOf(source: string | null) {
-  if (!source) return GROWTH_DIRECT_CHANNEL
-  const [head] = source.split('·')
-  return head!.trim() || GROWTH_DIRECT_CHANNEL
-}
+// "Meta Ads · Sciatica" -> "Meta Ads" (utils/growthDashboard.ts), shared
+// with Reports so a lead sits under the same channel on every screen.
+const channelOf = growthChannelOf
 
 export default defineEventHandler(async (event): Promise<GrowthDashboardPayload> => {
   const { supabase, teamMember, subscription } = await requireGrowth(event)

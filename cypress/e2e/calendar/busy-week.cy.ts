@@ -32,7 +32,7 @@ describe('A busy week', () => {
       cy.intercept('POST', '**/rest/v1/rpc/calendar_range_details').as('details')
       cy.login(account.email, account.password)
       cy.visit('/calendar')
-      cy.contains('select', 'Work week').should('have.value', 'workweek')
+      cy.get('[data-cy=calendar-view][data-view=workweek]').should('exist')
 
       // Every id of the week in the one request, and it is answered.
       cy.wait('@details').then((call) => {

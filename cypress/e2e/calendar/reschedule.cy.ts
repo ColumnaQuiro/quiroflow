@@ -11,7 +11,7 @@ describe('Reschedule mode (cross-week move)', () => {
         // Day view keeps the appointment (and, later, the target slot a week
         // out) in a single always-visible column -- same reasoning as the
         // booking/billing spec.
-        cy.contains('select', 'Work week').select('day')
+        cy.calendarView('day')
         cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
 
         openNewAppointmentPanel()

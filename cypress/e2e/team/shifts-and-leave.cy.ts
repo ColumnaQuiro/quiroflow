@@ -90,7 +90,7 @@ describe('Shifts and leave', () => {
       // whole in each day's column: "Bloqueado" and nothing else, its label
       // somewhere below the column's end on most days.
       cy.visit('/calendar')
-      cy.contains('select', 'Work week').should('have.value', 'workweek')
+      cy.get('[data-cy=calendar-view][data-view=workweek]').should('exist')
       // weekAhead() is always two weeks after this one.
       cy.get('button[aria-label="Next"]:visible').click()
       cy.get('button[aria-label="Next"]:visible').click()

@@ -26,7 +26,7 @@ describe('Taking a visit from a bono in the calendar', () => {
         }).then((purchase: any) => {
           cy.login(account.email, account.password)
           cy.visit('/calendar')
-          cy.contains('select', 'Work week').select('day')
+          cy.calendarView('day')
           cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
           openNewAppointmentPanel()
 

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Relative, not ~/: mobile/ imports this directory too.
 import { calendarBlockColors } from '../../utils/calendarPalette'
+import type { MonthStripClose } from '../../utils/calendarList'
 
 // The month as one row over the grid, shown while the calendar is expanded
 // (useCalendarWide). A row and not the little month square beside the grid:
@@ -13,6 +14,11 @@ import { calendarBlockColors } from '../../utils/calendarPalette'
 // first one's colour, the visit they walk in for), for as long as the visit
 // stays hovered: the marks go when the pointer leaves it. The pill counts the
 // month's visits still ahead ("Faltan 2 citas en dic").
+//
+// Since 6 Dec 2026 (canvas C) the strip shares its row with the range's
+// counts, and the cash closes of the week on screen are a dot under each day
+// (amber: not closed; red: closed with a difference; green: closed) instead
+// of a chip per day. The weekday letters went to make room for the dot.
 
 const props = withDefaults(defineProps<{
   /** Any day of the month to draw. */
@@ -32,15 +38,27 @@ const props = withDefaults(defineProps<{
   total?: number
   /** The calendar's privacy mode: the name is blurred as on the blocks. */
   privacy?: boolean
-}>(), { privacy: false, remaining: 0, total: 0 })
+  /** How the cash closed on each day of the week on screen, by date key. */
+  closes?: Map<string, MonthStripClose>
+}>(), { privacy: false, remaining: 0, total: 0, closes: () => new Map() })
 const emit = defineEmits<{ pick: [day: Date]; shift: [months: -1 | 1] }>()
 
 const t = useT()
-const LETTERS_ES = ['L', 'M', 'X', 'J', 'V', 'S', 'D']
-const LETTERS_EN = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
 
 const key = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 const dayNumber = (d: Date) => Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5)
+
+// The close in words, for the day's accessible name and its tooltip.
+const CLOSE_WORDS: Record<MonthStripClose, () => string> = {
+  closed: () => t('cash closed', 'caja cerrada'),
+  difference: () => t('cash closed with a difference', 'caja cerrada con descuadre'),
+  unclosed: () => t('cash not closed', 'caja sin cerrar'),
+}
+const CLOSE_DOT: Record<MonthStripClose, string> = {
+  closed: 'bg-success-accent',
+  difference: 'bg-danger-text',
+  unclosed: 'bg-warning-accent',
+}
 
 const monthLabel = computed(() => props.month.toLocaleDateString(t('en-GB', 'es-ES'), { month: 'short' }).replace('.', ''))
 const monthLong = computed(() => props.month.toLocaleDateString(t('en-GB', 'es-ES'), { month: 'long', year: 'numeric' }))
@@ -52,17 +70,18 @@ const days = computed(() => {
   const today = dayNumber(new Date())
   const from = dayNumber(props.rangeStart)
   const to = dayNumber(props.rangeEnd)
-  const letters = t(LETTERS_EN.join(''), LETTERS_ES.join('')).split('')
   return Array.from({ length: count }, (_, i) => {
     const d = new Date(y, m, i + 1)
     const n = dayNumber(d)
     const dow = (d.getDay() + 6) % 7
+    const close = props.closes.get(key(d)) ?? null
     return {
       date: d,
       key: key(d),
       num: i + 1,
-      letter: letters[dow],
       weekend: dow >= 5,
+      close,
+      closeLabel: close ? CLOSE_WORDS[close]() : null,
       today: n === today,
       past: n < today,
       onScreen: n >= from && n <= to,
@@ -103,7 +122,9 @@ const summary = computed(() => {
 </script>
 
 <template>
-  <div class="hidden h-11 shrink-0 items-center gap-2 border-b border-line bg-surface pl-2.5 pr-4 md:flex lg:pr-5" data-cy="calendar-month-strip">
+  <!-- The row it sits in (the calendar's status row) gives the height, the
+       border and the padding. -->
+  <div class="flex h-full min-w-0 items-center gap-1" data-cy="calendar-month-strip">
     <button type="button" class="flex h-7 w-6 shrink-0 items-center justify-center rounded-ctlSm text-ink-500 hover:bg-surface-subtle" :aria-label="t('Previous month', 'Mes anterior')" @click="emit('shift', -1)">
       <svg width="7" height="11" viewBox="0 0 7 11" fill="none" aria-hidden="true"><path d="M6 1L1 5.5L6 10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
     </button>
@@ -114,12 +135,16 @@ const summary = computed(() => {
 
     <div class="ml-1 flex min-w-0 overflow-x-auto [scrollbar-width:none]" role="group" :aria-label="monthLong">
       <div
-        v-for="d in days"
+        v-for="(d, i) in days"
         :key="d.key"
-        class="flex h-10 w-[30px] shrink-0 flex-col items-center justify-center gap-px"
-        :class="d.onScreen ? 'bg-brand-tint' : ''"
+        class="flex h-[38px] w-6 shrink-0 flex-col items-center justify-center gap-[3px]"
+        :class="[
+          d.onScreen ? 'bg-chip-bg' : '',
+          d.onScreen && !days[i - 1]?.onScreen ? 'rounded-l-ctlSm' : '',
+          d.onScreen && !days[i + 1]?.onScreen ? 'rounded-r-ctlSm' : '',
+        ]"
+        :title="d.closeLabel ? `${d.label} · ${d.closeLabel}` : undefined"
       >
-        <span class="text-[9.5px] font-normal leading-none" :class="d.weekend ? 'text-ink-faint' : 'text-ink-muted'" aria-hidden="true">{{ d.letter }}</span>
         <button
           type="button"
           class="flex h-[22px] w-[22px] items-center justify-center rounded-pill tabular-nums text-[11px] leading-none"
@@ -128,7 +153,7 @@ const summary = computed(() => {
             d.today ? 'ring-[1.5px] ring-brand' : '',
             d.today && d.marked ? 'ring-offset-1 ring-offset-surface' : '',
           ]"
-          :aria-label="d.marked ? t(`${d.label}, has a visit`, `${d.label}, tiene cita`) : d.label"
+          :aria-label="[d.marked ? t(`${d.label}, has a visit`, `${d.label}, tiene cita`) : d.label, d.closeLabel].filter(Boolean).join(', ')"
           :style="d.marked ? d.markStyle ?? undefined : undefined"
           :aria-current="d.today ? 'date' : undefined"
           :data-marked="d.marked || undefined"
@@ -138,6 +163,7 @@ const summary = computed(() => {
         >
           {{ d.num }}
         </button>
+        <span class="h-1 w-1 rounded-pill" :class="d.close ? CLOSE_DOT[d.close] : ''" :data-close="d.close ?? undefined" data-cy="month-strip-close" aria-hidden="true" />
       </div>
     </div>
 

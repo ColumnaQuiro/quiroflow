@@ -21,7 +21,7 @@ function thisSundayAt11() {
 function openWorkWeek(account: { email: string; password: string }) {
   cy.login(account.email, account.password)
   cy.visit('/calendar')
-  cy.contains('select', 'Work week').should('have.value', 'workweek')
+  cy.get('[data-cy=calendar-view][data-view=workweek]').should('exist')
 }
 
 function shownDays() {

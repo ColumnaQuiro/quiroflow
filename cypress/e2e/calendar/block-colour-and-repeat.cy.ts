@@ -23,7 +23,7 @@ describe('Block colour and repeat rules', () => {
     cy.seedStaffAccount().then((account) => {
       cy.login(account.email, account.password)
       cy.visit('/calendar')
-      cy.contains('select', 'Work week').should('have.value', 'workweek')
+      cy.get('[data-cy=calendar-view][data-view=workweek]').should('exist')
 
       const monday = mondayOfThisWeek()
       const twoWeeksOn = new Date(monday)

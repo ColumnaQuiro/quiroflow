@@ -19,7 +19,7 @@ describe('Booking by touch', () => {
       seedVisit(account, null, 'Tocada', 'Cita', 12, 0, { confirmationStatus: 'confirmed' })
       cy.login(account.email, account.password)
       cy.visit('/calendar')
-      cy.contains('select', 'Work week').select('day')
+      cy.calendarView('day')
       cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
       cy.contains('[data-cy=appt-block]', 'Tocada Cita').should('exist')
 
@@ -51,7 +51,7 @@ describe('Booking by touch', () => {
       seedVisit(account, null, 'Tocada', 'Cita', 12, 0, { confirmationStatus: 'confirmed' })
       cy.login(account.email, account.password)
       cy.visit('/calendar')
-      cy.contains('select', 'Work week').select('day')
+      cy.calendarView('day')
       cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
 
       cy.contains('[data-cy=appt-block]', 'Tocada Cita').trigger('pointerenter', { pointerType: 'touch' }).trigger('pointerdown', { pointerType: 'touch', pointerId: 4 }).trigger('click')

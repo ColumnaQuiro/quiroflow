@@ -23,7 +23,7 @@ describe('Calendar of a clinic with no rooms', () => {
       cy.contains('Sinsala').should('be.visible')
       cy.get('[data-cy=grid-scroller]').should('not.contain.text', 'Unassigned')
 
-      cy.contains('select', 'Work week').select('day')
+      cy.calendarView('day')
       cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
       cy.contains('Sinsala').should('be.visible')
       cy.get('[data-cy=day-column-head]').should('not.exist')

@@ -31,7 +31,7 @@ describe('Keyboard shortcuts', () => {
       // but "g c" there must not also open a new appointment.
       press('gc')
       cy.location('pathname').should('eq', '/calendar')
-      cy.contains('select', 'Work week').should('exist')
+      cy.get('[data-cy=calendar-view]').should('exist')
       press('gc')
       cy.get('[data-cy=create-sheet]').should('not.exist')
       press('gp')
@@ -49,7 +49,7 @@ describe('Keyboard shortcuts', () => {
       cy.get('[data-cy=sidebar]').should('have.attr', 'data-ready', 'true')
 
       press('d')
-      cy.contains('select', 'Day').should('have.value', 'day')
+      cy.get('[data-cy=calendar-view][data-view=day]').should('exist')
       cy.contains('[data-cy=appt-block]', 'Irene Atajo').should('exist')
       press('j')
       cy.contains('[data-cy=appt-block]', 'Irene Atajo').should('not.exist')

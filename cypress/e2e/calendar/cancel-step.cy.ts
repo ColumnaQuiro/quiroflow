@@ -89,7 +89,7 @@ function seed(feeCents: number | null): Cypress.Chainable<Seeded> {
 function openCancelStep(account: StaffAccount) {
   cy.login(account.email, account.password)
   cy.visit('/calendar')
-  cy.contains('select', 'Work week').select('day')
+  cy.calendarView('day')
   cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
   cy.get('[aria-label="Next"]').click()
   cy.contains('[data-cy=appt-block]', 'Sergio Navarro').click()

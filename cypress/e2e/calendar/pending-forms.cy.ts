@@ -1,5 +1,6 @@
 import type { StaffAccount } from '../../support/commands'
 import { todayAt } from '../../support/calendar'
+import { myDayVisit } from '../../support/myday'
 
 // A patient who was sent forms and has not filled them in, and is not
 // answering the phone, often does not come. The calendar warns the front desk
@@ -81,8 +82,8 @@ describe('Calendar: forms the patient has not completed', () => {
       cy.get('body').type('{esc}')
 
       cy.visit('/practitioner')
-      cy.contains('li:not([data-cy=needs-confirming-row])', 'Ana Ruiz', { timeout: 20000 }).find('[data-cy=worklist-forms]').should('have.attr', 'title', '2 forms not completed')
-      cy.contains('li:not([data-cy=needs-confirming-row])', 'Bruno Vidal').find('[data-cy=worklist-forms]').should('not.exist')
+      myDayVisit('Ana Ruiz').find('[data-cy=worklist-forms]').should('have.attr', 'title', '2 forms not completed')
+      myDayVisit('Bruno Vidal').find('[data-cy=worklist-forms]').should('not.exist')
       // "Needs confirming" names the open forms beside the no-show risk.
       cy.contains('[data-cy=needs-confirming-row]', 'Eva Prat').should('contain.text', 'First visit · Form not completed')
     })

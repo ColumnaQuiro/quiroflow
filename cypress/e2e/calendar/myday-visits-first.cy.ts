@@ -1,4 +1,5 @@
 import { todayAt } from '../../support/calendar'
+import { myDayVisit } from '../../support/myday'
 
 // My Day opens on the day's visits. The clock card, low stock, every open
 // task and "Needs confirming" used to come first, and an automation can raise
@@ -17,7 +18,7 @@ describe('My Day leads with the visits', () => {
       cy.login(account.email, account.password)
       cy.visit('/practitioner')
 
-      cy.contains('li:not([data-cy=needs-confirming-row])', 'Iris Molina', { timeout: 20000 }).then(($visit) => {
+      myDayVisit('Iris Molina').then(($visit) => {
         cy.get('[data-cy=my-day-tasks]').then(($tasks) => {
           expect($visit[0]!.getBoundingClientRect().top).to.be.lessThan($tasks[0]!.getBoundingClientRect().top)
         })

@@ -1,5 +1,6 @@
 import type { StaffAccount } from '../../support/commands'
 import { todayAt } from '../../support/calendar'
+import { openMyDayVisit } from '../../support/myday'
 
 // Six permissions that were stored, seeded into every account and shown in the
 // roles editor while nothing read them (or read them only halfway). Each test
@@ -237,7 +238,7 @@ describe('Permissions that are enforced', () => {
             cy.intercept({ url: '**/rest/v1/appointments*', method: 'PATCH' }).as('appointmentWrite')
             cy.login(me.email, PASSWORD)
             cy.visit('/practitioner')
-            cy.contains('li:not([data-cy=needs-confirming-row])', 'Olga Firma', { timeout: 20000 }).click()
+            openMyDayVisit('Olga Firma')
             cy.get('[data-cy=soap-subjective]').type('Pain 2/10.')
             cy.get('[data-cy=myday-sign]').should('have.text', 'Sign note').click()
             cy.contains('read-only calendar, so the front desk marks the visit complete').should('be.visible')

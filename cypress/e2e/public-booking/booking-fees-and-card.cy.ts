@@ -1,4 +1,5 @@
 import { seedVisit } from '../../support/calendar'
+import { myDayVisit } from '../../support/myday'
 
 // Fees for a late cancellation or a no-show, said on the booking page before
 // anyone books (get_public_booking_policy); the card step after booking when
@@ -58,7 +59,7 @@ describe('Booking fees and a card on file', () => {
       seedVisit(account, null, 'Leo', 'Faltó', 10, 0).then(({ patientId }) => {
         cy.login(account.email, account.password)
         cy.visit('/practitioner')
-        cy.contains('li', 'Leo Faltó').find('[data-cy=practitioner-open-appointment]').click({ force: true })
+        myDayVisit('Leo Faltó').find('[data-cy=practitioner-open-appointment]').click({ force: true })
         cy.get('[data-cy=mark-no-show]').click()
         cy.get('[data-cy=missed-fee]').should('contain.text', '25,00')
         // No card on file in CI: only the balance is offered.

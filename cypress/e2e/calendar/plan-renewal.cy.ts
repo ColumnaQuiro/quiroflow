@@ -1,4 +1,5 @@
 import { todayAt } from '../../support/calendar'
+import { myDayVisit, openMyDayVisit } from '../../support/myday'
 
 // "Revisión" at the end of a care plan (AppointmentsPlanRenewal): a plan with
 // two visits or fewer left flags the visit on My Day, shows how it went, and
@@ -35,7 +36,7 @@ describe('Plan renewal at the review', () => {
     cy.login(account.email, account.password)
     cy.visit('/practitioner')
     cy.get('[data-cy=worklist-renewal]', { timeout: 20000 }).should('contain', 'Review')
-    cy.contains('li:not([data-cy=needs-confirming-row])', 'Rita Revisa').click()
+    openMyDayVisit('Rita Revisa')
     cy.get('[data-cy=plan-renewal]').should('contain', 'Plan lumbar ends in 1 visit')
     cy.get('[data-cy=plan-renewal-pain]').should('have.text', '7 → 3')
     cy.get('[data-cy=plan-renewal-visits]').should('have.text', '2/3')
@@ -158,7 +159,8 @@ describe('Plan renewal at the review', () => {
         cy.task('db:createAppointment', { accountId: account.accountId, clinicId: account.clinicId, patientId: patient.id, practitionerId: account.teamMemberId, startsAt: todayAt(10, 0) })
         cy.login(account.email, account.password)
         cy.visit('/practitioner')
-        cy.contains('li:not([data-cy=needs-confirming-row])', 'Mario Mantiene', { timeout: 20000 }).should('not.contain', 'Review').click()
+        myDayVisit('Mario Mantiene').should('not.contain', 'Review')
+        openMyDayVisit('Mario Mantiene')
         cy.get('[data-cy=rail-plan-position]').should('contain', 'maintenance visit 3, since')
         cy.get('[data-cy=plan-renewal]').should('not.exist')
 

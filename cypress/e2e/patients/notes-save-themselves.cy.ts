@@ -1,4 +1,5 @@
 import { todayAt } from '../../support/calendar'
+import { openMyDayVisit } from '../../support/myday'
 
 // A visit note is saved as it is typed. Each screen that writes one used to
 // wait for a button -- "Add note", "Save note", "Save" -- and a note typed and
@@ -99,7 +100,7 @@ describe('Visit notes save themselves', () => {
           cy.intercept({ url: '**/rest/v1/visit_notes*', method: /^(POST|PATCH)$/ }).as('noteSave')
           cy.login(account.email, account.password)
           cy.visit('/practitioner')
-          cy.contains('li:not([data-cy=needs-confirming-row])', 'Bruno Autoguardado', { timeout: 20000 }).click()
+          openMyDayVisit('Bruno Autoguardado')
 
           cy.get('[data-cy=soap-subjective]').type('Dolor 4/10.')
           cy.get('[data-cy=myday-today] [data-cy=note-save-status]').should('have.text', 'Saved')

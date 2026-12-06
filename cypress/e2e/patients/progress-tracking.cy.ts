@@ -1,4 +1,5 @@
 import { todayAt } from '../../support/calendar'
+import { openMyDayVisit } from '../../support/myday'
 
 // Pain 0-10 visit by visit (visit_pain_scores): tapped by the practitioner
 // beside the note on My Day, given by the patient right after "Ya estoy aquí",
@@ -28,7 +29,7 @@ describe('Progress tracking', () => {
 
           cy.login(account.email, account.password)
           cy.visit('/practitioner')
-          cy.contains('li:not([data-cy=needs-confirming-row])', 'Irene Campos', { timeout: 20000 }).click()
+          openMyDayVisit('Irene Campos')
           cy.get('[data-cy=pain-score-patient]').should('contain', '4')
           cy.get('[data-cy=pain-score-3]').click()
           cy.get('[data-cy=pain-score-3]').should('have.attr', 'aria-checked', 'true')

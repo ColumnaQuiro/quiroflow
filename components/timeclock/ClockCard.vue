@@ -85,40 +85,45 @@ async function clock(kind: 'in' | 'break_start' | 'break_end' | 'out') {
 </script>
 
 <template>
+  <!-- Inline (Mi Día's header): quiet. Monochrome ghost buttons, no border,
+  grey only on hover; the state is a word and the hours, not a colour. -->
   <section
     v-if="exempt === false && inline"
-    class="flex flex-wrap items-center gap-1.5"
+    class="flex flex-wrap items-center gap-0.5"
     data-cy="clock-card"
     :data-state="state"
   >
     <span
       v-if="leftOpen"
-      class="inline-flex h-8 items-center rounded-ctl border border-warning-border bg-warning-bg px-2.5 text-[12.5px] font-normal text-warning-text touch:h-11"
+      class="inline-flex h-9 items-center gap-1.5 px-2 text-[13px] text-ink-700 touch:h-11"
       data-cy="clock-left-open"
-    >{{ t('A day was left open', 'Un día quedó sin salida') }}</span>
+    >
+      <svg class="h-4 w-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="8" cy="8" r="6" /><path d="M8 5v3.5M8 11h.01" stroke-linecap="round" /></svg>
+      {{ t('A day was left open', 'Un día quedó sin salida') }}
+    </span>
     <template v-else>
       <span
         v-if="day"
-        class="inline-flex h-8 items-center gap-1.5 rounded-ctl border px-2.5 text-[12.5px] font-normal touch:h-11"
-        :class="state === 'working' ? 'border-success-border bg-success-bg text-success-text' : state === 'on_break' ? 'border-warning-border bg-warning-bg text-warning-text' : 'border-line-control bg-surface text-ink-500'"
+        class="inline-flex h-9 items-center gap-1.5 px-2 text-[13px] text-ink-700 touch:h-11"
         :title="detail"
       >
-        <span v-if="state !== 'off'" class="h-1.5 w-1.5 rounded-full" :class="state === 'working' ? 'bg-success-accent' : 'bg-warning-accent'" aria-hidden="true" />
+        <svg class="h-4 w-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="8" cy="8" r="6" /><path d="M8 4.5V8l2.5 1.5" stroke-linecap="round" /></svg>
         {{ state === 'working' ? t('Working', 'En jornada') : state === 'on_break' ? t('On a break', 'En pausa') : t('Clocked out', 'Salida') }}
         <span class="tabular-nums" data-cy="clock-worked">{{ formatWorked(day.workedMinutes) }}</span>
       </span>
       <span class="sr-only" data-cy="clock-detail">{{ detail }}</span>
-      <UiBtn v-if="state === 'off'" variant="secondary" size="sm" :disabled="busy" data-cy="clock-in" @click="clock('in')">
+      <button v-if="state === 'off'" type="button" class="inline-flex h-9 items-center gap-1.5 rounded-ctl px-2.5 text-[13px] text-ink-700 hover:bg-surface-subtle disabled:opacity-50 touch:h-11" :disabled="busy" data-cy="clock-in" @click="clock('in')">
+        <svg v-if="!day" class="h-4 w-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="8" cy="8" r="6" /><path d="M8 4.5V8l2.5 1.5" stroke-linecap="round" /></svg>
         {{ day ? t('Clock in again', 'Volver a fichar') : t('Clock in', 'Fichar entrada') }}
-      </UiBtn>
+      </button>
       <template v-else>
-        <UiBtn v-if="state === 'working'" variant="secondary" size="sm" :disabled="busy" data-cy="clock-break" @click="clock('break_start')">{{ t('Break', 'Pausa') }}</UiBtn>
-        <UiBtn v-else variant="secondary" size="sm" :disabled="busy" data-cy="clock-back" @click="clock('break_end')">{{ t('Back', 'Vuelta') }}</UiBtn>
-        <UiBtn variant="secondary" size="sm" class="!text-danger-text" :disabled="busy" data-cy="clock-out" @click="clock('out')">{{ t('Clock out', 'Salida') }}</UiBtn>
+        <button v-if="state === 'working'" type="button" class="inline-flex h-9 items-center rounded-ctl px-2.5 text-[13px] text-ink-700 hover:bg-surface-subtle disabled:opacity-50 touch:h-11" :disabled="busy" data-cy="clock-break" @click="clock('break_start')">{{ t('Break', 'Pausa') }}</button>
+        <button v-else type="button" class="inline-flex h-9 items-center rounded-ctl px-2.5 text-[13px] text-ink-700 hover:bg-surface-subtle disabled:opacity-50 touch:h-11" :disabled="busy" data-cy="clock-back" @click="clock('break_end')">{{ t('Back', 'Vuelta') }}</button>
+        <button type="button" class="inline-flex h-9 items-center rounded-ctl px-2.5 text-[13px] text-ink-700 hover:bg-surface-subtle disabled:opacity-50 touch:h-11" :disabled="busy" data-cy="clock-out" @click="clock('out')">{{ t('Clock out', 'Salida') }}</button>
       </template>
     </template>
-    <NuxtLink :to="monthTo" class="px-1 text-[12.5px] font-normal text-brand-text hover:text-brand-hover" data-cy="clock-month">{{ t('My month', 'Mi mes') }}</NuxtLink>
-    <p v-if="error" role="alert" class="w-full text-[12px] text-danger-text">{{ error }}</p>
+    <NuxtLink :to="monthTo" class="inline-flex h-9 items-center rounded-ctl px-2 text-[13px] text-ink-muted2 hover:bg-surface-subtle hover:text-ink-700 touch:h-11" data-cy="clock-month">{{ t('My month', 'Mi mes') }}</NuxtLink>
+    <p v-if="error" role="alert" class="w-full text-[12px] text-ink-900">{{ error }}</p>
   </section>
   <section
     v-else-if="exempt === false && asBar"

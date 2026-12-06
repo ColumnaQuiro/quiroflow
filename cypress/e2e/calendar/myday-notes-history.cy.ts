@@ -1,4 +1,5 @@
 import { todayAt } from '../../support/calendar'
+import { openMyDayVisit } from '../../support/myday'
 
 // My Day's History tab: every earlier note under its S / O / A / P headings
 // rather than as text with "Subjective:" inside it, and the note's Edit and
@@ -28,7 +29,7 @@ describe('My Day notes history', () => {
               cy.intercept({ url: '**/rest/v1/visit_notes*', method: 'PATCH' }).as('noteUpdate')
               cy.login(account.email, account.password)
               cy.visit('/practitioner')
-              cy.contains('li:not([data-cy=needs-confirming-row])', 'Olga Historial', { timeout: 20000 }).click()
+              openMyDayVisit('Olga Historial')
               cy.get('[data-cy=myday-tab-history]').click()
 
               cy.get('[data-cy=note-history-item]', { timeout: 20000 }).should('have.length', 2)

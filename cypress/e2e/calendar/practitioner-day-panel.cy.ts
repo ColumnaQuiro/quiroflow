@@ -1,4 +1,5 @@
 import { seedVisit, todayAt } from '../../support/calendar'
+import { myDayVisit } from '../../support/myday'
 
 // The practitioner's day (/practitioner) opens a visit's details in the same
 // panel the calendar uses, loaded for that one visit (useAppointmentPanelLoader)
@@ -16,7 +17,7 @@ describe("The practitioner's day opens the calendar's appointment panel", () => 
           cy.visit('/practitioner')
           // The details button shows on hover or keyboard focus with a mouse,
           // and always on touch; Cypress's pointer is neither, hence force.
-          cy.contains('li', 'Laura Gómez').find('[data-cy=practitioner-open-appointment]').click({ force: true })
+          myDayVisit('Laura Gómez').find('[data-cy=practitioner-open-appointment]').click({ force: true })
 
           cy.get('[data-cy=appt-sheet]').within(() => {
             cy.contains('Laura Gómez').should('exist')

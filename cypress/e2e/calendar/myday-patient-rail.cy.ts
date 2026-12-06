@@ -1,4 +1,5 @@
 import { todayAt } from '../../support/calendar'
+import { myDayVisit, openMyDayVisit } from '../../support/myday'
 
 // My Day keeps the patient beside the note: the red and yellow flags, the
 // patient's own note, where they are in the plan, and what they owe, in a
@@ -32,7 +33,7 @@ describe('My Day keeps the patient in view', () => {
         cy.login(account.email, account.password)
         cy.visit('/practitioner')
         cy.get('[data-cy=myday-worklist]', { timeout: 20000 }).should('have.attr', 'data-folded', 'false')
-        cy.contains('li:not([data-cy=needs-confirming-row])', 'Rosa Alerta').click()
+        openMyDayVisit('Rosa Alerta')
         cy.get('[data-cy=myday-worklist]').should('have.attr', 'data-folded', 'true')
 
         cy.get('[data-cy=myday-rail]').within(() => {
@@ -59,7 +60,7 @@ describe('My Day keeps the patient in view', () => {
         // The whole day, one tap away.
         cy.get('[data-cy=myday-list-open]').click()
         cy.get('[data-cy=myday-worklist]').should('have.attr', 'data-folded', 'false')
-        cy.contains('li:not([data-cy=needs-confirming-row])', 'Rosa Alerta').find('[data-cy=worklist-red-flags]').should('exist')
+        myDayVisit('Rosa Alerta').find('[data-cy=worklist-red-flags]').should('exist')
       })
     })
   })
@@ -72,7 +73,7 @@ describe('My Day keeps the patient in view', () => {
         seedFlaggedVisit(account, member.teamMemberId).then(() => {
           cy.login(email, 'Test1234!')
           cy.visit('/practitioner')
-          cy.contains('li:not([data-cy=needs-confirming-row])', 'Rosa Alerta', { timeout: 20000 }).click()
+          openMyDayVisit('Rosa Alerta')
           cy.get('[data-cy=myday-rail] [data-cy=rail-red-flags]').should('contain', 'Osteoporosis')
           cy.get('[data-cy=myday-rail] [data-cy=rail-plan]').should('be.visible')
           cy.get('[data-cy=rail-owed]').should('not.exist')

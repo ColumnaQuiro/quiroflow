@@ -1,4 +1,5 @@
 import { todayAt } from '../../support/calendar'
+import { openMyDayVisit } from '../../support/myday'
 
 // The patient's completed forms sit beside today's note on My Day, and an
 // answer -- or the whole form -- comes into Subjective with a tap, instead of
@@ -28,7 +29,7 @@ describe('Form answers on My Day', () => {
         cy.intercept({ url: '**/rest/v1/visit_notes*', method: /^(POST|PATCH)$/ }).as('noteSave')
         cy.login(account.email, account.password)
         cy.visit('/practitioner')
-        cy.contains('li:not([data-cy=needs-confirming-row])', 'Forma Rellena', { timeout: 20000 }).click()
+        openMyDayVisit('Forma Rellena')
 
         // On a tab of their own; what is brought over lands in the note,
         // which stays mounted behind it.

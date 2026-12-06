@@ -1,4 +1,5 @@
 import { todayAt } from '../../support/calendar'
+import { openMyDayVisit } from '../../support/myday'
 
 // My Day charts a visit in one place: today's note with its listing beside it
 // (what is tapped there is written into Action as "Adjusted: …"), and the
@@ -22,7 +23,7 @@ describe('My Day visit notes', () => {
           cy.intercept({ url: '**/rest/v1/visit_notes*', method: /^(POST|PATCH)$/ }).as('noteSave')
           cy.login(account.email, account.password)
           cy.visit('/practitioner')
-          cy.contains('li:not([data-cy=needs-confirming-row])', 'Iris Molina', { timeout: 20000 }).click()
+          openMyDayVisit('Iris Molina')
 
           // One line above today's note, opening in place.
           cy.get('[data-cy=previous-visit-toggle]').should('contain', 'L5 L/R · Sacrum R').click()
@@ -46,11 +47,9 @@ describe('My Day visit notes', () => {
           cy.task<{ listings: Record<string, string> }[]>('db:selectRows', { table: 'visit_listings', columns: 'listings', match: { appointment_id: today.id } })
             .its('0.listings').should('deep.equal', { Sacrum: 'R', L5: 'B' })
 
-          // Reopened, it is the same note -- not a second one -- and the
-          // worklist shows what was adjusted.
+          // Reopened, it is the same note -- not a second one.
           cy.reload()
-          cy.get('[data-cy=worklist-listing]', { timeout: 20000 }).should('have.text', 'L5 L/R · Sacrum R')
-          cy.contains('li:not([data-cy=needs-confirming-row])', 'Iris Molina').click()
+          openMyDayVisit('Iris Molina')
           cy.get('[data-cy=soap-action]').should('have.value', 'Adjusted: L5 L/R · Sacrum R')
           cy.get('[data-cy=soap-plan]').should('have.value', 'Weekly plan, reassess at visit 6.')
           cy.get('[data-cy=soap-subjective]').type('Pain 3/10.')
@@ -64,11 +63,16 @@ describe('My Day visit notes', () => {
           })
 
           // Signed and completed, the visit closes and the day's list comes
-          // back with it crossed off, rather than staying on the note.
+          // back with it folded into "Before", rather than staying on the
+          // note; opened, its row says what was adjusted.
           cy.get('[data-cy=soap-subjective]').should('not.exist')
           cy.contains('Iris Molina: visit completed').should('be.visible')
           cy.get('[data-cy=myday-worklist]').should('have.attr', 'data-folded', 'false')
-          cy.contains('[data-cy=worklist-name]', 'Iris Molina').should('have.class', 'line-through')
+          cy.get('[data-cy=myday-before]').should('contain.text', 'Iris Molina, done').click()
+          cy.contains('[data-cy=myday-before-list] [data-cy=myday-row]', 'Iris Molina')
+            .should('have.attr', 'data-state', 'done')
+            .find('[data-cy=worklist-listing]')
+            .should('have.text', 'L5 L/R · Sacrum R')
           cy.task('db:appointmentById', { appointmentId: today.id }).its('status').should('eq', 'completed')
         })
       })
@@ -82,7 +86,7 @@ describe('My Day visit notes', () => {
         cy.intercept({ url: '**/rest/v1/visit_notes*', method: /^(POST|PATCH)$/ }, { statusCode: 500, body: { message: 'down' } }).as('noteSave')
         cy.login(account.email, account.password)
         cy.visit('/practitioner')
-        cy.contains('li:not([data-cy=needs-confirming-row])', 'Nora Sinred', { timeout: 20000 }).click()
+        openMyDayVisit('Nora Sinred')
         cy.get('[data-cy=soap-subjective]').type('Pain 4/10.')
         cy.get('[data-cy=myday-sign]').click()
         cy.wait('@noteSave')

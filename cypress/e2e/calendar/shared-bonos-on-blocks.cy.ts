@@ -1,5 +1,6 @@
 import type { StaffAccount } from '../../support/commands'
 import { seedVisit } from '../../support/calendar'
+import { myDayVisit } from '../../support/myday'
 
 // A bono SHARED with a patient (package_purchase_shares -- a parent's bono a
 // child draws from) is theirs to use as much as one of their own, and the
@@ -90,7 +91,7 @@ describe('Bonos shared with a patient, on the calendar', () => {
         // and reads the shared bono the same way.
         cy.visit('/practitioner')
         // The details button shows on hover or keyboard focus; Cypress's pointer is neither.
-        cy.contains('li', 'Lucía Familia').find('[data-cy=practitioner-open-appointment]').click({ force: true })
+        myDayVisit('Lucía Familia').find('[data-cy=practitioner-open-appointment]').click({ force: true })
         cy.get('[data-cy=appt-sheet]').find('[data-cy=visit-money]').should('contain.text', 'Bono Familia 10').and('contain.text', '6 of 10 left')
       })
     })

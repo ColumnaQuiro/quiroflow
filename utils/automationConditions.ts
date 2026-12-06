@@ -54,6 +54,11 @@ export const CONDITION_FIELDS = [
   'practitioner_id',
   // Either
   'replied_since_start',
+  // Every WhatsApp this automation sent them since it started failed: most
+  // often a number with no WhatsApp at all (Meta's 131026), where the lead
+  // would otherwise get nothing. Put a short wait before the branch: Meta
+  // reports a failed delivery a moment after the send.
+  'whatsapp_undeliverable',
   'email_opened_since_start',
   'email_clicked_since_start',
   // What they wrote back on WhatsApp since the run started, every message --
@@ -85,6 +90,15 @@ export const CONDITION_FIELDS = [
 ] as const
 
 export type ConditionField = (typeof CONDITION_FIELDS)[number]
+
+/**
+ * Whether the WhatsApp messages a run sent never reached the person: at least
+ * one was sent and every one of them failed. A message still 'sent' (accepted,
+ * not yet reported) counts as reaching them, so the branch errs towards "no".
+ */
+export function whatsappUndeliverable(statuses: (string | null | undefined)[]): boolean {
+  return statuses.length > 0 && statuses.every((s) => s === 'failed')
+}
 /**
  * Keyed by factKey(), not by field: a branch may ask about two answers, and
  * both are 'doc_answer'.

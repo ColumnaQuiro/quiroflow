@@ -20,7 +20,7 @@ function at(day: Date, hour: number): string {
 
 function openBilling(name: string) {
   cy.visit('/calendar')
-  cy.contains('select', 'Work week').select('day')
+  cy.calendarView('day')
   cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
   cy.get('[aria-label="Previous"]').click()
   assertDayGridShows(bookedDay)

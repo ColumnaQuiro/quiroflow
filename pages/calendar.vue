@@ -4618,6 +4618,7 @@ function showNowLineOn(day: Date) {
         <button
           type="button"
           data-cy="calendar-view"
+          :data-view="viewMode"
           aria-haspopup="menu"
           :aria-expanded="openPop === 'view'"
           :aria-label="t(`View: ${viewButtonLabel}`, `Vista: ${viewButtonLabel}`)"

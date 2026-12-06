@@ -202,7 +202,7 @@ describe('Permissions that are enforced', () => {
             cy.login(me.email, PASSWORD)
             cy.visit('/calendar')
             cy.get('[data-cy=calendar-read-only]', { timeout: 20000 }).should('exist')
-            cy.contains('select', 'Work week').select('day')
+            cy.calendarView('day')
             cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
             // The top bar's "+" offers no appointment to a read-only calendar.
             cy.get('body').then(($body) => {
@@ -264,7 +264,7 @@ describe('Permissions that are enforced', () => {
           appointment(account, p.id, me.teamMemberId, todayAt(12, 0)).then((appt) => {
             cy.login(me.email, PASSWORD)
             cy.visit('/calendar')
-            cy.contains('select', 'Work week', { timeout: 20000 }).select('day')
+            cy.calendarView('day', { timeout: 20000 })
             cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
             cy.contains('[data-cy=appt-block]', 'Dani Borrado', { timeout: 20000 }).click()
             cy.get('[data-cy=appt-sheet]').within(() => {

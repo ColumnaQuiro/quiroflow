@@ -10,7 +10,7 @@ describe('Calendar headers', () => {
     cy.seedStaffAccount().then((account) => {
       cy.login(account.email, account.password)
       cy.visit('/calendar')
-      cy.contains('select', 'Work week').select('day')
+      cy.calendarView('day')
       cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
 
       cy.get('[data-cy=grid-scroller]').scrollTo(200, 500, { ensureScrollable: false })
@@ -19,7 +19,7 @@ describe('Calendar headers', () => {
         cy.contains('[data-cy=grid-scroller] span', 'Room 1').should(($h) => expect(Math.abs($h[0].getBoundingClientRect().top - top)).to.be.lessThan(20))
       })
 
-      cy.contains('select', 'Day').select('workweek')
+      cy.calendarView('workweek')
       cy.get('[data-cy=grid-scroller]').scrollTo(1500, 400, { ensureScrollable: false })
       cy.get('[data-cy=grid-scroller]').then(($sc) => {
         const box = $sc[0].getBoundingClientRect()

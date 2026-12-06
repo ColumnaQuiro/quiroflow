@@ -17,7 +17,7 @@ describe('A patient created while booking', () => {
 
       cy.login(account.email, account.password)
       cy.visit('/calendar')
-      cy.contains('select', 'Work week').select('day')
+      cy.calendarView('day')
       cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
       openNewAppointmentPanel()
 
@@ -48,7 +48,7 @@ describe('A patient created while booking', () => {
 
       cy.login(account.email, account.password)
       cy.visit('/calendar')
-      cy.contains('select', 'Work week').select('day')
+      cy.calendarView('day')
       cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
       openNewAppointmentPanel()
 
@@ -93,7 +93,7 @@ describe('A patient created while booking', () => {
       }).then((prac) => {
         cy.login(email, 'Test1234!')
         cy.visit('/calendar')
-        cy.contains('select', 'Work week').select('day')
+        cy.calendarView('day')
         cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
         openNewAppointmentPanel('Prac Propia')
 

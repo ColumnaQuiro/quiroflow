@@ -35,7 +35,7 @@ describe('Practitioners under the room columns', () => {
 
       cy.login(account.email, account.password)
       cy.visit('/calendar')
-      cy.contains('select', 'Work week').select('day')
+      cy.calendarView('day')
       cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
       // With two practitioners the calendar opens on one of them.
       choosePractitioner('all')

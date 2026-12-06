@@ -32,7 +32,7 @@ function seed(): Cypress.Chainable<{ account: StaffAccount; roomId: string }> {
 function openCalendar(account: StaffAccount, waitFor = 'Laura Gómez') {
   cy.login(account.email, account.password)
   cy.visit('/calendar')
-  cy.contains('select', 'Work week').select('day')
+  cy.calendarView('day')
   cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
   cy.contains('[data-cy=appt-block]', waitFor).should('exist')
 }
@@ -222,7 +222,7 @@ describe('Opening a visit', () => {
       // The note survived a reload.
       cy.get('body').type('{esc}')
       cy.reload()
-      cy.contains('select', 'Work week').select('day')
+      cy.calendarView('day')
       cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
       block('Sergio Navarro').click()
       cy.get('[data-cy=visit-note]').should('have.value', 'Viene por molestia cervical.')

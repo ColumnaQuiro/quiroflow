@@ -34,7 +34,7 @@ describe('Dragging a block', () => {
         seedVisit(account, null, 'Alargar', 'Estirada', 14, 0, { confirmationStatus: 'confirmed' }).then(({ appointmentId: stretched }) => {
           cy.login(account.email, account.password)
           cy.visit('/calendar')
-          cy.contains('select', 'Work week').select('day')
+          cy.calendarView('day')
           cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
           // The week stays drawn until the day replaces it; a block found
           // before then is the week's, and is gone a moment later.
@@ -85,7 +85,7 @@ describe('Dragging a block', () => {
       seedVisit(account, null, 'Viaje', 'Mañana', 10, 0, { confirmationStatus: 'confirmed' }).then(({ appointmentId }) => {
         cy.login(account.email, account.password)
         cy.visit('/calendar')
-        cy.contains('select', 'Work week').select('day')
+        cy.calendarView('day')
         cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
         // The week stays drawn until the day replaces it; a block found
         // before then is the week's, and is gone a moment later.

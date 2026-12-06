@@ -30,7 +30,7 @@ describe('Appointment booking and billing checkout', () => {
           // right behind horizontal scroll, so the freshly-created
           // appointment below wouldn't actually be visible without one.
           // Day view guarantees a single, always-visible column instead.
-          cy.contains('select', 'Work week').select('day')
+          cy.calendarView('day')
           cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
 
           openNewAppointmentPanel()

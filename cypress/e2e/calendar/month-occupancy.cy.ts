@@ -24,8 +24,7 @@ describe('Calendar month view', () => {
 
         cy.login(account.email, account.password)
         cy.visit('/calendar')
-        cy.get('[data-cy=calendar-view]').click()
-        cy.get('[data-cy=calendar-view-month]').click()
+        cy.calendarView('month')
         cy.get('[data-cy=calendar-month][data-ready=true]', { timeout: 20000 })
 
         // 8 h of work, 2 h booked: a quarter, 6 h free.
@@ -36,7 +35,7 @@ describe('Calendar month view', () => {
         cy.get('[data-cy=month-visits]').should('have.text', '2')
 
         cy.get(`[data-cy=month-day][data-in-month][data-day=${day.getDate()}]`).click()
-        cy.get('[data-cy=calendar-view]').should('have.text', 'Day')
+        cy.get('[data-cy=calendar-view][data-view=day]').should('exist')
         cy.get('[data-cy=calendar-month]').should('not.exist')
       })
     })

@@ -27,7 +27,7 @@ describe('Removing an availability block', () => {
     cy.seedStaffAccount().then((account) => {
       cy.login(account.email, account.password)
       cy.visit('/calendar')
-      cy.contains('select', 'Work week').should('have.value', 'workweek')
+      cy.get('[data-cy=calendar-view][data-view=workweek]').should('exist')
 
       const monday = dateInputValue(mondayOfThisWeek())
 

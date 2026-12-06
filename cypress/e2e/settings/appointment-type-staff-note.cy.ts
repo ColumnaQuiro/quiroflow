@@ -30,7 +30,7 @@ describe('A team note on an appointment type', () => {
         })
 
         cy.visit('/calendar')
-        cy.contains('select', 'Work week').select('day')
+        cy.calendarView('day')
         cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
         cy.contains('[data-cy=appt-block]', 'Nota Tipo').click()
         cy.get('[data-cy=appt-sheet]').find('[data-cy=appt-panel-type-note]').should('contain.text', NOTE)

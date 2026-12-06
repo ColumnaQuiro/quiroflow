@@ -1008,21 +1008,6 @@ interface AppointmentState {
   reminder_sent_at?: string | null
 }
 
-/**
- * Why the steps this walk reaches are too late to do, or null.
- *
- * A reminder's run (UPCOMING_VISIT_TRIGGERS) counts down to a visit. A step
- * that came due BEFORE the visit started but is only reached AFTER it -- the
- * rule was paused across the visit, or nothing walked it in time -- is about
- * a visit that has already begun: "see you in two hours" sent once the
- * patient has been and gone. Those steps are skipped, with the reason in the
- * history, rather than sent late; the run carries on past them. A step due
- * after the visit started was meant for then and is not late.
- *
- * Only steps that reach a person (messages, notifications) are skipped: a
- * tag or a lead move is no less true for being late. Every step of one walk
- * shares the walk's due time, since a walk only ever stops at a park.
- */
 /** Why a wait counted back from the visit did not wait, for the Executions tab. */
 function visitWaitPassedDetail(plan: Extract<VisitWaitPlan, { kind: 'passed' }>): string {
   const what =
@@ -1040,6 +1025,21 @@ function visitWaitSkipDetail(plan: Extract<VisitWaitPlan, { kind: 'passed' }>): 
     : 'Left out: the wait before it counted back from the visit, and that moment had already passed.'
 }
 
+/**
+ * Why the steps this walk reaches are too late to do, or null.
+ *
+ * A reminder's run (UPCOMING_VISIT_TRIGGERS) counts down to a visit. A step
+ * that came due BEFORE the visit started but is only reached AFTER it -- the
+ * rule was paused across the visit, or nothing walked it in time -- is about
+ * a visit that has already begun: "see you in two hours" sent once the
+ * patient has been and gone. Those steps are skipped, with the reason in the
+ * history, rather than sent late; the run carries on past them. A step due
+ * after the visit started was meant for then and is not late.
+ *
+ * Only steps that reach a person (messages, notifications) are skipped: a
+ * tag or a lead move is no less true for being late. Every step of one walk
+ * shares the walk's due time, since a walk only ever stops at a park.
+ */
 function lateForVisit(run: SequenceRun, rule: EngineRule, appt: AppointmentState | null): string | null {
   if (!appt || !countsDownToVisit(rule)) return null
   const visit = new Date(appt.starts_at).getTime()

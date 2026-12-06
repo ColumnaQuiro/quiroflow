@@ -1900,7 +1900,10 @@
   "Has not completed {0}": "Não preencheu {0}",
   "Completed {0}": "Preencheu {0}",
   "View: {0}": "Vista: {0}",
-  "{0} {1} this week not closed": "{0} {1|day=dia|days=dias} desta semana por fechar"
+  "{0} {1} this week not closed": "{0} {1|day=dia|days=dias} desta semana por fechar",
+  "{0} bands, from {1} to {2}.": "{0} faixas, de {1} a {2}.",
+  "Remove all {0} bands in this series?": "Eliminar as {0} faixas desta série?",
+  "This band repeats: it is one of {0}.": "Esta faixa repete-se: é uma de {0}."
  },
  "s": {
   "Your role shows no money.": "A sua função não mostra valores monetários.",
@@ -12511,6 +12514,15 @@
   "cash not closed": "caixa por fechar",
   "The clinic is closed then": "A clínica está fechada",
   ". You can still book it, then change the calendar.": ". Pode marcá-la na mesma e alterar o calendário depois.",
-  "WhatsApp did not reach them": "O WhatsApp não lhe chegou"
+  "WhatsApp did not reach them": "O WhatsApp não lhe chegou",
+  "Band (does not block)": "Faixa (não bloqueia)",
+  "1 band, on the first day only.": "1 faixa, só no primeiro dia.",
+  "Remove this band?": "Eliminar esta faixa?",
+  "Edit band": "Editar faixa",
+  "New band": "Nova faixa",
+  "Painted behind the visits with its name. Visits can still be booked on it.": "Aparece atrás das consultas com o seu nome. Pode continuar a marcar consultas por cima.",
+  "e.g. Special": "p. ex. Especial",
+  "Remove band": "Eliminar faixa",
+  "Band": "Faixa"
  }
 }

@@ -96,6 +96,7 @@ const fields = computed(() =>
 function defaultFor(def: ConditionFieldDef): Cond {
   const op = def.ops[0]!.op
   if (def.value === 'doc_answer') return answerCondition(formOptions.value[0]?.id)
+  if (def.value === 'doc_completed') return { field: def.field, op: 'is_true', doc_template_id: formOptions.value[0]?.id }
   if (def.value === 'lead_answer') return { field: def.field, op: 'gte', answer_key: leadQuestionOptions.value[0]?.key, value: 7 }
   if (def.value === 'balance') return { field: def.field, op: 'lt', value: 0 }
   if (def.value === 'patient_rules') return { field: def.field, op: 'is_true', value: emptyAudienceRules() }
@@ -206,6 +207,18 @@ function setBalance(i: number, value: string) {
           <p v-if="questionOf(c)?.type === 'scale'" :class="HINT">{{ t('The scale goes from 0 to 10.', 'La escala va de 0 a 10.') }}</p>
           <p v-else-if="questionOf(c)?.type === 'rating'" :class="HINT">{{ t('Stars, from 1 to 5.', 'Estrellas, de 1 a 5.') }}</p>
         </template>
+        <template v-else-if="c.field === 'doc_completed'">
+          <div class="flex flex-wrap gap-1.5">
+            <select :class="[FIELD, 'w-auto flex-none']" :value="c.op" :aria-label="t('Comparison', 'Comparación')" data-test="condition-op" @change="update(i, { ...c, op: ($event.target as HTMLSelectElement).value })">
+              <option v-for="o in conditionFieldDef('doc_completed')!.ops" :key="o.op" :value="o.op">{{ say(t, o.label) }}</option>
+            </select>
+            <select :class="[FIELD, 'flex-1']" :value="c.doc_template_id ?? ''" :aria-label="t('Form', 'Formulario')" data-test="condition-doc" @change="update(i, { ...c, doc_template_id: ($event.target as HTMLSelectElement).value })">
+              <option value="" disabled>{{ t('Choose a form…', 'Elige un formulario…') }}</option>
+              <option v-for="d in formOptions" :key="d.id" :value="d.id">{{ d.title }}</option>
+            </select>
+          </div>
+          <p :class="HINT">{{ t('A copy this automation sent, completed since it started. One filled in earlier for another visit does not count.', 'Una copia que envió esta automatización, rellenada desde que empezó. Una rellenada antes para otra visita no cuenta.') }}</p>
+        </template>
         <template v-else-if="c.field === 'lead_answer'">
           <select :class="FIELD" :value="c.answer_key ?? ''" :aria-label="t('Question on the lead form', 'Pregunta del formulario')" data-test="condition-lead-question" @change="setLeadQuestion(i, ($event.target as HTMLSelectElement).value)">
             <option value="" disabled>{{ t('Choose a question…', 'Elige una pregunta…') }}</option>
@@ -283,7 +296,7 @@ function setBalance(i: number, value: string) {
       <p :class="HINT">
         {{ b.isLead.value
           ? t('Lead stage, source and channel, their answers on the lead form, whether they replied or opened the last email, whether they have a phone or email.', 'Etapa, origen y canal del lead, sus respuestas al formulario, si respondió o abrió el último email, si tiene teléfono o email.')
-          : t('Future appointment, number of visits, tags, balance, active membership, the appointment type and practitioner, marketing consent, whether they replied or opened or clicked the email, and their answers on a form.', 'Cita futura, nº de visitas, etiquetas, saldo, membresía activa, tipo de cita y profesional, consentimiento de marketing, si respondió, abrió o hizo clic en el email, y sus respuestas a un formulario.') }}
+          : t('Future appointment, number of visits, tags, balance, active membership, the appointment type and practitioner, marketing consent, whether they replied or opened or clicked the email, whether they completed a form, and their answers on it.', 'Cita futura, nº de visitas, etiquetas, saldo, membresía activa, tipo de cita y profesional, consentimiento de marketing, si respondió, abrió o hizo clic en el email, si rellenó un formulario y sus respuestas.') }}
       </p>
     </div>
     <p v-if="asksAboutAnswers && !waitsForForm" :class="NOTE" data-test="branch-needs-wait">

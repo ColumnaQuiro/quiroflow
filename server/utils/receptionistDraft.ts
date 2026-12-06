@@ -352,6 +352,7 @@ export async function draftLeadReply(
           onBooked: (summary) => noteInConversation(calendarClient, accountId, { kind: 'lead', leadId }, summary),
           conversation: { key: `lead:${leadId}`, channel: followUpChannel(replyChannel) },
           earlierTimeOffers: earlierOn,
+          theirWords: ordered.slice(lastOutbound + 1).filter((m: { direction: string }) => m.direction === 'inbound').map((m: { body_preview: string | null }) => m.body_preview ?? ''),
         }
       : null
   const book = actions ? bookingTool(actions) : null

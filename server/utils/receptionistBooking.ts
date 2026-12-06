@@ -23,6 +23,7 @@ import { MAX_SLOTS_TO_TAP, SLOT_HOLD_MINUTES, agreedDueAt, cleanSlots, changeNot
 import { BROUGHT_RELATIONS, MINOR_AGE, REPEAT_CHANGE_LIMIT, repeatChangeRefusal, countWithChangeToday, repeatChangeAfterCancelNote, repeatChangeOfferRefusal, accentBlindPrefix, findTypeByExactName, findTypeByName, matchChild, matchReferrer, newPatientDetails, typePrice } from '~/utils/receptionistTypes'
 import { offeredTypeAt } from '~/utils/receptionistFollowThrough'
 import { waitlistTimeFromReceptionist } from '~/utils/waitlistOffer'
+import { relativeVisitMentioned, relativeVisitRefusal } from '~/utils/receptionistRelativeVisit'
 import type { BookedDetails, StoredOffer, StoredOfferSlot } from '~/utils/receptionistOffers'
 
 // The AI receptionist booking a visit, or moving one, on its own -- only when
@@ -347,6 +348,12 @@ export interface BookingContext {
    * the database which one it was.
    */
   cancelledInThisReply?: { id: string; firstVisit: boolean; keeps?: string | null }
+  /**
+   * What they wrote since the clinic last wrote, one entry per message: read
+   * by book_appointment so their own visit is never moved or booked while
+   * their words are about a relative's (utils/receptionistRelativeVisit.ts).
+   */
+  theirWords?: string[]
   /** offer_times was refused once because they keep another visit that week: a second call is theirs to make. */
   offerAfterKeptRefused?: boolean
   /** ask_why_cancelled is offered in this reply, so a cancelled first visit's reason is asked with it. */
@@ -456,6 +463,14 @@ export function bookingTool(ctx: BookingContext): (input: unknown) => Promise<Bo
     // visits only -- a child's or a relative's is not theirs to answer for.
     if (whom === 'self' && (ctx.changesWithoutComing ?? 0) >= REPEAT_CHANGE_LIMIT) {
       return { content: repeatChangeRefusal(ctx.changesWithoutComing!), isError: true }
+    }
+
+    // Their words are about a relative's visit ("el miércoles 23, mi madre ya
+    // está de vacaciones", 5 Dec 2026): their own is not moved or booked on
+    // them. Asked first; their answer is the next message, and decides.
+    if (whom === 'self') {
+      const relativeMeant = relativeVisitMentioned(ctx.theirWords ?? [])
+      if (relativeMeant) return { content: relativeVisitRefusal(relativeMeant), isError: true }
     }
 
     // What is being booked: a move keeps the visit's type and is found by

@@ -1,6 +1,6 @@
 // A visit that falls on the patient's birthday carries a cake beside the name,
-// the way PracticeHub draws it. It is one more of the gear's "Avisos en la
-// cita", so a person switches it off there like the others.
+// the way PracticeHub draws it. It is one more of the gear's "What a visit
+// shows", so a person switches it off there like the others.
 import { todayAt } from '../../support/calendar'
 
 function openCalendar() {
@@ -40,14 +40,14 @@ describe('Calendar birthday icon', () => {
         cy.login(account.email, account.password)
         openCalendar()
 
-        block('Cumple').find('[data-cy=appt-block-birthday]').should('exist').and('have.attr', 'data-alert', 'birthday')
+        block('Cumple').find('[data-cy=appt-block-birthday]').should('exist').and('have.attr', 'data-flag', 'birthday')
         // The painted block inside the grid's wrapper carries the label.
         block('Cumple').find('[data-size]').should('have.attr', 'aria-label').and('contain', 'Birthday today')
         block('Otrodia').should('exist').find('[data-cy=appt-block-birthday]').should('not.exist')
 
         // The gear: one more aviso, on by default, and off on a click.
         cy.get('[data-cy=calendar-display]').click()
-        cy.get('[data-cy=calendar-aviso-row-birthday]').should('contain.text', 'Birthday')
+        cy.get('[data-cy=calendar-aviso-birthday]').should('contain.text', 'Birthday')
         cy.get('[data-cy=calendar-aviso-birthday]').should('have.attr', 'aria-checked', 'true').click().should('have.attr', 'aria-checked', 'false')
         cy.get('[data-cy=calendar-settings-close]').click()
         block('Cumple').find('[data-cy=appt-block-birthday]').should('not.exist')

@@ -59,7 +59,9 @@ describe('Deleted visits are not bookings', () => {
       cy.contains('[data-cy=appt-block]', 'Ya Borrada').within(() => {
         cy.get('[data-stage]').should('have.attr', 'data-stage', 'cancelled')
         cy.get('[data-cy=appt-block-name]').should('have.class', 'line-through')
-        cy.get('[data-cy=appt-block-stage]').should('have.attr', 'title', 'Deleted')
+        // No pill on the block any more: its label says it.
+        cy.get('[data-cy=appt-block-stage]').should('not.exist')
+        cy.get('[data-size]').should('have.attr', 'aria-label').and('contain', 'Deleted')
       })
       cy.contains('[data-cy=appt-block]', 'Ya Borrada').click()
       cy.get('[data-cy=appt-sheet]').within(() => {

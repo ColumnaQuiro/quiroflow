@@ -43,7 +43,9 @@ describe('A busy week', () => {
       // Week view shortens every name here to "B. Patient", so the debtor is
       // found by the one € dot in the week rather than by name.
       cy.get('[data-cy=appt-block] [data-cy=appt-block-owes]').should('have.length', 1)
-      cy.get('[data-cy=day-counts]').should('contain.text', '1').and('contain.text', 'owe')
+      // The week's count, in the toolbar's filter.
+      cy.get('[data-cy=day-filter-menu]').click()
+      cy.get('[data-cy=day-filter-popover] [data-cy=day-filter-owes]').should('contain.text', 'Owe').and('contain.text', '45,00').children().last().should('have.text', '1')
     })
   })
 })

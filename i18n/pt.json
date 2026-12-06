@@ -12523,6 +12523,21 @@
   "Painted behind the visits with its name. Visits can still be booked on it.": "Aparece atrás das consultas com o seu nome. Pode continuar a marcar consultas por cima.",
   "e.g. Special": "p. ex. Especial",
   "Remove band": "Eliminar faixa",
-  "Band": "Faixa"
+  "Band": "Faixa",
+  "No sessions left": "Sem sessões",
+  "Last session": "Última sessão",
+  "Remove the filter": "Remover o filtro",
+  "Filter visits": "Filtrar consultas",
+  "Before the visit": "Antes da consulta",
+  "On the day": "No dia da consulta",
+  "Also show": "Ver também",
+  "Your view is only yours. \"Clinic\" changes it for the whole team.": "A sua vista é só sua. «Da clínica» muda para toda a equipa.",
+  "What a visit shows": "O que se vê na consulta",
+  "Practitioner's initial on the visit": "Inicial do profissional na consulta",
+  "Show names": "Mostrar nomes",
+  "Privacy mode: hide names": "Modo privacidade: ocultar nomes",
+  "Just the name, with the flags as coloured stripes. Most of the day fits.": "Só o nome, com os avisos como riscas de cor. Cabe quase todo o dia.",
+  "Name and flags on top, time and type underneath. The rest in +N.": "Nome e avisos em cima, hora e tipo em baixo. O resto em +N.",
+  "All visits": "Todas as consultas"
  }
 }

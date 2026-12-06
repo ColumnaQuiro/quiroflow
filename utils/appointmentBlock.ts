@@ -93,6 +93,12 @@ export interface LadderInput {
    *  "Avisos en la cita", utils/calendarView): where only one fits, the one
    *  they put first gets the room. Unlisted flags keep ranks 6, 6½, 6¾. */
   flagOrder?: readonly string[]
+  /** The calendar since 6 Dec 2026: every flag a line icon on the name line
+   *  -- the stage never as words (only whether a visit is firm, as an icon),
+   *  and the money as a 14px euro beside the name rather than an amount on the
+   *  detail line. Off (the default) keeps the older layout, which the
+   *  ladder's specs still pin. */
+  iconsOnly?: boolean
 }
 
 export interface Ladder {
@@ -137,6 +143,8 @@ export interface Ladder {
   /** Week view: forms, "no next visit", the birthday and the money drawn as a strip of
    *  colour along the bottom edge rather than icons beside the name. */
   strip: boolean
+  /** Optional flags wanted but left out for room, for the block's "+N". */
+  overflow?: number
 }
 
 /** Below this a block is a single line. */
@@ -179,6 +187,8 @@ const META_MIN_PX = 64
 const NOTE_PX = 17
 // The forms chip (AlertChip, 14px): the clipboard and how many, "2".
 const FORMS_PX = 28
+// A line icon (FlagIcon, 14px) and a hair of room around it.
+const ICON_PX = 16
 // Week blocks: 12px names (11px until Dec 2026), 5px padding a side plus the border.
 const WEEK_NAME_CHAR_PX = 7.2
 const WEEK_INNER_PAD_PX = 12
@@ -274,7 +284,7 @@ export function blockLadder(input: LadderInput): Ladder {
 
   const inner = input.width - 20 - badgeRoom // padding + border, and the badge before the name
   // The owes chip (AlertChip): the amount, "30,00 €", and its padding.
-  const owesPx = input.owes ? textPx(input.owesText ?? '00,00 €', 12) : 0
+  const owesPx = input.owes ? (input.iconsOnly ? ICON_PX : textPx(input.owesText ?? '00,00 €', 12)) : 0
   // Rank 1 before rank 2: the label is shown only if the whole name still
   // fits beside it (and beside the money, on a one-line block). Spanish
   // labels are long -- "Online · sin confirmar" -- and at iPad widths they
@@ -282,13 +292,13 @@ export function blockLadder(input: LadderInput): Ladder {
   const namePx = input.nameText ? Math.ceil(input.nameText.length * NAME_CHAR_PX) : NAME_MIN_PX
   const beside = compact && input.owes ? owesPx + GAP_PX : 0
   const labelFits = inner - Math.max(namePx, NAME_MIN_PX) - beside - GAP_PX >= textPx(input.pillText, 26)
-  const pill: Ladder['pill'] = pillHidden ? 'none' : input.width >= PILL_LABEL_FROM_PX && labelFits ? 'label' : 'icon'
+  const pill: Ladder['pill'] = pillHidden ? 'none' : input.iconsOnly ? 'icon' : input.width >= PILL_LABEL_FROM_PX && labelFits ? 'label' : 'icon'
   const pillPx = pill === 'none' ? 0 : pill === 'icon' ? 18 : textPx(input.pillText, 26)
 
   // Line one: name, [marker], [forms], [no next], [note], pill, and -- on a one-line
   // block -- the money.
   let line1 = inner - Math.max(namePx, NAME_MIN_PX) - (pillPx ? pillPx + GAP_PX : 0)
-  if (compact && input.owes) line1 -= owesPx + GAP_PX
+  if ((compact || input.iconsOnly) && input.owes) line1 -= owesPx + GAP_PX
   const marker = !!input.marker
   if (marker) line1 -= MARKER_PX + GAP_PX
   // Forms, "no next visit" and the birthday in the person's order (6, 6½
@@ -297,7 +307,7 @@ export function blockLadder(input: LadderInput): Ladder {
   let noNext = false
   let birthday = false
   const optional: { key: 'forms' | 'noNext' | 'birthday'; want: boolean; px: number }[] = [
-    { key: 'forms', want: !!input.forms, px: FORMS_PX },
+    { key: 'forms', want: !!input.forms, px: input.iconsOnly ? ICON_PX + 7 : FORMS_PX },
     { key: 'noNext', want: input.noNext, px: NO_NEXT_PX },
     { key: 'birthday', want: !!input.birthday, px: BIRTHDAY_PX },
   ]
@@ -306,8 +316,13 @@ export function blockLadder(input: LadderInput): Ladder {
     return i === -1 ? Number.MAX_SAFE_INTEGER : i
   }
   if (input.flagOrder?.length) optional.sort((a, b) => rank(a.key) - rank(b.key))
+  let overflow = 0
   for (const f of optional) {
-    if (!f.want || line1 < f.px + GAP_PX) continue
+    if (!f.want) continue
+    if (line1 < f.px + GAP_PX) {
+      overflow++
+      continue
+    }
     line1 -= f.px + GAP_PX
     if (f.key === 'forms') forms = true
     else if (f.key === 'noNext') noNext = true
@@ -316,7 +331,7 @@ export function blockLadder(input: LadderInput): Ladder {
   const note = input.note && line1 >= NOTE_PX + GAP_PX
 
   if (compact) {
-    return { compact, shortName: false, fullerName: null, nameLines: null, tight: false, pill, owes: input.owes ? 'inline' : 'none', meta: 'none', forms, note, bono: false, moved: false, noNext, birthday, marker, badge: input.badgeText ? 'name' : 'none', wrap: false, narrow: false, narrowName: null, strip: false }
+    return { compact, shortName: false, fullerName: null, nameLines: null, tight: false, pill, owes: input.owes ? 'inline' : 'none', meta: 'none', forms, note, bono: false, moved: false, noNext, birthday, marker, badge: input.badgeText ? 'name' : 'none', wrap: false, narrow: false, narrowName: null, strip: false, overflow }
   }
 
   const wrap = input.height >= WRAP_FROM_PX
@@ -324,7 +339,7 @@ export function blockLadder(input: LadderInput): Ladder {
   // 3), then enough of the time/type/practitioner text to be worth showing,
   // then the optional chips.
   let line2 = inner + badgeRoom - 14 // the type square and its gap; the badge is line one's only
-  if (input.owes) line2 -= owesPx + GAP_PX
+  if (input.owes && !input.iconsOnly) line2 -= owesPx + GAP_PX
   const meta: Ladder['meta'] = wrap || line2 >= META_MIN_PX ? 'full' : 'none'
   if (meta === 'full') line2 -= META_MIN_PX
   // Strictly in rank order: once one item does not fit, nothing ranked below
@@ -345,7 +360,7 @@ export function blockLadder(input: LadderInput): Ladder {
   const bono = take(input.bono, textPx(input.bonoText ?? '00/00', 26))
   const moved = take(input.moved > 0, MOVED_PX)
 
-  return { compact, shortName: false, fullerName: null, nameLines: null, tight: false, pill, owes: input.owes ? 'meta' : 'none', meta, forms, note, bono, moved, noNext, birthday, marker, badge: input.badgeText ? 'name' : 'none', wrap, narrow: false, narrowName: null, strip: false }
+  return { compact, shortName: false, fullerName: null, nameLines: null, tight: false, pill, owes: input.owes ? (input.iconsOnly ? 'inline' : 'meta') : 'none', meta, forms, note, bono, moved, noNext, birthday, marker, badge: input.badgeText ? 'name' : 'none', wrap, narrow: false, narrowName: null, strip: false, overflow }
 }
 
 // "de la Fuente Ruiz" starts with a surname of three words, not one.

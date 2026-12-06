@@ -12523,6 +12523,21 @@
   "Painted behind the visits with its name. Visits can still be booked on it.": "Wird mit seinem Namen hinter den Terminen angezeigt. Termine können weiterhin darin gebucht werden.",
   "e.g. Special": "z. B. Spezial",
   "Remove band": "Zeitfenster entfernen",
-  "Band": "Zeitfenster"
+  "Band": "Zeitfenster",
+  "No sessions left": "Keine Sitzungen mehr",
+  "Last session": "Letzte Sitzung",
+  "Remove the filter": "Filter entfernen",
+  "Filter visits": "Termine filtern",
+  "Before the visit": "Vor dem Termin",
+  "On the day": "Am Tag des Termins",
+  "Also show": "Auch anzeigen",
+  "Your view is only yours. \"Clinic\" changes it for the whole team.": "Ihre Ansicht gehört nur Ihnen. „Praxis“ ändert es für das ganze Team.",
+  "What a visit shows": "Was ein Termin zeigt",
+  "Practitioner's initial on the visit": "Initiale des Behandlers im Termin",
+  "Show names": "Namen anzeigen",
+  "Privacy mode: hide names": "Datenschutzmodus: Namen ausblenden",
+  "Just the name, with the flags as coloured stripes. Most of the day fits.": "Nur der Name, die Hinweise als farbige Streifen. Fast der ganze Tag passt.",
+  "Name and flags on top, time and type underneath. The rest in +N.": "Name und Hinweise oben, Uhrzeit und Art darunter. Der Rest in +N.",
+  "All visits": "Alle Termine"
  }
 }

@@ -2,8 +2,8 @@
 // panel over the grid since the D1 design:
 //
 // - "Tu vista" is the person's own, kept in this browser: Compacta draws each
-//   visit as one line, the name with its flags as coloured stripes, and the
-//   optional flags keep the order the person puts them in.
+//   visit as one line, the name with its flags as coloured stripes, and a
+//   fixed list of switches says which flags a visit shows.
 // - "De la clínica" is shared and saved on the account: which steps a visit
 //   goes through. A clinic that marks only arrival sees the panel's next step
 //   go from "Check in" straight to charging.
@@ -22,16 +22,19 @@ describe('The calendar settings', () => {
       cy.contains('[data-cy=appt-block]', 'Vista Compacta').find('[data-size]').should('have.attr', 'data-size', 'compact')
       cy.window().then((win) => expect(JSON.parse(win.localStorage.getItem('quiroflow-calendar-view')!).size).to.eq('compact'))
 
-      // The flags this person can put in order: Up moves "no next visit"
-      // above the forms, and the order is kept.
-      cy.get('[data-cy=calendar-avisos-optional] [data-aviso-row]').first().should('have.attr', 'data-cy', 'calendar-aviso-row-forms')
-      cy.get('[data-cy=calendar-aviso-handle-noNext]').focus().trigger('keydown', { key: 'ArrowUp' })
-      cy.get('[data-cy=calendar-avisos-optional] [data-aviso-row]').first().should('have.attr', 'data-cy', 'calendar-aviso-row-noNext')
-      cy.get('[data-cy=calendar-aviso-bonoEnding]').should('have.attr', 'aria-checked', 'true').click().should('have.attr', 'aria-checked', 'false')
+      // What a visit shows: one fixed list, a switch each, every one on by
+      // default. Switching one off is kept in the same view.
+      cy.get('[data-cy=calendar-avisos] [role=switch]').should(($s) => {
+        expect($s.toArray().map((el) => el.getAttribute('data-cy'))).to.deep.equal(
+          ['pending', 'resched', 'owes', 'redFlag', 'forms', 'noNext', 'birthday'].map((k) => `calendar-aviso-${k}`),
+        )
+        for (const el of $s.toArray()) expect(el.getAttribute('aria-checked')).to.eq('true')
+      })
+      cy.get('[data-cy=calendar-aviso-noNext]').click().should('have.attr', 'aria-checked', 'false')
       cy.window().then((win) => {
         const view = JSON.parse(win.localStorage.getItem('quiroflow-calendar-view')!)
-        expect(view.avisoOrder).to.deep.equal(['noNext', 'forms', 'bonoEnding', 'birthday'])
-        expect(view.avisos.bonoEnding).to.eq(false)
+        expect(view.size).to.eq('compact')
+        expect(view.avisos).to.deep.equal({ pending: true, resched: true, owes: true, redFlag: true, forms: true, noNext: false, birthday: true })
       })
 
       // The clinic's steps, in the panel's own column: an owner turns off

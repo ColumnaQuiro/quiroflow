@@ -102,10 +102,12 @@ describe('Visit notes save themselves', () => {
           cy.visit('/practitioner')
           openMyDayVisit('Bruno Autoguardado')
 
+          // Mi Día's line keeps "Saved · 10:07" on screen while the next change
+          // waits its moment, so the state, not the words, says it is written.
           cy.get('[data-cy=soap-subjective]').type('Dolor 4/10.')
-          cy.get('[data-cy=myday-today] [data-cy=myday-save-status]').should('contain.text', 'Saved')
+          cy.get('[data-cy=myday-today] [data-cy=myday-save-status]').should('have.attr', 'data-state', 'saved')
           cy.get('[data-cy=soap-plan]').type('Revisar en 1 semana.')
-          cy.get('[data-cy=myday-today] [data-cy=myday-save-status]').should('contain.text', 'Saved')
+          cy.get('[data-cy=myday-today] [data-cy=myday-save-status]').should('have.attr', 'data-state', 'saved').and('contain.text', 'Saved')
 
           cy.task<{ body: string }[]>('db:selectRows', { table: 'visit_notes', columns: 'body', match: { appointment_id: today.id } }).then((rows) => {
             // One note, updated -- not one per save.

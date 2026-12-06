@@ -159,7 +159,9 @@ describe('Plan renewal at the review', () => {
       cy.task('db:insertRows', {
         table: 'care_plan_templates',
         rows: [
-          { account_id: account.accountId, name: 'Plan corrector', visits_per_period: 2, frequency_value: 1, frequency_unit: 'week', total_visits: 12, sort_order: 1 },
+          // Inserted together, the rows share one column list: a key missing
+          // from this row would be sent as null, not left to its default.
+          { account_id: account.accountId, name: 'Plan corrector', visits_per_period: 2, frequency_value: 1, frequency_unit: 'week', total_visits: 12, visit_markers: [], sort_order: 1 },
           { account_id: account.accountId, name: 'Plan cervical', visits_per_period: 1, frequency_value: 1, frequency_unit: 'week', total_visits: 6, visit_markers: [{ at: 6, label: 'Reevaluación' }], sort_order: 2 },
         ],
       })

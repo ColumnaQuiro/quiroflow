@@ -15,6 +15,8 @@ const ICONS = {
   badgeCheck:
     'M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z',
   arrowDownTray: 'M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3',
+  // A cake with one candle, as the calendar's birthday chip.
+  cake: 'M12 3c.7.8 1 1.4 1 1.9a1 1 0 01-2 0c0-.5.3-1.1 1-1.9zM12 7.5v4M5 11.5h14a1.5 1.5 0 011.5 1.5v7.5h-17V13A1.5 1.5 0 015 11.5zM3.5 16c1.4 1 2.8 1 4.2 0s2.8-1 4.3 0 2.8 1 4.3 0 2.8-1 4.2 0',
 }
 const t = useT()
 const allGroups = computed(() => [
@@ -24,6 +26,7 @@ const allGroups = computed(() => [
       { to: '/reports/scheduled-reminders', label: t('Scheduled Reminders', 'Recordatorios programados'), description: t('WhatsApp delivery status and who has confirmed, is pending, or wants to reschedule.', 'Estado de entrega de WhatsApp y quién ha confirmado, está pendiente o quiere reprogramar.'), icon: ICONS.bell },
       { to: '/reports/communications', label: t('Communications', 'Comunicaciones'), description: t('Every WhatsApp, email, app message and push sent to patients and leads, with its status.', 'Todos los WhatsApp, correos, mensajes en la app y push enviados a pacientes y leads, con su estado.'), icon: ICONS.bell },
       { to: '/reports/upcoming-visits', label: t('Upcoming Visits', 'Próximas visitas'), description: t('How appointments are distributed across the month.', 'Cómo se distribuyen las citas a lo largo del mes.'), icon: ICONS.calendar },
+      { to: '/reports/birthdays', label: t('Birthdays', 'Cumpleaños'), description: t('Whose birthday is coming up, the age they turn, and whether they are booked on the day.', 'A quién le toca cumplir años, cuántos cumple y si tiene cita ese día.'), icon: ICONS.cake },
       { to: '/reports/patient-flow', label: t('Patient Flow', 'Flujo de pacientes'), description: t('How long patients wait, how late the clinic runs, and how long sessions last.', 'Cuánto esperan los pacientes, cuánto retraso lleva la clínica y cuánto dura cada consulta.'), icon: ICONS.squares },
       { to: '/reports/appointment-distribution', label: t('Appointment Distribution', 'Distribución de citas'), description: t('Which shift/time of day performs best, by volume and completion.', 'Qué turno/hora del día rinde mejor, por volumen y finalización.'), icon: ICONS.squares },
     ],

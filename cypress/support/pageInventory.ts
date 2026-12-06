@@ -89,6 +89,7 @@ export const APP_PAGES = [
   '/billing/third-parties',
   '/reports',
   '/reports/appointment-distribution',
+  '/reports/birthdays',
   '/reports/communications',
   '/reports/data-exports',
   '/reports/daily-transactions',

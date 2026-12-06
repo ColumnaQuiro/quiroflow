@@ -29,7 +29,12 @@ describe('birthday: today is the clinic’s date', () => {
     expect(isBirthdayOn('2001-01-05', '2026-01-05')).toBe(true)
     expect(isBirthdayOn('2001-01-05', '2026-05-01')).toBe(false)
     expect(isBirthdayOn('1992-02-29', '2028-02-29')).toBe(true)
-    expect(isBirthdayOn('1992-02-29', '2027-02-28')).toBe(false)
+    // 29 February has its birthday on the 28th in a year without one, and
+    // only once in a year that has one.
+    expect(isBirthdayOn('1992-02-29', '2027-02-28')).toBe(true)
+    expect(isBirthdayOn('1992-02-29', '2027-03-01')).toBe(false)
+    expect(isBirthdayOn('1992-02-29', '2028-02-28')).toBe(false)
+    expect(isBirthdayOn('1992-02-28', '2027-02-28')).toBe(true)
     expect(isBirthdayOn(null, '2026-01-05')).toBe(false)
     expect(isBirthdayOn('', '2026-01-05')).toBe(false)
   })

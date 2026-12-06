@@ -540,7 +540,12 @@ const labelClass = 'block text-[12.5px] font-normal text-ink-600'
 
         <p v-if="error" class="text-[13px] text-danger-text">{{ error }}</p>
 
-        <div class="flex items-center justify-between pt-2">
+        <!-- Pinned to the foot of the panel: with the visits a block would
+             sit on listed above, the form outgrows a 900 px laptop screen and
+             Save would otherwise scroll out of reach. -->
+        <!-- -bottom-6: sticky stops at the panel's padding, so without it the
+             fields would scroll past in the 24 px under the buttons. -->
+        <div class="sticky -bottom-6 -mx-6 -mb-6 flex items-center justify-between bg-surface px-6 pb-6 pt-2">
           <button v-if="block" type="button" class="text-[13px] text-danger-text hover:opacity-80" data-cy="block-remove" @click="remove">{{ inSeries && seriesScope === 'all' ? t('Remove series', 'Eliminar serie') : t('Remove block', 'Eliminar bloqueo') }}</button>
           <div class="ml-auto flex gap-2">
             <UiBtn variant="secondary" @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</UiBtn>

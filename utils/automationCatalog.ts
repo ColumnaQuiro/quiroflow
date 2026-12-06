@@ -569,7 +569,7 @@ export function quietHoursText(t: Translate, q: { from: string; to: string; days
 
 // ------------------------------------------------------------------ conditions
 
-export type ValueKind = 'none' | 'text' | 'number' | 'multi' | 'balance' | 'channel' | 'doc_answer' | 'lead_answer' | 'patient_rules'
+export type ValueKind = 'none' | 'text' | 'number' | 'multi' | 'balance' | 'channel' | 'doc_answer' | 'doc_completed' | 'lead_answer' | 'patient_rules'
 export type OptionSource = 'appointment_types' | 'practitioners' | 'lead_stages' | 'lead_channels' | 'clinics' | 'memberships' | 'patient_types'
 
 export interface ConditionFieldDef {
@@ -645,6 +645,16 @@ export const BRANCH_FIELDS: ConditionFieldDef[] = [
       { op: 'contains', label: ['contains', 'contiene'] },
     ],
     value: 'doc_answer',
+    subject: 'patient',
+  },
+  {
+    // A form this automation sent, completed since it started -- by the
+    // patient, on the reception tablet or by the team. An older copy of the
+    // same form, filled in for another visit, does not count.
+    field: 'doc_completed',
+    label: ['Completed the form', 'Ha rellenado el formulario'],
+    ops: BOOL_OPS,
+    value: 'doc_completed',
     subject: 'patient',
   },
   { field: 'replied_since_start', label: ['Replied on WhatsApp', 'Respondió por WhatsApp'], ops: BOOL_OPS, value: 'none' },

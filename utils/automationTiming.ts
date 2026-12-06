@@ -181,3 +181,57 @@ export function segmentIsDue(schedule: SegmentSchedule | null | undefined, lastR
   const since = lastRunAt ?? createdAt
   return occurrence.getTime() > since.getTime()
 }
+
+// ------------------------------------------------------------------ waits counted back from the visit
+
+/**
+ * A `delay` step that waits until some time BEFORE the visit the run is about
+ * ("1 day before the appointment"), rather than for a while from now. Kept on
+ * the delay step's config as `before_visit_minutes`; without it the step is
+ * the ordinary "wait N minutes".
+ *
+ * `if_passed` is what happens when that moment is already behind us when the
+ * run gets there -- somebody booked on Thursday for Friday reaches "1 week
+ * before" late. 'skip' (the default) leaves out the messages up to the next
+ * wait, so nobody is told "your visit is in a week" the day before it;
+ * 'continue' carries straight on. Once the visit itself has started, the
+ * messages are left out either way.
+ */
+export type VisitWaitPassed = 'skip' | 'continue'
+
+export function isVisitWait(config: Record<string, unknown> | null | undefined): boolean {
+  const v = config?.before_visit_minutes
+  return v !== undefined && v !== null && v !== ''
+}
+
+export function visitWaitIfPassed(config: Record<string, unknown> | null | undefined): VisitWaitPassed {
+  return config?.if_passed === 'continue' ? 'continue' : 'skip'
+}
+
+/**
+ * How often a run parked on a visit wait looks at the visit again. A visit
+ * can be moved while the run waits, earlier or later, so the run never sleeps
+ * past this; waking only to park again costs one claim and nothing else.
+ */
+export const VISIT_WAIT_RECHECK_MINUTES = 6 * 60
+
+export type VisitWaitPlan =
+  | { kind: 'wait'; until: Date; parkUntil: Date }
+  | { kind: 'passed'; reason: 'no_visit' | 'passed' | 'started'; skip: boolean }
+
+/**
+ * Where a visit wait stands at `now`: still ahead (wait until `until`, but
+ * look again no later than `parkUntil`), or behind us -- and then whether the
+ * messages after it are left out.
+ */
+export function visitWaitPlan(config: Record<string, unknown> | null | undefined, startsAt: string | null | undefined, now: Date): VisitWaitPlan {
+  const visit = startsAt ? new Date(startsAt).getTime() : Number.NaN
+  const skip = visitWaitIfPassed(config) === 'skip'
+  if (!Number.isFinite(visit)) return { kind: 'passed', reason: 'no_visit', skip }
+  if (visit <= now.getTime()) return { kind: 'passed', reason: 'started', skip: true }
+  const before = Math.max(0, Math.round(Number(config?.before_visit_minutes) || 0))
+  const until = new Date(visit - before * 60_000)
+  if (until.getTime() <= now.getTime()) return { kind: 'passed', reason: 'passed', skip }
+  const recheck = new Date(now.getTime() + VISIT_WAIT_RECHECK_MINUTES * 60_000)
+  return { kind: 'wait', until, parkUntil: until.getTime() < recheck.getTime() ? until : recheck }
+}

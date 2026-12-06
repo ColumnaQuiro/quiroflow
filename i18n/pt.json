@@ -1895,7 +1895,10 @@
   "Owner: {0}": "Responsável: {0}",
   " (the oldest, {0} ago)": " (o mais antigo, há {0})",
   "{0} leads came in without a campaign (web, direct, or an ad that did not say).": "{0} leads entraram sem campanha (web, diretos, ou um anúncio que não a indicava).",
-  "Stage: {0}": "Etapa: {0}"
+  "Stage: {0}": "Etapa: {0}",
+  "Wait until {0} before the visit": "Esperar até {0} antes da consulta",
+  "Has not completed {0}": "Não preencheu {0}",
+  "Completed {0}": "Preencheu {0}"
  },
  "s": {
   "Your role shows no money.": "A sua função não mostra valores monetários.",
@@ -12481,6 +12484,24 @@
   "Nobody greets them automatically.": "Ninguém os felicita automaticamente.",
   "Set up a birthday automation": "Criar uma automatização de aniversário",
   "No birthdays in this period.": "Não há aniversários neste período.",
-  "Whose birthday is coming up, the age they turn, and whether they are booked on the day.": "Quem faz anos em breve, quantos faz e se tem consulta nesse dia."
+  "Whose birthday is coming up, the age they turn, and whether they are booked on the day.": "Quem faz anos em breve, quantos faz e se tem consulta nesse dia.",
+  "A copy this automation sent, completed since it started. One filled in earlier for another visit does not count.": "Uma cópia enviada por esta automatização, preenchida desde que começou. Uma preenchida antes para outra consulta não conta.",
+  "Future appointment, number of visits, tags, balance, active membership, the appointment type and practitioner, marketing consent, whether they replied or opened or clicked the email, whether they completed a form, and their answers on it.": "Consulta futura, nº de consultas, etiquetas, saldo, subscrição ativa, tipo de consulta e profissional, consentimento de marketing, se respondeu, abriu ou clicou no email, se preencheu um formulário e as respostas.",
+  "How long to wait": "Quanto esperar",
+  "For a while": "Um tempo",
+  "Until before the visit": "Até antes da consulta",
+  "Wait until": "Esperar até",
+  "How long before the visit": "Quanto antes da consulta",
+  "Counted back from the start of the appointment the automation is about. If the visit moves, the wait moves with it; if it is cancelled, the automation stops.": "Conta-se para trás a partir da hora da consulta da automatização. Se a consulta mudar de hora, a espera muda com ela; se for cancelada, a automatização para.",
+  "If that moment has already passed": "Se esse momento já passou",
+  "Skip to the next wait": "Saltar até à espera seguinte",
+  "Booked for tomorrow, they do not get the \"one week before\" message.": "Quem marca para amanhã não recebe a mensagem de «uma semana antes».",
+  "Carry on straight away": "Continuar logo",
+  "Once the visit has started, the messages after this wait are never sent.": "Depois de a consulta começar, as mensagens a seguir a esta espera não são enviadas.",
+  "Completed the form": "Preencheu o formulário",
+  "Wait until the visit": "Esperar até à hora da consulta",
+  "the form": "o formulário",
+  "If already past, carries on": "Se já passou, continua",
+  "If already past, skips to the next wait": "Se já passou, salta para a espera seguinte"
  }
 }

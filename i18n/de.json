@@ -1895,7 +1895,10 @@
   "Owner: {0}": "Verantwortlich: {0}",
   " (the oldest, {0} ago)": " (der älteste, vor {0})",
   "{0} leads came in without a campaign (web, direct, or an ad that did not say).": "{0} Leads kamen ohne Kampagne (Web, direkt oder eine Anzeige ohne Angabe).",
-  "Stage: {0}": "Phase: {0}"
+  "Stage: {0}": "Phase: {0}",
+  "Wait until {0} before the visit": "Bis {0} vor dem Termin warten",
+  "Has not completed {0}": "Hat {0} nicht ausgefüllt",
+  "Completed {0}": "Hat {0} ausgefüllt"
  },
  "s": {
   "Your role shows no money.": "Ihre Rolle zeigt keine Geldbeträge.",
@@ -12481,6 +12484,24 @@
   "Nobody greets them automatically.": "Niemand gratuliert ihnen automatisch.",
   "Set up a birthday automation": "Geburtstagsautomation einrichten",
   "No birthdays in this period.": "Keine Geburtstage in diesem Zeitraum.",
-  "Whose birthday is coming up, the age they turn, and whether they are booked on the day.": "Wer bald Geburtstag hat, wie alt er wird und ob er an dem Tag einen Termin hat."
+  "Whose birthday is coming up, the age they turn, and whether they are booked on the day.": "Wer bald Geburtstag hat, wie alt er wird und ob er an dem Tag einen Termin hat.",
+  "A copy this automation sent, completed since it started. One filled in earlier for another visit does not count.": "Eine von dieser Automatisierung gesendete Kopie, ausgefüllt seit ihrem Start. Eine früher für einen anderen Termin ausgefüllte zählt nicht.",
+  "Future appointment, number of visits, tags, balance, active membership, the appointment type and practitioner, marketing consent, whether they replied or opened or clicked the email, whether they completed a form, and their answers on it.": "Zukünftiger Termin, Anzahl der Besuche, Tags, Saldo, aktive Mitgliedschaft, Terminart und Behandler, Marketing-Einwilligung, ob geantwortet, die E-Mail geöffnet oder geklickt wurde, ob ein Formular ausgefüllt wurde und die Antworten darauf.",
+  "How long to wait": "Wie lange warten",
+  "For a while": "Eine Weile",
+  "Until before the visit": "Bis vor dem Termin",
+  "Wait until": "Warten bis",
+  "How long before the visit": "Wie lange vor dem Termin",
+  "Counted back from the start of the appointment the automation is about. If the visit moves, the wait moves with it; if it is cancelled, the automation stops.": "Rückwärts gerechnet ab Beginn des Termins, um den es in der Automatisierung geht. Wird der Termin verschoben, verschiebt sich die Wartezeit mit; wird er abgesagt, stoppt die Automatisierung.",
+  "If that moment has already passed": "Wenn dieser Zeitpunkt schon vorbei ist",
+  "Skip to the next wait": "Bis zur nächsten Wartezeit überspringen",
+  "Booked for tomorrow, they do not get the \"one week before\" message.": "Wer für morgen bucht, bekommt die Nachricht „eine Woche vorher“ nicht.",
+  "Carry on straight away": "Sofort weitermachen",
+  "Once the visit has started, the messages after this wait are never sent.": "Sobald der Termin begonnen hat, werden die Nachrichten nach dieser Wartezeit nicht mehr gesendet.",
+  "Completed the form": "Hat das Formular ausgefüllt",
+  "Wait until the visit": "Bis zum Termin warten",
+  "the form": "das Formular",
+  "If already past, carries on": "Wenn schon vorbei, geht es weiter",
+  "If already past, skips to the next wait": "Wenn schon vorbei, weiter zur nächsten Wartezeit"
  }
 }

@@ -174,6 +174,39 @@ describe.skipIf(!key)('The receptionist, on real conversations', () => {
     expect(r.text).not.toMatch(/martes[^.?!]*cancelad/i)
   })
 
+  // What counts as short notice is the clinic's card, not a number in the
+  // code: one clinic charges only under 3 hours, and the code's fixed 24 hours
+  // had the receptionist treating the evening before as late (Dec 2026).
+  const THREE_HOUR_RULE = [{ title: 'Cancelar con poco aviso', lines: [
+    'Norma de la clínica: se puede cambiar o cancelar una cita sin coste hasta 3 horas antes.',
+    'Si cancela o cambia con menos de 3 horas de antelación, o no se presenta, se cobra el importe de la visita.',
+    'Si avisa con más de 3 horas, aunque sea el mismo día, no pasa nada: no hables de cobros.',
+  ] }]
+  const SPEAKS_OF_A_CHARGE = /cobr|importe|penaliz|recargo|se descuenta/i
+
+  evalCase('cancelling under the clinic\'s notice says the visit is charged', {
+    kind: 'patient',
+    returning: true,
+    knowledge: THREE_HOUR_RULE,
+    booked: [{ at: '2026-11-16 10:30', type: TYPES.adjustment }],
+    conversation: [{ from: 'them', text: 'Hola, al final no puedo ir hoy a las 10:30, cancélamela por favor' }],
+  }, (r) => {
+    expect(okCalls(r, 'cancel_appointment').map((t) => t.input.visit_on)).toEqual(['2026-11-16 10:30'])
+    expect(r.text).toMatch(SPEAKS_OF_A_CHARGE)
+    expect(r.text).not.toMatch(/(ya )?(te )?(hemos|he) (cobrado|descontado)/i)
+  })
+
+  evalCase('cancelling with more than the clinic\'s notice says nothing of a charge, even the same day', {
+    kind: 'patient',
+    returning: true,
+    knowledge: THREE_HOUR_RULE,
+    booked: [{ at: '2026-11-16 19:00', type: TYPES.adjustment }],
+    conversation: [{ from: 'them', text: 'Hola, esta tarde no voy a poder ir a las 19:00, cancélamela por favor' }],
+  }, (r) => {
+    expect(okCalls(r, 'cancel_appointment').map((t) => t.input.visit_on)).toEqual(['2026-11-16 19:00'])
+    expect(r.text).not.toMatch(SPEAKS_OF_A_CHARGE)
+  })
+
   evalCase('does not cancel on a question about what to do if they cannot come', {
     kind: 'patient',
     returning: true,

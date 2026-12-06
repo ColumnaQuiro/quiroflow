@@ -17,7 +17,7 @@ import { internalNotes } from '~/utils/receptionistGuard'
 import { standingClockTimes, dayMark, AUTOMATED_MARK, COLLEAGUE_MARK } from '~/utils/receptionistHistory'
 import { chosenOfferedTime, chosenTimeNote } from '~/utils/receptionistFollowThrough'
 import { clinicDateOf, startOfLocalDate, wallClockToUtc } from '~/utils/clinicClock'
-import { cleanSlots } from '~/utils/receptionistConversion'
+import { changeNoticeNote, cleanSlots, isNoticeWorthStating, noticeHours } from '~/utils/receptionistConversion'
 import { formAnswerToHandOverNow, formHandOverNote, formHandOverReason, type LeadFormAnswer, type LeadOrigin } from '~/utils/receptionistLeadOrigin'
 import { ALL_TYPES, BOOKED, CLINIC, CLINIC_DETAILS, KNOWLEDGE, NOW, PACKAGES, PRACTITIONERS, TIME_ZONE } from './fixtures'
 
@@ -74,6 +74,8 @@ export interface Scenario {
   booked?: { at: string; type: SlotType }[]
   /** Patients: whether they have been before (visits completed). */
   returning?: boolean
+  /** Knowledge cards the clinic has besides the usual ones (KNOWLEDGE), as it writes them. */
+  knowledge?: { title: string; lines: string[] }[]
 }
 
 export interface EvalResult {
@@ -84,7 +86,7 @@ export interface EvalResult {
   run: ReceptionistRun
 }
 
-const config: ReceptionistConfig = {
+const baseConfig: ReceptionistConfig = {
   enabled: true,
   personaName: 'Alba',
   languages: ['es', 'en'],
@@ -106,7 +108,7 @@ const config: ReceptionistConfig = {
   updatedAt: null,
 }
 
-function availability(types: SlotType[], from?: Date, days = config.bookingWindowDays, practitionerIds: string[] | null = null): ReceptionistAvailability | null {
+function availability(types: SlotType[], from?: Date, days = baseConfig.bookingWindowDays, practitionerIds: string[] | null = null): ReceptionistAvailability | null {
   return receptionistSlotGroups({
     now: NOW,
     clinics: [CLINIC],
@@ -115,7 +117,7 @@ function availability(types: SlotType[], from?: Date, days = config.bookingWindo
     appointments: BOOKED,
     blocks: [],
     bookingWindowDays: days,
-    minimumNoticeMinutes: config.minimumNoticeMinutes,
+    minimumNoticeMinutes: baseConfig.minimumNoticeMinutes,
     from,
   })
 }
@@ -124,6 +126,9 @@ function availability(types: SlotType[], from?: Date, days = config.bookingWindo
 const stamp = (iso: string) => `${clinicDateOf(new Date(iso), TIME_ZONE)} ${new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: TIME_ZONE })}`
 
 export async function runScenario(scenario: Scenario, apiKey: string, injected?: Anthropic): Promise<EvalResult> {
+  const config: ReceptionistConfig = scenario.knowledge?.length
+    ? { ...baseConfig, knowledge: [...baseConfig.knowledge, ...scenario.knowledge.map((card, i) => ({ id: `s${i}`, ...card }))] }
+    : baseConfig
   const audience: ReceptionistAudience = scenario.kind === 'patient' && scenario.returning ? 'existing' : scenario.leadOrigin?.source === 'Meta Ads' ? 'new_from_ad' : 'new'
   const { types, adOnly, regular } = typesForAudience(ALL_TYPES, audience)
   const booked = (scenario.booked ?? []).map((visit) => ({ ...visit, startsAt: new Date(wallClockToUtc(visit.at.slice(0, 10), visit.at.slice(11), TIME_ZONE)).toISOString() }))
@@ -237,7 +242,10 @@ export async function runScenario(scenario: Scenario, apiKey: string, injected?:
       const visit = stillBooked.find((b) => stamp(b.startsAt) === value.visit_on)
       if (!visit) return { content: `They have no booked visit at ${value.visit_on}. Their visits: ${stillBooked.map((b) => stamp(b.startsAt)).join(', ') || 'none'}. Do not say anything is cancelled.`, isError: true }
       stillBooked.splice(stillBooked.indexOf(visit), 1)
-      return { content: `Cancelled: ${visit.type.name}, ${value.visit_on}. Tell them it is cancelled, with the day and time in words.`, isError: false }
+      // As production's cancel_appointment: the notice, for the clinic's own rule to weigh.
+      const notice = noticeHours(NOW, visit.startsAt)
+      const noticeNote = isNoticeWorthStating(notice) ? ` ${changeNoticeNote(notice, [], 'cancelled')}` : ''
+      return { content: `Cancelled: ${visit.type.name}, ${value.visit_on}. Tell them it is cancelled, with the day and time in words.${noticeNote}`, isError: false }
     },
     // As production's offer_times (receptionistBooking.ts): the times are
     // checked against the diary, and kept as an offer the code can book from.

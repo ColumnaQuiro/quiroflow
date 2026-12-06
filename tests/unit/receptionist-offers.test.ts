@@ -83,7 +83,7 @@ describe('wordsMatchOffer', () => {
 })
 
 describe('a confirmation in words', () => {
-  const details: BookedDetails = { moved: true, typeName: 'Mantenimiento', slot: { date: '2026-12-02', time: '16:30' }, practitionerName: 'Marta Ríos', quiet: false, address: null, near: [], earlierOffer: false, repeatLateChange: false, forSomeoneElse: false }
+  const details: BookedDetails = { moved: true, typeName: 'Mantenimiento', slot: { date: '2026-12-02', time: '16:30' }, practitionerName: 'Marta Ríos', quiet: false, address: null, near: [], earlierOffer: false, noticeRuleMayApply: false, forSomeoneElse: false }
 
   it('says where a moved visit is now, and with whom', () => {
     expect(confirmationInWords(details, 'es')).toBe('Hecho: tu cita queda cambiada al miércoles 2 de diciembre a las 16:30, con Marta.')
@@ -104,7 +104,7 @@ describe('a confirmation in words', () => {
 
   it("leaves a repeated late change, and a visit for somebody else, to the model's words", () => {
     expect(confirmationIsPlain(details)).toBe(true)
-    expect(confirmationIsPlain({ ...details, repeatLateChange: true })).toBe(false)
+    expect(confirmationIsPlain({ ...details, noticeRuleMayApply: true })).toBe(false)
     expect(confirmationIsPlain({ ...details, forSomeoneElse: true })).toBe(false)
   })
 })

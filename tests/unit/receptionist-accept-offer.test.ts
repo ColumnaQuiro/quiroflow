@@ -65,7 +65,7 @@ const SLOTS = [
   { date: '2026-12-09', time: '17:15', practitionerId: 'p-1', practitionerName: 'Marta Ríos' },
 ]
 const offerRow = (over: Row = {}) => ({ id: 'offer-1', account_id: ACCOUNT, conversation_key: PATIENT, slots: SLOTS, type_name: null, move_visit_on: '2026-11-26 09:30', pinned: false, any_chiropractor: false, auto: true, status: 'open', created_at: '2026-11-23T09:30:20.000Z', ...over })
-const BOOKED = { moved: true, typeName: 'Mantenimiento', slot: { date: '2026-12-02', time: '16:30' }, practitionerName: 'Marta Ríos', quiet: false, address: null, near: [], earlierOffer: false, repeatLateChange: false, forSomeoneElse: false }
+const BOOKED = { moved: true, typeName: 'Mantenimiento', slot: { date: '2026-12-02', time: '16:30' }, practitionerName: 'Marta Ríos', quiet: false, address: null, near: [], earlierOffer: false, noticeRuleMayApply: false, forSomeoneElse: false }
 const ours = { createdAt: '2026-11-23T09:30:17.000Z', sentByAi: true, automated: false }
 
 function accept(db: ReturnType<typeof fakeDb>, over: Partial<Parameters<typeof acceptOfferedTime>[0]> = {}) {
@@ -112,9 +112,9 @@ describe('a time accepted from its offer', () => {
   })
 
   it('hands the model a booking whose confirmation needs its words', async () => {
-    book.mockResolvedValue({ content: 'Moved. They have done that twice before.', isError: false, booked: { ...BOOKED, repeatLateChange: true } })
+    book.mockResolvedValue({ content: 'Moved. They have done that twice before.', isError: false, booked: { ...BOOKED, noticeRuleMayApply: true } })
     const result = await accept(fakeDb({ receptionist_offers: [offerRow()] }))
-    expect(result).toEqual({ kind: 'booked', input: { date: '2026-12-02', time: '16:30', move_visit_on: '2026-11-26 09:30' }, details: { ...BOOKED, repeatLateChange: true }, note: 'Moved. They have done that twice before.' })
+    expect(result).toEqual({ kind: 'booked', input: { date: '2026-12-02', time: '16:30', move_visit_on: '2026-11-26 09:30' }, details: { ...BOOKED, noticeRuleMayApply: true }, note: 'Moved. They have done that twice before.' })
   })
 
   it.each([

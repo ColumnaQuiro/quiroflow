@@ -29,7 +29,7 @@ import { mapWithConcurrency } from '~/server/utils/concurrency'
 import { RECALL_QUEUE_COLUMNS, withoutParkedRecalls } from '~/server/utils/segmentAudience'
 import { sendPushToUsers } from '~/server/utils/pushNotifications'
 import { STAGE_TITLES, isLeadStage, type LeadStage } from '~/server/utils/leads'
-import { evaluateBranch, factKey, fieldsUsed, type BranchConfig, type ConditionFacts } from '~/utils/automationConditions'
+import { evaluateBranch, factKey, fieldsUsed, whatsappUndeliverable, type BranchConfig, type ConditionFacts } from '~/utils/automationConditions'
 import { answerInOriginal } from '~/utils/docTranslations'
 import type { DocField } from '~/utils/docFields'
 import { respectsRecallQueue, type RecallQueueState } from '~/utils/automationAudience'
@@ -1521,6 +1521,18 @@ async function branchFacts(supabase: any, run: SequenceRun, subject: Subject, co
       .eq('direction', 'inbound')
       .gte('created_at', since)
     facts.replied_since_start = (count ?? 0) > 0
+  }
+  if (used.has('whatsapp_undeliverable')) {
+    // This rule's own WhatsApp messages since the run started: another
+    // automation's, or one sent by hand, says nothing about this one.
+    const { data } = await supabase
+      .from('whatsapp_messages')
+      .select('status')
+      .eq(who.column, who.id)
+      .eq('direction', 'outbound')
+      .eq('rule_id', run.rule_id)
+      .gte('created_at', since)
+    facts.whatsapp_undeliverable = whatsappUndeliverable(((data ?? []) as { status: string | null }[]).map((m) => m.status))
   }
   if (used.has('reply_text')) {
     // Every message they sent since the start, as a list: "contains" holds

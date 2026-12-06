@@ -658,6 +658,10 @@ export const BRANCH_FIELDS: ConditionFieldDef[] = [
     subject: 'patient',
   },
   { field: 'replied_since_start', label: ['Replied on WhatsApp', 'Respondió por WhatsApp'], ops: BOOL_OPS, value: 'none' },
+  // Every WhatsApp this automation sent them failed (a number with no
+  // WhatsApp, most often). Goes after a short wait: the failure is reported
+  // a moment after the send.
+  { field: 'whatsapp_undeliverable', label: ['WhatsApp did not reach them', 'El WhatsApp no le llegó'], ops: BOOL_OPS, value: 'none' },
   {
     // Every WhatsApp message they sent since the run started. A tap on a
     // template's quick-reply button arrives as the button's own words, so

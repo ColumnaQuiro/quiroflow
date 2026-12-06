@@ -70,4 +70,27 @@ describe('Online booking windows on the calendar', () => {
     expect(bands).toHaveLength(1)
     expect(bands[0].types.map((x) => x.name)).toEqual(['Primera visita', 'Revisión'])
   })
+
+  // Vera, 4 Dec 2026: first visits kept 12:00-12:30 and free assessments
+  // 12:00-13:00 drew two bands from 12:00, and both names printed in the same
+  // spot, one over the other.
+  it('cuts windows that only partly overlap, so no two bands share a start', () => {
+    const first: BookingWindowType = { ...firstVisit, online_booking_windows: { all: { thu: [['12:00', '12:30']] } } }
+    const assessment: BookingWindowType = { ...firstVisit, id: 'val', name: '1ª Valoración Gratuita', color: '#f97316', online_booking_windows: { all: { thu: [['12:00', '13:00']] } } }
+    const bands = onlineBookingBands([first, assessment], 'thu', anyone)
+    expect(bands.map((b) => [b.from, b.to, b.types.map((x) => x.id)])).toEqual([
+      ['12:00', '12:30', ['first', 'val']],
+      ['12:30', '13:00', ['val']],
+    ])
+  })
+
+  it('keeps one band where the same types run on, and a gap where none is kept', () => {
+    const a: BookingWindowType = { ...firstVisit, id: 'a', online_booking_windows: { all: { mon: [['09:00', '10:00'], ['11:00', '12:00']] } } }
+    const b: BookingWindowType = { ...firstVisit, id: 'b', online_booking_windows: { all: { mon: [['09:30', '10:00']] } } }
+    expect(onlineBookingBands([a, b], 'mon', anyone).map((x) => [x.from, x.to, x.types.map((t) => t.id)])).toEqual([
+      ['09:00', '09:30', ['a']],
+      ['09:30', '10:00', ['a', 'b']],
+      ['11:00', '12:00', ['a']],
+    ])
+  })
 })

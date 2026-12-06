@@ -39,11 +39,11 @@ export interface PractitionerDay {
   working: [string, string][] | null
 }
 
-/** One tinted stretch of a day: one window, and every type kept for it. */
+/** One tinted stretch of a day, and every type kept for all of it. */
 export interface BookingWindowBand {
   from: string
   to: string
-  /** The types sharing exactly this window, in the order they were given. */
+  /** The types kept for this whole stretch, in the order they were given. */
   types: { id: string; name: string; color: string }[]
 }
 
@@ -54,11 +54,17 @@ export interface BookingWindowBand {
  *
  * Only types switched on for online booking, not archived and limited to set
  * times are tinted: a type bookable whenever the practitioner is free has no
- * window to show. Two types kept for exactly the same window share one band
- * rather than stacking two labels on top of each other.
+ * window to show.
+ *
+ * The bands never overlap. Two types kept for exactly the same window share
+ * one band, and two whose windows only partly overlap -- first visits
+ * 12:00-12:30, free assessments 12:00-13:00 -- are cut where either starts or
+ * ends: 12:00-12:30 for both, 12:30-13:00 for the assessment alone. Drawn as
+ * they were, two bands began at 12:00 and printed both names in the same
+ * place, one over the other, which read as a smudge (Vera, 4 Dec 2026).
  */
 export function onlineBookingBands(types: BookingWindowType[], dayKey: string, practitioners: PractitionerDay[]): BookingWindowBand[] {
-  const bands: BookingWindowBand[] = []
+  const kept: { from: string; to: string; type: BookingWindowBand['types'][number] }[] = []
   for (const type of types) {
     if (type.archived_at || !type.online_booking_enabled || !type.online_booking_windows) continue
     const allowed = type.practitioner_ids && type.practitioner_ids.length > 0 ? new Set(type.practitioner_ids) : null
@@ -68,12 +74,21 @@ export function onlineBookingBands(types: BookingWindowType[], dayKey: string, p
       const own = typeWindowsOn(type.online_booking_windows, dayKey, p.id) ?? []
       windows.push(...(p.working === null ? own : intersectWindows(own, p.working)))
     }
-    for (const [from, to] of mergeWindows(windows)) {
-      const entry = { id: type.id, name: type.name, color: type.color }
-      const same = bands.find((b) => b.from === from && b.to === to)
-      if (same) same.types.push(entry)
-      else bands.push({ from, to, types: [entry] })
-    }
+    for (const [from, to] of mergeWindows(windows)) kept.push({ from, to, type: { id: type.id, name: type.name, color: type.color } })
   }
-  return bands.sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0))
+  // 'HH:MM' strings sort as times. Every start and end cuts the day; each
+  // stretch between two cuts carries the types whose window covers it, in
+  // the order the types were given.
+  const cuts = [...new Set(kept.flatMap((k) => [k.from, k.to]))].sort()
+  const bands: BookingWindowBand[] = []
+  for (let i = 0; i < cuts.length - 1; i++) {
+    const from = cuts[i]
+    const to = cuts[i + 1]
+    const here = kept.filter((k) => k.from <= from && k.to >= to).map((k) => k.type)
+    if (!here.length) continue
+    const last = bands[bands.length - 1]
+    if (last && last.to === from && last.types.length === here.length && last.types.every((x, j) => x.id === here[j].id)) last.to = to
+    else bands.push({ from, to, types: here })
+  }
+  return bands
 }

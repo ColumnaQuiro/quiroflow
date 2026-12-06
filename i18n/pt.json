@@ -12509,6 +12509,8 @@
   "cash closed": "caixa fechada",
   "cash closed with a difference": "caixa fechada com diferença",
   "cash not closed": "caixa por fechar",
+  "The clinic is closed then": "A clínica está fechada",
+  ". You can still book it, then change the calendar.": ". Pode marcá-la na mesma e alterar o calendário depois.",
   "WhatsApp did not reach them": "O WhatsApp não lhe chegou"
  }
 }

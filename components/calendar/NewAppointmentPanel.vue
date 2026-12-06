@@ -169,7 +169,7 @@ const whenLabel = computed(() => (validTime.value ? `${formatWeekdayDate(startsA
 // every booking taught the desk to ignore the warning. Only blocked time --
 // lunch, holidays, a closed room -- still counts (utils/moveClash says the same
 // for a move).
-interface BlockRow { starts_at: string; ends_at: string; practitioner_id: string | null; room_id: string | null; clinic_id: string }
+interface BlockRow { starts_at: string; ends_at: string; practitioner_id: string | null; room_id: string | null; clinic_id: string; note?: string | null; public_holiday?: string | null }
 const blocks = ref<BlockRow[]>([])
 const SEARCH_DAYS = 14
 // This clinic's blocks, and those of the practitioners on offer wherever
@@ -191,7 +191,7 @@ async function loadBlocks() {
   const to = new Date(from)
   to.setDate(to.getDate() + SEARCH_DAYS)
   const where = clinicOrPractitioners(store.currentClinicId, props.teamMembers.map((m) => m.id))
-  const { data: blk } = await supabase.from('availability_blocks').select('starts_at, ends_at, practitioner_id, room_id, clinic_id').or(where).lt('starts_at', to.toISOString()).gt('ends_at', from.toISOString())
+  const { data: blk } = await supabase.from('availability_blocks').select('starts_at, ends_at, practitioner_id, room_id, clinic_id, note, public_holiday').or(where).lt('starts_at', to.toISOString()).gt('ends_at', from.toISOString())
   if (run !== blocksRun) return
   blocks.value = blk ?? []
 }
@@ -200,6 +200,20 @@ watch(date, loadBlocks, { immediate: true })
 // Over the rows given, so the whole-series check at save time can ask the
 // same question of a range the two-week load above does not cover.
 const blockBusy = (b: BlockRow): Busy => ({ start: new Date(b.starts_at).getTime(), end: new Date(b.ends_at).getTime(), label: t('a block', 'un bloqueo') })
+// The clinic closed: a block on this whole clinic (no practitioner, no room)
+// that is a public holiday or a whole day, the way Settings › Closures writes
+// them. A clinic-wide hour ("Reunión") is just a block. Either still counts as
+// a clash, but neither is a wall: the desk books the odd patient on a holiday
+// and tidies the calendar afterwards, as PracticeHub let them. The card stays
+// choosable and "Book it anyway" asks first, as for any other block.
+const isClosure = (b: BlockRow) =>
+  b.practitioner_id === null &&
+  b.room_id === null &&
+  b.clinic_id === store.currentClinicId &&
+  (!!b.public_holiday || new Date(b.ends_at).getTime() - new Date(b.starts_at).getTime() >= 20 * 3600 * 1000)
+function closureOver(s: number, e: number): BlockRow | null {
+  return blocks.value.find((b) => isClosure(b) && new Date(b.starts_at).getTime() < e && new Date(b.ends_at).getTime() > s) ?? null
+}
 // The rules of utils/moveClash: their own block at any clinic, a block for
 // this whole clinic -- not another clinic's.
 function practitionerBusyIn(practId: string, blks: BlockRow[]): Busy[] {
@@ -240,10 +254,18 @@ const practitionerCards = computed(() =>
       name: m.full_name,
       // Out of hours is a question, not a wall: the card can be chosen, says so
       // in amber, and booking asks "¿Reservarla de todos modos?" (outOfHoursAsk),
-      // the way moving a visit there does.
-      disabled: !!clash,
-      off,
-      note: off ? t('Not working then', 'Fuera de horario') : clash ? t(`With ${clash.label}`, `Con ${clash.label}`) : t('Free', 'Libre'),
+      // the way moving a visit there does. A block is the same: the card says
+      // so in amber, and "Book it anyway" under the time has to be ticked.
+      // Only blocks reach `clash` -- another patient at that time never does.
+      off: off || !!clash,
+      note:
+        validTime.value && closureOver(s, s + dur * 60000)
+          ? t('Clinic closed', 'Clínica cerrada')
+          : clash
+            ? t(`With ${clash.label}`, `Con ${clash.label}`)
+            : off
+              ? t('Not working then', 'Fuera de horario')
+              : t('Free', 'Libre'),
     }
   }),
 )
@@ -256,9 +278,14 @@ const clash = computed(() => {
   const s = startsAt.value.getTime()
   const e = endsAt.value.getTime()
   const p = firstClash(s, e, busyFor(practitionerId.value))
-  if (p) return { who: practitionerFirst.value, label: p.label ?? '', at: formatTime(new Date(p.start)) }
+  if (p) {
+    // `closure` is what the closure is called ('' when it has no name), or
+    // null when the clash is not the clinic closed.
+    const closed = closureOver(s, e)
+    return { who: practitionerFirst.value, label: p.label ?? '', at: formatTime(new Date(p.start)), closure: closed ? closed.note?.trim() || closed.public_holiday || '' : null }
+  }
   const r = firstClash(s, e, roomBusy(roomId.value))
-  if (r) return { who: roomLabel.value ?? '', label: r.label ?? '', at: formatTime(new Date(r.start)) }
+  if (r) return { who: roomLabel.value ?? '', label: r.label ?? '', at: formatTime(new Date(r.start)), closure: null }
   return null
 })
 const outOfHours = computed(() => validTime.value && !!practitionerId.value && outsideHours(practitionerId.value, startsAt.value, endsAt.value))
@@ -1033,19 +1060,16 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
               role="radio"
               data-cy="create-practitioner"
               :aria-checked="practitionerId === p.id"
-              :disabled="p.disabled && practitionerId !== p.id"
               class="flex min-h-14 flex-col items-start justify-center gap-0.5 rounded-ctl px-3 py-1.5 text-left"
               :class="
                 practitionerId === p.id
                   ? 'border-[1.5px] border-brand bg-brand-tint text-ink-900'
-                  : p.disabled
-                    ? 'cursor-not-allowed border border-dashed border-line-control bg-surface-subtle text-ink-faint'
-                    : 'border border-line-control bg-surface text-ink-900 hover:border-line-controlHover'
+                  : 'border border-line-control bg-surface text-ink-900 hover:border-line-controlHover'
               "
               @click="choosePractitioner(p.id)"
             >
               <span class="text-[14px] font-normal">{{ p.name }}</span>
-              <span class="text-[12px]" :class="p.disabled ? 'text-ink-muted' : p.off ? 'font-semibold text-warning-text' : 'font-semibold text-success-text'" :data-cy="p.off ? 'create-practitioner-off-hours' : undefined">{{ p.note }}</span>
+              <span class="text-[12px]" :class="p.off ? 'font-semibold text-warning-text' : 'font-semibold text-success-text'" :data-cy="p.off ? 'create-practitioner-off-hours' : undefined">{{ p.note }}</span>
             </button>
             <button
               type="button"
@@ -1088,7 +1112,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
           <div v-else-if="clash" class="mt-3 flex flex-col gap-1.5 rounded-ctl border border-warning-border bg-warning-bg px-3 py-2.5 text-[13px]" data-cy="create-clash">
             <span class="flex items-start gap-2">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" class="mt-0.5 shrink-0 text-warning-accent" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v6M12 16.5v.5" /></svg>
-              <span><strong class="text-warning-text">{{ t(`${formatTime(startsAt)}–${formatTime(endsAt)} doesn’t fit`, `${formatTime(startsAt)}–${formatTime(endsAt)} no cabe`) }}</strong><span class="text-ink-700">{{ t(`: ${clash.who} has ${clash.label} at ${clash.at}. Pick another time.`, `: ${clash.who} tiene ${clash.label} a las ${clash.at}. Elige otro hueco.`) }}</span></span>
+              <span v-if="clash.closure !== null" data-cy="create-closed"><strong class="text-warning-text">{{ t('The clinic is closed then', 'La clínica está cerrada') }}</strong><span class="text-ink-700"><template v-if="clash.closure">{{ ` (${clash.closure})` }}</template>{{ t('. You can still book it, then change the calendar.', '. Puedes reservarla igualmente y cambiar el calendario después.') }}</span></span>
+              <span v-else><strong class="text-warning-text">{{ t(`${formatTime(startsAt)}–${formatTime(endsAt)} doesn’t fit`, `${formatTime(startsAt)}–${formatTime(endsAt)} no cabe`) }}</strong><span class="text-ink-700">{{ t(`: ${clash.who} has ${clash.label} at ${clash.at}. Pick another time.`, `: ${clash.who} tiene ${clash.label} a las ${clash.at}. Elige otro hueco.`) }}</span></span>
             </span>
             <label class="flex min-h-9 touch:min-h-11 items-center gap-2 pl-6 text-[12.5px] text-ink-700">
               <input v-model="allowDoubleBooking" type="checkbox" class="h-4 w-4 accent-brand" data-cy="create-double-book" />

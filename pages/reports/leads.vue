@@ -7,7 +7,7 @@ import { fetchAllRows } from '~/composables/useFetchAllRows'
 import { formatEur } from '~/utils/billing'
 import { leadReach, type LeadFunnelStage } from '~/utils/leadReach'
 import { leadChannel, type SpendRow } from '~/utils/reportMetrics'
-import { changePct, leadInList, leadsReport, localDayOf, NO_FILTERS, previousPeriod, type AdSetSpend, type LeadListFilter, type LeadsReportFilters, type LeadsReportLead } from '~/utils/leadsReport'
+import { changePct, leadInList, leadsReport, localDayOf, monthsCovered, NO_FILTERS, previousPeriod, type AdSetSpend, type LeadListFilter, type LeadsReportFilters, type LeadsReportLead } from '~/utils/leadsReport'
 
 // Reports › Leads: how many leads came in, from where, what they cost and
 // how many became patients (design approved 6 Dec 2026). The arithmetic is
@@ -119,9 +119,12 @@ async function loadLeads(period: DateRange): Promise<LeadsReportLead[]> {
   })
 }
 
+// Spend is counted by whole months (utils/leadsReport.ts), so Meta is read
+// for the same months: its ad sets then add up to the monthly figure.
 async function loadMeta(period: DateRange): Promise<{ rows: AdSetSpend[] | null; problem: string | null }> {
+  const months = monthsCovered(period.from, period.to)
   try {
-    const answer = await useStaffFetch<MetaAnswer>('/api/reports/leads-ad-spend', { query: { from: period.from, to: period.to } })
+    const answer = await useStaffFetch<MetaAnswer>('/api/reports/leads-ad-spend', { query: { from: months.fromDay, to: months.toDay } })
     if (!answer.connected) return { rows: null, problem: null }
     return answer.rows ? { rows: answer.rows, problem: null } : { rows: null, problem: answer.problem }
   } catch {
@@ -271,7 +274,7 @@ const tiles = computed<Tile[]>(() => {
   const r = report.value.totals
   const b = before_.value
   const withheld = report.value.spendWithheld
-  const money = (s: string) => (withheld ? t('Not split by clinic or person: ad spend is the whole account’s', 'No se reparte por clínica ni persona: la inversión es de toda la cuenta') : s)
+  const money = (s: string) => (withheld ? t('Not split by clinic, person or stage: ad spend is the whole account’s', 'No se reparte por clínica, persona ni etapa: la inversión es de toda la cuenta') : s)
   const was = (v: string) => (b ? t(`was ${v}`, `antes ${v}`) : null)
   return [
     { key: 'leads', label: t('New leads', 'Leads nuevos'), value: String(r.leads), sub: t('came in during the period', 'entraron en el periodo'), change: b ? changePct(r.leads, b.leads) : null, was: b ? was(String(b.leads)) : null },
@@ -386,6 +389,10 @@ const pdfExtra = computed(() => {
   const out: string[] = []
   if (filters.channel) out.push(t(`Channel: ${filters.channel}`, `Canal: ${filters.channel}`))
   if (filters.campaign) out.push(t(`Campaign: ${filters.campaign}`, `Campaña: ${filters.campaign}`))
+  if (filters.stage && STAGE[filters.stage]) {
+    const s = STAGE[filters.stage]!
+    out.push(t(`Stage: ${t(s.en, s.es)}`, `Etapa: ${t(s.en, s.es)}`))
+  }
   if (filters.ownerId) {
     const who = filters.ownerId === 'ai' ? t('AI receptionist', 'Recepcionista IA') : filters.ownerId === 'none' ? t('Unassigned', 'Sin asignar') : memberName(filters.ownerId)
     out.push(t(`Owner: ${who}`, `Responsable: ${who}`))
@@ -402,6 +409,7 @@ function downloadCsv() {
     [t('Campaign', 'Campaña')]: l.campaign ?? '',
     [t('Ad set', 'Conjunto')]: l.adSet ?? '',
     [t('Stage', 'Etapa')]: t(stageOf(l).en, stageOf(l).es),
+    [t('Became a patient', 'Se convirtió')]: l.furthestStage === 'converted' ? t('Yes', 'Sí') : t('No', 'No'),
     [t('Minutes to first contact', 'Minutos hasta el primer contacto')]: l.firstContactAt === null ? '' : Math.max(0, Math.round((l.firstContactAt - l.at) / 60_000)),
     [t('First visit', 'Primera cita')]: l.firstAppointmentAt === null ? '' : new Date(l.firstAppointmentAt).toLocaleString(t('en-GB', 'es-ES')),
     [t('Came to it', 'Vino')]: l.firstAppointmentAt === null ? '' : l.firstAppointmentAttended ? t('Yes', 'Sí') : t('No', 'No'),
@@ -465,6 +473,10 @@ const chipClass = (on: boolean) => (on ? 'border-brand bg-brand-tint text-brand-
             <option value="">{{ t('All campaigns', 'Todas las campañas') }}</option>
             <option v-for="c in report.options.campaigns" :key="c" :value="c">{{ c }}</option>
           </select>
+          <select v-model="filters.stage" :aria-label="t('Stage', 'Etapa')" :class="selectClass" data-cy="leads-report-stage">
+            <option value="">{{ t('All stages', 'Todas las etapas') }}</option>
+            <option v-for="(s, key) in STAGE" :key="key" :value="key">{{ t(s.en, s.es) }}</option>
+          </select>
           <select v-model="filters.ownerId" :aria-label="t('Owner', 'Responsable')" :class="selectClass" data-cy="leads-report-owner">
             <option value="">{{ t('Everyone', 'Todos los responsables') }}</option>
             <option value="ai">{{ t('AI receptionist', 'Recepcionista IA') }}</option>
@@ -514,13 +526,14 @@ const chipClass = (on: boolean) => (on ? 'border-brand bg-brand-tint text-brand-
         <ReportsModule class="mt-4" :title="t('By channel', 'Por canal')" :description="t('What each channel cost and brought. With no spend, the cost is blank, not 0 €.', 'Inversión y resultado de cada canal. Sin inversión, el coste queda en blanco, no en 0 €.')" :loading="loading" skeleton="list" :rows="4">
           <p v-if="!report.channels.length" class="mt-2 text-[13px] text-ink-muted">{{ t('No leads in this period.', 'No hay leads en este periodo.') }}</p>
           <div v-else class="mt-2 overflow-x-auto">
-            <table class="w-full min-w-[980px]" data-cy="leads-report-channels">
+            <table class="w-full min-w-[1080px]" data-cy="leads-report-channels">
               <thead class="border-b border-line bg-surface-subtle">
                 <tr>
                   <th :class="th">{{ t('Channel', 'Canal') }}</th>
                   <th :class="thr">{{ t('Spend', 'Inversión') }}</th>
                   <th :class="thr">{{ t('Leads', 'Leads') }}</th>
                   <th :class="thr">{{ t('Cost per lead', 'Coste por lead') }}</th>
+                  <th :class="thr">{{ t('Contacted', 'Contactados') }}</th>
                   <th :class="thr">{{ t('Booked', 'Reservaron') }}</th>
                   <th :class="thr">{{ t('Showed', 'Asistieron') }}</th>
                   <th :class="thr">{{ t('New patients', 'Pacientes nuevos') }}</th>
@@ -538,6 +551,7 @@ const chipClass = (on: boolean) => (on ? 'border-brand bg-brand-tint text-brand-
                   <td :class="tdr">{{ eur(c.spendCents) }}</td>
                   <td :class="tdr">{{ c.leads }}</td>
                   <td :class="tdr">{{ eur(c.costPerLeadCents) }}</td>
+                  <td :class="tdr">{{ c.contacted }} <span class="text-ink-muted">· {{ pct(c.contacted, c.leads) }}</span></td>
                   <td :class="tdr">{{ c.booked }}</td>
                   <td :class="tdr">{{ c.showed }} <span v-if="c.showRate !== null" class="text-ink-muted">· {{ c.showRate }} %</span></td>
                   <td :class="tdr">{{ c.converted }} <span class="text-ink-muted">· {{ pct(c.converted, c.leads) }}</span></td>
@@ -550,6 +564,7 @@ const chipClass = (on: boolean) => (on ? 'border-brand bg-brand-tint text-brand-
                   <td :class="tdr">{{ eur(report.totals.spendCents) }}</td>
                   <td :class="tdr">{{ report.totals.leads }}</td>
                   <td :class="tdr">{{ eur(report.totals.costPerLeadCents) }}</td>
+                  <td :class="tdr">{{ report.totals.contacted }} <span class="font-normal text-ink-muted">· {{ pct(report.totals.contacted, report.totals.leads) }}</span></td>
                   <td :class="tdr">{{ report.totals.booked }} <span class="font-normal text-ink-muted">· {{ pct(report.totals.booked, report.totals.leads) }}</span></td>
                   <td :class="tdr">{{ report.totals.showed }} <span v-if="report.totals.showRate !== null" class="font-normal text-ink-muted">· {{ report.totals.showRate }} %</span></td>
                   <td :class="tdr">{{ report.totals.converted }} <span class="font-normal text-ink-muted">· {{ pct(report.totals.converted, report.totals.leads) }}</span></td>

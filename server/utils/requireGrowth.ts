@@ -38,17 +38,22 @@ export async function requireLeads(event: H3Event): Promise<GrowthAccess> {
 }
 
 /**
- * Reports › Leads, which reads what the clinic spends on ads. The report's
- * own gate, as utils/routePermissions.ts has it: "See reports", and not
+ * Reports › Leads, which reads what the clinic spends on ads. The same people
+ * as the lead side of Growth (requireLeads), who also see reports and are not
  * limited to their own figures -- ad spend is the whole clinic's and cannot
- * be narrowed to one practitioner. Then the Growth entitlement, like every
- * other Growth figure.
+ * be narrowed to one practitioner. utils/routePermissions.ts gates the page
+ * the same way. Then the Growth entitlement, like every other Growth figure.
  */
 export async function requireGrowthReport(event: H3Event): Promise<GrowthAccess> {
-  const access = await requirePermission(event, 'reports_access')
+  const access = await requireAnyPermission(event, ['leads_access', 'communication_config'])
   if (!access.teamMember.is_owner) {
-    const { data: ownOnly } = await access.supabase.rpc('has_restriction', { target_account_id: access.teamMember.account_id, perm_key: 'reports_own_only' })
-    if (ownOnly) throw createError({ statusCode: 403, statusMessage: 'This report is about the whole clinic, and your role shows only your own figures.' })
+    const target = access.teamMember.account_id
+    const [reports, ownOnly] = await Promise.all([
+      access.supabase.rpc('has_permission', { target_account_id: target, perm_key: 'reports_access' }),
+      access.supabase.rpc('has_restriction', { target_account_id: target, perm_key: 'reports_own_only' }),
+    ])
+    if (!reports.data) throw createError({ statusCode: 403, statusMessage: 'Missing permission: reports_access' })
+    if (ownOnly.data) throw createError({ statusCode: 403, statusMessage: 'This report is about the whole clinic, and your role shows only your own figures.' })
   }
   return entitled(access)
 }

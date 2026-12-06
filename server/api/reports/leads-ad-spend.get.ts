@@ -2,8 +2,8 @@ import { requireGrowthReport } from '~/server/utils/requireGrowth'
 import { fetchMetaAdSetSpend, type MetaAdSetSpend } from '~/server/utils/metaAdsSpend'
 
 // Meta ad spend for Reports › Leads (pages/reports/leads.vue): per ad set,
-// over exactly the report's days, so each campaign gets its own cost per
-// lead and a week is not charged a month of ads.
+// so each campaign gets its own cost per lead. The page asks for the whole
+// months its period touches, as it counts every other channel's spend.
 //
 // Read, never stored: channel_spend keeps its one figure per month, which
 // the Growth dashboard and the Google side of this report still use.

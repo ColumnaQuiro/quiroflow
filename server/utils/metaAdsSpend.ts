@@ -26,9 +26,7 @@ export interface MetaAdSetSpend {
  * Spend per ad set over exactly the days given (yyyy-mm-dd, both included),
  * for Reports › Leads: a lead from a Meta form carries its campaign and ad
  * set names (lead_attribution.campaign / audience, server/utils/metaLeadAds.ts),
- * so spend at this level gives each one its own cost per lead. Read for the
- * report's own days rather than the month, so a week or a custom period is
- * not charged a whole month of ads.
+ * so spend at this level gives each one its own cost per lead.
  *
  * The same ads_read token as the monthly figure; nothing is stored. Ad sets
  * that delivered nothing are absent, as Meta leaves them out.

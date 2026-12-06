@@ -1891,7 +1891,8 @@
   "Campaign: {0}": "Kampagne: {0}",
   "Owner: {0}": "Verantwortlich: {0}",
   " (the oldest, {0} ago)": " (der älteste, vor {0})",
-  "{0} leads came in without a campaign (web, direct, or an ad that did not say).": "{0} Leads kamen ohne Kampagne (Web, direkt oder eine Anzeige ohne Angabe)."
+  "{0} leads came in without a campaign (web, direct, or an ad that did not say).": "{0} Leads kamen ohne Kampagne (Web, direkt oder eine Anzeige ohne Angabe).",
+  "Stage: {0}": "Phase: {0}"
  },
  "s": {
   "Your role shows no money.": "Ihre Rolle zeigt keine Geldbeträge.",
@@ -12401,7 +12402,6 @@
   "Open this day": "Diesen Tag öffnen",
   "How many leads came in, from which channel and campaign, what each cost and how many became patients.": "Wie viele Leads kamen, über welchen Kanal und welche Kampagne, was jeder kostete und wie viele Patienten wurden.",
   "Former member": "Ehemaliges Mitglied",
-  "Not split by clinic or person: ad spend is the whole account’s": "Nicht nach Klinik oder Person aufgeteilt: Werbeausgaben gelten für das ganze Konto",
   "came in during the period": "kamen im Zeitraum herein",
   "ROAS": "ROAS",
   "None recorded for the period": "Für den Zeitraum nichts erfasst",
@@ -12436,6 +12436,8 @@
   "No lead in this period came in with a campaign.": "Kein Lead dieses Zeitraums kam über eine Kampagne.",
   "Campaign · ad set": "Kampagne · Anzeigengruppe",
   "One per row. Opens the lead in Growth › Leads.": "Einer pro Zeile. Öffnet den Lead in Growth › Leads.",
-  "First contact": "Erster Kontakt"
+  "First contact": "Erster Kontakt",
+  "Not split by clinic, person or stage: ad spend is the whole account’s": "Nicht nach Klinik, Person oder Phase aufgeteilt: Werbeausgaben gelten für das ganze Konto",
+  "All stages": "Alle Phasen"
  }
 }

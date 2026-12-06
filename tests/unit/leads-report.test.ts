@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { leadReach } from '../../utils/leadReach'
-import { NO_FILTERS, leadInList, leadsReport, previousPeriod, spendInPeriod, type LeadsReportInput, type LeadsReportLead } from '../../utils/leadsReport'
+import { NO_FILTERS, leadInList, leadsReport, monthsCovered, previousPeriod, spendInPeriod, type LeadsReportInput, type LeadsReportLead } from '../../utils/leadsReport'
 
 // Reports › Leads: cost per lead and per new patient over the leads of paid
 // channels, spend over the report's own days, money withheld when a filter
@@ -46,20 +46,36 @@ function input(over: Partial<LeadsReportInput>): LeadsReportInput {
 }
 
 describe('spend over the period', () => {
-  it('counts a whole month whole and a week as its share of the month', () => {
-    const rows = [{ channel: 'Google Ads', amount_cents: 90_000, period_month: '2026-11-01' }]
-    expect(spendInPeriod(rows, '2026-11-01', '2026-11-30').get('Google Ads')).toBe(90_000)
-    expect(spendInPeriod(rows, '2026-11-01', '2026-11-07').get('Google Ads')).toBe(21_000)
-    expect(spendInPeriod(rows, '2026-12-01', '2026-12-07').has('Google Ads')).toBe(false)
-  })
-
-  it('spreads a period across two months by the days in each', () => {
+  it('counts every month the period touches, whole', () => {
     const rows = [
       { channel: 'Google Ads', amount_cents: 31_000, period_month: '2026-10-01' },
       { channel: 'Google Ads', amount_cents: 30_000, period_month: '2026-11-01' },
+      { channel: 'Meta Ads', amount_cents: 5_000, period_month: '2026-12-01' },
     ]
-    // 30-31 Oct (2 of 31 days) + 1-3 Nov (3 of 30 days)
-    expect(spendInPeriod(rows, '2026-10-30', '2026-11-03').get('Google Ads')).toBe(2_000 + 3_000)
+    expect(spendInPeriod(rows, '2026-11-01', '2026-11-30').get('Google Ads')).toBe(30_000)
+    expect(spendInPeriod(rows, '2026-11-01', '2026-11-07').get('Google Ads')).toBe(30_000)
+    expect(spendInPeriod(rows, '2026-10-30', '2026-11-03').get('Google Ads')).toBe(61_000)
+    expect(spendInPeriod(rows, '2026-11-01', '2026-11-30').has('Meta Ads')).toBe(false)
+  })
+
+  it('reads Meta over the same whole months', () => {
+    expect(monthsCovered('2026-10-30', '2026-11-03')).toEqual({ fromDay: '2026-10-01', toDay: '2026-11-30' })
+    expect(monthsCovered('2026-02-10', '2026-02-12')).toEqual({ fromDay: '2026-02-01', toDay: '2026-02-28' })
+  })
+})
+
+describe('filters that narrow leads but not spend', () => {
+  it('withhold money under a stage filter too', () => {
+    const leads = [lead({ furthest: 'converted' }), lead({})]
+    const r = leadsReport(input({ leads, monthlySpend: [{ channel: 'Meta Ads', amount_cents: 10_000, period_month: '2026-11-01' }], filters: { ...NO_FILTERS, stage: 'converted' } }))
+    expect(r.totals.leads).toBe(1)
+    expect(r.totals.spendCents).toBeNull()
+    expect(r.spendWithheld).toBe('stage')
+  })
+
+  it('counts contacted beside the other funnel steps, per channel', () => {
+    const leads = [lead({ furthest: 'contacted' }), lead({ furthest: 'booked' }), lead({})]
+    expect(leadsReport(input({ leads })).channels[0]).toMatchObject({ leads: 3, contacted: 2, booked: 1 })
   })
 })
 

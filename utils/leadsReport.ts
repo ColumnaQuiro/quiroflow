@@ -14,14 +14,15 @@
 //   counting them made ads look cheaper the more people found the clinic on
 //   their own.
 //
-//   Spend covers the report's days, not whole months. Meta's is read for
-//   those exact days (server/api/reports/leads-ad-spend.get.ts); a monthly
-//   figure (Google, typed in Growth) counts the share of its month that falls
-//   inside the period.
+// Spend is recorded by month (channel_spend), so a period counts every month
+// it touches, whole -- as the Reports metrics do (spendIn, reportMetrics.ts).
+// Meta's is read for the same months, per ad set, so each campaign gets its
+// own share (server/api/reports/leads-ad-spend.get.ts); without the
+// connection, Meta's monthly figure stands.
 //
-// Ad spend belongs to the whole account. With a clinic or a person chosen,
-// the leads narrow and the spend cannot, so the money figures are withheld
-// rather than divided by the wrong number.
+// Ad spend belongs to the whole account. With a clinic, a person or a stage
+// chosen, the leads narrow and the spend cannot, so the money figures are
+// withheld rather than divided by the wrong number.
 
 import { LEAD_FUNNEL_STAGES, type LeadFunnelStage } from './leadReach'
 import { leadChannel, type SpendRow } from './reportMetrics'
@@ -58,21 +59,22 @@ export interface AdSetSpend {
   amountCents: number
 }
 
-/** '' means everything. ownerId also takes 'ai' and 'none'. */
+/** '' means everything. ownerId also takes 'ai' and 'none'; stage is leads.stage, where the lead sits now. */
 export interface LeadsReportFilters {
   clinicId: string
   channel: string
   campaign: string
   ownerId: string
+  stage: string
 }
 
-export const NO_FILTERS: LeadsReportFilters = { clinicId: '', channel: '', campaign: '', ownerId: '' }
+export const NO_FILTERS: LeadsReportFilters = { clinicId: '', channel: '', campaign: '', ownerId: '', stage: '' }
 
 export interface LeadsReportInput {
   leads: LeadsReportLead[]
   /** channel_spend rows, one per channel and month. */
   monthlySpend: SpendRow[]
-  /** Meta spend for exactly the period, or null when it could not be read. */
+  /** Meta spend over the months the period touches, or null when it could not be read. */
   metaSpend: AdSetSpend[] | null
   /** The period's first and last day, yyyy-mm-dd, both included. */
   fromDay: string
@@ -93,6 +95,7 @@ export interface LeadsFigures {
   converted: number
   paidConverted: number
   costPerNewPatientCents: number | null
+  contacted: number
   revenueCents: number
   paidRevenueCents: number
   roas: number | null
@@ -133,7 +136,7 @@ export type LeadListFilter = 'uncontacted' | 'no_appointment' | 'booked' | 'pati
 export interface LeadsReport {
   totals: LeadsFigures
   /** Why the money figures are blank under the filters chosen, if they are. */
-  spendWithheld: 'clinic' | 'owner' | null
+  spendWithheld: 'clinic' | 'owner' | 'stage' | null
   funnel: { stage: LeadFunnelStage; count: number }[]
   lost: number
   uncontacted: number
@@ -166,23 +169,25 @@ export function localDayOf(ms: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
+/** The first day of the period's first month and the last day of its last. */
+export function monthsCovered(fromDay: string, toDay: string): { fromDay: string; toDay: string } {
+  const y = Number(toDay.slice(0, 4))
+  const m = Number(toDay.slice(5, 7))
+  return { fromDay: `${fromDay.slice(0, 8)}01`, toDay: dayString(Date.UTC(y, m, 0) / DAY_MS) }
+}
+
 /**
- * The share of each monthly figure that falls inside the period, by days:
- * 31 days of a 30-day month's 900 € is 900 €, one week of it is 210 €.
+ * Spend per channel over every month the period touches, whole: spend is
+ * recorded by month, and a share by days would be a figure nobody entered.
  */
 export function spendInPeriod(rows: SpendRow[], fromDay: string, toDay: string): Map<string, number> {
-  const from = dayNumber(fromDay)
-  const to = dayNumber(toDay)
+  const first = fromDay.slice(0, 7)
+  const last = toDay.slice(0, 7)
   const out = new Map<string, number>()
   for (const r of rows) {
-    const monthStart = dayNumber(r.period_month.slice(0, 8) + '01')
-    const y = Number(r.period_month.slice(0, 4))
-    const m = Number(r.period_month.slice(5, 7))
-    const monthEnd = Date.UTC(y, m, 0) / DAY_MS
-    const overlap = Math.min(to, monthEnd) - Math.max(from, monthStart) + 1
-    if (overlap <= 0) continue
-    const share = Math.round((r.amount_cents * overlap) / (monthEnd - monthStart + 1))
-    out.set(r.channel, (out.get(r.channel) ?? 0) + share)
+    const month = r.period_month.slice(0, 7)
+    if (month < first || month > last) continue
+    out.set(r.channel, (out.get(r.channel) ?? 0) + r.amount_cents)
   }
   return out
 }
@@ -206,6 +211,7 @@ export function leadMatches(l: LeadsReportLead, f: LeadsReportFilters): boolean 
   if (f.clinicId && l.clinicId !== f.clinicId) return false
   if (f.channel && leadChannel(l.source) !== f.channel) return false
   if (f.campaign && l.campaign !== f.campaign) return false
+  if (f.stage && l.stage !== f.stage) return false
   if (f.ownerId === 'ai') return !l.ownerId && l.aiHandled
   if (f.ownerId === 'none') return !l.ownerId && !l.aiHandled
   if (f.ownerId && l.ownerId !== f.ownerId) return false
@@ -246,6 +252,7 @@ function figures(leads: LeadsReportLead[], spendCents: number | null, paid: (l: 
     converted: converted.length,
     paidConverted: paidConverted.length,
     costPerNewPatientCents: spend !== null && paidConverted.length > 0 ? Math.round(spend / paidConverted.length) : null,
+    contacted: leads.filter((l) => l.reached.contacted).length,
     revenueCents: converted.reduce((s, l) => s + value(l), 0),
     paidRevenueCents,
     roas: spend !== null ? paidRevenueCents / spend : null,
@@ -258,7 +265,7 @@ function figures(leads: LeadsReportLead[], spendCents: number | null, paid: (l: 
 export function leadsReport(input: LeadsReportInput): LeadsReport {
   const { filters: f } = input
   const leads = input.leads.filter((l) => leadMatches(l, f)).sort((a, b) => b.at - a.at)
-  const spendWithheld = f.clinicId ? 'clinic' : f.ownerId ? 'owner' : null
+  const spendWithheld = f.clinicId ? 'clinic' : f.ownerId ? 'owner' : f.stage ? 'stage' : null
 
   // Spend per channel over the period. Meta's own reading replaces the
   // monthly Meta figure when there is one.

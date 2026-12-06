@@ -41,6 +41,13 @@ describe('Leads report', () => {
       cy.get('[data-cy=leads-report-channel]').select('Direct')
       cy.get('[data-cy=leads-report-leads]').should('have.text', '1')
       cy.get('[data-cy=leads-report-cpl]').should('have.text', '—')
+
+      // By stage: the two patients. The spend is the whole account's and is
+      // not divided among them.
+      cy.get('[data-cy=leads-report-channel]').select('')
+      cy.get('[data-cy=leads-report-stage]').select('converted')
+      cy.get('[data-cy=leads-report-leads]').should('have.text', '2')
+      cy.get('[data-cy=leads-report-spend]').should('have.text', '—')
     })
   })
 })

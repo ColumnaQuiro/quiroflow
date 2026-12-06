@@ -1919,7 +1919,10 @@
   "Visits from the last {0} days with no note, or with a note not signed yet.": "Consultas dos últimos {0} dias sem nota, ou com a nota ainda por assinar.",
   "{0}: marked as a no-show": "{0}: falta registada",
   "{0}, all done": "{0}, todas feitas",
-  "{0}: no-shows": "{0}: faltaram"
+  "{0}: no-shows": "{0}: faltaram",
+  "Paid by {0}": "Com {0}",
+  "in {0} months": "daqui a {0} meses",
+  "in {0} weeks": "daqui a {0} semanas"
  },
  "s": {
   "Your role shows no money.": "A sua função não mostra valores monetários.",
@@ -12100,7 +12103,6 @@
   "the plan's": "o do plano",
   "No free time this week for this practitioner.": "Não há horários livres esta semana para este profissional.",
   "Their visits and what is pending": "As suas consultas e o que está pendente",
-  "Charge only": "Só cobrar",
   "Sent by WhatsApp just now": "Enviado por WhatsApp agora mesmo",
   "See": "Ver",
   "Open WhatsApp on this computer": "Abrir o WhatsApp neste computador",
@@ -12580,6 +12582,15 @@
   "Unsigned notes": "Notas por assinar",
   "Couldn't mark it as a no-show. Try again, or ask the front desk.": "Não foi possível marcar a falta. Tente novamente ou peça à receção.",
   "Marked as a no-show": "Falta registada",
-  "Still to do": "Por fazer"
+  "Still to do": "Por fazer",
+  "Note signed": "Nota assinada",
+  "The plan ends with this visit · what comes next": "O plano termina nesta consulta · o que se segue",
+  "change": "alterar",
+  "Mark as a no-show": "Marcar como falta",
+  "Move the appointment": "Mover a marcação",
+  "Cancel the appointment…": "Cancelar a marcação…",
+  "Delete the appointment": "Eliminar a marcação",
+  "in 1 month": "daqui a 1 mês",
+  "in 1 week": "daqui a 1 semana"
  }
 }

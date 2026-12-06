@@ -52,12 +52,15 @@ describe('The one-screen checkout', () => {
             cy.get('[data-cy=checkout-slot]').should('have.length.greaterThan', 0)
             cy.get('[data-cy=checkout-slot][data-state=picked]').should('not.exist')
             cy.get('[data-cy=checkout-pick-hint]').should('be.visible')
-            cy.get('[data-cy=checkout-dialog-primary]').should('contain', 'Charge').and('not.contain', 'book')
+            cy.get('[data-cy=checkout-dialog-primary]').should('have.attr', 'title').and('contain', 'Charge').and('not.contain', 'book')
             // The next visit is of this one's type unless another is chosen.
             cy.get('[data-cy=checkout-next-type]').should('have.value', type.id)
             cy.get('[data-cy=checkout-slot][data-state=free], [data-cy=checkout-slot][data-state=plan]').first().click()
             cy.get('[data-cy=checkout-slot][data-state=picked]').should('have.length', 1).and('have.attr', 'aria-checked', 'true')
-            cy.get('[data-cy=checkout-dialog-primary]').should('contain', 'Charge').and('contain', 'book').click()
+            // One button, whatever is ticked: what it does is its tooltip.
+            cy.get('[data-cy=checkout-dialog-charge-only]').should('not.exist')
+            cy.get('[data-cy=checkout-dialog-primary]').should('have.attr', 'title').and('contain', 'Charge').and('contain', 'book')
+            cy.get('[data-cy=checkout-dialog-primary]').should('contain', 'Process').click()
           })
           cy.get('[data-cy=checkout-dialog]', { timeout: 20000 }).should('not.exist')
 
@@ -77,7 +80,7 @@ describe('The one-screen checkout', () => {
     })
   })
   // A clinic that checks patients in: a visit nobody has marked opens with
-  // "Marcar llegada" as the main button, the charge beside it.
+  // "Marcar llegada" as the main button, "Procesar" beside it.
   it('leads with check-in where the clinic marks arrivals', () => {
     cy.seedStaffAccount().then((account) => {
       seedVisit(account, null, 'Llega', 'Ahora', 10, 0, { startsAt: justStarted(), durationMinutes: 45 }).then(({ appointmentId }) => {
@@ -154,7 +157,8 @@ describe('The one-screen checkout', () => {
           })
           cy.get('[data-cy=checkout-dialog-cobro]').should('be.visible')
           cy.get('[data-cy=checkout-dialog-next]').should('be.visible')
-          // Where it stands and what happened, in one line; "See all" says who.
+          // Where it stands and what happened, in one line; the header's
+          // history icon says who.
           cy.get('[data-cy=stage-track]').should('contain', 'Booked')
           cy.get('[data-cy=checkout-dialog-history-all]').click()
           cy.get('[data-cy=checkout-dialog-history]').should('be.visible').and('contain', 'Booked')
@@ -236,7 +240,8 @@ describe('The one-screen checkout', () => {
 
           cy.get('[data-cy=checkout-dialog]', { timeout: 15000 }).within(() => {
             cy.get('[data-cy=checkout-dialog-new]', { timeout: 15000 }).should('contain', '09:30')
-            cy.get('[data-cy=checkout-dialog-primary]').should('contain', 'Charge').and('contain', 'book').and('contain', '09:30').click()
+            cy.get('[data-cy=checkout-dialog-primary]').should('have.attr', 'title').and('contain', 'Charge').and('contain', 'book').and('contain', '09:30')
+            cy.get('[data-cy=checkout-dialog-primary]').should('contain', 'Process').click()
           })
           cy.get('[data-cy=checkout-dialog]', { timeout: 20000 }).should('not.exist')
 
@@ -254,8 +259,8 @@ describe('The one-screen checkout', () => {
     })
   })
 
-  // "Eliminar cita" from the footer's menu: the question used to open inside a
-  // hidden tab, so nothing showed and nothing was deleted.
+  // "Eliminar la cita", the footer's bin icon: the question used to open
+  // inside a hidden tab, so nothing showed and nothing was deleted.
   it('deletes the visit from the footer on the first try', () => {
     cy.seedStaffAccount().then((account) => {
       cy.task<{ id: string }>('db:createAppointmentType', { accountId: account.accountId, name: 'Ajuste', durationMinutes: 30, defaultPriceCents: 4500 }).then((type) => {
@@ -264,8 +269,7 @@ describe('The one-screen checkout', () => {
           cy.login(account.email, account.password)
           openSalida('Borra Primera')
           cy.get('[data-cy=checkout-dialog]').within(() => {
-            cy.get('[data-cy=checkout-dialog-more]', { timeout: 15000 }).click()
-            cy.get('[data-cy=checkout-dialog-delete]').click()
+            cy.get('[data-cy=checkout-dialog-delete]', { timeout: 15000 }).should('have.attr', 'title', 'Delete the appointment').click()
             cy.get('[data-cy=confirm-dialog]').should('be.visible').and('contain', 'Delete this appointment?')
             cy.get('[data-cy=confirm-dialog-confirm]').click()
           })
@@ -291,7 +295,8 @@ describe('The one-screen checkout', () => {
               cy.get('[data-cy=checkout-next-type]', { timeout: 15000 }).should('have.value', ajuste.id).select(revision.id)
               cy.get('[data-cy=checkout-slot][data-state=free], [data-cy=checkout-slot][data-state=plan]').first().click()
               cy.get('[data-cy=checkout-dialog-new]').should('contain', 'Revision')
-              cy.get('[data-cy=checkout-dialog-primary]').should('contain', 'book').click()
+              cy.get('[data-cy=checkout-dialog-primary]').should('have.attr', 'title').and('contain', 'book')
+              cy.get('[data-cy=checkout-dialog-primary]').should('contain', 'Process').click()
             })
             cy.get('[data-cy=checkout-dialog]', { timeout: 20000 }).should('not.exist')
             cy.task<{ id: string; starts_at: string; ends_at: string; appointment_type_id: string | null }[]>('db:selectRows', { table: 'appointments', columns: 'id, starts_at, ends_at, appointment_type_id', match: { patient_id: patientId } }).then((rows) => {
@@ -300,6 +305,96 @@ describe('The one-screen checkout', () => {
               expect((new Date(next.ends_at).getTime() - new Date(next.starts_at).getTime()) / 60000, "the new type's length").to.eq(15)
             })
           })
+        })
+      })
+    })
+  })
+  // The care plan ends with this visit: "Qué sigue" in Próxima cita, done by
+  // the one button -- maintenance (the clinic's template: one a month, no
+  // end) proposes times a month on and books one; discharge books nothing
+  // and brings the patient back into Recalls.
+  function endingPlanVisit(first: string, last: string) {
+    return cy.seedStaffAccount().then((account) =>
+      cy.task<{ id: string }>('db:createAppointmentType', { accountId: account.accountId, name: 'Ajuste', durationMinutes: 30, defaultPriceCents: 4500 }).then((type) => {
+        const startsAt = tenMinutesAgo()
+        return seedVisit(account, null, first, last, 10, 0, { appointmentTypeId: type.id, startsAt, checkedIn: true, checkedInAt: startsAt }).then(({ patientId, appointmentId }) => {
+          const daysAgo = (d: number) => {
+            const at = new Date(startsAt)
+            at.setDate(at.getDate() - d)
+            return at.toISOString()
+          }
+          cy.task('db:insertRows', { table: 'care_plans', rows: [{ account_id: account.accountId, patient_id: patientId, name: 'Plan lumbar', frequency_value: 1, frequency_unit: 'week', visits_per_period: 1, total_visits: 3, started_at: daysAgo(20).slice(0, 10) }] })
+          cy.task('db:createAppointment', { accountId: account.accountId, clinicId: account.clinicId, patientId, practitionerId: account.teamMemberId, appointmentTypeId: type.id, startsAt: daysAgo(14), status: 'completed' })
+          cy.task('db:createAppointment', { accountId: account.accountId, clinicId: account.clinicId, patientId, practitionerId: account.teamMemberId, appointmentTypeId: type.id, startsAt: daysAgo(7), status: 'completed' })
+          return cy.wrap({ account, patientId, appointmentId })
+        })
+      }),
+    )
+  }
+
+  it('starts maintenance when the plan ends with this visit, and books its first time', () => {
+    endingPlanVisit('Sigue', 'Viniendo').then(({ account, patientId, appointmentId }) => {
+      cy.login(account.email, account.password)
+      openSalida('Sigue Viniendo')
+      cy.get('[data-cy=checkout-dialog]').within(() => {
+        cy.get('[data-cy=checkout-plan-next]', { timeout: 15000 }).should('contain', 'The plan ends with this visit')
+        cy.get('[data-cy=checkout-plan-next-maintenance]').should('have.attr', 'aria-checked', 'true')
+        // The type selector gives way to the plan chosen and its cadence.
+        cy.get('[data-cy=checkout-plan-summary]').should('contain', 'Mantenimiento').and('contain', 'in 1 month')
+        cy.get('[data-cy=checkout-next-type]').should('not.exist')
+        cy.get('[data-cy=checkout-plan-change]').click()
+        cy.get('[data-cy=checkout-next-type]').should('exist')
+        cy.get('[data-cy=checkout-plan-change]').click()
+        cy.get('[data-cy=checkout-slot][data-state=free], [data-cy=checkout-slot][data-state=plan]').first().click()
+        cy.get('[data-cy=checkout-dialog-primary]').should('have.attr', 'title').and('contain', 'start Mantenimiento').and('contain', 'book')
+        cy.get('[data-cy=checkout-dialog-primary]').should('contain', 'Process').click()
+      })
+      cy.get('[data-cy=checkout-dialog]', { timeout: 20000 }).should('not.exist')
+      cy.task<{ name: string; frequency_unit: string; total_visits: number | null }[]>('db:selectRows', { table: 'care_plans', columns: 'name, frequency_unit, total_visits', match: { patient_id: patientId } }).then((plans) => {
+        expect(plans.map((p) => p.name).sort()).to.deep.equal(['Mantenimiento', 'Plan lumbar'])
+        const next = plans.find((p) => p.name === 'Mantenimiento')!
+        expect(next.frequency_unit).to.eq('month')
+        expect(next.total_visits).to.eq(null)
+      })
+      cy.task<{ id: string; starts_at: string; status: string }[]>('db:selectRows', { table: 'appointments', columns: 'id, starts_at, status', match: { patient_id: patientId } }).then((rows) => {
+        const next = rows.find((r) => r.id !== appointmentId && r.status === 'booked')
+        expect(next, 'the first maintenance visit').to.exist
+        expect(new Date(next!.starts_at).getTime(), 'about a month on').to.be.greaterThan(Date.now() + 20 * 86400000)
+      })
+    })
+  })
+
+  it('discharges instead: no time to book, back in Recalls', () => {
+    endingPlanVisit('Alta', 'Hoy').then(({ account, patientId }) => {
+      cy.login(account.email, account.password)
+      openSalida('Alta Hoy')
+      cy.get('[data-cy=checkout-dialog]').within(() => {
+        cy.get('[data-cy=checkout-plan-next-discharge]', { timeout: 15000 }).click().should('have.attr', 'aria-checked', 'true')
+        cy.get('[data-cy=checkout-plan-discharge]').should('contain', 'Back in Recalls')
+        cy.get('[data-cy=checkout-slot]').should('not.exist')
+        cy.get('[data-cy=checkout-plan-summary]').should('not.exist')
+        cy.get('[data-cy=checkout-dialog-primary]').should('have.attr', 'title').and('contain', 'discharge').and('not.contain', 'book')
+        cy.get('[data-cy=checkout-dialog-primary]').should('contain', 'Process').click()
+      })
+      cy.get('[data-cy=checkout-dialog]', { timeout: 20000 }).should('not.exist')
+      cy.task<{ recall_snoozed_until: string | null }[]>('db:selectRows', { table: 'patients', columns: 'recall_snoozed_until', match: { id: patientId } }).then((rows) => {
+        expect(rows[0]!.recall_snoozed_until, 'back in Recalls later').to.be.a('string')
+      })
+      cy.task<unknown[]>('db:selectRows', { table: 'care_plans', columns: 'id', match: { patient_id: patientId } }).should('have.length', 1)
+    })
+  })
+
+  // From Mi Día's "Terminar visita" the note was signed on the way in; the
+  // calendar passes nothing, so the status line says nothing about it.
+  it('says nothing about a signed note when opened from the calendar', () => {
+    cy.seedStaffAccount().then((account) => {
+      seedVisit(account, null, 'Sin', 'Nota', 10, 0, { startsAt: justStarted(), durationMinutes: 45 }).then(() => {
+        cy.login(account.email, account.password)
+        openSalida('Sin Nota')
+        cy.get('[data-cy=checkout-dialog]').within(() => {
+          cy.get('[data-cy=checkout-dialog-chart]', { timeout: 15000 }).should('have.attr', 'title', 'Chart')
+          cy.get('[data-cy=checkout-dialog-close]').should('have.attr', 'aria-label', 'Close')
+          cy.get('[data-cy=checkout-dialog-note-signed]').should('not.exist')
         })
       })
     })

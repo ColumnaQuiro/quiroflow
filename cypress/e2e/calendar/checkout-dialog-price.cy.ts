@@ -85,7 +85,8 @@ describe('Changing the price in the appointment popup', () => {
         })
         cy.get('[data-cy=checkout-dialog-billing-back]').click()
         cy.contains('[data-cy=checkout-money]', 'Charge 30,00 €', { timeout: 15000 }).should('have.attr', 'aria-checked', 'true')
-        cy.contains('[data-cy=checkout-dialog-primary]', '30,00 €').click()
+        cy.get('[data-cy=checkout-dialog-primary]').should('have.attr', 'title').and('contain', '30,00 €')
+        cy.get('[data-cy=checkout-dialog-primary]').should('contain', 'Process').click()
       })
       cy.get('[data-cy=checkout-dialog]', { timeout: 20000 }).should('not.exist')
 

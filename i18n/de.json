@@ -1919,7 +1919,10 @@
   "Visits from the last {0} days with no note, or with a note not signed yet.": "Termine der letzten {0} Tage ohne Notiz oder mit noch nicht unterschriebener Notiz.",
   "{0}: marked as a no-show": "{0}: als nicht erschienen markiert",
   "{0}, all done": "{0}, alle erledigt",
-  "{0}: no-shows": "{0}: nicht erschienen"
+  "{0}: no-shows": "{0}: nicht erschienen",
+  "Paid by {0}": "Bezahlt mit {0}",
+  "in {0} months": "in {0} Monaten",
+  "in {0} weeks": "in {0} Wochen"
  },
  "s": {
   "Your role shows no money.": "Ihre Rolle zeigt keine Geldbeträge.",
@@ -12100,7 +12103,6 @@
   "the plan's": "der des Plans",
   "No free time this week for this practitioner.": "Diese Woche gibt es für diesen Behandler keine freien Zeiten.",
   "Their visits and what is pending": "Behandlungen und Offenes",
-  "Charge only": "Nur kassieren",
   "Sent by WhatsApp just now": "Gerade per WhatsApp gesendet",
   "See": "Ansehen",
   "Open WhatsApp on this computer": "WhatsApp auf diesem Computer öffnen",
@@ -12580,6 +12582,15 @@
   "Unsigned notes": "Nicht unterschriebene Notizen",
   "Couldn't mark it as a no-show. Try again, or ask the front desk.": "Konnte nicht als nicht erschienen markiert werden. Versuchen Sie es erneut oder wenden Sie sich an den Empfang.",
   "Marked as a no-show": "Als nicht erschienen markiert",
-  "Still to do": "Noch zu erledigen"
+  "Still to do": "Noch zu erledigen",
+  "Note signed": "Notiz unterschrieben",
+  "The plan ends with this visit · what comes next": "Der Plan endet mit diesem Termin · wie es weitergeht",
+  "change": "ändern",
+  "Mark as a no-show": "Als nicht erschienen markieren",
+  "Move the appointment": "Termin verschieben",
+  "Cancel the appointment…": "Termin absagen…",
+  "Delete the appointment": "Termin löschen",
+  "in 1 month": "in 1 Monat",
+  "in 1 week": "in 1 Woche"
  }
 }

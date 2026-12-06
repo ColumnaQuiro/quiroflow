@@ -1,4 +1,4 @@
-import type { PlanCadence } from './carePlanCadence'
+import { carePlanGapDays, planVisitsPerPeriod, type PlanCadence } from './carePlanCadence'
 import type { CarePlanNextPhase } from './carePlanPhases'
 import type { CarePlanTemplate } from './carePlanTemplates'
 import type { CarePlanVisitMarker } from './carePlanVisitMarkers'
@@ -138,4 +138,20 @@ export const OPEN_ENDED_BOOK_AHEAD = 6
 export function planVisitsToBook(plan: { total_visits: number | null }, completed: number, scheduled: number): number {
   if (plan.total_visits === null) return Math.max(0, OPEN_ENDED_BOOK_AHEAD - scheduled)
   return Math.max(0, plan.total_visits - completed - scheduled)
+}
+
+/**
+ * "in 4 weeks", "in 1 month", "in 10 days": how far off the next visit is on
+ * this cadence -- what the visit's window says beside the plan chosen for
+ * after this one ("Mantenimiento · en 4 semanas").
+ */
+export function nextVisitInLabel(p: PlanCadence, t: (en: string, es: string) => string): string {
+  const n = Math.max(1, p.frequency_value)
+  if (p.frequency_unit === 'month' && planVisitsPerPeriod(p) === 1) return n === 1 ? t('in 1 month', 'en 1 mes') : t(`in ${n} months`, `en ${n} meses`)
+  const days = carePlanGapDays(p)
+  if (days % 7 === 0) {
+    const weeks = days / 7
+    return weeks === 1 ? t('in 1 week', 'en 1 semana') : t(`in ${weeks} weeks`, `en ${weeks} semanas`)
+  }
+  return t(`in ${days} days`, `en ${days} días`)
 }

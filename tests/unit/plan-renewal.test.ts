@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dischargeRecallDate, maintenanceConfig, maintenancePreset, openEndedPlanLabel, planVisitsToBook, previousCadence, renewalDue } from '../../utils/planRenewal'
+import { dischargeRecallDate, maintenanceConfig, maintenancePreset, nextVisitInLabel, openEndedPlanLabel, planVisitsToBook, previousCadence, renewalDue } from '../../utils/planRenewal'
 import { readCarePlanTemplate } from '../../utils/carePlanTemplates'
 
 const en = (e: string) => e
@@ -84,5 +84,18 @@ describe('planVisitsToBook', () => {
     expect(planVisitsToBook({ total_visits: 12 }, 10, 3)).toBe(0)
     expect(planVisitsToBook({ total_visits: null }, 30, 2)).toBe(4)
     expect(planVisitsToBook({ total_visits: null }, 30, 8)).toBe(0)
+  })
+})
+
+describe('nextVisitInLabel', () => {
+  it('says months for a monthly plan, weeks for a whole number of them, days otherwise', () => {
+    expect(nextVisitInLabel({ frequency_value: 1, frequency_unit: 'month', visits_per_period: 1 }, es)).toBe('en 1 mes')
+    expect(nextVisitInLabel({ frequency_value: 3, frequency_unit: 'month', visits_per_period: 1 }, en)).toBe('in 3 months')
+    expect(nextVisitInLabel({ frequency_value: 4, frequency_unit: 'week', visits_per_period: 1 }, es)).toBe('en 4 semanas')
+    expect(nextVisitInLabel({ frequency_value: 1, frequency_unit: 'week', visits_per_period: 1 }, en)).toBe('in 1 week')
+    // Twice a week: every 4 days, rounded up.
+    expect(nextVisitInLabel({ frequency_value: 1, frequency_unit: 'week', visits_per_period: 2 }, es)).toBe('en 4 días')
+    // Twice a month: every 15 days.
+    expect(nextVisitInLabel({ frequency_value: 1, frequency_unit: 'month', visits_per_period: 2 }, en)).toBe('in 15 days')
   })
 })

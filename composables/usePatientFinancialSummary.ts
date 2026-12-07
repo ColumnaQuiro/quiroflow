@@ -3,6 +3,7 @@
 // which does not exist, and Xcode Cloud died on it. Nothing in CI compiles
 // the mobile app, so the only signal was a red cloud build four days later.
 import { bonoOwedCents } from '../utils/bonoOwed'
+import { bonoRemainingValueCents } from '../utils/visitCharging'
 import { bonoDueCents, installmentPlanOf } from '../utils/bonoInstallments'
 import { balanceCreditCentsOf, outstandingCentsOf, sharedBonoBalanceCentsOf, spendableCreditOf } from '../utils/owing'
 import type { SharedBonoDrawRow } from '../utils/owing'
@@ -476,9 +477,7 @@ export function usePatientFinancialSummary(patientId: MaybeRefOrGetter<string>, 
     state.bonoValueCents.value = state.activePackages.value
       .filter((p) => !p.shared)
       .reduce((sum, p) => {
-        if (!p.sessions_total) return sum
-        const perSessionCents = Math.round(p.price_cents / p.sessions_total)
-        const remainingCents = perSessionCents * Math.max(0, p.sessions_total - p.sessions_used)
+        const remainingCents = bonoRemainingValueCents(p)
         return sum + Math.max(0, remainingCents - (p.owedCents ?? 0))
       }, 0)
     state.availableCents.value = state.creditLedgerCents.value + state.bonoValueCents.value

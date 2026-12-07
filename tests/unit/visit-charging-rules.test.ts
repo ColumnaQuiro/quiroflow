@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import {
+  bonoNextSessionCents,
   bonoPerSessionCents,
+  bonoRemainingValueCents,
   bonoVisitChargeCents,
   creditExceedsSpendable,
   isVisitUpcoming,
@@ -34,6 +36,49 @@ describe('What a visit is worth against a bono', () => {
 
   it('is nothing for a bono with no sessions, not Infinity', () => {
     expect(bonoPerSessionCents({ price_cents: 26400, sessions_total: 0 })).toBe(0)
+  })
+})
+
+// 400 / 12 = 33.33 a session, and 12 x 33.33 = 399.96: every bono whose price
+// does not divide evenly finished with a few cents "paid ahead" (or owed, when
+// the rate rounded up). The last session takes what is left instead.
+describe('The last session of a bono takes what the rounding left', () => {
+  const bono = (sessions_used: number, over: Partial<{ price_cents: number; sessions_total: number }> = {}) =>
+    ({ price_cents: 40000, sessions_total: 12, sessions_used, ...over })
+
+  it('charges the per-session rate before the last session', () => {
+    expect(bonoNextSessionCents(bono(0))).toBe(3333)
+    expect(bonoNextSessionCents(bono(10))).toBe(3333)
+  })
+
+  it('charges the remainder on the last session, rounded down or up', () => {
+    expect(bonoNextSessionCents(bono(11))).toBe(3337)
+    // 550 / 15 rounds UP to 36.67; the last one gives the extra cents back.
+    expect(bonoNextSessionCents(bono(14, { price_cents: 55000, sessions_total: 15 }))).toBe(3662)
+  })
+
+  it('adds up to the price exactly, session by session', () => {
+    for (const [price, total] of [[40000, 12], [55000, 15], [44500, 12], [26400, 6], [100, 3], [200, 3]]) {
+      let charged = 0
+      for (let used = 0; used < total; used++) charged += bonoNextSessionCents({ price_cents: price, sessions_total: total, sessions_used: used })
+      expect(charged).toBe(price)
+    }
+  })
+
+  it('is the plain rate when the count is not known', () => {
+    expect(bonoNextSessionCents({ price_cents: 40000, sessions_total: 12 })).toBe(3333)
+  })
+
+  it('reaches the visit charge, unless the bono was invoiced when it was sold', () => {
+    expect(bonoVisitChargeCents(bono(11))).toBe(3337)
+    expect(bonoVisitChargeCents({ ...bono(11), charged_at_purchase: true })).toBe(0)
+  })
+
+  it('values what is left at what those sessions will be charged', () => {
+    expect(bonoRemainingValueCents(bono(0))).toBe(40000)
+    expect(bonoRemainingValueCents(bono(11))).toBe(3337)
+    expect(bonoRemainingValueCents(bono(12))).toBe(0)
+    expect(bonoRemainingValueCents({ price_cents: 26400, sessions_total: 6, sessions_used: 3 })).toBe(13200)
   })
 })
 

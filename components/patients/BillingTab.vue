@@ -13,7 +13,7 @@ import { chargeBonoVisit } from '~/utils/bonoVisitInvoice'
 import type { LedgerPackageSession } from '~/utils/ledgerBonoVisits'
 import type { SharedBonoDrawLedgerRow } from '~/composables/usePatientFinancialSummary'
 import { backdatedPaidAt, isFuturePaymentDate, todayPaymentDate } from '~/utils/paymentDate'
-import { bonoVisitChargeCents } from '~/utils/visitCharging'
+import { bonoNextSessionCents, bonoRemainingValueCents, bonoVisitChargeCents } from '~/utils/visitCharging'
 import { loadUnloggedVisits, localDateStr, type BookedVisit, type CoveredVisit, type LogSessionChoice, type UnloggedVisit } from '~/utils/unloggedVisits'
 
 const props = defineProps<{ patientId: string; openPaymentTrigger?: boolean; refundInvoiceId?: string | null; contactBlocked?: boolean }>()
@@ -2031,16 +2031,15 @@ function packageInvoiceIsValid(purchase: PackagePurchaseRow): boolean {
 // still need the figure as money, because that is how PracticeHub shows it and
 // how a patient asks for it ("how much do I have left?").
 //
-// sessions_left x the bono's own per-session rate, the same rounding useSession
-// bills a visit at, so this and the session it pays for never disagree by a
-// cent. PracticeHub computes its `balance` column exactly this way -- checked
-// against five patients on the live account (3 x 44 = 132, 4 x 40 = 160) --
-// so the two systems read the same number. Anything still owed on the bono
-// is separate and already has its own pill.
+// What the remaining sessions will be charged: sessions_left x the bono's own
+// per-session rate, with the last session taking the rounding's remainder
+// (utils/visitCharging bonoRemainingValueCents), so this and the sessions it
+// pays for never disagree by a cent. On a price that divides evenly that is
+// exactly PracticeHub's `balance` column (3 x 44 = 132, 4 x 40 = 160); on one
+// that does not, PracticeHub left the cents behind and this does not. Anything
+// still owed on the bono is separate and already has its own pill.
 function packageRemainingValueCents(purchase: PackagePurchaseRow): number {
-  if (!purchase.sessions_total) return 0
-  const perSessionCents = Math.round(purchase.price_cents / purchase.sessions_total)
-  return perSessionCents * Math.max(0, purchase.sessions_total - purchase.sessions_used)
+  return bonoRemainingValueCents(purchase)
 }
 
 // Delegates to utils/bonoOwed, which the Debtors report and its dashboard
@@ -2319,9 +2318,11 @@ async function useSession(purchase: PackagePurchaseRow, choice: LogSessionChoice
   if (!store.accountId || !store.currentClinicId) return
 
   // What the patient actually paid per visit when they bought the bono, not
-  // whatever an appointment type charges walk-ins -- same rate
-  // usePackageSession() reprices a package-covered visit to.
-  const perSessionCents = Math.round(purchase.price_cents / purchase.sessions_total)
+  // whatever an appointment type charges walk-ins -- the same rate the visit
+  // checkout charges, with the last session taking the rounding's remainder
+  // (utils/visitCharging bonoNextSessionCents). `purchase.sessions_used` is
+  // the count the compare-and-set below claims from.
+  const perSessionCents = bonoNextSessionCents(purchase)
 
   // The dialog is the confirmation: it has already said which visit, how many
   // sessions are left afterwards and what is charged. A visit from the

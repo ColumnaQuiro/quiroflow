@@ -22,6 +22,36 @@ export function bonoPerSessionCents(bono: { price_cents: number; sessions_total:
 }
 
 /**
+ * What the NEXT session drawn from this bono is worth: the per-session rate,
+ * except the last session, which takes whatever the rounding left over so the
+ * sessions add up to the price exactly.
+ *
+ * Without it a 400 EUR bono of 12 charged 12 x 33.33 = 399.96 and the patient
+ * finished it with 0.04 "paid ahead" that nobody could explain; 550 / 15 went
+ * the other way, 15 x 36.67 = 550.05, and left 0.05 owed. PracticeHub does the
+ * same, which is where the 0.04s of every imported clinic come from.
+ *
+ * `sessions_used` is the count BEFORE this session is taken. Left out, the
+ * session is not treated as the last one.
+ */
+export function bonoNextSessionCents(bono: { price_cents: number; sessions_total: number; sessions_used?: number | null }): number {
+  const perSession = bonoPerSessionCents(bono)
+  if (!bono.sessions_total || bono.sessions_used == null) return perSession
+  if (bono.sessions_used + 1 !== bono.sessions_total) return perSession
+  return Math.max(0, bono.price_cents - perSession * (bono.sessions_total - 1))
+}
+
+/**
+ * What the sessions still on a bono are worth together: what its remaining
+ * sessions will be charged, last-session remainder included, so the figure a
+ * patient is told they have left is what they will actually draw.
+ */
+export function bonoRemainingValueCents(bono: { price_cents: number; sessions_total: number; sessions_used: number }): number {
+  if (!bono.sessions_total || bono.sessions_used >= bono.sessions_total) return 0
+  return Math.max(0, bono.price_cents - bonoPerSessionCents(bono) * Math.max(0, bono.sessions_used))
+}
+
+/**
  * What a session drawn from this bono is CHARGED, which is not always what it
  * is worth.
  *
@@ -37,8 +67,8 @@ export function bonoPerSessionCents(bono: { price_cents: number; sessions_total:
  * bonoPerSessionCents stays what a session is WORTH (the bono's history, the
  * value still on its counter); this is what the visit costs today.
  */
-export function bonoVisitChargeCents(bono: { price_cents: number; sessions_total: number; charged_at_purchase?: boolean | null }): number {
-  return bono.charged_at_purchase ? 0 : bonoPerSessionCents(bono)
+export function bonoVisitChargeCents(bono: { price_cents: number; sessions_total: number; sessions_used?: number | null; charged_at_purchase?: boolean | null }): number {
+  return bono.charged_at_purchase ? 0 : bonoNextSessionCents(bono)
 }
 
 /**

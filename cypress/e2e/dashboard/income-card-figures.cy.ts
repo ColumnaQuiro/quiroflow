@@ -1,4 +1,6 @@
-// The dashboard's income card, filtered to one practitioner.
+// The dashboard's collected and pending figures (the Panel's row of figures,
+// components/dashboard/PanelFigures.vue; until Dec 2026 the income card),
+// filtered to one practitioner.
 //
 // One practitioner's first month read "2320,00 €, -56% vs previous period"
 // — their September against the WHOLE CLINIC's late August, because the
@@ -6,8 +8,8 @@
 // filtered. They had gone from nothing to 2,320 and the card called it a 56%
 // collapse.
 //
-// "Last 30 days" rather than the default "this month": that preset's previous
-// window is the 30 days before it, whatever the date. On the 1st of a month
+// "Last 30 days" rather than the default "this week": that preset's previous
+// window is the 30 days before it, whatever the date. On a Monday morning
 // the default range is a few hours long and its previous window is too, so a
 // seeded payment lands outside both and the test passes without testing
 // anything.
@@ -67,24 +69,18 @@ describe('The dashboard income card', () => {
         cy.login(account.email, account.password)
         cy.visit('/dashboard')
 
-        // clickUntil, not click: the dashboard's HTML (this button included)
-        // is server-rendered and present long before Vue hydrates, so the
-        // first click can land on a button nothing is listening to yet and
-        // vanish. The panel then never opens and the failure reads as
-        // "Expected to find content: 'Last 30 days'", which sounds like the
-        // preset is missing rather than like a click that went nowhere.
-        // See clickUntil in cypress/support/commands.ts. It waits for two
-        // presets side by side because the trigger itself reads "Last 7 days"
-        // on the 8th of a month, when "This month" is the same range.
-        cy.clickUntil('button:contains("month"), button:contains("days")', 'button:contains("Last 7 days") + button:contains("Last 30 days")')
-        cy.contains('Last 30 days').click()
-        cy.get('select').first().select('Nueva Nadia')
+        // Plain <select>s. Set after hydration: the choose-what-shows button
+        // is enabled only once the page is running, and a value set on the
+        // server-rendered control before that would be lost.
+        cy.get('[data-cy=dashboard-choose]', { timeout: 20000 }).should('not.be.disabled')
+        cy.get('[data-cy=dashboard-period]').select('Last 30 days')
+        cy.get('[data-cy=report-practitioner-filter]').select('Nueva Nadia')
 
         // Her own takings, and nothing else's.
-        cy.contains('2320,00 €').should('be.visible')
+        cy.get('[data-cy=panel-figure-collected]').contains('2320,00 €').should('be.visible')
         // No comparison at all: she has no previous period. It used to read
         // "-56% vs previous period", measured against the 5,278 above.
-        cy.contains('vs previous period').should('not.exist')
+        cy.get('[data-cy=panel-figure-collected]').should('not.contain.text', ' vs ')
       })
     })
   })
@@ -137,9 +133,8 @@ describe('The dashboard income card', () => {
         cy.login(account.email, account.password)
         cy.visit('/dashboard')
 
-        // Scoped to the figure itself: 94.00 is also the legitimate "total
-        // charged", so an unscoped assertion would read the wrong number and
-        // pass or fail for the wrong reason.
+        // Scoped to the figure itself (the Panel's "pending"), so no other
+        // amount on the page can answer for it.
         // 94 here would be the settled recibo counted as debt alongside the
         // real one.
         cy.get('[data-test="income-outstanding"]').should('have.text', '50,00 €')

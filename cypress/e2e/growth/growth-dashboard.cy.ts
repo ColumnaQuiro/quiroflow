@@ -85,10 +85,11 @@ describe('Growth dashboard', () => {
     cy.get('[data-test="growth-locked"]').should('not.exist')
   })
 
-  it('is reachable from the sidebar, under a Growth group carrying the tier badge', () => {
+  it('is reachable from the sidebar, under its Growth group', () => {
     cy.visit('/dashboard')
 
-    cy.get('nav').contains('GROWTH').should('be.visible')
+    // A plain grey heading since the 7 Dec 2026 redesign: no tier badge.
+    cy.get('[data-cy=nav-group-toggle-growth]').should('be.visible').and('contain.text', 'Growth')
     cy.get('nav').find('a[href="/growth"]').click()
     cy.location('pathname').should('eq', '/growth')
   })

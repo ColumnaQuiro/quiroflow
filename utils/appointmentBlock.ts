@@ -168,10 +168,10 @@ export const PILL_LABEL_FROM_PX = 200
 export const WEEK_NARROW_BELOW_PX = 56
 /** A narrow block at least this tall prints the first name over the surnames. */
 export const NARROW_TWO_LINES_FROM_PX = 30
-// A narrow block's padding and border: 2px a side and the 1px border, plus
-// the 3px stripe when it carries one.
-const NARROW_INNER_PAD_PX = 6
-const EDGE_PX = 3
+// A narrow block's padding and border: 6px on the left (the 3px bar or
+// practitioner stripe plus air, so the name never starts under it), 1px on
+// the right and the 1px border each side.
+const NARROW_INNER_PAD_PX = 9
 /** Narrower than this, a narrow block's practitioner stripe runs across the top. */
 export const EDGE_TOP_BELOW_PX = 26
 
@@ -272,7 +272,7 @@ export function blockLadder(input: LadderInput): Ladder {
     const full = first && last ? `${first} ${last}` : first || last || input.nameText || ''
     const lineRoom =
       input.width -
-      (narrow ? NARROW_INNER_PAD_PX + (badge === 'edge' ? EDGE_PX : 0) : WEEK_INNER_PAD_PX) -
+      (narrow ? NARROW_INNER_PAD_PX : WEEK_INNER_PAD_PX) -
       (badge === 'name' ? badgeRoom : 0) -
       (pill === 'icon' ? 18 + GAP_PX : 0) -
       (input.redFlag ? WEEK_ICON_PX + 2 : 0)

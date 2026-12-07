@@ -336,9 +336,12 @@ const ariaLabel = computed(() =>
       compactSize
         ? (week || width < 70 ? 'justify-center pl-[6px] pr-1' : ['justify-center pl-[11px]', nameRunsToEdge ? 'pr-1' : 'pr-2'])
         : ladder.narrow
+        // The 3px bar (or practitioner stripe) down the left edge is drawn over
+        // the padding, so the name starts past it with a little air: with
+        // pl-px it began under the bar and lost its first letter.
         ? ladder.badge === 'edge-top' || width < 26
-          ? ['justify-center px-0', ladder.badge === 'edge-top' ? 'pt-[2px]' : '']
-          : ['justify-center pr-px', ladder.badge === 'edge' ? 'pl-[4px]' : 'pl-px']
+          ? ['justify-center pl-[4px] pr-0', ladder.badge === 'edge-top' ? 'pt-[2px]' : '']
+          : 'justify-center pl-[6px] pr-px'
         : ladder.compact
         ? (week ? 'justify-center py-0.5 pl-[7px] pr-1' : ['justify-center pl-[11px]', nameRunsToEdge ? 'pr-1' : 'pr-2'])
         : week ? (ladder.tight ? 'justify-center gap-px py-px pl-[7px] pr-[5px]' : 'gap-px py-1 pl-[7px] pr-[5px]') : ['gap-[3px] py-1.5 pl-[12px]', nameRunsToEdge ? 'pr-1' : 'pr-[9px]'],

@@ -107,10 +107,16 @@ Cypress.Commands.add('clickUntil', (clickSelector: string, untilSelector: string
 })
 
 // The Inbox opens on "Needs reply": threads where they wrote last, or unread.
-// A spec about a thread the clinic answered last turns the filter off first,
-// the way a person would, with the same hydration retry as clickUntil.
+// A spec about a thread the clinic answered last picks "All" first, the way a
+// person would, with the same hydration retry as clickUntil.
 Cypress.Commands.add('showAllConversations', () => {
-  cy.clickUntil('[data-cy=inbox-filter-needs-reply][aria-pressed=true]', '[data-cy=inbox-filter-needs-reply][aria-pressed=false]')
+  cy.clickUntil('[data-cy=inbox-filter-all]', '[data-cy=inbox-filter-needs-reply][aria-pressed=false]')
+})
+
+// Everything in the Inbox that narrows the list, besides the two pills, sits
+// under the funnel beside the search; picking one closes it again.
+Cypress.Commands.add('openInboxFilters', () => {
+  cy.clickUntil('[data-cy=inbox-filters]', '[data-cy=inbox-filters-menu]')
 })
 
 // The public booking page speaks the visitor's browser language -- Spanish,
@@ -217,6 +223,7 @@ declare global {
       logout(): Chainable<void>
       clickUntil(clickSelector: string, untilSelector: string, attempt?: number): Chainable<void>
       showAllConversations(): Chainable<void>
+      openInboxFilters(): Chainable<void>
       seedStaffAccount(
         overrides?: Partial<{
           email: string

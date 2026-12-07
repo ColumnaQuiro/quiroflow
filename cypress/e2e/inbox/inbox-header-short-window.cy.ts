@@ -1,14 +1,15 @@
 // At 200% zoom (720x450) the rows above the Inbox list -- trial banner, top
 // bar, title, notifications banner, search, tabs, chips -- took ~330 of 450px
 // and left one and a half conversations. The banners can be put away and
-// stay away; on a short window the tabs and chips fold behind one button
-// that names what is narrowing the list.
+// stay away (the notifications one is now a single line at the foot of the
+// list), and over the list there is one row of two pills: every other filter
+// is under the funnel beside the search, which says what is on.
 
 const minutesAgo = (n: number) => new Date(Date.now() - n * 60_000).toISOString()
 const daysFromNow = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString()
 
 describe('Inbox header on a short window', () => {
-  it('folds the tabs and chips behind a button that names the filter', () => {
+  it('keeps two pills over the list and the rest under a funnel that names what is on', () => {
     cy.seedStaffAccount().then((account) => {
       cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Ana', lastName: 'Corta' }).then((p) =>
         cy.task('db:createWhatsappMessage', { accountId: account.accountId, patientId: p.id, phoneNumber: '+34600000011', direction: 'inbound', bodyPreview: 'Hola', createdAt: minutesAgo(5) }),
@@ -18,39 +19,24 @@ describe('Inbox header on a short window', () => {
       cy.visit('/inbox')
       cy.get('[data-cy=inbox-row]').should('have.length', 1)
 
-      cy.get('[data-cy=inbox-tabs]').should('not.be.visible')
-      cy.get('[data-cy=inbox-filter-needs-reply]').should('not.be.visible')
-      // The default is a filter too, and says so.
-      cy.get('[data-cy=inbox-filters-toggle]').should('be.visible').and('contain.text', 'Needs reply').and('have.attr', 'aria-expanded', 'false')
+      cy.get('[data-cy=inbox-filter-needs-reply]').should('be.visible').and('have.attr', 'aria-pressed', 'true')
+      cy.get('[data-cy=inbox-filter-all]').should('be.visible')
+      // The default is not counted as a filter: it is the pill that is on.
+      cy.get('[data-cy=inbox-filters]').should('be.visible').and('have.attr', 'aria-label', 'Filters, archived and snoozed')
+      cy.get('[data-cy=inbox-filters-count]').should('not.exist')
 
-      cy.clickUntil('[data-cy=inbox-filters-toggle]', '[data-cy=inbox-tabs]:visible')
-      cy.get('[data-cy=inbox-filters-toggle]').should('have.attr', 'aria-expanded', 'true')
-      cy.get('[data-cy=inbox-filter-needs-reply]').click()
-      cy.get('[data-cy=inbox-filters-toggle]').should('contain.text', 'Filters').and('not.contain.text', 'Needs reply')
+      cy.openInboxFilters()
       cy.get('[data-cy=inbox-filter-unread]').click()
-      cy.get('[data-cy=inbox-tab-mine]').click()
-      cy.get('[data-cy=inbox-filters-toggle]').should('contain.text', 'Filters · 2')
-        .and('have.attr', 'aria-label', 'Filters: Mine, Unread')
+      cy.get('[data-cy=inbox-filters-menu]').should('not.exist')
+      cy.openInboxFilters()
+      cy.get('[data-cy=inbox-filter-unassigned]').click()
+      cy.get('[data-cy=inbox-filters-count]').should('have.text', '2')
+      cy.get('[data-cy=inbox-filters]').should('have.attr', 'aria-label', 'Filters, archived and snoozed: Unassigned, Unread')
 
-      cy.get('[data-cy=inbox-filters-toggle]').click()
-      cy.get('[data-cy=inbox-tabs]').should('not.be.visible')
-
-      // Beside a thread the list is a 340px column with no room for the
-      // button: there the rows stay, and the search keeps the width it has
-      // on a tall window of the same width. The button once took it, and the
-      // search shrank to its icon.
-      cy.viewport(960, 900)
-      cy.get('[data-cy=inbox-search]').invoke('outerWidth').then((tall) => {
-        cy.viewport(960, 600)
-        cy.get('[data-cy=inbox-tabs]').should('be.visible')
-        cy.get('[data-cy=inbox-filters-toggle]').should('not.be.visible')
-        cy.get('[data-cy=inbox-search]').invoke('outerWidth').should('eq', tall)
-      })
-
-      // A window of ordinary height shows the rows and no button.
-      cy.viewport(1280, 900)
-      cy.get('[data-cy=inbox-tabs]').should('be.visible')
-      cy.get('[data-cy=inbox-filters-toggle]').should('not.be.visible')
+      cy.openInboxFilters()
+      cy.get('[data-cy=inbox-filters-clear]').click()
+      cy.get('[data-cy=inbox-filters-count]').should('not.exist')
+      cy.get('[data-cy=inbox-row]').should('have.length', 1)
     })
   })
 

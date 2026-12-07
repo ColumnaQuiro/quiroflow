@@ -50,7 +50,8 @@ describe('Inbox, as a team', () => {
           row(ana.id).find('[data-cy=inbox-row-unread]').should('not.exist')
 
           // Assign it to Frida: the whole team sees that.
-          cy.get('[data-cy=thread-assign]').click()
+          // From the ··· menu, beside Mark as unread.
+          cy.get('[data-cy=thread-more]').click()
           cy.get('[data-cy=thread-assign-menu]').contains('button', 'Frida Front').click()
           row(ana.id).find('[data-cy=inbox-row-owner]').should('have.text', 'FF')
           taskEventually<string | null>('db:inboxAssignment', { accountId: account.accountId, conversationKey: ana.id }, (v) => v === frida.teamMemberId).should('equal', frida.teamMemberId)
@@ -58,6 +59,7 @@ describe('Inbox, as a team', () => {
           // Archive it: gone from my list, still in my archive.
           cy.get('[data-cy=thread-archive]').click()
           cy.get(`[data-cy=inbox-row][data-key="${ana.id}"]`).should('not.exist')
+          cy.openInboxFilters()
           cy.get('[data-cy=inbox-archived-toggle]').click()
           row(ana.id).should('exist')
 
@@ -69,9 +71,9 @@ describe('Inbox, as a team', () => {
           openInbox()
           row(ana.id).find('[data-cy=inbox-row-unread]').should('exist')
           cy.get('[data-cy=nav-badge-inbox]').should('have.text', '1')
-          cy.get('[data-cy=inbox-tab-mine]').should('contain.text', '1').click()
-          row(ana.id).should('exist')
-          cy.get('[data-cy=inbox-tab-unassigned]').click()
+          row(ana.id).find('[data-cy=inbox-row-owner]').should('have.text', 'Me')
+          cy.openInboxFilters()
+          cy.get('[data-cy=inbox-filter-unassigned]').click()
           cy.get(`[data-cy=inbox-row][data-key="${ana.id}"]`).should('not.exist')
         })
       })
@@ -159,13 +161,15 @@ describe('Inbox, as a team', () => {
         row(keys[0]).click()
         cy.get('[data-cy=inbox-row-unread]').should('have.length', 2)
 
+        cy.openInboxFilters()
         cy.get('[data-cy=inbox-select]').click()
         keys.forEach((k) => row(k).click())
         cy.get('[data-cy=inbox-bulk]').should('contain.text', '3 selected')
         cy.get('[data-cy=inbox-bulk-assign]').click()
         cy.get('[data-cy=inbox-bulk]').contains('button', '(you)').click()
-        cy.get('[data-cy=inbox-tab-mine]').should('contain.text', '3')
+        keys.forEach((k) => row(k).find('[data-cy=inbox-row-owner]').should('have.text', 'Me'))
 
+        cy.openInboxFilters()
         cy.get('[data-cy=inbox-select]').click()
         keys.forEach((k) => row(k).click())
         cy.get('[data-cy=inbox-bulk-unread]').click()
@@ -188,6 +192,7 @@ describe('Inbox, as a team', () => {
         cy.showAllConversations()
         row(olga.id).find('[data-cy=inbox-row-unread]').should('not.exist')
         row(olga.id).click()
+        cy.get('[data-cy=thread-more]').click()
         cy.get('[data-cy=thread-mark-unread]').click()
         row(olga.id).find('[data-cy=inbox-row-unread]').should('exist')
 
@@ -195,7 +200,9 @@ describe('Inbox, as a team', () => {
         // Marked unread, it is back in Needs reply, which the Inbox opens on.
         openInbox()
         row(olga.id).find('[data-cy=inbox-row-unread]').should('exist')
+        cy.openInboxFilters()
         cy.get('[data-cy=inbox-filter-unread]').should('contain.text', '1')
+        cy.get('body').type('{esc}')
 
         // Opening it reads it again.
         row(olga.id).click()
@@ -213,12 +220,14 @@ describe('Inbox, as a team', () => {
         openInbox()
         row('+34677001122').click()
         cy.get('[data-cy=inbox-unknown-panel]').should('not.be.visible')
-        cy.get('[data-cy=thread-open-panel]').should('have.text', 'Link').click()
+        // One icon beside the header's others: below xl it opens the
+        // column over the thread, named for what it does there.
+        cy.get('[data-cy=thread-open-panel]').should('have.attr', 'aria-label', 'Link to a patient').click()
         cy.get('[data-cy=inbox-unknown-panel]').should('be.visible')
         cy.get('[data-cy=unknown-suggestion]').should('contain.text', 'Irene Iglesias').click()
         cy.get('[data-cy=thread-name]').should('have.text', 'Irene Iglesias')
         cy.get('[data-cy=inbox-patient-panel]').should('not.be.visible')
-        cy.get('[data-cy=thread-open-panel]').should('have.text', 'Patient').click()
+        cy.get('[data-cy=thread-open-panel]').should('have.attr', 'aria-label', 'Show the patient column').click()
         cy.get('[data-cy=inbox-patient-panel]').should('be.visible')
         cy.get('[data-cy=panel-backdrop]').click(20, 400)
         cy.get('[data-cy=inbox-patient-panel]').should('not.be.visible')
@@ -250,20 +259,24 @@ describe('Inbox, as a team', () => {
         cy.login(account.email, account.password)
         cy.visit('/inbox?growth=1')
         cy.get('[data-cy=inbox-list]').should('have.attr', 'data-ready', 'true')
-        cy.get('[data-test="filter-leads-only"]').should('contain.text', 'Leads 1')
+        cy.openInboxFilters()
+        cy.get('[data-test="filter-leads-only"]').should('contain.text', 'Leads').and('contain.text', '1')
+        cy.get('body').type('{esc}')
         cy.contains('[data-test="lead-row"]', 'Lola Lead').click()
-        cy.get('[data-cy=lead-assign]').click()
+        cy.get('[data-cy=lead-more]').click()
         cy.get('[data-cy=lead-assign-menu]').contains('button', '(you)').click()
         cy.contains('[data-test="lead-row"]', 'Lola Lead').find('[data-cy=lead-row-owner]').should('exist')
         taskEventually<string | null>('db:inboxAssignment', { accountId: account.accountId, conversationKey: `lead:${lead.id}` }, (v) => v !== null).should('not.equal', null)
 
-        // Read stays read, and it counts as mine.
+        // Read stays read, and it is mine, not unassigned.
         cy.visit('/inbox?growth=1')
         cy.get('[data-cy=inbox-list]').should('have.attr', 'data-ready', 'true')
-        cy.contains('[data-test="lead-row"]', 'Lola Lead').should('exist')
+        cy.showAllConversations()
+        cy.contains('[data-test="lead-row"]', 'Lola Lead').should('exist').find('[data-cy=lead-row-owner]').should('have.text', 'Me')
+        cy.openInboxFilters()
         cy.get('[data-test="filter-leads-only"]').should('not.contain.text', '1')
-        cy.get('[data-cy=inbox-tab-mine]').click()
-        cy.contains('[data-test="lead-row"]', 'Lola Lead').should('exist')
+        cy.get('[data-cy=inbox-filter-unassigned]').click()
+        cy.contains('[data-test="lead-row"]', 'Lola Lead').should('not.exist')
       })
     })
   })

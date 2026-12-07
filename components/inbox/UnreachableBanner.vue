@@ -10,6 +10,8 @@ const props = defineProps<{
   /** tel: number to offer a call on, when the host has one. */
   phone?: string | null
   timeZone?: string
+  /** One line with the ink (!) instead of the yellow box: the web Inbox. */
+  line?: boolean
 }>()
 
 const t = useT()
@@ -18,7 +20,12 @@ const tel = computed(() => (props.phone ? `tel:+${props.phone.replace(/\D/g, '')
 </script>
 
 <template>
-  <div role="alert" class="mb-2 flex items-start gap-3 rounded-ctl border border-warning-border bg-warning-bg px-3 py-2.5" data-cy="thread-whatsapp-unreachable">
+  <div v-if="line" role="alert" class="mb-2.5 flex items-start gap-2 text-[12.5px] leading-snug text-ink-500" data-cy="thread-whatsapp-unreachable">
+    <svg width="15" height="15" viewBox="0 0 16 16" class="mt-px shrink-0 text-ink-900" aria-hidden="true"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.4" /><path d="M8 4.8v3.6M8 10.9v.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+    <p class="min-w-0 flex-1"><span class="text-ink-900">{{ text.title }}</span> · {{ text.detail }}</p>
+    <a v-if="tel" :href="tel" class="shrink-0 text-ink-900 underline decoration-line-controlHover underline-offset-[3px]" data-cy="thread-whatsapp-unreachable-call">{{ t('Call', 'Llamar') }}</a>
+  </div>
+  <div v-else role="alert" class="mb-2 flex items-start gap-3 rounded-ctl border border-warning-border bg-warning-bg px-3 py-2.5" data-cy="thread-whatsapp-unreachable">
     <!-- Stroked, not filled: a filled triangle needs a hole of the banner's
     own colour for its "!", which a fixed white gets wrong in dark mode. -->
     <svg width="16" height="16" viewBox="0 0 16 16" class="mt-0.5 shrink-0 text-warning-text" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

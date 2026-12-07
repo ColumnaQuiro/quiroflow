@@ -56,11 +56,13 @@ describe('Inbox, the 24-hour window', () => {
 
               cy.login(account.email, account.password)
               openInbox()
+              cy.openInboxFilters()
               cy.get('[data-cy=inbox-filter-expiring]').should('contain.text', '2').click()
               cy.get('[data-cy=inbox-row]').should('have.length', 2)
               cy.get('[data-cy=inbox-row]').eq(0).should('have.attr', 'data-key', urgent.id)
               cy.get('[data-cy=inbox-row]').eq(1).should('have.attr', 'data-key', soon.id)
 
+              cy.openInboxFilters()
               cy.get('[data-cy=inbox-filter-expiring]').click()
               row(calm.id).should('exist')
               row(closing.id).should('exist')

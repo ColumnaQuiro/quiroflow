@@ -7,6 +7,9 @@ import type { PanelDay } from '../../composables/usePanelFigures'
 const props = defineProps<{ days: PanelDay[]; loading: boolean; locale: string }>()
 
 const t = useT()
+// The bars' area is 150px; the row is 22px taller (h-[172px]) for the figure
+// above them. A class, not an inline height: the report-figures specs read
+// an inline height with no text as a bar.
 const CHART_HEIGHT_PX = 150
 const max = computed(() => Math.max(1, ...props.days.map((d) => d.visits)))
 const showValues = computed(() => props.days.length <= 14)
@@ -39,11 +42,11 @@ function tip(day: PanelDay) {
 
 <template>
   <div data-cy="panel-visits-chart" :aria-busy="loading ? 'true' : undefined">
-    <div v-if="loading" class="flex items-end gap-3 border-b border-line" :style="{ height: `${CHART_HEIGHT_PX + 22}px` }">
+    <div v-if="loading" class="flex h-[172px] items-end gap-3 border-b border-line">
       <UiSkeleton v-for="(h, i) in [60, 100, 70, 120, 80, 30, 40]" :key="i" class="flex-1 rounded-t-[3px]" :style="{ height: `${h}px` }" />
     </div>
     <template v-else>
-      <div class="flex items-end border-b border-line" :class="days.length > 14 ? 'gap-1' : 'gap-3 sm:gap-[18px]'" :style="{ height: `${CHART_HEIGHT_PX + 22}px` }">
+      <div class="flex h-[172px] items-end border-b border-line" :class="days.length > 14 ? 'gap-1' : 'gap-3 sm:gap-[18px]'">
         <div v-for="day in days" :key="day.date" class="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1.5" :data-tip="showValues ? undefined : tip(day)">
           <span v-if="showValues" class="text-[12px] tabular-nums" :class="day.isToday ? 'text-ink-900' : 'text-ink-faint'">{{ day.visits || '' }}</span>
           <span class="block w-full rounded-t-[3px]" :class="day.isToday ? 'bg-ink-900' : day.visits ? 'bg-line-control' : 'bg-line'" :style="{ height: `${heightPx(day.visits)}px` }" />

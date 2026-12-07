@@ -24,7 +24,9 @@ const delta = computed(() => {
 })
 const activePct = computed(() => {
   const f = props.figures
-  if (!f || f.totalPatients === 0) return null
+  // With a practitioner picked, "seen by them" can outnumber "their own
+  // patients" (they treat other people's too), and 200 % says nothing.
+  if (!f || f.totalPatients === 0 || f.activePatients > f.totalPatients) return null
   return Math.round((f.activePatients / f.totalPatients) * 100)
 })
 </script>

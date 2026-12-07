@@ -8,6 +8,7 @@ import {
   leadDefaultValueCents,
   timeInStage,
 } from '~/server/utils/leads'
+import { growthChannelOf } from '~/utils/growthDashboard'
 
 // The board, returned already grouped into its columns.
 //
@@ -27,6 +28,13 @@ import {
 // button now), and ?expand=all every card everywhere, which the table view
 // asks for -- a table is a list, and a list that stops at 25 per stage
 // without saying so is the board's problem again.
+//
+// ?since= / ?until= (ISO instants) keep the leads that ARRIVED in that window
+// -- the board's period dropdown, 30 days unless changed -- and ?channel=
+// the ones from one channel (growthChannelOf, as Crecimiento names them).
+// Unlike a search these do change the column totals and the estimated
+// value: they say which pipeline is on screen. `channels` lists every
+// channel there is, before either narrows anything, for the dropdown.
 const PAGE = 1000
 
 export default defineEventHandler(async (event) => {
@@ -37,6 +45,14 @@ export default defineEventHandler(async (event) => {
   const expand = typeof query.expand === 'string' ? query.expand : ''
   const expandAll = expand === 'all'
   const expanded = new Set(expand.split(',').filter(Boolean))
+  const instant = (value: unknown) => {
+    if (typeof value !== 'string' || !value) return null
+    const ms = Date.parse(value)
+    return Number.isNaN(ms) ? null : ms
+  }
+  const since = instant(query.since)
+  const until = instant(query.until)
+  const onlyChannel = typeof query.channel === 'string' && query.channel.trim() ? query.channel.trim() : null
 
   // One pass over the leads for this account. At clinic scale (hundreds of
   // leads) this is cheaper than seven per-stage round trips, and the totals
@@ -60,7 +76,14 @@ export default defineEventHandler(async (event) => {
     }
   }
 
-  const [rows, defaultCents] = await Promise.all([allLeads(), leadDefaultValueCents(supabase, teamMember.account_id)])
+  const [everyRow, defaultCents] = await Promise.all([allLeads(), leadDefaultValueCents(supabase, teamMember.account_id)])
+  const channels = [...new Set(everyRow.map((lead) => growthChannelOf(lead.source)))].sort((a, b) => a.localeCompare(b))
+  const rows = everyRow.filter((lead) => {
+    const created = Date.parse(lead.created_at)
+    if (since !== null && created < since) return false
+    if (until !== null && created >= until) return false
+    return onlyChannel === null || growthChannelOf(lead.source) === onlyChannel
+  })
 
   // Phone by digits, so "617 94 83" finds 34617948363 however it was typed.
   // Three digits at least, or every number containing a "6" would match.
@@ -122,6 +145,7 @@ export default defineEventHandler(async (event) => {
 
   return {
     columns,
+    channels,
     summary: {
       openLeads: open.length,
       estimatedValue: formatEuros(openValue) ?? '0 €',

@@ -168,10 +168,10 @@ export const PILL_LABEL_FROM_PX = 200
 export const WEEK_NARROW_BELOW_PX = 56
 /** A narrow block at least this tall prints the first name over the surnames. */
 export const NARROW_TWO_LINES_FROM_PX = 30
-// A narrow block's padding and border: 2px a side and the 1px border, plus
-// the 3px stripe when it carries one.
-const NARROW_INNER_PAD_PX = 6
-const EDGE_PX = 3
+// A narrow block's padding and border: 6px on the left (the 3px bar or
+// practitioner stripe plus air, so the name never starts under it), 1px on
+// the right and the 1px border each side.
+const NARROW_INNER_PAD_PX = 9
 /** Narrower than this, a narrow block's practitioner stripe runs across the top. */
 export const EDGE_TOP_BELOW_PX = 26
 
@@ -211,6 +211,33 @@ const WEEK_TIME_PX = 31
 // keeps their stage icon.
 const IN_CLINIC_STAGES = new Set<AppointmentStage>(['arrived', 'withp', 'checkout'])
 
+/**
+ * The surnames cut into the pieces the block may stop between: each word, with
+ * any particles glued to the word after them. The block shows the first name
+ * and then as many WHOLE pieces as fit ("Martín García", never "Martín Garc"
+ * nor "Jordi de la"). It used to be all the surnames or none, so a clinic
+ * whose patients carry two long surnames saw a column of bare first names
+ * whenever three visits shared a slot (clinic feedback, 7 Dec 2026).
+ */
+export function surnameFitChunks(lastName: string | null | undefined): string[] {
+  const words = (lastName ?? '').trim().split(/\s+/).filter(Boolean)
+  const out: string[] = []
+  let pending: string[] = []
+  for (const w of words) {
+    pending.push(w)
+    // Particles (SURNAME_PARTICLES, below) belong to the word after them.
+    if (SURNAME_PARTICLES.has(w.toLocaleLowerCase('es'))) continue
+    out.push(pending.join(' '))
+    pending = []
+  }
+  // Particles with nothing after them stay with what came before.
+  if (pending.length) {
+    if (out.length) out[out.length - 1] += ` ${pending.join(' ')}`
+    else out.push(pending.join(' '))
+  }
+  return out
+}
+
 export function blockLadder(input: LadderInput): Ladder {
   const week = input.density === 'week'
   const compact = input.height < (week && input.badgeText ? WEEK_BADGE_TWO_LINES_FROM_PX : COMPACT_BELOW_PX)
@@ -245,7 +272,7 @@ export function blockLadder(input: LadderInput): Ladder {
     const full = first && last ? `${first} ${last}` : first || last || input.nameText || ''
     const lineRoom =
       input.width -
-      (narrow ? NARROW_INNER_PAD_PX + (badge === 'edge' ? EDGE_PX : 0) : WEEK_INNER_PAD_PX) -
+      (narrow ? NARROW_INNER_PAD_PX : WEEK_INNER_PAD_PX) -
       (badge === 'name' ? badgeRoom : 0) -
       (pill === 'icon' ? 18 + GAP_PX : 0) -
       (input.redFlag ? WEEK_ICON_PX + 2 : 0)

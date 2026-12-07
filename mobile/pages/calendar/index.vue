@@ -60,6 +60,8 @@ interface Appointment {
   practitioner_id: string | null
   room_id: string | null
   appointment_type_id: string | null
+  /** The visit's own note: an icon on the block. */
+  note?: string | null
   /** pending_forms is a computed field (the web calendar reads it the same way). */
   patients: { first_name: string; last_name: string | null; pending_forms?: number; red_flags?: string | null; date_of_birth?: string | null } | null
   appointment_types: { name: string; color: string | null; default_price_cents?: number | null } | null
@@ -325,7 +327,7 @@ async function load(quiet = false) {
   const [ap, bl, pr, links, cl, cs, dh, ov, rm] = await Promise.all([
     supabase
       .from('appointments')
-      .select('id, patient_id, clinic_id, starts_at, ends_at, status, checked_in_at, confirmation_status, source, flow_with_practitioner_at, flow_checkout_at, practitioner_id, room_id, appointment_type_id, class_session_id, patients(first_name, last_name, pending_forms, red_flags, date_of_birth), appointment_types(name, color, default_price_cents)')
+      .select('id, patient_id, clinic_id, starts_at, ends_at, status, checked_in_at, confirmation_status, source, flow_with_practitioner_at, flow_checkout_at, practitioner_id, room_id, appointment_type_id, class_session_id, note, patients(first_name, last_name, pending_forms, red_flags, date_of_birth), appointment_types(name, color, default_price_cents)')
       .eq('clinic_id', clinicId)
       .neq('status', 'cancelled')
       // Deleted on the web calendar: status stays 'booked', only deleted_at is set.
@@ -963,7 +965,7 @@ function blockView(a: Appointment, c: Column): BlockView {
     practitioner: practitionerBadge(a, c),
     owesCents: details.owesCents(a.patient_id),
     bono: details.bonoOf(a.id, a.patient_id),
-    hasNote: false,
+    hasNote: !privacy.value && !!a.note?.trim(),
     pendingForms: pendingFormsFlag(stageOf(a), a.starts_at, a.patients?.pending_forms, now.value),
     redFlags: a.patients?.red_flags?.trim() || null,
     processed: isProcessedVisit(stageOf(a), chargedOf(a)),

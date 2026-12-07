@@ -58,7 +58,8 @@ describe('Growth leads pipeline', () => {
     // Seven stages are wider than the viewport, so a column to the right has
     // to be scrolled to before Cypress will call it visible.
     cy.contains('[data-test="lead-column-qualified"]', 'Ainara Quilez').scrollIntoView().should('be.visible')
-    cy.contains('AI handling').scrollIntoView().should('be.visible')
+    // Who the AI is talking to is the Inbox's business: the board no longer marks it.
+    cy.contains('AI handling').should('not.exist')
     cy.contains('Meta Ads · Back pain').scrollIntoView().should('be.visible')
 
     // An empty stage explains itself rather than rendering a blank gutter.

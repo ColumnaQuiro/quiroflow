@@ -36,6 +36,8 @@ const SCREENS: [prefix: string, title: (t: T) => string][] = [
   ['/growth/reputation', (t) => t('Reputation', 'Reputación')],
   ['/growth/automations', (t) => t('Automations', 'Automatizaciones')],
   ['/growth', (t) => t('Growth', 'Crecimiento')],
+  ['/automations', (t) => t('Automations', 'Automatizaciones')],
+  ['/exercises', (t) => t('Exercises', 'Ejercicios')],
   ['/account', (t) => t('Account', 'Cuenta')],
   ['/novedades', (t) => t('What’s new', 'Novedades')],
   ['/subscription', (t) => t('Subscription', 'Suscripción')],

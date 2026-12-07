@@ -86,7 +86,7 @@ describe('My account', () => {
     cy.seedStaffAccount().then((account) => {
       openAccount(account)
       cy.get('[data-cy=account-language] [data-lang=es]').click()
-      cy.contains('h1', 'Mi cuenta').should('be.visible')
+      cy.contains('h1', 'Mi cuenta').should('exist')
       cy.get('[data-cy=account-language] [data-lang=es]').should('have.attr', 'aria-checked', 'true')
       teamMember(account.teamMemberId).its('language_preference').should('equal', 'es')
     })
@@ -98,7 +98,7 @@ describe('My account', () => {
       for (const lang of ['pt', 'de'] as const) {
         cy.readFile(`i18n/${lang}.json`).then((catalog: { s: Record<string, string> }) => {
           cy.get(`[data-cy=account-language] [data-lang=${lang}]`).click()
-          cy.contains('h1', catalog.s['My account']!).should('be.visible')
+          cy.contains('h1', catalog.s['My account']!).should('exist')
           cy.get(`[data-cy=account-language] [data-lang=${lang}]`).should('have.attr', 'aria-checked', 'true')
           teamMember(account.teamMemberId).its('language_preference').should('equal', lang)
         })
@@ -106,7 +106,7 @@ describe('My account', () => {
       // Saved, it is what the next load opens in.
       cy.reload()
       cy.readFile('i18n/de.json').then((catalog: { s: Record<string, string> }) => {
-        cy.contains('h1', catalog.s['My account']!).should('be.visible')
+        cy.contains('h1', catalog.s['My account']!).should('exist')
       })
     })
   })

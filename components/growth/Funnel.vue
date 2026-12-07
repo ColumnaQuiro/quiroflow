@@ -11,69 +11,44 @@ const props = defineProps<{
 
 const t = useT()
 
-// Indigo stepping lighter down the funnel, as alpha over the card rather
-// than hardcoded hexes -- brand is a theme variable, so this is the only
-// version of the ramp that survives the dark palette. One per stage: there
-// are six, and with five the Converted bar got no class and drew nothing.
-const SHADE = ['bg-brand', 'bg-brand/85', 'bg-brand/[.68]', 'bg-brand/[.52]', 'bg-brand/[.38]', 'bg-brand/[.26]']
-
-const MAX_BAR = 74
-const MIN_BAR = 18
-
-// Bar length is proportional to the count, floored so the last stage stays
-// visible. The design's own bars are compressed at the tail (a 96 next to a
-// 412 drawn about a third as tall rather than a quarter); read as a chart
-// that flatters the worst number, which is the one number here that most
-// needs to look as bad as it is.
-const bars = computed(() => {
+// One row a stage: its name, a grey bar as long as its count (the last one,
+// Converted, in ink -- what the funnel is for), the count and how much of
+// the stage before it got this far. Floored, so an empty stage still shows
+// where its bar would be.
+const widths = computed(() => {
   const max = Math.max(...props.stages.map((s) => s.count), 1)
-  return props.stages.map((s) => Math.max(MIN_BAR, Math.round((s.count / max) * MAX_BAR)))
+  return props.stages.map((s) => `${Math.max(2, Math.round((s.count / max) * 100))}%`)
 })
-
-const RATE_TONE: Record<GrowthFunnelStep['tone'], string> = {
-  neutral: 'text-brand-text',
-  warning: 'text-warning-text',
-  danger: 'text-danger-text',
-}
 </script>
 
 <template>
-  <section class="rounded-card border border-line bg-surface p-4 shadow-card sm:px-[18px]">
-    <div class="mb-4 flex items-baseline justify-between gap-3">
-      <h2 class="text-[13.5px] font-semibold tracking-tightTitle text-ink-900">
-        {{ t('Acquisition funnel', 'Embudo de captación') }}
-      </h2>
-      <p class="text-right text-[11px] text-ink-faint">
-        <!-- The last stage is Converted (a patient record), not a care plan
-        sold, so it says that. It read "Stranger to care plan". -->
-        {{ t(`New lead to converted · ${endToEndRate}`, `De lead nuevo a convertido · ${endToEndRate}`) }}
-      </p>
+  <section class="flex flex-col">
+    <div class="mb-1.5 flex items-baseline justify-between gap-3">
+      <h2 class="text-[13px] font-semibold text-ink-900">{{ t('From lead to patient', 'Del lead al paciente') }}</h2>
+      <!-- The last stage is Converted (a patient record), not a care plan sold. -->
+      <p class="text-right text-[12px] text-ink-muted">{{ t(`New lead to converted · ${endToEndRate}`, `De lead nuevo a convertido · ${endToEndRate}`) }}</p>
     </div>
 
-    <!-- Scrolls rather than wraps: the stage-gap-stage rhythm is what makes
-    it a funnel, and a wrapped row of stages is just five numbers. -->
-    <div class="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-      <div class="flex min-w-[620px] items-stretch">
-        <template v-for="(stage, i) in stages" :key="stage.key">
-          <div v-if="i > 0" class="flex w-[52px] shrink-0 flex-col items-center justify-center gap-1 pt-[18px] lg:w-[92px]">
-            <span class="tabular-nums text-[12px] font-normal" :class="RATE_TONE[steps[i - 1]!.tone]">{{ steps[i - 1]!.pct }}%</span>
-            <UiPill v-if="steps[i - 1]!.emphasis" tone="danger" class="whitespace-nowrap">{{ steps[i - 1]!.delta }}</UiPill>
-            <span v-else class="whitespace-nowrap text-[11px] text-ink-faint">{{ steps[i - 1]!.delta }}</span>
-          </div>
-
-          <div class="flex flex-1 flex-col gap-2" :data-test="`funnel-stage-${stage.key}`">
-            <span class="text-[11px] text-ink-muted">{{ stage.label }}</span>
-            <span class="tabular-nums text-[22px] font-semibold leading-none text-ink-900">{{ stage.count }}</span>
-            <div class="rounded-ctl" :class="SHADE[i]" :style="{ height: `${bars[i]}px` }" />
-            <span v-if="stage.caption" class="text-[11px] text-ink-faint">{{ stage.caption }}</span>
-          </div>
-        </template>
-      </div>
+    <div
+      v-for="(stage, i) in stages"
+      :key="stage.key"
+      class="flex items-center gap-3 border-b border-line-row py-2.5 text-[13px]"
+      :data-test="`funnel-stage-${stage.key}`"
+    >
+      <span class="w-[110px] shrink-0 truncate text-ink-700">{{ stage.label }}</span>
+      <span class="flex min-w-0 flex-1">
+        <span class="h-1.5 rounded-[3px]" :class="i === stages.length - 1 ? 'bg-ink-900' : 'bg-line-controlHover'" :style="{ width: widths[i] }" />
+      </span>
+      <span class="w-[38px] shrink-0 text-right tabular-nums font-medium text-ink-900">{{ stage.count }}</span>
+      <span class="w-[110px] shrink-0 tabular-nums text-[12.5px] text-ink-muted">
+        <template v-if="i > 0">{{ steps[i - 1]!.pct }}% · {{ steps[i - 1]!.delta }}</template>
+      </span>
     </div>
 
-    <div v-if="dropOff" class="mt-4 flex flex-col gap-2 rounded-ctl border border-danger-border bg-danger-bg px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
-      <p class="text-[11.5px] text-danger-text">{{ dropOff.summary }}</p>
-      <NuxtLink to="/growth/leads" class="shrink-0 whitespace-nowrap text-[11.5px] font-normal text-danger-text hover:underline">{{ dropOff.action }}</NuxtLink>
-    </div>
+    <!-- The worst step, as a warning line with what to do about it. -->
+    <p v-if="dropOff" class="mt-3 flex items-start gap-2 text-[13px] text-ink-900" data-test="funnel-drop-off">
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" class="mt-px shrink-0"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.4" /><path d="M8 4.8v3.6M8 10.9v.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+      <span>{{ dropOff.summary }} · <NuxtLink to="/growth/leads" class="underline decoration-line-control underline-offset-[3px]">{{ dropOff.action }}</NuxtLink></span>
+    </p>
   </section>
 </template>

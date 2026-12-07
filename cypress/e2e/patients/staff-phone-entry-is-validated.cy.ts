@@ -135,7 +135,10 @@ describe('A phone number typed by staff', { scrollBehavior: 'center' }, () => {
     cy.seedStaffAccount().then((account) => {
       cy.login(account.email, account.password)
       cy.visit('/patients')
-      cy.clickUntil('button:contains("New patient")', '#first-name')
+      // New patient lives in the top bar's + (AppNewMenu) since the list's own button went.
+      cy.clickUntil('[data-cy=new-menu]', '[data-cy=new-menu-patient]')
+      cy.get('[data-cy=new-menu-patient]').click()
+      cy.get('#first-name').should('be.visible')
 
       cy.get('#first-name').type('Telefono')
       cy.get('#last-name').type('Malo')

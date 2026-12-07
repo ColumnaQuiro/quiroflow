@@ -66,9 +66,10 @@ watch(search, () => {
 
 <template>
   <div class="flex h-full min-h-0 flex-col bg-surface">
-    <!-- The back plane (assets/css/main.css): title, scan, new and search. -->
-    <div class="qf-plane qf-lip qf-lip-surface qf-fade shrink-0 px-4 pt-3">
-      <div class="mb-3 flex min-h-11 items-center gap-2">
+    <!-- The head (assets/css/main.css): title, scan and new as ink icons, and
+         the search on a grey fill. -->
+    <div class="qf-plane qf-lip shrink-0 pl-5 pr-2 pt-3">
+      <div class="mb-2 flex min-h-11 items-center gap-0.5">
         <h1 class="text-[22px] font-semibold tracking-[-0.02em] text-ink-900">{{ t('Patients', 'Pacientes') }}</h1>
         <span class="flex-1" />
         <!-- A bono pass's QR: straight to today's visit, or the record
@@ -76,28 +77,29 @@ watch(search, () => {
         <button
           v-if="passScan.available"
           type="button"
-          class="flex h-8 items-center gap-1.5 rounded-ctl border border-line-control px-3 text-[13px] font-normal text-ink-700 disabled:opacity-60"
+          class="flex h-11 w-11 items-center justify-center rounded-full text-ink-700 active:bg-surface-subtle disabled:opacity-60"
+          :title="t('Scan', 'Escanear')"
+          :aria-label="t('Scan', 'Escanear')"
           :disabled="passScan.scanning.value"
           data-cy="patients-scan"
           @click="passScan.scan()"
         >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3M7 12h10" /></svg>
-          {{ t('Scan', 'Escanear') }}
+          <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2.5 5.5v-3h3M10.5 2.5h3v3M13.5 10.5v3h-3M5.5 13.5h-3v-3M2.5 8h11" /></svg>
         </button>
-        <button type="button" class="flex h-8 items-center gap-1 rounded-ctl bg-brand px-3 text-[13px] font-normal text-brand-on" data-cy="patients-new" @click="adding = true">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-          {{ t('New', 'Nuevo') }}
+        <button type="button" class="flex h-11 w-11 items-center justify-center rounded-full text-ink-900 active:bg-surface-subtle" :title="t('New patient', 'Nuevo paciente')" :aria-label="t('New patient', 'Nuevo paciente')" data-cy="patients-new" @click="adding = true">
+          <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
         </button>
       </div>
       <input
         v-model="search"
+        :aria-label="t('Search patients…', 'Buscar pacientes…')"
         type="search"
         autocomplete="off"
         name="search"
         data-1p-ignore
         data-lpignore="true"
         :placeholder="t('Search patients…', 'Buscar pacientes…')"
-        class="w-full rounded-ctl border border-line-control bg-surface-page px-3 py-2 text-[14px] text-ink-700 focus:border-brand focus:outline-none"
+        class="mr-3 block h-10 w-[calc(100%-0.75rem)] rounded-[10px] border-0 bg-surface-subtle px-3 text-[16px] text-ink-900 placeholder:text-ink-faint focus:outline-none focus:ring-2 focus:ring-brand/30"
       />
       <p v-if="passScan.error.value" role="alert" class="mt-2 text-[12.5px] text-danger-text" data-cy="patients-scan-error">{{ passScan.error.value }}</p>
     </div>
@@ -114,12 +116,12 @@ watch(search, () => {
         v-for="p in patients"
         :key="p.id"
         :to="`/patients/${p.id}`"
-        class="flex items-center gap-3 border-b border-line-row px-4 py-3 active:bg-surface-subtle"
+        class="flex items-center gap-3.5 border-b border-line-row px-5 py-2.5 active:bg-surface-subtle"
         :class="p.id === selectedId ? 'bg-brand-tint' : ''"
         :aria-current="p.id === selectedId ? 'page' : undefined"
       >
-        <PatientsAvatar :first-name="p.first_name" :last-name="p.last_name" :photo-path="p.photo_storage_path" :size="44" />
-        <p class="truncate text-[14px] font-normal text-ink-900">{{ p.first_name }} {{ p.last_name ?? '' }}</p>
+        <PatientsAvatar :first-name="p.first_name" :last-name="p.last_name" :photo-path="p.photo_storage_path" :size="38" tone="muted" />
+        <p class="truncate text-[16px] font-normal text-ink-900">{{ p.first_name }} {{ p.last_name ?? '' }}</p>
       </NuxtLink>
       <p v-if="patients.length >= 100" class="px-4 py-3 text-center text-[12.5px] text-ink-muted" data-cy="patients-capped">
         {{ t('Showing the first 100. Search to find anyone else.', 'Se muestran los 100 primeros. Busca para encontrar a cualquier otro.') }}

@@ -3421,6 +3421,62 @@ export type Database = {
           },
         ]
       }
+      billing_discounts: {
+        Row: {
+          account_id: string
+          amount_off_cents: number | null
+          applied_at: string | null
+          canceled_at: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          months: number
+          note: string | null
+          percent_off: number | null
+          status: string
+          stripe_coupon_id: string | null
+          stripe_subscription_id: string | null
+        }
+        Insert: {
+          account_id: string
+          amount_off_cents?: number | null
+          applied_at?: string | null
+          canceled_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          months?: number
+          note?: string | null
+          percent_off?: number | null
+          status?: string
+          stripe_coupon_id?: string | null
+          stripe_subscription_id?: string | null
+        }
+        Update: {
+          account_id?: string
+          amount_off_cents?: number | null
+          applied_at?: string | null
+          canceled_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          months?: number
+          note?: string | null
+          percent_off?: number | null
+          status?: string
+          stripe_coupon_id?: string | null
+          stripe_subscription_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "billing_discounts_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       booking_attribution: {
         Row: {
           account_id: string

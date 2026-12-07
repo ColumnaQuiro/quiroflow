@@ -26,7 +26,7 @@ describe('The calendar settings', () => {
       // default. Switching one off is kept in the same view.
       cy.get('[data-cy=calendar-avisos] [role=switch]').should(($s) => {
         expect($s.toArray().map((el) => el.getAttribute('data-cy'))).to.deep.equal(
-          ['pending', 'resched', 'owes', 'redFlag', 'forms', 'noNext', 'birthday'].map((k) => `calendar-aviso-${k}`),
+          ['pending', 'resched', 'owes', 'redFlag', 'forms', 'noNext', 'birthday', 'note'].map((k) => `calendar-aviso-${k}`),
         )
         for (const el of $s.toArray()) expect(el.getAttribute('aria-checked')).to.eq('true')
       })
@@ -34,7 +34,7 @@ describe('The calendar settings', () => {
       cy.window().then((win) => {
         const view = JSON.parse(win.localStorage.getItem('quiroflow-calendar-view')!)
         expect(view.size).to.eq('compact')
-        expect(view.avisos).to.deep.equal({ pending: true, resched: true, owes: true, redFlag: true, forms: true, noNext: false, birthday: true })
+        expect(view.avisos).to.deep.equal({ pending: true, resched: true, owes: true, redFlag: true, forms: true, noNext: false, birthday: true, note: true })
       })
 
       // The clinic's one step, in the panel's own column: an owner turns

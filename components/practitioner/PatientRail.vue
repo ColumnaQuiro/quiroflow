@@ -245,6 +245,8 @@ const showRest = computed(() => props.variant === 'rail' || expanded.value)
           data-cy="rail-bar-toggle"
           @click="expanded = !expanded"
         >{{ expanded ? t('Hide', 'Ocultar') : t('All', 'Ver todo') }}</button>
+        <!-- The staff app's patient sheet puts "Ver ficha" and its close here. -->
+        <slot name="actions" />
       </div>
 
       <!-- The red flags: the only red on the screen, never folded. -->

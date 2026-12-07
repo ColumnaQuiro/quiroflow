@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { patientAge } from '../../utils/patientAge'
 import { pendingFormsLabel } from '../../utils/appointmentStage'
-import { openEndedPlanLabel } from '../../utils/planRenewal'
+import { myDayPlanLine } from '../../utils/myDayBoard'
 
 // "Ahora" on Mi Día with nobody open: the one patient to see next, and the
 // few things worth knowing before the door opens -- the red flags, where
@@ -86,22 +86,7 @@ async function loadPlan() {
 }
 watch(() => props.visit.patient_id, loadPlan, { immediate: true })
 
-const planLine = computed(() => {
-  const p = plan.value
-  if (!p) return ''
-  const at = props.visit.starts_at
-  const n = visits.value.filter((v) => v.status !== 'cancelled' && v.status !== 'no_show' && v.starts_at >= p.started_at && v.starts_at <= at).length
-  if (p.total_visits === null) return `${t('Plan', 'Plan')}: ${openEndedPlanLabel(n, p.started_at, t)}`
-  const total = p.total_visits
-  const left = Math.max(0, total - n)
-  const booked = visits.value.filter((v) => v.status === 'booked' && v.starts_at > at).length
-  const unbooked = Math.max(0, left - booked)
-  const head = t(`Plan ${n} of ${total}`, `Plan ${n} de ${total}`)
-  if (left === 0) return `${head} · ${t('the last one', 'la última')}`
-  if (unbooked === 0) return head
-  if (left === 1) return `${head} · ${t('the last one not booked', 'la última sin reservar')}`
-  return `${head} · ${t(`${unbooked} not booked`, `${unbooked} sin reservar`)}`
-})
+const planLine = computed(() => myDayPlanLine(plan.value, visits.value, props.visit.starts_at, t))
 
 const roomQueue = computed(() => (props.marksArrival && props.waiting.length >= 2 ? props.waiting : []))
 </script>

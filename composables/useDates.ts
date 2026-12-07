@@ -5,7 +5,7 @@ import {
   formatShortDate as formatShortDateIn,
   formatShortDateYear as formatShortDateYearIn,
   formatWeekdayDate as formatWeekdayDateIn,
-} from '~/utils/billing'
+} from '../utils/billing'
 
 // The date helpers from utils/billing.ts, in the staff member's language.
 // They live there, language-free, because server code formats dates too, and

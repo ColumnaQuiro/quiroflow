@@ -16,7 +16,9 @@ import { EXTREMITY_LEVELS, SPINE_LEVELS, hasSide, listingSummary, sideLettersFor
 // cycles through left, right, both and off with each tap. What was listed
 // last time is in the chip's tooltip; "Igual que la última" is the page's
 // (copyPrevious, exposed). Everywhere else it is the card it always was.
-const props = withDefaults(defineProps<{ appointmentId: string; accountId: string; teamMemberId: string | null; editable: boolean; defaultOpen?: boolean; narrow?: boolean; inline?: boolean }>(), { defaultOpen: false, narrow: false, inline: false })
+// `scroll` (with inline): the staff app's phone, where each row of chips
+// scrolls sideways instead of wrapping onto three lines.
+const props = withDefaults(defineProps<{ appointmentId: string; accountId: string; teamMemberId: string | null; editable: boolean; defaultOpen?: boolean; narrow?: boolean; inline?: boolean; scroll?: boolean }>(), { defaultOpen: false, narrow: false, inline: false, scroll: false })
 const emit = defineEmits<{ change: [listings: Listings] }>()
 
 const t = useT()
@@ -129,6 +131,7 @@ const chipClass = (level: string) =>
   `inline-flex h-[26px] min-w-[32px] items-center justify-center whitespace-nowrap rounded-[6px] px-1.5 text-[11.5px] tabular-nums touch:h-9 ${
     listings.value[level] ? 'bg-brand-tint font-medium text-brand-text ring-1 ring-inset ring-brand-tintDeep' : 'bg-surface-subtle text-ink-muted2 hover:bg-surface-subtle2'
   } ${props.editable ? '' : 'cursor-default'}`
+const rowClass = computed(() => (props.scroll ? 'flex flex-nowrap items-center gap-1 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden' : 'flex flex-wrap items-center gap-[3px]'))
 const sideBtn = (on: boolean) =>
   `h-7 w-7 rounded-ctlSm text-[11.5px] font-semibold ${on ? 'bg-brand text-brand-on' : 'border border-line-control bg-surface text-ink-muted'} ${props.editable ? '' : 'cursor-default'}`
 </script>
@@ -137,7 +140,7 @@ const sideBtn = (on: boolean) =>
   <div v-if="inline" class="flex flex-col gap-2.5" data-cy="spinal-listings" data-variant="inline">
     <div v-for="g in GROUPS" :key="g.key" class="flex flex-col gap-1.5">
       <span class="text-[11.5px] text-ink-muted2">{{ g.label }}</span>
-      <div class="flex flex-wrap items-center gap-[3px]">
+      <div :class="rowClass">
         <button
           v-for="level in g.levels"
           :key="level"
@@ -154,7 +157,7 @@ const sideBtn = (on: boolean) =>
         <button
           v-if="g.key === 'lumbar'"
           type="button"
-          class="ml-1.5 text-[12px] text-ink-700 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-900"
+          class="ml-1.5 shrink-0 whitespace-nowrap text-[12px] text-ink-700 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-900"
           data-cy="listings-extremities"
           @click="showExtremities = !showExtremities"
         >{{ showExtremities ? t('Hide extremities', 'Ocultar extremidades') : t('+ Extremities', '+ Extremidades') }}</button>
@@ -162,7 +165,7 @@ const sideBtn = (on: boolean) =>
     </div>
     <div v-if="showExtremities" class="flex flex-col gap-1.5">
       <span class="text-[11.5px] text-ink-muted2">{{ t('Extremities', 'Extremidades') }}</span>
-      <div class="flex flex-wrap gap-[3px]">
+      <div :class="rowClass">
         <button
           v-for="level in EXTREMITY_LEVELS"
           :key="level"

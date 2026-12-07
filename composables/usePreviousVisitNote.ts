@@ -1,5 +1,5 @@
-import { NOTE_SECTIONS, parseVisitNote, type NoteSection } from '~/utils/visitNote'
-import type { Listings } from '~/utils/spinalListings'
+import { NOTE_SECTIONS, parseVisitNote, type NoteSection } from '../utils/visitNote'
+import type { Listings } from '../utils/spinalListings'
 
 // The patient's previous visit, for the grey "last time" line under each
 // field of today's note on Mi Día: the last visit before this one with a

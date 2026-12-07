@@ -1,7 +1,7 @@
-import { NOTE_SECTIONS, parseVisitNote, type NoteSection } from '~/utils/visitNote'
-import { noteSections } from '~/utils/noteTemplates'
-import { formAnswers } from '~/utils/formAnswers'
-import { uiLocaleTag } from '~/utils/uiLanguage'
+import { NOTE_SECTIONS, parseVisitNote, type NoteSection } from '../utils/visitNote'
+import { noteSections } from '../utils/noteTemplates'
+import { formAnswers } from '../utils/formAnswers'
+import { uiLocaleTag } from '../utils/uiLanguage'
 
 // The patient's history beside an open visit on Mi Día (the Historial column
 // and its expanded panel): earlier notes, forms, files, exercises given and

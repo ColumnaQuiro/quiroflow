@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { NoShowRisk } from '../../utils/noShowRisk'
 import { pendingFormsLabel } from '../../utils/appointmentStage'
+import { myDayNoteLine } from '../../utils/myDayBoard'
 
 // One visit in Mi Día's list. The whole row opens the visit; what sits on
 // the right -- "Ha llegado", the details icon -- does its own thing.
@@ -57,12 +58,7 @@ const typeName = computed(() => props.visit.appointment_types?.name ?? t('No typ
 const redFlags = computed(() => props.visit.patients?.red_flags?.trim() ?? '')
 const flagTitle = computed(() => (props.canReadFlags ? `${t('Red flags', 'Señales rojas')}: ${redFlags.value}` : t('Red flags on the record', 'Señales rojas en la ficha')))
 // The appointment's own note first: it is about today.
-const noteLine = computed(() => {
-  const appt = props.visit.note?.trim()
-  if (appt) return `${t('Appointment note', 'Nota de la cita')}: ${appt}`
-  const sticky = props.visit.patients?.sticky_note?.trim()
-  return sticky ? `${t('Patient note', 'Nota del paciente')}: ${sticky}` : ''
-})
+const noteLine = computed(() => myDayNoteLine(props.visit, t))
 const state = computed(() => (props.visit.status === 'completed' ? 'done' : props.visit.status === 'no_show' ? 'noshow' : props.visit.checked_in_at ? 'arrived' : 'pending'))
 const settled = computed(() => state.value === 'done' || state.value === 'noshow')
 const arrivedLabel = computed(() => (props.visit.checked_in_at ? `${t('Arrived', 'Ha llegado')} ${hhmm(props.visit.checked_in_at)}` : ''))

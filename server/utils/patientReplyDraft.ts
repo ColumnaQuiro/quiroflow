@@ -10,7 +10,7 @@ import { recentImages, withImages, type StoredImage } from '~/server/utils/recep
 import { transcribeVoiceNotes } from '~/server/utils/voiceNoteTranscripts'
 import { historyLine, standingClockTimes, withDayMarks } from '~/utils/receptionistHistory'
 import { clinicDateOf } from '~/utils/clinicClock'
-import { autoReplyHeldBack, campaignNeedsNoAnswer, writesFromTheTeam, handoverStillOpen, isNoReply, isNoReplyMessage, personActiveUntil, personRepliedSince, PERSON_ACTIVE_MINUTES, replyActed } from '~/utils/receptionistAutoReply'
+import { autoReplyHeldBack, campaignNeedsNoAnswer, campaignReplyIsPlainBooking, writesFromTheTeam, handoverStillOpen, isNoReply, isNoReplyMessage, personActiveUntil, personRepliedSince, PERSON_ACTIVE_MINUTES, replyActed } from '~/utils/receptionistAutoReply'
 import { recordReply, type ReplyOutcome } from '~/server/utils/receptionistTrace'
 import { unmarkedPastVisits, loadBookedVisits, loadRepeatChanges, loadClinicDetails, loadFamilyAdults, loadPhoneSharers, loadOfferedTypes, loadTeamNames, loadPackagePrices, loadPatientCalendar, loadPatientPractitioners, loadTutorChildren, toConfig, toneWording, uniqueTypes, clinicTodayStart } from '~/server/utils/receptionist'
 import { freeTimesLookup, promptFreeTimes, receptionistFallbackModel, receptionistModelName, runReceptionistModel, type FreeTimesForWhom, type ReceptionistRun } from '~/server/utils/receptionistModel'
@@ -19,7 +19,8 @@ import { choiceLanguage } from '~/utils/cancellationReason'
 import { matchChild, patientAudience, typesAfterFirstVisit, typesForAudience, typesForMinor, typesForSomeoneTheyBring } from '~/utils/receptionistTypes'
 import { internalNotes } from '~/utils/receptionistGuard'
 import { carePlanCadenceLabel } from '~/utils/carePlanCadence'
-import { answeringCampaign, campaignReason, chosenOfferedTime, chosenTimeNote, isUnheardVoiceNote, HANDED_OVER_REPLY, REFUSED_REASON, sendFailedReason, VOICE_NOTE_REASON, VOICE_NOTE_REPLY } from '~/utils/receptionistFollowThrough'
+import { answeringCampaign, campaignReason, chosenOfferedTime, chosenTimeNote, handedOverReply, isUnheardVoiceNote, REFUSED_REASON, sendFailedReason, VOICE_NOTE_REASON, voiceNoteReply } from '~/utils/receptionistFollowThrough'
+import { theirLanguage } from '~/utils/receptionistLanguageCheck'
 import { buildPatientReplyPrompt, type PatientAppFacts, openBono, summariseVisitHistory, type PastVisit, type PatientReplyFacts } from '~/utils/patientReplyPrompt'
 import { isAiPaused } from '~/server/utils/receptionistPause'
 
@@ -342,26 +343,30 @@ export async function draftPatientReply(
   // always a person's, decided here rather than by the model
   // (utils/receptionistFollowThrough.ts). A transcribed one goes on to the
   // model, which reads what it said.
+  // The language they write in, for the fixed words below (theirLanguage):
+  // Spanish unless their own messages are clearly English.
+  const theirs = theirLanguage(turns.filter((m) => m.direction === 'inbound').map((m) => m.body))
   if (turns.slice(lastOutbound + 1).some((m) => m.direction === 'inbound' && isUnheardVoiceNote(m.media_type, m.transcript)) && newestInboundAt && (opts.store || opts.send)) {
     const now = new Date().toISOString()
-    await service.from('inbox_reply_drafts').upsert({ account_id: accountId, conversation_key: patientId, body: VOICE_NOTE_REPLY, handover_lifts_on_reply: false, drafted_through_at: newestInboundAt, dismissed_at: null, handed_over_at: sends ? now : null, created_at: now })
+    const voiceNoteText = voiceNoteReply(theirs)
+    await service.from('inbox_reply_drafts').upsert({ account_id: accountId, conversation_key: patientId, body: voiceNoteText, handover_lifts_on_reply: false, drafted_through_at: newestInboundAt, dismissed_at: null, handed_over_at: sends ? now : null, created_at: now })
     if (!sends || !opts.send || !channel) {
       await record('voice_note', null)
-      return { status: 'drafted', draft: VOICE_NOTE_REPLY }
+      return { status: 'drafted', draft: voiceNoteText }
     }
     const target = { kind: 'patient' as const, patientId, channel }
     const name = patient.first_name ?? 'Paciente'
     await record('voice_note', null, { handedOver: true })
     try {
-      await sendAsReceptionist(opts.send.event, service, accountId, target, withTeamBackOn(VOICE_NOTE_REPLY, teamAnswersOn(new Date(), calendar.timeZone, calendar.businessHours)))
+      await sendAsReceptionist(opts.send.event, service, accountId, target, withTeamBackOn(voiceNoteText, teamAnswersOn(new Date(), calendar.timeZone, calendar.businessHours), theirs === 'en' ? 'en' : 'es'))
     } catch (err) {
       console.error(`[receptionist] could not send to patient ${patientId}:`, (err as Error)?.message ?? err)
       await announceHandover(service, accountId, target, name, `${VOICE_NOTE_REASON} ${sendFailedReason(err)}`)
-      return { status: 'drafted', draft: VOICE_NOTE_REPLY }
+      return { status: 'drafted', draft: voiceNoteText }
     }
     await service.from('inbox_reply_drafts').update({ dismissed_at: new Date().toISOString() }).eq('account_id', accountId).eq('conversation_key', patientId)
     await announceHandover(service, accountId, target, name, VOICE_NOTE_REASON)
-    return { status: 'sent', text: VOICE_NOTE_REPLY, handedOver: true }
+    return { status: 'sent', text: voiceNoteText, handedOver: true }
   }
 
   // Somebody of the team writing from their own record ("220€ bono" from the
@@ -379,7 +384,15 @@ export async function draftPatientReply(
   // which knows nothing of what the campaign offers (answeringCampaign). Once
   // handed over, the next messages wait for that person in silence.
   const campaign = answeringCampaign(turns.map((m) => ({ direction: m.direction, sentByAi: m.sent_by_ai === true, campaign: m.campaign ?? null, createdAt: m.created_at })), new Date())
-  if (campaign && newestInboundAt && (opts.store || opts.send)) {
+  // Everything they wrote since the campaign itself was sent -- the
+  // receptionist's own answers in between do not reset it.
+  let campaignAt = turns.length
+  while (campaignAt > 0 && !(turns[campaignAt - 1]!.direction === 'outbound' && turns[campaignAt - 1]!.sent_by_ai !== true)) campaignAt--
+  const sinceCampaign = turns.slice(campaignAt).filter((m) => m.direction === 'inbound').map((m) => m.body)
+  // An ordinary request for a visit of their own ("Can I book an appointment
+  // for Monday?") is answered like any other, with times: nothing in it needs
+  // to know what the campaign offers (campaignReplyIsPlainBooking).
+  if (campaign && newestInboundAt && (opts.store || opts.send) && !campaignReplyIsPlainBooking(sinceCampaign)) {
     if (handoverOpen) return leaveAlone()
     // "No gracias", a thanks, "¡Felices fiestas!": nothing to answer, and
     // nothing for a colleague either (campaignNeedsNoAnswer).
@@ -389,24 +402,25 @@ export async function draftPatientReply(
     }
     const now = new Date().toISOString()
     const reason = campaignReason(campaign)
-    await service.from('inbox_reply_drafts').upsert({ account_id: accountId, conversation_key: patientId, body: HANDED_OVER_REPLY, handover_lifts_on_reply: false, drafted_through_at: newestInboundAt, dismissed_at: null, handed_over_at: sends ? now : null, created_at: now })
+    const handedOverText = handedOverReply(theirs)
+    await service.from('inbox_reply_drafts').upsert({ account_id: accountId, conversation_key: patientId, body: handedOverText, handover_lifts_on_reply: false, drafted_through_at: newestInboundAt, dismissed_at: null, handed_over_at: sends ? now : null, created_at: now })
     if (!sends || !opts.send || !channel) {
       await record('campaign', null)
-      return { status: 'drafted', draft: HANDED_OVER_REPLY }
+      return { status: 'drafted', draft: handedOverText }
     }
     const target = { kind: 'patient' as const, patientId, channel }
     const name = patient.first_name ?? 'Paciente'
     await record('campaign', null, { handedOver: true })
     try {
-      await sendAsReceptionist(opts.send.event, service, accountId, target, withTeamBackOn(HANDED_OVER_REPLY, teamAnswersOn(new Date(), calendar.timeZone, calendar.businessHours)))
+      await sendAsReceptionist(opts.send.event, service, accountId, target, withTeamBackOn(handedOverText, teamAnswersOn(new Date(), calendar.timeZone, calendar.businessHours), theirs === 'en' ? 'en' : 'es'))
     } catch (err) {
       console.error(`[receptionist] could not send to patient ${patientId}:`, (err as Error)?.message ?? err)
       await announceHandover(service, accountId, target, name, `${reason} ${sendFailedReason(err)}`)
-      return { status: 'drafted', draft: HANDED_OVER_REPLY }
+      return { status: 'drafted', draft: handedOverText }
     }
     await service.from('inbox_reply_drafts').update({ dismissed_at: new Date().toISOString() }).eq('account_id', accountId).eq('conversation_key', patientId)
     await announceHandover(service, accountId, target, name, reason)
-    return { status: 'sent', text: HANDED_OVER_REPLY, handedOver: true }
+    return { status: 'sent', text: handedOverText, handedOver: true }
   }
 
   // Earlier times for a first visit days away (earlierVisitOffers.ts), at a
@@ -554,7 +568,7 @@ export async function draftPatientReply(
       // And they are told so, unless a person is already writing to them:
       // handed over in silence, a lead who proposed a time at 19:49 heard
       // nothing until 9:27 the next morning (11 Nov 2026).
-      const told = await tellHandedOver(opts.send.event, service, accountId, target, { patientId, leadId: null }, readAt, calendar.timeZone, calendar.businessHours)
+      const told = await tellHandedOver(opts.send.event, service, accountId, target, { patientId, leadId: null }, readAt, calendar.timeZone, calendar.businessHours, theirs)
       await announceHandover(service, accountId, target, name, told ? REFUSED_REASON : 'La recepcionista no ha podido responder a su último mensaje.')
       return { status: 'refused' }
     }

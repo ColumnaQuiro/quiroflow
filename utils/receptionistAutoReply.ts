@@ -331,6 +331,39 @@ export function campaignNeedsNoAnswer(messagesSinceCampaign: string[]): boolean 
   })
 }
 
+/** Asking for a visit, in words that do not depend on what a campaign offered. */
+const ASKS_FOR_A_VISIT = /(?<!\p{L})(?:cita|citas|reservar|reservarme|reservo|reserva|agendar|pedir hora|hueco|huecos|turno|appointment|appointments|book|booking|rendez vous)(?!\p{L})/u
+
+/**
+ * Words that tie a reply to what the campaign offered -- the gift, the
+ * check-up, the price, a visit for somebody else -- and so are a person's,
+ * since the receptionist does not know what the campaign offers. "Tarjeta
+ * Digital" and "es para mi hijo, ¿qué tardes tenéis?" were the Christmas
+ * campaign's first replies (1 Dec 2026).
+ */
+const ABOUT_THE_CAMPAIGN = /(?<!\p{L})(?:regalo|regalos|regalar|regala|regalarle|chequeo|chequeos|tarjeta|tarjetas|oferta|ofertas|promo|promocion|promociones|descuento|descuentos|campana|precio|precios|cuesta|cuestan|cuanto|cuanta|euros|bono|bonos|gift|gifts|voucher|vouchers|offer|offers|discount|price|prices|cost|costs|how much|para mi (?:hijo|hija|hijos|hijas|madre|padre|pareja|mujer|marido|novio|novia|amigo|amiga|hermano|hermana|abuelo|abuela|suegro|suegra)|for my)(?!\p{L})/u
+
+/**
+ * Whether what they answered a campaign with is an ordinary request for a
+ * visit of their own ("Can I book an appointment for Monday?"), which the
+ * receptionist answers as it would any other, rather than a reply about the
+ * campaign, which goes to a person.
+ *
+ * On 6 Dec 2026 a patient answered the Christmas campaign asking to book for
+ * the next day, and was handed over with "Se lo paso a mi compañera" while a
+ * colleague was told the receptionist "does not know what the campaign
+ * offers" -- although they had asked for nothing the campaign offered.
+ *
+ * Anything that touches the offer, a price, or somebody else keeps going to a
+ * person: when in doubt, it is still the campaign's.
+ */
+export function campaignReplyIsPlainBooking(messagesSinceCampaign: string[]): boolean {
+  const raw = messagesSinceCampaign.join(' ')
+  if (/[€$]/.test(raw)) return false
+  const text = normalized(raw)
+  return ASKS_FOR_A_VISIT.test(text) && !ABOUT_THE_CAMPAIGN.test(text)
+}
+
 function saysThanks(text: string): boolean {
   return /(?<!\p{L})(?:gracias|graciass|thanks|thank you|merci)(?!\p{L})/u.test(normalized(text))
 }

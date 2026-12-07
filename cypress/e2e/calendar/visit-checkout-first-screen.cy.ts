@@ -167,4 +167,53 @@ describe('Charging a visit from the first screen of its panel', () => {
       })
     })
   })
+
+  // A deposit paid before the visit -- 50 EUR on account, money with no
+  // receipt and no credit row, the shape a booking deposit arrives in -- and a
+  // 100 EUR first visit. Credit used to be a method offered only when it
+  // covered everything, so the one button charged 100 by card and the deposit
+  // stayed where it was. It comes off first now, and only the rest is charged.
+  it('takes a deposit on account off first and charges only the rest', () => {
+    cy.seedStaffAccount().then((account) => {
+      cy.task('db:createAppointmentType', { accountId: account.accountId, name: 'First visit', durationMinutes: 45, defaultPriceCents: 10000 })
+      cy.task('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Delia', lastName: 'Deposit' }).then((patient: any) => {
+        cy.task('db:createPayment', { accountId: account.accountId, patientId: patient.id, amountCents: 5000, method: 'transfer', purpose: 'on_account' })
+        cy.login(account.email, account.password)
+        bookAndOpen('Delia Deposit', 'First visit')
+
+        cy.get('[data-cy=appt-sheet]').within(() => {
+          cy.get('[data-cy=visit-checkout]').within(() => {
+            cy.get('[data-cy=checkout-money]').should('have.attr', 'aria-checked', 'true')
+            // \s: formatEur puts a no-break space before the euro sign.
+            cy.get('[data-cy=checkout-use-credit]').invoke('text').should('match', /Use 50,00\s€ from credit on account/)
+            cy.get('[data-cy=checkout-use-credit] input').should('be.checked')
+            cy.get('[data-cy=checkout-method]').should('have.value', 'card')
+
+            // Unticked, it is the whole price again; ticked, half of it.
+            cy.get('[data-cy=checkout-use-credit] input').uncheck()
+            cy.get('[data-cy=checkout-process]').invoke('text').should('match', /charge 100,00\s€/)
+            cy.get('[data-cy=checkout-use-credit] input').check()
+            cy.get('[data-cy=checkout-process]').invoke('text').should('match', /50,00\s€ credit, charge 50,00\s€/)
+            cy.get('[data-cy=checkout-process]').click()
+          })
+          cy.get('[data-cy=visit-checkout]', { timeout: 15000 }).should('not.exist')
+        })
+
+        cy.task('db:paymentsFor', { patientId: patient.id }).then((payments: any) => {
+          const forVisit = payments.filter((p: any) => p.purpose === 'visit')
+          expect(forVisit.map((p: any) => [p.method, p.amount_cents]).sort(), 'the deposit spent, the rest by card').to.deep.eq([
+            ['card', 5000],
+            ['credit', 5000],
+          ])
+          expect(new Set(forVisit.map((p: any) => p.invoice_id)).size, 'both on the one receipt').to.eq(1)
+        })
+        // 100 paid in all, 100 charged: nothing owed and nothing left over.
+        cy.task<{ balance_cents: number; outstanding_cents: number }[]>('db:selectRows', {
+          table: 'patient_live_balances',
+          columns: 'balance_cents, outstanding_cents',
+          match: { patient_id: patient.id },
+        }).should('deep.equal', [{ balance_cents: 0, outstanding_cents: 0 }])
+      })
+    })
+  })
 })

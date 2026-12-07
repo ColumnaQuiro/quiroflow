@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { formatEur } from '~/utils/billing'
-import { bonoVisitChargeCents } from '../../utils/visitCharging'
+import { bonoVisitChargeCents, openingPaymentRows } from '../../utils/visitCharging'
 import { readInstallmentOptions } from '../../utils/bonoInstallments'
 import { bonoSaleDefaultCents, specialBonoPriceCents } from '../../utils/bonoSale'
 
@@ -89,7 +89,9 @@ onMounted(async () => {
   // without one, "Sell a bono" would open on an empty list.
   if (dueCents.value === 0 && canSellBono.value) await loadBonoTemplates()
   // The method the form opens on is the account's default (init sets it).
-  method.value = paymentRows.value[0]?.method ?? 'cash'
+  // Credit is not a method here (see `creditCents`): a receipt already raised
+  // opens its rows on credit first, so the method is the row after it.
+  method.value = paymentRows.value.find((r) => r.method !== 'credit')?.method ?? paymentMethods.value[0]?.key ?? 'cash'
   ready.value = true
 })
 
@@ -147,6 +149,19 @@ function takeOffExtra(index: number) {
   extraIds.value = extraIds.value.filter((_, i) => i !== index)
 }
 const canTakeMoney = computed(() => can('payments_allocate') && moneyCents.value > 0)
+
+// Credit on account is spent first, and only the rest is charged by the method.
+// It used to be a method of its own, offered only when it covered the whole
+// visit: a patient with a 50 € deposit at a 100 € first visit got no credit
+// option at all, and the button said "charge 100 €". Splitting it took the
+// Cobro tab. Now the deposit comes off and the button says what is left --
+// the same credit-first rule the Cobro tab's form opens on
+// (utils/visitCharging openingPaymentRows). Unticking it charges it all.
+// Not offered ahead: see `ahead`.
+const useCredit = ref(true)
+const creditOffered = computed(() => !ahead.value && spendableCreditCents.value > 0 && moneyCents.value > 0)
+const creditCents = computed(() => (creditOffered.value && useCredit.value ? Math.min(spendableCreditCents.value, moneyCents.value) : 0))
+const restCents = computed(() => moneyCents.value - creditCents.value)
 
 // A visit that costs nothing -- a report visit, a free first session -- had no
 // checkout at all, so whatever was sold at it (a bono, an adjustment there and
@@ -235,10 +250,6 @@ watch(
   },
   { immediate: true },
 )
-// Credit is not offered ahead (see `ahead`): a method left on it falls back.
-watch(ahead, (isAhead) => {
-  if (isAhead && method.value === 'credit') method.value = paymentMethods.value[0]?.key ?? 'cash'
-})
 function pick(value: string) {
   chosen.value = true
   choice.value = value
@@ -284,7 +295,7 @@ watch(sellDiscounting, (on) => {
 watch(sellId, () => {
   sellInstallments.value = 1
   sellDiscounting.value = false
-  sellMethod.value = method.value !== 'credit' ? method.value : (paymentMethods.value[0]?.key ?? 'cash')
+  sellMethod.value = method.value
   prefillSale()
 })
 watch(sellInstallments, prefillSale)
@@ -324,6 +335,8 @@ const buttonLabel = computed(() => {
       : t('Process · choose a bono', 'Procesar · elige un bono')
   }
   if (moneyCents.value === 0) return t('Process · add a service', 'Procesar · añade un servicio')
+  if (creditCents.value > 0 && restCents.value === 0) return t(`Process · ${formatEur(creditCents.value)} from credit`, `Procesar · ${formatEur(creditCents.value)} del saldo`)
+  if (creditCents.value > 0) return t(`Process · ${formatEur(creditCents.value)} credit, charge ${formatEur(restCents.value)}`, `Procesar · ${formatEur(creditCents.value)} de saldo, cobrar ${formatEur(restCents.value)}`)
   return t(`Process · charge ${formatEur(moneyCents.value)}`, `Procesar · cobrar ${formatEur(moneyCents.value)}`)
 })
 
@@ -357,8 +370,15 @@ const summary = computed(() => {
   if (!canProcess.value) return ''
   if (selectedPackage.value) return t('with the bono', 'con bono')
   if (choice.value === 'sell') return sellTemplate.value ? t(`selling ${sellTemplate.value.name}`, `vendiendo ${sellTemplate.value.name}`) : ''
-  const methodName = paymentMethods.value.find((m) => m.key === method.value)?.name ?? (method.value === 'credit' ? t('credit', 'crédito') : method.value)
-  return t(`${formatEur(moneyCents.value)} by ${methodName.toLowerCase()}`, `${formatEur(moneyCents.value)} en ${methodName.toLowerCase()}`)
+  const methodName = (paymentMethods.value.find((m) => m.key === method.value)?.name ?? method.value).toLowerCase()
+  if (creditCents.value > 0 && restCents.value === 0) return t(`${formatEur(creditCents.value)} from credit`, `${formatEur(creditCents.value)} del saldo`)
+  if (creditCents.value > 0) {
+    return t(
+      `${formatEur(creditCents.value)} from credit + ${formatEur(restCents.value)} by ${methodName}`,
+      `${formatEur(creditCents.value)} del saldo + ${formatEur(restCents.value)} en ${methodName}`,
+    )
+  }
+  return t(`${formatEur(moneyCents.value)} by ${methodName}`, `${formatEur(moneyCents.value)} en ${methodName}`)
 })
 defineExpose({ process, offered, canProcess, summary, paidAhead, finishable, finish, busy: computed(() => saving.value || processing.value || finishing.value) })
 async function charge() {
@@ -387,7 +407,13 @@ async function charge() {
     extraIds.value = extraIds.value.slice(1)
   }
   if (balanceDueCents.value <= 0) return
-  paymentRows.value = [{ method: method.value, amount: (balanceDueCents.value / 100).toFixed(2) }]
+  // Credit first, the rest by the method: from what the receipt now says is
+  // due, so a service just added is charged too.
+  const fromCreditCents = creditOffered.value && useCredit.value ? spendableCreditCents.value : 0
+  paymentRows.value = openingPaymentRows(balanceDueCents.value, fromCreditCents, method.value).map((r) => ({
+    method: r.method,
+    amount: (r.cents / 100).toFixed(2),
+  }))
   await recordPayment()
 }
 </script>
@@ -456,11 +482,17 @@ async function charge() {
             <option value="">{{ t('+ Add a service or product…', '+ Añadir un servicio o producto…') }}</option>
             <option v-for="s in services" :key="s.id" :value="s.id">{{ s.name }} ({{ formatEur(s.price_cents) }})</option>
           </select>
-          <label v-if="moneyCents > 0" class="flex items-center gap-2 text-[12.5px] font-normal text-ink-600">
-            {{ t('Method', 'Método') }}
+          <label v-if="creditOffered" class="flex items-center gap-2 text-[12.5px] font-normal text-ink-600" data-cy="checkout-use-credit">
+            <input v-model="useCredit" type="checkbox" :disabled="saving || processing" class="h-4 w-4 accent-brand" />
+            <span>
+              {{ t(`Use ${formatEur(Math.min(spendableCreditCents, moneyCents))} from credit on account`, `Usar ${formatEur(Math.min(spendableCreditCents, moneyCents))} del saldo a favor`) }}
+              <span class="text-ink-muted">({{ formatEur(spendableCreditCents) }} {{ t('available', 'disponible') }})</span>
+            </span>
+          </label>
+          <label v-if="restCents > 0" class="flex items-center gap-2 text-[12.5px] font-normal text-ink-600">
+            {{ creditCents > 0 ? t(`The other ${formatEur(restCents)} by`, `Los otros ${formatEur(restCents)} en`) : t('Method', 'Método') }}
             <select v-model="method" data-cy="checkout-method" :disabled="saving || processing" class="h-9 touch:h-11 min-w-0 flex-1 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none">
               <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
-              <option v-if="!ahead && spendableCreditCents >= moneyCents" value="credit">{{ t('Credit on account', 'Crédito en cuenta') }} ({{ formatEur(spendableCreditCents) }} {{ t('available', 'disponible') }})</option>
             </select>
           </label>
         </div>

@@ -83,7 +83,8 @@ describe('Two-factor login', () => {
             cy.get('#two-factor-code').type(loginCode)
           })
           cy.location('pathname', { timeout: 30000 }).should('eq', '/dashboard')
-          cy.contains(account.accountName, { timeout: 15000 }).should('be.visible')
+          // The Panel loaded with data (it no longer prints the clinic's name).
+          cy.get('[data-cy=dashboard-choose]', { timeout: 15000 }).should('be.visible').and('not.be.disabled')
 
           // Required by the clinic, so it cannot be switched off from here.
           cy.visit('/account')

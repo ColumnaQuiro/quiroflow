@@ -15,7 +15,8 @@ describe('Login', () => {
       cy.get('#password').type(account.password)
       cy.contains('button', 'Sign in').click()
       cy.location('pathname', { timeout: 15000 }).should('eq', '/dashboard')
-      cy.contains(account.accountName).should('be.visible')
+      // Enabled once the person's saved layout has loaded, which waits for the account.
+      cy.get('[data-cy=dashboard-choose]', { timeout: 20000 }).should('not.be.disabled')
     })
   })
 

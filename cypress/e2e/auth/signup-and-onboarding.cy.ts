@@ -123,12 +123,15 @@ describe('Signup and onboarding', () => {
     cy.location('pathname', { timeout: 15000 }).should('eq', '/dashboard')
     // Greeting is time-of-day dependent ("Good morning/afternoon/evening, {firstName}") -- match loosely.
     cy.contains(new RegExp(`Good (morning|afternoon|evening), ${ownerName.split(' ')[0]}`)).should('be.visible')
-    cy.contains(accountName).should('be.visible')
+    // The Panel no longer prints the clinic's name under the greeting (the
+    // rename above already proved it reached the account); wait for the
+    // Panel itself instead.
+    cy.get('[data-cy=dashboard-choose]').should('be.visible')
 
     // A fresh account isn't stuck re-onboarding on the next visit.
     cy.visit('/dashboard')
     cy.location('pathname').should('eq', '/dashboard')
-    cy.contains(accountName).should('be.visible')
+    cy.get('[data-cy=dashboard-choose]').should('be.visible')
 
     // The country chosen during onboarding is what a new number defaults to
     // -- not Spain, which is what every account got before it was asked. It

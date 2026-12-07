@@ -15,13 +15,8 @@ export interface WidgetDef {
   ownerOnly?: boolean
 }
 
-// Core widgets seed the default layout and are always "this week" scoped.
-// Report-derived widgets are opt-in via the "Add a widget" tray and respect
-// the dashboard's date-range/practitioner/clinic filter bar.
-//
-// defaultSize doubles as each widget's slot in the default 12-column layout:
-// weekly_visits (8) + income_mini (4) fill row one, the three "sm" list
-// widgets fill row two, and the three "sm" KPIs fill row three.
+// Every widget there has been. Report-derived widgets are opt-in via the
+// Panel's "choose what shows" tray and respect its period and practitioner.
 export const WIDGET_REGISTRY: WidgetDef[] = [
   { type: 'weekly_visits', label: 'Visits this week', labelEs: 'Visitas esta semana', defaultSize: 'md', component: 'DashboardWeeklyVisitsWidget' },
   // Not "this month": it follows the dashboard's date range, which the header
@@ -49,8 +44,13 @@ export const WIDGET_REGISTRY: WidgetDef[] = [
   { type: 'monthly_goals', label: 'Monthly goals', labelEs: 'Objetivos mensuales', defaultSize: 'md', component: 'DashboardMonthlyGoalsWidget', ownerOnly: true },
 ]
 
-// The default dashboard layout, in grid order.
-export const CORE_WIDGET_TYPES = [
+// What the Panel itself now shows, always, in its fixed metrics block: the
+// row of figures, the visits chart, "Para mirar" and "Por profesional"
+// (pages/dashboard.vue, Dec 2026). These widgets were the old default layout;
+// they stay registered because saved layouts name them and the app's Números
+// screen draws several of them, but the Panel neither offers nor shows them,
+// or it would say the same thing twice.
+export const PANEL_COVERED_TYPES = new Set([
   'weekly_visits',
   'income_mini',
   'visit_summary',
@@ -59,7 +59,15 @@ export const CORE_WIDGET_TYPES = [
   'active_patients',
   'no_show_rate',
   'recalls_due',
-]
+  'continuity_alerts',
+])
+
+// The widgets someone can still choose to add below the Panel's figures.
+export const OPTIONAL_WIDGETS = WIDGET_REGISTRY.filter((w) => !PANEL_COVERED_TYPES.has(w.type))
+
+// The default layout of chosen widgets: none. The Panel's own block is the
+// default now.
+export const CORE_WIDGET_TYPES: string[] = []
 
 export function widgetDef(type: string): WidgetDef | undefined {
   return WIDGET_REGISTRY.find((w) => w.type === type)

@@ -1,28 +1,30 @@
 <script setup lang="ts">
-import { WIDGET_REGISTRY } from '~/utils/dashboardWidgets'
+import { OPTIONAL_WIDGETS } from '~/utils/dashboardWidgets'
 
+// What can be added below the Panel's figures. The figures themselves are
+// always there, so only the widgets that say something they do not are offered.
 const props = defineProps<{ existingTypes: string[] }>()
 const emit = defineEmits<{ add: [type: string] }>()
 
 const t = useT()
 const store = useAccountStore()
-const available = computed(() => WIDGET_REGISTRY.filter((w) => !props.existingTypes.includes(w.type) && (!w.ownerOnly || store.isOwner)))
+const available = computed(() => OPTIONAL_WIDGETS.filter((w) => !props.existingTypes.includes(w.type) && (!w.ownerOnly || store.isOwner)))
 </script>
 
 <template>
-  <div class="mb-3 rounded-card border border-dashed border-line-control bg-surface-subtle px-4 py-3">
-    <p class="mb-2 text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('Add a widget', 'Añadir un widget') }}</p>
-    <p v-if="available.length === 0" class="text-[12.5px] text-ink-muted">{{ t('All widgets are already on your dashboard.', 'Todos los widgets ya están en tu panel.') }}</p>
-    <div v-else class="flex flex-wrap gap-2">
+  <div class="flex flex-wrap items-center gap-x-1 gap-y-1.5 border-b border-line pb-4">
+    <p class="mr-2 text-[13px] text-ink-muted2">{{ t('Add a widget', 'Añadir un widget') }}</p>
+    <p v-if="available.length === 0" class="text-[13px] text-ink-faint">{{ t('All widgets are already on your dashboard.', 'Todos los widgets ya están en tu panel.') }}</p>
+    <template v-else>
       <button
         v-for="w in available"
         :key="w.type"
         type="button"
-        class="flex h-8 items-center rounded-ctl border border-line-control bg-surface px-3 text-[12.5px] font-normal text-ink-500 hover:border-brand-tintBorder hover:bg-brand-tint hover:text-brand-text touch:h-11"
+        class="flex h-8 items-center rounded-ctl px-2.5 text-[13px] font-normal text-ink-500 hover:bg-chip-bg2 hover:text-ink-900 touch:h-11"
         @click="emit('add', w.type)"
       >
         + {{ t(w.label, w.labelEs) }}
       </button>
-    </div>
+    </template>
   </div>
 </template>

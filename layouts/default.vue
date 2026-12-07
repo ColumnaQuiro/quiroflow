@@ -27,6 +27,7 @@ const topBarTitle = computed(() => screenName(currentPath.value, t) ?? '')
 // Ajustes): PageHeader publishes it, the top bar shows "Ajustes / Salas".
 // It is the only place a wide screen shows the page's name (7 Dec 2026).
 const pageHeading = usePageHeading()
+const pageHeadingMeta = usePageHeadingMeta()
 const topBarPage = computed(() => {
   const page = pageHeading.value?.trim()
   if (!page) return ''
@@ -226,6 +227,7 @@ watch(supabaseFailure, (f) => {
           <span class="hidden min-w-0 flex-1 truncate text-[13.5px] text-ink-900 lg:block" data-cy="top-bar-title">
             <template v-if="topBarPage && topBarTitle"><span class="text-ink-muted">{{ topBarTitle }}</span><span class="mx-1.5 text-ink-faint3" aria-hidden="true">/</span>{{ topBarPage }}</template>
             <template v-else>{{ topBarPage || topBarTitle }}</template>
+            <span v-if="pageHeadingMeta" class="ml-2.5 text-[12.5px] text-ink-muted2">{{ pageHeadingMeta }}</span>
           </span>
           <div class="ml-auto flex shrink-0 items-center gap-1">
             <AppNewMenu />

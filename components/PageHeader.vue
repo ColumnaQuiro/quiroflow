@@ -4,14 +4,17 @@ const slots = useSlots()
 
 // «Lujo y simplicidad» (7 Dec 2026, canvas MxDXfys64T6RGM8rmFAVMe): from lg
 // up a screen says its name once, in the top bar, so this header no longer
-// repeats it in large type and the grey line beside it is gone. The title is
+// repeats it in large type; its grey figure moves up beside it. The title is
 // published to the top bar ("Ajustes / Salas") and kept for screen readers;
 // below lg, where the top bar shows the clinic instead, it stays visible as
 // before. What is left on a wide screen is a slim row with the page's own
 // actions, or nothing at all.
 const heading = usePageHeading()
-watchEffect(() => { heading.value = props.title })
-onBeforeUnmount(() => { if (heading.value === props.title) heading.value = null })
+const headingMeta = usePageHeadingMeta()
+watchEffect(() => { heading.value = props.title; headingMeta.value = props.meta ?? null })
+onBeforeUnmount(() => {
+  if (heading.value === props.title) { heading.value = null; headingMeta.value = null }
+})
 </script>
 
 <template>

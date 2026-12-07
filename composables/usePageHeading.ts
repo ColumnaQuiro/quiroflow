@@ -8,3 +8,9 @@
 export function usePageHeading() {
   return useState<string | null>('page-heading', () => null)
 }
+
+// The page's grey figure ("3 pacientes", "45,00 € pendiente"), shown beside
+// the name in the top bar rather than under a large title.
+export function usePageHeadingMeta() {
+  return useState<string | null>('page-heading-meta', () => null)
+}

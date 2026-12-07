@@ -47,7 +47,10 @@ const ONE_OFF_STAGES = ['first_visit', 'first_visit_offer', 'report']
 const DAYS_AHEAD = 21
 const MAX_PROPOSALS = 6
 
-export function useNextVisitProposals(opts: { visit: () => ProposalVisit | null | undefined }) {
+// `gapDays`: the days to the next visit when something other than the
+// current plan decides them -- a plan chosen in the checkout's "Qué sigue"
+// (maintenance every four weeks, a new plan). Null keeps the plan's own.
+export function useNextVisitProposals(opts: { visit: () => ProposalVisit | null | undefined; gapDays?: () => number | null }) {
   const supabase = useSupabaseClient()
   const authedFetch = useAuthedFetch()
   const t = useT()
@@ -68,6 +71,9 @@ export function useNextVisitProposals(opts: { visit: () => ProposalVisit | null 
   })
   const planLabel = computed(() => (plan.value ? carePlanCadenceLabel(plan.value, t) : ''))
 
+  // The hours read by the last load, so the times can be proposed again for
+  // another cadence without reading everything again.
+  let hours: { clinic: BusinessHours | null; practitioner: BusinessHours | null } | null = null
   async function load() {
     const v = opts.visit()
     const clinicId = context.value?.clinicId
@@ -120,13 +126,23 @@ export function useNextVisitProposals(opts: { visit: () => ProposalVisit | null 
       (days.data as { team_member_id: string; day: string; ranges: [string, string][] }[] | null) ?? [],
     )
     const configured = hasBusinessHoursConfigured(clinicHours) || hasBusinessHoursConfigured(practitionerHours)
-    await propose(v, configured ? clinicHours : FALLBACK_HOURS, configured ? practitionerHours : null)
+    hours = { clinic: configured ? clinicHours : FALLBACK_HOURS, practitioner: configured ? practitionerHours : null }
+    await propose(v, hours.clinic, hours.practitioner)
+    loading.value = false
+  }
+  /** Proposes again from what the last load read: for a cadence chosen since. */
+  async function repropose() {
+    const v = opts.visit()
+    if (!v || !hours) return
+    loading.value = true
+    await propose(v, hours.clinic, hours.practitioner)
     loading.value = false
   }
 
   async function propose(v: ProposalVisit, clinicHours: BusinessHours | null, practitionerHours: BusinessHours | null) {
     const today = clinicDateOf(new Date(), tz.value)
-    let due = addDaysToDate(clinicDateOf(new Date(v.starts_at), tz.value), plan.value ? carePlanGapDays(plan.value) : 7)
+    const gap = opts.gapDays?.() ?? (plan.value ? carePlanGapDays(plan.value) : 7)
+    let due = addDaysToDate(clinicDateOf(new Date(v.starts_at), tz.value), gap)
     if (due < today) due = today
     const from = startOfLocalDate(due, tz.value).toISOString()
     const to = startOfLocalDate(addDaysToDate(due, DAYS_AHEAD), tz.value).toISOString()
@@ -193,5 +209,5 @@ export function useNextVisitProposals(opts: { visit: () => ProposalVisit | null 
     return { id: appointmentId, error: null }
   }
 
-  return { loading, plan, planLabel, remaining, futures, proposals, carryType, durationMin, load, book }
+  return { loading, plan, planLabel, remaining, futures, proposals, carryType, durationMin, load, repropose, book }
 }

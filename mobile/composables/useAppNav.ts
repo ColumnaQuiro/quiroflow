@@ -34,6 +34,10 @@ export function useStaffNav() {
   const withInbox = computed(() => !context.value || can('inbox_access'))
   // Reports for whoever the web shows them to; Números leads the list.
   const { hasReports } = useReportAccess()
+  // Números (the dashboard's figures) is reached from Informes, and only from
+  // there since Mi día carries no money (7 Dec 2026): a role that sees it
+  // without any report still gets the tab.
+  const seesNumbers = computed(() => !!context.value && (context.value.isOwner || ['all', 'own'].includes(String(context.value.permissions.dashboard_scope))))
   const items = computed<AppNavItem[]>(() => [
     { label: t('My Day', 'Mi día'), to: '/my-day', icon: 'M2.5 2.5h11v11h-11zM5.5 8.2l1.8 1.8 3.2-3.4' },
     { label: t('Calendar', 'Calendario'), to: '/calendar', icon: 'M2.5 3.5h11v10h-11zM2.5 6.6h11M5.6 2v2M10.4 2v2' },
@@ -43,7 +47,7 @@ export function useStaffNav() {
       : { label: t('Team', 'Equipo'), to: '/team-chat', icon: 'M5.6 7.2a2.3 2.3 0 100-4.6 2.3 2.3 0 000 4.6zM1.6 13.4c0-2.1 1.8-3.4 4-3.4s4 1.3 4 3.4M10.9 7.1a2 2 0 100-4M11.6 10.1c1.6.3 2.8 1.4 2.8 3.3', badge: teamUnread.value },
     // Shown while the role is still loading, as the Inbox is, so the bar
     // does not shift sideways when it arrives; the hub says so if it's not theirs.
-    ...(!context.value || hasReports.value ? [{ label: t('Reports', 'Informes'), to: '/reports', icon: 'M2.5 13.5h11M4 11V8M7 11V4.5M10 11V6.5M13 11V3' }] : []),
+    ...(!context.value || hasReports.value || seesNumbers.value ? [{ label: t('Reports', 'Informes'), to: '/reports', icon: 'M2.5 13.5h11M4 11V8M7 11V4.5M10 11V6.5M13 11V3' }] : []),
     // Personal: owners only, as on the web's sidebar. In the iPad's side menu;
     // on a phone the five tabs are taken, so it opens from the Reports hub.
     ...(context.value?.isOwner ? [{ label: t('Staff', 'Personal'), to: '/personal', inTabBar: false, icon: 'M2.5 3h11v10h-11zM6 6.6a1.4 1.4 0 102.8 0 1.4 1.4 0 00-2.8 0M4.6 11c.3-1.2 1.3-1.9 2.8-1.9s2.5.7 2.8 1.9M10.8 5.6h1.4M10.8 7.6h1.4' }] : []),

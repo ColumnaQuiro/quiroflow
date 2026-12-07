@@ -101,5 +101,6 @@ const initials = computed(() => (context.value?.fullName ?? '').split(/\s+/).fil
       </div>
     </div>
     <AppTabBar v-if="keyboardHeight === 0" class="md:hidden" />
+    <AppToastHost />
   </div>
 </template>

@@ -1,20 +1,27 @@
 <script setup lang="ts">
 import type { NoShowRisk } from '../../utils/noShowRisk'
-// My Day: the signed-in person's own day, at a glance.
+import type { Listings } from '../../utils/spinalListings'
+import { myDayBoard, myDayHourGroups, myDayIsDense, myDayNoteLine, myDayOpenHour, myDayPlanLine } from '../../utils/myDayBoard'
+// My Day (Mi día redesign, canvas A1, 7 Dec 2026): the signed-in person's own
+// day, read the way the web's Mi Día reads it (utils/myDayBoard) -- who is
+// next ("Ahora"), what was already dealt with folded into one line
+// ("Antes"), a thin line at the time it is now, then what is left.
 //
-// Everything here is about the viewer -- their visits, their patients, their
-// takings -- whatever their role, owners included. The web dashboard lets an
-// owner look at the whole clinic; this screen is "what is MY day", so it never
-// widens. What the role decides is whether money is on it at all.
+// No money on it at all, owners included: takings, balances, online payments
+// and the cash shift are the desk's, and each keeps its own place -- the
+// agenda's "Caja", Informes' "Números", the patient's Pagos, and the visit's
+// window when it is charged. Monochrome: line icons, the primary button the
+// only strong colour, red only on a red flag in the visit itself.
 //
-// Every figure reuses the web's definition rather than a second copy:
-//   - visit stage           utils/appointmentStage (appointmentStage, needsNextBookingFlag)
-//   - new patients          Statistics: a first_visit / first_visit_offer visit
-//   - takings               Daily transactions: receipts only (utils/paymentReceipts),
-//                           attributed by utils/incomeAttribution
-//   - what a patient owes   patient_live_balances.outstanding_cents, as the calendar
-//   - recalls due           recall_candidates by default_practitioner_id, as the dashboard
-// No balance is computed here.
+// Below the day, the non-money things that already lived here: who has not
+// confirmed, the tasks, and a quiet list -- seen today with no next visit,
+// birthdays, recalls, plans behind, the waitlist -- whose screens are reached
+// from here and nowhere else in the app.
+//
+// Everything here is the viewer's own, whatever their role: their visits,
+// their patients. A visit's stages are pending -> arrived -> processed (+ did
+// not come); arriving is the one optional step, shown only where the clinic
+// marks it (accounts.calendar_flow_steps, as the agenda reads it).
 definePageMeta({ layout: 'practitioner' })
 
 const user = useSupabaseUser()
@@ -23,15 +30,24 @@ watch(user, (u) => { if (!u) navigateTo('/login') }, { immediate: true })
 interface Appointment {
   id: string
   patient_id: string
+  clinic_id: string | null
   starts_at: string
+  ends_at: string
   status: string
   confirmation_status: string | null
   source: string | null
   checked_in_at: string | null
   flow_with_practitioner_at: string | null
   flow_checkout_at: string | null
-  patients: { first_name: string; last_name: string | null } | null
-  appointment_types: { name: string; stage: string | null } | null
+  practitioner_id: string | null
+  room_id: string | null
+  appointment_type_id: string | null
+  /** The appointment's own note. */
+  note: string | null
+  patients: { first_name: string; last_name: string | null; red_flags: string | null; sticky_note: string | null; pending_forms?: number; date_of_birth: string | null } | null
+  appointment_types: { name: string; stage: string | null; color: string | null; default_price_cents: number | null } | null
+  /** This visit's listing as a line ("C5 D · L5 I/D"), else the patient's last one. */
+  listing: string
 }
 
 // What an automation's "notify" step asked this person, or their role, to
@@ -44,69 +60,45 @@ interface Task {
   patients: { first_name: string; last_name: string | null } | null
   automation_rules: { name: string } | null
 }
-
-interface PaymentRow {
-  amount_cents: number
-  method: string
-  patient_id: string | null
-  invoice_id: string | null
-  invoices: { status: string; appointment_id: string | null; appointments: { practitioner_id: string | null; clinic_id: string | null } | null } | null
-  patients: { default_practitioner_id: string | null; clinic_id: string | null } | null
-}
-
 interface BirthdayPatient { id: string; first_name: string; last_name: string | null; date_of_birth: string | null }
 
 const t = useT()
 const { preference: lang } = useLang()
 const supabase = useSupabaseClient()
 const { context, loading: contextLoading, can, restricted, ownDiaryOnly } = usePractitionerContext()
+const { showToast } = useToast()
 // The avatar in the header, which is where Profile lives on a phone now.
 const profileInitials = computed(() => (context.value?.fullName ?? '?').split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join('') || '?')
 const profilePhotoUrl = computed(() => (context.value?.photoStoragePath ? supabase.storage.from('team-member-photos').getPublicUrl(context.value.photoStoragePath).data.publicUrl : null))
 
 const appointments = ref<Appointment[]>([])
+const charted = ref<Set<string>>(new Set())
+const roomNames = ref<Map<string, string>>(new Map())
 const tasks = ref<Task[]>([])
 const birthdays = ref<BirthdayPatient[]>([])
 const recallsDue = ref<number | null>(null)
-// Waiting or offered a slot: the web's waitlist page, active entries.
+// Waiting or offered a slot: the web's waitlist page, active entries; and how
+// many joined it themselves today, from the app or the portal.
 const waitlistActive = ref<number | null>(null)
-// What patients did on their own today, from the app or the portal: joined
-// the waitlist, paid online (staffPush's patient_actions, as a glance).
 const waitlistSelfToday = ref(0)
-const onlineToday = ref<{ count: number; cents: number } | null>(null)
-// This person's patients on a care plan and behind its cadence, as
-// Recalls due is narrowed (care_plan_continuity_alerts).
+// This person's patients on a care plan and behind its cadence (care_plan_continuity_alerts).
 const plansBehind = ref<number | null>(null)
-const takingsCents = ref<number | null>(null)
 // patient -> ids of their future, live appointments (any practitioner's the
-// role can see). Until it has answered, nobody is flagged "No next visit".
+// role can see). Until it has answered, nobody is flagged "no next visit".
 const futureByPatient = ref<Map<string, Set<string>> | null>(null)
-const owedByPatient = ref<Map<string, number>>(new Map())
 const loading = ref(true)
 const errors = ref<string[]>([])
-const showTasks = ref(false)
 
-// Money is on the screen only for a role that can read it on the web: taking
-// payments (billing_access, which RLS on payments and invoices also requires)
-// and seeing the billing history (billing_history_view, which gates the
-// patient's Money tab and statement). An owner holds both.
-const seesMoney = computed(() => can('billing_access') && can('billing_history_view'))
 const seesRecalls = computed(() => can('recalls_access'))
-// With calendar_scope 'own', RLS shows this person only their own diary, so
-// "nothing booked" means "nothing booked with you" -- a colleague's booking
-// for the same patient is invisible here, as it is on the web calendar
-// (ownDiaryOnly).
-
+const canReadFlags = computed(() => can('visit_notes_access'))
+const canAct = computed(() => !restricted('calendar_read_only'))
 const timeZone = computed(() => context.value?.timeZone || DEFAULT_CLINIC_TIMEZONE)
 const locale = computed(() => uiLocaleTag(lang.value))
 
-function today() {
-  return localDay(new Date(), timeZone.value)
-}
-
-function capture(label: string, error: { message?: string } | null | undefined) {
-  if (error) errors.value.push(`${label}: ${error.message ?? String(error)}`)
-}
+// Arriving is the clinic's one optional step («Marcar la llegada»).
+const clinicSteps = useCalendarClinicSettings(computed(() => context.value?.accountId ?? null))
+watch(() => context.value?.accountId, (id) => { if (id) void clinicSteps.ensure() }, { immediate: true })
+const marksArrival = computed(() => (clinicSteps.settings.value.flowSteps as readonly string[]).includes('arrived'))
 
 let run = 0
 async function load({ silent = false } = {}) {
@@ -127,15 +119,18 @@ async function load({ silent = false } = {}) {
       return null
     }
   }
-  const { start, end } = today()
+  const { start, end } = localDay(new Date(), timeZone.value)
   const startIso = start.toISOString()
   const endIso = end.toISOString()
 
-  // Not limited to one clinic: a practitioner working at two locations has
-  // one day, and the takings below are not limited to one clinic either.
+  // Not limited to one clinic: a practitioner working at two locations has one day.
+  // Whether each visit has a note, and its listing, come in the same request.
+  type Row = Omit<Appointment, 'listing'> & { visit_notes: { appointment_id: string }[] | null; visit_listings: { listings: Listings } | { listings: Listings }[] | null }
   const appointmentsQ = supabase
     .from('appointments')
-    .select('id, patient_id, starts_at, status, confirmation_status, source, checked_in_at, flow_with_practitioner_at, flow_checkout_at, patients(first_name, last_name), appointment_types(name, stage)')
+    .select(
+      'id, patient_id, clinic_id, starts_at, ends_at, status, confirmation_status, source, checked_in_at, flow_with_practitioner_at, flow_checkout_at, practitioner_id, room_id, appointment_type_id, note, patients(first_name, last_name, red_flags, sticky_note, pending_forms, date_of_birth), appointment_types(name, stage, color, default_price_cents), visit_notes(appointment_id), visit_listings(listings)',
+    )
     .eq('practitioner_id', ctx.teamMemberId)
     .neq('status', 'cancelled')
     // Deleted on the web calendar: status stays 'booked', only deleted_at is set.
@@ -145,7 +140,7 @@ async function load({ silent = false } = {}) {
     .order('starts_at')
     .then(({ data, error }) => {
       if (error) throw error
-      return (data as unknown as Appointment[]) ?? []
+      return (data as unknown as Row[]) ?? []
     })
 
   // Open ones, and today's finished ones so a tick does not make a task vanish.
@@ -162,9 +157,8 @@ async function load({ silent = false } = {}) {
     })
 
   // This person's own patients, as the birthday automation reads the date:
-  // month and day, in the clinic's calendar (utils/birthday). PostgREST cannot
-  // filter on part of a date, so the dates come down and are matched here.
-  // An archived ("inactive") patient is left out.
+  // month and day, in the clinic's calendar (utils/birthday). An archived
+  // ("inactive") patient is left out.
   const todayDate = clinicDateOf(new Date(), timeZone.value)
   const birthdaysQ = fetchAllRows<BirthdayPatient>((from, to) =>
     supabase
@@ -177,102 +171,54 @@ async function load({ silent = false } = {}) {
       .range(from, to) as unknown as PromiseLike<{ data: BirthdayPatient[] | null; error: unknown }>,
   ).then((rows) => rows.filter((p) => isBirthdayOn(p.date_of_birth, todayDate)))
 
-  // The dashboard's Recalls due card, narrowed to this person the same way.
-  const recallsQ = seesRecalls.value
-    ? supabase
-        .from('recall_candidates')
-        .select('patient_id', { count: 'exact', head: true })
-        .eq('default_practitioner_id', ctx.teamMemberId)
-        .then(({ count, error }) => {
-          if (error) throw error
-          return count ?? 0
-        })
-    : Promise.resolve(null)
+  const count = (q: PromiseLike<{ count: number | null; error: unknown }>) =>
+    q.then(({ count, error }) => {
+      if (error) throw error
+      return count ?? 0
+    })
+  const recallsQ = seesRecalls.value ? count(supabase.from('recall_candidates').select('patient_id', { count: 'exact', head: true }).eq('default_practitioner_id', ctx.teamMemberId)) : Promise.resolve(null)
+  const waitlistQ = seesRecalls.value ? count(supabase.from('waitlist_entries').select('id', { count: 'exact', head: true }).in('status', ['waiting', 'offered'])) : Promise.resolve(null)
+  const waitlistSelfQ = seesRecalls.value ? count(supabase.from('waitlist_entries').select('id', { count: 'exact', head: true }).eq('source', 'patient').gte('created_at', startIso)) : Promise.resolve(null)
+  const plansQ = seesRecalls.value ? count(supabase.from('care_plan_continuity_alerts').select('patient_id', { count: 'exact', head: true }).eq('default_practitioner_id', ctx.teamMemberId)) : Promise.resolve(null)
 
-  const takingsQ = seesMoney.value ? loadTakings(ctx.teamMemberId, startIso, endIso) : Promise.resolve(null)
-
-  const waitlistQ = seesRecalls.value
-    ? supabase
-        .from('waitlist_entries')
-        .select('id', { count: 'exact', head: true })
-        .in('status', ['waiting', 'offered'])
-        .then(({ count, error }) => {
-          if (error) throw error
-          return count ?? 0
-        })
-    : Promise.resolve(null)
-
-  const waitlistSelfQ = seesRecalls.value
-    ? supabase
-        .from('waitlist_entries')
-        .select('id', { count: 'exact', head: true })
-        .eq('source', 'patient')
-        .gte('created_at', startIso)
-        .then(({ count, error }) => {
-          if (error) throw error
-          return count ?? 0
-        })
-    : Promise.resolve(null)
-
-  // Card payments that came through Stripe today: online bookings and
-  // "Pagar" from the app or the portal -- money nobody at the desk took.
-  const onlineQ = seesMoney.value
-    ? supabase
-        .from('payments')
-        .select('amount_cents')
-        .not('stripe_payment_intent_id', 'is', null)
-        .gte('paid_at', startIso)
-        .lt('paid_at', endIso)
-        .then(({ data, error }) => {
-          if (error) throw error
-          const rows = (data as { amount_cents: number }[] | null) ?? []
-          return { count: rows.length, cents: rows.reduce((sum, r) => sum + r.amount_cents, 0) }
-        })
-    : Promise.resolve(null)
-
-  const plansQ = seesRecalls.value
-    ? supabase
-        .from('care_plan_continuity_alerts')
-        .select('patient_id', { count: 'exact', head: true })
-        .eq('default_practitioner_id', ctx.teamMemberId)
-        .then(({ count, error }) => {
-          if (error) throw error
-          return count ?? 0
-        })
-    : Promise.resolve(null)
-
-  const [appts, taskRows, birthdayRows, recalls, takings, waitlist, plans, waitlistSelf, online] = await Promise.all([
+  const [appts, taskRows, birthdayRows, recalls, waitlist, plans, waitlistSelf] = await Promise.all([
     settle(t('Visits', 'Visitas'), appointmentsQ),
     settle(t('Tasks', 'Tareas'), tasksQ),
     settle(t('Birthdays', 'Cumpleaños'), birthdaysQ),
     settle(t('Recalls', 'Recordatorios'), recallsQ),
-    settle(t('Takings', 'Cobrado'), takingsQ),
     settle(t('Waitlist', 'Lista de espera'), waitlistQ),
     settle(t('Plans behind schedule', 'Planes con retraso'), plansQ),
     settle(t('Waitlist', 'Lista de espera'), waitlistSelfQ),
-    settle(t('Online payments', 'Pagos online'), onlineQ),
   ])
   if (mine !== run) return
 
   // Whatever failed keeps what it showed before rather than turning into an
   // empty list, which would read as "nothing today".
-  if (appts) appointments.value = appts
+  if (appts) {
+    // One-to-one on appointment_id, so PostgREST may embed an object or a list.
+    const listingOf = (r: Row) => (Array.isArray(r.visit_listings) ? r.visit_listings[0]?.listings : r.visit_listings?.listings) ?? null
+    appointments.value = appts.map((r) => {
+      const { visit_notes: _notes, visit_listings: _listings, ...a } = r
+      return { ...a, listing: listingSummary(listingOf(r), (x) => x, sideLettersFor(t)) }
+    })
+    charted.value = new Set(appts.filter((a) => (a.visit_notes ?? []).length > 0).map((a) => a.id))
+  }
   if (taskRows) tasks.value = taskRows
   if (birthdayRows) birthdays.value = birthdayRows
   recallsDue.value = recalls
   waitlistActive.value = waitlist
   waitlistSelfToday.value = waitlistSelf ?? 0
-  onlineToday.value = online
   plansBehind.value = plans
-  takingsCents.value = takings
   errors.value = nextErrors
   loading.value = false
 
-  // What each visit needs to know about its patient: anything booked after
-  // now, and what they owe. Both read by patient, so after the visits.
+  // What each visit needs about its patient and room: anything booked after
+  // now, the last listing for a visit with none yet, the rooms' names. Read
+  // after the day, so they never hold it up.
   const patientIds = [...new Set(appointments.value.map((a) => a.patient_id))]
+  const roomIds = [...new Set(appointments.value.map((a) => a.room_id).filter((x): x is string => !!x))].filter((id) => !roomNames.value.has(id))
   const nowIso = new Date().toISOString()
-  const [future, owed] = await Promise.all([
+  const [future, rooms] = await Promise.all([
     settle(
       t('Next visits', 'Próximas visitas'),
       fetchByIds(patientIds, (chunk) =>
@@ -285,19 +231,8 @@ async function load({ silent = false } = {}) {
           .gt('starts_at', nowIso) as unknown as PromiseLike<{ data: { id: string; patient_id: string }[] | null; error: unknown }>,
       ),
     ),
-    // The same source as the calendar's "Owes" badge -- what is actually
-    // unpaid (utils/owing.ts), not a balance worked out here.
-    seesMoney.value
-      ? settle(
-          t('Balances', 'Saldos'),
-          fetchByIds(patientIds, (chunk) =>
-            supabase.from('patient_live_balances').select('patient_id, outstanding_cents').in('patient_id', chunk) as unknown as PromiseLike<{
-              data: { patient_id: string | null; outstanding_cents: number | null }[] | null
-              error: unknown
-            }>,
-          ),
-        )
-      : Promise.resolve([]),
+    roomIds.length ? supabase.from('calendar_resources').select('id, name').in('id', roomIds).then(({ data }) => (data as { id: string; name: string }[] | null) ?? []) : Promise.resolve([]),
+    loadLastListings(patientIds, start),
   ])
   if (mine !== run) return
   if (future) {
@@ -309,42 +244,34 @@ async function load({ silent = false } = {}) {
     }
     futureByPatient.value = map
   }
-  if (owed) {
-    const map = new Map<string, number>()
-    for (const b of owed) if (b.patient_id) map.set(b.patient_id, Math.max(0, b.outstanding_cents ?? 0))
-    owedByPatient.value = map
-  }
+  if (rooms.length) roomNames.value = new Map([...roomNames.value, ...rooms.map((r) => [r.id, r.name] as [string, string])])
   errors.value = nextErrors
 }
 
-// Today's takings that are this person's, as Daily transactions counts them:
-// money that came in (not credit spent or a write-off), not against a voided
-// invoice, attributed by the visit it paid for, or -- with no visit behind
-// it -- the patient's own practitioner.
-async function loadTakings(practitionerId: string, startIso: string, endIso: string): Promise<number> {
-  const rows = await fetchAllRows<PaymentRow>((from, to) =>
-    supabase
-      .from('payments')
-      .select(
-        'amount_cents, method, patient_id, invoice_id, invoices!payments_invoice_id_fkey(status, appointment_id, appointments!invoices_appointment_id_fkey(practitioner_id, clinic_id)), patients!payments_patient_id_fkey(default_practitioner_id, clinic_id)',
-      )
-      .gte('paid_at', startIso)
-      .lt('paid_at', endIso)
-      .order('paid_at')
-      .range(from, to) as unknown as PromiseLike<{ data: PaymentRow[] | null; error: unknown }>,
-  )
-  return rows
-    .filter((row) => row.invoices?.status !== 'void' && isReceipt(row.method))
-    .filter((row) => {
-      const invoice = row.invoices
-      // An invoice that names a visit this person cannot see is a colleague's
-      // visit (their own are always visible to them), so it is not theirs --
-      // rather than falling through to the patient, which would count a
-      // colleague's visit to whoever the patient usually sees.
-      const appointment = invoice?.appointment_id ? (invoice.appointments ?? { practitioner_id: null, clinic_id: null }) : null
-      return classifyPaymentForFilter({ practitionerId, appointment, patient: row.patients ?? null }) === 'matches'
-    })
-    .reduce((sum, row) => sum + row.amount_cents, 0)
+// The listing under a visit that has none yet is the patient's last one --
+// what was adjusted last time is what the practitioner checks first (the
+// web's Mi Día reads it the same way).
+const lastListings = ref<Map<string, string>>(new Map())
+async function loadLastListings(patientIds: string[], before: Date) {
+  if (!patientIds.length || !canReadFlags.value) return
+  const { data } = await supabase
+    .from('appointments')
+    .select('patient_id, starts_at, visit_listings!inner(listings)')
+    .in('patient_id', patientIds)
+    .neq('status', 'cancelled')
+    .is('deleted_at', null)
+    .lt('starts_at', before.toISOString())
+    .order('starts_at', { ascending: false })
+    .limit(400)
+  type Hit = { patient_id: string; visit_listings: { listings: Listings } | { listings: Listings }[] | null }
+  const out = new Map<string, string>()
+  for (const r of (data as unknown as Hit[] | null) ?? []) {
+    if (out.has(r.patient_id)) continue
+    const l = (Array.isArray(r.visit_listings) ? r.visit_listings[0]?.listings : r.visit_listings?.listings) ?? null
+    const line = listingSummary(l, (x) => x, sideLettersFor(t))
+    if (line) out.set(r.patient_id, line)
+  }
+  lastListings.value = out
 }
 
 async function toggleTask(task: Task) {
@@ -353,14 +280,13 @@ async function toggleTask(task: Task) {
   const { error } = await supabase.from('staff_tasks').update({ done_at: task.done_at } as never).eq('id', task.id)
   if (error) {
     task.done_at = previous
-    capture(t('Tasks', 'Tareas'), error)
+    errors.value = [...errors.value, `${t('Tasks', 'Tareas')}: ${error.message}`]
   }
 }
 
-// The visit screen's check-in (calendar/[id].vue): only if nobody has checked
-// them in yet, and then the 'appointment.checked_in' automations -- which is
-// also what tells their practitioner (server/utils/staffPush.ts). From here it
-// used to set the time and nothing else, overwriting an earlier arrival.
+// "Ha llegado": the visit screen's old check-in -- only if nobody has checked
+// them in yet, and then the 'appointment.checked_in' automations, which is
+// also what tells their practitioner (server/utils/staffPush.ts).
 const { fire } = useAutomations()
 async function checkIn(a: Appointment) {
   const { data, error } = await supabase
@@ -370,7 +296,7 @@ async function checkIn(a: Appointment) {
     .is('checked_in_at', null)
     .select('id')
   if (error) {
-    capture(t('Check in', 'Registrar llegada'), error)
+    errors.value = [...errors.value, `${t('Check in', 'Registrar llegada')}: ${error.message}`]
     return
   }
   if ((data ?? []).length > 0) fire('appointment.checked_in', { patientId: a.patient_id, appointmentId: a.id })
@@ -380,29 +306,31 @@ async function checkIn(a: Appointment) {
 watch(context, () => load(), { immediate: true })
 
 // Back to the front after a while (the app is suspended, not closed): the day
-// is read again, so a phone left open overnight does not show yesterday.
+// is read again, so a phone left open overnight does not show yesterday; and
+// back on this screen from a visit, it shows what was just done.
 function onVisible() {
   if (document.visibilityState === 'visible' && context.value) load({ silent: true })
 }
 onMounted(() => document.addEventListener('visibilitychange', onVisible))
 onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisible))
+useKeptAlive({ onReturn: () => { if (context.value) void load({ silent: true }) } })
 
 const scroller = ref<HTMLElement | null>(null)
 // A visit's no-show risk on its row (utils/noShowRisk). A first visit says so
-// already ("New patient"), so only a history of missing one is shown.
+// already, so only a history of missing one is shown.
 const { riskFor } = useNoShowRisk()
 const riskByPatient = ref<Map<string, NoShowRisk>>(new Map())
 watch(appointments, async (list) => {
   riskByPatient.value = await riskFor(list.filter((a) => a.status === 'booked' && !a.checked_in_at).map((a) => a.patient_id))
 })
-function riskShown(a: Appointment) {
+function riskOf(a: Appointment) {
   const r = riskByPatient.value.get(a.patient_id)
-  return r && (r.level === 'high' || r.level === 'some') ? r : null
+  return r && (r.level === 'high' || r.level === 'some') && a.status === 'booked' ? r : null
 }
 
-// The "needs confirming" card loads itself; a pull refreshes it with the rest.
+// The "needs confirming" list loads itself; a pull refreshes it with the rest.
 const needsConfirming = ref<{ reload: () => Promise<void> } | null>(null)
-const { pulling, refreshing, pullDistance, onTouchStart, onTouchMove, onTouchEnd } = usePullToRefresh(scroller, async () => {
+const { refreshing, pullDistance, onTouchStart, onTouchMove, onTouchEnd } = usePullToRefresh(scroller, async () => {
   await Promise.all([load({ silent: true }), needsConfirming.value?.reload()])
 })
 
@@ -412,15 +340,134 @@ function messagePatient(patientId: string) {
   navigateTo('/inbox')
 }
 
-// --- Per visit ---
+const { privacy, togglePrivacy, shown } = usePrivacyMode()
 
-function stageOf(a: Appointment) {
-  return appointmentStage(a)
+// The home-screen widget: asked afresh whenever this list changes.
+const homeWidget = useStaffHomeWidget()
+watch(appointments, () => {
+  if (context.value) homeWidget.refresh({ force: true })
+})
+
+// --- The day, sorted into its places (utils/myDayBoard) ----------------------
+const now = ref(new Date())
+let tick: ReturnType<typeof setInterval> | null = null
+onMounted(() => (tick = setInterval(() => (now.value = new Date()), 60_000)))
+onBeforeUnmount(() => { if (tick) clearInterval(tick) })
+const board = computed(() => myDayBoard(appointments.value, { marksArrival: marksArrival.value, charted: charted.value, now: now.value }))
+const nowVisit = computed(() => board.value.now)
+const dense = computed(() => myDayIsDense(appointments.value))
+const restRows = computed(() => board.value.rest)
+
+function patientName(a: { patients: { first_name: string; last_name: string | null } | null }) {
+  return a.patients ? `${a.patients.first_name} ${a.patients.last_name ?? ''}`.trim() : t('Patient', 'Paciente')
 }
-function isNewPatientVisit(a: Appointment) {
-  const stage = a.appointment_types?.stage
-  return stage === 'first_visit' || stage === 'first_visit_offer'
+function clinicTime(iso: string | Date) {
+  return clinicTimeLabel(new Date(iso), timeZone.value)
 }
+const todayLabel = computed(() => new Intl.DateTimeFormat(locale.value, { timeZone: timeZone.value, weekday: 'long', day: 'numeric' }).format(now.value))
+const roomOf = (a: Appointment) => (a.room_id ? (roomNames.value.get(a.room_id) ?? null) : null)
+// This visit's own listing, else the patient's last one.
+const listingOf = (a: Appointment) => (canReadFlags.value ? a.listing || lastListings.value.get(a.patient_id) || '' : '')
+function formsOf(a: Appointment) {
+  return pendingFormsFlag(appointmentStage(a), a.starts_at, a.patients?.pending_forms)
+}
+const typeOf = (a: Appointment) => a.appointment_types?.name ?? t('No type', 'Sin tipo')
+// "Primera visita · T7 D · L5 I/D" under the name.
+const subOf = (a: Appointment) => [typeOf(a), listingOf(a)].filter(Boolean).join(' · ')
+const noteOf = (a: Appointment) => (privacy.value ? '' : myDayNoteLine(a, t))
+// In at the check-in, or -- marked under the retired steps -- at the first of them.
+const arrivedAt = (a: Appointment) => a.checked_in_at ?? a.flow_with_practitioner_at ?? a.flow_checkout_at ?? null
+const canCheckIn = (a: Appointment) => marksArrival.value && canAct.value && a.status === 'booked' && !arrivedAt(a)
+
+// --- Ahora -------------------------------------------------------------------------
+const nowKicker = computed(() => {
+  const v = nowVisit.value
+  if (v && marksArrival.value && v.checked_in_at) return t(`Now · waiting since ${clinicTime(v.checked_in_at)}`, `Ahora · esperando desde las ${clinicTime(v.checked_in_at)}`)
+  return t('Next', 'Siguiente')
+})
+const nowMeta = computed(() => {
+  const v = nowVisit.value
+  if (!v) return ''
+  const age = patientAge(v.patients?.date_of_birth)
+  return [clinicTime(v.starts_at), typeOf(v), roomOf(v), age !== null ? t(`${age} years`, `${age} años`) : ''].filter(Boolean).join(' · ')
+})
+const nowFlag = computed(() => {
+  const flags = nowVisit.value?.patients?.red_flags?.trim()
+  if (!flags) return ''
+  return canReadFlags.value ? flags : t('Red flags on the record', 'Señales rojas en la ficha')
+})
+// Where they are in their latest plan (myDayPlanLine, as the web's card).
+const nowPlan = ref<{ total_visits: number | null; started_at: string } | null>(null)
+const nowPlanVisits = ref<{ starts_at: string; status: string }[]>([])
+let planToken = 0
+watch(
+  () => nowVisit.value?.patient_id,
+  async (patientId) => {
+    const my = ++planToken
+    nowPlan.value = null
+    nowPlanVisits.value = []
+    if (!patientId) return
+    const [{ data: plans }, { data: appts }] = await Promise.all([
+      supabase.from('care_plans').select('total_visits, started_at').eq('patient_id', patientId).order('created_at', { ascending: false }).limit(1),
+      supabase.from('appointments').select('starts_at, status').eq('patient_id', patientId).is('deleted_at', null).order('starts_at'),
+    ])
+    if (my !== planToken) return
+    nowPlan.value = (plans as { total_visits: number | null; started_at: string }[] | null)?.[0] ?? null
+    nowPlanVisits.value = (appts as { starts_at: string; status: string }[] | null) ?? []
+  },
+  { immediate: true },
+)
+const nowPlanLine = computed(() => (nowVisit.value ? myDayPlanLine(nowPlan.value, nowPlanVisits.value, nowVisit.value.starts_at, t) : ''))
+// Who else is in the room, by arrival order, when more than one is waiting.
+const roomQueue = computed(() => (marksArrival.value && board.value.waiting.length >= 2 ? board.value.waiting.filter((w) => w.id !== nowVisit.value?.id) : []))
+
+// --- Antes, the now-line and the hours ------------------------------------------------
+const showBefore = ref(false)
+const beforeLine = computed(() => {
+  const b = board.value
+  const parts = [b.done === 1 ? t('1 done', '1 hecha') : t(`${b.done} done`, `${b.done} hechas`)]
+  if (b.noShow) parts.push(b.noShow === 1 ? t('1 did not come', '1 no vino') : t(`${b.noShow} did not come`, `${b.noShow} no vinieron`))
+  return `${t('Before', 'Antes')}: ${parts.join(' · ')}`
+})
+// Before the first row that starts after now; after the last if none does.
+const nowLineBefore = computed(() => restRows.value.find((r) => Date.parse(r.starts_at) > now.value.getTime())?.id ?? 'end')
+// A day with more than four visits an hour folds by hour: the current hour
+// open, the later ones one line each ("11:00 – 12:00 · 9 citas · <nombres>…").
+const hourGroups = computed(() => myDayHourGroups(restRows.value))
+const openHours = ref<Set<number>>(new Set())
+watch(
+  () => myDayOpenHour(hourGroups.value, now.value),
+  (h) => {
+    if (h !== null && !openHours.value.has(h)) openHours.value = new Set([...openHours.value, h])
+  },
+  { immediate: true },
+)
+function toggleHour(h: number) {
+  const next = new Set(openHours.value)
+  if (next.has(h)) next.delete(h)
+  else next.add(h)
+  openHours.value = next
+}
+const hh = (h: number) => `${String(h).padStart(2, '0')}:00`
+const groupSummary = (rows: Appointment[]) => {
+  const names = rows.slice(0, 3).map((r) => shown(r.patients?.first_name ?? '')).filter(Boolean).join(', ')
+  return `${t(`${rows.length} visits`, `${rows.length} citas`)}${names ? ` · ${names}${rows.length > 3 ? '…' : ''}` : ''}`
+}
+
+// --- The visit's window ----------------------------------------------------------------
+// "Detalles de la cita" and "No ha venido" open the same window the agenda
+// does (VisitCheckoutSheet): "No vino" is its footer's, asked there.
+const windowFor = ref<Appointment | null>(null)
+function openWindow(a: Appointment) {
+  windowFor.value = a
+}
+function onWindowDone(message: string) {
+  windowFor.value = null
+  if (message) showToast(message, 'success', 6000)
+  void load({ silent: true })
+}
+
+// --- Below the day ---------------------------------------------------------------------
 function hasFutureAppointment(a: Appointment) {
   if (!futureByPatient.value) return true // not known yet, so not flagged
   const ids = futureByPatient.value.get(a.patient_id)
@@ -428,339 +475,198 @@ function hasFutureAppointment(a: Appointment) {
   return ids.size > 1 || !ids.has(a.id)
 }
 // The web calendar's "Sin próxima" rule: in the building or done today, and
-// nothing booked after now.
-function needsNext(a: Appointment) {
-  return needsNextBookingFlag(stageOf(a), a.starts_at, hasFutureAppointment(a))
-}
-// In at the check-in, or -- marked under the retired "En consulta" / "Pasa a
-// cobro" steps -- at the first of those it has.
-function arrivedAtOf(a: Appointment) {
-  const at = a.checked_in_at ?? a.flow_with_practitioner_at ?? a.flow_checkout_at
-  return at ? clinicTime(at) : null
-}
-function owes(a: Appointment) {
-  return seesMoney.value ? (owedByPatient.value.get(a.patient_id) ?? 0) : 0
-}
-function canCheckIn(a: Appointment) {
-  const stage = stageOf(a)
-  return !hasArrived(stage) && stage !== 'completed' && stage !== 'noshow' && !restricted('calendar_read_only')
-}
-
-type RowState = 'done' | 'in' | 'noshow' | 'upcoming'
-// The day bar on the plane: every visit today in order, one segment each.
-const daySegments = computed(() =>
-  [...appointments.value]
-    .sort((a, b) => a.starts_at.localeCompare(b.starts_at))
-    .map((a) => ({ id: a.id, state: rowState(a), minutes: 1 })),
-)
-
-function rowState(a: Appointment): RowState {
-  const stage = stageOf(a)
-  if (stage === 'completed') return 'done'
-  if (stage === 'noshow') return 'noshow'
-  if (hasArrived(stage)) return 'in'
-  return 'upcoming'
-}
-const BORDER: Record<RowState, string> = {
-  done: 'border-l-success-accent',
-  in: 'border-l-brand',
-  noshow: 'border-l-danger-text',
-  upcoming: 'border-l-line-control',
-}
-
-const { privacy, togglePrivacy, shown } = usePrivacyMode()
-
-// The home-screen widget: asked afresh whenever this list changes (a load,
-// a check-in). What it shows is the
-// database's call (useStaffHomeWidget): this person's day for a
-// practitioner, the clinic's for the front desk and an owner's figures.
-const homeWidget = useStaffHomeWidget()
-watch(appointments, () => {
-  if (context.value) homeWidget.refresh({ force: true })
-})
-// The web's dashboard_scope: owners, and roles set to 'all' or 'own'.
-const seesNumbers = computed(() => !!context.value && (context.value.isOwner || ['all', 'own'].includes(String(context.value.permissions.dashboard_scope))))
-function patientName(a: { patients: { first_name: string; last_name: string | null } | null }) {
-  return a.patients ? `${a.patients.first_name} ${a.patients.last_name ?? ''}`.trim() : t('Patient', 'Paciente')
-}
-function clinicTime(iso: string) {
-  return new Intl.DateTimeFormat('en-GB', { timeZone: timeZone.value, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso))
-}
-const dateLabel = computed(() => new Intl.DateTimeFormat(locale.value, { timeZone: timeZone.value, weekday: 'short', day: 'numeric', month: 'short' }).format(new Date()))
-
-// --- Figures ---
-
-const visitsTotal = computed(() => appointments.value.length)
-const visitsDone = computed(() => appointments.value.filter((a) => a.status === 'completed').length)
-// Statistics counts a new patient once, by a COMPLETED first visit. Today's
-// booked ones are the "of" -- who is still to come in.
-const newBooked = computed(() => new Set(appointments.value.filter(isNewPatientVisit).map((a) => a.patient_id)).size)
-const newDone = computed(() => new Set(appointments.value.filter((a) => isNewPatientVisit(a) && a.status === 'completed').map((a) => a.patient_id)).size)
-
-function shortEur(cents: number) {
-  // Whole euros without the ",00" so a four-figure day fits the tile; any
-  // cents are shown exactly.
-  if (cents % 100 === 0) return new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(cents / 100)
-  return formatEur(cents)
-}
-
-// One row per patient, their latest visit today.
+// nothing booked after now. One row per patient, their latest visit today.
 const seenNoNext = computed(() => {
   const byPatient = new Map<string, Appointment>()
-  for (const a of appointments.value) if (needsNext(a)) byPatient.set(a.patient_id, a)
+  for (const a of appointments.value) if (needsNextBookingFlag(appointmentStage(a), a.starts_at, hasFutureAppointment(a))) byPatient.set(a.patient_id, a)
   return [...byPatient.values()]
 })
-
+const showNoNext = ref(false)
+const showTasks = ref(true)
 const openTasks = computed(() => tasks.value.filter((x) => !x.done_at).length)
-const birthdayNames = computed(() => birthdays.value.map((p) => shown(`${p.first_name} ${p.last_name ?? ''}`.trim())).join(' · '))
+const birthdayNames = computed(() => birthdays.value.map((p) => shown(`${p.first_name} ${p.last_name ?? ''}`.trim())).join(', '))
 
-// The iPad's "In clinic now" card (second column only): the first of today's
-// visits that is checked in and not finished, with that patient's latest note
-// from an earlier visit -- for a role that may read notes; RLS applies the
-// notes scope as everywhere else.
-const inClinicNow = computed(() => (loading.value ? null : appointments.value.find((a) => rowState(a) === 'in') ?? null))
-// The top card: who is in now, or else who is next -- what someone opening
-// the app between two patients needs first.
-const nextUp = computed(() => (loading.value || inClinicNow.value ? null : appointments.value.find((a) => rowState(a) === 'upcoming') ?? null))
-// The day's list keeps what is still to come in view; the visits already
-// done fold away behind one line.
-const showDone = ref(false)
-const doneVisits = computed(() => appointments.value.filter((a) => rowState(a) === 'done'))
-const shownVisits = computed(() => appointments.value.filter((a) => showDone.value || rowState(a) !== 'done'))
-const lastNote = ref<{ day: string; text: string } | null>(null)
-watch(
-  () => inClinicNow.value?.id,
-  async (id) => {
-    lastNote.value = null
-    const a = inClinicNow.value
-    if (!id || !a || !can('visit_notes_access')) return
-    const { data } = await supabase
-      .from('visit_notes')
-      .select('body, created_at, appointment_id, appointments!inner(starts_at, patient_id)')
-      .eq('appointments.patient_id', a.patient_id)
-      .neq('appointment_id', a.id)
-      // One note is shown; the newest few are plenty to pick it from, where
-      // the patient's whole history used to be downloaded for it.
-      .order('created_at', { ascending: false })
-      .limit(10)
-    const rows = ((data as unknown as { body: string; created_at: string; appointments: { starts_at: string } | null }[]) ?? [])
-      .slice()
-      .sort((x, y) => (y.appointments?.starts_at ?? y.created_at).localeCompare(x.appointments?.starts_at ?? x.created_at))
-    const n = rows[0]
-    if (!n || inClinicNow.value?.id !== id) return
-    const at = new Date(n.appointments?.starts_at ?? n.created_at)
-    lastNote.value = {
-      day: at.toLocaleDateString(locale.value, { day: 'numeric', month: 'short', timeZone: timeZone.value }).replace(/\./g, ''),
-      text: visitNotePreview(n.body, 140),
-    }
-  },
-  { immediate: true },
-)
-function initialsOf(a: Appointment) {
-  return [a.patients?.first_name, a.patients?.last_name].filter(Boolean).map((w) => (w as string)[0]?.toUpperCase()).join('') || '·'
-}
+const iconBtn = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] text-ink-700 active:bg-surface-subtle'
+const quietRow = 'flex min-h-12 w-full items-center gap-3 border-b border-line-row text-left text-[15px] text-ink-900'
 </script>
 
 <template>
-  <div class="flex h-full min-h-0 flex-col bg-surface-page">
-    <!-- One back plane from the top of the screen to the lip: the header, the
-         refresh spinner and the day's figures share one grid, and scroll away
-         with the day. The scroller's own background is the plane's colour at
-         the top, so pulling past the top shows the plane, never a dark band.
-         That background is pinned to the viewport, not to the content, so
-         everything below the plane paints the sheet itself (and fills to the
-         bottom); otherwise the top half of the screen shows the plane's
-         colour behind whatever card scrolls up into it. -->
-    <div
-      ref="scroller"
-      class="flex min-h-0 flex-1 flex-col overflow-y-auto"
-      style="background: linear-gradient(rgb(var(--plane)) 50%, rgb(var(--color-surface-page)) 50%)"
-      @touchstart="onTouchStart"
-      @touchmove="onTouchMove"
-      @touchend="onTouchEnd"
-    >
-      <div class="qf-plane qf-lip shrink-0 px-3.5 lg:px-5">
-        <AppPageHeader :title="t('My Day', 'Mi día')" :sub="dateLabel" lip="none" class="-mx-3.5 lg:-mx-5">
-          <button type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full" :class="privacy ? 'bg-brand text-brand-on' : 'bg-surface text-ink-900'" role="switch" :aria-checked="privacy" :aria-label="t('Privacy mode: names as initials', 'Modo privacidad: nombres como iniciales')" data-cy="myday-privacy" @click="togglePrivacy">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path v-if="!privacy" d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle v-if="!privacy" cx="12" cy="12" r="3" /><path v-if="privacy" d="M3 3l18 18M10.6 5.1A10.4 10.4 0 0112 5c6.5 0 10 7 10 7a17.6 17.6 0 01-3.1 4M6.6 6.6C3.9 8.3 2 12 2 12s3.5 7 10 7a9.7 9.7 0 005.4-1.6M9.9 9.9a3 3 0 004.2 4.2" /></svg>
-          </button>
-          <!-- Profile, which is no longer a tab of its own on a phone -->
-          <NuxtLink v-if="context" to="/profile" class="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-surface text-[13px] font-semibold text-ink-900 md:hidden" :aria-label="t('Profile', 'Perfil')" data-cy="myday-profile">
-            <img v-if="profilePhotoUrl" :src="profilePhotoUrl" alt="" class="h-full w-full object-cover" />
-            <template v-else>{{ profileInitials }}</template>
-          </NuxtLink>
-        </AppPageHeader>
-        <!-- The refresh spinner slides out of the plane itself. While the finger is
-             down its height follows it exactly; only the release animates. -->
-        <div
-          class="flex items-center justify-center overflow-hidden"
-          :class="pullDistance > 0 && !refreshing ? '' : 'transition-[height] duration-300 ease-out'"
-          :style="{ height: refreshing ? '56px' : `${pullDistance}px` }"
-          :aria-hidden="!refreshing"
-        >
-          <IosActivityIndicator :progress="pullDistance / 64" :spinning="refreshing" />
-        </div>
-        <div class="h-1" />
-        <div class="grid gap-3" :class="seesMoney ? 'grid-cols-3' : 'grid-cols-2'" data-test="myday-figures">
-          <div class="min-w-0">
-            <p class="text-[13px] font-semibold text-ink-muted">{{ t('Visits', 'Visitas') }}</p>
-            <UiSkeleton v-if="contextLoading || loading" class="mt-1.5 h-[26px] w-14 rounded-ctlSm opacity-30" />
-            <p v-else class="qf-figure mt-0.5 text-[26px] text-ink-900" data-test="myday-visits">
-              {{ visitsDone }} <span class="text-[14px] font-normal tracking-normal text-ink-muted">{{ t(`of ${visitsTotal}`, `de ${visitsTotal}`) }}</span>
-            </p>
-          </div>
-          <div class="min-w-0">
-            <p class="text-[13px] font-semibold text-ink-muted">{{ t('New', 'Nuevos') }}</p>
-            <UiSkeleton v-if="contextLoading || loading" class="mt-1.5 h-[26px] w-10 rounded-ctlSm opacity-30" />
-            <p v-else class="qf-figure mt-0.5 text-[26px] text-ink-900" data-test="myday-new">
-              {{ newDone }} <span v-if="newBooked > newDone" class="text-[14px] font-normal tracking-normal text-ink-muted">{{ t(`of ${newBooked}`, `de ${newBooked}`) }}</span>
-            </p>
-          </div>
-          <div v-if="seesMoney" class="min-w-0">
-            <p class="text-[13px] font-semibold text-ink-muted">{{ t('Taken', 'Cobrado') }}</p>
-            <UiSkeleton v-if="contextLoading || loading" class="mt-1.5 h-[26px] w-14 rounded-ctlSm opacity-30" />
-            <p v-else class="qf-figure mt-0.5 truncate text-[26px] text-ink-900" data-test="myday-taken">{{ takingsCents === null ? '—' : shortEur(takingsCents) }}</p>
-          </div>
-        </div>
+  <div class="flex h-full min-h-0 flex-col bg-surface">
+    <header class="flex shrink-0 items-center gap-1 border-b border-line pb-1 pl-5 pr-2 pt-1" data-cy="myday-header">
+      <h1 class="min-w-0 flex-1 truncate py-2.5 text-[22px] font-semibold tracking-[-0.02em] text-ink-900">{{ t('My Day', 'Mi día') }}</h1>
+      <button
+        type="button"
+        :class="[iconBtn, privacy ? 'bg-surface-subtle text-ink-900' : '']"
+        role="switch"
+        :aria-checked="privacy"
+        :title="t('Privacy mode: names as initials', 'Modo privacidad: nombres como iniciales')"
+        :aria-label="t('Privacy mode: names as initials', 'Modo privacidad: nombres como iniciales')"
+        data-cy="myday-privacy"
+        @click="togglePrivacy"
+      >
+        <svg class="h-5 w-5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <template v-if="!privacy"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z" /><circle cx="8" cy="8" r="2" /></template>
+          <template v-else><path d="M2 2l12 12M6.6 3.7A6.6 6.6 0 0 1 8 3.5c4 0 6.5 4.5 6.5 4.5a11 11 0 0 1-1.9 2.4M4.2 4.9C2.5 6.1 1.5 8 1.5 8S4 12.5 8 12.5a6 6 0 0 0 3.2-.9M6.6 6.6a2 2 0 0 0 2.8 2.8" /></template>
+        </svg>
+      </button>
+      <!-- Profile, which is no longer a tab of its own on a phone -->
+      <NuxtLink v-if="context" to="/profile" :class="[iconBtn, 'md:hidden']" :title="t('Profile', 'Perfil')" :aria-label="t('Profile', 'Perfil')" data-cy="myday-profile">
+        <span class="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-surface-subtle text-[12px] font-medium text-ink-700">
+          <img v-if="profilePhotoUrl" :src="profilePhotoUrl" alt="" class="h-full w-full object-cover" />
+          <template v-else>{{ profileInitials }}</template>
+        </span>
+      </NuxtLink>
+    </header>
 
-        <!-- The day as a bar: one segment per visit in order, done ones
-             solid, whoever is in the room in teal, the rest to come. -->
-        <div v-if="!loading && daySegments.length > 0" class="mt-4 flex h-3 gap-1" role="img" :aria-label="t(`${visitsDone} of ${visitsTotal} visits done`, `${visitsDone} de ${visitsTotal} visitas hechas`)" data-test="myday-daybar">
-          <span
-            v-for="s in daySegments"
-            :key="s.id"
-            class="min-w-[4px] rounded-full"
-            :class="s.state === 'done' ? 'bg-ink-900' : s.state === 'in' ? 'bg-[rgb(var(--plane-live))]' : s.state === 'noshow' ? 'bg-danger-text' : 'bg-surface-subtle'"
-            :style="{ flexGrow: s.minutes }"
-          />
-        </div>
-
-        <!-- Now: who is in the room with their last note, or who is next -->
-        <section v-if="inClinicNow" class="mt-4 rounded-card bg-surface px-4 py-3.5" data-test="myday-in-clinic">
-          <p class="flex items-center gap-1.5 text-[13px] font-normal text-[rgb(var(--plane-live))]"><span class="h-2 w-2 rounded-full bg-[rgb(var(--plane-live))]" aria-hidden="true" />{{ t('In clinic now', 'Ahora en consulta') }}</p>
-          <p class="mt-1 truncate text-[20px] font-semibold tracking-[-0.02em] text-ink-900">{{ shown(patientName(inClinicNow)) }}</p>
-          <p class="truncate text-[14px] text-ink-muted">{{ inClinicNow.appointment_types?.name ?? t('Appointment', 'Cita') }} · {{ clinicTime(inClinicNow.starts_at) }}</p>
-          <p v-if="lastNote" class="mt-2.5 text-[14px] leading-[1.45] text-ink-600">{{ t('Last note', 'Última nota') }} ({{ lastNote.day }}): {{ lastNote.text }}</p>
-          <div class="mt-3 grid grid-cols-2 gap-2">
-            <NuxtLink :to="`/calendar/${inClinicNow.id}`" class="flex h-11 items-center justify-center rounded-ctl bg-brand text-[14px] font-normal text-brand-on">{{ t('Open visit', 'Abrir visita') }}</NuxtLink>
-            <NuxtLink :to="`/patients/${inClinicNow.patient_id}`" class="flex h-11 items-center justify-center rounded-ctl bg-surface-subtle text-[14px] font-normal text-ink-900">{{ t('Record', 'Ficha') }}</NuxtLink>
-          </div>
-        </section>
-        <section v-else-if="nextUp" class="mt-4 rounded-card bg-surface px-4 py-3.5" data-test="myday-next">
-          <p class="text-[13px] font-semibold text-ink-muted">{{ t('Next', 'Siguiente') }} · {{ clinicTime(nextUp.starts_at) }}</p>
-          <p class="mt-1 truncate text-[20px] font-semibold tracking-[-0.02em] text-ink-900">{{ shown(patientName(nextUp)) }}</p>
-          <p class="truncate text-[14px] text-ink-muted">{{ nextUp.appointment_types?.name ?? t('Appointment', 'Cita') }}</p>
-          <div class="mt-3 grid gap-2" :class="canCheckIn(nextUp) ? 'grid-cols-2' : 'grid-cols-1'">
-            <button v-if="canCheckIn(nextUp)" type="button" class="h-11 rounded-ctl bg-brand text-[14px] font-normal text-brand-on" data-test="myday-next-checkin" @click="checkIn(nextUp)">{{ t('Check in', 'Registrar llegada') }}</button>
-            <NuxtLink :to="`/patients/${nextUp.patient_id}`" class="flex h-11 items-center justify-center rounded-ctl bg-surface-subtle text-[14px] font-normal text-ink-900">{{ t('Record', 'Ficha') }}</NuxtLink>
-          </div>
-        </section>
-        <div class="h-4" />
+    <div ref="scroller" class="min-h-0 flex-1 overflow-y-auto" @touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd">
+      <!-- The refresh spinner: while the finger is down its height follows it exactly. -->
+      <div
+        class="flex items-center justify-center overflow-hidden"
+        :class="pullDistance > 0 && !refreshing ? '' : 'transition-[height] duration-300 ease-out'"
+        :style="{ height: refreshing ? '56px' : `${pullDistance}px` }"
+        :aria-hidden="!refreshing"
+      >
+        <IosActivityIndicator :progress="pullDistance / 64" :spinning="refreshing" />
       </div>
 
-      <!-- One column on a phone, in this order: the clock, who is in now (or
-           next), the figures, the rest of today, what is pending, shortcuts.
-           On an iPad (lg) the visits on the left and the rest on the right;
-           the two wrappers are display:contents below lg, so their children
-           fall back into this single column, kept in order by order-*. -->
-        <div class="flex shrink-0 grow flex-col gap-2.5 bg-surface-page px-3.5 py-3 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:content-start lg:items-start lg:gap-5 lg:px-5 lg:py-4">
-        <!-- Registro de jornada: the clock, first thing (components/timeclock/ClockCard.vue). -->
-        <TimeclockClockCard v-if="context" class="order-first lg:col-span-2" :account-id="context.accountId" :team-member-id="context.teamMemberId" :time-zone="timeZone" month-to="/jornada" />
-        <PractitionerLowStock v-if="context?.isOwner" class="order-first lg:col-span-2" />
-        <div v-if="errors.length > 0" class="rounded-card border border-danger-border bg-danger-bg px-3.5 py-2.5 lg:col-span-2" data-test="myday-error">
-          <p class="text-[13px] font-semibold text-danger-text">{{ t('Some of today could not load', 'No se ha podido cargar parte del día') }}</p>
-          <p v-for="e in errors" :key="e" class="mt-0.5 text-[12px] text-danger-text">{{ e }}</p>
-          <button type="button" class="mt-2 rounded-ctl border border-danger-border bg-surface px-3 py-1.5 text-[12.5px] font-normal text-danger-text" @click="load()">
-            {{ t('Try again', 'Reintentar') }}
-          </button>
+      <div class="mx-auto flex w-full max-w-[640px] flex-col gap-4 px-5 pb-8 pt-4">
+        <!-- Hoy · lunes 7 · 3 de 9 hechas -->
+        <div class="flex items-baseline gap-2">
+          <p class="text-[15px] font-medium text-ink-900 first-letter:uppercase">{{ t('Today', 'Hoy') }} · {{ todayLabel }}</p>
+          <p v-if="!loading && board.total" class="ml-auto text-[13px] text-ink-muted" data-test="myday-visits">
+            <span class="font-semibold tabular-nums text-ink-900">{{ board.done }}</span> {{ t(`of ${board.total} done`, `de ${board.total} hechas`) }}
+          </p>
+        </div>
+        <!-- Registro de jornada, quiet (components/timeclock/ClockCard.vue, as in the web's header) -->
+        <TimeclockClockCard v-if="context" inline class="-mx-2 -mt-3" :account-id="context.accountId" :team-member-id="context.teamMemberId" :time-zone="timeZone" month-to="/jornada" />
+
+        <div v-if="errors.length > 0" class="rounded-[12px] bg-surface-subtle px-3.5 py-3" role="alert" data-test="myday-error">
+          <p class="text-[13.5px] font-medium text-ink-900">{{ t('Some of today could not load', 'No se ha podido cargar parte del día') }}</p>
+          <p v-for="e in errors" :key="e" class="mt-0.5 text-[12.5px] text-ink-700">{{ e }}</p>
+          <button type="button" class="mt-1 min-h-11 text-[13.5px] text-ink-900 underline decoration-line-control underline-offset-[3px]" @click="load()">{{ t('Try again', 'Reintentar') }}</button>
         </div>
 
-        <div class="contents lg:flex lg:flex-col lg:gap-2.5">
-        <!-- Today's visits: what is still to come, the done ones folded away -->
-        <section class="order-3 rounded-card border border-line bg-surface shadow-card lg:order-none" data-test="myday-visits-list">
-          <div class="flex min-h-11 items-center justify-between gap-2 px-3.5">
-            <h2 class="text-[11px] font-semibold uppercase tracking-[.05em] text-ink-muted">{{ t('Today', 'Hoy') }}</h2>
-            <button v-if="!loading && doneVisits.length > 0" type="button" class="-my-1 flex h-9 items-center text-[12.5px] font-normal text-brand-text" :aria-expanded="showDone" data-test="myday-done-toggle" @click="showDone = !showDone">
-              {{ showDone ? t('Hide the done ones', 'Ocultar las hechas') : t(`Show the ${doneVisits.length} done`, `Ver las ${doneVisits.length} hechas`) }}
-            </button>
+        <template v-if="contextLoading || loading">
+          <UiSkeleton class="h-[220px] w-full rounded-[16px]" />
+          <div v-for="n in 4" :key="n" class="flex items-center gap-3.5 py-2">
+            <UiSkeleton class="h-4 w-10 rounded-ctlSm" />
+            <div class="flex-1 space-y-1.5"><UiSkeleton class="h-4 w-40 rounded-ctlSm" /><UiSkeleton class="h-3 w-24 rounded-ctlSm" /></div>
           </div>
-          <template v-if="contextLoading || loading">
-            <div v-for="n in 4" :key="n" class="flex items-center gap-3 border-t border-line-row px-3.5 py-3">
-              <UiSkeleton class="h-4 w-10 rounded-ctlSm" />
-              <div class="flex-1 space-y-1.5">
-                <UiSkeleton class="h-4 w-36 rounded-ctlSm" />
-                <UiSkeleton class="h-3 w-20 rounded-ctlSm" />
-              </div>
-            </div>
-          </template>
-          <p v-else-if="appointments.length === 0" class="border-t border-line-row px-3.5 py-4 text-center text-[13px] text-ink-muted">
-            {{ t('No visits today.', 'Hoy no tienes visitas.') }}
-          </p>
-          <p v-else-if="shownVisits.length === 0" class="border-t border-line-row px-3.5 py-4 text-center text-[13px] text-ink-muted" data-test="myday-all-done">
-            {{ t('All of today’s visits are done.', 'Todas las visitas de hoy están hechas.') }}
-          </p>
-          <div
-            v-for="a in loading ? [] : shownVisits"
-            :key="a.id"
-            class="relative flex items-center gap-3 border-t border-line-row px-3.5 py-2.5"
-            data-test="myday-visit"
-          >
-            <NuxtLink :to="`/calendar/${a.id}`" class="absolute inset-0" :aria-label="`${clinicTime(a.starts_at)} ${patientName(a)}`" />
-            <p class="w-[42px] shrink-0 tabular-nums text-[13.5px] font-normal" :class="rowState(a) === 'done' ? 'text-ink-faint' : 'text-ink-900'">{{ clinicTime(a.starts_at) }}</p>
-            <div class="min-w-0 flex-1">
-              <p class="truncate text-[14.5px] font-normal" :class="rowState(a) === 'done' ? 'text-ink-faint' : 'text-ink-900'">{{ shown(patientName(a)) }}</p>
-              <p class="truncate text-[12.5px] text-ink-muted2">
-                {{ a.appointment_types?.name ?? t('Appointment', 'Cita') }}
-                <span v-if="isNewPatientVisit(a)" class="font-normal text-brand-text" data-test="myday-flag-new"> · {{ t('New patient', 'Paciente nuevo') }}</span>
-                <span v-if="owes(a) > 0" class="font-normal text-danger-text" data-test="myday-flag-owes"> · {{ t(`Owes ${formatEur(owes(a))}`, `Debe ${formatEur(owes(a))}`) }}</span>
-                <span v-if="needsNext(a)" class="font-normal text-warning-text" data-test="myday-flag-no-next"> · {{ t('No next visit', 'Sin próxima') }}</span>
+        </template>
+        <p v-else-if="appointments.length === 0" class="py-6 text-center text-[14px] text-ink-muted" data-test="myday-empty">{{ t('No visits today.', 'Hoy no tienes visitas.') }}</p>
+
+        <template v-else>
+          <!-- Ahora -->
+          <section v-if="nowVisit" class="flex flex-col gap-3 rounded-[16px] bg-surface-subtle p-[18px]" :aria-label="t('Now', 'Ahora')" data-test="myday-now">
+            <p class="text-[11px] font-medium uppercase tracking-[.08em] text-ink-muted" data-test="myday-now-kicker">{{ nowKicker }}</p>
+            <h2 class="break-words text-[24px] font-medium leading-tight tracking-[-0.02em] text-ink-900" data-test="myday-now-name">{{ shown(patientName(nowVisit)) }}</h2>
+            <p class="-mt-1.5 text-[14px] tabular-nums text-ink-700">{{ nowMeta }}</p>
+            <div v-if="nowFlag || nowPlanLine || formsOf(nowVisit) > 0" class="flex flex-col gap-2" :class="privacy ? 'blur-sm select-none' : ''">
+              <p v-if="nowFlag" class="flex items-start gap-2.5 text-[14px] leading-[1.45] text-ink-900" data-test="myday-now-flag">
+                <svg class="mt-0.5 h-4 w-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14V2.5M4 3h7.5l-1.5 2.75L11.5 8.5H4" /></svg>
+                <span class="min-w-0 break-words">{{ nowFlag }}</span>
+              </p>
+              <p v-if="nowPlanLine" class="flex items-start gap-2.5 text-[14px] leading-[1.45] text-ink-900" data-test="myday-now-plan">
+                <svg class="mt-0.5 h-4 w-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.5-3.55M13 2.5V5h-2.5" /></svg>
+                <span class="min-w-0 tabular-nums">{{ nowPlanLine }}</span>
+              </p>
+              <p v-if="formsOf(nowVisit) > 0" class="flex items-start gap-2.5 text-[14px] leading-[1.45] text-ink-900" data-test="myday-now-forms">
+                <svg class="mt-0.5 h-4 w-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3" width="9" height="11" rx="1.5" /><path d="M6 3V2h4v1M6 7h4M6 10h2.5" /></svg>
+                <span class="min-w-0">{{ pendingFormsLabel(formsOf(nowVisit), t) }}</span>
               </p>
             </div>
-            <div class="flex shrink-0 flex-col items-end gap-1">
-              <AppStagePill :stage="stageOf(a)" :arrived-at="arrivedAtOf(a)" />
-              <PractitionerNoShowRiskPill v-if="riskShown(a) && rowState(a) !== 'done' && rowState(a) !== 'noshow'" :risk="riskShown(a)" />
-              <button
-                v-if="canCheckIn(a)"
-                type="button"
-                class="tap-target relative z-10 rounded-ctl border border-line-control bg-surface px-2.5 py-1 text-[12px] font-normal text-brand-text active:bg-surface-subtle"
-                data-test="myday-checkin"
-                @click="checkIn(a)"
-              >
-                {{ t('Check in', 'Registrar llegada') }}
+            <p v-if="roomQueue.length" class="text-[13px] text-ink-700" data-test="myday-room-queue">
+              {{ t(`Also in the room · ${roomQueue.length}`, `También en sala · ${roomQueue.length}`) }}: {{ roomQueue.map((w) => shown(patientName(w))).join(', ') }}
+            </p>
+            <NuxtLink :to="`/calendar/${nowVisit.id}`" class="mt-1 flex h-[50px] items-center justify-center rounded-[12px] bg-brand text-[16px] font-medium text-brand-on" data-test="myday-start">{{ t('Start visit', 'Empezar visita') }}</NuxtLink>
+            <div class="-mb-1 flex items-center">
+              <button type="button" class="-ml-2 flex h-11 items-center rounded-[12px] px-2 text-[15px] text-ink-700 active:bg-surface" data-test="myday-details" @click="openWindow(nowVisit)">{{ t('Appointment details', 'Detalles de la cita') }}</button>
+              <button v-if="canAct && !arrivedAt(nowVisit)" type="button" class="-mr-2 ml-auto flex h-11 items-center rounded-[12px] px-2 text-[15px] text-ink-700 active:bg-surface" data-test="myday-no-show" @click="openWindow(nowVisit)">{{ t('Did not come', 'No ha venido') }}</button>
+            </div>
+          </section>
+
+          <!-- Antes: what was already dealt with, folded -->
+          <div v-if="board.before.length" data-test="myday-before">
+            <button type="button" class="flex min-h-12 w-full items-center gap-2.5 border-b border-line text-left text-[14px] text-ink-700" :aria-expanded="showBefore" data-test="myday-before-toggle" @click="showBefore = !showBefore">
+              <span class="flex h-5 w-5 items-center justify-center rounded-full bg-surface-subtle text-ink-900" aria-hidden="true"><svg class="h-3 w-3" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2.5 6.2l2.4 2.4 4.6-5.2" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
+              <span class="min-w-0 flex-1">{{ beforeLine }}</span>
+              <svg class="h-3 w-3 shrink-0 text-ink-muted transition-transform" :class="showBefore ? 'rotate-180' : ''" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 4l3 3 3-3" /></svg>
+            </button>
+            <ul v-if="showBefore">
+              <li v-for="a in board.before" :key="a.id" class="relative flex items-center gap-3.5 border-b border-line-row py-3" data-test="myday-visit" data-state="before">
+                <NuxtLink :to="`/calendar/${a.id}`" class="absolute inset-0" :aria-label="`${clinicTime(a.starts_at)} ${shown(patientName(a))}`" />
+                <span class="w-11 shrink-0 text-[15px] tabular-nums text-ink-faint">{{ clinicTime(a.starts_at) }}</span>
+                <span class="min-w-0 flex-1">
+                  <span class="block truncate text-[16px] text-ink-muted" :class="a.status === 'no_show' ? 'line-through' : ''">{{ shown(patientName(a)) }}</span>
+                  <span class="mt-0.5 block truncate text-[13px] text-ink-faint">{{ a.status === 'no_show' ? t('Did not come', 'No vino') : subOf(a) }}</span>
+                </span>
+              </li>
+            </ul>
+          </div>
+
+          <!-- What is left: plain, or by the hour on a busy day -->
+          <template v-if="!dense">
+            <ul v-if="restRows.length" data-test="myday-visits-list">
+              <template v-for="a in restRows" :key="a.id">
+                <li v-if="nowLineBefore === a.id" class="flex items-center gap-2 py-1" aria-hidden="true" data-test="myday-now-line">
+                  <span class="text-[12px] font-semibold tabular-nums text-brand">{{ clinicTime(now) }}</span><span class="h-px flex-1 bg-brand" />
+                </li>
+                <li class="relative flex items-center gap-3.5 border-b border-line-row py-3.5" data-test="myday-visit" :data-state="arrivedAt(a) && marksArrival ? 'arrived' : 'pending'">
+                  <NuxtLink :to="`/calendar/${a.id}`" class="absolute inset-0" :aria-label="`${clinicTime(a.starts_at)} ${shown(patientName(a))}`" />
+                  <span class="w-11 shrink-0 self-start pt-px text-[15px] tabular-nums text-ink-700">{{ clinicTime(a.starts_at) }}</span>
+                  <span class="min-w-0 flex-1">
+                    <span class="block truncate text-[16px] text-ink-900">{{ shown(patientName(a)) }}</span>
+                    <span class="mt-0.5 block truncate text-[13px] text-ink-muted">{{ subOf(a) }}</span>
+                    <span v-if="noteOf(a)" class="mt-0.5 block truncate text-[13px] text-ink-muted2">{{ noteOf(a) }}</span>
+                  </span>
+                  <span v-if="formsOf(a) > 0" class="shrink-0 text-ink-700" :title="pendingFormsLabel(formsOf(a), t)" role="img" :aria-label="pendingFormsLabel(formsOf(a), t)" data-test="myday-flag-forms">
+                    <svg class="h-5 w-5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3" width="9" height="11" rx="1.5" /><path d="M6 3V2h4v1M6 7h4M6 10h2.5" /></svg>
+                  </span>
+                  <span v-if="riskOf(a)" class="shrink-0 text-ink-700" :title="noShowRiskReason(riskOf(a)!, t)" role="img" :aria-label="noShowRiskReason(riskOf(a)!, t)" data-test="myday-flag-risk">
+                    <svg class="h-5 w-5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="8" r="6" /><path d="M8 5v3.5M8 11h.01" stroke-linecap="round" /></svg>
+                  </span>
+                  <span v-if="marksArrival && arrivedAt(a)" class="flex shrink-0 items-center gap-1.5 text-[13px] tabular-nums text-ink-700" :title="t('Arrived', 'Ha llegado')">
+                    <span class="flex h-5 w-5 items-center justify-center rounded-full bg-surface-subtle text-ink-900" aria-hidden="true"><svg class="h-3 w-3" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2.5 6.2l2.4 2.4 4.6-5.2" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
+                    {{ clinicTime(arrivedAt(a)!) }}
+                  </span>
+                  <button v-else-if="canCheckIn(a)" type="button" class="relative z-10 flex h-11 shrink-0 items-center rounded-[12px] px-2.5 text-[14px] text-ink-700 active:bg-surface-subtle" data-test="myday-checkin" @click="checkIn(a)">{{ t('Arrived', 'Ha llegado') }}</button>
+                </li>
+              </template>
+              <li v-if="nowLineBefore === 'end'" class="flex items-center gap-2 py-1" aria-hidden="true" data-test="myday-now-line">
+                <span class="text-[12px] font-semibold tabular-nums text-brand">{{ clinicTime(now) }}</span><span class="h-px flex-1 bg-brand" />
+              </li>
+            </ul>
+            <p v-else-if="!nowVisit" class="py-4 text-center text-[14px] text-ink-muted" data-test="myday-all-done">{{ t('All of today’s visits are done.', 'Todas las visitas de hoy están hechas.') }}</p>
+          </template>
+          <div v-else data-test="myday-visits-list" data-dense="true">
+            <section v-for="g in hourGroups" :key="g.hour">
+              <button type="button" class="flex min-h-12 w-full items-center gap-2.5 border-b border-line text-left" :aria-expanded="openHours.has(g.hour)" @click="toggleHour(g.hour)">
+                <span class="text-[14px] font-medium tabular-nums text-ink-900">{{ hh(g.hour) }} – {{ hh(g.hour + 1) }}</span>
+                <span class="min-w-0 flex-1 truncate text-[13px] text-ink-muted">{{ groupSummary(g.rows) }}</span>
+                <svg class="h-3 w-3 shrink-0 text-ink-muted transition-transform" :class="openHours.has(g.hour) ? 'rotate-180' : ''" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 4l3 3 3-3" /></svg>
               </button>
-            </div>
+              <ul v-if="openHours.has(g.hour)">
+                <li v-for="a in g.rows" :key="a.id" class="relative flex h-12 items-center gap-3 border-b border-line-row" data-test="myday-visit">
+                  <NuxtLink :to="`/calendar/${a.id}`" class="absolute inset-0" :aria-label="`${clinicTime(a.starts_at)} ${shown(patientName(a))}`" />
+                  <span class="w-11 shrink-0 text-[14px] tabular-nums text-ink-700">{{ clinicTime(a.starts_at) }}</span>
+                  <span class="min-w-0 flex-1 truncate text-[15px] text-ink-900">{{ shown(patientName(a)) }}<span class="text-[13px] text-ink-muted"> · {{ typeOf(a) }}</span></span>
+                  <span v-if="formsOf(a) > 0" class="shrink-0 text-ink-700" :title="pendingFormsLabel(formsOf(a), t)" role="img" :aria-label="pendingFormsLabel(formsOf(a), t)">
+                    <svg class="h-[18px] w-[18px]" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3" width="9" height="11" rx="1.5" /><path d="M6 3V2h4v1M6 7h4M6 10h2.5" /></svg>
+                  </span>
+                  <span v-if="marksArrival && arrivedAt(a)" class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-surface-subtle text-ink-900" :title="t('Arrived', 'Ha llegado')" role="img" :aria-label="t('Arrived', 'Ha llegado')"><svg class="h-3 w-3" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2.5 6.2l2.4 2.4 4.6-5.2" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
+                  <button v-else-if="canCheckIn(a)" type="button" class="relative z-10 flex h-11 shrink-0 items-center rounded-[12px] px-2 text-[13.5px] text-ink-700 active:bg-surface-subtle" data-test="myday-checkin" @click="checkIn(a)">{{ t('Arrived', 'Ha llegado') }}</button>
+                </li>
+              </ul>
+            </section>
           </div>
-        </section>
-        </div>
+        </template>
 
-        <div class="contents lg:flex lg:flex-col lg:gap-2.5">
-        <!-- Pending: who left without a next visit, who has not confirmed,
-             and the tasks -->
-        <p class="order-4 px-0.5 pt-1 text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted lg:order-none lg:pt-0">{{ t('Pending', 'Pendientes') }}</p>
-        <div v-if="!loading && seenNoNext.length > 0" class="order-4 rounded-card border border-warning-border bg-warning-bg px-3.5 py-2.5 lg:order-none" data-test="myday-no-next">
-          <p class="text-[14px] font-semibold text-ink-900">{{ t('Seen today, no next visit', 'Vistos hoy, sin próxima visita') }} · {{ seenNoNext.length }}</p>
-          <p v-if="ownDiaryOnly" class="text-[11.5px] text-ink-muted2">{{ t('Your role sees only bookings with you.', 'Tu rol solo ve las citas contigo.') }}</p>
-          <div v-for="a in seenNoNext" :key="a.patient_id" class="mt-2 flex items-center gap-2.5">
-            <div class="min-w-0 flex-1">
-              <p class="truncate text-[13.5px] font-normal text-ink-900">{{ shown(patientName(a)) }}</p>
-              <p class="truncate text-[12.5px] text-ink-muted2">{{ a.appointment_types?.name ?? t('Appointment', 'Cita') }} {{ clinicTime(a.starts_at) }}</p>
-            </div>
-            <NuxtLink
-              :to="`/patients/${a.patient_id}?book=1`"
-              class="flex h-9 shrink-0 items-center rounded-card border border-line-control bg-surface px-3 text-[13px] font-normal text-ink-700 active:bg-surface-subtle"
-              data-test="myday-book"
-            >
-              {{ t('Book', 'Reservar') }}
-            </NuxtLink>
-          </div>
-        </div>
-
-        <!-- Who has not confirmed between now and tomorrow night, riskiest
-             first: the calls to make before the day fills up. -->
+        <!-- What the day still needs: who has not confirmed, the tasks -->
         <PractitionerNeedsConfirming
           v-if="context"
           ref="needsConfirming"
-          class="order-4 lg:order-none"
+          plain
+          class="pt-4"
           :clinic-id="null"
           :practitioner-id="context.teamMemberId"
           :time-zone="timeZone"
@@ -768,81 +674,86 @@ function initialsOf(a: Appointment) {
           @message="messagePatient"
         />
 
-        <div class="order-4 rounded-card border border-line bg-surface shadow-card px-3.5 py-1 lg:order-none" data-test="myday-tasks">
-          <button type="button" class="flex min-h-11 w-full items-center justify-between gap-3 py-1 text-left focus:outline-none" :aria-expanded="showTasks" data-test="myday-tasks-toggle" @click="showTasks = !showTasks">
-            <span class="flex items-center gap-2.5 text-[14px] text-ink-900">
-              <span class="flex h-[26px] min-w-[26px] items-center justify-center rounded-ctlSm px-1.5 text-[13px] font-semibold" :class="openTasks ? 'bg-chip-bg text-ink-900' : 'bg-surface-subtle text-ink-muted2'">
-                <UiSkeleton v-if="loading" class="h-3 w-3 rounded-ctlSm" />
-                <template v-else>{{ openTasks }}</template>
-              </span>
-              {{ t('Tasks', 'Tareas') }}
-            </span>
-            <span class="inline-block transition-transform" :class="showTasks ? 'rotate-90' : ''"><AppChevron :size="12" /></span>
+        <section v-if="!loading && tasks.length" class="pt-4" data-test="myday-tasks">
+          <button type="button" class="flex min-h-11 w-full items-baseline gap-2 border-b border-line pb-2.5 text-left" :aria-expanded="showTasks" data-test="myday-tasks-toggle" @click="showTasks = !showTasks">
+            <h3 class="text-[14px] font-semibold text-ink-900">{{ t('Tasks', 'Tareas') }}</h3>
+            <span class="text-[13px] tabular-nums text-ink-muted2">{{ openTasks }}</span>
+            <svg class="ml-auto h-3 w-3 shrink-0 self-center text-ink-muted transition-transform" :class="showTasks ? 'rotate-180' : ''" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 4l3 3 3-3" /></svg>
           </button>
-          <template v-if="showTasks && !loading">
-            <p v-if="tasks.length === 0" class="border-t border-line-row py-2.5 text-[12.5px] text-ink-muted2">{{ t('Nothing to do.', 'Nada pendiente.') }}</p>
-            <div v-for="task in tasks" :key="task.id" class="flex items-start gap-3 border-t border-line-row py-2.5" data-test="myday-task">
+          <ul v-if="showTasks">
+            <li v-for="task in tasks" :key="task.id" class="flex items-start gap-1 border-b border-line-row py-1" data-test="myday-task">
               <button
                 type="button"
-                class="tap-target mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full"
-                :class="task.done_at ? 'bg-success-accent text-success-on' : 'border border-line-control text-ink-faint3'"
+                class="-ml-3 flex h-11 w-11 shrink-0 items-center justify-center"
+                :title="task.done_at ? t('Mark as not done', 'Marcar como pendiente') : t('Mark as done', 'Marcar como hecha')"
                 :aria-label="task.done_at ? t('Mark as not done', 'Marcar como pendiente') : t('Mark as done', 'Marcar como hecha')"
                 @click="toggleTask(task)"
               >
-                <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2.5 6.2l2.4 2.4 4.6-5.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                <span class="flex h-[18px] w-[18px] items-center justify-center rounded-full" :class="task.done_at ? 'bg-surface-subtle2 text-ink-900' : 'border-[1.5px] border-line-control'">
+                  <svg v-if="task.done_at" class="h-2.5 w-2.5" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2.5 6.2l2.4 2.4 4.6-5.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                </span>
               </button>
-              <div class="min-w-0">
-                <p class="text-[14px] font-normal" :class="task.done_at ? 'text-ink-faint line-through' : 'text-ink-900'">{{ task.title }}</p>
-                <p class="mt-0.5 text-[12.5px] text-ink-muted2">
-                  <NuxtLink v-if="task.patient_id && task.patients" :to="`/patients/${task.patient_id}`" class="font-normal text-brand-text">{{ shown(`${task.patients.first_name} ${task.patients.last_name ?? ''}`.trim()) }}</NuxtLink>
-                  <span v-if="task.automation_rules"> · {{ t('Automation', 'Automatización') }} “{{ task.automation_rules.name }}”</span>
+              <div class="min-w-0 flex-1 py-2.5">
+                <p class="text-[15px]" :class="task.done_at ? 'text-ink-faint line-through' : 'text-ink-900'">{{ task.title }}</p>
+                <p class="mt-0.5 text-[13px] text-ink-muted2">
+                  <NuxtLink v-if="task.patient_id && task.patients" :to="`/patients/${task.patient_id}`" class="text-ink-700 underline decoration-line-control underline-offset-[3px]">{{ shown(`${task.patients.first_name} ${task.patients.last_name ?? ''}`.trim()) }}</NuxtLink>
+                  <span v-if="task.automation_rules"> · {{ t('Automation', 'Automatización') }} «{{ task.automation_rules.name }}»</span>
                 </p>
               </div>
-            </div>
-          </template>
-        </div>
+            </li>
+          </ul>
+        </section>
 
-        <!-- Shortcuts: the rest of the clinic's day, as tiles -->
-        <p class="order-5 px-0.5 pt-1 text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted lg:order-none">{{ t('Also today', 'También hoy') }}</p>
-        <div class="order-5 grid grid-cols-2 gap-2 lg:order-none" data-test="myday-also">
-          <div class="min-w-0 rounded-card border border-line bg-surface shadow-card px-3 py-2.5">
-            <p class="text-[14px] font-semibold text-ink-900">{{ t('Birthdays', 'Cumpleaños') }}</p>
-            <UiSkeleton v-if="loading" class="mt-1 h-3.5 w-20 rounded-ctlSm" />
-            <p v-else class="mt-0.5 truncate text-[12.5px] text-ink-muted2" data-test="myday-birthdays">{{ birthdayNames || t('None today', 'Ninguno hoy') }}</p>
+        <!-- The rest, quietly: each opens its own screen -->
+        <section v-if="!loading" class="pt-4" :aria-label="t('Also today', 'También hoy')" data-test="myday-also">
+          <h3 class="border-b border-line pb-2.5 text-[14px] font-semibold text-ink-900">{{ t('Also today', 'También hoy') }}</h3>
+          <template v-if="seenNoNext.length">
+            <button type="button" :class="quietRow" :aria-expanded="showNoNext" data-test="myday-no-next" @click="showNoNext = !showNoNext">
+              <span class="min-w-0 flex-1">{{ t('Seen today, no next visit', 'Vistos hoy, sin próxima cita') }}</span>
+              <span class="tabular-nums text-ink-muted">{{ seenNoNext.length }}</span>
+              <svg class="h-3 w-3 shrink-0 text-ink-muted transition-transform" :class="showNoNext ? 'rotate-180' : ''" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 4l3 3 3-3" /></svg>
+            </button>
+            <template v-if="showNoNext">
+              <p v-if="ownDiaryOnly" class="pt-2 text-[12.5px] text-ink-muted">{{ t('Your role sees only bookings with you.', 'Tu rol solo ve las citas contigo.') }}</p>
+              <div v-for="a in seenNoNext" :key="a.patient_id" class="flex min-h-12 items-center gap-3 border-b border-line-row pl-2">
+                <span class="min-w-0 flex-1 truncate text-[14px] text-ink-900">{{ shown(patientName(a)) }} <span class="text-ink-muted">· {{ clinicTime(a.starts_at) }}</span></span>
+                <NuxtLink :to="`/patients/${a.patient_id}?book=1`" class="flex h-11 shrink-0 items-center rounded-[12px] px-2.5 text-[14px] text-ink-700 underline decoration-line-control underline-offset-[3px]" data-test="myday-book">{{ t('Book', 'Reservar') }}</NuxtLink>
+              </div>
+            </template>
+          </template>
+          <div :class="quietRow" data-test="myday-birthdays">
+            <span class="shrink-0">{{ t('Birthdays', 'Cumpleaños') }}</span>
+            <span class="min-w-0 flex-1 truncate text-right text-[14px] text-ink-muted">{{ birthdayNames || t('None today', 'Ninguno hoy') }}</span>
           </div>
-          <NuxtLink v-if="seesRecalls" to="/recalls" class="min-w-0 rounded-card border border-line bg-surface shadow-card px-3 py-2.5" data-cy="myday-recalls-open">
-            <p class="text-[14px] font-semibold text-ink-900">{{ t('Recalls', 'Recuperaciones') }}</p>
-            <UiSkeleton v-if="loading" class="mt-1 h-3.5 w-16 rounded-ctlSm" />
-            <p v-else class="mt-0.5 truncate text-[12.5px] text-ink-muted2" data-test="myday-recalls">{{ recallsDue === null ? '—' : t(`${recallsDue} due`, `${recallsDue} pendientes`) }}</p>
+          <NuxtLink v-if="seesRecalls" to="/recalls" :class="quietRow" data-cy="myday-recalls-open">
+            <span class="min-w-0 flex-1">{{ t('Recalls due', 'Recuperaciones pendientes') }}</span>
+            <span class="tabular-nums text-ink-muted" data-test="myday-recalls">{{ recallsDue ?? '—' }}</span>
+            <AppChevron dir="right" :size="14" class="shrink-0 text-ink-muted" />
           </NuxtLink>
-          <NuxtLink v-if="seesRecalls" to="/plan-alerts" class="min-w-0 rounded-card border border-line bg-surface shadow-card px-3 py-2.5" data-cy="myday-plans-open">
-            <p class="text-[14px] font-semibold text-ink-900">{{ t('Plans', 'Planes') }}</p>
-            <UiSkeleton v-if="loading" class="mt-1 h-3.5 w-16 rounded-ctlSm" />
-            <p v-else class="mt-0.5 truncate text-[12.5px]" :class="plansBehind ? 'font-semibold text-danger-text' : 'text-ink-muted2'" data-test="myday-plans">{{ plansBehind === null ? '—' : t(`${plansBehind} behind`, `${plansBehind} con retraso`) }}</p>
+          <NuxtLink v-if="seesRecalls" to="/plan-alerts" :class="quietRow" data-cy="myday-plans-open">
+            <span class="min-w-0 flex-1">{{ t('Plans behind schedule', 'Planes con retraso') }}</span>
+            <span class="tabular-nums text-ink-muted" data-test="myday-plans">{{ plansBehind ?? '—' }}</span>
+            <AppChevron dir="right" :size="14" class="shrink-0 text-ink-muted" />
           </NuxtLink>
-          <NuxtLink v-if="seesRecalls" to="/waitlist" class="min-w-0 rounded-card border border-line bg-surface shadow-card px-3 py-2.5" data-cy="myday-waitlist-open">
-            <p class="text-[14px] font-semibold text-ink-900">{{ t('Waitlist', 'Lista de espera') }}</p>
-            <UiSkeleton v-if="loading" class="mt-1 h-3.5 w-16 rounded-ctlSm" />
-            <p v-else class="mt-0.5 truncate text-[12.5px] text-ink-muted2" data-test="myday-waitlist">{{ waitlistActive === null ? '—' : t(`${waitlistActive} waiting`, `${waitlistActive} en espera`) }}<span v-if="waitlistSelfToday > 0" class="font-normal text-brand-text" data-test="myday-waitlist-self"> · {{ t(`+${waitlistSelfToday} today`, `+${waitlistSelfToday} hoy`) }}</span></p>
+          <NuxtLink v-if="seesRecalls" to="/waitlist" :class="quietRow" data-cy="myday-waitlist-open">
+            <span class="min-w-0 flex-1">{{ t('Waitlist', 'Lista de espera') }}<span v-if="waitlistSelfToday > 0" class="text-[13px] text-ink-muted" data-test="myday-waitlist-self"> · {{ t(`+${waitlistSelfToday} today`, `+${waitlistSelfToday} hoy`) }}</span></span>
+            <span class="tabular-nums text-ink-muted" data-test="myday-waitlist">{{ waitlistActive ?? '—' }}</span>
+            <AppChevron dir="right" :size="14" class="shrink-0 text-ink-muted" />
           </NuxtLink>
-          <!-- The front desk's cash shift (the web's Caja), for whoever takes payments -->
-          <NuxtLink v-if="can('payments_allocate')" to="/cash" class="min-w-0 rounded-card border border-line bg-surface shadow-card px-3 py-2.5" data-cy="myday-cash-open">
-            <p class="text-[14px] font-semibold text-ink-900">{{ t('Cash shift', 'Caja') }}</p>
-            <p class="mt-0.5 truncate text-[12.5px] text-ink-muted2">{{ t('Today’s shift', 'Turno de hoy') }}</p>
-          </NuxtLink>
-          <!-- The clinic's figures (the web dashboard), for whoever's role includes them -->
-          <NuxtLink v-if="seesNumbers" to="/numbers" class="min-w-0 rounded-card border border-line bg-surface shadow-card px-3 py-2.5" data-cy="myday-numbers-open">
-            <p class="text-[14px] font-semibold text-ink-900">{{ t('Numbers', 'Números') }}</p>
-            <p class="mt-0.5 truncate text-[12.5px] text-ink-muted2">{{ t('Income, visits, no-shows', 'Ingresos, visitas, ausencias') }}</p>
-          </NuxtLink>
-          <!-- Paid online today (Stripe): bookings and "Pagar" from the app or portal -->
-          <div v-if="onlineToday && onlineToday.count > 0" class="min-w-0 rounded-card border border-line bg-surface shadow-card px-3 py-2.5" data-cy="myday-online-paid">
-            <p class="text-[14px] font-semibold text-ink-900">{{ t('Paid online', 'Pagos online') }}</p>
-            <p class="mt-0.5 truncate text-[12.5px] font-normal text-success-text">{{ t(`${onlineToday.count} · ${formatEur(onlineToday.cents)}`, `${onlineToday.count} · ${formatEur(onlineToday.cents)}`) }}</p>
-          </div>
-        </div>
-        </div>
+          <PractitionerLowStock v-if="context?.isOwner" class="pt-4" />
+        </section>
       </div>
     </div>
+
+    <VisitCheckoutSheet
+      v-if="windowFor"
+      :key="windowFor.id"
+      :appointment="windowFor"
+      :practitioner-name="context?.fullName ?? null"
+      :pending-forms="formsOf(windowFor)"
+      @changed="load({ silent: true })"
+      @done="onWindowDone"
+      @close="windowFor = null; load({ silent: true })"
+    />
   </div>
 </template>

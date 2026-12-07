@@ -164,6 +164,5 @@ const dd = 'text-[14px] text-ink-900'
         <StaffFilePay v-else class="max-w-[720px]" :member-id="person.id" :name="person.full_name" :time-zone="timeZone" :self-employed="contract?.employment_type === 'self_employed'" />
       </div>
     </div>
-    <UiToastContainer />
   </div>
 </template>

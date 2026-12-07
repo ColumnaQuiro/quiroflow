@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { myDayBoard, myDayHourGroups, myDayIsDense, myDayOpenHour } from '../../utils/myDayBoard'
+import { myDayBoard, myDayHourGroups, myDayIsDense, myDayNoteLine, myDayOpenHour, myDayPlanLine } from '../../utils/myDayBoard'
 
 // Mi Día with nobody open (utils/myDayBoard.ts): who is "Ahora", who is in
 // the room, what is folded into "Antes", and when the list folds by hour.
@@ -69,5 +69,41 @@ describe('dense days', () => {
     expect(myDayOpenHour(groups, at(10, 15))).toBe(10)
     expect(myDayOpenHour(groups, at(11, 15))).toBe(12)
     expect(myDayOpenHour(groups, at(8, 0))).toBe(10)
+  })
+})
+
+describe('myDayPlanLine', () => {
+  const es = (_en: string, s: string) => s
+  const plan = { total_visits: 12, started_at: day(0) }
+  const visit = (h: number, status = 'completed') => ({ starts_at: day(h), status })
+
+  it('counts this visit and says the last one is not booked', () => {
+    // 10 attended before, today the 11th, nothing booked after it.
+    const visits = [...Array.from({ length: 10 }, (_, i) => visit(1 + (i % 8))), visit(10, 'booked')]
+    expect(myDayPlanLine(plan, visits, day(10), es)).toBe('Plan 11 de 12 · la última sin reservar')
+  })
+
+  it('leaves out cancelled and missed visits, and says how many are not booked', () => {
+    const visits = [visit(1), visit(2, 'cancelled'), visit(3, 'no_show'), visit(10, 'booked'), visit(15, 'booked')]
+    expect(myDayPlanLine(plan, visits, day(10), es)).toBe('Plan 2 de 12 · 9 sin reservar')
+  })
+
+  it('says nothing more when everything left is booked, and "la última" on the last', () => {
+    const allBooked = [visit(10, 'booked'), visit(11, 'booked')]
+    expect(myDayPlanLine({ total_visits: 2, started_at: day(0) }, allBooked, day(10), es)).toBe('Plan 1 de 2')
+    expect(myDayPlanLine({ total_visits: 1, started_at: day(0) }, [visit(10, 'booked')], day(10), es)).toBe('Plan 1 de 1 · la última')
+  })
+
+  it('is empty with no plan', () => {
+    expect(myDayPlanLine(null, [], day(10), es)).toBe('')
+  })
+})
+
+describe('myDayNoteLine', () => {
+  const es = (_en: string, s: string) => s
+  it('prefers the appointment note, then the patient note', () => {
+    expect(myDayNoteLine({ note: ' llega tarde ', patients: { sticky_note: 'x' } }, es)).toBe('Nota de la cita: llega tarde')
+    expect(myDayNoteLine({ note: '  ', patients: { sticky_note: 'prefiere mañanas' } }, es)).toBe('Nota del paciente: prefiere mañanas')
+    expect(myDayNoteLine({ note: null, patients: null }, es)).toBe('')
   })
 })

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { exerciseDoseLabel } from '~/utils/exerciseDose'
-import { normalizeSearchTerm } from '~/utils/searchText'
+import { exerciseDoseLabel } from '../../utils/exerciseDose'
+import { normalizeSearchTerm } from '../../utils/searchText'
 
 // "Ejercicios en su app" under Plan in Mi Día's note: what the patient has
 // on their app now, each with × to take it away, "+ Añadir ejercicio" (a

@@ -141,7 +141,7 @@ const locale = computed(() => t('en-GB', 'es-ES'))
     <AppPageHeader :title="t('Reports', 'Informes')" />
 
     <AppSkeletonList v-if="loading" :rows="6" class="min-h-0 flex-1" />
-    <p v-else-if="!context || !hasReports" class="m-4 rounded-card border border-line bg-surface px-3.5 py-3 text-[13.5px] text-ink-muted" data-cy="reports-none">
+    <p v-else-if="!context || (!hasReports && !seesNumbers)" class="m-4 rounded-card border border-line bg-surface px-3.5 py-3 text-[13.5px] text-ink-muted" data-cy="reports-none">
       {{ t("Your role doesn't include reports.", 'Tu rol no incluye los informes.') }}
     </p>
     <div v-else class="min-h-0 flex-1 overflow-y-auto px-3 py-3 md:px-[max(1.5rem,calc((100%_-_52rem)/2))]" style="padding-bottom: max(env(safe-area-inset-bottom), 1rem)" data-cy="reports-hub">
@@ -174,7 +174,7 @@ const locale = computed(() => t('en-GB', 'es-ES'))
         <AppChevron dir="right" :size="16" class="text-ink-faint" />
       </NuxtLink>
 
-      <section v-if="pagesLoading || pages.length" class="mt-5" data-cy="report-pages">
+      <section v-if="hasReports && (pagesLoading || pages.length)" class="mt-5" data-cy="report-pages">
         <h2 class="mb-1.5 px-1 text-[11.5px] font-semibold uppercase tracking-[.05em] text-ink-muted">{{ t('Report pages', 'Páginas de informes') }}</h2>
         <ul class="rounded-card border border-line bg-surface px-4 shadow-card">
           <template v-if="pagesLoading">

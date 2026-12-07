@@ -1,3 +1,5 @@
+import { openEndedPlanLabel } from './planRenewal'
+
 // Mi Día with nobody open: where each of the day's visits goes. Pure, so the
 // page and its tests read the day the same way.
 //
@@ -100,4 +102,49 @@ export function myDayOpenHour(groups: readonly MyDayHourGroup<unknown>[], now: D
   if (!groups.length) return null
   const h = now.getHours()
   return (groups.find((g) => g.hour === h) ?? groups.find((g) => g.hour > h) ?? groups[0]!).hour
+}
+
+/** A care plan as the "Ahora" card reads it: its length (null = no end) and start. */
+export interface MyDayPlan {
+  total_visits: number | null
+  started_at: string
+}
+
+/**
+ * "Plan 11 de 12 · la última sin reservar": where the visit at `at` falls in
+ * the patient's latest plan, counted as the patient column counts it
+ * (PatientRail) -- every visit since the plan started that was neither
+ * cancelled nor missed, this one included -- and how many of the visits left
+ * are booked. Shared by the web's "Ahora" card and the staff app's.
+ */
+export function myDayPlanLine(
+  plan: MyDayPlan | null,
+  visits: readonly { starts_at: string; status: string }[],
+  at: string,
+  t: (en: string, es: string) => string,
+  now: Date = new Date(),
+): string {
+  if (!plan) return ''
+  const n = visits.filter((v) => v.status !== 'cancelled' && v.status !== 'no_show' && v.starts_at >= plan.started_at && v.starts_at <= at).length
+  if (plan.total_visits === null) return `${t('Plan', 'Plan')}: ${openEndedPlanLabel(n, plan.started_at, t, now)}`
+  const total = plan.total_visits
+  const left = Math.max(0, total - n)
+  const booked = visits.filter((v) => v.status === 'booked' && v.starts_at > at).length
+  const unbooked = Math.max(0, left - booked)
+  const head = t(`Plan ${n} of ${total}`, `Plan ${n} de ${total}`)
+  if (left === 0) return `${head} · ${t('the last one', 'la última')}`
+  if (unbooked === 0) return head
+  if (left === 1) return `${head} · ${t('the last one not booked', 'la última sin reservar')}`
+  return `${head} · ${t(`${unbooked} not booked`, `${unbooked} sin reservar`)}`
+}
+
+/**
+ * The grey line under a visit in Mi Día's list: the appointment's own note
+ * first (it is about today), else the patient's sticky note.
+ */
+export function myDayNoteLine(visit: { note?: string | null; patients?: { sticky_note?: string | null } | null }, t: (en: string, es: string) => string): string {
+  const appt = visit.note?.trim()
+  if (appt) return `${t('Appointment note', 'Nota de la cita')}: ${appt}`
+  const sticky = visit.patients?.sticky_note?.trim()
+  return sticky ? `${t('Patient note', 'Nota del paciente')}: ${sticky}` : ''
 }

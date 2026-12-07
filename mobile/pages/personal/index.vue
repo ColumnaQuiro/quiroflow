@@ -94,6 +94,5 @@ async function download(path: string, filename: string) {
         <StaffLeaveYear v-else :account-id="context.accountId" :time-zone="timeZone" />
       </div>
     </div>
-    <UiToastContainer />
   </div>
 </template>

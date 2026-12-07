@@ -40,7 +40,7 @@ describe('Growth dashboard', () => {
 
     cy.visit('/growth?growth=1')
 
-    cy.contains('Acquisition funnel').should('be.visible')
+    cy.contains('From lead to patient').should('be.visible')
     cy.get('[data-test="funnel-stage-new"]').should('contain', '3')
     cy.get('[data-test="funnel-stage-contacted"]').should('contain', '2')
     cy.get('[data-test="funnel-stage-qualified"]').should('contain', '1')
@@ -134,7 +134,7 @@ describe('Growth dashboard', () => {
     cy.task('db:createLead', { accountId: account.accountId, fullName: 'Sin Origen', stage: 'contacted' })
 
     cy.visit('/growth?growth=1')
-    cy.contains('Embudo de captación').should('be.visible')
+    cy.contains('Del lead al paciente').should('be.visible')
     cy.get('[data-test="funnel-stage-contacted"]').should('contain', 'Contactado')
     cy.contains('Leads nuevos este mes').should('be.visible')
     cy.contains('1 lead sin origen').scrollIntoView().should('be.visible')
@@ -241,7 +241,7 @@ describe('Growth dashboard', () => {
 
     cy.visit('/growth?growth=1')
 
-    cy.contains('Channels').scrollIntoView().should('be.visible')
+    cy.contains('By channel').scrollIntoView().should('be.visible')
     // One Meta Ads row holding both campaigns, which is how the budget is set.
     cy.contains('td', 'Meta Ads').scrollIntoView().should('be.visible')
     cy.contains('td', 'Meta Ads · Sciatica').should('not.exist')
@@ -261,7 +261,7 @@ describe('Growth dashboard', () => {
       cy.task('db:seedReceptionistReplies', { accountId: account.accountId, count: 2 })
       cy.reload()
       cy.get('[data-test="dashboard-ai-summary"]').should('contain', '2 conversations').and('contain', 'booked or moved 1')
-      cy.contains('Needs attention').scrollIntoView().should('be.visible')
+      cy.contains('Worth a look').scrollIntoView().should('be.visible')
     })
   })
 
@@ -339,7 +339,7 @@ describe('Growth dashboard', () => {
     })
 
     cy.visit('/growth?growth=1')
-    cy.contains('Needs attention').scrollIntoView().should('be.visible')
+    cy.contains('Worth a look').scrollIntoView().should('be.visible')
     cy.contains('waiting for approval').should('not.exist')
   })
 

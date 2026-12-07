@@ -37,7 +37,8 @@ describe('Exercises section', () => {
       cy.get('[data-cy="overview-stat-with"]').should('have.text', '1')
       cy.get('[data-cy="overview-stat-without"]').should('have.text', '2')
 
-      // Only those without exercises.
+      // Only those without exercises: under the funnel.
+      cy.get('[data-cy="overview-more-filters"]').click()
       cy.get('[data-cy="overview-exercises-no"]').click()
       cy.get('[data-cy="overview-row"]').should('have.length', 2).and('not.contain', 'Marta')
       cy.get('[data-cy="overview-exercises-any"]').click()

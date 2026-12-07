@@ -65,23 +65,23 @@ describe('Growth dashboard', () => {
 
     cy.get('[data-test="growth-locked"]').should('not.exist')
 
-    cy.contains('Acquisition funnel').should('be.visible')
+    cy.contains('From lead to patient').should('be.visible')
     cy.get('[data-test="funnel-stage-converted"]').should('contain', '1')
     cy.contains('Revenue attributed').should('be.visible')
 
-    cy.contains('Channels').scrollIntoView().should('be.visible')
+    cy.contains('By channel').scrollIntoView().should('be.visible')
     cy.contains('td', 'Meta Ads').scrollIntoView().should('be.visible')
 
-    cy.contains('Needs attention').scrollIntoView().should('be.visible')
+    cy.contains('Worth a look').scrollIntoView().should('be.visible')
   })
 
   it('remembers the tier across navigation, so the flag is not needed on every link', () => {
     cy.visit('/growth?growth=1')
-    cy.contains('Acquisition funnel').should('be.visible')
+    cy.contains('From lead to patient').should('be.visible')
 
     cy.visit('/dashboard')
     cy.visit('/growth')
-    cy.contains('Acquisition funnel').should('be.visible')
+    cy.contains('From lead to patient').should('be.visible')
     cy.get('[data-test="growth-locked"]').should('not.exist')
   })
 

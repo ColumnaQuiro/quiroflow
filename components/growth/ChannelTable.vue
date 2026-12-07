@@ -62,41 +62,38 @@ function percent(value: number | null) {
 </script>
 
 <template>
-  <section class="overflow-hidden rounded-card border border-line bg-surface shadow-card">
-    <div class="flex items-baseline justify-between gap-3 px-4 pb-3 pt-4 sm:px-[18px]">
-      <h2 class="text-[13.5px] font-semibold tracking-tightTitle text-ink-900">{{ t('Channels', 'Canales') }}</h2>
-      <NuxtLink to="/reports" class="shrink-0 text-[11px] font-normal text-brand-text hover:underline">
-        {{ t('Full report', 'Informe completo') }} →
+  <!-- On white, hairlines between rows, no zebra (canvas MxDXfys64T6RGM8rmFAVMe).
+  Spend stays editable in place: it is the one column the clinic owns. -->
+  <section class="flex flex-col">
+    <div class="mb-2 flex items-baseline justify-between gap-3">
+      <h2 class="text-[13px] font-semibold text-ink-900">{{ t('By channel', 'Por canal') }}</h2>
+      <NuxtLink to="/reports" class="shrink-0 text-[12.5px] text-ink-muted underline decoration-line-control underline-offset-[3px] hover:text-ink-900">
+        {{ t('Full report', 'Informe completo') }}
       </NuxtLink>
     </div>
 
     <div class="overflow-x-auto">
-      <table class="w-full min-w-[520px] border-collapse text-[12px] [&_td+td]:tabular-nums">
+      <table class="w-full min-w-[520px] border-collapse text-[13px] [&_td+td]:tabular-nums">
         <thead>
-          <tr class="border-b border-line-divider text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">
-            <th class="px-4 pb-[7px] text-left font-normal sm:pl-[18px]">{{ t('Channel', 'Canal') }}</th>
-            <th class="px-2 pb-[7px] text-right font-normal">{{ t('Spend', 'Gasto') }}</th>
-            <th class="px-2 pb-[7px] text-right font-normal">{{ t('Leads', 'Leads') }}</th>
-            <th class="px-2 pb-[7px] text-right font-normal">{{ t('Booked', 'Reservas') }}</th>
-            <th class="px-2 pb-[7px] text-right font-normal">{{ t('Show rate', 'Asistencia') }}</th>
-            <th class="px-4 pb-[7px] text-right font-normal sm:pr-[18px]" :title="t('Cost per new patient', 'Coste por paciente nuevo')">CPNP</th>
+          <tr class="border-b border-line text-[11px] font-medium uppercase tracking-[.08em] text-ink-muted">
+            <th class="pb-2 pr-2.5 text-left font-medium">{{ t('Channel', 'Canal') }}</th>
+            <th class="px-2.5 pb-2 text-right font-medium">{{ t('Spend', 'Gasto') }}</th>
+            <th class="px-2.5 pb-2 text-right font-medium">{{ t('Leads', 'Leads') }}</th>
+            <th class="px-2.5 pb-2 text-right font-medium">{{ t('Booked', 'Reservas') }}</th>
+            <th class="px-2.5 pb-2 text-right font-medium">{{ t('Show rate', 'Asistencia') }}</th>
+            <th class="pb-2 pl-2.5 text-right font-medium" :title="t('Cost per new patient', 'Coste por paciente nuevo')">{{ t('Cost per patient', 'Coste por paciente') }}</th>
           </tr>
         </thead>
         <tbody>
-          <tr
-            v-for="(row, i) in rows"
-            :key="row.channel"
-            class="border-b border-line-divider text-ink-700"
-            :class="i % 2 === 1 ? 'bg-surface-subtle' : ''"
-          >
-            <td class="px-4 py-[9px] sm:pl-[18px]">{{ row.label }}</td>
-            <td class="px-2 py-[9px] text-right">
+          <tr v-for="row in rows" :key="row.channel" class="border-b border-line-row text-ink-700">
+            <td class="py-2.5 pr-2.5 text-ink-900">{{ row.label }}</td>
+            <td class="px-2.5 py-2 text-right">
               <input
                 v-if="editing === row.channel"
                 v-model="draft"
                 type="text"
                 inputmode="decimal"
-                class="w-20 rounded-ctl border border-brand bg-surface px-1.5 py-0.5 text-right text-[12px] text-ink-700 focus:outline-none"
+                class="w-20 rounded-ctl border border-line-control bg-surface px-1.5 py-0.5 text-right text-[13px] text-ink-900 focus:border-ink-500 focus:outline-none"
                 :data-test="`spend-input-${row.channel}`"
                 autofocus
                 @keyup.enter="commit(row.channel)"
@@ -106,7 +103,7 @@ function percent(value: number | null) {
               <button
                 v-else
                 type="button"
-                class="rounded-ctl px-1.5 py-0.5 hover:bg-chip-bg"
+                class="rounded-ctl px-1.5 py-0.5 hover:bg-surface-subtle"
                 :class="row.spend === null ? 'text-ink-faint' : ''"
                 :disabled="saving === row.channel"
                 :data-test="`spend-cell-${row.channel}`"
@@ -115,21 +112,18 @@ function percent(value: number | null) {
                 @click="startEditing(row)"
               >{{ money(row.spend) }}</button>
             </td>
-            <td class="px-2 py-[9px] text-right">{{ row.leads }}</td>
-            <td class="px-2 py-[9px] text-right">{{ row.booked }}</td>
-            <td class="px-2 py-[9px] text-right" :class="row.showRate === null ? 'text-ink-faint' : ''">{{ percent(row.showRate) }}</td>
-            <td
-              class="px-4 py-[9px] text-right sm:pr-[18px]"
-              :class="row.costPerNewPatient === null ? 'text-ink-faint' : 'font-semibold'"
-            >{{ money(row.costPerNewPatient) }}</td>
+            <td class="px-2.5 py-2.5 text-right">{{ row.leads }}</td>
+            <td class="px-2.5 py-2.5 text-right">{{ row.booked }}</td>
+            <td class="px-2.5 py-2.5 text-right" :class="row.showRate === null ? 'text-ink-faint' : ''">{{ percent(row.showRate) }}</td>
+            <td class="py-2.5 pl-2.5 text-right" :class="row.costPerNewPatient === null ? 'text-ink-faint' : 'text-ink-900'">{{ money(row.costPerNewPatient) }}</td>
           </tr>
-          <tr class="bg-chip-bg text-[12px] font-normal text-ink-900">
-            <td class="px-4 py-2.5 sm:pl-[18px]">{{ totals.label }}</td>
-            <td class="px-2 py-2.5 text-right">{{ money(totals.spend) }}</td>
-            <td class="px-2 py-2.5 text-right">{{ totals.leads }}</td>
-            <td class="px-2 py-2.5 text-right">{{ totals.booked }}</td>
-            <td class="px-2 py-2.5 text-right">{{ percent(totals.showRate) }}</td>
-            <td class="px-4 py-2.5 text-right sm:pr-[18px]">{{ money(totals.costPerNewPatient) }}</td>
+          <tr class="font-medium text-ink-900">
+            <td class="py-2.5 pr-2.5">{{ totals.label }}</td>
+            <td class="px-2.5 py-2.5 text-right">{{ money(totals.spend) }}</td>
+            <td class="px-2.5 py-2.5 text-right">{{ totals.leads }}</td>
+            <td class="px-2.5 py-2.5 text-right">{{ totals.booked }}</td>
+            <td class="px-2.5 py-2.5 text-right">{{ percent(totals.showRate) }}</td>
+            <td class="py-2.5 pl-2.5 text-right">{{ money(totals.costPerNewPatient) }}</td>
           </tr>
         </tbody>
       </table>

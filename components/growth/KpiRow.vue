@@ -1,28 +1,23 @@
 <script setup lang="ts">
 import type { GrowthKpi } from '~/utils/growthDashboard'
 
+// The figures in one row, split by hairlines -- never cards (canvas
+// MxDXfys64T6RGM8rmFAVMe). Deltas are grey whatever their direction: the
+// number already says whether it is good.
 defineProps<{ kpis: GrowthKpi[] }>()
-
-// A neutral delta is a caption, not a change, so it gets no pill -- pills
-// here mean "this moved", and a bordered chip saying "€20,620 spend" would
-// read as movement that did not happen.
-const TONE: Record<string, 'success' | 'warning'> = { positive: 'success', negative: 'warning' }
 </script>
 
 <template>
-  <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+  <div class="grid grid-cols-2 gap-y-5 border-b border-line pb-6 sm:flex sm:gap-y-0">
     <div
-      v-for="kpi in kpis"
+      v-for="(kpi, i) in kpis"
       :key="kpi.key"
       :data-test="`kpi-${kpi.key}`"
-      class="flex flex-col gap-[7px] rounded-card border border-line bg-surface p-[14px] shadow-card"
+      class="flex min-w-0 flex-1 flex-col gap-1 px-[18px] first:pl-0 sm:border-l sm:border-line sm:first:border-l-0"
+      :class="i % 2 === 1 ? 'border-l border-line' : 'max-sm:pl-0'"
     >
-      <span class="text-[11px] text-ink-muted">{{ kpi.label }}</span>
-      <!-- Ledger figures: mono, so the five values line up as a row of
-      entries rather than five differently-wide words. -->
-      <span class="tabular-nums text-[23px] font-semibold leading-none text-ink-900">{{ kpi.value }}</span>
-      <UiPill v-if="kpi.tone !== 'neutral'" :tone="TONE[kpi.tone]" class="self-start">{{ kpi.delta }}</UiPill>
-      <span v-else class="text-[11px] text-ink-muted">{{ kpi.delta }}</span>
+      <span class="tabular-nums text-[24px] font-semibold leading-tight tracking-[-.02em] text-ink-900">{{ kpi.value }}</span>
+      <span class="text-[12.5px] leading-snug text-ink-muted">{{ kpi.label }}<template v-if="kpi.delta"> · {{ kpi.delta }}</template></span>
     </div>
   </div>
 </template>

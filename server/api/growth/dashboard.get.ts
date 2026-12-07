@@ -51,12 +51,23 @@ export default defineEventHandler(async (event): Promise<GrowthDashboardPayload>
 
   const now = new Date()
   const DAY = 24 * 3600 * 1000
-  const month = clinicDateOf(now, tz).slice(0, 7)
+  // The month on screen: this one unless ?month=YYYY-MM names an earlier one
+  // (the "Este mes ▾" dropdown offers the last twelve). A month to come, or
+  // anything malformed, is this month.
+  const currentMonth = clinicDateOf(now, tz).slice(0, 7)
+  const query = getQuery(event)
+  const asked = typeof query.month === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(query.month) ? query.month : null
+  const month = asked && asked < currentMonth ? asked : currentMonth
   const monthStart = startOfLocalDate(`${month}-01`, tz)
+  const monthEnd = startOfLocalDate(nextMonthOf(month), tz)
+  // ?channel= narrows every figure to the leads of one channel (as
+  // growthChannelOf names it); absent, all of them.
+  const onlyChannel = typeof query.channel === 'string' && query.channel.trim() ? query.channel.trim() : null
   // Thirteen whole weeks for the trend, which is 91 days -- one more than
-  // the "in 90 days" figure, which is counted from within it.
+  // the "in 90 days" figure, which is counted from within it. Reaching back
+  // to the month on screen when that is older.
   const WEEKS = 13
-  const windowStart = new Date(now.getTime() - WEEKS * 7 * DAY)
+  const windowStart = new Date(Math.min(now.getTime() - WEEKS * 7 * DAY, monthStart.getTime()))
   const ninetyDaysAgo = new Date(now.getTime() - 90 * DAY)
 
   // Paged, both: PostgREST stops at 1000 rows without saying so, and a busy
@@ -96,6 +107,7 @@ export default defineEventHandler(async (event): Promise<GrowthDashboardPayload>
         .is('deleted_at', null)
         .eq('furthest_stage', 'converted')
         .gte('converted_at', monthStart.toISOString())
+        .lt('converted_at', monthEnd.toISOString())
         .order('id')
         .range(from, to),
     ),
@@ -118,11 +130,20 @@ export default defineEventHandler(async (event): Promise<GrowthDashboardPayload>
 
   const progress = new Map(progressRows.map((row) => [row.lead_id, row]))
 
+  // Every channel there is something for, before ?channel= narrows anything:
+  // what the channel dropdown offers.
+  const channelOptions = [...new Set<string>([
+    ...rows.map((lead) => channelOf(lead.source)),
+    ...convertedRows.map((lead) => channelOf(lead.source)),
+    ...(spendRows ?? []).map((row) => row.channel),
+  ])].sort((a, b) => a.localeCompare(b))
+  const inChannel = (source: string | null) => onlyChannel === null || channelOf(source) === onlyChannel
+
   // --- What each lead reached -------------------------------------------
   // Cumulative, from furthest_stage, corrected by what actually happened:
   // a delivered message counts as Contacted, and Booked/Showed need an
   // appointment. The rule is utils/leadReach.ts, shared with Reports.
-  const leads = rows.map((lead) => {
+  const leads = rows.filter((lead) => inChannel(lead.source)).map((lead) => {
     const p = progress.get(lead.id)
     const reached = leadReach(lead.furthest_stage, p)
     return {
@@ -138,7 +159,8 @@ export default defineEventHandler(async (event): Promise<GrowthDashboardPayload>
   })
   type Lead = (typeof leads)[number]
 
-  const thisMonth = leads.filter((lead) => lead.createdAt >= monthStart)
+  const thisMonth = leads.filter((lead) => lead.createdAt >= monthStart && lead.createdAt < monthEnd)
+  const convertedHere = convertedRows.filter((lead) => inChannel(lead.source))
 
   // 'lost' is not a step: a lead that reached Booked and was then lost still
   // reached Booked, which is the drop-off the funnel exists to show.
@@ -151,7 +173,7 @@ export default defineEventHandler(async (event): Promise<GrowthDashboardPayload>
   // Only this month's row: the filter used to be ">= this month", which
   // would have added any figure typed in ahead for next month.
   const spendByChannel = new Map<string, number>()
-  for (const row of spendRows ?? []) {
+  for (const row of (spendRows ?? []).filter((r) => onlyChannel === null || r.channel === onlyChannel)) {
     spendByChannel.set(row.channel, (spendByChannel.get(row.channel) ?? 0) + row.amount_cents)
   }
   const totalSpend = [...spendByChannel.values()].reduce((sum, cents) => sum + cents, 0)
@@ -161,9 +183,9 @@ export default defineEventHandler(async (event): Promise<GrowthDashboardPayload>
   // conversion happened -- this month's spend against this month's new
   // patients. The funnel above stays a cohort of this month's arrivals,
   // which is what a drop-off chart has to be.
-  const revenueCents = convertedRows.reduce((sum, lead) => sum + (lead.estimated_value_cents ?? defaultCents ?? 0), 0)
+  const revenueCents = convertedHere.reduce((sum, lead) => sum + (lead.estimated_value_cents ?? defaultCents ?? 0), 0)
   const convertedIn = (channel: string | null) =>
-    channel === null ? convertedRows.length : convertedRows.filter((lead) => channelOf(lead.source) === channel).length
+    channel === null ? convertedHere.length : convertedHere.filter((lead) => channelOf(lead.source) === channel).length
 
   // --- Channels -----------------------------------------------------------
   function channelFigures(mine: Lead[], converted: number, spend: number | null): Omit<GrowthChannelPayload, 'channel'> {
@@ -182,7 +204,7 @@ export default defineEventHandler(async (event): Promise<GrowthDashboardPayload>
 
   const channelNames = new Set<string>([
     ...leads.map((lead) => channelOf(lead.source)),
-    ...convertedRows.map((lead) => channelOf(lead.source)),
+    ...convertedHere.map((lead) => channelOf(lead.source)),
     ...spendByChannel.keys(),
   ])
   const channels: GrowthChannelPayload[] = [...channelNames]
@@ -244,10 +266,13 @@ export default defineEventHandler(async (event): Promise<GrowthDashboardPayload>
 
   return {
     month,
+    current: month === currentMonth,
+    channel: onlyChannel,
+    channelOptions,
     newLeads: thisMonth.length,
     leads90d: leads.filter((lead) => lead.createdAt >= ninetyDaysAgo).length,
     spendCents: hasSpend ? totalSpend : null,
-    converted: convertedRows.length,
+    converted: convertedHere.length,
     revenueCents,
     funnel,
     channels,
@@ -257,9 +282,17 @@ export default defineEventHandler(async (event): Promise<GrowthDashboardPayload>
     // What the receptionist did this month, from the records it leaves;
     // explicitly null without one, so the page knows the difference between
     // "no receptionist" and "failed to load".
-    ai: await aiSummary(event, accountId, subscription),
+    // Only for this month: the receptionist's figures are always the current
+    // month's, and beside an earlier month they would be read as that one's.
+    ai: month === currentMonth ? await aiSummary(event, accountId, subscription) : null,
   }
 })
+
+/** "2026-12" -> "2027-01-01": where a month ends, as startOfLocalDate reads it. */
+function nextMonthOf(month: string) {
+  const [y, m] = month.split('-').map(Number) as [number, number]
+  return m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`
+}
 
 async function aiSummary(event: Parameters<typeof serverSupabaseServiceRole>[0], accountId: string, subscription: Parameters<typeof hasReceptionist>[0]) {
   if (!hasReceptionist(subscription)) return null

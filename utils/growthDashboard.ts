@@ -71,6 +71,12 @@ export interface GrowthAiSummary {
 
 export interface GrowthDashboardData {
   periodLabel: string
+  /** "2026-10": the month the figures cover. */
+  month: string
+  /** The channels the dropdown offers: key as the API names it, label as the screen does. */
+  channelOptions: { value: string; label: string }[]
+  /** Index into `trend` of the weeks inside the month on screen, drawn in ink. */
+  trendCurrent: number[]
   kpis: GrowthKpi[]
   funnelStages: GrowthFunnelStage[]
   funnelSteps: GrowthFunnelStep[]
@@ -113,6 +119,12 @@ export type GrowthAlertPayload =
 export interface GrowthDashboardPayload {
   /** The month the figures cover, "2026-10", in the clinic's own time zone. */
   month: string
+  /** False when ?month= picked an earlier month than the clinic's current one. */
+  current?: boolean
+  /** The one channel the figures are narrowed to (?channel=), or null for all. */
+  channel?: string | null
+  /** Every channel with leads, conversions or spend in the window, unfiltered. */
+  channelOptions?: string[]
   newLeads: number
   leads90d: number
   /** null when nothing was recorded, which is not the same as zero spent. */
@@ -175,7 +187,8 @@ export function growthDashboardView(p: GrowthDashboardPayload, t: T, lang: UiLan
   const kpis: GrowthKpi[] = [
     {
       key: 'leads',
-      label: t('New leads this month', 'Leads nuevos este mes'),
+      // "this month" only when it is: the period dropdown can show an earlier one.
+      label: p.current === false ? t('New leads', 'Leads nuevos') : t('New leads this month', 'Leads nuevos este mes'),
       value: String(p.newLeads),
       delta: t(`${p.leads90d} in 90 days`, `${p.leads90d} en 90 días`),
       tone: 'neutral',
@@ -319,6 +332,11 @@ export function growthDashboardView(p: GrowthDashboardPayload, t: T, lang: UiLan
   })
 
   const [year, month] = p.month.split('-').map(Number)
+  // A week belongs to the month on screen when any of its days does.
+  const trendCurrent = p.trend.flatMap((point, i) => {
+    const end = new Date(Date.parse(`${point.weekStart}T12:00:00Z`) + 6 * 86_400_000).toISOString().slice(0, 7)
+    return point.weekStart.slice(0, 7) <= p.month && end >= p.month ? [i] : []
+  })
   const trend = p.trend.map((point) => ({
     label: new Date(`${point.weekStart}T12:00:00Z`).toLocaleDateString(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' }),
     leads: point.leads,
@@ -327,6 +345,9 @@ export function growthDashboardView(p: GrowthDashboardPayload, t: T, lang: UiLan
 
   return {
     periodLabel: new Date(Date.UTC(year!, month! - 1, 15)).toLocaleDateString(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }),
+    month: p.month,
+    channelOptions: (p.channelOptions ?? []).map((c) => ({ value: c, label: channelName(c) })),
+    trendCurrent,
     kpis,
     funnelStages,
     funnelSteps,

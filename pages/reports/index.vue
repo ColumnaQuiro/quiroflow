@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { newBlockId, normaliseBlocks, pageTemplates } from '~/utils/reportBlocks'
+import { newBlockId, pageTemplates } from '~/utils/reportBlocks'
 
 const ICONS = {
   bell: 'M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0',
@@ -15,50 +15,54 @@ const ICONS = {
   badgeCheck:
     'M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z',
   arrowDownTray: 'M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3',
+  // A page of figures: a sheet with a folded corner.
+  page: 'M6 3h8l4 4v14H6zM14 3v4h4',
   // A cake with one candle, as the calendar's birthday chip.
   cake: 'M12 3c.7.8 1 1.4 1 1.9a1 1 0 01-2 0c0-.5.3-1.1 1-1.9zM12 7.5v4M5 11.5h14a1.5 1.5 0 011.5 1.5v7.5h-17V13A1.5 1.5 0 015 11.5zM3.5 16c1.4 1 2.8 1 4.2 0s2.8-1 4.3 0 2.8 1 4.3 0 2.8-1 4.2 0',
 }
 const t = useT()
+// Grouped as Settings home C (lujo y simplicidad, 7 Dec 2026): the group on
+// the left, one line per report with its icon and a short sentence.
 const allGroups = computed(() => [
   {
-    label: t('Operations', 'Operaciones'),
+    label: t('Money', 'Dinero'),
     items: [
-      { to: '/reports/scheduled-reminders', label: t('Scheduled Reminders', 'Recordatorios programados'), description: t('WhatsApp delivery status and who has confirmed, is pending, or wants to reschedule.', 'Estado de entrega de WhatsApp y quién ha confirmado, está pendiente o quiere reprogramar.'), icon: ICONS.bell },
-      { to: '/reports/communications', label: t('Communications', 'Comunicaciones'), description: t('Every WhatsApp, email, app message and push sent to patients and leads, with its status.', 'Todos los WhatsApp, correos, mensajes en la app y push enviados a pacientes y leads, con su estado.'), icon: ICONS.bell },
-      { to: '/reports/upcoming-visits', label: t('Upcoming Visits', 'Próximas visitas'), description: t('How appointments are distributed across the month.', 'Cómo se distribuyen las citas a lo largo del mes.'), icon: ICONS.calendar },
-      { to: '/reports/birthdays', label: t('Birthdays', 'Cumpleaños'), description: t('Whose birthday is coming up, the age they turn, and whether they are booked on the day.', 'A quién le toca cumplir años, cuántos cumple y si tiene cita ese día.'), icon: ICONS.cake },
-      { to: '/reports/patient-flow', label: t('Patient Flow', 'Flujo de pacientes'), description: t('How long patients are in the clinic, from arrival to processed, and how punctually they arrive.', 'Cuánto tiempo pasan los pacientes en la clínica, de la llegada a procesada, y con qué puntualidad llegan.'), icon: ICONS.squares },
-      { to: '/reports/appointment-distribution', label: t('Appointment Distribution', 'Distribución de citas'), description: t('Which shift/time of day performs best, by volume and completion.', 'Qué turno/hora del día rinde mejor, por volumen y finalización.'), icon: ICONS.squares },
-    ],
-  },
-  {
-    label: t('Growth & Performance', 'Crecimiento y rendimiento'),
-    items: [
-      { to: '/reports/leads', label: t('Leads', 'Leads'), description: t('How many leads came in, from which channel and campaign, what each cost and how many became patients.', 'Cuántos leads entraron, de qué canal y campaña, cuánto costó cada uno y cuántos acabaron siendo pacientes.'), icon: ICONS.trendingUp },
-      { to: '/reports/retention', label: t('Retention', 'Retención'), description: t('Who comes back by month of first visit, rebooking by practitioner, and care plans left unfinished.', 'Quién vuelve según el mes de su primera visita, reservas por profesional y planes sin terminar.'), icon: ICONS.trendingUp },
-      { to: '/reports/recalls', label: t('Recalls', 'Recuperaciones'), description: t('What the recall automations brought back: who each one reached, who replied, booked and came.', 'Lo que han recuperado las automatizaciones: a quién llegó cada una, quién respondió, reservó y vino.'), icon: ICONS.trendingUp },
-      { to: '/reports/referrals', label: t('Referrals', 'Recomendaciones'), description: t('Who brought whom through their referral link, who came, and whose reward is still to give.', 'Quién trajo a quién con su enlace, quién vino y a quién falta darle su detalle.'), icon: ICONS.trendingUp },
-      { to: '/reports/statistics', label: t('Statistics', 'Estadísticas'), description: t('First visits, reports, revisions, PVA, conversion, and retention.', 'Primeras visitas, informes, revisiones, PVA, conversión y retención.'), icon: ICONS.chartBar },
-      { to: '/reports/income-performance', label: t('Income Performance', 'Rendimiento de ingresos'), description: t('Compare practitioners and months side by side, with growth curves.', 'Compara profesionales y meses uno junto a otro, con curvas de crecimiento.'), icon: ICONS.trendingUp },
-    ],
-  },
-  {
-    label: t('Financial', 'Financiero'),
-    items: [
-      { to: '/reports/income', label: t('Income & Payments', 'Ingresos y pagos'), description: t('Revenue by day/week/month/year, payment method, practitioner, visit type.', 'Ingresos por día/semana/mes/año, método de pago, profesional y tipo de visita.'), icon: ICONS.billing },
-      { to: '/reports/commissions', label: t('Commissions', 'Comisiones'), description: t("What each person earned in a month from their pay plan: fixed, % of payments, per visit with tiers, bonuses.", 'Lo que ha generado cada persona en el mes según su retribución: fijo, % de cobros, por visita con tramos y pluses.'), icon: ICONS.billing },
-      { to: '/reports/profitability', label: t('Profitability by practitioner', 'Rentabilidad por profesional'), description: t('What each practitioner brings in beside what they cost, by month: margin, per visit and per hour.', 'Lo que aporta cada profesional frente a lo que cuesta, por mes: margen, por visita y por hora.'), icon: ICONS.billing },
+      { to: '/reports/income', label: t('Income & Payments', 'Ingresos y pagos'), description: t('Revenue over time, by method, practitioner, and service', 'Ingresos a lo largo del tiempo, por método, profesional y servicio'), icon: ICONS.billing },
       { to: '/reports/daily-transactions', label: t('Daily Transactions', 'Transacciones del día'), description: t('Every payment and refund on a given day, for end-of-day cash reconciliation.', 'Todos los pagos y reembolsos de un día, para el cuadre de caja.'), icon: ICONS.calendar },
-      { to: '/reports/debtors', label: t('Debtors', 'Deudores'), description: t('Package/bono purchases with no paid receipt, and how much is outstanding.', 'Compras de bonos/paquetes sin recibo pagado y cuánto queda pendiente.'), icon: ICONS.exclamationTriangle },
+      { to: '/reports/debtors', label: t('Debtors', 'Deudores'), description: t('Package/bono purchases with no paid receipt', 'Compras de bonos/paquetes sin recibo pagado'), icon: ICONS.exclamationTriangle },
       { to: '/billing/third-parties', label: t('Third parties owed', 'Pendiente de terceros'), description: t('What insurers, mutuas and companies owe, aged, and the payments received from them.', 'Lo que deben aseguradoras, mutuas y empresas, por antigüedad, y los cobros recibidos.'), icon: ICONS.billing },
-      { to: '/reports/memberships', label: t('Memberships', 'Membresías'), description: t('Active membership count, monthly revenue, and failed payments.', 'Número de membresías activas, ingresos mensuales y pagos fallidos.'), icon: ICONS.badgeCheck },
+      { to: '/reports/facturas', label: t('Issued facturas', 'Facturas emitidas'), description: t('Every factura issued in the period, with its IVA', 'Todas las facturas emitidas en el periodo, con su IVA'), icon: ICONS.billing },
+      { to: '/reports/gestoria', label: t('Accountant', 'Gestoría'), description: t('Facturas, IVA and visits for the quarter, in one download', 'Facturas, IVA y visitas del trimestre, en una descarga'), icon: ICONS.arrowDownTray },
+      { to: '/reports/commissions', label: t('Commissions', 'Comisiones'), description: t('What each person earned, from their pay plan', 'Lo que ha generado cada persona, según su retribución'), icon: ICONS.billing },
+      { to: '/reports/profitability', label: t('Profitability by practitioner', 'Rentabilidad por profesional'), description: t('What each practitioner brings in, beside what they cost', 'Lo que aporta cada profesional, frente a lo que cuesta'), icon: ICONS.billing },
+      { to: '/reports/income-performance', label: t('Income Performance', 'Rendimiento de ingresos'), description: t('Compare practitioners month over month', 'Compara profesionales mes a mes'), icon: ICONS.trendingUp },
+      { to: '/reports/memberships', label: t('Memberships', 'Membresías'), description: t('Active count, monthly revenue, and failed payments', 'Recuento activo, ingresos mensuales y pagos fallidos'), icon: ICONS.badgeCheck },
+    ],
+  },
+  {
+    label: t('Schedule & patients', 'Agenda y pacientes'),
+    items: [
+      { to: '/reports/statistics', label: t('Statistics', 'Estadísticas'), description: t('Visit-type counts, conversion, and retention', 'Recuentos por tipo de visita, conversión y retención'), icon: ICONS.chartBar },
+      { to: '/reports/upcoming-visits', label: t('Upcoming Visits', 'Próximas visitas'), description: t('Appointment distribution across the month', 'Distribución de citas a lo largo del mes'), icon: ICONS.calendar },
+      { to: '/reports/appointment-distribution', label: t('Appointment Distribution', 'Distribución de citas'), description: t('Volume and show-up rate by shift and time of day', 'Volumen y tasa de asistencia por turno y hora del día'), icon: ICONS.squares },
+      { to: '/reports/patient-flow', label: t('Patient Flow', 'Flujo de pacientes'), description: t('Time in the clinic and punctuality', 'Tiempo en la clínica y puntualidad'), icon: ICONS.squares },
+      { to: '/reports/retention', label: t('Retention', 'Retención'), description: t('Who comes back, and who finishes their plan', 'Quién vuelve y quién termina su plan'), icon: ICONS.trendingUp },
+      { to: '/reports/birthdays', label: t('Birthdays', 'Cumpleaños'), description: t('Whose birthday is coming up', 'A quién le toca cumplir años'), icon: ICONS.cake },
+      { to: '/reports/referrals', label: t('Referrals', 'Recomendaciones'), description: t('Who brought whom, and who is owed a thank-you', 'Quién trajo a quién, y a quién le debemos un detalle'), icon: ICONS.trendingUp },
+    ],
+  },
+  {
+    label: t('Messages & growth', 'Mensajes y crecimiento'),
+    items: [
+      { to: '/reports/scheduled-reminders', label: t('Scheduled Reminders', 'Recordatorios programados'), description: t('WhatsApp delivery and confirmation status', 'Estado de entrega y confirmación de WhatsApp'), icon: ICONS.bell },
+      { to: '/reports/communications', label: t('Communications', 'Comunicaciones'), description: t('Every message sent to patients and leads', 'Todos los mensajes enviados a pacientes y leads'), icon: ICONS.bell },
+      { to: '/reports/leads', label: t('Leads', 'Leads'), description: t('How many came in, from where, what they cost and how many became patients', 'Cuántos entran, de dónde, cuánto cuestan y cuántos acaban siendo pacientes'), icon: ICONS.trendingUp },
+      { to: '/reports/recalls', label: t('Recalls', 'Recuperaciones'), description: t('What the recall automations brought back', 'Lo que han recuperado las automatizaciones'), icon: ICONS.trendingUp },
     ],
   },
   {
     label: t('Data', 'Datos'),
     items: [
-      { to: '/reports/facturas', label: t('Issued facturas', 'Facturas emitidas'), description: t('Every factura issued in a period: number, recipient, base, IVA and total, as a CSV too.', 'Todas las facturas emitidas en un periodo: número, destinatario, base, IVA y total, también en CSV.'), icon: ICONS.billing },
-      { to: '/reports/gestoria', label: t('Accountant', 'Gestoría'), description: t('Facturas, IVA and visits with DNI for the quarter, in one download.', 'Facturas, IVA y visitas con DNI del trimestre, en una descarga.'), icon: ICONS.arrowDownTray },
       { to: '/reports/data-exports', label: t('Data Exports', 'Exportaciones de datos'), description: t('Patients and appointments as a spreadsheet; patients missing an email, phone or a form.', 'Pacientes y citas en hoja de cálculo; pacientes sin correo, teléfono o formulario.'), icon: ICONS.arrowDownTray },
     ],
   },
@@ -101,15 +105,12 @@ onMounted(async () => {
 })
 const cards = computed(() =>
   pages.value.map((p) => {
-    const blocks = normaliseBlocks(p.blocks)
     const who = p.visibility === 'clinic' ? t('Whole clinic', 'Toda la clínica') : t('Only me', 'Solo yo')
     const by = p.created_by ? memberNames.value.get(p.created_by) : null
     const when = new Date(p.updated_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
     return {
       ...p,
-      blocks,
       meta: [who, by, t(`edited ${when}`, `editada el ${when}`)].filter(Boolean).join(' · '),
-      summary: blocks.slice(0, 4).map((b) => b.title).join(', '),
     }
   }),
 )
@@ -152,73 +153,67 @@ async function createPage() {
   creating.value = false
   router.push({ path: `/reports/pages/${data.id}`, query: tpl ? {} : { edit: '1' } })
 }
-const SPAN_MINI: Record<number, string> = {
-  2: 'col-span-2',
-  3: 'col-span-3',
-  4: 'col-span-4',
-  5: 'col-span-5',
-  6: 'col-span-6',
-  7: 'col-span-7',
-  8: 'col-span-8',
-  9: 'col-span-9',
-  10: 'col-span-10',
-  11: 'col-span-11',
-  12: 'col-span-12',
-}
 </script>
 
 <template>
   <div class="flex h-full flex-col">
     <PageHeader :title="t('Reports', 'Informes')">
-      <UiBtn variant="primary" data-cy="report-page-new" @click="openCreate()">+ {{ t('New report page', 'Nueva página de informes') }}</UiBtn>
+      <button
+        type="button"
+        data-cy="report-page-new"
+        :aria-label="t('New report page', 'Nueva página de informes')"
+        :data-tip="t('New report page', 'Nueva página de informes')"
+        class="flex h-9 w-9 items-center justify-center rounded-ctl text-ink-600 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus touch:h-11 touch:w-11"
+        @click="openCreate()"
+      >
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2.5h5.5L12.5 5.5v8h-8.5zM9.5 2.5v3h3M8.25 8v4M6.25 10h4" /></svg>
+      </button>
     </PageHeader>
-    <div class="flex-1 overflow-y-auto">
-      <div class="p-4 sm:p-6">
-        <p class="text-[13px] text-ink-muted2">{{ t('Metrics across patients, appointments, and billing. Each report below has its own filters and date range.', 'Métricas de pacientes, citas y facturación. Cada informe tiene sus propios filtros y periodo.') }}</p>
-        <p v-if="reportsPractitionerId" class="mt-3 max-w-[960px] rounded-ctl border border-line bg-surface-subtle px-3.5 py-3 text-[13.5px] leading-snug text-ink-700" data-cy="reports-own-only-note">
+    <div class="flex-1 overflow-y-auto bg-surface">
+      <div class="mx-auto max-w-[1180px] px-4 pb-16 pt-6 sm:px-8 sm:pt-8">
+        <p v-if="reportsPractitionerId" class="mb-5 flex items-center gap-2 text-[13px] text-ink-700" data-cy="reports-own-only-note">
+          <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="8" cy="8" r="6" /><path d="M8 5v3.5M8 11h.01" stroke-linecap="round" /></svg>
           {{ t('Your role shows you only your own figures: your appointments, your takings and your patients.', 'Tu rol te enseña solo tus datos: tus citas, tus cobros y tus pacientes.') }}
         </p>
-        <section class="mt-6 max-w-[960px]" data-cy="report-pages">
-          <h2 class="text-[15px] font-semibold text-ink-900">{{ t('Report pages', 'Páginas de informes') }}</h2>
-          <p class="mt-0.5 text-[13px] text-ink-muted2">{{ t('Your own dashboards: the numbers you look at together on one page, downloadable as a PDF.', 'Tus propios paneles: las cifras que miras juntas en una página, descargables en PDF.') }}</p>
-          <div class="mt-3.5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <template v-if="pagesLoading">
-              <UiSkeleton v-for="i in 3" :key="i" class="h-40 rounded-card" />
-            </template>
-            <NuxtLink
-              v-for="p in cards"
-              v-else
-              :key="p.id"
-              :to="`/reports/pages/${p.id}`"
-              class="group flex flex-col overflow-hidden rounded-card border border-line bg-surface shadow-card transition-colors hover:border-brand-tintBorder"
-              data-cy="report-page-card"
-            >
-              <div class="grid grid-cols-12 gap-1 border-b border-line-row bg-surface-subtle p-3" aria-hidden="true">
-                <span v-for="b in p.blocks.slice(0, 8)" :key="b.id" :class="[SPAN_MINI[b.span], b.config.chart === 'number' ? 'h-4 bg-brand-tint' : 'h-8 bg-brand-tintBorder']" class="rounded-sm" />
-                <span v-if="p.blocks.length === 0" class="col-span-12 h-8 rounded-sm border border-dashed border-line-control" />
-              </div>
-              <div class="flex flex-col gap-0.5 p-3">
-                <span class="text-[14px] font-normal text-ink-900 group-hover:text-brand-text">{{ p.name }}</span>
-                <span class="line-clamp-1 text-[12.5px] text-ink-muted2">{{ p.summary || t('No blocks yet', 'Sin bloques todavía') }}</span>
-                <span class="text-[12px] text-ink-faint2">{{ p.meta }}</span>
-              </div>
-            </NuxtLink>
+
+        <!-- The clinic's own pages first, then the standard reports. -->
+        <section aria-labelledby="reports-group-pages" class="flex flex-col gap-x-8 gap-y-1 border-t border-line-divider py-5 lg:flex-row lg:py-6" data-cy="report-pages">
+          <h2 id="reports-group-pages" class="px-3.5 text-[14px] font-medium text-ink-900 lg:w-[200px] lg:shrink-0 lg:px-0 lg:pt-3.5">{{ t('Your pages', 'Tus páginas') }}</h2>
+          <div v-if="pagesLoading" class="grid min-w-0 flex-1 grid-cols-1 gap-x-4 sm:grid-cols-2">
+            <UiSkeleton v-for="i in 2" :key="i" class="m-3.5 h-9 rounded-ctl" />
           </div>
-          <div class="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-card border border-dashed border-line-control px-3.5 py-2.5 text-[13px] text-ink-muted2">
-            <button type="button" class="font-normal text-brand-text hover:underline" @click="openCreate()">+ {{ t('New page', 'Nueva página') }}</button>
-            <span>{{ t('— start empty, or from a template:', '— vacía, o desde una plantilla:') }}</span>
+          <p v-else-if="cards.length === 0" class="min-w-0 flex-1 px-3.5 text-[13.5px] leading-relaxed text-ink-muted2 lg:px-0 lg:pt-3.5">
+            {{ t('The numbers you look at together, on one page. Start with', 'Las cifras que miras juntas, en una página. Empieza con') }}
             <template v-for="(tpl, i) in templates" :key="tpl.key">
-              <span v-if="i > 0" aria-hidden="true">·</span>
-              <button type="button" class="text-brand-text hover:underline" :data-cy="`report-template-${tpl.key}`" @click="openCreate(tpl.key)">{{ tpl.name }}</button>
-            </template>
+              <span v-if="i > 0">{{ i === templates.length - 1 ? ` ${t('or', 'o')} ` : ', ' }}</span>
+              <button type="button" class="text-ink-900 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-500" :data-cy="`report-template-${tpl.key}`" @click="openCreate(tpl.key)">{{ tpl.name }}</button>
+            </template>.
+          </p>
+          <div v-else class="grid min-w-0 flex-1 grid-cols-1 gap-x-4 gap-y-0.5 sm:grid-cols-2">
+            <NuxtLink v-for="p in cards" :key="p.id" :to="`/reports/pages/${p.id}`" class="flex items-start gap-3.5 rounded-[10px] p-3.5 transition-colors hover:bg-surface-page" data-cy="report-page-card">
+              <svg class="mt-px h-5 w-5 shrink-0 text-ink-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" :d="ICONS.page" /></svg>
+              <span class="min-w-0">
+                <span class="block text-[14px] text-ink-900">{{ p.name }}</span>
+                <span class="mt-0.5 block truncate text-[13px] leading-snug text-ink-muted2">{{ p.meta }}</span>
+              </span>
+            </NuxtLink>
           </div>
         </section>
 
-        <div class="mt-10 max-w-[960px]">
-          <h2 class="text-[15px] font-semibold text-ink-900">{{ t('Standard reports', 'Informes estándar') }}</h2>
-          <p class="mb-5 mt-0.5 text-[13px] text-ink-muted2">{{ t('Each one downloads as a PDF with its filters, and its sections can be added to a report page.', 'Cada uno se descarga en PDF con sus filtros, y sus secciones se pueden añadir a una página de informes.') }}</p>
-          <IconLinkGrid :groups="groups" />
-        </div>
+        <section v-for="(group, gi) in groups" :key="group.label" :aria-labelledby="`reports-group-${gi}`" class="flex flex-col gap-x-8 gap-y-1 border-t border-line-divider py-5 lg:flex-row lg:py-6">
+          <h2 :id="`reports-group-${gi}`" class="px-3.5 text-[14px] font-medium text-ink-900 lg:w-[200px] lg:shrink-0 lg:px-0 lg:pt-3.5">{{ group.label }}</h2>
+          <div class="grid min-w-0 flex-1 grid-cols-1 gap-x-4 gap-y-0.5 sm:grid-cols-2">
+            <NuxtLink v-for="item in group.items" :key="item.to" :to="item.to" class="flex items-start gap-3.5 rounded-[10px] p-3.5 transition-colors hover:bg-surface-page" :data-cy="`reports-link-${item.to.split('/').pop()}`">
+              <svg class="mt-px h-5 w-5 shrink-0 text-ink-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" :d="item.icon" />
+              </svg>
+              <span class="min-w-0">
+                <span class="block text-[14px] text-ink-900">{{ item.label }}</span>
+                <span class="mt-0.5 block text-[13px] leading-snug text-ink-muted2">{{ item.description }}</span>
+              </span>
+            </NuxtLink>
+          </div>
+        </section>
       </div>
     </div>
 

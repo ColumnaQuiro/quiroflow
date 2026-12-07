@@ -18,6 +18,7 @@ const supabase = useSupabaseClient()
 const route = useRoute()
 const t = useT()
 const { can } = usePermission()
+const toast = useToast()
 
 const statusFilter = ref<StatusFilter>('unpaid')
 const invoices = ref<InvoiceRow[]>([])
@@ -25,9 +26,6 @@ const loading = ref(true)
 // Null until counted: "· 0" on every chip while the counts were on their way
 // read as an empty clinic.
 const counts = ref<Record<StatusFilter, number> | null>(null)
-const outstandingCents = ref(0)
-const outstandingCount = ref(0)
-const statsLoaded = ref(false)
 
 // Same 25-per-page + 10-button cap as the Patients table. This list used to
 // have no .range() at all, which meant "Paid" and "All" pulled every invoice
@@ -37,7 +35,6 @@ const PAGE_SIZE = 25
 const page = ref(1)
 const totalCount = ref(0)
 const totalPages = computed(() => Math.max(1, Math.ceil(totalCount.value / PAGE_SIZE)))
-const visiblePages = computed(() => Array.from({ length: Math.min(totalPages.value, 10) }, (_, i) => i + 1))
 
 // Carried over from the invoice detail page's "Back to billing" link so the
 // row the user just came from keeps its selected treatment on return --
@@ -46,7 +43,7 @@ const highlightId = computed(() => (route.query.highlight as string) || '')
 
 // Search by patient or receipt number, and sort. With 599 unpaid receipts a
 // list in date order alone left "who owes the most" and "find this one"
-// to paging. The chips, the header's outstanding and the list all follow
+// to paging. The pills and the list both follow
 // the search, as they follow the patient filter.
 const search = ref('')
 const appliedSearch = ref('')
@@ -98,17 +95,20 @@ function clearPatientFilter() {
   navigateTo({ path: route.path, query })
 }
 
+// One pill group: what is owed, what is paid, everything. Void receipts are
+// the rare look-up, so they sit under the funnel (More filters) rather than
+// as a fourth pill.
 const FILTERS = computed<{ value: StatusFilter; label: string }[]>(() => [
   { value: 'unpaid', label: t('Unpaid', 'Impagadas') },
   { value: 'paid', label: t('Paid', 'Pagadas') },
-  { value: 'void', label: t('Void', 'Anuladas') },
   { value: 'all', label: t('All', 'Todas') },
 ])
-
-const STATUS_TONE: Record<string, 'success' | 'danger' | 'neutral'> = {
-  paid: 'success',
-  unpaid: 'danger',
-  void: 'neutral',
+const moreOpen = ref(false)
+const moreRoot = ref<HTMLElement | null>(null)
+useDismissOnOutside(moreRoot, moreOpen)
+function pickVoid() {
+  statusFilter.value = statusFilter.value === 'void' ? 'unpaid' : 'void'
+  moreOpen.value = false
 }
 
 // Chips and pages can be clicked faster than a page of invoices comes back;
@@ -130,26 +130,21 @@ async function load() {
   loading.value = false
 }
 
-// The four chips, what is outstanding and the filtered patient's name, in one
-// request (billing_invoice_stats). They were four head-only counts, every
-// unpaid invoice a page at a time, then those invoices' payments 150 ids to a
-// URL, then the name: ten or so requests on opening the page and again on
-// every search, queueing behind each other on a two-core database.
+// The chip counts and the filtered patient's name, in one request
+// (billing_invoice_stats), under the same patient filter and search as the
+// list. Counted by the database -- never tallied here from fetched rows, which
+// is what once capped every chip at 1000 while production had 3,278 invoices.
+// The function is handed the patients the search already resolved for the
+// list, so a chip counting the whole account while the list shows one patient
+// (or one search) cannot happen.
 //
-// The counts are counted by the database, under the same patient filter and
-// search as the list -- never tallied here from fetched rows, which is what
-// once capped every chip at 1000 while production had 3,278 invoices. The
-// function is handed the patients the search already resolved for the list,
-// so a chip counting the whole account while the list shows one patient (or
-// one search) cannot happen.
-//
-// The outstanding figure is still summed here, by the same line as before,
-// from every unpaid invoice and every payment against one: the function
-// returns those rows, uncapped, and does no arithmetic on them.
+// It also returns the unpaid rows the header's "X outstanding across N
+// receipts" line was summed from. That line is gone (the Unpaid pill and the
+// red amounts say it), so they are not read.
 let statsToken = 0
 async function loadStats() {
   const token = ++statsToken
-  const { data, error } = await supabase.rpc('billing_invoice_stats' as never, {
+  const { data } = await supabase.rpc('billing_invoice_stats' as never, {
     p_patient_id: patientId.value || null,
     p_term: sanitizeSearchToken(appliedSearch.value).trim(),
     p_search_patient_ids: searchPatientIds.value,
@@ -157,23 +152,10 @@ async function loadStats() {
   if (token !== statsToken) return
   const stats = (data ?? {}) as unknown as {
     counts?: Record<StatusFilter, number>
-    unpaid?: { id: string; total_cents: number }[]
-    unpaid_payments?: { invoice_id: string | null; amount_cents: number }[]
     patient?: { first_name: string; last_name: string | null } | null
   }
   counts.value = { all: stats.counts?.all ?? 0, unpaid: stats.counts?.unpaid ?? 0, paid: stats.counts?.paid ?? 0, void: stats.counts?.void ?? 0 }
   patientName.value = stats.patient ? [stats.patient.first_name, stats.patient.last_name].filter(Boolean).join(' ') : ''
-  // A failed read leaves the header without its figure, as it always did,
-  // rather than claiming nothing is outstanding.
-  if (error) return
-
-  const rows = stats.unpaid ?? []
-  const paidByInvoice: Record<string, number> = {}
-  for (const p of stats.unpaid_payments ?? []) if (p.invoice_id) paidByInvoice[p.invoice_id] = (paidByInvoice[p.invoice_id] ?? 0) + p.amount_cents
-
-  outstandingCents.value = rows.reduce((sum, r) => sum + Math.max(0, r.total_cents - (paidByInvoice[r.id] ?? 0)), 0)
-  outstandingCount.value = rows.length
-  statsLoaded.value = true
 }
 
 onMounted(() => {
@@ -194,7 +176,6 @@ watch(appliedSearch, async () => {
   page.value = 1
   selected.value = new Set()
   counts.value = null
-  statsLoaded.value = false
   load()
   loadStats()
 })
@@ -243,22 +224,46 @@ function onReminded() {
   selected.value = new Set()
 }
 
-const outstandingMeta = computed(() => {
-  if (!statsLoaded.value) return undefined
-  // formatEur like every other amount: this was the one euro figure built by
-  // hand, in English style ("€33,842"), on a page that writes "45,00 €".
-  const amount = formatEur(outstandingCents.value)
-  const noun = outstandingCount.value === 1 ? t('receipt', 'recibo') : t('receipts', 'recibos')
-  return t(
-    `${amount} outstanding across ${outstandingCount.value} ${noun}`,
-    `${amount} pendiente en ${outstandingCount.value} ${noun}`,
-  )
+// "1–25 of 460", for the footer.
+const rangeSummary = computed(() => {
+  const from = totalCount.value ? (page.value - 1) * PAGE_SIZE + 1 : 0
+  const to = Math.min(page.value * PAGE_SIZE, totalCount.value)
+  return t(`${from}–${to} of ${totalCount.value}`, `${from}–${to} de ${totalCount.value}`)
 })
 
-function initials(row: InvoiceRow) {
-  const f = row.patients?.first_name?.[0] ?? ''
-  const l = row.patients?.last_name?.[0] ?? ''
-  return (f + l).toUpperCase() || '?'
+// Every receipt the filters, search and order leave, as a CSV -- not only the
+// page on screen. Read 1000 at a time, the most PostgREST hands back at once.
+const exporting = ref(false)
+async function exportCsv() {
+  if (exporting.value) return
+  exporting.value = true
+  try {
+    const rows: InvoiceRow[] = []
+    for (let from = 0; ; from += 1000) {
+      let query = scoped(supabase.from('invoices').select('id, patient_id, invoice_number, status, total_cents, created_at, patients(first_name, last_name)'))
+      if (sort.value === 'largest' || sort.value === 'smallest') query = query.order('total_cents', { ascending: sort.value === 'smallest' })
+      query = query.order('created_at', { ascending: sort.value === 'oldest' }).order('id')
+      if (statusFilter.value !== 'all') query = query.eq('status', statusFilter.value)
+      const { data, error } = await query.range(from, from + 999)
+      if (error) throw error
+      rows.push(...((data as unknown as InvoiceRow[]) ?? []))
+      if (!data || data.length < 1000) break
+    }
+    const { sheetCsv, saveSheetFile } = await import('~/utils/spreadsheetFile')
+    const header = [t('Receipt', 'Recibo'), t('Date', 'Fecha'), t('Patient', 'Paciente'), t('Status', 'Estado'), t('Amount', 'Importe')]
+    const body = rows.map((r) => [
+      r.invoice_number,
+      r.created_at.slice(0, 10),
+      [r.patients?.first_name, r.patients?.last_name].filter(Boolean).join(' '),
+      statusLabel(r.status),
+      (r.total_cents / 100).toFixed(2).replace('.', ','),
+    ])
+    saveSheetFile(sheetCsv([header, ...body]), `${t('receipts', 'recibos')}-${new Date().toISOString().slice(0, 10)}.csv`)
+  } catch (e) {
+    toast.showToast(t('The receipts could not be exported: ', 'No se han podido exportar los recibos: ') + (e instanceof Error ? e.message : String(e)), 'error')
+  } finally {
+    exporting.value = false
+  }
 }
 
 // In the interface language, with the year once it is not this one: sorted
@@ -286,171 +291,236 @@ const emptyState = computed(() => {
 })
 </script>
 
+
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Billing', 'Facturación')" :meta="outstandingMeta">
-      <UiBtn variant="secondary" @click="navigateTo('/settings/services')">{{ t('Services & products', 'Servicios y productos') }}</UiBtn>
-      <UiBtn variant="secondary" data-cy="billing-third-parties" @click="navigateTo('/billing/third-parties')">{{ t('Third parties', 'Terceros') }}</UiBtn>
-      <UiBtn variant="primary" @click="navigateTo('/billing/new')">+ {{ t('Quick receipt', 'Recibo rápido') }}</UiBtn>
+    <!-- No purple button here: a new receipt is the + in the top bar
+         (AppNewMenu › New receipt), and /billing/new still works. -->
+    <PageHeader :title="t('Billing', 'Facturación')">
+      <UiBtn variant="ghost" @click="navigateTo('/settings/services')">{{ t('Services & products', 'Servicios y productos') }}</UiBtn>
+      <UiBtn variant="ghost" data-cy="billing-third-parties" @click="navigateTo('/billing/third-parties')">{{ t('Third parties', 'Terceros') }}</UiBtn>
     </PageHeader>
 
-    <div class="flex-1 overflow-y-auto bg-surface-page p-4 sm:p-6">
-      <div class="mx-auto max-w-xl">
-        <!-- The active patient filter, as a removable chip. Shown above the
-             status chips because it scopes them: with it on, "Unpaid · 3"
-             means three for this patient, not three for the clinic. -->
-        <div v-if="patientId" class="mb-3 flex flex-wrap items-center gap-2">
-          <span class="flex h-7 items-center gap-2 rounded-ctl border border-brand-tintBorder bg-brand-tint pl-3 pr-1.5 text-[12.5px] font-normal text-brand-text">
-            {{ patientName || t('This patient', 'Este paciente') }}
-            <button
-              type="button"
-              class="flex h-5 w-5 items-center justify-center rounded-full text-brand-text hover:bg-brand-tintDeep relative touch:after:absolute touch:after:-inset-3 touch:after:content-['']"
-              :aria-label="t('Show every patient', 'Mostrar todos los pacientes')"
-              @click="clearPatientFilter"
-            >
-              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="h-3 w-3">
-                <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
-              </svg>
-            </button>
-          </span>
-          <NuxtLink :to="`/patients/${patientId}`" class="text-[12.5px] font-normal text-brand-text hover:text-brand-hover">
-            {{ t('Open patient record', 'Abrir ficha del paciente') }}
-          </NuxtLink>
-        </div>
+    <div class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-4 sm:px-8 sm:pt-6">
+      <!-- The active patient filter, as a removable chip. Shown above the
+           status pills because it scopes them: with it on, "Unpaid 3" means
+           three for this patient, not three for the clinic. -->
+      <div v-if="patientId" class="mb-3 flex flex-wrap items-center gap-2">
+        <span class="flex h-7 items-center gap-2 rounded-pill bg-chip-bg2 pl-3 pr-1.5 text-[12.5px] font-normal text-ink-900">
+          {{ patientName || t('This patient', 'Este paciente') }}
+          <button
+            type="button"
+            class="relative flex h-5 w-5 items-center justify-center rounded-full text-ink-500 hover:bg-surface-subtle hover:text-ink-900 touch:after:absolute touch:after:-inset-3 touch:after:content-['']"
+            :aria-label="t('Show every patient', 'Mostrar todos los pacientes')"
+            @click="clearPatientFilter"
+          >
+            <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="h-3 w-3">
+              <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+            </svg>
+          </button>
+        </span>
+        <NuxtLink :to="`/patients/${patientId}`" class="text-[12.5px] font-normal text-ink-700 underline decoration-line-control underline-offset-[3px] hover:text-ink-900">
+          {{ t('Open patient record', 'Abrir ficha del paciente') }}
+        </NuxtLink>
+      </div>
 
-        <div class="flex flex-wrap items-center gap-2">
+      <!-- Tool row: search, one pill group, one dropdown, the funnel for the
+           rest, export. -->
+      <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
+        <label class="relative min-w-0 flex-1 basis-56 sm:max-w-[280px]">
+          <span class="sr-only">{{ t('Search receipts', 'Buscar recibos') }}</span>
+          <svg width="14" height="14" viewBox="0 0 14 14" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint" aria-hidden="true"><circle cx="6" cy="6" r="4.2" stroke="currentColor" stroke-width="1.4" fill="none" /><line x1="9.2" y1="9.2" x2="12" y2="12" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /></svg>
+          <input
+            v-model="search"
+            type="search"
+            autocomplete="off"
+            name="search"
+            data-1p-ignore
+            data-lpignore="true"
+            data-cy="billing-search"
+            :placeholder="t('Patient or receipt number', 'Paciente o número de recibo')"
+            class="h-[34px] w-full rounded-ctl border border-line-control bg-surface pl-[34px] pr-3 text-[13px] text-ink-900 placeholder:text-ink-faint focus:border-ink-500 focus:outline-none touch:h-11"
+          />
+        </label>
+
+        <div role="group" :aria-label="t('Status', 'Estado')" class="flex items-center gap-0.5" data-cy="billing-status">
           <button
             v-for="f in FILTERS"
             :key="f.value"
             type="button"
-            class="flex h-8 items-center gap-1.5 rounded-ctl border px-3 text-[12.5px] font-normal transition-colors touch:h-11"
-            :class="
-              statusFilter === f.value
-                ? 'border-brand-tintBorder bg-brand-tint text-brand-text'
-                : 'border-line-control bg-surface text-ink-muted hover:border-line-controlHover'
-            "
+            :aria-pressed="statusFilter === f.value"
+            class="flex h-[30px] items-center gap-1.5 rounded-pill px-3 text-[13px] outline-none focus-visible:shadow-focus touch:h-11"
+            :class="statusFilter === f.value ? 'bg-chip-bg2 font-medium text-ink-900' : 'font-normal text-ink-600 hover:text-ink-900'"
             @click="statusFilter = f.value"
           >
             {{ f.label }}
-            <span v-if="counts" class="tabular-nums" :class="statusFilter === f.value ? 'text-brand-text/70' : 'text-ink-faint2'">
-              &middot; {{ counts[f.value] }}
-            </span>
+            <span v-if="counts" class="text-[12px] font-normal tabular-nums text-ink-muted2">{{ counts[f.value] }}</span>
             <UiSkeleton v-else class="h-3 w-4 rounded-ctlSm" />
           </button>
         </div>
 
-        <div class="mt-3 flex flex-wrap items-center gap-2">
-          <label class="relative min-w-0 flex-1 basis-56">
-            <span class="sr-only">{{ t('Search receipts', 'Buscar recibos') }}</span>
-            <svg width="13" height="13" viewBox="0 0 14 14" class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-faint" aria-hidden="true"><circle cx="6" cy="6" r="4.2" stroke="currentColor" stroke-width="1.4" fill="none" /><line x1="9.2" y1="9.2" x2="12" y2="12" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /></svg>
-            <input
-              v-model="search"
-              type="search"
-              autocomplete="off"
-              name="search"
-              data-1p-ignore
-              data-lpignore="true"
-              data-cy="billing-search"
-              :placeholder="t('Patient or receipt number', 'Paciente o número de recibo')"
-              class="h-8 w-full rounded-ctl border border-line-control bg-surface pl-8 pr-2.5 text-[13px] text-ink-900 placeholder:text-ink-faint focus:border-brand focus:shadow-focus focus:outline-none touch:h-11"
-            />
-          </label>
-          <label class="flex items-center gap-1.5 text-[12.5px] text-ink-muted">
-            <span class="sr-only">{{ t('Sort', 'Ordenar') }}</span>
-            <select v-model="sort" data-cy="billing-sort" class="h-8 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700 touch:h-11">
-              <option v-for="o in SORTS" :key="o.value" :value="o.value">{{ o.label }}</option>
-            </select>
-          </label>
-        </div>
-
-        <UiEmptyState v-if="!loading && invoices.length === 0" class="mt-4 !px-0 !py-0" :title="emptyState.title" :description="emptyState.description || undefined" data-cy="billing-empty">
-          <template #icon>
-            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-              <path d="M5 2.75h10v14.5l-2.5-1.5-2.5 1.5-2.5-1.5L5 17.25V2.75z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
-              <path d="M7.5 7h5M7.5 10h5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
-            </svg>
-          </template>
-          <template v-if="!appliedSearch && !patientId && statusFilter === 'all'" #actions>
-            <UiBtn variant="primary" @click="navigateTo('/billing/new')">{{ t('Quick receipt', 'Recibo rápido') }}</UiBtn>
-          </template>
-        </UiEmptyState>
-        <div v-else class="mt-4 overflow-hidden rounded-card border border-line bg-surface shadow-card">
-          <!-- Selecting unpaid receipts to remind their patients (openRemind). -->
-          <div v-if="canRemind && !loading && invoices.length" class="flex min-h-11 items-center gap-3 border-b border-line-row px-4 py-2" data-cy="billing-select-bar">
-            <input type="checkbox" class="h-4 w-4 accent-brand touch:h-5 touch:w-5" :checked="allOnPageSelected" :aria-label="t('Select every receipt on this page', 'Seleccionar todos los recibos de esta página')" data-cy="billing-select-page" @change="toggleAllOnPage" />
-            <span class="flex-1 text-[12.5px] text-ink-muted">
-              {{ selected.size ? t(`${selected.size} selected`, `${selected.size} seleccionados`) : t('Select receipts to remind their patients', 'Selecciona recibos para recordárselo a sus pacientes') }}
-            </span>
-            <UiBtn v-if="selected.size" variant="primary" size="sm" data-cy="billing-remind" @click="openRemind">{{ t('Send WhatsApp', 'Enviar WhatsApp') }}</UiBtn>
-          </div>
-          <p v-if="remindTargets && remindSkipped" role="status" class="border-b border-line-row bg-warning-bg px-4 py-2 text-[12.5px] text-warning-text" data-cy="billing-remind-skipped">
-            {{
-              t(
-                `${remindSkipped} ${remindSkipped === 1 ? 'patient is' : 'patients are'} left out: no phone, a minor, or asked not to be contacted.`,
-                `${remindSkipped} ${remindSkipped === 1 ? 'paciente queda' : 'pacientes quedan'} fuera: sin teléfono, menor o no quiere ser contactado.`,
-              )
-            }}
-          </p>
-          <div v-if="loading" class="divide-y divide-line-row">
-            <div v-for="i in 4" :key="i" class="flex items-center justify-between gap-3 px-4 py-3">
-              <UiSkeleton class="h-3.5 w-40 rounded-ctlSm" />
-              <UiSkeleton class="h-3.5 w-16 rounded-ctlSm" />
+        <div class="ml-auto flex items-center gap-0.5">
+          <UiTextSelect
+            v-model="sort"
+            :options="SORTS"
+            default-value="newest"
+            data-cy="billing-sort"
+            :aria-label="t('Sort', 'Ordenar')"
+          />
+          <div ref="moreRoot" class="relative">
+            <button
+              type="button"
+              data-cy="billing-more-filters"
+              :aria-expanded="moreOpen"
+              :aria-label="t('More filters', 'Más filtros')"
+              :data-tip="moreOpen ? '' : t('More filters: void receipts', 'Más filtros: recibos anulados')"
+              class="flex h-[34px] w-[34px] items-center justify-center rounded-ctl text-ink-600 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus touch:h-11 touch:w-11"
+              :class="statusFilter === 'void' ? 'bg-chip-bg2 text-ink-900' : ''"
+              @click="moreOpen = !moreOpen"
+            >
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3h11L9.2 8.2v4.3l-2.4 1V8.2z" /></svg>
+            </button>
+            <div v-if="moreOpen" class="absolute right-0 top-[calc(100%+6px)] z-30 w-60 rounded-card border border-line bg-surface p-1.5 shadow-popover">
+              <button
+                type="button"
+                role="menuitemcheckbox"
+                :aria-checked="statusFilter === 'void'"
+                data-cy="billing-filter-void"
+                class="flex w-full items-center gap-2 rounded-ctlSm px-2.5 py-2 text-left text-[13px] text-ink-700 hover:bg-surface-subtle"
+                @click="pickVoid"
+              >
+                <span class="flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border" :class="statusFilter === 'void' ? 'border-ink-900 bg-ink-900 text-surface' : 'border-line-control'" aria-hidden="true">
+                  <svg v-if="statusFilter === 'void'" width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5.2 4 7l4-4.5" /></svg>
+                </span>
+                <span class="flex-1">{{ t('Only void receipts', 'Solo recibos anulados') }}</span>
+                <span v-if="counts" class="text-[12px] tabular-nums text-ink-muted2">{{ counts.void }}</span>
+              </button>
             </div>
           </div>
-          <ul v-else class="divide-y divide-line-row">
-            <li
-              v-for="invoice in invoices"
-              :key="invoice.id"
-              class="relative flex cursor-pointer items-center justify-between gap-3 px-4 py-3 focus-within:bg-surface-subtle"
-              :class="
-                invoice.id === highlightId
-                  ? 'bg-brand-tintDeep shadow-[inset_3px_0_0_theme(colors.brand.DEFAULT)]'
-                  : 'hover:bg-surface-subtle'
-              "
-              data-cy="billing-row"
-              @click="navigateTo(`/billing/${invoice.id}`)"
-            >
-              <div class="flex min-w-0 items-center gap-3">
-                <input
-                  v-if="canRemind"
-                  type="checkbox"
-                  class="relative z-10 h-4 w-4 shrink-0 accent-brand touch:h-5 touch:w-5"
-                  :checked="selected.has(invoice.id)"
-                  :aria-label="t(`Select receipt ${invoice.invoice_number}`, `Seleccionar recibo ${invoice.invoice_number}`)"
-                  data-cy="billing-row-select"
-                  @click.stop
-                  @change="toggleSelected(invoice.id)"
-                />
-                <span class="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full bg-brand-tint text-[11px] font-normal text-brand-text">
-                  {{ initials(invoice) }}
-                </span>
-                <div class="min-w-0">
-                  <NuxtLink :to="`/billing/${invoice.id}`" class="block truncate text-[13.5px] font-normal text-ink-800 after:absolute after:inset-0 focus-visible:outline-none" @click.stop>
-                    {{ invoice.patients?.first_name }} {{ invoice.patients?.last_name }}
-                  </NuxtLink>
-                  <p class="mt-0.5 truncate tabular-nums text-[11.5px] text-ink-muted2">
-                    {{ invoice.invoice_number }} &middot; {{ formatDate(invoice.created_at) }}
-                  </p>
-                </div>
-              </div>
-              <div class="flex shrink-0 flex-col items-end gap-1">
-                <span class="tabular-nums text-[13px] font-normal text-ink-900">{{ formatEur(invoice.total_cents) }}</span>
-                <UiPill :tone="STATUS_TONE[invoice.status] ?? 'neutral'">{{ statusLabel(invoice.status) }}</UiPill>
-              </div>
-            </li>
-          </ul>
-
-          <UiPaginationFooter
-            v-if="!loading && totalPages > 1"
-            :page="page"
-            :visible-pages="visiblePages"
-            :has-prev="page > 1"
-            :has-next="page < totalPages"
-            :summary="`${t('Page', 'Página')} ${page} ${t('of', 'de')} ${totalPages} · ${totalCount} ${totalCount === 1 ? t('receipt', 'recibo') : t('receipts', 'recibos')}`"
-            @go-to-page="goToPage"
-          />
+          <button
+            type="button"
+            data-cy="billing-export"
+            :disabled="exporting"
+            :aria-label="exporting ? t('Exporting…', 'Exportando…') : t('Export receipts', 'Exportar recibos')"
+            :data-tip="exporting ? t('Exporting…', 'Exportando…') : t('Export receipts', 'Exportar recibos')"
+            class="flex h-[34px] w-[34px] items-center justify-center rounded-ctl text-ink-600 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus disabled:opacity-50 touch:h-11 touch:w-11"
+            @click="exportCsv"
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M8 10V2.25M4.75 5.25 8 2.25l3.25 3" />
+              <path d="M2.75 10.5v1.75a1.5 1.5 0 0 0 1.5 1.5h7.5a1.5 1.5 0 0 0 1.5-1.5V10.5" />
+            </svg>
+          </button>
         </div>
       </div>
+
+      <!-- Selecting unpaid receipts to remind their patients (openRemind). -->
+      <div v-if="canRemind && !loading && invoices.length && selected.size" class="mt-4 flex min-h-10 items-center gap-3 text-[13px] text-ink-700" data-cy="billing-select-bar">
+        <span class="flex-1">{{ t(`${selected.size} selected`, `${selected.size} seleccionados`) }}</span>
+        <UiBtn variant="primary" size="sm" data-cy="billing-remind" @click="openRemind">{{ t('Send WhatsApp', 'Enviar WhatsApp') }}</UiBtn>
+      </div>
+      <p v-if="remindTargets && remindSkipped" role="status" class="mt-2 flex items-center gap-2 text-[13px] text-ink-700" data-cy="billing-remind-skipped">
+        <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="8" cy="8" r="6" /><path d="M8 5v3.5M8 11h.01" stroke-linecap="round" /></svg>
+        {{
+          t(
+            `${remindSkipped} ${remindSkipped === 1 ? 'patient is' : 'patients are'} left out: no phone, a minor, or asked not to be contacted.`,
+            `${remindSkipped} ${remindSkipped === 1 ? 'paciente queda' : 'pacientes quedan'} fuera: sin teléfono, menor o no quiere ser contactado.`,
+          )
+        }}
+      </p>
+
+      <!-- Empty: one grey sentence that says which filter emptied the list. -->
+      <p v-if="!loading && invoices.length === 0" class="mt-8 text-[13.5px] text-ink-muted2" data-cy="billing-empty">
+        {{ emptyState.title }}<template v-if="emptyState.description"> {{ emptyState.description }}</template>
+      </p>
+      <template v-else>
+        <div class="mt-5 overflow-x-auto">
+          <table class="w-full min-w-[640px] border-collapse text-[13px]">
+            <caption class="sr-only">{{ t('Receipts', 'Recibos') }}</caption>
+            <thead>
+              <tr class="border-b border-line-divider text-left text-[11px] font-medium uppercase tracking-[.08em] text-ink-muted2">
+                <th v-if="canRemind" scope="col" class="w-8 pb-2.5 pl-1 pr-2 font-medium">
+                  <input
+                    v-if="!loading && invoices.length"
+                    type="checkbox"
+                    class="h-[15px] w-[15px] accent-ink-900 touch:h-5 touch:w-5"
+                    :checked="allOnPageSelected"
+                    :aria-label="t('Select every receipt on this page', 'Seleccionar todos los recibos de esta página')"
+                    data-cy="billing-select-page"
+                    @change="toggleAllOnPage"
+                  />
+                </th>
+                <th scope="col" class="w-[120px] px-3 pb-2.5 font-medium">{{ t('Receipt', 'Recibo') }}</th>
+                <th scope="col" class="w-[110px] px-3 pb-2.5 font-medium">{{ t('Date', 'Fecha') }}</th>
+                <th scope="col" class="px-3 pb-2.5 font-medium">{{ t('Patient', 'Paciente') }}</th>
+                <th scope="col" class="w-[150px] px-3 pb-2.5 font-medium">{{ t('Status', 'Estado') }}</th>
+                <th scope="col" class="w-[130px] px-3 pb-2.5 text-right font-medium">{{ t('Amount', 'Importe') }}</th>
+              </tr>
+            </thead>
+            <tbody v-if="loading">
+              <tr v-for="i in 6" :key="i" class="border-b border-line-row">
+                <td v-if="canRemind" class="py-3 pl-1 pr-2" />
+                <td v-for="c in 5" :key="c" class="px-3 py-3"><UiSkeleton class="h-3.5 rounded-ctlSm" :class="c === 3 ? 'w-40' : 'w-16'" /></td>
+              </tr>
+            </tbody>
+            <tbody v-else>
+              <tr
+                v-for="invoice in invoices"
+                :key="invoice.id"
+                class="cursor-pointer border-b border-line-row transition-colors focus-within:bg-surface-subtle"
+                :class="invoice.id === highlightId ? 'bg-surface-subtle' : 'hover:bg-surface-subtle'"
+                data-cy="billing-row"
+                @click="navigateTo(`/billing/${invoice.id}`)"
+              >
+                <td v-if="canRemind" class="py-2.5 pl-1 pr-2" @click.stop>
+                  <input
+                    type="checkbox"
+                    class="h-[15px] w-[15px] accent-ink-900 touch:h-5 touch:w-5"
+                    :checked="selected.has(invoice.id)"
+                    :aria-label="t(`Select receipt ${invoice.invoice_number}`, `Seleccionar recibo ${invoice.invoice_number}`)"
+                    data-cy="billing-row-select"
+                    @change="toggleSelected(invoice.id)"
+                  />
+                </td>
+                <td class="px-3 py-2.5 tabular-nums text-ink-muted2">{{ invoice.invoice_number }}</td>
+                <td class="whitespace-nowrap px-3 py-2.5 tabular-nums text-ink-600">{{ formatDate(invoice.created_at) }}</td>
+                <td class="max-w-0 px-3 py-2.5">
+                  <NuxtLink :to="`/billing/${invoice.id}`" class="block truncate text-ink-900 outline-none hover:underline focus-visible:shadow-focus" @click.stop>
+                    {{ invoice.patients?.first_name }} {{ invoice.patients?.last_name }}
+                  </NuxtLink>
+                </td>
+                <!-- Status as a dot and a word: filled ink = paid, hollow =
+                     still waiting, grey = void. -->
+                <td class="px-3 py-2.5">
+                  <span class="inline-flex items-center gap-2" :class="invoice.status === 'void' ? 'text-ink-muted2' : 'text-ink-700'">
+                    <span
+                      aria-hidden="true"
+                      class="h-[7px] w-[7px] shrink-0 rounded-full"
+                      :class="invoice.status === 'paid' ? 'bg-ink-900' : invoice.status === 'void' ? 'border border-ink-faint' : 'border-[1.5px] border-ink-700'"
+                    />
+                    {{ statusLabel(invoice.status) }}
+                  </span>
+                </td>
+                <!-- Only money keeps colour: what is still owed, in soft red. -->
+                <td class="px-3 py-2.5 text-right tabular-nums">
+                  <span v-if="invoice.status === 'unpaid'" class="inline-block rounded-[6px] bg-danger-bg px-2 py-0.5 text-[12.5px] font-medium text-danger-text">{{ formatEur(invoice.total_cents) }}</span>
+                  <span v-else :class="invoice.status === 'void' || invoice.total_cents === 0 ? 'text-ink-muted2' : 'text-ink-900'">{{ formatEur(invoice.total_cents) }}</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <UiPaginationFooter
+          v-if="!loading && totalPages > 1"
+          class="mt-2"
+          :page="page"
+          :has-prev="page > 1"
+          :has-next="page < totalPages"
+          :summary="rangeSummary"
+          @go-to-page="goToPage"
+        />
+      </template>
     </div>
 
     <BulkSendWhatsAppModal v-if="remindTargets?.length" :targets="remindTargets" @close="remindTargets = null" @sent="onReminded" />

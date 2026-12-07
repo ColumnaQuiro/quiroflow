@@ -52,6 +52,8 @@ describe('Communications log', () => {
 
       cy.get('[data-cy="comms-channel"]').select('email')
       cy.get('[data-cy="comms-row"]').should('have.length', 2)
+      // Type and status are under the funnel («Más filtros»).
+      cy.get('[data-cy="report-more-filters"]').click()
       cy.get('[data-cy="comms-status"]').select('failed')
       cy.get('[data-cy="comms-row"]').should('have.length', 1).and('contain', 'Rebotado').and('contain', 'Failed')
       cy.get('[data-cy="comms-status"]').select('')

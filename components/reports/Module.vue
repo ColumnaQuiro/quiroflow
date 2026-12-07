@@ -22,9 +22,11 @@ withDefaults(
 </script>
 
 <template>
-  <section class="rounded-card border border-line bg-surface p-4 shadow-card" :aria-busy="loading || undefined" data-pdf-block :data-pdf-title="title">
-    <h3 class="text-[13.5px] font-semibold text-ink-800">{{ title }}</h3>
-    <p v-if="description" class="text-[12px] text-ink-faint2">{{ description }}</p>
+  <!-- No card (lujo y simplicidad, 7 Dec 2026): a hairline above, the title,
+       and the body on the page's own white. -->
+  <section class="border-t border-line-divider pt-5" :aria-busy="loading || undefined" data-pdf-block :data-pdf-title="title">
+    <h3 class="text-[14px] font-semibold text-ink-900">{{ title }}</h3>
+    <p v-if="description" class="mt-0.5 text-[12.5px] text-ink-muted2">{{ description }}</p>
     <template v-if="loading">
       <slot name="skeleton">
         <UiSkeleton v-if="skeleton === 'chart'" class="mt-3 w-full rounded-ctl" :class="chartHeight" />

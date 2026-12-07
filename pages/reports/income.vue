@@ -2,8 +2,8 @@
 import { formatEur } from '~/utils/billing'
 import { classifyPaymentForFilter, practitionerForPayment } from '~/utils/incomeAttribution'
 import { isReceipt } from '~/utils/paymentReceipts'
-import { Line, Bar } from 'vue-chartjs'
-import { chartColor } from '~/utils/chartSetup'
+import { Bar } from 'vue-chartjs'
+import { chartColor, periodBarColor } from '~/utils/chartSetup'
 import { computePresetRange, monthKeysInRange, rangeBounds } from '~/composables/useDateRangePresets'
 import { fetchAllRows } from '~/composables/useFetchAllRows'
 
@@ -303,9 +303,10 @@ const revenueByMonth = computed(() => {
 })
 const revenueChartData = computed(() => ({
   labels: monthKeys.value.map(monthLabel),
-  datasets: [{ label: t('Revenue (€)', 'Ingresos (€)'), data: revenueByMonth.value, borderColor: chartColor('brand'), backgroundColor: chartColor('brand'), tension: 0.3 }],
+  // Grey bars, this month in ink; the figure shows on hover.
+  datasets: [{ label: t('Revenue (€)', 'Ingresos (€)'), data: revenueByMonth.value, backgroundColor: periodBarColor(monthKeys.value.indexOf(monthKey(new Date().toISOString()))), borderRadius: 3, maxBarThickness: 56 }],
 }))
-const lineChartOptions = { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } }, plugins: { legend: { display: false } } }
+const monthChartOptions = { responsive: true, maintainAspectRatio: false, scales: { x: { grid: { display: false } }, y: { beginAtZero: true } }, plugins: { legend: { display: false } } }
 
 const { ensureLoaded: ensurePaymentMethodsLoaded, labelFor: labelForMethod } = usePaymentMethods()
 
@@ -319,7 +320,7 @@ const methodChartData = computed(() => ({
   // "card, cash, other" whatever a clinic had named them, and a clinic with
   // 'transfer' and 'bizum' would have read those raw too.
   labels: byMethod.value.map((m) => labelForMethod(m.method)),
-  datasets: [{ label: t('Revenue (€)', 'Ingresos (€)'), data: byMethod.value.map((m) => m.cents / 100), backgroundColor: chartColor('brand') }],
+  datasets: [{ label: t('Revenue (€)', 'Ingresos (€)'), data: byMethod.value.map((m) => m.cents / 100), backgroundColor: chartColor('ink-900'), borderRadius: 3, maxBarThickness: 56 }],
 }))
 const barChartOptions = { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } }, plugins: { legend: { display: false } } }
 
@@ -422,23 +423,23 @@ const pdfRoot = ref<HTMLElement | null>(null)
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Income & Payments', 'Ingresos y pagos')" :meta="t('Revenue over time, by method, practitioner, and service', 'Ingresos a lo largo del tiempo, por método, profesional y servicio')">
+    <PageHeader :title="t('Income & Payments', 'Ingresos y pagos')">
       <div class="flex items-center gap-3">
         <ReportsBackLink />
         <ReportsPdfButton v-if="!moneyLocked" :target="pdfRoot" :title="t('Income & Payments', 'Ingresos y pagos')" :range="range" :practitioner-id="practitionerFilter || null" :clinic-id="clinicFilter || null" />
       </div>
     </PageHeader>
 
-    <div v-if="moneyLocked" class="flex-1 overflow-y-auto bg-surface-page px-4 pb-10 pt-[18px] sm:px-6">
+    <div v-if="moneyLocked" data-figures-region class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8">
       <ReportsNoPermission :reason="moneyLockReason" />
     </div>
-    <div v-else ref="pdfRoot" class="flex-1 overflow-y-auto bg-surface-page px-4 pb-10 pt-[18px] sm:px-6">
+    <div v-else ref="pdfRoot" data-figures-region class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8">
       <div class="flex flex-wrap items-center gap-2">
         <ReportsDateRangeSelect v-model="range" />
         <ReportsPractitionerClinicFilters v-model:practitioner-id="practitionerFilter" :locked-to="reportsPractitionerId" v-model:clinic-id="clinicFilter" :practitioners="practitioners" :clinics="clinics" />
       </div>
 
-      <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div class="mt-4 grid grid-cols-1 gap-y-5 border-b border-line-divider pb-6 sm:grid-cols-3">
         <ReportsStat :label="t('Total charged', 'Total facturado')" :loading="totalsLoading">
           <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900">{{ eur(totalCharged) }}</p>
         </ReportsStat>
@@ -446,7 +447,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
           <p data-test="income-total-paid" class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900">{{ eur(totalPaid) }}</p>
         </ReportsStat>
         <ReportsStat :label="t('Outstanding', 'Pendiente')" :loading="totalsLoading">
-          <p data-test="income-outstanding" class="mt-1.5 tabular-nums text-[23px] font-semibold" :class="outstanding > 0 ? 'text-warning-text' : 'text-ink-900'">{{ eur(outstanding) }}</p>
+          <p data-test="income-outstanding" class="mt-1.5 tabular-nums text-[23px] font-semibold" :class="outstanding > 0 ? 'text-danger-text' : 'text-ink-900'">{{ eur(outstanding) }}</p>
         </ReportsStat>
       </div>
 
@@ -485,7 +486,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
 
       <template v-else>
         <ReportsModule class="mt-4" :title="t('Revenue by month', 'Ingresos por mes')" :loading="totalsLoading">
-          <div class="mt-3 h-64"><Line :data="revenueChartData" :options="lineChartOptions" /></div>
+          <div class="mt-3 h-64"><Bar :data="revenueChartData" :options="monthChartOptions" /></div>
         </ReportsModule>
 
         <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">

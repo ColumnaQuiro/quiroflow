@@ -316,22 +316,22 @@ const fieldId = useId()
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Data Exports', 'Exportaciones de datos')" :meta="t('Export patient and appointment data, or find gaps in patient records worth chasing down', 'Exporta datos de pacientes y citas, o encuentra huecos en los registros que merezca la pena resolver')">
+    <PageHeader :title="t('Data Exports', 'Exportaciones de datos')">
       <div class="flex items-center gap-3">
         <ReportsBackLink />
         <ReportsPdfButton :target="pdfRoot" :title="t('Data Exports', 'Exportaciones de datos')" />
       </div>
     </PageHeader>
 
-    <div ref="pdfRoot" class="flex-1 overflow-y-auto bg-surface-page px-4 pb-10 pt-[18px] sm:px-6">
-      <div v-if="loading" class="mx-auto max-w-3xl space-y-3 rounded-card border border-line bg-surface p-5 shadow-card">
+    <div ref="pdfRoot" data-figures-region class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8">
+      <div v-if="loading" class="mx-auto max-w-3xl space-y-3 border-t border-line-divider pt-4">
         <UiSkeleton class="h-4 w-48 rounded-ctlSm" />
         <UiSkeleton class="h-3 w-64 rounded-ctlSm" />
         <UiSkeleton class="h-9 w-full max-w-xs rounded-ctl" />
       </div>
 
       <div v-else class="mx-auto max-w-3xl space-y-6">
-        <div class="rounded-card border border-line bg-surface p-5 shadow-card">
+        <div class="border-t border-line-divider pt-4">
           <h3 class="text-[15px] font-semibold text-ink-900">{{ t('Generate New Export', 'Generar nueva exportación') }}</h3>
           <p class="mt-0.5 text-[12.5px] text-ink-muted2">{{ t('Select the data type, date range, and any filters for your export.', 'Selecciona el tipo de datos, el periodo y los filtros para tu exportación.') }}</p>
 
@@ -464,7 +464,7 @@ const fieldId = useId()
           </template>
         </UiEmptyState>
 
-        <div v-else class="rounded-card border border-line bg-surface shadow-card" data-pdf-block="image">
+        <div v-else class="border-t border-line-divider" data-pdf-block="image">
           <p class="border-b border-line-divider px-4 py-2.5 text-[12.5px] font-normal text-ink-600">{{ t('Generated this session', 'Generado en esta sesión') }}</p>
           <ul class="divide-y divide-line-row">
             <li v-for="exp in generatedExports" :key="exp.id" class="flex items-center justify-between gap-3 px-4 py-3">
@@ -477,7 +477,7 @@ const fieldId = useId()
           </ul>
         </div>
 
-        <div class="rounded-card border border-line bg-surface p-4 shadow-card" data-pdf-block="image">
+        <div class="border-t border-line-divider pt-4" data-pdf-block="image">
           <h3 class="text-[13.5px] font-semibold text-ink-800">{{ t('Patients per practitioner', 'Pacientes por profesional') }}</h3>
           <ul class="mt-2 space-y-1.5">
             <li

@@ -48,7 +48,14 @@ describe('Report and dashboard figures, as the owner', () => {
   // The generated account has a second clinic, "Norte". Until the clinic
   // picker was fixed it never rendered, so these are the first figures ever
   // pinned through it.
-  const clinic = (name: string) => cy.get('[data-cy="report-clinic-filter"]').select(name)
+  // It lives under the funnel («Más filtros»), which closes again once picked
+  // so the open panel cannot sit over the figures being read.
+  const clinic = (name: string) => {
+    cy.get('[data-cy="report-more-filters"]').click()
+    cy.get('[data-cy="report-clinic-filter"]').select(name)
+    cy.get('body').type('{esc}')
+    cy.get('[data-cy="report-more-filters-panel"]').should('not.exist')
+  }
 
   // The Panel opens on this week; its period is a plain <select>, not the
   // reports' range picker.

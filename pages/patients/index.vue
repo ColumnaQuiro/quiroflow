@@ -38,6 +38,7 @@ type Patient = Pick<
   | 'do_not_contact'
   | 'date_of_birth'
   | 'photo_storage_path'
+  | 'gender'
 >
 
 const supabase = useSupabaseClient()
@@ -377,16 +378,50 @@ watch(
 // rows, which PostgREST then orders, pages and counts like the table.
 // See 20261022173310_patient_segments.sql.
 const PATIENT_COLUMNS =
-  'id, first_name, last_name, tags, clinic_id, email, default_practitioner_id, invoice_email_enabled, status, is_minor, do_not_contact, date_of_birth, photo_storage_path'
+  'id, first_name, last_name, tags, clinic_id, email, default_practitioner_id, invoice_email_enabled, status, is_minor, do_not_contact, date_of_birth, photo_storage_path, gender'
 //
 // A name typed into search finds the patient whatever their status. With
 // status left at its default, Active -- the one filter not shown as a chip --
 // searching for someone marked inactive found nothing, and nothing on screen
 // said why. Their row is labelled "Inactive". Picking Inactive still narrows
 // a search, and the URL and saved segments keep the filters as chosen.
+// The same goes for Active / Inactive (who is still coming): a name typed in
+// finds them whichever of the two is picked, and the Estado column says which.
 const listFilters = computed<PatientFilters>(() =>
-  appliedSearch.value.trim() && form.status === 'active' ? { ...currentFilters.value, status: 'any' } : currentFilters.value,
+  appliedSearch.value.trim() && form.status === 'active'
+    ? { ...currentFilters.value, status: 'any', activity: undefined }
+    : currentFilters.value,
 )
+
+// The four views of the Estado control. "Everyone" is today's default --
+// everyone not archived -- so a saved segment or a link without `activity`
+// opens exactly as before. Status "any" (from an old link or segment) picks
+// none of the four and keeps its chip.
+type StatusView = 'active' | 'inactive' | 'all' | 'archived'
+const statusView = computed<StatusView | null>(() => {
+  if (form.status === 'inactive') return 'archived'
+  if (form.status === 'any') return null
+  return form.activity === 'active' ? 'active' : form.activity === 'inactive' ? 'inactive' : 'all'
+})
+function setStatusView(view: StatusView) {
+  form.status = view === 'archived' ? 'inactive' : 'active'
+  form.activity = view === 'active' ? 'active' : view === 'inactive' ? 'inactive' : ''
+}
+const STATUS_VIEWS = computed<{ value: StatusView; label: string }[]>(() => [
+  { value: 'active', label: t('Active', 'Activos') },
+  { value: 'inactive', label: t('Inactive', 'Inactivos') },
+  { value: 'all', label: t('Everyone', 'Todos') },
+  { value: 'archived', label: t('Archived', 'Archivados') },
+])
+
+/** Estado for a row, from the visits the page already loads (utils/patientActivity.ts). */
+function rowActivity(patient: Patient) {
+  return patientActivity({
+    status: patient.status,
+    lastVisitAt: lastVisitByPatient.value[patient.id],
+    nextVisitAt: nextAppointmentByPatient.value[patient.id],
+  })
+}
 function matchingPatients(columns: typeof PATIENT_COLUMNS, options?: { count: 'exact' }) {
   return supabase
     .rpc('patients_matching', { p_filters: listFilters.value as Json, p_clinic_id: store.currentClinicId ?? undefined }, options)
@@ -688,6 +723,7 @@ function filterSummary(f: PatientFilters): string {
   if (f.rules) parts.push(rulesText(f.rules))
   if (f.q) parts.push(`"${f.q}"`)
   if (f.status) parts.push(f.status === 'inactive' ? t('Archived', 'Archivado') : t('Any status', 'Cualquier estado'))
+  if (f.activity) parts.push(f.activity === 'active' ? t('Active', 'Activos') : t('Inactive', 'Inactivos'))
   for (const tag of f.tags ?? []) parts.push(`#${tag}`)
   for (const id of f.types ?? []) parts.push(patientTypes.byId.value.get(id)?.name ?? t('Patient type', 'Tipo de paciente'))
   if (f.list) parts.push(t(`On ${listName(f.list)}`, `En ${listName(f.list)}`))
@@ -836,9 +872,11 @@ const activeFilters = computed<ActiveFilter[]>(() => {
   if (search.value.trim()) {
     out.push({ key: 'search', label: `"${search.value.trim()}"`, clear: () => (search.value = '') })
   }
-  if (form.status !== 'active') {
-    const label = form.status === 'inactive' ? t('Archived', 'Archivado') : t('Any status', 'Cualquier estado')
-    out.push({ key: 'status', label, clear: () => (form.status = 'active') })
+  // Active / Inactive / Archived show on the Estado control itself; only a
+  // status the control has no button for ("any", from an older link or
+  // segment) needs a chip to be seen and undone.
+  if (form.status === 'any') {
+    out.push({ key: 'status', label: t('Any status', 'Cualquier estado'), clear: () => (form.status = 'active') })
   }
   if (form.balance) {
     const label = form.balance === 'owing' ? t('Owing', 'Con deuda') : t('In credit', 'A favor')
@@ -950,6 +988,10 @@ function onRowClick(event: MouseEvent, patientId: string) {
   navigateTo(`/patients/${patientId}`)
 }
 
+// Narrowed in any way, the Estado control included: what decides whether
+// "Clear all" and "Save as segment" are offered, and how an empty list reads.
+const filtering = computed(() => activeFilters.value.length > 0 || form.status === 'inactive' || !!form.activity)
+
 function clearAllFilters() {
   Object.assign(form, emptyFilterForm())
   search.value = ''
@@ -1016,9 +1058,36 @@ function tagTone(tag: string) {
       :title="t('Patients', 'Pacientes')"
       :meta="loadedOnce ? (totalCount === 1 ? t('1 patient', '1 paciente') : t(`${totalCount} patients · ${patients.length} shown`, `${totalCount} pacientes · ${patients.length} en pantalla`)) : undefined"
     >
-      <UiBtn variant="secondary" :disabled="exporting" @click="exportCsv">{{ exporting ? t('Exporting…', 'Exportando…') : t('Export', 'Exportar') }}</UiBtn>
-      <UiBtn variant="secondary" @click="navigateTo('/settings/import')">{{ t('Import', 'Importar') }}</UiBtn>
-      <UiBtn variant="primary" @click="showAddPatient = true">{{ t('New patient', 'Nuevo paciente') }}</UiBtn>
+      <!-- Icons only, named on hover (plugins/tooltip.client.ts). New
+           patient is the + in the top bar (AppNewMenu), and /patients?new=1
+           still opens the form here. -->
+      <button
+        type="button"
+        data-cy="patients-export"
+        :disabled="exporting"
+        :aria-label="exporting ? t('Exporting…', 'Exportando…') : t('Export patients', 'Exportar pacientes')"
+        :data-tip="exporting ? t('Exporting…', 'Exportando…') : t('Export patients', 'Exportar pacientes')"
+        class="flex h-9 w-9 items-center justify-center rounded-ctl text-ink-600 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus disabled:opacity-50 touch:h-11 touch:w-11"
+        @click="exportCsv"
+      >
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4">
+          <path d="M8 10V2.25M4.75 5.25 8 2.25l3.25 3" />
+          <path d="M2.75 10.5v1.75a1.5 1.5 0 0 0 1.5 1.5h7.5a1.5 1.5 0 0 0 1.5-1.5V10.5" />
+        </svg>
+      </button>
+      <button
+        type="button"
+        data-cy="patients-import"
+        :aria-label="t('Import patients', 'Importar pacientes')"
+        :data-tip="t('Import patients', 'Importar pacientes')"
+        class="flex h-9 w-9 items-center justify-center rounded-ctl text-ink-600 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus touch:h-11 touch:w-11"
+        @click="navigateTo('/settings/import')"
+      >
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4">
+          <path d="M8 2.25V10M4.75 7 8 10l3.25-3" />
+          <path d="M2.75 10.5v1.75a1.5 1.5 0 0 0 1.5 1.5h7.5a1.5 1.5 0 0 0 1.5-1.5V10.5" />
+        </svg>
+      </button>
     </PageHeader>
 
     <PatientsAddPatientModal
@@ -1191,11 +1260,22 @@ function tagTone(tag: string) {
           />
         </div>
 
-        <PatientsFilterSelect v-model="form.status" :label="t('Status', 'Estado')" :options="[
-          { value: 'active', label: t('Active', 'Activo') },
-          { value: 'inactive', label: t('Archived', 'Archivado') },
-          { value: 'any', label: t('Any status', 'Cualquier estado') },
-        ]" />
+        <!-- Estado: who is still coming (utils/patientActivity.ts), who is
+             not, everyone on file, and the archive. -->
+        <div role="group" :aria-label="t('Status', 'Estado')" data-cy="status-views" class="flex items-center gap-0.5">
+          <button
+            v-for="v in STATUS_VIEWS"
+            :key="v.value"
+            type="button"
+            :data-cy="`status-view-${v.value}`"
+            :aria-pressed="statusView === v.value"
+            class="h-8 rounded-pill px-3 text-[12.5px] outline-none focus-visible:shadow-focus touch:h-11"
+            :class="statusView === v.value ? 'bg-chip-bg2 font-medium text-ink-900' : 'font-normal text-ink-500 hover:text-ink-900'"
+            @click="setStatusView(v.value)"
+          >
+            {{ v.label }}
+          </button>
+        </div>
 
         <PatientsFilterSelect v-model="form.carePlan" :label="t('Care plan', 'Plan')" :options="[
           { value: '', label: t('Care plan: any', 'Plan: cualquiera') },
@@ -1271,7 +1351,7 @@ function tagTone(tag: string) {
 
       <!-- What is actually being filtered on, and how to undo any one of it.
       A filtered list and an empty one otherwise look identical. -->
-      <div v-if="activeFilters.length > 0" class="mt-2.5 flex flex-wrap items-center gap-1.5">
+      <div v-if="filtering" class="mt-2.5 flex flex-wrap items-center gap-1.5">
         <span
           v-for="filter in activeFilters"
           :key="filter.key"
@@ -1370,8 +1450,8 @@ function tagTone(tag: string) {
       <UiEmptyState
         v-else-if="loadedOnce && patients.length === 0"
         data-cy="patients-empty"
-        :title="activeFilters.length > 0 ? t('No patients match these filters.', 'Ningún paciente coincide con estos filtros.') : t('No active patients yet.', 'Aún no hay pacientes activos.')"
-        :description="activeFilters.length > 0 ? undefined : t('Add one with New patient, or bring your list in with Import.', 'Añade uno con Nuevo paciente o trae tu lista con Importar.')"
+        :title="filtering ? t('No patients match these filters.', 'Ningún paciente coincide con estos filtros.') : t('No patients yet.', 'Aún no hay pacientes.')"
+        :description="filtering ? undefined : t('Add one with the + at the top, or bring your list in with Import.', 'Añade uno con el + de arriba o trae tu lista con Importar.')"
         class="mt-3.5 !px-0 !py-0 transition-opacity"
         :class="loading ? 'pointer-events-none opacity-60' : ''"
         :aria-busy="loading"
@@ -1384,7 +1464,7 @@ function tagTone(tag: string) {
         <!-- Only "Clear all": with no filters the sentence names the header's
         New patient and Import, and repeating them here put two indigo "New
         patient" buttons on one screen. -->
-        <template v-if="activeFilters.length > 0" #actions>
+        <template v-if="filtering" #actions>
           <UiBtn @click="clearAllFilters">{{ t('Clear all', 'Quitar todo') }}</UiBtn>
         </template>
       </UiEmptyState>
@@ -1397,7 +1477,7 @@ function tagTone(tag: string) {
       sight was Balance -- the one reception looks for. -->
       <div v-else class="mt-3.5 overflow-hidden rounded-card border border-line bg-surface shadow-card" :aria-busy="loading || enriching">
         <div class="overflow-x-auto">
-          <table class="w-full min-w-[940px] border-collapse text-[13px] md:max-xl:min-w-[700px]">
+          <table class="w-full min-w-[1060px] border-collapse text-[13px] md:max-xl:min-w-[800px]">
             <caption class="sr-only">{{ t('Patients', 'Pacientes') }}</caption>
             <thead>
               <tr class="border-b border-line-row bg-surface-subtle2 text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">
@@ -1431,6 +1511,7 @@ function tagTone(tag: string) {
                     <span class="sr-only">{{ sortDir === 'asc' ? t('sorted A to Z', 'orden de A a Z') : t('sorted Z to A', 'orden de Z a A') }}</span>
                   </button>
                 </th>
+                <th scope="col" class="w-[120px] px-3 py-2.5 text-left">{{ t('Status', 'Estado') }}</th>
                 <th scope="col" class="w-[175px] px-3 py-2.5 text-left">{{ t('Contact', 'Contacto') }}</th>
                 <th scope="col" class="md:max-xl:hidden w-[120px] px-3 py-2.5 text-left">{{ t('Last visit', 'Última visita') }}</th>
                 <th scope="col" class="w-[150px] px-3 py-2.5 text-left">{{ t('Next visit', 'Próxima visita') }}</th>
@@ -1450,7 +1531,7 @@ function tagTone(tag: string) {
                     <UiSkeleton class="h-3 w-36 rounded-ctlSm" />
                   </div>
                 </td>
-                <td v-for="cell in 5" :key="cell" :class="['px-3 py-2.5', cell === 2 ? 'md:max-xl:hidden' : cell === 4 ? 'md:max-[1159px]:hidden' : '']"><UiSkeleton class="h-3 w-20 rounded-ctlSm" /></td>
+                <td v-for="cell in 6" :key="cell" :class="['px-3 py-2.5', cell === 3 ? 'md:max-xl:hidden' : cell === 5 ? 'md:max-[1159px]:hidden' : '']"><UiSkeleton class="h-3 w-20 rounded-ctlSm" /></td>
                 <td class="hidden px-3 py-2.5 xl:table-cell"><UiSkeleton class="h-3 w-16 rounded-ctlSm" /></td>
                 <td class="px-3 py-2.5" />
               </tr>
@@ -1493,13 +1574,34 @@ function tagTone(tag: string) {
                         <NuxtLink :to="`/patients/${patient.id}`" class="truncate outline-none hover:underline focus-visible:shadow-focus max-md:whitespace-normal max-md:break-words">
                           {{ patient.first_name }} {{ patient.last_name }}
                         </NuxtLink>
-                        <UiPill v-if="patient.status === 'inactive'" class="shrink-0">{{ t('Archived', 'Archivado') }}</UiPill>
                         <UiPill v-if="patient.is_minor" tone="brand" class="shrink-0">{{ t('Minor', 'Menor') }}</UiPill>
                         <UiPill v-if="patient.do_not_contact" tone="danger" class="shrink-0">{{ t('Do not contact', 'No contactar') }}</UiPill>
                       </p>
                       <p class="w-0 min-w-full truncate text-[11.5px] text-ink-muted2">{{ secondaryLine(patient) || '—' }}</p>
                     </div>
                   </div>
+                </td>
+
+                <!-- Estado (utils/patientActivity.ts): a filled dot for still
+                     coming, an empty one for not, and Archived in plain grey.
+                     Archived needs no visits, so it shows while the rest load. -->
+                <td class="px-3 py-2.5" data-cy="patient-row-status">
+                  <span v-if="patient.status === 'inactive'" class="whitespace-nowrap pl-[15px] text-[12.5px] text-ink-faint">{{ patientActivityLabel('archived', patient.gender, t) }}</span>
+                  <UiSkeleton v-else-if="enriching" class="h-3 w-16 rounded-ctlSm" />
+                  <span v-else-if="enrichFailed" class="text-[12.5px] text-ink-faint2" :title="t('Could not be loaded', 'No se ha podido cargar')"><span aria-hidden="true">—</span><span class="sr-only">{{ t('Could not be loaded', 'No se ha podido cargar') }}</span></span>
+                  <span
+                    v-else
+                    class="inline-flex items-center gap-2 whitespace-nowrap text-[12.5px]"
+                    :class="rowActivity(patient) === 'active' ? 'text-ink-900' : 'text-ink-muted'"
+                    :data-activity="rowActivity(patient)"
+                  >
+                    <span
+                      aria-hidden="true"
+                      class="h-[7px] w-[7px] shrink-0 rounded-full border-[1.5px]"
+                      :class="rowActivity(patient) === 'active' ? 'border-ink-900 bg-ink-900' : 'border-ink-faint bg-transparent'"
+                    />
+                    {{ patientActivityLabel(rowActivity(patient), patient.gender, t) }}
+                  </span>
                 </td>
 
                 <!-- How this patient can actually be reached. A missing

@@ -12657,6 +12657,10 @@
   "Exercises assigned": "Exercícios atribuídos",
   "Posture assessment": "Avaliação postural",
   "Nothing chosen: the plan is left as it is.": "Nada escolhido: o plano fica como está.",
-  "View the appointment": "Ver a marcação"
+  "View the appointment": "Ver a marcação",
+  "Open the clinical record": "Abrir o processo clínico",
+  "Import patients": "Importar pacientes",
+  "No patients yet.": "Ainda não há pacientes.",
+  "Add one with the + at the top, or bring your list in with Import.": "Adicione um com o + em cima, ou traga a sua lista com Importar."
  }
 }

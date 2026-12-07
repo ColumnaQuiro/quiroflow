@@ -171,9 +171,9 @@ async function remove(link: Link) {
 </script>
 
 <template>
-  <section aria-labelledby="ov-family" class="rounded-card border border-line bg-surface p-4 shadow-card" data-cy="patient-family">
+  <section aria-labelledby="ov-family" class="border-t border-line pt-5 first:border-t-0 first:pt-0" data-cy="patient-family">
     <div class="flex items-center justify-between gap-2">
-      <h2 id="ov-family" class="text-[13.5px] font-semibold text-ink-700">{{ t('Family', 'Familia') }}</h2>
+      <h2 id="ov-family" class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('Family', 'Familia') }}</h2>
       <button v-if="can('patients_edit') && !adding" type="button" class="text-[12.5px] font-normal text-brand-text outline-none hover:underline focus-visible:shadow-focus" data-cy="family-add" @click="adding = true">
         {{ t('Add', 'Añadir') }}
       </button>

@@ -12,7 +12,7 @@ describe('Booking from a patient page', () => {
 
         cy.login(account.email, account.password)
         cy.visit(`/patients/${patient.id}`)
-        cy.contains('button', 'Book visit').click()
+        cy.get('[data-cy=banner-book]').click()
 
         cy.location('pathname', { timeout: 15000 }).should('eq', '/calendar')
         cy.location('search').should('include', `patient=${patient.id}`)

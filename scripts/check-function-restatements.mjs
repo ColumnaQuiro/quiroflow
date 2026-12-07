@@ -30,6 +30,8 @@ const REQUIRED = {
     'public.audience_rule_ids(',
     // 20261118122723: a phone search reduced to its digits.
     'phone_search',
+    // 20261207090000: who is still coming (utils/patientActivity.ts).
+    "f->>'activity'",
   ],
 }
 

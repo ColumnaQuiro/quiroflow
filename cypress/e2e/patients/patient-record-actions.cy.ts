@@ -26,7 +26,7 @@ describe('What the patient record can still do', () => {
 
         // Message -- the rail's WhatsApp button and the header's Message
         // button were the same modal.
-        cy.contains('button', 'Message').first().click()
+        cy.get('[data-cy=banner-message]').click()
         cy.contains('Send WhatsApp').should('be.visible')
         cy.get('body').type('{esc}')
 
@@ -41,7 +41,7 @@ describe('What the patient record can still do', () => {
 
         // Book visit
         cy.visit(`/patients/${patient.id}`)
-        cy.contains('button', 'Book visit').click()
+        cy.get('[data-cy=banner-book]').click()
         cy.location('pathname', { timeout: 15000 }).should('eq', '/calendar')
       })
     })
@@ -112,8 +112,8 @@ describe('What the patient record can still do', () => {
         cy.visit(`/patients/${patient.id}`)
 
         cy.contains('Do not contact').should('be.visible')
-        cy.contains('button', 'Message').should('be.visible')
-        cy.contains('button', 'Book visit').should('be.visible')
+        cy.get('[data-cy=banner-message]').should('be.visible')
+        cy.get('[data-cy=banner-book]').should('be.visible')
       })
     })
   })
@@ -138,7 +138,7 @@ describe('What the patient record must refuse to offer', () => {
 
         cy.contains('Minor').should('be.visible')
         cy.contains('button', 'Communications').should('not.exist')
-        cy.contains('button', 'Message').should('not.exist')
+        cy.get('[data-cy=banner-message]').should('not.exist')
 
         // And the tab cannot be reached by typing its name into the URL
         // either -- it falls back rather than rendering an empty thread.

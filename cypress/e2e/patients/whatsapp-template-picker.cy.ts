@@ -33,7 +33,7 @@ describe('Choosing a WhatsApp template by its text', () => {
 
         cy.login(account.email, account.password)
         cy.visit(`/patients/${patient.id}`)
-        cy.contains('button', 'Message').first().click()
+        cy.get('[data-cy=banner-message]').click()
         cy.wait('@templates')
 
         // Opens on the patient's language, with their name in the previews.

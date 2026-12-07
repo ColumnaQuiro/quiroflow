@@ -61,8 +61,8 @@ watch(() => props.patientId, () => {
 </script>
 
 <template>
-  <section v-if="bonos.length > 0" aria-labelledby="ov-bonos" class="rounded-card border border-line bg-surface p-4 shadow-card" data-cy="overview-bonos">
-    <h2 id="ov-bonos" class="text-[13.5px] font-semibold text-ink-700">{{ bonos.length === 1 ? t('Bono', 'Bono') : t('Bonos', 'Bonos') }}</h2>
+  <section v-if="bonos.length > 0" aria-labelledby="ov-bonos" class="border-t border-line pt-5 first:border-t-0 first:pt-0" data-cy="overview-bonos">
+    <h2 id="ov-bonos" class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ bonos.length === 1 ? t('Bono', 'Bono') : t('Bonos', 'Bonos') }}</h2>
     <ul class="mt-2.5 space-y-3">
       <li v-for="b in bonos" :key="b.id" data-cy="overview-bono">
         <p class="text-[14px] text-ink-900">{{ b.package_name }}</p>
@@ -71,8 +71,8 @@ watch(() => props.patientId, () => {
           · {{ t(`${b.sessions_used} used`, `${b.sessions_used} ${b.sessions_used === 1 ? 'usada' : 'usadas'}`) }}
           <template v-if="b.owner"> · {{ t(`shared by ${b.owner}`, `compartido por ${b.owner}`) }}</template>
         </p>
-        <div class="mt-1.5 h-[6px] w-full overflow-hidden rounded-full bg-chip-bg2">
-          <div class="h-full rounded-full bg-brand" :style="{ width: `${Math.min(100, Math.round((b.sessions_used / b.sessions_total) * 100))}%` }" />
+        <div class="mt-1.5 h-[3px] w-full overflow-hidden rounded-full bg-chip-bg2">
+          <div class="h-full rounded-full bg-ink-700" :style="{ width: `${Math.min(100, Math.round((b.sessions_used / b.sessions_total) * 100))}%` }" />
         </div>
       </li>
     </ul>

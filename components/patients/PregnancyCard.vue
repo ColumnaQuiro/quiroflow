@@ -73,9 +73,9 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
 </script>
 
 <template>
-  <section v-if="progress || editing" aria-labelledby="ov-pregnancy" class="rounded-card border border-line bg-surface p-4 shadow-card" data-cy="pregnancy-card">
+  <section v-if="progress || editing" aria-labelledby="ov-pregnancy" class="border-t border-line pt-5 first:border-t-0 first:pt-0" data-cy="pregnancy-card">
     <div class="flex items-center justify-between gap-2">
-      <h2 id="ov-pregnancy" class="text-[13.5px] font-semibold text-ink-700">{{ t('Pregnancy', 'Embarazo') }}</h2>
+      <h2 id="ov-pregnancy" class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('Pregnancy', 'Embarazo') }}</h2>
       <button v-if="progress && !editing && can('patients_edit')" type="button" class="text-[12.5px] font-normal text-brand-text hover:underline" data-cy="pregnancy-edit" @click="startEditing">{{ t('Edit', 'Editar') }}</button>
     </div>
 

@@ -23,7 +23,10 @@ describe('A practitioner adding a patient', () => {
       }).then((prac) => {
         cy.login(email, 'Test1234!')
         cy.visit('/patients')
-        cy.clickUntil('button:contains("New patient")', '#first-name')
+        // New patient lives in the top bar's + (AppNewMenu) since the list's own button went.
+        cy.clickUntil('[data-cy=new-menu]', '[data-cy=new-menu-patient]')
+        cy.get('[data-cy=new-menu-patient]').click()
+        cy.get('#first-name').should('be.visible')
 
         cy.get('#first-name').type('Nueva')
         cy.get('#last-name').type('Propia')

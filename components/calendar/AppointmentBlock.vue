@@ -2,7 +2,7 @@
 // Relative, not ~/: the app (mobile/) draws its agenda with this block too,
 // and there ~ is mobile/.
 import { formatEur } from '../../utils/billing'
-import { blockLadder, type BlockDensity } from '../../utils/appointmentBlock'
+import { blockLadder, surnameFitChunks, type BlockDensity } from '../../utils/appointmentBlock'
 import { pendingFormsLabel, type AppointmentStage } from '../../utils/appointmentStage'
 import { STAGE_TONE, STAGE_TONE_CLASS } from '../../composables/useAppointmentStage'
 import type { VisitBono } from '../../utils/visitPayment'
@@ -75,7 +75,8 @@ export interface BlockView {
   /** The patient's whole unpaid balance, not just this visit's. */
   owesCents: number
   bono: VisitBono | null
-  /** The patient has a sticky clinical note. */
+  /** The visit has a note of its own (appointments.note): an icon beside the
+   *  name, the note itself in the hover card and the visit. */
   hasNote: boolean
   /** Forms sent to the patient and not completed, where worth saying (pendingFormsFlag); 0 for none. */
   pendingForms: number
@@ -148,6 +149,7 @@ const owesText = computed(() => t(`Owes ${formatEur(props.view.owesCents)}`, `De
 const formsText = computed(() => pendingFormsLabel(props.view.pendingForms, t))
 const noNextText = computed(() => t('No next visit booked', 'Sin próxima cita reservada'))
 const birthdayText = computed(() => t('Birthday today', 'Cumpleaños hoy'))
+const noteText = computed(() => t('Appointment note', 'Nota de la cita'))
 // Each icon's tooltip: what it is, with its datum where the block has it.
 const redFlagText = computed(() => t('Red flags on the record', 'Bandera roja en la ficha'))
 
@@ -266,15 +268,17 @@ const metaRest = computed(() => {
   return [props.view.typeName, props.view.practitioner ? null : props.view.practitionerName].filter(Boolean).join(' · ')
 })
 
-// The name, first name first: the surname is added only when the whole of it
-// fits on the line after the first name, and a first name that does not fit
-// is cut where the block ends. Never initials, never half a surname ("Lucía
-// Fer"): which Lucía is answered by the hover card, and a cut surname reads as
-// a different one. Done in CSS (.fit-name: the surname wraps onto a line that
-// is clipped away) because only the browser knows the text's real width.
+// The name, first name first, then as many WHOLE surname words as fit on the
+// line after it (surnameFitChunks: "de la Rosa" counts as one), and a first
+// name that does not fit is cut where the block ends. Never initials, never
+// half a word ("Lucía Fer"): a cut surname reads as a different one, and the
+// rest of the name is the hover card's. Done in CSS (.fit-name: each word is a
+// flex item, and the first that does not fit wraps, with every word after it,
+// onto a line that is clipped away) because only the browser knows the text's
+// real width.
 // Week and narrow blocks that print the name on two lines keep doing that.
 const fitFirst = computed(() => (props.view.firstName ?? '').trim())
-const fitLast = computed(() => (props.view.lastName ?? '').trim())
+const fitLast = computed(() => surnameFitChunks(props.view.lastName))
 const fitName = computed(() => !!fitFirst.value && !ladder.value.nameLines && !ladder.value.narrowName)
 
 const compactSize = computed(() => props.size === 'compact')
@@ -299,6 +303,7 @@ const compactStripes = computed(() => {
     if (k === 'noNext' && v.noNext) out.push({ key: 'noNext', cls: 'bg-ink-500', title: noNextText.value })
     if (k === 'birthday' && v.birthday) out.push({ key: 'birthday', cls: 'bg-info-accent', title: birthdayText.value })
   }
+  if (v.hasNote) out.push({ key: 'note', cls: 'bg-ink-700', title: noteText.value })
   return out
 })
 
@@ -313,6 +318,7 @@ const ariaLabel = computed(() =>
     props.view.pendingForms > 0 ? formsText.value : null,
     props.view.noNext ? noNextText.value : null,
     props.view.birthday ? birthdayText.value : null,
+    props.view.hasNote ? noteText.value : null,
     props.view.redFlags ? t('Red flags on the record', 'Señales rojas en la ficha') : null,
   ]
     .filter(Boolean)
@@ -366,7 +372,7 @@ const ariaLabel = computed(() =>
           :class="[week ? 'text-[12px]' : 'text-[12.5px]', nameTone, struck ? strikeClass : '', privacy ? 'select-none blur-sm' : '']"
           data-cy="appt-block-name"
         >
-          <span v-if="fitFirst" class="fit-name"><span class="fit-first">{{ fitFirst }}</span> <span v-if="fitLast" class="fit-last">{{ fitLast }}</span></span>
+          <span v-if="fitFirst" class="fit-name"><span class="fit-first">{{ fitFirst }}</span> <span v-for="(w, i) in fitLast" :key="i" class="fit-last">{{ w }}</span></span>
           <span v-else class="block overflow-hidden whitespace-nowrap">{{ view.name }}</span>
         </span>
         <CalendarFlagIcon v-if="showRedFlag" kind="redFlag" :size="12" :label="redFlagText" data-cy="appt-block-red-flags" />
@@ -411,7 +417,7 @@ const ariaLabel = computed(() =>
           privacy ? 'select-none blur-sm' : '',
         ]"
         data-cy="appt-block-name"
-      ><span v-if="fitName" class="fit-name"><span class="fit-first">{{ fitFirst }}</span> <span v-if="fitLast" class="fit-last">{{ fitLast }}</span></span><template v-else>{{ ladder.narrowName ?? ladder.nameLines?.[0] ?? ladder.fullerName ?? (ladder.shortName ? view.shortName : view.name) }}</template></span>
+      ><span v-if="fitName" class="fit-name"><span class="fit-first">{{ fitFirst }}</span> <span v-for="(w, i) in fitLast" :key="i" class="fit-last">{{ w }}</span></span><template v-else>{{ ladder.narrowName ?? ladder.nameLines?.[0] ?? ladder.fullerName ?? (ladder.shortName ? view.shortName : view.name) }}</template></span>
       <!-- Before anything else after the name, and never dropped for room:
            it is the one thing on the block about the patient's safety. -->
       <CalendarFlagIcon v-if="showRedFlag" kind="redFlag" :size="week ? 12 : 14" :label="redFlagText" data-cy="appt-block-red-flags" />
@@ -423,9 +429,7 @@ const ariaLabel = computed(() =>
         <CalendarFlagIcon v-else kind="noNext" :size="14" :label="noNextText" data-cy="appt-block-no-next" />
       </template>
       <span v-if="!week && ladder.overflow" class="shrink-0 text-[11px] opacity-80" data-cy="appt-block-more">+{{ ladder.overflow }}</span>
-      <span v-if="ladder.note" class="inline-flex shrink-0 text-warning-accent" :title="t('Clinical note', 'Nota clínica')" data-cy="appt-block-note">
-        <CalendarBlockIcon kind="note" />
-      </span>
+      <CalendarFlagIcon v-if="ladder.note" kind="note" :size="week ? 12 : 14" :label="noteText" data-cy="appt-block-note" />
       <span class="grow" />
       <CalendarFlagIcon v-if="ladder.owes === 'inline'" kind="owes" :size="week ? 12 : 14" :label="owesText" data-cy="appt-block-owes" />
       <!-- Not firm yet: a clock or two arrows. A no-show: its warning sign. -->

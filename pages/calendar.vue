@@ -1965,10 +1965,11 @@ function buildBlockView(appt: AppointmentRow): BlockView {
   const stage = appt.deleted_at ? 'cancelled' : stageOf(appt)
   const payment = visitPaymentById.value[appt.id] ?? { kind: 'none' as const }
   // The flags this person switched off are dropped before the block decides
-  // what fits. The clinical-note and "moved N times" marks are no longer
-  // drawn on the block at all (the calendar redesign took them off): the note
-  // is the hover card's and the panel's, and a move count said little the
-  // history does not.
+  // what fits. The "moved N times" mark is no longer drawn on the block (the
+  // calendar redesign took it off): a move count said little the history does
+  // not. The visit's own note is, as an icon (clinic request, 7 Dec 2026: the
+  // desk could not tell which visits carried one without hovering each); the
+  // text stays the hover card's and the panel's.
   return applyCalendarAvisos({
     id: appt.id,
     name: `${appt.patients?.first_name ?? ''} ${appt.patients?.last_name ?? ''}`.trim(),
@@ -1985,7 +1986,7 @@ function buildBlockView(appt: AppointmentRow): BlockView {
     practitionerName: firstName(appt.team_members?.full_name),
     owesCents: owesCents(appt.patient_id),
     bono: bonoForVisit(payment, packagesByPatient.value[appt.patient_id]),
-    hasNote: false,
+    hasNote: !appt.deleted_at && !!appt.note?.trim(),
     pendingForms: pendingFormsFlag(stage, appt.starts_at, appt.patients?.pending_forms, now.value),
     redFlags: appt.patients?.red_flags?.trim() || null,
     tags: appt.patients?.tags ?? [],

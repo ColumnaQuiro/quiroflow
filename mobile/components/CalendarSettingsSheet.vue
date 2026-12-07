@@ -113,6 +113,7 @@ const avisoLabel = computed<Record<CalendarAviso, string>>(() => ({
   forms: t('Forms not completed', 'Formularios pendientes'),
   noNext: t('No next visit booked', 'Sin próxima cita'),
   birthday: t('Birthday', 'Cumpleaños'),
+  note: t('Appointment note', 'Nota de la cita'),
 }))
 const avisos = computed(() => CALENDAR_AVISOS.map((k) => ({ key: k, icon: k as FlagIconKind, label: avisoLabel.value[k], on: props.view.avisos[k] })))
 function toggleAviso(k: CalendarAviso) {

@@ -142,8 +142,8 @@ watch(
   "Assigned to" bar above this (PR 448) it is a flex child of a column, and a
   flex child's minimum height is its content -- so a long thread grew past
   the screen and pushed the composer out of sight instead of scrolling. -->
-  <div class="flex min-h-0 min-w-0 flex-1 flex-col bg-surface-page" data-test="lead-thread">
-    <div class="flex min-h-16 shrink-0 flex-wrap items-center gap-2.5 border-b border-line bg-surface px-3 py-2.5 sm:px-4">
+  <div class="flex min-h-0 min-w-0 flex-1 flex-col bg-surface" data-test="lead-thread">
+    <div class="flex min-h-16 shrink-0 flex-wrap items-center gap-1 border-b border-line bg-surface px-3 py-2.5 sm:pl-6 sm:pr-4">
       <button
         type="button"
         class="flex h-9 touch:h-11 w-9 touch:w-11 shrink-0 items-center justify-center rounded-ctl text-ink-muted hover:bg-surface-subtle md:hidden"
@@ -168,6 +168,7 @@ watch(
     </div>
 
     <InboxAiBanner
+      line
       :state="thread.aiState"
       kind="lead"
       :taken-over-by="thread.takenOverBy"
@@ -178,7 +179,7 @@ watch(
       @mark-handled="emit('markHandled')"
     />
 
-    <div ref="scroller" class="min-h-0 flex-1 space-y-3 overflow-y-auto overflow-x-hidden px-4 py-4" data-test="lead-messages">
+    <div ref="scroller" class="min-h-0 flex-1 space-y-2.5 overflow-y-auto overflow-x-hidden px-4 py-5 sm:px-6" data-test="lead-messages">
       <p v-if="!thread.messages.length" class="py-8 text-center text-[12px] text-ink-faint">
         {{ t('No messages yet.', 'Aún no hay mensajes.') }}
       </p>
@@ -196,22 +197,22 @@ watch(
         :class="message.from === 'lead' ? 'items-start' : 'items-end'"
       >
         <p
-          class="relative max-w-[78%] whitespace-pre-wrap rounded-card px-3 py-2 text-[12.5px] leading-[1.45] [overflow-wrap:anywhere]"
+          class="relative max-w-[70%] whitespace-pre-wrap rounded-[14px] px-3 py-2 text-[13.5px] leading-[1.45] [overflow-wrap:anywhere]"
           :class="isDryRun(message.status)
             ? 'rounded-br-[4px] border border-dashed border-line-control bg-surface-subtle text-ink-muted'
             : message.from === 'lead'
-              ? 'rounded-bl-[4px] border border-line bg-surface text-ink-700'
-              : 'rounded-br-[4px] border border-brand-tintBorder bg-brand-tint text-ink-700'"
+              ? 'rounded-bl-[4px] bg-chip-bg text-ink-900'
+              : 'rounded-br-[4px] bg-ink-900 text-surface'"
           :data-test="isDryRun(message.status) ? 'dry-run-message' : undefined"
         >
           <img v-if="message.mediaUrl && (message.mediaType === 'image' || message.mediaType === 'sticker')" :src="message.mediaUrl" alt="" class="mb-1 max-h-72 max-w-full rounded-ctl object-contain" data-test="lead-media" />
           <video v-else-if="message.mediaUrl && message.mediaType === 'video'" :src="message.mediaUrl" controls class="mb-1 max-w-full rounded-ctl" data-test="lead-media" />
           <audio v-else-if="message.mediaUrl && message.mediaType === 'audio'" :src="message.mediaUrl" controls class="mb-1 max-w-full" data-test="lead-media" />
-          <a v-else-if="message.mediaUrl" :href="message.mediaUrl" target="_blank" rel="noopener" class="mb-1 block font-normal text-brand-text underline" data-test="lead-media">{{ message.mediaFilename || t('Open the file', 'Abrir el archivo') }}</a>
-          <span v-else-if="message.mediaType" class="block italic text-ink-muted">{{ mediaLabel(message.mediaType) }}</span>
+          <a v-else-if="message.mediaUrl" :href="message.mediaUrl" target="_blank" rel="noopener" class="mb-1 block font-normal underline" :class="message.from === 'lead' ? 'text-ink-900' : 'text-surface decoration-surface/60'" data-test="lead-media">{{ message.mediaFilename || t('Open the file', 'Abrir el archivo') }}</a>
+          <span v-else-if="message.mediaType" class="block italic opacity-70">{{ mediaLabel(message.mediaType) }}</span>
           <!-- A template's text is not stored, only its name: say what was
           sent instead of drawing an empty bubble. -->
-          <span v-if="!message.text && message.templateName" class="italic text-ink-muted" data-test="lead-template-message">{{ t('Template', 'Plantilla') }} «{{ message.templateName }}»</span>
+          <span v-if="!message.text && message.templateName" class="italic opacity-80" data-test="lead-template-message">{{ t('Template', 'Plantilla') }} «{{ message.templateName }}»</span>
           <template v-else>{{ message.text }}</template>
           <InboxReactionBadge v-if="message.reaction" :emoji="message.reaction" :side="message.from === 'lead' ? 'left' : 'right'" />
         </p>
@@ -220,7 +221,7 @@ watch(
         means delivered. A reply the AI receptionist sent on its own says so
         -- for the team; the lead got the message alone. -->
         <span class="flex items-center gap-1 text-[11px]" :class="isDryRun(message.status) ? 'text-warning-text' : message.status === 'failed' ? 'text-warning-text' : 'text-ink-faint'">
-          <span v-if="message.sentByAi" class="font-medium uppercase tracking-[.04em] text-brand-text" data-test="lead-message-ai">{{ t('AI receptionist', 'Recepcionista IA') }} ·</span>
+          <span v-if="message.sentByAi" class="font-medium uppercase tracking-[.04em] text-ink-700" data-test="lead-message-ai">{{ t('AI receptionist', 'Recepcionista IA') }} ·</span>
           <template v-if="isDryRun(message.status)">
             {{ t('Test run · not sent', 'Prueba · no enviado') }} ·
           </template>
@@ -241,9 +242,9 @@ watch(
 
     <!-- A note can be left whatever state the reply box is in -- the AI
     answering, the window shut -- since it is never sent to anybody. -->
-    <div v-if="thread.messages.length && !noteMode" class="flex shrink-0 px-4 pb-2">
-      <button type="button" class="flex h-8 items-center gap-1.5 rounded-ctl border border-warning-border bg-warning-bg px-3 text-[12.5px] font-normal text-warning-text" data-cy="lead-note-open" @click="noteMode = true">
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z" /></svg>
+    <div v-if="thread.messages.length && !noteMode" class="flex shrink-0 px-3 pb-2 sm:px-6">
+      <button type="button" class="flex h-8 items-center gap-1.5 rounded-ctl px-2 text-[12.5px] font-normal text-ink-600 hover:bg-surface-subtle hover:text-ink-900" :title="t('Only the team sees it', 'Solo la ve el equipo')" data-cy="lead-note-open" @click="noteMode = true">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 2.5l3 3-7.5 7.5H3v-3z" /></svg>
         {{ t('Internal note', 'Nota interna') }}
       </button>
     </div>
@@ -287,9 +288,10 @@ watch(
     <!-- WhatsApp refuses free text more than 24h after the last inbound
     message. Said here rather than discovered on send, because the alternative
     is someone writing a careful reply and losing it to a 400. -->
-    <div v-else-if="!thread.canReplyFreeText" class="shrink-0 border-t border-line bg-surface p-3" data-test="window-closed">
-      <div class="flex items-center justify-between gap-3 rounded-ctl border border-warning-border bg-warning-bg px-3 py-2">
-        <p class="text-[12.5px] text-warning-text">
+    <div v-else-if="!thread.canReplyFreeText" class="shrink-0 bg-surface px-3 pb-4 pt-1 sm:px-6" data-test="window-closed">
+      <div class="flex items-center justify-between gap-3">
+        <p class="flex items-start gap-2 text-[12.5px] leading-snug text-ink-500">
+          <svg width="15" height="15" viewBox="0 0 16 16" class="mt-px shrink-0 text-ink-900" aria-hidden="true"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.4" /><path d="M8 4.8v3.6M8 10.9v.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
           <template v-if="isWhatsApp">{{ t(`${thread.name} hasn't written in the last 24 hours, so WhatsApp only accepts an approved template.`, `${thread.name} no ha escrito en las últimas 24 horas, así que WhatsApp solo admite una plantilla aprobada.`) }}</template>
           <template v-else>{{ t(`${thread.name} hasn't written in the last 24 hours. ${platformName} doesn't allow a reply until they write again.`, `${thread.name} no ha escrito en las últimas 24 horas. ${platformName} no permite responder hasta que vuelva a escribir.`) }}</template>
         </p>

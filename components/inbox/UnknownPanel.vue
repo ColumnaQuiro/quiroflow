@@ -127,16 +127,16 @@ async function createAndLink() {
 </script>
 
 <template>
-  <aside :aria-label="t('Number without a patient', 'Número sin paciente')" class="w-[300px] shrink-0 flex-col 2xl:w-[340px] gap-3 overflow-y-auto border-l border-line bg-surface-subtle p-4" data-cy="inbox-unknown-panel">
+  <aside :aria-label="t('Number without a patient', 'Número sin paciente')" class="w-[280px] shrink-0 flex-col gap-3 overflow-y-auto border-l border-line bg-surface px-[22px] py-[18px] 2xl:w-[320px]" data-cy="inbox-unknown-panel">
     <div class="flex flex-col gap-1">
-      <strong class="text-[16px] text-ink-900">{{ t('Number without a patient', 'Número sin paciente') }}</strong>
+      <strong class="text-[15px] font-semibold text-ink-900">{{ t('Number without a patient', 'Número sin paciente') }}</strong>
       <span class="text-[13.5px] leading-snug text-ink-500">{{ t(`${phoneNumber} matches no patient. Link it and the conversation moves to their record, with everything written so far.`, `${phoneNumber} no coincide con ningún paciente. Vincúlalo y la conversación pasa a su ficha, con todo lo escrito hasta ahora.`) }}</span>
     </div>
-    <div v-if="suggestions.length" class="flex flex-col gap-1 rounded-card border border-line bg-surface p-3">
-      <span class="text-[12px] font-semibold uppercase tracking-[.04em] text-ink-muted">{{ t('Maybe it is', 'Quizá es') }}</span>
+    <div v-if="suggestions.length" class="flex flex-col gap-1 border-t border-line-row pt-3">
+      <span class="text-[12px] text-ink-muted">{{ t('Maybe it is', 'Quizá es') }}</span>
       <button v-for="c in suggestions" :key="c.id" type="button" data-cy="unknown-suggestion" class="flex min-h-9 touch:min-h-11 items-center gap-2 rounded-ctlSm px-2 text-left text-[14px] text-ink-900 hover:bg-surface-subtle disabled:opacity-60" :disabled="busy" @click="link(c.id)">
         <span class="flex-1 font-normal">{{ c.first_name }} {{ c.last_name ?? '' }}</span>
-        <span class="text-[13px] font-normal text-brand-text">{{ t('Link', 'Vincular') }}</span>
+        <span class="text-[13px] font-normal text-ink-900 underline decoration-line-controlHover underline-offset-[3px]">{{ t('Link', 'Vincular') }}</span>
       </button>
     </div>
     <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
@@ -150,26 +150,26 @@ async function createAndLink() {
         data-lpignore="true"
         data-cy="unknown-search"
         :placeholder="t('Name or surname', 'Nombre o apellidos')"
-        class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] font-normal text-ink-900 focus:border-brand focus:outline-none"
+        class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] font-normal text-ink-900 focus:border-ink-500 focus:outline-none"
       />
     </label>
-    <div v-if="results.length" class="flex flex-col rounded-card border border-line bg-surface p-1">
+    <div v-if="results.length" class="flex flex-col border-y border-line-row py-1">
       <button v-for="c in results" :key="c.id" type="button" data-cy="unknown-result" class="flex min-h-9 touch:min-h-11 items-center gap-2 rounded-ctlSm px-2.5 text-left text-[14px] text-ink-900 hover:bg-surface-subtle disabled:opacity-60" :disabled="busy" @click="link(c.id)">
         <span class="flex-1">{{ c.first_name }} {{ c.last_name ?? '' }}</span>
-        <span class="text-[13px] font-normal text-brand-text">{{ t('Link', 'Vincular') }}</span>
+        <span class="text-[13px] font-normal text-ink-900 underline decoration-line-controlHover underline-offset-[3px]">{{ t('Link', 'Vincular') }}</span>
       </button>
     </div>
     <button v-if="!creating" type="button" data-cy="unknown-create" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface text-[14px] font-normal text-ink-700 hover:bg-surface-subtle" @click="creating = true">
       {{ t('Create patient with this number', 'Crear paciente con este número') }}
     </button>
-    <form v-else class="flex flex-col gap-2.5 rounded-card border border-line bg-surface p-3" @submit.prevent="createAndLink">
+    <form v-else class="flex flex-col gap-2.5 border-t border-line-row pt-3" @submit.prevent="createAndLink">
       <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
         {{ t('First name', 'Nombre') }}
-        <input v-model="firstName" data-cy="unknown-first-name" type="text" required class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] font-normal text-ink-900 focus:border-brand focus:outline-none" />
+        <input v-model="firstName" data-cy="unknown-first-name" type="text" required class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] font-normal text-ink-900 focus:border-ink-500 focus:outline-none" />
       </label>
       <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
         {{ t('Surname', 'Apellidos') }}
-        <input v-model="lastName" data-cy="unknown-last-name" type="text" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] font-normal text-ink-900 focus:border-brand focus:outline-none" />
+        <input v-model="lastName" data-cy="unknown-last-name" type="text" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] font-normal text-ink-900 focus:border-ink-500 focus:outline-none" />
       </label>
       <div class="flex gap-2">
         <button type="button" class="h-9 touch:h-11 flex-1 rounded-ctl border border-line-control bg-surface text-[14px] font-normal text-ink-700" @click="creating = false">{{ t('Cancel', 'Cancelar') }}</button>

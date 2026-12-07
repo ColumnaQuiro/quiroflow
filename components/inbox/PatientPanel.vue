@@ -59,45 +59,61 @@ const recallText = computed(() => {
   return t('No visits yet.', 'Aún sin visitas.')
 })
 const bonos = computed(() => activePackages.value.filter((b) => b.sessions_total > b.sessions_used))
+
+const iconBtn = 'flex h-9 touch:h-11 w-9 touch:w-11 shrink-0 items-center justify-center rounded-ctl text-ink-600 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus'
+const row = 'flex flex-col gap-[3px] border-b border-line-row py-[13px] last:border-b-0'
+const rowLabel = 'text-[12px] text-ink-muted'
 </script>
 
 <template>
-  <aside :aria-label="t('Patient', 'Paciente')" class="w-[300px] shrink-0 flex-col 2xl:w-[340px] gap-3 overflow-y-auto border-l border-line bg-surface-subtle p-4" data-cy="inbox-patient-panel" :data-ready="ready ? 'true' : undefined">
-    <div class="flex flex-col gap-0.5">
-      <strong class="text-[16px] text-ink-900">{{ name }}</strong>
-      <span v-if="phone" class="text-[13px] text-ink-muted">{{ phone }}</span>
-    </div>
-    <div class="flex gap-2">
-      <NuxtLink :to="`/patients/${patientId}`" class="flex h-9 touch:h-11 flex-1 items-center justify-center rounded-ctl border border-line-control bg-surface text-[14px] font-normal text-ink-700 hover:bg-surface-subtle">{{ t('Open record', 'Abrir ficha') }}</NuxtLink>
-      <NuxtLink :to="`/calendar?patient=${patientId}`" class="flex h-9 touch:h-11 flex-1 items-center justify-center rounded-ctl bg-brand text-[14px] font-semibold text-surface hover:bg-brand-hover">{{ t('Book visit', 'Reservar cita') }}</NuxtLink>
-    </div>
-    <div class="flex flex-col gap-1 rounded-card border border-line bg-surface p-3.5" data-cy="inbox-panel-next">
-      <span class="text-[12px] font-semibold uppercase tracking-[.04em] text-ink-muted">{{ t('Next visit', 'Próxima cita') }}</span>
-      <template v-if="next">
-        <strong class="text-[14.5px] text-ink-900">{{ when(next) }}</strong>
-        <span class="text-[13px] text-ink-500">{{ [next.appointment_types?.name, next.team_members?.full_name, next.clinics?.name].filter(Boolean).join(' · ') }}</span>
-      </template>
-      <strong v-else class="text-[14.5px] text-ink-700">{{ t('Nothing booked', 'Sin próxima cita') }}</strong>
-    </div>
-    <!-- The date takes what it needs and the balance the rest, so
-    "40,00 € disponible" stays on one line in a 300px panel. -->
-    <div class="grid grid-cols-[auto_minmax(0,1fr)] gap-2.5">
-      <div class="flex flex-col gap-1 rounded-card border border-line bg-surface p-3.5">
-        <span class="text-[12px] font-semibold uppercase tracking-[.04em] text-ink-muted">{{ t('Last visit', 'Última visita') }}</span>
-        <strong class="text-[14.5px] text-ink-900">{{ last ? formatShortDate(last.starts_at) : '—' }}</strong>
-      </div>
-      <div class="flex flex-col items-start gap-1 rounded-card border border-line bg-surface p-3.5">
-        <span class="text-[12px] font-semibold uppercase tracking-[.04em] text-ink-muted">{{ t('Balance', 'Saldo') }}</span>
+  <!-- On white beside the thread, no cards: the name with what they owe or
+  hold right beside it (nothing at 0), the two ways out as icons named on
+  hover, then plain rows between hairlines. -->
+  <aside :aria-label="t('Patient', 'Paciente')" class="w-[280px] shrink-0 flex-col overflow-y-auto border-l border-line bg-surface px-[22px] py-[18px] 2xl:w-[320px]" data-cy="inbox-patient-panel" :data-ready="ready ? 'true' : undefined">
+    <div class="flex items-start gap-0.5">
+      <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1.5 pt-1.5">
+        <strong class="text-[15px] font-semibold text-ink-900">{{ name }}</strong>
         <UiBalancePill class="whitespace-nowrap" :available-cents="availableCents" :outstanding-cents="outstandingCents" :shared-bonos="activePackages.filter((p) => p.shared)" :patient-id="patientId" />
       </div>
+      <NuxtLink
+        :to="`/calendar?patient=${patientId}`"
+        :class="iconBtn"
+        :aria-label="t('Book visit', 'Reservar cita')"
+        :data-tip="t('Book visit', 'Reservar cita')"
+        data-cy="inbox-panel-book"
+      >
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5" /><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3M8 8.5v3M6.5 10h3" /></svg>
+      </NuxtLink>
+      <NuxtLink
+        :to="`/patients/${patientId}`"
+        :class="iconBtn"
+        :aria-label="t('Open record', 'Abrir ficha')"
+        :data-tip="t('Open record', 'Abrir ficha')"
+        data-cy="inbox-panel-record"
+      >
+        <PatientsLedgerIcon name="open" class="h-4 w-4" />
+      </NuxtLink>
     </div>
-    <div class="flex flex-col gap-1 rounded-card border border-line bg-surface p-3.5" data-cy="inbox-panel-recall">
-      <span class="text-[12px] font-semibold uppercase tracking-[.04em] text-ink-muted">{{ t('Recall', 'Recordatorio') }}</span>
-      <span class="text-[14px] text-ink-900">{{ recallText }}</span>
+    <p v-if="phone" class="mb-1.5 mt-1.5 text-[12.5px] tabular-nums text-ink-muted">{{ phone }}</p>
+    <div :class="row" data-cy="inbox-panel-next">
+      <span :class="rowLabel">{{ t('Next visit', 'Próxima cita') }}</span>
+      <template v-if="next">
+        <span class="text-[13.5px] tabular-nums text-ink-900">{{ when(next) }}</span>
+        <span class="text-[12.5px] text-ink-muted">{{ [next.appointment_types?.name, next.team_members?.full_name, next.clinics?.name].filter(Boolean).join(' · ') }}</span>
+      </template>
+      <span v-else class="text-[13.5px] text-ink-900">{{ t('Nothing booked', 'Sin próxima cita') }}</span>
     </div>
-    <div v-if="bonos.length" class="flex flex-col gap-1 rounded-card border border-line bg-surface p-3.5">
-      <span class="text-[12px] font-semibold uppercase tracking-[.04em] text-ink-muted">{{ t('Bono', 'Bono') }}</span>
-      <span v-for="b in bonos" :key="b.id" class="text-[14px] text-ink-900">{{ b.package_name }} · {{ t(`${b.sessions_total - b.sessions_used} left`, `quedan ${b.sessions_total - b.sessions_used}`) }}</span>
+    <div :class="row">
+      <span :class="rowLabel">{{ t('Last visit', 'Última visita') }}</span>
+      <span class="text-[13.5px] tabular-nums text-ink-900">{{ last ? formatShortDate(last.starts_at) : '—' }}</span>
+    </div>
+    <div :class="row" data-cy="inbox-panel-recall">
+      <span :class="rowLabel">{{ t('Recall', 'Recordatorio') }}</span>
+      <span class="text-[13.5px] text-ink-900">{{ recallText }}</span>
+    </div>
+    <div v-if="bonos.length" :class="row">
+      <span :class="rowLabel">{{ t('Bono', 'Bono') }}</span>
+      <span v-for="b in bonos" :key="b.id" class="text-[13.5px] text-ink-900">{{ b.package_name }} · {{ t(`${b.sessions_total - b.sessions_used} left`, `quedan ${b.sessions_total - b.sessions_used}`) }}</span>
     </div>
   </aside>
 </template>

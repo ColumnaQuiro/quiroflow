@@ -17,6 +17,8 @@ const props = defineProps<{
   /** Asks the API for a payment link (the web's own fetch, or the app's). */
   payLink: (invoiceId: string) => Promise<{ url: string; remainingCents: number }>
   size?: 'sm' | 'md' | 'lg'
+  /** No border or fill until hovered, named by the app's tooltip: the web Inbox's header. */
+  flat?: boolean
 }>()
 const emit = defineEmits<{ insert: [text: string]; book: []; 'open-record': [] }>()
 
@@ -88,15 +90,16 @@ const btn = computed(() => (props.size === 'lg' ? 'h-11 w-11' : props.size === '
   <div ref="root" class="relative shrink-0">
     <button
       type="button"
-      class="flex shrink-0 items-center justify-center rounded-ctl border border-line-control bg-surface text-ink-700 hover:bg-surface-subtle"
-      :class="btn"
+      class="flex shrink-0 items-center justify-center rounded-ctl"
+      :class="[btn, flat ? 'text-ink-600 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus' : 'border border-line-control bg-surface text-ink-700 hover:bg-surface-subtle']"
       :aria-label="t('Actions', 'Acciones')"
-      :title="t('Actions', 'Acciones')"
+      :title="flat ? undefined : t('Actions', 'Acciones')"
+      :data-tip="flat && !open ? t('Actions: book, booking link, payment link', 'Acciones: reservar, enlace de reserva, enlace de pago') : undefined"
       :aria-expanded="open"
       data-cy="thread-actions"
       @click="open = !open"
     >
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3L4 14h7l-1 7 9-11h-7z" /></svg>
+      <svg :width="flat ? 16 : 18" :height="flat ? 16 : 18" viewBox="0 0 24 24" fill="none" stroke="currentColor" :stroke-width="flat ? 1.8 : 2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3L4 14h7l-1 7 9-11h-7z" /></svg>
     </button>
     <div v-if="open" role="menu" :aria-label="t('Actions', 'Acciones')" class="absolute right-0 top-[calc(100%+4px)] z-30 w-72 rounded-card border border-line bg-surface p-1.5 shadow-popover" data-cy="thread-actions-menu">
       <template v-if="view === 'menu'">

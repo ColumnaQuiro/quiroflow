@@ -152,15 +152,6 @@ const CHANNEL_NAMES: Record<string, [string, string]> = {
 // Channels where the person is an id rather than a phone number: no
 // templates, no files, and "no patient linked" says nothing useful.
 const ID_CHANNELS = new Set(['instagram', 'messenger', 'webchat'])
-const CHANNEL_BADGES: Record<string, string> = { whatsapp: 'WA', instagram: 'IG', messenger: 'FB', webchat: 'WEB' }
-function channelBadge(channel: string) {
-  return CHANNEL_BADGES[channel] ?? 'App'
-}
-function channelTone(channel: string) {
-  if (channel === 'whatsapp') return 'bg-success-bg text-success-text'
-  if (channel === 'instagram' || channel === 'messenger') return 'bg-info-bg text-info-text'
-  return 'bg-brand-tint text-brand-text'
-}
 function channelName(channel: string) {
   const pair = CHANNEL_NAMES[channel]
   return pair ? t(pair[0], pair[1]) : (CHANNEL_LABEL[channel] ?? channel)
@@ -250,7 +241,10 @@ const PAGE = 50
 // Snoozed: what I have put off, until it comes back by itself (or I take it
 // back). Like archived, a list of its own rather than a filter.
 const view = ref<'active' | 'archived' | 'snoozed'>('active')
-const tab = ref<'all' | 'mine' | 'unassigned'>('all')
+// "Sin asignar" is one of the filters under the funnel. There was a "Mías"
+// tab beside it; it went with the «lujo y simplicidad» Bandeja (7 Dec 2026),
+// and who has a conversation is set from its ··· menu.
+const tab = ref<'all' | 'unassigned'>('all')
 const unreadOnly = ref(false)
 // "Por caducar": only what carries the "Caduca en" pill -- they wrote last,
 // the 24h window shuts within the warning period, and it wants an answer.
@@ -271,7 +265,9 @@ const expiringOnly = ref(false)
 // shows everything; a search always looks everywhere (replyParam).
 const replyFilter = ref<'all' | 'needs_reply' | 'awaiting_patient'>('needs_reply')
 const labelFilter = ref<string | null>(null)
-const counts = ref({ all: 0, mine: 0, unassigned: 0, unread: 0 })
+// needs_reply is null against a database from before
+// 20261207120309_inbox_page_needs_reply_count.sql: the pill then shows no number.
+const counts = ref<{ all: number; mine: number; unassigned: number; unread: number; needs_reply: number | null }>({ all: 0, mine: 0, unassigned: 0, unread: 0, needs_reply: null })
 // Until the first counts arrive the tabs show no number: "All 0" while the
 // list was still loading read as an empty inbox.
 const countsLoaded = ref(false)
@@ -321,7 +317,7 @@ function withoutLeadThreads<Q extends { or: (filters: string) => Q }>(q: Q): Q {
 // other -- the view answered in 44 ms alone and 92 ms with four in flight.
 interface InboxPageResult {
   rows: InboxRow[]
-  counts: { all: number; mine: number; unassigned: number; unread: number } | null
+  counts: { all: number; mine: number; unassigned: number; unread: number; needs_reply?: number } | null
   expiring: InboxRow[] | null
 }
 // The reply filter as the list applies it. "Needs reply" is the active view's
@@ -359,7 +355,7 @@ async function fetchInboxPage(opts: { limit: number; offset: number; withCounts:
 
 function applyInboxCounts(result: InboxPageResult) {
   if (result.counts) {
-    counts.value = { all: result.counts.all ?? 0, mine: result.counts.mine ?? 0, unassigned: result.counts.unassigned ?? 0, unread: result.counts.unread ?? 0 }
+    counts.value = { all: result.counts.all ?? 0, mine: result.counts.mine ?? 0, unassigned: result.counts.unassigned ?? 0, unread: result.counts.unread ?? 0, needs_reply: result.counts.needs_reply ?? null }
     countsLoaded.value = true
   }
   if (result.expiring) expiringRows.value = result.expiring
@@ -499,33 +495,25 @@ const aiFilter = ref<'all' | 'ai_handling' | 'needs_human' | 'draft_ready'>('all
 const sourceFilter = ref<'all' | 'leads' | 'patients'>('all')
 
 // --- The filter row ---------------------------------------------------------
-// Compact chips (the site's 32px tier, 44px on touch), one style for all.
-const chip = 'flex h-8 touch:h-11 items-center gap-1.5 rounded-ctl border px-3 text-[13px] font-normal'
-const chipOn = 'border-brand-tintBorder bg-brand-tint text-brand-text'
-const chipOff = 'border-line-control text-ink-700 hover:bg-surface-subtle'
-// A count in a chip reads as the tabs' does ("Todas 8"): the number after
-// the label, lighter. " · 1" spent a dot and a space on each of seven chips
-// and pushed the Spanish row onto a third line at 1440 wide.
-const chipCount = (on: boolean) => (on ? 'font-normal' : 'font-normal text-ink-muted')
+// Two pills over the list, "Por responder N · Todas N"; everything else that
+// narrows it -- unread, expiring, a label, unassigned, the AI's states, leads
+// or patients, and the archived and snoozed lists -- sits under the funnel
+// beside the search, which turns grey and counts what is on when any of it
+// is (the «lujo y simplicidad» rules: one pill group visible, the rest behind
+// a funnel). Picking one closes the menu, so the list it narrowed is in
+// sight at once and nothing sits over its first rows.
+const pill = 'flex h-7 touch:h-11 items-center gap-1.5 rounded-pill px-3 text-[13px]'
+const pillOn = 'bg-chip-bg font-medium text-ink-900'
+const pillOff = 'font-normal text-ink-500 hover:text-ink-900'
 const menuRow = 'flex min-h-9 touch:min-h-11 w-full items-center gap-2 rounded-ctlSm px-2.5 text-left text-[13.5px] text-ink-700 hover:bg-surface-subtle'
-const moreFiltersOpen = ref(false)
-const moreFiltersEl = ref<HTMLElement>()
-const moreFiltersActive = computed(() => (replyFilter.value === 'awaiting_patient' ? 1 : 0) + (aiFilter.value === 'ai_handling' || aiFilter.value === 'needs_human' ? 1 : 0))
-// On a short window (short:, 600px tall or less -- a laptop at 200% zoom)
-// the tabs and chips fold behind one button beside the search: six rows of
-// chrome left room for one and a half conversations. The button says what is
-// narrowing the list -- the filter's own name when there is one, so the
-// default "Needs reply" is never a filter nobody can see.
-//
-// Only where the list is the whole width (below md). Beside a thread the
-// list is a 340px column, and the button took what little room the search
-// box had left: at 960x600 (a laptop at 150%) it shrank to its icon.
-const filtersOpen = ref(false)
+const menuHeading = 'px-2.5 pb-1 pt-2 text-[11.5px] text-ink-muted'
+const filtersMenuOpen = ref(false)
+const filtersMenuEl = ref<HTMLElement>()
 const activeFilterNames = computed(() => {
   const on: string[] = []
-  if (view.value === 'active' && tab.value === 'mine') on.push(t('Mine', 'Mías'))
+  if (view.value === 'archived') on.push(t('Archived', 'Archivadas'))
+  if (view.value === 'snoozed') on.push(t('Snoozed', 'Pospuestas'))
   if (view.value === 'active' && tab.value === 'unassigned') on.push(t('Unassigned', 'Sin asignar'))
-  if (view.value === 'active' && replyFilter.value === 'needs_reply') on.push(t('Needs reply', 'Por responder'))
   if (replyFilter.value === 'awaiting_patient') on.push(t('Awaiting patient', 'Esperan al paciente'))
   if (hasGrowth.value && view.value !== 'archived' && sourceFilter.value === 'patients') on.push(t('Patients', 'Pacientes'))
   if (hasGrowth.value && view.value !== 'archived' && sourceFilter.value === 'leads') on.push(t('Leads', 'Leads'))
@@ -537,11 +525,26 @@ const activeFilterNames = computed(() => {
   if (aiFilter.value === 'draft_ready') on.push(t('Draft ready', 'Borrador listo'))
   return on
 })
-const filtersSummary = computed(() => {
+const filtersLabel = computed(() => {
   const on = activeFilterNames.value
-  if (on.length === 1) return on[0]!
-  return on.length ? `${t('Filters', 'Filtros')} · ${on.length}` : t('Filters', 'Filtros')
+  return on.length ? `${t('Filters, archived and snoozed', 'Filtros, archivadas y pospuestas')}: ${on.join(', ')}` : t('Filters, archived and snoozed', 'Filtros, archivadas y pospuestas')
 })
+function toggleOnly(key: string) {
+  if (key === 'unread') unreadOnly.value = !unreadOnly.value
+  else if (key === 'expiring') expiringOnly.value = !expiringOnly.value
+  else if (key === 'awaiting') replyFilter.value = replyFilter.value === 'awaiting_patient' ? 'all' : 'awaiting_patient'
+  else if (key === 'unassigned') tab.value = tab.value === 'unassigned' ? 'all' : 'unassigned'
+}
+function clearFilters() {
+  view.value = 'active'
+  tab.value = 'all'
+  if (replyFilter.value === 'awaiting_patient') replyFilter.value = 'all'
+  sourceFilter.value = 'all'
+  unreadOnly.value = false
+  expiringOnly.value = false
+  labelFilter.value = null
+  aiFilter.value = 'all'
+}
 // What the empty list says, in the same order of precedence it always had.
 const emptyList = computed<{ title: string; description?: string; showAll?: boolean }>(() => {
   const searching = Boolean(search.value.trim())
@@ -554,11 +557,23 @@ const emptyList = computed<{ title: string; description?: string; showAll?: bool
   if (searching || tab.value !== 'all' || unreadOnly.value || expiringOnly.value || replyFilter.value !== 'all' || labelFilter.value) return { title: t('Nothing matches these filters', 'Nada coincide con estos filtros') }
   return { title: t('No conversations yet', 'Aún no hay conversaciones') }
 })
-function onMoreFiltersDocClick(e: MouseEvent) {
-  if (moreFiltersOpen.value && moreFiltersEl.value && !moreFiltersEl.value.contains(e.target as Node)) moreFiltersOpen.value = false
+function closeFiltersOnPick(e: MouseEvent) {
+  if ((e.target as HTMLElement | null)?.closest('[role^="menuitem"]')) filtersMenuOpen.value = false
 }
-onMounted(() => document.addEventListener('click', onMoreFiltersDocClick))
-onUnmounted(() => document.removeEventListener('click', onMoreFiltersDocClick))
+function onFiltersDocClick(e: MouseEvent) {
+  if (filtersMenuOpen.value && filtersMenuEl.value && !filtersMenuEl.value.contains(e.target as Node)) filtersMenuOpen.value = false
+}
+function onFiltersKeydown(e: KeyboardEvent) {
+  if (e.key === 'Escape') filtersMenuOpen.value = false
+}
+onMounted(() => {
+  document.addEventListener('click', onFiltersDocClick)
+  document.addEventListener('keydown', onFiltersKeydown)
+})
+onUnmounted(() => {
+  document.removeEventListener('click', onFiltersDocClick)
+  document.removeEventListener('keydown', onFiltersKeydown)
+})
 
 // Growth > Conversations in the sidebar is a saved view into this inbox, not
 // a screen of its own -- it deep-links here with the filter already applied.
@@ -602,17 +617,19 @@ const visibleLeadConversations = computed(() => {
   if (sourceFilter.value === 'patients') return []
   let list = leadConversationsInView.value
   if (expiringOnly.value) list = list.filter((c) => leadWindowPill(c))
-  if (tab.value === 'mine') return list.filter((c) => leadOwners.value[c.key] === myId.value)
   if (tab.value === 'unassigned') return list.filter((c) => !leadOwners.value[c.key])
   return list
 })
-// The tabs count leads too, so "Mine · 3" means three rows under it.
+// The pills and the funnel count leads too, so "Todas 12" means twelve rows
+// under it. Counted over the view alone, as the database counts it: a filter
+// that narrows the list does not move the numbers beside it.
 const tabCounts = computed(() => {
-  const leads = view.value === 'archived' ? [] : leadConversationsInView.value
+  const leads = !hasGrowth.value || view.value === 'archived' ? [] : leadConversations.value.filter((c) => (leadSnoozeState(c) === 'hidden') === (view.value === 'snoozed'))
+  const leadsNeedingReply = leads.filter((c) => c.lastDirection !== 'outbound' || c.unread).length
   return {
     all: counts.value.all + leads.length,
-    mine: counts.value.mine + leads.filter((c) => leadOwners.value[c.key] === myId.value).length,
     unassigned: counts.value.unassigned + leads.filter((c) => !leadOwners.value[c.key]).length,
+    needsReply: counts.value.needs_reply === null ? null : counts.value.needs_reply + leadsNeedingReply,
   }
 })
 
@@ -1323,6 +1340,36 @@ const assignMenuFor = ref<'thread' | 'bulk' | 'lead' | null>(null)
 // Below 1280px there is no room for the patient panel beside the thread, so
 // it opens over it from the header instead.
 const panelOpen = ref(false)
+// Beside the thread from xl up, the patient's column can be put away from the
+// header to give the conversation the room; remembered, like the
+// notifications line, so it stays the way each person left it.
+const panelHidden = useCookie<boolean>('qf_inbox_panel_hidden', { maxAge: 60 * 60 * 24 * 365, default: () => false })
+// One button for both: below xl it opens the column as a drawer, from xl it
+// shows or hides it in place.
+// xl, where the column sits beside the thread rather than over it.
+const wide = ref(false)
+let wideQuery: MediaQueryList | null = null
+function onWideChange() {
+  wide.value = !!wideQuery?.matches
+}
+onMounted(() => {
+  wideQuery = window.matchMedia('(min-width: 1280px)')
+  onWideChange()
+  wideQuery.addEventListener('change', onWideChange)
+})
+onUnmounted(() => wideQuery?.removeEventListener('change', onWideChange))
+function togglePanel() {
+  if (wide.value) panelHidden.value = !panelHidden.value
+  else panelOpen.value = true
+}
+const panelToggleLabel = computed(() => {
+  if (wide.value && !panelHidden.value) return t('Hide the patient column', 'Ocultar la columna del paciente')
+  if (!selected.value?.patientId) return t('Link to a patient', 'Vincular a un paciente')
+  return t('Show the patient column', 'Mostrar la columna del paciente')
+})
+// The header's icon buttons: no border or fill until hovered, named by the
+// app's tooltip (data-tip) and for a screen reader by aria-label.
+const iconBtn = 'flex h-9 touch:h-11 w-9 touch:w-11 shrink-0 items-center justify-center rounded-ctl text-ink-600 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus'
 watch(selectedKey, () => (panelOpen.value = false))
 async function assign(keys: string[], memberId: string | null) {
   assignMenuFor.value = null
@@ -1947,14 +1994,21 @@ function avatarInitials(name: string) {
 <template>
   <div class="flex h-full flex-col">
     <PageHeader :title="t('Inbox', 'Bandeja de entrada')">
-      <InboxTeamSwitch current="patients" />
-      <!-- The page's one primary action sits in the header, as New patient
-      does on Patients. Beside the search it left the search box ~100px at
-      1440 wide, too narrow to show its own placeholder. -->
+      <!-- The page's one action, as an icon named on hover like every page
+      action in the «lujo y simplicidad» screens. -->
       <div v-if="view === 'active'" ref="composeEl" class="relative shrink-0">
-        <UiBtn variant="primary" data-cy="inbox-new" :aria-expanded="composeOpen" aria-haspopup="dialog" @click="composeOpen = !composeOpen">
-          {{ t('New conversation', 'Nueva conversación') }}
-        </UiBtn>
+        <button
+          type="button"
+          data-cy="inbox-new"
+          class="flex h-9 touch:h-11 w-9 touch:w-11 items-center justify-center rounded-ctl text-ink-600 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus"
+          :aria-label="t('New conversation', 'Nueva conversación')"
+          :data-tip="composeOpen ? undefined : t('New conversation', 'Nueva conversación')"
+          :aria-expanded="composeOpen"
+          aria-haspopup="dialog"
+          @click="composeOpen = !composeOpen"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 3.5V16h0A1.5 1.5 0 0 1 4 14.5z" /><path d="M12 7.5v5M9.5 10h5" /></svg>
+        </button>
         <div v-if="composeOpen" class="absolute right-0 top-[calc(100%+4px)] z-30 w-72 rounded-card border border-line bg-surface p-2 shadow-popover">
           <input
             v-model="composeQuery"
@@ -1966,7 +2020,7 @@ function avatarInitials(name: string) {
             autofocus
             :aria-label="t('Search patients', 'Buscar pacientes')"
             :placeholder="t('Search patients…', 'Buscar pacientes…')"
-            class="h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-700 placeholder:text-ink-faint focus:border-brand focus:outline-none"
+            class="h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-700 placeholder:text-ink-faint focus:border-ink-500 focus:outline-none"
           />
           <ul class="mt-1 max-h-64 overflow-y-auto">
             <li v-for="p in filteredComposePatients" :key="p.id">
@@ -1979,32 +2033,24 @@ function avatarInitials(name: string) {
         </div>
       </div>
     </PageHeader>
-    <div v-if="webPush.supported.value && webPush.permission.value === 'default' && !pushBannerDismissed" data-cy="push-banner" class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-line bg-brand-tint px-4 py-2">
-      <p class="text-[12.5px] text-brand-text">{{ t('Get notified here when a patient messages you, even with the tab in the background.', 'Recibe avisos aquí cuando un paciente te escriba, incluso con la pestaña en segundo plano.') }}</p>
-      <div class="flex shrink-0 items-center gap-3">
-        <UiBtn variant="primary" data-cy="push-enable" @click="webPush.register()">{{ t('Enable notifications', 'Activar notificaciones') }}</UiBtn>
-        <UiBtn variant="ghost" data-cy="push-not-now" @click="pushBannerDismissed = true">{{ t('Not now', 'Ahora no') }}</UiBtn>
-      </div>
-    </div>
-    <div class="flex flex-1 overflow-hidden">
+    <div class="flex flex-1 overflow-hidden bg-surface">
       <!-- Conversation list. Full-width on mobile (there's no room for a
       list alongside a thread), swapped for the thread panel once a
       conversation is selected instead of splitting the screen between them.
-      From xl the patient panel takes 300-340px on the right as well, so the
-      list grows with the window rather than in fixed steps: ~345px on a
-      1280px screen (where the thread still needs room), ~390px at 1440 and
-      440px from about 1630 up. -->
+      From xl the patient panel takes 280-320px on the right as well, so the
+      list grows with the window rather than in fixed steps. -->
       <div
-        class="w-full flex-col border-r border-line bg-surface md:flex md:w-[340px] md:shrink-0 lg:w-[370px] xl:w-[clamp(340px,27vw,440px)]"
+        class="w-full flex-col border-r border-line bg-surface md:flex md:w-[340px] md:shrink-0 lg:w-[360px] xl:w-[clamp(340px,25vw,420px)]"
         :class="selected || selectedLead ? 'hidden md:flex' : 'flex'"
         data-cy="inbox-list"
         :data-ready="ready ? 'true' : undefined"
       >
-        <div class="flex flex-col gap-2.5 border-b border-line-divider p-3">
+        <InboxTeamSwitch current="patients" variant="tabs" class="px-4" />
+        <div class="flex flex-col gap-2 px-3 pb-2 pt-3">
           <template v-if="!selectionMode">
-            <div class="flex items-center gap-1.5">
-              <label class="flex h-9 touch:h-11 min-w-0 flex-1 items-center gap-1.5 rounded-ctl border border-line-control bg-surface px-2.5 text-ink-muted focus-within:border-brand">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+            <div class="flex items-center gap-1">
+              <label class="flex h-9 touch:h-11 min-w-0 flex-1 items-center gap-1.5 rounded-ctl border border-line-control bg-surface px-2.5 text-ink-faint focus-within:border-ink-500">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
                 <input
                   v-model="search"
                   type="search"
@@ -2015,245 +2061,185 @@ function avatarInitials(name: string) {
                   data-cy="inbox-search"
                   :aria-label="t('Search conversations', 'Buscar conversaciones')"
                   :placeholder="t('Name, number or message', 'Nombre, número o mensaje')"
-                  class="min-w-0 flex-1 bg-transparent text-[14px] text-ink-900 placeholder:text-ink-faint focus:outline-none"
+                  class="min-w-0 flex-1 bg-transparent text-[13.5px] text-ink-900 placeholder:text-ink-faint focus:outline-none"
                 />
               </label>
-              <button
-                type="button"
-                data-cy="inbox-filters-toggle"
-                class="hidden h-9 touch:h-11 min-w-9 touch:min-w-11 shrink-0 items-center justify-center gap-1 rounded-ctl border px-2 text-[13px] font-normal short:max-md:flex"
-                :class="filtersOpen || activeFilterNames.length ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line-control text-ink-muted hover:bg-surface-subtle'"
-                aria-controls="inbox-filter-rows"
-                :aria-expanded="filtersOpen"
-                :aria-label="activeFilterNames.length ? `${t('Filters', 'Filtros')}: ${activeFilterNames.join(', ')}` : t('Filters', 'Filtros')"
-                :title="activeFilterNames.length ? `${t('Filters', 'Filtros')}: ${activeFilterNames.join(', ')}` : t('Filters', 'Filtros')"
-                @click="filtersOpen = !filtersOpen"
-              >
-                <span class="max-w-[9rem] truncate" aria-hidden="true">{{ filtersSummary }}</span>
-                <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" :class="filtersOpen ? 'rotate-180' : ''" aria-hidden="true"><path d="M4 6l4 4 4-4" stroke-linecap="round" stroke-linejoin="round" /></svg>
-              </button>
-              <button
-                type="button"
-                data-cy="inbox-select"
-                class="flex h-9 touch:h-11 w-9 touch:w-11 shrink-0 items-center justify-center rounded-ctl border border-line-control text-ink-muted hover:bg-surface-subtle"
-                :aria-label="t('Select several', 'Seleccionar varias')"
-                :title="t('Select several', 'Seleccionar varias')"
-                @click="selectionMode = true"
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4" /><path d="M8 12.5l3 3 5-6" /></svg>
-              </button>
-              <button
-                type="button"
-                data-cy="inbox-archived-toggle"
-                class="flex h-9 touch:h-11 w-9 touch:w-11 shrink-0 items-center justify-center rounded-ctl border"
-                :class="view === 'archived' ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control text-ink-muted hover:bg-surface-subtle'"
-                :aria-pressed="view === 'archived'"
-                :aria-label="view === 'archived' ? t('Show active conversations', 'Mostrar conversaciones activas') : t('Show my archived conversations', 'Mostrar mis archivadas')"
-                :title="view === 'archived' ? t('Show active conversations', 'Mostrar conversaciones activas') : t('Show my archived conversations', 'Mostrar mis archivadas')"
-                @click="view = view === 'archived' ? 'active' : 'archived'"
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v4H3z" /><path d="M5 9v10h14V9" /><path d="M10 13h4" /></svg>
-              </button>
-              <button
-                type="button"
-                data-cy="inbox-snoozed-toggle"
-                class="flex h-9 touch:h-11 w-9 touch:w-11 shrink-0 items-center justify-center rounded-ctl border"
-                :class="view === 'snoozed' ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control text-ink-muted hover:bg-surface-subtle'"
-                :aria-pressed="view === 'snoozed'"
-                :aria-label="view === 'snoozed' ? t('Show active conversations', 'Mostrar conversaciones activas') : t('Show what I snoozed', 'Mostrar mis pospuestas')"
-                :title="view === 'snoozed' ? t('Show active conversations', 'Mostrar conversaciones activas') : t('Show what I snoozed', 'Mostrar mis pospuestas')"
-                @click="view = view === 'snoozed' ? 'active' : 'snoozed'"
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2.5M5 3L2 6M19 3l3 3" /></svg>
-              </button>
-            </div>
-            <div id="inbox-filter-rows" class="contents" :class="filtersOpen ? '' : 'short:max-md:hidden'" data-cy="inbox-filter-rows">
-              <!-- Segments sized to their text (flex-auto), not equal thirds: in the
-              320px list "Unassigned 414" is wider than a third and ran into the
-              edge of its own pill. -->
-              <div v-if="view === 'active'" role="tablist" :aria-label="t('Whose', 'De quién')" class="flex gap-0.5 rounded-ctl bg-chip-bg p-[3px]" data-cy="inbox-tabs">
+              <!-- Everything that narrows the list besides the two pills,
+              and the archived and snoozed lists: grey, with how many are on,
+              whenever any of it is. -->
+              <div ref="filtersMenuEl" class="relative shrink-0">
                 <button
-                  v-for="tb in [
-                    { key: 'all', label: t('All', 'Todas'), count: tabCounts.all },
-                    { key: 'mine', label: t('Mine', 'Mías'), count: tabCounts.mine },
-                    { key: 'unassigned', label: t('Unassigned', 'Sin asignar'), count: tabCounts.unassigned },
-                  ]"
-                  :key="tb.key"
                   type="button"
-                  role="tab"
-                  :data-cy="`inbox-tab-${tb.key}`"
-                  :aria-selected="tab === tb.key"
-                  class="flex h-8 touch:h-10 flex-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-[7px] px-2.5 text-[13px] font-normal"
-                  :class="tab === tb.key ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-500 hover:text-ink-700'"
-                  @click="tab = tb.key as 'all' | 'mine' | 'unassigned'"
+                  data-cy="inbox-filters"
+                  aria-haspopup="menu"
+                  :aria-expanded="filtersMenuOpen"
+                  :aria-label="filtersLabel"
+                  :data-tip="filtersMenuOpen ? undefined : filtersLabel"
+                  class="flex h-9 touch:h-11 min-w-9 touch:min-w-11 items-center justify-center gap-1 rounded-ctl px-2 text-[12.5px] outline-none focus-visible:shadow-focus"
+                  :class="activeFilterNames.length ? 'bg-chip-bg text-ink-900' : 'text-ink-600 hover:bg-surface-subtle hover:text-ink-900'"
+                  @click="filtersMenuOpen = !filtersMenuOpen"
                 >
-                  {{ tb.label }} <span v-if="countsLoaded" class="text-[12.5px] font-normal text-ink-muted">{{ tb.count }}</span>
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3h11L9.2 8.2v4.3l-2.4 1V8.2z" /></svg>
+                  <span v-if="activeFilterNames.length" class="tabular-nums" data-cy="inbox-filters-count">{{ activeFilterNames.length }}</span>
                 </button>
-              </div>
-              <!-- The filters people reach for daily stay in the row; the rest
-              sit behind "More filters", which says how many are on. One row of
-              ten chips scrolled sideways past the edge of the list, and wrapped
-              it took four rows of a laptop screen before the first conversation. -->
-              <div class="flex flex-wrap items-center gap-1.5" data-cy="inbox-filters">
-                <!-- On by default: see replyFilter. -->
-                <button
-                  v-if="view === 'active'"
-                  type="button"
-                  data-cy="inbox-filter-needs-reply"
-                  :aria-pressed="replyFilter === 'needs_reply'"
-                  :class="[chip, replyFilter === 'needs_reply' ? chipOn : chipOff]"
-                  :title="t('Conversations where they wrote last, or that are unread for you. Turn it off to see the rest.', 'Conversaciones donde escribieron los últimos, o que tienes sin leer. Desactívalo para ver el resto.')"
-                  @click="replyFilter = replyFilter === 'needs_reply' ? 'all' : 'needs_reply'"
-                >
-                  {{ t('Needs reply', 'Por responder') }}
-                </button>
-                <!-- First, and only where both kinds exist: the split people
-                actually scan for. Every other filter narrows within it. -->
-                <template v-if="hasGrowth && view !== 'archived'">
+                <div v-if="filtersMenuOpen" role="menu" :aria-label="t('Filters', 'Filtros')" class="absolute right-0 top-[calc(100%+4px)] z-30 max-h-[70vh] w-72 overflow-y-auto rounded-card border border-line bg-surface p-1.5 shadow-popover" data-cy="inbox-filters-menu" @click="closeFiltersOnPick">
+                  <p :class="menuHeading">{{ t('Show', 'Mostrar') }}</p>
                   <button
+                    v-for="v in [
+                      { key: 'active', label: t('Active conversations', 'Conversaciones activas'), cy: 'inbox-view-active' },
+                      { key: 'archived', label: t('My archived conversations', 'Mis archivadas'), cy: 'inbox-archived-toggle' },
+                      { key: 'snoozed', label: t('What I snoozed', 'Mis pospuestas'), cy: 'inbox-snoozed-toggle' },
+                    ]"
+                    :key="v.key"
                     type="button"
-                    :class="[chip, sourceFilter === 'patients' ? chipOn : chipOff]"
-                    :aria-pressed="sourceFilter === 'patients'"
-                    data-test="filter-patients-only"
-                    @click="sourceFilter = sourceFilter === 'patients' ? 'all' : 'patients'"
+                    role="menuitemradio"
+                    :aria-checked="view === v.key"
+                    :data-cy="v.cy"
+                    :class="menuRow"
+                    @click="view = v.key as 'active' | 'archived' | 'snoozed'"
                   >
-                    {{ t('Patients', 'Pacientes') }} <span v-if="patientUnreadCount > 0" :class="chipCount(sourceFilter === 'patients')">{{ patientUnreadCount }}</span>
+                    <span class="flex-1">{{ v.label }}</span>
+                    <svg v-if="view === v.key" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" class="text-ink-900" aria-hidden="true"><path d="M3 8.5l3 3 7-7" stroke-linecap="round" stroke-linejoin="round" /></svg>
                   </button>
+                  <p :class="menuHeading" class="mt-1 border-t border-line-divider pt-2.5">{{ t('Only', 'Solo') }}</p>
                   <button
+                    v-for="f in [
+                      { key: 'unread', label: t('Unread', 'No leídas'), on: unreadOnly, count: counts.unread, cy: 'inbox-filter-unread', show: true, title: undefined },
+                      { key: 'expiring', label: t('Expiring', 'Por caducar'), on: expiringOnly, count: expiringCount, cy: 'inbox-filter-expiring', show: view === 'active', title: t('They wrote last, and the 24-hour window for a free reply closes within 6 hours. Thank-yous and confirmations are left out.', 'Escribió el último y las 24 horas para responder libremente se cierran en menos de 6 horas. No cuenta agradecimientos ni confirmaciones.') },
+                      { key: 'awaiting', label: t('Awaiting patient', 'Esperan al paciente'), on: replyFilter === 'awaiting_patient', count: null, cy: 'inbox-filter-awaiting', show: true, title: undefined },
+                      { key: 'unassigned', label: t('Unassigned', 'Sin asignar'), on: tab === 'unassigned', count: tabCounts.unassigned, cy: 'inbox-filter-unassigned', show: view === 'active', title: undefined },
+                    ].filter((f) => f.show)"
+                    :key="f.key"
                     type="button"
-                    :class="[chip, sourceFilter === 'leads' ? chipOn : chipOff]"
-                    :aria-pressed="sourceFilter === 'leads'"
-                    data-test="filter-leads-only"
-                    @click="sourceFilter = sourceFilter === 'leads' ? 'all' : 'leads'"
+                    role="menuitemcheckbox"
+                    :aria-checked="f.on"
+                    :data-cy="f.cy"
+                    :title="f.title"
+                    :class="menuRow"
+                    @click="toggleOnly(f.key)"
                   >
-                    {{ t('Leads', 'Leads') }} <span v-if="leadUnreadCount > 0" :class="chipCount(sourceFilter === 'leads')">{{ leadUnreadCount }}</span>
+                    <span class="flex-1">{{ f.label }}</span>
+                    <span v-if="f.count" class="tabular-nums text-[12px] text-ink-muted">{{ f.count }}</span>
+                    <svg v-if="f.on" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" class="text-ink-900" aria-hidden="true"><path d="M3 8.5l3 3 7-7" stroke-linecap="round" stroke-linejoin="round" /></svg>
                   </button>
-                </template>
-                <button
-                  type="button"
-                  data-cy="inbox-filter-unread"
-                  :aria-pressed="unreadOnly"
-                  :class="[chip, unreadOnly ? chipOn : chipOff]"
-                  @click="unreadOnly = !unreadOnly"
-                >
-                  {{ t('Unread', 'No leídas') }} <span v-if="counts.unread > 0" :class="chipCount(unreadOnly)">{{ counts.unread }}</span>
-                </button>
-                <button
-                  v-if="view === 'active'"
-                  type="button"
-                  data-cy="inbox-filter-expiring"
-                  :aria-pressed="expiringOnly"
-                  :class="[chip, expiringOnly ? chipOn : chipOff]"
-                  :title="t('They wrote last, and the 24-hour window for a free reply closes within 6 hours. Thank-yous and confirmations are left out.', 'Escribió el último y las 24 horas para responder libremente se cierran en menos de 6 horas. No cuenta agradecimientos ni confirmaciones.')"
-                  @click="expiringOnly = !expiringOnly"
-                >
-                  {{ t('Expiring', 'Por caducar') }} <span v-if="expiringCount > 0" class="font-normal text-warning-text">{{ expiringCount }}</span>
-                </button>
-                <InboxLabelFilterPicker v-model="labelFilter" :labels="labels" />
-                <!-- Only when there is one. A chip reading "· 0" every day
-                     teaches people to stop looking at it, and this is the one
-                     that means somebody has work waiting. -->
-                <button
-                  v-if="hasGrowth && draftReadyCount > 0"
-                  type="button"
-                  :class="[chip, aiFilter === 'draft_ready' ? chipOn : chipOff]"
-                  :aria-pressed="aiFilter === 'draft_ready'"
-                  data-test="filter-draft-ready"
-                  @click="aiFilter = aiFilter === 'draft_ready' ? 'all' : 'draft_ready'"
-                >
-                  {{ t('Draft ready', 'Borrador listo') }} <span :class="chipCount(aiFilter === 'draft_ready')">{{ draftReadyCount }}</span>
-                </button>
-                <!-- Same rule: the one that means a conversation is waiting on
-                a person, shown only while there is one. -->
-                <button
-                  v-if="hasGrowth && needsHumanCount > 0"
-                  type="button"
-                  :class="[chip, aiFilter === 'needs_human' ? chipOn : chipOff]"
-                  :aria-pressed="aiFilter === 'needs_human'"
-                  data-test="filter-needs-human-chip"
-                  @click="aiFilter = aiFilter === 'needs_human' ? 'all' : 'needs_human'"
-                >
-                  {{ t('Needs a person', 'Necesita una persona') }} <span :class="chipCount(aiFilter === 'needs_human')">{{ needsHumanCount }}</span>
-                </button>
-                <div ref="moreFiltersEl" class="relative">
-                  <button
-                    type="button"
-                    data-cy="inbox-more-filters"
-                    aria-haspopup="menu"
-                    :aria-expanded="moreFiltersOpen"
-                    :class="[chip, moreFiltersActive > 0 ? chipOn : chipOff]"
-                    @click="moreFiltersOpen = !moreFiltersOpen"
-                  >
-                    {{ t('More filters', 'Más filtros') }} <span v-if="moreFiltersActive > 0" :class="chipCount(true)">{{ moreFiltersActive }}</span>
-                    <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6l4 4 4-4" stroke-linecap="round" stroke-linejoin="round" /></svg>
-                  </button>
-                  <div v-if="moreFiltersOpen" role="menu" class="absolute left-0 top-[calc(100%+4px)] z-20 w-64 rounded-card border border-line bg-surface p-1.5 shadow-popover" data-cy="inbox-more-filters-menu">
-                    <p class="px-2.5 pb-1 pt-1.5 text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('Who replies next', 'Quién responde') }}</p>
+                  <!-- Only where both kinds exist: leads are Growth's. -->
+                  <template v-if="hasGrowth && view !== 'archived'">
                     <button
-                      v-for="f in [{ key: 'awaiting_patient', label: t('Awaiting patient', 'Esperan al paciente') }]"
+                      v-for="f in [
+                        { key: 'patients', label: t('Patients', 'Pacientes'), count: patientUnreadCount, test: 'filter-patients-only' },
+                        { key: 'leads', label: t('Leads', 'Leads'), count: leadUnreadCount, test: 'filter-leads-only' },
+                      ]"
                       :key="f.key"
                       type="button"
                       role="menuitemcheckbox"
-                      :aria-checked="replyFilter === f.key"
+                      :aria-checked="sourceFilter === f.key"
+                      :data-test="f.test"
                       :class="menuRow"
-                      @click="replyFilter = replyFilter === f.key ? 'all' : 'awaiting_patient'"
+                      @click="sourceFilter = sourceFilter === f.key ? 'all' : (f.key as 'patients' | 'leads')"
                     >
                       <span class="flex-1">{{ f.label }}</span>
-                      <svg v-if="replyFilter === f.key" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" class="text-brand-text" aria-hidden="true"><path d="M3 8.5l3 3 7-7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                      <span v-if="f.count > 0" class="tabular-nums text-[12px] text-ink-muted">{{ f.count }}</span>
+                      <svg v-if="sourceFilter === f.key" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" class="text-ink-900" aria-hidden="true"><path d="M3 8.5l3 3 7-7" stroke-linecap="round" stroke-linejoin="round" /></svg>
                     </button>
-                    <!-- Growth only. Without the tier there are no AI-handled
-                    conversations, so these would filter a list of nothing. -->
-                    <template v-if="hasGrowth">
-                      <p class="mt-1 border-t border-line-divider px-2.5 pb-1 pt-2.5 text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('AI receptionist', 'Recepcionista IA') }}</p>
-                      <button
-                        v-for="f in [
-                          { key: 'ai_handling', label: t('AI handling', 'IA gestionando'), count: aiHandlingCount, test: 'filter-ai-handling' },
-                          { key: 'needs_human', label: t('Needs a person', 'Necesita una persona'), count: needsHumanCount, test: 'filter-needs-human' },
-                        ]"
-                        :key="f.key"
-                        type="button"
-                        role="menuitemcheckbox"
-                        :aria-checked="aiFilter === f.key"
-                        :data-test="f.test"
-                        :class="menuRow"
-                        @click="aiFilter = aiFilter === f.key ? 'all' : (f.key as 'ai_handling' | 'needs_human')"
-                      >
-                        <span class="flex-1">{{ f.label }}</span>
-                        <span class="tabular-nums text-[11px] text-ink-muted">{{ f.count }}</span>
-                        <svg v-if="aiFilter === f.key" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" class="text-brand-text" aria-hidden="true"><path d="M3 8.5l3 3 7-7" stroke-linecap="round" stroke-linejoin="round" /></svg>
-                      </button>
-                    </template>
+                  </template>
+                  <!-- Growth only. Without the tier there are no AI-handled
+                  conversations, so these would filter a list of nothing. -->
+                  <template v-if="hasGrowth">
+                    <p :class="menuHeading" class="mt-1 border-t border-line-divider pt-2.5">{{ t('AI receptionist', 'Recepcionista IA') }}</p>
                     <button
-                      v-if="moreFiltersActive > 0"
+                      v-for="f in [
+                        { key: 'draft_ready', label: t('Draft ready', 'Borrador listo'), count: draftReadyCount, test: 'filter-draft-ready' },
+                        { key: 'needs_human', label: t('Needs a person', 'Necesita una persona'), count: needsHumanCount, test: 'filter-needs-human' },
+                        { key: 'ai_handling', label: t('AI handling', 'IA gestionando'), count: aiHandlingCount, test: 'filter-ai-handling' },
+                      ]"
+                      :key="f.key"
                       type="button"
-                      data-cy="inbox-more-filters-clear"
-                      class="mt-1 w-full border-t border-line-divider px-2.5 pt-2 text-left text-[13px] font-normal text-brand-text hover:underline"
-                      @click="if (replyFilter === 'awaiting_patient') replyFilter = 'all'; if (aiFilter !== 'draft_ready') aiFilter = 'all'"
+                      role="menuitemcheckbox"
+                      :aria-checked="aiFilter === f.key"
+                      :data-test="f.test"
+                      :class="menuRow"
+                      @click="aiFilter = aiFilter === f.key ? 'all' : (f.key as 'ai_handling' | 'needs_human' | 'draft_ready')"
                     >
-                      {{ t('Clear these filters', 'Quitar estos filtros') }}
+                      <span class="flex-1">{{ f.label }}</span>
+                      <span v-if="f.count > 0" class="tabular-nums text-[12px] text-ink-muted">{{ f.count }}</span>
+                      <svg v-if="aiFilter === f.key" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" class="text-ink-900" aria-hidden="true"><path d="M3 8.5l3 3 7-7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                    </button>
+                  </template>
+                  <template v-if="labels.length">
+                    <p :class="menuHeading" class="mt-1 border-t border-line-divider pt-2.5">{{ t('Label', 'Etiqueta') }}</p>
+                    <button
+                      v-for="l in labels"
+                      :key="l.id"
+                      type="button"
+                      role="menuitemradio"
+                      :aria-checked="labelFilter === l.id"
+                      data-cy="inbox-filter-label"
+                      :class="menuRow"
+                      @click="labelFilter = labelFilter === l.id ? null : l.id"
+                    >
+                      <span class="h-2 w-2 shrink-0 rounded-full" :style="{ backgroundColor: l.color }" aria-hidden="true" />
+                      <span class="min-w-0 flex-1 truncate">{{ l.name }}</span>
+                      <svg v-if="labelFilter === l.id" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" class="text-ink-900" aria-hidden="true"><path d="M3 8.5l3 3 7-7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                    </button>
+                  </template>
+                  <div class="mt-1 flex items-center gap-2 border-t border-line-divider px-1 pt-1.5">
+                    <button type="button" data-cy="inbox-select" class="flex min-h-9 touch:min-h-11 flex-1 items-center rounded-ctlSm px-1.5 text-left text-[13px] text-ink-700 hover:bg-surface-subtle" @click="filtersMenuOpen = false; selectionMode = true">
+                      {{ t('Select several', 'Seleccionar varias') }}
+                    </button>
+                    <button v-if="activeFilterNames.length" type="button" data-cy="inbox-filters-clear" class="min-h-9 touch:min-h-11 shrink-0 px-1.5 text-[13px] text-ink-900 underline decoration-line-controlHover underline-offset-[3px]" @click="clearFilters">
+                      {{ t('Clear filters', 'Quitar filtros') }}
                     </button>
                   </div>
                 </div>
               </div>
             </div>
-          </template>
-          <div v-else role="region" :aria-label="t('Selection', 'Selección')" class="flex flex-col gap-2 rounded-card border border-brand-tintBorder bg-brand-tint p-2.5" data-cy="inbox-bulk">
-            <div class="flex items-center gap-2">
-              <strong class="flex-1 text-[14px] text-brand-text">{{ selectedKeys.size === 1 ? t('1 selected', '1 seleccionada') : t(`${selectedKeys.size} selected`, `${selectedKeys.size} seleccionadas`) }}</strong>
-              <button type="button" class="h-9 rounded-ctlSm px-2.5 text-[13.5px] font-normal text-ink-500 hover:text-ink-700" @click="exitSelectionMode">{{ t('Cancel', 'Cancelar') }}</button>
+            <!-- The one pill group: who is waiting on us, or everything. -->
+            <div v-if="view === 'active'" class="flex items-center gap-0.5" data-cy="inbox-pills">
+              <button
+                type="button"
+                data-cy="inbox-filter-needs-reply"
+                :aria-pressed="replyFilter === 'needs_reply'"
+                :class="[pill, replyFilter === 'needs_reply' ? pillOn : pillOff]"
+                :title="t('Conversations where they wrote last, or that are unread for you.', 'Conversaciones donde escribieron los últimos, o que tienes sin leer.')"
+                @click="replyFilter = 'needs_reply'"
+              >
+                {{ t('Needs reply', 'Por responder') }} <span v-if="countsLoaded && tabCounts.needsReply !== null" class="tabular-nums text-[12px] font-normal text-ink-muted">{{ tabCounts.needsReply }}</span>
+              </button>
+              <button
+                type="button"
+                data-cy="inbox-filter-all"
+                :aria-pressed="replyFilter === 'all'"
+                :class="[pill, replyFilter === 'all' ? pillOn : pillOff]"
+                @click="replyFilter = 'all'"
+              >
+                {{ t('All', 'Todas') }} <span v-if="countsLoaded" class="tabular-nums text-[12px] font-normal text-ink-muted">{{ tabCounts.all }}</span>
+              </button>
             </div>
-            <div class="flex flex-wrap items-center gap-1.5">
+            <!-- Archived and snoozed are lists of their own: named, with the
+            way back, so nobody takes them for the inbox. -->
+            <p v-else class="flex h-7 items-center gap-2 px-1 text-[13px] text-ink-900" data-cy="inbox-view-name">
+              <span class="flex-1 font-medium">{{ view === 'archived' ? t('My archived conversations', 'Mis archivadas') : t('What I snoozed', 'Mis pospuestas') }}</span>
+              <button type="button" class="text-[12.5px] text-ink-500 underline decoration-line-controlHover underline-offset-[3px] hover:text-ink-900" data-cy="inbox-view-back" @click="view = 'active'">{{ t('Back to the inbox', 'Volver a la bandeja') }}</button>
+            </p>
+          </template>
+          <div v-else role="region" :aria-label="t('Selection', 'Selección')" class="flex flex-col gap-2 border-b border-line-divider pb-2.5" data-cy="inbox-bulk">
+            <div class="flex items-center gap-2">
+              <strong class="flex-1 text-[13.5px] font-medium text-ink-900">{{ selectedKeys.size === 1 ? t('1 selected', '1 seleccionada') : t(`${selectedKeys.size} selected`, `${selectedKeys.size} seleccionadas`) }}</strong>
+              <button type="button" class="h-9 rounded-ctlSm px-2.5 text-[13px] font-normal text-ink-500 hover:text-ink-900" @click="exitSelectionMode">{{ t('Cancel', 'Cancelar') }}</button>
+            </div>
+            <div class="flex flex-wrap items-center gap-1">
               <div class="relative" data-assign-menu>
-                <UiBtn
-                  variant="primary"
+                <button
+                  type="button"
                   data-cy="inbox-bulk-assign"
                   aria-haspopup="menu"
                   :aria-expanded="assignMenuFor === 'bulk'"
                   :disabled="selectedKeys.size === 0"
+                  class="h-8 touch:h-11 rounded-ctl px-2.5 text-[13px] text-ink-700 hover:bg-surface-subtle disabled:opacity-50"
                   @click.stop="assignMenuFor = assignMenuFor === 'bulk' ? null : 'bulk'"
                 >
                   {{ t('Assign to…', 'Asignar a…') }}
-                </UiBtn>
+                </button>
                 <div v-if="assignMenuFor === 'bulk'" role="menu" class="absolute left-0 top-[calc(100%+4px)] z-20 w-64 rounded-card border border-line bg-surface p-1.5 shadow-popover">
                   <button v-for="m in team" :key="m.id" type="button" role="menuitem" class="flex min-h-9 touch:min-h-11 w-full items-center rounded-ctlSm px-2.5 text-left text-[14px] text-ink-900 hover:bg-surface-subtle" @click="assign([...selectedKeys], m.id); exitSelectionMode()">
                     {{ m.id === myId ? t(`${m.full_name} (you)`, `${m.full_name} (tú)`) : m.full_name }}
@@ -2269,14 +2255,14 @@ function avatarInitials(name: string) {
                 @toggle-label="(id: string) => toggleLabelForKeys(id, [...selectedKeys])"
                 @create-label="(name: string, color: string) => createLabel(name, color, [...selectedKeys])"
               />
-              <button type="button" data-cy="inbox-bulk-unread" class="h-9 touch:h-11 rounded-ctl border border-brand-tintBorder bg-surface px-3 text-[13.5px] font-normal text-brand-text disabled:opacity-50" :disabled="selectedKeys.size === 0" @click="bulkMarkUnreadSelected">
+              <button type="button" data-cy="inbox-bulk-unread" class="h-8 touch:h-11 rounded-ctl px-2.5 text-[13px] text-ink-700 hover:bg-surface-subtle disabled:opacity-50" :disabled="selectedKeys.size === 0" @click="bulkMarkUnreadSelected">
                 {{ t('Mark unread', 'Marcar no leídas') }}
               </button>
-              <button type="button" data-cy="inbox-bulk-archive" class="h-9 touch:h-11 rounded-ctl border border-brand-tintBorder bg-surface px-3 text-[13.5px] font-normal text-brand-text disabled:opacity-50" :disabled="selectedKeys.size === 0" @click="bulkArchiveSelected(view !== 'archived')">
+              <button type="button" data-cy="inbox-bulk-archive" class="h-8 touch:h-11 rounded-ctl px-2.5 text-[13px] text-ink-700 hover:bg-surface-subtle disabled:opacity-50" :disabled="selectedKeys.size === 0" @click="bulkArchiveSelected(view !== 'archived')">
                 {{ view === 'archived' ? t('Unarchive', 'Desarchivar') : t('Archive', 'Archivar') }}
               </button>
             </div>
-            <span class="text-[12.5px] text-ink-500">{{ t('Archive, labels and read status are yours alone. Assigning is seen by the whole team.', 'Archivar, etiquetas y leídas son solo tuyas. Asignar lo ve todo el equipo.') }}</span>
+            <span class="text-[12px] text-ink-muted">{{ t('Archive, labels and read status are yours alone. Assigning is seen by the whole team.', 'Archivar, etiquetas y leídas son solo tuyas. Asignar lo ve todo el equipo.') }}</span>
           </div>
         </div>
         <div
@@ -2299,68 +2285,58 @@ function avatarInitials(name: string) {
           <!-- Failed, with rows still on screen: leads from their own
           endpoint, or the rows of the filter before this one. Said above
           them, or they read as this view's answer. -->
-          <div
+          <p
             v-if="!loading && listFailed && (filteredConversations.length > 0 || visibleLeadConversations.length > 0)"
             role="alert"
-            class="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-danger-border bg-danger-bg px-3.5 py-2"
+            class="flex items-start gap-2 border-b border-line-row px-4 py-2.5 text-[12.5px] text-ink-700"
             data-cy="inbox-list-stale"
           >
-            <p class="min-w-0 flex-1 text-[12.5px] text-danger-text">{{ t(`Couldn't refresh this list, so some conversations may be missing or out of date.`, 'No se ha podido actualizar la lista: puede que falten conversaciones o que no estén al día.') }}</p>
-            <UiBtn size="sm" @click="loadList()">{{ t('Try again', 'Reintentar') }}</UiBtn>
-          </div>
+            <svg width="15" height="15" viewBox="0 0 16 16" class="mt-px shrink-0 text-ink-900" aria-hidden="true"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.4" /><path d="M8 4.8v3.6M8 10.9v.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+            <span class="min-w-0 flex-1">{{ t(`Couldn't refresh this list, so some conversations may be missing or out of date.`, 'No se ha podido actualizar la lista: puede que falten conversaciones o que no estén al día.') }}</span>
+            <button type="button" class="shrink-0 text-ink-900 underline decoration-line-controlHover underline-offset-[3px]" @click="loadList()">{{ t('Try again', 'Reintentar') }}</button>
+          </p>
           <div v-if="loading">
-            <div v-for="i in 5" :key="i" class="flex items-center gap-3 border-b border-line-row px-3.5 py-3">
-              <UiSkeleton class="h-10 w-10 shrink-0 rounded-full" />
+            <div v-for="i in 5" :key="i" class="flex items-center gap-3 px-4 py-3">
+              <UiSkeleton class="h-9 w-9 shrink-0 rounded-full" />
               <div class="min-w-0 flex-1 space-y-1.5">
                 <UiSkeleton class="h-3.5 w-32 rounded-ctlSm" />
                 <UiSkeleton class="h-3 w-48 rounded-ctlSm" />
               </div>
             </div>
           </div>
-          <UiEmptyState
+          <div
             v-else-if="listFailed && filteredConversations.length === 0 && visibleLeadConversations.length === 0"
-            :title="t(`Couldn't load your conversations`, 'No se han podido cargar tus conversaciones')"
-            :description="t(`This doesn't mean nobody is waiting: the list couldn't be read. Messages still arrive and nothing has been lost.`, 'No significa que nadie esté esperando: la lista no se ha podido leer. Los mensajes siguen llegando y no se ha perdido nada.')"
-            class="!px-3 !py-6"
+            role="alert"
+            class="flex flex-col items-start gap-1.5 px-4 py-6 text-[13px] text-ink-muted"
             data-cy="inbox-list-failed"
           >
-            <template #icon>
-              <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                <path d="M10 6.5v4.2M10 13.4v.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-                <circle cx="10" cy="10" r="7" stroke="currentColor" stroke-width="1.4" />
-              </svg>
-            </template>
-            <template #actions>
-              <UiBtn variant="primary" data-cy="inbox-list-retry" @click="loadList()">{{ t('Try again', 'Reintentar') }}</UiBtn>
-            </template>
-          </UiEmptyState>
-          <!-- The shared empty state, so an empty list never reads as one
-          that failed to load. "Nobody is waiting" is most days' end state,
-          not an error, and gets the way out as a real button. -->
-          <UiEmptyState
+            <p class="text-ink-900">{{ t(`Couldn't load your conversations`, 'No se han podido cargar tus conversaciones') }}</p>
+            <p class="leading-snug">{{ t(`This doesn't mean nobody is waiting: the list couldn't be read. Messages still arrive and nothing has been lost.`, 'No significa que nadie esté esperando: la lista no se ha podido leer. Los mensajes siguen llegando y no se ha perdido nada.') }}</p>
+            <button type="button" data-cy="inbox-list-retry" class="mt-1 text-ink-900 underline decoration-line-controlHover underline-offset-[3px]" @click="loadList()">{{ t('Try again', 'Reintentar') }}</button>
+          </div>
+          <!-- An empty list is one grey sentence, never one that reads as
+          failed to load. "Nobody is waiting" is most days' end state, and
+          carries the way to everything else. -->
+          <div
             v-else-if="filteredConversations.length === 0 && visibleLeadConversations.length === 0"
-            :title="emptyList.title"
-            :description="emptyList.description"
-            class="!px-3 !py-6"
+            class="flex flex-col items-start gap-1 px-4 py-6 text-[13px] text-ink-muted"
             data-cy="inbox-empty"
           >
-            <template #icon>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" /></svg>
-            </template>
-            <template v-if="emptyList.showAll" #actions>
-              <UiBtn data-cy="inbox-show-all" @click="replyFilter = 'all'">{{ t('Show all conversations', 'Ver todas las conversaciones') }}</UiBtn>
-            </template>
-          </UiEmptyState>
+            <p>{{ emptyList.title }}</p>
+            <p v-if="emptyList.description" class="leading-snug">{{ emptyList.description }}</p>
+            <button v-if="emptyList.showAll" type="button" data-cy="inbox-show-all" class="mt-1 text-ink-900 underline decoration-line-controlHover underline-offset-[3px]" @click="replyFilter = 'all'">{{ t('Show all conversations', 'Ver todas las conversaciones') }}</button>
+          </div>
           <!-- Lead conversations share the patient threads' list, in date
           order, not a section of their own: one person, one thread is the
           whole argument for merging these inboxes rather than shipping a
-          second one. -->
+          second one. Each row: name and time, the last message, then one
+          grey line of what it is (channel, deadline, the AI's state). -->
           <template v-for="row in listRows" :key="row.c.key">
             <button
               v-if="row.kind === 'lead'"
               type="button"
-              class="flex min-h-[76px] w-full items-start gap-3 border-b border-l-[3px] border-b-line-row px-3.5 py-3 text-left hover:bg-surface-subtle"
-              :class="selectedKey === row.c.key && !selectionMode ? 'border-l-brand bg-brand-tint' : 'border-l-transparent'"
+              class="flex w-full items-start gap-3 px-4 pt-3 text-left"
+              :class="selectedKey === row.c.key && !selectionMode ? 'bg-chip-bg' : 'hover:bg-surface-subtle'"
               data-test="lead-row"
               :data-key="row.c.key"
               :aria-current="selectedKey === row.c.key && !selectionMode ? 'true' : undefined"
@@ -2368,46 +2344,49 @@ function avatarInitials(name: string) {
               @mouseenter="prefetchLeadThread(row.c)"
               @mouseleave="cancelLeadPrefetch"
             >
-              <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-tint text-[13px] font-semibold text-brand-text">
+              <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-chip-bg text-[12px] font-medium text-ink-600">
                 {{ row.c.initials }}
               </span>
-              <div class="min-w-0 flex-1">
+              <div class="flex min-w-0 flex-1 flex-col gap-0.5 border-b border-line-row pb-3">
                 <div class="flex items-baseline justify-between gap-2">
-                  <span class="truncate text-[15px] text-ink-900" :class="row.c.unread ? 'font-semibold' : 'font-normal'">{{ row.c.name }}</span>
-                  <span class="shrink-0 text-[12.5px] text-ink-muted">{{ listTime(row.c.lastMessageAt) }}</span>
+                  <span class="truncate text-[13.5px] text-ink-900" :class="row.c.unread ? 'font-semibold' : 'font-normal'">{{ row.c.name }}</span>
+                  <span class="shrink-0 text-[11.5px] tabular-nums text-ink-faint">{{ listTime(row.c.lastMessageAt) }}</span>
                 </div>
-                <p class="truncate text-[13.5px]" :class="row.c.unread ? 'text-ink-900' : 'text-ink-500'">
-                  <!-- Said before the message, not after: the row is truncated,
-                  and a marker at the end is the part that gets cut off. -->
-                  <span v-if="row.c.previewWasNotSent" class="font-normal text-warning-text">{{ t('Not sent ·', 'No enviado ·') }} </span>{{ row.c.preview }}
-                </p>
-                <div class="mt-1 flex flex-wrap items-center gap-1">
-                  <!-- Leftmost, because the row truncates from the right and
-                  this is the one badge that says what kind of row it is. The
-                  channel beside it is "how they wrote in"; this is "who". -->
-                  <UiPill tone="info" data-test="lead-badge">{{ t('Lead', 'Lead') }}</UiPill>
-                  <UiPill
-                    v-if="leadWindowPill(row.c)"
-                    :tone="leadWindowPill(row.c)!.urgent ? 'danger' : 'warning'"
-                    :title="t('They wrote last. A free reply is only possible within 24 hours of their message.', 'Escribió el último. Solo se puede responder libremente durante las 24 horas siguientes a su mensaje.')"
-                    data-cy="inbox-row-window"
-                  >{{ t(`Expires in ${leadWindowPill(row.c)!.left}`, `Caduca en ${leadWindowPill(row.c)!.left}`) }}</UiPill>
-                  <UiPill v-if="leadSnoozeState(row.c) === 'follow_up'" tone="warning">{{ t('Follow up', 'Seguimiento') }}</UiPill>
-                  <UiPill v-else-if="view === 'snoozed' && leadSnoozes[row.c.key]">{{ t('Back', 'Vuelve') }} {{ snoozeWhen(leadSnoozes[row.c.key]!.snoozed_until) }}</UiPill>
-                  <UiPill>{{ channelName(row.c.channel) }}</UiPill>
-                  <UiPill v-if="row.c.hasDraft" tone="brand" data-test="draft-ready-badge">{{ t('Draft ready', 'Borrador listo') }}</UiPill>
-                  <UiPill v-if="row.c.aiState === 'handling'" tone="brand" dot>{{ t('AI handling', 'IA gestionando') }}</UiPill>
-                  <UiPill v-else-if="row.c.aiState === 'paused'">{{ t('AI paused', 'IA en pausa') }}</UiPill>
-                  <UiPill v-else-if="row.c.aiState === 'needs_human'" tone="warning">{{ t('Needs a person', 'Necesita una persona') }}</UiPill>
-                  <UiPill v-else-if="row.c.aiState === 'blocked'" tone="danger">{{ t('Blocked', 'Bloqueado') }}</UiPill>
-                  <span class="flex-1" />
+                <div class="flex items-center gap-2">
+                  <p class="min-w-0 flex-1 truncate text-[13px]" :class="row.c.unread ? 'text-ink-900' : 'text-ink-muted'">
+                    <!-- Said before the message, not after: the row is truncated,
+                    and a marker at the end is the part that gets cut off. -->
+                    <span v-if="row.c.previewWasNotSent" class="text-ink-900">{{ t('Not sent ·', 'No enviado ·') }} </span>{{ row.c.preview }}
+                  </p>
+                  <span v-if="row.c.unread" role="img" class="h-[7px] w-[7px] shrink-0 rounded-full bg-brand" :aria-label="t('Unread', 'No leída')" />
+                </div>
+                <p class="flex min-w-0 items-center gap-1.5 text-[11.5px] text-ink-faint">
+                  <span class="min-w-0 flex-1 truncate">
+                    <!-- First, because the line truncates from the right and
+                    this is what kind of row it is. -->
+                    <span data-test="lead-badge">{{ t('Lead', 'Lead') }}</span>
+                    <span
+                      v-if="leadWindowPill(row.c)"
+                      :class="leadWindowPill(row.c)!.urgent ? 'font-medium text-ink-900' : ''"
+                      :title="t('They wrote last. A free reply is only possible within 24 hours of their message.', 'Escribió el último. Solo se puede responder libremente durante las 24 horas siguientes a su mensaje.')"
+                      data-cy="inbox-row-window"
+                    > · {{ t(`Expires in ${leadWindowPill(row.c)!.left}`, `Caduca en ${leadWindowPill(row.c)!.left}`) }}</span>
+                    <span v-if="leadSnoozeState(row.c) === 'follow_up'" class="font-medium text-ink-900"> · {{ t('Follow up', 'Seguimiento') }}</span>
+                    <span v-else-if="view === 'snoozed' && leadSnoozes[row.c.key]"> · {{ t('Back', 'Vuelve') }} {{ snoozeWhen(leadSnoozes[row.c.key]!.snoozed_until) }}</span>
+                    <span> · {{ channelName(row.c.channel) }}</span>
+                    <span v-if="row.c.hasDraft" data-test="draft-ready-badge"> · {{ t('Draft ready', 'Borrador listo') }}</span>
+                    <span v-if="row.c.aiState === 'handling'"> · {{ t('AI handling', 'IA gestionando') }}</span>
+                    <span v-else-if="row.c.aiState === 'paused'"> · {{ t('AI paused', 'IA en pausa') }}</span>
+                    <span v-else-if="row.c.aiState === 'needs_human'" class="font-medium text-ink-900"> · {{ t('Needs a person', 'Necesita una persona') }}</span>
+                    <span v-else-if="row.c.aiState === 'blocked'" class="font-medium text-ink-900"> · {{ t('Blocked', 'Bloqueado') }}</span>
+                  </span>
                   <span
                     v-if="leadOwners[row.c.key]"
-                    class="flex h-[22px] min-w-[22px] items-center justify-center rounded-full border border-chip-border bg-chip-bg px-1 text-[11px] font-semibold text-ink-700"
+                    class="shrink-0 tabular-nums text-ink-muted"
                     :title="t(`Assigned to ${memberName(leadOwners[row.c.key])}`, `Asignada a ${memberName(leadOwners[row.c.key])}`)"
                     data-cy="lead-row-owner"
                   >{{ memberInitials(leadOwners[row.c.key]) }}</span>
-                </div>
+                </p>
               </div>
             </button>
             <button
@@ -2416,81 +2395,88 @@ function avatarInitials(name: string) {
               data-cy="inbox-row"
               :data-key="row.c.key"
               :aria-current="selectedKey === row.c.key && !selectionMode ? 'true' : undefined"
-              class="flex min-h-[76px] w-full items-start gap-3 border-b border-l-[3px] border-b-line-row px-3.5 py-3 text-left hover:bg-surface-subtle"
-              :class="(selectedKey === row.c.key && !selectionMode) || selectedKeys.has(row.c.key) ? 'border-l-brand bg-brand-tint' : 'border-l-transparent'"
+              class="flex w-full items-start gap-3 px-4 pt-3 text-left"
+              :class="(selectedKey === row.c.key && !selectionMode) || selectedKeys.has(row.c.key) ? 'bg-chip-bg' : 'hover:bg-surface-subtle'"
               @click="onRowClick(row.c)"
               @mouseenter="prefetchThread(row.c)"
               @mouseleave="cancelPrefetch"
             >
               <span
                 v-if="selectionMode"
-                class="mt-2.5 flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-[6px] border"
-                :class="selectedKeys.has(row.c.key) ? 'border-brand bg-brand text-brand-on' : 'border-line-control bg-surface'"
+                class="mt-2 flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] border"
+                :class="selectedKeys.has(row.c.key) ? 'border-ink-900 bg-ink-900 text-surface' : 'border-line-control bg-surface'"
                 aria-hidden="true"
               >
                 <svg v-if="selectedKeys.has(row.c.key)" viewBox="0 0 16 16" class="h-3 w-3" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M3 8l3.5 3.5L13 5" />
                 </svg>
               </span>
-              <span class="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold" :class="row.c.patientId ? 'bg-brand-tint text-brand-text' : 'bg-chip-bg text-ink-700'">
+              <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-chip-bg text-[12px] font-medium text-ink-600">
                 {{ avatarInitials(row.c.name) }}
-                <span
-                  class="absolute -bottom-1 -right-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-surface px-1 text-[11px] font-semibold"
-                  :class="channelTone(row.c.channel)"
-                  :title="channelName(row.c.channel)"
-                >{{ channelBadge(row.c.channel) }}</span>
               </span>
-              <div class="min-w-0 flex-1">
+              <div class="flex min-w-0 flex-1 flex-col gap-0.5 border-b border-line-row pb-3">
                 <div class="flex items-baseline justify-between gap-2">
-                  <p class="truncate text-[15px]" :class="row.c.unread ? 'font-semibold text-ink-900' : 'font-normal text-ink-800'">{{ row.c.name }}</p>
-                  <span class="shrink-0 text-[12.5px] text-ink-muted">{{ listTime(row.c.lastMessage!.created_at) }}</span>
+                  <p class="truncate text-[13.5px] text-ink-900" :class="row.c.unread ? 'font-semibold' : 'font-normal'">{{ row.c.name }}</p>
+                  <span class="shrink-0 text-[11.5px] tabular-nums text-ink-faint">{{ listTime(row.c.lastMessage!.created_at) }}</span>
                 </div>
-                <div class="flex items-center gap-1.5">
-                  <p class="min-w-0 flex-1 truncate text-[13.5px]" :class="row.c.unread ? 'text-ink-900' : 'text-ink-500'">
+                <div class="flex items-center gap-2">
+                  <p class="min-w-0 flex-1 truncate text-[13px]" :class="row.c.unread ? 'text-ink-900' : 'text-ink-muted'">
                     {{ row.c.lastMessage!.direction === 'outbound' ? t('You: ', 'Tú: ') : '' }}{{ previewText(row.c.lastMessage!) }}
                   </p>
-                  <span v-if="row.c.unread" role="img" class="h-2.5 w-2.5 shrink-0 rounded-full bg-brand" :aria-label="t('Unread', 'No leída')" data-cy="inbox-row-unread" />
+                  <span v-if="row.c.unread" role="img" class="h-[7px] w-[7px] shrink-0 rounded-full bg-brand" :aria-label="t('Unread', 'No leída')" data-cy="inbox-row-unread" />
                 </div>
-                <div v-if="row.c.labelIds?.length || row.c.assignedTo || row.c.followUp || row.c.snoozedUntil || patientWindowPill(row.c) || (row.c.patientId && (patientAiStates[row.c.patientId] || patientDrafts.has(row.c.patientId)))" class="mt-1 flex flex-wrap items-center gap-1">
-                  <!-- First: the row truncates from the right, and this is the
-                  one with a deadline on it. -->
-                  <UiPill
-                    v-if="patientWindowPill(row.c)"
-                    :tone="patientWindowPill(row.c)!.urgent ? 'danger' : 'warning'"
-                    :title="t('They wrote last. A free reply is only possible within 24 hours of their message.', 'Escribió el último. Solo se puede responder libremente durante las 24 horas siguientes a su mensaje.')"
-                    data-cy="inbox-row-window"
-                  >{{ t(`Expires in ${patientWindowPill(row.c)!.left}`, `Caduca en ${patientWindowPill(row.c)!.left}`) }}</UiPill>
-                  <UiPill v-if="row.c.followUp" tone="warning" data-cy="inbox-row-follow-up">{{ t('Follow up', 'Seguimiento') }}</UiPill>
-                  <UiPill v-else-if="row.c.snoozedUntil" data-cy="inbox-row-snoozed">{{ t('Back', 'Vuelve') }} {{ snoozeWhen(row.c.snoozedUntil) }}</UiPill>
-                  <UiPill v-if="row.c.patientId && patientDrafts.has(row.c.patientId)" tone="brand" data-test="draft-ready-badge">{{ t('Draft ready', 'Borrador listo') }}</UiPill>
-                  <UiPill v-if="row.c.patientId && patientAiStates[row.c.patientId] === 'handling'" tone="brand" dot data-cy="inbox-row-ai-handling">{{ t('AI handling', 'IA gestionando') }}</UiPill>
-                  <UiPill v-else-if="row.c.patientId && patientAiStates[row.c.patientId] === 'needs_human'" tone="warning" data-cy="inbox-row-needs-human">{{ t('Needs a person', 'Necesita una persona') }}</UiPill>
-                  <UiPill v-else-if="row.c.patientId && patientAiStates[row.c.patientId] === 'paused'" data-cy="inbox-row-ai-paused">{{ t('AI paused', 'IA en pausa') }}</UiPill>
-                  <span
-                    v-for="lid in row.c.labelIds"
-                    :key="lid"
-                    class="rounded-pill px-2 py-0.5 text-[11px] font-normal text-surface"
-                    :style="{ backgroundColor: labels.find((l) => l.id === lid)?.color }"
-                  >
-                    {{ labels.find((l) => l.id === lid)?.name }}
+                <p class="flex min-w-0 items-center gap-1.5 text-[11.5px] text-ink-faint">
+                  <span class="min-w-0 flex-1 truncate">
+                    <!-- The deadline first, as the line truncates from the
+                    right. In ink when it is close, not in a colour: only
+                    money keeps one on these screens. -->
+                    <span
+                      v-if="patientWindowPill(row.c)"
+                      :class="patientWindowPill(row.c)!.urgent ? 'font-medium text-ink-900' : 'text-ink-700'"
+                      :title="t('They wrote last. A free reply is only possible within 24 hours of their message.', 'Escribió el último. Solo se puede responder libremente durante las 24 horas siguientes a su mensaje.')"
+                      data-cy="inbox-row-window"
+                    >{{ t(`Expires in ${patientWindowPill(row.c)!.left}`, `Caduca en ${patientWindowPill(row.c)!.left}`) }} · </span>
+                    <span v-if="row.c.followUp" class="font-medium text-ink-900" data-cy="inbox-row-follow-up">{{ t('Follow up', 'Seguimiento') }} · </span>
+                    <span v-else-if="row.c.snoozedUntil" data-cy="inbox-row-snoozed">{{ t('Back', 'Vuelve') }} {{ snoozeWhen(row.c.snoozedUntil) }} · </span>
+                    <span :title="channelName(row.c.channel)">{{ channelName(row.c.channel) }}</span>
+                    <span v-if="row.c.patientId && patientDrafts.has(row.c.patientId)" data-test="draft-ready-badge"> · {{ t('Draft ready', 'Borrador listo') }}</span>
+                    <span v-if="row.c.patientId && patientAiStates[row.c.patientId] === 'handling'" data-cy="inbox-row-ai-handling"> · {{ t('AI handling', 'IA gestionando') }}</span>
+                    <span v-else-if="row.c.patientId && patientAiStates[row.c.patientId] === 'needs_human'" class="font-medium text-ink-900" data-cy="inbox-row-needs-human"> · {{ t('Needs a person', 'Necesita una persona') }}</span>
+                    <span v-else-if="row.c.patientId && patientAiStates[row.c.patientId] === 'paused'" data-cy="inbox-row-ai-paused"> · {{ t('AI paused', 'IA en pausa') }}</span>
+                    <template v-for="lid in row.c.labelIds" :key="lid">
+                      <span class="ml-1.5 inline-flex items-center gap-1 text-ink-muted"><span class="h-1.5 w-1.5 rounded-full" :style="{ backgroundColor: labels.find((l) => l.id === lid)?.color }" aria-hidden="true" />{{ labels.find((l) => l.id === lid)?.name }}</span>
+                    </template>
                   </span>
-                  <span class="flex-1" />
                   <span
                     v-if="row.c.assignedTo"
-                    class="flex h-[22px] min-w-[22px] items-center justify-center rounded-full border border-chip-border bg-chip-bg px-1 text-[11px] font-semibold text-ink-700"
+                    class="shrink-0 tabular-nums text-ink-muted"
                     :title="t(`Assigned to ${memberName(row.c.assignedTo)}`, `Asignada a ${memberName(row.c.assignedTo)}`)"
                     data-cy="inbox-row-owner"
                   >{{ memberInitials(row.c.assignedTo) }}</span>
-                </div>
+                </p>
               </div>
             </button>
           </template>
-          <div v-if="hasMore && !loading" class="p-3">
-            <button type="button" data-cy="inbox-load-more" class="h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-surface text-[14px] font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-60" :disabled="loadingMore" @click="loadList({ append: true })">
+          <div v-if="hasMore && !loading" class="px-4 py-3">
+            <button type="button" data-cy="inbox-load-more" class="text-[13px] text-ink-700 underline decoration-line-controlHover underline-offset-[3px] hover:text-ink-900 disabled:opacity-60" :disabled="loadingMore" @click="loadList({ append: true })">
               {{ loadingMore ? t('Loading…', 'Cargando…') : loadMoreFailed ? t(`Couldn't load them. Try again`, 'No se han podido cargar. Reintentar') : t('Load older conversations', 'Cargar conversaciones anteriores') }}
             </button>
           </div>
         </div>
+        <!-- The browser's notifications, while it has not been asked: one
+        grey line at the foot of the list, put away for a month with ×. -->
+        <p
+          v-if="webPush.supported.value && webPush.permission.value === 'default' && !pushBannerDismissed"
+          data-cy="push-banner"
+          class="flex shrink-0 items-center gap-2 border-t border-line px-4 py-2.5 text-[12.5px] text-ink-muted"
+        >
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" class="shrink-0" aria-hidden="true"><path d="M4 11V7.5a4 4 0 0 1 8 0V11l1 1.5H3zM6.5 13.5a1.5 1.5 0 0 0 3 0" /></svg>
+          <span class="min-w-0 flex-1">{{ t('Browser notifications off', 'Avisos del navegador apagados') }}</span>
+          <button type="button" data-cy="push-enable" class="shrink-0 text-ink-900 underline decoration-line-controlHover underline-offset-[3px]" :title="t('Get notified here when a patient messages you, even with the tab in the background.', 'Recibe avisos aquí cuando un paciente te escriba, incluso con la pestaña en segundo plano.')" @click="webPush.register()">{{ t('Turn on', 'Activar') }}</button>
+          <button type="button" data-cy="push-not-now" class="-mr-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-ctlSm text-ink-faint hover:bg-surface-subtle hover:text-ink-900" :aria-label="t('Not now', 'Ahora no')" :data-tip="t('Not now', 'Ahora no')" @click="pushBannerDismissed = true">
+            <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 3l10 10M13 3 3 13" /></svg>
+          </button>
+        </p>
       </div>
 
       <!-- Thread -->
@@ -2534,65 +2520,73 @@ function avatarInitials(name: string) {
             <NuxtLink
               v-if="leadThread.patientId"
               :to="{ path: '/calendar', query: { patient: leadThread.patientId } }"
-              class="flex h-9 touch:h-11 shrink-0 items-center rounded-ctl border border-line-control bg-surface px-3 text-[14px] font-normal text-ink-700 hover:bg-surface-subtle"
+              :class="iconBtn"
+              :aria-label="t('Book appointment', 'Reservar cita')"
+              :data-tip="t('Book appointment', 'Reservar cita')"
               data-test="lead-thread-book"
-            >{{ t('Book appointment', 'Reservar cita') }}</NuxtLink>
+            >
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5" /><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3M8 8.5v3M6.5 10h3" /></svg>
+            </NuxtLink>
             <GrowthConvertLeadButton
               v-else
               v-slot="{ converting }"
               :lead-id="leadThread.id"
               :lead-name="leadThread.name"
-              class="flex h-9 touch:h-11 shrink-0 items-center rounded-ctl bg-brand px-3.5 text-[13px] font-normal text-brand-on hover:bg-brand-hover disabled:opacity-60"
+              class="flex h-9 touch:h-11 shrink-0 items-center rounded-ctl px-2.5 text-[13px] font-normal text-ink-900 underline decoration-line-controlHover underline-offset-[3px] hover:bg-surface-subtle disabled:opacity-60"
               data-test="lead-thread-convert"
             >
               {{ converting ? t('Converting…', 'Convirtiendo…') : t('Convert to patient', 'Convertir en paciente') }}
             </GrowthConvertLeadButton>
-            <div class="flex items-center gap-2" data-assign-menu>
-              <span class="hidden text-[13px] text-ink-muted lg:inline">{{ t('Assigned to', 'Asignada a') }}</span>
-              <div class="relative">
-                <button
-                  type="button"
-                  data-cy="lead-assign"
-                  aria-haspopup="menu"
-                  :aria-expanded="assignMenuFor === 'lead'"
-                  class="flex h-9 touch:h-11 items-center gap-2 rounded-ctl border border-line-control bg-surface px-3 text-[14px] font-normal text-ink-700 hover:bg-surface-subtle"
-                  @click.stop="assignMenuFor = assignMenuFor === 'lead' ? null : 'lead'"
-                >
-                  {{ leadOwners[selectedLead.key] ? memberName(leadOwners[selectedLead.key]) : t('Nobody', 'Nadie') }}
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
-                </button>
-                <div v-if="assignMenuFor === 'lead'" role="menu" class="absolute right-0 top-[calc(100%+4px)] z-20 w-64 rounded-card border border-line bg-surface p-1.5 shadow-popover" data-cy="lead-assign-menu">
-                  <button v-for="m in team" :key="m.id" type="button" role="menuitemradio" :aria-checked="leadOwners[selectedLead.key] === m.id" class="flex min-h-9 touch:min-h-11 w-full items-center rounded-ctlSm px-2.5 text-left text-[14px] text-ink-900 hover:bg-surface-subtle" @click="assign([selectedLead!.key], m.id)">
-                    {{ m.id === myId ? t(`${m.full_name} (you)`, `${m.full_name} (tú)`) : m.full_name }}
-                  </button>
-                  <button type="button" role="menuitemradio" :aria-checked="!leadOwners[selectedLead.key]" class="flex min-h-9 touch:min-h-11 w-full items-center rounded-ctlSm px-2.5 text-left text-[14px] text-ink-500 hover:bg-surface-subtle" @click="assign([selectedLead!.key], null)">
-                    {{ t('Unassigned', 'Sin asignar') }}
-                  </button>
-                </div>
-              </div>
-            </div>
             <InboxSnoozeMenu
+              flat
               :snoozed-until="leadSnoozeState(selectedLead) === 'hidden' ? leadSnoozes[selectedLead.key]?.snoozed_until : null"
               @snooze="(at: string) => snoozeLead(at)"
               @unsnooze="snoozeLead(null)"
             />
-            <button
-              type="button"
-              data-cy="lead-mark-unread"
-              class="flex h-9 touch:h-11 w-9 touch:w-11 shrink-0 items-center justify-center rounded-ctl border border-line-control bg-surface text-ink-500 hover:bg-surface-subtle"
-              :aria-label="t('Mark as unread (just for you)', 'Marcar como no leída (solo para ti)')"
-              :title="t('Mark as unread (just for you)', 'Marcar como no leída (solo para ti)')"
-              @click="setReadAt([selectedLead!.key], new Date(0).toISOString()); selectedKey = null; closeLeadThread()"
-            >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h11M4 12h8M4 18h11" /><circle cx="19" cy="7" r="3" fill="currentColor" /></svg>
-            </button>
+            <div class="relative shrink-0" data-assign-menu>
+              <button
+                type="button"
+                data-cy="lead-more"
+                aria-haspopup="menu"
+                :aria-expanded="assignMenuFor === 'lead'"
+                :class="iconBtn"
+                :aria-label="t('More: assign, mark as unread', 'Más: asignar, marcar como no leída')"
+                :data-tip="assignMenuFor === 'lead' ? undefined : t('More: assign, mark as unread', 'Más: asignar, marcar como no leída')"
+                @click.stop="assignMenuFor = assignMenuFor === 'lead' ? null : 'lead'"
+              >
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="8" r="1.2" /><circle cx="8" cy="8" r="1.2" /><circle cx="12.5" cy="8" r="1.2" /></svg>
+              </button>
+              <div v-if="assignMenuFor === 'lead'" role="menu" class="absolute right-0 top-[calc(100%+4px)] z-20 w-64 rounded-card border border-line bg-surface p-1.5 shadow-popover" data-cy="lead-more-menu">
+                <div role="group" :aria-label="t('Assign to', 'Asignar a')" data-cy="lead-assign-menu">
+                  <p :class="menuHeading">{{ t('Assign to', 'Asignar a') }}</p>
+                  <button v-for="m in team" :key="m.id" type="button" role="menuitemradio" :aria-checked="leadOwners[selectedLead.key] === m.id" :class="menuRow" @click="assign([selectedLead!.key], m.id)">
+                    <span class="flex-1">{{ m.id === myId ? t(`${m.full_name} (you)`, `${m.full_name} (tú)`) : m.full_name }}</span>
+                    <svg v-if="leadOwners[selectedLead.key] === m.id" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" class="text-ink-900" aria-hidden="true"><path d="M3 8.5l3 3 7-7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                  </button>
+                  <button type="button" role="menuitemradio" :aria-checked="!leadOwners[selectedLead.key]" :class="menuRow" @click="assign([selectedLead!.key], null)">
+                    <span class="flex-1 text-ink-500">{{ t('Unassigned', 'Sin asignar') }}</span>
+                    <svg v-if="!leadOwners[selectedLead.key]" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" class="text-ink-900" aria-hidden="true"><path d="M3 8.5l3 3 7-7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-cy="lead-mark-unread"
+                  :class="menuRow"
+                  class="mt-1 border-t border-line-divider"
+                  @click="assignMenuFor = null; setReadAt([selectedLead!.key], new Date(0).toISOString()); selectedKey = null; closeLeadThread()"
+                >
+                  {{ t('Mark as unread (just for you)', 'Marcar como no leída (solo para ti)') }}
+                </button>
+              </div>
+            </div>
           </template>
         </GrowthInboxLeadThread>
-        <div v-else-if="leadThreadFailed" role="alert" class="flex min-w-0 flex-1 flex-col items-center justify-center gap-2 bg-surface-page p-4 text-center text-[13.5px] text-ink-muted" data-test="lead-thread-failed">
+        <div v-else-if="leadThreadFailed" role="alert" class="flex min-w-0 flex-1 flex-col items-center justify-center gap-2 bg-surface p-4 text-center text-[13.5px] text-ink-muted" data-test="lead-thread-failed">
           {{ t('This conversation could not be loaded.', 'No se ha podido cargar la conversación.') }}
           <UiBtn variant="secondary" size="sm" @click="loadLeadThread(selectedLead.leadId)">{{ t('Try again', 'Reintentar') }}</UiBtn>
         </div>
-        <div v-else class="flex min-w-0 flex-1 flex-col gap-3 bg-surface-page p-4" data-test="lead-thread-loading">
+        <div v-else class="flex min-w-0 flex-1 flex-col gap-3 bg-surface p-4" data-test="lead-thread-loading">
           <UiSkeleton class="h-9 touch:h-11 w-56 rounded-ctl" />
           <UiSkeleton class="h-16 w-3/4 rounded-card" />
           <UiSkeleton class="ml-auto h-16 w-2/3 rounded-card" />
@@ -2602,94 +2596,36 @@ function avatarInitials(name: string) {
       <!-- v-else-if rather than v-else so the compiler can still narrow
       `selected` to non-null through the branch, which the whole block below
       depends on. -->
-      <div v-else-if="selected" class="flex min-w-0 flex-1 flex-col bg-surface-page">
-        <div class="flex min-h-16 shrink-0 flex-wrap items-center gap-2 border-b border-line bg-surface px-3 py-2.5 sm:px-4">
+      <div v-else-if="selected" class="flex min-w-0 flex-1 flex-col bg-surface">
+        <!-- Name and one grey line of who and how; then the actions as
+        icons, each named on hover. Assigning and marking unread are in ···,
+        and the last icon puts the patient's column away (or, below xl,
+        opens it over the thread). -->
+        <div class="flex min-h-16 shrink-0 items-center gap-1 border-b border-line px-3 py-2.5 sm:pl-6 sm:pr-4">
           <button
             type="button"
-            class="flex h-9 touch:h-11 w-9 touch:w-11 shrink-0 items-center justify-center rounded-ctl text-ink-muted hover:bg-surface-subtle md:hidden"
+            :class="iconBtn"
+            class="-ml-1 md:hidden"
             :aria-label="t('Back to conversations', 'Volver a conversaciones')"
             @click="selectedKey = null"
           >
             <svg width="8" height="13" viewBox="0 0 8 13" fill="none" aria-hidden="true"><path d="M7 1L1 6.5L7 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
           </button>
-          <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold" :class="selected.patientId ? 'bg-brand-tint text-brand-text' : 'bg-chip-bg text-ink-700'">
-            {{ avatarInitials(selected.name) }}
-          </span>
-          <!-- A floor under the name at every width, so the controls after it
-          wrap onto a second row rather than squeezing it: beside the patient
-          panel at 1440 it read "Hugo Castillo ..." with the number cut off. -->
-          <div class="min-w-[12rem] flex-1">
-            <p class="truncate text-[16px] font-semibold tracking-tightTitle text-ink-900" data-cy="thread-name">{{ selected.name }}</p>
-            <p class="flex items-center gap-1.5 truncate text-[13px] text-ink-muted">
+          <div class="mr-2 flex min-w-0 flex-1 flex-col gap-0.5">
+            <p class="truncate text-[15px] font-semibold text-ink-900" data-cy="thread-name">{{ selected.name }}</p>
+            <p class="truncate text-[12.5px] tabular-nums text-ink-muted">
               <!-- Named from the channel itself: anything that was not
               WhatsApp used to be labelled "In-app", Instagram included. -->
-              <span
-                class="rounded-pill px-2 py-px text-[12px] font-semibold"
-                :class="channelTone(replyChannel)"
-                data-cy="thread-channel"
-              >{{ channelName(replyChannel) }}</span>
-              <span v-if="selected.phoneNumber">{{ selected.phoneNumber }}</span>
-              <span v-else-if="!selected.patientId && !ID_CHANNELS.has(replyChannel)">{{ t('No patient linked', 'Sin paciente vinculado') }}</span>
+              <span data-cy="thread-channel">{{ channelName(replyChannel) }}</span>
+              <template v-if="selected.phoneNumber"> · {{ selected.phoneNumber }}</template>
+              <template v-else-if="!selected.patientId && !ID_CHANNELS.has(replyChannel)"> · {{ t('No patient linked', 'Sin paciente vinculado') }}</template>
               <!-- What a reply is usually about: their next visit, or none. -->
-              <span v-if="selected.patientId && nextVisitLoaded" class="truncate" :class="nextVisit ? 'text-ink-700' : 'text-warning-text'" data-cy="thread-next-visit">
-                · {{ nextVisit ? `${t('Next', 'Próxima')}: ${nextVisitWhen(nextVisit.starts_at)}` : t('Nothing booked', 'Sin cita') }}
-              </span>
+              <span v-if="selected.patientId && nextVisitLoaded" :class="nextVisit ? '' : 'text-ink-900'" data-cy="thread-next-visit"> · {{ nextVisit ? `${t('Next', 'Próxima')}: ${nextVisitWhen(nextVisit.starts_at)}` : t('Nothing booked', 'Sin cita') }}</span>
+              <span v-if="selected.assignedTo && !isNewConversation" data-cy="thread-assignee"> · {{ selected.assignedTo === myId ? t('Assigned to you', 'Asignada a ti') : `${t('Assigned to', 'Asignada a')} ${memberName(selected.assignedTo)}` }}</span>
             </p>
           </div>
-          <!-- One group, so when it wraps it moves as a row, aligned right,
-          instead of breaking between two controls. -->
-          <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
-          <button
-            v-if="selected.patientId || selected.phoneNumber"
-            type="button"
-            data-cy="thread-open-panel"
-            class="flex h-9 touch:h-11 shrink-0 items-center rounded-ctl border border-line-control bg-surface px-3 text-[13.5px] font-normal text-brand-text hover:bg-surface-subtle xl:hidden"
-            @click="panelOpen = true"
-          >
-            {{ selected.patientId ? t('Patient', 'Ficha') : t('Link', 'Vincular') }}
-          </button>
-          <div v-if="!isNewConversation" class="relative shrink-0" data-assign-menu>
-            <button
-              type="button"
-              data-cy="thread-assign"
-              aria-haspopup="menu"
-              :aria-expanded="assignMenuFor === 'thread'"
-              class="flex h-9 touch:h-11 items-center gap-2 rounded-ctl border border-line-control bg-surface px-3 text-[14px] font-normal text-ink-700 hover:bg-surface-subtle"
-              @click.stop="assignMenuFor = assignMenuFor === 'thread' ? null : 'thread'"
-            >
-              <span class="flex h-6 min-w-6 items-center justify-center rounded-full bg-chip-bg px-1 text-[11px] font-semibold text-ink-700">{{ selected.assignedTo ? memberInitials(selected.assignedTo) : '—' }}</span>
-              <span class="hidden 2xl:inline">{{ selected.assignedTo ? (selected.assignedTo === myId ? t('Assigned to you', 'Asignada a ti') : memberName(selected.assignedTo)) : t('Unassigned', 'Sin asignar') }}</span>
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
-            </button>
-            <div v-if="assignMenuFor === 'thread'" role="menu" :aria-label="t('Assign to', 'Asignar a')" class="absolute right-0 top-[calc(100%+4px)] z-20 w-72 rounded-card border border-line bg-surface p-1.5 shadow-popover" data-cy="thread-assign-menu">
-              <button
-                v-for="m in team"
-                :key="m.id"
-                type="button"
-                role="menuitemradio"
-                :aria-checked="selected.assignedTo === m.id"
-                class="flex min-h-9 touch:min-h-11 w-full items-center gap-2.5 rounded-ctlSm px-2.5 text-left text-[14px] text-ink-900"
-                :class="selected.assignedTo === m.id ? 'bg-brand-tint' : 'hover:bg-surface-subtle'"
-                @click="assign([selected!.key], m.id)"
-              >
-                {{ m.id === myId ? t(`${m.full_name} (you)`, `${m.full_name} (tú)`) : m.full_name }}
-              </button>
-              <button
-                type="button"
-                role="menuitemradio"
-                :aria-checked="!selected.assignedTo"
-                class="flex min-h-9 touch:min-h-11 w-full items-center rounded-ctlSm px-2.5 text-left text-[14px] text-ink-500"
-                :class="!selected.assignedTo ? 'bg-brand-tint' : 'hover:bg-surface-subtle'"
-                @click="assign([selected!.key], null)"
-              >
-                {{ t('Unassigned', 'Sin asignar') }}
-              </button>
-              <p class="mt-1 border-t border-line-row px-2.5 pb-1 pt-2 text-[12.5px] leading-snug text-ink-muted">
-                {{ t('The whole team sees who it is assigned to. If the patient writes again it stays with the same person.', 'Todo el equipo ve a quién está asignada. Si el paciente vuelve a escribir, sigue con la misma persona.') }}
-              </p>
-            </div>
-          </div>
           <InboxChatActions
+            flat
             :account-id="store.accountId!"
             :patient-id="selected.patientId"
             :base-url="requestOrigin"
@@ -2702,41 +2638,90 @@ function avatarInitials(name: string) {
           />
           <InboxLabelPicker
             v-if="!isNewConversation"
+            icon
             :labels="labels"
             :applied-ids="myLabelsByKey[selected.key] ?? []"
             @toggle-label="(id: string) => toggleLabelForKeys(id, [selected!.key])"
             @create-label="(name: string, color: string) => createLabel(name, color, [selected!.key])"
           />
-          <InboxSnoozeMenu v-if="!isNewConversation" :snoozed-until="selected.snoozedUntil" @snooze="(at: string) => snoozeKey(selected!.key, at)" @unsnooze="snoozeKey(selected!.key, null)" />
+          <InboxSnoozeMenu v-if="!isNewConversation" flat :snoozed-until="selected.snoozedUntil" @snooze="(at: string) => snoozeKey(selected!.key, at)" @unsnooze="snoozeKey(selected!.key, null)" />
           <button
             v-if="!isNewConversation"
             type="button"
             data-cy="thread-archive"
-            class="flex h-9 touch:h-11 w-9 touch:w-11 shrink-0 items-center justify-center rounded-ctl border border-line-control bg-surface text-ink-500 hover:bg-surface-subtle"
+            :class="iconBtn"
             :aria-label="selected.archived ? t('Unarchive (just for you)', 'Desarchivar (solo para ti)') : t('Archive (just for you)', 'Archivar (solo para ti)')"
-            :title="selected.archived ? t('Unarchive (just for you)', 'Desarchivar (solo para ti)') : t('Archive (just for you)', 'Archivar (solo para ti)')"
+            :data-tip="selected.archived ? t('Unarchive (just for you)', 'Desarchivar (solo para ti)') : t('Archive (just for you)', 'Archivar (solo para ti)')"
             @click="toggleArchiveSelected(selected!.key)"
           >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v4H3z" /><path d="M5 9v10h14V9" /><path d="M10 13h4" /></svg>
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.5h11v2.5h-11zM3.5 6v6.5h9V6M6.5 8.5h3" /></svg>
           </button>
-          <button
-            v-if="!isNewConversation"
-            type="button"
-            data-cy="thread-mark-unread"
-            class="flex h-9 touch:h-11 w-9 touch:w-11 shrink-0 items-center justify-center rounded-ctl border border-line-control bg-surface text-ink-500 hover:bg-surface-subtle"
-            :aria-label="t('Mark as unread (just for you)', 'Marcar como no leída (solo para ti)')"
-            :title="t('Mark as unread (just for you)', 'Marcar como no leída (solo para ti)')"
-            @click="setReadAt([selected!.key], new Date(0).toISOString()); selectedKey = null"
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h11M4 12h8M4 18h11" /><circle cx="19" cy="7" r="3" fill="currentColor" /></svg>
-          </button>
+          <div v-if="!isNewConversation" class="relative shrink-0" data-assign-menu>
+            <button
+              type="button"
+              data-cy="thread-more"
+              aria-haspopup="menu"
+              :aria-expanded="assignMenuFor === 'thread'"
+              :class="iconBtn"
+              :aria-label="t('More: assign, mark as unread', 'Más: asignar, marcar como no leída')"
+              :data-tip="assignMenuFor === 'thread' ? undefined : t('More: assign, mark as unread', 'Más: asignar, marcar como no leída')"
+              @click.stop="assignMenuFor = assignMenuFor === 'thread' ? null : 'thread'"
+            >
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="8" r="1.2" /><circle cx="8" cy="8" r="1.2" /><circle cx="12.5" cy="8" r="1.2" /></svg>
+            </button>
+            <div v-if="assignMenuFor === 'thread'" role="menu" class="absolute right-0 top-[calc(100%+4px)] z-20 w-72 rounded-card border border-line bg-surface p-1.5 shadow-popover" data-cy="thread-more-menu">
+              <div role="group" :aria-label="t('Assign to', 'Asignar a')" data-cy="thread-assign-menu">
+                <p :class="menuHeading">{{ t('Assign to', 'Asignar a') }}</p>
+                <button
+                  v-for="m in team"
+                  :key="m.id"
+                  type="button"
+                  role="menuitemradio"
+                  :aria-checked="selected.assignedTo === m.id"
+                  :class="menuRow"
+                  @click="assign([selected!.key], m.id)"
+                >
+                  <span class="flex-1">{{ m.id === myId ? t(`${m.full_name} (you)`, `${m.full_name} (tú)`) : m.full_name }}</span>
+                  <svg v-if="selected.assignedTo === m.id" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" class="text-ink-900" aria-hidden="true"><path d="M3 8.5l3 3 7-7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                </button>
+                <button type="button" role="menuitemradio" :aria-checked="!selected.assignedTo" :class="menuRow" @click="assign([selected!.key], null)">
+                  <span class="flex-1 text-ink-500">{{ t('Unassigned', 'Sin asignar') }}</span>
+                  <svg v-if="!selected.assignedTo" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" class="text-ink-900" aria-hidden="true"><path d="M3 8.5l3 3 7-7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                </button>
+                <p class="px-2.5 pb-1.5 pt-1 text-[12px] leading-snug text-ink-muted">
+                  {{ t('The whole team sees who it is assigned to. If the patient writes again it stays with the same person.', 'Todo el equipo ve a quién está asignada. Si el paciente vuelve a escribir, sigue con la misma persona.') }}
+                </p>
+              </div>
+              <button
+                type="button"
+                role="menuitem"
+                data-cy="thread-mark-unread"
+                :class="menuRow"
+                class="border-t border-line-divider"
+                @click="assignMenuFor = null; setReadAt([selected!.key], new Date(0).toISOString()); selectedKey = null"
+              >
+                {{ t('Mark as unread (just for you)', 'Marcar como no leída (solo para ti)') }}
+              </button>
+            </div>
           </div>
+          <button
+            v-if="selected.patientId || selected.phoneNumber"
+            type="button"
+            data-cy="thread-open-panel"
+            :class="iconBtn"
+            :aria-label="panelToggleLabel"
+            :data-tip="panelToggleLabel"
+            @click="togglePanel"
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.5" y="3" width="11" height="10" rx="1.5" /><path d="M10 3v10" /></svg>
+          </button>
         </div>
 
         <!-- Who is answering, as a lead's thread says it: the receptionist
         wrote last, or handed this over and is waiting for one of you. -->
         <InboxAiBanner
           v-if="selected.patientId && hasReceptionist && !isNewConversation"
+          line
           :state="patientAiStates[selected.patientId] ?? 'none'"
           kind="patient"
           :taken-over-by="patientPausedBy[selected.patientId]"
@@ -2748,7 +2733,7 @@ function avatarInitials(name: string) {
         />
 
         <div class="relative min-h-0 flex-1">
-          <div ref="threadScrollEl" class="h-full space-y-3 overflow-y-auto overflow-x-hidden px-4 py-4" @scroll="onThreadScroll">
+          <div ref="threadScrollEl" class="h-full space-y-2.5 overflow-y-auto overflow-x-hidden px-4 py-5 sm:px-6" @scroll="onThreadScroll">
           <!-- Nothing of this conversation's to show yet: a placeholder, never
                the previous conversation's messages. -->
           <div v-if="!threadReady && thread.length === 0 && !threadError" data-cy="thread-loading" class="flex flex-col gap-3" aria-busy="true">
@@ -2763,9 +2748,9 @@ function avatarInitials(name: string) {
           <template v-for="(m, i) in thread" :key="m.renderKey">
             <div
               v-if="i === 0 || relativeDay(m.created_at) !== relativeDay(thread[i - 1].created_at)"
-              class="sticky top-0 z-10 -mx-4 flex justify-center py-1.5"
+              class="sticky top-0 z-10 flex justify-center py-1.5"
             >
-              <span class="rounded-pill bg-chip-bg px-2.5 py-0.5 text-[11px] font-normal text-chip-text">{{ relativeDay(m.created_at) }}</span>
+              <span class="rounded-pill bg-surface px-2 text-[11.5px] font-normal text-ink-faint">{{ relativeDay(m.created_at) }}</span>
             </div>
             <InboxNoteBubble v-for="n in notesBefore(i)" :key="n.id" :note="n" :team="team" :mine="n.author_id === myId" @delete="removeNote(n.id)" />
             <!-- A reaction stored as its own line (before reactions went on
@@ -2777,9 +2762,11 @@ function avatarInitials(name: string) {
             <div v-else class="flex" :class="[m.direction === 'outbound' ? 'justify-end' : 'justify-start', m.contact_reaction && 'pb-3.5']">
               <div
                 data-cy="thread-message"
-                class="relative min-w-0 max-w-[70%] rounded-card px-[8px] py-[6px] shadow-card [overflow-wrap:anywhere]"
+                class="relative min-w-0 max-w-[70%] px-3 py-2 leading-[1.45] [overflow-wrap:anywhere]"
                 :class="[
-                  m.direction === 'outbound' ? 'bg-brand text-brand-on' : 'border border-line bg-surface text-ink-900',
+                  // Ours in ink with white text, theirs in light grey: the
+                  // «lujo y simplicidad» rule, colour kept for money alone.
+                  m.direction === 'outbound' ? 'rounded-[14px] rounded-br-[4px] bg-ink-900 text-surface' : 'rounded-[14px] rounded-bl-[4px] bg-chip-bg text-ink-900',
                   m.status === 'failed' && 'cursor-pointer outline-none focus-visible:shadow-focus',
                 ]"
                 :role="m.status === 'failed' ? 'button' : undefined"
@@ -2812,7 +2799,7 @@ function avatarInitials(name: string) {
                   :href="mediaUrls[m.media_storage_path]"
                   target="_blank"
                   class="flex items-center gap-2 text-[13px] underline"
-                  :class="m.direction === 'outbound' ? 'text-brand-on' : 'text-brand-text'"
+                  :class="m.direction === 'outbound' ? 'text-surface decoration-surface/60' : 'text-ink-900 decoration-ink-faint3'"
                 >
                   <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" class="shrink-0" aria-hidden="true">
                     <path d="M4 1.5h5.5L12.5 4.5V14.5H4z" stroke-linejoin="round" />
@@ -2832,21 +2819,21 @@ function avatarInitials(name: string) {
                      as the last word whenever there's room, wrapping below only
                      if there isn't. Media with no text/caption has nothing to
                      attach that to, so it falls back to its own line under it. -->
-                <p v-if="bubbleText(m)" class="whitespace-pre-wrap text-[13px]" :class="m.media_type && 'mt-1'">
+                <p v-if="bubbleText(m)" class="whitespace-pre-wrap text-[13.5px]" :class="m.media_type && 'mt-1'">
                   {{ bubbleText(m) }}
                   <span
                     class="ml-1.5 inline-flex translate-y-[2px] items-center gap-1 whitespace-nowrap text-[11px]"
-                    :class="m.direction === 'outbound' ? 'text-brand-on/75' : 'text-ink-faint'"
+                    :class="m.direction === 'outbound' ? 'text-surface/70' : 'text-ink-faint'"
                   >
                     <span v-if="m.status === 'failed'" class="underline">{{ t('Not sent · Retry', 'No enviado · Reintentar') }}</span>
                     <span v-else>{{ shortTime(m.created_at) }}</span>
-                    <InboxMessageStatus v-if="m.direction === 'outbound'" :status="m.status" />
+                    <InboxMessageStatus v-if="m.direction === 'outbound'" :status="m.status" ink />
                   </span>
                 </p>
-                <p v-else class="mt-1 flex items-center justify-end gap-1.5 text-right text-[11px]" :class="m.direction === 'outbound' ? 'text-brand-on/75' : 'text-ink-faint'">
+                <p v-else class="mt-1 flex items-center justify-end gap-1.5 text-right text-[11px]" :class="m.direction === 'outbound' ? 'text-surface/70' : 'text-ink-faint'">
                   <span v-if="m.status === 'failed'" class="underline">{{ t('Not sent · Retry', 'No enviado · Reintentar') }}</span>
                   <span v-else>{{ shortTime(m.created_at) }}</span>
-                  <InboxMessageStatus v-if="m.direction === 'outbound'" :status="m.status" />
+                  <InboxMessageStatus v-if="m.direction === 'outbound'" :status="m.status" ink />
                 </p>
                 <InboxReactionBadge v-if="m.contact_reaction" :emoji="m.contact_reaction" :side="m.direction === 'outbound' ? 'right' : 'left'" />
               </div>
@@ -2869,15 +2856,15 @@ function avatarInitials(name: string) {
           </button>
         </div>
 
-        <div class="shrink-0 border-t border-line bg-surface p-3">
-          <InboxUnreachableBanner v-if="unreachableSince && !noteMode && replyChannel === 'whatsapp'" :since="unreachableSince" :phone="selected.phoneNumber" />
+        <div class="shrink-0 bg-surface px-3 pb-4 pt-1 sm:px-6">
+          <InboxUnreachableBanner v-if="unreachableSince && !noteMode && replyChannel === 'whatsapp'" line :since="unreachableSince" :phone="selected.phoneNumber" />
           <!-- One row for the two things beside the composer: a note for the
           team, always possible whatever WhatsApp's window says (it is never
           sent), and the receptionist's suggested reply when the patient wrote
           last. A drafted reply takes the row's full width (ReplyDraft). -->
           <div v-if="!noteMode && (!isNewConversation || showReplyDraft)" class="mb-2 flex flex-wrap items-center gap-2">
-            <button v-if="!isNewConversation" type="button" class="flex h-8 items-center gap-1.5 rounded-ctl border border-warning-border bg-warning-bg px-3 text-[12.5px] font-normal text-warning-text" data-cy="thread-note-open" @click="noteMode = true">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z" /></svg>
+            <button v-if="!isNewConversation" type="button" class="flex h-8 items-center gap-1.5 rounded-ctl px-2 text-[12.5px] font-normal text-ink-600 hover:bg-surface-subtle hover:text-ink-900" :title="t('Only the team sees it', 'Solo la ve el equipo')" data-cy="thread-note-open" @click="noteMode = true">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 2.5l3 3-7.5 7.5H3v-3z" /></svg>
               {{ t('Internal note', 'Nota interna') }}
             </button>
             <InboxReplyDraft
@@ -2893,8 +2880,12 @@ function avatarInitials(name: string) {
           <InboxNoteComposer v-if="noteMode" :team="team" :my-id="myId" :saving="noteSaving" :error="noteError" @save="saveNote" @cancel="noteMode = false" />
           <p v-if="sendError && !noteMode" class="mb-2 text-[12.5px] text-danger-text">{{ sendError }}</p>
           <template v-if="noteMode" />
-          <div v-else-if="!within24h" class="flex items-center justify-between gap-3 rounded-ctl border border-warning-border bg-warning-bg px-3 py-2">
-            <p class="text-[12.5px] text-warning-text">
+          <!-- Outside the 24-hour window: one line with the ink (!) saying
+          why, and the way to write anyway (a template) where there is one. -->
+          <div v-else-if="!within24h" class="flex flex-col gap-2.5" data-cy="thread-window-closed">
+            <p class="flex items-start gap-2 text-[12.5px] leading-snug text-ink-500">
+              <svg width="15" height="15" viewBox="0 0 16 16" class="mt-px shrink-0 text-ink-900" aria-hidden="true"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.4" /><path d="M8 4.8v3.6M8 10.9v.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+              <span>
               <template v-if="isNewConversation">{{ t(`${selected.name} hasn't written to you on WhatsApp yet, so the first message has to be an approved template.`, `${selected.name} aún no te ha escrito por WhatsApp, así que el primer mensaje tiene que ser una plantilla aprobada.`) }}</template>
               <!-- Instagram has no template escape hatch: outside the window
               there is nothing to send, only a wait. Saying "send a template
@@ -2902,8 +2893,12 @@ function avatarInitials(name: string) {
               cannot exist. -->
               <template v-else-if="replyChannel === 'instagram' || replyChannel === 'messenger'">{{ t(`${selected.name} hasn't written on ${channelName(replyChannel)} in the last 24 hours. ${channelName(replyChannel)} doesn't allow a reply until they write again.`, `${selected.name} no ha escrito por ${channelName(replyChannel)} en las últimas 24 horas. ${channelName(replyChannel)} no permite responder hasta que vuelva a escribir.`) }}</template>
               <template v-else>{{ t(`${selected.name} hasn't written on WhatsApp in the last 24 hours, so WhatsApp only accepts an approved template.`, `${selected.name} no ha escrito por WhatsApp en las últimas 24 horas, así que WhatsApp solo admite una plantilla aprobada.`) }}</template>
+              </span>
             </p>
-            <UiBtn v-if="(selected.patientId || selected.phoneNumber) && !ID_CHANNELS.has(replyChannel)" variant="primary" size="sm" @click="templateModalOpen = true">{{ t('Send template', 'Enviar plantilla') }}</UiBtn>
+            <div v-if="(selected.patientId || selected.phoneNumber) && !ID_CHANNELS.has(replyChannel)" class="flex items-center gap-2 rounded-[12px] border border-line-control py-2 pl-3.5 pr-2">
+              <span class="min-w-0 flex-1 text-[13.5px] text-ink-faint">{{ t('Choose a template to pick the conversation up again', 'Elige una plantilla para retomar la conversación') }}</span>
+              <UiBtn variant="primary" size="sm" data-cy="thread-send-template" @click="templateModalOpen = true">{{ t('Send template', 'Enviar plantilla') }}</UiBtn>
+            </div>
           </div>
           <InboxComposer
             v-else
@@ -2927,13 +2922,13 @@ function avatarInitials(name: string) {
         v-if="selected?.patientId && !selectedLead"
         :key="selected.patientId"
         :patient-id="selected.patientId"
-        :class="panelOpen ? 'fixed inset-y-0 right-0 z-40 flex max-w-[90vw] shadow-drawer xl:static xl:z-auto xl:shadow-none' : 'hidden xl:flex'"
+        :class="panelOpen ? 'fixed inset-y-0 right-0 z-40 flex max-w-[90vw] shadow-drawer xl:static xl:z-auto xl:shadow-none' : panelHidden ? 'hidden' : 'hidden xl:flex'"
       />
       <InboxUnknownPanel
         v-else-if="selected && !selected.patientId && selected.phoneNumber && !selectedLead"
         :key="selected.phoneNumber"
         :phone-number="selected.phoneNumber"
-        :class="panelOpen ? 'fixed inset-y-0 right-0 z-40 flex max-w-[90vw] shadow-drawer xl:static xl:z-auto xl:shadow-none' : 'hidden xl:flex'"
+        :class="panelOpen ? 'fixed inset-y-0 right-0 z-40 flex max-w-[90vw] shadow-drawer xl:static xl:z-auto xl:shadow-none' : panelHidden ? 'hidden' : 'hidden xl:flex'"
         @linked="(id: string) => { panelOpen = false; onLinked(id) }"
       />
     </div>

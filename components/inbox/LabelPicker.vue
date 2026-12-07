@@ -12,7 +12,9 @@ interface LabelOption {
 // decides what "applying" actually means for one conversation vs. a bulk
 // selection -- this component only presents the shared catalog and reports
 // clicks, it never talks to Supabase directly.
-const props = defineProps<{ labels: LabelOption[]; appliedIds: string[] }>()
+// `icon`: a tag icon named by the app's tooltip, for the web Inbox's
+// conversation header; without it, the word "Labels" (bulk bar, staff app).
+const props = defineProps<{ labels: LabelOption[]; appliedIds: string[]; icon?: boolean }>()
 const emit = defineEmits<{ 'toggle-label': [labelId: string]; 'create-label': [name: string, color: string] }>()
 
 const t = useT()
@@ -42,7 +44,21 @@ onUnmounted(() => document.removeEventListener('click', onClickOutside))
 
 <template>
   <div ref="rootEl" class="relative">
-    <button type="button" class="shrink-0 text-[12.5px] text-ink-muted hover:text-ink-700" @click="open = !open">
+    <button
+      v-if="icon"
+      type="button"
+      data-cy="thread-labels"
+      class="flex h-9 touch:h-11 min-w-9 touch:min-w-11 shrink-0 items-center justify-center gap-1 rounded-ctl px-2 outline-none focus-visible:shadow-focus"
+      :class="appliedIds.length ? 'bg-chip-bg text-ink-900' : 'text-ink-600 hover:bg-surface-subtle hover:text-ink-900'"
+      :aria-label="appliedIds.length ? t(`Labels (${appliedIds.length})`, `Etiquetas (${appliedIds.length})`) : t('Labels', 'Etiquetas')"
+      :data-tip="open ? undefined : appliedIds.length ? t(`Labels (${appliedIds.length})`, `Etiquetas (${appliedIds.length})`) : t('Labels', 'Etiquetas')"
+      :aria-expanded="open"
+      @click="open = !open"
+    >
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 2.5h5.2l6 6-5.2 5.2-6-6z" /><circle cx="5.3" cy="5.3" r=".9" fill="currentColor" /></svg>
+      <span v-if="appliedIds.length" class="tabular-nums text-[12px]">{{ appliedIds.length }}</span>
+    </button>
+    <button v-else type="button" class="shrink-0 text-[12.5px] text-ink-muted hover:text-ink-700" @click="open = !open">
       {{ t('Labels', 'Etiquetas') }}<template v-if="appliedIds.length"> ({{ appliedIds.length }})</template>
     </button>
 

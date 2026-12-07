@@ -195,7 +195,7 @@ async function writeOff() {
       <p v-else-if="loadError" class="text-[13.5px] text-danger-text">{{ loadError }}</p>
 
       <template v-else-if="tab === 'pay'">
-        <p v-if="!invoices.length" class="rounded-card border border-line bg-surface-page px-3.5 py-3 text-[13.5px] text-ink-muted" data-cy="money-nothing-due">{{ t('Nothing unpaid. Up to date.', 'No hay nada pendiente. Al día.') }}</p>
+        <p v-if="!invoices.length" class="rounded-card border border-line bg-surface-subtle px-3.5 py-3 text-[13.5px] text-ink-muted" data-cy="money-nothing-due">{{ t('Nothing unpaid. Up to date.', 'No hay nada pendiente. Al día.') }}</p>
         <div v-else class="flex flex-col gap-1.5" role="radiogroup" :aria-label="t('Charge', 'Cargo')">
           <button
             v-for="i in invoices"
@@ -218,7 +218,7 @@ async function writeOff() {
       </template>
 
       <template v-else>
-        <p v-if="!bonos.length" class="rounded-card border border-line bg-surface-page px-3.5 py-3 text-[13.5px] text-ink-muted">{{ t('No bonos set up. They are created on the web, in Settings.', 'No hay bonos creados. Se crean en la web, en Ajustes.') }}</p>
+        <p v-if="!bonos.length" class="rounded-card border border-line bg-surface-subtle px-3.5 py-3 text-[13.5px] text-ink-muted">{{ t('No bonos set up. They are created on the web, in Settings.', 'No hay bonos creados. Se crean en la web, en Ajustes.') }}</p>
         <label v-else class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
           {{ t('Bono', 'Bono') }}
           <select v-model="packageId" class="h-11 rounded-ctl border border-line-control bg-surface px-2.5 text-[15px] text-ink-900" data-cy="money-bono">

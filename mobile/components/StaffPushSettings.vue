@@ -82,7 +82,7 @@ const rows = computed(() =>
         @click="flip(r.key)"
       >
         <span class="text-[14px] text-ink-900">{{ r.label }}</span>
-        <span class="relative h-[26px] w-[44px] shrink-0 rounded-full transition-colors" :class="prefs[r.key] ? 'bg-brand' : 'bg-line-control'">
+        <span class="relative h-[26px] w-[44px] shrink-0 rounded-full transition-colors" :class="prefs[r.key] ? 'bg-switch-on' : 'bg-line-control'">
           <span class="absolute top-[3px] h-5 w-5 rounded-full bg-white shadow-card transition-all" :class="prefs[r.key] ? 'left-[21px]' : 'left-[3px]'" />
         </span>
       </button>
@@ -93,7 +93,7 @@ const rows = computed(() =>
         <span class="block text-[14px] text-ink-900">{{ t('Outside my working hours', 'Fuera de mi horario') }}</span>
         <span class="block text-[12px] text-ink-muted">{{ t('Except the 8:00 summary.', 'Salvo el resumen de las 8:00.') }}</span>
       </span>
-      <span class="relative h-[26px] w-[44px] shrink-0 rounded-full transition-colors" :class="prefs.quiet_hours ? 'bg-brand' : 'bg-line-control'">
+      <span class="relative h-[26px] w-[44px] shrink-0 rounded-full transition-colors" :class="prefs.quiet_hours ? 'bg-switch-on' : 'bg-line-control'">
         <span class="absolute top-[3px] h-5 w-5 rounded-full bg-white shadow-card transition-all" :class="prefs.quiet_hours ? 'left-[21px]' : 'left-[3px]'" />
       </span>
     </button>

@@ -94,7 +94,7 @@ async function deleteAccount() {
       <p v-if="photoError" class="text-[13px] font-semibold text-danger-text">{{ t('Could not change your photo:', 'No se ha podido cambiar tu foto:') }} {{ photoError }}</p>
 
       <!-- Which location the app works in, when the account has more than one -->
-      <div v-if="context && clinics.length > 1" class="rounded-card border border-line bg-surface shadow-card px-4 py-3.5" data-cy="clinic-switcher">
+      <div v-if="context && clinics.length > 1" class="rounded-card border border-line bg-surface px-4 py-3.5" data-cy="clinic-switcher">
         <p class="text-[13.5px] font-normal text-ink-900">{{ t('Clinic', 'Clínica') }}</p>
         <p class="mt-0.5 text-[12px] text-ink-muted">{{ t('My Day, the calendar and new visits use this location.', 'Mi día, la agenda y las citas nuevas usan esta clínica.') }}</p>
         <div role="radiogroup" :aria-label="t('Clinic', 'Clínica')" class="mt-2.5 flex flex-col gap-1.5">
@@ -117,16 +117,16 @@ async function deleteAccount() {
       <LanguageSetting />
       <ThemeSetting />
 
-      <AppButton
-        variant="danger"
-        class="w-full"
-        @click="signOut"
-      >
+      <AppButton class="w-full" @click="signOut">
         {{ t('Sign out', 'Cerrar sesión') }}
       </AppButton>
-
-      <div class="mt-2 space-y-2 rounded-ctl border border-danger-border bg-danger-bg p-3">
-        <p class="text-[12.5px] text-ink-muted">
+      <!-- Deleting the account: a grey link with its explanation under it,
+           not a red block on every visit to Profile. It still asks first. -->
+      <div class="flex flex-col items-center gap-1.5 pt-4 text-center">
+        <AppButton variant="quiet" class="underline decoration-line-control underline-offset-4" :disabled="deletingAccount" @click="deleteAccount">
+          {{ deletingAccount ? t('Deleting…', 'Eliminando…') : t('Delete account', 'Eliminar cuenta') }}
+        </AppButton>
+        <p class="max-w-[34ch] text-[12px] leading-snug text-ink-muted">
           {{
             t(
               "Deleting your account removes your login from this clinic immediately. Your name stays on past appointments for the clinic's own records — it isn't erased, just your access.",
@@ -134,14 +134,6 @@ async function deleteAccount() {
             )
           }}
         </p>
-        <AppButton
-          variant="danger"
-          class="w-full"
-          :disabled="deletingAccount"
-          @click="deleteAccount"
-        >
-          {{ deletingAccount ? t('Deleting…', 'Eliminando…') : t('Delete account', 'Eliminar cuenta') }}
-        </AppButton>
       </div>
     </div>
   </div>

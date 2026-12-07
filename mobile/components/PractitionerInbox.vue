@@ -1902,7 +1902,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
     <!-- Conversation list: always mounted underneath the thread overlay. On a
          wide iPad (lg) it keeps a 340px column and the thread opens beside it. -->
     <div class="absolute inset-0 flex min-h-0 flex-col bg-surface lg:right-auto lg:w-[340px] lg:border-r lg:border-line">
-      <!-- The back plane (assets/css/main.css): a title like every other
+      <!-- The head (assets/css/main.css): a title like every other
            screen, with search, select and filters as icons; under it the
            Conversations | Team tabs (pages/inbox.vue fills list-top); the
            search field only while open; then the views as separate chips.
@@ -1914,7 +1914,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
           <button
             type="button"
             class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full"
-            :class="searchShown ? 'bg-brand text-brand-on' : 'bg-surface text-ink-900'"
+            :class="searchShown ? 'bg-surface-subtle text-ink-900' : 'text-ink-700 active:bg-surface-subtle'"
             :aria-pressed="searchShown"
             :aria-label="t('Search', 'Buscar')"
             data-cy="inbox-search-toggle"
@@ -1924,7 +1924,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
           </button>
           <button
             type="button"
-            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface text-ink-900"
+            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-700 active:bg-surface-subtle"
             :aria-label="t('Select', 'Seleccionar')"
             data-cy="inbox-select"
             @click="selectionMode = true"
@@ -1933,13 +1933,13 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
           </button>
           <button
             type="button"
-            class="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface text-ink-900"
+            class="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-700 active:bg-surface-subtle"
             :aria-label="activeFilterChips.length ? t(`Filters, ${activeFilterChips.length} on`, `Filtros, ${activeFilterChips.length} activos`) : t('Filters', 'Filtros')"
             data-cy="inbox-filters-open"
             @click="filtersOpen = true"
           >
             <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 5.5h14M5.5 10h9M8 14.5h4" /></svg>
-            <span v-if="activeFilterChips.length" class="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-brand px-1 text-[10.5px] font-semibold text-brand-on">{{ activeFilterChips.length }}</span>
+            <span v-if="activeFilterChips.length" class="absolute right-0.5 top-0.5 text-[11px] font-semibold tabular-nums text-brand-text">{{ activeFilterChips.length }}</span>
           </button>
         </div>
         <slot name="list-top" />
@@ -1953,23 +1953,23 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
           data-1p-ignore
           data-lpignore="true"
           :placeholder="t('Search name, number, messages…', 'Nombre, nº o mensaje')"
-          class="mt-2 h-11 w-full rounded-ctl border border-transparent bg-surface px-4 text-[15px] text-ink-900 placeholder:text-ink-faint focus:border-brand focus:outline-none"
+          class="mt-2 h-10 w-full rounded-[10px] border-0 bg-surface-subtle px-3 text-[16px] text-ink-900 placeholder:text-ink-faint focus:outline-none focus:ring-2 focus:ring-brand/30"
           data-cy="inbox-search"
         />
-        <div role="tablist" :aria-label="t('View', 'Vista')" class="mt-3 flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div role="tablist" :aria-label="t('View', 'Vista')" class="mt-2 flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <button
             v-for="s in ([['all', t('All', 'Todas'), 0], ['awaiting', t('Needs reply', 'Por responder'), awaitingCount], ['ai', t('AI', 'IA'), aiCount]] as const)"
             :key="s[0]"
             type="button"
             role="tab"
             :aria-selected="segment === s[0]"
-            class="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-ctl px-3.5 text-[14px] font-normal"
-            :class="segment === s[0] ? 'bg-brand text-brand-on' : 'text-ink-muted ring-1 ring-inset ring-line'"
+            class="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-pill px-3.5 text-[14px]"
+            :class="segment === s[0] ? 'bg-chip-bg font-medium text-ink-900' : 'font-normal text-ink-700'"
             :data-cy="`inbox-view-${s[0]}`"
             @click="setSegment(s[0])"
           >
             {{ s[1] }}
-            <span v-if="s[2]" class="text-[12.5px] font-semibold" :class="segment === s[0] ? 'text-brand-on' : 'text-ink-muted2'">{{ s[2] }}</span>
+            <span v-if="s[2]" class="text-[12.5px] font-semibold" :class="'text-ink-muted'">{{ s[2] }}</span>
           </button>
         </div>
         <!-- Only what is narrowing the list, each with its own way out -->
@@ -2076,7 +2076,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
               <path d="M3 8l3.5 3.5L13 5" />
             </svg>
           </span>
-          <span class="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-tint text-[13px] font-normal text-brand-text">
+          <span class="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-subtle text-[13px] font-medium text-ink-700">
             <template v-if="initialsOf(c.name)">{{ initialsOf(c.name) }}</template>
             <svg v-else width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5" /><path d="M5 20c0-3.6 3.1-5.5 7-5.5s7 1.9 7 5.5" /></svg>
             <span v-if="c.channel === 'whatsapp'" class="absolute -bottom-0.5 -right-0.5 flex h-[15px] w-[15px] items-center justify-center rounded-full border border-surface bg-[#25D366]" title="WhatsApp">

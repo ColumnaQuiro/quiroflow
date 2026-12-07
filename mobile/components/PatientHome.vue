@@ -132,10 +132,10 @@ function eur(cents: number) {
 
 <template>
   <div class="flex min-h-full flex-1 flex-col">
-    <!-- The back plane (assets/css/main.css): who this is and the one thing
-         the app is opened for, the next visit, at the size it deserves. The
-         shared check-in, confirm and calendar buttons are re-coloured by the
-         plane. A readable column on an iPad rather than cards stretched. -->
+    <!-- The head (assets/css/main.css): who this is and the one thing the
+         app is opened for, the next visit, at the size it deserves. White,
+         with the clinic's colour only on its buttons. A readable column on an
+         iPad rather than cards stretched. -->
     <header class="qf-plane qf-lip shrink-0 px-5 pt-4 md:px-[max(1.5rem,calc((100%_-_44rem)/2))]">
       <div class="flex items-center justify-between gap-3">
         <h1 class="min-w-0 truncate text-[22px] font-semibold tracking-[-0.02em] text-ink-900">
@@ -209,18 +209,18 @@ function eur(cents: number) {
       <div class="h-5" />
     </header>
 
-    <div class="flex-1 px-4 pb-6 pt-1 md:px-[max(1.5rem,calc((100%_-_44rem)/2))]">
+    <div class="flex-1 px-4 pb-6 pt-4 md:px-[max(1.5rem,calc((100%_-_44rem)/2))]">
       <!-- Something owed: said first, with the way to settle it -->
-      <section v-if="!moneyLoading && amountDueCents > 0" class="mb-3 flex items-center gap-3 rounded-card bg-danger-bg p-4" data-cy="patient-home-owed">
+      <section v-if="!moneyLoading && amountDueCents > 0" class="mb-3 flex items-center gap-3 border-b border-line-divider py-3.5" data-cy="patient-home-owed">
         <div class="min-w-0 flex-1">
-          <p class="text-[15px] font-semibold text-danger-text">{{ t(`You owe ${eur(amountDueCents)}`, `Tienes ${eur(amountDueCents)} pendientes`) }}</p>
-          <p v-if="!canPayOnline" class="mt-0.5 text-[13px] text-ink-700">{{ t('You can pay it at the clinic.', 'Lo puedes pagar en la clínica.') }}</p>
+          <p class="text-[15px] font-normal text-ink-900">{{ t(`You owe ${eur(amountDueCents)}`, `Tienes ${eur(amountDueCents)} pendientes`) }}</p>
+          <p v-if="!canPayOnline" class="mt-0.5 text-[13px] text-ink-muted">{{ t('You can pay it at the clinic.', 'Lo puedes pagar en la clínica.') }}</p>
           <p v-if="payError" role="alert" class="mt-0.5 text-[13px] text-danger-text">{{ payError }}</p>
         </div>
         <button
           v-if="canPayOnline && unpaid.length > 0"
           type="button"
-          class="h-11 shrink-0 rounded-ctl bg-danger-text px-5 text-[14px] font-normal text-danger-on disabled:opacity-60"
+          class="h-11 shrink-0 rounded-ctl border border-line-control bg-surface px-5 text-[14px] font-normal text-ink-900 active:bg-surface-subtle disabled:opacity-60"
           :disabled="payingId !== null"
           data-cy="patient-home-pay"
           @click="payOutstanding"
@@ -232,7 +232,7 @@ function eur(cents: number) {
       <!-- The summary of the Plan tab: the care plan as a spine, then
            sessions and credit -->
       <div data-cy="patient-home-summary" class="flex flex-col gap-3">
-        <NuxtLink v-if="carePlan && planProgress" to="/visits" class="flex gap-5 rounded-card bg-surface p-4 shadow-card" data-cy="patient-home-plan">
+        <NuxtLink v-if="carePlan && planProgress" to="/visits" class="flex gap-5 rounded-card border border-line bg-surface p-4 shadow-card" data-cy="patient-home-plan">
           <div v-if="spine.length" class="flex w-11 shrink-0 flex-col items-center gap-1 pt-0.5" role="img" :aria-label="t(`Plan: ${planProgress.done} of ${carePlan.total_visits} visits done`, `Plan: ${planProgress.done} de ${carePlan.total_visits} visitas hechas`)">
             <span
               v-for="(v, i) in spine"
@@ -255,11 +255,11 @@ function eur(cents: number) {
         </NuxtLink>
 
         <div data-tour="money">
-          <div v-if="moneyLoading" class="rounded-card bg-surface p-4 shadow-card">
+          <div v-if="moneyLoading" class="rounded-card border border-line bg-surface p-4 shadow-card">
             <UiSkeleton class="h-4 w-24 rounded-ctlSm" />
             <UiSkeleton class="mt-2 h-8 w-32 rounded-ctlSm" />
           </div>
-          <NuxtLink v-else-if="activePackages.length > 0" to="/visits" class="block rounded-card bg-surface p-4 shadow-card" data-cy="patient-home-bono">
+          <NuxtLink v-else-if="activePackages.length > 0" to="/visits" class="block rounded-card border border-line bg-surface p-4 shadow-card" data-cy="patient-home-bono">
             <p class="truncate text-[13.5px] font-semibold text-ink-muted">{{ bonoTitle }}</p>
             <p class="qf-figure mt-1 text-[30px] text-ink-900" data-cy="patient-home-bono-left">{{ sessionsLeft }}<span class="ml-1.5 text-[16px] font-normal tracking-normal text-ink-muted">{{ t('of', 'de') }} {{ sessionsTotal }} {{ sessionsTotal === 1 ? t('session', 'sesión') : t('sessions', 'sesiones') }}</span></p>
             <p class="mt-1 text-[14px] text-ink-muted">
@@ -268,12 +268,12 @@ function eur(cents: number) {
             <div class="mt-3 h-2 overflow-hidden rounded-full bg-chip-bg"><div class="h-2 rounded-full" :class="sessionsLeft <= 2 ? 'bg-warning-accent' : 'bg-brand'" :style="{ width: `${sessionsPct}%` }" /></div>
             <p v-if="bonoSharedBy" class="mt-2 text-[12.5px] text-ink-faint">{{ t(`Shared by ${bonoSharedBy}`, `Compartido por ${bonoSharedBy}`) }}</p>
           </NuxtLink>
-          <NuxtLink v-else-if="creditLedgerCents > 0" to="/billing" class="block rounded-card bg-surface p-4 shadow-card" data-cy="patient-home-credit">
+          <NuxtLink v-else-if="creditLedgerCents > 0" to="/billing" class="block rounded-card border border-line bg-surface p-4 shadow-card" data-cy="patient-home-credit">
             <p class="text-[13.5px] font-semibold text-ink-muted">{{ t('Credit', 'Saldo') }}</p>
             <p class="qf-figure mt-1 text-[30px] text-ink-900">{{ eur(creditLedgerCents) }}</p>
             <p class="text-[13px] text-ink-muted">{{ t('in your favour', 'a tu favor') }}</p>
           </NuxtLink>
-          <NuxtLink v-else to="/visits" class="block rounded-card bg-surface p-4 shadow-card" data-cy="patient-home-no-bono">
+          <NuxtLink v-else to="/visits" class="block rounded-card border border-line bg-surface p-4 shadow-card" data-cy="patient-home-no-bono">
             <p class="text-[13.5px] font-semibold text-ink-muted">{{ t('Your packages', 'Tus bonos') }}</p>
             <p class="mt-1 text-[14px] text-ink-muted">{{ t('You have no active package.', 'No tienes ningún bono activo.') }}</p>
           </NuxtLink>
@@ -288,7 +288,7 @@ function eur(cents: number) {
       <NuxtLink
         v-if="family.canSeeClinical.value"
         to="/documents"
-        class="mt-3 flex min-h-[56px] items-center justify-between rounded-card bg-surface px-4 shadow-card md:hidden"
+        class="mt-3 flex min-h-[56px] items-center justify-between rounded-card border border-line bg-surface px-4 shadow-card md:hidden"
         data-cy="patient-home-documents"
         data-tour="documents"
       >

@@ -11,23 +11,22 @@ const tabs = computed(() => items.value.filter((x) => x.inTabBar !== false))
 </script>
 
 <template>
-  <!-- The floating bar, as on the staff side (components/AppTabBar.vue). -->
-  <div class="shrink-0 bg-surface-page px-3 pt-1.5" style="padding-bottom: max(env(safe-area-inset-bottom), 0.75rem)">
-    <nav class="flex h-[62px] rounded-card bg-surface p-1.5 shadow-float">
-      <NuxtLink
-        v-for="tab in tabs"
-        :key="tab.to"
-        :to="tab.to"
-        :data-tour="tab.tour"
-        class="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-ctlSm text-[11px] font-normal"
-        :class="isActive(tab.to) ? 'bg-brand-tint text-brand-text' : 'text-ink-muted active:bg-surface-subtle'"
-        :aria-current="isActive(tab.to) ? 'page' : undefined"
-      >
-        <svg width="21" height="21" viewBox="0 0 16 16" fill="none" stroke="currentColor" :stroke-width="isActive(tab.to) ? 1.6 : 1.3" stroke-linejoin="round" aria-hidden="true">
-          <path :d="tab.icon" />
-        </svg>
-        <span class="max-w-full truncate px-0.5">{{ tab.label }}</span>
-      </NuxtLink>
-    </nav>
-  </div>
+  <!-- Flat and white, as on the staff side (components/AppTabBar.vue). The
+       current tab is the brand colour, which is the clinic's on this side. -->
+  <nav class="flex shrink-0 border-t border-line-divider bg-surface-page px-1 pt-1.5" style="padding-bottom: max(env(safe-area-inset-bottom), 0.5rem)">
+    <NuxtLink
+      v-for="tab in tabs"
+      :key="tab.to"
+      :to="tab.to"
+      :data-tour="tab.tour"
+      class="flex h-12 min-w-0 flex-1 flex-col items-center justify-center gap-[3px] text-[11px]"
+      :class="isActive(tab.to) ? 'font-medium text-brand-text' : 'font-normal text-ink-muted'"
+      :aria-current="isActive(tab.to) ? 'page' : undefined"
+    >
+      <svg width="22" height="22" viewBox="0 0 16 16" fill="none" stroke="currentColor" :stroke-width="isActive(tab.to) ? 1.6 : 1.3" stroke-linejoin="round" aria-hidden="true">
+        <path :d="tab.icon" />
+      </svg>
+      <span class="max-w-full truncate px-0.5">{{ tab.label }}</span>
+    </NuxtLink>
+  </nav>
 </template>

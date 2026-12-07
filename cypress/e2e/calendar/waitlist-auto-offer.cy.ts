@@ -180,9 +180,10 @@ describe('Waitlist, the setting', () => {
       cy.visit('/waitlist')
       cy.get('[data-cy=waitlist-offer-settings]').should('have.attr', 'data-ready', 'true')
       cy.get('[data-cy=waitlist-no-message]').should('be.visible')
-      cy.get('[data-cy=waitlist-auto-offer]').check()
-      cy.get('[data-cy=waitlist-mode-all]').click()
-      cy.get('[data-cy=waitlist-offer-save]').click()
+      // Saved as it is changed: no Save button, «Saved» once it is written.
+      cy.get('[data-cy=waitlist-auto-offer]').click().should('have.attr', 'aria-checked', 'true')
+      cy.get('[data-cy=waitlist-mode-all]').click().should('have.attr', 'aria-checked', 'true')
+      cy.get('[data-cy=waitlist-offer-status]').should('have.attr', 'data-state', 'saved')
       cy.task<{ waitlist_auto_offer: boolean; waitlist_offer_mode: string }[]>('db:selectRows', { table: 'accounts', columns: 'waitlist_auto_offer, waitlist_offer_mode', match: { id: account.accountId } }).then(([a]) => {
         expect(a!.waitlist_auto_offer).to.equal(true)
         expect(a!.waitlist_offer_mode).to.equal('all_at_once')

@@ -38,21 +38,29 @@ const STATUS_LABEL: Record<WaitlistRow['status'], [string, string]> = {
   expired: ['Offer expired', 'Oferta caducada'],
   cancelled: ['Cancelled', 'Cancelada'],
 }
-const STATUS_TONE: Record<WaitlistRow['status'], 'neutral' | 'brand' | 'success' | 'danger'> = {
-  waiting: 'neutral',
-  offered: 'brand',
-  booked: 'success',
-  expired: 'danger',
-  cancelled: 'danger',
+// Status is a dot and a word: filled ink while something is live (an offer
+// out, a booking made), hollow grey while waiting or over.
+const STATUS_LIVE: Record<WaitlistRow['status'], boolean> = {
+  waiting: false,
+  offered: true,
+  booked: true,
+  expired: false,
+  cancelled: false,
 }
 
 const rows = ref<WaitlistRow[]>([])
 const loading = ref(true)
 const loadError = ref(false)
-const showOnlyActive = ref(true)
+// Waiting = everyone still after a slot, offered or not; Offered = only those
+// with an offer out; All = with the ones booked, expired and cancelled.
+type Show = 'active' | 'offered' | 'all'
+const show = ref<Show>('active')
+const visibleRows = computed(() => (show.value === 'offered' ? rows.value.filter((r) => r.status === 'offered') : rows.value))
+const activeCount = computed(() => rows.value.filter((r) => r.status === 'waiting' || r.status === 'offered').length)
+const offeredCount = computed(() => rows.value.filter((r) => r.status === 'offered').length)
 
-// The "only waiting / offered" toggle can be flipped back before the first
-// list arrives; only the newest request may fill the table.
+// The filter can be changed back before the first list arrives; only the
+// newest request may fill the table.
 let loadToken = 0
 async function load() {
   const token = ++loadToken
@@ -65,7 +73,7 @@ async function load() {
     // read nothing and said "No one on the waitlist" whatever was on it.
     .select('id, status, source, notes, created_at, offer_expires_at, offered_starts_at, appointment_type_id, practitioner_id, preferred_time_from, preferred_time_to, patients(id, first_name, last_name), appointment_types:appointment_type_id(name), team_members:practitioner_id(full_name)')
     .order('created_at', { ascending: true })
-  if (showOnlyActive.value) query = query.in('status', ['waiting', 'offered'])
+  if (show.value !== 'all') query = query.in('status', ['waiting', 'offered'])
   const { data, error } = await query
   if (token !== loadToken) return
   // A failed read is said, and does not pass for an empty list.
@@ -75,7 +83,10 @@ async function load() {
   loading.value = false
 }
 onMounted(load)
-watch(showOnlyActive, load)
+// Offered is a subset of what Waiting loads: no fetch between those two.
+watch(show, (next, prev) => {
+  if (next === 'all' || prev === 'all') load()
+})
 
 // -- Add to waitlist, or change a waiting entry ---------------------------
 const addOpen = ref(false)
@@ -247,108 +258,123 @@ useFocusTrap(addPanel, () => (addOpen.value = false), () => addOpen.value)
 // reader announces the field by its name.
 const fieldId = useId()
 
-// The shared empty state, drawn inside the table's own card: its border and
-// shadow would otherwise put a card inside a card.
-const INSET_EMPTY = '!py-0 [&>div]:max-w-none [&>div]:gap-3 [&>div]:border-0 [&>div]:py-7 [&>div]:shadow-none'
+function formatDay(iso: string) {
+  return new Date(iso).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short' })
+}
+function formatTime(iso: string | null) {
+  return iso ? new Date(iso).toLocaleTimeString(t('en-GB', 'es-ES'), { hour: '2-digit', minute: '2-digit' }) : ''
+}
+const SHOW_OPTIONS = computed(() => [
+  { key: 'active' as const, label: t('Waiting', 'Esperando'), count: activeCount.value },
+  { key: 'offered' as const, label: t('Offer sent', 'Con oferta'), count: offeredCount.value },
+  { key: 'all' as const, label: t('All', 'Todas'), count: null },
+])
 </script>
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Waitlist', 'Lista de espera')" :meta="loading || loadError ? undefined : `${rows.length} ${t('entries', 'registros')}`">
-      <UiBtn variant="primary" @click="openAdd">{{ t('+ Add to waitlist', '+ Añadir a la lista') }}</UiBtn>
-    </PageHeader>
+    <PageHeader :title="t('Waitlist', 'Lista de espera')" />
 
-    <div class="flex-1 overflow-y-auto bg-surface-page px-4 pb-10 pt-[18px] sm:px-6">
-      <WaitlistOfferSettings />
-      <label class="mb-3 flex min-h-9 w-fit items-center gap-2 text-[12.5px] text-ink-600 touch:min-h-11">
-        <input v-model="showOnlyActive" type="checkbox" class="h-4 w-4 accent-brand" />
-        {{ t('Show only waiting / offered', 'Mostrar solo esperando / con oferta') }}
-      </label>
-
-      <div class="overflow-x-auto rounded-card border border-line bg-surface shadow-card">
-        <UiEmptyState
-          v-if="!loading && loadError"
-          :title="t(`Couldn't load the waitlist`, 'No se ha podido cargar la lista de espera')"
-          :description="t('The connection dropped or the server took too long to answer. Nothing has been changed.', 'Se ha cortado la conexión o el servidor ha tardado demasiado en responder. No se ha cambiado nada.')"
-          :class="INSET_EMPTY"
-          data-cy="waitlist-load-error"
+    <div class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-5 sm:px-10 sm:pt-7">
+      <div class="flex min-h-[34px] items-center">
+        <button
+          type="button"
+          data-cy="waitlist-add"
+          :aria-label="t('Add to waitlist', 'Añadir a la lista de espera')"
+          :data-tip="t('Add to waitlist', 'Añadir a la lista de espera')"
+          class="ml-auto inline-flex h-9 w-9 items-center justify-center rounded-ctl text-ink-600 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus touch:h-11 touch:w-11"
+          @click="openAdd"
         >
-          <template #icon>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" /></svg>
-          </template>
-          <template #actions>
-            <UiBtn @click="load()">{{ t('Try again', 'Reintentar') }}</UiBtn>
-          </template>
-        </UiEmptyState>
-        <UiEmptyState
-          v-else-if="!loading && rows.length === 0"
-          :title="t('No one on the waitlist', 'Nadie en la lista de espera')"
-          :class="INSET_EMPTY"
-          data-cy="waitlist-empty"
-        >
-          <template #icon>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-          </template>
-        </UiEmptyState>
-        <table v-else class="w-full min-w-[640px] text-[13px]">
-          <thead class="border-b border-line bg-surface-subtle text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">
-            <tr>
-              <th class="px-3 py-2">{{ t('Patient', 'Paciente') }}</th>
-              <th class="px-3 py-2">{{ t('Wants', 'Quiere') }}</th>
-              <th class="px-3 py-2">{{ t('Status', 'Estado') }}</th>
-              <th class="px-3 py-2">{{ t('Offered slot', 'Cita ofrecida') }}</th>
-              <th class="px-3 py-2">{{ t('Waiting since', 'Esperando desde') }}</th>
-              <th class="px-3 py-2" />
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-line-divider">
-            <template v-if="loading">
-              <tr v-for="i in 4" :key="i">
-                <td class="px-3 py-2.5"><UiSkeleton class="h-3.5 w-28 rounded-ctlSm" /></td>
-                <td class="px-3 py-2.5"><UiSkeleton class="h-3.5 w-24 rounded-ctlSm" /></td>
-                <td class="px-3 py-2.5"><UiSkeleton class="h-5 w-16 rounded-pill" /></td>
-                <td class="px-3 py-2.5"><UiSkeleton class="h-3.5 w-20 rounded-ctlSm" /></td>
-                <td class="px-3 py-2.5"><UiSkeleton class="h-3.5 w-16 rounded-ctlSm" /></td>
-                <td class="px-3 py-2.5" />
-              </tr>
-            </template>
-            <tr v-for="row in loading ? [] : rows" :key="row.id">
-              <td class="px-3 py-2">
-                <!-- A link to the record, as on Recalls and Care plan alerts. -->
-                <NuxtLink v-if="row.patients" :to="`/patients/${row.patients.id}`" class="whitespace-nowrap font-normal text-ink-900 hover:text-brand-text">{{ patientName(row) }}</NuxtLink>
-                <span v-else class="whitespace-nowrap text-ink-900">{{ patientName(row) }}</span>
-                <!-- Its own line: run on after the name, it wrapped mid-phrase
-                     under it in a narrow column. -->
-                <span v-if="row.source === 'patient'" class="block text-[12px] text-ink-muted2" data-cy="waitlist-self-added">{{ t('Joined themselves', 'Se apuntó el paciente') }}</span>
-                <span v-else-if="row.source === 'receptionist'" class="block text-[12px] text-ink-muted2" data-cy="waitlist-receptionist-added">{{ t('Added by the AI receptionist', 'Apuntado por la recepcionista IA') }}</span>
-                <div v-if="row.notes" class="mt-0.5 text-[12px] text-ink-muted2" data-cy="waitlist-notes">{{ row.notes }}</div>
-              </td>
-              <td class="px-3 py-2 text-ink-muted2">
-                {{ row.appointment_types?.name ?? t('Any type', 'Cualquier tipo') }} ·
-                {{ row.team_members?.full_name ?? t('Any practitioner', 'Cualquier profesional') }} ·
-                <span :class="waitlistTimeLabel(row, t) ? 'whitespace-nowrap text-ink-700' : ''" data-cy="waitlist-row-time">{{ waitlistTimeLabel(row, t) ?? t('Any time', 'Cualquier hora') }}</span>
-              </td>
-              <td class="px-3 py-2">
-                <UiPill :tone="STATUS_TONE[row.status]" class="whitespace-nowrap">{{ t(...STATUS_LABEL[row.status]) }}</UiPill>
-              </td>
-              <td class="px-3 py-2 text-ink-muted2">
-                <template v-if="row.status === 'offered'">
-                  {{ formatDate(row.offered_starts_at) }}
-                  <span class="text-ink-faint">· {{ t('expires', 'caduca') }} {{ formatDate(row.offer_expires_at) }}</span>
-                </template>
-                <template v-else>—</template>
-              </td>
-              <td class="px-3 py-2 text-ink-muted2">{{ formatDate(row.created_at) }}</td>
-              <td class="whitespace-nowrap px-3 py-2 text-right">
-                <template v-if="row.status === 'waiting'">
-                  <UiIconBtn icon="pencil" :label="t('Change what they want and when they can come', 'Cambiar qué quiere y cuándo puede venir')" data-cy="waitlist-edit" @click="openEdit(row)" />
-                  <UiIconBtn icon="trash" tone="danger" :label="t('Remove from waitlist', 'Quitar de la lista de espera')" @click="removing = row" />
-                </template>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true" class="h-4 w-4"><path d="M8 3v10M3 8h10" /></svg>
+        </button>
       </div>
+
+      <WaitlistOfferSettings />
+
+      <section class="mt-8 flex flex-col gap-3" :aria-label="t('Waitlist', 'Lista de espera')">
+        <div role="group" :aria-label="t('Show', 'Mostrar')" class="flex flex-wrap gap-0.5">
+          <button
+            v-for="o in SHOW_OPTIONS"
+            :key="o.key"
+            type="button"
+            :aria-pressed="show === o.key"
+            :data-cy="`waitlist-show-${o.key}`"
+            class="inline-flex h-[30px] items-center gap-1.5 rounded-full px-3 text-[13px] touch:h-11"
+            :class="show === o.key ? 'bg-surface-subtle font-medium text-ink-900' : 'text-ink-700 hover:bg-surface-subtle'"
+            @click="show = o.key"
+          >
+            {{ o.label }}
+            <span v-if="o.count !== null && !loading && show !== 'all'" class="text-[12px] font-normal tabular-nums text-ink-muted">{{ o.count }}</span>
+          </button>
+        </div>
+
+        <p v-if="!loading && loadError" role="alert" class="flex flex-wrap items-center gap-2 py-3 text-[13px] text-ink-900" data-cy="waitlist-load-error">
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" class="shrink-0"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.4" /><path d="M8 4.8v3.6M8 10.9v.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+          {{ t(`Couldn't load the waitlist. Nothing has been changed.`, 'No se ha podido cargar la lista de espera. No se ha cambiado nada.') }}
+          <button type="button" class="underline decoration-line-control underline-offset-[3px] hover:decoration-ink-900" @click="load()">{{ t('Try again', 'Reintentar') }}</button>
+        </p>
+        <p v-else-if="!loading && visibleRows.length === 0" class="py-3 text-[13px] text-ink-muted" data-cy="waitlist-empty">{{ t('No one on the waitlist', 'Nadie en la lista de espera') }}</p>
+        <div v-else class="overflow-x-auto">
+          <table class="w-full min-w-[720px] text-[13px]">
+            <thead class="text-left text-[11px] font-medium uppercase tracking-[.08em] text-ink-muted">
+              <tr class="border-b border-line">
+                <th class="px-3 pb-2.5 font-medium">{{ t('Patient', 'Paciente') }}</th>
+                <th class="px-3 pb-2.5 font-medium">{{ t('Wants', 'Quiere') }}</th>
+                <th class="w-[170px] px-3 pb-2.5 font-medium">{{ t('Suits them', 'Le va bien') }}</th>
+                <th class="w-[100px] px-3 pb-2.5 font-medium">{{ t('Since', 'Desde') }}</th>
+                <th class="w-[240px] px-3 pb-2.5 font-medium">{{ t('Status', 'Estado') }}</th>
+                <th class="w-[84px] px-3 pb-2.5"><span class="sr-only">{{ t('Actions', 'Acciones') }}</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              <template v-if="loading">
+                <tr v-for="i in 3" :key="i" class="border-b border-line-row">
+                  <td class="px-3 py-3"><UiSkeleton class="h-3.5 w-32 rounded-ctlSm" /></td>
+                  <td class="px-3 py-3"><UiSkeleton class="h-3.5 w-40 rounded-ctlSm" /></td>
+                  <td class="px-3 py-3"><UiSkeleton class="h-3.5 w-20 rounded-ctlSm" /></td>
+                  <td class="px-3 py-3"><UiSkeleton class="h-3.5 w-12 rounded-ctlSm" /></td>
+                  <td class="px-3 py-3"><UiSkeleton class="h-3.5 w-24 rounded-ctlSm" /></td>
+                  <td class="px-3 py-3" />
+                </tr>
+              </template>
+              <tr v-for="row in loading ? [] : visibleRows" :key="row.id" class="border-b border-line-row align-top">
+                <td class="px-3 py-3">
+                  <NuxtLink v-if="row.patients" :to="`/patients/${row.patients.id}`" class="text-[13.5px] text-ink-900 hover:underline">{{ patientName(row) }}</NuxtLink>
+                  <span v-else class="text-[13.5px] text-ink-900">{{ patientName(row) }}</span>
+                  <!-- Its own line: run on after the name, it wrapped mid-phrase
+                       under it in a narrow column. -->
+                  <span v-if="row.source === 'patient'" class="block text-[12px] text-ink-muted" data-cy="waitlist-self-added">{{ t('Joined themselves', 'Se apuntó el paciente') }}</span>
+                  <span v-else-if="row.source === 'receptionist'" class="block text-[12px] text-ink-muted" data-cy="waitlist-receptionist-added">{{ t('Added by the AI receptionist', 'Apuntado por la recepcionista IA') }}</span>
+                  <div v-if="row.notes" class="mt-0.5 text-[12px] text-ink-muted" data-cy="waitlist-notes">{{ row.notes }}</div>
+                </td>
+                <td class="px-3 py-3 text-ink-700">
+                  {{ row.appointment_types?.name ?? t('Any type', 'Cualquier tipo') }} ·
+                  {{ row.team_members?.full_name ?? t('Any practitioner', 'Cualquier profesional') }}
+                </td>
+                <td class="px-3 py-3">
+                  <span :class="waitlistTimeLabel(row, t) ? 'whitespace-nowrap text-ink-700' : 'text-ink-muted'" data-cy="waitlist-row-time">{{ waitlistTimeLabel(row, t) ?? t('Any time', 'Cualquier hora') }}</span>
+                </td>
+                <td class="whitespace-nowrap px-3 py-3 tabular-nums text-ink-700">{{ formatDay(row.created_at) }}</td>
+                <td class="px-3 py-3">
+                  <span class="inline-flex items-start gap-2" :class="STATUS_LIVE[row.status] ? 'text-ink-900' : 'text-ink-muted'">
+                    <span aria-hidden="true" class="mt-[5px] h-[7px] w-[7px] shrink-0 rounded-full" :class="STATUS_LIVE[row.status] ? 'bg-ink-900' : 'border-[1.5px] border-ink-faint'" />
+                    <span>
+                      {{ t(...STATUS_LABEL[row.status]) }}
+                      <span v-if="row.status === 'offered'" class="block text-[12px] text-ink-muted">{{ formatDate(row.offered_starts_at) }} · {{ t('expires', 'caduca') }} {{ formatTime(row.offer_expires_at) }}</span>
+                    </span>
+                  </span>
+                </td>
+                <td class="whitespace-nowrap px-3 py-2.5 text-right">
+                  <template v-if="row.status === 'waiting'">
+                    <UiIconBtn icon="pencil" :label="t('Change what they want and when they can come', 'Cambiar qué quiere y cuándo puede venir')" data-cy="waitlist-edit" @click="openEdit(row)" />
+                    <UiIconBtn icon="trash" tone="danger" :label="t('Remove from waitlist', 'Quitar de la lista de espera')" @click="removing = row" />
+                  </template>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
 
       <WaitlistEarlierFirstVisits />
     </div>
@@ -365,8 +391,8 @@ const INSET_EMPTY = '!py-0 [&>div]:max-w-none [&>div]:gap-3 [&>div]:border-0 [&>
             <label :for="`${fieldId}-patientQuery`" class="block text-[12.5px] font-normal text-ink-600">{{ t('Patient', 'Paciente') }}</label>
             <!-- The chosen patient is shown as chosen. It used to be only the
                  search box's grey placeholder, which reads as nothing picked. -->
-            <div v-if="selectedPatient" class="mt-1 flex h-9 items-center gap-2 rounded-ctl border border-brand-tintBorder bg-brand-tint pl-3 pr-1 touch:h-11" data-cy="waitlist-add-patient">
-              <span class="min-w-0 flex-1 truncate text-[13px] font-normal text-brand-text">{{ patientOptionName(selectedPatient) }}</span>
+            <div v-if="selectedPatient" class="mt-1 flex h-9 items-center gap-2 rounded-ctl bg-surface-subtle pl-3 pr-1 touch:h-11" data-cy="waitlist-add-patient">
+              <span class="min-w-0 flex-1 truncate text-[13px] font-medium text-ink-900">{{ patientOptionName(selectedPatient) }}</span>
               <UiBtn v-if="!editing" variant="ghost" size="sm" @click="changePatient">{{ t('Change', 'Cambiar') }}</UiBtn>
             </div>
             <template v-else>

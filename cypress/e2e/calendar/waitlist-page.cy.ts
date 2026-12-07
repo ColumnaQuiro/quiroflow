@@ -51,7 +51,7 @@ describe('Waitlist page', () => {
       cy.contains('tr', 'Lidia Ferrer').find('[data-cy="waitlist-row-time"]').should('have.text', '11:00–13:00')
 
       // Adding someone who can only come at one time.
-      cy.contains('button', '+ Add to waitlist').click()
+      cy.get('[data-cy="waitlist-add"]').click()
       cy.get('[role="dialog"] input[type="search"]').type('Vidal')
       cy.contains('button', 'Inés Vidal').click()
       cy.get('[data-cy="waitlist-time-at"]').click()

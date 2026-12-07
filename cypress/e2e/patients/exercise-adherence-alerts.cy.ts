@@ -1,7 +1,10 @@
-// Care Plan Alerts' "Home exercises not being done": patients with the app
-// and an active home exercise who have ticked nothing for 5+ days, counted
-// from the later of their last tick and their newest assignment
-// (exercise_adherence_alerts). Each patient below is one edge of that rule.
+// "Home exercises not being done": patients with the app and an active home
+// exercise who have ticked nothing for 5+ days, counted from the later of
+// their last tick and their newest assignment (exercise_adherence_alerts).
+// Each patient below is one edge of that rule. The web listed them on Care
+// Plan Alerts until that page became Recalls › Care plans late; the view is
+// still what the staff app's plan alerts and the "Tu día" push read, so it is
+// checked here directly.
 
 const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000)
 const dayAgo = (n: number) => daysAgo(n).toISOString().slice(0, 10)
@@ -35,17 +38,14 @@ describe('Exercise adherence alerts', () => {
         })
       })
 
-      cy.login(account.email, account.password)
-      cy.visit('/care-plan-alerts')
-      cy.get('[data-cy="exercise-alert-row"]').should('have.length', 2)
-      cy.get('[data-cy="exercise-alert-row"]').eq(0).should('contain', 'Never Prueba').and('contain', 'Never').and('contain', '8 days')
-      cy.get('[data-cy="exercise-alert-row"]').eq(1).should('contain', 'Lapsed Prueba').and('contain', '7 days')
-      cy.get('[data-cy="exercise-alerts"]').should('not.contain', 'Today Prueba').and('not.contain', 'Noapp').and('not.contain', 'Fresh').and('not.contain', 'Renewed')
-
-      // The row opens the record's Clinical tab, where the exercises are.
-      cy.contains('[data-cy="exercise-alert-row"] a', 'Lapsed Prueba').click()
-      cy.location('search').should('contain', 'tab=clinical')
-      cy.get('[data-cy="staff-exercises"]').should('contain', 'Puente')
+      type Alert = { first_name: string; days_without: number; last_done_on: string | null }
+      cy.task<Alert[]>('db:selectRows', { table: 'exercise_adherence_alerts', columns: 'first_name, days_without, last_done_on', match: { account_id: account.accountId } }).then((rows) => {
+        const byName = Object.fromEntries(rows.map((r) => [r.first_name, r]))
+        expect(Object.keys(byName).sort()).to.deep.equal(['Lapsed', 'Never'])
+        expect(byName.Never!.last_done_on).to.equal(null)
+        expect(byName.Never!.days_without).to.equal(8)
+        expect(byName.Lapsed!.days_without).to.equal(7)
+      })
     })
   })
 })

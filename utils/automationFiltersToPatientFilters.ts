@@ -30,6 +30,7 @@ import { normalizeFilters, type PatientFilters } from '~/utils/patientFilters'
 /** A saved segment's filters key, as the list's filter chips name it. */
 export const PATIENT_FILTER_LABELS: Record<keyof PatientFilters, Pair> = {
   status: ['Status', 'Estado'],
+  activity: ['Active or inactive', 'Activo o inactivo'],
   rules: ['Conditions', 'Condiciones'],
   q: ['Search', 'Búsqueda'],
   tags: ['Tags', 'Etiquetas'],

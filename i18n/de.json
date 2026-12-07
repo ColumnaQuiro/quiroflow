@@ -12661,6 +12661,7 @@
   "Open the clinical record": "Klinische Akte öffnen",
   "Import patients": "Patienten importieren",
   "No patients yet.": "Noch keine Patienten.",
-  "Add one with the + at the top, or bring your list in with Import.": "Legen Sie einen mit dem + oben an oder holen Sie Ihre Liste über Importieren."
+  "Add one with the + at the top, or bring your list in with Import.": "Legen Sie einen mit dem + oben an oder holen Sie Ihre Liste über Importieren.",
+  "Active or inactive": "Aktiv oder inaktiv"
  }
 }

@@ -7,13 +7,17 @@
 // turns brand and a touch bolder. It used to sit in a solid brand tile there,
 // which with the grey row made two marks for one thing. Every icon keeps the
 // same 23px box so the labels line up.
+//
+// Since the 7 Dec 2026 redesign (canvas 3Lmywe9M7WbSHsQfF79rYn, option A)
+// the line is finer and a shade lighter than the label beside it, so the
+// column reads as words first.
 defineProps<{ path: string; active?: boolean }>()
 </script>
 
 <template>
   <span
     class="flex h-[23px] w-[23px] shrink-0 items-center justify-center"
-    :class="active ? 'text-brand' : ''"
+    :class="active ? 'text-brand' : 'text-ink-muted2'"
     data-cy="sidebar-icon"
     :data-active="active ? 'true' : undefined"
     aria-hidden="true"
@@ -24,7 +28,7 @@ defineProps<{ path: string; active?: boolean }>()
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      :stroke-width="active ? 2 : 1.75"
+      :stroke-width="active ? 1.75 : 1.5"
       stroke-linecap="round"
       stroke-linejoin="round"
     ><path :d="path" /></svg>

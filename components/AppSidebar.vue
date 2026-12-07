@@ -11,8 +11,6 @@ const store = useAccountStore()
 const supabase = useSupabaseClient()
 const t = useT()
 
-const referFriendsOpen = ref(false)
-
 const clinicMenuOpen = ref(false)
 const clinicMenuRef = ref<HTMLElement | null>(null)
 function selectClinic(id: string) {
@@ -158,13 +156,15 @@ function isActive(to: string, exact = false) {
 // tint with brand text (option A of the 5 Dec 2026 canvas). Collapsed, the
 // row is the 36px square around the icon, so the same tint marks it there.
 function activeRowClass(active: boolean) {
-  if (!active) return 'text-ink-600 hover:bg-surface-sidebarHover'
-  return 'bg-brand-tint text-brand-text font-semibold'
+  if (!active) return 'text-ink-500 hover:bg-surface-sidebarHover'
+  return 'bg-brand-tint text-brand-text font-medium'
 }
 
 // The same 24-unit line drawings as the nav items (useSidebarNavItems.ts).
+// «Refer your friends» is no longer one of them: it moved to the account menu
+// (AppAccountMenu.vue) with the 7 Dec 2026 redesign -- the column is for the
+// clinic's work.
 const FOOTER_ICONS = {
-  refer: 'M4.5 9h15v3.5h-15zM5.5 12.5V20h13v-7.5M12 9v11M12 9c-1.6-3.6-5.3-3.9-4.9-1.5.3 1.3 2.6 1.5 4.9 1.5zM12 9c1.6-3.6 5.3-3.9 4.9-1.5-.3 1.3-2.6 1.5-4.9 1.5z',
   // Shared with the calendar's own settings button (utils/navIcons.ts).
   settings: SETTINGS_ICON_PATH,
   // The chevron is added in the template: it points the way the click goes.
@@ -173,9 +173,14 @@ const FOOTER_ICONS = {
 
 function groupOpen(group: { id: string; items: SidebarNavItem[] }) {
   // Collapsed to icons there is no heading to reopen a group from, so every
-  // icon shows.
-  if (collapsed.value) return true
+  // icon shows. Nor has the first group (the daily loop) a heading since the
+  // 7 Dec 2026 redesign, so it never folds -- a device that folded it before
+  // would otherwise have no way to bring it back.
+  if (collapsed.value || isFirstGroup(group)) return true
   return !closedGroups.value.has(group.id) || group.items.some((i) => isActive(i.to, i.exact))
+}
+function isFirstGroup(group: { id: string }) {
+  return visibleGroups.value[0]?.id === group.id
 }
 
 /** The badge as words, for a collapsed item's accessible name and tooltip. */
@@ -186,6 +191,13 @@ function badgeText(item: SidebarNavItem): string | null {
   if (item.badge === 'team' && teamUnread.value > 0) return t(`${teamUnread.value} unread`, `${teamUnread.value} sin leer`)
   if (item.badge === 'automations' && automationsActive.value) return t('running', 'activas')
   return null
+}
+/**
+ * Collapsed, only something unread earns the brand dot (the Inbox, team
+ * messages); counts of work to do show in the name and tooltip instead.
+ */
+function hasUnread(item: SidebarNavItem) {
+  return (item.badge === 'inbox' && inboxBadgeCount.value > 0) || (item.badge === 'team' && teamUnread.value > 0)
 }
 function itemName(item: SidebarNavItem) {
   const b = badgeText(item)
@@ -244,15 +256,18 @@ onUnmounted(() => navObserver?.disconnect())
     data-cy="sidebar"
     :data-collapsed="collapsed ? 'true' : 'false'"
     :data-ready="hydrated ? 'true' : undefined"
-    class="hidden shrink-0 flex-col bg-surface-sidebar border-r border-line print:hidden lg:flex"
-    :class="collapsed ? 'w-[60px] touch:w-[68px]' : 'w-[236px]'"
+    class="hidden shrink-0 flex-col bg-surface border-r border-line print:hidden lg:flex"
+    :class="collapsed ? 'w-[60px] touch:w-[68px]' : 'w-[232px]'"
     data-tip-side="right"
   >
-    <div class="flex items-center gap-[9px] px-4 pb-3 pt-4" :class="{ 'justify-center px-0': collapsed }">
-      <div class="flex h-6 w-6 items-center justify-center rounded-ctlSm bg-brand">
+    <!-- «Lujo y simplicidad», option A of the 7 Dec 2026 canvas
+    (3Lmywe9M7WbSHsQfF79rYn): a white column, the logo and the name, and the
+    clinic as a grey line under the name instead of a second tile. -->
+    <div class="flex items-center gap-[9px] pt-[22px]" :class="collapsed ? 'justify-center pb-3' : ['px-5', store.clinics.length > 0 ? 'pb-0.5' : 'pb-5']">
+      <div class="flex h-6 w-6 shrink-0 items-center justify-center rounded-ctlSm bg-brand">
         <img src="/logo/quiroflow-mark-white.svg" alt="" class="h-3.5 w-3.5" />
       </div>
-      <NuxtLink v-if="!collapsed" :to="store.isBlindSpotOnly ? '/blind-spot' : '/dashboard'" class="flex flex-1 items-center gap-1.5 text-[14.5px] font-normal tracking-tightTitle text-ink-900">
+      <NuxtLink v-if="!collapsed" :to="store.isBlindSpotOnly ? '/blind-spot' : '/dashboard'" class="flex flex-1 items-center gap-1.5 text-[15px] font-semibold tracking-tightTitle text-ink-900">
         QuiroFlow
         <span v-if="store.isBlindSpotOnly" class="rounded-pill bg-brand-tint px-1.5 text-[11px] font-normal tracking-normal text-brand-text">Blind Spot</span>
       </NuxtLink>
@@ -260,16 +275,17 @@ onUnmounted(() => navObserver?.disconnect())
 
     <!-- Collapsed, the switcher used to disappear altogether, so changing
     clinic meant expanding the sidebar first. It shrinks to its initials
-    instead and opens the same menu beside it. -->
-    <div v-if="store.clinics.length > 0" class="flex flex-col gap-1.5 pb-2.5" :class="collapsed ? 'items-center px-1.5' : 'px-3'">
-      <div ref="clinicMenuRef" class="relative" :class="{ 'w-full': !collapsed }">
+    instead and opens the same menu beside it. Expanded it is the line under
+    the name, lined up with it (20px padding + 24px logo + 9px gap). -->
+    <div v-if="store.clinics.length > 0" class="flex flex-col" :class="collapsed ? 'items-center px-1.5 pb-2.5' : 'pb-5 pl-[53px] pr-4'">
+      <div ref="clinicMenuRef" class="relative">
         <button
           type="button"
           data-cy="clinic-switcher"
-          class="flex items-center gap-2 rounded-ctlSm text-left text-[13px] text-ink-700"
+          class="flex max-w-full items-center gap-1.5 rounded-ctlSm text-left"
           :class="[
-            collapsed ? 'h-9 w-9 justify-center touch:h-11 touch:w-11' : 'h-[34px] w-full px-2.5 touch:h-11',
-            store.clinics.length > 1 ? 'hover:bg-surface-sidebarHover' : 'cursor-default',
+            collapsed ? 'h-9 w-9 justify-center touch:h-11 touch:w-11' : 'h-6 text-[12.5px] text-ink-muted2 touch:h-9',
+            store.clinics.length > 1 ? (collapsed ? 'hover:bg-surface-sidebarHover' : 'hover:text-ink-700') : 'cursor-default',
           ]"
           :aria-label="collapsed || store.clinics.length > 1 ? t(`Clinic: ${store.currentClinic?.name ?? ''}`, `Clínica: ${store.currentClinic?.name ?? ''}`) : undefined"
           :data-tip="collapsed && !clinicMenuOpen ? store.currentClinic?.name : undefined"
@@ -277,18 +293,18 @@ onUnmounted(() => navObserver?.disconnect())
           :aria-expanded="store.clinics.length > 1 ? clinicMenuOpen : undefined"
           @click="store.clinics.length > 1 && (clinicMenuOpen = !clinicMenuOpen)"
         >
-          <span class="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-[6px] bg-brand-tint text-[11px] font-semibold text-brand">{{ clinicInitials }}</span>
-          <template v-if="!collapsed">
-            <span class="min-w-0 flex-1 truncate">{{ store.currentClinic?.name ?? t('Clinic', 'Clínica') }}</span>
-            <svg v-if="store.clinics.length > 1" width="10" height="10" viewBox="0 0 10 10" class="shrink-0 text-ink-faint" aria-hidden="true"><path d="M2 4l3 3 3-3" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round" /></svg>
+          <span v-if="collapsed" class="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full border border-line text-[11px] font-medium text-ink-600">{{ clinicInitials }}</span>
+          <template v-else>
+            <span class="min-w-0 truncate">{{ store.currentClinic?.name ?? t('Clinic', 'Clínica') }}</span>
+            <svg v-if="store.clinics.length > 1" width="10" height="10" viewBox="0 0 10 10" class="shrink-0" :class="{ 'rotate-180': clinicMenuOpen }" aria-hidden="true"><path d="M2 4l3 3 3-3" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round" /></svg>
           </template>
         </button>
         <div
           v-if="clinicMenuOpen"
           role="menu"
           data-cy="clinic-menu"
-          class="absolute z-20 min-w-[200px] rounded-ctl border border-line bg-surface py-1 shadow-popover"
-          :class="collapsed ? 'left-full top-0 ml-2' : 'left-0 top-full mt-1 w-full'"
+          class="absolute z-20 min-w-[200px] rounded-ctl border border-line bg-surface p-1.5 shadow-popover"
+          :class="collapsed ? 'left-full top-0 ml-2' : 'left-0 top-full mt-1'"
         >
           <button
             v-for="c in store.clinics"
@@ -296,8 +312,8 @@ onUnmounted(() => navObserver?.disconnect())
             type="button"
             role="menuitemradio"
             :aria-checked="c.id === store.currentClinicId"
-            class="flex min-h-8 w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] hover:bg-surface-subtle touch:min-h-11"
-            :class="c.id === store.currentClinicId ? 'text-brand-text font-normal' : 'text-ink-600'"
+            class="flex min-h-[34px] w-full items-center gap-2 rounded-ctlSm px-2.5 py-1.5 text-left text-[13.5px] hover:bg-surface-sidebarHover touch:min-h-11"
+            :class="c.id === store.currentClinicId ? 'text-brand-text' : 'text-ink-500'"
             @click="selectClinic(c.id)"
           >
             <span class="min-w-0 flex-1 truncate">{{ c.name }}</span>
@@ -308,21 +324,20 @@ onUnmounted(() => navObserver?.disconnect())
     </div>
 
     <div class="relative flex min-h-0 flex-1 flex-col">
-      <nav ref="navRef" :aria-label="t('Main', 'Principal')" class="flex flex-1 flex-col gap-3.5 overflow-y-auto px-3 pb-3 pt-0.5" :class="{ 'items-center gap-2 px-1.5': collapsed }" @scroll.passive="measureNav">
-        <div v-for="(group, gi) in visibleGroups" :key="group.id" class="flex flex-col gap-0.5" :class="{ 'items-center': collapsed }" :data-cy="`nav-group-${group.id}`">
+      <nav ref="navRef" :aria-label="t('Main', 'Principal')" class="flex flex-1 flex-col overflow-y-auto pb-3" :class="collapsed ? 'items-center gap-2 px-1.5' : 'gap-[22px] px-3'" @scroll.passive="measureNav">
+        <div v-for="(group, gi) in visibleGroups" :key="group.id" class="flex flex-col gap-px" :class="{ 'items-center': collapsed }" :data-cy="`nav-group-${group.id}`">
+          <!-- The first group, the daily loop, has no heading: it is what the
+          column is for. The others say their name in plain grey, and fold
+          from it. -->
           <button
-            v-if="!collapsed"
+            v-if="!collapsed && gi > 0"
             type="button"
-            class="group/heading flex min-h-7 items-center gap-[7px] rounded-ctlSm px-[9px] py-1 text-left hover:bg-surface-sidebarHover touch:min-h-11"
+            class="group/heading flex min-h-[26px] items-center gap-[7px] rounded-ctlSm px-2.5 text-left hover:bg-surface-sidebarHover touch:min-h-11"
             :aria-expanded="groupOpen(group)"
             :data-cy="`nav-group-toggle-${group.id}`"
             @click="toggleGroup(group.id)"
           >
-            <span class="text-[11px] font-medium uppercase tracking-[.07em]" :class="group.tier ? 'text-brand-text' : 'text-ink-faint'">{{ group.label }}</span>
-            <span
-              v-if="group.tier"
-              class="rounded-pill bg-brand px-1.5 py-px text-[11px] font-semibold uppercase leading-none tracking-[.06em] text-surface"
-            >{{ group.tier }}</span>
+            <span class="text-[12px] font-medium text-ink-faint">{{ group.label }}</span>
             <svg
               width="10"
               height="10"
@@ -332,7 +347,7 @@ onUnmounted(() => navObserver?.disconnect())
               aria-hidden="true"
             ><path d="M2 4l3 3 3-3" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round" /></svg>
           </button>
-          <div v-else-if="gi > 0" class="mb-1 h-px w-6 bg-line" aria-hidden="true" />
+          <div v-else-if="collapsed && gi > 0" class="mb-1 h-px w-6 bg-line" aria-hidden="true" />
           <template v-if="groupOpen(group)">
             <NuxtLink
               v-for="item in group.items"
@@ -340,9 +355,9 @@ onUnmounted(() => navObserver?.disconnect())
               :to="item.to"
               data-cy="nav-item"
               :data-to="item.to"
-              class="relative flex items-center gap-1.5 rounded-ctlSm text-[13.5px]"
+              class="relative flex items-center gap-2 rounded-ctl text-[14px]"
               :class="[
-                collapsed ? 'h-9 w-9 justify-center touch:h-11 touch:w-11' : 'h-8 w-full px-1.5 touch:h-11',
+                collapsed ? 'h-9 w-9 justify-center touch:h-11 touch:w-11' : 'h-[34px] w-full px-2 touch:h-11',
                 activeRowClass(isActive(item.to, item.exact)),
               ]"
               :aria-current="isActive(item.to, item.exact) ? 'page' : undefined"
@@ -352,39 +367,22 @@ onUnmounted(() => navObserver?.disconnect())
               <SidebarIcon :path="item.icon" :active="isActive(item.to, item.exact)" />
               <template v-if="!collapsed">
                 <span class="flex-1">{{ item.label }}</span>
-                <span v-if="item.badge === 'myday' && myDayCount > 0" class="tabular-nums text-[11px] text-ink-muted2" data-cy="nav-badge-myday">{{ myDayCount }}</span>
-                <!-- Neutral, not red: red is money owed everywhere else in the
-                app, and a list of people to call is work, not an alarm. -->
-                <span v-if="item.badge === 'recalls' && recallsCount > 0" class="rounded-pill bg-chip-bg px-1.5 py-px text-[11px] font-normal text-ink-700" data-cy="nav-badge-recalls">{{ recallsCount }}</span>
-                <span v-if="item.badge === 'automations' && automationsActive" class="h-[5px] w-[5px] rounded-full bg-success-accent" data-cy="nav-badge-automations" />
-                <span v-if="item.badge === 'inbox' && inboxBadgeCount > 0" class="rounded-pill bg-brand px-1.5 py-px text-[11px] font-normal text-surface" data-cy="nav-badge-inbox">{{ inboxBadgeCount }}</span>
-                <span v-if="item.badge === 'team' && teamUnread > 0" class="rounded-pill bg-brand px-1.5 py-px text-[11px] font-normal text-surface" data-cy="nav-badge-team">{{ teamUnread }}</span>
+                <!-- Counts are plain grey numbers, no pills: something to do
+                is work, not an alarm. Only unread messages are in the brand
+                colour, the one thing here that is new. -->
+                <span v-if="item.badge === 'myday' && myDayCount > 0" class="tabular-nums text-[12px] text-ink-muted2" data-cy="nav-badge-myday">{{ myDayCount }}</span>
+                <span v-if="item.badge === 'recalls' && recallsCount > 0" class="tabular-nums text-[12px] text-ink-muted2" data-cy="nav-badge-recalls">{{ recallsCount }}</span>
+                <span v-if="item.badge === 'inbox' && inboxBadgeCount > 0" class="tabular-nums text-[12px] font-semibold text-brand-text" data-cy="nav-badge-inbox">{{ inboxBadgeCount }}</span>
+                <span v-if="item.badge === 'team' && teamUnread > 0" class="tabular-nums text-[12px] font-semibold text-brand-text" data-cy="nav-badge-team">{{ teamUnread }}</span>
               </template>
-              <span v-else-if="badgeText(item)" class="absolute right-1 top-1 h-[6px] w-[6px] rounded-full bg-brand" aria-hidden="true" />
+              <span v-else-if="hasUnread(item)" class="absolute right-1 top-1 h-[6px] w-[6px] rounded-full bg-brand" aria-hidden="true" />
             </NuxtLink>
           </template>
-        </div>
-
-        <!-- No Help Centre link here any more (28 Nov): the column is for the
-             clinic's work. -->
-        <div class="flex flex-col gap-0.5" :class="collapsed ? 'items-center' : 'border-t border-line pt-2'">
-          <div v-if="collapsed" class="mb-1 h-px w-6 bg-line" aria-hidden="true" />
-          <button
-            type="button"
-            class="flex items-center gap-1.5 rounded-ctlSm text-[13.5px] text-ink-600 hover:bg-surface-sidebarHover"
-            :class="collapsed ? 'h-9 w-9 justify-center touch:h-11 touch:w-11' : 'h-8 w-full px-1.5 touch:h-11'"
-            :aria-label="collapsed ? t('Refer Your Friends!', '¡Recomienda a tus amigos!') : undefined"
-            :data-tip="collapsed ? t('Refer Your Friends!', '¡Recomienda a tus amigos!') : undefined"
-            @click="referFriendsOpen = true"
-          >
-            <SidebarIcon :path="FOOTER_ICONS.refer" />
-            <span v-if="!collapsed" class="flex-1 text-left">{{ t('Refer Your Friends!', '¡Recomienda a tus amigos!') }}</span>
-          </button>
         </div>
       </nav>
       <!-- For the pointer only: the keyboard reaches every item by tabbing,
       and a screen reader reads the whole list either way. -->
-      <div v-if="moreBelow" class="pointer-events-none absolute inset-x-0 bottom-0 flex h-10 items-end justify-center bg-gradient-to-t from-surface-sidebar to-transparent" data-cy="sidebar-more-below">
+      <div v-if="moreBelow" class="pointer-events-none absolute inset-x-0 bottom-0 flex h-10 items-end justify-center bg-gradient-to-t from-surface to-transparent" data-cy="sidebar-more-below">
         <button type="button" tabindex="-1" aria-hidden="true" class="pointer-events-auto mb-0.5 flex h-6 w-8 items-center justify-center rounded-ctlSm text-ink-muted hover:bg-surface-sidebarHover" @click="scrollNavDown">
           <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5 6 7.5 9 4.5" /></svg>
         </button>
@@ -396,15 +394,16 @@ onUnmounted(() => navObserver?.disconnect())
     URL, so pointing at Settings covered Settings with its own address. The
     collapse control takes the corner instead: a button, which has no URL to
     show. It used to be a 24px circle floating on the border, too small to
-    hit with a finger. -->
-    <div class="flex flex-col gap-0.5 border-t border-line px-3 pb-[max(0.625rem,env(safe-area-inset-bottom))] pt-2.5" :class="{ 'items-center px-1.5': collapsed }">
+    hit with a finger. (So the two keep a row each: the 7 Dec canvas drew
+    them side by side, which puts the link back in that corner.) -->
+    <div class="flex flex-col gap-px px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5" :class="{ 'items-center px-1.5': collapsed }">
       <NuxtLink
         v-if="can('settings_access')"
         :to="store.isBlindSpotOnly ? '/settings/team' : '/settings'"
         data-cy="nav-settings"
-        class="flex items-center gap-1.5 rounded-ctlSm text-[13.5px]"
+        class="flex items-center gap-2 rounded-ctl text-[14px]"
         :class="[
-          collapsed ? 'h-9 w-9 justify-center touch:h-11 touch:w-11' : 'h-8 w-full px-1.5 touch:h-11',
+          collapsed ? 'h-9 w-9 justify-center touch:h-11 touch:w-11' : 'h-[34px] w-full px-2 touch:h-11',
           activeRowClass(isActive('/settings')),
         ]"
         :aria-current="isActive('/settings') ? 'page' : undefined"
@@ -418,8 +417,8 @@ onUnmounted(() => navObserver?.disconnect())
       <button
         type="button"
         data-cy="sidebar-collapse"
-        class="hidden items-center gap-1.5 rounded-ctlSm text-[13px] text-ink-muted2 hover:bg-surface-sidebarHover hover:text-ink-700 lg:flex"
-        :class="collapsed ? 'h-9 w-9 justify-center touch:h-11 touch:w-11' : 'h-8 w-full px-1.5 touch:h-11'"
+        class="hidden items-center gap-2 rounded-ctl text-[13px] text-ink-muted2 hover:bg-surface-sidebarHover hover:text-ink-700 lg:flex"
+        :class="collapsed ? 'h-9 w-9 justify-center touch:h-11 touch:w-11' : 'h-[34px] w-full px-2 touch:h-11'"
         :aria-label="collapsed ? t('Expand sidebar', 'Expandir barra lateral') : undefined"
         :aria-expanded="!collapsed"
         :data-tip="collapsed ? t('Expand sidebar', 'Expandir barra lateral') : undefined"
@@ -429,7 +428,5 @@ onUnmounted(() => navObserver?.disconnect())
         <span v-if="!collapsed" class="flex-1 text-left">{{ t('Collapse', 'Contraer') }}</span>
       </button>
     </div>
-
-    <ReferFriendsModal v-if="referFriendsOpen" @close="referFriendsOpen = false" />
   </aside>
 </template>

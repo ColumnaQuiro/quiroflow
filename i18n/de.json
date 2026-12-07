@@ -1939,7 +1939,8 @@
   "History · {0}": "Verlauf · {0}",
   "{0} did not come": "{0} nicht erschienen",
   "Also in the room · {0}": "Auch im Wartezimmer · {0}",
-  "{0} products low on stock": "{0} Produkte mit niedrigem Bestand"
+  "{0} products low on stock": "{0} Produkte mit niedrigem Bestand",
+  "Labels ({0})": "Labels ({0})"
  },
  "s": {
   "Your role shows no money.": "Ihre Rolle zeigt keine Geldbeträge.",
@@ -12707,6 +12708,21 @@
   "No patients yet.": "Noch keine Patienten.",
   "Add one with the + at the top, or bring your list in with Import.": "Legen Sie einen mit dem + oben an oder holen Sie Ihre Liste über Importieren.",
   "Active or inactive": "Aktiv oder inaktiv",
-  "Today at the clinic": "Heute in der Praxis"
+  "Today at the clinic": "Heute in der Praxis",
+  "Only the team sees it": "Nur das Team sieht sie",
+  "The AI receptionist answers in this conversation": "Die KI-Rezeption antwortet in diesem Gespräch",
+  "Actions: book, booking link, payment link": "Aktionen: buchen, Buchungslink, Zahlungslink",
+  "Filters, archived and snoozed": "Filter, archiviert und zurückgestellt",
+  "Hide the patient column": "Patientenspalte ausblenden",
+  "Show the patient column": "Patientenspalte einblenden",
+  "Active conversations": "Aktive Gespräche",
+  "My archived conversations": "Meine archivierten",
+  "What I snoozed": "Meine zurückgestellten",
+  "Clear filters": "Filter zurücksetzen",
+  "Conversations where they wrote last, or that are unread for you.": "Gespräche, in denen zuletzt der Patient geschrieben hat oder die für Sie ungelesen sind.",
+  "Back to the inbox": "Zurück zum Posteingang",
+  "Browser notifications off": "Browser-Benachrichtigungen aus",
+  "More: assign, mark as unread": "Mehr: zuweisen, als ungelesen markieren",
+  "Choose a template to pick the conversation up again": "Wählen Sie eine Vorlage, um das Gespräch wieder aufzunehmen"
  }
 }

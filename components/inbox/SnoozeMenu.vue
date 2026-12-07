@@ -6,7 +6,9 @@ import { DEFAULT_CLINIC_TIMEZONE, clinicDateOf, wallClockToUtc } from '../../uti
 // back to the top as a follow-up (inbox_snoozes; the rule is in the view).
 // Just for the person who snoozes it, like archiving. The web Inbox and the
 // staff app's both use this menu.
-const props = defineProps<{ snoozedUntil?: string | null; timeZone?: string | null; size?: 'sm' | 'md' | 'lg' }>()
+// `flat`: no border or fill until hovered, named by the app's tooltip (the
+// web Inbox's header); the staff app keeps the bordered button.
+const props = defineProps<{ snoozedUntil?: string | null; timeZone?: string | null; size?: 'sm' | 'md' | 'lg'; flat?: boolean }>()
 const emit = defineEmits<{ snooze: [at: string]; unsnooze: [] }>()
 
 const t = useT()
@@ -54,14 +56,16 @@ const btn = computed(() => (props.size === 'lg' ? 'h-11 w-11' : props.size === '
     <button
       type="button"
       data-cy="thread-snooze"
-      class="flex shrink-0 items-center justify-center rounded-ctl border bg-surface"
-      :class="[btn, snoozed ? 'border-brand text-brand-text' : 'border-line-control text-ink-500 hover:bg-surface-subtle']"
+      class="flex shrink-0 items-center justify-center rounded-ctl"
+      :class="[btn, flat ? (snoozed ? 'bg-chip-bg text-ink-900' : 'text-ink-600 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus') : ['border bg-surface', snoozed ? 'border-brand text-brand-text' : 'border-line-control text-ink-500 hover:bg-surface-subtle']]"
       :aria-label="snoozed ? t(`Snoozed until ${when(snoozedUntil!)}`, `Pospuesta hasta ${when(snoozedUntil!)}`) : t('Snooze (just for you)', 'Posponer (solo para ti)')"
-      :title="snoozed ? t(`Snoozed until ${when(snoozedUntil!)}`, `Pospuesta hasta ${when(snoozedUntil!)}`) : t('Snooze (just for you)', 'Posponer (solo para ti)')"
+      :title="flat ? undefined : snoozed ? t(`Snoozed until ${when(snoozedUntil!)}`, `Pospuesta hasta ${when(snoozedUntil!)}`) : t('Snooze (just for you)', 'Posponer (solo para ti)')"
+      :data-tip="flat && !open ? (snoozed ? t(`Snoozed until ${when(snoozedUntil!)}`, `Pospuesta hasta ${when(snoozedUntil!)}`) : t('Snooze (just for you)', 'Posponer (solo para ti)')) : undefined"
       :aria-expanded="open"
       @click="open = !open"
     >
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2.5M5 3L2 6M19 3l3 3" /></svg>
+      <svg v-if="flat" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8.5" r="5" /><path d="M8 6v2.7l1.7 1M3 3l1.6-1.2M13 3l-1.6-1.2" /></svg>
+      <svg v-else width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2.5M5 3L2 6M19 3l3 3" /></svg>
     </button>
     <div v-if="open" role="menu" :aria-label="t('Snooze until', 'Posponer hasta')" class="absolute right-0 top-[calc(100%+4px)] z-30 w-72 rounded-card border border-line bg-surface p-1.5 shadow-popover" data-cy="thread-snooze-menu">
       <p class="px-2.5 pb-1 pt-1.5 text-[12.5px] font-normal text-ink-muted">{{ t('Hide it until…', 'Ocultar hasta…') }}</p>

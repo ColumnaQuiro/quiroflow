@@ -1939,7 +1939,8 @@
   "History · {0}": "Histórico · {0}",
   "{0} did not come": "{0} faltaram",
   "Also in the room · {0}": "Também na sala · {0}",
-  "{0} products low on stock": "{0} produtos com pouco stock"
+  "{0} products low on stock": "{0} produtos com pouco stock",
+  "Labels ({0})": "Etiquetas ({0})"
  },
  "s": {
   "Your role shows no money.": "A sua função não mostra valores monetários.",
@@ -12707,6 +12708,21 @@
   "No patients yet.": "Ainda não há pacientes.",
   "Add one with the + at the top, or bring your list in with Import.": "Adicione um com o + em cima, ou traga a sua lista com Importar.",
   "Active or inactive": "Ativo ou inativo",
-  "Today at the clinic": "Hoje na clínica"
+  "Today at the clinic": "Hoje na clínica",
+  "Only the team sees it": "Só a equipa a vê",
+  "The AI receptionist answers in this conversation": "A rececionista IA responde nesta conversa",
+  "Actions: book, booking link, payment link": "Ações: marcar, link de marcação, link de pagamento",
+  "Filters, archived and snoozed": "Filtros, arquivadas e adiadas",
+  "Hide the patient column": "Ocultar a coluna do paciente",
+  "Show the patient column": "Mostrar a coluna do paciente",
+  "Active conversations": "Conversas ativas",
+  "My archived conversations": "As minhas arquivadas",
+  "What I snoozed": "As minhas adiadas",
+  "Clear filters": "Limpar filtros",
+  "Conversations where they wrote last, or that are unread for you.": "Conversas em que escreveram por último, ou que tem por ler.",
+  "Back to the inbox": "Voltar à caixa de entrada",
+  "Browser notifications off": "Avisos do navegador desligados",
+  "More: assign, mark as unread": "Mais: atribuir, marcar como não lida",
+  "Choose a template to pick the conversation up again": "Escolha um modelo para retomar a conversa"
  }
 }

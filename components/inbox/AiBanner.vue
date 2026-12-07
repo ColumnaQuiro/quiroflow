@@ -35,7 +35,14 @@ const props = withDefaults(defineProps<{
    * there opened nothing.
    */
   links?: boolean
-}>(), { links: true })
+  /**
+   * One line under the thread's header -- an icon, the sentence, its action
+   * as a link -- for the web Inbox («lujo y simplicidad»: notices are a line,
+   * never a coloured box). The longer explanation is the sentence's tooltip.
+   * The staff app keeps the banners.
+   */
+  line?: boolean
+}>(), { links: true, line: false })
 defineEmits<{ takeOver: []; handBack: []; markHandled: [] }>()
 
 const t = useT()
@@ -46,9 +53,52 @@ const quietText = computed(() => {
   if (props.quiet === 'off') return t('The receptionist is switched off, so nothing is drafted here.', 'La recepcionista está desactivada, así que aquí no se redacta nada.')
   return ''
 })
+const link = 'text-ink-900 underline decoration-line-controlHover underline-offset-[3px] hover:decoration-ink-900'
 </script>
 
 <template>
+  <template v-if="line">
+    <div
+      v-if="(state && state !== 'none') || quiet || kind === 'patient'"
+      class="flex shrink-0 items-center gap-2 border-b border-line-row px-4 py-2 text-[12.5px] text-ink-500 sm:px-6"
+      :data-test="state && state !== 'none' ? 'ai-banner' : quiet ? 'ai-quiet' : 'ai-banner'"
+      :data-state="state && state !== 'none' ? state : quiet ? undefined : 'none'"
+      :data-why="(!state || state === 'none') && quiet ? quiet : undefined"
+    >
+      <!-- The ink (!) where a person has something to do; the
+      receptionist's spark where it is only saying who answers. -->
+      <svg v-if="state === 'needs_human' || state === 'blocked' || ((!state || state === 'none') && quiet)" width="15" height="15" viewBox="0 0 16 16" class="shrink-0 text-ink-900" aria-hidden="true"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.4" /><path d="M8 4.8v3.6M8 10.9v.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+      <svg v-else width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" class="shrink-0 text-ink-faint" aria-hidden="true"><path d="M8 2l1.4 3.6L13 7l-3.6 1.4L8 12l-1.4-3.6L3 7l3.6-1.4z" /></svg>
+      <span v-if="state === 'handling'" class="min-w-0 flex-1 truncate" :title="kind === 'lead' ? t('It will qualify the enquiry and offer appointment times, and hand over if it hits one of your escalation rules.', 'Cualificará la consulta y ofrecerá horarios, y cederá el control si se cumple una de tus reglas de escalado.') : t('It answered last. If you reply, it stays quiet in this conversation for an hour, and hands over if it hits one of your escalation rules.', 'Respondió la última. Si contestas tú, se calla en esta conversación durante una hora, y cede el control si se cumple una de tus reglas de escalado.')">
+        {{ t('The AI receptionist answers in this conversation', 'La recepcionista IA contesta en esta conversación') }}
+      </span>
+      <span v-else-if="state === 'paused'" class="min-w-0 flex-1 truncate">
+        <template v-if="takenOverBy">{{ t(`AI paused: ${takenOverBy} took over. It won't reply until someone hands it back.`, `IA en pausa: ${takenOverBy} ha tomado el control. No responderá hasta que alguien se la devuelva.`) }}</template>
+        <template v-else>{{ t("AI paused: a person took over. It won't reply until someone hands it back.", 'IA en pausa: una persona ha tomado el control. No responderá hasta que alguien se la devuelva.') }}</template>
+      </span>
+      <span v-else-if="state === 'needs_human'" class="min-w-0 flex-1 text-ink-900">
+        {{ t('The receptionist handed this to a person', 'La recepcionista ha pasado esta conversación a una persona') }}<span class="text-ink-500"> · <span data-test="ai-banner-reason"><template v-if="reason">{{ reason }}</template><template v-else>{{ t('It stopped answering here and is waiting for one of you.', 'Ha dejado de responder aquí y espera a alguien del equipo.') }}</template></span></span>
+      </span>
+      <span v-else-if="state === 'blocked'" class="min-w-0 flex-1 text-ink-900">{{ t('Nothing can be sent until the channel is reconnected.', 'No se puede enviar nada hasta reconectar el canal.') }}</span>
+      <span v-else-if="quiet" class="min-w-0 flex-1">{{ quietText }}</span>
+      <span v-else class="min-w-0 flex-1 truncate">{{ t('The receptionist answers here when they write.', 'La recepcionista responde aquí cuando escriban.') }}</span>
+
+      <span class="flex shrink-0 items-center gap-3">
+        <button v-if="state === 'handling' || ((!state || state === 'none') && !quiet && kind === 'patient') || (state === 'needs_human' && kind === 'patient')" type="button" :class="link" data-test="take-over" @click="$emit('takeOver')">
+          {{ t('Take over', 'Tomar el control') }}
+        </button>
+        <button v-if="state === 'paused' || (state === 'needs_human' && kind === 'lead')" type="button" :class="link" data-test="hand-back" @click="$emit('handBack')">
+          {{ t('Hand back to AI', 'Devolver a la IA') }}
+        </button>
+        <button v-if="state === 'needs_human'" type="button" :class="link" data-test="mark-handled" @click="$emit('markHandled')">
+          {{ t("I've handled it", 'Ya lo he atendido') }}
+        </button>
+        <NuxtLink v-if="state === 'blocked' && links" to="/settings/whatsapp" :class="link">{{ t('Reconnect number', 'Reconectar número') }}</NuxtLink>
+        <NuxtLink v-else-if="(!state || state === 'none') && quiet && links" to="/growth/receptionist" :class="link">{{ t('Receptionist settings', 'Ajustes de la recepcionista') }}</NuxtLink>
+      </span>
+    </div>
+  </template>
+  <template v-else>
   <div
     v-if="state === 'handling'"
     class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-brand-tintBorder bg-brand-tint px-4 py-2.5"
@@ -166,4 +216,5 @@ const quietText = computed(() => {
       {{ t('Take over', 'Tomar el control') }}
     </button>
   </div>
+  </template>
 </template>

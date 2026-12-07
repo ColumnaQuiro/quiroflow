@@ -53,13 +53,13 @@ describe('Growth in the shared Inbox', () => {
     cy.get('[data-test="filter-ai-handling"]').should('not.exist')
 
     // The filters the base plan has always had are still there: Needs reply
-    // in the row, on by default, and the rest behind "More filters", with no
+    // over the list, on by default, and the rest under the funnel, with no
     // receptionist section. Nothing loads on this page to wait for, so the
-    // click can land before hydration and be lost; clickUntil retries it
-    // until the menu opens.
+    // click can land before hydration and be lost; openInboxFilters retries
+    // it until the menu opens.
     cy.get('[data-cy=inbox-filter-needs-reply]').should('have.attr', 'aria-pressed', 'true')
-    cy.clickUntil('[data-cy=inbox-more-filters]', '[data-cy=inbox-more-filters-menu]')
-    cy.get('[data-cy=inbox-more-filters-menu]').within(() => {
+    cy.openInboxFilters()
+    cy.get('[data-cy=inbox-filters-menu]').within(() => {
       cy.contains('button', 'Awaiting patient').should('be.visible')
       cy.contains('AI receptionist').should('not.exist')
     })
@@ -128,48 +128,49 @@ describe('Growth in the shared Inbox', () => {
       cy.contains('[data-test="lead-row"]', 'Rita Plantilla').click()
       cy.get('[data-test="lead-template-message"]').should('contain', 'Template «quiroads_welcome_message_2»')
       cy.get('[data-test="lead-thread"]').should('contain', 'Voice note')
-      // Assigned from the thread's own header, not a second bar above it.
-      cy.get('[data-test="lead-thread"] [data-cy=lead-assign]').should('be.visible')
+      // Assigned from the thread's own header (its ··· menu), not a second bar above it.
+      cy.get('[data-test="lead-thread"] [data-cy=lead-more]').should('be.visible')
     })
   })
 
-  // Measured at the width where the list is narrowest (320px, xl), with the
-  // count production has: "Unassigned 414" overflowed an equal third.
-  it('fits every segment\'s text inside its pill in the narrowest list', () => {
+  // Measured at the width where the list is narrowest (xl), with the
+  // count production has: "Unassigned 414" once overflowed an equal third.
+  it('fits each pill\'s text inside it in the narrowest list', () => {
     cy.viewport(1280, 800)
     cy.visit('/inbox?growth=1')
-    cy.get('[data-cy=inbox-tabs] [role=tab]').each(($tab) => {
+    cy.get('[data-cy=inbox-pills] button').each(($pill) => {
       // Stand in for a four-digit count, the worst case.
-      const count = $tab[0].querySelector('span')
+      const count = $pill[0].querySelector('span')
       if (count) count.textContent = '1414'
     })
-    cy.get('[data-cy=inbox-tabs] [role=tab]').each(($tab) => {
-      const el = $tab[0]
+    cy.get('[data-cy=inbox-pills] button').each(($pill) => {
+      const el = $pill[0]
       expect(el.scrollWidth, `${el.textContent} fits its pill`).to.be.at.most(el.clientWidth)
       const pad = parseFloat(getComputedStyle(el).paddingLeft)
       expect(pad, 'side padding').to.be.at.least(8)
     })
-    cy.get('[data-cy=inbox-tabs]').should(($row) => {
-      expect($row[0].scrollWidth, 'segments fit the list').to.be.at.most($row[0].clientWidth)
+    cy.get('[data-cy=inbox-pills]').should(($row) => {
+      expect($row[0].scrollWidth, 'pills fit the list').to.be.at.most($row[0].clientWidth)
     })
   })
 
-  it('fits the filters in the list without sideways scrolling', () => {
+  it('fits the pills in the list without sideways scrolling', () => {
     cy.viewport(1440, 900)
     cy.visit('/inbox?growth=1')
-    cy.get('[data-cy=inbox-filters]').should(($row) => {
+    // One row: the two pills; everything else is under the funnel.
+    cy.get('[data-cy=inbox-pills]').should(($row) => {
       const el = $row[0]
       expect(el.scrollWidth, 'no horizontal overflow').to.be.at.most(el.clientWidth + 1)
-      // Two rows at most: 32px chips and a 6px gap.
-      expect(el.getBoundingClientRect().height).to.be.at.most(2 * 32 + 6 + 1)
+      expect(el.getBoundingClientRect().height).to.be.at.most(28 + 1)
     })
     cy.get('[data-cy=inbox-new]').invoke('outerHeight').should('eq', 36)
-    cy.get('[data-cy=inbox-filter-unread]').invoke('outerHeight').should('eq', 32)
-    cy.get('[data-cy=inbox-label-filter]').invoke('outerHeight').should('eq', 32)
+    cy.get('[data-cy=inbox-filters]').invoke('outerHeight').should('eq', 36)
+    cy.get('[data-cy=inbox-filter-needs-reply]').invoke('outerHeight').should('eq', 28)
     // On a touch screen every one of them is a 44px target.
     cy.useTouchScreen()
     cy.get('[data-cy=inbox-new]').invoke('outerHeight').should('eq', 44)
-    cy.get('[data-cy=inbox-filter-unread]').invoke('outerHeight').should('eq', 44)
+    cy.get('[data-cy=inbox-filters]').invoke('outerHeight').should('eq', 44)
+    cy.get('[data-cy=inbox-filter-needs-reply]').invoke('outerHeight').should('eq', 44)
   })
 
   it('locks the composer while the AI is answering, and opens it on take over', () => {
@@ -406,20 +407,22 @@ describe('Growth in the shared Inbox', () => {
       cy.contains('[data-test="lead-row"]', 'Draft Is Ready').find('[data-test="draft-ready-badge"]').should('be.visible')
       cy.contains('[data-test="lead-row"]', 'Nothing Waiting').find('[data-test="draft-ready-badge"]').should('not.exist')
 
+      cy.openInboxFilters()
       cy.get('[data-test="filter-draft-ready"]').should('contain', '1').click()
       cy.contains('[data-test="lead-row"]', 'Draft Is Ready').should('be.visible')
       cy.contains('[data-test="lead-row"]', 'Nothing Waiting').should('not.exist')
     })
   })
 
-  it('hides the draft chip when nothing is waiting', () => {
-    // A chip reading "· 0" every day teaches people to stop looking at it,
+  it('shows no draft count when nothing is waiting', () => {
+    // A count reading "0" every day teaches people to stop looking at it,
     // and this is the one that means somebody has work waiting.
     cy.visit('/inbox?growth=1')
     seedConversation(account, 'No Drafts Here', 'handling')
     cy.reload()
     cy.contains('[data-test="lead-row"]', 'No Drafts Here').should('be.visible')
-    cy.get('[data-test="filter-draft-ready"]').should('not.exist')
+    cy.openInboxFilters()
+    cy.get('[data-test="filter-draft-ready"]').invoke('text').should('not.match', /\d/)
   })
 
   it('says why a reply failed instead of showing an empty toast', () => {
@@ -559,6 +562,7 @@ describe('Growth in the shared Inbox', () => {
     cy.contains('[data-test="lead-row"]', 'Back To Unread').click()
     cy.contains('[data-test="lead-row"] span', 'Back To Unread').should('have.class', 'font-normal')
 
+    cy.get('[data-cy=lead-more]').click()
     cy.get('[data-cy="lead-mark-unread"]').click()
     cy.get('[data-test="lead-thread"]').should('not.exist')
     cy.contains('[data-test="lead-row"] span', 'Back To Unread').should('have.class', 'font-semibold')
@@ -596,10 +600,10 @@ describe('Growth in the shared Inbox', () => {
 
     // Wait for the list: a click before the page has started is lost.
     cy.contains('[data-test="lead-row"]', 'Taken Over').should('be.visible')
-    cy.get('[data-cy=inbox-more-filters]').click()
+    cy.openInboxFilters()
     cy.get('[data-test="filter-ai-handling"]').click()
-    // The chip says a filter behind it is on.
-    cy.get('[data-cy=inbox-more-filters]').should('contain', 'More filters 1')
+    // The funnel says a filter under it is on.
+    cy.get('[data-cy=inbox-filters-count]').should('have.text', '1')
     cy.contains('[data-test="lead-row"]', 'Handled By Ai').should('be.visible')
     cy.contains('[data-test="lead-row"]', 'Taken Over').should('not.exist')
   })
@@ -682,16 +686,19 @@ describe('Growth in the shared Inbox', () => {
       seedPatientConversation('Real', 'Patient', 'Necesito cambiar mi cita')
       cy.reload()
 
+      cy.openInboxFilters()
       cy.get('[data-test="filter-patients-only"]').click()
       cy.contains('Real Patient').should('be.visible')
       cy.get('[data-test="lead-row"]').should('not.exist')
 
+      cy.openInboxFilters()
       cy.get('[data-test="filter-leads-only"]').click()
       cy.contains('[data-test="lead-row"]', 'Nuria Lead').should('be.visible')
       cy.contains('Real Patient').should('not.exist')
 
-      // Clicking the active chip clears it, the way every other chip here
+      // Picking the ticked one clears it, the way every other filter here
       // behaves -- otherwise there is no way back to both without a reload.
+      cy.openInboxFilters()
       cy.get('[data-test="filter-leads-only"]').click()
       cy.contains('[data-test="lead-row"]', 'Nuria Lead').should('be.visible')
       cy.contains('Real Patient').should('be.visible')
@@ -703,6 +710,7 @@ describe('Growth in the shared Inbox', () => {
       cy.reload()
 
       cy.contains('[data-test="lead-row"]', 'Nuria Lead').click()
+      cy.openInboxFilters()
       cy.get('[data-test="filter-patients-only"]').click()
 
       // The row goes; the open conversation must not. Resolving the
@@ -714,6 +722,7 @@ describe('Growth in the shared Inbox', () => {
 
     it('offers no such chips to an account without the tier', () => {
       cy.visit('/inbox?growth=0')
+      cy.openInboxFilters()
 
       cy.get('[data-test="filter-patients-only"]').should('not.exist')
       cy.get('[data-test="filter-leads-only"]').should('not.exist')
@@ -845,8 +854,10 @@ describe('Handovers and the receptionist in the Inbox', () => {
       cy.task('db:createReceptionistNote', { accountId: account.accountId, conversationKey: patient.id, body: 'He pasado esta conversación a una persona. Motivo: Quiere cancelar una cita.' })
       cy.visit('/inbox?growth=1')
       cy.contains('[data-cy=inbox-row]', 'Paciente Traspasada').find('[data-cy=inbox-row-needs-human]').should('be.visible')
-      // And the chip that means somebody has work waiting.
-      cy.get('[data-test="filter-needs-human-chip"]').should('contain', '1')
+      // And the filter that means somebody has work waiting counts it.
+      cy.openInboxFilters()
+      cy.get('[data-test="filter-needs-human"]').should('contain', '1')
+      cy.get('body').type('{esc}')
 
       cy.contains('[data-cy=inbox-row]', 'Paciente Traspasada').click()
       cy.get('[data-test="ai-banner"][data-state="needs_human"]').should('be.visible')
@@ -858,7 +869,8 @@ describe('Handovers and the receptionist in the Inbox', () => {
       cy.get('[data-test="ai-banner"] [data-test="mark-handled"]').click()
       cy.get('[data-test="ai-banner"][data-state="needs_human"]').should('not.exist')
       cy.task('db:patientHandedOverAt', { patientId: patient.id }).should('be.null')
-      cy.get('[data-test="filter-needs-human-chip"]').should('not.exist')
+      cy.openInboxFilters()
+      cy.get('[data-test="filter-needs-human"]').invoke('text').should('not.match', /\d/)
     })
   })
 
@@ -905,6 +917,7 @@ describe('Handovers and the receptionist in the Inbox', () => {
       cy.task('db:createStoredReplyDraft', { accountId: account.accountId, patientId: patient.id, body: 'Sí, el jueves a las 17:00 tenemos hueco.' })
       cy.visit('/inbox?growth=1')
       cy.contains('[data-cy=inbox-row]', 'Paciente Con Borrador').find('[data-test="draft-ready-badge"]').should('be.visible')
+      cy.openInboxFilters()
       cy.get('[data-test="filter-draft-ready"]').should('contain', '1').click()
       cy.contains('[data-cy=inbox-row]', 'Paciente Con Borrador').should('be.visible').click()
 

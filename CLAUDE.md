@@ -84,7 +84,10 @@ standstill, and a build whose server step takes a minute took fourteen.
 
 `scripts/with-node.sh` now sends `nuxt build`, `nuxt generate` and
 `nuxi typecheck` through `scripts/heavy-queue.sh`, which runs one at a time
-across every checkout on the machine and prints who it is waiting for. So a
+across every checkout on the machine and prints who it is waiting for.
+`npm run preflight` queues its `vue-tsc` there too (since 7 Dec 2026; before
+that five parallel preflights took the load to 530 for over an hour), so a
+preflight's typecheck can take as long as the queue ahead of it. So a
 `[queue] waiting for the heavy check in …` line is the system working, not a
 hang: do not kill it and do not start a second copy. `QUIROFLOW_NO_QUEUE=1`
 skips the queue for one command; CI never queues.

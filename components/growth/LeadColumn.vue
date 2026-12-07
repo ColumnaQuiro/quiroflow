@@ -35,26 +35,24 @@ function onDragOver(e: DragEvent) {
     @dragover="onDragOver"
     @drop.prevent="emit('drop')"
   >
-    <header class="flex items-baseline justify-between gap-2 px-0.5">
-      <div class="flex items-center gap-1.5">
-        <h2 class="text-[12px] font-semibold tracking-tightTitle text-ink-900">{{ column.title }}</h2>
-        <UiPill data-test="lead-count" class="tabular-nums">{{ column.count }}</UiPill>
-      </div>
-      <span class="tabular-nums text-[11px] text-ink-faint">{{ column.value }}</span>
+    <header class="flex items-baseline gap-1.5 border-b border-line px-0.5 pb-1.5">
+      <h2 class="text-[13px] font-semibold text-ink-900">{{ column.title }}</h2>
+      <span data-test="lead-count" class="tabular-nums text-[12px] text-ink-muted">{{ column.count }}</span>
+      <span class="ml-auto tabular-nums text-[11.5px] text-ink-faint">{{ column.value }}</span>
     </header>
 
     <div class="flex min-h-[80px] flex-col gap-2">
       <div
         v-if="column.emptyTitle && !column.cards.length"
-        class="flex flex-col gap-1 rounded-card border border-dashed border-line-control px-2.5 py-4 text-center"
+        class="flex flex-col gap-1 px-0.5 py-2"
       >
-        <span class="text-[11px] font-normal text-ink-muted">{{ column.emptyTitle }}</span>
-        <span class="text-[11px] text-ink-faint">{{ column.emptyDetail }}</span>
+        <span class="text-[12px] text-ink-muted">{{ column.emptyTitle }}</span>
+        <span class="text-[12px] text-ink-faint">{{ column.emptyDetail }}</span>
       </div>
 
       <!-- The slot a dropped card will land in. Only while something is
       actually over this column, so the board isn't full of dashed boxes. -->
-      <div v-if="dropTarget" class="h-[76px] rounded-card border border-dashed border-brand bg-brand-tint" />
+      <div v-if="dropTarget" class="h-[56px] rounded-ctl border border-dashed border-line-controlHover bg-surface-subtle" />
 
       <GrowthLeadCard
         v-for="lead in column.cards"
@@ -71,7 +69,7 @@ function onDragOver(e: DragEvent) {
       <button
         v-if="column.hidden"
         type="button"
-        class="px-0.5 py-1 text-left text-[11px] font-normal text-brand-text hover:underline"
+        class="px-0.5 py-1 text-left text-[12px] font-normal text-ink-700 underline decoration-line-control underline-offset-[3px] hover:text-ink-900"
         data-test="lead-column-more"
         @click="emit('more')"
       >{{ t(`Show ${column.hidden} more`, `Ver ${column.hidden} más`) }}</button>

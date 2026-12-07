@@ -57,11 +57,6 @@ const MODES: { key: Mode; label: string; detail: string; test: string }[] = [
   },
 ]
 
-const CHANNEL_TONE: Record<string, 'success' | 'warning' | 'neutral'> = {
-  connected: 'success',
-  not_set_up: 'warning',
-  not_built: 'neutral',
-}
 // Where a channel is set up. Instagram is connected from the WhatsApp page
 // too (the same Meta app); the two that are not built have nowhere to go.
 const CHANNEL_LINK: Record<string, string> = { whatsapp: '/settings/whatsapp', instagram: '/settings/instagram', messenger: '/settings/instagram', 'web-chat': '/settings/webchat' }
@@ -80,18 +75,17 @@ const noLiveChannel = computed(() => props.config.enabled && !props.channels.som
 
 <template>
   <GrowthSettingCard :title="t('Answering', 'Respuestas')">
-    <div role="radiogroup" :aria-label="t('How it answers', 'Cómo responde')" class="flex flex-col gap-1.5" data-test="answering-mode">
+    <div role="radiogroup" :aria-label="t('How it answers', 'Cómo responde')" class="flex flex-col" data-test="answering-mode">
       <label
         v-for="m in MODES"
         :key="m.key"
-        class="flex cursor-pointer items-start gap-2.5 rounded-ctl border px-3 py-2.5"
-        :class="mode === m.key ? 'border-brand-tintBorder bg-brand-tint' : 'border-line-control bg-surface hover:bg-surface-subtle'"
+        class="flex cursor-pointer items-start gap-2.5 border-b border-line-row py-3 last:border-b-0"
         :data-test="m.test"
       >
-        <input type="radio" name="answering-mode" :value="m.key" :checked="mode === m.key" :disabled="saving" class="mt-0.5 accent-brand" @change="choose(m.key)">
+        <input type="radio" name="answering-mode" :value="m.key" :checked="mode === m.key" :disabled="saving" class="mt-0.5 accent-ink-900" @change="choose(m.key)">
         <span class="flex min-w-0 flex-col gap-0.5">
-          <span class="text-[12.5px] font-normal" :class="mode === m.key ? 'text-brand-text' : 'text-ink-900'">{{ m.label }}</span>
-          <span class="text-[11.5px] leading-[1.5] text-ink-muted">{{ m.detail }}</span>
+          <span class="text-[13.5px] text-ink-900" :class="mode === m.key ? 'font-medium' : 'font-normal'">{{ m.label }}</span>
+          <span class="text-[12.5px] leading-[1.45] text-ink-muted">{{ m.detail }}</span>
         </span>
       </label>
     </div>
@@ -131,24 +125,30 @@ const noLiveChannel = computed(() => props.config.enabled && !props.channels.som
       </p>
     </div>
 
-    <div class="flex flex-col gap-1.5 border-t border-line-divider pt-3">
-      <span class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('Channels', 'Canales') }}</span>
-      <div v-for="channel in channels" :key="channel.key" :data-test="`channel-${channel.key}`" class="flex items-center justify-between gap-3">
-        <span class="text-[11.5px] text-ink-700">{{ channel.key === 'web-chat' ? t('Web chat', 'Chat web') : channel.name }}</span>
+    <div class="flex flex-col pt-3">
+      <span class="mb-1 text-[13px] font-semibold text-ink-900">{{ t('Channels', 'Canales') }}</span>
+      <div v-for="channel in channels" :key="channel.key" :data-test="`channel-${channel.key}`" class="flex min-h-[42px] items-center justify-between gap-3 border-b border-line-row py-2 last:border-b-0">
+        <span class="text-[13px] text-ink-900">{{ channel.key === 'web-chat' ? t('Web chat', 'Chat web') : channel.name }}</span>
         <span class="flex shrink-0 items-center gap-2">
           <NuxtLink
             v-if="channel.status === 'not_set_up' && CHANNEL_LINK[channel.key]"
             :to="CHANNEL_LINK[channel.key]!"
-            class="text-[11px] font-normal text-brand-text hover:underline"
+            class="text-[13px] font-normal text-ink-900 underline decoration-line-control underline-offset-[3px]"
             :data-test="`channel-${channel.key}-setup`"
-          >{{ t('Set up', 'Configurar') }} →</NuxtLink>
-          <UiPill :tone="CHANNEL_TONE[channel.status]" :dot="channel.status === 'connected'">{{ statusLabel(channel) }}</UiPill>
+          >{{ t('Set up', 'Configurar') }}</NuxtLink>
+          <!-- Dot and word: filled ink when it is live, hollow grey otherwise. -->
+          <span class="flex items-center gap-2 text-[13px]" :class="channel.status === 'connected' ? 'text-ink-900' : 'text-ink-muted'">
+            <span aria-hidden="true" class="h-[7px] w-[7px] shrink-0 rounded-full border-[1.5px]" :class="channel.status === 'connected' ? 'border-ink-900 bg-ink-900' : 'border-ink-faint bg-transparent'" />
+            {{ statusLabel(channel) }}
+          </span>
         </span>
       </div>
       <!-- "On" with nothing connected is on paper only: said here, beside
       the channels, rather than left for the owner to infer. -->
-      <p v-if="noLiveChannel" class="mt-1 rounded-ctl border border-warning-border bg-warning-bg px-2.5 py-1.5 text-[11.5px] leading-[1.5] text-warning-text" data-test="no-channel-warning">
-        {{ t('No channel is connected, so no message reaches it yet. Connect one of the channels above and it starts with the next message.', 'No hay ningún canal conectado, así que todavía no le llega ningún mensaje. Conecta uno de los canales de arriba y empezará con el siguiente mensaje.') }}
+      <p v-if="noLiveChannel" class="mt-1 flex gap-2 text-[13px] leading-[1.45] text-ink-900" data-test="no-channel-warning">
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" class="mt-px shrink-0"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.4" /><path d="M8 4.8v3.6M8 10.9v.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+        <span>{{ t('No channel is connected, so no message reaches it yet. Connect one of the channels above and it starts with the next message.', 'No hay ningún canal conectado, así que todavía no le llega ningún mensaje. Conecta uno de los canales de arriba y empezará con el siguiente mensaje.') }}
+      </span>
       </p>
     </div>
   </GrowthSettingCard>

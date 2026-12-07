@@ -97,40 +97,27 @@ const includedLabel = computed(() => (includedBy.value ? t(INCLUDED[includedBy.v
 </script>
 
 <template>
-  <PageHeader
-    :title="t('AI receptionist', 'Recepcionista IA')"
-    :meta="t('Answers enquiries, qualifies them, and offers appointment times', 'Responde consultas, las cualifica y ofrece horarios de cita')"
-  >
-    <NuxtLink v-if="includedLabel" to="/subscription" class="flex h-8 touch:h-11 items-center rounded-ctl border border-line-control bg-surface px-2.5 text-[12px] font-normal text-ink-muted hover:border-line-controlHover" data-test="receptionist-included-by">
-      {{ includedLabel }}
-    </NuxtLink>
-    <span
-      v-if="config"
-      class="flex h-8 touch:h-11 items-center gap-1.5 rounded-ctl border px-2.5 text-[12px] font-normal"
-      :class="config.enabled ? 'border-success-border bg-success-bg text-success-text' : 'border-chip-border bg-chip-bg text-ink-muted'"
-      data-test="receptionist-status"
-    >
-      <span class="h-1.5 w-1.5 rounded-full" :class="config.enabled ? 'bg-success-accent' : 'bg-toggle-off'" />
-      {{ config.enabled ? `${t('On', 'Activa')} · ${liveChannelCount} ${liveChannelCount === 1 ? t('channel', 'canal') : t('channels', 'canales')}` : t('Off', 'Desactivada') }}
-    </span>
-  </PageHeader>
+  <PageHeader :title="t('AI receptionist', 'Recepcionista IA')" />
 
-  <div class="flex-1 overflow-y-auto">
-    <div class="p-4 sm:p-6">
+  <div class="flex-1 overflow-y-auto bg-surface">
+    <div class="px-4 pb-10 pt-4 sm:px-6 lg:px-10 lg:pt-7">
       <GrowthPageNotice v-if="!allowed" kind="no-access" />
 
       <GrowthReceptionistLocked v-else-if="(resolved && !hasReceptionist) || notIncluded" />
 
       <GrowthPageNotice v-else-if="error" kind="error" :title="error" data-test="receptionist-error" @retry="reload" />
 
-      <div v-else-if="loading || !config" class="grid animate-pulse gap-4 lg:grid-cols-[minmax(0,1fr)_340px]" aria-hidden="true">
-        <div class="h-[520px] rounded-card border border-line bg-surface shadow-card" />
-        <div class="h-[420px] rounded-card border border-line bg-surface shadow-card" />
+      <div v-else-if="loading || !config" class="grid animate-pulse gap-16 lg:grid-cols-[minmax(0,1fr)_320px]" aria-hidden="true">
+        <div class="h-[520px] rounded-ctl bg-surface-subtle" />
+        <div class="h-[420px] rounded-ctl bg-surface-subtle" />
       </div>
 
-      <div v-else class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
-        <div class="flex min-w-0 flex-col gap-4">
-          <div role="tablist" class="flex gap-1 overflow-x-auto border-b border-line" data-test="receptionist-tabs">
+      <div v-else class="flex flex-col gap-[18px]">
+        <!-- The tabs, and at the end of their row the status as a dot and a
+        word (canvas MxDXfys64T6RGM8rmFAVMe): filled ink when it answers,
+        hollow grey when it is off. What pays for it links to the plan. -->
+        <div class="flex flex-wrap items-center gap-x-[22px] border-b border-line">
+          <div role="tablist" class="flex gap-[22px] overflow-x-auto" data-test="receptionist-tabs">
             <button
               v-for="tb in tabs"
               :key="tb.key"
@@ -138,9 +125,9 @@ const includedLabel = computed(() => (includedBy.value ? t(INCLUDED[includedBy.v
               role="tab"
               :aria-selected="tab === tb.key"
               :data-test="`receptionist-tab-${tb.key}`"
-              class="-mb-px flex h-10 shrink-0 items-center border-b-2 px-3 text-[12.5px] font-normal"
+              class="-mb-px flex h-9 shrink-0 items-center border-b-2 px-0.5 text-[13.5px] touch:h-11"
               :class="[
-                tab === tb.key ? 'border-brand text-ink-900' : 'border-transparent text-ink-muted hover:text-ink-700',
+                tab === tb.key ? 'border-ink-900 font-medium text-ink-900' : 'border-transparent font-normal text-ink-muted hover:text-ink-900',
                 tb.narrowOnly ? 'lg:hidden' : '',
               ]"
               @click="show(tb.key)"
@@ -148,18 +135,32 @@ const includedLabel = computed(() => (includedBy.value ? t(INCLUDED[includedBy.v
               {{ tb.label }}
               <span
                 v-if="tb.key === 'knowledge' && suggestions.pending.length"
-                class="ml-1.5 rounded-pill border border-brand-tintBorder bg-brand-tint px-1.5 text-[10.5px] font-semibold leading-[16px] text-brand-text"
+                class="ml-1.5 tabular-nums text-[12px] font-normal text-ink-muted"
                 data-test="receptionist-suggestions-count"
               >{{ suggestions.pending.length }}</span>
             </button>
           </div>
+          <p class="ml-auto flex items-center gap-2 py-2 text-[13px]">
+            <span class="flex items-center gap-2" :class="config.enabled ? 'text-ink-900' : 'text-ink-muted'" data-test="receptionist-status">
+              <span aria-hidden="true" class="h-[7px] w-[7px] shrink-0 rounded-full border-[1.5px]" :class="config.enabled ? 'border-ink-900 bg-ink-900' : 'border-ink-faint bg-transparent'" />
+              {{ config.enabled ? `${t('On', 'Activa')} · ${liveChannelCount} ${liveChannelCount === 1 ? t('channel', 'canal') : t('channels', 'canales')}` : t('Off', 'Desactivada') }}
+            </span>
+            <template v-if="includedLabel">
+              <span class="text-ink-faint" aria-hidden="true">·</span>
+              <NuxtLink to="/subscription" class="text-ink-muted hover:text-ink-900 hover:underline" data-test="receptionist-included-by">{{ includedLabel }}</NuxtLink>
+            </template>
+          </p>
+        </div>
+
+        <div class="grid gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+        <div class="flex min-w-0 max-w-[720px] flex-col gap-[30px]">
 
           <!-- Overview: what it is doing now, what is left to set up, what
           it has done, and what the month costs. -->
           <template v-if="tab === 'overview'">
-            <p class="flex flex-wrap items-baseline gap-x-2 text-[13px] text-ink-700" data-test="receptionist-mode-sentence">
-              <span class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('Right now', 'Ahora mismo') }}</span>
-              <span class="font-normal text-ink-900">{{ modeSentence }}</span>
+            <p class="flex flex-wrap items-baseline gap-x-2 text-[13px] text-ink-muted" data-test="receptionist-mode-sentence">
+              {{ t('Right now', 'Ahora mismo') }}:
+              <span class="text-ink-900">{{ modeSentence }}</span>
             </p>
             <GrowthReceptionistSuggestionsNotice v-if="suggestions.pending.length" :count="suggestions.pending.length" :persona-name="config.personaName" @review="show('knowledge')" />
             <GrowthReceptionistChecklist :config="config" :offered-types="offeredTypes" :live-channel-count="liveChannelCount" :tried="tried" @go="show" />
@@ -206,6 +207,7 @@ const includedLabel = computed(() => (includedBy.value ? t(INCLUDED[includedBy.v
         </div>
 
         <GrowthReceptionistTestChat class="hidden lg:flex" :available="testModelAvailable" :persona-name="config.personaName" @tried="tried = true" />
+        </div>
       </div>
     </div>
   </div>

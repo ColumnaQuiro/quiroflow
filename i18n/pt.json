@@ -1939,7 +1939,8 @@
   "History · {0}": "Histórico · {0}",
   "{0} did not come": "{0} faltaram",
   "Also in the room · {0}": "Também na sala · {0}",
-  "{0} products low on stock": "{0} produtos com pouco stock"
+  "{0} products low on stock": "{0} produtos com pouco stock",
+  "Week of {0}: {1} leads · {2} booked": "Semana de {0}: {1} leads · {2} marcaram"
  },
  "s": {
   "Your role shows no money.": "A sua função não mostra valores monetários.",
@@ -12707,6 +12708,25 @@
   "No patients yet.": "Ainda não há pacientes.",
   "Add one with the + at the top, or bring your list in with Import.": "Adicione um com o + em cima, ou traga a sua lista com Importar.",
   "Active or inactive": "Ativo ou inativo",
-  "Today at the clinic": "Hoje na clínica"
+  "Today at the clinic": "Hoje na clínica",
+  "More filters: patient type, uses the app, without exercises": "Mais filtros: tipo de paciente, usa a app, sem exercícios",
+  "Without exercises": "Sem exercícios",
+  "From lead to patient": "Do lead ao paciente",
+  "Worth a look": "A ver",
+  "See them": "Ver",
+  "Go": "Ir",
+  "things it could not answer this week and your team could": "coisas que não soube responder esta semana e a sua equipa sim",
+  "New leads a week · last 90 days": "Leads novos por semana · últimos 90 dias",
+  "New leads, week by week, over the last 90 days": "Leads novos, semana a semana, nos últimos 90 dias",
+  "Patients and leads": "Pacientes e leads",
+  "They start on their own every time something happens: an appointment, a birthday, a lead": "Arrancam sozinhas sempre que acontece algo: uma consulta, um aniversário, um lead",
+  "A message sent once to a group: a newsletter, a holiday notice": "Uma mensagem enviada uma só vez a um grupo: uma newsletter, um aviso de férias",
+  "New campaign": "Nova campanha",
+  "Who it is for": "Para quem",
+  "No automations yet.": "Ainda não há automatizações.",
+  "No campaigns yet: one message to a list or segment, at a time you choose.": "Ainda não há campanhas: uma mensagem a uma lista ou segmento, quando escolher.",
+  "By": "Por",
+  "By patient type": "Por tipo de paciente",
+  "Last 90 days": "Últimos 90 dias"
  }
 }

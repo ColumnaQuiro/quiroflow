@@ -52,29 +52,24 @@ watch(() => turns.value.length + (thinking.value ? 1 : 0), () => {
   <!-- Sticky because it is the control the owner checks their edits against:
   change a booking rule on the left, try it here without scrolling back. -->
   <aside
-    class="flex flex-col overflow-hidden rounded-card border border-line bg-surface shadow-card"
+    class="flex flex-col overflow-hidden bg-surface"
     :class="fill ? 'min-h-[60vh]' : 'max-h-[calc(100vh-140px)] lg:sticky lg:top-4'"
     data-test="test-chat"
   >
-    <header class="flex shrink-0 items-start justify-between gap-3 border-b border-line-divider p-4">
-      <div class="flex items-center gap-2.5">
-        <span class="flex h-[22px] w-[22px] items-center justify-center rounded-[7px] bg-brand text-[11px] font-semibold text-brand-on">AI</span>
-        <div class="flex flex-col">
-          <span class="text-[12.5px] font-normal tracking-tightTitle text-ink-900">{{ t('Try', 'Prueba a') }} {{ personaName }}</span>
-          <span class="text-[11px] text-ink-muted">{{ t('Nothing is sent and nothing is booked', 'No se envía ni se reserva nada') }}</span>
-        </div>
-      </div>
-      <UiPill tone="warning" class="shrink-0">{{ t('Test mode', 'Modo de prueba') }}</UiPill>
+    <!-- On white, between two hairlines (canvas MxDXfys64T6RGM8rmFAVMe). -->
+    <header class="flex shrink-0 flex-col gap-1 border-b border-line pb-3">
+      <h2 class="text-[13px] font-semibold text-ink-900">{{ t('Try', 'Prueba a') }} {{ personaName }}</h2>
+      <p class="text-[12.5px] leading-[1.5] text-ink-muted">{{ t('Nothing is sent and nothing is booked', 'No se envía ni se reserva nada') }}</p>
     </header>
 
-    <div v-if="usable" class="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-line-divider px-3 py-2" data-test="test-chat-scenarios">
+    <div v-if="usable" class="flex shrink-0 flex-wrap items-center gap-1.5 py-2" data-test="test-chat-scenarios">
       <span class="mr-1 text-[11px] text-ink-faint">{{ t('You are…', 'Eres…') }}</span>
       <button
         v-for="s in SCENARIOS"
         :key="s.key"
         type="button"
         class="rounded-pill border px-2 py-0.5 text-[11px] touch:py-2"
-        :class="scenario === s.key ? 'border-brand-tintBorder bg-brand-tint font-normal text-brand-text' : 'border-chip-border bg-chip-bg text-ink-muted hover:text-ink-700'"
+        :class="scenario === s.key ? 'border-transparent bg-chip-bg2 font-medium text-ink-900' : 'border-transparent text-ink-muted hover:text-ink-900'"
         :aria-pressed="scenario === s.key"
         :disabled="thinking"
         :data-test="`test-chat-scenario-${s.key}`"
@@ -90,11 +85,11 @@ watch(() => turns.value.length + (thinking.value ? 1 : 0), () => {
       >{{ t('Start over', 'Empezar de nuevo') }}</button>
     </div>
 
-    <div ref="scroller" class="flex-1 space-y-2 overflow-y-auto p-4">
+    <div ref="scroller" class="flex-1 space-y-2 overflow-y-auto border-b border-line py-4">
       <!-- Said plainly rather than shown as a broken chat. Without a key the
       model cannot run at all, and that is a configuration fact the owner can
       act on. -->
-      <p v-if="!usable" class="rounded-ctl border border-line bg-surface-subtle px-3 py-2.5 text-[11.5px] leading-[1.5] text-ink-muted" data-test="test-chat-unavailable">
+      <p v-if="!usable" class="text-[12.5px] leading-[1.5] text-ink-muted" data-test="test-chat-unavailable">
         {{ t(
           'Test mode is not available right now: the AI service it uses is not set up on QuiroFlow’s side. Everything else on this page still saves.',
           'El modo de prueba no está disponible ahora mismo: el servicio de IA que usa no está configurado en QuiroFlow. Todo lo demás de esta página se guarda igualmente.',
@@ -115,10 +110,10 @@ watch(() => turns.value.length + (thinking.value ? 1 : 0), () => {
           >{{ outcomeText(turn) }}</p>
           <p
             v-else
-            class="max-w-[88%] whitespace-pre-wrap rounded-card px-3 py-2 text-[12px] leading-[1.45] text-ink-700"
+            class="max-w-[88%] whitespace-pre-wrap rounded-[14px] px-3 py-2 text-[13px] leading-[1.45]"
             :class="turn.role === 'assistant'
-              ? 'rounded-bl-[4px] border border-brand-tintBorder bg-brand-tint'
-              : 'rounded-br-[4px] border border-line bg-surface-subtle'"
+              ? 'rounded-bl-[4px] bg-surface-subtle text-ink-900'
+              : 'rounded-br-[4px] bg-ink-900 text-surface'"
           >{{ turn.content }}</p>
 
           <!-- What it did to write that: the lookups, and whether it would
@@ -136,13 +131,13 @@ watch(() => turns.value.length + (thinking.value ? 1 : 0), () => {
           </ul>
         </div>
 
-        <p v-if="thinking" class="max-w-[88%] rounded-card rounded-bl-[4px] border border-brand-tintBorder bg-brand-tint px-3 py-2 text-[12px] text-ink-muted">
+        <p v-if="thinking" class="max-w-[88%] rounded-[14px] rounded-bl-[4px] bg-surface-subtle px-3 py-2 text-[13px] text-ink-muted">
           {{ personaName }} {{ t('is typing…', 'está escribiendo…') }}
         </p>
       </template>
     </div>
 
-    <div v-if="usable" class="flex shrink-0 items-center gap-2 border-t border-line-divider p-3">
+    <div v-if="usable" class="flex shrink-0 items-center gap-2 pt-3">
       <input
         v-model="draft"
         type="text"

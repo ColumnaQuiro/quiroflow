@@ -85,8 +85,8 @@ function pct(n: number, total: number) {
           v-for="n in REPORT_WEEK_CHOICES"
           :key="n"
           type="button"
-          class="h-7 touch:h-11 rounded-ctl border px-2.5 text-[11.5px] font-normal"
-          :class="weeks === n ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-muted hover:border-line-controlHover'"
+          class="h-[30px] rounded-pill px-3 text-[13px] touch:h-11"
+          :class="weeks === n ? 'bg-chip-bg2 font-medium text-ink-900' : 'font-normal text-ink-600 hover:text-ink-900'"
           :aria-pressed="weeks === n"
           :data-test="`report-weeks-${n}`"
           @click="weeks = n"
@@ -97,8 +97,8 @@ function pct(n: number, total: number) {
     <GrowthPageNotice v-if="error" kind="error" :title="t('The report could not be read.', 'No se ha podido leer el informe.')" @retry="refresh" />
 
     <div v-else-if="(status === 'idle' || status === 'pending') && !report" class="grid animate-pulse gap-4" aria-hidden="true">
-      <div class="h-56 rounded-card border border-line bg-surface shadow-card" />
-      <div class="h-40 rounded-card border border-line bg-surface shadow-card" />
+      <div class="h-56 rounded-ctl bg-surface-subtle" />
+      <div class="h-40 rounded-ctl bg-surface-subtle" />
     </div>
 
     <template v-else-if="report && totals && share">

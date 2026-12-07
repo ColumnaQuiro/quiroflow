@@ -1,0 +1,10 @@
+// The name a page gives itself in its PageHeader, for the top bar.
+//
+// Since 7 Dec 2026 (canvas MxDXfys64T6RGM8rmFAVMe, «lujo y simplicidad») a
+// screen says its name once: in the top bar. The top bar knows the section
+// from the route (screenName); PageHeader knows the page ("Salas" inside
+// Ajustes, "Ingresos y pagos" inside Informes). PageHeader publishes its
+// title here and the top bar shows "Ajustes / Salas" when the two differ.
+export function usePageHeading() {
+  return useState<string | null>('page-heading', () => null)
+}

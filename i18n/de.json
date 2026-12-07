@@ -1946,7 +1946,9 @@
   "{0} vs {1}": "{0} gegenüber {1}",
   "{0}: 1 visit": "{0}: 1 Termin",
   "{0}: {1} visits": "{0}: {1} Termine",
-  "Labels ({0})": "Labels ({0})"
+  "Labels ({0})": "Labels ({0})",
+  "{0} sections of this report go at the end of the page.": "Die {0} Abschnitte dieses Berichts kommen ans Ende der Seite.",
+  "{0}–{1} of {2}": "{0}–{1} von {2}"
  },
  "s": {
   "Your role shows no money.": "Ihre Rolle zeigt keine Geldbeträge.",
@@ -12801,6 +12803,24 @@
   "Back to the inbox": "Zurück zum Posteingang",
   "Browser notifications off": "Browser-Benachrichtigungen aus",
   "More: assign, mark as unread": "Mehr: zuweisen, als ungelesen markieren",
-  "Choose a template to pick the conversation up again": "Wählen Sie eine Vorlage, um das Gespräch wieder aufzunehmen"
+  "Choose a template to pick the conversation up again": "Wählen Sie eine Vorlage, um das Gespräch wieder aufzunehmen",
+  "the page was not found.": "die Seite wurde nicht gefunden.",
+  "Added to the page.": "Zur Seite hinzugefügt.",
+  "That page already has these sections.": "Diese Seite hat diese Abschnitte bereits.",
+  "Not added: ": "Nicht hinzugefügt: ",
+  "Add to a report page": "Zu einer Berichtsseite hinzufügen",
+  "There is no report page you can change yet. Make one from Reports.": "Es gibt noch keine Berichtsseite, die Sie ändern können. Legen Sie eine unter Berichte an.",
+  "Previous page": "Vorherige Seite",
+  "Next page": "Nächste Seite",
+  "The receipts could not be exported: ": "Die Belege konnten nicht exportiert werden: ",
+  "More filters: void receipts": "Weitere Filter: stornierte Belege",
+  "Only void receipts": "Nur stornierte Belege",
+  "Export receipts": "Belege exportieren",
+  "type, status": "Art, Status",
+  "Schedule & patients": "Termine und Patienten",
+  "Messages & growth": "Nachrichten und Wachstum",
+  "Your pages": "Ihre Seiten",
+  "The numbers you look at together, on one page. Start with": "Die Zahlen, die Sie zusammen ansehen, auf einer Seite. Beginnen Sie mit",
+  "comparison, clinic, campaign, stage, owner": "Vergleich, Praxis, Kampagne, Phase, Zuständige"
  }
 }

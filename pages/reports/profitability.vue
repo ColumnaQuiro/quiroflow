@@ -115,11 +115,11 @@ const inputClass = 'h-8 w-28 rounded-ctl border border-line-control bg-surface p
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Profitability by practitioner', 'Rentabilidad por profesional')" :meta="t('What each practitioner brings in, beside what they cost', 'Lo que aporta cada profesional, frente a lo que cuesta')">
+    <PageHeader :title="t('Profitability by practitioner', 'Rentabilidad por profesional')">
       <ReportsBackLink />
     </PageHeader>
 
-    <div class="flex-1 overflow-y-auto bg-surface-page px-4 pb-10 pt-[18px] sm:px-6" data-cy="profitability" :data-ready="loading ? undefined : 'true'">
+    <div data-figures-region class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8" data-cy="profitability" :data-ready="loading ? undefined : 'true'">
       <StaffPlanGate v-if="!store.hasStaffSection" class="mt-8" />
       <template v-else>
       <div class="flex flex-wrap items-center gap-3">
@@ -129,7 +129,7 @@ const inputClass = 'h-8 w-28 rounded-ctl border border-line-control bg-surface p
       <p v-if="error" role="alert" class="mt-3 text-[13px] text-danger-text">{{ error }}</p>
       <p v-if="saveError" role="alert" class="mt-3 text-[13px] text-danger-text" data-cy="profitability-save-error">{{ saveError }}</p>
 
-      <div class="mt-4 overflow-x-auto rounded-card border border-line bg-surface shadow-card">
+      <div class="mt-4 overflow-x-auto border-t border-line-divider">
         <div v-if="loading" class="space-y-2 p-4"><UiSkeleton v-for="i in 4" :key="i" class="h-10 w-full rounded-ctl" /></div>
         <table v-else-if="result" class="w-full min-w-[880px]">
           <thead class="border-b border-line bg-surface-subtle">

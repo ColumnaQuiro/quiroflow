@@ -88,7 +88,7 @@ const byDay = computed(() => {
 const dayChartData = computed(() => ({
   labels: byDay.value.labels,
   datasets: [
-    { label: t('Kept', 'Mantenidas'), data: byDay.value.scheduled, backgroundColor: chartColor('brand') },
+    { label: t('Kept', 'Mantenidas'), data: byDay.value.scheduled, backgroundColor: chartColor('ink-900') },
     { label: t('Cancelled / No-show', 'Canceladas / No presentado'), data: byDay.value.cancelledNoShow, backgroundColor: chartColor('chart-cancelled') },
   ],
 }))
@@ -119,7 +119,7 @@ const byWeekday = computed(() => {
 })
 const weekdayChartData = computed(() => ({
   labels: WEEKDAY_LABELS.value,
-  datasets: [{ label: t('Appointments', 'Citas'), data: byWeekday.value, backgroundColor: chartColor('brand') }],
+  datasets: [{ label: t('Appointments', 'Citas'), data: byWeekday.value, backgroundColor: chartColor('ink-900') }],
 }))
 const weekdayChartOptions = {
   responsive: true,
@@ -135,14 +135,14 @@ const pdfRoot = ref<HTMLElement | null>(null)
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Upcoming Visits', 'Próximas visitas')" :meta="t('Appointment distribution across the month', 'Distribución de citas a lo largo del mes')">
+    <PageHeader :title="t('Upcoming Visits', 'Próximas visitas')">
       <div class="flex items-center gap-3">
         <ReportsBackLink />
         <ReportsPdfButton :target="pdfRoot" :title="t('Upcoming Visits', 'Próximas visitas')" :extra="[monthLabel]" />
       </div>
     </PageHeader>
 
-    <div ref="pdfRoot" class="flex-1 overflow-y-auto bg-surface-page px-4 pb-10 pt-[18px] sm:px-6">
+    <div ref="pdfRoot" data-figures-region class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8">
       <p class="text-[13px] text-ink-muted2">
         {{ t('Use it to gauge ad spend, spot maintenance-retention gaps, and predict how the month will close.', 'Úsalo para calibrar el gasto en publicidad, detectar huecos de retención de mantenimiento y predecir cómo cerrará el mes.') }}
       </p>
@@ -156,7 +156,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
         <UiBtn v-if="monthOffset !== 0" variant="ghost" size="sm" class="touch:h-11" @click="monthOffset = 0">{{ t('Today', 'Hoy') }}</UiBtn>
       </div>
 
-      <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div class="mt-4 grid grid-cols-1 gap-y-5 border-b border-line-divider pb-6 sm:grid-cols-3">
         <ReportsStat :label="t('Total this month', 'Total este mes')" :loading="loading">
           <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900">{{ totalCount }}</p>
         </ReportsStat>

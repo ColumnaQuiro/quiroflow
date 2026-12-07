@@ -1946,7 +1946,9 @@
   "{0} vs {1}": "{0} face a {1}",
   "{0}: 1 visit": "{0}: 1 consulta",
   "{0}: {1} visits": "{0}: {1} consultas",
-  "Labels ({0})": "Etiquetas ({0})"
+  "Labels ({0})": "Etiquetas ({0})",
+  "{0} sections of this report go at the end of the page.": "As {0} secções deste relatório vão para o fim da página.",
+  "{0}–{1} of {2}": "{0}–{1} de {2}"
  },
  "s": {
   "Your role shows no money.": "A sua função não mostra valores monetários.",
@@ -12801,6 +12803,24 @@
   "Back to the inbox": "Voltar à caixa de entrada",
   "Browser notifications off": "Avisos do navegador desligados",
   "More: assign, mark as unread": "Mais: atribuir, marcar como não lida",
-  "Choose a template to pick the conversation up again": "Escolha um modelo para retomar a conversa"
+  "Choose a template to pick the conversation up again": "Escolha um modelo para retomar a conversa",
+  "the page was not found.": "a página não foi encontrada.",
+  "Added to the page.": "Adicionado à página.",
+  "That page already has these sections.": "Essa página já tem estas secções.",
+  "Not added: ": "Não foi adicionado: ",
+  "Add to a report page": "Adicionar a uma página de relatórios",
+  "There is no report page you can change yet. Make one from Reports.": "Ainda não há nenhuma página de relatórios que possa alterar. Crie uma em Relatórios.",
+  "Previous page": "Página anterior",
+  "Next page": "Página seguinte",
+  "The receipts could not be exported: ": "Não foi possível exportar os recibos: ",
+  "More filters: void receipts": "Mais filtros: recibos anulados",
+  "Only void receipts": "Só recibos anulados",
+  "Export receipts": "Exportar recibos",
+  "type, status": "tipo, estado",
+  "Schedule & patients": "Agenda e pacientes",
+  "Messages & growth": "Mensagens e crescimento",
+  "Your pages": "As suas páginas",
+  "The numbers you look at together, on one page. Start with": "Os números que consulta em conjunto, numa só página. Comece com",
+  "comparison, clinic, campaign, stage, owner": "comparação, clínica, campanha, etapa, responsável"
  }
 }

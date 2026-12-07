@@ -150,14 +150,14 @@ const KINDS = ['full', 'simplified', 'rectificativa'] as const
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Issued facturas', 'Facturas emitidas')" :meta="t('Every factura issued in the period, with its IVA', 'Todas las facturas emitidas en el periodo, con su IVA')">
+    <PageHeader :title="t('Issued facturas', 'Facturas emitidas')">
       <div class="flex items-center gap-3">
         <ReportsBackLink />
         <ReportsPdfButton :target="pdfRoot" :title="t('Issued facturas', 'Facturas emitidas')" :range="range" :practitioner-id="null" :clinic-id="null" />
       </div>
     </PageHeader>
 
-    <div ref="pdfRoot" class="flex-1 overflow-y-auto bg-surface-page px-4 pb-10 pt-[18px] sm:px-6" data-cy="facturas-report" :data-ready="loading ? undefined : 'true'">
+    <div ref="pdfRoot" data-figures-region class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8" data-cy="facturas-report" :data-ready="loading ? undefined : 'true'">
       <div class="flex flex-wrap items-center gap-2">
         <ReportsDateRangeSelect v-model="range" />
         <UiBtn variant="secondary" size="sm" :disabled="loading || !filtered.length" data-pdf-skip data-cy="facturas-csv" @click="downloadCsv">{{ t('Download CSV', 'Descargar CSV') }}</UiBtn>
@@ -168,7 +168,7 @@ const KINDS = ['full', 'simplified', 'rectificativa'] as const
         <button type="button" class="ml-2 font-normal underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
       </p>
 
-      <div class="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div class="mt-4 grid grid-cols-2 gap-y-5 border-b border-line-divider pb-6 lg:grid-cols-4">
         <ReportsStat :label="t('Facturas', 'Facturas')" :loading="loading">
           <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="facturas-count">{{ summary.total.count }}</p>
           <p v-if="kindCount('rectificativa')" class="text-[12px] text-ink-faint2">{{ t(`${kindCount('rectificativa')} corrective`, `${kindCount('rectificativa')} rectificativas`) }}</p>

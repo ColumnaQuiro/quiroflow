@@ -106,7 +106,7 @@ describe('Calendar: the day at a glance', () => {
       // Money: a euro icon on the block, the amount in its label.
       block('Laura Gómez').find('[data-cy=appt-block-owes]').should('have.attr', 'data-flag', 'owes')
       block('Laura Gómez').find('[data-cy=appt-block-owes]').should('have.attr', 'aria-label').and('contain', 'Owes').and('contain', '45,00')
-      // The clinical note is the hover card's and the panel's, no longer a mark on the block.
+      // The patient's sticky clinical note is the hover card's and the panel's, not a mark on the block (only the visit's own note is).
       block('Laura Gómez').find('[data-cy=appt-block-note]').should('not.exist')
       // How many times a visit was moved is the history's, not a mark on the block.
       block('Sergio Navarro').find('[data-cy=appt-block-moved]').should('not.exist')

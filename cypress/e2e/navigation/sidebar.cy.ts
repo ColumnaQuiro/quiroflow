@@ -104,16 +104,21 @@ describe('Sidebar', () => {
       cy.get('[data-cy=nav-group-toggle-money]').should('have.attr', 'aria-expanded', 'false')
       item('/billing').should('not.exist')
 
-      // The page you are on keeps its group open, folded or not.
-      cy.get('[data-cy=nav-group-toggle-today]').click()
+      // The daily loop has no heading (7 Dec 2026 redesign), so nothing to
+      // fold it from: it is always there.
+      cy.get('[data-cy=nav-group-toggle-today]').should('not.exist')
       item('/dashboard').should('exist')
-      cy.get('[data-cy=nav-group-toggle-today]').should('have.attr', 'aria-expanded', 'true')
 
       cy.reload()
       sidebar().should('have.attr', 'data-ready', 'true')
       item('/billing').should('not.exist')
-      cy.get('[data-cy=nav-group-toggle-money]').click()
+
+      // The page you are on keeps its group open, folded or not.
+      cy.visit('/reports')
+      sidebar().should('have.attr', 'data-ready', 'true')
+      item('/reports').should('have.attr', 'aria-current', 'page')
       item('/billing').should('exist')
+      cy.get('[data-cy=nav-group-toggle-money]').should('have.attr', 'aria-expanded', 'true')
     })
   })
 

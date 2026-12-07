@@ -7,6 +7,7 @@ const t = useT()
 
 const menuOpen = ref(false)
 const menuRef = ref<HTMLElement | null>(null)
+const referFriendsOpen = ref(false)
 
 // What used to be elsewhere and lives here since 5 Dec 2026 (canvas
 // WpY2444XemkX7Rz3JaokXj), to keep the sidebar to the clinic's work and the
@@ -125,6 +126,11 @@ async function signOut() {
       <NuxtLink to="/jornada" class="block px-3 py-2 text-left text-[13px] text-ink-500 hover:bg-surface-subtle" data-cy="account-menu-working-time" @click="menuOpen = false">
         {{ t('Working time', 'Registro de jornada') }}
       </NuxtLink>
+      <!-- Out of the sidebar since 7 Dec 2026, which keeps to the clinic's
+      work. Desktop only: below lg the bottom bar's sheet has its own. -->
+      <button type="button" class="hidden w-full px-3 py-2 text-left text-[13px] text-ink-500 hover:bg-surface-subtle lg:block" data-cy="account-menu-refer" @click="menuOpen = false; referFriendsOpen = true">
+        {{ t('Refer Your Friends!', '¡Recomienda a tus amigos!') }}
+      </button>
       <div class="border-t border-line-divider px-3 pb-1 pt-2 lg:hidden" data-cy="account-menu-theme">
         <span class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('Appearance', 'Apariencia') }}</span>
         <div class="mt-1.5 flex gap-0.5 rounded-ctl bg-chip-bg p-0.5" role="radiogroup" :aria-label="t('Appearance', 'Apariencia')">
@@ -146,5 +152,6 @@ async function signOut() {
       </button>
     </div>
 
+    <ReferFriendsModal v-if="referFriendsOpen" @close="referFriendsOpen = false" />
   </div>
 </template>

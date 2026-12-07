@@ -1945,7 +1945,8 @@
   "{0} in total": "{0} no total",
   "{0} vs {1}": "{0} face a {1}",
   "{0}: 1 visit": "{0}: 1 consulta",
-  "{0}: {1} visits": "{0}: {1} consultas"
+  "{0}: {1} visits": "{0}: {1} consultas",
+  "Labels ({0})": "Etiquetas ({0})"
  },
  "s": {
   "Your role shows no money.": "A sua função não mostra valores monetários.",
@@ -12786,6 +12787,20 @@
   "the 7 days before": "os 7 dias anteriores",
   "the month before": "o mês anterior",
   "unpaid bono": "pack por pagar",
-  "unpaid bonos": "packs por pagar"
+  "unpaid bonos": "packs por pagar",
+  "Only the team sees it": "Só a equipa a vê",
+  "Actions: book, booking link, payment link": "Ações: marcar, link de marcação, link de pagamento",
+  "Filters, archived and snoozed": "Filtros, arquivadas e adiadas",
+  "Hide the patient column": "Ocultar a coluna do paciente",
+  "Show the patient column": "Mostrar a coluna do paciente",
+  "Active conversations": "Conversas ativas",
+  "My archived conversations": "As minhas arquivadas",
+  "What I snoozed": "As minhas adiadas",
+  "Clear filters": "Limpar filtros",
+  "Conversations where they wrote last, or that are unread for you.": "Conversas em que escreveram por último, ou que tem por ler.",
+  "Back to the inbox": "Voltar à caixa de entrada",
+  "Browser notifications off": "Avisos do navegador desligados",
+  "More: assign, mark as unread": "Mais: atribuir, marcar como não lida",
+  "Choose a template to pick the conversation up again": "Escolha um modelo para retomar a conversa"
  }
 }

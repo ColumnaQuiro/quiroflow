@@ -1945,7 +1945,8 @@
   "{0} in total": "{0} insgesamt",
   "{0} vs {1}": "{0} gegenüber {1}",
   "{0}: 1 visit": "{0}: 1 Termin",
-  "{0}: {1} visits": "{0}: {1} Termine"
+  "{0}: {1} visits": "{0}: {1} Termine",
+  "Labels ({0})": "Labels ({0})"
  },
  "s": {
   "Your role shows no money.": "Ihre Rolle zeigt keine Geldbeträge.",
@@ -12786,6 +12787,20 @@
   "the 7 days before": "die 7 Tage davor",
   "the month before": "den Monat davor",
   "unpaid bono": "unbezahlte Mehrfachkarte",
-  "unpaid bonos": "unbezahlte Mehrfachkarten"
+  "unpaid bonos": "unbezahlte Mehrfachkarten",
+  "Only the team sees it": "Nur das Team sieht sie",
+  "Actions: book, booking link, payment link": "Aktionen: buchen, Buchungslink, Zahlungslink",
+  "Filters, archived and snoozed": "Filter, archiviert und zurückgestellt",
+  "Hide the patient column": "Patientenspalte ausblenden",
+  "Show the patient column": "Patientenspalte einblenden",
+  "Active conversations": "Aktive Gespräche",
+  "My archived conversations": "Meine archivierten",
+  "What I snoozed": "Meine zurückgestellten",
+  "Clear filters": "Filter zurücksetzen",
+  "Conversations where they wrote last, or that are unread for you.": "Gespräche, in denen zuletzt der Patient geschrieben hat oder die für Sie ungelesen sind.",
+  "Back to the inbox": "Zurück zum Posteingang",
+  "Browser notifications off": "Browser-Benachrichtigungen aus",
+  "More: assign, mark as unread": "Mehr: zuweisen, als ungelesen markieren",
+  "Choose a template to pick the conversation up again": "Wählen Sie eine Vorlage, um das Gespräch wieder aufzunehmen"
  }
 }

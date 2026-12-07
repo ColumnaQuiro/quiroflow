@@ -14,7 +14,10 @@
 //
 // `light` is for a light bubble -- a lead thread's -- where white ticks would
 // vanish: the same shapes in the ink and brand tokens instead.
-defineProps<{ status: string; light?: boolean }>()
+//
+// `ink` is the web Inbox's ink bubble (ink-900, white text): the same light
+// shapes, with the failed triangle's "!" cut out in the bubble's own ink.
+defineProps<{ status: string; light?: boolean; ink?: boolean }>()
 </script>
 
 <template>
@@ -25,8 +28,8 @@ defineProps<{ status: string; light?: boolean }>()
     </svg>
     <svg v-else-if="status === 'failed'" viewBox="0 0 16 16" class="h-[12px] w-[12px]" :class="light ? 'text-warning-text' : 'text-[#FCD34D]'" fill="currentColor">
       <path d="M8 1.5c.34 0 .65.18.82.48l6.5 11.25a.95.95 0 0 1-.82 1.42H1.5a.95.95 0 0 1-.82-1.42L7.18 1.98c.17-.3.48-.48.82-.48Z" />
-      <rect x="7.3" y="5.5" width="1.4" height="4" rx="0.7" :fill="light ? 'white' : '#4F46E5'" />
-      <rect x="7.3" y="10.2" width="1.4" height="1.4" rx="0.7" :fill="light ? 'white' : '#4F46E5'" />
+      <rect x="7.3" y="5.5" width="1.4" height="4" rx="0.7" :fill="light ? 'white' : ink ? 'rgb(var(--color-ink-900))' : '#4F46E5'" />
+      <rect x="7.3" y="10.2" width="1.4" height="1.4" rx="0.7" :fill="light ? 'white' : ink ? 'rgb(var(--color-ink-900))' : '#4F46E5'" />
     </svg>
     <svg v-else-if="status === 'sent'" viewBox="0 0 16 12" class="h-[9px] w-[12px]" :class="light ? 'text-ink-muted' : 'text-white/75'" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
       <path d="M1 6.5 4.5 10 14 1" />

@@ -51,7 +51,7 @@ const activePct = computed(() => {
         <p class="text-[12.5px] text-ink-muted2">{{ t('collected', 'cobrado') }}<template v-if="delta"> · {{ delta }}</template></p>
       </div>
       <div class="flex min-w-0 flex-col gap-[3px] xl:flex-1 xl:border-l xl:border-line xl:px-6 xl:first:border-l-0 xl:first:pl-0" data-cy="panel-figure-pending">
-        <p class="text-[26px] font-semibold leading-tight tracking-[-0.02em] tabular-nums" :class="figures.pendingCents > 0 ? 'text-ink-900' : 'text-ink-faint'">{{ formatEur(figures.pendingCents) }}</p>
+        <p data-test="income-outstanding" class="text-[26px] font-semibold leading-tight tracking-[-0.02em] tabular-nums" :class="figures.pendingCents > 0 ? 'text-ink-900' : 'text-ink-faint'">{{ formatEur(figures.pendingCents) }}</p>
         <p class="text-[12.5px] text-ink-muted2">
           <template v-if="figures.pendingInvoices === 0">{{ t('pending', 'pendiente') }}</template>
           <template v-else-if="figures.pendingInvoices === 1">{{ t('pending on 1 receipt', 'pendiente en 1 recibo') }}</template>

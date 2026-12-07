@@ -143,9 +143,9 @@ html.auth-screen body,
 html.auth-screen #__nuxt > div {
   background: rgb(var(--color-surface));
 }
-/* The strip behind the status bar is the back plane's colour, so a screen's
-   plane runs up under the clock instead of stopping at a pale band. Every
-   signed-in screen opens with a plane (mobile/assets/css/main.css). */
+/* The strip behind the status bar is the head's colour (--plane, the page's
+   own white since 7 Dec 2026; mobile/assets/css/main.css), so a screen's head
+   runs up under the clock. */
 .qf-root {
   background: linear-gradient(rgb(var(--plane)) 0 calc(env(safe-area-inset-top) + 1px), rgb(var(--color-surface-page)) 0);
 }

@@ -21,7 +21,7 @@ async function flip() {
         <span class="block text-[14px] text-ink-900">{{ lock.label.value }}</span>
         <span class="block text-[12px] leading-snug text-ink-muted">{{ t('To open the app after two hours away, instead of your password.', 'Para abrir la app tras dos horas fuera, en lugar de la contraseña.') }}</span>
       </span>
-      <span class="relative h-[26px] w-[44px] shrink-0 rounded-full transition-colors" :class="lock.enabled.value ? 'bg-brand' : 'bg-line-control'">
+      <span class="relative h-[26px] w-[44px] shrink-0 rounded-full transition-colors" :class="lock.enabled.value ? 'bg-switch-on' : 'bg-line-control'">
         <span class="absolute top-[3px] h-5 w-5 rounded-full bg-white shadow-card transition-all" :class="lock.enabled.value ? 'left-[21px]' : 'left-[3px]'" />
       </span>
     </button>

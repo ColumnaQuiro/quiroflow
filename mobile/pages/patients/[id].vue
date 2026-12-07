@@ -393,9 +393,10 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
   <div class="flex h-full min-h-0">
   <StaffPatientList class="hidden lg:flex lg:w-80 lg:shrink-0 lg:border-r lg:border-line" :selected-id="patientId" />
   <div class="flex h-full min-h-0 min-w-0 flex-1 flex-col">
-    <!-- Named for the patient, not "Patient", once they are loaded. -->
-    <AppPageHeader :title="patient ? `${patient.first_name} ${patient.last_name ?? ''}`.trim() : t('Patient', 'Paciente')" back back-hidden-class="lg:hidden" lip="surface" @back="goBack">
-      <button v-if="patient && canEdit" type="button" class="h-9 shrink-0 rounded-ctl px-2 text-[14px] font-normal text-brand-text" data-cy="patient-edit" @click="editOpen = true">{{ t('Edit', 'Editar') }}</button>
+    <!-- Back and Edit only: the patient's name is the record's own heading
+         just below, at 22px, so the bar does not say it twice. -->
+    <AppPageHeader title="" back back-hidden-class="lg:hidden" lip="surface" @back="goBack">
+      <button v-if="patient && canEdit" type="button" class="h-11 shrink-0 rounded-ctl px-2 text-[15px] font-normal text-ink-900" data-cy="patient-edit" @click="editOpen = true">{{ t('Edit', 'Editar') }}</button>
     </AppPageHeader>
 
     <p v-if="!patientLoading && !patient" class="flex flex-1 items-center justify-center px-6 text-center text-sm" :class="patientError ? 'text-danger-text' : 'text-ink-muted'">
@@ -414,9 +415,9 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
         </div>
         <div v-else-if="patient" class="flex items-center gap-3">
           <img v-if="photoUrl && !photoFailed" :src="photoUrl" alt="" class="h-14 w-14 shrink-0 rounded-full object-cover" @error="photoFailed = true" />
-          <span v-else class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-brand-tint text-[19px] font-semibold text-brand-text">{{ initials }}</span>
+          <span v-else class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-surface-subtle text-[18px] font-medium text-ink-700">{{ initials }}</span>
           <div class="min-w-0 flex-1">
-            <h1 class="truncate text-[19px] font-semibold text-ink-900" data-cy="patient-name">{{ fullName }}</h1>
+            <h1 class="truncate text-[22px] font-semibold tracking-[-0.02em] text-ink-900" data-cy="patient-name">{{ fullName }}</h1>
             <p class="truncate text-[13px] text-ink-muted">{{ identityLine }}</p>
           </div>
         </div>
@@ -436,28 +437,28 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
           </li>
         </ul>
 
-        <!-- Call / WhatsApp / Book / Take payment, as round buttons -->
+        <!-- Call / WhatsApp / Book / Take payment, as round hairline buttons, all in ink -->
         <div v-if="patient && (actionCount > 0 || (showMoney && canTakePayments))" class="flex justify-around gap-2">
           <a v-if="primaryNumber" :href="telHref(primaryNumber)" class="flex w-16 flex-col items-center gap-1.5 text-[12.5px] font-normal text-ink-700" data-cy="patient-call">
-            <span class="flex h-12 w-12 items-center justify-center rounded-full border border-line-control bg-surface">
+            <span class="flex h-12 w-12 items-center justify-center rounded-full border border-line-control bg-surface text-ink-900">
               <svg width="19" height="19" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M3.2 2h2.4l1.2 3-1.6 1a8 8 0 004.8 4.8l1-1.6 3 1.2v2.4A1.2 1.2 0 0112.8 14 10.8 10.8 0 012 3.2 1.2 1.2 0 013.2 2z" stroke-linejoin="round" /></svg>
             </span>
             {{ t('Call', 'Llamar') }}
           </a>
           <button v-if="canWhatsApp" type="button" class="flex w-16 flex-col items-center gap-1.5 text-[12.5px] font-normal text-ink-700" data-cy="patient-whatsapp" @click="openWhatsApp">
-            <span class="flex h-12 w-12 items-center justify-center rounded-full border border-line-control bg-surface">
+            <span class="flex h-12 w-12 items-center justify-center rounded-full border border-line-control bg-surface text-ink-900">
               <svg width="19" height="19" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2.5 13.5l.8-2.6A5.8 5.8 0 118 13.8a5.8 5.8 0 01-2.9-.8z" stroke-linejoin="round" /></svg>
             </span>
             WhatsApp
           </button>
-          <button v-if="canBook" type="button" class="flex w-16 flex-col items-center gap-1.5 text-[12.5px] font-normal text-brand-text" data-cy="patient-book" @click="bookOpen = true">
-            <span class="flex h-12 w-12 items-center justify-center rounded-full bg-brand text-brand-on">
+          <button v-if="canBook" type="button" class="flex w-16 flex-col items-center gap-1.5 text-[12.5px] font-normal text-ink-700" data-cy="patient-book" @click="bookOpen = true">
+            <span class="flex h-12 w-12 items-center justify-center rounded-full border border-line-control bg-surface text-ink-900">
               <svg width="19" height="19" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2.5 3.5h11v10h-11zM2.5 6.6h11M5.6 2v2M10.4 2v2M8 8.4v3.4M6.3 10.1h3.4" /></svg>
             </span>
             {{ t('Book', 'Reservar') }}
           </button>
           <button v-if="showMoney && canTakePayments" type="button" class="flex w-16 flex-col items-center gap-1.5 text-[12.5px] font-normal text-ink-700" data-cy="patient-charge" @click="moneyMode = 'pay'">
-            <span class="flex h-12 w-12 items-center justify-center rounded-full border border-line-control bg-surface">
+            <span class="flex h-12 w-12 items-center justify-center rounded-full border border-line-control bg-surface text-ink-900">
               <svg width="19" height="19" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2 4h12v8H2zM2 6.8h12M4.8 9.6h2.4" stroke-linejoin="round" /></svg>
             </span>
             {{ t('Charge', 'Cobrar') }}
@@ -481,7 +482,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
           :aria-controls="`patient-panel-${x.key}`"
           :tabindex="tab === x.key ? 0 : -1"
           class="h-11 flex-1 shrink-0 whitespace-nowrap px-2.5 text-[13.5px]"
-          :class="tab === x.key ? 'font-semibold text-ink-900 shadow-[inset_0_-2px_0_rgb(var(--color-brand))]' : 'font-normal text-ink-muted'"
+          :class="tab === x.key ? 'font-medium text-ink-900 shadow-[inset_0_-2px_0_rgb(var(--color-ink-900))]' : 'font-normal text-ink-muted'"
           :data-cy="`patient-tab-${x.key}`"
           @click="setTab(x.key)"
         >
@@ -502,10 +503,10 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
             <p v-else-if="planError" class="text-[13px] text-danger-text">{{ planError }}</p>
             <template v-else>
               <div class="flex items-center justify-between gap-2">
-                <h2 class="text-[11px] font-semibold uppercase tracking-[.05em] text-ink-muted">{{ plan ? t('Care plan', 'Plan de cuidados') : t('Next visit', 'Próxima visita') }}</h2>
+                <h2 class="text-[13px] font-normal text-ink-muted">{{ plan ? t('Care plan', 'Plan de cuidados') : t('Next visit', 'Próxima visita') }}</h2>
                 <span class="flex items-center gap-2">
                   <span v-if="plan" class="text-[12.5px] text-ink-muted2">{{ cadenceLabel(plan, t) }}</span>
-                  <button type="button" class="-my-2 flex h-9 items-center px-1 text-[12.5px] font-normal text-brand-text" data-cy="patient-plan-edit" @click="planSheetOpen = true">{{ plan ? t('Edit', 'Editar') : t('+ Add plan', '+ Añadir plan') }}</button>
+                  <button type="button" class="-my-2 flex h-9 items-center px-1 text-[13px] font-normal text-ink-900 underline decoration-line-control underline-offset-4" data-cy="patient-plan-edit" @click="planSheetOpen = true">{{ plan ? t('Edit', 'Editar') : t('+ Add plan', '+ Añadir plan') }}</button>
                 </span>
               </div>
               <!-- With calendar_scope 'own' the visits a colleague saw are not
@@ -564,12 +565,12 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
             </div>
             <div v-else class="grid grid-cols-2 gap-2">
               <button type="button" class="rounded-card border border-line bg-surface px-3.5 py-3 text-left shadow-card" data-cy="patient-summary-bonos" @click="setTab('money')">
-                <span class="mb-1 block text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t('Bonos', 'Bonos') }}</span>
+                <span class="mb-1 block text-[13px] font-normal text-ink-muted">{{ t('Bonos', 'Bonos') }}</span>
                 <UiSkeleton v-if="money.loading.value" class="h-4 w-24 rounded-ctlSm" />
                 <span v-else class="block text-[14px] font-normal text-ink-900">{{ bonoSummary ? `${bonoSummary.left} ${bonoSummary.left === 1 ? t('session left', 'sesión') : t('sessions left', 'sesiones')}` : t('None active', 'Ninguno activo') }}</span>
               </button>
               <button type="button" class="rounded-card border border-line bg-surface px-3.5 py-3 text-left shadow-card" data-cy="patient-summary-balance" @click="setTab('money')">
-                <span class="mb-1 block text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t('Balance', 'Saldo') }}</span>
+                <span class="mb-1 block text-[13px] font-normal text-ink-muted">{{ t('Balance', 'Saldo') }}</span>
                 <UiSkeleton v-if="money.loading.value" class="h-4 w-24 rounded-ctlSm" />
                 <span v-else-if="money.outstandingCents.value > 0" class="block text-[14px] font-normal text-danger-text">{{ formatEur(money.outstandingCents.value) }} {{ t('due', 'pendiente') }}</span>
                 <span v-else class="block text-[14px] font-normal text-success-text">{{ t('Up to date', 'Al día') }}</span>
@@ -579,7 +580,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
 
           <!-- Contact -->
           <section class="rounded-card border border-line bg-surface shadow-card px-3.5 py-3" data-cy="patient-contact">
-            <h2 class="text-[11px] font-semibold uppercase tracking-[.05em] text-ink-muted">{{ t('Contact', 'Contacto') }}</h2>
+            <h2 class="text-[13px] font-normal text-ink-muted">{{ t('Contact', 'Contacto') }}</h2>
             <div v-if="numbersLoading || patientLoading" class="mt-2 space-y-1.5">
               <UiSkeleton class="h-4 w-44 rounded-ctlSm" />
               <UiSkeleton class="h-4 w-52 rounded-ctlSm" />
@@ -601,7 +602,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
           <!-- Clinical summary: chief complaint, working diagnosis, goals -->
           <section v-if="patient" class="rounded-card border border-line bg-surface shadow-card px-3.5 py-3" data-cy="patient-clinical">
             <div class="flex items-center justify-between gap-2">
-              <h2 class="text-[11px] font-semibold uppercase tracking-[.05em] text-ink-muted">{{ t('Clinical summary', 'Resumen clínico') }}</h2>
+              <h2 class="text-[13px] font-normal text-ink-muted">{{ t('Clinical summary', 'Resumen clínico') }}</h2>
               <button v-if="canEdit" type="button" class="-my-2 flex h-9 items-center px-1 text-[12.5px] font-normal text-brand-text" data-cy="patient-clinical-edit" @click="editOpen = true">{{ hasClinical ? t('Edit', 'Editar') : t('+ Add', '+ Añadir') }}</button>
             </div>
             <template v-if="hasClinical">
@@ -652,7 +653,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
           </div>
           <div v-else-if="showMoney" class="grid grid-cols-2 gap-2" data-cy="patient-money">
             <section class="rounded-card border border-line bg-surface shadow-card px-3.5 py-3">
-              <h2 class="mb-1.5 text-[11px] font-semibold uppercase tracking-[.05em] text-ink-muted">{{ t('Bonos', 'Bonos') }}</h2>
+              <h2 class="mb-1.5 text-[13px] font-normal text-ink-muted">{{ t('Bonos', 'Bonos') }}</h2>
               <template v-if="money.loading.value">
                 <UiSkeleton class="h-4 w-24 rounded-ctlSm" />
                 <UiSkeleton class="mt-1.5 h-3 w-16 rounded-ctlSm" />
@@ -666,7 +667,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
               </template>
             </section>
             <section class="rounded-card border border-line bg-surface shadow-card px-3.5 py-3">
-              <h2 class="mb-1.5 text-[11px] font-semibold uppercase tracking-[.05em] text-ink-muted">{{ t('Balance', 'Saldo') }}</h2>
+              <h2 class="mb-1.5 text-[13px] font-normal text-ink-muted">{{ t('Balance', 'Saldo') }}</h2>
               <template v-if="money.loading.value">
                 <UiSkeleton class="h-4 w-24 rounded-ctlSm" />
                 <UiSkeleton class="mt-1.5 h-3 w-16 rounded-ctlSm" />
@@ -694,7 +695,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
         <template v-else-if="tab === 'files'">
           <section class="rounded-card border border-line bg-surface shadow-card px-3.5 py-3" data-cy="patient-forms">
             <div class="flex items-center justify-between gap-2">
-              <h2 class="text-[11px] font-semibold uppercase tracking-[.05em] text-ink-muted">{{ t('Forms', 'Formularios') }}</h2>
+              <h2 class="text-[13px] font-normal text-ink-muted">{{ t('Forms', 'Formularios') }}</h2>
               <!-- Hand the iPad to the patient to fill in and sign their forms -->
               <button type="button" class="tap-target inline-flex h-7 items-center gap-1 rounded-ctl bg-brand-tint px-2.5 text-[12px] font-normal text-brand-text" data-cy="patient-reception" @click="receptionOpen = true">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20c4-1 5-7 9-11l3 3c-4 4-10 5-11 9" /><path d="M14 8l2-2 2 2-2 2" /></svg>

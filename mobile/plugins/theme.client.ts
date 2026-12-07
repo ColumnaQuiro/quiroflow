@@ -16,19 +16,13 @@ export default defineNuxtPlugin(() => {
   initFromStorage()
   if (!Capacitor.isNativePlatform()) return
 
-  // The status bar sits on the back plane (app.vue paints the strip behind it
-  // in the plane's colour), which is dark in both themes, so its text is
-  // white -- except on the sign-in screens, which are the theme's own
-  // surface edge to edge (html.auth-screen, components/onboarding/Layout.vue).
-  const authScreen = ref(document.documentElement.classList.contains('auth-screen'))
-  new MutationObserver(() => {
-    authScreen.value = document.documentElement.classList.contains('auth-screen')
-  }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
-
+  // The status bar sits on the screen's head, which is the page's own colour
+  // (app.vue paints the strip behind it to match), so its text follows the
+  // theme: dark on white, white on the dark theme.
   watch(
-    [resolved, authScreen],
-    ([theme, auth]) => {
-      const lightText = theme === 'dark' || !auth
+    resolved,
+    (theme) => {
+      const lightText = theme === 'dark'
       StatusBar.setStyle({ style: lightText ? Style.Dark : Style.Light }).catch(() => {})
       if (Capacitor.getPlatform() === 'ios') Keyboard.setStyle({ style: theme === 'dark' ? KeyboardStyle.Dark : KeyboardStyle.Light }).catch(() => {})
     },

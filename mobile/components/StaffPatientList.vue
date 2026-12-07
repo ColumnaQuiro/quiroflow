@@ -14,6 +14,22 @@ interface Patient {
 
 const supabase = useSupabaseClient()
 const t = useT()
+const { preference: lang } = useLang()
+const locale = computed(() => uiLocaleTag(lang.value))
+const { context } = usePractitionerContext()
+const tz = computed(() => context.value?.timeZone ?? DEFAULT_CLINIC_TIMEZONE)
+
+// Who the list shows, as on the web's Patients page: Everyone (every patient
+// not archived, the default), Active and Inactive (utils/patientActivity.ts,
+// answered by patients_matching's `activity`), and Archived.
+type View = 'all' | 'active' | 'inactive' | 'archived'
+const view = useState<View>('staff-patient-view', () => 'all')
+const VIEWS = computed<{ value: View; label: string }[]>(() => [
+  { value: 'all', label: t('Everyone', 'Todos') },
+  { value: 'active', label: t('Active', 'Activos') },
+  { value: 'inactive', label: t('Inactive', 'Inactivos') },
+  { value: 'archived', label: t('Archived', 'Archivados') },
+])
 // Scanning a bono pass at the desk (usePassScan).
 const passScan = usePassScan()
 // Kept across remounts: on a wide iPad this list sits inside the record page,
@@ -46,16 +62,87 @@ async function load(opts: { silent?: boolean } = {}) {
   const mine = ++run
   if (!opts.silent) loading.value = true
   loadError.value = false
-  let query = supabase.from('patients').select('id, first_name, last_name, status, photo_storage_path').eq('status', 'active').order('first_name').limit(100)
+  const cols = 'id, first_name, last_name, status, photo_storage_path'
   const words = search.value.trim().split(/\s+/).map(sanitizeSearchToken).filter(Boolean)
-  for (const w of words) query = query.ilike('search_name', `%${normalizeSearchTerm(w)}%`)
-  const { data, error } = await query
+  const narrow = <Q extends { ilike: (column: 'search_name', pattern: string) => Q }>(q: Q): Q => words.reduce((acc, w) => acc.ilike('search_name', `%${normalizeSearchTerm(w)}%`), q)
+  const { data, error } =
+    view.value === 'active' || view.value === 'inactive'
+      ? await narrow(supabase.rpc('patients_matching', { p_filters: { activity: view.value } }).select(cols)).order('first_name').limit(100)
+      : await narrow(supabase.from('patients').select(cols).eq('status', view.value === 'archived' ? 'inactive' : 'active')).order('first_name').limit(100)
   if (mine !== run) return
   if (error) loadError.value = true
   else patients.value = (data as Patient[] | null) ?? []
   loading.value = false
+  loadSummary(mine)
+  if (!opts.silent || !today.value.length) loadToday()
 }
 onMounted(() => load())
+watch(view, () => load())
+
+// One grey line under each name: the next visit, else the last one, read from
+// the same summary the web's list uses (patient_list_visit_summary).
+const summary = ref<Record<string, { last: string | null; next: string | null }>>({})
+async function loadSummary(mine: number) {
+  const ids = patients.value.map((p) => p.id)
+  if (!ids.length) return
+  const { data } = await supabase.rpc('patient_list_visit_summary', { p_patient_ids: ids })
+  if (mine !== run || !data) return
+  summary.value = Object.fromEntries((data as { patient_id: string; last_visit_at: string | null; next_visit_at: string | null }[]).map((r) => [r.patient_id, { last: r.last_visit_at, next: r.next_visit_at }]))
+}
+function timeOf(iso: string) {
+  return new Date(iso).toLocaleTimeString(locale.value, { hour: '2-digit', minute: '2-digit', timeZone: tz.value })
+}
+function lineFor(id: string): string | null {
+  const s = summary.value[id]
+  if (!s) return null
+  if (s.next) {
+    const when = new Date(s.next)
+    const day = clinicDateOf(when, tz.value) === clinicDateOf(new Date(), tz.value)
+      ? t('today', 'hoy')
+      : when.toLocaleDateString(locale.value, { weekday: 'short', day: 'numeric', month: 'short', timeZone: tz.value })
+    const at = `${day} · ${timeOf(s.next)}`
+    return t(`Next: ${at}`, `Próxima: ${at}`)
+  }
+  if (s.last) {
+    const when = new Date(s.last)
+    const sameYear = when.getFullYear() === new Date().getFullYear()
+    const date = when.toLocaleDateString(locale.value, sameYear ? { day: 'numeric', month: 'long', timeZone: tz.value } : { month: 'long', year: 'numeric', timeZone: tz.value })
+    return t(`Last visit ${date}`, `Última visita: ${date}`)
+  }
+  return t('No visits yet', 'Sin visitas todavía')
+}
+
+// Today's patients first, in the order they come, so the desk finds whoever
+// is at the counter without typing: from an hour ago on, the next six at
+// most, so a full day does not push the list off the screen (everyone is in
+// it below anyway). Only on the plain list: a search or the Inactive/Archived
+// views are a different question.
+interface TodayRow { id: string; starts_at: string; patient: Patient; type: string | null }
+const today = ref<TodayRow[]>([])
+const showToday = computed(() => !search.value.trim() && (view.value === 'all' || view.value === 'active') && today.value.length > 0)
+async function loadToday() {
+  const clinicId = context.value?.clinicId
+  if (!clinicId) return
+  const now = new Date()
+  const day = clinicDateOf(now, tz.value)
+  const from = new Date(Math.max(startOfLocalDate(day, tz.value).getTime(), now.getTime() - 3600000))
+  const { data } = await supabase
+    .from('appointments')
+    .select('id, starts_at, patient_id, appointment_types(name), patients(id, first_name, last_name, status, photo_storage_path)')
+    .eq('clinic_id', clinicId)
+    .neq('status', 'cancelled')
+    .is('deleted_at', null)
+    .not('patient_id', 'is', null)
+    .gte('starts_at', from.toISOString())
+    .lt('starts_at', startOfLocalDate(nextDate(day), tz.value).toISOString())
+    .order('starts_at')
+  const seen = new Set<string>()
+  today.value = ((data ?? []) as unknown as { id: string; starts_at: string; patient_id: string; appointment_types: { name: string } | null; patients: Patient | null }[])
+    .filter((a) => a.patients && !seen.has(a.patient_id) && seen.add(a.patient_id))
+    .slice(0, 6)
+    .map((a) => ({ id: a.id, starts_at: a.starts_at, patient: a.patients as Patient, type: a.appointment_types?.name ?? null }))
+}
+watch(() => context.value?.clinicId, (id) => { if (id) loadToday() })
 
 let debounceTimer: ReturnType<typeof setTimeout>
 watch(search, () => {
@@ -66,9 +153,10 @@ watch(search, () => {
 
 <template>
   <div class="flex h-full min-h-0 flex-col bg-surface">
-    <!-- The back plane (assets/css/main.css): title, scan, new and search. -->
-    <div class="qf-plane qf-lip qf-lip-surface qf-fade shrink-0 px-4 pt-3">
-      <div class="mb-3 flex min-h-11 items-center gap-2">
+    <!-- The head (assets/css/main.css): title, scan and new as ink icons, and
+         the search on a grey fill. -->
+    <div class="qf-plane qf-lip shrink-0 pl-5 pr-2 pt-3">
+      <div class="mb-2 flex min-h-11 items-center gap-0.5">
         <h1 class="text-[22px] font-semibold tracking-[-0.02em] text-ink-900">{{ t('Patients', 'Pacientes') }}</h1>
         <span class="flex-1" />
         <!-- A bono pass's QR: straight to today's visit, or the record
@@ -76,30 +164,46 @@ watch(search, () => {
         <button
           v-if="passScan.available"
           type="button"
-          class="flex h-8 items-center gap-1.5 rounded-ctl border border-line-control px-3 text-[13px] font-normal text-ink-700 disabled:opacity-60"
+          class="flex h-11 w-11 items-center justify-center rounded-full text-ink-700 active:bg-surface-subtle disabled:opacity-60"
+          :title="t('Scan', 'Escanear')"
+          :aria-label="t('Scan', 'Escanear')"
           :disabled="passScan.scanning.value"
           data-cy="patients-scan"
           @click="passScan.scan()"
         >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3M7 12h10" /></svg>
-          {{ t('Scan', 'Escanear') }}
+          <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2.5 5.5v-3h3M10.5 2.5h3v3M13.5 10.5v3h-3M5.5 13.5h-3v-3M2.5 8h11" /></svg>
         </button>
-        <button type="button" class="flex h-8 items-center gap-1 rounded-ctl bg-brand px-3 text-[13px] font-normal text-brand-on" data-cy="patients-new" @click="adding = true">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-          {{ t('New', 'Nuevo') }}
+        <button type="button" class="flex h-11 w-11 items-center justify-center rounded-full text-ink-900 active:bg-surface-subtle" :title="t('New patient', 'Nuevo paciente')" :aria-label="t('New patient', 'Nuevo paciente')" data-cy="patients-new" @click="adding = true">
+          <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
         </button>
       </div>
       <input
         v-model="search"
+        :aria-label="t('Search patients…', 'Buscar pacientes…')"
         type="search"
         autocomplete="off"
         name="search"
         data-1p-ignore
         data-lpignore="true"
         :placeholder="t('Search patients…', 'Buscar pacientes…')"
-        class="w-full rounded-ctl border border-line-control bg-surface-page px-3 py-2 text-[14px] text-ink-700 focus:border-brand focus:outline-none"
+        class="mr-3 block h-10 w-[calc(100%-0.75rem)] rounded-[10px] border-0 bg-surface-subtle px-3 text-[16px] text-ink-900 placeholder:text-ink-faint focus:outline-none focus:ring-2 focus:ring-brand/30"
       />
       <p v-if="passScan.error.value" role="alert" class="mt-2 text-[12.5px] text-danger-text" data-cy="patients-scan-error">{{ passScan.error.value }}</p>
+      <div role="tablist" :aria-label="t('Status', 'Estado')" class="-ml-2 mt-2 flex gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-cy="patients-views">
+        <button
+          v-for="v in VIEWS"
+          :key="v.value"
+          type="button"
+          role="tab"
+          :aria-selected="view === v.value"
+          class="h-9 shrink-0 whitespace-nowrap rounded-pill px-3.5 text-[14px]"
+          :class="view === v.value ? 'bg-chip-bg font-medium text-ink-900' : 'font-normal text-ink-700'"
+          :data-cy="`patients-view-${v.value}`"
+          @click="view = v.value"
+        >
+          {{ v.label }}
+        </button>
+      </div>
     </div>
 
     <AppSkeletonList v-if="loading && patients.length === 0" avatar :rows="8" class="flex-1" />
@@ -110,16 +214,34 @@ watch(search, () => {
     <p v-else-if="patients.length === 0" class="flex flex-1 items-center justify-center px-6 text-center text-sm text-ink-muted">{{ t('No patients found.', 'No se encontraron pacientes.') }}</p>
 
     <div v-else ref="listBox" class="flex-1 overflow-y-auto">
+      <template v-if="showToday">
+        <h2 class="px-5 pb-1 pt-4 text-[13px] font-normal text-ink-muted">{{ t('Today at the clinic', 'Hoy en la clínica') }}</h2>
+        <ul class="border-b border-line-divider pb-1" data-cy="patients-today">
+          <li v-for="a in today" :key="a.id">
+            <NuxtLink :to="`/patients/${a.patient.id}`" class="flex items-center gap-3.5 px-5 py-2.5 active:bg-surface-subtle" :class="a.patient.id === selectedId ? 'bg-brand-tint' : ''">
+              <PatientsAvatar :first-name="a.patient.first_name" :last-name="a.patient.last_name" :photo-path="a.patient.photo_storage_path" :size="38" tone="muted" />
+              <span class="flex min-w-0 flex-col">
+                <span class="truncate text-[16px] font-normal text-ink-900">{{ a.patient.first_name }} {{ a.patient.last_name ?? '' }}</span>
+                <span class="truncate text-[13px] tabular-nums text-ink-muted">{{ timeOf(a.starts_at) }}<template v-if="a.type"> · {{ a.type }}</template></span>
+              </span>
+            </NuxtLink>
+          </li>
+        </ul>
+        <h2 class="px-5 pb-1 pt-4 text-[13px] font-normal text-ink-muted">{{ VIEWS.find((v) => v.value === view)?.label }}</h2>
+      </template>
       <NuxtLink
         v-for="p in patients"
         :key="p.id"
         :to="`/patients/${p.id}`"
-        class="flex items-center gap-3 border-b border-line-row px-4 py-3 active:bg-surface-subtle"
+        class="flex items-center gap-3.5 border-b border-line-row px-5 py-2.5 active:bg-surface-subtle"
         :class="p.id === selectedId ? 'bg-brand-tint' : ''"
         :aria-current="p.id === selectedId ? 'page' : undefined"
       >
-        <PatientsAvatar :first-name="p.first_name" :last-name="p.last_name" :photo-path="p.photo_storage_path" :size="44" />
-        <p class="truncate text-[14px] font-normal text-ink-900">{{ p.first_name }} {{ p.last_name ?? '' }}</p>
+        <PatientsAvatar :first-name="p.first_name" :last-name="p.last_name" :photo-path="p.photo_storage_path" :size="38" tone="muted" />
+        <span class="flex min-w-0 flex-col">
+          <span class="truncate text-[16px] font-normal text-ink-900">{{ p.first_name }} {{ p.last_name ?? '' }}</span>
+          <span v-if="lineFor(p.id)" class="truncate text-[13px] tabular-nums text-ink-muted">{{ lineFor(p.id) }}</span>
+        </span>
       </NuxtLink>
       <p v-if="patients.length >= 100" class="px-4 py-3 text-center text-[12.5px] text-ink-muted" data-cy="patients-capped">
         {{ t('Showing the first 100. Search to find anyone else.', 'Se muestran los 100 primeros. Busca para encontrar a cualquier otro.') }}

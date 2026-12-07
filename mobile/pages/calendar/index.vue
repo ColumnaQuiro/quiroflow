@@ -89,6 +89,8 @@ const calendarView = reactive(defaultCalendarView())
 onMounted(() => Object.assign(calendarView, loadCalendarView()))
 watch(calendarView, (v) => saveCalendarView({ ...v, avisos: { ...v.avisos } }), { deep: true })
 const settingsOpen = ref(false)
+// The «···» menu in the day bar.
+const moreOpen = ref(false)
 // The working week: the week view's columns are the days anyone works or
 // anything is booked (Mon-Fri for most clinics); off, all seven. This phone's.
 const WORKWEEK_KEY = 'quiroflow_agenda_workweek'
@@ -1179,9 +1181,45 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
       <button type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-700 active:bg-surface-subtle" :aria-label="isWeek ? t('Next week', 'Semana siguiente') : isThree ? t('Next three days', 'Tres días después') : t('Next day', 'Día siguiente')" data-cy="agenda-next" @click="shiftDay(1)">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
       </button>
-      <button type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-700 active:bg-surface-subtle" :aria-label="t('Calendar settings', 'Ajustes del calendario')" data-cy="agenda-settings" @click="settingsOpen = true">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
+      <!-- Privacy mode, while it is on: one tap turns it off again. -->
+      <button v-if="privacy" type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-subtle text-ink-900" :aria-label="t('Privacy mode', 'Modo privacidad')" aria-pressed="true" data-cy="agenda-privacy-on" @click="togglePrivacy">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.4 5.2A10 10 0 0 1 12 5c5 0 9 4.5 10 7a13 13 0 0 1-3 4.1M6.1 6.1A13 13 0 0 0 2 12c1 2.5 5 7 10 7a9.8 9.8 0 0 0 4-.9" /></svg>
       </button>
+      <!-- What is used now and then, in one menu (lujo y simplicidad, 7 Dec
+           2026): filter, privacy, the cash, blocking time on a phone, and the
+           calendar's settings. They were a row of their own under the week. -->
+      <div class="relative shrink-0">
+        <button type="button" class="flex h-11 w-11 items-center justify-center rounded-full text-ink-700 active:bg-surface-subtle" :class="moreOpen ? 'bg-surface-subtle' : ''" aria-haspopup="menu" :aria-expanded="moreOpen" :aria-label="t('More options', 'Más opciones')" data-cy="agenda-more" @click="moreOpen = !moreOpen">
+          <svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="8" r="1.2" /><circle cx="8" cy="8" r="1.2" /><circle cx="12.5" cy="8" r="1.2" /></svg>
+        </button>
+        <template v-if="moreOpen">
+          <div class="fixed inset-0 z-[60]" aria-hidden="true" @click="moreOpen = false" />
+          <div role="menu" class="absolute right-0 top-12 z-[61] w-64 overflow-hidden rounded-card border border-line bg-surface py-1 shadow-popover" data-cy="agenda-more-menu">
+            <button type="button" role="menuitem" class="flex h-12 w-full items-center gap-3 px-4 text-left text-[15px] font-normal text-ink-900 active:bg-surface-subtle" data-cy="agenda-filter" @click="moreOpen = false; filterOpen = true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-ink-700" aria-hidden="true"><path d="M4 5h16l-6 7.5V19l-4 2v-8.5z" /></svg>
+              {{ t('Filter visits', 'Filtrar citas') }}
+            </button>
+            <button type="button" role="menuitemcheckbox" :aria-checked="privacy" class="flex h-12 w-full items-center gap-3 px-4 text-left text-[15px] font-normal text-ink-900 active:bg-surface-subtle" data-cy="agenda-privacy" @click="moreOpen = false; togglePrivacy()">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-ink-700" aria-hidden="true"><path d="M2 12c1-2.5 5-7 10-7s9 4.5 10 7c-1 2.5-5 7-10 7S3 14.5 2 12zM12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z" /></svg>
+              <span class="flex-1">{{ t('Privacy mode', 'Modo privacidad') }}</span>
+              <svg v-if="privacy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="shrink-0" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5" /></svg>
+            </button>
+            <!-- On a past day, that day's close (closed late if nobody closed it) -->
+            <NuxtLink v-if="can('payments_allocate')" :to="view === 'day' && day < todayDate ? { path: '/cash', query: { day } } : '/cash'" role="menuitem" class="flex h-12 w-full items-center gap-3 px-4 text-left text-[15px] font-normal text-ink-900 active:bg-surface-subtle" data-cy="agenda-cash" @click="moreOpen = false">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" class="shrink-0 text-ink-700" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /></svg>
+              {{ t('Cash', 'Caja') }}
+            </NuxtLink>
+            <button v-if="!readOnly" type="button" role="menuitem" class="flex h-12 w-full items-center gap-3 px-4 text-left text-[15px] font-normal text-ink-900 active:bg-surface-subtle md:hidden" data-cy="agenda-block-menu" @click="moreOpen = false; blockAt = { time: null, practitionerId: scopePractitioner }">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" class="shrink-0 text-ink-700" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M6 6l12 12" /></svg>
+              {{ t('Block time', 'Bloquear tiempo') }}
+            </button>
+            <button type="button" role="menuitem" class="flex h-12 w-full items-center gap-3 px-4 text-left text-[15px] font-normal text-ink-900 active:bg-surface-subtle border-t border-line-divider" data-cy="agenda-settings" @click="moreOpen = false; settingsOpen = true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-ink-700" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
+              {{ t('Calendar settings', 'Ajustes del calendario') }}
+            </button>
+          </div>
+        </template>
+      </div>
       <template v-if="!readOnly">
         <button type="button" class="hidden h-11 shrink-0 items-center justify-center gap-1.5 rounded-ctl px-3.5 text-ink-700 active:bg-surface-subtle md:flex" :aria-label="t('Block time', 'Bloquear tiempo')" data-cy="agenda-block" @click="blockAt = { time: null, practitionerId: scopePractitioner }">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M6 6l12 12" /></svg>
@@ -1221,18 +1259,17 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
           >{{ d.number }}</span>
         </button>
       </div>
-      <!-- The day's counters, each a filter; and the cash, for whoever takes it.
-           Each chip sits in a 44pt tap. -->
-      <div class="flex items-center gap-1.5 overflow-x-auto px-3 [scrollbar-width:none] md:px-5 [&::-webkit-scrollbar]:hidden short:order-2 short:min-w-0 short:flex-1 short:px-0 md:short:px-0" data-cy="agenda-counters">
+      <!-- The filter in use, with its way out: only while one is on. The
+           filter itself, privacy and the cash are in the «···» menu. -->
+      <div v-if="activeCounter" class="flex items-center gap-1.5 overflow-x-auto px-3 [scrollbar-width:none] md:px-5 [&::-webkit-scrollbar]:hidden short:order-2 short:min-w-0 short:flex-1 short:px-0 md:short:px-0" data-cy="agenda-counters">
         <button
-          v-if="activeCounter"
           type="button"
           class="flex h-11 shrink-0 items-center"
           :aria-expanded="filterOpen"
           data-cy="agenda-filter-active"
           @click="filterOpen = true"
         >
-          <span class="flex h-[34px] items-center gap-1.5 rounded-pill bg-brand-tint pl-3 pr-1 text-[13px] font-normal text-brand-text">
+          <span class="flex h-[34px] items-center gap-1.5 rounded-pill bg-chip-bg pl-3 pr-1 text-[13px] font-normal text-ink-900">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16l-6 7.5V19l-4 2v-8.5z" /></svg>
             {{ activeCounter.label }} · <span class="tabular-nums">{{ activeCounter.n }}</span>
             <span role="button" tabindex="0" class="flex h-7 w-7 items-center justify-center rounded-full" :aria-label="t('Remove the filter', 'Quitar el filtro')" data-cy="agenda-filter-clear" @click.stop="pickCounter(null)">
@@ -1240,29 +1277,6 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
             </span>
           </span>
         </button>
-        <button v-else type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-ctl text-ink-700" :aria-label="t('Filter visits', 'Filtrar citas')" data-cy="agenda-filter" @click="filterOpen = true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16l-6 7.5V19l-4 2v-8.5z" /></svg>
-        </button>
-        <!-- Privacy mode: one tap when someone can see the screen. -->
-        <button
-          type="button"
-          class="flex h-11 w-11 shrink-0 items-center justify-center rounded-ctl"
-          :class="privacy ? 'bg-brand-tint text-brand' : 'text-ink-700'"
-          :aria-pressed="privacy"
-          :aria-label="t('Privacy mode', 'Modo privacidad')"
-          data-cy="agenda-privacy"
-          @click="togglePrivacy"
-        >
-          <svg v-if="privacy" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.4 5.2A10 10 0 0 1 12 5c5 0 9 4.5 10 7a13 13 0 0 1-3 4.1M6.1 6.1A13 13 0 0 0 2 12c1 2.5 5 7 10 7a10 10 0 0 0 4-.8" /></svg>
-          <svg v-else width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12c1-2.5 5-7 10-7s9 4.5 10 7c-1 2.5-5 7-10 7S3 14.5 2 12zM12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z" /></svg>
-        </button>
-        <!-- On a past day, that day's close (closed late if nobody closed it) -->
-        <NuxtLink v-if="can('payments_allocate')" :to="view === 'day' && day < todayDate ? { path: '/cash', query: { day } } : '/cash'" class="flex h-11 shrink-0 items-center" data-cy="agenda-cash">
-          <span class="flex h-[34px] items-center gap-1.5 rounded-ctl px-2 text-[14px] font-normal text-ink-900">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /></svg>
-            {{ t('Cash', 'Caja') }}
-          </span>
-        </NuxtLink>
       </div>
       <!-- Whose diary and the view. On a phone whose diary is one chip that
            opens the list (design E1); on an iPad the web's tabs, whose badges

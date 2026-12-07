@@ -43,6 +43,9 @@ select {
  */
 :root {
   --plane: 255 255 255;
+  /* A switch that is on: ink, not the brand colour, so the one colour on a
+     screen stays its primary button and the current tab. */
+  --switch-on: 21 23 30;
 
   /* The page is white like the head; what used to be cards on a tint are
      rows and hairline boxes on it. */
@@ -58,6 +61,7 @@ select {
 
 [data-theme='dark'] {
   --plane: 31 33 52;
+  --switch-on: 132 136 166;
 
   --color-surface-page: 31 33 52;
   --color-surface-sidebar: 31 33 52;
@@ -91,6 +95,11 @@ select {
 .qf-lip {
   padding-bottom: 12px;
   border-bottom: 1px solid rgb(var(--color-line-divider));
+}
+
+/* The track of a switch that is on (--switch-on). */
+.bg-switch-on {
+  background-color: rgb(var(--switch-on));
 }
 
 /* A head that stays put while the content scrolls under it. */

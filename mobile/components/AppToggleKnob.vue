@@ -5,7 +5,7 @@ defineProps<{ on: boolean }>()
 </script>
 
 <template>
-  <span class="relative inline-flex h-[26px] w-11 shrink-0 items-center rounded-full transition-colors" :class="on ? 'bg-brand' : 'bg-toggle-off'" aria-hidden="true">
+  <span class="relative inline-flex h-[26px] w-11 shrink-0 items-center rounded-full transition-colors" :class="on ? 'bg-switch-on' : 'bg-toggle-off'" aria-hidden="true">
     <span class="inline-block h-5 w-5 transform rounded-full bg-white transition-transform" :class="on ? 'translate-x-[21px]' : 'translate-x-[3px]'" />
   </span>
 </template>

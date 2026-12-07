@@ -55,7 +55,7 @@ const ICONS: Record<HabitKind, { path: string; tone: string }> = {
           :aria-checked="h.enabled"
           :aria-label="habitLabel(h, lang)"
           class="relative h-7 w-[46px] shrink-0 rounded-full transition-colors"
-          :class="h.enabled ? 'bg-brand' : 'bg-line-control'"
+          :class="h.enabled ? 'bg-switch-on' : 'bg-line-control'"
           data-cy="habit-toggle"
           @click="toggle(h.id)"
         >

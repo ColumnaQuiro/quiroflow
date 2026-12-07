@@ -48,6 +48,6 @@ watch(() => props.practitionerId, load)
             : t('Behind their plan', 'Con retraso sobre su plan')
       }}
     </p>
-    <NuxtLink to="/care-plan-alerts" class="mt-1.5 inline-flex items-center gap-0.5 text-[12px] font-normal text-brand-text hover:text-brand-hover">{{ t('View alerts', 'Ver alertas') }}<UiChevron dir="right" /></NuxtLink>
+    <NuxtLink to="/recalls?tab=late-plans" class="mt-1.5 inline-flex items-center gap-0.5 text-[12px] font-normal text-brand-text hover:text-brand-hover">{{ t('View alerts', 'Ver alertas') }}<UiChevron dir="right" /></NuxtLink>
   </div>
 </template>

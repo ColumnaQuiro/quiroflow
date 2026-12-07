@@ -87,8 +87,8 @@ async function remove() {
 </script>
 
 <template>
-  <section v-if="enabled" aria-labelledby="h-earlier-first-visits" class="mt-6" data-cy="earlier-first-visits">
-    <h2 id="h-earlier-first-visits" class="text-[15px] font-semibold text-ink-900">{{ t('Want to come in sooner for their first visit', 'Quieren adelantar su primera visita') }}</h2>
+  <section v-if="enabled" aria-labelledby="h-earlier-first-visits" class="mt-10" data-cy="earlier-first-visits">
+    <h2 id="h-earlier-first-visits" class="text-[14px] font-semibold text-ink-900">{{ t('Want to come in sooner for their first visit', 'Quieren adelantar su primera visita') }}</h2>
     <p class="mb-3 mt-1 max-w-[70ch] text-[12.5px] leading-snug text-ink-muted">
       {{
         t(
@@ -98,52 +98,58 @@ async function remove() {
       }}
     </p>
 
-    <div class="overflow-x-auto rounded-card border border-line bg-surface shadow-card">
-      <p v-if="!loading && loadError" class="px-4 py-5 text-[13px] text-danger-text" data-cy="earlier-first-visits-error">
-        {{ t(`Couldn't load this list. Nothing has been changed.`, 'No se ha podido cargar esta lista. No se ha cambiado nada.') }}
-      </p>
-      <p v-else-if="!loading && rows.length === 0" class="px-4 py-5 text-[13px] text-ink-muted" data-cy="earlier-first-visits-empty">
-        {{ t('No first visits far enough ahead right now.', 'Ahora mismo no hay primeras visitas lo bastante lejanas.') }}
-      </p>
-      <table v-else class="w-full min-w-[640px] text-[13px]">
-        <thead class="border-b border-line bg-surface-subtle text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">
-          <tr>
-            <th class="px-3 py-2">{{ t('Patient', 'Paciente') }}</th>
-            <th class="px-3 py-2">{{ t('Their first visit', 'Su primera visita') }}</th>
-            <th class="px-3 py-2">{{ t('Status', 'Estado') }}</th>
-            <th class="px-3 py-2">{{ t('Offers sent', 'Ofertas enviadas') }}</th>
-            <th class="px-3 py-2" />
+    <p v-if="!loading && loadError" role="alert" class="flex items-center gap-2 py-3 text-[13px] text-ink-900" data-cy="earlier-first-visits-error">
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" class="shrink-0"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.4" /><path d="M8 4.8v3.6M8 10.9v.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+      {{ t(`Couldn't load this list. Nothing has been changed.`, 'No se ha podido cargar esta lista. No se ha cambiado nada.') }}
+    </p>
+    <p v-else-if="!loading && rows.length === 0" class="py-3 text-[13px] text-ink-muted" data-cy="earlier-first-visits-empty">
+      {{ t('No first visits far enough ahead right now.', 'Ahora mismo no hay primeras visitas lo bastante lejanas.') }}
+    </p>
+    <div v-else class="overflow-x-auto">
+      <table class="w-full min-w-[640px] text-[13px]">
+        <thead class="text-left text-[11px] font-medium uppercase tracking-[.08em] text-ink-muted">
+          <tr class="border-b border-line">
+            <th class="px-3 pb-2.5 font-medium">{{ t('Patient', 'Paciente') }}</th>
+            <th class="px-3 pb-2.5 font-medium">{{ t('Their first visit', 'Su primera visita') }}</th>
+            <th class="px-3 pb-2.5 font-medium">{{ t('Status', 'Estado') }}</th>
+            <th class="px-3 pb-2.5 font-medium">{{ t('Offers sent', 'Ofertas enviadas') }}</th>
+            <th class="w-[60px] px-3 pb-2.5"><span class="sr-only">{{ t('Actions', 'Acciones') }}</span></th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-line-divider">
+        <tbody>
           <template v-if="loading">
-            <tr v-for="i in 2" :key="i">
-              <td class="px-3 py-2.5"><UiSkeleton class="h-3.5 w-28 rounded-ctlSm" /></td>
-              <td class="px-3 py-2.5"><UiSkeleton class="h-3.5 w-32 rounded-ctlSm" /></td>
-              <td class="px-3 py-2.5"><UiSkeleton class="h-5 w-16 rounded-pill" /></td>
-              <td class="px-3 py-2.5"><UiSkeleton class="h-3.5 w-6 rounded-ctlSm" /></td>
-              <td class="px-3 py-2.5" />
+            <tr v-for="i in 2" :key="i" class="border-b border-line-row">
+              <td class="px-3 py-3"><UiSkeleton class="h-3.5 w-28 rounded-ctlSm" /></td>
+              <td class="px-3 py-3"><UiSkeleton class="h-3.5 w-32 rounded-ctlSm" /></td>
+              <td class="px-3 py-3"><UiSkeleton class="h-3.5 w-20 rounded-ctlSm" /></td>
+              <td class="px-3 py-3"><UiSkeleton class="h-3.5 w-6 rounded-ctlSm" /></td>
+              <td class="px-3 py-3" />
             </tr>
           </template>
-          <tr v-for="row in loading ? [] : rows" :key="row.id" data-cy="earlier-first-visit-row">
-            <td class="px-3 py-2">
-              <NuxtLink v-if="row.appointments?.patients" :to="`/patients/${row.appointments.patients.id}`" class="whitespace-nowrap font-normal text-ink-900 hover:text-brand-text">{{ patientName(row) }}</NuxtLink>
-              <span v-else class="whitespace-nowrap text-ink-900">{{ patientName(row) }}</span>
+          <tr v-for="row in loading ? [] : rows" :key="row.id" class="border-b border-line-row align-top" data-cy="earlier-first-visit-row">
+            <td class="px-3 py-3">
+              <NuxtLink v-if="row.appointments?.patients" :to="`/patients/${row.appointments.patients.id}`" class="whitespace-nowrap text-[13.5px] text-ink-900 hover:underline">{{ patientName(row) }}</NuxtLink>
+              <span v-else class="whitespace-nowrap text-[13.5px] text-ink-900">{{ patientName(row) }}</span>
             </td>
-            <td class="px-3 py-2 text-ink-muted2">
+            <td class="px-3 py-3 text-ink-700">
               <span class="whitespace-nowrap">{{ formatDate(row.appointments?.starts_at) }}</span>
-              <span class="block text-[12px]">{{ [row.appointments?.appointment_types?.name, row.appointments?.team_members?.full_name].filter(Boolean).join(' · ') }}</span>
+              <span class="block text-[12px] text-ink-muted">{{ [row.appointments?.appointment_types?.name, row.appointments?.team_members?.full_name].filter(Boolean).join(' · ') }}</span>
             </td>
-            <td class="px-3 py-2">
-              <UiPill v-if="row.status === 'offered'" tone="brand" class="whitespace-nowrap">{{ t('Offer sent', 'Oferta enviada') }}</UiPill>
-              <UiPill v-else-if="row.offers_made >= EARLIER_VISIT_MAX_OFFERS" tone="neutral" class="whitespace-nowrap">{{ t('Already offered', 'Ya se le ofreció') }}</UiPill>
-              <UiPill v-else tone="neutral" class="whitespace-nowrap">{{ t('Waiting', 'Esperando') }}</UiPill>
-              <span v-if="row.status === 'offered'" class="mt-0.5 block whitespace-nowrap text-[12px] text-ink-muted2">
-                {{ formatDate(row.offered_starts_at) }} · {{ t('until', 'hasta las') }} {{ formatTime(row.offer_expires_at) }}
+            <td class="px-3 py-3">
+              <span class="inline-flex items-start gap-2" :class="row.status === 'offered' ? 'text-ink-900' : 'text-ink-muted'">
+                <span aria-hidden="true" class="mt-[5px] h-[7px] w-[7px] shrink-0 rounded-full" :class="row.status === 'offered' ? 'bg-ink-900' : 'border-[1.5px] border-ink-faint'" />
+                <span>
+                  <template v-if="row.status === 'offered'">{{ t('Offer sent', 'Oferta enviada') }}</template>
+                  <template v-else-if="row.offers_made >= EARLIER_VISIT_MAX_OFFERS">{{ t('Already offered', 'Ya se le ofreció') }}</template>
+                  <template v-else>{{ t('Waiting', 'Esperando') }}</template>
+                  <span v-if="row.status === 'offered'" class="block whitespace-nowrap text-[12px] text-ink-muted">
+                    {{ formatDate(row.offered_starts_at) }} · {{ t('until', 'hasta las') }} {{ formatTime(row.offer_expires_at) }}
+                  </span>
+                </span>
               </span>
             </td>
-            <td class="px-3 py-2 tabular-nums text-ink-muted2">{{ row.offers_made }}</td>
-            <td class="px-3 py-2 text-right">
+            <td class="px-3 py-3 tabular-nums text-ink-700">{{ row.offers_made }}</td>
+            <td class="px-3 py-2.5 text-right">
               <UiIconBtn icon="trash" tone="danger" :label="t('Stop offering earlier times', 'No ofrecerle más huecos')" @click="removing = row" />
             </td>
           </tr>

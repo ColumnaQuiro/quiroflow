@@ -3,7 +3,7 @@ import { dateInputValue, newAppointmentFromTopBar, todayAt, waitForPractitioner 
 // A care plan can mark its re-exam visits -- "every 3rd visit", optionally
 // "booked as Revisión" (care_plans.visit_markers). The marked visit says so in
 // its panel (no longer on the calendar block itself); booked as another type it is flagged
-// there, listed on Care Plan Alerts, and put right in one click; and the
+// there (and counted on the Panel), and put right in one click; and the
 // booking form warns before it happens, or books a series' re-exams as the
 // plan's type itself. Visits are counted, not dated: the Nth appointment since
 // the plan started that was not cancelled, missed or deleted.
@@ -109,7 +109,9 @@ describe('Care plan re-exam visits', () => {
     })
   })
 
-  it('booked as the wrong type are listed on Care Plan Alerts, and highlights without a type are not', () => {
+  it('booked as the wrong type are reported as mismatched, and highlights without a type are not', () => {
+    // Care Plan Alerts listed these until it became Recalls › Care plans late;
+    // the Panel counts them now, from the same function, so it is read directly.
     cy.seedStaffAccount().then((account) => {
       seedTypes(account).then(({ ajusteId, revisionId }) => {
         patientDueAReexam(account, 'Lucas', revisionId, ajusteId).then((typed) => {
@@ -117,15 +119,18 @@ describe('Care plan re-exam visits', () => {
             for (const p of [typed, highlight]) {
               cy.task('db:createAppointment', { accountId: account.accountId, clinicId: account.clinicId, patientId: p.id, practitionerId: account.teamMemberId, startsAt: daysFromNow(2, 11).toISOString(), appointmentTypeId: ajusteId })
             }
-            cy.login(account.email, account.password)
-            cy.visit('/care-plan-alerts')
-            cy.get('[data-cy=marker-mismatch-row]').should('have.length', 1)
-            cy.contains('[data-cy=marker-mismatch-row]', 'Lucas Plan').should('contain', '3 · Revisión').and('contain', 'Ajuste')
-            cy.contains('[data-cy=marker-mismatch-row]', 'Lucas Plan').find('[data-cy=marker-mismatch-fix]').click()
-            cy.get('[data-cy=marker-mismatches]').should('contain', 'Every upcoming re-exam is booked as its plan says')
-            cy.task<{ appointment_type_id: string }[]>('db:selectRows', { table: 'appointments', columns: 'appointment_type_id, status', match: { patient_id: typed.id, status: 'booked' } })
-              .its('0.appointment_type_id')
-              .should('eq', revisionId)
+            const today = new Date()
+            today.setHours(0, 0, 0, 0)
+            type Marked = { patient_id: string; mismatch: boolean; status: string; expected_appointment_type_id: string | null; visit_number: number }
+            cy.task<{ data: Marked[] | null; error: string | null }>('db:rpcAsStaff', { email: account.email, password: account.password, fn: 'care_plan_marked_visits', args: { p_from: today.toISOString() } }).then(({ data, error }) => {
+              expect(error).to.equal(null)
+              const wrong = (data ?? []).filter((m) => m.mismatch && m.status === 'booked' && m.expected_appointment_type_id)
+              expect(wrong).to.have.length(1)
+              expect(wrong[0]!.patient_id).to.equal(typed.id)
+              expect(wrong[0]!.visit_number).to.equal(3)
+              expect(wrong[0]!.expected_appointment_type_id).to.equal(revisionId)
+              expect((data ?? []).some((m) => m.patient_id === highlight.id && m.expected_appointment_type_id)).to.equal(false)
+            })
           })
         })
       })

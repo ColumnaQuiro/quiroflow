@@ -92,7 +92,8 @@ describe('Recalls', () => {
       cy.get('[data-cy=recall-log-no-answer]').click()
       row(ids.laura).find('[data-cy=recall-last-contact]').should('contain.text', 'Called, no answer')
 
-      // "Not contacted yet" now leaves her out.
+      // "Not contacted yet" (under the funnel) now leaves her out.
+      cy.get('[data-cy=recalls-more-filters]').click()
       cy.get('[data-cy=recalls-not-contacted]').click()
       cy.get(`[data-cy=recall-row][data-patient-id="${ids.laura}"]`).should('not.exist')
       row(ids.elena).should('exist')

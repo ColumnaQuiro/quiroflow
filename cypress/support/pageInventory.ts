@@ -66,7 +66,6 @@ export const APP_PAGES = [
   '/dashboard',
   '/calendar',
   '/automations',
-  '/care-plan-alerts',
   '/exercises',
   '/setup',
   // The sweep sees the locked/upgrade state, which is what an account
@@ -177,6 +176,7 @@ export const NOT_SWEPT_HERE: Record<string, string> = {
   '/settings/communications-general': 'renamed to /settings/messages and redirects there; asserted in settings/communication-settings.cy.ts',
   '/settings/modalities': 'redirects to /settings; nothing read modalities, so the page left the menu; asserted in settings/services-fields-policies.cy.ts',
   '/settings/invoice-settings': 'redirects to /settings/invoicing; asserted in settings/billing-settings.cy.ts',
+  '/care-plan-alerts': 'became the «Planes con retraso» tab of Recalls and redirects to /recalls?tab=late-plans; asserted in patients/care-plan-cadence.cy.ts',
   '/settings/fiscal-data': 'redirects to /settings/invoicing; asserted in settings/billing-settings.cy.ts',
   '/settings/migrate-attachments': 'retired; redirects to /settings/files; asserted in settings/data-settings.cy.ts',
   '/reports/custom': 'retired; redirects to /reports; asserted in dashboard/report-pages.cy.ts',

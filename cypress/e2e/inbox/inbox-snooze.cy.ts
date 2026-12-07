@@ -38,8 +38,8 @@ describe('Inbox, snoozing a conversation', () => {
         cy.get('[data-cy=thread-snooze]').click()
         cy.get('[data-cy=thread-unsnooze]').click()
         cy.get(`[data-cy=inbox-row][data-key="${nora.id}"]`).should('not.exist')
-        cy.openInboxFilters()
-        cy.get('[data-cy=inbox-snoozed-toggle]').click()
+        // Back to the inbox from the snoozed list: it is there again.
+        cy.get('[data-cy=inbox-view-back]').click()
         row(nora.id).should('exist')
         cy.task<unknown[]>('db:selectRows', { table: 'inbox_snoozes', columns: 'conversation_key', match: { conversation_key: nora.id } }).should('have.length', 0)
       })

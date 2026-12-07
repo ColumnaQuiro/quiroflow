@@ -2438,7 +2438,7 @@ function avatarInitials(name: string) {
                     >{{ t(`Expires in ${patientWindowPill(row.c)!.left}`, `Caduca en ${patientWindowPill(row.c)!.left}`) }} · </span>
                     <span v-if="row.c.followUp" class="font-medium text-ink-900" data-cy="inbox-row-follow-up">{{ t('Follow up', 'Seguimiento') }} · </span>
                     <span v-else-if="row.c.snoozedUntil" data-cy="inbox-row-snoozed">{{ t('Back', 'Vuelve') }} {{ snoozeWhen(row.c.snoozedUntil) }} · </span>
-                    <span>{{ channelName(row.c.channel) }}</span>
+                    <span :title="channelName(row.c.channel)">{{ channelName(row.c.channel) }}</span>
                     <span v-if="row.c.patientId && patientDrafts.has(row.c.patientId)" data-test="draft-ready-badge"> · {{ t('Draft ready', 'Borrador listo') }}</span>
                     <span v-if="row.c.patientId && patientAiStates[row.c.patientId] === 'handling'" data-cy="inbox-row-ai-handling"> · {{ t('AI handling', 'IA gestionando') }}</span>
                     <span v-else-if="row.c.patientId && patientAiStates[row.c.patientId] === 'needs_human'" class="font-medium text-ink-900" data-cy="inbox-row-needs-human"> · {{ t('Needs a person', 'Necesita una persona') }}</span>

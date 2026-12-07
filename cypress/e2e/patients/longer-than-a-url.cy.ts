@@ -40,7 +40,7 @@ describe('A patient list longer than one request can name', () => {
       cy.contains('321 patients', { timeout: 15000 }).should('be.visible')
 
       captureCsv()
-      cy.contains('button', 'Export').click()
+      cy.get('[data-cy=patients-export]').click()
       cy.window()
         .its('__csv', { timeout: 20000 })
         .then((blob: Blob) => blob.text())

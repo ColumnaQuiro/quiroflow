@@ -159,7 +159,7 @@ describe('Exporting the patient list', () => {
         // nothing, and nothing on screen said why.
         cy.get('input[type="search"]').type('Inactiva')
         cy.contains('Inés Inactiva').should('be.visible')
-        cy.contains('Archived').should('be.visible')
+        cy.get('[data-cy=patient-row-status]').should('contain', 'Archived')
         cy.contains('Alba Activa').should('not.exist')
       })
     })
@@ -184,7 +184,7 @@ describe('Exporting the patient list', () => {
       // Unfiltered: both. Stubbed once for the whole test -- sinon refuses
       // to wrap the same method twice.
       captureCsv()
-      cy.contains('button', 'Export').click()
+      cy.get('[data-cy=patients-export]').click()
       csvText().then((text: string) => {
         expect(text).to.contain('Deudora')
         expect(text).to.contain('Saldada')
@@ -202,7 +202,7 @@ describe('Exporting the patient list', () => {
       cy.contains('Saldada Aldia').should('not.exist')
 
       cy.window().then((win) => { delete (win as any).__csv })
-      cy.contains('button', 'Export').click()
+      cy.get('[data-cy=patients-export]').click()
       cy.window().its('__csv').should('exist')
       csvText().then((text: string) => {
         expect(text, 'the filtered-out patient').to.not.contain('Saldada')
@@ -220,7 +220,7 @@ describe('Exporting the patient list', () => {
         cy.contains('Cifra Exacta').should('be.visible')
 
         captureCsv()
-        cy.contains('button', 'Export').click()
+        cy.get('[data-cy=patients-export]').click()
         csvText().then((text: string) => {
           // 1.234,56 would read as a thousands-separated integer to a
           // spreadsheet and as two columns to a comma-delimited parser.

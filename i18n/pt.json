@@ -12701,6 +12701,11 @@
   "Tokens and documentation": "Tokens e documentação",
   "Tell another system about changes": "Avisar outro sistema das alterações",
   "No WhatsApp template chosen": "Falta escolher o modelo de WhatsApp",
-  "1 product low on stock": "1 produto com pouco stock"
+  "1 product low on stock": "1 produto com pouco stock",
+  "Open the clinical record": "Abrir o processo clínico",
+  "Import patients": "Importar pacientes",
+  "No patients yet.": "Ainda não há pacientes.",
+  "Add one with the + at the top, or bring your list in with Import.": "Adicione um com o + em cima, ou traga a sua lista com Importar.",
+  "Active or inactive": "Ativo ou inativo"
  }
 }

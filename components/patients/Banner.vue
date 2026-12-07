@@ -61,6 +61,23 @@ const initials = computed(() =>
 
 const age = computed(() => patientAge(props.patient.date_of_birth))
 
+// Active / Inactive beside the name (utils/patientActivity.ts), from the same
+// summary the patient list reads, so the two never disagree. Archived keeps
+// its own pill below; until the visits are in, nothing is shown.
+const supabase = useSupabaseClient()
+const visits = ref<{ last: string | null; next: string | null } | null>(null)
+async function loadActivity(id: string) {
+  const { data, error } = await supabase.rpc('patient_list_visit_summary', { p_patient_ids: [id] })
+  if (error || id !== props.patient.id) return
+  visits.value = { last: data?.[0]?.last_visit_at ?? null, next: data?.[0]?.next_visit_at ?? null }
+}
+watch(() => props.patient.id, (id) => { visits.value = null; loadActivity(id) }, { immediate: true })
+const activity = computed(() =>
+  props.patient.status === 'inactive' || !visits.value
+    ? null
+    : patientActivity({ status: props.patient.status, lastVisitAt: visits.value.last, nextVisitAt: visits.value.next }),
+)
+
 const identityLine = computed(() => {
   const parts: string[] = []
   if (age.value !== null) parts.push(t(`${age.value} years old`, `${age.value} años`))
@@ -155,6 +172,20 @@ const telHref = computed(() => (phone.value ? `tel:${phone.value.replace(/[^\d+]
                shown nowhere but that dialog. Not when it is only the first
                name again (distinctPreferredName). -->
           <span v-if="preferredName" class="text-[14px] text-ink-muted" data-cy="banner-preferred-name">“{{ preferredName }}”</span>
+          <span
+            v-if="activity"
+            class="inline-flex items-center gap-1.5 text-[12.5px]"
+            :class="activity === 'active' ? 'text-ink-700' : 'text-ink-muted'"
+            data-cy="banner-activity"
+            :data-activity="activity"
+          >
+            <span
+              aria-hidden="true"
+              class="h-[7px] w-[7px] shrink-0 rounded-full border-[1.5px]"
+              :class="activity === 'active' ? 'border-ink-900 bg-ink-900' : 'border-ink-faint bg-transparent'"
+            />
+            {{ patientActivityLabel(activity, patient.gender, t) }}
+          </span>
           <!-- Pills are alerts, not readouts: each one is something a
                receptionist has to act differently because of. -->
           <UiPill v-if="isVip" tone="brand">{{ t('VIP', 'VIP') }}</UiPill>
@@ -189,30 +220,59 @@ const telHref = computed(() => (phone.value ? `tel:${phone.value.replace(/[^\d+]
            the only route to Archive, Merge, Delete and Take payment, and
            hiding it below lg put all four out of reach on a phone, which is
            what half this clinic's front desk actually uses. -->
-      <div ref="menuRoot" class="relative flex shrink-0 items-center gap-2">
+      <!-- Icons only, no fill until hovered, each named on hover by the
+           app's tooltip (data-tip). Take payment stays in the menu too: the
+           phone has no row of icons. -->
+      <div ref="menuRoot" class="relative flex shrink-0 items-center gap-1">
         <button
           v-if="messageable"
           type="button"
-          class="hidden h-9 touch:h-11 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[13.5px] font-normal text-ink-700 outline-none hover:border-line-controlHover focus-visible:shadow-focus lg:flex"
+          data-cy="banner-message"
+          :aria-label="t('Send a message', 'Enviar un mensaje')"
+          :data-tip="t('Send a message', 'Enviar un mensaje')"
+          class="hidden h-9 w-9 items-center justify-center rounded-ctl text-ink-600 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus touch:h-11 touch:w-11 lg:flex"
           @click="$emit('message')"
         >
-          {{ t('Message', 'Mensaje') }}
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4">
+            <path d="M2.75 4.25a1.5 1.5 0 0 1 1.5-1.5h7.5a1.5 1.5 0 0 1 1.5 1.5v5.5a1.5 1.5 0 0 1-1.5 1.5H7l-3 2.25v-2.25h.25a1.5 1.5 0 0 1-1.5-1.5z" />
+          </svg>
+        </button>
+        <button
+          v-if="canEdit && canCharge !== false"
+          type="button"
+          data-cy="banner-charge"
+          :aria-label="t('Take payment', 'Cobrar')"
+          :data-tip="t('Take payment', 'Cobrar')"
+          class="hidden h-9 w-9 items-center justify-center rounded-ctl text-ink-600 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus touch:h-11 touch:w-11 lg:flex"
+          @click="$emit('charge')"
+        >
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4">
+            <rect x="1.75" y="3.75" width="12.5" height="8.5" rx="1.5" />
+            <path d="M1.75 6.75h12.5M4.5 9.75h2" />
+          </svg>
         </button>
         <button
           v-if="canBook"
           type="button"
-          class="hidden h-9 touch:h-11 items-center rounded-ctl bg-brand px-3.5 text-[13.5px] font-normal text-brand-on outline-none hover:bg-brand-hover focus-visible:shadow-focus lg:flex"
+          data-cy="banner-book"
+          :aria-label="t('Book visit', 'Reservar visita')"
+          :data-tip="t('Book visit', 'Reservar visita')"
+          class="hidden h-9 w-9 items-center justify-center rounded-ctl text-ink-600 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus touch:h-11 touch:w-11 lg:flex"
           @click="$emit('book')"
         >
-          {{ t('Book visit', 'Reservar visita') }}
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4">
+            <rect x="2.25" y="3.25" width="11.5" height="10.5" rx="1.5" />
+            <path d="M2.25 6.5h11.5M5.5 1.75v2.5M10.5 1.75v2.5M8 8.5v3.25M6.375 10.125h3.25" />
+          </svg>
         </button>
         <button
           v-if="canManageRecord || canEdit"
           ref="menuButton"
           type="button"
           :aria-label="t('More actions', 'Más acciones')"
+          :data-tip="menuOpen ? undefined : t('More actions', 'Más acciones')"
           :aria-expanded="menuOpen"
-          class="flex h-9 touch:h-11 w-9 touch:w-11 items-center justify-center rounded-ctl border border-line-control bg-surface text-ink-muted outline-none hover:text-ink-700 focus-visible:shadow-focus"
+          class="flex h-9 touch:h-11 w-9 touch:w-11 items-center justify-center rounded-ctl text-ink-600 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus"
           @click="menuOpen = !menuOpen"
         >
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="h-[18px] w-[18px]">

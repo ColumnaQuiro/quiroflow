@@ -110,7 +110,10 @@ describe('Custom patient fields', () => {
       cy.get('[data-cy=fields-save]').should('be.disabled')
 
       cy.visit('/patients')
-      cy.clickUntil('button:contains("New patient")', '#first-name')
+      // New patient lives in the top bar's + (AppNewMenu) since the list's own button went.
+      cy.clickUntil('[data-cy=new-menu]', '[data-cy=new-menu-patient]')
+      cy.get('[data-cy=new-menu-patient]').click()
+      cy.get('#first-name').should('be.visible')
       cy.get('#first-name').type('Iker')
       cy.get('#last-name').type('Nuevo')
       cy.get('[data-cy=new-patient-custom-field][data-key=lateralidad] select').select('Zurdo')

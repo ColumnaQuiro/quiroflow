@@ -22,6 +22,8 @@ import { rulesAreEmpty, sanitizeAudienceRules, type AudienceRules } from '~/util
 
 export interface PatientFilters {
   status?: 'inactive' | 'any'
+  /** Still coming or not (utils/patientActivity.ts), among those the status lets through. */
+  activity?: 'active' | 'inactive'
   q?: string
   tags?: string[]
   /** Patient types (patient_type_members), any of these ids. */
@@ -62,6 +64,7 @@ export const FAMILY_FILTERS: readonly PatientFamilyFilter[] = ['linked', 'none',
 
 export interface PatientFilterForm {
   status: 'active' | 'inactive' | 'any'
+  activity: '' | 'active' | 'inactive'
   q: string
   tags: string[]
   types: string[]
@@ -92,6 +95,7 @@ export interface PatientFilterForm {
 export function emptyFilterForm(): PatientFilterForm {
   return {
     status: 'active',
+    activity: '',
     q: '',
     tags: [],
     types: [],
@@ -145,6 +149,9 @@ export function normalizeFilters(input: Record<string, unknown>): PatientFilters
   const out: PatientFilters = {}
   const status = oneOf(input.status, ['inactive', 'any'] as const)
   if (status) out.status = status
+  // Archived people are neither: the filter only narrows those still on file.
+  const activity = status === 'inactive' ? undefined : oneOf(input.activity, ['active', 'inactive'] as const)
+  if (activity) out.activity = activity
   const q = typeof input.q === 'string' ? input.q.trim() : ''
   if (q) out.q = q
   const rawTags = Array.isArray(input.tags) ? input.tags : typeof input.tags === 'string' ? input.tags.split(',') : []
@@ -215,6 +222,7 @@ export function filtersToForm(filters: PatientFilters): PatientFilterForm {
     ...emptyFilterForm(),
     ...f,
     status: f.status ?? 'active',
+    activity: f.activity ?? '',
     tags: f.tags ?? [],
     types: f.types ?? [],
     bonoSessionsMax: f.bonoSessionsMax === undefined ? '' : String(f.bonoSessionsMax),

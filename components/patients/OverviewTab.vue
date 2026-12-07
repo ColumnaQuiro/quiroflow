@@ -535,16 +535,31 @@ function onDetailsUpdated() {
       <PatientsActivityTimeline ref="timeline" :patient-id="patient.id" />
     </div>
 
-    <!-- Side column -->
-    <div class="flex w-full shrink-0 flex-col gap-4 xl:w-[356px]">
-      <section aria-labelledby="ov-clinical" class="rounded-card border border-line bg-surface p-4 shadow-card">
+    <!-- Side column. One column, no cards: a small label, the facts under it,
+         a hairline between blocks (canvas "Pacientes — lujo y simplicidad",
+         7 Dec 2026). The red flag is the one block in colour, and leads. -->
+    <div class="flex w-full shrink-0 flex-col gap-5 xl:w-[320px]">
+      <div v-if="hasRedFlags" class="rounded-ctl bg-danger-bg px-3.5 py-3" data-cy="overview-red-flags">
+        <p class="text-[12px] font-semibold text-danger-text">{{ t('Red flags', 'Señales rojas') }}</p>
+        <p class="mt-1 line-clamp-4 whitespace-pre-line break-words text-[13px] text-ink-700">{{ patient.red_flags }}</p>
+      </div>
+      <p v-if="hasYellowFlags" class="-mt-2 line-clamp-3 whitespace-pre-line break-words text-[13px] text-ink-600" data-cy="overview-yellow-flags">
+        <span class="font-semibold text-ink-700">{{ t('Yellow flags', 'Señales amarillas') }}</span> · {{ patient.yellow_flags }}
+      </p>
+
+      <section aria-labelledby="ov-clinical" class="border-t border-line pt-5 first:border-t-0 first:pt-0">
         <div class="flex items-center justify-between gap-2">
-          <h2 id="ov-clinical" class="text-[13.5px] font-semibold text-ink-700">{{ t('Clinical snapshot', 'Resumen clínico') }}</h2>
+          <h2 id="ov-clinical" class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('Clinical snapshot', 'Resumen clínico') }}</h2>
           <NuxtLink
             :to="`/patients/${patient.id}?tab=clinical`"
-            class="text-[12.5px] font-normal text-brand-text outline-none hover:underline focus-visible:shadow-focus"
+            :aria-label="t('Open the clinical record', 'Abrir la historia clínica')"
+            :data-tip="t('Open the clinical record', 'Abrir la historia clínica')"
+            class="flex h-7 w-7 items-center justify-center rounded-ctlSm text-ink-600 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus touch:h-10 touch:w-10"
           >
-            {{ t('Open', 'Abrir') }}
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4">
+              <path d="M6 3.25H4.25a1.5 1.5 0 0 0-1.5 1.5v7a1.5 1.5 0 0 0 1.5 1.5h7a1.5 1.5 0 0 0 1.5-1.5V10" />
+              <path d="M9 2.75h4.25V7M13 3l-5.5 5.5" />
+            </svg>
           </NuxtLink>
         </div>
 
@@ -558,13 +573,6 @@ function onDetailsUpdated() {
             <dd class="mt-0.5 line-clamp-4 whitespace-pre-line break-words text-[13.5px] text-ink-700">{{ patient.diagnosis?.trim() || t('Not recorded', 'Sin registrar') }}</dd>
           </div>
         </dl>
-
-        <!-- A pill says there is something to read. The flags are free text,
-             so it cannot honestly say how many. -->
-        <div v-if="hasRedFlags || hasYellowFlags" class="mt-3 flex flex-wrap gap-1.5">
-          <UiPill v-if="hasRedFlags" tone="danger">{{ t('Red flags', 'Señales rojas') }}</UiPill>
-          <UiPill v-if="hasYellowFlags" tone="warning">{{ t('Yellow flags', 'Señales amarillas') }}</UiPill>
-        </div>
       </section>
 
       <PatientsBonosCard :patient-id="patient.id" :preloaded="bonosPreload" />
@@ -577,8 +585,8 @@ function onDetailsUpdated() {
            patient with one coming (CareStopCard). -->
       <PatientsCareStopCard v-if="!apptLoading && !apptFailed" :patient="patient" :booked="!!nextAppt" :preloaded="careStopPreload" />
 
-      <section aria-labelledby="ov-details" class="rounded-card border border-line bg-surface p-4 shadow-card">
-        <h2 id="ov-details" class="text-[13.5px] font-semibold text-ink-700">{{ t('Patient details', 'Datos del paciente') }}</h2>
+      <section aria-labelledby="ov-details" class="border-t border-line pt-5 first:border-t-0 first:pt-0">
+        <h2 id="ov-details" class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('Patient details', 'Datos del paciente') }}</h2>
         <dl class="mt-3 space-y-2.5">
           <div v-for="field in glanceFields" :key="field.key">
             <dt class="text-[11.5px] text-ink-muted2">{{ field.label }}</dt>
@@ -594,7 +602,7 @@ function onDetailsUpdated() {
         <button
           v-if="can('patients_edit')"
           type="button"
-          class="mt-3 flex h-9 w-full items-center justify-center rounded-ctl border border-line-control text-[13px] font-normal text-ink-700 outline-none hover:border-line-controlHover focus-visible:shadow-focus touch:h-11"
+          class="mt-3 -ml-1 inline-flex h-8 items-center rounded-ctlSm px-1 text-[12.5px] font-normal text-ink-700 underline decoration-line-control underline-offset-[3px] outline-none hover:decoration-ink-700 focus-visible:shadow-focus touch:h-11"
           @click="detailsOpen = true"
         >
           {{ t('Edit all details', 'Editar todos los datos') }}
@@ -602,7 +610,7 @@ function onDetailsUpdated() {
         <button
           v-else
           type="button"
-          class="mt-3 flex h-9 w-full items-center justify-center rounded-ctl border border-line-control text-[13px] font-normal text-ink-700 outline-none hover:border-line-controlHover focus-visible:shadow-focus touch:h-11"
+          class="mt-3 -ml-1 inline-flex h-8 items-center rounded-ctlSm px-1 text-[12.5px] font-normal text-ink-700 underline decoration-line-control underline-offset-[3px] outline-none hover:decoration-ink-700 focus-visible:shadow-focus touch:h-11"
           @click="detailsOpen = true"
         >
           {{ t('View all details', 'Ver todos los datos') }}

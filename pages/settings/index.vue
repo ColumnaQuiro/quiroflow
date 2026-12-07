@@ -35,63 +35,113 @@ const ICONS = {
 }
 
 const t = useT()
+const supabase = useSupabaseClient()
+const store = useAccountStore()
 
-// The cards are the Settings menu, with a line of description each: the
-// groups, labels, order and who sees what come from useSettingsNavItems, the
-// same definition the menu and the command palette read. This page used to
-// keep a list of its own, and had fallen four pages behind the menu.
-// A page with no entry here still gets its card, without a description.
+// The Settings menu, with a short line under each page: the groups, labels,
+// order and who sees what come from useSettingsNavItems, the same definition
+// the menu and the command palette read. This page used to keep a list of
+// its own, and had fallen four pages behind the menu. A page with no entry
+// here is still listed, without a line.
+//
+// Laid out as the owner chose on 7 Dec 2026 ("Ajustes — lujo y simplicidad",
+// option C): no cards, the group's name on the left, a plain line icon. The
+// lines say what a page is for in a few words; what used to be a paragraph
+// here belongs on the page itself.
 const DETAILS = computed<Record<string, { description: string; icon: string }>>(() => ({
-  '/settings/integrations': { description: t('WhatsApp, Instagram, Stripe, GoCardless and Meta: what is connected, and connecting the rest.', 'WhatsApp, Instagram, Stripe, GoCardless y Meta: lo que tienes conectado, y conectar lo demás.'), icon: ICONS.link },
-  '/settings/clinics': { description: t('Locations your practice operates from.', 'Las sedes desde las que opera tu clínica.'), icon: ICONS.building },
-  '/settings/online-booking': { description: t('What can be booked online and by whom, the booking window, discount codes, its look and its texts.', 'Qué se puede reservar online y quién, la ventana de reserva, códigos de descuento, su aspecto y sus textos.'), icon: ICONS.globe },
-  '/settings/team': { description: t('Who signs in, their role, who sees patients, invites and two-factor login.', 'Quién entra, su rol, quién atiende pacientes, invitaciones y verificación en dos pasos.'), icon: ICONS.users },
-  '/settings/roles': { description: t('Control what each role can see and do.', 'Controla qué puede ver y hacer cada rol.'), icon: ICONS.lockClosed },
-  '/settings/appointment-types': { description: t('Visit types, durations, colors, default price.', 'Tipos de visita, duraciones, colores, precio predeterminado.'), icon: ICONS.tag },
-  '/settings/reschedule-reasons': { description: t('What a patient can be charged for moving, cancelling or missing a visit, and the reasons for moving one.', 'Lo que se puede cobrar por mover, cancelar o no venir a una cita, y los motivos para moverla.'), icon: ICONS.calendar },
-  '/settings/rooms': { description: t('The rooms appointments are booked into, per clinic.', 'Las salas en las que se reservan las citas, en cada clínica.'), icon: ICONS.calendar },
-  '/settings/app': { description: t("Join code and QR, store links, what patients can do in the app, announcements, and install stats.", 'Código de acceso y QR, enlaces a las tiendas, lo que los pacientes pueden hacer en la app, avisos y estadísticas de instalación.'), icon: ICONS.devicePhoneMobile },
-  '/settings/branding': { description: t('Your logo, name and colour in the patient app.', 'Tu logo, tu nombre y tu color en la app de pacientes.'), icon: ICONS.swatch },
-  '/settings/referral-sources': { description: t('The options on a patient\'s referral source field.', 'Las opciones del campo de fuente de referencia del paciente.'), icon: ICONS.tag },
-  '/settings/tags': { description: t('Every tag your patients carry and how many have each: rename, merge and delete them.', 'Todas las etiquetas de tus pacientes y cuántos tiene cada una: renómbralas, únelas y elimínalas.'), icon: ICONS.tag },
-  '/settings/patient-types': { description: t('Groups such as Young or Over 65, which can bring exercises with them and start automations.', 'Grupos como Joven o Mayor de 65, que pueden traer ejercicios y disparar automatizaciones.'), icon: ICONS.tag },
-  '/settings/note-templates': { description: t('The shape of the visit note for each kind of visit, and what arrives filled in from the patient’s forms.', 'La forma de la nota según el tipo de visita, y qué llega relleno de los formularios del paciente.'), icon: ICONS.calendar },
-  '/settings/care-plans': { description: t('What the review at the end of a plan proposes: maintenance, discharge and the habits pack.', 'Lo que propone la revisión al final de un plan: mantenimiento, alta y paquete de hábitos.'), icon: ICONS.calendar },
-  '/settings/new-patient-fields': { description: t('Which fields Add patient asks for, and the country a phone number is from.', 'Qué campos pide Añadir paciente, y de qué país es un teléfono por defecto.'), icon: ICONS.userCircle },
-  '/settings/custom-fields': { description: t('Your own fields on the patient record, clinical or admin.', 'Campos propios en la ficha del paciente, clínicos o administrativos.'), icon: ICONS.tag },
-  '/settings/services': { description: t('What you bill for.', 'Lo que facturas.'), icon: ICONS.shoppingBag },
-  '/settings/products': { description: t('What you sell over the counter: stock, deliveries and margin.', 'Lo que vendes en mostrador: stock, entradas de mercancía y margen.'), icon: ICONS.shoppingBag },
-  '/settings/packages': { description: t('Session bundle templates you can sell to patients.', 'Plantillas de bonos de sesiones que puedes vender a pacientes.'), icon: ICONS.gift },
-  '/settings/memberships': { description: t('Recurring plan templates for patients.', 'Plantillas de planes recurrentes para pacientes.'), icon: ICONS.badgeCheck },
-  '/settings/payments': { description: t('The methods staff record payments with, and card payments through Stripe.', 'Los métodos con los que se registran los pagos, y los cobros con tarjeta mediante Stripe.'), icon: ICONS.creditCard },
-  '/settings/invoicing': { description: t('Fiscal data, numbering, what receipts show and the receipt email.', 'Datos fiscales, numeración, qué muestran los recibos y el correo del recibo.'), icon: ICONS.documentText },
-  '/settings/verifactu': { description: t('Send invoicing records to the AEAT: test or live, and the certificate they are sent with.', 'Envío de registros de facturación a la AEAT: pruebas o producción, y el certificado con el que se envían.'), icon: ICONS.lockClosed },
-  '/settings/messages': { description: t('The confirmation and reminder patients are sent around each appointment.', 'La confirmación y el recordatorio que reciben los pacientes en torno a cada cita.'), icon: ICONS.bolt },
-  '/settings/whatsapp': { description: t('Your WhatsApp number, and the templates confirmations, reminders and recalls are sent with.', 'Tu número de WhatsApp y las plantillas con las que se envían confirmaciones, recordatorios y revisiones.'), icon: ICONS.chatBubble },
-  '/settings/instagram': { description: t('Instagram DMs and Facebook Messenger in the Inbox, answered from there.', 'Los mensajes de Instagram y Facebook Messenger en la Bandeja, respondidos desde allí.'), icon: ICONS.chatBubble },
-  '/settings/webchat': { description: t('A chat button on your own website, answered from the Inbox.', 'Un botón de chat en tu propia web, respondido desde la Bandeja.'), icon: ICONS.chatBubble },
-  '/settings/team-alerts': { description: t('Who at the clinic is told, by email or WhatsApp, when a booking or a lead comes in.', 'A quién de la clínica se avisa, por correo o WhatsApp, cuando entra una reserva o un lead.'), icon: ICONS.bolt },
-  '/settings/reviews': { description: t('Your Google review link, where review requests send happy patients.', 'Tu enlace de reseñas de Google, adonde las solicitudes de reseña envían a los pacientes contentos.'), icon: ICONS.badgeCheck },
-  '/settings/saved-replies': { description: t('Pre-written answers your team can insert into the Inbox composer.', 'Respuestas predefinidas que tu equipo puede insertar en el compositor de la Bandeja de entrada.'), icon: ICONS.bookmark },
-  '/settings/docs': { description: t('Reusable document templates with patient field placeholders.', 'Plantillas de documentos reutilizables con campos de paciente.'), icon: ICONS.documentText },
-  '/settings/letters': { description: t('Templates for the letters you write about a patient, printed on your letterhead.', 'Plantillas de las cartas que escribís sobre un paciente, impresas con vuestro membrete.'), icon: ICONS.documentText },
-  '/settings/leads': { description: t('How leads move through the pipeline, what they are worth, and the Facebook and Instagram ads they come from.', 'Cómo avanzan los leads por el embudo, cuánto valen, y los anuncios de Facebook e Instagram de los que llegan.'), icon: ICONS.bolt },
-  '/settings/recalls': { description: t('Who follows up a new recall, and the reasons patients stop coming that Reports › Retention counts.', 'Quién hace el seguimiento de una recuperación nueva, y los motivos por los que dejan de venir que cuenta Informes › Retención.'), icon: ICONS.bookmark },
-  '/settings/import': { description: t('Bring records across from PracticeHub, or patients from a CSV file.', 'Trae los registros desde PracticeHub, o pacientes desde un archivo CSV.'), icon: ICONS.arrowDownTray },
-  '/settings/files': { description: t('Files still missing after a migration, and shrinking the ones already here.', 'Archivos que faltan tras una migración, y reducir el tamaño de los que ya están.'), icon: ICONS.paperClip },
-  '/settings/activity': { description: t('Who changed what, who opened which patient record, and who signed in.', 'Quién cambió qué, quién abrió la ficha de cada paciente y quién inició sesión.'), icon: ICONS.lockClosed },
-  '/settings/developers': { description: t('Create scoped API tokens, see recent API activity, and read the developer documentation.', 'Crea tokens de API con permisos, consulta la actividad reciente de la API y lee la documentación para desarrolladores.'), icon: ICONS.codeBracket },
-  '/settings/webhooks': { description: t('Have QuiroFlow tell another system when a patient, appointment or receipt changes.', 'Que QuiroFlow avise a otro sistema cuando cambia un paciente, una cita o un recibo.'), icon: ICONS.bolt },
-  '/settings/education': { description: t('Your library of short articles and videos to send to patients.', 'Tu biblioteca de lecturas y vídeos breves para enviar a los pacientes.'), icon: ICONS.documentText },
-  '/settings/gift-vouchers': { description: t('What you sell as a gift on your public page, how long it lasts, and every voucher sold.', 'Lo que vendes como regalo en tu página pública, cuánto dura, y cada bono vendido.'), icon: ICONS.gift },
-  '/settings/third-parties': { description: t("Insurers and companies you bill on a patient's behalf, and what each pays.", 'Mutuas y empresas a las que facturas por cuenta de un paciente, y lo que paga cada una.'), icon: ICONS.building },
-  '/settings/privacy': { description: t('How long records are kept, and the ones past that period.', 'Cuánto tiempo se conservan las historias, y las que ya han superado ese plazo.'), icon: ICONS.lockClosed },
+  '/settings/integrations': { description: t('WhatsApp, Instagram, Stripe and Meta', 'WhatsApp, Instagram, Stripe y Meta'), icon: ICONS.link },
+  '/settings/clinics': { description: t('Locations, hours and holidays', 'Sedes, horarios y festivos'), icon: ICONS.building },
+  '/settings/team': { description: t('Who signs in and what they do', 'Quién entra y qué hace'), icon: ICONS.users },
+  '/settings/roles': { description: t('What each role can see and do', 'Qué puede ver y hacer cada rol'), icon: ICONS.lockClosed },
+  '/settings/appointment-types': { description: t('Duration, colour and price', 'Duración, color y precio'), icon: ICONS.tag },
+  '/settings/reschedule-reasons': { description: t('What moving or cancelling costs', 'Lo que cuesta mover o cancelar'), icon: ICONS.calendar },
+  '/settings/rooms': { description: t('Where each visit is booked', 'Dónde se reserva cada cita'), icon: ICONS.calendar },
+  '/settings/online-booking': { description: t('What can be booked online, and when', 'Qué se reserva online y cuándo'), icon: ICONS.globe },
+  '/settings/app': { description: t('Join code, QR and announcements', 'Código, QR y avisos'), icon: ICONS.devicePhoneMobile },
+  '/settings/branding': { description: t('Your logo and colour in the app', 'Tu logo y tu color en la app'), icon: ICONS.swatch },
+  '/settings/patient-types': { description: t('Groups such as Young or Over 65', 'Grupos como Joven o Mayor de 65'), icon: ICONS.tag },
+  '/settings/referral-sources': { description: t('How patients found you', 'Cómo te conocieron'), icon: ICONS.tag },
+  '/settings/tags': { description: t('Rename, merge and delete', 'Renombrar, unir y borrar'), icon: ICONS.tag },
+  '/settings/new-patient-fields': { description: t('What Add patient asks for', 'Qué pide Añadir paciente'), icon: ICONS.userCircle },
+  '/settings/custom-fields': { description: t('Your own fields on the record', 'Tus propios campos en la ficha'), icon: ICONS.tag },
+  '/settings/care-plans': { description: t('Review, maintenance and discharge', 'Revisión, mantenimiento y alta'), icon: ICONS.calendar },
+  '/settings/note-templates': { description: t('The note for each kind of visit', 'La nota según el tipo de visita'), icon: ICONS.documentText },
+  '/settings/docs': { description: t('Templates with the patient’s details', 'Plantillas con los datos del paciente'), icon: ICONS.documentText },
+  '/settings/letters': { description: t('Printed on your letterhead', 'Con vuestro membrete'), icon: ICONS.documentText },
+  '/settings/education': { description: t('Readings and videos for patients', 'Lecturas y vídeos para pacientes'), icon: ICONS.documentText },
+  '/settings/services': { description: t('What you bill for', 'Lo que facturas'), icon: ICONS.shoppingBag },
+  '/settings/products': { description: t('Counter sales, stock and margin', 'Mostrador, stock y margen'), icon: ICONS.shoppingBag },
+  '/settings/packages': { description: t('Session bundles', 'Bonos de sesiones'), icon: ICONS.gift },
+  '/settings/gift-vouchers': { description: t('What you sell as a gift', 'Lo que vendes para regalar'), icon: ICONS.gift },
+  '/settings/memberships': { description: t('Recurring plans', 'Planes recurrentes'), icon: ICONS.badgeCheck },
+  '/settings/payments': { description: t('Methods, and cards through Stripe', 'Métodos y tarjeta con Stripe'), icon: ICONS.creditCard },
+  '/settings/invoicing': { description: t('Fiscal data and numbering', 'Datos fiscales y numeración'), icon: ICONS.documentText },
+  '/settings/verifactu': { description: t('Records sent to the AEAT', 'Envío de registros a la AEAT'), icon: ICONS.lockClosed },
+  '/settings/third-parties': { description: t('Insurers and companies', 'Mutuas y empresas'), icon: ICONS.building },
+  '/settings/messages': { description: t('Confirmation and reminder', 'Confirmación y recordatorio'), icon: ICONS.bolt },
+  '/settings/whatsapp': { description: t('Your number and templates', 'Tu número y las plantillas'), icon: ICONS.chatBubble },
+  '/settings/instagram': { description: t('Direct messages in the Inbox', 'Mensajes directos en la Bandeja'), icon: ICONS.chatBubble },
+  '/settings/webchat': { description: t('A chat button on your website', 'Un botón de chat en tu web'), icon: ICONS.chatBubble },
+  '/settings/saved-replies': { description: t('Ready-made answers for the Inbox', 'Respuestas listas para la Bandeja'), icon: ICONS.bookmark },
+  '/settings/team-alerts': { description: t('Who hears about bookings and leads', 'A quién avisar de reservas y leads'), icon: ICONS.bolt },
+  '/settings/leads': { description: t('Pipeline and ads', 'Embudo y anuncios'), icon: ICONS.bolt },
+  '/settings/recalls': { description: t('Who follows up, and why patients stop', 'Quién llama y por qué dejan de venir'), icon: ICONS.bookmark },
+  '/settings/reviews': { description: t('Your Google review link', 'Tu enlace de reseñas de Google'), icon: ICONS.badgeCheck },
+  '/settings/import': { description: t('From PracticeHub or a CSV file', 'Desde PracticeHub o un archivo CSV'), icon: ICONS.arrowDownTray },
+  '/settings/files': { description: t('Missing files and their size', 'Archivos que faltan y su tamaño'), icon: ICONS.paperClip },
+  '/settings/activity': { description: t('Who changed and opened what', 'Quién cambió y abrió qué'), icon: ICONS.lockClosed },
+  '/settings/privacy': { description: t('How long records are kept', 'Cuánto se conservan las historias'), icon: ICONS.lockClosed },
+  '/settings/developers': { description: t('Tokens and documentation', 'Tokens y documentación'), icon: ICONS.codeBracket },
+  '/settings/webhooks': { description: t('Tell another system about changes', 'Avisar a otro sistema de los cambios'), icon: ICONS.bolt },
 }))
+
+// A page that needs looking at says so under its line, the way the owner
+// asked when choosing option C. Only checks that cost one small read each,
+// and only for pages this person can open; a check that fails says nothing
+// rather than putting a wrong warning on the page.
+const attention = ref<Record<string, string>>({})
 const { groups: navGroups } = useSettingsNavItems()
+const visible = computed(() => new Set(navGroups.value.flatMap((g) => g.items.map((i) => i.to))))
+
+async function loadAttention() {
+  const found: Record<string, string> = {}
+  const checks: Promise<void>[] = []
+  if (visible.value.has('/settings/messages')) {
+    checks.push(
+      (async () => {
+        const { data, error } = await supabase
+          .from('accounts')
+          .select('appointment_confirmation_enabled, appointment_confirmation_channels, appointment_reminder_enabled, appointment_reminder_channels, whatsapp_confirmation_template_name, whatsapp_reminder_template_name')
+          .eq('id', store.accountId!)
+          .maybeSingle()
+        if (error || !data) return
+        // The same defaults and the same rule as the Messages page's own warning.
+        const missing = (enabled: boolean | null, channels: string[] | null, template: string | null) => (enabled ?? true) && (channels ?? ['whatsapp']).includes('whatsapp') && !template?.trim()
+        if (missing(data.appointment_confirmation_enabled, data.appointment_confirmation_channels, data.whatsapp_confirmation_template_name) || missing(data.appointment_reminder_enabled, data.appointment_reminder_channels, data.whatsapp_reminder_template_name)) {
+          found['/settings/messages'] = t('No WhatsApp template chosen', 'Falta elegir la plantilla de WhatsApp')
+        }
+      })(),
+    )
+  }
+  if (visible.value.has('/settings/products')) {
+    checks.push(
+      (async () => {
+        const { data, error } = await supabase.from('services_products').select('stock_units, min_stock').eq('kind', 'product')
+        if (error || !data) return
+        const low = data.filter((p) => ['low', 'out'].includes(stockStatus(p.stock_units, p.min_stock))).length
+        if (low > 0) found['/settings/products'] = low === 1 ? t('1 product low on stock', '1 producto con poco stock') : t(`${low} products low on stock`, `${low} productos con poco stock`)
+      })(),
+    )
+  }
+  await Promise.allSettled(checks)
+  attention.value = found
+}
+onMounted(loadAttention)
+
 const groups = computed(() =>
   navGroups.value.map((g) => ({
     label: g.label,
-    items: g.items.map((item) => ({ to: item.to, label: item.label, description: DETAILS.value[item.to]?.description ?? '', icon: DETAILS.value[item.to]?.icon ?? ICONS.tag })),
+    items: g.items.map((item) => ({ to: item.to, label: item.label, description: DETAILS.value[item.to]?.description ?? '', icon: DETAILS.value[item.to]?.icon ?? ICONS.tag, attention: attention.value[item.to] ?? '' })),
   })),
 )
 </script>
@@ -99,11 +149,28 @@ const groups = computed(() =>
 <template>
   <div class="flex h-full flex-col">
     <PageHeader :title="t('Settings', 'Ajustes')" />
-    <div class="flex-1 overflow-y-auto">
-      <div class="p-4 sm:p-6">
-        <p class="text-[13px] text-ink-muted2">{{ t('Manage how your clinic runs in QuiroFlow.', 'Gestiona cómo funciona tu clínica en QuiroFlow.') }}</p>
-        <div class="mt-6 max-w-[960px] sm:mt-8">
-          <IconLinkGrid :groups="groups" />
+    <div class="flex-1 overflow-y-auto bg-surface">
+      <div class="mx-auto max-w-[1180px] px-4 pb-16 pt-6 sm:px-8 sm:pt-10">
+        <p class="text-[14px] text-ink-muted2">{{ t('Manage how your clinic runs in QuiroFlow.', 'Gestiona cómo funciona tu clínica en QuiroFlow.') }}</p>
+        <div class="mt-6 sm:mt-8" data-cy="settings-home">
+          <section v-for="(group, gi) in groups" :key="group.label" :aria-labelledby="`settings-group-${gi}`" class="flex flex-col gap-x-8 gap-y-1 border-t border-line-divider py-5 lg:flex-row lg:py-6">
+            <h2 :id="`settings-group-${gi}`" class="px-3.5 text-[14px] font-medium text-ink-900 lg:w-[200px] lg:shrink-0 lg:px-0 lg:pt-3.5">{{ group.label }}</h2>
+            <div class="grid min-w-0 flex-1 grid-cols-1 gap-x-4 gap-y-0.5 sm:grid-cols-2 xl:grid-cols-3">
+              <NuxtLink v-for="item in group.items" :key="item.to" :to="item.to" class="flex items-start gap-3.5 rounded-[10px] p-3.5 transition-colors hover:bg-surface-page" :data-cy="`settings-home-link-${item.to.split('/').pop()}`">
+                <svg class="mt-px h-5 w-5 shrink-0 text-ink-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" :d="item.icon" />
+                </svg>
+                <span class="min-w-0">
+                  <span class="block text-[14px] text-ink-900">{{ item.label }}</span>
+                  <span v-if="item.description" class="mt-0.5 block text-[13px] leading-snug text-ink-muted2">{{ item.description }}</span>
+                  <span v-if="item.attention" class="mt-1 flex items-center gap-1.5 text-[13px] leading-snug text-ink-700" :data-cy="`settings-home-attention-${item.to.split('/').pop()}`">
+                    <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="8" cy="8" r="6" /><path d="M8 5v3.5M8 11h.01" stroke-linecap="round" /></svg>
+                    {{ item.attention }}
+                  </span>
+                </span>
+              </NuxtLink>
+            </div>
+          </section>
         </div>
       </div>
     </div>

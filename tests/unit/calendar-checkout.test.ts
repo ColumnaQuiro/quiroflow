@@ -37,7 +37,7 @@ describe("one person's calendar view (utils/calendarView)", () => {
   })
 
   it('lists every flag once, all on by default', () => {
-    expect([...CALENDAR_AVISOS]).toEqual(['pending', 'resched', 'owes', 'redFlag', 'forms', 'noNext', 'birthday'])
+    expect([...CALENDAR_AVISOS]).toEqual(['pending', 'resched', 'owes', 'redFlag', 'forms', 'noNext', 'birthday', 'note'])
     expect(Object.values(defaultCalendarView().avisos).every(Boolean)).toBe(true)
   })
 

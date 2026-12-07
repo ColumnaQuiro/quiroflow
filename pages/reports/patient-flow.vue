@@ -116,20 +116,20 @@ const pdfRoot = ref<HTMLElement | null>(null)
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Patient Flow', 'Flujo de pacientes')" :meta="t('Time in the clinic and punctuality', 'Tiempo en la clínica y puntualidad')">
+    <PageHeader :title="t('Patient Flow', 'Flujo de pacientes')">
       <div class="flex items-center gap-3">
         <ReportsBackLink />
         <ReportsPdfButton :target="pdfRoot" :title="t('Patient Flow', 'Flujo de pacientes')" :range="range" :practitioner-id="practitionerFilter || null" :clinic-id="clinicFilter || null" />
       </div>
     </PageHeader>
 
-    <div ref="pdfRoot" class="flex-1 overflow-y-auto bg-surface-page px-4 pb-10 pt-[18px] sm:px-6" data-cy="patient-flow" :data-ready="loading ? undefined : 'true'">
+    <div ref="pdfRoot" class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8" data-cy="patient-flow" :data-ready="loading ? undefined : 'true'">
       <div class="flex flex-wrap items-center gap-2">
         <ReportsDateRangeSelect v-model="range" />
         <ReportsPractitionerClinicFilters v-model:practitioner-id="practitionerFilter" :locked-to="reportsPractitionerId" v-model:clinic-id="clinicFilter" :practitioners="practitioners" :clinics="clinics" />
       </div>
 
-      <p v-if="!loading && report.tracked === 0" class="mt-4 rounded-card border border-line bg-surface px-4 py-3 text-[13.5px] text-ink-muted" data-cy="patient-flow-empty">
+      <p v-if="!loading && report.tracked === 0" class="mt-4 text-[13.5px] text-ink-muted2" data-cy="patient-flow-empty">
         {{
           t(
             'No visits with their arrival marked in this period. The report fills in as the front desk marks arrivals on the calendar (Mark arrival, in the calendar settings).',
@@ -138,7 +138,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
         }}
       </p>
 
-      <div class="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div class="mt-4 grid grid-cols-2 gap-y-5 border-b border-line-divider pb-6 lg:grid-cols-4">
         <ReportsStat :label="t('Visits tracked', 'Visitas registradas')" :loading="loading">
           <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="flow-tracked">{{ report.tracked }}</p>
           <p class="text-[12px] text-ink-faint2">{{ coverage === null ? '' : t(`${pct(coverage)} of completed visits`, `${pct(coverage)} de las visitas completadas`) }}</p>

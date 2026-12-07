@@ -140,14 +140,14 @@ const td = 'px-3 py-2 tabular-nums text-[13px] text-ink-800'
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Recalls', 'Recuperaciones')" :meta="t('What the recall automations brought back', 'Lo que han recuperado las automatizaciones')">
+    <PageHeader :title="t('Recalls', 'Recuperaciones')">
       <div class="flex items-center gap-3">
         <ReportsBackLink />
         <ReportsPdfButton :target="pdfRoot" :title="t('Recalls', 'Recuperaciones')" :range="range" :practitioner-id="null" :clinic-id="null" />
       </div>
     </PageHeader>
 
-    <div ref="pdfRoot" class="flex-1 overflow-y-auto bg-surface-page px-4 pb-10 pt-[18px] sm:px-6" data-cy="recalls-report" :data-ready="loading ? undefined : 'true'">
+    <div ref="pdfRoot" class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8" data-cy="recalls-report" :data-ready="loading ? undefined : 'true'">
       <div class="flex flex-wrap items-center gap-2">
         <ReportsDateRangeSelect v-model="range" />
         <span class="text-[12.5px] text-ink-muted">{{ t(`Messages sent in the period; replies and bookings up to ${RECALL_WINDOW_DAYS} days after each.`, `Mensajes enviados en el periodo; respuestas y reservas hasta ${RECALL_WINDOW_DAYS} días después de cada uno.`) }}</span>
@@ -173,7 +173,7 @@ const td = 'px-3 py-2 tabular-nums text-[13px] text-ink-800'
         </button>
       </div>
 
-      <div class="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div class="mt-4 grid grid-cols-2 gap-y-5 border-b border-line-divider pb-6 lg:grid-cols-4">
         <ReportsStat :label="t('Contacted', 'Contactados')" :loading="loading">
           <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="recalls-contacted">{{ report.totals.contacted }}</p>
           <p class="text-[12px] text-ink-faint2">{{ t('patients, each counted once', 'pacientes, cada uno una vez') }}</p>

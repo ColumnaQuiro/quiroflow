@@ -470,14 +470,14 @@ const pdfRoot = ref<HTMLElement | null>(null)
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Statistics', 'Estadísticas')" :meta="t('Visit-type counts, conversion, and retention', 'Recuentos por tipo de visita, conversión y retención')">
+    <PageHeader :title="t('Statistics', 'Estadísticas')">
       <div class="flex items-center gap-3">
         <ReportsBackLink />
         <ReportsPdfButton :target="pdfRoot" :title="t('Statistics', 'Estadísticas')" :range="range" :practitioner-id="practitionerFilter || null" :clinic-id="clinicFilter || null" />
       </div>
     </PageHeader>
 
-    <div ref="pdfRoot" class="flex-1 overflow-y-auto bg-surface-page px-4 pb-10 pt-[18px] sm:px-6">
+    <div ref="pdfRoot" class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8">
       <p v-if="!appointmentsLoading && unclassifiedTypeNames.length > 0" class="rounded-ctl border border-warning-border bg-warning-bg p-3 text-[13px] text-warning-text">
         {{ t(
           `Not counted anywhere below, because they have no stage yet: ${unclassifiedTypeNames.join(', ')}. Tag them in`,
@@ -497,7 +497,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
       </p>
 
       <div class="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div v-for="tile in tiles" :key="tile.key" class="rounded-card border border-line bg-surface p-4 shadow-card" :aria-busy="appointmentsLoading || undefined">
+        <div v-for="tile in tiles" :key="tile.key" class="border-line-divider sm:border-l sm:px-6 sm:first:border-l-0 sm:first:pl-0" :aria-busy="appointmentsLoading || undefined">
           <template v-if="appointmentsLoading">
             <div class="flex items-center tabular-nums text-[23px]" aria-hidden="true">&#8203;<UiSkeleton class="h-[23px] w-12 rounded-ctlSm" /></div>
             <p class="text-[12px] text-ink-muted2">{{ tile.label }}</p>
@@ -517,7 +517,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
             </p>
           </template>
         </div>
-        <div class="rounded-card border border-line bg-surface p-4 shadow-card" :aria-busy="appointmentsLoading || undefined">
+        <div class="border-line-divider sm:border-l sm:px-6 sm:first:border-l-0 sm:first:pl-0" :aria-busy="appointmentsLoading || undefined">
           <div v-if="appointmentsLoading" class="flex items-center tabular-nums text-[23px]" aria-hidden="true">&#8203;<UiSkeleton class="h-[23px] w-20 rounded-ctlSm" /></div>
           <p v-else data-test="stats-pva" class="tabular-nums text-[23px] font-semibold text-ink-900">{{ pva !== null ? pva.toFixed(1) : '—' }}</p>
           <p class="text-[12px] text-ink-muted2">{{ t('PVA (visits / new patient)', 'PVA (visitas / paciente nuevo)') }}</p>
@@ -527,7 +527,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
         </div>
       </div>
 
-      <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div class="mt-4 grid grid-cols-1 gap-y-5 border-b border-line-divider pb-6 sm:grid-cols-3">
         <ReportsStat :label="t('Conversion to 3rd visit', 'Conversión a 3ª visita')" :loading="appointmentsLoading">
           <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900">{{ conversionToAdjustment ? `${conversionToAdjustment.pct}%` : '—' }}</p>
           <p v-if="conversionToAdjustment" class="text-[12px] text-ink-faint2">

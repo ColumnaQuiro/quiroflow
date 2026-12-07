@@ -347,7 +347,7 @@ const funnelTop = computed(() => report.value.funnel[0]?.count ?? 0)
 const chartData = computed(() => ({
   labels: report.value.buckets.map((b) => (report.value.bucketBy === 'month' ? monthLabel(b.from) : b.from === b.to ? dayLabel(b.from) : `${dayLabel(b.from)} – ${dayLabel(b.to)}`)),
   datasets: [
-    { label: t('Leads', 'Leads'), data: report.value.buckets.map((b) => b.leads), backgroundColor: chartColor('brand') },
+    { label: t('Leads', 'Leads'), data: report.value.buckets.map((b) => b.leads), backgroundColor: chartColor('ink-900') },
     { label: t('Booked', 'Reservaron'), data: report.value.buckets.map((b) => b.booked), backgroundColor: chartColor('warning-text') },
   ],
 }))
@@ -433,13 +433,14 @@ const th = 'px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[.07e
 const thr = 'px-3 py-2 text-right text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2 whitespace-nowrap'
 const td = 'px-3 py-2 text-[13px] text-ink-800 whitespace-nowrap'
 const tdr = 'px-3 py-2 text-right tabular-nums text-[13px] text-ink-800 whitespace-nowrap'
-const selectClass = 'h-8 rounded-ctl border border-line-control bg-surface px-3 text-[13px] text-ink-500 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand touch:h-11'
+// A filter as text and ▾, grey only when it is narrowing the report.
+const dropdown = (on: boolean) => ['h-8 cursor-pointer rounded-ctl border-0 px-2 text-[13px] text-ink-700 outline-none hover:bg-surface-subtle focus-visible:shadow-focus touch:h-11', on ? 'bg-chip-bg2 text-ink-900' : 'bg-transparent']
 const chipClass = (on: boolean) => (on ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-500')
 </script>
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Leads', 'Leads')" :meta="t('How many came in, from where, what they cost and how many became patients', 'Cuántos entran, de dónde, cuánto cuestan y cuántos acaban siendo pacientes')">
+    <PageHeader :title="t('Leads', 'Leads')">
       <div class="flex items-center gap-3">
         <ReportsBackLink />
         <UiBtn v-if="hasGrowth" variant="secondary" size="sm" :disabled="loading || !listed.length" data-pdf-skip data-cy="leads-report-csv" @click="downloadCsv">{{ t('Download CSV', 'Descargar CSV') }}</UiBtn>
@@ -447,8 +448,8 @@ const chipClass = (on: boolean) => (on ? 'border-brand bg-brand-tint text-brand-
       </div>
     </PageHeader>
 
-    <div ref="pdfRoot" class="flex-1 overflow-y-auto bg-surface-page px-4 pb-10 pt-[18px] sm:px-6" data-cy="leads-report" :data-ready="loading || !resolved ? undefined : 'true'">
-      <div v-if="resolved && !hasGrowth" class="rounded-card border border-line bg-surface p-6" data-cy="leads-report-locked">
+    <div ref="pdfRoot" class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8" data-cy="leads-report" :data-ready="loading || !resolved ? undefined : 'true'">
+      <div v-if="resolved && !hasGrowth" class="py-2" data-cy="leads-report-locked">
         <p class="text-[15px] font-semibold text-ink-900">{{ t('Part of Growth', 'Forma parte de Crecimiento') }}</p>
         <p class="mt-1 text-[13px] text-ink-muted2">{{ t('The leads report reads the lead pipeline and ad spend, which come with Growth.', 'El informe de leads lee los leads y la inversión en anuncios, que vienen con Crecimiento.') }}</p>
         <NuxtLink to="/growth" class="mt-3 inline-block text-[13px] font-normal text-brand-text hover:underline">{{ t('See Growth', 'Ver Crecimiento') }}</NuxtLink>
@@ -457,32 +458,35 @@ const chipClass = (on: boolean) => (on ? 'border-brand bg-brand-tint text-brand-
       <template v-else>
         <div class="flex flex-wrap items-center gap-2" data-pdf-skip>
           <ReportsDateRangeSelect v-model="range" />
-          <select v-model="compare" :aria-label="t('Compare with', 'Comparar con')" :class="selectClass" data-cy="leads-report-compare">
-            <option value="previous">{{ t('Compare with the period before', 'Comparar con el periodo anterior') }}</option>
-            <option value="none">{{ t('No comparison', 'Sin comparar') }}</option>
-          </select>
-          <select v-if="clinics.length > 1" v-model="filters.clinicId" :aria-label="t('Clinic', 'Clínica')" :class="selectClass" data-cy="leads-report-clinic">
-            <option value="">{{ t('All clinics', 'Todas las clínicas') }}</option>
-            <option v-for="c in clinics" :key="c.id" :value="c.id">{{ c.name }}</option>
-          </select>
-          <select v-model="filters.channel" :aria-label="t('Channel', 'Canal')" :class="selectClass" data-cy="leads-report-channel">
+          <select v-model="filters.channel" :aria-label="t('Channel', 'Canal')" :class="dropdown(!!filters.channel)" data-cy="leads-report-channel">
             <option value="">{{ t('All channels', 'Todos los canales') }}</option>
             <option v-for="c in report.options.channels" :key="c" :value="c">{{ c }}</option>
           </select>
-          <select v-if="report.options.campaigns.length" v-model="filters.campaign" :aria-label="t('Campaign', 'Campaña')" :class="selectClass" data-cy="leads-report-campaign">
-            <option value="">{{ t('All campaigns', 'Todas las campañas') }}</option>
-            <option v-for="c in report.options.campaigns" :key="c" :value="c">{{ c }}</option>
-          </select>
-          <select v-model="filters.stage" :aria-label="t('Stage', 'Etapa')" :class="selectClass" data-cy="leads-report-stage">
-            <option value="">{{ t('All stages', 'Todas las etapas') }}</option>
-            <option v-for="(s, key) in STAGE" :key="key" :value="key">{{ t(s.en, s.es) }}</option>
-          </select>
-          <select v-model="filters.ownerId" :aria-label="t('Owner', 'Responsable')" :class="selectClass" data-cy="leads-report-owner">
-            <option value="">{{ t('Everyone', 'Todos los responsables') }}</option>
-            <option value="ai">{{ t('AI receptionist', 'Recepcionista IA') }}</option>
-            <option value="none">{{ t('Unassigned', 'Sin asignar') }}</option>
-            <option v-for="o in ownerOptions" :key="o.id" :value="o.id">{{ o.name }}</option>
-          </select>
+          <!-- The rest under the funnel: one period, one dropdown in sight. -->
+          <ReportsMoreFilters :active="compare !== 'previous' || !!filters.clinicId || !!filters.campaign || !!filters.stage || !!filters.ownerId" :hint="t('comparison, clinic, campaign, stage, owner', 'comparación, clínica, campaña, etapa, responsable')">
+            <select v-model="compare" :aria-label="t('Compare with', 'Comparar con')" :class="dropdown(compare !== 'previous')" data-cy="leads-report-compare">
+              <option value="previous">{{ t('Compare with the period before', 'Comparar con el periodo anterior') }}</option>
+              <option value="none">{{ t('No comparison', 'Sin comparar') }}</option>
+            </select>
+            <select v-if="clinics.length > 1" v-model="filters.clinicId" :aria-label="t('Clinic', 'Clínica')" :class="dropdown(!!filters.clinicId)" data-cy="leads-report-clinic">
+              <option value="">{{ t('All clinics', 'Todas las clínicas') }}</option>
+              <option v-for="c in clinics" :key="c.id" :value="c.id">{{ c.name }}</option>
+            </select>
+            <select v-if="report.options.campaigns.length" v-model="filters.campaign" :aria-label="t('Campaign', 'Campaña')" :class="dropdown(!!filters.campaign)" data-cy="leads-report-campaign">
+              <option value="">{{ t('All campaigns', 'Todas las campañas') }}</option>
+              <option v-for="c in report.options.campaigns" :key="c" :value="c">{{ c }}</option>
+            </select>
+            <select v-model="filters.stage" :aria-label="t('Stage', 'Etapa')" :class="dropdown(!!filters.stage)" data-cy="leads-report-stage">
+              <option value="">{{ t('All stages', 'Todas las etapas') }}</option>
+              <option v-for="(s, key) in STAGE" :key="key" :value="key">{{ t(s.en, s.es) }}</option>
+            </select>
+            <select v-model="filters.ownerId" :aria-label="t('Owner', 'Responsable')" :class="dropdown(!!filters.ownerId)" data-cy="leads-report-owner">
+              <option value="">{{ t('Everyone', 'Todos los responsables') }}</option>
+              <option value="ai">{{ t('AI receptionist', 'Recepcionista IA') }}</option>
+              <option value="none">{{ t('Unassigned', 'Sin asignar') }}</option>
+              <option v-for="o in ownerOptions" :key="o.id" :value="o.id">{{ o.name }}</option>
+            </select>
+          </ReportsMoreFilters>
           <span class="text-[12.5px] text-ink-muted">{{ t('Leads that came in during the period; what became of them, up to today.', 'Leads que entraron en el periodo; lo que les pasó después, hasta hoy.') }}</span>
         </div>
 
@@ -490,9 +494,9 @@ const chipClass = (on: boolean) => (on ? 'border-brand bg-brand-tint text-brand-
           {{ t('The report could not be loaded.', 'No se ha podido cargar el informe.') }}
           <button type="button" class="ml-2 font-normal underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
         </p>
-        <p v-if="metaWarning" class="mt-3 rounded-card border border-warning-border bg-warning-bg px-4 py-2.5 text-[13px] text-warning-text" data-cy="leads-report-meta-warning">{{ metaWarning }}</p>
+        <p v-if="metaWarning" class="mt-3 text-[13px] text-ink-700" data-cy="leads-report-meta-warning">{{ metaWarning }}</p>
 
-        <div class="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-6">
+        <div class="mt-4 grid grid-cols-2 gap-y-5 border-b border-line-divider pb-6 lg:grid-cols-3 xl:grid-cols-6">
           <ReportsStat v-for="tile in tiles" :key="tile.key" :label="tile.label" :loading="loading">
             <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" :data-cy="`leads-report-${tile.key}`">{{ tile.value }}</p>
             <p class="text-[12px] text-ink-faint2">{{ tile.sub }}</p>

@@ -306,18 +306,18 @@ const selectCls = 'h-8 rounded-ctl border border-line-control bg-surface px-2 te
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Birthdays', 'Cumpleaños')" :meta="t('Whose birthday is coming up', 'A quién le toca cumplir años')">
+    <PageHeader :title="t('Birthdays', 'Cumpleaños')">
       <div class="flex items-center gap-3">
         <ReportsBackLink />
         <ReportsPdfButton v-if="seesPatients" :target="pdfRoot" :title="t('Birthdays', 'Cumpleaños')" :practitioner-id="practitionerFilter || null" :clinic-id="clinicFilter || null" :extra="pdfExtra" @busy="onPdfBusy" />
       </div>
     </PageHeader>
 
-    <div v-if="!seesPatients" class="flex-1 overflow-y-auto bg-surface-page px-4 pb-10 pt-[18px] sm:px-6">
+    <div v-if="!seesPatients" class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8">
       <ReportsNoPermission :reason="t('This report lists patients, and your role does not see patients.', 'Este informe lista pacientes y tu rol no ve pacientes.')" />
     </div>
 
-    <div v-else ref="pdfRoot" class="flex-1 overflow-y-auto bg-surface-page px-4 pb-10 pt-[18px] sm:px-6" data-cy="birthdays-report" :data-ready="loading ? undefined : 'true'">
+    <div v-else ref="pdfRoot" class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8" data-cy="birthdays-report" :data-ready="loading ? undefined : 'true'">
       <div class="flex flex-wrap items-center gap-2" data-pdf-skip>
         <div class="flex flex-wrap items-center gap-1.5" role="group" :aria-label="t('Period', 'Periodo')">
           <button
@@ -360,7 +360,7 @@ const selectCls = 'h-8 rounded-ctl border border-line-control bg-surface px-2 te
         <button type="button" class="ml-2 font-normal underline" @click="retry">{{ t('Try again', 'Reintentar') }}</button>
       </p>
 
-      <section class="mt-4 rounded-card border border-line bg-surface p-4 shadow-card" data-pdf-block :data-pdf-title="t('Birthdays', 'Cumpleaños')">
+      <section class="mt-4 border-t border-line-divider pt-4" data-pdf-block :data-pdf-title="t('Birthdays', 'Cumpleaños')">
         <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <UiSkeleton v-if="patientsLoading" class="h-5 w-48 rounded-ctlSm" />
           <h2 v-else class="text-[15px] font-semibold text-ink-900"><span class="tabular-nums" data-cy="birthdays-count">{{ rows.length }}</span> {{ headline }}</h2>

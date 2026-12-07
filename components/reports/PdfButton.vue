@@ -87,10 +87,26 @@ async function download() {
 </script>
 
 <template>
-  <UiBtn data-cy="report-pdf" data-pdf-skip :data-pdf-result="lastResult" :disabled="busy || !target" @click="download">
-    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
-    </svg>
-    {{ busy ? t('Preparing…', 'Preparando…') : t('Download PDF', 'Descargar PDF') }}
-  </UiBtn>
+  <!-- Icons only, named on hover (plugins/tooltip.client.ts): the PDF, and
+       the ··· holding «Añadir a una página de informes» when this report has
+       sections a page can take. -->
+  <span class="inline-flex items-center gap-0.5" data-pdf-skip>
+    <button
+      type="button"
+      data-cy="report-pdf"
+      :data-pdf-result="lastResult"
+      :disabled="busy || !target"
+      :aria-label="busy ? t('Preparing…', 'Preparando…') : t('Download PDF', 'Descargar PDF')"
+      :data-tip="busy ? t('Preparing…', 'Preparando…') : t('Download PDF', 'Descargar PDF')"
+      class="flex h-9 w-9 items-center justify-center rounded-ctl text-ink-600 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus disabled:opacity-50 touch:h-11 touch:w-11"
+      @click="download"
+    >
+      <svg v-if="busy" class="h-4 w-4 animate-spin" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke="currentColor" stroke-opacity=".25" stroke-width="1.6" /><path d="M14 8a6 6 0 0 0-6-6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+      <svg v-else width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+        <path d="M8 2.25V10M4.75 7 8 10l3.25-3" />
+        <path d="M2.75 10.5v1.75a1.5 1.5 0 0 0 1.5 1.5h7.5a1.5 1.5 0 0 0 1.5-1.5V10.5" />
+      </svg>
+    </button>
+    <ReportsAddToPageMenu :report="title" />
+  </span>
 </template>

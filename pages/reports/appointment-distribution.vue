@@ -73,7 +73,7 @@ const shiftStats = computed(() => {
 const shiftChartData = computed(() => ({
   labels: SHIFTS.value.map((s) => s.label),
   datasets: [
-    { label: t('Completed', 'Completadas'), data: shiftStats.value.map((s) => s.completed), backgroundColor: chartColor('brand') },
+    { label: t('Completed', 'Completadas'), data: shiftStats.value.map((s) => s.completed), backgroundColor: chartColor('ink-900') },
     { label: t('No-show', 'No presentado'), data: shiftStats.value.map((s) => s.noShow), backgroundColor: chartColor('danger-text') },
     { label: t('Cancelled', 'Canceladas'), data: shiftStats.value.map((s) => s.cancelled), backgroundColor: chartColor('chart-cancelled') },
     { label: t('Booked (upcoming)', 'Reservadas (próximas)'), data: shiftStats.value.map((s) => s.booked), backgroundColor: chartColor('chart-projected') },
@@ -97,7 +97,7 @@ const byHour = computed(() => {
 })
 const hourChartData = computed(() => ({
   labels: hourLabels,
-  datasets: [{ label: t('Appointments', 'Citas'), data: byHour.value, backgroundColor: chartColor('brand') }],
+  datasets: [{ label: t('Appointments', 'Citas'), data: byHour.value, backgroundColor: chartColor('ink-900') }],
 }))
 const hourChartOptions = {
   responsive: true,
@@ -113,20 +113,20 @@ const pdfRoot = ref<HTMLElement | null>(null)
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Appointment Distribution', 'Distribución de citas')" :meta="t('Volume and show-up rate by shift and time of day', 'Volumen y tasa de asistencia por turno y hora del día')">
+    <PageHeader :title="t('Appointment Distribution', 'Distribución de citas')">
       <div class="flex items-center gap-3">
         <ReportsBackLink />
         <ReportsPdfButton :target="pdfRoot" :title="t('Appointment Distribution', 'Distribución de citas')" :range="range" :practitioner-id="practitionerFilter || null" :clinic-id="clinicFilter || null" />
       </div>
     </PageHeader>
 
-    <div ref="pdfRoot" class="flex-1 overflow-y-auto bg-surface-page px-4 pb-10 pt-[18px] sm:px-6">
+    <div ref="pdfRoot" class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8">
       <div class="flex flex-wrap items-center gap-2">
         <ReportsDateRangeSelect v-model="range" />
         <ReportsPractitionerClinicFilters v-model:practitioner-id="practitionerFilter" :locked-to="reportsPractitionerId" v-model:clinic-id="clinicFilter" :practitioners="practitioners" :clinics="clinics" />
       </div>
 
-      <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div class="mt-4 grid grid-cols-1 gap-y-5 border-b border-line-divider pb-6 sm:grid-cols-3">
         <ReportsStat v-for="s in shiftStats" :key="s.key" :label="s.label" :loading="loading">
           <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900">{{ s.total }}</p>
           <p class="text-[12px] text-ink-faint2">

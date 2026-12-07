@@ -249,17 +249,17 @@ const pdfRoot = ref<HTMLElement | null>(null)
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Daily Transactions', 'Transacciones del día')" :meta="t('Every payment and refund recorded on a given day, for end-of-day cash reconciliation.', 'Todos los pagos y reembolsos registrados en un día, para el cuadre de caja.')">
+    <PageHeader :title="t('Daily Transactions', 'Transacciones del día')">
       <div class="flex items-center gap-3">
         <ReportsBackLink />
         <ReportsPdfButton v-if="!moneyLocked" :target="pdfRoot" :title="t('Daily Transactions', 'Transacciones del día')" :day="dateStr" :practitioner-id="practitionerFilter || null" :clinic-id="clinicFilter || null" />
       </div>
     </PageHeader>
 
-    <div v-if="moneyLocked" class="flex-1 overflow-y-auto bg-surface-page px-4 pb-10 pt-[18px] sm:px-6">
+    <div v-if="moneyLocked" class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8">
       <ReportsNoPermission :reason="moneyLockReason" />
     </div>
-    <div v-else ref="pdfRoot" class="flex-1 overflow-y-auto bg-surface-page px-4 pb-10 pt-[18px] sm:px-6">
+    <div v-else ref="pdfRoot" class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8">
       <div class="flex flex-wrap items-center gap-2">
         <div class="flex items-center gap-1 rounded-ctl border border-line-control bg-surface">
           <button type="button" class="flex h-8 w-8 items-center justify-center text-ink-muted2 hover:text-ink-700 touch:h-11 touch:w-11" :aria-label="t('Previous day', 'Día anterior')" @click="shiftDay(-1)"><UiChevron dir="left" /></button>
@@ -270,7 +270,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
         <ReportsPractitionerClinicFilters v-model:practitioner-id="practitionerFilter" :locked-to="reportsPractitionerId" v-model:clinic-id="clinicFilter" :practitioners="practitioners" :clinics="clinics" />
       </div>
 
-      <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div class="mt-4 grid grid-cols-1 gap-y-5 border-b border-line-divider pb-6 sm:grid-cols-3">
         <ReportsStat :label="t('Net collected', 'Neto cobrado')" :loading="loading">
           <p data-test="daily-net-collected" class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900">{{ eur(netCents) }}</p>
         </ReportsStat>
@@ -322,7 +322,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
         </span>
       </div>
 
-      <div class="mt-4 overflow-x-auto rounded-card border border-line bg-surface shadow-card" data-pdf-block="table" :data-pdf-title="t('Transactions', 'Transacciones')">
+      <div class="mt-4 overflow-x-auto border-t border-line-divider" data-pdf-block="table" :data-pdf-title="t('Transactions', 'Transacciones')">
         <table class="w-full min-w-[720px] text-[13px]">
           <thead class="border-b border-line bg-surface-subtle text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">
             <tr>

@@ -117,33 +117,38 @@ const shownFrom = computed(() => (total.value ? page.value * PAGE + 1 : 0))
 const shownTo = computed(() => Math.min(total.value, page.value * PAGE + rows.value.length))
 
 const select = 'h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[13px] text-ink-900 focus:border-brand focus:outline-none touch:h-11'
+// A filter as text and ▾, grey only when it is narrowing the list.
+const dropdown = (on: boolean) => ['h-8 cursor-pointer rounded-ctl border-0 px-2 text-[13px] text-ink-700 outline-none hover:bg-surface-subtle focus-visible:shadow-focus touch:h-11', on ? 'bg-chip-bg2 text-ink-900' : 'bg-transparent']
 </script>
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Communications', 'Comunicaciones')" :meta="t('Every message sent to patients and leads', 'Todos los mensajes enviados a pacientes y leads')">
+    <PageHeader :title="t('Communications', 'Comunicaciones')">
       <ReportsBackLink />
     </PageHeader>
 
-    <div class="flex-1 overflow-y-auto bg-surface-page px-4 pb-10 pt-[18px] sm:px-6" data-cy="communications-log" :data-ready="loading ? undefined : 'true'">
+    <div class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8" data-cy="communications-log" :data-ready="loading ? undefined : 'true'">
       <div class="flex flex-wrap items-center gap-2">
         <input v-model="search" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" :placeholder="t('Search by name, recipient or message', 'Buscar por nombre, destinatario o mensaje')" :class="[select, 'w-full sm:w-72']" data-cy="comms-search" />
         <ReportsDateRangeSelect v-model="range" />
-        <select v-model="channel" :class="select" :aria-label="t('Channel', 'Canal')" data-cy="comms-channel">
+        <select v-model="channel" :class="dropdown(!!channel)" :aria-label="t('Channel', 'Canal')" data-cy="comms-channel">
           <option value="">{{ t('All channels', 'Todos los canales') }}</option>
           <option v-for="c in CHANNELS" :key="c.value" :value="c.value">{{ c.label }}</option>
         </select>
-        <select v-model="kind" :class="select" :aria-label="t('Type', 'Tipo')" data-cy="comms-kind">
-          <option value="">{{ t('All types', 'Todos los tipos') }}</option>
-          <option v-for="(label, k) in KINDS" :key="k" :value="k">{{ label }}</option>
-        </select>
-        <select v-model="status" :class="select" :aria-label="t('Status', 'Estado')" data-cy="comms-status">
-          <option value="">{{ t('Any status', 'Cualquier estado') }}</option>
-          <option v-for="(s, k) in STATUSES" :key="k" :value="k">{{ s.label }}</option>
-        </select>
+        <!-- Type and status under the funnel: one period, one dropdown in sight. -->
+        <ReportsMoreFilters :active="!!kind || !!status" :hint="t('type, status', 'tipo, estado')">
+          <select v-model="kind" :class="dropdown(!!kind)" :aria-label="t('Type', 'Tipo')" data-cy="comms-kind">
+            <option value="">{{ t('All types', 'Todos los tipos') }}</option>
+            <option v-for="(label, k) in KINDS" :key="k" :value="k">{{ label }}</option>
+          </select>
+          <select v-model="status" :class="dropdown(!!status)" :aria-label="t('Status', 'Estado')" data-cy="comms-status">
+            <option value="">{{ t('Any status', 'Cualquier estado') }}</option>
+            <option v-for="(s, k) in STATUSES" :key="k" :value="k">{{ s.label }}</option>
+          </select>
+        </ReportsMoreFilters>
       </div>
 
-      <section class="mt-4 rounded-card border border-line bg-surface shadow-card">
+      <section class="mt-4 border-t border-line-divider">
         <div class="flex items-baseline justify-between gap-3 px-4 pb-2 pt-3.5">
           <h2 class="text-[14px] font-semibold text-ink-900">{{ t('Messages', 'Mensajes') }}</h2>
           <p class="text-[12.5px] text-ink-muted" data-cy="comms-count">

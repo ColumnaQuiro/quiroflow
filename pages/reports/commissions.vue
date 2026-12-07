@@ -87,21 +87,21 @@ const td = 'px-3 py-2.5 tabular-nums text-[13px] text-ink-800'
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Commissions', 'Comisiones')" :meta="t('What each person earned, from their pay plan', 'Lo que ha generado cada persona, según su retribución')">
+    <PageHeader :title="t('Commissions', 'Comisiones')">
       <div class="flex items-center gap-3">
         <ReportsBackLink />
         <UiBtn :disabled="loading" data-cy="commissions-csv" @click="exportCsv">{{ t('Export CSV', 'Exportar CSV') }}</UiBtn>
       </div>
     </PageHeader>
 
-    <div class="flex-1 overflow-y-auto bg-surface-page px-4 pb-10 pt-[18px] sm:px-6" data-cy="commissions" :data-ready="loading ? undefined : 'true'">
+    <div class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8" data-cy="commissions" :data-ready="loading ? undefined : 'true'">
       <div class="flex flex-wrap items-center gap-3">
         <input v-model="month" type="month" class="h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-900 touch:h-11" :aria-label="t('Month', 'Mes')" data-cy="commissions-month" />
         <span class="text-[13px] text-ink-muted">{{ monthLabel }}</span>
         <span class="ml-auto text-[13px] text-ink-700">{{ t('Total', 'Total') }}: <strong class="tabular-nums text-[15px] text-ink-900" data-cy="commissions-total">{{ formatEur(totalCents) }}</strong></span>
       </div>
 
-      <div class="mt-4 overflow-x-auto rounded-card border border-line bg-surface shadow-card">
+      <div class="mt-4 overflow-x-auto border-t border-line-divider">
         <div v-if="loading" class="space-y-2 p-4"><UiSkeleton v-for="i in 4" :key="i" class="h-10 w-full rounded-ctl" /></div>
         <table v-else class="w-full min-w-[720px]">
           <thead class="border-b border-line bg-surface-subtle">

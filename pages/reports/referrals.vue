@@ -88,15 +88,15 @@ const th = 'px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[.07e
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Referrals', 'Recomendaciones')" :meta="t('Who brought whom, and who is owed a thank-you', 'Quién trajo a quién, y a quién le debemos un detalle')">
+    <PageHeader :title="t('Referrals', 'Recomendaciones')">
       <div class="flex items-center gap-3">
         <ReportsBackLink />
         <NuxtLink to="/settings/online-booking#referrals" class="text-[13px] font-normal text-brand-text">{{ t('Programme settings', 'Ajustes del programa') }}</NuxtLink>
       </div>
     </PageHeader>
 
-    <div class="flex-1 overflow-y-auto bg-surface-page px-4 pb-10 pt-[18px] sm:px-6" data-cy="referrals" :data-ready="loading ? undefined : 'true'">
-      <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+    <div class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8" data-cy="referrals" :data-ready="loading ? undefined : 'true'">
+      <div class="grid grid-cols-1 gap-y-5 border-b border-line-divider pb-6 sm:grid-cols-3">
         <ReportsStat :label="t('Referred', 'Recomendados')" :loading="loading">
           <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="referrals-count">{{ rows.length }}</p>
         </ReportsStat>
@@ -125,7 +125,7 @@ const th = 'px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[.07e
           <NuxtLink to="/settings/online-booking#referrals" class="inline-flex h-9 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] font-normal text-ink-500 hover:border-line-controlHover touch:h-11">{{ t('Programme settings', 'Ajustes del programa') }}</NuxtLink>
         </template>
       </UiEmptyState>
-      <div v-else class="mt-4 overflow-x-auto rounded-card border border-line bg-surface shadow-card">
+      <div v-else class="mt-4 overflow-x-auto border-t border-line-divider">
         <div v-if="loading" class="space-y-2 p-4"><UiSkeleton v-for="i in 4" :key="i" class="h-10 w-full rounded-ctl" /></div>
         <table v-else class="w-full min-w-[640px]">
           <thead class="border-b border-line bg-surface-subtle">

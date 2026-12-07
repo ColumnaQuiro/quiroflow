@@ -2,13 +2,12 @@
 // to "every receipt for this person" without the ledger having to leave the
 // record to make that reachable.
 //
-// The status counts and the header's outstanding total are asserted alongside
-// the rows on purpose. A chip reading "Unpaid · 12" above a list showing one
+// The status counts are asserted alongside the rows on purpose. A chip reading "Unpaid · 12" above a list showing one
 // patient's single unpaid receipt is the same class of lie as the 1000-row
 // cap those counts were rewritten to fix -- it just fails quietly instead of
 // loudly.
 describe('Receipts filtered to one patient', () => {
-  it('scopes the rows, the status counts and the outstanding total', () => {
+  it('scopes the rows and the status counts', () => {
     cy.seedStaffAccount().then((account) => {
       const base = { accountId: account.accountId, clinicId: account.clinicId }
 
@@ -36,12 +35,9 @@ describe('Receipts filtered to one patient', () => {
           cy.contains('Alba').should('exist')
 
           // The chips count this patient, not the clinic.
-          cy.contains('button', /^All\s*·\s*2$/).should('exist')
-          cy.contains('button', /^Unpaid\s*·\s*1$/).should('exist')
-          cy.contains('button', /^Paid\s*·\s*1$/).should('exist')
-
-          // And so does the header's outstanding figure: 45, not 144.
-          cy.contains('45,00 € outstanding across 1 receipt').should('be.visible')
+          cy.contains('button', /^All\s*2$/).should('exist')
+          cy.contains('button', /^Unpaid\s*1$/).should('exist')
+          cy.contains('button', /^Paid\s*1$/).should('exist')
 
           // Clearing it gives the clinic back.
           cy.get('button[aria-label="Show every patient"]').click()

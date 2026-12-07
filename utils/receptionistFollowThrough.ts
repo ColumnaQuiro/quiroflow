@@ -5,6 +5,7 @@
 // A plain module (no Nuxt auto-imports) so the unit tests can pin it.
 
 import { dayName } from './receptionistHistory'
+import type { CheckedLanguage } from './receptionistLanguageCheck'
 
 /**
  * A voice note the receptionist could not hear: always a person's. The rule
@@ -45,6 +46,22 @@ export function sendFailedReason(err: unknown): string {
  * morning (11 Nov 2026).
  */
 export const HANDED_OVER_REPLY = 'Se lo paso a mi compañera y te contesta en cuanto pueda.'
+
+/**
+ * The fixed words above in the language they write in (theirLanguage). Spanish
+ * unless that is clearly English: on 6 Dec 2026 a patient asked in English to
+ * book for the next day, and was told "Se lo paso a mi compañera y te contesta
+ * mañana". "As soon as she can" is what withTeamBackOn turns into the day the
+ * team is back, as it does "en cuanto pueda".
+ */
+export function handedOverReply(language: CheckedLanguage | null | undefined): string {
+  return language === 'en' ? "I'm passing this on to my colleague, who will answer you as soon as she can." : HANDED_OVER_REPLY
+}
+
+/** The fixed answer to a voice note it could not hear, in the language they write in. */
+export function voiceNoteReply(language: CheckedLanguage | null | undefined): string {
+  return language === 'en' ? "I can't listen to voice notes; my colleague will listen to it and answer you." : VOICE_NOTE_REPLY
+}
 
 /**
  * A reply to a campaign: a WhatsApp an automation sent once to a list of

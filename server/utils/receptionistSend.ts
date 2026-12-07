@@ -1,12 +1,12 @@
 import type { H3Event } from 'h3'
-import { textLanguage } from '~/utils/receptionistLanguageCheck'
+import { textLanguage, type CheckedLanguage } from '~/utils/receptionistLanguageCheck'
 import { sendInboxMessage, withChoiceLines } from '~/server/utils/inboxSend'
 import type { WhatsAppChoices } from '~/server/utils/whatsappSend'
 import { CANCELLATION_REASON_BUTTON, cancellationReasonRows, choiceLanguage } from '~/utils/cancellationReason'
 import { slotChoices, type OfferedSlot } from '~/utils/receptionistConversion'
 import { notifyInboxTeamMembers, sendPushToPatients } from '~/server/utils/pushNotifications'
 import { changesTheDiary, offersPastTimeToday } from '~/utils/receptionistAutoReply'
-import { HANDED_OVER_REPLY } from '~/utils/receptionistFollowThrough'
+import { handedOverReply } from '~/utils/receptionistFollowThrough'
 import { teamAnswersOn, withTeamBackOn } from '~/utils/receptionistHandover'
 import type { BusinessHours } from '~/utils/businessHours'
 import { sendWebchatText } from '~/server/utils/webchat'
@@ -168,8 +168,10 @@ export async function tellHandedOver(
   timeZone: string,
   // The clinic's hours: out of them, the message says the day the team is back (teamAnswersOn).
   businessHours: BusinessHours | null = null,
+  // The language they write in (theirLanguage): the fixed words go out in it, Spanish when unknown.
+  language: CheckedLanguage | null = null,
 ): Promise<boolean> {
-  const text = withTeamBackOn(HANDED_OVER_REPLY, teamAnswersOn(new Date(), timeZone, businessHours))
+  const text = withTeamBackOn(handedOverReply(language), teamAnswersOn(new Date(), timeZone, businessHours), language === 'en' ? 'en' : 'es')
   const held = await heldBackBeforeSending(service, accountId, who, readAt, text, timeZone)
   if (held === 'person' || held === 'diary') return false
   try {

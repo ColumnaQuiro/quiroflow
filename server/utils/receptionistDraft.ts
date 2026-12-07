@@ -17,7 +17,8 @@ import { acceptOfferedTime, alreadyBookedNote, heldChoiceNote, keepOffer } from 
 import { cameFromAd, formAnswerToHandOverNow, formHandOverNote, formHandOverReason, leadFormAnswers } from '~/utils/receptionistLeadOrigin'
 import { leadNameIsTheirs, typesForAudience, typesAfterFirstVisit, typesForMinor, typesForReferral, typesForSomeoneTheyBring, type ReceptionistAudience } from '~/utils/receptionistTypes'
 import { internalNotes } from '~/utils/receptionistGuard'
-import { chosenOfferedTime, chosenTimeNote, isUnheardVoiceNote, HANDED_OVER_REPLY, REFUSED_REASON, sendFailedReason, VOICE_NOTE_REASON, VOICE_NOTE_REPLY } from '~/utils/receptionistFollowThrough'
+import { chosenOfferedTime, chosenTimeNote, isUnheardVoiceNote, REFUSED_REASON, sendFailedReason, VOICE_NOTE_REASON, voiceNoteReply } from '~/utils/receptionistFollowThrough'
+import { theirLanguage } from '~/utils/receptionistLanguageCheck'
 
 /** stop_follow_ups, for a lead: there is nothing of theirs to stop. */
 async function leadHasNoFollowUps(): Promise<{ content: string; isError: boolean }> {
@@ -303,26 +304,30 @@ export async function draftLeadReply(
   // always a person's, decided here rather than by the model
   // (utils/receptionistFollowThrough.ts). A transcribed one goes on to the
   // model, which reads what it said.
+  // The language they write in, for the fixed words below (theirLanguage):
+  // Spanish unless their own messages are clearly English.
+  const theirs = theirLanguage(ordered.filter((m: { direction: string }) => m.direction === 'inbound').map((m: { body_preview: string | null }) => m.body_preview ?? ''))
   if (ordered.slice(lastOutbound + 1).some((m: { direction: string; media_type?: string | null; transcript?: string | null }) => m.direction === 'inbound' && isUnheardVoiceNote(m.media_type, m.transcript))) {
-    await supabase.from('leads').update({ ai_draft_body: VOICE_NOTE_REPLY, ai_draft_created_at: new Date().toISOString(), ...(newestInboundAt ? { ai_drafted_through_at: newestInboundAt } : {}) }).eq('id', leadId).eq('account_id', accountId)
+    const voiceNoteText = voiceNoteReply(theirs)
+    await supabase.from('leads').update({ ai_draft_body: voiceNoteText, ai_draft_created_at: new Date().toISOString(), ...(newestInboundAt ? { ai_drafted_through_at: newestInboundAt } : {}) }).eq('id', leadId).eq('account_id', accountId)
     if (!sends || !opts.send) {
       await record('voice_note', null)
-      return { status: 'drafted', draft: VOICE_NOTE_REPLY }
+      return { status: 'drafted', draft: voiceNoteText }
     }
     const target = { kind: 'lead' as const, leadId, channel: replyChannel }
     const name = lead.full_name ?? 'Lead'
     await record('voice_note', null, { handedOver: true })
     await handToPerson(supabase, accountId, leadId)
     try {
-      await sendAsReceptionist(opts.send.event, supabase, accountId, target, withTeamBackOn(VOICE_NOTE_REPLY, teamAnswersOn(new Date(), calendar.timeZone, calendar.businessHours)))
+      await sendAsReceptionist(opts.send.event, supabase, accountId, target, withTeamBackOn(voiceNoteText, teamAnswersOn(new Date(), calendar.timeZone, calendar.businessHours), theirs === 'en' ? 'en' : 'es'))
     } catch (err) {
       console.error(`[receptionist] could not send to lead ${leadId}:`, (err as Error)?.message ?? err)
       await announceHandover(supabase, accountId, target, name, `${VOICE_NOTE_REASON} ${sendFailedReason(err)}`)
-      return { status: 'drafted', draft: VOICE_NOTE_REPLY }
+      return { status: 'drafted', draft: voiceNoteText }
     }
     await supabase.from('leads').update({ ai_draft_body: null }).eq('id', leadId).eq('account_id', accountId)
     await announceHandover(supabase, accountId, target, name, VOICE_NOTE_REASON)
-    return { status: 'sent', text: VOICE_NOTE_REPLY, handedOver: true }
+    return { status: 'sent', text: voiceNoteText, handedOver: true }
   }
 
   // A clinic offering earlier times for first visits (earlierVisitOffers.ts):
@@ -478,7 +483,7 @@ export async function draftLeadReply(
       // And they are told so, unless a person is already writing to them:
       // handed over in silence, a lead who proposed a time at 19:49 heard
       // nothing until 9:27 the next morning (11 Nov 2026).
-      const told = await tellHandedOver(opts.send.event, supabase, accountId, target, { patientId: lead.patient_id ?? null, leadId }, readAt, calendar.timeZone, calendar.businessHours)
+      const told = await tellHandedOver(opts.send.event, supabase, accountId, target, { patientId: lead.patient_id ?? null, leadId }, readAt, calendar.timeZone, calendar.businessHours, theirs)
       await announceHandover(supabase, accountId, target, name, told ? REFUSED_REASON : 'La recepcionista no ha podido responder a su último mensaje.')
       return { status: 'refused' }
     }

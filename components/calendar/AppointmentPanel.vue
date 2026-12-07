@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { formatEur, formatTime } from '~/utils/billing'
+import { bonoNextSessionCents } from '~/utils/visitCharging'
 import type { BusinessHours } from '~/utils/businessHours'
 import { hoursKnownOn, practitionerWindowsOn, withinWindows } from '~/utils/businessHours'
 import { effectiveDuration, type AppointmentTypeOverride } from '~/utils/appointmentOverrides'
@@ -494,9 +495,10 @@ const visitMoney = computed<{ title: string; sub: string; right?: string; tone: 
       : props.view.bono
   if (bono) {
     // The rate the session is charged at is the bono's, not the type's --
-    // the same rounding AppointmentBillingTab bills it with.
+    // the same rounding AppointmentBillingTab bills it with, last-session
+    // remainder included (utils/visitCharging bonoNextSessionCents).
     const pack = live.length === 1 ? only : (live.find((x) => x.package_name === bono.packageName) ?? only)
-    const rate = !bono.drawn && pack?.sessions_total ? formatEur(Math.round(pack.price_cents / pack.sessions_total)) : null
+    const rate = !bono.drawn && pack?.sessions_total ? formatEur(bonoNextSessionCents(pack)) : null
     return {
       title: bono.packageName,
       sub: bono.drawn ? t('session used', 'sesión descontada') : rate ? t(`uses 1 session at ${rate}`, `se descuenta 1 sesión a ${rate}`) : t('uses 1 session', 'se descuenta 1 sesión'),

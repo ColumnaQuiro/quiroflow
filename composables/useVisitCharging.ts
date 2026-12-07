@@ -1,6 +1,6 @@
 import { invoiceDueCents, settleInvoiceIfCovered } from '../utils/settleInvoice'
 import { chargeBonoVisit } from '../utils/bonoVisitInvoice'
-import { bonoPerSessionCents, creditExceedsSpendable, isVisitUpcoming, lineItemsTotalCents, linePriceChangeable, newVisitReceiptStatus, openingPaymentRows, receiptStatusAfterLinesChange, visitLineMissing, visitReceiptEditable } from '../utils/visitCharging'
+import { bonoNextSessionCents, creditExceedsSpendable, isVisitUpcoming, lineItemsTotalCents, linePriceChangeable, newVisitReceiptStatus, openingPaymentRows, receiptStatusAfterLinesChange, visitLineMissing, visitReceiptEditable } from '../utils/visitCharging'
 import { completeVisit } from '../utils/completeVisit'
 import { ledgerDrawCents } from '../utils/owing'
 import { recordBonoSale, type SoldBono } from '../utils/bonoSale'
@@ -693,8 +693,11 @@ export function useVisitCharging(ctx: VisitChargingContext) {
       return
     }
 
-    // What this visit was worth against the bono -- see bonoPerSessionCents.
-    const perSessionCents = bonoPerSessionCents(bono)
+    // What this visit was worth against the bono -- see bonoNextSessionCents:
+    // the per-session rate, or, on the bono's last session, what the rounding
+    // left so the sessions add up to the price. `bono.sessions_used` is the
+    // count read before the claim above, so it is this session's position.
+    const perSessionCents = bonoNextSessionCents(bono)
 
     // The visit itself, on the bono's own history. It is no longer the visit's
     // only record: since the PracticeHub re-migration a visit is also CHARGED,

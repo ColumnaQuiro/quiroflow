@@ -3,6 +3,7 @@ import type { Database } from '~/types/database.types'
 import { billingLanguage, stripeForPlatformBilling, syncInvoiceLanguage } from '~/server/utils/platformBillingStripe'
 import { isSupersededSubscriptionEvent } from '~/utils/billing'
 import { onReferralInvoiceCreated, onReferralInvoicePaid } from '~/server/utils/clinicReferralRewards'
+import { attachPendingBillingDiscounts } from '~/server/utils/billingDiscounts'
 import type Stripe from 'stripe'
 
 // Register this URL once in the platform-billing Stripe account's own
@@ -248,6 +249,18 @@ export default defineEventHandler(async (event) => {
       typeof subscription.customer === 'string' ? subscription.customer : subscription.customer.id,
       await billingLanguage(supabase, accountId),
     )
+
+    // Discounts an admin gave while there was no subscription to put them on
+    // (server/utils/billingDiscounts.ts). Logged, not failed: the row is
+    // written and the clinic synced, and a failure here would make Stripe
+    // retry an event that has already done its job -- for three days, and
+    // then disable the endpoint. The row stays pending, so the next event for
+    // this subscription tries again, and the panel shows it as not yet on.
+    try {
+      await attachPendingBillingDiscounts(stripe, supabase, accountId, subscription)
+    } catch (err) {
+      console.error(`[platform-billing-webhook] ${subscription.id} account=${accountId}: could not attach a pending billing discount`, err)
+    }
   }
 
   return { received: true }

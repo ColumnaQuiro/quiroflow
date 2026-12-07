@@ -1948,7 +1948,12 @@
   "{0}: {1} visits": "{0}: {1} consultas",
   "Labels ({0})": "Etiquetas ({0})",
   "{0} sections of this report go at the end of the page.": "As {0} secções deste relatório vão para o fim da página.",
-  "{0}–{1} of {2}": "{0}–{1} de {2}"
+  "{0}–{1} of {2}": "{0}–{1} de {2}",
+  "Process · {0} from credit": "Processar · {0} do crédito",
+  "Process · {0} credit, charge {1}": "Processar · {0} de crédito, cobrar {1}",
+  "{0} from credit + {1} by {2}": "{0} do crédito + {1} em {2}",
+  "Use {0} from credit on account": "Usar {0} do crédito em conta",
+  "The other {0} by": "Os outros {0} em"
  },
  "s": {
   "Your role shows no money.": "A sua função não mostra valores monetários.",

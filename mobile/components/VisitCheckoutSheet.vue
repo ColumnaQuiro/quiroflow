@@ -202,6 +202,10 @@ const {
   takeOffExtra,
   freeVisit,
   canTakeMoney,
+  useCredit,
+  creditOffered,
+  creditCents,
+  restCents,
   pickCheckout,
   pickMethod,
   sellId,
@@ -266,8 +270,9 @@ async function loadDebts() {
 onMounted(loadDebts)
 const otherDebts = computed(() => debts.value.filter((d) => d.id !== invoice.value?.id))
 const otherDebtCents = computed(() => otherDebts.value.reduce((s, d) => s + d.dueCents, 0))
-// Paying in money: the same method. A bono, a sale or credit: its own.
-const debtNeedsMethod = computed(() => checkoutChoice.value !== 'money' || checkoutMethod.value === 'credit')
+// Paying in money: the same method. A bono, a sale, or a visit paid wholly
+// from credit (no method charged anything): its own.
+const debtNeedsMethod = computed(() => checkoutChoice.value !== 'money' || (creditCents.value > 0 && restCents.value === 0))
 watch(paymentMethods, (list) => {
   if (!debtMethod.value) debtMethod.value = list.some((m) => m.key === 'card') ? 'card' : (list[0]?.key ?? 'cash')
 }, { immediate: true })
@@ -793,22 +798,20 @@ async function run() {
               >
                 <span class="h-[18px] w-[18px] shrink-0 rounded-full" :class="radioClass(checkoutChoice === 'money' && checkoutMethod === m.key)" aria-hidden="true" />
                 <span class="min-w-0 flex-1 truncate text-[15px] text-ink-900">{{ m.name }}</span>
+                <!-- With credit spent first, what this method still takes. -->
+                <span v-if="checkoutChoice === 'money' && checkoutMethod === m.key && creditCents > 0 && restCents > 0" class="shrink-0 text-[13px] tabular-nums text-ink-muted" data-cy="checkout-method-rest">{{ formatEur(restCents) }}</span>
               </button>
             </div>
-            <button
-              v-if="canTakeMoney && !ahead && spendableCreditCents >= moneyCents"
-              type="button"
-              role="radio"
-              :aria-checked="checkoutChoice === 'money' && checkoutMethod === 'credit'"
-              :disabled="busy"
-              :class="optClass(checkoutChoice === 'money' && checkoutMethod === 'credit')"
-              data-cy="checkout-method-credit"
-              @click="pickMethod('credit')"
-            >
-              <span class="h-[18px] w-[18px] shrink-0 rounded-full" :class="radioClass(checkoutChoice === 'money' && checkoutMethod === 'credit')" aria-hidden="true" />
-              <span class="min-w-0 flex-1 truncate text-[15px] text-ink-900">{{ t('Credit on account', 'Saldo a favor') }}</span>
-              <span class="shrink-0 text-[13px] tabular-nums text-ink-muted">{{ t(`${formatEur(spendableCreditCents)} available`, `${formatEur(spendableCreditCents)} disponibles`) }}</span>
-            </button>
+            <!-- Credit on account comes off first; the method takes the rest
+                 (useVisitCheckout useCredit). Under the methods, so ticking
+                 one never moves them. -->
+            <label v-if="checkoutChoice === 'money' && creditOffered" class="flex min-h-11 items-center gap-2.5 text-[14px] text-ink-900" data-cy="checkout-use-credit">
+              <input v-model="useCredit" type="checkbox" class="h-5 w-5 shrink-0 rounded-[6px] border-2 border-line-control accent-[rgb(var(--color-brand))]" :disabled="busy" />
+              <span class="min-w-0">
+                {{ t(`Use ${formatEur(Math.min(spendableCreditCents, moneyCents))} from credit on account`, `Usar ${formatEur(Math.min(spendableCreditCents, moneyCents))} del saldo a favor`) }}
+                <span class="tabular-nums text-ink-muted">({{ formatEur(spendableCreditCents) }} {{ t('available', 'disponible') }})</span>
+              </span>
+            </label>
             <!-- Services and products charged with the visit; on a visit that
                  costs nothing, what is charged at all. -->
             <div v-if="canAddService" class="flex flex-col gap-1.5 pt-1" data-cy="checkout-extras">

@@ -1,6 +1,7 @@
 import { formatEur } from '../../utils/billing'
 import { checkoutDefaultChoice } from '../../utils/bonoOrder'
 import { specialBonoPriceCents } from '../../utils/bonoSale'
+import { openingPaymentRows } from '../../utils/visitCharging'
 
 // Charging a visit in the app: how it is paid, already chosen, and one press.
 //
@@ -13,7 +14,8 @@ import { specialBonoPriceCents } from '../../utils/bonoSale'
 //   - the price: the practitioner's own price for this type when they have
 //     one -- what the desktop calendar and online booking charge
 //     (effectivePriceCents) -- else the type's default;
-//   - the choice: a bono, money (with a method), or selling a bono with this
+//   - the choice: a bono, money (with a method; credit on account spent
+//     first, see `useCredit`), or selling a bono with this
 //     visit as its first session. A patient holding one bono has already paid
 //     for this visit, so that bono is what opens selected; holding two or
 //     more, none is -- the front desk picks (utils/bonoOrder
@@ -63,7 +65,7 @@ export function useVisitCheckout(opts: {
     can,
     onCompleted: () => opts.onCompleted?.(),
   })
-  const { activePackages, invoice, balanceDueCents, visitMissing, paymentRows, packageCoverage, appointmentIsUpcoming, chargeAhead, saving, error, bonoTemplates, loadBonoTemplates, paymentMethods, services, canSellBono } = charging
+  const { activePackages, invoice, balanceDueCents, visitMissing, paymentRows, packageCoverage, appointmentIsUpcoming, chargeAhead, saving, error, bonoTemplates, loadBonoTemplates, paymentMethods, services, canSellBono, spendableCreditCents } = charging
 
   async function loadVisitPrice() {
     const appt = opts.appointment()
@@ -93,7 +95,9 @@ export function useVisitCheckout(opts: {
     // without one, "Sell a bono" would open on an empty list.
     if (dueCents.value === 0 && canSellBono.value) await loadBonoTemplates()
     // The method the checkout opens on is the account's default (init sets it).
-    checkoutMethod.value = paymentRows.value[0]?.method ?? 'cash'
+    // Credit is not a method here (see `useCredit`): a receipt already raised
+    // opens its rows on credit first, so the method is the row after it.
+    checkoutMethod.value = paymentRows.value.find((r) => r.method !== 'credit')?.method ?? paymentMethods.value[0]?.key ?? 'cash'
     chargingReady.value = true
   }
   // Whether the visit is still "upcoming" is read when charging is set up.
@@ -138,6 +142,18 @@ export function useVisitCheckout(opts: {
   }
   const canTakeMoney = computed(() => can('payments_allocate') && moneyCents.value > 0)
 
+  // Credit on account is spent first, and only the rest is charged by the
+  // method -- as the web's quick checkout (components/calendar/VisitCheckout.vue)
+  // and the Cobro tab's opening rows (utils/visitCharging openingPaymentRows).
+  // It used to be a method of its own, offered only when it covered the whole
+  // visit: a patient with a 50 € deposit at a 100 € first visit got no credit
+  // option at all, and the sheet charged 100 € by card. Unticking it charges
+  // it all by the method. Not offered ahead: see `ahead`.
+  const useCredit = ref(true)
+  const creditOffered = computed(() => !ahead.value && spendableCreditCents.value > 0 && moneyCents.value > 0)
+  const creditCents = computed(() => (creditOffered.value && useCredit.value ? Math.min(spendableCreditCents.value, moneyCents.value) : 0))
+  const restCents = computed(() => moneyCents.value - creditCents.value)
+
   // A visit that costs nothing and is not done yet. It is offered a checkout
   // only when the clinic has something to sell at it; a visit with no type
   // costs nothing too, and at a clinic with neither it stays "nothing to charge".
@@ -180,7 +196,6 @@ export function useVisitCheckout(opts: {
   function startChargeAhead() {
     chargeAhead.value = true
     pickCheckout('money')
-    if (checkoutMethod.value === 'credit') checkoutMethod.value = paymentMethods.value[0]?.key ?? 'cash'
   }
   const paidAhead = computed(
     () => chargingReady.value && !checkoutOffered.value && appointmentIsUpcoming.value && invoice.value?.status === 'paid' && opts.appointment()?.status === 'booked',
@@ -249,7 +264,7 @@ export function useVisitCheckout(opts: {
   watch(sellId, () => {
     sellDiscounting.value = false
     prefillSell()
-    sellMethod.value = checkoutMethod.value !== 'credit' ? checkoutMethod.value : (paymentMethods.value[0]?.key ?? 'cash')
+    sellMethod.value = checkoutMethod.value
   })
   watch(sellDiscounting, (on) => {
     if (!on) prefillSell()
@@ -272,7 +287,14 @@ export function useVisitCheckout(opts: {
     if (checkoutChoice.value === 'sell') return sellTemplate.value ? t(`by selling ${sellTemplate.value.name}`, `vendiendo ${sellTemplate.value.name}`) : ''
     if (checkoutChoice.value === '') return ''
     // The method is the one ticked in the list just above; the button says the amount.
-    if (checkoutMethod.value === 'credit') return t(`${formatEur(moneyCents.value)} from credit`, `${formatEur(moneyCents.value)} con saldo a favor`)
+    if (creditCents.value > 0 && restCents.value === 0) return t(`${formatEur(creditCents.value)} from credit`, `${formatEur(creditCents.value)} con saldo a favor`)
+    if (creditCents.value > 0) {
+      const methodName = (paymentMethods.value.find((m) => m.key === checkoutMethod.value)?.name ?? checkoutMethod.value).toLowerCase()
+      return t(
+        `${formatEur(creditCents.value)} from credit + ${formatEur(restCents.value)} by ${methodName}`,
+        `${formatEur(creditCents.value)} del saldo + ${formatEur(restCents.value)} en ${methodName}`,
+      )
+    }
     return formatEur(moneyCents.value)
   })
   const checkoutLabel = computed(() => {
@@ -285,6 +307,8 @@ export function useVisitCheckout(opts: {
         : t('Process · choose a bono', 'Procesar · elige un bono')
     }
     if (moneyCents.value === 0) return t('Process · add a service', 'Procesar · añade un servicio')
+    if (creditCents.value > 0 && restCents.value === 0) return t(`Process · ${formatEur(creditCents.value)} from credit`, `Procesar · ${formatEur(creditCents.value)} del saldo`)
+    if (creditCents.value > 0) return t(`Process · ${formatEur(creditCents.value)} credit, charge ${formatEur(restCents.value)}`, `Procesar · ${formatEur(creditCents.value)} de saldo, cobrar ${formatEur(restCents.value)}`)
     return t(`Process · charge ${formatEur(moneyCents.value)}`, `Procesar · cobrar ${formatEur(moneyCents.value)}`)
   })
 
@@ -321,7 +345,13 @@ export function useVisitCheckout(opts: {
         extraIds.value = extraIds.value.slice(1)
       }
       if (balanceDueCents.value <= 0) return !error.value
-      paymentRows.value = [{ method: checkoutMethod.value, amount: (balanceDueCents.value / 100).toFixed(2) }]
+      // Credit first, the rest by the method: from what the receipt now says
+      // is due, so a service just added is charged too.
+      const fromCreditCents = creditOffered.value && useCredit.value ? spendableCreditCents.value : 0
+      paymentRows.value = openingPaymentRows(balanceDueCents.value, fromCreditCents, checkoutMethod.value).map((r) => ({
+        method: r.method,
+        amount: (r.cents / 100).toFixed(2),
+      }))
       await charging.recordPayment()
       return !error.value
     } finally {
@@ -348,6 +378,10 @@ export function useVisitCheckout(opts: {
     takeOffExtra,
     freeVisit,
     canTakeMoney,
+    useCredit,
+    creditOffered,
+    creditCents,
+    restCents,
     checkoutOffered,
     ahead,
     aheadOffered,

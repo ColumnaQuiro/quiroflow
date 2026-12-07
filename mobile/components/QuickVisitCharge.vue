@@ -8,7 +8,9 @@
 // it opens on: the one bono they hold, else the visit's price by the clinic's
 // default method. Where that is not one obvious answer -- two bonos to choose
 // between, nothing to charge, a role that cannot take money -- it charges
-// nothing and asks for the sheet instead.
+// nothing and asks for the sheet instead. Credit on account is one of those:
+// the sheet spends it first and charges only the rest, and the row's button
+// says the whole price, so the desk sees the split before anything is taken.
 import type { CheckoutVisit } from '../composables/useVisitCheckout'
 
 const props = defineProps<{ appointmentId: string; appointment: CheckoutVisit }>()
@@ -22,7 +24,8 @@ const emit = defineEmits<{
 const co = useVisitCheckout({ appointmentId: props.appointmentId, appointment: () => props.appointment })
 onMounted(async () => {
   await co.openBilling()
-  if (!co.checkoutOffered.value || !co.canProcess.value || co.checkoutChoice.value === 'sell') {
+  const spendsCredit = co.checkoutChoice.value === 'money' && co.creditCents.value > 0
+  if (!co.checkoutOffered.value || !co.canProcess.value || co.checkoutChoice.value === 'sell' || spendsCredit) {
     emit('needsSheet')
     return
   }

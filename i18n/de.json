@@ -1948,7 +1948,12 @@
   "{0}: {1} visits": "{0}: {1} Termine",
   "Labels ({0})": "Labels ({0})",
   "{0} sections of this report go at the end of the page.": "Die {0} Abschnitte dieses Berichts kommen ans Ende der Seite.",
-  "{0}–{1} of {2}": "{0}–{1} von {2}"
+  "{0}–{1} of {2}": "{0}–{1} von {2}",
+  "Process · {0} from credit": "Abschließen · {0} aus dem Guthaben",
+  "Process · {0} credit, charge {1}": "Abschließen · {0} Guthaben, {1} kassieren",
+  "{0} from credit + {1} by {2}": "{0} aus dem Guthaben + {1} per {2}",
+  "Use {0} from credit on account": "{0} aus dem Guthaben verwenden",
+  "The other {0} by": "Die restlichen {0} per"
  },
  "s": {
   "Your role shows no money.": "Ihre Rolle zeigt keine Geldbeträge.",

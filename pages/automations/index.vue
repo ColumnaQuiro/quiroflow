@@ -6,7 +6,7 @@ import { emptyLookup, filtersText, triggerDetail, type NameLookup } from '~/util
 import type { Problem } from '~/utils/automationTree'
 import { serverMessage } from '~/utils/serverMessage'
 import { normalizeSearchTerm } from '~/utils/searchText'
-import { ONE_OFF_SEND_TONE, oneOffSendLabel, oneOffSendStatus } from '~/utils/oneOffSendStatus'
+import { oneOffSendLabel, oneOffSendStatus } from '~/utils/oneOffSendStatus'
 
 // Automations: every message and task that goes out on its own -- after an
 // appointment, on a birthday, to a group of patients, to a new lead. Replaces
@@ -141,8 +141,12 @@ const inView = (r: Row) => isBroadcastRule(r) === (view.value === 'sends')
 const viewCounts = computed(() => ({ sends: rules.value.filter((r) => isBroadcastRule(r)).length, automations: rules.value.filter((r) => !isBroadcastRule(r)).length }))
 
 // ---- filters
-type Filter = 'all' | 'active' | 'paused' | 'patients' | 'leads' | 'failed'
+// Status as pills (one group, the rules' limit), who it is for as a
+// dropdown beside them.
+type Filter = 'all' | 'active' | 'paused' | 'failed'
+type Audience = '' | 'patients' | 'leads'
 const filter = ref<Filter>('all')
+const audience = ref<Audience>('')
 const search = ref('')
 const lockedLead = (r: Row) => isLeadAtom(r.trigger) && !hasGrowth.value
 const isActive = (r: Row) => r.enabled && !lockedLead(r)
@@ -155,13 +159,16 @@ const counts = computed(() => {
     failed: here.filter((r) => (stats.value[r.id]?.failedRuns ?? 0) > 0).length,
   }
 })
-const FILTERS = computed<{ key: Filter; label: string }[]>(() => [
+const FILTERS = computed<{ key: Filter; label: string; n?: number }[]>(() => [
   { key: 'all', label: t('All', 'Todas') },
-  { key: 'active', label: `${t('Active', 'Activas')} · ${counts.value.active}` },
-  { key: 'paused', label: `${t('Paused', 'Pausadas')} · ${counts.value.paused}` },
-  { key: 'patients', label: t('Patients', 'Pacientes') },
-  { key: 'leads', label: t('Leads', 'Leads') },
-  { key: 'failed', label: `${t('With failures', 'Con fallos')} · ${counts.value.failed}` },
+  { key: 'active', label: t('Active', 'Activas'), n: counts.value.active },
+  { key: 'paused', label: t('Paused', 'Pausadas'), n: counts.value.paused },
+  { key: 'failed', label: t('With failures', 'Con fallos'), n: counts.value.failed },
+])
+const AUDIENCES = computed(() => [
+  { value: '', label: t('Patients and leads', 'Pacientes y leads') },
+  { value: 'patients', label: t('Patients', 'Pacientes') },
+  { value: 'leads', label: t('Leads', 'Leads') },
 ])
 const visible = computed(() => {
   const q = normalizeSearchTerm(search.value.trim())
@@ -169,8 +176,8 @@ const visible = computed(() => {
     if (!inView(r)) return false
     if (filter.value === 'active' && !isActive(r)) return false
     if (filter.value === 'paused' && isActive(r)) return false
-    if (filter.value === 'patients' && isLeadAtom(r.trigger)) return false
-    if (filter.value === 'leads' && !isLeadAtom(r.trigger)) return false
+    if (audience.value === 'patients' && isLeadAtom(r.trigger)) return false
+    if (audience.value === 'leads' && !isLeadAtom(r.trigger)) return false
     if (filter.value === 'failed' && !(stats.value[r.id]?.failedRuns ?? 0)) return false
     if (q && !normalizeSearchTerm(`${r.name} ${atomTitle(t, r.trigger, r.filters)}`).includes(q)) return false
     return true
@@ -194,16 +201,22 @@ const TYPE_BADGE: Record<string, [string, string]> = {
   webhook: ['Webhook', 'Webhook'],
   tag: ['Tag', 'Etiqueta'],
 }
-function badges(r: Row) {
-  return r.stepTypes.filter((s) => TYPE_BADGE[s]).map((s) => t(TYPE_BADGE[s]![0], TYPE_BADGE[s]![1]))
+/** "Por": the channels its steps send on, as words. */
+function channels(r: Row) {
+  const list = [...new Set(r.stepTypes.filter((s) => TYPE_BADGE[s]).map((s) => t(TYPE_BADGE[s]![0], TYPE_BADGE[s]![1])))]
+  return list.length ? list.join(', ') : '—'
 }
-function subline(r: Row) {
-  const parts = [atomTitle(t, r.trigger, r.filters)]
+/** "Cuándo": what starts it, and anything narrowing that. */
+function whenText(r: Row) {
   const detail = r.trigger.subject === 'group' ? triggerDetail(t, { ...r, segment: r.segment } as never, lookup.value) : filtersText(t, r.filters, lookup.value)
-  if (detail) parts[0] += ` · ${detail}`
-  parts.push(t(`${r.stepCount} step${r.stepCount === 1 ? '' : 's'}`, `${r.stepCount} paso${r.stepCount === 1 ? '' : 's'}`))
-  if (r.hasConditions) parts.push(t('with conditions', 'con condiciones'))
-  return parts
+  return detail ? `${atomTitle(t, r.trigger, r.filters)} · ${detail}` : atomTitle(t, r.trigger, r.filters)
+}
+/** The word beside the status dot. */
+function statusWord(r: Row) {
+  if (lockedLead(r)) return t('Paused · no Growth', 'Pausada · sin Growth')
+  const send = sendStatus(r)
+  if (send) return oneOffSendLabel(send, t, timeZone.value)
+  return isActive(r) ? t('Active', 'Activa') : t('Paused', 'Pausada')
 }
 const pct = (part: number, whole: number) => (whole > 0 ? `${Math.round((part / whole) * 100)} %` : '—')
 function third(r: Row): { value: string; label: string } {
@@ -307,6 +320,9 @@ const canDraft = computed(() => can('communication_config'))
 const hydrated = ref(false)
 onMounted(() => (hydrated.value = true))
 
+// The header's icon buttons, named on hover (plugins/tooltip.client.ts).
+const iconBtn = 'flex h-9 w-9 items-center justify-center rounded-ctl text-ink-600 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus disabled:opacity-50 touch:h-11 touch:w-11'
+
 // The banner about old rules whose waits now wait. Dismissed per viewer: it
 // is news once, not a standing warning.
 const BANNER_KEY = 'quiroflow-automations-delay-banner'
@@ -331,131 +347,155 @@ function hideBanner() {
 
 <template>
   <div class="flex h-full flex-col">
-    <header class="flex shrink-0 flex-col gap-3 border-b border-line bg-surface px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-      <div class="flex min-w-0 flex-col gap-0.5">
-        <h1 class="text-[20px] font-semibold tracking-tightTitle text-ink-900">{{ t('Automations', 'Automatizaciones') }}</h1>
-        <span class="text-[13px] text-ink-muted">{{ t('Messages and tasks that go out on their own: after an appointment, on a birthday, or to a group of patients.', 'Mensajes y tareas que se lanzan solos: tras una cita, en un cumpleaños o a un grupo de pacientes.') }}</span>
-      </div>
-      <div class="flex shrink-0 items-center gap-2">
-        <UiBtn v-if="view !== 'sends' && canDraft" :disabled="!hydrated" data-test="open-ai-draft" @click="aiOpen = true">{{ t('Create with AI', 'Crear con IA') }}</UiBtn>
-        <UiBtn data-test="open-templates" @click="templatesOpen = true">{{ t('Templates', 'Plantillas') }}</UiBtn>
-        <NuxtLink v-if="view === 'sends'" to="/automations/new?kind=broadcast" class="inline-flex h-9 items-center rounded-ctl bg-brand px-3.5 text-[13px] font-normal text-brand-on hover:bg-brand-hover touch:h-11" data-test="new-send">{{ t('New send', 'Nuevo envío') }}</NuxtLink>
-        <NuxtLink v-else to="/automations/new" class="inline-flex h-9 items-center rounded-ctl bg-brand px-3.5 text-[13px] font-normal text-surface hover:bg-brand-hover touch:h-11" data-test="new-automation">{{ t('New automation', 'Nueva automatización') }}</NuxtLink>
-      </div>
-    </header>
-    <nav role="tablist" class="flex shrink-0 gap-1 border-b border-line bg-surface px-4 sm:px-6">
-      <button
-        v-for="x in [
-          { key: 'automations', label: t('Automations', 'Automatizaciones'), n: viewCounts.automations },
-          { key: 'sends', label: t('One-off sends', 'Envíos'), n: viewCounts.sends },
-        ]"
-        :key="x.key"
-        type="button"
-        role="tab"
-        :aria-selected="view === x.key"
-        class="-mb-px h-10 border-b-2 px-3 text-[13px] font-normal touch:h-11"
-        :class="view === x.key ? 'border-brand text-ink-900' : 'border-transparent text-ink-muted hover:text-ink-700'"
-        :data-test="`view-${x.key}`"
-        @click="setView(x.key as View)"
-      >{{ x.label }} <span class="tabular-nums text-[11.5px] font-normal text-ink-muted">{{ x.n }}</span></button>
-    </nav>
+    <!-- The screen's name is in the top bar from lg up; below it the clinic
+    takes that place, so the heading stays for a phone and a screen reader. -->
+    <h1 class="px-4 pt-4 text-[18px] font-semibold tracking-tightTitle text-ink-900 sm:px-6 lg:sr-only">{{ t('Automations', 'Automatizaciones') }}</h1>
 
-    <div class="flex-1 overflow-y-auto bg-surface-page px-4 pb-10 pt-4 sm:px-6">
-      <div class="mx-auto flex max-w-[1160px] flex-col gap-4">
-        <div v-if="delayChanged.length && !bannerHidden" class="flex flex-col gap-2 rounded-card border border-warning-border bg-warning-bg px-4 py-3 text-[13px] text-warning-text" data-test="delay-banner">
-          <div class="flex items-start gap-3">
-            <span class="flex-1">
-              <strong>{{ t(`${delayChanged.length} older automation${delayChanged.length === 1 ? ' had "Wait" steps that were' : 's had "Wait" steps that were'} not honoured:`, `${delayChanged.length} ${delayChanged.length === 1 ? 'automatización antigua tenía' : 'automatizaciones antiguas tenían'} pasos de «Esperar» que no se cumplían:`) }}</strong>
-              {{ t('everything was sent at once. From now on they really wait.', 'todo se enviaba a la vez. Desde ahora esperan de verdad.') }}
-              <button type="button" class="font-normal underline" @click="bannerOpen = !bannerOpen">{{ bannerOpen ? t('Hide', 'Ocultar') : t('See which', 'Ver cuáles') }}</button>
-            </span>
-            <button type="button" class="shrink-0 text-[12px] font-normal underline" @click="hideBanner">{{ t('Dismiss', 'Entendido') }}</button>
+    <div class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-3 sm:px-6 lg:px-10 lg:pt-7">
+      <div class="mx-auto flex max-w-[1160px] flex-col gap-[18px]">
+        <!-- Tabs, then the page's actions as icons at the end of the row
+        (canvas MxDXfys64T6RGM8rmFAVMe). Each tab says on hover what it holds:
+        "Envíos" read as a log of what was sent. -->
+        <div class="flex items-center gap-[22px] border-b border-line">
+          <nav role="tablist" class="flex gap-[22px]">
+            <button
+              v-for="x in [
+                { key: 'automations', label: t('Automations', 'Automatizaciones'), n: viewCounts.automations, tip: t('They start on their own every time something happens: an appointment, a birthday, a lead', 'Se lanzan solas cada vez que pasa algo: una cita, un cumpleaños, un lead') },
+                { key: 'sends', label: t('Campaigns', 'Campañas'), n: viewCounts.sends, tip: t('A message sent once to a group: a newsletter, a holiday notice', 'Un mensaje que se manda una sola vez a un grupo: una newsletter, un aviso de vacaciones') },
+              ]"
+              :key="x.key"
+              type="button"
+              role="tab"
+              :aria-selected="view === x.key"
+              :data-tip="x.tip"
+              class="-mb-px h-9 border-b-2 px-0.5 text-[13.5px] touch:h-11"
+              :class="view === x.key ? 'border-ink-900 font-medium text-ink-900' : 'border-transparent font-normal text-ink-muted hover:text-ink-900'"
+              :data-test="`view-${x.key}`"
+              @click="setView(x.key as View)"
+            >{{ x.label }} <span class="tabular-nums text-[12px] font-normal text-ink-muted">{{ x.n }}</span></button>
+          </nav>
+          <div class="ml-auto flex items-center gap-0.5 pb-1">
+            <button type="button" :class="iconBtn" :aria-label="t('Start from a template', 'Empezar desde una plantilla')" :data-tip="t('Start from a template', 'Empezar desde una plantilla')" data-test="open-templates" @click="templatesOpen = true">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1" /><rect x="9" y="2.5" width="4.5" height="4.5" rx="1" /><rect x="2.5" y="9" width="4.5" height="4.5" rx="1" /><rect x="9" y="9" width="4.5" height="4.5" rx="1" /></svg>
+            </button>
+            <button v-if="view !== 'sends' && canDraft" type="button" :class="iconBtn" :disabled="!hydrated" :aria-label="t('Create with AI', 'Crear con IA')" :data-tip="t('Create with AI', 'Crear con IA')" data-test="open-ai-draft" @click="aiOpen = true">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4"><path d="M8 2l1.4 3.6L13 7l-3.6 1.4L8 12l-1.4-3.6L3 7l3.6-1.4z" /></svg>
+            </button>
+            <NuxtLink v-if="view === 'sends'" to="/automations/new?kind=broadcast" :class="iconBtn" :aria-label="t('New campaign', 'Nueva campaña')" :data-tip="t('New campaign', 'Nueva campaña')" data-test="new-send">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true" class="h-4 w-4"><path d="M8 3v10M3 8h10" /></svg>
+            </NuxtLink>
+            <NuxtLink v-else to="/automations/new" :class="iconBtn" :aria-label="t('New automation', 'Nueva automatización')" :data-tip="t('New automation', 'Nueva automatización')" data-test="new-automation">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true" class="h-4 w-4"><path d="M8 3v10M3 8h10" /></svg>
+            </NuxtLink>
           </div>
-          <ul v-if="bannerOpen" class="flex flex-col gap-1 pl-1">
-            <li v-for="r in delayChanged" :key="r.id"><NuxtLink :to="`/automations/${r.id}`" class="underline">{{ r.name }}</NuxtLink></li>
+        </div>
+
+        <!-- Old rules whose waits now wait: news once, one line. -->
+        <div v-if="delayChanged.length && !bannerHidden" class="flex flex-col gap-1.5 text-[13px] text-ink-900" data-test="delay-banner">
+          <p class="flex items-start gap-2">
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" class="mt-px shrink-0"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.4" /><path d="M8 4.8v3.6M8 10.9v.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+            <span>
+              {{ t(`${delayChanged.length} older automation${delayChanged.length === 1 ? ' had "Wait" steps that were' : 's had "Wait" steps that were'} not honoured:`, `${delayChanged.length} ${delayChanged.length === 1 ? 'automatización antigua tenía' : 'automatizaciones antiguas tenían'} pasos de «Esperar» que no se cumplían:`) }}
+              {{ t('everything was sent at once. From now on they really wait.', 'todo se enviaba a la vez. Desde ahora esperan de verdad.') }}
+              · <button type="button" class="underline decoration-line-control underline-offset-[3px]" @click="bannerOpen = !bannerOpen">{{ bannerOpen ? t('Hide', 'Ocultar') : t('See which', 'Ver cuáles') }}</button>
+              · <button type="button" class="underline decoration-line-control underline-offset-[3px]" @click="hideBanner">{{ t('Dismiss', 'Entendido') }}</button>
+            </span>
+          </p>
+          <ul v-if="bannerOpen" class="flex flex-col gap-1 pl-6">
+            <li v-for="r in delayChanged" :key="r.id"><NuxtLink :to="`/automations/${r.id}`" class="underline decoration-line-control underline-offset-[3px]">{{ r.name }}</NuxtLink></li>
           </ul>
         </div>
 
-        <p v-if="!canReadWhatsApp" class="rounded-ctl border border-line bg-surface-subtle px-3 py-2 text-[12.5px] text-ink-muted">
+        <p v-if="!canReadWhatsApp" class="text-[13px] text-ink-muted">
           {{ t('WhatsApp figures need Inbox access -- ask an owner to turn it on for your role.', 'Las cifras de WhatsApp necesitan acceso a la Bandeja -- pide a un propietario que lo active para tu rol.') }}
         </p>
 
-        <section aria-labelledby="h-list" class="overflow-hidden rounded-card border border-line bg-surface shadow-card">
-          <div class="flex flex-wrap items-center gap-2 border-b border-line-divider px-4 py-3">
-            <h2 id="h-list" class="mr-2 text-[15px] font-semibold text-ink-900">{{ view === 'sends' ? t(`${viewCounts.sends} send${viewCounts.sends === 1 ? '' : 's'}`, `${viewCounts.sends} envío${viewCounts.sends === 1 ? '' : 's'}`) : t(`${viewCounts.automations} automation${viewCounts.automations === 1 ? '' : 's'}`, `${viewCounts.automations} automatizaci${viewCounts.automations === 1 ? 'ón' : 'ones'}`) }}</h2>
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <label class="relative block w-full sm:w-60">
+            <span class="sr-only">{{ t('Search automations', 'Buscar automatización') }}</span>
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint"><circle cx="6" cy="6" r="4.2" /><path d="M9.2 9.2L12 12" /></svg>
+            <input v-model="search" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" :placeholder="t('Search automations', 'Buscar automatización')" class="h-9 w-full rounded-ctl border border-line-control bg-surface pl-[34px] pr-3 text-[13px] text-ink-900 focus:border-ink-500 focus:outline-none touch:h-11" data-test="search" />
+          </label>
+          <div role="group" :aria-label="t('Status', 'Estado')" class="flex flex-wrap gap-0.5">
             <button
               v-for="f in FILTERS"
               :key="f.key"
               type="button"
-              class="h-8 rounded-ctl border px-3 text-[12.5px] font-normal touch:h-11"
-              :class="filter === f.key ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-line bg-surface text-ink-700 hover:bg-surface-subtle'"
+              class="flex h-[30px] items-center gap-1.5 rounded-pill px-3 text-[13px] touch:h-11"
+              :class="filter === f.key ? 'bg-chip-bg2 font-medium text-ink-900' : 'font-normal text-ink-600 hover:text-ink-900'"
               :aria-pressed="filter === f.key"
               :data-test="`filter-${f.key}`"
               @click="filter = f.key"
-            >{{ f.label }}</button>
-            <label class="ml-auto w-full sm:w-64">
-              <span class="sr-only">{{ t('Search automations', 'Buscar automatización') }}</span>
-              <input v-model="search" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" :placeholder="t('Search automations', 'Buscar automatización')" class="h-9 w-full rounded-ctl border border-line-control bg-surface px-3 text-[13px] text-ink-900 focus:border-brand focus:outline-none touch:h-11" data-test="search" />
-            </label>
+            >{{ f.label }}<span v-if="f.n !== undefined" class="tabular-nums text-[12px] font-normal text-ink-muted">{{ f.n }}</span></button>
           </div>
+          <UiPlainSelect v-model="audience" class="sm:ml-auto" :label="t('Who it is for', 'Para quién')" :options="AUDIENCES" data-test="filter-audience" />
+        </div>
 
-          <p v-if="loadError" class="px-4 py-8 text-center text-[13px] text-danger-text">{{ loadError }}</p>
-          <div v-else-if="loading" class="flex animate-pulse flex-col" aria-hidden="true">
-            <div v-for="i in 4" :key="i" class="h-[72px] border-b border-line-row bg-surface-subtle last:border-0" />
-          </div>
-          <div v-else-if="rules.length === 0 && view === 'automations'" class="flex flex-col items-center gap-3 px-4 py-12 text-center" data-test="empty">
-            <p class="text-[14px] font-semibold text-ink-900">{{ t('No automations yet', 'Aún no hay automatizaciones') }}</p>
-            <p class="max-w-md text-[13px] text-ink-muted">{{ t('Start from a template -- a reminder, a win-back, a birthday -- or build one from scratch.', 'Empieza desde una plantilla -- un recordatorio, recuperar pacientes, un cumpleaños -- o créala desde cero.') }}</p>
-            <UiBtn variant="primary" data-test="empty-templates" @click="templatesOpen = true">{{ t('Start from a template', 'Empezar desde una plantilla') }}</UiBtn>
-          </div>
-          <div v-else-if="view === 'sends' && viewCounts.sends === 0" class="flex flex-col items-center gap-3 px-4 py-12 text-center" data-test="empty-sends">
-            <p class="text-[14px] font-semibold text-ink-900">{{ t('No one-off sends yet', 'Aún no hay envíos') }}</p>
-            <p class="max-w-md text-[13px] text-ink-muted">{{ t('One message to a list or segment, at a time you choose: the new opening hours, a workshop, an offer.', 'Un mensaje a una lista o un segmento, cuando elijas: el horario nuevo, un taller, una oferta.') }}</p>
-            <NuxtLink to="/automations/new?kind=broadcast" class="inline-flex h-9 items-center rounded-ctl bg-brand px-3.5 text-[13px] font-normal text-brand-on hover:bg-brand-hover touch:h-11" data-test="empty-new-send">{{ t('New send', 'Nuevo envío') }}</NuxtLink>
-          </div>
-          <p v-else-if="visible.length === 0" class="px-4 py-8 text-center text-[13px] text-ink-muted">{{ t('No automation matches.', 'Ninguna automatización coincide.') }}</p>
+        <p v-if="loadError" class="py-8 text-[13px] text-danger-text">{{ loadError }}</p>
+        <div v-else-if="loading" class="flex animate-pulse flex-col" aria-hidden="true">
+          <div v-for="i in 4" :key="i" class="h-[46px] border-b border-line-row" />
+        </div>
+        <p v-else-if="rules.length === 0 && view === 'automations'" class="text-[13px] text-ink-muted" data-test="empty">
+          {{ t('No automations yet.', 'Aún no hay automatizaciones.') }}
+          <button type="button" class="text-ink-900 underline decoration-line-control underline-offset-[3px]" data-test="empty-templates" @click="templatesOpen = true">{{ t('Start from a template', 'Empezar desde una plantilla') }}</button>
+        </p>
+        <p v-else-if="view === 'sends' && viewCounts.sends === 0" class="text-[13px] text-ink-muted" data-test="empty-sends">
+          {{ t('No campaigns yet: one message to a list or segment, at a time you choose.', 'Aún no hay campañas: un mensaje a una lista o un segmento, cuando elijas.') }}
+          <NuxtLink to="/automations/new?kind=broadcast" class="text-ink-900 underline decoration-line-control underline-offset-[3px]" data-test="empty-new-send">{{ t('New campaign', 'Nueva campaña') }}</NuxtLink>
+        </p>
+        <p v-else-if="visible.length === 0" class="text-[13px] text-ink-muted">{{ t('No automation matches.', 'Ninguna automatización coincide.') }}</p>
 
-          <div v-for="r in visible" :key="r.id" class="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line-row px-4 py-3 last:border-0" :data-test="`rule-${r.id}`">
-            <!-- A fixed width, so the names line up whether it says Activa or Pausada. -->
-            <AutomationsEnabledSwitch
-              class="w-[104px]"
-              :on="isActive(r)"
-              :disabled="!!blockedReason(r)"
-              :reason="blockedReason(r)"
-              :busy="toggling === r.id"
-              data-test="rule-toggle"
-              @toggle="toggle(r)"
-            />
-            <NuxtLink :to="`/automations/${r.id}`" class="flex min-w-0 flex-1 flex-col gap-1" data-test="rule-link">
-              <span class="flex flex-wrap items-center gap-1.5">
-                <strong class="truncate text-[14px] text-ink-900">{{ r.name }}</strong>
-                <UiPill v-if="sendStatus(r)" :tone="ONE_OFF_SEND_TONE[sendStatus(r)!.state]" dot :data-test="`send-status-${sendStatus(r)!.state}`">{{ oneOffSendLabel(sendStatus(r)!, t, timeZone) }}</UiPill>
-                <UiPill v-if="isLeadAtom(r.trigger)" tone="brand" data-test="badge-growth">Growth</UiPill>
-                <UiPill v-for="bdg in badges(r)" :key="bdg" tone="neutral">{{ bdg }}</UiPill>
-                <UiPill v-if="r.is_marketing" tone="warning">{{ t('Marketing', 'Marketing') }}</UiPill>
-                <UiPill v-if="r.dry_run" tone="info" data-test="badge-test">{{ t('Test mode', 'Modo prueba') }}</UiPill>
-                <UiPill v-if="lockedLead(r)" tone="neutral">{{ t('Paused · no Growth', 'Pausada · sin Growth') }}</UiPill>
-              </span>
-              <span class="truncate text-[12.5px] text-ink-muted">{{ subline(r).join(' · ') }}</span>
-              <span v-if="blockedReason(r) && !lockedLead(r)" class="text-[12.5px] text-warning-text" data-test="rule-blocked">{{ t('Cannot be switched on yet:', 'Aún no se puede activar:') }} {{ blockedReason(r) }}</span>
-            </NuxtLink>
-            <div class="grid shrink-0 grid-cols-3 gap-4 text-left sm:w-[330px]" data-test="rule-stats">
-              <span class="flex flex-col">
-                <strong class="tabular-nums text-[14px] text-ink-900" data-test="stat-inside">{{ r.usesRuns ? (stats[r.id]?.inside ?? 0) : '—' }}</strong>
-                <span class="text-[11px] text-ink-muted">{{ t('inside now', 'dentro ahora') }}</span>
-              </span>
-              <span class="flex flex-col">
-                <strong class="tabular-nums text-[14px] text-ink-900" data-test="stat-entered">{{ stats[r.id]?.entered ?? 0 }}</strong>
-                <span class="text-[11px] text-ink-muted">{{ t('entered · 30 days', 'entraron · 30 días') }}</span>
-              </span>
-              <span class="flex flex-col">
-                <strong class="tabular-nums text-[14px]" :class="stats[r.id]?.failedRuns ? 'text-danger-text' : 'text-ink-900'" data-test="stat-third">{{ third(r).value }}</strong>
-                <span class="text-[11px] text-ink-muted">{{ stats[r.id]?.failedRuns ? t(`${stats[r.id]!.failedRuns} failed`, `${stats[r.id]!.failedRuns} con fallo`) : third(r).label }}</span>
-              </span>
-            </div>
-            <NuxtLink :to="`/automations/${r.id}`" class="hidden text-ink-faint hover:text-ink-700 sm:block" :aria-label="t('Open', 'Abrir')">›</NuxtLink>
-          </div>
-        </section>
+        <div v-else class="overflow-x-auto">
+          <table class="w-full min-w-[720px] border-collapse text-[13px]">
+            <thead>
+              <tr class="border-b border-line text-left text-[11px] font-medium uppercase tracking-[.08em] text-ink-muted">
+                <th scope="col" class="px-2.5 pb-2 pl-0 font-medium">{{ view === 'sends' ? t('Campaign', 'Campaña') : t('Automation', 'Automatización') }}</th>
+                <th scope="col" class="w-[250px] px-2.5 pb-2 font-medium">{{ t('When', 'Cuándo') }}</th>
+                <th scope="col" class="w-[120px] px-2.5 pb-2 font-medium">{{ t('By', 'Por') }}</th>
+                <th scope="col" class="w-[150px] px-2.5 pb-2 text-right font-medium">{{ t('Last 30 days', 'Últimos 30 días') }}</th>
+                <th scope="col" class="w-[170px] px-2.5 pb-2 font-medium">{{ t('Status', 'Estado') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="r in visible" :key="r.id" class="border-b border-line-row align-top" :data-test="`rule-${r.id}`">
+                <td class="py-2.5 pl-0 pr-2.5">
+                  <NuxtLink :to="`/automations/${r.id}`" class="text-[13.5px] text-ink-900 hover:underline" data-test="rule-link">{{ r.name }}</NuxtLink>
+                </td>
+                <td class="px-2.5 py-2.5 text-ink-700">{{ whenText(r) }}</td>
+                <td class="px-2.5 py-2.5 text-ink-700">{{ channels(r) }}</td>
+                <!-- Who went in over 30 days, and what came of it (read,
+                opened, booked): one figure and its grey caption. -->
+                <td class="px-2.5 py-2.5 text-right" data-test="rule-stats">
+                  <span class="tabular-nums text-ink-900" data-test="stat-entered">{{ stats[r.id]?.entered ?? 0 }}</span>
+                  <span v-if="stats[r.id]?.failedRuns" class="block text-[12px] text-ink-muted">{{ t(`${stats[r.id]!.failedRuns} failed`, `${stats[r.id]!.failedRuns} con fallo`) }}</span>
+                  <span v-else-if="third(r).label" class="block text-[12px] text-ink-muted"><span class="tabular-nums" data-test="stat-third">{{ third(r).value }}</span> {{ third(r).label }}</span>
+                </td>
+                <!-- The status is the switch: dot + word, pressed to pause or
+                switch on (what pressing does is said on hover). -->
+                <td class="px-2.5 py-2.5">
+                  <button
+                    type="button"
+                    role="switch"
+                    :aria-checked="isActive(r)"
+                    :aria-busy="toggling === r.id || undefined"
+                    :disabled="!!blockedReason(r)"
+                    :title="blockedReason(r) || (isActive(r) ? t('Click to pause it', 'Pulsa para pausarla') : t('Click to switch it on', 'Pulsa para activarla'))"
+                    class="inline-flex items-center gap-2 rounded-ctlSm text-left outline-none focus-visible:shadow-focus disabled:cursor-not-allowed"
+                    :class="[isActive(r) ? 'text-ink-900' : 'text-ink-muted', toggling === r.id ? 'cursor-progress' : '']"
+                    data-test="rule-toggle"
+                    @click="toggle(r)"
+                  >
+                    <span aria-hidden="true" class="h-[7px] w-[7px] shrink-0 rounded-full border-[1.5px]" :class="isActive(r) ? 'border-ink-900 bg-ink-900' : 'border-ink-faint bg-transparent'" />
+                    <span v-if="sendStatus(r) && !lockedLead(r)" :data-test="`send-status-${sendStatus(r)!.state}`">{{ statusWord(r) }}</span>
+                    <span v-else data-test="enabled-label">{{ statusWord(r) }}</span>
+                  </button>
+                  <span v-if="r.dry_run" class="block pl-[15px] text-[12px] text-ink-muted" data-test="badge-test">{{ t('Test mode', 'Modo prueba') }}</span>
+                  <span v-if="blockedReason(r) && !lockedLead(r)" class="block pl-[15px] text-[12px] text-ink-muted" data-test="rule-blocked">{{ t('Cannot be switched on yet:', 'Aún no se puede activar:') }} {{ blockedReason(r) }}</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
 

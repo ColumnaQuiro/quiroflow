@@ -48,8 +48,8 @@ describe('Automations list', () => {
       ],
     }).then((rule) => {
       cy.visit('/automations')
-      cy.get(`[data-test="rule-${rule.id}"]`).should('contain', 'Bienvenida').and('contain', 'Lead · arrives').and('contain', '3 steps')
-      cy.get(`[data-test="rule-${rule.id}"] [data-test="badge-growth"]`).should('exist')
+      // The name, and when it starts -- "Lead" is what says it is Growth's.
+      cy.get(`[data-test="rule-${rule.id}"]`).should('contain', 'Bienvenida').and('contain', 'Lead · arrives').and('contain', 'WhatsApp')
       // Zero says zero: a new automation has not run, and that is worth seeing.
       cy.get(`[data-test="rule-${rule.id}"] [data-test="stat-entered"]`).should('have.text', '0')
 

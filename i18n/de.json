@@ -1939,7 +1939,8 @@
   "History · {0}": "Verlauf · {0}",
   "{0} did not come": "{0} nicht erschienen",
   "Also in the room · {0}": "Auch im Wartezimmer · {0}",
-  "{0} products low on stock": "{0} Produkte mit niedrigem Bestand"
+  "{0} products low on stock": "{0} Produkte mit niedrigem Bestand",
+  "Week of {0}: {1} leads · {2} booked": "Woche vom {0}: {1} Leads · {2} gebucht"
  },
  "s": {
   "Your role shows no money.": "Ihre Rolle zeigt keine Geldbeträge.",
@@ -12707,6 +12708,26 @@
   "No patients yet.": "Noch keine Patienten.",
   "Add one with the + at the top, or bring your list in with Import.": "Legen Sie einen mit dem + oben an oder holen Sie Ihre Liste über Importieren.",
   "Active or inactive": "Aktiv oder inaktiv",
-  "Today at the clinic": "Heute in der Praxis"
+  "Today at the clinic": "Heute in der Praxis",
+  "More filters: patient type, uses the app, without exercises": "Weitere Filter: Patiententyp, nutzt die App, ohne Übungen",
+  "Without exercises": "Ohne Übungen",
+  "Visits it booked or moved": "Termine, die sie gebucht oder verschoben hat",
+  "From lead to patient": "Vom Lead zum Patienten",
+  "Worth a look": "Zum Ansehen",
+  "See them": "Ansehen",
+  "Go": "Los",
+  "things it could not answer this week and your team could": "Dinge, die sie diese Woche nicht beantworten konnte und Ihr Team schon",
+  "New leads a week · last 90 days": "Neue Leads pro Woche · letzte 90 Tage",
+  "New leads, week by week, over the last 90 days": "Neue Leads, Woche für Woche, in den letzten 90 Tagen",
+  "Patients and leads": "Patienten und Leads",
+  "They start on their own every time something happens: an appointment, a birthday, a lead": "Sie starten von selbst, sobald etwas passiert: ein Termin, ein Geburtstag, ein Lead",
+  "A message sent once to a group: a newsletter, a holiday notice": "Eine Nachricht, die einmal an eine Gruppe geht: ein Newsletter, ein Urlaubshinweis",
+  "New campaign": "Neue Kampagne",
+  "Who it is for": "Für wen",
+  "No automations yet.": "Noch keine Automatisierungen.",
+  "No campaigns yet: one message to a list or segment, at a time you choose.": "Noch keine Kampagnen: eine Nachricht an eine Liste oder ein Segment, wann Sie wollen.",
+  "By": "Über",
+  "By patient type": "Nach Patiententyp",
+  "Last 90 days": "Letzte 90 Tage"
  }
 }

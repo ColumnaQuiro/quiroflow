@@ -53,6 +53,29 @@ export interface GrowthLeadsSummary {
 interface LeadsResponse {
   columns: GrowthLeadColumn[]
   summary: GrowthLeadsSummary
+  /** Every channel there is, before the filters: what the dropdown offers. */
+  channels?: string[]
+}
+
+/** The board's period dropdown: when the leads on it arrived. */
+export type LeadsPeriod = '7' | '30' | '90' | 'month' | 'custom'
+
+/**
+ * [since, until) as ISO instants for a period, on the browser's clock. A
+ * custom range is two calendar days, both included; either may be left
+ * empty. Exported for the unit test.
+ */
+export function leadsPeriodRange(period: LeadsPeriod, from: string, to: string, now = new Date()): { since?: string; until?: string } {
+  const DAY = 86_400_000
+  if (period === 'month') return { since: new Date(now.getFullYear(), now.getMonth(), 1).toISOString() }
+  if (period === 'custom') {
+    const day = (iso: string, plus = 0) => {
+      const [y, m, d] = iso.split('-').map(Number)
+      return y && m && d ? new Date(y, m - 1, d + plus).toISOString() : undefined
+    }
+    return { since: from ? day(from) : undefined, until: to ? day(to, 1) : undefined }
+  }
+  return { since: new Date(now.getTime() - Number(period) * DAY).toISOString() }
 }
 
 // The one stage that explains itself when empty, because an empty Lost column
@@ -78,6 +101,13 @@ export function useGrowthLeads() {
   // lead), and the stages drawn in full -- 'all' for the table view.
   const query = ref('')
   const expanded = ref<string[]>([])
+  // Which leads are on the board: those that arrived in the last 30 days
+  // unless the period says otherwise, from every channel unless one is picked.
+  const period = ref<LeadsPeriod>('30')
+  const customFrom = ref('')
+  const customTo = ref('')
+  const channel = ref('')
+  const channels = ref<string[]>([])
   let latest = 0
 
   async function load() {
@@ -86,6 +116,10 @@ export function useGrowthLeads() {
       const params: Record<string, string> = {}
       if (query.value.trim()) params.q = query.value.trim()
       if (expanded.value.length) params.expand = expanded.value.join(',')
+      const range = leadsPeriodRange(period.value, customFrom.value, customTo.value)
+      if (range.since) params.since = range.since
+      if (range.until) params.until = range.until
+      if (channel.value) params.channel = channel.value
       const data = await useStaffFetch<LeadsResponse>('/api/growth/leads', { query: params })
       // Typing fires a load per pause; only the newest answer is drawn.
       if (mine !== latest) return
@@ -105,6 +139,7 @@ export function useGrowthLeads() {
         return empty ? { ...worded, emptyTitle: t(...empty.title), emptyDetail: t(...empty.detail) } : worded
       })
       summary.value = data.summary
+      channels.value = data.channels ?? []
       error.value = null
     } catch {
       // Deliberately not e.message: $fetch throws a FetchError whose message
@@ -118,6 +153,7 @@ export function useGrowthLeads() {
   }
 
   onMounted(load)
+  watch([period, customFrom, customTo, channel], () => load())
 
   function search(term: string) {
     query.value = term
@@ -170,5 +206,5 @@ export function useGrowthLeads() {
     }
   }
 
-  return { columns, summary, loading, error, moveLead, reload: load, search, expand, showAll }
+  return { columns, summary, loading, error, moveLead, reload: load, search, expand, showAll, period, customFrom, customTo, channel, channels }
 }

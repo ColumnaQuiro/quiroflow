@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import type { GrowthLead, GrowthLeadColumn } from '~/composables/useGrowthLeads'
+import { GROWTH_DIRECT_CHANNEL } from '~/utils/growthDashboard'
 
 const t = useT()
 const route = useRoute()
 const { showToast } = useToast()
 const { can } = usePermission()
 const { hasGrowth, resolved } = useGrowthTier()
-const { columns, summary, loading, error, moveLead, reload, search: searchLeads, expand, showAll } = useGrowthLeads()
+const { columns, summary, loading, error, moveLead, reload, search: searchLeads, expand, showAll, period, customFrom, customTo, channel, channels } = useGrowthLeads()
 const { lead: openLead, loading: leadLoading, loadLead, refreshLead, close: closeLead } = useGrowthLeadDetail()
 
 // "See leads" (leads_access), or "Communication and Growth", which includes
@@ -26,11 +27,30 @@ onMounted(() => {
 const forcedState = computed(() => route.query.state)
 // Not while searching: a search that finds nobody is not an empty pipeline,
 // and the empty state would replace the very box being typed in.
-const showEmpty = computed(() => forcedState.value === 'empty' || (!loading.value && !search.value.trim() && columns.value.every((c) => !c.cards.length)))
+// Nor while the period or channel narrows it: an empty month is not an
+// account with no leads, and the empty state would hide the dropdowns.
+const narrowed = computed(() => period.value !== '30' || !!channel.value)
+const showEmpty = computed(() => forcedState.value === 'empty' || (!loading.value && !search.value.trim() && !narrowed.value && columns.value.every((c) => !c.cards.length)))
 const showLoading = computed(() => forcedState.value === 'loading' || !resolved.value || loading.value)
 
 const search = ref('')
 const view = ref<'board' | 'table'>('board')
+
+// When the leads on the board arrived, and from where (canvas
+// MxDXfys64T6RGM8rmFAVMe): 30 days unless changed. Both narrow the column
+// totals and values too -- they say which pipeline is on screen.
+const PERIODS = computed(() => [
+  { value: '7', label: t('Last 7 days', 'Últimos 7 días') },
+  { value: '30', label: t('Last 30 days', 'Últimos 30 días') },
+  { value: '90', label: t('Last 90 days', 'Últimos 90 días') },
+  { value: 'month', label: t('This month', 'Este mes') },
+  { value: 'custom', label: t('Custom range', 'A medida') },
+])
+const periodModel = computed({ get: () => period.value as string, set: (v: string) => (period.value = v as typeof period.value) })
+const CHANNELS = computed(() => [
+  { value: '', label: t('All channels', 'Todos los canales') },
+  ...channels.value.map((c) => ({ value: c, label: c === GROWTH_DIRECT_CHANNEL ? t('Direct', 'Directo') : c })),
+])
 
 // Searched on the server, across every lead. It used to filter the cards the
 // board had drawn -- 25 a stage -- so anyone further down a busy stage could
@@ -196,17 +216,16 @@ async function onMovePicked(key: string) {
   <header v-if="isPhone" class="flex shrink-0 items-center gap-1.5 border-b border-line bg-surface py-2 pl-4 pr-2" data-test="leads-phone-header">
     <div class="min-w-0 flex-1">
       <h1 class="text-[18px] font-semibold tracking-tightTitle text-ink-900">{{ t('Leads', 'Leads') }}</h1>
-      <p v-if="summary && !showEmpty && !showLoading" class="flex flex-wrap items-center gap-x-2 text-[12px] text-ink-muted2">
-        <span>{{ t(`${summary.openLeads} open`, `${summary.openLeads} abiertos`) }} · <span class="tabular-nums">{{ summary.estimatedValue }}</span></span>
-        <span v-if="summary.handledByAi" class="flex items-center gap-1"><span class="h-1.5 w-1.5 rounded-full bg-brand" />{{ t(`${summary.handledByAi} with the AI`, `${summary.handledByAi} con la IA`) }}</span>
+      <p v-if="summary && !showEmpty && !showLoading" class="text-[12px] text-ink-muted2">
+        {{ t(`${summary.openLeads} open`, `${summary.openLeads} abiertos`) }} · <span class="tabular-nums">{{ summary.estimatedValue }}</span>
       </p>
     </div>
     <template v-if="allowed && (!resolved || hasGrowth)">
       <button
         v-if="!showEmpty"
         type="button"
-        class="flex h-11 w-11 shrink-0 items-center justify-center rounded-ctl border border-line-control text-ink-muted"
-        :class="phoneSearchOpen ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : ''"
+        class="flex h-11 w-11 shrink-0 items-center justify-center rounded-ctl text-ink-600"
+        :class="phoneSearchOpen ? 'bg-chip-bg2 text-ink-900' : ''"
         :aria-label="t('Search leads', 'Buscar leads')"
         :aria-pressed="phoneSearchOpen"
         data-test="leads-phone-search-toggle"
@@ -214,32 +233,15 @@ async function onMovePicked(key: string) {
       >
         <svg width="16" height="16" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="6" r="4.2" /><path d="M9.2 9.2L12 12" /></svg>
       </button>
-      <button type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-ctl bg-brand text-brand-on hover:bg-brand-hover" :aria-label="t('Add lead', 'Añadir lead')" data-test="leads-add" @click="addOpen = true">
+      <button type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-ctl text-ink-600 hover:bg-surface-subtle" :aria-label="t('Add lead', 'Añadir lead')" :data-tip="t('Add lead', 'Añadir lead')" data-test="leads-add" @click="addOpen = true">
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
       </button>
     </template>
   </header>
 
-  <PageHeader
-    v-else
-    :title="t('Leads', 'Leads')"
-    :meta="summary && !showEmpty && !showLoading
-      ? `${summary.openLeads} ${t('open leads', 'leads abiertos')} · ${summary.estimatedValue} ${t('estimated value', 'de valor estimado')}`
-      : undefined"
-  >
-    <div v-if="!showEmpty" class="flex h-8 touch:h-10 items-center rounded-ctl border border-line-control bg-surface p-0.5">
-      <button
-        v-for="opt in (['board', 'table'] as const)"
-        :key="opt"
-        type="button"
-        class="h-7 rounded-ctlSm px-2.5 text-[12px] font-normal touch:h-[34px]"
-        :aria-pressed="view === opt"
-        :class="view === opt ? 'bg-brand-tint text-brand-text' : 'text-ink-muted hover:text-ink-700'"
-        @click="view = opt"
-      >{{ opt === 'board' ? t('Board', 'Tablero') : t('Table', 'Tabla') }}</button>
-    </div>
-    <UiBtn variant="primary" size="sm" data-test="leads-add" @click="addOpen = true">{{ t('Add lead', 'Añadir lead') }}</UiBtn>
-  </PageHeader>
+  <!-- The view, the filters and "Add lead" sit in the row above the board
+  (canvas MxDXfys64T6RGM8rmFAVMe); the totals are on each column. -->
+  <PageHeader v-else :title="t('Leads', 'Leads')" />
 
   <div class="flex flex-1 flex-col overflow-hidden">
     <GrowthPageNotice v-if="!allowed" kind="no-access" />
@@ -273,6 +275,15 @@ async function onMovePicked(key: string) {
             >
           </label>
         </div>
+        <div class="flex flex-wrap items-center gap-0.5 px-3 pt-2">
+          <UiPlainSelect v-model="periodModel" :label="t('Period', 'Periodo')" default-value="30" :options="PERIODS" data-test="leads-period" />
+          <UiPlainSelect v-if="CHANNELS.length > 2 || channel" v-model="channel" :label="t('Channel', 'Canal')" :options="CHANNELS" data-test="leads-channel" />
+        </div>
+        <div v-if="period === 'custom'" class="flex items-center gap-2 px-4 pt-2 text-[13px] text-ink-muted">
+          <input v-model="customFrom" type="date" :aria-label="t('From', 'Desde')" class="h-11 rounded-ctl border border-line-control bg-surface px-2 text-[14px] text-ink-900">
+          <span aria-hidden="true">–</span>
+          <input v-model="customTo" type="date" :aria-label="t('To', 'Hasta')" class="h-11 rounded-ctl border border-line-control bg-surface px-2 text-[14px] text-ink-900">
+        </div>
         <div ref="chipStrip" role="tablist" :aria-label="t('Stages', 'Etapas')" class="flex gap-1.5 overflow-x-auto px-4 pb-2.5 pt-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-test="leads-stage-strip">
           <button
             v-for="key in panes"
@@ -283,11 +294,11 @@ async function onMovePicked(key: string) {
             :data-test="`leads-stage-${key}`"
             :aria-selected="activePane === key"
             class="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-ctl border px-3 text-[13px]"
-            :class="activePane === key ? 'border-brand-tintBorder bg-brand-tint font-semibold text-brand-text' : 'border-line-control bg-surface font-normal text-ink-500'"
+            :class="activePane === key ? 'border-transparent bg-chip-bg2 font-medium text-ink-900' : 'border-transparent bg-surface font-normal text-ink-500'"
             @click="showPane(key)"
           >
             {{ paneTitle(key) }}
-            <span class="tabular-nums text-[11px]" :class="activePane === key ? 'text-brand-text' : 'text-ink-faint'">{{ paneCount(key) }}</span>
+            <span class="tabular-nums text-[11px] text-ink-muted">{{ paneCount(key) }}</span>
           </button>
         </div>
       </div>
@@ -319,13 +330,12 @@ async function onMovePicked(key: string) {
           data-test="leads-pane-all"
         >
           <p class="py-2.5 text-[12px] text-ink-faint">{{ t(`${allCount} leads`, `${allCount} leads`) }}</p>
-          <div v-if="allRows.length" class="overflow-hidden rounded-card border border-line bg-surface">
+          <div v-if="allRows.length" class="border-t border-line-row bg-surface">
             <button
-              v-for="(row, i) in allRows"
+              v-for="row in allRows"
               :key="row.lead.id"
               type="button"
-              class="flex min-h-16 w-full items-center gap-3 px-3.5 py-2.5 text-left"
-              :class="i < allRows.length - 1 ? 'border-b border-line-divider' : ''"
+              class="flex min-h-16 w-full items-center gap-3 border-b border-line-row py-2.5 text-left"
               data-test="lead-row"
               @click="onOpen(row.lead)"
             >
@@ -379,9 +389,10 @@ async function onMovePicked(key: string) {
     </template>
 
     <template v-else>
-      <div class="flex shrink-0 flex-wrap items-center gap-2 border-b border-line bg-surface px-4 py-2.5 sm:px-6">
-        <label class="relative flex h-8 min-w-[210px] touch:h-11 flex-1 items-center sm:max-w-[280px] sm:flex-none">
+      <div class="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 bg-surface px-4 pt-4 sm:px-6 lg:px-10 lg:pt-7">
+        <label class="relative block w-full sm:w-60">
           <span class="sr-only">{{ t('Search leads', 'Buscar leads') }}</span>
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint"><circle cx="6" cy="6" r="4.2" /><path d="M9.2 9.2L12 12" /></svg>
           <!-- Disabled until the board is real. The filter bar is server-
           rendered, so without this there is a window where the box accepts
           typing that goes nowhere: v-model is not bound yet, hydration then
@@ -395,20 +406,43 @@ async function onMovePicked(key: string) {
             data-1p-ignore
             data-lpignore="true"
             :disabled="showLoading"
-            class="h-8 touch:h-11 w-full rounded-ctl border border-line-control bg-surface px-2.5 text-[12px] text-ink-700 placeholder:text-ink-faint focus:border-brand focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
-            :placeholder="t('Search name, phone or email', 'Buscar nombre, teléfono o email')"
+            class="h-9 w-full rounded-ctl border border-line-control bg-surface pl-[34px] pr-3 text-[13px] text-ink-900 placeholder:text-ink-faint focus:border-ink-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 touch:h-11"
+            :placeholder="t('Name, phone or email', 'Nombre, teléfono o email')"
           >
         </label>
 
-        <!-- Source, owner and date filters go here once the endpoint takes
-        them. Until then nothing is shown: three chips reading "Source: Meta
-        Ads, Google Ads", "Owner: All" and "Created: Last 30 days" sat here as
-        text, and the board beside them showed every source and every date. -->
+        <div role="group" :aria-label="t('View', 'Vista')" class="flex gap-0.5">
+          <button
+            v-for="opt in (['board', 'table'] as const)"
+            :key="opt"
+            type="button"
+            class="h-[30px] rounded-pill px-3 text-[13px] touch:h-11"
+            :aria-pressed="view === opt"
+            :class="view === opt ? 'bg-chip-bg2 font-medium text-ink-900' : 'font-normal text-ink-600 hover:text-ink-900'"
+            @click="view = opt"
+          >{{ opt === 'board' ? t('Board', 'Tablero') : t('Table', 'Tabla') }}</button>
+        </div>
 
-        <span v-if="summary" class="ml-auto flex items-center gap-1.5 text-[11px] text-ink-muted">
-          <span class="h-1.5 w-1.5 rounded-full bg-brand" />
-          {{ summary.handledByAi }} {{ t('handled by the AI right now', 'gestionados por la IA ahora mismo') }}
-        </span>
+        <div class="ml-auto flex flex-wrap items-center gap-0.5">
+          <template v-if="period === 'custom'">
+            <input v-model="customFrom" type="date" :aria-label="t('From', 'Desde')" data-test="leads-from" class="h-8 rounded-ctl border border-line-control bg-surface px-2 text-[12.5px] text-ink-900 touch:h-11">
+            <span class="px-1 text-ink-muted" aria-hidden="true">–</span>
+            <input v-model="customTo" type="date" :aria-label="t('To', 'Hasta')" data-test="leads-to" class="mr-1 h-8 rounded-ctl border border-line-control bg-surface px-2 text-[12.5px] text-ink-900 touch:h-11">
+          </template>
+          <UiPlainSelect v-model="periodModel" :label="t('Period', 'Periodo')" default-value="30" :options="PERIODS" data-test="leads-period" />
+          <UiPlainSelect v-if="CHANNELS.length > 2 || channel" v-model="channel" :label="t('Channel', 'Canal')" :options="CHANNELS" data-test="leads-channel" />
+          <span class="mx-1.5 h-[18px] w-px bg-line" aria-hidden="true" />
+          <button
+            type="button"
+            class="flex h-9 w-9 items-center justify-center rounded-ctl text-ink-600 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus touch:h-11 touch:w-11"
+            :aria-label="t('Add lead', 'Añadir lead')"
+            :data-tip="t('Add lead', 'Añadir lead')"
+            data-test="leads-add"
+            @click="addOpen = true"
+          >
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true" class="h-4 w-4"><path d="M8 3v10M3 8h10" /></svg>
+          </button>
+        </div>
       </div>
 
       <div v-if="error" class="flex-1 overflow-y-auto">
@@ -430,7 +464,7 @@ async function onMovePicked(key: string) {
 
       <GrowthLeadsBoardSkeleton v-else-if="showLoading" class="pt-4" />
 
-      <div v-else-if="view === 'board'" class="flex flex-1 gap-3 overflow-x-auto px-4 pb-4 pt-4 sm:px-6">
+      <div v-else-if="view === 'board'" class="flex flex-1 gap-3.5 overflow-x-auto bg-surface px-4 pb-4 pt-5 sm:px-6 lg:px-10">
         <GrowthLeadColumn
           v-for="column in visibleColumns"
           :key="column.key"
@@ -448,10 +482,10 @@ async function onMovePicked(key: string) {
 
       <!-- The board is the designed view; the toggle exists in the artboard so
       it is wired, and the table is the plain list behind it. -->
-      <div v-else class="flex-1 overflow-auto px-4 pb-4 pt-4 sm:px-6">
-        <table class="w-full min-w-[640px] border-collapse text-[12px]">
+      <div v-else class="flex-1 overflow-auto bg-surface px-4 pb-4 pt-5 sm:px-6 lg:px-10">
+        <table class="w-full min-w-[640px] border-collapse text-[13px]">
           <thead>
-            <tr class="border-b border-line text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">
+            <tr class="border-b border-line text-[11px] font-medium uppercase tracking-[.08em] text-ink-muted">
               <th class="px-2 pb-2 text-left font-normal">{{ t('Name', 'Nombre') }}</th>
               <th class="px-2 pb-2 text-left font-normal">{{ t('Stage', 'Etapa') }}</th>
               <th class="px-2 pb-2 text-left font-normal">{{ t('Source', 'Origen') }}</th>
@@ -464,7 +498,7 @@ async function onMovePicked(key: string) {
               <tr
                 v-for="lead in column.cards"
                 :key="lead.id"
-                class="cursor-pointer border-b border-line-divider text-ink-700 hover:bg-surface-subtle"
+                class="cursor-pointer border-b border-line-row text-ink-700 hover:bg-surface-subtle"
                 @click="onOpen(lead)"
               >
                 <td class="px-2 py-2 font-normal text-ink-900">{{ lead.name }}</td>

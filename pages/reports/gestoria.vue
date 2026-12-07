@@ -89,13 +89,13 @@ const td = 'border-t border-line-row px-3 py-2.5 text-[13.5px] text-ink-900'
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Accountant', 'Gestoría')" :meta="t('Facturas, IVA and visits for the quarter, in one download', 'Facturas, IVA y visitas del trimestre, en una descarga')">
+    <PageHeader :title="t('Accountant', 'Gestoría')">
       <ReportsBackLink />
     </PageHeader>
-    <div v-if="!canExport" class="flex-1 overflow-y-auto bg-surface-page px-4 pb-10 pt-[18px] sm:px-6">
+    <div v-if="!canExport" data-figures-region class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8">
       <ReportsNoPermission :reason="t('This report needs the “Charge and issue receipts” permission.', 'Este informe necesita el permiso «Cobrar y hacer recibos».')" />
     </div>
-    <div v-else class="flex-1 overflow-y-auto bg-surface-page px-4 pb-10 pt-[18px] sm:px-6" data-cy="gestoria" :data-ready="loading ? undefined : 'true'">
+    <div v-else data-figures-region class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8" data-cy="gestoria" :data-ready="loading ? undefined : 'true'">
       <div class="mx-auto flex max-w-[860px] flex-col gap-4">
         <div class="flex flex-wrap items-center gap-2">
           <select v-model.number="year" class="h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-900 touch:h-11" :aria-label="t('Year', 'Año')" data-cy="gestoria-year">
@@ -108,7 +108,7 @@ const td = 'border-t border-line-row px-3 py-2.5 text-[13.5px] text-ink-900'
 
         <p v-if="error" role="alert" class="text-[13px] text-danger-text">{{ error }}</p>
 
-        <section class="overflow-hidden rounded-card border border-line bg-surface shadow-card">
+        <section class="overflow-hidden border-t border-line-divider">
           <div class="flex items-baseline justify-between px-4 pt-3.5">
             <h2 class="text-[15px] font-semibold capitalize tracking-tightTitle text-ink-900">{{ periodLabel }}</h2>
             <span class="whitespace-nowrap text-[13px] text-ink-muted" data-cy="gestoria-count"><span class="tabular-nums">{{ preview?.count ?? 0 }}</span> {{ t('facturas', 'facturas') }}</span>
@@ -140,7 +140,7 @@ const td = 'border-t border-line-row px-3 py-2.5 text-[13.5px] text-ink-900'
           <p class="border-t border-line-row px-4 py-2.5 text-[12px] text-ink-muted">{{ t('Net of rectificativas (refunds), which go in with negative amounts.', 'Neto de rectificativas (devoluciones), que entran con importes negativos.') }}</p>
         </section>
 
-        <section v-if="preview?.byMethod.length" class="rounded-card border border-line bg-surface px-4 py-3 shadow-card" data-cy="gestoria-methods">
+        <section v-if="preview?.byMethod.length" class="border-t border-line-divider pt-4" data-cy="gestoria-methods">
           <h2 class="text-[14.5px] font-semibold tracking-tightTitle text-ink-900">{{ t('Money in by method', 'Cobros por forma de pago') }}</h2>
           <div v-for="m in preview.byMethod" :key="m.method" class="flex justify-between border-b border-line-divider py-2 text-[13.5px] last:border-b-0">
             <span>{{ labelFor(m.method) }} <span class="text-ink-muted">· <span class="tabular-nums">{{ m.count }}</span></span></span><span class="tabular-nums">{{ formatEur(m.cents) }}</span>
@@ -149,7 +149,7 @@ const td = 'border-t border-line-row px-3 py-2.5 text-[13.5px] text-ink-900'
 
         <!-- The visits: what documents the income no factura covers. Says
         what the file will be missing before the accountant has to. -->
-        <section v-if="preview" class="flex flex-col gap-2.5 rounded-card border border-line bg-surface px-4 py-3.5 shadow-card" data-cy="gestoria-visits">
+        <section v-if="preview" class="flex flex-col gap-2.5 border-t border-line-divider pt-4" data-cy="gestoria-visits">
           <div class="flex items-baseline justify-between gap-3">
             <h2 class="text-[14.5px] font-semibold tracking-tightTitle text-ink-900">{{ t('Visits', 'Visitas') }}</h2>
             <span class="whitespace-nowrap text-[13px] text-ink-muted" data-cy="gestoria-visits-count"><span class="tabular-nums">{{ preview.visits.attended }}</span> {{ t('attended', 'atendidas') }}</span>
@@ -170,7 +170,7 @@ const td = 'border-t border-line-row px-3 py-2.5 text-[13.5px] text-ink-900'
           </div>
         </section>
 
-        <section class="flex flex-col gap-2.5 rounded-card border border-line bg-surface px-4 py-3.5 shadow-card">
+        <section class="flex flex-col gap-2.5 border-t border-line-divider pt-4">
           <h2 class="text-[14.5px] font-semibold tracking-tightTitle text-ink-900">{{ t('Download for the accountant', 'Descargar para la gestoría') }}</h2>
           <p class="text-[13px] text-ink-muted">{{ t('A ZIP with the facturas book (libro registro de facturas expedidas), the IVA summary, the payments and the visits, as CSV files that open in Excel; and, if they want them, the facturas themselves as PDF.', 'Un ZIP con el libro registro de facturas expedidas, el resumen de IVA, los cobros y las visitas, en CSV que se abren en Excel; y, si las quieren, las facturas en PDF.') }}</p>
           <UiBtn variant="primary" class="self-start" :disabled="downloading !== null || nothingToDownload" data-cy="gestoria-download" @click="download()">{{ downloading === 'book' ? t('Preparing…', 'Preparando…') : t('Download ZIP', 'Descargar ZIP') }}</UiBtn>

@@ -101,25 +101,25 @@ function membershipStatusLabel(status: string) {
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Memberships', 'Membresías')" :meta="t('Active count, monthly revenue, and failed payments', 'Recuento activo, ingresos mensuales y pagos fallidos')">
+    <PageHeader :title="t('Memberships', 'Membresías')">
       <div class="flex items-center gap-3">
         <ReportsBackLink />
         <ReportsPdfButton :target="pdfRoot" :title="t('Memberships', 'Membresías')" />
       </div>
     </PageHeader>
 
-    <div ref="pdfRoot" class="flex-1 overflow-y-auto bg-surface-page px-4 pb-10 pt-[18px] sm:px-6">
+    <div ref="pdfRoot" data-figures-region class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8">
       <p class="text-[13px] text-ink-muted2">{{ t('Manual and Stripe autopay combined.', 'Combina pagos manuales y cobro automático de Stripe.') }}</p>
 
-      <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div v-for="tile in tiles" :key="tile.key" class="rounded-card border border-line bg-surface p-4 shadow-card" :aria-busy="loading || undefined" data-pdf-kpi>
+      <div class="mt-4 grid grid-cols-1 gap-y-5 border-b border-line-divider pb-6 sm:grid-cols-3">
+        <div v-for="tile in tiles" :key="tile.key" class="border-line-divider sm:border-l sm:px-6 sm:first:border-l-0 sm:first:pl-0" :aria-busy="loading || undefined" data-pdf-kpi>
           <div v-if="loading" class="flex items-center tabular-nums text-[23px]" aria-hidden="true">&#8203;<UiSkeleton class="h-[23px] w-16 rounded-ctlSm" /></div>
           <p v-else class="tabular-nums text-[23px] font-semibold" :class="tile.danger ? 'text-danger-text' : 'text-ink-900'" data-pdf-value>{{ tile.value }}</p>
           <p class="text-[12px] text-ink-muted2" data-pdf-label>{{ tile.label }}</p>
         </div>
       </div>
 
-      <div class="mt-4 overflow-x-auto rounded-card border border-line bg-surface shadow-card" data-pdf-block="table" :data-pdf-title="t('Memberships', 'Membresías')">
+      <div class="mt-4 overflow-x-auto border-t border-line-divider" data-pdf-block="table" :data-pdf-title="t('Memberships', 'Membresías')">
         <table class="w-full min-w-[560px] text-[13px]">
           <thead class="border-b border-line bg-surface-subtle text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">
             <tr>

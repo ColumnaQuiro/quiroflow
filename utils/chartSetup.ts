@@ -32,6 +32,13 @@ export function readThemeColor(token: string, alpha = 1): string {
 /** A theme colour as a Chart.js scriptable option, for a dataset's colours. */
 export const chartColor = (token: string, alpha = 1) => () => readThemeColor(token, alpha)
 
+/**
+ * The bars of a chart over time: grey, with the period we are in drawn in ink
+ * (the «lujo y simplicidad» charts, 7 Dec 2026). `current` is that bar's
+ * index, or -1 when the range does not reach today.
+ */
+export const periodBarColor = (current: number) => (ctx: { dataIndex: number }) => readThemeColor(ctx.dataIndex === current ? 'ink-900' : 'line-control')
+
 // Axis colours are scriptable rather than plain strings, and set BEFORE
 // register(): registering a scale copies the scale defaults into its own, and
 // each chart copies them again when it is built, so a string assigned to

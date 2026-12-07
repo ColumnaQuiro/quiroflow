@@ -45,6 +45,8 @@ describe('Leads report', () => {
       // By stage: the two patients. The spend is the whole account's and is
       // not divided among them.
       cy.get('[data-cy=leads-report-channel]').select('')
+      // Stage is under the funnel («Más filtros»).
+      cy.get('[data-cy=report-more-filters]').click()
       cy.get('[data-cy=leads-report-stage]').select('converted')
       cy.get('[data-cy=leads-report-leads]').should('have.text', '2')
       cy.get('[data-cy=leads-report-spend]').should('have.text', '—')

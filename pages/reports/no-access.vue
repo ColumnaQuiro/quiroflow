@@ -26,7 +26,7 @@ const reason = computed(() => {
     <PageHeader :title="t('Reports', 'Informes')">
       <ReportsBackLink />
     </PageHeader>
-    <div class="flex-1 overflow-y-auto bg-surface-page px-4 pb-10 pt-[18px] sm:px-6">
+    <div data-figures-region class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8">
       <ReportsNoPermission :reason="reason" :owner-only="ownerOnly" />
     </div>
   </div>

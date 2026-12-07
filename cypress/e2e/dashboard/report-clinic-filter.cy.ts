@@ -52,18 +52,22 @@ describe('Reports: clinic filter and large patient lists', () => {
   it('every report offers the clinic filter; the dashboard does not', () => {
     for (const path of REPORTS_WITH_CLINIC_FILTER) {
       cy.visit(path)
-      cy.get('[data-cy="report-clinic-filter"]', { timeout: 15000 }).should('be.visible').find('option').should('have.length', 3)
+      // Under the funnel («Más filtros») beside the period and practitioner.
+      cy.get('[data-cy="report-more-filters"]', { timeout: 15000 }).click()
+      cy.get('[data-cy="report-clinic-filter"]').should('be.visible').find('option').should('have.length', 3)
       cy.get('[data-cy="report-clinic-filter"]').find('option').should('contain', 'Clínica Norte')
     }
     cy.visit('/dashboard')
     cy.get('[data-cy="report-practitioner-filter"]').should('be.visible')
     cy.get('[data-cy="report-clinic-filter"]').should('not.exist')
+    cy.get('[data-cy="report-more-filters"]').should('not.exist')
   })
 
   it('picking a clinic narrows the figures to it', () => {
     cy.visit('/reports/appointment-distribution')
     const morningTotal = () => cy.contains('p', 'Morning (before 12pm)').parent().find('p.tabular-nums')
     morningTotal().should('have.text', '3')
+    cy.get('[data-cy="report-more-filters"]').click()
     cy.get('[data-cy="report-clinic-filter"]').select('Clínica Norte')
     morningTotal().should('have.text', '1')
     cy.get('[data-cy="report-clinic-filter"]').select('All clinics')

@@ -31,9 +31,12 @@ describe('The document for a visit', () => {
           cy.contains('button', 'Void receipt').should('be.visible')
           cy.contains('button', 'Void invoice').should('not.exist')
 
-          // And the list it is created from.
+          // And where it is created from: the + in the top bar, not a
+          // button on the list.
           cy.visit('/billing')
-          cy.contains('Quick receipt').should('be.visible')
+          // Retried: a click that lands before the page hydrates opens nothing.
+          cy.clickUntil('[data-cy=new-menu]', '[data-cy=new-menu-list]')
+          cy.get('[data-cy=new-menu-receipt]').should('be.visible').and('contain', 'New receipt')
         })
       })
     })

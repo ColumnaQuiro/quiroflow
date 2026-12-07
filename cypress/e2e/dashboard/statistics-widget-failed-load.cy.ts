@@ -30,15 +30,17 @@ describe('The dashboard statistics widget', () => {
 
       cy.login(account.email, account.password)
       cy.visit('/dashboard')
-      cy.contains('Visit value & retention').should('be.visible')
+      cy.contains('Visit value & retention').scrollIntoView().should('be.visible')
       cy.wait('@sessions')
       // Long enough for the rejection to settle after the response; without
       // the fix, the test fails here as an uncaught exception.
       cy.wait(500)
-      cy.contains('Visit value & retention').should('be.visible')
+      cy.contains('Visit value & retention').scrollIntoView().should('be.visible')
       // And says so, rather than drawing its skeleton for good: WidgetFrame
       // catches the failure and offers to load it again.
-      cy.get('[data-cy=widget-error]').should('contain', "Couldn't load this widget.").and('contain', 'Try again')
+      // Chosen widgets sit below the Panel's own figures, out of view until
+      // scrolled to.
+      cy.get('[data-cy=widget-error]').scrollIntoView().should('contain', "Couldn't load this widget.").and('contain', 'Try again')
     })
   })
 })

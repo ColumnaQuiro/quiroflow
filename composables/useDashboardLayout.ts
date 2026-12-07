@@ -87,7 +87,8 @@ export function useDashboardLayout() {
       // A first visit, or a cached layout whose save never landed. Neither
       // is worth holding the widgets back for, so the save runs behind them.
       if (!cached) widgets.value = defaultLayout()
-      save()
+      // Nothing chosen is the default: no reason to write it on every visit.
+      if (widgets.value.length > 0) save()
     }
     loaded.value = true
   }

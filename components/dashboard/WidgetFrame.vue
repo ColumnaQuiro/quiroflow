@@ -34,9 +34,13 @@ const sizeLabel = computed(() => ({ sm: t('Narrow', 'Estrecho'), md: t('Wide', '
 </script>
 
 <template>
+  <!-- No card: a hairline above, the title, the figures (the Panel's rule
+       for every block, Dec 2026). data-widget-frame is how the report-figures
+       specs find a widget's title. -->
   <div
-    class="relative rounded-card border bg-surface p-4 shadow-card"
-    :class="[SIZE_COL_SPAN[props.size], editing ? 'border-brand-tintBorder' : 'border-line']"
+    class="relative border-t bg-surface pt-4"
+    :class="[SIZE_COL_SPAN[props.size], editing ? 'border-ink-900' : 'border-line']"
+    data-widget-frame
     :draggable="editing"
     @dragstart="emit('dragStart', index)"
     @dragover.prevent="emit('dragOver', index)"
@@ -52,7 +56,7 @@ const sizeLabel = computed(() => ({ sm: t('Narrow', 'Estrecho'), md: t('Wide', '
             <circle cx="6" cy="12" r="1.1" /><circle cx="10" cy="12" r="1.1" />
           </svg>
         </span>
-        <h2 class="truncate text-[13px] font-semibold text-ink-900">{{ title }}</h2>
+        <h2 class="truncate text-[14px] font-semibold text-ink-900">{{ title }}</h2>
       </div>
       <div class="ml-auto flex shrink-0 items-center gap-1">
         <span v-if="meta && !editing" class="text-[11.5px] text-ink-muted2">{{ meta }}</span>

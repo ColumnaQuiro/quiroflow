@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computePresetRange } from '~/composables/useDateRangePresets'
+import { computePresetRange, getWeekRange } from '~/composables/useDateRangePresets'
 import type { DateRange } from '~/composables/useDateRangePresets'
 import type { AsyncComponentLoader, Component } from 'vue'
-import { widgetDef, NEXT_SIZE } from '~/utils/dashboardWidgets'
+import { widgetDef, NEXT_SIZE, PANEL_COVERED_TYPES } from '~/utils/dashboardWidgets'
 import DashboardWidgetLoading from '~/components/dashboard/WidgetLoading.vue'
 
 // <component :is="'StringName'"> doesn't resolve Nuxt's auto-imported
@@ -13,37 +13,27 @@ import DashboardWidgetLoading from '~/components/dashboard/WidgetLoading.vue'
 // Each widget is its own chunk, fetched when a layout first shows it. They
 // were fifteen static imports, so every visit downloaded and parsed all of
 // them -- the charts among them -- for a layout that shows eleven or fewer.
+// Only the widgets a person can still add are here: the rest became the
+// Panel's own block (PANEL_COVERED_TYPES).
 // Not suspensible: the page's own <Suspense> would otherwise take the wait
 // over and the frame would sit empty; this way it holds a skeleton until the
 // widget arrives and draws its own. A chunk that fails to load reaches
 // WidgetFrame like any widget error, with its "Try again".
 const widget = (loader: AsyncComponentLoader) => defineAsyncComponent({ loader, loadingComponent: DashboardWidgetLoading, delay: 0, suspensible: false })
 const WIDGET_COMPONENTS: Record<string, Component> = {
-  DashboardWeeklyVisitsWidget: widget(() => import('~/components/dashboard/WeeklyVisitsWidget.vue')),
   DashboardTotalPatientsWidget: widget(() => import('~/components/dashboard/TotalPatientsWidget.vue')),
-  DashboardActivePatientsWidget: widget(() => import('~/components/dashboard/ActivePatientsWidget.vue')),
-  DashboardVisitSummaryWidget: widget(() => import('~/components/dashboard/VisitSummaryWidget.vue')),
-  DashboardIncomeMiniWidget: widget(() => import('~/components/dashboard/IncomeMiniWidget.vue')),
   DashboardAppointmentDistributionMiniWidget: widget(() => import('~/components/dashboard/AppointmentDistributionMiniWidget.vue')),
   DashboardStatisticsMiniWidget: widget(() => import('~/components/dashboard/StatisticsMiniWidget.vue')),
   DashboardMembershipsMiniWidget: widget(() => import('~/components/dashboard/MembershipsMiniWidget.vue')),
-  DashboardDebtorsMiniWidget: widget(() => import('~/components/dashboard/DebtorsMiniWidget.vue')),
   DashboardUpcomingVisitsMiniWidget: widget(() => import('~/components/dashboard/UpcomingVisitsMiniWidget.vue')),
-  DashboardNoShowRateMiniWidget: widget(() => import('~/components/dashboard/NoShowRateMiniWidget.vue')),
-  DashboardRecallsDueMiniWidget: widget(() => import('~/components/dashboard/RecallsDueMiniWidget.vue')),
-  DashboardContinuityAlertsMiniWidget: widget(() => import('~/components/dashboard/ContinuityAlertsMiniWidget.vue')),
-  DashboardNextUpTodayMiniWidget: widget(() => import('~/components/dashboard/NextUpTodayMiniWidget.vue')),
   DashboardMonthlyGoalsWidget: widget(() => import('~/components/dashboard/MonthlyGoalsWidget.vue')),
 }
 
-// Widgets scoped to "this week" (rather than the period filter below) get a
-// fixed header meta; period-filtered widgets get the formatted date range.
-// Only widgets that actually read the dateRange prop belong in the second
-// set: memberships_mini and upcoming_visits_mini count the calendar month
-// (and their rows say so), so a date range above them was a claim about
+// Only widgets that actually read the dateRange prop get the period beside
+// their title: memberships_mini and upcoming_visits_mini count the calendar
+// month (and their rows say so), so a date range above them was a claim about
 // figures it did not describe.
-const THIS_WEEK_TYPES = new Set(['weekly_visits', 'visit_summary', 'no_show_rate'])
-const PERIOD_SCOPED_TYPES = new Set(['income_mini', 'appointment_distribution_mini', 'statistics_mini'])
+const PERIOD_SCOPED_TYPES = new Set(['appointment_distribution_mini', 'statistics_mini'])
 
 const store = useAccountStore()
 const { practitioners, load: loadFilterOptions } = useReportFilterOptions()
@@ -71,9 +61,69 @@ const widgetTitle = (type: string) => {
   return def ? t(def.label, def.labelEs) : type
 }
 const ownerAllowed = (type: string) => !widgetDef(type)?.ownerOnly || store.isOwner
-const visibleWidgets = computed(() => (dashboardMode.value === 'own' ? widgets.value.filter((w) => !CLINIC_WIDE_WIDGETS.has(w.type)) : widgets.value).filter((w) => ownerAllowed(w.type)))
+// The Panel's own block (figures, chart, "Para mirar", "Por profesional")
+// replaced the widgets that said the same things; a saved layout that still
+// names them does not draw them twice. See PANEL_COVERED_TYPES.
+const visibleWidgets = computed(() =>
+  (dashboardMode.value === 'own' ? widgets.value.filter((w) => !CLINIC_WIDE_WIDGETS.has(w.type)) : widgets.value).filter((w) => ownerAllowed(w.type) && !PANEL_COVERED_TYPES.has(w.type)),
+)
 const hiddenTypes = computed(() => (dashboardMode.value === 'own' ? [...CLINIC_WIDE_WIDGETS] : []))
-const range = ref<DateRange>(computePresetRange({ months: 1 }))
+
+// The period every figure on the Panel describes. A week and a month run to
+// their end, so the visits still to come in them are counted; the money
+// compares only the part that has happened (usePanelFigures).
+type PeriodKey = 'week' | 'last7' | 'last30' | 'month' | 'lastMonth'
+const DEFAULT_PERIOD: PeriodKey = 'week'
+// A string, not PeriodKey: it is a <select>'s v-model.
+const period = ref<string>(DEFAULT_PERIOD)
+function wholeMonth(): DateRange {
+  const now = new Date()
+  const last = new Date(now.getFullYear(), now.getMonth() + 1, 0)
+  return { from: computePresetRange({ months: 1 }).from, to: `${last.getFullYear()}-${String(last.getMonth() + 1).padStart(2, '0')}-${String(last.getDate()).padStart(2, '0')}` }
+}
+function rangeFor(key: string): DateRange {
+  if (key === 'week') return getWeekRange()
+  if (key === 'last7') return computePresetRange({ days: 7 })
+  if (key === 'last30') return computePresetRange({ days: 30 })
+  if (key === 'month') return wholeMonth()
+  return computePresetRange({ lastMonth: true })
+}
+const range = computed<DateRange>(() => rangeFor(period.value))
+const periodOptions = computed(() => [
+  { value: 'week', label: t('This week', 'Esta semana') },
+  { value: 'last7', label: t('Last 7 days', 'Últimos 7 días') },
+  { value: 'last30', label: t('Last 30 days', 'Últimos 30 días') },
+  { value: 'month', label: t('This month', 'Este mes') },
+  { value: 'lastMonth', label: t('Last month', 'Mes pasado') },
+])
+// The period inside a sentence ("visitas esta semana"), and the one before it.
+const periodPhrase = computed(() => {
+  if (period.value === 'week') return t('this week', 'esta semana')
+  if (period.value === 'last7') return t('in the last 7 days', 'en los últimos 7 días')
+  if (period.value === 'last30') return t('in the last 30 days', 'en los últimos 30 días')
+  if (period.value === 'month') return t('this month', 'este mes')
+  return t('last month', 'el mes pasado')
+})
+const previousPhrase = computed(() => {
+  if (period.value === 'week') return t('last week', 'la semana pasada')
+  if (period.value === 'last7') return t('the 7 days before', 'los 7 días anteriores')
+  if (period.value === 'last30') return t('the 30 days before', 'los 30 días anteriores')
+  if (period.value === 'month') return t('last month', 'el mes pasado')
+  return t('the month before', 'el mes anterior')
+})
+const chartTitle = computed(() => {
+  if (period.value === 'week') return t('Visits this week', 'Visitas esta semana')
+  if (period.value === 'last7') return t('Visits in the last 7 days', 'Visitas en los últimos 7 días')
+  if (period.value === 'last30') return t('Visits in the last 30 days', 'Visitas en los últimos 30 días')
+  if (period.value === 'month') return t('Visits this month', 'Visitas este mes')
+  return t('Visits last month', 'Visitas el mes pasado')
+})
+const practitionerOptions = computed(() => [{ value: '', label: t('All practitioners', 'Todos los profesionales') }, ...practitioners.value.map((p) => ({ value: p.id, label: p.name }))])
+const practitionerNames = computed(() => new Map(practitioners.value.map((p) => [p.id, p.name])))
+
+const selectedPractitioner = computed(() => practitionerFilter.value || undefined)
+const panel = usePanelFigures(range, selectedPractitioner)
+const { figures, loading: figuresLoading, failed: figuresFailed } = panel
 
 onMounted(() => {
   loadLayout()
@@ -130,7 +180,7 @@ function onMove(index: number, delta: -1 | 1) {
 
 const widgetProps = computed(() => ({
   dateRange: range.value,
-  practitionerId: practitionerFilter.value || undefined,
+  practitionerId: selectedPractitioner.value,
 }))
 
 // Both of the strings below describe the viewer's own clock -- what time of
@@ -188,77 +238,100 @@ function formatShort(iso: string) {
   return new Date(`${iso}T00:00:00`).toLocaleDateString(dateLocale.value, { month: 'short', day: 'numeric' })
 }
 function widgetMeta(type: string): string | undefined {
-  if (THIS_WEEK_TYPES.has(type)) return t('This week', 'Esta semana')
   if (PERIOD_SCOPED_TYPES.has(type)) return `${formatShort(range.value.from)} – ${formatShort(range.value.to)}`
   return undefined
 }
 </script>
 
 <template>
-  <!-- On a phone the header scrolls away with the widgets: pinned, its title,
-       two filters and the edit button took a third of the screen for good. -->
-  <div class="flex h-full flex-col max-sm:overflow-y-auto">
-    <header class="flex shrink-0 flex-col gap-2.5 border-b border-line bg-surface px-4 py-3 sm:h-14 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-0">
-      <div>
-        <h1 class="text-[18px] font-semibold tracking-tightTitle text-ink-900">{{ firstName ? `${greeting}, ${firstName}` : greeting }}</h1>
-        <p class="text-[12.5px] text-ink-muted2">{{ store.accountName }} · {{ todayLabel }}</p>
-      </div>
-      <div v-if="dashboardMode !== 'none'" class="flex flex-wrap items-center gap-2">
-        <ReportsDateRangeSelect v-model="range" />
-        <ReportsPractitionerClinicFilters v-model:practitioner-id="practitionerFilter" :locked-to="dashboardPractitionerId" :practitioners="practitioners" :clinics="[]" :show-clinic="false" />
-        <UiBtn :variant="editing ? 'primary' : 'secondary'" :disabled="!loaded" @click="toggleEditing">{{ editing ? t('Done', 'Hecho') : t('Edit layout', 'Editar diseño') }}</UiBtn>
-      </div>
-    </header>
-
-    <div v-if="dashboardMode === 'none'" class="flex-1 overflow-y-auto bg-surface-page px-4 pb-10 pt-[18px] sm:px-6" data-cy="dashboard-none" data-ready="true">
-      <UiEmptyState
-        :title="t('No figures on your dashboard', 'Tu panel no muestra cifras')"
-        :description="t('Your role does not include the dashboard\'s figures. Everything else your role allows is in the menu.', 'Tu rol no incluye las cifras del panel. Todo lo demás que tu rol permite está en el menú.')"
-      />
-    </div>
-    <div v-else class="flex-1 overflow-y-auto bg-surface-page px-4 pb-10 pt-[18px] max-sm:flex-none sm:px-6">
-      <DashboardFirstSteps v-if="store.isOwner && !editing" />
-      <DashboardSetupProgress v-if="store.isOwner && !editing" />
-      <DashboardAddWidgetPicker v-if="editing" :existing-types="[...widgets.map((w) => w.type), ...hiddenTypes]" @add="onAddWidget" />
-
-      <div v-if="!loaded" class="grid grid-cols-12 gap-3">
-        <!-- Mirrors the default layout's shape (1 two-thirds-width widget + 7
-             third-width ones) so the page doesn't visibly jump once real
-             widgets replace these. -->
-        <div
-          v-for="(span, i) in ['col-span-12 md:col-span-8', 'col-span-12 md:col-span-4', 'col-span-12 md:col-span-4', 'col-span-12 md:col-span-4', 'col-span-12 md:col-span-4', 'col-span-12 md:col-span-4', 'col-span-12 md:col-span-4', 'col-span-12 md:col-span-4']"
-          :key="i"
-          class="rounded-card border border-line bg-surface p-4 shadow-card"
-          :class="span"
-        >
-          <UiSkeleton class="h-4 w-28 rounded-ctlSm" />
-          <div class="mt-4 space-y-2.5">
-            <UiSkeleton class="h-3 w-full rounded-ctlSm" />
-            <UiSkeleton class="h-3 w-4/5 rounded-ctlSm" />
-            <UiSkeleton class="h-3 w-3/5 rounded-ctlSm" />
-          </div>
+  <!-- The Panel: figures only. White, hairlines, no cards; today's
+       appointments live in Mi día. data-figures-region is what the
+       report-figures specs read. -->
+  <div class="flex h-full flex-col overflow-y-auto bg-surface" data-figures-region>
+    <div class="flex flex-col gap-7 px-4 pb-12 pt-6 sm:px-10 sm:pt-[30px]">
+      <header class="flex flex-wrap items-baseline gap-x-3.5 gap-y-2">
+        <h1 class="text-[24px] font-semibold tracking-[-0.015em] text-ink-900">{{ firstName ? `${greeting}, ${firstName}` : greeting }}</h1>
+        <p class="text-[13px] text-ink-muted2">{{ todayLabel }}</p>
+        <div v-if="dashboardMode !== 'none'" class="flex items-center gap-0.5 self-center sm:ml-auto">
+          <DashboardGhostSelect v-model="period" :label="t('Period', 'Periodo')" :options="periodOptions" :default-value="DEFAULT_PERIOD" data-cy="dashboard-period" />
+          <span v-if="dashboardPractitionerId" data-cy="report-own-only" class="inline-flex h-8 items-center px-2.5 text-[13px] text-ink-500 touch:h-11">
+            {{ t('Only your own figures', 'Solo tus datos') }}
+          </span>
+          <DashboardGhostSelect v-else v-model="practitionerFilter" :label="t('Practitioner', 'Profesional')" :options="practitionerOptions" default-value="" data-cy="report-practitioner-filter" />
+          <button
+            type="button"
+            class="inline-flex h-[34px] w-[34px] items-center justify-center rounded-ctl outline-none focus-visible:shadow-focus disabled:cursor-not-allowed disabled:opacity-40 touch:h-11 touch:w-11"
+            :class="editing ? 'bg-chip-bg text-ink-900' : 'text-ink-500 hover:bg-chip-bg2 hover:text-ink-900'"
+            :aria-label="editing ? t('Done', 'Hecho') : t('Choose what shows', 'Elegir qué se ve')"
+            :title="editing ? t('Done', 'Hecho') : t('Choose what shows', 'Elegir qué se ve')"
+            :aria-pressed="editing"
+            :disabled="!loaded"
+            data-cy="dashboard-choose"
+            @click="toggleEditing"
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <rect x="2.5" y="2.5" width="4.5" height="5" rx="1" />
+              <rect x="9" y="2.5" width="4.5" height="3" rx="1" />
+              <rect x="2.5" y="9.5" width="4.5" height="4" rx="1" />
+              <rect x="9" y="7.5" width="4.5" height="6" rx="1" />
+            </svg>
+          </button>
         </div>
-      </div>
-      <div v-else class="grid grid-cols-12 gap-3">
-        <DashboardWidgetFrame
-          v-for="(w, i) in visibleWidgets"
-          :key="w.id"
-          :title="widgetTitle(w.type)"
-          :meta="widgetMeta(w.type)"
-          :size="w.size"
-          :editing="editing"
-          :index="i"
-          :is-first="i === 0"
-          :is-last="i === visibleWidgets.length - 1"
-          @move="onMove(i, $event)"
-          @remove="onRemoveWidget(w.id)"
-          @cycle-size="onCycleSize(w.id, w.size)"
-          @drag-start="onDragStart"
-          @drag-over="onDragOver"
-        >
-          <component :is="WIDGET_COMPONENTS[widgetDef(w.type)?.component ?? '']" v-bind="widgetProps" />
-        </DashboardWidgetFrame>
-      </div>
+      </header>
+
+      <p v-if="dashboardMode === 'none'" class="text-[13px] text-ink-muted2" data-cy="dashboard-none" data-ready="true">
+        <span class="font-medium text-ink-900">{{ t('No figures on your dashboard', 'Tu panel no muestra cifras') }}.</span>
+        {{ t("Your role does not include the dashboard's figures. Everything else your role allows is in the menu.", 'Tu rol no incluye las cifras del panel. Todo lo demás que tu rol permite está en el menú.') }}
+      </p>
+      <template v-else>
+        <DashboardFirstSteps v-if="store.isOwner && !editing" class="empty:hidden" />
+        <DashboardSetupProgress v-if="store.isOwner && !editing" />
+        <DashboardAddWidgetPicker v-if="editing" :existing-types="[...widgets.map((w) => w.type), ...hiddenTypes]" @add="onAddWidget" />
+
+        <p v-if="figuresFailed" role="alert" class="flex items-center gap-2 text-[13px] text-ink-900" data-cy="panel-figures-error">
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.4" /><path d="M8 4.8v3.6M8 10.9v.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+          {{ t("Couldn't load the figures", 'No se han podido cargar las cifras') }} ·
+          <button type="button" class="underline decoration-line-controlHover underline-offset-[3px] hover:decoration-ink-900" @click="panel.load()">{{ t('Try again', 'Reintentar') }}</button>
+        </p>
+        <template v-else>
+          <DashboardPanelFigures :figures="figures" :loading="figuresLoading" :period-phrase="periodPhrase" :previous-phrase="previousPhrase" />
+
+          <div class="flex flex-col gap-10 lg:flex-row lg:gap-14">
+            <div class="flex min-w-0 flex-1 flex-col gap-8">
+              <section class="flex flex-col gap-4">
+                <div class="flex flex-wrap items-baseline gap-x-2.5">
+                  <h2 class="text-[14px] font-semibold text-ink-900">{{ chartTitle }}</h2>
+                  <p class="text-[12.5px] text-ink-muted2">{{ t('cancelled ones do not count', 'las canceladas no cuentan') }}</p>
+                </div>
+                <DashboardVisitsChart :days="figures?.days ?? []" :loading="figuresLoading || !figures" :locale="dateLocale" />
+              </section>
+              <DashboardWatchList :practitioner-id="selectedPractitioner" :own-scope="dashboardMode === 'own'" />
+            </div>
+            <DashboardByPractitioner class="lg:w-[360px] lg:shrink-0" :rows="figures?.byPractitioner ?? []" :names="practitionerNames" :loading="figuresLoading || !figures" :period-phrase="periodPhrase" />
+          </div>
+        </template>
+
+        <div v-if="loaded && visibleWidgets.length > 0" class="grid grid-cols-12 gap-x-10 gap-y-8">
+          <DashboardWidgetFrame
+            v-for="(w, i) in visibleWidgets"
+            :key="w.id"
+            :title="widgetTitle(w.type)"
+            :meta="widgetMeta(w.type)"
+            :size="w.size"
+            :editing="editing"
+            :index="i"
+            :is-first="i === 0"
+            :is-last="i === visibleWidgets.length - 1"
+            @move="onMove(i, $event)"
+            @remove="onRemoveWidget(w.id)"
+            @cycle-size="onCycleSize(w.id, w.size)"
+            @drag-start="onDragStart"
+            @drag-over="onDragOver"
+          >
+            <component :is="WIDGET_COMPONENTS[widgetDef(w.type)?.component ?? '']" v-bind="widgetProps" />
+          </DashboardWidgetFrame>
+        </div>
+      </template>
     </div>
   </div>
 </template>

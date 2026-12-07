@@ -15,7 +15,9 @@ describe('Sign out', () => {
       cy.login(account.email, account.password)
       cy.visit('/dashboard')
       // The dashboard has loaded the account: the state sign-out starts from.
-      cy.contains(account.accountName).should('be.visible')
+      // Its "choose what shows" button waits for the person's saved layout,
+      // which waits for the account.
+      cy.get('[data-cy=dashboard-choose]', { timeout: 20000 }).should('not.be.disabled')
       return cy.wrap(account)
     })
   }

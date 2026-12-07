@@ -38,13 +38,25 @@ function rendered(el: Element): boolean {
   return (el as HTMLElement).getClientRects().length > 0
 }
 
+// The page's figures: the Panel marks its own (data-figures-region); the
+// report pages are the grey scrolling area.
+function figuresRegion(doc: Document): HTMLElement | null {
+  return doc.querySelector<HTMLElement>('[data-figures-region]') ?? doc.querySelector<HTMLElement>('.overflow-y-auto.bg-surface-page')
+}
+
 export function snapshotRegion(doc: Document): FigureSnapshot {
-  const region = doc.querySelector<HTMLElement>('.overflow-y-auto.bg-surface-page')
+  const region = figuresRegion(doc)
   const lines: string[] = []
   const visit = (el: HTMLElement) => {
     if (!rendered(el)) return
+    // A block that says so itself (the Panel's "Para mirar").
+    const clock = el.getAttribute('data-server-clock')
+    if (clock) {
+      lines.push(`${clock}: (server clock)`)
+      return
+    }
     // h3 on the report pages; a dashboard widget's title is an h2 (WidgetFrame).
-    const title = el.matches('.rounded-card') ? (el.querySelector('h3') ?? el.querySelector('h2'))?.textContent?.trim() : undefined
+    const title = el.matches('.rounded-card, [data-widget-frame]') ? (el.querySelector('h3') ?? el.querySelector('h2'))?.textContent?.trim() : undefined
     if (title && SERVER_CLOCK_WIDGETS.includes(title)) {
       lines.push(`${title}: (server clock)`)
       return
@@ -122,7 +134,7 @@ export function settledSnapshot(): Cypress.Chainable<FigureSnapshot> {
   return cy
     .document({ log: false, timeout: 30000 })
     .should((doc) => {
-      const region = doc.querySelector('.overflow-y-auto.bg-surface-page')
+      const region = figuresRegion(doc)
       expect(region, 'report region').to.exist
       expect(region!.querySelector('.skeleton-shimmer, [aria-busy="true"]'), 'still loading').to.equal(null)
       const snapshot = JSON.stringify(snapshotRegion(doc))

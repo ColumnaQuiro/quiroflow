@@ -86,17 +86,21 @@ describe('Permissions that are enforced', () => {
         cy.login(me.email, PASSWORD)
         cy.visit('/dashboard')
         cy.get('[data-cy=report-own-only]').should('exist')
-        cy.contains('Next up today').parents('[class*=rounded-card]').first().within(() => {
-          cy.contains('Ana Mia').should('exist')
-          cy.contains('Oscar Ajeno').should('not.exist')
+        // Their own visit today, not the owner's beside it: one visit this
+        // week, all of it theirs.
+        cy.get('[data-cy=panel-figure-visits] p', { timeout: 20000 }).first().should('have.text', '1')
+        cy.get('[data-cy=panel-by-practitioner]').within(() => {
+          cy.contains('Paula Propia').should('exist')
+          cy.get('.tabular-nums').first().should('have.text', '1')
         })
+        cy.get('[data-cy=panel-watch-list]').should('not.have.attr', 'aria-busy')
         // Money owed on bonos is the clinic's, and cannot be narrowed to one person.
-        cy.contains('Debtors').should('not.exist')
+        cy.get('[data-cy=watch-bonos]').should('not.exist')
 
         cy.task('db:setRolePermissions', { accountId: account.accountId, roleName: 'Practitioner', patch: { dashboard_scope: 'none' } })
         cy.visit('/dashboard')
         cy.get('[data-cy=dashboard-none]').should('contain.text', 'No figures on your dashboard')
-        cy.contains('Next up today').should('not.exist')
+        cy.get('[data-cy=panel-figures]').should('not.exist')
       })
     })
   })

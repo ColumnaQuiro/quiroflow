@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// One line on the owner's dashboard pointing at Puesta en marcha (/setup)
-// while anything there is still open. Deliberately a line and not a second
-// card: a new clinic already has the three first steps above it.
+// One thin line on the owner's dashboard pointing at Puesta en marcha (/setup)
+// while anything there is still open. Deliberately a line and not a card: a
+// new clinic already has the three first steps above it.
 //
 // Once a browser has seen the list complete, or the owner hides this, it stops
 // asking -- the read behind it (one request since setup_checklist(); it was
@@ -38,27 +38,27 @@ function remember() {
 </script>
 
 <template>
-  <div
-    v-if="store.isOwner && loaded && !failed && !hidden"
-    class="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-card border border-line bg-surface px-4 py-2.5 shadow-card sm:px-5"
-    data-cy="setup-progress"
-  >
-    <div class="h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-chip-bg" aria-hidden="true">
-      <div class="h-full rounded-full bg-brand" :style="{ width: `${Math.round((settledCount / total) * 100)}%` }" />
-    </div>
-    <!-- Wraps rather than truncating: on a phone the links beside it cut
-         this down to "Puesta e…" and hid the count it exists to show. -->
-    <p class="min-w-[11rem] flex-1 truncate text-[13px] text-ink-600">
-      <span class="font-normal text-ink-900">{{ t('Getting set up', 'Puesta en marcha') }}</span>
-      · {{ t(`${settledCount} of ${total} done`, `${settledCount} de ${total} hechos`) }}
+  <!-- One thin line: a short ink progress bar, the count, the way in, and a
+       cross to hide it. -->
+  <div v-if="store.isOwner && loaded && !failed && !hidden" class="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[13px] text-ink-500" data-cy="setup-progress">
+    <span class="relative h-[3px] w-[120px] shrink-0 overflow-hidden rounded-full bg-line" aria-hidden="true">
+      <span class="absolute inset-y-0 left-0 rounded-full bg-ink-900" :style="{ width: `${Math.round((settledCount / total) * 100)}%` }" />
+    </span>
+    <p>
+      {{ t('Getting set up', 'Puesta en marcha') }} ·
+      <span class="tabular-nums">{{ t(`${settledCount} of ${total} done`, `${settledCount} de ${total} hechos`) }}</span>
     </p>
-    <div class="ml-auto flex shrink-0 items-center gap-3">
-      <NuxtLink to="/setup" class="inline-flex h-7 items-center text-[12.5px] font-normal text-brand-text hover:text-brand-hover touch:h-10" data-cy="setup-progress-open">
-        {{ t('See what is left', 'Ver lo que falta') }}
-      </NuxtLink>
-      <button type="button" class="inline-flex h-7 shrink-0 items-center rounded-ctlSm px-1.5 text-[12px] font-normal text-ink-muted2 hover:bg-surface-subtle hover:text-ink-600 touch:h-10" @click="remember">
-        {{ t('Hide', 'Ocultar') }}
-      </button>
-    </div>
+    <NuxtLink to="/setup" class="text-ink-900 underline decoration-line-controlHover underline-offset-[3px] hover:decoration-ink-900" data-cy="setup-progress-open">
+      {{ t('See what is left', 'Ver lo que falta') }}
+    </NuxtLink>
+    <button
+      type="button"
+      class="-ml-1.5 inline-flex h-7 w-7 items-center justify-center rounded-ctlSm text-ink-faint hover:bg-chip-bg2 hover:text-ink-900 touch:h-10 touch:w-10"
+      :aria-label="t('Hide', 'Ocultar')"
+      :title="t('Hide', 'Ocultar')"
+      @click="remember"
+    >
+      <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /></svg>
+    </button>
   </div>
 </template>

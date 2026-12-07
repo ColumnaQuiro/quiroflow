@@ -50,10 +50,12 @@ describe('Report and dashboard figures, as the owner', () => {
   // pinned through it.
   const clinic = (name: string) => cy.get('[data-cy="report-clinic-filter"]').select(name)
 
+  // The Panel opens on this week; its period is a plain <select>, not the
+  // reports' range picker.
   it('dashboard', () => {
     open('/dashboard')
     figures('dashboard')
-    pickPreset('Last 30 days')
+    cy.get('[data-cy=dashboard-period]').select('Last 30 days')
     figures('dashboard / last 30 days')
     practitioner('Beatriz Ferrando')
     figures('dashboard / last 30 days / Beatriz')

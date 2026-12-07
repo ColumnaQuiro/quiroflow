@@ -44,7 +44,7 @@ describe("one person's calendar view (utils/calendarView)", () => {
   it('drops the flags switched off before the block decides what fits, and hides the rest without dropping the data', () => {
     const view = { pendingForms: 2, noNext: true, owesCents: 4500, redFlags: 'x', birthday: true, bono: { remaining: 1, total: 10 } } as unknown as BlockView
     expect(applyCalendarAvisos(view, defaultCalendarView())).toBe(view)
-    const off = applyCalendarAvisos(view, { avisos: { pending: false, resched: true, owes: false, redFlag: false, forms: false, noNext: false, birthday: false } })
+    const off = applyCalendarAvisos(view, { avisos: { pending: false, resched: true, owes: false, redFlag: false, forms: false, noNext: false, birthday: false, note: false } })
     expect(off.pendingForms).toBe(0)
     expect(off.noNext).toBe(false)
     expect(off.birthday).toBeUndefined()

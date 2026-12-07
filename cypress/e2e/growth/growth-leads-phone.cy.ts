@@ -36,7 +36,7 @@ describe('Leads on a phone', () => {
     // It opens on new leads, the stage that needs someone.
     cy.get('[data-test=leads-stage-new]').should('have.attr', 'aria-selected', 'true').and('contain', '2')
     cy.contains('[data-test=leads-pane-new] [data-test=lead-phone-card]', 'Nerea Nueva').should('be.visible')
-    cy.contains('[data-test=leads-pane-new] [data-test=lead-phone-card]', 'Nico Nuevo').should('contain', 'AI handling')
+    cy.contains('[data-test=leads-pane-new] [data-test=lead-phone-card]', 'Nico Nuevo').should('be.visible').and('not.contain', 'AI handling')
 
     // A chip brings its stage into view.
     cy.get('[data-test=leads-stage-contacted]').click()

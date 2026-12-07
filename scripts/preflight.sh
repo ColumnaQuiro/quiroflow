@@ -67,9 +67,17 @@ run() { # name, command...
 # What `nuxi typecheck` does, split in two so vue-tsc can be told where to
 # keep its incremental state: generate .nuxt's types (as a production build
 # sees them, which is why NODE_ENV is set), then check without emitting.
+#
+# vue-tsc waits its turn in scripts/heavy-queue.sh, like `nuxi typecheck` and
+# `nuxt build` do through with-node.sh. It did not until 7 Dec 2026, so
+# parallel sessions' preflights all checked at once: five worktrees' vue-tsc
+# (~4.5 GB each) on a 16 GB machine took the load to 530 and none of them had
+# finished after an hour. `nuxi prepare` is light and stays outside the queue.
+# The queue's "[queue] waiting" lines land in the typecheck log, and the time
+# printed for the typecheck includes the wait.
 typecheck() {
   NODE_ENV=production nuxi prepare --logLevel silent &&
-    NODE_OPTIONS=--max-old-space-size=8192 vue-tsc --noEmit "${tsc_args[@]}"
+    NODE_OPTIONS=--max-old-space-size=8192 scripts/heavy-queue.sh vue-tsc --noEmit "${tsc_args[@]}"
 }
 
 run lint eslint . "${lint_args[@]}" &

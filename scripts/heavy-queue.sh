@@ -10,7 +10,8 @@
 # two minutes finish in twelve; in a pile they took fifty.
 #
 # So this is a queue, not a limit on what gets checked. scripts/with-node.sh
-# sends `nuxt build`, `nuxt generate` and `nuxi typecheck` through it.
+# sends `nuxt build`, `nuxt generate` and `nuxi typecheck` through it, and
+# scripts/preflight.sh sends its vue-tsc.
 #
 # The lock is a directory (mkdir is atomic; macOS has no flock) holding the
 # owner's pid. A lock whose owner is gone is taken over, so a killed build

@@ -33,14 +33,27 @@ const typeFilter = ref<string[]>([])
 const exercisesFilter = ref<'' | 'yes' | 'no' | 'low'>('')
 const appFilter = ref<'' | 'yes' | 'no'>('')
 
-const filters = computed(() => {
+// Everything but the exercises filter: what the pills count against, so
+// each pill says how many it would show.
+const baseFilters = computed(() => {
   const f: Record<string, unknown> = { status: 'active' }
   if (typeFilter.value.length) f.types = typeFilter.value
-  if (exercisesFilter.value) f.exercises = exercisesFilter.value
   if (appFilter.value) f.app = appFilter.value
   if (appliedQ.value) f.q = appliedQ.value
   return f
 })
+const filters = computed(() => (exercisesFilter.value ? { ...baseFilters.value, exercises: exercisesFilter.value } : baseFilters.value))
+
+// The pills in sight (canvas MxDXfys64T6RGM8rmFAVMe): everyone, with
+// exercises, and not doing them. Patient type, the app and "without
+// exercises" are under the funnel.
+const PILLS = computed(() => [
+  { v: '' as const, l: t('Everyone', 'Todos'), n: stats.value?.patients, cy: 'overview-stat-patients' },
+  { v: 'yes' as const, l: t('With exercises', 'Con ejercicios'), n: stats.value?.with_exercises, cy: 'overview-stat-with' },
+  { v: 'low' as const, l: t('Not doing them', 'No los hacen'), n: lowCount.value ?? undefined, cy: 'overview-stat-low' },
+])
+const moreOpen = ref(false)
+const extraCount = computed(() => typeFilter.value.length + (appFilter.value ? 1 : 0) + (exercisesFilter.value === 'no' ? 1 : 0))
 const clinicId = computed(() => store.currentClinicId ?? null)
 
 interface Row {
@@ -60,17 +73,21 @@ const total = ref(0)
 const loading = ref(true)
 const loadError = ref(false)
 const stats = ref<{ patients: number; with_exercises: number; adherence_pct: number | null } | null>(null)
+const lowCount = ref<number | null>(null)
 
 async function load() {
   loading.value = true
-  const [{ data, count, error }, statsRes] = await Promise.all([
+  const [{ data, count, error }, statsRes, lowRes] = await Promise.all([
     supabase
       .rpc('patients_matching', { p_filters: filters.value as Json, p_clinic_id: clinicId.value ?? undefined }, { count: 'exact' })
       .select('id, first_name, last_name')
       .order('last_name', { ascending: true, nullsFirst: false })
       .order('first_name')
       .range(page.value * PAGE, page.value * PAGE + PAGE - 1),
-    supabase.rpc('patient_exercise_overview_stats', { p_filters: filters.value as Json, p_clinic_id: clinicId.value as string }),
+    supabase.rpc('patient_exercise_overview_stats', { p_filters: baseFilters.value as Json, p_clinic_id: clinicId.value as string }),
+    supabase
+      .rpc('patients_matching', { p_filters: { ...baseFilters.value, exercises: 'low' } as Json, p_clinic_id: clinicId.value ?? undefined }, { count: 'exact', head: true })
+      .select('id'),
   ])
   if (error) {
     loadError.value = true
@@ -80,6 +97,7 @@ async function load() {
   loadError.value = false
   total.value = count ?? 0
   stats.value = (statsRes.data as typeof stats.value) ?? null
+  lowCount.value = lowRes.error ? null : (lowRes.count ?? 0)
   const base = (data ?? []) as { id: string; first_name: string; last_name: string | null }[]
   const { data: detail } = base.length ? await supabase.rpc('patient_exercise_overview', { p_patient_ids: base.map((p) => p.id) }) : { data: [] }
   const byId = new Map(((detail ?? []) as (Omit<Row, 'id' | 'first_name' | 'last_name'> & { patient_id: string })[]).map((d) => [d.patient_id, d]))
@@ -172,79 +190,80 @@ async function endAll() {
 }
 
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / PAGE)))
-const chip = 'flex h-8 items-center gap-1.5 rounded-ctl border px-2.5 text-[12.5px] font-normal touch:h-10'
+const pill = 'flex h-[30px] items-center gap-1.5 rounded-pill px-3 text-[13px] touch:h-11'
+const pillOn = 'bg-chip-bg2 font-medium text-ink-900'
+const pillOff = 'font-normal text-ink-600 hover:text-ink-900'
 const formatDay = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short' }) : '—')
 </script>
 
 <template>
   <div class="flex flex-col gap-4" data-cy="exercises-overview" :data-ready="loading ? undefined : 'true'">
-    <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-      <div class="rounded-card border border-line bg-surface px-4 py-3">
-        <p class="tabular-nums text-[20px] font-semibold text-ink-900" data-cy="overview-stat-patients">{{ stats?.patients ?? '—' }}</p>
-        <p class="text-[12px] text-ink-muted">{{ t('patients', 'pacientes') }}</p>
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <label class="relative block w-full sm:w-60">
+        <span class="sr-only">{{ t('Search patients', 'Buscar pacientes') }}</span>
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint"><circle cx="6" cy="6" r="4.2" /><path d="M9.2 9.2L12 12" /></svg>
+        <input
+          v-model="q"
+          type="search"
+          autocomplete="off"
+          name="search"
+          data-1p-ignore
+          data-lpignore="true"
+          :placeholder="t('Search patients', 'Buscar pacientes')"
+          class="h-9 w-full rounded-ctl border border-line-control bg-surface pl-[34px] pr-3 text-[13px] text-ink-900 focus:border-ink-500 focus:outline-none touch:h-11"
+          data-cy="overview-search"
+        />
+      </label>
+      <div role="group" :aria-label="t('Exercises', 'Ejercicios')" class="flex flex-wrap gap-0.5">
+        <button
+          v-for="o in PILLS"
+          :key="o.v"
+          type="button"
+          :aria-pressed="exercisesFilter === o.v"
+          :class="[pill, exercisesFilter === o.v ? pillOn : pillOff]"
+          :data-cy="`overview-exercises-${o.v || 'any'}`"
+          @click="exercisesFilter = o.v"
+        >
+          {{ o.l }}<span class="tabular-nums text-[12px] font-normal text-ink-muted" :data-cy="o.cy">{{ o.n ?? '' }}</span>
+        </button>
       </div>
-      <div class="rounded-card border border-line bg-surface px-4 py-3">
-        <p class="tabular-nums text-[20px] font-semibold text-ink-900" data-cy="overview-stat-with">{{ stats?.with_exercises ?? '—' }}</p>
-        <p class="text-[12px] text-ink-muted">{{ t('with exercises', 'con ejercicios') }}</p>
-      </div>
-      <div class="rounded-card border border-line bg-surface px-4 py-3">
-        <p class="tabular-nums text-[20px] font-semibold text-ink-900">{{ stats?.adherence_pct != null ? `${stats.adherence_pct}%` : '—' }}</p>
-        <p class="text-[12px] text-ink-muted">{{ t('days done, last 7', 'días hechos, últimos 7') }}</p>
-      </div>
-      <div class="rounded-card border border-line bg-surface px-4 py-3">
-        <p class="tabular-nums text-[20px] font-semibold text-ink-900" data-cy="overview-stat-without">{{ stats ? stats.patients - stats.with_exercises : '—' }}</p>
-        <p class="text-[12px] text-ink-muted">{{ t('without exercises', 'sin ejercicios') }}</p>
-      </div>
+      <button
+        type="button"
+        class="ml-auto flex h-9 items-center gap-1 rounded-ctl px-2 outline-none focus-visible:shadow-focus touch:h-11"
+        :class="moreOpen || extraCount ? 'bg-chip-bg2 text-ink-900' : 'text-ink-600 hover:bg-surface-subtle hover:text-ink-900'"
+        :aria-expanded="moreOpen"
+        :aria-label="t('More filters', 'Más filtros')"
+        :data-tip="t('More filters: patient type, uses the app, without exercises', 'Más filtros: tipo de paciente, usa la app, sin ejercicios')"
+        data-cy="overview-more-filters"
+        @click="moreOpen = !moreOpen"
+      >
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4"><path d="M2.5 3.5h11l-4.25 5v4l-2.5 1v-5z" /></svg>
+        <span v-if="extraCount" class="tabular-nums text-[12px]">{{ extraCount }}</span>
+      </button>
     </div>
 
-    <div class="flex flex-col gap-2.5">
-      <input
-        v-model="q"
-        type="search"
-        autocomplete="off"
-        name="search"
-        data-1p-ignore
-        data-lpignore="true"
-        :placeholder="t('Search patients', 'Buscar pacientes')"
-        class="h-9 w-full max-w-[360px] rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand touch:h-11"
-        data-cy="overview-search"
-      />
-      <div class="flex flex-wrap items-center gap-1.5">
-        <span class="mr-1 text-[12px] font-medium uppercase tracking-[0.07em] text-ink-faint">{{ t('Type', 'Tipo') }}</span>
+    <!-- Under the funnel: patient type, the app, and only those without
+    exercises. v-show rather than v-if: the counts in it stay readable. -->
+    <div v-show="moreOpen" class="flex flex-col gap-2.5 border-y border-line py-3" data-cy="overview-more-panel">
+      <div class="flex flex-wrap items-center gap-1">
+        <span class="mr-2 w-[110px] text-[12.5px] text-ink-muted">{{ t('Patient type', 'Tipo de paciente') }}</span>
         <button
           v-for="ty in types.active.value"
           :key="ty.id"
           type="button"
           :aria-pressed="typeFilter.includes(ty.id)"
-          :class="[chip, typeFilter.includes(ty.id) ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control text-ink-700 hover:bg-surface-subtle']"
+          :class="[pill, typeFilter.includes(ty.id) ? pillOn : pillOff]"
           data-cy="overview-type-filter"
           @click="typeFilter = typeFilter.includes(ty.id) ? typeFilter.filter((x) => x !== ty.id) : [...typeFilter, ty.id]"
         >
           <span class="h-2 w-2 rounded-full" :style="{ background: PATIENT_TYPE_DOT[ty.color] }" aria-hidden="true" />{{ ty.name }}
         </button>
-        <NuxtLink v-if="types.active.value.length === 0 && !types.loading.value" to="/exercises?section=types" class="text-[12.5px] font-normal text-brand-text hover:underline">
+        <NuxtLink v-if="types.active.value.length === 0 && !types.loading.value" to="/exercises?section=types" class="text-[13px] text-ink-900 underline decoration-line-control underline-offset-[3px]">
           {{ t('No patient types yet', 'Aún no hay tipos de paciente') }}
         </NuxtLink>
       </div>
-      <div class="flex flex-wrap items-center gap-1.5">
-        <span class="mr-1 text-[12px] font-medium uppercase tracking-[0.07em] text-ink-faint">{{ t('Exercises', 'Ejercicios') }}</span>
-        <button
-          v-for="o in [
-            { v: '', l: t('Any', 'Todos') },
-            { v: 'yes', l: t('With exercises', 'Con ejercicios') },
-            { v: 'no', l: t('Without', 'Sin ejercicios') },
-            { v: 'low', l: t('Not doing them', 'No los hace') },
-          ] as const"
-          :key="o.v"
-          type="button"
-          :aria-pressed="exercisesFilter === o.v"
-          :class="[chip, exercisesFilter === o.v ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control text-ink-700 hover:bg-surface-subtle']"
-          :data-cy="`overview-exercises-${o.v || 'any'}`"
-          @click="exercisesFilter = o.v"
-        >
-          {{ o.l }}
-        </button>
-        <span class="ml-3 mr-1 text-[12px] font-medium uppercase tracking-[0.07em] text-ink-faint">{{ t('App', 'App') }}</span>
+      <div class="flex flex-wrap items-center gap-1">
+        <span class="mr-2 w-[110px] text-[12.5px] text-ink-muted">{{ t('App', 'App') }}</span>
         <button
           v-for="o in [
             { v: '', l: t('Any', 'Todos') },
@@ -254,20 +273,32 @@ const formatDay = (iso: string | null) => (iso ? new Date(iso).toLocaleDateStrin
           :key="`app-${o.v}`"
           type="button"
           :aria-pressed="appFilter === o.v"
-          :class="[chip, appFilter === o.v ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control text-ink-700 hover:bg-surface-subtle']"
+          :class="[pill, appFilter === o.v ? pillOn : pillOff]"
           @click="appFilter = o.v"
         >
           {{ o.l }}
         </button>
       </div>
+      <div class="flex flex-wrap items-center gap-1">
+        <span class="mr-2 w-[110px] text-[12.5px] text-ink-muted">{{ t('Exercises', 'Ejercicios') }}</span>
+        <button
+          type="button"
+          :aria-pressed="exercisesFilter === 'no'"
+          :class="[pill, exercisesFilter === 'no' ? pillOn : pillOff]"
+          data-cy="overview-exercises-no"
+          @click="exercisesFilter = exercisesFilter === 'no' ? '' : 'no'"
+        >
+          {{ t('Without exercises', 'Sin ejercicios') }}<span class="tabular-nums text-[12px] font-normal text-ink-muted" data-cy="overview-stat-without">{{ stats ? stats.patients - stats.with_exercises : '' }}</span>
+        </button>
+      </div>
     </div>
 
-    <div v-if="selectionCount > 0" class="sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded-card border border-brand-tintBorder bg-brand-tint px-3 py-2 text-[13px]" data-cy="overview-bulk-bar">
-      <span class="font-normal text-brand-text" data-cy="overview-selection-count">{{ selectionCount === 1 ? t('1 selected', '1 seleccionado') : t(`${selectionCount} selected`, `${selectionCount} seleccionados`) }}</span>
+    <div v-if="selectionCount > 0" class="sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-line bg-surface py-2 text-[13px]" data-cy="overview-bulk-bar">
+      <span class="font-medium text-ink-900" data-cy="overview-selection-count">{{ selectionCount === 1 ? t('1 selected', '1 seleccionado') : t(`${selectionCount} selected`, `${selectionCount} seleccionados`) }}</span>
       <button
         v-if="!allMatching && pageAll && total > rows.length"
         type="button"
-        class="text-[12.5px] font-normal text-brand-text underline"
+        class="text-[12.5px] font-normal text-ink-900 underline decoration-line-control underline-offset-[3px]"
         data-cy="overview-select-all-matching"
         @click="allMatching = true"
       >
@@ -280,11 +311,11 @@ const formatDay = (iso: string | null) => (iso ? new Date(iso).toLocaleDateStrin
       <UiBtn variant="ghost" size="sm" @click="clearSelection">{{ t('Clear', 'Quitar selección') }}</UiBtn>
     </div>
 
-    <div class="overflow-x-auto rounded-card border border-line bg-surface">
+    <div class="overflow-x-auto">
       <table class="w-full min-w-[720px] text-[13px]">
         <thead>
-          <tr class="border-b border-line text-left text-[11px] font-medium uppercase tracking-[0.07em] text-ink-muted">
-            <th class="w-10 py-2 pl-4"><input type="checkbox" class="h-4 w-4 accent-brand" :checked="pageAll" :aria-label="t('Select this page', 'Seleccionar esta página')" data-cy="overview-select-page" @change="togglePage" /></th>
+          <tr class="border-b border-line text-left text-[11px] font-medium uppercase tracking-[0.08em] text-ink-muted">
+            <th class="w-8 py-2 pl-1"><input type="checkbox" class="h-[15px] w-[15px] accent-ink-900" :checked="pageAll" :aria-label="t('Select this page', 'Seleccionar esta página')" data-cy="overview-select-page" @change="togglePage" /></th>
             <th class="py-2 pr-3">{{ t('Patient', 'Paciente') }}</th>
             <th class="py-2 pr-3">{{ t('Type', 'Tipo') }}</th>
             <th class="py-2 pr-3">{{ t('Exercises', 'Ejercicios') }}</th>
@@ -296,50 +327,54 @@ const formatDay = (iso: string | null) => (iso ? new Date(iso).toLocaleDateStrin
           <tr v-for="i in 5" :key="i" class="border-b border-line-divider"><td colspan="6" class="px-4 py-3"><UiSkeleton class="h-4 w-full rounded-ctlSm" /></td></tr>
         </tbody>
         <tbody v-else-if="loadError">
-          <tr><td colspan="6" class="px-4 py-8 text-center text-ink-muted">{{ t("The patients couldn't be loaded.", 'No se han podido cargar los pacientes.') }} <button type="button" class="font-normal text-brand-text underline" @click="load">{{ t('Retry', 'Reintentar') }}</button></td></tr>
+          <tr><td colspan="6" class="px-4 py-8 text-center text-ink-muted">{{ t("The patients couldn't be loaded.", 'No se han podido cargar los pacientes.') }} <button type="button" class="font-normal text-ink-900 underline decoration-line-control underline-offset-[3px]" @click="load">{{ t('Retry', 'Reintentar') }}</button></td></tr>
         </tbody>
         <tbody v-else-if="rows.length === 0">
           <tr><td colspan="6" class="px-4 py-8 text-center text-ink-muted">{{ t('No patient matches these filters.', 'Ningún paciente cumple estos filtros.') }}</td></tr>
         </tbody>
         <tbody v-else>
-          <tr v-for="r in rows" :key="r.id" class="border-b border-line-divider last:border-b-0" data-cy="overview-row">
-            <td class="py-2 pl-4"><input type="checkbox" class="h-4 w-4 accent-brand" :checked="allMatching || selected.has(r.id)" :aria-label="t(`Select ${r.first_name}`, `Seleccionar a ${r.first_name}`)" data-cy="overview-row-select" @change="toggle(r.id)" /></td>
-            <td class="py-2 pr-3">
-              <NuxtLink :to="`/patients/${r.id}?tab=clinical`" class="font-normal text-ink-900 hover:text-brand-text" data-cy="overview-row-name">{{ r.first_name }} {{ r.last_name }}</NuxtLink>
-              <span v-if="!r.has_app" class="ml-1.5 rounded-pill bg-chip-bg px-1.5 py-px text-[11px] text-chip-text">{{ t('no app', 'sin app') }}</span>
+          <tr v-for="r in rows" :key="r.id" class="border-b border-line-row" data-cy="overview-row">
+            <td class="py-2.5 pl-1"><input type="checkbox" class="h-[15px] w-[15px] accent-ink-900" :checked="allMatching || selected.has(r.id)" :aria-label="t(`Select ${r.first_name}`, `Seleccionar a ${r.first_name}`)" data-cy="overview-row-select" @change="toggle(r.id)" /></td>
+            <td class="py-2.5 pr-3">
+              <NuxtLink :to="`/patients/${r.id}?tab=clinical`" class="text-[13.5px] font-normal text-ink-900 hover:underline" data-cy="overview-row-name">{{ r.first_name }} {{ r.last_name }}</NuxtLink>
+              <span v-if="!r.has_app" class="ml-1.5 text-[12px] text-ink-muted">· {{ t('no app', 'sin app') }}</span>
             </td>
-            <td class="py-2 pr-3">
+            <td class="py-2.5 pr-3">
               <div class="flex flex-wrap gap-1">
                 <template v-for="id in r.type_ids" :key="id">
                   <PatientsTypeChip v-if="types.byId.value.get(id)" :name="types.byId.value.get(id)!.name" :color="types.byId.value.get(id)!.color" />
                 </template>
               </div>
             </td>
-            <td class="max-w-[260px] py-2 pr-3" data-cy="overview-row-exercises">
+            <td class="max-w-[260px] py-2.5 pr-3" data-cy="overview-row-exercises">
               <span v-if="r.active_count === 0" class="text-ink-faint">{{ t('None', 'Sin ejercicios') }}</span>
               <span v-else class="block truncate text-ink-700">
                 {{ r.exercise_names.join(', ') }}<span v-if="r.active_count > r.exercise_names.length" class="text-ink-muted"> +{{ r.active_count - r.exercise_names.length }}</span>
               </span>
               <span v-if="r.schedule_name" class="block truncate text-[11.5px] text-ink-muted">{{ t('Schedule', 'Pauta') }}: {{ r.schedule_name }}</span>
             </td>
-            <td class="py-2 pr-3">
+            <td class="py-2.5 pr-3">
               <template v-if="r.active_count > 0">
                 <span class="inline-flex gap-[3px] align-middle" :aria-label="t(`${r.done_days.length} of the last 7 days`, `${r.done_days.length} de los últimos 7 días`)">
-                  <i v-for="d in week" :key="d" class="block h-2.5 w-2.5 rounded-[2px]" :class="r.done_days.includes(d) ? 'bg-success-accent' : 'bg-chip-border'" />
+                  <i v-for="d in week" :key="d" class="block h-2.5 w-2.5 rounded-[2px]" :class="r.done_days.includes(d) ? 'bg-ink-900' : 'bg-line-control'" />
                 </span>
-                <span class="ml-1.5 tabular-nums text-[11.5px]" :class="r.done_days.length < 3 ? 'text-danger-text' : 'text-ink-muted'">{{ pct(r) }}%</span>
+                <span class="ml-1.5 tabular-nums text-[12.5px] text-ink-700">{{ pct(r) }}%</span>
               </template>
               <span v-else class="text-ink-faint">—</span>
             </td>
-            <td class="py-2 pr-4 text-ink-muted">{{ formatDay(r.last_visit) }}</td>
+            <td class="py-2.5 pr-4 text-ink-700">{{ formatDay(r.last_visit) }}</td>
           </tr>
         </tbody>
       </table>
     </div>
-    <div v-if="totalPages > 1" class="flex items-center justify-end gap-2 text-[13px] text-ink-muted">
-      <UiBtn size="sm" :disabled="page === 0" @click="page--">{{ t('Previous', 'Anterior') }}</UiBtn>
-      <span class="tabular-nums">{{ page + 1 }} / {{ totalPages }}</span>
-      <UiBtn size="sm" :disabled="page + 1 >= totalPages" @click="page++">{{ t('Next', 'Siguiente') }}</UiBtn>
+    <div v-if="totalPages > 1" class="flex items-center justify-end gap-1 text-[13px] text-ink-muted">
+      <span class="mr-1 tabular-nums">{{ page + 1 }} / {{ totalPages }}</span>
+      <button type="button" class="flex h-8 w-8 items-center justify-center rounded-ctl text-ink-600 hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-40 touch:h-11 touch:w-11" :disabled="page === 0" :aria-label="t('Previous', 'Anterior')" :data-tip="t('Previous', 'Anterior')" @click="page--">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4"><path d="M10 3.5 5.5 8l4.5 4.5" /></svg>
+      </button>
+      <button type="button" class="flex h-8 w-8 items-center justify-center rounded-ctl text-ink-600 hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-40 touch:h-11 touch:w-11" :disabled="page + 1 >= totalPages" :aria-label="t('Next', 'Siguiente')" :data-tip="t('Next', 'Siguiente')" @click="page++">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4"><path d="M6 3.5 10.5 8 6 12.5" /></svg>
+      </button>
     </div>
 
     <ExercisesBulkAssignDialog v-if="dialog === 'assign'" :selection="selection" :count="selectionCount" @done="done" @cancel="dialog = ''" />

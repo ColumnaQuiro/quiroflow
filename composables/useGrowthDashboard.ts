@@ -84,12 +84,24 @@ export function useGrowthDashboard(entitled: () => boolean | null) {
   const loading = ref(true)
   const error = ref<string | null>(null)
   const t = useT()
+  // The dropdowns above the figures: '' is this month, and every channel.
+  const month = ref('')
+  const channel = ref('')
+  let latest = 0
 
   async function load() {
+    const mine = ++latest
     try {
-      payload.value = await useStaffFetch<GrowthDashboardPayload>('/api/growth/dashboard')
+      const query: Record<string, string> = {}
+      if (month.value) query.month = month.value
+      if (channel.value) query.channel = channel.value
+      const answer = await useStaffFetch<GrowthDashboardPayload>('/api/growth/dashboard', { query })
+      // Changing a dropdown twice quickly: only the newest answer is drawn.
+      if (mine !== latest) return
+      payload.value = answer
+      error.value = null
     } catch {
-      error.value = t('Could not load the dashboard. Refresh to try again.', 'No se ha podido cargar el panel. Actualiza para reintentar.')
+      if (mine === latest) error.value = t('Could not load the dashboard. Refresh to try again.', 'No se ha podido cargar el panel. Actualiza para reintentar.')
     } finally {
       loading.value = false
     }
@@ -140,7 +152,10 @@ export function useGrowthDashboard(entitled: () => boolean | null) {
         })
       }
     }, { immediate: true })
+    watch([month, channel], () => {
+      if (requested) load()
+    })
   })
 
-  return { data, loading, error, saveChannelSpend, reload: load }
+  return { data, loading, error, saveChannelSpend, reload: load, month, channel }
 }

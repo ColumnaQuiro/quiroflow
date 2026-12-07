@@ -46,18 +46,21 @@ const complete = computed(() => doneCount.value === steps.value.length)
 </script>
 
 <template>
-  <section v-if="!complete" class="flex flex-col gap-2.5 rounded-card border border-brand-tintBorder bg-brand-tint p-4" data-test="receptionist-checklist">
-    <div class="flex items-baseline justify-between gap-3">
-      <h2 class="text-[12.5px] font-semibold tracking-tightTitle text-brand-text">{{ t('Getting it ready', 'Para ponerla en marcha') }}</h2>
-      <span class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ doneCount }} {{ t('of', 'de') }} {{ steps.length }}</span>
+  <!-- One line a step: a ring while it is to do, with its way in at the end;
+  ticked and grey once done. No tinted box (canvas MxDXfys64T6RGM8rmFAVMe). -->
+  <section v-if="!complete" class="flex flex-col" data-test="receptionist-checklist">
+    <div class="mb-1 flex items-baseline gap-2.5">
+      <h2 class="text-[13px] font-semibold text-ink-900">{{ t('Getting it ready', 'Para ponerla en marcha') }}</h2>
+      <span class="tabular-nums text-[12.5px] text-ink-muted">{{ doneCount }} {{ t('of', 'de') }} {{ steps.length }}</span>
     </div>
-    <ul class="flex flex-col gap-1.5">
-      <li v-for="step in steps" :key="step.key" class="flex items-center gap-2 text-[12px]" :data-test="`checklist-${step.key}`" :data-done="step.done">
+    <ul class="flex flex-col">
+      <li v-for="step in steps" :key="step.key" class="flex min-h-[42px] items-center gap-2.5 border-b border-line-row py-2 text-[13px] last:border-b-0" :data-test="`checklist-${step.key}`" :data-done="step.done">
         <GrowthCheckDot :done="step.done" />
-        <span v-if="step.done" class="text-ink-muted line-through">{{ step.label }}</span>
-        <NuxtLink v-else-if="'link' in step && step.link" :to="step.link" class="text-ink-700 hover:text-brand-text hover:underline">{{ step.label }} →</NuxtLink>
-        <button v-else-if="'tab' in step && step.tab" type="button" class="text-left text-ink-700 hover:text-brand-text hover:underline" @click="emit('go', step.tab)">{{ step.label }} →</button>
-        <span v-else class="text-ink-700">{{ step.label }}</span>
+        <span class="flex-1" :class="step.done ? 'text-ink-muted' : 'text-ink-900'">{{ step.label }}</span>
+        <template v-if="!step.done">
+          <NuxtLink v-if="'link' in step && step.link" :to="step.link" class="shrink-0 text-ink-900 underline decoration-line-control underline-offset-[3px]">{{ t('Open', 'Abrir') }}</NuxtLink>
+          <button v-else-if="'tab' in step && step.tab" type="button" class="shrink-0 text-ink-900 underline decoration-line-control underline-offset-[3px]" @click="emit('go', step.tab)">{{ t('Go', 'Ir') }}</button>
+        </template>
       </li>
     </ul>
   </section>

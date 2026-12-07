@@ -31,7 +31,7 @@ const t = useT()
 
 const level = computed(() => receptionistAllowanceLevel(props.replies))
 const pct = computed(() => Math.min(100, Math.round((props.replies / RECEPTIONIST_INCLUDED_REPLIES) * 100)))
-const barTone = computed(() => (level.value === 'over' ? 'bg-danger-text' : level.value === 'near' ? 'bg-warning-accent' : 'bg-brand'))
+const barTone = computed(() => (level.value === 'over' ? 'bg-danger-text' : 'bg-ink-900'))
 const extra = computed(() => receptionistExtraReplies(props.replies))
 const extraCost = computed(() => formatEur(receptionistExtraCents(props.replies)))
 const stopped = computed(() => receptionistLimitReached(props.replies, props.limit))
@@ -65,21 +65,21 @@ function saveLimit() {
         <span class="text-[11px] text-ink-faint">{{ trialPct }}%</span>
       </div>
       <div class="mt-2 h-1.5 overflow-hidden rounded-pill bg-surface-subtle">
-        <div class="h-full rounded-pill transition-all" :class="trialUsedUp ? 'bg-danger-text' : trialPct >= 80 ? 'bg-warning-accent' : 'bg-brand'" :style="{ width: `${trialPct}%` }" />
+        <div class="h-full rounded-pill bg-ink-900 transition-all" :style="{ width: `${trialPct}%` }" />
       </div>
-      <p v-if="trialUsedUp" class="mt-2 rounded-ctl border border-danger-border bg-danger-bg px-2.5 py-1.5 text-[11.5px] text-danger-text" data-test="trial-usage-over">
+      <p v-if="trialUsedUp" class="mt-2 flex gap-2 text-[12.5px] leading-[1.45] text-ink-900" data-test="trial-usage-over"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" class="mt-px shrink-0"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.4" /><path d="M8 4.8v3.6M8 10.9v.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg><span>
         {{ t(
           `The trial's ${trial.limit} replies are used, so it is not drafting or answering. Add it under Subscription and it carries on.`,
           `Se han usado las ${trial.limit} respuestas de la prueba, así que no redacta ni contesta. Añádela en Suscripción y sigue.`,
         ) }}
-      </p>
+      </span></p>
       <p v-else class="mt-2 text-[11px] leading-[1.5] text-ink-muted">
         {{ t(
           `The free trial includes ${trial.limit} replies, sent or left as drafts. Once you add it under Subscription, it has ${included} a month, and this month's replies count toward them.`,
           `La prueba gratuita incluye ${trial.limit} respuestas, enviadas o como borrador. Cuando la añadas en Suscripción, tendrá ${included} al mes, y las de este mes cuentan para ellas.`,
         ) }}
       </p>
-      <NuxtLink to="/subscription" class="mt-2 inline-flex text-[11.5px] font-normal text-brand-text hover:text-brand-hover">{{ t('Add it under Subscription →', 'Añadirla en Suscripción →') }}</NuxtLink>
+      <NuxtLink to="/subscription" class="mt-2 inline-flex text-[12.5px] font-normal text-ink-900 underline decoration-line-control underline-offset-[3px]">{{ t('Add it under Subscription →', 'Añadirla en Suscripción →') }}</NuxtLink>
     </div>
     <div v-else data-test="receptionist-usage">
       <div class="flex items-baseline justify-between gap-3">
@@ -95,18 +95,18 @@ function saveLimit() {
 
       <!-- Warned from 80%, so the first a clinic hears of the extra blocks is
       not the invoice. -->
-      <p v-if="level === 'near'" class="mt-2 rounded-ctl border border-warning-border bg-warning-bg px-2.5 py-1.5 text-[11.5px] text-warning-text" data-test="usage-near">
+      <p v-if="level === 'near'" class="mt-2 flex gap-2 text-[12.5px] leading-[1.45] text-ink-900" data-test="usage-near"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" class="mt-px shrink-0"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.4" /><path d="M8 4.8v3.6M8 10.9v.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg><span>
         {{ t(
           `Most of this month's ${included} included replies are used. Past them, each reply is charged at ${blockPrice} + IVA per ${block}, only the ones used.`,
           `Ya se ha usado la mayor parte de las ${included} respuestas incluidas este mes. A partir de ahí, cada respuesta se cobra a ${blockPrice} + IVA cada ${block}, solo las que se usen.`,
         ) }}
-      </p>
-      <p v-else-if="level === 'over'" class="mt-2 rounded-ctl border border-danger-border bg-danger-bg px-2.5 py-1.5 text-[11.5px] text-danger-text" data-test="usage-over">
+      </span></p>
+      <p v-else-if="level === 'over'" class="mt-2 flex gap-2 text-[12.5px] leading-[1.45] text-ink-900" data-test="usage-over"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" class="mt-px shrink-0"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.4" /><path d="M8 4.8v3.6M8 10.9v.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg><span>
         {{ t(
           `The ${included} included replies are used. ${extra.toLocaleString('es-ES')} extra so far this month: ${extraCost} + IVA, charged on your next invoice.`,
           `Se han usado las ${included} respuestas incluidas. Este mes van ${extra.toLocaleString('es-ES')} de más: ${extraCost} + IVA, que se cobran en la próxima factura.`,
         ) }}
-      </p>
+      </span></p>
       <p v-else class="mt-2 text-[11px] leading-[1.5] text-ink-muted">
         {{ t(
           `Every reply it writes counts, sent or left as a draft. ${included} a month are included; past them, ${blockPrice} + IVA per ${block}, only the ones used.`,
@@ -115,8 +115,8 @@ function saveLimit() {
       </p>
     </div>
 
-    <div class="flex flex-col gap-1.5 border-t border-line-divider pt-3">
-      <span class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('Monthly limit', 'Límite mensual') }}</span>
+    <div class="flex flex-col gap-1.5 border-t border-line-row pt-3">
+      <span class="text-[11px] font-medium uppercase tracking-[.08em] text-ink-muted">{{ t('Monthly limit', 'Límite mensual') }}</span>
       <div class="flex flex-wrap items-center gap-2">
         <input
           v-model="draft"

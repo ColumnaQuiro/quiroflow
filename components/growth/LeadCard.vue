@@ -3,8 +3,6 @@ import type { GrowthLead } from '~/composables/useGrowthLeads'
 
 defineProps<{ lead: GrowthLead; dragging?: boolean }>()
 defineEmits<{ open: []; dragstart: []; dragend: [] }>()
-
-const t = useT()
 </script>
 
 <template>
@@ -16,29 +14,17 @@ const t = useT()
     type="button"
     draggable="true"
     data-test="lead-card"
-    class="flex w-full flex-col gap-1.5 rounded-card border bg-surface p-2.5 text-left shadow-card transition-opacity hover:border-brand-tintBorder focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-    :class="dragging ? 'border-brand-tintBorder opacity-40' : 'border-line'"
+    class="flex w-full flex-col gap-1 rounded-ctl border bg-surface px-2.5 py-2 text-left transition-opacity hover:border-line-controlHover focus-visible:outline-none focus-visible:shadow-focus"
+    :class="dragging ? 'border-line-controlHover opacity-40' : 'border-line'"
     @click="$emit('open')"
     @dragstart="$emit('dragstart')"
     @dragend="$emit('dragend')"
   >
-    <div class="flex items-start justify-between gap-1.5">
-      <span class="min-w-0 break-words text-[12px] font-normal leading-[1.25] tracking-tightTitle text-ink-900">{{ lead.name }}</span>
-      <span class="shrink-0 rounded-ctlSm border border-chip-border px-1 py-px tabular-nums text-[11px] font-normal text-ink-muted">{{ lead.channel }}</span>
-    </div>
-
-    <div class="flex flex-wrap gap-1">
-      <UiPill>{{ lead.source }}</UiPill>
-      <UiPill v-if="lead.aiHandling" tone="brand" dot>{{ t('AI handling', 'IA gestionando') }}</UiPill>
-    </div>
-
-    <div v-if="lead.appointment" class="rounded-ctlSm border border-success-border bg-success-bg px-1.5 py-[3px] text-[11px] leading-[1.3] text-success-text">
-      {{ lead.appointment }}
-    </div>
-
-    <div class="flex items-center justify-between gap-1 text-[11px] text-ink-faint">
-      <span>{{ lead.timeInStage }}</span>
-      <span class="tabular-nums">{{ lead.value }}</span>
-    </div>
+    <!-- On white, a hairline and no shadow (canvas MxDXfys64T6RGM8rmFAVMe):
+    the name, then where it came from and how long it has sat here. Whether
+    the AI receptionist is talking to them is the Inbox's to show. -->
+    <span class="min-w-0 truncate text-[13px] text-ink-900">{{ lead.name }}</span>
+    <span class="text-[12px] leading-snug text-ink-muted">{{ lead.source }} · {{ lead.timeInStage }}</span>
+    <span v-if="lead.appointment" class="text-[12px] leading-snug text-ink-700">{{ lead.appointment }}</span>
   </button>
 </template>

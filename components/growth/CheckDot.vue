@@ -9,7 +9,7 @@ defineProps<{ done: boolean }>()
 <template>
   <span
     class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full"
-    :class="done ? 'bg-success-bg text-success-text' : 'border border-line-control bg-surface'"
+    :class="done ? 'text-ink-900' : 'border-[1.5px] border-line-controlHover bg-surface'"
     aria-hidden="true"
   >
     <svg v-if="done" viewBox="0 0 12 12" fill="none" class="h-2.5 w-2.5">

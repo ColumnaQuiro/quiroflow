@@ -70,28 +70,29 @@ function detail(event: ReceptionistEvent) {
     </div>
 
     <template v-else>
-      <dl class="grid gap-2 sm:grid-cols-4" data-test="activity-month">
-        <div v-for="tile in tiles" :key="tile.key" class="flex flex-col gap-0.5 rounded-ctl border border-line bg-surface-subtle px-3 py-2">
-          <dd class="text-[16px] font-semibold text-ink-900" :data-test="`activity-${tile.key}`">{{ tile.value.toLocaleString('es-ES') }}</dd>
-          <dt class="text-[11px] text-ink-muted">{{ tile.label }}</dt>
+      <!-- Figures in a row split by hairlines, never tiles. -->
+      <dl class="grid grid-cols-2 gap-y-4 sm:flex" data-test="activity-month">
+        <div v-for="(tile, i) in tiles" :key="tile.key" class="flex min-w-0 flex-1 flex-col gap-0.5 px-[18px] first:pl-0 sm:border-l sm:border-line sm:first:border-l-0" :class="i % 2 === 1 ? 'border-l border-line' : 'max-sm:pl-0'">
+          <dd class="tabular-nums text-[22px] font-semibold tracking-[-.02em] text-ink-900" :data-test="`activity-${tile.key}`">{{ tile.value.toLocaleString('es-ES') }}</dd>
+          <dt class="text-[12.5px] text-ink-muted">{{ tile.label }}</dt>
         </div>
       </dl>
-      <p class="text-[11px] text-ink-faint">{{ t('This month. Each reply it writes counts towards the allowance, sent or left as a draft.', 'Este mes. Cada respuesta que escribe cuenta para el cupo, enviada o como borrador.') }}</p>
+      <p class="text-[12px] text-ink-muted">{{ t('This month. Each reply it writes counts towards the allowance, sent or left as a draft.', 'Este mes. Cada respuesta que escribe cuenta para el cupo, enviada o como borrador.') }}</p>
 
       <!-- What is waiting on a person right now: the two queues the
       receptionist creates, each a link to the Inbox filtered to it. -->
-      <ul class="flex flex-col gap-1 border-t border-line-divider pt-2.5" data-test="activity-waiting">
-        <li v-for="item in waiting" :key="item.key" class="flex items-center gap-2 text-[12px]">
-          <span class="h-1.5 w-1.5 shrink-0 rounded-full" :class="item.value ? 'bg-warning-accent' : 'bg-toggle-off'" />
-          <NuxtLink v-if="item.value" :to="item.to" class="text-ink-700 hover:text-brand-text hover:underline" :data-test="item.key">
+      <ul class="flex flex-col border-t border-line-row" data-test="activity-waiting">
+        <li v-for="item in waiting" :key="item.key" class="flex items-center gap-2 border-b border-line-row py-2 text-[13px]">
+          <span aria-hidden="true" class="h-[7px] w-[7px] shrink-0 rounded-full border-[1.5px]" :class="item.value ? 'border-ink-900 bg-ink-900' : 'border-ink-faint bg-transparent'" />
+          <NuxtLink v-if="item.value" :to="item.to" class="text-ink-900 hover:underline" :data-test="item.key">
             <strong class="font-semibold">{{ item.value }}</strong> {{ item.label }} →
           </NuxtLink>
           <span v-else class="text-ink-muted" :data-test="item.key"><strong class="font-semibold">0</strong> {{ item.label }}</span>
         </li>
       </ul>
 
-      <div class="flex flex-col gap-1.5 border-t border-line-divider pt-2.5">
-        <span class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('Most recent', 'Lo más reciente') }}</span>
+      <div class="flex flex-col gap-1.5 pt-1">
+        <span class="text-[11px] font-medium uppercase tracking-[.08em] text-ink-muted">{{ t('Most recent', 'Lo más reciente') }}</span>
         <p v-if="!activity.recent.length" class="text-[11.5px] text-ink-muted" data-test="activity-empty">
           {{ t('Nothing yet. What it books, moves or hands over appears here, with a note in the conversation.', 'Nada todavía. Lo que reserve, mueva o pase a una persona aparece aquí, con una nota en la conversación.') }}
         </p>

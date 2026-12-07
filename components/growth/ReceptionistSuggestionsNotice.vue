@@ -7,21 +7,12 @@ const t = useT()
 </script>
 
 <template>
-  <section class="flex items-center gap-3 rounded-card border border-brand-tintBorder bg-surface p-4 shadow-card" data-test="suggestions-notice">
-    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctl bg-brand-tint text-brand" aria-hidden="true">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.9V16h5v-.2c0-.8.4-1.5 1-1.9A6 6 0 0 0 12 3z" /></svg>
+  <!-- A warning is one line: an ink (!), what it is, and its action. -->
+  <p class="flex items-start gap-2 text-[13px] leading-[1.45] text-ink-900" data-test="suggestions-notice">
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" class="mt-px shrink-0"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.4" /><path d="M8 4.8v3.6M8 10.9v.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+    <span>
+      {{ count === 1 ? t(`1 improvement for ${personaName}`, `1 mejora para ${personaName}`) : t(`${count} improvements for ${personaName}`, `${count} mejoras para ${personaName}`) }}<span class="text-ink-muted">: {{ t('things it could not answer this week and your team could', 'cosas que no supo contestar esta semana y tu equipo sí') }}</span>
+      · <button type="button" class="underline decoration-line-control underline-offset-[3px]" data-test="suggestions-notice-review" @click="$emit('review')">{{ t('Review', 'Revisar') }}</button>
     </span>
-    <div class="flex min-w-0 flex-1 flex-col">
-      <span class="text-[12.5px] font-normal text-ink-900">
-        {{ count === 1 ? t(`1 improvement for ${personaName}`, `1 mejora para ${personaName}`) : t(`${count} improvements for ${personaName}`, `${count} mejoras para ${personaName}`) }}
-      </span>
-      <span class="text-[11.5px] text-ink-muted">
-        {{ t(
-          `Things ${personaName} could not answer this week and your team could. Approve them and next time ${personaName} answers.`,
-          `Cosas que ${personaName} no supo contestar esta semana y tu equipo sí. Si las apruebas, la próxima vez contesta ${personaName}.`,
-        ) }}
-      </span>
-    </div>
-    <UiBtn variant="primary" size="sm" class="shrink-0" data-test="suggestions-notice-review" @click="$emit('review')">{{ t('Review', 'Revisar') }}</UiBtn>
-  </section>
+  </p>
 </template>

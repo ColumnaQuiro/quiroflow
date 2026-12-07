@@ -59,7 +59,7 @@ describe('Server-rendered pages hydrate without mismatches', () => {
 
   it('renders the Growth dashboard consistently on server and client', () => {
     visitAndCollectErrors('/growth?growth=1', 'dark').then((errors) => {
-      cy.contains('Acquisition funnel').should('be.visible')
+      cy.contains('From lead to patient').should('be.visible')
       cy.then(() => {
         const hydration = (errors as string[]).filter((e) => e.includes('Hydration'))
         expect(hydration, 'hydration mismatches on /growth').to.deep.eq([])

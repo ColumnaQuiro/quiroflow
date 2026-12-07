@@ -24,7 +24,7 @@ const section = computed<Section>({
 const tabs = computed(() => [
   { key: 'patients' as const, label: t('Patients', 'Pacientes') },
   { key: 'library' as const, label: t('Library', 'Biblioteca') },
-  { key: 'types' as const, label: t('By type', 'Por tipo') },
+  { key: 'types' as const, label: t('By patient type', 'Por tipo de paciente') },
 ])
 function onTabKey(e: KeyboardEvent) {
   const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
@@ -39,8 +39,8 @@ function onTabKey(e: KeyboardEvent) {
 <template>
   <div class="flex h-full flex-col">
     <PageHeader :title="t('Exercises', 'Ejercicios')" />
-    <div class="flex-1 overflow-y-auto bg-surface-page px-4 pb-24 pt-3 sm:px-6 lg:pb-10">
-      <div role="tablist" :aria-label="t('Exercises sections', 'Secciones de ejercicios')" class="mb-4 flex gap-1 overflow-x-auto border-b border-line [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" @keydown="onTabKey">
+    <div class="flex-1 overflow-y-auto bg-surface px-4 pb-24 pt-3 sm:px-6 lg:px-10 lg:pb-10 lg:pt-7">
+      <div role="tablist" :aria-label="t('Exercises sections', 'Secciones de ejercicios')" class="mb-[18px] flex gap-[22px] overflow-x-auto border-b border-line [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" @keydown="onTabKey">
         <button
           v-for="tb in tabs"
           :id="`section-tab-${tb.key}`"
@@ -51,8 +51,8 @@ function onTabKey(e: KeyboardEvent) {
           :aria-controls="`section-panel-${tb.key}`"
           :tabindex="section === tb.key ? 0 : -1"
           :data-cy="`section-tab-${tb.key}`"
-          class="-mb-px flex h-11 shrink-0 items-center border-b-2 px-3 text-[14px] font-normal"
-          :class="section === tb.key ? 'border-brand text-ink-900' : 'border-transparent text-ink-muted hover:text-ink-700'"
+          class="-mb-px flex h-9 shrink-0 items-center border-b-2 px-0.5 text-[13.5px] touch:h-11"
+          :class="section === tb.key ? 'border-ink-900 font-medium text-ink-900' : 'border-transparent font-normal text-ink-muted hover:text-ink-900'"
           @click="section = tb.key"
         >
           {{ tb.label }}

@@ -92,10 +92,10 @@ const td = 'border-t border-line-row px-3 py-2.5 text-[13.5px] text-ink-900'
     <PageHeader :title="t('Accountant', 'Gestoría')">
       <ReportsBackLink />
     </PageHeader>
-    <div v-if="!canExport" class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8">
+    <div v-if="!canExport" data-figures-region class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8">
       <ReportsNoPermission :reason="t('This report needs the “Charge and issue receipts” permission.', 'Este informe necesita el permiso «Cobrar y hacer recibos».')" />
     </div>
-    <div v-else class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8" data-cy="gestoria" :data-ready="loading ? undefined : 'true'">
+    <div v-else data-figures-region class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8" data-cy="gestoria" :data-ready="loading ? undefined : 'true'">
       <div class="mx-auto flex max-w-[860px] flex-col gap-4">
         <div class="flex flex-wrap items-center gap-2">
           <select v-model.number="year" class="h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-900 touch:h-11" :aria-label="t('Year', 'Año')" data-cy="gestoria-year">

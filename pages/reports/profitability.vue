@@ -119,7 +119,7 @@ const inputClass = 'h-8 w-28 rounded-ctl border border-line-control bg-surface p
       <ReportsBackLink />
     </PageHeader>
 
-    <div class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8" data-cy="profitability" :data-ready="loading ? undefined : 'true'">
+    <div data-figures-region class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8" data-cy="profitability" :data-ready="loading ? undefined : 'true'">
       <StaffPlanGate v-if="!store.hasStaffSection" class="mt-8" />
       <template v-else>
       <div class="flex flex-wrap items-center gap-3">

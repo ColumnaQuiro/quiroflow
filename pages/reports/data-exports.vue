@@ -323,7 +323,7 @@ const fieldId = useId()
       </div>
     </PageHeader>
 
-    <div ref="pdfRoot" class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8">
+    <div ref="pdfRoot" data-figures-region class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8">
       <div v-if="loading" class="mx-auto max-w-3xl space-y-3 border-t border-line-divider pt-4">
         <UiSkeleton class="h-4 w-48 rounded-ctlSm" />
         <UiSkeleton class="h-3 w-64 rounded-ctlSm" />

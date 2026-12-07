@@ -187,7 +187,6 @@
     "lines": [
       "This month",
       "<select: All practitioners>",
-      "<select: All clinics>",
       "Total charged",
       "2856,00 €",
       "Total paid",
@@ -216,7 +215,6 @@
     "lines": [
       "This month",
       "<select: Beatriz Ferrando>",
-      "<select: All clinics>",
       "Total charged",
       "456,00 €",
       "Total paid",
@@ -242,7 +240,6 @@
     "lines": [
       "Last month",
       "<select: All practitioners>",
-      "<select: All clinics>",
       "Total charged",
       "5103,00 €",
       "Total paid",
@@ -271,7 +268,6 @@
     "lines": [
       "Last month",
       "<select: Natacha Ruiz>",
-      "<select: All clinics>",
       "Total charged",
       "1367,00 €",
       "Total paid",
@@ -297,7 +293,6 @@
     "lines": [
       "Last month",
       "<select: All practitioners>",
-      "<select: Norte>",
       "Total charged",
       "2224,00 €",
       "Total paid",
@@ -326,7 +321,6 @@
     "lines": [
       "Today",
       "<select: All practitioners>",
-      "<select: All clinics>",
       "Net collected",
       "788,00 €",
       "Bizum",
@@ -356,7 +350,6 @@
     "lines": [
       "Today",
       "<select: Olga Owner>",
-      "<select: All clinics>",
       "Net collected",
       "214,00 €",
       "Bank transfer",
@@ -380,7 +373,6 @@
     "lines": [
       "Today",
       "<select: All practitioners>",
-      "<select: All clinics>",
       "Net collected",
       "216,00 €",
       "Cash",
@@ -403,7 +395,6 @@
     "lines": [
       "Today",
       "<select: All practitioners>",
-      "<select: Norte>",
       "Net collected",
       "134,00 €",
       "Cash",
@@ -417,7 +408,6 @@
     "lines": [
       "This month",
       "<select: All practitioners>",
-      "<select: All clinics>",
       "Revenue by practitioner, by month",
       "height 320px",
       "Total over range",
@@ -431,7 +421,6 @@
     "lines": [
       "This month",
       "<select: Beatriz Ferrando>",
-      "<select: All clinics>",
       "Revenue by practitioner, by month",
       "height 320px",
       "Total over range",
@@ -445,7 +434,6 @@
     "lines": [
       "Last month",
       "<select: All practitioners>",
-      "<select: All clinics>",
       "Revenue by practitioner, by month",
       "height 320px",
       "Total over range",
@@ -459,7 +447,6 @@
     "lines": [
       "Last month",
       "<select: All practitioners>",
-      "<select: Norte>",
       "Revenue by practitioner, by month",
       "height 320px",
       "Total over range",
@@ -476,7 +463,6 @@
       ".",
       "This month",
       "<select: All practitioners>",
-      "<select: All clinics>",
       "Counts attended visits. Compared with the same dates a month earlier: May 1 – May 17",
       "5",
       "First visits",
@@ -552,7 +538,6 @@
       ".",
       "This month",
       "<select: Natacha Ruiz>",
-      "<select: All clinics>",
       "Counts attended visits. Compared with the same dates a month earlier: May 1 – May 17",
       "1",
       "First visits",
@@ -620,7 +605,6 @@
       ".",
       "Last month",
       "<select: All practitioners>",
-      "<select: All clinics>",
       "Counts attended visits. Compared with the same dates a month earlier: Apr 1 – Apr 30",
       "10",
       "First visits",
@@ -693,7 +677,6 @@
       ".",
       "Last month",
       "<select: All practitioners>",
-      "<select: Norte>",
       "Counts attended visits. Compared with the same dates a month earlier: Apr 1 – Apr 30",
       "6",
       "First visits",
@@ -851,7 +834,6 @@
     "lines": [
       "This month",
       "<select: All practitioners>",
-      "<select: All clinics>",
       "Morning (before 12pm)",
       "21",
       "93% show-up rate",
@@ -875,7 +857,6 @@
     "lines": [
       "This month",
       "<select: Olga Owner>",
-      "<select: All clinics>",
       "Morning (before 12pm)",
       "10",
       "100% show-up rate",
@@ -899,7 +880,6 @@
     "lines": [
       "This month",
       "<select: All practitioners>",
-      "<select: Norte>",
       "Morning (before 12pm)",
       "14",
       "100% show-up rate",

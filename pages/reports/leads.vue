@@ -448,7 +448,7 @@ const chipClass = (on: boolean) => (on ? 'border-brand bg-brand-tint text-brand-
       </div>
     </PageHeader>
 
-    <div ref="pdfRoot" class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8" data-cy="leads-report" :data-ready="loading || !resolved ? undefined : 'true'">
+    <div ref="pdfRoot" data-figures-region class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8" data-cy="leads-report" :data-ready="loading || !resolved ? undefined : 'true'">
       <div v-if="resolved && !hasGrowth" class="py-2" data-cy="leads-report-locked">
         <p class="text-[15px] font-semibold text-ink-900">{{ t('Part of Growth', 'Forma parte de Crecimiento') }}</p>
         <p class="mt-1 text-[13px] text-ink-muted2">{{ t('The leads report reads the lead pipeline and ad spend, which come with Growth.', 'El informe de leads lee los leads y la inversión en anuncios, que vienen con Crecimiento.') }}</p>

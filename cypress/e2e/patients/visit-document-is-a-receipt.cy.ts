@@ -34,7 +34,8 @@ describe('The document for a visit', () => {
           // And where it is created from: the + in the top bar, not a
           // button on the list.
           cy.visit('/billing')
-          cy.get('[data-cy=new-menu]').click()
+          // Retried: a click that lands before the page hydrates opens nothing.
+          cy.clickUntil('[data-cy=new-menu]', '[data-cy=new-menu-list]')
           cy.get('[data-cy=new-menu-receipt]').should('be.visible').and('contain', 'New receipt')
         })
       })

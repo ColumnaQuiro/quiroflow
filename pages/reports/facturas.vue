@@ -157,7 +157,7 @@ const KINDS = ['full', 'simplified', 'rectificativa'] as const
       </div>
     </PageHeader>
 
-    <div ref="pdfRoot" class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8" data-cy="facturas-report" :data-ready="loading ? undefined : 'true'">
+    <div ref="pdfRoot" data-figures-region class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8" data-cy="facturas-report" :data-ready="loading ? undefined : 'true'">
       <div class="flex flex-wrap items-center gap-2">
         <ReportsDateRangeSelect v-model="range" />
         <UiBtn variant="secondary" size="sm" :disabled="loading || !filtered.length" data-pdf-skip data-cy="facturas-csv" @click="downloadCsv">{{ t('Download CSV', 'Descargar CSV') }}</UiBtn>

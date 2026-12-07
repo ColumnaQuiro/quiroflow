@@ -95,7 +95,7 @@ const th = 'px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[.07e
       </div>
     </PageHeader>
 
-    <div class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8" data-cy="referrals" :data-ready="loading ? undefined : 'true'">
+    <div data-figures-region class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8" data-cy="referrals" :data-ready="loading ? undefined : 'true'">
       <div class="grid grid-cols-1 gap-y-5 border-b border-line-divider pb-6 sm:grid-cols-3">
         <ReportsStat :label="t('Referred', 'Recomendados')" :loading="loading">
           <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="referrals-count">{{ rows.length }}</p>

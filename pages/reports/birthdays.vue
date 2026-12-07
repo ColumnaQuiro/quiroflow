@@ -313,11 +313,11 @@ const selectCls = 'h-8 rounded-ctl border border-line-control bg-surface px-2 te
       </div>
     </PageHeader>
 
-    <div v-if="!seesPatients" class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8">
+    <div v-if="!seesPatients" data-figures-region class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8">
       <ReportsNoPermission :reason="t('This report lists patients, and your role does not see patients.', 'Este informe lista pacientes y tu rol no ve pacientes.')" />
     </div>
 
-    <div v-else ref="pdfRoot" class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8" data-cy="birthdays-report" :data-ready="loading ? undefined : 'true'">
+    <div v-else ref="pdfRoot" data-figures-region class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8" data-cy="birthdays-report" :data-ready="loading ? undefined : 'true'">
       <div class="flex flex-wrap items-center gap-2" data-pdf-skip>
         <div class="flex flex-wrap items-center gap-1.5" role="group" :aria-label="t('Period', 'Periodo')">
           <button

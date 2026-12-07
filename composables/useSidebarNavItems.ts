@@ -73,14 +73,13 @@ export function useSidebarNavItems() {
       label: t('Patients', 'Pacientes'),
       items: [
         { label: t('Patients', 'Pacientes'), to: '/patients', perm: () => scope('patients_scope') !== 'none', icon: 'M8.2 8a3.8 3.8 0 1 0 7.6 0a3.8 3.8 0 1 0 -7.6 0zM4.5 20.5c.8-3.9 3.9-6 7.5-6s6.7 2.1 7.5 6' },
-        { label: t('Recalls', 'Recuperaciones'), to: '/recalls', perm: () => can('recalls_access'), icon: 'M9 4.5L4.5 9 9 13.5M4.5 9H14a5.5 5.5 0 0 1 0 11h-3', badge: 'recalls' },
+        { label: t('Recalls', 'Recuperaciones'), to: '/recalls', perm: () => can('recalls_access'), icon: 'M9 4.5L4.5 9 9 13.5M4.5 9H14a5.5 5.5 0 0 1 0 11h-3', badge: 'recalls', keywords: t('Care plans late', 'Planes con retraso') },
         // Reuses recalls_access rather than a new permission key -- both are
         // patient-outreach lists with the same "who should staff be allowed to
         // see this" shape, and a brand new key would default to owner-only
         // until someone visits Settings > Roles to grant it, hiding the feature
         // from every non-owner account until then.
         { label: t('Waitlist', 'Lista de espera'), to: '/waitlist', perm: () => can('recalls_access'), icon: 'M6.5 3.5h11M6.5 20.5h11M8 3.5v2.8a4 4 0 0 0 1.6 3.2L12 12l2.4-2.5A4 4 0 0 0 16 6.3V3.5M8 20.5v-2.8a4 4 0 0 1 1.6-3.2L12 12l2.4 2.5a4 4 0 0 1 1.6 3.2v2.8' },
-        { label: t('Care Plan Alerts', 'Alertas de plan'), to: '/care-plan-alerts', perm: () => can('recalls_access'), icon: 'M2.8 12a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0zM9.8 12a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0zM7.2 12h2.6M14.2 12h1.8M20 8v4.5M20 16h.01' },
         // Everyone's home exercises in one place, and assigning them to many at once.
         { label: t('Exercises', 'Ejercicios'), to: '/exercises', perm: () => can('exercises_manage'), icon: 'M6.3 6.5h0.4a1.3 1.3 0 0 1 1.3 1.3v8.4a1.3 1.3 0 0 1 -1.3 1.3h-0.4a1.3 1.3 0 0 1 -1.3 -1.3v-8.4a1.3 1.3 0 0 1 1.3 -1.3zM17.3 6.5h0.4a1.3 1.3 0 0 1 1.3 1.3v8.4a1.3 1.3 0 0 1 -1.3 1.3h-0.4a1.3 1.3 0 0 1 -1.3 -1.3v-8.4a1.3 1.3 0 0 1 1.3 -1.3zM2.5 10v4M21.5 10v4M8 12h8' },
         // Campaigns and Growth > Automations, as one: every automation, patient

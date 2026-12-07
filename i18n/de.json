@@ -1939,7 +1939,8 @@
   "History · {0}": "Verlauf · {0}",
   "{0} did not come": "{0} nicht erschienen",
   "Also in the room · {0}": "Auch im Wartezimmer · {0}",
-  "{0} products low on stock": "{0} Produkte mit niedrigem Bestand"
+  "{0} products low on stock": "{0} Produkte mit niedrigem Bestand",
+  "{0} weeks or more": "{0} Wochen oder mehr"
  },
  "s": {
   "Your role shows no money.": "Ihre Rolle zeigt keine Geldbeträge.",
@@ -12702,11 +12703,23 @@
   "Tell another system about changes": "Ein anderes System über Änderungen informieren",
   "No WhatsApp template chosen": "Keine WhatsApp-Vorlage gewählt",
   "1 product low on stock": "1 Produkt mit niedrigem Bestand",
+  "1 week or more": "1 Woche oder mehr",
   "Open the clinical record": "Klinische Akte öffnen",
   "Import patients": "Patienten importieren",
   "No patients yet.": "Noch keine Patienten.",
   "Add one with the + at the top, or bring your list in with Import.": "Legen Sie einen mit dem + oben an oder holen Sie Ihre Liste über Importieren.",
   "Active or inactive": "Aktiv oder inaktiv",
+  "Book at their frequency": "In ihrer Frequenz buchen",
+  "Care plans late": "Verspätete Behandlungspläne",
+  "Couldn't load the list. Nothing has been changed.": "Die Liste konnte nicht geladen werden. Es wurde nichts geändert.",
+  "Couldn't load the plans. Nothing has been changed.": "Die Pläne konnten nicht geladen werden. Es wurde nichts geändert.",
+  "Couldn't load the waitlist. Nothing has been changed.": "Die Warteliste konnte nicht geladen werden. Es wurde nichts geändert.",
+  "More filters: practitioner, contact, balance, tag": "Weitere Filter: Behandler, Kontakt, Saldo, Schlagwort",
+  "No automation sends the offer, so nobody will be told": "Keine Automatisierung sendet das Angebot, daher wird niemand benachrichtigt",
+  "Priority, snooze, dismiss": "Priorität, zurückstellen, verwerfen",
+  "See care plans late": "Verspätete Behandlungspläne ansehen",
+  "Suits them": "Passt ihnen",
+  "Switch one on": "Eine aktivieren",
   "Today at the clinic": "Heute in der Praxis"
  }
 }

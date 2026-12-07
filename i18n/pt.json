@@ -1939,7 +1939,8 @@
   "History · {0}": "Histórico · {0}",
   "{0} did not come": "{0} faltaram",
   "Also in the room · {0}": "Também na sala · {0}",
-  "{0} products low on stock": "{0} produtos com pouco stock"
+  "{0} products low on stock": "{0} produtos com pouco stock",
+  "{0} weeks or more": "{0} semanas ou mais"
  },
  "s": {
   "Your role shows no money.": "A sua função não mostra valores monetários.",
@@ -12702,11 +12703,23 @@
   "Tell another system about changes": "Avisar outro sistema das alterações",
   "No WhatsApp template chosen": "Falta escolher o modelo de WhatsApp",
   "1 product low on stock": "1 produto com pouco stock",
+  "1 week or more": "1 semana ou mais",
   "Open the clinical record": "Abrir o processo clínico",
   "Import patients": "Importar pacientes",
   "No patients yet.": "Ainda não há pacientes.",
   "Add one with the + at the top, or bring your list in with Import.": "Adicione um com o + em cima, ou traga a sua lista com Importar.",
   "Active or inactive": "Ativo ou inativo",
+  "Book at their frequency": "Marcar com a sua frequência",
+  "Care plans late": "Planos atrasados",
+  "Couldn't load the list. Nothing has been changed.": "Não foi possível carregar a lista. Nada foi alterado.",
+  "Couldn't load the plans. Nothing has been changed.": "Não foi possível carregar os planos. Nada foi alterado.",
+  "Couldn't load the waitlist. Nothing has been changed.": "Não foi possível carregar a lista de espera. Nada foi alterado.",
+  "More filters: practitioner, contact, balance, tag": "Mais filtros: profissional, contacto, saldo, etiqueta",
+  "No automation sends the offer, so nobody will be told": "Nenhuma automação envia a oferta, por isso ninguém será avisado",
+  "Priority, snooze, dismiss": "Prioridade, adiar, descartar",
+  "See care plans late": "Ver planos atrasados",
+  "Suits them": "Convém-lhe",
+  "Switch one on": "Ativar uma",
   "Today at the clinic": "Hoje na clínica"
  }
 }

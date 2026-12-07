@@ -24,7 +24,6 @@ const SCREENS: [prefix: string, title: (t: T) => string][] = [
   ['/patients', (t) => t('Patients', 'Pacientes')],
   ['/recalls', (t) => t('Recalls', 'Recuperaciones')],
   ['/waitlist', (t) => t('Waitlist', 'Lista de espera')],
-  ['/care-plan-alerts', (t) => t('Care Plan Alerts', 'Alertas de plan')],
   ['/inbox', (t) => t('Inbox', 'Bandeja de entrada')],
   ['/campaigns', (t) => t('Campaigns', 'Campañas')],
   ['/billing/third-parties', (t) => t('Third parties', 'Terceros')],

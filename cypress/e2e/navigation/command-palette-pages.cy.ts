@@ -22,7 +22,7 @@ describe('Pages in the top-bar search', () => {
       openPalette()
 
       // Nothing typed: the sidebar's pages, and Settings as one entry.
-      for (const to of ['/calendar', '/waitlist', '/care-plan-alerts', '/exercises', '/team-chat', '/jornada', '/personal', '/billing', '/settings']) page(to).should('exist')
+      for (const to of ['/calendar', '/waitlist', '/exercises', '/team-chat', '/jornada', '/personal', '/billing', '/settings']) page(to).should('exist')
       page('/growth/leads').should('contain.text', 'Growth › Leads')
       page('/settings/whatsapp').should('not.exist')
 

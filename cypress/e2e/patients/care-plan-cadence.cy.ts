@@ -32,7 +32,7 @@ describe('Care plan cadence', () => {
     })
   })
 
-  it('is chased by Care Plan Alerts after the gap between visits, not after the interval', () => {
+  it('is chased by Recalls › Care plans late after the gap between visits, not after the interval', () => {
     cy.seedStaffAccount().then((account) => {
       const patientWithPlan = (firstName: string, plan: Record<string, unknown>) =>
         cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName, lastName: 'Plan' }).then((p) => {
@@ -46,9 +46,13 @@ describe('Care plan cadence', () => {
       patientWithPlan('Mantenimiento', { frequencyValue: 2 })
 
       cy.login(account.email, account.password)
+      // The old Care Plan Alerts address lands on the tab that replaced it.
       cy.visit('/care-plan-alerts')
-      cy.contains('tr', 'Intensivo Plan').should('contain', '2× a week').and('contain', '2 days')
-      cy.contains('tr', 'Mantenimiento Plan').should('not.exist')
+      cy.location('pathname').should('eq', '/recalls')
+      cy.location('search').should('eq', '?tab=late-plans')
+      cy.get('[data-cy=recalls-tab-late]').should('have.attr', 'aria-selected', 'true').and('contain.text', '1')
+      cy.contains('[data-cy=late-plan-row]', 'Intensivo Plan').should('contain', '2× a week').and('contain', '2 days')
+      cy.contains('[data-cy=late-plan-row]', 'Mantenimiento Plan').should('not.exist')
     })
   })
 })

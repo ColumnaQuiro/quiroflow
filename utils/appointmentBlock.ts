@@ -211,6 +211,33 @@ const WEEK_TIME_PX = 31
 // keeps their stage icon.
 const IN_CLINIC_STAGES = new Set<AppointmentStage>(['arrived', 'withp', 'checkout'])
 
+/**
+ * The surnames cut into the pieces the block may stop between: each word, with
+ * any particles glued to the word after them. The block shows the first name
+ * and then as many WHOLE pieces as fit ("Martín García", never "Martín Garc"
+ * nor "Jordi de la"). It used to be all the surnames or none, so a clinic
+ * whose patients carry two long surnames saw a column of bare first names
+ * whenever three visits shared a slot (clinic feedback, 7 Dec 2026).
+ */
+export function surnameFitChunks(lastName: string | null | undefined): string[] {
+  const words = (lastName ?? '').trim().split(/\s+/).filter(Boolean)
+  const out: string[] = []
+  let pending: string[] = []
+  for (const w of words) {
+    pending.push(w)
+    // Particles (SURNAME_PARTICLES, below) belong to the word after them.
+    if (SURNAME_PARTICLES.has(w.toLocaleLowerCase('es'))) continue
+    out.push(pending.join(' '))
+    pending = []
+  }
+  // Particles with nothing after them stay with what came before.
+  if (pending.length) {
+    if (out.length) out[out.length - 1] += ` ${pending.join(' ')}`
+    else out.push(pending.join(' '))
+  }
+  return out
+}
+
 export function blockLadder(input: LadderInput): Ladder {
   const week = input.density === 'week'
   const compact = input.height < (week && input.badgeText ? WEEK_BADGE_TWO_LINES_FROM_PX : COMPACT_BELOW_PX)

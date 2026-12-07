@@ -46,11 +46,12 @@ export const CALENDAR_SIZE_SCALE: Record<CalendarSize, number> = { compact: 0.6,
  *   forms     forms sent and not completed                 a clipboard
  *   noNext    nothing booked after this visit              a calendar +
  *   birthday  the visit falls on their birthday            a cake
+ *   note      the visit has a note of its own              a note
  *
  *  (Listed from this object rather than as an array literal:
  *  scripts/i18n-extract reads any two-string array as an English/Spanish pair.) */
-export type CalendarAviso = 'pending' | 'resched' | 'owes' | 'redFlag' | 'forms' | 'noNext' | 'birthday'
-const AVISO_DEFAULTS: Record<CalendarAviso, boolean> = { pending: true, resched: true, owes: true, redFlag: true, forms: true, noNext: true, birthday: true }
+export type CalendarAviso = 'pending' | 'resched' | 'owes' | 'redFlag' | 'forms' | 'noNext' | 'birthday' | 'note'
+const AVISO_DEFAULTS: Record<CalendarAviso, boolean> = { pending: true, resched: true, owes: true, redFlag: true, forms: true, noNext: true, birthday: true, note: true }
 export const CALENDAR_AVISOS = Object.keys(AVISO_DEFAULTS) as readonly CalendarAviso[]
 
 export interface CalendarViewPrefs {
@@ -147,6 +148,7 @@ export function applyCalendarAvisos(view: BlockView, prefs: Pick<CalendarViewPre
     pendingForms: on('forms') ? view.pendingForms : 0,
     noNext: on('noNext') ? view.noNext : false,
     birthday: on('birthday') ? view.birthday : undefined,
+    hasNote: on('note') ? view.hasNote : false,
     hide: { owes: !on('owes'), redFlag: !on('redFlag'), pending: !on('pending'), resched: !on('resched') },
   }
 }

@@ -1966,7 +1966,8 @@
   "{0} visits booked.": "{0} consultas marcadas.",
   "Moving {0}": "A mover {0}",
   "Placing {0}": "A colocar {0}",
-  "{0} unused": "{0} por usar"
+  "{0} unused": "{0} por usar",
+  "Today in the clinic · {0} in": "Hoje na clínica · {0} presentes"
  },
  "s": {
   "Your role shows no money.": "A sua função não mostra valores monetários.",
@@ -12868,6 +12869,7 @@
   "See the diary": "Ver agenda",
   "Change the patient type": "Mudar o tipo de paciente",
   "tap a time": "toque numa hora",
-  "Spent first at the next charge": "Desconta-se na próxima cobrança"
+  "Spent first at the next charge": "Desconta-se na próxima cobrança",
+  "Today's shift": "Turno de hoje"
  }
 }

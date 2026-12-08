@@ -25,8 +25,12 @@ const props = withDefaults(
     privacy?: boolean
     /** A past day to close late; null (or today) for today's shift. */
     day?: Date | null
+    /** Beside the calendar grid (CashSide): an X that closes the panel. */
+    closable?: boolean
+    /** "Ver en la lista": only where there is a list to filter. */
+    listLink?: boolean
   }>(),
-  { refreshKey: 0, clinicName: null, privacy: false, day: null },
+  { refreshKey: 0, clinicName: null, privacy: false, day: null, closable: false, listLink: true },
 )
 const emit = defineEmits<{
   /** A visit chip: open that visit. */
@@ -35,6 +39,8 @@ const emit = defineEmits<{
   showUnprocessed: []
   /** "Entradas y salidas": the full dialog (CashShiftModal), for cash in and out. */
   more: []
+  /** The X, when closable. */
+  close: []
 }>()
 const t = useT()
 const store = useAccountStore()
@@ -151,16 +157,18 @@ function printSummary() {
           <UiPill v-if="pastClosed" tone="success" data-cy="list-cash-past-closed">{{ pastClosed.late ? `${t('Closed late', 'Cerrado tarde')} · ${when(pastClosed.at)}` : `${t('Closed', 'Cerrado')} ${formatTime(pastClosed.at)}` }}</UiPill>
           <UiPill v-else tone="warning" data-cy="list-cash-past-unclosed">{{ t('Not closed', 'Sin cerrar') }}</UiPill>
         </template>
-        <UiPill v-else-if="shift" tone="success">{{ t('Shift open', 'Turno abierto') }}</UiPill>
+        <UiPill v-else-if="shift" tone="success">{{ t('Open', 'Abierto') }}</UiPill>
+        <button v-if="closable" type="button" :aria-label="t('Close', 'Cerrar')" class="-mr-2 flex h-8 w-8 shrink-0 items-center justify-center rounded-ctlSm text-ink-muted2 hover:bg-surface-subtle touch:h-11 touch:w-11" data-cy="list-cash-panel-close" @click="emit('close')">
+          <svg width="13" height="13" viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" /></svg>
+        </button>
       </div>
       <p v-if="pastDay && !loading && !pastClosed" class="mt-0.5 text-[12px] text-ink-muted">
         {{ shift ? t('Nobody closed it that day. Close it now with its count.', 'Nadie lo cerró ese día. Ciérralo ahora con su recuento.') : t('Nobody opened the cash that day. Close it now with its count.', 'Nadie abrió la caja ese día. Ciérralo ahora con su recuento.') }}
       </p>
-      <p v-else-if="shift && !loading && !pastDay" class="mt-0.5 text-[12px] text-ink-muted">
-        {{ t('Open', 'Abierto') }} <span class="tabular-nums">{{ formatTime(shift.opened_at) }}</span
-        ><template v-if="openedByName"> {{ t('by', 'por') }} {{ openedByName }}</template
-        ><template v-if="clinicName"> · {{ clinicName }}</template>
-      </p>
+      <!-- Today's shift opens itself at the start of the day, under whoever
+           looked first (useCashClose.ensureTodayShift), so its time and who
+           say nothing on screen; the printed summary still carries them. -->
+      <p v-else-if="shift && !loading && !pastDay" class="mt-0.5 text-[12px] text-ink-muted">{{ t("Today's shift", 'Turno de hoy') }}</p>
       <p v-if="lastClosedAt && !pastDay" class="mt-1 text-[12px] font-normal text-success-text" data-cy="list-cash-closed">
         {{ t(`Shift closed at ${formatTime(lastClosedAt)}.`, `Turno cerrado a las ${formatTime(lastClosedAt)}.`) }}
       </p>
@@ -192,7 +200,7 @@ function printSummary() {
           <span class="grow text-[13px] font-normal text-warning-text">
             {{ unprocessed.length === 1 ? t('1 visit still to process', 'Falta 1 visita por procesar') : t(`${unprocessed.length} visits still to process`, `Faltan ${unprocessed.length} visitas por procesar`) }}
           </span>
-          <button type="button" class="text-[12px] font-normal text-warning-text hover:underline touch:min-h-11" data-cy="list-cash-show-unprocessed" @click="emit('showUnprocessed')">
+          <button v-if="listLink" type="button" class="text-[12px] font-normal text-warning-text hover:underline touch:min-h-11" data-cy="list-cash-show-unprocessed" @click="emit('showUnprocessed')">
             {{ t('See in the list', 'Ver en la lista') }}
           </button>
         </div>

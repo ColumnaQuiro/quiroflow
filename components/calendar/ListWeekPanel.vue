@@ -26,11 +26,12 @@ const props = withDefaults(
     bonoSessions: number
     /** Per day key, that day's visits still to process (ListVisit.unprocessed). */
     unprocessedByDay: Record<string, ListVisit[]>
-    clinicName?: string | null
     loading?: boolean
     privacy?: boolean
+    /** Beside the calendar grid (CashSide): an X that closes the panel. */
+    closable?: boolean
   }>(),
-  { now: () => new Date(), clinicName: null, loading: false, privacy: false },
+  { now: () => new Date(), loading: false, privacy: false, closable: false },
 )
 const emit = defineEmits<{
   /** "Procesar las N": the first of that day's unprocessed visits; the card updates as each is done. */
@@ -41,6 +42,8 @@ const emit = defineEmits<{
   openCash: []
   /** "Exportar semana". */
   export: []
+  /** The X, when closable. */
+  close: []
 }>()
 const t = useT()
 const { labelFor } = usePaymentMethods()
@@ -107,8 +110,13 @@ const unclosedNames = computed(() => {
 <template>
   <aside :aria-label="t('Closes of the week', 'Cierres de la semana')" class="flex w-full shrink-0 flex-col overflow-y-auto border-l border-line bg-surface shadow-drawer lg:w-[448px]" data-cy="list-week-panel">
     <div class="border-b border-line-divider px-[22px] pb-3 pt-4">
-      <h2 class="text-base font-semibold text-ink-900">{{ t('Closes of the week', 'Cierres de la semana') }}</h2>
-      <p class="mt-0.5 text-[12px] text-ink-muted">{{ [t('One close per day', 'Un cierre por día'), clinicName].filter(Boolean).join(' · ') }}</p>
+      <div class="flex items-center gap-2">
+        <h2 class="grow text-base font-semibold text-ink-900">{{ t('Closes of the week', 'Cierres de la semana') }}</h2>
+        <button v-if="closable" type="button" :aria-label="t('Close', 'Cerrar')" class="-mr-2 flex h-8 w-8 shrink-0 items-center justify-center rounded-ctlSm text-ink-muted2 hover:bg-surface-subtle touch:h-11 touch:w-11" data-cy="list-week-panel-close" @click="emit('close')">
+          <svg width="13" height="13" viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" /></svg>
+        </button>
+      </div>
+      <p class="mt-0.5 text-[12px] text-ink-muted">{{ t('One close per day', 'Un cierre por día') }}</p>
     </div>
 
     <div v-if="loading" class="space-y-2.5 px-[22px] pt-4">

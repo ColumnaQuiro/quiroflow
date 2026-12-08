@@ -224,6 +224,15 @@ const SLOT_MIN = computed(() => store.currentClinic?.slot_duration_minutes ?? 30
 // surfacing it directly on the calendar too, where staff actually work
 // through the day, matches PracticeHub's placement.
 const cashShiftOpen = ref(false)
+// The toolbar's cash icon: the list's close beside the grid (CashSide), not
+// the dialog. It and the "Today" drawer share the right edge, one at a time.
+const cashSideOpen = ref(false)
+function toggleCashSide() {
+  cashSideOpen.value = !cashSideOpen.value
+  // Closed for now, not remembered closed: the drawer comes back as it was
+  // left the next time the calendar opens.
+  if (cashSideOpen.value) todayOpen.value = false
+}
 // The top bar's "+ › Nueva cita" (AppNewMenu), while this page is on screen:
 // the same panel the toolbar's own button used to open.
 useNewAppointmentHandler().provide(() => {
@@ -250,6 +259,7 @@ onMounted(() => {
 })
 function toggleToday() {
   todayOpen.value = !todayOpen.value
+  if (todayOpen.value) cashSideOpen.value = false
   try {
     if (wideScreen()) localStorage.setItem(TODAY_PANEL_KEY, todayOpen.value ? '1' : '0')
   } catch {
@@ -375,8 +385,11 @@ function toListVisit(a: AppointmentRow): ListVisit {
     hasNext: hasFutureAppointment(a),
   }
 }
+// A day (or the month) closes one day; a week shows each day's close.
+const cashSideMode = computed<'day' | 'week'>(() => (viewMode.value === 'day' || viewMode.value === 'month' ? 'day' : 'week'))
+const showCashSide = computed(() => cashSideOpen.value && can('payments_allocate') && !showList.value && !isPhone.value && !stripPatient.value)
 const listVisits = computed(() =>
-  showList.value
+  showList.value || (showCashSide.value && cashSideMode.value === 'week')
     ? listDays.value
         .flatMap((d) => appointmentsByDay.value.get(toDateKey(d)) ?? [])
         .filter((a) => !a.deleted_at && !a._movedFrom && !a._class && !a.class_session_id && a.status !== 'cancelled')
@@ -1277,6 +1290,10 @@ const glanceRows = computed(() => [
   { key: 'missed', label: t('No-shows', 'No vinieron'), value: `${todayGlance.value.missed} (${glancePct(todayGlance.value.missed)})`, tone: 'text-ink-muted2' },
 ])
 
+// The "Today" icon's tooltip: what its pill used to show, who is in now.
+const todayToggleLabel = computed(() =>
+  todayLoaded.value ? t(`Today in the clinic · ${flowRows.value.length} in`, `Hoy en la clínica · ${flowRows.value.length} dentro`) : t('Today in the clinic', 'Hoy en la clínica'),
+)
 const flowRows = computed<FlowRow[]>(() =>
   todayRows.value
     .map((a) => ({ a, stage: stageOf(a) }))
@@ -2191,6 +2208,17 @@ const stripCloses = computed(() => {
   return byDay
 })
 const stripUnclosedDays = computed(() => [...stripCloses.value.values()].filter((c) => c === 'unclosed').length)
+// The cash icon: a past day on screen is that day's close, made late; today,
+// a future day or the month is today's shift. Its dot is something to look
+// at -- a visit of today still to process, or a day of the week not closed.
+const cashSideDay = computed(() => (viewMode.value === 'day' && toDateKey(anchorDate.value) < toDateKey(now.value) ? anchorDate.value : null))
+const cashNeedsLooking = computed(() => todayUnprocessed.value > 0 || stripUnclosedDays.value > 0)
+const cashToggleLabel = computed(() => {
+  const parts = [cashSideMode.value === 'day' ? t('Cash close', 'Cierre de caja') : t('Closes of the week', 'Cierres de la semana')]
+  if (todayUnprocessed.value > 0) parts.push(t(`${todayUnprocessed.value} left`, `faltan ${todayUnprocessed.value}`))
+  if (stripUnclosedDays.value > 0) parts.push(t(`${stripUnclosedDays.value} ${stripUnclosedDays.value === 1 ? 'day' : 'days'} this week not closed`, `${stripUnclosedDays.value} ${stripUnclosedDays.value === 1 ? 'día' : 'días'} de esta semana sin cerrar`))
+  return parts.join(' · ')
+})
 const weekTakingsCents = computed(() => (gridCloseStable.value ? listPaymentTotals(gridWeek.payments.value).totalCents : null))
 /** A week day header's "22 citas" (canvas C1): the visits that are on, not
  *  the cancelled or deleted ones a display switch may be showing. */
@@ -4666,19 +4694,36 @@ function showNowLineOn(day: Date) {
 
       <span class="mx-1 h-5 w-px shrink-0 bg-line" aria-hidden="true" />
 
-      <!-- Who is in the building now; opens the "Today" drawer. -->
+      <!-- Two icons share the right edge, one panel at a time (canvas
+           BTohGB4f, 8 Dec 2026): the cash close, and the "Today" drawer.
+           Their tooltips (plugins/tooltip.client.ts) carry what the
+           buttons used to spell out. -->
+      <button
+        v-if="can('payments_allocate') && !showList && !isPhone && !stripPatient"
+        type="button"
+        data-cy="calendar-cash-toggle"
+        :aria-expanded="showCashSide"
+        :aria-label="cashToggleLabel"
+        :title="cashToggleLabel"
+        class="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl border touch:h-11 touch:w-11"
+        :class="showCashSide ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900'"
+        @click="toggleCashSide"
+      >
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /></svg>
+        <span v-if="cashNeedsLooking" class="absolute right-1 top-1 h-[7px] w-[7px] rounded-full border-[1.5px] border-surface bg-warning-accent" data-cy="calendar-cash-dot" aria-hidden="true" />
+      </button>
       <button
         type="button"
         data-cy="calendar-today-toggle"
         aria-controls="calendar-today"
         :aria-expanded="todayOpen"
-        :title="t('Who is in the clinic, and today in numbers', 'Quién está en la clínica, y el día en números')"
-        class="flex h-8 shrink-0 items-center gap-1.5 rounded-ctl border px-2.5 text-[12.5px] font-normal touch:h-11"
+        :aria-label="todayToggleLabel"
+        :title="todayToggleLabel"
+        class="flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl border touch:h-11 touch:w-11"
         :class="todayOpen ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900'"
         @click="toggleToday"
       >
-        <span class="hidden xl:inline">{{ t('In the clinic', 'En clínica') }}</span>
-        <span class="tabular-nums font-medium text-ink-900">{{ todayLoaded ? flowRows.length : '–' }}</span>
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M15 4v16" /></svg>
       </button>
 
       <button
@@ -4965,18 +5010,6 @@ function showNowLineOn(day: Date) {
       >
         <svg v-if="settings.privacyMode" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.4 5.2A10 10 0 0 1 12 5c5 0 9 4.5 10 7a13 13 0 0 1-3 4.1M6.1 6.1A13 13 0 0 0 2 12c1 2.5 5 7 10 7a10 10 0 0 0 4-.8" /></svg>
         <svg v-else width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12c1-2.5 5-7 10-7s9 4.5 10 7c-1 2.5-5 7-10 7S3 14.5 2 12zM12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z" /></svg>
-      </button>
-      <button
-        v-if="can('payments_allocate') && !showList && !stripPatient"
-        type="button"
-        data-cy="footer-cash"
-        :title="stripUnclosedDays ? t(`${stripUnclosedDays} ${stripUnclosedDays === 1 ? 'day' : 'days'} this week not closed`, `${stripUnclosedDays} ${stripUnclosedDays === 1 ? 'día' : 'días'} de esta semana sin cerrar`) : undefined"
-        class="flex h-[26px] shrink-0 items-center gap-1.5 rounded-ctl px-2 text-[12.5px] font-normal text-ink-900 hover:bg-surface-subtle touch:h-11"
-        @click="cashShiftOpen = true"
-      >
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /></svg>
-        {{ t('Close the cash', 'Cerrar caja') }}
-        <span v-if="todayUnprocessed > 0" class="font-normal text-warning-text" data-cy="footer-cash-left">· {{ t(`${todayUnprocessed} left`, `faltan ${todayUnprocessed}`) }}</span>
       </button>
       <NuxtLink
         v-if="!isPhone && !showMonthStrip && takingsRows.length"
@@ -5690,6 +5723,23 @@ function showNowLineOn(day: Date) {
           </div>
         </div>
       </div>
+
+      <CalendarCashSide
+        v-if="showCashSide"
+        :mode="cashSideMode"
+        :day="cashSideDay"
+        :days="visibleWeekDays"
+        :visits="listVisits"
+        :now="now"
+        :refresh-key="listRefreshKey"
+        :clinic-name="store.currentClinic?.name ?? null"
+        :privacy="settings.privacyMode"
+        @close="cashSideOpen = false"
+        @open="onListOpen"
+        @process="(id: string) => onListAction('process', id)"
+        @open-day="onListOpenDay"
+        @open-cash="cashShiftOpen = true"
+      />
 
       <!-- The "Today" drawer (toggleToday): a column on the right at lg+,
            over the grid below that. -->

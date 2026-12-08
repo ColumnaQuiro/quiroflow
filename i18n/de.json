@@ -1966,7 +1966,8 @@
   "{0} visits booked.": "{0} Termine gebucht.",
   "Moving {0}": "{0} wird verschoben",
   "Placing {0}": "{0} wird eingeplant",
-  "{0} unused": "{0} ungenutzt"
+  "{0} unused": "{0} ungenutzt",
+  "Today in the clinic · {0} in": "Heute in der Praxis · {0} da"
  },
  "s": {
   "Your role shows no money.": "Ihre Rolle zeigt keine Geldbeträge.",
@@ -12868,6 +12869,7 @@
   "See the diary": "Terminplan ansehen",
   "Change the patient type": "Patiententyp ändern",
   "tap a time": "tippe auf eine Uhrzeit",
-  "Spent first at the next charge": "Wird bei der nächsten Abrechnung zuerst verrechnet"
+  "Spent first at the next charge": "Wird bei der nächsten Abrechnung zuerst verrechnet",
+  "Today's shift": "Heutige Schicht"
  }
 }

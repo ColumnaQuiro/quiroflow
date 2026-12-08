@@ -1,16 +1,5 @@
 <script setup lang="ts">
-import { sheetCsv, saveSheetFile } from '~/utils/spreadsheetFile'
-import {
-  listDayCloseState,
-  listDayKey,
-  listPaymentTotals,
-  listWeekCsv,
-  type ListAction,
-  type ListDayClose,
-  type ListDayFilter,
-  type ListVisit,
-  type ListWeekFilter,
-} from '~/utils/calendarList'
+import { listDayKey, type ListAction, type ListDayFilter, type ListVisit, type ListWeekFilter } from '~/utils/calendarList'
 
 // The calendar's "Lista" (the "Calendario | Lista" switch): the day as a
 // table with the cash close beside it (design B3), or the week as what is
@@ -55,7 +44,6 @@ const emit = defineEmits<{
 }>()
 const t = useT()
 const { can } = usePermission()
-const { labelFor } = usePaymentMethods()
 const cashAllowed = computed(() => can('payments_allocate'))
 
 // --- Day ---
@@ -70,59 +58,13 @@ watch(
 
 // --- Week ---
 const weekFilter = ref<ListWeekFilter>('pending')
-const range = computed(() => {
-  if (props.mode !== 'week' || !cashAllowed.value || props.days.length === 0) return null
-  const first = props.days[0]!
-  const last = props.days[props.days.length - 1]!
-  return { start: new Date(first.getFullYear(), first.getMonth(), first.getDate()), end: new Date(last.getFullYear(), last.getMonth(), last.getDate() + 1) }
+const { week, totals, closes, cashByDay, unprocessedByDay, panelLoading, exportWeek } = useListWeekCash({
+  enabled: computed(() => props.mode === 'week' && cashAllowed.value),
+  days: toRef(props, 'days'),
+  visits: toRef(props, 'visits'),
+  now: toRef(props, 'now'),
+  refreshKey: toRef(props, 'refreshKey'),
 })
-// Compared by value: a new array of the same days must not read the week again.
-const rangeKey = computed(() => (range.value ? `${range.value.start.toISOString()}|${range.value.end.toISOString()}` : ''))
-const stableRange = ref<{ start: Date; end: Date } | null>(null)
-watch(rangeKey, () => (stableRange.value = range.value), { immediate: true })
-const week = useWeekCloses(stableRange)
-watch(
-  () => props.refreshKey,
-  () => {
-    if (stableRange.value) void week.load()
-  },
-)
-
-const totals = computed(() => listPaymentTotals(week.payments.value))
-const visitsByDay = computed(() => {
-  const m = new Map<string, ListVisit[]>()
-  for (const v of props.visits) {
-    if (v.stage === 'cancelled') continue
-    const k = listDayKey(v.startsAt)
-    ;(m.get(k) ?? m.set(k, []).get(k)!).push(v)
-  }
-  return m
-})
-const closes = computed<Record<string, ListDayClose>>(() => {
-  if (!stableRange.value) return {}
-  const out: Record<string, ListDayClose> = {}
-  for (const d of props.days) {
-    const k = listDayKey(d)
-    const active = (visitsByDay.value.get(k)?.length ?? 0) > 0 || (totals.value.byDay[k] ?? 0) > 0
-    out[k] = listDayCloseState(d, week.shifts.value, props.now, active)
-  }
-  return out
-})
-const cashByDay = computed(() => (stableRange.value ? totals.value.byDay : {}))
-const unprocessedByDay = computed(() => {
-  const out: Record<string, ListVisit[]> = {}
-  for (const [k, vs] of visitsByDay.value) {
-    const u = vs.filter((v) => v.unprocessed).sort((a, b) => a.startsAt.localeCompare(b.startsAt))
-    if (u.length) out[k] = u
-  }
-  return out
-})
-
-function exportWeek() {
-  const rows = listWeekCsv(week.payments.value, week.shifts.value, t, labelFor)
-  const first = props.days[0]
-  saveSheetFile(sheetCsv(rows), `${t('cash-week', 'caja-semana')}-${first ? listDayKey(first) : 'semana'}.csv`)
-}
 </script>
 
 <template>
@@ -177,8 +119,7 @@ function exportWeek() {
         :total-cents="totals.totalCents"
         :bono-sessions="week.bonoSessionTimes.value.length"
         :unprocessed-by-day="unprocessedByDay"
-        :clinic-name="clinicName"
-        :loading="week.loading.value && week.shifts.value.length === 0 && week.payments.value.length === 0"
+        :loading="panelLoading"
         :privacy="privacy"
         @process="(id) => emit('action', 'process', id)"
         @open-day="(k) => emit('openDay', k)"

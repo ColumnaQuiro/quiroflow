@@ -149,7 +149,7 @@ describe('Calendar: today at a glance and the flow tracker', () => {
       cy.visit('/calendar')
       cy.get('[data-cy=flow-tracker]').should('not.exist')
       // Laura, Jordi and Íñigo: three in the building.
-      cy.get('[data-cy=calendar-today-toggle]').should('contain.text', '3')
+      cy.get('[data-cy=calendar-today-toggle]').should('have.attr', 'title').and('contain', '3 in')
       cy.clickUntil('[data-cy=calendar-today-toggle]', '[data-cy=flow-tracker]')
       cy.get('[data-cy=flow-tracker]').should('be.visible')
       cy.get('[data-cy=calendar-today-toggle]').should('have.attr', 'aria-expanded', 'true')
@@ -160,7 +160,8 @@ describe('Calendar: today at a glance and the flow tracker', () => {
       cy.get('[data-cy=flow-tracker]').should('not.exist')
 
       cy.reload()
-      cy.get('[data-cy=calendar-today-toggle]').should('contain.text', '3').and('have.attr', 'aria-expanded', 'false')
+      cy.get('[data-cy=calendar-today-toggle]').should('have.attr', 'aria-expanded', 'false')
+      cy.get('[data-cy=calendar-today-toggle]').should('have.attr', 'title').and('contain', '3 in')
       cy.get('[data-cy=flow-tracker]').should('not.exist')
     })
   })

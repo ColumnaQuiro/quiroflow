@@ -194,7 +194,7 @@ const money = (cents: number) => formatEur(cents)
 
       <ul v-if="results.length && !selected" class="mt-2 divide-y divide-line rounded-card border border-line">
         <li v-for="r in results" :key="r.id">
-          <button type="button" class="flex w-full flex-col items-start px-3 py-2 text-left hover:bg-surface-page" @click="choose(r)">
+          <button type="button" class="flex w-full flex-col items-start px-3 py-2 text-left hover:bg-surface-sidebarHover" @click="choose(r)">
             <span class="text-[13px] font-normal text-ink-900">{{ fullName(r) }}</span>
             <span class="text-[12px] text-ink-muted2">
               {{ r.external_reference || t('no reference', 'sin referencia') }}
@@ -211,7 +211,7 @@ const money = (cents: number) => formatEur(cents)
             <button
               type="button"
               class="px-3 py-2 text-left"
-              :class="keep === 'current' ? 'bg-brand-bg' : 'hover:bg-surface-page'"
+              :class="keep === 'current' ? 'bg-brand-bg' : 'hover:bg-surface-sidebarHover'"
               @click="keep = 'current'"
             >
               <span class="block text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">{{ keep === 'current' ? t('Keeps everything', 'Conserva todo') : t('Moves across, then deleted', 'Se traslada y se elimina') }}</span>
@@ -221,7 +221,7 @@ const money = (cents: number) => formatEur(cents)
             <button
               type="button"
               class="px-3 py-2 text-left"
-              :class="keep === 'other' ? 'bg-brand-bg' : 'hover:bg-surface-page'"
+              :class="keep === 'other' ? 'bg-brand-bg' : 'hover:bg-surface-sidebarHover'"
               @click="keep = 'other'"
             >
               <span class="block text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">{{ keep === 'other' ? t('Keeps everything', 'Conserva todo') : t('Moves across, then deleted', 'Se traslada y se elimina') }}</span>

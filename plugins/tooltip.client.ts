@@ -19,7 +19,12 @@
 
 import { placeTooltip, type TooltipSide } from '~/utils/tooltipPlacement'
 
-const SELECTOR = '[title]:not([title=""]), [data-tip]:not([data-tip=""])'
+// `[data-tip-title]` is an element whose title is parked because the mouse is
+// on it. Without it, moving from a button onto its own icon looked for the
+// nearest `[title]`, found none (the button's was parked), hid the label and
+// put the title back -- so the label blinked on every move inside the button
+// and the browser's own tooltip turned up beside it.
+const SELECTOR = '[title]:not([title=""]), [data-tip]:not([data-tip=""]), [data-tip-title]'
 const SIDES = new Set<TooltipSide>(['top', 'bottom', 'left', 'right'])
 
 export default defineNuxtPlugin((nuxtApp) => {

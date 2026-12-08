@@ -146,6 +146,19 @@ function reviewLabel(status: string | undefined) {
 
 async function load() {
   loading.value = true
+  // The tokens live in account_secrets; the page only learns which are
+  // stored. Asked for beside the account row rather than after it: each is a
+  // round trip of its own, and in a row they kept the page blank ~1 s.
+  const tokenRead = useStaffFetch<{ whatsapp: boolean }>('/api/whatsapp/tokens').then(
+    (tokens) => tokens.whatsapp,
+    () => false,
+  )
+  // Non-fatal: the rest of the page is still usable, and the field just
+  // renders as "not configured" rather than blocking the whole form.
+  const appSecretRead = useStaffFetch<{ configured: boolean }>('/api/whatsapp/app-secret').then(
+    (status) => status.configured,
+    () => false,
+  )
   const { data } = await supabase
     .from('accounts')
     .select(
@@ -157,21 +170,14 @@ async function load() {
   businessAccountId.value = data?.whatsapp_business_account_id ?? ''
   businessAppSince.value = data?.whatsapp_business_app_since ?? null
   manualOpen.value = !businessAccountId.value
-  // The tokens live in account_secrets; the page only learns which are stored.
-  try {
-    const tokens = await useStaffFetch<{ whatsapp: boolean }>('/api/whatsapp/tokens')
-    hasStoredToken.value = tokens.whatsapp
-  } catch {
-    hasStoredToken.value = false
-  }
-  try {
-    const status = await useStaffFetch<{ configured: boolean }>('/api/whatsapp/app-secret')
-    hasStoredAppSecret.value = status.configured
-  } catch {
-    // Non-fatal: the rest of the page is still usable, and the field just
-    // renders as "not configured" rather than blocking the whole form.
-    hasStoredAppSecret.value = false
-  }
+  // Templates come from Meta and take the longest, so they are asked for as
+  // soon as there is a business account to ask about -- beside the token
+  // read, not after it. Without a token the answer is only used to be
+  // discarded: the list is shown when the token read says one is stored.
+  const earlyTemplates = businessAccountId.value ? settle(fetchTemplates()) : null
+  const [hasToken, hasAppSecret] = await Promise.all([tokenRead, appSecretRead])
+  hasStoredToken.value = hasToken
+  hasStoredAppSecret.value = hasAppSecret
   confirmationTemplateName.value = data?.whatsapp_confirmation_template_name ?? ''
   confirmationTemplateLanguage.value = data?.whatsapp_confirmation_template_language ?? 'es'
   recallTemplateName.value = data?.whatsapp_recall_template_name ?? ''
@@ -190,17 +196,34 @@ async function load() {
   }
   loading.value = false
 
-  if (hasStoredToken.value && businessAccountId.value) loadTemplates()
+  if (hasStoredToken.value && businessAccountId.value) loadTemplates(earlyTemplates ?? undefined)
 }
 onMounted(load)
 
-async function loadTemplates() {
+type TemplateList = { templates: Template[]; inReview?: Template[] }
+
+function fetchTemplates() {
+  return useStaffFetch<TemplateList>('/api/whatsapp/templates')
+}
+
+/** A request that never rejects, so one started early and never used does not report an unhandled rejection. */
+function settle<T>(p: Promise<T>): Promise<{ ok: true; value: T } | { ok: false; error: unknown }> {
+  return p.then(
+    (value) => ({ ok: true as const, value }),
+    (error) => ({ ok: false as const, error }),
+  )
+}
+
+/** `pending`: a request load() already started, used instead of asking again. */
+async function loadTemplates(pending?: ReturnType<typeof settle<TemplateList>>) {
   loadingTemplates.value = true
   templatesError.value = ''
   try {
-    const { templates: list, inReview: pending } = await useStaffFetch<{ templates: Template[]; inReview?: Template[] }>('/api/whatsapp/templates')
+    const result = await (pending ?? settle(fetchTemplates()))
+    if (!result.ok) throw result.error
+    const { templates: list, inReview: underReview } = result.value
     templates.value = list
-    inReview.value = pending ?? []
+    inReview.value = underReview ?? []
     templatesLoaded.value = true
     loadTemplateFields(list)
   } catch (err: any) {

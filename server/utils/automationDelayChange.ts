@@ -33,16 +33,25 @@ export interface DelayChangedRule {
   delays: number
 }
 
-export async function rulesWhoseDelayNowWaits(supabase: any, accountId: string): Promise<DelayChangedRule[]> {
-  const { data: delays } = await supabase
-    .from('automation_actions')
-    .select('rule_id, automation_rules!inner(id, name, trigger_event, trigger, enabled)')
-    .eq('account_id', accountId)
-    .eq('action_type', 'delay')
+interface RuleForDelays {
+  id: string
+  name: string
+  trigger_event: string
+  trigger: unknown
+  enabled: boolean
+}
 
+/**
+ * Of an account's rules and their steps -- both already read by the
+ * Automations list -- the ones with a delay step whose delay now waits.
+ */
+export function rulesWhoseDelayNowWaits(rules: RuleForDelays[], steps: { rule_id: string; action_type: string }[]): DelayChangedRule[] {
+  const ruleById = new Map(rules.map((r) => [r.id, r]))
   const byRule = new Map<string, DelayChangedRule>()
-  for (const row of delays ?? []) {
-    const rule = row.automation_rules as { id: string; name: string; trigger_event: string; trigger: unknown; enabled: boolean }
+  for (const step of steps) {
+    if (step.action_type !== 'delay') continue
+    const rule = ruleById.get(step.rule_id)
+    if (!rule) continue
     // A new lead's drip always waited (the lead runner honoured its delays).
     const atom = ruleAtom(rule)
     if (atom.subject === 'lead' && atom.moment === 'created') continue

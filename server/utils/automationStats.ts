@@ -84,11 +84,20 @@ async function bookedAfter(service: any, accountId: string, since: string, runs:
   const patientIds = [...new Set(runs.map((r) => r.patient_id).filter((x): x is string => !!x))]
   if (!patientIds.length) return out
   const created = new Map<string, number[]>()
-  for (let i = 0; i < patientIds.length; i += 200) {
-    const rows = await allRows<{ patient_id: string; created_at: string }>((from, to) =>
-      service.from('appointments').select('patient_id, created_at').eq('account_id', accountId).in('patient_id', patientIds.slice(i, i + 200)).gte('created_at', since).order('id').range(from, to),
-    )
-    for (const a of rows) created.set(a.patient_id, [...(created.get(a.patient_id) ?? []), new Date(a.created_at).getTime()])
+  const chunks: string[][] = []
+  for (let i = 0; i < patientIds.length; i += 200) chunks.push(patientIds.slice(i, i + 200))
+  // The chunks only keep each URL short; nothing orders them, so they go together.
+  const pages = await Promise.all(
+    chunks.map((ids) =>
+      allRows<{ patient_id: string; created_at: string }>((from, to) =>
+        service.from('appointments').select('patient_id, created_at').eq('account_id', accountId).in('patient_id', ids).gte('created_at', since).order('id').range(from, to),
+      ),
+    ),
+  )
+  for (const a of pages.flat()) {
+    const list = created.get(a.patient_id)
+    if (list) list.push(new Date(a.created_at).getTime())
+    else created.set(a.patient_id, [new Date(a.created_at).getTime()])
   }
   for (const r of runs) {
     if (!r.patient_id) continue
@@ -205,54 +214,78 @@ function immediateEntries(wa: WaRow[], email: EmailRow[]): number {
   return keys.size
 }
 
-/** Stats for every automation on the account. `service` reads runs and cron sends; `supabase` (the caller) reads messages. */
+interface MessageStatsRow {
+  rule_id: string
+  wa_sent: number
+  wa_delivered: number
+  wa_read: number
+  wa_failed: number
+  wa_recorded: number
+  email_sent: number
+  email_delivered: number
+  email_opened: number
+  email_clicked: number
+  email_bounced: number
+  email_failed: number
+  email_recorded: number
+  immediate_entries: number
+}
+interface RunStatsRow {
+  rule_id: string
+  inside: number
+  failed_runs: number
+  runs_started: number
+  converted: number
+  booked: number
+  sends: number
+}
+
+/**
+ * Stats for every automation on the account, counted in the database
+ * (20261208073500_automation_stats_counts.sql) by the same rules as
+ * bumpWhatsApp, bumpEmail, immediateEntries and bookedAfter above, which
+ * statsForRule still applies to one rule's rows. `service` counts runs and
+ * cron sends; `supabase` (the caller) counts messages, through RLS.
+ */
 export async function statsByRule(supabase: any, service: any, accountId: string): Promise<Record<string, RuleStats>> {
   const since = new Date(Date.now() - STATS_DAYS * DAY).toISOString()
-  const [active, recent, sends, { wa, email }] = await Promise.all([
-    allRows<{ rule_id: string; status: string }>((from, to) =>
-      service.from('automation_sequence_runs').select('rule_id, status').eq('account_id', accountId).in('status', ['running', 'failed']).range(from, to),
-    ),
-    allRows<{ rule_id: string; stopped_reason: string | null; patient_id: string | null; started_at: string }>((from, to) =>
-      service.from('automation_sequence_runs').select('rule_id, stopped_reason, patient_id, started_at').eq('account_id', accountId).gte('started_at', since).range(from, to),
-    ),
-    allRows<{ rule_id: string; automation_rules: { account_id: string } }>((from, to) =>
-      service.from('automation_rule_sends').select('rule_id, automation_rules!inner(account_id)').eq('automation_rules.account_id', accountId).gte('sent_at', since).range(from, to),
-    ),
-    messageRows(supabase, accountId, since),
+  const [messages, runs] = await Promise.all([
+    supabase.rpc('automation_message_stats', { p_account_id: accountId, p_since: since }),
+    service.rpc('automation_run_stats', { p_account_id: accountId, p_since: since, p_booked_within_days: BOOKED_WITHIN_DAYS }),
   ])
+  for (const { error } of [messages, runs]) if (error) throw createError({ statusCode: 500, statusMessage: error.message })
 
   const stats: Record<string, RuleStats> = {}
   const of = (id: string) => (stats[id] ??= blankRule())
-  for (const r of active) {
-    of(r.rule_id).inside += 1
-    if (r.status === 'failed') of(r.rule_id).failedRuns += 1
+  const immediate = new Map<string, number>()
+  for (const m of (messages.data ?? []) as MessageStatsRow[]) {
+    const s = of(m.rule_id)
+    s.whatsapp = { sent: m.wa_sent, delivered: m.wa_delivered, read: m.wa_read, failed: m.wa_failed, recorded: m.wa_recorded }
+    s.email = {
+      sent: m.email_sent,
+      delivered: m.email_delivered,
+      opened: m.email_opened,
+      clicked: m.email_clicked,
+      bounced: m.email_bounced,
+      failed: m.email_failed,
+      recorded: m.email_recorded,
+    }
+    immediate.set(m.rule_id, m.immediate_entries)
   }
   const runsStarted = new Map<string, number>()
-  for (const r of recent) {
-    runsStarted.set(r.rule_id, (runsStarted.get(r.rule_id) ?? 0) + 1)
-    if (r.stopped_reason === 'converted' || r.stopped_reason === 'already_a_patient') of(r.rule_id).converted += 1
+  const sends = new Map<string, number>()
+  for (const r of (runs.data ?? []) as RunStatsRow[]) {
+    const s = of(r.rule_id)
+    s.inside = r.inside
+    s.failedRuns = r.failed_runs
+    s.converted = r.converted
+    s.booked = r.booked
+    runsStarted.set(r.rule_id, r.runs_started)
+    sends.set(r.rule_id, r.sends)
   }
-  const waByRule = new Map<string, WaRow[]>()
-  for (const r of wa) {
-    bumpWhatsApp(of(r.rule_id).whatsapp, r)
-    const list = waByRule.get(r.rule_id)
-    if (list) list.push(r)
-    else waByRule.set(r.rule_id, [r])
-  }
-  const emailByRule = new Map<string, EmailRow[]>()
-  for (const r of email) {
-    bumpEmail(of(r.rule_id).email, r)
-    const list = emailByRule.get(r.rule_id)
-    if (list) list.push(r)
-    else emailByRule.set(r.rule_id, [r])
-  }
-  const sendsByRule = new Map<string, number>()
-  for (const s of sends) sendsByRule.set(s.rule_id, (sendsByRule.get(s.rule_id) ?? 0) + 1)
-
-  for (const [id, n] of await bookedAfter(service, accountId, since, recent)) of(id).booked = n
-  for (const id of new Set([...Object.keys(stats), ...runsStarted.keys(), ...sendsByRule.keys()])) {
-    const runs = runsStarted.get(id) ?? 0
-    of(id).entered = runs > 0 ? runs : Math.max(immediateEntries(waByRule.get(id) ?? [], emailByRule.get(id) ?? []), sendsByRule.get(id) ?? 0)
+  for (const [id, s] of Object.entries(stats)) {
+    const started = runsStarted.get(id) ?? 0
+    s.entered = started > 0 ? started : Math.max(immediate.get(id) ?? 0, sends.get(id) ?? 0)
   }
   return stats
 }

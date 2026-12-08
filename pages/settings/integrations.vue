@@ -52,6 +52,8 @@ interface Status {
   fix?: Fix | null
   /** Overrides Integration.offered when only the status can tell (GoCardless says whether this deployment has it). */
   offered?: boolean
+  /** Connected, and its live check has not answered yet: the card holds a placeholder where the details go. */
+  checking?: boolean
 }
 
 interface Integration {
@@ -65,7 +67,30 @@ interface Integration {
   connect: Fix
   /** Whether this deployment can connect it at all. One that is already connected is shown regardless. */
   offered: boolean
-  load: () => Promise<Status>
+  /** Whether it is connected, from what is stored: what the page waits for. */
+  load: (reads: SharedReads) => Promise<Status>
+  /**
+   * A live check with the integration's own service, for one whose details
+   * (the account's name, whether the token still works) only that service
+   * knows. Started with `load` but not waited for: Meta's Graph API takes up
+   * to a second, and the page used to show nothing until it answered.
+   */
+  live?: () => Promise<Status>
+}
+
+/** Read once per load and shared by every card that needs them. */
+interface SharedReads {
+  account: () => Promise<AccountColumns | null>
+  tokens: () => Promise<{ whatsapp: boolean; instagram: boolean; metaAds: boolean }>
+}
+
+interface AccountColumns {
+  whatsapp_phone_number_id: string | null
+  whatsapp_business_account_id: string | null
+  whatsapp_business_app_since: string | null
+  stripe_connect_account_id: string | null
+  instagram_user_id: string | null
+  meta_ads_account_id: string | null
 }
 
 const supabase = useSupabaseClient()
@@ -100,6 +125,32 @@ async function connectGoogle() {
 /** Meta's own reason for refusing a token is technical; the card says what it means. */
 const metaRefused = () => t('Meta no longer accepts the saved access. Reconnect to keep it working.', 'Meta ya no acepta el acceso guardado. Vuelve a conectar para que siga funcionando.')
 
+interface InstagramConnection {
+  instagramUserId: string | null
+  hasToken: boolean
+  username: string | null
+  pageName: string | null
+  error: string | null
+}
+
+/** The Instagram card from what /api/meta/instagram says, or what is stored when there is no token to ask Meta with. */
+function instagramStatus(s: InstagramConnection): Status {
+  if (!s.instagramUserId) return { connected: false }
+  const account = s.username ? `@${s.username}` : s.pageName ?? s.instagramUserId
+  const fix = { label: t('Reconnect', 'Volver a conectar'), to: '/settings/instagram' }
+  if (s.error) return { connected: true, account, attention: metaRefused(), fix }
+  if (!s.hasToken) {
+    return {
+      connected: true,
+      account,
+      pill: { tone: 'warning', label: t('Receiving only', 'Solo recibe') },
+      attention: t('Instagram messages arrive but cannot be answered from QuiroFlow.', 'Los mensajes de Instagram llegan, pero no se pueden responder desde QuiroFlow.'),
+      fix,
+    }
+  }
+  return { connected: true, account }
+}
+
 const integrations = computed<Integration[]>(() => [
   {
     key: 'whatsapp',
@@ -111,12 +162,8 @@ const integrations = computed<Integration[]>(() => [
     connect: { label: t('Connect', 'Conectar'), to: '/settings/whatsapp' },
     // The page has a manual route besides Meta's dialog, so it can always be connected.
     offered: true,
-    async load() {
-      const [{ data, error }, tokens] = await Promise.all([
-        supabase.from('accounts').select('whatsapp_phone_number_id, whatsapp_business_account_id, whatsapp_business_app_since').eq('id', store.accountId!).maybeSingle(),
-        useStaffFetch<{ whatsapp: boolean }>('/api/whatsapp/tokens'),
-      ])
-      if (error) throw error
+    async load(reads) {
+      const [data, tokens] = await Promise.all([reads.account(), reads.tokens()])
       const ids = Boolean(data?.whatsapp_phone_number_id && data?.whatsapp_business_account_id)
       if (!ids && !tokens.whatsapp) return { connected: false }
       if (ids && tokens.whatsapp) {
@@ -146,23 +193,16 @@ const integrations = computed<Integration[]>(() => [
     settingsTo: '/settings/instagram',
     connect: { label: t('Connect', 'Conectar'), to: '/settings/instagram' },
     offered: instagramConnect.available.value,
-    async load() {
-      const s = await useStaffFetch<{ instagramUserId: string | null; hasToken: boolean; username: string | null; pageName: string | null; error: string | null }>('/api/meta/instagram')
-      if (!s.instagramUserId) return { connected: false }
-      const account = s.username ? `@${s.username}` : s.pageName ?? s.instagramUserId
-      const fix = { label: t('Reconnect', 'Volver a conectar'), to: '/settings/instagram' }
-      if (s.error) return { connected: true, account, attention: metaRefused(), fix }
-      if (!s.hasToken) {
-        return {
-          connected: true,
-          account,
-          pill: { tone: 'warning', label: t('Receiving only', 'Solo recibe') },
-          attention: t('Instagram messages arrive but cannot be answered from QuiroFlow.', 'Los mensajes de Instagram llegan, pero no se pueden responder desde QuiroFlow.'),
-          fix,
-        }
-      }
-      return { connected: true, account }
+    // Connected is decided as /api/meta/instagram decides it: an Instagram
+    // account is stored. Only the @handle and whether Meta still takes the
+    // token need Meta, and those come in with `live`.
+    async load(reads) {
+      const [account, tokens] = await Promise.all([reads.account(), reads.tokens()])
+      if (!account?.instagram_user_id) return { connected: false }
+      if (!tokens.instagram) return instagramStatus({ instagramUserId: account.instagram_user_id, hasToken: false, username: null, pageName: null, error: null })
+      return { connected: true, checking: true }
     },
+    live: async () => instagramStatus(await useStaffFetch<InstagramConnection>('/api/meta/instagram')),
   },
   {
     key: 'stripe',
@@ -174,12 +214,8 @@ const integrations = computed<Integration[]>(() => [
     // A redirect to Stripe, which comes back to Settings › Payments.
     connect: { label: t('Connect', 'Conectar'), to: '/api/stripe/connect/start', external: true },
     offered: Boolean(config.public.stripeConnectClientId),
-    async load() {
-      const [{ data, error }, secrets] = await Promise.all([
-        supabase.from('accounts').select('stripe_connect_account_id').eq('id', store.accountId!).maybeSingle(),
-        useStaffFetch<{ stripeSecretKey: boolean }>('/api/stripe/secrets'),
-      ])
-      if (error) throw error
+    async load(reads) {
+      const [data, secrets] = await Promise.all([reads.account(), useStaffFetch<{ stripeSecretKey: boolean }>('/api/stripe/secrets')])
       if (data?.stripe_connect_account_id) return { connected: true, account: t(`Account ${data.stripe_connect_account_id}`, `Cuenta ${data.stripe_connect_account_id}`) }
       if (secrets.stripeSecretKey) return { connected: true, account: t('With API keys', 'Con claves de API') }
       return { connected: false }
@@ -259,7 +295,15 @@ const integrations = computed<Integration[]>(() => [
     settingsTo: '/settings/leads#h-meta-ads',
     connect: { label: t('Connect', 'Conectar'), to: '/settings/leads#h-meta-ads' },
     offered: metaAdsConnect.available.value,
-    async load() {
+    // Connected as /api/meta/ads decides it: an ad account and a token are
+    // stored. Its name, its currency and when Meta stops taking the token come
+    // from Meta, with `live`.
+    async load(reads) {
+      const [account, tokens] = await Promise.all([reads.account(), reads.tokens()])
+      if (!account?.meta_ads_account_id?.trim() || !tokens.metaAds) return { connected: false }
+      return { connected: true, checking: true }
+    },
+    async live() {
       const s = await useStaffFetch<{ adAccountId: string | null; hasToken: boolean; name: string | null; currency: string | null; expiresAt: string | null; error: string | null }>('/api/meta/ads')
       if (!s.adAccountId || !s.hasToken) return { connected: false }
       const account = s.name ?? `act_${s.adAccountId.replace(/^act_/, '')}`
@@ -316,21 +360,74 @@ const visible = computed(() => integrations.value.filter((i) => can(i.perm)))
 
 type Result = { status: Status } | { failed: true }
 const results = ref<Record<string, Result>>({})
+/** What each live check said, once it has; it wins over `results`. */
+const liveResults = ref<Record<string, Result>>({})
 const loading = ref(true)
+/** Every live check has answered too (for the e2e specs, which wait on data-ready). */
+const settled = ref(false)
+
+/** A promise made at most once, on first use. */
+function once<T>(make: () => Promise<T>): () => Promise<T> {
+  let p: Promise<T> | null = null
+  return () => (p ??= make())
+}
+
+let generation = 0
+
+function outcome(s: PromiseSettledResult<Status>): Result {
+  return s.status === 'fulfilled' ? { status: s.value } : { failed: true }
+}
 
 async function load() {
+  const run = ++generation
   loading.value = true
+  settled.value = false
+  liveResults.value = {}
   const list = visible.value
-  const settled = await Promise.allSettled(list.map((i) => i.load()))
-  results.value = Object.fromEntries(list.map((i, n) => [i.key, settled[n]!.status === 'fulfilled' ? { status: (settled[n] as PromiseFulfilledResult<Status>).value } : { failed: true as const }]))
+  // One read of the account row and one of the stored tokens, however many
+  // cards look at them.
+  const reads: SharedReads = {
+    account: once(async () => {
+      const { data, error } = await supabase
+        .from('accounts')
+        .select('whatsapp_phone_number_id, whatsapp_business_account_id, whatsapp_business_app_since, stripe_connect_account_id, instagram_user_id, meta_ads_account_id')
+        .eq('id', store.accountId!)
+        .maybeSingle()
+      if (error) throw error
+      return data
+    }),
+    tokens: once(() => useStaffFetch<{ whatsapp: boolean; instagram: boolean; metaAds: boolean }>('/api/whatsapp/tokens')),
+  }
+  // The live checks start now, beside the stored reads, and land on their
+  // cards whenever they answer.
+  const lives = list.map((i) =>
+    i.live
+      ? Promise.allSettled([i.live()]).then(([s]) => {
+          if (run === generation) liveResults.value = { ...liveResults.value, [i.key]: outcome(s!) }
+        })
+      : null,
+  )
+  const stored = await Promise.allSettled(list.map((i) => i.load(reads)))
+  if (run !== generation) return
+  results.value = Object.fromEntries(list.map((i, n) => [i.key, outcome(stored[n]!)]))
   loading.value = false
+  await Promise.all(lives)
+  if (run === generation) settled.value = true
 }
 onMounted(load)
 
 const rows = computed(() =>
   visible.value.map((i) => {
-    const r = results.value[i.key]
-    return { ...i, status: r && 'status' in r ? r.status : null, failed: Boolean(r && 'failed' in r) }
+    const stored = results.value[i.key]
+    const live = liveResults.value[i.key]
+    // A live answer replaces what was stored, except one that failed on a
+    // card the stored read already found unconnected: Meta being down says
+    // nothing about an integration that is not there.
+    const r = live && !('failed' in live && stored && 'status' in stored && !stored.status.connected) ? live : stored
+    const status = r && 'status' in r ? r.status : null
+    // Still waiting on Meta: say so on the card rather than in the details.
+    const checking = Boolean(status?.checking && !live)
+    return { ...i, status, checking, failed: Boolean(r && 'failed' in r) }
   }),
 )
 const connected = computed(() => rows.value.filter((r) => r.status?.connected))
@@ -345,7 +442,7 @@ const failed = computed(() => rows.value.filter((r) => r.failed))
     <div class="flex-1 overflow-y-auto">
       <div class="flex gap-8 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />
-        <div class="flex min-w-0 max-w-[820px] flex-1 flex-col gap-4" data-cy="integrations" :data-ready="loading ? undefined : 'true'">
+        <div class="flex min-w-0 max-w-[820px] flex-1 flex-col gap-4" data-cy="integrations" :data-ready="settled ? 'true' : undefined">
           <p class="text-[13.5px] text-ink-muted">
             {{ t('Connect QuiroFlow to the services you already use. Each one is set up on its own settings page.', 'Conecta QuiroFlow con los servicios que ya usas. Cada uno se configura en su propia página de ajustes.') }}
           </p>
@@ -390,7 +487,13 @@ const failed = computed(() => rows.value.filter((r) => r.failed))
                       <h3 class="text-[14px] font-semibold leading-tight text-ink-900">{{ row.name }}</h3>
                       <!-- Under the name rather than beside it: two cards to a
                            row leave too little width for both on one line. -->
-                      <div class="mt-1.5">
+                      <!-- Connected, and Meta has not answered yet: a
+                           placeholder where its pill and account go. -->
+                      <div v-if="row.checking" class="mt-1.5 flex flex-col gap-1.5" data-cy="integration-checking">
+                        <UiSkeleton class="h-[20px] w-[92px] rounded-full" />
+                        <UiSkeleton class="h-[14px] w-[160px]" />
+                      </div>
+                      <div v-else class="mt-1.5">
                         <UiPill v-if="row.status?.pill" :tone="row.status.pill.tone" dot data-cy="integration-status">{{ row.status.pill.label }}</UiPill>
                         <UiPill v-else-if="row.status?.attention" tone="warning" dot data-cy="integration-status">{{ t('Needs attention', 'Requiere atención') }}</UiPill>
                         <UiPill v-else tone="success" dot data-cy="integration-status">{{ t('Connected', 'Conectado') }}</UiPill>

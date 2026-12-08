@@ -31,7 +31,7 @@ export default defineEventHandler((event) => {
   // us retracting it.
   //
   // The refusal is now the X-Robots-Tag header on every response from this
-  // host (server/middleware/noindex.ts), which a crawler can only obey by
+  // host (server/requestMiddleware/noindex.ts), which a crawler can only obey by
   // fetching the page. Nothing here is worth crawling and everything real is
   // behind auth, so the crawl costs a redirect to /login and buys the one
   // thing the disallow made impossible: pages leaving the index.

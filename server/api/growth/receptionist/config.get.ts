@@ -6,17 +6,40 @@ import { repliesThisMonth, trialAllowance } from '~/server/utils/receptionistUsa
 
 export default defineEventHandler(async (event) => {
   const { supabase, teamMember, subscription } = await requireReceptionist(event)
-  const config = await loadReceptionistConfig(supabase, teamMember.account_id)
+  const accountId = teamMember.account_id
+  const service = serverSupabaseServiceRole(event)
 
+  // Everything below is independent of everything else but the type choices
+  // (which filter by the config), so it is all asked for at once. Awaited
+  // one after another, as it was, it was about ten round trips in a row and
+  // most of what the receptionist page waited on.
+  //
   // Channel status is read from where it actually lives rather than stored
   // twice. A second copy would say "connected" the day after someone's
   // WhatsApp session expired.
-  const { data: account } = await supabase
-    .from('accounts')
-    .select('whatsapp_phone_number_id, whatsapp_access_token, instagram_user_id, instagram_access_token, messenger_page_id, webchat_enabled')
-    .eq('id', teamMember.account_id)
-    .maybeSingle()
-  await withMessagingTokens(teamMember.account_id, account)
+  const accountRead = (async () => {
+    const { data } = await supabase
+      .from('accounts')
+      .select('whatsapp_phone_number_id, whatsapp_access_token, instagram_user_id, instagram_access_token, messenger_page_id, webchat_enabled')
+      .eq('id', accountId)
+      .maybeSingle()
+    await withMessagingTokens(accountId, data)
+    return data
+  })()
+  const configRead = loadReceptionistConfig(supabase, accountId)
+  const typesRead = configRead.then((config) => loadTypeChoices(supabase, accountId, config))
+  // This month's replies, for the usage card and its warnings.
+  const repliesRead = repliesThisMonth(supabase, accountId)
+  // A trial that has bought nothing: its replies so far of the trial's
+  // allowance, or null. With the service role, as the drafting reads it.
+  const trialRead = trialAllowance(service, accountId)
+  // What it has done, for the Overview (server/utils/receptionistActivity.ts).
+  // In this response rather than a route of its own: one more file under
+  // server/api tips Nitro's typed route map into TS2589 ("excessively
+  // deep") in an unrelated $fetch call, as it did for #791.
+  const activityRead = loadReceptionistActivity(service, accountId)
+  // The first failure is thrown, as it was; Promise.all handles the rest.
+  const [config, account, typeChoices, replies, trial, activity] = await Promise.all([configRead, accountRead, typesRead, repliesRead, trialRead, activityRead])
 
   const whatsappReady = Boolean(account?.whatsapp_phone_number_id && account?.whatsapp_access_token)
   // Receiving needs only the account id -- the webhook is shared with
@@ -29,7 +52,7 @@ export default defineEventHandler(async (event) => {
 
   return {
     config,
-    ...(await loadTypeChoices(supabase, teamMember.account_id, config)),
+    ...typeChoices,
     channels: [
       {
         key: 'whatsapp',
@@ -65,15 +88,8 @@ export default defineEventHandler(async (event) => {
     testModelAvailable: Boolean(useRuntimeConfig().anthropicApiKey),
     // Why the clinic has it (Growth, the add-on, a trial), for the header.
     includedBy: receptionistIncludedBy(subscription),
-    // This month's replies, for the usage card and its warnings.
-    repliesThisMonth: await repliesThisMonth(supabase, teamMember.account_id),
-    // A trial that has bought nothing: its replies so far of the trial's
-    // allowance, or null. With the service role, as the drafting reads it.
-    trialAllowance: await trialAllowance(serverSupabaseServiceRole(event), teamMember.account_id),
-    // What it has done, for the Overview (server/utils/receptionistActivity.ts).
-    // In this response rather than a route of its own: one more file under
-    // server/api tips Nitro's typed route map into TS2589 ("excessively
-    // deep") in an unrelated $fetch call, as it did for #791.
-    activity: await loadReceptionistActivity(serverSupabaseServiceRole(event), teamMember.account_id),
+    repliesThisMonth: replies,
+    trialAllowance: trial,
+    activity,
   }
 })

@@ -219,7 +219,8 @@ async function loadTemplates(pending?: ReturnType<typeof settle<TemplateList>>) 
   loadingTemplates.value = true
   templatesError.value = ''
   try {
-    const result = await (pending ?? settle(fetchTemplates()))
+    // Only a request load() started: bound straight to @click this gets the event.
+    const result = await (pending instanceof Promise ? pending : settle(fetchTemplates()))
     if (!result.ok) throw result.error
     const { templates: list, inReview: underReview } = result.value
     templates.value = list
@@ -545,7 +546,7 @@ async function save() {
                   <p class="mt-1 text-[13px] leading-snug text-ink-muted">{{ t('WhatsApp only lets a business start a conversation with a template Meta has approved. Pick which one each message uses.', 'WhatsApp solo deja a una empresa iniciar una conversación con una plantilla aprobada por Meta. Elige cuál usa cada mensaje.') }}</p>
                 </div>
                 <div class="flex flex-wrap gap-2">
-                  <UiBtn :disabled="loadingTemplates || !hasStoredToken || !businessAccountId" data-cy="whatsapp-templates-refresh" @click="loadTemplates">
+                  <UiBtn :disabled="loadingTemplates || !hasStoredToken || !businessAccountId" data-cy="whatsapp-templates-refresh" @click="loadTemplates()">
                     {{ loadingTemplates ? t('Loading…', 'Cargando…') : t('Refresh from Meta', 'Actualizar desde Meta') }}
                   </UiBtn>
                   <UiBtn variant="primary" :disabled="!hasStoredToken || !businessAccountId" data-cy="whatsapp-template-create" @click="creatingTemplate = true">

@@ -49,7 +49,8 @@ describe('The Inbox when something fails', () => {
         cy.get('[data-cy=thread-name]').should('be.visible')
         cy.get('[data-cy=thread-assignee]').should('not.exist')
         cy.get('[data-cy=thread-more]').click()
-        cy.contains('[data-assign-menu] button', '(you)').click()
+        cy.get('[data-cy=thread-assign]').click()
+        cy.contains('[data-cy=thread-assign-menu] button', '(you)').click()
 
         cy.contains("Couldn't assign it. Nobody has it yet.", { timeout: 20000 }).should('be.visible')
         cy.get('[data-cy=thread-assignee]').should('not.exist')

@@ -37,6 +37,9 @@ const emit = defineEmits<{
 
 const t = useT()
 const draft = ref('')
+// The ··· menu's booking link goes in the reply box, as on a patient's
+// thread (InboxChatActions): never sent from there.
+defineExpose({ insert: (text: string) => { draft.value = draft.value.trim() ? `${draft.value.trimEnd()} ${text}` : text } })
 
 // Why the receptionist handed this over, from the note it left in the thread.
 const handoverReason = computed(() => latestHandoverReason(props.notes))

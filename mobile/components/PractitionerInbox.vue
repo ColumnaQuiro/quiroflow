@@ -1097,6 +1097,22 @@ const canLinkSelected = computed(() => {
   const c = selected.value
   return !!c && !c.patientId && !c.leadId && !!c.phoneNumber && c.channel === 'whatsapp' && can('patients_edit')
 })
+// Someone who is not a patient yet -- a Growth lead, or a WhatsApp number no
+// record has -- signed up from the header (InboxSignupSheet): "Crear
+// paciente", or "Reservar", which books them right after.
+const canSignUpSelected = computed(() => {
+  const c = selected.value
+  if (!c || c.patientId || !can('patients_edit')) return false
+  return !!c.leadId || (!!c.phoneNumber && c.channel === 'whatsapp')
+})
+const signupIntent = ref<'book' | 'create' | null>(null)
+async function onSignedUp(patientId: string, book: boolean) {
+  signupIntent.value = null
+  await onLinked(patientId)
+  if (book) await navigateTo(`/patients/${patientId}?book=1`)
+}
+const headIcon = 'flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-700 active:bg-surface-subtle'
+const moreItem = 'flex min-h-11 w-full items-center gap-2.5 rounded-ctlSm px-2.5 text-left text-[14px] text-ink-900 hover:bg-surface-subtle'
 async function onLinked(patientId: string) {
   linkOpen.value = false
   await load({ silent: true })
@@ -2166,16 +2182,26 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7" /></svg>
         </button>
         <p class="min-w-0 flex-1 truncate text-[15px] font-normal text-ink-900" data-cy="thread-name">{{ selected.name }}</p>
-        <InboxSnoozeMenu size="md" :snoozed-until="selected.snoozedUntil" :time-zone="staffContext?.timeZone" @snooze="(at: string) => snoozeKey(selected!.key, at)" @unsnooze="snoozeKey(selected!.key, null)" />
-        <button type="button" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctl border border-line-control text-ink-700" :aria-label="t('Assign', 'Asignar')" data-cy="inbox-assign" @click="assignOpen = true">
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M6.5 7.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5zM2 13.5c0-2.2 2-3.5 4.5-3.5 1 0 1.9.2 2.6.6M12 9.5v4M10 11.5h4" /></svg>
+        <!-- Three things only (8 Dec 2026): book them, their record -- or,
+             for someone who is not a patient yet, signing them up -- and ···
+             for the rest: the booking and payment links, assigning,
+             snoozing, linking a number to a record that already exists. -->
+        <NuxtLink v-if="selected.patientId && canBookFromThread" :to="`/patients/${selected.patientId}?book=1`" :class="headIcon" :aria-label="t('Book a visit', 'Reservar cita')" data-cy="inbox-book">
+          <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5" /><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3M8 8.5v3M6.5 10h3" /></svg>
+        </NuxtLink>
+        <button v-else-if="canSignUpSelected && canBookFromThread" type="button" :class="headIcon" :aria-label="t('Book a visit', 'Reservar cita')" data-cy="inbox-book" @click="signupIntent = 'book'">
+          <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5" /><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3M8 8.5v3M6.5 10h3" /></svg>
         </button>
-        <button v-if="canLinkSelected" type="button" class="flex h-9 shrink-0 items-center rounded-ctl bg-brand px-2.5 text-[13px] font-normal text-brand-on" data-cy="inbox-link" @click="linkOpen = true">{{ t('Link', 'Vincular') }}</button>
-        <!-- Record, the booking link and a payment link (InboxChatActions, as
-             on the web); Book stays a button of its own, the one used most. -->
+        <NuxtLink v-if="selected.patientId" :to="`/patients/${selected.patientId}`" :class="headIcon" :aria-label="t('Open their record', 'Abrir su ficha')" data-cy="inbox-record">
+          <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><rect x="3" y="2" width="10" height="12" rx="1.5" /><path d="M5.5 5.5h5M5.5 8h5M5.5 10.5h3" /></svg>
+        </NuxtLink>
+        <button v-else-if="canSignUpSelected" type="button" :class="headIcon" :aria-label="t('Sign up as a patient', 'Dar de alta como paciente')" data-cy="inbox-signup-open" @click="signupIntent = 'create'">
+          <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><circle cx="6.5" cy="5.5" r="2.5" /><path d="M2 13.5c0-2.4 2-3.8 4.5-3.8 1 0 1.9.2 2.6.6M12 9v5M9.5 11.5h5" /></svg>
+        </button>
         <InboxChatActions
-          v-if="!selected.leadId"
+          dots
           size="md"
+          cy="inbox-more"
           :account-id="accountId"
           :patient-id="selected.patientId"
           :base-url="apiBase"
@@ -2183,14 +2209,30 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
           :can-pay="!!staffContext && (staffContext.isOwner || can('billing_access'))"
           :pay-link="(invoiceId: string) => authedFetch<{ url: string; remainingCents: number }>(`/api/invoices/${invoiceId}/pay-link`, { method: 'POST' })"
           @insert="insertReply"
-          @book="navigateTo(`/patients/${selected!.patientId}?book=1`)"
-          @open-record="navigateTo(`/patients/${selected!.patientId}`)"
-        />
-        <template v-if="selected.patientId">
-          <NuxtLink v-if="canBookFromThread" :to="`/patients/${selected.patientId}?book=1`" class="flex h-9 shrink-0 items-center rounded-ctl bg-brand px-2.5 text-[13px] font-normal text-brand-on" data-cy="inbox-book">
-            {{ t('Book', 'Reservar') }}
-          </NuxtLink>
-        </template>
+        >
+          <template #default="{ close, go }">
+            <button type="button" role="menuitem" :class="moreItem" data-cy="inbox-assign" @click="close(); assignOpen = true">
+              <span class="flex-1">{{ t('Assign to…', 'Asignar a…') }}</span>
+              <span class="text-[13px] text-ink-muted">{{ assigneeName(selected.key) ?? t('Unassigned', 'Sin asignar') }}</span>
+            </button>
+            <button type="button" role="menuitem" :class="moreItem" data-cy="thread-snooze" @click="go('snooze')">
+              <span class="flex-1">{{ t('Snooze…', 'Posponer…') }}</span>
+              <span v-if="selected.snoozedUntil && Date.parse(selected.snoozedUntil) > Date.now()" class="text-[13px] text-ink-muted">{{ t('Snoozed', 'Pospuesta') }}</span>
+            </button>
+            <button v-if="canLinkSelected" type="button" role="menuitem" :class="moreItem" data-cy="inbox-link" @click="close(); linkOpen = true">
+              {{ t('Link to a record that already exists', 'Vincular a una ficha que ya existe') }}
+            </button>
+          </template>
+          <template #view="{ view, close }">
+            <InboxSnoozeOptions
+              v-if="view === 'snooze'"
+              :snoozed-until="selected.snoozedUntil"
+              :time-zone="staffContext?.timeZone"
+              @snooze="(at: string) => { close(); snoozeKey(selected!.key, at) }"
+              @unsnooze="close(); snoozeKey(selected!.key, null)"
+            />
+          </template>
+        </InboxChatActions>
       </div>
       <!-- Who this is, under the bar and the full width of it: the channel,
            their next visit (what most replies are about; tap to open it), or
@@ -2599,6 +2641,19 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
         </button>
       </div>
     </div>
+    <InboxSignupSheet
+      v-if="signupIntent && selected && staffContext"
+      :lead-id="selected.leadId"
+      :phone-number="selected.phoneNumber"
+      :name="selected.name"
+      :intent="signupIntent"
+      :account-id="accountId"
+      :clinic-id="staffContext.clinicId"
+      :team-member-id="teamMemberId"
+      :own-scope="staffContext.permissions.patients_scope === 'own'"
+      @done="onSignedUp"
+      @close="signupIntent = null"
+    />
     <InboxLinkSheet v-if="linkOpen && selected?.phoneNumber" :phone-number="selected.phoneNumber" @linked="onLinked" @close="linkOpen = false" />
 
     <WhatsAppTemplateSheet

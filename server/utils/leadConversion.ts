@@ -33,9 +33,17 @@ export async function createPatientFromLead(
   supabase: Supa,
   accountId: string,
   lead: LeadForConversion,
-  opts: { defaultPractitionerId: string | null; defaultCountry: string },
+  opts: {
+    defaultPractitionerId: string | null
+    defaultCountry: string
+    /** The name as the front desk typed it (the Inbox's sign-up sheet), kept
+    whole: "María José" split from full_name would put "José" in the surname. */
+    name?: { first: string; last: string | null }
+  },
 ): Promise<string> {
-  const [firstName, ...rest] = lead.full_name.trim().split(/\s+/)
+  const [splitFirst, ...rest] = lead.full_name.trim().split(/\s+/)
+  const firstName = opts.name?.first || splitFirst
+  const lastName = opts.name ? opts.name.last : rest.join(' ') || null
   // The id is made here and the row is not read back in the same statement.
   // RLS checks a returned row against the SELECT policy using the snapshot
   // the INSERT started with, and for someone who sees only their own
@@ -51,7 +59,7 @@ export async function createPatientFromLead(
       account_id: accountId,
       clinic_id: lead.clinic_id,
       first_name: firstName || lead.full_name,
-      last_name: rest.join(' ') || null,
+      last_name: lastName || null,
       email: lead.email,
       // Where they came from, kept on the patient so the acquisition story
       // survives on the record itself and not only on the lead. The channel

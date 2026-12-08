@@ -160,17 +160,40 @@ describe('Converting a lead to a patient', () => {
 
       cy.visit('/inbox?growth=1')
       cy.contains('[data-test="lead-row"]', 'Inbox Convert').click()
+      // "Crear paciente" in the header opens the sign-up sheet, filled from
+      // the lead; "Dar de alta y reservar cita" goes on to the calendar.
       cy.get('[data-test="lead-thread-convert"]').click()
-
-      cy.get('[data-test="book-after-convert"]').within(() => {
-        cy.contains('Inbox Convert is now a patient').should('be.visible')
-        cy.get('[data-cy="confirm-dialog-confirm"]').click()
-      })
+      cy.get('[data-cy=inbox-signup-first]').should('have.value', 'Inbox')
+      cy.get('[data-cy=inbox-signup-last]').should('have.value', 'Convert')
+      cy.get('[data-cy=inbox-signup-and-book]').click()
 
       cy.request('/api/growth/leads/' + leadId).its('body.patientId').then((patientId) => {
         cy.location('pathname').should('eq', '/calendar')
         cy.location('search').should('contain', `patient=${patientId}`)
       })
+    })
+  })
+
+  it('signs a lead up from the Inbox with the name as the desk corrected it, and stays in the conversation', () => {
+    cy.task('db:createLead', { accountId: account.accountId, fullName: 'maria jose', stage: 'contacted', phone: '+34600444904' }).then((lead) => {
+      const leadId = (lead as { id: string }).id
+      cy.task('db:createLeadMessage', { accountId: account.accountId, leadId, direction: 'inbound', body: 'Hola' })
+
+      cy.visit('/inbox?growth=1')
+      cy.contains('[data-test="lead-row"]', 'maria jose').click()
+      cy.get('[data-test="lead-thread-convert"]').click()
+      cy.get('[data-cy=inbox-signup-first]').clear().type('María José')
+      cy.get('[data-cy=inbox-signup-last]').clear().type('Marín')
+      cy.get('[data-cy=inbox-signup-submit]').click()
+
+      // A two-word first name stays whole, and the Inbox stays open on them.
+      cy.request('/api/growth/leads/' + leadId).its('body.patientId').should('be.a', 'string').then((patientId) => {
+        cy.task<{ first_name: string; last_name: string | null }[]>('db:selectRows', { table: 'patients', columns: 'first_name, last_name', match: { id: patientId } }).then((rows) => {
+          expect(rows[0].first_name).to.eq('María José')
+          expect(rows[0].last_name).to.eq('Marín')
+        })
+      })
+      cy.location('pathname').should('eq', '/inbox')
     })
   })
 

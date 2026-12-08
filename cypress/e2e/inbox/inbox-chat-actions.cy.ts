@@ -27,15 +27,15 @@ describe('Inbox, actions from the chat', () => {
         row(vera.id).click()
         cy.get('[data-cy=thread-message]').should('have.length', 1)
 
-        cy.get('[data-cy=thread-actions]').click()
+        cy.get('[data-cy=thread-more]').click()
         cy.get('[data-cy=thread-action-booking-link]').should('not.be.disabled').click()
         composer().invoke('val').should('contain', `/book/${account.accountSlug}`)
         // In the box, not sent.
         cy.get('[data-cy=thread-message]').should('have.length', 1)
         cy.task<unknown[]>('db:selectRows', { table: 'whatsapp_messages', columns: 'id', match: { patient_id: vera.id } }).should('have.length', 1)
 
-        cy.get('[data-cy=thread-actions]').click()
-        cy.get('[data-cy=thread-action-book]').click()
+        // Booking is an icon of its own in the header.
+        cy.get('[data-cy=thread-book]').click()
         cy.location('pathname').should('eq', '/calendar')
         cy.location('search').should('contain', `patient=${vera.id}`)
       })
@@ -52,7 +52,7 @@ describe('Inbox, actions from the chat', () => {
         cy.login(account.email, account.password)
         openInbox()
         row(w.id).click()
-        cy.get('[data-cy=thread-actions]').click()
+        cy.get('[data-cy=thread-more]').click()
         cy.get('[data-cy=thread-action-pay-link]').click()
         // The unpaid one only.
         cy.get('[data-cy=thread-action-invoice]').should('have.length', 1).and('contain.text', '45,00')

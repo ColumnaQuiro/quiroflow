@@ -1561,6 +1561,28 @@ const nextVisitWhen = (iso: string) => new Date(iso).toLocaleString(t('en-GB', '
 const requestOrigin = useRequestURL().origin
 const canBookFromChat = computed(() => isRouteAllowed(store, '/calendar'))
 const canPayFromChat = computed(() => store.isOwner || store.permissions.billing_access === true)
+// Someone who is not a patient yet -- a Growth lead, or a WhatsApp number no
+// record has -- signed up from the conversation's header (InboxSignupSheet):
+// "Crear paciente", or "Reservar", which books them straight after.
+const { can: canDo, scope: permScope } = usePermission()
+const canSignUp = computed(() => canDo('patients_edit'))
+const canSignUpNumber = computed(() => !!selected.value && !selected.value.patientId && !!selected.value.phoneNumber && !ID_CHANNELS.has(replyChannel.value) && !isNewConversation.value && canSignUp.value)
+const signup = ref<{ intent: 'book' | 'create'; leadId: string | null; phoneNumber: string | null; name: string } | null>(null)
+const leadThreadRef = ref<{ insert: (text: string) => void } | null>(null)
+async function onSignedUp(patientId: string, book: boolean) {
+  const wasLead = !!signup.value?.leadId
+  signup.value = null
+  if (book) {
+    await navigateTo({ path: '/calendar', query: { patient: patientId } })
+    return
+  }
+  // The lead's messages now belong to the patient: their thread, not the lead's.
+  if (wasLead) {
+    closeLeadThread()
+    await reloadLeadConversations({ silent: true })
+  }
+  await onLinked(patientId)
+}
 const composerBar = ref<{ insertReply: (text: string) => void; focus: () => void } | null>(null)
 
 // j/k move through the list, u jumps to the next unread one, r goes to the
@@ -2490,6 +2512,7 @@ function avatarInitials(name: string) {
         <!-- Leads are assigned like any other conversation, from the thread's own header. -->
         <GrowthInboxLeadThread
           v-if="leadThread"
+          ref="leadThreadRef"
           v-model:note-mode="noteMode"
           :thread="leadThread"
           :notes="threadNotes"
@@ -2514,72 +2537,102 @@ function avatarInitials(name: string) {
           @discard-draft="leadThread && discardLeadDraft(leadThread.id)"
         >
           <template #actions>
-            <!-- Where the conversation that makes someone a patient happens,
-            so converting them, and then booking them, happens here too
-            rather than through the lead's drawer on another page. -->
+            <!-- As on a patient's thread (8 Dec 2026): book them, their
+            record -- or, while they are not a patient, signing them up, from
+            this conversation and without the lead's drawer -- and ··· for
+            the rest. -->
             <NuxtLink
-              v-if="leadThread.patientId"
+              v-if="leadThread.patientId && canBookFromChat"
               :to="{ path: '/calendar', query: { patient: leadThread.patientId } }"
               :class="iconBtn"
-              :aria-label="t('Book appointment', 'Reservar cita')"
-              :data-tip="t('Book appointment', 'Reservar cita')"
+              :aria-label="t('Book a visit', 'Reservar cita')"
+              :data-tip="t('Book a visit', 'Reservar cita')"
               data-test="lead-thread-book"
             >
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5" /><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3M8 8.5v3M6.5 10h3" /></svg>
             </NuxtLink>
-            <GrowthConvertLeadButton
-              v-else
-              v-slot="{ converting }"
-              :lead-id="leadThread.id"
-              :lead-name="leadThread.name"
-              class="flex h-9 touch:h-11 shrink-0 items-center rounded-ctl px-2.5 text-[13px] font-normal text-ink-900 underline decoration-line-controlHover underline-offset-[3px] hover:bg-surface-subtle disabled:opacity-60"
-              data-test="lead-thread-convert"
+            <button
+              v-else-if="canSignUp && canBookFromChat"
+              type="button"
+              :class="iconBtn"
+              :aria-label="t('Book a visit', 'Reservar cita')"
+              :data-tip="t('Book a visit', 'Reservar cita')"
+              data-test="lead-thread-book"
+              @click="signup = { intent: 'book', leadId: leadThread.id, phoneNumber: null, name: leadThread.name }"
             >
-              {{ converting ? t('Converting…', 'Convirtiendo…') : t('Convert to patient', 'Convertir en paciente') }}
-            </GrowthConvertLeadButton>
-            <InboxSnoozeMenu
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5" /><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3M8 8.5v3M6.5 10h3" /></svg>
+            </button>
+            <NuxtLink
+              v-if="leadThread.patientId"
+              :to="`/patients/${leadThread.patientId}`"
+              :class="iconBtn"
+              :aria-label="t('Open their record', 'Abrir su ficha')"
+              :data-tip="t('Open their record', 'Abrir su ficha')"
+              data-test="lead-thread-record"
+            >
+              <PatientsLedgerIcon name="open" class="h-4 w-4" />
+            </NuxtLink>
+            <button
+              v-else-if="canSignUp"
+              type="button"
+              :class="iconBtn"
+              :aria-label="t('Sign up as a patient', 'Dar de alta como paciente')"
+              :data-tip="t('Sign up as a patient', 'Dar de alta como paciente')"
+              data-test="lead-thread-convert"
+              @click="signup = { intent: 'create', leadId: leadThread.id, phoneNumber: null, name: leadThread.name }"
+            >
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="6.5" cy="5.5" r="2.5" /><path d="M2 13.5c0-2.4 2-3.8 4.5-3.8 1 0 1.9.2 2.6.6M12 9v5M9.5 11.5h5" /></svg>
+            </button>
+            <InboxChatActions
               flat
-              :snoozed-until="leadSnoozeState(selectedLead) === 'hidden' ? leadSnoozes[selectedLead.key]?.snoozed_until : null"
-              @snooze="(at: string) => snoozeLead(at)"
-              @unsnooze="snoozeLead(null)"
-            />
-            <div class="relative shrink-0" data-assign-menu>
-              <button
-                type="button"
-                data-cy="lead-more"
-                aria-haspopup="menu"
-                :aria-expanded="assignMenuFor === 'lead'"
-                :class="iconBtn"
-                :aria-label="t('More: assign, mark as unread', 'Más: asignar, marcar como no leída')"
-                :data-tip="assignMenuFor === 'lead' ? undefined : t('More: assign, mark as unread', 'Más: asignar, marcar como no leída')"
-                @click.stop="assignMenuFor = assignMenuFor === 'lead' ? null : 'lead'"
-              >
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="8" r="1.2" /><circle cx="8" cy="8" r="1.2" /><circle cx="12.5" cy="8" r="1.2" /></svg>
-              </button>
-              <div v-if="assignMenuFor === 'lead'" role="menu" class="absolute right-0 top-[calc(100%+4px)] z-20 w-64 rounded-card border border-line bg-surface p-1.5 shadow-popover" data-cy="lead-more-menu">
-                <div role="group" :aria-label="t('Assign to', 'Asignar a')" data-cy="lead-assign-menu">
-                  <p :class="menuHeading">{{ t('Assign to', 'Asignar a') }}</p>
-                  <button v-for="m in team" :key="m.id" type="button" role="menuitemradio" :aria-checked="leadOwners[selectedLead.key] === m.id" :class="menuRow" @click="assign([selectedLead!.key], m.id)">
-                    <span class="flex-1">{{ m.id === myId ? t(`${m.full_name} (you)`, `${m.full_name} (tú)`) : m.full_name }}</span>
-                    <svg v-if="leadOwners[selectedLead.key] === m.id" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" class="text-ink-900" aria-hidden="true"><path d="M3 8.5l3 3 7-7" stroke-linecap="round" stroke-linejoin="round" /></svg>
-                  </button>
-                  <button type="button" role="menuitemradio" :aria-checked="!leadOwners[selectedLead.key]" :class="menuRow" @click="assign([selectedLead!.key], null)">
-                    <span class="flex-1 text-ink-500">{{ t('Unassigned', 'Sin asignar') }}</span>
-                    <svg v-if="!leadOwners[selectedLead.key]" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" class="text-ink-900" aria-hidden="true"><path d="M3 8.5l3 3 7-7" stroke-linecap="round" stroke-linejoin="round" /></svg>
-                  </button>
-                </div>
+              dots
+              cy="lead-more"
+              :account-id="store.accountId!"
+              :patient-id="leadThread.patientId"
+              :base-url="requestOrigin"
+              :can-book="canBookFromChat"
+              :can-pay="canPayFromChat"
+              :pay-link="(invoiceId: string) => useStaffFetch<{ url: string; remainingCents: number }>(`/api/invoices/${invoiceId}/pay-link`, { method: 'POST' })"
+              @insert="(text: string) => leadThreadRef?.insert(text)"
+            >
+              <template #default="{ go }">
+                <button type="button" role="menuitem" :class="menuRow" data-cy="lead-assign" @click="go('assign')">
+                  <span class="flex-1">{{ t('Assign to…', 'Asignar a…') }}</span>
+                  <span class="text-ink-muted">{{ leadOwners[selectedLead.key] ? memberName(leadOwners[selectedLead.key]!) : t('Unassigned', 'Sin asignar') }}</span>
+                </button>
+                <button type="button" role="menuitem" :class="menuRow" data-cy="thread-snooze" @click="go('snooze')">
+                  <span class="flex-1">{{ t('Snooze…', 'Posponer…') }}</span>
+                  <span v-if="leadSnoozeState(selectedLead) === 'hidden'" class="text-ink-muted">{{ t('Snoozed', 'Pospuesta') }}</span>
+                </button>
                 <button
                   type="button"
                   role="menuitem"
                   data-cy="lead-mark-unread"
                   :class="menuRow"
-                  class="mt-1 border-t border-line-divider"
-                  @click="assignMenuFor = null; setReadAt([selectedLead!.key], new Date(0).toISOString()); selectedKey = null; closeLeadThread()"
+                  @click="setReadAt([selectedLead!.key], new Date(0).toISOString()); selectedKey = null; closeLeadThread()"
                 >
                   {{ t('Mark as unread (just for you)', 'Marcar como no leída (solo para ti)') }}
                 </button>
-              </div>
-            </div>
+              </template>
+              <template #view="{ view, close }">
+                <div v-if="view === 'assign'" role="group" :aria-label="t('Assign to', 'Asignar a')" data-cy="lead-assign-menu">
+                  <button v-for="m in team" :key="m.id" type="button" role="menuitemradio" :aria-checked="leadOwners[selectedLead.key] === m.id" :class="menuRow" @click="close(); assign([selectedLead!.key], m.id)">
+                    <span class="flex-1">{{ m.id === myId ? t(`${m.full_name} (you)`, `${m.full_name} (tú)`) : m.full_name }}</span>
+                    <svg v-if="leadOwners[selectedLead.key] === m.id" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" class="text-ink-900" aria-hidden="true"><path d="M3 8.5l3 3 7-7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                  </button>
+                  <button type="button" role="menuitemradio" :aria-checked="!leadOwners[selectedLead.key]" :class="menuRow" @click="close(); assign([selectedLead!.key], null)">
+                    <span class="flex-1 text-ink-500">{{ t('Unassigned', 'Sin asignar') }}</span>
+                    <svg v-if="!leadOwners[selectedLead.key]" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" class="text-ink-900" aria-hidden="true"><path d="M3 8.5l3 3 7-7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                  </button>
+                </div>
+                <InboxSnoozeOptions
+                  v-else-if="view === 'snooze'"
+                  :snoozed-until="leadSnoozeState(selectedLead) === 'hidden' ? leadSnoozes[selectedLead.key]?.snoozed_until : null"
+                  @snooze="(at: string) => { close(); snoozeLead(at) }"
+                  @unsnooze="close(); snoozeLead(null)"
+                />
+              </template>
+            </InboxChatActions>
           </template>
         </GrowthInboxLeadThread>
         <div v-else-if="leadThreadFailed" role="alert" class="flex min-w-0 flex-1 flex-col items-center justify-center gap-2 bg-surface p-4 text-center text-[13.5px] text-ink-muted" data-test="lead-thread-failed">
@@ -2624,8 +2677,56 @@ function avatarInitials(name: string) {
               <span v-if="selected.assignedTo && !isNewConversation" data-cy="thread-assignee"> · {{ selected.assignedTo === myId ? t('Assigned to you', 'Asignada a ti') : `${t('Assigned to', 'Asignada a')} ${memberName(selected.assignedTo)}` }}</span>
             </p>
           </div>
+          <!-- Three icons (8 Dec 2026): book them, their record -- or, for a
+          number no patient has, signing them up -- and ··· for the rest:
+          the booking and payment links, labels, assigning, snoozing,
+          archiving, marking unread. -->
+          <NuxtLink
+            v-if="selected.patientId && canBookFromChat"
+            :to="`/calendar?patient=${selected.patientId}`"
+            :class="iconBtn"
+            :aria-label="t('Book a visit', 'Reservar cita')"
+            :data-tip="t('Book a visit', 'Reservar cita')"
+            data-cy="thread-book"
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5" /><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3M8 8.5v3M6.5 10h3" /></svg>
+          </NuxtLink>
+          <button
+            v-else-if="canSignUpNumber && canBookFromChat"
+            type="button"
+            :class="iconBtn"
+            :aria-label="t('Book a visit', 'Reservar cita')"
+            :data-tip="t('Book a visit', 'Reservar cita')"
+            data-cy="thread-book"
+            @click="signup = { intent: 'book', leadId: null, phoneNumber: selected.phoneNumber, name: selected.name }"
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5" /><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3M8 8.5v3M6.5 10h3" /></svg>
+          </button>
+          <NuxtLink
+            v-if="selected.patientId"
+            :to="`/patients/${selected.patientId}`"
+            :class="iconBtn"
+            :aria-label="t('Open their record', 'Abrir su ficha')"
+            :data-tip="t('Open their record', 'Abrir su ficha')"
+            data-cy="thread-record"
+          >
+            <PatientsLedgerIcon name="open" class="h-4 w-4" />
+          </NuxtLink>
+          <button
+            v-else-if="canSignUpNumber"
+            type="button"
+            :class="iconBtn"
+            :aria-label="t('Sign up as a patient', 'Dar de alta como paciente')"
+            :data-tip="t('Sign up as a patient', 'Dar de alta como paciente')"
+            data-cy="thread-signup"
+            @click="signup = { intent: 'create', leadId: null, phoneNumber: selected.phoneNumber, name: selected.name }"
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="6.5" cy="5.5" r="2.5" /><path d="M2 13.5c0-2.4 2-3.8 4.5-3.8 1 0 1.9.2 2.6.6M12 9v5M9.5 11.5h5" /></svg>
+          </button>
           <InboxChatActions
             flat
+            dots
+            cy="thread-more"
             :account-id="store.accountId!"
             :patient-id="selected.patientId"
             :base-url="requestOrigin"
@@ -2633,45 +2734,43 @@ function avatarInitials(name: string) {
             :can-pay="canPayFromChat"
             :pay-link="(invoiceId: string) => useStaffFetch<{ url: string; remainingCents: number }>(`/api/invoices/${invoiceId}/pay-link`, { method: 'POST' })"
             @insert="insertReply"
-            @book="navigateTo(`/calendar?patient=${selected!.patientId}`)"
-            @open-record="navigateTo(`/patients/${selected!.patientId}`)"
-          />
-          <InboxLabelPicker
-            v-if="!isNewConversation"
-            icon
-            :labels="labels"
-            :applied-ids="myLabelsByKey[selected.key] ?? []"
-            @toggle-label="(id: string) => toggleLabelForKeys(id, [selected!.key])"
-            @create-label="(name: string, color: string) => createLabel(name, color, [selected!.key])"
-          />
-          <InboxSnoozeMenu v-if="!isNewConversation" flat :snoozed-until="selected.snoozedUntil" @snooze="(at: string) => snoozeKey(selected!.key, at)" @unsnooze="snoozeKey(selected!.key, null)" />
-          <button
-            v-if="!isNewConversation"
-            type="button"
-            data-cy="thread-archive"
-            :class="iconBtn"
-            :aria-label="selected.archived ? t('Unarchive (just for you)', 'Desarchivar (solo para ti)') : t('Archive (just for you)', 'Archivar (solo para ti)')"
-            :data-tip="selected.archived ? t('Unarchive (just for you)', 'Desarchivar (solo para ti)') : t('Archive (just for you)', 'Archivar (solo para ti)')"
-            @click="toggleArchiveSelected(selected!.key)"
           >
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.5h11v2.5h-11zM3.5 6v6.5h9V6M6.5 8.5h3" /></svg>
-          </button>
-          <div v-if="!isNewConversation" class="relative shrink-0" data-assign-menu>
-            <button
-              type="button"
-              data-cy="thread-more"
-              aria-haspopup="menu"
-              :aria-expanded="assignMenuFor === 'thread'"
-              :class="iconBtn"
-              :aria-label="t('More: assign, mark as unread', 'Más: asignar, marcar como no leída')"
-              :data-tip="assignMenuFor === 'thread' ? undefined : t('More: assign, mark as unread', 'Más: asignar, marcar como no leída')"
-              @click.stop="assignMenuFor = assignMenuFor === 'thread' ? null : 'thread'"
-            >
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="8" r="1.2" /><circle cx="8" cy="8" r="1.2" /><circle cx="12.5" cy="8" r="1.2" /></svg>
-            </button>
-            <div v-if="assignMenuFor === 'thread'" role="menu" class="absolute right-0 top-[calc(100%+4px)] z-20 w-72 rounded-card border border-line bg-surface p-1.5 shadow-popover" data-cy="thread-more-menu">
-              <div role="group" :aria-label="t('Assign to', 'Asignar a')" data-cy="thread-assign-menu">
-                <p :class="menuHeading">{{ t('Assign to', 'Asignar a') }}</p>
+            <template v-if="!isNewConversation" #default="{ close, go }">
+              <button type="button" role="menuitem" :class="menuRow" data-cy="thread-labels" @click="go('labels')">
+                <span class="flex-1">{{ t('Labels…', 'Etiquetas…') }}</span>
+                <span v-if="myLabelsByKey[selected.key]?.length" class="tabular-nums text-ink-muted">{{ myLabelsByKey[selected.key]!.length }}</span>
+              </button>
+              <button type="button" role="menuitem" :class="menuRow" data-cy="thread-assign" @click="go('assign')">
+                <span class="flex-1">{{ t('Assign to…', 'Asignar a…') }}</span>
+                <span class="text-ink-muted">{{ selected.assignedTo ? memberName(selected.assignedTo) : t('Unassigned', 'Sin asignar') }}</span>
+              </button>
+              <button type="button" role="menuitem" :class="menuRow" data-cy="thread-snooze" @click="go('snooze')">
+                <span class="flex-1">{{ t('Snooze…', 'Posponer…') }}</span>
+                <span v-if="selected.snoozedUntil && Date.parse(selected.snoozedUntil) > Date.now()" class="text-ink-muted">{{ t('Snoozed', 'Pospuesta') }}</span>
+              </button>
+              <button type="button" role="menuitem" :class="menuRow" data-cy="thread-archive" @click="close(); toggleArchiveSelected(selected!.key)">
+                {{ selected.archived ? t('Unarchive (just for you)', 'Desarchivar (solo para ti)') : t('Archive (just for you)', 'Archivar (solo para ti)') }}
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                data-cy="thread-mark-unread"
+                :class="menuRow"
+                @click="close(); setReadAt([selected!.key], new Date(0).toISOString()); selectedKey = null"
+              >
+                {{ t('Mark as unread (just for you)', 'Marcar como no leída (solo para ti)') }}
+              </button>
+            </template>
+            <template #view="{ view, close }">
+              <InboxLabelPicker
+                v-if="view === 'labels'"
+                inline
+                :labels="labels"
+                :applied-ids="myLabelsByKey[selected.key] ?? []"
+                @toggle-label="(id: string) => toggleLabelForKeys(id, [selected!.key])"
+                @create-label="(name: string, color: string) => createLabel(name, color, [selected!.key])"
+              />
+              <div v-else-if="view === 'assign'" role="group" :aria-label="t('Assign to', 'Asignar a')" data-cy="thread-assign-menu">
                 <button
                   v-for="m in team"
                   :key="m.id"
@@ -2679,12 +2778,12 @@ function avatarInitials(name: string) {
                   role="menuitemradio"
                   :aria-checked="selected.assignedTo === m.id"
                   :class="menuRow"
-                  @click="assign([selected!.key], m.id)"
+                  @click="close(); assign([selected!.key], m.id)"
                 >
                   <span class="flex-1">{{ m.id === myId ? t(`${m.full_name} (you)`, `${m.full_name} (tú)`) : m.full_name }}</span>
                   <svg v-if="selected.assignedTo === m.id" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" class="text-ink-900" aria-hidden="true"><path d="M3 8.5l3 3 7-7" stroke-linecap="round" stroke-linejoin="round" /></svg>
                 </button>
-                <button type="button" role="menuitemradio" :aria-checked="!selected.assignedTo" :class="menuRow" @click="assign([selected!.key], null)">
+                <button type="button" role="menuitemradio" :aria-checked="!selected.assignedTo" :class="menuRow" @click="close(); assign([selected!.key], null)">
                   <span class="flex-1 text-ink-500">{{ t('Unassigned', 'Sin asignar') }}</span>
                   <svg v-if="!selected.assignedTo" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" class="text-ink-900" aria-hidden="true"><path d="M3 8.5l3 3 7-7" stroke-linecap="round" stroke-linejoin="round" /></svg>
                 </button>
@@ -2692,18 +2791,14 @@ function avatarInitials(name: string) {
                   {{ t('The whole team sees who it is assigned to. If the patient writes again it stays with the same person.', 'Todo el equipo ve a quién está asignada. Si el paciente vuelve a escribir, sigue con la misma persona.') }}
                 </p>
               </div>
-              <button
-                type="button"
-                role="menuitem"
-                data-cy="thread-mark-unread"
-                :class="menuRow"
-                class="border-t border-line-divider"
-                @click="assignMenuFor = null; setReadAt([selected!.key], new Date(0).toISOString()); selectedKey = null"
-              >
-                {{ t('Mark as unread (just for you)', 'Marcar como no leída (solo para ti)') }}
-              </button>
-            </div>
-          </div>
+              <InboxSnoozeOptions
+                v-else-if="view === 'snooze'"
+                :snoozed-until="selected.snoozedUntil"
+                @snooze="(at: string) => { close(); snoozeKey(selected!.key, at) }"
+                @unsnooze="close(); snoozeKey(selected!.key, null)"
+              />
+            </template>
+          </InboxChatActions>
           <button
             v-if="selected.patientId || selected.phoneNumber"
             type="button"
@@ -2930,6 +3025,19 @@ function avatarInitials(name: string) {
         :phone-number="selected.phoneNumber"
         :class="panelOpen ? 'fixed inset-y-0 right-0 z-40 flex max-w-[90vw] shadow-drawer xl:static xl:z-auto xl:shadow-none' : panelHidden ? 'hidden' : 'hidden xl:flex'"
         @linked="(id: string) => { panelOpen = false; onLinked(id) }"
+      />
+      <InboxSignupSheet
+        v-if="signup && store.accountId"
+        :lead-id="signup.leadId"
+        :phone-number="signup.phoneNumber"
+        :name="signup.name"
+        :intent="signup.intent"
+        :account-id="store.accountId"
+        :clinic-id="store.currentClinicId"
+        :team-member-id="store.teamMember?.id ?? null"
+        :own-scope="permScope('patients_scope') === 'own'"
+        @done="onSignedUp"
+        @close="signup = null"
       />
     </div>
 

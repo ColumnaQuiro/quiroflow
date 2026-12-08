@@ -83,8 +83,8 @@ const tone = computed(() => TONES[Math.max(0, score.value - 1)])
         class="absolute right-[5px] top-1/2 -translate-y-1/2 rounded-ctlSm px-2.5 text-[12.5px] font-normal outline-none focus-visible:shadow-focus disabled:cursor-not-allowed"
         :class="[
           'h-9 lg:h-7',
-          readonly ? 'text-ink-faint' : 'text-brand-text hover:bg-surface-page',
-          visible && !readonly && 'bg-surface-page',
+          readonly ? 'text-ink-faint' : 'text-brand-text hover:bg-surface-sidebarHover',
+          visible && !readonly && 'bg-surface-sidebarHover',
         ]"
         @click="visible = !visible"
       >

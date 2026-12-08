@@ -320,7 +320,10 @@ const fieldId = useId()
   <div data-cy="soap-note">
     <div v-for="f in FIELDS" :key="f.key" class="flex flex-col gap-2 border-b border-line py-4" :data-cy="`soap-field-${f.key}`">
       <div class="flex items-baseline gap-3">
-        <label :for="`${fieldId}-${f.key}`" class="text-[12.5px] font-medium text-ink-700">{{ f.label }}</label>
+        <!-- The heading is bigger than the box's own text, and the hint under
+             it lighter: at 12.5px the label read smaller than the placeholder
+             it names, so the eye landed on the hint first. -->
+        <label :for="`${fieldId}-${f.key}`" class="text-[16px] font-medium text-ink-900">{{ f.label }}</label>
         <slot :name="`head-${f.key}`" />
         <button
           v-if="f.key === 'Objective'"
@@ -338,7 +341,7 @@ const fieldId = useId()
         rows="1"
         :placeholder="f.placeholder"
         :data-cy="CY[f.key]"
-        class="block w-full resize-none overflow-hidden border-0 bg-transparent p-0 text-[14.5px] leading-[1.6] text-ink-900 placeholder:text-ink-faint focus:outline-none focus:ring-0"
+        class="block w-full resize-none overflow-hidden border-0 bg-transparent p-0 text-[14.5px] leading-[1.6] text-ink-900 placeholder:font-normal placeholder:text-ink-faint3 focus:outline-none focus:ring-0"
         @input="onBoxInput"
       ></textarea>
 

@@ -1954,7 +1954,19 @@
   "{0} from credit + {1} by {2}": "{0} aus dem Guthaben + {1} per {2}",
   "Use {0} from credit on account": "{0} aus dem Guthaben verwenden",
   "The other {0} by": "Die restlichen {0} per",
-  "Snoozed until {0}. Hide it until…": "Zurückgestellt bis {0}. Ausblenden bis…"
+  "Snoozed until {0}. Hide it until…": "Zurückgestellt bis {0}. Ausblenden bis…",
+  "Choose {0}": "{0} wählen",
+  "{0} left → {1} after this visit": "{0} übrig → {1} nach diesem Termin",
+  "Book the rest of the plan · {0} visits{1}": "Rest des Plans buchen · {0} Termine{1}",
+  "Use the {0} of credit": "Die {0} Guthaben verwenden",
+  "the method charges {0}": "die Zahlungsart berechnet {0}",
+  "{0} picked": "{0} ausgewählt",
+  "Booked {0}": "Gebucht {0}",
+  "visit {0} of {1}": "Termin {0} von {1}",
+  "{0} visits booked.": "{0} Termine gebucht.",
+  "Moving {0}": "{0} wird verschoben",
+  "Placing {0}": "{0} wird eingeplant",
+  "{0} unused": "{0} ungenutzt"
  },
  "s": {
   "Your role shows no money.": "Ihre Rolle zeigt keine Geldbeträge.",
@@ -12840,6 +12852,22 @@
   "Sign up": "Aufnehmen",
   "Sign up and book a visit": "Aufnehmen und Termin buchen",
   "Labels…": "Labels…",
-  "Link to a record that already exists": "Mit einer bestehenden Akte verknüpfen"
+  "Link to a record that already exists": "Mit einer bestehenden Akte verknüpfen",
+  "Nothing free this day.": "An diesem Tag ist nichts frei.",
+  "They do not work this day.": "Arbeitet an diesem Tag nicht.",
+  "Go to the calendar": "Zum Kalender",
+  "End the exercises it brought?": "Auch die mitgebrachten Übungen beenden?",
+  "They stay on the patient’s app unless they are ended.": "Sie bleiben in der App des Patienten, wenn sie nicht beendet werden.",
+  "End them": "Beenden",
+  "The clinic has no patient types yet. They are created on the web, in Settings.": "Die Praxis hat noch keine Patiententypen. Sie werden im Web unter Einstellungen angelegt.",
+  "Other method": "Andere Zahlungsart",
+  "Other method…": "Andere Zahlungsart…",
+  "covers the visit": "deckt den Termin",
+  "This visit has no price. Add what is charged at it, or sell a bono.": "Dieser Termin hat keinen Preis. Füge hinzu, was dabei berechnet wird, oder verkaufe ein Paket.",
+  "Sell another bono": "Weiteres Paket verkaufen",
+  "See the diary": "Terminplan ansehen",
+  "Change the patient type": "Patiententyp ändern",
+  "tap a time": "tippe auf eine Uhrzeit",
+  "Spent first at the next charge": "Wird bei der nächsten Abrechnung zuerst verrechnet"
  }
 }

@@ -493,7 +493,10 @@ const quietRow = 'flex min-h-12 w-full items-center gap-3 border-b border-line-r
 <template>
   <div class="flex h-full min-h-0 flex-col bg-surface">
     <header class="flex shrink-0 items-center gap-1 border-b border-line pb-1 pl-5 pr-2 pt-1" data-cy="myday-header">
-      <h1 class="min-w-0 flex-1 truncate py-2.5 text-[22px] font-semibold tracking-[-0.02em] text-ink-900">{{ t('My Day', 'Mi día') }}</h1>
+      <!-- No big title on a tab's own screen (8 Dec 2026): the bar already
+           says where you are. Kept for screen readers. -->
+      <h1 class="sr-only">{{ t('My Day', 'Mi día') }}</h1>
+      <span class="min-h-[52px] flex-1" />
       <button
         type="button"
         :class="[iconBtn, privacy ? 'bg-surface-subtle text-ink-900' : '']"

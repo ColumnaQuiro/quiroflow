@@ -1926,7 +1926,9 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
            whole screen on a phone. -->
       <div v-if="!selectionMode" class="qf-plane qf-lip qf-lip-surface qf-fade shrink-0 px-4 pt-2" data-cy="inbox-chips">
         <div class="flex min-h-[52px] items-center gap-2">
-          <h1 class="min-w-0 flex-1 truncate text-[22px] font-semibold leading-tight tracking-[-0.02em] text-ink-900">{{ t('Inbox', 'Bandeja') }}</h1>
+          <!-- No big title on a tab's own screen (8 Dec 2026). -->
+          <h1 class="sr-only">{{ t('Inbox', 'Bandeja') }}</h1>
+          <span class="flex-1" />
           <button
             type="button"
             class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full"
@@ -2198,8 +2200,11 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
         <button v-else-if="canSignUpSelected" type="button" :class="headIcon" :aria-label="t('Sign up as a patient', 'Dar de alta como paciente')" data-cy="inbox-signup-open" @click="signupIntent = 'create'">
           <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><circle cx="6.5" cy="5.5" r="2.5" /><path d="M2 13.5c0-2.4 2-3.8 4.5-3.8 1 0 1.9.2 2.6.6M12 9v5M9.5 11.5h5" /></svg>
         </button>
+        <!-- flat: no border at rest, a grey fill only while pressed, like
+             every other icon in this bar (8 Dec 2026). -->
         <InboxChatActions
           dots
+          flat
           size="md"
           cy="inbox-more"
           :account-id="accountId"

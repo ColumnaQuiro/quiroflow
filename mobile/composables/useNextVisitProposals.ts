@@ -1,6 +1,9 @@
 import type { BusinessHours } from '../../utils/businessHours'
 import type { BookingBusyRange } from '../../utils/bookingSlots'
-import { carePlanCadenceLabel, carePlanGapDays } from '../../utils/carePlanCadence'
+import { carePlanCadenceLabel, carePlanGapDays, planVisitsPerPeriod } from '../../utils/carePlanCadence'
+import { seriesStartsInZone } from '../../utils/repeatSeries'
+import { shortPatientName } from '../../utils/appointmentBlock'
+import { bookingWindowsFor, staffDayTimes } from '../../utils/bookingSlots'
 
 // The checkout sheet's "Próxima cita" (design E3) and "Sus próximas citas".
 //
@@ -46,6 +49,8 @@ const FALLBACK_HOURS: BusinessHours = { mon: FALLBACK_DAY, tue: FALLBACK_DAY, we
 const ONE_OFF_STAGES = ['first_visit', 'first_visit_offer', 'report']
 const DAYS_AHEAD = 21
 const MAX_PROPOSALS = 6
+// The rest of a plan is capped as the web's create panel caps a care-plan series.
+const MAX_SERIES = 26
 
 // `gapDays`: the days to the next visit when something other than the
 // current plan decides them -- a plan chosen in the checkout's "Qué sigue"
@@ -146,17 +151,7 @@ export function useNextVisitProposals(opts: { visit: () => ProposalVisit | null 
     if (due < today) due = today
     const from = startOfLocalDate(due, tz.value).toISOString()
     const to = startOfLocalDate(addDaysToDate(due, DAYS_AHEAD), tz.value).toISOString()
-    // What the practitioner already has, and the closures for them or the whole clinic.
-    const [visits, blocks] = await Promise.all([
-      v.practitioner_id
-        ? supabase.from('appointments').select('starts_at, ends_at').eq('practitioner_id', v.practitioner_id).neq('status', 'cancelled').is('deleted_at', null).lt('starts_at', to).gt('ends_at', from)
-        : Promise.resolve({ data: [] as BookingBusyRange[], error: null }),
-      supabase.from('availability_blocks').select('starts_at, ends_at, practitioner_id, room_id').eq('clinic_id', context.value!.clinicId!).lt('starts_at', to).gt('ends_at', from),
-    ])
-    const busy: BookingBusyRange[] = [
-      ...((visits.data as BookingBusyRange[] | null) ?? []),
-      ...((blocks.data as (BookingBusyRange & { practitioner_id: string | null; room_id: string | null })[] | null) ?? []).filter((b) => b.practitioner_id === v.practitioner_id || (b.practitioner_id === null && b.room_id === null)),
-    ]
+    const busy = await busyBetween(v, from, to)
     const own = wallClock(new Date(v.starts_at), tz.value)
     const ownMin = own.hour * 60 + own.minute
     const minuteOf = (d: Date) => {
@@ -180,8 +175,91 @@ export function useNextVisitProposals(opts: { visit: () => ProposalVisit | null 
     proposals.value = out
   }
 
+  // What the practitioner already has, and the closures for them or the whole clinic.
+  async function busyBetween(v: ProposalVisit, from: string, to: string): Promise<BookingBusyRange[]> {
+    const [visits, blocks] = await Promise.all([
+      v.practitioner_id
+        ? supabase.from('appointments').select('starts_at, ends_at').eq('practitioner_id', v.practitioner_id).neq('status', 'cancelled').is('deleted_at', null).lt('starts_at', to).gt('ends_at', from)
+        : Promise.resolve({ data: [] as BookingBusyRange[], error: null }),
+      supabase.from('availability_blocks').select('starts_at, ends_at, practitioner_id, room_id').eq('clinic_id', context.value!.clinicId!).lt('starts_at', to).gt('ends_at', from),
+    ])
+    return [
+      ...((visits.data as BookingBusyRange[] | null) ?? []),
+      ...((blocks.data as (BookingBusyRange & { practitioner_id: string | null; room_id: string | null })[] | null) ?? []).filter((b) => b.practitioner_id === v.practitioner_id || (b.practitioner_id === null && b.room_id === null)),
+    ]
+  }
+
+  /**
+   * "Reservar el resto del plan" (8 Dec 2026): the plan's visits still
+   * unbooked, from `first` on the plan's cadence at the same time of day --
+   * the dates the web's create panel books for "repeat as the care plan"
+   * (utils/repeatSeries). A date that is taken or outside their hours moves
+   * to the free time nearest it that day; a day with none is left out.
+   */
+  async function planSeries(first: Date): Promise<Date[]> {
+    const v = opts.visit()
+    const p = plan.value
+    if (!v || !p || !remaining.value || !hours) return []
+    const count = Math.min(remaining.value, MAX_SERIES)
+    const starts = seriesStartsInZone(first, { unit: p.frequency_unit === 'month' ? 'month' : 'week', every: p.frequency_value, perPeriod: planVisitsPerPeriod(p), count }, tz.value)
+    const last = starts[starts.length - 1] ?? first
+    const from = startOfLocalDate(clinicDateOf(first, tz.value), tz.value).toISOString()
+    const to = startOfLocalDate(addDaysToDate(clinicDateOf(last, tz.value), 1), tz.value).toISOString()
+    const busy = await busyBetween(v, from, to)
+    const out: Date[] = []
+    for (const s of starts) {
+      const taken = out.map((d) => ({ starts_at: d.toISOString(), ends_at: new Date(d.getTime() + durationMin.value * 60000).toISOString() }))
+      const free = staffDayTimes({ date: clinicDateOf(s, tz.value), timeZone: tz.value, clinicHours: hours.clinic, practitionerHours: hours.practitioner, durationMinutes: durationMin.value, busy: [...busy, ...taken], extra: [s] }).filter((x) => x.state === 'free')
+      const nearest = [...free].sort((a, b) => Math.abs(a.at.getTime() - s.getTime()) - Math.abs(b.at.getTime() - s.getTime()))[0]
+      if (nearest) out.push(nearest.at)
+    }
+    return out
+  }
+
+  /**
+   * One day of the practitioner's diary for the sheet's own agenda (canvas
+   * C3): every time of the day, free or not, and who is booked when -- so a
+   * maintenance visit can go right after that morning's adjustments.
+   */
+  async function dayAgenda(date: string): Promise<{ times: { at: Date; state: 'free' | 'busy' | 'closed' }[]; visits: { start: number; end: number; label: string }[] } | null> {
+    const v = opts.visit()
+    if (!v || !hours) return null
+    const from = startOfLocalDate(date, tz.value).toISOString()
+    const to = startOfLocalDate(addDaysToDate(date, 1), tz.value).toISOString()
+    const [busy, booked] = await Promise.all([
+      busyBetween(v, from, to),
+      v.practitioner_id
+        ? supabase
+            .from('appointments')
+            .select('starts_at, ends_at, patients(first_name, last_name), appointment_types(name)')
+            .eq('practitioner_id', v.practitioner_id)
+            .neq('status', 'cancelled')
+            .is('deleted_at', null)
+            .lt('starts_at', to)
+            .gt('ends_at', from)
+            .order('starts_at')
+        : Promise.resolve({ data: [] }),
+    ])
+    type Row = { starts_at: string; ends_at: string; patients: { first_name: string; last_name: string | null } | null; appointment_types: { name: string | null } | null }
+    const visits = ((booked.data as Row[] | null) ?? []).map((r) => ({
+      start: Date.parse(r.starts_at),
+      end: Date.parse(r.ends_at),
+      label: [r.appointment_types?.name, r.patients ? shortPatientName(r.patients.first_name, r.patients.last_name) : null].filter(Boolean).join(' · '),
+    }))
+    // Visits do not grey a time out (BookVisitSheet: most clinics see several
+    // patients an hour); they are drawn beside it instead. Blocks do.
+    const blocksOnly = busy.filter((b) => !visits.some((x) => x.start === Date.parse(b.starts_at) && x.end === Date.parse(b.ends_at)))
+    const times = staffDayTimes({ date, timeZone: tz.value, clinicHours: hours.clinic, practitionerHours: hours.practitioner, durationMinutes: durationMin.value, busy: blocksOnly })
+    return { times, visits }
+  }
+  /** Whether the practitioner works on `date` at all. */
+  function worksOn(date: string): boolean {
+    if (!hours) return true
+    return bookingWindowsFor(date, hours.clinic, hours.practitioner).length > 0
+  }
+
   /** Books the next visit at `start`. Returns its id, or why it failed. */
-  async function book(start: Date): Promise<{ id: string | null; error: string | null }> {
+  async function book(start: Date, o: { confirm?: boolean } = {}): Promise<{ id: string | null; error: string | null }> {
     const v = opts.visit()
     const ctx = context.value
     if (!v || !ctx?.clinicId) return { id: null, error: t('Could not book the visit.', 'No se ha podido reservar la cita.') }
@@ -205,9 +283,33 @@ export function useNextVisitProposals(opts: { visit: () => ProposalVisit | null 
     if (error || !data) return { id: null, error: error?.message ?? t('Could not book the visit.', 'No se ha podido reservar la cita.') }
     const appointmentId = (data as { id: string }).id
     authedFetch('/api/automations/fire', { method: 'POST', body: { triggerEvent: 'appointment.booked', patientId: v.patient_id, appointmentId } }).catch(() => {})
-    if (!patientQuiet.value) authedFetch('/api/appointments/send-confirmation', { method: 'POST', body: { appointmentId } }).catch(() => {})
+    if (o.confirm !== false && !patientQuiet.value) authedFetch('/api/appointments/send-confirmation', { method: 'POST', body: { appointmentId } }).catch(() => {})
     return { id: appointmentId, error: null }
   }
 
-  return { loading, plan, planLabel, remaining, futures, proposals, carryType, durationMin, load, repropose, book }
+  /**
+   * Several at once (more than one time picked, or the rest of the plan):
+   * each booked as `book` books one, and ONE confirmation for them all --
+   * the first visit and the list of dates, as the web sends a series
+   * (send-series-confirmation) -- not a WhatsApp per visit.
+   */
+  async function bookMany(starts: Date[]): Promise<{ booked: Date[]; error: string | null }> {
+    const booked: Date[] = []
+    const ids: string[] = []
+    let error: string | null = null
+    for (const s of [...starts].sort((a, b) => a.getTime() - b.getTime())) {
+      const res = await book(s, { confirm: false })
+      if (res.error || !res.id) {
+        error = res.error
+        break
+      }
+      booked.push(s)
+      ids.push(res.id)
+    }
+    if (!patientQuiet.value && ids.length === 1) authedFetch('/api/appointments/send-confirmation', { method: 'POST', body: { appointmentId: ids[0] } }).catch(() => {})
+    if (!patientQuiet.value && ids.length > 1) authedFetch('/api/appointments/send-series-confirmation', { method: 'POST', body: { appointmentIds: ids } }).catch(() => {})
+    return { booked, error }
+  }
+
+  return { loading, plan, planLabel, remaining, futures, proposals, carryType, durationMin, load, repropose, book, bookMany, planSeries, busyBetween, dayAgenda, worksOn }
 }

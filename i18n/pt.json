@@ -1954,7 +1954,19 @@
   "{0} from credit + {1} by {2}": "{0} do crédito + {1} em {2}",
   "Use {0} from credit on account": "Usar {0} do crédito em conta",
   "The other {0} by": "Os outros {0} em",
-  "Snoozed until {0}. Hide it until…": "Adiada até {0}. Ocultar até…"
+  "Snoozed until {0}. Hide it until…": "Adiada até {0}. Ocultar até…",
+  "Choose {0}": "Escolher {0}",
+  "{0} left → {1} after this visit": "restam {0} → {1} depois desta consulta",
+  "Book the rest of the plan · {0} visits{1}": "Marcar o resto do plano · {0} consultas{1}",
+  "Use the {0} of credit": "Usar os {0} de saldo",
+  "the method charges {0}": "o método cobra {0}",
+  "{0} picked": "{0} escolhidas",
+  "Booked {0}": "Marcada {0}",
+  "visit {0} of {1}": "consulta {0} de {1}",
+  "{0} visits booked.": "{0} consultas marcadas.",
+  "Moving {0}": "A mover {0}",
+  "Placing {0}": "A colocar {0}",
+  "{0} unused": "{0} por usar"
  },
  "s": {
   "Your role shows no money.": "A sua função não mostra valores monetários.",
@@ -12840,6 +12852,22 @@
   "Sign up": "Registar",
   "Sign up and book a visit": "Registar e marcar consulta",
   "Labels…": "Etiquetas…",
-  "Link to a record that already exists": "Associar a uma ficha que já existe"
+  "Link to a record that already exists": "Associar a uma ficha que já existe",
+  "Nothing free this day.": "Não há horas livres neste dia.",
+  "They do not work this day.": "Não trabalha neste dia.",
+  "Go to the calendar": "Ir para a agenda",
+  "End the exercises it brought?": "Terminar também os exercícios que trouxe?",
+  "They stay on the patient’s app unless they are ended.": "Ficam na app do paciente se não forem terminados.",
+  "End them": "Terminá-los",
+  "The clinic has no patient types yet. They are created on the web, in Settings.": "A clínica ainda não tem tipos de paciente. Criam-se na web, nas Definições.",
+  "Other method": "Outro método",
+  "Other method…": "Outro método…",
+  "covers the visit": "cobre a consulta",
+  "This visit has no price. Add what is charged at it, or sell a bono.": "Esta consulta não tem preço. Adicione o que se cobra nela, ou venda um pack.",
+  "Sell another bono": "Vender outro pack",
+  "See the diary": "Ver agenda",
+  "Change the patient type": "Mudar o tipo de paciente",
+  "tap a time": "toque numa hora",
+  "Spent first at the next charge": "Desconta-se na próxima cobrança"
  }
 }

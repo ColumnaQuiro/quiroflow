@@ -97,12 +97,16 @@ const name = computed(() => `${a.value.patients?.first_name ?? ''} ${a.value.pat
 const timeLabel = (iso: string | Date) => clinicTimeLabel(new Date(iso), tz.value)
 const dayLabel = (d: Date | string) => new Date(d).toLocaleDateString(locale.value, { weekday: 'short', day: 'numeric', timeZone: tz.value }).replace('.', '')
 const isToday = computed(() => clinicDateOf(new Date(a.value.starts_at), tz.value) === clinicDateOf(new Date(), tz.value))
-// "Ajuste hoy · 10:00 · <profesional>"
-const subtitle = computed(() => {
-  const type = a.value.appointment_types?.name ?? t('Appointment', 'Cita')
-  const when = isToday.value ? `${type} ${t('today', 'hoy')}` : `${type} ${dayLabel(a.value.starts_at)}`
-  return [when, timeLabel(a.value.starts_at), props.practitionerName].filter(Boolean).join(' · ')
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+// "Martes 9 dic · 10:30 – 10:45": the whole range, never cut (8 Dec 2026).
+const whenLine = computed(() => {
+  const day = new Date(a.value.starts_at).toLocaleDateString(locale.value, { weekday: 'long', day: 'numeric', month: 'short', timeZone: tz.value }).replace('.', '').replace(',', '')
+  return `${capital(day)} · ${timeLabel(a.value.starts_at)} – ${timeLabel(a.value.ends_at)}`
 })
+// "Ajuste · <profesional>"
+const whatLine = computed(() => [a.value.appointment_types?.name ?? t('Appointment', 'Cita'), props.practitionerName].filter(Boolean).join(' · '))
+// "Mar 16 dic": a proposed time's day, whole.
+const slotDay = (d: Date) => capital(d.toLocaleDateString(locale.value, { weekday: 'short', day: 'numeric', month: 'short', timeZone: tz.value }).replace(/\./g, '').replace(',', ''))
 const stage = computed(() => appointmentStage(a.value))
 
 // What they owe overall, when the caller did not say (Mi día has no money on
@@ -172,6 +176,7 @@ const co = useVisitCheckout({
   appointmentId: a.value.id,
   appointment: () => a.value,
   onCompleted: () => emit('changed'),
+  bonoAhead: true,
 })
 const {
   activePackages,
@@ -220,27 +225,61 @@ const {
   sellPriceCents,
   canProcess,
   summary,
+  checkoutPackage,
+  bonoWhenTheyCome,
 } = co
 onMounted(() => {
   if (can('billing_access') && !readOnly.value) void co.openBilling()
 })
-const bonoNote = computed(() => {
-  const live = activePackages.value[0]
-  if (chargingReady.value && live) return `${t('Bono', 'Bono')} ${live.sessions_total - live.sessions_used}/${live.sessions_total}`
-  if (props.bono && props.bono.choices <= 1) return `${t('Bono', 'Bono')} ${props.bono.remaining}/${props.bono.total}`
+// Two cards under the header (canvas C1): the balance -- real money only,
+// what they owe in red or credit on account in green, and nothing when it is
+// zero -- and the bono, with what is left of it. A bono's unused sessions are
+// not money on account, so they are never added to the balance.
+const balanceCard = computed(() => {
+  if (!can('billing_history_view')) return null
+  if (owes.value > 0) return { owing: true, cents: owes.value }
+  if (chargingReady.value && spendableCreditCents.value > 0) return { owing: false, cents: spendableCreditCents.value }
   return null
 })
-// What is worth knowing before charging, as one grey line: what they owe, the
-// bono, forms still to do. The red flag has a block of its own.
-const factsLine = computed(() =>
-  [
-    owes.value > 0 && can('billing_history_view') ? t(`Owes ${formatEur(owes.value)}`, `Debe ${formatEur(owes.value)}`) : '',
-    can('billing_history_view') ? bonoNote.value : '',
-    props.pendingForms > 0 ? t('Forms not filled in', 'Formularios sin hacer') : '',
-  ]
-    .filter(Boolean)
-    .join(' · '),
-)
+const bonoCard = computed(() => {
+  if (!can('billing_history_view')) return null
+  const live = checkoutPackage.value ?? activePackages.value[0]
+  if (chargingReady.value && live) return { name: live.package_name, left: live.sessions_total - live.sessions_used, total: live.sessions_total }
+  if (props.bono && props.bono.choices <= 1) return { name: props.bono.packageName, left: props.bono.remaining, total: props.bono.total }
+  return null
+})
+const formsLine = computed(() => (props.pendingForms > 0 ? t('Forms not filled in', 'Formularios sin hacer') : ''))
+// "quedan 4 → 3 después de hoy": a bono's sessions once this visit draws one.
+function bonoLeftLabel(p: { sessions_total: number; sessions_used: number }) {
+  const n = p.sessions_total - p.sessions_used
+  return isToday.value ? t(`${n} left → ${n - 1} after today`, `quedan ${n} → ${n - 1} después de hoy`) : t(`${n} left → ${n - 1} after this visit`, `quedan ${n} → ${n - 1} después de esta cita`)
+}
+
+// The methods: the two the clinic has charged with most in the last 90 days
+// as options, the rest under «Otro ▾» (canvas C1). Three or fewer are all shown.
+const methodUseByAccount = useState<Record<string, Record<string, number>>>('payment-method-use', () => ({}))
+onMounted(async () => {
+  const accountId = context.value?.accountId
+  if (!accountId || !can('payments_allocate') || methodUseByAccount.value[accountId]) return
+  const since = new Date(Date.now() - 90 * 86400000).toISOString()
+  const { data } = await supabase.from('payments').select('method').eq('account_id', accountId).gte('paid_at', since).order('paid_at', { ascending: false }).limit(1000)
+  const use: Record<string, number> = {}
+  for (const r of (data as { method: string | null }[] | null) ?? []) if (r.method) use[r.method] = (use[r.method] ?? 0) + 1
+  methodUseByAccount.value = { ...methodUseByAccount.value, [accountId]: use }
+})
+const shownMethods = computed(() => {
+  const list = paymentMethods.value
+  if (list.length <= 3) return list
+  const use = methodUseByAccount.value[context.value?.accountId ?? ''] ?? {}
+  // A stable sort: on a tie, the clinic's own order.
+  return [...list].sort((x, y) => (use[y.key] ?? 0) - (use[x.key] ?? 0)).slice(0, 2)
+})
+const otherMethods = computed(() => paymentMethods.value.filter((m) => !shownMethods.value.some((s) => s.key === m.key)))
+const otherPicked = computed(() => checkoutChoice.value === 'money' && otherMethods.value.some((m) => m.key === checkoutMethod.value))
+function onOtherMethod(e: Event) {
+  const v = (e.target as HTMLSelectElement).value
+  if (v) pickMethod(v)
+}
 const choosingSell = computed(() => checkoutChoice.value === 'sell')
 // The add-a-service picker is a plain select that adds and goes back to its prompt.
 function onAddPick(e: Event) {
@@ -330,7 +369,7 @@ function choosePlan(c: PlanNextChoice) {
     return
   }
   renewal.chooseNext(c)
-  if (c === 'discharge') picked.value = null
+  if (c === 'discharge') picked.value = []
 }
 const planName = computed(() => renewal.name.value.trim() || renewal.maintenanceName.value)
 
@@ -338,12 +377,18 @@ const planName = computed(() => renewal.name.value.trim() || renewal.maintenance
 // The times follow the plan chosen above (its cadence), else the current plan's.
 const next = useNextVisitProposals({ visit: () => a.value, gapDays: () => (planFollows.value ? carePlanGapDays(renewal.shape.value) : null) })
 const { planLabel, futures, proposals, loading: proposalsLoading } = next
-const picked = ref<number | null>(null)
-const booked = ref<Date | null>(null)
+// Several can be picked at once (8 Dec 2026): each is booked, with one
+// confirmation for them all (useNextVisitProposals bookMany).
+const picked = ref<number[]>([])
+const booked = ref<Date[]>([])
+// Times chosen in the sheet's agenda, shown beside the proposals.
+const agendaTimes = ref<number[]>([])
+const slots = computed(() => [...new Set([...proposals.value.map((d) => d.getTime()), ...agendaTimes.value])].sort((x, y) => x - y).map((ms) => new Date(ms)))
 // Ticked to start with when nothing is booked after today; already booked,
 // nothing is, so the button only charges.
 function pickFirst() {
-  picked.value = !futures.value.length && canBook.value && !discharging.value && proposals.value[0] ? proposals.value[0].getTime() : null
+  const first = proposals.value[0]
+  picked.value = !futures.value.length && canBook.value && !discharging.value && first ? [first.getTime()] : []
 }
 onMounted(async () => {
   await next.load()
@@ -355,7 +400,8 @@ watch(
   async (gap, before) => {
     if (gap === before) return
     await next.repropose()
-    if (picked.value === null || !proposals.value.some((p) => p.getTime() === picked.value)) pickFirst()
+    picked.value = picked.value.filter((ms) => slots.value.some((d) => d.getTime() === ms))
+    if (!picked.value.length) pickFirst()
   },
 )
 // "en 4 semanas" beside the title: the plan chosen above, else the current one.
@@ -365,26 +411,57 @@ const nextHint = computed(() => {
   return t('no plan: a week on', 'sin plan: una semana después')
 })
 function pick(ms: number) {
-  if (booked.value || discharging.value) return
-  picked.value = picked.value === ms ? null : ms
+  if (booked.value.length || discharging.value) return
+  picked.value = picked.value.includes(ms) ? picked.value.filter((x) => x !== ms) : [...picked.value, ms]
 }
-const pickedDate = computed(() => (picked.value === null ? null : new Date(picked.value)))
-const pickedLabel = computed(() => (pickedDate.value ? `${dayLabel(pickedDate.value).toLowerCase()} · ${timeLabel(pickedDate.value)}` : ''))
+const pickedDates = computed(() => [...picked.value].sort((x, y) => x - y).map((ms) => new Date(ms)))
+const whenShort = (d: Date) => `${dayLabel(d).toLowerCase()} · ${timeLabel(d)}`
 
-// Any other time, or moving one of theirs: the app's book sheet.
-const bookOther = ref(false)
-const moveFor = ref<(typeof futures.value)[number] | null>(null)
-async function afterOtherBooked(b: { startsAt: string }) {
-  bookOther.value = false
-  booked.value = new Date(b.startsAt)
-  picked.value = null
-  emit('changed')
-  await next.load()
+// «Reservar el resto del plan · 8 visitas, martes 10:30»: the plan's visits
+// still unbooked, from the first time picked on, at the plan's cadence.
+const restOfPlan = ref(false)
+const restOffered = computed(() => !planFollows.value && !discharging.value && !!next.plan.value && (next.remaining.value ?? 0) > 1 && !booked.value.length)
+const restAnchor = computed(() => pickedDates.value[0] ?? proposals.value[0] ?? null)
+const series = ref<Date[]>([])
+watch([restOfPlan, () => restAnchor.value?.getTime() ?? null], async ([on, anchor]) => {
+  series.value = on && anchor !== null ? await next.planSeries(new Date(anchor)) : []
+})
+const restCount = computed(() => (restOfPlan.value && series.value.length ? series.value.length : Math.min(next.remaining.value ?? 0, 26)))
+const restLabel = computed(() => {
+  const d = restAnchor.value
+  const at = d ? `${d.toLocaleDateString(locale.value, { weekday: 'long', timeZone: tz.value })} ${timeLabel(d)}` : ''
+  return t(`Book the rest of the plan · ${restCount.value} visits${at ? `, ${at}` : ''}`, `Reservar el resto del plan · ${restCount.value} visitas${at ? `, ${at}` : ''}`)
+})
+// What Procesar books: the times picked, and the rest of the plan when ticked.
+const toBook = computed(() => {
+  if (!canBook.value || discharging.value || booked.value.length) return []
+  const all = new Map<number, Date>()
+  for (const d of pickedDates.value) all.set(d.getTime(), d)
+  if (restOfPlan.value && restOffered.value) for (const d of series.value) all.set(d.getTime(), d)
+  return [...all.values()].sort((x, y) => x.getTime() - y.getTime())
+})
+const toBookLabel = computed(() => (toBook.value.length === 1 ? whenShort(toBook.value[0]!) : t(`${toBook.value.length} visits`, `${toBook.value.length} citas`)))
+
+// «Ver agenda»: the practitioner's day in a sheet of its own (canvas C3), and
+// «Calendario» / Mover: the Calendar tab, placing the visit (canvas C4).
+const agendaOpen = ref(false)
+const { place } = usePlaceInCalendar()
+const dueDate = computed(() => clinicDateOf(proposals.value[0] ?? new Date(), tz.value))
+const agendaWhat = computed(() => [props.practitionerName, a.value.appointment_types?.name, `${next.durationMin.value} min`].filter(Boolean).join(' · '))
+function onAgendaPick(at: Date) {
+  agendaOpen.value = false
+  const ms = at.getTime()
+  if (!slots.value.some((d) => d.getTime() === ms)) agendaTimes.value = [...agendaTimes.value, ms]
+  if (!picked.value.includes(ms)) picked.value = [...picked.value, ms]
 }
-async function afterMoved() {
-  moveFor.value = null
-  emit('changed')
-  await next.load()
+function toCalendar(day?: string) {
+  agendaOpen.value = false
+  emit('close')
+  void place({ patientId: a.value.patient_id, typeId: a.value.appointment_type_id, practitionerId: a.value.practitioner_id, day: day ?? dueDate.value, plan: restOfPlan.value && restOffered.value })
+}
+function moveVisit(v: { id: string; starts_at: string; practitioner_id: string | null; appointment_type_id: string | null }) {
+  emit('close')
+  void place({ patientId: a.value.patient_id, typeId: v.appointment_type_id, practitionerId: v.practitioner_id, day: clinicDateOf(new Date(v.starts_at), tz.value), move: v.id })
 }
 
 // -- The header's tools ----------------------------------------------------------
@@ -409,7 +486,6 @@ async function onPlanSaved() {
 const sellBox = ref<HTMLElement | null>(null)
 const canOfferSell = computed(() => canSellBono.value && checkoutOffered.value && !ahead.value && !charged.value && !(freeVisit.value && !bonoTemplates.value.length))
 function sellBono() {
-  moreOpen.value = false
   pickCheckout('sell')
   void nextTick(() => sellBox.value?.scrollIntoView({ behavior: 'smooth', block: 'center' }))
 }
@@ -491,12 +567,6 @@ async function markNoShow() {
     working.value = false
   }
 }
-const moveSelf = ref(false)
-function onMovedSelf(e: { startsAt: string }) {
-  moveSelf.value = false
-  emit('changed')
-  emit('done', `${t('Moved to', 'Movida al')} ${dayLabel(e.startsAt)} · ${timeLabel(e.startsAt)}`, [])
-}
 const cancelOpen = ref(false)
 function onCancelled(message: string) {
   cancelOpen.value = false
@@ -545,12 +615,13 @@ function undoVisitError(hint: string | null | undefined, message: string) {
 // -- The one button -------------------------------------------------------------
 const working = ref(false)
 const error = ref('')
-const willCharge = computed(() => checkoutOffered.value && !charged.value && canProcess.value)
+// A bono picked for a visit still to come takes nothing now: its session is drawn when they come.
+const willCharge = computed(() => checkoutOffered.value && !charged.value && canProcess.value && !bonoWhenTheyCome.value)
 const willPayDebt = computed(() => payDebt.value && otherDebtCents.value > 0)
 // Paid ahead and now happened: nothing to charge, but the visit is still open.
 const willFinish = computed(() => finishable.value && !charged.value)
 const willPlan = computed(() => planChoiceShown.value && !!planChoice.value && !planApplied.value)
-const willBook = computed(() => !!pickedDate.value && !booked.value && canBook.value && !discharging.value)
+const willBook = computed(() => toBook.value.length > 0)
 const busy = computed(() => working.value || saving.value || processing.value || marking.value || finishing.value || renewal.busy.value)
 const nothingToDo = computed(() => !willCharge.value && !willFinish.value && !willPayDebt.value && !willPlan.value && !willBook.value)
 
@@ -584,8 +655,8 @@ const primaryDescription = computed(() => {
     }
   }
   if (willBook.value) {
-    en.push(`book ${pickedLabel.value}`)
-    es.push(`reservar ${pickedLabel.value}`)
+    en.push(`book ${toBookLabel.value}`)
+    es.push(`reservar ${toBookLabel.value}`)
   }
   if (!en.length) return t('Nothing left to do: closes the window', 'Nada más que hacer: cierra la ventana')
   const s = t(joined(en, 'and'), joined(es, 'y'))
@@ -593,7 +664,8 @@ const primaryDescription = computed(() => {
 })
 const primaryLabel = computed(() => (working.value || processing.value ? t('One moment…', 'Un momento…') : nothingToDo.value ? t('Done', 'Listo') : t('Process', 'Procesar')))
 // While a bono is still to be chosen (two or more), charging cannot go ahead.
-const blockedReason = computed(() => (checkoutOffered.value && !charged.value && checkoutChoice.value === '' ? t('Choose which bono pays for this visit.', 'Elige con qué bono se paga esta visita.') : ''))
+// A visit still to come is not charged here, so it does not wait for one.
+const blockedReason = computed(() => (checkoutOffered.value && !charged.value && !ahead.value && checkoutChoice.value === '' ? t('Choose which bono pays for this visit.', 'Elige con qué bono se paga esta visita.') : ''))
 /** The sentence for the caller: "Cobrada con bono y reservada lun 4 · 10:00." */
 function sentence(parts: string[]) {
   if (!parts.length) return ''
@@ -657,12 +729,16 @@ async function run() {
       done.push(leaving ? t('discharged', 'alta dada') : t(`${planName.value} started`, `${planName.value} empezado`))
       emit('changed')
     }
-    if (willBook.value && pickedDate.value) {
-      const res = await next.book(pickedDate.value)
+    if (willBook.value) {
+      const res = await next.bookMany(toBook.value)
+      if (res.booked.length) {
+        booked.value = res.booked
+        picked.value = []
+        restOfPlan.value = false
+        done.push(res.booked.length === 1 ? t(`booked ${whenShort(res.booked[0]!)}`, `reservada ${whenShort(res.booked[0]!)}`) : t(`${res.booked.length} visits booked`, `${res.booked.length} citas reservadas`))
+        emit('changed')
+      }
       if (res.error) return stop(res.error)
-      booked.value = pickedDate.value
-      done.push(t(`booked ${pickedLabel.value}`, `reservada ${pickedLabel.value}`))
-      emit('changed')
     }
     emit('done', sentence(done), done)
   } finally {
@@ -682,11 +758,7 @@ async function run() {
     >
       <div class="mx-auto mb-1 mt-2 h-1 w-[38px] shrink-0 rounded-full bg-line-control md:hidden" />
       <!-- Who, the visit, and its tools -->
-      <div class="flex shrink-0 items-start gap-1 pl-5 pr-2 pt-1">
-        <div class="min-w-0 flex-1 py-1.5">
-          <h2 class="truncate text-[20px] font-semibold tracking-[-0.015em] text-ink-900" data-cy="visit-checkout-name">{{ name }}</h2>
-          <p class="truncate text-[13px] tabular-nums text-ink-muted">{{ subtitle }}</p>
-        </div>
+      <div class="flex shrink-0 items-center justify-end gap-0.5 px-2">
         <button
           type="button"
           class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] text-ink-700 active:bg-surface-subtle disabled:opacity-40"
@@ -698,6 +770,14 @@ async function run() {
         >
           <svg class="h-5 w-5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 1.5h5.5L12.5 4.5v10h-8.5z" /><path d="M9.5 1.5v3h3M6.5 8.5l1.5 1.5 2.5-3" /></svg>
         </button>
+        <NuxtLink
+          :to="`/patients/${a.patient_id}`"
+          class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] text-ink-700 active:bg-surface-subtle"
+          :aria-label="t('Open the record', 'Abrir la ficha')"
+          data-cy="visit-checkout-record"
+        >
+          <svg class="h-5 w-5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="5.5" r="2.75" /><path d="M2.75 14c.6-2.6 2.75-4.25 5.25-4.25S12.65 11.4 13.25 14" /></svg>
+        </NuxtLink>
         <button
           type="button"
           class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] text-ink-700 active:bg-surface-subtle"
@@ -715,14 +795,18 @@ async function run() {
           <svg class="h-5 w-5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" /></svg>
         </button>
       </div>
+      <div class="shrink-0 px-5">
+        <h2 class="break-words text-[21px] font-semibold leading-tight tracking-[-0.015em] text-ink-900" data-cy="visit-checkout-name">{{ name }}</h2>
+        <p class="pt-1 text-[14px] tabular-nums text-ink-900" data-cy="visit-checkout-when">{{ whenLine }}</p>
+        <p class="text-[13px] text-ink-muted">{{ whatLine }}</p>
+      </div>
 
       <!-- Más acciones -->
       <template v-if="moreOpen">
         <button type="button" class="absolute inset-0 z-10 cursor-default" :aria-label="t('Close the menu', 'Cerrar el menú')" tabindex="-1" @click="moreOpen = false" />
-        <div class="absolute right-3 top-[64px] z-20 min-w-[230px] overflow-hidden rounded-[12px] border border-line bg-surface py-1 shadow-popover" role="menu" data-cy="visit-checkout-actions">
+        <div class="absolute right-3 top-[58px] z-20 min-w-[230px] overflow-hidden rounded-[12px] border border-line bg-surface py-1 shadow-popover" role="menu" data-cy="visit-checkout-actions">
           <NuxtLink v-if="!fromVisit" :to="`/calendar/${a.id}`" role="menuitem" class="flex min-h-11 items-center px-4 text-[15px] text-ink-900 active:bg-surface-subtle" data-cy="visit-checkout-open">{{ t('Open the visit', 'Abrir la visita') }}</NuxtLink>
           <NuxtLink :to="`/patients/${a.patient_id}?tab=files`" role="menuitem" class="flex min-h-11 items-center px-4 text-[15px] text-ink-900 active:bg-surface-subtle">{{ t('Forms', 'Formularios') }}</NuxtLink>
-          <button v-if="canOfferSell" type="button" role="menuitem" class="flex min-h-11 w-full items-center px-4 text-left text-[15px] text-ink-900 active:bg-surface-subtle" data-cy="visit-checkout-sell" @click="sellBono">{{ t('Sell a bono', 'Vender un bono') }}</button>
           <button type="button" role="menuitem" class="flex min-h-11 w-full items-center px-4 text-left text-[15px] text-ink-900 active:bg-surface-subtle" data-cy="visit-checkout-plan" @click="openPlan">{{ t('Care plan', 'Plan de cuidado') }}</button>
           <button v-if="canConfirm" type="button" role="menuitem" class="flex min-h-11 w-full items-center px-4 text-left text-[15px] text-ink-900 active:bg-surface-subtle" data-cy="visit-checkout-confirm" @click="markConfirmed">{{ t('Mark as confirmed', 'Marcar como confirmada') }}</button>
           <button v-if="canCancel" type="button" role="menuitem" class="flex min-h-11 w-full items-center px-4 text-left text-[15px] text-ink-900 active:bg-surface-subtle" data-cy="visit-checkout-cancel" @click="moreOpen = false; cancelOpen = true">{{ t('Cancel the visit', 'Cancelar la cita') }}</button>
@@ -746,15 +830,29 @@ async function run() {
           </button>
         </template>
       </div>
-      <div v-if="a.patients?.red_flags?.trim() || factsLine" class="flex shrink-0 flex-col gap-1.5 px-5 pt-2" data-cy="visit-checkout-flags">
+      <div v-if="a.patients?.red_flags?.trim() || formsLine" class="flex shrink-0 flex-col gap-1.5 px-5 pt-2" data-cy="visit-checkout-flags">
         <p v-if="a.patients?.red_flags?.trim()" class="flex items-start gap-2 rounded-[10px] border border-danger-border bg-danger-bg px-3 py-2 text-[13px] leading-snug text-danger-text">
           <svg class="mt-px h-4 w-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14V2.5M4 3h7.5l-1.5 2.75L11.5 8.5H4" /></svg>
           <span class="line-clamp-2 min-w-0">{{ a.patients.red_flags.trim() }}</span>
         </p>
-        <p v-if="factsLine" class="text-[13px] text-ink-muted">{{ factsLine }}</p>
+        <p v-if="formsLine" class="text-[13px] text-ink-muted">{{ formsLine }}</p>
       </div>
 
       <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
+        <!-- Saldo and bono -->
+        <div v-if="balanceCard || bonoCard" class="grid gap-2 pt-3" :class="balanceCard && bonoCard ? 'grid-cols-2' : 'grid-cols-1'" data-cy="visit-checkout-cards">
+          <div v-if="balanceCard" class="rounded-[12px] border px-3.5 py-2.5" :class="balanceCard.owing ? 'border-danger-border bg-danger-bg' : 'border-success-border bg-success-bg'" data-cy="visit-checkout-balance">
+            <p class="text-[11px] font-medium uppercase tracking-[.08em]" :class="balanceCard.owing ? 'text-danger-text' : 'text-success-text'">{{ t('Balance', 'Saldo') }}</p>
+            <p class="text-[17px] font-semibold tabular-nums" :class="balanceCard.owing ? 'text-danger-text' : 'text-success-text'">
+              {{ balanceCard.owing ? t(`Owes ${formatEur(balanceCard.cents)}`, `Debe ${formatEur(balanceCard.cents)}`) : t(`${formatEur(balanceCard.cents)} in credit`, `${formatEur(balanceCard.cents)} a favor`) }}
+            </p>
+          </div>
+          <div v-if="bonoCard" class="rounded-[12px] border border-line-control px-3.5 py-2.5" data-cy="visit-checkout-bono-card">
+            <p class="truncate text-[11px] font-medium uppercase tracking-[.08em] text-ink-muted">{{ bonoCard.name || t('Bono', 'Bono') }}</p>
+            <p class="text-[17px] font-semibold tabular-nums text-ink-900">{{ t(`${bonoCard.left} of ${bonoCard.total} left`, `Quedan ${bonoCard.left} de ${bonoCard.total}`) }}</p>
+            <div class="mt-1.5 h-1 overflow-hidden rounded-full bg-surface-subtle" aria-hidden="true"><div class="h-full rounded-full bg-ink-900" :style="{ width: `${bonoCard.total ? Math.max(0, Math.min(100, (bonoCard.left / bonoCard.total) * 100)) : 0}%` }" /></div>
+          </div>
+        </div>
         <!-- Cobro -->
         <section v-if="can('billing_access') && !readOnly" :aria-label="t('Charge', 'Cobro')">
           <div class="flex items-baseline justify-between pb-2.5 pt-4">
@@ -766,7 +864,7 @@ async function run() {
           </div>
           <div v-else-if="checkoutOffered && !charged" role="radiogroup" :aria-label="t('How this visit is paid', 'Cómo se paga esta visita')" class="flex flex-col gap-2" data-cy="visit-checkout-options">
             <button
-              v-for="p in ahead ? [] : activePackages"
+              v-for="p in activePackages"
               :key="p.id"
               type="button"
               role="radio"
@@ -781,12 +879,12 @@ async function run() {
                 <span class="block truncate text-[15px] text-ink-900">{{ p.package_name }}</span>
                 <span v-if="p.shared" class="block text-[12.5px] text-ink-muted">{{ p.ownerName ? t(`Shared by ${p.ownerName}`, `Compartido por ${p.ownerName}`) : t('Shared', 'Compartido') }}</span>
               </span>
-              <span class="shrink-0 text-[13px] tabular-nums text-ink-muted">{{ t(`${p.sessions_total - p.sessions_used} left → ${p.sessions_total - p.sessions_used - 1}`, `queda ${p.sessions_total - p.sessions_used} → ${p.sessions_total - p.sessions_used - 1}`) }}</span>
+              <span class="shrink-0 text-right text-[12.5px] leading-tight tabular-nums text-ink-muted">{{ bonoLeftLabel(p) }}</span>
             </button>
             <!-- Money: one option per method, two to a row -->
             <div v-if="canTakeMoney" class="grid grid-cols-2 gap-2">
               <button
-                v-for="m in paymentMethods"
+                v-for="m in shownMethods"
                 :key="m.key"
                 type="button"
                 role="radio"
@@ -801,22 +899,32 @@ async function run() {
                 <!-- With credit spent first, what this method still takes. -->
                 <span v-if="checkoutChoice === 'money' && checkoutMethod === m.key && creditCents > 0 && restCents > 0" class="shrink-0 text-[13px] tabular-nums text-ink-muted" data-cy="checkout-method-rest">{{ formatEur(restCents) }}</span>
               </button>
+              <!-- «Otro ▾»: every other method, as one option -->
+              <label v-if="otherMethods.length" class="relative col-span-2" :class="optClass(otherPicked)" data-cy="checkout-method-other">
+                <span class="h-[18px] w-[18px] shrink-0 rounded-full" :class="radioClass(otherPicked)" aria-hidden="true" />
+                <span class="min-w-0 flex-1 truncate text-[15px] text-ink-900">{{ otherPicked ? (otherMethods.find((m) => m.key === checkoutMethod)?.name ?? '') : t('Other', 'Otro') }}</span>
+                <AppChevron dir="down" :size="16" class="shrink-0 text-ink-muted" />
+                <select :value="otherPicked ? checkoutMethod : ''" :disabled="busy" :aria-label="t('Other method', 'Otro método')" class="absolute inset-0 h-full w-full cursor-pointer opacity-0" @change="onOtherMethod">
+                  <option value="" disabled>{{ t('Other method…', 'Otro método…') }}</option>
+                  <option v-for="m in otherMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
+                </select>
+              </label>
             </div>
             <!-- Credit on account comes off first; the method takes the rest
                  (useVisitCheckout useCredit). Under the methods, so ticking
                  one never moves them. -->
             <label v-if="checkoutChoice === 'money' && creditOffered" class="flex min-h-11 items-center gap-2.5 text-[14px] text-ink-900" data-cy="checkout-use-credit">
               <input v-model="useCredit" type="checkbox" class="h-5 w-5 shrink-0 rounded-[6px] border-2 border-line-control accent-[rgb(var(--color-brand))]" :disabled="busy" />
-              <span class="min-w-0">
-                {{ t(`Use ${formatEur(Math.min(spendableCreditCents, moneyCents))} from credit on account`, `Usar ${formatEur(Math.min(spendableCreditCents, moneyCents))} del saldo a favor`) }}
-                <span class="tabular-nums text-ink-muted">({{ formatEur(spendableCreditCents) }} {{ t('available', 'disponible') }})</span>
+              <span class="min-w-0 tabular-nums">
+                {{ t(`Use the ${formatEur(Math.min(spendableCreditCents, moneyCents))} of credit`, `Usar los ${formatEur(Math.min(spendableCreditCents, moneyCents))} de saldo`) }}
+                <span class="text-ink-muted">· {{ moneyCents > spendableCreditCents ? t(`the method charges ${formatEur(moneyCents - spendableCreditCents)}`, `el método cobra ${formatEur(moneyCents - spendableCreditCents)}`) : t('covers the visit', 'cubre la visita') }}</span>
               </span>
             </label>
             <!-- Services and products charged with the visit; on a visit that
                  costs nothing, what is charged at all. -->
             <div v-if="canAddService" class="flex flex-col gap-1.5 pt-1" data-cy="checkout-extras">
               <p v-if="freeVisit && !extras.length" class="text-[13px] text-ink-muted">
-                {{ t('This visit has no price. Add what is charged at it, or sell a bono from More actions.', 'Esta visita no tiene precio. Añade lo que se cobra en ella, o vende un bono desde Más acciones.') }}
+                {{ t('This visit has no price. Add what is charged at it, or sell a bono.', 'Esta visita no tiene precio. Añade lo que se cobra en ella, o vende un bono.') }}
               </p>
               <ul v-if="extras.length" class="flex flex-col">
                 <li v-for="(s, i) in extras" :key="`${s.id}-${i}`" class="flex min-h-11 items-center gap-2 border-b border-line-row text-[14px] text-ink-900" data-cy="checkout-extra">
@@ -832,7 +940,11 @@ async function run() {
                 <option v-for="s in services" :key="s.id" :value="s.id">{{ s.name }} ({{ formatEur(s.price_cents) }})</option>
               </select>
             </div>
-            <!-- Selling a bono, this visit its first session: from Más acciones. -->
+            <!-- Selling a bono, this visit its first session -->
+            <button v-if="canOfferSell && !choosingSell" type="button" role="radio" :aria-checked="false" :disabled="busy" :class="optClass(false)" data-cy="visit-checkout-sell" @click="sellBono">
+              <span class="h-[18px] w-[18px] shrink-0 rounded-full" :class="radioClass(false)" aria-hidden="true" />
+              <span class="min-w-0 flex-1 truncate text-[15px] text-ink-900">{{ activePackages.length ? t('Sell another bono', 'Vender otro bono') : t('Sell a bono', 'Vender un bono') }}</span>
+            </button>
             <div v-if="choosingSell" ref="sellBox" class="flex flex-col gap-2 rounded-[12px] border border-brand px-3.5 py-3 ring-[3px] ring-brand-tint" data-cy="checkout-sell">
               <p class="text-[14px] font-medium text-ink-900">{{ t('Sell a bono · this visit is its first session', 'Vender un bono · esta visita es su primera sesión') }}</p>
               <select v-model="sellId" :aria-label="t('Bono', 'Bono')" :disabled="busy" data-cy="checkout-sell-select" class="h-11 w-full rounded-[12px] border border-line-control bg-surface px-3 text-[14px] text-ink-700">
@@ -930,33 +1042,49 @@ async function run() {
 
         <!-- Próxima cita -->
         <section v-if="canBook" :aria-label="t('Next visit', 'Próxima cita')">
-          <div class="flex items-baseline justify-between gap-3 pb-2.5 pt-5">
-            <h3 class="shrink-0 text-[11px] font-medium uppercase tracking-[.08em] text-ink-muted" data-cy="visit-checkout-next-title">{{ t('Next visit', 'Próxima cita') }}</h3>
-            <p class="min-w-0 truncate text-[13px] text-ink-muted">{{ discharging ? t('discharged: none', 'alta: ninguna') : nextHint }}</p>
+          <div class="flex items-center justify-between gap-3 pb-2.5 pt-4">
+            <div class="min-w-0">
+              <h3 class="text-[11px] font-medium uppercase tracking-[.08em] text-ink-muted" data-cy="visit-checkout-next-title">
+                {{ t('Next visit', 'Próxima cita') }}<span v-if="picked.length > 1" class="normal-case tracking-normal text-ink-900"> · {{ t(`${picked.length} picked`, `${picked.length} elegidas`) }}</span>
+              </h3>
+              <p class="truncate text-[13px] text-ink-muted">{{ discharging ? t('discharged: none', 'alta: ninguna') : nextHint }}</p>
+            </div>
+            <button v-if="!discharging && !booked.length" type="button" class="flex h-9 shrink-0 items-center gap-1.5 rounded-pill border border-line-control px-3 text-[13px] text-ink-900 active:bg-surface-subtle" data-cy="visit-checkout-calendar" @click="toCalendar()">
+              <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2.5 3.5h11v10h-11zM2.5 6.6h11M5.6 2v2M10.4 2v2" /></svg>
+              {{ t('Calendar', 'Calendario') }}
+            </button>
           </div>
           <template v-if="!discharging">
-            <div v-if="proposalsLoading" class="grid grid-cols-3 gap-2">
-              <UiSkeleton v-for="i in 3" :key="i" class="h-11 w-full rounded-[10px]" />
+            <div v-if="proposalsLoading" class="grid grid-cols-2 gap-2">
+              <UiSkeleton v-for="i in 4" :key="i" class="h-12 w-full rounded-[10px]" />
             </div>
-            <p v-else-if="booked" class="rounded-[12px] bg-surface-subtle px-3.5 py-3 text-[13.5px] text-ink-900" data-cy="visit-checkout-booked">{{ t(`Booked ${dayLabel(booked)} · ${timeLabel(booked)}`, `Reservada ${dayLabel(booked)} · ${timeLabel(booked)}`) }}</p>
-            <div v-else role="radiogroup" :aria-label="t('Next visit', 'Próxima cita')" class="grid grid-cols-3 gap-2" data-cy="visit-checkout-slots">
-              <button
-                v-for="s in proposals"
-                :key="s.getTime()"
-                type="button"
-                role="radio"
-                :aria-checked="picked === s.getTime()"
-                :disabled="busy"
-                class="flex h-11 min-w-0 items-center justify-center rounded-[10px] border px-1 text-[14px] tabular-nums"
-                :class="picked === s.getTime() ? 'border-brand bg-brand-tint text-brand-text ring-1 ring-brand' : 'border-line-control text-ink-900'"
-                data-cy="visit-checkout-slot"
-                @click="pick(s.getTime())"
-              >
-                <span class="truncate">{{ dayLabel(s) }} · {{ timeLabel(s) }}</span>
-              </button>
-              <button type="button" class="flex h-11 items-center justify-center rounded-[10px] border border-dashed border-line-control text-[14px] text-ink-700" data-cy="visit-checkout-other-time" @click="bookOther = true">{{ t('Other time…', 'Otra hora…') }}</button>
-            </div>
-            <p v-if="!proposalsLoading && !booked && futures.length && picked === null" class="pt-2 text-[12.5px] text-ink-muted">{{ t('They already have a visit booked; pick a time to book another.', 'Ya tiene próxima cita; elige una hora para reservar otra.') }}</p>
+            <p v-else-if="booked.length" class="rounded-[12px] bg-surface-subtle px-3.5 py-3 text-[13.5px] text-ink-900" data-cy="visit-checkout-booked">
+              {{ booked.length === 1 ? t(`Booked ${whenShort(booked[0]!)}`, `Reservada ${whenShort(booked[0]!)}`) : t(`${booked.length} visits booked, from ${whenShort(booked[0]!)}`, `${booked.length} citas reservadas, desde ${whenShort(booked[0]!)}`) }}
+            </p>
+            <template v-else>
+              <div role="group" :aria-label="t('Next visit', 'Próxima cita')" class="grid grid-cols-2 gap-2" data-cy="visit-checkout-slots">
+                <button
+                  v-for="s in slots"
+                  :key="s.getTime()"
+                  type="button"
+                  :aria-pressed="picked.includes(s.getTime())"
+                  :disabled="busy"
+                  class="flex h-12 min-w-0 items-center justify-between gap-1.5 rounded-[10px] border px-3 text-[14px] tabular-nums"
+                  :class="picked.includes(s.getTime()) ? 'border-brand bg-brand-tint text-brand-text ring-1 ring-brand' : 'border-line-control text-ink-900'"
+                  data-cy="visit-checkout-slot"
+                  @click="pick(s.getTime())"
+                >
+                  <span class="min-w-0 truncate">{{ slotDay(s) }} <b class="font-semibold">{{ timeLabel(s) }}</b></span>
+                  <span v-if="picked.includes(s.getTime())" class="shrink-0" aria-hidden="true">✓</span>
+                </button>
+                <button type="button" class="flex h-12 items-center justify-center rounded-[10px] border border-dashed border-line-control text-[14px] text-ink-700" data-cy="visit-checkout-agenda" @click="agendaOpen = true">{{ t('See the diary', 'Ver agenda') }}</button>
+              </div>
+              <label v-if="restOffered" class="flex min-h-11 items-center gap-2.5 pt-1.5 text-[14px] text-ink-900" data-cy="visit-checkout-rest-of-plan">
+                <input v-model="restOfPlan" type="checkbox" class="h-5 w-5 shrink-0 rounded-[6px] border-2 border-line-control accent-[rgb(var(--color-brand))]" :disabled="busy" />
+                <span class="min-w-0">{{ restLabel }}</span>
+              </label>
+              <p v-if="!proposalsLoading && futures.length && !picked.length" class="pt-2 text-[12.5px] text-ink-muted">{{ t('They already have a visit booked; pick a time to book another.', 'Ya tiene próxima cita; elige una hora para reservar otra.') }}</p>
+            </template>
           </template>
         </section>
 
@@ -968,7 +1096,7 @@ async function run() {
               <span class="w-[64px] shrink-0 text-[14px] text-ink-900">{{ dayLabel(f.starts_at) }}</span>
               <span class="w-12 shrink-0 text-[14px] tabular-nums text-ink-900">{{ timeLabel(f.starts_at) }}</span>
               <span class="min-w-0 flex-1 truncate text-[13px] text-ink-muted">{{ f.appointment_types?.name ?? t('Appointment', 'Cita') }}</span>
-              <button v-if="canBook" type="button" class="flex h-11 shrink-0 items-center rounded-[12px] px-3 text-[13.5px] text-ink-700 active:bg-surface-subtle" :data-cy="`visit-checkout-move-${f.id}`" @click="moveFor = f">{{ t('Move', 'Mover') }}</button>
+              <button v-if="canBook" type="button" class="flex h-11 shrink-0 items-center rounded-[12px] px-3 text-[13.5px] text-ink-700 active:bg-surface-subtle" :data-cy="`visit-checkout-move-${f.id}`" @click="moveVisit(f)">{{ t('Move', 'Mover') }}</button>
             </li>
           </ul>
         </section>
@@ -982,7 +1110,7 @@ async function run() {
           <button v-if="canNoShow" type="button" class="flex h-[50px] w-11 shrink-0 items-center justify-center rounded-[12px] text-ink-700 active:bg-surface-subtle disabled:opacity-40" :disabled="busy" :title="t('No-show', 'No vino')" :aria-label="t('No-show', 'No vino')" data-cy="visit-checkout-no-show" @click="markNoShow">
             <svg class="h-5 w-5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="5.5" r="2.75" /><path d="M1.75 13.5c.7-2.6 2.8-4 5.25-4 .9 0 1.7.2 2.4.5M11 10.5l3 3M14 10.5l-3 3" /></svg>
           </button>
-          <button v-if="canMove" type="button" class="flex h-[50px] w-11 shrink-0 items-center justify-center rounded-[12px] text-ink-700 active:bg-surface-subtle disabled:opacity-40" :disabled="busy" :title="t('Move the visit', 'Mover la cita')" :aria-label="t('Move the visit', 'Mover la cita')" data-cy="visit-checkout-move" @click="moveSelf = true">
+          <button v-if="canMove" type="button" class="flex h-[50px] w-11 shrink-0 items-center justify-center rounded-[12px] text-ink-700 active:bg-surface-subtle disabled:opacity-40" :disabled="busy" :title="t('Move the visit', 'Mover la cita')" :aria-label="t('Move the visit', 'Mover la cita')" data-cy="visit-checkout-move" @click="moveVisit(a)">
             <svg class="h-5 w-5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.5h11v10h-11zM2.5 6.5h11M5.5 2v2M10.5 2v2M5.5 10h5M9 8.5l1.5 1.5L9 11.5" /></svg>
           </button>
           <template v-if="leadsWithCheckin">
@@ -1010,37 +1138,15 @@ async function run() {
       </div>
     </div>
 
-    <BookVisitSheet
-      v-if="bookOther"
-      :patient-id="a.patient_id"
-      :practitioner-id="a.practitioner_id"
-      :type-id="a.appointment_type_id"
-      @booked="afterOtherBooked"
-      @close="bookOther = false"
-    />
-    <BookVisitSheet
-      v-if="moveFor"
-      :patient-id="a.patient_id"
-      :practitioner-id="moveFor.practitioner_id"
-      :type-id="moveFor.appointment_type_id"
-      :suggested-date="clinicDateOf(new Date(moveFor.starts_at), tz)"
-      :preferred-start="moveFor.starts_at"
-      :title="t(`Move · ${name}`, `Mover · ${name}`)"
-      :move="{ appointmentId: moveFor.id, startsAt: moveFor.starts_at, endsAt: moveFor.ends_at, roomId: moveFor.room_id }"
-      @booked="afterMoved"
-      @close="moveFor = null"
-    />
-    <BookVisitSheet
-      v-if="moveSelf"
-      :patient-id="a.patient_id"
-      :practitioner-id="a.practitioner_id"
-      :type-id="a.appointment_type_id"
-      :suggested-date="clinicDateOf(new Date(a.starts_at), tz)"
-      :preferred-start="a.starts_at"
-      :title="t(`Move · ${name}`, `Mover · ${name}`)"
-      :move="{ appointmentId: a.id, startsAt: a.starts_at, endsAt: a.ends_at, roomId: a.room_id }"
-      @booked="onMovedSelf"
-      @close="moveSelf = false"
+    <NextVisitAgendaSheet
+      v-if="agendaOpen"
+      :next="next"
+      :due-date="dueDate"
+      :sub="`${name} · ${nextHint}`"
+      :what="agendaWhat"
+      @pick="onAgendaPick"
+      @calendar="toCalendar"
+      @close="agendaOpen = false"
     />
     <CancelVisitSheet
       v-if="cancelOpen"

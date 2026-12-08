@@ -25,8 +25,11 @@ const t = useT()
         <svg width="22" height="22" viewBox="0 0 16 16" fill="none" stroke="currentColor" :stroke-width="isActive(tab.to) ? 1.6 : 1.3" aria-hidden="true">
           <path :d="tab.icon" />
         </svg>
-        <!-- The unread count: a brand number beside the icon, not a red badge. -->
-        <span v-if="tab.badge" class="absolute -right-3.5 -top-1 text-[11px] font-semibold leading-none tabular-nums text-brand-text" data-cy="nav-badge">{{ tab.badge > 99 ? '99+' : tab.badge }}</span>
+        <!-- The unread count: a brand pill over the icon's corner, not a red
+             badge. The ring is the bar's own colour, so the icon's lines stop
+             short of it and the number always reads in front (8 Dec 2026:
+             beside the icon it was drawn under it). -->
+        <span v-if="tab.badge" class="absolute -right-2.5 -top-1.5 z-10 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-brand px-1 text-[10.5px] font-semibold leading-none tabular-nums text-white ring-2 ring-surface-page" data-cy="nav-badge">{{ tab.badge > 99 ? '99+' : tab.badge }}</span>
       </span>
       <span class="max-w-full truncate px-0.5">{{ tab.label }}</span><span v-if="tab.badge" class="sr-only">, {{ tab.badge }} {{ t('unread', 'sin leer') }}</span>
     </NuxtLink>

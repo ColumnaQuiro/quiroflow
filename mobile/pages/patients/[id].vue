@@ -51,6 +51,7 @@ interface Patient {
   goals: string | null
   is_minor: boolean
   do_not_contact: boolean
+  default_practitioner_id: string | null
   practitioner: { full_name: string } | null
   clinic: { timezone: string | null } | null
 }
@@ -66,7 +67,7 @@ async function loadPatient() {
   const { data, error } = await supabase
     .from('patients')
     .select(
-      'id, first_name, last_name, email, date_of_birth, created_at, photo_storage_path, red_flags, yellow_flags, sticky_note, chief_complaint, diagnosis, goals, is_minor, do_not_contact, practitioner:team_members!patients_default_practitioner_id_fkey(full_name), clinic:clinics(timezone)',
+      'id, first_name, last_name, email, date_of_birth, created_at, photo_storage_path, red_flags, yellow_flags, sticky_note, chief_complaint, diagnosis, goals, is_minor, do_not_contact, default_practitioner_id, practitioner:team_members!patients_default_practitioner_id_fkey(full_name), clinic:clinics(timezone)',
     )
     .eq('id', patientId)
     .maybeSingle()
@@ -301,38 +302,31 @@ function openWhatsApp() {
   navigateTo('/inbox')
 }
 
-const actionCount = computed(() => [!!primaryNumber.value, canWhatsApp.value, canBook.value].filter(Boolean).length)
+const headIcon = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] text-ink-900 active:bg-surface-subtle'
 
-const bookOpen = ref(false)
-// Opened from the plan card: the sheet starts with "the rest of the plan" on.
-const bookPlan = ref(false)
+// Reservar: the Calendar tab, placing the visit on the real diary (8 Dec
+// 2026, canvas C4); it comes back here once it is booked.
+const { place } = usePlaceInCalendar()
+function book(o: { plan?: boolean } = {}) {
+  void place({ patientId, practitionerId: patient.value?.default_practitioner_id ?? null, plan: o.plan })
+}
+// From the plan card: "the rest of the plan" starts on.
 function openBookPlan() {
-  bookPlan.value = true
-  bookOpen.value = true
+  book({ plan: true })
 }
 // Visits the plan has with nothing booked yet, roughly -- the sheet counts
 // them properly; this only decides whether to offer it.
 const planUnbooked = computed(() => (plan.value ? planVisitsToBook(plan.value, completedInPlan.value, upcomingVisits.value.filter((a) => a.starts_at >= plan.value!.started_at).length) : 0))
-const bookedNotice = ref('')
-let noticeTimer: ReturnType<typeof setTimeout> | undefined
-function onBooked(e: { startsAt: string; count?: number }) {
-  bookOpen.value = false
-  bookPlan.value = false
-  bookedNotice.value = (e.count ?? 1) > 1 ? t(`${e.count} visits booked, from ${apptWhen(e.startsAt)}`, `${e.count} citas reservadas, desde ${apptWhen(e.startsAt)}`) : `${t('Booked', 'Reservada')} ${apptWhen(e.startsAt)}`
-  clearTimeout(noticeTimer)
-  noticeTimer = setTimeout(() => (bookedNotice.value = ''), 5000)
-  loadPlan()
-}
-
-// /patients/<id>?book=1 opens the sheet on arrival (My Day links here). The
-// query is taken off again so going back, or a reload, does not reopen it.
+// /patients/<id>?book=1 books on arrival (My Day links here). The query is
+// taken off first so coming back, or a reload, does not do it again.
 watch(
-  [() => route.query.book, contextLoading],
-  ([book, busy]) => {
-    if (book !== '1' || busy) return
-    if (canBook.value) bookOpen.value = true
+  [() => route.query.book, contextLoading, patient],
+  ([wanted, busy, p]) => {
+    if (wanted !== '1' || busy || !p) return
     const { book: _drop, ...rest } = route.query
-    router.replace({ query: rest })
+    void router.replace({ query: rest }).then(() => {
+      if (canBook.value) book()
+    })
   },
   { immediate: true },
 )
@@ -384,7 +378,6 @@ onMounted(() => {
   loadPlan()
   loadDocs()
 })
-onBeforeUnmount(() => clearTimeout(noticeTimer))
 </script>
 
 
@@ -393,10 +386,27 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
   <div class="flex h-full min-h-0">
   <StaffPatientList class="hidden lg:flex lg:w-80 lg:shrink-0 lg:border-r lg:border-line" :selected-id="patientId" />
   <div class="flex h-full min-h-0 min-w-0 flex-1 flex-col">
-    <!-- Back and Edit only: the patient's name is the record's own heading
-         just below, at 22px, so the bar does not say it twice. -->
+    <!-- Back, then what can be done as icons in the same row (8 Dec 2026):
+         call, message, book, charge, edit. The patient's name is the
+         record's own heading just below, so the bar does not say it twice. -->
     <AppPageHeader title="" back back-hidden-class="lg:hidden" lip="surface" @back="goBack">
-      <button v-if="patient && canEdit" type="button" class="h-11 shrink-0 rounded-ctl px-2 text-[15px] font-normal text-ink-900" data-cy="patient-edit" @click="editOpen = true">{{ t('Edit', 'Editar') }}</button>
+      <div v-if="patient" class="flex items-center gap-0.5" data-cy="patient-actions">
+        <a v-if="primaryNumber" :href="telHref(primaryNumber)" :class="headIcon" :aria-label="t('Call', 'Llamar')" data-cy="patient-call">
+          <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M3.2 2h2.4l1.2 3-1.6 1a8 8 0 004.8 4.8l1-1.6 3 1.2v2.4A1.2 1.2 0 0112.8 14 10.8 10.8 0 012 3.2 1.2 1.2 0 013.2 2z" stroke-linejoin="round" /></svg>
+        </a>
+        <button v-if="canWhatsApp" type="button" :class="headIcon" :aria-label="t('Message', 'Mensaje')" data-cy="patient-whatsapp" @click="openWhatsApp">
+          <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2.5 13.5l.8-2.6A5.8 5.8 0 118 13.8a5.8 5.8 0 01-2.9-.8z" stroke-linejoin="round" /></svg>
+        </button>
+        <button v-if="canBook" type="button" :class="headIcon" :aria-label="t('Book', 'Reservar')" data-cy="patient-book" @click="book()">
+          <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2.5 3.5h11v10h-11zM2.5 6.6h11M5.6 2v2M10.4 2v2M8 8.4v3.4M6.3 10.1h3.4" /></svg>
+        </button>
+        <button v-if="showMoney && canTakePayments" type="button" :class="headIcon" :aria-label="t('Charge', 'Cobrar')" data-cy="patient-charge" @click="moneyMode = 'pay'">
+          <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2 4h12v8H2zM2 6.8h12M4.8 9.6h2.4" stroke-linejoin="round" /></svg>
+        </button>
+        <button v-if="canEdit" type="button" :class="headIcon" :aria-label="t('Edit', 'Editar')" data-cy="patient-edit" @click="editOpen = true">
+          <svg width="19" height="19" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.6 2.6l2.8 2.8L5.6 13.2l-3.4.6.6-3.4z" /><path d="M9.2 4l2.8 2.8" /></svg>
+        </button>
+      </div>
     </AppPageHeader>
 
     <p v-if="!patientLoading && !patient" class="flex flex-1 items-center justify-center px-6 text-center text-sm" :class="patientError ? 'text-danger-text' : 'text-ink-muted'">
@@ -437,35 +447,6 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
           </li>
         </ul>
 
-        <!-- Call / WhatsApp / Book / Take payment, as round hairline buttons, all in ink -->
-        <div v-if="patient && (actionCount > 0 || (showMoney && canTakePayments))" class="flex justify-around gap-2">
-          <a v-if="primaryNumber" :href="telHref(primaryNumber)" class="flex w-16 flex-col items-center gap-1.5 text-[12.5px] font-normal text-ink-700" data-cy="patient-call">
-            <span class="flex h-12 w-12 items-center justify-center rounded-full border border-line-control bg-surface text-ink-900">
-              <svg width="19" height="19" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M3.2 2h2.4l1.2 3-1.6 1a8 8 0 004.8 4.8l1-1.6 3 1.2v2.4A1.2 1.2 0 0112.8 14 10.8 10.8 0 012 3.2 1.2 1.2 0 013.2 2z" stroke-linejoin="round" /></svg>
-            </span>
-            {{ t('Call', 'Llamar') }}
-          </a>
-          <button v-if="canWhatsApp" type="button" class="flex w-16 flex-col items-center gap-1.5 text-[12.5px] font-normal text-ink-700" data-cy="patient-whatsapp" @click="openWhatsApp">
-            <span class="flex h-12 w-12 items-center justify-center rounded-full border border-line-control bg-surface text-ink-900">
-              <svg width="19" height="19" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2.5 13.5l.8-2.6A5.8 5.8 0 118 13.8a5.8 5.8 0 01-2.9-.8z" stroke-linejoin="round" /></svg>
-            </span>
-            WhatsApp
-          </button>
-          <button v-if="canBook" type="button" class="flex w-16 flex-col items-center gap-1.5 text-[12.5px] font-normal text-ink-700" data-cy="patient-book" @click="bookOpen = true">
-            <span class="flex h-12 w-12 items-center justify-center rounded-full border border-line-control bg-surface text-ink-900">
-              <svg width="19" height="19" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2.5 3.5h11v10h-11zM2.5 6.6h11M5.6 2v2M10.4 2v2M8 8.4v3.4M6.3 10.1h3.4" /></svg>
-            </span>
-            {{ t('Book', 'Reservar') }}
-          </button>
-          <button v-if="showMoney && canTakePayments" type="button" class="flex w-16 flex-col items-center gap-1.5 text-[12.5px] font-normal text-ink-700" data-cy="patient-charge" @click="moneyMode = 'pay'">
-            <span class="flex h-12 w-12 items-center justify-center rounded-full border border-line-control bg-surface text-ink-900">
-              <svg width="19" height="19" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2 4h12v8H2zM2 6.8h12M4.8 9.6h2.4" stroke-linejoin="round" /></svg>
-            </span>
-            {{ t('Charge', 'Cobrar') }}
-          </button>
-        </div>
-
-        <p v-if="bookedNotice" class="rounded-card border border-success-border bg-success-bg px-3 py-2 text-[13px] font-normal text-success-text" role="status" data-cy="patient-booked-notice">{{ bookedNotice }}</p>
         <p v-if="moneyNotice" class="rounded-card border border-success-border bg-success-bg px-3 py-2 text-[13px] font-normal text-success-text" role="status" data-cy="patient-money-notice">{{ moneyNotice }}</p>
       </div>
 
@@ -490,7 +471,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
         </button>
       </div>
 
-      <div :id="`patient-panel-${tab}`" role="tabpanel" :aria-labelledby="`patient-tab-${tab}`" class="space-y-2.5 px-3.5 py-3 md:px-6 md:py-4">
+      <div :id="`patient-panel-${tab}`" role="tabpanel" :aria-labelledby="`patient-tab-${tab}`" class="space-y-2.5 px-3.5 pb-10 pt-3 md:px-6 md:py-4">
         <!-- ===== Resumen ===== -->
         <template v-if="tab === 'summary'">
           <!-- Care plan, or just the next visit when there is no plan -->
@@ -567,12 +548,16 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
               <button type="button" class="rounded-card border border-line bg-surface px-3.5 py-3 text-left shadow-card" data-cy="patient-summary-bonos" @click="setTab('money')">
                 <span class="mb-1 block text-[13px] font-normal text-ink-muted">{{ t('Bonos', 'Bonos') }}</span>
                 <UiSkeleton v-if="money.loading.value" class="h-4 w-24 rounded-ctlSm" />
-                <span v-else class="block text-[14px] font-normal text-ink-900">{{ bonoSummary ? `${bonoSummary.left} ${bonoSummary.left === 1 ? t('session left', 'sesión') : t('sessions left', 'sesiones')}` : t('None active', 'Ninguno activo') }}</span>
+                <template v-else>
+                  <span class="block text-[14px] font-normal text-ink-900">{{ bonoSummary ? `${bonoSummary.left} ${bonoSummary.left === 1 ? t('session left', 'sesión') : t('sessions left', 'sesiones')}` : t('None active', 'Ninguno activo') }}</span>
+                  <span v-if="money.bonoValueCents.value > 0" class="block text-[12.5px] tabular-nums text-ink-muted2" data-cy="patient-summary-bono-value">{{ t(`${formatEur(money.bonoValueCents.value)} unused`, `${formatEur(money.bonoValueCents.value)} sin usar`) }}</span>
+                </template>
               </button>
               <button type="button" class="rounded-card border border-line bg-surface px-3.5 py-3 text-left shadow-card" data-cy="patient-summary-balance" @click="setTab('money')">
                 <span class="mb-1 block text-[13px] font-normal text-ink-muted">{{ t('Balance', 'Saldo') }}</span>
                 <UiSkeleton v-if="money.loading.value" class="h-4 w-24 rounded-ctlSm" />
                 <span v-else-if="money.outstandingCents.value > 0" class="block text-[14px] font-normal text-danger-text">{{ formatEur(money.outstandingCents.value) }} {{ t('due', 'pendiente') }}</span>
+                <span v-else-if="money.spendableCreditCents.value > 0" class="block text-[14px] font-normal tabular-nums text-success-text">{{ t(`${formatEur(money.spendableCreditCents.value)} in credit`, `${formatEur(money.spendableCreditCents.value)} a favor`) }}</span>
                 <span v-else class="block text-[14px] font-normal text-success-text">{{ t('Up to date', 'Al día') }}</span>
               </button>
             </div>
@@ -661,6 +646,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
               <template v-else-if="bonoSummary">
                 <p class="text-[14px] font-normal text-ink-900" data-cy="patient-bonos">{{ bonoSummary.left }} {{ bonoSummary.left === 1 ? t('session left', 'sesión') : t('sessions left', 'sesiones') }}</p>
                 <p class="truncate text-[12.5px] text-ink-muted2">{{ bonoSummary.sub }}</p>
+                <p v-if="money.bonoValueCents.value > 0" class="text-[12.5px] tabular-nums text-ink-muted2" data-cy="patient-bono-value">{{ t(`${formatEur(money.bonoValueCents.value)} unused`, `${formatEur(money.bonoValueCents.value)} sin usar`) }}</p>
               </template>
               <template v-else>
                 <p class="text-[14px] font-semibold text-ink-900" data-cy="patient-bonos">{{ t('None active', 'Ninguno activo') }}</p>
@@ -676,11 +662,14 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
                 <p class="text-[14px] font-normal text-danger-text" data-cy="patient-balance">{{ formatEur(money.outstandingCents.value) }} {{ t('due', 'pendiente') }}</p>
                 <p class="truncate text-[12.5px] text-ink-muted2">{{ t('Unpaid charges', 'Cargos sin pagar') }}</p>
               </template>
+              <!-- Money on account only: a bono's unused sessions are under Bonos. -->
+              <template v-else-if="money.spendableCreditCents.value > 0">
+                <p class="text-[14px] font-semibold tabular-nums text-success-text" data-cy="patient-balance">{{ t(`${formatEur(money.spendableCreditCents.value)} in credit`, `${formatEur(money.spendableCreditCents.value)} a favor`) }}</p>
+                <p class="truncate text-[12.5px] text-ink-muted2">{{ t('Spent first at the next charge', 'Se descuenta en el próximo cobro') }}</p>
+              </template>
               <template v-else>
                 <p class="text-[14px] font-semibold text-success-text" data-cy="patient-balance">{{ t('Up to date', 'Al día') }}</p>
-                <p class="truncate text-[12.5px] text-ink-muted2">
-                  {{ money.availableCents.value > 0 ? `${formatEur(money.availableCents.value)} ${t('available', 'disponible')}` : `${formatEur(0)} ${t('due', 'pendiente')}` }}
-                </p>
+                <p class="truncate text-[12.5px] text-ink-muted2">{{ `${formatEur(0)} ${t('due', 'pendiente')}` }}</p>
               </template>
             </section>
           </div>
@@ -732,7 +721,6 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
       </div>
     </div>
 
-    <BookVisitSheet v-if="bookOpen" :patient-id="patientId" :follow-plan="bookPlan" @booked="onBooked" @close="bookOpen = false; bookPlan = false" />
     <RecordMoneySheet v-if="moneyMode" :patient-id="patientId" :mode="moneyMode" :can-pay="canTakePayments" :can-sell="canSellBonos" :can-write-off="canWriteOff" @done="onMoneyDone" @close="moneyMode = null" />
     <CarePlanSheet v-if="planSheetOpen" :patient-id="patientId" :plan="plan" :today="clinicToday" @saved="onPlanSaved" @close="planSheetOpen = false" />
     <DocViewSheet v-if="viewDocId" :doc-id="viewDocId" @close="viewDocId = null" />

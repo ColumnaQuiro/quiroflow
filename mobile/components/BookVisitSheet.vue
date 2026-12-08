@@ -68,6 +68,11 @@ const props = defineProps<{
    * plan's visits", the web's Repeat → Follow care plan).
    */
   followPlan?: boolean
+  /**
+   * The time was picked on the agenda (placing a visit, canvas C4): no days
+   * and no grid of times here, only what is about to be booked and the button.
+   */
+  placed?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -726,6 +731,15 @@ async function book() {
           </div>
         </div>
 
+        <!-- Placed on the agenda: the moment itself, large, instead of the grid -->
+        <div v-if="placed && selectedStart" class="px-0.5" data-cy="book-visit-placed">
+          <p class="text-[20px] font-semibold capitalize tracking-[-0.015em] text-ink-900">{{ longDay(selectedDate) }} · <span class="tabular-nums">{{ clinicTimeLabel(selectedStart, timeZone) }}</span></p>
+          <p class="text-[13.5px] text-ink-muted">{{ practitioner?.full_name }}<template v-if="roomName"> · {{ roomName }}</template></p>
+          <p v-if="forcing" role="status" class="mt-2 rounded-ctl border border-warning-border bg-warning-bg px-3 py-2 text-[12.5px] text-warning-text" data-cy="book-slot-warning">
+            {{ selectedState === 'busy' ? t('This falls in blocked time. It will be saved anyway.', 'Coincide con un bloqueo. Se guardará igualmente.') : t('This is outside working hours. It will be saved anyway.', 'Está fuera del horario de atención. Se guardará igualmente.') }}
+          </p>
+        </div>
+        <template v-else>
         <div class="flex gap-1.5" role="listbox" :aria-label="t('Day', 'Día')">
           <button
             v-for="d in dayChips"
@@ -780,6 +794,7 @@ async function book() {
           </template>
           <p v-if="!hoursConfigured" class="mt-2 text-[11.5px] text-ink-faint">{{ t('No working hours set up, so 08:00–20:00 counts as open.', 'No hay horario configurado; se toma de 08:00 a 20:00.') }}</p>
         </div>
+        </template>
 
         <template v-if="moving">
           <div v-if="reasons.length" class="flex flex-wrap gap-1.5" role="radiogroup" :aria-label="t('Reason', 'Motivo')">
@@ -848,12 +863,14 @@ async function book() {
         </AppButton>
       </template>
 
-      <div class="flex items-center justify-center gap-5 pb-1">
-        <label v-if="!loading && !loadError" class="relative text-[13.5px] font-normal text-brand-text">
+      <!-- Opaque and kept at the bottom, so the times scroll under it rather
+           than show through it (8 Dec 2026). Placed: Cancel only. -->
+      <div class="sticky -bottom-5 -mx-4 flex items-center justify-center gap-5 bg-surface px-4 pb-1 pt-1">
+        <label v-if="!loading && !loadError && !placed" class="relative text-[13.5px] font-normal text-brand-text">
           {{ t('Other date…', 'Otra fecha…') }}
           <input type="date" :min="todayKey" class="absolute inset-0 h-full w-full cursor-pointer opacity-0" data-cy="book-other-date" @change="onOtherDate" />
         </label>
-        <AppButton variant="quiet" @click="emit('close')">{{ t('Not now', 'Ahora no') }}</AppButton>
+        <AppButton variant="quiet" @click="emit('close')">{{ placed ? t('Cancel', 'Cancelar') : t('Not now', 'Ahora no') }}</AppButton>
       </div>
     </div>
   </div>

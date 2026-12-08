@@ -11,7 +11,10 @@
 // the row-swipe reveal) rather than a hand-rolled rAF loop -- the compositor
 // runs it smoothly with no per-frame JS, and unlike rAF it isn't paused by
 // the page-visibility throttling some WebViews apply mid-gesture.
-export function useSwipeBack(onBack: () => void) {
+// `canStart` lets a caller turn the gesture down for one touch (the whole-
+// screen version in layouts/practitioner.vue does, on a tab's own screen or
+// with a sheet open).
+export function useSwipeBack(onBack: () => void, opts: { canStart?: (e: TouchEvent) => boolean } = {}) {
   const active = ref(false)
   const dragging = ref(false)
   const dragX = ref(0)
@@ -26,7 +29,7 @@ export function useSwipeBack(onBack: () => void) {
 
   function onTouchStart(e: TouchEvent) {
     const t = e.touches[0]
-    if (!t || t.clientX > 24) {
+    if (!t || t.clientX > 24 || (opts.canStart && !opts.canStart(e))) {
       tracking = false
       return
     }

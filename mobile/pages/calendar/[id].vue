@@ -3,11 +3,12 @@
 // note as a document, with nothing between it and the practitioner but what
 // must not be missed.
 //
-//   top bar      back, the patient's name, and the history (VisitHistorySheet)
-//   red flag     always in view under it, never folded -- the one red thing
-//   "Ficha · …"  one line that opens who the patient is (VisitPatientSheet:
-//                the web's own patient column -- reason, notes, plan, type,
-//                tags)
+//   top bar      back and the record, then the patient: photo, name, "10:30 ·
+//                Ajuste · visita 4 de 12" (8 Dec 2026, canvas M1)
+//   flags        the red flag and the yellow one, always in view, never folded
+//   type         "Mantenimiento ▾" (PatientTypeSheet) and why they come
+//   tabs         Nota · Ficha (the web's own patient column) · Historial
+//                (VisitHistoryList) · Archivos (StaffPatientFiles)
 //   the note     a template link (SOAP or free text), the SOAP fields with what
 //                each said last time in grey under it (usePreviousVisitNote,
 //                reference only), the listing inside Action as chips that
@@ -65,7 +66,7 @@ interface Appointment {
   clinic_id: string | null
   room_id: string | null
   team_members: { full_name: string } | null
-  patients: { first_name: string; last_name: string | null; red_flags: string | null; sticky_note: string | null; chief_complaint: string | null; date_of_birth: string | null } | null
+  patients: { first_name: string; last_name: string | null; red_flags: string | null; yellow_flags: string | null; sticky_note: string | null; chief_complaint: string | null; date_of_birth: string | null } | null
   appointment_types: { name: string; default_price_cents: number } | null
   clinics: { timezone: string | null } | null
 }
@@ -86,7 +87,7 @@ async function loadAppointment() {
   const { data } = await supabase
     .from('appointments')
     .select(
-      'id, patient_id, starts_at, ends_at, status, note, checked_in_at, flow_with_practitioner_at, flow_checkout_at, confirmation_status, source, appointment_type_id, practitioner_id, clinic_id, room_id, team_members(full_name), patients(first_name, last_name, red_flags, sticky_note, chief_complaint, date_of_birth), appointment_types(name, default_price_cents), clinics(timezone)',
+      'id, patient_id, starts_at, ends_at, status, note, checked_in_at, flow_with_practitioner_at, flow_checkout_at, confirmation_status, source, appointment_type_id, practitioner_id, clinic_id, room_id, team_members(full_name), patients(first_name, last_name, red_flags, yellow_flags, sticky_note, chief_complaint, date_of_birth), appointment_types(name, default_price_cents), clinics(timezone)',
     )
     .eq('id', appointmentId)
     .maybeSingle()
@@ -136,25 +137,44 @@ async function loadPlan() {
     .lt('starts_at', a.starts_at)
   visitNumber.value = (count ?? 0) + 1
 }
-// "Ficha · motivo, notas, plan 11/12, tipo": what is behind the line, so it is
-// worth the tap.
-const patientLine = computed(() => {
+// "10:30 · Ajuste · visita 4 de 12", under the name.
+const visitLine = computed(() => {
   const a = appointment.value
-  const p = a?.patients
-  const parts: string[] = []
-  if (p?.chief_complaint?.trim()) parts.push(t('reason', 'motivo'))
-  if (p?.sticky_note?.trim() || a?.note?.trim()) parts.push(t('notes', 'notas'))
-  if (plan.value) parts.push(plan.value.total_visits && visitNumber.value ? `${t('plan', 'plan')} ${visitNumber.value}/${plan.value.total_visits}` : t('plan', 'plan'))
-  parts.push(t('type', 'tipo'))
-  return `${t('Patient', 'Ficha')} · ${parts.join(', ')}`
+  if (!a) return ''
+  const n = plan.value?.total_visits && visitNumber.value ? t(`visit ${visitNumber.value} of ${plan.value.total_visits}`, `visita ${visitNumber.value} de ${plan.value.total_visits}`) : ''
+  return [clinicTimeLabel(new Date(a.starts_at), timeZone.value), typeName.value, n].filter(Boolean).join(' · ')
 })
+const initials = computed(() => [appointment.value?.patients?.first_name, appointment.value?.patients?.last_name].map((x) => x?.trim().charAt(0) ?? '').join('').toUpperCase())
 const redFlags = computed(() => appointment.value?.patients?.red_flags?.trim() ?? '')
-const patientOpen = ref(false)
-const historyOpen = ref(false)
+const yellowFlag = computed(() => appointment.value?.patients?.yellow_flags?.trim() ?? '')
+const reason = computed(() => appointment.value?.patients?.chief_complaint?.trim() ?? '')
+
+// The patient's type, "Mantenimiento ▾": changed in PatientTypeSheet.
+const typeNames = ref<string[]>([])
+async function loadTypes() {
+  const a = appointment.value
+  if (!a) return
+  const { data } = await supabase.from('patient_type_members').select('patient_types(name)').eq('patient_id', a.patient_id)
+  typeNames.value = ((data ?? []) as unknown as { patient_types: { name: string } | null }[]).map((r) => r.patient_types?.name).filter((x): x is string => !!x)
+}
+const typeOpen = ref(false)
+const canEditType = computed(() => can('patients_edit') && !readOnlyCalendar.value)
+
+// Nota · Ficha · Historial · Archivos
+type Tab = 'note' | 'patient' | 'history' | 'files'
+const tab = ref<Tab>('note')
+const TABS = computed<{ key: Tab; label: string }[]>(() =>
+  [
+    { key: 'note' as const, label: t('Note', 'Nota') },
+    { key: 'patient' as const, label: t('Patient', 'Ficha') },
+    canReadNotes.value ? { key: 'history' as const, label: t('History', 'Historial') } : null,
+    { key: 'files' as const, label: t('Files', 'Archivos') },
+  ].filter((x): x is { key: Tab; label: string } => !!x),
+)
 const historyFilter = ref<'all' | 'exercise'>('all')
 function openHistory(filter: 'all' | 'exercise' = 'all') {
   historyFilter.value = filter
-  historyOpen.value = true
+  tab.value = 'history'
 }
 
 // -- Today's note ------------------------------------------------------------------
@@ -242,7 +262,7 @@ const noteStatus = computed(() => {
       if (note.errorKind.value === 'refused') return { text: t("Not saved: your role can't change this note", 'No guardada: tu rol no puede cambiar esta nota'), retry: false }
       return { text: t('Not saved', 'Sin guardar'), retry: true }
     default:
-      return { text: canWriteNotes.value ? t('Saved as you type', 'Se guarda mientras escribes') : '', retry: false }
+      return { text: note.savedAt.value ? `✓ ${t('Saved', 'Guardado')} · ${clinicTimeLabel(note.savedAt.value, timeZone.value)}` : '', retry: false }
   }
 })
 const addStatus = computed(() => {
@@ -413,6 +433,7 @@ function leave() {
 onMounted(async () => {
   await loadAppointment()
   loadPlan()
+  loadTypes()
 })
 // Notes need to know the role first: whether to show them, and which note
 // this person may write.
@@ -430,23 +451,31 @@ watch(
 
 <template>
   <div class="flex h-full min-h-0 flex-col bg-surface">
-    <!-- Back, who, the history -->
-    <header class="flex shrink-0 items-center gap-1 border-b border-line px-1.5 pb-1 pt-1">
-      <button type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] text-ink-900 active:bg-surface-subtle" :title="t('Back', 'Volver')" :aria-label="t('Back', 'Volver')" data-cy="visit-back" @click="goBack">
-        <AppChevron dir="left" :size="22" />
-      </button>
-      <h1 class="min-w-0 flex-1 truncate py-2.5 text-[18px] font-semibold tracking-[-0.01em] text-ink-900" data-cy="visit-patient-name">{{ appointment ? fullName : t('Visit', 'Visita') }}</h1>
-      <button
-        v-if="appointment && canReadNotes"
-        type="button"
-        class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] text-ink-700 active:bg-surface-subtle"
-        :title="t('History', 'Historial')"
-        :aria-label="t('History', 'Historial')"
-        data-cy="visit-history"
-        @click="openHistory()"
-      >
-        <svg class="h-5 w-5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9M2.5 2.5v2.6h2.6M8 5v3.2l2.2 1.3" /></svg>
-      </button>
+    <!-- Back and the record; then who -->
+    <header class="shrink-0 px-1.5 pt-1">
+      <div class="flex items-center gap-0.5">
+        <button type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] text-ink-900 active:bg-surface-subtle" :aria-label="t('Back', 'Volver')" data-cy="visit-back" @click="goBack">
+          <AppChevron dir="left" :size="22" />
+        </button>
+        <span class="flex-1" />
+        <NuxtLink
+          v-if="appointment"
+          :to="`/patients/${appointment.patient_id}`"
+          class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] text-ink-700 active:bg-surface-subtle"
+          :aria-label="t('Open the record', 'Abrir la ficha')"
+          data-cy="visit-open-record"
+        >
+          <svg class="h-5 w-5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5L8 8M11.5 9.5v4h-9v-9h4" /></svg>
+        </NuxtLink>
+      </div>
+      <div v-if="appointment" class="flex items-center gap-3 px-2.5 pb-1 pt-0.5">
+        <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-subtle text-[15px] font-semibold text-ink-700" aria-hidden="true">{{ initials }}</span>
+        <div class="min-w-0 flex-1">
+          <h1 class="break-words text-[19px] font-semibold leading-tight tracking-[-0.01em] text-ink-900" data-cy="visit-patient-name">{{ fullName }}</h1>
+          <p class="text-[13px] tabular-nums text-ink-muted" data-cy="visit-line">{{ visitLine }}</p>
+        </div>
+      </div>
+      <h1 v-else class="px-2.5 py-2 text-[18px] font-semibold text-ink-900">{{ t('Visit', 'Visita') }}</h1>
     </header>
 
     <div v-if="loading" class="flex-1 space-y-3 px-5 py-4">
@@ -456,19 +485,62 @@ watch(
     <p v-else-if="!appointment" class="flex flex-1 items-center justify-center px-6 text-center text-sm text-ink-muted">{{ t('Appointment not found.', 'Cita no encontrada.') }}</p>
 
     <template v-else>
-      <!-- What must not be missed, always in view: the red flag, then the way to the rest -->
-      <div class="shrink-0 px-4 pt-3 md:px-[max(1.5rem,calc((100%_-_44rem)/2))]">
-        <div v-if="redFlags" class="mb-2 flex items-start gap-2.5 rounded-[10px] border border-danger-border bg-danger-bg px-3.5 py-2.5 text-[14px] font-medium leading-[1.45] text-danger-text" role="note" :aria-label="t('Red flag', 'Alerta roja')" data-cy="visit-red-flags">
+      <!-- What must not be missed, always in view: the red flag and the yellow one -->
+      <div class="shrink-0 px-4 pt-2 md:px-[max(1.5rem,calc((100%_-_44rem)/2))]">
+        <div v-if="redFlags" class="mb-1.5 flex items-start gap-2.5 rounded-[10px] border border-danger-border bg-danger-bg px-3.5 py-2.5 text-[14px] font-medium leading-[1.45] text-danger-text" role="note" :aria-label="t('Red flag', 'Alerta roja')" data-cy="visit-red-flags">
           <svg class="mt-0.5 h-4 w-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14V2.5M4 3h7.5l-1.5 2.75L11.5 8.5H4" /></svg>
           <span class="min-w-0 whitespace-pre-wrap break-words">{{ redFlags }}</span>
         </div>
-        <button type="button" class="flex min-h-11 w-full items-center gap-2 border-b border-line text-left text-[14px] text-ink-700" :aria-label="t('Open the patient sheet', 'Abrir la ficha')" data-cy="visit-patient-line" @click="patientOpen = true">
-          <span class="min-w-0 flex-1 truncate">{{ patientLine }}</span>
-          <AppChevron dir="right" :size="14" class="shrink-0 text-ink-muted" />
-        </button>
+        <div v-if="yellowFlag" class="mb-1.5 flex items-start gap-2.5 rounded-[10px] border border-warning-border bg-warning-bg px-3.5 py-2.5 text-[14px] leading-[1.45] text-warning-text" role="note" :aria-label="t('Yellow flag', 'Alerta amarilla')" data-cy="visit-yellow-flag">
+          <svg class="mt-0.5 h-4 w-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14V2.5M4 3h7.5l-1.5 2.75L11.5 8.5H4" /></svg>
+          <span class="min-w-0 whitespace-pre-wrap break-words">{{ yellowFlag }}</span>
+        </div>
+        <!-- Their type and why they come -->
+        <div class="flex min-w-0 items-center gap-2 py-1">
+          <button
+            type="button"
+            class="flex h-9 max-w-[55%] shrink-0 items-center gap-1 rounded-pill border border-line-control px-3 text-[13.5px] text-ink-900 active:bg-surface-subtle disabled:opacity-60"
+            :disabled="!canEditType"
+            :aria-label="t('Change the patient type', 'Cambiar el tipo de paciente')"
+            data-cy="visit-patient-type"
+            @click="typeOpen = true"
+          >
+            <span class="min-w-0 truncate">{{ typeNames.join(', ') || t('No type', 'Sin tipo') }}</span>
+            <AppChevron v-if="canEditType" dir="down" :size="14" class="shrink-0 text-ink-muted" />
+          </button>
+          <p v-if="reason" class="min-w-0 flex-1 truncate text-[13px] text-ink-muted" data-cy="visit-reason"><span class="text-ink-700">{{ t('Reason', 'Motivo') }}:</span> {{ reason }}</p>
+        </div>
+        <!-- Nota · Ficha · Historial · Archivos -->
+        <div role="tablist" :aria-label="t('Visit', 'Visita')" class="-mx-1 flex border-b border-line" data-cy="visit-tabs">
+          <button
+            v-for="x in TABS"
+            :key="x.key"
+            type="button"
+            role="tab"
+            :aria-selected="tab === x.key"
+            class="relative flex h-11 flex-1 items-center justify-center text-[14px]"
+            :class="tab === x.key ? 'font-semibold text-ink-900' : 'text-ink-muted'"
+            :data-cy="`visit-tab-${x.key}`"
+            @click="tab = x.key"
+          >
+            {{ x.label }}
+            <span v-if="tab === x.key" class="absolute inset-x-3 -bottom-px h-0.5 rounded-full bg-ink-900" aria-hidden="true" />
+          </button>
+        </div>
       </div>
 
-      <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-6 md:px-[max(1.5rem,calc((100%_-_44rem)/2))]" :style="keyboardHeight ? { paddingBottom: `${keyboardHeight + 16}px` } : undefined" data-cy="visit-note">
+      <!-- Ficha: the web's own patient column -->
+      <div v-if="tab === 'patient'" class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-1 pb-6 md:px-[max(1rem,calc((100%_-_44rem)/2))]" data-cy="visit-tab-patient-panel">
+        <PractitionerPatientRail :patient-id="appointment.patient_id" :appointment-id="appointment.id" :starts-at="appointment.starts_at" :status="appointment.status" :visit-meta="visitMeta" :appointment-note="appointment.note" class="[&>div]:!px-4 [&>div]:!pt-3" />
+      </div>
+      <!-- Historial -->
+      <VisitHistoryList v-else-if="tab === 'history'" :patient-id="appointment.patient_id" :appointment-id="appointment.id" :initial-filter="historyFilter" class="min-h-0 flex-1 md:px-[max(0px,calc((100%_-_44rem)/2))]" />
+      <!-- Archivos -->
+      <div v-else-if="tab === 'files'" class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 pb-6 pt-3 md:px-[max(1.5rem,calc((100%_-_44rem)/2))]" data-cy="visit-tab-files-panel">
+        <StaffPatientFiles v-if="context" :patient-id="appointment.patient_id" :account-id="context.accountId" :team-member-id="context.teamMemberId" />
+      </div>
+
+      <div v-show="tab === 'note'" class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-5 pb-6 md:px-[max(1.5rem,calc((100%_-_44rem)/2))]" :style="keyboardHeight ? { paddingBottom: `${keyboardHeight + 16}px` } : undefined" data-cy="visit-note">
         <p v-if="appointment.status === 'cancelled'" class="mt-3 rounded-[12px] bg-surface-subtle px-3.5 py-3 text-[14px] text-ink-700">{{ t('This visit was cancelled.', 'Esta cita se canceló.') }}</p>
         <p v-else-if="appointment.status === 'no_show'" class="mt-3 rounded-[12px] bg-surface-subtle px-3.5 py-3 text-[14px] text-ink-700">{{ t('Marked as a no-show.', 'Marcada como no vino.') }}</p>
 
@@ -625,17 +697,7 @@ watch(
       </div>
     </template>
 
-    <VisitPatientSheet
-      v-if="patientOpen && appointment"
-      :patient-id="appointment.patient_id"
-      :appointment-id="appointment.id"
-      :starts-at="appointment.starts_at"
-      :status="appointment.status"
-      :visit-meta="visitMeta"
-      :appointment-note="appointment.note"
-      @close="patientOpen = false; loadPlan()"
-    />
-    <VisitHistorySheet v-if="historyOpen && appointment" :patient-id="appointment.patient_id" :appointment-id="appointment.id" :patient-name="fullName" :initial-filter="historyFilter" @close="historyOpen = false" />
+    <PatientTypeSheet v-if="typeOpen && appointment" :patient-id="appointment.patient_id" @changed="(n) => (typeNames = n)" @close="typeOpen = false" />
     <VisitCheckoutSheet
       v-if="sheetOpen && appointment"
       :appointment="appointment"

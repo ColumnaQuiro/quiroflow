@@ -77,6 +77,7 @@ interface Practitioner { id: string; full_name: string; color: string | null; bu
 
 const supabase = useSupabaseClient()
 const route = useRoute()
+const router = useRouter()
 const t = useT()
 const locale = computed(() => t('en-GB', 'es-ES'))
 const { context, loading: contextLoading, restricted, ownDiaryOnly, can } = usePractitionerContext()
@@ -280,6 +281,10 @@ function setWho(v: string) {
 }
 const who = computed(() => {
   const me = context.value?.teamMemberId ?? null
+  // Placing a visit (below) opens on the diary it is for, without changing
+  // the one this phone remembers.
+  const placeWho = typeof route.query.practitioner === 'string' && route.query.place === '1' ? route.query.practitioner : null
+  if (placeWho && !ownDiaryOnly.value && practitioners.value.some((p) => p.id === placeWho)) return placeWho
   if (ownDiaryOnly.value) return me ?? ALL_PRACTITIONERS
   const c = chosenWho.value
   // A practitioner since removed from this clinic falls back like a first visit.
@@ -598,6 +603,29 @@ function shiftDay(n: number) {
   day.value = addDaysToDate(day.value, n * (isWeek.value ? 7 : isThree.value ? 3 : 1))
   selectedId.value = null
 }
+// Swiping sideways does what the arrows do (8 Dec 2026): over the agenda, the
+// day (three days, the week) the view shows; over the week strip, the week.
+// A swipe is quick, long and mostly sideways, so a scroll, a held slot or a
+// dragged visit is never one.
+let swipeStart: { x: number; y: number; at: number } | null = null
+function onSwipeStart(e: TouchEvent) {
+  const f = e.touches[0]
+  swipeStart = e.touches.length === 1 && f ? { x: f.clientX, y: f.clientY, at: Date.now() } : null
+}
+function onSwipeEnd(e: TouchEvent, unit: 'view' | 'week') {
+  const s = swipeStart
+  swipeStart = null
+  const f = e.changedTouches[0]
+  if (!s || !f || drag.value) return
+  const dx = f.clientX - s.x
+  const dy = f.clientY - s.y
+  if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 2 || Date.now() - s.at > HOLD_MS) return
+  const n = dx < 0 ? 1 : -1
+  if (unit === 'week' && !isWeek.value) {
+    day.value = addDaysToDate(day.value, n * 7)
+    selectedId.value = null
+  } else shiftDay(n)
+}
 
 // -- Geometry -----------------------------------------------------------------
 const HOUR = computed(() => Math.round((wide.value && !short.value ? 72 : 64) * CALENDAR_SIZE_SCALE[calendarView.size]))
@@ -915,6 +943,9 @@ function practitionerBadge(a: Appointment, c: Column): PractitionerBadgeView | n
 const selectedId = ref<string | null>(null)
 const selected = computed(() => appointments.value.find((a) => a.id === selectedId.value) ?? null)
 function open(a: Appointment) {
+  // Placing a visit: a tap on another one picks its time (onPlaceTap), as
+  // clinics that see two patients at once book beside each other.
+  if (placing.value) return
   if (suppressClick) {
     suppressClick = false
     return
@@ -995,6 +1026,69 @@ function say(message: string) {
   clearTimeout(noticeTimer)
   noticeTimer = setTimeout(() => (notice.value = ''), 3500)
 }
+// -- Placing a visit (8 Dec 2026, canvas C4) -------------------------------------
+// Opened by usePlaceInCalendar: the next visit from the checkout sheet, a
+// move, the record's «Reservar». The agenda is the picker -- a tap on a moment
+// picks it, with who else is booked around it in view -- and a short sheet
+// confirms it (BookVisitSheet `placed`), then the app goes back where it was.
+interface PlaceInfo { name: string; typeName: string | null; duration: number; move: { id: string; startsAt: string; endsAt: string; roomId: string | null; practitionerId: string | null; typeId: string | null } | null }
+const placing = computed(() => {
+  const q = route.query
+  if (q.place !== '1' || typeof q.patient !== 'string') return null
+  const str = (v: unknown) => (typeof v === 'string' && v ? v : null)
+  return { patientId: q.patient, typeId: str(q.type), practitionerId: str(q.practitioner), move: str(q.move), plan: q.plan === '1' }
+})
+const placeInfo = ref<PlaceInfo | null>(null)
+const placedAt = ref<{ date: string; minute: number; practitionerId: string | null; roomId?: string | null } | null>(null)
+watch(placing, async (p) => {
+  placedAt.value = null
+  placeInfo.value = null
+  if (!p) return
+  if (typeof route.query.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(route.query.day)) day.value = route.query.day
+  const [patient, type, moving] = await Promise.all([
+    supabase.from('patients').select('first_name, last_name').eq('id', p.patientId).maybeSingle(),
+    p.typeId ? supabase.from('appointment_types').select('name, duration_minutes').eq('id', p.typeId).maybeSingle() : Promise.resolve({ data: null }),
+    p.move ? supabase.from('appointments').select('id, starts_at, ends_at, room_id, practitioner_id, appointment_type_id').eq('id', p.move).maybeSingle() : Promise.resolve({ data: null }),
+  ])
+  const pt = patient.data as { first_name: string; last_name: string | null } | null
+  const ty = type.data as { name: string; duration_minutes: number | null } | null
+  const mv = moving.data as { id: string; starts_at: string; ends_at: string; room_id: string | null; practitioner_id: string | null; appointment_type_id: string | null } | null
+  const duration = mv ? Math.round((Date.parse(mv.ends_at) - Date.parse(mv.starts_at)) / 60000) : (ty?.duration_minutes ?? 30)
+  placeInfo.value = {
+    name: pt ? shortPatientName(pt.first_name, pt.last_name) : '',
+    typeName: ty?.name ?? null,
+    duration: Math.max(5, duration),
+    move: mv ? { id: mv.id, startsAt: mv.starts_at, endsAt: mv.ends_at, roomId: mv.room_id, practitionerId: mv.practitioner_id, typeId: mv.appointment_type_id } : null,
+  }
+}, { immediate: true })
+const placedStart = computed(() => (placedAt.value ? new Date(wallClockToUtc(placedAt.value.date, hhmm(placedAt.value.minute), tz.value)).toISOString() : null))
+const placedGhost = computed(() => {
+  const at = placedAt.value
+  if (!at || !placeInfo.value) return null
+  const col = columns.value.find((c) => c.date === at.date && (c.roomId === undefined || c.roomId === (at.roomId ?? null)) && (columnPractitioner(c) === at.practitionerId || columns.value.length === 1))
+  if (!col) return null
+  return { columnKey: col.key, top: yOf(at.minute), height: Math.max(yOf(at.minute + placeInfo.value.duration) - yOf(at.minute), 22), label: `${placeInfo.value.name} · ${hhmm(at.minute)}` }
+})
+function onPlaceTap(e: MouseEvent, c: Column) {
+  if (!placing.value || readOnly.value) return
+  if ((e.target as HTMLElement).closest('[data-block]')) return
+  const m = minuteAtY(e.currentTarget as HTMLElement, e.clientY)
+  placedAt.value = { date: c.date, minute: m, practitionerId: columnPractitioner(c) ?? placing.value.practitionerId, roomId: c.roomId }
+  navigator.vibrate?.(10)
+}
+const { showToast } = useToast()
+function leavePlacing(message?: string) {
+  placedAt.value = null
+  if (message) showToast(message)
+  if (window.history.state?.back) router.back()
+  else router.replace({ path: '/calendar', query: { day: day.value } })
+}
+async function afterPlaced(b: { appointmentId: string; count?: number }) {
+  const moved = !!placeInfo.value?.move
+  await load(true)
+  leavePlacing(moved ? t('Visit moved.', 'Cita movida.') : b.count && b.count > 1 ? t(`${b.count} visits booked.`, `${b.count} citas reservadas.`) : t('Visit booked.', 'Cita reservada.'))
+}
+
 function columnPractitioner(c: Column) {
   if (c.practitionerId || who.value === UNASSIGNED_PRACTITIONER) return c.practitionerId
   return amPractitioner.value ? context.value!.teamMemberId : null
@@ -1042,6 +1136,8 @@ function cancelHold() {
   pressStart = null
 }
 function onSlotDown(e: PointerEvent, c: Column) {
+  // Placing a visit: a plain tap picks the moment (onPlaceTap), no hold.
+  if (placing.value) return
   if (readOnly.value || (e.target as HTMLElement).closest('[data-appt],[data-block]')) return
   const column = e.currentTarget as HTMLElement
   pressStart = { x: e.clientX, y: e.clientY }
@@ -1157,6 +1253,16 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
 
 <template>
   <div class="flex h-full min-h-0 select-none flex-col bg-surface-page" style="-webkit-touch-callout: none" @pointermove="onPointerMove" @pointerup="onPointerUp" @pointercancel="onPointerUp">
+    <!-- Placing a visit: who, what, and the way out (canvas C4) -->
+    <div v-if="placing" class="flex shrink-0 items-center gap-3 border-b border-brand-tintBorder bg-brand-tint px-4 py-2.5 short:pr-[calc(env(safe-area-inset-right)+1rem)]" role="status" data-cy="agenda-placing">
+      <div class="min-w-0 flex-1">
+        <p class="truncate text-[15px] font-medium text-brand-text">{{ placeInfo?.move ? t(`Moving ${placeInfo.name}`, `Moviendo a ${placeInfo.name}`) : t(`Placing ${placeInfo?.name ?? ''}`, `Colocando a ${placeInfo?.name ?? ''}`) }}</p>
+        <p class="truncate text-[12.5px] text-brand-text/80">
+          <template v-if="placeInfo?.typeName">{{ placeInfo.typeName }} · </template><template v-if="placeInfo">{{ placeInfo.duration }} min · </template>{{ t('tap a time', 'toca un hueco') }}
+        </p>
+      </div>
+      <button type="button" class="h-11 shrink-0 rounded-ctl px-3 text-[15px] font-medium text-brand-text active:bg-surface/60" data-cy="agenda-placing-cancel" @click="leavePlacing()">{{ t('Cancel', 'Cancelar') }}</button>
+    </div>
     <!-- Day bar, white like the page (assets/css/main.css): the date and four
          buttons on one line, as design E1 lays it out. Privacy mode and "En
          filas" moved into the gear, blocking time into the new-visit sheet
@@ -1242,7 +1348,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
       <!-- The week, always on screen: a tap is that day. The chosen day is a
            brand circle, today's number is brand-coloured; how full each day
            is stays in its label for screen readers, not as dots. -->
-      <div class="flex gap-0.5 px-2 short:hidden" role="group" :aria-label="t('This week', 'Esta semana')" data-cy="agenda-week-strip">
+      <div class="flex gap-0.5 px-2 short:hidden" role="group" :aria-label="t('This week', 'Esta semana')" data-cy="agenda-week-strip" @touchstart.passive="onSwipeStart" @touchend.passive="onSwipeEnd($event, 'week')">
         <button
           v-for="d in weekStrip"
           :key="d.date"
@@ -1336,7 +1442,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
               <div v-else class="min-w-0 flex-1 truncate border-l border-line-row px-2 py-2 text-[12.5px] font-normal text-ink-700">{{ c.name }}</div>
             </template>
           </div>
-          <div ref="scroller" class="min-h-0 flex-1 overflow-y-auto" data-cy="agenda-timeline">
+          <div ref="scroller" class="min-h-0 flex-1 overflow-y-auto" data-cy="agenda-timeline" @touchstart.passive="onSwipeStart" @touchend.passive="onSwipeEnd($event, 'view')">
             <div class="relative flex" :class="narrowWeek ? 'pl-8' : 'pl-12'" :style="{ height: `${totalHeight + 24}px` }">
               <!-- Hour lines -->
               <div v-for="h in hours" :key="h" class="pointer-events-none absolute left-0 right-0 border-t border-line-row" :style="{ top: `${yOf(h * 60)}px` }">
@@ -1362,7 +1468,12 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
                 :style="{ height: `${totalHeight}px` }"
                 data-cy="agenda-column"
                 @pointerdown="onSlotDown($event, c)"
+                @click="onPlaceTap($event, c)"
               >
+                <!-- The visit being placed, where the tap put it -->
+                <div v-if="placedGhost && placedGhost.columnKey === c.key" class="pointer-events-none absolute left-1 right-1 z-[5] flex items-start overflow-hidden rounded-tile border-[1.5px] border-brand bg-brand-tint px-2 py-1 text-[12px] font-medium text-brand-text" :style="{ top: `${placedGhost.top + 1}px`, height: `${placedGhost.height - 2}px` }" data-cy="agenda-placed">
+                  <span class="truncate">{{ placedGhost.label }}</span>
+                </div>
                 <div
                   v-for="x in blocksFor(c)"
                   :key="x.b.id"
@@ -1465,6 +1576,22 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
       <span class="rounded-card bg-ink-900 px-4 py-2 text-[13px] font-normal text-surface shadow-popover" data-cy="agenda-notice">{{ notice }}</span>
     </div>
 
+    <!-- The moment picked while placing: confirm it (no grid of times) -->
+    <BookVisitSheet
+      v-if="placing && placedAt && placedStart"
+      placed
+      :patient-id="placing.patientId"
+      :practitioner-id="placedAt.practitionerId ?? placing.practitionerId"
+      :type-id="placeInfo?.move?.typeId ?? placing.typeId"
+      :suggested-date="placedAt.date"
+      :preferred-start="placedStart"
+      :room-id="placedAt.roomId ?? null"
+      :room-name="placedAt.roomId !== undefined ? roomName(placedAt.roomId ?? null) : null"
+      :follow-plan="placing.plan"
+      :move="placeInfo?.move ? { appointmentId: placeInfo.move.id, startsAt: placeInfo.move.startsAt, endsAt: placeInfo.move.endsAt, roomId: placeInfo.move.roomId, ...(placedAt.roomId !== undefined ? { toRoomId: placedAt.roomId ?? null } : {}) } : null"
+      @booked="afterPlaced"
+      @close="placedAt = null"
+    />
     <NewVisitSheet
       v-if="newVisit"
       :date="newVisit.date ?? day"

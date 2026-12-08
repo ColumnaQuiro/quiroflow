@@ -96,7 +96,9 @@ const locale = computed(() => t('en-GB', 'es-ES'))
 
 <template>
   <div class="flex h-full min-h-0 flex-col bg-surface-page">
-    <AppPageHeader :title="t('Reports', 'Informes')" />
+    <!-- No big title on a tab's own screen (8 Dec 2026). -->
+    <h1 class="sr-only">{{ t('Reports', 'Informes') }}</h1>
+    <div class="h-2 shrink-0" />
 
     <AppSkeletonList v-if="loading" :rows="6" class="min-h-0 flex-1" />
     <p v-else-if="!context || (!hasReports && !seesNumbers)" class="m-4 rounded-card border border-line bg-surface px-3.5 py-3 text-[13.5px] text-ink-muted" data-cy="reports-none">

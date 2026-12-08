@@ -157,7 +157,8 @@ watch(search, () => {
          the search on a grey fill. -->
     <div class="qf-plane qf-lip shrink-0 pl-5 pr-2 pt-3">
       <div class="mb-2 flex min-h-11 items-center gap-0.5">
-        <h1 class="text-[22px] font-semibold tracking-[-0.02em] text-ink-900">{{ t('Patients', 'Pacientes') }}</h1>
+        <!-- No big title on a tab's own screen (8 Dec 2026). -->
+        <h1 class="sr-only">{{ t('Patients', 'Pacientes') }}</h1>
         <span class="flex-1" />
         <!-- A bono pass's QR: straight to today's visit, or the record
         (usePassScan). Only in the app, where there is a camera to ask for. -->

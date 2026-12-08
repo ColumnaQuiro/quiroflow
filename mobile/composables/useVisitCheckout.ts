@@ -46,6 +46,14 @@ export function useVisitCheckout(opts: {
   appointment: () => CheckoutVisit | null | undefined
   /** After a payment or a bono session completed the visit. */
   onCompleted?: () => void | Promise<void>
+  /**
+   * A visit still to come, for a patient holding a bono, opens on the bono
+   * instead of "nothing to charge" (agenda checkout sheet, 8 Dec 2026): the
+   * session is drawn when they come, so Procesar takes nothing for it, and
+   * picking a method charges ahead in money instead. Opt-in: the visit screen
+   * keeps the web's behaviour.
+   */
+  bonoAhead?: boolean
 }) {
   const supabase = useSupabaseClient()
   const t = useT()
@@ -161,7 +169,8 @@ export function useVisitCheckout(opts: {
   const freeVisitHasOffer = computed(() => canAddService.value || (canSellBono.value && bonoTemplates.value.length > 0))
   const checkoutOffered = computed(
     () =>
-      chargingReady.value &&
+      bonoAheadOffered.value ||
+      (chargingReady.value &&
       !readOnlyCalendar.value &&
       (processing.value ||
         (can('billing_access') &&
@@ -170,7 +179,7 @@ export function useVisitCheckout(opts: {
           invoice.value?.status !== 'paid' &&
           invoice.value?.status !== 'void' &&
           !(appointmentIsUpcoming.value && !invoice.value && !chargeAhead.value) &&
-          (activePackages.value.length > 0 || (can('payments_allocate') && dueCents.value > 0) || (freeVisit.value && freeVisitHasOffer.value)))),
+          (activePackages.value.length > 0 || (can('payments_allocate') && dueCents.value > 0) || (freeVisit.value && freeVisitHasOffer.value))))),
   )
 
   // Charging ahead, as the web's VisitCheckout: a visit still to come raises
@@ -193,6 +202,21 @@ export function useVisitCheckout(opts: {
       activePackages.value.length === 0 &&
       dueCents.value > 0,
   )
+  // A visit to come for someone holding a bono (opts.bonoAhead): the bono is
+  // shown chosen, and taking nothing for it now is a valid Procesar.
+  const bonoAheadOffered = computed(
+    () =>
+      !!opts.bonoAhead &&
+      chargingReady.value &&
+      !readOnlyCalendar.value &&
+      ahead.value &&
+      opts.appointment()?.status === 'booked' &&
+      can('billing_access') &&
+      !packageCoverage.value &&
+      activePackages.value.length > 0,
+  )
+  /** The bono is picked for a visit still to come: its session is drawn when they come. */
+  const bonoWhenTheyCome = computed(() => ahead.value && !!checkoutPackage.value)
   function startChargeAhead() {
     chargeAhead.value = true
     pickCheckout('money')
@@ -234,6 +258,8 @@ export function useVisitCheckout(opts: {
   function pickCheckout(value: string) {
     checkoutChosen = true
     checkoutChoice.value = value
+    // Ahead with a bono: a method charges the visit ahead, the bono undoes it.
+    if (bonoAheadOffered.value) chargeAhead.value = value === 'money'
     if (value === 'sell' && bonoTemplates.value.length === 0) void loadBonoTemplates()
   }
   /** Paying in money with a given method: the sheet lists each method as its own choice. */
@@ -278,7 +304,7 @@ export function useVisitCheckout(opts: {
   /** Whether process() has something it can do with what is chosen. */
   const canProcess = computed(() => {
     if (checkoutChoice.value === '') return false
-    if (checkoutChoice.value === 'sell') return !!sellTemplate.value && !sellSpecialInvalid.value
+    if (checkoutChoice.value === 'sell') return !ahead.value && !!sellTemplate.value && !sellSpecialInvalid.value
     return !!checkoutPackage.value || canTakeMoney.value
   })
   /** How it is paid, in a few words for a button: "con bono", "45,00 €". */
@@ -299,6 +325,7 @@ export function useVisitCheckout(opts: {
   })
   const checkoutLabel = computed(() => {
     if (saving.value || processing.value) return t('Processing…', 'Procesando…')
+    if (bonoWhenTheyCome.value) return t('Process', 'Procesar')
     if (checkoutPackage.value) return t(`Process · 1 session of ${checkoutPackage.value.package_name}`, `Procesar · 1 sesión de ${checkoutPackage.value.package_name}`)
     if (checkoutChoice.value === '') return t('Process · choose a bono', 'Procesar · elige un bono')
     if (checkoutChoice.value === 'sell') {
@@ -330,6 +357,8 @@ export function useVisitCheckout(opts: {
         if (sold) sellId.value = ''
         return !!sold && !error.value
       }
+      // Its session is drawn when they come, not ahead of it.
+      if (bonoWhenTheyCome.value) return true
       if (checkoutPackage.value) {
         await charging.usePackageSession(checkoutPackage.value)
         return !error.value
@@ -385,6 +414,8 @@ export function useVisitCheckout(opts: {
     checkoutOffered,
     ahead,
     aheadOffered,
+    bonoAheadOffered,
+    bonoWhenTheyCome,
     startChargeAhead,
     paidAhead,
     finishable,

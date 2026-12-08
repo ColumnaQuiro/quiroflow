@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// The patient's history, from the open visit's clock icon (Mi día redesign,
-// canvas A4): earlier notes, forms, files, exercises given and posture
-// assessments as one timeline, newest first -- read by the web's own
+// The patient's history (Mi día redesign, canvas A4), in the visit's
+// Historial tab (8 Dec 2026; it was a sheet from a clock icon before):
+// earlier notes, forms, files, exercises given and posture assessments as one timeline, newest first -- read by the web's own
 // useMyDayHistory, under the same RLS, so a role that may not see one of them
 // has none of it here. A search, the web's filter chips, and each entry opens:
 // a note or a form unfolds in place, in full; a file, the exercises or a
@@ -9,13 +9,15 @@
 import { normalizeSearchTerm } from '../../utils/searchText'
 import type { MyDayHistoryFilter, MyDayHistoryItem } from '../../composables/useMyDayHistory'
 
-const props = defineProps<{ patientId: string; appointmentId: string; patientName: string; initialFilter?: MyDayHistoryFilter }>()
-const emit = defineEmits<{ close: [] }>()
+const props = defineProps<{ patientId: string; appointmentId: string; initialFilter?: MyDayHistoryFilter }>()
 const t = useT()
 
 const { items, loading, counts, day } = useMyDayHistory({ patientId: () => props.patientId, appointmentId: () => props.appointmentId })
 
 const filter = ref<MyDayHistoryFilter>(props.initialFilter ?? 'all')
+watch(() => props.initialFilter, (f) => {
+  if (f) filter.value = f
+})
 const FILTERS = computed<{ key: MyDayHistoryFilter; label: string }[]>(() => [
   { key: 'all', label: t('All', 'Todo') },
   { key: 'note', label: t('Notes', 'Notas') },
@@ -67,21 +69,7 @@ function tap(i: MyDayHistoryItem) {
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex flex-col justify-end bg-black/40 md:items-center md:justify-center" data-cy="visit-history-sheet" v-backdrop-close="() => emit('close')">
-    <div
-      v-sheet-drag="() => emit('close')"
-      class="flex h-[calc(100%-24px)] w-full flex-col overflow-hidden rounded-t-[22px] bg-surface shadow-popover md:h-[88%] md:max-w-[600px] md:rounded-[18px]"
-      role="dialog"
-      aria-modal="true"
-      :aria-label="t(`History · ${patientName}`, `Historial · ${patientName}`)"
-    >
-      <div class="mx-auto mb-1 mt-2 h-1 w-[38px] shrink-0 rounded-full bg-line-control md:hidden" />
-      <div class="flex shrink-0 items-center gap-2 pl-5 pr-2">
-        <h2 class="min-w-0 flex-1 truncate text-[20px] font-semibold tracking-[-0.015em] text-ink-900">{{ t('History', 'Historial') }}</h2>
-        <button type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] text-ink-700 active:bg-surface-subtle" :title="t('Close', 'Cerrar')" :aria-label="t('Close', 'Cerrar')" data-cy="visit-history-close" @click="emit('close')">
-          <svg class="h-5 w-5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" /></svg>
-        </button>
-      </div>
+  <div class="flex min-h-0 flex-col" data-cy="visit-history-list">
       <div class="shrink-0 px-5 pt-2">
         <label class="flex h-11 items-center gap-2.5 rounded-[12px] bg-surface-subtle px-3.5 text-ink-muted">
           <svg class="h-4 w-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5l3 3" /></svg>
@@ -105,7 +93,7 @@ function tap(i: MyDayHistoryItem) {
         </button>
       </div>
 
-      <div class="min-h-0 flex-1 overflow-y-auto px-5" style="padding-bottom: max(env(safe-area-inset-bottom), 1rem)">
+      <div class="min-h-0 flex-1 overflow-y-auto px-5" >
         <div v-if="loading" class="space-y-4 pt-2">
           <UiSkeleton v-for="i in 4" :key="i" class="h-12 w-full rounded-ctl" />
         </div>
@@ -133,6 +121,5 @@ function tap(i: MyDayHistoryItem) {
           </li>
         </ul>
       </div>
-    </div>
   </div>
 </template>

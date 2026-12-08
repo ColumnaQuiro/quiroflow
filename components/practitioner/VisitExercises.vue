@@ -58,14 +58,14 @@ const searchId = useId()
       <span
         v-for="a in assigned"
         :key="a.id"
-        class="inline-flex h-[30px] items-center gap-1 rounded-pill bg-surface-subtle pl-3 pr-1 text-[12.5px] text-ink-800"
+        class="inline-flex h-[30px] min-w-0 max-w-full items-center gap-1 rounded-pill bg-surface-subtle pl-3 pr-1 text-[12.5px] text-ink-800"
         data-cy="visit-exercise"
       >
-        <span class="truncate">{{ a.exercises?.name }}<template v-if="exerciseDoseLabel(a, t)"> · {{ exerciseDoseLabel(a, t) }}</template></span>
+        <span class="min-w-0 truncate">{{ a.exercises?.name }}<template v-if="exerciseDoseLabel(a, t)"> · {{ exerciseDoseLabel(a, t) }}</template></span>
         <button
           v-if="editable"
           type="button"
-          class="flex h-6 w-6 items-center justify-center rounded-full text-ink-muted2 hover:bg-surface-subtle2 hover:text-ink-900"
+          class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-ink-muted2 hover:bg-surface-subtle2 hover:text-ink-900"
           :title="t('Take it off their app', 'Quitarlo de su app')"
           :aria-label="t(`Take ${a.exercises?.name ?? ''} off their app`, `Quitar ${a.exercises?.name ?? ''} de su app`)"
           data-cy="visit-exercise-remove"

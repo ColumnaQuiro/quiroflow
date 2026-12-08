@@ -107,7 +107,7 @@ const btn = computed(() => (props.size === 'lg' ? 'h-11 w-11' : props.size === '
     <button
       type="button"
       class="flex shrink-0 items-center justify-center rounded-ctl"
-      :class="[btn, flat ? 'text-ink-600 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus' : 'border border-line-control bg-surface text-ink-700 hover:bg-surface-subtle']"
+      :class="[btn, flat ? 'text-ink-600 outline-none hover:bg-surface-subtle hover:text-ink-900 active:bg-surface-subtle focus-visible:shadow-focus' : 'border border-line-control bg-surface text-ink-700 hover:bg-surface-subtle']"
       :aria-label="dots ? t('More options', 'Más opciones') : t('Actions', 'Acciones')"
       :title="flat ? undefined : dots ? t('More options', 'Más opciones') : t('Actions', 'Acciones')"
       :data-tip="flat && !open ? (dots ? t('More options', 'Más opciones') : t('Actions: book, booking link, payment link', 'Acciones: reservar, enlace de reserva, enlace de pago')) : undefined"

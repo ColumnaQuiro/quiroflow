@@ -24,6 +24,16 @@ select {
   font-size: 16px;
 }
 
+/* Holding a finger on an icon shows its name (plugins/long-press-tip.client.ts),
+   so iOS's own link preview and text selection must not open on top of it. */
+a,
+button,
+[role='button'] {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 /*
  * The app's look: white, hairlines, one colour («lujo y simplicidad», 7 Dec
  * 2026, the look My Day already had).
@@ -59,29 +69,37 @@ select {
   --color-chip-bg2: 244 245 247;
 }
 
+/* Dark: near black and neutral greys (8 Dec 2026). It was a deep indigo
+   (31 33 52) that read as purple; now only the primary button and the
+   current tab carry colour, as in the light theme. */
 [data-theme='dark'] {
-  --plane: 31 33 52;
-  --switch-on: 132 136 166;
+  --plane: 14 14 16;
+  --switch-on: 237 237 239;
 
-  --color-surface-page: 31 33 52;
-  --color-surface-sidebar: 31 33 52;
-  --color-surface: 31 33 52;
-  --color-surface-subtle: 40 42 62;
-  --color-surface-subtle2: 44 46 67;
-  --color-surface-sidebarHover: 44 46 68;
+  --color-surface-page: 14 14 16;
+  --color-surface-sidebar: 14 14 16;
+  --color-surface: 14 14 16;
+  --color-surface-subtle: 26 26 29;
+  --color-surface-subtle2: 30 30 33;
+  --color-surface-sidebarHover: 30 30 33;
 
-  --color-line: 46 48 70;
-  --color-line-control: 55 58 83;
-  --color-line-controlHover: 72 75 104;
-  --color-line-divider: 42 44 65;
-  --color-line-row: 42 44 65;
-  --color-line-row2: 44 46 67;
-  --color-line-faint: 37 39 59;
+  --color-line: 35 35 38;
+  --color-line-control: 46 46 50;
+  --color-line-controlHover: 62 62 67;
+  --color-line-divider: 35 35 38;
+  --color-line-row: 35 35 38;
+  --color-line-row2: 38 38 42;
+  --color-line-faint: 30 30 33;
 
-  --color-chip-bg: 42 44 66;
-  --color-chip-bg2: 46 48 70;
-  --color-chip-border: 56 59 84;
-  --color-toggle-off: 64 67 94;
+  --color-chip-bg: 30 30 33;
+  --color-chip-bg2: 35 35 38;
+  --color-chip-border: 46 46 50;
+  --color-toggle-off: 58 58 63;
+
+  --color-ink-900: 237 237 239;
+
+  --color-brand-tint: 30 30 42;
+  --color-brand-tintBorder: 52 52 72;
 }
 
 /* A screen's head: the page's own colour. Nothing inside it is re-coloured

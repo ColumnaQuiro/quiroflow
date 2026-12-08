@@ -64,6 +64,46 @@ watch(
   { immediate: true },
 )
 onBeforeUnmount(stopTeamChat)
+// Swiping in from the left edge goes back a screen, on every screen that has
+// a back (8 Dec 2026; the Inbox thread and Team had it on their own). The
+// screen follows the finger, then does exactly what its own back button
+// does -- each screen decides where "back" is (an open visit returns to My
+// Day or to the Calendar). A tab's own screen has nowhere to go back to, and
+// with a sheet open the swipe belongs to the sheet.
+const router = useRouter()
+const route = useRoute()
+const page = ref<HTMLElement | null>(null)
+const BACK_BUTTONS = '[data-cy="page-back"], [data-cy="visit-back"], [data-cy="patient-screen-back"], [data-swipe-back]'
+function visibleBackButton(): HTMLElement | null {
+  const all = page.value?.querySelectorAll<HTMLElement>(BACK_BUTTONS) ?? []
+  return Array.from(all).find((el) => el.offsetParent !== null) ?? null
+}
+// Hidden from the moment it is let go until the next screen is up, so the one
+// that slid away does not flash back for a frame first.
+const leaving = ref(false)
+let leavingTimer: ReturnType<typeof setTimeout> | null = null
+watch(() => route.fullPath, () => { leaving.value = false })
+const pageSwipe = useSwipeBack(
+  () => {
+    leaving.value = true
+    if (leavingTimer) clearTimeout(leavingTimer)
+    leavingTimer = setTimeout(() => { leaving.value = false }, 700)
+    const btn = visibleBackButton()
+    if (btn) btn.click()
+    else router.back()
+  },
+  {
+    canStart: (e) => {
+      // Team is the Inbox's other side, with its own swipe for an open thread.
+      if (route.path === '/team-chat' || items.value.some((i) => route.path === i.to)) return false
+      if (document.querySelector('[role="dialog"]')) return false
+      if ((e.target as Element | null)?.closest('[data-no-swipe-back]')) return false
+      return !!visibleBackButton() || !!window.history.state?.back
+    },
+  },
+)
+onMounted(() => { if (page.value) pageSwipe.attach(page.value) })
+onBeforeUnmount(() => { if (page.value) pageSwipe.detach(page.value) })
 const initials = computed(() => (context.value?.fullName ?? '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join(''))
 </script>
 
@@ -96,7 +136,15 @@ const initials = computed(() => (context.value?.fullName ?? '').split(/\s+/).fil
       </div>
       <!-- A colleague needs help: above every staff screen until answered. -->
       <StaffAlertBanner />
-      <div class="min-h-0 min-w-0 flex-1">
+      <!-- A flex column that clips: a page's own h-full then ends at the tab
+           bar instead of running under it (the patient record's last rows were
+           hidden there, 8 Dec 2026). -->
+      <div
+        ref="page"
+        class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden [&>*]:min-h-0 [&>*]:flex-1"
+        :class="pageSwipe.active.value && 'shadow-[-2px_0_12px_rgba(0,0,0,0.12)]'"
+        :style="leaving ? { opacity: 0 } : pageSwipe.active.value ? { transform: `translateX(${pageSwipe.dragX.value}px)`, transition: pageSwipe.dragging.value ? 'none' : 'transform 200ms ease-out' } : undefined"
+      >
         <slot />
       </div>
     </div>

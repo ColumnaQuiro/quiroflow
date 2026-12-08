@@ -156,7 +156,7 @@ const groups = computed(() =>
           <section v-for="(group, gi) in groups" :key="group.label" :aria-labelledby="`settings-group-${gi}`" class="flex flex-col gap-x-8 gap-y-1 border-t border-line-divider py-5 lg:flex-row lg:py-6">
             <h2 :id="`settings-group-${gi}`" class="px-3.5 text-[14px] font-medium text-ink-900 lg:w-[200px] lg:shrink-0 lg:px-0 lg:pt-3.5">{{ group.label }}</h2>
             <div class="grid min-w-0 flex-1 grid-cols-1 gap-x-4 gap-y-0.5 sm:grid-cols-2 xl:grid-cols-3">
-              <NuxtLink v-for="item in group.items" :key="item.to" :to="item.to" class="flex items-start gap-3.5 rounded-[10px] p-3.5 transition-colors hover:bg-surface-page" :data-cy="`settings-home-link-${item.to.split('/').pop()}`">
+              <NuxtLink v-for="item in group.items" :key="item.to" :to="item.to" class="flex items-start gap-3.5 rounded-[10px] p-3.5 transition-colors hover:bg-surface-sidebarHover" :data-cy="`settings-home-link-${item.to.split('/').pop()}`">
                 <svg class="mt-px h-5 w-5 shrink-0 text-ink-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
                   <path stroke-linecap="round" stroke-linejoin="round" :d="item.icon" />
                 </svg>

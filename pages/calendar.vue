@@ -300,7 +300,9 @@ const CALENDAR_VIEW_MODE_KEY = 'quiroflow-calendar-view-mode'
 const viewMode = ref<'day' | 'workweek' | 'week' | 'month'>('workweek')
 onMounted(() => {
   const stored = localStorage.getItem(CALENDAR_VIEW_MODE_KEY)
-  if (stored === 'day' || stored === 'workweek' || stored === 'week' || stored === 'month') viewMode.value = stored
+  // 'month' is no longer offered (8 Dec 2026): a browser that last used it
+  // opens on the default instead.
+  if (stored === 'day' || stored === 'workweek' || stored === 'week') viewMode.value = stored
   // A phone that has never chosen gets the day, which is the agenda there --
   // a week of room columns does not fit 375px.
   else if (window.matchMedia('(max-width: 767px)').matches) viewMode.value = 'day'
@@ -310,7 +312,6 @@ const viewOptions = computed(() => [
   { key: 'day' as const, label: t('Day', 'Día') },
   { key: 'workweek' as const, label: t('Work week', 'Semana laboral') },
   { key: 'week' as const, label: t('Week', 'Semana') },
-  { key: 'month' as const, label: t('Month', 'Mes') },
 ])
 // "Calendario | Lista" (canvas B3 for a day, C2 for a week): the range as a
 // list of what is left to do, with the cash close beside it. Remembered per
@@ -773,7 +774,6 @@ useShortcuts({
   k: () => stepDate(-1),
   d: () => (viewMode.value = 'day'),
   w: () => (viewMode.value = 'workweek'),
-  m: () => (viewMode.value = 'month'),
 })
 
 
@@ -4495,7 +4495,7 @@ function showNowLineOn(day: Date) {
         <div class="absolute right-3 top-[calc(100%-4px)] z-40 w-60 overflow-hidden rounded-card border border-line bg-surface py-1 shadow-popover" role="menu" data-cy="calendar-phone-menu">
           <p class="px-3.5 pb-1 pt-2 text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('View', 'Vista') }}</p>
           <button
-            v-for="v in ([['day', t('Day', 'Día')], ['workweek', t('Work week', 'Semana laboral')], ['week', t('Week', 'Semana')], ['month', t('Month', 'Mes')]] as const)"
+            v-for="v in ([['day', t('Day', 'Día')], ['workweek', t('Work week', 'Semana laboral')], ['week', t('Week', 'Semana')]] as const)"
             :key="v[0]"
             type="button"
             role="menuitemradio"

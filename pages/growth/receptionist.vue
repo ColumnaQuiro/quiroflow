@@ -26,10 +26,12 @@ const { config, channels, appointmentTypes, offeredTypes, testModelAvailable, re
 const route = useRoute()
 const router = useRouter()
 
-// "Mejoras sugeridas" (ReceptionistSuggestions.vue): read once the settings
-// have loaded, so a clinic without the receptionist never asks.
+// "Mejoras sugeridas" (ReceptionistSuggestions.vue): read only by a clinic
+// that has the receptionist, and beside the settings rather than after them
+// -- the endpoint has its own guard and does not need them, and waiting on
+// them put a third of a second on the page.
 const suggestions = reactive(useReceptionistSuggestions(config))
-watch(() => Boolean(config.value), (ready) => { if (ready && !suggestions.loaded) suggestions.load() }, { immediate: true })
+watch(() => resolved.value && hasReceptionist.value, (ready) => { if (ready && !suggestions.loaded) suggestions.load() }, { immediate: true })
 
 type Tab = 'overview' | 'report' | 'knowledge' | 'behaviour' | 'try'
 const TABS: Tab[] = ['overview', 'report', 'knowledge', 'behaviour', 'try']

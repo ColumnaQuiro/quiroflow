@@ -44,6 +44,20 @@ export default defineEventHandler(async (event) => {
 
   const month = /^\d{4}-\d{2}$/.test(body?.month ?? '') ? new Date(`${body!.month}-01T12:00:00Z`) : new Date()
 
+  const periodMonth = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth(), 1)).toISOString().slice(0, 10)
+
+  // What is stored now, read beside Meta's answer: when the two agree the
+  // dashboard on screen is already right, and is not fetched a second time
+  // (it was, on every visit by a clinic with Meta Ads connected).
+  const stored = supabase
+    .from('channel_spend')
+    .select('amount_cents')
+    .eq('account_id', teamMember.account_id)
+    .eq('channel', CHANNEL)
+    .eq('period_month', periodMonth)
+    .maybeSingle()
+    .then(({ data }) => (data?.amount_cents ?? null) as number | null, () => null)
+
   let spend
   try {
     spend = await fetchMetaAdSpend(adAccountId, token, month)
@@ -75,7 +89,7 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  const periodMonth = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth(), 1)).toISOString().slice(0, 10)
+  const previous = await stored
 
   const { error } = await supabase.from('channel_spend').upsert(
     {
@@ -90,5 +104,5 @@ export default defineEventHandler(async (event) => {
   )
   if (error) throw createError({ statusCode: 500, statusMessage: error.message })
 
-  return { imported: true as const, channel: CHANNEL, amountCents: spend.amountCents, periodMonth }
+  return { imported: true as const, changed: previous !== spend.amountCents, channel: CHANNEL, amountCents: spend.amountCents, periodMonth }
 })

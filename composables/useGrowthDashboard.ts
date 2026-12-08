@@ -117,8 +117,10 @@ export function useGrowthDashboard(entitled: () => boolean | null) {
    */
   async function readMetaAdSpend() {
     try {
-      const result = await useStaffFetch<{ imported: boolean }>('/api/growth/sync-ad-spend', { method: 'POST', body: { month: payload.value?.month, quiet: true } })
-      if (result.imported) await load()
+      const result = await useStaffFetch<{ imported: boolean; changed?: boolean }>('/api/growth/sync-ad-spend', { method: 'POST', body: { month: payload.value?.month, quiet: true } })
+      // Drawn again only when the figure moved: most visits read in the
+      // amount already stored, and the dashboard on screen already has it.
+      if (result.imported && result.changed !== false) await load()
     } catch {
       // See above: the dashboard is already right without it.
     }

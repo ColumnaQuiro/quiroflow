@@ -1953,7 +1953,8 @@
   "Process · {0} credit, charge {1}": "Processar · {0} de crédito, cobrar {1}",
   "{0} from credit + {1} by {2}": "{0} do crédito + {1} em {2}",
   "Use {0} from credit on account": "Usar {0} do crédito em conta",
-  "The other {0} by": "Os outros {0} em"
+  "The other {0} by": "Os outros {0} em",
+  "Snoozed until {0}. Hide it until…": "Adiada até {0}. Ocultar até…"
  },
  "s": {
   "Your role shows no money.": "A sua função não mostra valores monetários.",
@@ -12826,6 +12827,19 @@
   "Messages & growth": "Mensagens e crescimento",
   "Your pages": "As suas páginas",
   "The numbers you look at together, on one page. Start with": "Os números que consulta em conjunto, numa só página. Comece com",
-  "comparison, clinic, campaign, stage, owner": "comparação, clínica, campanha, etapa, responsável"
+  "comparison, clinic, campaign, stage, owner": "comparação, clínica, campanha, etapa, responsável",
+  "Same phone number": "Mesmo número de telefone",
+  "Couldn't sign them up.": "Não foi possível registar como paciente.",
+  "Couldn't link the conversation.": "Não foi possível associar a conversa.",
+  "Sign up as a patient": "Registar como paciente",
+  "Step 1 of 2 · Record": "Passo 1 de 2 · Ficha",
+  "Not a patient yet. They are signed up with these details, then you pick the time as on any record.": "Ainda não é paciente. Fica registado com estes dados e depois escolhe a hora, como em qualquer ficha.",
+  "A record is made with these details, and the conversation moves to it.": "É criada a ficha com estes dados e a conversa passa para ela.",
+  "Email (optional)": "Email (opcional)",
+  "Sign up and pick a time": "Registar e escolher hora",
+  "Sign up": "Registar",
+  "Sign up and book a visit": "Registar e marcar consulta",
+  "Labels…": "Etiquetas…",
+  "Link to a record that already exists": "Associar a uma ficha que já existe"
  }
 }

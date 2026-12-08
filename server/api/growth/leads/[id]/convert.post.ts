@@ -9,7 +9,14 @@ interface Body {
   linkPatientId?: unknown
   /** Create a new record even though a likely duplicate was found. */
   createAnyway?: unknown
+  /** The name and email as the front desk corrected them before signing the
+  person up (the Inbox's sheet). The lead itself keeps what it came with. */
+  firstName?: unknown
+  lastName?: unknown
+  email?: unknown
 }
+
+const text = (v: unknown, max: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null)
 
 /**
  * Turns a lead into a patient. The terminal action of the whole Growth tier,
@@ -80,11 +87,15 @@ export default defineEventHandler(async (event) => {
   const { data: account } = await supabase.from('accounts').select('default_phone_country').eq('id', teamMember.account_id).maybeSingle()
   const defaultCountry = account?.default_phone_country ?? 'ES'
 
+  const firstName = text(body.firstName, 120)
+  const email = text(body.email, 254) ?? lead.email
+  const person = { ...lead, email }
+
   if (!patientId) {
     // Look for someone who is plainly already a patient. Phone and email
     // only -- matching on name alone would flag every second Garcia in
     // Barcelona and train people to click through the warning.
-    const candidates = await findLikelyExistingPatients(supabase, teamMember.account_id, lead.phone, lead.email)
+    const candidates = await findLikelyExistingPatients(supabase, teamMember.account_id, lead.phone, email)
 
     if (candidates.length > 0 && body.createAnyway !== true) {
       // 409, with what was found. The decision belongs to whoever is looking
@@ -96,7 +107,8 @@ export default defineEventHandler(async (event) => {
       })
     }
 
-    patientId = await createPatientFromLead(supabase, teamMember.account_id, lead, {
+    patientId = await createPatientFromLead(supabase, teamMember.account_id, person, {
+      name: firstName ? { first: firstName, last: text(body.lastName, 120) } : undefined,
       // Someone who sees only their own patients has to be this patient's
       // practitioner, or the record they have just created is one they
       // cannot open -- and the phone number would be refused with it.

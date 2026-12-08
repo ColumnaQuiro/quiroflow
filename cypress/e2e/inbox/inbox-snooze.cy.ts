@@ -22,6 +22,7 @@ describe('Inbox, snoozing a conversation', () => {
         cy.login(account.email, account.password)
         openInbox()
         row(nora.id).click()
+        cy.get('[data-cy=thread-more]').click()
         cy.get('[data-cy=thread-snooze]').click()
         cy.get('[data-cy=thread-snooze-menu]').should('be.visible')
         cy.get('[data-cy=thread-snooze-tomorrow]').click()
@@ -35,6 +36,7 @@ describe('Inbox, snoozing a conversation', () => {
 
         // Taken back by hand: in the list again.
         row(nora.id).click()
+        cy.get('[data-cy=thread-more]').click()
         cy.get('[data-cy=thread-snooze]').click()
         cy.get('[data-cy=thread-unsnooze]').click()
         cy.get(`[data-cy=inbox-row][data-key="${nora.id}"]`).should('not.exist')

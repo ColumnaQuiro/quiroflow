@@ -52,11 +52,13 @@ describe('Inbox, as a team', () => {
           // Assign it to Frida: the whole team sees that.
           // From the ··· menu, beside Mark as unread.
           cy.get('[data-cy=thread-more]').click()
+          cy.get('[data-cy=thread-assign]').click()
           cy.get('[data-cy=thread-assign-menu]').contains('button', 'Frida Front').click()
           row(ana.id).find('[data-cy=inbox-row-owner]').should('have.text', 'FF')
           taskEventually<string | null>('db:inboxAssignment', { accountId: account.accountId, conversationKey: ana.id }, (v) => v === frida.teamMemberId).should('equal', frida.teamMemberId)
 
           // Archive it: gone from my list, still in my archive.
+          cy.get('[data-cy=thread-more]').click()
           cy.get('[data-cy=thread-archive]').click()
           cy.get(`[data-cy=inbox-row][data-key="${ana.id}"]`).should('not.exist')
           cy.openInboxFilters()
@@ -137,6 +139,40 @@ describe('Inbox, as a team', () => {
         cy.task<{ patient_id: string | null }[]>('db:messagesFromNumber', { accountId: account.accountId, phoneNumber: '+34611222333' }).then((rows) => {
           expect(rows[0].patient_id).to.not.equal(null)
         })
+      })
+    })
+  })
+
+  it('signs an unknown number up from the header, and books them straight after', () => {
+    cy.seedStaffAccount().then((account) => {
+      cy.task('db:createWhatsappMessage', { accountId: account.accountId, phoneNumber: '+34611222444', direction: 'inbound', bodyPreview: 'Quiero pedir cita' })
+      cy.task('db:createWhatsappMessage', { accountId: account.accountId, phoneNumber: '+34611222555', direction: 'inbound', bodyPreview: '¿Tenéis hueco?' })
+
+      cy.login(account.email, account.password)
+      openInbox()
+
+      // "Crear paciente": the record is made and the thread is theirs.
+      row('+34611222444').click()
+      cy.get('[data-cy=thread-signup]').click()
+      cy.get('[data-cy=inbox-signup]').should('be.visible')
+      cy.get('[data-cy=inbox-signup-first]').clear().type('Olivia')
+      cy.get('[data-cy=inbox-signup-last]').clear().type('Ortega')
+      cy.get('[data-cy=inbox-signup-submit]').click()
+      cy.get('[data-cy=thread-name]').should('have.text', 'Olivia Ortega')
+      cy.get('[data-cy=thread-record]').should('be.visible')
+      cy.task<{ patient_id: string | null }[]>('db:messagesFromNumber', { accountId: account.accountId, phoneNumber: '+34611222444' }).then((rows) => {
+        expect(rows[0].patient_id).to.not.equal(null)
+      })
+
+      // "Reservar" on someone who is not a patient: signed up, then the calendar.
+      row('+34611222555').click()
+      cy.get('[data-cy=thread-book]').click()
+      cy.get('[data-cy=inbox-signup-first]').clear().type('Pilar')
+      cy.get('[data-cy=inbox-signup-submit]').click()
+      cy.location('pathname').should('eq', '/calendar')
+      cy.task<{ patient_id: string | null }[]>('db:messagesFromNumber', { accountId: account.accountId, phoneNumber: '+34611222555' }).then((rows) => {
+        expect(rows[0].patient_id).to.not.equal(null)
+        cy.location('search').should('contain', `patient=${rows[0].patient_id}`)
       })
     })
   })
@@ -264,6 +300,7 @@ describe('Inbox, as a team', () => {
         cy.get('body').type('{esc}')
         cy.contains('[data-test="lead-row"]', 'Lola Lead').click()
         cy.get('[data-cy=lead-more]').click()
+        cy.get('[data-cy=lead-assign]').click()
         cy.get('[data-cy=lead-assign-menu]').contains('button', '(you)').click()
         cy.contains('[data-test="lead-row"]', 'Lola Lead').find('[data-cy=lead-row-owner]').should('exist')
         taskEventually<string | null>('db:inboxAssignment', { accountId: account.accountId, conversationKey: `lead:${lead.id}` }, (v) => v !== null).should('not.equal', null)

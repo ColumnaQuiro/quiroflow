@@ -18,6 +18,14 @@ if (dsn) {
     environment: process.env.NUXT_PUBLIC_SENTRY_ENVIRONMENT || 'production',
     // release: injected at build time by the module (nuxt.config.ts).
     dataCollection: SENTRY_DATA_COLLECTION,
+    // No client reports. They count what the SDK dropped -- every request
+    // the sampler did not trace -- and one goes out with each flush. On
+    // Netlify the SDK flushes, and waits for it, before every response, so
+    // each request paid a round trip to Sentry for a report saying it had
+    // not been traced: an /api call that does nothing took 619 ms p50 against
+    // a 150 ms ingest, and 11 ms without them. Errors and sampled traces are
+    // sent as before.
+    sendClientReports: false,
     // A share of requests is traced, for p50/p95 per route and the Supabase
     // calls inside each: see utils/sentryTracing.ts. Spans are scrubbed the
     // way events are.

@@ -9,7 +9,7 @@
 // there, only the static bundle, so every relative /api/ call was silently
 // going nowhere (a network-level failure, not an HTTP error response) with
 // no visible error. Prefixing with apiBase makes it a real absolute request
-// to the deployed app instead; server/middleware/cors.ts is the matching
+// to the deployed app instead; server/requestMiddleware/cors.ts is the matching
 // server-side fix that lets a capacitor://localhost origin actually read
 // the response.
 //

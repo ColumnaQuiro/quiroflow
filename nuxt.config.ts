@@ -68,7 +68,7 @@ export default defineNuxtConfig({
       // said `Disallow: /` no crawler ever did -- which is how the login page
       // sat in Google with a noindex tag it had never read. The directive
       // that does the work is the X-Robots-Tag header
-      // (server/middleware/noindex.ts). The tag stays because it costs
+      // (server/requestMiddleware/noindex.ts). The tag stays because it costs
       // nothing and covers a fetch that somehow skips the header.
       //
       // The developer portal's own pages override it with `index, follow`.
@@ -117,6 +117,22 @@ export default defineNuxtConfig({
       ],
     },
   },
+  // The server middleware, registered here rather than found in
+  // server/middleware/. In that folder @sentry/nuxt wraps each one in a span
+  // of its own and AWAITS a flush to Sentry when it finishes -- on Netlify it
+  // flushes rather than letting the function freeze with the event unsent.
+  // That was four round trips to Sentry, one after another, before any route
+  // or page began. Each span was also a trace of its own, sampled on its own
+  // and named only "cors" or "noindex": nothing anyone could read.
+  // Registered this way they are ordinary middleware, run in this order, and
+  // Sentry still traces the request and catches what fails in them.
+  // A new middleware goes in server/requestMiddleware/ and in this list.
+  serverHandlers: [
+    { middleware: true, handler: '~/server/requestMiddleware/cors.ts' },
+    { middleware: true, handler: '~/server/requestMiddleware/noindex.ts' },
+    { middleware: true, handler: '~/server/requestMiddleware/security-headers.ts' },
+    { middleware: true, handler: '~/server/requestMiddleware/wallet-web-service.ts' },
+  ],
   nitro: {
     preset: 'netlify',
     // The CI e2e build runs `.output/server/index.mjs` from the checkout,

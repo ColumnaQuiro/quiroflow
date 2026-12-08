@@ -150,8 +150,11 @@ const summary = computed(() => {
           class="flex h-[22px] w-[22px] items-center justify-center rounded-pill tabular-nums text-[11px] leading-none"
           :class="[
             d.marked ? (d.markStyle ? (d.past ? 'font-semibold' : 'font-normal text-[rgb(var(--mark-on))]') : d.past ? 'bg-brand-tintBorder font-semibold text-brand-text' : 'bg-brand font-normal text-brand-on') : d.today ? 'font-semibold text-brand-text' : d.weekend ? 'text-ink-faint hover:bg-surface-subtle' : 'text-ink-600 hover:bg-surface-subtle',
-            d.today ? 'ring-[1.5px] ring-brand' : '',
-            d.today && d.marked ? 'ring-offset-1 ring-offset-surface' : '',
+            // Today's ring is drawn inside the 22px circle. Outside, it made
+            // the circle 25px in a 24px column, touching the grey band of the
+            // day on screen beside it. Marked: the ring, then a surface gap.
+            d.today && !d.marked ? 'shadow-[inset_0_0_0_1.5px_rgb(var(--color-brand))]' : '',
+            d.today && d.marked ? 'shadow-[inset_0_0_0_1.5px_rgb(var(--color-brand)),inset_0_0_0_2.5px_rgb(var(--color-surface))]' : '',
           ]"
           :aria-label="[d.marked ? t(`${d.label}, has a visit`, `${d.label}, tiene cita`) : d.label, d.closeLabel].filter(Boolean).join(', ')"
           :style="d.marked ? d.markStyle ?? undefined : undefined"

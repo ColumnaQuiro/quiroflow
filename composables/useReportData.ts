@@ -1,7 +1,7 @@
 import type { InjectionKey } from 'vue'
 // Relative, not ~/: the app (mobile/) loads report pages with this too, and
 // there ~ is mobile/.
-import { fetchAllRows } from './useFetchAllRows'
+import { fetchAllByIdRange, fetchAllRows, type IdRangeQuery } from './useFetchAllRows'
 import { leadReach } from '../utils/leadReach'
 import { visitValues as valueVisits, type VisitInvoiceRow, type VisitSessionRow } from '../utils/visitValue'
 import type { Appt, BonoData, LeadRow, MembershipRow, Money, MoneyLine, Names, Need, PatientRow, RecallRow, ReportData, SpendRow, WhatsappRow } from '../utils/reportMetrics'
@@ -80,19 +80,17 @@ export function useReportDataHub(viewer?: ReportViewer): ReportDataHub {
   }
 
   // Statistics' load: every appointment there has ever been, deleted ones
-  // left out, ordered by id so the parallel pages cannot overlap.
+  // left out. Read by id range, not by offset: a big clinic's history by
+  // offset was the database's most expensive query (see fetchAllByIdRange).
   async function loadAppts() {
     await once('names', loadNames)
     type Row = Omit<Appt, 'at' | 'stage' | 'created'> & { starts_at: string; created_at: string | null }
-    const rows = await fetchAllRows<Row>(
-      (f, t) =>
+    const rows = await fetchAllByIdRange<Row>(
+      () =>
         supabase
           .from('appointments')
           .select('id, patient_id, starts_at, created_at, status, appointment_type_id, practitioner_id, clinic_id, source, confirmation_status')
-          .is('deleted_at', null)
-          .order('id')
-          .range(f, t) as unknown as PromiseLike<{ data: Row[] | null; error: unknown }>,
-      { total: supabase.from('appointments').select('id', { count: 'exact', head: true }).is('deleted_at', null) },
+          .is('deleted_at', null) as unknown as IdRangeQuery<Row>,
     )
     appts = rows.map(({ starts_at, created_at, ...a }) => ({
       ...a,

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { fetchAllRows } from '../../composables/useFetchAllRows'
+import { fetchAllByIdRange, fetchAllRows, type IdRangeQuery } from '../../composables/useFetchAllRows'
 
 // A table of `size` rows behind a fake range() query, recording which pages
 // were asked for and in how many round-trips.
@@ -72,5 +72,66 @@ describe('fetchAllRows', () => {
     expect(await fetchAllRows(short.build, { total: Promise.resolve({ count: 3000 }) })).to.deep.equal(short.rows)
     const missing = table(9114)
     expect(await fetchAllRows(missing.build, { total: Promise.resolve({ count: null }) })).to.deep.equal(missing.rows)
+  })
+})
+
+// A table of rows with random uuids behind a fake postgrest builder that
+// understands gt/gte/lt/order/limit, the way postgrest-js chains them.
+function uuidTable(size: number, skew?: string) {
+  const hex = (n: number) => Array.from({ length: n }, () => '0123456789abcdef'[Math.floor(Math.random() * 16)]).join('')
+  const uuid = () => `${skew ?? ''}${hex(8 - (skew?.length ?? 0))}-${hex(4)}-${hex(4)}-${hex(4)}-${hex(12)}`
+  const rows = Array.from({ length: size }, () => ({ id: uuid() })).sort((a, b) => (a.id < b.id ? -1 : 1))
+  const requests: string[] = []
+  const build = (): IdRangeQuery<{ id: string }> => {
+    const filters: ((id: string) => boolean)[] = []
+    let limit = Infinity
+    let ordered = false
+    const q: IdRangeQuery<{ id: string }> = {
+      gt: (_c, v) => (filters.push((id) => id > v), q),
+      gte: (_c, v) => (filters.push((id) => id >= v), q),
+      lt: (_c, v) => (filters.push((id) => id < v), q),
+      order: () => ((ordered = true), q),
+      limit: (n) => ((limit = n), q),
+      then(onfulfilled, onrejected) {
+        requests.push('page')
+        if (!ordered) return Promise.reject(new Error('unordered page')).then(onfulfilled, onrejected)
+        const data = rows.filter((r) => filters.every((f) => f(r.id))).slice(0, limit)
+        return new Promise<{ data: { id: string }[]; error: null }>((resolve) => setTimeout(() => resolve({ data, error: null }), 1)).then(onfulfilled, onrejected)
+      },
+    }
+    return q
+  }
+  return { rows, requests, build }
+}
+
+describe('fetchAllByIdRange', () => {
+  it('reads every row once, in id order', async () => {
+    for (const size of [0, 1, 999, 1000, 1001, 5000, 20000]) {
+      const t = uuidTable(size)
+      expect(await fetchAllByIdRange(t.build)).to.deep.equal(t.rows)
+    }
+  })
+
+  it('walks a stretch holding many pages to its end', async () => {
+    // Every id starting with "7": one stretch, 4.5 pages.
+    const t = uuidTable(4500, '7')
+    expect(await fetchAllByIdRange(t.build)).to.deep.equal(t.rows)
+    // Fifteen empty stretches plus five pages for the full one.
+    expect(t.requests).to.have.length(15 + 5)
+  })
+
+  it('fails when a page fails, rather than returning part of the table', async () => {
+    const build = (): IdRangeQuery<{ id: string }> => {
+      const q: IdRangeQuery<{ id: string }> = {
+        gt: () => q,
+        gte: () => q,
+        lt: () => q,
+        order: () => q,
+        limit: () => q,
+        then: (onfulfilled, onrejected) => Promise.resolve({ data: null, error: new Error('permission denied') }).then(onfulfilled, onrejected),
+      }
+      return q
+    }
+    await expect(fetchAllByIdRange(build)).rejects.toThrow('permission denied')
   })
 })

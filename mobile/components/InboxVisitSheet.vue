@@ -177,7 +177,7 @@ function onCancelled(message: string) {
       <div v-if="next" class="flex shrink-0 items-center px-3 pt-1" style="padding-bottom: max(env(safe-area-inset-bottom), 0.75rem)">
         <NuxtLink :to="`/calendar/${next.id}`" class="flex h-11 flex-1 items-center justify-center text-[14px] text-ink-900" data-cy="inbox-visit-open" @click="emit('close')">{{ t('Open the visit', 'Abrir la visita') }}</NuxtLink>
         <span class="h-4 w-px bg-line" aria-hidden="true" />
-        <NuxtLink :to="{ path: '/calendar', query: { day: dayOf(next) } }" class="flex h-11 flex-1 items-center justify-center text-[14px] text-ink-900" data-cy="inbox-visit-calendar" @click="emit('close')">{{ t('See it in the calendar', 'Ver en el calendario') }}</NuxtLink>
+        <NuxtLink :to="{ path: '/calendar', query: next.practitioner_id ? { day: dayOf(next), practitioner: next.practitioner_id } : { day: dayOf(next) } }" class="flex h-11 flex-1 items-center justify-center text-[14px] text-ink-900" data-cy="inbox-visit-calendar" @click="emit('close')">{{ t('See it in the calendar', 'Ver en el calendario') }}</NuxtLink>
       </div>
       <div v-else class="shrink-0" style="padding-bottom: max(env(safe-area-inset-bottom), 0.75rem)" />
     </div>

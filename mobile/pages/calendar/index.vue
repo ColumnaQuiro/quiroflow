@@ -277,7 +277,19 @@ onMounted(() => {
     chosenWho.value = localStorage.getItem(WHO_KEY)
   } catch {}
 })
+// A link to a visit (the Inbox visit sheet's «Ver en el calendario») opens
+// on its practitioner's diary for that visit only: the phone keeps the one it
+// remembers, and picking another from the menu wins straight away.
+const linkedWho = ref<string | null>(null)
+watch(
+  () => route.query.practitioner,
+  (p) => {
+    linkedWho.value = typeof p === 'string' && route.query.place !== '1' ? p : null
+  },
+  { immediate: true },
+)
 function setWho(v: string) {
+  linkedWho.value = null
   chosenWho.value = v
   selectedId.value = null
   try {
@@ -290,6 +302,8 @@ const who = computed(() => {
   // the one this phone remembers.
   const placeWho = typeof route.query.practitioner === 'string' && route.query.place === '1' ? route.query.practitioner : null
   if (placeWho && !ownDiaryOnly.value && practitioners.value.some((p) => p.id === placeWho)) return placeWho
+  const linked = linkedWho.value
+  if (linked && !ownDiaryOnly.value && practitioners.value.some((p) => p.id === linked)) return linked
   if (ownDiaryOnly.value) return me ?? ALL_PRACTITIONERS
   const c = chosenWho.value
   // A practitioner since removed from this clinic falls back like a first visit.

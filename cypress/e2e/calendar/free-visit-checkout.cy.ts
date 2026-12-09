@@ -91,6 +91,32 @@ describe('The checkout on a free visit', () => {
     })
   })
 
+  it('closes it from the one-screen checkout when nothing is sold at it', () => {
+    // The button said "Listo" and only shut the window: the report stayed
+    // booked, never crossed off, however many times it was pressed.
+    seed('Rita', 'Informe').then(({ account, appointmentId }) => {
+      cy.login(account.email, account.password)
+      cy.visit('/calendar', {
+        onBeforeLoad: (win) => {
+          win.localStorage.setItem('quiroflow-calendar-view-mode', 'day')
+          win.localStorage.setItem('quiroflow-calendar-click-opens-panel', '0')
+        },
+      })
+      cy.contains('[data-cy=appt-block]', 'Rita Informe', { timeout: 20000 }).click()
+      cy.get('[data-cy=checkout-dialog]').within(() => {
+        cy.get('[data-cy=checkout-money]', { timeout: 15000 }).should('contain.text', 'Charge a service')
+        cy.get('[data-cy=checkout-dialog-primary]').should('have.attr', 'title').and('contain', 'Close the visit')
+        cy.get('[data-cy=checkout-dialog-primary]').should('contain', 'Process').click()
+      })
+      cy.get('[data-cy=checkout-dialog]', { timeout: 20000 }).should('not.exist')
+      cy.task<any>('db:appointmentById', { appointmentId }).its('status').should('eq', 'completed')
+      cy.task<any[]>('db:invoicesForAppointment', { appointmentId }).then((invoices) => {
+        const paid = invoices.flatMap((i: any) => i.payments ?? []).reduce((n: number, p: any) => n + p.amount_cents, 0)
+        expect(paid, 'nothing charged').to.eq(0)
+      })
+    })
+  })
+
   it('offers nothing once the free visit is done', () => {
     seed('Olga', 'Informe', { flowWithPractitionerAt: todayAt(10, 5), flowCheckoutAt: todayAt(10, 30) }).then(({ account }) => {
       open(account, 'Olga Informe')

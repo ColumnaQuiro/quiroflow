@@ -226,7 +226,7 @@ const finishable = computed(
 )
 const finishing = ref(false)
 async function finish(): Promise<boolean> {
-  if (finishing.value || !finishable.value) return false
+  if (finishing.value || !(finishable.value || freeToClose.value)) return false
   finishing.value = true
   try {
     return await finishVisit()
@@ -380,7 +380,26 @@ const summary = computed(() => {
   }
   return t(`${formatEur(moneyCents.value)} by ${methodName}`, `${formatEur(moneyCents.value)} en ${methodName}`)
 })
-defineExpose({ process, offered, canProcess, summary, paidAhead, finishable, finish, busy: computed(() => saving.value || processing.value || finishing.value) })
+// A free visit -- a report, a talk, a review -- has a checkout only for what
+// might be sold at it. With nothing picked, closing the visit is all that is
+// left, so the one-screen checkout's button does that. It used to say "Listo"
+// and only shut the window: the visit stayed booked, never crossed off, and
+// every report, talk and review of the day had to be closed again from "More
+// actions" (a clinic's report, 9 Dec 2026). A bono chosen, a service added or
+// a bono being sold is a charge instead, and completes the visit itself.
+const freeToClose = computed(
+  () =>
+    ready.value &&
+    offered.value &&
+    freeVisit.value &&
+    !appointmentIsUpcoming.value &&
+    props.status === 'booked' &&
+    !canProcess.value &&
+    !selectedPackage.value &&
+    choice.value !== 'sell' &&
+    extraIds.value.length === 0,
+)
+defineExpose({ process, offered, canProcess, summary, paidAhead, finishable: computed(() => finishable.value || freeToClose.value), finish, busy: computed(() => saving.value || processing.value || finishing.value) })
 async function charge() {
   if (choice.value === 'sell') {
     if (!sellTemplate.value) return

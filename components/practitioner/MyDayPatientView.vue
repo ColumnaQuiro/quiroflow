@@ -25,9 +25,12 @@ interface Appointment {
 // stays while the note scrolls, and the history goes under the note.
 //
 // Gone from the visit, on purpose: the pain score (the data stays, the
-// question moved to the patient's check-in), "Copy last note", the previous
-// visit's card (its text is now the grey line under each field, reference
-// only), the plan-renewal card (it is the checkout's), money, and the tabs.
+// question moved to the patient's check-in), the previous visit's card (its
+// text is now the grey line under each field), the plan-renewal card (it is
+// the checkout's), money, and the tabs. "Copiar última nota" went too and came
+// back on 9 Dec: practitioners who chart a returning patient from the last
+// note had no way left to do it. It is a link at the top of the note, there
+// only while nothing has been typed.
 // Finishing is the page header's button, which calls `finish` here.
 const props = defineProps<{ appointment: Appointment; rooms?: RoomOption[]; visitMeta?: string; appointmentNote?: string | null; pinnedPatient?: boolean; patientName?: string }>()
 // `done`: the visit is finished (signed, and completed where this role can
@@ -46,6 +49,7 @@ const { showToast } = useToast()
 const examRef = ref<{
   save: () => Promise<boolean>
   copyLastNote: () => Promise<void>
+  canCopyLast: boolean
   setListingLine: (line: string) => void
   bringSection: (section: 'Subjective' | 'Objective' | 'Action' | 'Plan' | 'Note', text: string) => void
   saveState: VisitNoteAutosaveState
@@ -156,8 +160,8 @@ function onListingsChange(l: Listings) {
   examRef.value?.setListingLine(listingActionLine(listingSummary(l, (x) => x, sideLettersFor(t)), t))
 }
 
-// The previous visit, under each field of today's note in grey: reference
-// only, nothing is copied from it.
+// The previous visit, under each field of today's note in grey. "Copiar
+// última nota" copies exactly these lines into an empty SOAP note.
 const { previous: previousVisit } = usePreviousVisitNote(() => props.appointment.id)
 const previousForNote = computed(() => {
   const p = previousVisit.value
@@ -232,9 +236,15 @@ async function signAndComplete() {
   }
 }
 
+function copyLastNote() {
+  void examRef.value?.copyLastNote()
+}
 function bring(section: 'Subjective' | 'Objective' | 'Action' | 'Plan' | 'Note', text: string) {
   examRef.value?.bringSection(section, text)
 }
+
+// The note's quiet links ("Copiar última nota", "Igual que la última").
+const copyLinkClass = 'text-[12.5px] text-ink-700 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-900'
 
 /** The header's "Terminar visita" / "Firmar y completar". */
 defineExpose({ finish: signAndComplete, signing, readOnlyCalendar })
@@ -291,6 +301,9 @@ defineExpose({ finish: signAndComplete, signing, readOnlyCalendar })
           <UiSkeleton v-for="i in 4" :key="i" class="h-9 w-full rounded-ctl" />
         </div>
         <template v-else-if="activeTemplate">
+          <div v-if="canEditNotes && examRef?.canCopyLast" class="flex pt-4">
+            <button type="button" :class="['ml-auto', copyLinkClass]" data-cy="myday-copy-last-note" @click="copyLastNote">{{ t('Copy last note', 'Copiar última nota') }}</button>
+          </div>
           <AppointmentsTemplatedNote
             :key="noteMode"
             ref="examRef"
@@ -314,6 +327,9 @@ defineExpose({ finish: signAndComplete, signing, readOnlyCalendar })
           </div>
         </template>
         <PatientsExamAutofill v-else ref="examRef" :appointment-id="appointment.id" :patient-id="appointment.patient_id" :previous="previousForNote" @saved="emit('charted')">
+          <template #head-Subjective>
+            <button v-if="canEditNotes && examRef?.canCopyLast" type="button" :class="['ml-auto', copyLinkClass]" :title="previousForNote ? t(`What the ${previousForNote.day} visit said, in every section`, `Lo que dice la visita del ${previousForNote.day}, en cada apartado`) : undefined" data-cy="myday-copy-last-note" @click="copyLastNote">{{ t('Copy last note', 'Copiar última nota') }}</button>
+          </template>
           <template #head-Action>
             <button v-if="listingsRef?.canCopyPrevious" type="button" class="ml-auto text-[12.5px] text-ink-700 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-900" data-cy="listings-copy-previous" @click="listingsRef?.copyPrevious()">{{ t('Same as last time', 'Igual que la última') }}</button>
           </template>

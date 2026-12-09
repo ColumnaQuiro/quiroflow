@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { parseVisitNote } from '~/utils/visitNote'
 import { syncListingLine } from '~/utils/spinalListings'
+import { soapNoteFromPrevious, soapNoteIsBlank, type SoapValues } from '~/utils/soapNoteCopy'
 // First version of the chiropractic exam-finding grid, replicating the
 // reference tool: pick a spine segment + side, an optional directional
 // modifier, then a finding code -- each click appends one line to
@@ -15,9 +16,11 @@ import { syncListingLine } from '~/utils/spinalListings'
 // findings picker" disclosure instead of always taking up the whole card.
 // Mi Día (6 Dec 2026 redesign, canvas V3-C1) draws it as a document: each
 // section a label, borderless text and a hairline, and under it in grey what
-// that section said last time (`previous`, reference only -- nothing is
-// copied from it). The listing sits inside Action and the exercises under
-// Plan, through the `after-Action` / `after-Plan` slots; the findings picker
+// that section said last time (`previous`). While nothing has been typed,
+// "Copiar última nota" (`copyLastNote`, offered by the page while
+// `canCopyLast`) fills every section with those same lines -- it was dropped
+// in that redesign and missed within days. The listing sits inside Action
+// and the exercises under Plan, through the `after-Action` / `after-Plan` slots; the findings picker
 // is folded behind "Hallazgos" under Objective. Where the note stands
 // (saving, saved, failed) is exposed for the page to show, not drawn here.
 type Section = 'Subjective' | 'Objective' | 'Action' | 'Plan'
@@ -178,27 +181,34 @@ async function save(): Promise<boolean> {
   return autosave.state.value !== 'error'
 }
 
-// Pulls the patient's most recent note from a different appointment and
-// prefills the SOAP fields with it, so a returning patient's chart can be
-// copied forward and edited rather than typed from scratch.
+// Prefills the SOAP fields with the patient's previous note, so a returning
+// patient's chart can be copied forward and edited rather than typed from
+// scratch. With `previous` given it is exactly the grey lines on screen (the
+// last visit BEFORE this one); without, the most recent note on another visit.
+const current = (): SoapValues => ({ Subjective: subjective.value, Objective: objective.value, Action: action.value, Plan: plan.value })
 async function copyLastNote() {
-  const { data } = await supabase
-    .from('visit_notes')
-    .select('body, appointment_id, appointments!inner(patient_id)')
-    .eq('appointments.patient_id', props.patientId)
-    .neq('appointment_id', props.appointmentId)
-    .order('created_at', { ascending: false })
-    .limit(1)
-
-  const last = data?.[0] as { body: string } | undefined
-  if (!last) return
-  const sections = parseBody(last.body)
-  subjective.value = sections.Subjective ?? ''
-  objective.value = sections.Objective ?? ''
-  action.value = sections.Action ?? ''
-  plan.value = sections.Plan ?? ''
+  let sections: Partial<Record<Section, string>> | null = props.previous?.sections ?? null
+  if (!sections) {
+    const { data } = await supabase
+      .from('visit_notes')
+      .select('body, appointment_id, appointments!inner(patient_id)')
+      .eq('appointments.patient_id', props.patientId)
+      .neq('appointment_id', props.appointmentId)
+      .order('created_at', { ascending: false })
+      .limit(1)
+    const last = data?.[0] as { body: string } | undefined
+    if (!last) return
+    sections = parseBody(last.body)
+  }
+  const next = soapNoteFromPrevious(current(), sections)
+  subjective.value = next.Subjective
+  objective.value = next.Objective
+  action.value = next.Action
+  plan.value = next.Plan
   touch()
 }
+/** Offered while nothing is typed and the previous visit's note has text to copy. */
+const canCopyLast = computed(() => !loadingNote.value && !!props.previous && Object.values(props.previous.sections).some((s) => s?.trim()) && soapNoteIsBlank(current()))
 
 // Defense-in-depth alongside practitioner.vue's :key on the charting pane
 // (which is what actually protects My Day today, by destroying and
@@ -282,7 +292,7 @@ function retry() {
   void autosave.save()
 }
 
-defineExpose({ save, copyLastNote, setListingLine, bringSection, saveState, saveErrorKind, savedAt, retry })
+defineExpose({ save, copyLastNote, canCopyLast, setListingLine, bringSection, saveState, saveErrorKind, savedAt, retry })
 
 const values = { Subjective: subjective, Objective: objective, Action: action, Plan: plan } as const
 const FIELDS = computed<{ key: Section; label: string; placeholder: string }[]>(() => [

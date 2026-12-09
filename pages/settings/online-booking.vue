@@ -35,8 +35,12 @@ const LEGACY_HASH: Record<string, Tab> = {
   codes: 'descuentos', referrals: 'descuentos',
   tracking: 'avanzado', 'booking-link-builder': 'avanzado',
 }
+// The server never sees the hash, so the first render is General everywhere
+// and the tab in the address takes over once mounted (no hydration mismatch).
+const hashReady = ref(false)
+onMounted(() => (hashReady.value = true))
 const tab = computed<Tab>(() => {
-  const h = route.hash.replace('#', '')
+  const h = hashReady.value ? route.hash.replace('#', '') : ''
   if (h === 'aspecto' || h === 'descuentos' || h === 'avanzado') return h
   return LEGACY_HASH[h] ?? 'general'
 })
@@ -474,10 +478,10 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
                 <span class="text-[14.5px] font-medium text-ink-900">{{ status === 'open' ? t('Bookings open', 'Reservas abiertas') : t('Bookings closed', 'Reservas cerradas') }}</span>
                 <span v-if="statusDetail" class="text-[13px] text-ink-500">{{ statusDetail }}</span>
               </div>
-              <NuxtLink v-if="status === 'no-types'" to="/settings/appointment-types" class="inline-flex h-8 items-center rounded-ctl bg-ink-900 px-3.5 text-[13.5px] font-medium text-white hover:bg-ink-700 touch:h-11" data-cy="booking-choose-types">
+              <NuxtLink v-if="status === 'no-types'" to="/settings/appointment-types" class="inline-flex h-8 items-center rounded-ctl bg-ink-900 px-3.5 text-[13.5px] font-medium text-surface hover:bg-ink-700 touch:h-11" data-cy="booking-choose-types">
                 {{ t('Choose types', 'Elegir tipos') }}
               </NuxtLink>
-              <button v-else-if="status === 'closed'" type="button" :disabled="savingClinics || bookingClinics.length === 0" class="inline-flex h-8 items-center rounded-ctl bg-ink-900 px-3.5 text-[13.5px] font-medium text-white hover:bg-ink-700 disabled:opacity-50 touch:h-11" data-cy="booking-open" @click="openBooking">
+              <button v-else-if="status === 'closed'" type="button" :disabled="savingClinics || bookingClinics.length === 0" class="inline-flex h-8 items-center rounded-ctl bg-ink-900 px-3.5 text-[13.5px] font-medium text-surface hover:bg-ink-700 disabled:opacity-50 touch:h-11" data-cy="booking-open" @click="openBooking">
                 {{ t('Enable', 'Habilitar') }}
               </button>
               <button v-else type="button" :disabled="savingClinics" class="inline-flex h-8 items-center rounded-ctl px-3 text-[13.5px] text-ink-500 hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-50 touch:h-11" data-cy="booking-close" @click="closing = true">
@@ -577,7 +581,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
                         :data-cy="`booking-order-${o.value}`"
                         :aria-checked="practitionerOrder === o.value"
                         class="h-[30px] rounded-[7px] px-3 text-[13.5px] touch:h-11"
-                        :class="practitionerOrder === o.value ? 'bg-ink-900 text-white' : 'text-ink-500 hover:text-ink-900'"
+                        :class="practitionerOrder === o.value ? 'bg-ink-900 text-surface' : 'text-ink-500 hover:text-ink-900'"
                         @click="practitionerOrder = o.value as 'default' | 'alphabetical'"
                       >
                         {{ o.label }}

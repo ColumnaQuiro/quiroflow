@@ -1,4 +1,5 @@
 import { slotTitle, type OfferedSlot, type SlotLanguage } from './receptionistConversion'
+import { isOnlyThanksOrSorry } from './receptionistAutoReply'
 import { chosenOfferedTime } from './receptionistFollowThrough'
 import { clockTimes } from './receptionistHistory'
 
@@ -73,11 +74,16 @@ export function slotClock(slot: OfferedSlot): string {
  *
  * Every message since the offer has to say the same thing: a tap followed by
  * "ah no, mejor el jueves", or a time with a question beside it, is for the
- * model to read.
+ * model to read. A thanks or an apology beside it says nothing either way
+ * (isOnlyThanksOrSorry): a tap followed by "Gracias y disculpa las
+ * molestias" was read as no choice at all, so nothing booked it and the
+ * fifteen-minute check that looks for an accepted time never found one
+ * either (1 and 8 Dec 2026).
  */
 export function matchAcceptedSlot<S extends StoredOfferSlot>(slots: S[], inbound: string[], teamNames: string[] = []): S | null {
-  const messages = inbound.map((m) => m.trim()).filter(Boolean)
-  if (!slots.length || !messages.length || messages.length > 2) return null
+  const written = inbound.map((m) => m.trim()).filter(Boolean)
+  const messages = written.filter((m) => !isOnlyThanksOrSorry(m))
+  if (!slots.length || !messages.length || messages.length > 2 || written.length > 5) return null
   let found: S | null = null
   for (const message of messages) {
     const slot = tappedSlot(slots, message) ?? saidSlot(slots, message)

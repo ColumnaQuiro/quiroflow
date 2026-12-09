@@ -14,7 +14,7 @@ import { autoReplyHeldBack, campaignNeedsNoAnswer, campaignReplyIsPlainBooking, 
 import { recordReply, type ReplyOutcome } from '~/server/utils/receptionistTrace'
 import { unmarkedPastVisits, loadBookedVisits, loadRepeatChanges, loadClinicDetails, loadFamilyAdults, loadPhoneSharers, loadOfferedTypes, loadTeamNames, loadPackagePrices, loadPatientCalendar, loadPatientPractitioners, loadTutorChildren, toConfig, toneWording, uniqueTypes, clinicTodayStart } from '~/server/utils/receptionist'
 import { freeTimesLookup, promptFreeTimes, receptionistFallbackModel, receptionistModelName, runReceptionistModel, type FreeTimesForWhom, type ReceptionistRun } from '~/server/utils/receptionistModel'
-import { acceptOfferedTime, alreadyBookedNote, heldChoiceNote, keepOffer } from '~/server/utils/receptionistOffers'
+import { acceptOfferedTime, alreadyBookedNote, choseAutoOfferedTime, heldChoiceNote, keepOffer } from '~/server/utils/receptionistOffers'
 import { choiceLanguage } from '~/utils/cancellationReason'
 import { matchChild, patientAudience, typesAfterFirstVisit, typesForAudience, typesForMinor, typesForSomeoneTheyBring } from '~/utils/receptionistTypes'
 import { internalNotes } from '~/utils/receptionistGuard'
@@ -319,15 +319,29 @@ export async function draftPatientReply(
   const patientApp: PatientAppFacts = { exercises: exercisesError ? null : (exercises ?? 0), hasAccount: Boolean(patient.user_id), writingFromApp: channel === 'app', clinicCode: account?.slug ?? null }
   const asTurns = turns.map((m) => ({ direction: m.direction, sentByAi: m.sent_by_ai === true, automated: m.automated === true, createdAt: m.created_at }))
   let handoverOpen = false
+  let handover: { handed_over_at: string | null; handover_lifts_on_reply: boolean | null } | null = null
   if (opts.send) {
     const { data: state } = await service.from('inbox_reply_drafts').select('handed_over_at, handover_lifts_on_reply').eq('account_id', accountId).eq('conversation_key', patientId).maybeSingle()
+    handover = state ?? null
     handoverOpen = handoverStillOpen(asTurns, { handedOverAt: state?.handed_over_at ?? null, liftsOnReply: state?.handover_lifts_on_reply === true })
   }
   // A minor's record: nothing is sent to it (inboxSend refuses), so a reply
   // written to go out would fail at the last step and reach a person as an
   // error. It is a draft from the start, and a person is told why.
   const minorsRecord = Boolean(patient.is_minor) && channel === 'whatsapp'
-  const mayAutoSend = Boolean(opts.send) && channel !== null && !handoverOpen && !minorsRecord
+  // A time tapped from the times offered in the very reply that handed the
+  // conversation over: booked in code through the handover, which stays the
+  // colleague's for everything else (choseAutoOfferedTime).
+  const tapThroughHandover = handoverOpen && Boolean(opts.send) && channel !== null && !minorsRecord &&
+    await choseAutoOfferedTime({
+      service,
+      accountId,
+      conversationKey: patientId,
+      ours: ours ? { createdAt: ours.created_at, sentByAi: ours.sent_by_ai === true, automated: Boolean(ours.automated) } : null,
+      inbound: turns.slice(lastOutbound + 1).filter((m) => m.direction === 'inbound').map((m) => m.body),
+      teamNames: team,
+    })
+  const mayAutoSend = Boolean(opts.send) && channel !== null && (!handoverOpen || tapThroughHandover) && !minorsRecord
   // Why it would not send although it may: somebody from the clinic is in
   // the conversation, or the day's limit is reached.
   const hold = mayAutoSend ? autoReplyHeldBack(asTurns, new Date()) : null
@@ -506,6 +520,14 @@ export async function draftPatientReply(
         teamNames: team,
       })
     : null
+  // Through a handover, only the booking itself: a tap the code could not
+  // book (the time went meanwhile) is no reason for the model to take back a
+  // conversation a colleague has. Left for them, and the fifteen-minute
+  // check tells them which time was accepted (handOverAcceptedUnbooked).
+  if (tapThroughHandover && sends && accepted?.kind !== 'reply' && accepted?.kind !== 'booked') {
+    console.info(`[receptionist] the time tapped in handed-over conversation ${patientId} was not booked in code; left for a person`)
+    return leaveAlone()
+  }
   // Booked in code, with a confirmation that is the model's to word: told so
   // instead of which time they chose.
   // A time they chose earlier and is still held, on every later turn (heldChoiceNote).
@@ -582,10 +604,12 @@ export async function draftPatientReply(
       body: draft.slice(0, 4000),
       drafted_through_at: newestInboundAt,
       dismissed_at: null,
-      handed_over_at: handedOver ? now : null,
+      // A tap booked through a handover leaves it as it was: what was handed
+      // over is still the colleague's (tapThroughHandover).
+      handed_over_at: handedOver ? now : tapThroughHandover ? (handover?.handed_over_at ?? null) : null,
       // A promise a colleague was told to keep waits on them only until the
       // patient writes again (handoverStillOpen).
-      handover_lifts_on_reply: Boolean(handedOver) && run.checks.includes('promise_handed_over'),
+      handover_lifts_on_reply: handedOver ? run.checks.includes('promise_handed_over') : tapThroughHandover && handover?.handover_lifts_on_reply === true,
       created_at: now,
     })
     // Not recorded, not sent: a reply it could not mark would be sent again.

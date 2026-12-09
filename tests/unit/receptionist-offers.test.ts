@@ -40,6 +40,18 @@ describe('matchAcceptedSlot', () => {
     expect(matchAcceptedSlot(SLOTS, ['miércoles 2 · 16:30', 'el miércoles 2'])).toEqual(SLOTS[0])
   })
 
+  it('reads past a thanks or an apology beside the time', () => {
+    // A tap, then "Gracias y disculpa las molestias" and "El miércoles 9 estoy
+    // ahí": still that tap (1 and 8 Dec 2026).
+    expect(matchAcceptedSlot(SLOTS, ['miércoles 9 · 17:15', 'Gracias y disculpa las molestias.', 'El miércoles 9 estoy ahí'])).toEqual(SLOTS[1])
+    expect(matchAcceptedSlot(SLOTS, ['miércoles 2 · 16:30', 'Vale gracias perdón'])).toEqual(SLOTS[0])
+    expect(matchAcceptedSlot(SLOTS, ['miércoles 2 · 16:30', '👍'])).toEqual(SLOTS[0])
+    // Not past a no, a question, or a thanks alone.
+    expect(matchAcceptedSlot(SLOTS, ['miércoles 2 · 16:30', 'No gracias'])).toBeNull()
+    expect(matchAcceptedSlot(SLOTS, ['miércoles 2 · 16:30', 'gracias, ¿hay aparcamiento?'])).toBeNull()
+    expect(matchAcceptedSlot(SLOTS, ['Muchas gracias', 'Perdón'])).toBeNull()
+  })
+
   it('needs a tap to accept the only time offered', () => {
     const one = [SLOTS[0]!]
     expect(matchAcceptedSlot(one, ['miércoles 2 · 16:30'])).toEqual(SLOTS[0])

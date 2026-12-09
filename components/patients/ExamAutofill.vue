@@ -19,8 +19,8 @@ import { soapNoteFromPrevious, soapNoteIsBlank, type SoapValues } from '~/utils/
 // that section said last time (`previous`). While nothing has been typed,
 // "Copiar última nota" (`copyLastNote`, offered by the page while
 // `canCopyLast`) fills every section with those same lines -- it was dropped
-// in that redesign and missed within days. The listing sits inside Action and the exercises under
-// Plan, through the `after-Action` / `after-Plan` slots; the findings picker
+// in that redesign and missed within days. The listing sits inside Action
+// and the exercises under Plan, through the `after-Action` / `after-Plan` slots; the findings picker
 // is folded behind "Hallazgos" under Objective. Where the note stands
 // (saving, saved, failed) is exposed for the page to show, not drawn here.
 type Section = 'Subjective' | 'Objective' | 'Action' | 'Plan'
@@ -208,7 +208,7 @@ async function copyLastNote() {
   touch()
 }
 /** Offered while nothing is typed and the previous visit's note has text to copy. */
-const canCopyLast = computed(() => !!props.previous && Object.values(props.previous.sections).some((s) => s?.trim()) && soapNoteIsBlank(current()))
+const canCopyLast = computed(() => !loadingNote.value && !!props.previous && Object.values(props.previous.sections).some((s) => s?.trim()) && soapNoteIsBlank(current()))
 
 // Defense-in-depth alongside practitioner.vue's :key on the charting pane
 // (which is what actually protects My Day today, by destroying and

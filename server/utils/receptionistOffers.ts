@@ -68,6 +68,47 @@ export async function loadOpenOffer(service: any, accountId: string, conversatio
   }
 }
 
+type ChosenFromOffer = {
+  service: any
+  accountId: string
+  conversationKey: string
+  /** The clinic's last message in the conversation. */
+  ours: { createdAt: string; sentByAi: boolean; automated: boolean } | null
+  /** What they wrote since it. */
+  inbound: string[]
+  teamNames?: string[]
+}
+
+/**
+ * The open offer and the one time of it they chose, when the clinic's last
+ * message is the receptionist's offer and what they wrote since is that time
+ * (matchAcceptedSlot). The offer is kept right after its message is sent, so
+ * a message newer than the offer is something said since.
+ */
+async function chosenFromOpenOffer(opts: ChosenFromOffer): Promise<{ offer: StoredOffer; slot: StoredOfferSlot } | null> {
+  if (!opts.ours || !opts.ours.sentByAi || opts.ours.automated) return null
+  const offer = await loadOpenOffer(opts.service, opts.accountId, opts.conversationKey)
+  if (!offer || new Date(offer.createdAt).getTime() < new Date(opts.ours.createdAt).getTime()) return null
+  const slot = matchAcceptedSlot(offer.slots, opts.inbound, opts.teamNames)
+  return slot ? { offer, slot } : null
+}
+
+/**
+ * Whether they chose, from the offer the receptionist sent last, a time the
+ * code can book on its own (`auto`) -- what a handover does not hold back.
+ *
+ * The reply that offers the times can also hand the conversation over ("se
+ * lo paso a mi compañera, que avisará a la quiropráctica"). The buttons still
+ * reach their phone: a patient tapped one two minutes later and, the
+ * conversation being a person's, nothing booked it -- the desk moved the
+ * visit by hand hours later, to another time (8 Dec 2026). The tap is booked
+ * through the handover; whatever was handed over stays the colleague's.
+ */
+export async function choseAutoOfferedTime(opts: ChosenFromOffer): Promise<boolean> {
+  const chosen = await chosenFromOpenOffer(opts)
+  return chosen?.offer.auto === true
+}
+
 /** What a time accepted from an offer came to. */
 export type AcceptedOffer =
   /** Booked, and confirmed in words written here: the reply, with no model asked. */
@@ -114,12 +155,9 @@ export async function acceptOfferedTime(opts: {
   /** The team's full names: a chiropractor named who is not the one the time is with leaves it to the model (matchAcceptedSlot). */
   teamNames?: string[]
 }): Promise<AcceptedOffer | null> {
-  if (!opts.ours || !opts.ours.sentByAi || opts.ours.automated) return null
-  const offer = await loadOpenOffer(opts.service, opts.accountId, opts.conversationKey)
-  // Kept right after its message was sent: a message newer than the offer is something said since.
-  if (!offer || new Date(offer.createdAt).getTime() < new Date(opts.ours.createdAt).getTime()) return null
-  const slot = matchAcceptedSlot(offer.slots, opts.inbound, opts.teamNames)
-  if (!slot) return null
+  const chosen = await chosenFromOpenOffer(opts)
+  if (!chosen) return null
+  const { offer, slot } = chosen
   // Theirs, but the booking needs something the code does not have: the
   // time is held while the model gets it, never offered away meanwhile.
   if (!offer.auto || !opts.newPersonReady) return holdChosenTime(opts.service, opts.accountId, opts.conversationKey, slot, offer, opts.actions)

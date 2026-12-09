@@ -431,7 +431,7 @@ const card = 'flex scroll-mt-4 flex-col gap-4 rounded-card border border-line bg
     </header>
 
     <div class="flex-1 overflow-y-auto">
-      <div class="flex gap-8 p-4 pb-32 sm:px-6 sm:pt-6">
+      <div class="flex flex-col gap-6 p-4 pb-32 sm:px-6 sm:pt-6">
         <SettingsNav />
         <UiEmptyState v-if="loaded && missing" class="min-w-0 flex-1 !items-start !justify-start !px-0 !py-0" :title="t('This person is not on your team.', 'Esta persona no está en tu equipo.')" data-cy="member-missing">
           <template #actions>
@@ -443,7 +443,8 @@ const card = 'flex scroll-mt-4 flex-col gap-4 rounded-card border border-line bg
           <UiSkeleton class="h-32 w-full rounded-card" />
           <UiSkeleton class="h-32 w-full rounded-card" />
         </div>
-        <template v-else-if="form">
+        <!-- The page's own sections beside it on a wide screen; the settings tabs sit above both. -->
+        <div v-else-if="form" class="flex min-w-0 gap-8">
           <nav :aria-label="t('Sections', 'Secciones')" class="sticky top-0 hidden w-[180px] shrink-0 flex-col gap-0.5 self-start 2xl:flex">
             <a v-for="s in SECTIONS" :key="s.id" :href="`#${s.id}`" class="flex min-h-10 items-center rounded-ctlSm px-3 text-[14px] text-ink-700 hover:bg-surface-subtle">{{ s.label }}</a>
           </nav>
@@ -654,7 +655,7 @@ const card = 'flex scroll-mt-4 flex-col gap-4 rounded-card border border-line bg
               <button type="button" data-cy="member-deactivate" :disabled="isOwner && !store.isOwner" class="h-9 touch:h-11 self-start rounded-ctl border border-danger-border bg-surface px-4 text-[14px] font-normal text-danger-text hover:bg-danger-bg disabled:opacity-50" @click="deactivateOpen = true">{{ t(`Deactivate ${form.full_name}`, `Desactivar a ${form.full_name}`) }}</button>
             </section>
           </main>
-        </template>
+        </div>
       </div>
     </div>
 

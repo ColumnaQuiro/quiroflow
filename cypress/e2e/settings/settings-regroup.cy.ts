@@ -25,29 +25,38 @@ describe('Settings, regrouped', () => {
   it('shows the menu in its new groups', () => {
     cy.seedStaffAccount().then((account) => {
       cy.login(account.email, account.password)
-      cy.visit('/settings/messages')
-      cy.get('[data-cy="messages-settings"][data-ready="true"]')
-      cy.get('#settings-sections p').then(($groups) => {
+      // The Settings home (index C, 9 Dec 2026) lists every group, the ones
+      // used every week first.
+      cy.visit('/settings')
+      cy.get('[data-cy="settings-home"] h2').then(($groups) => {
         expect($groups.toArray().map((g) => g.textContent?.trim())).to.deep.equal([
-          // Integrations, on its own at the top (29 Nov 2026).
-          'Connections',
-          'Clinic',
           'Scheduling',
-          'For your patients',
-          'Patient record',
-          'Clinical content',
-          'What you sell',
           'Payments & invoices',
           'Communication',
+          'Clinic',
+          'What you sell',
+          'Patient record',
+          'For your patients',
+          'Clinical content',
           'Acquisition',
+          // Integrations, on its own (29 Nov 2026).
+          'Connections',
           'Data & security',
           'Developers',
         ])
       })
-      cy.get('#settings-sections').contains('a', 'Team alerts').should('have.attr', 'href', '/settings/team-alerts')
-      cy.get('#settings-sections').contains('a', 'Reviews').should('have.attr', 'href', '/settings/reviews')
-      cy.get('#settings-sections').contains('a', 'Changes & cancellations').should('have.attr', 'href', '/settings/reschedule-reasons')
-      cy.get('#settings-sections').contains('a', 'Rooms').should('have.attr', 'href', '/settings/rooms')
+      cy.get('[data-cy="settings-home-link-team-alerts"]').should('have.attr', 'href', '/settings/team-alerts')
+      cy.get('[data-cy="settings-home-link-reviews"]').should('have.attr', 'href', '/settings/reviews')
+      cy.get('[data-cy="settings-home-link-reschedule-reasons"]').should('have.attr', 'href', '/settings/reschedule-reasons')
+      cy.get('[data-cy="settings-home-link-rooms"]').should('have.attr', 'href', '/settings/rooms')
+      // Inside a page, its own group across the top, and "Ajustes" goes back.
+      cy.visit('/settings/messages')
+      cy.get('[data-cy="messages-settings"][data-ready="true"]')
+      cy.get('[data-cy="settings-tabs"] a').then(($tabs) => {
+        expect($tabs.toArray().map((a) => a.textContent?.trim())).to.deep.equal(['Messages', 'WhatsApp', 'Instagram & Messenger', 'Website chat', 'Saved Replies', 'Team alerts'])
+      })
+      cy.get('[data-cy="settings-tabs"] a[aria-current="page"]').should('have.attr', 'href', '/settings/messages')
+      cy.get('[data-cy="top-bar-settings-home"]').should('have.attr', 'href', '/settings')
       // Messages says where the three settings it used to hold went.
       cy.get('[data-cy="default-phone-country"]').should('not.exist')
       cy.get('[data-cy="messages-phone-country-link"]').should('have.attr', 'href', '/settings/new-patient-fields')
@@ -126,7 +135,9 @@ describe('Settings, regrouped', () => {
         cy.get('[data-cy="booking-notify-email"]').should('have.value', 'y@example.test')
         cy.visit('/settings/reviews')
         cy.get('[data-cy="reviews-settings"][data-ready="true"]')
-        cy.get('#settings-sections').contains('a', 'New Patient Fields').should('not.exist')
+        cy.visit('/settings')
+        cy.get('[data-cy="settings-home-link-reviews"]')
+        cy.get('[data-cy="settings-home-link-new-patient-fields"]').should('not.exist')
       })
     })
   })

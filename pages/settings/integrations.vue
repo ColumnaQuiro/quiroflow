@@ -440,7 +440,7 @@ const failed = computed(() => rows.value.filter((r) => r.failed))
   <div class="flex h-full flex-col">
     <PageHeader :title="t('Integrations', 'Integraciones')" />
     <div class="flex-1 overflow-y-auto">
-      <div class="flex gap-8 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
+      <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />
         <div class="flex min-w-0 max-w-[820px] flex-1 flex-col gap-4" data-cy="integrations" :data-ready="settled ? 'true' : undefined">
           <p class="text-[13.5px] text-ink-muted">

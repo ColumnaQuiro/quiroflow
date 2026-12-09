@@ -292,7 +292,7 @@ const hint = 'text-[12.5px] font-normal leading-snug text-ink-muted'
     </header>
 
     <div class="flex-1 overflow-y-auto">
-      <div class="flex gap-8 p-4 pb-32 sm:p-6 sm:pb-32">
+      <div class="flex flex-col gap-6 p-4 pb-32 sm:p-6 sm:pb-32">
         <SettingsNav />
         <UiEmptyState v-if="loaded && missing" class="min-w-0 flex-1 !items-start !justify-start !px-0 !py-0" :title="t('This role does not exist, or is not yours.', 'Este rol no existe o no es tuyo.')" data-cy="role-missing">
           <template #actions>
@@ -304,7 +304,8 @@ const hint = 'text-[12.5px] font-normal leading-snug text-ink-muted'
           <UiSkeleton class="h-32 w-full rounded-card" />
           <UiSkeleton class="h-32 w-full rounded-card" />
         </div>
-        <template v-else-if="form">
+        <!-- The page's own sections beside it on a wide screen; the settings tabs sit above both. -->
+        <div v-else-if="form" class="flex min-w-0 gap-8">
           <nav :aria-label="t('Sections', 'Secciones')" class="sticky top-0 hidden w-[180px] shrink-0 flex-col gap-0.5 self-start 2xl:flex">
             <a href="#rol" class="flex min-h-10 items-center rounded-ctlSm px-3 text-[14px] text-ink-700 hover:bg-surface-subtle">{{ t('The role', 'El rol') }}</a>
             <a href="#personas" class="flex min-h-10 items-center rounded-ctlSm px-3 text-[14px] text-ink-700 hover:bg-surface-subtle">{{ t('People', 'Personas') }}</a>
@@ -417,7 +418,7 @@ const hint = 'text-[12.5px] font-normal leading-snug text-ink-muted'
               </div>
             </section>
           </main>
-        </template>
+        </div>
       </div>
     </div>
 

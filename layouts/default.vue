@@ -36,6 +36,8 @@ const topBarPage = computed(() => {
   const a = page.toLowerCase(), b = topBarTitle.value.toLowerCase()
   return a.includes(b) || b.includes(a) ? '' : page
 })
+// In Settings the section's name goes back to the Settings home, which lists
+// every page now that a page shows only its own group (index C, 9 Dec 2026).
 
 // The search: the magnifier in the top bar, ⌘K or "/".
 const paletteOpen = ref(false)
@@ -225,7 +227,7 @@ watch(supabaseFailure, (f) => {
           reachable only inside the drawer. -->
           <AppClinicMenu class="lg:hidden" />
           <span class="hidden min-w-0 flex-1 truncate text-[13.5px] text-ink-900 lg:block" data-cy="top-bar-title">
-            <template v-if="topBarPage && topBarTitle"><span class="text-ink-muted">{{ topBarTitle }}</span><span class="mx-1.5 text-ink-faint3" aria-hidden="true">/</span>{{ topBarPage }}</template>
+            <template v-if="topBarPage && topBarTitle"><NuxtLink v-if="currentPath.startsWith('/settings/')" to="/settings" class="text-ink-muted hover:text-ink-900" data-cy="top-bar-settings-home">{{ topBarTitle }}</NuxtLink><span v-else class="text-ink-muted">{{ topBarTitle }}</span><span class="mx-1.5 text-ink-faint3" aria-hidden="true">/</span>{{ topBarPage }}</template>
             <template v-else>{{ topBarPage || topBarTitle }}</template>
             <span v-if="pageHeadingMeta" class="ml-2.5 text-[12.5px] text-ink-muted2">{{ pageHeadingMeta }}</span>
           </span>

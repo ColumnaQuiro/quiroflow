@@ -3570,7 +3570,6 @@
   "Close image": "Bild schließen",
   "Close menu": "Menü schließen",
   "Close on the official holidays": "An gesetzlichen Feiertagen schließen",
-  "Close sections": "Bereiche schließen",
   "Close shift": "Schicht schließen",
   "Close this location": "Diesen Standort schließen",
   "Closed": "Geschlossen",
@@ -5793,7 +5792,6 @@
   "Manage": "Verwalten",
   "Manage exercises": "Übungen verwalten",
   "Manage home exercises": "Heimübungen verwalten",
-  "Manage how your clinic runs in QuiroFlow.": "Verwalten Sie, wie Ihre Praxis in QuiroFlow arbeitet.",
   "Manage in Stripe": "In Stripe verwalten",
   "Manage payment method": "Zahlungsmethode verwalten",
   "Mandate reference": "Mandatsreferenz",
@@ -8323,7 +8321,6 @@
   "Setting up…": "Wird eingerichtet…",
   "Settings": "Einstellungen",
   "Settings and administration": "Einstellungen und Verwaltung",
-  "Settings sections": "Einstellungsbereiche",
   "Settings › Online booking": "Einstellungen › Online-Terminbuchung",
   "Settings › Payments": "Einstellungen › Zahlungen",
   "Settings › Team": "Einstellungen › Team",
@@ -12934,6 +12931,9 @@
   "Choose day and time": "Tag und Uhrzeit wählen",
   "Close online booking?": "Online-Buchung schließen?",
   "Close bookings": "Buchungen schließen",
-  "Patients stop being able to book from your website and the app. Appointments already booked stay as they are, and your team can still book from the calendar.": "Patienten können nicht mehr über deine Website und die App buchen. Bereits gebuchte Termine bleiben bestehen, und das Team kann weiterhin im Kalender buchen."
+  "Patients stop being able to book from your website and the app. Appointments already booked stay as they are, and your team can still book from the calendar.": "Patienten können nicht mehr über deine Website und die App buchen. Bereits gebuchte Termine bleiben bestehen, und das Team kann weiterhin im Kalender buchen.",
+  "Search settings": "Einstellungen durchsuchen",
+  "Search: “VAT”, “reminder”, “room”…": "Suchen: „MwSt.“, „Erinnerung“, „Raum“…",
+  "Nothing in Settings matches that.": "Nichts in den Einstellungen passt dazu."
  }
 }

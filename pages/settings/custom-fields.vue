@@ -196,7 +196,7 @@ useFocusTrap(draftPanel, () => (draft.value = null), () => !!draft.value)
       <UiBtn variant="primary" data-cy="attr-add" :disabled="loading" @click="startAdd">{{ t('Add field', 'Añadir campo') }}</UiBtn>
     </PageHeader>
     <div class="flex-1 overflow-y-auto">
-      <div class="flex gap-8 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
+      <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />
         <div class="flex min-w-0 max-w-[820px] flex-1 flex-col gap-4" data-cy="attr-settings" :data-ready="loading ? undefined : 'true'">
           <p class="text-[13.5px] text-ink-muted">

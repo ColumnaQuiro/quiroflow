@@ -202,7 +202,7 @@ const pill = 'inline-flex h-[22px] items-center rounded-pill px-2 text-[11.5px] 
       <UiBtn variant="primary" data-cy="product-new" @click="startNew">{{ t('New product', 'Nuevo producto') }}</UiBtn>
     </PageHeader>
     <div class="flex-1 overflow-y-auto">
-      <div class="flex gap-8 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
+      <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />
         <div class="flex min-w-0 max-w-[980px] flex-1 flex-col gap-4" data-cy="products-settings" :data-ready="loading ? undefined : 'true'">
           <p class="text-[13.5px] text-ink-muted">

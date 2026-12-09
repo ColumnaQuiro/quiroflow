@@ -693,7 +693,7 @@ const errorText = 'text-[13px] font-normal text-danger-text'
 <template>
   <div class="relative flex h-full flex-col">
     <div class="flex-1 overflow-y-auto">
-      <div class="flex gap-8 p-4 pb-32 sm:px-6 sm:pt-6">
+      <div class="flex flex-col gap-6 p-4 pb-32 sm:px-6 sm:pt-6">
         <SettingsNav />
         <UiEmptyState v-if="loaded && missing" class="min-w-0 flex-1 !items-start !justify-start !px-0 !py-0" :title="t('This appointment type does not exist, or is not yours.', 'Este tipo de cita no existe o no es tuyo.')" data-cy="type-missing">
           <template #actions>

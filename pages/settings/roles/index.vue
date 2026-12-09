@@ -121,7 +121,7 @@ function describe(r: RoleRow) {
     </PageHeader>
 
     <div class="flex-1 overflow-y-auto">
-      <div class="flex gap-8 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
+      <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />
         <div class="flex min-w-0 max-w-[820px] flex-1 flex-col gap-4" data-cy="roles-page" :data-ready="ready ? 'true' : undefined">
           <p class="text-[13.5px] text-ink-muted">{{ t('What each person on the team can see and do.', 'Qué puede ver y hacer cada persona del equipo.') }}</p>

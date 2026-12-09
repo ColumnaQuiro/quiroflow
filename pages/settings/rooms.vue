@@ -126,7 +126,7 @@ const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-cen
   <div class="flex h-full flex-col">
     <PageHeader :title="t('Rooms', 'Salas')" />
     <div class="flex-1 overflow-y-auto bg-surface">
-      <div class="flex gap-8 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
+      <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />
         <div class="flex min-w-0 max-w-[820px] flex-1 flex-col" data-cy="settings-list" :data-ready="loading ? undefined : 'true'">
           <div class="flex items-center gap-3">

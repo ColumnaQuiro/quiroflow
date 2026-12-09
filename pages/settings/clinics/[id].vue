@@ -348,7 +348,7 @@ const hint = 'text-[12.5px] font-normal leading-snug text-ink-muted'
     </header>
 
     <div class="flex-1 overflow-y-auto">
-      <div class="flex gap-8 p-4 pb-32 sm:px-6 sm:pt-6">
+      <div class="flex flex-col gap-6 p-4 pb-32 sm:px-6 sm:pt-6">
         <SettingsNav />
         <UiEmptyState v-if="loaded && missing" class="min-w-0 flex-1 !items-start !justify-start !px-0 !py-0" :title="t('This clinic does not exist, or is not yours.', 'Esta clínica no existe o no es tuya.')" data-cy="clinic-missing">
           <template #actions>
@@ -360,7 +360,8 @@ const hint = 'text-[12.5px] font-normal leading-snug text-ink-muted'
           <UiSkeleton class="h-32 w-full rounded-card" />
           <UiSkeleton class="h-32 w-full rounded-card" />
         </div>
-        <template v-else-if="form">
+        <!-- The page's own sections beside it on a wide screen; the settings tabs sit above both. -->
+        <div v-else-if="form" class="flex min-w-0 gap-8">
           <nav :aria-label="t('Sections', 'Secciones')" class="sticky top-0 hidden w-[180px] shrink-0 flex-col gap-0.5 self-start 2xl:flex">
             <a
               v-for="s in SECTIONS"
@@ -594,7 +595,7 @@ const hint = 'text-[12.5px] font-normal leading-snug text-ink-muted'
               </div>
             </section>
           </main>
-        </template>
+        </div>
       </div>
     </div>
 

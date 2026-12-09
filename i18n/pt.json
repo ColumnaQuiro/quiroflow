@@ -3570,7 +3570,6 @@
   "Close image": "Fechar imagem",
   "Close menu": "Fechar menu",
   "Close on the official holidays": "Encerrar nos feriados oficiais",
-  "Close sections": "Fechar secções",
   "Close shift": "Fechar turno",
   "Close this location": "Encerrar esta unidade",
   "Closed": "Fechado",
@@ -5793,7 +5792,6 @@
   "Manage": "Gerir",
   "Manage exercises": "Gerir exercícios",
   "Manage home exercises": "Gerir exercícios em casa",
-  "Manage how your clinic runs in QuiroFlow.": "Gira o funcionamento da sua clínica no QuiroFlow.",
   "Manage in Stripe": "Gerir na Stripe",
   "Manage payment method": "Gerir método de pagamento",
   "Mandate reference": "Referência do mandato",
@@ -8323,7 +8321,6 @@
   "Setting up…": "A configurar…",
   "Settings": "Definições",
   "Settings and administration": "Definições e administração",
-  "Settings sections": "Secções das definições",
   "Settings › Online booking": "Definições › Marcação online",
   "Settings › Payments": "Definições › Pagamentos",
   "Settings › Team": "Definições › Equipa",
@@ -12934,6 +12931,9 @@
   "Choose day and time": "Escolha dia e hora",
   "Close online booking?": "Fechar a marcação online?",
   "Close bookings": "Fechar marcações",
-  "Patients stop being able to book from your website and the app. Appointments already booked stay as they are, and your team can still book from the calendar.": "Os pacientes deixam de poder marcar a partir do seu site e da app. As consultas já marcadas mantêm-se e a equipa pode continuar a marcar na agenda."
+  "Patients stop being able to book from your website and the app. Appointments already booked stay as they are, and your team can still book from the calendar.": "Os pacientes deixam de poder marcar a partir do seu site e da app. As consultas já marcadas mantêm-se e a equipa pode continuar a marcar na agenda.",
+  "Search settings": "Pesquisar nas definições",
+  "Search: “VAT”, “reminder”, “room”…": "Pesquisar: «iva», «lembrete», «sala»…",
+  "Nothing in Settings matches that.": "Nada nas definições corresponde a isso."
  }
 }

@@ -453,7 +453,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
   <div class="flex h-full flex-col">
     <PageHeader :title="t('Online Booking', 'Reserva online')" />
     <div class="flex-1 overflow-y-auto bg-surface">
-      <div class="flex gap-8 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
+      <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />
         <div class="relative flex min-w-0 max-w-[1000px] flex-1 flex-col gap-7" data-cy="booking-settings" :data-ready="loading ? undefined : 'true'">
           <header class="flex flex-col gap-3.5">

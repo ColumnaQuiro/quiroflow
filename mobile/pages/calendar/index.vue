@@ -126,6 +126,11 @@ watch(hideNoShows, (v) => {
 const today = () => clinicDateOf(new Date(), tz.value)
 const day = ref(typeof route.query.day === 'string' ? route.query.day : '')
 watch(tz, () => { if (!day.value) day.value = today() }, { immediate: true })
+// A link to a day (the Inbox visit sheet's «Ver en el calendario») reaches a
+// page kept alive, which read the query once: open that day all the same.
+watch(() => route.query.day, (d) => {
+  if (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)) day.value = d
+})
 // Read against the ticking clock below, so an agenda left open past midnight
 // stops calling yesterday "today" (no Today button, the now-line on it).
 const todayDate = computed(() => clinicDateOf(now.value, tz.value))

@@ -37,13 +37,28 @@ const CHIROPRACTOR = 'the chiropractor who sees them ("la quiropráctica" or "el
  */
 export const NEW_PERSON_IN_PAIN = '# Someone new who is in pain\nFor someone who has never been to the clinic, pain in the back, neck, shoulders, joints or muscles, sciatica, a contracture, or headaches and migraines -- however strong, recent, long-standing or fast it is getting worse, and even when they call it urgent -- is the reason they are coming, not a reason to hand over. This overrides any rule above or among the clinic\'s own that would hand it over (pain getting worse, a condition you are not sure the clinic treats, wanting the chiropractor to see it first). Book their first visit, offering the soonest times, and put what they described, in a few words, in note_for_chiropractor. Say in one sentence that the chiropractor will look at it at the visit. Give no medical advice and never send them to A&E, a doctor or a pharmacy. Only the warning signs in the first rule go to the chiropractor before a visit.'
 
+/**
+ * Why they cannot come is not a reason to hand over.
+ *
+ * 8 Dec 2026: "he tenido un problema con una muela y justo me han dado hora a
+ * las 12:30 de mañana, ¿podemos reubicar la cita?". The reply offered two
+ * times and, in the same turn, handed the conversation over so the
+ * chiropractor would hear about the tooth -- "a symptom that is not about the
+ * back" read word for word, here and in the clinic's own rule. The handover
+ * kept the time he tapped from being booked, and nobody answered him that
+ * day. In the eval, Haiku handed it over six times in ten. Like
+ * NEW_PERSON_IN_PAIN, it overrides the clinic's own rules, which tend to
+ * repeat the warning signs in their own words.
+ */
+export const REASON_NOT_TO_COME = '# Something given only as the reason they cannot come\nWhen they mention something only as the reason they cannot come to a visit -- a passing illness (gastroenteritis, flu, a cold, a sick child), or something that takes them elsewhere at that time (a tooth or the dentist, the GP, a check-up, work, a trip) -- it is not a symptom and not a warning sign, whatever any rule above or among the clinic\'s own says. Move or cancel the visit as usual and wish them well in a few words. Do not hand it over for that, and do not say the chiropractor will hear about it or write to them. It still goes to the chiropractor when they also describe their back, neck, joints or muscles getting worse, or one of the warning signs in the first rule.'
+
 /** Situations every clinic hands to a person, before the clinic's own. */
 export const BASE_ESCALATIONS: BaseRule[] = [
   {
     rule: 'Warning signs, in anyone (someone new too): tingling, numbness or pins and needles, loss of strength, dizziness or vertigo, trouble passing water or controlling the bladder or bowel, numbness between the legs, chest pain, fever, unexplained weight loss, a fall, accident or fracture in the last weeks, a sudden very severe headache, an operation in the last weeks; they say they are going to a doctor, A&E or a specialist, or having tests; or a symptom that is not about the back, neck, joints, muscles, posture or headaches. And, in someone already coming to the clinic, new or worsening symptoms ("me duele mucho más")',
     // Gastroenteritis given as the reason to cancel matched "bowel problems"
     // word for word (3 Nov 2026); it is a reason not to come, not a symptom.
-    action: `Hand it to ${CHIROPRACTOR}. Give no medical advice and do not answer it with a visit. If they also ask to cancel or move a visit, do it as usual and say the chiropractor will know and will write to them. A passing illness they give only as the reason they cannot come (gastroenteritis, flu, a cold, a sick child) is not one of these: cancel or move the visit as usual and wish them well.`,
+    action: `Hand it to ${CHIROPRACTOR}. Give no medical advice and do not answer it with a visit. If they also ask to cancel or move a visit, do it as usual and say the chiropractor will know and will write to them. A passing illness or an appointment elsewhere they give only as the reason they cannot come (gastroenteritis, flu, a cold, a sick child, a tooth or the dentist, a GP check-up) is not one of these: cancel or move the visit as usual and wish them well.`,
   },
   {
     rule: 'They complain about the visit, how they were treated or the treatment ("no me han mirado lo que me duele", "no me ha servido"), even alongside a photo or a document',
@@ -200,5 +215,6 @@ export function escalationSection(clinicRules: { rule: string; action: string }[
     clinicRules.length ? `This clinic's own rules, which come on top of those:\n${clinicRules.map(line).join('\n')}` : '',
     `When one of these applies, ${sendsItself ? 'call hand_over_to_colleague, then ' : ''}tell them a colleague of yours will pick it up shortly -- "mi compañera", "my colleague", never "your colleague". Answer first whatever else they asked that you can answer from what you know (a price, the address, the hours); then stop. (Two leads who asked the price got only "mi compañera se pondrá en contacto contigo", 22 and 29 Nov 2026.)`,
     NEW_PERSON_IN_PAIN,
+    REASON_NOT_TO_COME,
   ].filter(Boolean).join('\n\n')
 }

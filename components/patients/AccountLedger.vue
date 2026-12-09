@@ -192,11 +192,16 @@ interface LedgerRow {
   note?: string
   /** The visit behind a bono row: Open visit, where its session is returned or undone. */
   appointmentId?: string
+  /** Which bono the row belongs to, for the "By bono" view: a package_purchase_id, or the bono's name when that is all a row knows. */
+  bonoKey?: string
+  bonoName?: string
+  /** A top-up's account_credits row names the payment that brought the money in: that payment is shown inside it. */
+  creditPaymentId?: string
+  /** A payment's own facts, for its line inside the receipt it pays. */
+  paidAt?: string
+  recordedBy?: string
   detail: { label: string; value: string }[]
 }
-
-/** Whether any row on screen is one the footer's bono note explains. */
-const hasNoMoneyRows = computed(() => rows.value.some((r) => r.noMoneyMoved))
 
 const owedOnReceipt = computed(() => owedByInvoice(props.invoices, props.payments))
 
@@ -350,6 +355,8 @@ const rows = computed<LedgerRow[]>(() => {
         invoiceOpenCents: openCents,
         refundableCents,
         appointmentId: session.appointment_id ?? undefined,
+        bonoKey: session.package_purchase_id ?? (session.package_name ? `name:${session.package_name}` : undefined),
+        bonoName: session.package_name ?? undefined,
         detail: [...itemDetail, ...bonoSessionDetail(session, sessionRefs.get(session.id) ?? '')],
       }
     }
@@ -440,7 +447,21 @@ const rows = computed<LedgerRow[]>(() => {
     // value at all (see the row.creditCents > 0 guard below), which is what
     // made this row render with no amount before this handled the sign.
     // The method's name, not its key: rows used to read "Payment — write_off".
-    description: p.amount_cents < 0 ? `${t('Refund payment', 'Pago de reembolso')} — ${methodLabel(p.method)}` : `${t('Payment', 'Pago')} — ${methodLabel(p.method)}`,
+    // What the money was for, not how it came in: the method has its own
+    // column now. A payment that pays a receipt is shown inside that
+    // receipt's row and only stands alone when its receipt is gone.
+    description:
+      p.amount_cents < 0
+        ? t('Refund payment', 'Pago de reembolso')
+        : p.invoice_id
+          ? t('Payment', 'Pago')
+          : p.package_purchase_id
+            ? t('Bono payment', 'Pago del bono')
+            : t('Payment on account', 'Pago a cuenta'),
+    paidAt: p.paid_at,
+    recordedBy: recordedBy(p),
+    bonoKey: p.package_purchase_id ?? undefined,
+    bonoName: p.package_purchase_id ? (props.packageSessions.find((ps) => ps.package_purchase_id === p.package_purchase_id)?.package_name ?? undefined) : undefined,
     debitCents: p.amount_cents < 0 ? -p.amount_cents : 0,
     creditCents: p.amount_cents > 0 ? p.amount_cents : 0,
     // Which receipt it settles stays OUT of the pill's text and in its hover
@@ -473,6 +494,8 @@ const rows = computed<LedgerRow[]>(() => {
     kind: 'bono' as const,
     ref: sessionRefs.get(ps.id) ?? '',
     appointmentId: ps.appointment_id ?? undefined,
+    bonoKey: ps.package_purchase_id ?? (ps.package_name ? `name:${ps.package_name}` : undefined),
+    bonoName: ps.package_name ?? undefined,
     date: ps.used_at,
     description: ps.package_name
       ? `${t('Visit from', 'Visita del bono')} ${ps.package_name}`
@@ -512,6 +535,8 @@ const rows = computed<LedgerRow[]>(() => {
         date: d.created_at,
         description: who ? t(`Bono session used by ${who}`, `Sesión del bono usada por ${who}`) : t('Bono session used by a family member', 'Sesión del bono usada por un familiar'),
         sub: d.package_name ?? undefined,
+        bonoKey: d.package_name ? `name:${d.package_name}` : undefined,
+        bonoName: d.package_name ?? undefined,
         debitCents: d.amount_cents,
         creditCents: 0,
         statusText: t('Shared bono', 'Bono compartido'),
@@ -546,6 +571,7 @@ const rows = computed<LedgerRow[]>(() => {
       kind: 'credit' as const,
       ref: '',
       date: c.created_at,
+      creditPaymentId: c.payment_id ?? undefined,
       description: c.reason ?? t('Account credit', 'Crédito en cuenta'),
       debitCents: c.amount_cents < 0 ? -c.amount_cents : 0,
       creditCents: c.amount_cents > 0 ? c.amount_cents : 0,
@@ -575,41 +601,128 @@ const rows = computed<LedgerRow[]>(() => {
   return allRows.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
 })
 
+// The ledger scrolls inside its own box, so a row opened near its bottom
+// would open out of sight: its payments and its buttons below the fold, with
+// nothing to say they are there. Bring the opened panel into view.
+const scroller = ref<HTMLElement | null>(null)
 function toggleExpanded(key: string) {
   expandedKey.value = expandedKey.value === key ? null : key
+  if (expandedKey.value === null) return
+  nextTick(() => scroller.value?.querySelector('[data-cy=ledger-row-detail]')?.scrollIntoView({ block: 'nearest' }))
 }
 
-// --- Filter ---------------------------------------------------------------
-type LedgerFilter = 'all' | 'receipts' | 'payments' | 'bonos'
-const filter = ref<LedgerFilter>('all')
-// A bono visit is a receipt AND a bono session, so it is under both.
-function inFilter(kind: LedgerKind, f: LedgerFilter): boolean {
-  if (f === 'all') return true
-  if (kind === 'bonoVisit') return f === 'receipts' || f === 'bonos'
-  if (kind === 'receipt' || kind === 'refundReceipt') return f === 'receipts'
-  if (kind === 'paymentIn' || kind === 'paymentOut') return f === 'payments'
-  return f === 'bonos'
+// --- One row per receipt ------------------------------------------------------
+// A receipt and the payments that pay it are ONE row: the payments are listed
+// inside it, each with its own actions, and the row says how it was paid
+// ("Efectivo 20,00 € + Tarjeta 25,00 €"). It used to be a row for the receipt
+// and another for every payment, so an ordinary visit took two lines and a
+// split one three, and the desk had to pair them up by eye. A payment only
+// stands alone when there is no receipt to put it in: money on account, a
+// bono bought, a refund with no rectificativa, a receipt since deleted. A
+// top-up's credit row and the payment that brought its money in are one row
+// the same way.
+interface LedgerEntry {
+  key: string
+  row: LedgerRow
+  /** The payments shown inside this row, oldest first. */
+  payments: LedgerRow[]
+  amountText: string
+  paidWith: string
+  statusClass: string
 }
-const visibleRows = computed(() => rows.value.filter((r) => inFilter(r.kind, filter.value)))
-const filters = computed(() => {
-  const count = (f: LedgerFilter) => rows.value.filter((r) => inFilter(r.kind, f)).length
-  return ([
-    { key: 'all', label: t('All', 'Todo') },
-    { key: 'receipts', label: t('Receipts', 'Recibos') },
-    { key: 'payments', label: t('Payments', 'Pagos') },
-    { key: 'bonos', label: t('Bonos & credit', 'Bonos y crédito') },
-  ] as const).map((f) => ({ ...f, count: count(f.key) }))
+
+function signedAmount(row: LedgerRow): string {
+  if (row.noMoneyMoved) return '—'
+  if (row.voided) return '—'
+  if (row.debitCents > 0) return money(row.kind === 'paymentOut' ? -row.debitCents : row.debitCents)
+  if (row.creditCents > 0) return row.kind === 'refundReceipt' ? money(-row.creditCents) : `+${money(row.creditCents)}`
+  return ''
+}
+
+function paidWithText(row: LedgerRow, payments: LedgerRow[]): string {
+  const moved = payments.filter((p) => (p.paymentAmountCents ?? 0) !== 0)
+  if (moved.length === 1) return methodLabel(moved[0]!.paymentMethod ?? '')
+  if (moved.length > 1) return moved.map((p) => `${methodLabel(p.paymentMethod ?? '')} ${money(Math.abs(p.paymentAmountCents ?? 0))}`).join(' + ')
+  if (row.paymentId) return methodLabel(row.paymentMethod ?? '')
+  if (row.kind === 'bonoVisit' || row.kind === 'bono') return row.bonoName ?? t('Bono', 'Bono')
+  // Paid with no payment of its own: from someone else's bono, or settled by
+  // the imported history. The note says which.
+  if (row.invoiceId && (row.invoiceOpenCents ?? 0) === 0 && row.note) return row.note.replace(/\.$/, '')
+  return '—'
+}
+
+const STATUS_CLASS: Record<StatusTone, string> = {
+  danger: 'font-medium text-danger-text',
+  success: 'text-ink-700',
+  neutral: 'text-ink-muted',
+  info: 'text-ink-muted',
+}
+
+const entries = computed<LedgerEntry[]>(() => {
+  const byInvoice = new Map<string, LedgerRow[]>()
+  const byPaymentId = new Map<string, LedgerRow>()
+  for (const r of rows.value) if (r.paymentId) byPaymentId.set(r.paymentId, r)
+  const invoiceIds = new Set(rows.value.filter((r) => r.invoiceId).map((r) => r.invoiceId!))
+  const folded = new Set<string>()
+  for (const r of rows.value) {
+    if (!r.paymentId || !r.paymentInvoiceId || !invoiceIds.has(r.paymentInvoiceId)) continue
+    const list = byInvoice.get(r.paymentInvoiceId) ?? []
+    list.push(r)
+    byInvoice.set(r.paymentInvoiceId, list)
+    folded.add(r.key)
+  }
+  const creditPayment = new Map<string, LedgerRow>()
+  for (const r of rows.value) {
+    if (r.kind !== 'credit' || !r.creditPaymentId) continue
+    const p = byPaymentId.get(r.creditPaymentId)
+    if (!p || folded.has(p.key)) continue
+    creditPayment.set(r.key, p)
+    folded.add(p.key)
+  }
+  const oldestFirst = (a: LedgerRow, b: LedgerRow) => new Date(a.date).getTime() - new Date(b.date).getTime()
+  return rows.value
+    .filter((r) => !folded.has(r.key))
+    .map((row) => {
+      const payments = row.invoiceId ? [...(byInvoice.get(row.invoiceId) ?? [])].sort(oldestFirst) : creditPayment.has(row.key) ? [creditPayment.get(row.key)!] : []
+      return {
+        key: row.key,
+        row,
+        payments,
+        amountText: signedAmount(row),
+        paidWith: paidWithText(row, payments),
+        statusClass: STATUS_CLASS[row.statusTone],
+      }
+    })
 })
 
-const KIND_TILE: Record<LedgerKind, { icon: LedgerIconName; tone: string }> = {
-  receipt: { icon: 'receipt', tone: 'bg-chip-bg text-chip-text' },
-  refundReceipt: { icon: 'rectifying', tone: 'bg-chip-bg text-chip-text' },
-  paymentIn: { icon: 'money-in', tone: 'bg-success-bg text-success-accent' },
-  paymentOut: { icon: 'money-out', tone: 'bg-danger-bg text-danger-text' },
-  bono: { icon: 'bono', tone: 'bg-info-bg text-info-accent' },
-  bonoVisit: { icon: 'bono', tone: 'bg-info-bg text-info-accent' },
-  credit: { icon: 'credit', tone: 'bg-info-bg text-info-accent' },
-}
+// --- Everything together, or by bono --------------------------------------------
+// What PracticeHub calls "By care plan": the bono a row belongs to -- its
+// purchase, its sessions, the visits drawn from it -- under the bono's name,
+// and everything else together after it.
+type LedgerView = 'all' | 'bono'
+const view = ref<LedgerView>('all')
+const hasBonoRows = computed(() => entries.value.some((e) => e.row.bonoKey))
+const groups = computed(() => {
+  if (view.value === 'all' || !hasBonoRows.value) return [{ key: 'all', name: '', entries: entries.value }]
+  const byBono = new Map<string, { key: string; name: string; entries: LedgerEntry[] }>()
+  const rest: LedgerEntry[] = []
+  for (const e of entries.value) {
+    const k = e.row.bonoKey
+    if (!k) {
+      rest.push(e)
+      continue
+    }
+    const g = byBono.get(k) ?? { key: k, name: e.row.bonoName ?? t('Bono', 'Bono'), entries: [] }
+    if (g.name === t('Bono', 'Bono') && e.row.bonoName) g.name = e.row.bonoName
+    g.entries.push(e)
+    byBono.set(k, g)
+  }
+  return [...byBono.values(), ...(rest.length ? [{ key: 'none', name: t('Not on a bono', 'Sin bono'), entries: rest }] : [])]
+})
+const views = computed(() => [
+  { key: 'all' as const, label: t('All', 'Todo'), count: entries.value.length },
+  { key: 'bono' as const, label: t('By bono', 'Por bono'), count: null },
+])
 
 // --- Actions ----------------------------------------------------------------
 // One list per row, drawn twice: as buttons in the expanded panel and as the
@@ -759,7 +872,7 @@ function actionGroups(row: LedgerRow): ActionGroup[] {
 
   return groups
 }
-const rowActions = computed(() => Object.fromEntries(visibleRows.value.map((r) => [r.key, actionGroups(r)])))
+const rowActions = computed(() => Object.fromEntries(rows.value.map((r) => [r.key, actionGroups(r)])))
 
 function actionButtonClass(a: LedgerAction) {
   const base =
@@ -1298,44 +1411,48 @@ const fieldId = useId()
 
 <template>
   <section class="rounded-card border border-line bg-surface shadow-card" :aria-label="t('Account ledger', 'Libro de cuenta')">
-    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 pb-3 pt-3.5">
-      <p class="text-[14.5px] font-semibold tracking-[-0.012em] text-ink-900">{{ t('Account ledger', 'Libro de cuenta') }}</p>
+    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 pb-3 pt-4">
+      <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
+        <p class="text-[15px] font-semibold tracking-[-0.012em] text-ink-900">{{ t('Account ledger', 'Libro de cuenta') }}</p>
+        <div v-if="rows.length > 0 && hasBonoRows" role="group" :aria-label="t('Show', 'Mostrar')" class="inline-flex gap-0.5 rounded-ctl bg-chip-bg p-[3px]">
+          <button
+            v-for="v in views"
+            :key="v.key"
+            type="button"
+            class="inline-flex h-7 items-center gap-1.5 rounded-ctlSm px-3 text-[12.5px] font-normal outline-none focus-visible:shadow-focus touch:h-9"
+            :class="view === v.key ? 'bg-surface text-ink-700 shadow-card ring-1 ring-line' : 'text-ink-muted hover:text-ink-700'"
+            :aria-pressed="view === v.key"
+            :data-cy="`ledger-view-${v.key}`"
+            @click="view = v.key"
+          >
+            {{ v.label }}
+          </button>
+        </div>
+      </div>
       <div class="flex flex-wrap items-center gap-2">
-        <!-- The ledger stays here, on the record, because "what does this
-             person owe" is a patient-context question asked with the patient
-             on the phone or at the desk. This is the way OUT to the clinic's
-             receipt list scoped to them, for the rarer "show me all their
-             paperwork" -- not a replacement for the ledger. -->
-        <NuxtLink
-          :to="`/billing?patient=${patientId}`"
-          class="inline-flex h-8 items-center gap-1 rounded-ctl px-2 text-[12.5px] font-normal text-brand-text outline-none hover:text-brand-hover focus-visible:shadow-focus touch:h-10"
-        >
-          {{ t('All receipts', 'Todos los recibos') }}
-          <PatientsLedgerIcon name="chevron" class="h-3.5 w-3.5" />
-        </NuxtLink>
         <span v-if="statementMessage" class="text-[12px] text-ink-faint">{{ statementMessage }}</span>
-        <!-- Secondary, not primary: the Owed now card above already carries
-             this screen's one primary action, Cobrar. -->
-        <UiBtn size="sm" @click="newInvoice">{{ t('New receipt', 'Nuevo recibo') }}</UiBtn>
-        <UiBtn v-if="canTakePayments" size="sm" @click="takePayment">{{ t('New payment', 'Nuevo pago') }}</UiBtn>
+        <!-- Everything that acts on the account rather than on one row, in one
+             place: what a row can do is inside the row. -->
         <div ref="menuRoot" class="relative">
           <button
             type="button"
             class="inline-flex h-8 w-8 items-center justify-center rounded-ctl border border-line-control bg-surface text-ink-500 outline-none hover:border-line-controlHover hover:bg-surface-subtle focus-visible:shadow-focus touch:h-10 touch:w-10"
             :class="menuOpen ? 'border-line-controlHover bg-chip-bg' : ''"
             data-cy="ledger-menu"
-            :aria-label="t('More actions', 'Más acciones')"
+            :aria-label="t('Account ledger actions', 'Acciones del libro de cuenta')"
             :aria-expanded="menuOpen"
             @click="menuOpen = !menuOpen"
           >
             <PatientsLedgerIcon name="dots" class="h-[18px] w-[18px]" />
           </button>
-          <div v-if="menuOpen" class="absolute right-0 z-10 mt-1 w-52 rounded-ctl border border-line bg-surface p-1 shadow-popover">
+          <div v-if="menuOpen" class="absolute right-0 z-10 mt-1 w-56 rounded-ctl border border-line bg-surface p-1 shadow-popover">
+            <button type="button" data-cy="ledger-new-receipt" class="block w-full rounded-ctlSm px-2.5 py-1.5 text-left text-[13px] text-ink-700 hover:bg-surface-subtle" @click="newInvoice">{{ t('New receipt', 'Nuevo recibo') }}</button>
+            <button v-if="canTakePayments" type="button" data-cy="ledger-new-payment" class="block w-full rounded-ctlSm px-2.5 py-1.5 text-left text-[13px] text-ink-700 hover:bg-surface-subtle" @click="takePayment">{{ t('New payment', 'Nuevo pago') }}</button>
             <button v-if="canTakePayments" type="button" class="block w-full rounded-ctlSm px-2.5 py-1.5 text-left text-[13px] text-ink-700 hover:bg-surface-subtle" @click="addCredit">{{ t('Add credit', 'Añadir crédito') }}</button>
             <button v-if="spendableCreditCents > 0" type="button" class="block w-full rounded-ctlSm px-2.5 py-1.5 text-left text-[13px] text-ink-700 hover:bg-surface-subtle" @click="openTransferCredit">
               {{ t('Transfer credit', 'Transferir crédito') }}
             </button>
-            <div v-if="canTakePayments || spendableCreditCents > 0" class="my-1 border-t border-line-divider"></div>
+            <div class="my-1 border-t border-line-divider"></div>
             <button type="button" class="block w-full rounded-ctlSm px-2.5 py-1.5 text-left text-[13px] text-ink-700 hover:bg-surface-subtle" @click="downloadStatement">{{ t('Download statement', 'Descargar extracto') }}</button>
             <button
               type="button"
@@ -1347,196 +1464,187 @@ const fieldId = useId()
             >
               {{ statementSending ? t('Sending…', 'Enviando…') : t('Send statement', 'Enviar extracto') }}
             </button>
+            <!-- The way OUT to the clinic's receipt list scoped to this
+                 patient, for the rarer "show me all their paperwork". -->
+            <NuxtLink :to="`/billing?patient=${patientId}`" class="block w-full rounded-ctlSm px-2.5 py-1.5 text-left text-[13px] text-ink-700 hover:bg-surface-subtle" @click="menuOpen = false">
+              {{ t('All receipts', 'Todos los recibos') }}
+            </NuxtLink>
           </div>
         </div>
       </div>
     </div>
 
-    <div v-if="rows.length > 0" class="px-4 pb-3">
-      <div role="group" :aria-label="t('Show', 'Mostrar')" class="inline-flex max-w-full flex-wrap gap-0.5 rounded-ctl bg-chip-bg p-[3px]">
-        <button
-          v-for="f in filters"
-          :key="f.key"
-          type="button"
-          class="inline-flex h-7 items-center gap-1.5 rounded-ctlSm px-2.5 text-[12.5px] font-normal outline-none focus-visible:shadow-focus touch:h-9"
-          :class="filter === f.key ? 'bg-surface text-ink-700 shadow-card ring-1 ring-line' : 'text-ink-muted hover:text-ink-700'"
-          :aria-pressed="filter === f.key"
-          :data-cy="`ledger-filter-${f.key}`"
-          @click="filter = f.key"
-        >
-          {{ f.label }}
-          <span class="tabular-nums text-[11.5px] text-ink-faint">{{ f.count }}</span>
-        </button>
-      </div>
-    </div>
-
     <div v-if="rows.length === 0" class="border-t border-line-divider p-8 text-center text-[13px] text-ink-faint">{{ t('Nothing on this account yet.', 'Aún no hay movimientos en esta cuenta.') }}</div>
-    <!-- Scrolls sideways on a phone rather than squeezing every column:
-         squeezed, "PAY-11" broke after the hyphen and each date took two
-         lines. The actions column stays pinned to the right edge, so the
-         "…" button is reachable without scrolling across. -->
-    <div v-else class="max-h-[460px] overflow-auto border-t border-line">
-      <table class="w-full min-w-[760px] text-[13px]">
-        <thead class="sticky top-0 z-[1] border-b border-line-divider bg-surface-subtle text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">
+    <!-- Scrolls sideways on a phone rather than squeezing every column. -->
+    <div v-else ref="scroller" class="max-h-[520px] overflow-auto border-t border-line">
+      <table class="w-full min-w-[720px] text-[13.5px]">
+        <thead class="sticky top-0 z-[1] border-b border-line bg-surface text-left text-[12.5px] text-ink-muted">
           <tr>
-            <th class="py-2 pl-4 pr-2 font-normal"><span class="pl-6">{{ t('Entry', 'Concepto') }}</span></th>
-            <th class="w-[112px] px-2 py-2 font-normal">{{ t('Date', 'Fecha') }}</th>
-            <th class="w-[104px] px-2 py-2 text-right font-normal">{{ t('Debit', 'Debe') }}</th>
-            <th class="w-[104px] px-2 py-2 text-right font-normal">{{ t('Credit', 'Haber') }}</th>
-            <th class="w-[184px] px-3 py-2 font-normal">{{ t('Status', 'Estado') }}</th>
-            <th class="sticky right-0 w-[56px] bg-surface-subtle py-2 pl-2 pr-4"><span class="sr-only">{{ t('Actions', 'Acciones') }}</span></th>
+            <th class="w-[108px] py-2.5 pl-5 pr-2 font-normal">{{ t('Date', 'Fecha') }}</th>
+            <th class="px-2 py-2.5 font-normal">{{ t('Entry', 'Concepto') }}</th>
+            <th class="w-[112px] px-2 py-2.5 text-right font-normal">{{ t('Amount', 'Importe') }}</th>
+            <th class="w-[210px] px-3 py-2.5 font-normal">{{ t('Paid with', 'Pagado con') }}</th>
+            <th class="w-[170px] px-2 py-2.5 font-normal">{{ t('Status', 'Estado') }}</th>
+            <th class="w-[44px] py-2.5 pl-2 pr-5"><span class="sr-only">{{ t('Open', 'Abrir') }}</span></th>
           </tr>
         </thead>
-        <tbody>
-          <tr v-if="visibleRows.length === 0">
-            <td colspan="6" class="p-6 text-center text-[13px] text-ink-faint">{{ t('Nothing of this kind on this account.', 'No hay movimientos de este tipo en esta cuenta.') }}</td>
-          </tr>
-          <template v-for="row in visibleRows" :key="row.key">
-            <tr
-              class="group cursor-pointer border-t border-line-row first:border-t-0"
-              :class="expandedKey === row.key ? 'bg-surface-subtle' : 'hover:bg-surface-subtle'"
-              @click="toggleExpanded(row.key)"
-            >
-              <td class="py-2 pl-4 pr-2">
-                <!-- The whole row toggles on click; this button is what a
-                     keyboard and a screen reader reach it by. Its click
-                     bubbles to the row, so it carries no handler of its own. -->
-                <button type="button" class="flex w-full min-w-0 items-center gap-2.5 rounded-ctlSm text-left outline-none focus-visible:shadow-focus" :aria-expanded="expandedKey === row.key">
-                  <PatientsLedgerIcon name="chevron" class="h-3.5 w-3.5 shrink-0 text-ink-faint transition-transform" :class="expandedKey === row.key ? 'rotate-90' : ''" />
-                  <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-ctlSm" :class="[KIND_TILE[row.kind].tone, row.voided ? 'opacity-60' : '']">
-                    <PatientsLedgerIcon :name="KIND_TILE[row.kind].icon" class="h-4 w-4" />
-                  </span>
-                  <span class="flex min-w-0 flex-col" :class="row.voided ? 'opacity-60' : ''">
-                    <span class="font-normal text-ink-700">{{ row.description }}</span>
-                    <span class="truncate text-[11.5px] text-ink-faint" :title="[row.ref, row.sub, row.note].filter(Boolean).join(' · ')"><span class="tabular-nums">{{ row.ref }}</span><template v-if="row.sub"> · {{ row.sub }}</template><template v-if="row.note"> · {{ row.note }}</template></span>
-                  </span>
-                </button>
+        <template v-for="g in groups" :key="g.key">
+          <tbody>
+            <tr v-if="g.name" data-cy="ledger-group">
+              <td colspan="6" class="border-b border-line-row px-5 pb-2 pt-4">
+                <span class="text-[13.5px] font-medium text-ink-700">{{ g.name }}</span>
+                <span class="ml-2 text-[12.5px] text-ink-faint">{{ g.entries.length }} {{ g.entries.length === 1 ? t('entry', 'movimiento') : t('entries', 'movimientos') }}</span>
               </td>
-              <td class="whitespace-nowrap px-2 text-[12.5px] text-ink-muted" :class="row.voided ? 'opacity-60' : ''">{{ formatDate(row.date) }}</td>
-              <td data-cy="ledger-debit" class="whitespace-nowrap px-2 text-right tabular-nums" :class="row.noMoneyMoved ? 'text-ink-faint' : row.voided ? 'text-ink-faint' : 'text-ink-700'">{{ row.noMoneyMoved ? '—' : row.debitCents > 0 ? money(row.debitCents) : '' }}</td>
-              <td data-cy="ledger-credit" class="whitespace-nowrap px-2 text-right tabular-nums" :class="row.noMoneyMoved ? 'text-ink-faint' : 'text-success-text'">{{ row.noMoneyMoved ? '—' : row.creditCents > 0 ? money(row.creditCents) : '' }}</td>
-              <td class="px-3">
-                <UiPill :tone="row.statusTone" :dot="row.statusDot" :title="row.statusTitle">{{ row.statusText }}</UiPill>
-              </td>
-              <!-- Pinned right with its own background, so on a narrow
-                   screen it sits over the columns scrolled beneath it.
-                   .stop on everything in it: a click here is never "open
-                   this row".
-                   A sticky cell is its own stacking context, so the menu's
-                   z-index only counts inside it: without z-20 on the open
-                   row's cell, every later row's pinned cell painted over the
-                   menu's right-hand side. -->
-              <td
-                class="sticky right-0 py-2 pl-2 pr-4 text-right"
-                :class="[expandedKey === row.key ? 'bg-surface-subtle' : 'bg-surface group-hover:bg-surface-subtle', rowMenuKey === row.key ? 'z-20' : '']"
-                @click.stop
+            </tr>
+            <template v-for="e in g.entries" :key="e.key">
+              <tr
+                class="cursor-pointer border-t border-line-row first:border-t-0"
+                :class="expandedKey === e.key ? 'bg-surface-subtle' : 'hover:bg-surface-subtle'"
+                data-cy="ledger-row"
+                @click="toggleExpanded(e.key)"
               >
-                <div v-if="rowActions[row.key]?.length" :ref="(el) => setRowMenuRoot(row.key, el)" class="inline-block">
-                  <button
-                    type="button"
-                    class="inline-flex h-8 w-8 items-center justify-center rounded-ctl border border-line-control bg-surface text-ink-500 outline-none hover:border-line-controlHover hover:bg-surface-subtle focus-visible:shadow-focus touch:h-10 touch:w-10"
-                    :class="rowMenuKey === row.key ? 'border-line-controlHover bg-chip-bg' : ''"
-                    data-cy="ledger-row-actions"
-                    aria-haspopup="menu"
-                    :aria-expanded="rowMenuKey === row.key"
-                    :aria-label="`${t('Actions for', 'Acciones de')} ${row.ref}`"
-                    @click="toggleRowMenu(row.key, $event)"
-                  >
-                    <PatientsLedgerIcon name="dots" class="h-[18px] w-[18px]" />
+                <td class="whitespace-nowrap py-3 pl-5 pr-2 align-top text-[13px] text-ink-muted" :class="e.row.voided ? 'opacity-60' : ''">{{ formatDate(e.row.date) }}</td>
+                <td class="px-2 py-3 align-top">
+                  <!-- The whole row toggles on click; this button is what a
+                       keyboard and a screen reader reach it by. Its click
+                       bubbles to the row, so it carries no handler of its own. -->
+                  <button type="button" class="flex w-full min-w-0 flex-col rounded-ctlSm text-left outline-none focus-visible:shadow-focus" :class="e.row.voided ? 'opacity-60' : ''" :aria-expanded="expandedKey === e.key">
+                    <span class="text-ink-700">{{ e.row.description }}<template v-if="e.row.sub"> · {{ e.row.sub }}</template></span>
+                    <span class="truncate text-[12px] text-ink-faint" :title="[e.row.ref, e.row.note].filter(Boolean).join(' · ')"><span class="tabular-nums">{{ e.row.ref }}</span><template v-if="e.row.note"> · {{ e.row.note }}</template></span>
                   </button>
-                  <div
-                    v-if="rowMenuKey === row.key"
-                    role="menu"
-                    :aria-label="`${t('Actions for', 'Acciones de')} ${row.ref}`"
-                    class="fixed z-30 w-64 rounded-ctl border border-line bg-surface p-1.5 text-left shadow-popover"
-                    :style="rowMenuStyle"
-                    @keydown="onRowMenuKeydown"
-                  >
-                    <p class="flex items-center justify-between px-2.5 pb-1.5 pt-1 text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">
-                      <span class="truncate">{{ row.description }}</span>
-                      <span class="tabular-nums normal-case tracking-normal">{{ row.ref }}</span>
-                    </p>
-                    <template v-for="(g, gi) in rowActions[row.key]" :key="g.key">
-                      <div v-if="gi > 0" role="separator" class="mx-1 my-1 border-t border-line-divider"></div>
-                      <template v-for="a in g.actions" :key="a.key">
-                        <NuxtLink v-if="a.to" role="menuitem" :to="a.to" :data-cy="a.dataCy" :class="menuItemClass(a)" @click="rowMenuKey = null">
-                          <PatientsLedgerIcon :name="a.icon" class="h-4 w-4 shrink-0 text-ink-muted" />{{ a.label }}
-                        </NuxtLink>
-                        <p v-else-if="a.textOnly" class="px-2.5 py-2 text-[12.5px] text-ink-faint">{{ a.label }}</p>
-                        <span v-else-if="a.disabled && a.title" :title="a.title" class="block">
-                          <button type="button" role="menuitem" disabled :class="menuItemClass(a)">
-                            <PatientsLedgerIcon :name="a.icon" class="h-4 w-4 shrink-0 text-ink-muted" />
-                            <span>{{ a.label }}</span>
-                          </button>
-                        </span>
-                        <button v-else type="button" role="menuitem" :disabled="a.disabled" :class="menuItemClass(a)" @click="runMenuAction(a)">
-                          <PatientsLedgerIcon :name="a.icon" class="h-4 w-4 shrink-0" :class="a.tone ? '' : 'text-ink-muted'" />
-                          <span>{{ a.label }}</span>
-                          <span v-if="a.amount" class="ml-auto tabular-nums text-[12px] opacity-80">{{ ` ${a.amount}` }}</span>
-                        </button>
-                      </template>
-                    </template>
-                  </div>
-                </div>
-              </td>
-            </tr>
-            <tr v-if="expandedKey === row.key">
-              <td colspan="6" class="bg-surface-subtle pb-4 pl-[74px] pr-4 pt-0.5" data-cy="ledger-row-detail">
-                <dl class="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-x-7 gap-y-2.5">
-                  <div v-for="(d, i) in row.detail" :key="i" class="min-w-0">
-                    <dt class="text-[11px] font-normal text-ink-faint">{{ d.label }}</dt>
-                    <dd class="mt-0.5 break-words text-[13px] text-ink-700">{{ d.value }}</dd>
-                  </div>
-                </dl>
-                <div v-if="rowActions[row.key]?.length" class="mt-3.5 flex flex-wrap items-start gap-2.5 border-t border-line pt-3.5">
-                  <template v-for="(g, gi) in rowActions[row.key]" :key="g.key">
-                    <span v-if="gi > 0 && !g.danger" class="mt-1.5 h-5 w-px shrink-0 bg-line-control" aria-hidden="true"></span>
-                    <div class="flex flex-col gap-1.5" :class="g.danger ? 'ml-auto items-end' : ''">
-                      <div class="flex flex-wrap items-center gap-2">
-                        <template v-for="a in g.actions" :key="a.key">
-                          <NuxtLink v-if="a.to" :to="a.to" :data-cy="a.dataCy" :class="actionButtonClass(a)">
-                            <PatientsLedgerIcon :name="a.icon" class="h-4 w-4 shrink-0 text-ink-muted" />{{ a.label }}
-                          </NuxtLink>
-                          <span v-else-if="a.textOnly" class="inline-flex h-8 items-center text-[12px] text-ink-faint touch:h-10" :data-cy="a.dataCy">{{ a.label }}</span>
-                          <span v-else-if="a.disabled && a.title" :title="a.title" class="inline-flex">
-                            <button type="button" disabled :data-cy="a.dataCy" :class="actionButtonClass(a)">
-                              <PatientsLedgerIcon :name="a.icon" class="h-4 w-4 shrink-0 text-ink-muted" />
-                              <span>{{ a.label }}</span>
-                            </button>
-                          </span>
-                          <button v-else type="button" :disabled="a.disabled" :data-cy="a.dataCy" :class="actionButtonClass(a)" @click="a.run?.()">
-                            <PatientsLedgerIcon :name="a.icon" class="h-4 w-4 shrink-0" :class="a.tone ? '' : 'text-ink-muted'" />
-                            <span>{{ a.label }}</span>
-                            <!-- The space is inside the expression on purpose: a
-                                 leading literal space here is trimmed by the
-                                 template compiler, and the button's text then
-                                 reads "Refund…45,00 €" to a screen reader and
-                                 to anything matching on it. -->
-                            <span v-if="a.amount" class="tabular-nums text-[12px]">{{ ` ${a.amount}` }}</span>
-                          </button>
-                        </template>
+                </td>
+                <td data-cy="ledger-amount" class="whitespace-nowrap px-2 py-3 text-right align-top tabular-nums" :class="e.row.voided || e.row.noMoneyMoved ? 'text-ink-faint' : 'text-ink-700'">{{ e.amountText }}</td>
+                <td data-cy="ledger-paid-with" class="px-3 py-3 align-top text-[13px] text-ink-muted">{{ e.paidWith }}</td>
+                <td data-cy="ledger-status" class="px-2 py-3 align-top text-[13px]" :class="e.statusClass" :title="e.row.statusTitle">{{ e.row.statusText }}</td>
+                <td class="py-3 pl-2 pr-5 text-right align-top">
+                  <PatientsLedgerIcon name="chevron" class="ml-auto h-3.5 w-3.5 text-ink-faint transition-transform" :class="expandedKey === e.key ? '-rotate-90' : 'rotate-90'" />
+                </td>
+              </tr>
+              <tr v-if="expandedKey === e.key">
+                <td colspan="6" class="bg-surface-subtle px-5 pb-4 pt-0" data-cy="ledger-row-detail">
+                  <div class="overflow-hidden rounded-card border border-line bg-surface">
+                    <div class="grid gap-0 md:grid-cols-2">
+                      <div class="min-w-0 px-5 py-4 md:border-r md:border-line-row">
+                        <p class="text-[12.5px] text-ink-muted">{{ e.row.description }} <span class="tabular-nums">{{ e.row.ref }}</span></p>
+                        <dl class="mt-2 flex flex-col gap-1.5">
+                          <div v-for="(d, i) in e.row.detail" :key="i" class="flex items-baseline justify-between gap-4 text-[13px]">
+                            <dt class="text-ink-muted">{{ d.label }}</dt>
+                            <dd class="min-w-0 break-words text-right text-ink-700">{{ d.value }}</dd>
+                          </div>
+                        </dl>
+                        <div v-if="e.amountText && e.amountText !== '—'" class="mt-2.5 flex items-baseline justify-between gap-4 border-t border-line-row pt-2.5 text-[13px] font-medium text-ink-700">
+                          <span>{{ t('Total', 'Total') }}</span>
+                          <span class="tabular-nums">{{ e.amountText }}</span>
+                        </div>
                       </div>
-                      <p v-if="g.hint" class="max-w-[300px] text-[11.5px] leading-snug text-ink-faint" :class="g.danger ? 'text-right' : ''">{{ g.hint }}</p>
+                      <div v-if="e.row.invoiceId || e.payments.length" class="min-w-0 px-5 py-4">
+                        <p class="text-[12.5px] text-ink-muted">{{ t('Paid with', 'Pagado con') }}</p>
+                        <ul v-if="e.payments.length" class="mt-2 flex flex-col gap-1">
+                          <li v-for="p in e.payments" :key="p.key" data-cy="ledger-payment" class="flex items-center justify-between gap-3 text-[13px]">
+                            <span class="min-w-0">
+                              <span class="text-ink-700">{{ methodLabel(p.paymentMethod ?? '') }}</span>
+                              <span class="text-ink-faint"> · {{ formatDate(p.paidAt ?? p.date) }} · {{ p.recordedBy }}<template v-if="p.note"> · {{ p.note }}</template></span>
+                            </span>
+                            <span class="flex shrink-0 items-center gap-1">
+                              <span class="tabular-nums text-ink-700">{{ money(p.paymentAmountCents ?? 0) }}</span>
+                              <span v-if="rowActions[p.key]?.length" :ref="(el) => setRowMenuRoot(p.key, el)" class="inline-block" @click.stop>
+                                <button
+                                  type="button"
+                                  class="inline-flex h-7 w-7 items-center justify-center rounded-ctlSm text-ink-muted outline-none hover:bg-surface-subtle hover:text-ink-700 focus-visible:shadow-focus touch:h-10 touch:w-10"
+                                  :class="rowMenuKey === p.key ? 'bg-chip-bg text-ink-700' : ''"
+                                  data-cy="ledger-payment-actions"
+                                  aria-haspopup="menu"
+                                  :aria-expanded="rowMenuKey === p.key"
+                                  :aria-label="`${t('Actions for', 'Acciones de')} ${p.ref}`"
+                                  @click="toggleRowMenu(p.key, $event)"
+                                >
+                                  <PatientsLedgerIcon name="dots" class="h-4 w-4" />
+                                </button>
+                                <div
+                                  v-if="rowMenuKey === p.key"
+                                  role="menu"
+                                  :aria-label="`${t('Actions for', 'Acciones de')} ${p.ref}`"
+                                  class="fixed z-30 w-64 rounded-ctl border border-line bg-surface p-1.5 text-left shadow-popover"
+                                  :style="rowMenuStyle"
+                                  @keydown="onRowMenuKeydown"
+                                >
+                                  <p class="flex items-center justify-between px-2.5 pb-1.5 pt-1 text-[12px] text-ink-faint">
+                                    <span class="truncate">{{ methodLabel(p.paymentMethod ?? '') }}</span>
+                                    <span class="tabular-nums">{{ p.ref }}</span>
+                                  </p>
+                                  <template v-for="(pg, pgi) in rowActions[p.key]" :key="pg.key">
+                                    <div v-if="pgi > 0" role="separator" class="mx-1 my-1 border-t border-line-divider"></div>
+                                    <template v-for="a in pg.actions" :key="a.key">
+                                      <NuxtLink v-if="a.to" role="menuitem" :to="a.to" :data-cy="a.dataCy" :class="menuItemClass(a)" @click="rowMenuKey = null">
+                                        <PatientsLedgerIcon :name="a.icon" class="h-4 w-4 shrink-0 text-ink-muted" />{{ a.label }}
+                                      </NuxtLink>
+                                      <p v-else-if="a.textOnly" class="px-2.5 py-2 text-[12.5px] text-ink-faint" :data-cy="a.dataCy">{{ a.label }}</p>
+                                      <span v-else-if="a.disabled && a.title" :title="a.title" class="block">
+                                        <button type="button" role="menuitem" disabled :data-cy="a.dataCy" :class="menuItemClass(a)">
+                                          <PatientsLedgerIcon :name="a.icon" class="h-4 w-4 shrink-0 text-ink-muted" />
+                                          <span>{{ a.label }}</span>
+                                        </button>
+                                      </span>
+                                      <button v-else type="button" role="menuitem" :disabled="a.disabled" :data-cy="a.dataCy" :class="menuItemClass(a)" @click="runMenuAction(a)">
+                                        <PatientsLedgerIcon :name="a.icon" class="h-4 w-4 shrink-0" :class="a.tone ? '' : 'text-ink-muted'" />
+                                        <span>{{ a.label }}</span>
+                                        <span v-if="a.amount" class="ml-auto tabular-nums text-[12px] opacity-80">{{ ` ${a.amount}` }}</span>
+                                      </button>
+                                    </template>
+                                    <p v-if="pg.hint" class="px-2.5 pb-1 text-[11.5px] leading-snug text-ink-faint">{{ pg.hint }}</p>
+                                  </template>
+                                </div>
+                              </span>
+                            </span>
+                          </li>
+                        </ul>
+                        <p v-else class="mt-2 text-[13px] text-ink-faint">{{ t('No payments yet.', 'Sin pagos todavía.') }}</p>
+                      </div>
                     </div>
-                  </template>
-                </div>
-              </td>
-            </tr>
-          </template>
-        </tbody>
+                    <div v-if="rowActions[e.key]?.length" class="flex flex-wrap items-start gap-2.5 border-t border-line-row bg-surface-subtle/60 px-5 py-3">
+                      <template v-for="(g2, gi) in rowActions[e.key]" :key="g2.key">
+                        <span v-if="gi > 0 && !g2.danger" class="mt-1.5 h-5 w-px shrink-0 bg-line-control" aria-hidden="true"></span>
+                        <div class="flex flex-col gap-1.5" :class="g2.danger ? 'ml-auto items-end' : ''">
+                          <div class="flex flex-wrap items-center gap-2">
+                            <template v-for="a in g2.actions" :key="a.key">
+                              <NuxtLink v-if="a.to" :to="a.to" :data-cy="a.dataCy" :class="actionButtonClass(a)">
+                                <PatientsLedgerIcon :name="a.icon" class="h-4 w-4 shrink-0 text-ink-muted" />{{ a.label }}
+                              </NuxtLink>
+                              <span v-else-if="a.textOnly" class="inline-flex h-8 items-center text-[12px] text-ink-faint touch:h-10" :data-cy="a.dataCy">{{ a.label }}</span>
+                              <span v-else-if="a.disabled && a.title" :title="a.title" class="inline-flex">
+                                <button type="button" disabled :data-cy="a.dataCy" :class="actionButtonClass(a)">
+                                  <PatientsLedgerIcon :name="a.icon" class="h-4 w-4 shrink-0 text-ink-muted" />
+                                  <span>{{ a.label }}</span>
+                                </button>
+                              </span>
+                              <button v-else type="button" :disabled="a.disabled" :data-cy="a.dataCy" :class="actionButtonClass(a)" @click="a.run?.()">
+                                <PatientsLedgerIcon :name="a.icon" class="h-4 w-4 shrink-0" :class="a.tone ? '' : 'text-ink-muted'" />
+                                <span>{{ a.label }}</span>
+                                <!-- The space is inside the expression on purpose: a
+                                     leading literal space here is trimmed by the
+                                     template compiler, and the button's text then
+                                     reads "Refund…45,00 €". -->
+                                <span v-if="a.amount" class="tabular-nums text-[12px]">{{ ` ${a.amount}` }}</span>
+                              </button>
+                            </template>
+                          </div>
+                          <p v-if="g2.hint" class="max-w-[300px] text-[11.5px] leading-snug text-ink-faint" :class="g2.danger ? 'text-right' : ''">{{ g2.hint }}</p>
+                        </div>
+                      </template>
+                    </div>
+                  </div>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </template>
       </table>
 
-      <!-- The footer states the bono rule once, so a reader who meets an
-      em-dash row anywhere in the table has somewhere to resolve it, and
-      says what is on screen versus what is owed. -->
-      <div class="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-2.5">
-        <p class="text-[11.5px] text-ink-faint">
-          {{ visibleRows.length }} {{ visibleRows.length === 1 ? t('entry', 'movimiento') : t('entries', 'movimientos') }}
-          <template v-if="hasNoMoneyRows">
-            · {{ t('A bono visit shows — in both columns: the money moved when the bono was bought.', 'Una visita de bono muestra — en ambas columnas: el dinero se movió al comprar el bono.') }}
-          </template>
+      <div class="flex flex-wrap items-center justify-between gap-2 border-t border-line px-5 py-2.5">
+        <p class="text-[12px] text-ink-faint" data-cy="ledger-count">
+          {{ entries.length }} {{ entries.length === 1 ? t('entry', 'movimiento') : t('entries', 'movimientos') }}
         </p>
-        <p class="inline-flex items-center gap-1.5 rounded-ctl px-2.5 py-1 text-[12.5px] font-normal" :class="outstandingCents > 0 ? 'bg-danger-bg text-danger-text' : 'text-ink-muted'">
+        <p class="text-[13px]" :class="outstandingCents > 0 ? 'font-medium text-danger-text' : 'text-ink-muted'">
           {{ t('Outstanding', 'Pendiente') }} <span class="tabular-nums">{{ money(outstandingCents) }}</span>
         </p>
       </div>

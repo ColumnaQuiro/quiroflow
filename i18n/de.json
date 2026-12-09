@@ -12885,6 +12885,11 @@
   "Records brought in by imports": "Durch Importe übernommene Datensätze",
   "More than a year old": "Älter als ein Jahr",
   "activity log archive": "Archiv des Aktivitätsprotokolls",
-  "Entries more than a year old, and the entry each import left for every record it brought in, are kept in these files instead of the list above. Each file holds the entries one per line, as JSON.": "Einträge, die älter als ein Jahr sind, sowie der Eintrag, den jeder Import für jeden übernommenen Datensatz hinterlassen hat, werden statt in der Liste oben in diesen Dateien aufbewahrt. Jede Datei enthält einen Eintrag pro Zeile, als JSON."
+  "Entries more than a year old, and the entry each import left for every record it brought in, are kept in these files instead of the list above. Each file holds the entries one per line, as JSON.": "Einträge, die älter als ein Jahr sind, sowie der Eintrag, den jeder Import für jeden übernommenen Datensatz hinterlassen hat, werden statt in der Liste oben in diesen Dateien aufbewahrt. Jede Datei enthält einen Eintrag pro Zeile, als JSON.",
+  "Bono payment": "Paketzahlung",
+  "Payment on account": "Zahlung aufs Konto",
+  "Not on a bono": "Ohne Paket",
+  "By bono": "Nach Paket",
+  "Account ledger actions": "Aktionen im Kontoverlauf"
  }
 }

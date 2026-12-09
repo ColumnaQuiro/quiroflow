@@ -36,7 +36,7 @@ describe('A payment with no invoice', () => {
         // matches a payment to its invoice by invoice_id, and this one has
         // none.
         cy.visit(`/patients/${patient.id}?tab=billing`)
-        cy.contains('Payment — Cash').scrollIntoView().should('be.visible')
+        cy.contains('[data-cy=ledger-row]', 'Payment on account').scrollIntoView().should('be.visible').find('[data-cy=ledger-paid-with]').should('have.text', 'Cash')
       })
     })
   })

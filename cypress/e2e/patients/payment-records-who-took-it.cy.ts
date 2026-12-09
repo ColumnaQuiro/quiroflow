@@ -33,9 +33,9 @@ describe('A payment records who took it', () => {
 
         // The ledger names the person, resolved through the embedded
         // team_members row rather than any client-side list.
-        cy.contains('tr', 'Payment — Cash').click()
-        cy.contains('Recorded by').should('be.visible')
-        cy.contains('Recorded by').parent().should('contain.text', 'Test Owner')
+        // The payment sits inside the receipt it paid, with who took it.
+        cy.contains('[data-cy=ledger-row]', 'INV-').click()
+        cy.get('[data-cy=ledger-payment]').should('be.visible').and('contain.text', 'Cash').and('contain.text', 'Test Owner')
 
         // And the fiscal document carries it too -- the trigger is on both
         // tables, and useFacturas() never mentions created_by.

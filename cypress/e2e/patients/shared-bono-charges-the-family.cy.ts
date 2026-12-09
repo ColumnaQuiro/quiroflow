@@ -76,7 +76,7 @@ describe('Logging a session from a shared bono', () => {
               cy.contains('tr', number).should('contain.text', "Paid from Padre Comparte's bono.")
               cy.visit(`/patients/${parent.id}?tab=billing`)
               cy.contains('button', 'Account ledger', { timeout: 15000 }).click()
-              cy.contains('tr', number).should('contain.text', 'Bono session used by Hija Recibe').find('[data-cy=ledger-debit]').should('contain.text', '44,00')
+              cy.contains('tr', number).should('contain.text', 'Bono session used by Hija Recibe').find('[data-cy=ledger-amount]').should('contain.text', '44,00')
             })
           })
         })

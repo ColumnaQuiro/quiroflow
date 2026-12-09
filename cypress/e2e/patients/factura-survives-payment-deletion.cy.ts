@@ -33,11 +33,13 @@ describe('A factura outlives the payment it documents', () => {
 
           // Now remove the payment, the way reception does when money was
           // taken that should have come from a bono.
-          cy.contains('tr', 'Payment — Cash').click()
-          cy.contains('button', 'Remove payment').click()
+          // The payment is inside its receipt's row, with its own actions.
+          cy.contains('[data-cy=ledger-row]', 'INV-').click()
+          cy.get('[data-cy=ledger-payment]').should('contain.text', 'Cash').find('[data-cy=ledger-payment-actions]').click()
+          cy.contains('[role=menuitem]', 'Remove payment').click()
           cy.get('[data-cy=confirm-dialog-confirm]').click()
-          // No spinner on this action -- wait for the row itself to go.
-          cy.contains('tr', 'Payment — Cash').should('not.exist')
+          // No spinner on this action -- wait for the payment itself to go.
+          cy.get('[data-cy=ledger-payment]').should('not.exist')
 
           cy.task('db:facturasFor', { patientId: patient.id }).then((after: any) => {
             // The number is still on the series. Before this change it was gone.

@@ -43,18 +43,18 @@ describe('A bono visit in the account ledger', () => {
               // One row for the visit, not a receipt row and a session row.
               cy.contains('button', 'Account ledger').click()
               // The visit and the bono's own payment: nothing else.
-              cy.get('[data-cy=ledger-filter-all]').should('contain.text', '2')
+              cy.get('[data-cy=ledger-count]').should('contain.text', '2')
               cy.contains('Visit from Bono 10').should('not.exist')
               cy.contains('tr', number).as('visit')
               cy.get('@visit').should('contain.text', 'Bono session').and('contain.text', 'Bono 10 · session 1 of 10').and('contain.text', 'Paid from the bono')
-              cy.get('@visit').find('[data-cy=ledger-debit]').should('contain.text', '40,00')
-              cy.get('@visit').find('[data-cy=ledger-credit]').should('have.text', '')
+              cy.get('@visit').find('[data-cy=ledger-amount]').should('contain.text', '40,00')
+              cy.get('@visit').find('[data-cy=ledger-paid-with]').should('have.text', 'Bono 10')
               cy.get('@visit').should('contain.text', 'Paid')
 
-              // A receipt and a bono session at once, so under both filters.
-              cy.get('[data-cy=ledger-filter-receipts]').should('contain.text', '1')
-              cy.get('[data-cy=ledger-filter-bonos]').should('contain.text', '1')
-              cy.get('[data-cy=ledger-filter-payments]').should('contain.text', '1')
+              // By bono, the visit and the bono's own payment are both under it.
+              cy.get('[data-cy=ledger-view-bono]').click()
+              cy.contains('[data-cy=ledger-group]', 'Bono 10').should('contain.text', '2 entries')
+              cy.get('[data-cy=ledger-view-all]').click()
 
               // Everything the receipt row offered is still on it, plus the
               // visit -- where its session is given back.
@@ -111,24 +111,26 @@ describe('A bono visit in the account ledger', () => {
               cy.contains('button', 'Account ledger').click()
 
               // Two visits, two rows, each as it always read.
-              cy.get('[data-cy=ledger-filter-all]').should('contain.text', '2')
+              cy.get('[data-cy=ledger-count]').should('contain.text', '2')
               cy.contains('Bono session').should('not.exist')
               cy.contains('tr', 'QC-V-000123').within(() => {
                 cy.contains('Receipt').should('exist')
-                cy.get('[data-cy=ledger-debit]').should('contain.text', '24,50')
+                cy.get('[data-cy=ledger-amount]').should('contain.text', '24,50')
                 cy.contains('Paid').should('exist')
               })
               cy.contains('tr', 'Visit from Bono 10').within(() => {
-                cy.get('[data-cy=ledger-debit]').should('have.text', '—')
-                cy.get('[data-cy=ledger-credit]').should('have.text', '—')
+                cy.get('[data-cy=ledger-amount]').should('have.text', '—')
+                cy.get('[data-cy=ledger-paid-with]').should('have.text', 'Bono 10')
                 cy.contains('Paid when the bono was bought').should('exist')
               })
               // A session row now names its visit, which is where it is returned.
               cy.contains('tr', 'Visit from Bono 10').click()
               cy.get('[data-cy=ledger-open-visit]').should('have.attr', 'href').and('include', '/calendar?appointment=')
 
-              cy.get('[data-cy=ledger-filter-receipts]').should('contain.text', '1')
-              cy.get('[data-cy=ledger-filter-bonos]').should('contain.text', '1')
+              // By bono: the session under its bono, the imported receipt apart.
+              cy.get('[data-cy=ledger-view-bono]').click()
+              cy.contains('[data-cy=ledger-group]', 'Bono 10').should('contain.text', '1 entry')
+              cy.contains('[data-cy=ledger-group]', 'Not on a bono').should('contain.text', '1 entry')
               cy.contains('p', 'Outstanding').should('contain.text', '0,00')
             })
         })

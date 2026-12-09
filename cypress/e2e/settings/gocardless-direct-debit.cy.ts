@@ -273,9 +273,9 @@ describe('GoCardless direct debit', () => {
       // The ledger names the collection the way GoCardless does (PM…).
       cy.login(s.account.email, s.account.password)
       cy.visit(`/patients/${s.patientId}?tab=money`)
-      cy.contains('td', 'PM1', SLOW).click()
-      cy.contains('dt', 'GoCardless payment').next('dd').should('have.text', 'PM1')
-      cy.contains('dd', 'Automatic (direct debit)').should('exist')
+      // It paid a receipt, so it is inside that receipt's row.
+      cy.contains('[data-cy=ledger-row]', 'Direct debit', SLOW).click()
+      cy.contains('[data-cy=ledger-payment]', 'PM1').should('contain.text', 'Automatic (direct debit)')
     })
   })
 

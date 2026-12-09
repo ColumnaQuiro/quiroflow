@@ -180,10 +180,11 @@ describe('GoCardless: new mandates, refunds and retries', () => {
       const refund = (euros: string, from: 'payment' | 'receipt' = 'payment') => {
         cy.visit(`/patients/${s.patientId}?tab=money`)
         if (from === 'payment') {
-          // The collected payment's row (not "Refund payment"), and its own
+          // The collected payment, inside its receipt's row, and its own
           // Refund action, which names an amount (the receipt's does not).
-          cy.contains('tr', /Payment — Direct debit/, SLOW).click()
-          cy.contains('button', /^Refund…\s+\d/).click()
+          cy.contains('tr', 'Receipt', SLOW).click()
+          cy.contains('[data-cy=ledger-payment]', 'Direct debit').find('[data-cy=ledger-payment-actions]').click()
+          cy.contains('[role=menuitem]', /Refund…\s*\d/).click()
         } else {
           // The receipt's own Refund: GoCardless collected all of it, so this
           // is that payment's refund too. It used to only record the refund.
@@ -198,7 +199,7 @@ describe('GoCardless: new mandates, refunds and retries', () => {
       refund('20')
       // cy.task does not retry, so wait for the ledger to show the refund
       // before asking the stub what it was sent.
-      cy.contains('tr', /Refund payment — Direct debit/, SLOW).should('exist')
+      cy.contains('[data-cy=ledger-row]', 'Rectifying', SLOW).should('contain.text', 'Direct debit')
       cy.task<StubState>('gc:state')
         .its('refundBodies')
         .should((bodies) => {

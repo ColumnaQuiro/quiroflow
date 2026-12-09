@@ -32,8 +32,8 @@ describe('Splitting a payment across methods', () => {
           cy.contains('button', 'Take payment').scrollIntoView().should('be.visible')
           cy.contains('Outstanding').parent().should('contain', '0,00 €')
 
-          cy.contains('tr', 'Payment — Cash').should('contain', '30,00 €')
-          cy.contains('tr', 'Payment — Card').should('contain', '20,00 €')
+          // One row for the receipt, saying how it was paid.
+          cy.contains('[data-cy=ledger-row]', 'INV-').find('[data-cy=ledger-paid-with]').should('contain.text', 'Cash 30,00').and('contain.text', 'Card 20,00')
         })
       })
     })

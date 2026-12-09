@@ -14,6 +14,13 @@ import { notifyImportJobFinished, startImportSlice } from '~/server/utils/import
 // 30 days (import_snapshots holds patient data, and once a clinic has moved
 // over there is no reason to keep it), and sends any finished-job email a
 // slice died before sending.
+//
+// The pg_cron job (import-jobs-1min) only calls this when there is work: a
+// job queued or running, or a finished one whose email has not gone out --
+// and once an hour regardless, at minute 0, for the stale-copy cleanup. Since
+// 9 Dec 2026; before that it called every minute and almost always found
+// nothing. Something new this route must do every tick needs that condition
+// widened in cron.job as well.
 const MAX_JOBS_PER_TICK = 20
 const STALE_COPY_DAYS = 30
 /** About 20 hours of slices: far past any real clinic, and a stop to a job going round in circles. */

@@ -204,14 +204,16 @@ async function practiceHubVerdict(
     const wanted = lead.email.trim().toLowerCase()
     const matched = rows.some((row) => (row?.email ?? '').trim().toLowerCase() === wanted)
 
-    if (!matched && (result?.total_entries ?? 0) > 0) {
-      console.warn(
-        `[leadSequences] PracticeHub returned ${result?.total_entries} row(s) for ${wanted} but none matched; treating as not converted.`,
-      )
-    }
+    // No log line for "returned rows, none matched". It is the normal answer
+    // (the filter is ignored, so every lead gets it), it fired for every lead
+    // on every tick, and it wrote the lead's email address into Netlify's
+    // function logs each time.
     return matched ? 'already_a_patient' : null
   } catch (err) {
-    console.error('[leadSequences] PracticeHub unreachable, deferring:', (err as Error)?.message ?? err)
+    // The status only. The error's message carries the request URL, and the
+    // URL carries the lead's email as ?email=.
+    const status = (err as { statusCode?: number; status?: number })?.statusCode ?? (err as { status?: number })?.status
+    console.error(`[leadSequences] PracticeHub unreachable (${status ?? (err as Error)?.name ?? 'error'}), deferring.`)
     return 'defer'
   }
 }

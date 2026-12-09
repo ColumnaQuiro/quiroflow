@@ -12,6 +12,7 @@ import { fillSessionText, inServiceWindow, sessionMessageOf, type SessionMessage
 import { sendWhatsAppMediaLink, sendWhatsAppText } from '~/server/utils/whatsappSend'
 import { templateForm } from '~/server/utils/whatsappTemplateForms'
 import { fillTemplateComponents, templateSendValues } from '~/server/utils/whatsappTemplateFill'
+import { sendableEmailAddress } from '~/utils/emailAddress'
 import { automationEmailHtml, unsubscribeHeaders, type UnsubscribeLinks } from '~/utils/automationEmail'
 import { asEmailDesign, emailDesignHasContent, emailDesignHtml, emailDesignTokens, emailStepSendsForm, type EmailTheme } from '~/utils/emailDesign'
 import { serviceSupabase } from '~/server/utils/serviceSupabase'
@@ -1547,6 +1548,10 @@ async function runEmailAction(
   if (design ? !emailDesignHasContent(design) : !rawBody) throw new Error('The email action has no body.')
   // Skipped rather than failed: retrying cannot give a lead an address.
   if (!recipient.email) throw new ActionSkipped('No email address to send to.')
+  // Skipped too: a malformed address is refused by the provider on every
+  // attempt, so failing (and retrying) it only repeats the error.
+  const to = sendableEmailAddress(recipient.email)
+  if (!to) throw new ActionSkipped(`The email address on record ("${recipient.email}") is not a valid address. Correct it on the record to send.`)
 
   const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
   const mergePlain = (text: string) => text.replace(/\{\{(\w+)\}\}/g, (_, key: string) => recipientFieldValue(recipient, key, context))
@@ -1630,7 +1635,7 @@ async function runEmailAction(
   try {
     // Resend first, Brevo when Resend is over its quota -- see deliverEmail.
     const sent = await deliverEmail({
-      to: recipient.email,
+      to,
       subject: mergedSubject,
       html,
       // As the clinic (or the patient's practitioner, or a name the step

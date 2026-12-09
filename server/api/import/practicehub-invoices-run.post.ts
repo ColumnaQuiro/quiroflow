@@ -16,6 +16,8 @@ export default defineEventHandler(async (event) => {
   const body = await readBody<{ accountId?: string }>(event)
   if (!body?.accountId || !/^[0-9a-f-]{36}$/i.test(body.accountId)) throw createError({ statusCode: 400, statusMessage: 'accountId is required' })
 
+  // Marked as an import's, as practicehub-forms-run.post.ts explains.
+  attachAuditActor(event, null, { 'x-audit-import': 'practicehub-invoices' })
   const admin = serverSupabaseServiceRole<Database>(event)
   const job = await runInvoicesJobSlice(admin, body.accountId)
   if (job.status === 'running' && job.leaseUntil === 0) await kickInvoicesJob(getRequestURL(event).origin, body.accountId, runtimeConfig.cronSecret)

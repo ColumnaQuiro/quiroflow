@@ -2780,6 +2780,53 @@ export type Database = {
           },
         ]
       }
+      audit_log_archives: {
+        Row: {
+          account_id: string
+          created_at: string
+          first_at: string
+          id: string
+          kind: string
+          last_at: string
+          path: string
+          patient_ids: string[]
+          row_count: number
+          scrubbed_at: string | null
+        }
+        Insert: {
+          account_id: string
+          created_at?: string
+          first_at: string
+          id?: string
+          kind: string
+          last_at: string
+          path: string
+          patient_ids?: string[]
+          row_count: number
+          scrubbed_at?: string | null
+        }
+        Update: {
+          account_id?: string
+          created_at?: string
+          first_at?: string
+          id?: string
+          kind?: string
+          last_at?: string
+          path?: string
+          patient_ids?: string[]
+          row_count?: number
+          scrubbed_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "audit_log_archives_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       audit_logs: {
         Row: {
           account_id: string
@@ -11891,6 +11938,28 @@ export type Database = {
       audit_actor: {
         Args: { p_account_id: string }
         Returns: Record<string, unknown>
+      }
+      audit_archives_needing_scrub: {
+        Args: { p_limit?: number }
+        Returns: {
+          account_id: string
+          anonymized_patient_ids: string[]
+          id: string
+          path: string
+        }[]
+      }
+      audit_logs_archive_batch: {
+        Args: { p_kind: string; p_limit?: number }
+        Returns: Json
+      }
+      audit_logs_archive_commit: {
+        Args: {
+          p_account_id: string
+          p_ids: string[]
+          p_kind: string
+          p_path: string
+        }
+        Returns: string
       }
       audit_diff: {
         Args: { p_ignore: string[]; p_new: Json; p_old: Json }

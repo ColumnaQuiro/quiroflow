@@ -1969,7 +1969,8 @@
   "{0} unused": "{0} ungenutzt",
   "Today in the clinic · {0} in": "Heute in der Praxis · {0} da",
   "Next visit · {0}": "Nächster Termin · {0}",
-  "Move the visit on {0}": "Termin am {0} verschieben"
+  "Move the visit on {0}": "Termin am {0} verschieben",
+  "{0} entries": "{0} Einträge"
  },
  "s": {
   "Your role shows no money.": "Ihre Rolle zeigt keine Geldbeträge.",
@@ -4515,7 +4516,7 @@
   "Every appointment in the period, whatever became of it": "Jeder Termin im Zeitraum, egal was daraus wurde",
   "Every appointment knows its clinic and its room": "Jeder Termin kennt seinen Standort und seinen Raum",
   "Every bono with its sessions used, price, what is still owed, and the family it is shared with.": "Jedes Paket mit genutzten Sitzungen, Preis, noch offenem Betrag und der Familie, mit der es geteilt wird.",
-  "Every change to patients, clinical notes, money, the team and the clinic’s settings, with who made it; every time someone opens a patient’s record or files, or exports patients; and every sign-in. Only owners see this page. Nothing on it can be edited or deleted.": "Jede Änderung an Patienten, klinischen Notizen, Geld, dem Team und den Praxiseinstellungen, mit Urheber; jedes Öffnen der Akte oder Dateien eines Patienten oder jeder Patientenexport; und jede Anmeldung. Nur Inhaber sehen diese Seite. Nichts darauf kann bearbeitet oder gelöscht werden.",
+  "Every change to patients, clinical notes, money, the team and the clinic’s settings, with who made it; every time someone opens a patient’s record or files, or exports patients; and every sign-in. Only owners see this page. Nothing on it can be edited or deleted; older entries move to the archive at the end of the page.": "Jede Änderung an Patienten, klinischen Notizen, Geld, dem Team und den Praxiseinstellungen, mit Urheber; jedes Öffnen der Akte oder Dateien eines Patienten oder jeder Patientenexport; und jede Anmeldung. Nur Inhaber sehen diese Seite. Nichts darauf kann bearbeitet oder gelöscht werden; ältere Einträge wandern in das Archiv am Ende der Seite.",
   "Every charge we've made, with its invoice. Amounts include IVA.": "Jede unserer Abbuchungen, mit Rechnung. Beträge inkl. IVA.",
   "Every clinic is in use — another is": "Alle Praxen sind in Nutzung — eine weitere kostet",
   "Every clinic on the page": "Alle Praxen der Seite",
@@ -12878,6 +12879,11 @@
   "Next visit · unconfirmed": "Nächster Termin · unbestätigt",
   "See it in the calendar": "Im Kalender ansehen",
   "Already paid up to that date, so autopay starts there and nothing is charged twice.": "Bis zu diesem Datum ist bereits bezahlt: Die automatische Zahlung beginnt dort, und nichts wird doppelt abgebucht.",
-  "Leave the date empty to charge the card now.": "Lassen Sie das Datum leer, um die Karte sofort zu belasten."
+  "Leave the date empty to charge the card now.": "Lassen Sie das Datum leer, um die Karte sofort zu belasten.",
+  "The file could not be opened. Try again.": "Die Datei konnte nicht geöffnet werden. Bitte versuchen Sie es erneut.",
+  "Records brought in by imports": "Durch Importe übernommene Datensätze",
+  "More than a year old": "Älter als ein Jahr",
+  "activity log archive": "Archiv des Aktivitätsprotokolls",
+  "Entries more than a year old, and the entry each import left for every record it brought in, are kept in these files instead of the list above. Each file holds the entries one per line, as JSON.": "Einträge, die älter als ein Jahr sind, sowie der Eintrag, den jeder Import für jeden übernommenen Datensatz hinterlassen hat, werden statt in der Liste oben in diesen Dateien aufbewahrt. Jede Datei enthält einen Eintrag pro Zeile, als JSON."
  }
 }

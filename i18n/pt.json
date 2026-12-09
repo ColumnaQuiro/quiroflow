@@ -1969,7 +1969,8 @@
   "{0} unused": "{0} por usar",
   "Today in the clinic · {0} in": "Hoje na clínica · {0} presentes",
   "Next visit · {0}": "Próxima consulta · {0}",
-  "Move the visit on {0}": "Mover a consulta de {0}"
+  "Move the visit on {0}": "Mover a consulta de {0}",
+  "{0} entries": "{0} entradas"
  },
  "s": {
   "Your role shows no money.": "A sua função não mostra valores monetários.",
@@ -4515,7 +4516,7 @@
   "Every appointment in the period, whatever became of it": "Todas as marcações do período, independentemente do que lhes aconteceu",
   "Every appointment knows its clinic and its room": "Cada marcação sabe em que clínica e em que sala está",
   "Every bono with its sessions used, price, what is still owed, and the family it is shared with.": "Cada pack com as sessões usadas, o preço, o que ainda está em dívida e a família com quem é partilhado.",
-  "Every change to patients, clinical notes, money, the team and the clinic’s settings, with who made it; every time someone opens a patient’s record or files, or exports patients; and every sign-in. Only owners see this page. Nothing on it can be edited or deleted.": "Cada alteração a pacientes, notas clínicas, dinheiro, à equipa e às definições da clínica, com quem a fez; cada vez que alguém abre a ficha ou os ficheiros de um paciente, ou exporta pacientes; e cada início de sessão. Só os titulares veem esta página. Nada nela pode ser editado ou eliminado.",
+  "Every change to patients, clinical notes, money, the team and the clinic’s settings, with who made it; every time someone opens a patient’s record or files, or exports patients; and every sign-in. Only owners see this page. Nothing on it can be edited or deleted; older entries move to the archive at the end of the page.": "Cada alteração a pacientes, notas clínicas, dinheiro, à equipa e às definições da clínica, com quem a fez; cada vez que alguém abre a ficha ou os ficheiros de um paciente, ou exporta pacientes; e cada início de sessão. Só os titulares veem esta página. Nada nela pode ser editado ou eliminado; as entradas antigas passam para o arquivo, no fim da página.",
   "Every charge we've made, with its invoice. Amounts include IVA.": "Todas as cobranças que fizemos, com a respetiva fatura. Os valores incluem IVA.",
   "Every clinic is in use — another is": "Todas as clínicas estão em uso — outra custa",
   "Every clinic on the page": "Todas as clínicas da página",
@@ -12878,6 +12879,11 @@
   "Next visit · unconfirmed": "Próxima consulta · por confirmar",
   "See it in the calendar": "Ver na agenda",
   "Already paid up to that date, so autopay starts there and nothing is charged twice.": "Já está pago até essa data: o pagamento automático começa aí e nada é cobrado duas vezes.",
-  "Leave the date empty to charge the card now.": "Deixe a data vazia para cobrar o cartão agora."
+  "Leave the date empty to charge the card now.": "Deixe a data vazia para cobrar o cartão agora.",
+  "The file could not be opened. Try again.": "Não foi possível abrir o ficheiro. Tente novamente.",
+  "Records brought in by imports": "Registos trazidos por importações",
+  "More than a year old": "Com mais de um ano",
+  "activity log archive": "arquivo do registo de atividade",
+  "Entries more than a year old, and the entry each import left for every record it brought in, are kept in these files instead of the list above. Each file holds the entries one per line, as JSON.": "As entradas com mais de um ano, e a que cada importação deixou por cada registo que trouxe, ficam guardadas nestes ficheiros em vez de na lista acima. Cada ficheiro tem uma entrada por linha, em JSON."
  }
 }

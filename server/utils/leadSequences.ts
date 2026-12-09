@@ -1,11 +1,10 @@
 import { patientsWithPhone } from '~/utils/patientsWithPhone'
-import { getAccountSecret } from '~/server/utils/accountSecrets'
 
 // A multi-step automation for a lead: send, wait, send again, and stop the
 // moment it stops being appropriate.
 //
 // This file is the lead half of it: when a lead should stop being messaged
-// (sequenceStopReason and the PracticeHub check), and the shared vocabulary of
+// (sequenceStopReason), and the shared vocabulary of
 // a run's history (logRunEvent, stepLabel, the stop reasons). Advancing a run
 // -- lead or patient -- is server/utils/automationEngine.ts, which calls the
 // checks below before every step exactly as this file used to.
@@ -71,20 +70,17 @@ export type StopReason =
   | 'no_longer_matches'
 
 /**
- * 'defer' is the third answer, and the reason this is not a boolean.
+ * A stop reason, or null to carry on.
  *
- * While QuiroFlow and PracticeHub are dual-running, somebody can be a patient
- * there and not here, so the check has to reach an external API -- which can
- * be down. Both obvious responses to that are wrong: carrying on risks
- * messaging somebody who booked last week, and stopping risks cancelling
- * every clinic's drip because a third party had a bad afternoon.
- *
- * So an unreachable PracticeHub defers. The run stays due and the next tick
- * tries again: the drip is delayed rather than wrong or destroyed, and a long
- * outage costs lateness instead of trust. A clinic with no PracticeHub
- * configured skips the check entirely rather than deferring forever.
+ * There used to be a third answer, 'defer', for when PracticeHub could not be
+ * reached: until 9 Dec 2026 this also asked PracticeHub's API whether the lead
+ * was a patient there. It never could answer -- the API ignores ?email= and
+ * returns the clinic's first 25 patients, so a match was luck -- while it cost
+ * a slow call per lead per tick and, on a 429, held the drip back 15 minutes.
+ * PracticeHub's patients reach QuiroFlow through the importer, and the email
+ * and phone checks below find them there.
  */
-export type SequenceVerdict = StopReason | 'defer' | null
+export type SequenceVerdict = StopReason | null
 
 /**
  * Whether this lead should still be receiving the sequence.
@@ -124,98 +120,7 @@ export async function sequenceStopReason(
     if (matched.size > 0) return 'already_a_patient'
   }
 
-  return practiceHubVerdict(supabase, accountId, lead)
-}
-
-/** How long to wait on PracticeHub before treating it as unreachable. */
-const PRACTICEHUB_TIMEOUT_MS = 5000
-
-/**
- * Small, but more than one. If `email` really does filter, one row is all
- * there is; if it does not, a handful of rows costs nothing and still will
- * not match. Deliberately not a full scan -- this runs per lead per tick.
- */
-const PRACTICEHUB_PAGE_SIZE = '25'
-
-/**
- * Asks PracticeHub whether this person is already a patient there.
- *
- * n8n asks the same question for the same reason: the two systems are
- * dual-running, so somebody booked in PracticeHub is converted even though
- * nothing in QuiroFlow knows it. Without this the drip keeps chasing them.
- */
-async function practiceHubVerdict(
-  supabase: any,
-  accountId: string,
-  lead: { email: string | null; phone: string | null },
-): Promise<SequenceVerdict> {
-  const { data: account } = await supabase
-    .from('accounts')
-    .select('practicehub_base_url, practicehub_contact_email')
-    .eq('id', accountId)
-    .maybeSingle()
-
-  const baseUrl: string | undefined = account?.practicehub_base_url ?? undefined
-  // In account_secrets now, out of every staff member's reach.
-  const apiKey: string | undefined = (await getAccountSecret(supabase, accountId, 'practicehub_api_key')) ?? undefined
-  // Not configured is not the same as unreachable. A clinic that never used
-  // PracticeHub must not have its drips deferred forever waiting for an
-  // answer nobody can give.
-  if (!baseUrl || !apiKey) return null
-  if (!lead.email) return null
-
-  const url = new URL(`${baseUrl.replace(/\/$/, '')}/api/patients`)
-  url.searchParams.set('email', lead.email)
-  url.searchParams.set('page_size', PRACTICEHUB_PAGE_SIZE)
-
-  try {
-    const result = await $fetch<{ total_entries?: number; data?: Array<{ email?: string | null }> }>(url.toString(), {
-      headers: {
-        'x-practicehub-key': apiKey,
-        // Same shape the importers send -- see usePracticeHubConnection.
-        'x-app-details': `QuiroFlow=${account?.practicehub_contact_email ?? ''}`,
-      },
-      timeout: PRACTICEHUB_TIMEOUT_MS,
-    })
-
-    // Require a row whose email actually matches, rather than trusting
-    // total_entries.
-    //
-    // total_entries answers "how many rows does this query have", which is
-    // only the question we meant if PracticeHub applies `email` as a filter.
-    // Nothing in this codebase establishes that it does -- every other caller
-    // walks /patients unfiltered (usePracticeHubApi) -- and an API that
-    // ignores an unknown query param returns the whole patient list with a
-    // total in the thousands. That reads as "> 0" for everybody.
-    //
-    // It is not a theoretical worry: on 15 Sep the first three real Facebook
-    // leads were all stopped here as already_a_patient, and none of the three
-    // matched any patient in QuiroFlow by email or phone. Comparing the
-    // returned email is right either way -- if the filter works this is the
-    // same answer one step more carefully, and if it does not, an arbitrary
-    // patient's address will not match the lead's.
-    //
-    // The residual error is a false NEGATIVE: a genuine PracticeHub patient
-    // sitting beyond the first page when the filter is ignored. That keeps a
-    // converted person in the drip, which is the lesser mistake and is what
-    // n8n does today anyway -- its own check asks QuiroFlow's
-    // /api/public/v1/patients/lookup and never consults PracticeHub.
-    const rows = result?.data ?? []
-    const wanted = lead.email.trim().toLowerCase()
-    const matched = rows.some((row) => (row?.email ?? '').trim().toLowerCase() === wanted)
-
-    // No log line for "returned rows, none matched". It is the normal answer
-    // (the filter is ignored, so every lead gets it), it fired for every lead
-    // on every tick, and it wrote the lead's email address into Netlify's
-    // function logs each time.
-    return matched ? 'already_a_patient' : null
-  } catch (err) {
-    // The status only. The error's message carries the request URL, and the
-    // URL carries the lead's email as ?email=.
-    const status = (err as { statusCode?: number; status?: number })?.statusCode ?? (err as { status?: number })?.status
-    console.error(`[leadSequences] PracticeHub unreachable (${status ?? (err as Error)?.name ?? 'error'}), deferring.`)
-    return 'defer'
-  }
+  return null
 }
 
 export function delayMinutes(config: Record<string, any>) {

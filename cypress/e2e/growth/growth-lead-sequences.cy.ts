@@ -162,44 +162,20 @@ describe('Lead welcome sequences', () => {
     })
   })
 
-  it('defers rather than sending or stopping when PracticeHub cannot be reached', () => {
-    // The third answer. Carrying on risks messaging somebody who booked in
-    // PracticeHub last week; stopping risks cancelling every drip because a
-    // third party had a bad afternoon. So neither: try again next tick.
-    cy.task('db:setPracticeHubConnection', { accountId: account.accountId, baseUrl: 'http://127.0.0.1:9' })
-
-    threeStepDrip()
-    ingest({ full_name: 'Practicehub Down', phone: '+34600900008', email: 'ph.down@example.com', external_id: 'seq-ph-down' }).then((res) => {
-      const id = res.body.data.id
-      cy.task('db:makeSequenceDue', { leadId: id })
-      runCron()
-
-      cy.task<Run[]>('db:sequenceRuns', { leadId: id }).then((runs) => {
-        // Still alive, not cancelled -- and pushed out rather than retried
-        // in a tight loop.
-        expect(runs[0]!.status).to.eq('running')
-        expect(runs[0]!.stopped_reason).to.be.null
-        expect(new Date(runs[0]!.resume_at).getTime()).to.be.greaterThan(Date.now())
-      })
-    })
-  })
-
-  it('keeps the drip going when PracticeHub answers about somebody else', () => {
-    // The regression that silently switched the whole drip off. The old check
-    // read total_entries and stopped on any non-zero count, which is only the
-    // right question if PracticeHub applies `email` as a filter. When it does
-    // not, the response is the entire patient list -- thousands of rows, none
-    // of them this lead -- and every real lead was cancelled as
-    // already_a_patient within a second of arriving. Three did, on the first
-    // night of real Facebook traffic.
+  it('does not ask PracticeHub, even when it is connected and lists the lead', () => {
+    // Until 9 Dec 2026 every step asked PracticeHub's API for the lead's
+    // email. The API ignores ?email= and returns the clinic's first 25
+    // patients, so it could not answer, and a 429 held the drip back. Leads
+    // are matched against QuiroFlow's own patients only: a stub that would
+    // have matched must change nothing.
     cy.task<{ baseUrl: string }>('db:startPracticeHubStub', {
-      totalEntries: 4213,
-      emails: ['someone.else@example.com'],
+      totalEntries: 1,
+      emails: ['their.patient@example.com'],
     }).then(({ baseUrl }) => {
       cy.task('db:setPracticeHubConnection', { accountId: account.accountId, baseUrl })
 
       threeStepDrip()
-      ingest({ full_name: 'Not Their Patient', phone: '+34600900011', email: 'not.theirs@example.com', external_id: 'seq-ph-mismatch' }).then((res) => {
+      ingest({ full_name: 'Their Patient', phone: '+34600900012', email: 'their.patient@example.com', external_id: 'seq-ph-ignored' }).then((res) => {
         const id = res.body.data.id
         cy.task('db:makeSequenceDue', { leadId: id })
         runCron()
@@ -208,46 +184,6 @@ describe('Lead welcome sequences', () => {
           expect(runs[0]!.stopped_reason).to.be.null
           expect(runs[0]!.status).to.not.eq('cancelled')
         })
-      })
-    })
-  })
-
-  it('stops when PracticeHub returns the lead themselves', () => {
-    // The other half: when the row really is this person, the drip must stop.
-    // Dual-running means PracticeHub holds patients QuiroFlow has never seen,
-    // so this check earns its place -- it just has to be right.
-    cy.task<{ baseUrl: string }>('db:startPracticeHubStub', {
-      totalEntries: 1,
-      emails: ['THEIR.patient@example.com'],
-    }).then(({ baseUrl }) => {
-      cy.task('db:setPracticeHubConnection', { accountId: account.accountId, baseUrl })
-
-      threeStepDrip()
-      // Deliberately cased differently from the stub's row -- an email match
-      // that only works when the casing agrees is not a match.
-      ingest({ full_name: 'Their Patient', phone: '+34600900012', email: 'their.patient@example.com', external_id: 'seq-ph-match' }).then((res) => {
-        const id = res.body.data.id
-        cy.task('db:makeSequenceDue', { leadId: id })
-        runCron()
-
-        cy.task<Run[]>('db:sequenceRuns', { leadId: id }).then((runs) => {
-          expect(runs[0]!.status).to.eq('cancelled')
-          expect(runs[0]!.stopped_reason).to.eq('already_a_patient')
-        })
-      })
-    })
-  })
-
-  it('skips the PracticeHub check entirely when no connection is configured', () => {
-    // Not configured is not the same as unreachable: a clinic that never used
-    // PracticeHub must not have its drips deferred forever.
-    threeStepDrip()
-    ingest({ full_name: 'No Practicehub', phone: '+34600900009', email: 'none@example.com', external_id: 'seq-ph-none' }).then((res) => {
-      const id = res.body.data.id
-      cy.task('db:makeSequenceDue', { leadId: id })
-      runCron()
-      cy.task<Run[]>('db:sequenceRuns', { leadId: id }).then((runs) => {
-        expect(runs[0]!.status).to.eq('done')
       })
     })
   })

@@ -1777,6 +1777,39 @@ function openAutopayForm(id: string, period?: { billing_interval: string; billin
   needsNoOtherConfirm.value = false
   confirmNoOther.value = false
   autopayAttemptId.value = crypto.randomUUID()
+  autopayPaidUntil.value = ''
+}
+
+// The first period of a membership is usually taken at the desk when it is
+// activated. Autopay then starts from the first period nothing has paid for
+// yet, so the card is not charged a second time for the one just paid. What
+// counts as paid for it: the sale's own receipt (its line is the plan's name)
+// and periods autopay collected before ("Membership: <name> — <month>").
+const autopayPaidUntil = ref('')
+async function openMembershipAutopayForm(m: PatientMembershipRow) {
+  const period = memberPeriod(m)
+  openAutopayForm(m.id, period)
+  const { data } = await supabase
+    .from('payments')
+    .select('amount_cents, invoices!payments_invoice_id_fkey(invoice_line_items(description))')
+    .eq('patient_id', props.patientId)
+    .gte('created_at', m.started_at)
+  const paidCents = (data ?? [])
+    .filter((p) => (p.invoices?.invoice_line_items ?? []).some((l) => l.description === m.membership_name || l.description.startsWith(`Membership: ${m.membership_name} — `)))
+    .reduce((sum, p) => sum + p.amount_cents, 0)
+  const start = membershipAutopayStartDate({
+    startedOn: localIsoDay(m.started_at),
+    interval: (period?.billing_interval as MembershipBillingInterval | undefined) ?? 'month',
+    intervalCount: period?.billing_interval_count ?? 1,
+    priceCents: m.price_cents,
+    paidCents,
+    today: localIsoDay(new Date()),
+  })
+  // Only into the form it was read for, and never over a date already typed.
+  if (start && autopayFormFor.value === m.id && !autopayStartDate.value) {
+    autopayStartDate.value = start
+    autopayPaidUntil.value = start
+  }
 }
 // How a membership is collected: the saved card (Stripe) or the patient's
 // direct debit mandate (GoCardless). Direct debit takes its period from the
@@ -1842,6 +1875,7 @@ async function setUpMembershipAutopay(m: PatientMembershipRow) {
         totalAmountCents: m.price_cents,
         interval: autopayInterval.value,
         intervalCount: autopayIntervalCount.value,
+        startDate: autopayStartDate.value || undefined,
       },
     })
     autopayFormFor.value = null
@@ -3496,7 +3530,7 @@ const fieldId = useId()
               </UiBtn>
             </div>
             <div v-else-if="hasCard || usableMandate" class="mt-2.5">
-              <UiBtn v-if="autopayFormFor !== m.id" size="sm" variant="ghost" data-cy="membership-autopay-open" @click="openAutopayForm(m.id, memberPeriod(m))">
+              <UiBtn v-if="autopayFormFor !== m.id" size="sm" variant="ghost" data-cy="membership-autopay-open" @click="openMembershipAutopayForm(m)">
                 {{ t('Set up autopay', 'Configurar pago automático') }}
               </UiBtn>
               <form v-else class="flex flex-wrap items-end gap-1.5 rounded-ctl border border-line-divider bg-surface-subtle p-2.5" data-cy="membership-autopay-form" @submit.prevent="setUpMembershipAutopay(m)">
@@ -3513,11 +3547,17 @@ const fieldId = useId()
                     <option value="year">{{ t('year(s)', 'año(s)') }}</option>
                   </select>
                 </template>
+                <label class="flex flex-col gap-0.5 text-[11px] text-ink-muted2">
+                  {{ t('First charge on or after', 'Primer cobro a partir del') }}
+                  <input v-model="autopayStartDate" type="date" class="h-8 touch:h-11 rounded-ctlSm border border-line-control bg-surface px-1.5 text-[12px]" data-cy="membership-autopay-start" />
+                </label>
+                <span v-if="autopayPaidUntil && autopayStartDate === autopayPaidUntil" class="w-full text-[11.5px] text-ink-700" data-cy="membership-autopay-paid-until">
+                  {{ t('Already paid up to that date, so autopay starts there and nothing is charged twice.', 'Ya está pagado hasta esa fecha: el pago automático empieza ahí y no se cobra dos veces.') }}
+                </span>
+                <span v-if="autopayMethod === 'card'" class="w-full text-[11.5px] text-ink-muted2">
+                  {{ t('Leave the date empty to charge the card now.', 'Deja la fecha vacía para cobrar la tarjeta ahora.') }}
+                </span>
                 <template v-else>
-                  <label class="flex flex-col gap-0.5 text-[11px] text-ink-muted2">
-                    {{ t('First charge on or after', 'Primer cobro a partir del') }}
-                    <input v-model="autopayStartDate" type="date" class="h-8 touch:h-11 rounded-ctlSm border border-line-control bg-surface px-1.5 text-[12px]" data-cy="membership-autopay-start" />
-                  </label>
                   <span class="w-full text-[11.5px] text-ink-muted2">
                     {{ t(`From ${mandateLabel}, every period the membership’s plan sets. Leave the date empty to start as soon as GoCardless allows. Coming from PracticeHub? Start it after PracticeHub’s last charge.`, `De ${mandateLabel}, cada periodo que marca el plan de la membresía. Deja la fecha vacía para empezar en cuanto GoCardless lo permita. ¿Viene de PracticeHub? Empieza después de su último cobro allí.`) }}
                   </span>

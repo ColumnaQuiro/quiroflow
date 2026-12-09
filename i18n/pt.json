@@ -12876,6 +12876,8 @@
   "Could not load their visits.": "Não foi possível carregar as suas consultas.",
   "They have no visit booked any more.": "Já não tem nenhuma consulta marcada.",
   "Next visit · unconfirmed": "Próxima consulta · por confirmar",
-  "See it in the calendar": "Ver na agenda"
+  "See it in the calendar": "Ver na agenda",
+  "Already paid up to that date, so autopay starts there and nothing is charged twice.": "Já está pago até essa data: o pagamento automático começa aí e nada é cobrado duas vezes.",
+  "Leave the date empty to charge the card now.": "Deixe a data vazia para cobrar o cartão agora."
  }
 }

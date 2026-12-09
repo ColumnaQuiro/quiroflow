@@ -12876,6 +12876,8 @@
   "Could not load their visits.": "Die Termine konnten nicht geladen werden.",
   "They have no visit booked any more.": "Es ist kein Termin mehr gebucht.",
   "Next visit · unconfirmed": "Nächster Termin · unbestätigt",
-  "See it in the calendar": "Im Kalender ansehen"
+  "See it in the calendar": "Im Kalender ansehen",
+  "Already paid up to that date, so autopay starts there and nothing is charged twice.": "Bis zu diesem Datum ist bereits bezahlt: Die automatische Zahlung beginnt dort, und nichts wird doppelt abgebucht.",
+  "Leave the date empty to charge the card now.": "Lassen Sie das Datum leer, um die Karte sofort zu belasten."
  }
 }

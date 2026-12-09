@@ -245,9 +245,15 @@ export const STAGE_FILTERS: StageFilter[] = ['pending', 'resched', 'arrived', 'u
  * `charged` is null while the range's payment details have not arrived; a
  * completed visit then counts as processed rather than flashing up as
  * "unprocessed" for the second it takes them to land.
+ *
+ * `free` is a visit whose type costs 0 € -- a report, a talk, a review. It
+ * has no charge to record, so closing it is processing it. Without this it
+ * could never be struck through, however it was closed ("Hecha, sin cobro"
+ * included), and it held the cash close every day (a clinic's report,
+ * 9 Dec 2026).
  */
-export function isProcessedVisit(stage: AppointmentStage, charged: boolean | null): boolean {
-  return stage === 'completed' && charged !== false
+export function isProcessedVisit(stage: AppointmentStage, charged: boolean | null, free = false): boolean {
+  return stage === 'completed' && (free || charged !== false)
 }
 
 /**
@@ -257,11 +263,11 @@ export function isProcessedVisit(stage: AppointmentStage, charged: boolean | nul
  * ("completed with no charge recorded"). No-shows and cancellations need no
  * processing; a visit still running is not late yet.
  */
-export function isUnprocessedVisit(stage: AppointmentStage, endsAt: string | Date, charged: boolean | null, now: Date = new Date()): boolean {
+export function isUnprocessedVisit(stage: AppointmentStage, endsAt: string | Date, charged: boolean | null, now: Date = new Date(), free = false): boolean {
   if (stage === 'noshow' || stage === 'cancelled') return false
   const end = typeof endsAt === 'string' ? new Date(endsAt) : endsAt
   if (end > now) return false
-  return !isProcessedVisit(stage, charged)
+  return !isProcessedVisit(stage, charged, free)
 }
 
 export function matchesFilter(filter: StageFilter, stage: AppointmentStage, owesCents: number, unprocessed = false): boolean {

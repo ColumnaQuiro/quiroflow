@@ -1940,7 +1940,13 @@ function chargedOf(appt: AppointmentRow): boolean | null {
   return payment.kind !== 'none' && payment.kind !== 'void'
 }
 function unprocessedOf(appt: AppointmentRow): boolean {
-  return !appt.deleted_at && !appt._class && isUnprocessedVisit(stageOf(appt), appt.ends_at, chargedOf(appt), now.value)
+  return !appt.deleted_at && !appt._class && isUnprocessedVisit(stageOf(appt), appt.ends_at, chargedOf(appt), now.value, freeVisitOf(appt))
+}
+// A visit of a type that costs nothing: closing it is all there is to process
+// (isProcessedVisit). Not a class place, whose price lives on the class, and
+// not a visit with no type, which may well be charged by hand.
+function freeVisitOf(appt: AppointmentRow): boolean {
+  return !appt._class && !!appt.appointment_type_id && priceFor(appt) === 0
 }
 
 function firstName(full: string | null | undefined) {
@@ -1995,7 +2001,7 @@ function buildBlockView(appt: AppointmentRow): BlockView {
     lastName: appt.patients?.last_name?.trim(),
     stage,
     deleted: !!appt.deleted_at,
-    processed: !appt.deleted_at && isProcessedVisit(stage, chargedOf(appt)),
+    processed: !appt.deleted_at && isProcessedVisit(stage, chargedOf(appt), freeVisitOf(appt)),
     arrivedAt: appt.checked_in_at ? formatTime(appt.checked_in_at) : null,
     timeLabel: formatTime(appt.starts_at),
     typeName: appt.appointment_types?.name ?? null,

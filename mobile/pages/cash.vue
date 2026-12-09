@@ -26,7 +26,7 @@
 // unclosed (utils/calendarList listDayCloseState's rule).
 import { formatEur } from '../../utils/billing'
 import { isReceipt } from '../../utils/paymentReceipts'
-import { cashDifferenceCents, expectedCashCents, parseCountedCents, unpaidForClose, unprocessedForClose } from '../../utils/cashClose'
+import { cashDifferenceCents, expectedCashCents, freeForClose, parseCountedCents, unpaidForClose, unprocessedForClose } from '../../utils/cashClose'
 
 definePageMeta({ layout: 'practitioner' })
 
@@ -186,7 +186,7 @@ async function load() {
     // likeliest to be forgotten (utils/cashClose).
     supabase
       .from('appointments')
-      .select('id, starts_at, ends_at, status, class_session_id, deleted_at, patient_id, patients(first_name, last_name)')
+      .select('id, starts_at, ends_at, status, class_session_id, deleted_at, patient_id, appointment_type_id, appointment_types(default_price_cents), patients(first_name, last_name)')
       .eq('account_id', accountId)
       .in('status', ['booked', 'completed'])
       .is('deleted_at', null)
@@ -217,7 +217,7 @@ async function load() {
 
   // Still to process: ended, not a no-show, and not completed with its charge
   // recorded (a bono session or a receipt that stands) -- the calendar's rule.
-  const ended = (appts.data as unknown as { id: string; starts_at: string; ends_at: string; status: string; class_session_id: string | null; deleted_at: string | null; patient_id: string; patients: { first_name: string; last_name: string | null } | null }[]) ?? []
+  const ended = (appts.data as unknown as { id: string; starts_at: string; ends_at: string; status: string; class_session_id: string | null; deleted_at: string | null; patient_id: string; appointment_type_id: string | null; appointment_types: { default_price_cents: number | null } | null; patients: { first_name: string; last_name: string | null } | null }[]) ?? []
   let visitPayments: Awaited<ReturnType<typeof fetchVisitPayments>> = {}
   try {
     visitPayments = await fetchVisitPayments(ended.map((a) => a.id))
@@ -227,7 +227,7 @@ async function load() {
   }
   await clinicSettings.ensure()
   if (mine !== run) return
-  const pending = new Set(unprocessedForClose(ended, visitPayments))
+  const pending = new Set(unprocessedForClose(ended.map((a) => ({ ...a, free: freeForClose(a) })), visitPayments))
   // Charged and still owed: listed, as the close always listed them, but
   // they do not hold it -- the money is the patient's balance now.
   const owed = new Set(unpaidForClose(ended, visitPayments))

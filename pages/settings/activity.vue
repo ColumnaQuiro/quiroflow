@@ -113,7 +113,49 @@ async function load(more = false) {
 onMounted(() => {
   loadMembers()
   load()
+  loadArchives()
 })
+
+// -- Archived ------------------------------------------------------------------
+// What has moved out of the log into files (20261209172501_audit_log_archive.sql):
+// the record-by-record rows imports left behind, and anything older than a
+// year. Each is one gzipped file of JSON lines, downloaded through a link
+// that lasts a minute; the bucket lets only owners of the account read it.
+type ArchiveRow = Pick<Database['public']['Tables']['audit_log_archives']['Row'], 'id' | 'kind' | 'path' | 'row_count' | 'first_at' | 'last_at'>
+const ARCHIVES_SHOWN = 6
+const archives = ref<ArchiveRow[]>([])
+const showAllArchives = ref(false)
+const shownArchives = computed(() => (showAllArchives.value ? archives.value : archives.value.slice(0, ARCHIVES_SHOWN)))
+const downloadingArchive = ref<string | null>(null)
+const archiveError = ref('')
+const logAccess = useAccessLog()
+
+async function loadArchives() {
+  if (!store.accountId) return
+  const { data } = await supabase.from('audit_log_archives').select('id, kind, path, row_count, first_at, last_at').eq('account_id', store.accountId).order('first_at', { ascending: false })
+  archives.value = data ?? []
+}
+
+async function downloadArchive(a: ArchiveRow) {
+  downloadingArchive.value = a.id
+  archiveError.value = ''
+  const { data, error } = await supabase.storage.from('audit-archive').createSignedUrl(a.path, 60, { download: true })
+  downloadingArchive.value = null
+  if (error || !data) {
+    archiveError.value = t('The file could not be opened. Try again.', 'No se ha podido abrir el archivo. Vuelve a intentarlo.')
+    return
+  }
+  logAccess('export', null, { export: 'activity_archive', rows: a.row_count })
+  window.location.href = data.signedUrl
+}
+
+function archiveKind(kind: string) {
+  return kind === 'imported' ? t('Records brought in by imports', 'Registros traídos por importaciones') : t('More than a year old', 'Con más de un año')
+}
+function archiveDates(a: ArchiveRow) {
+  const day = (iso: string) => new Date(iso).toLocaleDateString(t('en-GB', 'es-ES'), { dateStyle: 'medium' })
+  return day(a.first_at) === day(a.last_at) ? day(a.first_at) : `${day(a.first_at)} – ${day(a.last_at)}`
+}
 watch([tab, memberFilter, areaFilter], () => {
   expanded.value = null
   load()
@@ -211,7 +253,14 @@ function accessDetail(row: AccessRow) {
     if (d.document === 'clinical_history') return `${t('clinical history', 'historial clínico')} · ${d.notes ?? '?'} ${t('notes', 'notas')}`
     if (d.document === 'letter') return `${t('letter', 'carta')}${d.title ? ` · ${d.title}` : ''}`
     if (d.document === 'attendance_certificate') return t('attendance certificate', 'justificante de asistencia')
-    const which = d.export === 'recalls' ? t('recalls list', 'lista de recordatorios') : d.export === 'patient_list' ? t('patient list', 'lista de pacientes') : t('data export', 'exportación de datos')
+    const which =
+      d.export === 'recalls'
+        ? t('recalls list', 'lista de recordatorios')
+        : d.export === 'patient_list'
+          ? t('patient list', 'lista de pacientes')
+          : d.export === 'activity_archive'
+            ? t('activity log archive', 'archivo del registro de actividad')
+            : t('data export', 'exportación de datos')
     return `${which} · ${d.rows ?? '?'} ${t('rows', 'filas')}`
   }
   return String(d.file ?? d.invoice ?? d.factura ?? '')
@@ -280,7 +329,7 @@ function hasDetail(row: AuditRow) {
         <SettingsNav />
         <div class="flex min-w-0 max-w-[1100px] flex-1 flex-col gap-4" data-cy="activity-log" :data-ready="loading ? undefined : 'true'">
           <p class="text-[13.5px] text-ink-muted">
-            {{ t('Every change to patients, clinical notes, money, the team and the clinic’s settings, with who made it; every time someone opens a patient’s record or files, or exports patients; and every sign-in. Only owners see this page. Nothing on it can be edited or deleted.', 'Cada cambio en pacientes, notas clínicas, cobros, el equipo y los ajustes de la clínica, con quién lo hizo; cada vez que alguien abre la ficha o los archivos de un paciente, o exporta pacientes; y cada inicio de sesión. Solo los propietarios ven esta página. Nada de lo que aparece se puede editar ni borrar.') }}
+            {{ t('Every change to patients, clinical notes, money, the team and the clinic’s settings, with who made it; every time someone opens a patient’s record or files, or exports patients; and every sign-in. Only owners see this page. Nothing on it can be edited or deleted; older entries move to the archive at the end of the page.', 'Cada cambio en pacientes, notas clínicas, cobros, el equipo y los ajustes de la clínica, con quién lo hizo; cada vez que alguien abre la ficha o los archivos de un paciente, o exporta pacientes; y cada inicio de sesión. Solo los propietarios ven esta página. Nada de lo que aparece se puede editar ni borrar; las entradas antiguas pasan al archivo, al final de la página.') }}
           </p>
 
           <section class="overflow-hidden rounded-card border border-line bg-surface">
@@ -437,6 +486,32 @@ function hasDetail(row: AuditRow) {
 
             <div v-if="!loading && !loadError && hasMore" class="flex justify-center border-t border-line-row p-3">
               <UiBtn size="sm" :disabled="loadingMore" data-cy="activity-more" @click="load(true)">{{ loadingMore ? t('Loading…', 'Cargando…') : t('Show older', 'Ver anteriores') }}</UiBtn>
+            </div>
+          </section>
+
+          <section v-if="archives.length" class="overflow-hidden rounded-card border border-line bg-surface" data-cy="activity-archives">
+            <div class="flex flex-col gap-1 px-[18px] py-3.5">
+              <h2 class="text-[14.5px] font-medium text-ink-900">{{ t('Archive', 'Archivo') }}</h2>
+              <p class="text-[13px] text-ink-muted">
+                {{ t('Entries more than a year old, and the entry each import left for every record it brought in, are kept in these files instead of the list above. Each file holds the entries one per line, as JSON.', 'Las entradas con más de un año, y la que dejó cada importación por cada registro que trajo, se guardan en estos archivos en lugar de en la lista de arriba. Cada archivo tiene una entrada por línea, en JSON.') }}
+              </p>
+            </div>
+            <ul class="border-t border-line-row">
+              <li v-for="a in shownArchives" :key="a.id" class="flex items-center gap-4 border-b border-line-row px-[18px] py-2.5 last:border-b-0" data-cy="activity-archive">
+                <span class="min-w-0 flex-1">
+                  <span class="block text-[13.5px] text-ink-900">{{ archiveDates(a) }}</span>
+                  <span class="block text-[12.5px] text-ink-muted">{{ archiveKind(a.kind) }} · {{ t(`${a.row_count.toLocaleString(t('en-GB', 'es-ES'))} entries`, `${a.row_count.toLocaleString(t('en-GB', 'es-ES'))} entradas`) }}</span>
+                </span>
+                <UiBtn size="sm" :disabled="downloadingArchive === a.id" data-cy="activity-archive-download" @click="downloadArchive(a)">
+                  {{ downloadingArchive === a.id ? t('Opening…', 'Abriendo…') : t('Download', 'Descargar') }}
+                </UiBtn>
+              </li>
+            </ul>
+            <p v-if="archiveError" class="border-t border-line-row px-[18px] py-2.5 text-[13px] text-danger-text">{{ archiveError }}</p>
+            <div v-if="archives.length > ARCHIVES_SHOWN" class="flex justify-center border-t border-line-row p-3">
+              <UiBtn size="sm" @click="showAllArchives = !showAllArchives">
+                {{ showAllArchives ? t('Show fewer', 'Ver menos') : t(`Show all ${archives.length}`, `Ver los ${archives.length}`) }}
+              </UiBtn>
             </div>
           </section>
         </div>

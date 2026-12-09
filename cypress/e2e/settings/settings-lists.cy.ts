@@ -8,12 +8,15 @@ describe('Settings list pages', () => {
       cy.visit('/settings/rooms')
       cy.get('[data-cy="settings-list"][data-ready="true"]')
 
-      cy.get('[data-cy="room-clinic"]').first().contains('button', 'Add room').click()
+      cy.get('[data-cy="room-add"]').click()
       cy.get('[data-cy="room-new-name"]').type('Sala Norte')
       cy.get('[data-cy="room-new-save"]').click()
       cy.contains('[data-cy="room-name"]', 'Sala Norte').should('be.visible')
-      cy.contains('[data-cy="room-row"]', 'Sala Norte').should('contain', 'Nothing booked this week')
 
+      // Esc leaves the name as it was; Enter saves.
+      cy.get('button[aria-label="Rename Sala Norte"]').click()
+      cy.get('[data-cy="room-rename"]').clear().type('Otra{esc}')
+      cy.contains('[data-cy="room-name"]', 'Sala Norte').should('be.visible')
       cy.get('button[aria-label="Rename Sala Norte"]').click()
       cy.get('[data-cy="room-rename"]').clear().type('Sala Sur{enter}')
       cy.contains('[data-cy="room-name"]', 'Sala Sur').should('be.visible')

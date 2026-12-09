@@ -23,7 +23,7 @@ describe('A description of an appointment type for patients', () => {
       createType(account, 'Revisión')
       createType(account, 'Primera visita').then((type) => {
         cy.login(account.email, account.password)
-        cy.visit(`/settings/appointment-types/${type.id}`)
+        cy.visit(`/settings/appointment-types/${type.id}#online`)
         cy.get('[data-cy=type-page]').should('have.attr', 'data-ready', 'true')
         cy.get('[data-cy=type-online-description]').type(DESCRIPTION)
         cy.contains('button', 'Save').click()
@@ -43,7 +43,7 @@ describe('A description of an appointment type for patients', () => {
         cy.get('[data-cy=booking-summary-description]').should('have.text', DESCRIPTION)
 
         // Emptied, it is no description at all rather than an empty string.
-        cy.visit(`/settings/appointment-types/${type.id}`)
+        cy.visit(`/settings/appointment-types/${type.id}#online`)
         cy.get('[data-cy=type-page]').should('have.attr', 'data-ready', 'true')
         cy.get('[data-cy=type-online-description]').should('have.value', DESCRIPTION).clear()
         cy.contains('button', 'Save').click()

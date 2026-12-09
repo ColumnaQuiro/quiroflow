@@ -134,25 +134,4 @@ describe('Growth AI receptionist: appointment types it may offer', () => {
       })
     })
   })
-
-  it('is linked from an appointment type, and not from an archived one', () => {
-    createType(account, 'Ajuste').then((ajuste) => {
-      createType(account, 'Revisión', { archivedAt: new Date().toISOString() }).then((archived) => {
-        const withGrowth = { onBeforeLoad: (win: Window) => win.localStorage.setItem('quiroflow-growth-preview', '1') }
-
-        cy.visit(`/settings/appointment-types/${archived.id}`, withGrowth)
-        cy.get('[data-cy=type-page]').should('have.attr', 'data-ready', 'true')
-        cy.get('[data-cy=type-usage]').should('exist')
-        cy.get('[data-cy=type-usage-receptionist]').should('not.exist')
-
-        cy.visit(`/settings/appointment-types/${ajuste.id}`, withGrowth)
-        cy.get('[data-cy=type-page]').should('have.attr', 'data-ready', 'true')
-        // No list set: offered like every active type, and said so.
-        cy.get('[data-cy=type-usage-receptionist]').should('contain', 'like every active type').click()
-        cy.location('pathname').should('eq', '/growth/receptionist')
-        cy.location('hash').should('eq', '#bookable-types')
-        cy.get('[data-test="bookable-types"]').should('be.visible')
-      })
-    })
-  })
 })

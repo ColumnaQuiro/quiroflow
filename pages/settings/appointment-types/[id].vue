@@ -72,8 +72,6 @@ interface Form {
   perSlot: string | number
   payment: boolean
   deposit: string
-  /** The team-only note (appointment_type_staff_notes); '' for none. */
-  staffNote: string
   overrides: Record<string, OverrideForm>
 }
 interface Practitioner { id: string; full_name: string }
@@ -103,7 +101,7 @@ const receptionistOffers = computed(() => receptionistOffersType({ id: typeId, a
 // every clinic's archive warning.
 const archiveStopsReceptionist = computed(() => receptionistOffers.value && (receptionistEnabled.value || receptionistIds.value.includes(typeId)))
 
-function toForm(row: any, overrides: { team_member_id: string; duration_minutes: number | null; price_cents: number | null }[], people: Practitioner[], staffNote = ''): Form {
+function toForm(row: any, overrides: { team_member_id: string; duration_minutes: number | null; price_cents: number | null }[], people: Practitioner[]): Form {
   const byMember = Object.fromEntries(overrides.map((o) => [o.team_member_id, o]))
   return {
     name: row.name ?? '',
@@ -134,7 +132,6 @@ function toForm(row: any, overrides: { team_member_id: string; duration_minutes:
     perSlot: (row.places_per_slot ?? 1) > 1 ? String(row.places_per_slot) : '',
     payment: !!row.online_payment_required,
     deposit: centsToInput(row.online_deposit_cents),
-    staffNote,
     overrides: Object.fromEntries(
       people.map((p) => {
         const o = byMember[p.id]
@@ -146,7 +143,7 @@ function toForm(row: any, overrides: { team_member_id: string; duration_minutes:
 
 async function load() {
   if (!store.accountId) await store.load()
-  const [typeRes, peopleRes, ovrRes, othersRes, accountRes, noteRes] = await Promise.all([
+  const [typeRes, peopleRes, ovrRes, othersRes, accountRes] = await Promise.all([
     supabase.from('appointment_types').select('*').eq('id', typeId).maybeSingle(),
     // Active practitioners only: an override for someone who has left or does
     // not treat would be a price nobody can be booked at.
@@ -154,7 +151,6 @@ async function load() {
     supabase.from('appointment_type_overrides').select('team_member_id, duration_minutes, price_cents').eq('appointment_type_id', typeId),
     supabase.from('appointment_types').select('id, name').is('archived_at', null).neq('id', typeId),
     supabase.from('accounts').select('online_booking_max_days_ahead, stripe_publishable_key').eq('id', store.accountId!).maybeSingle(),
-    supabase.from('appointment_type_staff_notes').select('note').eq('id', typeId).maybeSingle(),
   ])
   const firstError = typeRes.error ?? peopleRes.error ?? ovrRes.error ?? othersRes.error
   if (firstError || !typeRes.data) {
@@ -171,7 +167,7 @@ async function load() {
   // disabled rather than silently breaking checkout.
   stripeConfigured.value = !!accountRes.data?.stripe_publishable_key
   archivedAt.value = typeRes.data.archived_at
-  form.value = toForm(typeRes.data, ovrRes.data ?? [], practitioners.value, noteRes.data?.note ?? '')
+  form.value = toForm(typeRes.data, ovrRes.data ?? [], practitioners.value)
   original.value = JSON.stringify(form.value)
   loaded.value = true
   loadUsage()
@@ -276,8 +272,7 @@ const overrideChanges = computed(() => {
   const before = saved.value?.overrides ?? {}
   return Object.entries(form.value?.overrides ?? {}).filter(([id, o]) => !same(o, before[id] ?? { duration: '', price: '' }))
 })
-const noteChanged = computed(() => !!form.value && !!saved.value && form.value.staffNote.trim() !== saved.value.staffNote.trim())
-const dirty = computed(() => Object.keys(changes.value).length > 0 || overrideChanges.value.length > 0 || noteChanged.value)
+const dirty = computed(() => Object.keys(changes.value).length > 0 || overrideChanges.value.length > 0)
 
 // What online_booking_windows is stored as: null when off, otherwise
 // everyone's week and the weeks of those who have their own.
@@ -496,19 +491,8 @@ async function save() {
           { onConflict: 'appointment_type_id,team_member_id' },
         )
     })
-  // The team's note: its own table, so a patient never reads it. Emptied
-  // means no row, as with the overrides.
-  const note = f.staffNote.trim()
-  if (note !== before.staffNote.trim()) {
-    writes.push(
-      note
-        ? supabase.from('appointment_type_staff_notes').upsert({ id: typeId, account_id: store.accountId!, note, updated_at: new Date().toISOString() }, { onConflict: 'id' })
-        : supabase.from('appointment_type_staff_notes').delete().eq('id', typeId),
-    )
-  }
   const results = await Promise.all(writes)
   saving.value = false
-  if (note !== before.staffNote.trim()) useAppointmentTypeNotes().load(true)
   const overrideError = results.find((r) => r.error)?.error
   if (overrideError) {
     showToast(t(`The type was saved, but not every practitioner's price: ${overrideError.message}`, `El tipo se ha guardado, pero no todos los precios por profesional: ${overrideError.message}`), 'error', 8000)
@@ -608,11 +592,11 @@ async function reactivate() {
 }
 
 // --- Display ----------------------------------------------------------------------
-const STAGES = computed(() => [{ value: '', label: t('No stage', 'Sin etapa') }, ...TYPE_STAGES.map((s) => ({ value: s.value, label: t(s.en, s.es) }))])
+const STAGES = computed(() => [{ value: '', label: t('Not set', 'Sin indicar') }, ...TYPE_STAGES.map((s) => ({ value: s.value, label: t(s.en, s.es) }))])
 const WHO = computed(() => [
   { value: 'all', label: t('Everyone', 'Todos') },
-  { value: 'new_patients', label: t('New patients only', 'Solo pacientes nuevos') },
-  { value: 'existing_patients', label: t('Existing patients only', 'Solo pacientes actuales') },
+  { value: 'new_patients', label: t('New patients', 'Pacientes nuevos') },
+  { value: 'existing_patients', label: t('Existing patients', 'Pacientes actuales') },
 ])
 function appointmentsText(n: number) {
   return n === 1 ? t('1 appointment', '1 cita') : t(`${n.toLocaleString('es-ES')} appointments`, `${n.toLocaleString('es-ES')} citas`)
@@ -620,41 +604,94 @@ function appointmentsText(n: number) {
 const subtitle = computed(() => {
   const s = saved.value
   if (!s) return ''
-  const price = parseEurosToCents(s.price) ?? 0
-  return [`${s.duration} min`, formatEur(price), usage.value ? appointmentsText(usage.value.appointments) : null].filter(Boolean).join(' · ')
+  return `${s.duration} min · ${formatEur(parseEurosToCents(s.price) ?? 0)}`
 })
-const SECTIONS = computed(() => [
-  { id: 'basico', label: t('The type', 'El tipo de cita') },
+
+// --- Tabs -------------------------------------------------------------------------
+//
+// Three tabs instead of one 4,000 px page. The tab is the URL's hash, so the
+// links other pages already make (`#online` from Settings › Online booking)
+// open on the right one, and reloading keeps it. «Where it is used» is gone:
+// the numbers are in Reports, and what matters before archiving is said in
+// the archive dialog.
+type Tab = 'tipo' | 'online' | 'profesionales'
+const TABS = computed<{ id: Tab; label: string }[]>(() => [
+  { id: 'tipo', label: t('The type', 'El tipo') },
   { id: 'online', label: t('Online booking', 'Reserva online') },
   { id: 'profesionales', label: t('Per practitioner', 'Por profesional') },
-  { id: 'uso', label: t('Where it is used', 'Dónde se usa') },
-  ...(archivedAt.value ? [] : [{ id: 'cerrar', label: t('Archive or delete', 'Archivar o eliminar') }]),
 ])
-function initials(name: string) {
-  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('') || '·'
+const tab = computed<Tab>(() => {
+  const h = route.hash.replace('#', '')
+  return h === 'online' || h === 'profesionales' ? h : 'tipo'
+})
+function openTab(id: Tab) {
+  router.replace({ hash: id === 'tipo' ? '' : `#${id}` })
 }
 
+// --- More actions (⋯) ----------------------------------------------------------------
+const menuOpen = ref(false)
+const menuRoot = ref<HTMLElement | null>(null)
+function onDocClick(e: MouseEvent) {
+  if (menuOpen.value && menuRoot.value && !menuRoot.value.contains(e.target as Node)) menuOpen.value = false
+}
+function onKey(e: KeyboardEvent) {
+  if (e.key === 'Escape') menuOpen.value = false
+}
+onMounted(() => {
+  document.addEventListener('click', onDocClick)
+  document.addEventListener('keydown', onKey)
+})
+onUnmounted(() => {
+  document.removeEventListener('click', onDocClick)
+  document.removeEventListener('keydown', onKey)
+})
+function openArchive() {
+  menuOpen.value = false
+  archiveOpen.value = true
+}
+function openDelete() {
+  menuOpen.value = false
+  deleteOpen.value = true
+}
+
+// --- Who does it ----------------------------------------------------------------------
+//
+// One switch per practitioner, on for everyone to start with. Stored as
+// before: an empty practitioner_ids is "everyone", so someone who joins the
+// team later does the types nobody was switched off on, and not the ones
+// whose list was chosen by hand.
+function doesIt(id: string) {
+  const ids = form.value?.practitionerIds ?? []
+  return ids.length === 0 || ids.includes(id)
+}
+function setDoesIt(id: string, on: boolean) {
+  const f = form.value
+  if (!f) return
+  const current = f.practitionerIds.length ? f.practitionerIds : practitioners.value.map((p) => p.id)
+  const next = on ? [...new Set([...current, id])] : current.filter((x) => x !== id)
+  // Nobody would be stored as [], which means everyone: the last one stays on.
+  if (next.length === 0) return
+  // Everyone on again is "everyone", so a newcomer is included.
+  f.practitionerIds = practitioners.value.every((p) => next.includes(p.id)) ? [] : next
+}
+const onlyOneDoesIt = computed(() => practitioners.value.filter((p) => doesIt(p.id)).length === 1)
+
+// The automations that only send for this type, by name, for the archive warning.
+const automationNames = computed(() => (usage.value?.automations ?? []).map((n) => `«${n}»`).join(', '))
+
+// The English and French, folded under one line until someone wants to see them.
+const translationsOpen = ref(false)
+
 const inputClass = 'h-9 touch:h-11 rounded-ctl border bg-surface px-3 text-[15px] font-normal text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand'
-const hint = 'text-[12.5px] font-normal leading-snug text-ink-muted'
-const errorText = 'text-[12.5px] font-normal text-danger-text'
+// One setting per row: what it is on the left, the control on the right.
+const row = 'flex items-center gap-6 border-t border-line-row py-3.5'
+const labelCol = 'flex min-w-0 flex-1 flex-col gap-0.5 text-[14.5px] text-ink-900'
+const hint = 'text-[13px] font-normal leading-snug text-ink-500'
+const errorText = 'text-[13px] font-normal text-danger-text'
 </script>
 
 <template>
   <div class="relative flex h-full flex-col">
-    <header class="flex shrink-0 flex-col gap-1.5 border-b border-line bg-surface px-4 py-3 sm:px-6">
-      <nav :aria-label="t('Breadcrumb', 'Ruta')" class="flex items-center gap-1.5 text-[13px] text-ink-muted">
-        <NuxtLink to="/settings" class="hover:underline">{{ t('Settings', 'Ajustes') }}</NuxtLink>
-        <span aria-hidden="true">›</span>
-        <NuxtLink to="/settings/appointment-types" class="font-normal text-brand-text hover:underline" data-cy="type-back">{{ t('Appointment Types', 'Tipos de cita') }}</NuxtLink>
-      </nav>
-      <div v-if="saved" class="flex flex-wrap items-center gap-3">
-        <span class="h-[18px] w-[18px] shrink-0 rounded-full" :style="{ background: saved.color }" aria-hidden="true" />
-        <h1 class="text-[18px] font-semibold tracking-tightTitle text-ink-900" data-cy="type-title">{{ saved.name }}</h1>
-        <UiPill tone="neutral" v-if="archivedAt" data-cy="type-archived-chip">{{ t('Archived', 'Archivado') }}</UiPill>
-      </div>
-      <span v-if="saved" class="text-[13px] text-ink-muted" data-cy="type-subtitle">{{ subtitle }}</span>
-    </header>
-
     <div class="flex-1 overflow-y-auto">
       <div class="flex gap-8 p-4 pb-32 sm:px-6 sm:pt-6">
         <SettingsNav />
@@ -664,158 +701,236 @@ const errorText = 'text-[12.5px] font-normal text-danger-text'
           </template>
         </UiEmptyState>
         <div v-else-if="!form" class="flex min-w-0 max-w-[720px] flex-1 flex-col gap-4" aria-hidden="true">
-          <UiSkeleton class="h-48 w-full rounded-card" />
-          <UiSkeleton class="h-32 w-full rounded-card" />
-          <UiSkeleton class="h-32 w-full rounded-card" />
+          <UiSkeleton class="h-24 w-full rounded-card" />
+          <UiSkeleton class="h-64 w-full rounded-card" />
         </div>
-        <template v-else-if="form">
-          <nav :aria-label="t('Sections', 'Secciones')" class="sticky top-0 hidden w-[180px] shrink-0 flex-col gap-0.5 self-start 2xl:flex">
-            <a v-for="s in SECTIONS" :key="s.id" :href="`#${s.id}`" class="flex min-h-10 items-center rounded-ctlSm px-3 text-[14px] text-ink-700 hover:bg-surface-subtle">{{ s.label }}</a>
-          </nav>
-
-          <main class="flex min-w-0 max-w-[820px] flex-1 flex-col gap-5" data-cy="type-page" :data-ready="loaded ? 'true' : undefined">
-            <p v-if="archivedAt" class="flex flex-wrap items-center gap-3 rounded-card border border-line bg-surface-subtle px-4 py-3 text-[14px] text-ink-700" data-cy="type-archived-banner">
-              <span class="flex-1">{{ t('Archived: not offered in the calendar, online booking or any picker. It stays on its appointments, in reports and in billing.', 'Archivado: no se ofrece en el calendario, la reserva online ni los selectores. Sigue en sus citas, en los informes y en los cobros.') }}</span>
-              <UiBtn data-cy="type-page-reactivate" @click="reactivate">
-                {{ t('Reactivate', 'Reactivar') }}
-              </UiBtn>
-            </p>
-
-            <!-- El tipo de cita -->
-            <section id="basico" aria-labelledby="h-basico" class="flex scroll-mt-4 flex-col gap-4 rounded-card border border-line bg-surface p-6">
-              <div class="flex flex-col gap-1">
-                <h2 id="h-basico" class="text-[16px] font-semibold text-ink-900">{{ t('The appointment type', 'El tipo de cita') }}</h2>
-                <p class="text-[13px] text-ink-muted">{{ t('What the team sees in the calendar and the patient when booking.', 'Lo que ve el equipo en el calendario y el paciente al reservar.') }}</p>
+        <main v-else-if="form" class="flex min-w-0 max-w-[720px] flex-1 flex-col gap-6" data-cy="type-page" :data-ready="loaded ? 'true' : undefined">
+          <header class="flex flex-col gap-2.5">
+            <NuxtLink to="/settings/appointment-types" class="inline-flex items-center gap-1.5 self-start text-[13px] text-ink-500 hover:text-ink-900" data-cy="type-back">
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M10 3.5L5.5 8l4.5 4.5" /></svg>
+              {{ t('Appointment Types', 'Tipos de cita') }}
+            </NuxtLink>
+            <div v-if="saved" class="flex items-center gap-3">
+              <span class="h-3 w-3 shrink-0 rounded-full" :style="{ background: saved.color }" aria-hidden="true" />
+              <h1 class="min-w-0 truncate text-[26px] font-medium tracking-tightTitle text-ink-900" data-cy="type-title">{{ saved.name }}</h1>
+              <span v-if="archivedAt" class="text-[14px] text-ink-500" data-cy="type-archived-chip">{{ t('Archived', 'Archivado') }}</span>
+              <div v-if="!archivedAt" ref="menuRoot" class="relative ml-auto">
+                <button
+                  type="button"
+                  data-cy="type-more"
+                  :aria-label="t('More actions: archive or delete', 'Más acciones: archivar o eliminar')"
+                  :title="t('Archive or delete', 'Archivar o eliminar')"
+                  :aria-expanded="menuOpen"
+                  aria-haspopup="menu"
+                  class="flex h-[34px] w-[34px] items-center justify-center rounded-ctl text-ink-500 hover:bg-surface-subtle hover:text-ink-900 touch:h-11 touch:w-11"
+                  :class="menuOpen ? 'bg-surface-subtle text-ink-900' : ''"
+                  @click="menuOpen = !menuOpen"
+                >
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="8" r="1.3" /><circle cx="8" cy="8" r="1.3" /><circle cx="12.5" cy="8" r="1.3" /></svg>
+                </button>
+                <div v-if="menuOpen" role="menu" class="absolute right-0 top-10 z-20 flex w-[300px] flex-col rounded-card border border-line bg-surface p-1.5 shadow-popover">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-cy="type-archive"
+                    :disabled="dirty || !usage"
+                    class="flex flex-col gap-0.5 rounded-ctl px-3 py-2.5 text-left text-[14.5px] text-ink-900 hover:bg-surface-subtle disabled:cursor-not-allowed disabled:text-ink-faint"
+                    @click="openArchive"
+                  >
+                    {{ t('Archive', 'Archivar') }}
+                    <span class="text-[13px] leading-snug text-ink-500">{{ dirty ? t('Save or discard your changes first.', 'Guarda o descarta los cambios antes.') : t(`No longer offered. Its ${usage?.appointments ?? 0} appointments keep it.`, `Deja de ofrecerse. Sus ${usage?.appointments ?? 0} citas se quedan.`) }}</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-cy="type-delete"
+                    :disabled="dirty || !usage || usage.appointments > 0"
+                    class="flex flex-col gap-0.5 rounded-ctl px-3 py-2.5 text-left text-[14.5px] text-danger-text hover:bg-surface-subtle disabled:cursor-not-allowed disabled:text-ink-faint"
+                    @click="openDelete"
+                  >
+                    {{ t('Delete', 'Eliminar') }}
+                    <span v-if="(usage?.appointments ?? 0) > 0" class="text-[13px] leading-snug text-ink-500" data-cy="type-delete-unavailable">{{ t(`Not possible: ${appointmentsText(usage!.appointments)} use it. Archive it instead.`, `No se puede: ${appointmentsText(usage!.appointments)} lo usan. Archívalo.`) }}</span>
+                    <span v-else class="text-[13px] leading-snug text-ink-500">{{ t('No appointment has used it, so it can be removed entirely.', 'Ninguna cita lo ha usado, así que se puede eliminar del todo.') }}</span>
+                  </button>
+                </div>
               </div>
-              <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
+            </div>
+            <span v-if="saved" class="text-[14px] text-ink-500" data-cy="type-subtitle">{{ subtitle }}</span>
+            <nav :aria-label="t('Parts of the appointment type', 'Partes del tipo de cita')" class="mt-2 flex gap-7 border-b border-line">
+              <button
+                v-for="x in TABS"
+                :key="x.id"
+                type="button"
+                :data-cy="`type-tab-${x.id}`"
+                :aria-current="tab === x.id ? 'page' : undefined"
+                class="relative -mb-px pb-3 text-[14.5px]"
+                :class="tab === x.id ? 'border-b-2 border-ink-900 font-medium text-ink-900' : 'text-ink-500 hover:text-ink-900'"
+                @click="openTab(x.id)"
+              >
+                {{ x.label }}
+              </button>
+            </nav>
+          </header>
+
+          <p v-if="archivedAt" class="flex flex-wrap items-center gap-3 border-b border-line-row pb-4 text-[14px] text-ink-700" data-cy="type-archived-banner">
+            <span class="flex-1">{{ t('Archived: not offered in the calendar, online booking or any picker. It stays on its appointments, in reports and in billing.', 'Archivado: no se ofrece en el calendario, la reserva online ni los selectores. Sigue en sus citas, en los informes y en los cobros.') }}</span>
+            <UiBtn data-cy="type-page-reactivate" @click="reactivate">
+              {{ t('Reactivate', 'Reactivar') }}
+            </UiBtn>
+          </p>
+
+          <!-- El tipo -->
+          <section v-show="tab === 'tipo'" aria-labelledby="h-basico" class="flex flex-col">
+            <h2 id="h-basico" class="sr-only">{{ t('The type', 'El tipo') }}</h2>
+            <label :class="row">
+              <span :class="labelCol">
                 {{ t('Name', 'Nombre') }}
-                <input v-model="form.name" data-cy="type-name" type="text" :class="[inputClass, tried && problems.name ? 'border-danger-text' : 'border-line-control']" />
                 <span v-if="tried && problems.name === 'name_missing'" :class="errorText" data-cy="type-error-name">{{ t('A type needs a name.', 'El tipo necesita un nombre.') }}</span>
                 <span v-else-if="problems.name === 'name_taken'" :class="errorText" data-cy="type-error-name">{{ t('Another type already has this name.', 'Otro tipo ya tiene este nombre.') }}</span>
-                <span v-else :class="hint">{{ t('It cannot repeat another type\'s name.', 'No puede repetirse con otro tipo.') }}</span>
-              </label>
-              <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
-                  {{ t('Duration', 'Duración') }}
-                  <span class="flex items-center gap-2">
-                    <input v-model="form.duration" data-cy="type-duration" type="number" :min="DURATION_MIN" :max="DURATION_MAX" step="5" inputmode="numeric" :class="[inputClass, 'w-[120px]', problems.duration ? 'border-danger-text' : 'border-line-control']" />
-                    <span class="text-[14px] font-normal text-ink-500">{{ t('minutes', 'minutos') }}</span>
-                  </span>
-                  <span :class="problems.duration ? errorText : hint" :data-cy="problems.duration ? 'type-error-duration' : undefined">{{ t(`Between ${DURATION_MIN} and ${DURATION_MAX}.`, `Entre ${DURATION_MIN} y ${DURATION_MAX}.`) }}</span>
-                </label>
-                <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
-                  {{ t('Price', 'Precio') }}
-                  <span class="flex items-center gap-2">
-                    <input v-model="form.price" data-cy="type-price" type="text" inputmode="decimal" :class="[inputClass, 'w-[140px]', problems.price ? 'border-danger-text' : 'border-line-control']" />
-                    <span class="text-[14px] font-normal text-ink-500">€</span>
-                  </span>
-                  <span v-if="problems.price" :class="errorText" data-cy="type-error-price">{{ t('Not an amount.', 'No es un importe.') }}</span>
-                  <span v-else :class="hint">{{ t('What is charged when the appointment is closed. 0 if it is not charged.', 'Lo que se cobra al cerrar la cita. 0 si no se cobra.') }}</span>
-                </label>
-              </div>
-              <div class="flex flex-col gap-2">
-                <span class="text-[13px] font-normal text-ink-700">{{ t('Colour in the calendar', 'Color en el calendario') }}</span>
-                <CalendarColorPicker
-                  v-model="form.color"
-                  :label="t('Colour in the calendar', 'Color en el calendario')"
-                  swatch-cy="type-color"
-                  :preview="{ title: t('Patient name', 'Nombre del paciente'), meta: `10:00 · ${form.name || t('Appointment type', 'Tipo de cita')}` }"
-                />
-              </div>
-              <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
-                {{ t('Treatment stage', 'Etapa del tratamiento') }}
-                <select v-model="form.stage" data-cy="type-stage" :class="[inputClass, 'border-line-control']">
-                  <option v-for="s in STAGES" :key="s.value" :value="s.value">{{ s.label }}</option>
-                </select>
-                <span :class="hint">{{ t('For the Statistics report: first visit, first visit with offer, report, revision, maintenance, adjustment or other. Without a stage, these appointments are not counted there.', 'Para el informe de Estadísticas: primera visita, primera visita con oferta, informe, revisión, mantenimiento, ajuste u otra. Sin etapa, estas citas no cuentan ahí.') }}</span>
-              </label>
-              <SettingsSwitchRow
-                v-model="form.forMinors"
-                data-cy="type-for-minors"
-                :title="t('Only for patients under 18', 'Solo para menores de 18')"
-                :description="t('The AI receptionist offers it when someone books for their child, and never to an adult. The booking page does not ask for age, so leave online booking off for it.', 'La recepcionista IA la ofrece cuando alguien pide cita para su hijo o hija, y nunca a un adulto. La página de reservas no pregunta la edad, así que no la actives para reserva online.')"
+                <span v-else :class="hint">{{ t('Patients see it when they book and in their reminders.', 'Lo ven los pacientes al reservar y en sus recordatorios.') }}</span>
+              </span>
+              <input v-model="form.name" data-cy="type-name" type="text" :class="[inputClass, 'w-[320px]', tried && problems.name ? 'border-danger-text' : 'border-line-control']" />
+            </label>
+            <label :class="row">
+              <span :class="labelCol">
+                {{ t('Duration', 'Duración') }}
+                <span :class="problems.duration ? errorText : hint" :data-cy="problems.duration ? 'type-error-duration' : undefined">{{ t(`Between ${DURATION_MIN} and ${DURATION_MAX}.`, `Entre ${DURATION_MIN} y ${DURATION_MAX}.`) }}</span>
+              </span>
+              <span class="flex items-center gap-2">
+                <input v-model="form.duration" data-cy="type-duration" type="number" :min="DURATION_MIN" :max="DURATION_MAX" step="5" inputmode="numeric" :class="[inputClass, 'w-[100px] text-right', problems.duration ? 'border-danger-text' : 'border-line-control']" />
+                <span class="w-6 text-[14px] text-ink-500">min</span>
+              </span>
+            </label>
+            <label :class="row">
+              <span :class="labelCol">
+                {{ t('Price', 'Precio') }}
+                <span v-if="problems.price" :class="errorText" data-cy="type-error-price">{{ t('Not an amount.', 'No es un importe.') }}</span>
+                <span v-else :class="hint">{{ t('What is charged when the appointment is closed. 0 if it is not charged.', 'Lo que se cobra al cerrar la cita. 0 si no se cobra.') }}</span>
+              </span>
+              <span class="flex items-center gap-2">
+                <input v-model="form.price" data-cy="type-price" type="text" inputmode="decimal" :class="[inputClass, 'w-[100px] text-right', problems.price ? 'border-danger-text' : 'border-line-control']" />
+                <span class="w-6 text-[14px] text-ink-500">€</span>
+              </span>
+            </label>
+            <div :class="[row, '!items-start']">
+              <span :class="labelCol">
+                {{ t('Colour in the calendar', 'Color en el calendario') }}
+              </span>
+              <CalendarColorPicker
+                v-model="form.color"
+                :label="t('Colour in the calendar', 'Color en el calendario')"
+                swatch-cy="type-color"
+                :preview="{ title: t('Patient name', 'Nombre del paciente'), meta: `10:00 · ${form.name || t('Appointment type', 'Tipo de cita')}` }"
               />
-              <SettingsSwitchRow
-                v-model="form.forReferrals"
-                data-cy="type-for-referrals"
-                :title="t('Only for patients referred by a patient', 'Solo para referidos de un paciente')"
-                :description="t('The AI receptionist offers it only when someone says which patient referred them, or books for someone new they bring, and records the referral on their record. The booking page does not ask, so leave online booking off for it.', 'La recepcionista IA la ofrece solo cuando alguien dice qué paciente le ha referido, o pide cita para alguien nuevo que trae, y anota el referido en su ficha. La página de reservas no lo pregunta, así que no la actives para reserva online.')"
-              />
-              <label v-if="String(form.places).trim() === ''" class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
+            </div>
+            <label :class="row">
+              <span :class="labelCol">
+                {{ t('Which visit it is', 'Qué visita es') }}
+                <span :class="hint">{{ t('How Statistics, the AI receptionist and automations know which is the first visit, the report or an adjustment.', 'Así saben Estadísticas, la recepcionista IA y las automatizaciones cuál es la primera visita, el informe o un ajuste.') }}</span>
+              </span>
+              <select v-model="form.stage" data-cy="type-stage" :class="[inputClass, 'w-[220px] border-line-control']">
+                <option v-for="s in STAGES" :key="s.value" :value="s.value">{{ s.label }}</option>
+              </select>
+            </label>
+            <label v-if="String(form.places).trim() === ''" :class="row">
+              <span :class="labelCol">
                 {{ t('Patients at a time', 'Pacientes a la vez') }}
-                <span class="flex items-center gap-2">
-                  <input v-model="form.perSlot" data-cy="type-per-slot" type="number" min="1" max="50" inputmode="numeric" placeholder="1" :class="[inputClass, 'w-[120px]', perSlotProblem ? 'border-danger-text' : 'border-line-control']" />
-                  <span class="text-[13px] font-normal text-ink-muted">{{ t('with the same practitioner', 'con el mismo profesional') }}</span>
-                </span>
                 <span v-if="perSlotProblem" :class="errorText" data-cy="type-error-per-slot">{{ t('Between 1 and 50.', 'Entre 1 y 50.') }}</span>
-                <span v-else :class="hint">{{ t('How many patients of this type can be booked at the same time. With 8, online booking, the app and the AI receptionist keep offering that time until 8 have booked it. Anything else at that time still needs the practitioner free.', 'Cuántos pacientes de este tipo se pueden reservar a la misma hora. Con 8, la reserva online, la app y la recepcionista IA siguen ofreciendo esa hora hasta que la reserven 8. Otra cita a esa hora sigue necesitando al profesional libre.') }}</span>
-              </label>
-              <label v-if="Number(form.perSlot || 1) <= 1" class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
-                {{ t('Group class', 'Clase en grupo') }}
-                <span class="flex items-center gap-2">
-                  <input v-model="form.places" data-cy="type-places" type="number" min="2" max="200" inputmode="numeric" :placeholder="t('Individual', 'Individual')" :class="[inputClass, 'w-[120px]', placesProblem ? 'border-danger-text' : 'border-line-control']" />
-                  <span class="text-[13px] font-normal text-ink-muted">{{ t('places', 'plazas') }}</span>
-                </span>
+                <span v-else :class="hint">{{ t('With the same practitioner and at the same time. Empty: one.', 'Con el mismo profesional y a la misma hora. Vacío: uno.') }}</span>
+              </span>
+              <input v-model="form.perSlot" data-cy="type-per-slot" type="number" min="1" max="50" inputmode="numeric" placeholder="1" :class="[inputClass, 'w-[100px] text-right', perSlotProblem ? 'border-danger-text' : 'border-line-control']" />
+            </label>
+            <label v-if="Number(form.perSlot || 1) <= 1" :class="row">
+              <span :class="labelCol">
+                {{ t('Group session', 'Sesión en grupo') }}
                 <span v-if="placesProblem" :class="errorText" data-cy="type-error-places">{{ t('Between 2 and 200 places, or empty for an individual visit.', 'Entre 2 y 200 plazas, o vacío para una visita individual.') }}</span>
-                <span v-else :class="hint">{{ t('With places, this type is a class: you put sessions on the calendar ("New class") and each patient takes a place, booked, reminded and billed like a visit. Online booking offers the sessions with the places left.', 'Con plazas, este tipo es una clase: pones sesiones en la agenda («Nueva clase») y cada paciente ocupa una plaza, que se reserva, recuerda y cobra como una visita. La reserva online ofrece las sesiones con las plazas que quedan.') }}</span>
-              </label>
-              <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
-                {{ t('Note for the team', 'Nota para el equipo') }}
-                <textarea v-model="form.staffNote" data-cy="type-staff-note" rows="2" maxlength="500" :placeholder="t('E.g. check finances, hand over the VIP vouchers', 'P. ej. revisar pagos, entregar los vales VIP')" class="min-h-[64px] resize-y rounded-ctl border border-line-control bg-surface px-3 py-2 text-[15px] font-normal text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand" />
-                <span :class="hint">{{ t('Shown to the team when this type is booked and on every visit of it. Patients never see it, unlike the name.', 'Se muestra al equipo al reservar este tipo y en cada visita. Los pacientes no la ven nunca, al contrario que el nombre.') }}</span>
-              </label>
-            </section>
+                <span v-else :class="hint">{{ t('With places, like an information talk: several patients in the same appointment. Empty: individual.', 'Con plazas, como una charla informativa: varios pacientes en la misma cita. Vacío: individual.') }}</span>
+              </span>
+              <span class="flex items-center gap-2">
+                <input v-model="form.places" data-cy="type-places" type="number" min="2" max="200" inputmode="numeric" :placeholder="t('Individual', 'Individual')" :class="[inputClass, 'w-[100px] text-right', placesProblem ? 'border-danger-text' : 'border-line-control']" />
+                <span class="text-[14px] text-ink-500">{{ t('places', 'plazas') }}</span>
+              </span>
+            </label>
+            <SettingsSwitchRow
+              v-model="form.forMinors"
+              tone="ink"
+              data-cy="type-for-minors"
+              :title="t('Only for patients under 18', 'Solo para menores de 18')"
+              :description="t('The AI receptionist offers it only to someone booking for their child. Leave online booking off for it.', 'La recepcionista IA solo la ofrece a quien pide cita para su hijo o hija. No la actives para reserva online.')"
+            />
+            <SettingsSwitchRow
+              v-model="form.forReferrals"
+              tone="ink"
+              class="border-b border-line-row"
+              data-cy="type-for-referrals"
+              :title="t('Only for patients referred by a patient', 'Solo para referidos de un paciente')"
+              :description="t('The AI receptionist offers it only when someone says who referred them, and records it. Leave online booking off for it.', 'La recepcionista IA solo la ofrece cuando alguien dice quién le ha referido, y lo anota. No la actives para reserva online.')"
+            />
+          </section>
 
-            <!-- Reserva online -->
-            <section id="online" aria-labelledby="h-online" class="flex scroll-mt-4 flex-col gap-1 rounded-card border border-line bg-surface p-6">
-              <div class="flex flex-col gap-1 pb-3">
-                <h2 id="h-online" class="text-[16px] font-semibold text-ink-900">{{ t('Online booking', 'Reserva online') }}</h2>
-                <p class="text-[13px] text-ink-muted">{{ t('How this type is booked from the booking page and the app.', 'Cómo se reserva este tipo desde la página de reservas y la app.') }}</p>
-              </div>
-              <SettingsSwitchRow
-                v-model="form.online"
-                data-cy="type-online"
-                :title="t('Can be booked online', 'Se puede reservar online')"
-                :description="t('It appears on the booking page and in the patient app.', 'Aparece en la página de reservas y en la app de pacientes.')"
-              />
-              <template v-if="form.online">
-                <div v-if="typeLink" class="flex flex-col gap-1.5 border-t border-line-row pb-3 pt-3" data-cy="type-booking-link">
-                  <strong class="text-[13px] font-semibold text-ink-700">{{ t('Booking link for this service', 'Enlace de reserva de este servicio') }}</strong>
-                  <div class="flex flex-wrap items-center gap-2">
-                    <code class="min-w-0 flex-1 truncate rounded-ctlSm bg-surface-page px-2.5 py-2 font-mono text-[12.5px] text-ink-500" :title="typeLink" data-cy="type-booking-link-url">{{ typeLink }}</code>
-                    <UiBtn class="w-24" data-cy="type-booking-link-copy" @click="copyTypeLink">{{ typeLinkCopied ? t('Copied', 'Copiado') : t('Copy', 'Copiar') }}</UiBtn>
-                  </div>
+          <!-- Reserva online -->
+          <section v-show="tab === 'online'" aria-labelledby="h-online" class="flex flex-col">
+            <h2 id="h-online" class="sr-only">{{ t('Online booking', 'Reserva online') }}</h2>
+            <SettingsSwitchRow
+              v-model="form.online"
+              tone="ink"
+              data-cy="type-online"
+              :title="t('Can be booked online', 'Se puede reservar online')"
+              :description="t('On the booking page and in the patient app.', 'En la página de reservas y en la app de pacientes.')"
+            />
+            <template v-if="form.online">
+              <div v-if="typeLink" :class="row" data-cy="type-booking-link">
+                <span :class="labelCol">
+                  {{ t('Booking link', 'Enlace de reserva') }}
+                  <code class="truncate font-mono text-[12.5px] text-ink-500" :title="typeLink" data-cy="type-booking-link-url">{{ typeLink }}</code>
                   <span v-if="!saved?.online" :class="hint" data-cy="type-booking-link-unsaved">{{ t('It works once you save this type as bookable online.', 'Funciona cuando guardes este tipo como reservable online.') }}</span>
-                  <span :class="hint">
-                    {{ t('Opens the booking page on this service. For Google Maps, a button on your website or an ad.', 'Abre la página de reservas en este servicio. Para Google Maps, un botón de tu web o un anuncio.') }}
-                    <NuxtLink :to="`/settings/online-booking?type=${typeId}#booking-link-builder`" class="font-normal text-brand-text hover:underline" data-cy="type-booking-link-builder">{{ t('More options (where it goes, practitioner, language) →', 'Más opciones (dónde va, profesional, idioma) →') }}</NuxtLink>
-                  </span>
-                </div>
-                <label class="flex flex-col gap-1.5 border-t border-line-row pb-3 pt-3 text-[13px] font-normal text-ink-700">
+                  <NuxtLink :to="`/settings/online-booking?type=${typeId}#booking-link-builder`" :class="hint" class="self-start underline underline-offset-[3px] hover:text-ink-900" data-cy="type-booking-link-builder">{{ t('More options: where it goes, practitioner, language', 'Más opciones: dónde va, profesional, idioma') }}</NuxtLink>
+                </span>
+                <button
+                  type="button"
+                  data-cy="type-booking-link-copy"
+                  :aria-label="typeLinkCopied ? t('Copied', 'Copiado') : t('Copy link', 'Copiar enlace')"
+                  :title="typeLinkCopied ? t('Copied', 'Copiado') : t('Copy link', 'Copiar enlace')"
+                  class="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-ctl text-ink-500 hover:bg-surface-subtle hover:text-ink-900 touch:h-11 touch:w-11"
+                  @click="copyTypeLink"
+                >
+                  <svg v-if="typeLinkCopied" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5" /></svg>
+                  <svg v-else width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" /><path d="M10.5 3.5v-.5a1 1 0 00-1-1h-6a1 1 0 00-1 1v6a1 1 0 001 1h.5" /></svg>
+                </button>
+              </div>
+              <label :class="[row, '!items-start']">
+                <span :class="labelCol">
                   {{ t('Description for patients', 'Descripción para pacientes') }}
-                  <textarea
-                    v-model="form.description"
-                    data-cy="type-online-description"
-                    rows="3"
-                    maxlength="1000"
-                    :placeholder="t('E.g. First assessment: history, examination and X-ray review. Bring any reports you have.', 'P. ej. Primera valoración: historia, exploración y revisión de radiografías. Trae los informes que tengas.')"
-                    class="min-h-[80px] resize-y rounded-ctl border border-line-control bg-surface px-3 py-2 text-[15px] font-normal text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
-                  />
-                  <span :class="hint">{{ t('Shown under the name on the booking page and in the patient app, to help them choose. Optional.', 'Se muestra bajo el nombre en la página de reservas y en la app de pacientes, para ayudarles a elegir. Opcional.') }}</span>
-                </label>
-                <!-- The name and description for the booking page in English
-                     and French (translationsForm / fillTranslations). -->
-                <div class="flex flex-col gap-2 border-t border-line-row pb-3 pt-3" data-cy="type-translations">
-                  <div class="flex flex-wrap items-center gap-2">
-                    <strong class="flex-1 text-[13px] font-semibold text-ink-700">{{ t('In other languages', 'En otros idiomas') }}</strong>
+                  <span :class="hint">{{ t('Under the name, to help them choose. Optional.', 'Bajo el nombre, para ayudarles a elegir. Opcional.') }}</span>
+                </span>
+                <textarea
+                  v-model="form.description"
+                  data-cy="type-online-description"
+                  rows="3"
+                  maxlength="1000"
+                  :placeholder="t('E.g. First assessment: history, examination and X-ray review.', 'P. ej. Primera valoración: historia, exploración y revisión de radiografías.')"
+                  class="min-h-[80px] w-[320px] resize-y rounded-ctl border border-line-control bg-surface px-3 py-2 text-[15px] font-normal text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+                />
+              </label>
+              <!-- The name and description for the booking page in English
+                   and French (translationsForm / fillTranslations). -->
+              <div class="flex flex-col gap-3 border-t border-line-row py-3.5" data-cy="type-translations">
+                <span :class="labelCol">
+                  {{ t('In English and French', 'En inglés y francés') }}
+                  <span :class="hint">
+                    {{ t('Whoever books in English or French sees it translated, like the name.', 'Quien reserva en inglés o francés la ve traducida, igual que el nombre.') }}
+                    <button type="button" class="underline underline-offset-[3px] hover:text-ink-900" data-cy="type-translations-toggle" :aria-expanded="translationsOpen" @click="translationsOpen = !translationsOpen">{{ translationsOpen ? t('Hide translations', 'Ocultar traducciones') : t('See translations', 'Ver traducciones') }}</button>
+                  </span>
+                  <span v-if="translationsOutdated" class="text-[13px] leading-snug text-ink-700" data-cy="type-translations-outdated">{{ t('You changed the name or description: saving translates it again.', 'Has cambiado el nombre o la descripción: al guardar se vuelve a traducir.') }}</span>
+                </span>
+                <template v-if="translationsOpen">
+                  <div class="flex justify-end">
                     <UiBtn size="sm" :disabled="translating || !form.name.trim()" data-cy="type-translate" @click="translateNow">
                       {{ translating ? t('Translating…', 'Traduciendo…') : t('Translate with AI', 'Traducir con IA') }}
                     </UiBtn>
                   </div>
-                  <span :class="hint">{{ t('For patients who see the booking page in English or French. Translated with AI when you save; if one does not sound right, correct it here.', 'Para pacientes que ven la página de reservas en inglés o francés. Se traduce con IA al guardar; si algo no te convence, corrígelo aquí.') }}</span>
-                  <span v-if="translationsOutdated" class="text-[12.5px] font-normal leading-snug text-ink-700" data-cy="type-translations-outdated">{{ t('You changed the name or description: saving translates it again.', 'Has cambiado el nombre o la descripción: al guardar se vuelve a traducir.') }}</span>
                   <div v-for="lang in TRANSLATED_LANGUAGES" :key="lang" class="flex flex-col gap-1.5" :lang="lang" :data-cy="`type-translation-${lang}`">
-                    <span class="text-[12.5px] font-normal text-ink-500">{{ LANGUAGE_LABELS[lang] }}</span>
+                    <span class="text-[13px] text-ink-500">{{ LANGUAGE_LABELS[lang] }}</span>
                     <input
                       v-model="form.translations[lang].name"
                       type="text"
@@ -835,161 +950,152 @@ const errorText = 'text-[12.5px] font-normal text-danger-text'
                       class="min-h-[60px] resize-y rounded-ctl border border-line-control bg-surface px-3 py-2 text-[15px] font-normal text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
                     />
                   </div>
+                </template>
+              </div>
+              <div :class="row">
+                <span id="who-label" :class="labelCol">
+                  {{ t('Who can book it', 'Quién puede reservarlo') }}
+                  <span :class="hint">{{ t('New: never had an appointment, checked by email and phone.', 'Nuevos: nunca han tenido cita; se comprueba por email y teléfono.') }}</span>
+                </span>
+                <div role="radiogroup" aria-labelledby="who-label" class="inline-flex shrink-0 gap-0.5 rounded-ctl bg-surface-subtle p-0.5">
+                  <button
+                    v-for="w in WHO"
+                    :key="w.value"
+                    type="button"
+                    role="radio"
+                    data-cy="type-bookable-by"
+                    :data-value="w.value"
+                    :aria-checked="form.bookableBy === w.value"
+                    class="h-[30px] rounded-ctlSm px-3 text-[13.5px] touch:h-11"
+                    :class="form.bookableBy === w.value ? 'bg-ink-900 text-surface' : 'text-ink-500 hover:text-ink-900'"
+                    @click="form.bookableBy = w.value"
+                  >
+                    {{ w.label }}
+                  </button>
                 </div>
-                <div class="flex flex-col gap-2 border-t border-line-row py-3">
-                  <strong id="who-label" class="text-[14.5px] text-ink-900">{{ t('Who can book it', 'Quién puede reservarlo') }}</strong>
-                  <div role="radiogroup" aria-labelledby="who-label" class="flex flex-col gap-1 rounded-ctl bg-chip-bg p-[3px] sm:flex-row">
-                    <button
-                      v-for="w in WHO"
-                      :key="w.value"
-                      type="button"
-                      role="radio"
-                      data-cy="type-bookable-by"
-                      :data-value="w.value"
-                      :aria-checked="form.bookableBy === w.value"
-                      class="h-9 touch:h-11 flex-1 rounded-ctl px-2 text-[13.5px] font-normal"
-                      :class="form.bookableBy === w.value ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-500'"
-                      @click="form.bookableBy = w.value"
-                    >
-                      {{ w.label }}
-                    </button>
-                  </div>
-                  <span class="text-[13px] text-ink-500">{{ t('"New" means someone who has never had an appointment; it is checked by email and phone when booking.', '«Nuevos» son quienes nunca han tenido una cita; se comprueba por email y teléfono al reservar.') }}</span>
-                </div>
-                <SettingsSwitchRow
-                  v-model="form.bypass"
-                  data-cy="type-bypass"
-                  :title="t('The patient does not choose a practitioner', 'El paciente no elige profesional')"
-                  :description="t('The first one free is assigned. Useful for first visits.', 'Se le asigna el primero libre. Útil para primeras visitas.')"
-                />
-                <label class="flex flex-col gap-1.5 border-t border-line-row pb-1 pt-3 text-[13px] font-normal text-ink-700">
-                  {{ t('How far ahead it can be booked', 'Con cuánta antelación se puede reservar') }}
-                  <span class="flex items-center gap-2">
-                    <input v-model="form.maxDays" data-cy="type-max-days" type="number" min="1" inputmode="numeric" :placeholder="String(accountMaxDays)" :class="[inputClass, 'w-[120px]', problems.maxDays ? 'border-danger-text' : 'border-line-control']" />
-                    <span class="text-[14px] font-normal text-ink-500">{{ t('days at most', 'días como máximo') }}</span>
-                  </span>
+              </div>
+              <SettingsSwitchRow
+                v-model="form.bypass"
+                tone="ink"
+                data-cy="type-bypass"
+                :title="t('The patient does not choose a practitioner', 'El paciente no elige profesional')"
+                :description="t('The first one free is assigned. Useful for first visits.', 'Se le asigna el primero libre. Útil para primeras visitas.')"
+              />
+              <label :class="row">
+                <span :class="labelCol">
+                  {{ t('How far ahead', 'Con cuánta antelación') }}
                   <span v-if="problems.maxDays" :class="errorText">{{ t('A whole number of days, at least 1.', 'Un número entero de días, al menos 1.') }}</span>
                   <span v-else :class="hint" data-cy="type-max-days-hint">
                     {{ t(`Empty: the clinic's ${accountMaxDays} days`, `Vacío: los ${accountMaxDays} días de la clínica`) }}
-                    (<NuxtLink to="/settings/online-booking" class="text-brand-text hover:underline">{{ t('Settings › Online booking', 'Ajustes › Reserva online') }}</NuxtLink>).
+                    (<NuxtLink to="/settings/online-booking" class="underline underline-offset-[3px] hover:text-ink-900">{{ t('Online booking', 'Reserva online') }}</NuxtLink>).
                   </span>
-                </label>
-                <div v-if="String(form.places).trim() === ''" class="flex flex-col gap-3 border-t border-line-row py-3" data-cy="type-windows">
-                  <div class="flex items-center gap-3">
-                    <strong class="flex-1 text-[14.5px] text-ink-900">{{ t('When it is offered', 'Cuándo se ofrece') }}</strong>
-                    <button v-if="form.windowsOn" type="button" data-cy="type-windows-clear" class="h-9 touch:h-11 rounded-ctl px-3 text-[13.5px] font-normal text-brand-text hover:bg-surface-subtle" @click="form.windowsOn = false">{{ t('At any free time', 'En cualquier hueco') }}</button>
-                  </div>
-                  <template v-if="form.windowsOn">
-                    <span :class="hint">{{ t('Online it is only offered inside these times, and only when the practitioner is also working. The team can still book it at any time from the calendar.', 'Online solo se ofrece dentro de estas horas, y solo cuando el profesional también trabaja. El equipo puede seguir dándola a cualquier hora desde la agenda.') }}</span>
-                    <SettingsClinicHoursEditor
-                      :model-value="form.windowsAll"
-                      :problems="windowProblems.all"
-                      :empty-note="t('No times yet: until you add one it is not offered online, except with a practitioner who has times of their own.', 'Aún sin horas: hasta que añadas alguna no se ofrece online, salvo con un profesional que tenga las suyas.')"
-                      @update:model-value="form.windowsAll = $event"
-                    />
-                    <div v-if="windowPractitioners.length > 1" class="flex flex-col gap-3 pt-1" data-cy="type-windows-practitioners">
-                      <span class="text-[13px] font-normal text-ink-700">{{ t('Other times for one practitioner', 'Otras horas para un profesional') }}</span>
-                      <div v-for="p in windowPractitioners" :key="p.id" class="flex flex-col gap-3 rounded-ctl border border-line px-3.5 py-3" data-cy="type-windows-practitioner">
-                        <div class="flex flex-wrap items-center gap-3">
-                          <span class="min-w-0 flex-1 text-[14px] font-normal text-ink-900">{{ p.full_name }}</span>
-                          <button v-if="form.windowsOwn[p.id]" type="button" data-cy="type-windows-own-clear" class="h-9 touch:h-11 rounded-ctl px-3 text-[13.5px] font-normal text-brand-text hover:bg-surface-subtle" @click="clearOwnWindows(p.id)">{{ t('Same as everyone', 'Las mismas que el resto') }}</button>
-                          <template v-else>
-                            <span class="text-[13.5px] text-ink-700">{{ t('Same as everyone', 'Las mismas que el resto') }}</span>
-                            <UiBtn data-cy="type-windows-own-set" @click="setOwnWindows(p.id)">{{ t('Set their own', 'Poner las suyas') }}</UiBtn>
-                          </template>
-                        </div>
-                        <SettingsClinicHoursEditor
-                          v-if="form.windowsOwn[p.id]"
-                          :model-value="form.windowsOwn[p.id]"
-                          :problems="windowProblems.own[p.id] ?? {}"
-                          :empty-note="t('No times yet: it is not offered online with them.', 'Aún sin horas: con este profesional no se ofrece online.')"
-                          @update:model-value="form.windowsOwn = { ...form.windowsOwn, [p.id]: $event }"
-                        />
-                      </div>
-                    </div>
-                  </template>
-                  <div v-else class="flex flex-wrap items-center gap-3 rounded-ctl border border-line bg-surface-subtle px-3.5 py-3" data-cy="type-windows-none">
-                    <span class="min-w-[220px] flex-1 text-[13.5px] leading-snug text-ink-700">{{ t("At any free time in the practitioner's hours. Set times if it is only booked online in certain slots, like first visits.", 'En cualquier hueco del horario del profesional. Pon unas horas si online solo se reserva en huecos concretos, como las primeras visitas.') }}</span>
-                    <UiBtn data-cy="type-windows-set" @click="form.windowsOn = true">{{ t('Only at set times', 'Solo a unas horas') }}</UiBtn>
-                  </div>
+                </span>
+                <span class="flex items-center gap-2">
+                  <input v-model="form.maxDays" data-cy="type-max-days" type="number" min="1" inputmode="numeric" :placeholder="String(accountMaxDays)" :class="[inputClass, 'w-[100px] text-right', problems.maxDays ? 'border-danger-text' : 'border-line-control']" />
+                  <span class="text-[14px] text-ink-500">{{ t('days', 'días') }}</span>
+                </span>
+              </label>
+              <div v-if="String(form.places).trim() === ''" class="flex flex-col gap-3 border-t border-line-row py-3.5" data-cy="type-windows">
+                <div class="flex items-center gap-6">
+                  <span :class="labelCol">
+                    {{ t('When it is offered', 'Cuándo se ofrece') }}
+                    <span v-if="form.windowsOn" :class="hint">{{ t('Online only inside these times, when the practitioner also works. The team can still book it at any time.', 'Online solo dentro de estas horas, si el profesional también trabaja. El equipo puede darla a cualquier hora.') }}</span>
+                  </span>
+                  <button v-if="form.windowsOn" type="button" data-cy="type-windows-clear" class="h-9 rounded-ctl px-3 text-[13.5px] text-ink-700 underline underline-offset-[3px] hover:bg-surface-subtle touch:h-11" @click="form.windowsOn = false">{{ t('At any free time', 'En cualquier hueco') }}</button>
                 </div>
-                <label v-if="String(form.places).trim() === ''" class="flex flex-col gap-1.5 border-t border-line-row pb-1 pt-3 text-[13px] font-normal text-ink-700">
+                <template v-if="form.windowsOn">
+                  <SettingsClinicHoursEditor
+                    :model-value="form.windowsAll"
+                    :problems="windowProblems.all"
+                    :empty-note="t('No times yet: until you add one it is not offered online, except with a practitioner who has times of their own.', 'Aún sin horas: hasta que añadas alguna no se ofrece online, salvo con un profesional que tenga las suyas.')"
+                    @update:model-value="form.windowsAll = $event"
+                  />
+                  <div v-if="windowPractitioners.length > 1" class="flex flex-col gap-3 pt-1" data-cy="type-windows-practitioners">
+                    <span class="text-[13px] text-ink-700">{{ t('Other times for one practitioner', 'Otras horas para un profesional') }}</span>
+                    <div v-for="p in windowPractitioners" :key="p.id" class="flex flex-col gap-3 border-t border-line-row pt-3" data-cy="type-windows-practitioner">
+                      <div class="flex flex-wrap items-center gap-3">
+                        <span class="min-w-0 flex-1 text-[14px] text-ink-900">{{ p.full_name }}</span>
+                        <button v-if="form.windowsOwn[p.id]" type="button" data-cy="type-windows-own-clear" class="h-9 rounded-ctl px-3 text-[13.5px] text-ink-700 underline underline-offset-[3px] hover:bg-surface-subtle touch:h-11" @click="clearOwnWindows(p.id)">{{ t('Same as everyone', 'Las mismas que el resto') }}</button>
+                        <template v-else>
+                          <span class="text-[13.5px] text-ink-500">{{ t('Same as everyone', 'Las mismas que el resto') }}</span>
+                          <UiBtn data-cy="type-windows-own-set" @click="setOwnWindows(p.id)">{{ t('Set their own', 'Poner las suyas') }}</UiBtn>
+                        </template>
+                      </div>
+                      <SettingsClinicHoursEditor
+                        v-if="form.windowsOwn[p.id]"
+                        :model-value="form.windowsOwn[p.id]"
+                        :problems="windowProblems.own[p.id] ?? {}"
+                        :empty-note="t('No times yet: it is not offered online with them.', 'Aún sin horas: con este profesional no se ofrece online.')"
+                        @update:model-value="form.windowsOwn = { ...form.windowsOwn, [p.id]: $event }"
+                      />
+                    </div>
+                  </div>
+                </template>
+                <div v-else class="flex items-center gap-6" data-cy="type-windows-none">
+                  <span class="flex-1 text-[13px] leading-snug text-ink-500">{{ t("At any free time in the practitioner's hours. Set times if it is only booked online in certain slots, like first visits.", 'En cualquier hueco del horario del profesional. Pon unas horas si online solo se reserva en huecos concretos, como las primeras visitas.') }}</span>
+                  <UiBtn data-cy="type-windows-set" @click="form.windowsOn = true">{{ t('Only at set times', 'Solo a unas horas') }}</UiBtn>
+                </div>
+              </div>
+              <label v-if="String(form.places).trim() === ''" :class="row">
+                <span :class="labelCol">
                   {{ t('Times shown per day', 'Huecos que se muestran por día') }}
-                  <span class="flex items-center gap-2">
-                    <input v-model="form.slotsPerDay" data-cy="type-slots-per-day" type="number" min="1" max="24" inputmode="numeric" :placeholder="t('All', 'Todos')" :class="[inputClass, 'w-[120px]', slotsPerDayProblem ? 'border-danger-text' : 'border-line-control']" />
-                    <span class="text-[14px] font-normal text-ink-500">{{ t('at most', 'como máximo') }}</span>
-                  </span>
                   <span v-if="slotsPerDayProblem" :class="errorText" data-cy="type-error-slots-per-day">{{ t('Between 1 and 24, or empty to show them all.', 'Entre 1 y 24, o vacío para mostrarlos todos.') }}</span>
-                  <span v-else :class="hint">{{ t('On the booking page, of the free times each day only this many are shown, spread across the day, so the diary looks in demand. When one is booked, another free time takes its place. Empty: every free time. The team can still book any time from the calendar.', 'En la página de reservas, de los huecos libres de cada día solo se muestran estos, repartidos a lo largo del día, para que la agenda se vea con demanda. Cuando se reserva uno, otro hueco libre ocupa su lugar. Vacío: todos los huecos libres. Desde la agenda podéis seguir dando cualquier hora.') }}</span>
-                </label>
-                <SettingsSwitchRow
-                  v-model="form.payment"
-                  data-cy="type-payment"
-                  :disabled="!stripeConfigured && !form.payment"
-                  :title="t('Payment when booking', 'Pago al reservar')"
-                >
-                  <template v-if="stripeConfigured">{{ t('By card, through Stripe (connected). If the price is 0, nothing is charged.', 'Con tarjeta, por Stripe (conectado). Si el precio es 0, no se cobra nada.') }}</template>
-                  <template v-else>
-                    <span data-cy="type-payment-needs-stripe">{{ t('Needs Stripe, which is not set up yet:', 'Necesita Stripe, que aún no está configurado:') }}</span>
-                    <NuxtLink to="/settings/payments" class="font-normal text-brand-text hover:underline">{{ t('Settings › Payments', 'Ajustes › Pagos') }}</NuxtLink>.
-                  </template>
-                </SettingsSwitchRow>
-                <label v-if="form.payment" class="flex flex-col gap-1.5 pb-1 text-[13px] font-normal text-ink-700">
+                  <span v-else :class="hint">{{ t('Only this many free times a day, spread out, so the diary looks in demand. Empty: all.', 'Solo estos huecos al día, repartidos, para que la agenda se vea con demanda. Vacío: todos.') }}</span>
+                </span>
+                <input v-model="form.slotsPerDay" data-cy="type-slots-per-day" type="number" min="1" max="24" inputmode="numeric" :placeholder="t('All', 'Todos')" :class="[inputClass, 'w-[100px] text-right', slotsPerDayProblem ? 'border-danger-text' : 'border-line-control']" />
+              </label>
+              <SettingsSwitchRow
+                v-model="form.payment"
+                tone="ink"
+                data-cy="type-payment"
+                :disabled="!stripeConfigured && !form.payment"
+                :title="t('Payment when booking', 'Pago al reservar')"
+              >
+                <template v-if="stripeConfigured">{{ t('By card, through Stripe. If the price is 0, nothing is charged.', 'Con tarjeta, por Stripe. Si el precio es 0, no se cobra nada.') }}</template>
+                <template v-else>
+                  <span data-cy="type-payment-needs-stripe">{{ t('Needs Stripe, which is not set up yet:', 'Necesita Stripe, que aún no está configurado:') }}</span>
+                  <NuxtLink to="/settings/payments" class="underline underline-offset-[3px] hover:text-ink-900">{{ t('Settings › Payments', 'Ajustes › Pagos') }}</NuxtLink>.
+                </template>
+              </SettingsSwitchRow>
+              <label v-if="form.payment" :class="row">
+                <span :class="labelCol">
                   {{ t('Deposit', 'Señal') }}
-                  <span class="flex items-center gap-2">
-                    <input v-model="form.deposit" data-cy="type-deposit" type="text" inputmode="decimal" :class="[inputClass, 'w-[140px]', problems.deposit ? 'border-danger-text' : 'border-line-control']" />
-                    <span class="text-[14px] font-normal text-ink-500">{{ t('€ when booking', '€ al reservar') }}</span>
-                  </span>
                   <span v-if="problems.deposit === 'deposit_over_price'" :class="errorText" data-cy="type-error-deposit">{{ t(`It cannot be more than the price (${formatEur(priceCents)}).`, `No puede ser mayor que el precio (${formatEur(priceCents)}).`) }}</span>
                   <span v-else-if="problems.deposit" :class="errorText" data-cy="type-error-deposit">{{ t('Not an amount.', 'No es un importe.') }}</span>
-                  <span v-else :class="hint">{{ t(`Empty: the full price is charged (${formatEur(priceCents)}). It cannot be more than the price. The rest is charged at the clinic.`, `Vacío: se cobra el precio completo (${formatEur(priceCents)}). No puede ser mayor que el precio. El resto se cobra en la clínica.`) }}</span>
-                </label>
-              </template>
-            </section>
+                  <span v-else :class="hint">{{ t(`Empty: the full price (${formatEur(priceCents)}). The rest is charged at the clinic.`, `Vacío: el precio completo (${formatEur(priceCents)}). El resto se cobra en la clínica.`) }}</span>
+                </span>
+                <span class="flex items-center gap-2">
+                  <input v-model="form.deposit" data-cy="type-deposit" type="text" inputmode="decimal" :class="[inputClass, 'w-[100px] text-right', problems.deposit ? 'border-danger-text' : 'border-line-control']" />
+                  <span class="w-6 text-[14px] text-ink-500">€</span>
+                </span>
+              </label>
+            </template>
+            <div class="border-t border-line-row" />
+          </section>
 
-            <!-- Por profesional -->
-            <section id="profesionales" aria-labelledby="h-profesionales" class="flex scroll-mt-4 flex-col gap-4 rounded-card border border-line bg-surface p-6">
-              <div class="flex flex-col gap-1">
-                <h2 id="h-profesionales" class="text-[16px] font-semibold text-ink-900">{{ t('Per practitioner', 'Por profesional') }}</h2>
-                <p class="text-[13px] text-ink-muted">{{ t('If someone takes longer or charges differently. Empty: the duration and price above are used.', 'Si alguien tarda o cobra distinto. Vacío: usa la duración y el precio de arriba.') }}</p>
+          <!-- Por profesional -->
+          <section v-show="tab === 'profesionales'" aria-labelledby="h-profesionales" class="flex flex-col gap-2.5">
+            <h2 id="h-profesionales" class="sr-only">{{ t('Per practitioner', 'Por profesional') }}</h2>
+            <p class="text-[13px] leading-snug text-ink-500">{{ t(`Who does this type. If someone takes longer or charges differently, enter theirs; left empty, the type's own is used: ${form.duration} min and ${formatEur(priceCents)}.`, `Quién hace este tipo de cita. Si alguien tarda o cobra distinto, pon aquí lo suyo; si lo dejas vacío, usa lo del tipo: ${form.duration} min y ${formatEur(priceCents)}.`) }}</p>
+            <p v-if="practitioners.length === 0" class="text-[14px] text-ink-500">{{ t('There are no active practitioners yet.', 'Todavía no hay profesionales activos.') }}</p>
+            <div v-else role="table" :aria-label="t('Per practitioner', 'Por profesional')" data-cy="type-practitioners">
+              <div role="row" class="grid grid-cols-[minmax(0,1fr)_100px_110px_64px] items-center gap-3 pb-2 text-[12.5px] text-ink-500">
+                <span role="columnheader">{{ t('Practitioner', 'Profesional') }}</span>
+                <span role="columnheader">{{ t('Duration', 'Duración') }}</span>
+                <span role="columnheader">{{ t('Price', 'Precio') }}</span>
+                <span role="columnheader" class="text-right">{{ t('Does it', 'Lo hace') }}</span>
               </div>
-              <p v-if="practitioners.length === 0" class="text-[14px] text-ink-muted">{{ t('There are no active practitioners yet.', 'Todavía no hay profesionales activos.') }}</p>
-              <fieldset v-else class="flex flex-col gap-2" data-cy="type-practitioners">
-                <legend class="text-[14.5px] font-semibold text-ink-900">{{ t('Who does it', 'Quién lo hace') }}</legend>
-                <div class="flex flex-wrap gap-2">
-                  <label
-                    v-for="p in practitioners"
-                    :key="p.id"
-                    class="flex h-9 touch:h-11 cursor-pointer items-center gap-2 rounded-ctl border px-3 text-[13.5px] font-normal"
-                    :class="form.practitionerIds.includes(p.id) ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control text-ink-700'"
-                  >
-                    <input v-model="form.practitionerIds" type="checkbox" :value="p.id" data-cy="type-practitioner" :data-member-id="p.id" class="h-4 w-4 accent-brand" />
-                    {{ p.full_name }}
-                  </label>
-                </div>
-                <span :class="hint">{{ form.practitionerIds.length
-                  ? t('Patients are only offered times with these people: on the booking page, through the API and by the AI receptionist. You can still book anyone from the calendar.', 'A los pacientes solo se les ofrecen horas con estas personas: en la página de reservas, por la API y con la recepcionista IA. Desde la agenda puedes seguir reservando con cualquiera.')
-                  : t('Nobody ticked: everyone does it.', 'Nadie marcado: lo hacen todos.') }}</span>
-              </fieldset>
-              <div v-if="practitioners.length > 0" class="overflow-hidden rounded-ctl border border-line">
-                <div class="hidden grid-cols-[1.6fr_1fr_1fr_60px] items-center bg-surface-subtle text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted sm:grid">
-                  <span class="px-3.5 py-2.5">{{ t('Practitioner', 'Profesional') }}</span>
-                  <span class="px-3.5 py-2.5">{{ t('Duration (min)', 'Duración (min)') }}</span>
-                  <span class="px-3.5 py-2.5">{{ t('Price (€)', 'Precio (€)') }}</span>
-                  <span />
-                </div>
-                <div
-                  v-for="p in practitioners"
-                  :key="p.id"
-                  data-cy="type-override-row"
-                  :data-member-id="p.id"
-                  class="grid grid-cols-[1fr_1fr_52px] items-center gap-x-2 border-t border-line-row px-2 py-2 first:border-t-0 sm:grid-cols-[1.6fr_1fr_1fr_60px] sm:gap-x-0 sm:px-0 sm:first:border-t"
-                >
-                  <span class="col-span-3 flex items-center gap-2.5 px-1.5 pb-1.5 text-[14px] font-normal text-ink-900 sm:col-span-1 sm:px-3.5 sm:pb-0">
-                    <span class="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-brand-tint text-[12px] font-semibold text-brand-text" aria-hidden="true">{{ initials(p.full_name) }}</span>
-                    {{ p.full_name }}
-                  </span>
-                  <span class="sm:px-3.5">
+              <div
+                v-for="p in practitioners"
+                :key="p.id"
+                role="row"
+                data-cy="type-override-row"
+                :data-member-id="p.id"
+                class="grid min-h-[52px] grid-cols-[minmax(0,1fr)_100px_110px_64px] items-center gap-3 border-t border-line-row last:border-b"
+              >
+                <span role="cell" class="truncate text-[14.5px]" :class="doesIt(p.id) ? 'text-ink-900' : 'text-ink-500'">{{ p.full_name }}</span>
+                <template v-if="doesIt(p.id)">
+                  <span role="cell">
                     <input
                       v-model="form.overrides[p.id]!.duration"
                       data-cy="type-override-duration"
@@ -999,10 +1105,10 @@ const errorText = 'text-[12.5px] font-normal text-danger-text'
                       :max="DURATION_MAX"
                       :placeholder="String(form.duration)"
                       :aria-label="t(`Duration for ${p.full_name}`, `Duración de ${p.full_name}`)"
-                      :class="[inputClass, 'w-full', overrideProblems[p.id]?.duration ? 'border-danger-text' : 'border-line-control']"
+                      :class="[inputClass, 'w-full text-right', overrideProblems[p.id]?.duration ? 'border-danger-text' : 'border-line-control']"
                     />
                   </span>
-                  <span class="sm:px-3.5">
+                  <span role="cell" class="relative">
                     <input
                       v-model="form.overrides[p.id]!.price"
                       data-cy="type-override-price"
@@ -1010,111 +1116,40 @@ const errorText = 'text-[12.5px] font-normal text-danger-text'
                       inputmode="decimal"
                       :placeholder="form.price"
                       :aria-label="t(`Price for ${p.full_name}`, `Precio de ${p.full_name}`)"
-                      :class="[inputClass, 'w-full', overrideProblems[p.id]?.price ? 'border-danger-text' : 'border-line-control']"
+                      :class="[inputClass, 'w-full text-right', overrideProblems[p.id]?.price ? 'border-danger-text' : 'border-line-control']"
                     />
-                  </span>
-                  <span class="flex justify-center">
                     <button
                       v-if="form.overrides[p.id]!.duration || form.overrides[p.id]!.price"
                       type="button"
                       data-cy="type-override-clear"
                       :aria-label="t(`Remove ${p.full_name}'s own price`, `Quitar el precio propio de ${p.full_name}`)"
-                      class="flex h-9 touch:h-11 w-9 touch:w-11 items-center justify-center rounded-ctl text-ink-muted hover:bg-surface-subtle hover:text-ink-700"
+                      :title="t('Use the type\'s own', 'Usar lo del tipo')"
+                      class="absolute -right-8 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-ctlSm text-ink-500 hover:bg-surface-subtle hover:text-ink-900"
                       @click="form.overrides[p.id] = { duration: '', price: '' }"
                     >
                       <UiCloseIcon />
                     </button>
                   </span>
-                </div>
+                </template>
+                <span v-else role="cell" class="col-span-2 text-[13px] text-ink-500">{{ t('Does not do it', 'No lo hace') }}</span>
+                <span role="cell" class="flex justify-end">
+                  <SettingsToggle
+                    tone="ink"
+                    data-cy="type-practitioner"
+                    :data-member-id="p.id"
+                    :aria-label="t(`${p.full_name} does it`, `${p.full_name} lo hace`)"
+                    :title="doesIt(p.id) && onlyOneDoesIt ? t('Someone has to do it', 'Alguien tiene que hacerlo') : undefined"
+                    :model-value="doesIt(p.id)"
+                    :disabled="doesIt(p.id) && onlyOneDoesIt"
+                    @update:model-value="setDoesIt(p.id, $event)"
+                  />
+                </span>
               </div>
-              <p v-if="Object.keys(overrideProblems).length > 0" :class="errorText" data-cy="type-error-overrides">{{ t(`Durations between ${DURATION_MIN} and ${DURATION_MAX} minutes, prices of 0 or more.`, `Duraciones entre ${DURATION_MIN} y ${DURATION_MAX} minutos, precios de 0 o más.`) }}</p>
-              <p :class="hint">{{ t('Only active practitioners appear. Used by the calendar, online booking, the patient app and the API.', 'Solo aparecen profesionales activos. Lo usan el calendario, la reserva online, la app de pacientes y la API.') }}</p>
-            </section>
-
-            <!-- Dónde se usa -->
-            <section id="uso" aria-labelledby="h-uso" class="flex scroll-mt-4 flex-col gap-4 rounded-card border border-line bg-surface p-6">
-              <div class="flex flex-col gap-1">
-                <h2 id="h-uso" class="text-[16px] font-semibold text-ink-900">{{ t('Where it is used', 'Dónde se usa') }}</h2>
-                <p class="text-[13px] text-ink-muted">{{ t('Before changing or archiving it.', 'Antes de cambiarlo o archivarlo.') }}</p>
-              </div>
-              <div v-if="!usage" class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                <UiSkeleton v-for="i in 4" :key="i" class="h-16 rounded-ctl" />
-              </div>
-              <div v-else class="grid grid-cols-1 gap-2.5 sm:grid-cols-2" data-cy="type-usage">
-                <div class="flex flex-col gap-0.5 rounded-ctl border border-line bg-surface-subtle px-3.5 py-3 text-[13.5px] text-ink-700" data-cy="type-usage-appointments">
-                  <strong>{{ appointmentsText(usage.appointments) }}</strong>
-                  <span class="text-ink-500">{{ t(`${usage.upcoming} of them from today on`, `${usage.upcoming} de ellas a partir de hoy`) }}</span>
-                </div>
-                <div class="flex flex-col gap-0.5 rounded-ctl border border-line bg-surface-subtle px-3.5 py-3 text-[13.5px] text-ink-700" data-cy="type-usage-waitlist">
-                  <strong>{{ t(`${usage.waitlist} on the waitlist`, `${usage.waitlist} en la lista de espera`) }}</strong>
-                  <span class="text-ink-500">{{ t('waiting for a slot of this type', 'esperan un hueco de este tipo') }}</span>
-                </div>
-                <div class="flex flex-col gap-0.5 rounded-ctl border border-line bg-surface-subtle px-3.5 py-3 text-[13.5px] text-ink-700" data-cy="type-usage-automations">
-                  <strong>{{ usage.automations.length === 1 ? t('1 automation', '1 automatización') : t(`${usage.automations.length} automations`, `${usage.automations.length} automatizaciones`) }}</strong>
-                  <span class="text-ink-500">
-                    <template v-if="usage.automations.length > 0">{{ usage.automations.map((n) => `«${n}»`).join(', ') }} {{ usage.automations.length === 1 ? t('filters by this type', 'filtra por este tipo') : t('filter by this type', 'filtran por este tipo') }}</template>
-                    <template v-else>{{ t('none filters by this type', 'ninguna filtra por este tipo') }}</template>
-                  </span>
-                </div>
-                <!-- Not shown for an archived type: the receptionist never
-                offers one, whatever its list says, and the line would only
-                invite changing a list that has no effect on it. -->
-                <NuxtLink
-                  v-if="!archivedAt"
-                  to="/growth/receptionist#bookable-types"
-                  class="flex min-h-9 touch:min-h-11 flex-col gap-0.5 rounded-ctl border border-line bg-surface-subtle px-3.5 py-3 text-[13.5px] text-ink-700 hover:border-line-controlHover"
-                  data-cy="type-usage-receptionist"
-                >
-                  <strong>{{ t('AI receptionist', 'Recepcionista IA') }}</strong>
-                  <span class="text-ink-500">
-                    {{ !receptionistOffers
-                      ? t('does not offer it', 'no lo ofrece')
-                      : receptionistIds.length
-                        ? t('may offer it when booking', 'puede ofrecerlo al reservar')
-                        : t('may offer it when booking, like every active type', 'puede ofrecerlo al reservar, como todos los tipos activos') }}
-                  </span>
-                  <span class="text-[12.5px] font-normal text-brand-text">{{ t('Choose which types it offers', 'Elegir qué tipos ofrece') }} →</span>
-                </NuxtLink>
-              </div>
-            </section>
-
-            <!-- Archivar o eliminar -->
-            <section v-if="!archivedAt" id="cerrar" aria-labelledby="h-cerrar" class="flex scroll-mt-4 flex-col gap-3 rounded-card border border-line bg-surface p-6">
-              <div class="flex flex-col gap-1">
-                <h2 id="h-cerrar" class="text-[16px] font-semibold text-ink-900">{{ t('Archive or delete', 'Archivar o eliminar') }}</h2>
-                <p class="text-[13px] text-ink-muted">{{ t('Archiving loses none of its history.', 'Nada de su historial se pierde al archivar.') }}</p>
-              </div>
-              <p v-if="dirty" class="text-[13px] text-ink-500">{{ t('Save or discard your changes first.', 'Guarda o descarta los cambios antes.') }}</p>
-              <div class="flex flex-wrap items-center gap-4 rounded-ctl border border-line px-4 py-3.5">
-                <div class="flex min-w-[240px] flex-1 flex-col gap-0.5">
-                  <strong class="text-[14px] text-ink-900">{{ t('Archive', 'Archivar') }}</strong>
-                  <span class="text-[13px] leading-snug text-ink-500">{{ t(`No longer offered in the calendar, online booking or the pickers. It stays on its ${usage?.appointments ?? 0} appointments, in reports and in billing, and can be reactivated.`, `Deja de ofrecerse en el calendario, la reserva online y los selectores. Sigue en sus ${usage?.appointments ?? 0} citas, en los informes y en los cobros, y se puede reactivar.`) }}</span>
-                </div>
-                <button type="button" data-cy="type-archive" :disabled="dirty || !usage" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-4 text-[14px] font-normal text-ink-700 hover:bg-surface-subtle disabled:cursor-not-allowed disabled:text-ink-faint" @click="archiveOpen = true">
-                  {{ t('Archive…', 'Archivar…') }}
-                </button>
-              </div>
-              <div class="flex flex-wrap items-center gap-4 rounded-ctl border border-line px-4 py-3.5">
-                <div class="flex min-w-[240px] flex-1 flex-col gap-0.5">
-                  <strong class="text-[14px] text-ink-900">{{ t('Delete', 'Eliminar') }}</strong>
-                  <span v-if="(usage?.appointments ?? 0) > 0" class="text-[13px] leading-snug text-ink-500" data-cy="type-delete-unavailable">
-                    {{ t(`Not available: ${appointmentsText(usage!.appointments)} use it. Only a type no appointment has ever used can be deleted.`, `No disponible: ${appointmentsText(usage!.appointments)} lo usan. Solo se puede eliminar un tipo que ninguna cita haya usado.`) }}
-                  </span>
-                  <span v-else class="text-[13px] leading-snug text-ink-500">{{ t('No appointment has used it, so it can be removed entirely.', 'Ninguna cita lo ha usado, así que se puede eliminar del todo.') }}</span>
-                </div>
-                <button
-                  type="button"
-                  data-cy="type-delete"
-                  :disabled="dirty || !usage || usage.appointments > 0"
-                  class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-4 text-[14px] font-normal text-danger-text hover:bg-surface-subtle disabled:cursor-not-allowed disabled:border-line disabled:text-ink-faint"
-                  @click="deleteOpen = true"
-                >
-                  {{ t('Delete…', 'Eliminar…') }}
-                </button>
-              </div>
-            </section>
-          </main>
-        </template>
+            </div>
+            <p v-if="Object.keys(overrideProblems).length > 0" :class="errorText" data-cy="type-error-overrides">{{ t(`Durations between ${DURATION_MIN} and ${DURATION_MAX} minutes, prices of 0 or more.`, `Duraciones entre ${DURATION_MIN} y ${DURATION_MAX} minutos, precios de 0 o más.`) }}</p>
+            <p :class="hint">{{ t('Patients are only offered times with whoever does it: on the booking page, in the app, through the API and by the AI receptionist. The team can still book anyone from the calendar.', 'A los pacientes solo se les ofrecen horas con quien lo hace: en la página de reservas, en la app, por la API y con la recepcionista IA. Desde la agenda el equipo puede reservar con cualquiera.') }}</p>
+          </section>
+        </main>
       </div>
     </div>
 
@@ -1153,7 +1188,7 @@ const errorText = 'text-[12.5px] font-normal text-danger-text'
           [
             usage.upcoming > 0 ? t(`${usage.upcoming} appointments from today on (they are kept)`, `${usage.upcoming} citas a partir de hoy (se mantienen)`) : null,
             usage.waitlist > 0 ? t(`${usage.waitlist} on the waitlist`, `${usage.waitlist} en lista de espera`) : null,
-            usage.automations.length > 0 ? t(`${usage.automations.length} automations that filter by this type and will stop firing for new appointments`, `${usage.automations.length} automatizaciones que filtran por este tipo y dejarán de dispararse para citas nuevas`) : null,
+            usage.automations.length > 0 ? t(`${automationNames}, which only sends for this type and will stop for new appointments`, `${automationNames}, que solo se envía para este tipo y dejará de enviarse en citas nuevas`) : null,
             archiveStopsReceptionist ? t('the AI receptionist will stop offering it', 'la recepcionista IA dejará de ofrecerlo') : null,
           ]
             .filter(Boolean)

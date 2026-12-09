@@ -406,11 +406,11 @@ const BOOKING_REFUSALS: Record<string, Record<BookingLanguage, string>> = {
   'That time is too soon to book online': { es: 'Esa hora es demasiado pronto para reservar online. Elija una más adelante, por favor.', en: 'That time is too soon to book online. Please choose a later one.', fr: 'Ce créneau est trop proche pour réserver en ligne. Veuillez en choisir un plus tard.' },
   'Cannot book a time in the past': { es: 'Esa hora ya ha pasado. Elija otra, por favor.', en: 'That time has already passed. Please choose another.', fr: 'Ce créneau est déjà passé. Veuillez en choisir un autre.' },
   'That date is too far in advance to book online': { es: 'Esa fecha está demasiado lejos para reservar online. Elija una más cercana, por favor.', en: 'That date is too far ahead to book online. Please choose an earlier one.', fr: 'Cette date est trop éloignée pour réserver en ligne. Veuillez en choisir une plus proche.' },
-  'That class is not on at that time': { es: 'Esa clase no se imparte a esa hora.', en: 'That class is not on at that time.', fr: 'Ce cours n’a pas lieu à cette heure-là.' },
+  'That class is not on at that time': { es: 'Esa sesión no se imparte a esa hora.', en: 'That session is not on at that time.', fr: 'Cette séance n’a pas lieu à cette heure-là.' },
   // Raised by appointments_class_place when the last place went while the
   // patient was filling in the form.
-  'That class is full': { es: 'Esa clase se acaba de completar. Elija otra sesión, por favor.', en: 'That class has just filled up. Please choose another session.', fr: 'Ce cours vient d’être complet. Veuillez choisir une autre séance.' },
-  'That class has been cancelled': { es: 'Esa clase se ha cancelado. Elija otra sesión, por favor.', en: 'That class has been cancelled. Please choose another session.', fr: 'Ce cours a été annulé. Veuillez choisir une autre séance.' },
+  'That class is full': { es: 'Esa sesión se acaba de completar. Elija otra, por favor.', en: 'That session has just filled up. Please choose another one.', fr: 'Cette séance vient d’être complète. Veuillez en choisir une autre.' },
+  'That class has been cancelled': { es: 'Esa sesión se ha cancelado. Elija otra, por favor.', en: 'That session has been cancelled. Please choose another one.', fr: 'Cette séance a été annulée. Veuillez en choisir une autre.' },
   'This appointment type is only available to new patients': { es: 'Este servicio solo pueden reservarlo pacientes nuevos.', en: 'This service can only be booked by new patients.', fr: 'Ce service est réservé aux nouveaux patients.' },
   // Refused when no record has this email, or the record has it but not this
   // mobile number: both have to match what the clinic holds.
@@ -609,7 +609,7 @@ const WAITLIST_REFUSALS: Record<string, Record<BookingLanguage, string>> = {
   'An email address is required': { es: 'Indique su correo electrónico.', en: 'Please enter your email address.', fr: 'Veuillez indiquer votre adresse e-mail.' },
   'A phone number is required': { es: 'Indique su número de móvil.', en: 'Please enter your mobile number.', fr: 'Veuillez indiquer votre numéro de portable.' },
   'First name required': { es: 'Indique su nombre.', en: 'Please enter your first name.', fr: 'Veuillez indiquer votre prénom.' },
-  'You already have a place in this class': { es: 'Ya tiene plaza en esta clase.', en: 'You already have a place in this class.', fr: 'Vous avez déjà une place dans ce cours.' },
+  'You already have a place in this class': { es: 'Ya tiene plaza en esta sesión.', en: 'You already have a place in this session.', fr: 'Vous avez déjà une place dans cette séance.' },
   'That class still has places: book one': { es: 'Se ha liberado una plaza: puede reservarla.', en: 'A place has come free: you can book it.', fr: 'Une place s’est libérée : vous pouvez la réserver.' },
 }
 async function joinWaitlist() {
@@ -1641,7 +1641,7 @@ const LABEL_CLASS = 'block text-sm font-normal text-ink-700'
             <UiEmptyState
               v-if="!classInfo?.sessions.length"
               class="!px-0 !py-0"
-              :title="say({ es: 'No hay clases programadas por ahora.', en: 'No classes are scheduled for now.', fr: 'Aucun cours n’est programmé pour le moment.' })"
+              :title="say({ es: 'No hay sesiones programadas por ahora.', en: 'No sessions are scheduled for now.', fr: 'Aucune séance n’est programmée pour le moment.' })"
               :description="say({ es: 'Llame a la clínica para apuntarse.', en: 'Call the clinic to sign up.', fr: 'Appelez le cabinet pour vous inscrire.' })"
             >
               <template #icon>
@@ -1673,7 +1673,7 @@ const LABEL_CLASS = 'block text-sm font-normal text-ink-700'
             </button>
             <div v-if="waitlistFor" class="rounded-card border border-line bg-surface p-4 shadow-card" data-cy="class-waitlist-join">
               <template v-if="waitlistPosition === null">
-                <p class="text-base font-semibold text-ink-900">{{ say({ es: 'La clase está completa', en: 'The class is full', fr: 'Le cours est complet' }) }}</p>
+                <p class="text-base font-semibold text-ink-900">{{ say({ es: 'La sesión está completa', en: 'The session is full', fr: 'La séance est complète' }) }}</p>
                 <p class="mt-1 text-sm text-ink-muted">{{ say({ es: 'Apúntese a la lista de espera y, si se libera una plaza, la clínica podrá ofrecérsela.', en: 'Join the waitlist and, if a place comes free, the clinic can offer it to you.', fr: 'Inscrivez-vous sur la liste d’attente et, si une place se libère, le cabinet pourra vous la proposer.' }) }}</p>
                 <div class="mt-3 grid gap-3 sm:grid-cols-2">
                   <label :class="LABEL_CLASS">{{ say(FIELD.firstName) }} *<input v-model="firstName" :class="FIELD_CLASS" data-cy="waitlist-first-name" /></label>

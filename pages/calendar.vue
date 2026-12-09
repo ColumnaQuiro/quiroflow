@@ -2784,7 +2784,7 @@ onMounted(() => document.addEventListener('click', closeOverflowList))
 onUnmounted(() => document.removeEventListener('click', closeOverflowList))
 watch([anchorDate, viewMode, stackMode], closeOverflowList)
 function overflowEntryName(a: AppointmentRow): string {
-  if (a._class) return a.appointment_types?.name ?? t('Class', 'Clase')
+  if (a._class) return a.appointment_types?.name ?? t('Group session', 'Sesión en grupo')
   if (a._movedFrom) return `${movedMarkerName(a)} · ${movedMarkerLabel(a)}`
   return `${a.patients?.first_name ?? ''} ${a.patients?.last_name ?? ''}`.trim() || t('No patient', 'Sin paciente')
 }
@@ -4773,7 +4773,7 @@ function showNowLineOn(day: Date) {
             </button>
             <button type="button" role="menuitem" data-cy="new-class-open" class="flex h-9 w-full items-center gap-2.5 px-3.5 text-left text-[13px] text-ink-900 hover:bg-surface-subtle touch:h-11" @click="fromToolbarMenu(() => (newClassOpen = true))">
               <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" class="text-ink-faint" aria-hidden="true"><circle cx="5.6" cy="6" r="2.2" /><circle cx="11.2" cy="6.6" r="1.7" /><path d="M1.8 13c.4-2 1.8-3.2 3.8-3.2S9 11 9.4 13M10.6 10.2c1.8 0 3 .9 3.5 2.6" /></svg>
-              {{ t('New class', 'Nueva clase') }}
+              {{ t('New group session', 'Nueva sesión en grupo') }}
             </button>
           </template>
           <div v-if="!readOnly && can('payments_allocate')" class="my-1 h-px bg-line-divider" />

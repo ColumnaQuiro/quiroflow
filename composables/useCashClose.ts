@@ -1,7 +1,7 @@
 import type { Ref } from 'vue'
 import type { Tables } from '~/types/database.types'
 import { isReceipt } from '~/utils/paymentReceipts'
-import { cashDifferenceCents, expectedCashCents, parseCountedCents, unpaidForClose, unprocessedForClose } from '~/utils/cashClose'
+import { cashDifferenceCents, expectedCashCents, freeForClose, parseCountedCents, unpaidForClose, unprocessedForClose } from '~/utils/cashClose'
 
 // Today's cash shift: the open shift, what came in during it, which of its
 // visits are still to process, and closing it. Shared by the cash-shift
@@ -188,7 +188,7 @@ export function useCashClose(day?: Ref<Date | null>) {
       // touched is the likeliest to be forgotten (utils/cashClose).
       supabase
         .from('appointments')
-        .select('id, starts_at, ends_at, status, class_session_id, deleted_at, patient_id, patients(first_name, last_name)')
+        .select('id, starts_at, ends_at, status, class_session_id, deleted_at, patient_id, appointment_type_id, appointment_types(default_price_cents), patients(first_name, last_name)')
         .eq('account_id', store.accountId!)
         .in('status', ['booked', 'completed'])
         .is('deleted_at', null)
@@ -223,7 +223,7 @@ export function useCashClose(day?: Ref<Date | null>) {
       // Read failed: every ended visit shows as still to process, which errs
       // on the side of looking again rather than closing over a forgotten one.
     }
-    const pending = new Set(unprocessedForClose(rows, visitPayments))
+    const pending = new Set(unprocessedForClose(rows.map((a) => ({ ...a, free: freeForClose(a) })), visitPayments))
     const owed = new Set(unpaidForClose(rows, visitPayments))
     const byTime = (a: CashCloseVisit, b: CashCloseVisit) => a.startsAt.localeCompare(b.startsAt)
     unpaid.value = rows.filter((a) => owed.has(a.id)).map(toVisit).sort(byTime)

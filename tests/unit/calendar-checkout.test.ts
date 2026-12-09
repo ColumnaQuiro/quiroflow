@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { applyCalendarAvisos, CALENDAR_AVISOS, defaultCalendarView, parseCalendarView } from '../../utils/calendarView'
 import { blockLadder } from '../../utils/appointmentBlock'
-import { cashDifferenceCents, expectedCashCents, parseCountedCents, unpaidForClose, unprocessedForClose } from '../../utils/cashClose'
+import { cashDifferenceCents, expectedCashCents, freeForClose, parseCountedCents, unpaidForClose, unprocessedForClose } from '../../utils/cashClose'
 import { nextStepWithin, salidaLeadsWith } from '../../utils/appointmentStage'
 import type { BlockView } from '../../components/calendar/AppointmentBlock.vue'
 
@@ -136,6 +136,23 @@ describe('closing the cash (utils/cashClose)', () => {
     // Charged and still owed: not in the way, but listed apart.
     const owed = { ...payments, 'done-no-charge': { kind: 'unpaid', invoiceNumber: 'R-3', totalCents: 4500 } }
     expect(unpaidForClose(rows, owed as never)).toEqual(['done-no-charge'])
+  })
+
+  it('does not wait on a free visit once it is closed', () => {
+    // A 0 € report: no receipt, no bono session, and nothing left to do once closed.
+    const rows = [
+      { id: 'free-done', status: 'completed', ends_at: ended, free: true },
+      { id: 'free-open', status: 'booked', ends_at: ended, free: true },
+      { id: 'priced-done', status: 'completed', ends_at: ended, free: false },
+    ]
+    expect(unprocessedForClose(rows, {}, now)).toEqual(['free-open', 'priced-done'])
+  })
+
+  it('reads a visit as free from its type’s price, never from a missing type', () => {
+    expect(freeForClose({ appointment_type_id: 't', appointment_types: { default_price_cents: 0 } })).toBe(true)
+    expect(freeForClose({ appointment_type_id: 't', appointment_types: [{ default_price_cents: 0 }] })).toBe(true)
+    expect(freeForClose({ appointment_type_id: 't', appointment_types: { default_price_cents: 4500 } })).toBe(false)
+    expect(freeForClose({ appointment_type_id: null, appointment_types: null })).toBe(false)
   })
 
   it("counts only today's cash, never the change already in the drawer", () => {

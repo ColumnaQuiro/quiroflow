@@ -186,6 +186,14 @@ describe('Processed visits', () => {
     expect(isUnprocessedVisit('completed', over, false, now), 'closed with no charge').to.equal(true)
     expect(isUnprocessedVisit('completed', over, true, now)).to.equal(false)
   })
+  it('counts a free visit as processed once closed, with nothing to charge', () => {
+    // A report or a talk at 0 € has no receipt and no bono session: closed is done.
+    expect(isProcessedVisit('completed', false, true)).to.equal(true)
+    expect(isUnprocessedVisit('completed', over, false, now, true)).to.equal(false)
+    // Still to close is still to process, free or not.
+    expect(isProcessedVisit('confirmed', false, true)).to.equal(false)
+    expect(isUnprocessedVisit('confirmed', over, false, now, true)).to.equal(true)
+  })
   it('leaves alone what needs no processing or is not over yet', () => {
     expect(isUnprocessedVisit('noshow', over, false, now)).to.equal(false)
     expect(isUnprocessedVisit('cancelled', over, false, now)).to.equal(false)

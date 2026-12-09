@@ -20,6 +20,15 @@ export interface CloseVisitRow {
   ends_at: string
   class_session_id?: string | null
   deleted_at?: string | null
+  /** Its type costs 0 €: closed is processed (isProcessedVisit). */
+  free?: boolean
+}
+
+/** Whether a visit's type costs nothing, from the close's own read of it. */
+export function freeForClose(row: { appointment_type_id?: string | null; appointment_types?: unknown }): boolean {
+  // PostgREST hands a to-one embed back as an object; typed loosely, an array.
+  const type = (Array.isArray(row.appointment_types) ? row.appointment_types[0] : row.appointment_types) as { default_price_cents?: number | null } | null | undefined
+  return !!row.appointment_type_id && !!type && (type.default_price_cents ?? 0) === 0
 }
 
 /** The stage that matters for processing, from the status alone. */
@@ -38,7 +47,7 @@ export function unprocessedForClose(rows: CloseVisitRow[], payments: Record<stri
     .filter((r) => {
       const kind = payments[r.id]?.kind ?? 'none'
       const charged = kind !== 'none' && kind !== 'void'
-      return isUnprocessedVisit(closeStage(r.status), r.ends_at, charged, now)
+      return isUnprocessedVisit(closeStage(r.status), r.ends_at, charged, now, !!r.free)
     })
     .map((r) => r.id)
 }

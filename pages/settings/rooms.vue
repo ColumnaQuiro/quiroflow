@@ -3,6 +3,11 @@
 // Clinic column -- a room only ever exists inside one clinic, and a clinic
 // with none is worth saying out loud (its appointments are booked without a
 // room), which a flat table cannot show.
+//
+// «Lujo y simplicidad» (9 Dec 2026): a hairline row per room with its
+// pencil and bin as plain icons; renaming and adding happen in the row, with
+// ✓ and ✕ (Enter and Esc). The "appointments this week" count is gone -- it
+// cost a query per room to say something the calendar already shows.
 
 interface RoomRow {
   id: string
@@ -16,50 +21,18 @@ const t = useT()
 const { showToast } = useToast()
 
 const rooms = ref<RoomRow[]>([])
-const weekCounts = ref<Record<string, number>>({})
 const loading = ref(true)
-
-// Monday 00:00 to the next Monday, local time: "this week" as the calendar shows it.
-function weekBounds() {
-  const start = new Date()
-  start.setHours(0, 0, 0, 0)
-  start.setDate(start.getDate() - ((start.getDay() + 6) % 7))
-  const end = new Date(start)
-  end.setDate(end.getDate() + 7)
-  return { start: start.toISOString(), end: end.toISOString() }
-}
 
 async function load() {
   const { data } = await supabase.from('calendar_resources').select('id, name, clinic_id').order('name')
   rooms.value = data ?? []
   loading.value = false
-  // A head count per room rather than one select of the week's appointments,
-  // which a busy week could push past PostgREST's row cap.
-  const { start, end } = weekBounds()
-  const counts = await Promise.all(
-    rooms.value.map((r) =>
-      supabase
-        .from('appointments')
-        .select('id', { count: 'exact', head: true })
-        .eq('room_id', r.id)
-        .is('deleted_at', null)
-        .neq('status', 'cancelled')
-        .gte('starts_at', start)
-        .lt('starts_at', end),
-    ),
-  )
-  weekCounts.value = Object.fromEntries(rooms.value.map((r, i) => [r.id, counts[i].count ?? 0]))
 }
 onMounted(load)
 
 const groups = computed(() => store.clinics.map((c) => ({ clinic: c, rooms: rooms.value.filter((r) => r.clinic_id === c.id) })))
-
-function weekLabel(id: string) {
-  const n = weekCounts.value[id]
-  if (n === undefined) return ''
-  if (n === 0) return t('Nothing booked this week', 'Nada reservado esta semana')
-  return n === 1 ? t('1 appointment this week', '1 cita esta semana') : t(`${n} appointments this week`, `${n} citas esta semana`)
-}
+// One clinic needs no heading of its own: the page is already its rooms.
+const multiClinic = computed(() => store.clinics.length > 1)
 
 function roomsHeading(name: string, n: number) {
   if (n === 0) return t(`${name} · no rooms`, `${name} · sin salas`)
@@ -145,32 +118,30 @@ async function confirmDelete() {
   await load()
 }
 
-const inputClass = 'h-9 touch:h-11 min-w-0 flex-1 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand'
-const iconBtn = 'flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justify-center rounded-ctl text-ink-muted hover:bg-surface-subtle hover:text-ink-700'
+const inputClass = 'h-9 touch:h-11 min-w-0 flex-1 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none'
+const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-center justify-center rounded-ctl bg-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-40'
 </script>
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Rooms', 'Salas')">
-      <UiBtn variant="primary" data-cy="room-add" @click="startAddCurrent">{{ t('New room', 'Nueva sala') }}</UiBtn>
-    </PageHeader>
-    <div class="flex-1 overflow-y-auto">
-      <div class="flex gap-8 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
+    <PageHeader :title="t('Rooms', 'Salas')" />
+    <div class="flex-1 overflow-y-auto bg-surface">
+      <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />
-        <div class="flex min-w-0 max-w-[820px] flex-1 flex-col gap-4" data-cy="settings-list" :data-ready="loading ? undefined : 'true'">
-          <p class="text-[13.5px] text-ink-muted">
+        <div class="flex min-w-0 max-w-[820px] flex-1 flex-col" data-cy="settings-list" :data-ready="loading ? undefined : 'true'">
+          <div class="flex items-center gap-3">
+            <h2 class="hidden flex-1 text-[18px] font-semibold tracking-tightTitle text-ink-900 lg:block">{{ t('Rooms', 'Salas') }}</h2>
+            <UiBtn variant="primary" class="ml-auto" data-cy="room-add" @click="startAddCurrent">{{ t('New room', 'Nueva sala') }}</UiBtn>
+          </div>
+          <p class="mt-1.5 text-[13.5px] text-ink-muted">
             {{ t('The rooms appointments are booked into, grouped by clinic. A clinic with no rooms books without one.', 'Las salas en las que se reservan las citas, agrupadas por clínica. Una clínica sin salas reserva sin sala.') }}
           </p>
 
-          <template v-if="loading">
-            <section v-for="i in 2" :key="i" class="overflow-hidden rounded-card border border-line bg-surface">
-              <div class="px-[18px] pb-3 pt-4"><UiSkeleton class="h-4 w-48 rounded-ctlSm" /></div>
-              <div v-for="j in 2" :key="j" class="flex items-center gap-3.5 border-t border-line-row px-[18px] py-4">
-                <UiSkeleton class="h-9 w-9 rounded-ctl" />
-                <UiSkeleton class="h-4 w-32 rounded-ctlSm" />
-              </div>
-            </section>
-          </template>
+          <div v-if="loading" class="mt-5" aria-hidden="true">
+            <div v-for="i in 3" :key="i" class="flex h-[46px] items-center border-b border-line-row">
+              <UiSkeleton class="h-3.5 w-40 rounded-ctlSm" />
+            </div>
+          </div>
 
           <section
             v-for="g in groups"
@@ -178,50 +149,63 @@ const iconBtn = 'flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justif
             :key="g.clinic.id"
             :aria-labelledby="`h-clinic-${g.clinic.id}`"
             data-cy="room-clinic"
-            class="overflow-hidden rounded-card border border-line bg-surface"
+            :data-clinic-id="g.clinic.id"
+            class="mt-5"
+            :class="multiClinic ? '' : 'border-t border-line-row'"
           >
-            <div class="flex items-center gap-3 px-[18px] pb-3 pt-4">
-              <h2 :id="`h-clinic-${g.clinic.id}`" class="flex-1 text-[16px] font-semibold text-ink-900">{{ roomsHeading(g.clinic.name, g.rooms.length) }}</h2>
-              <UiBtn @click="startAdd(g.clinic.id)">{{ t('Add room', 'Añadir sala') }}</UiBtn>
+            <div class="flex min-h-[34px] items-center gap-2 border-b border-line pb-1.5" :class="multiClinic ? '' : 'sr-only'">
+              <h3 :id="`h-clinic-${g.clinic.id}`" class="flex-1 text-[13.5px] font-medium text-ink-900">{{ roomsHeading(g.clinic.name, g.rooms.length) }}</h3>
+              <button
+                v-if="multiClinic"
+                type="button"
+                data-cy="room-clinic-add"
+                :class="iconBtn"
+                :aria-label="t(`Add room to ${g.clinic.name}`, `Añadir sala a ${g.clinic.name}`)"
+                :title="t(`Add room to ${g.clinic.name}`, `Añadir sala a ${g.clinic.name}`)"
+                @click="startAdd(g.clinic.id)"
+              >
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
+              </button>
             </div>
 
-            <div v-for="r in g.rooms" :key="r.id" data-cy="room-row" class="flex min-h-[64px] items-center gap-3.5 border-t border-line-row py-2.5 pl-[18px] pr-3">
-              <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctl bg-brand-tint text-brand-text" aria-hidden="true">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 21V4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21M3 21h18M14.5 12.5h.01" /></svg>
-              </span>
-              <form v-if="renamingId === r.id" class="flex min-w-0 flex-1 items-center gap-2" @submit.prevent="saveRename(r)">
-                <input v-model="renameValue" data-cy="room-rename" type="text" :aria-label="t('Room name', 'Nombre de la sala')" :class="inputClass" @keydown.esc="renamingId = null" />
-                <UiBtn variant="ghost" @click="renamingId = null">{{ t('Cancel', 'Cancelar') }}</UiBtn>
-                <UiBtn variant="primary" type="submit">{{ t('Save', 'Guardar') }}</UiBtn>
+            <div v-for="r in g.rooms" :key="r.id" data-cy="room-row" class="flex min-h-[46px] items-center gap-2 border-b border-line-row py-1.5">
+              <form v-if="renamingId === r.id" class="flex min-w-0 flex-1 items-center gap-1" @submit.prevent="saveRename(r)">
+                <input v-model="renameValue" data-cy="room-rename" type="text" :aria-label="t('Room name', 'Nombre de la sala')" :class="[inputClass, 'mr-1']" @keydown.esc="renamingId = null" />
+                <button type="submit" data-cy="room-rename-save" :class="iconBtn" :aria-label="t('Save', 'Guardar')" :title="t('Save', 'Guardar')">
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5" /></svg>
+                </button>
+                <button type="button" data-cy="room-rename-cancel" :class="iconBtn" :aria-label="t('Cancel', 'Cancelar')" :title="t('Cancel', 'Cancelar')" @click="renamingId = null">
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+                </button>
               </form>
               <template v-else>
-                <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <strong class="text-[15px] text-ink-900" data-cy="room-name">{{ r.name }}</strong>
-                  <span class="text-[13px] text-ink-muted">{{ weekLabel(r.id) }}</span>
-                </div>
-                <button type="button" :class="iconBtn" :aria-label="t(`Rename ${r.name}`, `Renombrar ${r.name}`)" @click="startRename(r)">
-                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" /></svg>
+                <span class="min-w-0 flex-1 truncate text-[13.5px] text-ink-900" data-cy="room-name">{{ r.name }}</span>
+                <button type="button" data-cy="room-rename-start" :class="iconBtn" :aria-label="t(`Rename ${r.name}`, `Renombrar ${r.name}`)" :title="t(`Rename ${r.name}`, `Renombrar ${r.name}`)" @click="startRename(r)">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" /></svg>
                 </button>
-                <button type="button" data-cy="room-delete" :class="iconBtn" :aria-label="t(`Delete ${r.name}`, `Eliminar ${r.name}`)" @click="deleting = r">
-                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
+                <button type="button" data-cy="room-delete" :class="iconBtn" :aria-label="t(`Delete ${r.name}`, `Eliminar ${r.name}`)" :title="t(`Delete ${r.name}`, `Eliminar ${r.name}`)" @click="deleting = r">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
                 </button>
               </template>
             </div>
 
-            <p v-if="g.rooms.length === 0 && addingFor !== g.clinic.id" class="border-t border-line-row px-[18px] py-4 text-[14px] text-ink-muted">
+            <p v-if="g.rooms.length === 0 && addingFor !== g.clinic.id" class="border-b border-line-row py-3 text-[13.5px] text-ink-muted">
               {{ t('No rooms yet. Appointments at this clinic are booked without a room.', 'Aún no hay salas. Las citas de esta clínica se reservan sin sala.') }}
             </p>
 
-            <form v-if="addingFor === g.clinic.id" class="flex flex-wrap items-center gap-2.5 border-t border-line-row bg-surface-subtle py-3 pl-[18px] pr-3" @submit.prevent="addRoom">
-              <span class="h-9 w-9 shrink-0 rounded-ctl border-[1.5px] border-dashed border-line-controlHover" aria-hidden="true" />
-              <input v-model="newName" data-cy="room-new-name" type="text" required :placeholder="t('E.g. Sala 2', 'Ej. Sala 2')" :aria-label="t('New room name', 'Nombre de la nueva sala')" :class="inputClass" @keydown.esc="addingFor = null" />
-              <UiBtn variant="ghost" @click="addingFor = null">{{ t('Cancel', 'Cancelar') }}</UiBtn>
-              <UiBtn variant="primary" type="submit" data-cy="room-new-save" :disabled="saving || !newName.trim()">{{ saving ? t('Adding…', 'Añadiendo…') : t('Add room', 'Añadir sala') }}</UiBtn>
+            <form v-if="addingFor === g.clinic.id" class="flex flex-wrap items-center gap-1 border-b border-line-row py-1.5" @submit.prevent="addRoom">
+              <input v-model="newName" data-cy="room-new-name" type="text" required :placeholder="t('E.g. Sala 2', 'Ej. Sala 2')" :aria-label="t('New room name', 'Nombre de la nueva sala')" :class="[inputClass, 'mr-1']" @keydown.esc="addingFor = null" />
+              <button type="submit" data-cy="room-new-save" :class="iconBtn" :disabled="saving || !newName.trim()" :aria-label="t('Add room', 'Añadir sala')" :title="t('Add room', 'Añadir sala')">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5" /></svg>
+              </button>
+              <button type="button" data-cy="room-new-cancel" :class="iconBtn" :aria-label="t('Cancel', 'Cancelar')" :title="t('Cancel', 'Cancelar')" @click="addingFor = null">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+              </button>
               <p v-if="addError" class="w-full text-[12.5px] font-normal text-danger-text">{{ addError }}</p>
             </form>
           </section>
 
-          <p class="rounded-ctl border border-line bg-surface-subtle px-3.5 py-3 text-[13.5px] leading-snug text-ink-700">
+          <p class="mt-5 text-[12.5px] leading-snug text-ink-muted">
             {{ t('Deleting a room keeps its past appointments; they simply show no room. Time blocked on that room is removed with it.', 'Al eliminar una sala se conservan sus citas pasadas, que simplemente quedan sin sala. El tiempo bloqueado en esa sala se elimina con ella.') }}
           </p>
         </div>

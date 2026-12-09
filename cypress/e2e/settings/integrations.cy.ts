@@ -32,7 +32,8 @@ describe('Settings › Integrations', () => {
         cy.get('[data-cy="integration-connect-whatsapp"]').should('have.attr', 'href', '/settings/whatsapp')
       })
       cy.get('[data-cy="integrations"]').should('not.contain.text', 'Not connected')
-      cy.get('#settings-sections').contains('a', 'Integrations').should('have.attr', 'href', '/settings/integrations')
+      cy.visit('/settings')
+      cy.get('[data-cy="settings-home-link-integrations"]').should('have.attr', 'href', '/settings/integrations')
     })
   })
 

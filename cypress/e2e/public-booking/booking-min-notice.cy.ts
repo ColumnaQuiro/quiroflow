@@ -58,7 +58,6 @@ describe('Online booking minimum notice', () => {
       cy.visit('/settings/online-booking')
       cy.get('[data-cy="booking-settings"][data-ready="true"]')
       cy.get('[data-cy="booking-min-notice"]').clear().type('24')
-      cy.get('[data-cy="booking-save"]').click()
       cy.wait('@saveAccount').its('request.body.online_booking_min_notice_hours').should('eq', 24)
       cy.task<{ online_booking_min_notice_hours: number }[]>('db:selectRows', { table: 'accounts', columns: 'online_booking_min_notice_hours', match: { id: account.accountId } })
         .its('0.online_booking_min_notice_hours')

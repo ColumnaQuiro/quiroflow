@@ -96,6 +96,7 @@ describe('Appointment types', () => {
         cy.get('[data-cy=color-warning]').should('not.exist')
         cy.get('[data-cy=color-custom]').should('have.attr', 'aria-checked', 'false')
         cy.get('[data-cy=type-stage]').select('first_visit')
+        cy.get('[data-cy=type-tab-online]').click()
         cy.get('[data-cy=type-online]').click().should('have.attr', 'aria-checked', 'true')
         cy.get('[data-cy=type-bookable-by][data-value=new_patients]').click().should('have.attr', 'aria-checked', 'true')
         cy.get('[data-cy=type-bypass]').click()
@@ -125,8 +126,8 @@ describe('Appointment types', () => {
         // Online Booking no longer edits types; it points at their pages.
         cy.visit('/settings/online-booking')
         cy.contains('button', 'Bookable Entities').should('not.exist')
-        cy.get('[data-cy=booking-types-note]').scrollIntoView().should('be.visible')
-        cy.contains('[data-cy=booking-type-link]', 'Primera visita completa').should('have.attr', 'href', `/settings/appointment-types/${id}#online`)
+        cy.get('[data-cy=booking-types-count]').invoke('text').should('match', /[1-9]\d* of \d+ are booked online/)
+        cy.get('[data-cy=booking-types-choose]').should('have.attr', 'href', '/settings/appointment-types')
       })
     })
   })
@@ -163,6 +164,7 @@ describe('Appointment types', () => {
         cy.get('[data-cy=type-duration]').clear().type('480')
         cy.get('[data-cy=type-error-duration]').should('not.exist')
 
+        cy.get('[data-cy=type-tab-online]').click()
         cy.get('[data-cy=type-online]').then(($s) => {
           if ($s.attr('aria-checked') !== 'true') cy.wrap($s).click()
         })
@@ -213,6 +215,7 @@ describe('Appointment types', () => {
         createType(account, 'Primera visita', { durationMinutes: 45, defaultPriceCents: 6000 }).then((type) => {
           cy.login(account.email, account.password)
           openType(type.id)
+          cy.get('[data-cy=type-tab-profesionales]').click()
 
           cy.get('[data-cy=type-override-row]').should('have.length', 2)
           cy.contains('[data-cy=type-override-row]', 'Frank Frontdesk').should('not.exist')
@@ -224,16 +227,13 @@ describe('Appointment types', () => {
           cy.get('[data-cy=type-save-bar]').should('not.exist')
           typeState(type.id).its('overrides').should('deep.equal', [{ team_member_id: paula.teamMemberId, duration_minutes: 60, price_cents: 7000 }])
 
-          // The list says so.
-          openList()
-          cy.contains('[data-cy=type-row]', 'Primera visita').should('contain.text', '1 practitioner with own price')
-
           // And the person's own page shows it, read-only.
           cy.visit(`/settings/team/${paula.teamMemberId}`)
           cy.get('[data-cy=member-page][data-ready=true]')
           cy.get('[data-cy=member-overrides]').should('contain.text', 'Primera visita').and('contain.text', '60 min').and('contain.text', '70,00')
 
           openType(type.id)
+          cy.get('[data-cy=type-tab-profesionales]').click()
           cy.get(`[data-cy=type-override-row][data-member-id="${paula.teamMemberId}"]`).within(() => {
             cy.get('[data-cy=type-override-duration]').should('have.value', '60')
             cy.get('[data-cy=type-override-clear]').click()
@@ -258,9 +258,11 @@ describe('Appointment types', () => {
       cy.get('[data-cy=type-row] [data-cy=type-name]').then(($n) => {
         expect([...$n].map((n) => n.textContent)).to.deep.equal(['Ajuste', 'Revisión', 'Primera visita'])
       })
-      cy.contains('[data-cy=type-row]', 'Primera visita').find('[data-cy=type-move-up]').click()
+      // The arrows only show on a hovered or focused row; they are still
+      // there for the keyboard.
+      cy.contains('[data-cy=type-row]', 'Primera visita').find('[data-cy=type-move-up]').focus().click()
       cy.get('[data-cy=type-row] [data-cy=type-name]').eq(1).should('have.text', 'Primera visita')
-      cy.contains('[data-cy=type-row]', 'Primera visita').find('[data-cy=type-move-up]').should('not.be.disabled').click()
+      cy.contains('[data-cy=type-row]', 'Primera visita').find('[data-cy=type-move-up]').should('not.be.disabled').click({ force: true })
       cy.get('[data-cy=type-row] [data-cy=type-name]').first().should('have.text', 'Primera visita')
 
       // The reorder is saved after the list has already moved on screen, and
@@ -305,14 +307,9 @@ describe('Appointment types', () => {
         cy.task('db:setReceptionistTypes', { accountId: account.accountId, appointmentTypeIds: [type.id] })
 
         cy.login(account.email, account.password)
-        openList()
-        cy.contains('[data-cy=type-row]', 'Ajuste').find('[data-cy=type-uses]').should('have.text', '3 appointments')
-
         openType(type.id)
-        cy.get('[data-cy=type-usage-appointments]').should('contain.text', '3 appointments').and('contain.text', '1 of them from today on')
-        cy.get('[data-cy=type-usage-waitlist]').should('contain.text', '1 on the waitlist')
-        cy.get('[data-cy=type-usage-automations]').should('contain.text', '1 automation').and('contain.text', '«Bienvenida»')
-        cy.get('[data-cy=type-usage-receptionist]').should('contain.text', 'may offer it when booking')
+        // Delete is in the ⋯ menu, and says why it cannot be used.
+        cy.get('[data-cy=type-more]').click()
         cy.get('[data-cy=type-delete]').should('be.disabled')
         cy.get('[data-cy=type-delete-unavailable]').should('contain.text', '3 appointments use it')
 
@@ -321,6 +318,7 @@ describe('Appointment types', () => {
         cy.get('[data-cy=type-archive-in-use]')
           .should('contain.text', '1 appointments from today on')
           .and('contain.text', '1 on the waitlist')
+          .and('contain.text', '«Bienvenida»')
           .and('contain.text', 'AI receptionist')
         cy.get('[data-cy=confirm-dialog-cancel]').click()
 
@@ -347,6 +345,7 @@ describe('Appointment types', () => {
 
         cy.login(account.email, account.password)
         openType(type.id)
+        cy.get('[data-cy=type-more]').click()
         cy.get('[data-cy=type-archive]').click()
         cy.get('[data-cy=confirm-dialog-confirm]').click()
         cy.location('pathname').should('eq', '/settings/appointment-types')
@@ -381,6 +380,7 @@ describe('Appointment types', () => {
 
         // Back again.
         openList()
+        cy.get('[data-cy=types-archived] summary').should('contain.text', 'Archived · 1').click()
         cy.get(`[data-cy=type-archived-row][data-type-id="${type.id}"] [data-cy=type-reactivate]`).click()
         cy.contains('[data-cy=type-row]', 'Ajuste').should('exist')
         cy.get('[data-cy=types-archived]').should('not.exist')
@@ -396,7 +396,7 @@ describe('Appointment types', () => {
       createType(account, 'Ajuste de prueba').then((type) => {
         cy.login(account.email, account.password)
         openType(type.id)
-        cy.get('[data-cy=type-usage-appointments]').should('contain.text', '0 appointments')
+        cy.get('[data-cy=type-more]').click()
         cy.get('[data-cy=type-delete]').should('not.be.disabled').click()
         cy.get('[data-cy=confirm-dialog-confirm]').should('be.disabled')
         cy.get('[data-cy=confirm-dialog-word]').type('Ajuste de prueba')

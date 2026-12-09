@@ -8,10 +8,11 @@ describe('Data and developer settings', () => {
       cy.login(account.email, account.password)
       cy.visit('/settings/files')
       cy.get('[data-cy="files-settings"][data-ready="true"]')
-      cy.get('nav').contains('a', 'Import').should('have.attr', 'href', '/settings/import')
-      cy.get('nav').contains('a', 'Webhooks').should('have.attr', 'href', '/settings/webhooks')
-      cy.get('nav').contains('a', 'Migrate Attachments').should('not.exist')
-      cy.get('nav').contains('a', 'Compress Files').should('not.exist')
+      // Its own group across the top; the rest are on the Settings home.
+      cy.get('[data-cy="settings-tabs"]').contains('a', 'Import').should('have.attr', 'href', '/settings/import')
+      cy.visit('/settings')
+      cy.get('[data-group="data"]').should('contain', 'Import').and('contain', 'Files').and('not.contain', 'Migrate Attachments').and('not.contain', 'Compress Files')
+      cy.get('[data-group="developers"] [data-cy="settings-home-link-webhooks"]').should('have.attr', 'href', '/settings/webhooks')
 
       for (const old of ['/settings/migrate-attachments', '/settings/compress-files']) {
         cy.visit(old)
@@ -145,7 +146,9 @@ describe('Data and developer settings', () => {
         cy.login(email, password)
         cy.visit('/settings/files')
         cy.get('[data-cy="files-settings"][data-ready="true"]')
-        cy.get('nav').contains('a', 'Webhooks').should('not.exist')
+        cy.visit('/settings')
+        cy.get('[data-cy="settings-home-link-files"]')
+        cy.get('[data-cy="settings-home-link-webhooks"]').should('not.exist')
         cy.visit('/settings/webhooks')
         cy.location('pathname', { timeout: 20000 }).should('eq', '/dashboard')
       })

@@ -151,7 +151,7 @@ useFocusTrap(keepPanel, () => (keeping.value = null), () => !!keeping.value)
   <div class="flex h-full flex-col">
     <PageHeader :title="t('Privacy', 'Privacidad')" :meta="t('Owners only', 'Solo propietarios')" />
     <div class="flex-1 overflow-y-auto">
-      <div class="flex gap-8 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
+      <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />
         <div class="flex min-w-0 max-w-[920px] flex-1 flex-col gap-4" data-cy="privacy" :data-ready="loading ? undefined : 'true'">
           <section class="flex flex-col gap-2.5 rounded-card border border-line bg-surface p-[18px]">

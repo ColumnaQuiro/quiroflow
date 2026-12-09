@@ -65,7 +65,7 @@ const starts = computed(() => {
 async function create() {
   error.value = ''
   if (!type.value || !practitionerId.value || !starts.value.length || !capacity.value) {
-    error.value = t('Choose the class, who gives it and when.', 'Elige la clase, quién la da y cuándo.')
+    error.value = t('Choose the session, who runs it and when.', 'Elige la sesión, quién la da y cuándo.')
     return
   }
   if (starts.value[0]!.getTime() < Date.now()) {
@@ -89,7 +89,7 @@ async function create() {
   )
   busy.value = false
   if (e) {
-    error.value = e.code === '23505' ? t('That class is already on at one of those times.', 'Esa clase ya está puesta a una de esas horas.') : e.message
+    error.value = e.code === '23505' ? t('That session is already on at one of those times.', 'Esa sesión ya está puesta a una de esas horas.') : e.message
     return
   }
   emit('created')
@@ -102,15 +102,15 @@ const field = 'mt-1 w-full rounded-ctl border border-line-control bg-surface px-
   <div class="fixed inset-0 z-50 flex items-center justify-center bg-scrim/30 p-4" v-backdrop-close="() => emit('close')">
     <div class="max-h-full w-full max-w-lg overflow-y-auto rounded-card border border-line bg-surface p-6 shadow-popover" ref="dialogPanel" role="dialog" aria-modal="true" aria-labelledby="new-class-title" data-cy="new-class">
       <div class="flex items-center justify-between">
-        <h2 id="new-class-title" class="text-[16px] font-semibold text-ink-900">{{ t('New class', 'Nueva clase') }}</h2>
+        <h2 id="new-class-title" class="text-[16px] font-semibold text-ink-900">{{ t('New group session', 'Nueva sesión en grupo') }}</h2>
         <button type="button" :aria-label="t('Close', 'Cerrar')" class="flex items-center justify-center rounded-ctlSm -m-2 p-2 text-ink-faint hover:text-ink-600" @click="emit('close')"><UiCloseIcon /></button>
       </div>
       <p v-if="loaded && !types.length" class="mt-3 text-[13px] text-ink-muted" data-cy="new-class-no-types">
-        {{ t('No appointment type is a class yet. Give one places in Settings › Appointment types.', 'Ningún tipo de cita es una clase todavía. Dale plazas en Ajustes › Tipos de cita.') }}
+        {{ t('No appointment type is a group session yet. Give one places in Settings › Appointment types.', 'Ningún tipo de cita es una sesión en grupo todavía. Dale plazas en Ajustes › Tipos de cita.') }}
       </p>
       <template v-else>
         <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <label class="text-[12.5px] font-normal text-ink-600 sm:col-span-2">{{ t('Class', 'Clase') }}
+          <label class="text-[12.5px] font-normal text-ink-600 sm:col-span-2">{{ t('Group session', 'Sesión en grupo') }}
             <select v-model="typeId" :class="field" data-cy="new-class-type">
               <option v-for="x in types" :key="x.id" :value="x.id">{{ x.name }} · {{ x.duration_minutes }} min</option>
             </select>
@@ -132,7 +132,7 @@ const field = 'mt-1 w-full rounded-ctl border border-line-control bg-surface px-
           <label class="text-[12.5px] font-normal text-ink-600">{{ t('Places', 'Plazas') }}<input v-model.number="capacity" type="number" min="1" max="200" :class="field" data-cy="new-class-capacity" /></label>
         </div>
         <p v-if="starts.length > 1" class="mt-3 text-[12.5px] text-ink-muted">
-          {{ t(`${starts.length} classes, every week until`, `${starts.length} clases, cada semana hasta el`) }}
+          {{ t(`${starts.length} sessions, every week until`, `${starts.length} sesiones, cada semana hasta el`) }}
           {{ starts[starts.length - 1]!.toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short' }) }}.
         </p>
         <p v-if="error" role="alert" class="mt-3 text-[12.5px] text-danger-text">{{ error }}</p>

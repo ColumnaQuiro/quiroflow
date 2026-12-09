@@ -29,7 +29,7 @@ describe('Times shown per day, per appointment type', () => {
     cy.get('@acct').then((account: any) => {
       cy.get<{ id: string }>('@limited').then((type) => {
         cy.login(account.email, account.password)
-        cy.visit(`/settings/appointment-types/${type.id}`)
+        cy.visit(`/settings/appointment-types/${type.id}#online`)
         cy.get('[data-cy=type-page]').should('have.attr', 'data-ready', 'true')
         cy.get('[data-cy=type-slots-per-day]').scrollIntoView().type('30')
         cy.get('[data-cy=type-error-slots-per-day]').should('be.visible')

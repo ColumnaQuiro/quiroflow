@@ -18,6 +18,8 @@ export interface SettingsNavItem {
   ownerOnly?: boolean
 }
 export interface SettingsNavGroup {
+  /** Stable name for the group, whatever the language (its icon on the Settings home). */
+  key: string
   label: string
   items: SettingsNavItem[]
 }
@@ -33,10 +35,12 @@ export function useSettingsNavItems() {
     // handling, and what is sold with how it is charged. No group has more
     // than six now, and every page sits beside the ones it is used with.
     {
+      key: 'connections',
       label: t('Connections', 'Conexiones'),
       items: [{ label: t('Integrations', 'Integraciones'), to: '/settings/integrations', anyPerm: ['billing_config', 'communication_config'] }],
     },
     {
+      key: 'clinic',
       label: t('Clinic', 'Clínica'),
       items: [
         { label: t('Clinics', 'Clínicas'), to: '/settings/clinics', perm: 'clinic_config' },
@@ -45,6 +49,7 @@ export function useSettingsNavItems() {
       ],
     },
     {
+      key: 'scheduling',
       label: t('Scheduling', 'Agenda'),
       items: [
         { label: t('Appointment Types', 'Tipos de cita'), to: '/settings/appointment-types', perm: 'clinic_config' },
@@ -55,6 +60,7 @@ export function useSettingsNavItems() {
     // Everything a patient sees of the clinic outside it: the booking page,
     // the app, and the clinic's look in the app.
     {
+      key: 'patients',
       label: t('For your patients', 'Para tus pacientes'),
       items: [
         { label: t('Online Booking', 'Reserva online'), to: '/settings/online-booking', perm: 'clinic_config' },
@@ -63,6 +69,7 @@ export function useSettingsNavItems() {
       ],
     },
     {
+      key: 'record',
       label: t('Patient record', 'Ficha del paciente'),
       items: [
         { label: t('Patient types', 'Tipos de paciente'), to: '/settings/patient-types', perm: 'clinic_config' },
@@ -74,6 +81,7 @@ export function useSettingsNavItems() {
     },
     // What the clinic hands a patient during their care.
     {
+      key: 'clinical',
       label: t('Clinical content', 'Contenido clínico'),
       items: [
         { label: t('Care plans', 'Planes de cuidados'), to: '/settings/care-plans', perm: 'clinic_config' },
@@ -84,6 +92,7 @@ export function useSettingsNavItems() {
       ],
     },
     {
+      key: 'sell',
       label: t('What you sell', 'Lo que vendes'),
       items: [
         { label: t('Services', 'Servicios'), to: '/settings/services', perm: 'billing_config' },
@@ -94,6 +103,7 @@ export function useSettingsNavItems() {
       ],
     },
     {
+      key: 'billing',
       label: t('Payments & invoices', 'Cobros y facturas'),
       items: [
         { label: t('Payments', 'Pagos'), to: '/settings/payments', perm: 'billing_config' },
@@ -103,6 +113,7 @@ export function useSettingsNavItems() {
       ],
     },
     {
+      key: 'communication',
       label: t('Communication', 'Comunicación'),
       items: [
         { label: t('Messages', 'Mensajes'), to: '/settings/messages', perm: 'communication_config' },
@@ -116,6 +127,7 @@ export function useSettingsNavItems() {
     // Bringing patients in and back: leads (and the Meta connections that
     // bring them), recalls, and where happy patients are sent to review.
     {
+      key: 'acquisition',
       label: t('Acquisition', 'Captación'),
       items: [
         { label: t('Leads', 'Leads'), to: '/settings/leads', perm: 'communication_config' },
@@ -124,6 +136,7 @@ export function useSettingsNavItems() {
       ],
     },
     {
+      key: 'data',
       label: t('Data & security', 'Datos y seguridad'),
       items: [
         { label: t('Import', 'Importar'), to: '/settings/import', perm: 'data_admin' },
@@ -133,6 +146,7 @@ export function useSettingsNavItems() {
       ],
     },
     {
+      key: 'developers',
       label: t('Developers', 'Desarrolladores'),
       items: [
         { label: t('API & Tokens', 'API y tokens'), to: '/settings/developers', perm: 'developers_access' },

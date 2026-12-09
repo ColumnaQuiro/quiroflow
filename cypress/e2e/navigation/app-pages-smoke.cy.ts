@@ -44,7 +44,7 @@ describe('Every authenticated app page renders for the account owner', () => {
             cy.visit(`/settings/appointment-types/${type.id}`)
             cy.location('pathname').should('eq', `/settings/appointment-types/${type.id}`)
             cy.get('[data-cy=type-page][data-ready=true]').should('exist')
-            cy.contains('h2', 'The appointment type').should('be.visible')
+            cy.get('[data-cy=type-tab-tipo]').should('be.visible').and('contain', 'The type')
           })
         })
       })

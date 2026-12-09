@@ -176,10 +176,11 @@ describe('Settings review fixes, second round', () => {
 
       cy.visit('/settings/online-booking')
       cy.get('[data-cy="booking-settings"][data-ready="true"]')
-      cy.get('[data-cy="booking-max-days"]').clear()
-      cy.get('[data-cy="booking-save"]').click()
+      // A cleared box is not a number Postgres takes: it waits, unsaved, and
+      // the number typed next is what is written -- that column alone.
+      cy.get('[data-cy="booking-max-days"]').clear().type('120')
       cy.wait('@saveAccount').its('response.statusCode').should('be.lessThan', 300)
-      cy.get('@saveAccount').its('request.body.online_booking_max_days_ahead').should('eq', 90)
+      cy.get('@saveAccount').its('request.body').should('deep.eq', { online_booking_max_days_ahead: 120 })
     })
   })
 

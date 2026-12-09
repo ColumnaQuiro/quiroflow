@@ -118,7 +118,7 @@ describe('Booking links that offer part of the page', () => {
       cy.get<string>('@sara').then((sara) => {
         cy.get<{ id: string }>('@first').then((first) => {
           cy.login(account.email, account.password)
-          cy.visit('/settings/online-booking')
+          cy.visit('/settings/online-booking#avanzado')
           cy.get('[data-cy=booking-link-builder]').should('be.visible')
           // The whole page until something is ticked.
           cy.get('[data-cy=booking-link-url]').invoke('text').should('not.contain', '?')

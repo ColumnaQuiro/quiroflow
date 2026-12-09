@@ -74,6 +74,7 @@ describe('Settings > Appointment types > type: Save writes only what changed', (
     seedType({ online: true, paymentRequired: true, depositCents: 2000 }).then(({ account, typeId }) => {
       cy.login(account.email, account.password)
       openType(typeId)
+      cy.get('[data-cy=type-tab-online]').click()
       cy.get('[data-cy=type-deposit]').should('have.value', '20,00')
       cy.get('[data-cy=type-payment]').click().should('have.attr', 'aria-checked', 'false')
       cy.get('[data-cy=type-save]').click()

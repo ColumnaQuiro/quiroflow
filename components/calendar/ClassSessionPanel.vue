@@ -132,7 +132,7 @@ async function add(patientId: string) {
     .single()
   busy.value = false
   if (e || !data) {
-    error.value = e?.code === '23505' ? t('They already have a place in this class.', 'Ya tiene plaza en esta clase.') : (e?.message ?? '')
+    error.value = e?.code === '23505' ? t('They already have a place in this session.', 'Ya tiene plaza en esta sesión.') : (e?.message ?? '')
     return
   }
   fire('appointment.booked', { patientId, appointmentId: data.id })
@@ -153,7 +153,7 @@ async function addToWaitlist(patientId: string) {
   const { error: e } = await supabase.from('waitlist_entries').insert({ account_id: store.accountId!, clinic_id: s.clinic_id, patient_id: patientId, appointment_type_id: s.appointment_type_id, practitioner_id: s.practitioner_id, status: 'waiting', source: 'staff', class_session_id: s.id, created_by: store.teamMember?.id ?? null })
   busy.value = false
   if (e) {
-    error.value = e.code === '23505' ? t('They are already waiting for this class.', 'Ya está en la lista de espera de esta clase.') : e.message
+    error.value = e.code === '23505' ? t('They are already waiting for this session.', 'Ya está en la lista de espera de esta sesión.') : e.message
     return
   }
   query.value = ''
@@ -238,7 +238,7 @@ async function saveEdit() {
     .eq('id', s.id)
   busy.value = false
   if (e) {
-    error.value = e.code === '23505' ? t('That class is already on at that time.', 'Esa clase ya está puesta a esa hora.') : e.message
+    error.value = e.code === '23505' ? t('That session is already on at that time.', 'Esa sesión ya está puesta a esa hora.') : e.message
     return
   }
   if (moved && edit.notify) {
@@ -285,7 +285,7 @@ const toggle = 'h-[30px] rounded-ctl border px-2.5 text-[12px] font-normal disab
     <section class="flex max-h-[calc(100vh-24px)] w-full flex-col gap-3 overflow-y-auto rounded-t-[18px] bg-surface p-5 shadow-popover md:max-h-[calc(100vh-48px)] md:max-w-[560px] md:rounded-card md:p-6" ref="dialogPanel" role="dialog" aria-modal="true" aria-labelledby="class-title" data-cy="class-panel">
       <div class="flex items-start justify-between gap-2">
         <div>
-          <p class="text-[12px] text-ink-muted">{{ t('Class', 'Clase') }}</p>
+          <p class="text-[12px] text-ink-muted">{{ t('Group session', 'Sesión en grupo') }}</p>
           <h2 id="class-title" class="mt-0.5 text-[18px] font-semibold text-ink-900">{{ session?.appointment_types?.name }}</h2>
           <p class="mt-0.5 text-[12.5px] capitalize text-ink-muted">{{ when }}</p>
           <p class="text-[12.5px] text-ink-muted">{{ session?.team_members?.full_name }}<template v-if="session?.calendar_resources"> · {{ session.calendar_resources.name }}</template></p>
@@ -293,7 +293,7 @@ const toggle = 'h-[30px] rounded-ctl border px-2.5 text-[12px] font-normal disab
         <button type="button" :aria-label="t('Close', 'Cerrar')" class="flex items-center justify-center rounded-ctlSm -m-2 p-2 text-ink-faint hover:text-ink-600" @click="emit('close')"><UiCloseIcon /></button>
       </div>
 
-      <p v-if="session?.cancelled_at" class="rounded-ctl bg-danger-bg px-3 py-2 text-[13px] text-danger-text">{{ t('This class was cancelled.', 'Esta clase se canceló.') }}</p>
+      <p v-if="session?.cancelled_at" class="rounded-ctl bg-danger-bg px-3 py-2 text-[13px] text-danger-text">{{ t('This session was cancelled.', 'Esta sesión se canceló.') }}</p>
       <div class="flex flex-wrap gap-2">
         <span class="inline-flex h-[22px] items-center rounded-pill bg-brand-tint px-2 text-[11.5px] font-normal text-brand-text" data-cy="class-places">
           {{ t(`${places.length} of ${session?.capacity ?? 0} places`, `${places.length} de ${session?.capacity ?? 0} plazas`) }}
@@ -303,7 +303,7 @@ const toggle = 'h-[30px] rounded-ctl border px-2.5 text-[12px] font-normal disab
 
       <p v-if="error" role="alert" class="text-[12.5px] text-danger-text">{{ error }}</p>
 
-      <UiBtn v-if="session && !readOnly && !session.cancelled_at && !isPast && !editing" size="sm" class="self-start" data-cy="class-edit" @click="startEdit">{{ t('Edit class', 'Editar clase') }}</UiBtn>
+      <UiBtn v-if="session && !readOnly && !session.cancelled_at && !isPast && !editing" size="sm" class="self-start" data-cy="class-edit" @click="startEdit">{{ t('Edit session', 'Editar sesión') }}</UiBtn>
       <form v-if="editing" class="grid grid-cols-2 gap-2.5 rounded-card border border-line bg-surface-subtle p-3" data-cy="class-edit-form" @submit.prevent="saveEdit">
         <label class="text-[12px] font-normal text-ink-600">{{ t('Day', 'Día') }}<input v-model="edit.date" type="date" class="mt-1 h-9 w-full rounded-ctl border border-line-control bg-surface px-2 text-[13px]" data-cy="class-edit-date" /></label>
         <label class="text-[12px] font-normal text-ink-600">{{ t('Time', 'Hora') }}<input v-model="edit.time" type="time" class="mt-1 h-9 w-full rounded-ctl border border-line-control bg-surface px-2 text-[13px]" data-cy="class-edit-time" /></label>
@@ -362,7 +362,7 @@ const toggle = 'h-[30px] rounded-ctl border px-2.5 text-[12px] font-normal disab
         </UiBtn>
 
         <div class="flex flex-col gap-1.5 border-t border-line-divider pt-3">
-          <label class="text-[12.5px] font-normal text-ink-600" for="class-add">{{ placesLeft > 0 ? t('Add to the class', 'Añadir a la clase') : t('Add to the waitlist', 'Añadir a la lista de espera') }}</label>
+          <label class="text-[12.5px] font-normal text-ink-600" for="class-add">{{ placesLeft > 0 ? t('Add to the session', 'Añadir a la sesión') : t('Add to the waitlist', 'Añadir a la lista de espera') }}</label>
           <input id="class-add" v-model="query" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" :placeholder="t('Search patient', 'Buscar paciente')" class="h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[13px] text-ink-900" data-cy="class-add-search" />
           <button v-for="r in results" :key="r.id" type="button" class="rounded-ctl px-2.5 py-1.5 text-left text-[13px] text-ink-900 hover:bg-surface-subtle" :disabled="busy" data-cy="class-add-result" @click="add(r.id)">
             {{ r.first_name }} {{ r.last_name ?? '' }}
@@ -385,12 +385,12 @@ const toggle = 'h-[30px] rounded-ctl border px-2.5 text-[12px] font-normal disab
         <p class="text-[12px] text-ink-muted">{{ t('Tap a name to charge the visit, draw it from a bono or undo it.', 'Toca un nombre para cobrar la visita, descontarla de un bono o deshacerla.') }}</p>
 
         <div class="mt-auto border-t border-line-divider pt-3">
-          <UiBtn v-if="!confirmCancel" variant="ghost" size="sm" data-cy="class-cancel" @click="confirmCancel = true">{{ t('Cancel this class', 'Cancelar esta clase') }}</UiBtn>
+          <UiBtn v-if="!confirmCancel" variant="ghost" size="sm" data-cy="class-cancel" @click="confirmCancel = true">{{ t('Cancel this session', 'Cancelar esta sesión') }}</UiBtn>
           <div v-else class="flex flex-col gap-2">
             <p class="text-[12.5px] text-ink-700">{{ t('Every place is cancelled, and the clinic\'s cancellation automations tell each patient.', 'Se cancelan todas las plazas, y las automatizaciones de cancelación de la clínica avisan a cada paciente.') }}</p>
             <div class="flex gap-2">
               <UiBtn size="sm" @click="confirmCancel = false">{{ t('Keep it', 'Mantenerla') }}</UiBtn>
-              <UiBtn size="sm" variant="primary" :disabled="busy" data-cy="class-cancel-confirm" @click="cancelClass">{{ t('Cancel the class', 'Cancelar la clase') }}</UiBtn>
+              <UiBtn size="sm" variant="primary" :disabled="busy" data-cy="class-cancel-confirm" @click="cancelClass">{{ t('Cancel the session', 'Cancelar la sesión') }}</UiBtn>
             </div>
           </div>
         </div>

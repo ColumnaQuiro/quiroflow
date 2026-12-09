@@ -63,7 +63,7 @@ describe('Online booking windows per appointment type', () => {
     cy.get('@acct').then((account: any) => {
       cy.get<{ id: string }>('@windowed').then((type) => {
         cy.login(account.email, account.password)
-        cy.visit(`/settings/appointment-types/${type.id}`)
+        cy.visit(`/settings/appointment-types/${type.id}#online`)
         cy.get('[data-cy=type-page]').should('have.attr', 'data-ready', 'true')
         cy.get('[data-cy=type-windows-none]').scrollIntoView().should('be.visible')
         cy.get('[data-cy=type-windows-set]').click()

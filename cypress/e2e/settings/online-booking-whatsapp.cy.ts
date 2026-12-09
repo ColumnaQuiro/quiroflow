@@ -11,13 +11,17 @@ describe('Online Booking settings', () => {
       cy.login(account.email, account.password)
       cy.visit('/settings/online-booking')
       cy.get('[data-cy="booking-settings"][data-ready="true"]')
+      cy.get('[data-cy="booking-tab-aspecto"]').click()
+      cy.get('[data-cy="booking-texts-count"]').should('contain', '1 changed of 9')
+      cy.get('[data-cy="booking-texts-toggle"]').click()
 
       cy.get('[data-text-key="select_heading"] input').should('have.value', 'Elige fisio')
       // The three the page could not change before.
       cy.get('[data-text-key="any_practitioner_label"] input').clear().type('Primera cita libre')
       cy.get('[data-text-key="app_promo_heading"]').should('exist')
-      cy.get('[data-cy="booking-save"]').click()
+      // Saved on its own once the typing stops.
       cy.wait('@saveAccount')
+      cy.get('[data-cy="booking-saved"]').should('have.attr', 'data-state', 'saved')
 
       cy.task<{ online_booking_text_overrides: Record<string, string> }>('db:bookingAndWhatsappSettingsOf', { accountId: account.accountId }).then((row) => {
         expect(row.online_booking_text_overrides).to.deep.eq({ select_heading: 'Elige fisio', any_practitioner_label: 'Primera cita libre' })
@@ -33,10 +37,10 @@ describe('Online Booking settings', () => {
       cy.get('[data-cy="booking-settings"][data-ready="true"]')
 
       cy.contains('Patient referral URL').should('not.exist')
-      cy.get('[data-cy="booking-status"]').should('contain', 'clinics')
+      cy.get('[data-cy="booking-status"]').should('have.attr', 'data-status')
+      // A choice saves at once, and only itself.
       cy.get('[data-cy="booking-order-alphabetical"]').click().should('have.attr', 'aria-checked', 'true')
-      cy.get('[data-cy="booking-save"]').click()
-      cy.wait('@saveAccount').its('request.body').should('not.have.property', 'online_booking_referral_url')
+      cy.wait('@saveAccount').its('request.body').should('deep.eq', { online_booking_practitioner_order: 'alphabetical' })
       cy.task<{ online_booking_practitioner_order: string }>('db:bookingAndWhatsappSettingsOf', { accountId: account.accountId }).its('online_booking_practitioner_order').should('eq', 'alphabetical')
     })
   })

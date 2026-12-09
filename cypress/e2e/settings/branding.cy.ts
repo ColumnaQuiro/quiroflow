@@ -17,7 +17,7 @@ describe('Settings > Brand', () => {
       cy.login(account.email, account.password)
       cy.visit('/settings/branding')
 
-      cy.get('[data-cy=branding-status]').should('contain', 'Preview only').and('contain', '15,00')
+      cy.get('[data-cy=branding-status]').should('contain', 'preview only').and('contain', '15,00')
       // The owner is sent to Subscription to buy it, where Stripe's charge is shown first.
       cy.get('[data-cy=branding-activate]').should('have.attr', 'href', '/subscription?addon=branding')
       cy.get('[data-cy=branding-save]').should('be.disabled')

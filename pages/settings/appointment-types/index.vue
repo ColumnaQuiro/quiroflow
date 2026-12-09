@@ -1,12 +1,18 @@
 <script setup lang="ts">
 import { formatEur } from '~/utils/billing'
 import { CALENDAR_PALETTE } from '~/utils/calendarPalette'
-import { DURATION_MAX, DURATION_MIN, TYPE_STAGES, moveItem, nameKey, orderTypes, parseEurosToCents, parseMinutes, typeProblems } from '~/utils/appointmentTypes'
+import { DURATION_MAX, DURATION_MIN, moveItem, nameKey, orderTypes, parseEurosToCents, parseMinutes, typeProblems } from '~/utils/appointmentTypes'
 
 // Settings -> Appointment Types: what can be booked, in the order the
 // calendar and online booking offer it, each opening onto its own page
 // (/settings/appointment-types/<id>) where everything about it is edited with
 // one Guardar. Archived types sit apart at the bottom.
+//
+// «Lujo y simplicidad» (9 Dec 2026): one hairline row per type -- colour,
+// name, duration, price, whether it is booked online -- and nothing else.
+// The stage, the per-practitioner prices and how many appointments use it
+// are on the type's own page. The order is changed by dragging the handle,
+// or with the arrows that appear on the row under hover or keyboard focus.
 //
 // This used to be one wide table that saved every cell on blur and ignored
 // the result -- a refused save looked exactly like a good one -- and whose ✕
@@ -25,11 +31,7 @@ interface TypeRow {
   duration_minutes: number
   default_price_cents: number
   color: string
-  stage: string | null
   online_booking_enabled: boolean
-  online_bookable_by: string
-  online_payment_required: boolean
-  online_deposit_cents: number | null
   sort_order: number | null
   archived_at: string | null
 }
@@ -37,7 +39,6 @@ interface Usage { id: string; appointments: number; upcoming: number; waitlist: 
 
 const types = ref<TypeRow[]>([])
 const usage = ref<Record<string, Usage>>({})
-const overrideCounts = ref<Record<string, number>>({})
 const ready = ref(false)
 const query = ref('')
 
@@ -52,12 +53,12 @@ const shown = computed(() => {
 const canReorder = computed(() => !query.value.trim() && active.value.length > 1)
 
 async function load() {
-  const [{ data, error }, { data: use }, { data: ovr }] = await Promise.all([
+  const [{ data, error }, { data: use }] = await Promise.all([
     supabase
       .from('appointment_types')
-      .select('id, name, duration_minutes, default_price_cents, color, stage, online_booking_enabled, online_bookable_by, online_payment_required, online_deposit_cents, sort_order, archived_at'),
+      .select('id, name, duration_minutes, default_price_cents, color, online_booking_enabled, sort_order, archived_at'),
+    // Only the archived rows say how many appointments still carry them.
     supabase.rpc('get_appointment_type_usage', { p_account_id: store.accountId! }),
-    supabase.from('appointment_type_overrides').select('appointment_type_id, team_members(is_practitioner, deleted_at)'),
   ])
   if (error) {
     showToast(error.message, 'error')
@@ -65,14 +66,6 @@ async function load() {
   }
   types.value = (data ?? []) as TypeRow[]
   usage.value = Object.fromEntries(((use as Usage[] | null) ?? []).map((u) => [u.id, u]))
-  // Only overrides of practitioners still working count: the type page lists
-  // no one else, so counting a departed practitioner's row here would promise
-  // a price nobody can see or change.
-  const counts: Record<string, number> = {}
-  for (const o of (ovr ?? []) as { appointment_type_id: string; team_members: { is_practitioner: boolean; deleted_at: string | null } | null }[]) {
-    if (o.team_members?.is_practitioner && !o.team_members.deleted_at) counts[o.appointment_type_id] = (counts[o.appointment_type_id] ?? 0) + 1
-  }
-  overrideCounts.value = counts
 }
 
 onMounted(async () => {
@@ -87,43 +80,6 @@ onMounted(async () => {
   }
 })
 
-function stageLabel(stage: string | null) {
-  const s = TYPE_STAGES.find((x) => x.value === stage)
-  return s ? t(s.en, s.es) : null
-}
-
-function chips(x: TypeRow) {
-  const out: { text: string; tone: 'neutral' | 'ok' | 'warn' | 'info' }[] = []
-  const stage = stageLabel(x.stage)
-  out.push(stage ? { text: stage, tone: 'neutral' } : { text: t('No stage: not counted in Statistics', 'Sin etapa: no cuenta en Estadísticas'), tone: 'warn' })
-  if (x.online_booking_enabled) {
-    out.push({ text: t('Online booking', 'Reserva online'), tone: 'ok' })
-    if (x.online_bookable_by === 'new_patients') out.push({ text: t('New patients only', 'Solo pacientes nuevos'), tone: 'neutral' })
-    if (x.online_bookable_by === 'existing_patients') out.push({ text: t('Existing patients only', 'Solo pacientes actuales'), tone: 'neutral' })
-    if (x.online_payment_required) {
-      out.push({
-        text: x.online_deposit_cents != null ? t(`Paid when booking · deposit ${formatEur(x.online_deposit_cents)}`, `Pago al reservar · señal ${formatEur(x.online_deposit_cents)}`) : t('Paid when booking', 'Pago al reservar'),
-        tone: 'info',
-      })
-    }
-  } else {
-    out.push({ text: t('Not booked online', 'No se reserva online'), tone: 'neutral' })
-  }
-  const n = overrideCounts.value[x.id] ?? 0
-  if (n > 0) out.push({ text: n === 1 ? t('1 practitioner with own price', '1 profesional con precio propio') : t(`${n} practitioners with own price`, `${n} profesionales con precio propio`), tone: 'neutral' })
-  return out
-}
-const PILL_TONE = {
-  neutral: 'neutral',
-  ok: 'success',
-  warn: 'warning',
-  info: 'info',
-} as const
-
-function appointmentsLabel(id: string) {
-  const n = usage.value[id]?.appointments ?? 0
-  return n === 1 ? t('1 appointment', '1 cita') : t(`${n.toLocaleString('es-ES')} appointments`, `${n.toLocaleString('es-ES')} citas`)
-}
 function formatDay(iso: string) {
   return new Date(iso).toLocaleDateString(t('en-GB', 'es-ES'), { day: 'numeric', month: 'short', year: 'numeric' })
 }
@@ -152,10 +108,22 @@ function move(index: number, delta: number) {
   applyOrder(moveItem(active.value, index, to))
 }
 
+// A row only becomes draggable while the mouse is down on its handle, so
+// selecting a name or dragging the link does not pick the row up.
+const armedId = ref<string | null>(null)
+function disarm() {
+  armedId.value = null
+}
+// A press on the handle released anywhere without a drag puts it down again.
+onMounted(() => window.addEventListener('mouseup', disarm))
+onBeforeUnmount(() => window.removeEventListener('mouseup', disarm))
 const dragIndex = ref<number | null>(null)
 const overIndex = ref<number | null>(null)
 function onDragStart(index: number, e: DragEvent) {
-  if (!canReorder.value) return
+  if (!canReorder.value || armedId.value === null) {
+    e.preventDefault()
+    return
+  }
   dragIndex.value = index
   e.dataTransfer?.setData('text/plain', String(index))
   if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'
@@ -169,12 +137,14 @@ function onDrop(index: number) {
   const from = dragIndex.value
   dragIndex.value = null
   overIndex.value = null
+  armedId.value = null
   if (from === null || from === index) return
   applyOrder(moveItem(active.value, from, index))
 }
 function onDragEnd() {
   dragIndex.value = null
   overIndex.value = null
+  armedId.value = null
 }
 
 // --- New type ----------------------------------------------------------------------
@@ -253,138 +223,170 @@ async function reactivate(x: TypeRow) {
 const inputClass = 'h-9 touch:h-11 rounded-ctl border bg-surface px-3 text-[15px] font-normal text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand'
 </script>
 
+
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Appointment Types', 'Tipos de cita')">
-      <UiBtn variant="primary" data-cy="type-add" @click="openAdd">
-        {{ t('New type', 'Nuevo tipo') }}
-      </UiBtn>
-    </PageHeader>
-    <div class="flex-1 overflow-y-auto">
-      <div class="flex gap-8 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
+    <PageHeader :title="t('Appointment Types', 'Tipos de cita')" />
+    <div class="flex-1 overflow-y-auto bg-surface">
+      <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />
-        <div class="flex min-w-0 max-w-[820px] flex-1 flex-col gap-4" data-cy="types-page" :data-ready="ready ? 'true' : undefined">
-          <p class="text-[13.5px] text-ink-muted">
-            {{ t('What gets booked: duration, price, colour and how it is booked online.', 'Lo que se reserva: duración, precio, color y cómo se reserva online.') }}
+        <div class="flex min-w-0 max-w-[820px] flex-1 flex-col" data-cy="types-page" :data-ready="ready ? 'true' : undefined">
+          <div class="flex items-center gap-3">
+            <h2 class="hidden flex-1 text-[18px] font-semibold tracking-tightTitle text-ink-900 lg:block">{{ t('Appointment Types', 'Tipos de cita') }}</h2>
+            <UiBtn variant="primary" class="ml-auto" data-cy="type-add" @click="openAdd">
+              {{ t('New type', 'Nuevo tipo') }}
+            </UiBtn>
+          </div>
+          <p class="mt-1.5 text-[13.5px] text-ink-muted">
+            {{ t('What gets booked. This is the order the calendar and online booking use: drag to change it.', 'Lo que se reserva. Este orden es el del calendario y la reserva online: arrastra para cambiarlo.') }}
           </p>
 
-          <section aria-labelledby="h-types" class="overflow-hidden rounded-card border border-line bg-surface">
-            <div class="flex flex-wrap items-center gap-2 px-[18px] pb-3 pt-4">
-              <h2 id="h-types" class="flex-1 text-[16px] font-semibold text-ink-900">{{ t(`Appointment types · ${active.length}`, `Tipos de cita · ${active.length}`) }}</h2>
-              <label class="flex h-9 touch:h-11 w-full items-center gap-2 rounded-ctl border border-line-control px-3 text-ink-muted focus-within:border-brand focus-within:shadow-focus sm:w-[260px]">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
-                <input
-                  type="search"
-                  autocomplete="off"
-                  name="search"
-                  data-1p-ignore
-                  data-lpignore="true"
-                  v-model="query"
-                  data-cy="types-search"
-                  :placeholder="t('Search type', 'Buscar tipo')"
-                  :aria-label="t('Search appointment type', 'Buscar tipo de cita')"
-                  class="min-w-0 flex-1 border-0 bg-transparent text-[14px] text-ink-900 outline-none"
-                />
-              </label>
-            </div>
+          <label v-if="active.length > 0" class="relative mt-5 block w-full sm:w-60">
+            <span class="sr-only">{{ t('Search appointment type', 'Buscar tipo de cita') }}</span>
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint"><circle cx="6" cy="6" r="4.2" /><path d="M9.2 9.2L12 12" /></svg>
+            <input
+              v-model="query"
+              type="search"
+              autocomplete="off"
+              name="search"
+              data-1p-ignore
+              data-lpignore="true"
+              data-cy="types-search"
+              :placeholder="t('Search type', 'Buscar tipo')"
+              class="h-9 w-full rounded-ctl border border-line-control bg-surface pl-[34px] pr-3 text-[13px] text-ink-900 focus:border-ink-500 focus:outline-none touch:h-11"
+            />
+          </label>
 
-            <template v-if="!ready">
-              <div v-for="i in 3" :key="i" class="flex items-center gap-3.5 border-t border-line-row px-[18px] py-4">
-                <UiSkeleton class="h-4 w-4 rounded-full" />
-                <UiSkeleton class="h-4 w-48 rounded-ctlSm" />
+          <section aria-labelledby="h-types" class="mt-4">
+            <h3 id="h-types" class="sr-only">{{ t(`Appointment types · ${active.length}`, `Tipos de cita · ${active.length}`) }}</h3>
+
+            <div v-if="!ready" aria-hidden="true">
+              <div v-for="i in 4" :key="i" class="flex h-[46px] items-center gap-3 border-b border-line-row pl-7">
+                <UiSkeleton class="h-2.5 w-2.5 rounded-full" />
+                <UiSkeleton class="h-3.5 w-48 rounded-ctlSm" />
               </div>
-            </template>
-            <p v-else-if="active.length === 0" class="border-t border-line-row px-[18px] py-6 text-center text-[14px] text-ink-muted">
+            </div>
+            <p v-else-if="active.length === 0" class="border-t border-line-row py-6 text-[13.5px] text-ink-muted">
               {{ t('No appointment types yet. Create the first one to start booking.', 'Todavía no hay tipos de cita. Crea el primero para empezar a reservar.') }}
             </p>
-            <p v-else-if="shown.length === 0" class="border-t border-line-row px-[18px] py-6 text-center text-[14px] text-ink-muted">
+            <p v-else-if="shown.length === 0" class="border-t border-line-row py-6 text-[13.5px] text-ink-muted">
               {{ t('No type matches.', 'Ningún tipo coincide.') }}
             </p>
 
-            <ol v-if="ready" :aria-label="t('Appointment types, in order', 'Tipos de cita, en orden')">
-              <li
-                v-for="(x, i) in shown"
-                :key="x.id"
-                data-cy="type-row"
-                :data-type-id="x.id"
-                class="flex items-center gap-2 border-t border-line-row pr-3"
-                :class="[overIndex === i && dragIndex !== i ? 'bg-brand-tint' : '', dragIndex === i ? 'opacity-50' : '']"
-                :draggable="canReorder"
-                @dragstart="onDragStart(i, $event)"
-                @dragover="onDragOver(i, $event)"
-                @drop.prevent="onDrop(i)"
-                @dragend="onDragEnd"
-              >
-                <span
-                  v-if="canReorder"
-                  class="flex h-9 touch:h-11 w-7 shrink-0 cursor-grab items-center justify-center text-ink-faint"
-                  :title="t('Drag to reorder', 'Arrastra para cambiar el orden')"
-                  aria-hidden="true"
+            <template v-if="ready && shown.length > 0">
+              <!-- Column names, in the text's own case: the rows read in the
+              same order to a screen reader, so this is for the eye only. -->
+              <div class="grid grid-cols-[minmax(0,1fr)_56px_72px_92px] items-end border-b border-line pb-2 text-[12.5px] text-ink-muted sm:grid-cols-[28px_minmax(0,1fr)_80px_96px_64px_92px]" aria-hidden="true">
+                <span class="hidden sm:block" />
+                <span>{{ t('Name', 'Nombre') }}</span>
+                <span>{{ t('Duration', 'Duración') }}</span>
+                <span class="text-right">{{ t('Price', 'Precio') }}</span>
+                <span class="hidden text-center sm:block">{{ t('Online', 'Online') }}</span>
+                <span />
+              </div>
+              <ol :aria-label="t('Appointment types, in order', 'Tipos de cita, en orden')">
+                <li
+                  v-for="(x, i) in shown"
+                  :key="x.id"
+                  data-cy="type-row"
+                  :data-type-id="x.id"
+                  class="group relative grid min-h-[46px] grid-cols-[minmax(0,1fr)_56px_72px_92px] items-center border-b border-line-row text-[13.5px] transition-colors hover:bg-surface-subtle focus-within:bg-surface-subtle sm:grid-cols-[28px_minmax(0,1fr)_80px_96px_64px_92px]"
+                  :class="dragIndex === i ? 'opacity-40' : ''"
+                  :draggable="canReorder && armedId === x.id"
+                  @dragstart="onDragStart(i, $event)"
+                  @dragover="onDragOver(i, $event)"
+                  @drop.prevent="onDrop(i)"
+                  @dragend="onDragEnd"
                 >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6" /><circle cx="15" cy="6" r="1.6" /><circle cx="9" cy="12" r="1.6" /><circle cx="15" cy="12" r="1.6" /><circle cx="9" cy="18" r="1.6" /><circle cx="15" cy="18" r="1.6" /></svg>
-                </span>
-                <span v-else class="w-3 shrink-0" />
-                <NuxtLink :to="`/settings/appointment-types/${x.id}`" data-cy="type-link" class="flex min-h-[72px] min-w-0 flex-1 items-center gap-3.5 py-3" draggable="false">
-                  <span class="h-4 w-4 shrink-0 rounded-full" :style="{ background: x.color }" aria-hidden="true" />
-                  <div class="flex min-w-0 flex-1 flex-col gap-1.5">
-                    <div class="flex flex-wrap items-baseline gap-x-2.5">
-                      <strong class="text-[15.5px] text-ink-900" data-cy="type-name">{{ x.name }}</strong>
-                      <span class="text-[13.5px] text-ink-500">{{ x.duration_minutes }} min · {{ formatEur(x.default_price_cents) }}</span>
-                    </div>
-                    <div class="flex flex-wrap gap-1.5">
-                      <UiPill v-for="c in chips(x)" :key="c.text" class="whitespace-nowrap" :tone="PILL_TONE[c.tone]">{{ c.text }}</UiPill>
-                    </div>
-                  </div>
-                  <span class="hidden whitespace-nowrap text-[13px] text-ink-muted sm:inline" data-cy="type-uses">{{ appointmentsLabel(x.id) }}</span>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-ink-muted" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
-                </NuxtLink>
-                <div v-if="canReorder" class="flex shrink-0 flex-col">
-                  <button
-                    type="button"
-                    data-cy="type-move-up"
-                    :disabled="i === 0 || reordering"
-                    :aria-label="t(`Move ${x.name} up`, `Subir ${x.name}`)"
-                    class="flex h-9 touch:h-11 w-9 touch:w-11 items-center justify-center rounded-ctl text-ink-muted hover:bg-surface-subtle disabled:opacity-30"
-                    @click="move(i, -1)"
+                  <!-- Where it will land: above this row when moving up, below it when moving down. -->
+                  <span
+                    v-if="overIndex === i && dragIndex !== null && dragIndex !== i"
+                    class="pointer-events-none absolute inset-x-0 h-0.5 bg-ink-900"
+                    :class="dragIndex < i ? '-bottom-px' : '-top-px'"
+                    aria-hidden="true"
+                  />
+                  <span
+                    v-if="canReorder"
+                    data-cy="type-drag-handle"
+                    class="relative z-10 hidden h-[46px] w-7 cursor-grab sm:flex items-center justify-center text-ink-faint opacity-0 transition-opacity active:cursor-grabbing group-hover:opacity-100 group-focus-within:opacity-100"
+                    :title="t('Drag to reorder', 'Arrastra para cambiar el orden')"
+                    aria-hidden="true"
+                    @mousedown="armedId = x.id"
                   >
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg>
-                  </button>
-                  <button
-                    type="button"
-                    data-cy="type-move-down"
-                    :disabled="i === shown.length - 1 || reordering"
-                    :aria-label="t(`Move ${x.name} down`, `Bajar ${x.name}`)"
-                    class="flex h-9 touch:h-11 w-9 touch:w-11 items-center justify-center rounded-ctl text-ink-muted hover:bg-surface-subtle disabled:opacity-30"
-                    @click="move(i, 1)"
-                  >
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
-                  </button>
-                </div>
-              </li>
-            </ol>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6" /><circle cx="15" cy="6" r="1.6" /><circle cx="9" cy="12" r="1.6" /><circle cx="15" cy="12" r="1.6" /><circle cx="9" cy="18" r="1.6" /><circle cx="15" cy="18" r="1.6" /></svg>
+                  </span>
+                  <span v-else class="hidden sm:block" />
 
-            <details v-if="archived.length > 0" class="border-t border-line" data-cy="types-archived" open>
-              <summary class="flex min-h-[52px] cursor-pointer items-center px-[18px] text-[14px] font-semibold text-ink-700">
+                  <!-- The name is the link; its ::after stretches over the
+                  whole row, so anywhere on it opens the type. The handle and
+                  the arrows sit above it. -->
+                  <span class="flex min-w-0 items-center gap-2.5 pr-3">
+                    <span class="h-2.5 w-2.5 shrink-0 rounded-full" :style="{ background: x.color }" aria-hidden="true" />
+                    <NuxtLink
+                      :to="`/settings/appointment-types/${x.id}`"
+                      data-cy="type-link"
+                      class="truncate text-ink-900 after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:rounded-ctlSm focus-visible:after:ring-2 focus-visible:after:ring-ink-900"
+                      draggable="false"
+                    >
+                      <span data-cy="type-name">{{ x.name }}</span>
+                    </NuxtLink>
+                  </span>
+                  <span class="tabular-nums text-ink-700">{{ x.duration_minutes }} min</span>
+                  <span class="text-right tabular-nums text-ink-700">{{ formatEur(x.default_price_cents) }}</span>
+                  <span class="hidden text-center text-ink-700 sm:block" data-cy="type-row-online">
+                    <span aria-hidden="true">{{ x.online_booking_enabled ? '✓' : '—' }}</span>
+                    <span class="sr-only">{{ x.online_booking_enabled ? t('Online booking', 'Reserva online') : t('Not booked online', 'No se reserva online') }}</span>
+                  </span>
+                  <span class="flex items-center justify-end gap-0.5">
+                    <template v-if="canReorder">
+                      <button
+                        type="button"
+                        data-cy="type-move-up"
+                        :disabled="i === 0 || reordering"
+                        :aria-label="t(`Move ${x.name} up`, `Subir ${x.name}`)"
+                        :title="t(`Move ${x.name} up`, `Subir ${x.name}`)"
+                        class="relative z-10 flex h-[34px] w-[34px] items-center justify-center rounded-ctl text-ink-muted opacity-0 transition-opacity hover:bg-surface-subtle hover:text-ink-900 focus-visible:opacity-100 disabled:!opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 touch:opacity-100"
+                        @click="move(i, -1)"
+                      >
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg>
+                      </button>
+                      <button
+                        type="button"
+                        data-cy="type-move-down"
+                        :disabled="i === shown.length - 1 || reordering"
+                        :aria-label="t(`Move ${x.name} down`, `Bajar ${x.name}`)"
+                        :title="t(`Move ${x.name} down`, `Bajar ${x.name}`)"
+                        class="relative z-10 flex h-[34px] w-[34px] items-center justify-center rounded-ctl text-ink-muted opacity-0 transition-opacity hover:bg-surface-subtle hover:text-ink-900 focus-visible:opacity-100 disabled:!opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 touch:opacity-100"
+                        @click="move(i, 1)"
+                      >
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+                      </button>
+                    </template>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mr-1 shrink-0 text-ink-faint" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+                  </span>
+                </li>
+              </ol>
+            </template>
+
+            <details v-if="archived.length > 0" class="group/arch mt-6" data-cy="types-archived">
+              <summary class="flex min-h-[40px] cursor-pointer list-none items-center gap-1.5 text-[13.5px] text-ink-muted hover:text-ink-900 [&::-webkit-details-marker]:hidden">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="transition-transform group-open/arch:rotate-90" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
                 {{ t(`Archived · ${archived.length}`, `Archivados · ${archived.length}`) }}
               </summary>
-              <div v-for="x in archived" :key="x.id" class="flex items-center gap-3.5 border-t border-line-row px-[18px] py-3" data-cy="type-archived-row" :data-type-id="x.id">
-                <span class="h-4 w-4 shrink-0 rounded-full bg-chip-bg" aria-hidden="true" />
+              <div v-for="x in archived" :key="x.id" class="flex min-h-[52px] items-center gap-3 border-b border-line-row py-2 pl-7" data-cy="type-archived-row" :data-type-id="x.id">
+                <span class="h-2.5 w-2.5 shrink-0 rounded-full border-[1.5px] border-ink-faint" aria-hidden="true" />
                 <NuxtLink :to="`/settings/appointment-types/${x.id}`" class="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <strong class="text-[15px] text-ink-700">{{ x.name }}</strong>
-                  <span class="text-[13px] text-ink-muted">
+                  <span class="text-[13.5px] text-ink-700">{{ x.name }}</span>
+                  <span class="text-[12.5px] text-ink-muted">
                     {{ t(`Archived ${formatDay(x.archived_at!)} · still on its ${usage[x.id]?.appointments ?? 0} appointments and in reports`, `Archivado el ${formatDay(x.archived_at!)} · sigue en sus ${usage[x.id]?.appointments ?? 0} citas y en los informes`) }}
                   </span>
                 </NuxtLink>
-                <UiBtn class="shrink-0" data-cy="type-reactivate" :disabled="reactivating === x.id" @click="reactivate(x)">
+                <UiBtn variant="ghost" class="shrink-0" data-cy="type-reactivate" :disabled="reactivating === x.id" @click="reactivate(x)">
                   {{ t('Reactivate', 'Reactivar') }}
                 </UiBtn>
               </div>
             </details>
           </section>
-
-          <p class="flex gap-2.5 rounded-ctl border border-line bg-surface-subtle px-3.5 py-3 text-[13.5px] leading-snug text-ink-700">
-            {{ t('This order is the one the calendar and online booking show. Drag to change it, or use the arrows. The first one is proposed when creating an appointment.', 'El orden de la lista es el que se ve en el calendario y en la reserva online. Arrastra para cambiarlo, o usa las flechas. El primero es el que se propone al crear una cita.') }}
-          </p>
         </div>
       </div>
     </div>
@@ -425,6 +427,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border bg-surface px-3 text-[15px
       </div>
       <SettingsSwitchRow
         v-model="newOnline"
+        tone="ink"
         data-cy="type-new-online"
         :title="t('Bookable online from now', 'Reservable online desde ya')"
         :description="t('If you leave it off, you turn it on when it is ready.', 'Si lo dejas apagado, lo activas cuando esté listo.')"

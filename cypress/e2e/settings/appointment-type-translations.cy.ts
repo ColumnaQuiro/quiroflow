@@ -76,8 +76,9 @@ describe('A service in the booking page\'s language', () => {
     bookableClinic().then((account) => {
       createType(account, 'Ajuste').then((type) => {
         cy.login(account.email, account.password)
-        cy.visit(`/settings/appointment-types/${type.id}`)
+        cy.visit(`/settings/appointment-types/${type.id}#online`)
         cy.get('[data-cy=type-page]').should('have.attr', 'data-ready', 'true')
+        cy.get('[data-cy=type-translations-toggle]').click()
         cy.get('[data-cy=type-translation-en-name]').should('have.attr', 'placeholder', 'Ajuste').type('Adjustment')
         cy.get('[data-cy=type-translation-fr-name]').type('Ajustement')
         cy.contains('button', 'Save').click()
@@ -96,12 +97,15 @@ describe('A service in the booking page\'s language', () => {
         // Renamed in Spanish: the editor says Save translates it again. With
         // no model to do it (CI), the old words stay stored but are not shown
         // for the new name.
-        cy.visit(`/settings/appointment-types/${type.id}`)
+        cy.visit(`/settings/appointment-types/${type.id}#online`)
         cy.get('[data-cy=type-page]').should('have.attr', 'data-ready', 'true')
+        cy.get('[data-cy=type-translations-toggle]').click()
         cy.get('[data-cy=type-translation-en-name]').should('have.value', 'Adjustment')
         cy.get('[data-cy=type-translations-outdated]').should('not.exist')
+        // The name is on the first tab; the note about it is on Reserva online.
+        cy.get('[data-cy=type-tab-tipo]').click()
         cy.get('[data-cy=type-name]').clear().type('Ajuste vertebral')
-        // Typing the name scrolled the page to the top; the note is further down.
+        cy.get('[data-cy=type-tab-online]').click()
         cy.get('[data-cy=type-translations-outdated]').scrollIntoView().should('be.visible')
         cy.contains('button', 'Save').click()
         cy.contains(/^Saved$/).should('be.visible')

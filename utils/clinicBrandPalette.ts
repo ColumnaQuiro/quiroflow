@@ -133,7 +133,8 @@ export function clinicBrandPalette(color: string | null | undefined): ClinicBran
   return { light, dark }
 }
 
-const VARIABLES: Record<keyof ClinicBrandShades, string> = {
+/** The CSS variable each shade is written to. */
+export const CLINIC_BRAND_VARIABLES: Record<keyof ClinicBrandShades, string> = {
   brand: '--color-brand',
   hover: '--color-brand-hover',
   text: '--color-brand-text',
@@ -147,7 +148,7 @@ const VARIABLES: Record<keyof ClinicBrandShades, string> = {
 
 /** One theme's shades as CSS declarations: `--color-brand: 1 2 3; …`. */
 export function clinicBrandDeclarations(shades: ClinicBrandShades): string {
-  return (Object.keys(VARIABLES) as (keyof ClinicBrandShades)[]).map((key) => `${VARIABLES[key]}: ${shades[key].join(' ')};`).join(' ')
+  return (Object.keys(CLINIC_BRAND_VARIABLES) as (keyof ClinicBrandShades)[]).map((key) => `${CLINIC_BRAND_VARIABLES[key]}: ${shades[key].join(' ')};`).join(' ')
 }
 
 /**

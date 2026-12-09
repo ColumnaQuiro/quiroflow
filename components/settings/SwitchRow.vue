@@ -14,8 +14,10 @@ const props = withDefaults(
     description?: string
     disabled?: boolean
     divided?: boolean
+    /** 'ink' is black when on: the redesigned settings pages. */
+    tone?: 'brand' | 'ink'
   }>(),
-  { description: '', disabled: false, divided: true },
+  { description: '', disabled: false, divided: true, tone: 'brand' },
 )
 const emit = defineEmits<{ 'update:modelValue': [boolean] }>()
 const id = `switch-${Math.random().toString(36).slice(2, 9)}`
@@ -42,7 +44,7 @@ function flip() {
       :aria-describedby="description || $slots.default ? `${id}-desc` : undefined"
       :disabled="disabled"
       class="relative my-[9px] h-[26px] w-11 shrink-0 rounded-full disabled:cursor-not-allowed disabled:opacity-50"
-      :class="modelValue ? 'bg-brand' : 'bg-toggle-off'"
+      :class="modelValue ? (tone === 'ink' ? 'bg-ink-900' : 'bg-brand') : 'bg-toggle-off'"
       @click="flip"
     >
       <span class="absolute top-[3px] h-5 w-5 rounded-full bg-surface shadow-card left-[3px] transition-transform" :class="modelValue ? 'translate-x-[18px]' : 'translate-x-0'" />

@@ -174,9 +174,9 @@ const inputClass =
 </script>
 
 <template>
-  <div id="booking-link-builder" class="flex scroll-mt-4 flex-col gap-3 border-t border-line-row px-[18px] pb-4 pt-3.5" data-cy="booking-link-builder">
+  <div id="booking-link-builder" class="flex scroll-mt-4 flex-col gap-3 border-t border-line-row pb-4 pt-3.5" data-cy="booking-link-builder">
     <div class="flex flex-col gap-0.5">
-      <h3 class="text-[14.5px] font-semibold text-ink-900">{{ t('Make a link', 'Crear un enlace') }}</h3>
+      <h3 class="text-[14.5px] font-medium text-ink-900">{{ t('Make a link', 'Crear un enlace') }}</h3>
       <p class="text-[13px] text-ink-500">
         {{
           t(

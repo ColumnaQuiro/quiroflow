@@ -154,7 +154,7 @@ const initials = computed(() => shownName.value.split(/\s+/).filter(Boolean).sli
         <SettingsNav />
         <div class="flex min-w-0 max-w-[980px] flex-1 flex-col gap-4">
           <p class="text-[13.5px] text-ink-muted">
-            {{ t('Your logo, your name and your colour in the patient app, in place of QuiroFlow\'s. The app keeps its name and icon in the stores and on the phone\'s home screen.', 'Tu logo, tu nombre y tu color en la app de pacientes, en lugar de los de QuiroFlow. La app conserva su nombre y su icono en las tiendas y en la pantalla de inicio del teléfono.') }}
+            {{ t('Your logo and your colour, on the booking page and, with the add-on, in the patient app with your name, in place of QuiroFlow\'s. The app keeps its name and icon in the stores and on the phone\'s home screen.', 'Tu logo y tu color, en la reserva online y, con el extra, en la app de pacientes con tu nombre, en lugar de los de QuiroFlow. La app conserva su nombre y su icono en las tiendas y en la pantalla de inicio del teléfono.') }}
           </p>
 
           <UiSkeleton v-if="loading" class="h-[72px] rounded-card" />
@@ -166,7 +166,7 @@ const initials = computed(() => shownName.value.split(/\s+/).filter(Boolean).sli
           >
             <div class="min-w-0 flex-1">
               <p class="text-[14px] font-normal text-ink-900">
-                {{ active ? t('Your patients see this look', 'Tus pacientes ven esta marca') : t('Preview only: your patients still see QuiroFlow', 'Solo vista previa: tus pacientes siguen viendo QuiroFlow') }}
+                {{ active ? t('Your patients see this look, on the booking page and in the app', 'Tus pacientes ven esta marca, en la reserva online y en la app') : t('On the booking page already. In the app, preview only: patients still see QuiroFlow', 'Ya en la reserva online. En la app, solo vista previa: los pacientes siguen viendo QuiroFlow') }}
               </p>
               <p class="mt-0.5 text-[13px] leading-snug text-ink-muted">
                 {{
@@ -208,7 +208,7 @@ const initials = computed(() => shownName.value.split(/\s+/).filter(Boolean).sli
                     logoPath
                       ? t('Square works best. A PNG also goes on the Apple Wallet pass.', 'Mejor cuadrado. Un PNG se usa también en el pase de Apple Wallet.')
                       : fallbackLogoPath
-                        ? t('Using your clinic\'s logo. Upload another one to use it in the app only.', 'Se usa el logo de tu clínica. Sube otro para usarlo solo en la app.')
+                        ? t('Using your clinic\'s logo. Upload another one to use it on the booking page and in the app instead.', 'Se usa el logo de tu clínica. Sube otro para usarlo en su lugar en la reserva online y en la app.')
                         : t('Square works best. A PNG also goes on the Apple Wallet pass. With none, patients see your initials.', 'Mejor cuadrado. Un PNG se usa también en el pase de Apple Wallet. Sin logo, los pacientes ven tus iniciales.')
                   }}
                 </p>

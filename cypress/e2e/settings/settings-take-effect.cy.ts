@@ -26,11 +26,13 @@ describe('Settings take effect where they are used', () => {
       cy.login(account.email, account.password)
       cy.visit('/settings/online-booking')
       cy.get('[data-cy="booking-settings"][data-ready="true"]')
+      cy.get('[data-cy="booking-tab-aspecto"]').click()
+      cy.get('[data-cy="booking-texts-toggle"]').click()
       cy.get('[data-text-key="heading"] input').type('Pide tu cita')
       cy.get('[data-text-key="select_heading"] input').type('¿Con quién quieres venir?')
       cy.get('[data-text-key="any_practitioner_label"] input').type('Primer hueco libre')
-      cy.get('[data-cy="booking-save"]').click()
-      cy.wait('@saveAccount')
+      // Saved on its own once the typing stops.
+      cy.wait('@saveAccount').its('request.body.online_booking_text_overrides').should('deep.include', { any_practitioner_label: 'Primer hueco libre' })
 
       cy.visit(`/book/${account.accountSlug}`)
       cy.contains('h1', 'Pide tu cita').should('be.visible')

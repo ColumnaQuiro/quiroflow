@@ -7,6 +7,7 @@ import { bookingSlotsForDay, bookingWindowsFor, calendarDateKey, clinicHourOf, c
 import { clinicDateOf, DEFAULT_CLINIC_TIMEZONE } from '~/utils/clinicClock'
 import { BOOKING_LANGUAGES, bookingLanguageFromAcceptLanguage, bookingLanguageFromList, bookingLanguageOfTag, type BookingLanguage } from '~/utils/bookingLanguage'
 import { bookingLinkIds, bookingLinkPick, narrowUnlessEmpty } from '~/utils/bookingLink'
+import { CLINIC_BRAND_VARIABLES, clinicBrandPalette, type ClinicBrandShades } from '~/utils/clinicBrandPalette'
 import { parseServiceTranslations, serviceTextIn, translationsAreCurrent, type ServiceTranslations } from '~/utils/serviceTranslations'
 
 definePageMeta({ layout: false })
@@ -58,6 +59,10 @@ interface BookingInfo {
     online_booking_primary_color: string | null
     online_booking_secondary_color: string | null
     online_booking_background_color: string | null
+    // Settings > Brand: the clinic's one colour and its logo. Preferred to the
+    // two colours above, which only the release before this one wrote.
+    brand_color?: string | null
+    brand_logo_path?: string | null
     online_booking_hide_logo: boolean
     online_booking_hide_heading: boolean
     online_booking_hide_language_picker: boolean
@@ -366,17 +371,17 @@ function hexToRgbTriplet(hex: string): string | null {
   const n = parseInt(m[1], 16)
   return `${(n >> 16) & 255} ${(n >> 8) & 255} ${n & 255}`
 }
+// The clinic's colour is Settings > Brand's, the same one the patient app
+// uses: every shade is worked out from it and adjusted until text in it and
+// on it can be read (utils/clinicBrandPalette.ts). The page is always light.
 const brandStyle = computed(() => {
   const style: Record<string, string> = {}
-  const primary = info.value?.account.online_booking_primary_color ? hexToRgbTriplet(info.value.account.online_booking_primary_color) : null
-  const secondary = info.value?.account.online_booking_secondary_color ? hexToRgbTriplet(info.value.account.online_booking_secondary_color) : null
-  const background = info.value?.account.online_booking_background_color ? hexToRgbTriplet(info.value.account.online_booking_background_color) : null
-  if (primary) {
-    style['--color-brand'] = primary
-    style['--color-brand-hover'] = primary
-    style['--color-brand-text'] = primary
+  const account = info.value?.account
+  const palette = clinicBrandPalette(account?.brand_color || account?.online_booking_primary_color)
+  const background = account?.online_booking_background_color ? hexToRgbTriplet(account.online_booking_background_color) : null
+  if (palette) {
+    for (const key of Object.keys(CLINIC_BRAND_VARIABLES) as (keyof ClinicBrandShades)[]) style[CLINIC_BRAND_VARIABLES[key]] = palette.light[key].join(' ')
   }
-  if (secondary) style['--color-brand-tint'] = secondary
   // Overrides the page's own background -- separate from the brand accent
   // colors above, this is what actually shows through around the card when
   // the widget is embedded (e.g. to match a marketing site's own tone).
@@ -460,7 +465,7 @@ function giftDescription(gift: GiftCheck) {
 // computation, no network round trip, so this is safe to compute per-render.
 const clinicLogoUrl = computed(() => {
   if (info.value?.account.online_booking_hide_logo) return null
-  const path = clinic.value?.logo_storage_path
+  const path = info.value?.account.brand_logo_path || clinic.value?.logo_storage_path
   return path ? supabase.storage.from('clinic-logos').getPublicUrl(path).data.publicUrl : null
 })
 

@@ -15,7 +15,7 @@ describe('The booking embed snippet', () => {
   beforeEach(() => {
     cy.seedStaffAccount().then((account) => {
       cy.login(account.email, account.password)
-      cy.visit('/settings/online-booking')
+      cy.visit('/settings/online-booking#avanzado')
     })
   })
 

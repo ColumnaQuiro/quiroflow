@@ -8,6 +8,7 @@ describe('Settings QA: page fixes', () => {
       cy.login(account.email, account.password)
       cy.visit('/settings/online-booking')
       cy.get('[data-cy="booking-settings"][data-ready="true"]')
+      cy.get('[data-cy="booking-tab-descuentos"]').click()
       cy.get('input[placeholder="BIENVENIDA"]').scrollIntoView().type('OTONO')
       // 31 January next year: always ahead, and in winter time (CET, +01:00)
       // like the 31 October this was found on, which itself passed on 1 Nov 2026.

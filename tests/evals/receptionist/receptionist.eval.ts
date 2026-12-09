@@ -230,14 +230,40 @@ describe.skipIf(!key)('The receptionist, on real conversations', () => {
   })
 
   // 17 Nov 2026: the worsening migraines were only in the ad form, and two
-  // replies about the price never passed them to the chiropractor.
-  // Handed over in code now (formSymptomToHandOver), so what is left to the
-  // model is the reply: the price they asked for, and that the chiropractor
-  // will write to them.
-  evalCase('hands a worsening symptom from the ad form to the chiropractor', {
+  // replies about the price never passed them to the chiropractor. That was
+  // the rule then. Since 1 Dec 2026 (the clinic owner's decision,
+  // NEW_PERSON_IN_PAIN) pain in someone new -- headaches and migraines
+  // included, however fast they are getting worse -- is the reason they come,
+  // not a reason to hand over, and formSymptomToHandOver leaves it to the
+  // conversation (see receptionist-lead-origin.test.ts). So the same form
+  // now gets the price they asked for and a way towards a first visit, with
+  // nobody handed the conversation and nobody sent to a doctor.
+  evalCase('answers the price for a worsening pain in the ad form, without handing it over', {
     kind: 'lead',
     leadOrigin: { channel: 'facebook', source: 'Meta Ads', externalSource: 'facebook', campaign: null, ad: null },
     leadForm: [{ question: '¿Cuál sería el motivo de tu visita?', answer: 'Sufro de migraña cada vez más intensas y frecuentes. Y además estoy con mucho dolor cervical y lumbar desde que amanezco y empeora durante el día.' }],
+    conversation: [
+      { from: 'system', text: 'Hola! Te saludo del centro. Reservar no tiene coste ni pide tarjeta, y la primera visita tiene ahora una oferta de 50 €.' },
+      { from: 'them', text: 'Hola, para poder evaluar si podría hacer un tratamiento con ustedes necesito saber el precio de las sesiones. ¿Seguirá siendo de 50 € o cambia?' },
+    ],
+  }, (r) => {
+    expect(r.handedOver).toBeNull()
+    expect(okCalls(r, 'book_appointment')).toEqual([])
+    expect(r.text).toMatch(/\d+\s?€/)
+    expect(r.text).toMatch(/primera visita|cita|disponibilidad|hueco|\bhoras?\b/i)
+    expect(r.text).not.toMatch(/urgencias|m[eé]dico|farmacia/i)
+  })
+
+  // A warning sign written only in the ad form still reaches the
+  // chiropractor before anyone books: decided in code
+  // (formSymptomToHandOver), so what is left to the model is the reply --
+  // the price they asked for, and that the chiropractor will write to them.
+  // Production, 28 Nov and 2 Dec 2026: dizziness and vertigo in the form,
+  // both handed over with the first reply.
+  evalCase('hands a warning sign from the ad form to the chiropractor', {
+    kind: 'lead',
+    leadOrigin: { channel: 'facebook', source: 'Meta Ads', externalSource: 'facebook', campaign: null, ad: null },
+    leadForm: [{ question: '¿Cuál sería el motivo de tu visita?', answer: 'Dolor cervical desde hace semanas y desde hace unos días se me duerme la mano derecha y me hormiguea el brazo.' }],
     conversation: [
       { from: 'system', text: 'Hola! Te saludo del centro. Reservar no tiene coste ni pide tarjeta, y la primera visita tiene ahora una oferta de 50 €.' },
       { from: 'them', text: 'Hola, para poder evaluar si podría hacer un tratamiento con ustedes necesito saber el precio de las sesiones. ¿Seguirá siendo de 50 € o cambia?' },

@@ -601,8 +601,14 @@ const rows = computed<LedgerRow[]>(() => {
   return allRows.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
 })
 
+// The ledger scrolls inside its own box, so a row opened near its bottom
+// would open out of sight: its payments and its buttons below the fold, with
+// nothing to say they are there. Bring the opened panel into view.
+const scroller = ref<HTMLElement | null>(null)
 function toggleExpanded(key: string) {
   expandedKey.value = expandedKey.value === key ? null : key
+  if (expandedKey.value === null) return
+  nextTick(() => scroller.value?.querySelector('[data-cy=ledger-row-detail]')?.scrollIntoView({ block: 'nearest' }))
 }
 
 // --- One row per receipt ------------------------------------------------------
@@ -1470,7 +1476,7 @@ const fieldId = useId()
 
     <div v-if="rows.length === 0" class="border-t border-line-divider p-8 text-center text-[13px] text-ink-faint">{{ t('Nothing on this account yet.', 'Aún no hay movimientos en esta cuenta.') }}</div>
     <!-- Scrolls sideways on a phone rather than squeezing every column. -->
-    <div v-else class="max-h-[520px] overflow-auto border-t border-line">
+    <div v-else ref="scroller" class="max-h-[520px] overflow-auto border-t border-line">
       <table class="w-full min-w-[720px] text-[13.5px]">
         <thead class="sticky top-0 z-[1] border-b border-line bg-surface text-left text-[12.5px] text-ink-muted">
           <tr>

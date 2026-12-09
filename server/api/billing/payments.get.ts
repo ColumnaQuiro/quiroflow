@@ -21,8 +21,10 @@ export interface PlatformPaymentRow {
 // Stripe's Invoices API on the platform billing account (QuiroFlow's own
 // subscription of the clinic, NOT the per-clinic Connect account used to bill
 // patients) -- no local invoice table to keep in sync, Stripe is already the
-// source of truth. Zero-amount invoices (trial start, a $0 plan) are
-// deliberately included, not filtered out.
+// source of truth. The 0 € invoice Stripe issues when a free trial starts (and
+// again when the trial's end moves) is left out: it charges nothing and only
+// made the clinic ask what it was. A 0 € renewal -- a month a coupon covered
+// -- still shows, because that period was really billed.
 export default defineEventHandler(async (event) => {
   const { teamMember } = await requireTeamMember(event)
   if (!teamMember.is_owner) {
@@ -57,7 +59,10 @@ export default defineEventHandler(async (event) => {
 
   const invoices = await stripe.invoices.list({ customer: subscription.stripe_customer_id, limit: 24 })
 
-  const payments: PlatformPaymentRow[] = invoices.data.map((invoice) => {
+  const isTrialPlaceholder = (invoice: (typeof invoices.data)[number]) =>
+    invoice.total === 0 && (invoice.billing_reason === 'subscription_create' || invoice.billing_reason === 'subscription_update')
+
+  const payments: PlatformPaymentRow[] = invoices.data.filter((invoice) => !isTrialPlaceholder(invoice)).map((invoice) => {
     let status: PlatformPaymentRow['status'] = 'pending'
     if (invoice.status === 'paid') status = 'success'
     else if (invoice.status === 'void' || invoice.status === 'uncollectible') status = 'failed'

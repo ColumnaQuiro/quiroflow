@@ -883,7 +883,7 @@ async function holdWhilePaused(
 
 /**
  * Who the run is for, re-read and re-checked before every advance. Null means
- * the run was stopped (or, for a lead, deferred) and there is nothing to do.
+ * the run was stopped and there is nothing to do.
  */
 async function loadSubject(supabase: any, run: SequenceRun): Promise<Subject | null> {
   if (run.lead_id) {
@@ -914,19 +914,6 @@ async function loadSubject(supabase: any, run: SequenceRun): Promise<Subject | n
     }
 
     const verdict = await sequenceStopReason(supabase, run.account_id, lead)
-    if (verdict === 'defer') {
-      // Left running and due again shortly, so the next tick re-asks rather
-      // than this one guessing. Recorded once per outage, not once per tick:
-      // a PracticeHub that is down all afternoon is one line in the history,
-      // not sixteen.
-      const deferral = 'PracticeHub could not be reached to check whether this lead is already a patient; trying again shortly.'
-      await supabase
-        .from('automation_sequence_runs')
-        .update({ resume_at: new Date(Date.now() + SEQUENCE_TICK_MINUTES * 60_000).toISOString(), last_error: deferral })
-        .eq('id', run.id)
-      if (run.last_error !== deferral) await logRunEvent(supabase, run, { outcome: 'deferred', detail: deferral })
-      return null
-    }
     if (verdict) {
       await stopRun(supabase, run, verdict)
       return null

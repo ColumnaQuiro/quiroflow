@@ -105,16 +105,14 @@ describe('The Money tab', () => {
         cy.login(account.email, account.password)
         cy.visit(`/patients/${patient.id}?tab=money`)
 
-        // An em dash in both columns, not a blank: a blank cell reads as
+        // An em dash for the amount, not a blank: a blank cell reads as
         // "not filled in yet" rather than "deliberately nothing".
         cy.contains('tr', 'Visit from Bono 10').within(() => {
-          cy.get('[data-cy=ledger-debit]').should('have.text', '—')
-          cy.get('[data-cy=ledger-credit]').should('have.text', '—')
+          cy.get('[data-cy=ledger-amount]').should('have.text', '—')
+          cy.get('[data-cy=ledger-paid-with]').should('have.text', 'Bono 10')
         })
         cy.contains('tr', 'Visit from Bono 10').should('contain.text', 'Paid when the bono was bought')
 
-        // And the footer states the rule once, for whoever meets an em-dash
-        // row without having read the note.
         // Singular or plural -- the footer counts, and one row says
         // "1 entry".
         //
@@ -123,7 +121,6 @@ describe('The Money tab', () => {
         // without this asserts where the page happens to be scrolled to, not
         // whether the footer is there.
         cy.contains(/\d+ entr(y|ies)/).scrollIntoView().should('be.visible')
-        cy.contains('the money moved when the bono was bought').scrollIntoView().should('be.visible')
         cy.contains('Outstanding').scrollIntoView().should('be.visible')
       })
     })

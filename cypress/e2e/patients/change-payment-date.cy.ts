@@ -35,7 +35,8 @@ describe('Changing a payment date', () => {
             expect(before, 'a factura for the payment').to.have.length(1)
             const factura = before[0]
 
-            cy.contains('tr', 'Payment — Cash').click()
+            cy.contains('tr', 'Receipt').click()
+            cy.contains('[data-cy=ledger-payment]', 'Cash').find('[data-cy=ledger-payment-actions]').click()
             cy.get('[data-cy=payment-change-date]').click()
             cy.get('[data-cy=payment-date-modal]').within(() => {
               // What does not move with it is said before saving.
@@ -96,7 +97,8 @@ describe('Changing a payment date', () => {
           cy.task('db:createPayment', { accountId: account.accountId, invoiceId: invoice.id, amountCents: 4400, method: 'card', stripePaymentIntentId: `pi_test_change_date_${Date.now()}` }).then((payment: any) => {
             cy.login(account.email, account.password)
             cy.visit(`/patients/${patient.id}?tab=billing`)
-            cy.contains('tr', 'Payment — Card').click()
+            cy.contains('tr', 'Receipt').click()
+            cy.contains('[data-cy=ledger-payment]', 'Card').find('[data-cy=ledger-payment-actions]').click()
             cy.contains('Automatic (card on file)').should('be.visible')
             cy.get('[data-cy=payment-change-date]').should('not.exist')
 

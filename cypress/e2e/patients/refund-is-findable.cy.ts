@@ -29,38 +29,32 @@ describe('Finding the refund', () => {
         ),
     )
 
-  it('offers Refund on the ledger row without expanding it', () => {
+  it('offers Refund one click from the ledger row', () => {
     cy.viewport(1440, 900)
     seedPaidReceipt().then(({ account, patient }) => {
       cy.login(account.email, account.password)
       cy.visit(`/patients/${patient.id}?tab=money`)
 
-      // Collapsed. Nothing has been clicked open, which is the whole point --
-      // this used to require knowing the detail panel was there.
+      // A row has no menu of its own any more: opening it shows the receipt,
+      // its payments and every action on it as buttons. So Refund is one
+      // click on the row away, and it has to be visible when it gets there.
       //
       // Scrolled to first: the ledger sits below the bonos and memberships
-      // now, so the row starts off-screen at 900px. Only the VERTICAL
-      // position changes -- the two horizontal measurements below are
-      // viewport-relative and still mean exactly what they meant.
-      //
-      // Every row carries its actions button, and Refund is one click into it:
-      // the collapsed row is where a refund is looked for.
-      cy.contains('tr', 'Receipt').scrollIntoView().should('be.visible').find('[data-cy=ledger-row-actions]').as('actions').should('be.visible')
+      // now, so the row starts off-screen at 900px.
+      cy.contains('tr', 'Receipt').scrollIntoView().should('be.visible').click()
+      cy.get('[data-cy=ledger-row-detail]').contains('button', /^Refund…$/).as('refund').should('be.visible')
 
-      // Visible in the sense that matters: the action column is the last in a
-      // table that was already using the full width, so "renders" is not the
-      // same as "can be seen". be.visible would not catch it being pushed off
-      // the side, and the whole change is worthless if it is.
+      // Visible in the sense that matters: be.visible would not catch the
+      // button being pushed off the side of a table that widened the page.
       cy.document().then((doc) => {
         expect(doc.documentElement.scrollWidth, 'the ledger did not widen the page').to.be.at.most(doc.documentElement.clientWidth + 1)
       })
-      cy.get('@actions').then(($b) => {
+      cy.get('@refund').then(($b) => {
         const box = $b[0].getBoundingClientRect()
         expect(box.width, 'the button has been laid out').to.be.greaterThan(0)
         expect(box.right, 'and sits inside the viewport').to.be.at.most(Cypress.config('viewportWidth'))
       })
-      cy.get('@actions').click()
-      cy.get('[role=menu]').contains('[role=menuitem]', 'Refund…').should('be.visible').click()
+      cy.get('@refund').click()
       cy.contains('Reason (optional)').should('be.visible')
     })
   })

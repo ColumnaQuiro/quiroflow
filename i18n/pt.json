@@ -12884,6 +12884,11 @@
   "Records brought in by imports": "Registos trazidos por importações",
   "More than a year old": "Com mais de um ano",
   "activity log archive": "arquivo do registo de atividade",
-  "Entries more than a year old, and the entry each import left for every record it brought in, are kept in these files instead of the list above. Each file holds the entries one per line, as JSON.": "As entradas com mais de um ano, e a que cada importação deixou por cada registo que trouxe, ficam guardadas nestes ficheiros em vez de na lista acima. Cada ficheiro tem uma entrada por linha, em JSON."
+  "Entries more than a year old, and the entry each import left for every record it brought in, are kept in these files instead of the list above. Each file holds the entries one per line, as JSON.": "As entradas com mais de um ano, e a que cada importação deixou por cada registo que trouxe, ficam guardadas nestes ficheiros em vez de na lista acima. Cada ficheiro tem uma entrada por linha, em JSON.",
+  "Bono payment": "Pagamento do pack",
+  "Payment on account": "Pagamento por conta",
+  "Not on a bono": "Sem pack",
+  "By bono": "Por pack",
+  "Account ledger actions": "Ações da conta corrente"
  }
 }

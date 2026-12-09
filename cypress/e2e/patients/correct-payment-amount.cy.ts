@@ -20,7 +20,8 @@ describe('Correcting a payment amount', () => {
           cy.get('@form').contains('button', 'Record payment').click()
           cy.contains('button', 'Recording…').should('not.exist')
 
-          cy.contains('tr', 'Payment — Cash').click()
+          cy.contains('tr', 'Receipt').click()
+          cy.contains('[data-cy=ledger-payment]', 'Cash').find('[data-cy=ledger-payment-actions]').click()
           cy.get('[data-cy=payment-correct-amount]').click()
           cy.get('[data-cy=payment-amount-modal]').within(() => {
             // The same amount is not a correction, and neither is one with no reason.
@@ -72,7 +73,8 @@ describe('Correcting a payment amount', () => {
 
           cy.login(account.email, account.password)
           cy.visit(`/patients/${patient.id}?tab=billing`)
-          cy.contains('tr', 'Payment — Card').click()
+          cy.contains('tr', 'Receipt').click()
+          cy.contains('[data-cy=ledger-payment]', 'Card').find('[data-cy=ledger-payment-actions]').click()
           cy.contains('Automatic (card on file)').should('be.visible')
           cy.get('[data-cy=payment-correct-amount]').should('not.exist')
         })

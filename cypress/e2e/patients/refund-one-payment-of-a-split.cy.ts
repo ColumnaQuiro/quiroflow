@@ -44,8 +44,9 @@ describe('Refunding one payment of a split', () => {
 
         // The card half only. The cash half sits in the same ledger and must
         // be left alone by all of this.
-        cy.contains('tr', 'Payment — Card').click()
-        cy.contains('button', 'Refund…').click()
+        cy.contains('tr', 'Receipt').click()
+        cy.contains('[data-cy=ledger-payment]', 'Card').find('[data-cy=ledger-payment-actions]').click()
+        cy.contains('[role=menuitem]', 'Refund…').click()
 
         // Capped at the €20 that arrived on the card, NOT the €50 the receipt
         // was paid -- which is the whole point.
@@ -101,8 +102,9 @@ describe('Refunding one payment of a split', () => {
           cy.login(account.email, account.password)
           cy.visit(`/patients/${patient.id}?tab=billing`)
 
-          cy.contains('tr', 'Payment — Card').click()
-          cy.contains('button', 'Refund…').click()
+          cy.contains('tr', 'Receipt').click()
+          cy.contains('[data-cy=ledger-payment]', 'Card').find('[data-cy=ledger-payment-actions]').click()
+          cy.contains('[role=menuitem]', 'Refund…').click()
 
           // Asking for the receipt's full €50 against a €20 payment: the
           // submit stays disabled rather than quietly writing it.
@@ -129,12 +131,11 @@ describe('Refunding one payment of a split', () => {
           // own remaining room drops with it, which is what stops the same
           // €20 going back a second time by the other route.
           cy.reload()
-          cy.contains('tr', 'Payment — Card').click()
-          cy.get('body').then(($b) => {
-            expect($b.text(), 'no refund left on this payment').to.not.contain('Refund… 20,00 €')
-          })
           cy.contains('tr', 'Receipt').click()
-          cy.contains('button', 'Refund…').click()
+          cy.contains('[data-cy=ledger-payment]', 'Card').find('[data-cy=ledger-payment-actions]').click()
+          cy.get('[role=menu]').should('exist').and('not.contain.text', 'Refund…')
+          cy.contains('[data-cy=ledger-payment]', 'Card').find('[data-cy=ledger-payment-actions]').click()
+          cy.get('[data-cy=ledger-row-detail]').contains('button', /^Refund…$/).click()
           // Only the cash half remains.
           cy.contains('up to 30,00 €').should('exist')
         })

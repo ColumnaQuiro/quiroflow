@@ -55,7 +55,7 @@ describe('A ledger that could not load says so', () => {
         // Not an empty ledger, and not a partial one either: the EUR 30 that
         // did load must not be presented as this patient's whole history.
         cy.contains('Nothing on this account yet').should('not.exist')
-        cy.contains('tr', 'Payment — Cash').should('not.exist')
+        cy.contains('tr', 'Payment on account').should('not.exist')
       })
     })
   })

@@ -11,6 +11,15 @@ interface Body {
   interval: 'day' | 'week' | 'month' | 'year'
   intervalCount: number
   installmentsAlreadyPaid?: number // e.g. patient paid the 1st of 2 installments in cash already
+  // YYYY-MM-DD of the first charge, for a membership whose first period was
+  // already paid at the desk. Empty, today or past = charge now.
+  startDate?: string
+}
+
+// Noon UTC on the day asked for: the same calendar day in Spain, summer or
+// winter, and never a moment Stripe could read as already past.
+function startOfChargeDay(day: string): number {
+  return Math.floor(Date.parse(`${day}T12:00:00Z`) / 1000)
 }
 
 function addInterval(date: Date, interval: Body['interval'], count: number): Date {
@@ -57,8 +66,23 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'No installments left to charge via Stripe' })
   }
 
+  if (body.startDate && !/^\d{4}-\d{2}-\d{2}$/.test(body.startDate)) {
+    throw createError({ statusCode: 400, statusMessage: 'startDate must be YYYY-MM-DD' })
+  }
+  if (body.startDate && skip > 0) {
+    throw createError({ statusCode: 400, statusMessage: 'Give either startDate or installmentsAlreadyPaid, not both' })
+  }
+
   const unitAmount = body.installments ? Math.round(body.totalAmountCents / body.installments) : body.totalAmountCents
-  const startDate = skip > 0 ? Math.floor(addInterval(new Date(), body.interval, skip * body.intervalCount).getTime() / 1000) : 'now'
+  // A start in the future is what keeps a period paid at the desk from being
+  // charged again on the card the moment autopay is set up.
+  const askedStart = body.startDate ? startOfChargeDay(body.startDate) : null
+  const startDate =
+    skip > 0
+      ? Math.floor(addInterval(new Date(), body.interval, skip * body.intervalCount).getTime() / 1000)
+      : askedStart && askedStart > Math.floor(Date.now() / 1000)
+        ? askedStart
+        : 'now'
 
   const { stripe, options } = await stripeClientFor(event, teamMember.account_id, account)
   let schedule: Stripe.SubscriptionSchedule

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Json } from '~/types/database.types'
 import type { DocField } from '~/utils/docFields'
-import { appendToNote, blankNoteFields, composeTemplatedNote, copyNoteValues, patientAnswerIndex, prefillNoteFields, withOriginsCleared } from '~/utils/noteTemplates'
+import { appendToNote, blankNoteFields, composeTemplatedNote, copyNoteValues, noteFieldAnswered, patientAnswerIndex, prefillNoteFields, withOriginsCleared } from '~/utils/noteTemplates'
 
 // Today's note on a clinic's own template (utils/noteTemplates.ts), where My
 // Day would otherwise show the four SOAP boxes. It is the same visit_notes
@@ -59,6 +59,11 @@ async function lastNoteFields(): Promise<DocField[] | null> {
   return Array.isArray(row?.fields) ? row.fields : null
 }
 
+// The last note on this template, read once on opening: the fields set to
+// remember it start from it, and "Copiar última nota" copies all of it.
+const lastFields = ref<DocField[] | null>(null)
+const copied = ref(false)
+
 async function load() {
   loading.value = true
   if (props.note) {
@@ -66,6 +71,7 @@ async function load() {
     fields.value = props.note.fields
     autosave.reset()
     loading.value = false
+    lastFields.value = await lastNoteFields()
     return
   }
   const blank = blankNoteFields(props.template.fields)
@@ -75,10 +81,11 @@ async function load() {
     wantsAnswers
       ? supabase.from('patient_docs').select('template_id, fields, completed_at').eq('patient_id', props.patientId).not('completed_at', 'is', null).order('completed_at', { ascending: false }).limit(20)
       : Promise.resolve({ data: [] }),
-    wantsLast ? lastNoteFields() : Promise.resolve(null),
+    lastNoteFields(),
   ])
+  lastFields.value = last
   const answers = patientAnswerIndex((docs.data as { template_id: string | null; fields: unknown }[] | null) ?? [])
-  fields.value = prefillNoteFields(blank, { answers, last }, t)
+  fields.value = prefillNoteFields(blank, { answers, last: wantsLast ? last : null }, t)
   loading.value = false
 }
 onMounted(load)
@@ -101,14 +108,21 @@ async function save(): Promise<boolean> {
 }
 
 async function copyLastNote() {
-  const last = await lastNoteFields()
+  const last = lastFields.value ?? (await lastNoteFields())
   if (!last) {
     showToast(t('This patient has no earlier note on this template.', 'Este paciente no tiene una nota anterior con esta plantilla.'), 'info')
     return
   }
   fields.value = copyNoteValues(fields.value, last, t)
+  copied.value = true
   autosave.changed()
 }
+/**
+ * Offered while the practitioner has written nothing (what arrived filled in
+ * from the patient or the last note does not count) and there is a last note
+ * on this template to copy.
+ */
+const canCopyLast = computed(() => !loading.value && !copied.value && !!lastFields.value?.some(noteFieldAnswered) && !fields.value.some((f) => !f.origin && noteFieldAnswered(f)))
 
 /** A form answer or a section of the last visit, added to the note's first text field. */
 function bringSection(_section: string, text: string) {
@@ -133,7 +147,7 @@ function retry() {
 
 // Where the note stands is drawn by the page (Mi Día's line at the bottom
 // right), as it is for the SOAP note.
-defineExpose({ save, copyLastNote, setListingLine, bringSection, saveState, saveErrorKind, savedAt, retry })
+defineExpose({ save, copyLastNote, canCopyLast, setListingLine, bringSection, saveState, saveErrorKind, savedAt, retry })
 </script>
 
 <template>

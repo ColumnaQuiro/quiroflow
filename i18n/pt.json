@@ -1967,7 +1967,9 @@
   "Moving {0}": "A mover {0}",
   "Placing {0}": "A colocar {0}",
   "{0} unused": "{0} por usar",
-  "Today in the clinic · {0} in": "Hoje na clínica · {0} presentes"
+  "Today in the clinic · {0} in": "Hoje na clínica · {0} presentes",
+  "Next visit · {0}": "Próxima consulta · {0}",
+  "Move the visit on {0}": "Mover a consulta de {0}"
  },
  "s": {
   "Your role shows no money.": "A sua função não mostra valores monetários.",
@@ -12870,6 +12872,10 @@
   "Change the patient type": "Mudar o tipo de paciente",
   "tap a time": "toque numa hora",
   "Spent first at the next charge": "Desconta-se na próxima cobrança",
-  "Today's shift": "Turno de hoje"
+  "Today's shift": "Turno de hoje",
+  "Could not load their visits.": "Não foi possível carregar as suas consultas.",
+  "They have no visit booked any more.": "Já não tem nenhuma consulta marcada.",
+  "Next visit · unconfirmed": "Próxima consulta · por confirmar",
+  "See it in the calendar": "Ver na agenda"
  }
 }

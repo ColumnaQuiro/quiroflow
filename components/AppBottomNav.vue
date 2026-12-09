@@ -110,9 +110,11 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
       >
         <span class="relative flex">
           <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" :stroke-width="isActive(item.to, item.exact) ? 1.9 : 1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="item.icon" /></svg>
+          <!-- Pinned by its left edge inside the icon's corner, so "99+"
+               grows away from the icon instead of over it (9 Dec 2026). -->
           <span
             v-if="tabCount(item) > 0"
-            class="absolute -right-2.5 -top-1.5 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-brand px-1 tabular-nums text-[11px] font-normal leading-none text-brand-on"
+            class="absolute left-[14px] -top-1.5 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-brand px-1 tabular-nums text-[11px] font-normal leading-none text-brand-on"
             data-cy="bottom-nav-badge"
           >{{ tabCount(item) > 99 ? '99+' : tabCount(item) }}</span>
         </span>

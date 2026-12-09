@@ -1967,7 +1967,9 @@
   "Moving {0}": "{0} wird verschoben",
   "Placing {0}": "{0} wird eingeplant",
   "{0} unused": "{0} ungenutzt",
-  "Today in the clinic · {0} in": "Heute in der Praxis · {0} da"
+  "Today in the clinic · {0} in": "Heute in der Praxis · {0} da",
+  "Next visit · {0}": "Nächster Termin · {0}",
+  "Move the visit on {0}": "Termin am {0} verschieben"
  },
  "s": {
   "Your role shows no money.": "Ihre Rolle zeigt keine Geldbeträge.",
@@ -12870,6 +12872,10 @@
   "Change the patient type": "Patiententyp ändern",
   "tap a time": "tippe auf eine Uhrzeit",
   "Spent first at the next charge": "Wird bei der nächsten Abrechnung zuerst verrechnet",
-  "Today's shift": "Heutige Schicht"
+  "Today's shift": "Heutige Schicht",
+  "Could not load their visits.": "Die Termine konnten nicht geladen werden.",
+  "They have no visit booked any more.": "Es ist kein Termin mehr gebucht.",
+  "Next visit · unconfirmed": "Nächster Termin · unbestätigt",
+  "See it in the calendar": "Im Kalender ansehen"
  }
 }

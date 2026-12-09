@@ -851,8 +851,16 @@ watch(selectedKey, (key) => {
   if (key) scrollThreadToBottom()
 })
 
-// The patient's next visit, in the thread header (useNextVisit).
-const { next: nextVisit, loaded: nextVisitLoaded } = useNextVisit(() => selected.value?.patientId)
+// The patient's next visit, in the thread header (useNextVisit). A tap opens
+// InboxVisitSheet over the chat -- move it, cancel it, their other visits --
+// instead of the visit screen, which had neither (9 Dec 2026, canvas A).
+const { next: nextVisit, loaded: nextVisitLoaded, reload: reloadNextVisit } = useNextVisit(() => selected.value?.patientId)
+const visitSheetOpen = ref(false)
+watch(() => selected.value?.patientId, () => (visitSheetOpen.value = false))
+function onVisitCancelled(message: string) {
+  showNotice(message)
+  void reloadNextVisit()
+}
 // Whether our WhatsApps reach them at all, as on web (pages/inbox.vue):
 // asked again when a status or a message lands on this thread.
 const { unreachableSince, reload: reloadReach } = useWhatsappReach(() => ({
@@ -1908,6 +1916,8 @@ const { active } = useKeptAlive({
   onReturn: () => {
     scheduleLoad()
     if (selectedKey.value) markRead(selectedKey.value)
+    // Back from the Calendar, where the sheet's Mover put the visit down.
+    void reloadNextVisit()
   },
 })
 const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouchMove, onTouchEnd } = usePullToRefresh(listEl, () => load({ silent: true }))
@@ -2252,7 +2262,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
         </span>
         <template v-if="selected.patientId && nextVisitLoaded">
           <span aria-hidden="true">·</span>
-          <NuxtLink v-if="nextVisit" :to="`/calendar/${nextVisit.id}`" class="shrink-0 font-normal text-brand-text" data-cy="thread-next-visit">{{ t('Next', 'Próxima') }}: {{ nextVisitWhen(nextVisit.starts_at) }}</NuxtLink>
+          <button v-if="nextVisit" type="button" class="shrink-0 font-normal text-brand-text" aria-haspopup="dialog" data-cy="thread-next-visit" @click="visitSheetOpen = true">{{ t('Next', 'Próxima') }}: {{ nextVisitWhen(nextVisit.starts_at) }}</button>
           <span v-else class="shrink-0 font-normal text-warning-text" data-cy="thread-next-visit">{{ t('Nothing booked', 'Sin cita') }}</span>
         </template>
         <template v-else-if="selected.phoneNumber"><span aria-hidden="true">·</span><span class="shrink-0">{{ selected.phoneNumber }}</span></template>
@@ -2659,6 +2669,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
       @done="onSignedUp"
       @close="signupIntent = null"
     />
+    <InboxVisitSheet v-if="visitSheetOpen && selected?.patientId" :patient-id="selected.patientId" :patient-name="selected.name" @cancelled="onVisitCancelled" @close="visitSheetOpen = false" />
     <InboxLinkSheet v-if="linkOpen && selected?.phoneNumber" :phone-number="selected.phoneNumber" @linked="onLinked" @close="linkOpen = false" />
 
     <WhatsAppTemplateSheet

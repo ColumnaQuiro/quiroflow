@@ -97,7 +97,7 @@ async function loadAccountSettings() {
   referralReward.value = data?.referral_reward_text ?? ''
   brandColor.value = data?.patient_app_brand_color ?? null
   brandLogoPath.value = data?.patient_app_brand_logo_path ?? null
-  saved.value = columns()
+  saved.value = { ...(columns() as Record<string, unknown>), online_booking_success_url: data?.online_booking_success_url ?? null }
   loading.value = false
 }
 onMounted(loadAccountSettings)
@@ -125,7 +125,9 @@ function columns(): TablesUpdate<'accounts'> {
 
 // What the database holds, so a save writes only what changed: the settings
 // guard asks for the permission of every column an update changes.
-const saved = ref<TablesUpdate<'accounts'>>({})
+// A plain record in a shallowRef: the accounts row type, unwrapped by a ref,
+// is more than the type checker will instantiate (TS2589).
+const saved = shallowRef<Record<string, unknown>>({})
 const saveState = ref<'idle' | 'saving' | 'saved' | 'error'>('idle')
 
 async function writeAccount(update: TablesUpdate<'accounts'>) {
@@ -138,7 +140,7 @@ async function writeAccount(update: TablesUpdate<'accounts'>) {
     showToast(error?.message ?? t('This change was not saved.', 'No se ha guardado el cambio.'), 'error')
     return false
   }
-  saved.value = { ...saved.value, ...update }
+  saved.value = { ...saved.value, ...(update as Record<string, unknown>) }
   saveState.value = 'saved'
   return true
 }
@@ -146,7 +148,7 @@ async function writeAccount(update: TablesUpdate<'accounts'>) {
 async function saveChanges() {
   const now = columns()
   const changed: TablesUpdate<'accounts'> = {}
-  for (const [key, value] of Object.entries(now) as [keyof TablesUpdate<'accounts'>, unknown][]) {
+  for (const [key, value] of Object.entries(now)) {
     if (JSON.stringify(value) !== JSON.stringify(saved.value[key])) (changed as Record<string, unknown>)[key] = value
   }
   await writeAccount(changed)

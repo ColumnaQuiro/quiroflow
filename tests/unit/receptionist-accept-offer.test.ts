@@ -10,7 +10,7 @@ const book = vi.fn()
 vi.mock('~/server/utils/receptionistBooking', () => ({ bookingTool: () => book }))
 const announce = vi.fn(async (..._args: unknown[]) => {})
 vi.mock('~/server/utils/receptionistSend', () => ({ announceHandover: (...args: unknown[]) => announce(...args) }))
-const { acceptOfferedTime, handOverAcceptedUnbooked, keepOffer } = await import('../../server/utils/receptionistOffers')
+const { acceptOfferedTime, choseAutoOfferedTime, handOverAcceptedUnbooked, keepOffer } = await import('../../server/utils/receptionistOffers')
 
 type Row = Record<string, any>
 
@@ -135,6 +135,27 @@ describe('a time accepted from its offer', () => {
   })
 })
 
+describe('a time tapped from an offer that went with a handover', () => {
+  // The reply that offered the times also handed the conversation over; the
+  // patient tapped one, thanked, and nothing booked it (8 Dec 2026).
+  const chose = (db: ReturnType<typeof fakeDb>, inbound: string[]) => choseAutoOfferedTime({ service: db, accountId: ACCOUNT, conversationKey: PATIENT, ours, inbound })
+
+  it('is a time the code can book through the handover', async () => {
+    expect(await chose(fakeDb({ receptionist_offers: [offerRow()] }), ['miércoles 2 · 16:30', 'Gracias y disculpa las molestias.', 'El miércoles 2 estoy ahí'])).toBe(true)
+  })
+
+  it('is not, from an offer the code may not book alone, or for anything but the time', async () => {
+    expect(await chose(fakeDb({ receptionist_offers: [offerRow({ auto: false })] }), ['miércoles 2 · 16:30'])).toBe(false)
+    expect(await chose(fakeDb({ receptionist_offers: [offerRow()] }), ['miércoles 2 · 16:30', '¿y lo de la muela se lo decís?'])).toBe(false)
+    expect(await chose(fakeDb({ receptionist_offers: [offerRow()] }), ['Gracias'])).toBe(false)
+  })
+
+  it('is not, once anything was said after the offer', async () => {
+    expect(await choseAutoOfferedTime({ service: fakeDb({ receptionist_offers: [offerRow()] }), accountId: ACCOUNT, conversationKey: PATIENT, ours: { ...ours, sentByAi: false }, inbound: ['miércoles 2 · 16:30'] })).toBe(false)
+    expect(await choseAutoOfferedTime({ service: fakeDb({ receptionist_offers: [offerRow()] }), accountId: ACCOUNT, conversationKey: PATIENT, ours: { ...ours, createdAt: '2026-11-23T09:40:00.000Z' }, inbound: ['miércoles 2 · 16:30'] })).toBe(false)
+  })
+})
+
 describe('a time chosen that the code cannot book alone', () => {
   // 13 Nov 2026: a mother chose a time for her daughter, was asked the
   // daughter's name, did not answer, and the time was gone.
@@ -231,6 +252,13 @@ describe('a time accepted that the diary does not have', () => {
       expect(await handOverAcceptedUnbooked(fakeDb(tables({ whatsapp_messages: [tap, asked, answer] })))).toEqual([])
       expect(announce).not.toHaveBeenCalled()
     })
+  })
+
+  it('is passed to a person when the tap came with a thanks', async () => {
+    // A tap and "Vale gracias perdón" read as no choice at all, so this job
+    // never found the accepted time either (1 Dec 2026).
+    const thanks = { ...tap, body_preview: 'Vale gracias perdón', created_at: '2026-11-23T09:35:20.000Z' }
+    expect(await handOverAcceptedUnbooked(fakeDb(tables({ whatsapp_messages: [tap, thanks] })))).toEqual([{ key: PATIENT, outcome: 'handed_over' }])
   })
 
   it('waits while the reply may still be on its way, and for an answer that accepts nothing', async () => {

@@ -300,6 +300,20 @@ function onlyCourtesy(text: string): boolean {
   return words.length > 0 && words.every((word) => COURTESY.has(word) || /^\p{Extended_Pictographic}+$/u.test(word))
 }
 
+/** An apology, on top of COURTESY: "disculpa las molestias", "perdón". */
+const SORRY = new Set(['y', 'e', 'and', 'perdon', 'perdona', 'perdonad', 'perdone', 'disculpa', 'disculpad', 'disculpe', 'disculpas', 'las', 'molestias', 'lo', 'siento', 'sorry'])
+
+/**
+ * Whether a message is only a thanks, an "ok" or an apology -- nothing that
+ * says which time, or asks anything. "Vale gracias perdón" sent right after
+ * tapping an offered time is still that tap (matchAcceptedSlot).
+ */
+export function isOnlyThanksOrSorry(text: string): boolean {
+  if (isReactionBody(text)) return true
+  const words = normalized(text).split(' ').filter(Boolean)
+  return words.length > 0 && words.every((word) => COURTESY.has(word) || SORRY.has(word) || /^\p{Extended_Pictographic}+$/u.test(word))
+}
+
 /**
  * Words a "no thank you" or a season's greeting is made of, on top of
  * COURTESY. Never "sí": that is the answer a campaign is waiting for.

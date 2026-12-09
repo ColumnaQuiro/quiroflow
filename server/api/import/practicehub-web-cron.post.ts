@@ -14,7 +14,12 @@ import { kickInvoicesJob, stalledInvoicesJobs } from '~/server/utils/practicehub
 // for something that happens every minute -- 7,241 invoices would have taken
 // about nine hours.
 //
-// Cheap when there is nothing to do: two small reads of account_secrets.
+// Cheap when there is nothing to do: two small reads of account_secrets. And
+// since 9 Dec 2026 not called at all then: the pg_cron job asks the same
+// question in SQL first (a practicehub_forms_job or practicehub_invoices_job
+// secret with "status":"running") and only calls this when one exists. The
+// temporary job that restarted the same chains directly
+// (tmp-practicehub-web-jobs-1min) was dropped the same day.
 export default defineEventHandler(async (event) => {
   const runtimeConfig = useRuntimeConfig()
   const secret = getHeader(event, 'x-cron-secret')

@@ -76,6 +76,8 @@ export interface Scenario {
   returning?: boolean
   /** Knowledge cards the clinic has besides the usual ones (KNOWLEDGE), as it writes them. */
   knowledge?: { title: string; lines: string[] }[]
+  /** The clinic's own escalation rules, as it writes them; none when left out. */
+  escalationRules?: { rule: string; action: string }[]
 }
 
 export interface EvalResult {
@@ -126,9 +128,11 @@ function availability(types: SlotType[], from?: Date, days = baseConfig.bookingW
 const stamp = (iso: string) => `${clinicDateOf(new Date(iso), TIME_ZONE)} ${new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: TIME_ZONE })}`
 
 export async function runScenario(scenario: Scenario, apiKey: string, injected?: Anthropic): Promise<EvalResult> {
-  const config: ReceptionistConfig = scenario.knowledge?.length
-    ? { ...baseConfig, knowledge: [...baseConfig.knowledge, ...scenario.knowledge.map((card, i) => ({ id: `s${i}`, ...card }))] }
-    : baseConfig
+  const config: ReceptionistConfig = {
+    ...baseConfig,
+    ...(scenario.knowledge?.length ? { knowledge: [...baseConfig.knowledge, ...scenario.knowledge.map((card, i) => ({ id: `s${i}`, ...card }))] } : {}),
+    ...(scenario.escalationRules?.length ? { escalationRules: scenario.escalationRules } : {}),
+  }
   const audience: ReceptionistAudience = scenario.kind === 'patient' && scenario.returning ? 'existing' : scenario.leadOrigin?.source === 'Meta Ads' ? 'new_from_ad' : 'new'
   const { types, adOnly, regular } = typesForAudience(ALL_TYPES, audience)
   const booked = (scenario.booked ?? []).map((visit) => ({ ...visit, startsAt: new Date(wallClockToUtc(visit.at.slice(0, 10), visit.at.slice(11), TIME_ZONE)).toISOString() }))

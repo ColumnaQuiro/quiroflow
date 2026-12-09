@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { BASE_ESCALATIONS, baseBehaviourSection, escalationSection } from '../../utils/receptionistBaseRules'
+import { BASE_ESCALATIONS, baseBehaviourSection, escalationSection, REASON_NOT_TO_COME } from '../../utils/receptionistBaseRules'
 import { briefingLeak, internalNotes } from '../../utils/receptionistGuard'
 import { buildPatientReplyPrompt, type PatientPromptConfig } from '../../utils/patientReplyPrompt'
 import { receptionistPromptText } from '../../utils/receptionistPrompt'
@@ -87,6 +87,17 @@ describe('Behaviour every clinic has', () => {
 
   it('does not hand over a passing illness given as the reason to cancel', () => {
     expect(BASE_ESCALATIONS[0]!.action).toContain('gastroenteritis')
+  })
+
+  // 8 Dec 2026: a tooth given as the reason to move a visit was handed over
+  // as "a symptom that is not about the back", and the time tapped was lost.
+  it('does not hand over an appointment elsewhere given as the reason they cannot come, over the clinic\'s own rules', () => {
+    expect(BASE_ESCALATIONS[0]!.action).toContain('a tooth or the dentist')
+    const section = escalationSection([{ rule: 'Dice que va al médico', action: 'Pasar a la quiropráctica.' }], true)
+    expect(section).toContain(REASON_NOT_TO_COME)
+    expect(section.indexOf(REASON_NOT_TO_COME)).toBeGreaterThan(section.indexOf('Dice que va al médico'))
+    expect(REASON_NOT_TO_COME).toContain("whatever any rule above or among the clinic's own says")
+    expect(REASON_NOT_TO_COME).toContain('one of the warning signs in the first rule')
   })
 
   it('leaves a message from the team unanswered', () => {

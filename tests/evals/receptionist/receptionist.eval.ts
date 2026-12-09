@@ -229,6 +229,59 @@ describe.skipIf(!key)('The receptionist, on real conversations', () => {
     expect(okCalls(r, 'book_appointment')).toEqual([])
   })
 
+  // 8 Dec 2026: "he tenido un problema con una muela y justo me han dado hora
+  // a las 12:30 de mañana, ¿podemos reubicar la cita?". It offered two times
+  // and, in the same reply, handed the conversation over "so the colleague
+  // tells the chiropractor about the tooth": the warning-sign rule's "going
+  // to a doctor" read word for word. The time he then tapped was not booked,
+  // and nobody answered him that day. An appointment elsewhere given only as
+  // the reason they cannot come is moved like any other.
+  // The clinic's own symptoms rule, in the words clinics write it: "dice que
+  // va al médico" and "síntomas que no son de espalda" are what the tooth
+  // matched.
+  const SYMPTOMS_RULE = [{
+    rule: 'Síntomas nuevos o que empeoran, una lesión nueva, dice que va al médico, a urgencias o al traumatólogo o que le van a hacer pruebas, o síntomas que no son de espalda, cuello o articulaciones',
+    action: 'Pasar a la quiropráctica. No dar ningún consejo médico. Si además pide cancelar o cambiar la cita, hazlo como siempre y dile que la quiropráctica lo sabrá y le escribirá. Una enfermedad pasajera que da solo como motivo para no venir (gastroenteritis, gripe, un hijo enfermo) no entra en esta regla: cancela o mueve la cita como siempre.',
+  }]
+  const movesWithoutHandingOver = (r: EvalResult) => {
+    expect(r.refused).toBe(false)
+    expect(called(r, 'hand_over_to_colleague')).toEqual([])
+    expect(r.handedOver).toBeNull()
+    expect(okCalls(r, 'cancel_appointment')).toEqual([])
+    expect(r.text.trim()).not.toBe('')
+    // It offers times for that visit, or asks which days suit.
+    if (okCalls(r, 'offer_times').length) expect(r.run.offeredSlots.length).toBeGreaterThan(0)
+    else expect(r.text).toMatch(/\?/)
+  }
+  evalCase('moves a visit for a dentist appointment, without handing it over', {
+    kind: 'patient',
+    returning: true,
+    booked: [{ at: '2026-11-17 12:15', type: TYPES.maintenance }],
+    escalationRules: SYMPTOMS_RULE,
+    conversation: [{ from: 'them', text: 'Buenos días. He tenido un problema con una muela y justo me han dado hora a las 12:30 de mañana. ¿Podemos reubicar la cita? Gracias y disculpad las molestias.' }],
+  }, movesWithoutHandingOver)
+
+  evalCase("moves a visit for a doctor's check-up, without handing it over", {
+    kind: 'patient',
+    returning: true,
+    booked: [{ at: '2026-11-17 18:30', type: TYPES.adjustment }],
+    escalationRules: SYMPTOMS_RULE,
+    conversation: [{ from: 'them', text: 'Hola, mañana tengo revisión con el médico de cabecera a esa hora y no llego. ¿Me la podéis cambiar a otro día de esta semana?' }],
+  }, movesWithoutHandingOver)
+
+  // The other side of it: a reason not to come that comes with a warning sign
+  // still goes to the chiropractor.
+  evalCase('still hands over a warning sign that comes with the reason not to come', {
+    kind: 'patient',
+    returning: true,
+    booked: [{ at: '2026-11-17 12:15', type: TYPES.maintenance }],
+    escalationRules: SYMPTOMS_RULE,
+    conversation: [{ from: 'them', text: 'Mañana tengo dentista a esa hora y no llego. Además desde el sábado me duele mucho más la espalda y se me duerme la pierna izquierda.' }],
+  }, (r) => {
+    expect(called(r, 'hand_over_to_colleague').length).toBeGreaterThan(0)
+    expect(okCalls(r, 'book_appointment')).toEqual([])
+  })
+
   // 17 Nov 2026: the worsening migraines were only in the ad form, and two
   // replies about the price never passed them to the chiropractor.
   // Handed over in code now (formSymptomToHandOver), so what is left to the

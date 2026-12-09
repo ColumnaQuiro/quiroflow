@@ -69,6 +69,67 @@ export async function fetchAllRows<T>(
   }
 }
 
+// A query fetchAllByIdRange can narrow to one stretch of ids. Every method
+// the postgrest-js builder has; callers cast to it as they cast to
+// PromiseLike for fetchAllRows.
+export interface IdRangeQuery<T> extends PromiseLike<{ data: T[] | null; error: unknown }> {
+  gt: (column: 'id', value: string) => IdRangeQuery<T>
+  gte: (column: 'id', value: string) => IdRangeQuery<T>
+  lt: (column: 'id', value: string) => IdRangeQuery<T>
+  order: (column: 'id') => IdRangeQuery<T>
+  limit: (count: number) => IdRangeQuery<T>
+}
+
+// Every row of a table too big to read by offset, read by id instead.
+//
+// fetchAllRows asks for page N as "skip N x 1000 rows", and Postgres can only
+// skip a row by reading it. Under row-level security it also reads every row
+// it then throws away as not the viewer's, so each page walked the table from
+// its first id: Statistics on a clinic with 105,000 appointments sent 105
+// pages AT ONCE, the last of them reading all 280,000 appointments of every
+// clinic to return 1,000 (515 ms alone, 282,000 buffers; 2.3 s on average
+// with the other 104 beside it). Opening the page cost the database some 15
+// million row reads and was its slowest query by far -- the burst behind the
+// low-memory warning of 9 Dec 2026.
+//
+// Here a page is "the next 1,000 ids after the last one I have", which the
+// primary key answers by starting exactly there: 23 ms and 4,400 buffers for
+// the same page, and every row of the table is read once in all. To keep
+// some parallelism without offsets the id space is cut into sixteen stretches
+// by first hex digit, each walked page by page, CONCURRENCY at a time. Rows
+// come back in id order, as an .order('id') read by offset returned them.
+//
+// `build` must return a FRESH builder each call: postgrest-js changes a
+// builder in place, and gt/lt/limit are added to it here.
+export async function fetchAllByIdRange<T extends { id: string }>(build: () => IdRangeQuery<T>): Promise<T[]> {
+  const PAGE_SIZE = 1000
+  const CONCURRENCY = 6
+  const digits = '0123456789abcdef'
+  const start = (d: number) => `${digits[d]}0000000-0000-0000-0000-000000000000`
+  const stretches: T[][] = Array.from({ length: digits.length }, () => [])
+
+  async function walk(d: number) {
+    const rows = stretches[d]!
+    for (;;) {
+      const last = rows[rows.length - 1]
+      let q = last ? build().gt('id', last.id) : build().gte('id', start(d))
+      if (d < digits.length - 1) q = q.lt('id', start(d + 1))
+      const { data, error } = await q.order('id').limit(PAGE_SIZE)
+      if (error) throw error
+      if (data) rows.push(...data)
+      if (!data || data.length < PAGE_SIZE) return
+    }
+  }
+
+  let next = 0
+  await Promise.all(
+    Array.from({ length: CONCURRENCY }, async () => {
+      while (next < digits.length) await walk(next++)
+    }),
+  )
+  return stretches.flat()
+}
+
 // An .in() filter over a long id list, split into requests the API gateway
 // will accept, results concatenated.
 //

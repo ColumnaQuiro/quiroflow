@@ -1332,6 +1332,11 @@ export type Database = {
           media_path: string | null
           media_url: string | null
           name: string
+          equipment: string | null
+          language: string | null
+          level: string | null
+          region: string | null
+          translations: Json
         }
         Insert: {
           account_id: string
@@ -1345,6 +1350,11 @@ export type Database = {
           media_path?: string | null
           media_url?: string | null
           name: string
+          equipment?: string | null
+          language?: string | null
+          level?: string | null
+          region?: string | null
+          translations?: Json
         }
         Update: {
           account_id?: string
@@ -1358,6 +1368,11 @@ export type Database = {
           media_path?: string | null
           media_url?: string | null
           name?: string
+          equipment?: string | null
+          language?: string | null
+          level?: string | null
+          region?: string | null
+          translations?: Json
         }
         Relationships: [
           {

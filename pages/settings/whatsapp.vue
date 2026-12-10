@@ -232,7 +232,20 @@ async function load() {
 }
 onMounted(load)
 
-type TemplateColumns = Partial<Record<string, string | null>> | null | undefined
+type TemplateColumns = { [K in TemplateColumn]?: string | null } | null | undefined
+type TemplateColumn =
+  | 'whatsapp_confirmation_template_name'
+  | 'whatsapp_confirmation_template_language'
+  | 'whatsapp_recall_template_name'
+  | 'whatsapp_recall_template_language'
+  | 'whatsapp_reminder_template_name'
+  | 'whatsapp_reminder_template_language'
+  | 'whatsapp_invoice_template_name'
+  | 'whatsapp_invoice_template_language'
+  | 'online_booking_notify_whatsapp_template_name'
+  | 'online_booking_notify_whatsapp_template_language'
+  | 'new_lead_notify_whatsapp_template_name'
+  | 'new_lead_notify_whatsapp_template_language'
 function applyTemplateColumns(data: TemplateColumns) {
   confirmationTemplateName.value = data?.whatsapp_confirmation_template_name ?? ''
   confirmationTemplateLanguage.value = data?.whatsapp_confirmation_template_language ?? 'es'

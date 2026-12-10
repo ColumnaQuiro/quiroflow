@@ -1,6 +1,6 @@
 import { TemplateCreateError, createWhatsAppTemplate } from '~/server/utils/whatsappTemplateCreate'
 import { WhatsAppTemplatesError, fetchWhatsAppTemplates } from '~/server/utils/whatsappTemplates'
-import { defaultTemplateDraft, defaultTemplateProblems, findDefaultTemplate, type DefaultTemplateResult } from '~/utils/whatsappDefaultTemplates'
+import { DEFAULT_TEMPLATES, defaultTemplateDraft, defaultTemplateProblems, findDefaultTemplate, type DefaultTemplateResult } from '~/utils/whatsappDefaultTemplates'
 import { TEMPLATE_LANGUAGES } from '~/utils/whatsappTemplateDraft'
 
 // Sends QuiroFlow's own templates to Meta for a clinic, one language at a
@@ -55,7 +55,9 @@ export async function sendDefaultTemplates(admin: any, accountId: string, reques
     throw err
   }
 
-  const { data: account } = await admin.from('accounts').select('*').eq('id', accountId).maybeSingle()
+  // Only the columns a default can be put in: what is chosen there already.
+  const columns = [...new Set(DEFAULT_TEMPLATES.flatMap((d) => (d.columns ? [d.columns.name] : [])))]
+  const { data: account } = await admin.from('accounts').select(columns.join(', ')).eq('id', accountId).maybeSingle()
   const results: DefaultTemplateResult[] = []
   let pdf: Awaited<ReturnType<typeof samplePdf>> | null = null
 

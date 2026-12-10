@@ -9,6 +9,10 @@
 //
 // The page is in sections (Overview, What it knows, How it behaves, Try it),
 // reached by ?tab= so a test lands on the one it is about.
+//
+// What it knows is a sheet of sections (ReceptionistKnowledgeSheet); a clinic
+// with nothing on it yet is shown the interview that fills it in first, and
+// "Fill in the rest by hand" goes straight to the sheet.
 
 interface SeededAccount {
   email: string
@@ -19,6 +23,15 @@ interface SeededAccount {
 
 function apiRequest(options: Partial<Cypress.RequestOptions> & { url: string }) {
   return cy.request({ failOnStatusCode: false, ...options })
+}
+
+/** From the interview a new clinic lands on, to one section of the sheet. */
+function openSheetSection(section: string) {
+  cy.get('[data-test="knowledge-sheet"], [data-test="knowledge-interview"]').should('exist')
+  cy.get('body').then(($body) => {
+    if ($body.find('[data-test="knowledge-interview"]').length) cy.get('[data-test="interview-to-sheet"]').click()
+  })
+  cy.get(`[data-test="knowledge-section-${section}"]`).click()
 }
 
 describe('Growth AI receptionist', () => {
@@ -107,8 +120,9 @@ describe('Growth AI receptionist', () => {
     // A step that is a section of this page opens it.
     cy.get('[data-test="checklist-knowledge"] button').click()
     cy.get('[data-test="receptionist-tab-knowledge"]').should('have.attr', 'aria-selected', 'true')
-    cy.get('[data-test="card-title"]').type('Prices')
-    cy.get('[data-test="add-card"]').click()
+    openSheetSection('gettingThere')
+    cy.get('[data-test="knowledge-field-parking"]').type('Hay zona azul en la calle.')
+    cy.get('[data-test="knowledge-save"]').click()
     cy.contains('Saved.').should('be.visible')
 
     cy.get('[data-test="receptionist-tab-overview"]').click()
@@ -129,6 +143,7 @@ describe('Growth AI receptionist', () => {
 
   it('saves the persona, tone and languages, and they survive a reload', () => {
     cy.visit('/growth/receptionist?growth=1&tab=knowledge')
+    openSheetSection('voice')
 
     cy.get('[data-test="persona-name"]').clear().type('Nerea').blur()
     cy.contains('Saved.').should('be.visible')
@@ -141,18 +156,21 @@ describe('Growth AI receptionist', () => {
     cy.get('[data-test="language-en"]').click()
 
     cy.reload()
+    openSheetSection('voice')
     cy.get('[data-test="persona-name"]').should('have.value', 'Nerea')
-    cy.get('[data-test="tone-formal"]').should('have.class', 'bg-brand-tint')
+    cy.get('[data-test="tone-formal"]').should('have.attr', 'aria-pressed', 'true')
     cy.get('[data-test="language-ca"]').should('have.attr', 'aria-pressed', 'true')
     cy.get('[data-test="language-en"]').should('have.attr', 'aria-pressed', 'false')
     apiRequest({ url: '/api/growth/receptionist/config' }).its('body.config.languages').should('deep.equal', ['es', 'ca'])
 
     // And the test panel is addressed to the persona the clinic chose.
+    cy.get('[data-test="receptionist-tab-overview"]').click()
     cy.get('[data-test="test-chat"]').should('contain', 'Nerea')
   })
 
   it('keeps at least one language', () => {
     cy.visit('/growth/receptionist?growth=1&tab=knowledge')
+    openSheetSection('voice')
     cy.get('[data-test="language-en"]').click()
     cy.get('[data-test="language-en"]').should('have.attr', 'aria-pressed', 'false')
     // The last one does not come off.
@@ -164,8 +182,10 @@ describe('Growth AI receptionist', () => {
 
   it('says what an unconfigured receptionist will and will not do', () => {
     cy.visit('/growth/receptionist?growth=1&tab=knowledge')
-    // Empty knowledge is stated as a consequence, not as a blank card.
-    cy.get('[data-test="knowledge-empty"]').should('contain', 'says it will check with a colleague')
+    // Nothing known yet: it asks, one thing at a time, and says nothing it
+    // learns is used before the sheet is saved.
+    cy.get('[data-test="knowledge-interview"]').should('contain', 'Nothing is used with patients until you save it')
+    cy.get('[data-test="interview-question"]').should('contain', 'first visit')
 
     // And when it books: only answering on its own, signed, never cancelling
     // without asking.
@@ -366,7 +386,7 @@ describe('Growth AI receptionist', () => {
 
   // "Confirmar" on the reminder needs no answer: a list the clinic edits.
   it('lists the messages it leaves alone, and takes one more', () => {
-    cy.visit('/growth/receptionist?growth=1&tab=knowledge')
+    cy.visit('/growth/receptionist?growth=1&tab=behaviour')
     cy.get('[data-test="no-reply-phrases"]').scrollIntoView().should('contain', 'Confirmar').and('contain', 'Gracias')
     cy.get('[data-test="no-reply-text"]').type('Recibido')
     cy.get('[data-test="add-no-reply"]').click()
@@ -426,53 +446,94 @@ describe('Growth AI receptionist', () => {
     // once rendered read-only, then add-and-remove only; a price that changes
     // should be edited where it is, not retyped.
 
-    it('takes a knowledge card, keeps it, and lets it be edited in place', () => {
+    it('fills in the first visit, says what is still missing, and keeps it', () => {
+      cy.task('db:createAppointmentType', { accountId: account.accountId, name: 'Primera visita', stage: 'first_visit', defaultPriceCents: 7000 })
       cy.visit('/growth/receptionist?growth=1&tab=knowledge')
-      cy.get('[data-test="knowledge-empty"]').should('be.visible')
+      openSheetSection('firstVisit')
+      cy.get('[data-test="knowledge-status-firstVisit"]').should('have.text', 'Not filled in')
+      // The price is the type's, shown and not written.
+      cy.get('[data-test="knowledge-price"]').should('contain', 'Primera visita').and('contain', '70')
 
-      cy.get('[data-test="card-title"]').type('Prices')
-      cy.get('[data-test="card-lines"]').type('First visit 50€\nFollow-up 40€')
-      cy.get('[data-test="add-card"]').click()
-
-      cy.get('[data-test="knowledge-card"]').should('have.length', 1)
-      cy.get('[data-test="knowledge-card"]').should('contain', 'Prices').and('contain', 'First visit 50€')
-      cy.get('[data-test="knowledge-empty"]').should('not.exist')
-
-      // Survives a reload, which is the only proof it reached the database
-      // rather than a ref.
-      cy.reload()
-      cy.get('[data-test="knowledge-card"]').should('contain', 'First visit 50€')
-
-      // A price changes.
-      cy.get('[data-test^="edit-card-"]').click()
-      cy.get('[data-test="edit-card-lines"]').clear().type('First visit 55€\nFollow-up 40€')
-      cy.get('[data-test="edit-card-save"]').click()
+      cy.get('[data-test="knowledge-days-2"]').click()
+      cy.get('[data-test="knowledge-day1-minutes"]').type('40')
+      cy.get('[data-test="knowledge-day1-add-point"]').click()
+      cy.get('[data-test="knowledge-day1-point-title"]').type('Evaluación completa')
+      cy.get('[data-test="knowledge-day1-point-text"]').type('Historial, exploración y análisis postural.')
+      cy.get('[data-test="knowledge-day2-minutes"]').type('20')
+      cy.get('[data-test="knowledge-bring"]').type('Ropa cómoda.')
+      cy.get('[data-test="knowledge-together-yes"]').click()
+      // Day 2 says how long, not what happens.
+      cy.get('[data-test="knowledge-status-firstVisit"]').should('have.text', '1 missing')
+      cy.get('[data-test="knowledge-unsaved"]').should('be.visible')
+      cy.get('[data-test="knowledge-save"]').click()
       cy.contains('Saved.').should('be.visible')
-      cy.get('[data-test="knowledge-card"]').should('contain', 'First visit 55€').and('not.contain', '50€')
+
+      // Saved, so the sheet now opens straight away -- no interview.
       cy.reload()
-      cy.get('[data-test="knowledge-card"]').should('contain', 'First visit 55€')
+      cy.get('[data-test="knowledge-sheet"]').should('be.visible')
+      cy.get('[data-test="knowledge-status-firstVisit"]').should('have.text', '1 missing')
+      apiRequest({ url: '/api/growth/receptionist/config' }).its('body.config').should((config: { knowledgeSheet: { firstVisit: { days: number } }; knowledge: { title: string; lines: string[] }[] }) => {
+        expect(config.knowledgeSheet.firstVisit.days).to.eq(2)
+        const card = config.knowledge.find((k) => k.title === 'Primera visita')!
+        expect(card.lines).to.include('El primer día dura unos 40 minutos.')
+        expect(card.lines).to.include('El primer día: Evaluación completa: Historial, exploración y análisis postural.')
+      })
+    })
+
+    it('reads an old clinic\'s cards into their sections, losing none', () => {
+      // A card about parking goes to its section; one about nothing the
+      // sheet asks stays a question of its own.
+      cy.task('db:tryInsertRows', {
+        table: 'receptionist_config',
+        rows: [{ account_id: account.accountId, knowledge: [{ id: 'k1', title: 'Aparcamiento', lines: ['Zona azul en la calle.'] }, { id: 'k2', title: 'Cancelaciones', lines: ['Avisar con 24 horas.'] }] }],
+      }).then((res) => expect((res as { error: string | null }).error).to.equal(null))
+      cy.visit('/growth/receptionist?growth=1&tab=knowledge')
+      cy.get('[data-test="knowledge-sheet"]').should('be.visible')
+      cy.get('[data-test="knowledge-section-gettingThere"]').click()
+      cy.get('[data-test="knowledge-from-cards"]').should('be.visible')
+      cy.get('[data-test="knowledge-field-parking"]').should('have.value', 'Zona azul en la calle.')
+      cy.get('[data-test="knowledge-section-other"]').click()
+      cy.get('[data-test="card-title"]').should('have.value', 'Cancelaciones')
+      // Saving unchanged keeps it as sections from then on.
+      cy.get('[data-test="knowledge-save"]').should('not.be.disabled').click()
+      cy.get('[data-test="knowledge-save"]').should('be.disabled')
+      apiRequest({ url: '/api/growth/receptionist/config' }).its('body.config.knowledgeSheetSaved').should('eq', true)
     })
 
     it('drops a blank line rather than storing it', () => {
       cy.visit('/growth/receptionist?growth=1&tab=knowledge')
-      cy.get('[data-test="card-title"]').type('Hours')
-      cy.get('[data-test="card-lines"]').type('Mon-Fri 9-19\n\n   \nSat closed')
+      openSheetSection('other')
       cy.get('[data-test="add-card"]').click()
-
-      cy.get('[data-test="knowledge-card"]').within(() => {
-        cy.contains('Mon-Fri 9-19').should('exist')
-        cy.contains('Sat closed').should('exist')
+      cy.get('[data-test="card-title"]').type('¿Abrís en agosto?')
+      cy.get('[data-test="card-line"]').type('Cerramos la segunda quincena.')
+      cy.get('[data-test="card-add"]').click()
+      cy.get('[data-test="card-add"]').click()
+      cy.get('[data-test="card-line"]').last().type('Volvemos el 1 de septiembre.')
+      cy.get('[data-test="knowledge-save"]').click()
+      cy.contains('Saved.').should('be.visible')
+      cy.get('[data-test="knowledge-save"]').should('be.disabled')
+      apiRequest({ url: '/api/growth/receptionist/config' }).its('body.config.knowledge').should((knowledge: { title: string; lines: string[] }[]) => {
+        expect(knowledge).to.have.length(1)
+        expect(knowledge[0]!.title).to.eq('¿Abrís en agosto?')
+        expect(knowledge[0]!.lines).to.deep.equal(['Cerramos la segunda quincena.', 'Volvemos el 1 de septiembre.'])
       })
     })
 
-    it('removes a card it was given', () => {
+    it('removes a question it was given', () => {
       cy.visit('/growth/receptionist?growth=1&tab=knowledge')
-      cy.get('[data-test="card-title"]').type('Parking')
+      openSheetSection('other')
       cy.get('[data-test="add-card"]').click()
+      cy.get('[data-test="card-title"]').type('¿Dais factura?')
+      cy.get('[data-test="card-line"]').type('Sí, con vuestros datos.')
+      cy.get('[data-test="knowledge-save"]').click()
+      cy.contains('Saved.').should('be.visible')
       cy.get('[data-test="knowledge-card"]').should('have.length', 1)
 
-      cy.get('[data-test^="remove-card-"]').click()
+      cy.get('[data-test="remove-card"]').click()
       cy.get('[data-test="knowledge-empty"]').should('be.visible')
+      cy.get('[data-test="knowledge-save"]').click()
+      cy.get('[data-test="knowledge-save"]').should('be.disabled')
+      apiRequest({ url: '/api/growth/receptionist/config' }).its('body.config.knowledge').should('have.length', 0)
     })
 
     it('takes qualification questions in the order they will be asked, and reorders them', () => {

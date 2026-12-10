@@ -8723,6 +8723,7 @@ export type Database = {
           enabled: boolean
           escalation_rules: Json
           knowledge: Json
+          knowledge_sheet: Json | null
           languages: string[]
           minimum_notice_minutes: number
           missed_call_text_back: boolean
@@ -8746,6 +8747,7 @@ export type Database = {
           enabled?: boolean
           escalation_rules?: Json
           knowledge?: Json
+          knowledge_sheet?: Json | null
           languages?: string[]
           minimum_notice_minutes?: number
           missed_call_text_back?: boolean
@@ -8769,6 +8771,7 @@ export type Database = {
           enabled?: boolean
           escalation_rules?: Json
           knowledge?: Json
+          knowledge_sheet?: Json | null
           languages?: string[]
           minimum_notice_minutes?: number
           missed_call_text_back?: boolean

@@ -165,4 +165,61 @@ describe('Bonos priced by plazos', () => {
       })
     })
   })
+
+  // "Bono 8 a plazos: 160 € el primer pago y 140 € el segundo" -- plazos that
+  // are not all the same amount.
+  it('prices plazos of different amounts, sells them and names each by its own amount', () => {
+    cy.seedStaffAccount().then((account) => {
+      cy.task('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Ocho', lastName: 'Desigual' }).then((patient: any) => {
+        cy.task('db:createPackageTemplate', { accountId: account.accountId, name: 'Bono 8', sessionCount: 8, priceCents: 28000 })
+        cy.login(account.email, account.password)
+        cy.visit('/settings/packages')
+
+        cy.contains('[data-cy="package-card"]', 'Bono 8').find('[data-cy="package-edit"]').click()
+        cy.get('[data-cy="package-option-add"]').click()
+        cy.get('[data-cy="package-option-row"]').eq(0).within(() => {
+          cy.get('[data-cy="package-option-uneven"]').click()
+          cy.get('[data-cy="package-option-amount"]').should('not.exist')
+          cy.get('[data-cy="package-option-plazo-amount"]').should('have.length', 2)
+          cy.get('[data-cy="package-option-plazo-amount"]').eq(0).clear().type('160,00')
+          cy.get('[data-cy="package-option-plazo-amount"]').eq(1).clear().type('140,00')
+          cy.get('[data-cy="package-option-total"]').should('contain', '300,00')
+        })
+        cy.get('[data-cy="package-save"]').click()
+        cy.get('[data-cy="package-form"]').should('not.exist')
+        cy.contains('[data-cy="package-card"]', 'Bono 8').find('[data-cy="package-installment-option"]').should('contain', '160,00').and('contain', '140,00').and('contain', '300,00')
+        cy.task('db:selectRows', { table: 'packages', columns: 'installment_options', match: { account_id: account.accountId } }).then((rows: any) => {
+          expect(rows[0].installment_options).to.deep.eq([{ installments: 2, amounts_cents: [16000, 14000] }])
+        })
+
+        cy.visit(`/patients/${patient.id}?tab=billing`)
+        cy.get('[data-cy="sell-package-select"]').should('exist').select('Bono 8 (8, 280,00\u00a0€)')
+        cy.get('[data-cy="sell-package-installments"]').select('2 plazos: 160,00\u00a0€ + 140,00\u00a0€ · 300,00\u00a0€')
+        // What is taken now is the first plazo.
+        cy.contains('label', 'Paid now (€)').parent().find('input').should('have.value', '160.00')
+        cy.contains('button', /^Sell$/).click()
+        cy.contains('button', 'Selling…').should('not.exist')
+
+        cy.task('db:selectRows', {
+          table: 'package_purchases',
+          columns: 'price_cents, owed_cents, installments, installment_cents, installment_amounts',
+          match: { patient_id: patient.id },
+        }).then((rows: any) => {
+          expect(rows).to.have.length(1)
+          expect(rows[0]).to.deep.eq({ price_cents: 30000, owed_cents: 30000, installments: 2, installment_cents: null, installment_amounts: [16000, 14000] })
+        })
+        cy.task('db:facturasFor', { patientId: patient.id }).then((rows: any) => {
+          expect(rows).to.have.length(1)
+          expect(rows[0].amount_cents).to.eq(16000)
+          expect(rows[0].description).to.contain('plazo 1 de 2')
+        })
+
+        // The second plazo is 140, due after four of the eight sessions.
+        cy.contains('[data-cy="bono-card"]', 'Bono 8').within(() => {
+          cy.get('[data-cy="bono-up-to-date"]').should('be.visible')
+          cy.get('[data-cy="bono-installments"]').should('contain', '1 of 2 plazos paid').and('contain', '140,00').and('contain', 'after session 4')
+        })
+      })
+    })
+  })
 })

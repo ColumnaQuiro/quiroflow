@@ -24,6 +24,7 @@ interface LedgerPackageRow {
   owed_cents: number | null
   installments: number | null
   installment_cents: number | null
+  installment_amounts?: number[] | null
   is_closed: boolean
   // The bono's whole price was invoiced when it was sold, so a session from
   // it is charged nothing (utils/visitCharging.bonoVisitChargeCents).

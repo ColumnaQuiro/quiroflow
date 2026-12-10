@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '~/types/database.types'
+import type { PracticeHubLocationResult } from '~/utils/importJobReport'
 
 // The shapes every PracticeHub import step shares when it runs on the server
 // (server/utils/importJobs.ts), the way utils/quirocitasImport.ts runs
@@ -67,6 +68,10 @@ export const PRACTICEHUB_LISTS = [
   // location's calendar), so each visit can come in with its room
   // (utils/practicehubImport/rooms.ts). Last, for the same reason again.
   '/v3/resources',
+  // 2.0's locations: each one's name, so the appointments at a location go to
+  // the clinic of that name (utils/practicehubImport/locations.ts). Last, for
+  // the same reason again.
+  '/v3/locations',
 ] as const
 export type PracticeHubListPath = (typeof PRACTICEHUB_LISTS)[number] | '/files'
 
@@ -86,7 +91,7 @@ export type PracticeHubListPath = (typeof PRACTICEHUB_LISTS)[number] | '/files'
 // each planner's source.
 export const PRACTICEHUB_STEP_LISTS: Record<PracticeHubStepKind, readonly PracticeHubListPath[]> = {
   patients: ['/patients', '/practitioners', '/referral_sources', '/v3/patients'],
-  appointments: ['/appointments', '/patients', '/practitioners', '/appointment_types', '/v3/resources'],
+  appointments: ['/appointments', '/patients', '/practitioners', '/appointment_types', '/v3/resources', '/v3/locations'],
   appointment_types: ['/appointment_types', '/appointments', '/billable_items'],
   products: ['/billable_items'],
   ledger: ['/patients', '/invoices', '/payments', '/payment_methods'],
@@ -132,10 +137,21 @@ export const PRACTICEHUB_LINK_LISTS: Partial<Record<PracticeHubStepKind, Practic
 // Classic appointment carries only `resource_id` and `location_id`, and the
 // Classic endpoint that would name them is not documented anywhere a clinic's
 // key can read, so the names come from 2.0.
-export const PRACTICEHUB_V3_LISTS: ReadonlySet<PracticeHubListPath> = new Set<PracticeHubListPath>(['/billable_items', '/v3/patients', '/v3/resources'])
+//
+// '/v3/locations' is 2.0's /locations: each location's name. Optional in the
+// read (PRACTICEHUB_OPTIONAL_LISTS): the locations' visits and rooms say
+// enough to choose a clinic for each, so a refusal leaves it out of the copy.
+export const PRACTICEHUB_V3_LISTS: ReadonlySet<PracticeHubListPath> = new Set<PracticeHubListPath>(['/billable_items', '/v3/patients', '/v3/resources', '/v3/locations'])
 
 /** Where a list is asked for in 2.0's API when that is not its name in the copy. */
-export const PRACTICEHUB_V3_API_PATHS: Partial<Record<PracticeHubListPath, string>> = { '/v3/patients': '/patients', '/v3/resources': '/resources' }
+export const PRACTICEHUB_V3_API_PATHS: Partial<Record<PracticeHubListPath, string>> = { '/v3/patients': '/patients', '/v3/resources': '/resources', '/v3/locations': '/locations' }
+
+/**
+ * 2.0 lists the read asks for without `sort` (its /locations declares no
+ * sortable field), and leaves out of the copy when 2.0 refuses them rather
+ * than failing the whole read.
+ */
+export const PRACTICEHUB_OPTIONAL_LISTS: ReadonlySet<PracticeHubListPath> = new Set<PracticeHubListPath>(['/v3/locations'])
 
 export interface PracticeHubSnapshot {
   /** When the read that made this copy finished. */
@@ -160,6 +176,8 @@ export interface PracticeHubPlan {
   warnings: string[]
   /** Units of work Apply will do, for its progress bar. */
   total: number
+  /** Appointments only: each PracticeHub location, and the clinic its visits go into. */
+  locations?: PracticeHubLocationResult[]
   /**
    * Writes the plan. Calls `progress` with the units done so far, and checks
    * `shouldStop` between chunks: when it says stop, return what was written
@@ -232,8 +250,14 @@ export interface PracticeHubImportContext {
   /** The service-role client. RLS does not scope anything: filter by accountId on every read. */
   supabase: SupabaseClient<Database>
   accountId: string
-  /** The clinic new patients and appointments go into (the browser importer's clinic dropdown). */
+  /**
+   * The clinic new patients go into (the browser importer's clinic dropdown),
+   * and appointments at a PracticeHub location with no other clinic
+   * (./locations.ts).
+   */
   clinicId: string | null
+  /** import_jobs.options.locationClinics: PracticeHub location id -> clinic id, as chosen in Settings > Import. */
+  locationClinics?: Record<string, string> | null
   /** accounts.default_phone_country: the country for a number PracticeHub gives none for. */
   defaultPhoneCountry: string
   t: (en: string, es: string) => string

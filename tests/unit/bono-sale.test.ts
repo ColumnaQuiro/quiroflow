@@ -75,6 +75,22 @@ describe('recordBonoSale', () => {
     expect(gone.writes).toHaveLength(0)
   })
 
+  it('sells plazos of different amounts at their sum, listing each, and takes the first at the sale', async () => {
+    const template = { ...TEMPLATE, installment_options: [{ installments: 2, amounts_cents: [16000, 14000] }] }
+    const { client, writes } = fakeSupabase({ template })
+    const issueFactura = vi.fn(async () => null)
+    const ok = await recordBonoSale(client, { issueFactura, t }, { ...base, installments: 2, amountCents: 16000 })
+    expect(ok.error).toBeNull()
+    expect(writes.find((w) => w.table === 'package_purchases')!.row).toMatchObject({
+      price_cents: 30000,
+      owed_cents: 30000,
+      installments: 2,
+      installment_cents: null,
+      installment_amounts: [16000, 14000],
+    })
+    expect(bonoSaleDefaultCents(template, 2)).toBe(16000)
+  })
+
   it('writes nothing when paying more credit than the patient can spend', async () => {
     const { client, writes } = fakeSupabase()
     const result = await recordBonoSale(client, { issueFactura: async () => null, t }, { ...base, method: 'credit', amountCents: 10000, spendableCreditCents: 5000 })

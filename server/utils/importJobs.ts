@@ -60,6 +60,8 @@ export interface ImportJobOptions {
   dryRun?: boolean
   /** QuiroHiro: only the clinic's patients, or every contact, leads included. */
   who?: QuirohiroWho
+  /** PracticeHub: which clinic each PracticeHub location's appointments go into, by location id (utils/practicehubImport/locations.ts). */
+  locationClinics?: Record<string, string>
 }
 
 /** Time a slice spends working. A function is cut off at 60 s; a file download or a 200-row insert in flight finishes after this. */

@@ -13,7 +13,7 @@ export type ImportJobRow = Tables<'import_jobs'>
 export const importJobActive = (j: ImportJobRow | null) => j?.status === 'queued' || j?.status === 'running'
 
 /** QuiroHiro's `who`: only the clinic's patients, or every contact, leads included. */
-export interface ImportJobStartOptions { quietUpcoming?: boolean; fromScratch?: boolean; dryRun?: boolean; who?: 'patients' | 'everyone' }
+export interface ImportJobStartOptions { quietUpcoming?: boolean; fromScratch?: boolean; dryRun?: boolean; who?: 'patients' | 'everyone'; locationClinics?: Record<string, string> }
 
 export interface ImportJobControls {
   job: ShallowRef<ImportJobRow | null>

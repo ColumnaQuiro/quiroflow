@@ -21,7 +21,7 @@ const ORDER: Record<string, string[]> = {
 export default defineEventHandler(async (event) => {
   const { teamMember } = await requireSettingsPermission(event, 'data_admin')
   const accountId = teamMember.account_id
-  const body = await readBody<{ source?: string; steps?: string[]; clinicId?: string | null; options?: { lang?: string; quietUpcoming?: boolean; fromScratch?: boolean; dryRun?: boolean; who?: string } }>(event)
+  const body = await readBody<{ source?: string; steps?: string[]; clinicId?: string | null; options?: { lang?: string; quietUpcoming?: boolean; fromScratch?: boolean; dryRun?: boolean; who?: string; locationClinics?: unknown } }>(event)
   const source = body?.source
   if (source !== 'quirocitas' && source !== 'practicehub' && source !== 'quirohiro') throw createError({ statusCode: 400, statusMessage: 'Unknown source' })
 
@@ -50,6 +50,41 @@ export default defineEventHandler(async (event) => {
   }
 
   const o = body.options ?? {}
+
+  // PracticeHub: which clinic each PracticeHub location's appointments go
+  // into, as chosen in Settings > Import (utils/practicehubImport/locations.ts).
+  // Each must be one of this account's clinics that is not archived. A job
+  // started without a choice -- an older screen, a single step -- keeps the
+  // last one made, so a sync never sends a location back to the default.
+  let locationClinics: Record<string, string> | undefined
+  if (source === 'practicehub' && steps.includes('appointments')) {
+    const { data: clinics, error: clinicsError } = await admin.from('clinics').select('id').eq('account_id', accountId).is('archived_at', null)
+    if (clinicsError) throw createError({ statusCode: 500, statusMessage: clinicsError.message })
+    const live = new Set((clinics ?? []).map((c) => c.id))
+    if (o.locationClinics !== undefined && o.locationClinics !== null) {
+      const given = o.locationClinics
+      if (typeof given !== 'object' || Array.isArray(given) || Object.keys(given).length > 200) throw createError({ statusCode: 400, statusMessage: 'locationClinics' })
+      locationClinics = {}
+      for (const [location, clinic] of Object.entries(given as Record<string, unknown>)) {
+        if (!/^\d{1,12}$/.test(location) || typeof clinic !== 'string' || !live.has(clinic)) throw createError({ statusCode: 400, statusMessage: 'locationClinics' })
+        locationClinics[location] = clinic
+      }
+    } else {
+      const { data: last } = await admin
+        .from('import_jobs')
+        .select('options')
+        .eq('account_id', accountId)
+        .eq('source', 'practicehub')
+        .not('options->locationClinics', 'is', null)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle()
+      const kept = (last?.options as { locationClinics?: Record<string, string> } | null)?.locationClinics
+      if (kept && typeof kept === 'object') {
+        locationClinics = Object.fromEntries(Object.entries(kept).filter(([, clinic]) => typeof clinic === 'string' && live.has(clinic)))
+      }
+    }
+  }
   const { data: job, error } = await admin
     .from('import_jobs')
     .insert({
@@ -64,6 +99,7 @@ export default defineEventHandler(async (event) => {
         ...(source !== 'quirocitas' && o.dryRun === true ? { dryRun: true } : {}),
         // QuiroHiro holds the clinic's leads beside its patients; whether they come in is the clinic's choice.
         ...(source === 'quirohiro' ? { who: o.who === 'everyone' ? 'everyone' : 'patients' } : {}),
+        ...(locationClinics && Object.keys(locationClinics).length ? { locationClinics } : {}),
       },
       started_by: teamMember.id,
     })

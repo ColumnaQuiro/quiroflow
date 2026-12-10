@@ -368,6 +368,9 @@ export function practiceHubAppointmentRows(
     'Appointment Type': nameOf(types.get(text(a.appointment_type_id))),
     'Status': text(a.status),
     'Note': stripHtml(text(a.note)),
+    // Not in the CSV: which PracticeHub location, so the server import can
+    // put the visit in that location's clinic (utils/practicehubImport/locations.ts).
+    'Location': text(a.location_id),
   }))
 }
 

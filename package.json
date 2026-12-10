@@ -20,6 +20,7 @@
     "check:i18n": "./scripts/with-node.sh node scripts/i18n-extract.mjs",
     "i18n:todo": "./scripts/with-node.sh node scripts/i18n-extract.mjs --report-only --todo i18n-todo.json",
     "i18n:prune": "./scripts/with-node.sh node scripts/i18n-extract.mjs --report-only --write",
+    "i18n:sort": "./scripts/with-node.sh node scripts/i18n-sort.mjs",
     "check:table-grants": "./scripts/with-node.sh node scripts/check-table-grants.mjs",
     "check:function-restatements": "./scripts/with-node.sh node scripts/check-function-restatements.mjs",
     "preflight": "./scripts/preflight.sh",

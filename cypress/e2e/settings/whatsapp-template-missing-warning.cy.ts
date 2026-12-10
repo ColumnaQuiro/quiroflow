@@ -48,7 +48,7 @@ describe('WhatsApp message with no template chosen', () => {
       cy.get('[data-cy="messages-confirmation"] [data-cy="messages-whatsapp-no-template"]').should('not.exist')
       cy.get('[data-cy="messages-reminder"] [data-cy="messages-whatsapp-no-template"]').should('be.visible')
 
-      cy.visit('/settings/whatsapp')
+      cy.visit('/settings/whatsapp?tab=plantillas')
       cy.get('[data-cy="whatsapp-settings"][data-ready="true"]')
       cy.get('[data-template-use="reminder"] [data-cy="whatsapp-use-needed"]').should('contain', 'Messages sends this by WhatsApp')
       cy.get('[data-template-use="confirmation"] [data-cy="whatsapp-use-needed"]').should('not.exist')
@@ -65,7 +65,7 @@ describe('WhatsApp message with no template chosen', () => {
     cy.seedStaffAccount().then((account) => {
       cy.task('db:updateRows', { table: 'accounts', values: { appointment_reminder_enabled: false, appointment_confirmation_channels: ['email'] }, match: { id: account.accountId } })
       cy.login(account.email, account.password)
-      cy.visit('/settings/whatsapp')
+      cy.visit('/settings/whatsapp?tab=plantillas')
       cy.get('[data-cy="whatsapp-settings"][data-ready="true"]')
       cy.get('[data-template-use="reminder"]').should('exist')
       cy.get('[data-cy="whatsapp-use-needed"]').should('not.exist')

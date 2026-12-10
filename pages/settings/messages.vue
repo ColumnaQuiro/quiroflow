@@ -256,7 +256,7 @@ const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-sur
                         ? t('No WhatsApp template is chosen for this message, so it is not being sent to anyone. Choose one in', 'No hay ninguna plantilla de WhatsApp elegida para este mensaje, así que no se le está enviando a nadie. Elígela en')
                         : t('No WhatsApp template is chosen for this message, so it is not going out by WhatsApp. Choose one in', 'No hay ninguna plantilla de WhatsApp elegida para este mensaje, así que no sale por WhatsApp. Elígela en')
                     }}
-                    <NuxtLink to="/settings/whatsapp" data-cy="messages-whatsapp-no-template-link" class="underline">{{ t('Settings › WhatsApp', 'Ajustes › WhatsApp') }}</NuxtLink>.
+                    <NuxtLink :to="`/settings/whatsapp?tab=plantillas&open=${m.key}`" data-cy="messages-whatsapp-no-template-link" class="underline">{{ t('Settings › WhatsApp', 'Ajustes › WhatsApp') }}</NuxtLink>.
                   </p>
                   <span class="text-[12.5px] leading-snug text-ink-muted">
                     {{ t('The app only reaches patients who have it, so it adds to WhatsApp and email rather than replacing them. WhatsApp templates are chosen in', 'La app solo llega a quien la tiene, así que se suma a WhatsApp y al correo en lugar de sustituirlos. Las plantillas de WhatsApp se eligen en') }}

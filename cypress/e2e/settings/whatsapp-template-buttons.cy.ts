@@ -42,7 +42,7 @@ describe('Making a WhatsApp template with every kind of button', () => {
       cy.task('db:startMetaGraphStub', {})
       connect(account)
       cy.login(account.email, account.password)
-      cy.visit('/settings/whatsapp')
+      cy.visit('/settings/whatsapp?view=tuyas')
       cy.get('[data-cy="whatsapp-template-create"]').should('not.be.disabled').click()
 
       cy.get('[data-cy="template-dialog"]').within(() => {
@@ -171,7 +171,7 @@ describe('Making a WhatsApp template with every kind of button', () => {
       cy.task('db:startMetaGraphStub', {})
       connect(account)
       cy.login(account.email, account.password)
-      cy.visit('/settings/whatsapp')
+      cy.visit('/settings/whatsapp?view=tuyas')
       cy.get('[data-cy="whatsapp-template-create"]').should('not.be.disabled').click()
 
       cy.get('[data-cy="template-dialog"]').within(() => {
@@ -220,7 +220,7 @@ describe('Making a WhatsApp template with every kind of button', () => {
       cy.task('db:startMetaGraphStub', {})
       connect(account)
       cy.login(account.email, account.password)
-      cy.visit('/settings/whatsapp')
+      cy.visit('/settings/whatsapp?view=tuyas')
       cy.get('[data-cy="whatsapp-template-create"]').should('not.be.disabled').click()
 
       cy.get('[data-cy="template-dialog"]').within(() => {

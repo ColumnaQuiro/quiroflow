@@ -284,6 +284,40 @@ const previewTarget = (b: EditableButton): string => {
 }
 const targets = computed(() => buttons.value.filter((b) => previewTarget(b)))
 
+// Changing an approved template puts it back in Meta's review, and while it
+// is there Meta may not deliver it: say so once, before it goes, with a way
+// not to be asked again (kept in this browser).
+const SKIP_SEND_CONFIRM = 'qf.whatsapp-edit-approved-confirmed'
+const confirmingSend = ref(false)
+const dontAskAgain = ref(false)
+function skipsSendConfirm() {
+  try {
+    return localStorage.getItem(SKIP_SEND_CONFIRM) === '1'
+  } catch {
+    return false
+  }
+}
+function requestSubmit() {
+  attempted.value = true
+  if (problems.value.length > 0 || busy.value) return
+  if (props.template?.status === 'APPROVED' && !skipsSendConfirm()) {
+    confirmingSend.value = true
+    return
+  }
+  submit()
+}
+function confirmSend() {
+  confirmingSend.value = false
+  if (dontAskAgain.value) {
+    try {
+      localStorage.setItem(SKIP_SEND_CONFIRM, '1')
+    } catch {
+      // Storage blocked: asked again next time.
+    }
+  }
+  submit()
+}
+
 async function submit() {
   attempted.value = true
   error.value = ''
@@ -318,7 +352,11 @@ async function submit() {
 }
 
 const panel = ref<HTMLElement | null>(null)
-useFocusTrap(panel, () => emit('close'))
+useFocusTrap(
+  panel,
+  () => emit('close'),
+  () => !confirmingSend.value,
+)
 const titleId = `tpl-${Math.random().toString(36).slice(2, 9)}`
 // The body's box draws its border around the toolbar too, so the textarea has none of its own.
 const BODY_TEXTAREA = 'block w-full min-w-0 resize-y rounded-b-ctl border-0 bg-transparent px-2.5 py-2 text-[13px] font-normal leading-relaxed text-ink-900 focus:outline-none'
@@ -665,9 +703,31 @@ const HEADER_CHOICES: { kind: TemplateHeaderKind; en: string; es: string }[] = [
         <p v-if="error" class="text-[13px] font-normal text-danger-text" data-cy="template-error">{{ error }}</p>
         <div class="flex flex-wrap justify-end gap-2">
           <UiBtn @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</UiBtn>
-          <UiBtn variant="primary" :disabled="busy" data-cy="template-submit" @click="submit">{{ busy ? t('Sending to Meta…', 'Enviando a Meta…') : editing ? t('Send the change to Meta', 'Enviar el cambio a Meta') : t('Send to Meta for review', 'Enviar a Meta para revisión') }}</UiBtn>
+          <UiBtn variant="primary" :disabled="busy" data-cy="template-submit" @click="requestSubmit">{{ busy ? t('Sending to Meta…', 'Enviando a Meta…') : editing ? t('Send the change to Meta', 'Enviar el cambio a Meta') : t('Send to Meta for review', 'Enviar a Meta para revisión') }}</UiBtn>
         </div>
       </div>
     </div>
+
+    <UiConfirmDialog
+      v-if="confirmingSend"
+      :title="t('Send the change to Meta?', '¿Enviar el cambio a Meta?')"
+      :confirm-label="t('Send to Meta', 'Enviar a Meta')"
+      :cancel-label="t('Cancel', 'Cancelar')"
+      @confirm="confirmSend"
+      @cancel="confirmingSend = false"
+    >
+      <p class="text-[14px] leading-relaxed text-ink-500" data-cy="template-send-confirm">
+        {{
+          t(
+            'Meta reviews the template again. While it does, usually a few minutes and at most 24 hours, it may not be sent.',
+            'Meta vuelve a revisar la plantilla. Mientras lo hace, normalmente unos minutos y como mucho 24 horas, puede que no se envíe.',
+          )
+        }}
+      </p>
+      <label class="mt-3 flex items-center gap-2 text-[13.5px] text-ink-700">
+        <input v-model="dontAskAgain" type="checkbox" class="h-4 w-4 accent-ink-900" data-cy="template-send-confirm-skip" />
+        {{ t('Do not show this again', 'No volver a mostrar esto') }}
+      </label>
+    </UiConfirmDialog>
   </div>
 </template>

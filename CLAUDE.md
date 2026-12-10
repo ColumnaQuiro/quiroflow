@@ -446,7 +446,7 @@ procedure code. It does not mean the certificate is broken.
 
 ## Interface languages: English and Spanish inline, Portuguese and German from a catalog
 
-Staff and patients can use the app in English, Spanish, Portuguese (Portugal)
+Staff and patients can use the app in English, Spanish, Portuguese (Brazil)
 or German (Settings › Account › Language, the sign-in toggle, the app's
 Profile). Strings are still written as `t('English', 'Español')` at their call
 site. Portuguese and German are looked up in `i18n/pt.json` and `i18n/de.json`,

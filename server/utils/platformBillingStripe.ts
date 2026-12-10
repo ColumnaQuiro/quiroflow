@@ -26,7 +26,7 @@ export async function stripeForPlatformBilling(): Promise<Stripe> {
 const STRIPE_LOCALES: Record<UiLanguage, Stripe.Checkout.SessionCreateParams.Locale> = {
   es: 'es',
   en: 'en-GB',
-  pt: 'pt',
+  pt: 'pt-BR',
   de: 'de',
 }
 

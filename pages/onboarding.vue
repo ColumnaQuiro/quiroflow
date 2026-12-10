@@ -423,7 +423,7 @@ async function chooseTheme(value: 'light' | 'dark' | 'system') {
 const MENUS_AND_SCREENS: Record<UiLanguage, string> = {
   en: 'Your menus and screens',
   es: 'Tus menús y pantallas',
-  pt: 'Os seus menus e ecrãs',
+  pt: 'Seus menus e telas',
   de: 'Ihre Menüs und Bildschirme',
 }
 async function chooseLanguage(value: UiLanguage) {

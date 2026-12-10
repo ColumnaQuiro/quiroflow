@@ -10,12 +10,12 @@
 // every first visit, when the server simply assumed English.
 //
 // English and Spanish are written at every call site, as t('English',
-// 'Español'); Portuguese (Portugal) and German come from the catalogs in
+// 'Español'); Portuguese (Brazil) and German come from the catalogs in
 // i18n/, keyed by the English (utils/uiCatalog.ts).
 export const UI_LANGUAGES = [
   { value: 'es', label: 'Español', short: 'ES', flag: 'ES', locale: 'es-ES' },
   { value: 'en', label: 'English', short: 'EN', flag: 'GB', locale: 'en-GB' },
-  { value: 'pt', label: 'Português', short: 'PT', flag: 'PT', locale: 'pt-PT' },
+  { value: 'pt', label: 'Português', short: 'PT', flag: 'BR', locale: 'pt-BR' },
   { value: 'de', label: 'Deutsch', short: 'DE', flag: 'DE', locale: 'de-DE' },
 ] as const
 
@@ -36,7 +36,7 @@ export function weekdayInitials(lang: UiLanguage): string {
 }
 
 // The interface language for a browser or phone language tag: Spanish for
-// es, es-ES, es-419..., Portuguese for any pt (Brazil's included -- pt-PT is
+// es, es-ES, es-419..., Portuguese for any pt (Portugal's included -- pt-BR is
 // what there is, and closer than English), German for any de; English for
 // anything else.
 //

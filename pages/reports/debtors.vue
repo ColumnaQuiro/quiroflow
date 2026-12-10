@@ -15,6 +15,7 @@ interface PurchaseRow {
   owed_cents: number | null
   installments: number | null
   installment_cents: number | null
+  installment_amounts?: number[] | null
   external_reference: string | null
 }
 interface InvoiceRow { id: string; status: string; total_cents: number }

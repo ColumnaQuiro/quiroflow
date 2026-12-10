@@ -35,6 +35,7 @@ export interface BonoPurchaseRow {
   owed_cents: number | null
   installments: number | null
   installment_cents: number | null
+  installment_amounts?: number[] | null
   external_reference: string | null
   patients: { first_name: string; last_name: string | null } | null
 }

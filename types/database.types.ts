@@ -6430,6 +6430,7 @@ export type Database = {
           created_by: string | null
           external_reference: string | null
           id: string
+          installment_amounts: number[] | null
           installment_cents: number | null
           installments: number | null
           invoice_id: string | null
@@ -6449,6 +6450,7 @@ export type Database = {
           created_by?: string | null
           external_reference?: string | null
           id?: string
+          installment_amounts?: number[] | null
           installment_cents?: number | null
           installments?: number | null
           invoice_id?: string | null
@@ -6468,6 +6470,7 @@ export type Database = {
           created_by?: string | null
           external_reference?: string | null
           id?: string
+          installment_amounts?: number[] | null
           installment_cents?: number | null
           installments?: number | null
           invoice_id?: string | null

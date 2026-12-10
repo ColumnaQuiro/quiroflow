@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { formatEur } from '~/utils/billing'
 import { bonoVisitChargeCents, openingPaymentRows } from '../../utils/visitCharging'
-import { readInstallmentOptions } from '../../utils/bonoInstallments'
+import { optionTotalCents, readInstallmentOptions } from '../../utils/bonoInstallments'
 import { bonoSaleDefaultCents, specialBonoPriceCents } from '../../utils/bonoSale'
 
 // The visit's checkout, on the panel's first screen: how it is paid, already
@@ -276,7 +276,7 @@ const sellSpecialPriceCents = computed(() =>
 // owed on the bono, and the form says so.
 const sellTotalCents = computed(() => {
   const option = sellOptions.value.find((o) => o.installments === sellInstallments.value)
-  return option ? option.installments * option.installmentCents : (sellSpecialPriceCents.value ?? sellTemplate.value?.price_cents ?? 0)
+  return option ? optionTotalCents(option) : (sellSpecialPriceCents.value ?? sellTemplate.value?.price_cents ?? 0)
 })
 function prefillSale() {
   const cents = bonoSaleDefaultCents(sellTemplate.value, sellInstallments.value)

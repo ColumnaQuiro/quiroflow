@@ -13,13 +13,13 @@
 // - Only a room that already exists in the clinic being imported into. The
 //   import never creates one: a clinic sets its rooms up in Settings, and
 //   anything unmatched comes in with no room, as every visit did before.
-// - Only visits at the PracticeHub location that clinic IS. The import puts
-//   every PracticeHub appointment into one clinic here, and a clinic with
-//   several PracticeHub locations has a room "1" at each of them; a visit in
-//   another location's room "1" was not in this clinic's room "1". The
-//   location is the one holding more than half of the appointments -- a clinic
-//   imports its main location -- and with no such majority, no visit gets a
-//   room.
+// - Only a room of the clinic the visit's location goes into
+//   (./locations.ts). A clinic with several PracticeHub locations has a room
+//   "1" at each of them; a visit in one location's room "1" is matched
+//   against its own clinic's rooms, never another's. Called without a clinic
+//   per location (`roomsHere` alone), the location is the one holding more
+//   than half of the appointments -- a clinic imports its main location --
+//   and with no such majority, no visit gets a room.
 // - The resource must sit at the visit's own location. It always does when
 //   the two APIs agree on ids; when they do not, nothing matches rather than
 //   something matching wrongly.
@@ -130,32 +130,49 @@ export function practiceHubRoomMatches(input: {
   return matches
 }
 
+
 export interface PracticeHubRoomPlan {
   /** The room here for a PracticeHub appointment id, or null. */
   roomFor(appointmentId: string): RoomHere | null
-  /** The PracticeHub location this clinic is taken to be, or null when none holds most of the visits. */
+  /** The main PracticeHub location, when called with `roomsHere` alone; null with `roomsAt`, or when no location holds most of the visits. */
   locationId: string | null
-  /** Each of that location's PracticeHub rooms that holds visits, and what it matched here. */
-  rooms: { name: string; room: RoomHere | undefined; visits: number }[]
-  /** Visits at another PracticeHub location, which come in with no room. */
+  /** Each PracticeHub room that holds visits, at a location with rooms to match, and what it matched here. */
+  rooms: { name: string; locationId: string; room: RoomHere | undefined; visits: number }[]
+  /** Visits at a PracticeHub location with no clinic's rooms to match, which come in with no room. */
   elsewhere: number
 }
 
-/** Puts the rules above together for one copy of PracticeHub and one clinic's rooms. */
+/**
+ * Puts the rules above together for one copy of PracticeHub. `roomsAt` gives
+ * the rooms of the clinic each location goes into; without it, `roomsHere`
+ * are the main location's and every other location's visits get none.
+ */
 export function practiceHubRoomPlan(input: {
   appointments: readonly PHPlacedAppointment[]
   resources: readonly PHV3Resource[]
-  roomsHere: readonly RoomHere[]
+  roomsHere?: readonly RoomHere[]
+  roomsAt?: (locationId: string) => readonly RoomHere[] | null
 }): PracticeHubRoomPlan {
-  const locationId = practiceHubMainLocation(input.appointments)
-  const matches = locationId ? practiceHubRoomMatches({ resources: input.resources, roomsHere: input.roomsHere, locationId }) : new Map<string, RoomHere | undefined>()
+  const main = input.roomsAt ? null : practiceHubMainLocation(input.appointments)
+  const roomsAt = input.roomsAt ?? ((loc: string) => (main && loc === main ? input.roomsHere ?? [] : null))
+
+  // Resource id -> room here, for each location that has rooms to match.
+  const matchesAt = new Map<string, Map<string, RoomHere | undefined> | null>()
+  const matchesFor = (loc: string) => {
+    if (!matchesAt.has(loc)) {
+      const rooms = roomsAt(loc)
+      matchesAt.set(loc, rooms ? practiceHubRoomMatches({ resources: input.resources, roomsHere: rooms, locationId: loc }) : null)
+    }
+    return matchesAt.get(loc) ?? null
+  }
 
   const roomOf = new Map<string, RoomHere>()
   const visits = new Map<string, number>()
   let elsewhere = 0
   for (const a of input.appointments) {
     const loc = idText(a.location_id)
-    if (!locationId || loc !== locationId) {
+    const matches = loc ? matchesFor(loc) : null
+    if (!matches) {
       if (loc) elsewhere++
       continue
     }
@@ -167,9 +184,13 @@ export function practiceHubRoomPlan(input: {
   }
 
   const rooms = input.resources
-    .filter((r) => matches.has(idText(r.id)))
-    .map((r) => ({ name: (r.name ?? '').trim() || `#${idText(r.id)}`, room: matches.get(idText(r.id)), visits: visits.get(idText(r.id)) ?? 0 }))
+    .flatMap((r) => {
+      const loc = idText(r.location_id)
+      const matches = matchesAt.get(loc)
+      if (!matches || !matches.has(idText(r.id))) return []
+      return [{ name: (r.name ?? '').trim() || `#${idText(r.id)}`, locationId: loc, room: matches.get(idText(r.id)), visits: visits.get(idText(r.id)) ?? 0 }]
+    })
     .filter((r) => r.visits > 0)
 
-  return { roomFor: (id) => roomOf.get(id) ?? null, locationId, rooms, elsewhere }
+  return { roomFor: (id) => roomOf.get(id) ?? null, locationId: main, rooms, elsewhere }
 }

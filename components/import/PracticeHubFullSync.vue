@@ -21,6 +21,9 @@ const connection = usePracticeHubConnection()
 const { job, start, cancel } = useImportJob('practicehub')
 
 const confirming = ref<'sync' | 'preview' | null>(null)
+// Which clinic each PracticeHub location goes into (ImportPracticeHubLocations):
+// null when there is nothing to choose.
+const locationClinics = ref<Record<string, string> | null>(null)
 const error = ref('')
 const starting = ref(false)
 
@@ -34,7 +37,7 @@ async function go(dryRun: boolean) {
   starting.value = true
   error.value = ''
   try {
-    await start(['read', ...PRACTICEHUB_STEPS], { dryRun })
+    await start(['read', ...PRACTICEHUB_STEPS], { dryRun, ...(locationClinics.value ? { locationClinics: locationClinics.value } : {}) })
   } catch (e: any) {
     error.value = importErrorText(e, t, { en: 'The sync could not start.', es: 'No se pudo empezar la sincronización.' })
   } finally {
@@ -61,7 +64,9 @@ async function go(dryRun: boolean) {
       {{ t('Choose the clinic to import into, in the clinic switcher in the sidebar.', 'Elige la clínica a la que importar, en el selector de clínica de la barra lateral.') }}
     </p>
 
-    <template v-else-if="!running">
+    <ImportPracticeHubLocations v-if="connection && store.currentClinicId" v-model:mapping="locationClinics" :job-status="job?.status ?? null" />
+
+    <template v-if="connection && store.currentClinicId && !running">
       <div class="flex flex-wrap gap-2">
         <button type="button" class="rounded-md border border-line-control bg-surface px-4 py-2 text-sm font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-50" :disabled="starting" data-cy="ph-full-preview" @click="confirming = 'preview'">
           {{ t('Preview (writes nothing)', 'Vista previa (no escribe nada)') }}

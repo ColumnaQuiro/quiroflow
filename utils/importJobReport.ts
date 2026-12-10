@@ -85,6 +85,22 @@ export interface ImportJobStepResult {
   stats?: { label: string; value: number | string }[]
   /** Units of work Apply would have done. */
   wouldWrite?: number
+  /** PracticeHub's Appointments step: each location and the clinic its visits go into, for Settings > Import to show and change. */
+  locations?: PracticeHubLocationResult[]
+}
+
+/** One PracticeHub location as the Appointments step saw it (utils/practicehubImport/locations.ts). */
+export interface PracticeHubLocationResult {
+  id: string
+  /** From PracticeHub 2.0's /locations; null when the copy has none. */
+  name: string | null
+  visits: number
+  /** Its rooms' names, as a hint to which clinic it is. */
+  rooms: string[]
+  /** The clinic its visits went (or would go) into. */
+  clinicId: string
+  /** Why that clinic: chosen in Settings, the same name, or the job's clinic for want of either. */
+  how: 'chosen' | 'name' | 'default'
 }
 
 export type ImportSource = 'quirocitas' | 'practicehub' | 'quirohiro'

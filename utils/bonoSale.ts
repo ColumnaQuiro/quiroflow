@@ -1,4 +1,4 @@
-import { installmentBeingPaid, readInstallmentOptions } from './bonoInstallments'
+import { installmentBeingPaid, optionFirstCents, optionTotalCents, purchasePlanColumns, readInstallmentOptions, type InstallmentOption } from './bonoInstallments'
 import { ledgerDrawCents } from './owing'
 import { formatEur } from './billing'
 
@@ -184,7 +184,7 @@ export async function recordBonoSale(supabase: any, deps: BonoSaleDeps, input: B
 
   // The option is read off the same fresh row: sold at the price it has now,
   // or not at all if someone has just removed it.
-  let option: { installments: number; installmentCents: number } | null = null
+  let option: InstallmentOption | null = null
   if (input.installments > 1) {
     option = readInstallmentOptions(tpl.installment_options).find((o) => o.installments === input.installments) ?? null
     if (!option) {
@@ -214,7 +214,7 @@ export async function recordBonoSale(supabase: any, deps: BonoSaleDeps, input: B
       }
     }
   }
-  const priceCents = option ? option.installments * option.installmentCents : (special ?? tpl.price_cents)
+  const priceCents = option ? optionTotalCents(option) : (special ?? tpl.price_cents)
 
   const { data: purchase, error: purchaseError } = await supabase
     .from('package_purchases')
@@ -225,8 +225,7 @@ export async function recordBonoSale(supabase: any, deps: BonoSaleDeps, input: B
       package_name: tpl.name,
       sessions_total: tpl.session_count,
       price_cents: priceCents,
-      installments: option?.installments ?? null,
-      installment_cents: option?.installmentCents ?? null,
+      ...purchasePlanColumns(option),
       invoice_id: null,
       owed_cents: priceCents,
       created_by: input.teamMemberId,
@@ -252,7 +251,7 @@ export async function recordBonoSale(supabase: any, deps: BonoSaleDeps, input: B
     bono: {
       priceCents,
       sessionsTotal: tpl.session_count,
-      installment: option ? installmentBeingPaid({ installments: option.installments, installmentCents: option.installmentCents }, 0, input.amountCents) : null,
+      installment: option ? installmentBeingPaid({ installments: option.installments, installmentCents: null, installmentAmounts: option.amountsCents }, 0, input.amountCents) : null,
     },
     creditLedgerCents: input.creditLedgerCents,
   })
@@ -281,5 +280,5 @@ export function specialBonoPriceCents(listCents: number, typed: string | number 
 export function bonoSaleDefaultCents(tpl: { price_cents: number; installment_options?: unknown } | null, installments: number): number {
   if (!tpl) return 0
   const option = installments > 1 ? readInstallmentOptions(tpl.installment_options).find((o) => o.installments === installments) : null
-  return option ? option.installmentCents : tpl.price_cents
+  return option ? optionFirstCents(option) : tpl.price_cents
 }

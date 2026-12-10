@@ -351,11 +351,15 @@ function needsAttention(u: TemplateUse) {
     lacksDocumentHeader(u)
   )
 }
+// Only once the list has settled (read, or known not to be readable): a row
+// opened by itself stays open, so opening every row while the list was still
+// on its way left them all open, and "···" then closed the one asked for.
+const templatesSettled = computed(() => !loading.value && !loadingTemplates.value)
 const autoOpenByDefault = computed(() =>
   Object.fromEntries(
     DEFAULT_TEMPLATES.filter((d) => useOf(d)).map((d) => {
       const u = useOf(d)!
-      return [d.key, !templatesLoaded.value || needsAttention(u)]
+      return [d.key, templatesSettled.value && (!templatesLoaded.value || needsAttention(u))]
     }),
   ),
 )

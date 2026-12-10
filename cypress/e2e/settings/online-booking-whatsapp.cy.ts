@@ -57,6 +57,15 @@ describe('WhatsApp settings', () => {
       cy.task('db:setWhatsappBusinessAccount', { accountId: account.accountId, businessAccountId: '232335383285622' })
       cy.task('db:setAccountWhatsappToken', { accountId: account.accountId, token: 'EAAT-stub-token' })
       cy.intercept('PATCH', '**/rest/v1/accounts*').as('saveAccount')
+      // Meta's list is held back so "···" is clicked while it is still on its
+      // way. Every row used to open by itself until the list arrived, so that
+      // click closed the row instead -- which failed this test whenever CI
+      // was slow enough to land there.
+      cy.intercept('GET', '**/api/whatsapp/templates*', (req) => {
+        req.on('response', (res) => {
+          res.setDelay(2500)
+        })
+      }).as('templates')
       cy.login(account.email, account.password)
       cy.visit('/settings/whatsapp?tab=conexion')
       cy.get('[data-cy="whatsapp-settings"][data-ready="true"]')
@@ -65,6 +74,8 @@ describe('WhatsApp settings', () => {
       // Another template than QuiroFlow's own is chosen behind "···".
       cy.get('[data-cy="whatsapp-tab-plantillas"]').click()
       cy.get('[data-default-key="staff_lead"] [data-cy="whatsapp-use-other"]').click()
+      cy.get('[data-default-key="staff_lead"] [data-cy="whatsapp-use-other"]').should('have.attr', 'aria-expanded', 'true')
+      cy.wait('@templates')
       cy.get('[data-template-use="staff-lead"] [data-cy="whatsapp-template-select"] option').contains('recordatorio_cita').then((option) => {
         cy.get('[data-template-use="staff-lead"] [data-cy="whatsapp-template-select"]').select(String(option.val()))
       })

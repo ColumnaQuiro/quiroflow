@@ -1977,7 +1977,9 @@
   "{0} of {1} are booked online": "{0} von {1} sind online buchbar",
   "{0} changed of {1}": "{0} von {1} geändert",
   "Ask for the {0} deposit by WhatsApp": "Anzahlung von {0} per WhatsApp anfordern",
-  "released if unpaid in {0} h": "wird freigegeben, wenn nicht in {0} h bezahlt"
+  "released if unpaid in {0} h": "wird freigegeben, wenn nicht in {0} h bezahlt",
+  "{0} plazos: {1}": "{0} Raten: {1}",
+  "Plazo {0} (€)": "Rate {0} (€)"
  },
  "s": {
   "Your role shows no money.": "Ihre Rolle zeigt keine Geldbeträge.",
@@ -12947,6 +12949,9 @@
   "Hours before the deadline. 0: no reminder.": "Stunden vor der Frist. 0: keine Erinnerung.",
   "Also when booked by the receptionist or the desk": "Auch bei Buchungen durch die KI-Rezeption oder den Empfang",
   "The pay link goes by WhatsApp with the booking. Off: only online bookings ask for it.": "Der Zahlungslink wird mit der Buchung per WhatsApp gesendet. Aus: nur Online-Buchungen verlangen ihn.",
-  "Deposit not paid": "Anzahlung nicht bezahlt"
+  "Deposit not paid": "Anzahlung nicht bezahlt",
+  "plazos:": "Raten:",
+  "Same amount each": "Gleicher Betrag für alle",
+  "A different amount each": "Für jede Rate ein anderer Betrag"
  }
 }

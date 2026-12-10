@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { formatEur } from '~/utils/billing'
+import { installmentOptionLabel, type InstallmentOption } from '~/utils/bonoInstallments'
 import type { VisitBonoTemplate } from '~/composables/useVisitCharging'
 
 // The bono sale's fields in the visit checkout: which bono, how it is paid,
@@ -11,7 +12,7 @@ import type { VisitBonoTemplate } from '~/composables/useVisitCharging'
 const props = defineProps<{
   templates: VisitBonoTemplate[]
   template: VisitBonoTemplate | null
-  options: { installments: number; installmentCents: number }[]
+  options: InstallmentOption[]
   amountCents: number
   totalCents: number
   paymentMethods: { key: string; name: string }[]
@@ -49,7 +50,7 @@ const t = useT()
       <select v-model.number="installments" data-cy="checkout-sell-installments" :disabled="disabled" class="h-9 touch:h-11 min-w-0 flex-1 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none">
         <option :value="1">{{ t(`At once · ${formatEur(template.price_cents)}`, `En un pago · ${formatEur(template.price_cents)}`) }}</option>
         <option v-for="o in options" :key="o.installments" :value="o.installments">
-          {{ t(`${o.installments} plazos of ${formatEur(o.installmentCents)}`, `${o.installments} plazos de ${formatEur(o.installmentCents)}`) }}
+          {{ installmentOptionLabel(o, formatEur, t) }}
         </option>
       </select>
     </label>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { formatEur } from '~/utils/billing'
 import { parseEurosToCents } from '~/utils/appointmentTypes'
-import { readInstallmentOptions, writeInstallmentOptions, type InstallmentOption } from '~/utils/bonoInstallments'
+import { optionAmountsText, optionFirstCents, optionIsEven, optionTotalCents, readInstallmentOptions, writeInstallmentOptions, type InstallmentOption } from '~/utils/bonoInstallments'
 
 // Bono templates. A sale copies the name, session count and price into
 // package_purchases, so editing or removing a template here changes what is
@@ -65,7 +65,8 @@ function optionsOf(p: PackageRow): InstallmentOption[] {
   return readInstallmentOptions(p.installment_options)
 }
 function optionLabel(o: InstallmentOption) {
-  return t(`${o.installments} × ${formatEur(o.installmentCents)}`, `${o.installments} plazos de ${formatEur(o.installmentCents)}`)
+  if (!optionIsEven(o)) return t(`${o.installments} plazos: ${optionAmountsText(o, formatEur)}`, `${o.installments} plazos: ${optionAmountsText(o, formatEur)}`)
+  return t(`${o.installments} × ${formatEur(optionFirstCents(o))}`, `${o.installments} plazos de ${formatEur(optionFirstCents(o))}`)
 }
 function soldLabel(id: string) {
   const s = sales.value[id]
@@ -86,8 +87,17 @@ const editing = ref<PackageRow | 'new' | null>(null)
 const formName = ref('')
 const formSessions = ref('10')
 const formPrice = ref('')
-// One row per split option, as typed: the number of plazos and what each costs.
-const formOptions = ref<{ installments: string; amount: string }[]>([])
+// One row per split option, as typed: the number of plazos and what each
+// costs -- one amount for all of them, or, once "a different amount each" is
+// chosen, one per plazo in order ("160 now, 140 later").
+interface FormOption {
+  installments: string
+  amount: string
+  uneven: boolean
+  amounts: string[]
+}
+const formOptions = ref<FormOption[]>([])
+const centsText = (cents: number) => (cents / 100).toFixed(2).replace('.', ',')
 const saving = ref(false)
 const formError = ref('')
 
@@ -104,7 +114,12 @@ function openEdit(p: PackageRow) {
   formName.value = p.name
   formSessions.value = String(p.session_count)
   formPrice.value = (p.price_cents / 100).toFixed(2).replace('.', ',')
-  formOptions.value = optionsOf(p).map((o) => ({ installments: String(o.installments), amount: (o.installmentCents / 100).toFixed(2).replace('.', ',') }))
+  formOptions.value = optionsOf(p).map((o) => ({
+    installments: String(o.installments),
+    amount: centsText(optionFirstCents(o)),
+    uneven: !optionIsEven(o),
+    amounts: o.amountsCents.map(centsText),
+  }))
   formError.value = ''
 }
 
@@ -116,7 +131,29 @@ function addOption() {
   // Starts at the up-front price split evenly: the commonest case, and a
   // number to change rather than a blank to work out.
   const amount = priceCents !== null && priceCents !== undefined && priceCents > 0 ? (Math.round(priceCents / next) / 100).toFixed(2).replace('.', ',') : ''
-  formOptions.value = [...formOptions.value, { installments: String(next), amount }]
+  formOptions.value = [...formOptions.value, { installments: String(next), amount, uneven: false, amounts: [] }]
+}
+// The per-plazo fields follow the number of plazos: a plazo added starts at
+// the last one's amount, a plazo taken away takes its amount with it.
+function plazoCount(o: FormOption): number {
+  const n = Number.parseInt(o.installments, 10)
+  return Number.isInteger(n) && n >= 2 && n <= 24 ? n : 0
+}
+function fitAmounts(o: FormOption) {
+  const n = plazoCount(o)
+  if (!o.uneven || !n) return
+  const last = o.amounts[o.amounts.length - 1] ?? o.amount
+  o.amounts = Array.from({ length: n }, (_, i) => o.amounts[i] ?? last)
+}
+function setUneven(o: FormOption, uneven: boolean) {
+  if (uneven) {
+    o.uneven = true
+    o.amounts = []
+    fitAmounts(o)
+  } else {
+    o.amount = o.amounts[0] ?? o.amount
+    o.uneven = false
+  }
 }
 function removeOption(i: number) {
   formOptions.value = formOptions.value.filter((_, j) => j !== i)
@@ -125,23 +162,25 @@ function removeOption(i: number) {
 const formSessionsNum = computed(() => Number.parseInt(formSessions.value, 10))
 // Empty is not zero: a blank price is refused, a typed 0 is a free plan.
 const formPriceCents = computed(() => parseEurosToCents(formPrice.value) ?? Number.NaN)
-const parsedOptions = computed(() =>
+const parsedOptions = computed<InstallmentOption[]>(() =>
   formOptions.value.map((o) => {
     const installments = Number(o.installments)
-    const installmentCents = parseEurosToCents(o.amount) ?? Number.NaN
-    return { installments, installmentCents }
+    const amountsCents = o.uneven
+      ? o.amounts.map((a) => parseEurosToCents(a) ?? Number.NaN)
+      : Array.from({ length: plazoCount(o) }, () => parseEurosToCents(o.amount) ?? Number.NaN)
+    return { installments, amountsCents }
   }),
 )
 function optionTotal(i: number) {
   const o = parsedOptions.value[i]
-  return o && Number.isInteger(o.installments) && Number.isFinite(o.installmentCents) ? formatEur(o.installments * o.installmentCents) : ''
+  return o && Number.isInteger(o.installments) && o.amountsCents.length === o.installments && o.amountsCents.every(Number.isFinite) ? formatEur(optionTotalCents(o)) : ''
 }
 // Why the split options cannot be saved, or ''.
 const optionsProblem = computed(() => {
   const seen = new Set<number>()
   for (const o of parsedOptions.value) {
     if (!Number.isInteger(o.installments) || o.installments < 2 || o.installments > 24) return t('Each option is between 2 and 24 plazos.', 'Cada opción es de 2 a 24 plazos.')
-    if (!Number.isFinite(o.installmentCents) || o.installmentCents <= 0) return t('Each option needs what one plazo costs.', 'Cada opción necesita el importe de cada plazo.')
+    if (o.amountsCents.length !== o.installments || o.amountsCents.some((c) => !Number.isFinite(c) || c <= 0)) return t('Each option needs what one plazo costs.', 'Cada opción necesita el importe de cada plazo.')
     if (seen.has(o.installments)) return t('Two options have the same number of plazos.', 'Hay dos opciones con el mismo número de plazos.')
     seen.add(o.installments)
   }
@@ -243,7 +282,7 @@ const inputClass = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control
                   <ul v-if="optionsOf(p).length" class="flex flex-col gap-0.5 text-[13px] text-ink-700" data-cy="package-installment-options">
                     <li v-for="o in optionsOf(p)" :key="o.installments" data-cy="package-installment-option">
                       {{ t('or', 'o') }} <strong class="font-semibold text-ink-900">{{ optionLabel(o) }}</strong>
-                      <span class="text-ink-500">· {{ formatEur(o.installments * o.installmentCents) }} {{ t('in all', 'en total') }}</span>
+                      <span class="text-ink-500">· {{ formatEur(optionTotalCents(o)) }} {{ t('in all', 'en total') }}</span>
                     </li>
                   </ul>
                 </div>
@@ -300,7 +339,25 @@ const inputClass = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control
                     inputmode="numeric"
                     :aria-label="t('Number of plazos', 'Número de plazos')"
                     :class="[inputClass, '!w-20 text-right']"
+                    @input="fitAmounts(o)"
                   />
+                  <template v-if="o.uneven">
+                    <span>{{ t('plazos:', 'plazos:') }}</span>
+                    <template v-for="(_, j) in o.amounts" :key="j">
+                      <span v-if="j > 0" class="text-ink-500">+</span>
+                      <input
+                        v-model="o.amounts[j]"
+                        data-cy="package-option-plazo-amount"
+                        type="text"
+                        inputmode="decimal"
+                        placeholder="150,00"
+                        :aria-label="t(`Plazo ${j + 1} (€)`, `Plazo ${j + 1} (€)`)"
+                        :class="[inputClass, '!w-24 text-right']"
+                      />
+                    </template>
+                    <span>€</span>
+                  </template>
+                  <template v-else>
                   <span>{{ t('plazos of', 'plazos de') }}</span>
                   <input
                     v-model="o.amount"
@@ -312,7 +369,11 @@ const inputClass = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control
                     :class="[inputClass, '!w-28 text-right']"
                   />
                   <span>€</span>
+                  </template>
                   <span v-if="optionTotal(i)" class="text-ink-500" data-cy="package-option-total">= {{ optionTotal(i) }} {{ t('in all', 'en total') }}</span>
+                  <button type="button" class="text-[12.5px] text-brand hover:underline" data-cy="package-option-uneven" @click="setUneven(o, !o.uneven)">
+                    {{ o.uneven ? t('Same amount each', 'Mismo importe en todos') : t('A different amount each', 'Un importe distinto en cada uno') }}
+                  </button>
                   <button
                     type="button"
                     class="ml-auto flex h-8 w-8 touch:h-11 touch:w-11 items-center justify-center rounded-ctl text-ink-muted hover:bg-surface hover:text-danger-text"

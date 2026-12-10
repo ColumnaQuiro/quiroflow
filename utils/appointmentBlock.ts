@@ -441,3 +441,15 @@ export function practitionerBadgeLabels(members: { id: string; full_name: string
   for (const m of members) count.set(key(m.full_name), (count.get(key(m.full_name)) ?? 0) + 1)
   return new Map(members.map((m) => [m.id, (count.get(key(m.full_name)) ?? 0) > 1 ? two(m.full_name) : first(m.full_name)]))
 }
+
+/** Which note a calendar block flags: the visit's own (appointments.note), the
+ *  patient's (patients.sticky_note), both, or none. The block's note icon
+ *  stood for the visit's own note alone, while the hover card shows both --
+ *  so a desk that wrote the patient's note saw it on hover and no icon on the
+ *  block (Horizon, 10 Dec 2026). */
+export type CalendarNoteSource = 'appointment' | 'patient' | 'both'
+export function calendarNoteSource(appointmentNote: string | null | undefined, patientNote: string | null | undefined): CalendarNoteSource | null {
+  const own = !!appointmentNote?.trim()
+  const patient = !!patientNote?.trim()
+  return own && patient ? 'both' : own ? 'appointment' : patient ? 'patient' : null
+}

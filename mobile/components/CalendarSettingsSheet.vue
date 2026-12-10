@@ -127,7 +127,10 @@ const whoLabel = computed(() => props.whoOptions.find((o) => o.value === props.w
 // -- De la clínica ---------------------------------------------------------------------
 const { settings, ensure, save } = useCalendarClinicSettings(computed(() => props.accountId))
 onMounted(() => void ensure(true))
-const steps = computed<{ key: CalendarFlowStep; label: string }[]>(() => [{ key: 'arrived', label: t('Mark arrival', 'Marcar la llegada') }])
+const steps = computed<{ key: CalendarFlowStep; label: string }[]>(() => [
+  { key: 'arrived', label: t('Mark arrival', 'Marcar la llegada') },
+  { key: 'withp', label: t('Mark "In session"', 'Marcar «En consulta»') },
+])
 const saving = ref(false)
 const error = ref('')
 async function apply(patch: Parameters<typeof save>[0]) {

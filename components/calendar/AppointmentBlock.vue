@@ -2,7 +2,7 @@
 // Relative, not ~/: the app (mobile/) draws its agenda with this block too,
 // and there ~ is mobile/.
 import { formatEur } from '../../utils/billing'
-import { blockLadder, surnameFitChunks, type BlockDensity } from '../../utils/appointmentBlock'
+import { blockLadder, surnameFitChunks, type BlockDensity, type CalendarNoteSource } from '../../utils/appointmentBlock'
 import { pendingFormsLabel, type AppointmentStage } from '../../utils/appointmentStage'
 import { STAGE_TONE, STAGE_TONE_CLASS } from '../../composables/useAppointmentStage'
 import type { VisitBono } from '../../utils/visitPayment'
@@ -75,9 +75,12 @@ export interface BlockView {
   /** The patient's whole unpaid balance, not just this visit's. */
   owesCents: number
   bono: VisitBono | null
-  /** The visit has a note of its own (appointments.note): an icon beside the
+  /** The visit carries a note -- its own (appointments.note) or the patient's
+   *  (patients.sticky_note), the two the hover card shows: an icon beside the
    *  name, the note itself in the hover card and the visit. */
   hasNote: boolean
+  /** Whose note it is, for the icon's label (calendarNoteSource). */
+  noteFrom?: CalendarNoteSource
   /** Forms sent to the patient and not completed, where worth saying (pendingFormsFlag); 0 for none. */
   pendingForms: number
   /** patients.red_flags, trimmed; null for none. The text only shows to clinical roles. */
@@ -149,7 +152,13 @@ const owesText = computed(() => t(`Owes ${formatEur(props.view.owesCents)}`, `De
 const formsText = computed(() => pendingFormsLabel(props.view.pendingForms, t))
 const noNextText = computed(() => t('No next visit booked', 'Sin próxima cita reservada'))
 const birthdayText = computed(() => t('Birthday today', 'Cumpleaños hoy'))
-const noteText = computed(() => t('Appointment note', 'Nota de la cita'))
+const noteText = computed(() =>
+  props.view.noteFrom === 'patient'
+    ? t('Patient note', 'Nota del paciente')
+    : props.view.noteFrom === 'both'
+      ? t('Appointment and patient notes', 'Nota de la cita y del paciente')
+      : t('Appointment note', 'Nota de la cita'),
+)
 // Each icon's tooltip: what it is, with its datum where the block has it.
 const redFlagText = computed(() => t('Red flags on the record', 'Bandera roja en la ficha'))
 

@@ -13,6 +13,14 @@
 -- member is removed: the offer then falls back to the visit's practitioner,
 -- and save_appointment_if_free still checks the time is free on acceptance.
 --
+-- compat-ok: the only foreign key between earlier_visit_offers and team_members,
+-- so no direct embed between them can become ambiguous; the embeds the check
+-- lists are other tables' team_members(...) (appointments, mostly). Nor does it
+-- make earlier_visit_offers a junction between appointments and team_members:
+-- PostgREST reads one only when the key columns are part of the primary key, and
+-- this table's is id -- as for waitlist_entries, visit_notes and eight others
+-- that already reference both, under which those embeds work today.
+--
 -- Added column only: earlier_visit_offers already has its grants, RLS, the
 -- two-factor policy and the read-only guard (20261110194512).
 alter table public.earlier_visit_offers

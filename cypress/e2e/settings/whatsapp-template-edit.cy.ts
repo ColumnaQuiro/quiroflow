@@ -45,7 +45,7 @@ describe('Editing a WhatsApp template', () => {
       cy.task('db:startMetaGraphStub', {})
       connect(account)
       cy.login(account.email, account.password)
-      cy.visit('/settings/whatsapp')
+      cy.visit('/settings/whatsapp?view=tuyas')
 
       // Made in QuiroFlow, so its PDF is kept.
       const guide = pdf('Guía lumbar.pdf')
@@ -93,6 +93,10 @@ describe('Editing a WhatsApp template', () => {
         cy.get('[data-cy="template-body"]').type(', esta es la guía nueva de ejercicios para casa.')
         cy.get('[data-cy="template-submit"]').should('contain', 'Send the change to Meta').click()
       })
+      // Approved: it says it goes back to review before sending, and can be told not to ask again.
+      cy.get('[data-cy="template-send-confirm"]').should('contain', '24 hours')
+      cy.get('[data-cy="template-send-confirm-skip"]').check()
+      cy.get('[data-cy="confirm-dialog-confirm"]').click()
       cy.get('[data-cy="template-dialog"]').should('not.exist')
       cy.get('[data-cy="whatsapp-template-edited"]').should('contain', 'guia_lumbar')
 
@@ -123,6 +127,8 @@ describe('Editing a WhatsApp template', () => {
         cy.get('[data-cy="template-preview"]').should('contain', 'Guía lumbar v2.pdf')
         cy.get('[data-cy="template-submit"]').click()
       })
+      // Not asked again in this browser.
+      cy.get('[data-cy="confirm-dialog"]').should('not.exist')
       cy.get('[data-cy="template-dialog"]').should('not.exist')
 
       cy.task<any[]>('db:latestAutomationActions', { accountId: account.accountId }).then(([step]) => {
@@ -146,7 +152,7 @@ describe('Editing a WhatsApp template', () => {
       })
       connect(account)
       cy.login(account.email, account.password)
-      cy.visit('/settings/whatsapp')
+      cy.visit('/settings/whatsapp?view=tuyas')
 
       // A Flow would not survive an edit from here, so it is not offered.
       openApprovedList()
@@ -189,7 +195,7 @@ describe('Editing a WhatsApp template', () => {
       connect(account)
       cy.intercept('PATCH', '**/rest/v1/accounts*').as('saveAccount')
       cy.login(account.email, account.password)
-      cy.visit('/settings/whatsapp')
+      cy.visit('/settings/whatsapp?view=tuyas')
       cy.get('[data-cy="whatsapp-settings"][data-ready="true"]')
 
       // One Meta is still reviewing says why it has no Edit, rather than only Delete.
@@ -201,6 +207,7 @@ describe('Editing a WhatsApp template', () => {
 
       // Chosen for the reminder: Edit sits beside it, and the dialog names the
       // reminder as something that may stop while Meta reviews the change.
+      cy.get('[data-cy="whatsapp-view-quiroflow"]').click()
       cy.get('[data-template-use="reminder"] [data-cy="whatsapp-template-select"] option').contains('recordatorio').then((option) => {
         cy.get('[data-template-use="reminder"] [data-cy="whatsapp-template-select"]').select(String(option.val()))
       })
@@ -210,6 +217,9 @@ describe('Editing a WhatsApp template', () => {
       cy.get('[data-cy="template-dialog"]').within(() => {
         cy.get('[data-cy="template-edit-uses"]').should('contain', 'Appointment reminder')
         cy.get('[data-cy="template-submit"]').click()
+      })
+      cy.get('[data-cy="confirm-dialog-confirm"]').click()
+      cy.get('[data-cy="template-dialog"]').within(() => {
         // Meta's own English is not what the front desk reads.
         cy.get('[data-cy="template-error"]').should('contain', 'once a day and up to 10 times a month').and('not.contain', 'once every 24 hours')
       })

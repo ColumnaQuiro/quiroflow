@@ -13,7 +13,8 @@ import { clinicDateOf, DEFAULT_CLINIC_TIMEZONE } from './clinicClock'
 // be inserted as a second visit beside the first.
 //
 // So a row whose id is not here is matched to the patient's visit on the same
-// day at the same clinic -- but only a visit that no longer answers to a live
+// day at the same clinic (the row's own, for a PracticeHub location with a
+// clinic of its own) -- but only a visit that no longer answers to a live
 // PracticeHub id: one with no id, or one whose id is absent from the export.
 // A visit whose id IS in the export is PracticeHub's own record of a different
 // appointment and is never taken.
@@ -36,6 +37,8 @@ export interface IncomingAppointment {
   endsAt: string
   /** Already mapped to QuiroFlow's statuses. */
   status: string
+  /** The clinic this row goes into, when not the one the call is for (a PracticeHub location's clinic). Same-day matching looks there. */
+  clinicId?: string | null
 }
 
 export interface ExistingAppointment {
@@ -127,8 +130,8 @@ export function matchIncomingAppointments(
 
   const sameDayByPatient = new Map<string, ExistingAppointment[]>()
   for (const a of existing) {
-    if (a.clinicId !== clinicId) continue
-    const k = `${a.patientId}|${dateOf(a.startsAt)}`
+    if (!a.clinicId) continue
+    const k = `${a.clinicId}|${a.patientId}|${dateOf(a.startsAt)}`
     const list = sameDayByPatient.get(k) ?? []
     list.push(a)
     sameDayByPatient.set(k, list)
@@ -144,7 +147,7 @@ export function matchIncomingAppointments(
     const day = dateOf(row.startsAt)
     // A cancellation is only ever the same appointment as another
     // cancellation: letting it take a completed visit would cancel the visit.
-    const sameDay = (sameDayByPatient.get(`${row.patientId}|${day}`) ?? []).filter((a) => isCancelled(a.status) === isCancelled(row.status))
+    const sameDay = (sameDayByPatient.get(`${row.clinicId || clinicId}|${row.patientId}|${day}`) ?? []).filter((a) => isCancelled(a.status) === isCancelled(row.status))
 
     const movedAway = sameDay.filter((a) => {
       const claimant = claimedByRef.get(a.id)

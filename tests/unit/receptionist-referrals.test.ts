@@ -176,9 +176,17 @@ describe('Prices after the first visit', () => {
   it('quotes each way of paying a bono in plazos at its own price', () => {
     const text = laterPricesSection({
       sessions: [],
-      packages: [{ name: 'Bono 10 sesiones', sessions: 10, priceCents: 50000, installments: [{ installments: 2, installmentCents: 25000 }, { installments: 3, installmentCents: 18000 }] }],
+      packages: [{ name: 'Bono 10 sesiones', sessions: 10, priceCents: 50000, installments: [{ installments: 2, amountsCents: [25000, 25000] }, { installments: 3, amountsCents: [18000, 18000, 18000] }] }],
     })
     expect(text).toContain('- Bono 10 sesiones: 10 sessions for 500 € paid at once (50 € a session); or in 2 payments of 250 € (500 € in all), or 3 payments of 180 € (540 € in all)')
+  })
+
+  it('quotes each plazo when they are not all the same', () => {
+    const text = laterPricesSection({
+      sessions: [],
+      packages: [{ name: 'Bono 8', sessions: 8, priceCents: 28000, installments: [{ installments: 2, amountsCents: [16000, 14000] }] }],
+    })
+    expect(text).toContain('or in 2 payments: 160 €, then 140 € (300 € in all)')
   })
 
   it('gives the length of a session that has no price', () => {

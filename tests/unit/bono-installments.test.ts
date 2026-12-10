@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { bonoDueCents, installmentBeingPaid, installmentsDue, readInstallmentOptions } from '../../utils/bonoInstallments'
+import { bonoDueCents, installmentBeingPaid, installmentsDue, plazosPaid, purchasePlanColumns, readInstallmentOptions, writeInstallmentOptions } from '../../utils/bonoInstallments'
 import { bonoDueNowCents, bonoOwedCents } from '../../utils/bonoOwed'
 
 // A bono sold in plazos owes everything not yet paid, but only the plazos
@@ -91,9 +91,61 @@ describe('readInstallmentOptions', () => {
         'nonsense',
       ]),
     ).toEqual([
-      { installments: 2, installmentCents: 25000 },
-      { installments: 3, installmentCents: 18000 },
+      { installments: 2, amountsCents: [25000, 25000] },
+      { installments: 3, amountsCents: [18000, 18000, 18000] },
     ])
     expect(readInstallmentOptions(null)).toEqual([])
+  })
+
+  it('reads an option with one amount per plazo, and drops one whose list does not fit', () => {
+    expect(
+      readInstallmentOptions([
+        { installments: 2, amounts_cents: [16000, 14000] },
+        { installments: 3, amounts_cents: [10000, 10000] },
+        { installments: 4, amounts_cents: [100, 100, 100, 1.5] },
+        { installments: 5, installment_cents: 100, amounts_cents: [100, 100, 100, 100, 100] },
+      ]),
+    ).toEqual([{ installments: 2, amountsCents: [16000, 14000] }])
+  })
+})
+
+describe('writeInstallmentOptions / purchasePlanColumns', () => {
+  it('writes an even option as it always was, and an uneven one as its list', () => {
+    expect(writeInstallmentOptions([{ installments: 3, amountsCents: [18000, 18000, 18000] }, { installments: 2, amountsCents: [16000, 14000] }])).toEqual([
+      { installments: 2, amounts_cents: [16000, 14000] },
+      { installments: 3, installment_cents: 18000 },
+    ])
+  })
+
+  it('records an even sale in installment_cents and an uneven one in installment_amounts', () => {
+    expect(purchasePlanColumns({ installments: 2, amountsCents: [25000, 25000] })).toEqual({ installments: 2, installment_cents: 25000, installment_amounts: null })
+    expect(purchasePlanColumns({ installments: 2, amountsCents: [16000, 14000] })).toEqual({ installments: 2, installment_cents: null, installment_amounts: [16000, 14000] })
+    expect(purchasePlanColumns(null)).toEqual({ installments: null, installment_cents: null, installment_amounts: null })
+  })
+})
+
+describe('plazos of different amounts', () => {
+  // Bono 8 in 2 plazos: 160 now, 140 once 4 sessions are used.
+  const eight = { installments: 2, installmentCents: null, installmentAmounts: [16000, 14000], sessionsTotal: 8 }
+
+  it('owes the first plazo at the sale and the second once it falls due', () => {
+    expect(bonoDueCents(30000, { ...eight, sessionsUsed: 0 })).toBe(16000)
+    expect(bonoDueCents(14000, { ...eight, sessionsUsed: 3 })).toBe(0)
+    expect(bonoDueCents(14000, { ...eight, sessionsUsed: 4 })).toBe(14000)
+  })
+
+  it('names each plazo by its own amount', () => {
+    expect(installmentBeingPaid(eight, 0, 16000)).toEqual({ number: 1, of: 2 })
+    expect(installmentBeingPaid(eight, 16000, 14000)).toEqual({ number: 2, of: 2 })
+    expect(installmentBeingPaid(eight, 0, 14000)).toBeNull()
+    expect(installmentBeingPaid(eight, 14000, 14000)).toBeNull()
+    expect(installmentBeingPaid(eight, 30000, 14000)).toBeNull()
+  })
+
+  it('counts the whole plazos the money covers', () => {
+    expect(plazosPaid([16000, 14000], 0)).toBe(0)
+    expect(plazosPaid([16000, 14000], 15999)).toBe(0)
+    expect(plazosPaid([16000, 14000], 16000)).toBe(1)
+    expect(plazosPaid([16000, 14000], 30000)).toBe(2)
   })
 })

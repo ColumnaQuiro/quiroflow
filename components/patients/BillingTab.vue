@@ -3,7 +3,7 @@ import { formatEur } from '~/utils/billing'
 import { searchNameFilter } from '~/utils/searchText'
 import { bonoOwedCents } from '~/utils/bonoOwed'
 import { recordBonoPayment, recordBonoSale, specialBonoPriceCents } from '~/utils/bonoSale'
-import { bonoDueCents, installmentBeingPaid, installmentPlanOf, installmentsDue, readInstallmentOptions } from '~/utils/bonoInstallments'
+import { bonoDueCents, installmentBeingPaid, installmentOptionLabel, installmentPlanOf, installmentsDue, optionFirstCents, optionTotalCents, planAmounts, plazosPaid, readInstallmentOptions } from '~/utils/bonoInstallments'
 import { settleInvoiceIfCovered } from '~/utils/settleInvoice'
 import { owedByInvoice } from '~/utils/owing'
 import { validSpanishTaxId } from '~/utils/spanishTaxId'
@@ -44,9 +44,12 @@ interface PackagePurchaseRow {
   // record of what is owed.
   owed_cents: number | null
   // Sold in plazos under one of its template's split options: how many, and
-  // what each costs. price_cents is their product. Null: paid at once.
+  // what each costs -- installment_cents when they are all the same,
+  // installment_amounts when they differ. price_cents is their sum. Null:
+  // paid at once.
   installments?: number | null
   installment_cents?: number | null
+  installment_amounts?: number[] | null
   // PracticeHub has deactivated this bono. It keeps whatever was on its
   // counter, and it is still listed here -- the visits it paid for are real
   // history -- but it is not money the patient can draw on and no session
@@ -777,12 +780,12 @@ const sellSpecialPriceInvalid = computed(() => sellSpecialPriceCents.value !== n
 // the whole price, or the first plazo.
 const sellTotalCents = computed(() => {
   const option = sellOptions.value.find((o) => o.installments === sellInstallments.value)
-  return option ? option.installments * option.installmentCents : (sellSpecialPriceCents.value ?? sellTemplate.value?.price_cents ?? 0)
+  return option ? optionTotalCents(option) : (sellSpecialPriceCents.value ?? sellTemplate.value?.price_cents ?? 0)
 })
 function prefillSaleAmount() {
   const tpl = sellTemplate.value
   const option = sellOptions.value.find((o) => o.installments === sellInstallments.value)
-  sellAmountPaid.value = option ? (option.installmentCents / 100).toFixed(2) : tpl ? (tpl.price_cents / 100).toFixed(2) : ''
+  sellAmountPaid.value = option ? (optionFirstCents(option) / 100).toFixed(2) : tpl ? (tpl.price_cents / 100).toFixed(2) : ''
   sellPrice.value = tpl ? (tpl.price_cents / 100).toFixed(2) : ''
 }
 // A discount is usually paid in full there and then: what is taken now
@@ -2107,15 +2110,16 @@ function packageDueCents(purchase: PackagePurchaseRow): number {
 // "Plazo 1 de 2 pagado · el siguiente (250 €) tras la sesión 5", for a bono
 // sold in plazos with one still to come; '' otherwise.
 function packageInstallmentLine(purchase: PackagePurchaseRow): string {
-  const n = purchase.installments
-  const each = purchase.installment_cents
-  if (!n || n < 2 || each === null || each === undefined) return ''
-  const paidPlazos = each > 0 ? Math.min(n, Math.floor((purchase.price_cents - packageOwedCents(purchase)) / each)) : n
+  const amounts = planAmounts(installmentPlanOf(purchase))
+  if (!amounts) return ''
+  const n = amounts.length
+  const paidPlazos = plazosPaid(amounts, purchase.price_cents - packageOwedCents(purchase))
   const head = t(`${paidPlazos} of ${n} plazos paid`, `${paidPlazos} de ${n} plazos pagados`)
   if (packageOwedCents(purchase) <= 0 || packageDueCents(purchase) > 0) return head
   const next = installmentsDue(installmentPlanOf(purchase)) + 1
   if (next > n) return head
   const afterSession = Math.floor(((next - 1) * purchase.sessions_total) / n)
+  const each = amounts[next - 1]
   return `${head} · ${t(`next (${money(each)}) after session ${afterSession}`, `el siguiente (${money(each)}) tras la sesión ${afterSession}`)}`
 }
 
@@ -2138,7 +2142,9 @@ function collectOnPackage(purchase: PackagePurchaseRow) {
   // A bono in plazos is collected a plazo at a time: what is due if anything
   // is, otherwise the next plazo, paid ahead.
   const due = packageDueCents(purchase)
-  const prefill = purchase.installments && purchase.installment_cents ? (due > 0 ? due : Math.min(owed, purchase.installment_cents)) : owed
+  const amounts = planAmounts(installmentPlanOf(purchase))
+  const nextPlazo = amounts ? (amounts[plazosPaid(amounts, purchase.price_cents - owed)] ?? owed) : owed
+  const prefill = amounts ? (due > 0 ? due : Math.min(owed, nextPlazo)) : owed
   collectAmount.value = (prefill / 100).toFixed(2)
   collectMethod.value = 'cash'
   collectDate.value = todayPaymentDate()
@@ -2164,7 +2170,7 @@ async function submitPackageCollection(purchase: PackagePurchaseRow) {
     priceCents: purchase.price_cents,
     sessionsTotal: purchase.sessions_total,
     installment: installmentBeingPaid(
-      { installments: purchase.installments ?? null, installmentCents: purchase.installment_cents ?? null },
+      { installments: purchase.installments ?? null, installmentCents: purchase.installment_cents ?? null, installmentAmounts: purchase.installment_amounts ?? null },
       purchase.price_cents - packageOwedCents(purchase),
       amountCents,
     ),
@@ -3167,7 +3173,7 @@ const fieldId = useId()
             <select :id="`${fieldId}-sellInstallments`" v-model.number="sellInstallments" data-cy="sell-package-installments" class="bg-surface mt-0.5 rounded-ctlSm border border-line-control px-2 py-1 text-[12.5px]">
               <option :value="1">{{ t(`At once · ${money(sellTemplate!.price_cents)}`, `En un pago · ${money(sellTemplate!.price_cents)}`) }}</option>
               <option v-for="o in sellOptions" :key="o.installments" :value="o.installments">
-                {{ t(`${o.installments} plazos of ${money(o.installmentCents)} · ${money(o.installments * o.installmentCents)}`, `${o.installments} plazos de ${money(o.installmentCents)} · ${money(o.installments * o.installmentCents)}`) }}
+                {{ installmentOptionLabel(o, money, t) }} · {{ money(optionTotalCents(o)) }}
               </option>
             </select>
           </div>

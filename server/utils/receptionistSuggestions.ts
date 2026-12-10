@@ -2,6 +2,7 @@ import type Anthropic from '@anthropic-ai/sdk'
 import { createAnthropicClient } from '~/server/utils/anthropicClient'
 import { receptionistHandlesNewLeads } from '~/server/utils/receptionist'
 import { DEFAULT_CLINIC_TIMEZONE, clinicDateOf, localDay } from '~/utils/clinicClock'
+import { effectiveSheet, sheetCards } from '~/utils/receptionistKnowledge'
 import {
   HANDOVER_NOTE_PREFIX,
   SUGGESTIONS_SCHEMA,
@@ -177,11 +178,13 @@ export async function generateReceptionistSuggestions(service: Db, accountId: st
   await clearOldEvidence(service, accountId, now)
 
   const [{ data: config }, episodes, { data: known }] = await Promise.all([
-    service.from('receptionist_config').select('persona_name, knowledge').eq('account_id', accountId).maybeSingle(),
+    service.from('receptionist_config').select('persona_name, knowledge, knowledge_sheet').eq('account_id', accountId).maybeSingle(),
     weekEpisodes(service, accountId, now),
     service.from('receptionist_suggestions').select('kind, card_id, title, add_lines, status').eq('account_id', accountId).in('status', ['pending', 'dismissed']).order('created_at', { ascending: false }).limit(200),
   ])
-  const cards = ((config?.knowledge ?? []) as SuggestionCard[]).filter((c) => c && typeof c.id === 'string' && Array.isArray(c.lines))
+  // The cards "Lo que sabe" renders to, the same ones the prompt is given and
+  // the apply route changes (utils/receptionistKnowledge.ts).
+  const cards: SuggestionCard[] = sheetCards(effectiveSheet(config?.knowledge_sheet ?? null, config?.knowledge ?? []))
   const asKnown = (r: any): KnownSuggestion => ({ kind: r.kind as SuggestionKind, cardId: r.card_id, title: r.title, addLines: r.add_lines ?? [] })
   const waiting = ((known ?? []) as any[]).filter((r) => r.status === 'pending').map(asKnown)
   const dismissed = ((known ?? []) as any[]).filter((r) => r.status === 'dismissed').map(asKnown)

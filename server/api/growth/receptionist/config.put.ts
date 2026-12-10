@@ -5,6 +5,7 @@ import { checkBookableIds } from '~/utils/receptionistTypes'
 // so the sentence it builds names real languages.
 import { RECEPTIONIST_LANGUAGES } from '~/utils/receptionistLanguages'
 import type { TablesUpdate } from '~/types/database.types'
+import { cleanSheet, sheetCards, sheetFromCards, sheetHasBlank, type KnowledgeSheet } from '~/utils/receptionistKnowledge'
 
 interface Body {
   enabled?: unknown
@@ -13,7 +14,10 @@ interface Body {
   tone?: unknown
   neverSays?: unknown
   qualificationQuestions?: unknown
+  /** The old free cards. Still taken, from a client that has not updated: read into a sheet (sheetFromCards). */
   knowledge?: unknown
+  /** "Lo que sabe" as a sheet (utils/receptionistKnowledge.ts). */
+  knowledgeSheet?: unknown
   escalationRules?: unknown
   bookingWindowDays?: unknown
   minimumNoticeMinutes?: unknown
@@ -36,7 +40,7 @@ interface Body {
  * (31 Oct 2026) -- so it is refused unless the row is as the screen read it.
  * A switch or a number replaces only itself, and is let through.
  */
-const LISTS: (keyof Body)[] = ['knowledge', 'escalationRules', 'qualificationQuestions', 'noReplyPhrases']
+const LISTS: (keyof Body)[] = ['knowledge', 'knowledgeSheet', 'escalationRules', 'qualificationQuestions', 'noReplyPhrases']
 
 const TONES = ['warm_brief', 'clinical', 'chatty', 'formal']
 
@@ -80,12 +84,23 @@ export default defineEventHandler(async (event) => {
     if (!Array.isArray(body.qualificationQuestions)) throw createError({ statusCode: 400, statusMessage: 'qualificationQuestions must be a list' })
     patch.qualification_questions = body.qualificationQuestions.filter((q): q is string => typeof q === 'string').slice(0, 20) as never
   }
-  if (body.knowledge !== undefined) {
+  // What it knows. The sheet is what is kept; `knowledge` beside it is the
+  // cards the sheet renders to, which is what the code before the sheet read
+  // -- so a rollback to it finds what the clinic last saved here.
+  let sheet: KnowledgeSheet | null = null
+  if (body.knowledgeSheet !== undefined) {
+    if (!body.knowledgeSheet || typeof body.knowledgeSheet !== 'object' || Array.isArray(body.knowledgeSheet)) throw createError({ statusCode: 400, statusMessage: 'knowledgeSheet must be an object' })
+    sheet = cleanSheet(body.knowledgeSheet)
+  } else if (body.knowledge !== undefined) {
     if (!Array.isArray(body.knowledge)) throw createError({ statusCode: 400, statusMessage: 'knowledge must be a list' })
-    // A card from a template with a blank left in (ReceptionistKnowledgeCard):
-    // the model would repeat "Dura unos ___ minutos" to a patient.
-    if (JSON.stringify(body.knowledge).includes('___')) throw createError({ statusCode: 400, statusMessage: 'Fill in every ___ on the card before saving it' })
-    patch.knowledge = body.knowledge as never
+    sheet = sheetFromCards(body.knowledge)
+  }
+  if (sheet) {
+    // A blank left in from an old card template: the model would repeat
+    // "Dura unos ___ minutos" to a patient.
+    if (sheetHasBlank(sheet)) throw createError({ statusCode: 400, statusMessage: 'Fill in every ___ before saving it' })
+    patch.knowledge_sheet = sheet as never
+    patch.knowledge = sheetCards(sheet) as never
   }
   if (body.escalationRules !== undefined) {
     if (!Array.isArray(body.escalationRules)) throw createError({ statusCode: 400, statusMessage: 'escalationRules must be a list' })

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { buildPatientReplyPrompt, type PatientPromptConfig } from '../../utils/patientReplyPrompt'
 import type { PromptClinic } from '../../utils/receptionistClinic'
 import { CONFIDENTIALITY_SECTION } from '../../utils/receptionistGuard'
+import { emptySheet } from '../../utils/receptionistKnowledge'
 import { receptionistPromptText, receptionistSystemBlocks, ROLE_HEADING, withTailBreakpoint } from '../../utils/receptionistPrompt'
 
 vi.mock('~/server/utils/requireGrowth', () => ({ hasReceptionist: () => true }))
@@ -92,6 +93,8 @@ const leadConfig = {
   tone: 'warm_brief',
   neverSays: 'No hables de otras clínicas.',
   knowledge: [{ id: 'k1', title: 'Precios', lines: ['Primera visita: 50 €', 'Ajuste: 40 €'] }],
+  knowledgeSheet: emptySheet(),
+  knowledgeSheetSaved: false,
   qualificationQuestions: ['¿Cómo nos conociste?'],
   escalationRules: [{ rule: 'Quiere cancelar una cita', action: 'Pasar a una persona.' }],
   bookingWindowDays: 14,

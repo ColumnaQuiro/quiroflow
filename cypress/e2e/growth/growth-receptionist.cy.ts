@@ -186,6 +186,11 @@ describe('Growth AI receptionist', () => {
     // learns is used before the sheet is saved.
     cy.get('[data-test="knowledge-interview"]').should('contain', 'Nothing is used with patients until you save it')
     cy.get('[data-test="interview-question"]').should('contain', 'first visit')
+    // A quick reply keeps the question it answered in the chat, and moves on.
+    cy.get('[data-test="interview-quick-1"]').click()
+    cy.get('[data-test="interview-alba"]').last().should('contain', 'first visit')
+    cy.get('[data-test="interview-you"]').last().should('contain', 'Two days')
+    cy.get('[data-test="interview-question"]').should('contain', 'each day')
 
     // And when it books: only answering on its own, signed, never cancelling
     // without asking.

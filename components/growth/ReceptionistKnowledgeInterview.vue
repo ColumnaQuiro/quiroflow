@@ -5,7 +5,7 @@ import {
   KNOWLEDGE_SECTION_NAMES,
   cleanSheet,
   emptySheet,
-  sheetCards,
+  sourcedCards,
   type FactSection,
   type KnowledgeSheet,
 } from '~/utils/receptionistKnowledge'
@@ -15,6 +15,7 @@ import {
   knowledgeSectionFilled,
   interviewStorageKey,
   nextInterviewQuestion,
+  type InterviewQuestion,
   type LearnedSource,
 } from '~/utils/receptionistKnowledgeInterview'
 import { formatEur } from '~/utils/billing'
@@ -88,9 +89,10 @@ async function scrollDown() {
   chatEnd.value?.scrollIntoView({ block: 'nearest' })
 }
 
-function record(text: string, sections: FactSection[]) {
-  const q = question.value!
-  state.value.chat.push({ from: 'alba', text: asking.value }, { from: 'you', text })
+// The question and its words are taken before the answer changes the sheet,
+// which changes which question is next.
+function record(q: InterviewQuestion, asked: string, text: string, sections: FactSection[]) {
+  state.value.chat.push({ from: 'alba', text: asked }, { from: 'you', text })
   state.value.done.push(q.key)
   for (const s of sections) state.value.sources[s] = 'answered'
   scrollDown()
@@ -100,8 +102,9 @@ function quick(index: number) {
   const q = question.value
   if (!q || busy.value) return
   const label = q.quick[index]!.label
+  const asked = asking.value
   state.value.sheet = applyQuickReply(state.value.sheet, q.key, index)
-  record(t(label.en, label.es), [q.section])
+  record(q, asked, t(label.en, label.es), [q.section])
 }
 
 function skip() {
@@ -117,13 +120,14 @@ async function send() {
   const text = answer.value.trim()
   if (!q || !text || busy.value) return
   busy.value = true
+  const asked = asking.value
   try {
     const result = await useStaffFetch<{ sheet: KnowledgeSheet; sections: FactSection[] }>('/api/growth/receptionist/knowledge/answer', {
       method: 'POST',
-      body: { questionKey: q.key, question: asking.value, answer: text, sheet: state.value.sheet },
+      body: { questionKey: q.key, question: asked, answer: text, sheet: state.value.sheet },
     })
     state.value.sheet = cleanSheet(result.sheet)
-    record(text, result.sections.length ? result.sections : [q.section])
+    record(q, asked, text, result.sections.length ? result.sections : [q.section])
     answer.value = ''
   } catch (e) {
     showToast(serverMessage(e) ?? t('It did not answer. Try again.', 'No ha contestado. Vuelve a intentarlo.'), 'error')
@@ -199,10 +203,18 @@ function sourceOf(section: FactSection): LearnedSource {
 }
 
 const learned = computed(() => {
-  const cards = sheetCards(state.value.sheet)
+  const cards = sourcedCards(state.value.sheet)
+  const days = state.value.sheet.firstVisit.days
   const rows: { key: string; name: string; source: string; text: string; known: boolean }[] = KNOWLEDGE_FACT_SECTIONS.filter((s): s is Exclude<FactSection, 'other'> => s !== 'other').map((s) => {
-    const lines = cards.find((c) => c.id === s)?.lines ?? []
-    const text = lines.map((l) => l.replace(/^[^:]{1,40}: /, '')).join(' ')
+    const card = cards.find((c) => c.id === s)
+    const lines = card?.lines ?? []
+    // The card's sentences, shortened: without their labels ("Lo que
+    // tratamos: ..."), and the number of days said as such.
+    const text = lines.map((l, i) => {
+      const source = card!.sources[i]
+      if (source && 'field' in source && source.field === 'days') return days === 2 ? t('Two days.', 'Dos días.') : t('One day.', 'Un día.')
+      return l.replace(/^[^:]{1,40}: /, '')
+    }).join(' ')
     return { key: s, name: t(KNOWLEDGE_SECTION_NAMES[s].en, KNOWLEDGE_SECTION_NAMES[s].es), source: SOURCE_LABEL.value[sourceOf(s)], text: text.length > 140 ? `${text.slice(0, 139)}…` : text, known: lines.length > 0 }
   })
   const priced = props.offeredTypes.filter((ty) => ty.priceCents != null).slice(0, 3)

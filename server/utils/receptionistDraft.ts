@@ -15,7 +15,7 @@ import { buildSystemPrompt, unmarkedPastVisits, loadBookedVisits, loadRepeatChan
 import { freeTimesLookup, promptFreeTimes, receptionistFallbackModel, receptionistModelName, runReceptionistModel, type ReceptionistRun } from '~/server/utils/receptionistModel'
 import { acceptOfferedTime, alreadyBookedNote, heldChoiceNote, keepOffer } from '~/server/utils/receptionistOffers'
 import { cameFromAd, formAnswerToHandOverNow, formHandOverNote, formHandOverReason, leadFormAnswers } from '~/utils/receptionistLeadOrigin'
-import { leadNameIsTheirs, typesForAudience, typesAfterFirstVisit, typesForMinor, typesForReferral, typesForSomeoneTheyBring, type ReceptionistAudience } from '~/utils/receptionistTypes'
+import { leadNameIsTheirs, movesWithAnyone, typesForAudience, typesAfterFirstVisit, typesForMinor, typesForReferral, typesForSomeoneTheyBring, type ReceptionistAudience } from '~/utils/receptionistTypes'
 import { internalNotes } from '~/utils/receptionistGuard'
 import { chosenOfferedTime, chosenTimeNote, isUnheardVoiceNote, REFUSED_REASON, sendFailedReason, VOICE_NOTE_REASON, voiceNoteReply } from '~/utils/receptionistFollowThrough'
 import { theirLanguage } from '~/utils/receptionistLanguageCheck'
@@ -273,13 +273,18 @@ export async function draftLeadReply(
   // seen by their own practitioner.
   // When their own has no free time at all (on leave, say), the times are
   // the rest of the team's, and practitionerIds is what they are really with.
-  // Moving a first visit already booked keeps it with its practitioner.
-  const own = audience === 'existing' ? await loadPatientPractitioners(supabase, accountId, lead.patient_id, booked.practitionerIds) : booked.practitionerIds.length ? booked.practitionerIds : null
+  // Moving a visit already booked keeps it with its practitioner, except a
+  // first visit, which moves to whoever is free first (movesWithAnyone).
+  const keptWith = [...new Set(booked.appointments.filter((a) => !movesWithAnyone(booked.types.find((t) => t.id === a.typeId))).map((a) => a.practitionerId).filter((id): id is string => Boolean(id)))]
+  const own = audience === 'existing' ? await loadPatientPractitioners(supabase, accountId, lead.patient_id, booked.practitionerIds) : keptWith.length ? keptWith : null
   const { calendar, practitionerIds } = await loadPatientCalendar(calendarClient, accountId, config, bookable, own, `lead:${leadId}`)
   // Changed twice already without coming: the next change is a person's
   // (repeatChangeSection).
   const { count: changesWithoutComing, changedToday } = await loadRepeatChanges(calendarClient as never, accountId, lead.patient_id ?? null, calendar.timeZone)
-  const findFreeTimes = calendar.availability ? freeTimesLookup(calendarClient, accountId, config, bookable, calendar.timeZone, practitionerIds, null, `lead:${leadId}`, booked) : null
+  // Everything they wrote here: naming the chiropractor of a first visit
+  // being moved is what keeps its move with her (namedByThem).
+  const allTheirWords = ordered.filter((m: { direction: string }) => m.direction === 'inbound').map((m: { body_preview: string | null }) => m.body_preview ?? '')
+  const findFreeTimes = calendar.availability ? freeTimesLookup(calendarClient, accountId, config, bookable, calendar.timeZone, practitionerIds, null, `lead:${leadId}`, booked, allTheirWords) : null
 
   // Sent rather than drafted: asked for, a conversation on a channel it can
   // send on by itself (AUTO_SEND_CHANNELS), and nothing holding it back in

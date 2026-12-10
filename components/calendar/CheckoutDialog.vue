@@ -6,7 +6,7 @@ import { nextVisitInLabel } from '../../utils/planRenewal'
 import { carePlanTemplateSummary } from '../../utils/carePlanTemplates'
 import type { PlanNextChoice } from '../../composables/usePlanRenewal'
 import { markerForVisit, visitMarkerLabel, type CarePlanVisitMarker } from '../../utils/carePlanVisitMarkers'
-import { findFreeSlots, firstClash, type Busy } from '../../utils/freeSlots'
+import { checkoutDayTimes, findFreeSlots, firstClash, fitsWorkingWindows, type Busy } from '../../utils/freeSlots'
 import type { VisitPayment } from '../../utils/visitPayment'
 import { effectiveDuration, type AppointmentTypeOverride } from '../../utils/appointmentOverrides'
 import type { BlockView } from './AppointmentBlock.vue'
@@ -100,8 +100,12 @@ const props = defineProps<{
   dayStartHour: number
   dayEndHour: number
   stepMin: number
-  /** Whether the clinic is open that day (its business hours). */
-  isOpenDay: (day: Date) => boolean
+  /**
+   * When the visit's practitioner works on a day: null when no hours are
+   * configured anywhere (the visible hours above stand in), [] for a day off.
+   * Every time proposed for the next visit fits inside these.
+   */
+  windowsFor: (day: Date) => [string, string][] | null
   readOnly?: boolean
   /** The rest of the visit, as the "La cita" column. Absent, that column has the forms only. */
   panel?: CheckoutPanelProps | null
@@ -488,7 +492,6 @@ async function proposeSlots() {
       proposed.setTime(Date.now())
       proposed.setMinutes(Math.ceil(proposed.getMinutes() / props.stepMin) * props.stepMin, 0, 0)
     }
-    target.value = proposed
     const from = new Date(proposed)
     from.setHours(0, 0, 0, 0)
     const to = new Date(from)
@@ -500,14 +503,19 @@ async function proposeSlots() {
       from: proposed,
       durationMin: nextDurationMin.value,
       stepMin: props.stepMin,
-      // Closed days give no window; open ones use the calendar's hours.
-      windowsFor: (day: Date) => (props.isOpenDay(day) ? null : []),
+      windowsFor: props.windowsFor,
       busy,
       count: 1,
       days: 14,
       dayStartHour: props.dayStartHour,
       dayEndHour: props.dayEndHour,
     })[0]
+    // The plan's time, unless the practitioner is not working then (a visit
+    // charged after hours puts it at "now"): then the first free time inside
+    // their hours after it.
+    const proposedDay = new Date(proposed)
+    proposedDay.setHours(0, 0, 0, 0)
+    target.value = fitsWorkingWindows(proposed, nextDurationMin.value, props.windowsFor(proposedDay)) ? proposed : (first ?? null)
     // Picked on the calendar: that one, whatever the plan proposes. Otherwise
     // nothing is ticked -- the desk chooses the time (approved 3 Dec 2026: a
     // ticked time was booked by a press meant only to charge). The plan's time
@@ -528,16 +536,15 @@ const MAX_PER_DAY = 5
  * Each open day of the week, with up to five times: the visit's own time of
  * day (struck through when it is taken) and the free times nearest to it, at
  * least a visit's length apart so they are real alternatives rather than the
- * same gap five minutes on. The picked time and the plan's are always in.
+ * same gap five minutes on. Every one fits inside the practitioner's hours
+ * (utils/freeSlots checkoutDayTimes); the time picked on the calendar is in
+ * whatever it is, the plan's only when it is inside them.
  */
 const week = computed<DaySlots[]>(() => {
   const monday = weekStart.value
   if (!monday) return []
   const now = Date.now()
   const dur = nextDurationMin.value
-  const gap = Math.max(props.stepMin, dur)
-  const startOfDay = props.dayStartHour * 60
-  const endOfDay = props.dayEndHour * 60
   const own = new Date(a.value.starts_at)
   const anchor = own.getHours() * 60 + own.getMinutes()
   const today = new Date()
@@ -546,40 +553,34 @@ const week = computed<DaySlots[]>(() => {
   for (let i = 0; i < 7; i++) {
     const day = new Date(monday)
     day.setDate(day.getDate() + i)
-    if (day.getTime() < today.getTime() || !props.isOpenDay(day)) continue
+    if (day.getTime() < today.getTime()) continue
+    const windows = props.windowsFor(day)
+    const pickedHere = !!picked.value && sameDay(picked.value, day)
+    if (windows && windows.length === 0 && !pickedHere) continue
     const at = (m: number) => {
       const d = new Date(day)
       d.setMinutes(m)
       return d
     }
     const isFree = (d: Date) => !firstClash(d.getTime(), d.getTime() + dur * 60000, weekBusy.value)
-    const chosen: number[] = []
-    if (anchor >= startOfDay && anchor + dur <= endOfDay && at(anchor).getTime() >= now) chosen.push(anchor)
-    const free: number[] = []
-    for (let m = startOfDay; m + dur <= endOfDay; m += props.stepMin) {
+    const slots = checkoutDayTimes({
+      day,
+      durationMin: dur,
+      stepMin: props.stepMin,
+      windows,
+      dayStartHour: props.dayStartHour,
+      dayEndHour: props.dayEndHour,
+      anchorMin: anchor,
+      busy: weekBusy.value,
+      now,
+      max: MAX_PER_DAY,
+      picked: picked.value,
+      plan: target.value,
+    }).map((m) => {
       const d = at(m)
-      if (d.getTime() >= now && isFree(d)) free.push(m)
-    }
-    free.sort((x, y) => Math.abs(x - anchor) - Math.abs(y - anchor) || x - y)
-    for (const m of free) {
-      if (chosen.length >= MAX_PER_DAY) break
-      if (chosen.every((c) => Math.abs(c - m) >= gap)) chosen.push(m)
-    }
-    for (const must of [picked.value, target.value]) {
-      if (!must || !sameDay(must, day)) continue
-      const m = must.getHours() * 60 + must.getMinutes()
-      if (chosen.includes(m)) continue
-      // In place of the time furthest from the visit's own.
-      if (chosen.length >= MAX_PER_DAY) chosen.sort((x, y) => Math.abs(x - anchor) - Math.abs(y - anchor)).pop()
-      chosen.push(m)
-    }
-    const slots = chosen
-      .sort((x, y) => x - y)
-      .map((m) => {
-        const d = at(m)
-        const state: SlotState = picked.value?.getTime() === d.getTime() ? 'picked' : !isFree(d) ? 'busy' : target.value?.getTime() === d.getTime() ? 'plan' : 'free'
-        return { at: d, state }
-      })
+      const state: SlotState = picked.value?.getTime() === d.getTime() ? 'picked' : !isFree(d) ? 'busy' : target.value?.getTime() === d.getTime() ? 'plan' : 'free'
+      return { at: d, state }
+    })
     out.push({ day, slots })
   }
   return out

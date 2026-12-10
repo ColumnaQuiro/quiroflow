@@ -47,7 +47,7 @@ describe('Creating a WhatsApp template with a PDF', () => {
       cy.task('db:startMetaGraphStub', {})
       connect(account)
       cy.login(account.email, account.password)
-      cy.visit('/settings/whatsapp')
+      cy.visit('/settings/whatsapp?view=tuyas')
 
       // Problems show on the first attempt, not while typing.
       cy.get('[data-cy="whatsapp-template-create"]').should('not.be.disabled').click()
@@ -117,7 +117,7 @@ describe('Creating a WhatsApp template with a PDF', () => {
       cy.task<{ id: string }>('db:createDocTemplate', { accountId: account.accountId, title: 'Primera visita' }).then((form) => {
         cy.task('db:createDocTemplate', { accountId: account.accountId, title: 'Consentimiento' })
         cy.login(account.email, account.password)
-        cy.visit('/settings/whatsapp')
+        cy.visit('/settings/whatsapp?view=tuyas')
 
         cy.get('[data-cy="whatsapp-template-create"]').should('not.be.disabled').click()
         cy.get('[data-cy="template-dialog"]').within(() => {
@@ -193,7 +193,7 @@ describe('Creating a WhatsApp template with a PDF', () => {
       cy.task('db:startMetaGraphStub', { refuseTemplate: 'There is already English (US) content for this template.' })
       connect(account)
       cy.login(account.email, account.password)
-      cy.visit('/settings/whatsapp')
+      cy.visit('/settings/whatsapp?view=tuyas')
 
       writeGuide('Guía cervical', pdf('cervical.pdf'))
       cy.get('[data-cy="template-error"]').should('contain', 'Meta did not accept the template').and('contain', 'There is already English (US) content')

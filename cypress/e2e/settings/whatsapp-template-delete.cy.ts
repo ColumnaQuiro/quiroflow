@@ -39,7 +39,7 @@ describe('Deleting a WhatsApp template', () => {
       cy.task('db:startMetaGraphStub', { templates: TEMPLATES })
       connect(account)
       cy.login(account.email, account.password)
-      cy.visit('/settings/whatsapp')
+      cy.visit('/settings/whatsapp?view=tuyas')
 
       openApprovedList()
       cy.get('[data-cy="whatsapp-templates-all"] [data-template-delete="oferta_verano"]').should('have.length', 2).first().click()
@@ -78,7 +78,7 @@ describe('Deleting a WhatsApp template', () => {
         actions: [{ type: 'whatsapp_template', config: { template_name: 'oferta_verano', template_language: 'es', variables: [{ source: 'first_name' }] } }],
       })
       cy.login(account.email, account.password)
-      cy.visit('/settings/whatsapp')
+      cy.visit('/settings/whatsapp?view=tuyas')
 
       openApprovedList()
       cy.get('[data-cy="whatsapp-templates-all"] [data-template-delete="oferta_verano"]').first().click()

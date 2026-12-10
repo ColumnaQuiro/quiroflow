@@ -65,7 +65,7 @@ describe('Connecting WhatsApp from Settings', () => {
       cy.task('db:setWhatsappBusinessAccount', { accountId: account.accountId, businessAccountId: '102290129340399' })
       cy.task('db:updateRows', { table: 'accounts', values: { whatsapp_business_app_since: new Date().toISOString() }, match: { id: account.accountId } })
       cy.login(account.email, account.password)
-      cy.visit('/settings/whatsapp')
+      cy.visit('/settings/whatsapp?tab=conexion')
       cy.get('[data-test="whatsapp-connected-state"]').should('be.visible')
       cy.get('[data-test="whatsapp-business-app-state"]').should('be.visible')
     })
@@ -78,7 +78,7 @@ describe('Connecting WhatsApp from Settings', () => {
     cy.seedStaffAccount().then((account) => {
       cy.task('db:setWhatsappBusinessAccount', { accountId: account.accountId, businessAccountId: '102290129340398' })
       cy.login(account.email, account.password)
-      cy.visit('/settings/whatsapp')
+      cy.visit('/settings/whatsapp?tab=conexion')
       cy.get('[data-test="whatsapp-connected-state"]').should('be.visible')
       cy.get('[data-test="whatsapp-connect-button"]').should('contain.text', 'Reconnect')
       // An API-only number: nothing to say about the phone.

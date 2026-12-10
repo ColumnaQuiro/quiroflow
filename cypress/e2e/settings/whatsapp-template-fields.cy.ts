@@ -44,7 +44,7 @@ describe('What fills an appointment template, and its other languages', () => {
       cy.task('db:setAccountWhatsappToken', { accountId: account.accountId, token: 'EAAT-stub-token' })
 
       cy.login(account.email, account.password)
-      cy.visit('/settings/whatsapp')
+      cy.visit('/settings/whatsapp?open=confirmation')
       cy.get('[data-cy="whatsapp-settings"][data-ready="true"]')
 
       cy.get('[data-template-use="confirmation"]').within(() => {

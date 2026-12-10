@@ -11,7 +11,8 @@ import { FIXED_IN_CODE, fixStyle, styleNote, styleProblems, type StyleContext } 
 import { receptionistSystemBlocks, withTailBreakpoint, type ReceptionistPrompt } from '~/utils/receptionistPrompt'
 import { ADD_TO_WAITLIST, ASK_WHY_CANCELLED, BOOK_APPOINTMENT, CANCEL_APPOINTMENT, GIVE_VISIT_TO, OFFER_TIMES, RECORD_CANCELLATION_REASON, STOP_EARLIER_TIME_OFFERS, STOP_FOLLOW_UPS, WRITE_BACK_ON, type OfferDraft, type OfferHints } from '~/server/utils/receptionistBooking'
 import type { OfferedSlot, SlotLanguage } from '~/utils/receptionistConversion'
-import { confirmationInWords, confirmationIsPlain, offerInWords, slotClock, withOfferLead, withoutRestartedParagraphs, wordsMatchOffer, type BookedDetails } from '~/utils/receptionistOffers'
+import { confirmationInWords, confirmationIsPlain, depositWords, offerInWords, slotClock, withOfferLead, withoutRestartedParagraphs, wordsMatchOffer, type BookedDetails } from '~/utils/receptionistOffers'
+import { depositOfferNote, mentionsDeposit } from '~/utils/depositRelease'
 import { findTypeByName, typeForMove } from '~/utils/receptionistTypes'
 import { cleanReply, clockTimes, misstatedVisitNote, misstatedVisitTime, offeredTimeCount, tooManyTimesNote, unbookedClaim, unbookedClaimNote } from '~/utils/receptionistHistory'
 import { colleaguePromise, colleaguePromiseReason, handoverReasonSaysNothing, UNEXPLAINED_HANDOVER_REASON } from '~/utils/receptionistFollowThrough'
@@ -511,10 +512,28 @@ async function runOnce(
   // What book_appointment booked or moved in this reply.
   let bookedDetails = (opts.alreadyBooked?.details ?? null) as BookedDetails | null
   const language: SlotLanguage = opts.language ?? 'es'
+  // A deposit is said in code, not left to the prompt (utils/depositRelease.ts):
+  // the link of a visit just booked that asks for one, and, offering times of
+  // a type that asks for one, that booking it means paying it.
+  const withDeposit = (text: string, offering: boolean): string => {
+    const deposit = bookedDetails?.deposit
+    if (deposit) {
+      if (text.includes(deposit.link)) return text
+      checks.push('deposit_link_in_code')
+      return `${text}\n\n${depositWords(deposit, language)}`
+    }
+    const asked = offering ? offer?.deposit : null
+    if (asked && !mentionsDeposit(text)) {
+      checks.push('deposit_offer_in_code')
+      return `${text}\n\n${depositOfferNote({ ...asked, language: language === 'es' ? 'es' : 'en' })}`
+    }
+    return text
+  }
   // Times to tap go only with a reply that still offers them: one that booked
   // or moved a visit has nothing left to choose, and "no reply" sends nothing.
-  const run = (text: string, refused: boolean): ReceptionistRun => {
-    const sent = refused || !text || isNoReply(text) ? null : choices === 'times' && (bookedVisit || !offeredSlots.length) ? null : choices
+  const run = (written: string, refused: boolean): ReceptionistRun => {
+    const sent = refused || !written || isNoReply(written) ? null : choices === 'times' && (bookedVisit || !offeredSlots.length) ? null : choices
+    const text = refused || !written || isNoReply(written) ? written : withDeposit(written, sent === 'times')
     return { text, refused, handedOver, toolUses, checks, usage, choices: sent, offeredSlots: sent === 'times' ? offeredSlots : [], offer: sent === 'times' ? offer : null, booked: bookedDetails }
   }
   // Every tool it called, in order, for the test panel's trace. The inputs

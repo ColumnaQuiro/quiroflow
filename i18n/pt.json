@@ -1975,7 +1975,9 @@
   "Add room to {0}": "Adicionar sala a {0}",
   "At {0}.": "Em {0}.",
   "{0} of {1} are booked online": "{0} de {1} marcam-se online",
-  "{0} changed of {1}": "{0} alterados de {1}"
+  "{0} changed of {1}": "{0} alterados de {1}",
+  "Ask for the {0} deposit by WhatsApp": "Pedir o sinal de {0} por WhatsApp",
+  "released if unpaid in {0} h": "liberta-se se não for pago em {0} h"
  },
  "s": {
   "Your role shows no money.": "A sua função não mostra valores monetários.",
@@ -12934,6 +12936,17 @@
   "Patients stop being able to book from your website and the app. Appointments already booked stay as they are, and your team can still book from the calendar.": "Os pacientes deixam de poder marcar a partir do seu site e da app. As consultas já marcadas mantêm-se e a equipa pode continuar a marcar na agenda.",
   "Search settings": "Pesquisar nas definições",
   "Search: “VAT”, “reminder”, “room”…": "Pesquisar: «iva», «lembrete», «sala»…",
-  "Nothing in Settings matches that.": "Nada nas definições corresponde a isso."
+  "Nothing in Settings matches that.": "Nada nas definições corresponde a isso.",
+  "Release the time if it is not paid": "Libertar a hora se não for paga",
+  "The visit is cancelled automatically and the time goes to the waiting list. A WhatsApp reminder goes before.": "A consulta é cancelada automaticamente e a hora passa para a lista de espera. Antes é enviado um lembrete por WhatsApp.",
+  "Hours to pay": "Horas para pagar",
+  "Between 1 and 168 hours.": "Entre 1 e 168 horas.",
+  "From the booking. Never later than two hours before the visit.": "A partir da marcação. Nunca depois de duas horas antes da consulta.",
+  "Reminder before releasing": "Lembrar antes de libertar",
+  "Fewer hours than the time to pay.": "Menos horas do que o prazo para pagar.",
+  "Hours before the deadline. 0: no reminder.": "Horas antes do prazo. 0: sem lembrete.",
+  "Also when booked by the receptionist or the desk": "Também quando marca a rececionista ou a receção",
+  "The pay link goes by WhatsApp with the booking. Off: only online bookings ask for it.": "O link de pagamento é enviado por WhatsApp com a marcação. Desligado: só as marcações online o pedem.",
+  "Deposit not paid": "Sinal não pago"
  }
 }

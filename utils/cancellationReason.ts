@@ -84,6 +84,8 @@ export function cancellationReasonLabel(reason: string | null, t: (en: string, e
     case 'unforeseen': return t('Something came up', 'Un imprevisto')
     case 'price': return t('Price', 'Precio')
     case 'other': return t('Other reason', 'Otro motivo')
+    // Released by the 15-minute job: the deposit was not paid in time (utils/depositRelease.ts). Never a choice a patient taps.
+    case 'unpaid': return t('Deposit not paid', 'Depósito sin pagar')
     default: return t('Not said', 'Sin motivo')
   }
 }

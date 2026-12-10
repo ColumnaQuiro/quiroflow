@@ -4,6 +4,7 @@ import { formatEur } from '~/utils/billing'
 import { CALENDAR_PALETTE } from '~/utils/calendarPalette'
 import { DURATION_MAX, DURATION_MIN, TYPE_STAGES, centsToInput, parseEurosToCents, parseMinutes, typeProblems } from '~/utils/appointmentTypes'
 import { receptionistOffersType } from '~/utils/receptionistTypes'
+import { DEPOSIT_DEFAULT_HOURS_TO_PAY, DEPOSIT_DEFAULT_REMINDER_HOURS } from '~/utils/depositRelease'
 import type { BusinessHours } from '~/utils/businessHours'
 import type { OnlineBookingWindows } from '~/utils/bookingSlots'
 import { bookingLinkQuery, bookingPageUrl } from '~/utils/bookingLink'
@@ -72,6 +73,14 @@ interface Form {
   perSlot: string | number
   payment: boolean
   deposit: string
+  /** appointment_types.deposit_hours_to_pay set: unpaid after that long, the visit is released. */
+  release: boolean
+  /** appointment_types.deposit_hours_to_pay, while `release` is on. */
+  hoursToPay: string | number
+  /** appointment_types.deposit_reminder_hours: the reminder this long before the deadline. */
+  reminderHours: string | number
+  /** appointment_types.deposit_on_every_booking: the receptionist's and the desk's bookings ask for it too. */
+  everyBooking: boolean
   overrides: Record<string, OverrideForm>
 }
 interface Practitioner { id: string; full_name: string }
@@ -132,6 +141,10 @@ function toForm(row: any, overrides: { team_member_id: string; duration_minutes:
     perSlot: (row.places_per_slot ?? 1) > 1 ? String(row.places_per_slot) : '',
     payment: !!row.online_payment_required,
     deposit: centsToInput(row.online_deposit_cents),
+    release: row.deposit_hours_to_pay != null,
+    hoursToPay: String(row.deposit_hours_to_pay ?? DEPOSIT_DEFAULT_HOURS_TO_PAY),
+    reminderHours: String(row.deposit_reminder_hours ?? DEPOSIT_DEFAULT_REMINDER_HOURS),
+    everyBooking: !!row.deposit_on_every_booking,
     overrides: Object.fromEntries(
       people.map((p) => {
         const o = byMember[p.id]
@@ -265,6 +278,15 @@ const changes = computed(() => {
   } else if (storedDeposit !== null) {
     const price = out.default_price_cents ?? parseEurosToCents(before.price) ?? 0
     if ((before.online && before.payment) || storedDeposit > price) out.online_deposit_cents = null
+  }
+  // When an unpaid deposit releases the visit (utils/depositRelease.ts), and
+  // whose bookings ask for it. Written only while payment is on, where the
+  // fields are shown; turned off, payment asks for nothing, so they rest.
+  if (payment) {
+    const hours = (x: Form) => (x.release ? Number(x.hoursToPay) : null)
+    if (hours(f) !== hours(before)) out.deposit_hours_to_pay = hours(f)
+    if (f.release && !same(f.reminderHours, before.reminderHours)) out.deposit_reminder_hours = Number(f.reminderHours)
+    if (f.everyBooking !== before.everyBooking) out.deposit_on_every_booking = f.everyBooking
   }
   return out
 })
@@ -434,7 +456,17 @@ const windowProblems = computed(() => {
   return { all: hoursProblems(f.windowsAll), own: Object.fromEntries(Object.entries(f.windowsOwn).map(([id, week]) => [id, hoursProblems(week)])) }
 })
 const windowsInvalid = computed(() => Object.keys(windowProblems.value.all).length > 0 || Object.values(windowProblems.value.own).some((p) => Object.keys(p).length > 0))
-const canSave = computed(() => Object.keys(problems.value).length === 0 && Object.keys(overrideProblems.value).length === 0 && !placesProblem.value && !perSlotProblem.value && !slotsPerDayProblem.value && !windowsInvalid.value)
+// Hours to pay, 1 to a week; the reminder before the deadline, under it.
+const releaseProblem = computed<'hours' | 'reminder' | null>(() => {
+  const f = form.value
+  if (!f?.online || !f.payment || !f.release) return null
+  const hours = Number(String(f.hoursToPay).trim())
+  if (String(f.hoursToPay).trim() === '' || !Number.isInteger(hours) || hours < 1 || hours > 168) return 'hours'
+  const remind = Number(String(f.reminderHours).trim())
+  if (String(f.reminderHours).trim() === '' || !Number.isInteger(remind) || remind < 0 || remind >= hours) return 'reminder'
+  return null
+})
+const canSave = computed(() => Object.keys(problems.value).length === 0 && Object.keys(overrideProblems.value).length === 0 && !placesProblem.value && !perSlotProblem.value && !slotsPerDayProblem.value && !windowsInvalid.value && !releaseProblem.value)
 const priceCents = computed(() => {
   const p = parseEurosToCents(form.value?.price ?? '')
   return p === null || Number.isNaN(p) ? 0 : p
@@ -1069,6 +1101,48 @@ const errorText = 'text-[13px] font-normal text-danger-text'
                   <span class="w-6 text-[14px] text-ink-500">€</span>
                 </span>
               </label>
+              <template v-if="form.payment">
+                <SettingsSwitchRow
+                  v-model="form.release"
+                  tone="ink"
+                  data-cy="type-deposit-release"
+                  :title="t('Release the time if it is not paid', 'Liberar la hora si no se paga')"
+                >
+                  {{ t('The visit is cancelled automatically and the time goes to the waiting list. A WhatsApp reminder goes before.', 'La cita se cancela sola y la hora pasa a la lista de espera. Antes se envía un recordatorio por WhatsApp.') }}
+                </SettingsSwitchRow>
+                <template v-if="form.release">
+                  <label :class="row">
+                    <span :class="labelCol">
+                      {{ t('Hours to pay', 'Horas para pagar') }}
+                      <span v-if="releaseProblem === 'hours'" :class="errorText" data-cy="type-error-deposit-hours">{{ t('Between 1 and 168 hours.', 'Entre 1 y 168 horas.') }}</span>
+                      <span v-else :class="hint">{{ t('From the booking. Never later than two hours before the visit.', 'Desde la reserva. Nunca después de dos horas antes de la cita.') }}</span>
+                    </span>
+                    <span class="flex items-center gap-2">
+                      <input v-model="form.hoursToPay" data-cy="type-deposit-hours" type="number" min="1" max="168" inputmode="numeric" :class="[inputClass, 'w-[100px] text-right', releaseProblem === 'hours' ? 'border-danger-text' : 'border-line-control']" />
+                      <span class="w-6 text-[14px] text-ink-500">h</span>
+                    </span>
+                  </label>
+                  <label :class="row">
+                    <span :class="labelCol">
+                      {{ t('Reminder before releasing', 'Recordar antes de liberar') }}
+                      <span v-if="releaseProblem === 'reminder'" :class="errorText" data-cy="type-error-deposit-reminder">{{ t('Fewer hours than the time to pay.', 'Menos horas que el plazo para pagar.') }}</span>
+                      <span v-else :class="hint">{{ t('Hours before the deadline. 0: no reminder.', 'Horas antes del límite. 0: sin recordatorio.') }}</span>
+                    </span>
+                    <span class="flex items-center gap-2">
+                      <input v-model="form.reminderHours" data-cy="type-deposit-reminder" type="number" min="0" max="167" inputmode="numeric" :class="[inputClass, 'w-[100px] text-right', releaseProblem === 'reminder' ? 'border-danger-text' : 'border-line-control']" />
+                      <span class="w-6 text-[14px] text-ink-500">h</span>
+                    </span>
+                  </label>
+                </template>
+                <SettingsSwitchRow
+                  v-model="form.everyBooking"
+                  tone="ink"
+                  data-cy="type-deposit-every-booking"
+                  :title="t('Also when booked by the receptionist or the desk', 'También al reservar la recepcionista o recepción')"
+                >
+                  {{ t('The pay link goes by WhatsApp with the booking. Off: only online bookings ask for it.', 'El enlace de pago se envía por WhatsApp con la reserva. Apagado: solo lo piden las reservas online.') }}
+                </SettingsSwitchRow>
+              </template>
             </template>
             <div class="border-t border-line-row" />
           </section>

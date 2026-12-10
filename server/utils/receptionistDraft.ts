@@ -358,6 +358,7 @@ export async function draftLeadReply(
           conversation: { key: `lead:${leadId}`, channel: followUpChannel(replyChannel) },
           earlierTimeOffers: earlierOn,
           theirWords: ordered.slice(lastOutbound + 1).filter((m: { direction: string }) => m.direction === 'inbound').map((m: { body_preview: string | null }) => m.body_preview ?? ''),
+          clinicLastWords: (ours as { body_preview?: string | null } | null)?.body_preview ?? null,
         }
       : null
   const book = actions ? bookingTool(actions) : null

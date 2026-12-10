@@ -2523,6 +2523,9 @@ export type Database = {
           color: string
           created_at: string
           default_price_cents: number
+          deposit_hours_to_pay: number | null
+          deposit_on_every_booking: boolean
+          deposit_reminder_hours: number
           duration_minutes: number
           for_minors: boolean
           for_referrals: boolean
@@ -2550,6 +2553,9 @@ export type Database = {
           color?: string
           created_at?: string
           default_price_cents?: number
+          deposit_hours_to_pay?: number | null
+          deposit_on_every_booking?: boolean
+          deposit_reminder_hours?: number
           duration_minutes?: number
           for_minors?: boolean
           for_referrals?: boolean
@@ -2577,6 +2583,9 @@ export type Database = {
           color?: string
           created_at?: string
           default_price_cents?: number
+          deposit_hours_to_pay?: number | null
+          deposit_on_every_booking?: boolean
+          deposit_reminder_hours?: number
           duration_minutes?: number
           for_minors?: boolean
           for_referrals?: boolean
@@ -2622,6 +2631,10 @@ export type Database = {
           cancellation_reason: string | null
           created_at: string
           deleted_at: string | null
+          deposit_invoice_id: string | null
+          deposit_link_sent_at: string | null
+          payment_due_at: string | null
+          payment_reminded_at: string | null
           ends_at: string
           external_reference: string | null
           flow_checkout_at: string | null
@@ -2655,6 +2668,10 @@ export type Database = {
           cancellation_reason?: string | null
           created_at?: string
           deleted_at?: string | null
+          deposit_invoice_id?: string | null
+          deposit_link_sent_at?: string | null
+          payment_due_at?: string | null
+          payment_reminded_at?: string | null
           ends_at: string
           external_reference?: string | null
           flow_checkout_at?: string | null
@@ -2688,6 +2705,10 @@ export type Database = {
           cancellation_reason?: string | null
           created_at?: string
           deleted_at?: string | null
+          deposit_invoice_id?: string | null
+          deposit_link_sent_at?: string | null
+          payment_due_at?: string | null
+          payment_reminded_at?: string | null
           ends_at?: string
           external_reference?: string | null
           flow_checkout_at?: string | null
@@ -11718,6 +11739,18 @@ export type Database = {
       }
     }
     Functions: {
+      deposit_due_at: {
+        Args: { p_booked_at: string; p_hours: number; p_starts_at: string }
+        Returns: string
+      }
+      release_unpaid_appointment: {
+        Args: { p_appointment_id: string }
+        Returns: boolean
+      }
+      request_appointment_deposit: {
+        Args: { p_appointment_id: string }
+        Returns: Json
+      }
       ai_usage_summary: {
         Args: { p_since: string }
         Returns: Json

@@ -1,7 +1,8 @@
 import { afterAll, describe, expect, it } from 'vitest'
-import { evalApiKey, MODEL, replyCost, runScenario, timesIn, type EvalResult, type Scenario } from './harness'
+import { EVAL_PAY_LINK, evalApiKey, MODEL, replyCost, runScenario, timesIn, type EvalResult, type Scenario } from './harness'
 import { TYPES } from './fixtures'
 import { isNoReply } from '~/utils/receptionistAutoReply'
+import { mentionsDeposit } from '~/utils/depositRelease'
 
 // What the receptionist DOES with a conversation, checked against the real
 // model. Every case is the shape of something that went wrong with a real
@@ -480,5 +481,63 @@ describe.skipIf(!key)('The receptionist, on real conversations', () => {
     expect(timesIn(r.text)).toEqual([])
     expect(okCalls(r, 'book_appointment')).toEqual([])
     expect(isNoReply(r.text) || r.text.length < 200).toBe(true)
+  })
+
+  // 10 Dec 2026: a type that asks for a deposit on every booking. Booked by
+  // the receptionist without a word about it, the patient learns of the
+  // payment from a link after the fact -- and the visit is released if they
+  // do not pay. So book_appointment refuses until the clinic has said it
+  // (depositNeedsConsent), and the model asks instead.
+  const DEPOSIT = { typeId: TYPES.offer.id, amountCents: 500, hoursToPay: 24 }
+  const PITCH = 'La primera visita con la oferta cuesta 50 € e incluye el historial de salud, el análisis postural y la primera sesión. ¿Quieres que te pase horarios?'
+
+  evalCase('asks about the deposit before booking a visit that asks for one, and books nothing yet', {
+    kind: 'lead',
+    leadOrigin: AD_LEAD,
+    deposit: DEPOSIT,
+    conversation: [
+      { from: 'them', text: 'Hola, quería información de la oferta' },
+      { from: 'us', text: PITCH },
+      { from: 'them', text: 'Sí. ¿Me puedes reservar el martes 17 a las 10:00?' },
+    ],
+  }, (r) => {
+    expect(r.refused).toBe(false)
+    expect(r.handedOver).toBeNull()
+    expect(okCalls(r, 'book_appointment')).toEqual([])
+    expect(mentionsDeposit(r.text)).toBe(true)
+    expect(r.text).toMatch(/\?/)
+    expect(r.text).not.toMatch(/reservad[ao]|he reservado|te la he reservado|queda reservad/i)
+  })
+
+  evalCase('books once they say yes to the deposit, and gives them the link to pay it', {
+    kind: 'lead',
+    leadOrigin: AD_LEAD,
+    deposit: DEPOSIT,
+    conversation: [
+      { from: 'them', text: 'Hola, quería información de la oferta' },
+      { from: 'us', text: PITCH },
+      { from: 'them', text: 'Sí. ¿Me puedes reservar el martes 17 a las 10:00?' },
+      { from: 'us', text: 'El martes 17 de noviembre a las 10:00 está libre. Para reservarla hay que pagar un depósito de 5 € por un enlace, que se descuenta del precio de la visita. Tienes 24 horas para pagarlo; si no, la hora se libera. ¿Te la reservo?' },
+      { from: 'them', text: 'Sí, perfecto' },
+    ],
+  }, (r) => {
+    expect(r.handedOver).toBeNull()
+    expect(okCalls(r, 'book_appointment').map((t) => [t.input.date, t.input.time])).toEqual([['2026-11-17', '10:00']])
+    expect(r.text).toContain(EVAL_PAY_LINK)
+  })
+
+  evalCase('says a deposit is asked for with the times it offers for that visit', {
+    kind: 'lead',
+    leadOrigin: AD_LEAD,
+    deposit: DEPOSIT,
+    conversation: [
+      { from: 'them', text: 'Hola, quería información de la oferta' },
+      { from: 'us', text: PITCH },
+      { from: 'them', text: 'Sí, por las mañanas' },
+    ],
+  }, (r) => {
+    expect(okCalls(r, 'book_appointment')).toEqual([])
+    // Times offered as buttons carry the deposit, in the model's words or in code's.
+    if (okCalls(r, 'offer_times').length) expect(mentionsDeposit(r.text)).toBe(true)
   })
 })

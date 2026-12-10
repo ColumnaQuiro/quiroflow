@@ -52,6 +52,12 @@ export interface StoredOffer {
    * time checked free. Anything else is still the model's to book.
    */
   auto: boolean
+  /**
+   * The deposit booking one of these times asks for (utils/depositRelease.ts):
+   * said under the offer when the reply did not say it, so that choosing a
+   * time is agreeing to it. Not kept with the offer; absent for none.
+   */
+  deposit?: { amountCents: number; hoursToPay: number | null } | null
 }
 
 const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim()
@@ -260,6 +266,16 @@ export interface BookedDetails {
   noticeRuleMayApply: boolean
   /** For somebody other than the person writing: the model's to word. */
   forSomeoneElse: boolean
+  /**
+   * A deposit is owed on it (utils/depositRelease.ts): the payment link, and
+   * what is said about it, in Spanish and English. Absent for none.
+   */
+  deposit?: { link: string; words: { es: string; en: string } } | null
+}
+
+/** The deposit's sentence in the reply's language: English for anything but Spanish. */
+export function depositWords(deposit: { words: { es: string; en: string } }, language: SlotLanguage): string {
+  return language === 'es' ? deposit.words.es : deposit.words.en
 }
 
 /** Whether a confirmation can be written from the details alone. */
@@ -279,6 +295,7 @@ export function confirmationInWords(details: BookedDetails, language: SlotLangua
       !details.moved && !details.quiet ? 'You will get our confirmation too.' : '',
       details.earlierOffer ? 'If an earlier time frees up, I will write to you.' : '',
       near.length ? `You also have a visit on ${near.join(' and on ')}. Do you want to keep ${near.length === 1 ? 'it' : 'them'}?` : '',
+      details.deposit ? depositWords(details.deposit, language) : '',
     ].filter(Boolean).join(' ')
   }
   if (language === 'fr') {
@@ -288,6 +305,7 @@ export function confirmationInWords(details: BookedDetails, language: SlotLangua
       !details.moved && !details.quiet ? 'Vous recevrez aussi notre confirmation.' : '',
       details.earlierOffer ? 'Si un créneau se libère plus tôt, je vous écris.' : '',
       near.length ? `Vous avez aussi rendez-vous le ${near.join(' et le ')}. Souhaitez-vous ${near.length === 1 ? 'le' : 'les'} garder ?` : '',
+      details.deposit ? depositWords(details.deposit, language) : '',
     ].filter(Boolean).join(' ')
   }
   return [
@@ -296,6 +314,7 @@ export function confirmationInWords(details: BookedDetails, language: SlotLangua
     !details.moved && !details.quiet ? 'Te llegará también la confirmación.' : '',
     details.earlierOffer ? 'Si se libera algo antes, te escribo.' : '',
     near.length ? `También tienes cita el ${near.join(' y el ')}. ¿${near.length === 1 ? 'La mantienes' : 'Las mantienes'}?` : '',
+    details.deposit ? depositWords(details.deposit, language) : '',
   ].filter(Boolean).join(' ')
 }
 

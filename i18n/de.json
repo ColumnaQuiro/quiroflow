@@ -1991,7 +1991,12 @@
   "Send the {0} missing": "Die {0} fehlenden senden",
   "{0} templates sent to Meta. Each is used as soon as it is approved, usually within minutes.": "{0} Vorlagen an Meta gesendet. Jede wird verwendet, sobald sie genehmigt ist, meist innerhalb weniger Minuten.",
   "Approved ({0}): edit or delete": "Genehmigt ({0}): bearbeiten oder löschen",
-  "Put back {0}: QuiroFlow fills it on every send.": "Setzen Sie {0} wieder ein: QuiroFlow füllt es bei jedem Versand aus."
+  "Put back {0}: QuiroFlow fills it on every send.": "Setzen Sie {0} wieder ein: QuiroFlow füllt es bei jedem Versand aus.",
+  "Location {0}": "Standort {0}",
+  "Clinic for {0}": "Praxis für {0}",
+  "PracticeHub locations: {0}. Choose which clinic each goes into under Settings > Import > PracticeHub.": "PracticeHub-Standorte: {0}. Wählen Sie unter Einstellungen > Import > PracticeHub, in welche Praxis jeder kommt.",
+  "Added to the clinics where they have visits, so each calendar shows them: {0}.": "Den Praxen hinzugefügt, in denen sie Besuche haben, damit jeder Kalender sie zeigt: {0}.",
+  "Team members were not added to the clinics of their visits: {0}": "Teammitglieder wurden den Praxen ihrer Besuche nicht hinzugefügt: {0}"
  },
  "s": {
   "Your role shows no money.": "Ihre Rolle zeigt keine Geldbeträge.",
@@ -13024,6 +13029,9 @@
   "Alerts to the team": "Hinweise an das Team",
   "Remove the {{ }}: what QuiroFlow fills goes in square brackets.": "Entfernen Sie die {{ }}: Was QuiroFlow ausfüllt, steht in eckigen Klammern.",
   "At Meta, but not chosen: not sent": "Bei Meta, aber nicht ausgewählt: wird nicht gesendet",
-  "Use this one": "Diese verwenden"
+  "Use this one": "Diese verwenden",
+  "PracticeHub locations": "PracticeHub-Standorte",
+  "Each location's appointments go into the clinic chosen here. Change one, then preview or sync: visits the import put in another clinic move to this one, unless someone moved them by hand.": "Die Termine jedes Standorts kommen in die hier gewählte Praxis. Ändern Sie eine Zuordnung und sehen Sie sich danach die Vorschau an oder synchronisieren Sie: Besuche, die der Import in eine andere Praxis gelegt hat, wandern hierher, außer jemand hat sie von Hand verschoben.",
+  "Moved to their location's clinic": "In die Praxis ihres Standorts verschoben"
  }
 }

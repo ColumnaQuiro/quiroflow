@@ -124,6 +124,7 @@ describe('PracticeHub API records as import rows', () => {
       'Appointment Type': 'Ajuste',
       'Status': 'processed',
       'Note': 'Ajuste\ncervical',
+      'Location': '',
     })
     // A patient PracticeHub has since deleted: no number, so the importer
     // counts the visit as having no patient.

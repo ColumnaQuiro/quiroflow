@@ -1991,7 +1991,12 @@
   "Send the {0} missing": "Enviar os {0} que faltam",
   "{0} templates sent to Meta. Each is used as soon as it is approved, usually within minutes.": "{0} modelos enviados à Meta. Cada um é usado assim que for aprovado, normalmente em poucos minutos.",
   "Approved ({0}): edit or delete": "Aprovados ({0}): editar ou eliminar",
-  "Put back {0}: QuiroFlow fills it on every send.": "Volte a pôr {0}: o QuiroFlow preenche-o em cada envio."
+  "Put back {0}: QuiroFlow fills it on every send.": "Volte a pôr {0}: o QuiroFlow preenche-o em cada envio.",
+  "Location {0}": "Local {0}",
+  "Clinic for {0}": "Clínica de {0}",
+  "PracticeHub locations: {0}. Choose which clinic each goes into under Settings > Import > PracticeHub.": "Locais do PracticeHub: {0}. Escolha para que clínica vai cada um em Definições > Importar > PracticeHub.",
+  "Added to the clinics where they have visits, so each calendar shows them: {0}.": "Adicionados às clínicas onde têm consultas, para que cada agenda os mostre: {0}.",
+  "Team members were not added to the clinics of their visits: {0}": "Os membros da equipa não foram adicionados às clínicas das suas consultas: {0}"
  },
  "s": {
   "Your role shows no money.": "A sua função não mostra valores monetários.",
@@ -13024,6 +13029,9 @@
   "Alerts to the team": "Avisos à equipa",
   "Remove the {{ }}: what QuiroFlow fills goes in square brackets.": "Retire as {{ }}: o que o QuiroFlow preenche vai entre parênteses retos.",
   "At Meta, but not chosen: not sent": "Está na Meta, mas não escolhido: não é enviado",
-  "Use this one": "Usar este"
+  "Use this one": "Usar este",
+  "PracticeHub locations": "Locais do PracticeHub",
+  "Each location's appointments go into the clinic chosen here. Change one, then preview or sync: visits the import put in another clinic move to this one, unless someone moved them by hand.": "As marcações de cada local vão para a clínica escolhida aqui. Altere uma e depois pré-visualize ou sincronize: as consultas que a importação deixou noutra clínica passam para esta, exceto as que alguém moveu à mão.",
+  "Moved to their location's clinic": "Movidas para a clínica do seu local"
  }
 }

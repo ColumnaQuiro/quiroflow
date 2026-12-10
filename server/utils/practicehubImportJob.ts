@@ -7,7 +7,7 @@ import { practicehubV3Get } from '~/server/utils/practicehubV3'
 import { dropPracticeHubPass, finishPracticeHubRead, loadPracticeHubPassList, loadPracticeHubSnapshot, savePracticeHubPage } from '~/server/utils/practicehubSnapshotStore'
 import { practiceHubFileServices } from '~/server/utils/practicehubFiles'
 import { practiceHubLargeCopier } from '~/server/utils/practicehubLargeFile'
-import { planPracticeHubStep, PRACTICEHUB_LINK_LISTS, PRACTICEHUB_LISTS, PRACTICEHUB_STEP_LISTS, PRACTICEHUB_V3_API_PATHS, PRACTICEHUB_V3_LISTS, type PracticeHubListPath, type PracticeHubPlan, type PracticeHubStepKind } from '~/utils/practicehubImport'
+import { planPracticeHubStep, PRACTICEHUB_LINK_LISTS, PRACTICEHUB_LISTS, PRACTICEHUB_OPTIONAL_LISTS, PRACTICEHUB_STEP_LISTS, PRACTICEHUB_V3_API_PATHS, PRACTICEHUB_V3_LISTS, type PracticeHubListPath, type PracticeHubPlan, type PracticeHubStepKind } from '~/utils/practicehubImport'
 import { practiceHubLinksAfterLapse, practiceHubLinksAfterSlice, practiceHubLinksFresh, practiceHubLinksNewRead, practiceHubLinksStartNewRead } from '~/utils/practicehubImport/linkRefresh'
 import type { ImportJobProgress, ImportJobStepResult } from '~/utils/importJobReport'
 import type { ImportJob, ImportJobOptions } from '~/server/utils/importJobs'
@@ -117,7 +117,18 @@ async function readLists(
         Object.assign(state, { listIndex: (state.listIndex ?? 0) + 1, page: 1, pageCount: undefined, cursor: undefined })
         continue
       }
-      const res = await practicehubV3Get<V3Page>(v3, PRACTICEHUB_V3_API_PATHS[path] ?? path, { sort: 'created_at:asc', page_size: '100', cursor: state.cursor ?? '' })
+      const optional = PRACTICEHUB_OPTIONAL_LISTS.has(path)
+      let res: V3Page
+      try {
+        res = await practicehubV3Get<V3Page>(v3, PRACTICEHUB_V3_API_PATHS[path] ?? path, { ...(optional ? {} : { sort: 'created_at:asc' }), page_size: '100', cursor: state.cursor ?? '' })
+      } catch (e) {
+        // A list the steps can do without: 2.0 refusing it (an older
+        // PracticeHub, a key without that scope) leaves it out of the copy.
+        const status = statusOf(e)
+        if (!optional || status === undefined || status === 429 || status >= 500) throw e
+        Object.assign(state, { listIndex: (state.listIndex ?? 0) + 1, page: 1, pageCount: undefined, cursor: undefined })
+        continue
+      }
       const rows = res.data ?? []
       await savePracticeHubPage(admin, accountId, state.pass!, path, page, rows)
       if (page === 1) {
@@ -230,6 +241,7 @@ export async function practiceHubApplySlice(
     supabase: admin,
     accountId,
     clinicId: job.clinic_id,
+    locationClinics: options.locationClinics ?? null,
     defaultPhoneCountry: account?.default_phone_country || 'ES',
     t,
     files: options.dryRun ? null : jobFileServices(admin, accountId),
@@ -247,6 +259,7 @@ export async function practiceHubApplySlice(
         dryRun: true,
         stats: plan.stats.map(({ label, value }) => ({ label, value })),
         wouldWrite: plan.total,
+        ...(plan.locations?.length ? { locations: plan.locations } : {}),
       },
     }
   }
@@ -262,6 +275,8 @@ export async function practiceHubApplySlice(
       return res
     },
   }, p)
+  // Each location's clinic, for Settings > Import to show after a sync as after a preview.
+  if (outcome.result && plan.locations?.length) outcome.result.locations = plan.locations
   const wroteSomething = (outcome.progress.written ?? 0) > (progress.written ?? 0)
   if (!linksExpired) {
     if (!outcome.result) outcome.progress.links = practiceHubLinksAfterSlice(outcome.progress.links, wroteSomething)

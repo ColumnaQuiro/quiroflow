@@ -1667,32 +1667,31 @@ async function createPackagePurchase(opts: {
 }
 
 /**
- * Calls create_public_booking with the ANON key, the way the booking widget
- * does -- and the way anything that is not the widget would.
+ * Calls create_public_booking straight, skipping the page and its form.
  *
- * Deliberately not the service-role client: the point of the guards inside
- * that function is that they hold for a caller who never loaded the form, so
- * a test using admin privileges would prove nothing about them.
+ * With the service role, because that is now the only role that can execute
+ * it: /api/public-booking/book calls it the same way, after its rate limit.
+ * The guards inside are unchanged by that -- the function never branched on
+ * who called -- so this still proves they hold for a caller who never loaded
+ * the form. (The name is kept for the specs that call it.)
  */
 async function callPublicBookingAsAnon(args: Record<string, unknown>) {
-  const anon = createClient(SUPABASE_URL, ANON_KEY, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  })
-  const { data, error } = await anon.rpc('create_public_booking', args as never)
+  const { data, error } = await admin.rpc('create_public_booking', args as never)
   return { error: error?.message ?? null, data: (data as Record<string, unknown> | null) ?? null }
 }
 
 /**
- * The same booking sent `times` times at once, each on its own anon client --
+ * The same booking sent `times` times at once, each on its own client --
  * several patients pressing "Reservar" on one slot in the same instant.
  */
 async function callPublicBookingConcurrently(opts: { args: Record<string, unknown>; times: number }) {
   const results = await Promise.all(
     Array.from({ length: opts.times }, (_, i) => {
-      const anon = createClient(SUPABASE_URL, ANON_KEY, { auth: { autoRefreshToken: false, persistSession: false } })
+      // Its own client each, as the route's requests would be.
+      const client = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, { auth: { autoRefreshToken: false, persistSession: false } })
       // A different person each time, so nothing but the slot is shared.
       const args = { ...opts.args, p_email: `race-${i}-${Date.now()}@example.test`, p_first_name: `Carrera ${i}` }
-      return anon.rpc('create_public_booking', args as never).then(({ error }) => error?.message ?? null)
+      return client.rpc('create_public_booking', args as never).then(({ error }) => error?.message ?? null)
     }),
   )
   return { errors: results }

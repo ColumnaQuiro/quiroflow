@@ -601,7 +601,7 @@ function pickClassSession(session: ClassSessionOption) {
   phase.value = 'details'
 }
 // A full class: the patient's name and how to reach them, and they join its
-// waitlist (join_public_class_waitlist). If a place is cancelled the clinic's
+// waitlist (join_public_class_waitlist, through /api/public-booking/waitlist). If a place is cancelled the clinic's
 // waitlist automation sends them a link to take it -- when the clinic has one
 // switched on (waitlist_auto_offer and a waitlist.slot_offered rule), which is
 // why the page says the clinic "can" offer it rather than promising a link.
@@ -626,22 +626,30 @@ async function joinWaitlist() {
     return
   }
   joiningWaitlist.value = true
-  const { data, error } = await supabase.rpc('join_public_class_waitlist', {
-    p_slug: slug,
-    p_session_id: waitlistFor.value.id,
-    p_first_name: firstName.value,
-    p_last_name: lastName.value,
-    p_email: email.value,
-    p_phone: phoneNumber.value,
-    p_country_code: dialCode.value,
-  })
-  joiningWaitlist.value = false
-  if (error) {
-    const known = WAITLIST_REFUSALS[error.message]
+  // Through the server, which limits how often one address can do it.
+  try {
+    const data = await $fetch<{ position: number }>('/api/public-booking/waitlist', {
+      method: 'POST',
+      body: {
+        p_slug: slug,
+        p_session_id: waitlistFor.value.id,
+        p_first_name: firstName.value,
+        p_last_name: lastName.value,
+        p_email: email.value,
+        p_phone: phoneNumber.value,
+        p_country_code: dialCode.value,
+      },
+    })
+    waitlistPosition.value = data?.position ?? null
+  } catch (err) {
+    const message = (err as { data?: { data?: { message?: string }; message?: string } })?.data?.data?.message
+      ?? (err as { data?: { message?: string } })?.data?.message
+      ?? ''
+    const known = WAITLIST_REFUSALS[message]
     waitlistError.value = known ? say(known) : say({ es: 'No se ha podido apuntar. Inténtelo de nuevo o llame a la clínica.', en: 'You could not be added. Please try again or call the clinic.', fr: 'L’inscription n’a pas pu être faite. Veuillez réessayer ou appeler le cabinet.' })
-    return
+  } finally {
+    joiningWaitlist.value = false
   }
-  waitlistPosition.value = (data as { position: number } | null)?.position ?? null
 }
 function classSessionLabel(session: ClassSessionOption) {
   const d = new Date(session.starts_at)

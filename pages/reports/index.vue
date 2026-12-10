@@ -158,16 +158,11 @@ async function createPage() {
 <template>
   <div class="flex h-full flex-col">
     <PageHeader :title="t('Reports', 'Informes')">
-      <button
-        type="button"
-        data-cy="report-page-new"
-        :aria-label="t('New report page', 'Nueva página de informes')"
-        :data-tip="t('New report page', 'Nueva página de informes')"
-        class="flex h-9 w-9 items-center justify-center rounded-ctl text-ink-600 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus touch:h-11 touch:w-11"
-        @click="openCreate()"
-      >
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2.5h5.5L12.5 5.5v8h-8.5zM9.5 2.5v3h3M8.25 8v4M6.25 10h4" /></svg>
-      </button>
+      <!-- A plain text button: the page-with-a-plus icon alone was too faint
+        to be found. -->
+      <UiBtn data-cy="report-page-new" class="outline-none focus-visible:shadow-focus" @click="openCreate()">
+        {{ t('New report page', 'Nueva página de informes') }}
+      </UiBtn>
     </PageHeader>
     <div class="flex-1 overflow-y-auto bg-surface">
       <div class="mx-auto max-w-[1180px] px-4 pb-16 pt-6 sm:px-8 sm:pt-8">

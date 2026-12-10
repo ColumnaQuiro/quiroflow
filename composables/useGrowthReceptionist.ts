@@ -1,4 +1,5 @@
 import type { ReceptionistActivity } from '~/utils/receptionistActivity'
+import type { KnowledgeSheet } from '~/utils/receptionistKnowledge'
 
 // The AI receptionist's configuration, read from the database, and what it
 // has done this month (utils/receptionistActivity.ts), which the same
@@ -22,7 +23,12 @@ export interface ReceptionistConfig {
   languages: string[]
   tone: string
   neverSays: string
+  /** The sheet rendered as cards: what the prompt reads. Written by the server from the sheet. */
   knowledge: KnowledgeCard[]
+  /** "Lo que sabe" by sections (utils/receptionistKnowledge.ts). Read from the old cards until saved. */
+  knowledgeSheet: KnowledgeSheet
+  /** Whether the sheet has been saved at least once; false while it is still read from old cards. */
+  knowledgeSheetSaved?: boolean
   qualificationQuestions: string[]
   escalationRules: EscalationRule[]
   bookingWindowDays: number

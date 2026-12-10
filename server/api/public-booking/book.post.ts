@@ -1,4 +1,4 @@
-import { serverSupabaseClient, serverSupabaseServiceRole } from '#supabase/server'
+import { serverSupabaseServiceRole } from '#supabase/server'
 import type { Database } from '~/types/database.types'
 import { stripeClientFor } from '~/server/utils/stripe'
 import { patientCardLink } from '~/server/utils/patientCardLink'
@@ -36,10 +36,13 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'p_account_slug is required' })
   }
 
-  // As whoever is at the page -- anonymous, as the page itself was. The
-  // function is security definer and checks everything it is given.
-  const caller = await serverSupabaseClient<Database>(event)
-  const { data, error } = await caller.rpc('create_public_booking', body as BookingArgs)
+  // With the service role, because this route is the only way in: anon and
+  // signed-in users cannot execute create_public_booking any more, so the
+  // throttle above cannot be skipped by calling the function straight
+  // through PostgREST with the public key. Nothing changes inside it: the
+  // function never looked at who called, it checks everything it is given.
+  const service = serverSupabaseServiceRole<Database>(event)
+  const { data, error } = await service.rpc('create_public_booking', body as BookingArgs)
   if (error) {
     // The function's own refusals are English sentences ("That time is no
     // longer available"); the page says each in the patient's language
@@ -59,7 +62,6 @@ export default defineEventHandler(async (event) => {
   }
 
   try {
-    const service = serverSupabaseServiceRole<Database>(event)
     const { data: appt } = await service.from('appointments').select('account_id').eq('id', result.appointment_id).maybeSingle()
     if (appt && (await claimStaffAlert(service, result.appointment_id))) {
       await notifyStaffOfOnlineBooking(service, appt.account_id, result.appointment_id)

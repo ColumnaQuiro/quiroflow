@@ -21,6 +21,7 @@ import { changeNoticeNote, cleanSlots, isNoticeWorthStating, noticeHours } from 
 import { formAnswerToHandOverNow, formHandOverNote, formHandOverReason, type LeadFormAnswer, type LeadOrigin } from '~/utils/receptionistLeadOrigin'
 import { depositBookedLine, depositConsentRefusal, depositDueAt, depositLinkText, depositNeedsConsent, depositOfferLine, type TypeDeposit } from '~/utils/depositRelease'
 import type { BookedDetails } from '~/utils/receptionistOffers'
+import { cleanSheet, sheetCards, sheetFromCards, type KnowledgeSheet } from '~/utils/receptionistKnowledge'
 import { ALL_TYPES, BOOKED, CLINIC, CLINIC_DETAILS, KNOWLEDGE, NOW, PACKAGES, PRACTITIONERS, TIME_ZONE } from './fixtures'
 
 /** The model production uses (receptionistDraft.ts, patientReplyDraft.ts). */
@@ -78,6 +79,12 @@ export interface Scenario {
   returning?: boolean
   /** Knowledge cards the clinic has besides the usual ones (KNOWLEDGE), as it writes them. */
   knowledge?: { title: string; lines: string[] }[]
+  /**
+   * "Lo que sabe" as the clinic fills it in (utils/receptionistKnowledge.ts),
+   * in place of the usual cards: what the prompt is given is the sheet's
+   * cards, exactly as in production.
+   */
+  sheet?: Partial<KnowledgeSheet>
   /** The clinic's own escalation rules, as it writes them; none when left out. */
   escalationRules?: { rule: string; action: string }[]
   /** A type that asks for a deposit on every booking (utils/depositRelease.ts): its id, and the deposit. */
@@ -101,7 +108,11 @@ const baseConfig: ReceptionistConfig = {
   languages: ['es', 'en'],
   tone: 'warm_brief',
   neverSays: 'No diagnosis, no treatment promises.',
-  knowledge: KNOWLEDGE.map((card, i) => ({ id: `k${i}`, ...card })),
+  // The usual cards as a clinic that wrote them before the sheet has them:
+  // read into a sheet, and given to the prompt as the sheet's cards.
+  knowledge: sheetCards(sheetFromCards(KNOWLEDGE.map((card, i) => ({ id: `k${i}`, ...card })))),
+  knowledgeSheet: sheetFromCards(KNOWLEDGE.map((card, i) => ({ id: `k${i}`, ...card }))),
+  knowledgeSheetSaved: false,
   qualificationQuestions: [],
   escalationRules: [],
   bookingWindowDays: 14,
@@ -137,6 +148,7 @@ const stamp = (iso: string) => `${clinicDateOf(new Date(iso), TIME_ZONE)} ${new 
 export async function runScenario(scenario: Scenario, apiKey: string, injected?: Anthropic): Promise<EvalResult> {
   const config: ReceptionistConfig = {
     ...baseConfig,
+    ...(scenario.sheet ? { knowledge: sheetCards(cleanSheet(scenario.sheet)), knowledgeSheet: cleanSheet(scenario.sheet), knowledgeSheetSaved: true } : {}),
     ...(scenario.knowledge?.length ? { knowledge: [...baseConfig.knowledge, ...scenario.knowledge.map((card, i) => ({ id: `s${i}`, ...card }))] } : {}),
     ...(scenario.escalationRules?.length ? { escalationRules: scenario.escalationRules } : {}),
   }

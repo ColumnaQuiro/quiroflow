@@ -2,8 +2,10 @@
 import type { ReceptionistConfig } from '~/composables/useGrowthReceptionist'
 import { RECEPTIONIST_LANGUAGES } from '~/utils/receptionistLanguages'
 
-// Who it is when it writes: its name, its tone, the languages it may answer
-// in, and what it never says.
+// "Idiomas y tono", the last section of the sheet (ReceptionistKnowledgeSheet):
+// its name, its tone, the languages it may answer in, and what it never says.
+// These are columns of their own, not part of the sheet, so each saves as it
+// changes, as it always did -- there is no Save button for them.
 const props = defineProps<{
   config: ReceptionistConfig
   saving: boolean
@@ -11,89 +13,88 @@ const props = defineProps<{
 }>()
 
 const t = useT()
-const { preference } = useLang()
 
-const TONES = [
+const TONES = computed(() => [
   { value: 'warm_brief', label: t('Warm and brief', 'Cercano y breve') },
   { value: 'clinical', label: t('Clinical', 'Clínico') },
   { value: 'chatty', label: t('Chatty', 'Conversacional') },
   { value: 'formal', label: t('Formal (usted)', 'Formal (usted)') },
-]
+])
 
 const languages = computed(() => Object.entries(RECEPTIONIST_LANGUAGES).map(([code, names]) => ({ code, label: t(names.en, names.es) })))
 
-// Languages were shown and not editable, while the prompt read them: a
-// clinic in Barcelona could not add Catalan. At least one stays on, because
-// the sentence the prompt builds from them cannot name none.
+// At least one language stays on, because the sentence the prompt builds
+// from them cannot name none.
 function toggleLanguage(code: string) {
   const current = props.config.languages
   const next = current.includes(code) ? current.filter((l) => l !== code) : [...current, code]
   if (!next.length) return
   props.save({ languages: next })
 }
+
+const label = 'mb-2 block text-[13px] text-ink-muted'
 </script>
 
 <template>
-  <GrowthSettingCard :title="t('Persona', 'Personalidad')">
-    <div class="grid gap-3 sm:grid-cols-2">
-      <label class="flex flex-col gap-1">
-        <span class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('Name it answers with', 'Nombre con el que responde') }}</span>
-        <input
-          :value="config.personaName"
-          type="text"
-          class="h-8 touch:h-11 rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] text-ink-700 focus:border-brand focus:outline-none"
-          data-test="persona-name"
-          @change="save({ personaName: ($event.target as HTMLInputElement).value })"
-        >
-      </label>
-      <div class="flex flex-col gap-1.5">
-        <span class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('Tone', 'Tono') }}</span>
-        <div class="flex flex-wrap gap-1.5">
-          <button
-            v-for="tone in TONES"
-            :key="tone.value"
-            type="button"
-            class="rounded-pill border px-2.5 py-0.5 text-[11.5px] touch:py-2"
-            :aria-pressed="config.tone === tone.value"
-            :class="config.tone === tone.value ? 'border-brand-tintBorder bg-brand-tint font-normal text-brand-text' : 'border-chip-border bg-chip-bg text-ink-muted hover:text-ink-700'"
-            :disabled="saving"
-            :data-test="`tone-${tone.value}`"
-            @click="save({ tone: tone.value })"
-          >{{ tone.label }}</button>
-        </div>
-      </div>
+  <div class="flex flex-col gap-[22px]">
+    <label class="block">
+      <span :class="label">{{ t('Name it answers with', 'Nombre con el que responde') }}</span>
+      <input
+        :value="config.personaName"
+        type="text"
+        maxlength="40"
+        class="h-10 w-full max-w-[320px] rounded-ctl border border-line bg-surface px-3 text-[14px] text-ink-900 focus:border-ink-900 focus:outline-none touch:h-11"
+        data-test="persona-name"
+        @change="save({ personaName: ($event.target as HTMLInputElement).value })"
+      >
+    </label>
+
+    <div>
+      <span :class="label">{{ t('Tone', 'Tono') }}</span>
+      <GrowthReceptionistKnowledgeChoice
+        :model-value="config.tone"
+        :options="TONES"
+        :label="t('Tone', 'Tono')"
+        :disabled="saving"
+        test="tone"
+        @update:model-value="(v) => v && save({ tone: v })"
+      />
     </div>
 
-    <div class="flex flex-col gap-1.5">
-      <span class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('Languages it answers in', 'Idiomas en los que responde') }}</span>
-      <div class="flex flex-wrap gap-1.5" data-test="languages">
+    <div>
+      <span :class="label">{{ t('Languages it answers in', 'Idiomas en los que responde') }}</span>
+      <div class="inline-flex flex-wrap overflow-hidden rounded-ctl border border-line" data-test="languages">
         <button
-          v-for="lang in languages"
+          v-for="(lang, i) in languages"
           :key="lang.code"
           type="button"
-          class="rounded-pill border px-2.5 py-0.5 text-[11.5px] touch:py-2"
-          :class="config.languages.includes(lang.code) ? 'border-brand-tintBorder bg-brand-tint font-normal text-brand-text' : 'border-chip-border bg-chip-bg text-ink-muted hover:text-ink-700'"
+          class="h-9 px-4 text-[14px] disabled:opacity-50 touch:h-11"
+          :class="[
+            i > 0 ? 'border-l border-line' : '',
+            config.languages.includes(lang.code) ? 'bg-line-divider font-medium text-ink-900' : 'bg-surface text-ink-muted hover:text-ink-900',
+          ]"
           :aria-pressed="config.languages.includes(lang.code)"
           :disabled="saving"
           :data-test="`language-${lang.code}`"
           @click="toggleLanguage(lang.code)"
         >{{ lang.label }}</button>
       </div>
-      <p class="text-[11px] leading-[1.5] text-ink-muted">
+      <p class="mt-2 text-[13px] text-ink-muted">
         {{ t('It replies in the language the patient writes in, within these.', 'Responde en el idioma en que escribe el paciente, dentro de estos.') }}
       </p>
     </div>
 
-    <label class="flex flex-col gap-1">
-      <span class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('Never says', 'Nunca dice') }}</span>
+    <label class="block">
+      <span :class="label">{{ t('Never says', 'Nunca dice') }}</span>
       <textarea
         :value="config.neverSays"
         rows="3"
         :placeholder="t('e.g. Never quote a discount. Never say we treat children.', 'p. ej. Nunca ofrece descuentos. Nunca dice que tratamos a niños.')"
-        class="resize-none rounded-ctl border border-line-control bg-surface px-2.5 py-2 text-[11.5px] leading-[1.5] text-ink-700 focus:border-brand focus:outline-none"
+        class="w-full resize-y rounded-ctl border border-line bg-surface px-3 py-2.5 text-[14px] leading-[1.5] text-ink-900 placeholder:text-ink-faint focus:border-ink-900 focus:outline-none"
         data-test="never-says"
         @change="save({ neverSays: ($event.target as HTMLTextAreaElement).value })"
       />
     </label>
-  </GrowthSettingCard>
+    <p class="text-[13px] text-ink-muted">{{ t('These save as you change them.', 'Esto se guarda al cambiarlo.') }}</p>
+  </div>
 </template>

@@ -4,7 +4,7 @@ import type { Database } from '~/types/database.types'
 import { findChiropractor, loadOneOffDays, loadReceptionistCalendar, type OfferedType, type ReceptionistConfig } from '~/server/utils/receptionist'
 import { oneOffDaysNote } from '~/utils/receptionistClinic'
 import { availabilityLists, FREE_TIMES_MAX_DAYS, FREE_TIMES_MAX_TIMES, parseFreeTimesInput, type ReceptionistAvailability } from '~/utils/receptionistSlots'
-import { clinicDateOf, startOfLocalDate } from '~/utils/clinicClock'
+import { clinicDateOf, clinicStamp, startOfLocalDate } from '~/utils/clinicClock'
 import { briefingLeak } from '~/utils/receptionistGuard'
 import { isNoReply, replyActed } from '~/utils/receptionistAutoReply'
 import { FIXED_IN_CODE, fixStyle, styleNote, styleProblems, type StyleContext } from '~/utils/receptionistStyle'
@@ -13,7 +13,7 @@ import { ADD_TO_WAITLIST, ASK_WHY_CANCELLED, BOOK_APPOINTMENT, CANCEL_APPOINTMEN
 import type { OfferedSlot, SlotLanguage } from '~/utils/receptionistConversion'
 import { confirmationInWords, confirmationIsPlain, depositWords, offerInWords, slotClock, withOfferLead, withoutRestartedParagraphs, wordsMatchOffer, type BookedDetails } from '~/utils/receptionistOffers'
 import { depositOfferNote, mentionsDeposit } from '~/utils/depositRelease'
-import { findTypeByName, typeForMove } from '~/utils/receptionistTypes'
+import { findTypeByName, movesWithAnyone, namedByThem, typeForMove } from '~/utils/receptionistTypes'
 import { cleanReply, clockTimes, misstatedVisitNote, misstatedVisitTime, offeredTimeCount, tooManyTimesNote, unbookedClaim, unbookedClaimNote } from '~/utils/receptionistHistory'
 import { colleaguePromise, colleaguePromiseReason, handoverReasonSaysNothing, UNEXPLAINED_HANDOVER_REASON } from '~/utils/receptionistFollowThrough'
 import { contradictingTimes, fullClaimNote, noFreeTimeClaim, onlyClaimNote, onlyFreeTimeClaim, otherFreeTimes, skippedFreeTime, skippedNote, type FreeTimesSource } from '~/utils/receptionistFullClaims'
@@ -80,7 +80,7 @@ const FIND_FREE_TIMES: Anthropic.Tool = {
       from_date: { type: 'string', description: 'First date to look at, as YYYY-MM-DD.' },
       to_date: { type: 'string', description: `Last date, as YYYY-MM-DD, at most ${FREE_TIMES_MAX_DAYS - 1} days after from_date. Leave out to look at one day.` },
       appointment_type: { type: 'string', description: 'One of the appointment types you can offer, by its exact name. Leave out for all of them, and leave out when moving a visit (move_visit_on): the times are then for that visit\'s own type.' },
-      move_visit_on: { type: 'string', description: 'When the times are to move a visit they already have: that visit\'s current day and time, as "YYYY-MM-DD HH:MM". The times are then for that visit\'s own type, never a first visit or an offer. Leave out for a new visit.' },
+      move_visit_on: { type: 'string', description: 'When the times are to move a visit they already have: that visit\'s current day and time, as "YYYY-MM-DD HH:MM". The times are then for that visit\'s own type, never a first visit or an offer. A first visit being moved is looked up with the whole team; any other visit with its own chiropractor. Leave out for a new visit.' },
       for_name: {
         type: 'string',
         description: "When the visit is for one of their children, or an adult in their family listed in your instructions, rather than for them: that person's name. Their times are then with that person's own practitioner. Leave out for the person writing.",
@@ -91,7 +91,7 @@ const FIND_FREE_TIMES: Anthropic.Tool = {
       },
       chiropractor: {
         type: 'string',
-        description: 'When they asked for one chiropractor by name ("con Natacha"): that name. The times are then only that chiropractor\'s; book them with the same chiropractor. Leave out otherwise.',
+        description: 'When they asked for one chiropractor by name ("con Natacha"): that name. The times are then only that chiropractor\'s; book them with the same chiropractor. Leave out otherwise -- and never just because a visit they have is with them.',
       },
     },
     required: ['from_date'],
@@ -175,7 +175,10 @@ export function freeTimesLookup(
   // The conversation the times are offered in (loadReceptionistCalendar's offeredTo).
   offeredTo?: string | null,
   // Their booked visits and those visits' types, for move_visit_on (typeForMove).
-  booked: { appointments: { startsAt: string; typeId: string | null }[]; types: OfferedType[] } | null = null,
+  booked: { appointments: { startsAt: string; typeId: string | null; practitionerId?: string | null }[]; types: OfferedType[] } | null = null,
+  // Everything they wrote in the conversation, when known: a first visit
+  // being moved stays with its chiropractor only if they named her (namedByThem).
+  theirWords: string[] | null = null,
 ): FreeTimesLookup {
   return async (input) => {
     const now = new Date()
@@ -196,11 +199,19 @@ export function freeTimesLookup(
     // Moving a visit they have: its own type, whatever was named (typeForMove).
     const moveOn = typeof (input as { move_visit_on?: unknown } | null)?.move_visit_on === 'string' ? (input as { move_visit_on: string }).move_visit_on.trim() : ''
     let moving: OfferedType | null = null
+    // A first visit moves to whoever of the team is free first, with its
+    // own chiropractor first at the same time (movesWithAnyone, 10 Dec 2026).
+    let movingFrom: string | null = null
+    let firstVisitMove = false
     if (moveOn) {
       if (forName) return { content: 'move_visit_on is only for a visit of the person writing. Leave it out when looking up times for someone else.', isError: true }
       const found = typeForMove(moveOn, booked?.appointments ?? [], booked?.types ?? [], timeZone)
       if ('error' in found) return { content: found.error, isError: true }
       moving = found.type
+      firstVisitMove = movesWithAnyone(moving)
+      const wanted = moveOn.replace('T', ' ')
+      movingFrom = booked?.appointments.find((a) => clinicStamp(a.startsAt, timeZone) === wanted)?.practitionerId ?? null
+      if (firstVisitMove) whose = { ...whose, practitionerIds: null }
     }
 
     const named = !moving && query.typeName ? findTypeByName(whose.types, query.typeName) : null
@@ -214,7 +225,14 @@ export function freeTimesLookup(
     const asked = typeof (input as { chiropractor?: unknown } | null)?.chiropractor === 'string' ? ((input as { chiropractor: string }).chiropractor).replace(/\s+/g, ' ').trim().slice(0, 80) : ''
     let withWhom: string | null = null
     let askedId: string | null = null
-    if (asked && !forName) {
+    // The chiropractor of the first visit being moved, named by the model
+    // and not by them, is not a request: the move is still anyone's.
+    const unasked = async () => {
+      if (!firstVisitMove || !movingFrom || theirWords === null) return false
+      const found = await findChiropractor(calendarClient, accountId, asked)
+      return !('error' in found) && found.id === movingFrom && !namedByThem(found.fullName, theirWords)
+    }
+    if (asked && !forName && !(await unasked())) {
       const found = await findChiropractor(calendarClient, accountId, asked)
       if ('error' in found) return { content: found.error, isError: true }
       const hers = chosen.filter((type) => !type.practitionerIds?.length || type.practitionerIds.includes(found.id))
@@ -269,8 +287,9 @@ export function freeTimesLookup(
     }
     const usualDays = widened && whose.practitionerIds ? await workingDaysOf(calendarClient, accountId, whose.practitionerIds) : null
     const widenedNote = widened ? ` Their usual chiropractor has no hours on those days (a day off, or no longer booked online), so these are the rest of the team's: say they are with another chiropractor, and book with any_chiropractor true.${usualDays ? ` ${usualDays} If they would rather keep their own, look up one of those days.` : ''}` : ''
+    const firstVisitNote = firstVisitMove && !withWhom ? ' These are the whole team\'s: a first visit moves to whoever is free first. Offer the earliest that suit them, whoever they are with; offer_times says who each one is with.' : ''
     return {
-      content: [`Free start times${forName ? ` for ${forName}` : ''}${withWhom ? ` with ${withWhom} only` : ''} for ${span}, in the clinic's local time. A day not listed has nothing free.${withWhom ? ` Book any of them with chiropractor "${withWhom}".` : ''}${widenedNote}`, ...availabilityLists(calendar.availability, `in ${span}`)].join('\n\n'),
+      content: [`Free start times${forName ? ` for ${forName}` : ''}${withWhom ? ` with ${withWhom} only` : ''} for ${span}, in the clinic's local time. A day not listed has nothing free.${withWhom ? ` Book any of them with chiropractor "${withWhom}".` : ''}${widenedNote}${firstVisitNote}`, ...availabilityLists(calendar.availability, `in ${span}`)].join('\n\n'),
       isError: false,
       source: {
         from: query.from,

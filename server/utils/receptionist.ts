@@ -24,6 +24,7 @@ import { patientAge } from '~/utils/patientAge'
 import { typeAsksForDeposit } from '~/utils/depositRelease'
 import { hasReceptionist } from '~/server/utils/requireGrowth'
 import { TRIAL_ALLOWANCE_COLUMNS, trialAllowanceUsedUp } from '~/server/utils/receptionistUsage'
+import { effectiveSheet, sheetCards, type KnowledgeSheet } from '~/utils/receptionistKnowledge'
 
 export type { LeadOrigin }
 
@@ -48,7 +49,16 @@ export interface ReceptionistConfig {
   languages: string[]
   tone: string
   neverSays: string
+  /**
+   * What it knows, as the cards the prompt reads: rendered from
+   * `knowledgeSheet` (utils/receptionistKnowledge.ts sheetCards), one per
+   * section with anything in it. Not edited directly any more.
+   */
   knowledge: KnowledgeCard[]
+  /** "Lo que sabe": the sheet the clinic fills in, or its old cards read into one until it saves. */
+  knowledgeSheet: KnowledgeSheet
+  /** Whether the clinic has saved the sheet; until then the page offers the interview to set it up. */
+  knowledgeSheetSaved: boolean
   qualificationQuestions: string[]
   escalationRules: EscalationRule[]
   bookingWindowDays: number
@@ -106,13 +116,19 @@ export async function loadReceptionistConfig(supabase: SupabaseClient<Database>,
 type Row = Database['public']['Tables']['receptionist_config']['Row']
 
 export function toConfig(row: Row | null): ReceptionistConfig {
+  // The saved sheet, or the old free cards read into one (sheetFromCards):
+  // either way the prompt gets cards rendered from a sheet, so a clinic that
+  // has not opened the new tab is told the same as one that has.
+  const sheet = effectiveSheet(row?.knowledge_sheet ?? null, row?.knowledge ?? [])
   return {
     enabled: row?.enabled ?? false,
     personaName: row?.persona_name ?? 'Alba',
     languages: row?.languages ?? ['es', 'en'],
     tone: row?.tone ?? 'warm_brief',
     neverSays: row?.never_says ?? '',
-    knowledge: (row?.knowledge as KnowledgeCard[] | null) ?? [],
+    knowledge: sheetCards(sheet),
+    knowledgeSheet: sheet,
+    knowledgeSheetSaved: row?.knowledge_sheet != null,
     qualificationQuestions: (row?.qualification_questions as string[] | null) ?? [],
     escalationRules: (row?.escalation_rules as EscalationRule[] | null) ?? [],
     bookingWindowDays: row?.booking_window_days ?? 14,

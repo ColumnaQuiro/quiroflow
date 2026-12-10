@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { parseVisitNote } from '~/utils/visitNote'
 import { syncListingLine } from '~/utils/spinalListings'
+import { growTextarea } from '~/utils/growTextarea'
 import { soapNoteFromPrevious, soapNoteIsBlank, type SoapValues } from '~/utils/soapNoteCopy'
 // First version of the chiropractic exam-finding grid, replicating the
 // reference tool: pick a spine segment + side, an optional directional
@@ -306,11 +307,9 @@ const CY: Record<Section, string> = { Subjective: 'soap-subjective', Objective: 
 // Each box grows with what is written in it, as a page would, rather than
 // scrolling inside a fixed height.
 const boxes = ref<Record<string, HTMLTextAreaElement | null>>({})
-function fit(el: HTMLTextAreaElement | null | undefined) {
-  if (!el) return
-  el.style.height = 'auto'
-  el.style.height = `${el.scrollHeight}px`
-}
+// growTextarea keeps the page where it was: re-measuring used to throw the
+// note back to the top on every listing chip tapped.
+const fit = (el: HTMLTextAreaElement | null | undefined) => growTextarea(el)
 function fitAll() {
   nextTick(() => Object.values(boxes.value).forEach(fit))
 }

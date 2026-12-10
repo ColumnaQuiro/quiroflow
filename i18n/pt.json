@@ -1977,7 +1977,12 @@
   "{0} of {1} are booked online": "{0} de {1} marcam-se online",
   "{0} changed of {1}": "{0} alterados de {1}",
   "Ask for the {0} deposit by WhatsApp": "Pedir o sinal de {0} por WhatsApp",
-  "released if unpaid in {0} h": "liberta-se se não for pago em {0} h"
+  "released if unpaid in {0} h": "liberta-se se não for pago em {0} h",
+  "Location {0}": "Local {0}",
+  "Clinic for {0}": "Clínica de {0}",
+  "PracticeHub locations: {0}. Choose which clinic each goes into under Settings > Import > PracticeHub.": "Locais do PracticeHub: {0}. Escolha para que clínica vai cada um em Definições > Importar > PracticeHub.",
+  "Added to the clinics where they have visits, so each calendar shows them: {0}.": "Adicionados às clínicas onde têm consultas, para que cada agenda os mostre: {0}.",
+  "Team members were not added to the clinics of their visits: {0}": "Os membros da equipa não foram adicionados às clínicas das suas consultas: {0}"
  },
  "s": {
   "Your role shows no money.": "A sua função não mostra valores monetários.",
@@ -12947,6 +12952,9 @@
   "Hours before the deadline. 0: no reminder.": "Horas antes do prazo. 0: sem lembrete.",
   "Also when booked by the receptionist or the desk": "Também quando marca a rececionista ou a receção",
   "The pay link goes by WhatsApp with the booking. Off: only online bookings ask for it.": "O link de pagamento é enviado por WhatsApp com a marcação. Desligado: só as marcações online o pedem.",
-  "Deposit not paid": "Sinal não pago"
+  "Deposit not paid": "Sinal não pago",
+  "PracticeHub locations": "Locais do PracticeHub",
+  "Each location's appointments go into the clinic chosen here. Change one, then preview or sync: visits the import put in another clinic move to this one, unless someone moved them by hand.": "As marcações de cada local vão para a clínica escolhida aqui. Altere uma e depois pré-visualize ou sincronize: as consultas que a importação deixou noutra clínica passam para esta, exceto as que alguém moveu à mão.",
+  "Moved to their location's clinic": "Movidas para a clínica do seu local"
  }
 }

@@ -65,3 +65,78 @@ export function findFreeSlots(q: FreeSlotSearch): Date[] {
   }
   return out
 }
+
+export interface CheckoutDayQuery {
+  /** The day, at midnight. */
+  day: Date
+  durationMin: number
+  stepMin: number
+  /**
+   * When the visit's practitioner works that day: null = no hours configured
+   * anywhere, so the calendar's visible hours stand in; [] = not working.
+   */
+  windows: [string, string][] | null
+  /** The calendar's visible hours, for a day with no configured windows. */
+  dayStartHour: number
+  dayEndHour: number
+  /** The visit's own time of day, in minutes: most patients keep their slot. */
+  anchorMin: number
+  busy: Busy[]
+  now: number
+  max: number
+  /** Chosen on the calendar by the desk: always in, wherever it falls. */
+  picked?: Date | null
+  /** The plan's suggestion: in only when it is inside the hours. */
+  plan?: Date | null
+}
+
+/**
+ * The times the checkout's "Próxima cita" offers on one day, in minutes since
+ * midnight: the visit's own time of day (even when taken, so it can be shown
+ * struck through) and the free times nearest to it, at least a visit's length
+ * apart. Every one of them fits the whole visit inside the practitioner's
+ * hours -- it used to be the calendar's visible hours (08:00-21:00), so a
+ * clinic open 10-14 and 16-20 was offered 08:30, 14:15 and 20:30.
+ */
+export function checkoutDayTimes(q: CheckoutDayQuery): number[] {
+  const { windows, durationMin: dur } = q
+  if (windows && windows.length === 0 && !q.picked) return []
+  const first = windows ? 0 : q.dayStartHour * 60
+  const last = windows ? 24 * 60 : q.dayEndHour * 60
+  const fits = (m: number) => m >= first && m + dur <= last && (!windows || (withinWindows(m, windows) && withinWindows(m + dur - 1, windows)))
+  const at = (m: number) => {
+    const d = new Date(q.day)
+    d.setMinutes(m)
+    return d.getTime()
+  }
+  const isFree = (m: number) => !firstClash(at(m), at(m) + dur * 60000, q.busy)
+  const gap = Math.max(q.stepMin, dur)
+  const chosen: number[] = []
+  if (fits(q.anchorMin) && at(q.anchorMin) >= q.now) chosen.push(q.anchorMin)
+  const free: number[] = []
+  for (let m = first; m + dur <= last; m += q.stepMin) {
+    if (fits(m) && at(m) >= q.now && isFree(m)) free.push(m)
+  }
+  free.sort((x, y) => Math.abs(x - q.anchorMin) - Math.abs(y - q.anchorMin) || x - y)
+  for (const m of free) {
+    if (chosen.length >= q.max) break
+    if (chosen.every((c) => Math.abs(c - m) >= gap)) chosen.push(m)
+  }
+  const sameDay = (d: Date) => d.getFullYear() === q.day.getFullYear() && d.getMonth() === q.day.getMonth() && d.getDate() === q.day.getDate()
+  for (const [must, always] of [[q.picked, true], [q.plan, false]] as const) {
+    if (!must || !sameDay(must)) continue
+    const m = must.getHours() * 60 + must.getMinutes()
+    if (chosen.includes(m) || (!always && !fits(m))) continue
+    // In place of the time furthest from the visit's own.
+    if (chosen.length >= q.max) chosen.sort((x, y) => Math.abs(x - q.anchorMin) - Math.abs(y - q.anchorMin)).pop()
+    chosen.push(m)
+  }
+  return chosen.sort((x, y) => x - y)
+}
+
+/** Whether a visit starting at `at` fits inside the hours of its day (null: no hours configured). */
+export function fitsWorkingWindows(at: Date, durationMin: number, windows: [string, string][] | null): boolean {
+  if (!windows) return true
+  const m = at.getHours() * 60 + at.getMinutes()
+  return withinWindows(m, windows) && withinWindows(m + durationMin - 1, windows)
+}

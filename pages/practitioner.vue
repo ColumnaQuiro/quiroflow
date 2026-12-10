@@ -88,11 +88,12 @@ watch(() => store.accountId, () => void clinicCal.ensure())
 // Read on the client (localStorage): the e2e suite's pin for the side panel.
 const sidePanelPinned = ref(false)
 onMounted(() => (sidePanelPinned.value = clickOpensPanel()))
-function isOpenDayFor(day: Date): boolean {
+// When the visit's practitioner works on a day (null: no hours configured,
+// [] a day off): every time the window offers for the next visit fits inside.
+function windowsFor(day: Date): [string, string][] | null {
   const clinicHours = store.currentClinic?.business_hours as BusinessHours | null | undefined
   const mine = (teamMembers.value.find((m) => m.id === panelInputs.value?.appointment.practitioner_id) as { business_hours?: BusinessHours | null } | undefined)?.business_hours ?? null
-  if (!hoursKnownOn(day, clinicHours, mine)) return true
-  return practitionerWindowsOn(day, clinicHours, mine).length > 0
+  return hoursKnownOn(day, clinicHours, mine) ? practitionerWindowsOn(day, clinicHours, mine) : null
 }
 
 function toDateKey(d: Date) {
@@ -795,7 +796,7 @@ onMounted(() => warmChunks(() => [
       :day-start-hour="8"
       :day-end-hour="21"
       :step-min="15"
-      :is-open-day="isOpenDayFor"
+      :windows-for="windowsFor"
       :read-only="restricted('calendar_read_only')"
       @close="onDialogClose"
       @changed="onPanelChanged"

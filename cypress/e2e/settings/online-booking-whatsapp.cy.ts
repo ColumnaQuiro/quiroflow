@@ -58,13 +58,17 @@ describe('WhatsApp settings', () => {
       cy.task('db:setAccountWhatsappToken', { accountId: account.accountId, token: 'EAAT-stub-token' })
       cy.intercept('PATCH', '**/rest/v1/accounts*').as('saveAccount')
       cy.login(account.email, account.password)
-      cy.visit('/settings/whatsapp')
+      cy.visit('/settings/whatsapp?tab=conexion')
       cy.get('[data-cy="whatsapp-settings"][data-ready="true"]')
       cy.get('[data-cy="whatsapp-templates-count"]').should('contain', '0 of 6')
 
+      // Another template than QuiroFlow's own is chosen behind "···".
+      cy.get('[data-cy="whatsapp-tab-plantillas"]').click()
+      cy.get('[data-default-key="staff_lead"] [data-cy="whatsapp-use-other"]').click()
       cy.get('[data-template-use="staff-lead"] [data-cy="whatsapp-template-select"] option').contains('recordatorio_cita').then((option) => {
         cy.get('[data-template-use="staff-lead"] [data-cy="whatsapp-template-select"]').select(String(option.val()))
       })
+      cy.get('[data-cy="whatsapp-tab-conexion"]').click()
       cy.get('[data-cy="whatsapp-templates-count"]').should('contain', '1 of 6')
       cy.get('[data-cy="whatsapp-save"]').click()
       cy.wait('@saveAccount')
@@ -78,7 +82,7 @@ describe('WhatsApp settings', () => {
     cy.seedStaffAccount().then((account) => {
       cy.intercept('PATCH', '**/rest/v1/accounts*').as('saveAccount')
       cy.login(account.email, account.password)
-      cy.visit('/settings/whatsapp')
+      cy.visit('/settings/whatsapp?tab=plantillas')
       cy.get('[data-cy="whatsapp-settings"][data-ready="true"]')
 
       cy.get('[data-template-use="reminder"] [data-cy="whatsapp-template-name"]').type('recordatorio_manual')
@@ -94,7 +98,7 @@ describe('WhatsApp settings', () => {
       cy.task('auto:setReminderTemplate', { accountId: account.accountId, name: 'recordatorio_próximo' })
       cy.intercept('PATCH', '**/rest/v1/accounts*').as('saveAccount')
       cy.login(account.email, account.password)
-      cy.visit('/settings/whatsapp')
+      cy.visit('/settings/whatsapp?tab=plantillas')
       cy.get('[data-cy="whatsapp-settings"][data-ready="true"]')
 
       // Stored with an accent before names were cleaned: said, not hidden.

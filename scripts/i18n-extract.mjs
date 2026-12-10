@@ -46,9 +46,11 @@ const DIRS = [
 //  - the legal pages, which read English or Spanish (a machine-translated
 //    privacy policy is not one anybody signed off), and
 //  - message content a clinic sends patients -- email and campaign bodies --
-//    which is created in the clinic's own language, not shown through t().
+//    which is created in the clinic's own language, not shown through t(),
+//    and the sample values a WhatsApp template is reviewed with (`example`),
+//    which go to Meta in the template's language.
 const SKIP_FILES = [/^pages\/legal\//, /^utils\/legalSubprocessors\.ts$/]
-const SKIP_OBJECT_PROPS = new Set(['body', 'subject', 'html'])
+const SKIP_OBJECT_PROPS = new Set(['body', 'subject', 'html', 'example'])
 
 function walk(p, out) {
   const abs = path.join(ROOT, p)

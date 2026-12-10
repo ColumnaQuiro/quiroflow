@@ -3566,6 +3566,7 @@ async function startMetaGraphStub(opts: {
   }[]
   /** Refuse a template submission or edit, with the sentence Meta writes for a person. */
   refuseTemplate?: string
+  listCreated?: boolean
   /** Refuse template sends, as Meta does for a paused template. */
   failSends?: boolean
   /**
@@ -3661,6 +3662,11 @@ async function startMetaGraphStub(opts: {
         }
         const body = JSON.parse(raw || '{}')
         metaGraphStubTemplateCreates.push({ ...body, _path: path })
+        // listCreated: what is submitted shows in the list, in review, as at Meta.
+        if (opts.listCreated && opts.templates) {
+          const text = (body.components ?? []).find((c: { type: string }) => c.type === 'BODY')?.text ?? ''
+          opts.templates.push({ name: body.name, language: body.language, status: 'PENDING', category: body.category, body: text })
+        }
         send(200, { id: `tpl-${metaGraphStubTemplateCreates.length}`, status: 'PENDING', category: body.category })
       })
       return

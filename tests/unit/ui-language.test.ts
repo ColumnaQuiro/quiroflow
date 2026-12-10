@@ -10,15 +10,25 @@ describe('Interface language from the browser', () => {
     for (const tag of ['es', 'es-ES', 'ES-es', 'es-419']) expect(languageOfTag(tag), tag).to.eq('es')
     for (const tag of ['pt', 'pt-PT', 'pt-BR', 'pt_PT']) expect(languageOfTag(tag), tag).to.eq('pt')
     for (const tag of ['de', 'de-DE', 'de-AT', 'de-CH']) expect(languageOfTag(tag), tag).to.eq('de')
-    for (const tag of ['en-GB', 'ca-ES', 'fr', 'desi', 'esperanto', '', undefined]) expect(languageOfTag(tag), String(tag)).to.eq('en')
+    for (const tag of ['en-GB', 'fr', 'desi', 'esperanto', 'cat', '', undefined]) expect(languageOfTag(tag), String(tag)).to.eq('en')
+  })
+
+  // Spain's other languages: anyone whose phone is in one of them reads the
+  // Spanish the clinic wrote, and an English page over that text is what
+  // Chrome turned into half Spanish, half Catalan.
+  it('is Spanish for Catalan, Galician and Basque', () => {
+    for (const tag of ['ca', 'ca-ES', 'ca-ES-valencia', 'CA_es', 'gl-ES', 'eu-ES']) expect(languageOfTag(tag), tag).to.eq('es')
+    expect(languageFromAcceptLanguage('ca-ES,ca;q=0.9,es;q=0.8,en;q=0.7')).to.eq('es')
   })
 
   it("reads a browser's header the way navigator.languages[0] reads", () => {
     // What Chrome sends for languages ['es-ES', 'es', 'en'].
     expect(languageFromAcceptLanguage('es-ES,es;q=0.9,en;q=0.8')).to.eq('es')
     expect(languageFromAcceptLanguage('en-GB,en;q=0.9,es;q=0.8')).to.eq('en')
-    // Catalan first: the client says English for it, so the server must too.
-    expect(languageFromAcceptLanguage('ca-ES,ca;q=0.9,es;q=0.8')).to.eq('en')
+    // French first: the client says English for it, so the server must too.
+    expect(languageFromAcceptLanguage('fr-FR,fr;q=0.9,es;q=0.8')).to.eq('en')
+    // Catalan first: Spanish on both sides.
+    expect(languageFromAcceptLanguage('ca-ES,ca;q=0.9,es;q=0.8')).to.eq('es')
     expect(languageFromAcceptLanguage('pt-PT,pt;q=0.9,en;q=0.8')).to.eq('pt')
     expect(languageFromAcceptLanguage('de-DE,de;q=0.9,en;q=0.8')).to.eq('de')
   })

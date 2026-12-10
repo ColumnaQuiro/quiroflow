@@ -39,8 +39,18 @@ export function weekdayInitials(lang: UiLanguage): string {
 // es, es-ES, es-419..., Portuguese for any pt (Brazil's included -- pt-PT is
 // what there is, and closer than English), German for any de; English for
 // anything else.
+//
+// Catalan, Galician and Basque are Spanish here. Everyone with a phone in
+// one of them reads Spanish, and the clinics they visit write in it. They
+// used to fall through to English, which a patient opening a form felt as
+// worse than a wrong button: the page said lang="en" over Spanish text, and
+// Chrome, translating "from English" into Catalan, left the Spanish words as
+// they were -- half Spanish, half Catalan, spellings that are neither.
+const SPANISH_TOO = ['ca', 'gl', 'eu']
+
 export function languageOfTag(tag: string | null | undefined): UiLanguage {
   const primary = (tag ?? '').trim().toLowerCase().split(/[-_]/)[0]
+  if (SPANISH_TOO.includes(primary)) return 'es'
   return primary === 'es' || primary === 'pt' || primary === 'de' ? primary : 'en'
 }
 

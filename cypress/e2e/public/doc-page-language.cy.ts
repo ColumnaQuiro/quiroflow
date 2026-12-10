@@ -31,6 +31,7 @@ const browserIn = (tags: string[]) => ({
 })
 const inSpanish = browserIn(['es-ES', 'es'])
 const inEnglish = browserIn(['en-GB', 'en'])
+const inCatalan = browserIn(['ca-ES', 'ca', 'es'])
 
 describe('The public form page', () => {
   it('is in Spanish for a Spanish browser, through to the thank-you', () => {
@@ -44,10 +45,24 @@ describe('The public form page', () => {
     })
   })
 
-  it('stays in English for an English browser', () => {
+  it('stays in English for an English browser, and still says the form is Spanish', () => {
     seedLanguageDoc().then(({ publicToken }) => {
       cy.visit(`/doc/${publicToken}`, inEnglish)
-      cy.contains('button', 'Submit').should('be.visible')
+      cy.contains('button', 'Submit').should('be.visible').and('have.attr', 'lang', 'en')
+      cy.get('html').should('have.attr', 'lang', 'es')
+    })
+  })
+
+  // A phone in Catalan used to get the English interface, and a page that
+  // said lang="en" over the Spanish form. Chrome then "translated from
+  // English" into Catalan and left the Spanish words alone: a patient saw a
+  // form half in Spanish, half in Catalan, with spellings from neither.
+  it('is in Spanish for a Catalan browser, and says so', () => {
+    seedLanguageDoc().then(({ publicToken }) => {
+      cy.visit(`/doc/${publicToken}`, inCatalan)
+      cy.contains('button', 'Enviar').should('be.visible')
+      cy.contains('Submit').should('not.exist')
+      cy.get('html').should('have.attr', 'lang', 'es')
     })
   })
 

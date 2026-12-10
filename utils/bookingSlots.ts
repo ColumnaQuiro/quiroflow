@@ -64,7 +64,7 @@ export function busyForType(busy: TypedBusyRange[], type: { id: string; placesPe
  * (team_members.first_visit_overlap_minutes), as get_booking_busy_times_for_type
  * marks them. Visits only -- blocked time is never started into.
  */
-export function visitsWithFirstVisitTail<T extends BookingBusyRange>(visits: T[], type: { stage?: string | null }, overlapMinutes: number | null | undefined): T[] {
+export function visitsWithFirstVisitTail<T extends BookingBusyRange>(visits: T[], type: { stage?: string | null }, overlapMinutes: number | null | undefined): (T & Pick<BookingBusyRange, 'tail_minutes'>)[] {
   const minutes = Math.max(0, Math.floor(Number(overlapMinutes) || 0))
   if (!minutes || (type.stage !== 'first_visit' && type.stage !== 'first_visit_offer')) return visits
   return visits.map((v) => ({ ...v, tail_minutes: minutes }))

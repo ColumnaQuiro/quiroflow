@@ -20,7 +20,7 @@ import { deferFirstVisit, findLastCancelledVisit, isFirstVisitStage, recordCance
 import { leadPhoneAsContactNumber, phoneMatches, toE164Loose, whatsappDigits } from '~/utils/phone'
 import { inverseRelation, type FamilyRelation } from '~/utils/familyRelations'
 import { MAX_SLOTS_TO_TAP, SLOT_HOLD_MINUTES, agreedDueAt, cleanSlots, changeNoticeNote, changeNoticeStaffNote, isNoticeWorthStating, noticeHours, priorChangeNotices, LATE_NOTICE_WINDOW_DAYS, type LateChangeRow, type OfferedSlot } from '~/utils/receptionistConversion'
-import { BROUGHT_RELATIONS, MINOR_AGE, REPEAT_CHANGE_LIMIT, repeatChangeRefusal, countWithChangeToday, repeatChangeAfterCancelNote, repeatChangeOfferRefusal, accentBlindPrefix, findTypeByExactName, findTypeByName, matchChild, matchReferrer, newPatientDetails, typePrice } from '~/utils/receptionistTypes'
+import { BROUGHT_RELATIONS, MINOR_AGE, REPEAT_CHANGE_LIMIT, repeatChangeRefusal, countWithChangeToday, repeatChangeAfterCancelNote, repeatChangeOfferRefusal, accentBlindPrefix, findTypeByExactName, findTypeByName, matchChild, matchReferrer, movesWithAnyone, newPatientDetails, typePrice } from '~/utils/receptionistTypes'
 import { offeredTypeAt } from '~/utils/receptionistFollowThrough'
 import { waitlistTimeFromReceptionist } from '~/utils/waitlistOffer'
 import { relativeVisitMentioned, relativeVisitRefusal } from '~/utils/receptionistRelativeVisit'
@@ -582,7 +582,11 @@ export function bookingTool(ctx: BookingContext): (input: unknown) => Promise<Bo
     // In a hurry, a new visit of their own may be with anyone free: the time
     // came from find_free_times with any_chiropractor.
     if (value.any_chiropractor === true && !moving && !relative && !child && !brought) own = null
-    if (moving?.practitionerId) own = [moving.practitionerId]
+    // Except a first visit: nobody has seen them yet, so it moves to whoever
+    // is free first, its own chiropractor first at the same time
+    // (movesWithAnyone, 10 Dec 2026).
+    const firstVisitMove = Boolean(moving) && movesWithAnyone(type)
+    if (moving?.practitionerId) own = firstVisitMove ? null : [moving.practitionerId]
     // One they asked for by name, or offered the time as theirs: only them.
     // Falling through to whoever was free first booked a first visit offered
     // "con Natacha" with Jordana (20 Nov 2026).
@@ -591,7 +595,7 @@ export function bookingTool(ctx: BookingContext): (input: unknown) => Promise<Bo
     if (askedFor) {
       const found = await findChiropractor(ctx.service, ctx.accountId, askedFor)
       if ('error' in found) return { content: `${found.error} Do not say anything is booked.`, isError: true }
-      if (moving?.practitionerId && moving.practitionerId !== found.id) {
+      if (moving?.practitionerId && moving.practitionerId !== found.id && !firstVisitMove) {
         return { content: `That visit is with another chiropractor, and a move stays with them. If they want ${found.fullName} instead, call hand_over_to_colleague saying so; do not say anything is moved.`, isError: true }
       }
       if (type.practitionerIds?.length && !type.practitionerIds.includes(found.id)) {
@@ -600,7 +604,7 @@ export function bookingTool(ctx: BookingContext): (input: unknown) => Promise<Bo
       named = found
       own = [found.id]
     }
-    chosen = await freeWith(ctx, type, date, time, await candidatePractitioners(ctx, moving, own))
+    chosen = await freeWith(ctx, type, date, time, await candidatePractitioners(ctx, firstVisitMove && named ? null : moving, own))
     if (!chosen) {
       const day = await loadReceptionistCalendar(ctx.service, ctx.accountId, ctx.config, [type], new Date(), { from: dayStart, days: 1 }, own)
       const free = [...new Set(day.availability?.groups.flatMap((g) => g.days.filter((d) => d.date === date).flatMap((d) => d.times)) ?? [])].sort()
@@ -798,6 +802,9 @@ async function freeWith(
 ): Promise<{ practitionerId: string; clinicId: string } | null> {
   const dayStart = startOfLocalDate(date, ctx.timeZone)
   for (const practitionerId of practitionerIds) {
+    // One who does not do this type: the calendar would widen to those who
+    // do, and the time would be booked in her name with someone else's hours.
+    if (type.practitionerIds?.length && !type.practitionerIds.includes(practitionerId)) continue
     const key = `${type.id}|${date}|${practitionerId}`
     let groups = cache?.get(key)
     if (!groups) {
@@ -1486,17 +1493,23 @@ export function offerTimesTool(ctx: BookingContext, onOffered: (slots: OfferedSl
         if (own && type.practitionerIds?.length && !own.some((id) => type.practitionerIds!.includes(id))) own = null
         const anyone = hints.anyChiropractor === true && !moving
         if (anyone) own = null
-        if (moving?.practitionerId) own = [moving.practitionerId]
+        // A first visit moves to whoever is free first, its own chiropractor
+        // first at the same time (movesWithAnyone).
+        const firstVisitMove = Boolean(moving) && movesWithAnyone(type)
+        if (moving?.practitionerId) own = firstVisitMove ? null : [moving.practitionerId]
         let pinned = anyone
-        const askedFor = !moving && typeof hints.chiropractor === 'string' ? hints.chiropractor.trim() : ''
+        const askedFor = (!moving || firstVisitMove) && typeof hints.chiropractor === 'string' ? hints.chiropractor.trim() : ''
         if (askedFor) {
           const found = await findChiropractor(ctx.service, ctx.accountId, askedFor)
-          if (!('error' in found)) {
+          // The first visit's own chiropractor is already first in line:
+          // pinning to her is what kept the move from anyone else.
+          if (!('error' in found) && !(firstVisitMove && found.id === moving?.practitionerId)) {
             own = [found.id]
             pinned = true
           }
         }
-        const candidates = await candidatePractitioners(ctx, moving, own)
+        // Pinned to another chiropractor, a first visit's own is not put first.
+        const candidates = await candidatePractitioners(ctx, firstVisitMove && pinned ? null : moving, own)
         const cache = new Map<string, { clinicId: string; times: string[] }[]>()
         const free: StoredOfferSlot[] = []
         for (const slot of asked) {
@@ -1505,7 +1518,7 @@ export function offerTimesTool(ctx: BookingContext, onOffered: (slots: OfferedSl
           else dropped.push(slot)
         }
         if (!free.length) {
-          return { content: `None of those times is free${moving ? ' with the chiropractor of the visit being moved, and a move stays with them' : ''} for ${type.name}. Do not offer them: look at the Booking list or call find_free_times again, and offer times that are listed.`, isError: true }
+          return { content: `None of those times is free${moving && !firstVisitMove ? ' with the chiropractor of the visit being moved, and a move stays with them' : ''} for ${type.name}. Do not offer them: look at the Booking list or call find_free_times again, and offer times that are listed.`, isError: true }
         }
         const { data: team } = await ctx.service.from('team_members').select('id, full_name').in('id', [...new Set(free.map((slot) => slot.practitionerId!))])
         const nameOf = new Map(((team ?? []) as { id: string; full_name: string | null }[]).map((m) => [m.id, m.full_name]))

@@ -16,6 +16,7 @@
 // each tap adds a line, which can be edited before it is saved.
 import { parseVisitNote } from '../../utils/visitNote'
 import { splitListingLine, syncListingLine } from '../../utils/spinalListings'
+import { growTextarea } from '../../utils/growTextarea'
 
 type Key = 'Subjective' | 'Objective' | 'Action' | 'Plan'
 const props = defineProps<{ modelValue: string; disabled?: boolean; previous?: { day: string; sections: Partial<Record<Key, string>> } | null }>()
@@ -76,11 +77,8 @@ function changed() {
 
 // Each field grows with what is written in it, as a page does.
 const boxes = ref<Record<string, HTMLTextAreaElement | null>>({})
-function size(el: HTMLTextAreaElement | null | undefined) {
-  if (!el) return
-  el.style.height = 'auto'
-  el.style.height = `${el.scrollHeight}px`
-}
+// Without losing the screen's place: see utils/growTextarea.
+const size = (el: HTMLTextAreaElement | null | undefined) => growTextarea(el)
 function sizeAll() {
   for (const k of KEYS) size(boxes.value[k])
 }

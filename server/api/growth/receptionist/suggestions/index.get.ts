@@ -1,6 +1,7 @@
 import { serverSupabaseServiceRole } from '#supabase/server'
 import { requireReceptionist } from '~/server/utils/requireGrowth'
 import type { ReceptionistSuggestionsResponse } from '~/utils/receptionistSuggestions'
+import { effectiveSheet, resolveCardId } from '~/utils/receptionistKnowledge'
 
 // Growth > AI receptionist > What it knows > Mejoras sugeridas: what is
 // waiting for the clinic, how many it decided this month, and when it last
@@ -13,11 +14,15 @@ export default defineEventHandler(async (event): Promise<ReceptionistSuggestions
   monthStart.setUTCDate(1)
   monthStart.setUTCHours(0, 0, 0, 0)
 
-  const [pending, decided, run] = await Promise.all([
+  const [pending, decided, run, config] = await Promise.all([
     service.from('receptionist_suggestions').select('*').eq('account_id', accountId).eq('status', 'pending').order('times', { ascending: false }).order('created_at', { ascending: false }).limit(20),
     service.from('receptionist_suggestions').select('status').eq('account_id', accountId).neq('status', 'pending').gte('decided_at', monthStart.toISOString()),
     service.from('receptionist_suggestion_runs').select('ran_at').eq('account_id', accountId).maybeSingle(),
+    service.from('receptionist_config').select('knowledge, knowledge_sheet').eq('account_id', accountId).maybeSingle(),
   ])
+  // A suggestion made before "Lo que sabe" was a sheet names an old card,
+  // whose lines now sit in a section: shown, and applied, against that section.
+  const sheet = effectiveSheet(config.data?.knowledge_sheet ?? null, config.data?.knowledge ?? [])
   if (pending.error) throw createError({ statusCode: 500, statusMessage: pending.error.message })
 
   const statuses = ((decided.data ?? []) as { status: string }[]).map((r) => r.status)
@@ -25,7 +30,7 @@ export default defineEventHandler(async (event): Promise<ReceptionistSuggestions
     pending: ((pending.data ?? []) as any[]).map((r) => ({
       id: r.id,
       kind: r.kind,
-      cardId: r.card_id,
+      cardId: resolveCardId(sheet, r.card_id),
       title: r.title,
       addLines: r.add_lines ?? [],
       removeLines: r.remove_lines ?? [],

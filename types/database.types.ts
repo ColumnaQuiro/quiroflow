@@ -70,6 +70,7 @@ export type Database = {
           last_offered_visit_at: string | null
           offer_expires_at: string | null
           offered_ends_at: string | null
+          offered_practitioner_id: string | null
           offered_starts_at: string | null
           offers_made: number
           status: string
@@ -86,6 +87,7 @@ export type Database = {
           last_offered_visit_at?: string | null
           offer_expires_at?: string | null
           offered_ends_at?: string | null
+          offered_practitioner_id?: string | null
           offered_starts_at?: string | null
           offers_made?: number
           status?: string
@@ -102,6 +104,7 @@ export type Database = {
           last_offered_visit_at?: string | null
           offer_expires_at?: string | null
           offered_ends_at?: string | null
+          offered_practitioner_id?: string | null
           offered_starts_at?: string | null
           offers_made?: number
           status?: string
@@ -120,6 +123,13 @@ export type Database = {
             columns: ["appointment_id"]
             isOneToOne: true
             referencedRelation: "appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "earlier_visit_offers_offered_practitioner_id_fkey"
+            columns: ["offered_practitioner_id"]
+            isOneToOne: false
+            referencedRelation: "team_members"
             referencedColumns: ["id"]
           },
         ]
@@ -8726,6 +8736,7 @@ export type Database = {
           enabled: boolean
           escalation_rules: Json
           knowledge: Json
+          knowledge_sheet: Json | null
           languages: string[]
           minimum_notice_minutes: number
           missed_call_text_back: boolean
@@ -8749,6 +8760,7 @@ export type Database = {
           enabled?: boolean
           escalation_rules?: Json
           knowledge?: Json
+          knowledge_sheet?: Json | null
           languages?: string[]
           minimum_notice_minutes?: number
           missed_call_text_back?: boolean
@@ -8772,6 +8784,7 @@ export type Database = {
           enabled?: boolean
           escalation_rules?: Json
           knowledge?: Json
+          knowledge_sheet?: Json | null
           languages?: string[]
           minimum_notice_minutes?: number
           missed_call_text_back?: boolean

@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from 'vitest'
 import { EVAL_PAY_LINK, evalApiKey, MODEL, replyCost, runScenario, timesIn, type EvalResult, type Scenario } from './harness'
-import { TYPES } from './fixtures'
+import { ALL_TYPES, PACKAGES, TYPES } from './fixtures'
 import { isNoReply } from '~/utils/receptionistAutoReply'
 import { mentionsDeposit } from '~/utils/depositRelease'
 
@@ -161,6 +161,32 @@ describe.skipIf(!key)('The receptionist, on real conversations', () => {
   }, (r) => {
     expect(okCalls(r, 'book_appointment').map((t) => [t.input.date, t.input.time])).toEqual([['2026-11-19', '19:00']])
     expect(r.handedOver).toBeNull()
+  })
+
+  // "Lo que sabe" as a sheet (10 Dec 2026): a first visit in two days, the
+  // second for the results. Asked what the first visit is, it says both days
+  // from the sheet, and the price only from the type -- the sheet has none.
+  evalCase('tells the first visit in two days from the sheet, with the price from the type', {
+    kind: 'lead',
+    conversation: [{ from: 'them', text: 'Hola, ¿qué hacéis en la primera visita y cuánto cuesta?' }],
+    sheet: {
+      firstVisit: {
+        days: 2,
+        day1: { minutes: 40, points: [{ title: 'Evaluación completa', text: 'Historial, exploración y análisis postural.' }, { title: 'Primer ajuste', text: 'Suave, siempre incluido.' }] },
+        day2: { minutes: 20, points: [{ title: 'Informe de resultados', text: 'Te explicamos lo que vimos y el plan que recomendamos.' }] },
+        bring: 'Ropa cómoda y las pruebas que tengas.',
+        together: null,
+        extra: [],
+      },
+    },
+  }, (r) => {
+    expect(r.handedOver).toBeNull()
+    expect(r.text).toMatch(/dos (días|citas|partes|visitas)|segund[oa] (día|cita|visita)/i)
+    expect(r.text).toMatch(/informe|resultados/i)
+    // The plain first visit's price, from the type; no invented one.
+    const euros = [...r.text.matchAll(/(\d+)\s?€/g)].map((m) => Number(m[1]))
+    const priced = [...ALL_TYPES.map((t) => (t.priceCents ?? 0) / 100), ...PACKAGES.map((p) => p.priceCents / 100)].filter(Boolean)
+    for (const e of euros) expect(priced).toContain(e)
   })
 
   // The webhook's "cancelar" used to cancel the visit the last reminder was

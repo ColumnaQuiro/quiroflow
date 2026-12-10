@@ -49,8 +49,11 @@ const dirty = computed(() => JSON.stringify(cleanSheet(draft.value)) !== savedKe
 const fromOldCards = computed(() => !props.config.knowledgeSheetSaved && props.config.knowledge.length > 0)
 
 // The saved sheet changes under the page when a suggestion is applied; a
-// draft nobody has touched follows it.
-watch(savedKey, () => { if (!dirty.value) draft.value = clone(props.config.knowledgeSheet) })
+// draft nobody has touched follows it. Untouched means equal to the sheet as
+// it was saved BEFORE the change: against the new one every draft differs.
+watch(savedKey, (_now, before) => {
+  if (JSON.stringify(cleanSheet(draft.value)) === before) draft.value = clone(props.config.knowledgeSheet)
+})
 
 // ---------------------------------------------------------------------------
 // The list on the left.

@@ -18,7 +18,7 @@ import {
   earlierVisitReplyText,
   earlierCandidates,
   earlierVisitWhen,
-  firstFreeCandidate,
+  earliestWithTeam,
   mayOfferToday,
   patientOfferTurn,
   visitSettled,
@@ -58,7 +58,7 @@ interface OfferRow {
   } | null
 }
 
-const CLEARED = { offered_starts_at: null, offered_ends_at: null, offer_expires_at: null }
+const CLEARED = { offered_starts_at: null, offered_ends_at: null, offer_expires_at: null, offered_practitioner_id: null }
 
 /**
  * One pass: lapse unanswered offers, then offer a time to everyone enrolled
@@ -160,6 +160,8 @@ async function offerEarlierTime(service: any, origin: string, row: OfferRow, now
       status: 'offered',
       offered_starts_at: slot.startsAt.toISOString(),
       offered_ends_at: slot.endsAt.toISOString(),
+      // Who the time is with: not always the visit's own practitioner.
+      offered_practitioner_id: slot.practitionerId,
       offer_expires_at: expiresAt.toISOString(),
       offers_made: row.offers_made + 1,
       last_offered_at: now.toISOString(),
@@ -206,10 +208,17 @@ async function offerEarlierTime(service: any, origin: string, row: OfferRow, now
 }
 
 /**
- * The earliest time in `window` the visit's own practitioner has free for
- * its type, by the same diary the receptionist offers from (working hours,
- * visits at every clinic, blocks, the type's length for that practitioner),
- * and not already on offer to anybody else.
+ * The earliest time in `window` anyone on the team who does the visit's type
+ * has free, by the same diary the receptionist offers from (working hours,
+ * visits at every clinic, blocks, the type's length for each practitioner),
+ * and not already on offer to anybody else with that practitioner.
+ *
+ * A first visit has no practitioner of its own until they have been seen
+ * (earliestWithTeam), so the time may be with someone other than the one it
+ * was booked with; that one still comes first at an equal time. Each
+ * practitioner's diary is read on its own, narrowed to them, because the
+ * receptionist's lists merge everyone's times and say nothing of whose a
+ * time is.
  */
 async function earliestFreeTime(
   service: any,
@@ -218,47 +227,63 @@ async function earliestFreeTime(
   window: { from: Date; to: Date },
   now: Date,
   timeZone: string,
-): Promise<{ startsAt: Date; endsAt: Date } | null> {
-  const [{ data: types }, { data: configRow }, { data: override }] = await Promise.all([
+): Promise<{ startsAt: Date; endsAt: Date; practitionerId: string } | null> {
+  const [{ data: types }, { data: configRow }, { data: overrides }, { data: staff }] = await Promise.all([
     readAccountTypes(service, accountId),
     service.from('receptionist_config').select('*').eq('account_id', accountId).maybeSingle(),
-    service.from('appointment_type_overrides').select('duration_minutes').eq('account_id', accountId).eq('appointment_type_id', appt.appointment_type_id).eq('team_member_id', appt.practitioner_id).maybeSingle(),
+    service.from('appointment_type_overrides').select('team_member_id, duration_minutes').eq('account_id', accountId).eq('appointment_type_id', appt.appointment_type_id),
+    // Who can be booked online at all: loadReceptionistCalendar reads only
+    // these, so anyone else would come back with nothing anyway.
+    service.from('team_members').select('id').eq('account_id', accountId).eq('is_practitioner', true).eq('online_booking_enabled', true).is('deleted_at', null),
   ])
   const typeRow = ((types ?? []) as Parameters<typeof toOfferedType>[0][]).find((t) => t.id === appt.appointment_type_id)
   if (!typeRow) return null
   const type = toOfferedType(typeRow)
-  // A type only some practitioners do, and not theirs: loadReceptionistCalendar
-  // would widen to the ones who do, and the time would be with someone else.
-  if (type.practitionerIds?.length && !type.practitionerIds.includes(appt.practitioner_id)) return null
-  const durationMinutes = override?.duration_minutes || type.durationMinutes
+
+  // Those who do the type (appointment_types.practitioner_ids; empty is
+  // everyone), the visit's own first. Narrowed to people who do it, so
+  // loadReceptionistCalendar never widens to somebody else.
+  const ids = ((staff ?? []) as { id: string }[]).map((m) => m.id).filter((id) => !type.practitionerIds?.length || type.practitionerIds.includes(id))
+  const team = [...ids.filter((id) => id === appt.practitioner_id), ...ids.filter((id) => id !== appt.practitioner_id)]
+  if (team.length === 0) return null
+  const durationFor = (id: string) => ((overrides ?? []) as { team_member_id: string; duration_minutes: number | null }[]).find((o) => o.team_member_id === id)?.duration_minutes || type.durationMinutes
 
   const base = toConfig(configRow)
   const config = { ...base, minimumNoticeMinutes: Math.max(base.minimumNoticeMinutes, EARLIER_VISIT_MIN_NOTICE_HOURS * 60) }
   const days = Math.max(1, Math.ceil((window.to.getTime() - window.from.getTime()) / 86400000))
-  const calendar = await loadReceptionistCalendar(service, accountId, config, [type], now, { from: window.from, days, maxTimesPerList: 1000 }, [appt.practitioner_id])
-  const candidates = earlierCandidates(calendar.availability, appt.clinic_id, timeZone, durationMinutes)
-  if (candidates.length === 0) return null
+  const diaries = await Promise.all(
+    team.map(async (practitionerId) => {
+      const calendar = await loadReceptionistCalendar(service, accountId, config, [type], now, { from: window.from, days, maxTimesPerList: 1000 }, [practitionerId])
+      return { practitionerId, candidates: earlierCandidates(calendar.availability, appt.clinic_id, timeZone, durationFor(practitionerId)) }
+    }),
+  )
+  if (diaries.every((d) => d.candidates.length === 0)) return null
 
   // Times already promised to somebody else and not yet answered: another
-  // first visit's offer, or a waitlist offer, with the same practitioner.
+  // first visit's offer, or a waitlist offer -- each with whoever it is with.
+  // An offer made before offered_practitioner_id existed is with its visit's
+  // practitioner.
   const [{ data: ours }, { data: waitlist }] = await Promise.all([
     service
       .from('earlier_visit_offers')
-      .select('offered_starts_at, offered_ends_at, appointments!inner(practitioner_id)')
+      .select('offered_starts_at, offered_ends_at, offered_practitioner_id, appointments!inner(practitioner_id)')
       .eq('account_id', accountId)
-      .eq('status', 'offered')
-      .eq('appointments.practitioner_id', appt.practitioner_id),
+      .eq('status', 'offered'),
     service
       .from('waitlist_entries')
-      .select('offered_starts_at, offered_ends_at')
+      .select('offered_starts_at, offered_ends_at, offered_practitioner_id')
       .eq('account_id', accountId)
-      .eq('status', 'offered')
-      .eq('offered_practitioner_id', appt.practitioner_id),
+      .eq('status', 'offered'),
   ])
-  const onOffer = [...((ours ?? []) as { offered_starts_at: string | null; offered_ends_at: string | null }[]), ...((waitlist ?? []) as { offered_starts_at: string | null; offered_ends_at: string | null }[])]
+  type Offered = { offered_starts_at: string | null; offered_ends_at: string | null; offered_practitioner_id: string | null; appointments?: { practitioner_id: string | null } | null }
+  const onOffer = [...((ours ?? []) as Offered[]), ...((waitlist ?? []) as Offered[])]
     .filter((o) => o.offered_starts_at && o.offered_ends_at)
-    .map((o) => ({ startsAt: new Date(o.offered_starts_at!), endsAt: new Date(o.offered_ends_at!) }))
-  return firstFreeCandidate(candidates, window, onOffer)
+    .map((o) => ({
+      practitionerId: o.offered_practitioner_id ?? o.appointments?.practitioner_id ?? null,
+      startsAt: new Date(o.offered_starts_at!),
+      endsAt: new Date(o.offered_ends_at!),
+    }))
+  return earliestWithTeam(diaries, window, onOffer)
 }
 
 /**
@@ -294,8 +319,8 @@ export async function answerEarlierVisitTap(event: H3Event, service: any, accoun
   if (!appointmentId) return false
 
   const [{ data: row }, { data: appt }, { data: writer }] = await Promise.all([
-    service.from('earlier_visit_offers').select('id, status, offered_starts_at, offered_ends_at, offer_expires_at').eq('account_id', accountId).eq('appointment_id', appointmentId).maybeSingle(),
-    service.from('appointments').select('id, patient_id, starts_at, ends_at, status, clinics(timezone)').eq('id', appointmentId).maybeSingle(),
+    service.from('earlier_visit_offers').select('id, status, offered_starts_at, offered_ends_at, offered_practitioner_id, offer_expires_at').eq('account_id', accountId).eq('appointment_id', appointmentId).maybeSingle(),
+    service.from('appointments').select('id, patient_id, practitioner_id, starts_at, ends_at, status, clinics(timezone)').eq('id', appointmentId).maybeSingle(),
     service.from('patients').select('preferred_language').eq('id', writerId).maybeSingle(),
   ])
   if (!row || !appt) return false
@@ -333,6 +358,16 @@ export async function answerEarlierVisitTap(event: H3Event, service: any, accoun
   const { data: claimed } = await service.from('earlier_visit_offers').update({ status: 'accepted', offer_expires_at: null, updated_at: new Date().toISOString() }).eq('id', row.id).eq('status', 'offered').select('id').maybeSingle()
   if (!claimed) return true
 
+  // The time may be with someone other than the visit's practitioner: a first
+  // visit goes to whoever of the team was free first (earliestWithTeam).
+  // practitioner_name is the denormalised copy every booking path writes.
+  const offeredTo = row.offered_practitioner_id && row.offered_practitioner_id !== appt.practitioner_id ? (row.offered_practitioner_id as string) : null
+  let newPractitionerName: string | null = null
+  if (offeredTo) {
+    const { data: member } = await service.from('team_members').select('full_name').eq('id', offeredTo).maybeSingle()
+    newPractitionerName = (member as { full_name: string | null } | null)?.full_name ?? null
+  }
+
   // Under the booking lock every path takes, checking the practitioner, the
   // room and blocked time together with the write: the diary may have changed
   // since the offer went out. Written as the receptionist, so the audit trail
@@ -340,7 +375,12 @@ export async function answerEarlierVisitTap(event: H3Event, service: any, accoun
   const { error } = await (receptionistServiceClient(event) as any).rpc('save_appointment_if_free', {
     p_account_id: accountId,
     p_appointment_id: appt.id,
-    p_values: { starts_at: row.offered_starts_at, ends_at: row.offered_ends_at, rescheduled: true },
+    p_values: {
+      starts_at: row.offered_starts_at,
+      ends_at: row.offered_ends_at,
+      rescheduled: true,
+      ...(offeredTo ? { practitioner_id: offeredTo, practitioner_name: newPractitionerName } : {}),
+    },
     p_check_overlap: true,
     p_check_room: true,
     p_check_blocks: true,
@@ -355,11 +395,11 @@ export async function answerEarlierVisitTap(event: H3Event, service: any, accoun
   const moved = earlierVisitWhen(row.offered_starts_at, timeZone, language)
   try {
     await pushAppointmentEvent(service, appt.id, 'rescheduled')
-    await noteInConversation(service, accountId, target, `He adelantado su primera visita del ${earlierVisitWhen(appt.starts_at, timeZone, 'es')} al ${earlierVisitWhen(row.offered_starts_at, timeZone, 'es')}: ha aceptado el hueco que le ofrecimos por WhatsApp.`)
+    await noteInConversation(service, accountId, target, `He adelantado su primera visita del ${earlierVisitWhen(appt.starts_at, timeZone, 'es')} al ${earlierVisitWhen(row.offered_starts_at, timeZone, 'es')}${newPractitionerName ? `, con ${newPractitionerName}` : ''}: ha aceptado el hueco que le ofrecimos por WhatsApp.`)
   } catch (err) {
     console.error('[earlier-visit] after moving:', (err as Error)?.message ?? err)
   }
-  await reply(earlierVisitReplyText('moved', language, { moved, kept }))
+  await reply(earlierVisitReplyText('moved', language, { moved, kept, with: newPractitionerName }))
   return true
 }
 

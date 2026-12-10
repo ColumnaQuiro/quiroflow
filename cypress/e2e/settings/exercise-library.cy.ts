@@ -54,11 +54,12 @@ describe('Exercise library', () => {
       cy.get('[data-cy="library-search"]').clear().type('nada parecido')
       cy.get('[data-cy="library-no-match"]').contains('button', 'Show all').click()
       cy.get('[data-cy="library-search"]').should('have.value', '')
-      cy.get('[data-cy="library-filter-now"]').click()
+      cy.get('[data-cy="library-filter-use"] select').select('now')
       cy.get('[data-cy="library-row"]').should('have.length', 1).and('contain', 'Puente de glúteo')
-      cy.get('[data-cy="library-filter-never"]').click()
+      cy.get('[data-cy="library-filters-count"]').should('contain', '1 of 3')
+      cy.get('[data-cy="library-filter-use"] select').select('never')
       cy.get('[data-cy="library-row"]').should('have.length', 1).and('contain', 'Plancha lateral')
-      cy.get('[data-cy="library-filter-all"]').click()
+      cy.get('[data-cy="library-chosen-use"]').click()
       cy.get('[data-cy="library-row"]').should('have.length', 3)
 
       // Edit one: the change is on the library row every patient points at.
@@ -75,6 +76,28 @@ describe('Exercise library', () => {
       cy.get('[data-cy="library-form"]').should('exist')
       cy.get('[data-cy="library-save"]').click()
       cy.contains('[data-cy="library-row"]', 'Puente de glúteo').should('contain', 'Sube la cadera')
+
+      // A second language from the dropdown, with a name of its own, and a
+      // zone shared by both: the row says both, search finds the translated
+      // name, and the language filter finds what is still missing it.
+      cy.contains('[data-cy="library-row"]', 'Puente de glúteo').find('[data-cy="library-edit"]').click()
+      cy.get('[data-cy="library-add-language"] select').select('pt')
+      cy.get('[data-cy="library-lang-tab-pt"]').should('have.attr', 'aria-selected', 'true')
+      cy.get('[data-cy="library-video-same"]').should('be.checked')
+      cy.get('[data-cy="library-save"]').click()
+      cy.get('[data-cy="library-form"]').should('contain', 'Give it a name in Português')
+      cy.get('[data-cy="library-name"]').type('Ponte de glúteos')
+      cy.get('[data-cy="library-region"]').select('back')
+      cy.get('[data-cy="library-save"]').click()
+      cy.get('[data-cy="library-form"]').should('not.exist')
+      cy.contains('[data-cy="library-row"]', 'Puente de glúteo').should('contain', 'Low back and core')
+      cy.get('[data-cy="library-search"]').type('ponte de')
+      cy.get('[data-cy="library-row"]').should('have.length', 1).and('contain', 'Puente de glúteo')
+      cy.get('[data-cy="library-search"]').clear()
+      cy.get('[data-cy="library-filter-language"] select').select('missing:pt')
+      cy.get('[data-cy="library-row"]').should('have.length', 2).and('not.contain', 'Puente de glúteo')
+      cy.get('[data-cy="library-clear-filters"]').click()
+      cy.get('[data-cy="library-row"]').should('have.length', 3)
 
       // Archive both unused and once-used: only the never-assigned one can be deleted.
       cy.contains('[data-cy="library-row"]', 'Plancha lateral').find('[data-cy="library-archive"]').click()

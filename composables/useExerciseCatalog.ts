@@ -8,6 +8,7 @@ import { EXERCISE_CATALOG_PROGRAMS, exerciseCatalogItem, exerciseCatalogMediaPat
 export function useExerciseCatalog() {
   const supabase = useSupabaseClient()
   const t = useT()
+  const { preference } = useLang()
   // The videos are static files of the web app: same origin on the web, and
   // the web app's address in the mobile app (whose own bundle lacks them).
   const base = String((useRuntimeConfig().public as { apiBase?: string }).apiBase ?? '').replace(/\/$/, '')
@@ -48,6 +49,16 @@ export function useExerciseCatalog() {
         account_id: accountId,
         name: t(item.name.en, item.name.es),
         instructions: t(item.instructions.en, item.instructions.es),
+        region: item.region,
+        // Written in the language of whoever adds it, with the catalogue's
+        // English and Spanish beside it, so a patient reading either sees it
+        // in theirs (utils/exerciseTranslations.ts).
+        language: preference.value,
+        translations: Object.fromEntries(
+          (['en', 'es'] as const)
+            .filter((code) => code !== preference.value)
+            .map((code) => [code, { name: item.name[code], instructions: item.instructions[code], media_url: null, media_path: null }]),
+        ),
         starter_key: slug,
         created_by: teamMemberId ?? null,
       } as never)

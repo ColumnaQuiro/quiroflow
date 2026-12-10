@@ -70,6 +70,7 @@ export type Database = {
           last_offered_visit_at: string | null
           offer_expires_at: string | null
           offered_ends_at: string | null
+          offered_practitioner_id: string | null
           offered_starts_at: string | null
           offers_made: number
           status: string
@@ -86,6 +87,7 @@ export type Database = {
           last_offered_visit_at?: string | null
           offer_expires_at?: string | null
           offered_ends_at?: string | null
+          offered_practitioner_id?: string | null
           offered_starts_at?: string | null
           offers_made?: number
           status?: string
@@ -102,6 +104,7 @@ export type Database = {
           last_offered_visit_at?: string | null
           offer_expires_at?: string | null
           offered_ends_at?: string | null
+          offered_practitioner_id?: string | null
           offered_starts_at?: string | null
           offers_made?: number
           status?: string
@@ -120,6 +123,13 @@ export type Database = {
             columns: ["appointment_id"]
             isOneToOne: true
             referencedRelation: "appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "earlier_visit_offers_offered_practitioner_id_fkey"
+            columns: ["offered_practitioner_id"]
+            isOneToOne: false
+            referencedRelation: "team_members"
             referencedColumns: ["id"]
           },
         ]
@@ -1322,6 +1332,11 @@ export type Database = {
           media_path: string | null
           media_url: string | null
           name: string
+          equipment: string | null
+          language: string | null
+          level: string | null
+          region: string | null
+          translations: Json
         }
         Insert: {
           account_id: string
@@ -1335,6 +1350,11 @@ export type Database = {
           media_path?: string | null
           media_url?: string | null
           name: string
+          equipment?: string | null
+          language?: string | null
+          level?: string | null
+          region?: string | null
+          translations?: Json
         }
         Update: {
           account_id?: string
@@ -1348,6 +1368,11 @@ export type Database = {
           media_path?: string | null
           media_url?: string | null
           name?: string
+          equipment?: string | null
+          language?: string | null
+          level?: string | null
+          region?: string | null
+          translations?: Json
         }
         Relationships: [
           {

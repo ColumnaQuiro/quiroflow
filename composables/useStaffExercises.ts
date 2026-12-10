@@ -11,6 +11,9 @@ export interface ExerciseRow {
   media_path?: string | null
   /** Copied from QuiroFlow's catalogue: its demonstration video plays (useExerciseCatalog). */
   starter_key?: string | null
+  /** The language name and instructions are in; translations holds others (utils/exerciseTranslations.ts). */
+  language?: string | null
+  translations?: unknown
 }
 
 export interface AssignedExercise {
@@ -48,6 +51,7 @@ export function useStaffExercises(opts: { accountId: () => string | null | undef
   const supabase = useSupabaseClient()
   const authedFetch = useAuthedFetch()
   const t = useT()
+  const lang = useLang()
   const assigned = ref<AssignedExercise[]>([])
   const library = ref<ExerciseRow[]>([])
   const loading = ref(true)
@@ -85,7 +89,7 @@ export function useStaffExercises(opts: { accountId: () => string | null | undef
       if (!exerciseId && a.newExercise) {
         const { data, error: e } = await supabase
           .from('exercises')
-          .insert({ account_id: accountId, name: a.newExercise.name.trim(), instructions: a.newExercise.instructions, media_url: a.newExercise.media_url, media_path: a.newExercise.media_path ?? null, created_by: opts.teamMemberId() ?? null } as never)
+          .insert({ account_id: accountId, name: a.newExercise.name.trim(), instructions: a.newExercise.instructions, media_url: a.newExercise.media_url, media_path: a.newExercise.media_path ?? null, language: lang.preference.value, created_by: opts.teamMemberId() ?? null } as never)
           .select('id')
           .single()
         if (e || !data) throw e ?? new Error('no exercise')

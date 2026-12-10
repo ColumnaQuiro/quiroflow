@@ -171,6 +171,61 @@ describe('Earlier first visits', () => {
     })
   })
 
+  // A first visit has no practitioner of its own yet (10 Dec 2026): booked
+  // with one whose diary is full until then, it is offered the other's
+  // earlier time, and "Sí, adelantar" moves it to her.
+  it('offers another practitioner\'s earlier time, and accepting moves the visit to her', () => {
+    templates()
+    seed().then((s) => {
+      cy.task('db:setExtraProfessionals', { accountId: s.account.accountId, extraProfessionals: 1 })
+      cy.task<{ teamMemberId: string }>('db:createTeamMemberWithRole', {
+        accountId: s.account.accountId,
+        clinicId: s.account.clinicId,
+        roleName: 'Practitioner',
+        email: `segunda-${Date.now()}@example.com`,
+        password: 'Test1234!',
+        fullName: 'Laura Segunda',
+        isPractitioner: true,
+      }).then((other) => {
+        cy.task('db:updateRows', { table: 'team_members', values: { online_booking_enabled: true, business_hours: EVERY_DAY }, match: { id: other.teamMemberId } })
+        book(s, s.firstVisitTypeId, 5).then((appt) => {
+          // Nothing free with the practitioner it was booked with until then.
+          cy.task('db:createAvailabilityBlock', { accountId: s.account.accountId, clinicId: s.account.clinicId, practitionerId: s.account.teamMemberId, startsAt: new Date().toISOString(), endsAt: daysFromNow(5).toISOString() })
+          settle(appt.id)
+          cron().its('status').should('eq', 200)
+          cy.task<{ status: string; offered_starts_at: string | null; offered_practitioner_id: string | null }[]>('db:selectRows', {
+            table: 'earlier_visit_offers',
+            columns: 'status, offered_starts_at, offered_practitioner_id',
+            match: { appointment_id: appt.id },
+          }).then(([offer]) => {
+            expect(offer!.status).to.eq('offered')
+            expect(offer!.offered_practitioner_id, 'with the other practitioner').to.eq(other.teamMemberId)
+            const offered = Date.parse(offer!.offered_starts_at!)
+            expect(offered).to.be.lte(daysFromNow(5).getTime() - 12 * 3_600_000)
+
+            templateWamid(appt.id).then((wamid) => {
+              tap(s, 'Sí, adelantar', wamid).its('status').should('eq', 200)
+              offerFor(appt.id).its('status').should('eq', 'accepted')
+              cy.task<{ starts_at: string; practitioner_id: string; practitioner_name: string | null }[]>('db:selectRows', {
+                table: 'appointments',
+                columns: 'starts_at, practitioner_id, practitioner_name',
+                match: { id: appt.id },
+              }).then(([moved]) => {
+                expect(Date.parse(moved!.starts_at)).to.eq(offered)
+                expect(moved!.practitioner_id).to.eq(other.teamMemberId)
+                expect(moved!.practitioner_name).to.eq('Laura Segunda')
+              })
+              sendsTo(s.phone).then((sends) => {
+                const reply = sends.find((m) => m.type === 'text')
+                expect(reply?.text?.body, 'says who it is with').to.contain('con Laura Segunda')
+              })
+            })
+          })
+        })
+      })
+    })
+  })
+
   it('"No, me quedo con la mía" keeps the visit and offers nothing more', () => {
     templates()
     seed().then((s) => {

@@ -798,7 +798,7 @@ export async function loadReceptionistCalendar(
       (staffIds
         ? supabase
             .from('team_members')
-            .select('id, full_name, business_hours, team_member_clinics(clinic_id, business_hours), shift_days(day, ranges)')
+            .select('id, full_name, business_hours, first_visit_overlap_minutes, team_member_clinics(clinic_id, business_hours), shift_days(day, ranges)')
             .eq('account_id', accountId)
             .eq('is_practitioner', true)
             .eq('online_booking_enabled', true)
@@ -807,7 +807,7 @@ export async function loadReceptionistCalendar(
             .in('id', staffIds)
         : supabase
             .from('team_members')
-            .select('id, full_name, business_hours, team_member_clinics(clinic_id, business_hours), shift_days(day, ranges)')
+            .select('id, full_name, business_hours, first_visit_overlap_minutes, team_member_clinics(clinic_id, business_hours), shift_days(day, ranges)')
             .eq('account_id', accountId)
             .eq('is_practitioner', true)
             .eq('online_booking_enabled', true)
@@ -878,6 +878,8 @@ export async function loadReceptionistCalendar(
         locationHours: (p.team_member_clinics ?? []).map((tmc) => ({ clinic_id: tmc.clinic_id, business_hours: tmc.business_hours as BusinessHours | null })),
         // ranges is Json to the generated types; day_ranges_valid holds it to [["HH:MM","HH:MM"], …].
         dayHours: ((p as unknown as { shift_days?: { day: string; ranges: [string, string][] }[] | null }).shift_days ?? []),
+        // A first visit in the last minutes of another visit of theirs (visitsWithFirstVisitTail).
+        firstVisitOverlapMinutes: p.first_visit_overlap_minutes ?? 0,
       })),
       types,
       appointments: [

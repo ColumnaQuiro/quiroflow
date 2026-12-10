@@ -1996,7 +1996,8 @@
   "Clinic for {0}": "Clínica de {0}",
   "PracticeHub locations: {0}. Choose which clinic each goes into under Settings > Import > PracticeHub.": "Locais do PracticeHub: {0}. Escolha para que clínica vai cada um em Definições > Importar > PracticeHub.",
   "Added to the clinics where they have visits, so each calendar shows them: {0}.": "Adicionados às clínicas onde têm consultas, para que cada agenda os mostre: {0}.",
-  "Team members were not added to the clinics of their visits: {0}": "Os membros da equipa não foram adicionados às clínicas das suas consultas: {0}"
+  "Team members were not added to the clinics of their visits: {0}": "Os membros da equipa não foram adicionados às clínicas das suas consultas: {0}",
+  "Last {0} min": "Últimos {0} min"
  },
  "s": {
   "Your role shows no money.": "A sua função não mostra valores monetários.",
@@ -13032,6 +13033,8 @@
   "Use this one": "Usar este",
   "PracticeHub locations": "Locais do PracticeHub",
   "Each location's appointments go into the clinic chosen here. Change one, then preview or sync: visits the import put in another clinic move to this one, unless someone moved them by hand.": "As marcações de cada local vão para a clínica escolhida aqui. Altere uma e depois pré-visualize ou sincronize: as consultas que a importação deixou noutra clínica passam para esta, exceto as que alguém moveu à mão.",
-  "Moved to their location's clinic": "Movidas para a clínica do seu local"
+  "Moved to their location's clinic": "Movidas para a clínica do seu local",
+  "First visit at the end of another visit": "Primeira consulta no final de outro agendamento",
+  "A first visit with them can start in the last minutes of any other visit of theirs. Online booking and the AI receptionist offer those times too.": "Uma primeira consulta com este profissional pode começar nos últimos minutos de qualquer outro agendamento dele. O agendamento online e a recepcionista IA também oferecem esses horários."
  }
 }

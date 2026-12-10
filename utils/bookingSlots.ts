@@ -27,6 +27,12 @@ export interface BookingBusyRange {
    * it instead of clashing. Any other start overlapping it still clashes.
    */
   joinable?: boolean
+  /**
+   * A first visit may start in its last this-many minutes
+   * (team_members.first_visit_overlap_minutes, for the type being booked):
+   * get_booking_busy_times_for_type's tail_minutes. Absent or 0: never.
+   */
+  tail_minutes?: number | null
 }
 
 /** A visit as the slot builders read it, with its type when it is known. */
@@ -50,6 +56,18 @@ export function busyForType(busy: TypedBusyRange[], type: { id: string; placesPe
     taken.set(at, (taken.get(at) ?? 0) + 1)
   }
   return busy.map((b) => (b.typeId === type.id && (taken.get(Date.parse(b.starts_at)) ?? 0) < places ? { ...b, joinable: true } : b))
+}
+
+/**
+ * A practitioner's visits as busy for booking `type`: with tail_minutes when
+ * it is a first visit and they allow one in the last minutes of another
+ * (team_members.first_visit_overlap_minutes), as get_booking_busy_times_for_type
+ * marks them. Visits only -- blocked time is never started into.
+ */
+export function visitsWithFirstVisitTail<T extends BookingBusyRange>(visits: T[], type: { stage?: string | null }, overlapMinutes: number | null | undefined): T[] {
+  const minutes = Math.max(0, Math.floor(Number(overlapMinutes) || 0))
+  if (!minutes || (type.stage !== 'first_visit' && type.stage !== 'first_visit_offer')) return visits
+  return visits.map((v) => ({ ...v, tail_minutes: minutes }))
 }
 
 /** "2026-10-05" for the calendar cell a Date stands for (its own y/m/d, as the grid built it). */
@@ -162,7 +180,7 @@ export function bookingSlotsForDay(q: BookingSlotQuery): Date[] {
   if (duration <= 0) return []
   const notBefore = (q.notBefore ?? new Date()).getTime()
   const notAfter = q.notAfter?.getTime()
-  const busy = q.busy.map((b) => ({ start: Date.parse(b.starts_at), end: Date.parse(b.ends_at), joinable: b.joinable === true }))
+  const busy = q.busy.map((b) => ({ start: Date.parse(b.starts_at), end: Date.parse(b.ends_at), joinable: b.joinable === true, tail: Math.max(0, Number(b.tail_minutes) || 0) * 60000 }))
   const out = new Set<number>()
   for (const [open, close] of bookingWindowsFor(q.date, q.clinicHours, q.practitionerHours, q.type)) {
     const windowStart = wallClockToUtc(q.date, open, timeZone)
@@ -170,13 +188,21 @@ export function bookingSlotsForDay(q: BookingSlotQuery): Date[] {
     const candidates: number[] = []
     for (let cursor = windowStart; cursor + duration <= windowEnd; cursor += duration) candidates.push(cursor)
     for (const b of busy) if (b.end > windowStart && b.end + duration <= windowEnd) candidates.push(b.end)
+    // And where a visit's last minutes open, when a first visit may start in
+    // them (tail_minutes): an adjustment 18:00-18:15 offers 18:00.
+    for (const b of busy) {
+      if (!b.tail) continue
+      const at = Math.max(b.start, b.end - b.tail)
+      if (at >= windowStart && at + duration <= windowEnd) candidates.push(at)
+    }
     for (const cursor of candidates) {
       if (cursor <= notBefore) continue
       if (notAfter !== undefined && cursor > notAfter) continue
       const end = cursor + duration
       // Overlapping anything busy clashes, except joining a visit of this
-      // type at its own start while it has a place left.
-      if (busy.some((b) => b.start < end && b.end > cursor && !(b.joinable && b.start === cursor))) continue
+      // type at its own start while it has a place left, or starting in a
+      // visit's last minutes when a first visit may (appointment_slot_taken).
+      if (busy.some((b) => b.start < end && b.end > cursor && !(b.joinable && b.start === cursor) && !(b.tail && cursor >= b.end - b.tail))) continue
       out.add(cursor)
     }
   }

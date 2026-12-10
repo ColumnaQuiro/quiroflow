@@ -1996,7 +1996,8 @@
   "Clinic for {0}": "Praxis für {0}",
   "PracticeHub locations: {0}. Choose which clinic each goes into under Settings > Import > PracticeHub.": "PracticeHub-Standorte: {0}. Wählen Sie unter Einstellungen > Import > PracticeHub, in welche Praxis jeder kommt.",
   "Added to the clinics where they have visits, so each calendar shows them: {0}.": "Den Praxen hinzugefügt, in denen sie Besuche haben, damit jeder Kalender sie zeigt: {0}.",
-  "Team members were not added to the clinics of their visits: {0}": "Teammitglieder wurden den Praxen ihrer Besuche nicht hinzugefügt: {0}"
+  "Team members were not added to the clinics of their visits: {0}": "Teammitglieder wurden den Praxen ihrer Besuche nicht hinzugefügt: {0}",
+  "Last {0} min": "Letzte {0} Min."
  },
  "s": {
   "Your role shows no money.": "Ihre Rolle zeigt keine Geldbeträge.",
@@ -13032,6 +13033,8 @@
   "Use this one": "Diese verwenden",
   "PracticeHub locations": "PracticeHub-Standorte",
   "Each location's appointments go into the clinic chosen here. Change one, then preview or sync: visits the import put in another clinic move to this one, unless someone moved them by hand.": "Die Termine jedes Standorts kommen in die hier gewählte Praxis. Ändern Sie eine Zuordnung und sehen Sie sich danach die Vorschau an oder synchronisieren Sie: Besuche, die der Import in eine andere Praxis gelegt hat, wandern hierher, außer jemand hat sie von Hand verschoben.",
-  "Moved to their location's clinic": "In die Praxis ihres Standorts verschoben"
+  "Moved to their location's clinic": "In die Praxis ihres Standorts verschoben",
+  "First visit at the end of another visit": "Erstbesuch am Ende eines anderen Termins",
+  "A first visit with them can start in the last minutes of any other visit of theirs. Online booking and the AI receptionist offer those times too.": "Ein Erstbesuch bei dieser Person kann in den letzten Minuten eines anderen Termins von ihr beginnen. Die Online-Buchung und die KI-Rezeption bieten diese Zeiten ebenfalls an."
  }
 }

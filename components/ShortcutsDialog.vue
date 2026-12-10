@@ -29,13 +29,12 @@ const sections = computed(() => [
       { keys: ['k'], label: t('Previous day or week', 'Día o semana anterior') },
       { keys: ['d'], label: t('Day view', 'Vista de día') },
       { keys: ['w'], label: t('Work week view', 'Vista de semana laboral') },
-      { keys: ['m'], label: t('Month view', 'Vista de mes') },
     ],
   },
   {
     title: t('An open appointment', 'Una cita abierta'),
     rows: [
-      { keys: ['a'], label: t('Next step: check in, into session, to checkout', 'Siguiente paso: llegada, a consulta, a cobro') },
+      { keys: ['a'], label: t('Next step: check in, into session, charge', 'Siguiente paso: llegada, a consulta, cobrar') },
       { keys: ['p'], label: t('Take payment', 'Cobrar') },
       { keys: ['Esc'], label: t('Close', 'Cerrar') },
     ],

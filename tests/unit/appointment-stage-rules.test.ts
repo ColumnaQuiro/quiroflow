@@ -25,8 +25,9 @@ describe('Appointment stage', () => {
     expect(appointmentStage({ ...booked, confirmation_status: 'reschedule_requested' })).to.equal('resched')
     expect(appointmentStage({ ...booked, confirmation_status: 'confirmed' })).to.equal('confirmed')
     expect(appointmentStage({ ...booked, checked_in_at: at })).to.equal('arrived')
-    // The retired steps ("En consulta", "Pasa a cobro") read as arrived.
-    expect(appointmentStage({ ...booked, checked_in_at: at, flow_with_practitioner_at: at })).to.equal('arrived')
+    // «En consulta» (optional step) until they leave the room; the retired
+    // "Pasa a cobro" reads as arrived.
+    expect(appointmentStage({ ...booked, checked_in_at: at, flow_with_practitioner_at: at })).to.equal('withp')
     expect(appointmentStage({ ...booked, checked_in_at: at, flow_with_practitioner_at: at, flow_checkout_at: at })).to.equal('arrived')
     expect(appointmentStage({ ...booked, status: 'completed' })).to.equal('completed')
     expect(appointmentStage({ ...booked, status: 'no_show' })).to.equal('noshow')
@@ -95,7 +96,8 @@ describe('Appointment stage', () => {
 
   it('reads a retired step stamped without the arrival as arrived', () => {
     expect(appointmentStage({ ...booked, flow_checkout_at: at })).to.equal('arrived')
-    expect(appointmentStage({ ...booked, flow_with_practitioner_at: at })).to.equal('arrived')
+    // «En consulta» marked without the arrival is in session.
+    expect(appointmentStage({ ...booked, flow_with_practitioner_at: at })).to.equal('withp')
   })
 
   it('dashes only the not-firm stages', () => {

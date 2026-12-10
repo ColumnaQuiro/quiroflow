@@ -19,8 +19,8 @@ export const STAGE_TONE: Record<AppointmentStage, StageTone> = {
   resched: 'warningStrong',
   confirmed: 'muted',
   arrived: 'success',
+  withp: 'info',
   // Never derived any more (utils/appointmentStage): read as 'arrived'.
-  withp: 'success',
   checkout: 'success',
   completed: 'muted',
   noshow: 'muted',
@@ -59,10 +59,11 @@ export function useStageLabels() {
         return t('Wants to move', 'Quiere cambiar')
       case 'confirmed':
         return t('Confirmed', 'Confirmada')
-      // 'withp' / 'checkout' are no longer derived (utils/appointmentStage);
-      // listed so a stale value still reads as what it now means.
-      case 'arrived':
       case 'withp':
+        return t('In session', 'En consulta')
+      // 'checkout' is no longer derived (utils/appointmentStage); listed so a
+      // stale value still reads as what it now means.
+      case 'arrived':
       case 'checkout':
         return arrivedAt ? t(`Arrived ${arrivedAt}`, `Llegó ${arrivedAt}`) : t('Arrived', 'Llegó')
       case 'completed':
@@ -130,10 +131,16 @@ export function useStageLabels() {
       // that was hovered, so a visit checked in meanwhile reached here as
       // 'arrived' with no checked_in_at, and formatTime(null) took the
       // calendar down (JAVASCRIPT-NUXT-36). Without the time, just the stage.
-      // A visit marked under the old steps ("En consulta", "Pasa a cobro")
-      // without its arrival reads as arrived at the first step it has.
-      case 'arrived':
       case 'withp':
+        return {
+          title: a.flow_with_practitioner_at
+            ? t(`In session since ${formatTime(a.flow_with_practitioner_at)}`, `En consulta desde las ${formatTime(a.flow_with_practitioner_at)}`)
+            : stageLabel(stage),
+          sub: null,
+        }
+      // A visit marked under the retired "Pasa a cobro" step without its
+      // arrival reads as arrived at the first step it has.
+      case 'arrived':
       case 'checkout': {
         const inAt = a.checked_in_at ?? a.flow_with_practitioner_at ?? a.flow_checkout_at
         return {

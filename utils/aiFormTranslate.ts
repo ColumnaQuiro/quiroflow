@@ -35,7 +35,22 @@ export interface TranslateResult {
   fields: Record<string, DocBlockTranslation>
 }
 
-const LANGUAGE_NAMES: Record<DocLanguage, string> = { en: 'English', fr: 'French', ca: 'Catalan' }
+const LANGUAGE_NAMES: Record<DocLanguage, string> = {
+  en: 'English',
+  fr: 'French',
+  ca: 'Catalan',
+  pt: 'European Portuguese',
+  it: 'Italian',
+  de: 'German',
+  nl: 'Dutch',
+  eu: 'Basque',
+  gl: 'Galician',
+  ro: 'Romanian',
+  ru: 'Russian',
+  uk: 'Ukrainian',
+  ar: 'Arabic',
+  zh: 'Simplified Chinese',
+}
 
 function blockChars(b: TranslateBlock): number {
   return b.label.length + (b.options ?? []).reduce((n, o) => n + o.length, 0)

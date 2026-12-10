@@ -92,7 +92,7 @@ describe('Calendar: the day at a glance', () => {
       block('Laura Gómez').should('have.attr', 'data-stage', 'arrived')
       // Marked "En consulta" / "Pasa a cobro" before those steps were
       // retired: in the building, so arrived.
-      block('Jordi Mas').should('have.attr', 'data-stage', 'arrived')
+      block('Jordi Mas').should('have.attr', 'data-stage', 'withp')
       block('Íñigo Romero').should('have.attr', 'data-stage', 'arrived')
       block('Nuria Sala').should('have.attr', 'data-stage', 'noshow')
       block('Pablo Ferrer').should('have.attr', 'data-stage', 'completed')
@@ -106,8 +106,8 @@ describe('Calendar: the day at a glance', () => {
       // Money: a euro icon on the block, the amount in its label.
       block('Laura Gómez').find('[data-cy=appt-block-owes]').should('have.attr', 'data-flag', 'owes')
       block('Laura Gómez').find('[data-cy=appt-block-owes]').should('have.attr', 'aria-label').and('contain', 'Owes').and('contain', '45,00')
-      // The patient's sticky clinical note is the hover card's and the panel's, not a mark on the block (only the visit's own note is).
-      block('Laura Gómez').find('[data-cy=appt-block-note]').should('not.exist')
+      // The patient's note marks the block too, as the hover card shows it (10 Dec 2026: a desk wrote one and saw no icon).
+      block('Laura Gómez').find('[data-cy=appt-block-note]').should('have.attr', 'aria-label', 'Patient note')
       // How many times a visit was moved is the history's, not a mark on the block.
       block('Sergio Navarro').find('[data-cy=appt-block-moved]').should('not.exist')
       // In the building with nothing booked after: the moment to book the next one.

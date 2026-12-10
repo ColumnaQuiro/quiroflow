@@ -1977,7 +1977,8 @@
   "{0} of {1} are booked online": "{0} de {1} marcam-se online",
   "{0} changed of {1}": "{0} alterados de {1}",
   "Ask for the {0} deposit by WhatsApp": "Pedir o sinal de {0} por WhatsApp",
-  "released if unpaid in {0} h": "liberta-se se não for pago em {0} h"
+  "released if unpaid in {0} h": "liberta-se se não for pago em {0} h",
+  "since {0} · booked {1}": "desde as {0} · marcado {1}"
  },
  "s": {
   "Your role shows no money.": "A sua função não mostra valores monetários.",
@@ -12947,6 +12948,18 @@
   "Hours before the deadline. 0: no reminder.": "Horas antes do prazo. 0: sem lembrete.",
   "Also when booked by the receptionist or the desk": "Também quando marca a rececionista ou a receção",
   "The pay link goes by WhatsApp with the booking. Off: only online bookings ask for it.": "O link de pagamento é enviado por WhatsApp com a marcação. Desligado: só as marcações online o pedem.",
-  "Deposit not paid": "Sinal não pago"
+  "Deposit not paid": "Sinal não pago",
+  "Next step: check in, into session, charge": "Passo seguinte: chegada, em consulta, cobrar",
+  "Appointment and patient notes": "Nota da consulta e do paciente",
+  "Mark \"In session\"": "Marcar «Em consulta»",
+  "\"In session\" also gives Reports › Patient flow its waits and session times.": "«Em consulta» também dá as esperas e a duração da consulta em Relatórios › Fluxo de pacientes.",
+  "With the practitioner → processed": "Com o profissional → processada",
+  "Waiting, running late and in session come from visits marked \"In session\" (calendar settings › Clinic).": "Espera, atraso e em consulta vêm das consultas marcadas «Em consulta» (definições do calendário › Da clínica).",
+  "Dutch": "Neerlandês",
+  "Romanian": "Romeno",
+  "Russian": "Russo",
+  "Ukrainian": "Ucraniano",
+  "Arabic": "Árabe",
+  "Chinese": "Chinês"
  }
 }

@@ -5,9 +5,8 @@ import { FILTER_DOT_CLASS } from '~/composables/useAppointmentStage'
 // Who is in the building right now, and the one step each of them needs
 // next: charging. The column is a stage from utils/appointmentStage -- not
 // the raw flow timestamps -- so a person here is always where their block on
-// the grid and their track in the appointment panel say. Since 6 Dec 2026 the
-// arrival is a visit's one step ("En consulta" and "Pasa a cobro" were
-// retired), so there is one column.
+// the grid and their track in the appointment panel say. Two columns where
+// the clinic marks «En consulta» (Han llegado → En consulta), one otherwise.
 
 export interface FlowRow {
   id: string
@@ -19,13 +18,18 @@ export interface FlowRow {
 
 // loading: today's visits have not arrived yet -- the columns keep their
 // titles and show a placeholder rather than a "0" that is not true yet.
-const props = defineProps<{ rows: FlowRow[]; privacy?: boolean; loading?: boolean }>()
+const props = defineProps<{ rows: FlowRow[]; privacy?: boolean; loading?: boolean; /** The clinic marks «En consulta» (accounts.calendar_flow_steps). */ marksSession?: boolean }>()
 const emit = defineEmits<{ advance: [id: string]; open: [id: string] }>()
 const t = useT()
 
 const columns = computed(() => {
   const of = (stage: AppointmentStage) => props.rows.filter((r) => r.stage === stage)
-  return [{ key: 'arrived' as const, title: t('Arrived', 'Han llegado'), rows: of('arrived'), action: t('Charge', 'Cobrar'), arrow: false }]
+  const arrived = { key: 'arrived' as const, dot: FILTER_DOT_CLASS.arrived, title: t('Arrived', 'Han llegado'), rows: of('arrived'), action: props.marksSession ? t('Into session', 'Pasa a consulta') : t('Charge', 'Cobrar'), arrow: !!props.marksSession }
+  const inSession = of('withp')
+  // «En consulta» gets its column where the clinic marks it, or while
+  // someone is still in it after the clinic switched the step off.
+  if (!props.marksSession && !inSession.length) return [arrived]
+  return [arrived, { key: 'withp' as const, dot: 'bg-info-accent', title: t('In session', 'En consulta'), rows: inSession, action: t('Charge', 'Cobrar'), arrow: false }]
 })
 </script>
 
@@ -33,7 +37,7 @@ const columns = computed(() => {
   <div class="space-y-3">
     <section v-for="col in columns" :key="col.key" :data-cy="`flow-${col.key}`" class="rounded-card border border-line bg-surface p-2.5">
       <div class="flex items-center gap-1.5 px-0.5">
-        <span class="h-2 w-2 shrink-0 rounded-full" :class="FILTER_DOT_CLASS[col.key]" aria-hidden="true" />
+        <span class="h-2 w-2 shrink-0 rounded-full" :class="col.dot" aria-hidden="true" />
         <h2 class="grow text-[12.5px] font-semibold text-ink-700">{{ col.title }}</h2>
         <UiSkeleton v-if="loading" class="h-[18px] w-5 rounded-pill" />
         <UiPill v-else data-cy="flow-count" class="tabular-nums">{{ col.rows.length }}</UiPill>

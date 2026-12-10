@@ -80,8 +80,11 @@ export function visitStages(v: FlowVisit): Record<FlowStage, number | null> {
     if (Math.abs(m) <= MAX_STAGE_MINUTES) arrival = m
   }
   // Stay: in the clinic until they left the room for the desk (the retired
-  // checkout), else until the visit was processed.
-  return { stay: span(arrived, out ?? processed), wait: span(arrived, inRoom), delay, session: span(inRoom, out), arrival }
+  // checkout), else until the visit was processed. Session: in the room
+  // until they left it -- since the checkout step was retired (6 Dec 2026)
+  // and «En consulta» came back on its own (10 Dec), until the visit was
+  // processed.
+  return { stay: span(arrived, out ?? processed), wait: span(arrived, inRoom), delay, session: span(inRoom, out ?? processed), arrival }
 }
 
 export type FlowBucket = { key: string; max: number }

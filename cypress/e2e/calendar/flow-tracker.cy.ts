@@ -63,10 +63,10 @@ function seedDay(): Cypress.Chainable<StaffAccount> {
   )
 }
 
-function column(stage: 'arrived') {
+function column(stage: 'arrived' | 'withp') {
   return cy.get(`[data-cy=flow-${stage}]`)
 }
-function rowIn(stage: 'arrived', name: string) {
+function rowIn(stage: 'arrived' | 'withp', name: string) {
   return column(stage).contains('[data-cy=flow-row]', name)
 }
 
@@ -104,17 +104,18 @@ describe('Calendar: today at a glance and the flow tracker', () => {
       cy.clickUntil('[data-cy=calendar-today-toggle]', '[data-cy=flow-tracker]')
       cy.get('[data-cy=flow-tracker]').should('be.visible')
       rowIn('arrived', 'Laura Gómez').should('contain.text', 'arrived 10:16 · booked 10:30')
-      // Marked under the retired steps: in at their check-in, all the same.
-      rowIn('arrived', 'Jordi Mas').should('contain.text', 'arrived 09:55 · booked 10:00')
+      // Marked «En consulta» and not out of the room: in session, since then
+      // -- its own column, even at a clinic that has the step switched off.
+      rowIn('withp', 'Jordi Mas').should('contain.text', 'since 10:02 · booked 10:00')
       rowIn('arrived', 'Íñigo Romero').should('contain.text', 'owes 40,00')
-      column('arrived').find('[data-cy=flow-count]').should('have.text', '3')
-      cy.get('[data-cy=flow-withp]').should('not.exist')
+      column('arrived').find('[data-cy=flow-count]').should('have.text', '2')
+      column('withp').find('[data-cy=flow-count]').should('have.text', '1')
       cy.get('[data-cy=flow-checkout]').should('not.exist')
       // Not in the building: waiting to come, done, gone, or deleted.
       cy.get('[data-cy=flow-tracker]').should('not.contain.text', 'Sergio Navarro').and('not.contain.text', 'Pablo Ferrer').and('not.contain.text', 'Borja Borrado')
 
       // The name opens the visit on its summary.
-      rowIn('arrived', 'Jordi Mas').find('[data-cy=flow-open]').click()
+      rowIn('withp', 'Jordi Mas').find('[data-cy=flow-open]').click()
       cy.get('[data-cy=appt-sheet]').within(() => {
         cy.contains('Jordi Mas').should('exist')
         cy.get('[data-cy=appt-tab-summary]').should('have.attr', 'aria-selected', 'true')
@@ -138,7 +139,7 @@ describe('Calendar: today at a glance and the flow tracker', () => {
       cy.get('button[aria-label="Next"]').first().click()
       // The tracker and the day's numbers are in the toolbar's "Today" drawer.
       cy.clickUntil('[data-cy=calendar-today-toggle]', '[data-cy=flow-tracker]')
-      rowIn('arrived', 'Jordi Mas').find('[data-cy=flow-open]').click()
+      rowIn('withp', 'Jordi Mas').find('[data-cy=flow-open]').click()
       cy.get('[data-cy=appt-sheet]').should('contain.text', 'Jordi Mas')
     })
   })

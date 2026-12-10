@@ -7,10 +7,10 @@ import { flowBuckets, flowReport, formatFlowMinutes, type FlowStage, type FlowVi
 // and how punctually they arrive, from the arrival the front desk marks on
 // the calendar («Marcar la llegada») and the time the visit was processed.
 // Only visits whose arrival somebody marked count -- a clinic that does not
-// mark arrivals sees "not used yet" rather than zeros. Visits marked with
-// the steps retired on 6 Dec 2026 ("En consulta", "Pasa a cobro") still show
-// their wait, delay and session, in cards that appear only when there are
-// such visits in the range. The arithmetic, and how a forgotten stamp is
+// mark arrivals sees "not used yet" rather than zeros. Visits marked «En
+// consulta» (an optional step since 10 Dec 2026; retired 6-10 Dec, with "Pasa
+// a cobro") show their wait, delay and session, in cards that appear only
+// when there are such visits in the range. The arithmetic, and how a forgotten stamp is
 // kept out of the averages, is utils/patientFlowStats.ts.
 const supabase = useSupabaseClient()
 const { practitioners, clinics, load: loadFilterOptions } = useReportFilterOptions()
@@ -72,14 +72,14 @@ const report = computed(() => flowReport(rows.value))
 const coverage = computed(() => (completedTotal.value ? Math.min(1, report.value.tracked / completedTotal.value) : null))
 
 // The stay is always there; the wait, delay and session only while the range
-// holds visits marked with the retired steps, the only ones that have them.
+// holds visits marked «En consulta», the only ones that have them.
 const STAGES = computed<{ key: FlowStage; title: string; hint: string }[]>(() => [
   { key: 'stay', title: t('In the clinic', 'En la clínica'), hint: t('Arrival → processed', 'Llegada → procesada') },
   ...(report.value.formerSteps
     ? [
         { key: 'wait' as const, title: t('Waiting', 'Espera'), hint: t('Checked in → with the practitioner', 'Llegada → con el profesional') },
         { key: 'delay' as const, title: t('Running late', 'Retraso'), hint: t('Booked time → with the practitioner', 'Hora de la cita → con el profesional') },
-        { key: 'session' as const, title: t('In session', 'En consulta'), hint: t('With the practitioner → checkout', 'Con el profesional → salida') },
+        { key: 'session' as const, title: t('In session', 'En consulta'), hint: t('With the practitioner → processed', 'Con el profesional → procesada') },
       ]
     : []),
 ])
@@ -177,7 +177,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
             </button>
           </div>
           <p v-if="report.formerSteps" class="mt-2.5 text-[11.5px] text-ink-faint2" data-cy="flow-former-steps">
-            {{ t('Waiting, running late and in session come from visits marked with the former steps "In session" and "To checkout".', 'Espera, retraso y en consulta salen de las visitas marcadas con los antiguos pasos «En consulta» y «Pasa a cobro».') }}
+            {{ t('Waiting, running late and in session come from visits marked "In session" (calendar settings › Clinic).', 'Espera, retraso y en consulta salen de las visitas marcadas «En consulta» (ajustes del calendario › De la clínica).') }}
           </p>
         </ReportsModule>
 

@@ -37,10 +37,10 @@ describe('The calendar settings', () => {
         expect(view.avisos).to.deep.equal({ pending: true, resched: true, owes: true, redFlag: true, forms: true, noNext: false, birthday: true, note: true })
       })
 
-      // The clinic's one step, in the panel's own column: an owner turns
-      // "Mark arrival" off, and on again.
+      // The clinic's steps, in the panel's own column: an owner turns
+      // "Mark arrival" off, and on again; «En consulta» starts off.
       cy.get('[data-cy=calendar-clinic-settings]').within(() => {
-        cy.get('[data-cy=clinic-step-withp]').should('not.exist')
+        cy.get('[data-cy=clinic-step-withp]').should('have.attr', 'aria-checked', 'false')
         cy.get('[data-cy=clinic-step-checkout]').should('not.exist')
         cy.get('[data-cy=clinic-step-arrived]').should('contain.text', 'Mark arrival').and('have.attr', 'aria-checked', 'true').click()
         cy.get('[data-cy=clinic-step-arrived]').should('have.attr', 'aria-checked', 'false')
@@ -51,6 +51,11 @@ describe('The calendar settings', () => {
       cy.get('[data-cy=calendar-clinic-settings] [data-cy=clinic-step-arrived]').click().should('have.attr', 'aria-checked', 'true')
       cy.task<{ calendar_flow_steps: string[] }[]>('db:selectRows', { table: 'accounts', columns: 'calendar_flow_steps', match: { id: account.accountId } }).then((rows) => {
         expect(rows[0]!.calendar_flow_steps).to.deep.equal(['arrived'])
+      })
+      // «En consulta» on: saved beside the arrival, for the panel and the report.
+      cy.get('[data-cy=calendar-clinic-settings] [data-cy=clinic-step-withp]').click().should('have.attr', 'aria-checked', 'true')
+      cy.task<{ calendar_flow_steps: string[] }[]>('db:selectRows', { table: 'accounts', columns: 'calendar_flow_steps', match: { id: account.accountId } }).then((rows) => {
+        expect(rows[0]!.calendar_flow_steps).to.deep.equal(['arrived', 'withp'])
       })
     })
   })

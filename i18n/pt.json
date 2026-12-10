@@ -2016,7 +2016,8 @@
   "Remove the filter {0}": "Remover o filtro {0}",
   "Patients whose language is {0} see it like this.": "É assim que o veem os pacientes cujo idioma é {0}.",
   "Translate from {0}": "Traduzir de {0}",
-  "The same as in {0}": "O mesmo que em {0}"
+  "The same as in {0}": "O mesmo que em {0}",
+  "since {0} · booked {1}": "desde as {0} · marcado {1}"
  },
  "s": {
   "Your role shows no money.": "A sua função não mostra valores monetários.",
@@ -13215,6 +13216,18 @@
   "Weights": "Pesos",
   "Foam roller": "Rolo de liberação",
   "Easy": "Fácil",
-  "Medium": "Médio"
+  "Medium": "Médio",
+  "Next step: check in, into session, charge": "Passo seguinte: chegada, em consulta, cobrar",
+  "Appointment and patient notes": "Nota da consulta e do paciente",
+  "Mark \"In session\"": "Marcar «Em consulta»",
+  "\"In session\" also gives Reports › Patient flow its waits and session times.": "«Em consulta» também dá as esperas e a duração da consulta em Relatórios › Fluxo de pacientes.",
+  "With the practitioner → processed": "Com o profissional → processada",
+  "Waiting, running late and in session come from visits marked \"In session\" (calendar settings › Clinic).": "Espera, atraso e em consulta vêm das consultas marcadas «Em consulta» (definições do calendário › Da clínica).",
+  "Dutch": "Neerlandês",
+  "Romanian": "Romeno",
+  "Russian": "Russo",
+  "Ukrainian": "Ucraniano",
+  "Arabic": "Árabe",
+  "Chinese": "Chinês"
  }
 }

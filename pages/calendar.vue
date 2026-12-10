@@ -4,8 +4,8 @@ import type { BusinessHours, DayHoursRow } from '~/utils/businessHours'
 import { dateKeyFor, dayHoursOn, dayKeyFor, hasBusinessHoursConfigured, hoursKnownOn, outsideWorkingHours, practitionerHoursAt, practitionerWindowsForDay, practitionerWindowsOn, unionWorkingWindows, windowsForDay, withDayHours, withinWindows } from '~/utils/businessHours'
 import type { AppointmentTypeOverride } from '~/utils/appointmentOverrides'
 import { isBirthdayOn } from '~/utils/birthday'
-import { appointmentStage, isProcessedVisit, isUnprocessedVisit, matchesFilter, needsNextBookingFlag, pendingFormsFlag, STAGE_FILTERS, stageCounts, type AppointmentStage, type StageFilter } from '~/utils/appointmentStage'
-import { practitionerBadgeLabels, shortPatientName } from '~/utils/appointmentBlock'
+import { appointmentStage, isProcessedVisit, isUnprocessedVisit, matchesFilter, needsNextBookingFlag, nextStepWithin, pendingFormsFlag, STAGE_FILTERS, stageCounts, type AppointmentStage, type StageFilter } from '~/utils/appointmentStage'
+import { calendarNoteSource, practitionerBadgeLabels, shortPatientName } from '~/utils/appointmentBlock'
 import { bonoForVisit, type VisitPayment } from '~/utils/visitPayment'
 import { listDayCloseState, listPaymentTotals, type ListAction, type ListDayClose, type ListVisit } from '~/utils/calendarList'
 import { visitPaymentsFromRows, type VisitPaymentRows } from '~/composables/useVisitPayments'
@@ -399,7 +399,7 @@ const listVisits = computed(() =>
 // A row's button, routed to what the panel would do: the same writes, the
 // same automations. An update RLS refuses matches no rows and answers
 // success, hence the read-back.
-type ListWrite = { confirmation_status: 'confirmed' } | { checked_in_at: string }
+type ListWrite = { confirmation_status: 'confirmed' } | { checked_in_at: string } | { flow_with_practitioner_at: string }
 async function listWrite(id: string, values: ListWrite) {
   const { data, error } = await supabase.from('appointments').update(values).eq('id', id).select('id')
   if (error || !data?.length) {
@@ -419,6 +419,9 @@ async function onListAction(action: ListAction, id: string) {
       return
     case 'checkin':
       if (await listWrite(id, { checked_in_at: at })) fire('appointment.checked_in', { patientId: appt.patient_id, appointmentId: id })
+      return
+    case 'session':
+      await listWrite(id, { flow_with_practitioner_at: at })
       return
     case 'charge':
     case 'process':
@@ -1297,15 +1300,18 @@ const todayToggleLabel = computed(() =>
 const flowRows = computed<FlowRow[]>(() =>
   todayRows.value
     .map((a) => ({ a, stage: stageOf(a) }))
-    .filter(({ stage }) => stage === 'arrived')
+    .filter(({ stage }) => stage === 'arrived' || stage === 'withp')
     .map(({ a, stage }) => {
       const name = `${a.patients?.first_name ?? ''} ${a.patients?.last_name ?? ''}`.trim()
-      // In at the check-in, or -- marked under the retired steps -- at the
+      // In at the check-in, or -- marked under a later step only -- at the
       // first of those it has.
       const inAt = a.checked_in_at ?? a.flow_with_practitioner_at ?? a.flow_checkout_at
       const booked = formatTime(a.starts_at)
       const owed = todayOwedByPatient.value[a.patient_id] ?? 0
-      const parts = [inAt ? t(`arrived ${formatTime(inAt)} · booked ${booked}`, `llegó ${formatTime(inAt)} · cita ${booked}`) : t(`booked ${booked}`, `cita ${booked}`)]
+      const parts =
+        stage === 'withp' && a.flow_with_practitioner_at
+          ? [t(`since ${formatTime(a.flow_with_practitioner_at)} · booked ${booked}`, `desde las ${formatTime(a.flow_with_practitioner_at)} · cita ${booked}`)]
+          : [inAt ? t(`arrived ${formatTime(inAt)} · booked ${booked}`, `llegó ${formatTime(inAt)} · cita ${booked}`) : t(`booked ${booked}`, `cita ${booked}`)]
       if (owed > 0) parts.push(t(`owes ${formatEur(owed)}`, `debe ${formatEur(owed)}`))
       return { id: a.id, name, stage, sub: parts.join(' · ') }
     }),
@@ -1321,9 +1327,14 @@ function openFromFlow(id: string, tab: 'summary' | 'billing' = 'summary') {
 // The tracker's one step forward. Once the patient is in, the arrival is
 // the only step there is, so the next thing is taking the money: the same
 // checkout the list's "Cobrar" opens, never a write of its own.
-function advanceFromFlow(id: string) {
+async function advanceFromFlow(id: string) {
   const appt = findVisit(id)
   if (!appt || readOnly.value) return
+  // A clinic that marks «En consulta»: a patient waiting goes in first.
+  if (nextStepWithin(stageOf(appt), clinicCal.settings.value.flowSteps) === 'withp') {
+    await listWrite(id, { flow_with_practitioner_at: new Date().toISOString() })
+    return
+  }
   if (can('billing_access')) openCheckout(appt)
   else openEditModal(appt, 'billing')
 }
@@ -1990,7 +2001,7 @@ function buildBlockView(appt: AppointmentRow): BlockView {
   // The flags this person switched off are dropped before the block decides
   // what fits. The "moved N times" mark is no longer drawn on the block (the
   // calendar redesign took it off): a move count said little the history does
-  // not. The visit's own note is, as an icon (clinic request, 7 Dec 2026: the
+  // not. The visit's own note, or the patient's, is, as an icon (clinic request, 7 Dec 2026: the
   // desk could not tell which visits carried one without hovering each); the
   // text stays the hover card's and the panel's.
   return applyCalendarAvisos({
@@ -2009,7 +2020,8 @@ function buildBlockView(appt: AppointmentRow): BlockView {
     practitionerName: firstName(appt.team_members?.full_name),
     owesCents: owesCents(appt.patient_id),
     bono: bonoForVisit(payment, packagesByPatient.value[appt.patient_id]),
-    hasNote: !appt.deleted_at && !!appt.note?.trim(),
+    hasNote: !appt.deleted_at && !!calendarNoteSource(appt.note, appt.patients?.sticky_note),
+    noteFrom: calendarNoteSource(appt.note, appt.patients?.sticky_note) ?? undefined,
     pendingForms: pendingFormsFlag(stage, appt.starts_at, appt.patients?.pending_forms, now.value),
     redFlags: appt.patients?.red_flags?.trim() || null,
     tags: appt.patients?.tags ?? [],
@@ -5778,7 +5790,7 @@ function showNowLineOn(day: Date) {
         </div>
 
         <div data-cy="flow-tracker" :aria-label="t('Flow tracker', 'Seguimiento de flujo')" role="region" class="mx-3 mb-3">
-          <CalendarFlowTracker :rows="flowRows" :privacy="settings.privacyMode" :loading="!todayLoaded" @advance="advanceFromFlow" @open="openFromFlow" />
+          <CalendarFlowTracker :rows="flowRows" :marks-session="clinicCal.settings.value.flowSteps.includes('withp')" :privacy="settings.privacyMode" :loading="!todayLoaded" @advance="advanceFromFlow" @open="openFromFlow" />
         </div>
 
         <div data-cy="today-glance" class="mx-3 mb-3 rounded-card border border-line bg-surface p-3">

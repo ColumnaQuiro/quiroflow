@@ -119,22 +119,28 @@ onMounted(async () => {
 })
 const owes = computed(() => props.owesCents ?? owedRead.value ?? 0)
 
-// The clinic's one optional step, the arrival (accounts.calendar_flow_steps):
-// a tap to mark where the clinic marks it, never needed to charge. Where it
-// checks patients in and this one has not been, "Marcar llegada" is the main
-// button and "Procesar" sits beside it (salidaLeadsWith, as the web's window).
-// A visit marked under the retired "En consulta" / "Pasa a cobro" steps
-// without its arrival counts as in at the first of them.
+// The clinic's optional steps (accounts.calendar_flow_steps): the arrival and
+// "En consulta", each a tap to mark where the clinic marks it, never needed
+// to charge. Where it checks patients in and this one has not been, "Marcar
+// llegada" is the main button and "Procesar" sits beside it (salidaLeadsWith,
+// as the web's window). A visit marked under the retired "Pasa a cobro" step
+// without its arrival counts as in at it.
 const clinicSettings = useCalendarClinicSettings(computed(() => context.value?.accountId ?? null))
 onMounted(() => void clinicSettings.ensure())
 const { fire } = useAutomations()
-type FlowStep = 'arrived'
+type FlowStep = 'arrived' | 'withp'
+const STEP_COLUMN = { arrived: 'checked_in_at', withp: 'flow_with_practitioner_at' } as const
 const markedNow = ref<Partial<Record<FlowStep, string>>>({})
-const markedAt = (k: FlowStep) => markedNow.value[k] ?? a.value.checked_in_at ?? a.value.flow_with_practitioner_at ?? a.value.flow_checkout_at ?? null
-const optionalSteps = computed(() =>
-  (clinicSettings.settings.value.flowSteps as readonly string[]).includes('arrived') ? [{ key: 'arrived' as const, label: t('Arrived', 'Llegó'), at: markedAt('arrived') }] : [],
-)
-const canMark = computed(() => !readOnly.value && isToday.value && !charged.value && ['pending', 'online', 'resched', 'confirmed', 'arrived'].includes(stage.value))
+const markedAt = (k: FlowStep) =>
+  markedNow.value[k] ?? (k === 'withp' ? a.value.flow_with_practitioner_at : a.value.checked_in_at ?? a.value.flow_with_practitioner_at ?? a.value.flow_checkout_at) ?? null
+const optionalSteps = computed(() => {
+  const steps = clinicSettings.settings.value.flowSteps as readonly string[]
+  const out: { key: FlowStep; label: string; at: string | null }[] = []
+  if (steps.includes('arrived')) out.push({ key: 'arrived', label: t('Arrived', 'Llegó'), at: markedAt('arrived') })
+  if (steps.includes('withp')) out.push({ key: 'withp', label: t('In session', 'En consulta'), at: markedAt('withp') })
+  return out
+})
+const canMark = computed(() => !readOnly.value && isToday.value && !charged.value && ['pending', 'online', 'resched', 'confirmed', 'arrived', 'withp'].includes(stage.value))
 const leadsWithCheckin = computed(
   () => !markedAt('arrived') && !charged.value && salidaLeadsWith(stage.value, clinicSettings.settings.value.flowSteps, a.value.starts_at, a.value.ends_at) === 'checkin',
 )
@@ -144,12 +150,13 @@ async function mark(k: FlowStep): Promise<boolean> {
   marking.value = true
   error.value = ''
   const at = new Date().toISOString()
+  const column = STEP_COLUMN[k]
   try {
     const { data, error: err } = await supabase
       .from('appointments')
-      .update({ checked_in_at: at } as never)
+      .update({ [column]: at } as never)
       .eq('id', a.value.id)
-      .is('checked_in_at', null)
+      .is(column, null)
       .select('id')
     if (err) {
       error.value = err.message

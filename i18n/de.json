@@ -2016,7 +2016,8 @@
   "Remove the filter {0}": "Filter {0} entfernen",
   "Patients whose language is {0} see it like this.": "So sehen es Patienten, deren Sprache {0} ist.",
   "Translate from {0}": "Aus {0} übersetzen",
-  "The same as in {0}": "Dasselbe wie auf {0}"
+  "The same as in {0}": "Dasselbe wie auf {0}",
+  "since {0} · booked {1}": "seit {0} · Termin {1}"
  },
  "s": {
   "Your role shows no money.": "Ihre Rolle zeigt keine Geldbeträge.",
@@ -13215,6 +13216,18 @@
   "Weights": "Gewichte",
   "Foam roller": "Faszienrolle",
   "Easy": "Leicht",
-  "Medium": "Mittel"
+  "Medium": "Mittel",
+  "Next step: check in, into session, charge": "Nächster Schritt: Ankunft, in Behandlung, kassieren",
+  "Appointment and patient notes": "Termin- und Patientennotiz",
+  "Mark \"In session\"": "„In Behandlung“ markieren",
+  "\"In session\" also gives Reports › Patient flow its waits and session times.": "„In Behandlung“ liefert außerdem die Wartezeiten und Behandlungsdauer unter Berichte › Patientenfluss.",
+  "With the practitioner → processed": "Beim Behandler → abgeschlossen",
+  "Waiting, running late and in session come from visits marked \"In session\" (calendar settings › Clinic).": "Wartezeit, Verspätung und Behandlung stammen aus Terminen, die als „In Behandlung“ markiert wurden (Kalendereinstellungen › Praxis).",
+  "Dutch": "Niederländisch",
+  "Romanian": "Rumänisch",
+  "Russian": "Russisch",
+  "Ukrainian": "Ukrainisch",
+  "Arabic": "Arabisch",
+  "Chinese": "Chinesisch"
  }
 }

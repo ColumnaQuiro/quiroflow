@@ -102,14 +102,14 @@ const report = computed(() => flowReport(rows.value))
 const coverage = computed(() => (completedTotal.value ? Math.min(1, report.value.tracked / completedTotal.value) : null))
 
 // The stay is always there; the wait, delay and session only while the range
-// holds visits marked with the retired steps, the only ones that have them.
+// holds visits marked «En consulta», the only ones that have them.
 const STAGES = computed<{ key: FlowStage; title: string; hint: string }[]>(() => [
   { key: 'stay', title: t('In the clinic', 'En la clínica'), hint: t('Arrival → processed', 'Llegada → procesada') },
   ...(report.value.formerSteps
     ? [
         { key: 'wait' as const, title: t('Waiting', 'Espera'), hint: t('Checked in → with the practitioner', 'Llegada → con el profesional') },
         { key: 'delay' as const, title: t('Running late', 'Retraso'), hint: t('Booked time → with the practitioner', 'Hora de la cita → con el profesional') },
-        { key: 'session' as const, title: t('In session', 'En consulta'), hint: t('With the practitioner → checkout', 'Con el profesional → salida') },
+        { key: 'session' as const, title: t('In session', 'En consulta'), hint: t('With the practitioner → processed', 'Con el profesional → procesada') },
       ]
     : []),
 ])
@@ -209,7 +209,7 @@ const figureValue = 'tabular-nums text-[13.5px] font-normal text-ink-900'
             </button>
           </div>
           <p v-if="report.formerSteps" class="mt-2.5 text-[12px] text-ink-muted" data-cy="flow-former-steps">
-            {{ t('Waiting, running late and in session come from visits marked with the former steps "In session" and "To checkout".', 'Espera, retraso y en consulta salen de las visitas marcadas con los antiguos pasos «En consulta» y «Pasa a cobro».') }}
+            {{ t('Waiting, running late and in session come from visits marked "In session" (calendar settings › Clinic).', 'Espera, retraso y en consulta salen de las visitas marcadas «En consulta» (ajustes del calendario › De la clínica).') }}
           </p>
         </ReportsModule>
 

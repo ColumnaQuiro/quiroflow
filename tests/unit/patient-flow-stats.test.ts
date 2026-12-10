@@ -26,6 +26,11 @@ describe('the stages of one visit', () => {
     expect(visitStages(processed('10:00', '10:03', '10:41'))).toEqual({ stay: 38, wait: null, delay: null, session: null, arrival: 3 })
   })
 
+  it('ends the session at the processing on a visit marked «En consulta» with no checkout', () => {
+    // Booked 10:00, arrived 09:55, went in 10:05, processed 10:35.
+    expect(visitStages({ ...visit('10:00', '09:55', '10:05', null), completed_at: at('10:35') })).toEqual({ stay: 40, wait: 10, delay: 5, session: 30, arrival: -5 })
+  })
+
   it('takes the checkout, not the later processing, as the end of a former-steps stay', () => {
     expect(visitStages({ ...visit('10:00', '09:55', '10:12', '10:40'), completed_at: at('11:30') }).stay).toBe(45)
   })

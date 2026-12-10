@@ -2,8 +2,8 @@ import { bookingTool, type BookingContext, type OfferDraft } from '~/server/util
 import type { ReceptionistRun } from '~/server/utils/receptionistModel'
 import { announceHandover, type ReceptionistTarget } from '~/server/utils/receptionistSend'
 import { SLOT_HOLD_MINUTES, type SlotLanguage } from '~/utils/receptionistConversion'
-import { wallClockToUtc } from '~/utils/clinicClock'
-import { ACCEPTED_DETAILS_WAIT_MINUTES, ACCEPTED_HOLD_HOURS, ACCEPTED_UNBOOKED_MINUTES, OFFER_OPEN_DAYS, acceptedHeldReason, acceptedUnbookedReason, confirmationInWords, confirmationIsPlain, heldTimeNote, matchAcceptedSlot, type BookedDetails, type StoredOffer, type StoredOfferSlot } from '~/utils/receptionistOffers'
+import { clinicStamp, wallClockToUtc } from '~/utils/clinicClock'
+import { ACCEPTED_DETAILS_WAIT_MINUTES, ACCEPTED_HOLD_HOURS, ACCEPTED_UNBOOKED_MINUTES, OFFER_OPEN_DAYS, acceptedBookingInput, acceptedHeldReason, acceptedUnbookedReason, confirmationInWords, confirmationIsPlain, heldTimeNote, matchAcceptedSlot, type BookedDetails, type StoredOffer, type StoredOfferSlot } from '~/utils/receptionistOffers'
 import { findTypeByName } from '~/utils/receptionistTypes'
 
 // The receptionist's offers as rows (receptionist_offers), and what code does
@@ -162,13 +162,10 @@ export async function acceptOfferedTime(opts: {
   // time is held while the model gets it, never offered away meanwhile.
   if (!offer.auto || !opts.newPersonReady) return holdChosenTime(opts.service, opts.accountId, opts.conversationKey, slot, offer, opts.actions)
 
-  const input: Record<string, unknown> = {
-    date: slot.date,
-    time: slot.time,
-    ...(offer.moveVisitOn ? { move_visit_on: offer.moveVisitOn } : { appointment_type: offer.typeName }),
-    ...(!offer.moveVisitOn && offer.pinned && slot.practitionerName ? { chiropractor: slot.practitionerName } : {}),
-    ...(!offer.moveVisitOn && offer.anyChiropractor ? { any_chiropractor: true } : {}),
-  }
+  // A first visit moved to whoever was free goes to the one it was offered
+  // with, not whoever is first free at that time when it is tapped.
+  const movingFrom = offer.moveVisitOn ? (opts.actions.booked?.appointments.find((a) => clinicStamp(a.startsAt, opts.actions.timeZone) === offer.moveVisitOn!.replace('T', ' '))?.practitionerId ?? null) : null
+  const input = acceptedBookingInput(offer, slot, movingFrom)
   let result: Awaited<ReturnType<ReturnType<typeof bookingTool>>>
   try {
     // Its own handler: the model's, should it be asked after all, starts clean.

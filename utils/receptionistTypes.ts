@@ -498,6 +498,33 @@ export function matchChiropractor<T extends { fullName: string }>(team: T[], nam
   return hits[0] ?? null
 }
 
+/**
+ * Whether a visit of this type, moved, may go to whoever of the team is free
+ * first rather than only its own chiropractor: a first visit, which nobody has
+ * seen them for yet. Every other move stays with the visit's chiropractor.
+ *
+ * Someone asking to bring their first visit forward was offered one time, on
+ * the only evening the chiropractor it was booked with had free, while the
+ * other chiropractor had two that week; the desk had to offer them by hand
+ * (10 Dec 2026). Their own chiropractor still comes first at the same time.
+ */
+export function movesWithAnyone(type: { stage?: string | null } | null | undefined): boolean {
+  return type?.stage === 'first_visit' || type?.stage === 'first_visit_offer'
+}
+
+/**
+ * Whether they named this chiropractor themselves, in any of `theirWords`:
+ * any word of her name of three letters or more, accents and case aside.
+ * A first visit being moved is with her already, so the model naming her is
+ * no sign they asked for her -- it did, unasked, on 10 Dec 2026.
+ */
+export function namedByThem(fullName: string, theirWords: string[]): boolean {
+  const words = (s: string) => fold(s).replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean)
+  const hers = words(fullName).filter((word) => word.length >= 3)
+  if (!hers.length) return false
+  return theirWords.some((said) => words(said ?? '').some((word) => hers.includes(word)))
+}
+
 const foldTypeName = (name: string) => fold(name).replace(/[^a-z0-9]+/g, ' ').trim()
 
 /**

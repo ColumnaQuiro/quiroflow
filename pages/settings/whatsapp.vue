@@ -342,6 +342,11 @@ const useOf = (d: DefaultTemplate) => USES.value.find((u) => u.key === USE_OF_DE
 const chosenByDefault = computed(() => Object.fromEntries(DEFAULT_TEMPLATES.filter((d) => useOf(d)).map((d) => [d.key, useOf(d)!.name.value])))
 // The controls open by themselves when there is something to say there, or
 // when Meta's list could not be read and a name has to be typed.
+// "Could not be read" is not "still being read": a row opened by itself stays
+// open, so opening every row while the list was on its way left them all
+// open after it arrived -- and a click on "···" in that moment closed the
+// row it was meant to open.
+const templatesUnavailable = computed(() => !templatesLoaded.value && !loading.value && !loadingTemplates.value)
 function needsAttention(u: TemplateUse) {
   return (
     (sentByWhatsApp.value[u.key] && !u.name.value.trim()) ||
@@ -351,15 +356,11 @@ function needsAttention(u: TemplateUse) {
     lacksDocumentHeader(u)
   )
 }
-// Only once the list has settled (read, or known not to be readable): a row
-// opened by itself stays open, so opening every row while the list was still
-// on its way left them all open, and "···" then closed the one asked for.
-const templatesSettled = computed(() => !loading.value && !loadingTemplates.value)
 const autoOpenByDefault = computed(() =>
   Object.fromEntries(
     DEFAULT_TEMPLATES.filter((d) => useOf(d)).map((d) => {
       const u = useOf(d)!
-      return [d.key, templatesSettled.value && (!templatesLoaded.value || needsAttention(u))]
+      return [d.key, templatesUnavailable.value || needsAttention(u)]
     }),
   ),
 )

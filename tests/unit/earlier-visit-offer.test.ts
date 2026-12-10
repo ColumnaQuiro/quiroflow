@@ -10,6 +10,7 @@ import {
   earlierVisitPromptSection,
   earlierVisitReplyText,
   earlierVisitWhen,
+  earliestWithTeam,
   firstFreeCandidate,
   mayOfferToday,
   patientOfferTurn,
@@ -116,6 +117,62 @@ describe('firstFreeCandidate', () => {
   })
 })
 
+describe('earliestWithTeam', () => {
+  // A first visit has no practitioner of its own yet (10 Dec 2026): booked
+  // with one whose diary is full, the other's earlier evening is offered.
+  const at = (h: number) => new Date(now.getTime() + h * HOUR)
+  const slot = (h: number, minutes = 45) => ({ startsAt: at(h), endsAt: new Date(at(h).getTime() + minutes * MINUTE) })
+  const window = { from: at(3), to: at(100) }
+
+  it('offers another practitioner\'s time when the visit\'s own has none', () => {
+    const team = [
+      { practitionerId: 'own', candidates: [] },
+      { practitionerId: 'other', candidates: [slot(30), slot(8)] },
+    ]
+    expect(earliestWithTeam(team, window, [])).toEqual({ ...slot(8), practitionerId: 'other' })
+  })
+
+  it('takes whoever is free first', () => {
+    const team = [
+      { practitionerId: 'own', candidates: [slot(50)] },
+      { practitionerId: 'other', candidates: [slot(8)] },
+    ]
+    expect(earliestWithTeam(team, window, [])!.practitionerId).toBe('other')
+  })
+
+  it('keeps the visit\'s own practitioner at an equal time', () => {
+    const team = [
+      { practitionerId: 'own', candidates: [slot(8)] },
+      { practitionerId: 'other', candidates: [slot(8, 60)] },
+    ]
+    expect(earliestWithTeam(team, window, [])).toEqual({ ...slot(8), practitionerId: 'own' })
+  })
+
+  it('lets a time on offer block only the practitioner it is with', () => {
+    const team = [
+      { practitionerId: 'own', candidates: [slot(8), slot(40)] },
+      { practitionerId: 'other', candidates: [slot(8), slot(20)] },
+    ]
+    // On offer with the visit's own at 8: the other has 8 too.
+    expect(earliestWithTeam(team, window, [{ practitionerId: 'own', ...slot(8) }])).toEqual({ ...slot(8), practitionerId: 'other' })
+    // On offer with both at 8: the next free is the other's at 20.
+    expect(earliestWithTeam(team, window, [{ practitionerId: 'own', ...slot(8) }, { practitionerId: 'other', ...slot(8) }])).toEqual({ ...slot(20), practitionerId: 'other' })
+  })
+
+  it('treats a time on offer with nobody named as everyone\'s', () => {
+    const team = [
+      { practitionerId: 'own', candidates: [slot(8), slot(40)] },
+      { practitionerId: 'other', candidates: [slot(8), slot(20)] },
+    ]
+    expect(earliestWithTeam(team, window, [{ practitionerId: null, ...slot(8) }])).toEqual({ ...slot(20), practitionerId: 'other' })
+  })
+
+  it('finds nothing when nobody has a time inside the window', () => {
+    expect(earliestWithTeam([{ practitionerId: 'own', candidates: [slot(1)] }, { practitionerId: 'other', candidates: [slot(120)] }], window, [])).toBeNull()
+    expect(earliestWithTeam([], window, [])).toBeNull()
+  })
+})
+
 describe('earlierOfferReply', () => {
   it('reads every language variant of both buttons', () => {
     for (const buttons of Object.values(EARLIER_VISIT_BUTTONS)) {
@@ -178,6 +235,19 @@ describe('language and wording', () => {
     expect(earlierVisitReplyText('moved', 'es', { moved: 'jueves', kept: 'miércoles' })).toContain('adelantada al jueves')
     expect(earlierVisitReplyText('taken', 'fr', { kept: 'mercredi' })).toContain('Vous gardez votre première visite du mercredi')
     expect(earlierVisitReplyText('declined', 'en', { kept: 'Wednesday' })).toContain('keep your first visit on Wednesday')
+  })
+
+  it('says who the visit is with when moving it changed practitioner', () => {
+    expect(earlierVisitReplyText('moved', 'es', { moved: 'jueves', kept: 'miércoles', with: 'Laura Pérez' })).toBe('Hecho: tu primera visita queda adelantada al jueves, con Laura Pérez. Te esperamos.')
+    expect(earlierVisitReplyText('moved', 'fr', { moved: 'jeudi', kept: 'mercredi', with: 'Laura Pérez' })).toContain('avec Laura Pérez')
+    expect(earlierVisitReplyText('moved', 'en', { moved: 'Thursday', kept: 'Wednesday', with: 'Laura Pérez' })).toContain('with Laura Pérez')
+    for (const language of ['es', 'fr', 'en'] as const) {
+      expect(styleProblems(earlierVisitReplyText('moved', language, { moved: 'jueves', kept: 'miércoles', with: 'Laura Pérez' }))).toEqual([])
+      // Same practitioner, or no name to give: as before.
+      expect(earlierVisitReplyText('moved', language, { moved: 'jueves', kept: 'miércoles', with: null })).toBe(earlierVisitReplyText('moved', language, { moved: 'jueves', kept: 'miércoles' }))
+    }
+    // Only a move names anyone.
+    expect(earlierVisitReplyText('taken', 'es', { kept: 'miércoles', with: 'Laura Pérez' })).not.toContain('Laura')
   })
 })
 

@@ -20,13 +20,15 @@ export type AppointmentStage =
   | 'online' // booked by the patient online, not yet confirmed
   | 'resched' // the patient asked to move it
   | 'confirmed'
-  | 'arrived' // in the building: checked in, in session or at the desk
-  // 'withp' (with the practitioner) and 'checkout' (out of the room, still to
-  // pay) were steps until 6 Dec 2026, when the visit went down to one optional
-  // step, the arrival, as in PracticeHub. appointmentStage() never returns
-  // them any more -- a visit carrying their timestamps reads as 'arrived' --
-  // and they stay in the type only so code that still names them compiles.
+  | 'arrived' // in the building: checked in, or at the desk
+  // With the practitioner ("En consulta"): an optional step after the
+  // arrival, stamped in flow_with_practitioner_at. Retired on 6 Dec 2026 and
+  // brought back as an option on 10 Dec (a clinic asked for it, and the
+  // patient-flow report measures waits and sessions only from it).
   | 'withp'
+  // Out of the room, still to pay: a step until 6 Dec 2026. Never derived
+  // any more -- a visit carrying flow_checkout_at reads as 'arrived' -- and
+  // kept in the type only so code that still names it compiles.
   | 'checkout'
   | 'completed'
   | 'noshow'
@@ -85,10 +87,11 @@ export function appointmentStage(a: StageInput, reminders?: ReminderSettings | n
 
   // Once the patient is in the building, what they said about coming no
   // longer matters: someone who asked to reschedule and then turned up anyway
-  // has arrived, not "wants to change". The arrival is the one step a visit
-  // has; a visit stamped under the retired "En consulta" / "Pasa a cobro"
-  // steps (flow_with_practitioner_at, flow_checkout_at) was in the building
-  // too, so it reads as arrived, with or without its check-in.
+  // has arrived, not "wants to change". With the practitioner ("En consulta",
+  // the optional second step) until they leave the room; a visit stamped
+  // under the retired "Pasa a cobro" step (flow_checkout_at) has left it and
+  // reads as arrived, with or without its check-in.
+  if (a.flow_with_practitioner_at && !a.flow_checkout_at) return 'withp'
   if (a.checked_in_at || a.flow_with_practitioner_at || a.flow_checkout_at) return 'arrived'
 
   if (a.confirmation_status === 'reschedule_requested') return 'resched'
@@ -165,13 +168,20 @@ export function pendingFormsLabel(n: number, t: (en: string, es: string) => stri
 
 /** The flow, in order, as the panel's stage track draws it. */
 export const STAGE_TRACK = ['confirmed', 'arrived', 'completed'] as const
-export type TrackStep = (typeof STAGE_TRACK)[number]
+export type TrackStep = (typeof STAGE_TRACK)[number] | 'withp'
+
+/** The track at a clinic that marks these steps: "En consulta" sits between
+ *  the arrival and done when the clinic marks it. */
+export function stageTrackFor(steps?: readonly string[] | null): readonly TrackStep[] {
+  return steps?.includes('withp') ? ['confirmed', 'arrived', 'withp', 'completed'] : STAGE_TRACK
+}
 
 /** How far along the track a stage is; -1 before the patient has confirmed. */
-export function trackIndex(stage: AppointmentStage): number {
-  // The retired steps sit where they always did: in the building.
-  if (stage === 'withp' || stage === 'checkout') stage = 'arrived'
-  return (STAGE_TRACK as readonly string[]).indexOf(stage)
+export function trackIndex(stage: AppointmentStage, track: readonly TrackStep[] = STAGE_TRACK): number {
+  // "Pasa a cobro" (retired) sits where it always did: in the building; and
+  // "En consulta" too, on a track without it.
+  if (stage === 'checkout' || (stage === 'withp' && !track.includes('withp'))) stage = 'arrived'
+  return (track as readonly string[]).indexOf(stage)
 }
 
 /**
@@ -180,7 +190,7 @@ export function trackIndex(stage: AppointmentStage): number {
  * `cobrar` is not a flow step of its own: once the patient is in, the next
  * thing to do is take the money, and taking it is what completes the visit.
  */
-export type NextStep = 'checkin' | 'charge'
+export type NextStep = 'checkin' | 'withp' | 'charge'
 export function nextStep(stage: AppointmentStage): NextStep | null {
   switch (stage) {
     case 'pending':
@@ -198,14 +208,17 @@ export function nextStep(stage: AppointmentStage): NextStep | null {
 }
 
 /**
- * nextStep, skipping the arrival when this clinic does not mark it
- * (accounts.calendar_flow_steps without 'arrived'): such a clinic is offered
- * the charge from the start -- charging is what says the patient came
- * (utils/completeVisit). Omitting `steps` keeps the arrival.
+ * nextStep at a clinic that marks these steps (accounts.calendar_flow_steps).
+ * Without 'arrived' the arrival is skipped -- charging is what says the
+ * patient came (utils/completeVisit). With 'withp' a patient in the building
+ * goes "En consulta" before the charge, and a clinic that marks only that
+ * step sends the patient straight in. Omitting `steps` keeps the arrival.
  */
 export function nextStepWithin(stage: AppointmentStage, steps?: readonly string[] | null): NextStep | null {
   const n = nextStep(stage)
-  if (n === 'checkin' && steps && !steps.includes('arrived')) return 'charge'
+  const session = !!steps?.includes('withp')
+  if (n === 'checkin' && steps && !steps.includes('arrived')) return session ? 'withp' : 'charge'
+  if (n === 'charge' && session && (stage === 'arrived' || stage === 'checkout')) return 'withp'
   return n
 }
 

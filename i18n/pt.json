@@ -1,5 +1,6 @@
 {
  "p": {
+  "Last {0} min": "Últimos {0} min",
   "What the {0} visit said, in every section": "O que a visita de {0} disse, em cada secção",
   "{0} shared bonos": "{0} packs partilhados",
   "Shared bono · {0} left": "Pack partilhado · restam {0}",
@@ -2017,9 +2018,11 @@
   "Patients whose language is {0} see it like this.": "É assim que o veem os pacientes cujo idioma é {0}.",
   "Translate from {0}": "Traduzir de {0}",
   "The same as in {0}": "O mesmo que em {0}",
-  "Last {0} min": "Últimos {0} min"
+  "since {0} · booked {1}": "desde as {0} · marcado {1}"
  },
  "s": {
+  "First visit at the end of another visit": "Primeira consulta no final de outro agendamento",
+  "A first visit with them can start in the last minutes of any other visit of theirs. Online booking and the AI receptionist offer those times too.": "Uma primeira consulta com este profissional pode começar nos últimos minutos de qualquer outro agendamento dele. O agendamento online e a recepcionista IA também oferecem esses horários.",
   "Your role shows no money.": "A sua função não mostra valores monetários.",
   "You don't have permission to see this figure": "Não tem permissão para ver este valor",
   "You don't have permission to see this report": "Não tem permissão para ver este relatório",
@@ -13217,7 +13220,17 @@
   "Foam roller": "Rolo de liberação",
   "Easy": "Fácil",
   "Medium": "Médio",
-  "First visit at the end of another visit": "Primeira consulta no final de outro agendamento",
-  "A first visit with them can start in the last minutes of any other visit of theirs. Online booking and the AI receptionist offer those times too.": "Uma primeira consulta com este profissional pode começar nos últimos minutos de qualquer outro agendamento dele. O agendamento online e a recepcionista IA também oferecem esses horários."
+  "Next step: check in, into session, charge": "Passo seguinte: chegada, em consulta, cobrar",
+  "Appointment and patient notes": "Nota da consulta e do paciente",
+  "Mark \"In session\"": "Marcar «Em consulta»",
+  "\"In session\" also gives Reports › Patient flow its waits and session times.": "«Em consulta» também dá as esperas e a duração da consulta em Relatórios › Fluxo de pacientes.",
+  "With the practitioner → processed": "Com o profissional → processada",
+  "Waiting, running late and in session come from visits marked \"In session\" (calendar settings › Clinic).": "Espera, atraso e em consulta vêm das consultas marcadas «Em consulta» (definições do calendário › Da clínica).",
+  "Dutch": "Neerlandês",
+  "Romanian": "Romeno",
+  "Russian": "Russo",
+  "Ukrainian": "Ucraniano",
+  "Arabic": "Árabe",
+  "Chinese": "Chinês"
  }
 }

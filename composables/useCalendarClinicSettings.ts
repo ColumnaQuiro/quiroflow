@@ -3,13 +3,16 @@ import type { Ref } from 'vue'
 // The clinic-wide half of the calendar's settings (the gear's "De la clínica"),
 // shared by the web calendar, its cash close and the staff app:
 //
-// - flowSteps: whether this clinic marks the arrival («Marcar la llegada»),
-//   the one optional step a visit has, as in PracticeHub (pending -> arrived ->
-//   processed). Taking the money is always there and is not a step; charging
+// - flowSteps: the optional steps this clinic marks: the arrival («Marcar la
+//   llegada», on by default, as in PracticeHub: pending -> arrived ->
+//   processed) and "En consulta" («Marcar "En consulta"», off by default),
+//   which also feeds the waits and session times of Informes › Flujo de
+//   pacientes. Taking the money is always there and is not a step; charging
 //   a visit is what says the patient came (utils/completeVisit stamps the
-//   arrival nobody marked). "En consulta" and "Pasa a cobro" were steps too
-//   until 6 Dec 2026 (20261206170512_calendar_flow_arrival_only.sql); a row
-//   that still lists them is read without them.
+//   arrival nobody marked). "Pasa a cobro" was a step too until 6 Dec 2026
+//   (20261206170512_calendar_flow_arrival_only.sql); a row that still lists
+//   it is read without it. "En consulta" was retired with it and came back
+//   as an option on 10 Dec 2026.
 // - requiresProcessed: closing the cash waits until no visit of the day is
 //   left unprocessed.
 // - countCash: closing asks for the cash taken today and says what is missing.
@@ -19,8 +22,10 @@ import type { Ref } from 'vue'
 // keeps its own (usePractitionerContext). Read once per account per session,
 // like useReminderSettings: it changes from the gear, not mid-visit.
 
-export type CalendarFlowStep = 'arrived'
-export const CALENDAR_FLOW_STEPS: readonly CalendarFlowStep[] = ['arrived']
+export type CalendarFlowStep = 'arrived' | 'withp'
+export const CALENDAR_FLOW_STEPS: readonly CalendarFlowStep[] = ['arrived', 'withp']
+/** What a clinic that never opened the gear marks: the arrival only (the column's default). */
+export const DEFAULT_CALENDAR_FLOW_STEPS: readonly CalendarFlowStep[] = ['arrived']
 
 export interface CalendarClinicSettings {
   flowSteps: CalendarFlowStep[]
@@ -30,7 +35,7 @@ export interface CalendarClinicSettings {
 
 /** The columns' defaults: what a clinic that never opened the gear gets. */
 export function defaultCalendarClinicSettings(): CalendarClinicSettings {
-  return { flowSteps: [...CALENDAR_FLOW_STEPS], requiresProcessed: true, countCash: false }
+  return { flowSteps: [...DEFAULT_CALENDAR_FLOW_STEPS], requiresProcessed: true, countCash: false }
 }
 
 export function useCalendarClinicSettings(accountId: Ref<string | null | undefined>) {
@@ -56,7 +61,7 @@ export function useCalendarClinicSettings(accountId: Ref<string | null | undefin
     if (error || !data) return defaultCalendarClinicSettings()
     const row = data as { calendar_flow_steps: string[] | null; cash_close_requires_processed: boolean | null; cash_close_count_cash: boolean | null }
     const out: CalendarClinicSettings = {
-      flowSteps: CALENDAR_FLOW_STEPS.filter((s) => (row.calendar_flow_steps ?? CALENDAR_FLOW_STEPS).includes(s)),
+      flowSteps: CALENDAR_FLOW_STEPS.filter((s) => (row.calendar_flow_steps ?? DEFAULT_CALENDAR_FLOW_STEPS).includes(s)),
       requiresProcessed: row.cash_close_requires_processed ?? true,
       countCash: row.cash_close_count_cash ?? false,
     }

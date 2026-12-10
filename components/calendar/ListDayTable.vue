@@ -52,7 +52,7 @@ const counts = computed(() => listDayCounts(props.visits, props.now))
 const rows = computed(() =>
   listSortVisits(props.visits.filter((v) => listDayMatches(props.filter, v, props.now))).map((v) => {
     const action = props.readOnly ? null : listDayAction(v, props.now, props.flowSteps)
-    const stateWord = v.stage === 'arrived' || v.stage === 'withp' || v.stage === 'checkout' ? t('in the clinic', 'en clínica') : v.stage === 'noshow' ? t('no-show', 'no vino') : null
+    const stateWord = v.stage === 'withp' ? t('in session', 'en consulta') : v.stage === 'arrived' || v.stage === 'checkout' ? t('in the clinic', 'en clínica') : v.stage === 'noshow' ? t('no-show', 'no vino') : null
     return {
       v,
       action,

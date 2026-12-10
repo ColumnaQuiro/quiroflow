@@ -1,5 +1,6 @@
 {
  "p": {
+  "Last {0} min": "Letzte {0} Min.",
   "What the {0} visit said, in every section": "Was der Besuch vom {0} enthielt, in jedem Abschnitt",
   "{0} shared bonos": "{0} geteilte Pakete",
   "Shared bono · {0} left": "Geteiltes Paket · {0} übrig",
@@ -2017,9 +2018,11 @@
   "Patients whose language is {0} see it like this.": "So sehen es Patienten, deren Sprache {0} ist.",
   "Translate from {0}": "Aus {0} übersetzen",
   "The same as in {0}": "Dasselbe wie auf {0}",
-  "Last {0} min": "Letzte {0} Min."
+  "since {0} · booked {1}": "seit {0} · Termin {1}"
  },
  "s": {
+  "First visit at the end of another visit": "Erstbesuch am Ende eines anderen Termins",
+  "A first visit with them can start in the last minutes of any other visit of theirs. Online booking and the AI receptionist offer those times too.": "Ein Erstbesuch bei dieser Person kann in den letzten Minuten eines anderen Termins von ihr beginnen. Die Online-Buchung und die KI-Rezeption bieten diese Zeiten ebenfalls an.",
   "Your role shows no money.": "Ihre Rolle zeigt keine Geldbeträge.",
   "You don't have permission to see this figure": "Sie haben keine Berechtigung, diese Kennzahl zu sehen",
   "You don't have permission to see this report": "Sie haben keine Berechtigung, diesen Bericht zu sehen",
@@ -13217,7 +13220,17 @@
   "Foam roller": "Faszienrolle",
   "Easy": "Leicht",
   "Medium": "Mittel",
-  "First visit at the end of another visit": "Erstbesuch am Ende eines anderen Termins",
-  "A first visit with them can start in the last minutes of any other visit of theirs. Online booking and the AI receptionist offer those times too.": "Ein Erstbesuch bei dieser Person kann in den letzten Minuten eines anderen Termins von ihr beginnen. Die Online-Buchung und die KI-Rezeption bieten diese Zeiten ebenfalls an."
+  "Next step: check in, into session, charge": "Nächster Schritt: Ankunft, in Behandlung, kassieren",
+  "Appointment and patient notes": "Termin- und Patientennotiz",
+  "Mark \"In session\"": "„In Behandlung“ markieren",
+  "\"In session\" also gives Reports › Patient flow its waits and session times.": "„In Behandlung“ liefert außerdem die Wartezeiten und Behandlungsdauer unter Berichte › Patientenfluss.",
+  "With the practitioner → processed": "Beim Behandler → abgeschlossen",
+  "Waiting, running late and in session come from visits marked \"In session\" (calendar settings › Clinic).": "Wartezeit, Verspätung und Behandlung stammen aus Terminen, die als „In Behandlung“ markiert wurden (Kalendereinstellungen › Praxis).",
+  "Dutch": "Niederländisch",
+  "Romanian": "Rumänisch",
+  "Russian": "Russisch",
+  "Ukrainian": "Ukrainisch",
+  "Arabic": "Arabisch",
+  "Chinese": "Chinesisch"
  }
 }

@@ -200,20 +200,20 @@ function sourceOf(section: FactSection): LearnedSource {
 
 const learned = computed(() => {
   const cards = sheetCards(state.value.sheet)
-  const rows = KNOWLEDGE_FACT_SECTIONS.filter((s) => s !== 'other').map((s) => {
+  const rows: { key: string; name: string; source: string; text: string; known: boolean }[] = KNOWLEDGE_FACT_SECTIONS.filter((s): s is Exclude<FactSection, 'other'> => s !== 'other').map((s) => {
     const lines = cards.find((c) => c.id === s)?.lines ?? []
     const text = lines.map((l) => l.replace(/^[^:]{1,40}: /, '')).join(' ')
     return { key: s, name: t(KNOWLEDGE_SECTION_NAMES[s].en, KNOWLEDGE_SECTION_NAMES[s].es), source: SOURCE_LABEL.value[sourceOf(s)], text: text.length > 140 ? `${text.slice(0, 139)}…` : text, known: lines.length > 0 }
   })
   const priced = props.offeredTypes.filter((ty) => ty.priceCents != null).slice(0, 3)
   rows.push({
-    key: 'prices' as FactSection,
+    key: 'prices',
     name: t('Prices', 'Precios'),
     source: t('from Appointment types', 'de Tipos de cita'),
     text: priced.map((ty) => `${ty.name} ${formatEur(ty.priceCents!)}`).join(', ') || t('No priced types yet.', 'Aún no hay tipos con precio.'),
     known: true,
   })
-  rows.push({ key: 'settings' as FactSection, name: t('Hours and address', 'Horario y dirección'), source: t('from Settings', 'de Ajustes'), text: t('Already known.', 'Ya los conoce.'), known: true })
+  rows.push({ key: 'settings', name: t('Hours and address', 'Horario y dirección'), source: t('from Settings', 'de Ajustes'), text: t('Already known.', 'Ya los conoce.'), known: true })
   return rows
 })
 const knownCount = computed(() => learned.value.filter((r) => r.known).length)

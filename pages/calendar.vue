@@ -3639,11 +3639,19 @@ function checkoutReschedule(appointmentId: string) {
       if (data) startReschedule(data as unknown as AppointmentRow)
     })
 }
-// A day counts as open for the next visit if anyone works it (the same rule
-// that hatches closed hours on the grid).
-function isOpenDayForCheckout(day: Date): boolean {
-  const w = workingWindowsFor(day)
-  return w === null || w.length > 0
+// When the visit's practitioner works on a day, for the next visit the
+// checkout proposes: their week at this clinic with its one-off days
+// (teamMembers carries both), the clinic's for someone who never set any; null
+// when nothing is configured, [] for a day off. Not workingWindowsFor: that is
+// whoever's tab is open, or everyone's union, so it offered hours this
+// practitioner does not work -- and the grid's visible 08:00-21:00 stood in
+// for the hours themselves.
+function checkoutWindowsFor(day: Date): [string, string][] | null {
+  const clinicHours = store.currentClinic?.business_hours as BusinessHours | null | undefined
+  const pid = checkoutRow.value?.practitioner_id
+  if (!pid) return unionWorkingWindows(day, clinicHours, clinicTeamMembers.value.map((m) => m.business_hours))
+  const hours = (teamMembers.value.find((m) => m.id === pid)?.business_hours ?? null) as BusinessHours | null
+  return hoursKnownOn(day, clinicHours, hours) ? practitionerWindowsOn(day, clinicHours, hours) : null
 }
 // The slot of the column a click on a card landed in.
 function pickSlotUnder(e: MouseEvent) {
@@ -5854,7 +5862,7 @@ function showNowLineOn(day: Date) {
       :day-start-hour="startHour"
       :day-end-hour="endHour"
       :step-min="SLOT_MIN"
-      :is-open-day="isOpenDayForCheckout"
+      :windows-for="checkoutWindowsFor"
       :read-only="readOnly"
       :initial-pick="checkoutPick"
       @close="closeCheckout"

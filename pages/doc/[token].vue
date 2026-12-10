@@ -7,6 +7,7 @@ definePageMeta({ layout: false })
 // saved choice on this device, else what their browser asks for (useLang).
 // Resolved before the first await, where the server still has the request.
 const t = useT()
+const { preference } = useLang()
 const route = useRoute()
 const token = route.params.token as string
 const supabase = useSupabaseClient()
@@ -17,6 +18,13 @@ const fields = ref<DocField[]>([])
 const accountName = ref('')
 const saving = ref(false)
 const error = ref('')
+// What the document itself is written in: the clinic's Spanish unless it was
+// sent as a translation. The page declares that, not the interface language
+// around it -- under lang="en" a Catalan phone's Chrome "translated from
+// English" and left half the Spanish as it was. The buttons, which are in the
+// interface language, say so on their own.
+const docLanguage = ref('es')
+useHead({ htmlAttrs: { lang: () => docLanguage.value } })
 
 onMounted(async () => {
   // Tokens are uuids. Anything else (a link built from a template's example
@@ -31,8 +39,9 @@ onMounted(async () => {
     phase.value = 'not_found'
     return
   }
-  const parsed = data as unknown as { title: string; fields: DocField[]; completed_at: string | null; account_name: string }
+  const parsed = data as unknown as { title: string; fields: DocField[]; completed_at: string | null; account_name: string; language?: string | null }
   title.value = parsed.title
+  docLanguage.value = parsed.language || 'es'
   fields.value = Array.isArray(parsed.fields) ? parsed.fields : []
   accountName.value = parsed.account_name
   phase.value = parsed.completed_at ? 'done' : 'fill'
@@ -83,7 +92,7 @@ async function submit() {
             <DocBlocks :fields="fields" mode="fill" @update:fields="fields = $event" />
           </div>
           <p v-if="error" class="mt-3 text-sm text-danger-text">{{ error }}</p>
-          <UiBtn type="button" variant="primary" class="mt-5 w-full" :disabled="saving" @click="submit">
+          <UiBtn type="button" variant="primary" class="mt-5 w-full" :lang="preference" :disabled="saving" @click="submit">
             {{ saving ? t('Submitting…', 'Enviando…') : t('Submit', 'Enviar') }}
           </UiBtn>
         </div>

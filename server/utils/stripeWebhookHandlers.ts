@@ -105,7 +105,7 @@ export async function handleStripeEvent(
   async function recordPackageCharge(patientId: string, packagePurchaseId: string, amountCents: number, paymentIntentId: string | null) {
     const { data: pkg } = await supabase
       .from('package_purchases')
-      .select('package_name, price_cents, sessions_total, installments, installment_cents')
+      .select('package_name, price_cents, sessions_total, installments, installment_cents, installment_amounts')
       .eq('id', packagePurchaseId)
       .eq('account_id', accountId)
       .maybeSingle()
@@ -143,7 +143,7 @@ export async function handleStripeEvent(
         .neq('id', payment.id)
         .or('purpose.is.null,purpose.neq.on_account')
       const paidBeforeCents = (earlier ?? []).reduce((sum, p) => sum + p.amount_cents, 0)
-      installment = installmentBeingPaid({ installments: pkg.installments, installmentCents: pkg.installment_cents }, paidBeforeCents, amountCents)
+      installment = installmentBeingPaid({ installments: pkg.installments, installmentCents: pkg.installment_cents, installmentAmounts: pkg.installment_amounts }, paidBeforeCents, amountCents)
     }
 
     // An autopay instalment describes the share of the bono it buys, exactly

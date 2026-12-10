@@ -1,5 +1,5 @@
 import { dischargeRecallDate, MAINTENANCE_COLUMNS, maintenanceConfig, maintenancePreset, previousCadence, renewalDue, type MaintenanceConfig, type MaintenanceRow, type PlanShape, type RenewalKind } from '../utils/planRenewal'
-import { readInstallmentOptions } from '../utils/bonoInstallments'
+import { optionTotalCents, purchasePlanColumns, readInstallmentOptions } from '../utils/bonoInstallments'
 import { CARE_PLAN_TEMPLATE_COLUMNS, readCarePlanTemplate, sortCarePlanTemplates, type CarePlanTemplate } from '../utils/carePlanTemplates'
 
 // What comes after a care plan, read and done in one place: the review card
@@ -282,7 +282,7 @@ export function usePlanRenewal(o: {
         }
       } else if (withBono && pkg) {
         const option = installments.value > 1 ? (readInstallmentOptions(pkg.installment_options).find((x) => x.installments === installments.value) ?? null) : null
-        const priceCents = option ? option.installments * option.installmentCents : pkg.price_cents
+        const priceCents = option ? optionTotalCents(option) : pkg.price_cents
         const { data: purchase, error: e } = await supabase
           .from('package_purchases')
           .insert({
@@ -292,8 +292,7 @@ export function usePlanRenewal(o: {
             package_name: pkg.name,
             sessions_total: pkg.session_count,
             price_cents: priceCents,
-            installments: option?.installments ?? null,
-            installment_cents: option?.installmentCents ?? null,
+            ...purchasePlanColumns(option),
             invoice_id: null,
             owed_cents: priceCents,
             created_by: o.teamMemberId(),

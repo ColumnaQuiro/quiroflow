@@ -92,7 +92,7 @@ export interface PromptPackage {
   /** Paid at once. */
   priceCents: number
   /** Paying it in plazos instead, each option priced by the clinic (Settings > Bonos). */
-  installments?: { installments: number; installmentCents: number }[]
+  installments?: { installments: number; amountsCents: number[] }[]
 }
 
 /**
@@ -126,8 +126,13 @@ export function laterPricesSection(opts: { sessions: PromptType[]; packages: Pro
       // may cost more in all, and quoting "2 x 250" off a 500 price would be
       // wrong the day the clinic charges 2 x 260.
       const split = (p.installments ?? [])
-        .filter((o) => o.installments > 1 && o.installmentCents > 0)
-        .map((o) => `${o.installments} payments of ${euros(o.installmentCents)} (${euros(o.installments * o.installmentCents)} in all)`)
+        .filter((o) => o.installments > 1 && o.amountsCents.length === o.installments && o.amountsCents.every((c) => c > 0))
+        .map((o) => {
+          const total = euros(o.amountsCents.reduce((sum, c) => sum + c, 0))
+          return o.amountsCents.every((c) => c === o.amountsCents[0])
+            ? `${o.installments} payments of ${euros(o.amountsCents[0])} (${total} in all)`
+            : `${o.installments} payments: ${o.amountsCents.map(euros).join(', then ')} (${total} in all)`
+        })
       return `- ${p.name}: ${p.sessions} sessions for ${euros(p.priceCents)} paid at once (${euros(Math.round(p.priceCents / p.sessions))} a session)${split.length ? `; or in ${split.join(', or ')}` : ''}`
     })
   if (!sessions.length && !packages.length) return ''

@@ -2,6 +2,7 @@
 import { carePlanCadenceLabel } from '../../utils/carePlanCadence'
 import { maintenancePreset } from '../../utils/planRenewal'
 import { formatEur } from '../../utils/billing'
+import { installmentOptionLabel } from '../../utils/bonoInstallments'
 
 // "Revisión": the patient's care plan is ending (utils/planRenewal.ts), so
 // the visit carries the review -- in one place, how it went (pain at the start
@@ -162,7 +163,7 @@ const field = 'h-9 rounded-ctl border border-line-control bg-surface px-2.5 text
           <label v-if="canSellBono && packageId && !membershipChosen && packageOptions.length" class="flex flex-col gap-1 text-[12px] text-ink-muted">{{ t('Paid', 'Forma de pago') }}
             <select v-model.number="installments" :class="field" class="w-56" data-cy="plan-renewal-bono-installments">
               <option :value="1">{{ t(`At once · ${formatEur(packages.find((x) => x.id === packageId)?.price_cents ?? 0)}`, `En un pago · ${formatEur(packages.find((x) => x.id === packageId)?.price_cents ?? 0)}`) }}</option>
-              <option v-for="o in packageOptions" :key="o.installments" :value="o.installments">{{ t(`${o.installments} plazos of ${formatEur(o.installmentCents)}`, `${o.installments} plazos de ${formatEur(o.installmentCents)}`) }}</option>
+              <option v-for="o in packageOptions" :key="o.installments" :value="o.installments">{{ installmentOptionLabel(o, formatEur, t) }}</option>
             </select>
           </label>
         </div>

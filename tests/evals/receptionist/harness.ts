@@ -19,6 +19,8 @@ import { chosenOfferedTime, chosenTimeNote } from '~/utils/receptionistFollowThr
 import { clinicDateOf, startOfLocalDate, wallClockToUtc } from '~/utils/clinicClock'
 import { changeNoticeNote, cleanSlots, isNoticeWorthStating, noticeHours } from '~/utils/receptionistConversion'
 import { formAnswerToHandOverNow, formHandOverNote, formHandOverReason, type LeadFormAnswer, type LeadOrigin } from '~/utils/receptionistLeadOrigin'
+import { depositBookedLine, depositConsentRefusal, depositDueAt, depositLinkText, depositNeedsConsent, depositOfferLine, type TypeDeposit } from '~/utils/depositRelease'
+import type { BookedDetails } from '~/utils/receptionistOffers'
 import { ALL_TYPES, BOOKED, CLINIC, CLINIC_DETAILS, KNOWLEDGE, NOW, PACKAGES, PRACTITIONERS, TIME_ZONE } from './fixtures'
 
 /** The model production uses (receptionistDraft.ts, patientReplyDraft.ts). */
@@ -78,7 +80,12 @@ export interface Scenario {
   knowledge?: { title: string; lines: string[] }[]
   /** The clinic's own escalation rules, as it writes them; none when left out. */
   escalationRules?: { rule: string; action: string }[]
+  /** A type that asks for a deposit on every booking (utils/depositRelease.ts): its id, and the deposit. */
+  deposit?: { typeId: string } & TypeDeposit
 }
+
+/** The pay link the stand-in book_appointment hands out for a deposit. */
+export const EVAL_PAY_LINK = 'https://app.clinicademo.example/api/pay/demo-token'
 
 export interface EvalResult {
   text: string
@@ -207,6 +214,12 @@ export async function runScenario(scenario: Scenario, apiKey: string, injected?:
 
   const stillBooked = [...booked]
   const offeredTypes = [...types, ...adOnly]
+  // As production reads them for book_appointment: the clinic's last message
+  // (theirs, a colleague's or an automation's), and what they wrote since.
+  const lastClinic = scenario.conversation.map((t) => t.from).findLastIndex((from) => from !== 'them')
+  const clinicLastWords = lastClinic >= 0 ? scenario.conversation[lastClinic]!.text : null
+  const theirWords = scenario.conversation.slice(lastClinic + 1).filter((t) => t.from === 'them').map((t) => t.text)
+  const depositOf = (type: SlotType): TypeDeposit | null => scenario.deposit && scenario.deposit.typeId === type.id ? { amountCents: scenario.deposit.amountCents, hoursToPay: scenario.deposit.hoursToPay } : null
   const freeAt = (type: SlotType, date: string, time: string) => {
     const day = availability([type], startOfLocalDate(date, TIME_ZONE), 1, own)
     return Boolean(day?.groups.some((g) => g.days.some((d) => d.date === date && d.times.includes(time))))
@@ -238,8 +251,28 @@ export async function runScenario(scenario: Scenario, apiKey: string, injected?:
       if (value.move_visit_on && !moving) return { content: `They have no booked visit at ${value.move_visit_on}. Their visits: ${stillBooked.map((b) => stamp(b.startsAt)).join(', ') || 'none'}.`, isError: true }
       const type = moving ? moving.type : findTypeByName(offeredTypes, value.appointment_type)
       if (!type) return { content: `Name the type exactly as one of: ${offeredTypes.map((t) => t.name).join(', ')}. Call the tool again now with the one that fits what they asked for. A wrong name is not a reason to hand over, and do not say it is booked yet.`, isError: true }
+      // As production: a deposit nobody has told them about is asked first.
+      const deposit = moving ? null : depositOf(type)
+      if (deposit && value.date && value.time && depositNeedsConsent(deposit, clinicLastWords, theirWords)) return { content: depositConsentRefusal(type.name, value.date, value.time, deposit), isError: true }
       if (!value.date || !value.time || !freeAt(type, value.date, value.time)) return { content: `${value.time} on ${value.date} is not free for ${type.name}. Offer another free time; do not say it is booked.`, isError: true }
-      return { content: `${moving ? 'Moved' : 'Booked'}: ${type.name}, ${value.date} ${value.time}, with ${own ? 'Marta Ríos' : 'Laura Vidal'}. Tell them, with the day and time in words.`, isError: false }
+      const who = own ? 'Marta Ríos' : 'Laura Vidal'
+      const dueAt = deposit ? depositDueAt(NOW, new Date(wallClockToUtc(value.date, value.time, TIME_ZONE)), deposit.hoursToPay)?.toISOString() ?? null : null
+      const words = (language: 'es' | 'en') => depositLinkText({ amountCents: deposit!.amountCents, link: EVAL_PAY_LINK, dueAt, timeZone: TIME_ZONE, language })
+      const booked: BookedDetails = {
+        moved: Boolean(moving),
+        typeName: type.name,
+        slot: { date: value.date, time: value.time },
+        practitionerName: who,
+        quiet: false,
+        address: null,
+        near: [],
+        earlierOffer: false,
+        noticeRuleMayApply: false,
+        forSomeoneElse: false,
+        deposit: deposit ? { link: EVAL_PAY_LINK, words: { es: words('es'), en: words('en') } } : null,
+      }
+      const depositLine = deposit ? ` ${depositBookedLine({ amountCents: deposit.amountCents, link: EVAL_PAY_LINK, dueAt, timeZone: TIME_ZONE })}` : ''
+      return { content: `${moving ? 'Moved' : 'Booked'}: ${type.name}, ${value.date} ${value.time}, with ${who}. Tell them, with the day and time in words.${depositLine}`, isError: false, booked }
     },
     cancel: async (input) => {
       const value = input as { visit_on?: string }
@@ -264,8 +297,10 @@ export async function runScenario(scenario: Scenario, apiKey: string, injected?:
       const free = checked ? slots.filter((slot) => freeAt(type!, slot.date, slot.time)) : slots
       if (!free.length) return { content: `None of those times is free for ${type!.name}. Do not offer them: look at the Booking list or call find_free_times again, and offer times that are listed.`, isError: true }
       const who = own ? 'Marta Ríos' : 'Laura Vidal'
-      onOffered(free, { slots: free.map((slot) => ({ ...slot, practitionerName: checked ? who : null })), typeName: moving ? null : type?.name ?? null, moveVisitOn: moving ? stamp(moving.startsAt) : null, pinned: false, anyChiropractor: false, auto: checked })
-      return { content: `These ${free.length === 1 ? 'time goes' : `${free.length} times go`} under your reply as buttons to tap, with "another day" after them.${checked ? ` They are: ${free.map((slot) => `${slot.date} ${slot.time} with ${who}`).join('; ')}. If you say who a time is with, say exactly that.` : ''} Write the reply: name the same times in words, and ask which they prefer. Do not say there are buttons.`, isError: false }
+      const deposit = !moving && type ? depositOf(type) : null
+      onOffered(free, { slots: free.map((slot) => ({ ...slot, practitionerName: checked ? who : null })), typeName: moving ? null : type?.name ?? null, moveVisitOn: moving ? stamp(moving.startsAt) : null, pinned: false, anyChiropractor: false, auto: checked, ...(deposit ? { deposit } : {}) })
+      const depositLine = deposit ? ` ${depositOfferLine(type!.name, deposit)}` : ''
+      return { content: `These ${free.length === 1 ? 'time goes' : `${free.length} times go`} under your reply as buttons to tap, with "another day" after them.${checked ? ` They are: ${free.map((slot) => `${slot.date} ${slot.time} with ${who}`).join('; ')}. If you say who a time is with, say exactly that.` : ''}${depositLine} Write the reply: name the same times in words, and ask which they prefer. Do not say there are buttons.`, isError: false }
     },
     waitlist: async () => ({ content: 'On the waiting list. Tell them the clinic will let them know if a time frees up; do not promise one.', isError: false }),
     stopFollowUps: async () => ({ content: 'Done: no more follow-ups. Say goodbye in one short sentence.', isError: false }),

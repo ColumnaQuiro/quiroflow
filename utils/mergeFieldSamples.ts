@@ -28,6 +28,8 @@ export const MERGE_FIELD_SAMPLES: Record<string, string> = {
   invoice_number: 'F-2026-0142',
   invoice_amount_owed: '45,00 €',
   invoice_pay_link: 'https://app.quiroflow.com/api/pay/ejemplo',
+  deposit_visit_datetime: 'jueves 23 de octubre a las 10:00',
+  deposit_due_datetime: 'miércoles 22 de octubre a las 18:00',
   practitioner_first_name: 'Ana',
   appointment_practitioner_first_name: 'Ana',
   last_visit_month: 'julio',
@@ -47,6 +49,8 @@ const ENGLISH: Record<string, string> = {
   earlier_slot_datetime: 'Friday 17, 18:30',
   earlier_visit_datetime: 'Thursday 23, 10:00',
   invoice_amount_owed: '€45.00',
+  deposit_visit_datetime: 'Thursday 23 October at 10:00',
+  deposit_due_datetime: 'Wednesday 22 October at 18:00',
   last_visit_month: 'July',
   time_since_last_visit: '4 months',
 }

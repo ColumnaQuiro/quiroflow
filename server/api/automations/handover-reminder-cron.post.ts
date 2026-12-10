@@ -8,6 +8,7 @@ import { handOverUnansweredCancelQuestions } from '~/server/utils/receptionistPe
 import { resumeHeldReplies } from '~/server/utils/receptionistHeld'
 import { runDueFollowUps } from '~/server/utils/receptionistFollowUps'
 import { handOverAcceptedUnbooked } from '~/server/utils/receptionistOffers'
+import { runDueDeposits } from '~/server/utils/depositRelease'
 
 // One more push for a handover nobody has answered.
 //
@@ -74,6 +75,13 @@ export default defineEventHandler(async (event) => {
     return [] as { id: string; outcome: string }[]
   })
 
+  // Deposits with a deadline: a reminder before it, the visit released at it
+  // when nothing was paid, a thank-you when it was (depositRelease.ts).
+  const deposits = await runDueDeposits(event, supabase, now).catch((err) => {
+    console.error('[handover-reminder-cron] could not run the deposit deadlines:', (err as Error)?.message ?? err)
+    return [] as { id: string; outcome: string }[]
+  })
+
   // Every open handover a person (or the receptionist, taken back) has since
   // answered is ticked off now, not only the overdue ones not yet reminded:
   // 46 open at one clinic and 36 at another, most answered on WhatsApp
@@ -98,7 +106,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 500, statusMessage: 'Could not read handover tasks' })
   }
   const rows = tasks ?? []
-  if (rows.length === 0) return { reminded: [] as string[], answered: [] as string[], tickedOff, cancelQuestions, heldReplies, followUps, acceptedUnbooked }
+  if (rows.length === 0) return { reminded: [] as string[], answered: [] as string[], tickedOff, cancelQuestions, heldReplies, followUps, acceptedUnbooked, deposits }
 
   const accountIds = [...new Set(rows.map((t) => t.account_id))]
   const since = rows.reduce((min, t) => (t.created_at < min ? t.created_at : min), rows[0]!.created_at)
@@ -148,7 +156,7 @@ export default defineEventHandler(async (event) => {
   }
 
   // The ids, not just counts: a background job nobody watches.
-  return { reminded, answered, tickedOff, cancelQuestions, heldReplies, followUps, acceptedUnbooked }
+  return { reminded, answered, tickedOff, cancelQuestions, heldReplies, followUps, acceptedUnbooked, deposits }
 })
 
 /** How far back an open handover is still looked at to tick it off. */

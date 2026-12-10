@@ -24,6 +24,8 @@ import { BROUGHT_RELATIONS, MINOR_AGE, REPEAT_CHANGE_LIMIT, repeatChangeRefusal,
 import { offeredTypeAt } from '~/utils/receptionistFollowThrough'
 import { waitlistTimeFromReceptionist } from '~/utils/waitlistOffer'
 import { relativeVisitMentioned, relativeVisitRefusal } from '~/utils/receptionistRelativeVisit'
+import { depositBookedLine, depositConsentRefusal, depositLinkText, depositNeedsConsent, depositOfferLine } from '~/utils/depositRelease'
+import { markLinkSent, requestDeposit } from '~/server/utils/depositRelease'
 import type { BookedDetails, StoredOffer, StoredOfferSlot } from '~/utils/receptionistOffers'
 
 // The AI receptionist booking a visit, or moving one, on its own -- only when
@@ -358,6 +360,12 @@ export interface BookingContext {
   offerAfterKeptRefused?: boolean
   /** ask_why_cancelled is offered in this reply, so a cancelled first visit's reason is asked with it. */
   asksWhyCancelled?: boolean
+  /**
+   * The clinic's last message in the conversation: book_appointment reads
+   * whether it already told them a deposit is owed (utils/depositRelease.ts)
+   * before booking a type that asks for one.
+   */
+  clinicLastWords?: string | null
 }
 
 type ToolResult = { content: string; isError: boolean }
@@ -547,6 +555,13 @@ export function bookingTool(ctx: BookingContext): (input: unknown) => Promise<Bo
       }
     }
 
+    // A type that asks for a deposit is booked only once they know: the
+    // clinic said so (with the times it offered, or asking), or they did.
+    // Otherwise they are asked first, and their yes is the next message.
+    if (!moving && type.deposit && depositNeedsConsent(type.deposit, ctx.clinicLastWords, ctx.theirWords)) {
+      return { content: depositConsentRefusal(type.name, date, time, type.deposit), isError: true }
+    }
+
     // Free now, and with whom: the visit's own practitioner first for a move,
     // then the patient's own, then anyone the list was built from.
     const dayStart = startOfLocalDate(date, ctx.timeZone)
@@ -705,6 +720,25 @@ export function bookingTool(ctx: BookingContext): (input: unknown) => Promise<Bo
       console.error('[receptionist] after booking:', (err as Error)?.message ?? err)
     }
 
+    // The deposit its type asks for: the invoice, the deadline, and the link
+    // in this reply (receptionistModel adds it if the words leave it out).
+    let deposit: BookedDetails['deposit'] = null
+    let depositLine = ''
+    if (!moving && type.deposit) {
+      try {
+        const asked = await requestDeposit(writer, getRequestURL(ctx.event).origin, appointmentId)
+        if (asked) {
+          await markLinkSent(writer, appointmentId)
+          const words = (language: 'es' | 'en') => depositLinkText({ amountCents: asked.amountCents, link: asked.payLink, dueAt: asked.dueAt, timeZone: ctx.timeZone, language })
+          deposit = { link: asked.payLink, words: { es: words('es'), en: words('en') } }
+          depositLine = depositBookedLine({ amountCents: asked.amountCents, link: asked.payLink, dueAt: asked.dueAt, timeZone: ctx.timeZone })
+        }
+      } catch (err) {
+        console.error(`[receptionist] could not ask for the deposit on ${appointmentId}:`, (err as Error)?.message ?? err)
+        await ctx.onBooked(`No he podido crear el depósito de esta cita (${type.name}); revisad el cobro desde su ficha.`).catch(() => {})
+      }
+    }
+
     const whenEn = new Date(window.startsAt).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: ctx.timeZone })
     // Their other visits close to the new time. One moved "to next week"
     // landed the day after a visit they already had there, and nobody told
@@ -728,6 +762,7 @@ export function bookingTool(ctx: BookingContext): (input: unknown) => Promise<Bo
         lateMove ? changeNoticeNote(moveNotice, priorMoves, 'moved') : '',
         near.length ? `They also have ${near.length === 1 ? 'a visit' : 'visits'} on ${near.join(' and ')}: mention ${near.length === 1 ? 'it' : 'them'}, and ask whether they want to keep ${near.length === 1 ? 'it' : 'them'}.` : '',
         address ? `It is their first visit: give them the clinic's address, ${address}.` : '',
+        depositLine,
         earlierLine,
       ].filter(Boolean).join(' '),
       isError: false,
@@ -745,6 +780,7 @@ export function bookingTool(ctx: BookingContext): (input: unknown) => Promise<Bo
         earlierOffer: Boolean(earlier),
         noticeRuleMayApply: lateMove,
         forSomeoneElse: Boolean(child || relative || brought),
+        deposit,
       },
     }
   }
@@ -1484,6 +1520,11 @@ export function offerTimesTool(ctx: BookingContext, onOffered: (slots: OfferedSl
         offer = { slots: asked, typeName: named?.name ?? null, moveVisitOn: null, pinned: false, anyChiropractor: false, auto: false }
       }
     }
+    // A new visit of a type that asks for a deposit: said with the offer, so
+    // accepting a time is accepting the deposit too (book_appointment asks
+    // first otherwise). A move keeps the visit, and its deposit, as they are.
+    const depositType = moving ? null : (type ?? named)
+    if (depositType?.deposit) offer = { ...offer, deposit: depositType.deposit }
     onOffered(slots.map(({ date, time }) => ({ date, time })), offer)
     if (ctx.conversation) {
       const minutes = named?.durationMinutes ?? type?.durationMinutes ?? Math.max(30, ...[...ctx.booked.types, ...ctx.types].map((t) => t.durationMinutes || 0))
@@ -1503,7 +1544,8 @@ export function offerTimesTool(ctx: BookingContext, onOffered: (slots: OfferedSl
     }
     const withWhom = slots.some((slot) => slot.practitionerName) ? ` They are: ${slots.map((slot) => `${slot.date} ${slot.time}${slot.practitionerName ? ` with ${slot.practitionerName}` : ''}`).join('; ')}. If you say who a time is with, say exactly that.` : ''
     const notFree = dropped.length ? ` Not offered, because ${dropped.length === 1 ? 'it is' : 'they are'} not free: ${dropped.map((slot) => `${slot.date} ${slot.time}`).join(', ')}. Do not name ${dropped.length === 1 ? 'it' : 'them'}.` : ''
-    return { content: `These ${slots.length === 1 ? 'time goes' : `${slots.length} times go`} under your reply as buttons to tap, with "another day" after them.${withWhom}${notFree} Write the reply: name the same times in words, and ask which they prefer. Do not say there are buttons.`, isError: false }
+    const depositLine = depositType?.deposit ? ` ${depositOfferLine(depositType.name, depositType.deposit)}` : ''
+    return { content: `These ${slots.length === 1 ? 'time goes' : `${slots.length} times go`} under your reply as buttons to tap, with "another day" after them.${withWhom}${notFree}${depositLine} Write the reply: name the same times in words, and ask which they prefer. Do not say there are buttons.`, isError: false }
   }
 }
 

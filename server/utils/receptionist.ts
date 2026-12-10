@@ -21,6 +21,7 @@ import { DEFAULT_CLINIC_TIMEZONE, clinicDateOf, startOfLocalDate } from '~/utils
 import { practitionerHoursAt, type BusinessHours, type DayHoursRow } from '~/utils/businessHours'
 import type { OnlineBookingWindows } from '~/utils/bookingSlots'
 import { patientAge } from '~/utils/patientAge'
+import { typeAsksForDeposit } from '~/utils/depositRelease'
 import { hasReceptionist } from '~/server/utils/requireGrowth'
 import { TRIAL_ALLOWANCE_COLUMNS, trialAllowanceUsedUp } from '~/server/utils/receptionistUsage'
 
@@ -137,6 +138,12 @@ export interface OfferedType extends PromptType {
   onlineWindows?: OnlineBookingWindows | null
   /** appointment_types.places_per_slot, only when above one: how many it takes at one start. */
   placesPerSlot?: number
+  /**
+   * The deposit the receptionist asks for before booking it
+   * (deposit_on_every_booking, utils/depositRelease.ts), only where there is
+   * one: the type's deposit, or its price; and the hours they have to pay.
+   */
+  deposit?: { amountCents: number; hoursToPay: number | null }
 }
 
 /**
@@ -285,7 +292,7 @@ export async function loadPackagePrices(supabase: SupabaseClient<Database>, acco
 export function readAccountTypes(supabase: SupabaseClient<Database>, accountId: string) {
   return supabase
     .from('appointment_types')
-    .select('id, name, duration_minutes, archived_at, sort_order, stage, online_bookable_by, for_minors, for_referrals, default_price_cents, practitioner_ids, online_booking_windows, places_per_slot')
+    .select('id, name, duration_minutes, archived_at, sort_order, stage, online_bookable_by, for_minors, for_referrals, default_price_cents, practitioner_ids, online_booking_windows, places_per_slot, online_payment_required, online_deposit_cents, deposit_on_every_booking, deposit_hours_to_pay')
     .eq('account_id', accountId)
 }
 
@@ -670,7 +677,7 @@ export function uniqueTypes(...lists: OfferedType[][]): OfferedType[] {
   return [...seen.values()]
 }
 
-export function toOfferedType(type: { id: string; name: string; duration_minutes: number; stage?: string | null; online_bookable_by?: string | null; for_minors?: boolean | null; for_referrals?: boolean | null; default_price_cents?: number | null; practitioner_ids?: string[] | null; online_booking_windows?: unknown; places_per_slot?: number | null }): OfferedType {
+export function toOfferedType(type: { id: string; name: string; duration_minutes: number; stage?: string | null; online_bookable_by?: string | null; for_minors?: boolean | null; for_referrals?: boolean | null; default_price_cents?: number | null; practitioner_ids?: string[] | null; online_booking_windows?: unknown; places_per_slot?: number | null; online_payment_required?: boolean | null; online_deposit_cents?: number | null; deposit_on_every_booking?: boolean | null; deposit_hours_to_pay?: number | null }): OfferedType {
   return {
     id: type.id,
     name: type.name,
@@ -684,6 +691,7 @@ export function toOfferedType(type: { id: string; name: string; duration_minutes
     // Only where it has them: a type with none must compare equal to what it was.
     ...(type.online_booking_windows ? { onlineWindows: type.online_booking_windows as OnlineBookingWindows } : {}),
     ...((type.places_per_slot ?? 1) > 1 ? { placesPerSlot: type.places_per_slot! } : {}),
+    ...(typeAsksForDeposit(type, 'receptionist') ? { deposit: { amountCents: (type.online_deposit_cents ?? type.default_price_cents)!, hoursToPay: type.deposit_hours_to_pay ?? null } } : {}),
   }
 }
 

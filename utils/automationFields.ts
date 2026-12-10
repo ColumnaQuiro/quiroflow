@@ -10,6 +10,7 @@ import type { EmailTheme } from './emailDesign'
 import { earlierVisitLanguage, earlierVisitWhen } from './earlierVisitOffer'
 import { mergeFieldSample } from './mergeFieldSamples'
 import { appLinksText } from './appLinks'
+import { depositLanguage, depositWhen } from './depositRelease'
 
 export const DEFAULT_TIMEZONE = 'Europe/Madrid'
 
@@ -37,6 +38,13 @@ export interface MergeContext {
   invoiceNumber?: string
   invoiceAmountOwed?: string
   invoicePayLink?: string
+  /**
+   * A deposit owed on a visit (utils/depositRelease.ts): the visit, and when
+   * it is released if still unpaid, written in the language the template
+   * goes out in.
+   */
+  depositVisitAt?: string
+  depositDueAt?: string
   /**
    * An email step's form, /doc/<token>: the patient's own copy of the form the
    * step chose (config.doc_template_id), made when that email goes out.
@@ -212,6 +220,10 @@ function fieldValue(recipient: MergeRecipient, source: string, context?: MergeCo
   if (source === 'invoice_number') return context?.invoiceNumber ?? ''
   if (source === 'invoice_amount_owed') return context?.invoiceAmountOwed ?? ''
   if (source === 'invoice_pay_link') return context?.invoicePayLink ?? ''
+  if (source === 'deposit_visit_datetime' || source === 'deposit_due_datetime') {
+    const at = source === 'deposit_visit_datetime' ? context?.depositVisitAt : context?.depositDueAt
+    return at ? depositWhen(at, timeZone, depositLanguage(context?.language)) : ''
+  }
   if (source === 'form_link') return context?.formUrl ?? ''
   // The clinic's online booking page -- what a "come back" message asks them to use.
   if (source === 'booking_link') return context?.bookingUrl ?? ''

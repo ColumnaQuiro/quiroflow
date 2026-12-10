@@ -6,6 +6,7 @@ import { sanitizeSearchToken, searchNameFilter, distinctPreferredName } from '~/
 import { COUNTRIES_BY_NAME } from '~/utils/countries'
 import { splitDialPrefix } from '~/utils/phone'
 import { formatEur, formatTime } from '~/utils/billing'
+import { typeAsksForDeposit } from '~/utils/depositRelease'
 import { findFreeSlots, firstClash, type Busy } from '~/utils/freeSlots'
 import { seriesProblems, seriesStarts, type RepeatRule, type SeriesProblem } from '~/utils/repeatSeries'
 import { visitMarkerLabel } from '~/utils/carePlanVisitMarkers'
@@ -143,6 +144,25 @@ onMounted(async () => {
 })
 
 const selectedAppointmentType = computed(() => props.appointmentTypes.find((x) => x.id === appointmentTypeId.value))
+
+// A type that asks for a deposit on every booking (Settings › Appointment
+// types › payment): the desk can send the link by WhatsApp with the booking,
+// and the time is released if it is not paid (server/utils/depositRelease.ts).
+// Read for the type chosen, not carried by calendar_reference.
+const typeDeposit = ref<{ amountCents: number; hoursToPay: number | null } | null>(null)
+const askDeposit = ref(true)
+watch(
+  appointmentTypeId,
+  async (id) => {
+    typeDeposit.value = null
+    if (!id) return
+    const { data } = await supabase.from('appointment_types').select('online_payment_required, deposit_on_every_booking, online_deposit_cents, default_price_cents, deposit_hours_to_pay').eq('id', id).maybeSingle()
+    if (appointmentTypeId.value !== id || !data) return
+    const asks = typeAsksForDeposit(data, 'staff')
+    typeDeposit.value = asks ? { amountCents: data.online_deposit_cents ?? data.default_price_cents ?? 0, hoursToPay: data.deposit_hours_to_pay } : null
+  },
+  { immediate: true },
+)
 const durationFor = (typeId: string, practId: string) => {
   const type = props.appointmentTypes.find((x) => x.id === typeId)
   return type ? effectiveDuration(type.duration_minutes, typeId, practId, overrides.value) : 30
@@ -833,6 +853,8 @@ async function book(requested: Date[]) {
   // not a confirmation per visit (send-series-confirmation).
   if (sendConfirmation.value && createdIds.length === 1) useStaffFetch('/api/appointments/send-confirmation', { method: 'POST', body: { appointmentId: createdIds[0] } }).catch(() => {})
   if (sendConfirmation.value && createdIds.length > 1) useStaffFetch('/api/appointments/send-series-confirmation', { method: 'POST', body: { appointmentIds: createdIds } }).catch(() => {})
+  // Its deposit, for one visit not paid here and now.
+  if (typeDeposit.value && askDeposit.value && !collectPayment.value && createdIds.length === 1) useStaffFetch('/api/appointments/request-deposit', { method: 'POST', body: { appointmentId: createdIds[0] } }).catch(() => {})
   if (failed) return
   // The payment belongs to the first visit asked for, even when a retry is
   // only booking the dates after it.
@@ -1170,6 +1192,13 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
         <label class="flex min-h-9 touch:min-h-11 items-center gap-2 text-[13px] text-ink-700">
           <input v-model="sendConfirmation" type="checkbox" class="h-4 w-4 accent-brand" data-cy="create-send-confirmation" />
           {{ t('Send WhatsApp confirmation', 'Enviar confirmación por WhatsApp') }}
+        </label>
+        <label v-if="typeDeposit && !collectPayment && repeat === 'none'" class="flex min-h-9 touch:min-h-11 items-center gap-2 text-[13px] text-ink-700">
+          <input v-model="askDeposit" type="checkbox" class="h-4 w-4 accent-brand" data-cy="create-ask-deposit" />
+          <span>
+            {{ t(`Ask for the ${formatEur(typeDeposit.amountCents)} deposit by WhatsApp`, `Pedir el depósito de ${formatEur(typeDeposit.amountCents)} por WhatsApp`) }}
+            <span v-if="typeDeposit.hoursToPay" class="text-ink-muted">· {{ t(`released if unpaid in ${typeDeposit.hoursToPay} h`, `se libera si no se paga en ${typeDeposit.hoursToPay} h`) }}</span>
+          </span>
         </label>
         <!-- Here rather than at the end of the scrolling body, where a failed
         booking's message sat under this footer and out of sight. -->

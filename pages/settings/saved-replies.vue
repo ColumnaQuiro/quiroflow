@@ -48,9 +48,12 @@ function show(r: SavedReply) {
 }
 
 // A failed save keeps the reply open with its edits rather than switching
-// away and dropping them; a click while a save is in flight is ignored.
+// away and dropping them. A click while a save is in flight waits for it
+// instead of being dropped: dropping "New reply" left the open reply in the
+// editor, and what was typed next went into it.
 async function openReply(r: SavedReply) {
-  if (r.id === activeId.value || saving.value) return
+  if (inFlight && !(await inFlight)) return
+  if (r.id === activeId.value) return
   if (dirty.value && !(await save())) return
   show(r)
 }
@@ -59,9 +62,12 @@ async function openReply(r: SavedReply) {
 // "Untitled reply".
 const creating = ref(false)
 async function newReply() {
-  if (saving.value || creating.value) return
-  if (dirty.value && !(await save())) return
+  if (creating.value) return
   creating.value = true
+  if ((inFlight && !(await inFlight)) || (dirty.value && !(await save()))) {
+    creating.value = false
+    return
+  }
   const { data, error } = await supabase
     .from('saved_replies')
     .insert({
@@ -98,7 +104,17 @@ onBeforeUnmount(() => {
   if (dirty.value && !saving.value) save()
 })
 
-async function save(): Promise<boolean> {
+// The save in flight, so a click that arrives meanwhile can wait for it.
+let inFlight: Promise<boolean> | null = null
+function save(): Promise<boolean> {
+  if (inFlight) return inFlight
+  inFlight = saveNow().finally(() => {
+    inFlight = null
+  })
+  return inFlight
+}
+
+async function saveNow(): Promise<boolean> {
   const r = active.value
   if (!r) return false
   clearTimeout(typingTimer)

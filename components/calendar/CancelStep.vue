@@ -22,6 +22,8 @@ import { prepaidVisitMoney } from '~/utils/prepaidVisit'
 interface CancelAppointment {
   id: string
   patient_id: string
+  /** Its clinic, whose waitlist the freed slot goes to; the sidebar's when not given. */
+  clinic_id?: string | null
   practitioner_id: string | null
   appointment_type_id: string | null
   starts_at: string
@@ -111,11 +113,11 @@ onMounted(async () => {
     // practitioner who sees only their own patients cannot read other
     // patients' waitlist rows, but the slot goes to whoever is first in line
     // all the same, so the match has to be made against everyone.
-    supabase.rpc('waitlist_waiting_in_clinic', { p_clinic_id: store.currentClinicId! }),
+    supabase.rpc('waitlist_waiting_in_clinic', { p_clinic_id: (props.appointment.clinic_id ?? store.currentClinicId)! }),
     can('billing_access') ? prepaidVisitMoney(supabase, props.appointment.id) : Promise.resolve({ cents: 0, stripeCents: 0 }),
     supabase.from('package_sessions').select('package_purchases(package_name)').eq('appointment_id', props.appointment.id).maybeSingle(),
     // The hours an entry names are read on the clinic's clock, as the server reads them.
-    supabase.from('clinics').select('timezone').eq('id', store.currentClinicId!).maybeSingle(),
+    supabase.from('clinics').select('timezone').eq('id', (props.appointment.clinic_id ?? store.currentClinicId)!).maybeSingle(),
   ])
   const session = sessionRes.data as unknown as { package_purchases: { package_name: string } | null } | null
   bonoSession.value = session ? { packageName: session.package_purchases?.package_name ?? t('the bono', 'el bono') } : null

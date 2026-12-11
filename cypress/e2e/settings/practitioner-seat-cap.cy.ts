@@ -20,20 +20,21 @@ describe('Practitioner seat cap', () => {
         cy.get('[data-cy=team-page]', { timeout: 20000 }).should('have.attr', 'data-ready', 'true')
         cy.contains('[data-cy=team-member-row]', 'Priya Practitioner').click()
         cy.get('[data-cy=member-page]', { timeout: 20000 }).should('have.attr', 'data-ready', 'true')
+        cy.get('[data-cy=detail-tab-agenda]').click()
 
         cy.get('[data-cy=member-practitioner]')
           .as('practitionerToggle')
           .should('have.attr', 'aria-checked', 'false')
           .click()
-        cy.get('[data-cy=member-save]').click()
 
         cy.get('[data-cy=member-seat-refused]').should('contain', 'Your plan covers 1 practitioner(s) and all of them are in use.')
 
-        // Refused by the database, so nothing was saved: the change stays
-        // unsaved on screen, with the reason, rather than looking done.
-        cy.get('[data-cy=member-save-bar]').should('be.visible')
+        // Refused by the database, so nothing was saved: the switch goes back
+        // off, with the reason beside it, rather than looking done.
+        cy.get('@practitionerToggle').should('have.attr', 'aria-checked', 'false')
         cy.reload()
         cy.get('[data-cy=member-page]', { timeout: 20000 }).should('have.attr', 'data-ready', 'true')
+        cy.get('[data-cy=detail-tab-agenda]').click()
         cy.get('[data-cy=member-practitioner]').should('have.attr', 'aria-checked', 'false')
       })
     })
@@ -62,17 +63,18 @@ describe('Practitioner seat cap', () => {
         cy.get('[data-cy=team-page]', { timeout: 20000 }).should('have.attr', 'data-ready', 'true')
         cy.contains('[data-cy=team-member-row]', 'Nour Newseat').click()
         cy.get('[data-cy=member-page]', { timeout: 20000 }).should('have.attr', 'data-ready', 'true')
+        cy.get('[data-cy=detail-tab-agenda]').click()
 
         cy.get('[data-cy=member-practitioner]')
           .as('practitionerToggle')
           .should('have.attr', 'aria-checked', 'false')
           .click()
-        cy.get('[data-cy=member-save]').click()
 
-        cy.get('[data-cy=member-save-bar]').should('not.exist')
+        cy.get('[data-cy=settings-saved]').should('have.attr', 'data-state', 'saved')
         cy.get('[data-cy=member-seat-refused]').should('not.exist')
         cy.reload()
         cy.get('[data-cy=member-page]', { timeout: 20000 }).should('have.attr', 'data-ready', 'true')
+        cy.get('[data-cy=detail-tab-agenda]').click()
         cy.get('@practitionerToggle').should('have.attr', 'aria-checked', 'true')
       })
     })
@@ -99,14 +101,14 @@ describe('Practitioner seat cap', () => {
         cy.get('[data-cy=team-page]', { timeout: 20000 }).should('have.attr', 'data-ready', 'true')
         cy.contains('[data-cy=team-member-row]', 'Tomás Trialseat').click()
         cy.get('[data-cy=member-page]', { timeout: 20000 }).should('have.attr', 'data-ready', 'true')
+        cy.get('[data-cy=detail-tab-agenda]').click()
 
         cy.get('[data-cy=member-practitioner]')
           .as('practitionerToggle')
           .should('have.attr', 'aria-checked', 'false')
           .click()
-        cy.get('[data-cy=member-save]').click()
 
-        cy.get('[data-cy=member-save-bar]').should('not.exist')
+        cy.get('[data-cy=settings-saved]').should('have.attr', 'data-state', 'saved')
         cy.get('[data-cy=member-seat-refused]').should('not.exist')
         cy.get('@practitionerToggle').should('have.attr', 'aria-checked', 'true')
 

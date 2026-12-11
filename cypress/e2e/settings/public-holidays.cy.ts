@@ -12,7 +12,7 @@ const officialClosures = (clinicId: string) =>
   cy.task<Block[]>('db:selectRows', { table: 'availability_blocks', columns: 'public_holiday, note, starts_at', match: { clinic_id: clinicId } }).then((rows) => rows.filter((r) => r.public_holiday).sort((a, b) => a.public_holiday!.localeCompare(b.public_holiday!)))
 
 function openClinic(clinicId: string) {
-  cy.visit(`/settings/clinics/${clinicId}`)
+  cy.visit(`/settings/clinics/${clinicId}#cierres`)
   cy.get('[data-cy=clinic-page]').should('have.attr', 'data-ready', 'true')
 }
 

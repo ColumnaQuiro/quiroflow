@@ -228,7 +228,7 @@ describe('Appointment types', () => {
           typeState(type.id).its('overrides').should('deep.equal', [{ team_member_id: paula.teamMemberId, duration_minutes: 60, price_cents: 7000 }])
 
           // And the person's own page shows it, read-only.
-          cy.visit(`/settings/team/${paula.teamMemberId}`)
+          cy.visit(`/settings/team/${paula.teamMemberId}#agenda`)
           cy.get('[data-cy=member-page][data-ready=true]')
           cy.get('[data-cy=member-overrides]').should('contain.text', 'Primera visita').and('contain.text', '60 min').and('contain.text', '70,00')
 

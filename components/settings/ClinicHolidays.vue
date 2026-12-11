@@ -58,55 +58,67 @@ async function pickRegion(next: string) {
   else region.value = next
 }
 const withVisits = computed(() => (closed.value ?? []).filter((h) => h.booked > 0))
+
+// Everything the card used to say under it, in the «i».
+const info = computed(() =>
+  [
+    t('National and regional, as published in the BOE, this year and the years to come. Each one is added as a closure: remove it there to open that day.', 'Nacionales y de tu comunidad, tal como los publica el BOE, este año y los siguientes. Cada uno se añade como un cierre: quítalo ahí para abrir ese día.'),
+    t('The two local holidays of your town are not in the BOE: add them as closures.', 'Los dos festivos locales de tu municipio no salen en el BOE: añádelos como cierres.'),
+    region.value === 'ES-CN' ? t("Nor is your island's own holiday.", 'Tampoco el festivo de tu isla.') : '',
+    t(`${nextYear}'s are published in October and added by themselves.`, `Los de ${nextYear} se publican en octubre y se añaden solos.`),
+  ]
+    .filter(Boolean)
+    .join(' '),
+)
 </script>
 
 <template>
-  <div v-if="loaded" class="flex flex-col gap-3 rounded-card border border-line bg-surface-subtle p-4" data-cy="clinic-holidays">
-    <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
-      {{ t('Comunidad autónoma', 'Comunidad autónoma') }}
+  <!-- One hairline row (canvas Ajustes 4): the switch, the comunidad beside
+  it, and what it does in the «i». What it just closed, and any day of those
+  with visits booked, shows under it. -->
+  <div v-if="loaded" class="flex flex-col border-t border-line-row py-2.5" data-cy="clinic-holidays">
+    <div class="flex min-h-[40px] flex-wrap items-center gap-x-4 gap-y-2">
+      <span class="flex min-w-0 flex-1 items-center gap-1 text-[14.5px] text-ink-900">
+        {{ t('Close on the official holidays', 'Cerrar en los festivos oficiales') }}
+        <SettingsInfoTip :text="info" />
+      </span>
       <select
         :value="region"
         :disabled="saving"
         data-cy="holiday-region"
-        class="h-9 touch:h-11 max-w-[320px] rounded-ctl border border-line-control bg-surface px-3 text-[15px] font-normal text-ink-900 focus:border-brand focus:outline-none"
+        :aria-label="t('Comunidad autónoma', 'Comunidad autónoma')"
+        class="h-9 max-w-[260px] rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none touch:h-11"
         @change="pickRegion(($event.target as HTMLSelectElement).value)"
       >
-        <option value="">{{ t('Choose…', 'Elige…') }}</option>
+        <option value="">{{ t('Choose your comunidad…', 'Elige tu comunidad…') }}</option>
         <option v-for="(name, code) in HOLIDAY_REGIONS" :key="code" :value="code">{{ name }}</option>
       </select>
-    </label>
-    <SettingsSwitchRow
-      :model-value="auto"
-      :disabled="saving || !region"
-      :divided="false"
-      data-cy="holidays-auto"
-      :title="t('Close on the official holidays', 'Cerrar en los festivos oficiales')"
-      :description="t('National and regional, as published in the BOE, this year and the years to come. Each one is added below as a closure: remove it there to open that day.', 'Nacionales y de tu comunidad, tal como los publica el BOE, este año y los siguientes. Cada uno se añade abajo como un cierre: quítalo ahí para abrir ese día.')"
-      @update:model-value="save($event)"
-    />
-
-    <div v-if="closed" class="rounded-ctl border border-success-border bg-success-bg px-3 py-2 text-[13px] text-success-text" data-cy="holidays-closed">
-      {{ closed.length ? t(`${closed.length} holidays closed.`, `${closed.length} festivos cerrados.`) : t('They were already closed.', 'Ya estaban cerrados.') }}
+      <SettingsToggle
+        :model-value="auto"
+        tone="ink"
+        :disabled="saving || !region"
+        data-cy="holidays-auto"
+        :aria-label="t('Close on the official holidays', 'Cerrar en los festivos oficiales')"
+        @update:model-value="save($event)"
+      />
     </div>
-    <div v-if="withVisits.length" class="rounded-ctl border border-warning-border bg-warning-bg px-3 py-2 text-[13px] text-warning-text" data-cy="holidays-booked">
-      <p class="font-normal">{{ t('There are visits booked on some of them. Closing hides the free slots but moves nobody:', 'Hay visitas reservadas en algunos. Cerrar oculta los huecos libres, pero no mueve a nadie:') }}</p>
+
+    <p v-if="closed" class="pt-2 text-[13px] text-ink-500" data-cy="holidays-closed">
+      {{ closed.length ? t(`${closed.length} holidays closed.`, `${closed.length} festivos cerrados.`) : t('They were already closed.', 'Ya estaban cerrados.') }}
+    </p>
+    <div v-if="withVisits.length" class="pt-2 text-[13px] text-warning-text" data-cy="holidays-booked">
+      <p>{{ t('There are visits booked on some of them. Closing hides the free slots but moves nobody:', 'Hay visitas reservadas en algunos. Cerrar oculta los huecos libres, pero no mueve a nadie:') }}</p>
       <ul class="mt-1 list-disc pl-5">
         <li v-for="h in withVisits" :key="h.date" data-cy="holidays-booked-day">{{ fmt(h.date) }} · {{ h.name }}: {{ t(`${h.booked} visits`, `${h.booked} citas`) }}</li>
       </ul>
     </div>
-
-    <details v-if="region" class="text-[13px] text-ink-700" data-cy="holidays-preview">
-      <summary class="cursor-pointer font-normal">{{ t(`The ${upcoming.length} still to come in ${HOLIDAY_REGIONS[region]}`, `Los ${upcoming.length} que quedan en ${HOLIDAY_REGIONS[region]}`) }}</summary>
-      <ul class="mt-2 flex flex-col gap-1">
+    <details v-if="region && !auto" class="pt-2 text-[13px] text-ink-500" data-cy="holidays-preview">
+      <summary class="cursor-pointer">{{ t(`The ${upcoming.length} still to come in ${HOLIDAY_REGIONS[region]}`, `Los ${upcoming.length} que quedan en ${HOLIDAY_REGIONS[region]}`) }}</summary>
+      <ul class="mt-2 flex flex-col gap-1 text-ink-700">
         <li v-for="h in upcoming" :key="h.date" class="flex gap-3" data-cy="holidays-preview-day">
-          <span class="w-[150px] shrink-0 tabular-nums text-[12.5px] text-ink-500">{{ fmt(h.date) }}</span><span>{{ h.name }}</span>
+          <span class="w-[150px] shrink-0 tabular-nums text-ink-500">{{ fmt(h.date) }}</span><span>{{ h.name }}</span>
         </li>
       </ul>
     </details>
-    <p class="text-[12.5px] text-ink-muted">
-      {{ t(`The two local holidays of your town are not in the BOE: add them below.`, `Los dos festivos locales de tu municipio no salen en el BOE: añádelos abajo.`) }}
-      <template v-if="region === 'ES-CN'">{{ t("Nor is your island's own holiday.", 'Tampoco el festivo de tu isla.') }}</template>
-      {{ t(`${nextYear}'s are published in October and added by themselves.`, `Los de ${nextYear} se publican en octubre y se añaden solos.`) }}
-    </p>
   </div>
 </template>

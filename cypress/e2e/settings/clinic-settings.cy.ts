@@ -1,7 +1,8 @@
 import type { StaffAccount } from '../../support/commands'
 
-// Settings -> Clinics -> <clinic>: one page per location, one save for all of
-// it, and a way to close a location that keeps its history
+// Settings -> Clinics -> <clinic>: one page per location, in two tabs («La
+// sede», «Horario y calendario»), each change saved as it is made, and a way
+// to close a location that keeps its history
 // (20260924164000_clinic_contact_and_archive). Every value is checked in the
 // database, not only on screen.
 
@@ -12,8 +13,8 @@ function daysFromNow(n: number) {
   return d.toISOString()
 }
 
-function openClinic(clinicId: string) {
-  cy.visit(`/settings/clinics/${clinicId}`)
+function openClinic(clinicId: string, hash = '') {
+  cy.visit(`/settings/clinics/${clinicId}${hash}`)
   cy.get('[data-cy=clinic-page]').should('have.attr', 'data-ready', 'true')
 }
 
@@ -21,29 +22,37 @@ function day(key: string) {
   return cy.get(`[data-cy=hours-day][data-day="${key}"]`)
 }
 
+function saved() {
+  cy.get('[data-cy=settings-saved]').should('have.attr', 'data-state', 'saved')
+}
+
 function withPatient(account: StaffAccount) {
   return cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Clara', lastName: 'Sede' })
 }
 
 describe('A clinic\'s settings page', () => {
-  it('edits everything about a location in one save, and online booking reads the same hours', () => {
+  it('saves each change to a location as it is made, and online booking reads the same hours', () => {
     cy.seedStaffAccount().then((account) => {
       cy.login(account.email, account.password)
       cy.visit('/settings/clinics')
       cy.get('[data-cy=clinics-page]').should('have.attr', 'data-ready', 'true')
-      cy.get(`[data-cy=clinic-card][data-clinic-id="${account.clinicId}"]`).should('contain.text', 'No tax ID').and('contain.text', 'No opening hours set').click()
+      cy.get('[data-cy=clinic-card-missing-nif]').should('exist')
+      cy.get(`[data-cy=clinic-card][data-clinic-id="${account.clinicId}"]`).should('contain.text', 'No opening hours set').click()
       cy.get('[data-cy=clinic-page]').should('have.attr', 'data-ready', 'true')
-      cy.get('[data-cy=clinic-save-bar]').should('not.exist')
-      cy.get('[data-cy=hours-not-set]').should('contain.text', 'marks no time as closed')
 
-      cy.get('[data-cy=clinic-name]').clear().type('Clínica Centro')
-      cy.get('[data-cy=clinic-save-bar]').should('be.visible')
-      cy.get('[data-cy=clinic-address]').clear().type('Calle de Colón 14{enter}46004 Valencia')
-      cy.get('[data-cy=clinic-phone]').type('963 12 34 56')
-      cy.get('[data-cy=clinic-email]').type('centro@')
+      cy.get('[data-cy=clinic-name]').clear().type('Clínica Centro').blur()
+      saved()
+      cy.get('[data-cy=clinic-address]').clear().type('Calle de Colón 14, 46004 Valencia').blur()
+      cy.get('[data-cy=clinic-phone]').type('963 12 34 56').blur()
+      cy.get('[data-cy=clinic-email]').type('centro@').blur()
       cy.contains('That does not look like an email address.').should('be.visible')
-      cy.get('[data-cy=clinic-email]').type('columnaquiro.com')
+      cy.get('[data-cy=clinic-email]').type('columnaquiro.com').blur()
       cy.contains('That does not look like an email address.').should('not.exist')
+      saved()
+
+      cy.get('[data-cy=detail-tab-horario]').click()
+      cy.location('hash').should('eq', '#horario')
+      cy.get('[data-cy=hours-not-set]').should('contain.text', 'marks no time as closed')
 
       // Monday: morning and afternoon. Saturday: a range typed backwards.
       day('mon').find('[data-cy=hours-day-toggle]').then(($t) => {
@@ -61,8 +70,6 @@ describe('A clinic\'s settings page', () => {
       day('mon').find('[data-cy=hours-range]').eq(1).find('input[type=time]').eq(0).should('have.value', '01:00')
       day('mon').find('[data-cy=hours-range]').eq(0).find('input[type=time]').eq(0).should('have.value', '09:00')
       day('mon').find('[data-cy=hours-range]').eq(1).find('input[type=time]').eq(0).type('14:00')
-      cy.get('[data-cy=hours-copy-monday]').click()
-      day('fri').find('[data-cy=hours-range]').should('have.length', 2)
       day('sun').find('[data-cy=hours-day-toggle]').then(($t) => {
         if ($t.attr('aria-checked') === 'true') cy.wrap($t).click()
       })
@@ -73,10 +80,11 @@ describe('A clinic\'s settings page', () => {
       day('sat').find('input[type=time]').eq(1).clear().type('10:00')
       day('sat').find('[data-cy=hours-problem]').should('contain.text', 'A range ends before it starts.')
 
-      // Nothing saves while a day is wrong.
-      cy.get('[data-cy=clinic-save]').click()
-      cy.contains('Some fields need fixing').should('be.visible')
-      cy.task<{ name: string }>('db:clinicRow', { clinicId: account.clinicId }).its('name').should('equal', 'Main Location')
+      // Nothing about the week saves while a day is wrong.
+      cy.wait(1500)
+      cy.task<any>('db:clinicRow', { clinicId: account.clinicId }).then((row) => {
+        expect(row.business_hours?.sat ?? []).to.deep.equal([])
+      })
 
       day('sat').find('input[type=time]').eq(0).clear().type('10:00')
       day('sat').find('input[type=time]').eq(1).clear().type('13:00')
@@ -87,15 +95,21 @@ describe('A clinic\'s settings page', () => {
       cy.get('[data-cy=tz-option][data-zone="Atlantic/Canary"]').click()
       cy.get('[data-cy=tz-picker-button]').should('contain.text', 'Canarias')
       cy.get('[data-cy=clinic-slot][data-minutes="30"]').click()
-      cy.get('[data-cy=clinic-legal-name]').type('Columna Quiro Valencia S.L.')
-      cy.get('[data-cy=clinic-tax-id]').type('B12345678')
-      cy.get('[data-cy=clinic-fiscal-incomplete]').should('not.exist')
+      saved()
 
-      cy.get('[data-cy=clinic-save]').click()
-      cy.get('[data-cy=clinic-save-bar]').should('not.exist')
+      // The fiscal data is edited in Invoicing, one row per location; the
+      // location's page links there.
+      cy.get('[data-cy=detail-tab-sede]').click()
+      cy.get('[data-cy=clinic-fiscal-edit]').click()
+      cy.location('pathname').should('eq', '/settings/invoicing')
+      cy.get(`#fiscal-${account.clinicId} [data-cy=clinic-legal-name]`).type('Columna Quiro Valencia S.L.').blur()
+      cy.get(`#fiscal-${account.clinicId} [data-cy=clinic-tax-id]`).type('B12345678').blur()
+      cy.get('[data-cy=clinic-fiscal-incomplete]').should('not.exist')
+      saved()
+
       cy.task<any>('db:clinicRow', { clinicId: account.clinicId }).then((row) => {
         expect(row.name).to.equal('Clínica Centro')
-        expect(row.address).to.equal('Calle de Colón 14\n46004 Valencia')
+        expect(row.address).to.equal('Calle de Colón 14, 46004 Valencia')
         expect(row.phone).to.equal('963 12 34 56')
         expect(row.email).to.equal('centro@columnaquiro.com')
         expect(row.timezone).to.equal('Atlantic/Canary')
@@ -106,10 +120,10 @@ describe('A clinic\'s settings page', () => {
         // day present, a closed day an empty list.
         expect(row.business_hours).to.deep.equal({
           mon: [['09:00', '14:00'], ['14:00', '20:00']],
-          tue: [['09:00', '14:00'], ['14:00', '20:00']],
-          wed: [['09:00', '14:00'], ['14:00', '20:00']],
-          thu: [['09:00', '14:00'], ['14:00', '20:00']],
-          fri: [['09:00', '14:00'], ['14:00', '20:00']],
+          tue: [],
+          wed: [],
+          thu: [],
+          fri: [],
           sat: [['10:00', '13:00']],
           sun: [],
         })
@@ -141,30 +155,22 @@ describe('A clinic\'s settings page', () => {
         email: `none-${stamp}@example.test`, password: 'Test1234!', fullName: 'Nico Sede',
       })
       cy.login(account.email, account.password)
-      openClinic(account.clinicId)
+      openClinic(account.clinicId, '#horario')
       cy.get('[data-cy=clinic-own-hours]')
         .should('contain.text', 'have their own hours')
-        .and('contain.text', 'these hours neither shorten nor extend them')
         .and('contain.text', 'Nico Sede')
-        .and('not.contain.text', 'Using these: Olga')
+        .and('not.contain.text', 'Olga')
     })
   })
 
-  it('asks before leaving with unsaved changes', () => {
+  it('keeps a change when the page is left straight after it', () => {
     cy.seedStaffAccount().then((account) => {
       cy.login(account.email, account.password)
       openClinic(account.clinicId)
-      cy.get('[data-cy=clinic-phone]').type('600 123 456')
-      cy.get('[data-cy=clinic-back]').click()
-      cy.get('[data-cy=confirm-dialog]').should('contain.text', 'Leave without saving?')
-      cy.get('[data-cy=confirm-dialog-cancel]').click()
-      cy.location('pathname').should('eq', `/settings/clinics/${account.clinicId}`)
-      cy.get('[data-cy=clinic-phone]').should('have.value', '600 123 456')
-
-      cy.get('[data-cy=clinic-discard]').click()
-      cy.get('[data-cy=clinic-phone]').should('have.value', '')
+      cy.get('[data-cy=clinic-phone]').type('600 123 456').blur()
       cy.get('[data-cy=clinic-back]').click()
       cy.location('pathname').should('eq', '/settings/clinics')
+      cy.task<any>('db:clinicRow', { clinicId: account.clinicId }).its('phone').should('equal', '600 123 456')
     })
   })
 
@@ -177,6 +183,7 @@ describe('A clinic\'s settings page', () => {
             cy.login(account.email, account.password)
             openClinic(north.id)
 
+            cy.get('[data-cy=clinic-more]').click()
             cy.get('[data-cy=clinic-archive]').click()
             cy.get('[data-cy=clinic-archive-upcoming]').should('contain.text', 'It has 1 appointments from today on.')
             cy.get('[data-cy=confirm-dialog-confirm]').should('be.disabled')
@@ -185,12 +192,15 @@ describe('A clinic\'s settings page', () => {
             // Once the one ahead is cancelled, it can go.
             cy.task('db:setAppointmentStatus', { appointmentId: ahead.id, status: 'cancelled' })
             openClinic(north.id)
+            cy.get('[data-cy=clinic-more]').click()
             cy.get('[data-cy=clinic-archive]').click()
             cy.get('[data-cy=clinic-archive-upcoming]').should('not.exist')
             cy.get('[data-cy=confirm-dialog-confirm]').click()
 
             cy.location('pathname').should('eq', '/settings/clinics')
             cy.get(`[data-cy=clinic-card][data-clinic-id="${north.id}"]`).should('not.exist')
+            // Archived locations are folded away under «Archivadas (1)».
+            cy.get('[data-cy=clinics-archived-toggle]').should('contain.text', 'Archived (1)').click()
             cy.get(`[data-cy=clinic-archived-row][data-clinic-id="${north.id}"]`).should('contain.text', '2 appointments and 1 patients kept')
             cy.task<any>('db:clinicRow', { clinicId: north.id }).then((row) => {
               expect(row.archived_at).to.not.equal(null)
@@ -220,10 +230,12 @@ describe('A clinic\'s settings page', () => {
 
         // The main clinic has a diary: deleting it is not on offer at all.
         openClinic(account.clinicId)
+        cy.get('[data-cy=clinic-more]').click()
         cy.get('[data-cy=clinic-delete]').should('be.disabled')
         cy.get('[data-cy=clinic-delete-unavailable]').should('contain.text', 'has 1 appointments')
 
         openClinic(spare.id)
+        cy.get('[data-cy=clinic-more]').click()
         cy.get('[data-cy=clinic-delete]').should('not.be.disabled').click()
         cy.get('[data-cy=confirm-dialog-confirm]').should('be.disabled')
         cy.get('[data-cy=confirm-dialog-word]').type('Valencia prueba')
@@ -242,7 +254,7 @@ describe('A clinic\'s settings page', () => {
         cy.task('db:createAppointment', { accountId: account.accountId, clinicId: account.clinicId, patientId: p.id, practitionerId: account.teamMemberId, startsAt: '2027-12-24T10:00:00Z', status: 'booked' })
       })
       cy.login(account.email, account.password)
-      openClinic(account.clinicId)
+      openClinic(account.clinicId, '#cierres')
       cy.get('[data-cy=clinic-closures]').should('contain.text', 'No closures coming up.')
       cy.get('[data-cy=closure-add]').click()
       cy.get('[data-cy=closure-from]').type('2027-12-24')

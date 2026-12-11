@@ -4490,13 +4490,14 @@ async function teamMemberDetail(opts: { teamMemberId: string }) {
       .eq('id', opts.teamMemberId)
       .single(),
   )
-  const clinics = unwrap(await admin.from('team_member_clinics').select('clinic_id').eq('team_member_id', opts.teamMemberId))
+  const clinics = unwrap(await admin.from('team_member_clinics').select('clinic_id, business_hours').eq('team_member_id', opts.teamMemberId))
   let bannedUntil: string | null = null
   if (row.user_id) {
     const { data } = await admin.auth.admin.getUserById(row.user_id)
     bannedUntil = (data.user as { banned_until?: string } | null)?.banned_until ?? null
   }
-  return { ...row, clinicIds: (clinics as { clinic_id: string }[]).map((c) => c.clinic_id), bannedUntil }
+  const links = clinics as { clinic_id: string; business_hours: Record<string, string[][]> | null }[]
+  return { ...row, clinicIds: links.map((c) => c.clinic_id), clinicHours: Object.fromEntries(links.map((c) => [c.clinic_id, c.business_hours])), bannedUntil }
 }
 
 /** Appointments imported from PracticeHub carry only the practitioner's name. */

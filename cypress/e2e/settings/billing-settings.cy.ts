@@ -23,7 +23,12 @@ describe('Billing settings', () => {
       cy.visit('/settings/invoicing')
       cy.get('[data-cy="invoicing-settings"][data-ready="true"]')
       cy.get('[data-cy="invoicing-status"]').should('be.visible')
-      cy.get('[data-cy="fiscal-clinic"]').first().should('have.attr', 'href').and('match', /\/settings\/clinics\/.+#fiscal$/)
+      // Each location's fiscal row opens in place (it used to link to the
+      // location's page) and its address is how #fiscal-<id> finds it.
+      cy.get('[data-cy="fiscal-clinic"]').first().should('have.attr', 'id').and('match', /^fiscal-.+/)
+      cy.get('[data-cy="fiscal-clinic-toggle"]').first().click()
+      cy.location('hash').should('match', /^#fiscal-.+/)
+      cy.get('[data-cy="fiscal-edit"]').should('be.visible').find('[data-cy="clinic-tax-id"]').should('exist')
     })
   })
 

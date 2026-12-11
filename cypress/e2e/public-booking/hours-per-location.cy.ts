@@ -145,26 +145,26 @@ describe('Hours per location', () => {
       cy.get<string>('@gymId').then((gymId) => {
         cy.task('db:linkTeamMemberToClinic', { teamMemberId: account.teamMemberId, clinicId: gymId })
         cy.login(account.email, account.password)
-        cy.visit(`/settings/team/${account.teamMemberId}`)
+        cy.visit(`/settings/team/${account.teamMemberId}#agenda`)
         cy.get('[data-cy=member-page]', { timeout: 20000 }).should('have.attr', 'data-ready', 'true')
 
+        // A tab per location; «Propio» on one gives it a week of its own.
         cy.get('[data-cy=member-location]').should('have.length', 2)
-        cy.contains('[data-cy=member-location]', 'Box Norte').within(() => {
-          cy.get('[data-cy=member-location-set]').click()
-          cy.get('[data-cy=hours-not-set]').should('be.visible')
-          cy.get('[data-cy=hours-day-toggle]').eq(1).click()
-          cy.get('[data-cy=hours-range]').should('have.length', 1)
-        })
-        cy.get('[data-cy=member-save]').click()
-        cy.get('[data-cy=member-save-bar]').should('not.exist')
+        cy.contains('[data-cy=member-location]', 'Box Norte').click()
+        cy.get('[data-cy=member-hours-set]').click()
+        cy.get('[data-cy=hours-not-set]').should('be.visible')
+        cy.get('[data-cy=hours-day-toggle]').eq(1).click()
+        cy.get('[data-cy=hours-range]').should('have.length', 1)
+        cy.wait(1500)
+        cy.get('[data-cy=settings-saved]').should('have.attr', 'data-state', 'saved')
         cy.task<{ businessHours: Record<string, [string, string][]> | null }>('db:teamMemberLocationHours', { teamMemberId: account.teamMemberId, clinicId: gymId }).then(({ businessHours }) => {
           expect(Object.keys(businessHours ?? {}).filter((d) => (businessHours ?? {})[d].length > 0), 'Tuesday, and only there').to.deep.eq(['tue'])
         })
         cy.task<{ businessHours: unknown }>('db:teamMemberLocationHours', { teamMemberId: account.teamMemberId, clinicId: account.clinicId }).its('businessHours').should('eq', null)
 
-        cy.contains('[data-cy=member-location]', 'Box Norte').find('[data-cy=member-location-clear]').click()
-        cy.get('[data-cy=member-save]').click()
-        cy.get('[data-cy=member-save-bar]').should('not.exist')
+        cy.get('[data-cy=member-hours-clear]').click()
+        cy.get('[data-cy=member-hours-none]').should('be.visible')
+        cy.wait(1000)
         cy.task<{ businessHours: unknown }>('db:teamMemberLocationHours', { teamMemberId: account.teamMemberId, clinicId: gymId }).its('businessHours').should('eq', null)
       })
     })
@@ -177,21 +177,19 @@ describe('Hours per location', () => {
       cy.get<string>('@gymId').then((gymId) => {
         cy.task('db:linkTeamMemberToClinic', { teamMemberId: account.teamMemberId, clinicId: gymId })
         cy.login(account.email, account.password)
-        cy.visit(`/settings/team/${account.teamMemberId}`)
+        cy.visit(`/settings/team/${account.teamMemberId}#agenda`)
         cy.get('[data-cy=member-page]', { timeout: 20000 }).should('have.attr', 'data-ready', 'true')
 
         // Mondays at the clinic, Tuesdays at Box Norte: 09:00-14:00 each, the
         // range a day starts with.
-        cy.get('[data-cy=member-location]').not(':contains("Box Norte")').within(() => {
-          cy.get('[data-cy=member-location-set]').click()
-          cy.get('[data-cy=hours-day-toggle]').eq(0).click()
-        })
-        cy.contains('[data-cy=member-location]', 'Box Norte').within(() => {
-          cy.get('[data-cy=member-location-set]').click()
-          cy.get('[data-cy=hours-day-toggle]').eq(1).click()
-        })
-        cy.get('[data-cy=member-save]').click()
-        cy.get('[data-cy=member-save-bar]').should('not.exist')
+        cy.get('[data-cy=member-location]').not(':contains("Box Norte")').click()
+        cy.get('[data-cy=member-hours-set]').click()
+        cy.get('[data-cy=hours-day-toggle]').eq(0).click()
+        cy.contains('[data-cy=member-location]', 'Box Norte').click()
+        cy.get('[data-cy=member-hours-set]').click()
+        cy.get('[data-cy=hours-day-toggle]').eq(1).click()
+        cy.wait(1500)
+        cy.get('[data-cy=settings-saved]').should('have.attr', 'data-state', 'saved')
 
         const days = (hours: Record<string, [string, string][]> | null) => Object.keys(hours ?? {}).filter((d) => (hours ?? {})[d].length > 0)
         cy.task<{ businessHours: Record<string, [string, string][]> | null }>('db:teamMemberLocationHours', { teamMemberId: account.teamMemberId, clinicId: account.clinicId }).then(({ businessHours }) => {

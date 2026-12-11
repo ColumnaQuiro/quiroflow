@@ -3,11 +3,11 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '~/types/database.types'
 import { getAccountSecret } from '~/server/utils/accountSecrets'
 import { practiceHubClassicGet } from '~/server/utils/practicehubClassic'
-import { practicehubV3Get } from '~/server/utils/practicehubV3'
-import { dropPracticeHubPass, finishPracticeHubRead, loadPracticeHubPassList, loadPracticeHubSnapshot, savePracticeHubPage } from '~/server/utils/practicehubSnapshotStore'
+import { practicehubV3Get, PracticeHubV3Busy } from '~/server/utils/practicehubV3'
+import { dropPracticeHubPass, finishPracticeHubRead, loadPracticeHubMeta, loadPracticeHubPassList, loadPracticeHubSnapshot, savePracticeHubPage } from '~/server/utils/practicehubSnapshotStore'
 import { practiceHubFileServices } from '~/server/utils/practicehubFiles'
 import { practiceHubLargeCopier } from '~/server/utils/practicehubLargeFile'
-import { planPracticeHubStep, PRACTICEHUB_LINK_LISTS, PRACTICEHUB_LISTS, PRACTICEHUB_OPTIONAL_LISTS, PRACTICEHUB_STEP_LISTS, PRACTICEHUB_V3_API_PATHS, PRACTICEHUB_V3_LISTS, type PracticeHubListPath, type PracticeHubPlan, type PracticeHubStepKind } from '~/utils/practicehubImport'
+import { planPracticeHubStep, PRACTICEHUB_LINK_LISTS, PRACTICEHUB_LISTS, PRACTICEHUB_OPTIONAL_LISTS, PRACTICEHUB_STEP_LISTS, PRACTICEHUB_V3_API_PATHS, PRACTICEHUB_V3_INCREMENTAL, PRACTICEHUB_V3_LISTS, PRACTICEHUB_V3_SORT, practiceHubWatermark, type PracticeHubListPath, type PracticeHubPlan, type PracticeHubStepKind } from '~/utils/practicehubImport'
 import { practiceHubLinksAfterLapse, practiceHubLinksAfterSlice, practiceHubLinksFresh, practiceHubLinksNewRead, practiceHubLinksStartNewRead } from '~/utils/practicehubImport/linkRefresh'
 import type { ImportJobProgress, ImportJobStepResult } from '~/utils/importJobReport'
 import type { ImportJob, ImportJobOptions } from '~/server/utils/importJobs'
@@ -85,8 +85,32 @@ async function readPage(conn: { baseUrl: string; apiKey: string; appDetails: str
   }
 }
 
+/** On to the next list, its page and cursor reset. */
+function nextList(state: ReadState) {
+  Object.assign(state, { listIndex: (state.listIndex ?? 0) + 1, page: 1, pageCount: undefined, cursor: undefined, since: undefined })
+}
+
+/**
+ * The start of an incremental list's read (PRACTICEHUB_V3_INCREMENTAL): the
+ * records the last finished copy held, saved into this pass as its first
+ * pages, and the watermark to ask PracticeHub from. Null -- read the list
+ * whole -- when there is no earlier copy of it, it was read from another
+ * PracticeHub address, or it carries no watermark (read before lists were
+ * read this way).
+ */
+async function carryForward(admin: Admin, accountId: string, baseUrl: string, path: PracticeHubListPath, pass: string): Promise<{ since: string; pages: number; rows: number } | null> {
+  const meta = await loadPracticeHubMeta(admin, accountId)
+  const since = meta?.watermarks?.[path]
+  if (!meta || !since || meta.pass === pass || meta.pages[path] === undefined) return null
+  if (meta.baseUrl.replace(/\/$/, '') !== baseUrl.replace(/\/$/, '')) return null
+  const rows = await loadPracticeHubPassList(admin, accountId, meta.pass, path)
+  let pages = 0
+  for (let i = 0; i < rows.length; i += 100) await savePracticeHubPage(admin, accountId, pass, path, ++pages, rows.slice(i, i + 100))
+  return { since, pages, rows: rows.length }
+}
+
 /** Where a walk over some lists stands: the whole read's, or a step's fresh link list. */
-type ReadState = Pick<ImportJobProgress, 'pass' | 'listIndex' | 'page' | 'pageCount' | 'cursor' | 'pagesRead' | 'records' | 'done'>
+type ReadState = Pick<ImportJobProgress, 'pass' | 'listIndex' | 'page' | 'pageCount' | 'cursor' | 'since' | 'watermarks' | 'pagesRead' | 'records' | 'done'>
 
 /**
  * Walks `paths` a page at a time into the copy under `state.pass`, saving each
@@ -109,29 +133,58 @@ async function readLists(
     const page = state.page ?? 1
 
     if (PRACTICEHUB_V3_LISTS.has(path)) {
-      // 2.0 walks by cursor and allows 120 requests a minute, so no spacing.
+      // 2.0 walks by cursor; practicehubV3Get paces the requests, since the
+      // clinic's other integrations share the account's 120 a minute.
       if (v3 === undefined) v3 = await practiceHubV3Saved(admin, accountId)
       if (!v3) {
         // No 2.0 key: the list stays out of the copy, and the step that
         // wants it warns rather than planning from an empty one.
-        Object.assign(state, { listIndex: (state.listIndex ?? 0) + 1, page: 1, pageCount: undefined, cursor: undefined })
+        nextList(state)
         continue
       }
+      const stamp = PRACTICEHUB_V3_INCREMENTAL[path]
+      if (stamp && page === 1 && !state.cursor) {
+        // An incremental list starts with what the last copy held and asks
+        // only for what came after it (carryForward).
+        state.watermarks = { ...state.watermarks, [path]: practiceHubWatermark(Date.now()) }
+        const carried = await carryForward(admin, accountId, v3.baseUrl, path, state.pass!)
+        if (carried) {
+          state.since = carried.since
+          state.page = carried.pages + 1
+          state.records = (state.records ?? 0) + carried.rows
+        } else {
+          state.since = undefined
+        }
+      }
+      const at = state.page ?? 1
       const optional = PRACTICEHUB_OPTIONAL_LISTS.has(path)
+      const sort = path in PRACTICEHUB_V3_SORT ? PRACTICEHUB_V3_SORT[path] : 'created_at:asc'
       let res: V3Page
       try {
-        res = await practicehubV3Get<V3Page>(v3, PRACTICEHUB_V3_API_PATHS[path] ?? path, { ...(optional ? {} : { sort: 'created_at:asc' }), page_size: '100', cursor: state.cursor ?? '' })
+        res = await practicehubV3Get<V3Page>(v3, PRACTICEHUB_V3_API_PATHS[path] ?? path, {
+          ...(sort ? { sort } : {}),
+          ...(stamp && state.since ? { [stamp]: `gte:${state.since}` } : {}),
+          page_size: '100',
+          cursor: state.cursor ?? '',
+        }, { until: deadline + PAGE_GRACE_MS })
       } catch (e) {
+        // PracticeHub asked us to wait longer than this slice has left: the
+        // next slice asks again, from the same page.
+        if (e instanceof PracticeHubV3Busy) return false
         // A list the steps can do without: 2.0 refusing it (an older
         // PracticeHub, a key without that scope) leaves it out of the copy.
         const status = statusOf(e)
         if (!optional || status === undefined || status === 429 || status >= 500) throw e
-        Object.assign(state, { listIndex: (state.listIndex ?? 0) + 1, page: 1, pageCount: undefined, cursor: undefined })
+        if (state.watermarks?.[path]) {
+          const { [path]: _dropped, ...rest } = state.watermarks
+          state.watermarks = rest
+        }
+        nextList(state)
         continue
       }
       const rows = res.data ?? []
-      await savePracticeHubPage(admin, accountId, state.pass!, path, page, rows)
-      if (page === 1) {
+      await savePracticeHubPage(admin, accountId, state.pass!, path, at, rows)
+      if (!state.cursor) {
         const total = Number(res.meta?.total ?? NaN)
         state.pageCount = Number.isFinite(total) && total > 0 ? Math.ceil(total / 100) : undefined
         state.records = (state.records ?? 0) + (Number.isFinite(total) ? total : rows.length)
@@ -139,10 +192,10 @@ async function readLists(
       state.done = (state.done ?? 0) + 1
       const next = res.links?.next ? new URL(res.links.next).searchParams.get('cursor') : null
       if (!next || !rows.length) {
-        state.pagesRead = { ...state.pagesRead, [path]: page }
-        Object.assign(state, { listIndex: (state.listIndex ?? 0) + 1, page: 1, pageCount: undefined, cursor: undefined })
+        state.pagesRead = { ...state.pagesRead, [path]: at }
+        nextList(state)
       } else {
-        Object.assign(state, { page: page + 1, cursor: next })
+        Object.assign(state, { page: at + 1, cursor: next })
       }
       onPage()
       continue
@@ -189,7 +242,7 @@ export async function practiceHubReadSlice(
   if (!p.pass) Object.assign(p, { pass: randomUUID(), listIndex: 0, page: 1, pageCount: undefined, pagesRead: {}, records: 0, done: 0 })
   if (!(await readLists(admin, accountId, conn, PRACTICEHUB_LISTS, p, deadline, () => beat(p)))) return { progress: p }
 
-  await finishPracticeHubRead(admin, accountId, { readAt: new Date().toISOString(), baseUrl: conn.baseUrl, pass: p.pass!, pages: p.pagesRead ?? {} })
+  await finishPracticeHubRead(admin, accountId, { readAt: new Date().toISOString(), baseUrl: conn.baseUrl, pass: p.pass!, pages: p.pagesRead ?? {}, ...(p.watermarks ? { watermarks: p.watermarks } : {}) })
   return { progress: p, result: { step: 'read', written: p.records ?? 0, errors: [], warnings: [] } }
 }
 

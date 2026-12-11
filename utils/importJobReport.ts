@@ -46,6 +46,10 @@ export interface ImportJobProgress {
   pageCount?: number
   /** PracticeHub 2.0 lists are walked by cursor, not page number. */
   cursor?: string
+  /** An incremental 2.0 list (PRACTICEHUB_V3_INCREMENTAL): the UTC stamp this read asks from. Every page sends it, since a cursor is bound to its filters. */
+  since?: string
+  /** Incremental lists' watermarks for the NEXT read, saved into the copy's meta when this read finishes. */
+  watermarks?: Record<string, string>
   /** Pages saved per list so far in this pass. */
   pagesRead?: Record<string, number>
   /** Records PracticeHub says it holds, summed over the lists read so far. */

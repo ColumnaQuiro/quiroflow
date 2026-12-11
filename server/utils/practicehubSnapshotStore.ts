@@ -29,6 +29,12 @@ export interface PracticeHubMeta {
   pass: string
   /** Pages read per list, in that pass. */
   pages: Partial<Record<PracticeHubListPath, number>>
+  /**
+   * Per incremental list (PRACTICEHUB_V3_INCREMENTAL), the UTC stamp the next
+   * read asks PracticeHub from: when this pass started reading it, less a few
+   * minutes' overlap.
+   */
+  watermarks?: Partial<Record<PracticeHubListPath, string>>
 }
 
 const pageKey = (pass: string, path: string, page: number) => `page:${pass}:${path}:${String(page).padStart(5, '0')}`

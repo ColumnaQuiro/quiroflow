@@ -72,6 +72,10 @@ export const PRACTICEHUB_LISTS = [
   // the clinic of that name (utils/practicehubImport/locations.ts). Last, for
   // the same reason again.
   '/v3/locations',
+  // 2.0's deleted_entities: what was deleted in PracticeHub, and when, so a
+  // visit deleted there stops being a booking here (./appointments.ts). Last,
+  // for the same reason again.
+  '/v3/deleted_entities',
 ] as const
 export type PracticeHubListPath = (typeof PRACTICEHUB_LISTS)[number] | '/files'
 
@@ -91,7 +95,7 @@ export type PracticeHubListPath = (typeof PRACTICEHUB_LISTS)[number] | '/files'
 // each planner's source.
 export const PRACTICEHUB_STEP_LISTS: Record<PracticeHubStepKind, readonly PracticeHubListPath[]> = {
   patients: ['/patients', '/practitioners', '/referral_sources', '/v3/patients'],
-  appointments: ['/appointments', '/patients', '/practitioners', '/appointment_types', '/v3/resources', '/v3/locations'],
+  appointments: ['/appointments', '/patients', '/practitioners', '/appointment_types', '/v3/resources', '/v3/locations', '/v3/deleted_entities'],
   appointment_types: ['/appointment_types', '/appointments', '/billable_items'],
   products: ['/billable_items'],
   ledger: ['/patients', '/invoices', '/payments', '/payment_methods'],
@@ -141,17 +145,55 @@ export const PRACTICEHUB_LINK_LISTS: Partial<Record<PracticeHubStepKind, Practic
 // '/v3/locations' is 2.0's /locations: each location's name. Optional in the
 // read (PRACTICEHUB_OPTIONAL_LISTS): the locations' visits and rooms say
 // enough to choose a clinic for each, so a refusal leaves it out of the copy.
-export const PRACTICEHUB_V3_LISTS: ReadonlySet<PracticeHubListPath> = new Set<PracticeHubListPath>(['/billable_items', '/v3/patients', '/v3/resources', '/v3/locations'])
+//
+// '/v3/deleted_entities' is 2.0's tombstone feed: a row for each patient and
+// appointment deleted in PracticeHub (`entity_type`, `entity_id`,
+// `deleted_at`). It is written by PracticeHub 2.0 only -- a deletion made in
+// PracticeHub Classic leaves no row -- so it can say "this was deleted", and
+// its silence says nothing. Optional, like '/v3/locations', and incremental
+// (PRACTICEHUB_V3_INCREMENTAL).
+export const PRACTICEHUB_V3_LISTS: ReadonlySet<PracticeHubListPath> = new Set<PracticeHubListPath>(['/billable_items', '/v3/patients', '/v3/resources', '/v3/locations', '/v3/deleted_entities'])
 
 /** Where a list is asked for in 2.0's API when that is not its name in the copy. */
-export const PRACTICEHUB_V3_API_PATHS: Partial<Record<PracticeHubListPath, string>> = { '/v3/patients': '/patients', '/v3/resources': '/resources', '/v3/locations': '/locations' }
+export const PRACTICEHUB_V3_API_PATHS: Partial<Record<PracticeHubListPath, string>> = { '/v3/patients': '/patients', '/v3/resources': '/resources', '/v3/locations': '/locations', '/v3/deleted_entities': '/deleted_entities' }
 
 /**
- * 2.0 lists the read asks for without `sort` (its /locations declares no
- * sortable field), and leaves out of the copy when 2.0 refuses them rather
+ * 2.0 lists the read leaves out of the copy when 2.0 refuses them, rather
  * than failing the whole read.
  */
-export const PRACTICEHUB_OPTIONAL_LISTS: ReadonlySet<PracticeHubListPath> = new Set<PracticeHubListPath>(['/v3/locations'])
+export const PRACTICEHUB_OPTIONAL_LISTS: ReadonlySet<PracticeHubListPath> = new Set<PracticeHubListPath>(['/v3/locations', '/v3/deleted_entities'])
+
+/**
+ * How a 2.0 list is sorted when it is not by `created_at`: null for none at
+ * all (its /locations declares no sortable field).
+ */
+export const PRACTICEHUB_V3_SORT: Partial<Record<PracticeHubListPath, string | null>> = { '/v3/locations': null, '/v3/deleted_entities': 'deleted_at:asc' }
+
+/**
+ * 2.0 lists read incrementally, and the UTC stamp each is filtered on. The
+ * read starts from what the last finished copy held, asks PracticeHub only
+ * for records with `<stamp>=gte:<watermark>`, walking by cursor in that
+ * order, and leaves as the next watermark the moment it started reading the
+ * list, less a few minutes (practiceHubWatermark), as PracticeHub advises:
+ * a record stamped while the walk was under way is asked for again next time
+ * rather than missed. A record seen twice is one record: the copy keeps one
+ * per id.
+ *
+ * Only for a list that never changes a record it has already given, which
+ * the tombstone feed is. A list whose records change (patients, visits)
+ * cannot be done this way while every step plans from the whole list: a
+ * record the filter misses -- PracticeHub not moving `updated_at` for some
+ * change -- would stay wrong in the copy for good.
+ */
+export const PRACTICEHUB_V3_INCREMENTAL: Partial<Record<PracticeHubListPath, string>> = { '/v3/deleted_entities': 'deleted_at' }
+
+/** How far back of its own start a read sets the next watermark. */
+export const PRACTICEHUB_WATERMARK_OVERLAP_MS = 5 * 60_000
+
+/** The next watermark for a read that started at `startedAt` (ms): UTC to the second, ending in Z, as 2.0 filters take it. */
+export function practiceHubWatermark(startedAt: number): string {
+  return new Date(startedAt - PRACTICEHUB_WATERMARK_OVERLAP_MS).toISOString().replace(/\.\d{3}Z$/, 'Z')
+}
 
 export interface PracticeHubSnapshot {
   /** When the read that made this copy finished. */

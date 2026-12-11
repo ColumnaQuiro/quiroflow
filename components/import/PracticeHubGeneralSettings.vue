@@ -104,7 +104,20 @@ const classicCheckText = computed(() => {
 
 // "Test connection" for the 2.0 key: which account it reaches and how much is
 // there, so a key for the wrong clinic shows itself before anything moves.
-const checkResult = ref<{ accountName: string | null; patients: number | null; carePlans: number | null; canWrite: boolean } | null>(null)
+// GET /me adds who the key is and the account's clock and currency
+// (practicehub-v3-check.get.ts).
+const checkResult = ref<{
+  accountName: string | null
+  integrationName?: string | null
+  patients: number | null
+  carePlans: number | null
+  canWrite: boolean
+  timezone?: string | null
+  currency?: string | null
+  timezoneDiffers?: boolean
+  clinicTimezones?: string[]
+  currencyDiffers?: boolean
+} | null>(null)
 const checkError = ref('')
 const checking = ref(false)
 async function checkV3() {
@@ -205,6 +218,7 @@ const fieldId = useId()
           class="mt-1 w-full rounded-md border border-line-control bg-surface px-3 py-2 text-sm text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
         />
         <p class="mt-1 text-xs text-ink-muted2">{{ t('Optional. PracticeHub’s new API, for clinics on PracticeHub 2.0 or about to switch; Patients also reads tags through it. A separate key, starting phk_, from the same Developers → API Keys page.', 'Opcional. La API nueva de PracticeHub, para clínicas en PracticeHub 2.0 o a punto de pasarse; Pacientes también lee las etiquetas con ella. Una clave aparte, que empieza por phk_, de la misma página Developers → API Keys.') }}</p>
+        <p class="mt-1 text-xs text-ink-muted2" data-cy="ph-v3-rate-limit">{{ t('PracticeHub allows 120 requests a minute for the whole account, shared by every key you have made there, other integrations included. QuiroFlow reads at about 80 a minute, slows down when that budget runs low, and waits when PracticeHub asks it to. If another integration stalls while a sync runs, that is why: it catches up once the sync ends.', 'PracticeHub permite 120 peticiones por minuto para toda la cuenta, compartidas por todas las claves que hayas creado allí, también las de otras integraciones. QuiroFlow lee a unas 80 por minuto, frena cuando queda poco margen y espera cuando PracticeHub se lo pide. Si otra integración se atasca mientras corre una sincronización, es por eso: se pone al día cuando la sincronización termina.') }}</p>
         <div v-if="hasStoredV3Key" class="mt-2 flex flex-wrap items-center gap-2">
           <button type="button" class="rounded-md border border-line-control px-3 py-1.5 text-sm font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-50" :disabled="checking" data-cy="ph-v3-check" @click="checkV3">
             {{ checking ? t('Checking…', 'Comprobando…') : t('Test connection', 'Probar conexión') }}
@@ -214,6 +228,33 @@ const fieldId = useId()
           </span>
           <span v-else-if="checkError" class="text-sm text-danger-text" data-cy="ph-v3-check-error">{{ checkError }}</span>
         </div>
+        <dl v-if="checkResult" class="mt-2 divide-y divide-line-row border-y border-line-row text-xs" data-cy="ph-v3-check-me">
+          <div v-if="checkResult.integrationName" class="flex justify-between gap-3 py-1.5">
+            <dt class="text-ink-muted2">{{ t('API key', 'Clave API') }}</dt>
+            <dd class="text-right text-ink-700">{{ checkResult.integrationName }}</dd>
+          </div>
+          <div class="flex justify-between gap-3 py-1.5">
+            <dt class="text-ink-muted2">{{ t('Access', 'Acceso') }}</dt>
+            <dd class="text-right text-ink-700">{{ checkResult.canWrite ? t('Read and write', 'Lectura y escritura') : t('Read only', 'Solo lectura') }}</dd>
+          </div>
+          <div v-if="checkResult.timezone" class="flex justify-between gap-3 py-1.5">
+            <dt class="text-ink-muted2">{{ t('Time zone', 'Zona horaria') }}</dt>
+            <dd class="text-right text-ink-700">{{ checkResult.timezone }}</dd>
+          </div>
+          <div v-if="checkResult.currency" class="flex justify-between gap-3 py-1.5">
+            <dt class="text-ink-muted2">{{ t('Currency', 'Moneda') }}</dt>
+            <dd class="text-right text-ink-700">{{ checkResult.currency }}</dd>
+          </div>
+        </dl>
+        <p v-if="checkResult?.canWrite" class="mt-2 text-xs text-ink-muted2" data-cy="ph-v3-check-write">
+          {{ t('QuiroFlow only ever reads with this key. A Read only key, made under Developers → API Keys, is enough and safer.', 'QuiroFlow solo lee con esta clave. Una clave de Solo lectura, creada en Developers → API Keys, basta y es más segura.') }}
+        </p>
+        <p v-if="checkResult?.timezoneDiffers" class="mt-2 text-xs text-warning-text" data-cy="ph-v3-check-timezone">
+          {{ t(`PracticeHub keeps this account on ${checkResult.timezone}, and your clinics here are on ${(checkResult.clinicTimezones ?? []).join(', ')}. Visit times are read in the clinic's time zone, so set the clinic's time zone to match before importing appointments.`, `PracticeHub tiene esta cuenta en ${checkResult.timezone}, y tus clínicas aquí están en ${(checkResult.clinicTimezones ?? []).join(', ')}. Las horas de las visitas se leen en la zona horaria de la clínica, así que ajústala antes de importar citas.`) }}
+        </p>
+        <p v-if="checkResult?.currencyDiffers" class="mt-2 text-xs text-warning-text" data-cy="ph-v3-check-currency">
+          {{ t(`PracticeHub keeps this account's amounts in ${checkResult.currency}, and QuiroFlow reads them as euros. Contact QuiroFlow before importing money.`, `PracticeHub tiene los importes de esta cuenta en ${checkResult.currency}, y QuiroFlow los lee como euros. Contacta con QuiroFlow antes de importar dinero.`) }}
+        </p>
       </div>
       <div>
         <label :for="`${fieldId}-contactEmail`" class="block text-sm font-normal text-ink-700">{{ t('Your email', 'Tu correo electrónico') }}</label>

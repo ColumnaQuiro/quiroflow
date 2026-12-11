@@ -12,7 +12,7 @@ import { formatEur } from '~/utils/billing'
 import { searchNameFilter } from '~/utils/searchText'
 import { isReceipt } from '~/utils/paymentReceipts'
 import { paymentRefundableCents } from '~/utils/paymentRefund'
-import { owedByInvoice } from '~/utils/owing'
+import { owedByInvoice, type OwingBono } from '~/utils/owing'
 import { dateKeyFor } from '~/utils/businessHours'
 import { bonoSessionOrdinal, pairBonoVisits, type LedgerPackageSession } from '~/utils/ledgerBonoVisits'
 import type { LedgerIconName } from './LedgerIcon.vue'
@@ -56,6 +56,8 @@ const props = defineProps<{
   gocardlessPaymentRefs?: Record<string, string>
   credits: CreditRow[]
   packageSessions: PackageSessionRow[]
+  /** The patient's bonos: money paid towards one that its sessions have not spent pays no visit (utils/owing bonoMoneyHeldCents). */
+  bonos?: OwingBono[]
   /** Visits on a shared bono where this patient had the visit or owns the bono. */
   sharedBonoDraws?: SharedBonoDraw[]
   spendableCreditCents: number
@@ -203,7 +205,7 @@ interface LedgerRow {
   detail: { label: string; value: string }[]
 }
 
-const owedOnReceipt = computed(() => owedByInvoice(props.invoices, props.payments))
+const owedOnReceipt = computed(() => owedByInvoice(props.invoices, props.payments, props.bonos ?? []))
 
 /** "Bono 10 · session 4 of 10": which bono, and which of its sessions. */
 function bonoSessionLabel(ps: PackageSessionRow): string {

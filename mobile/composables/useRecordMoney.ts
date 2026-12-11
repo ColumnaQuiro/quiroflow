@@ -1,6 +1,6 @@
 import { settleInvoiceIfCovered } from '../../utils/settleInvoice'
 import { recordBonoSale } from '../../utils/bonoSale'
-import { owedByInvoice } from '../../utils/owing'
+import { owedByInvoice, type OwingBono } from '../../utils/owing'
 
 /** An unpaid charge, with what is really owed on it (utils/owing owedByInvoice). */
 export interface OwedReceipt {
@@ -43,14 +43,18 @@ export function useRecordMoney(opts: { patientId: () => string; accountId: () =>
    * 5,00 of was listed at 50,00.
    */
   async function loadOwedReceipts(): Promise<OwedReceipt[] | null> {
-    const [inv, pays] = await Promise.all([
+    const [inv, pays, bonosRead] = await Promise.all([
       supabase.from('invoices').select('id, invoice_number, created_at, total_cents, status, is_refund').eq('patient_id', opts.patientId()),
-      supabase.from('payments').select('invoice_id, amount_cents, method').eq('patient_id', opts.patientId()),
+      supabase.from('payments').select('invoice_id, amount_cents, method, package_purchase_id').eq('patient_id', opts.patientId()),
+      // Money paid towards a bono that its sessions have not spent pays no
+      // visit (utils/owing bonoMoneyHeldCents).
+      supabase.from('package_purchases').select('id, price_cents, sessions_total, sessions_used, charged_at_purchase').eq('patient_id', opts.patientId()),
     ])
-    if (inv.error || pays.error) return null
+    if (inv.error || pays.error || bonosRead.error) return null
     const invoices = (inv.data as { id: string; invoice_number: string; created_at: string; total_cents: number; status: string; is_refund: boolean }[]) ?? []
-    const payments = (pays.data as { invoice_id: string | null; amount_cents: number; method: string }[]) ?? []
-    const owed = owedByInvoice(invoices, payments)
+    const payments = (pays.data as { invoice_id: string | null; amount_cents: number; method: string; package_purchase_id: string | null }[]) ?? []
+    const bonos = (bonosRead.data as OwingBono[]) ?? []
+    const owed = owedByInvoice(invoices, payments, bonos)
     const allocated = new Map<string, number>()
     for (const p of payments) if (p.invoice_id) allocated.set(p.invoice_id, (allocated.get(p.invoice_id) ?? 0) + p.amount_cents)
     return invoices

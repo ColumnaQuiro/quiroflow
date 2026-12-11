@@ -17,7 +17,16 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 
 // How far back to look. Catching up is about the last few weeks; beyond that
 // it is migrated history, which PracticeHub settled on its own terms.
+//
+// Except a visit still owed: its receipt is unpaid, so nothing settled it, and
+// the bono bought to pay what is owed is exactly what it should come off. On
+// 11 Dec 2026 a patient owing two visits from September and October bought a
+// bono at the desk to cover them; neither was within 30 days, so Log session
+// could not reach them and they stayed owed beside a bono with their sessions
+// still on it. Those come back from any date, newest first, up to
+// OWED_VISITS_BEYOND_LOOKBACK of them.
 export const UNLOGGED_VISIT_LOOKBACK_DAYS = 30
+export const OWED_VISITS_BEYOND_LOOKBACK = 10
 
 export interface UnloggedVisit {
   id: string
@@ -127,10 +136,11 @@ export async function loadUnloggedVisits(supabase: SupabaseClient, patientId: st
   const dayEnd = new Date(dayStart)
   dayEnd.setDate(dayEnd.getDate() + 1)
 
-  const [{ data: appts }, { data: booked }] = await Promise.all([
+  const visitColumns = 'id, starts_at, practitioner_id, appointment_types(name), practitioner:team_members!appointments_practitioner_id_fkey(full_name)'
+  const [{ data: recent }, { data: booked }, { data: owedReceipts }] = await Promise.all([
     supabase
       .from('appointments')
-      .select('id, starts_at, practitioner_id, appointment_types(name), practitioner:team_members!appointments_practitioner_id_fkey(full_name)')
+      .select(visitColumns)
       .eq('patient_id', patientId)
       .neq('status', 'cancelled')
       .or('status.eq.completed,checked_in_at.not.is.null')
@@ -150,13 +160,36 @@ export async function loadUnloggedVisits(supabase: SupabaseClient, patientId: st
       .gte('starts_at', dayStart.toISOString())
       .lt('starts_at', dayEnd.toISOString())
       .order('starts_at', { ascending: true }),
+    // Visits from before the window whose receipt is still unpaid.
+    supabase
+      .from('invoices')
+      .select('appointment_id')
+      .eq('patient_id', patientId)
+      .eq('status', 'unpaid')
+      .eq('is_refund', false)
+      .not('appointment_id', 'is', null)
+      .lt('created_at', since.toISOString())
+      .order('created_at', { ascending: false })
+      .limit(OWED_VISITS_BEYOND_LOOKBACK),
   ])
+  const olderIds = [...new Set((owedReceipts ?? []).map((r) => r.appointment_id as string))]
+  const { data: older } = olderIds.length
+    ? await supabase
+        .from('appointments')
+        .select(visitColumns)
+        .in('id', olderIds)
+        .neq('status', 'cancelled')
+        .or('status.eq.completed,checked_in_at.not.is.null')
+        .is('deleted_at', null)
+        .lt('starts_at', since.toISOString())
+    : { data: [] as NonNullable<typeof recent> }
+  const appts = [...(recent ?? []), ...(older ?? [])].sort((a, b) => b.starts_at.localeCompare(a.starts_at))
   const bookedToday: BookedVisit[] = (booked ?? []).map((a) => ({
     id: a.id,
     starts_at: a.starts_at,
     typeName: (a.appointment_types as unknown as { name: string } | null)?.name ?? null,
   }))
-  if (!appts || appts.length === 0) return { unlogged: [], covered: [], bookedToday }
+  if (appts.length === 0) return { unlogged: [], covered: [], bookedToday }
 
   const ids = appts.map((a) => a.id)
   const [{ data: sessions }, { data: invoices }] = await Promise.all([

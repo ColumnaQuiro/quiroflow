@@ -3,7 +3,7 @@ import type { ReceptionistRun } from '~/server/utils/receptionistModel'
 import { announceHandover, type ReceptionistTarget } from '~/server/utils/receptionistSend'
 import { SLOT_HOLD_MINUTES, type SlotLanguage } from '~/utils/receptionistConversion'
 import { clinicStamp, wallClockToUtc } from '~/utils/clinicClock'
-import { ACCEPTED_DETAILS_WAIT_MINUTES, ACCEPTED_HOLD_HOURS, ACCEPTED_UNBOOKED_MINUTES, OFFER_OPEN_DAYS, acceptedBookingInput, acceptedHeldReason, acceptedUnbookedReason, confirmationInWords, confirmationIsPlain, heldTimeNote, matchAcceptedSlot, type BookedDetails, type StoredOffer, type StoredOfferSlot } from '~/utils/receptionistOffers'
+import { ACCEPTED_DETAILS_WAIT_MINUTES, ACCEPTED_HOLD_HOURS, ACCEPTED_UNBOOKED_MINUTES, OFFER_OPEN_DAYS, acceptedBookingInput, acceptedHeldReason, acceptedUnbookedReason, confirmationInWords, confirmationIsPlain, heldTimeNote, matchAcceptedSlot, tappedOnlySlot, type BookedDetails, type StoredOffer, type StoredOfferSlot } from '~/utils/receptionistOffers'
 import { findTypeByName } from '~/utils/receptionistTypes'
 
 // The receptionist's offers as rows (receptionist_offers), and what code does
@@ -77,6 +77,11 @@ type ChosenFromOffer = {
   /** What they wrote since it. */
   inbound: string[]
   teamNames?: string[]
+  /**
+   * Only a tapped button counts, not words: a colleague wrote after the offer
+   * (tapAfterColleague), and `ours` is the receptionist's own last message.
+   */
+  tapsOnly?: boolean
 }
 
 /**
@@ -89,7 +94,7 @@ async function chosenFromOpenOffer(opts: ChosenFromOffer): Promise<{ offer: Stor
   if (!opts.ours || !opts.ours.sentByAi || opts.ours.automated) return null
   const offer = await loadOpenOffer(opts.service, opts.accountId, opts.conversationKey)
   if (!offer || new Date(offer.createdAt).getTime() < new Date(opts.ours.createdAt).getTime()) return null
-  const slot = matchAcceptedSlot(offer.slots, opts.inbound, opts.teamNames)
+  const slot = opts.tapsOnly ? tappedOnlySlot(offer.slots, opts.inbound) : matchAcceptedSlot(offer.slots, opts.inbound, opts.teamNames)
   return slot ? { offer, slot } : null
 }
 
@@ -154,6 +159,8 @@ export async function acceptOfferedTime(opts: {
   newPersonReady: boolean
   /** The team's full names: a chiropractor named who is not the one the time is with leaves it to the model (matchAcceptedSlot). */
   teamNames?: string[]
+  /** A colleague wrote after the offer: only a tapped button is booked (ChosenFromOffer). */
+  tapsOnly?: boolean
 }): Promise<AcceptedOffer | null> {
   const chosen = await chosenFromOpenOffer(opts)
   if (!chosen) return null

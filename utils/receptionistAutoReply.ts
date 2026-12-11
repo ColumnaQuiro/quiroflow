@@ -62,6 +62,18 @@ export interface ConversationMessage {
   createdAt: string
 }
 
+/**
+ * Whether a message the clinic sent was sent by the system -- a template or
+ * an automation's step -- rather than by somebody of the clinic. A template a
+ * person chose and sent by hand (origin 'team', /api/whatsapp/send) is that
+ * person speaking: a "Sí" to the desk's "proponer_cita" was answered by the
+ * receptionist with two other times (10 Dec 2026).
+ */
+export function sentBySystem(m: { template_name?: string | null; rule_id?: string | null; automation_action_id?: string | null; origin?: string | null }): boolean {
+  if (m.rule_id || m.automation_action_id) return true
+  return Boolean(m.template_name) && m.origin !== 'team'
+}
+
 /** Somebody from the clinic wrote it themselves: not the receptionist, not an automation. */
 const byAPerson = (m: ConversationMessage) => m.direction === 'outbound' && !m.sentByAi && !m.automated
 

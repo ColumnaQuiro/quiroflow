@@ -530,7 +530,14 @@ async function runOnce(
   let lookedUp: OfferHints = {}
   // What book_appointment booked or moved in this reply.
   let bookedDetails = (opts.alreadyBooked?.details ?? null) as BookedDetails | null
-  const language: SlotLanguage = opts.language ?? 'es'
+  // The language they write in, from their own messages (utils/receptionistLanguageCheck.ts).
+  const theirs = theirLanguage(opts.messages.filter((m) => m.role === 'user').map((m) => messageText(m.content)))
+  // Words written in code -- an offer, a confirmation -- go in the language
+  // they write in, and only otherwise in their record's. An English message
+  // to a record marked Spanish was answered with the offer rewritten in
+  // Spanish, Spanish buttons under it; the language check sent it back, and
+  // the code rewrote it in Spanish again (10 Dec 2026).
+  const language: SlotLanguage = theirs ?? opts.language ?? 'es'
   // A deposit is said in code, not left to the prompt (utils/depositRelease.ts):
   // the link of a visit just booked that asks for one, and, offering times of
   // a type that asks for one, that booking it means paying it.
@@ -612,9 +619,8 @@ async function runOnce(
   // free dates full has already been sent back once.
   const lookedUpTimes: FreeTimesSource[] = []
   let fullClaimRewritten = false
-  // The language they write in, from their own messages (utils/receptionistLanguageCheck.ts),
-  // and whether a reply in another one, or with English words in Spanish, has been sent back once.
-  const theirs = theirLanguage(opts.messages.filter((m) => m.role === 'user').map((m) => messageText(m.content)))
+  // Whether a reply in another language than theirs, or with English words
+  // in Spanish, has been sent back once.
   const lastUser = [...opts.messages].reverse().find((m) => m.role === 'user')
   const styleContext: StyleContext = { ...opts.style, lastInbound: lastUser ? lastInboundText(messageText(lastUser.content)) : undefined }
   let languageRewritten = false

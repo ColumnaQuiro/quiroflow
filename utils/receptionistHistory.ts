@@ -93,6 +93,9 @@ export function historyLine(m: HistoryMessage): string {
     // came before -- and a conversation a person had already settled got a
     // fresh draft.
     if (!body && m.automated) return `${AUTOMATED_MARK}\n[Template${m.templateName ? ` "${m.templateName.replace(/["\r\n]+/g, ' ').slice(0, 80)}"` : ''}; its text is not shown here]`
+    // One a colleague chose and sent by hand (sentBySystem): theirs, as a
+    // message they typed would be.
+    if (!body && m.templateName) return `${COLLEAGUE_MARK}\n[Template "${m.templateName.replace(/["\r\n]+/g, ' ').slice(0, 80)}" a colleague sent; its text is not shown here]`
     if (!body) return ''
     if (m.automated) return `${AUTOMATED_MARK}\n${body}`
     // A colleague's offer read as the receptionist's own, so it "corrected"

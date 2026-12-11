@@ -10,11 +10,12 @@ import { recentImages, withImages, type StoredImage } from '~/server/utils/recep
 import { transcribeVoiceNotes } from '~/server/utils/voiceNoteTranscripts'
 import { historyLine, standingClockTimes, withDayMarks } from '~/utils/receptionistHistory'
 import { clinicDateOf } from '~/utils/clinicClock'
-import { autoReplyHeldBack, campaignNeedsNoAnswer, campaignReplyIsPlainBooking, writesFromTheTeam, handoverStillOpen, isNoReply, isNoReplyMessage, personActiveUntil, personRepliedSince, PERSON_ACTIVE_MINUTES, replyActed } from '~/utils/receptionistAutoReply'
+import { autoReplyHeldBack, sentBySystem, campaignNeedsNoAnswer, campaignReplyIsPlainBooking, writesFromTheTeam, handoverStillOpen, isNoReply, isNoReplyMessage, personActiveUntil, personRepliedSince, PERSON_ACTIVE_MINUTES, replyActed } from '~/utils/receptionistAutoReply'
 import { recordReply, type ReplyOutcome } from '~/server/utils/receptionistTrace'
 import { unmarkedPastVisits, loadBookedVisits, loadRepeatChanges, loadClinicDetails, loadFamilyAdults, loadPhoneSharers, loadOfferedTypes, loadTeamNames, loadPackagePrices, loadPatientCalendar, loadPatientPractitioners, loadTutorChildren, toConfig, toneWording, uniqueTypes, clinicTodayStart } from '~/server/utils/receptionist'
 import { freeTimesLookup, promptFreeTimes, receptionistFallbackModel, receptionistModelName, runReceptionistModel, type FreeTimesForWhom, type ReceptionistRun } from '~/server/utils/receptionistModel'
 import { acceptOfferedTime, alreadyBookedNote, choseAutoOfferedTime, heldChoiceNote, keepOffer } from '~/server/utils/receptionistOffers'
+import { tapAfterColleague } from '~/utils/receptionistOffers'
 import { choiceLanguage } from '~/utils/cancellationReason'
 import { matchChild, movesWithAnyone, patientAudience, typesAfterFirstVisit, typesForAudience, typesForMinor, typesForSomeoneTheyBring } from '~/utils/receptionistTypes'
 import { internalNotes } from '~/utils/receptionistGuard'
@@ -89,7 +90,7 @@ export async function draftPatientReply(
 
   // Both channels the Inbox shows as one conversation: WhatsApp and the app.
   const [{ data: wa }, { data: app }] = await Promise.all([
-    supabase.from('whatsapp_messages').select('id, direction, body_preview, created_at, sent_by_ai, channel, template_name, purpose, rule_id, automation_action_id, media_type, media_storage_path, media_mime_type, media_filename, transcript').eq('patient_id', patientId).order('created_at', { ascending: false }).limit(HISTORY_TURNS),
+    supabase.from('whatsapp_messages').select('id, direction, body_preview, created_at, sent_by_ai, channel, template_name, purpose, rule_id, automation_action_id, origin, media_type, media_storage_path, media_mime_type, media_filename, transcript').eq('patient_id', patientId).order('created_at', { ascending: false }).limit(HISTORY_TURNS),
     supabase.from('patient_app_messages').select('direction, body, created_at, sent_by_ai').eq('patient_id', patientId).order('created_at', { ascending: false }).limit(HISTORY_TURNS),
   ])
   // Which sends were a campaign's: a segment rule's, other than a recall
@@ -106,11 +107,11 @@ export async function draftPatientReply(
   const waRows = [...((wa ?? []) as { id: string; direction: string; media_type?: string | null; media_storage_path?: string | null; media_mime_type?: string | null; transcript?: string | null }[])].reverse()
   await transcribeVoiceNotes(service, waRows, useRuntimeConfig().mistralApiKey)
   const turns: Turn[] = [
-    ...((wa ?? []) as { direction: string; body_preview: string | null; created_at: string; sent_by_ai?: boolean | null; channel?: string | null; template_name?: string | null; purpose?: string | null; rule_id?: string | null; automation_action_id?: string | null; media_type?: string | null; media_storage_path?: string | null; media_mime_type?: string | null; media_filename?: string | null; transcript?: string | null }[]).map((m) => ({
+    ...((wa ?? []) as { direction: string; body_preview: string | null; created_at: string; sent_by_ai?: boolean | null; channel?: string | null; template_name?: string | null; purpose?: string | null; rule_id?: string | null; automation_action_id?: string | null; origin?: string | null; media_type?: string | null; media_storage_path?: string | null; media_mime_type?: string | null; media_filename?: string | null; transcript?: string | null }[]).map((m) => ({
       direction: m.direction,
       // As the model reads it: a reminder marked as the system's, a voice
       // note or a photo as what it is rather than dropped (historyLine).
-      body: historyLine({ direction: m.direction, body: m.body_preview, automated: Boolean(m.template_name || m.rule_id || m.automation_action_id), sentByAi: m.sent_by_ai === true, templateName: m.template_name, mediaType: m.media_type, mediaFilename: m.media_filename, transcript: m.transcript }),
+      body: historyLine({ direction: m.direction, body: m.body_preview, automated: sentBySystem(m), sentByAi: m.sent_by_ai === true, templateName: m.template_name, mediaType: m.media_type, mediaFilename: m.media_filename, transcript: m.transcript }),
       media_type: m.media_type,
       media_storage_path: m.media_storage_path,
       media_mime_type: m.media_mime_type,
@@ -119,7 +120,7 @@ export async function draftPatientReply(
       created_at: m.created_at,
       sent_by_ai: m.sent_by_ai,
       // A template or an automation's send: the system, not a person (autoReplyHeldBack).
-      automated: Boolean(m.template_name || m.rule_id || m.automation_action_id),
+      automated: sentBySystem(m),
       campaign: m.rule_id && m.template_name && m.purpose !== 'recall' && campaignRules.has(m.rule_id) ? m.template_name : null,
       channel: m.channel ?? 'whatsapp',
     })),
@@ -351,7 +352,14 @@ export async function draftPatientReply(
   // Why it would not send although it may: somebody from the clinic is in
   // the conversation, or the day's limit is reached.
   const hold = mayAutoSend ? autoReplyHeldBack(asTurns, new Date()) : null
-  const sends = mayAutoSend && hold === null
+  // A button of the receptionist's offer tapped after a colleague asked
+  // something that offers no time of its own ("dime qué día te viene
+  // bien"): the tap is the answer, booked in code although a person is in
+  // the conversation -- nothing else the model would say (tapAfterColleague).
+  const afterColleague = hold === 'person' ? tapAfterColleague(turns.map((m) => ({ direction: m.direction, body: m.body, sentByAi: m.sent_by_ai === true, automated: m.automated === true, createdAt: m.created_at }))) : null
+  const tapThroughColleague = Boolean(afterColleague) &&
+    await choseAutoOfferedTime({ service, accountId, conversationKey: patientId, ours: { createdAt: afterColleague!.offerAt, sentByAi: true, automated: false }, inbound: afterColleague!.inbound, teamNames: team, tapsOnly: true })
+  const sends = mayAutoSend && (hold === null || tapThroughColleague)
   // Its record (receptionist_reply_traces), at whichever exit it leaves by. Only
   // the tick's replies: one a person asked for in the Inbox is theirs.
   const record = (outcome: ReplyOutcome, run: ReceptionistRun | null, extra: { handedOver?: boolean; heldUntil?: Date | null } = {}) =>
@@ -513,15 +521,19 @@ export async function draftPatientReply(
   // One of the times it offered, accepted: booked here, from the offer as it
   // was kept, and confirmed in words written from the booking -- no model is
   // asked (acceptOfferedTime).
-  const language = choiceLanguage(patient.preferred_language)
+  // The language they write in first, their record's only when that cannot
+  // be told: a confirmation written in code to someone writing English is
+  // in English whatever the record says (10 Dec 2026).
+  const language = theirs ?? choiceLanguage(patient.preferred_language)
   const accepted = actions
     ? await acceptOfferedTime({
         service,
         accountId,
         conversationKey: patientId,
         actions,
-        ours: ours ? { createdAt: ours.created_at, sentByAi: ours.sent_by_ai === true, automated: Boolean(ours.automated) } : null,
-        inbound: turns.slice(lastOutbound + 1).filter((m) => m.direction === 'inbound').map((m) => m.body),
+        ...(tapThroughColleague
+          ? { ours: { createdAt: afterColleague!.offerAt, sentByAi: true, automated: false }, inbound: afterColleague!.inbound, tapsOnly: true }
+          : { ours: ours ? { createdAt: ours.created_at, sentByAi: ours.sent_by_ai === true, automated: Boolean(ours.automated) } : null, inbound: turns.slice(lastOutbound + 1).filter((m) => m.direction === 'inbound').map((m) => m.body) }),
         language,
         newPersonReady: true,
         teamNames: team,
@@ -534,6 +546,16 @@ export async function draftPatientReply(
   if (tapThroughHandover && sends && accepted?.kind !== 'reply' && accepted?.kind !== 'booked') {
     console.info(`[receptionist] the time tapped in handed-over conversation ${patientId} was not booked in code; left for a person`)
     return leaveAlone()
+  }
+  // The same with a colleague in the conversation: only the booking, never
+  // the model, which the hold is there to keep out of it.
+  if (tapThroughColleague && accepted?.kind !== 'reply' && accepted?.kind !== 'booked') {
+    console.info(`[receptionist] the time tapped after a colleague wrote in ${patientId} was not booked in code; left for a person`)
+    // Held as before, and picked up again once the colleague's hour is over
+    // (resumeHeldReplies); the fifteen-minute check tells them which time was
+    // tapped meanwhile (handOverAcceptedUnbooked).
+    await record('held_person', null, { heldUntil: personActiveUntil(asTurns) })
+    return { status: 'nothing_to_answer' }
   }
   // Booked in code, with a confirmation that is the model's to word: told so
   // instead of which time they chose.

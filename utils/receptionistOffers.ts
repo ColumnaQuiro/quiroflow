@@ -138,6 +138,64 @@ export function namesSomeoneElse(slot: StoredOfferSlot, messages: string[], team
   return teamNames.map(first).filter((name) => name.length > 1).some((name) => name !== theirs && new RegExp(`(?<![a-z])${name}(?![a-z])`).test(said))
 }
 
+/**
+ * The one time of `slots` they tapped, when every message is that button's
+ * own title or a thanks beside it -- never words, which a colleague's
+ * question in between may have changed the meaning of (tapAfterColleague).
+ */
+export function tappedOnlySlot<S extends StoredOfferSlot>(slots: S[], inbound: string[]): S | null {
+  const messages = inbound.map((m) => m.trim()).filter((m) => m && !isOnlyThanksOrSorry(m))
+  if (!slots.length || !messages.length || messages.length > 2) return null
+  let found: S | null = null
+  for (const message of messages) {
+    const slot = tappedSlot(slots, message)
+    if (!slot || (found && (found.date !== slot.date || found.time !== slot.time))) return null
+    found = slot
+  }
+  return found
+}
+
+/** A message of the conversation, as tapAfterColleague reads it. */
+export interface OfferTurn {
+  direction: string
+  body: string
+  sentByAi: boolean
+  automated: boolean
+  createdAt: string
+}
+
+/**
+ * A button of the receptionist's last offer tapped after a colleague wrote
+ * something that offers no time of its own: when the receptionist last
+ * wrote, and what they wrote since the colleague. Null when anything else
+ * was said in between -- the colleague's own times, a reminder, another
+ * reply of the receptionist's.
+ *
+ * Offered two times on the 9th, a patient was asked by the desk the next
+ * morning "dime qué día te viene bien" and answered by tapping one of the
+ * two. The desk having written in the last hour, the receptionist held back,
+ * and the desk booked it by hand 33 minutes later (10 Dec 2026). A tap is
+ * the answer the buttons asked for: the code books it, as through a handover
+ * (choseAutoOfferedTime).
+ */
+export function tapAfterColleague(turns: OfferTurn[]): { offerAt: string; inbound: string[] } | null {
+  let ours = -1
+  for (let i = turns.length - 1; i >= 0; i--) {
+    const turn = turns[i]!
+    if (turn.direction === 'outbound' && turn.sentByAi && !turn.automated) {
+      ours = i
+      break
+    }
+  }
+  if (ours < 0) return null
+  const after = turns.slice(ours + 1)
+  const colleague = after.filter((m) => m.direction === 'outbound')
+  if (!colleague.length || colleague.some((m) => m.sentByAi || m.automated || clockTimes(m.body).size > 0)) return null
+  const lastColleague = after.map((m) => m.direction).lastIndexOf('outbound')
+  const inbound = after.slice(lastColleague + 1).filter((m) => m.direction === 'inbound').map((m) => m.body)
+  return inbound.length ? { offerAt: turns[ours]!.createdAt, inbound } : null
+}
+
 function tappedSlot<S extends OfferedSlot>(slots: S[], message: string): S | null {
   const text = fold(message)
   return slots.find((slot) => LANGUAGES.some((language) => fold(slotTitle(slot, language)) === text)) ?? null

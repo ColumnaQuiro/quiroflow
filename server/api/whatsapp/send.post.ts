@@ -34,6 +34,8 @@ export default defineEventHandler(async (event) => {
     /** A person writing to this one patient (their record, their Inbox
      *  thread), not a recall or a list: reaches "do not contact" too. */
     personal?: boolean
+    /** One of many from the bulk sender (BulkSendWhatsAppModal): a list, not a person speaking to them. */
+    bulk?: boolean
   }>(event)
 
   if ((!body?.patientId && !body?.phoneNumber && !body?.leadId) || !body?.templateName || !body?.templateLanguage) {
@@ -302,6 +304,12 @@ export default defineEventHandler(async (event) => {
       wamid,
       purpose,
       template_name: body.templateName,
+      // Somebody of the clinic chose this template for this person: they are
+      // speaking, and the receptionist leaves the answer to them
+      // (autoReplyHeldBack). A "Sí" to the desk's "proponer_cita" was answered
+      // by the receptionist with two other times (10 Dec 2026). The bulk
+      // sender is a list, like a campaign, and stays unmarked.
+      origin: body.bulk ? null : 'team',
       status: 'sent',
     }),
   ])

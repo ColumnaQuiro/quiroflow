@@ -160,7 +160,7 @@ You are given the clinic's cards and episodes from the last week:
 Propose changes to the cards that let the receptionist answer the same kind of question itself next time, using ONLY facts a person from the clinic actually wrote in these episodes. Never invent a fact, a number, a name or a place the team did not write.
 
 Three kinds:
-- new_card: a topic no card covers. card_id is "". title is the topic, two to four words in Spanish. add_lines are the facts.
+- new_card: a topic no card covers. card_id is "". title is the topic, two to four words in Spanish. add_lines are the facts. The cards titled La clínica, Qué tratamos, Primera visita, Seguimiento y planes, Pagos y mutuas, Cómo llegar y aparcar and Niños y embarazo are the sections of the clinic's sheet: a fact about one of those topics is add_lines to that card, even when the card does not exist yet (then new_card with exactly that title).
 - add_lines: a card covers the topic but lacks this fact. card_id is that card's id and title is its title; add_lines are only the new lines.
 - correct_line: a line of a card is wrong, because the team contradicted what the receptionist said from it. card_id and title of that card; remove_lines are the wrong lines copied exactly as they are written on the card; add_lines replace them.
 

@@ -54,7 +54,7 @@ export interface ListVisit {
  * reschedule mode, book opens a new booking, remind re-sends the
  * confirmation.
  */
-export type ListAction = 'confirm' | 'checkin' | 'charge' | 'process' | 'receipt' | 'reschedule' | 'collect' | 'book' | 'remind'
+export type ListAction = 'confirm' | 'checkin' | 'session' | 'charge' | 'process' | 'receipt' | 'reschedule' | 'collect' | 'book' | 'remind'
 
 /** The button's words. Charging offers the next booking too when there is none. */
 export function listActionLabel(action: ListAction, t: T, hasNext = true): string {
@@ -63,6 +63,8 @@ export function listActionLabel(action: ListAction, t: T, hasNext = true): strin
       return t('Confirm', 'Confirmar')
     case 'checkin':
       return t('Arrived', 'Llegó')
+    case 'session':
+      return t('Into session', 'Pasa a consulta')
     case 'charge':
       return hasNext ? t('Charge', 'Cobrar') : t('Charge and book', 'Cobrar y reservar')
     case 'process':
@@ -83,7 +85,7 @@ export function listActionLabel(action: ListAction, t: T, hasNext = true): strin
 /** How loud the button is: the money and the forgotten visit stand out, a receipt barely. */
 export function listActionTone(action: ListAction): 'primary' | 'success' | 'warning' | 'secondary' | 'ghost' {
   if (action === 'charge') return 'primary'
-  if (action === 'checkin') return 'success'
+  if (action === 'checkin' || action === 'session') return 'success'
   if (action === 'process') return 'warning'
   if (action === 'receipt') return 'ghost'
   return 'secondary'
@@ -121,6 +123,8 @@ export function listDayAction(v: ListVisit, now: Date = new Date(), flowSteps?: 
   switch (nextStepWithin(v.stage, flowSteps)) {
     case 'checkin':
       return 'checkin'
+    case 'withp':
+      return 'session'
     case 'charge':
       return 'charge'
     default:

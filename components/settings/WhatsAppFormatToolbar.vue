@@ -112,7 +112,7 @@ const EMOJI_DATA: Record<Lang, () => Promise<{ default: string }>> = {
 }
 const EMOJI_I18N: Partial<Record<Lang, () => Promise<{ default: unknown }>>> = {
   es: () => import('emoji-picker-element/i18n/es.js'),
-  pt: () => import('emoji-picker-element/i18n/pt_PT.js'),
+  pt: () => import('emoji-picker-element/i18n/pt_BR.js'),
   de: () => import('emoji-picker-element/i18n/de.js'),
 }
 

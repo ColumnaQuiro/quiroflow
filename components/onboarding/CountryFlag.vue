@@ -17,7 +17,7 @@
 // which is honest about what it knows.
 defineProps<{ code: string; width?: number }>()
 
-const DRAWN = ['ES', 'PT', 'FR', 'IT', 'DE', 'GB']
+const DRAWN = ['ES', 'PT', 'BR', 'FR', 'IT', 'DE', 'GB']
 </script>
 
 <template>
@@ -34,6 +34,11 @@ const DRAWN = ['ES', 'PT', 'FR', 'IT', 'DE', 'GB']
         <rect width="20" height="14" fill="#DA291C" />
         <rect width="8" height="14" fill="#046A38" />
         <circle cx="8" cy="7" r="2.6" fill="#F1BF00" />
+      </template>
+      <template v-else-if="code === 'BR'">
+        <rect width="20" height="14" fill="#009B3A" />
+        <path d="M10 1.6L18.2 7L10 12.4L1.8 7Z" fill="#FEDF00" />
+        <circle cx="10" cy="7" r="3" fill="#002776" />
       </template>
       <template v-else-if="code === 'FR'">
         <rect width="20" height="14" fill="#FFFFFF" />

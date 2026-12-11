@@ -446,7 +446,7 @@ procedure code. It does not mean the certificate is broken.
 
 ## Interface languages: English and Spanish inline, Portuguese and German from a catalog
 
-Staff and patients can use the app in English, Spanish, Portuguese (Portugal)
+Staff and patients can use the app in English, Spanish, Portuguese (Brazil)
 or German (Settings › Account › Language, the sign-in toggle, the app's
 Profile). Strings are still written as `t('English', 'Español')` at their call
 site. Portuguese and German are looked up in `i18n/pt.json` and `i18n/de.json`,
@@ -459,6 +459,22 @@ or `npm run check:i18n` (part of `preflight`) fails and lists it.
 `i18n-todo.json`. `npm run i18n:prune` drops entries nothing uses any more.
 Rewording the English orphans the old key, so the pruned entry has to be
 re-added under the new one.
+
+**Each half of a catalog is kept in sorted key order**, and `check:i18n`
+fails a file that is not. Add new entries anywhere, then run
+`npm run i18n:sort`. Most UI PRs add strings, and appended at the end of a
+section any two of them edit the same lines. The merge queue then drops the
+second PR as `merge_conflict` without saying why: #1568 twice and #1574 once
+on 10 Dec 2026. Sorted, a new key lands between its alphabetical neighbours,
+and git merges two insertions cleanly once one unchanged line separates them.
+Over the 60 most recent PRs that added keys, 3.8% of pairs would still share
+an insertion point; appended, every pair adding to the same
+section conflicts. A `.gitattributes` merge
+driver cannot do this: GitHub merges PRs and queue entries on its own servers
+and applies none, not even the built-in `union`. When a catalog does
+conflict, in a local merge or rebase, `npm run i18n:sort` also resolves it.
+It merges git's three versions key by key and lists any key both sides
+changed differently.
 
 Template literals are keyed with their `${…}` numbered: ``t(`Hello ${name}`, …)``
 is `"Hello {0}"`. A value that is itself an English word

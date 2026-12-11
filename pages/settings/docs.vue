@@ -72,6 +72,9 @@ const activeLanguage = ref<'es' | DocLanguage>('es')
 const formLanguages = computed(() => DOC_LANGUAGES.filter((code) => !!translations.value[code]))
 const addableLanguages = computed(() => DOC_LANGUAGES.filter((code) => !translations.value[code]))
 const languageMenuOpen = ref(false)
+// Closes on a click anywhere else or Escape, like every other menu.
+const languageMenu = ref<HTMLElement | null>(null)
+useDismissOnOutside(languageMenu, languageMenuOpen)
 const missingIn = (code: DocLanguage) => untranslatedBlockIds(fields.value, translations.value[code]).length
 
 function addLanguage(code: DocLanguage) {
@@ -383,7 +386,7 @@ async function confirmDelete() {
                     :title="t(`${missingIn(code)} still to translate`, `${missingIn(code)} por traducir`)"
                   >{{ missingIn(code) }}</span>
                 </button>
-                <div v-if="addableLanguages.length" class="relative">
+                <div v-if="addableLanguages.length" ref="languageMenu" class="relative">
                   <button
                     type="button"
                     class="inline-flex h-10 touch:h-11 items-center px-3 text-[13.5px] font-normal text-brand-text hover:underline"
@@ -393,7 +396,7 @@ async function confirmDelete() {
                   >
                     + {{ t('Add a language', 'Añadir idioma') }}
                   </button>
-                  <div v-if="languageMenuOpen" class="absolute left-0 z-10 mt-1 w-44 rounded-ctl border border-line bg-surface py-1 shadow-popover">
+                  <div v-if="languageMenuOpen" class="absolute left-0 z-10 mt-1 max-h-72 w-48 overflow-y-auto rounded-ctl border border-line bg-surface py-1 shadow-popover">
                     <button
                       v-for="code in addableLanguages"
                       :key="code"

@@ -24,6 +24,7 @@ import { patientAge } from '~/utils/patientAge'
 import { typeAsksForDeposit } from '~/utils/depositRelease'
 import { hasReceptionist } from '~/server/utils/requireGrowth'
 import { TRIAL_ALLOWANCE_COLUMNS, trialAllowanceUsedUp } from '~/server/utils/receptionistUsage'
+import { effectiveSheet, sheetCards, type KnowledgeSheet } from '~/utils/receptionistKnowledge'
 
 export type { LeadOrigin }
 
@@ -48,7 +49,16 @@ export interface ReceptionistConfig {
   languages: string[]
   tone: string
   neverSays: string
+  /**
+   * What it knows, as the cards the prompt reads: rendered from
+   * `knowledgeSheet` (utils/receptionistKnowledge.ts sheetCards), one per
+   * section with anything in it. Not edited directly any more.
+   */
   knowledge: KnowledgeCard[]
+  /** "Lo que sabe": the sheet the clinic fills in, or its old cards read into one until it saves. */
+  knowledgeSheet: KnowledgeSheet
+  /** Whether the clinic has saved the sheet; until then the page offers the interview to set it up. */
+  knowledgeSheetSaved: boolean
   qualificationQuestions: string[]
   escalationRules: EscalationRule[]
   bookingWindowDays: number
@@ -106,13 +116,19 @@ export async function loadReceptionistConfig(supabase: SupabaseClient<Database>,
 type Row = Database['public']['Tables']['receptionist_config']['Row']
 
 export function toConfig(row: Row | null): ReceptionistConfig {
+  // The saved sheet, or the old free cards read into one (sheetFromCards):
+  // either way the prompt gets cards rendered from a sheet, so a clinic that
+  // has not opened the new tab is told the same as one that has.
+  const sheet = effectiveSheet(row?.knowledge_sheet ?? null, row?.knowledge ?? [])
   return {
     enabled: row?.enabled ?? false,
     personaName: row?.persona_name ?? 'Alba',
     languages: row?.languages ?? ['es', 'en'],
     tone: row?.tone ?? 'warm_brief',
     neverSays: row?.never_says ?? '',
-    knowledge: (row?.knowledge as KnowledgeCard[] | null) ?? [],
+    knowledge: sheetCards(sheet),
+    knowledgeSheet: sheet,
+    knowledgeSheetSaved: row?.knowledge_sheet != null,
     qualificationQuestions: (row?.qualification_questions as string[] | null) ?? [],
     escalationRules: (row?.escalation_rules as EscalationRule[] | null) ?? [],
     bookingWindowDays: row?.booking_window_days ?? 14,
@@ -798,7 +814,7 @@ export async function loadReceptionistCalendar(
       (staffIds
         ? supabase
             .from('team_members')
-            .select('id, full_name, business_hours, team_member_clinics(clinic_id, business_hours), shift_days(day, ranges)')
+            .select('id, full_name, business_hours, first_visit_overlap_minutes, team_member_clinics(clinic_id, business_hours), shift_days(day, ranges)')
             .eq('account_id', accountId)
             .eq('is_practitioner', true)
             .eq('online_booking_enabled', true)
@@ -807,7 +823,7 @@ export async function loadReceptionistCalendar(
             .in('id', staffIds)
         : supabase
             .from('team_members')
-            .select('id, full_name, business_hours, team_member_clinics(clinic_id, business_hours), shift_days(day, ranges)')
+            .select('id, full_name, business_hours, first_visit_overlap_minutes, team_member_clinics(clinic_id, business_hours), shift_days(day, ranges)')
             .eq('account_id', accountId)
             .eq('is_practitioner', true)
             .eq('online_booking_enabled', true)
@@ -878,6 +894,8 @@ export async function loadReceptionistCalendar(
         locationHours: (p.team_member_clinics ?? []).map((tmc) => ({ clinic_id: tmc.clinic_id, business_hours: tmc.business_hours as BusinessHours | null })),
         // ranges is Json to the generated types; day_ranges_valid holds it to [["HH:MM","HH:MM"], …].
         dayHours: ((p as unknown as { shift_days?: { day: string; ranges: [string, string][] }[] | null }).shift_days ?? []),
+        // A first visit in the last minutes of another visit of theirs (visitsWithFirstVisitTail).
+        firstVisitOverlapMinutes: p.first_visit_overlap_minutes ?? 0,
       })),
       types,
       appointments: [

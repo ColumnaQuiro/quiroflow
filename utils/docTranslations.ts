@@ -11,8 +11,13 @@ import type { DocField } from './docFields'
 //
 // Pure: shared by the web, the mobile app and the server.
 
-/** The languages a form can be translated into, besides the clinic's own (Spanish). */
-export const DOC_LANGUAGES = ['en', 'fr', 'ca'] as const
+/** The languages a form can be translated into, besides the clinic's own
+ *  (Spanish). English, French and Catalan first, as they were; then the
+ *  languages patients in Spain most often read better than Spanish (10 Dec
+ *  2026: a clinic asked for more than three). A translation is only words
+ *  keyed by block id, so a code here needs nothing else to work: the form is
+ *  sent in it when the patient's language is it, or when staff pick it. */
+export const DOC_LANGUAGES = ['en', 'fr', 'ca', 'pt', 'it', 'de', 'nl', 'eu', 'gl', 'ro', 'ru', 'uk', 'ar', 'zh'] as const
 export type DocLanguage = (typeof DOC_LANGUAGES)[number]
 
 const LANGUAGE_NAMES: Record<string, [en: string, es: string]> = {
@@ -20,6 +25,17 @@ const LANGUAGE_NAMES: Record<string, [en: string, es: string]> = {
   en: ['English', 'Inglés'],
   fr: ['French', 'Francés'],
   ca: ['Catalan', 'Catalán'],
+  pt: ['Portuguese', 'Portugués'],
+  it: ['Italian', 'Italiano'],
+  de: ['German', 'Alemán'],
+  nl: ['Dutch', 'Neerlandés'],
+  eu: ['Basque', 'Euskera'],
+  gl: ['Galician', 'Gallego'],
+  ro: ['Romanian', 'Rumano'],
+  ru: ['Russian', 'Ruso'],
+  uk: ['Ukrainian', 'Ucraniano'],
+  ar: ['Arabic', 'Árabe'],
+  zh: ['Chinese', 'Chino'],
 }
 
 export function docLanguageName(code: string | null | undefined, t: (en: string, es: string) => string): string {

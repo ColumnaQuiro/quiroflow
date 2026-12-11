@@ -9,7 +9,7 @@
 //
 // Pure, with no `~` imports: the app auto-imports this directory too, and in
 // its build `~` resolves to mobile/.
-import { bookingSlotsForDay, bookingWindowsFor, busyForType, clinicTimeLabel, type BookingBusyRange, type OnlineBookingWindows, type TypedBusyRange } from './bookingSlots'
+import { bookingSlotsForDay, bookingWindowsFor, busyForType, clinicTimeLabel, visitsWithFirstVisitTail, type BookingBusyRange, type OnlineBookingWindows, type TypedBusyRange } from './bookingSlots'
 import { practitionerHoursAt, withDayHours, type BusinessHours, type DayHoursRow, type LocationHours } from './businessHours'
 import { DEFAULT_CLINIC_TIMEZONE, clinicDateOf, nextDate, startOfLocalDate } from './clinicClock'
 import type { PromptType } from './receptionistTypes'
@@ -30,6 +30,8 @@ export interface SlotPractitioner {
   locationHours?: LocationHours[]
   /** Their one-off days (shift_days): those dates' hours instead of the week's, [] = not working. */
   dayHours?: DayHoursRow[]
+  /** team_members.first_visit_overlap_minutes: a first visit may start in the last this-many minutes of another visit of theirs. */
+  firstVisitOverlapMinutes?: number | null
 }
 
 export interface SlotType extends PromptType {
@@ -162,11 +164,8 @@ export function receptionistSlotGroups(q: ReceptionistSlotQuery): ReceptionistAv
       .filter((p) => p.clinicIds.includes(clinic.id))
       .map((p) => ({ ...p, businessHours: withDayHours(practitionerHoursAt(clinic.id, clinic.businessHours, p.businessHours, p.locationHours), p.dayHours) }))
     if (staff.length === 0) continue
-    const busyFor = (practitionerId: string): TypedBusyRange[] => [
-      ...q.appointments.filter((a) => a.practitionerId === practitionerId),
-      ...q.blocks.filter((b) => b.practitionerId === practitionerId || (b.practitionerId === null && b.clinicId === clinic.id)),
-    ]
-    const busy = new Map(staff.map((p) => [p.id, busyFor(p.id)]))
+    const visits = new Map(staff.map((p) => [p.id, q.appointments.filter((a) => a.practitionerId === p.id) as TypedBusyRange[]]))
+    const blocked = new Map(staff.map((p) => [p.id, q.blocks.filter((b) => b.practitionerId === p.id || (b.practitionerId === null && b.clinicId === clinic.id)) as TypedBusyRange[]]))
     // Where each practitioner's visits start and end, for cluster booking:
     // their visits only, not blocks -- a time beside a lunch break is no gap
     // saved.
@@ -204,8 +203,10 @@ export function receptionistSlotGroups(q: ReceptionistSlotQuery): ReceptionistAv
             clinicHours: clinic.businessHours,
             practitionerHours: p.businessHours,
             durationMinutes,
-            // A type taking several at once can join one of its own visits.
-            busy: busyForType(busy.get(p.id) ?? [], type),
+            // A type taking several at once can join one of its own visits,
+            // and a first visit may start in the last minutes of one, with a
+            // practitioner who works that way (visitsWithFirstVisitTail).
+            busy: busyForType([...visitsWithFirstVisitTail(visits.get(p.id) ?? [], type, p.firstVisitOverlapMinutes), ...(blocked.get(p.id) ?? [])], type),
             notBefore,
             notAfter: windowEnd,
             type: { windows: type.onlineWindows, practitionerId: p.id },

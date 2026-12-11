@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { readSteps } from '~/utils/exerciseSchedule'
 import { videoEmbedUrl, videoThumbnailUrl } from '~/utils/learn'
+import { LANGUAGES } from '~/utils/languages'
+import { EXERCISE_EQUIPMENT_OPTIONS, EXERCISE_LEVEL_OPTIONS, EXERCISE_REGION_OPTIONS, exerciseLanguageLabel, exerciseLanguages, exerciseMediaPaths, readExerciseTranslations } from '~/utils/exerciseTranslations'
 // The clinic's library of home exercises (the Exercises section's Library
 // tab, pages/exercises/index.vue; it was Settings > Exercise Library until
 // the section existed, and that address redirects here): what a practitioner picks from
@@ -21,6 +23,12 @@ import { videoEmbedUrl, videoThumbnailUrl } from '~/utils/learn'
 // makes an ordinary row here, marked with starter_key, whose demonstration
 // video plays wherever the exercise does unless the clinic uploads its own.
 //
+// Each exercise has a principal language and, optionally, others
+// (utils/exerciseTranslations.ts): the form has a tab per language, added
+// from a dropdown, and patients see the one in their language. Zone,
+// equipment and level are the same in every language, and are what the
+// filters above the list read (canvas N2KV4a5iDDypWeriN97jZo).
+//
 // The counts are read under the viewer's own RLS, so a role limited to its
 // own patients counts only those; this page is for clinic_config roles,
 // which in practice see all of them.
@@ -32,6 +40,11 @@ interface LibraryExercise {
   media_url: string | null
   media_path: string | null
   starter_key: string | null
+  region: string | null
+  equipment: string | null
+  level: string | null
+  language: string | null
+  translations: unknown
   archived_at: string | null
   current: { count: number }[]
   ever: { count: number }[]
@@ -42,6 +55,8 @@ const supabase = useSupabaseClient()
 const store = useAccountStore()
 const t = useT()
 const { showToast } = useToast()
+const { preference } = useLang()
+const authedFetch = useAuthedFetch()
 const media = useExerciseMedia()
 const catalog = useExerciseCatalog()
 const catalogSection = ref<{ reload: () => Promise<void> } | null>(null)
@@ -56,7 +71,7 @@ async function load() {
   // foreign key now (patient_schedule_id too).
   const { data, error } = await supabase
     .from('exercises')
-    .select('id, name, instructions, media_url, media_path, starter_key, archived_at, current:patient_exercises!patient_exercises_exercise_id_fkey(count), ever:patient_exercises!patient_exercises_exercise_id_fkey(count), in_programs:exercise_program_items(count)')
+    .select('id, name, instructions, media_url, media_path, starter_key, region, equipment, level, language, translations, archived_at, current:patient_exercises!patient_exercises_exercise_id_fkey(count), ever:patient_exercises!patient_exercises_exercise_id_fkey(count), in_programs:exercise_program_items(count)')
     .is('current.ended_at', null)
     .order('name')
   if (error) showToast(error.message, 'error')
@@ -161,27 +176,114 @@ function onTabKey(e: KeyboardEvent) {
 }
 
 // --- finding one in a long library ---
+//
+// One row of dropdowns (UiPlainSelect, grey once narrowed), and under the
+// list's count what is chosen, each with its own ×. Counts in the options
+// are over the whole library, so they do not jump as other filters change.
 
 const query = ref('')
-const filter = ref<'all' | 'now' | 'never'>('all')
-const filters = computed(() => [
-  { key: 'all' as const, label: t('All', 'Todos'), count: active.value.length },
-  { key: 'now' as const, label: t('In use', 'En uso'), count: active.value.filter((e) => nowCount(e) > 0).length },
-  { key: 'never' as const, label: t('Never assigned', 'Sin asignar'), count: active.value.filter((e) => everCount(e) === 0).length },
+const use = ref<'all' | 'now' | 'never'>('all')
+const regionFilter = ref('')
+const equipmentFilter = ref('')
+const levelFilter = ref('')
+/** '' or 'has:<code>' / 'missing:<code>'. */
+const languageFilter = ref('')
+const videoFilter = ref<'' | 'with' | 'without'>('')
+
+const pairLabel = (pair: [string, string]) => t(pair[0], pair[1])
+const optionLabel = (options: { key: string; label: [string, string] }[], key: string | null) => {
+  const o = key ? options.find((x) => x.key === key) : undefined
+  return o ? pairLabel(o.label) : ''
+}
+const languagesOf = (e: LibraryExercise) => exerciseLanguages(e, preference.value)
+// Every language anything in the library is written in: what an exercise
+// without one of them is "missing".
+const libraryLanguages = computed(() => {
+  const seen = new Set(active.value.flatMap(languagesOf))
+  return [...LANGUAGES.map((l) => l.code).filter((c) => seen.has(c)), ...[...seen].filter((c) => !LANGUAGES.some((l) => l.code === c))]
+})
+const missingOf = (e: LibraryExercise) => libraryLanguages.value.filter((c) => !languagesOf(e).includes(c))
+const short = (code: string) => code.toUpperCase()
+function languagesLabel(e: LibraryExercise) {
+  return languagesOf(e).map(short).join(' · ')
+}
+function missingLabel(e: LibraryExercise) {
+  const missing = missingOf(e)
+  return missing.length ? t(`missing ${missing.map(short).join(', ')}`, `falta ${missing.map(short).join(', ')}`) : ''
+}
+function metaLabel(e: LibraryExercise) {
+  return [optionLabel(EXERCISE_REGION_OPTIONS, e.region), optionLabel(EXERCISE_EQUIPMENT_OPTIONS, e.equipment), optionLabel(EXERCISE_LEVEL_OPTIONS, e.level)].filter(Boolean).join(' · ')
+}
+
+const countWhere = (test: (e: LibraryExercise) => boolean) => active.value.filter(test).length
+const facetOptions = (options: { key: string; label: [string, string] }[], field: 'region' | 'equipment' | 'level', all: string) => [
+  { value: '', label: all },
+  ...options.map((o) => ({ value: o.key, label: `${pairLabel(o.label)} (${countWhere((e) => e[field] === o.key)})` })),
+]
+const regionOptions = computed(() => facetOptions(EXERCISE_REGION_OPTIONS, 'region', t('All zones', 'Todas las zonas')))
+const equipmentOptions = computed(() => facetOptions(EXERCISE_EQUIPMENT_OPTIONS, 'equipment', t('Any equipment', 'Cualquier material')))
+const levelOptions = computed(() => facetOptions(EXERCISE_LEVEL_OPTIONS, 'level', t('Any level', 'Cualquier nivel')))
+const languageOptions = computed(() => [
+  { value: '', label: t('All languages', 'Todos los idiomas') },
+  ...libraryLanguages.value.flatMap((c) => {
+    const name = exerciseLanguageLabel(c)
+    return [
+      { value: `has:${c}`, label: `${t(`In ${name}`, `En ${name}`)} (${countWhere((e) => languagesOf(e).includes(c))})` },
+      { value: `missing:${c}`, label: `${t(`Missing ${name}`, `Falta ${name}`)} (${countWhere((e) => !languagesOf(e).includes(c))})` },
+    ]
+  }),
 ])
-// Accent-blind, over the name and the instructions: "rotacion" finds
-// "Rotación torácica", "rodilla" finds one whose instructions mention it.
+const videoOptions = computed(() => [
+  { value: '', label: t('With or without video', 'Con o sin vídeo') },
+  { value: 'with', label: `${t('With video', 'Con vídeo')} (${countWhere((e) => !!exerciseMediaSource(e))})` },
+  { value: 'without', label: `${t('Without video', 'Sin vídeo')} (${countWhere((e) => !exerciseMediaSource(e))})` },
+])
+const useOptions = computed(() => [
+  { value: 'all', label: t('Any use', 'Cualquier uso') },
+  { value: 'now', label: `${t('In use', 'En uso')} (${countWhere((e) => nowCount(e) > 0)})` },
+  { value: 'never', label: `${t('Never assigned', 'Sin asignar')} (${countWhere((e) => everCount(e) === 0)})` },
+])
+
+// What is narrowing the list, in words, each undone on its own.
+const chosen = computed(() => {
+  const out: { key: string; label: string; clear: () => void }[] = []
+  const pick = (opts: { value: string; label: string }[], v: string) => (opts.find((o) => o.value === v)?.label ?? v).replace(/ \(\d+\)$/, '')
+  if (regionFilter.value) out.push({ key: 'region', label: `${t('Zone', 'Zona')}: ${pick(regionOptions.value, regionFilter.value)}`, clear: () => (regionFilter.value = '') })
+  if (equipmentFilter.value) out.push({ key: 'equipment', label: `${t('Equipment', 'Material')}: ${pick(equipmentOptions.value, equipmentFilter.value)}`, clear: () => (equipmentFilter.value = '') })
+  if (levelFilter.value) out.push({ key: 'level', label: `${t('Level', 'Nivel')}: ${pick(levelOptions.value, levelFilter.value)}`, clear: () => (levelFilter.value = '') })
+  if (languageFilter.value) out.push({ key: 'language', label: `${t('Language', 'Idioma')}: ${pick(languageOptions.value, languageFilter.value)}`, clear: () => (languageFilter.value = '') })
+  if (videoFilter.value) out.push({ key: 'video', label: pick(videoOptions.value, videoFilter.value), clear: () => (videoFilter.value = '') })
+  if (use.value !== 'all') out.push({ key: 'use', label: pick(useOptions.value, use.value), clear: () => (use.value = 'all') })
+  return out
+})
+
+// Accent-blind, over the name and the instructions in every language:
+// "rotacion" finds "Rotación torácica", "rodilla" finds one whose
+// instructions mention it, "ponte" finds its Portuguese name.
 const shown = computed(() => {
   const q = normalizeSearchTerm(query.value.trim())
+  const [langMode, langCode] = languageFilter.value.split(':')
   return active.value.filter((e) => {
-    if (filter.value === 'now' && nowCount(e) === 0) return false
-    if (filter.value === 'never' && everCount(e) > 0) return false
-    return !q || normalizeSearchTerm(`${e.name} ${e.instructions ?? ''}`).includes(q)
+    if (use.value === 'now' && nowCount(e) === 0) return false
+    if (use.value === 'never' && everCount(e) > 0) return false
+    if (regionFilter.value && e.region !== regionFilter.value) return false
+    if (equipmentFilter.value && e.equipment !== equipmentFilter.value) return false
+    if (levelFilter.value && e.level !== levelFilter.value) return false
+    if (langMode && languagesOf(e).includes(langCode!) !== (langMode === 'has')) return false
+    if (videoFilter.value && !!exerciseMediaSource(e) !== (videoFilter.value === 'with')) return false
+    if (!q) return true
+    const words = [e.name, e.instructions ?? '', ...Object.values(readExerciseTranslations(e.translations)).flatMap((tr) => [tr.name, tr.instructions ?? ''])]
+    return normalizeSearchTerm(words.join(' ')).includes(q)
   })
 })
 function clearSearch() {
   query.value = ''
-  filter.value = 'all'
+  use.value = 'all'
+  regionFilter.value = ''
+  equipmentFilter.value = ''
+  levelFilter.value = ''
+  languageFilter.value = ''
+  videoFilter.value = ''
 }
 
 // --- many at once, from a spreadsheet (ExercisesImportDialog) ---
@@ -192,10 +294,87 @@ const importing = ref(false)
 
 const editingId = ref<string | null>(null)
 const adding = ref(false)
-const form = reactive({ name: '', instructions: '', media_url: '', media_path: null as string | null })
-// What the exercise had when the form opened: an upload that replaced it is
-// the one to keep on save, and the one to throw away on cancel.
-const savedPath = ref<string | null>(null)
+// One draft per language: the principal's is the row's own columns, the
+// others go to `translations`. ownMedia is only read on the others: off,
+// they play the principal's video.
+interface LangDraft {
+  name: string
+  instructions: string
+  media_url: string
+  media_path: string | null
+  ownMedia: boolean
+}
+const blankDraft = (): LangDraft => ({ name: '', instructions: '', media_url: '', media_path: null, ownMedia: false })
+const form = reactive({ language: 'es', region: '', equipment: '', level: '', texts: { es: blankDraft() } as Record<string, LangDraft> })
+// The tab being edited.
+const formLang = ref('es')
+const draft = computed(() => form.texts[formLang.value] ?? form.texts[form.language]!)
+const isPrincipal = computed(() => formLang.value === form.language)
+const formLanguages = computed(() => {
+  const order = (c: string) => {
+    const i = LANGUAGES.findIndex((l) => l.code === c)
+    return i < 0 ? LANGUAGES.length : i
+  }
+  return [form.language, ...Object.keys(form.texts).filter((c) => c !== form.language).sort((a, b) => order(a) - order(b))]
+})
+const addLanguage = ref('')
+const addLanguageOptions = computed(() => [{ value: '', label: t('Add language', 'Añadir idioma') }, ...LANGUAGES.filter((l) => !(l.code in form.texts)).map((l) => ({ value: l.code, label: l.label }))])
+watch(addLanguage, (code) => {
+  if (!code) return
+  form.texts[code] = blankDraft()
+  addLanguage.value = ''
+  showLanguage(code)
+})
+function showLanguage(code: string) {
+  formLang.value = code
+  nextTick(() => nameInput.value?.focus())
+}
+function removeLanguage(code: string) {
+  const d = form.texts[code]
+  if (d?.media_path && !savedPaths.value.includes(d.media_path)) media.remove(d.media_path)
+  delete form.texts[code]
+  formLang.value = form.language
+}
+const languageName = (code: string) => exerciseLanguageLabel(code)
+
+// "Traducir desde …": the principal's words into this tab, to correct
+// before saving (server/api/exercises/translate.post.ts).
+const translating = ref(false)
+async function translateDraft() {
+  const source = form.texts[form.language]!
+  const to = formLang.value
+  formError.value = ''
+  if (!source.name.trim()) {
+    formError.value = t(`Write the name in ${languageName(form.language)} first.`, `Escribe primero el nombre en ${languageName(form.language)}.`)
+    return
+  }
+  translating.value = true
+  try {
+    const res = await authedFetch<{ available: boolean; limited?: boolean; translation?: { name: string; instructions: string } | null }>('/api/exercises/translate', {
+      method: 'POST',
+      body: { name: source.name, instructions: source.instructions, from: form.language, to },
+    })
+    const target = form.texts[to]
+    if (res.translation && target) {
+      target.name = res.translation.name
+      target.instructions = res.translation.instructions
+    } else {
+      formError.value = !res.available
+        ? t('Translating is not available right now.', 'Traducir no está disponible ahora mismo.')
+        : res.limited
+          ? t('Too many translations for now. Try again in a while.', 'Demasiadas traducciones por ahora. Inténtalo dentro de un rato.')
+          : t("Couldn't translate it. Try again.", 'No se ha podido traducir. Inténtalo de nuevo.')
+    }
+  } catch {
+    formError.value = t("Couldn't translate it. Try again.", 'No se ha podido traducir. Inténtalo de nuevo.')
+  } finally {
+    translating.value = false
+  }
+}
+// The uploads the exercise had when the form opened: an upload that replaced
+// one of them is the one to keep on save, and the one to throw away on
+// cancel.
+const savedPaths = ref<string[]>([])
 const saving = ref(false)
 const formError = ref('')
 const nameInput = ref<HTMLInputElement | null>(null)
@@ -245,8 +424,10 @@ function openNew() {
   rememberOpener()
   editingId.value = null
   adding.value = true
-  Object.assign(form, { name: '', instructions: '', media_url: '', media_path: null })
-  savedPath.value = null
+  const lang = preference.value
+  Object.assign(form, { language: lang, region: '', equipment: '', level: '', texts: { [lang]: { ...blankDraft(), ownMedia: true } } })
+  formLang.value = lang
+  savedPaths.value = []
   formError.value = ''
   focusForm()
 }
@@ -254,15 +435,23 @@ function openEdit(e: LibraryExercise) {
   rememberOpener()
   adding.value = false
   editingId.value = e.id
-  Object.assign(form, { name: e.name, instructions: e.instructions ?? '', media_url: e.media_url ?? '', media_path: e.media_path })
-  savedPath.value = e.media_path
+  const lang = e.language || preference.value
+  const texts: Record<string, LangDraft> = { [lang]: { name: e.name, instructions: e.instructions ?? '', media_url: e.media_url ?? '', media_path: e.media_path, ownMedia: true } }
+  for (const [code, tr] of Object.entries(readExerciseTranslations(e.translations))) {
+    if (code === lang) continue
+    texts[code] = { name: tr.name, instructions: tr.instructions ?? '', media_url: tr.media_url ?? '', media_path: tr.media_path, ownMedia: !!(tr.media_url || tr.media_path) }
+  }
+  Object.assign(form, { language: lang, region: e.region ?? '', equipment: e.equipment ?? '', level: e.level ?? '', texts })
+  formLang.value = lang
+  savedPaths.value = exerciseMediaPaths(e)
   formError.value = ''
   focusForm()
 }
 function closeForm() {
   // Cancelled: an upload made in this form is not kept by anything.
-  if (form.media_path && form.media_path !== savedPath.value) media.remove(form.media_path)
-  form.media_path = savedPath.value
+  for (const d of Object.values(form.texts)) {
+    if (d.media_path && !savedPaths.value.includes(d.media_path)) media.remove(d.media_path)
+  }
   adding.value = false
   editingId.value = null
   const back = opener
@@ -274,21 +463,41 @@ function closeForm() {
 
 async function save() {
   formError.value = ''
-  const name = form.name.trim()
-  if (!name) {
-    formError.value = t('Give it a name.', 'Ponle un nombre.')
-    return
+  const fail = (code: string, message: string) => {
+    formLang.value = code
+    formError.value = message
   }
-  const link = form.media_url.trim()
-  if (link && !/^https?:\/\//i.test(link)) {
-    formError.value = t('The link has to start with https://', 'El enlace tiene que empezar por https://')
-    return
+  const principal = form.texts[form.language]!
+  const name = principal.name.trim()
+  if (!name) return fail(form.language, t('Give it a name.', 'Ponle un nombre.'))
+  for (const code of formLanguages.value) {
+    const d = form.texts[code]!
+    if (code !== form.language && !d.name.trim()) return fail(code, t(`Give it a name in ${languageName(code)}, or remove that language.`, `Ponle un nombre en ${languageName(code)} o quita ese idioma.`))
+    const link = d.media_url.trim()
+    if ((code === form.language || d.ownMedia) && link && !/^https?:\/\//i.test(link)) return fail(code, t('The link has to start with https://', 'El enlace tiene que empezar por https://'))
   }
   if (exercises.value.some((e) => e.id !== editingId.value && !e.archived_at && e.name.trim().toLowerCase() === name.toLowerCase())) {
-    formError.value = t('There is already an exercise with that name.', 'Ya hay un ejercicio con ese nombre.')
-    return
+    return fail(form.language, t('There is already an exercise with that name.', 'Ya hay un ejercicio con ese nombre.'))
   }
-  const values = { name, instructions: form.instructions.trim() || null, media_url: link || null, media_path: form.media_path }
+  const translations = Object.fromEntries(
+    formLanguages.value
+      .filter((code) => code !== form.language)
+      .map((code) => {
+        const d = form.texts[code]!
+        return [code, { name: d.name.trim(), instructions: d.instructions.trim() || null, media_url: d.ownMedia ? d.media_url.trim() || null : null, media_path: d.ownMedia ? d.media_path : null }]
+      }),
+  )
+  const values = {
+    name,
+    instructions: principal.instructions.trim() || null,
+    media_url: principal.media_url.trim() || null,
+    media_path: principal.media_path,
+    language: form.language,
+    region: form.region || null,
+    equipment: form.equipment || null,
+    level: form.level || null,
+    translations,
+  }
   saving.value = true
   const { error } = editingId.value
     ? await supabase.from('exercises').update(values as never).eq('id', editingId.value)
@@ -298,9 +507,14 @@ async function save() {
     formError.value = error.message
     return
   }
-  // Saved: the file it replaced (or that was removed) belongs to nothing now.
-  if (savedPath.value && savedPath.value !== form.media_path) await media.remove(savedPath.value)
-  savedPath.value = form.media_path
+  // Saved: an upload it replaced, removed, or that a language no longer
+  // plays belongs to nothing now.
+  const kept = exerciseMediaPaths(values)
+  const touched = new Set([...savedPaths.value, ...Object.values(form.texts).map((d) => d.media_path)])
+  for (const path of touched) if (path && !kept.includes(path)) await media.remove(path)
+  savedPaths.value = Object.values(form.texts)
+    .map((d) => d.media_path)
+    .filter((p): p is string => !!p)
   closeForm()
   await load()
 }
@@ -324,7 +538,7 @@ async function remove(e: LibraryExercise) {
     showToast(error.message, 'error')
     return
   }
-  media.remove(e.media_path)
+  for (const path of exerciseMediaPaths(e)) media.remove(path)
   await load()
 }
 
@@ -388,24 +602,26 @@ const iconBtn = 'flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justif
                   data-cy="library-search"
                 />
               </label>
-              <div class="flex gap-1.5" role="group" :aria-label="t('Show', 'Mostrar')">
-                <button
-                  v-for="f in filters"
-                  :key="f.key"
-                  type="button"
-                  :aria-pressed="filter === f.key"
-                  :data-cy="`library-filter-${f.key}`"
-                  class="flex h-9 items-center gap-1.5 rounded-ctl border px-2.5 text-[13px] font-normal touch:h-11"
-                  :class="filter === f.key ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control text-ink-700 hover:bg-surface-subtle'"
-                  @click="filter = f.key"
-                >
-                  {{ f.label }}<span class="text-[12px] opacity-80">{{ f.count }}</span>
-                </button>
-              </div>
+            </div>
+            <div v-if="!loading && active.length > 0" class="-mt-1 flex flex-wrap items-center gap-1 px-[14px] pb-2" role="group" :aria-label="t('Filter exercises', 'Filtrar ejercicios')" data-cy="library-filters">
+              <UiPlainSelect v-model="regionFilter" :label="t('Zone', 'Zona')" :options="regionOptions" data-cy="library-filter-region" />
+              <UiPlainSelect v-model="equipmentFilter" :label="t('Equipment', 'Material')" :options="equipmentOptions" data-cy="library-filter-equipment" />
+              <UiPlainSelect v-model="levelFilter" :label="t('Level', 'Nivel')" :options="levelOptions" data-cy="library-filter-level" />
+              <UiPlainSelect v-if="libraryLanguages.length > 1" v-model="languageFilter" :label="t('Language', 'Idioma')" :options="languageOptions" data-cy="library-filter-language" />
+              <UiPlainSelect v-model="videoFilter" :label="t('Video', 'Vídeo')" :options="videoOptions" data-cy="library-filter-video" />
+              <UiPlainSelect v-model="use" :label="t('Use', 'Uso')" :options="useOptions" default-value="all" data-cy="library-filter-use" />
+            </div>
+            <div v-if="!loading && (chosen.length > 0 || query.trim())" class="flex flex-wrap items-center gap-x-3 gap-y-1 px-[18px] pb-3 text-[13px] text-ink-muted" data-cy="library-filters-chosen">
+              <span data-cy="library-filters-count">{{ t(`${shown.length} of ${active.length}`, `${shown.length} de ${active.length}`) }}</span>
+              <button v-for="c in chosen" :key="c.key" type="button" class="flex items-center gap-1 text-ink-700 hover:text-ink-900" :aria-label="t(`Remove the filter ${c.label}`, `Quitar el filtro ${c.label}`)" :data-cy="`library-chosen-${c.key}`" @click="c.clear()">
+                {{ c.label }}<span aria-hidden="true" class="text-ink-faint">×</span>
+              </button>
+              <button type="button" class="text-ink-700 underline-offset-2 hover:underline" data-cy="library-clear-filters" @click="clearSearch">{{ t('Clear filters', 'Borrar filtros') }}</button>
             </div>
             <div v-if="!loading && shown.length > 0" class="hidden items-center gap-3 border-t border-line-row py-1.5 pl-[18px] pr-3 text-[12px] font-normal text-ink-muted sm:flex" aria-hidden="true">
               <span class="w-20 shrink-0" />
               <span class="flex-1">{{ t('Name', 'Nombre') }}</span>
+              <span v-if="libraryLanguages.length > 1" class="w-[130px]">{{ t('Languages', 'Idiomas') }}</span>
               <span class="w-[110px] text-right">{{ t('Doing it now', 'Haciéndolo ahora') }}</span>
               <span class="w-[72px] touch:w-[88px]" />
               <span class="w-[72px] touch:w-[88px]" />
@@ -465,9 +681,14 @@ const iconBtn = 'flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justif
                 </div>
                 <div class="flex min-w-0 flex-1 flex-col">
                   <strong class="truncate text-[14.5px] text-ink-900" data-cy="library-row-name">{{ e.name }}</strong>
-                  <span v-if="e.instructions" class="truncate text-[13px] text-ink-muted">{{ e.instructions }}</span>
+                  <span v-if="metaLabel(e)" class="truncate text-[13px] text-ink-muted" data-cy="library-row-meta">{{ metaLabel(e) }}</span>
+                  <span v-else-if="e.instructions" class="truncate text-[13px] text-ink-muted">{{ e.instructions }}</span>
+                  <span v-if="libraryLanguages.length > 1" class="text-[12.5px] text-ink-500 sm:hidden">{{ languagesLabel(e) }}<template v-if="missingLabel(e)"> · {{ missingLabel(e) }}</template></span>
                   <span class="text-[12.5px] text-ink-500 sm:hidden">{{ countLabel(e) }}</span>
                 </div>
+                <span v-if="libraryLanguages.length > 1" class="hidden w-[130px] shrink-0 text-[13px] text-ink-700 sm:block" data-cy="library-row-langs">
+                  {{ languagesLabel(e) }}<span v-if="missingLabel(e)" class="text-ink-faint"> · {{ missingLabel(e) }}</span>
+                </span>
                 <span class="hidden w-[110px] shrink-0 text-right text-[13.5px] text-ink-500 sm:block" data-cy="library-row-count">{{ countLabel(e) }}</span>
                 <!-- The link, to open it on its own site: a fixed slot from sm up, so the counts line up down the list; on a phone an empty one takes no room from the instructions. -->
                 <div class="flex shrink-0 justify-end sm:w-[72px] sm:touch:w-[88px]">
@@ -555,23 +776,94 @@ const iconBtn = 'flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justif
           </button>
         </header>
         <div class="flex flex-1 flex-col gap-3 overflow-y-auto px-5 py-4">
+          <!-- A tab per language, the principal first; more from the dropdown. -->
+          <div class="-mx-5 -mt-4 mb-1 flex items-center gap-1 overflow-x-auto border-b border-line px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" :aria-label="t('Languages', 'Idiomas')">
+            <button
+              v-for="code in formLanguages"
+              :key="code"
+              type="button"
+              role="tab"
+              :aria-selected="formLang === code"
+              class="-mb-px flex h-11 shrink-0 items-center gap-1.5 border-b-2 px-2 text-[13.5px] font-normal"
+              :class="formLang === code ? 'border-brand text-ink-900' : 'border-transparent text-ink-muted hover:text-ink-700'"
+              :data-cy="`library-lang-tab-${code}`"
+              @click="showLanguage(code)"
+            >
+              {{ languageName(code) }}<span v-if="code === form.language" class="text-[12px] text-ink-faint">{{ t('principal', 'principal') }}</span>
+            </button>
+            <UiPlainSelect v-if="addLanguageOptions.length > 1" v-model="addLanguage" :label="t('Add language', 'Añadir idioma')" :options="addLanguageOptions" class="ml-1" data-cy="library-add-language" />
+          </div>
+
+          <div v-if="!isPrincipal" class="flex flex-wrap items-center justify-between gap-2">
+            <p class="text-[12.5px] text-ink-muted">{{ t(`Patients whose language is ${languageName(formLang)} see it like this.`, `Así lo ven los pacientes que tienen el ${languageName(formLang)} como idioma.`) }}</p>
+            <button type="button" class="text-[12.5px] text-brand-text disabled:opacity-60" :disabled="translating" data-cy="library-translate" @click="translateDraft">
+              {{ translating ? t('Translating…', 'Traduciendo…') : t(`Translate from ${languageName(form.language)}`, `Traducir desde ${languageName(form.language)}`) }}
+            </button>
+          </div>
+
           <label class="block text-[12.5px] font-normal text-ink-700">
             {{ t('Name', 'Nombre') }}
-            <input ref="nameInput" v-model="form.name" type="text" :class="[inputClass, 'mt-1']" data-cy="library-name" />
+            <input :key="`name-${formLang}`" ref="nameInput" v-model="draft.name" type="text" :class="[inputClass, 'mt-1']" data-cy="library-name" />
           </label>
           <label class="block text-[12.5px] font-normal text-ink-700">
             {{ t('How to do it', 'Cómo hacerlo') }}
-            <textarea v-model="form.instructions" rows="6" class="mt-1 w-full rounded-ctl border border-line-control bg-surface px-3 py-2 text-[14px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand" data-cy="library-instructions" />
+            <textarea v-model="draft.instructions" rows="6" class="mt-1 w-full rounded-ctl border border-line-control bg-surface px-3 py-2 text-[14px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand" data-cy="library-instructions" />
           </label>
-          <label class="block text-[12.5px] font-normal text-ink-700">
-            {{ t('Video link, e.g. YouTube (optional)', 'Enlace a un vídeo, p. ej. de YouTube (opcional)') }}
-            <input v-model="form.media_url" type="text" inputmode="url" autocapitalize="off" placeholder="https://youtu.be/…" :class="[inputClass, 'mt-1']" data-cy="library-link" />
-            <span v-if="form.media_url.trim()" class="mt-1 block font-normal text-ink-muted" data-cy="library-link-note">{{
-              videoEmbedUrl(form.media_url) ? t('Patients watch it inside the app and the portal.', 'Los pacientes lo verán dentro de la app y el portal.') : t('Only YouTube and Vimeo play inside the app; other links open separately.', 'Solo YouTube y Vimeo se ven dentro de la app; otros enlaces se abren aparte.')
-            }}</span>
-          </label>
-          <ExercisesMediaField v-if="store.accountId" v-model="form.media_path" :account-id="store.accountId" />
-          <p v-if="editingCatalog && !form.media_path" class="text-[12.5px] text-ink-muted">{{ t('From the QuiroFlow catalogue: its demonstration video plays for patients unless you upload your own.', 'Del catálogo de QuiroFlow: los pacientes ven su vídeo de demostración salvo que subas uno propio.') }}</p>
+
+          <fieldset v-if="!isPrincipal" class="flex flex-col gap-1.5" data-cy="library-video-choice">
+            <legend class="mb-1 text-[12.5px] text-ink-700">{{ t('Video', 'Vídeo') }}</legend>
+            <label class="flex items-center gap-2 text-[13.5px] text-ink-900">
+              <input v-model="draft.ownMedia" type="radio" :value="false" class="accent-brand" data-cy="library-video-same" />
+              {{ t(`The same as in ${languageName(form.language)}`, `El mismo que en ${languageName(form.language)}`) }}
+            </label>
+            <label class="flex items-center gap-2 text-[13.5px] text-ink-900">
+              <input v-model="draft.ownMedia" type="radio" :value="true" class="accent-brand" data-cy="library-video-own" />
+              {{ t('One of its own in this language', 'Uno propio en este idioma') }}
+            </label>
+          </fieldset>
+
+          <template v-if="isPrincipal || draft.ownMedia">
+            <label class="block text-[12.5px] font-normal text-ink-700">
+              {{ t('Video link, e.g. YouTube (optional)', 'Enlace a un vídeo, p. ej. de YouTube (opcional)') }}
+              <input v-model="draft.media_url" type="text" inputmode="url" autocapitalize="off" placeholder="https://youtu.be/…" :class="[inputClass, 'mt-1']" data-cy="library-link" />
+              <span v-if="draft.media_url.trim()" class="mt-1 block font-normal text-ink-muted" data-cy="library-link-note">{{
+                videoEmbedUrl(draft.media_url) ? t('Patients watch it inside the app and the portal.', 'Los pacientes lo verán dentro de la app y el portal.') : t('Only YouTube and Vimeo play inside the app; other links open separately.', 'Solo YouTube y Vimeo se ven dentro de la app; otros enlaces se abren aparte.')
+              }}</span>
+            </label>
+            <ExercisesMediaField v-if="store.accountId" :key="`media-${formLang}`" v-model="draft.media_path" :account-id="store.accountId" />
+          </template>
+          <p v-if="isPrincipal && editingCatalog && !draft.media_path" class="text-[12.5px] text-ink-muted">{{ t('From the QuiroFlow catalogue: its demonstration video plays for patients unless you upload your own.', 'Del catálogo de QuiroFlow: los pacientes ven su vídeo de demostración salvo que subas uno propio.') }}</p>
+          <button v-if="!isPrincipal" type="button" class="self-start text-[12.5px] text-ink-muted hover:text-danger-text" data-cy="library-remove-language" @click="removeLanguage(formLang)">
+            {{ t(`Remove ${languageName(formLang)}`, `Quitar ${languageName(formLang)}`) }}
+          </button>
+
+          <!-- What every language shares: what the library's filters read. -->
+          <div class="mt-2 flex flex-col gap-2 border-t border-line pt-3" data-cy="library-facets">
+            <p class="text-[12.5px] text-ink-muted">{{ t('The same in every language', 'Igual en todos los idiomas') }}</p>
+            <div class="grid grid-cols-3 gap-2">
+              <label class="block text-[12.5px] font-normal text-ink-700">
+                {{ t('Zone', 'Zona') }}
+                <select v-model="form.region" :class="[inputClass, 'mt-1 pr-7']" data-cy="library-region">
+                  <option value="">—</option>
+                  <option v-for="o in EXERCISE_REGION_OPTIONS" :key="o.key" :value="o.key">{{ pairLabel(o.label) }}</option>
+                </select>
+              </label>
+              <label class="block text-[12.5px] font-normal text-ink-700">
+                {{ t('Equipment', 'Material') }}
+                <select v-model="form.equipment" :class="[inputClass, 'mt-1 pr-7']" data-cy="library-equipment">
+                  <option value="">—</option>
+                  <option v-for="o in EXERCISE_EQUIPMENT_OPTIONS" :key="o.key" :value="o.key">{{ pairLabel(o.label) }}</option>
+                </select>
+              </label>
+              <label class="block text-[12.5px] font-normal text-ink-700">
+                {{ t('Level', 'Nivel') }}
+                <select v-model="form.level" :class="[inputClass, 'mt-1 pr-7']" data-cy="library-level">
+                  <option value="">—</option>
+                  <option v-for="o in EXERCISE_LEVEL_OPTIONS" :key="o.key" :value="o.key">{{ pairLabel(o.label) }}</option>
+                </select>
+              </label>
+            </div>
+          </div>
           <p v-if="editingRow && reachLabel(editingRow)" class="rounded-ctl bg-surface-subtle px-3 py-2 text-[12.5px] text-ink-700" data-cy="library-form-reach">{{ reachLabel(editingRow) }}</p>
           <p v-if="formError" role="alert" class="text-[12.5px] font-normal text-danger-text">{{ formError }}</p>
         </div>

@@ -106,6 +106,23 @@ describe('a room plan', () => {
     expect(plan.rooms.map((r) => [r.name, r.room?.name ?? null, r.visits])).to.deep.equal([['1', '1', 1], ['2', '2', 1]])
   })
 
+  it("rooms each location's visits against the rooms of its own clinic", () => {
+    const plan = practiceHubRoomPlan({
+      resources: [{ id: 1, location_id: 1, name: '1' }, { id: 7, location_id: 2, name: '1' }, { id: 8, location_id: 2, name: 'Laura Gym 2' }, { id: 9, location_id: 3, name: '1' }],
+      roomsAt: (loc) => (loc === '1' ? rooms('1') : loc === '2' ? [{ id: 'gym-1', name: 'Laura Gym 1' }, { id: 'gym-2', name: 'Laura Gym 2' }] : null),
+      appointments: [
+        { id: 10, location_id: 1, resource_id: 1 },
+        { id: 11, location_id: 2, resource_id: 7 }, // "1" at the gym: no room "1" there
+        { id: 12, location_id: 2, resource_id: 8 },
+        { id: 13, location_id: 3, resource_id: 9 }, // a location with no rooms to match
+      ],
+    })
+    expect(plan.locationId).to.equal(null)
+    expect(['10', '11', '12', '13'].map((id) => plan.roomFor(id)?.id ?? null)).to.deep.equal(['room-1', null, 'gym-2', null])
+    expect(plan.elsewhere).to.equal(1)
+    expect(plan.rooms.map((r) => [r.locationId, r.name, r.room?.id ?? null])).to.deep.equal([['1', '1', 'room-1'], ['2', '1', null], ['2', 'Laura Gym 2', 'gym-2']])
+  })
+
   it('rooms nothing when no location holds most of the visits', () => {
     const plan = practiceHubRoomPlan({
       roomsHere: rooms('1'),

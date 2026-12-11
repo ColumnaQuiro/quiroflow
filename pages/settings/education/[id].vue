@@ -141,6 +141,9 @@ const activeLanguage = ref<'es' | LearnLanguage>('es')
 const languages = computed(() => LEARN_LANGUAGES.filter((code) => !!translations.value[code]))
 const addable = computed(() => LEARN_LANGUAGES.filter((code) => !translations.value[code]))
 const languageMenuOpen = ref(false)
+// Closes on a click anywhere else or Escape, like every other menu.
+const languageMenu = ref<HTMLElement | null>(null)
+useDismissOnOutside(languageMenu, languageMenuOpen)
 function addLanguage(code: LearnLanguage) {
   languageMenuOpen.value = false
   // A copy of the Spanish to write over: the images and the layout are
@@ -406,7 +409,7 @@ const languageName = (code: string) => docLanguageName(code, t)
               <span v-if="code === 'es'" class="text-[12px] font-normal text-ink-muted">{{ t('original', 'original') }}</span>
               <span v-else-if="!translations[code]?.title.trim()" class="h-1.5 w-1.5 rounded-full bg-warning-text" :title="t('Still to translate', 'Por traducir')" />
             </button>
-            <div v-if="addable.length" class="relative">
+            <div v-if="addable.length" ref="languageMenu" class="relative">
               <button type="button" class="inline-flex h-10 items-center px-3 text-[13.5px] font-normal text-brand-text hover:underline" :aria-expanded="languageMenuOpen" data-cy="learn-add-language" @click="languageMenuOpen = !languageMenuOpen">+ {{ t('Add a language', 'Añadir idioma') }}</button>
               <div v-if="languageMenuOpen" class="absolute left-0 z-10 mt-1 w-44 rounded-ctl border border-line bg-surface py-1 shadow-popover">
                 <button v-for="code in addable" :key="code" type="button" :data-cy="`learn-add-language-${code}`" class="block w-full px-3 py-1.5 text-left text-[13.5px] text-ink-700 hover:bg-surface-subtle" @click="addLanguage(code)">{{ languageName(code) }}</button>

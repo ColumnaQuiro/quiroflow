@@ -7,6 +7,7 @@ import { modelFailureMessage } from '~/utils/modelFailure'
 import { typesAfterFirstVisit, typesForAudience, typesForMinor, typesForReferral, typesForSomeoneTheyBring, type ReceptionistAudience } from '~/utils/receptionistTypes'
 import { isNoReply } from '~/utils/receptionistAutoReply'
 import { internalNotes } from '~/utils/receptionistGuard'
+import { cleanSheet, sheetCards } from '~/utils/receptionistKnowledge'
 
 // "Try Alba" -- the clinic owner talking to their own configuration.
 //
@@ -41,6 +42,12 @@ interface Body {
   scenario?: unknown
   /** The old name for `scenario`, still sent by an app that has not updated. */
   origin?: unknown
+  /**
+   * "Lo que sabe" as it is on the screen, not yet saved: "Así lo contaría"
+   * shows what the receptionist would say with the sheet being edited. Only
+   * what it knows changes; every other setting is the saved one.
+   */
+  knowledgeSheet?: unknown
 }
 
 export type TestScenario = 'new' | 'ad' | 'existing'
@@ -98,7 +105,9 @@ export default defineEventHandler(async (event) => {
   // support widget. The panel says so rather than showing an error.
   if (!apiKey) return { available: false as const, reply: '' }
 
-  const config = await loadReceptionistConfig(supabase, teamMember.account_id)
+  const saved = await loadReceptionistConfig(supabase, teamMember.account_id)
+  const draftSheet = body.knowledgeSheet && typeof body.knowledgeSheet === 'object' && !Array.isArray(body.knowledgeSheet) ? cleanSheet(body.knowledgeSheet) : null
+  const config = draftSheet ? { ...saved, knowledgeSheet: draftSheet, knowledge: sheetCards(draftSheet) } : saved
   const scenario = SCENARIOS[scenarioOf(body)]
   // The same narrowing the drafts get: an owner pretending to come from the
   // ad is offered the ad's first visit, anyone else the plain one, and a

@@ -131,6 +131,32 @@ export function firstFreeCandidate(
 }
 
 /**
+ * The earliest free time with anyone on the team who does the visit's type.
+ * A first visit has no practitioner of its own yet -- nobody has seen them --
+ * so bringing it forward may change who it is with (decided 10 Dec 2026: with
+ * two practitioners whose diaries fill unevenly, offering only the one it was
+ * booked with lost the other's earlier evenings). `team` lists each
+ * practitioner's free times, the visit's own practitioner FIRST: at an equal
+ * time they keep it. A time on offer to somebody else blocks only the
+ * practitioner it is with; one whose practitioner is unknown (null) blocks
+ * everyone, so nobody is offered a time twice.
+ */
+export function earliestWithTeam(
+  team: { practitionerId: string; candidates: { startsAt: Date; endsAt: Date }[] }[],
+  window: { from: Date; to: Date },
+  onOffer: { practitionerId: string | null; startsAt: Date; endsAt: Date }[],
+): { startsAt: Date; endsAt: Date; practitionerId: string } | null {
+  let best: { startsAt: Date; endsAt: Date; practitionerId: string } | null = null
+  for (const member of team) {
+    const theirs = onOffer.filter((o) => o.practitionerId === null || o.practitionerId === member.practitionerId)
+    const slot = firstFreeCandidate(member.candidates, window, theirs)
+    // Strictly earlier: the first listed -- the visit's own -- wins a tie.
+    if (slot && (!best || slot.startsAt < best.startsAt)) best = { ...slot, practitionerId: member.practitionerId }
+  }
+  return best
+}
+
+/**
  * The free starts the receptionist's diary lists for one type at one clinic,
  * as instants with the visit's length. Asked for a single type, every list is
  * that type's -- a list names its types by name and length, never by id, so
@@ -193,12 +219,25 @@ export function earlierVisitWhen(iso: string | Date, timeZone: string, language:
   return language === 'es' ? `${day} a las ${time}` : language === 'fr' ? `${day} à ${time}` : `${day} at ${time}`
 }
 
-/** What they are told after tapping, in their language. */
+/**
+ * What they are told after tapping, in their language. `when.with` names the
+ * practitioner when moving changed who the visit is with: the template they
+ * tapped names nobody (its wording is Meta's to approve), so this is the
+ * first they hear of it.
+ */
 export function earlierVisitReplyText(
   outcome: 'moved' | 'taken' | 'declined' | 'gone',
   language: EarlierVisitLanguage,
-  when: { moved?: string; kept: string },
+  when: { moved?: string; kept: string; with?: string | null },
 ): string {
+  const withWhom = when.with?.trim()
+  if (outcome === 'moved' && withWhom) {
+    return {
+      es: `Hecho: tu primera visita queda adelantada al ${when.moved}, con ${withWhom}. Te esperamos.`,
+      fr: `C'est fait ! Votre première visite est avancée au ${when.moved}, avec ${withWhom}. À bientôt.`,
+      en: `Done! Your first visit is now on ${when.moved}, with ${withWhom}. See you then.`,
+    }[language]
+  }
   const text: Record<EarlierVisitLanguage, Record<typeof outcome, string>> = {
     es: {
       moved: `Hecho: tu primera visita queda adelantada al ${when.moved}. Te esperamos.`,

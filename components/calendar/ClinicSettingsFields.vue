@@ -1,10 +1,14 @@
 <script setup lang="ts">
-// The calendar's "De la clínica": whether the front desk marks the arrival.
-// It is the one optional step a visit has, as in PracticeHub (pending ->
-// arrived -> processed); charging is always there and is what says the
-// patient came. Drawn inside the calendar's settings (CalendarSettingsPanel),
-// which gives it its heading. The cash close options that used to sit here
-// live in the "Cerrar caja" dialog itself (CashShiftModal › Opciones).
+import { CALENDAR_FLOW_STEPS, type CalendarFlowStep } from '../../composables/useCalendarClinicSettings'
+
+// The calendar's "De la clínica": which optional steps the front desk marks.
+// The arrival (on by default, as in PracticeHub: pending -> arrived ->
+// processed) and "En consulta", which also gives Informes › Flujo de
+// pacientes its waits and session times. Charging is always there and is
+// what says the patient came. Drawn inside the calendar's settings
+// (CalendarSettingsPanel), which gives it its heading. The cash close options
+// that used to sit here live in the "Cerrar caja" dialog itself
+// (CashShiftModal › Opciones).
 //
 // Owners, or whoever has the permission of the Settings page it belongs to --
 // the database's guard (accounts_guard_settings) refuses the write otherwise,
@@ -20,16 +24,21 @@ const { settings, loaded, ensure, save } = useCalendarClinicSettings(accountId)
 onMounted(() => void ensure(true))
 
 const canSteps = computed(() => can('settings_access') && can('clinic_config'))
-const marksArrival = computed(() => settings.value.flowSteps.includes('arrived'))
+
+const switches = computed<{ key: CalendarFlowStep; label: string }[]>(() => [
+  { key: 'arrived', label: t('Mark arrival', 'Marcar la llegada') },
+  { key: 'withp', label: t('Mark "In session"', 'Marcar «En consulta»') },
+])
 
 const saving = ref(false)
 watch(saving, (v) => emit('saving', v))
 const error = ref('')
-async function toggleArrival() {
+async function toggle(step: CalendarFlowStep) {
   if (saving.value || !canSteps.value) return
   saving.value = true
   error.value = ''
-  const err = await save({ flowSteps: marksArrival.value ? [] : ['arrived'] })
+  const on = settings.value.flowSteps.includes(step)
+  const err = await save({ flowSteps: CALENDAR_FLOW_STEPS.filter((s) => (s === step ? !on : settings.value.flowSteps.includes(s))) })
   saving.value = false
   if (err) error.value = t(`Not saved: ${err}`, `No se ha guardado: ${err}`)
 }
@@ -38,20 +47,23 @@ async function toggleArrival() {
 <template>
   <div class="text-[13px]" :aria-busy="!loaded">
     <button
+      v-for="sw in switches"
+      :key="sw.key"
       type="button"
       role="switch"
-      :aria-checked="marksArrival"
+      :aria-checked="settings.flowSteps.includes(sw.key)"
       :disabled="!canSteps || saving"
       :title="canSteps ? undefined : t('Only owners or whoever can change the clinic settings.', 'Solo dueños o quien pueda cambiar los ajustes de la clínica.')"
       class="flex min-h-9 w-full items-center justify-between gap-3 text-left text-ink-700 disabled:opacity-60 touch:min-h-11"
-      data-cy="clinic-step-arrived"
-      @click="toggleArrival"
+      :data-cy="`clinic-step-${sw.key}`"
+      @click="toggle(sw.key)"
     >
-      {{ t('Mark arrival', 'Marcar la llegada') }}
-      <span class="relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors" :class="marksArrival ? 'bg-brand' : 'bg-toggle-off'" aria-hidden="true">
-        <span class="inline-block h-3 w-3 transform rounded-full bg-white transition-transform" :class="marksArrival ? 'translate-x-[14px]' : 'translate-x-0.5'" />
+      {{ sw.label }}
+      <span class="relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors" :class="settings.flowSteps.includes(sw.key) ? 'bg-brand' : 'bg-toggle-off'" aria-hidden="true">
+        <span class="inline-block h-3 w-3 transform rounded-full bg-white transition-transform" :class="settings.flowSteps.includes(sw.key) ? 'translate-x-[14px]' : 'translate-x-0.5'" />
       </span>
     </button>
+    <p class="mt-0.5 text-[12px] leading-snug text-ink-muted">{{ t('"In session" also gives Reports › Patient flow its waits and session times.', '«En consulta» da además las esperas y la duración de la consulta en Informes › Flujo de pacientes.') }}</p>
     <p v-if="error" role="alert" class="mt-2 rounded-ctl bg-danger-bg px-3 py-2 text-[13px] text-danger-text">{{ error }}</p>
   </div>
 </template>

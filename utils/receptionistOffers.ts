@@ -64,6 +64,29 @@ const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCa
 
 const LANGUAGES: SlotLanguage[] = ['es', 'en', 'fr']
 
+/**
+ * What book_appointment is called with for a time accepted from an offer
+ * (acceptOfferedTime): the offer's own type or visit, and its chiropractor
+ * where it has to be that one -- one they asked for, or a first visit moved
+ * to someone other than its own (movesWithAnyone). `movingFrom` is the
+ * chiropractor of the visit being moved, when known.
+ */
+export function acceptedBookingInput(
+  offer: Pick<StoredOffer, 'moveVisitOn' | 'typeName' | 'pinned' | 'anyChiropractor'>,
+  slot: StoredOfferSlot,
+  movingFrom: string | null,
+): Record<string, unknown> {
+  const movedToSomeoneElse = Boolean(offer.moveVisitOn && movingFrom && slot.practitionerId && slot.practitionerName && slot.practitionerId !== movingFrom)
+  const pinnedNew = Boolean(!offer.moveVisitOn && offer.pinned && slot.practitionerName)
+  return {
+    date: slot.date,
+    time: slot.time,
+    ...(offer.moveVisitOn ? { move_visit_on: offer.moveVisitOn } : { appointment_type: offer.typeName }),
+    ...(pinnedNew || movedToSomeoneElse ? { chiropractor: slot.practitionerName } : {}),
+    ...(!offer.moveVisitOn && offer.anyChiropractor ? { any_chiropractor: true } : {}),
+  }
+}
+
 /** A time's clock as a reply writes it and clockTimes reads it: "9:45", not "09:45". */
 export function slotClock(slot: OfferedSlot): string {
   return `${Number(slot.time.slice(0, 2))}:${slot.time.slice(3)}`

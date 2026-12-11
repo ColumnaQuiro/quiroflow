@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { applyCalendarAvisos, CALENDAR_AVISOS, defaultCalendarView, parseCalendarView } from '../../utils/calendarView'
 import { blockLadder } from '../../utils/appointmentBlock'
 import { cashDifferenceCents, expectedCashCents, freeForClose, parseCountedCents, unpaidForClose, unprocessedForClose } from '../../utils/cashClose'
-import { nextStepWithin, salidaLeadsWith } from '../../utils/appointmentStage'
+import { nextStepWithin, salidaLeadsWith, stageTrackFor, trackIndex } from '../../utils/appointmentStage'
 import type { BlockView } from '../../components/calendar/AppointmentBlock.vue'
 
 // The calendar → checkout redesign's rules, pinned without a browser: one
@@ -90,13 +90,21 @@ describe('the block with line icons (blockLadder iconsOnly)', () => {
 describe('the steps a clinic marks (nextStepWithin)', () => {
   it('keeps the arrival when the clinic marks it, or nothing is known', () => {
     expect(nextStepWithin('confirmed', null)).toBe('checkin')
-    // A row still listing the retired steps: they are never a next step.
-    expect(nextStepWithin('arrived', ['arrived', 'withp', 'checkout'])).toBe('charge')
+    // The retired "Pasa a cobro" is never a next step; «En consulta» is,
+    // where the clinic marks it.
+    expect(nextStepWithin('arrived', ['arrived', 'checkout'])).toBe('charge')
+    expect(nextStepWithin('arrived', ['arrived', 'withp', 'checkout'])).toBe('withp')
+    expect(nextStepWithin('withp', ['arrived', 'withp'])).toBe('charge')
   })
 
   it('offers the charge from the start where the clinic does not mark the arrival', () => {
     expect(nextStepWithin('confirmed', [])).toBe('charge')
-    expect(nextStepWithin('pending', ['withp', 'checkout'])).toBe('charge')
+    expect(nextStepWithin('pending', ['checkout'])).toBe('charge')
+  })
+
+  it('sends the patient straight in where the clinic marks only «En consulta»', () => {
+    expect(nextStepWithin('confirmed', ['withp'])).toBe('withp')
+    expect(nextStepWithin('withp', ['withp'])).toBe('charge')
   })
 
   it('goes from arrival straight to charging when only arrival is marked', () => {
@@ -197,5 +205,14 @@ describe('what the salida leads with (salidaLeadsWith)', () => {
     expect(salidaLeadsWith('confirmed', ALL, at(10, 0), at(10, 30), now)).toBe('charge')
     expect(salidaLeadsWith('confirmed', ALL, at(11, 0, 29), at(11, 30, 29), now)).toBe('charge')
     expect(salidaLeadsWith('confirmed', ALL, at(11, 0, 31), at(11, 30, 31), now)).toBe('charge')
+  })
+})
+
+describe('the stage track with «En consulta» (stageTrackFor)', () => {
+  it('puts the session between the arrival and done only where it is marked', () => {
+    expect(stageTrackFor(['arrived'])).toEqual(['confirmed', 'arrived', 'completed'])
+    expect(stageTrackFor(['arrived', 'withp'])).toEqual(['confirmed', 'arrived', 'withp', 'completed'])
+    expect(trackIndex('withp', stageTrackFor(['arrived', 'withp']))).toBe(2)
+    expect(trackIndex('withp')).toBe(1)
   })
 })

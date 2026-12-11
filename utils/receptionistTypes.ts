@@ -92,7 +92,7 @@ export interface PromptPackage {
   /** Paid at once. */
   priceCents: number
   /** Paying it in plazos instead, each option priced by the clinic (Settings > Bonos). */
-  installments?: { installments: number; installmentCents: number }[]
+  installments?: { installments: number; amountsCents: number[] }[]
 }
 
 /**
@@ -126,8 +126,13 @@ export function laterPricesSection(opts: { sessions: PromptType[]; packages: Pro
       // may cost more in all, and quoting "2 x 250" off a 500 price would be
       // wrong the day the clinic charges 2 x 260.
       const split = (p.installments ?? [])
-        .filter((o) => o.installments > 1 && o.installmentCents > 0)
-        .map((o) => `${o.installments} payments of ${euros(o.installmentCents)} (${euros(o.installments * o.installmentCents)} in all)`)
+        .filter((o) => o.installments > 1 && o.amountsCents.length === o.installments && o.amountsCents.every((c) => c > 0))
+        .map((o) => {
+          const total = euros(o.amountsCents.reduce((sum, c) => sum + c, 0))
+          return o.amountsCents.every((c) => c === o.amountsCents[0])
+            ? `${o.installments} payments of ${euros(o.amountsCents[0])} (${total} in all)`
+            : `${o.installments} payments: ${o.amountsCents.map(euros).join(', then ')} (${total} in all)`
+        })
       return `- ${p.name}: ${p.sessions} sessions for ${euros(p.priceCents)} paid at once (${euros(Math.round(p.priceCents / p.sessions))} a session)${split.length ? `; or in ${split.join(', or ')}` : ''}`
     })
   if (!sessions.length && !packages.length) return ''
@@ -491,6 +496,33 @@ export function matchChiropractor<T extends { fullName: string }>(team: T[], nam
   })
   if (hits.length > 1) return 'ambiguous'
   return hits[0] ?? null
+}
+
+/**
+ * Whether a visit of this type, moved, may go to whoever of the team is free
+ * first rather than only its own chiropractor: a first visit, which nobody has
+ * seen them for yet. Every other move stays with the visit's chiropractor.
+ *
+ * Someone asking to bring their first visit forward was offered one time, on
+ * the only evening the chiropractor it was booked with had free, while the
+ * other chiropractor had two that week; the desk had to offer them by hand
+ * (10 Dec 2026). Their own chiropractor still comes first at the same time.
+ */
+export function movesWithAnyone(type: { stage?: string | null } | null | undefined): boolean {
+  return type?.stage === 'first_visit' || type?.stage === 'first_visit_offer'
+}
+
+/**
+ * Whether they named this chiropractor themselves, in any of `theirWords`:
+ * any word of her name of three letters or more, accents and case aside.
+ * A first visit being moved is with her already, so the model naming her is
+ * no sign they asked for her -- it did, unasked, on 10 Dec 2026.
+ */
+export function namedByThem(fullName: string, theirWords: string[]): boolean {
+  const words = (s: string) => fold(s).replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean)
+  const hers = words(fullName).filter((word) => word.length >= 3)
+  if (!hers.length) return false
+  return theirWords.some((said) => words(said ?? '').some((word) => hers.includes(word)))
 }
 
 const foldTypeName = (name: string) => fold(name).replace(/[^a-z0-9]+/g, ' ').trim()

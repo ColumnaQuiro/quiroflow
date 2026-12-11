@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { ReceptionistIncludedBy } from '~/composables/useGrowthReceptionist'
+import { sheetIsEmpty, type KnowledgeSheet } from '~/utils/receptionistKnowledge'
 
 // Growth > AI receptionist: what it does, what it knows, how it behaves,
 // and a place to try it.
@@ -95,6 +96,25 @@ const INCLUDED: Record<NonNullable<ReceptionistIncludedBy>, { en: string; es: st
   growth: { en: 'Included in Growth', es: 'Incluida en Growth' },
   addon: { en: 'Add-on', es: 'Complemento' },
 }
+// "Lo que sabe": the sheet by sections (ReceptionistKnowledgeSheet), or --
+// the first time, with nothing written and nothing saved -- the interview
+// that fills it in (ReceptionistKnowledgeInterview), which hands what it
+// learnt to the sheet as an unsaved draft.
+const knowledgeView = ref<'sheet' | 'interview' | null>(null)
+const interviewDraft = ref<KnowledgeSheet | null>(null)
+// A new draft from the interview remounts the sheet, which reads it once.
+const sheetRun = ref(0)
+const showInterview = computed(() => {
+  if (knowledgeView.value) return knowledgeView.value === 'interview'
+  const c = config.value
+  return Boolean(c) && !c!.knowledgeSheetSaved && sheetIsEmpty(c!.knowledgeSheet)
+})
+function interviewDone(sheet: KnowledgeSheet) {
+  interviewDraft.value = sheet
+  sheetRun.value++
+  knowledgeView.value = 'sheet'
+}
+
 const includedLabel = computed(() => (includedBy.value ? t(INCLUDED[includedBy.value].en, INCLUDED[includedBy.value].es) : null))
 </script>
 
@@ -154,7 +174,35 @@ const includedLabel = computed(() => (includedBy.value ? t(INCLUDED[includedBy.v
           </p>
         </div>
 
-        <div class="grid gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+        <!-- What it knows: the sheet across the whole width, with its own
+        preview where the test panel would be (canvas EG4StKzRvWMjR34mVGNXQX). -->
+        <div v-if="tab === 'knowledge'">
+          <GrowthReceptionistKnowledgeInterview
+            v-if="showInterview"
+            :persona-name="config.personaName"
+            :offered-types="offeredTypes"
+            :start="config.knowledgeSheet"
+            @done="interviewDone"
+          />
+          <KeepAlive v-else>
+            <GrowthReceptionistKnowledgeSheet
+              :key="sheetRun"
+              :config="config"
+              :offered-types="offeredTypes"
+              :saving="saving"
+              :save="save"
+              :available="testModelAvailable"
+              :initial-draft="interviewDraft"
+              @interview="knowledgeView = 'interview'"
+            >
+              <template #top>
+                <GrowthReceptionistSuggestions class="mb-8" :s="suggestions" :cards="config.knowledge" :persona-name="config.personaName" />
+              </template>
+            </GrowthReceptionistKnowledgeSheet>
+          </KeepAlive>
+        </div>
+
+        <div v-else class="grid gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
         <div class="flex min-w-0 max-w-[720px] flex-col gap-[30px]">
 
           <!-- Overview: what it is doing now, what is left to set up, what
@@ -181,18 +229,11 @@ const includedLabel = computed(() => (includedBy.value ? t(INCLUDED[includedBy.v
           and of the earlier-time offers. Fetched when opened. -->
           <GrowthReceptionistReport v-else-if="tab === 'report'" />
 
-          <!-- What it knows: who it is and the facts it repeats. -->
-          <template v-else-if="tab === 'knowledge'">
-            <GrowthReceptionistSuggestions :s="suggestions" :cards="config.knowledge" :persona-name="config.personaName" />
-            <GrowthReceptionistPersonaCard :config="config" :saving="saving" :save="save" />
-            <GrowthReceptionistKnowledgeCard :config="config" :saving="saving" :save="save" />
-            <GrowthReceptionistNoReplyCard :config="config" :saving="saving" :save="save" />
-          </template>
-
           <!-- How it behaves: what it asks, when it stops, what it books. -->
           <template v-else-if="tab === 'behaviour'">
             <GrowthReceptionistQuestionsCard :config="config" :saving="saving" :save="save" />
             <GrowthReceptionistEscalationCard :config="config" :saving="saving" :save="save" />
+            <GrowthReceptionistNoReplyCard :config="config" :saving="saving" :save="save" />
             <GrowthReceptionistBookingRulesCard :config="config" :offered-types="offeredTypes" :saving="saving" :save="save" />
             <GrowthBookableTypesEditor
               :types="appointmentTypes"

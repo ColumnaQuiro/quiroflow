@@ -6,6 +6,10 @@
 // are seeded here as the weekly run would write them. What is tested is what
 // a clinic does with them: approving changes the cards the receptionist
 // reads, and nothing else does.
+//
+// Since "Lo que sabe" became a sheet of sections (utils/receptionistKnowledge.ts)
+// the cards seeded here are an old clinic's: each is read into the section it
+// is about, and a suggestion written against its old id lands there.
 
 interface SeededAccount {
   email: string
@@ -45,8 +49,12 @@ describe('Receptionist suggested improvements', () => {
     return cy.contains('[data-test="suggestion"]', title)
   }
 
+  // What the receptionist is given: the sheet as cards, one per section.
   function card(title: string) {
-    return cy.contains('[data-test="knowledge-card"]', title)
+    return cy.request('/api/growth/receptionist/config').its('body.config.knowledge').then((knowledge) => {
+      const found = (knowledge as { title: string; lines: string[] }[]).find((k) => k.title === title)
+      return found ? found.lines.join('\n') : null
+    })
   }
 
   function rowOf(title: string) {
@@ -68,13 +76,13 @@ describe('Receptionist suggested improvements', () => {
     cy.visit('/growth/receptionist?growth=1&tab=knowledge')
     suggestion('Aparcamiento').find('[data-test="suggestion-apply"]').click()
     cy.contains('[data-test="suggestion-decided"]', 'Aparcamiento').should('have.attr', 'data-outcome', 'applied')
-    card('Aparcamiento').should('contain', 'Hay zona azul en la misma calle.')
     cy.get('[data-test="receptionist-suggestions-count"]').should('have.text', '2')
     rowOf('Aparcamiento').its('status').should('equal', 'applied')
-    // Saved where the receptionist reads it, not only on the screen.
-    cy.request('/api/growth/receptionist/config').its('body.config.knowledge').should((knowledge: { title: string }[]) => {
-      expect(knowledge.map((k) => k.title)).to.include('Aparcamiento')
-    })
+    // Saved where the receptionist reads it, in the section it is about, and
+    // shown there on the sheet.
+    card('Cómo llegar y aparcar').should('contain', 'Hay zona azul en la misma calle.')
+    cy.get('[data-test="knowledge-section-gettingThere"]').click()
+    cy.get('[data-test="knowledge-extra-line"]').should('have.value', 'Hay zona azul en la misma calle.')
   })
 
   it('shows a correction against the card, and replaces the line where it was', () => {
@@ -84,18 +92,21 @@ describe('Receptionist suggested improvements', () => {
       cy.get('[data-change="add"]').should('contain', 'Dura alrededor de una hora.')
       cy.get('[data-test="suggestion-apply"]').click()
     })
-    card('La primera visita').should('contain', 'Dura alrededor de una hora.').and('not.contain', '45 minutos')
+    cy.contains('[data-test="suggestion-decided"]', 'La primera visita').should('have.attr', 'data-outcome', 'applied')
+    card('Primera visita').should('contain', 'Dura alrededor de una hora.').and('not.contain', '45 minutos')
   })
 
   it('adds what the person edited, not what was suggested', () => {
     cy.visit('/growth/receptionist?growth=1&tab=knowledge')
     suggestion('Pagos y seguros').within(() => {
       cy.get('[data-test="suggestion-edit-start"]').click()
-      cy.get('[data-test="suggestion-edit-target"]').should('have.value', 'c1')
+      // The old card's id is the section its lines went to.
+      cy.get('[data-test="suggestion-edit-target"]').should('have.value', 'payments')
       cy.get('[data-test="suggestion-edit-lines"]').clear().type('Aceptamos Bizum y transferencia.')
       cy.get('[data-test="suggestion-edit-save"]').click()
     })
-    card('Pagos y seguros').should('contain', 'Aceptamos Bizum y transferencia.').and('not.contain', 'También se puede pagar con Bizum.')
+    cy.contains('[data-test="suggestion-decided"]', 'Pagos y seguros').should('have.attr', 'data-outcome', 'applied')
+    card('Pagos y mutuas').should('contain', 'Aceptamos Bizum y transferencia.').and('not.contain', 'También se puede pagar con Bizum.')
     rowOf('Pagos y seguros').its('add_lines').should('deep.equal', ['Aceptamos Bizum y transferencia.'])
   })
 
@@ -107,7 +118,7 @@ describe('Receptionist suggested improvements', () => {
       cy.get('[data-test="suggestion-dismiss-confirm"]').click()
     })
     cy.contains('[data-test="suggestion-decided"]', 'Aparcamiento').should('have.attr', 'data-outcome', 'dismissed')
-    card('Aparcamiento').should('not.exist')
+    card('Cómo llegar y aparcar').should('equal', null)
     rowOf('Aparcamiento').should((row) => {
       expect(row.status).to.equal('dismissed')
       expect(row.dismiss_reason).to.equal('team_answers')

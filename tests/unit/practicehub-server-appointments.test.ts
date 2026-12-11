@@ -49,6 +49,14 @@ function fakeSupabase(tables: Record<string, Row[]>) {
       select: () => b,
       order: () => b,
       insert: (v: unknown) => { q.op = 'insert'; q.values = v; return b },
+      // As ignoreDuplicates does: rows whose key is taken are left out.
+      upsert: (v: unknown, opts?: { onConflict?: string }) => {
+        const keys = (opts?.onConflict ?? 'id').split(',')
+        const taken = (r: Row) => rows().some((x) => keys.every((k) => x[k] === r[k]))
+        q.op = 'insert'
+        q.values = ([] as Row[]).concat(v as Row | Row[]).filter((r) => !taken(r))
+        return b
+      },
       update: (v: unknown, opts?: { count?: string }) => { q.op = 'update'; q.values = v; q.count = !!opts?.count; return b },
       eq: filter('eq'),
       is: filter('is'),
@@ -285,6 +293,7 @@ function clinicTables(): Record<string, Row[]> {
   return {
     clinics: [{ id: CLINIC, account_id: ACCOUNT, timezone: TZ }],
     team_members: [{ id: 'tm-1', account_id: ACCOUNT, full_name: 'Ana Demo', deleted_at: null }],
+    team_member_clinics: [{ team_member_id: 'tm-1', clinic_id: CLINIC, business_hours: null }],
     appointment_types: [],
     patients: [{ id: 'pat-1', account_id: ACCOUNT, external_reference: '77' }],
     appointments: [],
@@ -410,6 +419,105 @@ describe('planAppointments', () => {
     const stopped = await planAppointments(ctxFor(tables), snap)
     expect((await stopped.apply(noop, () => true)).written).to.equal(0)
     expect(tables.appointments).to.have.length(0)
+  })
+})
+
+// --- PracticeHub locations into clinics --------------------------------------------------
+
+describe('planAppointments with several PracticeHub locations', () => {
+  // The job runs from CLINIC (location 1). Location 4's rooms are named after
+  // the second clinic; location 5 has nothing to go by; a third clinic exists.
+  const GYM = 'clinic-gym'
+  const THIRD = 'clinic-3'
+  function multiTables(): Record<string, Row[]> {
+    const tables = clinicTables()
+    tables.clinics = [
+      { id: CLINIC, account_id: ACCOUNT, name: 'Centro Demo', timezone: TZ, archived_at: null },
+      { id: GYM, account_id: ACCOUNT, name: 'Laura Gym', timezone: TZ, archived_at: null },
+      { id: THIRD, account_id: ACCOUNT, name: 'Tercera Demo', timezone: TZ, archived_at: null },
+    ]
+    tables.calendar_resources = [
+      { id: 'room-1', account_id: ACCOUNT, clinic_id: CLINIC, name: '1' },
+      { id: 'gym-1', account_id: ACCOUNT, clinic_id: GYM, name: 'Laura Gym' },
+      { id: 'gym-2', account_id: ACCOUNT, clinic_id: GYM, name: 'Laura Gym 2' },
+    ]
+    return tables
+  }
+  const at = (id: number, day: string, location: number, resource: number, over: Row = {}) => ({ id, patient_id: 500, practitioner_id: 1, start: `2026-09-${day} 10:00:00`, end: `2026-09-${day} 10:15:00`, status: 'pending', location_id: location, resource_id: resource, ...over })
+  const resources = [
+    { id: 1, location_id: 1, name: '1' },
+    { id: 41, location_id: 4, name: 'LAURA GYM' },
+    { id: 42, location_id: 4, name: 'LAURA GYM 2' },
+    { id: 51, location_id: 5, name: 'Table 1 Amazon' },
+  ]
+  const ctxWith = (tables: Record<string, Row[]>, locationClinics?: Record<string, string>) => ({ ...ctxFor(tables), locationClinics })
+  const appt = (tables: Record<string, Row[]>, ref: string) => tables.appointments!.find((a) => a.account_id === ACCOUNT && a.external_reference === ref)
+
+  it("puts each visit in its location's clinic, found by its rooms' names, with that clinic's room", async () => {
+    const tables = multiTables()
+    const snap = snapshot([at(9600, '01', 1, 1), at(9601, '02', 1, 1), at(9640, '03', 4, 42), at(9650, '04', 5, 51)], { '/v3/resources': resources })
+    const p = await planAppointments(ctxWith(tables), snap)
+    expect(p.locations).to.deep.equal([
+      { id: '1', name: null, visits: 2, rooms: ['1'], clinicId: CLINIC, how: 'default' },
+      { id: '4', name: null, visits: 1, rooms: ['LAURA GYM', 'LAURA GYM 2'], clinicId: GYM, how: 'name' },
+      { id: '5', name: null, visits: 1, rooms: ['Table 1 Amazon'], clinicId: CLINIC, how: 'default' },
+    ])
+    expect(p.warnings.some((w) => w.startsWith('PracticeHub locations: #1 (2) → Centro Demo, #4 (1) → Laura Gym, #5 (1) → Centro Demo.'))).to.equal(true)
+    // Ana Demo is linked to the main clinic only: the gym is added.
+    expect(p.warnings).to.include('Added to the clinics where they have visits, so each calendar shows them: Ana Demo → Laura Gym.')
+
+    await p.apply(noop, never)
+    expect(appt(tables, '9640')).to.include({ clinic_id: GYM, room_id: 'gym-2' })
+    expect(appt(tables, '9600')).to.include({ clinic_id: CLINIC, room_id: 'room-1' })
+    // Location 5 shares the main clinic with location 1, whose room "1" it is not.
+    expect(appt(tables, '9650')).to.include({ clinic_id: CLINIC, room_id: null })
+    expect(tables.team_member_clinics!.map((l) => `${l.team_member_id}|${l.clinic_id}`).sort()).to.deep.equal([`tm-1|${CLINIC}`, `tm-1|${GYM}`])
+    // Hours already set are left alone, and run again, nothing is left to write.
+    expect((await planAppointments(ctxWith(tables), snap)).total).to.equal(0)
+  })
+
+  it("moves a visit an earlier sync put in the job's clinic, but never one moved by hand", async () => {
+    const tables = multiTables()
+    const visit = (id: string, ref: string, day: string, over: Row = {}) => ({ id, account_id: ACCOUNT, external_reference: ref, patient_id: 'pat-1', clinic_id: CLINIC, starts_at: madrid(`2026-09-${day} 10:00`), ends_at: madrid(`2026-09-${day} 10:15`), status: 'completed', rescheduled: false, checked_in_at: null, practitioner_id: 'tm-1', practitioner_name: 'Ana Demo', appointment_type_id: null, room_id: 'room-1', ...over })
+    tables.appointments!.push(
+      visit('a', '9640', '03'), // filed in the main clinic by the old import
+      visit('b', '9641', '04', { clinic_id: THIRD, room_id: null }), // put in another clinic by hand
+      visit('c', '9642', '05', { rescheduled: true }), // moved here: whoever moved it chose where
+    )
+    const snap = snapshot([at(9600, '01', 1, 1), at(9601, '02', 1, 1), at(9602, '06', 1, 1), at(9640, '03', 4, 41, { status: 'processed' }), at(9641, '04', 4, 41, { status: 'processed' }), at(9642, '05', 4, 41, { status: 'processed' })], { '/v3/resources': resources })
+    const p = await planAppointments(ctxWith(tables), snap)
+    expect(p.stats.find((s) => s.label === "Moved to their location's clinic")?.value).to.equal('1')
+    expect(p.rows.find((r) => r.ref === '9640')?.detail).to.equal('Clinic: Centro Demo → Laura Gym\nRoom: 1 → Laura Gym')
+
+    await p.apply(noop, never)
+    expect(appt(tables, '9640')).to.include({ clinic_id: GYM, room_id: 'gym-1', status: 'completed' })
+    expect(appt(tables, '9641')).to.include({ clinic_id: THIRD, room_id: null })
+    expect(appt(tables, '9642')).to.include({ clinic_id: CLINIC, room_id: 'room-1' })
+    // Moved once, it stays: nothing left to move.
+    const again = await planAppointments(ctxWith(tables), snap)
+    expect(again.stats.some((s) => s.label === "Moved to their location's clinic")).to.equal(false)
+  })
+
+  it('takes the clinic chosen in Settings over the name, and ignores one that is not a clinic here', async () => {
+    const tables = multiTables()
+    const snap = snapshot([at(9600, '01', 1, 1), at(9601, '02', 1, 1), at(9640, '03', 4, 41), at(9650, '04', 5, 51)], { '/v3/resources': resources })
+    const p = await planAppointments(ctxWith(tables, { 4: THIRD, 5: 'not-a-clinic' }), snap)
+    expect(p.locations!.map((l) => [l.id, l.clinicId, l.how])).to.deep.equal([['1', CLINIC, 'default'], ['4', THIRD, 'chosen'], ['5', CLINIC, 'default']])
+    await p.apply(noop, never)
+    // The third clinic has no rooms: the visit comes in with none.
+    expect(appt(tables, '9640')).to.include({ clinic_id: THIRD, room_id: null })
+  })
+
+  it("names a location from 2.0's /locations, and matches a visit here that day in that location's clinic", async () => {
+    const tables = multiTables()
+    // Entered by hand in the gym before the sync: no PracticeHub id.
+    tables.appointments!.push({ id: 'g', account_id: ACCOUNT, external_reference: null, patient_id: 'pat-1', clinic_id: GYM, starts_at: madrid('2026-09-03 10:00'), ends_at: madrid('2026-09-03 10:15'), status: 'booked', rescheduled: false, checked_in_at: null, practitioner_id: 'tm-1', practitioner_name: 'Ana Demo', appointment_type_id: null, room_id: null })
+    const snap = snapshot([at(9600, '01', 1, 1), at(9601, '02', 1, 1), at(9660, '03', 6, 0)], { '/v3/resources': resources, '/v3/locations': [{ id: 1, name: 'Centro' }, { id: 6, name: ' laura  GYM ' }] })
+    const p = await planAppointments(ctxWith(tables), snap)
+    expect(p.locations!.find((l) => l.id === '6')).to.include({ name: 'laura  GYM', clinicId: GYM, how: 'name' })
+    await p.apply(noop, never)
+    expect(tables.appointments!.find((a) => a.id === 'g')).to.include({ external_reference: '9660', clinic_id: GYM })
+    expect(tables.appointments!.filter((a) => a.account_id === ACCOUNT && a.clinic_id === GYM)).to.have.length(1)
   })
 })
 

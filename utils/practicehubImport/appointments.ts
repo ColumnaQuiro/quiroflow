@@ -5,6 +5,8 @@ import { matchIncomingAppointments, type HeldReason, type IncomingAppointment } 
 import { practiceHubClosesVisit, quiroflowKeeps, type KeptReason } from '~/utils/importAppointmentGuard'
 import { practiceHubAppointmentRows, practiceHubWallClock, type PHApiAppointment, type PHApiPatient, type PHNamed } from '~/utils/practicehubApiRows'
 import { practiceHubRoomPlan, type PHV3Resource } from '~/utils/practicehubImport/rooms'
+import { practiceHubLocationClinics, practiceHubLocationSummaries, type LocationClinicHow, type PHV3Location } from '~/utils/practicehubImport/locations'
+import type { PracticeHubLocationResult } from '~/utils/importJobReport'
 import { practiceHubList, type PracticeHubPlan, type PracticeHubStepPlanner } from '~/utils/practicehubImport/types'
 
 // The Appointments step of a PracticeHub import, run on the server
@@ -39,7 +41,10 @@ import { practiceHubList, type PracticeHubPlan, type PracticeHubStepPlanner } fr
 // confirmation/reminder/check-in/flow timestamps. `room_id` is only ever
 // filled, never changed: a visit with no room here takes PracticeHub's
 // (./rooms.ts), unless QuiroFlow moved it or keeps its version; a room chosen
-// here stands. The one exception to
+// here stands. `clinic_id` moves only a visit the import itself filed in the
+// job's clinic while its PracticeHub location has a clinic of its own
+// (./locations.ts), and never one moved here (see planPracticeHubAppointmentRows).
+// The one exception to
 // `external_reference` is a visit adopted by a re-created PracticeHub
 // appointment (utils/importAppointmentMatch.ts): it takes the new id, so the
 // next run and the ledger import find it by id.
@@ -201,6 +206,8 @@ export interface PlannedInsert { ref: string; startsAt: string; appointment: Tab
 export interface PlannedUpdate { id: string; ref: string; startsAt: string; adopted: boolean; updates: TablesUpdate<'appointments'>; diff: FieldDiff[]; note: string | null }
 export interface PlannedHeld { ref: string; patientRef: string; startsAt: string; reason: HeldReason }
 export interface PlannedKept { ref: string; here: { startsAt: string; status: string }; practiceHub: { startsAt: string; status: string }; reason: KeptReason }
+/** A team member and a clinic they have imported visits at (team_member_clinics). */
+export interface PlannedLink { team_member_id: string; clinic_id: string }
 
 export interface AppointmentRowsPlan {
   inserts: PlannedInsert[]
@@ -210,6 +217,10 @@ export interface AppointmentRowsPlan {
   skippedNoPatient: number
   skippedUnchanged: number
   skippedInvalidDate: number
+  /** Visits already here that go to their PracticeHub location's clinic. */
+  moved: number
+  /** Every team member and clinic the imported visits put together, once each. */
+  links: PlannedLink[]
 }
 
 /**
@@ -225,8 +236,11 @@ export function planPracticeHubAppointmentRows(input: {
   /** Every appointment in the account, not only imported ones. */
   existing: AppointmentHereRow[]
   accountId: string
+  /** The job's clinic: where a row with no location of its own goes. */
   clinicId: string
   timeZone: string
+  /** The clinic (and its time zone) a PracticeHub location's visits go into; null for the job's. */
+  targetFor?: (locationId: string) => { clinicId: string; timeZone: string } | null
   practitionerIdFor: (name: string) => string | null
   /** The type for a row's type name; `ref` is its PracticeHub appointment id. */
   typeIdFor: (name: string, ref: string) => string | null
@@ -241,14 +255,21 @@ export function planPracticeHubAppointmentRows(input: {
   const existingById = new Map(input.existing.map((a) => [a.id, a]))
   const existingRefs = new Set(input.existing.map((a) => a.external_reference).filter(Boolean))
 
-  const plan: AppointmentRowsPlan = { inserts: [], updates: [], held: [], kept: [], skippedNoPatient: 0, skippedUnchanged: 0, skippedInvalidDate: 0 }
+  const plan: AppointmentRowsPlan = { inserts: [], updates: [], held: [], kept: [], skippedNoPatient: 0, skippedUnchanged: 0, skippedInvalidDate: 0, moved: 0, links: [] }
+  const linked = new Set<string>()
+  const link = (memberId: string | null | undefined, clinic: string | null | undefined) => {
+    if (!memberId || !clinic || linked.has(`${memberId}|${clinic}`)) return
+    linked.add(`${memberId}|${clinic}`)
+    plan.links.push({ team_member_id: memberId, clinic_id: clinic })
+  }
 
   const refOf = (row: Record<string, string>) => row['Internal Appt ID']?.trim() || row['Imported Appt ID']?.trim() || ''
   // Every id PracticeHub still has, including rows that cannot be used: a row
   // with a bad date still proves its id is live.
   const refsInFile = new Set(rows.map(refOf).filter(Boolean))
 
-  const parsed: { index: number; row: Record<string, string>; extRef: string; patientId: string | undefined; start: Date; end: Date }[] = []
+  type Target = { clinicId: string; timeZone: string }
+  const parsed: { index: number; row: Record<string, string>; extRef: string; patientId: string | undefined; start: Date; end: Date; target: Target }[] = []
   rows.forEach((row, index) => {
     const extRef = refOf(row)
     const patientRef = row['Patient Number']?.trim()
@@ -257,15 +278,18 @@ export function planPracticeHubAppointmentRows(input: {
       plan.skippedNoPatient++
       return
     }
+    // The clinic its PracticeHub location goes into, else the job's.
+    const location = row['Location']?.trim() || ''
+    const target: Target = (location && input.targetFor?.(location)) || { clinicId, timeZone }
     // The clinic's wall clock, read in the clinic's time zone -- not the
     // server's (UTC), which would put every visit an hour or two out.
-    const start = practiceHubWallClock(row['Start'], timeZone)
-    const end = practiceHubWallClock(row['End'], timeZone)
+    const start = practiceHubWallClock(row['Start'], target.timeZone)
+    const end = practiceHubWallClock(row['End'], target.timeZone)
     if (!start || Number.isNaN(start.getTime()) || !end || Number.isNaN(end.getTime())) {
       plan.skippedInvalidDate++
       return
     }
-    parsed.push({ index, row, extRef, patientId, start, end })
+    parsed.push({ index, row, extRef, patientId, start, end, target })
   })
 
   const incoming: IncomingAppointment[] = parsed.map((p) => ({
@@ -275,6 +299,7 @@ export function planPracticeHubAppointmentRows(input: {
     startsAt: p.start.toISOString(),
     endsAt: p.end.toISOString(),
     status: practiceHubAppointmentStatus(p.row['Status'] || ''),
+    clinicId: p.target.clinicId,
   }))
   const matches = matchIncomingAppointments(incoming, input.existing.map((a) => ({
     id: a.id,
@@ -286,7 +311,7 @@ export function planPracticeHubAppointmentRows(input: {
     status: a.status,
   })), refsInFile, clinicId, timeZone)
 
-  for (const { index, row, extRef, patientId, start, end } of parsed) {
+  for (const { index, row, extRef, patientId, start, end, target } of parsed) {
     const match = matches.get(index)!
     if (match.kind === 'held') {
       plan.held.push({ ref: extRef, patientRef: row['Patient Number']?.trim() || '', startsAt: start.toISOString(), reason: match.reason })
@@ -307,7 +332,7 @@ export function planPracticeHubAppointmentRows(input: {
         note,
         appointment: {
           account_id: accountId,
-          clinic_id: clinicId,
+          clinic_id: target.clinicId,
           patient_id: patientId!,
           practitioner_id: (practName && input.practitionerIdFor(practName)) || null,
           practitioner_name: practName || null,
@@ -319,6 +344,7 @@ export function planPracticeHubAppointmentRows(input: {
           external_reference: extRef || null,
         },
       })
+      link(plan.inserts[plan.inserts.length - 1]!.appointment.practitioner_id, target.clinicId)
       continue
     }
 
@@ -351,10 +377,26 @@ export function planPracticeHubAppointmentRows(input: {
       updates = closes ? { status: 'completed' } : {}
       diff = closes ? diff.filter((d) => d.field === 'status') : []
     }
+    // A visit the import filed in the job's clinic although its PracticeHub
+    // location has a clinic of its own goes there, whatever else is kept: it
+    // was never in the job's clinic. Only from the job's clinic, and never one
+    // moved here -- a visit somebody put in another clinic stays where they
+    // put it. Its room was the old clinic's, so it takes its room in the new
+    // one, or none.
+    const moves = !!target.clinicId && target.clinicId !== existing.clinic_id && existing.clinic_id === clinicId && !existing.rescheduled
+    if (moves) {
+      updates.clinic_id = target.clinicId
+      diff.push({ field: 'clinic_id', from: shown('clinic_id', existing.clinic_id), to: shown('clinic_id', target.clinicId) })
+      if ((existing.room_id ?? null) !== roomId) {
+        updates.room_id = roomId
+        diff.push({ field: 'room_id', from: shown('room_id', existing.room_id), to: shown('room_id', roomId) })
+      }
+      plan.moved++
+    }
     // A room only fills a blank, and only on a visit QuiroFlow neither moved
     // nor keeps (who moved it chose where it is, room or no room) and that is
     // in the clinic the room belongs to.
-    if (roomId && !keptReason && !existing.rescheduled && !existing.room_id && existing.clinic_id === clinicId) {
+    if (!moves && roomId && !keptReason && !existing.rescheduled && !existing.room_id && existing.clinic_id === target.clinicId) {
       updates.room_id = roomId
       diff.push({ field: 'room_id', from: shown('room_id', null), to: shown('room_id', roomId) })
     }
@@ -365,6 +407,7 @@ export function planPracticeHubAppointmentRows(input: {
       updates.external_reference = extRef
       diff.unshift({ field: 'external_reference', from: shown('external_reference', existing.external_reference), to: extRef })
     }
+    link(updates.practitioner_id ?? existing.practitioner_id, updates.clinic_id ?? existing.clinic_id)
     if (Object.keys(updates).length === 0) {
       if (!keptReason) plan.skippedUnchanged++
       continue
@@ -499,8 +542,11 @@ export function practiceHubRoomWarnings(input: {
   roomsHere: readonly { id: string; name: string }[]
   phResources: readonly PHV3Resource[] | undefined
   roomPlan: ReturnType<typeof practiceHubRoomPlan>
+  /** How a matched room is named: with its clinic, when visits go to more than one. */
+  roomLabel?: (room: { id: string; name: string }) => string
 }): string[] {
   const { t, nf, roomsHere, phResources, roomPlan } = input
+  const roomLabel = input.roomLabel ?? ((room: { name: string }) => room.name)
   if (!phResources) {
     return roomsHere.length
       ? [t(
@@ -513,7 +559,7 @@ export function practiceHubRoomWarnings(input: {
   const matched = roomPlan.rooms.filter((r) => r.room)
   const unmatched = roomPlan.rooms.filter((r) => !r.room)
   if (matched.length) {
-    const pairs = matched.map((r) => `"${r.name}" → ${r.room!.name}`).join(', ')
+    const pairs = matched.map((r) => `"${r.name}" → ${roomLabel(r.room!)}`).join(', ')
     out.push(t(`Rooms: PracticeHub ${pairs}.`, `Salas: PracticeHub ${pairs}.`))
   }
   // A clinic with no rooms here hears about PracticeHub's only when there is
@@ -554,8 +600,10 @@ export const planAppointments: PracticeHubStepPlanner = async (ctx, snapshot): P
   // were read): then no visit gets a room, and the preview says why.
   const phResources = snapshot.lists['/v3/resources'] as PHV3Resource[] | undefined
 
-  const [zone, teamRes, typeRows, patients, existing, roomsRes] = await Promise.all([
-    practiceHubClinicZone(supabase, accountId, clinicId),
+  const [clinicsRes, teamRes, typeRows, patients, existing, roomsRes] = await Promise.all([
+    // Every clinic of the account: each PracticeHub location's visits go into
+    // one of them (./locations.ts), at its own time zone.
+    supabase.from('clinics').select('id, name, timezone, archived_at').eq('account_id', accountId).order('created_at').order('id'),
     supabase.from('team_members').select('id, full_name, deleted_at').eq('account_id', accountId).order('id'),
     practiceHubTypesHere(supabase, accountId),
     readAllForAccount<{ id: string; external_reference: string }>(supabase, accountId, 'patients', 'id, external_reference', (q) => q.not('external_reference', 'is', null)),
@@ -563,18 +611,56 @@ export const planAppointments: PracticeHubStepPlanner = async (ctx, snapshot): P
     // no PracticeHub id and can still be the one a re-created appointment
     // describes.
     readAllForAccount<AppointmentHereRow>(supabase, accountId, 'appointments', 'id, external_reference, patient_id, clinic_id, starts_at, ends_at, status, rescheduled, checked_in_at, practitioner_id, practitioner_name, appointment_type_id, room_id'),
-    // The rooms of the clinic being imported into, oldest first so a twin
-    // name always resolves to the same one. Never created here.
-    clinicId
-      ? supabase.from('calendar_resources').select('id, name').eq('account_id', accountId).eq('clinic_id', clinicId).order('created_at').order('id')
-      : Promise.resolve({ data: [] as { id: string; name: string }[], error: null }),
+    // The rooms of every clinic, oldest first so a twin name always resolves
+    // to the same one. Never created here.
+    supabase.from('calendar_resources').select('id, name, clinic_id').eq('account_id', accountId).order('created_at').order('id'),
   ])
+  if (clinicsRes.error) throw new Error(`clinics: ${clinicsRes.error.message}`)
   if (teamRes.error) throw new Error(`team_members: ${teamRes.error.message}`)
   // Read wrong, every visit would quietly come in with no room.
   if (roomsRes.error) throw new Error(`calendar_resources: ${roomsRes.error.message}`)
-  const roomsHere = roomsRes.data ?? []
-  const roomPlan = practiceHubRoomPlan({ appointments: phAppointments, resources: phResources ?? [], roomsHere })
-  const roomName = new Map(roomsHere.map((r) => [r.id, r.name]))
+
+  const clinicRows = (clinicsRes.data ?? []).map((c) => ({ id: c.id, name: c.name ?? '', timezone: c.timezone || DEFAULT_CLINIC_TIMEZONE, archived: !!c.archived_at }))
+  const clinicById = new Map(clinicRows.map((c) => [c.id, c]))
+  const zone = (clinicId && clinicById.get(clinicId)?.timezone) || DEFAULT_CLINIC_TIMEZONE
+  const clinicName = (id: string | null | undefined) => (id && clinicById.get(id)?.name) || ''
+
+  // Which clinic each PracticeHub location's visits go into: the one chosen
+  // in Settings, else the one of the same name, else the job's.
+  const phLocations = snapshot.lists['/v3/locations'] as PHV3Location[] | undefined
+  const locationSummaries = practiceHubLocationSummaries({ appointments: phAppointments, resources: phResources, locations: phLocations })
+  const locationClinics = clinicId
+    ? practiceHubLocationClinics({ locations: locationSummaries, clinics: clinicRows.filter((c) => !c.archived), chosen: ctx.locationClinics, defaultClinicId: clinicId })
+    : new Map<string, { clinicId: string; how: LocationClinicHow }>()
+  const targetFor = (location: string) => {
+    const to = locationClinics.get(location)
+    return to ? { clinicId: to.clinicId, timeZone: clinicById.get(to.clinicId)?.timezone || zone } : null
+  }
+
+  const allRooms = (roomsRes.data ?? []) as { id: string; name: string; clinic_id: string }[]
+  const roomsOf = (clinic: string) => allRooms.filter((r) => r.clinic_id === clinic).map((r) => ({ id: r.id, name: r.name }))
+  // The rooms of the clinics visits go into: the job's, and each location's.
+  const clinicsInPlay = new Set([...(clinicId ? [clinicId] : []), ...[...locationClinics.values()].map((l) => l.clinicId)])
+  const roomsHere = allRooms.filter((r) => clinicsInPlay.has(r.clinic_id))
+  // Each location's rooms against its own clinic's. Two locations going into
+  // one clinic both have a room "1", and only the busier one's is that
+  // clinic's: the other's visits come in with no room. Without locations (an
+  // older copy), the job's clinic is the main location, as before.
+  const roomOwner = new Map<string, string>()
+  for (const l of locationSummaries) {
+    const to = locationClinics.get(l.id)?.clinicId
+    if (to && !roomOwner.has(to)) roomOwner.set(to, l.id)
+  }
+  const roomPlan = locationClinics.size
+    ? practiceHubRoomPlan({ appointments: phAppointments, resources: phResources ?? [], roomsAt: (location) => {
+      const to = locationClinics.get(location)?.clinicId
+      return to && roomOwner.get(to) === location ? roomsOf(to) : null
+    } })
+    : practiceHubRoomPlan({ appointments: phAppointments, resources: phResources ?? [], roomsHere: clinicId ? roomsOf(clinicId) : [] })
+  const roomName = new Map(allRooms.map((r) => [r.id, r.name]))
+  const roomClinic = new Map(allRooms.map((r) => [r.id, r.clinic_id]))
+  const manyClinics = new Set([...locationClinics.values()].map((l) => l.clinicId)).size > 1
+  const roomLabel = (room: { id: string; name: string }) => (manyClinics ? `${room.name} (${clinicName(roomClinic.get(room.id))})` : room.name)
   // Someone on the team now wins a shared name over someone who has left.
   const team = [...(teamRes.data ?? [])].sort((a, b) => Number(!!a.deleted_at) - Number(!!b.deleted_at))
   const memberNamed = byExactName(team, (m) => m.full_name)
@@ -610,6 +696,7 @@ export const planAppointments: PracticeHubStepPlanner = async (ctx, snapshot): P
     if (field === 'practitioner_id') return teamName.get(value as string) ?? String(value)
     if (field === 'appointment_type_id') return typeName.get(value as string) ?? String(value)
     if (field === 'room_id') return roomName.get(value as string) ?? String(value)
+    if (field === 'clinic_id') return clinicName(value as string) || String(value)
     return String(value)
   }
   const fieldLabel = (field: string) => {
@@ -622,6 +709,7 @@ export const planAppointments: PracticeHubStepPlanner = async (ctx, snapshot): P
       case 'appointment_type_id': return t('Appointment type', 'Tipo de cita')
       case 'external_reference': return t('PracticeHub reference', 'Referencia de PracticeHub')
       case 'room_id': return t('Room', 'Sala')
+      case 'clinic_id': return t('Clinic', 'Clínica')
       default: return field
     }
   }
@@ -639,6 +727,7 @@ export const planAppointments: PracticeHubStepPlanner = async (ctx, snapshot): P
     accountId,
     clinicId: clinicId ?? '',
     timeZone: zone,
+    targetFor,
     practitionerIdFor: (name) => memberNamed(name)?.id ?? null,
     typeIdFor: (name, ref) => typeFor(name, ref)?.id ?? null,
     roomIdFor: (ref) => roomPlan.roomFor(ref)?.id ?? null,
@@ -657,6 +746,21 @@ export const planAppointments: PracticeHubStepPlanner = async (ctx, snapshot): P
   }
   for (const u of plan.updates) if (noted.has(u.id)) u.note = null
 
+  // A practitioner shows in a clinic's calendar only once they are linked to
+  // it (team_member_clinics), so each one is linked to every clinic their
+  // visits are in. Only added, never removed, and their hours there are left
+  // as they are. Not for somebody who has left.
+  const current = new Set(team.filter((m) => !m.deleted_at).map((m) => m.id))
+  const wanted = plan.links.filter((l) => current.has(l.team_member_id) && clinicById.has(l.clinic_id))
+  const memberIds = [...new Set(wanted.map((l) => l.team_member_id))]
+  const linkedAlready = new Set<string>()
+  for (let i = 0; i < memberIds.length; i += 200) {
+    const { data, error } = await supabase.from('team_member_clinics').select('team_member_id, clinic_id').in('team_member_id', memberIds.slice(i, i + 200))
+    if (error) throw new Error(`team_member_clinics: ${error.message}`)
+    for (const l of data ?? []) linkedAlready.add(`${l.team_member_id}|${l.clinic_id}`)
+  }
+  const newLinks = wanted.filter((l) => !linkedAlready.has(`${l.team_member_id}|${l.clinic_id}`))
+
   // Names this clinic has no team member or type for, and how many of
   // PracticeHub's appointments carry each.
   const count = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1)
@@ -673,9 +777,30 @@ export const planAppointments: PracticeHubStepPlanner = async (ctx, snapshot): P
   const noClinic = !clinicId
   const { inserts, updates, held, kept } = plan
   const roomsSet = inserts.filter((i) => i.appointment.room_id).length + updates.filter((u) => u.updates.room_id).length
-  const roomWarnings = practiceHubRoomWarnings({ t, nf, roomsHere, phResources, roomPlan })
+  const roomWarnings = practiceHubRoomWarnings({ t, nf, roomsHere, phResources, roomPlan, roomLabel })
+
+  // Each PracticeHub location and its clinic, for the preview and for
+  // Settings > Import to show (and change) before the sync.
+  const locations: PracticeHubLocationResult[] = locationSummaries.flatMap((l) => {
+    const to = locationClinics.get(l.id)
+    return to ? [{ ...l, rooms: l.rooms.slice(0, 12), clinicId: to.clinicId, how: to.how }] : []
+  })
+  const locationName = (l: PracticeHubLocationResult) => l.name || `#${l.id}`
+  const locationWarnings = locations.length > 1
+    ? [t(
+        `PracticeHub locations: ${locations.map((l) => `${locationName(l)} (${nf.format(l.visits)}) → ${clinicName(l.clinicId)}`).join(', ')}. Choose which clinic each goes into under Settings > Import > PracticeHub.`,
+        `Sedes de PracticeHub: ${locations.map((l) => `${locationName(l)} (${nf.format(l.visits)}) → ${clinicName(l.clinicId)}`).join(', ')}. Elige a qué clínica va cada una en Ajustes > Importar > PracticeHub.`,
+      )]
+    : []
+  const linkWarnings = newLinks.length
+    ? [t(
+        `Added to the clinics where they have visits, so each calendar shows them: ${newLinks.map((l) => `${teamName.get(l.team_member_id) ?? ''} → ${clinicName(l.clinic_id)}`).join(', ')}.`,
+        `Se añaden a las clínicas donde tienen visitas, para que cada agenda los muestre: ${newLinks.map((l) => `${teamName.get(l.team_member_id) ?? ''} → ${clinicName(l.clinic_id)}`).join(', ')}.`,
+      )]
+    : []
 
   return {
+    locations,
     stats: [
       { label: t('Will import', 'Se importarán'), value: nf.format(inserts.length), tone: 'good' },
       { label: t('Will update', 'Se actualizarán'), value: nf.format(updates.length), tone: 'good' },
@@ -686,6 +811,7 @@ export const planAppointments: PracticeHubStepPlanner = async (ctx, snapshot): P
       { label: t('Already up to date', 'Ya al día'), value: nf.format(plan.skippedUnchanged) },
       ...(plan.skippedInvalidDate ? [{ label: t('Unreadable date', 'Fecha ilegible'), value: nf.format(plan.skippedInvalidDate) }] : []),
       ...(roomsSet ? [{ label: t('Room set', 'Con sala'), value: nf.format(roomsSet) }] : []),
+      ...(plan.moved ? [{ label: t("Moved to their location's clinic", 'Movidas a la clínica de su sede'), value: nf.format(plan.moved) }] : []),
     ],
     columns: [
       { key: 'when', label: t('Date', 'Fecha') },
@@ -752,13 +878,25 @@ export const planAppointments: PracticeHubStepPlanner = async (ctx, snapshot): P
         `${nf.format(untypedNames.size)} tipos de cita aún no existen aquí (${[...untypedNames.keys()].join(', ')}): sus visitas llegan sin tipo, y el paso Tipos de cita los crea y enlaza las visitas.`,
       )] : []),
       ...roomWarnings,
+      ...locationWarnings,
+      ...linkWarnings,
     ],
-    total: inserts.length + updates.length,
+    total: newLinks.length + inserts.length + updates.length,
     async apply(progress, shouldStop) {
       if (noClinic) return { written: 0, errors: [t('Nothing was written: no clinic is chosen (see above).', 'No se escribió nada: no hay clínica elegida (ver arriba).')] }
       const errors: string[] = []
       let written = 0
       let done = 0
+
+      // First, and in one go: a handful of rows, which already-linked people
+      // (somebody linked them meanwhile) simply skip.
+      if (newLinks.length) {
+        const { error } = await supabase.from('team_member_clinics').upsert(newLinks, { onConflict: 'team_member_id,clinic_id', ignoreDuplicates: true })
+        if (error) errors.push(t(`Team members were not added to the clinics of their visits: ${error.message}`, `No se añadieron los miembros del equipo a las clínicas de sus visitas: ${error.message}`))
+        else written += newLinks.length
+        done += newLinks.length
+        progress(done)
+      }
 
       const CHUNK = 100
       for (let i = 0; i < inserts.length; i += CHUNK) {

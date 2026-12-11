@@ -1,11 +1,11 @@
-// Settings > Tags: every tag the clinic's patients carry, with how many carry
-// it, and tidying them in bulk. The count opens the Patients list filtered by
-// the tag; a rename onto an existing spelling joins the two; deleting several
-// says how many patients lose one first, and every patient changed is in the
-// audit trail under the person who did it.
+// Settings › Ficha del paciente › Etiquetas: every tag the clinic's patients
+// carry, in a clean list (no counts, no merging), each renamed or deleted
+// from its own row. A rename onto an existing spelling joins the two and
+// says so first; a delete says how many patients lose it; every patient
+// changed is in the audit trail under the person who did it.
 
 describe('Settings › Tags', () => {
-  it('counts each tag, links to its patients, renames and deletes several at once', () => {
+  it('lists the tags without counts, searches and sorts them, renames one onto another and deletes one', () => {
     cy.seedStaffAccount().then((account) => {
       const make = (firstName: string, tags: string[]) =>
         cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName, lastName: 'Prueba' }).then((p) => {
@@ -20,10 +20,12 @@ describe('Settings › Tags', () => {
       cy.visit('/settings/tags')
       cy.get('[data-cy="settings-list"][data-ready="true"]', { timeout: 20000 })
 
-      // Counts, most used first.
+      // Most used first, but no counts on the list and nothing to merge with.
       cy.get('[data-cy="tag-row"]').should('have.length', 6)
-      cy.get('[data-cy="tag-row"]').first().should('have.attr', 'data-tag', 'lumbar').find('[data-cy="tag-count"]').should('have.text', '2 patients')
-      cy.get('[data-cy="tag-row"][data-tag="Lumbar"] [data-cy="tag-count"]').should('have.text', '1 patient')
+      cy.get('[data-cy="tags-heading"]').should('have.text', 'Tag · 6')
+      cy.get('[data-cy="tag-row"]').first().should('have.attr', 'data-tag', 'lumbar')
+      cy.get('[data-cy="settings-list"]').should('not.contain', 'patient')
+      cy.get('[data-cy="tag-select"], [data-cy="tags-select-all"], [data-cy="tag-merge"], [data-cy="tags-bulk-merge"]').should('not.exist')
 
       // Search and sort.
       cy.get('[data-cy="tags-search"]').type('LUMB')
@@ -33,21 +35,12 @@ describe('Settings › Tags', () => {
       cy.get('[data-cy="tag-row"]').first().should('have.attr', 'data-tag', 'antiguo')
       cy.get('[data-cy="tags-sort"]').select('count')
 
-      // The count opens the Patients list filtered by that tag.
-      cy.get('[data-cy="tag-row"][data-tag="lumbar"] [data-cy="tag-count"]').click()
-      cy.location('pathname').should('eq', '/patients')
-      cy.location('search').should('include', 'tags=lumbar').and('include', 'status=any')
-      cy.get('[data-cy="select-row"]').should('have.length', 2)
-
       // Renaming onto an existing spelling joins the two.
-      cy.visit('/settings/tags')
-      cy.get('[data-cy="settings-list"][data-ready="true"]', { timeout: 20000 })
       cy.get('[data-cy="tag-row"][data-tag="Lumbar"] [data-cy="tag-rename"]').click()
       cy.get('[data-cy="tag-rename-input"]').clear().type('lumbar')
       cy.get('[data-cy="confirm-dialog"]').should('contain', 'already exists').contains('button', 'Rename and merge').click()
       cy.contains('“Lumbar” is now “lumbar” on 1 patient')
       cy.get('[data-cy="tag-row"][data-tag="Lumbar"]').should('not.exist')
-      cy.get('[data-cy="tag-row"][data-tag="lumbar"] [data-cy="tag-count"]').should('have.text', '3 patients')
       cy.get<{ id: string }>('@two').then((two) => {
         cy.task('db:patientTags', { patientId: two.id }).should('deep.equal', ['lumbar', 'cervical'])
         // In the audit trail, under the person who did it.
@@ -59,17 +52,13 @@ describe('Settings › Tags', () => {
         })
       })
 
-      // Delete several at once: the confirmation counts patients, not tags.
-      cy.get('[data-cy="tag-row"][data-tag="cervical"] [data-cy="tag-select"]').check()
-      cy.get('[data-cy="tag-row"][data-tag="antiguo"] [data-cy="tag-select"]').check()
-      cy.get('[data-cy="tag-row"][data-tag="otro"] [data-cy="tag-select"]').check()
-      cy.get('[data-cy="tags-selected"]').should('have.text', '3 selected')
-      cy.get('[data-cy="tags-bulk-delete"]').click()
-      cy.get('[data-cy="tags-delete-affected"]').should('contain', 'Removes at least one of them from 2 patients.')
+      // Deleting one from its row says how many patients lose it first.
+      cy.get('[data-cy="tag-row"][data-tag="antiguo"] [data-cy="tag-delete"]').click()
+      cy.get('[data-cy="tags-delete-affected"]').should('contain', 'Removes it from 1 patient.')
       cy.get('[data-cy="confirm-dialog"]').contains('button', 'Delete').click()
-      cy.contains('3 tags deleted from 2 patients')
-      cy.get('[data-cy="tag-row"]').should('have.length', 2)
-      cy.get<{ id: string }>('@three').then((three) => cy.task('db:patientTags', { patientId: three.id }).should('deep.equal', ['lumbar']))
+      cy.contains('“antiguo” deleted from 1 patient')
+      cy.get('[data-cy="tag-row"]').should('have.length', 4)
+      cy.get<{ id: string }>('@three').then((three) => cy.task('db:patientTags', { patientId: three.id }).should('deep.equal', ['lumbar', 'otro']))
       cy.get<{ id: string }>('@one').then((one) => cy.task('db:patientTags', { patientId: one.id }).should('deep.equal', ['lumbar', 'vip']))
     })
   })

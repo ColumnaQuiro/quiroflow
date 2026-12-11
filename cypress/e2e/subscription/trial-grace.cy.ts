@@ -84,11 +84,11 @@ describe('The end of a free trial: grace week, then read-only', () => {
       cy.visit('/settings/referral-sources')
       cy.get('[data-cy=confirm-dialog-cancel]').click()
       cy.get('[data-cy="settings-list"][data-ready="true"]')
-      cy.contains('[data-cy="source-row"]', 'Radio local').find('[data-cy="source-delete"]').click()
+      cy.get('[data-cy="source-row"][data-name="Radio local"] [data-cy="source-toggle"]').click()
       cy.get('[data-cy=add-card-dialog-body]').should('contain.text', 'That change was not saved.')
       cy.get('[data-cy=confirm-dialog-confirm]').should('have.text', 'Add a card').click()
       cy.location('pathname').should('eq', '/subscription')
-      cy.task<unknown[]>('db:selectRows', { table: 'referral_sources', columns: 'id', match: { account_id: account.accountId, name: 'Radio local' } }).should('have.length', 1)
+      cy.task<{ status: string }[]>('db:selectRows', { table: 'referral_sources', columns: 'status', match: { account_id: account.accountId, name: 'Radio local' } }).its('0.status').should('eq', 'active')
     })
   })
 

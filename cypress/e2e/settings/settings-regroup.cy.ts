@@ -1,7 +1,8 @@
 // The Settings menu regrouped (21 Nov 2026): eleven short groups instead of
 // seven long ones, and three settings that were in the wrong place moved --
 // the staff alerts for a booking and a lead into one Team alerts page, the
-// default phone country into New Patient Fields, and the Google review link
+// default phone country into New Patient Fields (since 11 Dec 2026 Fields,
+// which New Patient Fields and Custom Fields became), and the Google review link
 // out of Messages into Reviews. The two that changed page changed permission
 // with it (20261121193000_settings_regroup_permissions.sql).
 //
@@ -93,15 +94,20 @@ describe('Settings, regrouped', () => {
     })
   })
 
-  it('keeps the default phone country in New Patient Fields', () => {
+  it('keeps the default phone country in Fields, saved as it changes', () => {
     cy.seedStaffAccount().then((account) => {
       cy.login(account.email, account.password)
-      cy.visit('/settings/new-patient-fields')
+      cy.visit('/settings/fields')
       cy.get('[data-cy="fields-settings"][data-ready="true"]')
-      cy.get('[data-cy="fields-save"]').should('be.disabled')
+      // Ficha del paciente is four tabs since 11 Dec 2026: the two field pages are one.
+      cy.get('[data-cy="settings-tabs"] a').then(($tabs) => {
+        expect($tabs.toArray().map((a) => a.textContent?.trim())).to.deep.equal(['Patient types', 'Origin', 'Tags', 'Fields'])
+      })
+      cy.get('[data-cy="settings-tabs"] a[aria-current="page"]').should('have.attr', 'href', '/settings/fields')
+      cy.intercept('PATCH', '**/rest/v1/accounts*').as('saveAccount')
       cy.get('[data-cy="default-phone-country"]').select('PT')
-      cy.get('[data-cy="fields-save"]').should('not.be.disabled').click()
-      cy.get('[data-cy="fields-save"]').should('be.disabled')
+      cy.wait('@saveAccount').its('request.body').should('deep.eq', { default_phone_country: 'PT' })
+      cy.get('[data-cy="settings-saved"]').should('have.attr', 'data-state', 'saved')
       accountRow(account.accountId, 'default_phone_country').its('default_phone_country').should('eq', 'PT')
     })
   })
@@ -143,7 +149,7 @@ describe('Settings, regrouped', () => {
         cy.get('[data-cy="reviews-settings"][data-ready="true"]')
         cy.visit('/settings')
         cy.get('[data-cy="settings-home-link-reviews"]')
-        cy.get('[data-cy="settings-home-link-new-patient-fields"]').should('not.exist')
+        cy.get('[data-cy="settings-home-link-fields"]').should('not.exist')
       })
     })
   })

@@ -1,5 +1,5 @@
-// Settings > Calendar Resources, Referral Sources, Packages / Bonos and
-// Memberships: the four list pages redesigned together.
+// Settings > Rooms, Origen (referral sources), Packages / Bonos and
+// Memberships: the list pages redesigned together.
 
 describe('Settings list pages', () => {
   it('adds a room under its clinic and renames it in place', () => {
@@ -28,29 +28,70 @@ describe('Settings list pages', () => {
     })
   })
 
-  it('only lets a referral source nobody has be deleted', () => {
+  it('orders the Origen options by dragging, renames one with its patients, and switches one off with the eye', () => {
     cy.seedStaffAccount().then((account) => {
       cy.task('db:createReferralSource', { accountId: account.accountId, name: 'Cartel del barrio' })
       cy.task('db:createReferralSource', { accountId: account.accountId, name: 'Radio local' })
-      cy.task('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Nuria', referralSource: 'Cartel del barrio' })
+      cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Nuria', referralSource: 'Cartel del barrio' }).as('nuria')
 
+      cy.intercept('POST', '**/rest/v1/rpc/reorder_referral_sources').as('reorder')
+      cy.intercept('POST', '**/rest/v1/rpc/rename_referral_source').as('rename')
       cy.login(account.email, account.password)
       cy.visit('/settings/referral-sources')
       cy.get('[data-cy="settings-list"][data-ready="true"]')
+      const expectOrder = (names: string[]) =>
+        cy.get('[data-cy="source-row"]').should(($rows) => {
+          expect([...$rows].map((r) => `${r.getAttribute('data-name')}:${r.getAttribute('data-status')}`)).to.deep.equal(names)
+        })
 
-      cy.contains('[data-cy="source-row"]', 'Cartel del barrio').as('used')
-      cy.get('@used').find('[data-cy="source-count"]').should('have.text', '1 patient')
-      cy.get('@used').find('[data-cy="source-delete"]').should('not.exist')
+      // Status in words; no counts and no bin, whether or not anybody has it.
+      expectOrder(['Cartel del barrio:active', 'Radio local:active'])
+      cy.get('[data-cy="source-row"][data-name="Cartel del barrio"] [data-cy="source-status"]').should('have.text', 'Active')
+      cy.get('[data-cy="settings-list"]').should('not.contain', 'patient')
+      cy.get('[data-cy="source-delete"]').should('not.exist')
 
-      cy.contains('[data-cy="source-row"]', 'Radio local').find('[data-cy="source-count"]').should('have.text', 'No patients')
-      cy.contains('[data-cy="source-row"]', 'Radio local').find('[data-cy="source-delete"]').click()
-      cy.contains('[data-cy="source-row"]', 'Radio local').should('not.exist')
+      // A new option goes last, and is moved up with its handle.
+      cy.get('[data-cy="source-add"]').click()
+      cy.get('[data-cy="source-new-name"]').type('Folleto{enter}')
+      expectOrder(['Cartel del barrio:active', 'Radio local:active', 'Folleto:active'])
+      cy.get('[data-cy="source-row"][data-name="Folleto"] [data-cy="source-drag-handle"]').trigger('keydown', { key: 'ArrowUp' })
+      expectOrder(['Cartel del barrio:active', 'Folleto:active', 'Radio local:active'])
+      cy.get('[data-cy="source-row"][data-name="Folleto"] [data-cy="source-drag-handle"]').trigger('keydown', { key: 'ArrowUp' })
+      expectOrder(['Folleto:active', 'Cartel del barrio:active', 'Radio local:active'])
+      cy.wait('@reorder')
+      cy.wait('@reorder')
+      cy.task<{ name: string; sort_order: number }[]>('db:selectRows', { table: 'referral_sources', columns: 'name, sort_order', match: { account_id: account.accountId } }).should((rows) => {
+        expect(rows.sort((x, y) => x.sort_order - y.sort_order).map((r) => r.name)).to.deep.equal(['Folleto', 'Cartel del barrio', 'Radio local'])
+      })
 
-      // A used source is retired instead: off the field, still counted.
-      cy.get('@used').find('[data-cy="source-retire"]').click()
-      cy.contains('[data-cy="source-retired-row"]', 'Cartel del barrio').should('contain', '1 patient').find('[data-cy="source-reoffer"]').click()
-      cy.get('[data-cy="sources-retired"]').should('not.exist')
-      cy.contains('[data-cy="source-row"]', 'Cartel del barrio').scrollIntoView().should('be.visible')
+      // Renaming takes the patients who have it along.
+      cy.get('button[aria-label="Rename Cartel del barrio"]').click()
+      cy.get('[data-cy="source-rename"]').clear().type('Cartel{enter}')
+      cy.wait('@rename').its('response.statusCode').should('eq', 200)
+      cy.get('[data-cy="source-row"][data-name="Cartel"]').should('exist')
+      cy.get<{ id: string }>('@nuria').then((nuria) => {
+        cy.task<{ referral_source: string }[]>('db:selectRows', { table: 'patients', columns: 'referral_source', match: { id: nuria.id } }).its('0.referral_source').should('eq', 'Cartel')
+      })
+
+      // Off with the eye: to the end, inactive, and still on the patient.
+      cy.get('[data-cy="source-row"][data-name="Cartel"] [data-cy="source-toggle"]').click()
+      expectOrder(['Folleto:active', 'Radio local:active', 'Cartel:inactive'])
+      cy.get('[data-cy="source-row"][data-name="Cartel"] [data-cy="source-status"]').should('have.text', 'Inactive')
+      cy.get('[data-cy="source-row"][data-name="Cartel"] [data-cy="source-drag-handle"]').should('not.exist')
+
+      // Add patient offers the active ones, in this order.
+      cy.visit('/patients')
+      cy.clickUntil('[data-cy=new-menu]', '[data-cy=new-menu-patient]')
+      cy.get('[data-cy=new-menu-patient]').click()
+      cy.get('#referral-source option').should(($o) => {
+        expect([...$o].map((o) => o.value)).to.deep.equal(['', 'Folleto', 'Radio local'])
+      })
+
+      // The same eye brings it back, at the end of the active ones.
+      cy.visit('/settings/referral-sources')
+      cy.get('[data-cy="settings-list"][data-ready="true"]')
+      cy.get('[data-cy="source-row"][data-name="Cartel"] [data-cy="source-toggle"]').click()
+      expectOrder(['Folleto:active', 'Radio local:active', 'Cartel:active'])
     })
   })
 

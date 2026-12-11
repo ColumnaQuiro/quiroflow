@@ -1,4 +1,5 @@
-// Custom patient fields (Settings > Custom fields; patient_attributes and
+// Custom patient fields (Settings › Ficha del paciente › Campos, «Los
+// tuyos»; patient_attributes and
 // patient_attribute_values, 20261023053614_custom_patient_fields.sql): the
 // clinic defines its own fields, fills them in on a patient, and reads them
 // back -- the clinical ones only with clinical access, enforced by the
@@ -22,25 +23,41 @@ describe('Custom patient fields', () => {
       cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Lucía', lastName: 'Campos' }).then((patient) => {
         cy.login(account.email, account.password)
 
-        // Define: one clinical, one admin with options.
+        // Define: one clinical, one admin with options. The old address
+        // lands on the merged page.
         cy.visit('/settings/custom-fields')
-        cy.get('[data-cy=attr-settings][data-ready=true]').should('exist')
+        cy.location('pathname').should('eq', '/settings/fields')
+        cy.get('[data-cy=fields-settings][data-ready=true]').should('exist')
         cy.clickUntil('[data-cy=attr-add]', '[data-cy=attr-form]')
         cy.get('[data-cy=attr-form-label]').type('Deporte que practica')
         cy.get('[data-cy=attr-form-section]').select('clinical')
         cy.get('[data-cy=attr-form-kind]').select('text')
         cy.get('[data-cy=attr-form-save]').click()
+        // Made, the panel stays open as that field, with its variable.
+        cy.get('[data-cy=attr-merge-token]').should('have.text', '{{attr_deporte_que_practica}}')
+        cy.get('[data-cy=side-panel-close]').click()
         cy.get('[data-cy=attr-form]').should('not.exist')
-        cy.contains('[data-cy=attr-row]', 'Deporte que practica').should('contain', '{{attr_deporte_que_practica}}')
+        cy.contains('[data-cy=attr-row]', 'Deporte que practica').should('have.attr', 'data-section', 'clinical').and('contain', 'Short text')
 
         cy.get('[data-cy=attr-add]').click()
         cy.get('[data-cy=attr-form-label]').type('Mutua')
         cy.get('[data-cy=attr-form-section]').select('admin')
         cy.get('[data-cy=attr-form-kind]').select('choice')
-        cy.get('[data-cy=attr-form-options]').type('Sanitas{enter}Adeslas')
+        cy.get('[data-cy=attr-option]').should('have.length', 2)
+        cy.get('[data-cy=attr-option]').eq(0).type('Sanitas')
+        cy.get('[data-cy=attr-option]').eq(1).type('Adeslas')
         cy.get('[data-cy=attr-form-save]').click()
-        cy.get('[data-cy=attr-section-admin]').should('have.attr', 'aria-selected', 'true')
-        cy.contains('[data-cy=attr-row]', 'Mutua').should('contain', 'Sanitas · Adeslas')
+        cy.get('[data-cy=attr-merge-token]').should('have.text', '{{attr_mutua}}')
+        // From here on it saves as it changes: a third option, left with a blur.
+        cy.get('[data-cy=attr-option-add]').click()
+        cy.intercept('PATCH', '**/rest/v1/patient_attributes*').as('saveField')
+        cy.get('[data-cy=attr-option]').eq(2).type('Mapfre').blur()
+        cy.wait('@saveField').its('response.statusCode').should('be.lessThan', 300)
+        cy.task<any[]>('db:selectRows', { table: 'patient_attributes', columns: 'options', match: { account_id: account.accountId, key: 'mutua' } })
+          .its('0.options')
+          .should('deep.equal', ['Sanitas', 'Adeslas', 'Mapfre'])
+        cy.get('[data-cy=side-panel-close]').click()
+        cy.contains('[data-cy=attr-row]', 'Mutua').should('have.attr', 'data-section', 'admin').and('contain', 'Sanitas, Adeslas, Mapfre')
 
         // Fill the clinical one where the clinical summary is.
         cy.visit(`/patients/${patient.id}?tab=clinical`)
@@ -90,30 +107,53 @@ describe('Custom patient fields', () => {
     })
   })
 
-  it('asks for a field when adding a patient once New Patient Fields shows it', () => {
+  it('asks for a field when adding a patient once Fields shows it, and keeps the order it is dragged into', () => {
     cy.seedStaffAccount().then((account) => {
       cy.task<{ id: string }[]>('db:insertRows', {
         table: 'patient_attributes',
-        rows: [{ account_id: account.accountId, label: 'Lateralidad', key: 'lateralidad', section: 'admin', kind: 'choice', options: ['Diestro', 'Zurdo'] }],
+        rows: [
+          { account_id: account.accountId, label: 'Lateralidad', key: 'lateralidad', section: 'admin', kind: 'choice', options: ['Diestro', 'Zurdo'], position: 0 },
+          { account_id: account.accountId, label: 'Talla de calzado', key: 'talla', section: 'admin', kind: 'number', position: 1 },
+        ],
       })
+      cy.intercept('PATCH', '**/rest/v1/accounts*').as('saveAccount')
+      cy.intercept('PATCH', '**/rest/v1/patient_attributes*').as('savePosition')
       cy.login(account.email, account.password)
 
       cy.visit('/settings/new-patient-fields')
+      cy.location('pathname').should('eq', '/settings/fields')
       cy.get('[data-cy=fields-settings][data-ready=true]').should('exist')
-      cy.contains('[data-cy=field-row]', 'Lateralidad').within(() => {
-        // A new field starts hidden.
-        cy.get('[data-cy=field-hidden]').should('have.attr', 'aria-checked', 'true')
-        cy.get('[data-cy=field-required]').click()
+      // No preview of Add patient and no Save: each change is saved as it is made.
+      cy.get('[data-cy=fields-preview]').should('not.exist')
+      cy.get('[data-cy=fields-save]').should('not.exist')
+
+      // A new field starts hidden.
+      cy.contains('[data-cy=attr-row]', 'Lateralidad').find('[data-cy=field-on-add]').should('have.value', 'hidden').select('required')
+      cy.wait('@saveAccount').its('request.body.new_patient_field_config').then((config) => {
+        const key = Object.keys(config).find((k) => k.startsWith('attribute:'))
+        expect(config[key!]).to.deep.eq({ visible: true, required: true })
       })
-      cy.get('[data-cy=fields-preview]').should('contain', 'Lateralidad *')
-      cy.get('[data-cy=fields-save]').click()
-      cy.get('[data-cy=fields-save]').should('be.disabled')
+      // Origen can be left off Add patient now, like the other standard fields.
+      cy.get('[data-field="referral_source"] [data-cy=field-on-add]').should('have.value', 'optional').select('hidden')
+      cy.wait('@saveAccount').its('request.body.new_patient_field_config.referral_source').should('deep.eq', { visible: false, required: false })
+
+      // Moved up with the keyboard on its handle: the order is saved.
+      cy.get('[data-cy=attr-row]').first().should('have.attr', 'data-key', 'lateralidad')
+      cy.get('[data-cy=attr-row][data-key=talla] [data-cy=attr-drag-handle]').trigger('keydown', { key: 'ArrowUp' })
+      cy.get('[data-cy=attr-row]').first().should('have.attr', 'data-key', 'talla')
+      cy.wait('@savePosition')
+      cy.wait('@savePosition')
+      cy.task<any[]>('db:selectRows', { table: 'patient_attributes', columns: 'key, position', match: { account_id: account.accountId } }).should((rows) => {
+        expect(rows.find((r) => r.key === 'talla').position).to.eq(0)
+        expect(rows.find((r) => r.key === 'lateralidad').position).to.eq(1)
+      })
 
       cy.visit('/patients')
       // New patient lives in the top bar's + (AppNewMenu) since the list's own button went.
       cy.clickUntil('[data-cy=new-menu]', '[data-cy=new-menu-patient]')
       cy.get('[data-cy=new-menu-patient]').click()
       cy.get('#first-name').should('be.visible')
+      cy.get('#referral-source').should('not.exist')
       cy.get('#first-name').type('Iker')
       cy.get('#last-name').type('Nuevo')
       cy.get('[data-cy=new-patient-custom-field][data-key=lateralidad] select').select('Zurdo')

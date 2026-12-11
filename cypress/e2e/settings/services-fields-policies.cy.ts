@@ -1,4 +1,4 @@
-// Settings > Services & Products, New Patient Fields and Scheduling
+// Settings > Services & Products, Fields and Scheduling
 // Policies, redesigned together -- and Modalities, which left the menu
 // because nothing in QuiroFlow read it.
 
@@ -55,21 +55,23 @@ describe('Services, new patient fields and scheduling policies', () => {
     cy.seedStaffAccount().then((account) => {
       cy.intercept('PATCH', '**/rest/v1/accounts*').as('saveAccount')
       cy.login(account.email, account.password)
-      cy.visit('/settings/new-patient-fields')
+      cy.visit('/settings/fields')
       cy.get('[data-cy="fields-settings"][data-ready="true"]')
 
-      cy.get('[data-field="phone"] [data-cy="field-required"]').click()
-      cy.get('[data-field="occupation"] [data-cy="field-hidden"]').click()
-      // Always has a value, so it cannot be required.
-      cy.get('[data-field="preferred_language"] [data-cy="field-required"]').should('be.disabled')
-
-      cy.get('[data-cy="fields-preview"]').should('contain', 'Phone number *').and('not.contain', 'Occupation')
-      cy.get('[data-cy="fields-save"]').click()
+      // One dropdown per field, saved as it changes.
+      cy.get('[data-field="phone"] [data-cy="field-on-add"]').select('required')
+      cy.wait('@saveAccount').its('request.body.new_patient_field_config.phone').should('deep.eq', { visible: true, required: true })
+      cy.get('[data-field="occupation"] [data-cy="field-on-add"]').select('hidden')
       cy.wait('@saveAccount').then(({ request }) => {
         const config = request.body.new_patient_field_config
         expect(config.phone).to.deep.eq({ visible: true, required: true })
         expect(config.occupation).to.deep.eq({ visible: false, required: false })
       })
+      cy.get('[data-cy="settings-saved"]').should('have.attr', 'data-state', 'saved')
+      // Always has a value, so it cannot be required.
+      cy.get('[data-field="preferred_language"] [data-cy="field-on-add"] option[value="required"]').should('be.disabled')
+      // First and last name are not a choice.
+      cy.get('[data-cy="field-row-locked"]').should('have.length', 2).and('contain', 'Always required')
     })
   })
 

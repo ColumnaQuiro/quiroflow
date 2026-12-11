@@ -39,15 +39,23 @@ describe('Patient types', () => {
       // Settings: a type, and a tag turned into one.
       cy.visit('/settings/patient-types')
       cy.get('[data-cy="settings-list"][data-ready="true"]', { timeout: 20000 })
-      cy.get('[data-cy="type-new-name"]').type('Mayor de 65')
-      cy.get('[data-cy="type-new-save"]').click()
-      cy.contains('[data-cy="type-row"]', 'Mayor de 65').should('contain', '0 patients')
-      cy.get('[data-cy="type-new-name"]').type('mayor de 65{enter}')
-      cy.contains('There is already a type with that name.')
-      cy.get('[data-cy="type-new-name"]').clear()
+      cy.get('[data-cy="type-add"]').click()
+      cy.get('[data-cy="type-name-input"]').type('Mayor de 65')
+      // The palette shows only while a row is being edited.
+      cy.get('[data-cy="type-colour-green"]').click()
+      cy.get('[data-cy="type-save"]').click()
+      cy.contains('[data-cy="type-row"]', 'Mayor de 65').should('not.contain', 'patient')
+      cy.get('[data-cy^="type-colour-"]').should('not.exist')
+      cy.get('[data-cy="type-add"]').click()
+      cy.get('[data-cy="type-name-input"]').type('mayor de 65{enter}')
+      cy.get('[data-cy="type-error"]').should('contain', 'There is already a type with that name.')
+      cy.get('[data-cy="type-cancel"]').click()
+      // «Desde una etiqueta»: its own dialog, from the header.
+      cy.get('[data-cy="type-from-tag"]').click()
+      cy.get('[data-cy="type-convert-tag"] option[value="mayores"]').should('contain', '1 patient')
       cy.get('[data-cy="type-convert-tag"]').select('mayores')
-      cy.get('[data-cy="type-convert-save"]').click()
-      cy.contains('[data-cy="type-row"]', 'mayores').should('contain', '1 patient')
+      cy.get('[data-cy="confirm-dialog"]').contains('button', 'Create type for 1 patient').click()
+      cy.contains('[data-cy="type-row"]', 'mayores').should('exist')
 
       // Exercises > By type: the programme it brings.
       cy.visit('/exercises?section=types')

@@ -8932,6 +8932,7 @@ export type Database = {
           created_at: string
           id: string
           name: string
+          sort_order: number | null
           status: string
           visibility: string
         }
@@ -8940,6 +8941,7 @@ export type Database = {
           created_at?: string
           id?: string
           name: string
+          sort_order?: number | null
           status?: string
           visibility?: string
         }
@@ -8948,6 +8950,7 @@ export type Database = {
           created_at?: string
           id?: string
           name?: string
+          sort_order?: number | null
           status?: string
           visibility?: string
         }
@@ -12463,6 +12466,8 @@ export type Database = {
       acting_patient: { Args: { p_patient_id: string | null; p_clinical?: boolean }; Returns: { id: string; account_id: string }[] }
       get_appointment_type_usage: { Args: { p_account_id: string }; Returns: Json }
       reorder_appointment_types: { Args: { p_ids: string[] }; Returns: undefined }
+      reorder_referral_sources: { Args: { p_ids: string[] }; Returns: undefined }
+      rename_referral_source: { Args: { p_id: string; p_name: string }; Returns: number }
       cancel_patient_appointment: { Args: { p_appointment_id: string }; Returns: Json }
       clock_time: { Args: { p_account_id: string; p_kind: string }; Returns: Database["public"]["Tables"]["time_entries"]["Row"] }
       request_time_correction: {

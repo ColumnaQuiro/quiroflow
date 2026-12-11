@@ -106,3 +106,44 @@ describe('Settling a receipt partly paid by unallocated money', () => {
     expect(updates).toEqual([])
   })
 })
+
+// Two visits owed at 45,00 each, then a 420,00 bono of 12 bought with 180,00
+// paid by transfer and today's visit drawn from it. The bono's money is the
+// bono's: it pays sessions, not the two visits from before.
+describe('Money paid towards a bono', () => {
+  const bono = { id: 'bono', price_cents: 42000, sessions_total: 12, sessions_used: 1, charged_at_purchase: false }
+  const owedVisits: OwedInvoice[] = [
+    invoice({ id: 'sep7', total_cents: 4500, created_at: '2026-09-07T11:13:50Z' }),
+    invoice({ id: 'oct13', total_cents: 4500, created_at: '2026-10-13T20:05:19Z' }),
+    invoice({ id: 'today', status: 'paid', total_cents: 3500, created_at: '2026-12-11T11:14:44Z' }),
+  ]
+  const bonoPayment: OwingPayment = { invoice_id: null, amount_cents: 18000, method: 'transfer', package_purchase_id: 'bono' }
+
+  it('does not settle visits owed from before', () => {
+    const owed = owedByInvoice(owedVisits, [bonoPayment], [bono])
+    expect(owed.get('sep7')).toBe(4500)
+    expect(owed.get('oct13')).toBe(4500)
+    expect(outstandingCentsOf(owedVisits, [bonoPayment], [bono])).toBe(9000)
+  })
+
+  it('read without the bono, still settles them (the old reading)', () => {
+    expect(outstandingCentsOf(owedVisits, [bonoPayment])).toBe(0)
+  })
+
+  it('still lets other unallocated money cover them', () => {
+    const money = [bonoPayment, { invoice_id: null, amount_cents: 9000, method: 'cash' }]
+    expect(outstandingCentsOf(owedVisits, money, [bono])).toBe(0)
+  })
+
+  it('holds back only what the sessions have not spent', () => {
+    // 12 sessions at 35,00: six drawn spend 210,00, more than the 180,00 paid.
+    const usedUp = { ...bono, sessions_used: 6 }
+    const visits = [...owedVisits, ...[1, 2, 3, 4, 5].map((n) => invoice({ id: `s${n}`, status: 'paid', total_cents: 3500, created_at: `2026-12-1${n}T10:00:00Z` }))]
+    expect(outstandingCentsOf(visits, [bonoPayment], [usedUp])).toBe(9000)
+  })
+
+  it('leaves a bono invoiced when sold to its own invoice', () => {
+    const invoiced = { ...bono, charged_at_purchase: true }
+    expect(outstandingCentsOf(owedVisits, [bonoPayment], [invoiced])).toBe(0)
+  })
+})

@@ -512,7 +512,7 @@ const actionPanel = ref<HTMLElement | null>(null)
 // payment -- has already paid. A receipt is settled once its own payments and
 // that money cover it, so a visit PracticeHub money left 5,00 short is
 // settled by collecting or writing off 5,00, not 50,00.
-const owedOnReceipt = computed(() => owedByInvoice(invoices.value, ledgerPayments.value))
+const owedOnReceipt = computed(() => owedByInvoice(invoices.value, ledgerPayments.value, purchases.value))
 function coveredElsewhereCents(invoiceId: string): number {
   const invoice = invoices.value.find((i) => i.id === invoiceId)
   const owed = owedOnReceipt.value.get(invoiceId)
@@ -3694,6 +3694,7 @@ const fieldId = useId()
       :line-item-descriptions="lineItemDescriptions"
       :line-item-bono-ids="lineItemBonoIds"
       :payments="ledgerPayments"
+      :bonos="purchases"
       :gocardless-payment-ids="gocardlessPaymentIds"
       :gocardless-payment-refs="gocardlessPaymentRefs"
       :credits="ledgerCredits"

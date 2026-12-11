@@ -1,3 +1,5 @@
+import { bonoRemainingValueCents } from './visitCharging'
+
 // What a patient owes right now.
 //
 // Not the balance. The balance is paid minus invoiced over everything that has
@@ -43,9 +45,57 @@ export interface OwingPayment {
   invoice_id: string | null
   amount_cents: number
   method?: string | null
+  /** The bono it was paid towards, if any. */
+  package_purchase_id?: string | null
 }
 
-export function outstandingCentsOf(invoices: OwingInvoice[], payments: OwingPayment[]): number {
+/** A bono, as much of it as tells what its sessions have spent so far. */
+export interface OwingBono {
+  id: string
+  price_cents: number
+  sessions_total: number
+  sessions_used: number
+  charged_at_purchase?: boolean | null
+}
+
+/**
+ * Money paid towards a bono sold here that its sessions have not spent yet.
+ *
+ * A bono sold here raises no invoice (20260914150556): what is paid for it
+ * goes into the balance, and each session's charge takes its share back out.
+ * Until a session is drawn, that money belongs to the bono -- it is not
+ * money on account that can settle some other charge. Counted as such, it did:
+ * a patient owing 90,00 for two visits bought a 420,00 bono, paid 180,00
+ * towards it, and both visits turned "Pagado" on their record although nobody
+ * had paid them -- the 180,00 had made the money term read nothing owed.
+ *
+ * Only money on account counts (a payment naming no receipt), and only for a
+ * bono that was not invoiced when sold: a bono that was is paid through its
+ * own invoice, which is in the invoices already. What its sessions have spent
+ * is its price less what its remaining sessions are worth, last-session
+ * remainder included (utils/visitCharging), whoever had the visits.
+ */
+export function bonoMoneyHeldCents(payments: OwingPayment[], bonos: OwingBono[]): number {
+  if (bonos.length === 0) return 0
+  const paidIn = new Map<string, number>()
+  for (const p of payments) {
+    if (!p.package_purchase_id || p.invoice_id || p.method === 'credit') continue
+    paidIn.set(p.package_purchase_id, (paidIn.get(p.package_purchase_id) ?? 0) + p.amount_cents)
+  }
+  let held = 0
+  const seen = new Set<string>()
+  for (const b of bonos) {
+    if (seen.has(b.id) || b.charged_at_purchase) continue
+    seen.add(b.id)
+    const paid = paidIn.get(b.id) ?? 0
+    if (paid <= 0) continue
+    const spent = b.price_cents - bonoRemainingValueCents(b)
+    held += Math.max(0, paid - spent)
+  }
+  return held
+}
+
+export function outstandingCentsOf(invoices: OwingInvoice[], payments: OwingPayment[], bonos: OwingBono[] = []): number {
   const allocated = new Map<string, number>()
   let paidCents = 0
   for (const p of payments) {
@@ -94,7 +144,9 @@ export function outstandingCentsOf(invoices: OwingInvoice[], payments: OwingPaym
   // only what BOTH agree on. Credit is deliberately not in the money term: an
   // unpaid invoice is still unpaid while the patient holds credit beside it,
   // because applying it is a decision somebody makes (see BillingTab's
-  // spendableCreditCents), not something that has already happened.
+  // spendableCreditCents), not something that has already happened. Nor is
+  // money a bono's sessions have yet to spend (bonoMoneyHeldCents).
+  paidCents -= bonoMoneyHeldCents(payments, bonos)
   return Math.min(unpaidCents, Math.max(0, invoicedCents - paidCents))
 }
 
@@ -121,7 +173,7 @@ export interface OwedInvoice extends OwingInvoice {
  * PracticeHub's statuses and how a patient pays: last April's visit before
  * today's.
  */
-export function owedByInvoice(invoices: OwedInvoice[], payments: OwingPayment[]): Map<string, number> {
+export function owedByInvoice(invoices: OwedInvoice[], payments: OwingPayment[], bonos: OwingBono[] = []): Map<string, number> {
   const allocated = new Map<string, number>()
   for (const p of payments) {
     if (!p.invoice_id) continue
@@ -133,7 +185,7 @@ export function owedByInvoice(invoices: OwedInvoice[], payments: OwingPayment[])
     .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))
 
   const unpaidCents = unpaid.reduce((sum, i) => sum + i.remainder, 0)
-  let coverCents = Math.max(0, unpaidCents - outstandingCentsOf(invoices, payments))
+  let coverCents = Math.max(0, unpaidCents - outstandingCentsOf(invoices, payments, bonos))
   const owed = new Map<string, number>()
   for (const i of unpaid) {
     const covered = Math.min(i.remainder, coverCents)

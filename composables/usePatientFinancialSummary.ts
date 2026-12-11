@@ -398,7 +398,7 @@ export function usePatientFinancialSummary(patientId: MaybeRefOrGetter<string>, 
     // counts towards that invoice, while staying out of the money term because
     // it is not money arriving. Handing it the filtered list instead would
     // report a part-credit-settled invoice as wholly unpaid.
-    state.outstandingCents.value = outstandingCentsOf(invoices ?? [], payments ?? [])
+    state.outstandingCents.value = outstandingCentsOf(invoices ?? [], payments ?? [], packages ?? [])
 
     state.activeMembership.value = memberships?.[0] ?? null
     // Packages are pure session-count tracking (name, sessions left) -- the

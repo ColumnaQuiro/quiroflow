@@ -23,7 +23,7 @@ function connect(account: Account) {
 }
 
 function writeGuide(title: string, file: ReturnType<typeof pdf>) {
-  cy.get('[data-cy="whatsapp-template-create"]').should('not.be.disabled').click()
+  cy.get('[data-cy="whatsapp-template-new"]').should('not.be.disabled').click()
   cy.get('[data-cy="template-dialog"]').within(() => {
     cy.get('[data-cy="template-title"]').type(title)
     // A new template starts with nothing at the top.
@@ -47,10 +47,10 @@ describe('Creating a WhatsApp template with a PDF', () => {
       cy.task('db:startMetaGraphStub', {})
       connect(account)
       cy.login(account.email, account.password)
-      cy.visit('/settings/whatsapp?view=tuyas')
+      cy.visit('/settings/messages')
 
       // Problems show on the first attempt, not while typing.
-      cy.get('[data-cy="whatsapp-template-create"]').should('not.be.disabled').click()
+      cy.get('[data-cy="whatsapp-template-new"]').should('not.be.disabled').click()
       cy.get('[data-cy="template-header-document"]').click()
       cy.get('[data-cy="template-submit"]').click()
       cy.get('[data-cy="template-problems"]').should('contain', 'Give the template a name').and('contain', 'Attach the PDF')
@@ -88,8 +88,11 @@ describe('Creating a WhatsApp template with a PDF', () => {
         expect(approved.headerMedia.storage_path).to.match(new RegExp(`^${account.accountId}/templates/guia_lumbar\\.es\\.\\d+\\.Guia-lumbar\\.pdf$`))
         expect(res.body.inReview.map((t: any) => t.name)).to.deep.eq(['oferta_bono'])
       })
-      cy.get('[data-cy="whatsapp-templates-refresh"]').click()
-      cy.get('[data-cy="whatsapp-templates-in-review"]').should('contain', 'oferta_bono').and('contain', 'Rejected').and('contain', 'has to be Marketing')
+      // Read again from Meta.
+      cy.reload()
+      cy.get('[data-cy="messages-settings"][data-ready="true"]')
+      cy.get('[data-cy="whatsapp-template-row"][data-template-name="oferta_bono"] [data-cy="whatsapp-template-status"]').should('contain', 'Rejected')
+      cy.get('[data-cy="whatsapp-template-row"][data-template-name="guia_lumbar"] [data-cy="whatsapp-template-status"]').should('contain', 'Approved')
 
       // A send attaches the template's own file, named, without the clinic
       // choosing one of the patient's.
@@ -117,9 +120,9 @@ describe('Creating a WhatsApp template with a PDF', () => {
       cy.task<{ id: string }>('db:createDocTemplate', { accountId: account.accountId, title: 'Primera visita' }).then((form) => {
         cy.task('db:createDocTemplate', { accountId: account.accountId, title: 'Consentimiento' })
         cy.login(account.email, account.password)
-        cy.visit('/settings/whatsapp?view=tuyas')
+        cy.visit('/settings/messages')
 
-        cy.get('[data-cy="whatsapp-template-create"]').should('not.be.disabled').click()
+        cy.get('[data-cy="whatsapp-template-new"]').should('not.be.disabled').click()
         cy.get('[data-cy="template-dialog"]').within(() => {
           cy.get('[data-cy="template-title"]').type('Primera visita formulario')
           cy.get('[data-cy="template-body"]').type('Hola ')
@@ -193,7 +196,7 @@ describe('Creating a WhatsApp template with a PDF', () => {
       cy.task('db:startMetaGraphStub', { refuseTemplate: 'There is already English (US) content for this template.' })
       connect(account)
       cy.login(account.email, account.password)
-      cy.visit('/settings/whatsapp?view=tuyas')
+      cy.visit('/settings/messages')
 
       writeGuide('Guía cervical', pdf('cervical.pdf'))
       cy.get('[data-cy="template-error"]').should('contain', 'Meta did not accept the template').and('contain', 'There is already English (US) content')

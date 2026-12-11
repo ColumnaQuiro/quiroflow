@@ -490,7 +490,7 @@ const fieldId = useId()
         </p>
         <p v-if="whatsapp.reason.value && !whatsapp.canSend.value" class="text-[12px] text-ink-faint2 print:hidden" data-cy="invoice-whatsapp-reason">
           {{ t('By WhatsApp:', 'Por WhatsApp:') }} {{ whatsapp.reason.value }}
-          <NuxtLink v-if="whatsapp.needsSetup.value" to="/settings/whatsapp?tab=plantillas&open=invoice" class="font-normal text-brand-text hover:text-brand-hover">{{ t('Open WhatsApp settings', 'Abrir ajustes de WhatsApp') }}</NuxtLink>
+          <NuxtLink v-if="whatsapp.needsSetup.value" to="/settings/messages?open=invoice" class="font-normal text-brand-text hover:text-brand-hover">{{ t('Open WhatsApp settings', 'Abrir ajustes de WhatsApp') }}</NuxtLink>
         </p>
 
         <div class="rounded-card border border-line bg-surface p-4 shadow-card sm:p-6 print:hidden">

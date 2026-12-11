@@ -1,310 +1,464 @@
 <script setup lang="ts">
 import type { TablesUpdate } from '~/types/database.types'
-import { clampReminderDays, MAX_REMINDER_DAYS, REMINDER_SEND_HOUR } from '~/utils/appointmentReminderDue'
+import type { EditedTemplateResult } from '~/utils/whatsappTemplateDraft'
+import { clampReminderDays, REMINDER_SEND_HOUR } from '~/utils/appointmentReminderDue'
+import { DEFAULT_TEMPLATES, DEFAULT_TEMPLATE_GROUPS, defaultTemplateBody, type DefaultTemplate, type DefaultTemplateKey, type DefaultTemplateResult } from '~/utils/whatsappDefaultTemplates'
+import { ruleAtom, isBulkAtom } from '~/utils/automationTrigger'
+import { AUTO_MESSAGE_COLUMNS, autoMessageState, messagesUsingTemplates, type AutoMessageAccount, type ListedTemplate, type TemplateUses } from '~/utils/autoMessages'
 
-// Settings > Messages (was Communication > General, which still redirects
-// here): what patients are sent on their own around each appointment.
+// Settings › Mensajes («lujo y simplicidad», canvas 3, 11 Dec 2026): every
+// message QuiroFlow sends on its own, as one row each -- to patients about
+// their visits and deposits, and to the team -- with when it goes, by what,
+// whether its WhatsApp template is ready, and a switch where it has one. A
+// row opens a side panel with the rest (SettingsAutoMessagePanel). Below
+// them, the clinic's own WhatsApp templates.
 //
-// It also held two settings that were never about these messages, under
-// "Details messages use": the default phone country, now in Settings > New
-// Patient Fields beside the phone field it fills in, and the Google review
-// link, now Settings > Reviews. The alerts to staff about a new booking or
-// lead are in Settings > Team alerts.
+// It merges three pages: Mensajes (the switches, channels and emails),
+// WhatsApp (the templates; the number itself is in Integraciones) and
+// Avisos al equipo (who an alert goes to). The other two redirect here.
+//
+// Everything saves as it changes, with a discreet «Guardado».
 
 const supabase = useSupabaseClient()
 const store = useAccountStore()
+const route = useRoute()
 const t = useT()
-
-const confirmationEnabled = ref(true)
-const confirmationChannels = ref<string[]>(['whatsapp'])
-const emailConfirmationSubject = ref('')
-const emailConfirmationBody = ref('')
-
-const reminderEnabled = ref(true)
-const reminderChannels = ref<string[]>(['whatsapp'])
-// Days before the visit; the reminders go out together at 10:00 clinic time
-// that day (utils/appointmentReminderDue.ts).
-const reminderDaysBefore = ref(1)
-const REMINDER_DAY_CHOICES = Array.from({ length: MAX_REMINDER_DAYS }, (_, i) => i + 1)
-const reminderSendTime = `${String(REMINDER_SEND_HOUR).padStart(2, '0')}:00`
-function reminderDaysLabel(days: number) {
-  return days === 1 ? t('The day before', 'El día antes') : t(`${days} days before`, `${days} días antes`)
-}
-const emailReminderSubject = ref('')
-const emailReminderBody = ref('')
-
-// The WhatsApp template each message is sent with, chosen in Settings >
-// WhatsApp. Read here only to warn: WhatsApp lets a business start a
-// conversation with an approved template and nothing else, so with the
-// channel ticked and no template the sender skips WhatsApp without a word
-// (server/utils/appointmentNotifications.ts). The cron still claims each
-// visit, so nothing retries either: one clinic sent no reminder for a week,
-// with both switches on, before anyone noticed.
-const whatsappTemplate = ref<Record<'confirmation' | 'reminder', string>>({ confirmation: '', reminder: '' })
-
 const { showToast } = useToast()
+
 const loading = ref(true)
-const saving = ref(false)
+const account = ref<AutoMessageAccount>({})
+const hasToken = ref(false)
+const number = ref<string | null>(null)
+const connected = computed(() => !!(account.value.whatsapp_phone_number_id && account.value.whatsapp_business_account_id && hasToken.value))
+
+const templates = ref<ListedTemplate[]>([])
+const inReview = ref<ListedTemplate[]>([])
+const templatesLoaded = ref(false)
+const templatesFailed = ref(false)
+
+/** Each automation step that sends a template, and whether its rule is a campaign. */
+const automationUses = ref<{ name: string; ruleId: string; campaign: boolean }[]>([])
 
 async function load() {
-  loading.value = true
-  const { data } = await supabase
-    .from('accounts')
-    .select(
-      'appointment_confirmation_enabled, appointment_confirmation_channels, email_confirmation_subject, email_confirmation_body, appointment_reminder_enabled, appointment_reminder_channels, appointment_reminder_days_before, email_reminder_subject, email_reminder_body, whatsapp_confirmation_template_name, whatsapp_reminder_template_name',
-    )
-    .eq('id', store.accountId!)
-    .maybeSingle()
-  confirmationEnabled.value = data?.appointment_confirmation_enabled ?? true
-  confirmationChannels.value = data?.appointment_confirmation_channels ?? ['whatsapp']
-  emailConfirmationSubject.value = data?.email_confirmation_subject ?? ''
-  emailConfirmationBody.value = data?.email_confirmation_body ?? ''
-  reminderEnabled.value = data?.appointment_reminder_enabled ?? true
-  reminderChannels.value = data?.appointment_reminder_channels ?? ['whatsapp']
-  reminderDaysBefore.value = clampReminderDays(data?.appointment_reminder_days_before)
-  emailReminderSubject.value = data?.email_reminder_subject ?? ''
-  emailReminderBody.value = data?.email_reminder_body ?? ''
-  whatsappTemplate.value = {
-    confirmation: data?.whatsapp_confirmation_template_name?.trim() ?? '',
-    reminder: data?.whatsapp_reminder_template_name?.trim() ?? '',
-  }
+  const tokens = useStaffFetch<{ whatsapp: boolean }>('/api/whatsapp/tokens').then(
+    (x) => x.whatsapp,
+    () => false,
+  )
+  const { data } = await supabase.from('accounts').select(AUTO_MESSAGE_COLUMNS.join(', ')).eq('id', store.accountId!).maybeSingle()
+  account.value = (data ?? {}) as AutoMessageAccount
+  hasToken.value = await tokens
   loading.value = false
+  if (connected.value) {
+    loadTemplates()
+    loadAutomationUses()
+    useStaffFetch<{ displayPhoneNumber: string | null }>('/api/whatsapp/connection').then(
+      (s) => (number.value = s.displayPhoneNumber),
+      () => {},
+    )
+  }
+  openFromQuery()
 }
 onMounted(load)
 
-// The editor's HTML with nothing typed in it ("<p><br></p>") is not empty
-// as a string, and the sender would send it.
-function hasText(html: string) {
-  return html.replace(/<[^>]*>|&nbsp;/g, '').trim() !== ''
+async function loadTemplates() {
+  templatesFailed.value = false
+  try {
+    const list = await useStaffFetch<{ templates: ListedTemplate[]; inReview?: ListedTemplate[] }>('/api/whatsapp/templates')
+    templates.value = list.templates
+    inReview.value = list.inReview ?? []
+    templatesLoaded.value = true
+  } catch {
+    templatesFailed.value = true
+  }
 }
 
-async function save() {
-  // An email channel with no subject or body sends nothing
-  // (server/utils/appointmentNotifications.ts needs both), while the booking
-  // page tells the patient the details are on their way to their inbox.
-  for (const [on, channels, subject, body, name] of [
-    [confirmationEnabled.value, confirmationChannels.value, emailConfirmationSubject.value, emailConfirmationBody.value, t('confirmation', 'confirmación')],
-    [reminderEnabled.value, reminderChannels.value, emailReminderSubject.value, emailReminderBody.value, t('reminder', 'recordatorio')],
-  ] as const) {
-    if (on && channels.includes('email') && (!subject.trim() || !hasText(body))) {
-      showToast(t(`The ${name} email needs a subject and a message, or untick Email.`, `El correo de ${name} necesita asunto y mensaje, o desmarca Correo.`), 'error')
-      return
-    }
+async function loadAutomationUses() {
+  const { data } = await supabase.from('automation_actions').select('rule_id, config, automation_rules(trigger, trigger_event, filters)').eq('action_type', 'whatsapp_template')
+  automationUses.value = (data ?? []).flatMap((step) => {
+    const name = (step.config as { template_name?: string } | null)?.template_name
+    if (!name) return []
+    const rule = step.automation_rules as { trigger?: unknown; trigger_event?: string | null; filters?: unknown } | null
+    return [{ name, ruleId: step.rule_id, campaign: rule ? isBulkAtom(ruleAtom(rule)) : false }]
+  })
+}
+
+const uses = computed(() => {
+  const out = new Map<string, TemplateUses>()
+  const get = (name: string) => out.get(name) ?? (out.set(name, { messages: [], automations: 0, campaigns: 0 }), out.get(name)!)
+  for (const [name, list] of messagesUsingTemplates(account.value)) get(name).messages.push(...list.map((d) => t(d.title.en, d.title.es)))
+  const seen = new Set<string>()
+  for (const u of automationUses.value) {
+    const k = `${u.name}|${u.ruleId}`
+    if (seen.has(k)) continue
+    seen.add(k)
+    if (u.campaign) get(u.name).campaigns++
+    else get(u.name).automations++
   }
-  saving.value = true
-  const update: TablesUpdate<'accounts'> = {
-    appointment_confirmation_enabled: confirmationEnabled.value,
-    appointment_confirmation_channels: confirmationChannels.value,
-    email_confirmation_subject: emailConfirmationSubject.value.trim() || null,
-    email_confirmation_body: emailConfirmationBody.value.trim() || null,
-    appointment_reminder_enabled: reminderEnabled.value,
-    appointment_reminder_channels: reminderChannels.value,
-    appointment_reminder_days_before: clampReminderDays(reminderDaysBefore.value),
-    email_reminder_subject: emailReminderSubject.value.trim() || null,
-    email_reminder_body: emailReminderBody.value.trim() || null,
-  }
-  const { error: updateError } = await supabase.from('accounts').update(update).eq('id', store.accountId!)
-  saving.value = false
-  if (updateError) {
-    showToast(updateError.message, 'error')
+  return out
+})
+
+// --- saving ---------------------------------------------------------------------
+const saveState = ref<'idle' | 'saving' | 'saved' | 'error'>('idle')
+/** Written at once and shown so; put back if the database refuses it. */
+async function write(update: TablesUpdate<'accounts'>) {
+  const before = { ...account.value }
+  account.value = { ...account.value, ...(update as AutoMessageAccount) }
+  saveState.value = 'saving'
+  // Read back: an update a policy refuses is not an error, it changes nothing.
+  const { data, error } = await supabase.from('accounts').update(update).eq('id', store.accountId!).select('id')
+  if (error || !data?.length) {
+    account.value = before
+    saveState.value = 'error'
+    showToast(error?.message ?? t('This change was not saved.', 'No se ha guardado el cambio.'), 'error')
     return
   }
-  showToast(t('Saved', 'Guardado'))
+  saveState.value = 'saved'
 }
 
-// --- channels and the email preview ---
-type Channel = 'whatsapp' | 'email' | 'push'
-const CHANNELS = computed<{ key: Channel; label: string }[]>(() => [
-  { key: 'whatsapp', label: 'WhatsApp' },
-  { key: 'email', label: t('Email', 'Correo') },
-  { key: 'push', label: t('Patient app', 'App del paciente') },
-])
-function toggled(list: string[], key: Channel) {
-  return list.includes(key) ? list.filter((c) => c !== key) : [...list, key]
+// --- the rows -------------------------------------------------------------------------
+const GROUP_LABEL = computed<Record<string, string>>(() => ({
+  appointments: t('To patients · appointments', 'A los pacientes · citas'),
+  payments: t('To patients · payments and deposits', 'A los pacientes · cobros y depósitos'),
+  staff: t('To the team', 'Al equipo'),
+}))
+const groups = computed(() => DEFAULT_TEMPLATE_GROUPS.map((g) => ({ key: g.key, label: GROUP_LABEL.value[g.key] ?? t(g.label.en, g.label.es), rows: DEFAULT_TEMPLATES.filter((d) => d.group === g.key) })))
+
+const stateOf = (d: DefaultTemplate) => autoMessageState(d, account.value, templates.value, inReview.value, templatesLoaded.value)
+const isAppointment = (d: DefaultTemplate) => d.key === 'confirmation' || d.key === 'reminder'
+const isAlert = (d: DefaultTemplate) => d.key === 'staff_booking' || d.key === 'staff_lead'
+function enabledOf(d: DefaultTemplate) {
+  if (d.key === 'confirmation') return account.value.appointment_confirmation_enabled ?? true
+  if (d.key === 'reminder') return account.value.appointment_reminder_enabled ?? true
+  return true
 }
-// What goes out by WhatsApp for this message without a template: nothing.
-// 'nothing' when WhatsApp is the only channel ticked, so the message is not
-// sent at all; 'whatsapp' when email or the app still carry it.
-function missingTemplate(key: string): 'nothing' | 'whatsapp' | null {
-  const channels = key === 'confirmation' ? confirmationChannels.value : reminderChannels.value
-  if (!channels.includes('whatsapp') || whatsappTemplate.value[key as 'confirmation' | 'reminder']) return null
-  return channels.some((c) => c !== 'whatsapp') ? 'whatsapp' : 'nothing'
+function setEnabled(d: DefaultTemplate, on: boolean) {
+  write(d.key === 'confirmation' ? { appointment_confirmation_enabled: on } : { appointment_reminder_enabled: on })
+}
+function channelsOf(d: DefaultTemplate): string[] {
+  if (d.key === 'confirmation') return account.value.appointment_confirmation_channels ?? ['whatsapp']
+  if (d.key === 'reminder') return account.value.appointment_reminder_channels ?? ['whatsapp']
+  if (isAlert(d)) {
+    const a = alertOf(d)
+    return [a.whatsapp ? 'whatsapp' : null, a.email ? 'email' : null].filter((x): x is string => !!x)
+  }
+  return ['whatsapp']
+}
+function alertOf(d: DefaultTemplate) {
+  return d.key === 'staff_booking'
+    ? { email: account.value.online_booking_notify_email?.trim() ?? '', whatsapp: account.value.online_booking_notify_whatsapp?.trim() ?? '' }
+    : { email: account.value.new_lead_notify_email?.trim() ?? '', whatsapp: account.value.new_lead_notify_whatsapp?.trim() ?? '' }
+}
+const CHANNEL_WORD = computed<Record<string, string>>(() => ({ whatsapp: 'WhatsApp', email: t('Email', 'Correo'), push: t('App', 'App') }))
+function channelWords(d: DefaultTemplate) {
+  const list = channelsOf(d)
+  return list.length ? list.map((c) => CHANNEL_WORD.value[c] ?? c).join(' · ') : t('Nobody', 'Nadie')
+}
+/** When it goes, or for an alert, who receives it. */
+function whenWords(d: DefaultTemplate) {
+  if (d.key === 'reminder') {
+    const days = clampReminderDays(account.value.appointment_reminder_days_before)
+    const time = `${String(REMINDER_SEND_HOUR).padStart(2, '0')}:00`
+    return days === 1 ? t(`The day before, at ${time}`, `El día antes, a las ${time}`) : t(`${days} days before, at ${time}`, `${days} días antes, a las ${time}`)
+  }
+  if (isAlert(d)) {
+    const a = alertOf(d)
+    const who = [a.email, a.whatsapp].filter(Boolean).join(t(' and ', ' y '))
+    return who ? t(`To ${who}`, `A ${who}`) : t('Nobody receives it yet', 'Todavía no lo recibe nadie')
+  }
+  return t(d.when.en, d.when.es)
+}
+const sendsWhatsApp = (d: DefaultTemplate) => channelsOf(d).includes('whatsapp')
+function templateWords(d: DefaultTemplate) {
+  if (!sendsWhatsApp(d)) return t('Not by WhatsApp', 'No va por WhatsApp')
+  switch (stateOf(d)) {
+    case 'approved':
+      return t('Ready', 'Lista')
+    case 'missing':
+      return t('Not created: not sent', 'Sin crear: no sale')
+    case 'unchosen':
+      return t('At Meta, not chosen', 'En Meta, sin elegir')
+    case 'review':
+      return t('In review at Meta', 'En revisión en Meta')
+    case 'rejected':
+      return t('Rejected by Meta', 'Rechazada por Meta')
+    case 'not_at_meta':
+      return t('Not at Meta: not sent', 'No está en Meta: no sale')
+    default:
+      return connected.value ? t('Checking…', 'Comprobando…') : t('WhatsApp not connected', 'WhatsApp sin conectar')
+  }
+}
+function templateDot(d: DefaultTemplate) {
+  if (!sendsWhatsApp(d)) return 'bg-transparent'
+  const s = stateOf(d)
+  return s === 'approved' ? 'bg-success-accent' : s === 'review' || s === 'unknown' ? 'bg-toggle-off' : 'bg-warning-accent'
 }
 
-// Every field appointmentNotifications.mergeText fills in -- the old page
-// listed four of the eight.
-const MERGE_FIELDS = computed(() => [
-  { key: 'first_name', label: t('First name', 'Nombre') },
-  { key: 'last_name', label: t('Last name', 'Apellidos') },
-  { key: 'next_appointment', label: t('Appointment date', 'Fecha de la cita') },
-  { key: 'appointment_type_name', label: t('Appointment type', 'Tipo de cita') },
-  { key: 'practitioner_name', label: t('Practitioner', 'Profesional') },
-  { key: 'clinic_name', label: t('Clinic name', 'Nombre de la clínica') },
-  { key: 'clinic_address', label: t('Clinic address', 'Dirección de la clínica') },
-  { key: 'clinic_phone', label: t('Clinic phone', 'Teléfono de la clínica') },
-])
+const ready = computed(() => DEFAULT_TEMPLATES.filter((d) => stateOf(d) === 'approved').length)
+const missing = computed(() => DEFAULT_TEMPLATES.filter((d) => stateOf(d) === 'missing'))
 
-// A sample of what a patient receives. Plain text on purpose: the body is
-// the editor's HTML, and the preview only needs its words.
-const SAMPLE: Record<string, string> = {
-  first_name: 'Lucía',
-  last_name: 'Martín',
-  next_appointment: '9 de octubre de 2026, 17:30',
-  appointment_type_name: 'Ajuste',
-  practitioner_name: 'Laura G.',
-  clinic_name: store.accountName || 'Clínica',
-  clinic_address: 'Calle Colón 12',
-  clinic_phone: '+34 960 000 000',
+// --- the panel ----------------------------------------------------------------------
+const openKey = ref<DefaultTemplateKey | null>(null)
+const opened = computed(() => DEFAULT_TEMPLATES.find((d) => d.key === openKey.value) ?? null)
+// ?open= from links elsewhere (the setup checklist, an invoice, the old
+// WhatsApp and Avisos al equipo pages), with the old pages' spellings too.
+function openFromQuery() {
+  const asked = String(route.query.open ?? '').replace('-', '_')
+  const key = asked === 'staff_alerts' ? 'staff_booking' : asked
+  if (DEFAULT_TEMPLATES.some((d) => d.key === key)) openKey.value = key as DefaultTemplateKey
 }
-function sample(text: string) {
-  if (!import.meta.client) return text
-  // One line per paragraph: textContent alone runs the editor's blocks
-  // (a <div> per Enter, or <p>) together.
-  const doc = new DOMParser().parseFromString(text, 'text/html')
-  doc.querySelectorAll('br').forEach((br) => br.replaceWith('\n'))
-  doc.querySelectorAll('div, p, li, h1, h2, h3').forEach((b) => b.before('\n'))
-  const plain = (doc.body.textContent ?? '').replace(/^\n+/, '')
-  return plain.replace(/\{\{(\w+)\}\}/g, (_, key: string) => SAMPLE[key] ?? '')
+function panelState(s: 'saving' | 'saved' | 'error') {
+  saveState.value = s
 }
 
-const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 placeholder:text-ink-faint2 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand'
+// --- sending QuiroFlow's own to Meta ----------------------------------------------------
+const sending = ref(false)
+const sendError = ref('')
+const results = ref<DefaultTemplateResult[] | null>(null)
+async function sendMissing() {
+  if (!missing.value.length || sending.value) return
+  sending.value = true
+  sendError.value = ''
+  try {
+    const res = await useStaffFetch<{ results: DefaultTemplateResult[] }>('/api/whatsapp/default-templates', { method: 'POST', body: { templates: missing.value.map((d) => ({ key: d.key, bodies: { es: defaultTemplateBody(d, 'es'), en: defaultTemplateBody(d, 'en') } })) } })
+    results.value = res.results
+    await afterTemplatesChanged()
+  } catch (e) {
+    sendError.value = withServerDetail(t('Could not send them to Meta.', 'No se han podido enviar a Meta.'), e, t('Detail:', 'Detalle:'))
+  } finally {
+    sending.value = false
+  }
+}
+const sentCount = computed(() => (results.value ?? []).filter((r) => r.created.length).length)
+const failures = computed(() =>
+  (results.value ?? []).flatMap((r) => {
+    const d = DEFAULT_TEMPLATES.find((x) => x.key === r.key)
+    return r.failed.map((f) => ({ key: `${r.key}.${f.language}`, title: d ? t(d.title.en, d.title.es) : r.name, language: f.language, problem: t(f.problem.en, f.problem.es) }))
+  }),
+)
+// Sending one fills its column server-side: read them again.
+async function afterTemplatesChanged() {
+  const { data } = await supabase.from('accounts').select(AUTO_MESSAGE_COLUMNS.join(', ')).eq('id', store.accountId!).maybeSingle()
+  if (data) account.value = data as AutoMessageAccount
+  await loadTemplates()
+}
+const drafting = ref<DefaultTemplate | null>(null)
+function draftSent(result: DefaultTemplateResult) {
+  drafting.value = null
+  results.value = [result]
+  afterTemplatesChanged()
+}
+
+// --- the clinic's own templates: create, edit, delete ----------------------------------------
+const ownNames = new Set(DEFAULT_TEMPLATES.map((d) => d.name))
+const creating = ref(false)
+const editing = ref<ListedTemplate | null>(null)
+const notice = ref<{ cy: string; text: string } | null>(null)
+function created(x: { name: string }) {
+  creating.value = false
+  notice.value = { cy: 'whatsapp-template-created', text: t(`“${x.name}” sent to Meta. It can be used once approved.`, `«${x.name}» enviada a Meta. Se puede usar en cuanto la apruebe.`) }
+  loadTemplates()
+}
+function edited(x: EditedTemplateResult) {
+  const before = editing.value
+  editing.value = null
+  // Meta reviews it again from now on; shown so at once.
+  if (before) {
+    templates.value = templates.value.filter((v) => v !== before)
+    inReview.value = [...inReview.value.filter((v) => v !== before), { ...before, status: 'PENDING', rejectedReason: null }]
+  }
+  notice.value = { cy: 'whatsapp-template-edited', text: t(`“${x.name}” sent to Meta for review again.`, `«${x.name}» enviada otra vez a revisión en Meta.`) }
+  loadTemplates()
+}
+const deleting = ref<ListedTemplate | null>(null)
+const deleteBusy = ref(false)
+const deleteError = ref('')
+const deleteUses = ref<{ en: string; es: string }[]>([])
+function askDelete(x: ListedTemplate) {
+  deleteError.value = ''
+  deleteUses.value = []
+  deleting.value = x
+}
+async function confirmDelete() {
+  const x = deleting.value
+  if (!x?.id || deleteBusy.value) return
+  deleteBusy.value = true
+  deleteError.value = ''
+  try {
+    await useStaffFetch(`/api/whatsapp/templates/${encodeURIComponent(x.id)}`, { method: 'DELETE' })
+    deleting.value = null
+    notice.value = { cy: 'whatsapp-template-deleted', text: t(`“${x.name}” deleted at Meta.`, `«${x.name}» eliminada en Meta.`) }
+    loadTemplates()
+  } catch (err: any) {
+    const list = err?.data?.data?.uses
+    if (Array.isArray(list) && list.length) deleteUses.value = list
+    else deleteError.value = withServerDetail(t('Could not delete the template.', 'No se pudo eliminar la plantilla.'), err, t('Detail:', 'Detalle:'))
+  } finally {
+    deleteBusy.value = false
+  }
+}
+
+const hint = 'text-[13px] leading-snug text-ink-500'
+const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-center justify-center rounded-ctl bg-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900'
 </script>
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader :title="t('Messages', 'Mensajes')">
-      <UiBtn variant="primary" data-cy="messages-save" :disabled="saving || loading" @click="save">{{ saving ? t('Saving…', 'Guardando…') : t('Save changes', 'Guardar cambios') }}</UiBtn>
-    </PageHeader>
-    <div class="flex-1 overflow-y-auto">
+    <PageHeader :title="t('Messages', 'Mensajes')" />
+    <div class="flex-1 overflow-y-auto bg-surface">
       <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />
-        <div class="flex min-w-0 max-w-[940px] flex-1 flex-col gap-4" data-cy="messages-settings" :data-ready="loading ? undefined : 'true'">
-          <p class="text-[13.5px] text-ink-muted">
-            {{ t('What patients are sent on their own around each appointment.', 'Lo que se envía solo a los pacientes en torno a cada cita.') }}
-          </p>
+        <div class="flex min-w-0 max-w-[880px] flex-1 flex-col gap-10" data-cy="messages-settings" :data-ready="loading ? undefined : 'true'">
+          <header class="flex flex-wrap items-start justify-between gap-4">
+            <div class="flex flex-col gap-1.5">
+              <h2 class="hidden text-[18px] font-semibold tracking-tightTitle text-ink-900 lg:block">{{ t('Messages', 'Mensajes') }}</h2>
+              <p :class="hint">{{ t('What QuiroFlow sends on its own, and the WhatsApp templates it sends with.', 'Lo que QuiroFlow envía solo y las plantillas de WhatsApp con las que lo envía.') }}</p>
+            </div>
+            <div v-if="!loading" class="flex items-center gap-1.5 text-[13.5px]" data-cy="messages-whatsapp-status">
+              <template v-if="connected">
+                <span class="h-[7px] w-[7px] rounded-full bg-success-accent" aria-hidden="true" />
+                <span class="text-ink-700">{{ number ? t(`WhatsApp connected · ${number}`, `WhatsApp conectado · ${number}`) : t('WhatsApp connected', 'WhatsApp conectado') }}</span>
+              </template>
+              <template v-else>
+                <span class="h-[7px] w-[7px] rounded-full bg-warning-accent" aria-hidden="true" />
+                <span class="text-ink-700">{{ t('WhatsApp not connected', 'WhatsApp sin conectar') }}</span>
+              </template>
+              <NuxtLink to="/settings/integrations" :class="iconBtn" :title="connected ? t('Open in Integrations', 'Abrir en Integraciones') : t('Connect in Integrations', 'Conectar en Integraciones')" :aria-label="connected ? t('Open in Integrations', 'Abrir en Integraciones') : t('Connect in Integrations', 'Conectar en Integraciones')" data-cy="messages-integrations-link">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg>
+              </NuxtLink>
+            </div>
+          </header>
 
           <template v-if="loading">
-            <UiSkeleton v-for="i in 3" :key="i" class="h-40 w-full rounded-card" />
+            <div v-for="i in 5" :key="i" class="flex min-h-[64px] items-center gap-3 border-t border-line-row py-2"><UiSkeleton class="h-4 w-56 rounded-ctlSm" /></div>
           </template>
+
           <template v-else>
-            <section
-              v-for="m in [
-                {
-                  key: 'confirmation',
-                  title: t('Appointment confirmation', 'Confirmación de cita'),
-                  sub: t('Sent right after an appointment is booked: at the desk, online, in the app or through the API.', 'Se envía justo después de reservar una cita: en recepción, online, en la app o por la API.'),
-                },
-                { key: 'reminder', title: t('Appointment reminder', 'Recordatorio de cita'), sub: t('Sent automatically before the visit.', 'Se envía automáticamente antes de la visita.') },
-              ]"
-              :key="m.key"
-              :aria-labelledby="`h-${m.key}`"
-              :data-cy="`messages-${m.key}`"
-              class="overflow-hidden rounded-card border border-line bg-surface"
-            >
-              <div class="flex items-start gap-4 px-[18px] pb-3.5 pt-4">
-                <div class="flex-1">
-                  <h2 :id="`h-${m.key}`" class="text-[16px] font-semibold text-ink-900">{{ m.title }}</h2>
-                  <p class="mt-1 text-[13px] leading-snug text-ink-muted">{{ m.sub }}</p>
+            <!-- What QuiroFlow sends on its own -->
+            <section class="flex flex-col gap-4" aria-labelledby="h-auto" data-cy="whatsapp-defaults">
+              <div class="flex flex-wrap items-end justify-between gap-4">
+                <div class="flex flex-col gap-1">
+                  <h3 id="h-auto" class="text-[16px] font-medium text-ink-900">{{ t('What QuiroFlow sends on its own', 'Lo que QuiroFlow envía solo') }}</h3>
+                  <p v-if="templatesLoaded" :class="hint" data-cy="whatsapp-defaults-count">
+                    {{ t(`${ready} of ${DEFAULT_TEMPLATES.length} with their WhatsApp template ready`, `${ready} de ${DEFAULT_TEMPLATES.length} con su plantilla de WhatsApp lista`) }}
+                  </p>
+                  <p v-else-if="templatesFailed" class="flex items-center gap-3 text-[13px] text-ink-500" data-cy="whatsapp-templates-failed">
+                    {{ t('Meta’s list of templates could not be read.', 'No se ha podido leer la lista de plantillas de Meta.') }}
+                    <button type="button" class="text-ink-900 underline underline-offset-[3px]" @click="loadTemplates">{{ t('Try again', 'Reintentar') }}</button>
+                  </p>
                 </div>
-                <button
-                  type="button"
-                  role="switch"
-                  data-cy="messages-enabled"
-                  :aria-checked="m.key === 'confirmation' ? confirmationEnabled : reminderEnabled"
-                  :aria-labelledby="`h-${m.key}`"
-                  class="relative h-[26px] w-11 shrink-0 rounded-full"
-                  :class="(m.key === 'confirmation' ? confirmationEnabled : reminderEnabled) ? 'bg-brand' : 'bg-toggle-off'"
-                  @click="m.key === 'confirmation' ? (confirmationEnabled = !confirmationEnabled) : (reminderEnabled = !reminderEnabled)"
-                >
-                  <span class="absolute top-[3px] h-5 w-5 rounded-full bg-surface shadow-card left-[3px] transition-transform" :class="(m.key === 'confirmation' ? confirmationEnabled : reminderEnabled) ? 'translate-x-[18px]' : 'translate-x-0'" />
-                </button>
+                <UiBtn v-if="connected && templatesLoaded && missing.length" variant="primary" :disabled="sending" data-cy="whatsapp-defaults-send-missing" @click="sendMissing">
+                  {{ sending ? t('Sending…', 'Enviando…') : missing.length === 1 ? t('Send 1 to Meta', 'Enviar 1 a Meta') : t(`Send the ${missing.length} to Meta`, `Enviar las ${missing.length} a Meta`) }}
+                </UiBtn>
               </div>
 
-              <template v-if="m.key === 'confirmation' ? confirmationEnabled : reminderEnabled">
-                <div v-if="m.key === 'reminder'" class="flex flex-wrap items-center gap-4 border-t border-line-row px-[18px] py-3">
-                  <div class="flex min-w-[220px] flex-1 flex-col gap-0.5">
-                    <label for="reminder-days" class="text-[14.5px] font-semibold text-ink-900">{{ t('When', 'Cuándo') }}</label>
-                    <span class="text-[13px] text-ink-500">{{ t(`A day's reminders all go out together, at ${reminderSendTime} clinic time. A patient's record can set their own.`, `Los recordatorios de un día salen todos juntos, a las ${reminderSendTime} (hora de la clínica). En la ficha de un paciente se puede fijar otra antelación.`) }}</span>
-                  </div>
-                  <label class="flex items-center gap-2 text-[14px] text-ink-500">
-                    <select id="reminder-days" v-model.number="reminderDaysBefore" data-cy="reminder-days" :class="inputClass">
-                      <option v-for="d in REMINDER_DAY_CHOICES" :key="d" :value="d">{{ reminderDaysLabel(d) }}</option>
-                    </select>
-                    {{ t(`at ${reminderSendTime}`, `a las ${reminderSendTime}`) }}
-                  </label>
-                </div>
+              <div v-if="sendError || results" class="flex flex-col gap-1 text-[13.5px]" aria-live="polite">
+                <p v-if="sendError" class="text-danger-text" data-cy="whatsapp-defaults-error">{{ sendError }}</p>
+                <p v-if="sentCount" class="text-ink-700" data-cy="whatsapp-defaults-sent">
+                  {{ sentCount === 1 ? t('Sent to Meta. It is used as soon as it is approved, usually within minutes.', 'Enviada a Meta. Se usa en cuanto la aprueba, normalmente en unos minutos.') : t(`${sentCount} templates sent to Meta. Each is used as soon as it is approved, usually within minutes.`, `${sentCount} plantillas enviadas a Meta. Cada una se usa en cuanto la aprueba, normalmente en unos minutos.`) }}
+                </p>
+                <p v-for="f in failures" :key="f.key" class="text-danger-text" data-cy="whatsapp-defaults-failed">{{ f.title }} · {{ f.language }}: {{ f.problem }}</p>
+              </div>
 
-                <div class="flex flex-col gap-2.5 border-t border-line-row px-[18px] py-3.5">
-                  <span :id="`send-by-${m.key}`" class="text-[12.5px] font-normal text-ink-500">{{ t('Send by', 'Enviar por') }}</span>
-                  <div role="group" :aria-labelledby="`send-by-${m.key}`" class="flex flex-wrap gap-2">
-                    <button
-                      v-for="c in CHANNELS"
-                      :key="c.key"
-                      type="button"
-                      :data-cy="`channel-${c.key}`"
-                      :aria-pressed="(m.key === 'confirmation' ? confirmationChannels : reminderChannels).includes(c.key)"
-                      class="inline-flex h-10 touch:h-11 items-center gap-2 rounded-ctl border px-3.5 text-[13.5px]"
-                      :class="(m.key === 'confirmation' ? confirmationChannels : reminderChannels).includes(c.key) ? 'border-[1.5px] border-brand bg-brand-tint font-semibold text-ink-900' : 'border-line-control bg-surface text-ink-500 hover:border-line-controlHover'"
-                      @click="m.key === 'confirmation' ? (confirmationChannels = toggled(confirmationChannels, c.key)) : (reminderChannels = toggled(reminderChannels, c.key))"
-                    >
-                      {{ c.label }}
-                    </button>
+              <div v-for="g in groups" :key="g.key" class="flex flex-col">
+                <h4 class="pb-1.5 pt-2 text-[13.5px] text-ink-500">{{ g.label }}</h4>
+                <div
+                  v-for="d in g.rows"
+                  :key="d.key"
+                  class="flex min-h-[64px] cursor-pointer items-center gap-3 border-t border-line-row py-2 last:border-b hover:bg-surface-subtle/50"
+                  data-cy="whatsapp-default-row"
+                  :data-default-key="d.key"
+                  :data-state="stateOf(d)"
+                  @click="openKey = d.key"
+                >
+                  <div class="flex min-w-0 flex-1 flex-col gap-0.5" :class="enabledOf(d) ? '' : 'opacity-50'">
+                    <span class="text-[14.5px] text-ink-900">{{ t(d.title.en, d.title.es) }}</span>
+                    <span class="text-[13px] leading-snug text-ink-500">{{ whenWords(d) }}</span>
                   </div>
-                  <p v-if="missingTemplate(m.key)" role="alert" class="rounded-ctl bg-warning-bg px-3 py-2.5 text-[13px] font-normal leading-snug text-warning-text" data-cy="messages-whatsapp-no-template" :data-missing="missingTemplate(m.key)">
-                    {{
-                      missingTemplate(m.key) === 'nothing'
-                        ? t('No WhatsApp template is chosen for this message, so it is not being sent to anyone. Choose one in', 'No hay ninguna plantilla de WhatsApp elegida para este mensaje, así que no se le está enviando a nadie. Elígela en')
-                        : t('No WhatsApp template is chosen for this message, so it is not going out by WhatsApp. Choose one in', 'No hay ninguna plantilla de WhatsApp elegida para este mensaje, así que no sale por WhatsApp. Elígela en')
-                    }}
-                    <NuxtLink :to="`/settings/whatsapp?tab=plantillas&open=${m.key}`" data-cy="messages-whatsapp-no-template-link" class="underline">{{ t('Settings › WhatsApp', 'Ajustes › WhatsApp') }}</NuxtLink>.
-                  </p>
-                  <span class="text-[12.5px] leading-snug text-ink-muted">
-                    {{ t('The app only reaches patients who have it, so it adds to WhatsApp and email rather than replacing them. WhatsApp templates are chosen in', 'La app solo llega a quien la tiene, así que se suma a WhatsApp y al correo en lugar de sustituirlos. Las plantillas de WhatsApp se eligen en') }}
-                    <NuxtLink to="/settings/whatsapp" class="font-normal text-brand-text hover:underline">WhatsApp</NuxtLink>.
+                  <span class="hidden w-[150px] shrink-0 text-[13.5px] text-ink-500 md:block" data-cy="message-channels">{{ enabledOf(d) ? channelWords(d) : t('Off', 'Apagado') }}</span>
+                  <span class="hidden w-[190px] shrink-0 items-center gap-[7px] text-[13.5px] text-ink-700 sm:flex" data-cy="whatsapp-default-status">
+                    <span class="h-[7px] w-[7px] shrink-0 rounded-full" :class="templateDot(d)" aria-hidden="true" />
+                    {{ templateWords(d) }}
                   </span>
+                  <span class="flex w-11 shrink-0 justify-end" @click.stop>
+                    <button
+                      v-if="isAppointment(d)"
+                      type="button"
+                      role="switch"
+                      :aria-checked="enabledOf(d)"
+                      :aria-label="t(`Send ${d.title.en}`, `Enviar ${d.title.es}`)"
+                      :data-cy="`message-switch-${d.key}`"
+                      class="relative h-[26px] w-11 shrink-0 rounded-full transition-colors"
+                      :class="enabledOf(d) ? 'bg-ink-900' : 'bg-toggle-off'"
+                      @click="setEnabled(d, !enabledOf(d))"
+                    >
+                      <span class="absolute left-[3px] top-[3px] h-5 w-5 rounded-full bg-surface shadow-card transition-transform" :class="enabledOf(d) ? 'translate-x-[18px]' : 'translate-x-0'" />
+                    </button>
+                  </span>
+                  <button type="button" :class="iconBtn" :aria-label="t(`Open ${d.title.en}`, `Abrir ${d.title.es}`)" :title="t('Open', 'Abrir')" data-cy="message-open" @click.stop="openKey = d.key">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+                  </button>
                 </div>
-
-                <!-- The email, beside what a patient receives -->
-                <div v-if="(m.key === 'confirmation' ? confirmationChannels : reminderChannels).includes('email')" class="flex flex-col gap-5 border-t border-line-row px-[18px] pb-[18px] pt-3.5 md:flex-row">
-                  <div class="flex min-w-0 flex-1 flex-col gap-2.5">
-                    <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
-                      {{ t('Email subject', 'Asunto del correo') }}
-                      <input
-                        v-if="m.key === 'confirmation'"
-                        v-model="emailConfirmationSubject"
-                        type="text"
-                        data-cy="email-subject"
-                        :placeholder="t('E.g. Your appointment is confirmed', 'Ej. Tu cita está confirmada')"
-                        :class="[inputClass, 'w-full font-normal']"
-                      />
-                      <input v-else v-model="emailReminderSubject" type="text" data-cy="email-subject" :placeholder="t('E.g. See you tomorrow', 'Ej. Te esperamos mañana')" :class="[inputClass, 'w-full font-normal']" />
-                    </label>
-                    <div class="flex flex-col gap-1.5">
-                      <span class="text-[13px] font-normal text-ink-700">{{ t('Email message', 'Mensaje del correo') }}</span>
-                      <AutomationsRichTextEditor v-if="m.key === 'confirmation'" v-model="emailConfirmationBody" :variables="MERGE_FIELDS" />
-                      <AutomationsRichTextEditor v-else v-model="emailReminderBody" :variables="MERGE_FIELDS" />
-                    </div>
-                  </div>
-                  <figure class="flex w-full shrink-0 flex-col gap-2 md:w-[300px]" data-cy="email-preview">
-                    <figcaption class="text-[12.5px] font-normal text-ink-500">{{ t('What Lucía receives', 'Lo que recibe Lucía') }}</figcaption>
-                    <div class="flex flex-col gap-2 rounded-ctl border border-line bg-surface-subtle p-3.5 text-[13px] leading-relaxed text-ink-700">
-                      <strong class="text-[13.5px] text-ink-900">{{ sample(m.key === 'confirmation' ? emailConfirmationSubject : emailReminderSubject) || t('(no subject)', '(sin asunto)') }}</strong>
-                      <span class="whitespace-pre-line">{{ sample(m.key === 'confirmation' ? emailConfirmationBody : emailReminderBody) || t('(empty message)', '(mensaje vacío)') }}</span>
-                    </div>
-                  </figure>
-                </div>
-              </template>
+              </div>
             </section>
 
-            <p class="rounded-ctl border border-line bg-surface-subtle px-3.5 py-3 text-[13.5px] leading-snug text-ink-700" data-cy="messages-moved">
-              {{ t('Alerts to the team about a new booking or lead are in', 'Los avisos al equipo de una reserva o un lead nuevos están en') }}
-              <NuxtLink to="/settings/team-alerts" data-cy="messages-team-alerts-link" class="font-normal text-brand-text hover:underline">{{ t('Team alerts', 'Avisos al equipo') }}</NuxtLink>{{ t('; the default phone country in', '; el país de teléfono por defecto, en') }}
-              <NuxtLink to="/settings/new-patient-fields" data-cy="messages-phone-country-link" class="font-normal text-brand-text hover:underline">{{ t('New Patient Fields', 'Campos de nuevo paciente') }}</NuxtLink>{{ t('; and the Google review link in', '; y el enlace de reseñas de Google, en') }}
-              <NuxtLink to="/settings/reviews" data-cy="messages-reviews-link" class="font-normal text-brand-text hover:underline">{{ t('Reviews', 'Reseñas') }}</NuxtLink>.
-            </p>
+            <p v-if="notice" class="text-[13.5px] text-ink-700" :data-cy="notice.cy" aria-live="polite">{{ notice.text }}</p>
+
+            <SettingsWhatsAppOwnTemplates
+              :templates="templates"
+              :in-review="inReview"
+              :uses="uses"
+              :loaded="templatesLoaded"
+              :connected="connected"
+              :own-names="ownNames"
+              @create="creating = true"
+              @edit="editing = $event"
+              @delete="askDelete"
+            />
           </template>
         </div>
       </div>
     </div>
+
+    <!-- Set aside while a draft or the template dialog is open over it: both
+         are page-level and would otherwise sit under the teleported panel. -->
+    <SettingsAutoMessagePanel
+      v-if="opened && !drafting && !editing"
+      :template="opened"
+      :account="account"
+      :templates="templates"
+      :in-review="inReview"
+      :loaded="templatesLoaded"
+      :connected="connected"
+      @close="openKey = null"
+      @write="write"
+      @state="panelState"
+      @draft="drafting = opened"
+      @edit="editing = $event"
+      @retry="loadTemplates"
+    />
+    <SettingsWhatsAppDefaultDraft v-if="drafting" :template="drafting" mode="send" @close="drafting = null" @sent="draftSent" @saved="drafting = null" />
+    <SettingsWhatsAppTemplateDialog v-if="creating" @close="creating = false" @created="created" />
+    <SettingsWhatsAppTemplateDialog v-if="editing" :template="editing" @close="editing = null" @edited="edited" />
+    <UiConfirmDialog
+      v-if="deleting"
+      tone="danger"
+      :title="t(`Delete “${deleting.name}” (${deleting.language})?`, `¿Eliminar «${deleting.name}» (${deleting.language})?`)"
+      :confirm-label="deleteBusy ? t('Deleting…', 'Eliminando…') : t('Delete template', 'Eliminar plantilla')"
+      :cancel-label="t('Cancel', 'Cancelar')"
+      :busy="deleteBusy"
+      :disabled="deleteUses.length > 0"
+      @confirm="confirmDelete"
+      @cancel="deleting = null"
+    >
+      <p class="text-[14px] leading-snug text-ink-700">
+        {{ t('It is deleted at Meta, in this language only, and cannot be recovered. Meta may not let the same name be used for a new template for up to 30 days.', 'Se elimina en Meta, solo en este idioma, y no se puede recuperar. Meta puede no dejar usar el mismo nombre en una plantilla nueva durante hasta 30 días.') }}
+      </p>
+      <div v-if="deleteUses.length" class="flex flex-col gap-1 text-[13px] text-warning-text" data-cy="whatsapp-template-delete-in-use">
+        <strong class="font-medium">{{ t('It is still being sent from here. Choose another template there first:', 'Todavía se envía desde aquí. Elige otra plantilla ahí primero:') }}</strong>
+        <span v-for="u in deleteUses" :key="u.en">· {{ t(u.en, u.es) }}</span>
+      </div>
+      <p v-if="deleteError" class="text-[13px] text-danger-text" data-cy="whatsapp-template-delete-error">{{ deleteError }}</p>
+    </UiConfirmDialog>
+    <SettingsSaveState :state="saveState" />
   </div>
 </template>

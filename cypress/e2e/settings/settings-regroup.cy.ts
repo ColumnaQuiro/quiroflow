@@ -4,6 +4,10 @@
 // default phone country into New Patient Fields, and the Google review link
 // out of Messages into Reviews. The two that changed page changed permission
 // with it (20261121193000_settings_regroup_permissions.sql).
+//
+// Since 11 Dec 2026 the two alerts are rows of Settings > Messages, beside
+// the WhatsApp templates (Settings > WhatsApp merged in too), and the old
+// addresses redirect there.
 
 const PASSWORD = 'Test1234!'
 
@@ -45,7 +49,9 @@ describe('Settings, regrouped', () => {
           'Developers',
         ])
       })
-      cy.get('[data-cy="settings-home-link-team-alerts"]').should('have.attr', 'href', '/settings/team-alerts')
+      cy.get('[data-cy="settings-home-link-messages"]').should('have.attr', 'href', '/settings/messages')
+      cy.get('[data-cy="settings-home-link-team-alerts"]').should('not.exist')
+      cy.get('[data-cy="settings-home-link-whatsapp"]').should('not.exist')
       cy.get('[data-cy="settings-home-link-reviews"]').should('have.attr', 'href', '/settings/reviews')
       cy.get('[data-cy="settings-home-link-reschedule-reasons"]').should('have.attr', 'href', '/settings/reschedule-reasons')
       cy.get('[data-cy="settings-home-link-rooms"]').should('have.attr', 'href', '/settings/rooms')
@@ -53,32 +59,32 @@ describe('Settings, regrouped', () => {
       cy.visit('/settings/messages')
       cy.get('[data-cy="messages-settings"][data-ready="true"]')
       cy.get('[data-cy="settings-tabs"] a').then(($tabs) => {
-        expect($tabs.toArray().map((a) => a.textContent?.trim())).to.deep.equal(['Messages', 'WhatsApp', 'Website chat', 'Saved Replies', 'Team alerts'])
+        expect($tabs.toArray().map((a) => a.textContent?.trim())).to.deep.equal(['Messages', 'Website chat', 'Saved Replies'])
       })
       cy.get('[data-cy="settings-tabs"] a[aria-current="page"]').should('have.attr', 'href', '/settings/messages')
       cy.get('[data-cy="top-bar-settings-home"]').should('have.attr', 'href', '/settings')
-      // Messages says where the three settings it used to hold went.
+      // The settings it used to hold are not back.
       cy.get('[data-cy="default-phone-country"]').should('not.exist')
-      cy.get('[data-cy="messages-phone-country-link"]').should('have.attr', 'href', '/settings/new-patient-fields')
-      cy.get('[data-cy="messages-reviews-link"]').should('have.attr', 'href', '/settings/reviews')
+      cy.get('[data-cy="review-url"]').should('not.exist')
     })
   })
 
-  it('saves the booking alert in Team alerts, without touching the lead one', () => {
+  it('saves the booking alert in Messages, without touching the lead one', () => {
     cy.seedStaffAccount().then((account) => {
       cy.intercept('PATCH', '**/rest/v1/accounts*').as('saveAccount')
       cy.login(account.email, account.password)
       cy.visit('/settings/online-booking')
       cy.get('[data-cy="booking-team-alerts-link"]').click()
-      cy.location('pathname').should('eq', '/settings/team-alerts')
-      cy.get('[data-cy="team-alerts-settings"][data-ready="true"]')
-      cy.get('[data-cy="booking-notify-email"]').type('reservas@example.test')
-      cy.get('[data-cy="booking-notify-whatsapp"]').type('600 222 333')
-      cy.get('[data-cy="team-alerts-save"]').click()
+      cy.location('pathname').should('eq', '/settings/messages')
+      cy.get('[data-cy="messages-settings"][data-ready="true"]')
+      // The booking alert's panel opens, and each field saves when it is left.
+      cy.get('[data-cy="message-panel"] [data-cy="booking-notify-email"]').type('reservas@example.test').blur()
       cy.wait('@saveAccount').its('request.body').should((body) => {
         expect(body.online_booking_notify_email).to.eq('reservas@example.test')
         expect(body).not.to.have.property('new_lead_notify_email')
       })
+      cy.get('[data-cy="message-panel"] [data-cy="booking-notify-whatsapp"]').type('600 222 333').blur()
+      cy.wait('@saveAccount').its('request.body').should('deep.eq', { online_booking_notify_whatsapp: '+34600222333' })
       cy.get('[data-cy="booking-notify-whatsapp"]').should('have.value', '+34600222333')
       accountRow(account.accountId, 'online_booking_notify_email, online_booking_notify_whatsapp').should('deep.equal', {
         online_booking_notify_email: 'reservas@example.test',
@@ -130,9 +136,9 @@ describe('Settings, regrouped', () => {
 
         // And the pages open for them, where the menu says they are.
         cy.login(email, PASSWORD)
-        cy.visit('/settings/team-alerts')
-        cy.get('[data-cy="team-alerts-settings"][data-ready="true"]')
-        cy.get('[data-cy="booking-notify-email"]').should('have.value', 'y@example.test')
+        cy.visit('/settings/messages?open=staff_booking')
+        cy.get('[data-cy="messages-settings"][data-ready="true"]')
+        cy.get('[data-cy="message-panel"] [data-cy="booking-notify-email"]').should('have.value', 'y@example.test')
         cy.visit('/settings/reviews')
         cy.get('[data-cy="reviews-settings"][data-ready="true"]')
         cy.visit('/settings')

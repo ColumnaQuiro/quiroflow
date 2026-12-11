@@ -26,8 +26,8 @@ describe('Formatting a WhatsApp template', () => {
       cy.task('db:setWhatsappBusinessAccount', { accountId: account.accountId, businessAccountId: '232335383285622' })
       cy.task('db:setAccountWhatsappToken', { accountId: account.accountId, token: 'EAAT-stub-token' })
       cy.login(account.email, account.password)
-      cy.visit('/settings/whatsapp?view=tuyas')
-      cy.get('[data-cy="whatsapp-template-create"]').should('not.be.disabled').click()
+      cy.visit('/settings/messages')
+      cy.get('[data-cy="whatsapp-template-new"]').should('not.be.disabled').click()
 
       cy.get('[data-cy="template-dialog"]').within(() => {
         cy.get('[data-cy="template-body"]').type('Hola Ana, trae ropa cómoda')

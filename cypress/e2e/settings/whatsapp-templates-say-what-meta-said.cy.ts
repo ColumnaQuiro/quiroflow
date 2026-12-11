@@ -1,4 +1,4 @@
-// Settings > WhatsApp lists the clinic's approved message templates by asking
+// Settings > Messages lists the clinic's approved message templates by asking
 // Meta for them. When that call fails, what the page says is the whole of what
 // anyone has to work with.
 //

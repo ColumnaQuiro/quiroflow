@@ -1,4 +1,5 @@
-// Deleting a WhatsApp template at Meta, from Settings > WhatsApp beside Edit.
+// Deleting a WhatsApp template at Meta, from the ⋯ of its row in "Your
+// WhatsApp templates" (Settings > Messages), beside Edit.
 //
 // What matters: only that one language goes (hsm_id + name, not the name
 // alone, which Meta reads as every language of it), and a template something
@@ -19,10 +20,16 @@ function connect(account: Account) {
   cy.task('db:setAccountWhatsappToken', { accountId: account.accountId, token: 'EAAT-stub-token' })
 }
 
-function openApprovedList() {
-  cy.get('[data-cy="whatsapp-templates-all"]').then(($details) => {
-    if (!$details.prop('open')) cy.wrap($details).find('summary').click()
-  })
+const templateRow = (name: string) => cy.get(`[data-cy="whatsapp-own-templates"] [data-cy="whatsapp-template-row"][data-template-name="${name}"]`)
+
+function deleteFromMenu(name: string) {
+  templateRow(name).find('[data-cy="whatsapp-template-menu"]').click()
+  templateRow(name).find('[data-cy="whatsapp-template-delete"]').click()
+}
+
+function openPage() {
+  cy.visit('/settings/messages')
+  cy.get('[data-cy="messages-settings"][data-ready="true"]')
 }
 
 const TEMPLATES = [
@@ -39,10 +46,11 @@ describe('Deleting a WhatsApp template', () => {
       cy.task('db:startMetaGraphStub', { templates: TEMPLATES })
       connect(account)
       cy.login(account.email, account.password)
-      cy.visit('/settings/whatsapp?view=tuyas')
+      openPage()
 
-      openApprovedList()
-      cy.get('[data-cy="whatsapp-templates-all"] [data-template-delete="oferta_verano"]').should('have.length', 2).first().click()
+      // One row per name, its languages together; the ⋯ deletes one language.
+      templateRow('oferta_verano').should('have.length', 1)
+      deleteFromMenu('oferta_verano')
       cy.get('[data-cy="confirm-dialog"]').within(() => {
         cy.contains('h2', 'Delete “oferta_verano” (es)?')
         cy.contains('in this language only')
@@ -51,14 +59,14 @@ describe('Deleting a WhatsApp template', () => {
       cy.get('[data-cy="confirm-dialog"]').should('not.exist')
       cy.get('[data-cy="whatsapp-template-deleted"]').should('contain', 'oferta_verano')
 
-      // The English one is still there; the Spanish one is gone.
-      openApprovedList()
-      cy.get('[data-cy="whatsapp-templates-all"] [data-template-row="oferta_verano"]').should('have.length', 1).and('contain', '· en')
+      // The English one is still there, so the row stays.
+      templateRow('oferta_verano').should('exist')
 
-      // Rejected ones can go too, from the "Waiting on Meta" list.
-      cy.get('[data-cy="whatsapp-templates-in-review"] [data-template-delete="guia_cervical"]').click()
+      // Rejected ones can go too.
+      templateRow('guia_cervical').find('[data-cy="whatsapp-template-status"]').should('contain', 'Rejected')
+      deleteFromMenu('guia_cervical')
       cy.get('[data-cy="confirm-dialog-confirm"]').click()
-      cy.get('[data-cy="whatsapp-templates-in-review"]').should('not.exist')
+      templateRow('guia_cervical').should('not.exist')
 
       cy.task<{ deletes: { hsm_id: string; name: string }[] }>('db:metaGraphStubTemplateCreates').its('deletes').should('deep.eq', [
         { hsm_id: 'tpl-oferta_verano-es', name: 'oferta_verano' },
@@ -78,10 +86,9 @@ describe('Deleting a WhatsApp template', () => {
         actions: [{ type: 'whatsapp_template', config: { template_name: 'oferta_verano', template_language: 'es', variables: [{ source: 'first_name' }] } }],
       })
       cy.login(account.email, account.password)
-      cy.visit('/settings/whatsapp?view=tuyas')
+      openPage()
 
-      openApprovedList()
-      cy.get('[data-cy="whatsapp-templates-all"] [data-template-delete="oferta_verano"]').first().click()
+      deleteFromMenu('oferta_verano')
       cy.get('[data-cy="confirm-dialog-confirm"]').click()
       cy.get('[data-cy="whatsapp-template-delete-in-use"]').should('contain', 'Automation "Oferta de verano"')
       cy.get('[data-cy="confirm-dialog-confirm"]').should('be.disabled')

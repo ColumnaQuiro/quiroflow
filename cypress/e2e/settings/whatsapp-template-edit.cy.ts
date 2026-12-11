@@ -26,15 +26,22 @@ function connect(account: Account) {
   cy.task('db:setAccountWhatsappToken', { accountId: account.accountId, token: 'EAAT-stub-token' })
 }
 
-function openApprovedList() {
-  cy.get('[data-cy="whatsapp-templates-all"]').then(($details) => {
-    if (!$details.prop('open')) cy.wrap($details).find('summary').click()
-  })
+// "Your WhatsApp templates" in Settings > Messages: one row per name, with
+// Edit and Delete behind its ⋯.
+const templateRow = (name: string) => cy.get(`[data-cy="whatsapp-own-templates"] [data-cy="whatsapp-template-row"][data-template-name="${name}"]`)
+
+function openMenu(name: string) {
+  templateRow(name).find('[data-cy="whatsapp-template-menu"]').click()
 }
 
-function editApproved(name: string) {
-  openApprovedList()
-  cy.get(`[data-template-row="${name}"] [data-cy="whatsapp-template-edit"]`).click()
+function editFromMenu(name: string) {
+  openMenu(name)
+  templateRow(name).find('[data-cy="whatsapp-template-edit"]').click()
+}
+
+function reloadTemplates() {
+  cy.reload()
+  cy.get('[data-cy="messages-settings"][data-ready="true"]')
 }
 
 describe('Editing a WhatsApp template', () => {
@@ -45,11 +52,11 @@ describe('Editing a WhatsApp template', () => {
       cy.task('db:startMetaGraphStub', {})
       connect(account)
       cy.login(account.email, account.password)
-      cy.visit('/settings/whatsapp?view=tuyas')
+      cy.visit('/settings/messages')
 
       // Made in QuiroFlow, so its PDF is kept.
       const guide = pdf('Guía lumbar.pdf')
-      cy.get('[data-cy="whatsapp-template-create"]').should('not.be.disabled').click()
+      cy.get('[data-cy="whatsapp-template-new"]').should('not.be.disabled').click()
       cy.get('[data-cy="template-dialog"]').within(() => {
         cy.get('[data-cy="template-title"]').type('Guía lumbar')
         cy.get('[data-cy="template-header-document"]').click()
@@ -73,9 +80,9 @@ describe('Editing a WhatsApp template', () => {
           actions: [{ type: 'whatsapp_template', config: { template_name: 'guia_lumbar', template_language: 'es', variables: [{ source: 'first_name' }], header: res.body.templates[0].headerMedia } }],
         })
       })
-      cy.get('[data-cy="whatsapp-templates-refresh"]').click()
+      reloadTemplates()
 
-      editApproved('guia_lumbar')
+      editFromMenu('guia_lumbar')
       cy.get('[data-cy="template-dialog"]').within(() => {
         cy.contains('h2', 'Edit WhatsApp template')
         cy.get('[data-cy="template-name"]').should('have.text', 'guia_lumbar')
@@ -120,8 +127,8 @@ describe('Editing a WhatsApp template', () => {
 
       // A new PDF this time: the automation has to follow it.
       cy.task('db:startMetaGraphStub', { templates: [approved] })
-      cy.get('[data-cy="whatsapp-templates-refresh"]').click()
-      editApproved('guia_lumbar')
+      reloadTemplates()
+      editFromMenu('guia_lumbar')
       cy.get('[data-cy="template-dialog"]').within(() => {
         cy.get('[data-cy="template-file"]').selectFile(pdf('Guía lumbar v2.pdf'))
         cy.get('[data-cy="template-preview"]').should('contain', 'Guía lumbar v2.pdf')
@@ -152,16 +159,20 @@ describe('Editing a WhatsApp template', () => {
       })
       connect(account)
       cy.login(account.email, account.password)
-      cy.visit('/settings/whatsapp?view=tuyas')
+      cy.visit('/settings/messages')
 
-      // A Flow would not survive an edit from here, so it is not offered.
-      openApprovedList()
-      cy.get('[data-template-row="bienvenida"]').within(() => {
-        cy.get('[data-cy="whatsapp-template-edit-blocked"]').should('contain', 'flow button').and('contain', 'WhatsApp Manager')
+      // A Flow would not survive an edit from here, so it is not offered:
+      // its ⋯ only deletes.
+      cy.get('[data-cy="messages-settings"][data-ready="true"]')
+      openMenu('bienvenida')
+      templateRow('bienvenida').within(() => {
+        cy.get('[data-cy="whatsapp-template-delete"]').should('exist')
         cy.get('[data-cy="whatsapp-template-edit"]').should('not.exist')
       })
+      cy.get('body').type('{esc}')
 
-      cy.get('[data-cy="whatsapp-templates-in-review"] [data-template-row="oferta_bono"]').should('contain', 'Rejected').find('[data-cy="whatsapp-template-edit"]').click()
+      templateRow('oferta_bono').find('[data-cy="whatsapp-template-status"]').should('contain', 'Rejected')
+      editFromMenu('oferta_bono')
       cy.get('[data-cy="template-dialog"]').within(() => {
         // Rejected for its category, which a rejected template may change.
         cy.get('[data-cy="template-category-locked"]').should('not.exist')
@@ -195,25 +206,26 @@ describe('Editing a WhatsApp template', () => {
       connect(account)
       cy.intercept('PATCH', '**/rest/v1/accounts*').as('saveAccount')
       cy.login(account.email, account.password)
-      cy.visit('/settings/whatsapp?view=tuyas')
-      cy.get('[data-cy="whatsapp-settings"][data-ready="true"]')
+      cy.visit('/settings/messages')
+      cy.get('[data-cy="messages-settings"][data-ready="true"]')
 
-      // One Meta is still reviewing says why it has no Edit, rather than only Delete.
-      cy.get('[data-cy="whatsapp-templates-in-review"] [data-template-row="oferta_pendiente"]').within(() => {
-        cy.get('[data-cy="whatsapp-template-edit-blocked"]').should('contain', 'still reviewing')
+      // One Meta is still reviewing has no Edit, only Delete.
+      templateRow('oferta_pendiente').find('[data-cy="whatsapp-template-status"]').should('contain', 'In review')
+      openMenu('oferta_pendiente')
+      templateRow('oferta_pendiente').within(() => {
         cy.get('[data-cy="whatsapp-template-edit"]').should('not.exist')
         cy.get('[data-cy="whatsapp-template-delete"]').should('exist')
       })
+      cy.get('body').type('{esc}')
 
-      // Chosen for the reminder: Edit sits beside it, and the dialog names the
-      // reminder as something that may stop while Meta reviews the change.
-      cy.get('[data-cy="whatsapp-view-quiroflow"]').click()
-      cy.get('[data-template-use="reminder"] [data-cy="whatsapp-template-select"] option').contains('recordatorio').then((option) => {
-        cy.get('[data-template-use="reminder"] [data-cy="whatsapp-template-select"]').select(String(option.val()))
-      })
-      cy.get('[data-cy="whatsapp-save"]').click()
-      cy.wait('@saveAccount')
-      cy.get('[data-template-use="reminder"] [data-cy="whatsapp-use-edit"]').click()
+      // Chosen for the reminder in its panel (saved as it is picked): Edit
+      // sits beside it, and the dialog names the reminder as something that
+      // may stop while Meta reviews the change.
+      cy.get('[data-cy="whatsapp-default-row"][data-default-key="reminder"] [data-cy="message-open"]').click()
+      cy.get('[data-cy="message-panel"] [data-cy="whatsapp-use-other"]').click()
+      cy.get('[data-template-use="reminder"] [data-cy="whatsapp-template-select"]').select('recordatorio|es')
+      cy.wait('@saveAccount').its('request.body').should('deep.eq', { whatsapp_reminder_template_name: 'recordatorio', whatsapp_reminder_template_language: 'es' })
+      cy.get('[data-cy="message-panel"] [data-cy="whatsapp-default-action"]').should('contain', 'Edit').click()
       cy.get('[data-cy="template-dialog"]').within(() => {
         cy.get('[data-cy="template-edit-uses"]').should('contain', 'Appointment reminder')
         cy.get('[data-cy="template-submit"]').click()

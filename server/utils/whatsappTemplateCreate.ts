@@ -362,7 +362,7 @@ export interface TemplateUse {
 
 /**
  * Everything that would stop sending if this template went: the messages
- * chosen in Settings > WhatsApp and every automation step on it. Meta answers
+ * chosen in Settings > Messages and every automation step on it. Meta answers
  * a send on a deleted template with an error, so deleting one still in use
  * turns confirmations or a drip off with nothing on screen to say so.
  */
@@ -375,7 +375,7 @@ export async function whatsAppTemplateUses(supabase: any, accountId: string, tem
     .maybeSingle()
   for (const u of SETTINGS_USES) {
     if (account?.[u.name] === template.name && (account?.[u.language] || 'es') === template.language) {
-      uses.push({ en: `Settings > WhatsApp: ${u.en}`, es: `Ajustes > WhatsApp: ${u.es}` })
+      uses.push({ en: `Settings > Messages: ${u.en}`, es: `Ajustes > Mensajes: ${u.es}` })
     }
   }
   const { data: steps } = await supabase

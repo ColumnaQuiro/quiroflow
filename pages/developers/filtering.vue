@@ -52,8 +52,8 @@ const error = `{
 
     <div class="my-4 overflow-x-auto rounded-card border border-line">
       <table class="w-full min-w-[520px] text-[12.5px]">
-        <thead class="bg-surface-subtle">
-          <tr class="text-left text-[11px] uppercase tracking-wide text-ink-faint">
+        <thead class="border-b border-line-row">
+          <tr class="text-left text-[12px] text-ink-faint">
             <th class="px-3 py-2 font-normal">Operator</th>
             <th class="px-3 py-2 font-normal">Means</th>
             <th class="px-3 py-2 font-normal">Example</th>

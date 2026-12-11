@@ -9640,6 +9640,7 @@
   "Use this one": "Diese verwenden",
   "Use this only when the payment was recorded in error and no money was taken. If money went back to the patient, record a refund instead.": "Nur verwenden, wenn die Zahlung irrtümlich erfasst und kein Geld eingenommen wurde. Ging Geld an den Patienten zurück, erfassen Sie stattdessen eine Erstattung.",
   "Use today": "Heute verwenden",
+  "Use with AI": "Mit KI nutzen",
   "Use your phone (QR)": "Handy verwenden (QR)",
   "Used": "Genutzt",
   "Used by the calendar, by online booking with “any practitioner”, by the API, and by any practitioner without hours of their own.": "Wird vom Kalender, von der Online-Buchung mit „beliebiger Behandler“, von der API und von jedem Behandler ohne eigene Zeiten verwendet.",

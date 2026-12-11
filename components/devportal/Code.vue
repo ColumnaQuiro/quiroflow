@@ -1,6 +1,11 @@
 <script setup lang="ts">
 const props = defineProps<{ code: string; language?: string }>()
 
+// The fence language the page's Markdown gets (server/utils/devPortalAi.ts
+// reads it from the class). Labels that are not a language get none.
+const FENCE: Record<string, string> = { curl: 'bash', json: 'json', javascript: 'javascript', python: 'python', http: 'http', bash: 'bash' }
+const fence = computed(() => FENCE[props.language?.toLowerCase() ?? ''])
+
 const copied = ref(false)
 async function copy() {
   await navigator.clipboard.writeText(props.code)
@@ -11,8 +16,8 @@ async function copy() {
 
 <template>
   <div class="group relative my-3">
-    <div v-if="language" class="flex items-center justify-between rounded-t-ctl border border-b-0 border-line bg-surface-subtle px-3 py-1.5">
-      <span class="tabular-nums text-[11px] uppercase tracking-wide text-ink-faint">{{ language }}</span>
+    <div v-if="language" data-md-skip class="flex items-center justify-between rounded-t-ctl border border-b-0 border-line bg-surface-subtle px-3 py-1.5">
+      <span class="text-[11.5px] text-ink-faint">{{ language }}</span>
       <button type="button" class="text-[11.5px] font-normal text-ink-muted2 hover:text-ink-700" @click="copy">
         {{ copied ? 'Copied' : 'Copy' }}
       </button>
@@ -32,6 +37,6 @@ async function copy() {
     <pre
       class="overflow-x-auto border border-line bg-[rgb(21,23,30)] p-3.5 text-[12.5px] leading-relaxed text-[rgb(236,238,243)]"
       :class="language ? 'rounded-b-ctl' : 'rounded-ctl'"
-    ><code>{{ code }}</code></pre>
+    ><code :class="fence && `language-${fence}`">{{ code }}</code></pre>
   </div>
 </template>

@@ -101,12 +101,11 @@ const ENTRIES = [
   <DevportalPage title="Changelog" lead="What changed in the API, newest first. Breaking changes ship as a new version, never here.">
     <div class="space-y-8">
       <section v-for="entry in ENTRIES" :key="entry.date">
-        <div class="flex flex-wrap items-baseline gap-2.5">
-          <h2 class="!mt-0 text-[16px] font-semibold text-ink-900">{{ entry.title }}</h2>
-          <UiPill v-if="entry.version !== '—'" tone="brand">{{ entry.version }}</UiPill>
-          <time class="text-[12.5px] text-ink-faint">{{ entry.date }}</time>
-        </div>
-        <ul class="mt-2.5 space-y-1.5 pl-4 text-[13.5px] leading-relaxed text-ink-muted2" style="list-style: disc">
+        <h2 class="!mt-0 text-[16px] font-semibold text-ink-900">{{ entry.title }}</h2>
+        <p class="mt-1 text-[12.5px] tabular-nums text-ink-faint">
+          <time>{{ entry.date }}</time><template v-if="entry.version !== '—'"> · {{ entry.version }}</template>
+        </p>
+        <ul class="mt-2.5 space-y-1.5 pl-4 text-[14px] leading-relaxed text-ink-muted2" style="list-style: disc">
           <li v-for="change in entry.changes" :key="change">{{ change }}</li>
         </ul>
       </section>

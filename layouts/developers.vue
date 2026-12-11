@@ -21,26 +21,67 @@ function isActive(slug: string) {
 // link that reaches back into the app, and on the docs subdomain it has to be
 // absolute to get there at all.
 const tokenSettingsUrl = 'https://app.quiroflow.com/settings/developers'
+
+const searchOpen = ref(false)
+const isMac = ref(true)
+function onShortcut(e: KeyboardEvent) {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault()
+    searchOpen.value = !searchOpen.value
+  } else if (e.key === '/' && !searchOpen.value && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) {
+    e.preventDefault()
+    searchOpen.value = true
+  }
+}
+onMounted(() => {
+  isMac.value = /Mac|iPhone|iPad/.test(navigator.platform)
+  window.addEventListener('keydown', onShortcut)
+})
+onBeforeUnmount(() => window.removeEventListener('keydown', onShortcut))
 </script>
 
 <template>
-  <div class="min-h-screen bg-surface-page text-ink-700">
+  <div class="min-h-screen bg-surface text-ink-700">
     <header class="sticky top-0 z-30 border-b border-line bg-surface/95 backdrop-blur">
-      <div class="mx-auto flex h-14 max-w-[1180px] items-center justify-between gap-4 px-5">
-        <NuxtLink :to="link('introduction')" class="flex items-center gap-2.5">
+      <div class="mx-auto flex h-14 max-w-[1320px] items-center justify-between gap-4 px-5">
+        <NuxtLink :to="link('introduction')" class="flex shrink-0 items-center gap-2.5">
           <img src="/logo/quiroflow-mark.svg" alt="" class="h-5 w-5" />
           <span class="text-[15px] font-normal tracking-tightTitle text-ink-900">QuiroFlow</span>
-          <span class="hidden rounded-pill bg-brand-tint px-2 py-0.5 text-[11px] font-normal text-brand-text sm:inline">API</span>
+          <span class="hidden text-[15px] font-normal tracking-tightTitle text-ink-faint sm:inline">Developers</span>
         </NuxtLink>
 
-        <div class="flex items-center gap-3">
-          <a :href="tokenSettingsUrl" class="hidden text-[13px] font-normal text-ink-muted2 hover:text-ink-700 sm:inline">Get a token</a>
+        <button
+          type="button"
+          class="hidden h-8 w-full max-w-[300px] items-center gap-2 rounded-ctl border border-line-control px-2.5 text-[13px] text-ink-faint hover:border-line-controlHover md:flex"
+          @click="searchOpen = true"
+        >
+          <svg viewBox="0 0 20 20" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="1.7">
+            <circle cx="9" cy="9" r="5.5" />
+            <path d="m13.2 13.2 3.3 3.3" stroke-linecap="round" />
+          </svg>
+          Search the docs
+          <kbd class="ml-auto text-[11.5px] text-ink-faint">{{ isMac ? '⌘' : 'Ctrl ' }}K</kbd>
+        </button>
+
+        <div class="flex shrink-0 items-center gap-4">
+          <a :href="tokenSettingsUrl" class="hidden text-[13px] font-normal text-ink-muted2 hover:text-ink-900 sm:inline">Sign in</a>
           <a
             :href="tokenSettingsUrl"
             class="inline-flex h-8 items-center rounded-ctl border border-brand bg-brand px-3.5 text-[13px] font-normal text-brand-on hover:bg-brand-hover"
           >
-            Sign in
+            Get a token
           </a>
+          <button
+            type="button"
+            class="inline-flex h-8 w-8 items-center justify-center rounded-ctl border border-line-control text-ink-muted2 md:hidden touch:h-10 touch:w-10"
+            aria-label="Search the docs"
+            @click="searchOpen = true"
+          >
+            <svg viewBox="0 0 20 20" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.7">
+              <circle cx="9" cy="9" r="5.5" />
+              <path d="m13.2 13.2 3.3 3.3" stroke-linecap="round" />
+            </svg>
+          </button>
           <button
             type="button"
             class="inline-flex h-8 w-8 items-center justify-center rounded-ctl border border-line-control text-ink-muted2 lg:hidden touch:h-10 touch:w-10"
@@ -56,45 +97,42 @@ const tokenSettingsUrl = 'https://app.quiroflow.com/settings/developers'
       </div>
     </header>
 
-    <div class="mx-auto flex max-w-[1180px] gap-10 px-5">
+    <div class="mx-auto flex max-w-[1320px] gap-12 px-5">
       <nav
-        class="shrink-0 lg:w-[212px] lg:py-8"
-        :class="mobileNavOpen ? 'fixed inset-x-0 top-14 z-20 max-h-[70vh] overflow-y-auto border-b border-line bg-surface p-5 shadow-popover lg:static lg:max-h-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none' : 'hidden lg:block'"
+        class="shrink-0 lg:w-[208px] lg:py-10"
+        :class="mobileNavOpen ? 'fixed inset-x-0 top-14 z-20 max-h-[70vh] overflow-y-auto border-b border-line bg-surface p-5 shadow-popover lg:static lg:max-h-none lg:border-0 lg:p-0 lg:shadow-none' : 'hidden lg:block'"
       >
-        <div class="space-y-6 lg:sticky lg:top-[72px]">
+        <div class="space-y-7 lg:sticky lg:top-[96px]">
           <div v-for="section in sections" :key="section.en">
-            <p class="px-2 text-[11px] font-medium uppercase tracking-[.06em] text-ink-faint">{{ section.en }}</p>
-            <div class="mt-1 space-y-0.5">
+            <p class="text-[12px] text-ink-faint">{{ section.en }}</p>
+            <div class="mt-2 border-l border-line-divider">
               <NuxtLink
                 v-for="page in section.pages"
                 :key="page.slug"
                 :to="link(page.slug)"
-                class="block rounded-ctlSm px-2 py-1.5 text-[13px] leading-tight"
-                :class="isActive(page.slug) ? 'bg-brand-tint font-semibold text-brand-text' : 'text-ink-muted2 hover:bg-surface-subtle'"
+                class="-ml-px block border-l py-1 pl-3 text-[13.5px] leading-snug"
+                :class="isActive(page.slug) ? 'border-ink-900 text-ink-900' : 'border-transparent text-ink-muted2 hover:text-ink-900'"
               >
                 {{ page.en }}
               </NuxtLink>
             </div>
           </div>
 
-          <div class="border-t border-line-divider pt-4">
-            <a
-              href="/api/public/v1/openapi.json"
-              class="block rounded-ctlSm px-2 py-1.5 text-[13px] text-ink-muted2 hover:bg-surface-subtle"
-            >
-              OpenAPI spec ↓
-            </a>
+          <div class="space-y-1 border-t border-line-divider pt-5 text-[12.5px]">
+            <a href="/api/public/v1/openapi.json" class="block text-ink-muted2 hover:text-ink-900">OpenAPI document</a>
+            <a href="/llms.txt" class="block text-ink-muted2 hover:text-ink-900">llms.txt</a>
+            <NuxtLink :to="link('ai-tools')" class="block text-ink-muted2 hover:text-ink-900">MCP server</NuxtLink>
           </div>
         </div>
       </nav>
 
-      <main class="min-w-0 flex-1 py-8 pb-24">
+      <main class="min-w-0 flex-1 py-10 pb-24">
         <slot />
       </main>
     </div>
 
-    <footer class="border-t border-line bg-surface">
-      <div class="mx-auto flex max-w-[1180px] flex-wrap items-center justify-between gap-3 px-5 py-6 text-[12.5px] text-ink-faint">
+    <footer class="border-t border-line">
+      <div class="mx-auto flex max-w-[1320px] flex-wrap items-center justify-between gap-3 px-5 py-6 text-[12.5px] text-ink-faint">
         <p>© {{ new Date().getFullYear() }} QuiroFlow</p>
         <div class="flex flex-wrap items-center gap-4">
           <a href="mailto:hola@quiroflow.com" class="hover:text-ink-600">hola@quiroflow.com</a>
@@ -107,5 +145,7 @@ const tokenSettingsUrl = 'https://app.quiroflow.com/settings/developers'
         </div>
       </div>
     </footer>
+
+    <DevportalSearch v-model:open="searchOpen" />
   </div>
 </template>

@@ -66,6 +66,12 @@ const forbidden = `{
       <p class="text-[12.5px] font-normal text-ink-700">{{ group }}</p>
       <div class="mt-1.5 overflow-x-auto rounded-card border border-line">
         <table class="w-full min-w-[520px] text-[12.5px]">
+          <thead>
+            <tr class="border-b border-line-row text-left text-[12px] text-ink-faint">
+              <th class="w-[34%] px-3 py-2 font-normal">Scope</th>
+              <th class="px-3 py-2 font-normal">Allows</th>
+            </tr>
+          </thead>
           <tbody class="divide-y divide-line-row">
             <tr v-for="scope in scopes" :key="scope.key">
               <td class="w-[34%] px-3 py-2"><code class="font-mono text-[12px] text-ink-900">{{ scope.key }}</code></td>

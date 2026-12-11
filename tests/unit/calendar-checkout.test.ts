@@ -61,7 +61,6 @@ describe("one person's calendar view (utils/calendarView)", () => {
     expect(blockLadder(day).birthday).toBe(false)
     const week = blockLadder({ ...day, density: 'week', width: 90, birthday: true })
     expect(week.birthday).toBe(true)
-    expect(week.strip).toBe(true)
   })
 })
 

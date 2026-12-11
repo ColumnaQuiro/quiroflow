@@ -284,28 +284,29 @@ describe('Block ladder', () => {
     expect(withForms.noNext).to.equal(false)
   })
 
-  it('flags "no next visit" in week view on the strip, at any width', () => {
+  it('flags "no next visit" in week view with its icon, at any width', () => {
     const week = { ...base, density: 'week' as const, height: 59, stage: 'completed' as const, noNext: true, nameText: 'L. Gómez' }
     for (const width of [120, 70, 30]) {
       const l = blockLadder({ ...week, width })
-      expect(l.noNext && l.strip, `${width}px`).to.equal(true)
+      expect(l.noNext, `${width}px`).to.equal(true)
     }
   })
 
-  it('draws week blocks with the whole name, an in-clinic icon and a strip only', () => {
+  it('draws week blocks with the whole name, an in-clinic icon and the flags as icons', () => {
     const l = blockLadder({ ...base, density: 'week', width: 82, height: 59, firstName: 'Laura', lastName: 'Gómez Pardo' })
     expect(l.shortName).to.equal(false)
     expect(l.nameLines, 'too long for one line at 82px: first name over surnames').to.deep.equal(['Laura', 'Gómez Pardo'])
     expect(l.pill, 'arrived looks like confirmed, so it keeps its icon').to.equal('icon')
-    expect(l.owes).to.equal('strip')
-    expect(l.strip).to.equal(true)
+    expect(l.owes, 'the money is its icon, as in day view').to.equal('inline')
     expect(l.meta).to.equal('time')
-    expect(l.note || l.bono || l.moved || l.marker).to.equal(false)
+    expect(l.bono || l.moved || l.marker).to.equal(false)
+    expect(blockLadder({ ...base, density: 'week', note: true }).note, 'a note switched on is drawn').to.equal(true)
     expect(blockLadder({ ...base, density: 'week', stage: 'confirmed' }).pill, 'confirmed is the default in week').to.equal('none')
     expect(blockLadder({ ...base, density: 'week', stage: 'pending' }).pill, 'the dashed border says it').to.equal('none')
     expect(blockLadder({ ...base, density: 'week', stage: 'resched' }).pill, 'the amber fill says it').to.equal('none')
     expect(blockLadder({ ...base, density: 'week', stage: 'checkout' }).pill).to.equal('icon')
-    expect(blockLadder({ ...base, density: 'week', owes: false }).strip, 'nothing to flag, no strip').to.equal(false)
+    const none = blockLadder({ ...base, density: 'week', owes: false })
+    expect(none.owes, 'nothing to flag, no icon').to.equal('none')
   })
 
   it('shrinks the stage label to its icon before it would cut the name', () => {
@@ -340,14 +341,14 @@ describe('Block ladder', () => {
     // The forms chip carries its count (AlertChip, 28px), so "roomy" is 252.
     const roomy = blockLadder({ ...line, width: 252 })
     expect(roomy.marker && roomy.forms && roomy.note, 'wider: all three').to.equal(true)
-    // Week: the marker is the hover card's, and the forms go on the strip.
+    // Week: the marker is the hover card's, and the forms keep their icon.
     const week = { ...base, density: 'week' as const, width: 82, height: 59, stage: 'confirmed' as const, forms: true, nameText: 'L. Gómez' }
     const weekBoth = blockLadder({ ...week, marker: true })
     expect(weekBoth.marker).to.equal(false)
-    expect(weekBoth.forms && weekBoth.strip).to.equal(true)
+    expect(weekBoth.forms).to.equal(true)
   })
 
-  it('shows pending forms in week view on the strip, whatever the stage and width', () => {
+  it('shows pending forms in week view as an icon, whatever the stage and width', () => {
     const week = { ...base, density: 'week' as const, height: 59, forms: true, nameText: 'L. Gómez' }
     expect(blockLadder({ ...week, width: 82, stage: 'confirmed' }).forms).to.equal(true)
     expect(blockLadder({ ...week, width: 82, stage: 'pending' }).forms).to.equal(true)
@@ -501,11 +502,11 @@ describe('A narrow week block (a clinic with many rooms, the week fitted to the 
     expect(blockLadder({ ...narrow, width: 30, height: 40 }).nameLines, 'even where the first name is cut').to.deep.equal(['Laura', 'Gómez Pardo'])
   })
 
-  it('keeps the flags on the strip and drops what has no room beside the name', () => {
+  it('keeps the flags as icons and drops what has no room beside the name', () => {
     const l = blockLadder({ ...narrow, width: 41 })
-    expect(l.owes).to.equal('strip')
-    expect(l.forms && l.noNext && l.strip).to.equal(true)
-    expect([l.pill, l.meta, l.note, l.marker, l.bono, l.moved]).to.deep.equal(['none', 'none', false, false, false, false])
+    expect(l.owes).to.equal('inline')
+    expect(l.forms && l.noNext).to.equal(true)
+    expect([l.pill, l.meta, l.marker, l.bono, l.moved]).to.deep.equal(['none', 'none', false, false, false])
   })
 
   it('turns the practitioner badge into an edge stripe, which takes 3px rather than the name line', () => {

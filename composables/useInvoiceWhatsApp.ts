@@ -48,7 +48,7 @@ export function useInvoiceWhatsApp(patientId: MaybeRefOrGetter<string | null | u
       case null:
         return ''
       case 'not_connected':
-        return t('WhatsApp is not connected. Connect it in Settings › WhatsApp.', 'WhatsApp no está conectado. Conéctalo en Ajustes › WhatsApp.')
+        return t('WhatsApp is not connected. Connect it in Settings › Integrations.', 'WhatsApp no está conectado. Conéctalo en Ajustes › Integraciones.')
       case 'no_template':
         return t('Choose the template for receipts and invoices in Settings › WhatsApp first.', 'Elige antes la plantilla de recibos y facturas en Ajustes › WhatsApp.')
       case 'minor':

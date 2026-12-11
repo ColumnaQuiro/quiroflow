@@ -113,7 +113,7 @@ export async function fetchWhatsAppTemplates(supabase: any, accountId: string): 
     .maybeSingle()
   await withMessagingTokens(accountId, account)
   if (!account?.whatsapp_business_account_id || !account?.whatsapp_access_token) {
-    throw new WhatsAppTemplatesError('WhatsApp is not configured. Set it up in Settings > WhatsApp.', 400)
+    throw new WhatsAppTemplatesError('WhatsApp is not connected. Connect it in Settings > Integrations.', 400)
   }
 
   // Runtime config rather than a literal, for the same reason

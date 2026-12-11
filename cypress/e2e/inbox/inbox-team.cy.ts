@@ -283,7 +283,7 @@ describe('Inbox, as a team', () => {
       // the missing WhatsApp setup, which a test account has none of.
       cy.request({ method: 'POST', url: '/api/whatsapp/send', failOnStatusCode: false, body: { phoneNumber: '+34688776655', templateName: 'hola', templateLanguage: 'es', variables: [] } }).then((res) => {
         expect(res.status).to.eq(400)
-        expect(JSON.stringify(res.body)).to.contain('WhatsApp is not configured')
+        expect(JSON.stringify(res.body)).to.contain('WhatsApp is not connected')
       })
     })
   })

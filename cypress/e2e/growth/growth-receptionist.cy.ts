@@ -104,7 +104,7 @@ describe('Growth AI receptionist', () => {
     cy.get('[data-test="mode-draft"]').click()
     cy.get('[data-test="no-channel-warning"]').should('contain', 'No channel is connected')
     // And each unconnected channel says where it is set up.
-    cy.get('[data-test="channel-whatsapp-setup"]').should('have.attr', 'href', '/settings/whatsapp')
+    cy.get('[data-test="channel-whatsapp-setup"]').should('have.attr', 'href', '/settings/integrations')
   })
 
   it('walks a new clinic through what is left to do, and stops once it is done', () => {
@@ -215,7 +215,7 @@ describe('Growth AI receptionist', () => {
     cy.get('[data-test="channel-messenger"]').should('contain', 'Not set up')
     cy.get('[data-test="channel-web-chat"]').should('contain', 'Not set up')
     cy.get('[data-test="channel-web-chat-setup"]').should('have.attr', 'href', '/settings/webchat')
-    cy.get('[data-test="channel-instagram-setup"]').should('have.attr', 'href', '/settings/instagram')
+    cy.get('[data-test="channel-instagram-setup"]').should('have.attr', 'href', '/settings/integrations')
     cy.get('[data-test="channel-sms"]').should('contain', 'Not available yet')
   })
 

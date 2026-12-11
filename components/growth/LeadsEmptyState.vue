@@ -11,7 +11,7 @@ const t = useT()
 // to connect it. Nothing here read the account, so nothing here was true for
 // anyone in particular. The ways in are listed instead, without a state.
 const steps = [
-  { label: t('Connect WhatsApp, Instagram, Messenger or your website chat', 'Conecta WhatsApp, Instagram, Messenger o el chat de tu web'), to: '/settings/whatsapp' },
+  { label: t('Connect WhatsApp, Instagram, Messenger or your website chat', 'Conecta WhatsApp, Instagram, Messenger o el chat de tu web'), to: '/settings/integrations' },
   { label: t('Connect your Meta lead ad forms', 'Conecta los formularios de tus anuncios de Meta'), to: '/settings/leads' },
   { label: t('Turn on the AI receptionist', 'Activa la recepcionista IA'), to: '/growth/receptionist' },
 ]
@@ -41,7 +41,7 @@ const steps = [
 
       <div class="flex flex-wrap justify-center gap-2">
         <NuxtLink
-          to="/settings/whatsapp"
+          to="/settings/integrations"
           class="flex h-9 touch:h-11 items-center rounded-ctl bg-brand px-4 text-[12.5px] font-normal text-brand-on hover:bg-brand-hover"
         >{{ t('Connect WhatsApp', 'Conectar WhatsApp') }}</NuxtLink>
         <button

@@ -53,7 +53,7 @@ describe('Settings, regrouped', () => {
       cy.visit('/settings/messages')
       cy.get('[data-cy="messages-settings"][data-ready="true"]')
       cy.get('[data-cy="settings-tabs"] a').then(($tabs) => {
-        expect($tabs.toArray().map((a) => a.textContent?.trim())).to.deep.equal(['Messages', 'WhatsApp', 'Instagram & Messenger', 'Website chat', 'Saved Replies', 'Team alerts'])
+        expect($tabs.toArray().map((a) => a.textContent?.trim())).to.deep.equal(['Messages', 'WhatsApp', 'Website chat', 'Saved Replies', 'Team alerts'])
       })
       cy.get('[data-cy="settings-tabs"] a[aria-current="page"]').should('have.attr', 'href', '/settings/messages')
       cy.get('[data-cy="top-bar-settings-home"]').should('have.attr', 'href', '/settings')

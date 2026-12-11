@@ -1,79 +1,88 @@
 <script setup lang="ts">
-import type { Tables, TablesUpdate } from '~/types/database.types'
+import type { Tables } from '~/types/database.types'
 
-// Settings > Payments: how money comes in. The payment methods staff record
-// a payment with, card payments through Stripe and direct debits through
-// GoCardless -- the two methods that need a connection. These were two pages
-// (/settings/payment-methods now redirects here).
+// Settings > Pagos: how money comes in. The methods a payment is recorded
+// with, and the two services that charge on a schedule by themselves.
+//
+// «Lujo y simplicidad» (canvas 2, 11 Dec 2026): hairline rows, saved as they
+// change. Stripe and GoCardless are only their status here, with a link to
+// Integraciones, where their connection is made and managed (test, own keys,
+// disconnect). Both still land here on the way back from connecting, so the
+// "connected" and error notes stay on this page.
 
 const supabase = useSupabaseClient()
 const store = useAccountStore()
 const route = useRoute()
 useScrollToHash()
 const t = useT()
+const { showToast } = useToast()
 
-const connectAccountId = ref<string | null>(null)
-const publishableKey = ref('')
-const secretKey = ref('')
-const hasStoredSecretKey = ref(false)
-const webhookSecret = ref('')
-const hasStoredWebhookSecret = ref(false)
-const showLegacyForm = ref(false)
+const saveState = ref<'idle' | 'saving' | 'saved' | 'error'>('idle')
+
+// --- Stripe and GoCardless, as their status -----------------------------------
+const loading = ref(true)
+const stripeAccountId = ref<string | null>(null)
+const stripeOnKeys = ref(false)
+const stripeLive = ref<boolean | null>(null)
 // Patients paying their visits from the app (server/utils/appPayments.ts).
 const appPayments = ref(false)
 const savingAppPayments = ref(false)
 
-const { showToast } = useToast()
-const loading = ref(true)
-const saving = ref(false)
+interface GoCardlessStatus {
+  configured: boolean
+  connected: boolean
+  organisationId?: string | null
+  organisationName?: string | null
+  verifyUrl?: string | null
+  environment?: 'live' | 'sandbox' | null
+  verificationStatus?: string | null
+  revokedElsewhere?: boolean
+}
+const gocardless = ref<GoCardlessStatus | null>(null)
+const gocardlessFailed = ref(false)
 
-const testing = ref(false)
-const testResult = ref('')
-const testError = ref('')
-
-const connectError = ref(typeof route.query.stripe_error === 'string' ? route.query.stripe_error : '')
-const justConnected = ref(route.query.stripe_connected === '1')
-// "Connect with Stripe" opens Stripe in a new tab, so the OAuth callback lands
-// in THAT tab. This flag is what tells the page it is the tab that came back
-// from Stripe, which the person can close, rather than the one they started in.
+// From the OAuth redirects' query strings, then stripped so a refresh does not
+// keep showing a stale result.
+const stripeError = ref(typeof route.query.stripe_error === 'string' ? route.query.stripe_error : '')
+const stripeJustConnected = ref(route.query.stripe_connected === '1')
+// "Connect" opens Stripe in a new tab, so its callback lands in THAT tab.
 const returnedFromStripe = route.query.stripe_connected === '1'
-
-const webhookUrl = ref('')
+const gocardlessError = ref(typeof route.query.gocardless_error === 'string' ? route.query.gocardless_error : '')
+const gocardlessJustConnected = ref(route.query.gocardless === 'connected')
 onMounted(() => {
-  webhookUrl.value = `${window.location.origin}/api/stripe/webhook/${store.accountId}`
-  // These come from the OAuth redirect's query string -- strip them so a
-  // plain page refresh doesn't keep re-showing a stale result forever.
-  if (route.query.stripe_error || route.query.stripe_connected) {
-    navigateTo({ path: route.path }, { replace: true })
+  if (route.query.stripe_error || route.query.stripe_connected || route.query.gocardless_error || route.query.gocardless) {
+    const { stripe_error: _a, stripe_connected: _b, gocardless: _c, gocardless_error: _d, ...rest } = route.query
+    navigateTo({ path: route.path, query: rest, hash: route.hash }, { replace: true })
   }
 })
 
-// The tab the person started in stays open on "not connected" while they go
-// through Stripe in the other one. Re-read the connection when they come back
-// to it, so it does not keep offering a connection that already exists.
-let refreshing = false
-async function refreshConnection() {
-  if (refreshing || loading.value || connectAccountId.value || !store.accountId) return
-  refreshing = true
-  try {
-    const { data } = await supabase
-      .from('accounts')
-      .select('stripe_connect_account_id, stripe_publishable_key, stripe_app_payments_enabled')
-      .eq('id', store.accountId)
-      .maybeSingle()
-    if (!data?.stripe_connect_account_id) return
-    connectAccountId.value = data.stripe_connect_account_id
-    appPayments.value = data.stripe_app_payments_enabled ?? false
-    publishableKey.value = data.stripe_publishable_key ?? ''
-    showLegacyForm.value = false
-    connectError.value = ''
-    justConnected.value = true
-  } finally {
-    refreshing = false
+async function loadConnections() {
+  const [{ data }, secrets, gc] = await Promise.all([
+    supabase.from('accounts').select('stripe_connect_account_id, stripe_app_payments_enabled').eq('id', store.accountId!).maybeSingle(),
+    useStaffFetch<{ stripeSecretKey: boolean }>('/api/stripe/secrets').catch(() => ({ stripeSecretKey: false })),
+    // refresh=1 re-reads the verification status from GoCardless, which is
+    // also what its return from its verification pages relies on.
+    useStaffFetch<GoCardlessStatus>('/api/gocardless/status', { query: { refresh: '1' } }).catch(() => null),
+  ])
+  stripeAccountId.value = data?.stripe_connect_account_id ?? null
+  appPayments.value = data?.stripe_app_payments_enabled ?? false
+  stripeOnKeys.value = !stripeAccountId.value && secrets.stripeSecretKey
+  gocardless.value = gc
+  gocardlessFailed.value = gc === null
+  loading.value = false
+  // Live or test, said beside the account: only Stripe knows.
+  if (stripeAccountId.value) {
+    useStaffFetch<{ livemode: boolean }>('/api/stripe/test-connection', { method: 'POST' })
+      .then((r) => (stripeLive.value = r.livemode))
+      .catch(() => (stripeLive.value = null))
   }
 }
+onMounted(loadConnections)
+
+// The tab the person started in stays open on "not connected" while they go
+// through Stripe in the other one: catch up when they come back to it.
 function onReturnToTab() {
-  if (document.visibilityState === 'visible') refreshConnection()
+  if (document.visibilityState === 'visible' && !loading.value && !stripeAccountId.value) loadConnections()
 }
 onMounted(() => {
   document.addEventListener('visibilitychange', onReturnToTab)
@@ -84,109 +93,35 @@ onBeforeUnmount(() => {
   window.removeEventListener('focus', onReturnToTab)
 })
 
-async function load() {
-  loading.value = true
-  const { data } = await supabase
-    .from('accounts')
-    .select('stripe_connect_account_id, stripe_publishable_key, stripe_app_payments_enabled')
-    .eq('id', store.accountId!)
-    .maybeSingle()
-  connectAccountId.value = data?.stripe_connect_account_id ?? null
-  appPayments.value = data?.stripe_app_payments_enabled ?? false
-  publishableKey.value = data?.stripe_publishable_key ?? ''
-  // The secrets are not selectable from here any more -- account_secrets
-  // grants nothing to the browser. This endpoint reports only whether each is
-  // set, which is all the form ever displayed.
-  try {
-    const status = await useStaffFetch<{ stripeSecretKey: boolean; stripeWebhookSecret: boolean }>('/api/stripe/secrets')
-    hasStoredSecretKey.value = status.stripeSecretKey
-    hasStoredWebhookSecret.value = status.stripeWebhookSecret
-  } catch {
-    hasStoredSecretKey.value = false
-    hasStoredWebhookSecret.value = false
+const stripeLine = computed(() => {
+  if (stripeAccountId.value) {
+    const mode = stripeLive.value === null ? '' : stripeLive.value ? t(' · live mode', ' · modo real') : t(' · test mode', ' · modo de prueba')
+    return t(`Card · account ${stripeAccountId.value}${mode}`, `Tarjeta · cuenta ${stripeAccountId.value}${mode}`)
   }
-  showLegacyForm.value = !connectAccountId.value && hasStoredSecretKey.value
-  loading.value = false
-}
-onMounted(load)
+  if (stripeOnKeys.value) return t('Card · with your own API keys', 'Tarjeta · con tus propias claves')
+  return t('Card: bono instalments, memberships and saved cards.', 'Tarjeta: bonos a plazos, membresías y tarjetas guardadas.')
+})
 
-async function save() {
-  saving.value = true
-  const update: TablesUpdate<'accounts'> = {
-    stripe_publishable_key: publishableKey.value.trim() || null,
-  }
-
-  const { error: updateError } = await supabase.from('accounts').update(update).eq('id', store.accountId!)
-  if (updateError) {
-    saving.value = false
-    showToast(updateError.message, 'error')
-    return
-  }
-
-  // Separate endpoint, not part of the accounts update above, because the
-  // browser cannot write these columns at all any more.
-  if (secretKey.value.trim() || webhookSecret.value.trim()) {
-    try {
-      await useStaffFetch('/api/stripe/secrets', {
-        method: 'POST',
-        body: { secretKey: secretKey.value.trim(), webhookSecret: webhookSecret.value.trim() },
-      })
-    } catch (e: any) {
-      saving.value = false
-      showToast(e?.data?.statusMessage ?? e?.statusMessage ?? t('Could not save the Stripe keys', 'No se pudieron guardar las claves de Stripe'), 'error')
-      return
-    }
-  }
-
-  saving.value = false
-  showToast(t('Saved', 'Guardado'))
-  if (secretKey.value.trim()) hasStoredSecretKey.value = true
-  if (webhookSecret.value.trim()) hasStoredWebhookSecret.value = true
-  secretKey.value = ''
-  webhookSecret.value = ''
-}
+// "successful" is the only state in which GoCardless pays out.
+const gcUnverified = computed(() => gocardless.value?.connected && gocardless.value.verificationStatus && gocardless.value.verificationStatus !== 'successful')
+const gcActionRequired = computed(() => gcUnverified.value && gocardless.value?.verificationStatus === 'action_required')
+const showGoCardless = computed(() => gocardlessFailed.value || gocardless.value?.configured || gocardless.value?.connected)
 
 async function toggleAppPayments(on: boolean) {
   savingAppPayments.value = true
-  const { error: updateError } = await supabase.from('accounts').update({ stripe_app_payments_enabled: on }).eq('id', store.accountId!)
+  saveState.value = 'saving'
+  const { data, error } = await supabase.from('accounts').update({ stripe_app_payments_enabled: on }).eq('id', store.accountId!).select('id')
   savingAppPayments.value = false
-  if (updateError) {
-    showToast(updateError.message, 'error')
+  if (error || !data?.length) {
+    saveState.value = 'error'
+    showToast(error?.message ?? t('This change was not saved.', 'No se ha guardado el cambio.'), 'error')
     return
   }
   appPayments.value = on
+  saveState.value = 'saved'
 }
 
-async function testConnection() {
-  testing.value = true
-  testResult.value = ''
-  testError.value = ''
-  try {
-    const res = await useStaffFetch<{ livemode: boolean }>('/api/stripe/test-connection', { method: 'POST' })
-    testResult.value = res.livemode ? t('Connected — live mode.', 'Conectado — modo real.') : t('Connected — test mode.', 'Conectado — modo de prueba.')
-  } catch (err: any) {
-    testError.value = err?.data?.statusMessage ?? t('Connection failed', 'Error de conexión')
-  } finally {
-    testing.value = false
-  }
-}
-
-// Asked in an in-app dialog rather than confirm(), which states the question
-// with none of the consequences.
-const disconnectOpen = ref(false)
-async function disconnect() {
-  // Through the server, which also revokes QuiroFlow's access in Stripe.
-  try {
-    await useStaffFetch('/api/stripe/connect/disconnect', { method: 'POST' })
-  } catch (e: any) {
-    showToast(e?.data?.statusMessage ?? e?.message ?? t('Stripe is still connected.', 'Stripe sigue conectado.'), 'error')
-    return
-  }
-  connectAccountId.value = null
-  disconnectOpen.value = false
-}
-
-// --- payment methods, formerly /settings/payment-methods ---
+// --- payment methods ------------------------------------------------------------
 
 // The pickers cache this list; without invalidating, a method added here
 // would not appear on a Billing tab until a full page reload.
@@ -196,41 +131,44 @@ const methods = ref<Tables<'payment_methods'>[]>([])
 const methodUses = ref<Record<string, number>>({})
 const methodsLoading = ref(true)
 const newMethod = ref('')
+const adding = ref(false)
 const addingMethod = ref(false)
 const methodError = ref('')
 
 async function loadMethods() {
   // is_system excluded: 'credit' and 'write_off' exist as rows so payments can
   // reference them, but they carry behaviour and renaming or deactivating one
-  // would break the forms that special-case them. They are shown below as
-  // built in, not managed here.
+  // would break the forms that special-case them.
   const { data } = await supabase.from('payment_methods').select('*').eq('is_system', false).order('sort_order').order('name')
   methods.value = data ?? []
   invalidatePaymentMethods()
   methodsLoading.value = false
   // How many payments name each method: what decides whether it can be
-  // deleted at all (the foreign key refuses a used one), so the page offers
-  // Delete only where it would work.
+  // deleted at all (the foreign key refuses a used one).
   const counts = await Promise.all(methods.value.map((m) => supabase.from('payments').select('id', { count: 'exact', head: true }).eq('method', m.key)))
-  methodUses.value = Object.fromEntries(methods.value.map((m, i) => [m.id, counts[i].count ?? 0]))
+  methodUses.value = Object.fromEntries(methods.value.map((m, i) => [m.id, counts[i]!.count ?? 0]))
 }
 onMounted(loadMethods)
 
 function usesLabel(m: Tables<'payment_methods'>) {
   const n = methodUses.value[m.id]
   if (n === undefined) return ''
-  if (n === 0) return t('Not used yet', 'Aún sin usar')
+  if (n === 0) return t('Not used', 'Sin usar')
   return n === 1 ? t('1 payment', '1 pago') : t(`${n} payments`, `${n} pagos`)
 }
 
 // The key is what gets written to payments.method and never changes again --
-// the name above it is a label staff can re-word whenever they like. Deriving
-// it from the name once, here, is what lets "Transferencia bancaria" be
-// renamed to "Transferencia" later without orphaning the payments taken under
-// the old wording.
+// the name is a label staff can re-word whenever they like. Deriving it from
+// the name once, here, is what lets "Transferencia bancaria" be renamed to
+// "Transferencia" later without orphaning the payments taken under it.
 function keyFrom(name: string) {
-  const base = name.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '')
+  const base = name.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '')
   return base || 'method'
+}
+
+function openAdd() {
+  adding.value = true
+  nextTick(() => document.querySelector<HTMLInputElement>('[data-cy="method-new-name"]')?.focus())
 }
 
 async function addMethod() {
@@ -238,9 +176,6 @@ async function addMethod() {
   if (!newMethod.value.trim()) return
   addingMethod.value = true
   let key = keyFrom(newMethod.value)
-  // Two methods a staff member would read as different ("Bizum" and "bizum ")
-  // collapse to one key, and the unique index would refuse the second with a
-  // constraint message nobody can act on.
   // credit and write_off are hidden rows, not absent ones: a method called
   // "Credit" collided with them and failed with a raw duplicate-key error.
   const taken = new Set([...methods.value.map((m) => m.key), 'credit', 'write_off'])
@@ -261,12 +196,49 @@ async function addMethod() {
     return
   }
   newMethod.value = ''
+  adding.value = false
+  saveState.value = 'saved'
   await loadMethods()
 }
 
 async function toggleActive(method: Tables<'payment_methods'>, active: boolean) {
   method.is_active = active
-  await supabase.from('payment_methods').update({ is_active: active }).eq('id', method.id)
+  saveState.value = 'saving'
+  const { error } = await supabase.from('payment_methods').update({ is_active: active }).eq('id', method.id)
+  if (error) {
+    method.is_active = !active
+    saveState.value = 'error'
+    showToast(error.message, 'error')
+    return
+  }
+  saveState.value = 'saved'
+  invalidatePaymentMethods()
+}
+
+// Rename, like a room: the pencil opens the name in place.
+const renamingId = ref<string | null>(null)
+const renameValue = ref('')
+function startRename(m: Tables<'payment_methods'>) {
+  renamingId.value = m.id
+  renameValue.value = methodLabel(m)
+  nextTick(() => document.querySelector<HTMLInputElement>('[data-cy="method-rename-input"]')?.focus())
+}
+async function saveRename(m: Tables<'payment_methods'>) {
+  const name = renameValue.value.trim()
+  if (!name || name === methodLabel(m)) {
+    renamingId.value = null
+    return
+  }
+  saveState.value = 'saving'
+  const { error } = await supabase.from('payment_methods').update({ name }).eq('id', m.id)
+  if (error) {
+    saveState.value = 'error'
+    showToast(error.message, 'error')
+    return
+  }
+  m.name = name
+  renamingId.value = null
+  saveState.value = 'saved'
   invalidatePaymentMethods()
 }
 
@@ -281,70 +253,67 @@ async function removeMethod(method: Tables<'payment_methods'>) {
       'This method has payments recorded against it, so it cannot be deleted. Turn it off instead — it disappears from the payment forms and the history stays intact.',
       'Este método tiene pagos registrados, así que no se puede eliminar. Desactívalo en su lugar: desaparece de los formularios de pago y el historial se mantiene.',
     )
-    await loadMethods()
-    return
   }
   await loadMethods()
 }
 
-// A line icon per well-known method; anything a clinic adds gets the generic one.
-const METHOD_ICONS: Record<string, string> = {
-  cash: 'M3 7h18v10H3zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 10v4M18 10v4',
-  card: 'M3 5h18v14H3zM3 10h18M7 15h4',
-  bizum: 'M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2',
-  transfer: 'M3 10l9-6 9 6M5 10v8M9 10v8M15 10v8M19 10v8M3 20h18',
-}
-const GENERIC_ICON = 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6'
+const iconBtn = 'flex h-[34px] w-[34px] touch:h-11 touch:w-11 shrink-0 items-center justify-center rounded-ctl bg-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900 disabled:opacity-40'
+const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none'
+const hint = 'text-[13px] leading-snug text-ink-500'
+const h2 = 'text-[16px] font-medium text-ink-900'
+const row = 'flex min-h-[56px] items-center gap-3 border-t border-line-row py-2'
 </script>
-
 
 <template>
   <div class="flex h-full flex-col">
     <PageHeader :title="t('Payments', 'Pagos')" />
-    <div class="flex-1 overflow-y-auto">
+    <div class="flex-1 overflow-y-auto bg-surface">
       <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />
-        <div class="flex min-w-0 max-w-[820px] flex-1 flex-col gap-4" data-cy="payments-settings" :data-ready="methodsLoading || loading ? undefined : 'true'">
-          <p class="text-[13.5px] text-ink-muted">
-            {{ t('How money comes in: the methods staff record a payment with, and card payments through Stripe.', 'Cómo entra el dinero: los métodos con los que se registra un pago, y los cobros con tarjeta mediante Stripe.') }}
-          </p>
+        <div class="flex min-w-0 max-w-[820px] flex-1 flex-col gap-10" data-cy="payments-settings" :data-ready="methodsLoading || loading ? undefined : 'true'">
+          <header class="flex flex-col gap-1.5">
+            <h2 class="hidden text-[18px] font-semibold tracking-tightTitle text-ink-900 lg:block">{{ t('Payments', 'Pagos') }}</h2>
+            <p :class="hint">{{ t('How money comes in: the methods a payment is recorded with, and the automatic charges.', 'Cómo entra el dinero: los métodos con los que se registra un pago y los cobros automáticos.') }}</p>
+          </header>
 
           <!-- Payment methods -->
-          <section aria-labelledby="h-methods" class="overflow-hidden rounded-card border border-line bg-surface">
-            <div class="flex items-baseline gap-3 px-[18px] pb-3 pt-4">
-              <div class="flex-1">
-                <h2 id="h-methods" class="text-[16px] font-semibold text-ink-900">{{ t(`Payment methods · ${methods.length}`, `Métodos de pago · ${methods.length}`) }}</h2>
-                <p class="mt-1 text-[13px] text-ink-muted">
-                  {{ t('What staff pick when they record a payment. Turn one off to stop offering it; payments already taken keep it.', 'Lo que elige el personal al registrar un pago. Desactiva uno para dejar de ofrecerlo; los pagos ya registrados lo conservan.') }}
-                </p>
-              </div>
-              <span class="text-[13px] text-ink-muted max-sm:hidden">{{ t('Offered', 'Disponible') }}</span>
+          <section aria-labelledby="h-methods">
+            <div class="flex flex-col gap-1 pb-3">
+              <h3 id="h-methods" :class="h2">{{ t('Payment methods', 'Métodos de pago') }}</h3>
+              <p :class="hint">{{ t('What is picked when a payment is recorded. Turning one off stops offering it; its payments stay as they are.', 'Lo que se elige al registrar un pago. Apagar uno deja de ofrecerlo; sus pagos se quedan como están.') }}</p>
             </div>
 
             <template v-if="methodsLoading">
-              <div v-for="i in 3" :key="i" class="flex items-center gap-3.5 border-t border-line-row px-[18px] py-4">
-                <UiSkeleton class="h-9 w-9 rounded-ctl" />
-                <UiSkeleton class="h-4 w-32 rounded-ctlSm" />
-              </div>
+              <div v-for="i in 3" :key="i" :class="row"><UiSkeleton class="h-4 w-32 rounded-ctlSm" /></div>
             </template>
 
-            <div v-for="m in methods" :key="m.id" data-cy="method-row" class="flex min-h-[64px] items-center gap-3.5 border-t border-line-row px-[18px] py-2.5">
-              <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctl" :class="m.is_active ? 'bg-brand-tint text-brand-text' : 'bg-chip-bg text-ink-muted'" aria-hidden="true">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path :d="METHOD_ICONS[m.key] ?? GENERIC_ICON" /></svg>
-              </span>
-              <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-                <strong class="text-[15px]" :class="m.is_active ? 'text-ink-900' : 'text-ink-500'" data-cy="method-name">{{ methodLabel(m) }}</strong>
-                <span class="text-[13px] text-ink-muted" data-cy="method-uses">{{ usesLabel(m) }}</span>
-              </div>
+            <div v-for="m in methods" :key="m.id" data-cy="method-row" :class="row">
+              <form v-if="renamingId === m.id" class="flex min-w-0 flex-1 items-center gap-1.5" @submit.prevent="saveRename(m)">
+                <input v-model="renameValue" data-cy="method-rename-input" type="text" maxlength="40" :aria-label="t('Method name', 'Nombre del método')" :class="[inputClass, 'w-full max-w-[280px]']" @keydown.esc="renamingId = null" />
+                <button type="submit" data-cy="method-rename-save" :class="iconBtn" :aria-label="t('Save', 'Guardar')" :title="t('Save', 'Guardar')">
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5" /></svg>
+                </button>
+                <button type="button" :class="iconBtn" :aria-label="t('Cancel', 'Cancelar')" :title="t('Cancel', 'Cancelar')" @click="renamingId = null">
+                  <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+                </button>
+              </form>
+              <template v-else>
+                <span class="min-w-0 flex-1 truncate text-[14.5px]" :class="m.is_active ? 'text-ink-900' : 'text-ink-500'" data-cy="method-name">{{ methodLabel(m) }}</span>
+                <span class="text-[13px] text-ink-500" data-cy="method-uses">{{ usesLabel(m) }}</span>
+                <button type="button" data-cy="method-rename" :class="iconBtn" :aria-label="t(`Rename ${methodLabel(m)}`, `Renombrar ${methodLabel(m)}`)" :title="t('Rename', 'Renombrar')" @click="startRename(m)">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg>
+                </button>
+              </template>
               <button
-                v-if="methodUses[m.id] === 0"
+                v-if="methodUses[m.id] === 0 && renamingId !== m.id"
                 type="button"
                 data-cy="method-delete"
-                class="flex h-9 w-9 touch:h-11 touch:w-11 shrink-0 items-center justify-center rounded-ctl text-ink-muted hover:bg-surface-subtle hover:text-ink-700"
+                :class="iconBtn"
                 :aria-label="t(`Delete ${methodLabel(m)}`, `Eliminar ${methodLabel(m)}`)"
+                :title="t('Delete', 'Eliminar')"
                 @click="removeMethod(m)"
               >
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
               </button>
               <button
                 type="button"
@@ -352,177 +321,122 @@ const GENERIC_ICON = 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6'
                 data-cy="method-active"
                 :aria-checked="m.is_active"
                 :aria-label="t(`Offer ${methodLabel(m)}`, `Ofrecer ${methodLabel(m)}`)"
-                class="relative h-[26px] w-11 shrink-0 rounded-full"
-                :class="m.is_active ? 'bg-brand' : 'bg-toggle-off'"
+                class="relative ml-1 h-[26px] w-11 shrink-0 rounded-full"
+                :class="m.is_active ? 'bg-ink-900' : 'bg-toggle-off'"
                 @click="toggleActive(m, !m.is_active)"
               >
-                <span class="absolute top-[3px] h-5 w-5 rounded-full bg-surface shadow-card left-[3px] transition-transform" :class="m.is_active ? 'translate-x-[18px]' : 'translate-x-0'" />
+                <span class="absolute left-[3px] top-[3px] h-5 w-5 rounded-full bg-surface shadow-card transition-transform" :class="m.is_active ? 'translate-x-[18px]' : 'translate-x-0'" />
               </button>
             </div>
 
-            <form class="flex flex-wrap items-center gap-2.5 border-t border-line-row bg-surface-subtle px-[18px] py-3" @submit.prevent="addMethod">
+            <form v-if="adding" :class="[row, 'border-b']" @submit.prevent="addMethod">
               <input
                 v-model="newMethod"
                 data-cy="method-new-name"
                 type="text"
-                :placeholder="t('Add a method, e.g. Cheque', 'Añade un método, ej. Cheque')"
+                maxlength="40"
+                :placeholder="t('e.g. Cheque', 'p. ej. Cheque')"
                 :aria-label="t('New payment method', 'Nuevo método de pago')"
-                class="h-9 touch:h-11 min-w-0 flex-1 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+                :class="[inputClass, 'min-w-0 flex-1 max-w-[280px]']"
+                @keydown.esc="adding = false"
               />
               <UiBtn type="submit" data-cy="method-add" :disabled="addingMethod || !newMethod.trim()">{{ addingMethod ? t('Adding…', 'Añadiendo…') : t('Add', 'Añadir') }}</UiBtn>
-              <p v-if="methodError" class="w-full text-[12.5px] font-normal text-danger-text" data-cy="method-error">{{ methodError }}</p>
+              <button type="button" :class="iconBtn" :aria-label="t('Cancel', 'Cancelar')" :title="t('Cancel', 'Cancelar')" @click="adding = false">
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+              </button>
             </form>
-
-            <div class="flex flex-col gap-2 border-t border-line px-[18px] pb-3.5 pt-3">
-              <span class="text-[12.5px] font-normal text-ink-500">{{ t('Built in, always available', 'Integrados, siempre disponibles') }}</span>
-              <div class="flex flex-wrap gap-2">
-                <span v-for="label in [t('Credit on account', 'Saldo a favor'), t('Write-off', 'Baja contable')]" :key="label" class="inline-flex h-7 items-center gap-1.5 rounded-ctl bg-chip-bg px-2.5 text-[13px] text-ink-500">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
-                  {{ label }}
-                </span>
-              </div>
-              <span class="text-[12.5px] text-ink-muted">{{ t('Tied to the patient’s real balance, so they are not managed here.', 'Vinculados al saldo real del paciente, así que no se gestionan aquí.') }}</span>
-            </div>
+            <button v-else type="button" data-cy="method-add-open" :class="[row, 'w-full border-b text-left text-[14px] text-ink-500 hover:text-ink-900']" @click="openAdd">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+              {{ t('Add method', 'Añadir método') }}
+            </button>
+            <p v-if="methodError" class="pt-2 text-[13px] text-danger-text" data-cy="method-error">{{ methodError }}</p>
           </section>
 
-          <!-- Stripe -->
-          <section aria-labelledby="h-stripe" class="overflow-hidden rounded-card border border-line bg-surface" data-cy="stripe-section">
-            <div class="flex items-start gap-3.5 px-[18px] py-4">
-              <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-ctl bg-brand-tint text-brand-text" aria-hidden="true">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 10h18M7 15h4" /></svg>
-              </span>
-              <div class="flex min-w-0 flex-1 flex-col gap-1">
-                <div class="flex flex-wrap items-center gap-2.5">
-                  <h2 id="h-stripe" class="text-[16px] font-semibold text-ink-900">{{ t('Card payments with Stripe', 'Cobros con tarjeta con Stripe') }}</h2>
-                  <UiSkeleton v-if="loading" class="h-6 w-24 rounded-pill" />
-                  <UiPill v-else-if="connectAccountId" tone="success" dot data-cy="stripe-status">{{ t('Connected', 'Conectado') }}</UiPill>
-                  <UiPill v-else-if="hasStoredSecretKey" tone="neutral" data-cy="stripe-status">{{ t('Using API keys', 'Con claves de API') }}</UiPill>
-                  <UiPill v-else tone="neutral" data-cy="stripe-status">{{ t('Not connected', 'Sin conectar') }}</UiPill>
-                </div>
-                <p class="text-[13.5px] leading-snug text-ink-500">
-                  {{ t('Charges a patient’s saved card on a schedule, without anyone at the desk doing it.', 'Cobra la tarjeta guardada de un paciente según un calendario, sin que nadie en recepción tenga que hacerlo.') }}
-                </p>
-              </div>
+          <!-- Automatic charges: status only; managed in Integrations -->
+          <section id="collections" aria-labelledby="h-collections" class="scroll-mt-4">
+            <div class="flex flex-col gap-1 pb-3">
+              <h3 id="h-collections" :class="h2">{{ t('Automatic charges', 'Cobros automáticos') }}</h3>
+              <p :class="hint">{{ t('They charge the patient on a schedule, without anyone at the desk doing it: bono instalments, memberships and saved cards.', 'Cobran al paciente según un calendario, sin que nadie en recepción lo haga: bonos a plazos, membresías y tarjetas guardadas.') }}</p>
             </div>
 
-            <div v-if="justConnected" data-cy="stripe-connected-banner" class="mx-[18px] mb-3 rounded-ctl border border-success-border bg-success-bg px-3 py-2.5 text-[13px] text-success-deep">
+            <p v-if="stripeJustConnected" data-cy="stripe-connected-banner" class="border-t border-line-row py-2.5 text-[13px] text-success-text">
               {{ t('Stripe account connected.', 'Cuenta de Stripe conectada.') }}
-              <template v-if="returnedFromStripe">
-                {{ t('You can close this tab: the one you started from is up to date.', 'Puedes cerrar esta pestaña: la que dejaste abierta ya está actualizada.') }}
-              </template>
+              <template v-if="returnedFromStripe">{{ t('You can close this tab: the one you started from is up to date.', 'Puedes cerrar esta pestaña: la que dejaste abierta ya está actualizada.') }}</template>
+            </p>
+            <p v-if="stripeError" class="border-t border-line-row py-2.5 text-[13px] text-danger-text">{{ stripeError }}</p>
+            <p v-if="gocardlessJustConnected" class="border-t border-line-row py-2.5 text-[13px] text-success-text" data-cy="gocardless-connected">
+              {{ t('GoCardless account connected. Next, match your patients’ direct debits in Settings › Import.', 'Cuenta de GoCardless conectada. Ahora empareja las domiciliaciones de tus pacientes en Ajustes › Importar.') }}
+            </p>
+            <p v-if="gocardlessError" class="border-t border-line-row py-2.5 text-[13px] text-danger-text" data-cy="gocardless-error">{{ gocardlessError }}</p>
+
+            <div :class="[row, 'min-h-[64px]']" data-cy="stripe-section">
+              <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span class="text-[14.5px] text-ink-900">Stripe</span>
+                <span class="truncate text-[13px] text-ink-500">{{ stripeLine }}</span>
+              </span>
+              <UiSkeleton v-if="loading" class="h-4 w-20 rounded-ctlSm" />
+              <span v-else class="flex items-center gap-1.5 text-[13.5px]" :class="stripeAccountId || stripeOnKeys ? 'text-ink-900' : 'text-ink-500'" data-cy="stripe-status">
+                <span class="h-[7px] w-[7px] rounded-full" :class="stripeAccountId || stripeOnKeys ? 'bg-success-accent' : 'bg-toggle-off'" aria-hidden="true" />
+                {{ stripeAccountId ? t('Connected', 'Conectado') : stripeOnKeys ? t('Using API keys', 'Con claves de API') : t('Not connected', 'Sin conectar') }}
+              </span>
+              <NuxtLink to="/settings/integrations" :class="iconBtn" data-cy="stripe-open" :aria-label="t('Open Stripe in Integrations', 'Abrir Stripe en Integraciones')" :title="t('Open in Integrations', 'Abrir en Integraciones')">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg>
+              </NuxtLink>
             </div>
-            <div v-if="connectError" class="mx-[18px] mb-3 rounded-ctl border border-danger-border bg-danger-bg px-3 py-2.5 text-[13px] text-danger-text">{{ connectError }}</div>
 
-            <div class="grid grid-cols-1 gap-2.5 px-[18px] pb-4 sm:grid-cols-3">
-              <div v-for="use in [
-                { title: t('Bono instalments', 'Bonos a plazos'), text: t('Split a bono into scheduled charges.', 'Divide un bono en cobros programados.') },
-                { title: t('Membership renewals', 'Renovación de membresías'), text: t('Charged every period the plan sets.', 'Se cobra cada periodo que marca el plan.') },
-                { title: t('Saved cards', 'Tarjetas guardadas'), text: t('A patient adds a card once, from a link.', 'El paciente añade una tarjeta una vez, desde un enlace.') },
-              ]" :key="use.title" class="flex flex-col gap-1 rounded-ctl border border-line-row bg-surface-subtle px-3.5 py-3">
-                <strong class="text-[13.5px] text-ink-900">{{ use.title }}</strong>
-                <span class="text-[12.5px] text-ink-muted">{{ use.text }}</span>
-              </div>
+            <div v-if="showGoCardless || loading" :class="[row, 'min-h-[64px]']" data-cy="gocardless-section">
+              <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span class="text-[14.5px] text-ink-900">GoCardless</span>
+                <span v-if="gocardless?.connected" class="truncate text-[13px] text-ink-500">
+                  <span v-if="gocardless.organisationName" data-cy="gocardless-organisation-name">{{ gocardless.organisationName }}</span>
+                  <template v-if="gocardless.organisationName"> · </template>
+                  <span data-cy="gocardless-organisation-id">{{ gocardless.organisationId }}</span>
+                  <template v-if="gocardless.environment === 'sandbox'"> · {{ t('test mode', 'modo de prueba') }}</template>
+                </span>
+                <span v-else-if="gocardlessFailed" class="text-[13px] text-danger-text" data-cy="gocardless-load-error">{{ t('Could not check the connection. Collections are not affected.', 'No se pudo comprobar la conexión. Los cobros no se ven afectados.') }}</span>
+                <span v-else :class="hint">{{ t('SEPA direct debit for memberships.', 'Domiciliación SEPA de las membresías.') }}</span>
+                <span v-if="gocardless?.revokedElsewhere" class="text-[13px] text-warning-text">{{ t('Disconnected from your GoCardless dashboard. Connect again to keep collecting.', 'Se desconectó desde tu panel de GoCardless. Vuelve a conectar para seguir cobrando.') }}</span>
+                <span v-if="gcActionRequired" class="text-[13px] text-warning-text" data-cy="gocardless-unverified">
+                  {{ t('GoCardless needs more information before it can collect.', 'GoCardless necesita más información antes de poder cobrar.') }}
+                  <a v-if="gocardless?.verifyUrl" :href="gocardless.verifyUrl" class="underline underline-offset-[3px]" data-cy="gocardless-verify">{{ t('Verify in GoCardless', 'Verificar en GoCardless') }}</a>
+                </span>
+                <span v-else-if="gcUnverified" class="text-[13px] text-ink-500" data-cy="gocardless-unverified">{{ t('GoCardless is reviewing this account; it updates by itself.', 'GoCardless está revisando esta cuenta; se actualiza solo.') }}</span>
+              </span>
+              <UiSkeleton v-if="loading" class="h-4 w-20 rounded-ctlSm" />
+              <span v-else class="flex items-center gap-1.5 text-[13.5px]" :class="gocardless?.connected ? 'text-ink-900' : 'text-ink-500'" data-cy="gocardless-status">
+                <span class="h-[7px] w-[7px] rounded-full" :class="gcUnverified ? 'bg-warning-accent' : gocardless?.connected ? 'bg-success-accent' : 'bg-toggle-off'" aria-hidden="true" />
+                {{ gcActionRequired ? t('Verification needed', 'Falta verificar') : gcUnverified ? t('Pending verification', 'Pendiente de verificar') : gocardless?.connected ? t('Connected', 'Conectado') : gocardlessFailed ? t('Unavailable', 'No disponible') : t('Not connected', 'Sin conectar') }}
+              </span>
+              <NuxtLink to="/settings/integrations" :class="iconBtn" data-cy="gocardless-open" :aria-label="t('Open GoCardless in Integrations', 'Abrir GoCardless en Integraciones')" :title="t('Open in Integrations', 'Abrir en Integraciones')">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg>
+              </NuxtLink>
             </div>
 
-            <template v-if="!loading">
-              <div v-if="connectAccountId" class="flex flex-wrap items-center gap-3 border-t border-line-row px-[18px] py-3">
-                <span class="text-[13px] text-ink-muted">{{ t('Account', 'Cuenta') }}</span>
-                <code class="rounded-ctlSm bg-surface-page px-2 py-1 font-mono text-[12.5px] text-ink-500">{{ connectAccountId }}</code>
-                <span class="flex-1 text-[12.5px] text-ink-muted">{{ t('No webhook to set up.', 'Sin webhook que configurar.') }}</span>
-                <UiBtn :disabled="testing" data-cy="stripe-test" @click="testConnection">{{ testing ? t('Testing…', 'Probando…') : t('Test connection', 'Probar conexión') }}</UiBtn>
-                <UiBtn class="!border-danger-border !text-danger-text" data-cy="stripe-disconnect" @click="disconnectOpen = true">{{ t('Disconnect', 'Desconectar') }}</UiBtn>
-                <p v-if="testResult" class="w-full text-[12.5px] font-normal text-success-text">{{ testResult }}</p>
-                <p v-if="testError" class="w-full text-[12.5px] font-normal text-danger-text">{{ testError }}</p>
-              </div>
-              <div v-else class="flex flex-wrap items-center gap-3 border-t border-line-row px-[18px] py-3">
-                <span class="flex-1 text-[13.5px] text-ink-700">{{ t('Connect your Stripe account in one click. No API keys to copy.', 'Conecta tu cuenta de Stripe con un clic. Sin claves de API que copiar.') }}</span>
-                <!-- A new tab, so this page and anything unsaved on it stay
-                     where they are while the clinic goes through Stripe's
-                     onboarding. refreshConnection() catches up on return. -->
-                <a href="/api/stripe/connect/start" target="_blank" rel="noopener" data-cy="stripe-connect" class="inline-flex h-9 touch:h-11 items-center rounded-ctl border border-brand bg-brand px-3.5 text-[13px] font-normal text-brand-on hover:bg-brand-hover">
-                  {{ t('Connect with Stripe', 'Conectar con Stripe') }}
-                </a>
-              </div>
-
-              <!-- Only once Stripe can take the money. -->
-              <div v-if="connectAccountId || hasStoredSecretKey" class="flex items-center gap-3.5 border-t border-line-row px-[18px] py-3.5" data-cy="stripe-app-payments">
-                <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <strong class="text-[14px] text-ink-900">{{ t('Patients pay their visits from the app', 'Los pacientes pagan sus visitas desde la app') }}</strong>
-                  <span class="text-[12.5px] leading-snug text-ink-muted">
-                    {{ t(
-                      'With the card they save there: ahead of a booked visit, or for the one they have just had, at the visit’s own price. Each payment is recorded with its factura, as one taken at the desk. A visit they cancel is refunded to the card. Not offered to patients holding a bono.',
-                      'Con la tarjeta que guardan allí: por adelantado para una cita reservada, o la visita que acaban de tener, al precio de la visita. Cada pago queda registrado con su factura, como uno cobrado en recepción. Si cancelan la cita, se les devuelve a la tarjeta. No se ofrece a quien tiene un bono.',
-                    ) }}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  role="switch"
-                  data-cy="stripe-app-payments-toggle"
-                  :aria-checked="appPayments"
-                  :aria-label="t('Patients pay their visits from the app', 'Los pacientes pagan sus visitas desde la app')"
-                  :disabled="savingAppPayments"
-                  class="relative h-[26px] w-11 shrink-0 rounded-full disabled:opacity-60"
-                  :class="appPayments ? 'bg-brand' : 'bg-toggle-off'"
-                  @click="toggleAppPayments(!appPayments)"
-                >
-                  <span class="absolute top-[3px] h-5 w-5 rounded-full bg-surface shadow-card left-[3px] transition-transform" :class="appPayments ? 'translate-x-[18px]' : 'translate-x-0'" />
-                </button>
-              </div>
-
-              <div class="border-t border-line">
-                <button type="button" class="flex min-h-[48px] w-full items-center gap-2 px-[18px] text-left text-[13.5px] font-normal text-ink-500 hover:bg-surface-subtle" :aria-expanded="showLegacyForm" @click="showLegacyForm = !showLegacyForm">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="transition-transform" :class="showLegacyForm ? 'rotate-90' : ''"><path d="M9 6l6 6-6 6" /></svg>
-                  {{ t('Advanced: use your own Stripe API keys instead', 'Avanzado: usar tus propias claves de API de Stripe') }}
-                </button>
-                <form v-if="showLegacyForm" class="flex flex-col gap-3 px-[18px] pb-4" @submit.prevent="save">
-                  <p class="text-[12.5px] text-ink-muted">
-                    {{ t('Paste your own Stripe keys. Prefer "Connect with Stripe" when you can.', 'Pega tus propias claves de Stripe. Mejor "Conectar con Stripe" cuando sea posible.') }}
-                  </p>
-                  <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
-                    {{ t('Publishable key', 'Clave publicable') }}
-                    <input v-model="publishableKey" type="text" placeholder="pk_test_…" class="h-9 touch:h-11 max-w-[360px] rounded-ctl border border-line-control bg-surface px-3 text-[14px] font-normal text-ink-900 focus:border-brand focus:outline-none" />
-                  </label>
-                  <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
-                    {{ t('Secret key', 'Clave secreta') }}
-                    <input v-model="secretKey" type="password" autocomplete="off" :placeholder="hasStoredSecretKey ? '••••••••••••••••••••' : 'sk_test_…'" class="h-9 touch:h-11 max-w-[360px] rounded-ctl border border-line-control bg-surface px-3 text-[14px] font-normal text-ink-900 focus:border-brand focus:outline-none" />
-                  </label>
-                  <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
-                    {{ t('Webhook signing secret', 'Secreto de firma del webhook') }}
-                    <input v-model="webhookSecret" type="password" autocomplete="off" :placeholder="hasStoredWebhookSecret ? '••••••••••••••••••••' : 'whsec_…'" class="h-9 touch:h-11 max-w-[360px] rounded-ctl border border-line-control bg-surface px-3 text-[14px] font-normal text-ink-900 focus:border-brand focus:outline-none" />
-                  </label>
-                  <div class="rounded-ctl border border-line bg-surface-subtle p-3.5 text-[12.5px] leading-relaxed text-ink-500">
-                    {{ t('Register this URL in your Stripe dashboard under', 'Registra esta URL en tu panel de Stripe en') }} <strong>Developers → Webhooks</strong>, {{ t('listening for', 'escuchando') }}
-                    <code class="rounded-ctlSm bg-surface px-1 py-0.5">invoice.paid</code>, <code class="rounded-ctlSm bg-surface px-1 py-0.5">invoice.payment_failed</code>,
-                    <code class="rounded-ctlSm bg-surface px-1 py-0.5">subscription_schedule.updated</code>, <code class="rounded-ctlSm bg-surface px-1 py-0.5">subscription_schedule.released</code>,
-                    <code class="rounded-ctlSm bg-surface px-1 py-0.5">subscription_schedule.canceled</code> {{ t('and', 'y') }} <code class="rounded-ctlSm bg-surface px-1 py-0.5">setup_intent.succeeded</code>.
-                    <code class="mt-2 block overflow-x-auto rounded-ctlSm bg-surface px-2 py-1.5 text-ink-700">{{ webhookUrl }}</code>
-                  </div>
-                  <div>
-                    <UiBtn variant="primary" type="submit" :disabled="saving">{{ saving ? t('Saving…', 'Guardando…') : t('Save keys', 'Guardar claves') }}</UiBtn>
-                  </div>
-                </form>
-              </div>
-            </template>
+            <!-- Last, and only once Stripe can take the money. -->
+            <div v-if="!loading && (stripeAccountId || stripeOnKeys)" :class="[row, 'border-b']" data-cy="stripe-app-payments">
+              <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span id="app-payments-title" class="text-[14.5px] text-ink-900">{{ t('Patients pay their visits from the app', 'Los pacientes pagan sus visitas desde la app') }}</span>
+                <span :class="hint">{{ t('With the card they save in the app, before or after the visit. Not offered to anyone with a bono.', 'Con la tarjeta que guardan en la app, antes o después de la visita. No se ofrece a quien tiene bono.') }}</span>
+              </span>
+              <button
+                type="button"
+                role="switch"
+                data-cy="stripe-app-payments-toggle"
+                :aria-checked="appPayments"
+                aria-labelledby="app-payments-title"
+                :disabled="savingAppPayments"
+                class="relative h-[26px] w-11 shrink-0 rounded-full disabled:opacity-60"
+                :class="appPayments ? 'bg-ink-900' : 'bg-toggle-off'"
+                @click="toggleAppPayments(!appPayments)"
+              >
+                <span class="absolute left-[3px] top-[3px] h-5 w-5 rounded-full bg-surface shadow-card transition-transform" :class="appPayments ? 'translate-x-[18px]' : 'translate-x-0'" />
+              </button>
+            </div>
+            <div v-else class="border-b border-line-row" />
           </section>
-
-          <SettingsGoCardlessCard />
         </div>
       </div>
     </div>
-
-    <UiConfirmDialog
-      v-if="disconnectOpen"
-      tone="danger"
-      :title="t('Disconnect Stripe?', '¿Desconectar Stripe?')"
-      :confirm-label="t('Disconnect', 'Desconectar')"
-      :cancel-label="t('Cancel', 'Cancelar')"
-      @confirm="disconnect"
-      @cancel="disconnectOpen = false"
-    >
-      <p class="text-[14px] leading-snug text-ink-700">
-        {{ t('Schedules already running keep running on Stripe, but QuiroFlow cannot charge new cards until you connect again.', 'Los calendarios que ya están en marcha siguen en Stripe, pero QuiroFlow no puede cobrar tarjetas nuevas hasta que vuelvas a conectar.') }}
-      </p>
-    </UiConfirmDialog>
+    <SettingsSaveState :state="saveState" />
   </div>
 </template>

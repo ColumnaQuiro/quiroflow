@@ -1,4 +1,7 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+import type { Database } from '../types/database.types'
 import { bonoPaymentDescription } from '../utils/billingDescriptions'
+import { invoiceConceptFor } from '../utils/invoiceConcept'
 
 // Issuing the fiscal document for a payment.
 //
@@ -41,6 +44,19 @@ export function facturaDescription(input: IssueFacturaInput): string {
   if (input.purpose === 'visit') return 'Consulta'
   if (input.purpose === 'membership') return 'Membresía'
   return 'Saldo a cuenta para servicios en la clínica'
+}
+
+// The same input with the service's or bono's own «concepto en la factura» in
+// place of its name, where it has one (utils/invoiceConcept.ts). Shared with
+// issueFacturaServer so the desk and a webhook describe the same thing alike.
+export async function withInvoiceConcept(supabase: SupabaseClient<Database>, input: IssueFacturaInput): Promise<IssueFacturaInput> {
+  if (input.purpose === 'bono' && input.bono) {
+    return { ...input, bono: { ...input.bono, packageName: await invoiceConceptFor(supabase, input.accountId, 'bono', input.bono.packageName) } }
+  }
+  if (input.purpose === 'visit' && input.serviceName) {
+    return { ...input, serviceName: await invoiceConceptFor(supabase, input.accountId, 'service', input.serviceName) }
+  }
+  return input
 }
 
 export function facturaKind(input: IssueFacturaInput): 'simplified' | 'full' {
@@ -123,6 +139,7 @@ export function useFacturas() {
       .eq('id', input.accountId)
       .maybeSingle()
     const tax = facturaTaxFor(input.amountCents, taxDefaults)
+    const described = await withInvoiceConcept(supabase, input)
 
     // Recipient left null on purpose: it resolves from the patient record
     // when the document is rendered, so a NIF collected next week appears
@@ -133,7 +150,7 @@ export function useFacturas() {
       patientId: input.patientId,
       paymentId: input.paymentId,
       kind: facturaKind(input),
-      description: facturaDescription(input),
+      description: facturaDescription(described),
       amountCents: input.amountCents,
       tax,
     })

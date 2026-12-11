@@ -59,14 +59,16 @@ describe('The clinic facturas are issued under, and IVA', () => {
     cy.seedStaffAccount().then((account) => {
       cy.login(account.email, account.password)
       cy.visit('/settings/invoicing')
+      cy.intercept('PATCH', '**/rest/v1/accounts*').as('saveAccount')
       cy.get('[data-cy="factura-tax"]').scrollIntoView()
-      cy.get('[data-cy="tax-exempt"]').should('be.checked')
+      cy.get('[data-cy="tax-exempt"]').should('have.attr', 'aria-checked', 'true')
       cy.get('[data-cy="tax-exemption-code"]').should('have.value', 'E1')
 
-      cy.get('[data-cy="tax-taxed"]').check()
-      cy.get('[data-cy="tax-rate"]').clear().type('21')
-      cy.get('[data-cy="invoice-settings-save"]').click()
-      cy.get('[data-cy="invoice-settings-save"]').should('contain', 'Save changes')
+      // Saved as it is chosen: the rate starts at 21.
+      cy.get('[data-cy="tax-taxed"]').click()
+      cy.wait('@saveAccount')
+      cy.get('[data-cy="tax-rate"]').should('have.value', '21')
+      cy.get('[data-cy="settings-saved"]').should('have.attr', 'data-state', 'saved')
 
       // What the patient paid is split, so the total still matches the payment.
       factura(account, { number: 'F-2026-0002', amountCents: 12100, taxFromAccount: true }).then((row: any) => {
@@ -77,11 +79,10 @@ describe('The clinic facturas are issued under, and IVA', () => {
       })
 
       cy.reload()
-      cy.get('[data-cy="tax-taxed"]').should('be.checked')
+      cy.get('[data-cy="tax-taxed"]').should('have.attr', 'aria-checked', 'true')
       cy.get('[data-cy="tax-rate"]').should('have.value', '21')
-      cy.get('[data-cy="tax-exempt"]').check()
-      cy.get('[data-cy="invoice-settings-save"]').click()
-      cy.get('[data-cy="invoice-settings-save"]').should('contain', 'Save changes')
+      cy.get('[data-cy="tax-exempt"]').click()
+      cy.wait('@saveAccount')
       factura(account, { number: 'F-2026-0003', amountCents: 4500, taxFromAccount: true }).then((row: any) => {
         expect(row.tax_rate_bp).to.eq(0)
         expect(row.tax_exemption_code).to.eq('E1')
@@ -94,11 +95,12 @@ describe('The clinic facturas are issued under, and IVA', () => {
       cy.intercept('PATCH', '**/rest/v1/accounts*').as('saveAccount')
       cy.login(account.email, account.password)
       cy.visit('/settings/invoicing')
-      cy.get('[data-cy="tax-taxed"]').scrollIntoView().check()
-      cy.get('[data-cy="tax-rate"]').clear().type('veintiuno')
-      cy.get('[data-cy="invoice-settings-save"]').click()
+      cy.get('[data-cy="tax-taxed"]').scrollIntoView().click()
+      cy.wait('@saveAccount')
+      cy.get('[data-cy="tax-rate"]').clear().type('veintiuno').blur()
       cy.contains('between 0 and 30').should('be.visible')
-      cy.get('@saveAccount.all').should('have.length', 0)
+      // Only the switch to «with IVA», at 21: the word is never saved.
+      cy.get('@saveAccount.all').should('have.length', 1)
     })
   })
 })

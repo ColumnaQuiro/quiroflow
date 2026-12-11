@@ -65,7 +65,7 @@ describe('Settings › Integrations', () => {
       cy.get('[data-cy="integrations-connected"]').within(() => {
         cy.get('[data-cy="integration-whatsapp"]').should('contain.text', 'Connected').and('contain.text', '900800700600500')
         cy.get('[data-cy="integration-stripe"]').should('contain.text', 'Connected').and('contain.text', 'acct_demo123')
-        cy.get('[data-cy="integration-settings-stripe"]').should('have.attr', 'href', '/settings/payments#h-stripe')
+        cy.get('[data-cy="integration-settings-stripe"]').should('have.attr', 'href', '/settings/payments#collections')
         cy.get('[data-cy="integration-gocardless"]').should('contain.text', 'Verification needed').and('contain.text', 'Clínica Demo')
         // Made in Growth › Reputation, so that is where its Settings link goes.
         cy.get('[data-cy="integration-googleBusiness"]').should('contain.text', 'Connected').and('contain.text', 'Clínica Demo Centro')

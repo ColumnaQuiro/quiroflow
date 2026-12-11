@@ -5,7 +5,9 @@
 //
 // The connection is made here and configured where it always was: the
 // WhatsApp templates stay in Settings › WhatsApp, the payment methods in
-// Payments. Each card's Settings link goes to that page.
+// Payments. Each card's Settings link goes to that page. Stripe and GoCardless
+// are also MANAGED here, from the ⋯ on their cards (test, own keys,
+// disconnect): Payments only says whether each is connected (canvas 2).
 //
 // Integrations are optional, so an unconnected one is never a warning: it sits
 // in Available with a Connect button and says nothing about being missing.
@@ -54,6 +56,8 @@ interface Status {
   offered?: boolean
   /** Connected, and its live check has not answered yet: the card holds a placeholder where the details go. */
   checking?: boolean
+  /** Stripe on the clinic's own API keys rather than Connect: nothing to test or disconnect. */
+  viaKeys?: boolean
 }
 
 interface Integration {
@@ -210,14 +214,14 @@ const integrations = computed<Integration[]>(() => [
     description: t('Card payments at the desk, when booking online and in the patient app.', 'Cobros con tarjeta en recepción, al reservar online y en la app del paciente.'),
     brand: 'stripe',
     perm: 'billing_config',
-    settingsTo: '/settings/payments#h-stripe',
+    settingsTo: '/settings/payments#collections',
     // A redirect to Stripe, which comes back to Settings › Payments.
     connect: { label: t('Connect', 'Conectar'), to: '/api/stripe/connect/start', external: true },
     offered: Boolean(config.public.stripeConnectClientId),
     async load(reads) {
       const [data, secrets] = await Promise.all([reads.account(), useStaffFetch<{ stripeSecretKey: boolean }>('/api/stripe/secrets')])
       if (data?.stripe_connect_account_id) return { connected: true, account: t(`Account ${data.stripe_connect_account_id}`, `Cuenta ${data.stripe_connect_account_id}`) }
-      if (secrets.stripeSecretKey) return { connected: true, account: t('With API keys', 'Con claves de API') }
+      if (secrets.stripeSecretKey) return { connected: true, viaKeys: true, account: t('With API keys', 'Con claves de API') }
       return { connected: false }
     },
   },
@@ -227,7 +231,7 @@ const integrations = computed<Integration[]>(() => [
     description: t('Memberships collected from the patient’s bank account by SEPA direct debit.', 'Membresías cobradas de la cuenta bancaria del paciente por domiciliación SEPA.'),
     brand: 'gocardless',
     perm: 'billing_config',
-    settingsTo: '/settings/payments#h-gocardless',
+    settingsTo: '/settings/payments#collections',
     connect: { label: t('Connect', 'Conectar'), to: '/api/gocardless/connect/start', external: true },
     // Replaced by the status, which says whether this deployment has GoCardless.
     offered: true,
@@ -246,7 +250,7 @@ const integrations = computed<Integration[]>(() => [
           account,
           pill: { tone: 'warning', label: t('Verification needed', 'Falta verificar') },
           attention: t('More information is needed before this account can collect.', 'Hace falta más información antes de que esta cuenta pueda cobrar.'),
-          fix: s.verifyUrl ? { label: t('Verify in GoCardless', 'Verificar en GoCardless'), to: s.verifyUrl, external: true } : { label: t('Open', 'Abrir'), to: '/settings/payments#h-gocardless' },
+          fix: s.verifyUrl ? { label: t('Verify in GoCardless', 'Verificar en GoCardless'), to: s.verifyUrl, external: true } : { label: t('Open', 'Abrir'), to: '/settings/payments#collections' },
         }
       }
       // In review at GoCardless: nothing the clinic can do, so not a warning.
@@ -504,6 +508,12 @@ const failed = computed(() => rows.value.filter((r) => r.failed))
                       {{ t('Settings', 'Ajustes') }}
                       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" /></svg>
                     </NuxtLink>
+                    <SettingsPaymentConnectionMenu
+                      v-if="row.key === 'stripe' || row.key === 'gocardless'"
+                      :provider="row.key === 'stripe' ? 'stripe' : 'gocardless'"
+                      :connected="!row.status?.viaKeys"
+                      @changed="load"
+                    />
                   </div>
                 </article>
               </div>
@@ -530,6 +540,8 @@ const failed = computed(() => rows.value.filter((r) => r.failed))
                   </button>
                   <a v-else-if="row.connect.external" :href="row.connect.to" class="inline-flex h-8 shrink-0 items-center rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-normal text-ink-600 hover:border-line-controlHover touch:h-10" :data-cy="`integration-connect-${row.key}`">{{ row.connect.label }}</a>
                   <NuxtLink v-else :to="row.connect.to" class="inline-flex h-8 shrink-0 items-center rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-normal text-ink-600 hover:border-line-controlHover touch:h-10" :data-cy="`integration-connect-${row.key}`">{{ row.connect.label }}</NuxtLink>
+                  <!-- Stripe can also run on the clinic's own API keys, set from here. -->
+                  <SettingsPaymentConnectionMenu v-if="row.key === 'stripe'" provider="stripe" :connected="false" @changed="load" />
                 </li>
               </ul>
             </section>

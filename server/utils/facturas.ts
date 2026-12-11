@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '~/types/database.types'
 import { facturaTaxFor } from '~/utils/facturaTax'
 import { bonoPaymentDescription } from '~/utils/billingDescriptions'
+import { invoiceConceptFor } from '~/utils/invoiceConcept'
 
 // The server-side twin of useFacturas(). Money can also arrive without anyone
 // at a screen -- a Stripe autopay instalment on a bono, a membership renewal --
@@ -32,11 +33,14 @@ export async function issueFacturaServer(
   },
 ): Promise<string | null> {
   let description: string
+  // The bono's or service's own «concepto en la factura» where it has one
+  // (utils/invoiceConcept.ts), the same lookup the desk makes in useFacturas().
   if (input.purpose === 'bono' && input.bono) {
-    const { packageName, priceCents, sessionsTotal, installment } = input.bono
+    const { priceCents, sessionsTotal, installment } = input.bono
+    const packageName = await invoiceConceptFor(supabase, input.accountId, 'bono', input.bono.packageName)
     description = bonoPaymentDescription(packageName, input.amountCents, priceCents, sessionsTotal, installment)
   } else if (input.serviceName) {
-    description = input.serviceName
+    description = input.purpose === 'visit' ? await invoiceConceptFor(supabase, input.accountId, 'service', input.serviceName) : input.serviceName
   } else if (input.purpose === 'on_account') {
     description = 'Saldo a cuenta para servicios en la clínica'
   } else {

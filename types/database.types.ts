@@ -2542,9 +2542,9 @@ export type Database = {
       }
       appointment_types: {
         Row: {
-          class_capacity: number | null
           account_id: string
           archived_at: string | null
+          class_capacity: number | null
           color: string
           created_at: string
           default_price_cents: number
@@ -2555,6 +2555,7 @@ export type Database = {
           for_minors: boolean
           for_referrals: boolean
           id: string
+          invoice_concept: string | null
           name: string
           online_bookable_by: string
           online_booking_enabled: boolean
@@ -2563,18 +2564,18 @@ export type Database = {
           online_deposit_cents: number | null
           online_description: string | null
           online_max_days_ahead: number | null
+          online_payment_required: boolean
           online_slots_per_day: number | null
           online_translations: Json | null
           places_per_slot: number
           practitioner_ids: string[]
-          online_payment_required: boolean
           sort_order: number | null
           stage: string | null
         }
         Insert: {
-          class_capacity?: number | null
           account_id: string
           archived_at?: string | null
+          class_capacity?: number | null
           color?: string
           created_at?: string
           default_price_cents?: number
@@ -2585,6 +2586,7 @@ export type Database = {
           for_minors?: boolean
           for_referrals?: boolean
           id?: string
+          invoice_concept?: string | null
           name: string
           online_bookable_by?: string
           online_booking_enabled?: boolean
@@ -2593,18 +2595,18 @@ export type Database = {
           online_deposit_cents?: number | null
           online_description?: string | null
           online_max_days_ahead?: number | null
+          online_payment_required?: boolean
           online_slots_per_day?: number | null
           online_translations?: Json | null
           places_per_slot?: number
           practitioner_ids?: string[]
-          online_payment_required?: boolean
           sort_order?: number | null
           stage?: string | null
         }
         Update: {
-          class_capacity?: number | null
           account_id?: string
           archived_at?: string | null
+          class_capacity?: number | null
           color?: string
           created_at?: string
           default_price_cents?: number
@@ -2615,6 +2617,7 @@ export type Database = {
           for_minors?: boolean
           for_referrals?: boolean
           id?: string
+          invoice_concept?: string | null
           name?: string
           online_bookable_by?: string
           online_booking_enabled?: boolean
@@ -2623,11 +2626,11 @@ export type Database = {
           online_deposit_cents?: number | null
           online_description?: string | null
           online_max_days_ahead?: number | null
+          online_payment_required?: boolean
           online_slots_per_day?: number | null
           online_translations?: Json | null
           places_per_slot?: number
           practitioner_ids?: string[]
-          online_payment_required?: boolean
           sort_order?: number | null
           stage?: string | null
         }
@@ -6646,6 +6649,7 @@ export type Database = {
           external_reference: string | null
           id: string
           installment_options: Json
+          invoice_concept: string | null
           name: string
           price_cents: number
           session_count: number
@@ -6656,6 +6660,7 @@ export type Database = {
           external_reference?: string | null
           id?: string
           installment_options?: Json
+          invoice_concept?: string | null
           name: string
           price_cents?: number
           session_count: number
@@ -6666,6 +6671,7 @@ export type Database = {
           external_reference?: string | null
           id?: string
           installment_options?: Json
+          invoice_concept?: string | null
           name?: string
           price_cents?: number
           session_count?: number

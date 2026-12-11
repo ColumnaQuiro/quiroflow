@@ -1,5 +1,5 @@
 // Brings the section named in the address into view once the page is up:
-// Settings › Integrations links to /settings/payments#h-gocardless and
+// Settings › Integrations links to /settings/payments#collections and
 // /settings/leads#h-meta-ads, each the third card or so down its page.
 //
 // The router's own hash scrolling cannot do it here. It scrolls the window,

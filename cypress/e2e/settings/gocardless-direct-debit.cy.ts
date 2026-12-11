@@ -115,10 +115,16 @@ describe('GoCardless direct debit', () => {
         .should('eq', true)
 
       // Disconnecting revokes the token at GoCardless and forgets the
-      // organisation, and touches no mandate.
-      cy.get('[data-cy=gocardless-disconnect]').scrollIntoView().click({ force: true })
+      // organisation, and touches no mandate. It is done from the ⋯ on the
+      // GoCardless card in Integrations; Payments only shows the status.
+      cy.visit('/settings/integrations')
+      cy.get('[data-cy=integrations][data-ready=true]', SLOW)
+      cy.get('[data-cy=integration-menu-gocardless]').click()
+      cy.get('[data-cy=gocardless-disconnect]').click()
       cy.get('[data-cy=confirm-dialog]').should('contain.text', 'Disconnect GoCardless?')
       cy.get('[data-cy=confirm-dialog-confirm]').click()
+      cy.get('[data-cy=confirm-dialog]').should('not.exist')
+      cy.visit('/settings/payments')
       cy.get('[data-cy=gocardless-status]', SLOW).should('contain.text', 'Not connected')
       cy.task<{ revoked: string[] }>('gc:state').its('revoked').should('deep.equal', ['STUB-GC-TOKEN'])
       cy.task<{ gocardless_organisation_id: string | null }[]>('db:selectRows', { table: 'accounts', columns: 'gocardless_organisation_id', match: { id: s.account.accountId } })

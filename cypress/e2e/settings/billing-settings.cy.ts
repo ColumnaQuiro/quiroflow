@@ -1,5 +1,5 @@
-// Settings > Payments and Settings > Invoicing: five billing pages became
-// three (VeriFactu is the third, and has its own specs).
+// Settings > Payments, Invoicing and Receipts (VeriFactu has its own specs).
+// Receipts left Invoicing on 11 Dec 2026: a receipt is not a fiscal document.
 
 describe('Billing settings', () => {
   it('sends the old addresses to the pages that took them over', () => {
@@ -22,7 +22,7 @@ describe('Billing settings', () => {
       cy.login(account.email, account.password)
       cy.visit('/settings/invoicing')
       cy.get('[data-cy="invoicing-settings"][data-ready="true"]')
-      cy.get('[data-cy="ready-fiscal"]').should('contain', 'clinics complete')
+      cy.get('[data-cy="invoicing-status"]').should('be.visible')
       cy.get('[data-cy="fiscal-clinic"]').first().should('have.attr', 'href').and('match', /\/settings\/clinics\/.+#fiscal$/)
     })
   })
@@ -35,16 +35,17 @@ describe('Billing settings', () => {
     cy.seedStaffAccount().then((account) => {
       cy.intercept('PATCH', '**/rest/v1/accounts*').as('saveAccount')
       cy.login(account.email, account.password)
-      cy.visit('/settings/invoicing')
-      cy.get('[data-cy="invoicing-settings"][data-ready="true"]')
+      cy.visit('/settings/receipts')
+      cy.get('[data-cy="receipt-settings"][data-ready="true"]')
 
+      // Saved as it is switched: there is no Save button any more.
       cy.get('[data-cy="receipt-show-next"]').should('have.attr', 'aria-checked', 'true').click()
       cy.get('[data-cy="receipt-show-next"]').should('have.attr', 'aria-checked', 'false')
-      cy.get('[data-cy="invoice-settings-save"]').click()
       cy.wait('@saveAccount').its('request.body.hide_next_visit_on_invoices').should('eq', true)
+      cy.get('[data-cy="settings-saved"]').should('have.attr', 'data-state', 'saved')
 
       cy.reload()
-      cy.get('[data-cy="invoicing-settings"][data-ready="true"]')
+      cy.get('[data-cy="receipt-settings"][data-ready="true"]')
       cy.get('[data-cy="receipt-show-next"]').should('have.attr', 'aria-checked', 'false')
     })
   })
@@ -79,12 +80,13 @@ describe('Receipt options', () => {
           })
 
           cy.intercept('PATCH', '**/rest/v1/accounts*').as('saveAccount')
-          cy.visit('/settings/invoicing')
-          cy.get('[data-cy="invoicing-settings"][data-ready="true"]')
+          cy.visit('/settings/receipts')
+          cy.get('[data-cy="receipt-settings"][data-ready="true"]')
           cy.get('[data-cy="receipt-show-ssn"]').should('have.attr', 'aria-checked', 'true').click()
+          cy.wait('@saveAccount')
           cy.get('[data-cy="receipt-show-payments"]').click()
+          cy.wait('@saveAccount')
           cy.get('[data-cy="receipt-show-taxes"]').should('have.attr', 'aria-checked', 'false').click()
-          cy.get('[data-cy="invoice-settings-save"]').click()
           cy.wait('@saveAccount')
 
           receiptText(inv.id).then((text) => {
@@ -105,10 +107,9 @@ describe('Receipt options', () => {
 
       cy.intercept('PATCH', '**/rest/v1/accounts*').as('saveAccount')
       cy.login(account.email, account.password)
-      cy.visit('/settings/invoicing')
-      cy.get('[data-cy="invoicing-settings"][data-ready="true"]')
+      cy.visit('/settings/receipts')
+      cy.get('[data-cy="receipt-settings"][data-ready="true"]')
       cy.get('[data-cy="receipt-send-automatically"]').click()
-      cy.get('[data-cy="invoice-settings-save"]').click()
       cy.wait('@saveAccount').its('request.body.send_invoices_automatically_default').should('eq', true)
 
       cy.task('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Despues' }).then((after: any) => {

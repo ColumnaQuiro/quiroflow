@@ -59,6 +59,11 @@ const props = defineProps<{
   prefillAppointmentTypeId?: string
   /** The clinic's slot size, for the next-free-times search. */
   slotMinutes?: number
+  /**
+   * The clinic the visit is booked at: the column's, when the calendar shows
+   * every clinic («Todas las clínicas»). The sidebar's when not given.
+   */
+  clinicId?: string | null
 }>()
 
 const emit = defineEmits<{
@@ -69,6 +74,8 @@ const emit = defineEmits<{
 
 const supabase = useSupabaseClient()
 const store = useAccountStore()
+const clinicId = computed(() => props.clinicId ?? store.currentClinicId)
+const clinic = computed(() => store.clinics.find((c) => c.id === clinicId.value) ?? null)
 const { fire } = useAutomations()
 const { issueFactura } = useFacturas()
 const { phoneProblem } = usePhoneValidation()
@@ -203,12 +210,12 @@ function clinicOrPractitioners(clinicId: string, practIds: string[]) {
 let blocksRun = 0
 async function loadBlocks() {
   const run = ++blocksRun
-  if (!store.currentClinicId || !validTime.value) return
+  if (!clinicId.value || !validTime.value) return
   const from = new Date(startsAt.value)
   from.setHours(0, 0, 0, 0)
   const to = new Date(from)
   to.setDate(to.getDate() + SEARCH_DAYS)
-  const where = clinicOrPractitioners(store.currentClinicId, props.teamMembers.map((m) => m.id))
+  const where = clinicOrPractitioners(clinicId.value, props.teamMembers.map((m) => m.id))
   const { data: blk } = await supabase.from('availability_blocks').select('starts_at, ends_at, practitioner_id, room_id, clinic_id, note, public_holiday').or(where).lt('starts_at', to.toISOString()).gt('ends_at', from.toISOString())
   if (run !== blocksRun) return
   blocks.value = blk ?? []
@@ -227,7 +234,7 @@ const blockBusy = (b: BlockRow): Busy => ({ start: new Date(b.starts_at).getTime
 const isClosure = (b: BlockRow) =>
   b.practitioner_id === null &&
   b.room_id === null &&
-  b.clinic_id === store.currentClinicId &&
+  b.clinic_id === clinicId.value &&
   (!!b.public_holiday || new Date(b.ends_at).getTime() - new Date(b.starts_at).getTime() >= 20 * 3600 * 1000)
 function closureOver(s: number, e: number): BlockRow | null {
   return blocks.value.find((b) => isClosure(b) && new Date(b.starts_at).getTime() < e && new Date(b.ends_at).getTime() > s) ?? null
@@ -236,7 +243,7 @@ function closureOver(s: number, e: number): BlockRow | null {
 // this whole clinic -- not another clinic's.
 function practitionerBusyIn(practId: string, blks: BlockRow[]): Busy[] {
   if (!practId) return []
-  return blks.filter((b) => b.practitioner_id === practId || (b.practitioner_id === null && b.room_id === null && b.clinic_id === store.currentClinicId)).map(blockBusy)
+  return blks.filter((b) => b.practitioner_id === practId || (b.practitioner_id === null && b.room_id === null && b.clinic_id === clinicId.value)).map(blockBusy)
 }
 // The room's own blocks -- a block on a room and no practitioner, which a
 // move into that room already counts.
@@ -247,7 +254,7 @@ function roomBusyIn(room: string, blks: BlockRow[]): Busy[] {
 const busyFor = (practId: string) => practitionerBusyIn(practId, blocks.value)
 const roomBusy = (room: string) => roomBusyIn(room, blocks.value)
 function windowsFor(practId: string, day: Date): [string, string][] | null {
-  const clinicHours = store.currentClinic?.business_hours as BusinessHours | null | undefined
+  const clinicHours = clinic.value?.business_hours as BusinessHours | null | undefined
   const hours = (props.teamMembers.find((m) => m.id === practId)?.business_hours ?? null) as BusinessHours | null
   if (!hoursKnownOn(day, clinicHours, hours)) return null
   return practitionerWindowsOn(day, clinicHours, hours)
@@ -616,13 +623,13 @@ function repeatRule(): RepeatRule {
 async function busyOverSeries(starts: Date[]): Promise<Busy[]> {
   const pid = practitionerId.value
   const rid = roomId.value
-  if ((!pid && !rid) || !store.currentClinicId) return []
+  if ((!pid && !rid) || !clinicId.value) return []
   const from = starts[0].toISOString()
   const to = new Date(starts[starts.length - 1].getTime() + duration.value * 60000).toISOString()
   const { data: blk, error: blkError } = await supabase
     .from('availability_blocks')
     .select('starts_at, ends_at, practitioner_id, room_id, clinic_id')
-    .or(clinicOrPractitioners(store.currentClinicId, pid ? [pid] : []))
+    .or(clinicOrPractitioners(clinicId.value, pid ? [pid] : []))
     .lt('starts_at', to)
     .gt('ends_at', from)
   if (blkError) throw blkError
@@ -761,7 +768,7 @@ async function bookingPatientId(): Promise<string | null> {
     .insert({
       id: newPatient.id,
       account_id: store.accountId!,
-      clinic_id: store.currentClinicId || null,
+      clinic_id: clinicId.value || null,
       first_name: firstName,
       last_name: lastName,
       email: newPatientEmail.value.trim() || null,
@@ -822,7 +829,7 @@ async function book(requested: Date[]) {
       .from('appointments')
       .insert({
         account_id: store.accountId!,
-        clinic_id: store.currentClinicId!,
+        clinic_id: clinicId.value!,
         patient_id: patientId,
         room_id: roomId.value || null,
         practitioner_id: practitionerId.value || null,
@@ -941,7 +948,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
 
     <div v-if="activeTab === 'availability'" class="min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-6">
       <button type="button" class="-ml-2 mb-3 flex h-9 items-center gap-1 rounded-ctl px-2 text-[13px] font-normal text-brand-text hover:bg-brand-tint touch:h-11" @click="activeTab = 'create'"><UiChevron dir="left" />{{ t('Back to the booking', 'Volver a la cita') }}</button>
-      <CalendarAvailabilityBlockInline :rooms="rooms" :prefill-date="date" :prefill-time="time" :prefill-room-id="roomId" @close="emit('close')" @saved="emit('saved')" />
+      <CalendarAvailabilityBlockInline :clinic-id="clinicId" :rooms="rooms" :prefill-date="date" :prefill-time="time" :prefill-room-id="roomId" @close="emit('close')" @saved="emit('saved')" />
     </div>
 
     <form v-else class="flex min-h-0 flex-1 flex-col" @submit.prevent="save">

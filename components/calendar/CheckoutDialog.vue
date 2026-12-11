@@ -72,6 +72,8 @@ export interface CheckoutPanelProps {
 export interface CheckoutAppointment {
   id: string
   patient_id: string
+  /** Its clinic; the calendar can show several at once («Todas las clínicas»). */
+  clinic_id?: string | null
   starts_at: string
   ends_at: string
   status: string
@@ -120,7 +122,7 @@ const props = defineProps<{
    * it -- after charging, as with a time picked from the week below -- in the
    * room it was picked in.
    */
-  initialPick?: { at: string; roomId: string | null } | null
+  initialPick?: { at: string; roomId: string | null; clinicId?: string | null } | null
   /**
    * When the practitioner's note for this visit was signed: Mi Día's
    * "Terminar visita" signs it and opens this window, which says so in its
@@ -664,7 +666,8 @@ async function bookNext(start: Date): Promise<boolean> {
     .from('appointments')
     .insert({
       account_id: store.accountId!,
-      clinic_id: store.currentClinicId!,
+      // The clinic of the column picked in, else this visit's own.
+      clinic_id: ((fromCalendar ? props.initialPick!.clinicId : null) ?? a.value.clinic_id ?? store.currentClinicId)!,
       patient_id: a.value.patient_id,
       room_id: fromCalendar ? props.initialPick!.roomId : a.value.room_id,
       practitioner_id: a.value.practitioner_id,
@@ -870,6 +873,7 @@ async function confirmDelete() {
 const cancelAppointment = computed(() => ({
   id: a.value.id,
   patient_id: a.value.patient_id,
+  clinic_id: a.value.clinic_id ?? null,
   practitioner_id: a.value.practitioner_id,
   appointment_type_id: a.value.appointment_type_id,
   starts_at: a.value.starts_at,

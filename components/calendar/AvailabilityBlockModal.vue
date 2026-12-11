@@ -32,6 +32,8 @@ const props = defineProps<{
   prefillPractitionerId?: string
   /** The day, column and times came from the grid: show them, don't ask. */
   fromGrid?: boolean
+  /** The clinic it is for (the column's, with all clinics on screen); the sidebar's when not given. */
+  clinicId?: string | null
 }>()
 
 const emit = defineEmits<{ close: []; saved: [] }>()
@@ -290,7 +292,7 @@ async function save() {
 
   const fields = {
     account_id: store.accountId!,
-    clinic_id: store.currentClinicId!,
+    clinic_id: (props.clinicId ?? store.currentClinicId)!,
     room_id: savedRoomId.value,
     practitioner_id: savedPractitionerId.value,
     ...(isBand.value ? {} : { kind: kind.value as BlockKind }),
@@ -569,7 +571,7 @@ const labelClass = 'block text-[12.5px] font-normal text-ink-600'
           </template>
         </div>
 
-        <CalendarBlockClashes v-if="!isBand" v-model:count="clashCount" :starts-at="clashStartsAt" :ends-at="clashEndsAt" :practitioner-id="savedPractitionerId" :room-id="savedRoomId" />
+        <CalendarBlockClashes v-if="!isBand" v-model:count="clashCount" :starts-at="clashStartsAt" :ends-at="clashEndsAt" :practitioner-id="savedPractitionerId" :room-id="savedRoomId" :clinic-id="clinicId" />
 
         <p v-if="error" class="text-[13px] text-danger-text">{{ error }}</p>
 

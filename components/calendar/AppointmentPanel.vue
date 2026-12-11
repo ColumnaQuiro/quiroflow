@@ -29,6 +29,8 @@ type AppointmentUpdate = Database['public']['Tables']['appointments']['Update']
 export interface PanelAppointment extends StageFacts {
   id: string
   patient_id: string
+  /** Its clinic; the calendar can show several at once («Todas las clínicas»). */
+  clinic_id?: string | null
   room_id: string | null
   practitioner_id: string | null
   appointment_type_id: string | null
@@ -222,8 +224,10 @@ watch(
     if (type) form.duration = effectiveDuration(type.duration_minutes, typeId, practId, props.overrides)
   },
 )
+// The visit's own clinic's hours, which need not be the sidebar's clinic.
+const visitClinicId = computed(() => props.appointment.clinic_id ?? store.currentClinicId)
 function outsideHours(at: Date) {
-  const clinicHours = store.currentClinic?.business_hours as BusinessHours | null | undefined
+  const clinicHours = store.clinics.find((c) => c.id === visitClinicId.value)?.business_hours as BusinessHours | null | undefined
   const practitionerHours = (props.teamMembers.find((m) => m.id === form.practitionerId)?.business_hours ?? null) as BusinessHours | null
   if (!hoursKnownOn(at, clinicHours, practitionerHours)) return false
   return !withinWindows(at.getHours() * 60 + at.getMinutes(), practitionerWindowsOn(at, clinicHours, practitionerHours))
@@ -260,7 +264,7 @@ async function placeEdit() {
   // re-ask about blocked time it was put in on purpose.
   if (placed) {
     busy.value = true
-    const clashes = await findMoveClashes({ appointmentId: props.appointment.id, practitionerId: form.practitionerId || null, roomId: form.roomId || null, startsAt, endsAt })
+    const clashes = await findMoveClashes({ appointmentId: props.appointment.id, practitionerId: form.practitionerId || null, roomId: form.roomId || null, clinicId: visitClinicId.value, startsAt, endsAt })
     busy.value = false
     if (clashes.length) {
       editClashes.value = clashes

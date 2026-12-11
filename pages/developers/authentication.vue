@@ -20,6 +20,24 @@ const request = `curl https://app.quiroflow.com/api/public/v1/patients \\
   -H "Authorization: Bearer qf_live_9c4f2a1b8e7d..." \\
   -H "Content-Type: application/json"`
 
+const me = `curl https://app.quiroflow.com/api/public/v1/me \\
+  -H "Authorization: Bearer qf_live_9c4f2a1b8e7d..."
+
+{
+  "data": {
+    "account": { "id": "5d1e…", "name": "Clínica Ejemplo" },
+    "token": {
+      "name": "CRM sync",
+      "prefix": "qf_live_9c4f",
+      "scopes": ["appointments:read", "patients:read"],
+      "expires_at": null,
+      …
+    },
+    "api_version": "v1",
+    "rate_limit": { "requests": 120, "window_seconds": 60 }
+  }
+}`
+
 const unauthorized = `{
   "error": {
     "status": 401,
@@ -55,6 +73,14 @@ const forbidden = `{
       All requests must use HTTPS. A request without a valid token is refused; there is no anonymous access to any endpoint except the
       <a href="/api/public/v1/openapi.json">OpenAPI spec</a> itself.
     </p>
+
+    <h2>Checking a token</h2>
+    <p>
+      <code>GET /me</code> answers which clinic account a token belongs to, which scopes it carries and when it expires. Any valid token may
+      call it, whatever its scopes, so it makes a good connection check: call it when someone pastes a token into your product, and show
+      them the clinic's name before anything else.
+    </p>
+    <DevportalCode :code="me" language="curl" />
 
     <h2>Scopes</h2>
     <p>

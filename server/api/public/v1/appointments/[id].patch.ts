@@ -1,12 +1,12 @@
 import { ApiError, defineApiHandler, notFound } from '~/server/utils/publicApi'
 import { assertUuid } from '~/server/utils/publicApiQuery'
-import { definedOnly, enumValue, isoDateTime, readApiBody, rejectUnknownFields, str, uuid } from '~/server/utils/publicApiBody'
+import { applyMetadata, definedOnly, enumValue, isoDateTime, metadataChange, readApiBody, rejectUnknownFields, str, uuid } from '~/server/utils/publicApiBody'
 import { assertBelongsToAccount, loose } from '~/server/utils/publicApiHandlers'
 import { APPOINTMENT_STATUSES, assertPractitionerWorksAt, assertTypeBookable, resolveWindow, saveAppointmentIfFree } from '~/server/utils/publicApiAppointments'
 import { appointmentsResource } from '~/server/utils/publicApiResources'
 import { afterUnattendedCancellation } from '~/server/utils/unattendedCancellation'
 
-const FIELDS = ['practitioner_id', 'appointment_type_id', 'room_id', 'starts_at', 'ends_at', 'status', 'note', 'external_reference']
+const FIELDS = ['practitioner_id', 'appointment_type_id', 'room_id', 'starts_at', 'ends_at', 'status', 'note', 'external_reference', 'metadata']
 
 // patient_id and clinic_id aren't patchable: moving an appointment to a
 // different patient is almost always a mistake rather than an edit, and
@@ -18,13 +18,14 @@ export default defineApiHandler({ scope: 'appointments:write' }, async ({ event,
 
   const { data: existing } = await loose(supabase)
     .from('appointments')
-    .select('id, patient_id, clinic_id, practitioner_id, appointment_type_id, starts_at, ends_at, status')
+    .select('id, patient_id, clinic_id, practitioner_id, appointment_type_id, starts_at, ends_at, status, metadata')
     .eq('account_id', accountId)
     .eq('id', id)
     .is('deleted_at', null)
     .maybeSingle()
   if (!existing) throw notFound('appointment')
 
+  const metadata = metadataChange(body)
   const practitionerId = uuid(body, 'practitioner_id')
   const roomId = uuid(body, 'room_id')
   const appointmentTypeId = uuid(body, 'appointment_type_id')
@@ -78,7 +79,7 @@ export default defineApiHandler({ scope: 'appointments:write' }, async ({ event,
     rescheduled: startsAt ? true : undefined,
   })
 
-  if (Object.keys(patch).length === 0) {
+  if (Object.keys(patch).length === 0 && metadata === undefined) {
     throw new ApiError('invalid_request', `Nothing to update. Send at least one of: ${FIELDS.join(', ')}.`)
   }
 
@@ -98,7 +99,20 @@ export default defineApiHandler({ scope: 'appointments:write' }, async ({ event,
   // and the room are checked whenever the overlap is, for a visit that will
   // still be booked -- the same rule POST applies.
   const holdsTime = checkOverlap && finalStatus === 'booked'
-  await saveAppointmentIfFree(supabase, accountId, id, patch, { checkOverlap, checkBlocks: holdsTime, checkRoom: holdsTime || (roomId !== undefined && finalStatus === 'booked') })
+  if (Object.keys(patch).length > 0) {
+    await saveAppointmentIfFree(supabase, accountId, id, patch, { checkOverlap, checkBlocks: holdsTime, checkRoom: holdsTime || (roomId !== undefined && finalStatus === 'booked') })
+  }
+  // metadata is no part of the diary, so it is written beside the guarded save
+  // rather than through it (save_appointment_if_free takes only the columns a
+  // booking needs). After it, so a refused move leaves the metadata as it was.
+  if (metadata !== undefined) {
+    const { error: metadataError } = await loose(supabase)
+      .from('appointments')
+      .update({ metadata: applyMetadata(existing.metadata, metadata) } as never)
+      .eq('account_id', accountId)
+      .eq('id', id)
+    if (metadataError) throw new ApiError('server_error', metadataError.message)
+  }
   // An integration moving or cancelling a visit tells its practitioner, as a
   // colleague doing it in the calendar does (staffPush.ts). A cancellation
   // also runs what any cancellation nobody at the desk made runs: the

@@ -7,6 +7,16 @@ useDocHead('Changelog', 'Changes to the QuiroFlow API, newest first.', 'changelo
 // under a new version, never here -- see Base URL & versioning.
 const ENTRIES = [
   {
+    date: '2026-12-11',
+    version: 'v1',
+    title: 'GET /me, safe retries and metadata',
+    changes: [
+      'GET /me returns the clinic account a token belongs to, the token’s scopes and expiry, and the rate limit. Any valid token may call it.',
+      'Every POST accepts an Idempotency-Key header: a retry with the same key and body returns the first answer, marked Idempotent-Replayed, instead of creating something twice.',
+      'Patients and appointments carry metadata, your own key/value pairs, on create, update, every response and every webhook.',
+    ],
+  },
+  {
     date: '2026-11-13',
     version: 'v1',
     title: 'Booking rules, phone numbers and webhook payloads',

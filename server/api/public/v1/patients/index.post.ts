@@ -3,14 +3,14 @@ import { looksLikePhoneNumber, splitDialPrefix, toE164 } from '~/utils/phone'
 import { COUNTRIES } from '~/utils/countries'
 import { ApiError, defineApiHandler, badRequest } from '~/server/utils/publicApi'
 import { asRow, assertBelongsToAccount, loose } from '~/server/utils/publicApiHandlers'
-import { bool, dateOnly, definedOnly, email, enumValue, readApiBody, rejectUnknownFields, str, stringArray, uuid } from '~/server/utils/publicApiBody'
+import { applyMetadata, bool, dateOnly, definedOnly, email, enumValue, metadataChange, readApiBody, rejectUnknownFields, str, stringArray, uuid } from '~/server/utils/publicApiBody'
 import { patientsResource } from '~/server/utils/publicApiResources'
 
 const FIELDS = [
   'first_name', 'last_name', 'email', 'phone', 'phone_country_code', 'date_of_birth', 'gender',
   'status', 'clinic_id', 'default_practitioner_id', 'address', 'city', 'postal_code', 'country',
   'national_id', 'occupation', 'emergency_contact', 'referral_source', 'is_minor', 'do_not_contact',
-  'preferred_language', 'tags', 'external_reference',
+  'preferred_language', 'tags', 'external_reference', 'metadata',
 ]
 
 // Creating a patient is the half of "book an appointment for someone who
@@ -31,6 +31,7 @@ export default defineApiHandler({ scope: 'patients:write' }, async ({ event, sup
   if (practitionerId) await assertBelongsToAccount(supabase, 'team_members', practitionerId, accountId, 'default_practitioner_id', { deleted_at: null })
 
   const externalReference = str(body, 'external_reference', { max: 255 })
+  const metadata = metadataChange(body)
   if (externalReference) {
     const { data: existing } = await loose(supabase)
       .from('patients')
@@ -79,6 +80,7 @@ export default defineApiHandler({ scope: 'patients:write' }, async ({ event, sup
     preferred_language: enumValue(body, 'preferred_language', PATIENT_LANGUAGES),
     tags: stringArray(body, 'tags'),
     external_reference: externalReference,
+    metadata: metadata ? applyMetadata({}, metadata) : undefined,
   })
 
   const { data, error } = await loose(supabase).from('patients').insert(insert as never).select(patientsResource.select).single()

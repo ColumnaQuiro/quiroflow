@@ -1,4 +1,4 @@
-import { API_BASE_URL, API_SCOPES, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, RATE_LIMIT_REQUESTS, RATE_LIMIT_WINDOW_SECONDS } from '~/utils/apiContract'
+import { API_BASE_URL, API_SCOPES, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, METADATA_MAX_KEYS, RATE_LIMIT_REQUESTS, RATE_LIMIT_WINDOW_SECONDS } from '~/utils/apiContract'
 import { DEV_PORTAL_ORIGIN, DEV_PORTAL_PAGES, DEV_PORTAL_SECTIONS, headingAnchor } from '~/utils/devPortal'
 
 // The developer portal, readable by AI tools: /llms.txt, /llms-full.txt,
@@ -251,6 +251,7 @@ QuiroFlow is practice-management software for chiropractic clinics. Its API is R
 - **Ids are UUIDs.** An id from another clinic behaves exactly like one that does not exist (\`404\`).
 - **Unknown filters and fields are refused** with \`400 invalid_request\`, never silently ignored. Check the reference for the field list instead of guessing.
 - **Your own ids:** patients and appointments take an \`external_reference\`, unique per clinic. A second record with the same one is a \`409 conflict\`, so it is safe to retry a create that carries it.
+- **metadata** on patients and appointments holds your own key/value pairs (strings only, ${METADATA_MAX_KEYS} keys at most). A \`PATCH\` merges the keys sent; a key set to \`null\` is removed. It is not filterable: use \`external_reference\` to look a record up.
 
 ## Reading lists
 
@@ -270,6 +271,8 @@ QuiroFlow is practice-management software for chiropractic clinics. Its API is R
 
 - Every error is \`{ "error": { "status", "code", "message", "field"?, "request_id" } }\`. Branch on \`code\`; \`message\` is for people and may be reworded.
 - Retry only \`429\` (wait \`Retry-After\` seconds) and \`5xx\` (exponential backoff). Never retry \`400\`, \`401\`, \`403\`, \`404\` or \`409\`: they fail the same way again.
+- Send an \`Idempotency-Key\` header (a UUID made before the first attempt, reused on every retry) with every \`POST\`. A retry then returns the first answer (\`Idempotent-Replayed: true\`) instead of creating a second patient or booking. A \`409\` with \`field: "Idempotency-Key"\` means the first request is still running (retry shortly) or the key was used for another body (make a new key).
+- To check a token, call \`GET /me\`: its account, scopes and expiry. Any valid token may call it.
 - Rate limit: ${RATE_LIMIT_REQUESTS} requests per ${RATE_LIMIT_WINDOW_SECONDS} seconds **per token**. Every response carries \`X-RateLimit-Limit\`, \`X-RateLimit-Remaining\` and \`X-RateLimit-Reset\`.
 - Log \`X-QuiroFlow-Request-Id\`, never response bodies: they hold patient data.
 

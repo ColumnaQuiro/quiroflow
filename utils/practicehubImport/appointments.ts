@@ -6,6 +6,7 @@ import { practiceHubClosesVisit, quiroflowKeeps, type KeptReason } from '~/utils
 import { practiceHubAppointmentRows, practiceHubWallClock, type PHApiAppointment, type PHApiPatient, type PHNamed } from '~/utils/practicehubApiRows'
 import { practiceHubRoomPlan, type PHV3Resource } from '~/utils/practicehubImport/rooms'
 import { practiceHubLocationClinics, practiceHubLocationSummaries, type LocationClinicHow, type PHV3Location } from '~/utils/practicehubImport/locations'
+import { practiceHubDeletions, practiceHubTombstoneKind, tombstonedVisitsHere, type DeletionKept, type PHV3DeletedEntity } from '~/utils/practicehubImport/deletions'
 import type { PracticeHubLocationResult } from '~/utils/importJobReport'
 import { practiceHubList, type PracticeHubPlan, type PracticeHubStepPlanner } from '~/utils/practicehubImport/types'
 
@@ -734,6 +735,20 @@ export const planAppointments: PracticeHubStepPlanner = async (ctx, snapshot): P
     shown,
   })
 
+  // Visits PracticeHub 2.0 says it deleted (./deletions.ts). Absent from a
+  // copy read without a 2.0 key, or from an account still on Classic, which
+  // writes no tombstones: then nothing here is deleted, as before.
+  const tombstones = snapshot.lists['/v3/deleted_entities'] as PHV3DeletedEntity[] | undefined
+  const deletedRefs = [...new Set((tombstones ?? []).filter((d) => practiceHubTombstoneKind(d.entity_type) === 'appointment').map((d) => String(d.entity_id)))]
+  const deletedPatients = new Set((tombstones ?? []).filter((d) => practiceHubTombstoneKind(d.entity_type) === 'patient').map((d) => String(d.entity_id))).size
+  const deletions = practiceHubDeletions({
+    visits: deletedRefs.length ? await tombstonedVisitsHere(supabase, accountId, deletedRefs) : [],
+    listedRefs: new Set(phAppointments.map((a) => String(a.id))),
+    adopted: new Set(plan.updates.filter((u) => u.adopted).map((u) => u.id)),
+  })
+  const deletionKeptLabel = (reason: DeletionKept) =>
+    reason === 'charged_here' ? t('Charged here: an invoice or a bono session', 'Cobrada aquí: una factura o una sesión de bono') : t('Moved, checked in, completed, missed or cancelled here', 'Movida, registrada, completada, no presentada o cancelada aquí')
+
   // visit_notes are additive-only on an update -- never overwrite a note a
   // practitioner already wrote for this appointment. Only the updates
   // carrying a note need asking about.
@@ -812,6 +827,8 @@ export const planAppointments: PracticeHubStepPlanner = async (ctx, snapshot): P
       ...(plan.skippedInvalidDate ? [{ label: t('Unreadable date', 'Fecha ilegible'), value: nf.format(plan.skippedInvalidDate) }] : []),
       ...(roomsSet ? [{ label: t('Room set', 'Con sala'), value: nf.format(roomsSet) }] : []),
       ...(plan.moved ? [{ label: t("Moved to their location's clinic", 'Movidas a la clínica de su sede'), value: nf.format(plan.moved) }] : []),
+      ...(tombstones ? [{ label: t('Deleted in PracticeHub, will delete', 'Eliminadas en PracticeHub, se eliminarán'), value: nf.format(deletions.remove.length), tone: 'good' as const }] : []),
+      ...(deletions.kept.length ? [{ label: t('Deleted in PracticeHub, kept here', 'Eliminadas en PracticeHub, se conservan aquí'), value: nf.format(deletions.kept.length) }] : []),
     ],
     columns: [
       { key: 'when', label: t('Date', 'Fecha') },
@@ -821,6 +838,12 @@ export const planAppointments: PracticeHubStepPlanner = async (ctx, snapshot): P
     ],
     rows: [
       // The ones a person should look at first, so the preview's sample shows them.
+      ...deletions.kept.map((k) => ({
+        when: when(k.visit.startsAt),
+        ref: k.visit.ref,
+        change: t('Deleted in PracticeHub, kept here', 'Eliminada en PracticeHub, se conserva aquí'),
+        detail: `${statusLabel(k.visit.status)} · ${deletionKeptLabel(k.reason)}`,
+      })),
       ...held.map((h) => ({
         when: when(h.startsAt),
         ref: h.ref,
@@ -842,6 +865,12 @@ export const planAppointments: PracticeHubStepPlanner = async (ctx, snapshot): P
         ref: u.ref,
         change: u.adopted ? t('Re-created in PracticeHub, already here', 'Recreada en PracticeHub, ya aquí') : t('Updated', 'Actualizada'),
         detail: [...u.diff.map((d) => `${fieldLabel(d.field)}: ${d.from} → ${d.to}`), ...(u.note ? [t('+ visit note', '+ nota de visita')] : [])].join('\n'),
+      })),
+      ...deletions.remove.map((d) => ({
+        when: when(d.startsAt),
+        ref: d.ref,
+        change: t('Deleted in PracticeHub', 'Eliminada en PracticeHub'),
+        detail: t('Deleted here too: it leaves the calendar, and no reminder goes out for it.', 'Se elimina también aquí: sale de la agenda y no se envía ningún recordatorio.'),
       })),
       ...inserts.map((i) => ({
         when: when(i.startsAt),
@@ -877,11 +906,19 @@ export const planAppointments: PracticeHubStepPlanner = async (ctx, snapshot): P
         `${nf.format(untypedNames.size)} appointment types are not here yet (${[...untypedNames.keys()].join(', ')}): their visits come in with no type, and the Appointment types step creates them and links the visits.`,
         `${nf.format(untypedNames.size)} tipos de cita aún no existen aquí (${[...untypedNames.keys()].join(', ')}): sus visitas llegan sin tipo, y el paso Tipos de cita los crea y enlaza las visitas.`,
       )] : []),
+      ...(deletions.kept.length ? [t(
+        `${nf.format(deletions.kept.length)} visits deleted in PracticeHub are kept here, because QuiroFlow already moved, checked in, closed or charged them. Delete them by hand if they should go.`,
+        `${nf.format(deletions.kept.length)} visitas eliminadas en PracticeHub se conservan aquí, porque QuiroFlow ya las movió, registró, cerró o cobró. Elimínalas a mano si deben desaparecer.`,
+      )] : []),
+      ...(deletedPatients ? [t(
+        `${nf.format(deletedPatients)} patients were deleted in PracticeHub. Their records here are left as they are: archive them by hand if they should go.`,
+        `${nf.format(deletedPatients)} pacientes se eliminaron en PracticeHub. Sus fichas aquí se dejan como están: archívalas a mano si deben desaparecer.`,
+      )] : []),
       ...roomWarnings,
       ...locationWarnings,
       ...linkWarnings,
     ],
-    total: newLinks.length + inserts.length + updates.length,
+    total: newLinks.length + inserts.length + updates.length + deletions.remove.length,
     async apply(progress, shouldStop) {
       if (noClinic) return { written: 0, errors: [t('Nothing was written: no clinic is chosen (see above).', 'No se escribió nada: no hay clínica elegida (ver arriba).')] }
       const errors: string[] = []
@@ -941,6 +978,29 @@ export const planAppointments: PracticeHubStepPlanner = async (ctx, snapshot): P
           progress(++done)
         }
       })
+
+      // Last, after the updates: soft-deleted, as "Delete appointment" in the
+      // calendar does, so "Show deleted" still finds them. Only a visit still
+      // as the plan found it -- booked, never checked in, never moved -- in
+      // case someone acted on it while the sync ran.
+      for (let i = 0; i < deletions.remove.length; i += CHUNK) {
+        if (shouldStop()) return { written, errors }
+        const chunk = deletions.remove.slice(i, i + CHUNK)
+        const { data: gone, error } = await supabase
+          .from('appointments')
+          .update({ deleted_at: new Date().toISOString() })
+          .eq('account_id', accountId)
+          .in('id', chunk.map((d) => d.id))
+          .is('deleted_at', null)
+          .eq('status', 'booked')
+          .eq('rescheduled', false)
+          .is('checked_in_at', null)
+          .select('id')
+        if (error) errors.push(t(`Visits deleted in PracticeHub were not deleted here: ${error.message}`, `Las visitas eliminadas en PracticeHub no se eliminaron aquí: ${error.message}`))
+        else written += gone?.length ?? 0
+        done += chunk.length
+        progress(done)
+      }
       return { written, errors }
     },
   }

@@ -148,6 +148,8 @@ function nextPosition(s: PatientAttributeSection) {
 // Positions are rewritten for the whole section, so fields made before there
 // was any order (all at 0) settle into the one on screen. A field moves only
 // within its own section.
+// Saves go one after another, so two quick moves cannot land out of order.
+let positionSaves: Promise<unknown> = Promise.resolve()
 async function reorder(from: number, to: number) {
   const list = active.value
   const moving = list[from]
@@ -158,7 +160,9 @@ async function reorder(from: number, to: number) {
   const changed = next.map((a, i) => ({ a, position: i })).filter(({ a, position }) => a.position !== position)
   for (const { a, position } of changed) a.position = position
   saveState.value = 'saving'
-  const results = await Promise.all(changed.map(({ a, position }) => supabase.from('patient_attributes').update({ position }).eq('id', a.id)))
+  const save = positionSaves.then(() => Promise.all(changed.map(({ a, position }) => supabase.from('patient_attributes').update({ position }).eq('id', a.id))))
+  positionSaves = save.catch(() => undefined)
+  const results = await save
   const error = results.find((r) => r.error)?.error
   if (error) {
     failed(error.message)

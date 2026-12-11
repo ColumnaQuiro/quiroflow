@@ -113,7 +113,7 @@ describe('Custom patient fields', () => {
         table: 'patient_attributes',
         rows: [
           { account_id: account.accountId, label: 'Lateralidad', key: 'lateralidad', section: 'admin', kind: 'choice', options: ['Diestro', 'Zurdo'], position: 0 },
-          { account_id: account.accountId, label: 'Talla de calzado', key: 'talla', section: 'admin', kind: 'number', position: 1 },
+          { account_id: account.accountId, label: 'Talla de calzado', key: 'talla', section: 'admin', kind: 'number', options: [], position: 1 },
         ],
       })
       cy.intercept('PATCH', '**/rest/v1/accounts*').as('saveAccount')

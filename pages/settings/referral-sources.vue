@@ -52,6 +52,9 @@ const duplicateMessage = () => t('There is already an option with that name.', '
 
 // --- order -------------------------------------------------------------------
 // The active options, as one statement, put back if the database refuses it.
+// Saves go one after another: two quick moves sent together could commit in
+// the wrong order and leave the first move's order in the database.
+let orderSaves: Promise<unknown> = Promise.resolve()
 async function applyOrder(next: Source[]) {
   const before = sources.value.map((s) => ({ ...s }))
   next.forEach((s, i) => {
@@ -61,7 +64,10 @@ async function applyOrder(next: Source[]) {
   // Inactive ones go after every active one, keeping their own order.
   inactive.value.forEach((s, i) => (s.sort_order = next.length + i + 1))
   sources.value = [...sources.value].sort((a, b) => Number(b.status === 'active') - Number(a.status === 'active') || byOrder(a, b))
-  const { error } = await supabase.rpc('reorder_referral_sources', { p_ids: [...next, ...inactive.value].map((s) => s.id) })
+  const ids = [...next, ...inactive.value].map((s) => s.id)
+  const save = orderSaves.then(() => supabase.rpc('reorder_referral_sources', { p_ids: ids }))
+  orderSaves = save.catch(() => undefined)
+  const { error } = await save
   if (error) {
     sources.value = before
     showToast(t(`The new order was not saved: ${error.message}`, `No se ha guardado el nuevo orden: ${error.message}`), 'error', 8000)

@@ -1,12 +1,14 @@
 <script setup lang="ts">
 // Settings of one automation: when people leave early, when messages may go
 // out, whether it reaches people who did not accept marketing, test mode, and
-// the one-off actions -- send a test to me, launch it for one patient, pause,
-// delete. Everything but the buttons is part of the draft and saved with it.
-// When people leave and when it may send are also step 2 of the builder
-// (AutomationsQuietHours, AutomationsExitOn are the same controls there).
+// the one-off actions -- send a test to me, launch it for one patient,
+// duplicate, pause, delete. Everything but the buttons is part of the draft
+// and saved with it. When people leave and when it may send are also step 2
+// of the builder (AutomationsQuietHours, AutomationsExitOn are the same
+// controls there).
 
-const emit = defineEmits<{ sendTest: []; launch: []; toggleEnabled: []; remove: [] }>()
+defineProps<{ duplicating?: boolean }>()
+const emit = defineEmits<{ sendTest: []; launch: []; toggleEnabled: []; remove: []; duplicate: [] }>()
 const b = useBuilder()
 const t = useT()
 const rule = computed(() => b.draft.value.rule)
@@ -51,6 +53,14 @@ const CARD = 'flex scroll-mt-4 flex-col rounded-card border border-line bg-surfa
         <p v-if="b.ruleId.value && !b.isLead.value && !b.draft.value.enabled" class="pb-3 text-[12.5px] text-ink-muted" data-test="settings-launch-paused">
           {{ t('It is paused, so nobody can enter it. Switch it on to launch it for a patient.', 'Está en pausa, así que no puede entrar nadie. Actívala para lanzarla para un paciente.') }}
         </p>
+      </section>
+
+      <section v-if="b.ruleId.value" id="copia" aria-labelledby="h-copia" :class="CARD">
+        <h2 id="h-copia" class="text-[16px] font-semibold tracking-tightTitle text-ink-900">{{ t('Make a copy', 'Hacer una copia') }}</h2>
+        <p class="mb-3 mt-0.5 text-[13px] text-ink-500">{{ t('A new automation with the same trigger, conditions, settings and steps, paused. Nobody inside this one moves to the copy, and its history stays here.', 'Una automatización nueva con el mismo disparador, condiciones, ajustes y pasos, en pausa. Nadie de los que están dentro pasa a la copia, y su historial se queda aquí.') }}</p>
+        <div class="flex flex-wrap gap-2 pb-3">
+          <UiBtn :disabled="duplicating" :aria-busy="duplicating || undefined" data-test="settings-duplicate" @click="emit('duplicate')">{{ t('Duplicate', 'Duplicar') }}</UiBtn>
+        </div>
       </section>
 
       <section v-if="b.ruleId.value" id="peligro" aria-labelledby="h-peligro" :class="CARD">

@@ -327,6 +327,31 @@ function onDeleted() {
   router.push('/automations')
 }
 
+// "Duplicate" (Settings): a paused copy of what is stored, opened in its
+// place. Anything still unsaved is written first, so the copy is what the
+// screen shows; what cannot be written (held, failed, in conflict) stops it.
+const duplicating = ref(false)
+async function duplicate() {
+  const id = b.ruleId.value
+  if (!id || duplicating.value) return
+  duplicating.value = true
+  try {
+    if (b.dirty.value) await autosave.flush()
+    if (b.dirty.value) {
+      showToast(t('Save your changes first: the copy is made from what is saved.', 'Guarda antes los cambios: la copia se hace de lo guardado.'), 'error')
+      return
+    }
+    const copy = await useStaffFetch<{ id: string; name: string }>(`/api/automations/${id}/duplicate`, { method: 'POST', body: { suffix: t('copy', 'copia') } })
+    forgetList()
+    showToast(t(`"${copy.name}" created, paused`, `«${copy.name}» creada, en pausa`))
+    await router.push(`/automations/${copy.id}`)
+  } catch (e: any) {
+    showToast(serverMessage(e) ?? t('Could not duplicate it.', 'No se ha podido duplicar.'), 'error')
+  } finally {
+    duplicating.value = false
+  }
+}
+
 // ---- leaving with unsaved changes
 // What is pending is written first; only what could not be (held, failed,
 // in conflict) asks before it is left behind.
@@ -575,7 +600,7 @@ const sheetOpen = computed(() => !wide.value && b.selection.value !== null && ta
         @open-run="(id) => router.replace({ query: { ...route.query, run: id ?? undefined } })"
       />
       <AutomationsHistoryTab v-else-if="tab === 'history'" />
-      <AutomationsSettingsTab v-else-if="tab === 'settings'" @send-test="sendTestOpen = true" @launch="launchOpen = true" @toggle-enabled="toggleEnabled" @remove="deleteOpen = true" />
+      <AutomationsSettingsTab v-else-if="tab === 'settings'" :duplicating="duplicating" @send-test="sendTestOpen = true" @launch="launchOpen = true" @toggle-enabled="toggleEnabled" @remove="deleteOpen = true" @duplicate="duplicate" />
 
     </template>
 

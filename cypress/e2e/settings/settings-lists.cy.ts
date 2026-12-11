@@ -84,7 +84,7 @@ describe('Settings list pages', () => {
       cy.clickUntil('[data-cy=new-menu]', '[data-cy=new-menu-patient]')
       cy.get('[data-cy=new-menu-patient]').click()
       cy.get('#referral-source option').should(($o) => {
-        expect([...$o].map((o) => o.value)).to.deep.equal(['', 'Folleto', 'Radio local'])
+        expect([...$o].map((o) => (o as HTMLOptionElement).value)).to.deep.equal(['', 'Folleto', 'Radio local'])
       })
 
       // The same eye brings it back, at the end of the active ones.

@@ -29,10 +29,6 @@ const scopeGroups = computed(() => {
   return [...groups.entries()]
 })
 
-function toHex(buffer: ArrayBuffer) {
-  return Array.from(new Uint8Array(buffer)).map((b) => b.toString(16).padStart(2, '0')).join('')
-}
-
 // Generated entirely client-side: the raw token is shown to the user once
 // and never sent anywhere except in this one insert (as a hash) -- the
 // server only ever sees and stores the sha256 digest, never the raw value.
@@ -48,9 +44,7 @@ async function create() {
   }
   creating.value = true
 
-  const randomBytes = crypto.getRandomValues(new Uint8Array(24))
-  const raw = `qf_live_${toHex(randomBytes.buffer)}`
-  const hashBuffer = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw))
+  const { raw, hash, prefix } = await newApiTokenSecret()
 
   const days = Number(expiresInDays.value)
   const expiresAt = days > 0 ? new Date(Date.now() + days * 86400000).toISOString() : null
@@ -58,8 +52,8 @@ async function create() {
   const { error: insertError } = await supabase.from('api_tokens').insert({
     account_id: store.accountId!,
     name: name.value.trim(),
-    token_hash: toHex(hashBuffer),
-    token_prefix: raw.slice(0, 16),
+    token_hash: hash,
+    token_prefix: prefix,
     scopes: [...selectedScopes.value],
     app_name: appName.value.trim() || null,
     app_contact: appContact.value.trim() || null,

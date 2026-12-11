@@ -75,6 +75,11 @@ const loading = ref(true)
 const failed = ref(false)
 const kind = ref<'' | 'full' | 'simplified' | 'rectificativa'>('')
 const search = ref('')
+// One payment method at a time ("solo los Bizum"): the list, the totals, the
+// IVA by rate and the CSV all narrow with it, so the gestoría can be handed
+// the facturas paid by one method on their own. Every factura is still issued
+// and still in the series; this only chooses what is looked at.
+const method = ref('')
 // Informes › Facturas?aeat=pending is where Settings › VeriFactu sends "N waiting".
 const route = useRoute()
 const aeat = ref<'' | 'accepted' | 'pending' | 'rejected'>(['accepted', 'pending', 'rejected'].includes(String(route.query.aeat)) ? (route.query.aeat as 'accepted' | 'pending' | 'rejected') : '')
@@ -145,6 +150,7 @@ const filtered = computed(() => {
   return rows.value.filter((r) => {
     if (kind.value && r.kind !== kind.value) return false
     if (aeat.value && aeatOf(r).state !== aeat.value) return false
+    if (method.value && r.payments?.method !== method.value) return false
     if (!q) return true
     return [r.number, recipientOf(r), nifOf(r), r.description ?? ''].some((s) => normalizeSearchTerm(s).includes(q))
   })
@@ -161,6 +167,15 @@ function aeatTitle(r: FacturaRow) {
   return [a.reason, a.test ? t('Test environment', 'Entorno de pruebas') : null].filter(Boolean).join(' · ') || undefined
 }
 const AEAT_FILTERS = ['pending', 'rejected', 'accepted'] as const
+// The methods the period's facturas were paid by, most used first. The chosen
+// one stays listed after a range change leaves it with nothing, so the select
+// never shows a value it has no option for.
+const methodCounts = computed(() => {
+  const counts = new Map<string, number>()
+  for (const r of rows.value) if (r.payments?.method) counts.set(r.payments.method, (counts.get(r.payments.method) ?? 0) + 1)
+  if (method.value && !counts.has(method.value)) counts.set(method.value, 0)
+  return [...counts.entries()].map(([m, count]) => ({ method: m, count })).sort((a, b) => b.count - a.count || labelFor(a.method).localeCompare(labelFor(b.method)))
+})
 
 const dateOf = (iso: string) => new Date(iso).toLocaleDateString(t('en-GB', 'es-ES'), { timeZone: tz, day: '2-digit', month: '2-digit', year: 'numeric' })
 const KIND_LABEL = computed<Record<string, string>>(() => ({ full: t('Full', 'Completa'), simplified: t('Simplified', 'Simplificada'), rectificativa: t('Corrective', 'Rectificativa') }))
@@ -172,7 +187,7 @@ function downloadCsv() {
   const blob = new Blob(['﻿', csv], { type: 'text/csv;charset=utf-8' })
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
-  a.download = `facturas-emitidas-${range.value.from}-${range.value.to}.csv`
+  a.download = `facturas-emitidas-${method.value ? `${method.value}-` : ''}${range.value.from}-${range.value.to}.csv`
   a.click()
   URL.revokeObjectURL(a.href)
   logAccess('export', null, { export: 'facturas_issued', rows: filtered.value.length })
@@ -291,6 +306,16 @@ const KINDS = ['full', 'simplified', 'rectificativa'] as const
             <option value="">{{ t('AEAT: all', 'AEAT: todas') }}</option>
             <option v-for="a in AEAT_FILTERS" :key="a" :value="a">{{ AEAT_LABEL[a] }} · {{ aeatCount(a) }}</option>
           </select>
+          <select
+            v-if="methodCounts.length > 1 || method"
+            v-model="method"
+            data-cy="facturas-method-filter"
+            :aria-label="t('Payment method', 'Forma de pago')"
+            class="h-8 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700 focus:border-ink-500 focus:outline-none touch:h-11"
+          >
+            <option value="">{{ t('Payment method: all', 'Forma de pago: todas') }}</option>
+            <option v-for="m in methodCounts" :key="m.method" :value="m.method">{{ labelFor(m.method) }} · {{ m.count }}</option>
+          </select>
         </div>
 
         <p v-if="!filtered.length" class="mt-4 text-[13px] text-ink-muted" data-cy="facturas-empty">{{ t('No facturas in this period.', 'No hay facturas en este periodo.') }}</p>
@@ -306,6 +331,7 @@ const KINDS = ['full', 'simplified', 'rectificativa'] as const
                 <th :class="th">{{ t('Base', 'Base') }}</th>
                 <th :class="th">{{ t('IVA', 'IVA') }}</th>
                 <th :class="th">{{ t('Total', 'Total') }}</th>
+                <th :class="th">{{ t('Payment', 'Pago') }}</th>
                 <th v-if="hasAeat" :class="th">AEAT</th>
                 <th :class="th" data-pdf-skip />
               </tr>
@@ -329,6 +355,7 @@ const KINDS = ['full', 'simplified', 'rectificativa'] as const
                 <td :class="[td, r.annulled_at && 'line-through text-ink-faint']" class="tabular-nums">{{ formatEur(r.tax_base_cents ?? r.amount_cents) }}</td>
                 <td :class="[td, r.annulled_at && 'line-through text-ink-faint']" class="tabular-nums">{{ formatEur(r.tax_amount_cents ?? 0) }} <span class="text-ink-muted">{{ rateOf(r) }}</span></td>
                 <td :class="[td, r.annulled_at ? 'line-through text-ink-faint' : 'text-ink-900']" class="tabular-nums font-normal">{{ formatEur(r.amount_cents) }}</td>
+                <td :class="td" data-cy="facturas-row-method">{{ r.payments?.method ? labelFor(r.payments.method) : '—' }}</td>
                 <td v-if="hasAeat" :class="td" data-cy="facturas-row-aeat" :data-aeat="aeatStates.get(r.id)?.state ?? ''" :title="aeatTitle(r)">
                   <span v-if="aeatStates.get(r.id)?.state" class="inline-flex items-center gap-1.5" :class="aeatStates.get(r.id)?.state === 'rejected' ? 'text-danger-text' : aeatStates.get(r.id)?.state === 'pending' ? 'text-ink-500' : 'text-ink-700'">
                     <span class="h-[6px] w-[6px] rounded-full" :class="aeatStates.get(r.id)?.state === 'rejected' ? 'bg-danger-text' : aeatStates.get(r.id)?.state === 'pending' ? 'bg-warning-accent' : 'bg-success-accent'" aria-hidden="true" />

@@ -67,7 +67,7 @@ describe('VeriFactu sent by QuiroFlow', () => {
     })
   })
 
-  it('takes the signed document as a PDF, and does not let it be confirmed without one', () => {
+  it('takes the signed document with the signer’s DNI, reviews it, returns it with a reason and confirms the next one', () => {
     withPlatformAndClinic((platform, clinic, clinicName) => {
       cy.login(clinic.email, clinic.password)
       cy.visit('/settings/verifactu')
@@ -76,6 +76,13 @@ describe('VeriFactu sent by QuiroFlow', () => {
       cy.get('[data-cy="verifactu-sender-save"]').click()
       cy.wait('@sender').its('response.statusCode').should('eq', 200)
       cy.get('[data-cy="verifactu-colaboracion-steps"]').should('contain', 'BOE-A-2024-27600')
+
+      // The AEAT's Anexo I, filled in: who grants, who signs, and QuiroFlow.
+      cy.request({ method: 'POST', url: '/api/verifactu/representation-document', body: { signerName: 'Ana Prueba Ruiz', signerNif: '12345678Z' }, encoding: 'binary' }).then((res) => {
+        expect(res.status).to.eq(200)
+        expect(res.headers['content-type']).to.contain('application/pdf')
+        expect(res.body.slice(0, 5)).to.eq('%PDF-')
+      })
 
       // Nothing to confirm yet: QuiroFlow cannot accept an unsigned request.
       cy.intercept('GET', '/api/verifactu/delegations').as('delegations')
@@ -87,22 +94,69 @@ describe('VeriFactu sent by QuiroFlow', () => {
 
       cy.login(clinic.email, clinic.password)
       cy.visit('/settings/verifactu')
+      cy.get('[data-cy="verifactu-sign-open"]').click()
+      cy.get('[data-cy="verifactu-sign-company"]').should('contain', 'B12345678')
+      cy.get('[data-cy="verifactu-signer-name"]').type('Ana Prueba Ruiz')
+      cy.get('[data-cy="verifactu-signer-nif"]').type('12345678Z')
+      cy.get('[data-cy="verifactu-sign-download"]').should('not.be.disabled')
+
       // A photo renamed .pdf is not a document.
       cy.intercept('POST', '/api/verifactu/delegation-document').as('upload')
       cy.get('[data-cy="verifactu-signed-document-file"]').selectFile({ contents: Cypress.Buffer.from('not a pdf'), fileName: 'firma.pdf', mimeType: 'application/pdf' })
+      cy.get('[data-cy="verifactu-signed-document-upload"]').should('be.disabled')
+      cy.get('[data-cy="verifactu-signer-id-file"]').selectFile({ contents: Cypress.Buffer.from('%PDF-1.4\n%dni\n'), fileName: 'dni.pdf', mimeType: 'application/pdf' })
       cy.get('[data-cy="verifactu-signed-document-upload"]').click()
       cy.wait('@upload').its('response.statusCode').should('eq', 400)
-      cy.get('[data-cy="verifactu-signed-document"]').should('not.exist')
 
       cy.get('[data-cy="verifactu-signed-document-file"]').selectFile({ contents: Cypress.Buffer.from('%PDF-1.4\n%firmado\n'), fileName: 'representacion.pdf', mimeType: 'application/pdf' })
       cy.get('[data-cy="verifactu-signed-document-upload"]').click()
       cy.wait('@upload').its('response.statusCode').should('eq', 200)
-      cy.get('[data-cy="verifactu-signed-document"]').should('contain', 'representacion.pdf')
+      cy.get('[data-cy="verifactu-sign-dialog"]').should('not.exist')
+      cy.get('[data-cy="verifactu-signed-document"]').should('contain', 'representacion.pdf').and('contain', 'Ana Prueba Ruiz')
+      cy.get('h3#h-status').should('contain', 'Document in review')
+      cy.get('[data-cy="verifactu-not-sending"]').should('not.exist')
 
+      // QuiroFlow sends it back, saying why.
       cy.login(platform.email, platform.password)
       cy.visit('/settings/verifactu')
       cy.wait('@delegations')
-      cy.contains('[data-cy="verifactu-delegation-row"]', clinicName).find('[data-cy="verifactu-delegation-accept"]').should('not.be.disabled')
+      cy.contains('[data-cy="verifactu-delegation-row"]', clinicName).as('row')
+      cy.get('@row').find('[data-cy="verifactu-delegation-state"]').should('contain', 'To review')
+      cy.get('@row').find('[data-cy="verifactu-delegation-return"]').click()
+      cy.get('[data-cy="confirm-dialog-confirm"]').should('be.disabled')
+      cy.get('[data-cy="verifactu-return-reason-input"]').type('Falta la firma del representante')
+      cy.get('[data-cy="confirm-dialog-confirm"]').click()
+      cy.contains('[data-cy="verifactu-delegation-row"]', clinicName).find('[data-cy="verifactu-delegation-state"]').should('contain', 'Returned')
+      cy.task<{ returned_at: string | null; return_reason: string | null }>('db:verifactuDelegationOf', { accountId: clinic.accountId }).then((d) => {
+        expect(d.returned_at).not.to.eq(null)
+        expect(d.return_reason).to.eq('Falta la firma del representante')
+      })
+
+      // The clinic sees why, and uploads again.
+      cy.login(clinic.email, clinic.password)
+      cy.visit('/settings/verifactu')
+      cy.get('[data-cy="verifactu-return-reason"]').should('contain', 'Falta la firma del representante')
+      cy.get('[data-cy="verifactu-sign-open"]').click()
+      cy.get('[data-cy="verifactu-sign-returned"]').should('contain', 'Falta la firma del representante')
+      cy.get('[data-cy="verifactu-signer-name"]').type('Ana Prueba Ruiz')
+      cy.get('[data-cy="verifactu-signer-nif"]').type('12345678Z')
+      cy.get('[data-cy="verifactu-signed-document-file"]').selectFile({ contents: Cypress.Buffer.from('%PDF-1.4\n%firmado2\n'), fileName: 'representacion-2.pdf', mimeType: 'application/pdf' })
+      cy.get('[data-cy="verifactu-signer-id-file"]').selectFile({ contents: Cypress.Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10]), fileName: 'dni.jpg', mimeType: 'image/jpeg' })
+      cy.get('[data-cy="verifactu-signed-document-upload"]').click()
+      cy.wait('@upload').its('response.statusCode').should('eq', 200)
+
+      // Confirmed: recorded with who and when.
+      cy.login(platform.email, platform.password)
+      cy.visit('/settings/verifactu')
+      cy.wait('@delegations')
+      cy.contains('[data-cy="verifactu-delegation-row"]', clinicName).find('[data-cy="verifactu-delegation-accept"]').click()
+      cy.get('[data-cy="confirm-dialog-confirm"]').click()
+      cy.contains('[data-cy="verifactu-delegation-row"]', clinicName).find('[data-cy="verifactu-delegation-withdraw"]').should('be.visible')
+      cy.task<{ accepted_at: string | null; accepted_by: string | null; returned_at: string | null }>('db:verifactuDelegationOf', { accountId: clinic.accountId }).then((d) => {
+        expect(d.accepted_at).not.to.eq(null)
+        expect(d.accepted_by).not.to.eq(null)
+        expect(d.returned_at).to.eq(null)
+      })
     })
   })
 

@@ -4693,7 +4693,7 @@ async function setVerifactuPlatform({ accountId }: { accountId: string | null })
 }
 
 async function verifactuDelegationOf({ accountId }: { accountId: string }) {
-  const { data } = await admin.from('verifactu_delegations').select('route, accepted_at, signed_document_name').eq('account_id', accountId).maybeSingle()
+  const { data } = await admin.from('verifactu_delegations').select('route, accepted_at, accepted_by, signed_document_name, signer_name, returned_at, return_reason').eq('account_id', accountId).maybeSingle()
   return data ?? null
 }
 

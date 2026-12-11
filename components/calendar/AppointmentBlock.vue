@@ -237,11 +237,10 @@ type NameFlag = 'forms' | 'noNext' | 'birthday'
 const FLAG_ORDER: readonly NameFlag[] = ['forms', 'noNext', 'birthday']
 const flagFits = (k: NameFlag) => (k === 'forms' && ladder.value.forms) || (k === 'noNext' && ladder.value.noNext) || (k === 'birthday' && ladder.value.birthday)
 const flagOrder = computed(() => FLAG_ORDER)
-// Beside the name (day view): forms, "no next visit" and the birthday, where
-// the ladder found them room; the ones left out are counted in "+N".
-const nameFlags = computed(() => (week.value ? [] : flagOrder.value.filter(flagFits)))
-// Week view's bottom strip, after the money.
-const weekStripFlags = computed(() => flagOrder.value.filter(flagFits))
+// Beside the name: forms, "no next visit" and the birthday, where the ladder
+// found them room (day view counts the ones left out in "+N"; week view draws
+// every one the calendar's settings switch on).
+const nameFlags = computed(() => flagOrder.value.filter(flagFits))
 // Struck through: cancelled, or processed -- closed with its charge recorded --
 // the way PracticeHub strikes a processed visit. What is left unstruck on a
 // past day is what still needs someone. A no-show is not struck: it keeps its
@@ -436,9 +435,9 @@ const ariaLabel = computed(() =>
       <!-- Forms (a clipboard, with how many), "no next visit" and the birthday;
            the ones with no room are counted, and the hover card names them. -->
       <template v-for="k in nameFlags" :key="k">
-        <CalendarFlagIcon v-if="k === 'forms'" kind="forms" :count="view.pendingForms" :size="14" :label="formsText" data-cy="appt-block-forms" />
-        <CalendarFlagIcon v-else-if="k === 'birthday'" kind="birthday" :size="14" :label="birthdayText" data-cy="appt-block-birthday" />
-        <CalendarFlagIcon v-else kind="noNext" :size="14" :label="noNextText" data-cy="appt-block-no-next" />
+        <CalendarFlagIcon v-if="k === 'forms'" kind="forms" :count="view.pendingForms" :size="week ? 12 : 14" :label="formsText" data-cy="appt-block-forms" />
+        <CalendarFlagIcon v-else-if="k === 'birthday'" kind="birthday" :size="week ? 12 : 14" :label="birthdayText" data-cy="appt-block-birthday" />
+        <CalendarFlagIcon v-else kind="noNext" :size="week ? 12 : 14" :label="noNextText" data-cy="appt-block-no-next" />
       </template>
       <span v-if="!week && ladder.overflow" class="shrink-0 text-[11px] opacity-80" data-cy="appt-block-more">+{{ ladder.overflow }}</span>
       <CalendarFlagIcon v-if="ladder.note" kind="note" :size="week ? 12 : 14" :label="noteText" data-cy="appt-block-note" />
@@ -493,17 +492,6 @@ const ariaLabel = computed(() =>
       :title="owesText"
       data-cy="appt-block-owes"
     >€</span>
-
-    <!-- Week view's flags, a strip of colour along the bottom edge: they
-         cost the name nothing. The hover card names them. -->
-    <div v-if="week && ladder.strip" class="pointer-events-none absolute inset-x-0 bottom-0 flex h-[3px]" data-cy="appt-block-strip">
-      <span v-if="ladder.owes === 'strip'" class="flex-1 bg-danger-text" :title="owesText" data-cy="appt-block-owes" />
-      <template v-for="k in weekStripFlags" :key="k">
-        <span v-if="k === 'forms'" class="flex-1 bg-warning-accent" :title="formsText" data-cy="appt-block-forms" />
-        <span v-else-if="k === 'birthday'" class="flex-1 bg-info-accent" :title="birthdayText" data-cy="appt-block-birthday" />
-        <span v-else class="flex-1 bg-ink-500" :title="noNextText" data-cy="appt-block-no-next" />
-      </template>
-    </div>
 
     </template>
 

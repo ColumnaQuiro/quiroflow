@@ -51,7 +51,7 @@ export async function sendInboxMessage(event: H3Event, { supabase, teamMember }:
     .maybeSingle()
   await withMessagingTokens(teamMember.account_id, account)
   if (!account?.whatsapp_phone_number_id || !account?.whatsapp_access_token) {
-    throw createError({ statusCode: 400, statusMessage: 'WhatsApp is not configured. Set it up in Settings > WhatsApp.' })
+    throw createError({ statusCode: 400, statusMessage: 'WhatsApp is not connected. Connect it in Settings > Integrations.' })
   }
   const waAccount = { whatsapp_phone_number_id: account.whatsapp_phone_number_id, whatsapp_access_token: account.whatsapp_access_token }
 

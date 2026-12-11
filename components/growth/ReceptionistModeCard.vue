@@ -57,9 +57,9 @@ const MODES: { key: Mode; label: string; detail: string; test: string }[] = [
   },
 ]
 
-// Where a channel is set up. Instagram is connected from the WhatsApp page
-// too (the same Meta app); the two that are not built have nowhere to go.
-const CHANNEL_LINK: Record<string, string> = { whatsapp: '/settings/whatsapp', instagram: '/settings/instagram', messenger: '/settings/instagram', 'web-chat': '/settings/webchat' }
+// Where a channel is connected: every connection is made in Integraciones
+// (canvas 3); the web chat has its own page.
+const CHANNEL_LINK: Record<string, string> = { whatsapp: '/settings/integrations', instagram: '/settings/integrations', messenger: '/settings/integrations', 'web-chat': '/settings/webchat' }
 
 // The server sends statusLabel in English; the status is what the pill says,
 // so it is worded here in the reader's language.

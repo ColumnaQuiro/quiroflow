@@ -1,5 +1,6 @@
-// Settings › Integrations: every outside service on one page, connected ones
-// with how they are doing, the rest offered without being nagged about.
+// Settings › Integrations: every outside service on one page, as rows grouped
+// by what each is for, connected ones with how they are doing, the rest
+// offered without being nagged about.
 //
 // What these hold it to: an integration a clinic does not use is never shown
 // as a problem, one that has stopped working is, and nobody sees a card for an
@@ -25,13 +26,20 @@ describe('Settings › Integrations', () => {
       cy.login(account.email, account.password)
       cy.visit('/settings/integrations')
       ready()
-      cy.get('[data-cy="integrations-connected"]').should('not.exist')
+      cy.get('[data-cy="integration-status"]').should('not.exist')
       cy.get('[data-cy^="integration-attention-"]').should('not.exist')
-      cy.get('[data-cy="integrations-available"]').within(() => {
+      // Grouped, in the design's order: messaging, payments, leads and reviews.
+      cy.get('[data-cy="integrations"] section h3').then(($h) => {
+        expect($h.toArray().map((h) => h.textContent?.trim())).to.deep.equal(['Messaging', 'Payments', 'Leads and reviews'])
+      })
+      cy.get('[data-cy="integrations-messaging"]').within(() => {
         cy.get('[data-cy="integration-whatsapp"]').should('contain.text', 'WhatsApp')
-        cy.get('[data-cy="integration-connect-whatsapp"]').should('have.attr', 'href', '/settings/whatsapp')
+        // Connected from here: the button opens Meta's panel, not another page.
+        cy.get('[data-cy="integration-connect-whatsapp"]').should('match', 'button').and('contain.text', 'Connect')
       })
       cy.get('[data-cy="integrations"]').should('not.contain.text', 'Not connected')
+      // Instagram is managed here now, so its own page is gone from the menu.
+      cy.get('[data-cy="settings-tabs"] a[href="/settings/instagram"]').should('not.exist')
       cy.visit('/settings')
       cy.get('[data-cy="settings-home-link-integrations"]').should('have.attr', 'href', '/settings/integrations')
     })
@@ -62,23 +70,25 @@ describe('Settings › Integrations', () => {
       cy.login(account.email, account.password)
       cy.visit('/settings/integrations')
       ready()
-      cy.get('[data-cy="integrations-connected"]').within(() => {
-        cy.get('[data-cy="integration-whatsapp"]').should('contain.text', 'Connected').and('contain.text', '900800700600500')
-        cy.get('[data-cy="integration-stripe"]').should('contain.text', 'Connected').and('contain.text', 'acct_demo123')
-        cy.get('[data-cy="integration-settings-stripe"]').should('have.attr', 'href', '/settings/payments#collections')
-        cy.get('[data-cy="integration-gocardless"]').should('contain.text', 'Verification needed').and('contain.text', 'Clínica Demo')
-        // Made in Growth › Reputation, so that is where its Settings link goes.
-        cy.get('[data-cy="integration-googleBusiness"]').should('contain.text', 'Connected').and('contain.text', 'Clínica Demo Centro')
-        cy.get('[data-cy="integration-settings-googleBusiness"]').should('have.attr', 'href', '/growth/reputation')
-        // Each card carries its own brand's mark.
-        cy.get('[data-cy="integration-whatsapp"] [data-brand="whatsapp"]').should('exist')
-        cy.get('[data-cy="integration-stripe"] [data-brand="stripe"]').should('exist')
-      })
+      cy.get('[data-cy="integration-whatsapp"]').should('contain.text', 'Connected')
+      cy.get('[data-cy="integration-stripe"]').should('contain.text', 'Connected').and('contain.text', 'Card at the desk')
+      cy.get('[data-cy="integration-gocardless"]').should('contain.text', 'Verification needed')
+      // Made in Growth › Reputation, so that is where its ⋯ goes.
+      cy.get('[data-cy="integration-googleBusiness"]').should('contain.text', 'Connected').and('contain.text', 'Clínica Demo Centro')
+      cy.get('[data-cy="integration-menu-googleBusiness"]').click()
+      cy.get('[data-cy="googleBusiness-settings"]').should('have.attr', 'href', '/growth/reputation')
+      cy.get('body').type('{esc}')
+      // Each row carries its own brand's mark.
+      cy.get('[data-cy="integration-whatsapp"] [data-brand="whatsapp"]').should('exist')
+      cy.get('[data-cy="integration-stripe"] [data-brand="stripe"]').should('exist')
+      // No raw ids on screen: a clinic knows its number and its account, not these.
+      for (const id of ['900800700600500', '100200300400500', 'acct_demo123', 'OR-DEMO-1', 'locations/456']) cy.get('[data-cy="integrations"]').should('not.contain.text', id)
+
       cy.get('[data-cy="integration-attention-gocardless"]').should('contain.text', 'More information is needed before this account can collect')
       cy.get('[data-cy^="integration-attention-"]').should('have.length', 1)
       // Connected ones are not offered again.
-      cy.get('[data-cy="integrations-available"] [data-cy="integration-whatsapp"]').should('not.exist')
-      cy.get('[data-cy="integrations-available"] [data-cy="integration-stripe"]').should('not.exist')
+      cy.get('[data-cy="integration-connect-whatsapp"]').should('not.exist')
+      cy.get('[data-cy="integration-connect-stripe"]').should('not.exist')
     })
   })
 
@@ -91,10 +101,8 @@ describe('Settings › Integrations', () => {
       cy.visit('/settings/integrations')
       ready()
       cy.get('[data-cy="integration-googleBusiness"]').should('contain.text', 'No listing chosen')
-      cy.get('[data-cy="integration-attention-googleBusiness"]')
-        .should('contain.text', 'no listing has been chosen')
-        .contains('a', 'Choose listing')
-        .should('have.attr', 'href', '/growth/reputation?google=choose')
+      cy.get('[data-cy="integration-attention-googleBusiness"]').should('contain.text', 'no listing has been chosen')
+      cy.get('[data-cy="integration-fix-googleBusiness"]').should('contain.text', 'Choose listing').and('have.attr', 'href', '/growth/reputation?google=choose')
     })
   })
 

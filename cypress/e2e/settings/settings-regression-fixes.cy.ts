@@ -107,11 +107,14 @@ describe('Settings review fixes, second round', () => {
       // The manual setup is only offered to a clinic on its own Meta app.
       cy.task('db:setWhatsappAppSecret', { accountId: account.accountId, appSecret: 'own-app-secret' })
       cy.login(account.email, account.password)
-      cy.visit('/settings/whatsapp')
-      cy.get('[data-cy="whatsapp-settings"][data-ready="true"]')
-      cy.get('[data-cy="whatsapp-manual"]').should('have.attr', 'open')
+      // It is a panel off WhatsApp's row in Integraciones now.
+      cy.visit('/settings/integrations')
+      cy.get('[data-cy="integrations"][data-ready="true"]', { timeout: 30_000 })
+      cy.get('[data-cy="integration-connect-whatsapp"]').click()
+      cy.get('[data-cy="whatsapp-open-manual"]').click()
+      cy.get('[data-cy="whatsapp-manual"]').should('be.visible')
       cy.get('#wa-waba').type('123456789012345')
-      cy.get('[data-cy="whatsapp-manual"]').should('have.attr', 'open')
+      cy.get('[data-cy="whatsapp-manual"]').should('be.visible')
       cy.get('#wa-waba').should('have.value', '123456789012345')
       cy.get('#wa-token').should('be.visible')
     })

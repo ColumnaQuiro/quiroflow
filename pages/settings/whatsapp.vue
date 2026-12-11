@@ -5,27 +5,14 @@ import type { EditedTemplateResult, ExistingTemplate } from '~/utils/whatsappTem
 import { languageServes } from '~/utils/whatsappTemplateBody'
 import { DEFAULT_TEMPLATES, type DefaultTemplate, type DefaultTemplateKey } from '~/utils/whatsappDefaultTemplates'
 
+// The number is connected, reconnected and set up by hand in Settings ›
+// Integraciones (canvas 3): what was the Conexión tab sends there.
+if (useRoute().query.tab === 'conexion') await navigateTo('/settings/integrations', { replace: true })
+
 const supabase = useSupabaseClient()
 const store = useAccountStore()
 const t = useT()
 
-const phoneNumberId = ref('')
-const businessAccountId = ref('')
-// Set when the number was connected while staying on the WhatsApp Business
-// app (Coexistence): shown on the card, so nobody wonders why the phone still works.
-const businessAppSince = ref<string | null>(null)
-// Whether the manual setup starts unfolded, decided once per load. Bound to
-// businessAccountId directly, it folded shut on the first character typed
-// into that very field.
-const manualOpen = ref(false)
-const accessToken = ref('')
-// Write-only, same shape as the access token above: the value is never read
-// back, only whether one is stored. It lives in a service-role-only table, so
-// unlike the other integration secrets on `accounts` no staff member can pull
-// it out through the REST API.
-const appSecret = ref('')
-const hasStoredAppSecret = ref(false)
-const hasStoredToken = ref(false)
 const confirmationTemplateName = ref('')
 const confirmationTemplateLanguage = ref('es')
 const recallTemplateName = ref('')
@@ -49,51 +36,21 @@ const usesDeposits = ref(false)
 const hasBookingNotify = ref(false)
 const hasLeadNotify = ref(false)
 
-// Two tabs: connecting the number, and the templates. A clinic that is
-// connected lands on the templates; ?tab= keeps either one on reload.
+const hasStoredToken = ref(false)
+const businessAccountId = ref('')
+const phoneNumberId = ref('')
+
 const route = useRoute()
 const router = useRouter()
-// As it was when the page loaded: typing the ids by hand must not switch the
-// tab under the person typing them. Connecting with the button reloads, which
-// is what lands a newly connected clinic on its templates.
-const landedConnected = ref(false)
-type Tab = 'conexion' | 'plantillas'
 type View = 'quiroflow' | 'tuyas'
-const tab = computed<Tab>(() => {
-  const asked = route.query.tab
-  if (asked === 'conexion' || asked === 'plantillas') return asked
-  return landedConnected.value ? 'plantillas' : 'conexion'
-})
 const view = computed<View>(() => (route.query.view === 'tuyas' ? 'tuyas' : 'quiroflow'))
-const TABS: { key: Tab; en: string; es: string }[] = [
-  { key: 'conexion', en: 'Connection', es: 'Conexión' },
-  { key: 'plantillas', en: 'Templates', es: 'Plantillas' },
-]
-function go(query: { tab?: Tab; view?: View }) {
+function go(query: { view?: View }) {
   router.replace({ query: { ...route.query, ...query } })
 }
 
 const { showToast } = useToast()
 const loading = ref(true)
 const saving = ref(false)
-
-// Set only after mount, not as a computed keyed on import.meta.client --
-// that would render an empty string during SSR but the real URL on the
-// client's first render, and Vue flags that mismatch as a hydration error.
-const webhookUrl = ref('')
-onMounted(() => {
-  webhookUrl.value = `${window.location.origin}/api/whatsapp/webhook`
-})
-
-// Setting WhatsApp up by hand, from a clinic's own Meta app, is how the first
-// clinic was connected and the only route on a deployment without Embedded
-// Signup. Everyone else connects with the button, and a form of ids, tokens
-// and an app secret beside it only invites pasting the wrong thing -- so it
-// is shown to a clinic that already runs on its own app (it has an app
-// secret stored), or where there is no button to use instead.
-const runtimeConfig = useRuntimeConfig()
-const embeddedSignupAvailable = Boolean(runtimeConfig.public.metaPlatformAppId && runtimeConfig.public.metaEmbeddedSignupConfigId)
-const showManual = computed(() => hasStoredAppSecret.value || !embeddedSignupAvailable)
 
 // What Meta lists, with what an edit needs (templateEditBlocker, the dialog).
 type Template = ExistingTemplate & { rejectedReason?: string | null }
@@ -183,12 +140,6 @@ async function load() {
     (tokens) => tokens.whatsapp,
     () => false,
   )
-  // Non-fatal: the rest of the page is still usable, and the field just
-  // renders as "not configured" rather than blocking the whole form.
-  const appSecretRead = useStaffFetch<{ configured: boolean }>('/api/whatsapp/app-secret').then(
-    (status) => status.configured,
-    () => false,
-  )
   const depositsRead = supabase
     .from('appointment_types')
     .select('id', { count: 'exact', head: true })
@@ -198,22 +149,18 @@ async function load() {
   const { data } = await supabase
     .from('accounts')
     .select(
-      'whatsapp_phone_number_id, whatsapp_business_account_id, whatsapp_business_app_since, whatsapp_confirmation_template_name, whatsapp_confirmation_template_language, whatsapp_recall_template_name, whatsapp_recall_template_language, whatsapp_reminder_template_name, whatsapp_reminder_template_language, whatsapp_invoice_template_name, whatsapp_invoice_template_language, online_booking_notify_whatsapp_template_name, online_booking_notify_whatsapp_template_language, new_lead_notify_whatsapp_template_name, new_lead_notify_whatsapp_template_language, appointment_confirmation_enabled, appointment_confirmation_channels, appointment_reminder_enabled, appointment_reminder_channels, online_booking_notify_whatsapp, new_lead_notify_whatsapp',
+      'whatsapp_phone_number_id, whatsapp_business_account_id, whatsapp_confirmation_template_name, whatsapp_confirmation_template_language, whatsapp_recall_template_name, whatsapp_recall_template_language, whatsapp_reminder_template_name, whatsapp_reminder_template_language, whatsapp_invoice_template_name, whatsapp_invoice_template_language, online_booking_notify_whatsapp_template_name, online_booking_notify_whatsapp_template_language, new_lead_notify_whatsapp_template_name, new_lead_notify_whatsapp_template_language, appointment_confirmation_enabled, appointment_confirmation_channels, appointment_reminder_enabled, appointment_reminder_channels, online_booking_notify_whatsapp, new_lead_notify_whatsapp',
     )
     .eq('id', store.accountId!)
     .maybeSingle()
   phoneNumberId.value = data?.whatsapp_phone_number_id ?? ''
   businessAccountId.value = data?.whatsapp_business_account_id ?? ''
-  businessAppSince.value = data?.whatsapp_business_app_since ?? null
-  manualOpen.value = !businessAccountId.value
   // Templates come from Meta and take the longest, so they are asked for as
   // soon as there is a business account to ask about -- beside the token
   // read, not after it. Without a token the answer is only used to be
   // discarded: the list is shown when the token read says one is stored.
   const earlyTemplates = businessAccountId.value ? settle(fetchTemplates()) : null
-  const [hasToken, hasAppSecret] = await Promise.all([tokenRead, appSecretRead])
-  hasStoredToken.value = hasToken
-  hasStoredAppSecret.value = hasAppSecret
+  hasStoredToken.value = await tokenRead
   applyTemplateColumns(data)
   hasBookingNotify.value = !!data?.online_booking_notify_whatsapp?.trim()
   hasLeadNotify.value = !!data?.new_lead_notify_whatsapp?.trim()
@@ -225,7 +172,6 @@ async function load() {
     confirmation: !!data?.appointment_confirmation_enabled && (data?.appointment_confirmation_channels ?? []).includes('whatsapp'),
     reminder: !!data?.appointment_reminder_enabled && (data?.appointment_reminder_channels ?? []).includes('whatsapp'),
   }
-  landedConnected.value = connected.value
   loading.value = false
 
   if (hasStoredToken.value && businessAccountId.value) loadTemplates(earlyTemplates ?? undefined)
@@ -326,7 +272,6 @@ const USES = computed<TemplateUse[]>(() => [
   { key: 'staff-booking', title: t('New booking alert (to staff)', 'Aviso de reserva (al personal)'), when: t('To Online Booking’s notify number, when it has not written to the clinic in 24 h.', 'Al número de aviso de Reserva online, si no ha escrito a la clínica en 24 h.'), name: staffNotifyTemplateName, lang: staffNotifyTemplateLanguage },
   { key: 'staff-lead', title: t('New lead alert (to staff)', 'Aviso de lead (al personal)'), when: t('To the notify number in Leads. Fills name, phone, email, source.', 'Al número de aviso de Leads. Rellena nombre, teléfono, email y origen.'), name: newLeadNotifyTemplateName, lang: newLeadNotifyTemplateLanguage },
 ])
-const chosenCount = computed(() => USES.value.filter((u) => u.name.value.trim()).length)
 
 // QuiroFlow's own templates (utils/whatsappDefaultTemplates.ts) by the
 // message they are for: what each has chosen now, and its controls.
@@ -546,26 +491,9 @@ const connected = computed(() => !!(phoneNumberId.value && businessAccountId.val
 
 const inputClass = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 placeholder:text-ink-faint2 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand'
 
-// Each id routes inbound messages to exactly one account, so the database
-// refuses one that another account already holds
-// (accounts_whatsapp_phone_number_id_key).
-// Its own words for that are a constraint name, which tells a clinic nothing
-// about what to do.
-function saveErrorMessage(error: { code?: string; message: string }) {
-  if (error.code === '23505' && error.message.includes('whatsapp_phone_number_id')) {
-    return t(
-      'This WhatsApp number is already connected to another QuiroFlow account. Disconnect it there first.',
-      'Este número de WhatsApp ya está conectado a otra cuenta de QuiroFlow. Desconéctalo allí primero.',
-    )
-  }
-  return error.message
-}
-
 async function save() {
   saving.value = true
   const update: TablesUpdate<'accounts'> = {
-    whatsapp_phone_number_id: phoneNumberId.value.trim() || null,
-    whatsapp_business_account_id: businessAccountId.value.trim() || null,
     whatsapp_confirmation_template_name: cleanTemplateName(confirmationTemplateName.value.trim()) || null,
     whatsapp_confirmation_template_language: confirmationTemplateLanguage.value.trim() || 'es',
     whatsapp_recall_template_name: cleanTemplateName(recallTemplateName.value.trim()) || null,
@@ -582,36 +510,12 @@ async function save() {
   const { error: updateError } = await supabase.from('accounts').update(update).eq('id', store.accountId!)
   saving.value = false
   if (updateError) {
-    showToast(saveErrorMessage(updateError), 'error')
+    showToast(updateError.message, 'error')
     return
-  }
-  // Tokens through the server, into account_secrets: not a column every
-  // member of the clinic can read.
-  if (accessToken.value.trim()) {
-    try {
-      await useStaffFetch('/api/whatsapp/tokens', { method: 'PUT', body: { whatsapp: accessToken.value.trim() } })
-    } catch (e: any) {
-      showToast(e?.data?.statusMessage ?? e?.statusMessage ?? t('Could not save the access token', 'No se pudo guardar el token de acceso'), 'error')
-      return
-    }
-  }
-  // Its own endpoint, not part of the accounts update above, because the
-  // column it writes is not reachable from the browser at all.
-  if (appSecret.value.trim()) {
-    try {
-      await useStaffFetch('/api/whatsapp/app-secret', { method: 'POST', body: { appSecret: appSecret.value.trim() } })
-      hasStoredAppSecret.value = true
-      appSecret.value = ''
-    } catch (e: any) {
-      showToast(e?.data?.statusMessage ?? e?.statusMessage ?? t('Could not save the app secret', 'No se pudo guardar el secreto de la app'), 'error')
-      return
-    }
   }
   if (!(await saveTemplateFields())) return
 
   showToast(t('Saved', 'Guardado'))
-  if (accessToken.value.trim()) hasStoredToken.value = true
-  accessToken.value = ''
   if (hasStoredToken.value && businessAccountId.value) loadTemplates()
 }
 </script>
@@ -626,7 +530,7 @@ async function save() {
         <SettingsNav />
         <div class="flex min-w-0 max-w-[940px] flex-1 flex-col gap-4" data-cy="whatsapp-settings" :data-ready="loading ? undefined : 'true'">
           <p class="text-[13.5px] text-ink-muted">
-            {{ t('Your clinic’s WhatsApp number, and the approved templates QuiroFlow starts each conversation with.', 'El número de WhatsApp de tu clínica y las plantillas aprobadas con las que QuiroFlow inicia cada conversación.') }}
+            {{ t('The approved templates QuiroFlow starts each conversation with. The number itself is connected in Integrations.', 'Las plantillas aprobadas con las que QuiroFlow inicia cada conversación. El número se conecta en Integraciones.') }}
           </p>
 
           <template v-if="loading">
@@ -634,103 +538,9 @@ async function save() {
             <UiSkeleton class="h-72 w-full rounded-card" />
           </template>
           <template v-else>
-            <nav :aria-label="t('WhatsApp sections', 'Secciones de WhatsApp')" class="flex gap-7 border-b border-line" data-cy="whatsapp-tabs">
-              <button
-                v-for="item in TABS"
-                :key="item.key"
-                type="button"
-                :aria-current="tab === item.key ? 'page' : undefined"
-                :data-cy="`whatsapp-tab-${item.key}`"
-                class="-mb-px border-b-2 py-2.5 text-[14px]"
-                :class="tab === item.key ? 'border-brand font-semibold text-brand' : 'border-transparent text-ink-muted hover:text-ink-900'"
-                @click="go({ tab: item.key })"
-              >
-                {{ t(item.en, item.es) }}
-              </button>
-            </nav>
-
-            <template v-if="tab === 'conexion'">
-              <!-- The one-click route first: it is the one almost every clinic should take. -->
-              <SettingsWhatsAppConnectCard :connected-waba-id="businessAccountId || null" :business-app-since="businessAppSince" @connected="load" />
-
-              <!-- Where things stand, as facts rather than fields. -->
-              <section :aria-label="t('Status', 'Estado')" class="grid grid-cols-1 overflow-hidden rounded-card border border-line bg-surface sm:grid-cols-2" data-cy="whatsapp-status">
-                <div class="flex gap-3 border-line-row px-[18px] py-3.5 max-sm:border-b sm:border-r">
-                  <span class="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full" :class="connected ? 'bg-success-bg text-success-text' : 'bg-warning-bg text-warning-text'" aria-hidden="true">
-                    <svg v-if="connected" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7" /></svg>
-                    <svg v-else width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 7v6M12 17h.01" /></svg>
-                  </span>
-                  <span class="flex flex-col gap-0.5">
-                    <strong class="text-[13.5px] text-ink-900">{{ connected ? t('Messages can be sent', 'Se pueden enviar mensajes') : t('Not connected yet', 'Aún sin conectar') }}</strong>
-                    <span class="text-[12.5px] text-ink-muted">{{ connected ? t(`Business account ${businessAccountId}`, `Cuenta de empresa ${businessAccountId}`) : t('Connect it above.', 'Conéctalo arriba.') }}</span>
-                  </span>
-                </div>
-                <div class="flex gap-3 px-[18px] py-3.5">
-                  <span class="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full" :class="chosenCount === USES.length ? 'bg-success-bg text-success-text' : 'bg-warning-bg text-warning-text'" aria-hidden="true">
-                    <svg v-if="chosenCount === USES.length" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7" /></svg>
-                    <svg v-else width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 7v6M12 17h.01" /></svg>
-                  </span>
-                  <span class="flex flex-col gap-0.5">
-                    <strong class="text-[13.5px] text-ink-900" data-cy="whatsapp-templates-count">{{ t(`${chosenCount} of ${USES.length} templates chosen`, `${chosenCount} de ${USES.length} plantillas elegidas`) }}</strong>
-                    <span class="text-[12.5px] text-ink-muted">{{ chosenCount === USES.length ? t('Every message has one.', 'Cada mensaje tiene la suya.') : t('A message without one is not sent.', 'Un mensaje sin plantilla no se envía.') }}</span>
-                  </span>
-                </div>
-              </section>
-
-              <!-- By hand, from a clinic's own Meta app: only where that is how the clinic
-                   already runs (it has an app secret stored), or there is no Connect button. -->
-              <section v-if="showManual" class="overflow-hidden rounded-card border border-line bg-surface">
-                <details :open="manualOpen" class="group" data-cy="whatsapp-manual">
-                  <summary class="flex min-h-[52px] cursor-pointer list-none items-center gap-2 px-[18px] text-[14px] font-normal text-ink-500 hover:bg-surface-subtle">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="transition-transform group-open:rotate-90"><path d="M9 6l6 6-6 6" /></svg>
-                    {{ t('Your own Meta app, set up by hand', 'Tu propia app de Meta, configurada a mano') }}
-                  </summary>
-                  <p class="px-[18px] pb-2 text-[13px] leading-snug text-ink-muted">
-                    {{ t('A Phone Number ID, a WhatsApp Business Account ID and a permanent access token from your Meta app, plus at least one approved message template.', 'Un ID de número de teléfono, un ID de cuenta de WhatsApp Business y un token de acceso permanente de tu app de Meta, además de al menos una plantilla aprobada.') }}
-                  </p>
-                  <div class="flex flex-wrap items-center gap-4 border-t border-line-row px-[18px] py-3">
-                    <label for="wa-phone" class="min-w-[220px] flex-1 text-[14.5px] font-semibold text-ink-900">{{ t('Phone Number ID', 'ID del número de teléfono') }}</label>
-                    <input id="wa-phone" v-model="phoneNumberId" type="text" :class="[inputClass, 'w-full tabular-nums text-[13px] sm:w-[300px]']" />
-                  </div>
-                  <div class="flex flex-wrap items-center gap-4 border-t border-line-row px-[18px] py-3">
-                    <label for="wa-waba" class="min-w-[220px] flex-1 text-[14.5px] font-semibold text-ink-900">{{ t('WhatsApp Business Account ID', 'ID de la cuenta de WhatsApp Business') }}</label>
-                    <input id="wa-waba" v-model="businessAccountId" type="text" :class="[inputClass, 'w-full tabular-nums text-[13px] sm:w-[300px]']" />
-                  </div>
-                  <div class="flex flex-wrap items-center gap-4 border-t border-line-row px-[18px] py-3">
-                    <div class="flex min-w-[220px] flex-1 flex-col gap-0.5">
-                      <label for="wa-token" class="text-[14.5px] font-semibold text-ink-900">{{ t('Access token', 'Token de acceso') }}</label>
-                      <span class="text-[13px] text-ink-500">{{ t('From your Meta Business account.', 'De tu cuenta de Meta Business.') }}</span>
-                    </div>
-                    <input id="wa-token" v-model="accessToken" type="password" autocomplete="off" :placeholder="hasStoredToken ? '••••••••••••••••••••' : ''" :class="[inputClass, 'w-full sm:w-[300px]']" />
-                  </div>
-                  <div class="flex flex-wrap items-center gap-4 border-t border-line-row px-[18px] py-3">
-                    <div class="flex min-w-[220px] flex-1 flex-col gap-0.5">
-                      <label for="wa-secret" class="text-[14.5px] font-semibold text-ink-900">{{ t('Meta App Secret', 'Secreto de la app de Meta') }}</label>
-                      <span class="text-[13px] leading-snug text-ink-500">{{ t('Meta App dashboard → Settings → Basic → App Secret. Needed so incoming webhooks can be verified as genuinely from Meta; without it, replies and delivery status are ignored.', 'Panel de la app de Meta → Configuración → Básica → Secreto de la app. Necesario para verificar que los webhooks vienen de Meta; sin él, se ignoran las respuestas y el estado de entrega.') }}</span>
-                    </div>
-                    <div class="flex w-full items-center gap-2 sm:w-[300px]">
-                      <input id="wa-secret" v-model="appSecret" type="password" autocomplete="off" :placeholder="hasStoredAppSecret ? '••••••••••••••••••••' : ''" :class="[inputClass, 'min-w-0 flex-1']" />
-                      <UiPill v-if="hasStoredAppSecret" tone="success">{{ t('Stored', 'Guardado') }}</UiPill>
-                      <UiPill v-else tone="warning">{{ t('Not set', 'Sin configurar') }}</UiPill>
-                    </div>
-                  </div>
-                  <!-- The webhook the clinic's own app posts to. The platform app's is
-                       QuiroFlow's to set, so a clinic that connected with the button never sees this. -->
-                  <div class="border-t border-line-row px-[18px] py-3" data-cy="whatsapp-webhook">
-                    <span class="text-[14.5px] font-semibold text-ink-900">{{ t('Webhook', 'Webhook') }}</span>
-                    <p class="mt-0.5 text-[13px] leading-snug text-ink-500">
-                      {{ t('In your Meta app, under WhatsApp → Configuration, point the webhook here and subscribe it to messages. Replies and delivery status only arrive with the App Secret above stored.', 'En tu app de Meta, en WhatsApp → Configuración, apunta el webhook aquí y suscríbelo a messages. Las respuestas y el estado de entrega solo llegan con el secreto de la app de arriba guardado.') }}
-                    </p>
-                    <code class="mt-2 block overflow-x-auto rounded-ctlSm bg-surface-subtle px-2 py-1 text-[12px] text-ink-600">{{ webhookUrl }}</code>
-                  </div>
-                </details>
-              </section>
-            </template>
-
-            <template v-else>
               <p v-if="!connected" class="text-[13.5px] text-ink-500" data-cy="whatsapp-templates-connect-first">
                 {{ t('Connect WhatsApp first: templates are sent to Meta from your own number.', 'Conecta WhatsApp primero: las plantillas se envían a Meta desde tu número.') }}
-                <button type="button" class="font-medium text-ink-900 hover:text-brand" @click="go({ tab: 'conexion' })">{{ t('Go to Connection', 'Ir a Conexión') }}</button>
+                <NuxtLink to="/settings/integrations" class="font-medium text-ink-900 hover:text-brand">{{ t('Connect in Integrations', 'Conectar en Integraciones') }}</NuxtLink>
               </p>
               <div role="tablist" :aria-label="t('Which templates', 'Qué plantillas')" class="flex gap-1 self-start rounded-[10px] bg-surface-subtle p-1">
                 <button
@@ -952,7 +762,6 @@ async function save() {
                 </div>
                 <p v-if="deleteError" class="text-[13px] font-normal text-danger-text" data-cy="whatsapp-template-delete-error">{{ deleteError }}</p>
               </UiConfirmDialog>
-            </template>
           </template>
         </div>
       </div>

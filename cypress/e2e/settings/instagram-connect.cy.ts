@@ -232,10 +232,10 @@ describe('Connecting Instagram', () => {
       cy.task<any>('db:instagramConnection', { accountId: account.accountId }).should('deep.equal', { instagramUserId: null, token: null })
     })
 
-    it('shows the connected account by its @handle and Page, and disconnects both channels', () => {
-      // Settings > Instagram & Messenger has no fields to clear any more, so
-      // Disconnect is the only way out -- and it has to take Messenger with
-      // it, since they are one Page connection.
+    it('shows the connected account by its @handle and Page in Integraciones, and disconnects both channels', () => {
+      // Instagram and Messenger are one row in Settings > Integraciones, and
+      // its Disconnect has to take Messenger with it, since they are one Page
+      // connection. The old Settings > Instagram page redirects there.
       const igId = freshId()
       const pageId = `1${Date.now()}`
       cy.task('db:startMetaGraphStub', {
@@ -244,15 +244,18 @@ describe('Connecting Instagram', () => {
       connect().its('status').should('eq', 200)
 
       cy.visit('/settings/instagram')
-      cy.get('[data-cy="instagram-settings"][data-ready="true"]')
-      cy.get('[data-cy="instagram-account"]').should('have.text', '@clinicademo')
-      cy.get('[data-cy="instagram-status"]').should('contain', 'Receiving and replying')
-      cy.get('[data-cy="messenger-status"]').should('contain', 'Clínica Demo').and('contain', 'Receiving and replying')
+      cy.location('pathname').should('eq', '/settings/integrations')
+      cy.get('[data-cy="integrations"][data-ready="true"]')
+      cy.get('[data-cy="integration-instagram"]').within(() => {
+        cy.get('[data-cy="integration-account"]').should('contain', '@clinicademo').and('contain', 'Clínica Demo')
+        cy.get('[data-cy="integration-status"]').should('contain', 'Connected')
+      })
 
+      cy.get('[data-cy="integration-menu-instagram"]').click()
       cy.get('[data-cy="instagram-disconnect"]').click()
+      cy.get('[data-cy=confirm-dialog]').should('contain.text', 'Disconnect Instagram and Messenger?')
       cy.get('[data-cy=confirm-dialog-confirm]').click()
-      cy.get('[data-cy="instagram-status"]').should('contain', 'Not connected')
-      cy.get('[data-cy="instagram-disconnect"]').should('not.exist')
+      cy.get('[data-cy="integration-instagram"][data-connected="true"]').should('not.exist')
 
       cy.task<any>('db:instagramConnection', { accountId: account.accountId }).should('deep.equal', { instagramUserId: null, token: null })
       cy.task<any[]>('db:selectRows', { table: 'accounts', columns: 'messenger_page_id', match: { id: account.accountId } }).its('0.messenger_page_id').should('eq', null)

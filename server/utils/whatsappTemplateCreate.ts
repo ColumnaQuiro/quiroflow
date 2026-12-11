@@ -153,7 +153,7 @@ async function connection(supabase: any, accountId: string): Promise<Connection>
   const { data: account } = await supabase.from('accounts').select('whatsapp_business_account_id, whatsapp_access_token').eq('id', accountId).maybeSingle()
   await withMessagingTokens(accountId, account)
   if (!account?.whatsapp_business_account_id || !account?.whatsapp_access_token) {
-    throw new TemplateCreateError('WhatsApp is not configured. Set it up in Settings > WhatsApp.', 400)
+    throw new TemplateCreateError('WhatsApp is not connected. Connect it in Settings > Integrations.', 400)
   }
   return { graph: useRuntimeConfig().metaGraphBaseUrl, token: account.whatsapp_access_token, wabaId: account.whatsapp_business_account_id }
 }

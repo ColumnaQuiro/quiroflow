@@ -1,6 +1,7 @@
 // The WhatsApp, Instagram and Meta Ads access tokens sat on `accounts`, which
 // every member of the clinic can read -- and Settings > WhatsApp loaded two of
-// them into the page. They are secrets now: written through the server, never
+// them into the page. (WhatsApp's are typed in Integraciones › WhatsApp ›
+// Configurar a mano now.) They are secrets now: written through the server, never
 // read back, and used from account_secrets by everything that sends.
 
 const PASSWORD = 'Test1234!'
@@ -16,10 +17,12 @@ describe('Messaging tokens are secrets', () => {
       cy.task('db:updateRows', { table: 'accounts', values: { meta_ads_account_id: '123' }, match: { id: account.accountId } })
       cy.intercept('PUT', '/api/whatsapp/tokens').as('saveTokens')
       cy.login(account.email, account.password)
-      cy.visit('/settings/whatsapp')
-      cy.get('[data-cy="whatsapp-settings"][data-ready="true"]')
-      cy.get('#wa-token').scrollIntoView().type('WA-SECRET-TOKEN')
-      cy.get('[data-cy="whatsapp-save"]').click()
+      cy.visit('/settings/integrations')
+      cy.get('[data-cy="integrations"][data-ready="true"]', { timeout: 30_000 })
+      cy.get('[data-cy="integration-connect-whatsapp"]').click()
+      cy.get('[data-cy="whatsapp-open-manual"]').click()
+      cy.get('#wa-token').type('WA-SECRET-TOKEN')
+      cy.get('[data-cy="whatsapp-manual-save"]').click()
       cy.wait('@saveTokens').its('response.statusCode').should('eq', 200)
 
       cy.visit('/settings/leads')
@@ -37,8 +40,10 @@ describe('Messaging tokens are secrets', () => {
       })
       cy.task('db:accountSecretOf', { accountId: account.accountId, name: 'meta_ads_access_token' }).should('eq', 'ADS-SECRET-TOKEN')
 
-      cy.visit('/settings/whatsapp')
-      cy.get('[data-cy="whatsapp-settings"][data-ready="true"]')
+      // A token alone is half a connection: its row offers to finish it, by hand.
+      cy.visit('/settings/integrations')
+      cy.get('[data-cy="integrations"][data-ready="true"]', { timeout: 30_000 })
+      cy.get('[data-cy="integration-fix-whatsapp"]').click()
       cy.get('#wa-token').should('have.value', '').and('have.attr', 'placeholder', '••••••••••••••••••••')
 
       cy.task('db:setRolePermissions', { accountId: account.accountId, roleName: 'Front Desk', patch: { settings_access: true, communication_config: true } })

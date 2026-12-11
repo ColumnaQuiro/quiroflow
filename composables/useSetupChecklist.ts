@@ -206,7 +206,7 @@ export function useSetupChecklist() {
         'Confirmations and reminders go out by WhatsApp. Until it is connected, none of them are sent.',
         'Las confirmaciones y los recordatorios salen por WhatsApp. Hasta que lo conectes, no sale ninguno.',
       ),
-      action: { label: t('Connect', 'Conectar'), to: '/settings/whatsapp' },
+      action: { label: t('Connect', 'Conectar'), to: '/settings/integrations' },
     },
     {
       key: 'reminders',

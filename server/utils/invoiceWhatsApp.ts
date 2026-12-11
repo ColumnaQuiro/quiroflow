@@ -31,7 +31,7 @@ import { generateInvoicePdf, type InvoiceDocumentData } from '~/server/utils/inv
 export type InvoiceWhatsAppBlocker = 'not_connected' | 'no_template' | 'minor' | 'no_phone' | 'bad_phone'
 
 const BLOCKER_MESSAGES: Record<InvoiceWhatsAppBlocker, string> = {
-  not_connected: 'WhatsApp is not configured. Set it up in Settings > WhatsApp.',
+  not_connected: 'WhatsApp is not connected. Connect it in Settings > Integrations.',
   no_template: 'No template is chosen for receipts and invoices. Choose one in Settings > WhatsApp.',
   minor: 'This patient is under age, so nothing is sent to them by WhatsApp.',
   no_phone: 'This patient has no phone number on file',

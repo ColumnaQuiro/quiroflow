@@ -259,7 +259,7 @@ describe('Growth leads pipeline', () => {
     cy.visit('/growth/leads?growth=1')
 
     cy.contains('No leads yet').should('be.visible')
-    cy.contains('a', 'Connect WhatsApp').should('have.attr', 'href', '/settings/whatsapp')
+    cy.contains('a', 'Connect WhatsApp').should('have.attr', 'href', '/settings/integrations')
     cy.get('[data-test="lead-column-new"]').should('not.exist')
   })
 

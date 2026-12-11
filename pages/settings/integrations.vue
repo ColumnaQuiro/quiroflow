@@ -1,88 +1,93 @@
 <script setup lang="ts">
-// Every outside service a clinic can connect, on one page: the ones it has
-// connected, each with how it is actually doing, and below them the ones it
-// could connect.
+// Every outside service a clinic can connect, on one page, as hairline rows
+// grouped by what each is for: messaging, payments, and bringing patients in
+// («lujo y simplicidad», canvas 3, 11 Dec 2026). Each row is the service's
+// mark, its name, one line about the account it is connected to, and either
+// a green «Conectado» with a ⋯, a «Conectar» button, or -- when it has
+// stopped working -- an amber dot and the button that puts it right.
 //
-// The connection is made here and configured where it always was: the
-// WhatsApp templates stay in Settings › WhatsApp, the payment methods in
-// Payments. Each card's Settings link goes to that page. Stripe and GoCardless
-// are also MANAGED here, from the ⋯ on their cards (test, own keys,
-// disconnect): Payments only says whether each is connected (canvas 2).
+// Connections are MANAGED here, not on each service's own page: WhatsApp
+// (Meta's dialog, «Configurar a mano», disconnect) and Instagram and
+// Messenger came off Settings › WhatsApp and Settings › Instagram, and Stripe
+// and GoCardless off Settings › Pagos (canvas 2). Lead Ads and Meta Ads are
+// still connected in Settings › Leads, where the Pages and the ad account
+// are chosen, and Google Business Profile in Growth › Reputation, where its
+// listing is: their rows link there.
 //
-// Integrations are optional, so an unconnected one is never a warning: it sits
-// in Available with a Connect button and says nothing about being missing.
-// What this page DOES raise is a connected one that has stopped working -- a
-// token Meta no longer accepts, a GoCardless account that cannot collect --
-// because those fail silently everywhere else: a WhatsApp number that cannot
-// send looks exactly like a quiet day.
+// Integrations are optional, so an unconnected one is never a warning: it
+// offers «Conectar» and says nothing about being missing. What this page DOES
+// raise is a connected one that has stopped working -- a token Meta no longer
+// accepts, a GoCardless account that cannot collect -- because those fail
+// silently everywhere else: a WhatsApp number that cannot send looks exactly
+// like a quiet day.
 //
-// Connecting: Stripe and GoCardless are a redirect and start from here. The
-// four on Meta each ask something before or after Meta's dialog (which
-// WhatsApp number, which Instagram account, which ad account, which Pages),
-// so Connect opens their own card, where that is asked.
+// No raw ids on screen: a clinic recognises its number, its @handle and its
+// Page, not a Business Account id.
 //
 // Each status comes from the endpoint the integration's own page reads, under
 // that page's permission, so nobody sees here what they could not see there.
-//
-// Google Business Profile is the one connection that does not live in
-// Settings: it is made in Growth › Reputation, where its reviews are read and
-// answered, so that is its Settings link. Connect starts Google's consent
-// screen from here; Google sends the browser back to Reputation, which asks
-// which listing is the clinic's.
 
 import type { IntegrationBrand } from '~/components/settings/IntegrationLogo.vue'
+import type { RowMenuItem } from '~/components/settings/RowMenu.vue'
 
 type Tone = 'success' | 'warning' | 'neutral'
 
 interface Fix {
   label: string
-  to: string
+  to?: string
   /** A plain link (a redirect endpoint or another site), not a page in the app. */
   external?: boolean
-  /** Run instead of following `to`: a connection that has to ask the server for where to go first. */
-  action?: () => Promise<void>
+  /** Run instead of following `to`. */
+  action?: () => void | Promise<void>
 }
 
 interface Status {
   connected: boolean
   /** Which account it is connected to, as the clinic would recognise it. */
   account?: string | null
-  /** Replaces "Connected" when the connection is there but not finished. */
+  /** Replaces "Conectado" when the connection is there but not finished. */
   pill?: { tone: Tone; label: string }
   /** Something that has stopped working, and how to put it right. */
   attention?: string | null
   fix?: Fix | null
   /** Overrides Integration.offered when only the status can tell (GoCardless says whether this deployment has it). */
   offered?: boolean
-  /** Connected, and its live check has not answered yet: the card holds a placeholder where the details go. */
+  /** Connected, and its live check has not answered yet. */
   checking?: boolean
   /** Stripe on the clinic's own API keys rather than Connect: nothing to test or disconnect. */
   viaKeys?: boolean
+  /** WhatsApp: on the WhatsApp Business app too, which reconnecting keeps. */
+  businessAppSince?: string | null
+  /** What disconnecting names: the WhatsApp number, the Instagram @handle. */
+  who?: string | null
 }
+
+type Group = 'messaging' | 'payments' | 'growth'
 
 interface Integration {
   key: string
+  group: Group
   name: string
+  /** What it does, in a line: shown while it is not connected. */
   description: string
   brand: IntegrationBrand
   perm: 'billing_config' | 'communication_config'
-  /** Where it is configured: the "Settings" link on its card. */
-  settingsTo: string
   connect: Fix
   /** Whether this deployment can connect it at all. One that is already connected is shown regardless. */
   offered: boolean
+  /** Its ⋯ once connected. Stripe and GoCardless bring their own (PaymentConnectionMenu). */
+  menu?: (status: Status) => RowMenuItem[]
   /** Whether it is connected, from what is stored: what the page waits for. */
   load: (reads: SharedReads) => Promise<Status>
   /**
    * A live check with the integration's own service, for one whose details
-   * (the account's name, whether the token still works) only that service
-   * knows. Started with `load` but not waited for: Meta's Graph API takes up
-   * to a second, and the page used to show nothing until it answered.
+   * (the number, the account's name, whether the token still works) only that
+   * service knows. Started with `load` but not waited for.
    */
   live?: () => Promise<Status>
 }
 
-/** Read once per load and shared by every card that needs them. */
+/** Read once per load and shared by every row that needs them. */
 interface SharedReads {
   account: () => Promise<AccountColumns | null>
   tokens: () => Promise<{ whatsapp: boolean; instagram: boolean; metaAds: boolean }>
@@ -103,12 +108,14 @@ const config = useRuntimeConfig()
 const t = useT()
 const { can } = usePermission()
 
-const whatsappSignup = useEmbeddedSignup()
 const instagramConnect = useFacebookPageConnect('instagram')
 const leadAdsConnect = useFacebookPageConnect('leadAds')
 const metaAdsConnect = useFacebookPageConnect('metaAds')
 
 const { showToast } = useToast()
+
+const whatsapp = ref<{ open: (what: 'connect' | 'manual' | 'disconnect') => void } | null>(null)
+const instagram = ref<{ connect: () => Promise<void>; askDisconnect: () => void; connecting: boolean } | null>(null)
 
 /** Which Connect is on its way to another site, so it cannot be pressed twice. */
 const connecting = ref<string | null>(null)
@@ -126,77 +133,106 @@ async function connectGoogle() {
   }
 }
 
-/** Meta's own reason for refusing a token is technical; the card says what it means. */
+/** Meta's own reason for refusing a token is technical; the row says what it means. */
 const metaRefused = () => t('Meta no longer accepts the saved access. Reconnect to keep it working.', 'Meta ya no acepta el acceso guardado. Vuelve a conectar para que siga funcionando.')
 
 interface InstagramConnection {
   instagramUserId: string | null
+  messengerPageId?: string | null
   hasToken: boolean
   username: string | null
   pageName: string | null
   error: string | null
 }
 
-/** The Instagram card from what /api/meta/instagram says, or what is stored when there is no token to ask Meta with. */
+/** The Instagram row from what /api/meta/instagram says, or what is stored when there is no token to ask Meta with. */
 function instagramStatus(s: InstagramConnection): Status {
   if (!s.instagramUserId) return { connected: false }
-  const account = s.username ? `@${s.username}` : s.pageName ?? s.instagramUserId
-  const fix = { label: t('Reconnect', 'Volver a conectar'), to: '/settings/instagram' }
-  if (s.error) return { connected: true, account, attention: metaRefused(), fix }
+  const account = [s.username ? `@${s.username}` : t('Instagram account', 'Cuenta de Instagram'), s.pageName ? t(`Page ${s.pageName}`, `Página ${s.pageName}`) : null, t('in the Inbox', 'en la Bandeja')].filter(Boolean).join(' · ')
+  const fix = { label: t('Reconnect', 'Volver a conectar'), action: () => instagram.value?.connect() }
+  const who = s.username ? `@${s.username}` : null
+  if (s.error) return { connected: true, account, attention: metaRefused(), fix, who }
   if (!s.hasToken) {
     return {
       connected: true,
       account,
+      who,
       pill: { tone: 'warning', label: t('Receiving only', 'Solo recibe') },
       attention: t('Instagram messages arrive but cannot be answered from QuiroFlow.', 'Los mensajes de Instagram llegan, pero no se pueden responder desde QuiroFlow.'),
       fix,
     }
   }
-  return { connected: true, account }
+  return { connected: true, account, who }
+}
+
+interface WhatsAppConnectionStatus {
+  hasPhoneNumberId: boolean
+  hasBusinessAccountId: boolean
+  businessAppSince: string | null
+  hasToken: boolean
+  displayPhoneNumber: string | null
+}
+
+function whatsappAccount(number: string | null, businessAppSince: string | null) {
+  const first = number ?? t('Connected to WhatsApp Business', 'Conectado a WhatsApp Business')
+  return businessAppSince ? t(`${first} · also in the WhatsApp Business app`, `${first} · también en la app WhatsApp Business`) : first
 }
 
 const integrations = computed<Integration[]>(() => [
   {
     key: 'whatsapp',
+    group: 'messaging',
     name: 'WhatsApp',
-    description: t('Confirmations, reminders and recalls, and WhatsApp conversations in the Inbox.', 'Confirmaciones, recordatorios y recuperaciones, y las conversaciones de WhatsApp en la Bandeja.'),
+    description: t('Confirmations, reminders and conversations in the Inbox.', 'Confirmaciones, recordatorios y conversaciones en la Bandeja.'),
     brand: 'whatsapp',
     perm: 'communication_config',
-    settingsTo: '/settings/whatsapp',
-    connect: { label: t('Connect', 'Conectar'), to: '/settings/whatsapp' },
-    // The page has a manual route besides Meta's dialog, so it can always be connected.
+    connect: { label: t('Connect', 'Conectar'), action: () => whatsapp.value?.open('connect') },
+    // There is a manual route besides Meta's dialog, so it can always be connected.
     offered: true,
+    menu: () => [
+      { label: t('Reconnect', 'Volver a conectar'), action: () => whatsapp.value?.open('connect'), cy: 'whatsapp-reconnect' },
+      { label: t('Set up by hand', 'Configurar a mano'), action: () => whatsapp.value?.open('manual'), cy: 'whatsapp-manual-open' },
+      { label: t('Messages and templates', 'Mensajes y plantillas'), to: '/settings/messages', cy: 'whatsapp-messages-link' },
+      { label: t('Disconnect', 'Desconectar'), action: () => whatsapp.value?.open('disconnect'), danger: true, cy: 'whatsapp-disconnect' },
+    ],
     async load(reads) {
       const [data, tokens] = await Promise.all([reads.account(), reads.tokens()])
       const ids = Boolean(data?.whatsapp_phone_number_id && data?.whatsapp_business_account_id)
       if (!ids && !tokens.whatsapp) return { connected: false }
       if (ids && tokens.whatsapp) {
-        return {
-          connected: true,
-          account: data?.whatsapp_business_app_since
-            ? t(`Business account ${data.whatsapp_business_account_id} · also in the WhatsApp Business app`, `Cuenta de empresa ${data.whatsapp_business_account_id} · también en la app WhatsApp Business`)
-            : t(`Business account ${data?.whatsapp_business_account_id}`, `Cuenta de empresa ${data?.whatsapp_business_account_id}`),
-        }
+        const since = data?.whatsapp_business_app_since ?? null
+        return { connected: true, checking: true, businessAppSince: since, account: whatsappAccount(null, since) }
       }
-      // Half a connection: what the manual route leaves when one of its four
+      // Half a connection: what the manual route leaves when one of its
       // values was never saved. Nothing is sent from it.
       return {
         connected: true,
+        account: t('Not every value is saved', 'Falta algún dato'),
         pill: { tone: 'warning', label: t('Incomplete', 'A medias') },
         attention: t('The WhatsApp connection is incomplete, so no messages are being sent.', 'La conexión de WhatsApp está a medias, así que no se envía ningún mensaje.'),
-        fix: { label: t('Finish connecting', 'Terminar de conectar'), to: '/settings/whatsapp' },
+        fix: { label: t('Finish', 'Terminar'), action: () => whatsapp.value?.open('manual') },
       }
+    },
+    // Only for the number: the connection itself was decided by what is stored.
+    async live() {
+      const s = await useStaffFetch<WhatsAppConnectionStatus>('/api/whatsapp/connection')
+      if (!(s.hasPhoneNumberId && s.hasBusinessAccountId && s.hasToken)) return { connected: false }
+      return { connected: true, account: whatsappAccount(s.displayPhoneNumber, s.businessAppSince), businessAppSince: s.businessAppSince, who: s.displayPhoneNumber }
     },
   },
   {
     key: 'instagram',
+    group: 'messaging',
     name: t('Instagram & Messenger', 'Instagram y Messenger'),
-    description: t('Instagram DMs and Facebook Messenger in the Inbox, answered from there.', 'Los mensajes de Instagram y Facebook Messenger en la Bandeja, respondidos desde allí.'),
+    description: t('Instagram and Facebook Page messages, answered from the Inbox.', 'Los mensajes de Instagram y de tu página de Facebook, respondidos desde la Bandeja.'),
     brand: 'instagram',
     perm: 'communication_config',
-    settingsTo: '/settings/instagram',
-    connect: { label: t('Connect', 'Conectar'), to: '/settings/instagram' },
+    connect: { label: t('Connect', 'Conectar'), action: () => instagram.value?.connect() },
     offered: instagramConnect.available.value,
+    menu: () => [
+      { label: t('Reconnect', 'Volver a conectar'), action: () => instagram.value?.connect(), cy: 'instagram-reconnect' },
+      { label: t('Disconnect', 'Desconectar'), action: () => instagram.value?.askDisconnect(), danger: true, cy: 'instagram-disconnect' },
+    ],
     // Connected is decided as /api/meta/instagram decides it: an Instagram
     // account is stored. Only the @handle and whether Meta still takes the
     // token need Meta, and those come in with `live`.
@@ -204,53 +240,53 @@ const integrations = computed<Integration[]>(() => [
       const [account, tokens] = await Promise.all([reads.account(), reads.tokens()])
       if (!account?.instagram_user_id) return { connected: false }
       if (!tokens.instagram) return instagramStatus({ instagramUserId: account.instagram_user_id, hasToken: false, username: null, pageName: null, error: null })
-      return { connected: true, checking: true }
+      return { connected: true, checking: true, account: t('In the Inbox', 'En la Bandeja') }
     },
     live: async () => instagramStatus(await useStaffFetch<InstagramConnection>('/api/meta/instagram')),
   },
   {
     key: 'stripe',
+    group: 'payments',
     name: 'Stripe',
-    description: t('Card payments at the desk, when booking online and in the patient app.', 'Cobros con tarjeta en recepción, al reservar online y en la app del paciente.'),
+    description: t('Card payments at the desk, when booking online and in the app.', 'Tarjeta en recepción, al reservar online y en la app.'),
     brand: 'stripe',
     perm: 'billing_config',
-    settingsTo: '/settings/payments#collections',
-    // A redirect to Stripe, which comes back to Settings › Payments.
+    // A redirect to Stripe, which comes back to Settings › Pagos.
     connect: { label: t('Connect', 'Conectar'), to: '/api/stripe/connect/start', external: true },
     offered: Boolean(config.public.stripeConnectClientId),
     async load(reads) {
       const [data, secrets] = await Promise.all([reads.account(), useStaffFetch<{ stripeSecretKey: boolean }>('/api/stripe/secrets')])
-      if (data?.stripe_connect_account_id) return { connected: true, account: t(`Account ${data.stripe_connect_account_id}`, `Cuenta ${data.stripe_connect_account_id}`) }
-      if (secrets.stripeSecretKey) return { connected: true, viaKeys: true, account: t('With API keys', 'Con claves de API') }
+      if (data?.stripe_connect_account_id) return { connected: true, account: t('Card at the desk, when booking online and in the app', 'Tarjeta en recepción, al reservar online y en la app') }
+      if (secrets.stripeSecretKey) return { connected: true, viaKeys: true, account: t('With your own API keys', 'Con tus propias claves de API') }
       return { connected: false }
     },
   },
   {
     key: 'gocardless',
+    group: 'payments',
     name: 'GoCardless',
-    description: t('Memberships collected from the patient’s bank account by SEPA direct debit.', 'Membresías cobradas de la cuenta bancaria del paciente por domiciliación SEPA.'),
+    description: t('Memberships by SEPA direct debit.', 'Membresías por domiciliación SEPA.'),
     brand: 'gocardless',
     perm: 'billing_config',
-    settingsTo: '/settings/payments#collections',
     connect: { label: t('Connect', 'Conectar'), to: '/api/gocardless/connect/start', external: true },
     // Replaced by the status, which says whether this deployment has GoCardless.
     offered: true,
     async load() {
-      // refresh=1, as the Payments card does: verification changes on
-      // GoCardless's side, and a stored status would say "connected" about an
-      // account that cannot collect.
-      const s = await useStaffFetch<{ configured: boolean; connected: boolean; organisationId?: string | null; organisationName?: string | null; environment?: string | null; verificationStatus?: string | null; verifyUrl?: string | null }>('/api/gocardless/status', {
+      // refresh=1, as Pagos does: verification changes on GoCardless's side,
+      // and a stored status would say "connected" about an account that
+      // cannot collect.
+      const s = await useStaffFetch<{ configured: boolean; connected: boolean; organisationName?: string | null; environment?: string | null; verificationStatus?: string | null; verifyUrl?: string | null }>('/api/gocardless/status', {
         query: { refresh: '1' },
       })
       if (!s.connected) return { connected: false, offered: s.configured }
-      const account = [s.organisationName ?? s.organisationId, s.environment === 'sandbox' ? t('test mode', 'modo de prueba') : null].filter(Boolean).join(' · ')
+      const account = [s.organisationName ?? t('Memberships by SEPA direct debit', 'Membresías por domiciliación SEPA'), s.environment === 'sandbox' ? t('test mode', 'modo de prueba') : null].filter(Boolean).join(' · ')
       if (s.verificationStatus === 'action_required') {
         return {
           connected: true,
           account,
           pill: { tone: 'warning', label: t('Verification needed', 'Falta verificar') },
           attention: t('More information is needed before this account can collect.', 'Hace falta más información antes de que esta cuenta pueda cobrar.'),
-          fix: s.verifyUrl ? { label: t('Verify in GoCardless', 'Verificar en GoCardless'), to: s.verifyUrl, external: true } : { label: t('Open', 'Abrir'), to: '/settings/payments#collections' },
+          fix: s.verifyUrl ? { label: t('Verify', 'Verificar'), to: s.verifyUrl, external: true } : null,
         }
       }
       // In review at GoCardless: nothing the clinic can do, so not a warning.
@@ -260,19 +296,21 @@ const integrations = computed<Integration[]>(() => [
   },
   {
     key: 'leadAds',
+    group: 'growth',
     name: 'Facebook Lead Ads',
-    description: t('Every form filled in on your Facebook and Instagram ads arrives as a lead.', 'Cada formulario de tus anuncios de Facebook e Instagram llega como lead.'),
+    description: t('Every form filled in on your ads arrives as a lead.', 'Cada formulario de tus anuncios llega como lead.'),
     brand: 'facebook',
     perm: 'communication_config',
-    settingsTo: '/settings/leads#h-fb-leads',
     connect: { label: t('Connect', 'Conectar'), to: '/settings/leads#h-fb-leads' },
     offered: leadAdsConnect.available.value,
+    menu: () => [{ label: t('Pages and forms, in Leads', 'Páginas y formularios, en Leads'), to: '/settings/leads#h-fb-leads', cy: 'leadAds-settings' }],
     async load() {
       const { data, error } = await supabase.from('lead_ad_pages').select('page_id, page_name, last_lead_at, last_synced_at, last_error, last_error_at').order('connected_at')
       if (error) throw error
       const pages = data ?? []
       if (!pages.length) return { connected: false }
-      const account = pages.map((p) => p.page_name ?? p.page_id).join(', ')
+      const names = pages.map((p) => p.page_name).filter(Boolean)
+      const account = names.length ? names.join(', ') : pages.length === 1 ? t('1 Page', '1 página') : t(`${pages.length} Pages`, `${pages.length} páginas`)
       // As the Leads card judges it: an error counts until a lead or a sync
       // after it shows the Page has recovered.
       const failing = pages.filter((p) => p.last_error && p.last_error_at && ![p.last_lead_at, p.last_synced_at].some((at) => at && at > p.last_error_at!))
@@ -281,8 +319,8 @@ const integrations = computed<Integration[]>(() => [
           connected: true,
           account,
           attention:
-            failing.length === 1
-              ? t(`${failing[0]!.page_name ?? failing[0]!.page_id} has stopped receiving leads.`, `${failing[0]!.page_name ?? failing[0]!.page_id} ha dejado de recibir leads.`)
+            failing.length === 1 && failing[0]!.page_name
+              ? t(`${failing[0]!.page_name} has stopped receiving leads.`, `${failing[0]!.page_name} ha dejado de recibir leads.`)
               : t(`${failing.length} Pages have stopped receiving leads.`, `${failing.length} páginas han dejado de recibir leads.`),
           fix: { label: t('See why', 'Ver por qué'), to: '/settings/leads#h-fb-leads' },
         }
@@ -292,25 +330,26 @@ const integrations = computed<Integration[]>(() => [
   },
   {
     key: 'metaAds',
+    group: 'growth',
     name: 'Meta Ads',
-    description: t('What your Facebook and Instagram campaigns spend, read in each day for the Growth dashboard.', 'Lo que gastan tus campañas de Facebook e Instagram, leído cada día para el panel de Crecimiento.'),
+    description: t('What your campaigns spend, each day in Growth.', 'El gasto de tus campañas, cada día en Crecimiento.'),
     brand: 'meta',
     perm: 'communication_config',
-    settingsTo: '/settings/leads#h-meta-ads',
     connect: { label: t('Connect', 'Conectar'), to: '/settings/leads#h-meta-ads' },
     offered: metaAdsConnect.available.value,
+    menu: () => [{ label: t('Ad account, in Leads', 'Cuenta publicitaria, en Leads'), to: '/settings/leads#h-meta-ads', cy: 'metaAds-settings' }],
     // Connected as /api/meta/ads decides it: an ad account and a token are
     // stored. Its name, its currency and when Meta stops taking the token come
     // from Meta, with `live`.
     async load(reads) {
       const [account, tokens] = await Promise.all([reads.account(), reads.tokens()])
       if (!account?.meta_ads_account_id?.trim() || !tokens.metaAds) return { connected: false }
-      return { connected: true, checking: true }
+      return { connected: true, checking: true, account: t('Ad account connected', 'Cuenta publicitaria conectada') }
     },
     async live() {
       const s = await useStaffFetch<{ adAccountId: string | null; hasToken: boolean; name: string | null; currency: string | null; expiresAt: string | null; error: string | null }>('/api/meta/ads')
       if (!s.adAccountId || !s.hasToken) return { connected: false }
-      const account = s.name ?? `act_${s.adAccountId.replace(/^act_/, '')}`
+      const account = s.name ?? t('Ad account connected', 'Cuenta publicitaria conectada')
       const fix = { label: t('Reconnect', 'Volver a conectar'), to: '/settings/leads#h-meta-ads' }
       if (s.error) return { connected: true, account, attention: metaRefused(), fix }
       if (s.currency && s.currency !== 'EUR') {
@@ -333,17 +372,18 @@ const integrations = computed<Integration[]>(() => [
   },
   {
     key: 'googleBusiness',
+    group: 'growth',
     name: 'Google Business Profile',
-    description: t('Your Google reviews in Growth › Reputation, each with a reply drafted for you, published on Google once you approve it.', 'Tus reseñas de Google en Crecimiento › Reputación, cada una con una respuesta redactada que se publica en Google cuando la apruebas.'),
+    description: t('Your reviews in Growth › Reputation.', 'Tus reseñas en Crecimiento › Reputación.'),
     brand: 'google',
     perm: 'communication_config',
-    settingsTo: '/growth/reputation',
-    connect: { label: t('Connect', 'Conectar'), to: '/growth/reputation', action: connectGoogle },
+    connect: { label: t('Connect', 'Conectar'), action: connectGoogle },
     // Reputation is part of Growth: without it there is nowhere for the reviews to go.
     offered: store.hasGrowthAddon,
+    menu: () => [{ label: t('Reviews, in Reputation', 'Reseñas, en Reputación'), to: '/growth/reputation', cy: 'googleBusiness-settings' }],
     async load() {
       const s = await useStaffFetch<{ configured: boolean; authorised: boolean; location: string | null; locationTitle: string | null }>('/api/google-business/status')
-      if (s.location) return { connected: true, account: s.locationTitle ?? s.location }
+      if (s.location) return { connected: true, account: s.locationTitle ?? t('Listing chosen', 'Ficha elegida') }
       if (s.authorised) {
         // Back from Google without choosing a listing: Reputation asks again
         // when it is opened with ?google=choose.
@@ -357,6 +397,12 @@ const integrations = computed<Integration[]>(() => [
       return { connected: false, offered: s.configured && store.hasGrowthAddon }
     },
   },
+])
+
+const GROUPS = computed<{ key: Group; label: string }[]>(() => [
+  { key: 'messaging', label: t('Messaging', 'Mensajería') },
+  { key: 'payments', label: t('Payments', 'Cobros') },
+  { key: 'growth', label: t('Leads and reviews', 'Captación y reseñas') },
 ])
 
 // Only the integrations this person could open the page of.
@@ -384,12 +430,12 @@ function outcome(s: PromiseSettledResult<Status>): Result {
 
 async function load() {
   const run = ++generation
-  loading.value = true
+  if (!Object.keys(results.value).length) loading.value = true
   settled.value = false
   liveResults.value = {}
   const list = visible.value
   // One read of the account row and one of the stored tokens, however many
-  // cards look at them.
+  // rows look at them.
   const reads: SharedReads = {
     account: once(async () => {
       const { data, error } = await supabase
@@ -403,7 +449,7 @@ async function load() {
     tokens: once(() => useStaffFetch<{ whatsapp: boolean; instagram: boolean; metaAds: boolean }>('/api/whatsapp/tokens')),
   }
   // The live checks start now, beside the stored reads, and land on their
-  // cards whenever they answer.
+  // rows whenever they answer.
   const lives = list.map((i) =>
     i.live
       ? Promise.allSettled([i.live()]).then(([s]) => {
@@ -424,130 +470,124 @@ const rows = computed(() =>
   visible.value.map((i) => {
     const stored = results.value[i.key]
     const live = liveResults.value[i.key]
-    // A live answer replaces what was stored, except one that failed on a
-    // card the stored read already found unconnected: Meta being down says
-    // nothing about an integration that is not there.
-    const r = live && !('failed' in live && stored && 'status' in stored && !stored.status.connected) ? live : stored
-    const status = r && 'status' in r ? r.status : null
-    // Still waiting on Meta: say so on the card rather than in the details.
+    const storedStatus = stored && 'status' in stored ? stored.status : null
+    let status: Status | null = storedStatus
+    let failed = Boolean(stored && 'failed' in stored)
+    if (live && 'status' in live) {
+      // A live answer replaces what was stored, except that the stored read
+      // decides whether there is a connection at all: a live check that
+      // finds less than the stored read did is Meta being unreachable.
+      status = storedStatus?.connected && !live.status.connected ? { ...storedStatus, checking: false } : live.status
+    } else if (live && storedStatus?.connected) {
+      // The live check failed on a row the stored read found connected: say
+      // it is connected, without the details only that check knows, and
+      // that it could not be checked.
+      status = { ...storedStatus, checking: false }
+      failed = true
+    }
+    // Still waiting on the live check: say so on the row rather than in the details.
     const checking = Boolean(status?.checking && !live)
-    return { ...i, status, checking, failed: Boolean(r && 'failed' in r) }
+    const shown = Boolean(status && (status.connected || (status.offered ?? i.offered)))
+    return { ...i, status, checking, failed, shown }
   }),
 )
-const connected = computed(() => rows.value.filter((r) => r.status?.connected))
-const available = computed(() => rows.value.filter((r) => r.status && !r.status.connected && (r.status.offered ?? r.offered)))
-const needsAttention = computed(() => connected.value.filter((r) => r.status?.attention))
 const failed = computed(() => rows.value.filter((r) => r.failed))
+const groups = computed(() => GROUPS.value.map((g) => ({ ...g, rows: rows.value.filter((r) => r.group === g.key && r.shown) })).filter((g) => g.rows.length))
+
+const whatsappRow = computed(() => rows.value.find((r) => r.key === 'whatsapp'))
+const instagramRow = computed(() => rows.value.find((r) => r.key === 'instagram'))
+
+const button = 'inline-flex h-[34px] shrink-0 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[14px] text-ink-900 hover:border-line-controlHover disabled:opacity-60 touch:h-11'
+const hint = 'text-[13px] leading-snug text-ink-500'
 </script>
 
 <template>
   <div class="flex h-full flex-col">
     <PageHeader :title="t('Integrations', 'Integraciones')" />
-    <div class="flex-1 overflow-y-auto">
+    <div class="flex-1 overflow-y-auto bg-surface">
       <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />
-        <div class="flex min-w-0 max-w-[820px] flex-1 flex-col gap-4" data-cy="integrations" :data-ready="settled ? 'true' : undefined">
-          <p class="text-[13.5px] text-ink-muted">
-            {{ t('Connect QuiroFlow to the services you already use. Each one is set up on its own settings page.', 'Conecta QuiroFlow con los servicios que ya usas. Cada uno se configura en su propia página de ajustes.') }}
-          </p>
+        <div class="flex min-w-0 max-w-[820px] flex-1 flex-col gap-10" data-cy="integrations" :data-ready="settled ? 'true' : undefined">
+          <header class="flex flex-col gap-1.5">
+            <h2 class="hidden text-[18px] font-semibold tracking-tightTitle text-ink-900 lg:block">{{ t('Integrations', 'Integraciones') }}</h2>
+            <p :class="hint">{{ t('The services QuiroFlow connects to. Each connection is made and managed here.', 'Los servicios con los que se conecta QuiroFlow. Cada conexión se hace y se gestiona aquí.') }}</p>
+          </header>
 
           <template v-if="loading">
-            <UiSkeleton class="h-[104px] w-full rounded-card" />
-            <UiSkeleton class="h-[104px] w-full rounded-card" />
+            <div v-for="i in 4" :key="i" class="flex min-h-[72px] items-center gap-3.5 border-t border-line-row py-2"><UiSkeleton class="h-9 w-9 rounded-ctl" /><UiSkeleton class="h-4 w-40 rounded-ctlSm" /></div>
           </template>
 
           <template v-else>
-            <div v-for="row in needsAttention" :key="`attention-${row.key}`" role="status" class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-ctl border border-warning-border bg-warning-bg px-3 py-2.5 text-[13px] text-warning-text" :data-cy="`integration-attention-${row.key}`">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="shrink-0" aria-hidden="true"><path d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" /></svg>
-              <span class="min-w-[200px] flex-1"
-                ><strong class="font-semibold">{{ row.name }}:</strong> {{ row.status?.attention }}</span
-              >
-              <template v-if="row.status?.fix">
-                <a v-if="row.status.fix.external" :href="row.status.fix.to" class="font-normal underline-offset-2 hover:underline">{{ row.status.fix.label }}</a>
-                <NuxtLink v-else :to="row.status.fix.to" class="font-normal underline-offset-2 hover:underline">{{ row.status.fix.label }}</NuxtLink>
-              </template>
-            </div>
-
-            <p v-if="failed.length" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-ink-muted" data-cy="integrations-failed">
+            <p v-if="failed.length" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-ink-500" data-cy="integrations-failed">
               <span>{{ t(`Could not check: ${failed.map((r) => r.name).join(', ')}.`, `No se pudo comprobar: ${failed.map((r) => r.name).join(', ')}.`) }}</span>
               <UiBtn size="sm" data-cy="integrations-retry" @click="load">{{ t('Try again', 'Reintentar') }}</UiBtn>
             </p>
 
-            <section v-if="connected.length" aria-labelledby="h-connected" data-cy="integrations-connected">
-              <h2 id="h-connected" class="mb-2 text-[11px] font-semibold uppercase tracking-[.07em] text-ink-faint">{{ t('Your integrations', 'Tus integraciones') }}</h2>
-              <!-- By the width there is, not the window's: the app's sidebar
-                   and the Settings menu take most of a laptop screen. -->
-              <div class="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-3">
-                <article
-                  v-for="row in connected"
-                  :key="row.key"
-                  class="rounded-card border bg-surface p-4"
-                  :class="row.status?.attention ? 'border-warning-border' : 'border-line'"
-                  :data-cy="`integration-${row.key}`"
-                >
-                  <div class="flex items-start gap-3">
-                    <SettingsIntegrationLogo :brand="row.brand" />
-                    <div class="min-w-0 flex-1">
-                      <h3 class="text-[14px] font-semibold leading-tight text-ink-900">{{ row.name }}</h3>
-                      <!-- Under the name rather than beside it: two cards to a
-                           row leave too little width for both on one line. -->
-                      <!-- Connected, and Meta has not answered yet: a
-                           placeholder where its pill and account go. -->
-                      <div v-if="row.checking" class="mt-1.5 flex flex-col gap-1.5" data-cy="integration-checking">
-                        <UiSkeleton class="h-[20px] w-[92px] rounded-full" />
-                        <UiSkeleton class="h-[14px] w-[160px]" />
-                      </div>
-                      <div v-else class="mt-1.5">
-                        <UiPill v-if="row.status?.pill" :tone="row.status.pill.tone" dot data-cy="integration-status">{{ row.status.pill.label }}</UiPill>
-                        <UiPill v-else-if="row.status?.attention" tone="warning" dot data-cy="integration-status">{{ t('Needs attention', 'Requiere atención') }}</UiPill>
-                        <UiPill v-else tone="success" dot data-cy="integration-status">{{ t('Connected', 'Conectado') }}</UiPill>
-                      </div>
-                      <p v-if="row.status?.account" class="mt-1.5 break-words text-[12.5px] leading-snug text-ink-muted2" data-cy="integration-account">{{ row.status.account }}</p>
-                    </div>
-                    <NuxtLink :to="row.settingsTo" class="inline-flex h-8 shrink-0 items-center gap-1 rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] text-ink-500 hover:border-line-controlHover touch:h-10" :data-cy="`integration-settings-${row.key}`">
-                      {{ t('Settings', 'Ajustes') }}
-                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" /></svg>
-                    </NuxtLink>
-                    <SettingsPaymentConnectionMenu
-                      v-if="row.key === 'stripe' || row.key === 'gocardless'"
-                      :provider="row.key === 'stripe' ? 'stripe' : 'gocardless'"
-                      :connected="!row.status?.viaKeys"
-                      @changed="load"
-                    />
-                  </div>
-                </article>
-              </div>
-            </section>
+            <section v-for="g in groups" :key="g.key" :aria-labelledby="`h-${g.key}`" :data-cy="`integrations-${g.key}`">
+              <h3 :id="`h-${g.key}`" class="pb-3 text-[16px] font-medium text-ink-900">{{ g.label }}</h3>
+              <div
+                v-for="row in g.rows"
+                :key="row.key"
+                class="flex min-h-[72px] items-center gap-3.5 border-t border-line-row py-2 last:border-b"
+                :data-cy="`integration-${row.key}`"
+                :data-connected="row.status?.connected ? 'true' : 'false'"
+              >
+                <SettingsIntegrationLogo :brand="row.brand" />
+                <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span class="text-[14.5px] text-ink-900">{{ row.name }}</span>
+                  <UiSkeleton v-if="row.checking" class="h-[14px] w-[180px] rounded-ctlSm" data-cy="integration-checking" />
+                  <span v-else-if="row.status?.attention" class="text-[13px] leading-snug text-warning-text" :data-cy="`integration-attention-${row.key}`">{{ row.status.attention }}</span>
+                  <span v-else-if="row.status?.connected" class="break-words text-[13px] leading-snug text-ink-500" data-cy="integration-account">{{ row.status.account }}</span>
+                  <span v-else :class="hint">{{ row.description }}</span>
+                </div>
 
-            <section v-if="available.length" aria-labelledby="h-available" data-cy="integrations-available">
-              <h2 id="h-available" class="mb-2 text-[11px] font-semibold uppercase tracking-[.07em] text-ink-faint">{{ t('Available', 'Disponibles') }}</h2>
-              <ul class="overflow-hidden rounded-card border border-line bg-surface">
-                <li v-for="row in available" :key="row.key" class="flex items-center gap-3 border-t border-line-row px-4 py-3 first:border-t-0" :data-cy="`integration-${row.key}`">
-                  <SettingsIntegrationLogo :brand="row.brand" />
-                  <div class="min-w-0 flex-1">
-                    <h3 class="text-[14px] font-semibold text-ink-900">{{ row.name }}</h3>
-                    <p class="mt-0.5 text-[12.5px] leading-snug text-ink-muted2">{{ row.description }}</p>
-                  </div>
-                  <button
-                    v-if="row.connect.action"
-                    type="button"
-                    :disabled="connecting === row.key"
-                    class="inline-flex h-8 shrink-0 items-center rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-normal text-ink-600 hover:border-line-controlHover disabled:opacity-60 touch:h-10"
-                    :data-cy="`integration-connect-${row.key}`"
-                    @click="row.connect.action?.()"
-                  >
-                    {{ row.connect.label }}
-                  </button>
-                  <a v-else-if="row.connect.external" :href="row.connect.to" class="inline-flex h-8 shrink-0 items-center rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-normal text-ink-600 hover:border-line-controlHover touch:h-10" :data-cy="`integration-connect-${row.key}`">{{ row.connect.label }}</a>
-                  <NuxtLink v-else :to="row.connect.to" class="inline-flex h-8 shrink-0 items-center rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] font-normal text-ink-600 hover:border-line-controlHover touch:h-10" :data-cy="`integration-connect-${row.key}`">{{ row.connect.label }}</NuxtLink>
-                  <!-- Stripe can also run on the clinic's own API keys, set from here. -->
-                  <SettingsPaymentConnectionMenu v-if="row.key === 'stripe'" provider="stripe" :connected="false" @changed="load" />
-                </li>
-              </ul>
+                <!-- How it is doing: a dot and a word, only once it is connected. -->
+                <span v-if="row.status?.connected" class="hidden w-[150px] shrink-0 items-center gap-[7px] text-[13.5px] sm:flex" :class="row.status.attention || row.status.pill?.tone === 'warning' ? 'text-ink-900' : 'text-ink-500'" data-cy="integration-status">
+                  <span
+                    class="h-[7px] w-[7px] shrink-0 rounded-full"
+                    :class="row.status.attention || row.status.pill?.tone === 'warning' ? 'bg-warning-accent' : row.status.pill?.tone === 'neutral' ? 'bg-toggle-off' : 'bg-success-accent'"
+                    aria-hidden="true"
+                  />
+                  {{ row.status.pill?.label ?? (row.status.attention ? t('Check', 'Revisar') : t('Connected', 'Conectado')) }}
+                </span>
+
+                <!-- Its fix, as a button, when it has stopped working. -->
+                <template v-if="row.status?.connected && row.status.fix">
+                  <button v-if="row.status.fix.action" type="button" :class="button" :data-cy="`integration-fix-${row.key}`" @click="row.status.fix.action?.()">{{ row.status.fix.label }}</button>
+                  <a v-else-if="row.status.fix.external" :href="row.status.fix.to" :class="button" :data-cy="`integration-fix-${row.key}`">{{ row.status.fix.label }}</a>
+                  <NuxtLink v-else :to="row.status.fix.to!" :class="button" :data-cy="`integration-fix-${row.key}`">{{ row.status.fix.label }}</NuxtLink>
+                </template>
+
+                <!-- Not connected: Connect. -->
+                <template v-if="row.status && !row.status.connected">
+                  <button v-if="row.connect.action" type="button" :disabled="connecting === row.key" :class="button" :data-cy="`integration-connect-${row.key}`" @click="row.connect.action?.()">{{ row.connect.label }}</button>
+                  <a v-else-if="row.connect.external" :href="row.connect.to" :class="button" :data-cy="`integration-connect-${row.key}`">{{ row.connect.label }}</a>
+                  <NuxtLink v-else :to="row.connect.to!" :class="button" :data-cy="`integration-connect-${row.key}`">{{ row.connect.label }}</NuxtLink>
+                </template>
+
+                <!-- Everything else about it, in its ⋯. -->
+                <SettingsPaymentConnectionMenu
+                  v-if="row.key === 'stripe' || row.key === 'gocardless'"
+                  v-show="row.status?.connected || row.key === 'stripe'"
+                  :provider="row.key === 'stripe' ? 'stripe' : 'gocardless'"
+                  :connected="Boolean(row.status?.connected && !row.status?.viaKeys)"
+                  @changed="load"
+                />
+                <SettingsRowMenu v-else-if="row.status?.connected && row.menu" :items="row.menu(row.status)" :name="row.name" :cy="`integration-menu-${row.key}`" />
+              </div>
             </section>
           </template>
         </div>
       </div>
     </div>
+
+    <SettingsWhatsAppConnection
+      ref="whatsapp"
+      :connected="Boolean(whatsappRow?.status?.connected)"
+      :business-app-since="whatsappRow?.status?.businessAppSince ?? null"
+      :number="whatsappRow?.status?.who ?? null"
+      @changed="load"
+    />
+    <SettingsInstagramConnection ref="instagram" :handle="instagramRow?.status?.who ?? null" @changed="load" />
   </div>
 </template>

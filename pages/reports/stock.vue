@@ -35,7 +35,7 @@ const failed = ref(false)
 const pdfRoot = ref<HTMLElement | null>(null)
 
 onMounted(async () => {
-  const { data } = await supabase.from('products').select('id, name').order('name')
+  const { data } = await supabase.from('services_products').select('id, name').eq('kind', 'product').order('name')
   products.value = data ?? []
 })
 

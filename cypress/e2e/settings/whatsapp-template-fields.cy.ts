@@ -7,7 +7,8 @@
 // appointment with 10 March 2026 is reserved for 10:30 at Adjustment h". And
 // it made its English and Spanish versions as two templates of two names, so
 // QuiroFlow could not tell they were one message and every patient got the
-// English one. Both are now said in Settings > WhatsApp, and the send obeys.
+// English one. Both are now said in the confirmation's panel in Settings >
+// Messages, and the send obeys.
 //
 // Meta is the local Graph stub (db:startMetaGraphStub). The staff UI runs in
 // English here. Names are invented.
@@ -43,32 +44,50 @@ describe('What fills an appointment template, and its other languages', () => {
       cy.task('db:setWhatsappBusinessAccount', { accountId: account.accountId, businessAccountId: '232335383285622' })
       cy.task('db:setAccountWhatsappToken', { accountId: account.accountId, token: 'EAAT-stub-token' })
 
+      cy.intercept('PUT', '**/api/whatsapp/template-fields').as('saveFields')
+      cy.intercept('PATCH', '**/rest/v1/accounts*').as('saveAccount')
       cy.login(account.email, account.password)
-      cy.visit('/settings/whatsapp?open=confirmation')
-      cy.get('[data-cy="whatsapp-settings"][data-ready="true"]')
+      cy.visit('/settings/messages?open=confirmation')
+      cy.get('[data-cy="messages-settings"][data-ready="true"]')
 
-      cy.get('[data-template-use="confirmation"]').within(() => {
+      const fill = () => {
+        // Each choice is saved as it is made.
+        cy.get('[data-slot="2"]').select('practitioner')
+        cy.wait('@saveFields')
+        cy.get('[data-slot="3"]').select('date')
+        cy.wait('@saveFields')
+        cy.get('[data-slot="4"]').select('time')
+        cy.wait('@saveFields')
+      }
+      const chooseTemplate = (value: string) => {
+        cy.get('[data-cy="message-panel"] [data-cy="whatsapp-use-other"]').then(($b) => {
+          if ($b.attr('aria-expanded') !== 'true') cy.wrap($b).click()
+        })
+        cy.get('[data-template-use="confirmation"] [data-cy="whatsapp-template-select"]').select(value)
+        cy.wait('@saveAccount')
+      }
+
+      cy.get('[data-cy="message-panel"]').within(() => {
         // Nothing chosen yet: the old order, and the preview shows what is wrong with it.
         cy.get('[data-template-fields="appointment_confirm_en.en"] [data-cy="whatsapp-template-fields-preview"]').should('contain', 'your appointment with 10 March 2026')
-
         cy.get('[data-template-fields="appointment_confirm_en.en"]').within(() => {
-          cy.get('[data-slot="2"]').select('practitioner')
-          cy.get('[data-slot="3"]').select('date')
-          cy.get('[data-slot="4"]').select('time')
+          fill()
           cy.get('[data-cy="whatsapp-template-fields-preview"]').should('contain', 'your appointment with Dr. Martín is reserved for 10 March 2026 at 10:30h')
         })
-
-        // Its Spanish version is a template of another name: link it, and say what fills it.
-        cy.get('[data-link-template="appointment_confirm_es.es"]').check()
-        cy.get('[data-template-fields="appointment_confirm_es.es"]').within(() => {
-          cy.get('[data-slot="2"]').select('practitioner')
-          cy.get('[data-slot="3"]').select('date')
-          cy.get('[data-slot="4"]').select('time')
-          cy.get('[data-cy="whatsapp-template-fields-preview"]').should('contain', 'tu cita con Dr. Martín ha quedado reservada para el 10 de marzo de 2026')
-        })
       })
-      cy.get('[data-cy="whatsapp-save"]').click()
-      cy.contains('Saved')
+
+      // Its Spanish version is a template of another name: what fills it is
+      // said with it chosen, and then it is linked to the English one.
+      chooseTemplate('appointment_confirm_es|es')
+      cy.get('[data-cy="message-panel"] [data-template-fields="appointment_confirm_es.es"]').within(() => {
+        fill()
+        cy.get('[data-cy="whatsapp-template-fields-preview"]').should('contain', 'tu cita con Dr. Martín ha quedado reservada para el 10 de marzo de 2026')
+      })
+      chooseTemplate('appointment_confirm_en|en')
+      cy.get('[data-cy="message-panel"] [data-template-fields="appointment_confirm_en.en"] [data-slot="2"]').should('have.value', 'practitioner')
+      cy.contains('[data-cy="message-panel"] [data-cy="whatsapp-template-languages"] label', 'Appointment confirm es').find('input[type="checkbox"]').check()
+      cy.wait('@saveFields')
+      cy.get('[data-cy="settings-saved"]').should('have.attr', 'data-state', 'saved')
 
       cy.task<{ send_values: any }[]>('db:selectRows', {
         table: 'whatsapp_template_send_values',
@@ -81,9 +100,9 @@ describe('What fills an appointment template, and its other languages', () => {
 
       // The choices survive a reload.
       cy.reload()
-      cy.get('[data-cy="whatsapp-settings"][data-ready="true"]')
-      cy.get('[data-template-fields="appointment_confirm_en.en"] [data-slot="2"]').should('have.value', 'practitioner')
-      cy.get('[data-link-template="appointment_confirm_es.es"]').should('be.checked')
+      cy.get('[data-cy="messages-settings"][data-ready="true"]')
+      cy.get('[data-cy="message-panel"] [data-template-fields="appointment_confirm_en.en"] [data-slot="2"]').should('have.value', 'practitioner')
+      cy.contains('[data-cy="message-panel"] [data-cy="whatsapp-template-languages"] label', 'Appointment confirm es').find('input[type="checkbox"]').should('be.checked')
 
       // Now a booking each, one English-speaking patient and one Spanish.
       cy.task<{ id: string; full_name: string }[]>('db:selectRows', { table: 'team_members', columns: 'id, full_name', match: { account_id: account.accountId } }).then((members) => {

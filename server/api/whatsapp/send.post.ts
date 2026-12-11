@@ -241,7 +241,7 @@ export default defineEventHandler(async (event) => {
   }
   if (filled.missing.length) {
     await discardForm()
-    throw createError({ statusCode: 400, statusMessage: `This template has a part QuiroFlow cannot fill (${filled.missing.join(', ')}). Edit it in Settings > WhatsApp.` })
+    throw createError({ statusCode: 400, statusMessage: `This template has a part QuiroFlow cannot fill (${filled.missing.join(', ')}). Edit it in Settings > Messages.` })
   }
 
   const url: string = `${useRuntimeConfig().metaGraphBaseUrl}/${account.whatsapp_phone_number_id}/messages`

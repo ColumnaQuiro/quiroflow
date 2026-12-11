@@ -54,10 +54,8 @@ export const SETTINGS_PAGES = [
   '/settings/recalls',
   '/settings/team',
   '/settings/webhooks',
-  '/settings/whatsapp',
   '/settings/integrations',
   '/settings/webchat',
-  '/settings/team-alerts',
   '/settings/reviews',
 ]
 
@@ -174,6 +172,8 @@ export const NOT_SWEPT_HERE: Record<string, string> = {
   '/settings/patient-app': 'redirects to /settings/app; asserted in settings/app-store-links.cy.ts',
   '/settings/payment-methods': 'redirects to /settings/payments; asserted in settings/billing-settings.cy.ts',
   '/settings/communications-general': 'renamed to /settings/messages and redirects there; asserted in settings/communication-settings.cy.ts',
+  '/settings/whatsapp': 'the templates moved to /settings/messages, which this redirects to (keeping ?open=; ?tab=conexion goes to /settings/integrations); asserted in settings/messages-merged.cy.ts',
+  '/settings/team-alerts': 'the two alerts are rows of /settings/messages, which this redirects to; asserted in settings/messages-merged.cy.ts',
   '/settings/instagram': 'Instagram and Messenger are managed from their row in /settings/integrations, which this redirects to; asserted in settings/instagram-connect.cy.ts',
   '/settings/modalities': 'redirects to /settings; nothing read modalities, so the page left the menu; asserted in settings/services-fields-policies.cy.ts',
   '/settings/invoice-settings': 'redirects to /settings/invoicing; asserted in settings/billing-settings.cy.ts',

@@ -88,7 +88,7 @@ export async function resolveWebhookAuth(event: H3Event): Promise<WebhookAuth | 
  * On the signature path this is where the actual verification happens, once
  * the account -- and therefore the secret -- is known. A clinic with no app
  * secret stored can never pass: that is the fail-closed half of this change,
- * and the reason Settings > WhatsApp shows whether one is configured.
+ * and the reason Integrations > WhatsApp > Set up by hand shows whether one is configured.
  *
  * TWO secrets can satisfy it, and which one depends on how the clinic was
  * onboarded rather than on anything in the request:

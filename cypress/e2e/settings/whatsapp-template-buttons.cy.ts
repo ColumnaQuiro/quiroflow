@@ -42,8 +42,8 @@ describe('Making a WhatsApp template with every kind of button', () => {
       cy.task('db:startMetaGraphStub', {})
       connect(account)
       cy.login(account.email, account.password)
-      cy.visit('/settings/whatsapp?view=tuyas')
-      cy.get('[data-cy="whatsapp-template-create"]').should('not.be.disabled').click()
+      cy.visit('/settings/messages')
+      cy.get('[data-cy="whatsapp-template-new"]').should('not.be.disabled').click()
 
       cy.get('[data-cy="template-dialog"]').within(() => {
         cy.get('[data-cy="template-title"]').type('Confirmar visita')
@@ -171,8 +171,8 @@ describe('Making a WhatsApp template with every kind of button', () => {
       cy.task('db:startMetaGraphStub', {})
       connect(account)
       cy.login(account.email, account.password)
-      cy.visit('/settings/whatsapp?view=tuyas')
-      cy.get('[data-cy="whatsapp-template-create"]').should('not.be.disabled').click()
+      cy.visit('/settings/messages')
+      cy.get('[data-cy="whatsapp-template-new"]').should('not.be.disabled').click()
 
       cy.get('[data-cy="template-dialog"]').within(() => {
         cy.get('[data-cy="template-title"]').type('Como llegar')
@@ -220,8 +220,8 @@ describe('Making a WhatsApp template with every kind of button', () => {
       cy.task('db:startMetaGraphStub', {})
       connect(account)
       cy.login(account.email, account.password)
-      cy.visit('/settings/whatsapp?view=tuyas')
-      cy.get('[data-cy="whatsapp-template-create"]').should('not.be.disabled').click()
+      cy.visit('/settings/messages')
+      cy.get('[data-cy="whatsapp-template-new"]').should('not.be.disabled').click()
 
       cy.get('[data-cy="template-dialog"]').within(() => {
         cy.get('[data-cy="template-add-button-url"]').click()

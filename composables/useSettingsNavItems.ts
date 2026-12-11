@@ -118,10 +118,8 @@ export function useSettingsNavItems() {
       label: t('Communication', 'Comunicación'),
       items: [
         { label: t('Messages', 'Mensajes'), to: '/settings/messages', perm: 'communication_config' },
-        { label: t('WhatsApp', 'WhatsApp'), to: '/settings/whatsapp', perm: 'communication_config' },
         { label: t('Website chat', 'Chat en tu web'), to: '/settings/webchat', perm: 'communication_config' },
         { label: t('Saved Replies', 'Respuestas guardadas'), to: '/settings/saved-replies', perm: 'communication_config' },
-        { label: t('Team alerts', 'Avisos al equipo'), to: '/settings/team-alerts', perm: 'communication_config' },
       ],
     },
     // Bringing patients in and back: leads (and the Meta connections that

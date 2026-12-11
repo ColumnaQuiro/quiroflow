@@ -50,11 +50,14 @@ describe('Settings take effect where they are used', () => {
       cy.login(account.email, account.password)
       cy.visit('/settings/saved-replies')
       cy.get('[data-cy="replies-settings"][data-ready="true"]')
+      // Saved on its own a moment after typing stops: wait for the save that carries the text.
+      cy.intercept('PATCH', '**/rest/v1/saved_replies*', (req) => {
+        if (req.body?.body === 'Abrimos de 9 a 20.') req.alias = 'savedBody'
+      })
       cy.get('[data-cy="reply-new"]').click()
       cy.get('[data-cy="reply-title"]').clear().type('Horario')
       cy.get('[data-cy="reply-body"]').type('Abrimos de 9 a 20.')
-      cy.get('[data-cy="reply-save"]').click()
-      cy.get('[data-cy="reply-save"]').should('be.disabled')
+      cy.wait('@savedBody').its('response.statusCode').should('be.lessThan', 300)
 
       cy.visit('/inbox')
       cy.contains('Rita Respuesta').click()
@@ -86,28 +89,27 @@ describe('Settings take effect where they are used', () => {
     })
   })
 
-  it('new-lead alerts saved in Team alerts are what a new lead notifies', () => {
-    // The alert fields moved from Communication > General to Leads, and then
-    // to Team alerts; the notifier (server/utils/leadNotifications) reads the
-    // same columns.
+  it('new-lead alerts saved in Messages are what a new lead notifies', () => {
+    // The alert fields moved from Communication > General to Leads, then to
+    // Team alerts, and are a row of Messages now; the notifier
+    // (server/utils/leadNotifications) reads the same columns.
     cy.seedStaffAccount().then((account) => {
       cy.intercept('PATCH', '**/rest/v1/accounts*').as('saveAccount')
       cy.login(account.email, account.password)
-      cy.visit('/settings/team-alerts')
-      cy.get('[data-cy="team-alerts-settings"][data-ready="true"]')
-      cy.get('[data-cy="lead-notify-email"]').type('avisos@example.test')
-      cy.get('[data-cy="team-alerts-save"]').click()
-      cy.wait('@saveAccount')
+      cy.visit('/settings/messages?open=staff_lead')
+      cy.get('[data-cy="messages-settings"][data-ready="true"]')
+      cy.get('[data-cy="message-panel"] [data-cy="lead-notify-email"]').type('avisos@example.test').blur()
+      cy.wait('@saveAccount').its('request.body').should('deep.eq', { new_lead_notify_email: 'avisos@example.test' })
 
-      // Nor do Leads and Messages, where they used to be, clear them.
+      // Nor do Leads, or another message saved beside them, clear them.
       cy.visit('/settings/leads')
       cy.get('[data-cy="leads-settings"][data-ready="true"]')
       cy.get('[data-test="save-lead-settings"]').click()
       cy.wait('@saveAccount')
       cy.visit('/settings/messages')
       cy.get('[data-cy="messages-settings"][data-ready="true"]')
-      cy.get('[data-cy="messages-save"]').click()
-      cy.wait('@saveAccount')
+      cy.get('[data-cy="message-switch-reminder"]').click()
+      cy.wait('@saveAccount').its('request.body').should('not.have.property', 'new_lead_notify_email')
       cy.task<{ new_lead_notify_email: string }>('db:commsSettingsOf', { accountId: account.accountId }).its('new_lead_notify_email').should('eq', 'avisos@example.test')
     })
   })

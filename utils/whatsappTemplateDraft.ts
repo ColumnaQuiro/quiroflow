@@ -104,7 +104,7 @@ export interface TemplateSendValues {
    * What each {{n}} of the body carries when QuiroFlow sends it as an
    * appointment confirmation or reminder, indexed n-1 (AppointmentBodyField,
    * utils/whatsappTemplateBody.ts). Unset, or a gap, is the old fixed order.
-   * Set in Settings > WhatsApp, for any template -- not only one made here.
+   * Set in Settings > Messages, for any template -- not only one made here.
    */
   body?: (string | null)[]
   /**

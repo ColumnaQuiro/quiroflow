@@ -184,7 +184,7 @@ const STAGES = computed(() => [
 
             <p class="rounded-ctl border border-line bg-surface-subtle px-3.5 py-3 text-[13.5px] leading-snug text-ink-700" data-cy="lead-alerts-moved">
               {{ t('Who is told when a lead arrives is in', 'A quién se avisa cuando llega un lead está en') }}
-              <NuxtLink to="/settings/team-alerts" data-cy="leads-team-alerts-link" class="font-normal text-brand-text hover:underline">{{ t('Team alerts', 'Avisos al equipo') }}</NuxtLink>{{ t(', beside the alert for an online booking.', ', junto al aviso de una reserva online.') }}
+              <NuxtLink to="/settings/messages?open=staff_lead" data-cy="leads-team-alerts-link" class="font-normal text-brand-text hover:underline">{{ t('Team alerts', 'Avisos al equipo') }}</NuxtLink>{{ t(', beside the alert for an online booking.', ', junto al aviso de una reserva online.') }}
             </p>
           </template>
         </div>

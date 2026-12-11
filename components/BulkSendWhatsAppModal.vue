@@ -111,6 +111,7 @@ async function send() {
           headerFormat: selectedTemplate.value.mediaHeaderFormat ?? undefined,
           templateMedia: usesTemplateFile.value || undefined,
           location,
+          bulk: true,
         },
       })
       results.value.push({ name: target.firstName, ok: true })

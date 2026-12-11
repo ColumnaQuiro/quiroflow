@@ -9,7 +9,7 @@ import { recentImages, withImages } from '~/server/utils/receptionistImages'
 import { transcribeVoiceNotes } from '~/server/utils/voiceNoteTranscripts'
 import { historyLine, standingClockTimes, withDayMarks } from '~/utils/receptionistHistory'
 import { clinicDateOf } from '~/utils/clinicClock'
-import { autoReplyHeldBack, isNoReply, isNoReplyMessage, personActiveUntil, PERSON_ACTIVE_MINUTES, replyActed } from '~/utils/receptionistAutoReply'
+import { autoReplyHeldBack, sentBySystem, isNoReply, isNoReplyMessage, personActiveUntil, PERSON_ACTIVE_MINUTES, replyActed } from '~/utils/receptionistAutoReply'
 import { recordReply, type ReplyOutcome } from '~/server/utils/receptionistTrace'
 import { buildSystemPrompt, unmarkedPastVisits, loadBookedVisits, loadRepeatChanges, loadClinicDetails, loadOfferedTypes, loadTeamNames, loadPackagePrices, loadPatientCalendar, loadPatientPractitioners, loadTutorChildren, toConfig, uniqueTypes, type LeadOrigin } from '~/server/utils/receptionist'
 import { freeTimesLookup, promptFreeTimes, receptionistFallbackModel, receptionistModelName, runReceptionistModel, type ReceptionistRun } from '~/server/utils/receptionistModel'
@@ -157,7 +157,7 @@ export async function draftLeadReply(
 
   const { data: messages } = await supabase
     .from('whatsapp_messages')
-    .select('id, direction, body_preview, created_at, sent_by_ai, channel, template_name, rule_id, automation_action_id, media_type, media_storage_path, media_mime_type, media_filename, transcript')
+    .select('id, direction, body_preview, created_at, sent_by_ai, channel, template_name, rule_id, automation_action_id, origin, media_type, media_storage_path, media_mime_type, media_filename, transcript')
     .eq('lead_id', leadId)
     .order('created_at', { ascending: false })
     .limit(HISTORY_TURNS)
@@ -169,8 +169,8 @@ export async function draftLeadReply(
   await transcribeVoiceNotes(calendarClient, ordered, useRuntimeConfig().mistralApiKey)
   // As the model reads each one: reminders marked as the system's, a voice
   // note or a photo as what it is rather than dropped (historyLine).
-  const lineOf = (m: { direction: string; body_preview: string | null; sent_by_ai?: boolean | null; template_name?: string | null; rule_id?: string | null; automation_action_id?: string | null; media_type?: string | null; media_filename?: string | null; transcript?: string | null }) =>
-    historyLine({ direction: m.direction, body: m.body_preview, automated: Boolean(m.template_name || m.rule_id || m.automation_action_id), sentByAi: m.sent_by_ai === true, templateName: m.template_name, mediaType: m.media_type, mediaFilename: m.media_filename, transcript: m.transcript })
+  const lineOf = (m: { direction: string; body_preview: string | null; sent_by_ai?: boolean | null; template_name?: string | null; rule_id?: string | null; automation_action_id?: string | null; origin?: string | null; media_type?: string | null; media_filename?: string | null; transcript?: string | null }) =>
+    historyLine({ direction: m.direction, body: m.body_preview, automated: sentBySystem(m), sentByAi: m.sent_by_ai === true, templateName: m.template_name, mediaType: m.media_type, mediaFilename: m.media_filename, transcript: m.transcript })
   const dated = ordered
     .map((m: Parameters<typeof lineOf>[0] & { created_at: string }) => ({ role: m.direction === 'inbound' ? ('user' as const) : ('assistant' as const), content: lineOf(m), at: m.created_at }))
     .filter((m: { content: string }) => m.content.length > 0)
@@ -198,7 +198,7 @@ export async function draftLeadReply(
   const lastOutbound = ordered.map((m: { direction: string }) => m.direction).lastIndexOf('outbound')
   const sinceOurs = ordered.slice(lastOutbound + 1).map(lineOf)
   const ours = lastOutbound >= 0 ? ordered[lastOutbound] : null
-  const ourLast = ours ? { body: ours.body_preview ?? '', automated: Boolean(ours.template_name || ours.rule_id || ours.automation_action_id) } : null
+  const ourLast = ours ? { body: ours.body_preview ?? '', automated: sentBySystem(ours) } : null
   if (isNoReplyMessage(sinceOurs, config.noReplyPhrases, ourLast)) return leaveAlone()
 
   const apiKey = useRuntimeConfig().anthropicApiKey
@@ -291,7 +291,7 @@ export async function draftLeadReply(
   // the conversation itself.
   const lastInbound = [...ordered].reverse().find((m: { direction: string }) => m.direction === 'inbound') as { channel?: string | null } | undefined
   const replyChannel = lastInbound?.channel ?? 'whatsapp'
-  const asTurns = ordered.map((m: { direction: string; sent_by_ai?: boolean | null; created_at: string; template_name?: string | null; rule_id?: string | null; automation_action_id?: string | null }) => ({ direction: m.direction, sentByAi: m.sent_by_ai === true, automated: Boolean(m.template_name || m.rule_id || m.automation_action_id), createdAt: m.created_at }))
+  const asTurns = ordered.map((m: { direction: string; sent_by_ai?: boolean | null; created_at: string; template_name?: string | null; rule_id?: string | null; automation_action_id?: string | null; origin?: string | null }) => ({ direction: m.direction, sentByAi: m.sent_by_ai === true, automated: sentBySystem(m), createdAt: m.created_at }))
   const mayAutoSend = Boolean(opts.send) && AUTO_SEND_CHANNELS.includes(replyChannel)
   // Why it would not send although it may: somebody from the clinic is in
   // the conversation, or the day's limit is reached.
@@ -418,7 +418,7 @@ export async function draftLeadReply(
         actions,
         ours: ours ? { createdAt: ours.created_at, sentByAi: ours.sent_by_ai === true, automated: Boolean(ourLast?.automated) } : null,
         inbound: ordered.slice(lastOutbound + 1).filter((m: { direction: string }) => m.direction === 'inbound').map((m: { body_preview: string | null }) => m.body_preview ?? ''),
-        language: 'es',
+        language: theirs ?? 'es',
         newPersonReady: Boolean(lead.patient_id) || (known.name && known.email && known.phone),
         teamNames: team,
       })

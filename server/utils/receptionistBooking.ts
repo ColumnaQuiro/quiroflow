@@ -1231,14 +1231,21 @@ export function waitlistTool(ctx: BookingContext): (input: unknown) => Promise<T
  * about their 17:30 can name one, and what to do about a missed visit is a
  * person's call. What follows is what follows the reminder's "Cancelar"
  * button (afterUnattendedCancellation). Never a fee.
+ *
+ * Several visits in one reply, one call each: "quítalas también" about the
+ * two visits left was answered with the first cancelled and the second
+ * refused as "already cancelled a visit in this reply", handed over, and
+ * left booked by the colleague who closed the handover (10 Dec 2026). The
+ * same visit twice is still refused, as is one a call still running is
+ * cancelling.
  */
 export function cancelTool(ctx: BookingContext): (input: unknown) => Promise<ToolResult> {
-  let used = false
+  const cancelling = new Set<string>()
   return async (input) => {
-    if (used) return { content: 'You have already cancelled a visit in this reply. Tell them what was cancelled.', isError: true }
     const value = (input ?? {}) as { visit_on?: unknown; reason?: unknown }
     const wanted = typeof value.visit_on === 'string' ? value.visit_on.trim().replace('T', ' ') : ''
     const reason = isCancellationReason(value.reason) ? value.reason : null
+    if (wanted && cancelling.has(wanted)) return { content: `The visit on ${wanted} is already cancelled in this reply. Tell them what was cancelled.`, isError: true }
     const visit = ctx.booked.appointments.find((a) => localStamp(a.startsAt, ctx.timeZone) === wanted) ?? null
     const patientId = ctx.person.patientId
     if (!visit || !patientId) {
@@ -1254,7 +1261,8 @@ export function cancelTool(ctx: BookingContext): (input: unknown) => Promise<Too
     const notice = noticeHours(new Date(), visit.startsAt)
     const late = isNoticeWorthStating(notice)
     const priorLate = late ? await loadPriorChangeNotices(ctx, patientId) : []
-    used = true
+    if (cancelling.has(wanted)) return { content: `The visit on ${wanted} is already cancelled in this reply. Tell them what was cancelled.`, isError: true }
+    cancelling.add(wanted)
     const { data: changed, error } = await writer
       .from('appointments')
       .update({ status: 'cancelled', ...(reason ? { cancellation_reason: reason } : {}) } as never)
@@ -1264,7 +1272,7 @@ export function cancelTool(ctx: BookingContext): (input: unknown) => Promise<Too
       .is('deleted_at', null)
       .select('id')
     if (error || !changed?.length) {
-      used = false
+      cancelling.delete(wanted)
       console.error('[receptionist] cancellation refused:', error?.message ?? 'no row changed')
       return { content: 'That visit could not be cancelled: it may already have been cancelled or changed by a colleague. Do not say it is cancelled: call hand_over_to_colleague saying which visit they want cancelled.', isError: true }
     }
@@ -1325,7 +1333,7 @@ const KEPT_VISIT_WINDOW_MS = 7 * 86400_000
 
 /** What the model is told once a visit is cancelled while another, close to it, stands. */
 export function keptVisitNote(keeps: string): string {
-  return `Their visit on ${keeps} stands and is their next one, in place of this. Do not offer new times: tell them this one is cancelled and the ${keeps.split(',')[0]} one stays. Offer another time only if they asked for one as well.`
+  return `Their visit on ${keeps} stands and is their next one, in place of this. Do not offer new times: tell them this one is cancelled and the ${keeps.split(',')[0]} one stays. Offer another time only if they asked for one as well. If they asked to cancel that one too, it does not stay: cancel it as well with cancel_appointment.`
 }
 
 /**

@@ -12,9 +12,10 @@ import type { Database } from '~/types/database.types'
 // with absence -- it repeats records across pages, and a short read looks
 // exactly like a deletion. A tombstone is PracticeHub saying so.
 //
-// It says so only for what PracticeHub 2.0 deleted: a deletion made in
-// PracticeHub Classic leaves no tombstone, so its silence proves nothing and
-// is acted on not at all -- such a visit stays as it was here, as before.
+// PracticeHub's docs promise a tombstone only for what 2.0 deleted. A live
+// read on 11 Dec 2026 found Classic's deletions there too, back to 2024, but
+// nothing says every one is: silence proves nothing and is acted on not at
+// all -- a visit with no tombstone stays as it was here, as before.
 //
 // A visit is deleted here only if QuiroFlow never acted on it, with the same
 // test that keeps QuiroFlow's version against an update
@@ -35,9 +36,9 @@ export interface PHV3DeletedEntity {
 
 /**
  * 'appointment' or 'patient' for the two kinds PracticeHub writes tombstones
- * for, null for anything else. PracticeHub's docs name the field but not its
- * values, so this takes either number and any case: 'appointments',
- * 'Appointment', 'appointment'.
+ * for, null for anything else. A live read (11 Dec 2026) returned exactly
+ * 'appointment' and 'patient'; the docs name the field but not its values,
+ * so this still takes either number and any case, should that change.
  */
 export function practiceHubTombstoneKind(entityType: string | null | undefined): 'appointment' | 'patient' | null {
   const word = String(entityType ?? '').toLowerCase().replace(/[^a-z]/g, '').replace(/s$/, '')

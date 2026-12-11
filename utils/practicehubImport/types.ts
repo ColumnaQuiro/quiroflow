@@ -147,11 +147,12 @@ export const PRACTICEHUB_LINK_LISTS: Partial<Record<PracticeHubStepKind, Practic
 // enough to choose a clinic for each, so a refusal leaves it out of the copy.
 //
 // '/v3/deleted_entities' is 2.0's tombstone feed: a row for each patient and
-// appointment deleted in PracticeHub (`entity_type`, `entity_id`,
-// `deleted_at`). It is written by PracticeHub 2.0 only -- a deletion made in
-// PracticeHub Classic leaves no row -- so it can say "this was deleted", and
-// its silence says nothing. Optional, like '/v3/locations', and incremental
-// (PRACTICEHUB_V3_INCREMENTAL).
+// appointment deleted in PracticeHub (`entity_type` 'patient' or
+// 'appointment', `entity_id` the same number Classic gives the record,
+// `deleted_at`). Read live on 11 Dec 2026, it also holds deletions made in
+// Classic, back to 2024 -- but the docs promise only 2.0's, so it can say
+// "this was deleted" and its silence still says nothing. Optional, like
+// '/v3/locations', and incremental (PRACTICEHUB_V3_INCREMENTAL).
 export const PRACTICEHUB_V3_LISTS: ReadonlySet<PracticeHubListPath> = new Set<PracticeHubListPath>(['/billable_items', '/v3/patients', '/v3/resources', '/v3/locations', '/v3/deleted_entities'])
 
 /** Where a list is asked for in 2.0's API when that is not its name in the copy. */

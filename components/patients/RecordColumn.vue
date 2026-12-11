@@ -81,21 +81,11 @@ const ageLine = computed(() => {
 })
 const pregnancy = computed(() => (props.patient.pregnancy_due_date ? pregnancyProgress(props.patient.pregnancy_due_date, clinicDateOf(new Date(), DEFAULT_CLINIC_TIMEZONE)) : null))
 
-// -- Money: one line. The detail is the Dinero tab's. ------------------------
-const balanceLine = computed(() => {
-  if (props.outstandingCents > 0) return { text: t(`Owes ${formatEur(props.outstandingCents)}`, `Debe ${formatEur(props.outstandingCents)}`), owes: true, settled: false }
-  if (props.availableCents > 0) return { text: t(`${formatEur(props.availableCents)} in credit`, `${formatEur(props.availableCents)} a favor`), owes: false, settled: false }
-  return { text: `${t('Balance', 'Saldo')} ${formatEur(0)}`, owes: false, settled: true }
-})
-const sharedLine = computed(() => {
-  const b = props.sharedBonos ?? []
-  if (!b.length) return null
-  const left = b.reduce((n, x) => n + Math.max(0, x.sessions_total - x.sessions_used), 0)
-  return t(`${left} shared sessions`, `${left} sesiones compartidas`)
-})
+// -- Money: one line, UiBalancePill's figures in words. The detail is Dinero's.
+const balanceSettled = computed(() => props.outstandingCents <= 0 && props.availableCents <= 0 && !(props.sharedBonos ?? []).some((b) => b.sessions_total > b.sessions_used))
 
 // -- The record's summary, once ----------------------------------------------
-interface ApptRow { id: string; starts_at: string; appointment_types: { name: string } | null }
+interface ApptRow { id: string; starts_at: string; confirmation_status?: string | null; appointment_types: { name: string } | null }
 interface PlanRow { id: string; name: string; total_visits: number | null; frequency_value: number; frequency_unit: string; visits_per_period: number | null; started_at: string | null; payment_kind: string | null; package_purchase_id: string | null; patient_membership_id: string | null }
 type BonoRow = { id: string; package_name: string; sessions_total: number; sessions_used: number; is_closed: boolean; patients?: { first_name: string; last_name: string | null } | null }
 interface OverviewData {
@@ -141,6 +131,8 @@ async function retry() {
   }
 }
 watch(() => props.patient.id, () => { loading.value = true; overview.value = null; load() }, { immediate: true })
+// A tab that changed what the notices report asks for a fresh read.
+watch(usePatientRecordRefresh().tick, () => load())
 defineExpose({ reload: load })
 
 // -- Avisos ----------------------------------------------------------------
@@ -159,7 +151,7 @@ const notices = computed<Notice[]>(() => {
       key: 'unpaid',
       tone: 'danger',
       text: t(`${formatEur(owed)} unpaid since ${formatLongDate(o.unpaid_invoices[0].created_at)}`, `${formatEur(owed)} sin pagar desde el ${formatLongDate(o.unpaid_invoices[0].created_at)}`),
-      action: props.canEdit && can('billing_history_view') ? { label: t('Take payment', 'Cobrar'), go: () => emit('charge') } : undefined,
+      action: props.canEdit && can('billing_history_view') ? { label: t('Collect', 'Cobrar'), go: () => emit('charge') } : undefined,
       cy: 'record-unpaid',
     })
   }
@@ -175,7 +167,7 @@ const notices = computed<Notice[]>(() => {
   if (o && !failed.value) {
     if (o.next_appointment) {
       const a = o.next_appointment
-      out.push({ key: 'next', text: `${t('Next visit', 'Próxima cita')}: ${formatWeekdayDate(a.starts_at)}, ${formatTime(a.starts_at)}${a.appointment_types?.name ? ` · ${a.appointment_types.name}` : ''}`, to: `/patients/${p.id}?tab=appointments`, cy: 'record-next' })
+      out.push({ key: 'next', text: `${t('Next visit', 'Próxima cita')}: ${formatWeekdayDate(a.starts_at)}, ${formatTime(a.starts_at)}${a.appointment_types?.name ? ` · ${a.appointment_types.name}` : ''} · ${a.confirmation_status === 'confirmed' ? t('Confirmed', 'Confirmada') : t('Not confirmed', 'Sin confirmar')}`, to: `/patients/${p.id}?tab=appointments`, cy: 'record-next' })
     } else {
       out.push({ key: 'next', text: t('No future appointment', 'Sin cita futura'), action: props.canBook ? { label: t('Book', 'Reservar'), go: () => emit('book') } : undefined, cy: 'record-next' })
     }
@@ -262,16 +254,20 @@ const ICON_BTN = '-my-1 flex h-7 w-7 items-center justify-center rounded-ctlSm t
         <h1 class="text-[18px] font-semibold leading-tight tracking-tightTitle text-ink-900 [overflow-wrap:anywhere]">{{ fullName || t('Unnamed patient', 'Paciente sin nombre') }}</h1>
         <p v-if="preferredName" class="text-[13px] text-ink-muted" data-cy="banner-preferred-name">“{{ preferredName }}”</p>
         <p v-if="metaLine || patient.status !== 'active' || patient.is_minor" class="mt-0.5 text-[12.5px] text-ink-muted2">
-          {{ metaLine }}<template v-if="patient.is_minor">{{ metaLine ? ' · ' : '' }}{{ t('Minor', 'Menor') }}</template><template v-if="patient.status !== 'active'">{{ metaLine || patient.is_minor ? ' · ' : '' }}<span data-cy="record-inactive">{{ t('Inactive', 'Inactivo') }}</span></template>
+          {{ metaLine }}<template v-if="patient.is_minor">{{ metaLine ? ' · ' : '' }}{{ t('Minor', 'Menor') }}</template><template v-if="patient.status !== 'active'">{{ metaLine || patient.is_minor ? ' · ' : '' }}<span data-cy="record-inactive">{{ t('Archived', 'Archivado') }}</span></template>
         </p>
         <p v-if="ageLine" class="text-[12.5px] tabular-nums text-ink-muted2">{{ ageLine }}</p>
         <p v-if="!canEdit" class="text-[12.5px] text-ink-muted2">{{ t('View only', 'Solo lectura') }}</p>
       </div>
+      <!-- A phone's actions: the page passes them here only when narrow. -->
+      <div v-if="$slots.actions" class="-mr-2 shrink-0"><slot name="actions" /></div>
     </div>
     <p class="pb-[18px] text-[13.5px]" data-cy="record-balance">
-      <span :class="balanceLine.owes ? 'text-danger-text' : 'text-ink-900'">{{ balanceLine.text }}</span>
-      <span v-if="balanceLine.settled" class="text-ink-muted2"> · {{ t('settled', 'al día') }}</span>
-      <span v-if="sharedLine" class="text-ink-muted2"> · {{ sharedLine }}</span>
+      <UiBalancePill v-if="!balanceSettled" plain :available-cents="availableCents" :outstanding-cents="outstandingCents" :shared-bonos="sharedBonos" :patient-id="patient.id" />
+      <template v-else>
+        <span class="tabular-nums text-ink-900">{{ t('Balance', 'Saldo') }} {{ formatEur(0) }}</span>
+        <span class="text-ink-muted2"> · {{ t('settled', 'al día') }}</span>
+      </template>
     </p>
 
     <!-- Phone: the three things a thumb reaches for. -->
@@ -378,6 +374,8 @@ const ICON_BTN = '-my-1 flex h-7 w-7 items-center justify-center rounded-ctlSm t
       <ul class="mt-3 flex flex-col gap-2 text-[13.5px]">
         <li v-if="phone" class="flex items-center gap-2.5">
           <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="h-3.5 w-3.5 shrink-0 text-ink-muted2"><path d="M5.2 2.8 6.6 5.4 5.3 6.7a7.6 7.6 0 0 0 4 4l1.3-1.3 2.6 1.4-.5 2.2c-4.6.6-8.9-3.7-8.3-8.3z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" /></svg>
+          <!-- The flag reads before the dial code in a clinic with patients from several countries. -->
+          <span v-if="primaryNumber" aria-hidden="true">{{ countryByCode(primaryNumber.country_code).flag }}</span>
           <a v-if="telHref && canMessage" :href="telHref" class="tabular-nums text-ink-900 hover:underline">{{ phone }}</a>
           <span v-else class="tabular-nums text-ink-900">{{ phone }}</span>
           <button type="button" :aria-label="t('Copy phone number', 'Copiar teléfono')" :title="t('Copy phone number', 'Copiar teléfono')" class="flex h-5 w-5 items-center justify-center rounded text-ink-faint outline-none hover:text-ink-700 focus-visible:shadow-focus" @click="copy(phone, 'phone')">

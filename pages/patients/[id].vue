@@ -359,6 +359,34 @@ function onTabKeydown(event: KeyboardEvent) {
   // through them costs nothing a user would resent.
   nextTick(() => tabRefs.get(key)?.focus())
 }
+
+// The actions sit beside the tabs on a wide screen. On a phone the column
+// comes first and is long, so they move up beside the name instead of waiting
+// below it. One copy at a time, so each data-cy names one button.
+const narrow = useMediaQuery('(max-width: 1023.98px)')
+const recordActionsProps = computed(() => ({
+  status: patient.value?.status ?? 'active',
+  canMessage: canMessage.value,
+  canContact: canContact.value,
+  hasPhone: !!primaryNumber.value,
+  canEdit: can('patients_edit'),
+  canManageRecord: can('patients_delete_merge'),
+  canExport: store.isOwner,
+  canBook: true,
+  canCharge: can('billing_history_view') && can('payments_allocate'),
+  archiving: archiving.value,
+}))
+const recordActionsOn = {
+  message: () => (whatsAppOpen.value = true),
+  sendApp: () => (appInviteOpen.value = true),
+  cancelFuture: () => (cancelFutureOpen.value = true),
+  book: () => navigateTo({ path: '/calendar', query: { patient: patientId } }),
+  charge: () => handleCharge(),
+  archive: () => toggleArchived(),
+  merge: () => (mergeOpen.value = true),
+  remove: () => (deleteOpen.value = true),
+  exportData: () => exportData(),
+}
 </script>
 
 <template>
@@ -439,7 +467,11 @@ function onTabKeydown(event: KeyboardEvent) {
         @book="navigateTo({ path: '/calendar', query: { patient: patientId } })"
         @charge="handleCharge"
         @loaded="onOverview"
-      />
+      >
+        <template v-if="narrow" #actions>
+          <PatientsRecordActions v-bind="recordActionsProps" v-on="recordActionsOn" />
+        </template>
+      </PatientsRecordColumn>
     </div>
 
     <div class="min-w-0 lg:flex-1 lg:overflow-y-auto">
@@ -474,27 +506,7 @@ function onTabKeydown(event: KeyboardEvent) {
               {{ tab.label }}
             </button>
           </div>
-          <PatientsRecordActions
-            :status="patient.status"
-            :can-message="canMessage"
-            :can-contact="canContact"
-            :has-phone="!!primaryNumber"
-            :can-edit="can('patients_edit')"
-            :can-manage-record="can('patients_delete_merge')"
-            :can-export="store.isOwner"
-            :can-book="true"
-            :can-charge="can('billing_history_view') && can('payments_allocate')"
-            :archiving="archiving"
-            @message="whatsAppOpen = true"
-            @send-app="appInviteOpen = true"
-            @cancel-future="cancelFutureOpen = true"
-            @book="navigateTo({ path: '/calendar', query: { patient: patientId } })"
-            @charge="handleCharge"
-            @archive="toggleArchived"
-            @merge="mergeOpen = true"
-            @remove="deleteOpen = true"
-            @export-data="exportData"
-          />
+          <PatientsRecordActions v-if="!narrow" v-bind="recordActionsProps" v-on="recordActionsOn" />
         </div>
 
         <div

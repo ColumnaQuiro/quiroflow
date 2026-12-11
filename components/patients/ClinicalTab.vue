@@ -175,6 +175,7 @@ function closeNotes() {
           @click="editingClinical = true"
         >
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4"><path d="M10.5 2.5l3 3-8 8H2.5v-3z" /></svg>
+          <span class="sr-only">{{ t('Edit clinical details', 'Editar datos clínicos') }}</span>
         </button>
       </div>
       <div v-if="loading" class="mt-4 flex flex-col gap-2"><UiSkeleton class="h-4 w-64 rounded" /><UiSkeleton class="h-4 w-48 rounded" /></div>
@@ -223,7 +224,7 @@ function closeNotes() {
       <p v-else-if="notes.length === 0" class="py-6 text-[13.5px] text-ink-muted2">
         {{ t('No visit notes yet. Each note belongs to a visit and is written from its appointment.', 'Aún no hay notas de visita. Cada nota pertenece a una cita y se escribe desde ella.') }}
       </p>
-      <ul v-else>
+      <ul v-else data-cy="clinical-notes">
         <li v-for="note in notes" :key="note.id" class="border-b border-line-divider py-3.5 last:border-b-0">
           <button
             type="button"
@@ -243,6 +244,7 @@ function closeNotes() {
               <span class="block text-[12.5px] text-ink-muted2">{{ authorOf(note) ?? t('Author not recorded', 'Autor sin registrar') }}</span>
             </span>
             <UiChevron dir="right" class="mt-1 text-ink-muted2 transition-transform" :class="expanded.has(note.id) ? 'rotate-90' : ''" />
+            <span class="sr-only">{{ expanded.has(note.id) ? t('Close', 'Cerrar') : t('Open', 'Abrir') }}</span>
           </button>
 
           <div v-if="expanded.has(note.id)" class="mt-3 sm:pl-[152px]">

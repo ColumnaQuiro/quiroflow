@@ -92,7 +92,7 @@ describe('Reasons for stopping care', () => {
         visit(booked.id, 40, 'completed')
         visit(booked.id, -7, 'booked')
         cy.visit(`/patients/${booked.id}?sub=recalls`)
-        cy.get('section[aria-labelledby=ov-next]').should('contain.text', 'Not confirmed')
+        cy.get('[data-cy=record-next]').should('contain.text', 'Not confirmed')
         cy.get('[data-cy=patient-care-stop]').should('not.exist')
       })
 

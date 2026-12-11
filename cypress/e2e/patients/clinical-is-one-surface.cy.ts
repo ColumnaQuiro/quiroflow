@@ -152,10 +152,10 @@ describe('The Clinical tab', () => {
             // still there as a one-line preview -- collapsed is not hidden,
             // so what distinguishes them is which has its sections shown.
             cy.contains('The recent visit').should('be.visible')
-            cy.get('li').first().should('contain.text', 'The recent visit')
-            cy.get('li').last().should('contain.text', 'The old visit')
-            cy.get('li').first().find('dt').should('exist')
-            cy.get('li').last().find('dt').should('not.exist')
+            cy.get('[data-cy=clinical-notes] > li').first().should('contain.text', 'The recent visit')
+            cy.get('[data-cy=clinical-notes] > li').last().should('contain.text', 'The old visit')
+            cy.get('[data-cy=clinical-notes] > li').first().find('dt').should('exist')
+            cy.get('[data-cy=clinical-notes] > li').last().find('dt').should('not.exist')
           })
       })
     })

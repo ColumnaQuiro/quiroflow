@@ -36,15 +36,15 @@ describe('Settings review fixes', () => {
 
       cy.visit('/settings/packages')
       cy.get('[data-cy="settings-list"][data-ready="true"]')
-      cy.get('[data-cy="package-add"]').click()
+      cy.clickUntil('[data-cy="package-add"]', '[data-cy="package-form"]')
       cy.get('[data-cy="package-name-input"]').type('Bono sin precio')
       cy.get('[data-cy="package-save"]').click()
       cy.get('[data-cy="package-form"]').should('contain', 'a price')
-      cy.contains('[data-cy="package-card"]', 'Bono sin precio').should('not.exist')
+      cy.contains('[data-cy="package-row"]', 'Bono sin precio').should('not.exist')
 
       cy.visit('/settings/memberships')
       cy.get('[data-cy="settings-list"][data-ready="true"]')
-      cy.get('[data-cy="membership-add"]').click()
+      cy.clickUntil('[data-cy="membership-add"]', '[data-cy="membership-form"]')
       cy.get('[data-cy="membership-name-input"]').type('Plan sin precio')
       cy.get('[data-cy="membership-save"]').click()
       cy.get('[data-cy="membership-form"]').should('contain', 'a price')

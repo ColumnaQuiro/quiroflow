@@ -97,7 +97,7 @@ export function useSettingsNavItems() {
       items: [
         { label: t('Services', 'Servicios'), to: '/settings/services', perm: 'billing_config' },
         { label: t('Products & stock', 'Productos y stock'), to: '/settings/products', perm: 'billing_config' },
-        { label: t('Packages / Bonos', 'Paquetes / Bonos'), to: '/settings/packages', perm: 'billing_config' },
+        { label: t('Bonos', 'Bonos'), to: '/settings/packages', perm: 'billing_config' },
         { label: t('Gift vouchers', 'Bonos regalo'), to: '/settings/gift-vouchers', perm: 'billing_config' },
         { label: t('Memberships', 'Membresías'), to: '/settings/memberships', perm: 'billing_config' },
       ],

@@ -33,7 +33,13 @@ describe("one person's calendar view (utils/calendarView)", () => {
       openOn: 'panel',
     })
     // Amplia is gone: Normal. Money and the red flag keep their switch; the rest is no longer a choice.
-    expect(old).toEqual({ size: 'normal', avisos: { ...defaultCalendarView().avisos, owes: false, forms: false }, practitionerBadge: true })
+    expect(old).toEqual({ size: 'normal', color: 'soft', avisos: { ...defaultCalendarView().avisos, owes: false, forms: false }, practitionerBadge: true })
+  })
+
+  it('keeps the colour chosen, Suave unless Intenso was picked', () => {
+    expect(defaultCalendarView().color).toBe('soft')
+    expect(parseCalendarView({ color: 'solid' }).color).toBe('solid')
+    expect(parseCalendarView({ color: 'neon' }).color).toBe('soft')
   })
 
   it('lists every flag once, all on by default', () => {

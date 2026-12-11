@@ -229,6 +229,14 @@ const route = useRoute()
 const router = useRouter()
 const { can } = usePermission()
 const canEditFiscal = computed(() => can('clinic_config'))
+// Declared before the #fiscal-<id> watcher below, which runs during setup and
+// flushes what is waiting before it opens a row.
+type FiscalKey = 'legal_name' | 'tax_id' | 'invoice_footer_text'
+const fiscalTimers = new Map<string, ReturnType<typeof setTimeout>>()
+// What each field is being saved as right now: leaving a field fires both blur
+// and change, and the second must not send the same value again.
+const fiscalInFlight = new Map<string, string>()
+let fiscalSaving = 0
 const openFiscal = ref<string | null>(null)
 const fiscalDraft = ref({ legal_name: '', tax_id: '', invoice_footer_text: '' })
 function openFiscalRow(id: string | null) {
@@ -256,12 +264,6 @@ watch(
 // nothing depends on the browser's change event (which a field can be left
 // without). The clinic and the value are taken when the save is queued: the
 // row can be closed, or another opened, before it runs.
-type FiscalKey = 'legal_name' | 'tax_id' | 'invoice_footer_text'
-const fiscalTimers = new Map<string, ReturnType<typeof setTimeout>>()
-// What each field is being saved as right now: leaving a field fires both blur
-// and change, and the second must not send the same value again.
-const fiscalInFlight = new Map<string, string>()
-let fiscalSaving = 0
 function settleFiscal() {
   // Only the last save to land, with nothing else waiting, may say «Guardado».
   if (fiscalSaving === 0 && fiscalTimers.size === 0 && saveState.value === 'saving') saveState.value = 'saved'

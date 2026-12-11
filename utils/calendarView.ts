@@ -31,6 +31,16 @@ export type CalendarSize = 'compact' | 'normal'
 const SIZE_KEYS: Record<CalendarSize, true> = { compact: true, normal: true }
 export const CALENDAR_SIZES = Object.keys(SIZE_KEYS) as readonly CalendarSize[]
 
+/** Suave: a light tint of the type's colour and a thin bar of it down the
+ *  left edge (6 Dec 2026, «lujo y simplicidad»). Intenso: the type's colour
+ *  fills the visit, with white or near-black text on it as the colour needs
+ *  (utils/calendarPalette calendarBlockColors) -- how every visit looked
+ *  before, and what a clinic that reads its day by colour asked to have back
+ *  (canvas «Ajustes del calendario: color de las citas», 11 Dec 2026). */
+export type CalendarColor = 'soft' | 'solid'
+const COLOR_KEYS: Record<CalendarColor, true> = { soft: true, solid: true }
+export const CALENDAR_COLORS = Object.keys(COLOR_KEYS) as readonly CalendarColor[]
+
 /** Hour height relative to Normal. Compacta fits most of a working day on one screen. */
 export const CALENDAR_SIZE_SCALE: Record<CalendarSize, number> = { compact: 0.6, normal: 1 }
 
@@ -56,6 +66,8 @@ export const CALENDAR_AVISOS = Object.keys(AVISO_DEFAULTS) as readonly CalendarA
 
 export interface CalendarViewPrefs {
   size: CalendarSize
+  /** How strongly a visit wears its type's colour (CalendarColor). */
+  color: CalendarColor
   /** Which flags the block draws (CalendarAviso). */
   avisos: Record<CalendarAviso, boolean>
   /** On the whole-clinic tab, the practitioner's initial in a fine ring on
@@ -84,7 +96,7 @@ export function clickOpensPanel(): boolean {
 }
 
 export function defaultCalendarView(): CalendarViewPrefs {
-  return { size: 'normal', avisos: { ...AVISO_DEFAULTS }, practitionerBadge: true }
+  return { size: 'normal', color: 'soft', avisos: { ...AVISO_DEFAULTS }, practitionerBadge: true }
 }
 
 /** Parse what was stored; anything unknown or of the wrong type keeps its
@@ -99,6 +111,7 @@ export function parseCalendarView(raw: unknown): CalendarViewPrefs {
     if ((CALENDAR_SIZES as readonly string[]).includes(r.size)) out.size = r.size as CalendarSize
     else if (r.size === 'wide') out.size = 'normal'
   }
+  if (typeof r.color === 'string' && (CALENDAR_COLORS as readonly string[]).includes(r.color)) out.color = r.color as CalendarColor
   const read = (from: unknown, keys: readonly CalendarAviso[]) => {
     if (!from || typeof from !== 'object') return
     for (const k of keys) {

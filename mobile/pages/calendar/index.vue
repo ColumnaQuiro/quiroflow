@@ -1524,7 +1524,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
                     <strong class="max-w-full truncate font-semibold">{{ p.a.appointment_types?.name ?? t('Class', 'Clase') }} · {{ p.a._class.taken }}/{{ p.a._class.capacity }}</strong>
                     <span v-if="p.height >= 38" class="max-w-full truncate opacity-85">{{ p.a._class.capacity - p.a._class.taken > 0 ? t(`${p.a._class.capacity - p.a._class.taken} places left`, `${p.a._class.capacity - p.a._class.taken} plazas libres`) : t('Full', 'Completa') }}</span>
                   </template>
-                  <CalendarAppointmentBlock v-else :view="blockView(p.a, c)" :density="multiDay ? 'week' : 'day'" :height="p.height - 2" :selected="selectedId === p.a.id" :lead-time="rowsMode && !multiDay" :size="calendarView.size" :dim="dimOf(p.a)" :ring="ringOf(p.a)" />
+                  <CalendarAppointmentBlock v-else :view="blockView(p.a, c)" :density="multiDay ? 'week' : 'day'" :height="p.height - 2" :selected="selectedId === p.a.id" :lead-time="rowsMode && !multiDay" :size="calendarView.size" :color="calendarView.color" :dim="dimOf(p.a)" :ring="ringOf(p.a)" />
                 </button>
 
                 <!-- Now, in today's column of the week -->

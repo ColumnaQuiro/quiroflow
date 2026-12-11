@@ -109,7 +109,7 @@ function onKey(e: KeyboardEvent) {
             <span class="block text-[13.5px] text-ink-900">
               {{ hit.heading }}<span v-if="hit.heading !== hit.page" class="text-ink-faint"> · {{ hit.page }}</span>
             </span>
-            <span class="mt-0.5 line-clamp-2 block text-[12.5px] leading-snug text-ink-muted2">{{ hit.snippet.replace(/[`*#>|]/g, '') }}</span>
+            <span class="mt-0.5 line-clamp-2 block text-[12.5px] leading-snug text-ink-muted2">{{ hit.snippet }}</span>
           </button>
         </div>
       </div>

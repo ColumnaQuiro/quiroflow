@@ -44,7 +44,7 @@ export default defineEventHandler(async (event) => {
     const query = String(getQuery(event).q ?? '').slice(0, 200)
     const hits = query.trim() ? await searchDocs(query, 10) : []
     setHeader(event, 'Cache-Control', 'public, max-age=300')
-    return { hits: hits.map(({ slug, page, heading, url, snippet }) => ({ slug, page, heading, anchor: url.split('#')[1] ?? '', snippet: snippet.slice(0, 220) })) }
+    return { hits: hits.map(({ slug, page, heading, url, snippet }) => ({ slug, page, heading, anchor: url.split('#')[1] ?? '', snippet: plainSnippet(snippet) })) }
   }
 
   if (path === '/skill.md' || path === '/developers/skill.md') {
@@ -113,4 +113,18 @@ async function mcp(event: H3Event) {
     return ''
   }
   return Array.isArray(body) ? replies : replies[0]
+}
+
+// The search box shows text, not Markdown: links keep their words, and table
+// rules, fences and emphasis marks go. Underscores stay: they are in field
+// names far more often than they are emphasis.
+function plainSnippet(markdown: string) {
+  return markdown
+    .replace(/```[^\n]*\n[\s\S]*?(```|$)/g, ' ')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/^\|?[\s|:-]+\|?$/gm, ' ')
+    .replace(/[`*#>|\\]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 220)
 }

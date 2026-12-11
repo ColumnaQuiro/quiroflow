@@ -132,6 +132,7 @@ export default defineNuxtConfig({
     { middleware: true, handler: '~/server/requestMiddleware/noindex.ts' },
     { middleware: true, handler: '~/server/requestMiddleware/security-headers.ts' },
     { middleware: true, handler: '~/server/requestMiddleware/wallet-web-service.ts' },
+    { middleware: true, handler: '~/server/requestMiddleware/devportal-ai.ts' },
   ],
   nitro: {
     preset: 'netlify',

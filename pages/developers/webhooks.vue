@@ -109,6 +109,12 @@ http_response_code(200);`
     <h2>Events</h2>
     <div class="my-4 overflow-x-auto rounded-card border border-line">
       <table class="w-full min-w-[520px] text-[12.5px]">
+        <thead>
+          <tr class="border-b border-line-row text-left text-[12px] text-ink-faint">
+            <th class="px-3 py-2 font-normal">Event</th>
+            <th class="px-3 py-2 font-normal">Sent when</th>
+          </tr>
+        </thead>
         <tbody class="divide-y divide-line-row">
           <tr v-for="row in EVENTS" :key="row.event" class="align-top">
             <td class="w-[38%] px-3 py-2"><code class="font-mono text-[12px] text-ink-900">{{ row.event }}</code></td>

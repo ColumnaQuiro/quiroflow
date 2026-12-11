@@ -65,6 +65,13 @@ const retry = `async function callWithRetry(url, options, attempt = 0) {
     <h2>Codes</h2>
     <div class="my-4 overflow-x-auto rounded-card border border-line">
       <table class="w-full min-w-[520px] text-[12.5px]">
+        <thead>
+          <tr class="border-b border-line-row text-left text-[12px] text-ink-faint">
+            <th class="px-3 py-2 font-normal">Status</th>
+            <th class="px-3 py-2 font-normal">Code</th>
+            <th class="px-3 py-2 font-normal">When</th>
+          </tr>
+        </thead>
         <tbody class="divide-y divide-line-row">
           <tr v-for="row in CODES" :key="row.code" class="align-top">
             <td class="w-[64px] px-3 py-2 tabular-nums text-[12px] text-ink-900">{{ row.status }}</td>

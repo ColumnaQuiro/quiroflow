@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { headingAnchor } from '~/utils/devPortal'
+
 definePageMeta({ layout: 'developers' })
 const { useDocHead } = useDevPortal()
 useDocHead('Endpoints', 'Every endpoint in the QuiroFlow API, with parameters, request bodies and responses.', 'reference')
@@ -46,7 +48,10 @@ const groups = computed(() => {
     description: tag.description,
     operations: Object.entries(spec.value!.paths).flatMap(([path, item]) =>
       METHODS.filter((method) => item[method]).map((method) => ({
-        id: `${method}-${path}`.replace(/[^a-z0-9]+/gi, '-').toLowerCase(),
+        // The same anchor the Markdown heading "GET /appointments/{id}" gets,
+        // so a search hit (on the page or through the docs MCP server) opens
+        // the operation it found.
+        id: headingAnchor(`${method} ${path}`),
         method: method.toUpperCase(),
         path,
         op: item[method] as Operation,
@@ -130,6 +135,17 @@ function toggle(id: string) {
   expanded.value[id] = !expanded.value[id]
 }
 
+const route = useRoute()
+async function openFromHash() {
+  const id = decodeURIComponent(route.hash.slice(1))
+  if (!id || !groups.value.some((group) => group.operations.some((entry) => entry.id === id))) return
+  expanded.value[id] = true
+  await nextTick()
+  document.getElementById(id)?.scrollIntoView()
+}
+onMounted(openFromHash)
+watch(() => route.hash, openFromHash)
+
 function curlFor(method: string, path: string) {
   const url = `${serverUrl.value}${path.replace('{id}', '{id}')}`
   if (method === 'GET' || method === 'DELETE') return `curl${method === 'DELETE' ? ' -X DELETE' : ''} "${url}" \\\n  -H "Authorization: Bearer qf_live_..."`
@@ -155,7 +171,7 @@ function curlFor(method: string, path: string) {
         <p class="mt-1 text-[13px] leading-relaxed text-ink-muted2">{{ group.description }}</p>
 
         <div class="mt-3 divide-y divide-line-row overflow-hidden rounded-card border border-line bg-surface">
-          <div v-for="entry in group.operations" :key="entry.id">
+          <div v-for="entry in group.operations" :id="entry.id" :key="entry.id" class="scroll-mt-20">
             <button type="button" class="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-surface-subtle" @click="toggle(entry.id)">
               <DevportalEndpoint :method="entry.method" :path="entry.path" :scope="scopeOf(entry.op)" />
               <span class="ml-auto shrink-0 text-[12.5px] text-ink-faint">{{ entry.op.summary }}</span>

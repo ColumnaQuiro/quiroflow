@@ -1,0 +1,516 @@
+import { API_BASE_URL, API_SCOPES, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, RATE_LIMIT_REQUESTS, RATE_LIMIT_WINDOW_SECONDS } from '~/utils/apiContract'
+import { DEV_PORTAL_ORIGIN, DEV_PORTAL_PAGES, DEV_PORTAL_SECTIONS, headingAnchor } from '~/utils/devPortal'
+
+// The developer portal, readable by AI tools: /llms.txt, /llms-full.txt,
+// every page as /<slug>.md, a skill file, and a docs-only MCP server. Served
+// by server/requestMiddleware/devportal-ai.ts.
+//
+// Each page's Markdown is made from the page itself, rendered by the app and
+// converted, not from a second copy of its text. The pages read their numbers
+// (scopes, rate limits, page sizes) from utils/apiContract.ts, so a Markdown
+// copy kept by hand would drift from them; this way the Markdown cannot say
+// anything the page does not. The reference is the exception: it is built from
+// the OpenAPI document directly, because the page shows each endpoint's
+// details only once it is opened, and an agent needs all of them.
+//
+// The HTML libraries are imported inside the functions that use them: a
+// top-level import here would load on every cold start of the server, whatever
+// the request (CLAUDE.md, "A top-level import in server/utils").
+
+const CACHE_MS = 10 * 60 * 1000
+const markdownCache = new Map<string, { at: number; markdown: string }>()
+
+export function devPortalPageBySlug(slug: string) {
+  return DEV_PORTAL_PAGES.find((page) => page.slug === slug)
+}
+
+/** The page as Markdown, or null for a slug the portal does not have. */
+export async function devPortalPageMarkdown(slug: string): Promise<string | null> {
+  if (!devPortalPageBySlug(slug)) return null
+
+  const cached = markdownCache.get(slug)
+  if (cached && !import.meta.dev && Date.now() - cached.at < CACHE_MS) return cached.markdown
+
+  const body = slug === 'reference' ? referenceMarkdown(await fetchOpenApi()) : await renderedPageMarkdown(slug)
+  const markdown = `${body.trim()}\n\nSource: ${DEV_PORTAL_ORIGIN}/${slug}\n`
+  markdownCache.set(slug, { at: Date.now(), markdown })
+  return markdown
+}
+
+async function renderedPageMarkdown(slug: string) {
+  // The app-host shape of the URL renders on any host, including the one this
+  // in-process fetch goes to.
+  const html = await $fetch<string>(`/developers/${slug}`, { responseType: 'text', headers: { accept: 'text/html' } })
+
+  const [{ parse }, { NodeHtmlMarkdown }] = await Promise.all([import('node-html-parser'), import('node-html-markdown')])
+  const article = parse(html, { comment: false }).querySelector('article')
+  if (!article) throw createError({ statusCode: 500, statusMessage: `The ${slug} page rendered no <article>` })
+  // Buttons and copy menus are for people; data-md-skip marks the rest of
+  // what is there for people only, so none of it turns up as stray words.
+  for (const node of article.querySelectorAll('[data-md-skip], button, script, style')) node.remove()
+
+  const converter = new NodeHtmlMarkdown({ codeBlockStyle: 'fenced', maxConsecutiveNewlines: 2 })
+  // Table cells only translate links and emphasis by default, so a parameter
+  // name lost its backticks and ran into its type ("error.statusinteger").
+  // Code keeps its backticks, and a block inside a cell becomes a clause.
+  converter.tableCellTranslators.set('code', { noEscape: true, prefix: '`', postfix: '`' })
+  converter.tableCellTranslators.set('p,div', { prefix: ' — ' })
+  return tidy(absolutiseLinks(converter.translate(article.innerHTML)))
+}
+
+// Template whitespace leaves a space at either end of most paragraphs. Trimmed
+// everywhere except inside code blocks, where indentation is the content.
+function tidy(markdown: string) {
+  let inFence = false
+  return markdown
+    .split('\n')
+    .map((line) => {
+      if (/^\s*```/.test(line)) {
+        inFence = !inFence
+        return line.trim()
+      }
+      return inFence ? line : line.trim()
+    })
+    .join('\n')
+}
+
+// The pages link with site-relative paths. Markdown is read away from the
+// site, so every link has to say where it goes.
+function absolutiseLinks(markdown: string) {
+  const portalSlugs = new Set(DEV_PORTAL_PAGES.map((page) => page.slug))
+  return markdown.replace(/\]\((\/[^)\s]*)\)/g, (_match, path: string) => {
+    const portalPath = path.replace(/^\/developers(?=\/)/, '')
+    const slug = portalPath.slice(1).split(/[#?]/)[0]!
+    if (portalSlugs.has(slug)) return `](${DEV_PORTAL_ORIGIN}${portalPath})`
+    return `](https://app.quiroflow.com${path})`
+  })
+}
+
+// --- The reference, from the OpenAPI document --------------------------------
+
+export interface SchemaNode {
+  type?: string
+  format?: string
+  description?: string
+  nullable?: boolean
+  enum?: string[]
+  required?: string[]
+  properties?: Record<string, SchemaNode>
+  items?: SchemaNode
+  allOf?: SchemaNode[]
+  $ref?: string
+}
+export interface OpenApiOperation {
+  tags?: string[]
+  summary?: string
+  description?: string
+  security?: Record<string, string[]>[]
+  parameters?: { name: string; in: string; required?: boolean; description?: string; schema?: SchemaNode }[]
+  requestBody?: { content?: Record<string, { schema?: SchemaNode }> }
+  responses?: Record<string, { description?: string }>
+}
+export interface OpenApiDocument {
+  info: { title: string; version: string; description?: string }
+  servers: { url: string }[]
+  tags: { name: string; description: string }[]
+  paths: Record<string, Record<string, OpenApiOperation>>
+  components: { schemas: Record<string, SchemaNode> }
+}
+
+const METHODS = ['get', 'post', 'patch', 'put', 'delete'] as const
+const STEERING_PARAMS = ['page', 'page_size', 'order']
+
+export async function fetchOpenApi() {
+  return await $fetch<OpenApiDocument>('/api/public/v1/openapi.json')
+}
+
+function referenceMarkdown(spec: OpenApiDocument) {
+  const refName = (ref?: string) => ref?.split('/').pop() ?? ''
+  const resolve = (schema: SchemaNode | undefined, depth = 0): SchemaNode | undefined => {
+    if (!schema || depth > 4) return schema
+    if (schema.$ref) return resolve(spec.components.schemas[refName(schema.$ref)], depth + 1)
+    if (schema.allOf) {
+      const merged: SchemaNode = { type: 'object', properties: {}, required: [] }
+      for (const part of schema.allOf) {
+        const resolved = resolve(part, depth + 1)
+        Object.assign(merged.properties!, resolved?.properties ?? {})
+        merged.required!.push(...(resolved?.required ?? []))
+      }
+      return merged
+    }
+    return schema
+  }
+  const typeLabel = (node: SchemaNode): string => {
+    if (node.enum) return node.enum.map((v) => `"${v}"`).join(' \\| ')
+    if (node.$ref) return refName(node.$ref)
+    if (node.type === 'array') return `${node.items ? typeLabel(node.items) : 'any'}[]`
+    const base = node.format === 'uuid' ? 'uuid' : node.format === 'date-time' ? 'timestamp' : (node.type ?? 'any')
+    return node.nullable ? `${base} \\| null` : base
+  }
+  const cell = (value: string) => value.replace(/\|/g, '\\|').replace(/\s*\n\s*/g, ' ')
+
+  const out: string[] = [
+    '# Endpoints',
+    '',
+    `Base URL \`${spec.servers[0]?.url ?? API_BASE_URL}\`. Every endpoint needs a bearer token; the scope each one requires is listed with it. The machine-readable contract is the OpenAPI 3.1 document at ${API_BASE_URL}/openapi.json.`,
+  ]
+
+  for (const tag of spec.tags) {
+    const operations = Object.entries(spec.paths)
+      .flatMap(([path, item]) => METHODS.filter((method) => item[method]).map((method) => ({ path, method, op: item[method]! })))
+      .filter((entry) => entry.op.tags?.includes(tag.name))
+    if (!operations.length) continue
+
+    out.push('', `## ${tag.name}`, '', tag.description)
+    for (const { path, method, op } of operations) {
+      const scope = op.security?.[0]?.bearerAuth?.[0]
+      out.push('', `### ${method.toUpperCase()} ${path}`, '')
+      if (op.summary) out.push(op.summary.endsWith('.') ? op.summary : `${op.summary}.`, '')
+      if (scope) out.push(`Scope: \`${scope}\``, '')
+      if (op.description) out.push(op.description, '')
+
+      const params = op.parameters ?? []
+      const steering = params.filter((p) => p.in !== 'query' || STEERING_PARAMS.includes(p.name) || p.required)
+      const filterable = params.filter((p) => p.in === 'query' && !STEERING_PARAMS.includes(p.name) && !p.required).map((p) => `\`${p.name}\``)
+      if (steering.length) {
+        out.push('Parameters:', '', '| Name | In | Type | Required | Description |', '| --- | --- | --- | --- | --- |')
+        for (const p of steering) {
+          out.push(`| \`${p.name}\` | ${p.in} | ${p.schema ? typeLabel(p.schema) : 'string'} | ${p.required ? 'yes' : 'no'} | ${cell(p.description ?? '')} |`)
+        }
+        out.push('')
+      }
+      if (filterable.length) out.push(`Filterable fields (see Filtering & sorting): ${filterable.join(', ')}`, '')
+
+      const body = resolve(op.requestBody?.content?.['application/json']?.schema)
+      if (body?.properties) {
+        out.push('Request body (JSON):', '')
+        if (body.description) out.push(body.description, '')
+        out.push('| Field | Type | Required | Description |', '| --- | --- | --- | --- |')
+        for (const [name, node] of Object.entries(body.properties)) {
+          out.push(`| \`${name}\` | ${typeLabel(node)} | ${body.required?.includes(name) ? 'yes' : 'no'} | ${cell(node.description ?? '')} |`)
+        }
+        out.push('')
+      }
+
+      const responses = Object.entries(op.responses ?? {})
+      if (responses.length) {
+        out.push('Responses:', '')
+        for (const [status, response] of responses) out.push(`- \`${status}\`: ${cell(response.description ?? '')}`)
+      }
+    }
+  }
+  return out.join('\n')
+}
+
+// --- llms.txt and the whole site as one file ---------------------------------
+
+export function devPortalLlmsTxt() {
+  const lines = [
+    '# QuiroFlow API',
+    '',
+    `> A REST API over the data in a QuiroFlow chiropractic clinic: patients, appointments and free slots, practitioners, invoices and payments, leads, WhatsApp sending and webhooks. Base URL ${API_BASE_URL}; bearer tokens with per-resource scopes; ${RATE_LIMIT_REQUESTS} requests per ${RATE_LIMIT_WINDOW_SECONDS} seconds per token; UTC timestamps; money in integer cents.`,
+    '',
+    `Every page below is Markdown. The whole site is one file at ${DEV_PORTAL_ORIGIN}/llms-full.txt, and ${DEV_PORTAL_ORIGIN}/skill.md tells a coding agent how to use the API. The docs are also an MCP server at ${DEV_PORTAL_ORIGIN}/mcp (documentation only, no clinic data).`,
+  ]
+  for (const section of DEV_PORTAL_SECTIONS) {
+    lines.push('', `## ${section.en}`, '')
+    for (const page of section.pages) lines.push(`- [${page.en}](${DEV_PORTAL_ORIGIN}/${page.slug}.md): ${page.summary}`)
+  }
+  lines.push('', '## Optional', '', `- [OpenAPI 3.1 document](${API_BASE_URL}/openapi.json): the machine-readable contract the reference is built from`)
+  return `${lines.join('\n')}\n`
+}
+
+export async function devPortalLlmsFull() {
+  const pages = await Promise.all(DEV_PORTAL_PAGES.map((page) => devPortalPageMarkdown(page.slug)))
+  return `${pages.filter(Boolean).join('\n\n---\n\n')}\n`
+}
+
+// --- Skill file ----------------------------------------------------------------
+
+// What an agent needs to call the API correctly, in one page. Written for a
+// coding agent, not a person: the rules that are easy to get wrong come first.
+// Every number comes from utils/apiContract.ts, like the pages'.
+export function devPortalSkill() {
+  const scopes = API_SCOPES.map((scope) => `\`${scope.key}\``).join(', ')
+  return `---
+name: quiroflow-api
+description: Build integrations against the QuiroFlow API (patients, appointments, free slots, practitioners, invoices, payments, leads, WhatsApp, webhooks) for a chiropractic clinic that uses QuiroFlow. Use when writing code that calls ${API_BASE_URL} or receives QuiroFlow webhooks.
+---
+
+# QuiroFlow API
+
+QuiroFlow is practice-management software for chiropractic clinics. Its API is REST over HTTPS with JSON bodies. Full documentation: ${DEV_PORTAL_ORIGIN} (every page also as Markdown, e.g. ${DEV_PORTAL_ORIGIN}/authentication.md; the whole site at ${DEV_PORTAL_ORIGIN}/llms-full.txt). Look things up there rather than guessing.
+
+## Rules that are easy to get wrong
+
+- **One base URL for every clinic:** \`${API_BASE_URL}\`. The token decides which clinic; there is no clinic id or region in the URL.
+- **Auth:** \`Authorization: Bearer qf_live_…\`. The clinic creates tokens in QuiroFlow under Settings → Developers → API & Tokens; each is shown once. Keep tokens server-side: never in a browser bundle or a mobile app.
+- **Scopes are per resource** and fixed when the token is created: ${scopes}. A missing scope is a \`403\` that names it; the fix is a new token, not a retry.
+- **Money is integer cents** in fields ending \`_cents\` (\`4500\` is €45.00). Never send or expect floats.
+- **Timestamps are UTC ISO 8601** both ways. Responses use \`+00:00\`; requests may use \`Z\` or an offset. Only a clinic's opening hours are wall-clock strings, in the clinic's \`timezone\`.
+- **Ids are UUIDs.** An id from another clinic behaves exactly like one that does not exist (\`404\`).
+- **Unknown filters and fields are refused** with \`400 invalid_request\`, never silently ignored. Check the reference for the field list instead of guessing.
+- **Your own ids:** patients and appointments take an \`external_reference\`, unique per clinic. A second record with the same one is a \`409 conflict\`, so it is safe to retry a create that carries it.
+
+## Reading lists
+
+- Envelope: \`{ "total_entries", "data": [...], "links": { "self", "next", "previous" } }\`.
+- \`page_size\` defaults to ${DEFAULT_PAGE_SIZE}, maximum ${MAX_PAGE_SIZE} (larger values are clamped). Loop on \`links.next\` until it is \`null\`; it carries your filters forward.
+- Filters are \`field=operator:value\` with \`eq\` (default), \`ne\`, \`gt\`, \`gte\`, \`lt\`, \`lte\`, \`like\`, \`in\`, \`not-in\`, \`between\`, \`null\`, \`not-null\`. Each field may appear once; for a range on one field use \`between:from,to\`.
+- Sort with \`order=field.asc\` or \`order=field.desc\`, on fields the reference lists as sortable.
+- To count, send the filters with \`page_size=1\` and read \`total_entries\`.
+
+## Booking
+
+1. \`GET /practitioners\`, \`GET /appointment-types\` and \`GET /clinics\` for the ids.
+2. \`GET /availability\` for slots that are really free: it applies the clinic's own hours, durations and booking rules.
+3. \`POST /appointments\` with a slot it returned. The checks run again on create, so a slot taken in the meantime is a \`409\`.
+
+## Errors and retries
+
+- Every error is \`{ "error": { "status", "code", "message", "field"?, "request_id" } }\`. Branch on \`code\`; \`message\` is for people and may be reworded.
+- Retry only \`429\` (wait \`Retry-After\` seconds) and \`5xx\` (exponential backoff). Never retry \`400\`, \`401\`, \`403\`, \`404\` or \`409\`: they fail the same way again.
+- Rate limit: ${RATE_LIMIT_REQUESTS} requests per ${RATE_LIMIT_WINDOW_SECONDS} seconds **per token**. Every response carries \`X-RateLimit-Limit\`, \`X-RateLimit-Remaining\` and \`X-RateLimit-Reset\`.
+- Log \`X-QuiroFlow-Request-Id\`, never response bodies: they hold patient data.
+
+## Webhooks
+
+- The clinic subscribes an HTTPS endpoint in QuiroFlow and picks the events (\`patient.*\`, \`appointment.*\`, \`invoice.paid\`).
+- Verify \`X-QuiroFlow-Signature\` (HMAC-SHA256 of the **raw** body with the endpoint's secret, compared in constant time) before parsing the JSON.
+- Handle each delivery idempotently and answer quickly with a \`2xx\`; do slow work afterwards.
+
+## What the API does not do yet
+
+The Introduction page lists it (${DEV_PORTAL_ORIGIN}/introduction.md). Do not try to reach those things through other endpoints.
+`
+}
+
+// --- Docs MCP server -------------------------------------------------------------
+
+// A Model Context Protocol server over these docs, for coding tools (Claude
+// Code, Cursor, VS Code, Claude, ChatGPT). Streamable HTTP with plain JSON
+// responses and no sessions: every tool is a stateless read of public pages,
+// so there is nothing to stream and nothing to remember between calls. It
+// reads the documentation and nothing else -- no clinic, no token, no patient
+// data.
+
+const MCP_PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05']
+const MCP_INSTRUCTIONS =
+  'Documentation for the QuiroFlow API. Search it with search_quiroflow_docs, read a whole page with read_quiroflow_doc, and read the exact contract with get_quiroflow_openapi. ' +
+  'Answer from these pages rather than from memory. This server sees documentation only: it cannot reach any clinic or its data.'
+
+const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
+
+const MCP_TOOLS = [
+  {
+    name: 'search_quiroflow_docs',
+    title: 'Search the QuiroFlow API docs',
+    description: 'Search every page of the QuiroFlow API documentation. Returns the best-matching sections, each with its page, heading, link and the start of its text.',
+    inputSchema: {
+      type: 'object',
+      properties: { query: { type: 'string', description: 'What to look for, e.g. "webhook signature" or "filter appointments by date".' } },
+      required: ['query'],
+    },
+    annotations: READ_ONLY,
+  },
+  {
+    name: 'read_quiroflow_doc',
+    title: 'Read a QuiroFlow API docs page',
+    description: `Read one documentation page in full, as Markdown. Pages: ${DEV_PORTAL_PAGES.map((page) => page.slug).join(', ')}.`,
+    inputSchema: {
+      type: 'object',
+      properties: { page: { type: 'string', description: 'The page slug (e.g. "authentication") or its URL.' } },
+      required: ['page'],
+    },
+    annotations: READ_ONLY,
+  },
+  {
+    name: 'get_quiroflow_openapi',
+    title: 'Read the QuiroFlow OpenAPI document',
+    description:
+      'The OpenAPI 3.1 document for the QuiroFlow API. Give a path (e.g. "/appointments") for that path\'s operations only, or a schema name (e.g. "Patient") for one component schema; with neither, the whole document.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: 'An API path from the document, e.g. "/appointments/{id}".' },
+        schema: { type: 'string', description: 'A component schema name, e.g. "Appointment".' },
+      },
+    },
+    annotations: READ_ONLY,
+  },
+]
+
+const MCP_RESOURCES = [
+  { uri: 'quiroflow-docs://skill.md', name: 'skill', title: 'QuiroFlow API skill file', description: 'How to use the QuiroFlow API correctly, in one page.', mimeType: 'text/markdown' },
+  { uri: 'quiroflow-docs://llms.txt', name: 'llms.txt', title: 'Page index', description: 'Every documentation page with a one-line summary.', mimeType: 'text/plain' },
+  ...DEV_PORTAL_PAGES.map((page) => ({
+    uri: `quiroflow-docs://pages/${page.slug}.md`,
+    name: page.slug,
+    title: page.en,
+    description: page.summary,
+    mimeType: 'text/markdown',
+  })),
+]
+
+export interface JsonRpcRequest {
+  jsonrpc?: unknown
+  id?: string | number | null
+  method?: unknown
+  params?: Record<string, unknown>
+}
+
+export type JsonRpcResponse = { jsonrpc: '2.0'; id: string | number | null } & ({ result: unknown } | { error: { code: number; message: string } })
+
+/** Answers one JSON-RPC message. Returns null for a notification, which gets no reply. */
+export async function devPortalMcpHandle(message: JsonRpcRequest): Promise<JsonRpcResponse | null> {
+  const id = message.id ?? null
+  const ok = (result: unknown): JsonRpcResponse => ({ jsonrpc: '2.0', id, result })
+  const fail = (code: number, reason: string): JsonRpcResponse => ({ jsonrpc: '2.0', id, error: { code, message: reason } })
+
+  if (message?.jsonrpc !== '2.0' || typeof message.method !== 'string') return fail(-32600, 'Invalid JSON-RPC request')
+  if (message.id === undefined) return null
+
+  switch (message.method) {
+    case 'initialize': {
+      const asked = String(message.params?.protocolVersion ?? '')
+      return ok({
+        protocolVersion: MCP_PROTOCOL_VERSIONS.includes(asked) ? asked : MCP_PROTOCOL_VERSIONS[0],
+        capabilities: { tools: { listChanged: false }, resources: { listChanged: false } },
+        serverInfo: { name: 'quiroflow-docs', title: 'QuiroFlow API docs', version: '1.0.0' },
+        instructions: MCP_INSTRUCTIONS,
+      })
+    }
+    case 'ping':
+      return ok({})
+    case 'tools/list':
+      return ok({ tools: MCP_TOOLS })
+    case 'resources/list':
+      return ok({ resources: MCP_RESOURCES })
+    case 'resources/templates/list':
+      return ok({ resourceTemplates: [] })
+    case 'prompts/list':
+      return ok({ prompts: [] })
+    case 'resources/read': {
+      const uri = String(message.params?.uri ?? '')
+      const contents = await readMcpResource(uri)
+      if (contents === null) return fail(-32002, `Resource not found: ${uri}`)
+      const resource = MCP_RESOURCES.find((r) => r.uri === uri)
+      return ok({ contents: [{ uri, mimeType: resource?.mimeType ?? 'text/markdown', text: contents }] })
+    }
+    case 'tools/call': {
+      const name = String(message.params?.name ?? '')
+      const args = (message.params?.arguments ?? {}) as Record<string, unknown>
+      if (!MCP_TOOLS.some((tool) => tool.name === name)) return fail(-32602, `Unknown tool: ${name}`)
+      try {
+        return ok(await callMcpTool(name, args))
+      } catch (error) {
+        return ok(toolText(`The documentation could not be read: ${(error as Error).message}`, true))
+      }
+    }
+    default:
+      return fail(-32601, `Method not found: ${message.method}`)
+  }
+}
+
+async function readMcpResource(uri: string) {
+  if (uri === 'quiroflow-docs://skill.md') return devPortalSkill()
+  if (uri === 'quiroflow-docs://llms.txt') return devPortalLlmsTxt()
+  const match = uri.match(/^quiroflow-docs:\/\/pages\/([a-z0-9-]+)\.md$/)
+  return match ? await devPortalPageMarkdown(match[1]!) : null
+}
+
+function toolText(value: string, isError = false) {
+  return { content: [{ type: 'text', text: value }], ...(isError ? { isError: true } : {}) }
+}
+
+async function callMcpTool(name: string, args: Record<string, unknown>) {
+  if (name === 'read_quiroflow_doc') {
+    const asked = String(args.page ?? '').trim()
+    // A slug, or any URL shape of a page: /x, /x.md, /developers/x, x#anchor.
+    const slug = asked
+      .replace(/^https?:\/\/[^/]+/, '')
+      .replace(/^\/(developers\/)?/, '')
+      .replace(/[#?].*$/, '')
+      .replace(/\.md$/, '')
+    const markdown = await devPortalPageMarkdown(slug)
+    if (!markdown) return toolText(`There is no page "${asked}". Pages: ${DEV_PORTAL_PAGES.map((page) => page.slug).join(', ')}.`, true)
+    return toolText(markdown)
+  }
+
+  if (name === 'search_quiroflow_docs') {
+    const query = String(args.query ?? '').trim()
+    if (!query) return toolText('Give a query to search for.', true)
+    const hits = await searchDocs(query)
+    if (!hits.length) return toolText(`Nothing in the QuiroFlow API docs matches "${query}". Try other words, or read a page with read_quiroflow_doc.`)
+    return toolText(hits.map((hit) => `## ${hit.page} › ${hit.heading}\n${hit.url}\n\n${hit.snippet}`).join('\n\n---\n\n'))
+  }
+
+  // get_quiroflow_openapi
+  const spec = await fetchOpenApi()
+  const path = typeof args.path === 'string' ? args.path.trim() : ''
+  const schema = typeof args.schema === 'string' ? args.schema.trim() : ''
+  if (path) {
+    const item = spec.paths[path]
+    if (!item) return toolText(`There is no path "${path}". Paths: ${Object.keys(spec.paths).join(', ')}.`, true)
+    return toolText(JSON.stringify({ [path]: item }, null, 2))
+  }
+  if (schema) {
+    const found = spec.components.schemas[schema]
+    if (!found) return toolText(`There is no schema "${schema}". Schemas: ${Object.keys(spec.components.schemas).join(', ')}.`, true)
+    return toolText(JSON.stringify({ [schema]: found }, null, 2))
+  }
+  return toolText(JSON.stringify(spec, null, 2))
+}
+
+export interface DocSearchHit {
+  slug: string
+  page: string
+  heading: string
+  url: string
+  snippet: string
+  score: number
+}
+
+/** Ranks the sections (## and ### headings) of every page against a query. */
+export async function searchDocs(query: string, limit = 8): Promise<DocSearchHit[]> {
+  const terms = query
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}_.-]+/u)
+    .filter((term) => term.length > 1)
+  if (!terms.length) return []
+
+  const pages = await Promise.all(DEV_PORTAL_PAGES.map(async (page) => ({ page, markdown: await devPortalPageMarkdown(page.slug) })))
+  const hits: DocSearchHit[] = []
+  for (const { page, markdown } of pages) {
+    if (!markdown) continue
+    for (const section of markdown.split(/\n(?=#{2,3} )/)) {
+      const heading = section.match(/^#{1,3} (.+)$/m)?.[1]?.trim() ?? page.en
+      const haystack = section.toLowerCase()
+      // Each term scores by how often it appears (capped, so one long code
+      // sample does not win alone) and more in the heading. A section that
+      // covers every term beats one that repeats a single term: "webhook
+      // signature" should land on Verifying the signature, not on the
+      // Webhooks intro. The page's own title counts towards coverage.
+      let score = 0
+      let covered = 0
+      for (const term of terms) {
+        const count = haystack.split(term).length - 1
+        const inTitle = page.en.toLowerCase().includes(term)
+        if (count || inTitle) covered++
+        if (count) score += Math.min(count, 5) + (heading.toLowerCase().includes(term) ? 6 : 0)
+      }
+      if (!score) continue
+      score *= (covered / terms.length) ** 2
+      const isTop = section.startsWith('# ')
+      hits.push({
+        slug: page.slug,
+        page: page.en,
+        heading: isTop ? page.en : heading,
+        url: `${DEV_PORTAL_ORIGIN}/${page.slug}${isTop ? '' : `#${headingAnchor(heading)}`}`,
+        snippet: section.replace(/^#{1,3} .+\n+/, '').replace(/\n\nSource: \S+\s*$/, '').slice(0, 700).trim(),
+        score,
+      })
+    }
+  }
+  return hits.sort((a, b) => b.score - a.score).slice(0, limit)
+}

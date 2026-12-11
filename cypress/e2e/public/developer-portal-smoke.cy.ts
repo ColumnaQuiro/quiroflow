@@ -70,4 +70,40 @@ describe('Developer portal', () => {
       expect(res.headers['x-robots-tag'], 'the docs are meant to rank').to.be.undefined
     })
   })
+
+  // The portal for AI tools (server/requestMiddleware/devportal-ai.ts). Every
+  // one of these is read by a program, so a regression shows nowhere on screen.
+  it('serves llms.txt, each page as Markdown, the skill file and the docs MCP server', () => {
+    cy.request({ url: '/llms.txt', headers: { Host: 'developers.localtest.me' } }).then((res) => {
+      expect(res.headers['content-type']).to.contain('text/plain')
+      expect(res.body).to.match(/^# QuiroFlow API\n/)
+      for (const slug of DEV_PORTAL_SLUGS) {
+        expect(res.body, `llms.txt lists ${slug}`).to.contain(`https://developers.quiroflow.com/${slug}.md`)
+      }
+    })
+
+    // Rendered from the page itself, so a numbered fact on the page (the
+    // rate limit) has to come through, and nothing for people only (the
+    // Copy page menu) may.
+    cy.request('/developers/rate-limits.md').then((res) => {
+      expect(res.headers['content-type']).to.contain('text/markdown')
+      expect(res.body).to.match(/^# Rate limits\n/)
+      expect(res.body).to.contain('120 requests per 60 seconds')
+      expect(res.body).not.to.contain('Copy page')
+    })
+    cy.request({ url: '/authentication', headers: { Host: 'developers.localtest.me', Accept: 'text/markdown' } })
+      .its('body')
+      .should('match', /^# Authentication\n/)
+    cy.request('/reference.md').its('body').should('contain', '### GET /appointments')
+    cy.request('/skill.md').its('body').should('match', /^---\nname: quiroflow-api\n/)
+
+    const rpc = (body: object) => cy.request({ method: 'POST', url: '/mcp', body, headers: { Accept: 'application/json, text/event-stream' } })
+    rpc({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'cypress', version: '1' } } })
+      .its('body.result.serverInfo.name')
+      .should('eq', 'quiroflow-docs')
+    rpc({ jsonrpc: '2.0', method: 'notifications/initialized' }).its('status').should('eq', 202)
+    rpc({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'search_quiroflow_docs', arguments: { query: 'webhook signature' } } })
+      .its('body.result.content.0.text')
+      .should('contain', 'https://developers.quiroflow.com/webhooks#verifying-the-signature')
+  })
 })

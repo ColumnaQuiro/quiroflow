@@ -37,6 +37,8 @@ interface Form {
   name: string
   duration: string | number
   price: string
+  /** appointment_types.invoice_concept: what its factura's line says; '' for its name. */
+  invoiceConcept: string
   color: string
   stage: string
   forMinors: boolean
@@ -116,6 +118,7 @@ function toForm(row: any, overrides: { team_member_id: string; duration_minutes:
     name: row.name ?? '',
     duration: String(row.duration_minutes ?? 30),
     price: centsToInput(row.default_price_cents ?? 0),
+    invoiceConcept: row.invoice_concept ?? '',
     color: row.color ?? CALENDAR_PALETTE[0]!.hex,
     stage: row.stage ?? '',
     forMinors: !!row.for_minors,
@@ -248,6 +251,7 @@ const changes = computed(() => {
   if (f.name !== before.name) out.name = f.name.trim()
   if (!same(f.duration, before.duration)) out.duration_minutes = parseMinutes(f.duration)!
   if (f.price !== before.price) out.default_price_cents = priceCents.value
+  if (f.invoiceConcept.trim() !== before.invoiceConcept.trim()) out.invoice_concept = f.invoiceConcept.trim() || null
   if (f.color !== before.color) out.color = f.color
   if (f.stage !== before.stage) out.stage = f.stage || null
   if (f.forMinors !== before.forMinors) out.for_minors = f.forMinors
@@ -843,6 +847,13 @@ const errorText = 'text-[13px] font-normal text-danger-text'
                 <input v-model="form.price" data-cy="type-price" type="text" inputmode="decimal" :class="[inputClass, 'w-[100px] text-right', problems.price ? 'border-danger-text' : 'border-line-control']" />
                 <span class="w-6 text-[14px] text-ink-500">€</span>
               </span>
+            </label>
+            <label :class="row">
+              <span :class="labelCol">
+                {{ t('Concept on the factura', 'Concepto en la factura') }}
+                <span :class="hint">{{ t('What the factura line says. Empty: the name. Changes apply to new facturas only.', 'Lo que pone la línea de la factura. Vacío: el nombre. Los cambios valen para las facturas nuevas.') }}</span>
+              </span>
+              <input v-model="form.invoiceConcept" data-cy="type-invoice-concept" type="text" maxlength="300" :placeholder="form.name" :class="[inputClass, 'w-[320px] border-line-control']" />
             </label>
             <div :class="[row, '!items-start']">
               <span :class="labelCol">

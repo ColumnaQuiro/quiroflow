@@ -11,21 +11,22 @@ describe('Settings review fixes', () => {
     cy.seedStaffAccount().then((account) => {
       cy.intercept('POST', '**/rest/v1/rpc/set_receipt_numbering').as('saveReceipts')
       cy.login(account.email, account.password)
-      cy.visit('/settings/invoicing')
-      cy.get('[data-cy="invoicing-settings"][data-ready="true"]')
+      cy.visit('/settings/receipts')
+      cy.get('[data-cy="receipt-settings"][data-ready="true"]')
 
+      // Saved when the field is left, not on every keystroke.
       cy.get('[data-cy="receipt-next"]').clear().type('1208')
       cy.get('[data-cy="receipt-preview"]').should('have.text', 'INV-1208')
-      cy.get('[data-cy="invoice-settings-save"]').click()
+      cy.get('[data-cy="receipt-next"]').blur()
       cy.wait('@saveReceipts').its('request.body.p_next_receipt').should('eq', 1208)
-      cy.get('[data-cy="invoice-settings-save"]').should('contain', 'Save changes')
+      cy.get('[data-cy="settings-saved"]').should('have.attr', 'data-state', 'saved')
       cy.task<string>('db:issueReceiptNumber', { accountId: account.accountId }).should('eq', 'INV-1208')
 
       // Back would hand out a number already on a receipt.
       cy.reload()
-      cy.get('[data-cy="invoicing-settings"][data-ready="true"]')
+      cy.get('[data-cy="receipt-settings"][data-ready="true"]')
       cy.get('[data-cy="receipt-next"]').should('have.value', '1209').clear().type('5')
-      cy.get('[data-cy="factura-numbering-error"]').should('contain', 'only move forward')
+      cy.get('[data-cy="receipt-numbering-error"]').should('contain', 'only move forward')
     })
   })
 
@@ -75,10 +76,9 @@ describe('Settings review fixes', () => {
         cy.task('db:createInvoice', { accountId: account.accountId, patientId: patient.id, totalCents: 4000, status: 'unpaid' }).then((inv: any) => {
           cy.intercept('PATCH', '**/rest/v1/accounts*').as('saveAccount')
           cy.login(account.email, account.password)
-          cy.visit('/settings/invoicing')
-          cy.get('[data-cy="invoicing-settings"][data-ready="true"]')
+          cy.visit('/settings/receipts')
+          cy.get('[data-cy="receipt-settings"][data-ready="true"]')
           cy.get('[data-cy="receipt-show-account"]').should('have.attr', 'aria-checked', 'false').click()
-          cy.get('[data-cy="invoice-settings-save"]').click()
           cy.wait('@saveAccount')
 
           cy.task<number>('db:liveBalance', { patientId: patient.id }).then((cents) => {

@@ -108,6 +108,7 @@ export function useSettingsNavItems() {
       items: [
         { label: t('Payments', 'Pagos'), to: '/settings/payments', perm: 'billing_config' },
         { label: t('Invoicing', 'Facturación'), to: '/settings/invoicing', perm: 'billing_config' },
+        { label: t('Receipts', 'Recibos'), to: '/settings/receipts', perm: 'billing_config' },
         { label: 'VeriFactu', to: '/settings/verifactu', ownerOnly: true },
         { label: t('Third parties', 'Terceros'), to: '/settings/third-parties', perm: 'billing_config' },
       ],

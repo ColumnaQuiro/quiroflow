@@ -18,6 +18,7 @@ interface PackageRow {
   session_count: number
   price_cents: number
   installment_options: unknown
+  invoice_concept: string | null
 }
 interface Sales {
   sold: number
@@ -34,7 +35,7 @@ const sales = ref<Record<string, Sales>>({})
 const loading = ref(true)
 
 async function load() {
-  const { data } = await supabase.from('packages').select('id, name, session_count, price_cents, installment_options').order('name')
+  const { data } = await supabase.from('packages').select('id, name, session_count, price_cents, installment_options, invoice_concept').order('name')
   packages.value = data ?? []
   loading.value = false
   // Sold is a head count; open reads only the not-closed purchases, since
@@ -97,6 +98,8 @@ interface FormOption {
   amounts: string[]
 }
 const formOptions = ref<FormOption[]>([])
+// packages.invoice_concept: what the factura line says for this bono; '' for its name.
+const formConcept = ref('')
 const centsText = (cents: number) => (cents / 100).toFixed(2).replace('.', ',')
 const saving = ref(false)
 const formError = ref('')
@@ -106,6 +109,7 @@ function openNew() {
   formName.value = ''
   formSessions.value = '10'
   formPrice.value = ''
+  formConcept.value = ''
   formOptions.value = []
   formError.value = ''
 }
@@ -114,6 +118,7 @@ function openEdit(p: PackageRow) {
   formName.value = p.name
   formSessions.value = String(p.session_count)
   formPrice.value = (p.price_cents / 100).toFixed(2).replace('.', ',')
+  formConcept.value = p.invoice_concept ?? ''
   formOptions.value = optionsOf(p).map((o) => ({
     installments: String(o.installments),
     amount: centsText(optionFirstCents(o)),
@@ -201,6 +206,7 @@ async function save() {
     session_count: formSessionsNum.value,
     price_cents: formPriceCents.value,
     installment_options: writeInstallmentOptions(parsedOptions.value),
+    invoice_concept: formConcept.value.trim() || null,
   }
   const { error } =
     editing.value === 'new'
@@ -324,6 +330,11 @@ const inputClass = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control
                   <input v-model="formPrice" data-cy="package-price-input" type="text" inputmode="decimal" placeholder="300,00" :class="[inputClass, 'text-right']" />
                 </label>
               </div>
+              <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
+                {{ t('Concept on the factura', 'Concepto en la factura') }}
+                <input v-model="formConcept" data-cy="package-invoice-concept-input" type="text" maxlength="300" :placeholder="formName || 'Bono 10 sesiones'" :class="inputClass" />
+                <span class="text-[12.5px] text-ink-muted">{{ t('What the factura line says. Empty: the name. Changes apply to new facturas only.', 'Lo que pone la línea de la factura. Vacío: el nombre. Los cambios valen para las facturas nuevas.') }}</span>
+              </label>
               <fieldset class="flex flex-col gap-2 rounded-ctl border border-line bg-surface-subtle px-3.5 py-3">
                 <legend class="px-1 text-[13px] font-semibold text-ink-700">{{ t('Paying in plazos', 'Pago fraccionado') }}</legend>
                 <p class="text-[12.5px] text-ink-500">

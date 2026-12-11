@@ -132,6 +132,37 @@ async function persist() {
 const sender = ref<Sender>('own_certificate')
 const savingSender = ref(false)
 
+// Two choices (canvas 2, 11 Dec 2026): QuiroFlow, recommended, by a signed
+// document; or the clinic's own certificate. The apoderamiento IZ860 still
+// works end to end -- the server, its steps and the platform's review all keep
+// it -- but it is only offered to a clinic already on it: the signed document
+// is one step for the clinic, the apoderamiento two at the AEAT and one more
+// for QuiroFlow.
+const senderOptions = computed(() => [
+  {
+    value: 'colaboracion_social' as const,
+    cy: 'verifactu-sender-colaboracion',
+    title: t('QuiroFlow sends for you', 'QuiroFlow envía por ti'),
+    text: t('Recommended. You sign a document once and need no certificate.', 'Recomendado. Firmas un documento una vez y no necesitas certificado.'),
+  },
+  ...(settings.value?.sender === 'apoderamiento'
+    ? [
+        {
+          value: 'apoderamiento' as const,
+          cy: 'verifactu-sender-apoderamiento',
+          title: t('QuiroFlow sends for you, with an AEAT authorisation', 'QuiroFlow envía por ti, con autorización de la AEAT'),
+          text: t('You authorised QuiroFlow in the AEAT’s online office (apoderamiento IZ860).', 'Autorizaste a QuiroFlow en la sede electrónica de la AEAT (apoderamiento IZ860).'),
+        },
+      ]
+    : []),
+  {
+    value: 'own_certificate' as const,
+    cy: 'verifactu-sender-own',
+    title: t('Your own certificate', 'Tu propio certificado'),
+    text: t('You upload it here and the clinic sends.', 'Lo subes aquí y envía la clínica.'),
+  },
+])
+
 async function saveSender() {
   if (!settings.value || sender.value === settings.value.sender) return
   savingSender.value = true
@@ -294,7 +325,7 @@ function formatDateTime(iso: string | null) {
   return iso ? new Date(iso).toLocaleString(t('en-GB', 'es-ES'), { dateStyle: 'medium', timeStyle: 'short' }) : '—'
 }
 
-// --- the page's summary: one sentence, then four facts ------------------------
+// --- the page's summary: one status box, then the company it names ---------
 function madridDate(iso: string) {
   return new Date(iso).toLocaleDateString(t('en-GB', 'es-ES'), { timeZone: 'Europe/Madrid', day: 'numeric', month: 'long', year: 'numeric' })
 }
@@ -318,69 +349,21 @@ const status = computed<{ tone: 'warning' | 'neutral' | 'brand' | 'success'; tit
   }
   return { tone: 'success', title: t('Sending to the AEAT', 'Enviando a la AEAT'), detail: s.productionFrom ? t(`Live since ${madridDate(s.productionFrom)}.`, `En producción desde el ${madridDate(s.productionFrom)}.`) : '' }
 })
-
-const facts = computed(() => {
-  const s = settings.value
-  if (!s) return []
-  const senderLabel = {
-    own_certificate: t('Your own certificate', 'Tu propio certificado'),
-    apoderamiento: t('QuiroFlow, by AEAT authorisation', 'QuiroFlow, con autorización de la AEAT'),
-    colaboracion_social: t('QuiroFlow, by signed document', 'QuiroFlow, con documento firmado'),
-  }[s.sender]
-  const certOk = s.sender !== 'own_certificate' || !!s.certificate?.checks?.valid
-  return [
-    {
-      key: 'company',
-      label: t('Company', 'Empresa'),
-      value: s.company.legalName || t('No legal name yet', 'Sin razón social'),
-      sub: s.company.nif || t('No NIF yet', 'Sin NIF'),
-      ok: !!(s.company.nif && s.company.legalName),
-      href: '/settings/invoicing#fiscal',
-    },
-    {
-      key: 'sender',
-      label: t('Who sends', 'Quién envía'),
-      value: senderLabel,
-      sub: s.sender === 'own_certificate' ? t('Change below', 'Cámbialo abajo') : s.delegation?.acceptedAt ? t('Authorised', 'Autorizado') : t('Waiting for authorisation', 'Pendiente de autorización'),
-      ok: s.sender === 'own_certificate' || !!s.delegation?.acceptedAt,
-      href: s.platform ? '#sender' : '#certificate',
-    },
-    {
-      key: 'certificate',
-      label: t('Certificate', 'Certificado'),
-      value: s.sender !== 'own_certificate' ? t('QuiroFlow’s', 'El de QuiroFlow') : !s.certificate ? t('None yet', 'Ninguno') : certOk ? t('Valid', 'Válido') : t('Needs attention', 'Requiere atención'),
-      sub: s.sender === 'own_certificate' && daysLeft.value !== null ? t(`${daysLeft.value} days left`, `Quedan ${daysLeft.value} días`) : '',
-      ok: certOk,
-      href: '#certificate',
-    },
-    {
-      key: 'sending',
-      label: t('Sending', 'Envío'),
-      value: s.mode === 'off' ? t('Off', 'Desactivado') : s.mode === 'test' ? t('Test only', 'Solo pruebas') : liveInFuture.value ? t(`Live from ${madridDate(s.productionFrom!)}`, `Producción desde ${madridDate(s.productionFrom!)}`) : t('Live', 'Producción'),
-      sub: s.mode === 'live' && liveInFuture.value ? t('Test until then', 'Pruebas hasta entonces') : '',
-      ok: s.mode !== 'off',
-      href: '#sending',
-    },
-  ]
-})
 </script>
-
 
 <template>
   <div class="flex h-full flex-col">
-    <PageHeader title="VeriFactu">
-      <UiPill tone="neutral">
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
-        {{ t('Owners only', 'Solo propietarios') }}
-      </UiPill>
-    </PageHeader>
-    <div class="flex-1 overflow-y-auto">
+    <PageHeader title="VeriFactu" />
+    <div class="flex-1 overflow-y-auto bg-surface">
       <div class="flex flex-col gap-6 p-4 pb-24 sm:px-6 sm:pt-6 lg:pb-6">
         <SettingsNav />
-        <div class="flex min-w-0 max-w-[900px] flex-1 flex-col gap-4" data-cy="verifactu-settings">
-          <p class="text-[13.5px] leading-snug text-ink-muted">
-            {{ t('Every factura this clinic issues is recorded and chained for VeriFactu. Here you decide whether those records go to the AEAT, to its test or its real service, and whose certificate sends them.', 'Cada factura que emite esta clínica se registra y encadena para VeriFactu. Aquí decides si esos registros van a la AEAT, a su servicio de pruebas o al real, y con qué certificado se envían.') }}
-          </p>
+        <div class="flex min-w-0 max-w-[820px] flex-1 flex-col gap-8" data-cy="verifactu-settings">
+          <header class="flex flex-col gap-1.5">
+            <h2 class="hidden text-[18px] font-semibold tracking-tightTitle text-ink-900 lg:block">VeriFactu</h2>
+            <p class="text-[13px] leading-snug text-ink-500">
+              {{ t('Every factura is recorded and chained. Here you decide whether those records go to the AEAT and with which certificate.', 'Cada factura se registra y se encadena. Aquí decides si esos registros van a la AEAT y con qué certificado.') }}
+            </p>
+          </header>
 
           <p v-if="loadError" class="rounded-card border border-danger-border bg-danger-bg px-4 py-3 text-[13px] text-danger-text">{{ loadError }}</p>
           <template v-else-if="!settings">
@@ -394,58 +377,62 @@ const facts = computed(() => {
             <section
               v-if="status"
               aria-labelledby="h-status"
-              class="flex flex-wrap items-center gap-4 rounded-card border px-[22px] py-5"
-              :class="{
-                'border-warning-border bg-warning-bg': status.tone === 'warning',
-                'border-line bg-surface': status.tone === 'neutral',
-                'border-brand-tintBorder bg-brand-tint': status.tone === 'brand',
-                'border-success-border bg-success-bg': status.tone === 'success',
-              }"
+              class="flex flex-wrap items-center gap-4 rounded-ctl border px-5 py-4"
+              :class="status.tone === 'warning' ? 'border-danger-border' : 'border-line'"
             >
               <span
-                class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-surface"
-                :class="{ 'text-warning-text': status.tone === 'warning', 'text-ink-muted': status.tone === 'neutral', 'text-brand-text': status.tone === 'brand', 'text-success-text': status.tone === 'success' }"
+                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+                :class="{ 'text-danger-text': status.tone === 'warning', 'text-ink-muted': status.tone === 'neutral' || status.tone === 'brand', 'text-success-text': status.tone === 'success' }"
                 aria-hidden="true"
               >
                 <svg v-if="status.tone === 'warning'" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 7v6M12 17h.01" /></svg>
                 <svg v-else width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z" /><path v-if="status.tone !== 'neutral'" d="M9 12l2 2 4-4" /></svg>
               </span>
               <div class="flex min-w-[240px] flex-1 flex-col gap-1">
-                <h2 id="h-status" class="text-[18px] font-semibold tracking-tightTitle text-ink-900">{{ status.title }}</h2>
-                <p v-if="notSendingBecause" data-cy="verifactu-not-sending" class="text-[14px] text-warning-text">{{ t('Nothing is being sent yet:', 'Todavía no se envía nada:') }} {{ notSendingBecause }}.</p>
-                <p v-else class="text-[14px] text-ink-500">{{ status.detail }}</p>
+                <h3 id="h-status" class="text-[16px] font-medium text-ink-900">{{ status.title }}</h3>
+                <p v-if="notSendingBecause" data-cy="verifactu-not-sending" class="text-[13.5px] text-danger-text">{{ t('Nothing is being sent yet:', 'Todavía no se envía nada:') }} {{ notSendingBecause }}.</p>
+                <p v-else class="text-[13.5px] text-ink-500">{{ status.detail }}</p>
               </div>
-              <a href="#activity" class="inline-flex h-9 touch:h-11 items-center rounded-ctl border border-line-control bg-surface px-3.5 text-[13px] font-normal text-ink-500 hover:border-line-controlHover">{{ t('See activity', 'Ver actividad') }}</a>
+              <!-- What used to be the Activity section, as a few lines: what is
+                   waiting (each one in Informes › Facturas) and the AEAT's last word. -->
+              <div class="flex w-full flex-col gap-1 border-t border-line-row pt-3 text-[13px] text-ink-500" data-cy="verifactu-activity">
+                <p>
+                  <template v-if="settings.activity.waiting">{{ t(`Facturas are still recorded: ${settings.activity.waiting} waiting.`, `Las facturas se siguen registrando: ${settings.activity.waiting} esperando.`) }}</template>
+                  <template v-else>{{ t('Nothing waiting to be sent.', 'Nada esperando a enviarse.') }}</template>
+                  <NuxtLink to="/reports/facturas?aeat=pending" class="ml-1 text-ink-900 underline underline-offset-[3px]" data-cy="verifactu-waiting-link">{{ t('See in Reports › Facturas', 'Ver en Informes › Facturas') }}</NuxtLink>
+                </p>
+                <p v-if="settings.activity.parked" class="text-danger-text">{{ t(`${settings.activity.parked} refused 10 or more times.`, `${settings.activity.parked} rechazados 10 veces o más.`) }}</p>
+                <p v-if="settings.activity.last">
+                  {{ t('Last answer from the AEAT:', 'Última respuesta de la AEAT:') }}
+                  <span data-cy="verifactu-last-answer" class="text-ink-900">{{ lastAnswerLabel }}</span>
+                  · {{ formatDateTime(settings.activity.last.sentAt) }}<span v-if="settings.activity.last.kind !== 'accepted' && (settings.activity.last.errorCode || settings.activity.last.errorMessage)"> · {{ [settings.activity.last.errorCode, settings.activity.last.errorMessage].filter(Boolean).join(' ') }}</span>
+                </p>
+                <p v-if="settings.activity.last?.notAuthorised" data-cy="verifactu-not-authorised" class="text-warning-text">
+                  {{
+                    settings.sender === 'own_certificate'
+                      ? t('The AEAT says this certificate is not allowed to send for your company’s NIF. Check it belongs to your company, or that its holder is authorised to represent it.', 'La AEAT indica que este certificado no puede enviar por el NIF de tu empresa. Comprueba que sea de tu empresa o que su titular esté autorizado para representarla.')
+                      : t('The AEAT says QuiroFlow is not yet authorised to send for your company. QuiroFlow has been told.', 'La AEAT indica que QuiroFlow aún no está autorizado para enviar por tu empresa. QuiroFlow ya está avisado.')
+                  }}
+                </p>
+              </div>
             </section>
 
-            <!-- The set-up, as four facts. -->
-            <div class="grid grid-cols-2 gap-2.5 lg:grid-cols-4" data-cy="verifactu-facts">
-              <component
-                :is="f.href.startsWith('/') ? 'NuxtLink' : 'a'"
-                v-for="f in facts"
-                :key="f.key"
-                :to="f.href.startsWith('/') ? f.href : undefined"
-                :href="f.href.startsWith('/') ? undefined : f.href"
-                class="flex min-w-0 flex-col gap-1.5 rounded-card border border-line bg-surface px-4 py-3.5 hover:border-line-controlHover"
-              >
-                <span class="flex items-center gap-2">
-                  <span class="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full" :class="f.ok ? 'bg-success-bg text-success-text' : 'bg-warning-bg text-warning-text'" aria-hidden="true">
-                    <svg v-if="f.ok" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7" /></svg>
-                    <svg v-else width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 7v6M12 17h.01" /></svg>
-                  </span>
-                  <span class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ f.label }}</span>
+            <!-- The company the records name: edited in Facturación › Datos fiscales. -->
+            <NuxtLink to="/settings/invoicing#fiscal" class="flex min-h-[56px] items-center gap-4 border-y border-line-row py-2 hover:bg-surface-subtle" data-cy="verifactu-company">
+              <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span class="text-[14.5px] text-ink-900">{{ t('Company', 'Empresa') }}</span>
+                <span class="truncate text-[13px]" :class="settings.company.nif && settings.company.legalName ? 'text-ink-500' : 'text-warning-text'">
+                  {{ [settings.company.legalName || t('No legal name yet', 'Sin razón social'), settings.company.nif || t('No NIF yet', 'Sin NIF')].join(' · ') }}
                 </span>
-                <strong class="break-words text-[14px] text-ink-900">{{ f.value }}</strong>
-                <span v-if="f.sub" class="break-words text-[12.5px] text-ink-muted">{{ f.sub }}</span>
-              </component>
-            </div>
+              </span>
+              <span class="text-[13px] text-ink-500">{{ t('Fiscal data', 'Datos fiscales') }}</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-ink-faint3" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+            </NuxtLink>
 
             <!-- Sending ------------------------------------------------------------>
-            <section id="sending" aria-labelledby="h-send" class="scroll-mt-4 overflow-hidden rounded-card border border-line bg-surface">
-              <div class="px-[18px] pb-3 pt-4">
-                <h2 id="h-send" class="text-[16px] font-semibold text-ink-900">{{ t('Sending to the AEAT', 'Envío a la AEAT') }}</h2>
-              </div>
-              <fieldset class="grid grid-cols-1 gap-2.5 px-[18px] pb-4 md:grid-cols-3" :disabled="settings.locked">
+            <section id="sending" aria-labelledby="h-send" class="scroll-mt-4">
+              <h3 id="h-send" class="pb-3 text-[16px] font-medium text-ink-900">{{ t('Sending to the AEAT', 'Envío a la AEAT') }}</h3>
+              <fieldset class="flex flex-col" :disabled="settings.locked">
                 <legend class="sr-only">{{ t('Sending mode', 'Modo de envío') }}</legend>
                 <label
                   v-for="opt in [
@@ -454,14 +441,14 @@ const facts = computed(() => {
                     { value: 'live', cy: 'verifactu-mode-live', title: t('Live from a date', 'En producción desde una fecha'), text: t('Test until that day, then the real service. From midnight (Madrid) that day, the first factura starts the real chain.', 'Pruebas hasta ese día y después el servicio real. Desde la medianoche (Madrid) de ese día, la primera factura inicia la cadena real.') },
                   ]"
                   :key="opt.value"
-                  class="flex cursor-pointer flex-col gap-1.5 rounded-ctl border p-3.5"
-                  :class="[mode === opt.value ? 'border-[1.5px] border-brand bg-brand-tint' : 'border-line hover:bg-surface-subtle', settings.locked && opt.value !== 'live' ? 'pointer-events-none opacity-50' : '']"
+                  class="flex cursor-pointer flex-col gap-1 border-t border-line-row py-3"
+                  :class="[mode === opt.value ? '' : 'hover:bg-surface-subtle', settings.locked && opt.value !== 'live' ? 'pointer-events-none opacity-50' : '']"
                 >
                   <span class="flex items-center gap-2">
-                    <input v-model="mode" type="radio" :value="opt.value" :data-cy="opt.cy" :disabled="settings.locked" class="h-4 w-4 accent-brand" />
-                    <strong class="text-[14px] text-ink-900">{{ opt.title }}</strong>
+                    <input v-model="mode" type="radio" :value="opt.value" :data-cy="opt.cy" :disabled="settings.locked" class="h-4 w-4 accent-ink-900" />
+                    <span class="text-[14.5px] text-ink-900">{{ opt.title }}</span>
                   </span>
-                  <span class="text-[12.5px] leading-snug text-ink-500">{{ opt.text }}</span>
+                  <span class="pl-6 text-[13px] leading-snug text-ink-500">{{ opt.text }}</span>
                   <input
                     v-if="opt.value === 'live' && mode === 'live'"
                     v-model="liveDay"
@@ -470,11 +457,13 @@ const facts = computed(() => {
                     :aria-label="t('Live from', 'En producción desde')"
                     :min="settings.locked ? undefined : todayDay"
                     :disabled="settings.locked"
-                    class="mt-1 h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900"
+                    class="ml-6 mt-1 h-9 w-[180px] touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900"
                   />
                 </label>
               </fieldset>
-              <div class="flex flex-wrap items-center gap-3 border-t border-line-row bg-surface-subtle px-[18px] py-3">
+              <!-- Going live cannot be undone, so this one keeps its Save: it
+                   asks first, and a radio click is too easy a way to say it. -->
+              <div class="flex flex-wrap items-center gap-3 border-y border-line-row py-3">
                 <span v-if="settings.locked" data-cy="verifactu-locked" class="flex-1 text-[13px] text-ink-500">
                   {{ t(`Live since ${liveDay}. The AEAT holds this clinic’s real chain, so the date is fixed and VeriFactu stays on.`, `En producción desde el ${liveDay}. La AEAT tiene la cadena real de esta clínica, así que la fecha es fija y VeriFactu permanece activo.`) }}
                 </span>
@@ -486,36 +475,32 @@ const facts = computed(() => {
             </section>
 
             <!-- Who sends ------------------------------------------------------------->
-            <section v-if="settings.platform" id="sender" aria-labelledby="h-who" class="scroll-mt-4 overflow-hidden rounded-card border border-line bg-surface" data-cy="verifactu-sender">
-              <div class="flex items-start gap-3 px-[18px] pb-3 pt-4">
+            <section v-if="settings.platform" id="sender" aria-labelledby="h-who" class="scroll-mt-4" data-cy="verifactu-sender">
+              <div class="flex items-start gap-3 pb-3">
                 <div class="flex-1">
-                  <h2 id="h-who" class="text-[16px] font-semibold text-ink-900">{{ t('Who sends', 'Quién envía') }}</h2>
-                  <p class="mt-1 text-[13px] text-ink-muted">{{ t('Records always name your company as the issuer. This only decides whose certificate sends them to the AEAT.', 'Los registros siempre identifican a tu empresa como emisora. Esto solo decide con qué certificado se envían a la AEAT.') }}</p>
+                  <h3 id="h-who" class="text-[16px] font-medium text-ink-900">{{ t('Who sends', 'Quién envía') }}</h3>
+                  <p class="mt-1 text-[13px] text-ink-500">{{ t('Records always name you as the issuer. This only decides the certificate.', 'Los registros siempre te nombran como emisor. Esto solo decide el certificado.') }}</p>
                 </div>
                 <template v-if="settings.sender !== 'own_certificate'">
-                  <UiPill v-if="settings.delegation?.acceptedAt" tone="success" dot data-cy="verifactu-delegation-status">{{ t('Authorised', 'Autorizado') }}</UiPill>
-                  <UiPill v-else tone="warning" dot data-cy="verifactu-delegation-status">{{ t('Waiting for authorisation', 'Pendiente de autorización') }}</UiPill>
+                  <span v-if="settings.delegation?.acceptedAt" class="text-[13px] text-success-text" data-cy="verifactu-delegation-status">{{ t('Authorised', 'Autorizado') }}</span>
+                  <span v-else class="text-[13px] text-warning-text" data-cy="verifactu-delegation-status">{{ t('Waiting for authorisation', 'Pendiente de autorización') }}</span>
                 </template>
               </div>
-              <fieldset class="flex flex-col gap-2 px-[18px] pb-4">
+              <fieldset class="flex flex-col">
                 <legend class="sr-only">{{ t('Who sends', 'Quién envía') }}</legend>
                 <label
-                  v-for="opt in [
-                    { value: 'own_certificate', cy: 'verifactu-sender-own', title: t('Your own certificate', 'Tu propio certificado'), text: t('Upload your company’s certificate below. You renew it when it expires.', 'Sube abajo el certificado de tu empresa. Lo renuevas cuando caduque.') },
-                    { value: 'apoderamiento', cy: 'verifactu-sender-apoderamiento', title: t('QuiroFlow sends for you, with an AEAT authorisation', 'QuiroFlow envía por ti, con autorización de la AEAT'), text: t('You authorise QuiroFlow once in the AEAT’s online office (apoderamiento IZ860). No certificate to upload or renew.', 'Autorizas a QuiroFlow una vez en la sede electrónica de la AEAT (apoderamiento IZ860). Sin certificado que subir ni renovar.') },
-                    { value: 'colaboracion_social', cy: 'verifactu-sender-colaboracion', title: t('QuiroFlow sends for you, with a signed document', 'QuiroFlow envía por ti, con un documento firmado'), text: t('You sign a representation document for QuiroFlow as a colaborador social of the AEAT, and upload it here. No certificate to upload or renew.', 'Firmas un documento de representación a favor de QuiroFlow como colaborador social de la AEAT y lo subes aquí. Sin certificado que subir ni renovar.') },
-                  ]"
+                  v-for="opt in senderOptions"
                   :key="opt.value"
-                  class="flex cursor-pointer gap-3 rounded-ctl border p-3.5"
-                  :class="sender === opt.value ? 'border-[1.5px] border-brand bg-brand-tint' : 'border-line hover:bg-surface-subtle'"
+                  class="flex cursor-pointer gap-3 border-t border-line-row py-3"
+                  :class="sender === opt.value ? '' : 'hover:bg-surface-subtle'"
                 >
-                  <input v-model="sender" type="radio" :value="opt.value" :data-cy="opt.cy" class="mt-0.5 h-4 w-4 shrink-0 accent-brand" />
+                  <input v-model="sender" type="radio" :value="opt.value" :data-cy="opt.cy" class="mt-1 h-4 w-4 shrink-0 accent-ink-900" />
                   <span class="flex flex-col gap-0.5">
-                    <strong class="text-[14px] text-ink-900">{{ opt.title }}</strong>
-                    <span class="text-[12.5px] leading-snug text-ink-500">{{ opt.text }}</span>
+                    <span class="text-[14.5px] text-ink-900">{{ opt.title }}</span>
+                    <span class="text-[13px] leading-snug text-ink-500">{{ opt.text }}</span>
                   </span>
                 </label>
-                <div v-if="sender !== settings.sender">
+                <div v-if="sender !== settings.sender" class="border-t border-line-row pt-3">
                   <UiBtn variant="primary" data-cy="verifactu-sender-save" :disabled="savingSender" @click="saveSender">{{ savingSender ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}</UiBtn>
                 </div>
 
@@ -563,18 +548,18 @@ const facts = computed(() => {
             </section>
 
             <!-- Certificate ------------------------------------------------------------>
-            <p v-if="settings.sender !== 'own_certificate'" id="certificate" class="scroll-mt-4 rounded-card border border-line bg-surface px-[18px] py-4 text-[13.5px] text-ink-500" data-cy="verifactu-certificate-by-quiroflow">
+            <p v-if="settings.sender !== 'own_certificate'" id="certificate" class="scroll-mt-4 border-y border-line-row py-3 text-[13.5px] text-ink-500" data-cy="verifactu-certificate-by-quiroflow">
               {{ t('Your records are sent with QuiroFlow’s certificate, so you do not need one of your own here.', 'Tus registros se envían con el certificado de QuiroFlow, así que aquí no necesitas uno propio.') }}
             </p>
-            <section v-else id="certificate" aria-labelledby="h-cert" class="scroll-mt-4 overflow-hidden rounded-card border border-line bg-surface" data-cy="verifactu-certificate">
-              <div class="flex items-center gap-2.5 px-[18px] pb-3 pt-4">
-                <h2 id="h-cert" class="flex-1 text-[16px] font-semibold text-ink-900">{{ t('Certificate', 'Certificado') }}</h2>
-                <UiPill v-if="settings.certificate?.checks?.valid" tone="success" dot data-cy="verifactu-cert-status">{{ t('Valid', 'Válido') }}</UiPill>
-                <UiPill v-else-if="settings.certificate" tone="warning" dot data-cy="verifactu-cert-status">{{ t('Needs attention', 'Requiere atención') }}</UiPill>
+            <section v-else id="certificate" aria-labelledby="h-cert" class="scroll-mt-4" data-cy="verifactu-certificate">
+              <div class="flex items-center gap-2.5 pb-3">
+                <h3 id="h-cert" class="flex-1 text-[16px] font-medium text-ink-900">{{ t('Certificate', 'Certificado') }}</h3>
+                <span v-if="settings.certificate?.checks?.valid" class="text-[13px] text-success-text" data-cy="verifactu-cert-status">{{ t('Valid', 'Válido') }}</span>
+                <span v-else-if="settings.certificate" class="text-[13px] text-warning-text" data-cy="verifactu-cert-status">{{ t('Needs attention', 'Requiere atención') }}</span>
               </div>
 
-              <div v-if="settings.certificate" class="mx-[18px] flex items-center gap-3.5 rounded-ctl border border-line-row bg-surface-subtle px-3.5 py-3">
-                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctl bg-brand-tint text-brand-text" aria-hidden="true">
+              <div v-if="settings.certificate" class="mx-0 flex items-center gap-3.5 rounded-ctl border border-line-row bg-surface-subtle px-3.5 py-3">
+                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctl border border-line text-ink-500" aria-hidden="true">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="5" /><path d="M9 13.5L8 21l4-2 4 2-1-7.5" /></svg>
                 </span>
                 <div class="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -585,11 +570,11 @@ const facts = computed(() => {
                   </span>
                 </div>
               </div>
-              <p v-else class="px-[18px] text-[13.5px] text-ink-muted">{{ t('No certificate yet.', 'Todavía no hay certificado.') }}</p>
+              <p v-else class="px-0 text-[13.5px] text-ink-muted">{{ t('No certificate yet.', 'Todavía no hay certificado.') }}</p>
 
               <!-- What "valid" is made of, one line each, so a warning says
                    which part is wrong rather than leaving the owner to guess. -->
-              <ul v-if="settings.certificate?.checks" data-cy="verifactu-cert-checks" class="flex flex-col gap-2 px-[18px] pt-3 text-[13.5px]">
+              <ul v-if="settings.certificate?.checks" data-cy="verifactu-cert-checks" class="flex flex-col gap-2 px-0 pt-3 text-[13.5px]">
                 <li class="flex gap-2.5" :class="settings.certificate.checks.belongsToCompany === false ? 'text-danger-text' : 'text-ink-700'">
                   <VerifactuCheckMark :state="settings.certificate.checks.belongsToCompany === false ? 'bad' : settings.certificate.checks.belongsToCompany ? 'good' : 'unknown'" />
                   <span>{{
@@ -633,21 +618,21 @@ const facts = computed(() => {
                 </li>
               </ul>
 
-              <div v-if="settings.certificate && (daysLeft !== null && daysLeft <= 30 || !settings.certificate.hasPassphrase)" class="mx-[18px] mt-3 flex flex-col gap-1 rounded-ctl bg-warning-bg px-3.5 py-2.5 text-[13px] font-normal text-warning-text">
+              <div v-if="settings.certificate && (daysLeft !== null && daysLeft <= 30 || !settings.certificate.hasPassphrase)" class="mx-0 mt-3 flex flex-col gap-1 rounded-ctl bg-warning-bg px-3.5 py-2.5 text-[13px] font-normal text-warning-text">
                 <span v-if="daysLeft !== null && daysLeft <= 30">{{ daysLeft <= 0 ? t('Expired. Upload the renewed one.', 'Caducado. Sube el renovado.') : t(`Expires in ${daysLeft} days. Upload the renewed one before then.`, `Caduca en ${daysLeft} días. Sube el renovado antes.`) }}</span>
                 <span v-if="!settings.certificate.hasPassphrase">{{ t('Its password is not stored here yet. Upload the certificate again with its password.', 'Su contraseña aún no está guardada aquí. Vuelve a subir el certificado con su contraseña.') }}</span>
               </div>
 
-              <p v-if="!settings.platformKeyConfigured" class="mx-[18px] mt-3 text-[12.5px] text-warning-text">
+              <p v-if="!settings.platformKeyConfigured" class="mx-0 mt-3 text-[12.5px] text-warning-text">
                 {{ t('Certificates cannot be stored until the platform key is configured. This is a one-time setting for QuiroFlow, not for your clinic.', 'No se pueden guardar certificados hasta que se configure la clave de la plataforma. Es un ajuste único de QuiroFlow, no de tu clínica.') }}
               </p>
 
               <details class="mt-4 border-t border-line" :open="!settings.certificate">
-                <summary class="flex min-h-[48px] cursor-pointer list-none items-center gap-2 px-[18px] text-[13.5px] font-normal text-ink-500 hover:bg-surface-subtle">
+                <summary class="flex min-h-[48px] cursor-pointer list-none items-center gap-2 px-0 text-[13.5px] font-normal text-ink-500 hover:bg-surface-subtle">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
                   {{ settings.certificate ? t('Replace the certificate', 'Sustituir el certificado') : t('Upload a certificate', 'Subir un certificado') }}
                 </summary>
-                <form class="grid grid-cols-[minmax(0,1fr)] gap-3 px-[18px] pb-4 sm:grid-cols-2" @submit.prevent="uploadCertificate">
+                <form class="grid grid-cols-[minmax(0,1fr)] gap-3 px-0 pb-4 sm:grid-cols-2" @submit.prevent="uploadCertificate">
                   <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
                     {{ t('Type', 'Tipo') }}
                     <select v-model="certType" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-2 text-[14px] font-normal text-ink-900">
@@ -673,40 +658,6 @@ const facts = computed(() => {
               </details>
             </section>
 
-            <!-- Activity --------------------------------------------------------------->
-            <section id="activity" aria-labelledby="h-act" class="scroll-mt-4 overflow-hidden rounded-card border border-line bg-surface" data-cy="verifactu-activity">
-              <div class="px-[18px] pb-3 pt-4">
-                <h2 id="h-act" class="text-[16px] font-semibold text-ink-900">{{ t('Activity', 'Actividad') }}</h2>
-              </div>
-              <dl class="grid grid-cols-2 gap-2.5 px-[18px] pb-3.5 sm:grid-cols-4">
-                <div v-for="stat in [
-                  { label: t('Waiting to send', 'Pendientes de envío'), value: settings.activity.waiting, bad: false },
-                  { label: t('Refused 10+ times', 'Rechazados 10+ veces'), value: settings.activity.parked, bad: settings.activity.parked > 0 },
-                  { label: t('Test records', 'Registros de prueba'), value: settings.activity.testRecords, bad: false },
-                  { label: t('Real records', 'Registros reales'), value: settings.activity.productionRecords, bad: false },
-                ]" :key="stat.label" class="flex flex-col gap-1 rounded-ctl border border-line-row bg-surface-subtle px-3.5 py-3">
-                  <dt class="text-[12.5px] text-ink-muted">{{ stat.label }}</dt>
-                  <dd class="tabular-nums text-[23px] font-semibold" :class="stat.bad ? 'text-danger-text' : 'text-ink-900'">{{ stat.value }}</dd>
-                </div>
-              </dl>
-              <p v-if="settings.activity.last" class="border-t border-line-row px-[18px] py-3 text-[13px] text-ink-500">
-                {{ t('Last answer from the AEAT:', 'Última respuesta de la AEAT:') }}
-                <span data-cy="verifactu-last-answer" class="font-normal" :class="settings.activity.last.kind.startsWith('accepted') ? 'text-success-text' : 'text-ink-700'">{{ lastAnswerLabel }}</span>
-                · {{ formatDateTime(settings.activity.last.sentAt) }}
-                <span v-if="settings.activity.last.kind !== 'accepted' && (settings.activity.last.errorCode || settings.activity.last.errorMessage)">
-                  · {{ [settings.activity.last.errorCode, settings.activity.last.errorMessage].filter(Boolean).join(' ') }}
-                </span>
-              </p>
-              <p v-else class="border-t border-line-row px-[18px] py-3 text-[13px] text-ink-muted">{{ t('Nothing has been sent yet.', 'Todavía no se ha enviado nada.') }}</p>
-              <p v-if="settings.activity.last?.notAuthorised" data-cy="verifactu-not-authorised" class="mx-[18px] mb-3.5 rounded-ctl bg-warning-bg px-3.5 py-2.5 text-[13px] text-warning-text">
-                {{
-                  settings.sender === 'own_certificate'
-                    ? t('The AEAT says this certificate is not allowed to send for your company’s NIF. Check it belongs to your company, or that its holder is authorised to represent it.', 'La AEAT indica que este certificado no puede enviar por el NIF de tu empresa. Comprueba que sea de tu empresa o que su titular esté autorizado para representarla.')
-                    : t('The AEAT says QuiroFlow is not yet authorised to send for your company. Check the apoderamiento was granted for procedure IZ860 (not IZ862/IZ863) to QuiroFlow’s NIF; QuiroFlow has been told.', 'La AEAT indica que QuiroFlow aún no está autorizado para enviar por tu empresa. Comprueba que el apoderamiento se otorgó para el trámite IZ860 (no IZ862/IZ863) al NIF de QuiroFlow; QuiroFlow ya está avisado.')
-                }}
-              </p>
-            </section>
-
             <!-- QuiroFlow's own account: the clinics it sends for ------------------------->
             <section v-if="settings.isPlatform" aria-labelledby="h-plat" class="overflow-hidden rounded-card border-[1.5px] border-dashed border-line-controlHover" data-cy="verifactu-delegations">
               <div class="px-[18px] pb-3 pt-4">
@@ -726,7 +677,7 @@ const facts = computed(() => {
                     <template v-if="d.acceptedAt"> · {{ t('confirmed', 'confirmado') }} {{ formatDateTime(d.acceptedAt) }}</template>
                   </span>
                 </div>
-                <UiPill v-if="!d.acceptedAt" tone="warning">{{ t('Waiting', 'Pendiente') }}</UiPill>
+                <span v-if="!d.acceptedAt" class="text-[13px] text-warning-text">{{ t('Waiting', 'Pendiente') }}</span>
                 <UiBtn v-if="d.route === 'colaboracion_social' && d.signedDocumentUploadedAt" size="sm" @click="downloadSignedDocument(d)">{{ t('Document', 'Documento') }}</UiBtn>
                 <UiBtn v-if="!d.acceptedAt" variant="primary" size="sm" data-cy="verifactu-delegation-accept" :disabled="decidingFor === d.accountId || (d.route === 'colaboracion_social' && !d.signedDocumentUploadedAt)" @click="acceptAsk = d">{{ t('Confirm', 'Confirmar') }}</UiBtn>
                 <UiBtn v-else size="sm" data-cy="verifactu-delegation-withdraw" :disabled="decidingFor === d.accountId" @click="setAccepted(d, false)">{{ t('Withdraw', 'Retirar') }}</UiBtn>

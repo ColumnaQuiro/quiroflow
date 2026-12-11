@@ -74,8 +74,10 @@ describe('Settings QA: page fixes', () => {
       cy.login(account.email, account.password)
       cy.visit('/settings/payments')
       cy.get('[data-cy="payments-settings"][data-ready="true"]')
-      cy.get('form input').last().type('Credit')
-      cy.get('form').last().submit()
+      // «Añadir método» is the last row of the list, and opens its own field.
+      cy.get('[data-cy="method-add-open"]').click()
+      cy.get('[data-cy="method-new-name"]').type('Credit')
+      cy.get('[data-cy="method-add"]').click()
       cy.contains('[data-cy="method-name"]', 'Credit').should('exist')
       cy.contains('duplicate key').should('not.exist')
     })

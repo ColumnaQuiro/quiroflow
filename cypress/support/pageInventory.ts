@@ -32,6 +32,7 @@ export const SETTINGS_PAGES = [
   '/settings/verifactu',
   '/settings/import',
   '/settings/invoicing',
+  '/settings/receipts',
   '/settings/leads',
   '/settings/letters',
   '/settings/memberships',

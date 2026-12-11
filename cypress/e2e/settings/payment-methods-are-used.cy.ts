@@ -23,6 +23,7 @@ describe('Payment methods', () => {
       cy.contains('Bank transfer').should('exist')
       cy.contains('Bizum').should('exist')
 
+      cy.get('[data-cy="method-add-open"]').click()
       cy.get('[data-cy="method-new-name"]').type('Cheque regalo')
       cy.get('[data-cy="method-add"]').click()
       cy.contains('[data-cy="method-name"]', 'Cheque regalo').should('exist')
@@ -78,10 +79,18 @@ describe('Payment methods', () => {
         cy.contains('[data-cy="method-row"]', 'Bank transfer').find('[data-cy="method-active"]').should('have.attr', 'aria-checked', 'false')
 
         // One nothing has used can go.
+        cy.get('[data-cy="method-add-open"]').click()
         cy.get('[data-cy="method-new-name"]').type('Vale')
         cy.get('[data-cy="method-add"]').click()
         cy.contains('[data-cy="method-row"]', 'Vale').find('[data-cy="method-delete"]').click()
         cy.contains('[data-cy="method-name"]', 'Vale').should('not.exist')
+
+        // Renamed with the pencil: the label changes, the key the payment
+        // carries does not, so its history stays under it.
+        cy.get('@used').find('[data-cy="method-rename"]').click()
+        cy.get('[data-cy="method-rename-input"]').clear().type('Transferencia')
+        cy.get('[data-cy="method-rename-save"]').click()
+        cy.contains('[data-cy="method-row"]', 'Transferencia').find('[data-cy="method-uses"]').should('have.text', '1 payment')
       })
     })
   })

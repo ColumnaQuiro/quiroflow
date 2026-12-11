@@ -15,10 +15,12 @@ describe('Factura numbering', () => {
       cy.get('[data-cy="factura-preview"]').should('have.text', `F-${year}-0001`)
       cy.get('[data-cy="rectificativa-preview"]').should('have.text', `R-${year}-0001`)
 
-      cy.get('[data-cy="factura-prefix"]').clear().type('FAC')
+      // Saved as each field is left: there is no Save button.
+      cy.get('[data-cy="factura-prefix"]').clear().type('FAC').blur()
+      cy.wait('@saveNumbering').its('response.statusCode').should('eq', 200)
       cy.get('[data-cy="factura-next"]').clear().type('89')
       cy.get('[data-cy="factura-preview"]').should('have.text', `FAC-${year}-0089`)
-      cy.get('[data-cy="invoice-settings-save"]').click()
+      cy.get('[data-cy="factura-next"]').blur()
       cy.wait('@saveNumbering').its('response.statusCode').should('eq', 200)
 
       // The next factura issued carries it.
@@ -29,8 +31,8 @@ describe('Factura numbering', () => {
       cy.get('[data-cy="factura-preview"]').should('have.text', `FAC-${year}-0090`)
       cy.get('[data-cy="factura-next"]').clear().type('50')
       cy.get('[data-cy="factura-numbering-error"]').should('be.visible')
-      cy.get('[data-cy="invoice-settings-save"]').click()
-      cy.get('@saveNumbering.all').should('have.length', 1)
+      cy.get('[data-cy="factura-next"]').blur()
+      cy.get('@saveNumbering.all').should('have.length', 2)
     })
   })
 

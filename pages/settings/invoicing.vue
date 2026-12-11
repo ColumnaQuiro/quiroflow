@@ -271,7 +271,7 @@ async function saveFiscal(key: 'legal_name' | 'tax_id' | 'invoice_footer_text') 
   fiscalDraft.value[key] = value
   // Leaving the legal name for the NIF starts a second save while the first is
   // in flight: only the last one to land may say «Guardado».
-  if (fiscalSaving === 0 && saveState.value !== 'error') saveState.value = 'saved'
+  if (fiscalSaving === 0 && (saveState.value as string) !== 'error') saveState.value = 'saved'
 }
 
 // --- VeriFactu, as half a line in the header ------------------------------------

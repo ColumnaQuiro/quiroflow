@@ -64,6 +64,8 @@ export const DEV_PORTAL_SECTIONS: { en: string; es: string; pages: DevPortalPage
       },
       { slug: 'errors', en: 'Errors', es: 'Errores', summary: 'The error response shape and every status and error code the API returns.' },
       { slug: 'rate-limits', en: 'Rate limits', es: 'Límites de uso', summary: 'Requests per window per token, the X-RateLimit headers, and what to do on a 429.' },
+      { slug: 'idempotency', en: 'Safe retries', es: 'Reintentos seguros', summary: 'The Idempotency-Key header: retry a POST without creating something twice.' },
+      { slug: 'metadata', en: 'Metadata', es: 'Metadatos', summary: 'Keep your own key/value pairs on patients and appointments.' },
     ],
   },
   {

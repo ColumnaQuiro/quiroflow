@@ -1,4 +1,4 @@
-import { PATIENT_LANGUAGES } from '~/utils/apiContract'
+import { IDEMPOTENCY_KEY_MAX_LENGTH, IDEMPOTENCY_KEY_TTL_HOURS, METADATA_MAX_KEYS, METADATA_MAX_KEY_LENGTH, METADATA_MAX_VALUE_LENGTH, PATIENT_LANGUAGES } from '~/utils/apiContract'
 import { API_SCOPES, RATE_LIMIT_REQUESTS, RATE_LIMIT_WINDOW_SECONDS, MAX_PAGE_SIZE, DEFAULT_PAGE_SIZE } from '~/server/utils/publicApi'
 import { API_RESOURCES } from '~/server/utils/publicApiResources'
 import type { ApiResource } from '~/server/utils/publicApiResources'
@@ -43,6 +43,7 @@ export default defineEventHandler((event) => {
     servers: [{ url: 'https://app.quiroflow.com/api/public/v1', description: 'Production' }],
     security: [{ bearerAuth: [] }],
     tags: [
+      { name: 'Account', description: 'Which clinic account a token belongs to, and what it may do.' },
       { name: 'Patients', description: 'Patient records and contact details.' },
       { name: 'Appointments', description: 'Bookings, rescheduling, cancellation and free-slot lookup.' },
       { name: 'Growth', description: 'Leads captured from ad platforms and forms.' },
@@ -51,6 +52,7 @@ export default defineEventHandler((event) => {
       { name: 'Messaging', description: 'Send WhatsApp messages as the clinic.' },
     ],
     paths: {
+      '/me': mePath(),
       ...collection('/patients', API_RESOURCES.patients, 'Patients', ['patient', 'patients'], 'Patient', { detail: true, create: true, update: true }),
       '/patients/lookup': lookupPath(),
       '/leads': leadsPath(),
@@ -170,16 +172,44 @@ function createOperation(tag: string, label: string, schema: string, scope: stri
     tags: [tag],
     summary: `Create ${a} ${label}`,
     security: [{ bearerAuth: [scope] }],
+    parameters: [idempotencyKeyParam()],
     requestBody: { required: true, content: { 'application/json': { schema: { $ref: `#/components/schemas/${schema}Create` } } } },
     responses: {
       201: objectResponse(schema),
       400: errorResponse('Validation failed. `error.field` names the offending field.'),
       409: errorResponse(
-        label === 'appointment'
+        (label === 'appointment'
           ? 'The practitioner or the room is already booked then, or the time is blocked (a closure, a public holiday, the practitioner’s leave). `GET /availability` lists free slots.'
-          : `A ${label} with that \`external_reference\` already exists.`,
+          : `A ${label} with that \`external_reference\` already exists.`) +
+          ' Also: the `Idempotency-Key` was used for a different request, or the first request with it is still running.',
       ),
     },
+  }
+}
+
+function mePath() {
+  return {
+    get: {
+      tags: ['Account'],
+      summary: 'Retrieve the token’s account',
+      description:
+        'The clinic account the token belongs to, the token’s own details and scopes, and the limits it works under. Any valid token may call it, whatever its scopes — use it as a connection check.',
+      security: [{ bearerAuth: [] }],
+      responses: {
+        200: objectResponse('Me'),
+        401: errorResponse('Missing, invalid, revoked or expired token.'),
+      },
+    },
+  }
+}
+
+function idempotencyKeyParam() {
+  return {
+    name: 'Idempotency-Key',
+    in: 'header',
+    required: false,
+    schema: { type: 'string', maxLength: IDEMPOTENCY_KEY_MAX_LENGTH },
+    description: `A key you choose (a UUID is ideal) to make retrying this request safe. A retry with the same key and the same body within ${IDEMPOTENCY_KEY_TTL_HOURS} hours returns the first answer, with the header \`Idempotent-Replayed: true\`, instead of doing it again. The same key with a different body is refused with 409. A request that failed does not keep its key: retrying it runs it again.`,
   }
 }
 
@@ -198,6 +228,7 @@ function leadsPath() {
         '`answers` accepts either `[{ question, answer }]` or a plain object of question/answer pairs — so you can pass an ad platform\'s raw field bag (Meta\'s `data`) straight through. Keys that are lead fields rather than questions (name, email, phone, address) are dropped, underscores become spaces, list answers are joined, and blank answers are omitted. The object form is what survives a new campaign: new questions arrive as new keys with no mapping to edit.',
       ].join('\n'),
       security: [{ bearerAuth: ['leads:write'] }],
+      parameters: [idempotencyKeyParam()],
       requestBody: {
         required: true,
         content: {
@@ -370,6 +401,7 @@ function whatsappPath() {
         'Patients marked *do not contact*, and patients recorded as minors, are refused.',
       ].join('\n'),
       security: [{ bearerAuth: ['whatsapp:send'] }],
+      parameters: [idempotencyKeyParam()],
       requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/WhatsAppSend' } } } },
       responses: {
         200: {
@@ -470,6 +502,15 @@ const uuid = (description?: string) => ({ type: 'string', format: 'uuid', ...(de
 const datetime = (description?: string) => ({ type: 'string', format: 'date-time', nullable: true, ...(description ? { description } : {}) })
 const text = (description?: string) => ({ type: 'string', nullable: true, ...(description ? { description } : {}) })
 const cents = (description: string) => ({ type: 'integer', description })
+const metadata = (writable: boolean) => ({
+  type: 'object',
+  additionalProperties: { type: 'string', maxLength: METADATA_MAX_VALUE_LENGTH, ...(writable ? { nullable: true } : {}) },
+  maxProperties: METADATA_MAX_KEYS,
+  example: { crm_id: 'C-1042' },
+  description: writable
+    ? `Your own key/value pairs, up to ${METADATA_MAX_KEYS} keys of at most ${METADATA_MAX_KEY_LENGTH} characters, string values of at most ${METADATA_MAX_VALUE_LENGTH}. On update the keys you send are merged into what is stored; a key set to \`null\` is removed, and \`"metadata": null\` removes them all. QuiroFlow never reads it.`
+    : 'Your own key/value pairs, as you last wrote them. `{}` when there are none.',
+})
 
 // PatientCreate minus the two phone fields, which only exist on create.
 function patientWritableProperties() {
@@ -540,6 +581,7 @@ function schemas() {
         recall_priority: { type: 'boolean' },
         balance_cents: cents('Outstanding balance. Negative means the patient is in credit.'),
         external_reference: text('Your own identifier for this patient. Unique per account — useful as an idempotency key on create.'),
+        metadata: metadata(false),
         created_at: datetime(),
       },
     },
@@ -592,6 +634,7 @@ function schemas() {
         confirmation_sent_at: datetime(),
         reminder_sent_at: datetime(),
         external_reference: text(),
+        metadata: metadata(false),
         created_at: datetime(),
       },
     },
@@ -611,6 +654,7 @@ function schemas() {
         status: { type: 'string', enum: ['booked', 'completed', 'cancelled', 'no_show'], default: 'booked' },
         note: { type: 'string', maxLength: 2000 },
         external_reference: { type: 'string' },
+        metadata: metadata(true),
       },
     },
     AppointmentUpdate: {
@@ -625,6 +669,7 @@ function schemas() {
         status: { type: 'string', enum: ['booked', 'completed', 'cancelled', 'no_show'] },
         note: { type: 'string', maxLength: 2000 },
         external_reference: { type: 'string' },
+        metadata: metadata(true),
       },
     },
     Availability: {
@@ -771,6 +816,28 @@ function schemas() {
         text: { type: 'string', description: 'Free text. Only within 24h of the recipient’s last inbound message.' },
       },
     },
+    Me: {
+      type: 'object',
+      properties: {
+        account: { type: 'object', properties: { id: uuid(), name: { type: 'string' } } },
+        token: {
+          type: 'object',
+          properties: {
+            id: uuid(),
+            name: { type: 'string' },
+            prefix: { type: 'string', description: 'The first characters of the token, as Settings → Developers shows them.' },
+            scopes: { type: 'array', items: { $ref: '#/components/schemas/Scopes' } },
+            app_name: text(),
+            app_contact: text(),
+            created_at: datetime(),
+            expires_at: datetime('Null when the token does not expire.'),
+            last_used_at: datetime(),
+          },
+        },
+        api_version: { type: 'string', example: 'v1' },
+        rate_limit: { type: 'object', properties: { requests: { type: 'integer' }, window_seconds: { type: 'integer' } } },
+      },
+    },
     Scopes: {
       type: 'string',
       description: 'Scopes a token can carry.',
@@ -806,5 +873,6 @@ function createPatientProperties(): Record<string, unknown> {
     preferred_language: { type: 'string', enum: [...PATIENT_LANGUAGES] },
     tags: { type: 'array', items: { type: 'string' } },
     external_reference: { type: 'string', description: 'Rejected with 409 if another patient in this account already has it.' },
+    metadata: metadata(true),
   }
 }

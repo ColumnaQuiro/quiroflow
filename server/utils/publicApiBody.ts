@@ -1,5 +1,6 @@
 import type { H3Event } from 'h3'
 import { badRequest } from '~/server/utils/publicApi'
+import { METADATA_MAX_KEYS, METADATA_MAX_KEY_LENGTH, METADATA_MAX_VALUE_LENGTH } from '~/utils/apiContract'
 
 // Body validation for the write endpoints. Small and explicit on purpose --
 // a schema library would be a new dependency for eight endpoints, and the
@@ -114,6 +115,56 @@ export function stringArray(body: Body, field: string): string[] | undefined {
     throw badRequest(`"${field}" must be an array of strings.`, field)
   }
   return value as string[]
+}
+
+export type Metadata = Record<string, string>
+
+// "metadata" as sent: an object of strings, where null removes a key (on a
+// PATCH) and a null object removes them all. Returned as the change to apply,
+// not the result -- see applyMetadata. undefined when it was not sent.
+export function metadataChange(body: Body): Record<string, string | null> | null | undefined {
+  const value = body.metadata
+  if (value === undefined) return undefined
+  if (value === null) return null
+  if (typeof value !== 'object' || Array.isArray(value)) {
+    throw badRequest('"metadata" must be an object of strings, e.g. {"crm_id": "C-1042"}.', 'metadata')
+  }
+  const change: Record<string, string | null> = {}
+  for (const [key, v] of Object.entries(value as Record<string, unknown>)) {
+    if (!key.trim() || key.length > METADATA_MAX_KEY_LENGTH) {
+      throw badRequest(`metadata keys must be 1 to ${METADATA_MAX_KEY_LENGTH} characters; "${key.slice(0, 60)}" is not.`, 'metadata')
+    }
+    if (v === null) {
+      change[key] = null
+      continue
+    }
+    // Strings only, so a value reads back exactly as it was written: a number
+    // would come back as a number some days and a string others, depending
+    // on which client wrote it last.
+    if (typeof v !== 'string') {
+      throw badRequest(`metadata.${key} must be a string (send numbers and booleans as text) or null to remove it.`, 'metadata')
+    }
+    if (v.length > METADATA_MAX_VALUE_LENGTH) {
+      throw badRequest(`metadata.${key} is longer than ${METADATA_MAX_VALUE_LENGTH} characters.`, 'metadata')
+    }
+    change[key] = v
+  }
+  return change
+}
+
+// The metadata a record ends up with: the stored map with the change merged
+// in, keys set to null removed. A null change empties it.
+export function applyMetadata(current: unknown, change: Record<string, string | null> | null): Metadata {
+  if (change === null) return {}
+  const next: Metadata = { ...((current && typeof current === 'object' && !Array.isArray(current) ? current : {}) as Metadata) }
+  for (const [key, v] of Object.entries(change)) {
+    if (v === null) delete next[key]
+    else next[key] = v
+  }
+  if (Object.keys(next).length > METADATA_MAX_KEYS) {
+    throw badRequest(`metadata can hold at most ${METADATA_MAX_KEYS} keys; this would leave ${Object.keys(next).length}. Set unused keys to null to remove them.`, 'metadata')
+  }
+  return next
 }
 
 // Drops keys the caller didn't send, so a PATCH only touches what it named

@@ -1,7 +1,7 @@
 import { PATIENT_LANGUAGES } from '~/utils/apiContract'
 import { ApiError, defineApiHandler, notFound } from '~/server/utils/publicApi'
 import { assertUuid } from '~/server/utils/publicApiQuery'
-import { bool, dateOnly, definedOnly, email, enumValue, readApiBody, rejectUnknownFields, str, stringArray, uuid } from '~/server/utils/publicApiBody'
+import { applyMetadata, bool, dateOnly, definedOnly, email, enumValue, metadataChange, readApiBody, rejectUnknownFields, str, stringArray, uuid } from '~/server/utils/publicApiBody'
 import { assertBelongsToAccount, loose } from '~/server/utils/publicApiHandlers'
 import { patientsResource } from '~/server/utils/publicApiResources'
 
@@ -13,7 +13,7 @@ const FIELDS = [
   'first_name', 'last_name', 'email', 'date_of_birth', 'gender', 'status', 'clinic_id',
   'default_practitioner_id', 'address', 'city', 'postal_code', 'country', 'national_id',
   'occupation', 'emergency_contact', 'referral_source', 'is_minor', 'do_not_contact',
-  'preferred_language', 'tags', 'external_reference',
+  'preferred_language', 'tags', 'external_reference', 'metadata',
 ]
 
 export default defineApiHandler({ scope: 'patients:write' }, async ({ event, supabase, accountId }) => {
@@ -21,9 +21,10 @@ export default defineApiHandler({ scope: 'patients:write' }, async ({ event, sup
   const body = await readApiBody(event)
   rejectUnknownFields(body, FIELDS)
 
-  const { data: existing } = await loose(supabase).from('patients').select('id').eq('account_id', accountId).eq('id', id).maybeSingle()
+  const { data: existing } = await loose(supabase).from('patients').select('id, metadata').eq('account_id', accountId).eq('id', id).maybeSingle()
   if (!existing) throw notFound('patient')
 
+  const metadataChangeSent = metadataChange(body)
   const clinicId = uuid(body, 'clinic_id')
   const practitionerId = uuid(body, 'default_practitioner_id')
   if (clinicId) await assertBelongsToAccount(supabase, 'clinics', clinicId, accountId, 'clinic_id')
@@ -51,6 +52,9 @@ export default defineApiHandler({ scope: 'patients:write' }, async ({ event, sup
     preferred_language: enumValue(body, 'preferred_language', PATIENT_LANGUAGES),
     tags: stringArray(body, 'tags'),
     external_reference: str(body, 'external_reference', { max: 255 }),
+    // Merged into what is stored, not replacing it: two integrations can each
+    // keep their own keys without erasing the other's.
+    metadata: metadataChangeSent === undefined ? undefined : applyMetadata(existing.metadata, metadataChangeSent),
   })
 
   if (Object.keys(patch).length === 0) {

@@ -1,12 +1,12 @@
 import { ApiError, badRequest, defineApiHandler } from '~/server/utils/publicApi'
-import { definedOnly, enumValue, isoDateTime, readApiBody, rejectUnknownFields, str, uuid } from '~/server/utils/publicApiBody'
+import { applyMetadata, definedOnly, enumValue, isoDateTime, metadataChange, readApiBody, rejectUnknownFields, str, uuid } from '~/server/utils/publicApiBody'
 import { assertBelongsToAccount, loose } from '~/server/utils/publicApiHandlers'
 import { APPOINTMENT_STATUSES, assertPractitionerWorksAt, assertTypeBookable, resolveWindow, saveAppointmentIfFree } from '~/server/utils/publicApiAppointments'
 import { appointmentsResource } from '~/server/utils/publicApiResources'
 
 const FIELDS = [
   'patient_id', 'clinic_id', 'practitioner_id', 'appointment_type_id', 'room_id',
-  'starts_at', 'ends_at', 'status', 'note', 'external_reference',
+  'starts_at', 'ends_at', 'status', 'note', 'external_reference', 'metadata',
 ]
 
 export default defineApiHandler({ scope: 'appointments:write' }, async ({ event, supabase, accountId }) => {
@@ -19,6 +19,7 @@ export default defineApiHandler({ scope: 'appointments:write' }, async ({ event,
   const appointmentTypeId = uuid(body, 'appointment_type_id')
   const roomId = uuid(body, 'room_id')
   const startsAt = isoDateTime(body, 'starts_at', { required: true })!
+  const metadata = metadataChange(body)
 
   const patient = await assertBelongsToAccount(supabase, 'patients', patientId, accountId, 'patient_id')
   await assertBelongsToAccount(supabase, 'clinics', clinicId, accountId, 'clinic_id')
@@ -77,6 +78,11 @@ export default defineApiHandler({ scope: 'appointments:write' }, async ({ event,
   // held to a block that may have been added since.
   const holdsTime = (insert.status ?? 'booked') === 'booked'
   const createdId = await saveAppointmentIfFree(supabase, accountId, null, insert, { checkOverlap: true, checkBlocks: holdsTime, checkRoom: holdsTime })
+  // Beside the guarded insert, not through it: see the PATCH handler.
+  if (metadata) {
+    const { error: metadataError } = await loose(supabase).from('appointments').update({ metadata: applyMetadata({}, metadata) } as never).eq('id', createdId)
+    if (metadataError) throw new ApiError('server_error', `The appointment was booked (id ${createdId}) but its metadata was not saved: ${metadataError.message}`)
+  }
   const { data: created, error } = await loose(supabase).from('appointments').select(appointmentsResource.select).eq('id', createdId).single()
   if (error) throw new ApiError('server_error', error.message)
 

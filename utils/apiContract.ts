@@ -19,6 +19,17 @@ export const RATE_LIMIT_WINDOW_SECONDS = 60
 // so a clinic's Catalan or French patients could not be written through it.
 export const PATIENT_LANGUAGES = ['es', 'en', 'ca', 'fr'] as const
 
+// metadata on patients and appointments: string values only, so it can never
+// grow into a second schema nobody validates. Same shape as Stripe's, which
+// is what most integrators will have met first.
+export const METADATA_MAX_KEYS = 20
+export const METADATA_MAX_KEY_LENGTH = 40
+export const METADATA_MAX_VALUE_LENGTH = 500
+
+// How long a POST's Idempotency-Key is remembered.
+export const IDEMPOTENCY_KEY_TTL_HOURS = 24
+export const IDEMPOTENCY_KEY_MAX_LENGTH = 255
+
 export const DEFAULT_PAGE_SIZE = 100
 export const MAX_PAGE_SIZE = 100
 

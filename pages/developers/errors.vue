@@ -18,7 +18,7 @@ const CODES = [
   { status: '401', code: 'unauthorized', when: 'No token, or one that is invalid, revoked or expired.' },
   { status: '403', code: 'forbidden', when: 'Valid token, but it lacks the scope this endpoint needs. The message names the scope.' },
   { status: '404', code: 'not_found', when: 'No record with that id <em>in this account</em>. An id from another account looks identical to one that doesn’t exist.' },
-  { status: '409', code: 'conflict', when: 'The write clashes with existing data — a double-booked practitioner, or a duplicate <code>external_reference</code>.' },
+  { status: '409', code: 'conflict', when: 'The write clashes with existing data — a double-booked practitioner, or a duplicate <code>external_reference</code>. With <code>field: "Idempotency-Key"</code>: the key was used for another request, or its first request is still running.' },
   { status: '429', code: 'rate_limited', when: 'Too many requests. See <em>Rate limits</em>.' },
   { status: '502', code: 'bad_gateway', when: 'A service we depend on refused — today only WhatsApp. Meta’s own message is passed through.' },
   { status: '500', code: 'server_error', when: 'Something broke on our side. Quote the <code>request_id</code>.' },
@@ -101,9 +101,11 @@ const retry = `async function callWithRetry(url, options, attempt = 0) {
       Each write endpoint acts on a single record, and a request refused with a <code>4xx</code> changes nothing. The one exception to
       watch for is <code>POST /patients</code> with a <code>phone</code>: the number is saved just after the patient, and if that second
       step fails you get a <code>500</code> whose message gives the id of the patient that was created. What
-      is <em>not</em> guaranteed is that a request which times out on your side didn't succeed on ours. For patients and
-      appointments, set <code>external_reference</code> to your own identifier: a repeat with the same value returns <code>409</code> rather than
-      creating a duplicate, which makes retries safe. For leads, send <code>external_id</code>: a repeat returns the lead already created.
+      is <em>not</em> guaranteed is that a request which times out on your side didn't succeed on ours. Send an
+      <code>Idempotency-Key</code> with every <code>POST</code> and retry with the same key: the retry gets the first answer back instead of
+      doing it twice (<NuxtLink :to="link('idempotency')">Safe retries</NuxtLink>). For patients and appointments,
+      <code>external_reference</code> also refuses a second record with your own identifier, and for leads <code>external_id</code> returns
+      the lead already created.
     </p>
     <p>
       Cancelling an appointment is idempotent — cancelling one that's already cancelled returns <code>200</code>, not an error. See

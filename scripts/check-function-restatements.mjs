@@ -33,6 +33,16 @@ const REQUIRED = {
     // 20261207090000: who is still coming (utils/patientActivity.ts).
     "f->>'activity'",
   ],
+  anonymize_patient: [
+    // 20261127110640: the name someone goes by.
+    'preferred_name = null',
+    // 20261211161402: what an integration attached through the API.
+    "metadata = '{}'::jsonb",
+  ],
+  webhook_public_fields: [
+    // 20261211161402: webhooks carry the API's metadata.
+    "'metadata'",
+  ],
 }
 
 const files = readdirSync(dir).filter((f) => f.endsWith('.sql')).sort()

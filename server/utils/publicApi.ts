@@ -3,6 +3,7 @@ import { serverSupabaseServiceRole } from '#supabase/server'
 import type { H3Event } from 'h3'
 import type { Database } from '~/types/database.types'
 import { hashApiToken } from '~/server/utils/apiTokens'
+import { claimIdempotencyKey } from '~/server/utils/publicApiIdempotency'
 // Imported as well as re-exported below: `export … from` creates no local
 // binding, so the values this module uses itself have to be imported.
 import { API_VERSION, RATE_LIMIT_REQUESTS, RATE_LIMIT_WINDOW_SECONDS } from '~/utils/apiContract'
@@ -108,6 +109,8 @@ export function defineApiHandler<T>(options: HandlerOptions, handler: (ctx: ApiC
     // kind of thing a clinic needs to see in their usage log.
     let accountId: string | null = null
     let tokenId: string | null = null
+    let finishClaim: ((status: number, body: unknown) => Promise<void>) | undefined
+    let releaseClaim: (() => Promise<void>) | undefined
 
     async function log(statusCode: number, errorMessage?: string) {
       if (!accountId) return
@@ -136,10 +139,29 @@ export function defineApiHandler<T>(options: HandlerOptions, handler: (ctx: ApiC
       if (options.scope) requireScopeOrThrow(auth.scopes, options.scope)
       await enforceRateLimit(event, supabase, auth.tokenId)
 
+      // Idempotency-Key, on the writes that create something. Claimed after
+      // auth and the rate limit, so a refused request never holds a key.
+      if (event.method === 'POST') {
+        const claim = await claimIdempotencyKey(event, supabase, auth)
+        if (claim?.kind === 'replay') {
+          setResponseStatus(event, claim.status)
+          setHeader(event, 'Idempotent-Replayed', 'true')
+          await log(claim.status)
+          return claim.body as T
+        }
+        if (claim) {
+          releaseClaim = claim.release
+          finishClaim = claim.finish
+        }
+      }
+
       const result = await handler({ event, supabase, accountId: auth.accountId, tokenId: auth.tokenId, scopes: auth.scopes, requestId })
-      await log(getResponseStatus(event) || 200)
+      const status = getResponseStatus(event) || 200
+      if (finishClaim) await finishClaim(status, result)
+      await log(status)
       return result
     } catch (err: unknown) {
+      if (releaseClaim) await releaseClaim().catch(() => {})
       const { status, body } = toErrorResponse(err, requestId)
       setResponseStatus(event, status)
       await log(status, body.error.message)

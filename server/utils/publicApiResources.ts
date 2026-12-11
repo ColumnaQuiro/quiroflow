@@ -34,7 +34,7 @@ export const patientsResource: ApiResource = {
   table: 'patients',
   scope: 'patients:read',
   select:
-    'id, first_name, last_name, email, date_of_birth, gender, status, clinic_id, default_practitioner_id, address, city, postal_code, country, national_id, occupation, emergency_contact, referral_source, referred_by_patient_id, tutor_patient_id, is_minor, do_not_contact, preferred_language, reminder_channel, confirmation_channel, marketing_channels, tags, recall_status, recall_priority, balance_cents, external_reference, created_at',
+    'id, first_name, last_name, email, date_of_birth, gender, status, clinic_id, default_practitioner_id, address, city, postal_code, country, national_id, occupation, emergency_contact, referral_source, referred_by_patient_id, tutor_patient_id, is_minor, do_not_contact, preferred_language, reminder_channel, confirmation_channel, marketing_channels, tags, recall_status, recall_priority, balance_cents, external_reference, metadata, created_at',
   filterable: {
     id: 'uuid',
     first_name: 'string',
@@ -80,6 +80,7 @@ export const patientsResource: ApiResource = {
     recall_priority: row.recall_priority,
     balance_cents: row.balance_cents,
     external_reference: row.external_reference,
+    metadata: row.metadata ?? {},
     created_at: row.created_at,
   }),
 }
@@ -88,7 +89,7 @@ export const appointmentsResource: ApiResource = {
   table: 'appointments',
   scope: 'appointments:read',
   select:
-    'id, patient_id, clinic_id, practitioner_id, appointment_type_id, room_id, starts_at, ends_at, status, note, source, rescheduled, checked_in_at, confirmation_status, confirmation_sent_at, reminder_sent_at, external_reference, created_at',
+    'id, patient_id, clinic_id, practitioner_id, appointment_type_id, room_id, starts_at, ends_at, status, note, source, rescheduled, checked_in_at, confirmation_status, confirmation_sent_at, reminder_sent_at, external_reference, metadata, created_at',
   filterable: {
     id: 'uuid',
     patient_id: 'uuid',
@@ -128,6 +129,7 @@ export const appointmentsResource: ApiResource = {
     confirmation_sent_at: row.confirmation_sent_at,
     reminder_sent_at: row.reminder_sent_at,
     external_reference: row.external_reference,
+    metadata: row.metadata ?? {},
     created_at: row.created_at,
   }),
 }

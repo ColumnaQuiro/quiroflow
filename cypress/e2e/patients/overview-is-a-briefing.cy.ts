@@ -27,7 +27,7 @@ describe('The patient record', () => {
 
         // The sentence names the thing and its date, and carries one action.
         cy.get('[data-cy=record-unpaid]', { timeout: 20000 }).should('contain', '88,00')
-        cy.get('[data-cy=record-unpaid]').contains('button', 'Take payment').click()
+        cy.get('[data-cy=record-unpaid]').contains('button', 'Collect').click()
         cy.url().should('include', 'tab=money')
       })
     })

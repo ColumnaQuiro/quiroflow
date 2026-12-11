@@ -62,7 +62,7 @@ watch(() => props.patientId, () => {
 
 <template>
   <section v-if="bonos.length > 0" aria-labelledby="ov-bonos" class="border-t border-line pt-5 first:border-t-0 first:pt-0" data-cy="overview-bonos">
-    <h2 id="ov-bonos" class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ bonos.length === 1 ? t('Bono', 'Bono') : t('Bonos', 'Bonos') }}</h2>
+    <h2 id="ov-bonos" class="text-[14px] font-medium text-ink-900">{{ bonos.length === 1 ? t('Bono', 'Bono') : t('Bonos', 'Bonos') }}</h2>
     <ul class="mt-2.5 space-y-3">
       <li v-for="b in bonos" :key="b.id" data-cy="overview-bono">
         <p class="text-[14px] text-ink-900">{{ b.package_name }}</p>

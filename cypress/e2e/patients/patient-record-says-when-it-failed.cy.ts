@@ -55,15 +55,15 @@ describe('The patient record when a read fails', () => {
         cy.get('[data-cy=overview-plan-failed]').should('be.visible')
         cy.get('[data-cy=overview-attention-failed]').should('be.visible')
         // The answers a failed read used to give.
-        cy.contains('Nothing booked.').should('not.exist')
-        cy.contains('No plan set up for this patient yet.').should('not.exist')
+        cy.contains('No future appointment').should('not.exist')
+        cy.contains('No plan.').should('not.exist')
 
         cy.then(() => {
           failing = false
         })
         cy.get('[data-cy=overview-next-failed]').contains('button', 'Try again').click()
-        cy.contains('Nothing booked.').should('be.visible')
-        cy.contains('No plan set up for this patient yet.').should('be.visible')
+        cy.contains('No future appointment').should('be.visible')
+        cy.contains('No plan.').should('be.visible')
         cy.get('[data-cy=overview-attention-failed]').should('not.exist')
       })
     })

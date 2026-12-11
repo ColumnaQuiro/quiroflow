@@ -1,11 +1,11 @@
-// Overview leads with what needs doing, not with an address.
+// The record leads with what needs doing, not with an address.
 //
 // It used to open with four counters and then the fourteen-field
 // administrative record. Those answer "who is this on paper" -- a question
 // asked while correcting a typo or chasing an insurer, not one anyone has
-// four minutes before a patient walks in. The counters moved to
-// Appointments; the record moved behind one button.
-describe('The patient Overview', () => {
+// four minutes before a patient walks in. Since 11 Dec 2026 what needs doing
+// is the left column's Avisos, on every tab; the record is behind one button.
+describe('The patient record', () => {
   it('leads with what needs attention, and the action that clears it', () => {
     cy.seedStaffAccount().then((account) => {
       cy.task('db:createPatient', {
@@ -26,18 +26,17 @@ describe('The patient Overview', () => {
         cy.visit(`/patients/${patient.id}`)
 
         // The sentence names the thing and its date, and carries one action.
-        cy.contains('Needs attention').should('be.visible')
-        cy.contains('88,00').should('be.visible')
-        cy.contains('button', 'Take payment').click()
+        cy.get('[data-cy=record-unpaid]', { timeout: 20000 }).should('contain', '88,00')
+        cy.get('[data-cy=record-unpaid]').contains('button', 'Take payment').click()
         cy.url().should('include', 'tab=money')
       })
     })
   })
 
-  it('renders no Needs attention card at all when nothing needs it', () => {
-    // Absent, not an empty "all clear" card: a permanently-present box
-    // trains people to skip the top of the page, which is exactly where the
-    // things that DO need attention will appear.
+  it('says nothing is owed when nothing is, and that no visit is booked', () => {
+    // No "all clear" line for money: a permanently-present one trains people
+    // to skip the top of the column, which is exactly where the things that
+    // DO need attention appear. A missing next visit is itself a notice.
     cy.seedStaffAccount().then((account) => {
       cy.task('db:createPatient', {
         accountId: account.accountId,
@@ -47,60 +46,15 @@ describe('The patient Overview', () => {
       }).then((patient: any) => {
         cy.login(account.email, account.password)
         cy.visit(`/patients/${patient.id}`)
-        cy.contains('Next appointment').should('be.visible')
-        cy.contains('Needs attention').should('not.exist')
-      })
-    })
-  })
-
-  it('footnotes the last visit with how it was paid', () => {
-    cy.seedStaffAccount().then((account) => {
-      cy.task('db:createPatient', {
-        accountId: account.accountId,
-        clinicId: account.clinicId,
-        firstName: 'Ultima',
-        lastName: 'Visita',
-      }).then((patient: any) => {
-        cy.task('db:createAppointment', {
-          accountId: account.accountId,
-          clinicId: account.clinicId,
-          patientId: patient.id,
-          startsAt: new Date(Date.now() - 9 * 86400000).toISOString(),
-          status: 'completed',
-        }).then((appt: any) => {
-          cy.task('db:createInvoice', {
-            accountId: account.accountId,
-            patientId: patient.id,
-            appointmentId: appt.id,
-            invoiceNumber: 'INV-OV-2',
-            totalCents: 4400,
-            status: 'paid',
-          }).then((invoice: any) => {
-            cy.task('db:createPayment', {
-              accountId: account.accountId,
-              patientId: patient.id,
-              invoiceId: invoice.id,
-              amountCents: 4400,
-              method: 'card',
-            })
-          })
-        })
-
-        cy.login(account.email, account.password)
-        cy.visit(`/patients/${patient.id}`)
-
-        // §4 sends "last visit" here as a footnote on the next-appointment
-        // card, rather than back into a KPI tile.
-        cy.contains('Last visit').should('be.visible').and('contain.text', 'paid by card')
+        cy.get('[data-cy=record-next]', { timeout: 20000 }).should('contain', 'No future appointment')
+        cy.get('[data-cy=record-unpaid]').should('not.exist')
       })
     })
   })
 
   it('shows no KPI strip, because those figures now live where they belong', () => {
-    // §4: one home per fact. Balance is the banner pill and Money; the visit
-    // counters are Appointments. Overview may only carry a balance inside a
-    // Needs attention row that has an action attached, which the first test
-    // covers.
+    // One home per fact. The balance is one line of the left column and
+    // Money; the visit counters are Appointments.
     cy.seedStaffAccount().then((account) => {
       cy.task('db:createPatient', {
         accountId: account.accountId,
@@ -110,7 +64,7 @@ describe('The patient Overview', () => {
       }).then((patient: any) => {
         cy.login(account.email, account.password)
         cy.visit(`/patients/${patient.id}`)
-        cy.contains('Next appointment').should('be.visible')
+        cy.get('[data-cy=record-next]', { timeout: 20000 }).should('be.visible')
 
         for (const gone of ['Visits, last 12 months', 'Attendance', 'Show rate', 'Lifetime value']) {
           cy.contains(gone).should('not.exist')

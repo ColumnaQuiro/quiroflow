@@ -440,7 +440,7 @@ describe('GoCardless direct debit', () => {
       cy.intercept('GET', '/api/gocardless/status*', { statusCode: 500, body: { statusMessage: 'down' } })
       cy.reload()
       cy.get('[data-cy=gocardless-section]', SLOW).should('exist')
-      cy.get('[data-cy=gocardless-load-error]').should('contain.text', 'Could not check the GoCardless connection')
+      cy.get('[data-cy=gocardless-load-error]').should('contain.text', 'Could not check the connection')
     })
   })
 })

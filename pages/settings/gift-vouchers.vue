@@ -142,9 +142,6 @@ function state(v: Voucher): { text: string; dot: string } {
   if (!v.sent_at) return { text: v.send_on ? t(`Goes out ${day(v.send_on)}`, `Se envía el ${day(v.send_on)}`) : t('Not sent yet', 'No enviado todavía'), dot: 'bg-ink-faint3' }
   return { text: v.expires_at ? t(`Not redeemed · expires ${monthYear(v.expires_at)}`, `Sin canjear · caduca ${monthYear(v.expires_at)}`) : t('Not redeemed', 'Sin canjear'), dot: 'bg-warning-accent' }
 }
-const thisYear = computed(() => vouchers.value.filter((v) => v.paid_at && v.paid_at.slice(0, 4) === String(new Date().getFullYear())))
-const thisYearCents = computed(() => thisYear.value.reduce((a, v) => a + v.value_cents, 0))
-const outstandingCents = computed(() => vouchers.value.filter((v) => v.status === 'paid' && !expired(v)).reduce((a, v) => a + v.value_cents, 0))
 
 const input = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none'
 const row = 'flex min-h-[56px] flex-wrap items-center gap-x-4 gap-y-2 border-t border-line-row py-2 text-[14.5px]'
@@ -294,10 +291,6 @@ const td = 'border-t border-line-row py-3 pr-3 text-[14px] text-ink-900'
 
           <!-- Vendidos -->
           <template v-else>
-            <p class="text-[14.5px] text-ink-900" data-cy="gift-sold-summary">
-              {{ t(`${thisYear.length} this year`, `${thisYear.length} este año`) }} <span class="text-ink-500">·</span> {{ formatEur(thisYearCents) }} <span class="text-ink-500">·</span>
-              {{ t(`${formatEur(outstandingCents)} not yet redeemed`, `${formatEur(outstandingCents)} sin canjear`) }}
-            </p>
             <p v-if="!vouchers.length" class="border-y border-line-row py-4 text-[13.5px] text-ink-500" data-cy="gift-none-sold">{{ t('None sold yet.', 'Aún no se ha vendido ninguno.') }}</p>
             <div v-else class="overflow-x-auto">
               <table class="w-full min-w-[720px]">

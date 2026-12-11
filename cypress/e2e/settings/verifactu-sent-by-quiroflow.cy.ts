@@ -44,7 +44,8 @@ describe('VeriFactu sent by QuiroFlow', () => {
       cy.get('[data-cy="verifactu-not-sending"]').should('contain', 'not confirmed')
       // No certificate of its own is asked for.
       cy.get('[data-cy="verifactu-certificate"]').should('not.exist')
-      cy.get('[data-cy="verifactu-certificate-by-quiroflow"]').should('be.visible')
+      // Below the fold of the page's own scroller since canvas 2: scrolled to first.
+      cy.get('[data-cy="verifactu-certificate-by-quiroflow"]').scrollIntoView().should('be.visible')
 
       // QuiroFlow's side.
       cy.intercept('GET', '/api/verifactu/delegations').as('delegations')
@@ -109,7 +110,7 @@ describe('VeriFactu sent by QuiroFlow', () => {
     cy.seedStaffAccount().then((clinic) => {
       cy.login(clinic.email, clinic.password)
       cy.visit('/settings/verifactu')
-      cy.get('[data-cy="verifactu-certificate"]').should('be.visible')
+      cy.get('[data-cy="verifactu-certificate"]').scrollIntoView().should('be.visible')
       cy.get('[data-cy="verifactu-sender"]').should('not.exist')
       cy.request({ url: '/api/verifactu/delegations', failOnStatusCode: false }).its('status').should('eq', 403)
       cy.request({ method: 'PUT', url: '/api/verifactu/sender', body: { sender: 'apoderamiento' }, failOnStatusCode: false }).its('status').should('eq', 409)

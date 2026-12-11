@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Tables } from '~/types/database.types'
+import type { Tables, TablesUpdate } from '~/types/database.types'
 import { formatEur } from '~/utils/billing'
 import { THIRD_PARTY_KINDS, eurosToCents, thirdPartyKindLabel, type ThirdPartyKind } from '~/utils/thirdParties'
 
@@ -142,7 +142,7 @@ async function saveField(field: Field) {
   }
   if ((tp[field] ?? null) === value) return
   saveState.value = 'saving'
-  const { error } = await supabase.from('third_parties').update({ [field]: value }).eq('id', d.id)
+  const { error } = await supabase.from('third_parties').update({ [field]: value } as TablesUpdate<'third_parties'>).eq('id', d.id)
   if (error) {
     saveState.value = 'error'
     formError.value = nameTaken(error)

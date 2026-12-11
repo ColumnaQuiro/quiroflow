@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { TablesUpdate } from '~/types/database.types'
 import { SIF_NAME, SIF_VERSION } from '~/utils/sifIdentity'
 import { exemptionClause } from '~/utils/facturaTax'
 
@@ -35,7 +36,7 @@ const taxError = computed(() => {
   return Number.isFinite(bp) && bp > 0 && bp <= 3000 ? '' : t('The IVA rate is a percentage between 0 and 30, e.g. 21.', 'El tipo de IVA es un porcentaje entre 0 y 30, p. ej. 21.')
 })
 
-async function writeAccount(update: Record<string, unknown>) {
+async function writeAccount(update: TablesUpdate<'accounts'>) {
   saveState.value = 'saving'
   // Read back: an update a policy refuses is not an error, it changes nothing.
   const { data, error } = await supabase.from('accounts').update(update).eq('id', store.accountId!).select('id')

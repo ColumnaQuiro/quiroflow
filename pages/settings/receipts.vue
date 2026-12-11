@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { TablesUpdate } from '~/types/database.types'
 // Settings > Recibos: the justificante handed over when a visit is paid. Not a
 // factura -- it has no fiscal value and never goes to VeriFactu -- which is
 // why it left Facturación (canvas 2, 11 Dec 2026): one series, what the PDF
@@ -80,7 +81,7 @@ async function load() {
 }
 onMounted(load)
 
-async function writeAccount(update: Record<string, unknown>) {
+async function writeAccount(update: TablesUpdate<'accounts'>) {
   saveState.value = 'saving'
   // Read back: an update a policy refuses is not an error, it changes nothing.
   const { data, error } = await supabase.from('accounts').update(update).eq('id', store.accountId!).select('id')
@@ -165,7 +166,7 @@ async function setOption(o: ReceiptOption, on: boolean) {
   const stored = o.inverted ? !on : on
   const before = o.local.value
   o.local.value = stored
-  if (!(await writeAccount({ [o.column]: stored }))) o.local.value = before
+  if (!(await writeAccount({ [o.column]: stored } as TablesUpdate<'accounts'>))) o.local.value = before
 }
 
 const CLINIC_VAR = '{{clinic_name}}'

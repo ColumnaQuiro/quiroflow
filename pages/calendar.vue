@@ -5652,6 +5652,7 @@ function showNowLineOn(day: Date) {
                         :selected="selectedApptId === appt.id"
                         :dim="isDimmed(appt)"
                         :size="calendarView.size"
+                        :color="calendarView.color"
                         :ring="stageFilter === 'unprocessed' && unprocessedOf(appt) && !isDimmed(appt)"
                         :privacy="settings.privacyMode"
                       />
@@ -5995,6 +5996,7 @@ function showNowLineOn(day: Date) {
                           :selected="selectedApptId === appt.id"
                           :dim="isDimmed(appt)"
                         :size="calendarView.size"
+                        :color="calendarView.color"
                         :ring="stageFilter === 'unprocessed' && unprocessedOf(appt) && !isDimmed(appt)"
                           :privacy="settings.privacyMode"
                         />

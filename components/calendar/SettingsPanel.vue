@@ -3,7 +3,7 @@ import type { BlockView } from './AppointmentBlock.vue'
 import type { FlagIconKind } from './FlagIcon.vue'
 import { CALENDAR_PALETTE } from '../../utils/calendarPalette'
 import { SETTINGS_ICON_PATH } from '../../utils/navIcons'
-import { applyCalendarAvisos, CALENDAR_AVISOS, type CalendarAviso, type CalendarSize, type CalendarViewPrefs } from '../../utils/calendarView'
+import { applyCalendarAvisos, CALENDAR_AVISOS, type CalendarAviso, type CalendarColor, type CalendarSize, type CalendarViewPrefs } from '../../utils/calendarView'
 
 // "Ajustes del calendario": the calendar's gear, as one panel over the grid.
 //
@@ -12,7 +12,8 @@ import { applyCalendarAvisos, CALENDAR_AVISOS, type CalendarAviso, type Calendar
 // nobody understood):
 //   1. Qué se ve en la cita (tu vista): a visit drawn at the chosen size and
 //      one fixed list of what a visit may say, each with its icon and switch.
-//   2. Calendario (tu vista): the size, side by side or in rows and the
+//   2. Calendario (tu vista): the size, the colour (Suave / Intenso, 11 Dec
+//      2026), side by side or in rows and the
 //      practitioner's initial; under it, for
 //      owners and whoever has the permission, De la clínica
 //      (CalendarClinicSettingsFields), shared by everyone.
@@ -53,6 +54,10 @@ function set(patch: Partial<CalendarViewPrefs>) {
 const sizes = computed<{ key: CalendarSize; label: string }[]>(() => [
   { key: 'compact', label: t('Compact', 'Compacta') },
   { key: 'normal', label: t('Normal', 'Normal') },
+])
+const colors = computed<{ key: CalendarColor; label: string }[]>(() => [
+  { key: 'soft', label: t('Soft', 'Suave') },
+  { key: 'solid', label: t('Strong', 'Intenso') },
 ])
 const stackModes = computed(() => [
   { key: 'columns' as const, label: t('Columns', 'Columnas') },
@@ -173,7 +178,7 @@ const previews = computed(() => samples.value.map((v) => applyCalendarAvisos(v, 
           <!-- The grid's own block, with invented patients: what it draws is exactly what the calendar will. -->
           <div class="flex flex-col gap-2 rounded-card bg-surface-subtle p-3" aria-hidden="true" data-cy="calendar-settings-preview">
             <div v-for="v in previews" :key="v.id" :style="{ height: `${PREVIEW_HEIGHT[modelValue.size]}px` }">
-              <CalendarAppointmentBlock :view="v" density="day" :height="PREVIEW_HEIGHT[modelValue.size]" :size="modelValue.size" />
+              <CalendarAppointmentBlock :view="v" density="day" :height="PREVIEW_HEIGHT[modelValue.size]" :size="modelValue.size" :color="modelValue.color" />
             </div>
           </div>
 
@@ -216,6 +221,25 @@ const previews = computed(() => samples.value.map((v) => applyCalendarAvisos(v, 
               </button>
             </div>
           </div>
+
+          <div class="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1.5">
+            <span class="flex-1 text-[13.5px] text-ink-800">{{ t('Visit colour', 'Color de las citas') }}</span>
+            <div role="group" :aria-label="t('Visit colour', 'Color de las citas')" class="inline-flex rounded-ctl bg-chip-bg p-0.5" data-cy="calendar-color">
+              <button
+                v-for="c in colors"
+                :key="c.key"
+                type="button"
+                class="h-7 rounded-ctlSm px-3 text-[12.5px] font-normal touch:h-10"
+                :class="modelValue.color === c.key ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted hover:text-ink-700'"
+                :aria-pressed="modelValue.color === c.key"
+                :data-cy="`calendar-color-${c.key}`"
+                @click="set({ color: c.key })"
+              >
+                {{ c.label }}
+              </button>
+            </div>
+          </div>
+          <p class="-mt-1 mb-1 text-[12px] leading-snug text-ink-muted">{{ t("Soft: a light tint and a bar in the type's colour. Strong: the type's colour fills the whole visit.", 'Suave: un tinte claro y una barra del color del tipo. Intenso: el color del tipo llena toda la cita.') }}</p>
 
           <div v-if="stackMode" class="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1.5">
             <span class="flex-1 text-[13.5px] text-ink-800">{{ t('Visits at the same time', 'Citas a la misma hora') }}</span>

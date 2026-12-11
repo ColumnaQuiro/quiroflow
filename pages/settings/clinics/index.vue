@@ -214,9 +214,10 @@ async function reactivate(c: ClinicRow) {
 
           <p v-if="ready && active.length" class="mt-4 flex flex-wrap items-center gap-x-1 text-[13.5px] text-ink-500">
             <span v-if="fiscalClinic && active.length > 1" data-cy="clinic-card-fiscal">{{ t(`Facturas are issued under ${fiscalClinic.name}’s legal name and NIF;`, `Las facturas se emiten con la razón social y el NIF de ${fiscalClinic.name};`) }}</span>
-            <span v-if="fiscalClinic && !fiscalClinic.tax_id" class="text-warning-text" data-cy="clinic-card-missing-nif">{{ t('the tax ID is missing, in', 'falta el NIF, en') }}</span>
-            <span v-else>{{ t('fiscal data for each location, in', 'los datos fiscales de cada sede, en') }}</span>
-            <NuxtLink to="/settings/invoicing#fiscal" class="text-ink-900 underline decoration-line-control underline-offset-[3px]">{{ t('Invoicing', 'Facturación') }}</NuxtLink>.
+            <!-- Its own sentence when the line above it is not shown (one location). -->
+            <span v-if="fiscalClinic && !fiscalClinic.tax_id" class="text-warning-text" data-cy="clinic-card-missing-nif">{{ active.length > 1 ? t('the tax ID is missing, in', 'falta el NIF, en') : t('The tax ID is missing, in', 'Falta el NIF, en') }}</span>
+            <span v-else>{{ active.length > 1 ? t('fiscal data for each location, in', 'los datos fiscales de cada sede, en') : t('Fiscal data for each location, in', 'Los datos fiscales de cada sede, en') }}</span>
+            <span><NuxtLink to="/settings/invoicing#fiscal" class="text-ink-900 underline decoration-line-control underline-offset-[3px]">{{ t('Invoicing', 'Facturación') }}</NuxtLink>.</span>
             <button v-if="archived.length" type="button" class="ml-auto text-ink-900 underline decoration-line-control underline-offset-[3px]" data-cy="clinics-archived-toggle" :aria-expanded="showArchived" @click="showArchived = !showArchived">
               {{ t(`Archived (${archived.length})`, `Archivadas (${archived.length})`) }}
             </button>

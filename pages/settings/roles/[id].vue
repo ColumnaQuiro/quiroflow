@@ -89,7 +89,7 @@ const TABS = computed(() => {
   const reports = all.find((g) => g.id === 'informes')
   return all
     .filter((g) => g.id !== 'informes')
-    .map((g) => ({ ...g, title: g.id === 'notas' ? t('Clinical notes', 'Notas clínicas') : g.id === 'comunicacion' ? t('Communication', 'Comunicación') : g.id === 'ajustes' ? t('Settings', 'Ajustes') : g.title, extra: g.id === 'ver' ? reports : undefined }))
+    .map((g) => ({ ...g, title: g.id === 'pacientes' ? t('Patients', 'Pacientes') : g.id === 'notas' ? t('Clinical notes', 'Notas clínicas') : g.id === 'comunicacion' ? t('Communication', 'Comunicación') : g.id === 'ajustes' ? t('Settings', 'Ajustes') : g.title, extra: g.id === 'ver' ? reports : undefined }))
 })
 const tab = computed(() => {
   const id = route.hash.replace('#', '')
@@ -295,7 +295,7 @@ const inputClass = 'h-9 w-full rounded-ctl border bg-surface px-3 text-[14.5px] 
                 <SettingsMoreMenuItem
                   data-cy="role-delete"
                   danger
-                  :note="hasHolders ? t(`Its ${holdersSentence} move to another role first, so nobody is left without permissions.`, `Primero hay que pasar a otro rol a ${holdersSentence}, para que nadie se quede sin permisos.`) : t('Nobody has it, so it can be deleted straight away.', 'Nadie lo tiene, así que se puede eliminar directamente.')"
+                  :note="hasHolders ? t('Whoever has it moves to another role first, so nobody is left without permissions.', 'Antes se pasa a otro rol a quien lo tiene, para que nadie se quede sin permisos.') : t('Nobody has it, so it can be deleted straight away.', 'Nadie lo tiene, así que se puede eliminar directamente.')"
                   @select="openDelete"
                 >
                   {{ t('Delete', 'Eliminar') }}
